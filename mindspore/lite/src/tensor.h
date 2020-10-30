@@ -39,7 +39,7 @@ struct QuantArg {
   std::vector<float> clusters{};
 };
 
-class Tensor : public mindspore::tensor::MSTensor {
+class MS_API Tensor : public mindspore::tensor::MSTensor {
  public:
   enum Category {
     CONST_TENSOR,  // weight tensor

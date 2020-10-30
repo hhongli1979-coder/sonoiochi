@@ -38,16 +38,16 @@ typedef struct {
 // 21, 0, 0, 0   # int32, offset of 1-th string
 // 30, 0, 0, 0   # int32, total length of tensor data
 // 'h', 'e', 'l', 'l', 'o', 'h', 'o', 'w', 'a', 'r', 'e', 'y', 'o', 'u'  # char, "hello", "how are you"
-std::vector<StringPack> ParseTensorBuffer(Tensor *tensor);
-std::vector<StringPack> ParseStringBuffer(const void *data);
+std::vector<StringPack> MS_API ParseTensorBuffer(Tensor *tensor);
+std::vector<StringPack> MS_API ParseStringBuffer(const void *data);
 
-int WriteStringsToTensor(Tensor *tensor, const std::vector<StringPack> &string_buffer);
-int WriteSeperatedStringsToTensor(Tensor *tensor, const std::vector<std::vector<StringPack>> &string_buffer);
+int MS_API WriteStringsToTensor(Tensor *tensor, const std::vector<StringPack> &string_buffer);
+int MS_API WriteSeperatedStringsToTensor(Tensor *tensor, const std::vector<std::vector<StringPack>> &string_buffer);
 
-int GetStringCount(const void *data);
-int GetStringCount(Tensor *tensor);
+int MS_API GetStringCount(const void *data);
+int MS_API GetStringCount(Tensor *tensor);
 
-uint64_t StringHash64(const char *s, size_t len);
+uint64_t MS_API StringHash64(const char *s, size_t len);
 }  // namespace lite
 }  // namespace mindspore
 

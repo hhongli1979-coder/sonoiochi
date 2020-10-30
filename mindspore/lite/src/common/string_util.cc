@@ -21,7 +21,7 @@
 namespace mindspore {
 namespace lite {
 
-std::vector<StringPack> ParseTensorBuffer(Tensor *tensor) {
+std::vector<StringPack> MS_API ParseTensorBuffer(Tensor *tensor) {
   if (tensor->data_c() == nullptr) {
     MS_LOG(ERROR) << "Tensor data is null, cannot be parsed";
     return std::vector<StringPack>{};
@@ -29,7 +29,7 @@ std::vector<StringPack> ParseTensorBuffer(Tensor *tensor) {
   return ParseStringBuffer(tensor->MutableData());
 }
 
-std::vector<StringPack> ParseStringBuffer(const void *data) {
+std::vector<StringPack> MS_API ParseStringBuffer(const void *data) {
   std::vector<StringPack> buffer;
   if (data == nullptr) {
     MS_LOG(ERROR) << "data is nullptr";
@@ -44,7 +44,7 @@ std::vector<StringPack> ParseStringBuffer(const void *data) {
   return buffer;
 }
 
-int WriteStringsToTensor(Tensor *tensor, const std::vector<StringPack> &string_buffer) {
+int MS_API WriteStringsToTensor(Tensor *tensor, const std::vector<StringPack> &string_buffer) {
   int32_t num = string_buffer.size();
   std::vector<int32_t> offset(num + 1);
   offset[0] = 4 * (num + 2);
@@ -72,7 +72,7 @@ int WriteStringsToTensor(Tensor *tensor, const std::vector<StringPack> &string_b
   return RET_OK;
 }
 
-int WriteSeperatedStringsToTensor(Tensor *tensor, const std::vector<std::vector<StringPack>> &string_buffer) {
+int MS_API WriteSeperatedStringsToTensor(Tensor *tensor, const std::vector<std::vector<StringPack>> &string_buffer) {
   int32_t num = string_buffer.size();
   std::vector<int32_t> offset(num + 1);
   offset[0] = 4 * (num + 2);
@@ -110,11 +110,11 @@ int WriteSeperatedStringsToTensor(Tensor *tensor, const std::vector<std::vector<
   return RET_OK;
 }
 
-int GetStringCount(const void *data) { return *(static_cast<const int32_t *>(data)); }
+int MS_API GetStringCount(const void *data) { return *(static_cast<const int32_t *>(data)); }
 
-int GetStringCount(Tensor *tensor) { return GetStringCount(tensor->MutableData()); }
+int MS_API GetStringCount(Tensor *tensor) { return GetStringCount(tensor->MutableData()); }
 
-int StringsToMSTensor(const std::vector<std::string> &inputs, tensor::MSTensor *tensor) {
+int MS_API StringsToMSTensor(const std::vector<std::string> &inputs, tensor::MSTensor *tensor) {
   std::vector<StringPack> all_pack;
   for (auto &input : inputs) {
     StringPack pack = {static_cast<int>(input.length()), input.data()};
@@ -123,7 +123,7 @@ int StringsToMSTensor(const std::vector<std::string> &inputs, tensor::MSTensor *
   return WriteStringsToTensor(static_cast<Tensor *>(tensor), all_pack);
 }
 
-std::vector<std::string> MSTensorToStrings(const tensor::MSTensor *tensor) {
+std::vector<std::string> MS_API MSTensorToStrings(const tensor::MSTensor *tensor) {
   const void *ptr = static_cast<const Tensor *>(tensor)->data_c();
   std::vector<StringPack> all_pack = ParseStringBuffer(ptr);
   std::vector<std::string> result(all_pack.size());
@@ -139,23 +139,23 @@ static uint64_t k0 = 0xc3a5c85c97cb3127ULL;
 static uint64_t k1 = 0xb492b66fbe98f273ULL;
 static uint64_t k2 = 0x9ae16a3b2f90404fULL;
 
-uint64_t Fetch64Bit(const char *p) {
+uint64_t MS_API Fetch64Bit(const char *p) {
   uint64_t result;
   memcpy(&result, p, sizeof(uint64_t));
   return result;
 }
 
-uint32_t Fetch32Bit(const char *p) {
+uint32_t MS_API Fetch32Bit(const char *p) {
   uint32_t result;
   memcpy(&result, p, sizeof(uint32_t));
   return result;
 }
 
-uint64_t Rotate64(uint64_t value, int shift) {
+uint64_t MS_API Rotate64(uint64_t value, int shift) {
   return shift == 0 ? value : ((value >> shift) | (value << (64 - shift)));
 }
 
-uint64_t HashLen16(uint64_t u, uint64_t v, uint64_t multiple) {
+uint64_t MS_API HashLen16(uint64_t u, uint64_t v, uint64_t multiple) {
   uint64_t a = (u ^ v) * multiple;
   a ^= (a >> 47);
   uint64_t b = (v ^ a) * multiple;
@@ -164,9 +164,9 @@ uint64_t HashLen16(uint64_t u, uint64_t v, uint64_t multiple) {
   return b;
 }
 
-uint64_t ShiftMix(uint64_t value) { return value ^ (value >> 47); }
+uint64_t MS_API ShiftMix(uint64_t value) { return value ^ (value >> 47); }
 
-uint64_t HashStringLen0to16(const char *s, size_t len) {
+uint64_t MS_API HashStringLen0to16(const char *s, size_t len) {
   if (len >= 8) {
     uint64_t mul = k2 + len * 2;
     uint64_t a = Fetch64Bit(s) + k2;
@@ -191,7 +191,7 @@ uint64_t HashStringLen0to16(const char *s, size_t len) {
   return k2;
 }
 
-uint64_t HashStringLen17to32(const char *s, size_t len) {
+uint64_t MS_API HashStringLen17to32(const char *s, size_t len) {
   uint64_t mul = k2 + len * 2;
   uint64_t a = Fetch64Bit(s) * k1;
   uint64_t b = Fetch64Bit(s + 8);
@@ -200,7 +200,7 @@ uint64_t HashStringLen17to32(const char *s, size_t len) {
   return HashLen16(Rotate64(a + b, 43) + Rotate64(c, 30) + d, a + Rotate64(b + k2, 18) + c, mul);
 }
 
-uint64_t HashStringLen33to64(const char *s, size_t len) {
+uint64_t MS_API HashStringLen33to64(const char *s, size_t len) {
   uint64_t mul = k2 + len * 2;
   uint64_t a = Fetch64Bit(s) * k2;
   uint64_t b = Fetch64Bit(s + 8);
@@ -215,7 +215,7 @@ uint64_t HashStringLen33to64(const char *s, size_t len) {
   return HashLen16(Rotate64(e + f, 43) + Rotate64(g, 30) + h, e + Rotate64(f + a, 18) + g, mul);
 }
 
-std::pair<uint64_t, uint64_t> HashLen32WithSeeds(const char *s, uint64_t a, uint64_t b) {
+std::pair<uint64_t, uint64_t> MS_API HashLen32WithSeeds(const char *s, uint64_t a, uint64_t b) {
   a += Fetch64Bit(s);
   b = Rotate64(b + a + Fetch64Bit(s + 24), 21);
   uint64_t c = a;
@@ -225,7 +225,7 @@ std::pair<uint64_t, uint64_t> HashLen32WithSeeds(const char *s, uint64_t a, uint
   return std::make_pair(a + Fetch64Bit(s + 24), b + c);
 }
 
-uint64_t StringHash64(const char *s, size_t len) {
+uint64_t MS_API StringHash64(const char *s, size_t len) {
   uint64_t seed_value = 81;
   if (len <= 16) {
     return HashStringLen0to16(s, len);
