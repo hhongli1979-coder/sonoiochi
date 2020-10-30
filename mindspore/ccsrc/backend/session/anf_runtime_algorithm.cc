@@ -391,6 +391,15 @@ bool AnfRuntimeAlgorithm::HasNodeAttr(const std::string &key, const CNodePtr &no
   return fg->has_attr(key);
 }
 
+size_t AnfRuntimeAlgorithm::GetInputNum(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  size_t input_num = cnode->size();
+  if (input_num == 0) {
+    MS_LOG(EXCEPTION) << "Cnode inputs size can't be zero";
+  }
+  return input_num - 1;
+}
+
 size_t AnfRuntimeAlgorithm::GetInputTensorNum(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
@@ -1075,6 +1084,12 @@ bool AnfRuntimeAlgorithm::IsGraphKernel(const AnfNodePtr &node) {
 bool AnfRuntimeAlgorithm::IsNodeInGraphKernel(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   return node->func_graph() != nullptr && node->func_graph()->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL);
+}
+
+bool AnfRuntimeAlgorithm::IsMonad(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto abs = node->abstract();
+  return (abs && abs->isa<abstract::AbstractMonad>());
 }
 
 bool AnfRuntimeAlgorithm::IsParameterWeight(const ParameterPtr &node) {

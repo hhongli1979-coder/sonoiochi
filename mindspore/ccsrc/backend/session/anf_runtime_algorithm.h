@@ -97,7 +97,9 @@ class AnfRuntimeAlgorithm {
   static bool HasNodeAttr(const std::string &key, const CNodePtr &node);
   // delete attr of anf node
   static void EraseNodeAttr(const std::string &key, AnfNodePtr node);
-  // get the num of input real_kernel(which can be build and run in device)
+  // get the num of inputs include monads for a cnode
+  static size_t GetInputNum(const CNodePtr &cnode);
+  // get the num of inputs exclude monads for real_kernel (which can be build and run in device)
   static size_t GetInputTensorNum(const AnfNodePtr &node);
   // get the num of output real_kernel(which can be build and run in device)
   static size_t GetOutputTensorNum(const AnfNodePtr &node);
@@ -190,6 +192,8 @@ class AnfRuntimeAlgorithm {
   static bool IsGraphKernel(const AnfNodePtr &node);
   // checkout whether the anf node is an inner node of graph kernel.
   static bool IsNodeInGraphKernel(const AnfNodePtr &node);
+  // checkout whether the anf node has monad abstract.
+  static bool IsMonad(const AnfNodePtr &node);
   // check parameter is weight or data
   static bool IsParameterWeight(const ParameterPtr &node);
   // checkout whether the anf node is include the label_index.
