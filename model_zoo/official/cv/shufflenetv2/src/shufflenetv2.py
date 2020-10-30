@@ -86,9 +86,11 @@ class ShuffleV2Block(nn.Cell):
 
 
 class ShuffleNetV2(nn.Cell):
-    def __init__(self, input_size=224, n_class=1000, model_size='1.0x'):
+    def __init__(self, input_size=224, n_class=1000, model_size='1.0x', include_top=True):
         super(ShuffleNetV2, self).__init__()
         print('model size is ', model_size)
+
+        self.include_top = include_top
 
         self.stage_repeats = [4, 8, 4]
         self.model_size = model_size
@@ -150,7 +152,8 @@ class ShuffleNetV2(nn.Cell):
         x = self.maxpool(x)
         x = self.features(x)
         x = self.conv_last(x)
-
+        if not self.include_top:
+            return x
         x = self.globalpool(x)
         if self.model_size == '2.0x':
             x = self.dropout(x)

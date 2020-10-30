@@ -50,22 +50,22 @@ Dataset used: [imagenet](http://www.image-net.org/)
 
 ## [Script and sample code](#contents)
 
-```python
-+-- ShuffleNetV2      
-  +-- Readme.md     # descriptions about ShuffleNetV2
-  +-- scripts
-    +--run_distribute_train_for_gpu.sh   # shell script for distributed training
-    +--run_eval_for_gpu.sh         # shell script for evaluation
-    +--run_standalone_train_for_gpu.sh   # shell script for standalone training
-  +-- src
-    +--config.py      # parameter configuration
-    +--dataset.py     # creating dataset
-    +--loss.py        # loss function for network
-    +--lr_generator.py     # learning rate config
-  +-- train.py      # training script
-  +-- eval.py       # evaluation script
-  +-- blocks.py     # ShuffleNetV2 blocks
-  +-- network.py    # ShuffleNetV2 model network
+```
+├── ShuffleNetV2 
+  ├── README.md                             // descriptions about ShuffleNetV2
+  ├── scripts        
+  │   ├── run_distribute_train_for_gpu.sh    // shell script for distributed training on GPU
+  │   ├── run_standalone_train_for_gpu.sh    // shell script for standalone training on GPU
+  │   ├── run_eval_for_gpu.sh                // shell script for evaluation
+  ├── src 
+  │   ├── dataset.py             // creating dataset
+  │   ├── shufflenetv2.py        // googlenet architecture
+  │   ├── config.py              // parameter configuration
+  │   ├── lr_generator.py        // learning rate config
+  │   ├── CrossEntropySmooth.py  // loss definition
+  ├── train.py                   // training script 
+  ├── eval.py                    // evaluation script 
+  ├── mindspore_hub_conf.py      // mindspore hub interface
 ```
 
 ## [Training process](#contents)
