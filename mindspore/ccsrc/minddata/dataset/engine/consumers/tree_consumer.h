@@ -43,8 +43,6 @@ class TreeConsumer {
 
   Status Terminate();
 
-  Status Terminate();
-
  protected:
   /// The class owns the tree_adapter that handles execution tree operations.
   std::unique_ptr<TreeAdapter> tree_adapter_;
