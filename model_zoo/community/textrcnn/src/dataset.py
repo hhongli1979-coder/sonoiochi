@@ -163,6 +163,6 @@ def create_dataset(base_path, batch_size, num_epochs, is_train):
 
     data_set = data_set.shuffle(buffer_size=data_set.get_dataset_size())
     data_set = data_set.batch(batch_size, drop_remainder=True)
-    data_set = data_set.repeat(count=num_epochs)
+    #data_set = data_set.repeat(count=num_epochs)
     
     return data_set
