@@ -27,6 +27,7 @@
 #include "src/common/graph_util.h"
 #include "src/kernel_registry.h"
 #include "src/model_common.h"
+#include "mindspore/lite/src/runtime/kernel/arm/base/dequant.h"
 
 namespace mindspore {
 namespace lite {
@@ -85,8 +86,9 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
     if ((src_category == Tensor::Category::CONST_TENSOR || src_category == Tensor::Category::CONST_SCALAR) &&
         srcTensor->data() != nullptr && srcTensor->data()->size() > 0) {
       MS_ASSERT(dstTensor->Size() == srcTensor->data()->size());
+
+      auto dst_data = dstTensor->MutableData();
       if (WeightTensorNeedCopy(model, i)) {
-        auto dst_data = dstTensor->MutableData();
         if (dst_data == nullptr) {
           MS_LOG(ERROR) << "MutableData from " << i << "th tensor is nullptr";
           delete dstTensor;
@@ -97,11 +99,26 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
       } else {
         dstTensor->set_data(const_cast<unsigned char *>(srcTensor->data()->data()));
       }
+      int packSize = srcTensor->data()->size();
+      int orgSize = dstTensor->Size();
+      if (packSize != orgSize && srcTensor->dataType() == kNumberTypeInt8) {
+        kernel::DequantUtil dequant;
+        std::vector<int8_t> weight_unpack_vec(orgSize, 0);
+        dequant.UnPackToInt8(srcTensor, &weight_unpack_vec);
+        int8_t *weight_unpack_int = &weight_unpack_vec[0];
+        auto ret = dstTensor->MallocData();
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << "Malloc data for " << i << "tensor failed ";
+          return RET_ERROR;
+        }
+        memcpy(dst_data, weight_unpack_int, orgSize);
+      }
     }
     auto quant_params = srcTensor->quantParams();
     if (quant_params != nullptr) {
       for (size_t j = 0; j < quant_params->size(); j++) {
         QuantArg quant_arg{};
+        quant_arg.bitNum = quant_params->Get(j)->numBits();
         quant_arg.scale = quant_params->Get(j)->scale();
         quant_arg.zeroPoint = quant_params->Get(j)->zeroPoint();
         quant_arg.var_corr = quant_params->Get(j)->varCorr();

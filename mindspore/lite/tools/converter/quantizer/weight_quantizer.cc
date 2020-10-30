@@ -48,8 +48,13 @@ STATUS WeightQuantizer::WeightQuantInputCheck(const converter::Flags *config) {
     MS_LOG(ERROR) << "quantSize must be valid pos num.";
     return RET_ERROR;
   }
-  if (!WeightQuantizer::IsPosNum(config->bitNum) || (config->bitNum != "8" && config->bitNum != "16")) {
-    MS_LOG(ERROR) << "bitNum must be valid pos num, current only support 8 or 16 bit weight quant.";
+  if (!WeightQuantizer::IsPosNum(config->bitNum)) {
+    MS_LOG(ERROR) << "bitNum must be valid pos num.";
+    return RET_ERROR;
+  }
+  size_t bitNum = std::stoi(config->bitNum);
+  if (bitNum > 8 && bitNum != 16) {
+    MS_LOG(ERROR) << "bitNum should be 16 or less than 8 currently.";
     return RET_ERROR;
   }
   return RET_OK;
@@ -63,7 +68,8 @@ WeightQuantizer::WeightQuantizer(FuncGraphPtr graph, const string &weightSize,
   mStrategy.reset(new QuantStrategy(quantSize, convQuantWeightChannelThreshold));
   quant_max = (1 << (unsigned int)(this->bitNum - 1)) - 1;
   quant_min = -(1 << (unsigned int)(this->bitNum - 1));
-  if (this->bitNum == 8) {
+
+  if (this->bitNum <= 8) {
     type_id = kNumberTypeInt8;
   } else if (this->bitNum == 16) {
     type_id = kNumberTypeInt16;
