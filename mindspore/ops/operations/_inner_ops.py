@@ -15,6 +15,8 @@
 
 """Inner operators."""
 
+import mindspore
+from mindspore.common import Tensor
 from ..._checkparam import Rel
 from ..._checkparam import Validator as validator
 from ... import context
@@ -269,6 +271,68 @@ class Dequant(PrimitiveWithInfer):
         validator.check_type_name("x", x_type, [mstype.int32], self.name)
         validator.check_type_name("deq_scale", deq_scale_type, [mstype.float16, mstype.uint64], self.name)
         return mstype.float16
+
+
+class LinSpaceGPU(PrimitiveWithInfer):
+    r"""
+    Generates values in an interval. And return the corresponding interpolation accroding to assist.
+
+    Inputs:
+        - **start** (Tensor[float32]) - The start of interval, With shape of 0-D.
+        - **stop** (Tensor[float32]) - The end of interval, With shape of 0-D.
+        - **num** (Tensor[int32]) - ticks number in the interval, the ticks include start and stop value.
+          With shape of 0-D.
+
+    Outputs:
+        Tensor, has the same shape as 'num'.
+
+    Examples:
+        >>> class Net(nn.cell):
+        >>>     def __init__(self, start, stop, num):
+        >>>         super(Net, self).__init__()
+        >>>         self.start = start
+        >>>         self.stop = stop
+        >>>         self.num = num
+        >>>         self.linspace = P.LinSpaceGPU()
+        >>>
+        >>>     def construct(self, x):
+        >>>         out = self.linspace(self.start, self.stop, self.num)
+        >>>         return out * x
+        >>>
+        >>> context.set_context(mode=context.GRAPH_MODE)
+        >>>
+        >>> start = Tensor(1, mindspore.float32)
+        >>> stop = Tensor(10, mindspore.float32)
+        >>> num = Tensor(5, mindspore.int32)
+        >>> net = Net(start, stop, num)
+        >>> value = Tensor(np.ones([1]).astype(np.float32))
+        >>> output = net(value)
+        [1.  3.25  5.5  7.75  10.]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        pass
+
+    def infer_shape(self, start, stop, num):
+        if start is None or stop is None or num is None:
+            raise ValueError("The input three values must be constant, but got {}, {}, {}".format(start, stop, num))
+        return num
+
+    def infer_dtype(self, start, stop, num):
+        args = {"num": num}
+        validator.check_tensor_type_same(args, (mstype.int32,), self.name)
+        args = {"start": start, "stop": stop}
+        validator.check_tensor_type_same(args, (mstype.float32,), self.name)
+        return start
+
+    def infer_value(self, start, stop, num):
+        start = start.asnumpy()
+        stop = stop.asnumpy()
+        num = num.asnumpy()
+        step = (stop - start) / ((num - 1) if num > 1 else num)
+        result = [start + step * i for i in range(num)]
+        return Tensor(result, mindspore.float32)
 
 
 class LinSpace(PrimitiveWithInfer):
