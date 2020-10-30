@@ -37,40 +37,21 @@ STATUS OnnxLrnParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Node
     return RET_NULL_PTR;
   }
 
-  auto onnx_node_attr = onnx_node.attribute().at(0);
+  auto onnx_node_attr = onnx_node.attribute();
   int32_t size = 0;
-  if (onnx_node_attr.name() == "size") {
-    size = static_cast<int32_t>(onnx_node_attr.i());
-    attr->depth_radius = static_cast<int32_t>(size / 2);
-  } else {
-    MS_LOG(ERROR) << "the first attr is not size";
-    return RET_ERROR;
+  for (int i = 0; i < onnx_node_attr.size(); ++i) {
+    if (onnx_node_attr.at(i).name() == "alpha") {
+      attr->alpha = onnx_node_attr.at(i).f();
+    } else if (onnx_node_attr.at(i).name() == "beta") {
+      attr->beta = onnx_node_attr.at(i).f();
+    } else if (onnx_node_attr.at(i).name() == "bias") {
+      attr->bias = onnx_node_attr.at(i).f();
+    } else if (onnx_node_attr.at(i).name() == "size") {
+      size = static_cast<int32_t>(onnx_node_attr.at(i).i());
+      attr->depth_radius = size / 2;
+    }
   }
-
-  onnx_node_attr = onnx_node.attribute().at(1);
-  if (onnx_node_attr.name() == "alpha") {
-    auto alpha = onnx_node_attr.f();
-    attr->alpha = alpha / size;
-  } else {
-    MS_LOG(ERROR) << "the second attr is not alpha";
-    return RET_ERROR;
-  }
-
-  onnx_node_attr = onnx_node.attribute().at(2);
-  if (onnx_node_attr.name() == "beta") {
-    attr->beta = onnx_node_attr.f();
-  } else {
-    MS_LOG(ERROR) << "the third attr is not beta";
-    return RET_ERROR;
-  }
-
-  onnx_node_attr = onnx_node.attribute().at(3);
-  if (onnx_node_attr.name() == "bias") {
-    attr->bias = onnx_node_attr.f();
-  } else {
-    MS_LOG(ERROR) << "the third attr is not bias";
-    return RET_ERROR;
-  }
+  attr->alpha /= size;
 
   op->primitive->value.type = schema::PrimitiveType_LocalResponseNormalization;
   op->primitive->value.value = attr.release();
