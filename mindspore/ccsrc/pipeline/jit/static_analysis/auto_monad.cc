@@ -477,14 +477,17 @@ class AutoMonadConverter {
     auto u = GetUniverse();
     auto load = NewValueNode(prim::kPrimLoad);
     auto load_cnode = func_graph_->NewCNode({load, para, u});
-    load_cnode->set_abstract(para->abstract());
+    // Load from Ref[Tensor] to Tensor.
+    auto ref_abs = dyn_cast<abstract::AbstractRef>(para->abstract());
+    MS_EXCEPTION_IF_NULL(ref_abs);
+    load_cnode->set_abstract(ref_abs->CloneAsTensor());
     // Replace inputs with the load cnode.
     for (auto index : indexes) {
       manager_->SetEdge(cnode, index, load_cnode);
     }
     if (update_state) {
       // Update state if required.
-      u_ = UpdateState(u, cnode);
+      u_ = UpdateState(u, load_cnode);
     }
   }
 
