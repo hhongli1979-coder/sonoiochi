@@ -526,6 +526,7 @@ def check_number_of_index_tensor(data_shape, tuple_len, op_name):
 @constexpr
 def generate_index_info_from_tuple_of_mixed_tensors(data_shape,
                                                     indexes_types,
+                                                    int_indexes,
                                                     tensor_indexes_shapes,
                                                     tensor_indexes_dtypes,
                                                     slice_indexes,
@@ -544,6 +545,7 @@ def generate_index_info_from_tuple_of_mixed_tensors(data_shape,
     index_tensors_info = {}
     ellipsis_num = 0
     ellipsis_occupied_dims = 0
+    int_count = 0
     tensor_count = 0
     slice_count = 0
     for i, ele_type in enumerate(indexes_types):
@@ -551,7 +553,10 @@ def generate_index_info_from_tuple_of_mixed_tensors(data_shape,
             pos = i
         else:
             pos = i + ellipsis_occupied_dims - 1
-        if isinstance(ele_type, mstype.tensor_type):
+        if ele_type == mstype.int32:
+            indexes_info[pos] = [int_indexes[int_count]]
+            int_count += 1
+        elif isinstance(ele_type, mstype.tensor_type):
             indexes_info[pos] = tensor_indexes_shapes[tensor_count]
             index_tensors_info[pos] = tensor_indexes_shapes[tensor_count]
             tensor_count += 1
@@ -645,11 +650,14 @@ def get_pos_of_int_index(indexes_types):
 @constexpr
 def separate_mixed_tensors_index(indexes_types, op_name):
     """Separate the position information of tensor and slice and ellipsis from the mixed tensors index."""
+    int_positions = []
     tensor_positions = []
     slice_positions = []
     ellipsis_position = None
     for i, ele_type in enumerate(indexes_types):
-        if isinstance(ele_type, mstype.tensor_type):
+        if ele_type == mstype.int32:
+            int_positions.append(i)
+        elif isinstance(ele_type, mstype.tensor_type):
             tensor_positions.append(i)
         elif isinstance(ele_type, mstype.slice_type):
             slice_positions.append(i)
@@ -659,7 +667,7 @@ def separate_mixed_tensors_index(indexes_types, op_name):
             raise IndexError(f"For '{op_name}', the index elements only support "
                              f"'Tensor', 'int32', 'Slice', 'Ellipsis', but got {ele_type}.")
 
-    return tensor_positions, slice_positions, ellipsis_position
+    return int_positions, tensor_positions, slice_positions, ellipsis_position
 
 
 @constexpr
