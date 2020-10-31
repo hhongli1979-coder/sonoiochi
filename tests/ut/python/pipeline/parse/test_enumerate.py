@@ -20,7 +20,7 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import context
 
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
 
 
 def test_enumerate_list_const():
@@ -65,13 +65,15 @@ def test_enumerate_list_parameter():
             super(Net, self).__init__()
 
         def construct(self, x, y, z):
-            index_sum = 0
-            value = [x, y, z]
-            ret = ()
-            for i, j in enumerate(value):
-                index_sum += i
-                ret += (j,)
-            return index_sum, ret
+            x[1, 2, 3] = 2
+            # index_sum = 0
+            # value = [x, y, z]
+            # ret = ()
+            # for i, j in enumerate(value):
+            #     index_sum += i
+            #     ret += (j,)
+            # return index_sum, ret
+            return x
 
     x = Tensor(np.arange(3 * 4 * 5).reshape((3, 4, 5)))
     net = Net()
