@@ -87,15 +87,16 @@ void ResizeBilinearGradCPUKernel::LaunchKernel(const std::vector<AddressPtr> &in
           const float x_lerp = in_x - floorf(in_x);
           const float inverse_x_lerp = 1.0 - x_lerp;
           output_addr[top_y_index * out_width * left_x_index] +=
-            dloss[h * in_width + w] * T(inverse_y_lerp * inverse_x_lerp);
-          output_addr[top_y_index * out_width * right_x_index] += dloss[h * in_width + w] * T(inverse_y_lerp * x_lerp);
+            dloss_addr[h * in_width + w] * T(inverse_y_lerp * inverse_x_lerp);
+          output_addr[top_y_index * out_width * right_x_index] +=
+            dloss_addr[h * in_width + w] * T(inverse_y_lerp * x_lerp);
           output_addr[bottom_y_index * out_width * left_x_index] +=
-            dloss[h * in_width + w] * T(y_lerp * inverse_x_lerp);
-          output_addr[bottom_y_index * out_width * left_x_index] += dloss[h * in_width + w] * T(y_lerp * x_lerp);
+            dloss_addr[h * in_width + w] * T(y_lerp * inverse_x_lerp);
+          output_addr[bottom_y_index * out_width * left_x_index] += dloss_addr[h * in_width + w] * T(y_lerp * x_lerp);
         }
       }
       output_addr += out_hw_size;
-      input_addr += in_hw_size;
+      dloss_addr += in_hw_size;
     }
   }
 }

@@ -41,7 +41,7 @@ inline void compute_interpolation_weights(const Scaler scaler, const size_t out_
                                           const float scale, CachedInterpolation *interpolation) {
   interpolation[out_size].lower = 0;
   interpolation[out_size].upper = 0;
-  for (size_t i = 0; i < = out_size - 1; ++i) {
+  for (size_t i = 0; i <= out_size - 1; ++i) {
     const float in = scaler(i, scale);
     const float in_f = std::floor(in);
     interpolation[i].lower = std::max(static_cast<size_t>(in_f), static_cast<size_t>(0));
@@ -50,10 +50,11 @@ inline void compute_interpolation_weights(const Scaler scaler, const size_t out_
   }
 }
 
-inline float compute_lerp(const float top_left, const float top_right, const float bottom_left,
-                          const float bottom_right, const float x_lerp, const float y_lerp) {
-  const float top = top_left + (top_right - top_left) * x_lerp;
-  const float bottom = bottom_left + (bottom_right - bottom_left) * x_lerp;
+template <typename T>
+inline float compute_lerp(T top_left, T top_right, T bottom_left,
+                          T bottom_right, T x_lerp, T y_lerp) {
+  T top = top_left + (top_right - top_left) * x_lerp;
+  T bottom = bottom_left + (bottom_right - bottom_left) * x_lerp;
   return top + (bottom - top) * y_lerp;
 }
 
@@ -108,8 +109,8 @@ void ResizeBilinearCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs
   std::vector<CachedInterpolation> ys(out_height + 1);
   std::vector<CachedInterpolation> xs(out_width + 1);
 
-  compute_interpolation_weights(LegacyScaler(), out_height, in_height, height_scale, ys.data);
-  compute_interpolation_weights(LegacyScaler(), out_width, in_width, width_scale, xs.data);
+  compute_interpolation_weights(LegacyScaler(), out_height, in_height, height_scale, ys.data());
+  compute_interpolation_weights(LegacyScaler(), out_width, in_width, width_scale, xs.data());
 
   for (size_t b = 0; b < batch_size; ++b) {
     for (size_t c = 0; c < channel; ++c) {
@@ -123,7 +124,7 @@ void ResizeBilinearCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs
           const T xs_lerp = T(xs[w].lerp);
           const T top_left(ys_input_lower_ptr[xs_lower]);
           const T top_right(ys_input_lower_ptr[xs_upper]);
-          const T bottom_left(ys_input_upper_ptr[xs_lower);
+          const T bottom_left(ys_input_upper_ptr[xs_lower]);
           const T bottom_right(ys_input_upper_ptr[xs_upper]);
           output_addr[h * out_width + w] =
             compute_lerp(top_left, top_right, bottom_left, bottom_right, xs_lerp, ys_lerp);
