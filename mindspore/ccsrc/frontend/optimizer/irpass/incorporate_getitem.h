@@ -613,15 +613,85 @@ class IncorporateGetitemSwitchLayerB : public AnfVisitor {
   internal::GetItemTransformACrossGraph getitem_transform_;
 };
 
+// {kPrimMakeTuple, {{prim::kPrimTupleGetItem, X, 0}, {prim::kPrimTupleGetItem, X, 1}, ...}}
+class IncorporateMakeTupleGetitem : public AnfVisitor {
+ public:
+  IncorporateMakeTupleGetitem() {}
+  ~IncorporateMakeTupleGetitem() override = default;
+
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    if (!IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+      return nullptr;
+    }
+    Reset();
+    auto size = node->cast<CNodePtr>()->inputs().size();
+    auto IsGetItemCNode = [](const AnfNodePtr &node) -> bool {
+      if (!IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+        return false;
+      }
+      auto &inputs = node->cast<CNodePtr>()->inputs();
+      if (inputs.size() != 3) {
+        return false;
+      }
+      return true;
+    };
+
+    AnfVisitor::Match(prim::kPrimMakeTuple, std::vector<PredicateFuncType>(size - 1, IsGetItemCNode))(node);
+    if (getitem_.size() != size - 1) {
+      return nullptr;
+    }
+
+    bool is_matched = true;
+    AnfNodePtr matched_node = nullptr;
+    int idx = -1;
+    int current_idx = 0;
+    for (auto &item : getitem_) {
+      // Check if the index is matched.
+      auto input2 = item->cast<CNodePtr>()->inputs()[2];
+      idx = input2->cast<Int32ImmPtr>()->value();
+      if (idx != current_idx) {
+        is_matched = false;
+        break;
+      }
+      current_idx++;
+
+      // Check if the same node at input[1]
+      auto input1 = item->cast<CNodePtr>()->inputs()[1];
+      if (matched_node == nullptr) {
+        matched_node = input1;
+        continue;
+      }
+      if (matched_node != input1) {
+        is_matched = false;
+        break;
+      }
+    }
+    if (is_matched) {
+      return matched_node;
+    } else {
+      return nullptr;
+    }
+  }
+
+  void Visit(const CNodePtr &cnode) override { getitem_.emplace_back(cnode); }
+
+  void Reset() { getitem_.clear(); }
+
+ private:
+  std::vector<AnfNodePtr> getitem_;
+};
+
 class IncorporateGetitemSet : public OptimizerCaller {
  public:
   IncorporateGetitemSet()
       : incorporate_getitem_(std::make_shared<IncorporateGetitem>()),
+        incorporate_getitem_and_maketuple_(std::make_shared<IncorporateMakeTupleGetitem>()),
         incorporate_getitem_switch_(std::make_shared<IncorporateGetitemSwitch>()),
         incorporate_getitem_switch_layer_a_(std::make_shared<IncorporateGetitemSwitchLayerA>()),
         incorporate_getitem_switch_layer_b_(std::make_shared<IncorporateGetitemSwitchLayerB>()) {
     eliminaters_.emplace_back(incorporate_getitem_);
     eliminaters_.emplace_back(incorporate_getitem_switch_);
+    eliminaters_.emplace_back(incorporate_getitem_and_maketuple_);
     eliminaters_.emplace_back(incorporate_getitem_switch_layer_a_);
     eliminaters_.emplace_back(incorporate_getitem_switch_layer_b_);
   }
@@ -639,8 +709,8 @@ class IncorporateGetitemSet : public OptimizerCaller {
   }
 
  private:
-  OptimizerCallerPtr incorporate_getitem_, incorporate_getitem_switch_, incorporate_getitem_switch_layer_a_,
-    incorporate_getitem_switch_layer_b_;
+  OptimizerCallerPtr incorporate_getitem_, incorporate_getitem_and_maketuple_, incorporate_getitem_switch_,
+    incorporate_getitem_switch_layer_a_, incorporate_getitem_switch_layer_b_;
   std::vector<OptimizerCallerPtr> eliminaters_{};
 };
 }  // namespace irpass
