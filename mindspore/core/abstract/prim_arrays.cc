@@ -377,5 +377,37 @@ AbstractBasePtr InferImplDynamicShape(const AnalysisEnginePtr &, const Primitive
 
   return tensor->ToAbstract();
 }
+
+AbstractBasePtr InferImplDynamicRange(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                      const AbstractBasePtrList &args_spec_list) {
+  const std::string &op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 3);
+  AbstractScalarPtr range_start = CheckArg<AbstractScalar>(op_name, args_spec_list, 0);
+  AbstractScalarPtr range_end = CheckArg<AbstractScalar>(op_name, args_spec_list, 1);
+  AbstractScalarPtr range_delta = CheckArg<AbstractScalar>(op_name, args_spec_list, 2);
+
+  // all inputs have to be int32 or float16
+  // framework doesn't cast literals in python to float16, what to do here?
+  (void)CheckScalarType(range_start, {kInt32, kFloat16}, "range_start input of DynamicRange should be %s");
+  (void)CheckScalarType(range_end, {kInt32, kFloat16}, "range_start input of DynamicRange should be %s");
+  (void)CheckScalarType(range_delta, {kInt32, kFloat16}, "range_start input of DynamicRange should be %s");
+
+  // check all 3 inputs are same type
+  if (!IsIdentidityOrSubclass(range_start->BuildType(), range_end->BuildType()) ||
+      !IsIdentidityOrSubclass(range_end->BuildType(), range_delta->BuildType())) {
+    MS_LOG(EXCEPTION) << "Invalid input type, all inputs must have same type, got: " << args_spec_list[0]->type_name()
+        << ", " << args_spec_list[1]->type_name() << ", and " << args_spec_list[2]->type_name();
+  }
+
+  TypePtr ids_idx_type = kInt32;
+  if (range_start->GetTypeTrack() != nullptr) {
+    ids_idx_type = range_start->GetTypeTrack();
+  }
+
+  // what's the difference between putting a TypePtr, ShapeVector here, as opposed
+  // to putting a {tensor-element() OR scalar}, shared_ptr<Shape> here?
+  ShapeVector ids_shape = {Shape::SHP_ANY};
+  return std::make_shared<AbstractTensor>(ids_idx_type, ids_shape);
+}
 }  // namespace abstract
 }  // namespace mindspore
