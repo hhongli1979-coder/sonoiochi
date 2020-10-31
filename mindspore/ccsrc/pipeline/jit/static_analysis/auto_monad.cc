@@ -64,6 +64,29 @@ bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr) {
   return false;
 }
 
+// Add or get a monad parameter.
+AnfNodePtr AddMonadParameter(const FuncGraphPtr &func_graph, const std::string &name,
+                             const abstract::AbstractBasePtr &abs) {
+  // Search for existed parameters, return it if found.
+  for (auto &node : func_graph->parameters()) {
+    auto para = dyn_cast<Parameter>(node);
+    if (para == nullptr) {
+      continue;
+    }
+    auto para_abs = para->abstract();
+    if (para->name() == name && para_abs && *para_abs == *abs) {
+      return para;
+    }
+  }
+  // Create a new parameter if not existed.
+  auto para = std::make_shared<Parameter>(func_graph);
+  para->set_name(name);
+  para->debug_info()->set_name(name);
+  para->set_abstract(abs);
+  func_graph->add_parameter(para);
+  return para;
+}
+
 // Gets effect info from a primitive by its attributes.
 EffectInfo GetEffectInfo(const PrimitivePtr &prim) {
   bool mem = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM);
@@ -134,11 +157,54 @@ int GetSideEffectPropagate(const PrimitivePtr &prim) {
   return 0;
 }
 
+// Trace effect info for Switch cnode.
+EffectInfo TraceSwitchEffectInfo(const CNodePtr &cnode) {
+  constexpr size_t switch_cnode_size = 4;
+  constexpr size_t branch1_index = 2;
+  constexpr size_t branch2_index = 3;
+  if (cnode->size() != switch_cnode_size) {
+    MS_LOG(EXCEPTION) << "Invalid switch node: " << cnode->DebugString();
+  }
+  auto branch1 = GetValueNode<FuncGraphPtr>(cnode->input(branch1_index));
+  auto branch2 = GetValueNode<FuncGraphPtr>(cnode->input(branch2_index));
+  // For some case, only one branch is set.
+  if (branch1 != nullptr && branch2 == nullptr) {
+    return GetEffectInfo(branch1);
+  }
+  if (branch1 == nullptr && branch2 != nullptr) {
+    return GetEffectInfo(branch2);
+  }
+  MS_EXCEPTION_IF_NULL(branch1);
+  MS_EXCEPTION_IF_NULL(branch2);
+  EffectInfo info1 = GetEffectInfo(branch1);
+  EffectInfo info2 = GetEffectInfo(branch2);
+  // Merge effect info from both branches.
+  std::cout << "TraceSwitchEffectInfo: " << cnode->DebugString() << std::endl;
+  EffectInfo info = {.state = EffectInfo::kDetected,
+                     .memory = (info1.memory || info2.memory),
+                     .io = (info1.io || info2.io),
+                     .load = (info1.load || info2.load)};
+  // Ensure both branches graph have same monad parameters.
+  if (info.memory || info.load) {
+    (void)AddMonadParameter(branch1, "u", kUMonad->ToAbstract());
+    (void)AddMonadParameter(branch2, "u", kUMonad->ToAbstract());
+  }
+  if (info.io) {
+    (void)AddMonadParameter(branch1, "io", kIOMonad->ToAbstract());
+    (void)AddMonadParameter(branch2, "io", kIOMonad->ToAbstract());
+  }
+  return info;
+}
+
 // Trace a cnode for effect info.
 EffectInfo TraceEffectInfo(const CNodePtr &cnode) {
+  auto prim = GetPrimitive(cnode);
+  if (IsPrimitiveEquals(prim, prim::kPrimSwitch)) {
+    // Special handling for Switch primitive.
+    return TraceSwitchEffectInfo(cnode);
+  }
   // For high-order pritimive such as Partial,
   // we trace effect info from its argument.
-  auto prim = GetPrimitive(cnode);
   int index = GetSideEffectPropagate(prim);
   if (index > 0 && index < static_cast<int>(cnode->size())) {
     return TraceEffectInfo(cnode->input(static_cast<size_t>(index)));
@@ -560,10 +626,10 @@ class AutoMonadConverter {
     if (u_ == nullptr) {
       if (top_) {
         u_ = NewValueNode(kUMonad);
+        u_->set_abstract(kUMonad->ToAbstract());
       } else {
-        u_ = AddParameter("u");
+        u_ = AddMonadParameter(func_graph_, "u", kUMonad->ToAbstract());
       }
-      u_->set_abstract(kUMonad->ToAbstract());
     }
     return u_;
   }
@@ -572,20 +638,12 @@ class AutoMonadConverter {
     if (io_ == nullptr) {
       if (top_) {
         io_ = NewValueNode(kIOMonad);
+        io_->set_abstract(kIOMonad->ToAbstract());
       } else {
-        io_ = AddParameter("io");
+        io_ = AddMonadParameter(func_graph_, "io", kIOMonad->ToAbstract());
       }
-      io_->set_abstract(kIOMonad->ToAbstract());
     }
     return io_;
-  }
-
-  ParameterPtr AddParameter(const std::string &name) {
-    auto para = std::make_shared<Parameter>(func_graph_);
-    para->set_name(name);
-    para->debug_info()->set_name(name);
-    func_graph_->add_parameter(para);
-    return para;
   }
 
   // Retrun true if this func graph simply call another function, such as:
