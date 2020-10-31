@@ -317,13 +317,13 @@ class BatchNorm1d(_BatchNorm):
 
 class BatchNorm2d(_BatchNorm):
     r"""
-    Batch normalization layer over a 4D input.
+    Batch normalization layer with 4D input.
 
-    Batch Normalization is widely used in convolutional networks. This layer
-    applies Batch Normalization over a 4D input (a mini-batch of 2D inputs with
+    Batch Normalization is widely used in convolution network. This layer
+    applies Batch Normalization with 4D input (a mini-batch of 2D inputs with
     additional channel dimension) to avoid internal covariate shift as described
     in the paper `Batch Normalization: Accelerating Deep Network Training by
-    Reducing Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It
+    Reducing Internal Covariate Shift <https://arxiv.org/abs/1502.03167>. It
     rescales and recenters the feature using a mini-batch of data and
     the learned parameters which can be described in the following formula.
 
@@ -335,7 +335,8 @@ class BatchNorm2d(_BatchNorm):
         changed after net was initilized.
 
     Args:
-        num_features (int): `C` from an expected input of size (N, C, H, W).
+        num_features (int): The number of axis that should be normalized (typically the features axis).
+            For instance, num_features=1 which mean `C` in Tensor format (N, C, H, W).
         eps (float): A value added to the denominator for numerical stability. Default: 1e-5.
         momentum (float): A floating hyperparameter of the momentum for the
             running_mean and running_var computation. Default: 0.9.

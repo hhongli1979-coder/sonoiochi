@@ -590,8 +590,6 @@ class FusedBatchNorm(Primitive):
     .. math::
         y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
 
-    where :math:`\gamma` is scale, :math:`\beta` is bias, :math:`\epsilon` is epsilon.
-
     Args:
         mode (int): Mode of batch normalization, value is 0 or 1. Default: 0.
         epsilon (float): A small value added for numerical stability. Default: 1e-5.
@@ -601,8 +599,8 @@ class FusedBatchNorm(Primitive):
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`.
-        - **scale** (Tensor) - Tensor of shape :math:`(C,)`.
-        - **bias** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **gamma** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **beta** (Tensor) - Tensor of shape :math:`(C,)`.
         - **mean** (Tensor) - Tensor of shape :math:`(C,)`.
         - **variance** (Tensor) - Tensor of shape :math:`(C,)`.
 
@@ -610,31 +608,31 @@ class FusedBatchNorm(Primitive):
         Tuple of 5 Tensor, the normalized input and the updated parameters.
 
         - **output_x** (Tensor) - The same type and shape as the `input_x`.
-        - **updated_scale** (Tensor) - Tensor of shape :math:`(C,)`.
-        - **updated_bias** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **updated_gamma** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **updated_beta** (Tensor) - Tensor of shape :math:`(C,)`.
         - **updated_moving_mean** (Tensor) - Tensor of shape :math:`(C,)`.
         - **updated_moving_variance** (Tensor) - Tensor of shape :math:`(C,)`.
 
     Examples:
         >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
-        >>> scale = Tensor(np.ones([64]), mindspore.float32)
-        >>> bias = Tensor(np.ones([64]), mindspore.float32)
+        >>> gamma = Tensor(np.ones([64]), mindspore.float32)
+        >>> beta = Tensor(np.ones([64]), mindspore.float32)
         >>> mean = Tensor(np.ones([64]), mindspore.float32)
         >>> variance = Tensor(np.ones([64]), mindspore.float32)
         >>> op = P.FusedBatchNorm()
-        >>> output = op(input_x, scale, bias, mean, variance)
+        >>> output = op(input_x, gamma, beta, mean, variance)
     """
     __mindspore_signature__ = (
         sig.make_sig('input_x', dtype=sig.sig_dtype.T2),
-        sig.make_sig('scale', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('bias', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('gamma', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('beta', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
         sig.make_sig('mean', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
         sig.make_sig('variance', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
     )
 
     @prim_attr_register
     def __init__(self, mode=0, epsilon=1e-5, momentum=0.1):
-        self.init_prim_io_names(inputs=['x', 'scale', 'b', 'mean', 'variance'],
+        self.init_prim_io_names(inputs=['x', 'gamma', 'beta', 'mean', 'variance'],
                                 outputs=['y', 'running_mean', 'running_variance', 'save_mean', 'save_inv_variance'])
         self.mode = validator.check_int(mode, [0, 1], Rel.IN, 'mode', self.name)
         self.epsilon = validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
@@ -658,8 +656,6 @@ class FusedBatchNormEx(PrimitiveWithInfer):
     .. math::
         y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
 
-    where :math:`\gamma` is scale, :math:`\beta` is bias, :math:`\epsilon` is epsilon.
-
     Args:
         mode (int): Mode of batch normalization, value is 0 or 1. Default: 0.
         epsilon (float): A small value added for numerical stability. Default: 1e-5.
@@ -672,9 +668,9 @@ class FusedBatchNormEx(PrimitiveWithInfer):
     Inputs:
         - **input_x** (Tensor) - The input of FusedBatchNormEx, Tensor of shape :math:`(N, C)`,
           data type: float16 or float32.
-        - **scale** (Tensor) - Parameter scale, same with gamma above-mentioned, Tensor of shape :math:`(C,)`,
+        - **gamma** (Tensor) - Parameter gamma, same with gamma above-mentioned, Tensor of shape :math:`(C,)`,
           data type: float32.
-        - **bias** (Tensor) - Parameter bias, same with beta above-mentioned, Tensor of shape :math:`(C,)`,
+        - **beta** (Tensor) - Parameter beta, same with beta above-mentioned, Tensor of shape :math:`(C,)`,
           data type: float32.
         - **mean** (Tensor) - mean value, Tensor of shape :math:`(C,)`, data type: float32.
         - **variance** (Tensor) - variance value, Tensor of shape :math:`(C,)`, data type: float32.
@@ -683,8 +679,8 @@ class FusedBatchNormEx(PrimitiveWithInfer):
         Tuple of 6 Tensors, the normalized input, the updated parameters and reserve.
 
         - **output_x** (Tensor) - The input of FusedBatchNormEx, same type and shape as the `input_x`.
-        - **updated_scale** (Tensor) - Updated parameter scale, Tensor of shape :math:`(C,)`, data type: float32.
-        - **updated_bias** (Tensor) - Updated parameter bias, Tensor of shape :math:`(C,)`, data type: float32.
+        - **updated_gamma** (Tensor) - Updated parameter gamma, Tensor of shape :math:`(C,)`, data type: float32.
+        - **updated_beta** (Tensor) - Updated parameter beta, Tensor of shape :math:`(C,)`, data type: float32.
         - **updated_moving_mean** (Tensor) - Updated mean value, Tensor of shape :math:`(C,)`, data type: float32.
         - **updated_moving_variance** (Tensor) - Updated variance value, Tensor of shape :math:`(C,)`,
           data type: float32.
@@ -692,24 +688,24 @@ class FusedBatchNormEx(PrimitiveWithInfer):
 
     Examples:
         >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
-        >>> scale = Tensor(np.ones([64]), mindspore.float32)
-        >>> bias = Tensor(np.ones([64]), mindspore.float32)
+        >>> gamma = Tensor(np.ones([64]), mindspore.float32)
+        >>> beta = Tensor(np.ones([64]), mindspore.float32)
         >>> mean = Tensor(np.ones([64]), mindspore.float32)
         >>> variance = Tensor(np.ones([64]), mindspore.float32)
         >>> op = P.FusedBatchNormEx()
-        >>> output = op(input_x, scale, bias, mean, variance)
+        >>> output = op(input_x, gamma, beta, mean, variance)
     """
     __mindspore_signature__ = (
         sig.make_sig('input_x', dtype=sig.sig_dtype.T2),
-        sig.make_sig('scale', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('bias', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('gamma', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('beta', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
         sig.make_sig('mean', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
         sig.make_sig('variance', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
     )
 
     @prim_attr_register
     def __init__(self, mode=0, epsilon=1e-5, momentum=0.1, data_format="NCHW"):
-        self.init_prim_io_names(inputs=['x', 'scale', 'b', 'mean', 'variance'],
+        self.init_prim_io_names(inputs=['x', 'gamma', 'beta', 'mean', 'variance'],
                                 outputs=['y', 'save_scale', 'save_bias', 'save_mean', 'save_inv_variance', 'reserve'])
         self.mode = validator.check_int(mode, [0, 1], Rel.IN, 'mode', self.name)
         self.epsilon = validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
@@ -720,25 +716,25 @@ class FusedBatchNormEx(PrimitiveWithInfer):
             raise ValueError("NHWC format only support in GPU target.")
         self.add_prim_attr('data_format', self.format)
 
-    def infer_shape(self, input_x, scale, bias, mean, variance):
+    def infer_shape(self, input_x, gamma, beta, mean, variance):
         input_shape_norm = input_x if self.format == "NCHW" else (input_x[0], input_x[3], input_x[1], input_x[2])
-        validator.check_equal_int(len(scale), 1, "scale rank", self.name)
-        validator.check("scale shape", scale, "bias shape", bias, Rel.EQ, self.name)
-        validator.check("scale shape[0]", scale[0], "input channel", input_shape_norm[1], Rel.EQ, self.name)
+        validator.check_equal_int(len(gamma), 1, "gamma rank", self.name)
+        validator.check("gamma shape", gamma, "bias shape", beta, Rel.EQ, self.name)
+        validator.check("gamma shape[0]", gamma[0], "input channel", input_shape_norm[1], Rel.EQ, self.name)
         validator.check_equal_int(len(mean), 1, "mean rank", self.name)
 
         validator.check("mean shape", mean, "variance shape", variance, Rel.EQ, self.name)
-        validator.check("mean shape", mean, "scale shape", scale, Rel.EQ, self.name)
-        return (input_x, scale, scale, scale, scale, scale)
+        validator.check("mean shape", mean, "gamma shape", gamma, Rel.EQ, self.name)
+        return (input_x, gamma, gamma, gamma, gamma, gamma)
 
-    def infer_dtype(self, input_x, scale, bias, mean, variance):
+    def infer_dtype(self, input_x, gamma, beta, mean, variance):
         validator.check_tensor_type_same({"input_x": input_x}, [mstype.float16, mstype.float32], self.name)
-        args = {"scale": scale, "bias": bias}
+        args = {"gamma": gamma, "beta": beta}
         validator.check_tensor_type_same(args, [mstype.float32], self.name)
         args_moving = {"mean": mean, "variance": variance}
         valid_types = [mstype.tensor_type(mstype.float32)]
         validator.check_type_same(args_moving, valid_types, self.name)
-        return (input_x, scale, scale, scale, scale, scale)
+        return (input_x, gamma, gamma, gamma, gamma, gamma)
 
 
 class BNTrainingReduce(PrimitiveWithInfer):
@@ -788,9 +784,9 @@ class BNTrainingUpdate(PrimitiveWithInfer):
           Tensor of shape :math:`(C,)`.
         - **square_sum** (Tensor) - A 1-D Tensor with float16 or float32 data type for the output of operator
           BNTrainingReduce. Tensor of shape :math:`(C,)`.
-        - **scale** (Tensor) - A 1-D Tensor with float16 or float32, for the scaling factor.
+        - **gamma** (Tensor) - A 1-D Tensor with float16 or float32, for the scaling factor.
           Tensor of shape :math:`(C,)`.
-        - **offset** (Tensor) - A 1-D Tensor with float16 or float32, for the scaling offset.
+        - **beta** (Tensor) - A 1-D Tensor with float16 or float32, for the scaling beta.
           Tensor of shape :math:`(C,)`.
         - **mean** (Tensor) - A 1-D Tensor with float16 or float32, for the scaling mean. Tensor of shape :math:`(C,)`.
         - **variance** (Tensor) - A 1-D Tensor with float16 or float32, for the update variance.
@@ -811,16 +807,16 @@ class BNTrainingUpdate(PrimitiveWithInfer):
         >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
         >>> sum = Tensor(np.ones([64]), mindspore.float32)
         >>> square_sum = Tensor(np.ones([64]), mindspore.float32)
-        >>> scale = Tensor(np.ones([64]), mindspore.float32)
-        >>> offset = Tensor(np.ones([64]), mindspore.float32)
+        >>> gamma = Tensor(np.ones([64]), mindspore.float32)
+        >>> beta = Tensor(np.ones([64]), mindspore.float32)
         >>> mean = Tensor(np.ones([64]), mindspore.float32)
         >>> variance = Tensor(np.ones([64]), mindspore.float32)
         >>> bn_training_update = P.BNTrainingUpdate()
-        >>> output = bn_training_update(input_x, sum, square_sum, scale, offset, mean, variance)
+        >>> output = bn_training_update(input_x, sum, square_sum, gamma, beta, mean, variance)
     """
     @prim_attr_register
     def __init__(self, isRef=True, epsilon=1e-5, factor=0.1):
-        self.init_prim_io_names(inputs=['x', 'sum', 'square_sum', 'scale', 'b', 'mean', 'variance'],
+        self.init_prim_io_names(inputs=['x', 'sum', 'square_sum', 'gamma', 'beta', 'mean', 'variance'],
                                 outputs=['y', 'running_mean', 'running_variance', 'save_mean', 'save_inv_variance'])
         validator.check_value_type("isRef", isRef, [bool], self.name)
         validator.check_value_type("epsilon", epsilon, [float], self.name)
@@ -828,28 +824,28 @@ class BNTrainingUpdate(PrimitiveWithInfer):
         self.epsilon = validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', 'BNTrainingUpdate')
         self.factor = validator.check_float_range(factor, 0, 1, Rel.INC_BOTH, 'factor', 'BNTrainingUpdate')
 
-    def infer_shape(self, x, sum, square_sum, scale, b, mean, variance):
+    def infer_shape(self, x, sum, square_sum, gamma, beta, mean, variance):
         validator.check_equal_int(len(x), 4, "x rank", self.name)
         validator.check_equal_int(len(sum), 1, "sum rank", self.name)
         validator.check_equal_int(len(square_sum), 1, "square_sum rank", self.name)
-        validator.check_equal_int(len(scale), 1, "scale rank", self.name)
-        validator.check_equal_int(len(b), 1, "b rank", self.name)
+        validator.check_equal_int(len(gamma), 1, "gamma rank", self.name)
+        validator.check_equal_int(len(beta), 1, "beta rank", self.name)
         validator.check_equal_int(len(mean), 1, "mean rank", self.name)
         validator.check_equal_int(len(variance), 1, "variance rank", self.name)
         validator.check("sum shape", sum, "x_shape[1]", x[1], Rel.EQ, self.name)
         validator.check("square_sum shape", square_sum, "sum", sum, Rel.EQ, self.name)
-        validator.check("scale shape", scale, "x_shape[1]", x[1], Rel.EQ, self.name)
-        validator.check("offset shape", b, "x_shape[1]", x[1], Rel.EQ, self.name)
+        validator.check("gamma shape", gamma, "x_shape[1]", x[1], Rel.EQ, self.name)
+        validator.check("beta shape", beta, "x_shape[1]", x[1], Rel.EQ, self.name)
         validator.check("mean shape", mean, "x_shape[1]", x[1], Rel.EQ, self.name)
         validator.check("variance shape", variance, "x_shape[1]", x[1], Rel.EQ, self.name)
         return (x, variance, variance, variance, variance)
 
-    def infer_dtype(self, x, sum, square_sum, scale, b, mean, variance):
+    def infer_dtype(self, x, sum, square_sum, gamma, beta, mean, variance):
         validator.check_tensor_type_same({"x_type": x}, [mstype.float16, mstype.float32], self.name)
         validator.check_tensor_type_same({"sum_type": sum}, [mstype.float16, mstype.float32], self.name)
         validator.check_tensor_type_same({"square_sum_type": square_sum}, [mstype.float16, mstype.float32], self.name)
-        validator.check_tensor_type_same({"scale_type": scale}, [mstype.float16, mstype.float32], self.name)
-        validator.check_tensor_type_same({"b_type": b}, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_type_same({"gamma_type": gamma}, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_type_same({"beta_type": beta}, [mstype.float16, mstype.float32], self.name)
         validator.check_tensor_type_same({"mean_type": mean}, [mstype.float16, mstype.float32], self.name)
         validator.check_tensor_type_same({"variance_type": variance}, [mstype.float16, mstype.float32], self.name)
         return (x, variance, variance, variance, variance)
@@ -869,8 +865,6 @@ class BatchNorm(PrimitiveWithInfer):
     .. math::
         y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
 
-    where :math:`\gamma` is scale, :math:`\beta` is bias, :math:`\epsilon` is epsilon.
-
     Args:
         is_training (bool): If `is_training` is True, `mean` and `variance` are computed during training.
             If `is_training` is False, they're loaded from checkpoint during inference. Default: False.
@@ -880,8 +874,8 @@ class BatchNorm(PrimitiveWithInfer):
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
-        - **scale** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
-        - **bias** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
+        - **gamma** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
+        - **beta** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `gamma`.
         - **mean** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
         - **variance** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `mean`.
 
@@ -889,19 +883,19 @@ class BatchNorm(PrimitiveWithInfer):
         Tuple of 5 Tensor, the normalized inputs and the updated parameters.
 
         - **output_x** (Tensor) - The same type and shape as the input_x. The shape is :math:`(N, C)`.
-        - **updated_scale** (Tensor) - Tensor of shape :math:`(C,)`.
-        - **updated_bias** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **updated_gamma** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **updated_beta** (Tensor) - Tensor of shape :math:`(C,)`.
         - **reserve_space_1** (Tensor) - Tensor of shape :math:`(C,)`.
         - **reserve_space_2** (Tensor) - Tensor of shape :math:`(C,)`.
 
     Examples:
         >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
-        >>> scale = Tensor(np.ones([64]), mindspore.float32)
-        >>> bias = Tensor(np.ones([64]), mindspore.float32)
+        >>> gamma = Tensor(np.ones([64]), mindspore.float32)
+        >>> beta = Tensor(np.ones([64]), mindspore.float32)
         >>> mean = Tensor(np.ones([64]), mindspore.float32)
         >>> variance = Tensor(np.ones([64]), mindspore.float32)
         >>> batch_norm = P.BatchNorm()
-        >>> output = batch_norm(input_x, scale, bias, mean, variance)
+        >>> output = batch_norm(input_x, gamma, beta, mean, variance)
     """
 
     @prim_attr_register
@@ -912,23 +906,23 @@ class BatchNorm(PrimitiveWithInfer):
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
         self.add_prim_attr('data_format', self.format)
-        self.init_prim_io_names(inputs=['x', 'scale', 'offset', 'mean', 'variance'],
+        self.init_prim_io_names(inputs=['x', 'gamma', 'beta', 'mean', 'variance'],
                                 outputs=['y', 'batch_mean', 'batch_variance', 'reserve_space_1', 'reserve_space_2'])
 
-    def infer_shape(self, input_x, scale, bias, mean, variance):
+    def infer_shape(self, input_x, gamma, beta, mean, variance):
         input_shape_norm = input_x if self.format == "NCHW" else (input_x[0], input_x[3], input_x[1], input_x[2])
-        validator.check_equal_int(len(scale), 1, "scale rank", self.name)
-        validator.check("scale shape", scale, "bias shape", bias, Rel.EQ, self.name)
-        validator.check("scale shape[0]", scale[0], "input_x channel", input_shape_norm[1], Rel.EQ, self.name)
+        validator.check_equal_int(len(gamma), 1, "gamma rank", self.name)
+        validator.check("gamma shape", gamma, "beta shape", beta, Rel.EQ, self.name)
+        validator.check("gamma shape[0]", gamma[0], "input_x channel", input_shape_norm[1], Rel.EQ, self.name)
         if not self.is_training:
             validator.check_equal_int(len(mean), 1, "mean rank", self.name)
             validator.check("mean shape", mean, "variance shape", variance, Rel.EQ, self.name)
-            validator.check("mean shape", mean, "scale shape", scale, Rel.EQ, self.name)
-        return (input_x, scale, scale, scale, scale)
+            validator.check("mean shape", mean, "gamma shape", gamma, Rel.EQ, self.name)
+        return (input_x, gamma, gamma, gamma, gamma)
 
-    def infer_dtype(self, input_x, scale, bias, mean, variance):
+    def infer_dtype(self, input_x, gamma, beta, mean, variance):
         validator.check_tensor_type_same({"input_x": input_x}, [mstype.float16, mstype.float32], self.name)
-        args = {"scale": scale, "bias": bias}
+        args = {"gamma": gamma, "beta": beta}
         validator.check_tensor_type_same(args, [mstype.float16, mstype.float32], self.name)
         args_moving = {"mean": mean, "variance": variance}
         if self.is_training:
@@ -937,7 +931,7 @@ class BatchNorm(PrimitiveWithInfer):
         else:
             args_moving = {"mean": mean, "variance": variance}
             validator.check_tensor_type_same(args_moving, [mstype.float16, mstype.float32], self.name)
-        return (input_x, scale, bias, input_x, input_x)
+        return (input_x, gamma, beta, input_x, input_x)
 
 
 class Conv2D(PrimitiveWithInfer):
@@ -2351,7 +2345,7 @@ class LayerNorm(Primitive):
     .. math::
         y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
 
-    where :math:`\gamma` is scale, :math:`\beta` is bias, :math:`\epsilon` is epsilon.
+    where :math:`\gamma` is scale, :math:`\beta` is beta, :math:`\epsilon` is epsilon.
 
     Args:
         begin_norm_axis (int): The begin axis of the `input_x` to apply LayerNorm,

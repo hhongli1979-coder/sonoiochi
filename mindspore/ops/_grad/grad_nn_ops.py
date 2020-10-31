@@ -561,10 +561,10 @@ def get_bprop_fused_batch_norm(self):
     """Grad definition for `FusedBatchNorm` operation."""
     input_grad = G.FusedBatchNormGrad(self.epsilon, self.momentum)
 
-    def bprop(x, scale, b, mean, variance, out, dout):
+    def bprop(x, gamma, beta, mean, variance, out, dout):
         saved_mean = out[3]
         saved_variance = out[4]
-        out = input_grad(dout[0], x, scale, saved_mean, saved_variance)
+        out = input_grad(dout[0], x, gamma, saved_mean, saved_variance)
         dx = out[0]
         dscale = out[1]
         dbias = out[2]
@@ -578,11 +578,11 @@ def get_bprop_fused_batch_norm_ex(self):
     """Grad definition for `FusedBatchNormEx` operation."""
     input_grad = G.FusedBatchNormGradEx(self.epsilon, self.momentum, self.format)
 
-    def bprop(x, scale, b, mean, variance, out, dout):
+    def bprop(x, gamma, beta, mean, variance, out, dout):
         saved_mean = out[3]
         saved_variance = out[4]
         reserve = out[5]
-        out = input_grad(dout[0], x, scale, saved_mean, saved_variance, reserve)
+        out = input_grad(dout[0], x, gamma, saved_mean, saved_variance, reserve)
         dx = out[0]
         dscale = out[1]
         dbias = out[2]
@@ -597,14 +597,14 @@ def get_bprop_batch_norm(self):
     is_training = self.is_training
     input_grad = G.BatchNormGrad(is_training, self.epsilon)
 
-    def bprop(x, scale, b, mean, variance, out, dout):
+    def bprop(x, gamma, beta, mean, variance, out, dout):
         if is_training:
             saved_reserve_1 = out[3]
             saved_reserve_2 = out[4]
         else:
             saved_reserve_1 = mean
             saved_reserve_2 = variance
-        out = input_grad(dout[0], x, scale, saved_reserve_1, saved_reserve_2)
+        out = input_grad(dout[0], x, gamma, saved_reserve_1, saved_reserve_2)
         dx = out[0]
         dscale = out[1]
         dbias = out[2]
