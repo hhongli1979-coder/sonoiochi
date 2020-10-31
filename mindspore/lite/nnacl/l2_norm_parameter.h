@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #ifndef MINDSPORE_LITE_NNACL_L2NORM_PARAMETER_H_
 #define MINDSPORE_LITE_NNACL_L2NORM_PARAMETER_H_
 
 #include "nnacl/op_base.h"
+#include "nnacl/quantization/quantize.h"
 
 typedef struct L2NormParameter {
   OpParameter op_parameter_;
@@ -29,5 +29,10 @@ typedef struct L2NormParameter {
   size_t shape_num_;
   ActType act_type_;
 } L2NormParameter;
+
+typedef struct {
+  QuantArg in_;
+  QuantArg out_;
+} L2NormQuantArg;
 
 #endif  // MINDSPORE_LITE_NNACL_L2NORM_PARAMETER_H_
