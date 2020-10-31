@@ -457,6 +457,9 @@ PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node);
 // used to check whether an AnfNode is a valuenode having some Primitive value
 bool IsPrimitive(const AnfNodePtr &node, const PrimitivePtr &value);
 
+// Check whether two primitives are same.
+bool IsPrimitiveEquals(const PrimitivePtr &prim1, const PrimitivePtr &prim2);
+
 // used to check whether a ValueNode has some kind of value
 template <typename T>
 static bool IsValueNode(const AnfNodePtr &node) {

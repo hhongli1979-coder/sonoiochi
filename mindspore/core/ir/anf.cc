@@ -182,6 +182,13 @@ bool IsPrimitive(const AnfNodePtr &node, const PrimitivePtr &value) {
   return false;
 }
 
+bool IsPrimitiveEquals(const PrimitivePtr &prim1, const PrimitivePtr &prim2) {
+  if (prim1 == nullptr || prim2 == nullptr) {
+    return false;
+  }
+  return (prim1 == prim2) || (prim1->Hash() == prim2->Hash() && prim1->name() == prim2->name());
+}
+
 size_t NewSeenGeneration() {
   static size_t seen_generation = 0;
   return ++seen_generation;
