@@ -14,16 +14,13 @@
  * limitations under the License.
  */
 
-#include "backend/kernel_compiler/gpu/nn/uniform_sampler_gpu_kernel.h"
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_UNIFORM_CANDIDATE_SAMPLER_IMPL_CUH_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_UNIFORM_CANDIDATE_SAMPLER_IMPL_CUH_
+#include <cuda_runtime.h>
+#include "runtime/device/gpu/cuda_common.h"
 
-namespace mindspore {
-namespace kernel {
-MS_REG_GPU_KERNEL_TWO(UniformSampler,
-                      KernelAttr()
-                        .AddInputAttr(kNumberTypeInt32)
-                        .AddOutputAttr(kNumberTypeInt32)
-                        .AddOutputAttr(kNumberTypeFloat32)
-                        .AddOutputAttr(kNumberTypeFloat32),
-                      UniformSamplerGpuKernel, int, float)
-}  // namespace kernel
-}  // namespace mindspore
+template <typename S>
+void CalUniformCandidateSampler(const int true_size, const int num_sampled, const S prob_val, S *true_expected_count,
+                       S *sampled_expected_count, cudaStream_t cuda_stream);
+
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_UNIFORM_CANDIDATE_SAMPLER_IMPL_CUH_
