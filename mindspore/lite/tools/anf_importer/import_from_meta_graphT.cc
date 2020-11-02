@@ -162,7 +162,7 @@ int AnfImporterFromMetaGraphT::ConverterCNode() {
     MS_ASSERT(nullptr != cNode);
     auto anf_primitive = ConvertPrimitive(cNode);
     if (anf_primitive == nullptr) {
-      MS_LOG(ERROR) << "cannot obtain anf primitive";
+      MS_LOG(ERROR) << "fail to convert to anf primitive";
       return RET_NULL_PTR;
     }
     std::vector<AnfNodePtr> op_inputs = {anf_primitive};

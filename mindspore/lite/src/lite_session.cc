@@ -285,8 +285,8 @@ int LiteSession::CompileGraph(Model *model) {
   InitGraphInOutTensors(model);
 
   // scheduler kernels
-  Scheduler scheduler(context_);
-  ret = scheduler.Schedule(model, &tensors_, &kernels_);
+  Scheduler scheduler(context_, model, &tensors_, &kernels_, &inputs_, &outputs_);
+  ret = scheduler.Schedule();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Schedule kernels failed: " << ret;
     is_running_.store(false);
@@ -520,7 +520,7 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
     return ret;
   }
 
-  Scheduler scheduler(context_);
+  Scheduler scheduler;
   ret = scheduler.ReSizeKernels(kernels_);
   if (ret != RET_OK) {
     ResetInputsShape(old_dims);

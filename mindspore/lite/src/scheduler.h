@@ -26,10 +26,20 @@
 namespace mindspore::lite {
 class Scheduler {
  public:
-  explicit Scheduler(const InnerContext *ctx) { context_ = const_cast<InnerContext *>(ctx); }
+  Scheduler() = default;
+  explicit Scheduler(const InnerContext *ctx, lite::Model *model, std::vector<Tensor *> *tensors,
+                     std::vector<kernel::LiteKernel *> *kernels, std::vector<Tensor *> *graph_input,
+                     std::vector<Tensor *> *graph_output) {
+    context_ = const_cast<InnerContext *>(ctx);
+    model_ = model;
+    tensors_ = tensors;
+    kernels_ = kernels;
+    graph_inputs_ = graph_input;
+    graph_outputs_ = graph_output;
+  }
   ~Scheduler() = default;
 
-  int Schedule(const lite::Model *model, std::vector<Tensor *> *tensors, std::vector<kernel::LiteKernel *> *kernels);
+  int Schedule();
 
   static int ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels);
 
@@ -37,12 +47,11 @@ class Scheduler {
   kernel::LiteKernel *ScheduleNode(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                                    const mindspore::lite::PrimitiveC *primitive, const Model::Node *cnode);
 
-  int BuildKernels(const lite::Model *model, std::vector<Tensor *> *tensors,
-                   std::vector<kernel::LiteKernel *> *kernels);
+  int BuildKernels();
 
   static int InferShape(const lite::Model *model, std::vector<Tensor *> *tensors);
 
-  int ConstructSubGraphs(std::vector<kernel::LiteKernel *> *kernels);
+  int ConstructSubGraphs();
 
   kernel::SubGraphKernel *CreateSubGraphKernel(const std::vector<kernel::LiteKernel *> &kernels,
                                                kernel::SubGraphType type);
@@ -55,6 +64,13 @@ class Scheduler {
 
  protected:
   InnerContext *context_ = nullptr;
+  lite::Model *model_ = nullptr;
+  std::vector<Tensor *> *tensors_ = nullptr;
+  std::vector<kernel::LiteKernel *> *kernels_ = nullptr;
+  // graph input tensors
+  std::vector<Tensor *> *graph_inputs_ = nullptr;
+  // graph output tensors
+  std::vector<Tensor *> *graph_outputs_ = nullptr;
 };
 }  // namespace mindspore::lite
 

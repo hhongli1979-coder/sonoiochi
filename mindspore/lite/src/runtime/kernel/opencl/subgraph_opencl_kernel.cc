@@ -26,38 +26,6 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 SubGraphOpenCLKernel::~SubGraphOpenCLKernel() { UnInit(); }
 
-int SubGraphOpenCLKernel::ReplaceOutTensorAndKernelToNull(
-  const std::vector<lite::Tensor *> &in_tensors, const std::vector<std::vector<kernel::LiteKernel *>> &in_kernels,
-  OpenCLMemType mem_type) {
-  for (size_t i = 0; i < in_tensors.size(); ++i) {
-    for (auto &jv : in_kernels.at(i)) {
-      auto tensors = (mem_type == OpenCLMemType::IMG) ? jv->in_tensors() : jv->out_tensors();
-      auto ft = std::find_if(tensors.begin(), tensors.end(),
-                             [&in_tensors, &i](lite::Tensor *kv) { return kv == in_tensors.at(i); });
-      if (ft != tensors.end()) {
-        *ft = nullptr;
-      }
-      auto kernels = (mem_type == OpenCLMemType::IMG) ? jv->in_kernels() : jv->out_kernels();
-      std::replace_if(
-        kernels.begin(), kernels.end(),
-        [this, &in_tensors, &i](kernel::LiteKernel *kv) {
-          return std::find_if(kv->in_tensors().begin(), kv->in_tensors().end(),
-                              [&in_tensors, &i](lite::Tensor *xv) { return xv == in_tensors.at(i); }) !=
-                   kv->in_tensors().end() &&
-                 this->nodes_set_.count(kv) == 0;
-        },
-        nullptr);
-      if (mem_type == OpenCLMemType::IMG) {
-        jv->set_in_tensors(tensors);
-        jv->SetInKernel(kernels);
-      } else {
-        jv->set_out_tensors(tensors);
-        jv->SetOutKernel(kernels);
-      }
-    }
-  }
-  return RET_OK;
-}
 int SubGraphOpenCLKernel::ReplaceOutTensorAndKernelToConvert(const lite::Tensor *in_tensor,
                                                              const std::vector<kernel::LiteKernel *> &in_kernels,
                                                              lite::Tensor *new_tensor,
@@ -66,27 +34,47 @@ int SubGraphOpenCLKernel::ReplaceOutTensorAndKernelToConvert(const lite::Tensor 
   auto in_opencl_op = reinterpret_cast<OpenCLKernel *>(in_convert_op);
   for (auto &iv : in_kernels) {
     auto kernels = (mem_type == OpenCLMemType::IMG) ? iv->in_kernels() : iv->out_kernels();
-    auto fk = std::find_if(kernels.begin(), kernels.end(), [&](kernel::LiteKernel *kv) { return kv == nullptr; });
-    if (fk != kernels.end()) {
-      *fk = in_convert_op;
-    } else {
-      kernels.emplace_back(in_convert_op);
+    for (auto outer_kernel : kernels) {
+      auto outer_kernel_tensors =
+        (mem_type == OpenCLMemType::IMG) ? outer_kernel->out_tensors() : outer_kernel->in_tensors();
+      auto ft = std::find(outer_kernel_tensors.begin(), outer_kernel_tensors.end(), in_tensor);
+      if (ft == outer_kernel_tensors.end()) {
+        continue;
+      }
+      std::vector<kernel::LiteKernel *> outer_kernel_kernels =
+        (mem_type == OpenCLMemType::IMG) ? outer_kernel->out_kernels() : outer_kernel->in_kernels();
+      if (nodes_set_.find(outer_kernel) != nodes_set_.end()) {
+        std::replace_if(
+          outer_kernel_tensors.begin(), outer_kernel_tensors.end(),
+          [&](lite::Tensor *tensor) { return tensor == in_tensor; }, new_tensor);
+      } else {
+        std::replace_if(
+          outer_kernel_kernels.begin(), outer_kernel_kernels.end(), [&](kernel::LiteKernel *kv) { return kv == iv; },
+          in_convert_op);
+        std::replace_if(
+          kernels.begin(), kernels.end(), [&](kernel::LiteKernel *kv) { return kv == outer_kernel; }, in_convert_op);
+      }
+      if (mem_type == OpenCLMemType::IMG) {
+        outer_kernel->set_out_tensors(outer_kernel_tensors);
+        outer_kernel->SetOutKernel(outer_kernel_kernels);
+        iv->SetInKernel(kernels);
+        in_opencl_op->AddInKernel(outer_kernel);
+        in_opencl_op->AddOutKernel(iv);
+      } else {
+        outer_kernel->set_in_tensors(outer_kernel_tensors);
+        outer_kernel->SetInKernel(outer_kernel_kernels);
+        iv->SetOutKernel(kernels);
+        in_opencl_op->AddOutKernel(outer_kernel);
+        in_opencl_op->AddInKernel(iv);
+      }
     }
-    auto tensors = (mem_type == OpenCLMemType::IMG) ? iv->in_tensors() : iv->out_tensors();
-    auto ft = std::find_if(tensors.begin(), tensors.end(), [&](lite::Tensor *kv) { return kv == nullptr; });
-    if (ft != tensors.end()) {
-      *ft = new_tensor;
-    } else {
-      tensors.emplace_back(new_tensor);
-    }
+    auto iv_tensors = (mem_type == OpenCLMemType::IMG) ? iv->in_tensors() : iv->out_tensors();
+    std::replace_if(
+      iv_tensors.begin(), iv_tensors.end(), [&](lite::Tensor *tensor) { return tensor == in_tensor; }, new_tensor);
     if (mem_type == OpenCLMemType::IMG) {
-      iv->SetInKernel(kernels);
-      iv->set_in_tensors(tensors);
-      in_opencl_op->AddOutKernel(iv);
+      iv->set_in_tensors(iv_tensors);
     } else {
-      iv->SetOutKernel(kernels);
-      iv->set_out_tensors(tensors);
-      in_convert_op->AddInKernel(iv);
+      iv->set_out_tensors(iv_tensors);
     }
   }
   return RET_OK;
@@ -101,8 +89,6 @@ int SubGraphOpenCLKernel::GenToFormatOp(const std::vector<lite::Tensor *> &in_te
   out_convert_ops->clear();
   MS_ASSERT(in_tensors.size() == to_kernels.size());
   MS_ASSERT(in_tensors.size() == from_kernels.size());
-
-  ReplaceOutTensorAndKernelToNull(in_tensors, in_kernels, mem_type);
 
   for (size_t i = 0; i < in_tensors.size(); ++i) {
     auto dst_format = (mem_type == OpenCLMemType::IMG) ? schema::Format::Format_NHWC4 : schema::Format::Format_NHWC;
@@ -160,20 +146,6 @@ int SubGraphOpenCLKernel::GenToFormatOp(const std::vector<lite::Tensor *> &in_te
     }
 
     ReplaceOutTensorAndKernelToConvert(in_tensors.at(i), in_kernels.at(i), new_tensor, in_convert_op, mem_type);
-
-    // replace in_tensor of inner kernel which use out tensor
-    if (mem_type == OpenCLMemType::BUF) {
-      std::vector<std::vector<kernel::LiteKernel *>> loop_kernels;
-      GetKernelFromToTensor(in_tensors, nodes_, &loop_kernels, true);
-      for (auto &iv : loop_kernels[i]) {
-        auto tensors = iv->in_tensors();
-        auto jv = std::find(tensors.begin(), tensors.end(), in_tensors.at(i));
-        if (jv != tensors.end()) {
-          *jv = new_tensor;
-          iv->set_in_tensors(tensors);
-        }
-      }
-    }
 
     out_convert_ops->emplace_back(in_convert_op);
   }
