@@ -90,10 +90,11 @@ bool IsRealKernelCNode(const CNodePtr &cnode) {
 
 size_t GetMonadInputNum(const CNodePtr &cnode) {
   size_t num = 0;
-  for (int i = static_cast<int>(cnode->size()) - 1; i > 1; --i) {
+  // Count the number of monad inputs, backward.
+  for (int i = static_cast<int>(cnode->size()) - 1; i > 0; --i) {
     auto &input = cnode->input(static_cast<size_t>(i));
-    auto abs = input->abstract();
-    if (abs == nullptr || !abs->isa<abstract::AbstractMonad>()) {
+    if (!HasAbstractMonad(input)) {
+      // Stop count if we encounter a non-monad input.
       break;
     }
     ++num;
@@ -431,13 +432,11 @@ size_t AnfRuntimeAlgorithm::GetOutputTensorNum(const AnfNodePtr &node) {
     auto tuple_type = type->cast<TuplePtr>();
     MS_EXCEPTION_IF_NULL(tuple_type);
     return tuple_type->size();
-  } else if (type->isa<TensorType>() || type->isa<Number>()) {
-    return 1;
-  } else if (type->isa<MonadType>() || type->isa<TypeNone>()) {
-    return 0;
-  } else {
-    return 1;
   }
+  if (type->isa<TypeNone>()) {
+    return 0;
+  }
+  return 1;
 }
 
 std::vector<std::string> AnfRuntimeAlgorithm::GetAllOutputFormats(const AnfNodePtr &node) {
@@ -1082,12 +1081,6 @@ bool AnfRuntimeAlgorithm::IsGraphKernel(const AnfNodePtr &node) {
 bool AnfRuntimeAlgorithm::IsNodeInGraphKernel(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   return node->func_graph() != nullptr && node->func_graph()->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL);
-}
-
-bool AnfRuntimeAlgorithm::IsMonad(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto abs = node->abstract();
-  return (abs && abs->isa<abstract::AbstractMonad>());
 }
 
 bool AnfRuntimeAlgorithm::IsParameterWeight(const ParameterPtr &node) {
