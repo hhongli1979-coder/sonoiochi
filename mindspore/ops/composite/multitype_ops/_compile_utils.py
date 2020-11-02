@@ -444,6 +444,8 @@ def tensor_setitem_by_tuple_with_number(data, tuple_index, value):
                                                          tuple_index,
                                                          const_utils.TENSOR_SETITEM)
     else:
+        if index_elements_type == const_utils.ALL_INT:
+            tuple_index = const_utils.convert_int_to_slice(tuple_index)
         indices = _generate_indices_from_tuple_of_mixed_tensors(data,
                                                                 tuple_index,
                                                                 const_utils.TENSOR_SETITEM)
@@ -495,6 +497,19 @@ def tensor_setitem_by_slice_with_tensor(data, input_slice, value):
 
 def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
     """Assigns the tensor by tuple  with tensor value."""
+    data_shape = data.shape
+    tuple_index_new = ()
+    for i, index in enumerate(tuple_index):
+        if isinstance(index, mstype.int32):
+            if index < -data_shape[i] or index >= data_shape[i]:
+                const_utils.raise_index_error("The index is out of the data's special dimension range.")
+            elif index < 0:
+                tuple_index_new += (tuple_index[i]+data_shape[i],)
+            else:
+                tuple_index_new += (tuple_index[i],)
+        else:
+            tuple_index_new += (tuple_index[i],)
+    tuple_index = tuple_index_new
     if len(tuple_index) == 1:
         data[tuple_index[0]] = value
         return data
@@ -506,6 +521,13 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
                                                          tuple_index,
                                                          const_utils.TENSOR_SETITEM)
     else:
+        if index_elements_type == const_utils.ALL_INT:
+            tuple_index = const_utils.convert_int_to_slice(tuple_index)
+            new_shape = ()
+            for _ in range(len(tuple_index)):
+                new_shape += (1,)
+            new_shape += value.shape
+            value = F.reshape(value, new_shape)
         indices = _generate_indices_from_tuple_of_mixed_tensors(data,
                                                                 tuple_index,
                                                                 const_utils.TENSOR_SETITEM)
@@ -529,6 +551,8 @@ def tensor_setitem_by_tuple_with_tuple(data, tuple_index, value):
                                                          tuple_index,
                                                          const_utils.TENSOR_SETITEM)
     else:
+        if index_elements_type == const_utils.ALL_INT:
+            tuple_index = const_utils.convert_int_to_slice(tuple_index)
         indices = _generate_indices_from_tuple_of_mixed_tensors(data,
                                                                 tuple_index,
                                                                 const_utils.TENSOR_SETITEM)
