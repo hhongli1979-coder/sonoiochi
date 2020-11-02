@@ -233,8 +233,8 @@ std::string ProcessRunnetResult(const int RET_CATEGORY_SUM, const char *const la
   MS_PRINT("Number of tensor elements:%d", tensorNum);
 
   // Get a pointer to the first score.
-  float *temp_scores = static_cast<float *>(outputTensor->MutableData());
-  float scores[RET_CATEGORY_SUM];
+  const float *temp_scores = static_cast<float *>(outputTensor->MutableData());
+  const float scores[RET_CATEGORY_SUM];
   for (int i = 0; i < RET_CATEGORY_SUM; ++i) {
       scores[i] = temp_scores[i];
   }
