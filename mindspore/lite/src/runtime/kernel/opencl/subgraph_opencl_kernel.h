@@ -59,9 +59,6 @@ class SubGraphOpenCLKernel : public SubGraphKernel {
   int UnInit();
   int UpdateTensorDataType();
   int MallocTensorWithReuse();
-  int ReplaceOutTensorAndKernelToNull(const std::vector<lite::Tensor *> &in_tensors,
-                                      const std::vector<std::vector<kernel::LiteKernel *>> &in_kernels,
-                                      OpenCLMemType mem_type);
   int ReplaceOutTensorAndKernelToConvert(const lite::Tensor *in_tensor,
                                          const std::vector<kernel::LiteKernel *> &in_kernels, lite::Tensor *new_tensor,
                                          kernel::LiteKernel *in_convert_op, OpenCLMemType mem_type);

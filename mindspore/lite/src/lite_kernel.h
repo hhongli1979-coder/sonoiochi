@@ -194,13 +194,17 @@ class LiteKernelUtil {
  public:
   static void InitIOKernels(std::vector<kernel::LiteKernel *> &kernels);
 
-  static std::vector<kernel::LiteKernel *> SubgraphInputKernels(const std::vector<kernel::LiteKernel *> &kernels);
+  static std::vector<kernel::LiteKernel *> SubgraphInputKernels(const std::vector<kernel::LiteKernel *> &kernels,
+                                                                const std::vector<lite::Tensor *> *graph_inputs);
 
-  static std::vector<kernel::LiteKernel *> SubgraphOutputKernels(const std::vector<kernel::LiteKernel *> &kernels);
+  static std::vector<kernel::LiteKernel *> SubgraphOutputKernels(const std::vector<kernel::LiteKernel *> &kernels,
+                                                                 const std::vector<lite::Tensor *> *graph_outputs);
 
-  static std::vector<lite::Tensor *> SubgraphInputTensors(const std::vector<kernel::LiteKernel *> &kernels);
+  static std::vector<lite::Tensor *> SubgraphInputTensors(const std::vector<kernel::LiteKernel *> &kernels,
+                                                          const std::vector<lite::Tensor *> *graph_inputs);
 
-  static std::vector<lite::Tensor *> SubgraphOutputTensors(const std::vector<kernel::LiteKernel *> &kernels);
+  static std::vector<lite::Tensor *> SubgraphOutputTensors(const std::vector<kernel::LiteKernel *> &kernels,
+                                                           const std::vector<lite::Tensor *> *graph_outputs);
 
   static int TopologicalSortKernels(std::vector<kernel::LiteKernel *> *kernels);
 
