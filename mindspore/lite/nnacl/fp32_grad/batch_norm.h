@@ -31,10 +31,10 @@ extern "C" {
 
 void sumSpatialBatch(const float *in, int size, int ch, float *out);
 void backwardX(const float *in, const float *dout, const float *scale, const int size, int channels, float eps,
-               double *mean, double *invar, double *xhat_sum, double *dxhat_sum, float *out);
-void backwardScale(const float *x, const double *mean, const double *invar, const float *delta, int batch,
+               float *mean, float *invar, float *xhat_sum, float *dxhat_sum, float *dxmue, float *out);
+void backwardScale(const float *x, const float *mean, const float *invar, const float *delta, int batch,
                    int n, int size, float *scale_updates);
-void meanVar2Double(const float *mean, const float *var, size_t size, float eps, double *dmean, double *invar);
+void var2Invar(float *save_var, size_t size, float eps);
 
 #ifdef __cplusplus
 }
