@@ -28,6 +28,7 @@ ALL_TENSOR = 0
 NO_TENSOR = 1
 CONTAIN_TENSOR = 2
 ALL_SCALAR = 3
+ALL_INT = 4
 
 INT_ = 0
 BOOL_ = 1
@@ -278,12 +279,17 @@ def tuple_element_is_int(indexs):
 @constexpr
 def tuple_index_elements_type(types, op_name):
     """Judges the type of all elements of the tuple."""
+    int_number = 0
     tensors_number = 0
     for ele in types:
         if isinstance(ele, mstype.tensor_type):
             tensors_number += 1
+        elif isinstance(ele,mstype.Int):
+            int_number += 1
     if tensors_number == len(types):
         return ALL_TENSOR
+    if int_number == len(types):
+        return ALL_INT
     if tensors_number == 0:
         return NO_TENSOR
     return CONTAIN_TENSOR
@@ -404,6 +410,14 @@ def compute_new_shape(origin_shape, indexes_shapes_info):
         else:
             new_shape.append(1)
     return tuple(new_shape)
+
+
+@constexpr
+def convert_int_to_slice(tuple_indexes):
+    new_tuple_indexes = []
+    for i in tuple_indexes:
+        new_tuple_indexes.append(slice(i, i+1, 1))
+    return tuple(new_tuple_indexes)
 
 
 @constexpr
