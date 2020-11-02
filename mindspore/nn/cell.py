@@ -281,6 +281,16 @@ class Cell(Cell_):
                 res.append(cast(item, dst_type))
         return tuple(res)
 
+    def make_dict(self, input_dict):
+        class net(Cell):
+            def __init__(self):
+                super().__init__(self)
+
+            def construct(self, input):
+                return input
+
+        return net(input_dict)
+
     def __call__(self, *inputs, **kwargs):
         if kwargs:
             bound_args = inspect.signature(self.construct).bind(*inputs, **kwargs)
@@ -292,7 +302,13 @@ class Cell(Cell_):
                                  "variable key-value pair parameters.")
             if self.enable_hook:
                 raise ValueError("The graph mode does not support hook function.")
-            out = self.compile_and_run(*inputs)
+            new_inputs = list()
+            for item in inputs:
+                if isinstance(item, dict):
+                    new_inputs.append(self.make_dict(item))
+                else:
+                    new_inputs.append(item)
+            out = self.compile_and_run(*new_inputs)
             return out
 
         for item in inputs:
