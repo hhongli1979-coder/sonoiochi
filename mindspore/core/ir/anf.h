@@ -460,6 +460,9 @@ bool IsPrimitive(const AnfNodePtr &node, const PrimitivePtr &value);
 // Check whether two primitives are same.
 bool IsPrimitiveEquals(const PrimitivePtr &prim1, const PrimitivePtr &prim2);
 
+// Check whether the given node has monad abstract.
+bool HasAbstractMonad(const AnfNodePtr &node);
+
 // used to check whether a ValueNode has some kind of value
 template <typename T>
 static bool IsValueNode(const AnfNodePtr &node) {
