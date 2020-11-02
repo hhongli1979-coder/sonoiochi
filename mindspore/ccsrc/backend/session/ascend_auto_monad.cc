@@ -1,0 +1,562 @@
+/**
+ * Copyright 2019 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "backend/session/ascend_auto_monad.h"
+#include <set>
+#include <stack>
+#include <utility>
+#include "utils/ms_context.h"
+#include "base/core_ops.h"
+#include "debug/anf_ir_dump.h"
+#include "pipeline/jit/base.h"
+#include "backend/session/anf_runtime_algorithm.h"
+
+namespace mindspore {
+namespace session {
+namespace {
+
+// Pair of graph and its actual arguments.
+using GraphArgPair = std::pair<KernelGraphPtr, std::vector<AnfNodePtr>>;
+
+// We start label id from 1, and use 0 to indicate label not set.
+constexpr uint32_t kNoLabel = 0;
+
+bool IsSaveGraph() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  return context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+}
+
+void DumpAllGraphs(NotNull<KernelGraphPtr> kg, std::set<KernelGraphPtr> &memo) {
+  if (memo.find(kg) != memo.end()) {
+    return;
+  }
+  memo.insert(kg);
+  std::string file_name = "ascend_auto_monad_" + std::to_string(kg->graph_id()) + ".ir";
+  DumpIR(file_name, kg.get());
+  for (auto &child : kg->child_graph_order()) {
+    auto cg = child.lock();
+    if (cg) {
+      DumpAllGraphs(NOT_NULL(cg), memo);
+    }
+  }
+}
+
+void DumpGraphForDebug(NotNull<KernelGraphPtr> kg) {
+  if (IsSaveGraph()) {
+    std::set<KernelGraphPtr> memo;
+    DumpAllGraphs(kg, memo);
+  }
+}
+
+void DumpExecuteOrder(NotNull<KernelGraphPtr> kg) {
+  if (!IsSaveGraph()) {
+    return;
+  }
+  std::string filename = "ascend_execute_order_" + std::to_string(kg->graph_id()) + ".dat";
+  auto filepath = pipeline::GetSaveGraphsPathName(filename);
+  char real_path[PATH_MAX] = {0};
+#if defined(_WIN32) || defined(_WIN64)
+  if (_fullpath(filepath, filename.c_str(), PATH_MAX) == nullptr) {
+    MS_LOG(DEBUG) << "dir " << filename << " does not exit.";
+  }
+#else
+  if (realpath(filepath.c_str(), real_path) == nullptr) {
+    MS_LOG(DEBUG) << "Dir " << filepath << " does not exit.";
+  }
+#endif
+
+  std::ofstream fout(real_path);
+  if (!fout.is_open()) {
+    MS_LOG(ERROR) << "Open file '" << real_path << "' failed!";
+    return;
+  }
+
+  fout << "Execute order:\n";
+  int index = 0;
+  for (auto &cnode : kg->execution_order()) {
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (IsPrimitiveCNode(cnode, prim::kPrimLabelSet)) {
+      fout << "L" << AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrLabelIndex) << ":\n";
+    }
+    fout << "  [" << index << "], " << cnode->DebugString();
+    if (AnfAlgo::HasNodeAttr(kAttrLabelIndex, cnode)) {
+      fout << " : L" << AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrLabelIndex);
+    }
+    if (AnfAlgo::HasNodeAttr(kAttrLabelSwitchList, cnode)) {
+      auto labels = AnfAlgo::GetNodeAttr<std::vector<uint32_t>>(cnode, kAttrLabelSwitchList);
+      fout << " : ";
+      for (size_t i = 0; i < labels.size(); ++i) {
+        fout << ((i > 0) ? ", L" : "L") << labels[i];
+      }
+    }
+    fout << '\n';
+    index++;
+  }
+  fout.close();
+}
+
+class BaseContext {
+ public:
+  void MarkVisited(const KernelGraphPtr &kg) { visited_graphs_.insert(kg); }
+
+  bool IsVisited(const KernelGraphPtr &kg) const { return visited_graphs_.find(kg) != visited_graphs_.end(); }
+
+ private:
+  std::set<KernelGraphPtr> visited_graphs_;
+};
+
+//
+// AscendAutoMonadContext holds some shared states during auto-moand.
+//
+class AscendAutoMonadContext : public BaseContext {
+ public:
+  // Label id start from 1, and increased by 1 for each new id.
+  uint32_t NewLabel() { return label_id_++; }
+
+  uint32_t CurrentLabel() const { return label_id_; }
+
+ private:
+  uint32_t label_id_ = 1;
+};
+
+//
+// AscendAutoMonadConverter convert control flow to monad form
+// for a kernel graph and its children graphs recursively.
+//
+class AscendAutoMonadConverter {
+ public:
+  AscendAutoMonadConverter(AscendAutoMonadContext &context, const KernelGraphPtr &kg)
+      : context_(context), kernel_graph_(kg) {}
+
+  ~AscendAutoMonadConverter() = default;
+
+  void Run() {
+    // Skip if graph already visited.
+    if (context_.IsVisited(kernel_graph_)) {
+      return;
+    }
+    context_.MarkVisited(kernel_graph_);
+    // Update directly called sub-graphs.
+    kernel_graph_->UpdateChildGraphOrder();
+    // Only sub-graphs have entry label.
+    auto entry_label = GetGraphLabel(kernel_graph_);
+    if (entry_label != kNoLabel) {
+      // Make graph entry point for sub-graphs.
+      MakeGraphEntry(entry_label);
+    }
+    // Handle call and switch nodes.
+    if (!HandleCallSwitch()) {
+      // If no call or switch found, we should
+      // assign output to return parameter,
+      // and then goto the return label.
+      if (return_parameter_) {
+        Assign(return_parameter_, kernel_graph_->output());
+      }
+      if (return_label_ != kNoLabel) {
+        (void)LabelGoto(return_label_);
+      }
+    }
+    // Let output depend on monad.
+    if (monad_) {
+      MakeMonadDepend();
+    }
+  }
+
+ private:
+  // Handle call and switch node, return true if call/switch found.
+  bool HandleCallSwitch() {
+    // We assume that call and switch are always tail calls.
+    auto cnode = dyn_cast<CNode>(kernel_graph_->output());
+    if (cnode == nullptr) {
+      return false;
+    }
+    if (cnode->size() < 1) {
+      MS_LOG(EXCEPTION) << "Invalid CNode: " << cnode->DebugString() << std::endl;
+    }
+    if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimCall)) {
+      HandleCall(cnode);
+      return true;
+    }
+    if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitch)) {
+      HandleSwitch(cnode);
+      return true;
+    }
+    return false;
+  }
+
+  //
+  // Convert call node:
+  //     out = Call(graph, arg)
+  // to:
+  //     r = Assign(graph.para, arg, c)
+  //     c = UpdateState(c, r)
+  //     c = LabelGoto(c) : L1
+  //
+  void HandleCall(const CNodePtr &cnode) {
+    // The callee graph.
+    auto graph = GetCallGraph(cnode);
+    MS_EXCEPTION_IF_NULL(graph);
+
+    // Assign arguments to sub-graph inputs.
+    constexpr size_t call_arg_index = 2;
+    auto &inputs = cnode->inputs();
+    std::vector<AnfNodePtr> args(inputs.begin() + call_arg_index, inputs.end());
+    AssignArguments(args, graph);
+
+    // Goto sub-graph label.
+    uint32_t graph_label = GetOrCreateGraphLabel(graph);
+    auto goto_node = LabelGoto(graph_label);
+
+    // Set child graph attribute, so that process such as 'select kernel' can handle sub graphs.
+    SetChildGrapAttr(goto_node, {graph});
+
+    // Setup output parameter for the return value.
+    auto output_para = MakeOutputParameter(cnode->abstract());
+    kernel_graph_->set_output(output_para);
+
+    // Handle sub-graph recursively.
+    HandleSubGraph(graph, output_para);
+  }
+
+  //
+  // Convert switch node:
+  //     branch1 = Partial(graph1, arg)
+  //     branch2 = Partial(graph2, arg)
+  //     out = Switch(cond, branch1, branch2)
+  // to:
+  //     r = Assign(graph1.para, arg, c)
+  //     c = UpdateState(c, r)
+  //     r = Assign(graph2.para, arg, c)
+  //     c = UpdateState(c, r)
+  //     c = LabelSwitch(cond, c) : L1, L2
+  //     c = LabelSet(c) : <return label>
+  //
+  void HandleSwitch(const CNodePtr &cnode) {
+    // Get both branches of the switch.
+    auto branches = GetSwitchBranches(cnode);
+
+    // Assign arguments and generate labels for both branches
+    std::vector<KernelGraphPtr> graphes;
+    std::vector<uint32_t> labels;
+    for (auto &[graph, args] : branches) {
+      if (graph == nullptr) {
+        MS_LOG(EXCEPTION) << "Invalid switch: " << cnode->DebugString();
+      }
+      AssignArguments(args, graph);
+      graphes.push_back(graph);
+      labels.push_back(GetOrCreateGraphLabel(graph));
+    }
+
+    // Add LabelSwith node.
+    auto switch_node = LabelSwitch(cnode->input(1), labels);
+
+    // Set child graph attribute for switch node.
+    SetChildGrapAttr(switch_node, graphes);
+
+    // Setup return label.
+    uint32_t return_label = context_.NewLabel();
+    LabelSet(return_label);
+
+    // Setup output parameter for the return value.
+    auto output_para = MakeOutputParameter(cnode->abstract());
+    kernel_graph_->set_output(output_para);
+
+    // Handle sub-graphs recursively.
+    for (auto &graph : graphes) {
+      HandleSubGraph(graph, output_para, return_label);
+    }
+  }
+
+  // Handle sub-graphs recursively.
+  void HandleSubGraph(const KernelGraphPtr &graph, const AnfNodePtr &output_para, uint32_t return_label = kNoLabel) {
+    AscendAutoMonadConverter converter(context_, graph);
+    converter.return_parameter_ = output_para;
+    converter.return_label_ = return_label;
+    converter.Run();
+  }
+
+  KernelGraphPtr GetCallGraph(const CNodePtr &cnode) {
+    auto input_graph = cnode->input(kCallKernelGraphIndex);
+    MS_EXCEPTION_IF_NULL(input_graph);
+    return GetValueNode<KernelGraphPtr>(input_graph);
+  }
+
+  GraphArgPair GetSwitchBranch(const CNodePtr &cnode, size_t index) {
+    auto partial_cnode = dyn_cast<CNode>(cnode->input(index));
+    if (partial_cnode == nullptr) {
+      return {nullptr, {}};
+    }
+    auto &inputs = partial_cnode->inputs();
+    if (!IsPrimitive(inputs.at(0), prim::kPrimPartial)) {
+      MS_LOG(EXCEPTION) << "Invalid switch node: " << cnode->DebugString();
+    }
+    auto graph = GetValueNode<KernelGraphPtr>(inputs.at(1));
+    constexpr size_t arg_index = 2;
+    return {graph, {inputs.begin() + arg_index, inputs.end()}};
+  }
+
+  std::vector<GraphArgPair> GetSwitchBranches(const CNodePtr &cnode) {
+    constexpr size_t true_index = 2;
+    constexpr size_t false_index = 3;
+    // Note: true/flase branch is reversed in real kernel.
+    // in graph IR, true is the first branch;
+    // in real kernel, true is the second branch.
+    return {GetSwitchBranch(cnode, false_index), GetSwitchBranch(cnode, true_index)};
+  }
+
+  // Assign actual arguments to graph's formal arguments.
+  void AssignArguments(const std::vector<AnfNodePtr> &args, const KernelGraphPtr &graph) {
+    auto &paras = graph->parameters();
+    if (args.size() != paras.size()) {
+      MS_LOG(EXCEPTION) << "Wrong arg number! " << graph->ToString() << " " << args.size() << " != " << paras.size();
+    }
+    for (size_t i = 0; i < args.size(); ++i) {
+      auto &target = paras.at(i);
+      auto &value = args.at(i);
+      Assign(target, value);
+    }
+  }
+
+  // For some cnode, attributes may set to primitive instance, so we create a new prim instance for each cnode.
+  AnfNodePtr NewPrimitive(const PrimitivePtr &prim) { return NewValueNode(std::make_shared<Primitive>(prim->name())); }
+
+  void Assign(const AnfNodePtr &target, const AnfNodePtr &source) {
+    auto monad = GetMonad();
+    auto assign = NewPrimitive(prim::kPrimAssign);
+    auto cnode = kernel_graph_->NewCNode({assign, target, source, monad});
+    cnode->set_abstract(target->abstract());
+    monad_ = UpdateState(monad, cnode);
+  }
+
+  AnfNodePtr UpdateState(const AnfNodePtr &state, const CNodePtr &cnode) {
+    auto update_state = NewValueNode(prim::kPrimUpdateState);
+    auto update_state_cnode = kernel_graph_->NewCNode({update_state, state, cnode});
+    update_state_cnode->set_abstract(state->abstract());
+    return update_state_cnode;
+  }
+
+  //
+  // Make entry for sub-graph, for example,
+  // from:
+  //   def sub_graph(x, y):
+  //     return add(x, y)
+  // to:
+  //   def sub_graph(x, y, c):
+  //     c = LabelSet(c) : entry_label
+  //     x = Depend(x, c)
+  //     y = Depend(y, c)
+  //     return add(x, y)
+  //
+  void MakeGraphEntry(uint32_t entry_label) {
+    // Set entry label.
+    LabelSet(entry_label);
+    // Let all inputs depend on monad, this ensures that all other
+    // part of the graph is behind the entry LabelSet node.
+    auto monad = GetMonad();
+    for (auto &input : kernel_graph_->inputs()) {
+      auto new_input = MakeDepend(input, monad);
+      kernel_graph_->ReplaceNode(NOT_NULL(input), NOT_NULL(new_input));
+    }
+  }
+
+  CNodePtr MakeDepend(const AnfNodePtr &origin, const AnfNodePtr &input) {
+    auto depend = NewValueNode(prim::kPrimDepend);
+    auto depend_cnode = kernel_graph_->NewCNode({depend, origin, input});
+    depend_cnode->set_abstract(origin->abstract());
+    return depend_cnode;
+  }
+
+  // Let output depend on monad.
+  void MakeMonadDepend() {
+    auto monad = GetMonad();
+    auto origin_output = kernel_graph_->output();
+    MS_EXCEPTION_IF_NULL(origin_output);
+    auto depend_cnode = MakeDepend(origin_output, monad);
+    kernel_graph_->set_output(depend_cnode);
+  }
+
+  // Gets the last monad node, we use a separated UMonad for control flow.
+  AnfNodePtr &GetMonad() {
+    if (monad_ == nullptr) {
+      // We should create monad value node by kernel graph,
+      // so that kernel_info is properly set for it.
+      monad_ = kernel_graph_->NewValueNode(kUMonad->ToAbstract(), kUMonad);
+    }
+    return monad_;
+  }
+
+  CNodePtr LabelGoto(uint32_t label_id) {
+    auto monad = GetMonad();
+    auto label_goto = NewPrimitive(prim::kPrimLabelGoto);
+    auto cnode = kernel_graph_->NewCNode({label_goto, monad});
+    AnfAlgo::SetNodeAttr(kAttrLabelIndex, MakeValue(label_id), cnode);
+    cnode->set_abstract(monad->abstract());
+    monad_ = cnode;
+    return cnode;
+  }
+
+  void LabelSet(uint32_t label_id) {
+    auto monad = GetMonad();
+    auto label_set = NewPrimitive(prim::kPrimLabelSet);
+    auto cnode = kernel_graph_->NewCNode({label_set, monad});
+    AnfAlgo::SetNodeAttr(kAttrLabelIndex, MakeValue(label_id), cnode);
+    cnode->set_abstract(monad->abstract());
+    monad_ = cnode;
+  }
+
+  CNodePtr LabelSwitch(const AnfNodePtr &cond, const std::vector<uint32_t> &labels) {
+    auto monad = GetMonad();
+    auto label_switch = NewPrimitive(prim::kPrimLabelSwitch);
+    auto cnode = kernel_graph_->NewCNode({label_switch, cond, monad});
+    auto label_list = MakeValue(labels);
+    AnfAlgo::SetNodeAttr(kAttrLabelSwitchList, label_list, cnode);
+    cnode->set_abstract(monad->abstract());
+    monad_ = cnode;
+    return cnode;
+  }
+
+  AnfNodePtr MakeOutputParameter(const abstract::AbstractBasePtr &abs) {
+    // Use caller graph output parameter if set.
+    if (return_parameter_ != nullptr) {
+      return return_parameter_;
+    }
+    // Otherwise, create a new one.
+    auto para = kernel_graph_->NewParameter(abs);
+    auto out_para = kernel_graph_->TransTupleToMakeTuple(para);
+    // This is required, so that device memory can be allocated for it.
+    kernel_graph_->AddChildGraphResult(out_para);
+    return out_para;
+  }
+
+  // Return kNoLabel when label id attribute not set for the graph.
+  uint32_t GetGraphLabel(const KernelGraphPtr &kg) {
+    auto value = kg->get_attr(kAttrLabelIndex);
+    if (value == nullptr) {
+      return kNoLabel;
+    }
+    return GetValue<uint32_t>(value);
+  }
+
+  uint32_t GetOrCreateGraphLabel(const KernelGraphPtr &kg) {
+    auto label = GetGraphLabel(kg);
+    if (label == kNoLabel) {
+      // Allocate a new label id and save it to the graph.
+      label = context_.NewLabel();
+      kg->set_attr(kAttrLabelIndex, MakeValue(label));
+    }
+    return label;
+  }
+
+  void SetChildGrapAttr(const AnfNodePtr &node, const std::vector<KernelGraphPtr> &graphs) {
+    AnfAlgo::SetNodeAttr(kAttrChildGraph, MakeValue(graphs), node);
+  }
+
+ private:
+  AscendAutoMonadContext &context_;
+  const KernelGraphPtr kernel_graph_;
+
+  // The control flow monad.
+  AnfNodePtr monad_;
+
+  // Parameter to store return value.
+  AnfNodePtr return_parameter_;
+
+  // Return label id.
+  uint32_t return_label_ = kNoLabel;
+};
+
+class ExecuteOrderGenerator {
+ public:
+  class Context : public BaseContext {};
+  ExecuteOrderGenerator(Context &context, const KernelGraphPtr &graph) : context_(context), graph_(graph) {}
+  ~ExecuteOrderGenerator() = default;
+
+  void Run() {
+    // Skip if graph already visited.
+    if (context_.IsVisited(graph_)) {
+      return;
+    }
+    context_.MarkVisited(graph_);
+
+    // Generate topo-sorted kernel cnodes list for this graph.
+    graph_->SetExecOrderByDefault();
+
+    std::vector<CNodePtr> execution_order;
+    auto &cnodes = graph_->execution_order();
+    for (auto cnode : cnodes) {
+      // Push current node to execution order list.
+      execution_order.push_back(cnode);
+      if (HasSubGraphs(cnode)) {
+        // For cnode with sub-graphs, such as LabelSwitch, LabelGoto,
+        // Generate execute order for these sub-graphs,
+        // and then append them to current execution order list.
+        auto sub_graphs = GetSubGraphs(cnode);
+        for (auto &sub_graph : sub_graphs) {
+          GenerateGraphOrder(sub_graph);
+          AppendGraphOrder(execution_order, sub_graph);
+        }
+        // Clear ChildGraph attribute after execute order generated.
+        AnfAlgo::EraseNodeAttr(kAttrChildGraph, cnode);
+      }
+    }
+    // Save generated execution order into the graph.
+    graph_->set_execution_order(std::move(execution_order));
+  }
+
+ private:
+  void GenerateGraphOrder(const KernelGraphPtr &graph) {
+    ExecuteOrderGenerator generator(context_, graph);
+    generator.Run();
+  }
+
+  void AppendGraphOrder(std::vector<CNodePtr> &execution_order, const KernelGraphPtr &graph) {
+    auto &order = graph->execution_order();
+    execution_order.insert(execution_order.end(), order.begin(), order.end());
+  }
+
+  bool HasSubGraphs(const CNodePtr &cnode) { return (cnode && AnfAlgo::HasNodeAttr(kAttrChildGraph, cnode)); }
+
+  std::vector<KernelGraphPtr> GetSubGraphs(const CNodePtr &cnode) {
+    return AnfAlgo::GetNodeAttr<std::vector<KernelGraphPtr>>(cnode, kAttrChildGraph);
+  }
+
+  Context &context_;
+  const KernelGraphPtr graph_;
+};
+
+}  // namespace
+
+void AscendAutoMonad::Run() {
+  MS_LOG(DEBUG) << "Ascend auto-monad start.";
+  AscendAutoMonadContext context;
+  AscendAutoMonadConverter converter(context, kernel_graph_.get());
+  converter.Run();
+  kernel_graph_->set_label_num(context.CurrentLabel());
+  MS_LOG(DEBUG) << "Ascend auto-monad finish.";
+  DumpGraphForDebug(kernel_graph_);
+}
+
+void AscendAutoMonad::GenerateExecuteOrder() {
+  MS_LOG(DEBUG) << "Ascend generate execute order start.";
+  ExecuteOrderGenerator::Context context;
+  ExecuteOrderGenerator generator(context, kernel_graph_.get());
+  generator.Run();
+  MS_LOG(DEBUG) << "Ascend generate execute order finish.";
+  DumpExecuteOrder(kernel_graph_);
+}
+}  // namespace session
+}  // namespace mindspore
