@@ -192,8 +192,6 @@ class AnfRuntimeAlgorithm {
   static bool IsGraphKernel(const AnfNodePtr &node);
   // checkout whether the anf node is an inner node of graph kernel.
   static bool IsNodeInGraphKernel(const AnfNodePtr &node);
-  // checkout whether the anf node has monad abstract.
-  static bool IsMonad(const AnfNodePtr &node);
   // check parameter is weight or data
   static bool IsParameterWeight(const ParameterPtr &node);
   // checkout whether the anf node is include the label_index.
