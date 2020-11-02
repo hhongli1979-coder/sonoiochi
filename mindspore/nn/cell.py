@@ -282,6 +282,19 @@ class Cell(Cell_):
                 res.append(cast(item, dst_type))
         return tuple(res)
 
+    def auto_wrapper(self, outer_net, inputs):
+        class Net(Cell):
+            def __init__(self, outer_net, inputs):
+                super().__init__()
+                self.net = outer_net
+                self.inputs = inputs
+
+            def construct(self):
+                return self.net(*self.inputs)
+
+        net = Net(outer_net, inputs)
+        return net()
+
     def __call__(self, *inputs, **kwargs):
         if kwargs:
             bound_args = inspect.signature(self.construct).bind(*inputs, **kwargs)
@@ -293,7 +306,7 @@ class Cell(Cell_):
                                  "variable key-value pair parameters.")
             if self.enable_hook:
                 raise ValueError("The graph mode does not support hook function.")
-            out = self.compile_and_run(*inputs)
+            out = self.compile_and_run(self.auto_wrapper(self, inputs))
             return out
 
         for item in inputs:
