@@ -141,17 +141,19 @@ std::string LiteKernel::ToString() const {
 }
 
 std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphInputKernels(
-  const std::vector<kernel::LiteKernel *> &kernels) {
+  const std::vector<kernel::LiteKernel *> &kernels, const std::vector<lite::Tensor *> *graph_inputs) {
   std::vector<kernel::LiteKernel *> input_kernels;
   for (const auto &kernel : kernels) {
-    if (kernel->in_kernels().empty() && !kernel->in_tensors().empty()) {
-      input_kernels.emplace_back(kernel);
-      continue;
+    for (const auto &tensor : kernel->in_tensors()) {
+      if (std::find(graph_inputs->begin(), graph_inputs->end(), tensor) != graph_inputs->end() &&
+          std::find(input_kernels.begin(), input_kernels.end(), kernel) == input_kernels.end()) {
+        input_kernels.emplace_back(kernel);
+        break;
+      }
     }
-    for (const auto &input : kernel->in_kernels()) {
-      auto in_kernel_in_graph = std::find(kernels.begin(), kernels.end(), input);
-      auto in_kernel_in_ret = std::find(input_kernels.begin(), input_kernels.end(), kernel);
-      if (in_kernel_in_graph == kernels.end() && in_kernel_in_ret == input_kernels.end()) {
+    for (const auto &in_kernel : kernel->in_kernels()) {
+      if (std::find(kernels.begin(), kernels.end(), in_kernel) == kernels.end() &&
+          std::find(input_kernels.begin(), input_kernels.end(), kernel) == input_kernels.end()) {
         input_kernels.emplace_back(kernel);
         break;
       }
@@ -161,17 +163,19 @@ std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphInputKernels(
 }
 
 std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphOutputKernels(
-  const std::vector<kernel::LiteKernel *> &kernels) {
+  const std::vector<kernel::LiteKernel *> &kernels, const std::vector<lite::Tensor *> *graph_outputs) {
   std::vector<kernel::LiteKernel *> output_kernels;
   for (const auto &kernel : kernels) {
-    if (kernel->out_kernels().empty() && !kernel->out_tensors().empty()) {
-      output_kernels.emplace_back(kernel);
-      continue;
+    for (const auto &tensor : kernel->out_tensors()) {
+      if (std::find(graph_outputs->begin(), graph_outputs->end(), tensor) != graph_outputs->end() &&
+          std::find(output_kernels.begin(), output_kernels.end(), kernel) == output_kernels.end()) {
+        output_kernels.emplace_back(kernel);
+        break;
+      }
     }
-    for (const auto &output : kernel->out_kernels()) {
-      auto out_kernel_in_graph = std::find(kernels.begin(), kernels.end(), output);
-      auto out_kernel_in_ret = std::find(output_kernels.begin(), output_kernels.end(), kernel);
-      if (out_kernel_in_graph == kernels.end() && out_kernel_in_ret == output_kernels.end()) {
+    for (const auto &out_kernel : kernel->out_kernels()) {
+      if (std::find(kernels.begin(), kernels.end(), out_kernel) == kernels.end() &&
+          std::find(output_kernels.begin(), output_kernels.end(), kernel) == output_kernels.end()) {
         output_kernels.emplace_back(kernel);
         break;
       }
@@ -180,31 +184,26 @@ std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphOutputKernels(
   return output_kernels;
 }
 
-std::vector<lite::Tensor *> LiteKernelUtil::SubgraphInputTensors(const std::vector<kernel::LiteKernel *> &kernels) {
+std::vector<lite::Tensor *> LiteKernelUtil::SubgraphInputTensors(const std::vector<kernel::LiteKernel *> &kernels,
+                                                                 const std::vector<lite::Tensor *> *graph_inputs) {
   std::vector<lite::Tensor *> input_tensors;
-  std::vector<kernel::LiteKernel *> input_kernels = SubgraphInputKernels(kernels);
-  for (const auto &input_kernel : input_kernels) {
-    auto &outer_in_kernels = input_kernel->in_kernels();
-    auto &in_kernel_in_tensors = input_kernel->in_tensors();
-    if (outer_in_kernels.empty()) {
-      for (auto &in_kernel_in_tensor : in_kernel_in_tensors) {
-        if (!in_kernel_in_tensor->IsConst()) {
-          input_tensors.push_back(in_kernel_in_tensor);
-        }
+  std::vector<kernel::LiteKernel *> input_kernels = SubgraphInputKernels(kernels, graph_inputs);
+  for (const auto &kernel : input_kernels) {
+    for (const auto &tensor : kernel->in_tensors()) {
+      if (std::find(graph_inputs->begin(), graph_inputs->end(), tensor) != graph_inputs->end() &&
+          std::find(input_tensors.begin(), input_tensors.end(), tensor) == input_tensors.end()) {
+        input_tensors.emplace_back(tensor);
       }
-      continue;
     }
-    for (auto outer_in_kernel : outer_in_kernels) {
-      auto iter = std::find(kernels.begin(), kernels.end(), outer_in_kernel);
-      if (iter != kernels.end()) {
+    for (const auto &in_kernel : kernel->in_kernels()) {
+      if (std::find(kernels.begin(), kernels.end(), in_kernel) != kernels.end()) {
         continue;
       }
-      auto &outer_in_kernel_out_tensors = outer_in_kernel->out_tensors();
-      for (auto in_kernel_in_tensor : in_kernel_in_tensors) {
-        auto outer_in_kernel_out_tensors_iter =
-          std::find(outer_in_kernel_out_tensors.begin(), outer_in_kernel_out_tensors.end(), in_kernel_in_tensor);
-        if (outer_in_kernel_out_tensors_iter != outer_in_kernel_out_tensors.end()) {
-          input_tensors.emplace_back(in_kernel_in_tensor);
+      const auto &out_tensors = in_kernel->out_tensors();
+      for (const auto &tensor : kernel->in_tensors()) {
+        if (std::find(out_tensors.begin(), out_tensors.end(), tensor) != out_tensors.end() &&
+            std::find(input_tensors.begin(), input_tensors.end(), tensor) == input_tensors.end()) {
+          input_tensors.emplace_back(tensor);
         }
       }
     }
@@ -212,27 +211,26 @@ std::vector<lite::Tensor *> LiteKernelUtil::SubgraphInputTensors(const std::vect
   return input_tensors;
 }
 
-std::vector<lite::Tensor *> LiteKernelUtil::SubgraphOutputTensors(const std::vector<kernel::LiteKernel *> &kernels) {
+std::vector<lite::Tensor *> LiteKernelUtil::SubgraphOutputTensors(const std::vector<kernel::LiteKernel *> &kernels,
+                                                                  const std::vector<lite::Tensor *> *graph_outputs) {
   std::vector<lite::Tensor *> output_tensors;
-  std::vector<kernel::LiteKernel *> output_kernels = SubgraphOutputKernels(kernels);
-  for (const auto &output_kernel : output_kernels) {
-    auto &outer_out_kernels = output_kernel->out_kernels();
-    auto &out_kernel_out_tensors = output_kernel->out_tensors();
-    if (outer_out_kernels.empty()) {
-      output_tensors.insert(output_tensors.end(), out_kernel_out_tensors.begin(), out_kernel_out_tensors.end());
-      continue;
+  std::vector<kernel::LiteKernel *> output_kernels = SubgraphOutputKernels(kernels, graph_outputs);
+  for (const auto &kernel : output_kernels) {
+    for (const auto &tensor : kernel->out_tensors()) {
+      if (std::find(graph_outputs->begin(), graph_outputs->end(), tensor) != graph_outputs->end() &&
+          std::find(output_tensors.begin(), output_tensors.end(), tensor) == output_tensors.end()) {
+        output_tensors.emplace_back(tensor);
+      }
     }
-    for (auto outer_out_kernel : outer_out_kernels) {
-      auto iter = std::find(kernels.begin(), kernels.end(), outer_out_kernel);
-      if (iter != kernels.end()) {
+    for (const auto &out_kernel : kernel->out_kernels()) {
+      if (std::find(kernels.begin(), kernels.end(), out_kernel) != kernels.end()) {
         continue;
       }
-      auto &outer_out_kernel_in_tensors = outer_out_kernel->in_tensors();
-      for (auto out_kernel_out_tensor : out_kernel_out_tensors) {
-        auto outer_out_kernel_in_tensors_iter =
-          std::find(outer_out_kernel_in_tensors.begin(), outer_out_kernel_in_tensors.end(), out_kernel_out_tensor);
-        if (outer_out_kernel_in_tensors_iter != outer_out_kernel_in_tensors.end()) {
-          output_tensors.emplace_back(out_kernel_out_tensor);
+      const auto &in_tensors = out_kernel->in_tensors();
+      for (const auto &tensor : kernel->out_tensors()) {
+        if (std::find(in_tensors.begin(), in_tensors.end(), tensor) != in_tensors.end() &&
+            std::find(output_tensors.begin(), output_tensors.end(), tensor) == output_tensors.end()) {
+          output_tensors.emplace_back(tensor);
         }
       }
     }

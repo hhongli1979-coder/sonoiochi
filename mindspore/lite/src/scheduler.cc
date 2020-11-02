@@ -16,9 +16,9 @@
 
 #include "src/scheduler.h"
 #include <map>
-#include <queue>
 #include <string>
 #include <vector>
+#include <set>
 #include "include/errorcode.h"
 #include "src/common/graph_util.h"
 #include "src/common/utils.h"
@@ -33,28 +33,27 @@ namespace mindspore::lite {
 using kernel::KERNEL_ARCH::kCPU;
 using kernel::KERNEL_ARCH::kGPU;
 
-int Scheduler::Schedule(const lite::Model *model, std::vector<Tensor *> *tensors,
-                        std::vector<kernel::LiteKernel *> *kernels) {
-  int ret = InferShape(model, tensors);
+int Scheduler::Schedule() {
+  int ret = InferShape(model_, tensors_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "op infer shape failed.";
     return ret;
   }
-  ret = BuildKernels(model, tensors, kernels);
+  ret = BuildKernels();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "init op to kernel failed.";
     return ret;
   }
 
-  kernel::LiteKernelUtil::InitIOKernels(*kernels);
+  kernel::LiteKernelUtil::InitIOKernels(*kernels_);
 
-  ret = ConstructSubGraphs(kernels);
+  ret = ConstructSubGraphs();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConstructSubGraphs failed.";
     return ret;
   }
 
-  kernel::LiteKernelUtil::InitIOKernels(*kernels);
+  kernel::LiteKernelUtil::InitIOKernels(*kernels_);
 
   MS_LOG(DEBUG) << "schedule kernels success.";
   return RET_OK;
@@ -133,26 +132,25 @@ int Scheduler::InferShape(const lite::Model *model, std::vector<Tensor *> *tenso
   return RET_OK;
 }
 
-int Scheduler::BuildKernels(const lite::Model *model, std::vector<Tensor *> *tensors,
-                            std::vector<kernel::LiteKernel *> *kernels) {
+int Scheduler::BuildKernels() {
   MS_ASSERT(model != nullptr);
   MS_ASSERT(tensors != nullptr);
-  uint32_t kernelCount = model->all_nodes_.size();
-  auto graph_output_node_indexes = GetGraphOutputNodes(model);
+  uint32_t kernelCount = model_->all_nodes_.size();
+  auto graph_output_node_indexes = GetGraphOutputNodes(model_);
   for (uint32_t i = 0; i < kernelCount; ++i) {
-    auto node = model->all_nodes_[i];
+    auto node = model_->all_nodes_[i];
     MS_ASSERT(node != nullptr);
     std::vector<Tensor *> inputs;
     std::vector<Tensor *> outputs;
     auto in_size = node->input_indices_.size();
     inputs.reserve(in_size);
     for (size_t j = 0; j < in_size; ++j) {
-      inputs.emplace_back(tensors->at(node->input_indices_[j]));
+      inputs.emplace_back(tensors_->at(node->input_indices_[j]));
     }
     auto out_size = node->output_indices_.size();
     outputs.reserve(out_size);
     for (size_t j = 0; j < out_size; ++j) {
-      outputs.emplace_back(tensors->at(node->output_indices_[j]));
+      outputs.emplace_back(tensors_->at(node->output_indices_[j]));
     }
     auto *primitive = node->primitive_;
     MS_ASSERT(primitive != nullptr);
@@ -165,62 +163,154 @@ int Scheduler::BuildKernels(const lite::Model *model, std::vector<Tensor *> *ten
     SetKernelTensorDataType(kernel);
     kernel->set_name(node->name_);
     kernel->set_is_model_output(IsContain(graph_output_node_indexes, size_t(i)));
-    kernels->emplace_back(kernel);
+    kernels_->emplace_back(kernel);
   }
 
   return RET_OK;
 }
 
-int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> *kernels) {
-  auto old_kernels = *kernels;
-  kernels->clear();
-  std::map<const kernel::LiteKernel *, bool> is_kernel_sinked;
+int Scheduler::ConstructSubGraphs() {
+  auto old_kernels = *kernels_;
+  kernels_->clear();
+  std::map<const kernel::LiteKernel *, int> group_kernels;
+  std::map<int, std::set<int>> dependency;
+  std::vector<kernel::LiteKernel *> head_kernels;
+  head_kernels.push_back(nullptr);
+  int group_size = 1;
+
+  // pre group
   for (auto kernel : old_kernels) {
-    is_kernel_sinked[kernel] = false;
+    auto kernel_inputs = kernel->in_kernels();
+    if (kernel_inputs.empty() || GetKernelSubGraphType(kernel) != GetKernelSubGraphType(kernel_inputs.front()) ||
+        std::any_of(kernel_inputs.begin(), kernel_inputs.end(), [&](kernel::LiteKernel *local_kernel) {
+          return group_kernels[local_kernel] != group_kernels[kernel_inputs.front()];
+        })) {
+      head_kernels.push_back(kernel);
+      group_kernels[kernel] = group_size;
+      ++group_size;
+      std::set<int> pre_running;
+      for (auto &in_kernel : kernel_inputs) {
+        pre_running.insert(group_kernels[in_kernel]);
+      }
+      dependency[group_kernels[kernel]] = pre_running;
+      continue;
+    } else {
+      group_kernels[kernel] = group_kernels[kernel_inputs.front()];
+    }
+  }
+  std::vector<int> diff_value(group_size);
+
+  // update dependence
+  for (int i = 1; i < group_size; ++i) {
+    if (dependency.find(i) == dependency.end()) {
+      continue;
+    }
+    std::set<int> all_pre;
+    all_pre.insert(dependency[i].begin(), dependency[i].end());
+    for (auto &val : dependency[i]) {
+      all_pre.insert(dependency[val].begin(), dependency[val].end());
+    }
+    dependency[i] = all_pre;
   }
 
-  while (true) {
-    auto head_kernel_iter = std::find_if(old_kernels.begin(), old_kernels.end(), [&](const kernel::LiteKernel *kernel) {
-      auto kernel_inputs = kernel->in_kernels();
-      return !is_kernel_sinked[kernel] &&
-             std::all_of(kernel_inputs.begin(), kernel_inputs.end(),
-                         [&](kernel::LiteKernel *kernel) { return is_kernel_sinked[kernel]; });
-    });
-    if (head_kernel_iter == old_kernels.end()) {
-      break;
+  // fusion for head_kernels
+  for (size_t i = 1; i < head_kernels.size(); ++i) {
+    if (head_kernels[i]->in_kernels().size() <= 1) {
+      continue;
     }
-    auto head_kernel = *head_kernel_iter;
-    if (head_kernel->desc().arch == mindspore::kernel::kNPU || head_kernel->desc().arch == mindspore::kernel::kAPU) {
-      MS_LOG(ERROR) << "Not support NPU and APU now";
-      return RET_NOT_SUPPORT;
-    }
+    for (const auto &in_kernel : head_kernels[i]->in_kernels()) {
+      if (GetKernelSubGraphType(in_kernel) != GetKernelSubGraphType(head_kernels[i])) {
+        continue;
+      }
+      // obtain group set which fusing with in_kernel
+      std::set<int> fusion_with_in_kernel;
+      for (const auto &other_kernel : head_kernels[i]->in_kernels()) {
+        if (group_kernels[other_kernel] + diff_value[group_kernels[other_kernel]] ==
+            group_kernels[in_kernel] + diff_value[group_kernels[in_kernel]]) {
+          fusion_with_in_kernel.insert(group_kernels[other_kernel]);
+        }
+      }
+      // decide whether fusing or not
+      bool is_back = true;
+      for (const auto &other_kernel : head_kernels[i]->in_kernels()) {
+        if (group_kernels[other_kernel] + diff_value[group_kernels[other_kernel]] ==
+            group_kernels[in_kernel] + diff_value[group_kernels[in_kernel]]) {
+          continue;
+        }
+        std::set<int> intersection;
+        std::set_intersection(
+          fusion_with_in_kernel.begin(), fusion_with_in_kernel.end(), dependency[group_kernels[other_kernel]].begin(),
+          dependency[group_kernels[other_kernel]].end(), std::inserter(intersection, intersection.begin()));
+        if (!intersection.empty()) {
+          is_back = false;
+          break;
+        }
+      }
+      if (is_back == false) {
+        continue;
+      }
 
-    std::vector<kernel::LiteKernel *> sub_kernels;
-    std::queue<kernel::LiteKernel *> kernel_queue;
-    kernel_queue.emplace(head_kernel);
-    auto cur_sub_graph_type = mindspore::lite::Scheduler::GetKernelSubGraphType(head_kernel);
-    while (!kernel_queue.empty()) {
-      auto cur_kernel = kernel_queue.front();
-      kernel_queue.pop();
-      is_kernel_sinked[cur_kernel] = true;
-      sub_kernels.emplace_back(cur_kernel);
-      auto post_kernels = cur_kernel->out_kernels();
-      for (auto post_kernel : post_kernels) {
-        if (cur_sub_graph_type == mindspore::lite::Scheduler::GetKernelSubGraphType(post_kernel)) {
-          auto post_kernel_inputs = post_kernel->in_kernels();
-          if (std::all_of(post_kernel_inputs.begin(), post_kernel_inputs.end(),
-                          [&](kernel::LiteKernel *kernel) { return is_kernel_sinked[kernel]; })) {
-            kernel_queue.emplace(post_kernel);
-          }
+      // first phase to update diff_value
+      int group_index = group_kernels[in_kernel] + diff_value[group_kernels[in_kernel]];
+      for (size_t j = 1; j < i; ++j) {
+        if (group_kernels[head_kernels[j]] + diff_value[group_kernels[head_kernels[j]]] == group_index) {
+          diff_value[group_kernels[head_kernels[j]]] = group_kernels[head_kernels[i]] - group_kernels[head_kernels[j]];
         }
       }
     }
+  }
+
+  // second phase to update diff_value
+  for (int i = 1; i < group_size; ++i) {
+    int group_index = i + diff_value[i];
+    std::vector<int> cur_group;
+    for (int j = 1; j < group_size; ++j) {
+      if (j + diff_value[j] == group_index) {
+        cur_group.push_back(j);
+      }
+    }
+    std::set<int> pre_running_indexes;
+    for (auto group_num : dependency[i]) {
+      pre_running_indexes.insert(group_num + diff_value[group_num]);
+    }
+    auto it = pre_running_indexes.upper_bound(group_index);
+    for (; it != pre_running_indexes.end();) {
+      for (int j = 1; j < group_size; ++j) {
+        if (j + diff_value[j] == *it) {
+          diff_value[j] = group_index - j;
+        }
+      }
+      group_index = *it;
+      it = pre_running_indexes.upper_bound(group_index);
+    }
+    for (auto index : cur_group) {
+      diff_value[index] = group_index - index;
+    }
+  }
+
+  // fetch subgraph
+  std::set<int> group_indexs;
+  for (size_t i = 1; i < diff_value.size(); ++i) {
+    group_indexs.insert(i + diff_value[i]);
+  }
+  for (auto &group_index : group_indexs) {
+    std::vector<kernel::LiteKernel *> sub_kernels;
+    // for (auto &kernel : old_kernels) {
+    //   if (group_kernels[kernel] + diff_value[group_kernels[kernel]] == group_index) {
+    //     sub_kernels.emplace_back(kernel);
+    //   }
+    // }
+    std::copy_if(old_kernels.begin(), old_kernels.end(), std::back_inserter(sub_kernels),
+                 [&](kernel::LiteKernel *kernel) {
+                   return group_kernels[kernel] + diff_value[group_kernels[kernel]] == group_index;
+                 });
+    auto cur_sub_graph_type = this->GetKernelSubGraphType(sub_kernels[0]);
     auto subgraph = CreateSubGraphKernel(sub_kernels, cur_sub_graph_type);
     if (subgraph == nullptr) {
       MS_LOG(ERROR) << "Create SubGraphKernel failed";
       return RET_ERROR;
     }
-    kernels->emplace_back(subgraph);
+    kernels_->emplace_back(subgraph);
   }
   return RET_OK;
 }
@@ -230,10 +320,12 @@ kernel::SubGraphKernel *Scheduler::CreateSubGraphKernel(const std::vector<kernel
   if (type == kernel::kApuSubGraph || type == kernel::kNpuSubGraph) {
     return nullptr;
   }
-  std::vector<Tensor *> input_tensors = kernel::LiteKernelUtil::SubgraphInputTensors(kernels);
-  std::vector<Tensor *> output_tensors = kernel::LiteKernelUtil::SubgraphOutputTensors(kernels);
-  std::vector<kernel::LiteKernel *> input_kernels = kernel::LiteKernelUtil::SubgraphInputKernels(kernels);
-  std::vector<kernel::LiteKernel *> output_kernels = kernel::LiteKernelUtil::SubgraphOutputKernels(kernels);
+  std::vector<Tensor *> input_tensors = kernel::LiteKernelUtil::SubgraphInputTensors(kernels, graph_inputs_);
+  std::vector<Tensor *> output_tensors = kernel::LiteKernelUtil::SubgraphOutputTensors(kernels, graph_outputs_);
+  std::vector<kernel::LiteKernel *> input_kernels =
+    kernel::LiteKernelUtil::SubgraphInputKernels(kernels, graph_inputs_);
+  std::vector<kernel::LiteKernel *> output_kernels =
+    kernel::LiteKernelUtil::SubgraphOutputKernels(kernels, graph_outputs_);
   if (type == kernel::kGpuSubGraph) {
 #if SUPPORT_GPU
     auto sub_kernel =
