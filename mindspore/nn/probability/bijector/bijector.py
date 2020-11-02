@@ -17,7 +17,7 @@ from mindspore import context
 from mindspore.nn.cell import Cell
 from mindspore.ops import operations as P
 from mindspore._checkparam import Validator as validator
-from ..distribution._utils.utils import CheckTensor, cast_to_tensor
+from ..distribution._utils.utils import CheckTensor, cast_to_tensor, set_param_type
 from ..distribution import Distribution
 from ..distribution import TransformedDistribution
 
@@ -57,6 +57,13 @@ class Bijector(Cell):
                 continue
             if not(k == 'self' or k.startswith('_')):
                 self._parameters[k] = param[k]
+
+        # if no bijector is used as an argument during initilization
+        if 'bijector' not in param.keys():
+            self.parameter_type = set_param_type(self.parameters['param_dict'], self.dtype)
+            self._batch_shape = self._calc_batch_shape()
+            self._is_scalar_batch = self._check_is_scalar_batch()
+
         self._is_constant_jacobian = is_constant_jacobian
         self._is_injective = is_injective
 
@@ -89,6 +96,22 @@ class Bijector(Cell):
     def is_injective(self):
         return self._is_injective
 
+    @property
+    def batch_shape(self):
+        return self._batch_shape
+
+    @property
+    def is_scalar_batch(self):
+        return self._is_scalar_batch
+
+    def _shape_mapping(self, shape):
+        shape_tensor = self.fill_base(self.parameter_type, shape, 0.0)
+        dist_shape_tensor = self.fill_base(self.parameter_type, self.batch_shape, 0.0)
+        return (shape_tensor + dist_shape_tensor).shape
+
+    def shape_mapping(self, shape):
+        return self._shape_mapping(shape)
+
     def _add_parameter(self, value, name):
         """
         Cast `value` to a tensor and add it to `self.default_parameters`.
@@ -104,20 +127,33 @@ class Bijector(Cell):
         self.parameter_names += [name,]
         return value_t
 
-    def _calc_event_shape(self):
+    def _calc_batch_shape(self):
         """
-        Calculate event_shape based on parameters.
+        Calculate batch_shape based on parameters.
         """
-        broadcast_shape = None
-        for param in self.default_parameters:
-            if broadcast_shape is None:
-                broadcast_shape = self.shape_base(param)
-                broadcast_shape_tensor = self.fill_base(self.parameter_type, broadcast_shape, 0.0)
+        param_dict = self.parameters['param_dict']
+        broadcast_shape_tensor = None
+        for value in param_dict.values():
+            if value is None:
+                return None
+            if broadcast_shape_tensor is None:
+                broadcast_shape_tensor = cast_to_tensor(value)
             else:
-                broadcast_shape = self.shape_base(param + broadcast_shape_tensor)
-                broadcast_shape_tensor = self.fill_base(self.parameter_type, broadcast_shape, 0.0)
-        return broadcast_shape
+                value = cast_to_tensor(value)
+                broadcast_shape_tensor = (value + broadcast_shape_tensor)
+        return broadcast_shape_tensor.shape
 
+    def _check_is_scalar_batch(self):
+        """
+        Check if the parameters used during initialization are scalars.
+        """
+        param_dict = self.parameters['param_dict']
+        for value in param_dict.values():
+            if value is None:
+                continue
+            if not isinstance(value, (int, float)):
+                return False
+        return True
 
     def _check_value(self, value, name):
         """
@@ -167,7 +203,7 @@ class Bijector(Cell):
             *args: args[0] shall be either a distribution or the name of a Bijector function.
         """
         if isinstance(args[0], Distribution):
-            return TransformedDistribution(self, args[0], self.distribution.dtype)
+            return TransformedDistribution(self, args[0])
         return super(Bijector, self).__call__(*args, **kwargs)
 
     def construct(self, name, *args, **kwargs):

@@ -14,8 +14,6 @@
 # ============================================================================
 """Scalar Affine Bijector"""
 from mindspore.ops import operations as P
-from mindspore._checkparam import Validator as validator
-from ..distribution._utils.utils import cast_to_tensor
 from ..distribution._utils.custom_ops import log_generic
 from .bijector import Bijector
 
@@ -30,9 +28,13 @@ class ScalarAffine(Bijector):
     where a is the scale factor and b is the shift factor.
 
     Args:
-        scale (float): The scale factor. Default: 1.0.
-        shift (float): The shift factor. Default: 0.0.
+        scale (int, float, list, numpy.ndarray, Tensor): The scale factor. Default: 1.0.
+        shift (int, float, list, numpy.ndarray, Tensor): The shift factor. Default: 0.0.
         name (str): The name of the bijector. Default: 'ScalarAffine'.
+
+    Note:
+        If `shift`, `scale` are passed in as numpy.ndarray or tensor, they have to have
+        the same dtype otherwise an error will be raised.
 
     Examples:
         >>> # To initialize a ScalarAffine bijector of scale 1 and shift 2.
@@ -61,10 +63,7 @@ class ScalarAffine(Bijector):
         Constructor of ScalarAffine Bijector.
         """
         param = dict(locals())
-        validator.check_value_type(
-            'scale', scale, [int, float], type(self).__name__)
-        validator.check_value_type(
-            'shift', shift, [int, float], type(self).__name__)
+        param['param_dict'] = {'scale': scale, 'shift': shift}
         super(ScalarAffine, self).__init__(
             is_constant_jacobian=True,
             is_injective=True,
@@ -72,8 +71,8 @@ class ScalarAffine(Bijector):
             dtype=None,
             param=param)
 
-        self._scale = cast_to_tensor(scale)
-        self._shift = cast_to_tensor(shift)
+        self._scale = self._add_parameter(scale, 'scale')
+        self._shift = self._add_parameter(shift, 'shift')
 
         self.abs = P.Abs()
         self.oneslike = P.OnesLike()
@@ -90,10 +89,11 @@ class ScalarAffine(Bijector):
         return self._shift
 
     def extend_repr(self):
-        return f'scale = {self.scale}, shift = {self.shift}'
-
-    def shape_mapping(self, shape):
-        return shape
+        if self.is_scalar_batch:
+            str_info = f'scale = {self.scale}, shift = {self.shift}'
+        else:
+            str_info = f'batch_shape = {self.batch_shape}'
+        return str_info
 
     def _forward(self, x):
         r"""
