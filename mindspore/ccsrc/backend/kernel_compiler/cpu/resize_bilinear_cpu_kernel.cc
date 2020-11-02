@@ -32,7 +32,7 @@ struct CachedInterpolation {
 };
 
 struct LegacyScaler {
-  LegacyScaler(){};
+  LegacyScaler() {}
   inline float operator()(const int x, const float scale) const { return static_cast<float>(x) * scale; }
 };
 

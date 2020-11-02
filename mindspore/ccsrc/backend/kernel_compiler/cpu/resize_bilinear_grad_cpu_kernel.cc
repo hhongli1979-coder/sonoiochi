@@ -26,7 +26,7 @@ inline float CalculateResizeScale1(size_t in_size, size_t out_size, bool align_c
 }
 
 struct LegacyScaler {
-  LegacyScaler(){};
+  LegacyScaler() {}
   inline float operator()(const int x, const float scale) const { return static_cast<float>(x) * scale; }
 };
 

@@ -14,12 +14,11 @@
 # ============================================================================
 
 import numpy as np
-import pytest
-
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops.operations import _grad_ops as G
+
 context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
 
 
@@ -36,19 +35,17 @@ class ResizeBilinearGradAlignCornerT(nn.Cell):
 class ResizeBilinearGradAlignCornerF(nn.Cell):
     def __init__(self):
         super(ResizeBilinearGradAlignCornerF, self).__init__()
-        self.ResizeBilinearGradAlignCornerF = G.ResizeBilinearGrad(
-            align_corners=False)
+        self.ResizeBilinearGradAlignCornerF = G.ResizeBilinearGrad(align_corners=False)
 
     def construct(self, dy, size):
         return self.ResizeBilinearGradAlignCornerF(dy, size)
 
 
 def test_ResizeBilinearGradAlignCornerT():
-
     dy = np.array([[[[1, 2], [3, 4]]]]).astype(np.float32)
 
-    orign_image = np.array([[[[1.1, 2.2, 3.2, 2.5], [3.3, 4.4, 5.7, 8.1], [
-                           3.3, 4.4, 5.7, 8.1], [3.3, 4.4, 5.7, 8.1]]]]).astype(np.float16)
+    orign_image = np.array(
+        [[[[1.1, 2.2, 3.2, 2.5], [3.3, 4.4, 5.7, 8.1], [3.3, 4.4, 5.7, 8.1], [3.3, 4.4, 5.7, 8.1]]]]).astype(np.float16)
     expect = np.array([[[[1., 0., 0., 2.],
                          [0., 0., 0., 0.],
                          [0., 0., 0., 0.],
@@ -57,8 +54,8 @@ def test_ResizeBilinearGradAlignCornerT():
     output = rnn(Tensor(dy), Tensor(orign_image))
     assert np.all(output.asnumpy() == expect)
 
-    orign_image = np.array([[[[1.1, 2.2, 3.2, 2.5], [3.3, 4.4, 5.7, 8.1], [
-        3.3, 4.4, 5.7, 8.1], [3.3, 4.4, 5.7, 8.1]]]]).astype(np.float32)
+    orign_image = np.array(
+        [[[[1.1, 2.2, 3.2, 2.5], [3.3, 4.4, 5.7, 8.1], [3.3, 4.4, 5.7, 8.1], [3.3, 4.4, 5.7, 8.1]]]]).astype(np.float32)
     expect = np.array([[[[1., 0., 0., 2.],
                          [0., 0., 0., 0.],
                          [0., 0., 0., 0.],
@@ -69,8 +66,7 @@ def test_ResizeBilinearGradAlignCornerT():
 
 
 def test_ResizeBilinearGradAlignCornerF():
-    dy = np.array(
-        [[[[1, 1, 0, 0], [1, 1, 0, 0], [0, 0, 1, 1], [0, 0, 1, 1]]]]).astype(np.float32)
+    dy = np.array([[[[1, 1, 0, 0], [1, 1, 0, 0], [0, 0, 1, 1], [0, 0, 1, 1]]]]).astype(np.float32)
 
     orign_image = np.array([[[[1.1, 2.2], [3.3, 4.4]]]]).astype(np.float16)
     expect = np.array([[[[2.25, 0.75],
