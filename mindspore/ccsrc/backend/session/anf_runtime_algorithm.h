@@ -229,6 +229,9 @@ class AnfRuntimeAlgorithm {
   static std::vector<int> GetInputMinShape(const AnfNodePtr &anf_node, size_t index);
   static std::vector<int> GetOutputMaxShape(const AnfNodePtr &anf_node, size_t index);
   static std::vector<int> GetOutputMinShape(const AnfNodePtr &anf_node, size_t index);
+  static bool IsNodeDynamicShape(const AnfNodePtr &node);
+  static void InferShape(const CNodePtr &node);
+  static bool IsTupleGetItem(const AnfNodePtr &anf_node);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;
