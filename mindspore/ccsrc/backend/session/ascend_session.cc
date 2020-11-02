@@ -61,6 +61,7 @@
 #include "debug/anf_ir_dump.h"
 #include "debug/dump_proto.h"
 #include "toolchain/adx_datadump_server.h"
+#include "backend/session/ascend_auto_monad.h"
 #if ENABLE_CPU && ENABLE_D
 #include "ps/util.h"
 #include "ps/ps_cache/ps_cache_manager.h"
@@ -100,6 +101,12 @@ void DumpGraphExeOrder(const std::vector<CNodePtr> &execution_order, const std::
     i++;
   }
   buf << "================== execution order ==================\n";
+}
+
+// Handle control flow by auto-monad.
+void HandleControlFlow(NotNull<KernelGraphPtr> graph) {
+  AscendAutoMonad auto_monad(graph);
+  auto_monad.Run();
 }
 
 void SetStreamDistinctionLabel(const KernelGraphPtr &graph, uint32_t label, bool is_override) {
@@ -496,17 +503,13 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
     return root_graph->graph_id();
   }
 
-  // create parameter for multiple branch
-  std::set<KernelGraphPtr> memo;
-  CreateMultiBranchOutput(NOT_NULL(root_graph), NOT_NULL(&memo));
-  memo.clear();
-  // insert goto labels and label_sets
-  LinkChildGraphs(NOT_NULL(root_graph));
-  // replace labelgoto with labelswitch in subgraph called multiple times
-  MultiCallGraphOptimize(NOT_NULL(root_graph));
+  // Handle control flow by auto-monad.
+  HandleControlFlow(NOT_NULL(root_graph));
+
   // resource initialize
   InitRuntimeResource();
 
+  std::set<KernelGraphPtr> memo;
   IrFusionPass(NOT_NULL(root_graph), NOT_NULL(&memo));
   memo.clear();
 
@@ -1316,7 +1319,8 @@ void AscendSession::SyncDataToExtraParams(NotNull<KernelGraphPtr> graph, NotNull
 }
 
 void AscendSession::RootGraphExecutorValidate(NotNull<KernelGraphPtr> graph) {
-  AscendControlParser::ExecutorValidate(graph);
+  AscendAutoMonad auto_monad(graph);
+  auto_monad.GenerateExecuteOrder();
 }
 
 void AscendSession::CreateMultiBranchOutput(NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) {
