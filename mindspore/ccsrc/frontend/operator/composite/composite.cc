@@ -148,7 +148,7 @@ AnfNodePtr HyperMap::FullMake(TypePtr, const FuncGraphPtr &func_graph, const Anf
 
   (void)std::transform(arg_map.begin(), arg_map.end(), std::back_inserter(inputs),
                        [](const std::pair<AnfNodePtr, Any> &item) { return item.first; });
-  return func_graph->NewCNode(inputs);
+  return func_graph->NewCNodeInOrder(inputs);
 }
 
 AnfNodePtr HyperMap::FullMake(const std::shared_ptr<List> &type, const FuncGraphPtr &func_graph,
@@ -185,7 +185,7 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<List> &type, const FuncGraph
         return func_graph->NewCNode({NewValueNode(prim::kPrimListGetItem), item.first, NewValueNode(i)});
       });
 
-    inputs.push_back(func_graph->NewCNode(inputs2));
+    inputs.push_back(func_graph->NewCNodeInOrder(inputs2));
   }
   return func_graph->NewCNode(inputs);
 }
@@ -223,7 +223,7 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Tuple> &type, const FuncGrap
         return func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), item.first, NewValueNode(i)});
       });
 
-    inputs.push_back(func_graph->NewCNode(inputs2));
+    inputs.push_back(func_graph->NewCNodeInOrder(inputs2));
   }
   return func_graph->NewCNode(inputs);
 }
@@ -610,7 +610,7 @@ void GradOperation::doGetGrad(const FuncGraphPtr &func_graph, AnfNodePtr out, An
     AnfNodePtr partial_env_get =
       func_graph->NewCNode({NewValueNode(prim::kPrimPartial), NewValueNode(prim::GetPythonOps("env_get")), env});
     MetaFuncGraphPtr hyper_map = std::make_shared<HyperMap>();
-    fv_bprop = func_graph->NewCNode({NewValueNode(hyper_map), partial_env_get, weights});
+    fv_bprop = func_graph->NewCNodeInOrder({NewValueNode(hyper_map), partial_env_get, weights});
   }
 
   CNodePtr inputs_bprop = nullptr;
@@ -679,10 +679,7 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
   }
 
   std::vector<AnfNodePtr> inputs;
-  static const PrimitivePtr prim_j = std::make_shared<Primitive>("J");
-  // param_graph may have side effect.
-  prim_j->set_attr(GRAPH_FLAG_SIDE_EFFECT_PROPAGATE, MakeValue(1));
-  inputs.push_back(NewValueNode(prim_j));
+  inputs.push_back(NewValueNode(prim::kPrimJ));
   inputs.push_back(param_graph);
   auto jf = df_builder->NewCNodeInOrder(inputs);
   // df is checked in GetGrad
