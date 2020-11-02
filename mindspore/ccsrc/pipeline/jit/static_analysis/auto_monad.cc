@@ -179,7 +179,6 @@ EffectInfo TraceSwitchEffectInfo(const CNodePtr &cnode) {
   EffectInfo info1 = GetEffectInfo(branch1);
   EffectInfo info2 = GetEffectInfo(branch2);
   // Merge effect info from both branches.
-  std::cout << "TraceSwitchEffectInfo: " << cnode->DebugString() << std::endl;
   EffectInfo info = {.state = EffectInfo::kDetected,
                      .memory = (info1.memory || info2.memory),
                      .io = (info1.io || info2.io),
