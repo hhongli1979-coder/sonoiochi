@@ -476,7 +476,7 @@ FigureInputs(inputs);
   session->RunGraph();
 
 
-  auto outputsv = session->GetOutputByTensorName("177");
+  auto outputsv = session->GetOutputByTensorName("707");
   auto scores = reinterpret_cast<float *>(outputsv->MutableData());
 
   float err_eval = RelativeErr(batch_size * num_of_classes, out2, scores);
@@ -496,7 +496,7 @@ FigureInputs(inputs);
   session->RunGraph();
 
 
-  outputsv = session->GetOutputByTensorName("177");
+  outputsv = session->GetOutputByTensorName("707");
   scores = reinterpret_cast<float *>(outputsv->MutableData());
 
   float err_train = RelativeErr(batch_size * num_of_classes, out1, scores);
@@ -522,8 +522,8 @@ int main(int argc, char **argv) {
   NetRunner nr;
 
   if (nr.read_args(argc, argv))
-    nr.train();
-    //nr.train_ut();
+    //nr.train();
+    nr.train_ut();
   else
     return -1;
   return 0;
