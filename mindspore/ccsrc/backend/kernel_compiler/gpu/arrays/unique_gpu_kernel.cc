@@ -14,28 +14,20 @@
  * limitations under the License.
  */
 
-#include "runtime/device/ascend/executor/executor_callback.h"
-#include "utils/log_adapter.h"
+#include "backend/kernel_compiler/gpu/arrays/unique_gpu_kernel.h"
 
 namespace mindspore {
-namespace device {
-namespace ascend {
-void ExecutorCallback::RegistCallback(const std::function<void()> &callback) {
-  std::lock_guard<std::mutex> guard(lock_);
-  callback_queue_.push(callback);
-}
-
-void ExecutorCallback::Consume() {
-  std::lock_guard<std::mutex> guard(lock_);
-  while (!callback_queue_.empty()) {
-    auto callback_func = callback_queue_.front();
-    callback_queue_.pop();
-    if (!callback_func) {
-      MS_LOG(EXCEPTION) << "callback_func is empty";
-    }
-    callback_func();
-  }
-}
-}  // namespace ascend
-}  // namespace device
+namespace kernel {
+MS_REG_GPU_KERNEL_TWO(
+  Unique,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32),
+  UniqueGpuKernel, float, int)
+MS_REG_GPU_KERNEL_TWO(
+  Unique,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt32),
+  UniqueGpuKernel, half, int)
+MS_REG_GPU_KERNEL_TWO(
+  Unique, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+  UniqueGpuKernel, int, int)
+}  // namespace kernel
 }  // namespace mindspore
