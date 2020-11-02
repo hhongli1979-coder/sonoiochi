@@ -68,6 +68,7 @@ class KernelGraph : public FuncGraph {
   // trans tuple output to maketuple + no_tuple out
   AnfNodePtr TransTupleToMakeTuple(const AnfNodePtr &node);
   void set_execution_order(const std::vector<CNodePtr> &order) { execution_order_ = order; }
+  void set_execution_order(std::vector<CNodePtr> &&order) { execution_order_ = std::move(order); }
   const std::vector<CNodePtr> &execution_order() const { return execution_order_; }
   void SetExecOrderByDefault();
   uint32_t graph_id() const { return graph_id_; }
@@ -190,6 +191,9 @@ class KernelGraph : public FuncGraph {
   const std::vector<AnfNodePtr> &input_nodes() const { return input_nodes_; }
   bool has_optimizer() const { return has_optimizer_; }
 
+  uint32_t label_num() const { return label_num_; }
+  void set_label_num(uint32_t num) { label_num_ = num; }
+
  private:
   // remove value node form graph
   bool RemoveValueNodeFromGraph(const ValueNodePtr &value_node);
@@ -267,6 +271,9 @@ class KernelGraph : public FuncGraph {
   std::vector<AnfNodePtr> input_nodes_;
   bool has_optimizer_{false};
   bool is_dynamic_shape_{false};
+
+  // number of labels.
+  uint32_t label_num_ = 0;
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;
