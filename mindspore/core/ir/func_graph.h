@@ -369,8 +369,9 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   // Replace an isolate node.
   void ReplaceIsolateNode(const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
-    isolate_nodes_.erase(old_node);
-    isolate_nodes_.insert(new_node);
+    if (isolate_nodes_.erase(old_node) != 0) {
+      isolate_nodes_.insert(new_node);
+    }
   }
 
   // Clear isolate nodes.
