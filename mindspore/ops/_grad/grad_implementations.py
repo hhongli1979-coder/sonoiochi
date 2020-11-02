@@ -290,10 +290,10 @@ def _fprop_switch_layer(index, layers):
 @bprops.register("UpdateState")
 def bprop_update_state(u_monad, x, out, dout):
     """Backpropagator for primitive `UpdateState`."""
-    return C.zeros_like(u_monad), dout
+    return C.zeros_like(u_monad), C.zeros_like(x)
 
 
 @bprops.register("Load")
 def bprop_load(param, u_monad, out, dout):
     """Backpropagator for primitive `load`."""
-    return C.zeros_like(param), dout
+    return dout, C.zeros_like(u_monad)
