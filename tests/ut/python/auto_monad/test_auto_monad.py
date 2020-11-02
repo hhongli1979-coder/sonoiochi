@@ -414,3 +414,93 @@ def test_assign_read_after_write():
     net = Assign_RAW()
     out = net(input_x, input_y)
     assert out == expect
+
+
+class Assign_If(Cell):
+    def __init__(self):
+        super().__init__()
+        self.assign = op.Assign()
+        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+    def construct(self, x, y):
+        if x < y:
+            self.para = x
+        else:
+            self.para = y
+        return self.para
+
+
+def test_assign_if():
+    input_x = Tensor(3, dtype=ms.int32)
+    input_y = Tensor(4, dtype=ms.int32)
+    net = Assign_If()
+    out = net(input_x, input_y)
+    assert out == input_x
+
+
+class If(Cell):
+    def __init__(self):
+        super().__init__()
+        self.add = op.TensorAdd()
+        self.sub = op.Sub()
+
+    def construct(self, x, y):
+        if x > y:
+            x = self.sub(x, y)
+        else:
+            x = self.add(x, y)
+        return x
+
+
+def test_if():
+    input_x = Tensor(3, dtype=ms.int32)
+    input_y = Tensor(4, dtype=ms.int32)
+    expect = Tensor(7, dtype=ms.int32)
+    net = If()
+    out = net(input_x, input_y)
+    assert out == expect
+
+
+class While(Cell):
+    def __init__(self):
+        super().__init__()
+
+    def construct(self, x, y):
+        y = y + 4
+        while x < y:
+            x = x + 1
+        x = x + 3
+        return x
+
+
+def test_while():
+    input_x = Tensor(2, dtype=ms.int32)
+    input_y = Tensor(14, dtype=ms.int32)
+    expect = Tensor(21, dtype=ms.int32)
+    net = While()
+    out = net(input_x, input_y)
+    assert out == expect
+
+
+class Assign_While(Cell):
+    def __init__(self):
+        super().__init__()
+        self.assign = op.Assign()
+        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+    def construct(self, x, y):
+        y = y + 4
+        while x < y:
+            x = x + 1
+            self.para = x
+        self.para = x - 1
+        return self.para
+
+
+def test_assign_while():
+    input_x = Tensor(2, dtype=ms.int32)
+    input_y = Tensor(14, dtype=ms.int32)
+    expect = Tensor(17, dtype=ms.int32)
+    net = Assign_While()
+    out = net(input_x, input_y)
+    assert out == expect
