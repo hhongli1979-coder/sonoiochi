@@ -39,7 +39,7 @@ void ConvolutionInt8CPUKernel::CheckSupportOptimize() {
 #endif
 
 #ifdef ENABLE_ARM64
-  void *optimize_op_handler = OptimizeModule::GetInstance()->optimized_op_handler_;
+  void *optimize_op_handler = OptimizeModule::GetInstance()->optimized_op_handler();
   if (optimize_op_handler != nullptr) {
     dlerror();
     *(reinterpret_cast<void **>(&matmul_func_)) = dlsym(optimize_op_handler, "MatMulRInt8_optimize_handler");
@@ -260,7 +260,7 @@ kernel::LiteKernel *CpuConvInt8KernelCreator(const std::vector<lite::Tensor *> &
   kernel::LiteKernel *kernel;
   if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
 #ifdef ENABLE_ARM64
-    void *optimize_op_handler = OptimizeModule::GetInstance()->optimized_op_handler_;
+    void *optimize_op_handler = OptimizeModule::GetInstance()->optimized_op_handler();
     if (optimize_op_handler != nullptr) {
       kernel = new (std::nothrow) kernel::ConvolutionInt8CPUKernel(opParameter, inputs, outputs, ctx, primitive);
     } else {

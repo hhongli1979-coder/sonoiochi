@@ -67,5 +67,7 @@ struct Context {
   AllocatorPtr allocator = nullptr;
   DeviceContextVector device_list_ = {{DT_CPU, {false, MID_CPU}}};
 };
+
+void InitOptimizeLibrary(const std::string &fp16_library_name = "", const std::string &sdot_library_name = "");
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_INCLUDE_CONTEXT_H_

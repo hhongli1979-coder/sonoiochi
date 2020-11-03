@@ -17,8 +17,38 @@
 #include "src/inner_context.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
+#include "nnacl/optimized_kernel.h"
 
 namespace mindspore::lite {
+void InitOptimizeLibrary(const std::string &fp16_library_name, const std::string &sdot_library_name) {
+  auto float16_module = Float16Module::GetInstance();
+  MS_ASSERT(float16_module != nullptr);
+  if (!fp16_library_name.empty()) {
+    auto ret = float16_module->OpenLibrary(fp16_library_name.c_str());
+    if (ret != RET_OK) {
+      MS_LOG(INFO) << "Open fp16 library failed: " << fp16_library_name;
+    }
+  } else {
+    auto ret = float16_module->OpenLibrary();
+    if (ret != RET_OK) {
+      MS_LOG(INFO) << "Open fp16 library failed: " << fp16_library_name;
+    }
+  }
+  auto optimizer_module = OptimizeModule::GetInstance();
+  MS_ASSERT(optimizer_module != nullptr);
+  if (!sdot_library_name.empty()) {
+    auto ret = optimizer_module->OpenLibrary(sdot_library_name.c_str());
+    if (ret != RET_OK) {
+      MS_LOG(INFO) << "Open sdot library failed: " << sdot_library_name;
+    }
+  } else {
+    auto ret = optimizer_module->OpenLibrary();
+    if (ret != RET_OK) {
+      MS_LOG(INFO) << "Open sdot library failed: " << sdot_library_name;
+    }
+  }
+}
+
 InnerContext::InnerContext(const Context *context) {
   this->allocator = context->allocator;
   this->thread_num_ = context->thread_num_;
@@ -48,6 +78,7 @@ int InnerContext::Init() {
       return RET_NULL_PTR;
     }
   }
+  InitOptimizeLibrary();
   return RET_OK;
 }
 

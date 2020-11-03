@@ -36,13 +36,13 @@ KernelRegistry *KernelRegistry::GetInstance() {
 
 int KernelRegistry::Init() {
 #ifdef ENABLE_ARM64
-  void *optimized_lib_handler = OptimizeModule::GetInstance()->optimized_op_handler_;
+  void *optimized_lib_handler = OptimizeModule::GetInstance()->optimized_op_handler();
   if (optimized_lib_handler != nullptr) {
     MS_LOG(INFO) << "load optimize lib success.";
   } else {
     MS_LOG(INFO) << "load optimize lib failed.";
   }
-  void *float16_op_handler = Float16Module::GetInstance()->float16_op_handler_;
+  void *float16_op_handler = Float16Module::GetInstance()->float16_op_handler();
   if (float16_op_handler != nullptr) {
     MS_LOG(INFO) << "load float16 lib success.";
   } else {

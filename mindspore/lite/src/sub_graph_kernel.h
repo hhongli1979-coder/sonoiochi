@@ -39,7 +39,7 @@ class Float16CastUtil {
  private:
   Float16CastUtil() {
 #ifdef ENABLE_ARM64
-    void *fp16_op_handler = Float16Module::GetInstance()->float16_op_handler_;
+    void *fp16_op_handler = Float16Module::GetInstance()->float16_op_handler();
     if (fp16_op_handler != nullptr) {
       dlerror();
       *(reinterpret_cast<void **>(&float16_to_float32_func_)) = dlsym(fp16_op_handler, "Float16ToFloat32_fp16_handler");
