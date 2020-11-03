@@ -128,8 +128,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   ValuePtr GetForwardValue(const OpExecInfoPtr &op_exec_info);
   void SaveOpForwardValue(const std::string &id, const ValuePtr &value,
                           std::map<std::string, tensor::TensorPtr> *t_map);
-  void SaveForwardResult(const CNodePtr &cnode, const py::object &out);
-  void SaveAllResult(const OpExecInfoPtr &op_exec_info, const CNodePtr &cnode, const py::tuple &out);
+  void SaveAllResult(const OpExecInfoPtr &op_exec_info, const CNodePtr &cnode, const py::object &out_real);
 
   py::object Run(const py::tuple &args, const py::object &phase);
 
@@ -153,8 +152,9 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   static ResourcePtr resource_;
   static int graph_id_;
   bool grad_flag_;
-  bool top_need_build_ = false;
-  bool first_grad_step_;
+  bool first_step_for_grad_;
+  bool top_cell_need_rebuild_ = false;
+  std::string cell_op_info_;
   std::unordered_map<std::string, FuncGraphPtr> graph_map_;
   std::unordered_map<std::string, FuncGraphPtr> cell_graph_map_;
   std::unordered_map<std::string, ResourcePtr> cell_resource_map_;
