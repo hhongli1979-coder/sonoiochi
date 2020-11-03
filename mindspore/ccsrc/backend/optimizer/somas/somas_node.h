@@ -67,6 +67,9 @@ class SomasNode {
   void PresetAncestorStreams(const std::vector<SomasStreamPtr> stream_vector);
   void ComputeAncestorNodes();
 
+  size_t parallel_start_node_id_;
+  size_t parallel_end_node_id_;
+
  private:
   const size_t id_{0};
   SomasStreamPtr const stream_;

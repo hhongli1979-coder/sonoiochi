@@ -72,8 +72,8 @@ bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
   IndependentNodeOutputProcess(graph);
   SummaryInputProcess(graph);
   RefNodeProcess(graph);
+  CommNodeProcess(graph);
   UnReuseNodeProcess(graph);
-  GenContiguousList(graph);
   GetNextOutputProcess(graph);
 
   if (tensors_list_.empty()) {
@@ -116,8 +116,10 @@ void Somas::InitSomasStreamAndNode(const session::KernelGraph *graph) {
     NodeType type = kCommonNode;
     if (AnfAlgo::IsCommunicationOp(kernel)) {
       type = kCommunicationNode;
+      hcom_streams_.insert(stream);
     }
     auto node = std::make_shared<SomasNode>(node_index, type, stream);
+    stream->kernels_.push_back(kernel);
     MS_EXCEPTION_IF_NULL(node);
     node->scope_full_name_ = kernel->fullname_with_scope();
     nodes_list_.push_back(node);
@@ -172,6 +174,18 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       node->tensors_.insert(tensor);
       node->workspace_tensors_.push_back(tensor);
     }
+  }
+}
+
+void Somas::InitSomasEvents() {
+  std::map<CNodePtr, CNodePtr> send_recv_map;
+#ifdef ENABLE_D
+  send_recv_map = device::ascend::AscendStreamAssign::GetInstance().get_event_map();
+#endif
+  for (auto &send_recv : send_recv_map) {
+    size_t event_id = session::AnfRuntimeAlgorithm::GetNodeAttr<uint32_t>(send_recv.first, kAttrEventId);
+    std::vector<CNodePtr> send_recv_list = {send_recv.first, send_recv.second};
+    event_map_[event_id] = send_recv_list;
   }
 }
 
@@ -246,6 +260,7 @@ void Somas::InitBasicInfo(const session::KernelGraph *graph) {
 #endif
   InitSomasStreamAndNode(graph);
   InitSomasOutputAndWorkspaceTensors(graph);
+  InitSomasEvents();
   InitSomasInputTensors(graph);
 
   auto context_ptr = MsContext::GetInstance();
@@ -409,6 +424,96 @@ void Somas::RefNodeProcess(const session::KernelGraph *graph) {
   }
 }
 
+CNodePtr GetPrevRecvNode(size_t index, std::vector<CNodePtr> kernels) {
+  for (int32_t i = index; i >= 0; i--) {
+    auto kernel = kernels[IntToSize(i)];
+    if (AnfAlgo::GetCNodeName(kernel) == kRecvOpName) {
+      return kernel;
+    }
+  }
+  MS_LOG(ERROR) << "Can't find previous recv for index " << index << " op " << kernels[index]->fullname_with_scope();
+  return nullptr;
+}
+
+CNodePtr GetNextSendNode(size_t index, std::vector<CNodePtr> kernels) {
+  for (size_t i = index + 1; i < kernels.size(); i++) {
+    auto kernel = kernels[IntToSize(i)];
+    if (AnfAlgo::GetCNodeName(kernel) == kSendOpName) {
+      return kernel;
+    }
+  }
+  MS_LOG(ERROR) << "Can't find previous send for index " << index << " op " << kernels[index]->fullname_with_scope();
+  return nullptr;
+}
+
+void Somas::CommNodeProcess(const session::KernelGraph *graph) {
+  if (hcom_streams_.empty()) {
+    return;
+  }
+
+  for (auto &stream : hcom_streams_) {
+    MS_EXCEPTION_IF_NULL(stream);
+    auto kernels = stream->kernels_;
+    size_t index = 0;
+    for (auto &kernel : kernels) {
+      MS_EXCEPTION_IF_NULL(kernel);
+      if (AnfAlgo::IsCommunicationOp(kernel)) {
+        auto prev_recv = GetPrevRecvNode(index, kernels);
+        auto next_send = GetNextSendNode(index, kernels);
+        if (prev_recv == nullptr || next_send == nullptr) {
+          MS_LOG(ERROR) << "Can't handle event info for " << kernel->fullname_with_scope() << " index " << index;
+          index++;
+          continue;
+        }
+        // get send node which send event to prev_recv
+        auto recv_id = session::AnfRuntimeAlgorithm::GetNodeAttr<uint32_t>(prev_recv, kAttrEventId);
+        auto prev_send = event_map_.at(recv_id)[0];
+        auto prev_send_node = nodes_map_[prev_send.get()];
+        MS_EXCEPTION_IF_NULL(prev_send_node);
+
+        // get recv node which receive event from next_send
+        auto send_id = session::AnfRuntimeAlgorithm::GetNodeAttr<uint32_t>(next_send, kAttrEventId);
+        auto next_recv = event_map_.at(send_id)[1];
+        auto next_recv_node = nodes_map_[next_recv.get()];
+        MS_EXCEPTION_IF_NULL(next_recv_node);
+
+        MS_LOG(INFO) << "Communication op:" << kernel->fullname_with_scope()
+                     << " [prev] recv: " << prev_recv->fullname_with_scope()
+                     << " send:" << prev_send->fullname_with_scope() << " event: " << recv_id
+                     << " [next] send:" << next_send->fullname_with_scope()
+                     << " recv:" << next_recv->fullname_with_scope() << " event:" << send_id;
+        auto node = nodes_map_[kernel.get()];
+        MS_EXCEPTION_IF_NULL(node);
+        node->parallel_start_node_id_ = prev_send_node->GetId();
+        node->parallel_end_node_id_ = next_recv_node->GetId();
+        MS_LOG(INFO) << "Communication op:" << kernel->fullname_with_scope()
+                     << " parallel start: " << node->parallel_start_node_id_
+                     << " parallel end: " << node->parallel_end_node_id_;
+        for (auto &input : node->input_tensors_) {
+          MS_EXCEPTION_IF_NULL(input);
+          if (input->lifetime_.end_ < node->parallel_end_node_id_) {
+            input->lifetime_.end_ = node->parallel_end_node_id_;
+          }
+        }
+
+        for (auto &output : node->output_tensors_) {
+          MS_EXCEPTION_IF_NULL(output);
+          output->lifetime_.start_ = node->parallel_start_node_id_;
+        }
+      }
+      index++;
+    }
+  }
+
+  GenContiguousList(graph);
+
+  if (save_graphs_) {
+    std::string file_path =
+      save_graphs_path_ + "/" + "somas_commnode_process_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpSomasBasicIR(file_path);
+  }
+}
+
 void Somas::UnReuseNodeProcess(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   vector<string> full_name_list = {};
@@ -452,13 +557,14 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph *graph) {
   }
 }
 
-SomasTensorPtr Somas::CreateGapTensor(size_t gap_tensor_id) {
+SomasTensorPtr Somas::CreateGapTensor(size_t gap_tensor_id, SomasNodePtr communication_node) {
   // real size 512 and lifelong_
   const size_t gap_size = 512;
-  auto gap_tensor = std::make_shared<SomasTensor>(gap_tensor_id++, nullptr, nullptr, gap_size, kLifeLongGraphAll);
+  auto gap_tensor = std::make_shared<SomasTensor>(gap_tensor_id++, communication_node, communication_node->GetStream(),
+                                                  gap_size, kLifeLongNone);
   gap_tensor->type_ = kGap;
-  gap_tensor->lifetime_.start_ = 0;
-  gap_tensor->lifetime_.end_ = 0xffff;
+  gap_tensor->lifetime_.start_ = communication_node->parallel_start_node_id_;
+  gap_tensor->lifetime_.end_ = communication_node->parallel_end_node_id_;
   gap_tensor->aligned_size_ = gap_size;
   tensors_map_[gap_tensor->GetId()] = gap_tensor;
   tensors_list_.push_back(gap_tensor);
@@ -474,7 +580,7 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
       continue;
     }
     std::vector<size_t> inputs;
-    auto input_before_gap = CreateGapTensor(gap_tensor_id);
+    auto input_before_gap = CreateGapTensor(gap_tensor_id, node);
     input_before_gap->contiguous_ = true;
     gap_tensor_id++;
     inputs.push_back(input_before_gap->GetId());
@@ -485,31 +591,32 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
       inputs.push_back(input_tensor->GetId());
     }
 
-    auto input_after_gap = CreateGapTensor(gap_tensor_id);
+    auto input_after_gap = CreateGapTensor(gap_tensor_id, node);
     gap_tensor_id++;
     input_after_gap->contiguous_ = true;
     inputs.push_back(input_after_gap->GetId());
     contiguous_tensors_list_.push_back(inputs);
 
     std::vector<size_t> outputs;
-    auto output_before_gap = CreateGapTensor(gap_tensor_id);
+    auto output_before_gap = CreateGapTensor(gap_tensor_id, node);
     gap_tensor_id++;
     output_before_gap->contiguous_ = true;
     outputs.push_back(output_before_gap->GetId());
 
     for (const auto &output_tensor : node->output_tensors_) {
-      output_tensor->lifelong_value_ = kLifeLongGraphStart;
       comm_output_total_size_ += output_tensor->aligned_size_;
       output_tensor->contiguous_ = true;
       outputs.push_back(output_tensor->GetId());
     }
 
-    auto output_after_gap = CreateGapTensor(gap_tensor_id);
+    auto output_after_gap = CreateGapTensor(gap_tensor_id, node);
     gap_tensor_id++;
     output_after_gap->contiguous_ = true;
     outputs.push_back(output_after_gap->GetId());
     contiguous_tensors_list_.push_back(outputs);
   }
+  MS_LOG(INFO) << "Special Tensor total size: Communication: input " << comm_input_total_size_ << " output "
+               << comm_output_total_size_;
 }
 
 void Somas::PreprocessingConflicts() {
@@ -553,9 +660,6 @@ void Somas::PreprocessingConflicts() {
   // Atomic: fix any issues on saved lifetimes of tensors
   for (auto tensor : tensors_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
-    if (tensor->IsGap()) {
-      continue;
-    }
     for (auto node : tensor->destinations_) {
       MS_EXCEPTION_IF_NULL(node);
       MS_EXCEPTION_IF_NULL(tensor->GetSourceNode());
@@ -654,7 +758,7 @@ void Somas::ComputeConflictPairs() {
 
         if (!ancestor_tensor->IsBetweenStreams() || Subset(ancestor_tensor->destinationStreams_, ancestors)) {
           for (auto tensor : stream->tensors_) {
-            if (tensor->IsGap()) continue;
+            //            if (tensor->IsGap()) continue;
             if (tensor->GetAlignedSize() == 0) continue;
             if (tensor->IsLifelong()) continue;
             if (tensor->IsSemiLifelongStart()) continue;
@@ -668,7 +772,7 @@ void Somas::ComputeConflictPairs() {
           for (auto tensor : stream->tensors_) {
             if (Subset(ancestor_tensor->destinationStreams_, ancestors_and_self) &&
                 ancestor_tensor->max_destination_id_[tensor->GetSourceStream()] < tensor->lifetime_.start_) {
-              if (tensor->IsGap()) continue;
+              //              if (tensor->IsGap()) continue;
               if (tensor->GetAlignedSize() == 0) continue;
               if (tensor->IsLifelong()) continue;
               if (tensor->IsSemiLifelongStart()) continue;
@@ -698,7 +802,7 @@ void Somas::ComputeConflictPairs() {
 
         if (!ancestor_tensor->IsBetweenStreams()) {
           for (auto tensor : stream->tensors_) {
-            if (tensor->IsGap()) continue;
+            //            if (tensor->IsGap()) continue;
             if (tensor->GetAlignedSize() == 0) continue;
             if (tensor->IsLifelong()) continue;
             if (tensor->IsSemiLifelongStart()) continue;
@@ -720,7 +824,7 @@ void Somas::ComputeConflictPairs() {
           ancestors_and_self.insert(stream);
 
           for (auto tensor : stream->tensors_) {
-            if (tensor->IsGap()) continue;
+            //            if (tensor->IsGap()) continue;
             if (tensor->GetAlignedSize() == 0) continue;
             if (tensor->IsLifelong()) continue;
             if (tensor->IsSemiLifelongStart()) continue;
@@ -1049,7 +1153,9 @@ void Somas::DumpSomasBasicIR(const string filename) {
       << "\toffset:"
       << "\taddr:"
       << "\ttype:"
-      << "\tlifelong:\n";
+      << "\tlifelong:"
+      << "\tlifetime_start"
+      << "\tlifetime_end\n";
 
   for (const auto &tensor : tensors_list_) {
     ofs << "%" << tensor->GetId() << "T"
@@ -1061,7 +1167,8 @@ void Somas::DumpSomasBasicIR(const string filename) {
         << "&" << tensor->GetOffset() << ""
         << "\t"
         << "&" << static_cast<void *>(tensor->GetOffset() + mem_base_addr_) << "\t"
-        << tensor_type_name_map[tensor->type_] << "\t" << tensor->IsLifelong() << "\n";
+        << tensor_type_name_map[tensor->type_] << "\t" << tensor->IsLifelong() << "\t" << tensor->lifetime_.start_
+        << "\t" << tensor->lifetime_.end_ << "\n";
   }
 
   ofs << "\n\nAll Nodes:\n\n";

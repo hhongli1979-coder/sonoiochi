@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_H_
 
 #include <map>
+#include <set>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -52,17 +53,18 @@ class Somas {
   void DumpSomasMemoryIR(const string filename);
 
  private:
-  // Maps
-  std::unordered_map<size_t, SomasTensorPtr> tensors_map_;
+  std::vector<SomasNodePtr> nodes_list_;
   std::map<void *, SomasNodePtr> nodes_map_;
 
-  // Vectors
-  std::vector<SomasNodePtr> nodes_list_;
-  std::vector<SomasStreamPtr> streams_list_;
   std::vector<SomasTensorPtr> tensors_list_;
+  std::unordered_map<size_t, SomasTensorPtr> tensors_map_;
 
-  // Stream groups
-  std::vector<vector<uint32_t>> streams_groups_;
+  std::vector<SomasStreamPtr> streams_list_;
+  std::vector<vector<uint32_t>> streams_groups_{};
+  std::set<SomasStreamPtr> hcom_streams_{};
+
+  // {event_id, {send, recv}}
+  std::map<size_t, std::vector<CNodePtr>> event_map_{};
 
   // Solver
   std::unordered_map<size_t, SomasSolverTensorDescPtr> solver_tensor_desc_list_;
@@ -105,13 +107,15 @@ class Somas {
   void InitBasicInfo(const session::KernelGraph *graph);
   void InitSomasStreamAndNode(const session::KernelGraph *graph);
   void InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph);
+  void InitSomasEvents();
   void InitSomasInputTensors(const session::KernelGraph *graph);
   void GetNextOutputProcess(const session::KernelGraph *graph);
   void IndependentNodeOutputProcess(const session::KernelGraph *graph);
   void SummaryInputProcess(const session::KernelGraph *graph);
   void RefNodeProcess(const session::KernelGraph *graph);
   void UnReuseNodeProcess(const session::KernelGraph *graph);
-  SomasTensorPtr CreateGapTensor(size_t gap_tensor_id);
+  void CommNodeProcess(const session::KernelGraph *graph);
+  SomasTensorPtr CreateGapTensor(size_t gap_tensor_id, SomasNodePtr communication_node);
   void GenContiguousList(const session::KernelGraph *graph);
 
   void PreprocessingConflicts();
