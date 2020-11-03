@@ -20,5 +20,6 @@ if (PLATFORM_ARM64)
   add_library(cpu_fp16_kernel_mid OBJECT ${FP16_KERNEL_SRC})
   file(GLOB OPT_KERNEL_SRC ${CMAKE_CURRENT_SOURCE_DIR}/int8/opt_op_handler.cc)
   add_library(cpu_opt_kernel_mid OBJECT ${OPT_KERNEL_SRC})
+  add_library(cpu_opt_kernel STATIC ${OPT_KERNEL_SRC})
 endif ()
 
