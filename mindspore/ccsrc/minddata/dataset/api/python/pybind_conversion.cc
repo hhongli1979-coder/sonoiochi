@@ -45,8 +45,8 @@ std::vector<std::string> toStringVector(const std::optional<py::list> list) {
   return vector;
 }
 
-std::vector<std::shared_ptr<api::TensorOperation>> toTensorOperations(std::optional<py::list> operations) {
-  std::vector<std::shared_ptr<api::TensorOperation>> vector;
+std::vector<std::shared_ptr<TensorOperation>> toTensorOperations(std::optional<py::list> operations) {
+  std::vector<std::shared_ptr<TensorOperation>> vector;
   if (operations) {
     for (auto op : *operations) {
       std::shared_ptr<TensorOp> tensor_op;
@@ -57,18 +57,18 @@ std::vector<std::shared_ptr<api::TensorOperation>> toTensorOperations(std::optio
       } else {
         THROW_IF_ERROR([]() {RETURN_STATUS_UNEXPECTED("Error: tensor_op is not recognised (not TensorOp and not pyfunc).");}());
       }
-      vector.push_back(std::make_shared<api::transforms::PreBuiltOperation>(tensor_op));
+      vector.push_back(std::make_shared<transforms::PreBuiltOperation>(tensor_op));
     }
   }
   return vector;
 }
 
-std::vector<std::shared_ptr<api::Dataset>> toDataset(py::list datasets) {
-  std::vector<std::shared_ptr<api::Dataset>> vector;
+std::vector<std::shared_ptr<Dataset>> toDataset(py::list datasets) {
+  std::vector<std::shared_ptr<Dataset>> vector;
   if (datasets) {
     for (auto ds : *datasets) {
-      if (py::isinstance<api::Dataset>(ds)) {
-        vector.push_back(ds.cast<std::shared_ptr<api::Dataset>>());
+      if (py::isinstance<Dataset>(ds)) {
+        vector.push_back(ds.cast<std::shared_ptr<Dataset>>());
       } else {
         THROW_IF_ERROR([]() {RETURN_STATUS_UNEXPECTED("Error: datasets is not recognised (not a Dataset instance).");}());
       }

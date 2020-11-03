@@ -27,33 +27,33 @@ namespace mindspore {
 namespace dataset {
 
 PYBIND_REGISTER(SchemaObj, 0, ([](const py::module *m) {
-                  (void)py::class_<api::SchemaObj, std::shared_ptr<api::SchemaObj>>(
+                  (void)py::class_<SchemaObj, std::shared_ptr<SchemaObj>>(
                     *m, "SchemaObj", "to create a SchemaObj")
                     .def_static("Schema", [](std::string schema_file) {
                         // if (!schema_file) {
                         //     *schema_file = "";
                         // }
-                        return api::Schema(schema_file);
+                        return Schema(schema_file);
                     }, py::arg("schema_file") = py::none())
 
-                    .def("add_column", [](api::SchemaObj &self, std::string name, 
+                    .def("add_column", [](SchemaObj &self, std::string name, 
                                             TypeId de_type, std::vector<int32_t> shape){
                         return self.add_column(name, de_type, shape);
                     })
-                    .def("add_column", [](api::SchemaObj &self, std::string name, 
+                    .def("add_column", [](SchemaObj &self, std::string name, 
                                             std::string de_type, std::vector<int32_t> shape){
                         return self.add_column(name, de_type, shape);
                     })
-                    .def("to_json", &api::SchemaObj::to_json)
-                    .def("to_string", &api::SchemaObj::to_string)
+                    .def("to_json", &SchemaObj::to_json)
+                    .def("to_string", &SchemaObj::to_string)
 
-                    .def("set_dataset_type", [](api::SchemaObj &self, std::string dataset_type){
+                    .def("set_dataset_type", [](SchemaObj &self, std::string dataset_type){
                         self.set_dataset_type(dataset_type);
                     })
-                    .def("set_num_rows", [](api::SchemaObj &self, int32_t num_rows){
+                    .def("set_num_rows", [](SchemaObj &self, int32_t num_rows){
                         self.set_num_rows(num_rows);
                     })
-                    .def("get_num_rows", &api::SchemaObj::get_num_rows);
+                    .def("get_num_rows", &SchemaObj::get_num_rows);
                 }));
 
 }  // namespace dataset
