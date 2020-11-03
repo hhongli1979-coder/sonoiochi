@@ -24,9 +24,9 @@ std::map<std::string, int32_t> toStringMap(const std::optional<py::dict> dict);
 
 std::vector<std::string> toStringVector(const std::optional<py::list> list);
 
-std::vector<std::shared_ptr<api::TensorOperation>> toTensorOperations(std::optional<py::list> operations);
+std::vector<std::shared_ptr<TensorOperation>> toTensorOperations(std::optional<py::list> operations);
 
-std::vector<std::shared_ptr<api::Dataset>> toDataset(py::list datasets);
+std::vector<std::shared_ptr<Dataset>> toDataset(py::list datasets);
 
 ShuffleMode toShuffleMode(const int32_t shuffle);
 }  // namespace dataset
