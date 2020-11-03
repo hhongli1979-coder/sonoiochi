@@ -39,6 +39,9 @@ class Cell : public Named {
   std::string ToString() const override;
   std::string GetAttrString() const;
 
+  std::string cell_op_info() const { return cell_op_info_; }
+  void set_cell_op_info(std::string cell_op_info) { cell_op_info_ = cell_op_info; }
+
   const std::unordered_map<std::string, ValuePtr> &attrs() const { return attrs_; }
   void set_attrs(const std::unordered_map<std::string, ValuePtr> &attrs_input) { attrs_ = attrs_input; }
 
@@ -60,6 +63,7 @@ class Cell : public Named {
   const bool parse_info_ = true;
 
  private:
+  std::string cell_op_info_;
   std::unordered_map<std::string, ValuePtr> attrs_;
 };
 
