@@ -96,6 +96,13 @@ class Primitive(Primitive_):
         Args:
             name (str): Attribute Name.
             value (Any): Attribute value.
+
+        Examples:
+            >>> input_x = Tensor(np.ones(shape=[2, 2]), mstype.int32)
+            >>> input_y = Tensor(np.ones(shape=[2, 2]), mstype.int32)
+            >>> cpu_sub = P.Sub().add_prim_attr('primitive_target', 'CPU')
+            >>> output = cpu_sub(input_x, input_y)
+        Adding this attribute leads the Sub primitive running on CPU.
         """
         self.__dict__[name] = value
         self.attrs[name] = value
