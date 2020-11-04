@@ -128,7 +128,8 @@ int RunConverter(int argc, const char **argv) {
   switch (flags->fmk) {
     case FmkType::FmkType_MS: {
       auto graph = std::make_shared<FuncGraph>();
-      if (RET_OK != ValidateFileStr(flags->modelFile, ".mindir")) {
+      auto modelFileInfo = GetModelFileInfo(flags->modelFile);
+      if (modelFileInfo[1] != ".mindir") {
         MS_LOG(ERROR) << "Input illegal: modelFile must be *.mindir";
         return RET_INPUT_PARAM_INVALID;
       }
