@@ -109,12 +109,14 @@
 #include "backend/optimizer/ascend/ir_fission/pack_fission.h"
 #include "backend/optimizer/ascend/enhancer/concat_outputs_for_all_gather.h"
 #include "backend/optimizer/ascend/enhancer/add_placeholder_for_dynamic_rnn.h"
+#include "backend/optimizer/ascend/enhancer/build_control_for_broadcast.h"
 #include "utils/ms_context.h"
 #include "backend/optimizer/graph_kernel/composite_ops_fusion.h"
 #include "backend/optimizer/graph_kernel/basic_ops_fusion.h"
 #include "utils/config_manager.h"
 #include "debug/anf_ir_dump.h"
 #include "debug/dump_proto.h"
+#include "frontend/parallel/context.h"
 
 namespace mindspore {
 namespace opt {
@@ -285,6 +287,11 @@ void AscendBackendIRFusionOptimization(const std::shared_ptr<session::KernelGrap
     ir_fusion_pm->AddPass(std::make_shared<InsertMemcpyAsyncForGetNext>());
     ir_fusion_pm->AddPass(std::make_shared<GetitemTuple>());
     ir_fusion_pm->AddPass(std::make_shared<EraseVisitAttr>());
+  }
+  auto parallel_ctx = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_ctx);
+  if (parallel_ctx->enable_parallel_optimizer()) {
+    ir_fusion_pm->AddPass(std::make_shared<BuildControlForBroadcast>());
   }
   ir_fusion_pm->AddPass(std::make_shared<InsertMemcpyAsyncForHcclOp>());
   ir_fusion_pm->AddPass(std::make_shared<AddInputToOutput>());
