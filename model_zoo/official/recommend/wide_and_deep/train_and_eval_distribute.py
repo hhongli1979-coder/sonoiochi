@@ -23,7 +23,7 @@ from mindspore.context import ParallelMode
 from mindspore.communication.management import get_rank, get_group_size, init
 from mindspore.common import set_seed
 
-from src.wide_and_deep import PredictWithSigmoid, TrainStepWrap, NetWithLossClass, WideDeepModel
+from src.wide_and_deep import PredictWithSigmoid, NetWithLossClass, WideDeepModel, TrainStepWrap, TrainStepWrapWithDynamicLossScale
 from src.callbacks import LossCallBack, EvalCallBack
 from src.datasets import create_dataset, DataType
 from src.metrics import AUCMetric
@@ -38,7 +38,11 @@ def get_WideDeep_net(config):
     """
     WideDeep_net = WideDeepModel(config)
     loss_net = NetWithLossClass(WideDeep_net, config)
-    train_net = TrainStepWrap(loss_net)
+
+    if config.loss_scale == 'dynamic':
+        train_net = TrainStepWrapWithDynamicLossScale(loss_net)
+    else:
+        train_net = TrainStepWrap(loss_net)
     eval_net = PredictWithSigmoid(WideDeep_net)
     return train_net, eval_net
 

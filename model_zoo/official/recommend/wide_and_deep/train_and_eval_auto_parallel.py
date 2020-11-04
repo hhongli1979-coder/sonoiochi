@@ -24,7 +24,7 @@ from mindspore.context import ParallelMode
 from mindspore.communication.management import get_rank, get_group_size, init
 from mindspore.nn.wrap.cell_wrapper import VirtualDatasetCellTriple
 
-from src.wide_and_deep import PredictWithSigmoid, TrainStepWrap, NetWithLossClass, WideDeepModel
+from src.wide_and_deep import PredictWithSigmoid, NetWithLossClass, WideDeepModel, TrainStepWrap, TrainStepWrapWithDynamicLossScale
 from src.callbacks import LossCallBack, EvalCallBack
 from src.datasets import create_dataset, DataType, compute_manual_shape
 from src.metrics import AUCMetric
@@ -40,8 +40,14 @@ def get_WideDeep_net(config):
     WideDeep_net = WideDeepModel(config)
     loss_net = NetWithLossClass(WideDeep_net, config)
     loss_net = VirtualDatasetCellTriple(loss_net)
-    train_net = TrainStepWrap(
-        loss_net, host_device_mix=bool(config.host_device_mix))
+    if config.loss_scale == 'stastic':
+        print("Use stastic loss")
+        train_net = TrainStepWrap(
+            loss_net, host_device_mix=bool(config.host_device_mix))
+    else:
+        print("Use dynamic loss")
+        train_net = TrainStepWrapWithDynamicLossScale(
+            loss_net, host_device_mix=bool(config.host_device_mix))
     eval_net = PredictWithSigmoid(WideDeep_net)
     eval_net = VirtualDatasetCellTriple(eval_net)
     return train_net, eval_net

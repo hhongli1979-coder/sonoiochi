@@ -53,7 +53,10 @@ class LossCallBack(Callback):
         cb_params = run_context.original_args()
         if cb_params.net_outputs is None:
             return
-        wide_loss, deep_loss = cb_params.net_outputs[0].asnumpy(), cb_params.net_outputs[1].asnumpy()
+        if self.config.loss_scale == 'dynamic':
+            wide_loss, deep_loss = cb_params.net_outputs[0].asnumpy(), cb_params.net_outputs[3].asnumpy()
+        else:
+            wide_loss, deep_loss = cb_params.net_outputs[0].asnumpy(), cb_params.net_outputs[1].asnumpy()
         cur_step_in_epoch = (cb_params.cur_step_num - 1) % cb_params.batch_num + 1
         cur_num = cb_params.cur_step_num
         rank_id = 0
