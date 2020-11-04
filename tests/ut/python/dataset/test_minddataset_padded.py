@@ -110,7 +110,6 @@ def add_and_remove_nlp_file():
 
 
 def test_cv_minddataset_reader_basic_padded_samples(add_and_remove_cv_file):
-    """tutorial for cv minderdataset."""
     columns_list = ["label", "file_name", "data"]
 
     data = get_data(CV_DIR_NAME)
@@ -165,7 +164,6 @@ def test_cv_minddataset_reader_basic_padded_samples_type_cast(add_and_remove_cv_
 
 
 def test_cv_minddataset_partition_padded_samples(add_and_remove_cv_file):
-    """tutorial for cv minddataset."""
     columns_list = ["data", "file_name", "label"]
 
     data = get_data(CV_DIR_NAME)
@@ -277,7 +275,6 @@ def test_cv_minddataset_partition_padded_samples_multi_epoch(add_and_remove_cv_f
 
 
 def test_cv_minddataset_partition_padded_samples_no_dividsible(add_and_remove_cv_file):
-    """tutorial for cv minddataset."""
     columns_list = ["data", "file_name", "label"]
 
     data = get_data(CV_DIR_NAME)
