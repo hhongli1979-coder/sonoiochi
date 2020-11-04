@@ -266,7 +266,7 @@ def _get_mindrecord_dataset(directory, train_mode=True, epochs=1, batch_size=100
                             columns_list=['feat_ids', 'feat_vals', 'label'],
                             shuffle=shuffle, num_parallel_workers=8)
     ds = ds.batch(int(batch_size / line_per_sample), drop_remainder=True)
-    ds = ds.map(_padding_func(batch_size, manual_shape, target_column),
+    ds = ds.map(operations=_padding_func(batch_size, manual_shape, target_column),
                 input_columns=['feat_ids', 'feat_vals', 'label'],
                 column_order=['feat_ids', 'feat_vals', 'label'],
                 num_parallel_workers=8)

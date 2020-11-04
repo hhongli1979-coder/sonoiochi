@@ -21,7 +21,8 @@ self_path=$(dirname "${script_self}")
 export RANK_SIZE=$1
 export EPOCH_SIZE=$2
 export DATASET=$3
-export RANK_TABLE_FILE=$4
+export DATASET_TYPE=$4
+export RANK_TABLE_FILE=$5
 
 for((i=0;i<$RANK_SIZE;i++));
 do
@@ -30,5 +31,5 @@ do
   cd ${execute_path}/device_$i/ || exit
   export RANK_ID=$i
   export DEVICE_ID=$i
-  python -s ${self_path}/../train_and_eval_auto_parallel.py --data_path=$DATASET --epochs=$EPOCH_SIZE >train_deep$i.log 2>&1 &
+  python -s ${self_path}/../train_and_eval_auto_parallel.py --data_path=$DATASET --dataset_type=$DATASET_TYPE --epochs=$EPOCH_SIZE >train_deep$i.log 2>&1 &
 done

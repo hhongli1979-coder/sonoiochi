@@ -26,9 +26,10 @@ EPOCH_SIZE=$3
 VOCAB_SIZE=$4
 EMB_DIM=$5
 DATASET=$6
-ENV_SH=$7
-MODE=$8
-export RANK_TABLE_FILE=$9
+DATASET_TYPE=$7
+ENV_SH=$8
+MODE=$9
+export RANK_TABLE_FILE=$10
 DEVICE_START=0
 # shellcheck source=/dev/null
 source $ENV_SH
@@ -40,10 +41,10 @@ do
   mkdir ${execute_path}/device_$RANK_ID
   cd ${execute_path}/device_$RANK_ID || exit
   if [ $MODE == "host_device_mix" ]; then
-    python -s ${self_path}/../train_and_eval_auto_parallel.py --data_path=$DATASET --epochs=$EPOCH_SIZE --vocab_size=$VOCAB_SIZE --emb_dim=$EMB_DIM --dropout_flag=1 --host_device_mix=1 >train_deep$i.log 2>&1 &
+    python -s ${self_path}/../train_and_eval_auto_parallel.py --data_path=$DATASET --dataset_type=$DATASET_TYPE --epochs=$EPOCH_SIZE --vocab_size=$VOCAB_SIZE --emb_dim=$EMB_DIM --dropout_flag=1 --host_device_mix=1 >train_deep$i.log 2>&1 &
   elif [ $MODE == "field_slice_host_device_mix" ]; then
-    python -s ${self_path}/../train_and_eval_auto_parallel.py --data_path=$DATASET --epochs=$EPOCH_SIZE --vocab_size=$VOCAB_SIZE --emb_dim=$EMB_DIM --dropout_flag=1 --host_device_mix=1 --full_batch=1 --field_slice=1 >train_deep$i.log 2>&1 &
+    python -s ${self_path}/../train_and_eval_auto_parallel.py --data_path=$DATASET --dataset_type=$DATASET_TYPE --epochs=$EPOCH_SIZE --vocab_size=$VOCAB_SIZE --emb_dim=$EMB_DIM --dropout_flag=1 --host_device_mix=1 --full_batch=1 --field_slice=1 >train_deep$i.log 2>&1 &
   else
-    python -s ${self_path}/../train_and_eval_auto_parallel.py --data_path=$DATASET --epochs=$EPOCH_SIZE --vocab_size=$VOCAB_SIZE --emb_dim=$EMB_DIM --dropout_flag=1 --host_device_mix=0 >train_deep$i.log 2>&1 &
+    python -s ${self_path}/../train_and_eval_auto_parallel.py --data_path=$DATASET --dataset_type=$DATASET_TYPE --epochs=$EPOCH_SIZE --vocab_size=$VOCAB_SIZE --emb_dim=$EMB_DIM --dropout_flag=1 --host_device_mix=0 >train_deep$i.log 2>&1 &
   fi
 done
