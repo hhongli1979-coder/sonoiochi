@@ -51,17 +51,34 @@ int GroupConvolutionCPUKernel::ReSize() {
   return RET_OK;
 }
 
+void GroupConvolutionCPUKernel::FreeSubKernel() {
+  for (auto sub_conv : group_convs_) {
+    // free sub conv input tensors / output tensors manually
+    auto sub_in_tensors = sub_conv->in_tensors();
+    auto sub_in_tensor_num = sub_in_tensors.size();
+    for (size_t i = 0; i < sub_in_tensor_num; ++i) {
+      delete sub_in_tensors[i];
+    }
+    auto sub_out_tensors = sub_conv->out_tensors();
+    auto sub_out_tensor_num = sub_out_tensors.size();
+    for (size_t i = 0; i < sub_out_tensor_num; ++i) {
+      delete sub_out_tensors[i];
+    }
+    delete sub_conv;
+  }
+}
+
 int GroupConvolutionCPUKernel::PreProcess() {
   if (!InferShapeDone()) {
     auto ret = (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->InferShape(in_tensors_, out_tensors_);
-    if (ret != 0) {
+    if (ret != RET_OK) {
       (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->SetInferFlag(false);
       MS_LOG(ERROR) << "InferShape fail!";
       return ret;
     }
     (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->SetInferFlag(true);
     ret = ReSize();
-    if (ret != 0) {
+    if (ret != RET_OK) {
       MS_LOG(ERROR) << "ReSize fail!ret: " << ret;
       return ret;
     }
@@ -79,7 +96,12 @@ int GroupConvolutionCPUKernel::PreProcess() {
       in_shape = {in_batch, in_h, in_w, in_c};
       auto sub_kernel_in_tensor = group_convs_[i]->in_tensors().front();
       sub_kernel_in_tensor->set_shape(in_shape);
-      sub_kernel_in_tensor->MallocData();
+      ret = sub_kernel_in_tensor->MallocData();
+      if (ret != RET_OK) {
+        FreeSubKernel();
+        MS_LOG(ERROR) << "sub kernel in tensor malloc data failed.";
+        return ret;
+      }
       // out
       int out_batch = conv_param_->output_batch_;
       int out_h = conv_param_->output_h_;
@@ -89,7 +111,12 @@ int GroupConvolutionCPUKernel::PreProcess() {
       auto sub_kernel_out_tensors = group_convs_[i]->out_tensors();
       for (auto tensor : sub_kernel_out_tensors) {
         tensor->set_shape(out_shape);
-        tensor->MallocData();
+        ret = tensor->MallocData();
+        if (ret != RET_OK) {
+          FreeSubKernel();
+          MS_LOG(ERROR) << "sub kernel out tensor malloc data failed.";
+          return ret;
+        }
       }
     }
   }
@@ -97,7 +124,12 @@ int GroupConvolutionCPUKernel::PreProcess() {
   auto outputs = this->out_tensors();
   for (auto *output : outputs) {
     MS_ASSERT(output != nullptr);
-    output->MallocData();
+    auto ret = output->MallocData();
+    if (ret != RET_OK) {
+      FreeSubKernel();
+      MS_LOG(ERROR) << "fp32 group conv out tensor malloc data failed.";
+      return ret;
+    }
   }
   return RET_OK;
 }
@@ -141,7 +173,11 @@ int GroupConvolutionCPUKernel::Run() {
     // first, separate group conv input into several parts. This step must be in runtime stage.
     SeparateInput(i);
     // sun kernels run
-    group_convs_[i]->Run();
+    auto ret = group_convs_[i]->Run();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "sub kernel " << i << " execute failed.";
+      return ret;
+    }
     // post process, concat all outputs of sub-kernels into one output
     PostConcat(i);
   }

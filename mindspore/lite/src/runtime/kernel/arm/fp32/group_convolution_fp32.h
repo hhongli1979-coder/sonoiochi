@@ -35,22 +35,7 @@ class GroupConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
         group_convs_(std::move(group_convs)),
         group_num_(group_num) {}  // opParameter(in channel, out channel) in this kernel has been split to groups, if
                                   // you want to get real params, multiply in channel / out channel with group num
-  ~GroupConvolutionCPUKernel() override {
-    for (auto sub_conv : group_convs_) {
-      // free sub conv input tensors / output tensors manually
-      auto sub_in_tensors = sub_conv->in_tensors();
-      auto sub_in_tensor_num = sub_in_tensors.size();
-      for (size_t i = 0; i < sub_in_tensor_num; ++i) {
-        delete sub_in_tensors[i];
-      }
-      auto sub_out_tensors = sub_conv->out_tensors();
-      auto sub_out_tensor_num = sub_out_tensors.size();
-      for (size_t i = 0; i < sub_out_tensor_num; ++i) {
-        delete sub_out_tensors[i];
-      }
-      delete sub_conv;
-    }
-  };
+  ~GroupConvolutionCPUKernel() override { FreeSubKernel(); }
 
   int Init() override;
   int ReSize() override;
@@ -58,6 +43,7 @@ class GroupConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
   int PreProcess() override;
   void SeparateInput(int group_id);
   void PostConcat(int group_id);
+  void FreeSubKernel();
 
  private:
   std::vector<kernel::LiteKernel *> group_convs_;
