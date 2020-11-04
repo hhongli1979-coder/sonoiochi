@@ -185,6 +185,38 @@ def test_change_list_element():
     assert "'self.z' should be a Parameter, but got '[[1, 2], 3]' with type 'list'." in str(ex.value)
 
 
+def test_list_index():
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.t1 = Tensor(1, mstype.float32)
+            self.t2 = Tensor(2, mstype.float32)
+
+        def construct(self, x):
+            list_ = [1, [2, 3], "str", self.t1, self.t2, x]
+            ret = list_.index(x)
+            return ret
+
+    net = Net()
+    net(Tensor([1, 2, 3, 4]))
+
+
+def test_list_index_1():
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.t1 = Tensor(1, mstype.float32)
+            self.t2 = Tensor(2, mstype.float32)
+
+        def construct(self, x):
+            list_ = [1, [2, 3], "str", self.t1, self.t2]
+            ret = list_.index(x)
+            return ret
+
+    net = Net()
+    net(Tensor([1, 2, 3, 4]))
+
+
 class ListOperate(nn.Cell):
     def __init__(self):
         super(ListOperate, self).__init__()

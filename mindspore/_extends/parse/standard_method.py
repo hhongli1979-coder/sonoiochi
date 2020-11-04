@@ -23,6 +23,7 @@ from ...ops.primitive import constexpr
 from ...ops.composite import tail, core, MultitypeFuncGraph, env_get, hyper_add, \
     zeros_like, ones_like
 from ...ops.composite.base import _append
+from ...ops.composite.multitype_ops import _constexpr_utils
 
 __all__ = ['MultitypeFuncGraph', 'env_get', 'hyper_add', 'zeros_like', 'ones_like']
 
@@ -151,6 +152,15 @@ def enumerate_(x, start=0):
     if check_is_tuple_or_list(x_type, op_name, "first input") and check_is_const_int(start, op_name, "start"):
         ret = zip(range(start, start + len(x)), x)
     return ret
+
+
+def sequence_index(seq, x):
+    """Assigns whether a sequence contains the given tensor and return the index"""
+    for index, element in enumerate(seq):
+        if isinstance(F.typeof(element), mstype.tensor) and x.shape == element.shape and x.dtype == element.dtype:
+            if F.equal(x, element).all():
+                return _constexpr_utils.scalar_to_tensor(index)
+    return _constexpr_utils.scalar_to_tensor(-1)
 
 
 def isinstance_(x, base_type):
