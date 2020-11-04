@@ -26,7 +26,7 @@ std::vector<std::string> toStringVector(const std::optional<py::list> list);
 
 std::vector<std::shared_ptr<TensorOperation>> toTensorOperations(std::optional<py::list> operations);
 
-std::vector<std::shared_ptr<Dataset>> toDataset(py::list datasets);
+std::vector<std::shared_ptr<DatasetNode>> toDatasetNode(std::shared_ptr<DatasetNode> self, py::list datasets);
 
 ShuffleMode toShuffleMode(const int32_t shuffle);
 }  // namespace dataset
