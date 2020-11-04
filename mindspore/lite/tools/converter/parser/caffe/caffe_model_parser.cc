@@ -33,10 +33,23 @@ const std::set<std::string> CaffeModelParser::skipedLayerType = {"Dropout"};
 
 schema::MetaGraphT *CaffeModelParser::ParseToFb(const std::string &modelFile, const std::string &weightFile,
                                                 const QuantType &quantType) {
-  int status = ValidateFileStr(modelFile, ".prototxt");
-  if (status != RET_OK) {
+  auto modelFileInfo = GetModelFileInfo(modelFile);
+  auto weightFileInfo = GetModelFileInfo(weightFile);
+  if (modelFileInfo[0] != weightFileInfo[0]) {
+    MS_LOG(ERROR) << "INPUT ILLEGAL: weightFile must own the same file name as modelFile";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+    return nullptr;
+  }
+
+  if (modelFileInfo[1] != ".prototxt") {
     MS_LOG(ERROR) << "INPUT ILLEGAL: modelFile must be *.prototxt";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+    return nullptr;
+  }
+
+  if (weightFileInfo[1] != ".caffemodel") {
+    MS_LOG(ERROR) << "INPUT ILLEGAL: weightFile must be *.caffemodel";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
     return nullptr;
   }
 
@@ -46,18 +59,11 @@ schema::MetaGraphT *CaffeModelParser::ParseToFb(const std::string &modelFile, co
     return nullptr;
   }
 
-  status = ValidateFileStr(weightFile, ".caffemodel");
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "INPUT ILLEGAL: weightFile must be *.caffemodel";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-    return nullptr;
-  }
-
   auto metaGraph = std::make_unique<schema::MetaGraphT>();
   TensorCache tensorCache;
 
   caffe::NetParameter proto;
-  status = ReadProtoFromText((const char *)modelFile.c_str(), &proto);
+  auto status = ReadProtoFromText((const char *)modelFile.c_str(), &proto);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Read prototxt file failed, model path: " << modelFile;
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
@@ -97,7 +103,8 @@ schema::MetaGraphT *CaffeModelParser::ParseToFb(const std::string &modelFile, co
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
-  metaGraph->name = GetModelName(modelFile);
+
+  metaGraph->name = modelFileInfo[0];
 
   SetAllTensors(tensorCache, metaGraph.get());
 

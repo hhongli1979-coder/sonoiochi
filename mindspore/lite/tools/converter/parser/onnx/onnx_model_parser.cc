@@ -602,15 +602,15 @@ int OnnxModelParser::ParseGraph(schema::MetaGraphT *dst_graph, schema::SubGraphT
 
 schema::MetaGraphT *OnnxModelParser::ParseToFb(const std::string &modelFile, const std::string &weightFile,
                                                const QuantType &quantType) {
-  int status = ValidateFileStr(modelFile, ".onnx");
-  if (status != RET_OK) {
+  auto modelFileInfo = GetModelFileInfo(modelFile);
+  if (modelFileInfo[1] != ".onnx") {
     MS_LOG(ERROR) << "Input illegal: modelFile must be *.onnx";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
     return nullptr;
   }
 
   onnx::ModelProto onnx_model;
-  status = ReadProtoFromBinaryFile((const char *)modelFile.c_str(), &onnx_model);
+  auto status = ReadProtoFromBinaryFile((const char *)modelFile.c_str(), &onnx_model);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Read onnx model file failed, model path: " << modelFile;
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
@@ -628,7 +628,7 @@ schema::MetaGraphT *OnnxModelParser::ParseToFb(const std::string &modelFile, con
   if (ret == RET_ERROR) {
     return nullptr;
   }
-  dst_graph->name = GetModelName(modelFile);
+  dst_graph->name = modelFileInfo[0];
 
   std::vector<uint32_t> input_temp_index;
   for (size_t i = 0; i < dst_graph->subGraph.front()->inputIndices.size(); i++) {

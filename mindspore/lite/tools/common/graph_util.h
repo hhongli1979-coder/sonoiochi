@@ -85,8 +85,7 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
 NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, size_t outputIndexIdx,
                          std::unique_ptr<schema::CNodeT> toAddNode, STATUS *errorCode, OpDefCopyer opDefCopyer);
 
-STATUS ValidateFileStr(const std::string &modelFile, std::string fileType);
-std::string GetModelName(const std::string &modelFile);
+std::vector<std::string> GetModelFileInfo(const std::string &modelFile);
 }  // namespace lite
 }  // namespace mindspore
 

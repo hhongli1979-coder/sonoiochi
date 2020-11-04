@@ -19,6 +19,7 @@
 #include <time.h>
 #include <utility>
 #include <set>
+#include <algorithm>
 #include "schema/inner/model_generated.h"
 #include "tools/common/tensor_util.h"
 #include "tools/common/node_util.h"
@@ -589,27 +590,20 @@ NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, siz
   return existNodeIter;
 }
 
-STATUS ValidateFileStr(const std::string &modelFile, std::string fileType) {
-  if (modelFile.size() > fileType.size()) {
-    if (modelFile.substr(modelFile.size() - fileType.size()) == fileType) {
-      return RET_OK;
-    } else {
-      return RET_ERROR;
-    }
-  } else {
-    return RET_ERROR;
-  }
-}
+std::vector<std::string> GetModelFileInfo(const std::string &modelFile) {
+  auto condition1 = modelFile.find_last_of('/') + 1;
+  auto condition2 = modelFile.find_last_of('\\') + 1;
+  auto condition3 = modelFile.find_last_of("\\") + 1;
+  auto modelNameSize = std::max({condition1, condition2, condition3});
 
-std::string GetModelName(const std::string &modelFile) {
-  std::string modelName = modelFile;
-  modelName = modelName.substr(modelName.find_last_of('/') + 1);
-  modelName = modelName.substr(0, modelName.find_last_of('.'));
+  auto modelName = modelFile.substr(modelNameSize, modelFile.size() - modelNameSize);
+  auto modelNameWithoutSuffix = modelName.substr(0, modelName.find_last_of('.'));
+  auto suffix = modelName.substr(modelNameWithoutSuffix.size(), modelName.size() - modelNameWithoutSuffix.size());
 
-  srand((unsigned)time(NULL));
-  modelName = modelName + std::to_string(rand());
-
-  return modelName;
+  auto fileInfo = std::vector<std::string>();
+  fileInfo.push_back(modelNameWithoutSuffix);
+  fileInfo.push_back(suffix);
+  return fileInfo;
 }
 }  // namespace lite
 }  // namespace mindspore
