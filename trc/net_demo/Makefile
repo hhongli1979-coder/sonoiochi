@@ -6,6 +6,10 @@ MSDIR:=$(BASE_DIR)/mindspore/lite/build/src
 SRC:=net_runner.cc 
 OBJ:=$(SRC:.cc=.o)
 
+
+
+
+
 CFLAGS := -g -std=c++17  \
 	-I $(BASE_DIR)/mindspore/lite \
 	-I $(BASE_DIR)/mindspore/lite/build \
@@ -15,8 +19,16 @@ CFLAGS := -g -std=c++17  \
 	-I $(BASE_DIR)/graphengine/third_party/fwkacllib/inc
 
 
-
+ifeq ($(TARGET),rpi4)
+CXX := aarch64-linux-gnu-g++-10
+LD :=  aarch64-linux-gnu-ld
+#LDFLAGS = $(BASE_DIR)/mindspore/lite/build//src/libmindspore-lite.a -pthread
+LDFLAGS := -L$(MSDIR) -l$(MSLIB) -ldl -pthread -Wl,-rpath,$(MSDIR)/
+else
 LDFLAGS := -L$(MSDIR) -l$(MSLIB) -lpthread -Wl,-rpath,$(MSDIR)
+endif  
+
+
   
 
 #LDFLAGS += ../build/mindspore/_deps/protobuf-src/_build/libprotobuf.a
