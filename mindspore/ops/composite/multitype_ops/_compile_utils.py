@@ -272,7 +272,7 @@ def tensor_index_by_tuple(data, tuple_index):
         return data[tuple_index[0]]
     indexes_types = hyper_map(F.typeof, tuple_index)
     index_elements_type = const_utils.tuple_index_elements_type(indexes_types, const_utils.TENSOR_GETITEM)
-    if index_elements_type == const_utils.NO_TENSOR:
+    if index_elements_type in (const_utils.NO_TENSOR, const_utils.ALL_INT):
         return _tensor_index_by_tuple_slice(data, tuple_index)
     if index_elements_type == const_utils.ALL_TENSOR:
         return _tensor_getitem_by_tuple_of_tensor(data, tuple_index)
@@ -444,6 +444,8 @@ def tensor_setitem_by_tuple_with_number(data, tuple_index, value):
                                                          tuple_index,
                                                          const_utils.TENSOR_SETITEM)
     else:
+        if index_elements_type == const_utils.ALL_INT:
+            tuple_index = const_utils.convert_int_to_slice(tuple_index)
         indices = _generate_indices_from_tuple_of_mixed_tensors(data,
                                                                 tuple_index,
                                                                 const_utils.TENSOR_SETITEM)
