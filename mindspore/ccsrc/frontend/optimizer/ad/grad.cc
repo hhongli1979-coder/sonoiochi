@@ -45,9 +45,6 @@ FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const pipeline::ResourceBasePt
   auto user_defined = f->KUserDefined(func_graph);
   if (user_defined != nullptr) {
     multi_graph_sink(user_defined);
-    if (is_top) {
-      DFunctor::Clear();
-    }
     return user_defined;
   }
   f->Init(is_top);
@@ -55,9 +52,6 @@ FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const pipeline::ResourceBasePt
   f->MapMorphism();
   f->Finish();
   auto ret = f->k_graph();
-  if (is_top) {
-    DFunctor::Clear();
-  }
 
   multi_graph_sink(ret);
   return ret;
