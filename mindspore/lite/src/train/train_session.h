@@ -82,7 +82,9 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
 
  protected:
   void AllocWorkSpace();
-  bool IsLossKernel(kernel::LiteKernel *kernel);
+  bool IsLossKernel(kernel::LiteKernel *kernel) const;
+  bool IsOptimizer(kernel::LiteKernel *kernel) const;
+  virtual void MarkOptimizedKernels();
   virtual std::vector<CreatorOp> ReplaceOps();
   virtual void RestoreOps(const std::vector<CreatorOp> &restore);
   virtual void BuildInferenceKernelsMap();

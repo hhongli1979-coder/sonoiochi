@@ -26,8 +26,8 @@ using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 int ConvolutionTrainCPUKernel::Init() {
-  if (2 != in_tensors_.size()) {
-    MS_LOG(ERROR) << "Convolution should have two inputs";
+  if (2 > in_tensors_.size()) {
+    MS_LOG(ERROR) << "Convolution should have at least two inputs";
     return RET_ERROR;
   }
   if (1 != out_tensors_.size()) {

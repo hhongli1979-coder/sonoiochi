@@ -88,6 +88,7 @@ int TrainSession::CompileTrainGraph(mindspore::lite::TrainModel *model) {
   for (auto inTensor : inputs_) inTensor->MutableData();
   RestoreOps(restore);
   AllocWorkSpace();
+  MarkOptimizedKernels();
   return ret;
 }
 
@@ -109,12 +110,8 @@ int TrainSession::RunGraph(const session::KernelCallBack &before, const session:
     return lite::RET_NULL_PTR;
   }
   lite::Executor executor;
-  if (before == nullptr && after == nullptr) {
-    return executor.Run(this->inputs_, this->outputs_, inference_kernels_, this->context_->allocator.get());
-  } else {
-    return executor.Run(this->inputs_, this->outputs_, inference_kernels_, this->context_->allocator.get(), before,
-                        after);
-  }
+  return executor.Run(this->inputs_, this->outputs_, inference_kernels_,
+                      this->context_->allocator.get(), before, after);
 }
 
 void TrainSession::Train() {
@@ -199,8 +196,35 @@ void TrainSession::BuildInferenceKernelsMap() {
   }
 }
 
-bool TrainSession::IsLossKernel(kernel::LiteKernel *kernel) {
+void TrainSession::MarkOptimizedKernels() {
+  std::vector<lite::Tensor *> ot;
+  for (auto kernel : this->kernels_) {
+    if (IsOptimizer(kernel)) {
+      for (auto it : kernel->in_tensors()) {
+        ot.push_back(it);
+      }
+    }
+  }
+  for (auto kernel : this->kernels_) {
+    if (!IsOptimizer(kernel)) {
+      for (auto it : kernel->in_tensors()) {
+        if (std::find(ot.begin(), ot.end(), it) != ot.end()) {
+          kernel->set_trainable(true);
+          break;
+        }
+      }
+    }
+  }
+}
+
+bool TrainSession::IsLossKernel(kernel::LiteKernel *kernel) const {
   return (kernel->Type() == schema::PrimitiveType_SoftmaxCrossEntropy);
+}
+
+bool TrainSession::IsOptimizer(kernel::LiteKernel *kernel) const {
+  return ((kernel->Type() == schema::PrimitiveType_Adam) ||
+          (kernel->Type() == schema::PrimitiveType_Sgd) ||
+          (kernel->Type() == schema::PrimitiveType_ApplyMomentum));
 }
 
 }  // namespace lite
