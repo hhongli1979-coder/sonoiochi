@@ -18,6 +18,7 @@
 #include "src/common/log_adapter.h"
 #include "common/common_test.h"
 #include "src/common/file_utils.h"
+#include "src/common/file_utils_ext.h"
 #include "src/runtime/kernel/arm/fp32_grad/bias_grad.h"
 #include "src/kernel_registry.h"
 
@@ -61,7 +62,8 @@ TEST_F(TestBiasGradFp32, BiasGradFp32) {
   }
   std::cout << std::endl;
   std::string output_path = "./test_data/operators/biasgradfp32_1_db_7.bin";
-  lite::CompareOutput(output_data, 7, output_path);
+  auto res = mindspore::lite::CompareRelativeOutput(output_data, output_path);
+  EXPECT_EQ(res, 0);
 
   delete[] input_data;
   delete[] output_data;
@@ -71,5 +73,52 @@ TEST_F(TestBiasGradFp32, BiasGradFp32) {
   delete kernel_obj;
   MS_LOG(INFO) << "BiasGradFp32 passed";
 }
+
+
+TEST_F(TestBiasGradFp32, BiasGrad2DFp32) {
+  // prepare stage
+  ArithmeticParameter *bias_param = static_cast<ArithmeticParameter *>(malloc(sizeof(ArithmeticParameter)));
+  size_t input_size;
+  std::string input_path = "./test_data/operators/fc_yt.f32";
+  auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+  std::vector<int> dim_dy({2,20});
+  lite::Tensor dy_tensor(TypeId::kNumberTypeFloat32, dim_dy);
+  dy_tensor.SetData(input_data);
+
+  std::vector<lite::Tensor *> inputs = {&dy_tensor};
+  auto output_data = new float[20];
+  std::vector<int> dim_dw = {20};
+  lite::Tensor dw_tensor(TypeId::kNumberTypeFloat32, dim_dw);
+  dw_tensor.SetData(output_data);
+  std::vector<lite::Tensor *> outputs = {&dw_tensor};
+
+  lite::InnerContext ctx;
+  ctx.thread_num_ = 1;
+  ASSERT_EQ(lite::RET_OK, ctx.Init());
+
+  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_BiasGrad};
+  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(bias_param), &ctx, desc, nullptr);
+
+  kernel_obj->Run();
+
+  printf("==================output data=================\n");
+  for (int i = 0; i < 20; i++) {
+    std::cout << output_data[i] << " ,";
+  }
+  std::cout << std::endl;
+  std::string output_path = "./test_data/operators/fc_b_grad.f32";
+  auto res = mindspore::lite::CompareRelativeOutput(output_data, output_path);
+  EXPECT_EQ(res, 0);
+
+  delete[] input_data;
+  delete[] output_data;
+  // delete bias_param;
+  dy_tensor.SetData(nullptr);
+  dw_tensor.SetData(nullptr);
+  delete kernel_obj;
+  MS_LOG(INFO) << "BiasGradFp32 passed";
+}
+
 
 }  // namespace mindspore

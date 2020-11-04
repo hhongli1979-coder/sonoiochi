@@ -313,4 +313,51 @@ TEST_F(TestActGradFp32, hswishGradFp32) {
   MS_LOG(INFO) << "hswishGradFp32 passed";
 }
 
+TEST_F(TestActGradFp32, hsigmoidGradFp32) {
+  // runtime part
+  printf("Calculating runtime cost...\n");
+  uint64_t time_avg = 0;
+  const size_t output_data_size = 10;
+
+  size_t input_size;
+  std::string input_path = "./test_data/activationGrad/hsig_x_50.bin";
+  auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+  EXPECT_EQ(input_size, output_data_size * sizeof(float));
+  std::string yt_path = "./test_data/activationGrad/hsig_yt_50.bin";
+  auto yt_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(yt_path.c_str(), &input_size));
+  EXPECT_EQ(input_size, output_data_size * sizeof(float));
+  auto output_data = new float[output_data_size];
+  // warm up loop
+  for (int i = 0; i < 3; i++) {
+    HSigmoidGrad(yt_data, input_data, static_cast<int>(output_data_size), output_data);
+  }
+
+  int loop_count = 100;
+  auto time_start = mindspore::lite::GetTimeUs();
+  for (int i = 0; i < loop_count; i++) {
+    HSigmoidGrad(yt_data, input_data, output_data_size, output_data);
+  }
+  auto time_end = mindspore::lite::GetTimeUs();
+  auto cost = time_end - time_start;
+  time_avg = cost / loop_count;
+  printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
+  printf("==================output data=================\n");
+  size_t min = (output_data_size < 20UL) ? output_data_size : 20UL;
+  for (size_t i = 0; i < min; i++) {
+    std::cout << output_data[i] << " ,";
+  }
+  std::cout << std::endl;
+
+  std::string output_path = "./test_data/activationGrad/hsig_out_50.bin";
+  int res = lite::CompareRelativeOutput(output_data, output_path);
+
+  EXPECT_EQ(res, 0);
+
+  delete[] input_data;
+  delete[] output_data;
+  delete[] yt_data;
+  MS_LOG(INFO) << "hsigmoidGradFp32 passed";
+}
+
 }  // namespace mindspore

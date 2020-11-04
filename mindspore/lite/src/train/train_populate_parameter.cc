@@ -39,6 +39,7 @@
 #include "nnacl/fp32_grad/dropout_parameter.h"
 #include "src/ops/dropout.h"
 #include "src/ops/dropout_grad.h"
+#include "src/ops/arithmetic.h"
 
 namespace mindspore::kernel {
 
@@ -375,7 +376,7 @@ OpParameter *PopulateBNGradParameter(const mindspore::lite::PrimitiveC *primitiv
   bnGrad_param->op_parameter_.type_ = primitive->Type();
   auto bngrad = reinterpret_cast<mindspore::lite::BNGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
   bnGrad_param->epsilon_ = bngrad->GetEps();
-  bnGrad_param->momentum_ = 0.1;
+  bnGrad_param->momentum_ = bngrad->GetMomentum();
   return reinterpret_cast<OpParameter *>(bnGrad_param);
 }
 
@@ -415,6 +416,26 @@ OpParameter *PopulateDropoutGradParameter(const mindspore::lite::PrimitiveC *pri
   return reinterpret_cast<OpParameter *>(dropoutGrad_parameter);
 }
 
+OpParameter *PopulateArithmeticGradParameter(const mindspore::lite::PrimitiveC *primitive) {
+  ArithmeticParameter *arithmetic_param = reinterpret_cast<ArithmeticParameter *>(malloc(sizeof(ArithmeticParameter)));
+  if (arithmetic_param == nullptr) {
+    MS_LOG(ERROR) << "malloc ArithmeticParameter failed.";
+    return nullptr;
+  }
+  memset(arithmetic_param, 0, sizeof(ArithmeticParameter));
+  arithmetic_param->op_parameter_.type_ = primitive->Type();
+  arithmetic_param->broadcasting_ = ((lite::Arithmetic *)primitive)->Broadcasting();
+  arithmetic_param->ndim_ = ((lite::Arithmetic *)primitive)->NDims();
+
+  auto tmp_shape = ((lite::Arithmetic *)primitive)->InShape0();
+  memcpy(arithmetic_param->in_shape0_, static_cast<void *>(tmp_shape.data()), tmp_shape.size() * sizeof(int));
+  tmp_shape = ((lite::Arithmetic *)primitive)->InShape1();
+  memcpy(arithmetic_param->in_shape1_, static_cast<void *>(tmp_shape.data()), tmp_shape.size() * sizeof(int));
+  tmp_shape = ((lite::Arithmetic *)primitive)->OutputShape();
+  memcpy(arithmetic_param->out_shape_, static_cast<void *>(tmp_shape.data()), tmp_shape.size() * sizeof(int));
+  return reinterpret_cast<OpParameter *>(arithmetic_param);
+}
+
 void PopulateTrainParameters() {
   auto ppr = PopulateParameterRegistry::GetInstance();
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_ApplyMomentum, PopulateApplyMomentumParameter);
@@ -435,6 +456,8 @@ void PopulateTrainParameters() {
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_Assign, DefaultPopulateParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_Dropout, PopulateDropoutParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_DropoutGrad, PopulateDropoutGradParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_MaximumGrad, PopulateArithmeticGradParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_MinimumGrad, PopulateArithmeticGradParameter);
 }
 
 }  // namespace mindspore::kernel

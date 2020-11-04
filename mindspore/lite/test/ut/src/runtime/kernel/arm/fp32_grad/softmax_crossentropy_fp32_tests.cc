@@ -88,7 +88,8 @@ TEST_F(TestSoftmaxCrossEntropyFp32, SoftmaxCrossEntropyFp32) {
   }
   std::cout << std::endl;
   std::string grad_path = "./test_data/operators/sce_fp32_1_dy_6_4.bin";
-  lite::CompareOutput(grad, 24, grad_path);
+  auto res = lite::CompareOutput(grad, 24, grad_path);
+  EXPECT_EQ(res, 0);
 
   delete[] ll_labels;
   delete[] labels;

@@ -48,3 +48,6 @@ class NetWithLossClass(nn.Cell):
         return self.loss(y, label)
 
 
+def saveT(t,file):
+    x = t.asnumpy()
+    x.tofile(file)
