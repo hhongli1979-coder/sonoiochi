@@ -63,14 +63,15 @@ std::vector<std::shared_ptr<TensorOperation>> toTensorOperations(std::optional<p
   return vector;
 }
 
-std::vector<std::shared_ptr<Dataset>> toDataset(py::list datasets) {
-  std::vector<std::shared_ptr<Dataset>> vector;
+std::vector<std::shared_ptr<DatasetNode>> toDatasetNode(std::shared_ptr<DatasetNode> self, py::list datasets) {
+  std::vector<std::shared_ptr<DatasetNode>> vector;
+  vector.push_back(self);
   if (datasets) {
     for (auto ds : *datasets) {
-      if (py::isinstance<Dataset>(ds)) {
-        vector.push_back(ds.cast<std::shared_ptr<Dataset>>());
+      if (py::isinstance<DatasetNode>(ds)) {
+        vector.push_back(ds.cast<std::shared_ptr<DatasetNode>>());
       } else {
-        THROW_IF_ERROR([]() {RETURN_STATUS_UNEXPECTED("Error: datasets is not recognised (not a Dataset instance).");}());
+        THROW_IF_ERROR([]() {RETURN_STATUS_UNEXPECTED("Error: datasets is not recognised (not a DatasetNode instance).");}());
       }
 
     }

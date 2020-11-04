@@ -30,7 +30,7 @@ PYBIND_REGISTER(PythonIteratorConsumer, 1, ([](const py::module *m) {
                     *m, "PythonIteratorConsumer")
                     .def(py::init<int32_t>())
                     .def("Init", [](PythonIteratorConsumer &self,
-                                    std::shared_ptr<Dataset> d) { THROW_IF_ERROR(self.Init(d->IRNode())); })
+                                    std::shared_ptr<DatasetNode> d) { THROW_IF_ERROR(self.Init(d)); })
                     .def("GetNextAsMap",
                          [](PythonIteratorConsumer &self) {
                            py::dict output;
