@@ -21,7 +21,7 @@
 namespace mindspore {
 namespace lite {
 STATUS CaffeTanhParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight,
-                              schema::CNodeT *op, std::vector<schema::TensorT *> *weightVec) {
+                              schema::CNodeT *op, std::vector<schema::TensorT *> *weightVec, const bool matchFlag) {
   MS_LOG(DEBUG) << "parse CaffeTanhParser";
   if (op == nullptr) {
     MS_LOG(ERROR) << "op is null";

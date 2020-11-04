@@ -24,7 +24,7 @@ const float ELTWISE_SUM_COEFF_EPSILON = 1e-5;
 namespace mindspore {
 namespace lite {
 STATUS CaffeEltwiseParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight,
-                                 schema::CNodeT *op, std::vector<schema::TensorT *> *weightVec) {
+                                 schema::CNodeT *op, std::vector<schema::TensorT *> *weightVec, const bool matchFlag) {
   MS_LOG(DEBUG) << "parse CaffeEltwiseParser";
   if (op == nullptr) {
     MS_LOG(ERROR) << "op is null";

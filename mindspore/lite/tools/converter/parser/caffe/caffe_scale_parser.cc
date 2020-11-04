@@ -23,8 +23,14 @@ const int32_t DIM_DEFAULT_SIZE = 4;
 namespace mindspore {
 namespace lite {
 STATUS CaffeScaleParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight,
-                               schema::CNodeT *op, std::vector<schema::TensorT *> *weightVec) {
+                               schema::CNodeT *op, std::vector<schema::TensorT *> *weightVec, const bool matchFlag) {
   MS_LOG(DEBUG) << "parse CaffeScaleParser";
+
+  if (!matchFlag) {
+    MS_LOG(ERROR) << "Can't find corresponding proto layer : " + proto.name() + " from weight model.";
+    return RET_ERROR;
+  }
+
   if (op == nullptr) {
     MS_LOG(ERROR) << "op is null";
     return RET_NULL_PTR;
