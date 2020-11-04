@@ -23,12 +23,14 @@ softmax_cross_entropy_with_logits_op_info = TBERegOp("SoftmaxCrossEntropyWithLog
     .compute_cost(10) \
     .kernel_name("softmax_cross_entropy_with_logits") \
     .partial_flag(True) \
-    .input(0, "input_features", False, "required", "all") \
-    .input(1, "input_labels", False, "required", "all") \
-    .output(0, "output_loss", True, "required", "all") \
-    .output(1, "output_backprop", True, "required", "all") \
+    .input(0, "features", False, "required", "all") \
+    .input(1, "labels", False, "required", "all") \
+    .output(0, "loss", True, "required", "all") \
+    .output(1, "backprop", True, "required", "all") \
     .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default) \
+    .dtype_format(DataType.F16_NCHW, DataType.F16_NCHW, DataType.F16_NHWC, DataType.F16_NCHW) \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
+    .dtype_format(DataType.F32_NCHW, DataType.F32_NCHW, DataType.F32_NHWC, DataType.F32_NCHW) \
     .get_op_info()
 
 
