@@ -16,6 +16,7 @@
 
 #ifdef ENABLE_X86_64_SSE
 #include <nmmintrin.h>
+#include "nnacl/fp32/matmul.h"
 #include "nnacl/minimal_filtering_generator.h"
 #include "nnacl/op_base.h"
 
@@ -55,10 +56,10 @@ void MatrixMultiplyWinograd(const float *matix_a, const float *matrix_b, float *
           src1_j += in_channel;
           src2_y += n;
         }
-        _mm_store_ps(matrix_c, dst1);
-        _mm_store_ps(matrix_c + 4, dst2);
-        _mm_store_ps(matrix_c + 8, dst3);
-        _mm_store_ps(matrix_c + 12, dst4);
+        _mm_storeu_ps(matrix_c, dst1);
+        _mm_storeu_ps(matrix_c + 4, dst2);
+        _mm_storeu_ps(matrix_c + 8, dst3);
+        _mm_storeu_ps(matrix_c + 12, dst4);
         src1_j -= in_channel * k;
         src1_j += C16NUM;
         matrix_c += C16NUM;
@@ -80,8 +81,8 @@ void MatrixMultiplyWinograd(const float *matix_a, const float *matrix_b, float *
           src1_j += in_channel;
           src2_y += n;
         }
-        _mm_store_ps(matrix_c, dst1);
-        _mm_store_ps(matrix_c + 4, dst2);
+        _mm_storeu_ps(matrix_c, dst1);
+        _mm_storeu_ps(matrix_c + 4, dst2);
         src1_j -= in_channel * k;
         src1_j += C8NUM;
         matrix_c += C8NUM;
@@ -148,7 +149,7 @@ void MatmulFloatSse64Opt(const float *a, const float *b, float *c, const float *
         srcb_d += C8NUM;
         srca_d += C4NUM;
       }
-      if (bias != NULL) {
+      if (bias_d != NULL) {
         __m128 bias1 = _mm_loadu_ps(bias_d);
         __m128 bias2 = _mm_loadu_ps(bias_d + C4NUM);
         dst1 = _mm_add_ps(dst1, bias1);
@@ -162,7 +163,7 @@ void MatmulFloatSse64Opt(const float *a, const float *b, float *c, const float *
         bias_d += C8NUM;
       }
       if (act_type == 3) {
-        __m128 relu6 = _mm_set_ps(6.0, 6.0, 6.0, 6.0);
+        __m128 relu6 = _mm_set_ps1(6.0);
         dst1 = _mm_min_ps(dst1, relu6);
         dst2 = _mm_min_ps(dst2, relu6);
         dst3 = _mm_min_ps(dst3, relu6);
@@ -185,26 +186,26 @@ void MatmulFloatSse64Opt(const float *a, const float *b, float *c, const float *
       }
       if (write_mode == 2) {  // WriteWino
         c = dst + WinoSteps2;
-        _mm_store_ps(dst, dst1);
-        _mm_store_ps(dst + 4, dst2);
+        _mm_storeu_ps(dst, dst1);
+        _mm_storeu_ps(dst + 4, dst2);
         dst += WinoSteps1;
-        _mm_store_ps(dst, dst3);
-        _mm_store_ps(dst + 4, dst4);
+        _mm_storeu_ps(dst, dst3);
+        _mm_storeu_ps(dst + 4, dst4);
         dst += WinoSteps1;
-        _mm_store_ps(dst, dst5);
-        _mm_store_ps(dst + 4, dst6);
+        _mm_storeu_ps(dst, dst5);
+        _mm_storeu_ps(dst + 4, dst6);
         dst += WinoSteps1;
-        _mm_store_ps(dst, dst7);
-        _mm_store_ps(dst + 4, dst8);
+        _mm_storeu_ps(dst, dst7);
+        _mm_storeu_ps(dst + 4, dst8);
       } else if (write_mode == 0) {  // WriteC8
-        _mm_store_ps(c, dst1);
-        _mm_store_ps(c + 4, dst2);
-        _mm_store_ps(c + 8, dst3);
-        _mm_store_ps(c + 12, dst4);
-        _mm_store_ps(c + 16, dst5);
-        _mm_store_ps(c + 20, dst6);
-        _mm_store_ps(c + 24, dst7);
-        _mm_store_ps(c + 28, dst8);
+        _mm_storeu_ps(c, dst1);
+        _mm_storeu_ps(c + 4, dst2);
+        _mm_storeu_ps(c + 8, dst3);
+        _mm_storeu_ps(c + 12, dst4);
+        _mm_storeu_ps(c + 16, dst5);
+        _mm_storeu_ps(c + 20, dst6);
+        _mm_storeu_ps(c + 24, dst7);
+        _mm_storeu_ps(c + 28, dst8);
         c += C8Steps;
       } else {
         switch (cc) {
@@ -228,59 +229,43 @@ void MatmulFloatSse64Opt(const float *a, const float *b, float *c, const float *
             break;
           case 2:  // write2
             c = dst + 2;
-            _mm_store_ss(dst, dst1);
-            dst1 = _mm_shuffle_ps(dst1, dst1, _MM_SHUFFLE(0, 3, 2, 1));
-            _mm_store_ss(dst + 1, dst1);
+            _mm_storel_pi((__m64 *)(dst), dst1);
             if (r > 1) {
               dst += stride;
-              _mm_store_ss(dst, dst3);
-              dst3 = _mm_shuffle_ps(dst3, dst3, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 1, dst3);
+              _mm_storel_pi((__m64 *)(dst), dst3);
             }
             if (r > 2) {
               dst += stride;
-              _mm_store_ss(dst, dst5);
-              dst5 = _mm_shuffle_ps(dst5, dst5, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 1, dst5);
+              _mm_storel_pi((__m64 *)(dst), dst5);
             }
             if (r > 3) {
               dst += stride;
-              _mm_store_ss(dst, dst7);
-              dst7 = _mm_shuffle_ps(dst7, dst7, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 1, dst7);
+              _mm_storel_pi((__m64 *)(dst), dst7);
               dst += stride;
               dst += 2;
             }
             break;
           case 3:  // write3
             c = dst + 3;
-            _mm_store_ss(dst, dst1);
-            dst1 = _mm_shuffle_ps(dst1, dst1, _MM_SHUFFLE(0, 3, 2, 1));
-            _mm_store_ss(dst + 1, dst1);
-            dst1 = _mm_shuffle_ps(dst1, dst1, _MM_SHUFFLE(0, 3, 2, 1));
+            _mm_storel_pi((__m64 *)(dst), dst1);
+            dst1 = _mm_unpackhi_ps(dst1, dst1);
             _mm_store_ss(dst + 2, dst1);
             if (r > 1) {
               dst += stride;
-              _mm_store_ss(dst, dst3);
-              dst3 = _mm_shuffle_ps(dst3, dst3, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 1, dst3);
-              dst3 = _mm_shuffle_ps(dst3, dst3, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_storel_pi((__m64 *)(dst), dst3);
+              dst3 = _mm_unpackhi_ps(dst3, dst3);
               _mm_store_ss(dst + 2, dst3);
             }
             if (r > 2) {
               dst += stride;
-              _mm_store_ss(dst, dst5);
-              dst5 = _mm_shuffle_ps(dst5, dst5, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 1, dst5);
-              dst5 = _mm_shuffle_ps(dst5, dst5, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_storel_pi((__m64 *)(dst), dst5);
+              dst5 = _mm_unpackhi_ps(dst5, dst5);
               _mm_store_ss(dst + 2, dst5);
             }
             if (r > 3) {
               dst += stride;
-              _mm_store_ss(dst, dst7);
-              dst7 = _mm_shuffle_ps(dst7, dst7, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 1, dst7);
-              dst7 = _mm_shuffle_ps(dst7, dst7, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_storel_pi((__m64 *)(dst), dst7);
+              dst7 = _mm_unpackhi_ps(dst7, dst7);
               _mm_store_ss(dst + 2, dst7);
               dst += stride;
               dst += 3;
@@ -288,39 +273,39 @@ void MatmulFloatSse64Opt(const float *a, const float *b, float *c, const float *
             break;
           case 4:  // write4
             c = dst + 4;
-            _mm_store_ps(dst, dst1);
+            _mm_storeu_ps(dst, dst1);
             if (r > 1) {
               dst += stride;
-              _mm_store_ps(dst, dst3);
+              _mm_storeu_ps(dst, dst3);
             }
             if (r > 2) {
               dst += stride;
-              _mm_store_ps(dst, dst5);
+              _mm_storeu_ps(dst, dst5);
             }
             if (r > 3) {
               dst += stride;
-              _mm_store_ps(dst, dst7);
+              _mm_storeu_ps(dst, dst7);
               dst += stride;
               dst += 4;
             }
             break;
           case 5:  // write5
             c = dst + 5;
-            _mm_store_ps(dst, dst1);
+            _mm_storeu_ps(dst, dst1);
             _mm_store_ss(dst + 4, dst2);
             if (r > 1) {
               dst += stride;
-              _mm_store_ps(dst, dst3);
+              _mm_storeu_ps(dst, dst3);
               _mm_store_ss(dst + 4, dst4);
             }
             if (r > 2) {
               dst += stride;
-              _mm_store_ps(dst, dst5);
+              _mm_storeu_ps(dst, dst5);
               _mm_store_ss(dst + 4, dst6);
             }
             if (r > 3) {
               dst += stride;
-              _mm_store_ps(dst, dst7);
+              _mm_storeu_ps(dst, dst7);
               _mm_store_ss(dst + 4, dst8);
               dst += stride;
               dst += 5;
@@ -328,67 +313,51 @@ void MatmulFloatSse64Opt(const float *a, const float *b, float *c, const float *
             break;
           case 6:  // write6
             c = dst + 6;
-            _mm_store_ps(dst, dst1);
-            _mm_store_ss(dst + 4, dst2);
-            dst2 = _mm_shuffle_ps(dst2, dst2, _MM_SHUFFLE(0, 3, 2, 1));
-            _mm_store_ss(dst + 5, dst2);
+            _mm_storeu_ps(dst, dst1);
+            _mm_storel_pi((__m64 *)(dst + 4), dst2);
             if (r > 1) {
               dst += stride;
-              _mm_store_ps(dst, dst3);
-              _mm_store_ss(dst + 4, dst4);
-              dst4 = _mm_shuffle_ps(dst4, dst4, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 5, dst4);
+              _mm_storeu_ps(dst, dst3);
+              _mm_storel_pi((__m64 *)(dst + 4), dst4);
             }
             if (r > 2) {
               dst += stride;
-              _mm_store_ps(dst, dst5);
-              _mm_store_ss(dst + 4, dst6);
-              dst6 = _mm_shuffle_ps(dst6, dst6, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 5, dst6);
+              _mm_storeu_ps(dst, dst5);
+              _mm_storel_pi((__m64 *)(dst + 4), dst6);
             }
             if (r > 3) {
               dst += stride;
-              _mm_store_ps(dst, dst7);
-              _mm_store_ss(dst + 4, dst8);
-              dst8 = _mm_shuffle_ps(dst8, dst8, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 5, dst8);
+              _mm_storeu_ps(dst, dst7);
+              _mm_storel_pi((__m64 *)(dst + 4), dst8);
               dst += stride;
               dst += 6;
             }
             break;
           case 7:  // write7
             c = dst + 7;
-            _mm_store_ps(dst, dst1);
-            _mm_store_ss(dst + 4, dst2);
-            dst2 = _mm_shuffle_ps(dst2, dst2, _MM_SHUFFLE(0, 3, 2, 1));
-            _mm_store_ss(dst + 5, dst2);
-            dst2 = _mm_shuffle_ps(dst2, dst2, _MM_SHUFFLE(0, 3, 2, 1));
+            _mm_storeu_ps(dst, dst1);
+            _mm_storel_pi((__m64 *)(dst + 4), dst2);
+            dst2 = _mm_unpackhi_ps(dst2, dst2);
             _mm_store_ss(dst + 6, dst2);
             if (r > 1) {
               dst += stride;
-              _mm_store_ps(dst, dst3);
-              _mm_store_ss(dst + 4, dst4);
-              dst4 = _mm_shuffle_ps(dst4, dst4, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 5, dst4);
-              dst4 = _mm_shuffle_ps(dst4, dst4, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_storeu_ps(dst, dst3);
+              _mm_storel_pi((__m64 *)(dst + 4), dst4);
+              dst4 = _mm_unpackhi_ps(dst4, dst4);
               _mm_store_ss(dst + 6, dst4);
             }
             if (r > 2) {
               dst += stride;
-              _mm_store_ps(dst, dst5);
-              _mm_store_ss(dst + 4, dst6);
-              dst6 = _mm_shuffle_ps(dst6, dst6, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 5, dst6);
-              dst6 = _mm_shuffle_ps(dst6, dst6, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_storeu_ps(dst, dst5);
+              _mm_storel_pi((__m64 *)(dst + 4), dst6);
+              dst6 = _mm_unpackhi_ps(dst6, dst6);
               _mm_store_ss(dst + 6, dst6);
             }
             if (r > 3) {
               dst += stride;
-              _mm_store_ps(dst, dst7);
-              _mm_store_ss(dst + 4, dst8);
-              dst8 = _mm_shuffle_ps(dst8, dst8, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 5, dst8);
-              dst8 = _mm_shuffle_ps(dst8, dst8, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_storeu_ps(dst, dst7);
+              _mm_storel_pi((__m64 *)(dst + 4), dst8);
+              dst8 = _mm_unpackhi_ps(dst8, dst8);
               _mm_store_ss(dst + 6, dst8);
               dst += stride;
               dst += 7;
@@ -396,22 +365,22 @@ void MatmulFloatSse64Opt(const float *a, const float *b, float *c, const float *
             break;
           default:  // write8
             c = dst + C8NUM;
-            _mm_store_ps(dst, dst1);
-            _mm_store_ps(dst + 4, dst2);
+            _mm_storeu_ps(dst, dst1);
+            _mm_storeu_ps(dst + 4, dst2);
             if (r > 1) {
               dst += stride;
-              _mm_store_ps(dst, dst3);
-              _mm_store_ps(dst + 4, dst4);
+              _mm_storeu_ps(dst, dst3);
+              _mm_storeu_ps(dst + 4, dst4);
             }
             if (r > 2) {
               dst += stride;
-              _mm_store_ps(dst, dst5);
-              _mm_store_ps(dst + 4, dst6);
+              _mm_storeu_ps(dst, dst5);
+              _mm_storeu_ps(dst + 4, dst6);
             }
             if (r > 3) {
               dst += stride;
-              _mm_store_ps(dst, dst7);
-              _mm_store_ps(dst + 4, dst8);
+              _mm_storeu_ps(dst, dst7);
+              _mm_storeu_ps(dst + 4, dst8);
               dst += stride;
               dst += C8NUM;
             }
@@ -457,7 +426,7 @@ void MatmulFloatSse64(const float *a, const float *b, float *c, const float *bia
       __m128 dst6 = _mm_setzero_ps();
       __m128 dst7 = _mm_setzero_ps();
       __m128 dst8 = _mm_setzero_ps();
-      for (int d = 0; d < depth; d++) {
+      for (int d = depth; d > 0; --d) {
         __m128 b1 = _mm_loadu_ps(srcb_d);
         __m128 b2 = _mm_loadu_ps(srcb_d + 4);
         __m128 a1 = _mm_load_ps1(srca_d);
@@ -496,7 +465,7 @@ void MatmulFloatSse64(const float *a, const float *b, float *c, const float *bia
         dst8 = _mm_add_ps(dst8, bias2);
       }
       if (act_type == 3) {
-        __m128 relu6 = _mm_set_ps(6.0, 6.0, 6.0, 6.0);
+        __m128 relu6 = _mm_set_ps1(6.0);
         dst1 = _mm_min_ps(dst1, relu6);
         dst2 = _mm_min_ps(dst2, relu6);
         dst3 = _mm_min_ps(dst3, relu6);
@@ -518,31 +487,31 @@ void MatmulFloatSse64(const float *a, const float *b, float *c, const float *bia
         dst8 = _mm_max_ps(dst8, zero);
       }
       if (WriteWino != 0) {  // WriteWino
-        _mm_store_ps(dst, dst1);
-        _mm_store_ps(dst + 4, dst2);
+        _mm_storeu_ps(dst, dst1);
+        _mm_storeu_ps(dst + 4, dst2);
         dst += WriteWinoSteps;
-        _mm_store_ps(dst, dst3);
-        _mm_store_ps(dst + 4, dst4);
+        _mm_storeu_ps(dst, dst3);
+        _mm_storeu_ps(dst + 4, dst4);
         dst += WriteWinoSteps;
-        _mm_store_ps(dst, dst5);
-        _mm_store_ps(dst + 4, dst6);
+        _mm_storeu_ps(dst, dst5);
+        _mm_storeu_ps(dst + 4, dst6);
         dst += WriteWinoSteps;
-        _mm_store_ps(dst, dst7);
-        _mm_store_ps(dst + 4, dst8);
+        _mm_storeu_ps(dst, dst7);
+        _mm_storeu_ps(dst + 4, dst8);
         dst += WriteWinoSteps;
       } else if (writeNhwc == 0) {  // WriteC8
-        _mm_store_ps(dst, dst1);
-        _mm_store_ps(dst + 4, dst2);
-        _mm_store_ps(dst + 8, dst3);
-        _mm_store_ps(dst + 12, dst4);
-        _mm_store_ps(dst + 16, dst5);
-        _mm_store_ps(dst + 20, dst6);
-        _mm_store_ps(dst + 24, dst7);
-        _mm_store_ps(dst + 28, dst8);
+        _mm_storeu_ps(dst, dst1);
+        _mm_storeu_ps(dst + 4, dst2);
+        _mm_storeu_ps(dst + 8, dst3);
+        _mm_storeu_ps(dst + 12, dst4);
+        _mm_storeu_ps(dst + 16, dst5);
+        _mm_storeu_ps(dst + 20, dst6);
+        _mm_storeu_ps(dst + 24, dst7);
+        _mm_storeu_ps(dst + 28, dst8);
         dst += 32;
         c = dst;
       } else {
-        switch (col) {
+        switch (col_tmp) {
           case 1:  // write1
             _mm_store_ss(dst, dst1);
             if (r > 1) {
@@ -559,171 +528,140 @@ void MatmulFloatSse64(const float *a, const float *b, float *c, const float *bia
               dst += stride;
             }
           case 2:  // write2
-            _mm_store_ss(dst, dst1);
-            dst1 = _mm_shuffle_ps(dst1, dst1, _MM_SHUFFLE(0, 3, 2, 1));
-            _mm_store_ss(dst, dst1);
+            _mm_storel_pi((__m64 *)(dst), dst1);
             if (r > 1) {
               dst += stride;
-              _mm_store_ss(dst, dst3);
-              dst3 = _mm_shuffle_ps(dst3, dst3, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst, dst3);
+              _mm_storel_pi((__m64 *)(dst), dst3);
             }
             if (r > 2) {
               dst += stride;
-              _mm_store_ss(dst, dst5);
-              dst5 = _mm_shuffle_ps(dst5, dst5, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst, dst5);
+              _mm_storel_pi((__m64 *)(dst), dst5);
             }
             if (r > 3) {
               dst += stride;
-              _mm_store_ss(dst, dst7);
-              dst7 = _mm_shuffle_ps(dst7, dst7, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst, dst7);
+              _mm_storel_pi((__m64 *)(dst), dst7);
+              dst += stride;
             }
           case 3:  // write3
-            _mm_store_ss(dst, dst1);
-            dst1 = _mm_shuffle_ps(dst1, dst1, _MM_SHUFFLE(0, 3, 2, 1));
-            _mm_store_ss(dst + 1, dst1);
-            dst1 = _mm_shuffle_ps(dst1 + 2, dst1, _MM_SHUFFLE(0, 3, 2, 1));
-            _mm_store_ss(dst, dst1);
+            _mm_storel_pi((__m64 *)(dst), dst1);
+            dst1 = _mm_unpackhi_ps(dst1, dst1);
+            _mm_store_ss(dst + 2, dst1);
             if (r > 1) {
               dst += stride;
-              _mm_store_ss(dst, dst3);
-              dst3 = _mm_shuffle_ps(dst3, dst3, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 1, dst3);
-              dst3 = _mm_shuffle_ps(dst3, dst3, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_storel_pi((__m64 *)(dst), dst3);
+              dst3 = _mm_unpackhi_ps(dst3, dst3);
               _mm_store_ss(dst + 2, dst3);
             }
             if (r > 2) {
               dst += stride;
-              _mm_store_ss(dst, dst5);
-              dst5 = _mm_shuffle_ps(dst5, dst5, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 1, dst5);
-              dst5 = _mm_shuffle_ps(dst5, dst5, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_storel_pi((__m64 *)(dst), dst5);
+              dst5 = _mm_unpackhi_ps(dst5, dst5);
               _mm_store_ss(dst + 2, dst5);
             }
             if (r > 3) {
               dst += stride;
-              _mm_store_ss(dst, dst7);
-              dst7 = _mm_shuffle_ps(dst7, dst7, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 1, dst7);
-              dst7 = _mm_shuffle_ps(dst7, dst7, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_storel_pi((__m64 *)(dst), dst7);
+              dst7 = _mm_unpackhi_ps(dst7, dst7);
               _mm_store_ss(dst + 2, dst7);
               dst += stride;
             }
           case 4:  // write4
-            _mm_store_ps(dst, dst1);
+            _mm_storeu_ps(dst, dst1);
             if (r > 1) {
               dst += stride;
-              _mm_store_ps(dst, dst3);
+              _mm_storeu_ps(dst, dst3);
             }
             if (r > 2) {
               dst += stride;
-              _mm_store_ps(dst, dst5);
+              _mm_storeu_ps(dst, dst5);
             }
             if (r > 3) {
               dst += stride;
-              _mm_store_ps(dst, dst7);
+              _mm_storeu_ps(dst, dst7);
               dst += stride;
             }
-          case 5:  // // write5
-            _mm_store_ps(dst, dst1);
+          case 5:  // write5
+            _mm_storeu_ps(dst, dst1);
             _mm_store_ss(dst + 4, dst2);
             if (r > 1) {
               dst += stride;
-              _mm_store_ps(dst, dst3);
+              _mm_storeu_ps(dst, dst3);
               _mm_store_ss(dst + 4, dst4);
             }
             if (r > 2) {
               dst += stride;
-              _mm_store_ps(dst, dst5);
+              _mm_storeu_ps(dst, dst5);
               _mm_store_ss(dst + 4, dst6);
             }
             if (r > 3) {
               dst += stride;
-              _mm_store_ps(dst, dst7);
+              _mm_storeu_ps(dst, dst7);
               _mm_store_ss(dst + 4, dst8);
               dst += stride;
             }
           case 6:  // write6
-            _mm_store_ps(dst, dst1);
-            _mm_store_ss(dst + 4, dst2);
-            dst2 = _mm_shuffle_ps(dst2, dst2, _MM_SHUFFLE(0, 3, 2, 1));
-            _mm_store_ss(dst + 5, dst2);
+            _mm_storeu_ps(dst, dst1);
+            _mm_storel_pi((__m64 *)(dst + 4), dst2);
             if (r > 1) {
               dst += stride;
-              _mm_store_ps(dst, dst3);
-              _mm_store_ss(dst + 4, dst4);
-              dst4 = _mm_shuffle_ps(dst4, dst4, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 5, dst4);
+              _mm_storeu_ps(dst, dst3);
+              _mm_storel_pi((__m64 *)(dst + 4), dst4);
             }
             if (r > 2) {
               dst += stride;
-              _mm_store_ps(dst, dst5);
-              _mm_store_ss(dst + 4, dst6);
-              dst6 = _mm_shuffle_ps(dst6, dst6, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 5, dst6);
+              _mm_storeu_ps(dst, dst5);
+              _mm_storel_pi((__m64 *)(dst + 4), dst6);
             }
             if (r > 3) {
               dst += stride;
-              _mm_store_ps(dst, dst7);
-              _mm_store_ss(dst + 4, dst8);
-              dst8 = _mm_shuffle_ps(dst8, dst8, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 5, dst8);
+              _mm_storeu_ps(dst, dst7);
+              _mm_storel_pi((__m64 *)(dst + 4), dst8);
               dst += stride;
             }
           case 7:  // write7
-            _mm_store_ps(dst, dst1);
-            _mm_store_ss(dst + 4, dst2);
-            dst2 = _mm_shuffle_ps(dst2, dst2, _MM_SHUFFLE(0, 3, 2, 1));
-            _mm_store_ss(dst + 5, dst2);
-            dst2 = _mm_shuffle_ps(dst2, dst2, _MM_SHUFFLE(0, 3, 2, 1));
+            _mm_storeu_ps(dst, dst1);
+            _mm_storel_pi((__m64 *)(dst + 4), dst2);
+            dst2 = _mm_unpackhi_ps(dst2, dst2);
             _mm_store_ss(dst + 6, dst2);
             if (r > 1) {
               dst += stride;
-              _mm_store_ps(dst, dst3);
-              _mm_store_ss(dst + 4, dst4);
-              dst4 = _mm_shuffle_ps(dst4, dst4, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 5, dst4);
-              dst4 = _mm_shuffle_ps(dst4, dst4, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_storeu_ps(dst, dst3);
+              _mm_storel_pi((__m64 *)(dst + 4), dst4);
+              dst4 = _mm_unpackhi_ps(dst4, dst4);
               _mm_store_ss(dst + 6, dst4);
             }
             if (r > 2) {
               dst += stride;
-              _mm_store_ps(dst, dst5);
-              _mm_store_ss(dst + 4, dst6);
-              dst6 = _mm_shuffle_ps(dst6, dst6, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 5, dst6);
-              dst6 = _mm_shuffle_ps(dst6, dst6, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_storeu_ps(dst, dst5);
+              _mm_storel_pi((__m64 *)(dst + 4), dst6);
+              dst6 = _mm_unpackhi_ps(dst6, dst6);
               _mm_store_ss(dst + 6, dst6);
             }
             if (r > 3) {
               dst += stride;
-              _mm_store_ps(dst, dst7);
-              _mm_store_ss(dst + 4, dst8);
-              dst8 = _mm_shuffle_ps(dst8, dst8, _MM_SHUFFLE(0, 3, 2, 1));
-              _mm_store_ss(dst + 5, dst8);
-              dst8 = _mm_shuffle_ps(dst8, dst8, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_storeu_ps(dst, dst7);
+              _mm_storel_pi((__m64 *)(dst + 4), dst8);
+              dst8 = _mm_unpackhi_ps(dst8, dst8);
               _mm_store_ss(dst + 6, dst8);
               dst += stride;
             }
           default:  // write8
-            _mm_store_ps(dst, dst1);
-            _mm_store_ps(dst + 4, dst2);
+            _mm_storeu_ps(dst, dst1);
+            _mm_storeu_ps(dst + 4, dst2);
             if (r > 1) {
               dst += stride;
-              _mm_store_ps(dst, dst3);
-              _mm_store_ps(dst + 4, dst4);
+              _mm_storeu_ps(dst, dst3);
+              _mm_storeu_ps(dst + 4, dst4);
             }
             if (r > 2) {
               dst += stride;
-              _mm_store_ps(dst, dst5);
-              _mm_store_ps(dst + 4, dst6);
+              _mm_storeu_ps(dst, dst5);
+              _mm_storeu_ps(dst + 4, dst6);
             }
             if (r > 3) {
               dst += stride;
-              _mm_store_ps(dst, dst7);
-              _mm_store_ps(dst + 4, dst8);
+              _mm_storeu_ps(dst, dst7);
+              _mm_storeu_ps(dst + 4, dst8);
               dst += stride;
             }
         }
@@ -744,4 +682,5 @@ void MatmulFloatSse64(const float *a, const float *b, float *c, const float *bia
     }
   }
 }
+
 #endif
