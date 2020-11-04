@@ -23,7 +23,6 @@ from mindspore.nn import Cell
 from mindspore.common.parameter import ParameterTuple
 from mindspore.ops import composite as C
 
-
 grad_by_list_with_sens = C.GradOperation(get_by_list=True, sens_param=True)
 
 
@@ -47,13 +46,13 @@ class NetWorkSlicePositive(Cell):
         return ret0, ret1, ret2, ret3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_slice_positive():
     net = NetWorkSlicePositive()
-    input_np = np.arange(6*8*10).reshape(6, 8, 10).astype(np.int32)
+    input_np = np.arange(6 * 8 * 10).reshape(6, 8, 10).astype(np.int32)
     input_0 = Tensor(input_np)
     output0, output1, output2, output3 = net(input_0)
     assert np.all(output0.asnumpy() == input_np[3:4:1, 1:5:2, 3:6:1] + np.ones([1, 2, 3]))
@@ -77,9 +76,10 @@ class NetWorkSliceEllipsis(Cell):
         return ret0, ret1, ret2, ret3
 
 
-def Xtest_slice_ellipsis():
+@pytest.mark.skip
+def test_slice_ellipsis():
     net = NetWorkSliceEllipsis()
-    input_np = np.arange(6*7*8*9).reshape(6, 7, 8, 9).astype(np.int32)
+    input_np = np.arange(6 * 7 * 8 * 9).reshape(6, 7, 8, 9).astype(np.int32)
     input_0 = Tensor(input_np)
     output0, output1, output2, output3 = net(input_0)
     assert np.all(output0.asnumpy() == input_np[0:4:2, ..., 1] + np.ones([1, 2, 3]))
@@ -104,9 +104,10 @@ class NetWorkReduceDimension(Cell):
         return ret1, ret2, ret3, ret4
 
 
-def Xtest_reduce_dimension():
+@pytest.mark.skip
+def test_reduce_dimension():
     net = NetWorkReduceDimension()
-    input_np = np.arange(6*8*10).reshape(6, 8, 10).astype(np.int32)
+    input_np = np.arange(6 * 8 * 10).reshape(6, 8, 10).astype(np.int32)
     input_0 = Tensor(input_np)
     output1, output2, output3, output4 = net(input_0)
     assert np.all(output1.asnumpy() == input_np[::2, 1, ::1] + np.ones([3, 10]))
@@ -127,9 +128,10 @@ class NetWorkSliceStep(Cell):
         return ret1, ret2
 
 
-def Xtest_step_negative():
+@pytest.mark.skip
+def test_step_negative():
     net = NetWorkSliceEllipsis()
-    input_np = np.arange(6*8*10).reshape(6, 8, 10).astype(np.int32)
+    input_np = np.arange(6 * 8 * 10).reshape(6, 8, 10).astype(np.int32)
     input_0 = Tensor(input_np)
     output1, output2 = net(input_0)
     assert np.all(output1.asnumpy() == input_np[::1, -5::, ::-1] + np.ones([6, 8, 10]))
@@ -150,14 +152,15 @@ class TensorGetItemByThreeTensors(Cell):
         return ret0, ret1, ret2
 
 
+@pytest.mark.skip
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def Xtest_getitem_by_tensors():
-    """This testcase may encounter a sync stream error occassionally"""
+def test_getitem_by_tensors():
+    """This test case may encounter a sync stream error occasionally"""
     net = TensorGetItemByThreeTensors()
-    input_x = np.arange(6*8*10).reshape(6, 8, 10).astype(np.int32)
+    input_x = np.arange(6 * 8 * 10).reshape(6, 8, 10).astype(np.int32)
     index_0 = np.random.randint(6, size=(3, 4, 5)).astype(np.int32)
     index_1 = np.random.randint(6, size=(4, 5)).astype(np.int32)
     index_2 = np.random.randint(6, size=(5, 3, 4, 5)).astype(np.int32)
@@ -267,7 +270,7 @@ class TensorSetItemByMixedTensors_1(Cell):
         return ret
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -301,7 +304,7 @@ class TensorSetItemByMixedTensors_2(Cell):
         return ret
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -349,7 +352,7 @@ class TensorSetItemByOneTensorWithNumber(Cell):
         return ret
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -377,7 +380,7 @@ class TensorSetItemByOneTensorWithTensor(Cell):
         return ret
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -407,7 +410,7 @@ class TensorSetItemByOneTensorWithTupleOfNumber(Cell):
         return ret
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -435,7 +438,7 @@ class TensorSetItemByOneTensorWithTupleOfTensor(Cell):
         return ret
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -446,7 +449,7 @@ def test_setitem_by_one_tensor_with_tuple_tensors():
     input_data = np.arange(6 * 3 * 8).reshape((6, 3, 8)).astype(np.float32)
     value_0_np = np.zeros((8,), np.float32)
     value_1_np = np.ones((8,), np.float32)
-    value_2_np = np.ones((8,), np.float32)*2
+    value_2_np = np.ones((8,), np.float32) * 2
     value_0 = Tensor(value_0_np)
     value_1 = Tensor(value_1_np)
     value_2 = Tensor(value_2_np)
@@ -469,7 +472,7 @@ class TensorSetItemByTensorsWithNumber(Cell):
         return ret
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -501,7 +504,7 @@ class TensorSetItemByTensorsWithTensor(Cell):
         return ret
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -534,7 +537,7 @@ class TensorSetItemByTensorsWithTensorNumberError(Cell):
         return ret
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -562,7 +565,7 @@ class TensorSetItemByTensorsWithTupleOfNumber(Cell):
         return ret
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -594,7 +597,7 @@ class TensorSetItemByTensorsWithTupleOfTensor(Cell):
         return ret
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -631,7 +634,7 @@ class TensorSetItemByTensorsWithTupleOfTensorNumberError(Cell):
         return ret
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -668,6 +671,7 @@ def test_setitem_grad():
 
         def construct(self, x, y, sens):
             return grad_by_list_with_sens(self.net, self.weights)(x, y, sens)
+
     net = GradNet(Net())
     x = Tensor(np.ones([4, 4, 5]).astype(np.float32), mstype.float32)
     y = Tensor(np.array([3]).astype(np.float32), mstype.float32)
@@ -742,7 +746,7 @@ def test_tensor_assign_slice_value_1():
     assert np.all(z == out.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -765,7 +769,7 @@ def test_tensor_assign_slice_value_2():
     assert np.all(z == out.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -954,7 +958,7 @@ def test_tensor_assign_bool_index_0():
     assert np.all(out.asnumpy() == res)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1012,7 +1016,8 @@ def test_tensor_assign_bool_index_exception():
         net4(Ta, u_scalar)
 
 
-def Xtest_tensor_slice_reduce_out_of_bounds_neg():
+@pytest.mark.skip
+def test_tensor_slice_reduce_out_of_bounds_neg():
     class NetWork(Cell):
         def __init__(self):
             super(NetWork, self).__init__()
@@ -1030,7 +1035,8 @@ def Xtest_tensor_slice_reduce_out_of_bounds_neg():
         ex.value)
 
 
-def Xtest_tensor_slice_reduce_out_of_bounds_positive():
+@pytest.mark.skip
+def test_tensor_slice_reduce_out_of_bounds_positive():
     class NetWork(Cell):
         def __init__(self):
             super(NetWork, self).__init__()
@@ -1047,12 +1053,12 @@ def Xtest_tensor_slice_reduce_out_of_bounds_positive():
     assert "For 'StridedSlice' the `begin[0]` should be an int and must less than 6, but got `6`" in str(ex.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_tensor_range():
-    a = np.arange(4*5*6).reshape(4, 5, 6).astype(np.float32)
+    a = np.arange(4 * 5 * 6).reshape(4, 5, 6).astype(np.float32)
     ta = Tensor(a, mstype.float32)
     ms_out = []
     for item in ta:

@@ -20,8 +20,8 @@ import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import composite as C
-context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
+context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
 grad_with_sens = C.GradOperation(sens_param=True)
 
@@ -37,7 +37,7 @@ class Net(nn.Cell):
         return self.square(data)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -47,6 +47,7 @@ def test_net():
     output = square(Tensor(x))
     expect = np.array([1.0, 16.0, 81.0]).astype(np.float32)
     assert (output.asnumpy() == expect).all()
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
