@@ -47,8 +47,8 @@ TEST_F(MindDataTestCenterCropOp, TestOp2) {
   MS_LOG(INFO) << "MindDataTestCenterCropOp::TestOp2. Cap valid crop size at 10 times the input size";
   std::shared_ptr<Tensor> output_tensor;
 
-  int64_t wid = input_tensor_->shape()[0] * 10 + 1;
-  int64_t het = input_tensor_->shape()[1] * 10 + 1;
+  int64_t wid = 16777216;
+  int64_t het = 16777216;
 
   std::unique_ptr<CenterCropOp> op(new CenterCropOp(het, wid));
   Status s = op->Compute(input_tensor_, &output_tensor);
