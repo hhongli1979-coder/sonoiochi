@@ -16,10 +16,10 @@
 """Parameter for cell."""
 from copy import copy
 from .._c_expression import ParamInfo
-from .._c_expression import MetaTensor as MetaTensor_
+from .._c_expression import MetaTensor
 from . import dtype as mstype
 from .initializer import initializer
-from .tensor import Tensor, MetaTensor
+from .tensor import Tensor
 from .._checkparam import Validator
 from ..parallel._tensor import _get_slice_index
 from ..parallel._auto_parallel_context import auto_parallel_context
@@ -35,14 +35,14 @@ def _is_in_parallel_mode():
     return auto_parallel_context().get_parallel_mode() in ["semi_auto_parallel", "auto_parallel"]
 
 
-class Parameter(MetaTensor_):
+class Parameter(MetaTensor):
     """
     Parameter types of cell models.
 
     After initialized `Parameter` is a subtype of `Tensor`.
 
     In auto_parallel mode of  "semi_auto_parallel" and "auto_parallel", if init `Parameter` by
-    an `MetaTensor`, the type of Parameter will be `MetaTensor` not `Tensor`. `MetaTensor_`
+    an `MetaTensor`, the type of Parameter will be `MetaTensor` not `Tensor`. `MetaTensor`
     only saves the shape and type info of a tensor with no memory usage. The shape can be changed while
     compiling for auto-parallel. Call `init_data` will return a Tensor Parameter with initialized data.
 
@@ -146,7 +146,7 @@ class Parameter(MetaTensor_):
         if isinstance(data, MetaTensor):
             if _is_in_parallel_mode() or _is_role_worker():
                 # do not init data while in auto parallel.
-                return (MetaTensor_, data.dtype, data.shape)
+                return (MetaTensor, data.dtype, data.shape)
             data = data.to_tensor()
         if isinstance(data, Tensor):
             # make a copy of Tensor to init the parameter
@@ -338,9 +338,9 @@ class Parameter(MetaTensor_):
                             f"Current dtype is {self.dtype}, and incoming is {incoming}. "
                             f"Use .set_dtype(xxx) to change the dtype.")
 
-        if not isinstance(data, (MetaTensor_, int, float)):
-            raise TypeError(f"Parameter data must be [`MetaTensor`, `int`, `float`] or a kind of `MetaTensor_` "
-                            f"(like `Tensor` or `MetaTensor_`). But with type {type(data)}.")
+        if not isinstance(data, (MetaTensor, int, float)):
+            raise TypeError(f"Parameter data must be [`MetaTensor`, `int`, `float`] or a kind of `MetaTensor` "
+                            f"(like `Tensor` or `MetaTensor`). But with type {type(data)}.")
         if isinstance(data, (int, float)):
             if self.dtype in mstype.int_type and isinstance(data, float):
                 raise_type_error(mstype.float_)
@@ -350,7 +350,7 @@ class Parameter(MetaTensor_):
         is_current_tensor = isinstance(self, Tensor)
 
         if is_incoming_tensor and not is_current_tensor:
-            raise TypeError("Parameter is a `MetaTensor_` and not initializered, `data` for `set_data`"
+            raise TypeError("Parameter is a `MetaTensor` and not initializered, `data` for `set_data`"
                             "should be a MetaTensor. If you want to update it by Tensor, call method"
                             "`init_parameters_data` of `Cell` to init and replace all the Parameter of"
                             "network, then call this method.")
