@@ -267,7 +267,17 @@ PYBIND_REGISTER(
           return coco;
         },
         py::arg("dataset_dir"), py::arg("annotation_file"), py::arg("task") = "Detection", py::arg("decode") = false,
-        py::arg("sampler") = py::none());
+        py::arg("sampler") = py::none())
+      .def_static(
+        "VOC",
+        [](std::string dataset_dir, std::string task, std::string usage, std::optional<py::dict> class_indexing,
+           bool decode, std::shared_ptr<SamplerObj> sampler) {
+          auto voc = std::make_shared<VOCNode>(dataset_dir, task, usage, toStringMap(class_indexing), decode, sampler, nullptr);
+          THROW_IF_ERROR(voc->ValidateParams());
+          return voc;
+        },
+        py::arg("dataset_dir"), py::arg("task") = "Segmentation", py::arg("usage") = "train",
+        py::arg("class_indexing") = py::none(), py::arg("decode") = false, py::arg("sampler") = py::none());
   }));
 
 // PYBIND_REGISTER(DatasetNode, 1, ([](const py::module *m) {
@@ -313,6 +323,11 @@ PYBIND_REGISTER(TFRecordNode, 2, ([](const py::module *m) {
 PYBIND_REGISTER(CocoNode, 2, ([](const py::module *m) {
                   (void)py::class_<CocoNode, DatasetNode, std::shared_ptr<CocoNode>>(
                     *m, "CocoNode", "to create a CocoNode");
+                }));
+
+PYBIND_REGISTER(VOCNode, 2, ([](const py::module *m) {
+                  (void)py::class_<VOCNode, DatasetNode, std::shared_ptr<VOCNode>>(
+                    *m, "VOCNode", "to create a VOCNode");
                 }));
 
 PYBIND_REGISTER(CLUENode, 2, ([](const py::module *m) {

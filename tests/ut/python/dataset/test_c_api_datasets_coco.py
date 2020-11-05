@@ -253,30 +253,31 @@ def test_coco_case_exception():
     except ValueError as e:
         assert "Invalid task type" in str(e)
 
-# The following try cannot get exception, guess it's because the exception in py is different from C++
-    # try:
-    #     data1 = ds.CocoDataset(DATA_DIR, annotation_file=LACKOFIMAGE_FILE, task="Detection")
-    #     for _ in data1.__iter__():
-    #         pass
-    #     assert False
-    # except RuntimeError as e:
-    #     assert "invalid node found in json" in str(e)
+    # The following try cannot get exception, guess it's because the exception in py is different from C++
+    # reply: change self.GetNextAsDict(&output) to THROW_IF_ERROR(self.GetNextAsDict(&output)), then we got runtime err
+    try:
+        data1 = ds.CocoDataset(DATA_DIR, annotation_file=LACKOFIMAGE_FILE, task="Detection")
+        for _ in data1.__iter__():
+            pass
+        assert False
+    except RuntimeError as e:
+        assert "invalid node found in json" in str(e)
 
-    # try:
-    #     data1 = ds.CocoDataset(DATA_DIR, annotation_file=INVALID_CATEGORY_ID_FILE, task="Detection")
-    #     for _ in data1.__iter__():
-    #         pass
-    #     assert False
-    # except RuntimeError as e:
-    #     assert "category_id can't find in categories" in str(e)
+    try:
+        data1 = ds.CocoDataset(DATA_DIR, annotation_file=INVALID_CATEGORY_ID_FILE, task="Detection")
+        for _ in data1.__iter__():
+            pass
+        assert False
+    except RuntimeError as e:
+        assert "category_id can't find in categories" in str(e)
 
-    # try:
-    #     data1 = ds.CocoDataset(DATA_DIR, annotation_file=INVALID_FILE, task="Detection")
-    #     for _ in data1.__iter__():
-    #         pass
-    #     assert False
-    # except RuntimeError as e:
-    #     assert "json.exception.parse_error" in str(e)
+    try:
+        data1 = ds.CocoDataset(DATA_DIR, annotation_file=INVALID_FILE, task="Detection")
+        for _ in data1.__iter__():
+            pass
+        assert False
+    except RuntimeError as e:
+        assert "json.exception.parse_error" in str(e)
     
     try:
         sampler = ds.PKSampler(3)

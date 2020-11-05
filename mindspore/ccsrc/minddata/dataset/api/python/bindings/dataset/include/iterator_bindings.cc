@@ -34,12 +34,12 @@ PYBIND_REGISTER(PythonIteratorConsumer, 1, ([](const py::module *m) {
                     .def("GetNextAsMap",
                          [](PythonIteratorConsumer &self) {
                            py::dict output;
-                           self.GetNextAsDict(&output);
+                           THROW_IF_ERROR(self.GetNextAsDict(&output));
                            return output;
                          })
                     .def("GetNextAsList", [](PythonIteratorConsumer &self) {
                       py::list output;
-                      self.GetNextAsList(&output);
+                      THROW_IF_ERROR(self.GetNextAsList(&output));
                       return output;
                     });
                 }));
