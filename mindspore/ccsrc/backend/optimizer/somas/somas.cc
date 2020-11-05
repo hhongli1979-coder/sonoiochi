@@ -784,7 +784,7 @@ bool Somas::Assign(const session::KernelGraph *graph) {
 
   // Ref Node Preprocessing
   MS_LOG(INFO) << "Start Solving Preprocessing for Ref Node";
-  map<size_t, size_t> contiguous_ref_map;
+  std::map<size_t, size_t> contiguous_ref_map;
   for (auto ref_node_list : ref_node_constraints_) {
     // Keep all constraints for first tensor in list
     size_t tid_0 = ref_node_list[0];
@@ -809,25 +809,27 @@ bool Somas::Assign(const session::KernelGraph *graph) {
     }
   }
   // Handle contiguous ref node (remove ref from contiguous_tensors_list_)
-  map<size_t, size_t> contiguous_ref_list_map;
+  std::map<size_t, size_t> contiguous_ref_list_map;
   for (auto ref_pair : contiguous_ref_map) {
     size_t ref_first = ref_pair.first;
     size_t ref_second = ref_pair.second;
     bool found_first = false;
     bool found_second = false;
     size_t index_first = 0;
-    size_t index_last = 0;
-    for (size_t index = 0; index < contiguous_tensors_list.size() && (!found_first || !found_second), index++) {
+    size_t index_second = 0;
+    for (size_t index = 0; index < contiguous_tensors_list_.size() && (!found_first || !found_second), index++) {
       if (!found_first) {
-        auto iterator_first = find(contiguous_tensors_list[index].begin(), contiguous_tensors_list[index], ref_first);
+        auto iterator_first =
+          std::find(contiguous_tensors_list_[index].begin(), contiguous_tensors_list_[index].end(), ref_first);
         if (iterator_first != contiguous_tensors_list[index].end()) {
           index_first = index;
           found_first = true;
         }
       }
       if (!found_second) {
-        auto iterator_second = find(contiguous_list.begin(), contiguous_list.end(), ref_second);
-        if (iterator_second != contiguous_list.end()) {
+        auto iterator_second =
+          std::find(contiguous_tensors_list_[index].begin(), contiguous_tensors_list_[index].end(), ref_second);
+        if (iterator_second != contiguous_tensors_list_[index].end()) {
           index_second = index;
           found_second = true;
         }
