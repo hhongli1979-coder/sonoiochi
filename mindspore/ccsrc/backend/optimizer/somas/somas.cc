@@ -817,11 +817,11 @@ bool Somas::Assign(const session::KernelGraph *graph) {
     bool found_second = false;
     size_t index_first = 0;
     size_t index_second = 0;
-    for (size_t index = 0; index < contiguous_tensors_list_.size() && (!found_first || !found_second), index++) {
+    for (size_t index = 0; index < contiguous_tensors_list_.size() && (!found_first || !found_second); index++) {
       if (!found_first) {
         auto iterator_first =
           std::find(contiguous_tensors_list_[index].begin(), contiguous_tensors_list_[index].end(), ref_first);
-        if (iterator_first != contiguous_tensors_list[index].end()) {
+        if (iterator_first != contiguous_tensors_list_[index].end()) {
           index_first = index;
           found_first = true;
         }
