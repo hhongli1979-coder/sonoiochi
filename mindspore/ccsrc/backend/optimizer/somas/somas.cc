@@ -465,7 +465,6 @@ SomasTensorPtr Somas::CreateGapTensor(size_t gap_tensor_id) {
 
 void Somas::GenContiguousList(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  std::set<int64_t> communication_streams;
   size_t gap_tensor_id = tensors_list_.size();
   for (auto &node : nodes_list_) {
     if (node->GetType() != kCommunicationNode) {
@@ -489,12 +488,6 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
     inputs.push_back(input_after_gap->GetId());
     contiguous_tensors_list_.push_back(inputs);
 
-    bool semi_lifelong_start = false;
-    if (communication_streams.count(node->GetStream()->GetId()) == 0) {
-      semi_lifelong_start = true;
-      communication_streams.insert(node->GetStream()->GetId());
-    }
-
     std::vector<size_t> outputs;
     auto output_before_gap = CreateGapTensor(gap_tensor_id);
     gap_tensor_id++;
@@ -502,9 +495,7 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
     outputs.push_back(output_before_gap->GetId());
 
     for (auto &output_tensor : node->output_tensors) {
-      if (semi_lifelong_start) {
-        output_tensor->lifelong_value_ = kLifeLongGraphStart;
-      }
+      output_tensor->lifelong_value_ = kLifeLongGraphStart;
       comm_output_total_size_ += output_tensor->aligned_size_;
       output_tensor->contiguous_ = true;
       outputs.push_back(output_tensor->GetId());
