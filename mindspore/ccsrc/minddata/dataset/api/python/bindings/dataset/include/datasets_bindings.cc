@@ -189,26 +189,6 @@ PYBIND_REGISTER(
         },
         py::arg("dataset_dir"), py::arg("usage") = "all", py::arg("sampler") = py::none())
       .def_static(
-        "CLUE",
-        [](py::list dataset_files, std::string task, std::string usage, std::optional<int64_t> num_samples,
-           int32_t shuffle, std::optional<int32_t> num_shards, std::optional<int32_t> shard_id) {
-          if (!num_samples) {
-            *num_samples = 0;
-          }
-          if (!num_shards) {
-            *num_shards = 1;
-          }
-          if (!shard_id) {
-            *shard_id = 0;
-          }
-          auto clue = std::make_shared<CLUENode>(toStringVector(dataset_files), task, usage, *num_samples,
-                                                 toShuffleMode(shuffle), *num_shards, *shard_id, nullptr);
-          THROW_IF_ERROR(clue->ValidateParams());
-          return clue;
-        },
-        py::arg("dataset_files"), py::arg("task") = "AFQMC", py::arg("usage") = "train", py::arg("num_samples") = 2,
-        py::arg("shuffle") = 2, py::arg("num_shards") = 1, py::arg("shard_id") = 0)
-      .def_static(
         "TFRecord",
         [](py::list dataset_files, std::shared_ptr<SchemaObj> schema, std::optional<py::list> columns_list,
            std::optional<int64_t> num_samples, int32_t shuffle, std::optional<int32_t> num_shards,
@@ -337,7 +317,15 @@ PYBIND_REGISTER(VOCNode, 2, ([](const py::module *m) {
 
 PYBIND_REGISTER(CLUENode, 2, ([](const py::module *m) {
                   (void)py::class_<CLUENode, DatasetNode, std::shared_ptr<CLUENode>>(*m, "CLUENode",
-                                                                                     "to create a CLUENode");
+                                                                                     "to create a CLUENode")
+                    .def(py::init([](py::list files, std::string task, std::string usage, int64_t num_samples,
+                                     int32_t shuffle, int32_t num_shards, int32_t shard_id) {
+                      std::shared_ptr<CLUENode> clue_node =
+                        std::make_shared<dataset::CLUENode>(toStringVector(files), task, usage, num_samples,
+                                                            toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(clue_node->ValidateParams());
+                      return clue_node;
+                    }));
                 }));
 
 PYBIND_REGISTER(BatchNode, 2, ([](const py::module *m) {

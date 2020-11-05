@@ -1053,6 +1053,8 @@ class CLUEDataset(SourceDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+            The cache feature is under development and is not recommended.
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -1063,7 +1065,7 @@ class CLUEDataset(SourceDataset):
 
     @check_cluedataset
     def __init__(self, dataset_files, task='AFQMC', usage='train', num_samples=None,
-                 num_parallel_workers=None, shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None):
+                 num_parallel_workers=None, shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, cache=None):
         if not isinstance(dataset_files, list):
             dataset_files = [dataset_files]
 
@@ -1081,8 +1083,16 @@ class CLUEDataset(SourceDataset):
             elif (shuffle == Shuffle.FILES):
                 shuffle_flag = 1
         super().__init__()
-        self.cpp_dataset = cde.Dataset.CLUE(dataset_files, task, usage, num_samples, shuffle_flag, num_shards,
-                                            shard_id).SetNumWorkers(num_parallel_workers)
+        if num_samples is None:
+            num_samples = 0
+          
+        if num_shards is None:
+            num_shards = 1
+
+        if shard_id is None:
+            shard_id = 0
+        self.cpp_dataset = cde.CLUENode(dataset_files, task, usage, num_samples, shuffle_flag, num_shards,
+                                        shard_id).SetNumWorkers(num_parallel_workers)
 
 
 class RandomDataset(SourceDataset):
