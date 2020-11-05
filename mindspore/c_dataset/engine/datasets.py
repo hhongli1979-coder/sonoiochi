@@ -902,7 +902,9 @@ class Cifar10Dataset(SourceDataset):
         sampler = select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         if sampler is not None:
             sampler = sampler.get_internal_sampler()
-        self.cpp_dataset = cde.Dataset.Cifar10(dataset_dir, usage, sampler).SetNumWorkers(num_parallel_workers)
+        if usage is None:
+            usage = "all"
+        self.cpp_dataset = cde.Cifar10Node(dataset_dir, usage, sampler).SetNumWorkers(num_parallel_workers)
 
 class Cifar100Dataset(SourceDataset):
     """
@@ -995,7 +997,9 @@ class Cifar100Dataset(SourceDataset):
         sampler = select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         if sampler is not None:
             sampler = sampler.get_internal_sampler()
-        self.cpp_dataset = cde.Dataset.Cifar100(dataset_dir, usage, sampler).SetNumWorkers(num_parallel_workers)
+        if usage is None:
+            usage = "all"
+        self.cpp_dataset = cde.Cifar100Node(dataset_dir, usage, sampler).SetNumWorkers(num_parallel_workers)
 
 
 class CLUEDataset(SourceDataset):
@@ -1075,6 +1079,56 @@ class CLUEDataset(SourceDataset):
         super().__init__()
         self.cpp_dataset = cde.Dataset.CLUE(dataset_files, task, usage, num_samples, shuffle_flag, num_shards,
                                             shard_id).SetNumWorkers(num_parallel_workers)
+
+
+class RandomDataset(SourceDataset):
+    """
+    A source dataset that generates random data.
+
+    Args:
+        total_rows (int): Number of rows for the dataset to generate (default=None, number of rows is random)
+        schema (Union[str, Schema], optional): Path to the JSON schema file or schema object (default=None).
+            If the schema is not provided, the random dataset generates a random schema.
+        columns_list (list[str], optional): List of columns to be read (default=None, read all columns)
+        num_samples (int): number of samples to draw from the total. (default=None, which means all rows)
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, number set in the config).
+        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+            The cache feature is under development and is not recommended.
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided
+            into (default=None).
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+    """
+
+    @check_random_dataset
+    def __init__(self, total_rows=None, schema=None, columns_list=None, num_samples=None, num_parallel_workers=None,
+                 cache=None, shuffle=None, num_shards=None, shard_id=None):
+        super().__init__()
+        schema_obj = None
+        if isinstance(schema, Schema):
+            schema_obj = schema.cpp_schema
+        elif (schema is not None):
+            schema_obj = Schema(schema).cpp_schema  # read the schema file and convert to schema object to validate it
+        self.schema = schema_obj
+        self.columns_list = columns_list
+        sampler = None
+        self.sampler = select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
+        if self.sampler is not None:
+            self.sampler = self.sampler.get_internal_sampler()
+        self.num_samples = num_samples
+        self.cache = cache
+        if schema_obj is not None and total_rows is None:
+            self.total_rows = schema_obj.num_rows
+        elif total_rows is None:
+            self.total_rows = 0
+        else:
+            self.total_rows = total_rows
+        if self.columns_list is None:
+            self.columns_list = []
+        self.cpp_dataset = cde.RandomNode(self.total_rows, schema_obj, self.columns_list, self.sampler).SetNumWorkers(num_parallel_workers)
 
 
 class TFRecordDataset(SourceDataset):
