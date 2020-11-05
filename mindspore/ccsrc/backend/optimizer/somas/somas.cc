@@ -837,10 +837,17 @@ bool Somas::Assign(const session::KernelGraph *graph) {
     }
     contiguous_ref_list_map[index_first] = index_second;
   }
-  vector<vector<size_t>> contiguous_tensors_list_removed_ref = contiguous_tensors_list_;
+  std::set<vector<size_t>> contiguous_tensors_list_to_remove;
   for (auto ref_list_pair : contiguous_ref_list_map) {
-    size_t remove_list_index = ref_list_pair.second;
-    contiguous_tensors_list_removed_ref.erase(contiguous_tensors_list_removed_ref.begin() + remove_list_index);
+    contiguous_tensors_list_to_remove.insert(contiguous_tensors_list_[ref_list_pair.second]);
+  }
+  vector<vector<size_t>> contiguous_tensors_list_removed_ref = contiguous_tensors_list_;
+  for (auto contiguous_list : contiguous_tensors_list_to_remove) {
+    auto iterator = std::find(contiguous_tensors_list_removed_ref.begin(), contiguous_tensors_list_removed_ref.end(),
+                              contiguous_list);
+    if (iterator != contiguous_tensors_list_removed_ref.end()) {
+      contiguous_tensors_list_removed_ref.erase(iterator);
+    }
   }
   MS_LOG(INFO) << "End Solving Preprocessing for Ref Node";
 
