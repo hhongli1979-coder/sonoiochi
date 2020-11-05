@@ -110,6 +110,7 @@ constexpr auto kSquareSumV2OpName = "SquareSumV2";
 constexpr auto kClipByNormNoDivSumOpName = "ClipByNormNoDivSum";
 constexpr auto kGreaterOpName = "Greater";
 constexpr auto kSqrtOpName = "Sqrt";
+constexpr auto kDynamicRangeOpName = "DynamicRange";
 constexpr auto kRsqrtOpName = "Rsqrt";
 constexpr auto kErfOpName = "Erf";
 constexpr auto kRealDivOpName = "RealDiv";

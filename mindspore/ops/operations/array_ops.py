@@ -4168,3 +4168,45 @@ class RepeatElements(PrimitiveWithInfer):
     def infer_dtype(self, x_dtype):
         validator.check_subclass("x_dtype", x_dtype, mstype.tensor, self.name)
         return x_dtype
+
+class DynamicRange(PrimitiveWithCheck):
+    r"""
+    Creates a sequence of numbers that begins at `start` and extends by increments of
+    `delta` up to but not including `limit`.
+
+    The type of the resulting tensor is inferred from the inputs.
+
+    Args:
+        max_output_size (int): The maximum number of bytes to allocate for the
+            output. Optional, defaults to 1MB.
+
+    Inputs:
+        start (Tensor): A scalar. Acts as the first entry in the range if.
+        limit (Tensor): A scalar. Upper limit of the sequence, exclusive.
+        delta (Tensor): A scalar. Number that increments `start`.
+
+    Outputs:
+       A 1-D Tensor.
+
+    Examples:
+        >>> range = P.DynamicRange()
+        >>> x = range(3, 10, 2, mindspore.float32)
+        [3.0, 5.0, 7.0, 9.0]
+    """
+
+    @prim_attr_register
+    def __init__(self, max_output_size=1048576):
+        self.init_prim_io_names(inputs=['start', 'limit', 'delta'], outputs=['output'])
+        validator.check_value_type("max_output_size", max_output_size, [int], self.name)
+        validator.check("max_output_size", max_output_size, "", 0, Rel.GT, self.name)
+        self.max_output_size = max_output_size
+
+    def check_shape(self, start_shape, limit_shape, delta_shape):
+        validator.check("start_shape", len(start_shape), "", 0, Rel.EQ, self.name)
+        validator.check("limit_shape", len(limit_shape), "", 0, Rel.EQ, self.name)
+        validator.check("delta_shape", len(delta_shape), "", 0, Rel.EQ, self.name)
+
+    def check_dtype(self, start_dtype, limit_dtype, delta_dtype):
+        validator.check_subclass("start_dtype", start_dtype, mstype.number, self.name)
+        validator.check_subclass("limit_dtype", limit_dtype, mstype.number, self.name)
+        validator.check_subclass("delta_dtype", delta_dtype, mstype.number, self.name)
