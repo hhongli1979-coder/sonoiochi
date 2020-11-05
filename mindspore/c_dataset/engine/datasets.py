@@ -781,7 +781,7 @@ class CelebADataset(SourceDataset):
         dataset_dir (str): Path to the root directory that contains the dataset.
         num_parallel_workers (int, optional): Number of workers to read the data (default=value set in the config).
         shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None).
-        usage (str): one of 'all', 'train', 'valid' or 'test'.
+        usage (str): one of 'all', 'train', 'valid' or 'test'. (default="all")
         sampler (Sampler, optional): Object used to choose samples from the dataset (default=None).
         decode (bool, optional): decode the images after reading (default=False).
         extensions (list[str], optional): List of file extensions to be
@@ -792,6 +792,8 @@ class CelebADataset(SourceDataset):
             into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+            The cache feature is under development and is not recommended.
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -802,12 +804,14 @@ class CelebADataset(SourceDataset):
 
     @check_celebadataset
     def __init__(self, dataset_dir, num_parallel_workers=None, shuffle=None, usage='all', sampler=None, decode=False,
-                 extensions=None, num_samples=None, num_shards=None, shard_id=None):
+                 extensions=None, num_samples=None, num_shards=None, shard_id=None, cache=None):
         super().__init__()
         sampler = select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         if sampler is not None:
             sampler = sampler.get_internal_sampler()
-        self.cpp_dataset = cde.Dataset.CelebA(dataset_dir, usage, sampler, decode, extensions).SetNumWorkers(
+        if usage is None:
+            usage = "all"
+        self.cpp_dataset = cde.CelebANode(dataset_dir, usage, sampler, decode, extensions).SetNumWorkers(
             num_parallel_workers)
 
 
