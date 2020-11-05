@@ -77,7 +77,7 @@ int ConvolutionCPUKernel::InitTmpBuffer() {
   int in_channel = conv_param_->input_channel_;
   MS_ASSERT(ctx_->allocator != nullptr);
 
-#ifdef ENABLE_ARM32
+#if defined(ENABLE_ARM32) || defined(ENABLE_X86_64_SSE)
   int unit_size = conv_param_->kernel_h_ * conv_param_->kernel_w_ * in_channel * C4NUM * thread_count_;
 #else
   int unit_size = conv_param_->kernel_h_ * conv_param_->kernel_w_ * in_channel * C12NUM * thread_count_;
