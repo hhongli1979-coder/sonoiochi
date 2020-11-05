@@ -473,16 +473,19 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
     }
     std::vector<size_t> inputs;
     auto input_before_gap = CreateGapTensor(gap_tensor_id);
+    input_before_gap->contiguous_ = true;
     gap_tensor_id++;
     inputs.push_back(input_before_gap->GetId());
 
     for (auto &input_tensor : node->input_tensors) {
       comm_input_total_size_ += input_tensor->aligned_size_;
+      input_tensor->contiguous_ = true;
       inputs.push_back(input_tensor->GetId());
     }
 
     auto input_after_gap = CreateGapTensor(gap_tensor_id);
     gap_tensor_id++;
+    input_after_gap->contiguous_ = true;
     inputs.push_back(input_after_gap->GetId());
     contiguous_tensors_list_.push_back(inputs);
 
@@ -495,6 +498,7 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
     std::vector<size_t> outputs;
     auto output_before_gap = CreateGapTensor(gap_tensor_id);
     gap_tensor_id++;
+    output_before_gap->contiguous_ = true;
     outputs.push_back(output_before_gap->GetId());
 
     for (auto &output_tensor : node->output_tensors) {
@@ -502,11 +506,13 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
         output_tensor->lifelong_value_ = kLifeLongGraphStart;
       }
       comm_output_total_size_ += output_tensor->aligned_size_;
+      output_tensor->contiguous_ = true;
       outputs.push_back(output_tensor->GetId());
     }
 
     auto output_after_gap = CreateGapTensor(gap_tensor_id);
     gap_tensor_id++;
+    output_after_gap->contiguous_ = true;
     outputs.push_back(output_after_gap->GetId());
     contiguous_tensors_list_.push_back(outputs);
   }
@@ -787,6 +793,7 @@ bool Somas::Assign(const session::KernelGraph *graph) {
 
   // Ref Node Preprocessing
   MS_LOG(INFO) << "Start Solving Preprocessing for Ref Node";
+  map<size_t, size_t> contiguous_ref_map;
   for (auto ref_node_list : ref_node_constraints_) {
     // Keep all constraints for first tensor in list
     size_t tid_0 = ref_node_list[0];
@@ -800,10 +807,47 @@ bool Somas::Assign(const session::KernelGraph *graph) {
         }
       }
     }
-    // Set rest to size 0, so that solver ignores them
+    // Set rest to size 0, so that solver ignores them (if not contiguous)
     for (size_t i = 1; i < ref_node_list.size(); ++i) {
-      tensors_map_[ref_node_list[i]]->aligned_size_ = 0;
+      if (!tensors_map_[ref_node_list[i]]->contiguous_) {
+        tensors_map_[ref_node_list[i]]->aligned_size_ = 0;
+      }
     }
+    if (tensors_map_[ref_node_list[0]]->contiguous_) {
+      contiguous_ref_map[ref_node_list[0]] = ref_node_list[1];
+    }
+  }
+  // Handle contiguous ref node (remove ref from contiguous_tensors_list_)
+  map<size_t, size_t> contiguous_ref_list_map;
+  for (auto ref_pair : contiguous_ref_map) {
+    size_t ref_first = ref_pair.first;
+    size_t ref_second = ref_pair.second;
+    bool found_first = false;
+    bool found_second = false;
+    size_t index_first = 0;
+    size_t index_last = 0;
+    for (size_t index = 0; index < contiguous_tensors_list.size() && (!found_first || !found_second), index++) {
+      if (!found_first) {
+        auto iterator_first = find(contiguous_tensors_list[index].begin(), contiguous_tensors_list[index], ref_first);
+        if (iterator_first != contiguous_tensors_list[index].end()) {
+          index_first = index;
+          found_first = true;
+        }
+      }
+      if (!found_second) {
+        auto iterator_second = find(contiguous_list.begin(), contiguous_list.end(), ref_second);
+        if (iterator_second != contiguous_list.end()) {
+          index_second = index;
+          found_second = true;
+        }
+      }
+    }
+    contiguous_ref_list_map[index_first] = index_second;
+  }
+  vector<vector<size_t>> contiguous_tensors_list_removed_ref = contiguous_tensors_list_;
+  for (auto ref_list_pair : contiguous_ref_list_map) {
+    size_t remove_list_index = ref_list_pair.second;
+    contiguous_tensors_list_removed_ref.erase(contiguous_tensors_list_removed_ref.begin() + remove_list_index);
   }
   MS_LOG(INFO) << "End Solving Preprocessing for Ref Node";
 
@@ -851,7 +895,8 @@ bool Somas::Assign(const session::KernelGraph *graph) {
 
   somas_solver_ = std::make_shared<SomasSolverPre>();
   bool bVerifySolution = false;
-  somas_solver_->Solving(graph, &solver_tensor_desc_list_, cannot_reuse_, contiguous_tensors_list_, bVerifySolution);
+  somas_solver_->Solving(graph, &solver_tensor_desc_list_, cannot_reuse_, contiguous_tensors_list_removed_ref,
+                         bVerifySolution);
   MS_LOG(INFO) << "End Solving";
 
   // Update solver_tensor_desc offset to tensors list
@@ -865,6 +910,15 @@ bool Somas::Assign(const session::KernelGraph *graph) {
   for (auto ref_node_list : ref_node_constraints_) {
     for (size_t i = 1; i < ref_node_list.size(); ++i) {
       tensors_map_[ref_node_list[i]]->offset_ = tensors_map_[ref_node_list[0]]->offset_;
+    }
+  }
+  // Handle contiguous ref node
+  for (auto ref_list_pair : contiguous_ref_list_map) {
+    size_t index_first = ref_list_pair.first;
+    size_t index_second = ref_list_pair.second;
+    for (size_t x = 0; x < contiguous_tensors_list_[index_second].size(); x++) {
+      tensors_map_[contiguous_tensors_list_[index_second][x]]->offset_ =
+        tensors_map_[contiguous_tensors_list_[index_first][x]]->offset_;
     }
   }
   MS_LOG(INFO) << "\nEnd Solving Postprocessing for Ref Node";
