@@ -21,7 +21,7 @@ import numpy as np
 from scipy.stats import truncnorm
 from .seed import get_seed, _get_graph_seed
 from . import dtype as mstype
-from .tensor import Tensor, MetaTensor
+from .tensor import Tensor
 from .._c_expression import random_normal
 
 _INITIALIZER_ALIAS = dict()
@@ -448,7 +448,7 @@ def initializer(init, shape=None, dtype=mstype.float32):
     elif isinstance(init, numbers.Number):
         init = Constant(init)
     shape = shape if shape is not None else init.shape
-    init_obj = MetaTensor(dtype, shape, init)
+    init_obj = Tensor(np.zeros(shape), dtype, init)
     return init_obj
 
 __all__ = [

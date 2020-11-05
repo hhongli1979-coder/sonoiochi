@@ -18,7 +18,7 @@ import numpy as np
 from mindspore import log as logger
 from mindspore.communication.management import get_rank, get_group_size
 from .._c_expression import Tensor as Tensor_
-from .._c_expression import MetaTensor as MetaTensor_
+from .._c_expression import MetaTensor
 from .._checkparam import Validator as validator
 from . import dtype as mstype
 from ._register_for_tensor import tensor_operator_registry
@@ -58,7 +58,7 @@ class Tensor(Tensor_):
         >>> assert t2.dtype == mindspore.float64
     """
 
-    def __init__(self, input_data, dtype=None):
+    def __init__(self, input_data, dtype=None, init=None):
         # If input data is numpy number, convert it to np array
         if isinstance(input_data, np_types):
             input_data = np.array(input_data)
@@ -84,6 +84,7 @@ class Tensor(Tensor_):
         else:
             Tensor_.__init__(self, input_data, dtype)
         self._virtual_flag = False
+        self.init = init
 
     def __repr__(self):
         return Tensor_.__repr__(self)
@@ -291,6 +292,60 @@ class Tensor(Tensor_):
             axis = ()
         return tensor_operator_registry.get('any')(keep_dims)(self, axis)
 
+    def to_tensor(self, slice_index=None, shape=None, opt_shard_group=None):
+        """
+        Get the tensor format data of this MetaTensor.
+
+        Args:
+            slice_index (int): Slice index of a parameter's slices.
+                It is used when initialize a slice of a parameter, it guarantees that devices
+                using the same slice can generate the same tensor.
+            shape (list[int]): Shape of the slice, it is used when initialize a slice of the parameter.
+            opt_shard_group(str): Optimizer shard group which is used in auto or semi auto parallel mode
+                to get one shard of a parameter's slice.
+        """
+        if self.init is None:
+            raise TypeError("to_dense must be set MetaTensor.init, init can't be None")
+
+        if shape is None:
+            shape = self.shape
+
+        try:
+            arr = np.ndarray(shape, dtype=mstype.dtype_to_nptype(self.dtype))
+        except ValueError:
+            msg = "Error shape={}".format(shape)
+            logger.error(msg)
+            raise ValueError(msg)
+
+        class seed_context:
+            '''set and restore seed'''
+
+            def __init__(self, init):
+                self.init = init
+                from .seed import get_seed
+                global_seed = get_seed()
+                self._np_seed = np.random.get_state()[1][0]
+                self.need_set_seed = ((slice_index is not None) and (global_seed is None))
+
+            def __enter__(self):
+                if self.need_set_seed:
+                    self.seed = self.init.seed
+                    np.random.seed(slice_index)
+                    self.init.seed = slice_index
+
+            def __exit__(self, ptype, value, trace):
+                if self.need_set_seed:
+                    np.random.seed(self._np_seed)
+                    self.init.seed = self.seed
+
+        with seed_context(self.init):
+            self.init(arr)
+        data = np.array(arr)
+        if opt_shard_group:
+            rank = get_rank(opt_shard_group)
+            size = get_group_size(opt_shard_group)
+            data = np.split(data, size)[rank]
+        return Tensor(data, dtype=self.dtype)
 
 class RowTensor:
     """
@@ -405,77 +460,6 @@ class SparseTensor:
     @property
     def dense_shape(self):
         return self.__dense_shape
-
-
-class MetaTensor(MetaTensor_):
-    """
-    The base class of the MetaTensor.
-    Initialization of tensor basic attributes and model weight values.
-
-    Returns:
-        Array, an array after being initialized.
-    """
-
-    def __init__(self, dtype, shape, init=None):
-        # check param
-        self.init = init
-        MetaTensor_.__init__(self, dtype, shape)
-
-    def to_tensor(self, slice_index=None, shape=None, opt_shard_group=None):
-        """
-        Get the tensor format data of this MetaTensor.
-
-        Args:
-            slice_index (int): Slice index of a parameter's slices.
-                It is used when initialize a slice of a parameter, it guarantees that devices
-                using the same slice can generate the same tensor.
-            shape (list[int]): Shape of the slice, it is used when initialize a slice of the parameter.
-            opt_shard_group(str): Optimizer shard group which is used in auto or semi auto parallel mode
-                to get one shard of a parameter's slice.
-        """
-        if self.init is None:
-            raise TypeError("to_dense must be set MetaTensor.init, init can't be None")
-
-        if shape is None:
-            shape = self.shape
-
-        try:
-            arr = np.ndarray(shape, dtype=mstype.dtype_to_nptype(self.dtype))
-        except ValueError:
-            msg = "Error shape={}".format(shape)
-            logger.error(msg)
-            raise ValueError(msg)
-
-        class seed_context:
-            '''set and restore seed'''
-
-            def __init__(self, init):
-                self.init = init
-                from .seed import get_seed
-                global_seed = get_seed()
-                self._np_seed = np.random.get_state()[1][0]
-                self.need_set_seed = ((slice_index is not None) and (global_seed is None))
-
-            def __enter__(self):
-                if self.need_set_seed:
-                    self.seed = self.init.seed
-                    np.random.seed(slice_index)
-                    self.init.seed = slice_index
-
-            def __exit__(self, ptype, value, trace):
-                if self.need_set_seed:
-                    np.random.seed(self._np_seed)
-                    self.init.seed = self.seed
-
-        with seed_context(self.init):
-            self.init(arr)
-        data = np.array(arr)
-        if opt_shard_group:
-            rank = get_rank(opt_shard_group)
-            size = get_group_size(opt_shard_group)
-            data = np.split(data, size)[rank]
-        return Tensor(data, dtype=self.dtype)
-
 
 def _vm_compare(*args):
     """Implement `vm_compare` for tensor."""
