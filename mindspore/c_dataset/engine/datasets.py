@@ -643,7 +643,9 @@ class ManifestDataset(SourceDataset):
         sampler = select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         if sampler is not None:
             sampler = sampler.get_internal_sampler()
-        self.cpp_dataset = cde.Dataset.Manifest(dataset_file, usage, sampler, class_indexing, decode).SetNumWorkers(
+        if usage is None:
+            usage = "train"
+        self.cpp_dataset = cde.ManifestNode(dataset_file, usage, sampler, class_indexing, decode).SetNumWorkers(
             num_parallel_workers)
 
     # TODO: get_class_indexing

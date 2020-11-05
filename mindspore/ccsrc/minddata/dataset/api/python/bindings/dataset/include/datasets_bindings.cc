@@ -170,17 +170,6 @@ PYBIND_REGISTER(
         },
         py::arg("count") = -1)
       .def_static(
-        "Manifest",
-        [](std::string dataset_file, std::string usage, std::shared_ptr<SamplerObj> sampler,
-           std::optional<py::dict> class_indexing, bool decode) {
-          auto manifest =
-            std::make_shared<ManifestNode>(dataset_file, usage, sampler, toStringMap(class_indexing), decode, nullptr);
-          THROW_IF_ERROR(manifest->ValidateParams());
-          return manifest;
-        },
-        py::arg("dataset_file"), py::arg("usage") = "train", py::arg("sampler") = py::none(),
-        py::arg("class_indexing") = py::none(), py::arg("decode") = false)
-      .def_static(
         "Mnist",
         [](std::string dataset_dir, std::string usage, std::shared_ptr<SamplerObj> sampler) {
           auto mnist = std::make_shared<MnistNode>(dataset_dir, usage, sampler, nullptr);
@@ -250,7 +239,14 @@ PYBIND_REGISTER(ImageFolderNode, 2, ([](const py::module *m) {
 
 PYBIND_REGISTER(ManifestNode, 2, ([](const py::module *m) {
                   (void)py::class_<ManifestNode, DatasetNode, std::shared_ptr<ManifestNode>>(
-                    *m, "ManifestNode", "to create a ManifestNode");
+                    *m, "ManifestNode", "to create a ManifestNode")
+                    .def(py::init([](std::string dataset_file, std::string usage, std::shared_ptr<SamplerObj> sampler,
+                                    std::optional<py::dict> class_indexing, bool decode) {
+                      auto manifest =
+                        std::make_shared<ManifestNode>(dataset_file, usage, sampler, toStringMap(class_indexing), decode, nullptr);
+                      THROW_IF_ERROR(manifest->ValidateParams());
+                      return manifest;
+                    }));
                 }));
 
 PYBIND_REGISTER(MnistNode, 2, ([](const py::module *m) {
