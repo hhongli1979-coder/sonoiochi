@@ -48,12 +48,12 @@ ArithmeticParameter *PopulateArithmeticParameter(mindspore::schema::PrimitiveTyp
   return arithmetic_param;
 }
 
+#ifdef PRIMITIVE_WRITEABLE
 class TestArithmeticGradFp32 : public mindspore::CommonTest {
  public:
   TestArithmeticGradFp32() {}
 };
 
-#ifdef PRIMITIVE_WRITEABLE
 std::vector<lite::Tensor *> GenerateTensorsForTest(const char *test, int test_id) {
   size_t input_size;
   std::vector<int> large_dim({4, 6});
@@ -658,11 +658,11 @@ TEST_F(TestArithmeticGradFp32, TestMaximumGradBroadcastFp32) {
   lite::Tensor *x2_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, large_dim);
   x2_tensor->SetData(x2_data);
 
-  auto dx1_data = new float[large_size];
+  auto dx1_data = new float[small_size];
   lite::Tensor *dx1_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, small_dim);
   dx1_tensor->SetData(dx1_data);
 
-  auto dx2_data = new float[small_size];
+  auto dx2_data = new float[large_size];
   lite::Tensor *dx2_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, large_dim);
   dx2_tensor->SetData(dx2_data);
 
