@@ -32,6 +32,7 @@ void rolling_im2col_hwc(const float *in_data, float *data_col, ConvParameter *co
                         int rows, int start);
 void rolling_im2row_hwc(const float *in_data, float *data_row, ConvParameter *conv_param, int rows, int start);
 ptrdiff_t rolling_col2im_hwc(const float *data_col, float *data_im, ConvParameter *conv_param, int rows, int row);
+void rolling_im2col_hwc_x(const float *in_data, float *data_col, ConvParameter *conv_param, int rows, int start);
 #ifdef __cplusplus
 }
 #endif
