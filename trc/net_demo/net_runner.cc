@@ -25,11 +25,15 @@ class NetRunner {
   float RelativeErr(int data_size, float *correct_data, float *output_data);
   void usage();
   char *ReadFile(const std::string &file, size_t *size) const;
+  int  ReadCifar10File(const std::string &file, std::vector<DataLabelTuple> &dataset);
   void InitializeDatabase(std::string dpath, std::vector<DataLabelTuple> &dataset);
+  void InitializeCifar10BinDatabase(std::string dpath, 
+		                    std::vector<DataLabelTuple> &train_dataset, 
+		                    std::vector<DataLabelTuple> &test_dataset );
   std::vector<mindspore::tensor::MSTensor *> SearchOutputs(
     const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) const;
   mindspore::tensor::MSTensor *SearchOutputsForSize(mindspore::session::TrainSession *session, size_t size) const;
-  int FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
+  std::vector<int> FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
                const std::vector<DataLabelTuple> &dataset, bool is_train_set) const;
   float CheckAccuracy(mindspore::session::TrainSession *session) const;
   void FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs);
@@ -46,10 +50,10 @@ class NetRunner {
   LabelId label_id;
   size_t data_size;
   size_t batch_size;
-  int data_index;
-  int label_index;
+  int data_index = 0;
+  int label_index = -1;
   int num_of_classes = 0;
-  float const_data;
+  float const_data = 0;
   float const_flag = false;
   bool eval_mode = false;
 };
@@ -59,7 +63,7 @@ char *NetRunner::ReadFile(const std::string &file, size_t *size) const {
   std::string realPath(file);
   std::ifstream ifs(realPath);
   if (!ifs.good()) {
-    std::cerr << "file: " << realPath << " is not exist";
+    std::cerr << "file: " << realPath << " does not exist";
     return nullptr;
   }
 
@@ -84,14 +88,67 @@ char *NetRunner::ReadFile(const std::string &file, size_t *size) const {
   return buf.release();
 }
 
+int NetRunner::ReadCifar10File(const std::string &file, std::vector<DataLabelTuple> &dataset) {
+  const size_t channels = 3;
+  const size_t height   = 32;
+  const size_t width    = 32;
+  const size_t cStride = width * height;
+  const size_t hStride = channels*width;
+
+  std::string realPath(file);
+  std::ifstream ifs(realPath);
+  if (!ifs.good()) {
+    std::cerr << "file: " << realPath << " does not exist";
+    return 0;
+  }
+
+  if (!ifs.is_open()) {
+    std::cerr << "file: " << realPath << " open failed";
+    return 0;
+  }
+
+  ifs.seekg(0, std::ios::end);
+  auto file_size = ifs.tellg();
+
+  std::unique_ptr<unsigned char[]> chw_buffer(new unsigned char[file_size]);
+
+  ifs.seekg(0, std::ios::beg);
+  ifs.read((char*)(chw_buffer.get()), file_size);
+  ifs.close();
+
+  auto data_size = file_size/3073;
+
+  for(std::size_t i = 0; i < data_size; ++i){
+    std::unique_ptr<float[]> hwc_bin_image(new (std::nothrow) float[height*width*channels]);
+
+    int data_start = i * 3073;
+    int label = int(chw_buffer[data_start]);
+
+    data_start++;
+    // memcpy((char*)chw_bin_image, &(buffer[i * 3073 + 1]), channels*height*width*sizeof(float));
+    for(size_t h = 0; h < height; h++){
+      for(size_t w = 0; w < width; w++){
+        for(size_t c = 0; c < channels; c++){
+          hwc_bin_image[h*hStride + w*channels + c] = ((float)(chw_buffer[data_start + c*cStride + h*width + w]))/255.0;
+        }
+      }
+    }
+    DataLabelTuple data_entry = std::make_tuple((char*)(hwc_bin_image.release()), label);
+    dataset.push_back(data_entry);
+  }
+  return data_size;
+}
+
 void NetRunner::FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs) {
-  assert(inputs.size() == 2);
-  if (inputs[0]->Size() > inputs[1]->Size()) {
-    data_index = 0;
-    label_index = 1;
-  } else {
-    data_index = 1;
-    label_index = 0;
+  assert(inputs.size() >= 1);
+  if (inputs.size() == 2) {
+    if (inputs[0]->Size() > inputs[1]->Size()) {
+      data_index = 0;
+      label_index = 1;
+    } else {
+      data_index = 1;
+      label_index = 0;
+    }
   }
   batch_size = inputs[data_index]->shape()[0];
   data_size = inputs[data_index]->Size() / batch_size;  // in bytes
@@ -159,12 +216,27 @@ void NetRunner::InitializeDatabase(std::string dpath, std::vector<DataLabelTuple
   }
 }
 
+void NetRunner::InitializeCifar10BinDatabase(std::string dpath, 
+		                             std::vector<DataLabelTuple> &train_ds, 
+					     std::vector<DataLabelTuple> &test_ds) {
+  int total_data=0;
+  num_of_classes = 10;
+  total_data += ReadCifar10File(dpath + "/data_batch_1.bin", train_ds);
+  total_data += ReadCifar10File(dpath + "/data_batch_2.bin", train_ds);
+  total_data += ReadCifar10File(dpath + "/data_batch_3.bin", train_ds);
+  total_data += ReadCifar10File(dpath + "/data_batch_4.bin", train_ds);
+  total_data += ReadCifar10File(dpath + "/data_batch_5.bin", train_ds);
+
+  total_data += ReadCifar10File(dpath + "/test_batch.bin", test_ds);
+}
+
 mindspore::tensor::MSTensor *NetRunner::SearchOutputsForSize(mindspore::session::TrainSession *session,
                                                              size_t size) const {
   auto outputs = session->GetOutputs();  // session->GetOutputs();session->GetOutputs();
   for (auto it = outputs.begin(); it != outputs.end(); ++it) {
     if (it->second->ElementsNum() == size) return it->second;
   }
+  std::cout <<  "Model does not have an output tensor with size " << size << std::endl;
   return nullptr;
 }
 
@@ -177,58 +249,42 @@ std::vector<mindspore::tensor::MSTensor *> NetRunner::SearchOutputs(
   return empty_ret;
 }
 
-int NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
+std::vector<int> NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
                         const std::vector<DataLabelTuple> &dataset, bool is_train_set=false) const {
-  // mindspore::tensor::MSTensor* train_batch,
-  // mindspore::tensor::MSTensor* train_labels) {
+  std::vector<int> labels_vec;
   static unsigned int idx = 1;
+  int total_size = dataset.size();
   char *data = reinterpret_cast<char *>(inputs.at(data_index)->MutableData());
-  if (inputs.at(label_index)->ElementsNum() == batch_size) {  // sparse
-    auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
-    std::fill(labels, labels + inputs.at(label_index)->ElementsNum(), 0);
-    if (!const_flag) {
-      int total_size = dataset.size();
-      assert(total_size > 0);
-      for (int i = 0; i < batch_size; i++) {
-        if (is_train_set) {
-          idx = (idx + i) % total_size;
-        } else {
-          // int idx = rand()%total_size;
-          idx = (idx * 61 + 773) % total_size;  // rand()%total_size;
-        }
-        int label;
-        char *data_;
-        std::tie(data_, label) = dataset[idx];
-        memcpy(data + i * data_size, data_, data_size);
-        labels[i] = label;
-      }
+  assert(total_size > 0);
+  for (int i = 0; i < batch_size; i++) {
+    if (is_train_set) {
+      idx = (idx + i) % total_size;
     } else {
-      float *float_data = reinterpret_cast<float *>(data);
-      std::fill(float_data, float_data + batch_size * data_size / sizeof(float), const_data);
-      std::fill(labels, labels + inputs.at(label_index)->ElementsNum(), 0);
+      idx = (idx * 61 + 773) % total_size;  // rand()%total_size;
     }
-  } else {
-    auto labels = reinterpret_cast<float *>(inputs.at(label_index)->MutableData());
-    std::fill(labels, labels + inputs.at(label_index)->ElementsNum(), 0.f);
+    int label = 0;
+    char *data_ = nullptr;
     if (!const_flag) {
-      int total_size = dataset.size();
-      assert(total_size > 0);
-      for (int i = 0; i < batch_size; i++) {
-        // int idx = rand()%total_size;
-        idx = rand()%total_size; //(idx * 61 + 773) % total_size;  // rand()%total_size;
-        int label;
-        char *data_;
-        std::tie(data_, label) = dataset[idx];
-        memcpy(data + i * data_size, data_, data_size);
-        labels[i * num_of_classes + label] = 1;
-      }
+      std::tie(data_, label) = dataset[idx];
+      memcpy(data + i * data_size, data_, data_size);
     } else {
       float *float_data = reinterpret_cast<float *>(data);
       std::fill(float_data, float_data + batch_size * data_size / sizeof(float), const_data);
-      std::fill(labels, labels + inputs.at(label_index)->ElementsNum(), 0);
+    }
+    labels_vec.push_back(label);
+  }
+
+  if (label_index != -1) {
+    if (inputs.at(label_index)->ElementsNum() == batch_size) {  // sparse
+      auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
+      for (int i = 0; i < batch_size; i++)  labels[i] = labels_vec[i];
+    } else {
+      auto labels = reinterpret_cast<float *>(inputs.at(label_index)->MutableData());
+      std::fill(labels, labels + inputs.at(label_index)->ElementsNum(), 0.f);
+      for (int i = 0; i < batch_size; i++) labels[i * num_of_classes + labels_vec[i]] = 1.0;
     }
   }
-  return 0;
+  return labels_vec;
 }
 
 float NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const {
@@ -238,37 +294,21 @@ float NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const 
 
   session->Eval();
   for (int i = 0; i < tests; i++) {
-    FillData(inputs, test_set, true);
+    auto labels = FillData(inputs, test_set, true);
     session->RunGraph();
     auto outputsv = SearchOutputsForSize(session, batch_size * num_of_classes);
+    assert(outputsv != nullptr);
     auto scores = reinterpret_cast<float *>(outputsv->MutableData());
-    if (inputs.at(label_index)->ElementsNum() == batch_size) {  // sparse
-      auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
-      for (int b = 0; b < batch_size; b++) {
-        int max_idx = 0;
-        float max_score = scores[0];
-        for (int c = 0; c < num_of_classes; c++) {
-          if (scores[num_of_classes * b + c] > max_score) {
-            max_score = scores[num_of_classes * b + c];
-            max_idx = c;
-          }
+    for (int b = 0; b < batch_size; b++) {
+      int max_idx = 0;
+      float max_score = scores[num_of_classes * b];
+      for (int c = 0; c < num_of_classes; c++) {
+        if (scores[num_of_classes * b + c] > max_score) {
+          max_score = scores[num_of_classes * b + c];
+          max_idx = c;
         }
-        if (labels[b] == max_idx) accuracy += 1.0;
       }
-
-    } else {
-      auto labels = reinterpret_cast<float *>(inputs.at(label_index)->MutableData());
-      for (int b = 0; b < batch_size; b++) {
-        int max_idx = 0;
-        float max_score = scores[0];
-        for (int c = 0; c < num_of_classes; c++) {
-          if (scores[num_of_classes * b + c] > max_score) {
-            max_score = scores[num_of_classes * b + c];
-            max_idx = c;
-          }
-        }
-        if (labels[b * num_of_classes + max_idx] == 1) accuracy += 1.0;
-      }
+      if (labels[b] == max_idx) accuracy += 1.0;
     }
   }
   accuracy /= static_cast<float>(batch_size * tests);
@@ -279,7 +319,6 @@ float NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const 
 int NetRunner::train() {
   size_t fb_size = 0;
   auto fb = ReadFile(fb_name, &fb_size);
-  // auto fb = ReadFile("hcdemo_train.fb", &fb_size);
   assert(fb_size != 0);
   assert(fb != nullptr);
 
@@ -297,11 +336,16 @@ int NetRunner::train() {
   auto inputs = session->GetInputs();
   FigureInputs(inputs);
   std::cout << "data size: " << data_size << "\nbatch size: " << batch_size << "\n";
-  if (!const_flag) InitializeDatabase(test_path, test_set);
+  if (data_dir.find(std::string("cifar")) != std::string::npos)
+    InitializeCifar10BinDatabase(data_dir, train_set, test_set);
+  else if (!const_flag) {
+    InitializeDatabase(test_path, test_set);
+    if (eval_mode == false) 
+      InitializeDatabase(train_path, train_set);
+  }
   if (eval_mode == false) {
-    if (!const_flag) InitializeDatabase(train_path, train_set);
     session->Train();
-    float min_loss = 1.;
+    float min_loss = 2.;
     float max_acc = 0.;
     float last_loss_acc = min_loss;
     for (int i = 0; i < epochs; i++) {
@@ -311,8 +355,8 @@ int NetRunner::train() {
 
       if (outputsv != nullptr) {
         auto loss = reinterpret_cast<float *>(outputsv->MutableData());
-        //  if (i%10 == 9)
-        printf("%d: Loss is %f [min=%f] max_acc=%f\n", i + 1, loss[0], min_loss, max_acc);
+        if (i%10 == 9)
+          printf("%d: Loss is %f [min=%f] max_acc=%f\n", i + 1, loss[0], min_loss, max_acc);
         if (min_loss > loss[0]) {
           min_loss = loss[0];
           if ((i > 9*epochs / 10) || (last_loss_acc/min_loss >= 10)) {
@@ -402,7 +446,6 @@ float NetRunner::RelativeErr(int data_size, float *correct_data, float *output_d
 int NetRunner::train_ut() {
   size_t fb_size = 0;
   auto fb = ReadFile(fb_name, &fb_size);
-  // auto fb = ReadFile("hcdemo_train.fb", &fb_size);
   assert(fb_size != 0);
   assert(fb != nullptr);
 
@@ -522,8 +565,8 @@ int main(int argc, char **argv) {
   NetRunner nr;
 
   if (nr.read_args(argc, argv))
-    //nr.train();
-    nr.train_ut();
+    nr.train();
+    //nr.train_ut();
   else
     return -1;
   return 0;
