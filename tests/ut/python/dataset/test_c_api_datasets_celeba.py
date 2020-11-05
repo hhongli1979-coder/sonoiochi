@@ -93,26 +93,26 @@ def test_celeba_dataset_distribute():
     assert count == 2
 
 
-# def test_celeba_get_dataset_size():
-#     data = ds.CelebADataset(DATA_DIR, shuffle=False, decode=True)
-#     size = data.get_dataset_size()
-#     assert size == 4
-#
-#     data = ds.CelebADataset(DATA_DIR, shuffle=False, decode=True, usage="train")
-#     size = data.get_dataset_size()
-#     assert size == 2
-#
-#     data = ds.CelebADataset(DATA_DIR, shuffle=False, decode=True, usage="valid")
-#     size = data.get_dataset_size()
-#     assert size == 1
-#
-#     data = ds.CelebADataset(DATA_DIR, shuffle=False, decode=True, usage="test")
-#     size = data.get_dataset_size()
-#     assert size == 1
+def skip_test_celeba_get_dataset_size():
+    data = ds.CelebADataset(DATA_DIR, shuffle=False, decode=True)
+    size = data.get_dataset_size()
+    assert size == 4
+
+    data = ds.CelebADataset(DATA_DIR, shuffle=False, decode=True, usage="train")
+    size = data.get_dataset_size()
+    assert size == 2
+
+    data = ds.CelebADataset(DATA_DIR, shuffle=False, decode=True, usage="valid")
+    size = data.get_dataset_size()
+    assert size == 1
+
+    data = ds.CelebADataset(DATA_DIR, shuffle=False, decode=True, usage="test")
+    size = data.get_dataset_size()
+    assert size == 1
 
 if __name__ == '__main__':
     test_celeba_dataset_label()
     test_celeba_dataset_op()
     test_celeba_dataset_ext()
     test_celeba_dataset_distribute()
-    # test_celeba_get_dataset_size()
+    skip_test_celeba_get_dataset_size()

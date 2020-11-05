@@ -189,17 +189,6 @@ PYBIND_REGISTER(
         },
         py::arg("dataset_dir"), py::arg("usage") = "all", py::arg("sampler") = py::none())
       .def_static(
-        "CelebA",
-        [](std::string dataset_dir, std::string usage, std::shared_ptr<SamplerObj> sampler, bool decode,
-           std::optional<py::list> extensions) {
-          auto celebA =
-            std::make_shared<CelebANode>(dataset_dir, usage, sampler, decode, toStringSet(extensions), nullptr);
-          THROW_IF_ERROR(celebA->ValidateParams());
-          return celebA;
-        },
-        py::arg("dataset_dir"), py::arg("usage") = "all", py::arg("sampler") = py::none(), py::arg("decode") = false,
-        py::arg("extensions") = py::none())
-      .def_static(
         "CLUE",
         [](py::list dataset_files, std::string task, std::string usage, std::optional<int64_t> num_samples,
            int32_t shuffle, std::optional<int32_t> num_shards, std::optional<int32_t> shard_id) {
@@ -288,12 +277,17 @@ PYBIND_REGISTER(MnistNode, 2, ([](const py::module *m) {
                   (void)py::class_<MnistNode, DatasetNode, std::shared_ptr<MnistNode>>(*m, "MnistNode",
                                                                                        "to create an MnistNode");
                 }));
-
 PYBIND_REGISTER(CelebANode, 2, ([](const py::module *m) {
                   (void)py::class_<CelebANode, DatasetNode, std::shared_ptr<CelebANode>>(*m, "CelebANode",
-                                                                                         "to create a CelebANode");
+                                                                                         "to create a CelebANode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, std::shared_ptr<SamplerObj> sampler,
+                                     bool decode, std::optional <py::list> extensions) {
+                      auto celebA = std::make_shared<CelebANode>(dataset_dir, usage, sampler, decode,
+                                                                 toStringSet(extensions), nullptr);
+                      THROW_IF_ERROR(celebA->ValidateParams());
+                      return celebA;
+                    }));
                 }));
-
 PYBIND_REGISTER(Cifar10Node, 2, ([](const py::module *m) {
                   (void)py::class_<Cifar10Node, DatasetNode, std::shared_ptr<Cifar10Node>>(*m, "Cifar10Node",
                                                                                            "to create a Cifar10Node")
