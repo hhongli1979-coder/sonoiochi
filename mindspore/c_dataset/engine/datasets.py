@@ -553,8 +553,8 @@ class ImageFolderDataset(SourceDataset):
         sampler = select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         if sampler is not None:
             sampler = sampler.get_internal_sampler()
-        self.cpp_dataset = cde.Dataset.ImageFolder(dataset_dir, decode, sampler, extensions,
-                                                   class_indexing).SetNumWorkers(num_parallel_workers)
+        self.cpp_dataset = cde.ImageFolderNode(dataset_dir, decode, sampler, extensions, class_indexing).SetNumWorkers(
+            num_parallel_workers)
 
 
 class ManifestDataset(SourceDataset):

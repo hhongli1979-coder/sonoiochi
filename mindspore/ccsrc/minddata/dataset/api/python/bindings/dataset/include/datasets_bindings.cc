@@ -170,18 +170,6 @@ PYBIND_REGISTER(
         },
         py::arg("count") = -1)
       .def_static(
-        "ImageFolder",
-        [](std::string dataset_dir, bool decode, std::shared_ptr<SamplerObj> sampler,
-           std::optional<py::list> extensions, std::optional<py::dict> class_indexing) {
-          bool recursive = true;
-          auto image_folder = std::make_shared<ImageFolderNode>(
-            dataset_dir, decode, sampler, recursive, toStringSet(extensions), toStringMap(class_indexing), nullptr);
-          THROW_IF_ERROR(image_folder->ValidateParams());
-          return image_folder;
-        },
-        py::arg("dataset_dir"), py::arg("decode") = false, py::arg("sampler") = py::none(),
-        py::arg("extensions") = py::none(), py::arg("class_indexing") = py::none())
-      .def_static(
         "Manifest",
         [](std::string dataset_file, std::string usage, std::shared_ptr<SamplerObj> sampler,
            std::optional<py::dict> class_indexing, bool decode) {
@@ -277,10 +265,18 @@ PYBIND_REGISTER(
         py::arg("class_indexing") = py::none(), py::arg("decode") = false, py::arg("sampler") = py::none());
   }));
 
-
 PYBIND_REGISTER(ImageFolderNode, 2, ([](const py::module *m) {
                   (void)py::class_<ImageFolderNode, DatasetNode, std::shared_ptr<ImageFolderNode>>(
-                    *m, "ImageFolderNode", "to create an ImageFolderNode");
+                    *m, "ImageFolderNode", "to create an ImageFolderNode")
+                    .def(py::init([](std::string dataset_dir, bool decode, std::shared_ptr<SamplerObj> sampler,
+                                     std::optional<py::list> extensions, std::optional<py::dict> class_indexing) {
+                      bool recursive = true;
+                      auto node = std::make_shared<ImageFolderNode>(dataset_dir, decode, sampler, recursive,
+                                                                    toStringSet(extensions),
+                                                                    toStringMap(class_indexing), nullptr);
+                      THROW_IF_ERROR(node->ValidateParams());
+                      return node;
+                    }));
                 }));
 
 PYBIND_REGISTER(ManifestNode, 2, ([](const py::module *m) {
