@@ -42,6 +42,7 @@
 #include "tools/optimizer/graph/unused_transpose_node_remove_pass.h"
 #include "tools/optimizer/graph/infershape_pass.h"
 #include "tools/optimizer/graph/slice_prepose_pass.h"
+#include "tools/optimizer/graph/msprimitivec_to_liteprimitivec_pass.h"
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
@@ -140,6 +141,7 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
   }
   const_fold_pm->AddPass(std::make_shared<opt::UpdateConv2DParamPass>());
   fusion_pm->AddPass(std::make_shared<opt::ConvConvFusion>());
+  convert_pm->AddPass(std::make_shared<opt::MsprimitivecToLiteprimitivecPass>());
   convert_pm->AddPass(std::make_shared<opt::ClipConvertActivationPass>());
   if (config->fmk == lite::converter::FmkType_TFLITE) {
     convert_pm->AddPass(std::make_shared<opt::GroupDepthwiseOpConvertPass>());

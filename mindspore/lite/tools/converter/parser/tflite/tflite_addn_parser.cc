@@ -18,8 +18,8 @@
 #include "tools/converter/parser/tflite/tflite_addn_parser.h"
 #include <vector>
 #include <memory>
-#include <map>
 #include "src/ops/addn.h"
+#include "c_ops/addn.h"
 
 namespace mindspore::lite {
 lite::PrimitiveC *TfliteAddNParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
@@ -33,6 +33,11 @@ lite::PrimitiveC *TfliteAddNParser::ParseLitePrimitive(const std::unique_ptr<tfl
   primitive->value.type = schema::PrimitiveType_AddN;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+mindspore::PrimitiveC *TfliteAddNParser::ParseMsPrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new mindspore::AddN();
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteAddNParser(tflite::BuiltinOperator_ADD_N, new TfliteAddNParser());

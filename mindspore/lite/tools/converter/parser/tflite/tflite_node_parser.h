@@ -23,6 +23,7 @@
 #include <memory>
 #include <utility>
 #include "src/ops/primitive_c.h"
+#include "c_ops/primitive_c.h"
 #include "src/common/log_adapter.h"
 #include "schema/inner/model_generated.h"
 #include "schema/schema_generated.h"
@@ -40,6 +41,11 @@ class TfliteNodeParser {
 
   virtual lite::PrimitiveC *ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
+    return nullptr;
+  }
+
+  virtual mindspore::PrimitiveC *ParseMsPrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
     return nullptr;
   }
 

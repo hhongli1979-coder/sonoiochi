@@ -30,6 +30,9 @@ class TfliteDepthwiseConv2DParser : public TfliteNodeParser {
 
   lite::PrimitiveC *ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                        const std::unique_ptr<tflite::ModelT> &tflite_model) override;
+
+  mindspore::PrimitiveC *ParseMsPrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) override;
 };
 }  // namespace mindspore::lite
 

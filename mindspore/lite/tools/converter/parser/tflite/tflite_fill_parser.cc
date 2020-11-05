@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_fill_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/fill.h"
 
 namespace mindspore {
 namespace lite {
@@ -45,6 +46,10 @@ PrimitiveC *TfliteFillParser::ParseLitePrimitive(const std::unique_ptr<tflite::O
   primitive->value.type = schema::PrimitiveType_Fill;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+mindspore::PrimitiveC *TfliteFillParser::ParseMsPrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  return new Fill();
 }
 
 TfliteNodeRegister g_tfliteFillParser(tflite::BuiltinOperator_FILL, new TfliteFillParser());

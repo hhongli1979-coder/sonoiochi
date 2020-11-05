@@ -41,6 +41,11 @@ class CaffeNodeParser {
     return nullptr;
   }
 
+  virtual mindspore::PrimitiveC *ParseMsPrimitive(const caffe::LayerParameter &proto,
+                                                  const caffe::LayerParameter &weight) {
+    return nullptr;
+  }
+
  protected:
   const std::string name;
 };

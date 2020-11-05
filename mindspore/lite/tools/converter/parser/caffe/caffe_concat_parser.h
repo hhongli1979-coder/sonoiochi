@@ -28,6 +28,9 @@ class CaffeConcatParser : public CaffeNodeParser {
   ~CaffeConcatParser() override = default;
 
   PrimitiveC *ParseLitePrimitive(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
+
+  mindspore::PrimitiveC *ParseMsPrimitive(const caffe::LayerParameter &proto,
+                                          const caffe::LayerParameter &weight) override;
 };
 }  // namespace mindspore::lite
 

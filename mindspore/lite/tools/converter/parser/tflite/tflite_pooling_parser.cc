@@ -18,6 +18,7 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include "c_ops/avg_pool.h"
 
 namespace mindspore::lite {
 lite::PrimitiveC *TflitePoolingParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
@@ -70,6 +71,41 @@ lite::PrimitiveC *TflitePoolingParser::ParseLitePrimitive(const std::unique_ptr<
   primitive->value.type = schema::PrimitiveType_Pooling;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TflitePoolingParser::ParseMsPrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                             const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto tflite_op_type = (tflite_model->operator_codes[tflite_op->opcode_index])->builtin_code;
+  if (tflite_op_type != tflite::BuiltinOperator_AVERAGE_POOL_2D) {
+    return nullptr;
+  }
+
+  const auto &tflite_attr = tflite_op->builtin_options.AsPool2DOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op: conv attr failed";
+    return nullptr;
+  }
+
+  auto primitive_c = new AvgPool();
+  primitive_c->set_strides({tflite_attr->stride_h, tflite_attr->stride_w});
+  primitive_c->set_padding(GetPadModeStr(tflite_attr->padding));
+  primitive_c->set_kernel_size({tflite_attr->filter_height, tflite_attr->filter_width});
+  primitive_c->set_format(NHWC);
+
+  auto dataIndex = tflite_op->inputs[0];
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  const auto &dataTensor = tflite_subgraph->tensors[dataIndex];
+  std::vector<int64_t> params;
+  int status = getPaddingParam(dataTensor, GetPadMode(tflite_attr->padding), tflite_attr->stride_h,
+                               tflite_attr->stride_w, tflite_attr->filter_height, tflite_attr->filter_width, &params);
+  if (status != RET_OK && status != RET_NO_CHANGE) {
+    MS_LOG(ERROR) << "get padding params failed";
+    return nullptr;
+  } else if (status == RET_OK) {
+    primitive_c->set_pad(params);
+  }
+  primitive_c->set_round_mode(0);
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteMeanPoolingParser(tflite::BuiltinOperator_AVERAGE_POOL_2D, new TflitePoolingParser());

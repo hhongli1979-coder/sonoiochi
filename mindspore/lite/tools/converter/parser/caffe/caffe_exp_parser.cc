@@ -17,6 +17,7 @@
 #include "tools/converter/parser/caffe/caffe_exp_parser.h"
 #include <memory>
 #include <vector>
+#include "c_ops/exp.h"
 
 namespace mindspore {
 namespace lite {
@@ -48,6 +49,10 @@ PrimitiveC *CaffeExpParser::ParseLitePrimitive(const caffe::LayerParameter &prot
   primitive->value.type = schema::PrimitiveType_Exp;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+mindspore::PrimitiveC *CaffeExpParser::ParseMsPrimitive(const caffe::LayerParameter &proto,
+                                                        const caffe::LayerParameter &weight) {
+  return new Exp();
 }
 
 CaffeNodeRegistrar g_caffeExpParser("Exp", new CaffeExpParser());

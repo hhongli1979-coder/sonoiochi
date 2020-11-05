@@ -21,6 +21,7 @@
 #include "src/ops/activation.h"
 #include "src/ops/primitive_c.h"
 #include "tools/converter/parser/tflite/tflite_util.h"
+#include "c_ops/relu6.h"
 
 namespace mindspore::lite {
 lite::PrimitiveC *TfliteActivationParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
@@ -50,6 +51,14 @@ lite::PrimitiveC *TfliteActivationParser::ParseLitePrimitive(const std::unique_p
   primitive->value.type = schema::PrimitiveType_Activation;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+mindspore::PrimitiveC *TfliteActivationParser::ParseMsPrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto tflite_op_type = (tflite_model->operator_codes[tflite_op->opcode_index])->builtin_code;
+  if (tflite_op_type == tflite::BuiltinOperator_RELU6) {
+    return new Relu6();
+  }
+  return nullptr;
 }
 
 TfliteNodeRegister g_TfliteReluParser(tflite::BuiltinOperator_RELU, new TfliteActivationParser());

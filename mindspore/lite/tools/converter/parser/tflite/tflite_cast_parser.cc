@@ -45,6 +45,10 @@ PrimitiveC *TfliteCastParser::ParseLitePrimitive(const std::unique_ptr<tflite::O
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
 }
+mindspore::PrimitiveC *TfliteCastParser::ParseMsPrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  return TfliteNodeParser::ParseMsPrimitive(tflite_op, tflite_model);
+}
 
 TfliteNodeRegister g_tfliteCastParser(tflite::BuiltinOperator_CAST, new TfliteCastParser());
 }  // namespace mindspore::lite
