@@ -33,7 +33,7 @@ import copy
 import numpy as np
 import mindspore._c_dataengine as cde
 from mindspore._c_dataengine import DataType, TFReaderOp, ImageFolderOp, CifarOp, MnistOp, ManifestOp, \
-    MindRecordOp, TextFileOp, ClueOp, CsvOp, VOCOp, CocoOp, CBatchInfo 
+    MindRecordOp, TextFileOp, ClueOp, CsvOp, VOCOp, CocoOp, CBatchInfo
 from mindspore._c_expression import typing
 import mindspore._c_dataengine as cde
 import mindspore.c_dataset as c_dataset
@@ -3773,7 +3773,8 @@ class TFRecordDataset(SourceDataset):
                 shuffle_flag = 1
 
         self.cpp_dataset = cde.Dataset.TFRecord(dataset_files, schema_obj, columns_list, num_samples, shuffle_flag,
-                                            num_shards, shard_id, shard_equal_rows).SetNumWorkers(num_parallel_workers)
+                                                num_shards, shard_id, shard_equal_rows).SetNumWorkers(
+            num_parallel_workers)
 
     def get_args(self):
         args = super().get_args()
@@ -4342,14 +4343,18 @@ class RandomDataset(SourceDataset):
     @check_random_dataset
     def __init__(self, total_rows=None, schema=None, columns_list=None, num_samples=None, num_parallel_workers=None,
                  cache=None, shuffle=None, num_shards=None, shard_id=None):
-        super().__init__(num_parallel_workers)
+        super().__init__()
         schema_obj = None
-        if (schema is not None) and (not isinstance(schema, Schema)):
-            schema_obj = Schema(schema)  # read the schema file and convert to schema object to validate it
-        self.schema = schema
-        self.columns_list = columns_list
+        if isinstance(schema, Schema):
+            schema_obj = schema.cpp_schema
+        elif (schema is not None):
+            schema_obj = Schema(schema).cpp_schema  # read the schema file and convert to schema object to validate it
+        self.schema = schema_obj
+        self.columns_list = columns_list if columns_list is not None else []
         sampler = None
         self.sampler = _select_sampler(num_samples, sampler, shuffle, num_shards, shard_id, non_mappable=True)
+        if self.sampler is not None:
+            self.sampler = self.sampler.get_internal_sampler()
         self.num_samples = num_samples
         self.cache = cache
         if schema_obj is not None and total_rows is None:
@@ -4358,16 +4363,16 @@ class RandomDataset(SourceDataset):
             self.total_rows = 0
         else:
             self.total_rows = total_rows
-        self.num_shards = num_shards
-        self.shard_id = shard_id
-        self.shuffle_level = shuffle
+
+        self.num_shards = num_shards if num_shards is not None else 1
+        self.shard_id = shard_id if shard_id is not None else 1
+        self.shuffle_level = shuffle if shuffle is not None else False
 
         if self.sampler is not None:
             self.sampler = self.sampler.get_internal_sampler()
         self.num_samples = num_samples
-        if self.columns_list is None:
-            self.columns_list = []
-        self.cpp_dataset = cde.RandomNode(self.total_rows, schema_obj, self.columns_list, self.sampler).SetNumWorkers(num_parallel_workers)
+        self.cpp_dataset = cde.RandomNode(self.total_rows, schema_obj, self.columns_list, self.sampler).SetNumWorkers(
+            num_parallel_workers)
 
     def get_args(self):
         args = super().get_args()
@@ -4731,7 +4736,8 @@ class VOCDataset(MappableDataset):
         self.cache = cache
         if sampler is not None:
             sampler = sampler.get_internal_sampler()
-        self.cpp_dataset = cde.Dataset.VOC(dataset_dir, task, usage, class_indexing, decode, sampler).SetNumWorkers(num_parallel_workers)
+        self.cpp_dataset = cde.Dataset.VOC(dataset_dir, task, usage, class_indexing, decode, sampler).SetNumWorkers(
+            num_parallel_workers)
 
     def get_args(self):
         args = super().get_args()
@@ -4943,9 +4949,10 @@ class CocoDataset(MappableDataset):
         self.cache = cache
         if sampler is not None:
             sampler = sampler.get_internal_sampler()
-        self.cpp_dataset = cde.Dataset.Coco(dataset_dir, annotation_file, task, decode, sampler).SetNumWorkers(num_parallel_workers)
+        self.cpp_dataset = cde.Dataset.Coco(dataset_dir, annotation_file, task, decode, sampler).SetNumWorkers(
+            num_parallel_workers)
         self.task = task
-        self.dataset_dir =  dataset_dir
+        self.dataset_dir = dataset_dir
         self.annotation_file = annotation_file
 
     def get_args(self):
@@ -5484,38 +5491,45 @@ class CSVDataset(SourceDataset):
     @check_csvdataset
     def __init__(self, dataset_files, field_delim=',', column_defaults=None, column_names=None, num_samples=None,
                  num_parallel_workers=None, shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, cache=None):
-        super().__init__(num_parallel_workers)
+        super().__init__()
         self.dataset_files = self._find_files(dataset_files)
         self.dataset_files.sort()
-        self.field_delim = field_delim
-        self.column_defaults = column_defaults
-        self.column_names = column_names
+        self.field_delim = field_delim if field_delim is not None else ''
+        self.column_defaults = column_defaults if column_defaults is not None else []
+        self.column_names = column_names if column_names is not None else []
         self.num_samples = num_samples
 
         if not isinstance(shuffle, (bool, Shuffle)):
             raise TypeError("shuffle must be of type boolean or enum 'Shuffle'.")
+        self.shuffle_flag = 2
         if not isinstance(shuffle, Shuffle):
             if shuffle:
-                self.shuffle_level = Shuffle.GLOBAL
+                self.shuffle_flag = 2
                 self.shuffle_files = True
             else:
-                self.shuffle_level = None
+                self.shuffle_flag = 0
                 self.shuffle_files = False
         else:
-            self.shuffle_level = shuffle
+            if (shuffle == Shuffle.GLOBAL):
+                self.shuffle_flag = 2
+            elif (shuffle == Shuffle.FILES):
+                self.shuffle_flag = 1
             self.shuffle_files = True
-
-        self.num_shards = num_shards
-        self.shard_id = shard_id
 
         self.cache = cache
         # The CSV dataset does not directly support a sampler.  It has provided sampling arguments
         # (shuffle, num_samples, num_shards, shard_id) and it DOES support sampling if somewhere above it in
         # the pipeline contains a cache.  If there is no cache above it, then this sampler is not used.
-        sampler_shuffle = self.shuffle_files
         sampler = None
-        self.sampler = _select_sampler(self.num_samples, sampler, sampler_shuffle, num_shards, shard_id,
+        self.sampler = _select_sampler(num_samples, sampler, self.shuffle_files, num_shards, shard_id,
                                        non_mappable=True)
+        self.num_shards = num_shards if num_shards is not None else 1
+        self.shard_id = shard_id if shard_id is not None else 0
+        self.num_samples = num_samples if num_samples is not None else 0
+        self.cpp_dataset = cde.CSVNode(self.dataset_files, self.field_delim, self.column_defaults, self.column_names,
+                                       self.num_samples,
+                                       self.shuffle_flag, self.num_shards, self.shard_id).SetNumWorkers(
+            num_parallel_workers)
 
     def get_args(self):
         args = super().get_args()

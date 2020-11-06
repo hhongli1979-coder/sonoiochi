@@ -6,6 +6,7 @@
 #include "minddata/dataset/include/transforms.h"
 #include "minddata/dataset/api/python/pybind_register.h"
 #include "minddata/dataset/kernels/py_func_op.h"
+#include "minddata/dataset/engine/ir/datasetops/source/csv_node.h"
 
 namespace py = pybind11;
 
@@ -32,5 +33,7 @@ std::vector<std::shared_ptr<DatasetNode>> toDatasetNode(std::shared_ptr<DatasetN
 std::shared_ptr<SamplerObj> toSamplerObj(std::shared_ptr<SamplerRT> sampler);
 
 ShuffleMode toShuffleMode(const int32_t shuffle);
+
+std::vector<std::shared_ptr<CsvBase>> toCSVBase(py::list csv_bases);
 }  // namespace dataset
 }  // namespace mindspore

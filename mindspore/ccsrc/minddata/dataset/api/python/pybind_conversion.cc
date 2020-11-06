@@ -55,7 +55,8 @@ std::vector<std::shared_ptr<TensorOperation>> toTensorOperations(std::optional<p
       } else if (py::isinstance<py::function>(op)) {
         tensor_op = std::make_shared<PyFuncOp>(op.cast<py::function>());
       } else {
-        THROW_IF_ERROR([]() {RETURN_STATUS_UNEXPECTED("Error: tensor_op is not recognised (not TensorOp and not pyfunc).");}());
+        THROW_IF_ERROR(
+          []() { RETURN_STATUS_UNEXPECTED("Error: tensor_op is not recognised (not TensorOp and not pyfunc)."); }());
       }
       vector.push_back(std::make_shared<transforms::PreBuiltOperation>(tensor_op));
     }
@@ -71,9 +72,9 @@ std::vector<std::shared_ptr<DatasetNode>> toDatasetNode(std::shared_ptr<DatasetN
       if (py::isinstance<DatasetNode>(ds)) {
         vector.push_back(ds.cast<std::shared_ptr<DatasetNode>>());
       } else {
-        THROW_IF_ERROR([]() {RETURN_STATUS_UNEXPECTED("Error: datasets is not recognised (not a DatasetNode instance).");}());
+        THROW_IF_ERROR(
+          []() { RETURN_STATUS_UNEXPECTED("Error: datasets is not recognised (not a DatasetNode instance)."); }());
       }
-
     }
   }
   return vector;
@@ -82,25 +83,42 @@ std::vector<std::shared_ptr<DatasetNode>> toDatasetNode(std::shared_ptr<DatasetN
 std::shared_ptr<SamplerObj> toSamplerObj(std::shared_ptr<SamplerRT> sampler) {
   if (sampler) {
     std::shared_ptr<SamplerObj> sampler_obj = std::make_shared<PreBuiltSamplerObj>(sampler);
-    return sampler_obj; 
+    return sampler_obj;
   } else {
     THROW_IF_ERROR([]() { RETURN_STATUS_UNEXPECTED("Error: sampler input is not SamplerRT."); }());
   }
   return nullptr;
 }
 
-ShuffleMode toShuffleMode(const int32_t shuffle){
+ShuffleMode toShuffleMode(const int32_t shuffle) {
   ShuffleMode s;
-  if (shuffle == 0){
+  if (shuffle == 0) {
     s = ShuffleMode::kFalse;
-  }
-  else if (shuffle == 1){
+  } else if (shuffle == 1) {
     s = ShuffleMode::kFiles;
-  }
-  else if (shuffle == 2){
+  } else if (shuffle == 2) {
     s = ShuffleMode::kGlobal;
   }
   return s;
 }
+
+std::vector<std::shared_ptr<CsvBase>> toCSVBase(py::list csv_bases) {
+  std::vector<std::shared_ptr<CsvBase>> vector;
+  if (csv_bases) {
+    for (auto base : *csv_bases) {
+      if (py::isinstance<py::int_>(base)) {
+        vector.push_back(std::make_shared<CsvRecord<int>>(CsvType::INT, toInt(base)));
+      } else if (py::isinstance<py::float_>(base)) {
+        vector.push_back(std::make_shared<CsvRecord<float>>(CsvType::FLOAT, toFloat(base)));
+      } else if (py::isinstance<py::str>(base)) {
+        vector.push_back(std::make_shared<CsvRecord<std::string>>(CsvType::STRING, toString(base)));
+      } else {
+        THROW_IF_ERROR([]() { RETURN_STATUS_UNEXPECTED("Error: each default value must be int, float, or string"); }());
+      }
+    }
+  }
+  return vector;
+}
+
 }  // namespace dataset
 }  // namespace mindspore

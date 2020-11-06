@@ -914,7 +914,7 @@ class Cifar10Dataset(SourceDataset):
 
     @check_mnist_cifar_dataset
     def __init__(self, dataset_dir, usage="all", num_samples=None, num_parallel_workers=None,
-                 shuffle=None, sampler=None, num_shards=None, shard_id=None):
+                 shuffle=None, sampler=None, num_shards=None, shard_id=None, cache=None):
         super().__init__()
         sampler = select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         if sampler is not None:
@@ -1010,7 +1010,7 @@ class Cifar100Dataset(SourceDataset):
 
     @check_mnist_cifar_dataset
     def __init__(self, dataset_dir, usage="all", num_samples=None, num_parallel_workers=None,
-                 shuffle=None, sampler=None, num_shards=None, shard_id=None):
+                 shuffle=None, sampler=None, num_shards=None, shard_id=None, cache=None):
         super().__init__()
         sampler = select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         if sampler is not None:
@@ -1107,6 +1107,87 @@ class CLUEDataset(SourceDataset):
             shard_id = 0
         self.cpp_dataset = cde.CLUENode(dataset_files, task, usage, num_samples, shuffle_flag, num_shards,
                                         shard_id).SetNumWorkers(num_parallel_workers)
+
+
+class CSVDataset(SourceDataset):
+    """
+    A source dataset that reads and parses comma-separated values (CSV) datasets.
+
+    Args:
+        dataset_files (Union[str, list[str]]): String or list of files to be read or glob strings to search
+            for a pattern of files. The list will be sorted in a lexicographical order.
+        field_delim (str, optional): A string that indicates the char delimiter to separate fields (default=',').
+        column_defaults (list, optional): List of default values for the CSV field (default=None). Each item
+            in the list is either a valid type (float, int, or string). If this is not provided, treats all
+            columns as string type.
+        column_names (list[str], optional): List of column names of the dataset (default=None). If this
+            is not provided, infers the column_names from the first row of CSV file.
+        num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, number set in the config).
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
+            If shuffle is False, no shuffling will be performed;
+            If shuffle is True, the behavior is the same as setting shuffle to be Shuffle.GLOBAL
+            Otherwise, there are two levels of shuffling:
+
+            - Shuffle.GLOBAL: Shuffle both the files and samples.
+
+            - Shuffle.FILES: Shuffle files only.
+
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+            The cache feature is under development and is not recommended.
+
+
+    Examples:
+        >>> import mindspore.dataset as ds
+        >>>
+        >>> dataset_files = ["/path/to/1", "/path/to/2"] # contains 1 or multiple text files
+        >>> dataset = ds.CSVDataset(dataset_files=dataset_files, column_names=['col1', 'col2', 'col3', 'col4'])
+    """
+
+    @check_csvdataset
+    def __init__(self, dataset_files, field_delim=',', column_defaults=None, column_names=None, num_samples=None,
+                 num_parallel_workers=None, shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, cache=None):
+        super().__init__()
+        self.dataset_files = self._find_files(dataset_files)
+        self.dataset_files.sort()
+        self.field_delim = field_delim if field_delim is not None else ''
+        self.column_defaults = column_defaults if column_defaults is not None else []
+        self.column_names = column_names if column_names is not None else []
+        self.num_samples = num_samples if num_samples is not None else 0
+
+        if not isinstance(shuffle, (bool, Shuffle)):
+            raise TypeError("shuffle must be of type boolean or enum 'Shuffle'.")
+        self.shuffle_flag = 2
+        if not isinstance(shuffle, Shuffle):
+            if shuffle:
+                self.shuffle_flag = 2
+                self.shuffle_files = True
+            else:
+                self.shuffle_flag = 0
+                self.shuffle_files = False
+        else:
+            if (shuffle == Shuffle.GLOBAL):
+                self.shuffle_flag = 2
+            elif (shuffle == Shuffle.FILES):
+                self.shuffle_flag = 1
+            self.shuffle_files = True
+
+        self.num_shards = num_shards if num_shards is not None else 1
+        self.shard_id = shard_id  if shard_id is not None else 0
+
+        self.cache = cache
+        # The CSV dataset does not directly support a sampler.  It has provided sampling arguments
+        # (shuffle, num_samples, num_shards, shard_id) and it DOES support sampling if somewhere above it in
+        # the pipeline contains a cache.  If there is no cache above it, then this sampler is not used.
+        sampler = None
+        self.sampler = select_sampler(self.num_samples, sampler, self.shuffle_files, num_shards, shard_id)
+        self.cpp_dataset = cde.CSVNode(self.dataset_files, self.field_delim, self.column_defaults, self.column_names, self.num_samples,
+                                       self.shuffle_flag, self.num_shards, self.shard_id).SetNumWorkers(num_parallel_workers)
 
 
 class RandomDataset(SourceDataset):

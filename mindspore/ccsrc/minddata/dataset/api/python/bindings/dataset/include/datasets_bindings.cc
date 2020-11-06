@@ -243,6 +243,19 @@ PYBIND_REGISTER(CocoNode, 2, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(CSVNode, 2, ([](const py::module *m) {
+                  (void)py::class_<CSVNode, DatasetNode, std::shared_ptr<CSVNode>>(*m, "CSVNode", "to create a CSVNode")
+                    .def(py::init([](std::vector<std::string> csv_files, char field_delim, py::list column_defaults,
+                                     std::vector<std::string> column_names, int64_t num_samples, int32_t shuffle,
+                                     int32_t num_shards, int32_t shard_id) {
+                      auto csv =
+                        std::make_shared<CSVNode>(csv_files, field_delim, toCSVBase(column_defaults), column_names,
+                                                  num_samples, toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(csv->ValidateParams());
+                      return csv;
+                    }));
+                }));
+
 PYBIND_REGISTER(GeneratorNode, 2, ([](const py::module *m) {
                   (void)py::class_<GeneratorNode, DatasetNode, std::shared_ptr<GeneratorNode>>(
                     *m, "GeneratorNode", "to create a GeneratorNode")

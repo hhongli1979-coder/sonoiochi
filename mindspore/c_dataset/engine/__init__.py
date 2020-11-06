@@ -27,6 +27,7 @@ from .iterators import *
 from .samplers import *
 
 __all__ = ["zip", "ImageFolderDataset", "ManifestDataset", "MnistDataset", "CelebADataset", "Cifar10Dataset",
-           "Cifar100Dataset", "CLUEDataset", "RandomDataset", "TFRecordDataset", "CocoDataset", "VOCDataset", "DictIterator",
+           "Cifar100Dataset", "CLUEDataset", "RandomDataset", "TFRecordDataset", "CocoDataset", "CSVDataset",
+           "VOCDataset", "DictIterator",
            "DistributedSampler", "PKSampler", "RandomSampler", "SequentialSampler", "SubsetRandomSampler",
            "WeightedRandomSampler"]
