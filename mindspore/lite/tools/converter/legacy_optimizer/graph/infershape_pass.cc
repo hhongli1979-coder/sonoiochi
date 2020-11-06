@@ -130,13 +130,6 @@ STATUS InferShapePass::Run(MetaGraphT *graph) {
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape shouldn't be done before runtime, name: " << node->name
                    << ", type: " << schema::EnumNamePrimitiveType(node->primitive->value.type) << "flag set to false.";
-      for (auto input_tensor : input_tensors) {
-        delete input_tensor;
-      }
-      for (auto output_tensor : output_tensors) {
-        delete output_tensor;
-      }
-      return RET_INFER_INVALID;
     } else if (ret != RET_OK) {
       MS_LOG(WARNING) << "InferShape failed, name: " << node->name
                       << ", type: " << schema::EnumNamePrimitiveType(node->primitive->value.type);
@@ -148,11 +141,16 @@ STATUS InferShapePass::Run(MetaGraphT *graph) {
     for (size_t i = 0; i < output_tensors.size(); i++) {
       auto output_dims = output_tensors[i]->shape();
       auto &output_tensor = graph->allTensors.at(node->outputIndex[i]);
-      output_tensor->dims.swap(output_dims);
       output_tensor->format = output_tensors[i]->GetFormat();
       output_tensor->dataType = output_tensors[i]->data_type();
+      if (ret == RET_OK) {
+        output_tensor->dims.swap(output_dims);
+      }
     }
     FreeTensors(input_tensors, output_tensors);
+    if (ret != RET_OK) {
+      return ret;
+    }
   }
   return RET_OK;
 }
