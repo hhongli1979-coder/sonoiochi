@@ -16,6 +16,6 @@ cp -r config ./eval
 cd ./eval || exit
 echo "start eval for device $DEVICE_ID"
 env > env.log
-python eval.py --config /home/workspace/gnmt_v2/config/config_test.json --vocab /data0/zjcarthur/wmt16_de_en/vocab.bpe.32000 --bpe_codes /data0/zjcarthur/wmt16_de_en/bpe.32000 --test_tgt /data0/zjcarthur/wmt16_de_en/newstest2014.de >log_infer.log 2>&1 &
+python eval.py --config /home/workspace/gnmt_v2/config/config_test.json --vocab /home/workspace/wmt16_de_en/vocab.bpe.32000 --bpe_codes /home/workspace/wmt16_de_en/bpe.32000 --test_tgt /home/workspace/wmt16_de_en/newstest2014.de >log_infer.log 2>&1 &
 
 cd ..

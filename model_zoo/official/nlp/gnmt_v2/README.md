@@ -140,7 +140,7 @@ You may use this [shell script](https://github.com/NVIDIA/DeepLearningExamples/b
 - Convert the original data to tfrecord for training and evaluation:
 
     ``` bash
-    python create_dataset.py --src_folder /home/workspace/wmt16_de_en --output_folder /home/workspace/new_dataset
+    python create_dataset.py --src_folder /home/workspace/wmt16_de_en --output_folder /home/workspace/dataset_menu
     ```
 
 ## Configuration File

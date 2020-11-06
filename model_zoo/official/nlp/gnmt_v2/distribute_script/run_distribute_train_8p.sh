@@ -2,7 +2,7 @@
 current_exec_path=$(pwd)
 echo ${current_exec_path}
 
-export RANK_TABLE_FILE=/home/workspace/gnmt_v2/distribute_script/rank_table_8p.json
+export RANK_TABLE_FILE=/home/workspace/rank_table_8p.json
 export MINDSPORE_HCCL_CONFIG_PATH=/home/workspace/gnmt_v2/distribute_script/rank_table_8p.json
 
 echo $RANK_TABLE_FILE

@@ -20,10 +20,10 @@ from src.dataset.bi_data_loader import BiLingualDataLoader, TextDataLoader
 from src.dataset.tokenizer import Tokenizer
 
 parser = argparse.ArgumentParser(description='Generate dataset file.')
-parser.add_argument("--src_folder", type=str, default="/data0/zjcarthur/wmt16_de_en", required=False,
+parser.add_argument("--src_folder", type=str, default="/home/workspace/wmt16_de_en", required=False,
                     help="Raw corpus folder.")
 
-parser.add_argument("--output_folder", type=str, default="/data0/zjcarthur/dataset_1103_src_none",
+parser.add_argument("--output_folder", type=str, default="/home/workspace/dataset_menu",
                     required=False,
                     help="Dataset output path.")
 
