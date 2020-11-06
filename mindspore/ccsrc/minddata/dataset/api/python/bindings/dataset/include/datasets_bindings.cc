@@ -71,199 +71,119 @@
 namespace mindspore {
 namespace dataset {
 
-PYBIND_REGISTER(
-  BaseDataset, 1, ([](const py::module *m) {
-    (void)py::class_<DatasetNode, std::shared_ptr<DatasetNode>>(*m, "Dataset")
-      .def("SetNumWorkers",
-           [](std::shared_ptr<DatasetNode> self, std::optional<int32_t> num_workers) {
-             return num_workers ? self->SetNumWorkers(*num_workers) : self;
-           })
-      .def(
-        "Batch",
-        [](std::shared_ptr<DatasetNode> self, int32_t batch_size, bool drop_remainder) {
-          auto batch = std::make_shared<BatchNode>(self, batch_size, drop_remainder);
-          THROW_IF_ERROR(batch->ValidateParams());
-          return batch;
-        },
-        py::arg("batch_size"), py::arg("drop_remainder") = false)
-      .def(
-        "Repeat",
-        [](std::shared_ptr<DatasetNode> self, std::optional<int32_t> count) {
-          if (!count) {
-            *count = -1;
-          }
-          auto repeat = std::make_shared<RepeatNode>(self, *count);
-          THROW_IF_ERROR(repeat->ValidateParams());
-          return repeat;
-        },
-        py::arg("count") = py::none())
-      .def(
-        "Rename",
-        [](std::shared_ptr<DatasetNode> self, std::optional<py::list> input_columns,
-           std::optional<py::list> output_columns) {
-          auto rename =
-            std::make_shared<RenameNode>(self, toStringVector(input_columns), toStringVector(output_columns));
-          THROW_IF_ERROR(rename->ValidateParams());
-          return rename;
-        },
-        py::arg("input_columns"), py::arg("output_columns"))
-      .def(
-        "Concat",
-        [](std::shared_ptr<DatasetNode> self, py::list datasets) {
-          auto concat = std::make_shared<ConcatNode>(std::move(toDatasetNode(self, datasets)));
-          THROW_IF_ERROR(concat->ValidateParams());
-          return concat;
-        },
-        py::arg("datasets"))
-      .def(
-        "Zip",
-        [](std::shared_ptr<DatasetNode> self, py::list datasets) {
-          auto zip = std::make_shared<ZipNode>(std::move(toDatasetNode(self, datasets)));
-          THROW_IF_ERROR(zip->ValidateParams());
-          return zip;
-        },
-        py::arg("datasets"))
-      .def(
-        "Map",
-        [](std::shared_ptr<DatasetNode> self, std::optional<py::list> operations, std::optional<py::list> input_columns,
-           std::optional<py::list> output_columns) {
-          std::vector<std::string> project_columns;
-          auto map =
-            std::make_shared<MapNode>(self, std::move(toTensorOperations(operations)), toStringVector(input_columns),
-                                      toStringVector(output_columns), project_columns, nullptr);
-          THROW_IF_ERROR(map->ValidateParams());
-          return map;
-        },
-        py::arg("operations"), py::arg("input_columns"), py::arg("output_columns"))
-
-      .def(
-        "Shuffle",
-        [](std::shared_ptr<DatasetNode> self, int32_t shuffle_size) {
-          bool reset_every_epoch = true;
-          auto shuffle = std::make_shared<ShuffleNode>(self, shuffle_size, reset_every_epoch);
-          THROW_IF_ERROR(shuffle->ValidateParams());
-          return shuffle;
-        },
-        py::arg("shuffle_size"))
-      .def(
-        "Project",
-        [](std::shared_ptr<DatasetNode> self, py::list columns) {
-          auto project = std::make_shared<ProjectNode>(self, toStringVector(columns));
-          THROW_IF_ERROR(project->ValidateParams());
-          return project;
-        },
-        py::arg("columns"))
-      .def(
-        "Skip",
-        [](std::shared_ptr<DatasetNode> self, int32_t count) {
-          auto skip = std::make_shared<SkipNode>(self, count);
-          THROW_IF_ERROR(skip->ValidateParams());
-          return skip;
-        },
-        py::arg("count"))
-      .def(
-        "Take",
-        [](std::shared_ptr<DatasetNode> self, int32_t count) {
-          auto take = std::make_shared<TakeNode>(self, count);
-          THROW_IF_ERROR(take->ValidateParams());
-          return take;
-        },
-        py::arg("count") = -1)
-      .def_static(
-        "Mnist",
-        [](std::string dataset_dir, std::string usage, std::shared_ptr<SamplerObj> sampler) {
-          auto mnist = std::make_shared<MnistNode>(dataset_dir, usage, sampler, nullptr);
-          THROW_IF_ERROR(mnist->ValidateParams());
-          return mnist;
-        },
-        py::arg("dataset_dir"), py::arg("usage") = "all", py::arg("sampler") = py::none())
-      .def_static(
-        "TFRecord",
-        [](py::list dataset_files, std::shared_ptr<SchemaObj> schema, std::optional<py::list> columns_list,
-           std::optional<int64_t> num_samples, int32_t shuffle, std::optional<int32_t> num_shards,
-           std::optional<int32_t> shard_id, bool shard_equal_rows) {
-          if (!num_samples) {
-            *num_samples = 0;
-          }
-          if (!num_shards) {
-            *num_shards = 1;
-          }
-          if (!shard_id) {
-            *shard_id = 0;
-          }
-          auto tfrecord = std::make_shared<TFRecordNode>(
-            toStringVector(dataset_files), schema, toStringVector(columns_list), *num_samples, toShuffleMode(shuffle),
-            *num_shards, *shard_id, shard_equal_rows, nullptr);
-          THROW_IF_ERROR(tfrecord->ValidateParams());
-          return tfrecord;
-        },
-        py::arg("dataset_files"), py::arg("schema") = py::none(), py::arg("columns_list") = py::none(),
-        py::arg("num_samples") = py::none(), py::arg("shuffle") = 2, py::arg("num_shards") = py::none(),
-        py::arg("shard_id") = py::none(), py::arg("shard_equal_rows") = false)
-      .def_static(
-        "Coco",
-        [](std::string dataset_dir, std::string annotation_file, std::string task, bool decode,
-           std::shared_ptr<SamplerObj> sampler) {
-          auto coco = std::make_shared<CocoNode>(dataset_dir, annotation_file, task, decode, sampler, nullptr);
-          THROW_IF_ERROR(coco->ValidateParams());
-          return coco;
-        },
-        py::arg("dataset_dir"), py::arg("annotation_file"), py::arg("task") = "Detection", py::arg("decode") = false,
-        py::arg("sampler") = py::none())
-      .def_static(
-        "VOC",
-        [](std::string dataset_dir, std::string task, std::string usage, std::optional<py::dict> class_indexing,
-           bool decode, std::shared_ptr<SamplerObj> sampler) {
-          auto voc =
-            std::make_shared<VOCNode>(dataset_dir, task, usage, toStringMap(class_indexing), decode, sampler, nullptr);
-          THROW_IF_ERROR(voc->ValidateParams());
-          return voc;
-        },
-        py::arg("dataset_dir"), py::arg("task") = "Segmentation", py::arg("usage") = "train",
-        py::arg("class_indexing") = py::none(), py::arg("decode") = false, py::arg("sampler") = py::none());
-  }));
-
-PYBIND_REGISTER(ImageFolderNode, 2, ([](const py::module *m) {
-                  (void)py::class_<ImageFolderNode, DatasetNode, std::shared_ptr<ImageFolderNode>>(
-                    *m, "ImageFolderNode", "to create an ImageFolderNode")
-                    .def(py::init([](std::string dataset_dir, bool decode, std::shared_ptr<SamplerObj> sampler,
-                                     std::optional<py::list> extensions, std::optional<py::dict> class_indexing) {
-                      bool recursive = true;
-                      auto node = std::make_shared<ImageFolderNode>(dataset_dir, decode, sampler, recursive,
-                                                                    toStringSet(extensions),
-                                                                    toStringMap(class_indexing), nullptr);
-                      THROW_IF_ERROR(node->ValidateParams());
-                      return node;
-                    }));
+PYBIND_REGISTER(BaseDataset, 1, ([](const py::module *m) {
+                  (void)py::class_<DatasetNode, std::shared_ptr<DatasetNode>>(*m, "Dataset")
+                    .def("SetNumWorkers",
+                         [](std::shared_ptr<DatasetNode> self, std::optional<int32_t> num_workers) {
+                           return num_workers ? self->SetNumWorkers(*num_workers) : self;
+                         })
+                    .def(
+                      "Batch",
+                      [](std::shared_ptr<DatasetNode> self, int32_t batch_size, bool drop_remainder) {
+                        auto batch = std::make_shared<BatchNode>(self, batch_size, drop_remainder);
+                        THROW_IF_ERROR(batch->ValidateParams());
+                        return batch;
+                      },
+                      py::arg("batch_size"), py::arg("drop_remainder") = false)
+                    .def(
+                      "Concat",
+                      [](std::shared_ptr<DatasetNode> self, py::list datasets) {
+                        auto concat = std::make_shared<ConcatNode>(std::move(toDatasetNode(self, datasets)));
+                        THROW_IF_ERROR(concat->ValidateParams());
+                        return concat;
+                      },
+                      py::arg("datasets"))
+                    .def(
+                      "Map",
+                      [](std::shared_ptr<DatasetNode> self, std::optional<py::list> operations,
+                         std::optional<py::list> input_columns, std::optional<py::list> output_columns) {
+                        std::vector<std::string> project_columns;
+                        auto map = std::make_shared<MapNode>(self, std::move(toTensorOperations(operations)),
+                                                             toStringVector(input_columns),
+                                                             toStringVector(output_columns), project_columns, nullptr);
+                        THROW_IF_ERROR(map->ValidateParams());
+                        return map;
+                      },
+                      py::arg("operations"), py::arg("input_columns"), py::arg("output_columns"))
+                    .def(
+                      "Project",
+                      [](std::shared_ptr<DatasetNode> self, py::list columns) {
+                        auto project = std::make_shared<ProjectNode>(self, toStringVector(columns));
+                        THROW_IF_ERROR(project->ValidateParams());
+                        return project;
+                      },
+                      py::arg("columns"))
+                    .def(
+                      "Rename",
+                      [](std::shared_ptr<DatasetNode> self, std::optional<py::list> input_columns,
+                         std::optional<py::list> output_columns) {
+                        auto rename = std::make_shared<RenameNode>(self, toStringVector(input_columns),
+                                                                   toStringVector(output_columns));
+                        THROW_IF_ERROR(rename->ValidateParams());
+                        return rename;
+                      },
+                      py::arg("input_columns"), py::arg("output_columns"))
+                    .def(
+                      "Repeat",
+                      [](std::shared_ptr<DatasetNode> self, std::optional<int32_t> count) {
+                        if (!count) {
+                          *count = -1;
+                        }
+                        auto repeat = std::make_shared<RepeatNode>(self, *count);
+                        THROW_IF_ERROR(repeat->ValidateParams());
+                        return repeat;
+                      },
+                      py::arg("count") = py::none())
+                    .def(
+                      "Shuffle",
+                      [](std::shared_ptr<DatasetNode> self, int32_t shuffle_size) {
+                        bool reset_every_epoch = true;
+                        auto shuffle = std::make_shared<ShuffleNode>(self, shuffle_size, reset_every_epoch);
+                        THROW_IF_ERROR(shuffle->ValidateParams());
+                        return shuffle;
+                      },
+                      py::arg("shuffle_size"))
+                    .def(
+                      "Skip",
+                      [](std::shared_ptr<DatasetNode> self, int32_t count) {
+                        auto skip = std::make_shared<SkipNode>(self, count);
+                        THROW_IF_ERROR(skip->ValidateParams());
+                        return skip;
+                      },
+                      py::arg("count"))
+                    .def(
+                      "Take",
+                      [](std::shared_ptr<DatasetNode> self, int32_t count) {
+                        auto take = std::make_shared<TakeNode>(self, count);
+                        THROW_IF_ERROR(take->ValidateParams());
+                        return take;
+                      },
+                      py::arg("count") = -1)
+                    .def(
+                      "Zip",
+                      [](std::shared_ptr<DatasetNode> self, py::list datasets) {
+                        auto zip = std::make_shared<ZipNode>(std::move(toDatasetNode(self, datasets)));
+                        THROW_IF_ERROR(zip->ValidateParams());
+                        return zip;
+                      },
+                      py::arg("datasets"));
                 }));
 
-PYBIND_REGISTER(ManifestNode, 2, ([](const py::module *m) {
-                  (void)py::class_<ManifestNode, DatasetNode, std::shared_ptr<ManifestNode>>(
-                    *m, "ManifestNode", "to create a ManifestNode")
-                    .def(py::init([](std::string dataset_file, std::string usage, std::shared_ptr<SamplerObj> sampler,
-                                    std::optional<py::dict> class_indexing, bool decode) {
-                      auto manifest =
-                        std::make_shared<ManifestNode>(dataset_file, usage, sampler, toStringMap(class_indexing), decode, nullptr);
-                      THROW_IF_ERROR(manifest->ValidateParams());
-                      return manifest;
-                    }));
-                }));
+// PYBIND FOR LEAF NODES
+// (In alphabetical order)
 
-PYBIND_REGISTER(MnistNode, 2, ([](const py::module *m) {
-                  (void)py::class_<MnistNode, DatasetNode, std::shared_ptr<MnistNode>>(*m, "MnistNode",
-                                                                                       "to create an MnistNode");
-                }));
 PYBIND_REGISTER(CelebANode, 2, ([](const py::module *m) {
                   (void)py::class_<CelebANode, DatasetNode, std::shared_ptr<CelebANode>>(*m, "CelebANode",
                                                                                          "to create a CelebANode")
                     .def(py::init([](std::string dataset_dir, std::string usage, std::shared_ptr<SamplerObj> sampler,
-                                     bool decode, std::optional <py::list> extensions) {
+                                     bool decode, std::optional<py::list> extensions) {
                       auto celebA = std::make_shared<CelebANode>(dataset_dir, usage, sampler, decode,
                                                                  toStringSet(extensions), nullptr);
                       THROW_IF_ERROR(celebA->ValidateParams());
                       return celebA;
                     }));
                 }));
+
 PYBIND_REGISTER(Cifar10Node, 2, ([](const py::module *m) {
                   (void)py::class_<Cifar10Node, DatasetNode, std::shared_ptr<Cifar10Node>>(*m, "Cifar10Node",
                                                                                            "to create a Cifar10Node")
@@ -284,33 +204,6 @@ PYBIND_REGISTER(Cifar100Node, 2, ([](const py::module *m) {
                     }));
                 }));
 
-PYBIND_REGISTER(RandomNode, 2, ([](const py::module *m) {
-                  (void)py::class_<RandomNode, DatasetNode, std::shared_ptr<RandomNode>>(*m, "RandomNode",
-                                                                                         "to create a RandomDataset")
-                    .def(py::init([](int32_t total_rows, std::shared_ptr<SchemaObj> schema,
-                                     std::optional<py::list> columns_list, std::shared_ptr<SamplerObj> sampler) {
-                      auto random_node = std::make_shared<RandomNode>(total_rows, schema, toStringVector(columns_list),
-                                                                      sampler, nullptr);
-                      THROW_IF_ERROR(random_node->ValidateParams());
-                      return random_node;
-                    }));
-                }));
-
-PYBIND_REGISTER(TFRecordNode, 2, ([](const py::module *m) {
-                  (void)py::class_<TFRecordNode, DatasetNode, std::shared_ptr<TFRecordNode>>(
-                    *m, "TFRecordNode", "to create a TFRecordNode");
-                }));
-
-PYBIND_REGISTER(CocoNode, 2, ([](const py::module *m) {
-                  (void)py::class_<CocoNode, DatasetNode, std::shared_ptr<CocoNode>>(*m, "CocoNode",
-                                                                                     "to create a CocoNode");
-                }));
-
-PYBIND_REGISTER(VOCNode, 2, ([](const py::module *m) {
-                  (void)py::class_<VOCNode, DatasetNode, std::shared_ptr<VOCNode>>(*m, "VOCNode",
-                                                                                   "to create a VOCNode");
-                }));
-
 PYBIND_REGISTER(CLUENode, 2, ([](const py::module *m) {
                   (void)py::class_<CLUENode, DatasetNode, std::shared_ptr<CLUENode>>(*m, "CLUENode",
                                                                                      "to create a CLUENode")
@@ -324,24 +217,108 @@ PYBIND_REGISTER(CLUENode, 2, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(CocoNode, 2, ([](const py::module *m) {
+                  (void)py::class_<CocoNode, DatasetNode, std::shared_ptr<CocoNode>>(*m, "CocoNode",
+                                                                                     "to create a CocoNode")
+                    .def(py::init([](std::string dataset_dir, std::string annotation_file, std::string task,
+                                     bool decode, std::shared_ptr<SamplerObj> sampler) {
+                      std::shared_ptr<CocoNode> coco =
+                        std::make_shared<CocoNode>(dataset_dir, annotation_file, task, decode, sampler, nullptr);
+                      THROW_IF_ERROR(coco->ValidateParams());
+                      return coco;
+                    }));
+                }));
+
+PYBIND_REGISTER(ImageFolderNode, 2, ([](const py::module *m) {
+                  (void)py::class_<ImageFolderNode, DatasetNode, std::shared_ptr<ImageFolderNode>>(
+                    *m, "ImageFolderNode", "to create an ImageFolderNode")
+                    .def(py::init([](std::string dataset_dir, bool decode, std::shared_ptr<SamplerObj> sampler,
+                                     std::optional<py::list> extensions, std::optional<py::dict> class_indexing) {
+                      bool recursive = true;
+                      auto node = std::make_shared<ImageFolderNode>(dataset_dir, decode, sampler, recursive,
+                                                                    toStringSet(extensions),
+                                                                    toStringMap(class_indexing), nullptr);
+                      THROW_IF_ERROR(node->ValidateParams());
+                      return node;
+                    }));
+                }));
+
+PYBIND_REGISTER(ManifestNode, 2, ([](const py::module *m) {
+                  (void)py::class_<ManifestNode, DatasetNode, std::shared_ptr<ManifestNode>>(*m, "ManifestNode",
+                                                                                             "to create a ManifestNode")
+                    .def(py::init([](std::string dataset_file, std::string usage, std::shared_ptr<SamplerObj> sampler,
+                                     std::optional<py::dict> class_indexing, bool decode) {
+                      auto manifest = std::make_shared<ManifestNode>(dataset_file, usage, sampler,
+                                                                     toStringMap(class_indexing), decode, nullptr);
+                      THROW_IF_ERROR(manifest->ValidateParams());
+                      return manifest;
+                    }));
+                }));
+
+PYBIND_REGISTER(MnistNode, 2, ([](const py::module *m) {
+                  (void)py::class_<MnistNode, DatasetNode, std::shared_ptr<MnistNode>>(*m, "MnistNode",
+                                                                                       "to create an MnistNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, std::shared_ptr<SamplerObj> sampler) {
+                      auto mnist = std::make_shared<MnistNode>(dataset_dir, usage, sampler, nullptr);
+                      THROW_IF_ERROR(mnist->ValidateParams());
+                      return mnist;
+                    }));
+                }));
+
+PYBIND_REGISTER(RandomNode, 2, ([](const py::module *m) {
+                  (void)py::class_<RandomNode, DatasetNode, std::shared_ptr<RandomNode>>(*m, "RandomNode",
+                                                                                         "to create a RandomDataset")
+                    .def(py::init([](int32_t total_rows, std::shared_ptr<SchemaObj> schema,
+                                     std::optional<py::list> columns_list, std::shared_ptr<SamplerObj> sampler) {
+                      auto random_node = std::make_shared<RandomNode>(total_rows, schema, toStringVector(columns_list),
+                                                                      sampler, nullptr);
+                      THROW_IF_ERROR(random_node->ValidateParams());
+                      return random_node;
+                    }));
+                }));
+
+PYBIND_REGISTER(TFRecordNode, 2, ([](const py::module *m) {
+                  (void)py::class_<TFRecordNode, DatasetNode, std::shared_ptr<TFRecordNode>>(*m, "TFRecordNode",
+                                                                                             "to create a TFRecordNode")
+                    .def(py::init([](py::list dataset_files, std::shared_ptr<SchemaObj> schema,
+                                     std::optional<py::list> columns_list, std::optional<int64_t> num_samples,
+                                     int32_t shuffle, std::optional<int32_t> num_shards,
+                                     std::optional<int32_t> shard_id, bool shard_equal_rows) {
+                      if (!num_samples) {
+                        *num_samples = 0;
+                      }
+                      if (!num_shards) {
+                        *num_shards = 1;
+                      }
+                      if (!shard_id) {
+                        *shard_id = 0;
+                      }
+                      std::shared_ptr<TFRecordNode> tfrecord = std::make_shared<TFRecordNode>(
+                        toStringVector(dataset_files), schema, toStringVector(columns_list), *num_samples,
+                        toShuffleMode(shuffle), *num_shards, *shard_id, shard_equal_rows, nullptr);
+                      THROW_IF_ERROR(tfrecord->ValidateParams());
+                      return tfrecord;
+                    }));
+                }));
+
+PYBIND_REGISTER(VOCNode, 2, ([](const py::module *m) {
+                  (void)py::class_<VOCNode, DatasetNode, std::shared_ptr<VOCNode>>(*m, "VOCNode", "to create a VOCNode")
+                    .def(py::init([](std::string dataset_dir, std::string task, std::string usage,
+                                     std::optional<py::dict> class_indexing, bool decode,
+                                     std::shared_ptr<SamplerObj> sampler) {
+                      std::shared_ptr<VOCNode> voc = std::make_shared<VOCNode>(
+                        dataset_dir, task, usage, toStringMap(class_indexing), decode, sampler, nullptr);
+                      THROW_IF_ERROR(voc->ValidateParams());
+                      return voc;
+                    }));
+                }));
+
+// PYBIND FOR NON-LEAF NODES
+// (In alphabetical order)
+
 PYBIND_REGISTER(BatchNode, 2, ([](const py::module *m) {
                   (void)py::class_<BatchNode, DatasetNode, std::shared_ptr<BatchNode>>(*m, "BatchNode",
                                                                                        "to create a BatchNode");
-                }));
-
-PYBIND_REGISTER(RepeatNode, 2, ([](const py::module *m) {
-                  (void)py::class_<RepeatNode, DatasetNode, std::shared_ptr<RepeatNode>>(*m, "RepeatNode",
-                                                                                         "to create a RepeatNode");
-                }));
-
-PYBIND_REGISTER(RenameNode, 2, ([](const py::module *m) {
-                  (void)py::class_<RenameNode, DatasetNode, std::shared_ptr<RenameNode>>(*m, "RenameNode",
-                                                                                         "to create a RenameNode");
-                }));
-
-PYBIND_REGISTER(MapNode, 2, ([](const py::module *m) {
-                  (void)py::class_<MapNode, DatasetNode, std::shared_ptr<MapNode>>(*m, "MapNode",
-                                                                                   "to create a MapNode");
                 }));
 
 PYBIND_REGISTER(ConcatNode, 2, ([](const py::module *m) {
@@ -349,14 +326,14 @@ PYBIND_REGISTER(ConcatNode, 2, ([](const py::module *m) {
                                                                                          "to create a ConcatNode");
                 }));
 
-PYBIND_REGISTER(ZipNode, 2, ([](const py::module *m) {
-                  (void)py::class_<ZipNode, DatasetNode, std::shared_ptr<ZipNode>>(*m, "ZipNode",
-                                                                                   "to create a ZipNode");
+PYBIND_REGISTER(RepeatNode, 2, ([](const py::module *m) {
+                  (void)py::class_<RepeatNode, DatasetNode, std::shared_ptr<RepeatNode>>(*m, "RepeatNode",
+                                                                                         "to create a RepeatNode");
                 }));
 
-PYBIND_REGISTER(ShuffleNode, 2, ([](const py::module *m) {
-                  (void)py::class_<ShuffleNode, DatasetNode, std::shared_ptr<ShuffleNode>>(*m, "ShuffleNode",
-                                                                                           "to create a ShuffleNode");
+PYBIND_REGISTER(MapNode, 2, ([](const py::module *m) {
+                  (void)py::class_<MapNode, DatasetNode, std::shared_ptr<MapNode>>(*m, "MapNode",
+                                                                                   "to create a MapNode");
                 }));
 
 PYBIND_REGISTER(ProjectNode, 2, ([](const py::module *m) {
@@ -364,9 +341,24 @@ PYBIND_REGISTER(ProjectNode, 2, ([](const py::module *m) {
                                                                                            "to create a ProjectNode");
                 }));
 
+PYBIND_REGISTER(RenameNode, 2, ([](const py::module *m) {
+                  (void)py::class_<RenameNode, DatasetNode, std::shared_ptr<RenameNode>>(*m, "RenameNode",
+                                                                                         "to create a RenameNode");
+                }));
+
+PYBIND_REGISTER(ShuffleNode, 2, ([](const py::module *m) {
+                  (void)py::class_<ShuffleNode, DatasetNode, std::shared_ptr<ShuffleNode>>(*m, "ShuffleNode",
+                                                                                           "to create a ShuffleNode");
+                }));
+
 PYBIND_REGISTER(SkipNode, 2, ([](const py::module *m) {
                   (void)py::class_<SkipNode, DatasetNode, std::shared_ptr<SkipNode>>(*m, "SkipNode",
                                                                                      "to create a SkipNode");
+                }));
+
+PYBIND_REGISTER(ZipNode, 2, ([](const py::module *m) {
+                  (void)py::class_<ZipNode, DatasetNode, std::shared_ptr<ZipNode>>(*m, "ZipNode",
+                                                                                   "to create a ZipNode");
                 }));
 
 // PYBIND_REGISTER(ShuffleMode, 0, ([](const py::module *m) {

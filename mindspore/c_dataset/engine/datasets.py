@@ -739,7 +739,10 @@ class MnistDataset(SourceDataset):
         sampler = select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         if sampler is not None:
             sampler = sampler.get_internal_sampler()
-        self.cpp_dataset = cde.Dataset.Mnist(dataset_dir, usage, sampler).SetNumWorkers(num_parallel_workers)
+        
+        if usage is None:
+            usage = "all"
+        self.cpp_dataset = cde.MnistNode(dataset_dir, usage, sampler).SetNumWorkers(num_parallel_workers)
 
 
 class CelebADataset(SourceDataset):
@@ -1233,7 +1236,7 @@ class TFRecordDataset(SourceDataset):
             elif (shuffle == Shuffle.FILES):
                 shuffle_flag = 1
 
-        self.cpp_dataset = cde.Dataset.TFRecord(dataset_files, schema_obj, columns_list, num_samples, shuffle_flag, 
+        self.cpp_dataset = cde.TFRecordNode(dataset_files, schema_obj, columns_list, num_samples, shuffle_flag, 
                                             num_shards, shard_id, shard_equal_rows).SetNumWorkers(num_parallel_workers)
 
         # The TF record dataset does not directly support a sampler.  It has provided sampling arguments
@@ -1394,7 +1397,11 @@ class CocoDataset(SourceDataset):
         sampler = select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         if sampler is not None:
             sampler = sampler.get_internal_sampler()
-        self.cpp_dataset = cde.Dataset.Coco(dataset_dir, annotation_file, task, decode, sampler).SetNumWorkers(num_parallel_workers)
+        
+        if task is None:
+            task = "Detection"
+
+        self.cpp_dataset = cde.CocoNode(dataset_dir, annotation_file, task, decode, sampler).SetNumWorkers(num_parallel_workers)
         self.task = task
         self.dataset_dir =  dataset_dir
         self.annotation_file = annotation_file
@@ -1538,7 +1545,13 @@ class VOCDataset(SourceDataset):
         sampler = select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         if sampler is not None:
             sampler = sampler.get_internal_sampler()
-        self.cpp_dataset = cde.Dataset.VOC(dataset_dir, task, usage, class_indexing, decode, sampler).SetNumWorkers(num_parallel_workers)
+
+        if usage is None:
+            usage = "train"
+        if task is None:
+            task = "Segmentation"
+
+        self.cpp_dataset = cde.VOCNode(dataset_dir, task, usage, class_indexing, decode, sampler).SetNumWorkers(num_parallel_workers)
     
 
 class BatchDataset(Dataset):
