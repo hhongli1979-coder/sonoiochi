@@ -1,0 +1,14 @@
+{
+    "binFileName":"BiasAdd_5065170745093576974_1",
+    "binFileSuffix":".o",
+    "blockDim":48,
+    "kernelName":"BiasAdd_5065170745093576974_1__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"c7774e3c9d00b6ec3233dbae07168c3135dfce2e1dcd78d0d7ea440b91bd75f4"
+}

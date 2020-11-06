@@ -1,0 +1,13 @@
+{
+    "binFileName":"ReduceSum_5966990185627757718_1",
+    "binFileSuffix":".o",
+    "blockDim":1,
+    "kernelName":"ReduceSum_5966990185627757718_1__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0
+    ],
+    "sha256":"c2fc1a93aeb8a5f2b5aa72570b591666b8038d3a75fbd3819e83d573247ab415"
+}

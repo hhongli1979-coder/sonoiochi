@@ -1,0 +1,16 @@
+{
+    "batchBindOnly":1,
+    "binFileName":"SmoothL1LossGrad_16337943759866591613_6",
+    "binFileSuffix":".o",
+    "blockDim":21,
+    "kernelName":"SmoothL1LossGrad_16337943759866591613_6__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0,
+        0
+    ],
+    "sha256":"8a60f6ea4f3629f6b0f5cfeafc4ab1c540fbd4e8c077d53a2c48544147f4f543"
+}

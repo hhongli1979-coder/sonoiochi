@@ -1,0 +1,13 @@
+{
+    "binFileName":"BiasAddGrad_12425701869874580026_4",
+    "binFileSuffix":".o",
+    "blockDim":2,
+    "kernelName":"BiasAddGrad_12425701869874580026_4__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0
+    ],
+    "sha256":"a4bb630d74d90337bf82d6fc587fb4ff8c7941a2b1b96196278f680ad556c200"
+}

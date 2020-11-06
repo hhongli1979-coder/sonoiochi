@@ -1,0 +1,17 @@
+{
+    "binFileName":"BNTrainingUpdateGrad_2290359869222055317_4",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"BNTrainingUpdateGrad_2290359869222055317_4__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0,
+        0,
+        1,
+        1
+    ],
+    "sha256":"20bfc3aa59506ee569c2c3cd2c5a198ca63c7bfe1bced140a2e601ad3763ab67"
+}

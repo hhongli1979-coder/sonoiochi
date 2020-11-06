@@ -1,0 +1,13 @@
+{
+    "binFileName":"StridedSlice_3606282192204721651_6",
+    "binFileSuffix":".o",
+    "blockDim":1,
+    "kernelName":"StridedSlice_3606282192204721651_6__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0
+    ],
+    "sha256":"5d81266c24013971e5b5dfaae3cb60b722d9f2f146e0aa9bd38de5cc875af280"
+}

@@ -1,0 +1,13 @@
+{
+    "binFileName":"Slice_8865943986978525486_0",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"Slice_8865943986978525486_0__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0
+    ],
+    "sha256":"ae0d89fbc7f3466d9214115e5620ead233a2351ce6c92aa590611340f41f0c21"
+}

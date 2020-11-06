@@ -1,0 +1,14 @@
+{
+    "binFileName":"IOU_8426898070244299798_4",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"IOU_8426898070244299798_4__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"95252b17f4af43aecc30a4ca63c1249ee4f3aa150b11c8e26ab5dc17425c2264"
+}

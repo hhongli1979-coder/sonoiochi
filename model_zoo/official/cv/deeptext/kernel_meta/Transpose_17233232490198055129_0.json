@@ -1,0 +1,13 @@
+{
+    "binFileName":"Transpose_17233232490198055129_0",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"Transpose_17233232490198055129_0__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0
+    ],
+    "sha256":"42c68e489475241f0a8a6c54fa54b8b5271d39be4b7538ff0f824f18ef4946e8"
+}

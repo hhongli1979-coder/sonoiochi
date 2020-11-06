@@ -1,0 +1,14 @@
+{
+    "binFileName":"BNTrainingReduce_15335514776089703311_1",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"BNTrainingReduce_15335514776089703311_1__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"024bd76d096bd8c37698d0660d3b36e86a46464f086d54a0484e87f635870cfe"
+}

@@ -1,0 +1,15 @@
+{
+    "batchBindOnly":1,
+    "binFileName":"Less_8929406185014439586_6",
+    "binFileSuffix":".o",
+    "blockDim":1,
+    "kernelName":"Less_8929406185014439586_6__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"9b6ef504093caad23b4610d1e3cdc438f92532459e9ceab9fea260c251b13c4d"
+}

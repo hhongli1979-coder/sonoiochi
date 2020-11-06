@@ -39,7 +39,7 @@ from src.warmup_cosine_annealing_lr import warmup_cosine_annealing_lr
 from src.warmup_step_lr import lr_steps
 from src.utils.logging import get_logger
 from src.utils.util import get_param_groups
-from src.vgg import vgg16
+from src.vgg16 import VGG16
 
 
 set_seed(1)
@@ -172,7 +172,8 @@ if __name__ == '__main__':
     args.logger.important_info('start create network')
 
     # get network and init
-    network = vgg16(args.num_classes, args)
+    # network = vgg16(args.num_classes, args)
+    network = VGG16(args.num_classes, args)
 
     # pre_trained
     if args.pre_trained:

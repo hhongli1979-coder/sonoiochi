@@ -44,13 +44,13 @@ parser = argparse.ArgumentParser(description="Deeptext training")
 parser.add_argument("--run_distribute", type=ast.literal_eval, default=False, help="Run distribute, default: false.")
 parser.add_argument("--dataset", type=str, default="coco", help="Dataset name, default: coco.")
 parser.add_argument("--pre_trained", type=str, default="", help="Pretrained file path.")
-parser.add_argument("--device_id", type=int, default=5, help="Device id, default: 0.")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, default: 0.")
 parser.add_argument("--device_num", type=int, default=1, help="Use device nums, default: 1.")
 parser.add_argument("--rank_id", type=int, default=0, help="Rank id, default: 0.")
 args_opt = parser.parse_args()
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=args_opt.device_id)
-#context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend", device_id=args_opt.device_id)
+# context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend", device_id=args_opt.device_id)
 
 if __name__ == '__main__':
     if args_opt.run_distribute:
@@ -67,10 +67,10 @@ if __name__ == '__main__':
 
     # It will generate mindrecord file in args_opt.mindrecord_dir,
     # and the file name is FasterRcnn.mindrecord0, 1, ... file_num.
-    #prefix = "ICDAR2013-TRAIN-1.mindrecord"
+    prefix = "ICDAR2013-TRAIN-1.mindrecord"
     #prefix = "ICDAR2013-TRAIN-1-3.mindrecord"
     #prefix = "ICDAR2013-TRAIN-2.mindrecord"
-    prefix = "ICDAR2013-TRAIN-3.mindrecord"
+    # prefix = "ICDAR2013-TRAIN-1.mindrecord"
     #prefix = "ICDAR2013-TRAIN-4-1.mindrecord"
     #prefix = "ICDAR2013-TRAIN-4.mindrecord"
     mindrecord_dir = config.mindrecord_dir
@@ -110,6 +110,15 @@ if __name__ == '__main__':
     load_path = args_opt.pre_trained
     if load_path != "":
         param_dict = load_checkpoint(load_path)
+        kk = list(param_dict.keys())
+        for k in kk:
+            if not 'vgg' in k:
+                del param_dict[k]
+            else:
+                foo = param_dict[k]
+                foo.name = 'vgg16_feature_extractor'+k[3:]
+                param_dict['vgg16_feature_extractor'+k[3:]] = foo
+                del param_dict[k]
         #for item in list(param_dict.keys()):
             #if not item.startswith('backbone'):
             #if not item.startswith('vgg16_feature_extractor'):

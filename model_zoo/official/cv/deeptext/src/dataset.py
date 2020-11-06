@@ -446,6 +446,7 @@ def create_coco_label(is_training):
 
             print(img_basename)
             annos = []
+            print(img)
             if len(img) == 6 and '_' not in img_basename:
                 gt = open(train_txt_dir + '/' + img + '.txt').read().splitlines()
                 for img_each_label in gt:
@@ -454,6 +455,11 @@ def create_coco_label(is_training):
                         spt = img_each_label.split(',')
                     annos.append([spt[0], spt[1], str(int(spt[0]) + int(spt[2])), str(int(spt[1]) +  int(spt[3]))] + [1] + [int(0)])
             else:
+                # try:
+                # gt = open(train_txt_dir + '/gt_img_' + img.split('_')[-1] + '.txt').read().splitlines()
+                # except:
+                #     gt = open(train_txt_dir + '/gt_' + img.split('_')[-1] + '.txt').read().splitlines()
+                # gt = open(train_txt_dir + '/gt_' + img.split('_')[-1] + '.txt').read().splitlines()
                 gt = open(train_txt_dir + '/gt_img_' + img.split('_')[-1] + '.txt').read().splitlines()
                 for img_each_label in gt:
                     spt = img_each_label.replace(',','').split(' ')

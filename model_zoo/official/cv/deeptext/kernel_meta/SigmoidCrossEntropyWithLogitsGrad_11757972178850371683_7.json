@@ -1,0 +1,16 @@
+{
+    "batchBindOnly":1,
+    "binFileName":"SigmoidCrossEntropyWithLogitsGrad_11757972178850371683_7",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"SigmoidCrossEntropyWithLogitsGrad_11757972178850371683_7__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0,
+        0
+    ],
+    "sha256":"8cb64fbd72bcf07e9c7abbc5c2fce17b246ba3beea6655b9ea53420465dd253d"
+}

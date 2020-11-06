@@ -1,0 +1,15 @@
+{
+    "binFileName":"MaxPoolGradWithArgmax_5601847927580499124_0",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"MaxPoolGradWithArgmax_5601847927580499124_0__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0,
+        1
+    ],
+    "sha256":"663509be57b79b303c1ce2764a23fd55a31921dd2ee3dac5dd7f3d58dc44d28e"
+}

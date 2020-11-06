@@ -1,0 +1,13 @@
+{
+    "binFileName":"TransData_12922506287386024706_6",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"TransData_12922506287386024706_6__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0
+    ],
+    "sha256":"792483e0dcf5a92b02e931bd1c6b2d93b9e52150dd0873059acd6984eac8ef1a"
+}

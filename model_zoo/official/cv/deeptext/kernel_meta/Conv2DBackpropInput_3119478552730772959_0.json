@@ -1,0 +1,15 @@
+{
+    "binFileName":"Conv2DBackpropInput_3119478552730772959_0",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "cache_read_mode":0,
+    "kernelName":"Conv2DBackpropInput_3119478552730772959_0__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"0111f3030402ff75fe52e46fc76c5c47fe24178c38aae85688d2aa10a16baac2"
+}

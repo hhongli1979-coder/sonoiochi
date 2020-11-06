@@ -1,0 +1,20 @@
+{
+    "batchBindOnly":1,
+    "binFileName":"FusedMulApplyMomentum_9780502516891483311_4",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"FusedMulApplyMomentum_9780502516891483311_4__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+    ],
+    "sha256":"9a546f8384891700a62b37eef61dd028a42377ccdbcc952155f260b7a70b2061"
+}

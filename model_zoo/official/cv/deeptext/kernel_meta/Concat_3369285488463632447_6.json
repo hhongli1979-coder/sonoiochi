@@ -1,0 +1,15 @@
+{
+    "binFileName":"Concat_3369285488463632447_6",
+    "binFileSuffix":".o",
+    "blockDim":1,
+    "kernelName":"Concat_3369285488463632447_6__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0,
+        0
+    ],
+    "sha256":"45a52c815a639a6b3d7bec61bcbfe95e3a53bae8e076ba8a87b56a7e8fc90f0c"
+}

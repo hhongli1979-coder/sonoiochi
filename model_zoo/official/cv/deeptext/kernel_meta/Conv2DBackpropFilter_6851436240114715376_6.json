@@ -1,0 +1,14 @@
+{
+    "binFileName":"Conv2DBackpropFilter_6851436240114715376_6",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"Conv2DBackpropFilter_6851436240114715376_6__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        1
+    ],
+    "sha256":"cdb862d2fd180f5457eaa4f272f820087e68d5c919c591ba696cd25077798e6b"
+}

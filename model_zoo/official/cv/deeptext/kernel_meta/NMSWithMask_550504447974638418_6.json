@@ -1,0 +1,15 @@
+{
+    "binFileName":"NMSWithMask_550504447974638418_6",
+    "binFileSuffix":".o",
+    "blockDim":1,
+    "kernelName":"NMSWithMask_550504447974638418_6__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0,
+        0
+    ],
+    "sha256":"d573d4eba125e1c4a1ea1add13e08b24e240d8ada6ac56a071326133d46c483a"
+}

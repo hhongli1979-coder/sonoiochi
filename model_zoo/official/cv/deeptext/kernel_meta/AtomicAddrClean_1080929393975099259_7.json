@@ -1,0 +1,13 @@
+{
+    "binFileName":"AtomicAddrClean_1080929393975099259_7",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"AtomicAddrClean_1080929393975099259_7__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0
+    ],
+    "sha256":"119ba14e90a7862ca92452c4a92d3c2b96b32e91128549fb8d523584f5e1c852"
+}

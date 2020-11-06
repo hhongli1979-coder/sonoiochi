@@ -1,0 +1,15 @@
+{
+    "batchBindOnly":1,
+    "binFileName":"RealDiv_12998010173382269114_6",
+    "binFileSuffix":".o",
+    "blockDim":1,
+    "kernelName":"RealDiv_12998010173382269114_6__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"b4977b16821a707c94ee2ad03676ade7faa8ada6067e14bb23faf14ab00d5623"
+}

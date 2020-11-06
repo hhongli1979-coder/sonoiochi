@@ -1,0 +1,15 @@
+{
+    "binFileName":"MatMul_5369686806905743501_7",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "cache_read_mode":1,
+    "kernelName":"MatMul_5369686806905743501_7__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"1261c7af0375f41da63bc0c5a3650b828d91e9d5c5513b25c405e2bb18c37874"
+}
