@@ -5391,7 +5391,7 @@ class CLUEDataset(SourceDataset):
             elif (shuffle == Shuffle.FILES):
                 shuffle_flag = 1
 
-       if num_samples is None:
+        if num_samples is None:
             num_samples = 0
 
         if num_shards is None:
