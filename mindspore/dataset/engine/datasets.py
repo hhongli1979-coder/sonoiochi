@@ -35,6 +35,8 @@ import numpy as np
 from mindspore._c_dataengine import DataType, TFReaderOp, ImageFolderOp, CifarOp, MnistOp, ManifestOp, \
     MindRecordOp, TextFileOp, ClueOp, CsvOp, VOCOp, CocoOp, CBatchInfo
 from mindspore._c_expression import typing
+import mindspore._c_dataengine as cde
+import mindspore.c_dataset as c_dataset
 
 from mindspore import log as logger
 from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched
@@ -42,7 +44,7 @@ from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched
 import mindspore.dataset.transforms.py_transforms as py_transforms
 
 from . import samplers
-from .iterators import DictIterator, TupleIterator, DummyIterator, SaveOp, Iterator, check_iterator_cleanup
+from .iterators import DictIterator, TupleIterator, DummyIterator, Iterator, check_iterator_cleanup
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
     check_rename, check_numpyslicesdataset, check_device_send, \
     check_take, check_project, check_imagefolderdataset, check_mnist_cifar_dataset, check_manifestdataset, \
@@ -654,8 +656,6 @@ class Dataset:
             >>> repeat_and_shuffle = data.repeat(50)
             >>> repeat_and_shuffle = repeat_and_shuffle.shuffle(10)
         """
-        if count == 1:
-            return self
         return RepeatDataset(self, count)
 
     @check_skip
@@ -1447,7 +1447,7 @@ class MappableDataset(SourceDataset):
 
     def __init__(self, num_parallel_workers=None):
         # check if all subclasses use this name
-        super().__init__(num_parallel_workers)
+        super().__init__()
         self.sampler = None
 
     def add_sampler(self, new_sampler):
@@ -2034,6 +2034,7 @@ class _PythonCallable:
             # This call will send the tensors along with Python callable index to the process pool.
             # Block, yield GIL. Current thread will reacquire GIL once result is returned.
             result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, *args])
+            # todo this check might be wrong
             while check_iterator_cleanup() is False:
                 try:
                     return result.get(30)
@@ -2263,13 +2264,8 @@ class RepeatDataset(DatasetOp):
 
     def __init__(self, input_dataset, count):
         super().__init__()
-        if count is None:
-            self.count = -1
-        else:
-            self.count = count
-        self.children.append(input_dataset)
-        input_dataset.parent.append(self)
-        self._input_indexs = input_dataset.input_indexs
+        count = count if count is not None else -1
+        self.cpp_dataset = cde.RepeatNode(input_dataset.cpp_dataset, count)
 
     def get_args(self):
         args = super().get_args()
@@ -3571,12 +3567,13 @@ class GeneratorDataset(MappableDataset):
     def __init__(self, source, column_names=None, column_types=None, schema=None, num_samples=None,
                  num_parallel_workers=1, shuffle=None, sampler=None, num_shards=None, shard_id=None,
                  python_multiprocessing=True):
-        super().__init__(num_parallel_workers)
+        super().__init__()
         self.source = source
         self.sampler = _select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         self.num_samples = num_samples
         self.num_shards = num_shards
         self.python_multiprocessing = python_multiprocessing
+        self.num_parallel_workers = num_parallel_workers
 
         if column_names is not None and not isinstance(column_names, list):
             column_names = [column_names]
@@ -3585,7 +3582,10 @@ class GeneratorDataset(MappableDataset):
         if column_types is not None:
             self.column_types = mstypelist_to_detypelist(column_types)
         else:
-            self.column_types = column_types
+            self.column_types = []
+
+        self.cpp_dataset = cde.GeneratorNode(copy.deepcopy(self, {}).source, self.column_names, self.column_types)
+        self.cpp_dataset.SetNumWorkers(num_parallel_workers)
 
         if schema is not None:
             self.schema = schema
@@ -3597,50 +3597,19 @@ class GeneratorDataset(MappableDataset):
                 self.column_names.append(col["name"])
                 self.column_types.append(DataType(col["type"]))
 
-    def get_args(self):
-        args = super().get_args()
-        args["source"] = self.source
-        args["column_names"] = self.column_names
-        args["column_types"] = self.column_types
-        return args
-
-    def get_dataset_size(self):
-        """
-        Get the number of batches in an epoch.
-
-        Return:
-            Number, number of batches.
-        """
-        if self.dataset_size is None:
-            if hasattr(self.source, "__len__"):
-                if not self.num_shards:
-                    self.dataset_size = len(self.source)
-                else:
-                    self.dataset_size = math.ceil(len(self.source) / self.num_shards)
-
-                rows_from_sampler = self._get_sampler_dataset_size()
-                if rows_from_sampler is not None and rows_from_sampler < self.dataset_size:
-                    self.dataset_size = rows_from_sampler
-            else:
-                num_rows = 0
-                for _ in self.create_dict_iterator(num_epochs=1, output_numpy=True):
-                    num_rows += 1
-                self.dataset_size = num_rows
-        return self.dataset_size
-
     def __deepcopy__(self, memodict):
         if id(self) in memodict:
             return memodict[id(self)]
         cls = self.__class__
         new_op = cls.__new__(cls)
         memodict[id(self)] = new_op
-        new_op.children = copy.deepcopy(self.children, memodict)
-        new_op.parent = copy.deepcopy(self.parent, memodict)
+        # new_op.children = copy.deepcopy(self.children, memodict)
+        # new_op.parent = copy.deepcopy(self.parent, memodict)
         new_op.num_parallel_workers = copy.deepcopy(self.num_parallel_workers, memodict)
         new_op.column_types = copy.deepcopy(self.column_types, memodict)
         new_op.column_names = copy.deepcopy(self.column_names, memodict)
         new_op.num_samples = copy.deepcopy(self.num_samples, memodict)
-        new_op.dataset_size = self.dataset_size
+        # new_op.dataset_size = self.dataset_size
         new_op.sampler = copy.deepcopy(self.sampler)
         if hasattr(self, "__total_batch__"):
             new_op.__total_batch__ = self.__total_batch__

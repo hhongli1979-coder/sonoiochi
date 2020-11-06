@@ -54,6 +54,7 @@ PYBIND_REGISTER(
       //                           self.AssignConsumer(std::move(x));
       //                         })
       .def("AssignConsumer", &PythonRuntimeContext::AssignConsumer)
+      .def("Terminate", &PythonRuntimeContext::Terminate)
       .def("GetConsumer", &PythonRuntimeContext::GetPythonConsumer, py::return_value_policy::reference);
   }));
 

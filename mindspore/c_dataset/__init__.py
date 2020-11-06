@@ -19,7 +19,7 @@ can also create samplers with this module to sample data.
 """
 
 from .engine.datasets import zip, ImageFolderDataset, ManifestDataset, MnistDataset, Cifar10Dataset, Cifar100Dataset, \
-    CelebADataset, CLUEDataset, RandomDataset, TFRecordDataset, CocoDataset, VOCDataset, Shuffle, Schema
+    CelebADataset, CLUEDataset, RandomDataset, TFRecordDataset, CocoDataset, VOCDataset, Shuffle, Schema, SourceDataset
 from .engine.iterators import DictIterator
 from .engine.samplers import DistributedSampler, PKSampler, RandomSampler, SequentialSampler, SubsetRandomSampler, \
     WeightedRandomSampler, Sampler
@@ -27,4 +27,4 @@ from .engine.samplers import DistributedSampler, PKSampler, RandomSampler, Seque
 __all__ = ["zip", "ImageFolderDataset", "ManifestDataset", "MnistDataset", "CelebADataset", "Cifar10Dataset",
            "Cifar100Dataset", "CLUEDataset", "RandomDataset", "TFRecordDataset", "CocoDataset", "VOCDataset", "DictIterator",
            "DistributedSampler", "PKSampler", "RandomSampler", "SequentialSampler", "SubsetRandomSampler",
-           "WeightedRandomSampler", "Schema"]
+           "WeightedRandomSampler", "Schema", "SourceDataset"]

@@ -27,7 +27,7 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_take, check_project, check_imagefolderdataset, check_mnist_cifar_dataset, check_manifestdataset, \
     check_tfrecorddataset, check_vocdataset, check_cocodataset, check_celebadataset, check_minddataset, \
     check_generatordataset, check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat, \
-    check_random_dataset, check_split, check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset,\
+    check_random_dataset, check_split, check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, \
     check_paddeddataset
 
 ##
@@ -36,9 +36,11 @@ from mindspore._c_expression import typing
 import glob
 import os
 
+
 class Shuffle(str, Enum):
     GLOBAL: str = "global"
     FILES: str = "file"
+
 
 def zip(datasets):
     """
@@ -71,6 +73,7 @@ def zip(datasets):
             "Can't zip empty or just one dataset!")
     return ZipDataset(datasets[0], datasets[1:])
 
+
 def get_num_rows(num_rows, num_shards):
     """
     Get the number rows of the dataset according to the shards.
@@ -99,13 +102,14 @@ def get_num_rows(num_rows, num_shards):
             num_rows = num_rows // num_shards + 1
     return num_rows
 
+
 class Dataset():
     def __init__(self):
         self.cpp_dataset = None
 
     def __iter__(self):
         """Create an Iterator over the dataset."""
-        return self.create_tuple_iterator()
+        return self.create_tuple_iterator(num_epochs=1)
 
     def __add__(self, datasets):
         return self.concat(datasets)
@@ -177,6 +181,7 @@ class Dataset():
             >>> repeat_and_shuffle = repeat_and_shuffle.shuffle(10)
         """
         return RepeatDataset(self, count)
+
     def rename(self, input_columns, output_columns):
         """
         Rename the columns in input datasets.
@@ -303,7 +308,7 @@ class Dataset():
             >>> data = data.skip(3)
         """
         return SkipDataset(self, count)
-    
+
     def take(self, count=-1):
         """
         Takes at most given numbers of elements from the dataset.
@@ -329,8 +334,7 @@ class Dataset():
         """
         return TakeDataset(self, count)
 
-
-    def create_dict_iterator(self):
+    def create_dict_iterator(self, num_epochs=-1, output_numpy=False):
         """
         Create an Iterator over the dataset.
 
@@ -351,8 +355,9 @@ class Dataset():
             >>>     print(item["column1"])
 
         """
-        return DictIterator(self)
-    def create_tuple_iterator(self):
+        return DictIterator(self, num_epochs, output_numpy)
+
+    def create_tuple_iterator(self, num_epochs=-1, output_numpy=False):
         """
         Create an Iterator over the dataset. The data retrieved will be a list of ndarray of data.
 
@@ -376,7 +381,7 @@ class Dataset():
             >>>     # convert the returned tuple to a list and print
             >>>     print(list(item))
         """
-        return TupleIterator(self)
+        return TupleIterator(self, num_epochs, output_numpy)
 
 
 class SourceDataset(Dataset):
@@ -412,6 +417,7 @@ class SourceDataset(Dataset):
             return file_list
         raise ValueError("The list of path names matching the patterns is empty.")
     # pass
+
 
 class Schema:
     """
@@ -544,6 +550,7 @@ class ImageFolderDataset(SourceDataset):
         >>> # 3) read all samples (image files) in dataset_dir with extensions .JPEG and .png (case sensitive)
         >>> imagefolder_dataset = ds.ImageFolderDataset(dataset_dir, extensions={".JPEG",".png"})
     """
+
     def __init__(self, dataset_dir, num_samples=None, num_parallel_workers=None,
                  shuffle=None, sampler=None, extensions=None, class_indexing=None,
                  decode=False, num_shards=None, shard_id=None, cache=None):
@@ -632,6 +639,7 @@ class ManifestDataset(SourceDataset):
         >>> manifest_dataset = ds.ManifestDataset(dataset_file, num_shards=2, shard_id=0)
 
     """
+
     @check_manifestdataset
     def __init__(self, dataset_file, usage="train", num_samples=None, num_parallel_workers=None,
                  shuffle=None, sampler=None, class_indexing=None, decode=False, num_shards=None, shard_id=None):
@@ -739,7 +747,7 @@ class MnistDataset(SourceDataset):
         sampler = select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         if sampler is not None:
             sampler = sampler.get_internal_sampler()
-        
+
         if usage is None:
             usage = "all"
         self.cpp_dataset = cde.MnistNode(dataset_dir, usage, sampler).SetNumWorkers(num_parallel_workers)
@@ -914,6 +922,7 @@ class Cifar10Dataset(SourceDataset):
         if usage is None:
             usage = "all"
         self.cpp_dataset = cde.Cifar10Node(dataset_dir, usage, sampler).SetNumWorkers(num_parallel_workers)
+
 
 class Cifar100Dataset(SourceDataset):
     """
@@ -1090,7 +1099,7 @@ class CLUEDataset(SourceDataset):
         super().__init__()
         if num_samples is None:
             num_samples = 0
-          
+
         if num_shards is None:
             num_shards = 1
 
@@ -1202,6 +1211,7 @@ class TFRecordDataset(SourceDataset):
         >>> # 3) Get all rows from dataset_files with schema file "./schema.json"
         >>> tfdataset = ds.TFRecordDataset(dataset_files=dataset_files, schema="./schema.json")
     """
+
     @check_tfrecorddataset
     def __init__(self, dataset_files, schema=None, columns_list=None, num_samples=None, num_parallel_workers=None,
                  shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, shard_equal_rows=False, cache=None):
@@ -1212,7 +1222,7 @@ class TFRecordDataset(SourceDataset):
             schema_obj = schema.cpp_schema
         elif (schema is not None):
             schema_obj = Schema(schema).cpp_schema  # read the schema file and convert to schema object to validate it
-            
+
         if schema_obj is not None and num_samples is None:
             num_samples = schema_obj.get_num_rows()
 
@@ -1236,12 +1246,12 @@ class TFRecordDataset(SourceDataset):
             elif (shuffle == Shuffle.FILES):
                 shuffle_flag = 1
 
-        self.cpp_dataset = cde.TFRecordNode(dataset_files, schema_obj, columns_list, num_samples, shuffle_flag, 
+        self.cpp_dataset = cde.TFRecordNode(dataset_files, schema_obj, columns_list, num_samples, shuffle_flag,
                                             num_shards, shard_id, shard_equal_rows).SetNumWorkers(num_parallel_workers)
 
         # The TF record dataset does not directly support a sampler.  It has provided sampling arguments
         # (shuffle, num_samples, num_shards, shard_id) and it DOES support sampling if somewhere above it in
-        # the pipeline contains a cache.  If there is no cache above it, then this sampler is not used.        
+        # the pipeline contains a cache.  If there is no cache above it, then this sampler is not used.
         sampler = None
         self.sampler = select_sampler(num_samples, sampler, shuffle_files, num_shards, shard_id, non_mappable=True)
 
@@ -1249,7 +1259,7 @@ class TFRecordDataset(SourceDataset):
         self.dataset_files = dataset_files
         self.num_shards = num_shards
         self.num_samples = num_samples
-                                            
+
     def get_dataset_size(self, estimate=False):
         """
         Get the number of batches in an epoch.
@@ -1269,6 +1279,7 @@ class TFRecordDataset(SourceDataset):
         if self.num_samples is not None and self.num_samples < dataset_size:
             dataset_size = self.num_samples
         return dataset_size
+
 
 class CocoDataset(SourceDataset):
     """
@@ -1397,13 +1408,13 @@ class CocoDataset(SourceDataset):
         sampler = select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         if sampler is not None:
             sampler = sampler.get_internal_sampler()
-        
+
         if task is None:
             task = "Detection"
 
         self.cpp_dataset = cde.CocoNode(dataset_dir, annotation_file, task, decode, sampler).SetNumWorkers(num_parallel_workers)
         self.task = task
-        self.dataset_dir =  dataset_dir
+        self.dataset_dir = dataset_dir
         self.annotation_file = annotation_file
 
     def get_class_indexing(self):
@@ -1536,7 +1547,7 @@ class VOCDataset(SourceDataset):
         >>> # In VOC dataset, if task='Segmentation', each dictionary has keys "image" and "target"
         >>> # In VOC dataset, if task='Detection', each dictionary has keys "image" and "annotation"
     """
-    
+
     @check_vocdataset
     def __init__(self, dataset_dir, task="Segmentation", usage="train", class_indexing=None, num_samples=None,
                  num_parallel_workers=None, shuffle=None, decode=False, sampler=None, num_shards=None, shard_id=None,
@@ -1552,12 +1563,13 @@ class VOCDataset(SourceDataset):
             task = "Segmentation"
 
         self.cpp_dataset = cde.VOCNode(dataset_dir, task, usage, class_indexing, decode, sampler).SetNumWorkers(num_parallel_workers)
-    
+
 
 class BatchDataset(Dataset):
     def __init__(self, input_dataset, batch_size, drop_remainder=False):
         super().__init__()
         self.cpp_dataset = input_dataset.cpp_dataset.Batch(batch_size, drop_remainder)
+
 
 class ConcatDataset(Dataset):
     """
@@ -1589,9 +1601,11 @@ class RepeatDataset(Dataset):
         input_dataset (Dataset): Input Dataset to be repeated.
         count (int): Number of times the dataset should be repeated (default=-1, repeat indefinitely).
     """
+
     def __init__(self, input_dataset, count=None):
         super().__init__()
         self.cpp_dataset = input_dataset.cpp_dataset.Repeat(count)
+
 
 class RenameDataset(Dataset):
     """
@@ -1610,6 +1624,7 @@ class RenameDataset(Dataset):
         if not isinstance(output_columns, list):
             output_columns = [output_columns]
         self.cpp_dataset = input_dataset.cpp_dataset.Rename(input_columns, output_columns)
+
 
 class MapDataset(Dataset):
     def __init__(self, input_dataset, operations=None, input_columns=None, output_columns=None):
@@ -1667,6 +1682,7 @@ class ProjectDataset(Dataset):
         prefetch_size (int, optional): Prefetch number of records ahead of the
             user's request (default=None).
     """
+
     def __init__(self, input_dataset, columns, prefetch_size=None):
         super().__init__()
         if not isinstance(columns, list):
@@ -1682,6 +1698,7 @@ class SkipDataset(Dataset):
         input_dataset (Dataset): Input dataset to have elements skipped.
         count (int): Number of elements to be skipped in the dataset.
     """
+
     def __init__(self, input_dataset, count):
         super().__init__()
         self.cpp_dataset = input_dataset.cpp_dataset.Skip(count)
@@ -1695,6 +1712,7 @@ class TakeDataset(Dataset):
         input_dataset (Dataset): Input Dataset to have elements taken from.
         count (int): Number of elements to be taken from the dataset.
     """
+
     def __init__(self, input_dataset, count):
         super().__init__()
         self.cpp_dataset = input_dataset.cpp_dataset.Take(count)
