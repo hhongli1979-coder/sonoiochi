@@ -23,7 +23,7 @@ TARGET_SHAPE = [680, 680, 680, 680, 642, 607, 561, 596, 612, 680]
 def test_voc_segmentation():
     data1 = ds.VOCDataset(DATA_DIR, task="Segmentation", usage="train", shuffle=False, decode=True)
     num = 0
-    for item in data1.create_dict_iterator():
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
         assert item["image"].shape[0] == IMAGE_SHAPE[num]
         assert item["target"].shape[0] == TARGET_SHAPE[num]
         num += 1
@@ -34,7 +34,7 @@ def test_voc_detection():
     data1 = ds.VOCDataset(DATA_DIR, task="Detection", usage="train", shuffle=False, decode=True)
     num = 0
     count = [0, 0, 0, 0, 0, 0]
-    for item in data1.create_dict_iterator():
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
         assert item["image"].shape[0] == IMAGE_SHAPE[num]
         for label in item["label"]:
             count[label[0]] += 1
@@ -93,7 +93,7 @@ def test_case_0():
     data1 = data1.batch(batch_size, drop_remainder=True)
 
     num = 0
-    for _ in data1.create_dict_iterator():
+    for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
         num += 1
     assert num == 20
 
@@ -135,15 +135,15 @@ def skip_test_case_2():
 def test_voc_exception():
     try:
         data1 = ds.VOCDataset(DATA_DIR, task="InvalidTask", usage="train", decode=True)
-        for _ in data1.create_dict_iterator():
+        for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
             pass
         assert False
     except ValueError:
         pass
-    
+
     try:
         data2 = ds.VOCDataset(DATA_DIR, task="Segmentation", usage="train", class_indexing={"cat": 0}, decode=True)
-        for _ in data2.create_dict_iterator():
+        for _ in data2.create_dict_iterator(num_epochs=1, output_numpy=True):
             pass
         assert False
     except ValueError:
@@ -151,7 +151,7 @@ def test_voc_exception():
 
     try:
         data3 = ds.VOCDataset(DATA_DIR, task="Detection", usage="notexist", decode=True)
-        for _ in data3.create_dict_iterator():
+        for _ in data3.create_dict_iterator(num_epochs=1, output_numpy=True):
             pass
         assert False
     except ValueError:
@@ -159,7 +159,7 @@ def test_voc_exception():
 
     try:
         data4 = ds.VOCDataset(DATA_DIR, task="Detection", usage="xmlnotexist", decode=True)
-        for _ in data4.create_dict_iterator():
+        for _ in data4.create_dict_iterator(num_epochs=1, output_numpy=True):
             pass
         assert False
     except RuntimeError:
@@ -167,7 +167,7 @@ def test_voc_exception():
 
     try:
         data5 = ds.VOCDataset(DATA_DIR, task="Detection", usage="invalidxml", decode=True)
-        for _ in data5.create_dict_iterator():
+        for _ in data5.create_dict_iterator(num_epochs=1, output_numpy=True):
             pass
         assert False
     except RuntimeError:
@@ -175,7 +175,7 @@ def test_voc_exception():
 
     try:
         data6 = ds.VOCDataset(DATA_DIR, task="Detection", usage="xmlnoobject", decode=True)
-        for _ in data6.create_dict_iterator():
+        for _ in data6.create_dict_iterator(num_epochs=1, output_numpy=True):
             pass
         assert False
     except RuntimeError:

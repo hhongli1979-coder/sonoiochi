@@ -109,7 +109,7 @@ class Dataset():
 
     def __iter__(self):
         """Create an Iterator over the dataset."""
-        return self.create_tuple_iterator(num_epochs=1)
+        return self.create_tuple_iterator(num_epochs=1, output_numpy=True)
 
     def __add__(self, datasets):
         return self.concat(datasets)
