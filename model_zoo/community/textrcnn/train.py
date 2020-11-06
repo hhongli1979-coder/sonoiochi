@@ -56,8 +56,6 @@ if __name__ == '__main__':
     time_cb = TimeMonitor(data_size=ds_train.get_dataset_size())
     config_ck = CheckpointConfig(save_checkpoint_steps=cfg.save_checkpoint_steps,
                                     keep_checkpoint_max=cfg.keep_checkpoint_max)
-    ckpoint_cb = ModelCheckpoint(prefix="lstm", directory=cfg.ckpt_folder_path, config=config_ck)
+    ckpoint_cb = ModelCheckpoint(prefix=cfg.cell, directory=cfg.ckpt_folder_path, config=config_ck)
     model.train(cfg.num_epochs, ds_train, callbacks=[time_cb, ckpoint_cb, loss_cb])
     print("train success")
-
-#DEVICE_ID=7 python main.py --mode train --preprocess false --data_path ./data/ --preprocess_path ./preprocess --ckpt_path ./ckpt --lr 1e-3 --opt adam --cell lstm
