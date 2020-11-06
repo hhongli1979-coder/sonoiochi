@@ -2348,6 +2348,7 @@ class TakeDataset(DatasetOp):
         self.children.append(input_dataset)
         input_dataset.parent.append(self)
         self._input_indexs = input_dataset.input_indexs
+        self.cpp_dataset = input_dataset.cpp_dataset.TakeNode(count)
 
     def get_args(self):
         args = super().get_args()
@@ -5090,6 +5091,8 @@ class CelebADataset(MappableDataset):
         self.shuffle_level = shuffle
         self.cache = cache
 
+        if usage is None:
+            usage = "all"
         if usage != "all":
             dir = os.path.realpath(self.dataset_dir)
             partition_file = os.path.join(dir, "list_eval_partition.txt")
@@ -5097,8 +5100,10 @@ class CelebADataset(MappableDataset):
                 raise RuntimeError("Partition file can not be found when usage is not 'all'.")
         if sampler is not None:
             sampler = sampler.get_internal_sampler()
-        if usage is None:
-            usage = "all"
+        if decode is None:
+            decode = False
+        if extensions is None:
+            extensions = []
         self.cpp_dataset = cde.CelebANode(dataset_dir, usage, sampler, decode, extensions).SetNumWorkers(
             num_parallel_workers)
 
