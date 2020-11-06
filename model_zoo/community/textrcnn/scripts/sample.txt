@@ -1,2 +1,2 @@
-DEVICE_ID=7 bash ./scripts/run_train.sh --cell lstm
-DEVICE_ID=7 bash ./scripts/run_eval.sh --cell lstm --ckpt_path ./ckpt/lstm_1-1_149.ckpt
+DEVICE_ID=7 bash ./scripts/run_train.sh 
+DEVICE_ID=7 bash ./scripts/run_eval.sh ./ckpt/lstm_1-1_149.ckpt
