@@ -2,6 +2,7 @@
 #include "pybind11/stl.h"
 #include "pybind11/stl_bind.h"
 #include "minddata/dataset/include/datasets.h"
+#include "minddata/dataset/include/samplers.h"
 #include "minddata/dataset/include/transforms.h"
 #include "minddata/dataset/api/python/pybind_register.h"
 #include "minddata/dataset/kernels/py_func_op.h"
@@ -27,6 +28,8 @@ std::vector<std::string> toStringVector(const std::optional<py::list> list);
 std::vector<std::shared_ptr<TensorOperation>> toTensorOperations(std::optional<py::list> operations);
 
 std::vector<std::shared_ptr<DatasetNode>> toDatasetNode(std::shared_ptr<DatasetNode> self, py::list datasets);
+
+std::shared_ptr<SamplerObj> toSamplerObj(std::shared_ptr<SamplerRT> sampler);
 
 ShuffleMode toShuffleMode(const int32_t shuffle);
 }  // namespace dataset

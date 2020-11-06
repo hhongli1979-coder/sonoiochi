@@ -31,9 +31,9 @@ import threading
 
 import copy
 import numpy as np
-
+import mindspore._c_dataengine as cde
 from mindspore._c_dataengine import DataType, TFReaderOp, ImageFolderOp, CifarOp, MnistOp, ManifestOp, \
-    MindRecordOp, TextFileOp, ClueOp, CsvOp, VOCOp, CocoOp, CBatchInfo
+    MindRecordOp, TextFileOp, ClueOp, CsvOp, VOCOp, CocoOp, CBatchInfo 
 from mindspore._c_expression import typing
 import mindspore._c_dataengine as cde
 import mindspore.c_dataset as c_dataset
@@ -1725,6 +1725,7 @@ class BatchDataset(DatasetOp):
         self.children.append(input_dataset)
         input_dataset.parent.append(self)
         self._input_indexs = input_dataset.input_indexs
+        self.cpp_dataset = input_dataset.cpp_dataset.Batch(batch_size, drop_remainder)
 
     def get_args(self):
         args = super().get_args()
@@ -2125,6 +2126,7 @@ class MapDataset(DatasetOp):
             callbacks = [callbacks]
 
         self.callbacks = callbacks
+        self.cpp_dataset = input_dataset.cpp_dataset.Map(operations, input_columns, output_columns)
 
     def get_args(self):
         args = super().get_args()
@@ -2469,6 +2471,8 @@ class ConcatDataset(DatasetOp):
                 self._children_flag_and_nums.append((0, dataset_len))
             else:
                 self._children_flag_and_nums.append((1, dataset_len))
+        cpp_datasets = list(map(lambda ds: ds.cpp_dataset, datasets))
+        self.cpp_dataset = input_dataset.cpp_dataset.Concat(cpp_datasets)
 
     def get_dataset_size(self):
         """
@@ -2570,6 +2574,7 @@ class RenameDataset(DatasetOp):
         self.children.append(input_dataset)
         input_dataset.parent.append(self)
         self._input_indexs = input_dataset.input_indexs
+        self.cpp_dataset = input_dataset.cpp_dataset.Rename(input_columns, output_columns)
 
     def get_args(self):
         args = super().get_args()
@@ -2864,6 +2869,12 @@ class ImageFolderDataset(MappableDataset):
         self.num_shards = num_shards
         self.shard_id = shard_id
         self.cache = cache
+        if cache is not None:
+            raise NotImplementedError
+        if sampler is not None:
+            sampler = sampler.get_internal_sampler()
+        self.cpp_dataset = cde.ImageFolderNode(dataset_dir, decode, sampler, extensions, class_indexing).SetNumWorkers(
+            num_parallel_workers)
 
     def get_args(self):
         args = super().get_args()
@@ -3016,6 +3027,9 @@ class MnistDataset(MappableDataset):
         self.num_shards = num_shards
         self.shard_id = shard_id
         self.cache = cache
+        if sampler is not None:
+            sampler = sampler.get_internal_sampler()
+        self.cpp_dataset = cde.Dataset.Mnist(dataset_dir, usage, sampler).SetNumWorkers(num_parallel_workers)
 
     def get_args(self):
         args = super().get_args()
@@ -3743,6 +3757,23 @@ class TFRecordDataset(SourceDataset):
         self.sampler = _select_sampler(self.num_samples, sampler, sampler_shuffle, num_shards, shard_id,
                                        non_mappable=True)
         self.shard_equal_rows = shard_equal_rows
+        # set c++ paramters 
+        if not isinstance(shuffle, Shuffle):
+            if shuffle:
+                shuffle_files = True
+                shuffle_flag = 2
+            else:
+                shuffle_files = False
+                shuffle_flag = 0
+        else:
+            shuffle_files = True
+            if (shuffle == Shuffle.GLOBAL):
+                shuffle_flag = 2
+            elif (shuffle == Shuffle.FILES):
+                shuffle_flag = 1
+
+        self.cpp_dataset = cde.Dataset.TFRecord(dataset_files, schema_obj, columns_list, num_samples, shuffle_flag,
+                                            num_shards, shard_id, shard_equal_rows).SetNumWorkers(num_parallel_workers)
 
     def get_args(self):
         args = super().get_args()
@@ -3901,6 +3932,12 @@ class ManifestDataset(MappableDataset):
         self.num_shards = num_shards
         self.shard_id = shard_id
         self.cache = cache
+        if sampler is not None:
+            sampler = sampler.get_internal_sampler()
+        if usage is None:
+            usage = "train"
+        self.cpp_dataset = cde.ManifestNode(dataset_file, usage, sampler, class_indexing, decode).SetNumWorkers(
+            num_parallel_workers)
 
     def get_args(self):
         args = super().get_args()
@@ -4084,6 +4121,11 @@ class Cifar10Dataset(MappableDataset):
         self.shard_id = shard_id
         self.shuffle_level = shuffle
         self.cache = cache
+        if sampler is not None:
+            sampler = sampler.get_internal_sampler()
+        if usage is None:
+            usage = "all"
+        self.cpp_dataset = cde.Cifar100Node(dataset_dir, usage, sampler).SetNumWorkers(num_parallel_workers)
 
     def get_args(self):
         args = super().get_args()
@@ -4319,6 +4361,13 @@ class RandomDataset(SourceDataset):
         self.num_shards = num_shards
         self.shard_id = shard_id
         self.shuffle_level = shuffle
+
+        if self.sampler is not None:
+            self.sampler = self.sampler.get_internal_sampler()
+        self.num_samples = num_samples
+        if self.columns_list is None:
+            self.columns_list = []
+        self.cpp_dataset = cde.RandomNode(self.total_rows, schema_obj, self.columns_list, self.sampler).SetNumWorkers(num_parallel_workers)
 
     def get_args(self):
         args = super().get_args()
@@ -4680,6 +4729,9 @@ class VOCDataset(MappableDataset):
         self.num_shards = num_shards
         self.shard_id = shard_id
         self.cache = cache
+        if sampler is not None:
+            sampler = sampler.get_internal_sampler()
+        self.cpp_dataset = cde.Dataset.VOC(dataset_dir, task, usage, class_indexing, decode, sampler).SetNumWorkers(num_parallel_workers)
 
     def get_args(self):
         args = super().get_args()
@@ -4889,6 +4941,12 @@ class CocoDataset(MappableDataset):
         self.num_shards = num_shards
         self.shard_id = shard_id
         self.cache = cache
+        if sampler is not None:
+            sampler = sampler.get_internal_sampler()
+        self.cpp_dataset = cde.Dataset.Coco(dataset_dir, annotation_file, task, decode, sampler).SetNumWorkers(num_parallel_workers)
+        self.task = task
+        self.dataset_dir =  dataset_dir
+        self.annotation_file = annotation_file
 
     def get_args(self):
         args = super().get_args()
@@ -5030,6 +5088,12 @@ class CelebADataset(MappableDataset):
             partition_file = os.path.join(dir, "list_eval_partition.txt")
             if os.path.exists(partition_file) is False:
                 raise RuntimeError("Partition file can not be found when usage is not 'all'.")
+        if sampler is not None:
+            sampler = sampler.get_internal_sampler()
+        if usage is None:
+            usage = "all"
+        self.cpp_dataset = cde.CelebANode(dataset_dir, usage, sampler, decode, extensions).SetNumWorkers(
+            num_parallel_workers)
 
     def get_args(self):
         args = super().get_args()
@@ -5291,6 +5355,7 @@ class CLUEDataset(SourceDataset):
 
         if not isinstance(shuffle, (bool, Shuffle)):
             raise TypeError("shuffle must be of type boolean or enum 'Shuffle'.")
+        # To be removed later
         if not isinstance(shuffle, Shuffle):
             if shuffle:
                 self.shuffle_level = Shuffle.GLOBAL
@@ -5313,6 +5378,29 @@ class CLUEDataset(SourceDataset):
         self.sampler = _select_sampler(self.num_samples, sampler, sampler_shuffle, num_shards, shard_id,
                                        non_mappable=True)
         self.cache = cache
+        # C default values
+        shuffle_flag = 2
+        if not isinstance(shuffle, Shuffle):
+            if shuffle:
+                shuffle_flag = 2
+            else:
+                shuffle_flag = 0
+        else:
+            if (shuffle == Shuffle.GLOBAL):
+                shuffle_flag = 2
+            elif (shuffle == Shuffle.FILES):
+                shuffle_flag = 1
+
+       if num_samples is None:
+            num_samples = 0
+
+        if num_shards is None:
+            num_shards = 1
+
+        if shard_id is None:
+            shard_id = 0
+        self.cpp_dataset = cde.CLUENode(dataset_files, task, usage, num_samples, shuffle_flag, num_shards,
+                                        shard_id).SetNumWorkers(num_parallel_workers)
 
     def get_args(self):
         args = super().get_args()

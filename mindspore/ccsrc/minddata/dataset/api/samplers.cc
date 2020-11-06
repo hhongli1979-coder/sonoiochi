@@ -190,6 +190,18 @@ std::shared_ptr<SamplerRT> PKSamplerObj::Build() {
   return sampler;
 }
 
+// PreBuiltOperation
+PreBuiltSamplerObj::PreBuiltSamplerObj(std::shared_ptr<SamplerRT> sampler) : sp_(std::move(sampler)) {}
+
+bool PreBuiltSamplerObj::ValidateParams() {
+  //TODO: check samplerRT valid or not
+  return true;
+}
+
+std::shared_ptr<SamplerRT> PreBuiltSamplerObj::Build() {
+  return sp_;
+}
+
 #ifndef ENABLE_ANDROID
 std::shared_ptr<mindrecord::ShardOperator> PKSamplerObj::BuildForMindDataset() {
   // runtime mindrecord sampler object

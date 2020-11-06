@@ -79,6 +79,16 @@ std::vector<std::shared_ptr<DatasetNode>> toDatasetNode(std::shared_ptr<DatasetN
   return vector;
 }
 
+std::shared_ptr<SamplerObj> toSamplerObj(std::shared_ptr<SamplerRT> sampler) {
+  if (sampler) {
+    std::shared_ptr<SamplerObj> sampler_obj = std::make_shared<PreBuiltSamplerObj>(sampler);
+    return sampler_obj; 
+  } else {
+    THROW_IF_ERROR([]() { RETURN_STATUS_UNEXPECTED("Error: sampler input is not SamplerRT."); }());
+  }
+  return nullptr;
+}
+
 ShuffleMode toShuffleMode(const int32_t shuffle){
   ShuffleMode s;
   if (shuffle == 0){
