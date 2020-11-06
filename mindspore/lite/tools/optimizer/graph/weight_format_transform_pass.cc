@@ -15,6 +15,7 @@
  */
 #include "tools/optimizer/graph/weight_format_transform_pass.h"
 #include <memory>
+#include <vector>
 #include <algorithm>
 #include "tools/optimizer/common/gllo_utils.h"
 

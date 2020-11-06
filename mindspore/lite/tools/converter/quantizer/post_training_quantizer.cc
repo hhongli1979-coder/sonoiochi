@@ -750,20 +750,16 @@ STATUS PostTrainingQuantizer::QuantNode() {
   auto cnodes = funcGraph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
     auto op_name = cnode->fullname_with_scope();
-    if (this->calibrator_->GetInputDivergInfo()->find(op_name) == this->calibrator_->GetInputDivergInfo()->end()) {
-      MS_LOG(INFO) << op_name << " can not do quant";
-      continue;
-    }
     auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "primitive_c is nullptr";
       continue;
     }
     if (inputs_diverg_info->find(op_name) == inputs_diverg_info->end()) {
+      MS_LOG(INFO) << op_name << " can not do quant";
       primitive_c->SetQuantType(schema::QuantType_QUANT_NONE);
       continue;
     }
-
     auto op_type = (schema::PrimitiveType)primitive_c->Type();
     MS_LOG(DEBUG) << "OpName: " << op_name;
     if (op_type == PrimitiveType_TupleGetItem) {
@@ -795,7 +791,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
       continue;
     } else if (op_type != PrimitiveType_Conv2D && op_type != PrimitiveType_DepthwiseConv2D &&
                op_type != PrimitiveType_DeConv2D && op_type != PrimitiveType_DeDepthwiseConv2D &&
-               op_type != PrimitiveType_FullConnection) {
+               op_type != PrimitiveType_FullConnection && op_type != PrimitiveType_LayerNorm) {
       for (size_t i = 1; i < cnode->inputs().size(); i++) {
         auto input_node = cnode->input(i);
         bool is_graph_input = false;
@@ -805,6 +801,9 @@ STATUS PostTrainingQuantizer::QuantNode() {
           }
         }
         if (input_node->isa<mindspore::CNode>()) {
+          if (op_type == PrimitiveType_Gather) {
+            continue;
+          }
           auto input_cnode = std::dynamic_pointer_cast<mindspore::CNode>(input_node);
           auto input_cnode_primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(input_cnode->input(0));
           if (input_cnode_primitive_c == nullptr) {
@@ -842,7 +841,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
             return RET_ERROR;
           }
           if (!utils::isa<abstract::AbstractTensorPtr>(abstractBase)) {
-            MS_LOG(ERROR) << "Abstract of parameter should be anstract tensor, " << input_node->fullname_with_scope();
+            MS_LOG(ERROR) << "Abstract of parameter should be abstract tensor, " << input_node->fullname_with_scope();
             return RET_ERROR;
           }
           auto abstractTensor = utils::cast<abstract::AbstractTensorPtr>(abstractBase);
