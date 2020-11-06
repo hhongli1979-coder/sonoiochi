@@ -78,8 +78,7 @@ class StackLSTM(nn.Cell):
             w_np = np.random.uniform(-stdv, stdv, (weight_size, 1, 1)).astype(np.float32)
 
             # lstm weight
-            weights.append(Parameter(initializer(Tensor(w_np), w_np.shape), name="weight" + str(i)))
-
+            weights.append(Parameter(initializer(Tensor(w_np), w_np.shape)))
         #
         self.lstms = layers
         self.weight = ParameterTuple(tuple(weights))
@@ -305,16 +304,20 @@ class Net(nn.Cell):
         self.x = Parameter(initializer(Tensor(input_np), [seq_len, batch_size, input_size]), name='x')
         self.hlist = []
         self.clist = []
-        self.hlist.append(Parameter(initializer(
+        param_h = Parameter(initializer(
             Tensor(
                 np.array([0.1, 0.1, 0.1, 0.1]).reshape((num_directions, batch_size, hidden_size)).astype(
                     np.float32)),
-            [num_directions, batch_size, hidden_size]), name='h'))
-        self.clist.append(Parameter(initializer(
+            [num_directions, batch_size, hidden_size]))
+        param_h.name = 'h'
+        self.hlist.append(param_h)
+        param_c = Parameter(initializer(
             Tensor(
                 np.array([0.2, 0.2, 0.2, 0.2]).reshape((num_directions, batch_size, hidden_size)).astype(
                     np.float32)),
-            [num_directions, batch_size, hidden_size]), name='c'))
+            [num_directions, batch_size, hidden_size]))
+        param_c.name = 'c'
+        self.clist.append(param_c)
         self.h = ParameterTuple(tuple(self.hlist))
         self.c = ParameterTuple(tuple(self.clist))
         wih = np.array([[3.4021e-01, -4.6622e-01, 4.5117e-01],
@@ -335,9 +338,10 @@ class Net(nn.Cell):
                         [0.1831, 0.0850]]).astype(np.float32).reshape([1, -1])
         bih = np.zeros((1, 8)).astype(np.float32)
         w_np = np.concatenate((wih, whh, bih), axis=1).reshape([-1, 1, 1])
-        self.w = Parameter(initializer(Tensor(w_np), w_np.shape), name='weight0')
+        self.w = Parameter(initializer(Tensor(w_np), w_np.shape))
         self.lstm = StackLSTM(input_size=input_size, hidden_size=hidden_size, num_layers=num_layers,
                               has_bias=has_bias, bidirectional=bidirectional, dropout=dropout)
+        self.w.name = "Parameter"
         self.lstm.weight = ParameterTuple(tuple([self.w]))
 
     @ms_function
@@ -377,6 +381,7 @@ def test_grad():
     print(dhx)
     print(dcx)
     print(dw)
+
 
 test_multi_layer_bilstm()
 test_lstm()

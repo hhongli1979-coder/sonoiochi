@@ -90,7 +90,9 @@ def load_weights(model_path):
 
     parameter_dict = {}
     for name in weights:
-        parameter_dict[name] = Parameter(Tensor(weights[name]), name=name)
+        parameter = Parameter(Tensor(weights[name]))
+        parameter.name = name
+        parameter_dict[name] = parameter
     return parameter_dict
 
 def run_transformer_eval():

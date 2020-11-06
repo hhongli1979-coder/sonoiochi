@@ -27,12 +27,12 @@ from hccl_test.manage.api import Hccl
 class Net(nn.Cell):
     def __init__(self, strategy1, strategy2, weight):
         super().__init__()
-        self.weight = Parameter(weight, "w1")
+        self.w1 = Parameter(weight)
         self.matmul = P.MatMul(transpose_a=False, transpose_b=True).shard(strategy1)
         self.relu = P.ReLU().shard(strategy2)
 
     def construct(self, x):
-        out = self.matmul(x, self.weight)
+        out = self.matmul(x, self.w1)
         out = self.relu(out)
         return out
 
@@ -151,6 +151,7 @@ def test_check_initializer_weight_slice_seed(init_name="Uniform"):
     assert expect_slice_shape == slice_shape
     assert all(slice0 == slice4)
     assert all(slice0 == slice1)
+
 
 if __name__ == '__main__':
     test_initializer_weight_slice()

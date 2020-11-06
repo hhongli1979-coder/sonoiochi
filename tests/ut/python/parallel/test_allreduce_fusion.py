@@ -201,6 +201,7 @@ def test_allreduce_fusion1():
                    'backbone2.fc2.weight': 1,
                    'backbone2.fc1.weight': 1,
                    'backbone1.fc1.weight': 1}
+
     assert allreduce_fusion_dict == expect_dict
     cost_model_context.reset_cost_model_context()
 
@@ -244,6 +245,7 @@ def test_allreduce_fusion3():
                    'backbone1.fc2.weight': 2,
                    'backbone1.fc1.bias': 2,
                    'backbone1.fc1.weight': 2}
+
     assert allreduce_fusion_dict == expect_dict
     cost_model_context.reset_cost_model_context()
 

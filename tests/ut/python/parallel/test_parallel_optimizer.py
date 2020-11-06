@@ -57,12 +57,12 @@ class Net2(nn.Cell):
         super(Net2, self).__init__()
         self.fc1 = P.MatMul().shard(strategy=strategy1)
         self.fc2 = P.MatMul().shard(strategy=strategy2)
-        self.p1 = Parameter(Tensor(np.ones([48, 64]).astype(np.float32)), name="weight1")
-        self.p2 = Parameter(Tensor(np.ones([64, 16]).astype(np.float32)), name="weight2")
+        self.weight1 = Parameter(Tensor(np.ones([48, 64]).astype(np.float32)))
+        self.weight2 = Parameter(Tensor(np.ones([64, 16]).astype(np.float32)))
 
     def construct(self, x, y):
-        x = self.fc1(x, self.p1)
-        x = self.fc2(x, self.p2)
+        x = self.fc1(x, self.weight1)
+        x = self.fc2(x, self.weight2)
         return x - y
 
 

@@ -31,19 +31,19 @@ np_type = np.float32
 ms_type = mstype.float32
 
 
-def init_method(method, shape, name, max_val=1.0):
+def init_method(method, shape, max_val=1.0):
     '''
     parameter init method
     '''
     if method in ['uniform']:
         params = Parameter(initializer(
-            Uniform(max_val), shape, ms_type), name=name)
+            Uniform(max_val), shape, ms_type))
     elif method == "one":
-        params = Parameter(initializer("ones", shape, ms_type), name=name)
+        params = Parameter(initializer("ones", shape, ms_type))
     elif method == 'zero':
-        params = Parameter(initializer("zeros", shape, ms_type), name=name)
+        params = Parameter(initializer("zeros", shape, ms_type))
     elif method == "normal":
-        params = Parameter(initializer("normal", shape, ms_type), name=name)
+        params = Parameter(initializer("normal", shape, ms_type))
     return params
 
 
@@ -57,17 +57,21 @@ def init_var_dict(init_args, in_vars):
         key, shape, method = iterm
         if key not in var_map.keys():
             if method in ['random', 'uniform']:
-                var_map[key] = Parameter(initializer(
-                    Uniform(_max_val), shape, ms_type), name=key)
+                parameter = Parameter(initializer(Uniform(_max_val), shape, ms_type))
+                parameter.name = key
+                var_map[key] = parameter
             elif method == "one":
-                var_map[key] = Parameter(initializer(
-                    "ones", shape, ms_type), name=key)
+                parameter = Parameter(initializer("ones", shape, ms_type))
+                parameter.name = key
+                var_map[key] = parameter
             elif method == "zero":
-                var_map[key] = Parameter(initializer(
-                    "zeros", shape, ms_type), name=key)
+                parameter = Parameter(initializer("zeros", shape, ms_type))
+                parameter.name = key
+                var_map[key] = parameter
             elif method == 'normal':
-                var_map[key] = Parameter(initializer(
-                    "normal", shape, ms_type), name=key)
+                parameter = Parameter(initializer("normal", shape, ms_type))
+                parameter.name = key
+                var_map[key] = parameter
     return var_map
 
 
@@ -82,9 +86,8 @@ class DenseLayer(nn.Cell):
                  keep_prob=0.5, use_activation=True, convert_dtype=True, drop_out=False):
         super(DenseLayer, self).__init__()
         weight_init, bias_init = weight_bias_init
-        self.weight = init_method(
-            weight_init, [input_dim, output_dim], name="weight")
-        self.bias = init_method(bias_init, [output_dim], name="bias")
+        self.weight = init_method(weight_init, [input_dim, output_dim])
+        self.bias = init_method(bias_init, [output_dim])
         self.act_func = self._init_activation(act_str)
         self.matmul = P.MatMul(transpose_b=False)
         self.bias_add = P.BiasAdd()

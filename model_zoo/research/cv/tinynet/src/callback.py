@@ -36,7 +36,9 @@ def load_nparray_into_net(net, array_dict):
     for _, param in net.parameters_and_names():
         if param.name in array_dict:
             new_param = array_dict[param.name]
-            param.set_data(Parameter(new_param.copy(), name=param.name))
+            parameter = Parameter(new_param.copy())
+            parameter.name = param.name
+            param.set_data(parameter)
         else:
             param_not_load.append(param.name)
     return param_not_load

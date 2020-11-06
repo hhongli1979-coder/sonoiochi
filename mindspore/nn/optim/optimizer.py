@@ -131,7 +131,7 @@ class Optimizer(Cell):
             else:
                 self.learning_rate = ParameterTuple(self.group_lr)
         else:
-            self.learning_rate = self._build_single_lr(learning_rate, 'learning_rate')
+            self.learning_rate = self._build_single_lr(learning_rate, "learning_rate")
         if self.is_group:
             self.parameters = ParameterTuple(self.group_params)
             self.weight_decay = tuple(self.group_weight_decay)
@@ -289,14 +289,18 @@ class Optimizer(Cell):
     def _build_single_lr(self, learning_rate, name):
         """Build learning rate value, convert learning rate to a Parameter or a LearningRateSchedule."""
         if isinstance(learning_rate, float):
-            learning_rate = Parameter(Tensor(learning_rate, mstype.float32), name)
+            learning_rate = Parameter(Tensor(learning_rate, mstype.float32))
+            learning_rate.name = name
             if self.is_group_lr and self.dynamic_lr:
                 learning_rate = _ConvertToCell(learning_rate)
+                learning_rate.learning_rate.name = name
             return learning_rate
         if isinstance(learning_rate, Tensor) and learning_rate.dim() == 0:
-            learning_rate = Parameter(learning_rate, name)
+            learning_rate = Parameter(learning_rate)
+            learning_rate.name = name
             if self.is_group_lr and self.dynamic_lr:
                 learning_rate = _ConvertToCell(learning_rate)
+                learning_rate.learning_rate.name = name
             return learning_rate
         if isinstance(learning_rate, Tensor) and learning_rate.dim() == 1:
             return _IteratorLearningRate(learning_rate, name)
@@ -357,7 +361,7 @@ class Optimizer(Cell):
     def _init_group_params(self, parameters, learning_rate, weight_decay):
         """Initialize learning rate or weight decay in group params."""
         self._parse_group_params(parameters, learning_rate)
-        default_lr = self._build_single_lr(learning_rate, 'learning_rate')
+        default_lr = self._build_single_lr(learning_rate, "learning_rate")
 
         params_store = []
         for group_num, group_param in enumerate(parameters):
@@ -553,6 +557,7 @@ def _tensor_apply_decay(weight_decay, if_apply, weight, gradient):
 _grad_scale = C.MultitypeFuncGraph("grad_scale")
 _indices_deduplicate = C.MultitypeFuncGraph("indices_deduplicate")
 
+
 @_grad_scale.register("Number", "Tensor")
 def tensor_grad_scale(scale, grad):
     """Get grad with scale."""
@@ -610,7 +615,8 @@ class _IteratorLearningRate(LearningRateSchedule):
         else:
             raise TypeError("Learning rate should be Tensor.")
 
-        self.learning_rate = Parameter(learning_rate, name)
+        self.learning_rate = Parameter(learning_rate)
+        self.learning_rate.name = name
         self.gather = P.GatherV2()
 
     def construct(self, global_step):

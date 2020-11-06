@@ -67,11 +67,11 @@ class LayerNorm(nn.Cell):
 
 
 class SubNet(Cell):
-    def __init__(self, index):
+    def __init__(self):
         super().__init__()
         self.matmul = P.MatMul()
         self.relu = P.ReLU()
-        self.weight = Parameter(Tensor(np.ones([128, 128]), dtype=ms.float32), "matmul_w"+str(index))
+        self.weight = Parameter(Tensor(np.ones([128, 128]), dtype=ms.float32))
         self.layernorm1 = LayerNorm((128,)).to_float(mstype.float32)
 
     def construct(self, x):
@@ -88,9 +88,8 @@ class Net(Cell):
         self.neg = P.Neg().shard(strategy2)
         self.mul_weight = Parameter(mul_weight, "w1")
         self.num_layers = num_layers
-        self.layers = nn.CellList()
-        for i in range(num_layers):
-            self.layers.append(SubNet(i))
+        layers = [SubNet() for i in range(num_layers)]
+        self.layers = nn.CellList(layers)
 
     def construct(self, x):
         for i in range(self.num_layers):

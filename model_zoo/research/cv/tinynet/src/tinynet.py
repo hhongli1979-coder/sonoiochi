@@ -498,8 +498,7 @@ class DepthWiseConv(nn.Cell):
                                            pad_mode="pad",
                                            group=in_planes)
 
-            self.weight = Parameter(initializer(weight_init,
-                                                [in_planes*1, 1, kernel_size, kernel_size]), name='depthwise_weight')
+            self.weight = Parameter(initializer(weight_init, [in_planes*1, 1, kernel_size, kernel_size]))
 
         else:
             self.depthwise_conv = P.DepthwiseConv2dNative(channel_multiplier=1,
@@ -507,8 +506,7 @@ class DepthWiseConv(nn.Cell):
                                                           stride=stride, pad_mode='pad',
                                                           pad=int(kernel_size/2))
 
-            self.weight = Parameter(initializer(weight_init,
-                                                [1, in_planes, kernel_size, kernel_size]), name='depthwise_weight')
+            self.weight = Parameter(initializer(weight_init, [1, in_planes, kernel_size, kernel_size]))
 
     def construct(self, x):
         x = self.depthwise_conv(x, self.weight)
