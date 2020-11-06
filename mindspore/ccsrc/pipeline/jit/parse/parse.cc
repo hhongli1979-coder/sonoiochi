@@ -1358,8 +1358,13 @@ FunctionBlockPtr Parser::ParseForLoop(const FunctionBlockPtr &block, const py::o
   CNodePtr target_var = body_block->func_graph()->NewCNodeInOrder({op_getitem, iter_node, loop_var});
   WriteAssignVars(body_block, target_node, target_var);
   // create 'i = i + 1'
+<<<<<<< HEAD
   CNodePtr loop_var_inc =
     body_block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimScalarAdd), loop_var, NewValueNode(1)});
+=======
+  CNodePtr loop_var_inc = body_block->func_graph()->NewCNodeInOrder(
+    {NewValueNode(prim::kPrimScalarAdd), loop_var, NewValueNode(static_cast<int64_t>(1))});
+>>>>>>> [auto-monad] Resolve rebase master conflits
   body_block->WriteVariable(loop_var->name(), loop_var_inc);
 
   // link the variable name with the target
