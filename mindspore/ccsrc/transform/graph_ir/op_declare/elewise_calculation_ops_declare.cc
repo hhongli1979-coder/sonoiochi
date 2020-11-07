@@ -70,6 +70,54 @@ ATTR_MAP(AcosGrad) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(AcosGrad) = {{0, OUTPUT_DESC(z)}};
 REG_ADPT_DESC(AcosGrad, kNameACosGrad, ADPT_DESC(AcosGrad))
 
+// Asin
+INPUT_MAP(Asin) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(Asin) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Asin) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Asin, kNameAsin, ADPT_DESC(Asin))
+
+// AsinGrad
+INPUT_MAP(AsinGrad) = {{1, INPUT_DESC(y)}, {2, INPUT_DESC(dy)}};
+ATTR_MAP(AsinGrad) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(AsinGrad) = {{0, OUTPUT_DESC(z)}};
+REG_ADPT_DESC(AsinGrad, kNameAsinGrad, ADPT_DESC(AsinGrad))
+
+// Asinh
+INPUT_MAP(Asinh) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(Asinh) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Asinh) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Asinh, kNameAsinh, ADPT_DESC(Asinh))
+
+// AsinhGrad
+INPUT_MAP(AsinhGrad) = {{1, INPUT_DESC(y)}, {2, INPUT_DESC(dy)}};
+ATTR_MAP(AsinhGrad) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(AsinhGrad) = {{0, OUTPUT_DESC(z)}};
+REG_ADPT_DESC(AsinhGrad, kNameAsinhGrad, ADPT_DESC(AsinhGrad))
+
+// Atan
+INPUT_MAP(Atan) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(Atan) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Atan) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Atan, kNameAtan, ADPT_DESC(Atan))
+
+// AtanGrad
+INPUT_MAP(AtanGrad) = {{1, INPUT_DESC(y)}, {2, INPUT_DESC(dy)}};
+ATTR_MAP(AtanGrad) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(AtanGrad) = {{0, OUTPUT_DESC(z)}};
+REG_ADPT_DESC(AtanGrad, kNameAtanGrad, ADPT_DESC(AtanGrad))
+
+// Atanh
+INPUT_MAP(Atanh) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(Atanh) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Atanh) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Atanh, kNameAtanh, ADPT_DESC(Atanh))
+
+// AtanhGrad
+INPUT_MAP(AtanhGrad) = {{1, INPUT_DESC(y)}, {2, INPUT_DESC(dy)}};
+ATTR_MAP(AtanhGrad) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(AtanhGrad) = {{0, OUTPUT_DESC(z)}};
+REG_ADPT_DESC(AtanhGrad, kNameAtanhGrad, ADPT_DESC(AtanhGrad))
+
 // Acosh
 INPUT_MAP(Acosh) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(Acosh) = EMPTY_ATTR_MAP;

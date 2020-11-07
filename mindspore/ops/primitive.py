@@ -31,13 +31,13 @@ class Primitive(Primitive_):
 
     Examples:
         >>> add = Primitive('add')
-        >>>
+        ...
         >>> # or work with prim_attr_register:
         >>> # init a Primitive class with attr1 and attr2
         >>> class Add(Primitive):
-        >>>     @prim_attr_register
-        >>>     def __init__(self, attr1, attr2):
-        >>>         # check attr1 and attr2 or do some initializations
+        ...     @prim_attr_register
+        ...     def __init__(self, attr1, attr2):
+        ...         # check attr1 and attr2 or do some initializations
         >>> # init a Primitive obj with attr1=1 and attr2=2
         >>> add = Add(attr1=1, attr2=2)
     """
@@ -300,16 +300,16 @@ class PrimitiveWithInfer(Primitive):
     Examples:
         >>> # init a Primitive class with infer
         >>> class Add(PrimitiveWithInfer):
-        >>>     @prim_attr_register
-        >>>     def __init__(self):
-        >>>         pass
-        >>>
-        >>>     def infer_shape(self, x, y):
-        >>>         return x # output shape same as first input 'x'
-        >>>
-        >>>     def infer_dtype(self, x, y):
-        >>>         return x # output type same as first input 'x'
-        >>>
+        ...     @prim_attr_register
+        ...     def __init__(self):
+        ...         pass
+        ...
+        ...     def infer_shape(self, x, y):
+        ...         return x # output shape same as first input 'x'
+        ...
+        ...     def infer_dtype(self, x, y):
+        ...         return x # output type same as first input 'x'
+        ...
         >>> # init a Primitive obj
         >>> add = Add()
     """
@@ -477,13 +477,13 @@ def constexpr(fn=None, get_instance=True, name=None):
         >>> # make an operator to calculate tuple len
         >>> @constexpr
         >>> def tuple_len(x):
-        >>>     return len(x)
+        ...     return len(x)
         >>> assert tuple_len(a) == 2
-        >>>
+        ...
         >>> # make a operator class to calculate tuple len
         >>> @constexpr(get_instance=False, name="TupleLen")
         >>> def tuple_len_class(x):
-        >>>     return len(x)
+        ...     return len(x)
         >>> assert tuple_len_class()(a) == 2
     """
 

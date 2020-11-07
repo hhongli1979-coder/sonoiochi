@@ -29,9 +29,9 @@ Register the python primitive debug implementation function of a primitive opera
 Examples:
     >>> @vm_impl_registry.register(P.Type)
     >>> def vm_impl_dtype(self):
-    >>>     def vm_impl(x):
-    >>>         return type(x)
-    >>>     return vm_impl
+    ...     def vm_impl(x):
+    ...         return type(x)
+    ...     return vm_impl
 """
 
 
