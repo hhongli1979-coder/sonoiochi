@@ -991,7 +991,7 @@ def get_bprop_kl_div_loss(self):
     return bprop
 
 
-@bprop_getters.register(P.Dropout)
+@bprop_getters.register(inner.Dropout)
 def get_bprop_dropout(self):
     """Grad definition for `Dropout` operation."""
     grad = G.DropoutGrad(self.keep_prob)

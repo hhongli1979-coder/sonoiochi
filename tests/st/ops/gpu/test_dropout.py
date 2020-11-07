@@ -17,13 +17,13 @@ import pytest
 
 import mindspore.nn as nn
 from mindspore import Tensor
-from mindspore.ops import operations as P
+from mindspore.ops.operations import _inner_ops as inner
 
 
 class Net(nn.Cell):
     def __init__(self, keep_prob):
         super(Net, self).__init__()
-        self.drop = P.Dropout(keep_prob)
+        self.drop = inner.Dropout(keep_prob)
 
     def construct(self, x_):
         return self.drop(x_)

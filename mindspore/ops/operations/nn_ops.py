@@ -5378,46 +5378,6 @@ class SparseApplyFtrlV2(PrimitiveWithInfer):
         return var_dtype, accum_dtype, linear_dtype
 
 
-class Dropout(PrimitiveWithInfer):
-    """
-    During training, randomly zeroes some of the elements of the input tensor with probability.
-
-    Args:
-        keep_prob (float): The keep rate, between 0 and 1, e.g. keep_prob = 0.9,
-          means dropping out 10% of input units.
-
-    Inputs:
-        - **input** (Tensor) - The input tensor.
-
-    Outputs:
-        - **output** (Tensor) - with the same shape as the input tensor.
-        - **mask** (Tensor) - with the same shape as the input tensor.
-
-    Examples:
-        >>> dropout = P.Dropout(keep_prob=0.5)
-        >>> x = Tensor((20, 16, 50, 50), mindspore.float32)
-        >>> output, mask = dropout(x)
-        >>> print(output)
-        [ 0.	32.	0.	0.]
-        >>> print(mask)
-        [0.	1.	0.	0.]
-    """
-
-    @prim_attr_register
-    def __init__(self, keep_prob=0.5):
-        self.keep_prob = validator.check_float_range(keep_prob, 0, 1, Rel.INC_RIGHT, "keep_prob", self.name)
-
-    def infer_shape(self, x_shape):
-        validator.check_int(len(x_shape), 1, Rel.GE, "x_shape", self.name)
-        mask_shape = x_shape
-        return x_shape, mask_shape
-
-    def infer_dtype(self, x_dtype):
-        valid_dtypes = (mstype.float16, mstype.float32)
-        validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
-        return x_dtype, x_dtype
-
-
 class CTCLoss(PrimitiveWithInfer):
     """
     Calculates the CTC (Connectionist Temporal Classification) loss and the gradient.
