@@ -63,10 +63,6 @@ class TreeAdapter {
   // Optional optimizations status
   bool OptimizationEnabled() const { return optimize_; }
 
-  // Getter function to get the total number of epochs to be run on this tree.
-  // @return total number of epochs
-  int32_t num_epochs() { return num_epochs_; }
-
  private:
   // This function runs a mandatory pass checking the syntax and semantics of the IR tree.
   Status PrePass(std::shared_ptr<DatasetNode> ir);
@@ -83,7 +79,6 @@ class TreeAdapter {
   std::unique_ptr<DataBuffer> cur_db_;
   std::unordered_map<std::string, int32_t> column_name_map_;
   std::unique_ptr<ExecutionTree> tree_;
-  int32_t num_epochs_;
   bool optimize_;  // Flag to enable optional optimization pass
 };
 }  // namespace dataset

@@ -21,22 +21,34 @@
 #include <vector>
 
 #include "minddata/dataset/engine/datasetops/concat_op.h"
-
+#include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/status.h"
 namespace mindspore {
 namespace dataset {
 
 // Function to build ConcatOp
-ConcatNode::ConcatNode(const std::vector<std::shared_ptr<DatasetNode>> &datasets) { this->children = datasets; }
+ConcatNode::ConcatNode(const std::vector<std::shared_ptr<DatasetNode>> &datasets) { this->AddChildren(datasets); }
+
+std::shared_ptr<DatasetNode> ConcatNode::Copy() {
+  std::vector<std::shared_ptr<DatasetNode>> empty_vector;
+  empty_vector.clear();
+  auto node = std::make_shared<ConcatNode>(empty_vector);
+  return node;
+}
+
+std::string ConcatNode::Print() const {
+  std::string me = Name();
+  return me;
+}
 
 Status ConcatNode::ValidateParams() {
-  if (children.size() < 2) {
+  if (children_.size() < 2) {
     std::string err_msg = "ConcatNode: concatenated datasets are not specified.";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
 
-  if (find(children.begin(), children.end(), nullptr) != children.end()) {
+  if (find(children_.begin(), children_.end(), nullptr) != children_.end()) {
     std::string err_msg = "ConcatNode: concatenated datasets should not be null.";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
@@ -53,5 +65,16 @@ std::vector<std::shared_ptr<DatasetOp>> ConcatNode::Build() {
   return node_ops;
 }
 
+// Visitor accepting method for NodePass
+Status ConcatNode::Accept(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->Visit(shared_from_base<ConcatNode>(), modified);
+}
+
+// Visitor accepting method for NodePass
+Status ConcatNode::AcceptAfter(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->VisitAfter(shared_from_base<ConcatNode>(), modified);
+}
 }  // namespace dataset
 }  // namespace mindspore

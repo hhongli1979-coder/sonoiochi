@@ -176,7 +176,7 @@ class ExecutionTree {
   //    For example, repeatOp inlining
   //
   // @return Status - The error code return
-  Status Prepare(int num_epochs = -1);
+  Status Prepare(int num_epochs = -1, bool partial = false);
 
   // Compulsory transformation/action pre optimization.
   // @return Status - The error code return
@@ -275,6 +275,8 @@ class ExecutionTree {
   std::unique_ptr<ProfilingManager> profiling_manager_;  // Profiling manager
   bool optimize_;                                        // Flag to enable optional optimizations
   std::function<OptPass(OptPass)> pre_pass_override_;    // function ptr that overrides pre pass, called in PrePrepare()
+  bool partially_prepare_;                               // Temporary: during migration to IR true
+                                                         //            perform remaining passes.
 };
 }  // namespace dataset
 }  // namespace mindspore

@@ -236,6 +236,100 @@ DatasetNode::DatasetNode() {
   rows_per_buffer_ = cfg->rows_per_buffer();
   connector_que_size_ = cfg->op_connector_size();
   worker_connector_size_ = cfg->worker_connector_size();
+  cache_ = nullptr;
+  parent_ = nullptr;
+  children_.clear();
+}
+
+std::shared_ptr<DatasetNode> DatasetNode::DeepCopy() {
+  // Need to revisit. Some of the embedded objects may not be copied properly, such as SamplerObj, SchemaObj.
+  std::shared_ptr<DatasetNode> new_node;
+  new_node = this->Copy();
+  for (const auto &c : this->Children()) {
+    auto c_node = c->DeepCopy();
+    new_node->AddChild(c_node);
+  }
+  return new_node;
+}
+
+std::string DatasetNode::PrintColumns(std::vector<std::string> columns) const {
+  std::string me;
+  if (columns.empty()) {
+    me = "<nil>";
+  } else {
+    me = "[";
+    auto i = 0;
+    for (auto it = columns.begin(); it < columns.end(); ++it, ++i) {
+      me += *it;
+      if (i < columns.size() - 1) {
+        me += ", ";
+      } else {
+        me += "]";
+      }
+    }
+  }
+  return me;
+}
+
+std::string DatasetNode::PrintTree() const {
+  int level = 0;
+  return this->PrintTree(&level);
+}
+
+std::string DatasetNode::PrintTree(int *level) const {
+  std::string plan;
+  const std::string prefix = "+-";
+  const std::string indent = "  ";
+  plan = prefix + this->Print();
+  for (const auto &c : this->Children()) {
+    plan += '\n';
+    ++(*level);
+    for (auto i = 0; i < *level; i++) {
+      plan += indent;
+    }
+    plan += c->PrintTree(level);
+    --(*level);
+  }
+  return plan;
+}
+
+void DatasetNode::AddChild(std::shared_ptr<DatasetNode> child) {
+  if (child != nullptr) {
+    // Severe the current tie between the child and its parent first.
+    auto parent = child->parent_;
+    if (parent != nullptr) {
+      // Remove this child from the parent's list of children
+      for (auto it = parent->children_.begin(); it != parent->children_.end();) {
+        if (*it == child) {
+          it = parent->children_.erase(it);
+        } else {
+          ++it;
+        }
+      }
+    }
+    // Then establish the new parent-child relationship with the new parent.
+    children_.push_back(child);
+    child->parent_ = this;
+  }
+}
+
+void DatasetNode::AddChildren(std::vector<std::shared_ptr<DatasetNode>> children) {
+  for (auto const &child : children) {
+    this->AddChild(child);
+  }
+}
+
+Status DatasetNode::Remove() {
+  DatasetNode *grandparent = this->parent_;
+  RETURN_UNEXPECTED_IF_NULL(grandparent);
+  if (!this->children_.empty()) {
+    // Ask its parent to adopt the children.
+    grandparent->AddChildren(this->children_);
+  }
+  this->parent_ = nullptr;
+  this->children_.clear();
+  // Do we need to free "this"?
+  return Status::OK();
 }
 
 // In DFS tree traversal, each node is visited twice. Accept is called on the first visit.
@@ -249,6 +343,18 @@ Status DatasetNode::Accept(NodePass *p, bool *modified) {
 Status DatasetNode::AcceptAfter(NodePass *p, bool *modified) {
   // This method will only be called if its derived class does not implement one.
   return p->VisitAfter(shared_from_this(), modified);
+}
+
+// Visitor accepting method for NodePass
+Status SourceNode::Accept(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->Visit(shared_from_base<SourceNode>(), modified);
+}
+
+// Visitor accepting method for NodePass
+Status SourceNode::AcceptAfter(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->VisitAfter(shared_from_base<SourceNode>(), modified);
 }
 }  // namespace dataset
 }  // namespace mindspore

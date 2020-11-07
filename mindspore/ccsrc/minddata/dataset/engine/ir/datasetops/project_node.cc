@@ -29,7 +29,17 @@ namespace dataset {
 // Function to build ProjectOp
 ProjectNode::ProjectNode(std::shared_ptr<DatasetNode> child, const std::vector<std::string> &columns)
     : columns_(columns) {
-  this->children.push_back(child);
+  this->AddChild(child);
+}
+
+std::shared_ptr<DatasetNode> ProjectNode::Copy() {
+  auto node = std::make_shared<ProjectNode>(nullptr, this->columns_);
+  return node;
+}
+
+std::string ProjectNode::Print() const {
+  std::string me = Name() + "(column: " + PrintColumns(columns_) + ")";
+  return me;
 }
 
 Status ProjectNode::ValidateParams() {
