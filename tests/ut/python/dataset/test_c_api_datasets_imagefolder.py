@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-import mindspore.c_dataset as ds
+import mindspore.dataset as ds
 from mindspore import log as logger
 
 DATA_DIR = "../data/dataset/testPK/data"

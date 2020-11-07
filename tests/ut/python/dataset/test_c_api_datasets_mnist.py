@@ -19,7 +19,7 @@ import os
 import pytest
 import numpy as np
 import matplotlib.pyplot as plt
-import mindspore.c_dataset as ds
+import mindspore.dataset as ds
 from mindspore import log as logger
 
 DATA_DIR = "../data/dataset/testMnistData"

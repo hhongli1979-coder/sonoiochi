@@ -14,8 +14,8 @@
 # ==============================================================================
 import numpy as np
 
-import mindspore.c_dataset as ds
-import mindspore.c_dataset.transforms.c_transforms as data_trans
+import mindspore.dataset as ds
+import mindspore.dataset.transforms.c_transforms as data_trans
 from mindspore import log as logger
 
 DATA_FILE = "../data/dataset/testManifestData/test.manifest"

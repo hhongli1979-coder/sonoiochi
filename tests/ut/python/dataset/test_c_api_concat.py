@@ -15,9 +15,9 @@
 import numpy as np
 import pytest
 
-import mindspore.c_dataset as ds
-import mindspore.c_dataset.transforms.c_transforms as C
-import mindspore.c_dataset.transforms.vision.py_transforms as F
+import mindspore.dataset as ds
+import mindspore.dataset.transforms.c_transforms as C
+import mindspore.dataset.transforms.vision.py_transforms as F
 from mindspore import log as logger
 
 def test_concat_14():

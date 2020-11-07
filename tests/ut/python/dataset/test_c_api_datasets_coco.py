@@ -13,8 +13,8 @@
 # limitations under the License.
 # ==============================================================================
 import numpy as np
-import mindspore.c_dataset as ds
-import mindspore.c_dataset.transforms.vision.c_transforms as vision
+import mindspore.dataset as ds
+import mindspore.dataset.vision.c_transforms as vision
 
 DATA_DIR = "../data/dataset/testCOCO/train/"
 DATA_DIR_2 = "../data/dataset/testCOCO/train"

@@ -2872,9 +2872,7 @@ class ImageFolderDataset(MappableDataset):
         self.cache = cache
         if cache is not None:
             raise NotImplementedError
-        if sampler is not None:
-            sampler = sampler.get_internal_sampler()
-        self.cpp_dataset = cde.ImageFolderNode(dataset_dir, decode, sampler, extensions, class_indexing).SetNumWorkers(
+        self.cpp_dataset = cde.ImageFolderNode(dataset_dir, decode, self.sampler, extensions, class_indexing).SetNumWorkers(
             num_parallel_workers)
 
     def get_args(self):
@@ -5241,7 +5239,7 @@ class CLUEDataset(SourceDataset):
     @check_cluedataset
     def __init__(self, dataset_files, task='AFQMC', usage='train', num_samples=None,
                  num_parallel_workers=None, shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, cache=None):
-        super().__init__(num_parallel_workers)
+        super().__init__()
         self.dataset_files = self._find_files(dataset_files)
         self.dataset_files.sort()
         self.num_samples = num_samples
@@ -5391,6 +5389,8 @@ class CLUEDataset(SourceDataset):
                                        non_mappable=True)
         self.cache = cache
         # C default values
+        if not isinstance(dataset_files, list):
+            dataset_files = [dataset_files]
         shuffle_flag = 2
         if not isinstance(shuffle, Shuffle):
             if shuffle:

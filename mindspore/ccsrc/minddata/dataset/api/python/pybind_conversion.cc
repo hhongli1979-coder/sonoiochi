@@ -80,10 +80,12 @@ std::vector<std::shared_ptr<DatasetNode>> toDatasetNode(std::shared_ptr<DatasetN
   return vector;
 }
 
-std::shared_ptr<SamplerObj> toSamplerObj(std::shared_ptr<SamplerRT> sampler) {
-  if (sampler) {
-    std::shared_ptr<SamplerObj> sampler_obj = std::make_shared<PreBuiltSamplerObj>(sampler);
-    return sampler_obj;
+std::shared_ptr<SamplerObj> toSamplerObj(std::optional<py::handle> py_sampler) {
+  if (py_sampler) {
+    auto create = py::reinterpret_borrow<py::object>(py_sampler.value()).attr("create");
+    std::shared_ptr<SamplerRT> sampler = create().cast<std::shared_ptr<SamplerRT>>();
+    std::shared_ptr<SamplerObj> sampler_obj = std::make_shared<PreBuiltSamplerObj>(std::move(sampler));
+    return sampler_obj; 
   } else {
     THROW_IF_ERROR([]() { RETURN_STATUS_UNEXPECTED("Error: sampler input is not SamplerRT."); }());
   }

@@ -14,7 +14,7 @@
 # ==============================================================================
 import numpy as np
 
-import mindspore.c_dataset as ds
+import mindspore.dataset as ds
 from mindspore import log as logger
 
 

@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 
-import mindspore.c_dataset as ds
+import mindspore.dataset as ds
 
 
 # def test_clue():

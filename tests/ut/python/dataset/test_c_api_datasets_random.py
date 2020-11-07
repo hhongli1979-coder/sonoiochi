@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 import mindspore.common.dtype as mstype
-import mindspore.c_dataset as ds
+import mindspore.dataset as ds
 from mindspore import log as logger
 
 # just a basic test with parallel random data op

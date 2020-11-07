@@ -30,7 +30,7 @@ std::vector<std::shared_ptr<TensorOperation>> toTensorOperations(std::optional<p
 
 std::vector<std::shared_ptr<DatasetNode>> toDatasetNode(std::shared_ptr<DatasetNode> self, py::list datasets);
 
-std::shared_ptr<SamplerObj> toSamplerObj(std::shared_ptr<SamplerRT> sampler);
+std::shared_ptr<SamplerObj> toSamplerObj(std::optional<py::handle> py_sampler);
 
 ShuffleMode toShuffleMode(const int32_t shuffle);
 
