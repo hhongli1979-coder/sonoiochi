@@ -1516,6 +1516,10 @@ void PynativeExecutor::EndGraphByOutId(const std::string &out_id, const py::obje
     resource_->set_func_graph(newfg);
     Popp();
   }
+  for (auto &output_tensor : output_tensors_) {
+    MS_LOG(ERROR) << "tensor id: " << output_tensor->id()
+                  << ", address use count: " << output_tensor->device_address().use_count();
+  }
 }
 
 FuncGraphPtr PynativeExecutor::MakeGradGraph(const py::object &cell, const py::args &args) {
@@ -1608,6 +1612,14 @@ void PynativeExecutor::GradNetInner(const GradOperationPtr &grad, const py::obje
 
   MS_LOG(DEBUG) << "Start opt";
   PynativeOptimizeAction(resource_);
+  for (const auto &elem : op_forward_map_) {
+    auto &output_value = elem.second;
+    std::vector<tensor::TensorPtr> tensors;
+    TensorValueToTensor(output_value, &tensors);
+    for (const auto &tensor : tensors) {
+      MS_LOG(ERROR) << "tensor id: " << tensor->id() << ", address use count: " << tensor->device_address().use_count();
+    }
+  }
   TaskEmitAction(resource_);
   ExecuteAction(resource_);
   cell_graph_map_[cell_id].second = true;

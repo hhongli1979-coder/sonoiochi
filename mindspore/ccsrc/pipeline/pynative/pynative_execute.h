@@ -78,6 +78,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   PynativeExecutor(const PynativeExecutor &) = delete;
   PynativeExecutor &operator=(const PynativeExecutor &) = delete;
 
+  std::vector<tensor::TensorPtr> output_tensors_;
   bool grad_flag() { return grad_flag_; }
   void set_grad_flag(bool flag) { grad_flag_ = flag; }
 

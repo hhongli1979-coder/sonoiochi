@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "backend/session/session_basic.h"
+#include "pipeline/pynative/pynative_execute.h"
 #include <utility>
 #include <algorithm>
 #include <unordered_map>
@@ -1026,8 +1027,8 @@ void SessionBasic::UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_grap
     auto &tensor = item.first;
     auto &node = item.second.first;
     auto &output_index = item.second.second;
-    auto address = AnfAlgo::GetMutableOutputAddr(node, output_index);
-    tensor->set_device_address(address);
+    tensor->set_device_address(AnfAlgo::GetMutableOutputAddr(node, output_index));
+    pynative::PynativeExecutor::GetInstance()->output_tensors_.emplace_back(tensor);
     tensor->SetNeedWait(false);
   }
 }
