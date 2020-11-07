@@ -162,333 +162,203 @@ Status NodePass::BFSNodeVisit(std::shared_ptr<DatasetNode> node_ir, bool *modifi
   return Status::OK();
 }
 
-// For datasetops IR
+// For non-leaf IR node
 Status NodePass::Visit(std::shared_ptr<BatchNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<BatchNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::Visit(std::shared_ptr<BucketBatchByLengthNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<BucketBatchByLengthNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
-#ifndef ENABLE_ANDROID
-Status NodePass::Visit(std::shared_ptr<BuildSentenceVocabNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
-Status NodePass::VisitAfter(std::shared_ptr<BuildSentenceVocabNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-#endif
-
 Status NodePass::Visit(std::shared_ptr<BuildVocabNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<BuildVocabNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::Visit(std::shared_ptr<ConcatNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<ConcatNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::Visit(std::shared_ptr<MapNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<MapNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::Visit(std::shared_ptr<ProjectNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<ProjectNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::Visit(std::shared_ptr<RenameNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<RenameNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::Visit(std::shared_ptr<RepeatNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<RepeatNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::Visit(std::shared_ptr<ShuffleNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<ShuffleNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::Visit(std::shared_ptr<SkipNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<SkipNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
+Status NodePass::Visit(std::shared_ptr<TakeNode> node, bool *modified) {
+  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+Status NodePass::VisitAfter(std::shared_ptr<TakeNode> node, bool *modified) {
+  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+Status NodePass::Visit(std::shared_ptr<TransferNode> node, bool *modified) {
+  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+Status NodePass::VisitAfter(std::shared_ptr<TransferNode> node, bool *modified) {
+  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+Status NodePass::Visit(std::shared_ptr<ZipNode> node, bool *modified) {
+  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+Status NodePass::VisitAfter(std::shared_ptr<ZipNode> node, bool *modified) {
+  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
+}
 #ifdef ENABLE_PYTHON
 Status NodePass::Visit(std::shared_ptr<SyncWaitNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<SyncWaitNode> node, bool *modified) {
-  // Fallback to base class visitor by default
+  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+#endif
+#ifndef ENABLE_ANDROID
+Status NodePass::Visit(std::shared_ptr<BuildSentenceVocabNode> node, bool *modified) {
+  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+Status NodePass::VisitAfter(std::shared_ptr<BuildSentenceVocabNode> node, bool *modified) {
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
 #endif
 
-Status NodePass::Visit(std::shared_ptr<TakeNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
-Status NodePass::VisitAfter(std::shared_ptr<TakeNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
-Status NodePass::Visit(std::shared_ptr<TransferNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
-Status NodePass::VisitAfter(std::shared_ptr<TransferNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
-Status NodePass::Visit(std::shared_ptr<ZipNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
-Status NodePass::VisitAfter(std::shared_ptr<ZipNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
-// For datasetops/source IR
+// For leaf IR Node
 Status NodePass::Visit(std::shared_ptr<AlbumNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<AlbumNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::Visit(std::shared_ptr<CelebANode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<CelebANode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::Visit(std::shared_ptr<Cifar100Node> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<Cifar100Node> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::Visit(std::shared_ptr<Cifar10Node> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<Cifar10Node> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
-#ifndef ENABLE_ANDROID
-Status NodePass::Visit(std::shared_ptr<CLUENode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
-Status NodePass::VisitAfter(std::shared_ptr<CLUENode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-#endif
-
 Status NodePass::Visit(std::shared_ptr<CocoNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<CocoNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
-#ifndef ENABLE_ANDROID
-Status NodePass::Visit(std::shared_ptr<CSVNode> node, bool *modified) {
-  // Fallback to base class visitor by default
+Status NodePass::Visit(std::shared_ptr<ImageFolderNode> node, bool *modified) {
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
-Status NodePass::VisitAfter(std::shared_ptr<CSVNode> node, bool *modified) {
-  // Fallback to base class visitor by default
+Status NodePass::VisitAfter(std::shared_ptr<ImageFolderNode> node, bool *modified) {
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-#endif
-
+Status NodePass::Visit(std::shared_ptr<ManifestNode> node, bool *modified) {
+  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+Status NodePass::VisitAfter(std::shared_ptr<ManifestNode> node, bool *modified) {
+  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+Status NodePass::Visit(std::shared_ptr<MnistNode> node, bool *modified) {
+  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+Status NodePass::VisitAfter(std::shared_ptr<MnistNode> node, bool *modified) {
+  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+Status NodePass::Visit(std::shared_ptr<RandomNode> node, bool *modified) {
+  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+Status NodePass::VisitAfter(std::shared_ptr<RandomNode> node, bool *modified) {
+  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+Status NodePass::Visit(std::shared_ptr<VOCNode> node, bool *modified) {
+  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+Status NodePass::VisitAfter(std::shared_ptr<VOCNode> node, bool *modified) {
+  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
+}
 #ifdef ENABLE_PYTHON
 Status NodePass::Visit(std::shared_ptr<GeneratorNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<GeneratorNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
 #endif
-
-Status NodePass::Visit(std::shared_ptr<ImageFolderNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
-Status NodePass::VisitAfter(std::shared_ptr<ImageFolderNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
-Status NodePass::Visit(std::shared_ptr<ManifestNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
-Status NodePass::VisitAfter(std::shared_ptr<ManifestNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
 #ifndef ENABLE_ANDROID
+Status NodePass::Visit(std::shared_ptr<CLUENode> node, bool *modified) {
+  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+Status NodePass::VisitAfter(std::shared_ptr<CLUENode> node, bool *modified) {
+  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+Status NodePass::Visit(std::shared_ptr<CSVNode> node, bool *modified) {
+  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
+}
+Status NodePass::VisitAfter(std::shared_ptr<CSVNode> node, bool *modified) {
+  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
+}
 Status NodePass::Visit(std::shared_ptr<MindDataNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<MindDataNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-#endif
-
-Status NodePass::Visit(std::shared_ptr<MnistNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
-Status NodePass::VisitAfter(std::shared_ptr<MnistNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
-Status NodePass::Visit(std::shared_ptr<RandomNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
-Status NodePass::VisitAfter(std::shared_ptr<RandomNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
-#ifndef ENABLE_ANDROID
 Status NodePass::Visit(std::shared_ptr<TextFileNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<TextFileNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-#endif
-
-#ifndef ENABLE_ANDROID
 Status NodePass::Visit(std::shared_ptr<TFRecordNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-
 Status NodePass::VisitAfter(std::shared_ptr<TFRecordNode> node, bool *modified) {
-  // Fallback to base class visitor by default
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
 #endif
-
-Status NodePass::Visit(std::shared_ptr<VOCNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-
-Status NodePass::VisitAfter(std::shared_ptr<VOCNode> node, bool *modified) {
-  // Fallback to base class visitor by default
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
 
 //////////////////////////////////
 // This section of code will be removed once the migration of optimizer from DatasetOp to DatasetNode is done.
