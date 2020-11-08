@@ -216,11 +216,11 @@ int Conv2DGradFilter::GetActivationType() const {
 
 int Conv2DGradFilter::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
   if (2 != inputs.size()) {
-    MS_LOG(ERROR) << "Conv2d Grad Filter should have 3 inputs";
+    MS_LOG(ERROR) << "Conv2d Grad Filter should have 2 inputs, but it got " << inputs.size() << "\n";
     return RET_ERROR;
   }
   if (1 != outputs.size()) {
-    MS_LOG(ERROR) << "Conv2d Grad Filter should have one output";
+    MS_LOG(ERROR) << "Conv2d Grad Filter should have one output but it got " << outputs.size() << "\n";
     return RET_ERROR;
   }
 

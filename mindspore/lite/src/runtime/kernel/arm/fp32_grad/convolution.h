@@ -39,7 +39,7 @@ class ConvolutionTrainCPUKernel : public LiteKernel {
 #ifdef ENABLE_ARM32
   const int chunk = C4NUM;
 #else
-  const int chunk = C12NUM;
+  int chunk = C12NUM;
 #endif  
 };
 

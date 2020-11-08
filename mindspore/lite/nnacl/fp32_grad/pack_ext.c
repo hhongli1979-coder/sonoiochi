@@ -20,7 +20,6 @@
 
 static int is_a_ge_zero_and_a_lt_b(int a, int b) { return (unsigned)(a) < (unsigned)(b); }
 
-
 void rolling_im2col_hwc(const float *in_data, float *data_col, const ConvParameter *conv_param, int rows, int start) {
   const int pad_left = conv_param->pad_l_;
   const int pad_up = conv_param->pad_u_;
@@ -70,13 +69,10 @@ void rolling_im2col_hwc(const float *in_data, float *data_col, const ConvParamet
   }
 }
 
-
 void RollingIm2ColPackUnitFp32(const float *input_data, const ConvParameter *conv_param, float *packed_input,
                                int real_cal_num, int block_index) {
-  if (conv_param->group_ == 1) Im2ColPackUnitFp32(input_data, conv_param, packed_input, real_cal_num, block_index);
-  else
     rolling_im2col_hwc(input_data, packed_input, conv_param, real_cal_num, block_index);
-  }
+}
 
 // output matrix is (kernel_h*kernel_w*channels)X(output_h*output_w)
 void im2row_hwc(const float *in_data, float *data_row, const ConvParameter *conv_param, bool transpose) {
