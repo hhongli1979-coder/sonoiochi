@@ -239,6 +239,7 @@ if (BUILD_MINDDATA STREQUAL "full")
         ${CORE_DIR}/utils/ms_utils.cc
         )
 
+    find_package(Threads REQUIRED)
     target_link_libraries(minddata-lite
         securec
         jpeg-turbo
@@ -247,6 +248,7 @@ if (BUILD_MINDDATA STREQUAL "full")
 	#opencv_imgcodecs
 	#opencv_imgproc
         mindspore::json
+        Threads::Threads
         )
 
     # ref: https://github.com/android/ndk/issues/1202

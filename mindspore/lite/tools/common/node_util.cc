@@ -54,8 +54,8 @@ static const std::vector<schema::PrimitiveType> nhwcOpList = {
 
 static const std::vector<schema::PrimitiveType> nhwcOpAllInputList = {
 #ifdef SUPPORT_TRAIN
-  schema::PrimitiveType_PoolingGrad, schema::PrimitiveType_ActivationGrad,
-  schema::PrimitiveType_Conv2DGradFilter, schema::PrimitiveType_BNGrad
+  schema::PrimitiveType_PoolingGrad, schema::PrimitiveType_ActivationGrad, schema::PrimitiveType_Conv2DGradFilter,
+  schema::PrimitiveType_BNGrad
 #endif
 };
 

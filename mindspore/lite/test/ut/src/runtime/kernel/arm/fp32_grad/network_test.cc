@@ -626,7 +626,6 @@ TEST_F(NetworkTest, retina_net) {
   delete model;
   delete session;
   delete context;
-
 }
 
 TEST_F(NetworkTest, mobileface_net) {

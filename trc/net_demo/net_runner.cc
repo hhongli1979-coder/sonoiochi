@@ -25,21 +25,20 @@ class NetRunner {
   float RelativeErr(int data_size, float *correct_data, float *output_data);
   void usage();
   char *ReadFile(const std::string &file, size_t *size) const;
-  int  ReadCifar10File(const std::string &file, std::vector<DataLabelTuple> &dataset);
+  int ReadCifar10File(const std::string &file, std::vector<DataLabelTuple> &dataset);
   void InitializeDatabase(std::string dpath, std::vector<DataLabelTuple> &dataset);
-  void InitializeCifar10BinDatabase(std::string dpath, 
-		                    std::vector<DataLabelTuple> &train_dataset, 
-		                    std::vector<DataLabelTuple> &test_dataset );
+  void InitializeCifar10BinDatabase(std::string dpath, std::vector<DataLabelTuple> &train_dataset,
+                                    std::vector<DataLabelTuple> &test_dataset);
   std::vector<mindspore::tensor::MSTensor *> SearchOutputs(
     const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) const;
   mindspore::tensor::MSTensor *SearchOutputsForSize(mindspore::session::TrainSession *session, size_t size) const;
   std::vector<int> FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
-               const std::vector<DataLabelTuple> &dataset, bool is_train_set) const;
+                            const std::vector<DataLabelTuple> &dataset, bool is_train_set) const;
   float CheckAccuracy(mindspore::session::TrainSession *session) const;
   void FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs);
   std::vector<FileTuple> ReadFileList(std::string dpath);
   std::vector<FileTuple> ReadDir(const std::string dpath);
-  
+
   const std::string test_path = "testing";
   const std::string train_path = "training";
   int epochs = 100;
@@ -90,10 +89,10 @@ char *NetRunner::ReadFile(const std::string &file, size_t *size) const {
 
 int NetRunner::ReadCifar10File(const std::string &file, std::vector<DataLabelTuple> &dataset) {
   const size_t channels = 3;
-  const size_t height   = 32;
-  const size_t width    = 32;
+  const size_t height = 32;
+  const size_t width = 32;
   const size_t cStride = width * height;
-  const size_t hStride = channels*width;
+  const size_t hStride = channels * width;
 
   std::string realPath(file);
   std::ifstream ifs(realPath);
@@ -113,27 +112,28 @@ int NetRunner::ReadCifar10File(const std::string &file, std::vector<DataLabelTup
   std::unique_ptr<unsigned char[]> chw_buffer(new unsigned char[file_size]);
 
   ifs.seekg(0, std::ios::beg);
-  ifs.read((char*)(chw_buffer.get()), file_size);
+  ifs.read((char *)(chw_buffer.get()), file_size);
   ifs.close();
 
-  auto data_size = file_size/3073;
+  auto data_size = file_size / 3073;
 
-  for(std::size_t i = 0; i < data_size; ++i){
-    std::unique_ptr<float[]> hwc_bin_image(new (std::nothrow) float[height*width*channels]);
+  for (std::size_t i = 0; i < data_size; ++i) {
+    std::unique_ptr<float[]> hwc_bin_image(new (std::nothrow) float[height * width * channels]);
 
     int data_start = i * 3073;
     int label = int(chw_buffer[data_start]);
 
     data_start++;
     // memcpy((char*)chw_bin_image, &(buffer[i * 3073 + 1]), channels*height*width*sizeof(float));
-    for(size_t h = 0; h < height; h++){
-      for(size_t w = 0; w < width; w++){
-        for(size_t c = 0; c < channels; c++){
-          hwc_bin_image[h*hStride + w*channels + c] = ((float)(chw_buffer[data_start + c*cStride + h*width + w]))/255.0;
+    for (size_t h = 0; h < height; h++) {
+      for (size_t w = 0; w < width; w++) {
+        for (size_t c = 0; c < channels; c++) {
+          hwc_bin_image[h * hStride + w * channels + c] =
+            ((float)(chw_buffer[data_start + c * cStride + h * width + w])) / 255.0;
         }
       }
     }
-    DataLabelTuple data_entry = std::make_tuple((char*)(hwc_bin_image.release()), label);
+    DataLabelTuple data_entry = std::make_tuple((char *)(hwc_bin_image.release()), label);
     dataset.push_back(data_entry);
   }
   return data_size;
@@ -216,10 +216,9 @@ void NetRunner::InitializeDatabase(std::string dpath, std::vector<DataLabelTuple
   }
 }
 
-void NetRunner::InitializeCifar10BinDatabase(std::string dpath, 
-		                             std::vector<DataLabelTuple> &train_ds, 
-					     std::vector<DataLabelTuple> &test_ds) {
-  int total_data=0;
+void NetRunner::InitializeCifar10BinDatabase(std::string dpath, std::vector<DataLabelTuple> &train_ds,
+                                             std::vector<DataLabelTuple> &test_ds) {
+  int total_data = 0;
   num_of_classes = 10;
   total_data += ReadCifar10File(dpath + "/data_batch_1.bin", train_ds);
   total_data += ReadCifar10File(dpath + "/data_batch_2.bin", train_ds);
@@ -236,7 +235,7 @@ mindspore::tensor::MSTensor *NetRunner::SearchOutputsForSize(mindspore::session:
   for (auto it = outputs.begin(); it != outputs.end(); ++it) {
     if (it->second->ElementsNum() == size) return it->second;
   }
-  std::cout <<  "Model does not have an output tensor with size " << size << std::endl;
+  std::cout << "Model does not have an output tensor with size " << size << std::endl;
   return nullptr;
 }
 
@@ -250,7 +249,7 @@ std::vector<mindspore::tensor::MSTensor *> NetRunner::SearchOutputs(
 }
 
 std::vector<int> NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
-                        const std::vector<DataLabelTuple> &dataset, bool is_train_set=false) const {
+                                     const std::vector<DataLabelTuple> &dataset, bool is_train_set = false) const {
   std::vector<int> labels_vec;
   static unsigned int idx = 1;
   int total_size = dataset.size();
@@ -277,7 +276,7 @@ std::vector<int> NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> 
   if (label_index != -1) {
     if (inputs.at(label_index)->ElementsNum() == batch_size) {  // sparse
       auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
-      for (int i = 0; i < batch_size; i++)  labels[i] = labels_vec[i];
+      for (int i = 0; i < batch_size; i++) labels[i] = labels_vec[i];
     } else {
       auto labels = reinterpret_cast<float *>(inputs.at(label_index)->MutableData());
       std::fill(labels, labels + inputs.at(label_index)->ElementsNum(), 0.f);
@@ -340,8 +339,7 @@ int NetRunner::train() {
     InitializeCifar10BinDatabase(data_dir, train_set, test_set);
   else if (!const_flag) {
     InitializeDatabase(test_path, test_set);
-    if (eval_mode == false) 
-      InitializeDatabase(train_path, train_set);
+    if (eval_mode == false) InitializeDatabase(train_path, train_set);
   }
   if (eval_mode == false) {
     session->Train();
@@ -355,11 +353,10 @@ int NetRunner::train() {
 
       if (outputsv != nullptr) {
         auto loss = reinterpret_cast<float *>(outputsv->MutableData());
-        if (i%10 == 9)
-          printf("%d: Loss is %f [min=%f] max_acc=%f\n", i + 1, loss[0], min_loss, max_acc);
+        if (i % 10 == 9) printf("%d: Loss is %f [min=%f] max_acc=%f\n", i + 1, loss[0], min_loss, max_acc);
         if (min_loss > loss[0]) {
           min_loss = loss[0];
-          if ((i > 9*epochs / 10) || (last_loss_acc/min_loss >= 10)) {
+          if ((i > 9 * epochs / 10) || (last_loss_acc / min_loss >= 10)) {
             last_loss_acc = min_loss;
 
             float acc = CheckAccuracy(session);
@@ -427,8 +424,6 @@ bool NetRunner::read_args(int argc, char *argv[]) {
   return true;
 }
 
-
-
 float NetRunner::RelativeErr(int data_size, float *correct_data, float *output_data) {
   float diffSum = 0.0f;
   float sum = 0.0f;
@@ -461,10 +456,8 @@ int NetRunner::train_ut() {
   auto ret = session->CompileTrainGraph(model);
   assert(ret == 0);
   auto inputs = session->GetInputs();
-  
-  
-  num_of_classes=10;
-  
+
+  num_of_classes = 10;
 
 #if 0
   size_t size_in1;
@@ -497,10 +490,8 @@ int NetRunner::train_ut() {
 
   session->RunGraph();
 
-  
-
 #else
-FigureInputs(inputs);
+  FigureInputs(inputs);
   size_t size_in1;
   char *in1 = ReadFile("/home/haim/git-proj/ut_ms/train_io/resnet_input1.bin", &size_in1);
   size_t size_in2;
@@ -509,15 +500,13 @@ FigureInputs(inputs);
   float *out1 = (float *)ReadFile("/home/haim/git-proj/ut_ms/train_io/resnet_output1.bin", &size_out1);
   size_t size_out2;
   float *out2 = (float *)ReadFile("/home/haim/git-proj/ut_ms/train_io/resnet_output2.bin", &size_out2);
- 
 
   session->Eval();
   char *data = reinterpret_cast<char *>(inputs.at(data_index)->MutableData());
   inputs = session->GetInputs();
   data = reinterpret_cast<char *>(inputs.at(data_index)->MutableData());
-  memcpy(data, in1 , size_in1);
+  memcpy(data, in1, size_in1);
   session->RunGraph();
-
 
   auto outputsv = session->GetOutputByTensorName("707");
   auto scores = reinterpret_cast<float *>(outputsv->MutableData());
@@ -527,17 +516,16 @@ FigureInputs(inputs);
   session->Train();
   inputs = session->GetInputs();
   data = reinterpret_cast<char *>(inputs.at(data_index)->MutableData());
-  memcpy(data, in1 , size_in1);
+  memcpy(data, in1, size_in1);
   char *data2 = reinterpret_cast<char *>(inputs.at(label_index)->MutableData());
-  memcpy(data2, in2 , size_in2);
+  memcpy(data2, in2, size_in2);
   session->RunGraph();
 
   session->Eval();
   inputs = session->GetInputs();
   data = reinterpret_cast<char *>(inputs.at(data_index)->MutableData());
-  memcpy(data, in1 , size_in1);
+  memcpy(data, in1, size_in1);
   session->RunGraph();
-
 
   outputsv = session->GetOutputByTensorName("707");
   scores = reinterpret_cast<float *>(outputsv->MutableData());
@@ -545,28 +533,26 @@ FigureInputs(inputs);
   float err_train = RelativeErr(batch_size * num_of_classes, out1, scores);
   printf("err_eval=%f err_train=%f\n", err_eval, err_train);
 
-   char *buf = new char[fb_size + 1];
-      assert(session->ExportToBuf(buf, &fb_size) != NULL);
-      std::string path = fb_name.substr(0, fb_name.find_last_of('.')) + "_device_" + std::to_string(epochs) + ".fb";
+  char *buf = new char[fb_size + 1];
+  assert(session->ExportToBuf(buf, &fb_size) != NULL);
+  std::string path = fb_name.substr(0, fb_name.find_last_of('.')) + "_device_" + std::to_string(epochs) + ".fb";
 
-      std::ofstream ofs(path);
-      assert(true == ofs.good());
-      assert(true == ofs.is_open());
+  std::ofstream ofs(path);
+  assert(true == ofs.good());
+  assert(true == ofs.is_open());
 
-      ofs.seekp(0, std::ios::beg);
-      ofs.write(buf, fb_size);
-      ofs.close();
-#endif      
+  ofs.seekp(0, std::ios::beg);
+  ofs.write(buf, fb_size);
+  ofs.close();
+#endif
   return 0;
 }
-
 
 int main(int argc, char **argv) {
   NetRunner nr;
 
-  if (nr.read_args(argc, argv))
-    nr.train();
-    //nr.train_ut();
+  if (nr.read_args(argc, argv)) nr.train();
+  // nr.train_ut();
   else
     return -1;
   return 0;

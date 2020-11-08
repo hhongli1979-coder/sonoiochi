@@ -638,7 +638,7 @@ TEST_F(TestArithmeticGradFp32, TestMaximumGradBroadcastFp32) {
 
   large_dim = std::vector<int>({1, 2, 3});
   small_dim = std::vector<int>({1, 3});
-  int large_size = (2*3);
+  int large_size = (2 * 3);
   int small_size = 3;
   size_t input_size;
   char *dx1_file = const_cast<char *>("./test_data/operators/x1_maximum.bin");
@@ -648,23 +648,23 @@ TEST_F(TestArithmeticGradFp32, TestMaximumGradBroadcastFp32) {
   auto dy_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(yt_path.c_str(), &input_size));
   EXPECT_EQ(input_size, large_size * sizeof(float));
   lite::Tensor *dy_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, large_dim);
-  dy_tensor->SetData(dy_data);
+  dy_tensor->set_data(dy_data);
 
   auto x1_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(dx1_file, &input_size));
   lite::Tensor *x1_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, small_dim);
-  x1_tensor->SetData(x1_data);
+  x1_tensor->set_data(x1_data);
 
   auto x2_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(dx2_file, &input_size));
   lite::Tensor *x2_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, large_dim);
-  x2_tensor->SetData(x2_data);
+  x2_tensor->set_data(x2_data);
 
   auto dx1_data = new float[small_size];
   lite::Tensor *dx1_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, small_dim);
-  dx1_tensor->SetData(dx1_data);
+  dx1_tensor->set_data(dx1_data);
 
   auto dx2_data = new float[large_size];
   lite::Tensor *dx2_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, large_dim);
-  dx2_tensor->SetData(dx2_data);
+  dx2_tensor->set_data(dx2_data);
 
   std::vector<lite::Tensor *> inputs = {x1_tensor, x2_tensor, dy_tensor};
   std::vector<lite::Tensor *> outputs = {dx1_tensor, dx2_tensor};
@@ -694,12 +694,12 @@ TEST_F(TestArithmeticGradFp32, TestMaximumGradBroadcastFp32) {
   EXPECT_EQ(0, lite::CompareRelativeOutput(output_ptr, output_path));
   for (auto tensor : inputs) {
     delete[] reinterpret_cast<float *>(tensor->MutableData());
-    tensor->SetData(nullptr);
+    tensor->set_data(nullptr);
     delete tensor;
   }
   for (auto tensor : outputs) {
     delete[] reinterpret_cast<float *>(tensor->MutableData());
-    tensor->SetData(nullptr);
+    tensor->set_data(nullptr);
     delete tensor;
   }
   delete kernel_obj;
@@ -707,4 +707,3 @@ TEST_F(TestArithmeticGradFp32, TestMaximumGradBroadcastFp32) {
 }
 
 }  // namespace mindspore
-

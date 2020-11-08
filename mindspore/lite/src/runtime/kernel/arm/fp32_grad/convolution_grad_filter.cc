@@ -51,8 +51,7 @@ int ConvolutionGradFilterCPUKernel::Init() {
   conv_param->output_h_ = dy_tensor->shape()[kNHWC_H];
   conv_param->output_w_ = dy_tensor->shape()[kNHWC_W];
 
-  ws_size = chunk * conv_param->kernel_h_ * conv_param->kernel_w_ *
-            conv_param->input_channel_ / conv_param->group_;
+  ws_size = chunk * conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
 
   int m = conv_param->output_h_ * conv_param->output_w_;
   int n = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
@@ -98,7 +97,7 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   for (i = 0; i < batch; ++i) {
     for (j = 0; j < groups; ++j) {
       for (int ci = 0; ci < m; ci += chunk) {
-        int real_chunk = MSMIN(m- ci, chunk);
+        int real_chunk = MSMIN(m - ci, chunk);
         float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
         float *mat_b = workspace;
         float *mat_c = dw_addr + j * nweights / groups;

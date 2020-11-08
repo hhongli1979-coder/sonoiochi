@@ -40,7 +40,7 @@ class ConvolutionTrainCPUKernel : public LiteKernel {
   const int chunk = C4NUM;
 #else
   const int chunk = C12NUM;
-#endif  
+#endif
 };
 
 kernel::LiteKernel *CpuConvTrainFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,

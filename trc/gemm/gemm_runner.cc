@@ -14,8 +14,6 @@
 #include "nnacl/fp32/matmul.h"
 #include "nnacl/op_base.h"
 
-
-
 /**
  * Copyright 2020 Huawei Technologies Co., Ltd
  *
@@ -32,10 +30,10 @@
  * limitations under the License.
  */
 
-static void transpose(const float *a, float *at, int row, int col, int stride) { 
+static void transpose(const float *a, float *at, int row, int col, int stride) {
   for (int r = 0; r < row; r++)
     for (int c = 0; c < col; c++) {
-    at[c * row + r] = a[r * stride + c];
+      at[c * row + r] = a[r * stride + c];
     }
 }
 
@@ -133,7 +131,7 @@ void gemm_cpu(int transpose_a, int transpose_b, int M, int N, int K, float alpha
 class GemmRunner {
  public:
   bool read_args(int argc, char *argv[]);
-  void setup(int m, int n, int k, int ta, int tb, int stride=0);
+  void setup(int m, int n, int k, int ta, int tb, int stride = 0);
   void clean();
   bool run_test(int m, int n, int k, int ta, int tb);
   bool run_test_matmul(int m, int n, int k, int ta, int tb);
@@ -201,8 +199,8 @@ void GemmRunner::setup(int m, int n, int k, int ta, int tb, int stride) {
   if (ta == 0) lda = k;
   ldb = k;
   if (tb == 0) ldb = n;
-  int row = m; // (ta) ? k : m;
-  int col = n;//  (tb) ? k : n;
+  int row = m;   // (ta) ? k : m;
+  int col = n;   //  (tb) ? k : n;
   int deep = k;  //(tb) ? n : k;
 #ifdef ENABLE_ARM32
   const int num = C4NUM;
@@ -210,15 +208,15 @@ void GemmRunner::setup(int m, int n, int k, int ta, int tb, int stride) {
   const int num = C12NUM;
 #endif
 
-  mat_a = (float *)malloc(sizeof(float) * (m+stride) * (k + stride));
+  mat_a = (float *)malloc(sizeof(float) * (m + stride) * (k + stride));
   mat_b = (float *)malloc(sizeof(float) * (k + stride) * (n + stride));
   mat_c = (float *)malloc(sizeof(float) * (m + stride) * (n + stride));
-  mat_c_gt = (float *)malloc(sizeof(float) * (m +  stride) * (n + stride));
-  int workspace_size = mat_size_total(row, col, deep,0);
+  mat_c_gt = (float *)malloc(sizeof(float) * (m + stride) * (n + stride));
+  int workspace_size = mat_size_total(row, col, deep, 0);
   workspace = (float *)malloc(workspace_size * sizeof(float));
-  fill_rnd_data(mat_a, (m+stride) * (k+stride));
-  fill_rnd_data(mat_b, (n+stride) * (k +stride));
-  fill_rnd_data(mat_c, (m + stride) *(n + stride));
+  fill_rnd_data(mat_a, (m + stride) * (k + stride));
+  fill_rnd_data(mat_b, (n + stride) * (k + stride));
+  fill_rnd_data(mat_c, (m + stride) * (n + stride));
   memcpy(mat_c_gt, mat_c, sizeof(float) * (m + stride) * (n + stride));
 }
 
@@ -240,10 +238,10 @@ void GemmRunner::clean() {
     mat_c_gt = nullptr;
   }
   if (workspace != nullptr) {
-   free(workspace);
-   workspace = nullptr;
+    free(workspace);
+    workspace = nullptr;
   }
-  }
+}
 bool GemmRunner::read_args(int argc, char *argv[]) {
   int opt;
   while ((opt = getopt(argc, argv, "m:n:k:a:bt")) != -1) {
@@ -278,50 +276,44 @@ bool GemmRunner::read_args(int argc, char *argv[]) {
 bool GemmRunner::run_test(int m, int n, int k, int ta, int tb) {
   gemm_cpu(ta, tb, m, n, k, alpha, mat_a, lda, mat_b, ldb, beta, mat_c_gt, ldc);
   gemm(ta, tb, m, n, k, alpha, mat_a, lda, mat_b, ldb, beta, mat_c, ldc);
-  
-  return CompareData(mat_c_gt, mat_c, m * n);
 
+  return CompareData(mat_c_gt, mat_c, m * n);
 }
 
 bool GemmRunner::run_test_matmul(int m, int n, int k, int ta, int tb) {
   bool res = false;
   for (int oa = 0; oa < 2; oa++)
-    for (int ob = 0; ob < 2; ob ++)
-      for (int oc = 0; oc < 2; oc ++) {
+    for (int ob = 0; ob < 2; ob++)
+      for (int oc = 0; oc < 2; oc++) {
         if (res) break;
         gemm_cpu(ta, tb, m, n, k, alpha, mat_a, lda + oa, mat_b, ldb + ob, beta, mat_c_gt, ldc + oc);
         gemm_matmul(ta, tb, m, n, k, alpha, mat_a, lda + oa, mat_b, ldb + ob, beta, mat_c, ldc + oc, workspace);
         res = CompareData(mat_c_gt, mat_c, m * n);
         if (res != false) {
           std::cout << "fail: oa=" << oa << " ob=" << ob << " oc=" << oc << "\n";
-   }
-  }
+        }
+      }
   return res;
 }
 
+unsigned long GemmRunner::measure_time(int loops) {
+  struct timespec start, end;
 
-
-
-
-
-  unsigned long GemmRunner::measure_time(int loops) {
-    struct timespec start, end;
-
-    int m = get_max_m();
-    int n = get_max_n();
-    int k = get_max_k();
-    setup(m, n, k, 0, 0);
-    clock_gettime(CLOCK_MONOTONIC, &start);
-    for (int loop = 1; loop < loops; loop++) {
-      for (int ta = 0; ta < 2; ta++) {
-        for (int tb = 0; tb < 2; tb++) {
-          gemm(1, 1, m, n, k, alpha, mat_a, lda, mat_b, ldb, beta, mat_c, ldc);
-        }
+  int m = get_max_m();
+  int n = get_max_n();
+  int k = get_max_k();
+  setup(m, n, k, 0, 0);
+  clock_gettime(CLOCK_MONOTONIC, &start);
+  for (int loop = 1; loop < loops; loop++) {
+    for (int ta = 0; ta < 2; ta++) {
+      for (int tb = 0; tb < 2; tb++) {
+        gemm(1, 1, m, n, k, alpha, mat_a, lda, mat_b, ldb, beta, mat_c, ldc);
       }
-    };
-    clock_gettime(CLOCK_MONOTONIC, &end);
-    clean();
-    return (end.tv_sec - start.tv_sec) * 1000000000LL + end.tv_nsec - start.tv_nsec;
+    }
+  };
+  clock_gettime(CLOCK_MONOTONIC, &end);
+  clean();
+  return (end.tv_sec - start.tv_sec) * 1000000000LL + end.tv_nsec - start.tv_nsec;
 }
 
 unsigned long GemmRunner::measure_matmul(int loops) {
@@ -334,7 +326,7 @@ unsigned long GemmRunner::measure_matmul(int loops) {
   for (int loop = 0; loop < loops; loop++) {
     for (int ta = 0; ta < 2; ta++) {
       for (int tb = 0; tb < 2; tb++) {
-        gemm_matmul(ta, tb, m, n, k, 1.0,mat_a, lda, mat_b,ldb, beta ,mat_c,n, workspace);
+        gemm_matmul(ta, tb, m, n, k, 1.0, mat_a, lda, mat_b, ldb, beta, mat_c, n, workspace);
       }
     }
   }
@@ -353,7 +345,7 @@ int main(int argc, char **argv) {
           for (int ta = 0; ta < 2; ta++) {
             for (int tb = 0; tb < 2; tb++) {
               if (pass) break;
-              gr.setup(m , n , k , ta, tb,2);
+              gr.setup(m, n, k, ta, tb, 2);
               pass = gr.run_test_matmul(m, n, k, ta, tb);
               if (pass)
                 std::cout << "fail cfg: m=" << m << " n=" << n << " k=" << k << " ta=" << ta << " tb=" << tb

@@ -232,8 +232,8 @@ class MS_API NetTrain {
   std::map<std::string, std::pair<int, float>> op_times_by_type_;
   std::map<std::string, std::pair<int, float>> op_times_by_name_;
 
-  session::KernelCallBack before_call_back_;
-  session::KernelCallBack after_call_back_;
+  mindspore::KernelCallBack before_call_back_;
+  mindspore::KernelCallBack after_call_back_;
 };
 
 int MS_API RunNetTrain(int argc, const char **argv);

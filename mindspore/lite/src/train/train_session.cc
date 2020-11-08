@@ -224,8 +224,6 @@ void TrainSession::Eval() {
   }
 }
 
-
-
 void TrainSession::BuildInferenceKernelsRecursive(kernel::LiteKernel *kernel, std::vector<kernel::LiteKernel *> *v) {
   if (std::find(v->begin(), v->end(), kernel) == v->end()) {  // kernel is not in vector
     v->push_back(kernel);
@@ -255,7 +253,6 @@ void TrainSession::BuildInferenceKernelsMap() {
       for (auto kernel : sub_graph->nodes()) {
         if (std::find(req_kernels.begin(), req_kernels.end(), kernel) != req_kernels.end()) {
           inference_kernels_.push_back(kernel);
-
         }
       }
     }
@@ -280,10 +277,8 @@ void TrainSession::MarkOptimizedKernels() {
         if (std::find(ot.begin(), ot.end(), it) != ot.end()) {
           kernel->set_trainable(true);
           break;
-}
-
-
-}
+        }
+      }
     }
   }
 }
@@ -293,8 +288,7 @@ bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
 }
 
 bool TrainSession::IsOptimizer(kernel::LiteKernel *kernel) const {
-  return ((kernel->Type() == schema::PrimitiveType_Adam) ||
-          (kernel->Type() == schema::PrimitiveType_Sgd) ||
+  return ((kernel->Type() == schema::PrimitiveType_Adam) || (kernel->Type() == schema::PrimitiveType_Sgd) ||
           (kernel->Type() == schema::PrimitiveType_ApplyMomentum));
 }
 

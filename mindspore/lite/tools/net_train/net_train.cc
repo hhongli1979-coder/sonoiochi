@@ -364,14 +364,13 @@ int NetTrain::RunNetTrain() {
     std::cerr << "New context failed while running " << model_name.c_str() << std::endl;
     return RET_ERROR;
   }
-  context->device_type_ = lite::DT_CPU;
 
   if (flags_->cpu_bind_mode_ == 2) {
-    context->cpu_bind_mode_ = MID_CPU;
+    context->device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = MID_CPU;
   } else if (flags_->cpu_bind_mode_ == 1) {
-    context->cpu_bind_mode_ = HIGHER_CPU;
+    context->device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = HIGHER_CPU;
   } else {
-    context->cpu_bind_mode_ = NO_BIND;
+    context->device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = NO_BIND;
   }
   context->thread_num_ = flags_->num_threads_;
   // context->enable_float16_ = flags_->enable_fp16_;
@@ -473,7 +472,7 @@ int NetTrain::InitCallbackParameter() {
   // before callback
   before_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
                           const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
-                          const session::CallBackParam &callParam) {
+                          const mindspore::CallBackParam &callParam) {
     if (before_inputs.empty()) {
       MS_LOG(INFO) << "The num of beforeInputs is empty";
     }
@@ -495,7 +494,7 @@ int NetTrain::InitCallbackParameter() {
   // after callback
   after_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
                          const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
-                         const session::CallBackParam &call_param) {
+                         const mindspore::CallBackParam &call_param) {
     uint64_t opEnd = GetTimeUs();
 
     if (after_inputs.empty()) {

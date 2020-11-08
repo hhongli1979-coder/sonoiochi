@@ -29,7 +29,8 @@ void ElementMulAndDivNegSquare(const float *a, const float *b, const float *deno
   }
 }
 
-void MaximumByAxes(const float *input0, const float *input1, const float *dy, const int *input0_dims, const int *input1_dims, const int *dy_dims, float *output0, float *output1, int num_dims) {
+void MaximumByAxes(const float *input0, const float *input1, const float *dy, const int *input0_dims,
+                   const int *input1_dims, const int *dy_dims, float *output0, float *output1, int num_dims) {
   int num_output0 = 1;
   int num_output1 = 1;
   int same_shape = 1;
@@ -45,8 +46,8 @@ void MaximumByAxes(const float *input0, const float *input1, const float *dy, co
     // Iterate through input_data.
     do {
       size_t offset = GetInputOffset(num_dims, input0_dims, input_iter);
-      output0[offset] = input0[offset] > input1[offset] ? dy[offset]: 0.;
-      output1[offset] = input1[offset] >= input0[offset] ? dy[offset]: 0.;
+      output0[offset] = input0[offset] > input1[offset] ? dy[offset] : 0.;
+      output1[offset] = input1[offset] >= input0[offset] ? dy[offset] : 0.;
     } while (NextIndex(num_dims, input0_dims, input_iter));
   } else {
     for (int idx = 0; idx < num_output0; ++idx) output0[idx] = 0.;  // zero output
@@ -66,14 +67,15 @@ void MaximumByAxes(const float *input0, const float *input1, const float *dy, co
       size_t offset0 = GetOutputOffset(num_dims, input0_dims, input_iter, num_axes0, axes0);
       size_t offset1 = GetOutputOffset(num_dims, input1_dims, input_iter, num_axes1, axes1);
       size_t yt_offset = GetInputOffset(num_dims, input0_dims, input_iter);
-      output0[offset0] += input0[offset0] > input1[offset1] ? dy[yt_offset]: 0.;
-      output1[offset1] += input1[offset1] >= input0[offset0] ? dy[yt_offset]: 0.;
+      output0[offset0] += input0[offset0] > input1[offset1] ? dy[yt_offset] : 0.;
+      output1[offset1] += input1[offset1] >= input0[offset0] ? dy[yt_offset] : 0.;
     } while (NextIndex(num_dims, dy_dims, input_iter));
   }
 }
 
-void MinimumByAxes(const float *input0, const float *input1, const float *dy, const int *input0_dims, const int *input1_dims, const int *dy_dims, float *output0, float *output1, int num_dims) {
-int num_output0 = 1;
+void MinimumByAxes(const float *input0, const float *input1, const float *dy, const int *input0_dims,
+                   const int *input1_dims, const int *dy_dims, float *output0, float *output1, int num_dims) {
+  int num_output0 = 1;
   int num_output1 = 1;
   int same_shape = 1;
   for (int idx = 0; idx < num_dims; ++idx) {
@@ -88,8 +90,8 @@ int num_output0 = 1;
     // Iterate through input_data.
     do {
       size_t offset = GetInputOffset(num_dims, input0_dims, input_iter);
-      output0[offset] = input0[offset] < input1[offset] ? dy[offset]: 0.;
-      output1[offset] = input1[offset] <= input0[offset] ? dy[offset]: 0.;
+      output0[offset] = input0[offset] < input1[offset] ? dy[offset] : 0.;
+      output1[offset] = input1[offset] <= input0[offset] ? dy[offset] : 0.;
     } while (NextIndex(num_dims, input0_dims, input_iter));
   } else {
     for (int idx = 0; idx < num_output0; ++idx) output0[idx] = 0;  // zero output
@@ -109,9 +111,8 @@ int num_output0 = 1;
       size_t offset0 = GetOutputOffset(num_dims, input0_dims, input_iter, num_axes0, axes0);
       size_t offset1 = GetOutputOffset(num_dims, input1_dims, input_iter, num_axes1, axes1);
       size_t yt_offset = GetInputOffset(num_dims, input0_dims, input_iter);
-      output0[offset0] += input0[offset0] < input1[offset1] ? dy[yt_offset]: 0.;
-      output1[offset1] += input1[offset1] <= input0[offset0] ? dy[yt_offset]: 0.;
+      output0[offset0] += input0[offset0] < input1[offset1] ? dy[yt_offset] : 0.;
+      output1[offset1] += input1[offset1] <= input0[offset0] ? dy[yt_offset] : 0.;
     } while (NextIndex(num_dims, dy_dims, input_iter));
   }
 }
-
