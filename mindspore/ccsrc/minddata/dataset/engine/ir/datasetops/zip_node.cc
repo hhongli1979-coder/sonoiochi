@@ -21,7 +21,7 @@
 #include <vector>
 
 #include "minddata/dataset/engine/datasetops/zip_op.h"
-
+#include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/status.h"
 namespace mindspore {
 namespace dataset {
@@ -54,6 +54,18 @@ std::vector<std::shared_ptr<DatasetOp>> ZipNode::Build() {
 
   node_ops.push_back(std::make_shared<ZipOp>(rows_per_buffer_, connector_que_size_));
   return node_ops;
+}
+
+// Visitor accepting method for NodePass
+Status ZipNode::Accept(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->Visit(shared_from_base<ZipNode>(), modified);
+}
+
+// Visitor accepting method for NodePass
+Status ZipNode::AcceptAfter(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->VisitAfter(shared_from_base<ZipNode>(), modified);
 }
 
 }  // namespace dataset

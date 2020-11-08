@@ -28,7 +28,10 @@ namespace dataset {
 
 GeneratorNode::GeneratorNode(py::function generator_function, const std::vector<std::string> &column_names,
                              const std::vector<DataType> &column_types)
-    : generator_function_(generator_function), column_names_(column_names), column_types_(column_types) {}
+    : DatasetNode(true),
+      generator_function_(generator_function),
+      column_names_(column_names),
+      column_types_(column_types) {}
 
 std::vector<std::shared_ptr<DatasetOp>> GeneratorNode::Build() {
   // A vector containing shared pointer to the Dataset Ops that this object will create

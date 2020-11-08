@@ -42,6 +42,13 @@ class TensorOperation : public std::enable_shared_from_this<TensorOperation> {
   virtual std::shared_ptr<TensorOp> Build() = 0;
 
   virtual Status ValidateParams() = 0;
+
+  /// \brief Check whether the operation is deterministic.
+  /// \return true if the operation will return deterministic result
+  bool Deterministic() const { return is_deterministic_; }
+
+ protected:
+  bool is_deterministic_{true};
 };
 
 // Transform operations for performing data transformation.

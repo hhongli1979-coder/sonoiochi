@@ -78,11 +78,11 @@ std::shared_ptr<SamplerObj> SelectSampler(int64_t num_samples, bool shuffle, int
 class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
  public:
   /// \brief Constructor
-  DatasetNode();
+  explicit DatasetNode(const bool mappable = false);
 
   /// \brief Constructor that initializes the cache
   /// \param dataset_cache DatasetCache
-  explicit DatasetNode(const std::shared_ptr<DatasetCache> &dataset_cache);
+  explicit DatasetNode(const std::shared_ptr<DatasetCache> &dataset_cache, const bool mappable = false);
 
   /// \brief Destructor
   ~DatasetNode() = default;
@@ -95,18 +95,36 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   /// \return Status Status::OK() if all the parameters are valid
   virtual Status ValidateParams() = 0;
 
-  const std::vector<std::shared_ptr<DatasetNode>> Children() const { return children; }
-
   /// \brief Pure virtual function for derived class to get the shard id of specific node
   /// \return Status Status::OK() if get shard id successfully
   virtual Status GetShardId(int32_t *shard_id) {
     return Status(StatusCode::kNotImplementedYet, __LINE__, __FILE__, "Method is not implemented yet.");
   }
 
+  /// \brief Getter function for child nodes
+  /// \return Child nodes
+  const std::vector<std::shared_ptr<DatasetNode>> Children() const { return children; }
+
+  /// \brief  Check if this node has cache
+  /// \return True if the data of this node will be cached
+  const bool IsCached() const { return (cache_ != nullptr); }
+
+  /// \brief  Check if this node is a mappable dataset. Only applicable to leaf nodes
+  /// \return True if the dataset represented by this node is a mappable dataset
+  const bool IsMappable() const { return (mappable_ == true); }
+
   /// \brief Setter function for runtime number of workers
   /// \param[in] num_workers The number of threads in this operator
   /// \return Shared pointer to the original object
   std::shared_ptr<DatasetNode> SetNumWorkers(int32_t num_workers);
+
+  /// \brief A helper templated function for casting "this" pointer to shared_ptr<derived>
+  ///     Similar to shared_from_this, except this one will give you the derived class as shared_ptr
+  /// \return A shared_ptr casted to the derived class
+  template <typename Derived>
+  std::shared_ptr<Derived> shared_from_base() {
+    return std::static_pointer_cast<Derived>(shared_from_this());
+  }
 
   /// \brief Base method for NodePass visit. A tree walk consists of walking down the tree and also walking back up
   ///     in a depth-first order. Accept is the node visit on the way down, whereas AcceptAfter is the node
@@ -136,6 +154,7 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   int32_t rows_per_buffer_;
   int32_t connector_que_size_;
   int32_t worker_connector_size_;
+  bool mappable_;
 };
 
 }  // namespace dataset

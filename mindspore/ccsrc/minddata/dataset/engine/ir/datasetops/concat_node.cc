@@ -21,7 +21,7 @@
 #include <vector>
 
 #include "minddata/dataset/engine/datasetops/concat_op.h"
-
+#include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/status.h"
 namespace mindspore {
 namespace dataset {
@@ -53,5 +53,16 @@ std::vector<std::shared_ptr<DatasetOp>> ConcatNode::Build() {
   return node_ops;
 }
 
+// Visitor accepting method for NodePass
+Status ConcatNode::Accept(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->Visit(shared_from_base<ConcatNode>(), modified);
+}
+
+// Visitor accepting method for NodePass
+Status ConcatNode::AcceptAfter(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->VisitAfter(shared_from_base<ConcatNode>(), modified);
+}
 }  // namespace dataset
 }  // namespace mindspore

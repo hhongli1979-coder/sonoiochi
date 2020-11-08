@@ -31,6 +31,7 @@ class BatchNode;
 class BucketBatchByLengthNode;
 class BuildVocabNode;
 class ConcatNode;
+class FilterNode;
 class MapNode;
 class ProjectNode;
 class RenameNode;
@@ -198,7 +199,7 @@ class NodePass : public Pass {
   // These pairs of Visit()/VisitAfter() for each derived class of DatasetNode are defined here.
   // Their implementation are in .cc file to avoid adding the include files of those derived classes.
   // The implementation simply falls back to call Visit()/VisitAfter of class DatasetNode, the parent of
-  // the derived classes. With this technique, the transformation classes derived from NodePass needs only to 
+  // the derived classes. With this technique, the transformation classes derived from NodePass needs only to
   // implement Visit()/VisitAfter() passing DatasetNode if it wants to action on any derived classes
   // of DatasetNode in the same way.
   // Note that virtual template functions are not permitted in C++.
@@ -212,6 +213,8 @@ class NodePass : public Pass {
   virtual Status VisitAfter(std::shared_ptr<BuildVocabNode> node, bool *modified);
   virtual Status Visit(std::shared_ptr<ConcatNode> node, bool *modified);
   virtual Status VisitAfter(std::shared_ptr<ConcatNode> node, bool *modified);
+  virtual Status Visit(std::shared_ptr<FilterNode> node, bool *modified);
+  virtual Status VisitAfter(std::shared_ptr<FilterNode> node, bool *modified);
   virtual Status Visit(std::shared_ptr<MapNode> node, bool *modified);
   virtual Status VisitAfter(std::shared_ptr<MapNode> node, bool *modified);
   virtual Status Visit(std::shared_ptr<ProjectNode> node, bool *modified);

@@ -19,6 +19,7 @@
 #include "minddata/dataset/core/client.h"
 #include "minddata/dataset/include/datasets.h"
 #include "minddata/dataset/engine/opt/pass.h"
+#include "minddata/dataset/engine/opt/pre/cache_validation_pass.h"
 #include "minddata/dataset/engine/opt/pre/input_validation_pass.h"
 
 namespace mindspore {
@@ -30,6 +31,7 @@ Status TreeAdapter::PrePass(std::shared_ptr<DatasetNode> ir) {
 
   MS_LOG(INFO) << "Running pre pass loops.";
   validations.push_back(std::make_unique<InputValidationPass>());
+  validations.push_back(std::make_unique<CacheValidationPass>());
 
   // Vector of flags for each action
   // Apply validation actions

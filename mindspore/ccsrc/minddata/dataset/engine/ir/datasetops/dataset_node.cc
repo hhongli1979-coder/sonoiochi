@@ -209,7 +209,10 @@ Status DatasetNode::AddCacheOp(std::vector<std::shared_ptr<DatasetOp>> *node_ops
   return Status::OK();
 }
 // Constructor to initialize the cache
-DatasetNode::DatasetNode(const std::shared_ptr<DatasetCache> &dataset_cache) : DatasetNode() { cache_ = dataset_cache; }
+DatasetNode::DatasetNode(const std::shared_ptr<DatasetCache> &dataset_cache, const bool mappable)
+    : DatasetNode(mappable) {
+  cache_ = dataset_cache;
+}
 
 std::shared_ptr<DatasetNode> DatasetNode::SetNumWorkers(int32_t num_workers) {
 #if !defined(_WIN32) && !defined(_WIN64)
@@ -229,13 +232,15 @@ std::shared_ptr<DatasetNode> DatasetNode::SetNumWorkers(int32_t num_workers) {
   return shared_from_this();
 }
 
-DatasetNode::DatasetNode() {
+DatasetNode::DatasetNode(const bool mappable) {
   // Fetch some default value from config manager
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   num_workers_ = cfg->num_parallel_workers();
   rows_per_buffer_ = cfg->rows_per_buffer();
   connector_que_size_ = cfg->op_connector_size();
   worker_connector_size_ = cfg->worker_connector_size();
+  cache_ = nullptr;
+  mappable_ = mappable;
 }
 
 // In DFS tree traversal, each node is visited twice. Accept is called on the first visit.

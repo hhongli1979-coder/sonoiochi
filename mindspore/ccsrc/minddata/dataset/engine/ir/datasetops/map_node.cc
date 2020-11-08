@@ -23,6 +23,7 @@
 
 #include "minddata/dataset/engine/datasetops/map_op/map_op.h"
 #include "minddata/dataset/include/transforms.h"
+#include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/status.h"
 namespace mindspore {
 namespace dataset {
@@ -92,5 +93,16 @@ Status MapNode::ValidateParams() {
   return Status::OK();
 }
 
+// Visitor accepting method for NodePass
+Status MapNode::Accept(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->Visit(shared_from_base<MapNode>(), modified);
+}
+
+// Visitor accepting method for NodePass
+Status MapNode::AcceptAfter(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->VisitAfter(shared_from_base<MapNode>(), modified);
+}
 }  // namespace dataset
 }  // namespace mindspore

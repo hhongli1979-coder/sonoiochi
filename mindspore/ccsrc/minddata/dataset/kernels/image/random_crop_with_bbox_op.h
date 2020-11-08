@@ -33,7 +33,9 @@ class RandomCropWithBBoxOp : public RandomCropOp {
                        bool pad_if_needed = kDefPadIfNeeded, uint8_t fill_r = kDefFillR, uint8_t fill_g = kDefFillG,
                        uint8_t fill_b = kDefFillB)
       : RandomCropOp(crop_height, crop_width, pad_top, pad_bottom, pad_left, pad_right, border_types, pad_if_needed,
-                     fill_r, fill_g, fill_b) {}
+                     fill_r, fill_g, fill_b) {
+    is_deterministic_ = false;
+  }
 
   ~RandomCropWithBBoxOp() override = default;
 
