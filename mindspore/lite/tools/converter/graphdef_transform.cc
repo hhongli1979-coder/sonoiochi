@@ -15,14 +15,12 @@
  */
 
 #include "tools/converter/graphdef_transform.h"
-#include <memory>
 #include <string>
 #include "schema/model_generated.h"
 #include "src/common/log_adapter.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/converter/legacy_optimizer/graph/dtype_trans_pass.h"
 #include "tools/converter/legacy_optimizer/fusion/format_trans_fusion_pass.h"
-#include "tools/converter/legacy_optimizer/fusion/format_trans_transpose_fusion_pass.h"
 #include "tools/converter/legacy_optimizer/fusion/quant_cast_fusion_pass.h"
 #include "tools/converter/legacy_optimizer/fusion/mul_add_fusion_pass.h"
 #include "tools/converter/legacy_optimizer/graph/trans_format_remove_pass.h"
@@ -32,8 +30,11 @@
 #include "tools/converter/legacy_optimizer/graph/trans_format_insert_pass.h"
 #include "tools/converter/legacy_optimizer/graph/isolated_node_remove_pass.h"
 #include "tools/converter/legacy_optimizer/graph/unused_node_remove_pass.h"
+#include "tools/converter/legacy_optimizer/graph/dropout_node_remove_pass.h"
 #include "tools/converter/legacy_optimizer/graph/topological_sort_pass.h"
-#include "tools/converter/quantizer/aware_quantizer.h"
+#include "tools/converter/legacy_optimizer/graph/tensor_quant_pass.h"
+#include "tools/converter/legacy_optimizer/graph/infer_quant_param_pass.h"
+#include "tools/converter/legacy_optimizer/graph/set_unused_quant_param_to_default_pass.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -43,25 +44,12 @@ GraphDefTransform::~GraphDefTransform() = default;
 
 void GraphDefTransform::SetGraphDef(schema::MetaGraphT *_dstDef) { graphDefT = _dstDef; }
 
-void GraphDefTransform::CreateQuantizer(const converter::Flags *flags) {
-  auto type = flags->quantType;
-  switch (type) {
-    case QuantType::QuantType_AwareTraining: {
-      MS_LOG(INFO) << "create AwareTrainingQuantizer!";
-      fbQuantizer = std::make_unique<quant::AwareQuantizer>(graphDefT, flags->inferenceType);
-      break;
-    }
-    default:
-      MS_LOG(INFO) << "will support quantizer type " << flags->quantTypeIn << " in the future";
-      break;
-  }
-}
-
 int GraphDefTransform::Transform(const converter::Flags &ctx) {
   STATUS status;
   {
     Optimizer unusedOpRemoveOptimizer;
     unusedOpRemoveOptimizer.AddPass(new UnusedNodeRemovePass());
+    unusedOpRemoveOptimizer.AddPass(new DropoutNodeRemovePass());
     unusedOpRemoveOptimizer.AddPass(new IsolatedNodeRemovePass());
     status = unusedOpRemoveOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
@@ -82,26 +70,13 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
 
   // generate and infer quant parameters
   {
-    if (fbQuantizer != nullptr) {
-      Optimizer topologicalOptimizer;
-      topologicalOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-      status = topologicalOptimizer.Run(graphDefT);
-      if (status != RET_OK && status != RET_NO_CHANGE) {
-        MS_LOG(ERROR) << "Run topologicalOptimizer graphPasses Failed";
-        return status;
-      }
-      if (ctx.quantType == QuantType_AwareTraining) {
-        status = fbQuantizer->GenerateQuantParam();
-        if (status != RET_OK) {
-          MS_LOG(ERROR) << "GenerateQuantParam failed";
-          return status;
-        }
-        status = fbQuantizer->DetermineNodeQuantType();
-        if (status != RET_OK) {
-          MS_LOG(ERROR) << "DetermineNodeQuant failed";
-          return status;
-        }
-      }
+    Optimizer inferQuantParamPass;
+    inferQuantParamPass.AddPass(new (std::nothrow) TopologicalSortPass());
+    inferQuantParamPass.AddPass(new (std::nothrow) InferQuantParamPass());
+    status = inferQuantParamPass.Run(graphDefT);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run topologicalOptimizer graphPasses Failed";
+      return status;
     }
   }
 
@@ -143,16 +118,6 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       return status;
     }
   }
-  {
-    Optimizer fusionOptimizer;
-    fusionOptimizer.AddPass(new (std::nothrow) FormatTransPermuteFusionPass());
-    fusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-    status = fusionOptimizer.Run(graphDefT);
-    if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOG(ERROR) << "Run fusionOptimizer graphPasses Failed";
-      return status;
-    }
-  }
 
   {
     Optimizer fusionOptimizer;
@@ -166,8 +131,12 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
   }
 
   // do quantization
-  if (fbQuantizer != nullptr) {
-    status = fbQuantizer->DoQuantize();
+  {
+    Optimizer tensorQuantOptimizer;
+    tensorQuantOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
+    tensorQuantOptimizer.AddPass(new (std::nothrow) InferShapePass());
+    tensorQuantOptimizer.AddPass(new (std::nothrow) TensorQuantPass());
+    status = tensorQuantOptimizer.Run(graphDefT);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "DoQuantize failed!";
       return status;
@@ -175,14 +144,17 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
   }
 
   // insert quantNode and deQuantNode
-  if (ctx.quantType == QuantType_AwareTraining) {
+  {
     Optimizer quantNodeOptimizer;
     auto dTypeTransPass = new (std::nothrow) DTypeTransPass();
-    dTypeTransPass->SetInputDataDType(ctx.inferenceType);
-    dTypeTransPass->SetOutputDataDType(ctx.inferenceType);
+    dTypeTransPass->SetInputDataDType(ctx.inputDataType);
+    dTypeTransPass->SetOutputDataDType(ctx.outputDataType);
+    quantNodeOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
+    quantNodeOptimizer.AddPass(new (std::nothrow) InferShapePass());
     quantNodeOptimizer.AddPass(dTypeTransPass);
     quantNodeOptimizer.AddPass(new (std::nothrow) QuantCastFusionPass());
     quantNodeOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+    quantNodeOptimizer.AddPass(new (std::nothrow) SetUnusedQuantParamToDefaultPass());
     status = quantNodeOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
       MS_LOG(ERROR) << "Run quantNodeOptimizer graphPasses Failed";

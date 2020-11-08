@@ -62,7 +62,7 @@ class DataBuffer;
 
 class NodePass;
 
-class Sampler;
+class SamplerRT;
 
 /// \brief The base class DatasetOp is the main tree node.  It is an abstract class, so
 /// the actual implementation of the operators will be derived from here.
@@ -80,7 +80,7 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
   /// Constructor
   /// \param op_connector_size - The size for the output connector of this operator.
   /// \param sampler - The sampler for the op
-  explicit DatasetOp(int32_t op_connector_size, std::shared_ptr<Sampler> sampler);
+  explicit DatasetOp(int32_t op_connector_size, std::shared_ptr<SamplerRT> sampler);
 
   /// Destructor
   virtual ~DatasetOp() { tree_ = nullptr; }
@@ -178,6 +178,22 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
   /// \param worker_id - The worker id
   /// \return Status - The error code return
   Status GetNextInput(std::unique_ptr<DataBuffer> *p_buffer, int32_t worker_id = 0, int32_t child_index = 0);
+
+  /// \brief Gets the dataset size
+  /// \return Status - The status code return
+  virtual Status GetDatasetSize(int64_t *dataset_size);
+
+  /// \brief Gets the batch size
+  /// \return Status - The status code return
+  virtual int64_t GetTreeBatchSize();
+
+  /// \brief Gets the repeat count
+  /// \return Status - The status code return
+  virtual int64_t GetTreeRepeatCount();
+
+  /// \brief Gets the number of classes
+  /// \return Status - The status code return
+  virtual Status GetNumClasses(int64_t *num_classes);
 
   /// \brief Performs handling for when an eoe message is received.
   /// The base class implementation simply flows the eoe message to output. Derived classes
@@ -331,15 +347,17 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
 
   /// Getter for the sampler
   /// \return Shared pointer to the sampler (may return nullptr)
-  std::shared_ptr<Sampler> sampler() { return sampler_; }
+  std::shared_ptr<SamplerRT> sampler() { return sampler_; }
 
   /// \brief Getter for the sampler, and it also removes the sampler from the op
   /// \param[out] sampler A pointer to the output sampler that was removed
   /// \return Status error code
-  Status FetchRemoveSampler(std::shared_ptr<Sampler> *sampler);
+  Status FetchRemoveSampler(std::shared_ptr<SamplerRT> *sampler);
 
+#ifndef ENABLE_ANDROID
   // Computes a CRC value for the operator
   static uint32_t GenerateCRC(const std::shared_ptr<DatasetOp> &op);
+#endif
 
   /// \brief A helper templated function for casting "this" pointer to shared_ptr<derived>
   ///     Similar to shared_from_this, except this one will give you the derived class as shared_ptr
@@ -350,7 +368,7 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
   }
 
   /// \brief Setter for the sampler.  Allows you to overwrite a previous sampler with a new one.
-  void SetSampler(std::shared_ptr<Sampler> sampler) { sampler_ = sampler; }
+  void SetSampler(std::shared_ptr<SamplerRT> sampler) { sampler_ = sampler; }
 
   /// \brief Checks if this is a leaf node (0 children)
   /// \return boolean returns true if it's a leaf
@@ -366,6 +384,9 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
   /// They would automatically wait on the QueueList when they are done.
   /// \return Status
   virtual Status WaitForWorkers() { return Status::OK(); }
+
+  /// \brief Add callback to DatasetOp, only MapOp supports Callback at the moment
+  void AddCallbacks(std::vector<std::shared_ptr<DSCallback>> callbacks) { callback_manager_.AddCallbacks(callbacks); }
 
  protected:
   /// \brief Removes a parent operator from this operator
@@ -391,7 +412,7 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
 
   std::vector<std::shared_ptr<DatasetOp>> child_;                // Child nodes
   std::vector<DatasetOp *> parent_;                              // Parent nodes. No ownership
-  std::shared_ptr<Sampler> sampler_;                             // Some leaf ops might have a sampler
+  std::shared_ptr<SamplerRT> sampler_;                           // Some leaf ops might have a sampler
   int32_t oc_queue_size_;                                        // Capacity for each out_connector_
   int32_t operator_id_;                                          // Generated id for the node
   ExecutionTree *tree_;                                          // Back pointer to our tree.
@@ -404,6 +425,8 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
   std::unordered_map<std::string, int32_t> column_name_id_map_;  // Mapping between col index and col name
   std::mutex column_name_map_mutex_;                             // For protecting shared access to the column map
   CallbackManager callback_manager_;                             // Manages callbacks associated with a DatasetOp
+  int64_t dataset_size_;                                         // Size of the dataset
+  int64_t num_classes_;                                          // Number of classes
 
  private:
   /// Sets the operator id.

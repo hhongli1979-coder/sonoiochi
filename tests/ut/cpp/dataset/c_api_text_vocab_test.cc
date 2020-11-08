@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <fstream>
-#include <iostream>
 #include <memory>
 #include <vector>
 #include <string>
@@ -25,7 +23,7 @@
 #include "minddata/dataset/include/transforms.h"
 #include "minddata/dataset/include/text.h"
 
-using namespace mindspore::dataset::api;
+using namespace mindspore::dataset;
 using mindspore::dataset::DataType;
 using mindspore::dataset::ShuffleMode;
 using mindspore::dataset::Status;
@@ -304,8 +302,8 @@ TEST_F(MindDataTestPipeline, TestVocabFromDatasetFail4) {
 
   // Create vocab from dataset
   // Expected failure: special tokens are already in the dataset
-  std::shared_ptr<Vocab> vocab = ds->BuildVocab({"text"}, {0, std::numeric_limits<int64_t>::max()},
-                                                std::numeric_limits<int64_t>::max(), {"world"});
+  std::shared_ptr<Vocab> vocab =
+    ds->BuildVocab({"text"}, {0, std::numeric_limits<int64_t>::max()}, std::numeric_limits<int64_t>::max(), {"world"});
   EXPECT_EQ(vocab, nullptr);
 }
 

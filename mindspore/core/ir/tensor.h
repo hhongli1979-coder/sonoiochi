@@ -160,7 +160,7 @@ class Tensor : public MetaTensor {
   // param data_type [TypeId] data type
   explicit Tensor(const std::vector<double> &input, const TypePtr &data_type = nullptr);
 
-  // brief Create 0 dimension tensor from an int scalar.
+  // brief Create 0 dimension tensor from an int64_t scalar.
   //
   // param input [int64] the data for tensor
   // param data_type [TypeId] data type
@@ -227,7 +227,7 @@ class Tensor : public MetaTensor {
   // brief Get Tensor data byte-size for c++ type
   //
   // return byte size of Tensor data
-  size_t Size() const { return data().nbytes(); }
+  size_t Size() const { return static_cast<size_t>(data().nbytes()); }
 
   void *data_c() const { return data_->data(); }
 
@@ -260,6 +260,8 @@ class Tensor : public MetaTensor {
   std::string ToString() const override;
 
   std::string ToStringRepr() const;
+
+  void CheckShape(const ShapeVector &shape) const;
 
   bool is_init() const { return init_flag_; }
   void set_init_flag(bool flag) { init_flag_ = flag; }
@@ -306,12 +308,16 @@ class Tensor : public MetaTensor {
 
   bool NeedSyncHostToDevice() const { return sync_status_ == kNeedSyncHostToDevice; }
 
+  bool IsGraphOutput() { return graph_output_; }
+  void SetIsGraphOutput() { graph_output_ = true; }
+
  private:
   bool init_flag_{false};
   TensorDataPtr data_{nullptr};
   std::string id_{""};
   mutable std::shared_ptr<WaitEvent> event_{nullptr};
   mutable TensorSyncStatus sync_status_{kNeedSyncHostToDevice};
+  bool graph_output_{false};
   DeviceSyncPtr device_sync_{nullptr};
   std::vector<Axis> padding_type_;
   TypePtr cast_dtype_{nullptr};

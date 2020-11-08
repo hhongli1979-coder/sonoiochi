@@ -32,6 +32,7 @@ from ..ops.functional import cast
 from ..parallel._tensor import _load_tensor_by_layout
 from ..common.tensor import Tensor
 
+
 class Cell(Cell_):
     """
     Base class for all neural networks.
@@ -41,9 +42,9 @@ class Cell(Cell_):
 
     Note:
         In general, the autograd algorithm will automatically generate the implementation of the gradient function,
-        but if bprop method is implemented, the gradient function
-        will be replaced by the bprop. The bprop implementation will receive a Tensor `dout` containing the gradient
-        of the loss w.r.t. the output, and a Tensor `out` containing the forward result. The bprop needs to compute the
+        but if back-propagation(bprop) method is implemented, the gradient function will be replaced by the bprop.
+        The bprop implementation will receive a Tensor `dout` containing the gradient of the loss w.r.t.
+        the output, and a Tensor `out` containing the forward result. The bprop needs to compute the
         gradient of the loss w.r.t. the inputs, gradient of the loss w.r.t. Parameter variables are not supported
         currently.
 
@@ -117,8 +118,7 @@ class Cell(Cell_):
 
     @property
     def _cell_tag(self):
-        # `<class 'xxxxxxx'>`
-        # -> `xxxxxxx`
+        # `<class 'xxxxxxx'>` to `xxxxxxx`
         return str(self.__class__)[8:-2]
 
     @already_run.setter
@@ -244,7 +244,8 @@ class Cell(Cell_):
         raise AttributeError("'{}' object has no attribute '{}'.".format(type(self).__name__, name))
 
     def __del__(self):
-        _pynative_exec.clear(str(id(self)))
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            _pynative_exec.clear(str(id(self)))
         if hasattr(self, "_create_time"):
             _executor.del_net_res(str(self._create_time))
 
@@ -261,6 +262,17 @@ class Cell(Cell_):
             object.__delattr__(self, name)
         self._attr_synced = False
 
+    def _cast_mixed_precision_inputs(self, inputs, dst_type):
+        res = list()
+        for item in inputs:
+            if isinstance(item, tuple):
+                res.append(self._cast_mixed_precision_inputs(item, dst_type))
+            elif item.dtype in {mstype.float16, mstype.float32}:
+                res.append(cast(item, dst_type))
+            else:
+                res.append(item)
+        return tuple(res)
+
     def cast_inputs(self, inputs, dst_type):
         res = list()
         for item in inputs:
@@ -271,19 +283,19 @@ class Cell(Cell_):
         return tuple(res)
 
     def __call__(self, *inputs, **kwargs):
+        if kwargs:
+            bound_args = inspect.signature(self.construct).bind(*inputs, **kwargs)
+            inputs = bound_args.args
+            kwargs = bound_args.kwargs
         if context.get_context("mode") == context.GRAPH_MODE:
             if kwargs:
                 raise ValueError("For 'graph' mode, the outermost network does not support passing "
-                                 "key-value pair parameters and variable key-value pair parameters.")
+                                 "variable key-value pair parameters.")
             if self.enable_hook:
                 raise ValueError("The graph mode does not support hook function.")
             out = self.compile_and_run(*inputs)
             return out
 
-        if kwargs:
-            bound_args = inspect.signature(self.construct).bind(*inputs, **kwargs)
-            inputs = bound_args.args
-            kwargs = bound_args.kwargs
         for item in inputs:
             if isinstance(item, numpy.ndarray):
                 raise TypeError("cell inputs should not be numpy array.")
@@ -299,9 +311,9 @@ class Cell(Cell_):
         cast_inputs = list()
         if hasattr(self, "_mindspore_flags"):
             if self._mindspore_flags.get('fp16'):
-                cast_inputs = self.cast_inputs(inputs, mstype.float16)
+                cast_inputs = self._cast_mixed_precision_inputs(inputs, mstype.float16)
             if self._mindspore_flags.get('fp32'):
-                cast_inputs = self.cast_inputs(inputs, mstype.float32)
+                cast_inputs = self._cast_mixed_precision_inputs(inputs, mstype.float32)
         if not cast_inputs:
             cast_inputs = inputs
         if self.enable_hook:
@@ -449,7 +461,7 @@ class Cell(Cell_):
             for key in params:
                 tensor = params[key].data
                 if key not in self.parameter_layout_dict:
-                    logger.info("layout dict does not contain the key %s", key)
+                    logger.info("layout dict does not contain the key %s.", key)
                     continue
                 if params[key].sliced:
                     logger.debug("Param %s is already sliced.", key)
@@ -458,8 +470,7 @@ class Cell(Cell_):
                 new_tensor = _load_tensor_by_layout(tensor, layout)
                 params[key].set_data(new_tensor, True)
         else:
-            raise TypeError('Parameters need OrderedDict type, but got {}'.
-                            format(type(params)))
+            raise TypeError("Parameters need OrderedDict type, but got {}.".format(type(params)))
 
     def _load_inputs(self, *inputs):
         """
@@ -480,7 +491,7 @@ class Cell(Cell_):
             key = self._construct_inputs_names[i]
             # if input is not used, self.parameter_layout_dict may not contain the key
             if key not in self.parameter_layout_dict:
-                logger.warning("layout dict does not contain the key %s", key)
+                logger.warning("Layout dict does not contain the key %s.", key)
                 parallel_inputs_run.append(tensor)
             else:
                 layout = self.parameter_layout_dict[key]
@@ -581,7 +592,7 @@ class Cell(Cell_):
 
     def cast_param(self, param):
         """
-        Cast parameter according to auto mix precison level in pynative mode.
+        Cast parameter according to auto mix precision level in pynative mode.
 
         Args:
             param (Parameter): The parameter to cast.
@@ -596,15 +607,13 @@ class Cell(Cell_):
                 param.set_cast_dtype()
         return param
 
-    def insert_child_to_cell(self, child_name, child):
+    def insert_child_to_cell(self, child_name, child_cell):
         """
-        Adds a child cell to the current cell.
-
-        Inserts a subcell with a given name to the current cell.
+        Adds a child cell to the current cell with a given name.
 
         Args:
             child_name (str): Name of the child cell.
-            child (Cell): The child cell to be inserted.
+            child_cell (Cell): The child cell to be inserted.
 
         Raises:
             KeyError: Child Cell's name is incorrect or duplicated with the other child name.
@@ -614,15 +623,13 @@ class Cell(Cell_):
             raise KeyError("Child cell name is incorrect.")
         if hasattr(self, child_name) and child_name not in self._cells:
             raise KeyError("Duplicate child name '{}'.".format(child_name))
-        if not isinstance(child, Cell) and child is not None:
+        if not isinstance(child_cell, Cell) and child_cell is not None:
             raise TypeError("Child cell type is incorrect.")
-        self._cells[child_name] = child
+        self._cells[child_name] = child_cell
 
     def construct(self, *inputs, **kwargs):
         """
-        Defines the computation to be performed.
-
-        This method must be overridden by all subclasses.
+        Defines the computation to be performed. This method must be overridden by all subclasses.
 
         Note:
             The inputs of the top cell only allow Tensor.
@@ -739,7 +746,7 @@ class Cell(Cell_):
         """
         Returns all untrainable parameters.
 
-        Returns a list of all untrainable parmeters.
+        Returns a list of all untrainable parameters.
 
         Args:
             recurse (bool): Whether contains the untrainable parameters of subcells. Default: True.
@@ -1012,13 +1019,16 @@ class Cell(Cell_):
 
     def set_param_ps(self, recurse=True, init_in_server=False):
         """
-        Set whether the trainable parameter is updated by parameter server.
+        Set whether the trainable parameters are updated by parameter server and whether the
+        trainable parameters are initialized on server.
 
         Note:
             It only works when a running task is in the parameter server mode.
 
         Args:
             recurse (bool): Whether sets the trainable parameters of subcells. Default: True.
+            init_in_server (bool): Whether trainable parameters updated by parameter server are
+            initialized on server. Default: False.
         """
         params = self.trainable_params(recurse)
         for param in params:

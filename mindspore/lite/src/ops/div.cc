@@ -16,6 +16,10 @@
 
 #include "src/ops/div.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -41,6 +45,9 @@ int Div::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::Fl
 }
 int Div::GetActivationType() const { return this->primitive_->value_as_Div()->activationType(); }
 
+PrimitiveC *DivCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Div>(primitive); }
+Registry DivRegistry(schema::PrimitiveType_Div, DivCreator);
 #endif
+
 }  // namespace lite
 }  // namespace mindspore

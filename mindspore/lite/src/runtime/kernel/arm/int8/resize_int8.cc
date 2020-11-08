@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include <vector>
-#include "src/kernel_registry.h"
-#include "nnacl/int8/resize.h"
-#include "schema/model_generated.h"
-#include "include/errorcode.h"
 #include "src/runtime/kernel/arm/int8/resize_int8.h"
+#include <vector>
+#include "include/errorcode.h"
+#include "nnacl/int8/resize_int8.h"
+#include "schema/model_generated.h"
+#include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -28,6 +28,8 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INVALID_OP_ATTR;
 using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
+
+using mindspore::lite::KernelRegistrar;
 
 namespace mindspore::kernel {
 int ResizeInt8CPUKernel::Init() {
@@ -84,7 +86,7 @@ int ResizeInt8CPUKernel::RunImpl(int task_id) {
 
   int ret = 0;
   switch (method_) {
-    case static_cast<int>(schema::ResizeMethod_BILINEAR): {
+    case static_cast<int>(schema::ResizeMethod_LINEAR): {
       if (quant_in_->zp_ == 0) {
         ret = ResizeBilinearInt8(input_data, output_data, input_shape.data(), out_tensors_[0]->shape().data(),
                                  align_corners_, quant_in_, quant_out_, multiplier_, task_id, context_->thread_num_);
@@ -95,7 +97,7 @@ int ResizeInt8CPUKernel::RunImpl(int task_id) {
       }
       break;
     }
-    case static_cast<int>(schema::ResizeMethod_NEAREST_NEIGHBOR): {
+    case static_cast<int>(schema::ResizeMethod_NEAREST): {
       bool same_zp = quant_in_->zp_ == quant_out_->zp_;
       bool same_scale = abs(quant_out_->scale_ - quant_in_->scale_) < 1e-6;
       if (same_zp && same_scale) {
@@ -119,11 +121,6 @@ int ResizeInt8CPUKernel::RunImpl(int task_id) {
 }
 
 int ResizeInt8CPUKernel::Run() {
-  auto ret = Prepare();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare failed.";
-    return RET_ERROR;
-  }
   int error_code = ParallelLaunch(this->context_->thread_pool_, ResizeInt8Impl, this, context_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Resize run error, error_code[" << error_code << "]";
@@ -131,4 +128,31 @@ int ResizeInt8CPUKernel::Run() {
   }
   return RET_OK;
 }
+kernel::LiteKernel *CpuResizeInt8KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                               const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                               const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                               const mindspore::lite::PrimitiveC *primitive) {
+  if (opParameter == nullptr) {
+    MS_LOG(ERROR) << "Input opParameter is nullptr!";
+    return nullptr;
+  }
+  MS_ASSERT(desc.type == schema::PrimitiveType_Resize);
+  auto *kernel = new (std::nothrow) ResizeInt8CPUKernel(opParameter, inputs, outputs, ctx, primitive);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "new ResizeCPUKernel fail!";
+    free(opParameter);
+    return nullptr;
+  }
+  auto ret = kernel->Init();
+  if (ret != RET_OK) {
+    delete kernel;
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    return nullptr;
+  }
+
+  return kernel;
+}
+REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Resize, CpuResizeInt8KernelCreator)
+
 }  // namespace mindspore::kernel

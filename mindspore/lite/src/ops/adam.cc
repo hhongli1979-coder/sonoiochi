@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 #include "src/ops/adam.h"
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -62,11 +66,14 @@ int Adam::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::F
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *AdamCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Adam>(primitive); }
+Registry AdamRegistry(schema::PrimitiveType_Adam, AdamCreator);
 #endif
 
 int Adam::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs) {
   if (10 != inputs.size()) {
-    MS_LOG(ERROR) << "Adam should have at least 8 input tensors";
+    MS_LOG(ERROR) << "Adam should have at 10 input tensors";
     return RET_ERROR;
   }
 

@@ -51,34 +51,45 @@ int ReduceOpenCLKernel::Init() {
     MS_LOG(ERROR) << "not supported reduce type:" << reduce_param->mode_;
     return RET_PARAM_INVALID;
   }
-  if (reduce_param->num_axes_ != 2 || ((reduce_param->axes_[0] != 1 || reduce_param->axes_[1] != 2) &&
-                                       (reduce_param->axes_[0] != 2 || reduce_param->axes_[1] != 1))) {
-    MS_LOG(ERROR) << "reduce op only support axes HW";
+  if (reduce_param->num_axes_ != 2) {
+    MS_LOG(ERROR) << "reduce op only support axes=2";
+    return RET_PARAM_INVALID;
+  }
+  bool hw_reduce = (reduce_param->axes_[0] == 1 && reduce_param->axes_[1] == 2) ||
+                   (reduce_param->axes_[0] == 2 && reduce_param->axes_[1] == 1);
+  wc_reduce_ = (reduce_param->axes_[0] == 2 && reduce_param->axes_[1] == 3) ||
+               (reduce_param->axes_[0] == 3 && reduce_param->axes_[1] == 2);
+  if (!hw_reduce && !wc_reduce_) {
+    MS_LOG(ERROR) << "reduce op only support axis (1,2) or (2,3)";
+    return RET_PARAM_INVALID;
+  }
+  if (wc_reduce_ && reduce_param->keep_dims_ == false) {
+    MS_LOG(ERROR) << "reduce axis (2,3) should keep dims";
     return RET_PARAM_INVALID;
   }
   std::string kernel_name = reduce_type2str.at(reduce_param->mode_);
-  kernel_name += "_" + std::string(EnumNameFormat(op_format_));
+  if (wc_reduce_) {
+    kernel_name += "_WC";
+  }
+  if (in_tensors_[0]->shape()[reduce_param->axes_[0]] >= LOCAL_CACHE_THREAD ||
+      in_tensors_[0]->shape()[reduce_param->axes_[1]] >= LOCAL_CACHE_THREAD) {
+    use_local_ = true;
+    kernel_name += "_local";
+  }
+  kernel_name += "_NHWC4";
   enable_fp16_ = ocl_runtime_->GetFp16Enable();
 
-  if (in_tensors_[0]->shape().back() != out_tensors_[0]->shape().back()) {
-    MS_LOG(ERROR) << "Reduce input channel " << in_tensors_[0]->shape().back() << " should equal output channel"
-                  << out_tensors_[0]->shape().back();
-    return RET_ERROR;
-  }
 #ifdef PROGRAM_WITH_IL
   kernel_ = ocl_runtime_->GetKernelFromBinary(kernel_name);
 #else
   std::set<std::string> build_options;
   std::string source = reduce_source;
-  ocl_runtime_->LoadSource(kernel_name, source);
-  ocl_runtime_->BuildKernel(kernel_, kernel_name, kernel_name, build_options);
+  std::string program_name = "Reduce";
+  ocl_runtime_->LoadSource(program_name, source);
+  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options);
 #endif
-  in_ori_format_ = in_tensors_[0]->GetFormat();
-  out_ori_format_ = out_tensors_[0]->GetFormat();
-  in_tensors_[0]->SetFormat(op_format_);
-  out_tensors_[0]->SetFormat(op_format_);
   MS_LOG(DEBUG) << kernel_name << " Init Done!";
-  return RET_OK;
+  return mindspore::lite::RET_OK;
 }
 
 void ReduceOpenCLKernel::InitNHWCShape() {
@@ -96,31 +107,6 @@ void ReduceOpenCLKernel::InitNHWCShape() {
   nhwc_shape_ = {n, h, w, c};
 }
 
-int ReduceOpenCLKernel::ReSize() { return RET_OK; }
-
-int ReduceOpenCLKernel::GetImageSize(size_t idx, std::vector<size_t> *img_size) {
-  size_t im_dst_x, im_dst_y;
-
-  if (op_format_ == schema::Format_NHWC4) {
-    im_dst_x = nhwc_shape_[2] * UP_DIV(nhwc_shape_[3], C4NUM);
-    im_dst_y = nhwc_shape_[0] * nhwc_shape_[1];
-  } else if (op_format_ == schema::Format_NC4HW4) {
-    im_dst_x = nhwc_shape_[2];
-    im_dst_y = nhwc_shape_[0] * UP_DIV(nhwc_shape_[3], C4NUM) * nhwc_shape_[1];
-  } else {
-    MS_LOG(ERROR) << "not support op format:" << EnumNameFormat(op_format_);
-    return RET_ERROR;
-  }
-  size_t img_dtype = CL_FLOAT;
-  if (enable_fp16_) {
-    img_dtype = CL_HALF_FLOAT;
-  }
-  img_size->clear();
-  std::vector<size_t> vec{im_dst_x, im_dst_y, img_dtype};
-  *img_size = vec;
-  return RET_OK;
-}
-
 int ReduceOpenCLKernel::Run() {
   MS_LOG(DEBUG) << this->name() << " Running!";
   std::vector<int> shapex = in_tensors_[0]->shape();
@@ -129,14 +115,20 @@ int ReduceOpenCLKernel::Run() {
   int c = shapex[3];
   int c4 = UP_DIV(c, C4NUM);
   std::vector<size_t> local = {};
-  std::vector<size_t> global = {static_cast<size_t>(c4)};
-  cl_int4 size = {h, w, c4, 1};
+  if (use_local_) {
+    local = {1, LOCAL_CACHE_THREAD, LOCAL_CACHE_THREAD};
+  }
+  std::vector<size_t> global = {static_cast<size_t>(c4), 1, 1};
+  if (wc_reduce_) {
+    global = {static_cast<size_t>(h), 1, 1};
+  }
+  cl_int4 size = {h, w, c4, c};
   int arg_idx = 0;
   ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data_c());
   ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data_c());
   ocl_runtime_->SetKernelArg(kernel_, arg_idx++, size);
   ocl_runtime_->RunKernel(kernel_, global, local, nullptr);
-  return RET_OK;
+  return mindspore::lite::RET_OK;
 }
 
 kernel::LiteKernel *OpenCLReduceKernelCreator(const std::vector<lite::Tensor *> &inputs,
@@ -150,7 +142,7 @@ kernel::LiteKernel *OpenCLReduceKernelCreator(const std::vector<lite::Tensor *> 
     return nullptr;
   }
   auto ret = kernel->Init();
-  if (ret != RET_OK) {
+  if (ret != mindspore::lite::RET_OK) {
     delete kernel;
     return nullptr;
   }

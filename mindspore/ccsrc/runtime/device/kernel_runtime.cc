@@ -1,3 +1,4 @@
+
 /**
  * Copyright 2019 Huawei Technologies Co., Ltd
  *
@@ -15,21 +16,21 @@
  */
 
 #include "runtime/device/kernel_runtime.h"
-#include <vector>
-#include <utility>
-#include <numeric>
 #include <functional>
-#include "utils/ms_utils.h"
-#include "common/trans.h"
-#include "utils/utils.h"
-#include "utils/ms_context.h"
-#include "frontend/operator/ops.h"
-#include "backend/session/kernel_graph.h"
-#include "backend/session/anf_runtime_algorithm.h"
+#include <numeric>
+#include <utility>
+#include <vector>
 #include "backend/optimizer/common/helper.h"
+#include "backend/session/anf_runtime_algorithm.h"
+#include "backend/session/kernel_graph.h"
+#include "common/trans.h"
 #include "debug/data_dump/dump_json_parser.h"
+#include "frontend/operator/ops.h"
 #include "ir/value.h"
+#include "utils/ms_context.h"
+#include "utils/ms_utils.h"
 #include "utils/shape_utils.h"
+#include "utils/utils.h"
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
 
@@ -39,7 +40,7 @@ KernelRuntime::~KernelRuntime() {}
 
 bool KernelRuntime::Load(session::KernelGraph *graph, bool is_task_sink) { return true; }
 
-bool KernelRuntime::LoadData(session::KernelGraph *graph, Debugger *debugger) { return false; }
+bool KernelRuntime::LoadData(session::KernelGraph *graph) { return false; }
 
 bool KernelRuntime::NodeOutputDeviceAddressExist(const AnfNodePtr &kernel, size_t index) {
   MS_EXCEPTION_IF_NULL(kernel);
@@ -440,6 +441,9 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
   if (type == kReuseDynamicMem) {
     // reuse communication op's all outputs' memory
     type = kReuseDynamicCommMem;
+  }
+
+  if (type == kReuseDynamicCommMem || type == kSomasReuseDynamicMem) {
     bool not_reuse = KernelMemNotReuse(node);
     if (not_reuse) {
       type = kDynamicMem;
@@ -504,7 +508,7 @@ void KernelRuntime::AssignCommunicationNodeInputMem(MemType type, const AnfNodeP
     return;
   }
 
-  if (type == kReuseDynamicMem) {
+  if (type == kReuseDynamicMem || type == kSomasReuseDynamicMem) {
     bool not_reuse = KernelMemNotReuse(node);
     if (not_reuse) {
       type = kDynamicMem;
@@ -530,13 +534,13 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
 
   if (node->isa<CNode>()) {
     bool independent = AnfAlgo::IsIndependentNode(node->cast<CNodePtr>());
-    if (independent && type == kReuseDynamicMem) {
-      MS_LOG(INFO) << "Independent disable mem_reuse";
+    if (independent && (type == kReuseDynamicMem || type == kSomasReuseDynamicMem)) {
+      MS_LOG(INFO) << "Independent node " << node->fullname_with_scope() << " disable memory reuse";
       type = kDynamicMem;
     }
   }
 
-  if (type == kReuseDynamicMem) {
+  if (type == kReuseDynamicMem || type == kSomasReuseDynamicMem) {
     bool not_reuse = KernelMemNotReuse(node);
     if (not_reuse) {
       type = kDynamicMem;
@@ -646,7 +650,7 @@ void KernelRuntime::AssignStaticMemoryValueNode(session::KernelGraph *graph) {
         MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << tensor_size;
       }
       AnfAlgo::SetOutputAddr(address, 0, value_node.get());
-      ShapeVector shape = {1, SizeToInt(tensor_size)};
+      ShapeVector shape = {1, SizeToLong(tensor_size)};
       if (!address->SyncHostToDevice(shape, tensor_size, kNumberTypeUInt8, value.data())) {
         MS_LOG(EXCEPTION) << "kValueNode SyncHostToDevice fail!";
       }
@@ -671,8 +675,16 @@ void KernelRuntime::AssignDynamicMemory(session::KernelGraph *graph) {
 
   if (is_enable_mem_reuse) {
     MS_LOG(INFO) << "Memory Reuse is enable...";
-    mem_manager_->MallocReusedDynamicMem(graph);
-    mem_type = kReuseDynamicMem;
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    auto variable_memory_max_size = context->get_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE);
+    if (variable_memory_max_size == "0") {
+      mem_manager_->MallocSomasDynamicMem(graph);
+      mem_type = kSomasReuseDynamicMem;
+    } else {
+      mem_manager_->MallocReusedDynamicMem(graph);
+      mem_type = kReuseDynamicMem;
+    }
   } else {
     MS_LOG(INFO) << "Memory Reuse is disable...";
   }
@@ -790,18 +802,38 @@ void KernelRuntime::GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList
 
 bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
   auto &kernels = graph.execution_order();
-  for (const auto &kernel : kernels) {
-    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-
-    AddressPtrList kernel_inputs;
-    AddressPtrList kernel_workspaces;
-    AddressPtrList kernel_outputs;
-    GenLaunchArgs(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
-    auto ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
-    if (!ret) {
-      MS_LOG(ERROR) << "Launch kernel failed.";
-      return false;
+  std::vector<DynamicKernelPtr> dynamic_kernel_list;
+  auto iter = graph_dynamic_kernel_map_.find(graph.graph_id());
+  if (iter != graph_dynamic_kernel_map_.end()) {
+    dynamic_kernel_list = iter->second;
+  }
+  if (!dynamic_kernel_list.empty() && dynamic_kernel_list.size() != kernels.size()) {
+    MS_LOG(EXCEPTION) << "The size of dynamic kernels " << dynamic_kernel_list.size()
+                      << " should be equal to the size of kernels " << kernels.size();
+  }
+  for (size_t i = 0; i < kernels.size(); ++i) {
+    if (!dynamic_kernel_list.empty() && dynamic_kernel_list[i] != nullptr &&
+        dynamic_kernel_list[i]->is_dynamic_shape()) {
+      dynamic_kernel_list[i]->InferShape();
+      dynamic_kernel_list[i]->UpdateArgs();
+      dynamic_kernel_list[i]->Execute();
+      if (!SyncStream()) {
+        MS_LOG(ERROR) << "SyncStream failed";
+        return false;
+      }
+      dynamic_kernel_list[i]->PostExecute();
+    } else {
+      auto kernel_mod = AnfAlgo::GetKernelMod(kernels[i]);
+      MS_EXCEPTION_IF_NULL(kernel_mod);
+      AddressPtrList kernel_inputs;
+      AddressPtrList kernel_workspaces;
+      AddressPtrList kernel_outputs;
+      GenLaunchArgs(*kernel_mod, kernels[i], &kernel_inputs, &kernel_workspaces, &kernel_outputs);
+      auto ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
+      if (!ret) {
+        MS_LOG(ERROR) << "Launch kernel failed.";
+        return false;
+      }
     }
   }
   return true;

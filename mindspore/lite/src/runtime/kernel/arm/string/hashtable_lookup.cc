@@ -20,6 +20,8 @@
 #include "src/common/string_util.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_HashtableLookup;
 
 namespace mindspore::kernel {
@@ -37,22 +39,18 @@ static int CmpKeyFunc(const void *lhs, const void *rhs) {
 }
 
 int HashtableLookupCPUKernel::Run() {
-  auto ret = Prepare();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail! Ret error code: " << ret;
-    return ret;
-  }
   auto input_tensor = in_tensors_.at(0);
   auto keys_tensor = in_tensors_.at(1);
   auto values_tensor = in_tensors_.at(2);
   auto output_tensor = out_tensors_.at(0);
   auto hits_tensor = out_tensors_.at(1);
 
-  int rows = values_tensor->DimensionSize(0);
+  int rows = GetStringCount(values_tensor);
   int32_t *input_data = reinterpret_cast<int32_t *>(input_tensor->MutableData());
   uint8_t *hits_data = reinterpret_cast<uint8_t *>(hits_tensor->MutableData());
-  std::vector<lite::StringPack> output_string_pack;
-  std::vector<lite::StringPack> all_string_pack = ParseTensorBuffer(input_tensor);
+  std::vector<lite::StringPack> output_string_pack(input_tensor->ElementsNum());
+  std::vector<lite::StringPack> all_string_pack = ParseTensorBuffer(values_tensor);
+  lite::StringPack null_string_pack = {0, nullptr};
 
   for (int i = 0; i < input_tensor->ElementsNum(); i++) {
     int index = -1;
@@ -61,11 +59,10 @@ int HashtableLookupCPUKernel::Run() {
       index = reinterpret_cast<int32_t *>(p) - reinterpret_cast<int32_t *>(keys_tensor->MutableData());
     }
     if (index >= rows || index < 0) {
-      lite::StringPack tmp = {0, nullptr};
-      output_string_pack.push_back(tmp);
+      output_string_pack[i] = null_string_pack;
       hits_data[i] = 0;
     } else {
-      output_string_pack.push_back(all_string_pack[i]);
+      output_string_pack[i] = all_string_pack[index];
       hits_data[i] = 1;
     }
   }
@@ -93,5 +90,5 @@ kernel::LiteKernel *CpuHashtableLookupKernelCreator(const std::vector<lite::Tens
   return kernel;
 }
 
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_HashtableLookup, CpuHashtableLookupKernelCreator)
+REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_HashtableLookup, CpuHashtableLookupKernelCreator)
 }  // namespace mindspore::kernel

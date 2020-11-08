@@ -15,8 +15,11 @@
  */
 
 #include "src/ops/primitive_c.h"
+#ifdef PRIMITIVE_WRITEABLE
 #include <memory>
 #include <map>
+
+#include "tools/converter/quantizer/quantize_util.h"
 #include "src/ops/space_to_batch.h"
 #include "src/ops/space_to_batch_nd.h"
 #include "src/ops/conv2d.h"
@@ -128,13 +131,25 @@
 #include "src/ops/lsh_projection.h"
 #include "src/ops/hashtable_lookup.h"
 #include "src/ops/skip_gram.h"
+#include "src/ops/clip.h"
 #include "src/ops/custom_predict.h"
 #include "src/ops/custom_normalize.h"
 #include "src/ops/custom_extract_features.h"
 #include "src/ops/upsample.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "tools/converter/quantizer/quantize_util.h"
-#endif
+#include "src/ops/layer_norm.h"
+#include "src/ops/non_max_suppression.h"
+#include "src/ops/rfft.h"
+#include "src/ops/fft_real.h"
+#include "src/ops/fft_imag.h"
+#include "src/ops/audio_spectrogram.h"
+#include "src/ops/mfcc.h"
+#include "src/ops/identity.h"
+#include "src/ops/instance_norm.h"
+#include "src/ops/while.h"
+#include "src/ops/oneslike.h"
+#include "src/ops/unsorted_segment_sum.h"
+
+
 
 #ifdef SUPPORT_TRAIN
 #include "src/ops/neg_grad.h"
@@ -158,37 +173,38 @@
 #include "src/ops/dropout_grad.h"
 #include "src/ops/maximum_grad.h"
 #include "src/ops/minimum_grad.h"
+#include "src/ops/control_depend.h"
+#include "src/ops/assign_add.h"
+#include "src/ops/binary_cross_entropy.h"
+#include "src/ops/binary_cross_entropy_grad.h"
 #endif
-
+#endif
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-void PrimitiveC::CalQuantParam(const double &mean, const double &stdDev, float *mMin, float *mMax) {
+void PrimitiveC::CalFloatScopeByMeanAndStddev(const double &mean, const double &stdDev, float *mMin, float *mMax) {
   const float qmin = 0;
   const float qmax = 255;
   *mMin = static_cast<float>((qmin - mean) / stdDev);
   *mMax = static_cast<float>((qmax - mean) / stdDev);
 }
 
-void PrimitiveC::PopulaterQuantParam(const Primitive &prim,
-                                     std::vector<std::vector<schema::QuantParamT>> *vecInputQuantParam,
-                                     std::vector<std::vector<schema::QuantParamT>> *vecOutputQuantParam,
-                                     const std::vector<AnfNodePtr> &inputs) {
+void PrimitiveC::PopulaterQuantParam(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
   auto narrow_range = prim.GetAttr("narrow_range");
-  bool narrowRangeQuantParam = GetValue<bool>(narrow_range);
+  bool narrowRangeQuantParam = narrow_range != nullptr ? GetValue<bool>(narrow_range) : false;
   auto num_bits = prim.GetAttr("num_bits");
-  int32_t numbitsRangeQuantParam = GetValue<int32_t>(num_bits);
+  int32_t numbitsRangeQuantParam = num_bits != nullptr ? GetValue<int32_t>(num_bits) : 8;
 
   std::vector<schema::QuantParamT> quants;
   schema::QuantParamT quantParam;
   auto mean = prim.GetAttr("mean");
   auto std_dev = prim.GetAttr("std_dev");
   if (mean != nullptr && std_dev != nullptr) {
-    auto meanQuantOaram = GetValue<double>(mean);
-    double stddevQuantOaram = GetValue<double>(std_dev);
+    auto meanValue = GetValue<double>(mean);
+    auto stddevValue = GetValue<double>(std_dev);
     float mMin = 0.0;
     float mMax = 0.0;
-    CalQuantParam(meanQuantOaram, stddevQuantOaram, &mMin, &mMax);
+    CalFloatScopeByMeanAndStddev(meanValue, stddevValue, &mMin, &mMax);
     quantParam.min = mMin;
     quantParam.max = mMax;
   } else {
@@ -197,8 +213,8 @@ void PrimitiveC::PopulaterQuantParam(const Primitive &prim,
     if (inputMin != nullptr && inputMax != nullptr) {
       auto inputMinPtr = inputMin->cast<TensorPtr>();
       auto inputMaxPtr = inputMax->cast<TensorPtr>();
-      float *minBuf = static_cast<float *>(inputMinPtr->data_c());
-      float *maxBuf = static_cast<float *>(inputMaxPtr->data_c());
+      auto *minBuf = static_cast<float *>(inputMinPtr->data_c());
+      auto *maxBuf = static_cast<float *>(inputMaxPtr->data_c());
       quantParam.min = *minBuf;
       quantParam.max = *maxBuf;
     }
@@ -206,7 +222,7 @@ void PrimitiveC::PopulaterQuantParam(const Primitive &prim,
   quant::CalQuantizationParams(&quantParam, quantParam.min, quantParam.max, narrowRangeQuantParam,
                                numbitsRangeQuantParam);
   quants.emplace_back(quantParam);
-  vecInputQuantParam->emplace_back(quants);
+  input_quant_param_.emplace_back(quants);
 
   quants.clear();
   auto filterMin = prim.GetAttr("filter_minq");
@@ -226,17 +242,25 @@ void PrimitiveC::PopulaterQuantParam(const Primitive &prim,
     }
     quant::CalQuantizationParams(&quantParam, quantParam.min, quantParam.max, true, numbitsRangeQuantParam);
     quants.emplace_back(quantParam);
-    vecInputQuantParam->emplace_back(quants);
+    input_quant_param_.emplace_back(quants);
   }
 
-  if (vecInputQuantParam->size() == kDoubleNum) {
+  // fill input_quant_param_ by not inited quant_parm
+  if (input_quant_param_.size() < inputs.size()) {
+    quants.clear();
+    schema::QuantParamT tmpQuantParam;
+    quants.emplace_back(tmpQuantParam);
+    input_quant_param_.insert(input_quant_param_.end(), inputs.size() - input_quant_param_.size(), quants);
+  }
+
+  if (input_quant_param_.size() == kDoubleNum) {
     quants.clear();
     quantParam.min = 0.0;
     quantParam.max = 0.0;
     quantParam.zeroPoint = 0;
-    quantParam.scale = vecInputQuantParam->at(0).at(0).scale * vecInputQuantParam->at(1).at(0).scale;
+    quantParam.scale = input_quant_param_.at(0).at(0).scale * input_quant_param_.at(1).at(0).scale;
     quants.emplace_back(quantParam);
-    vecInputQuantParam->emplace_back(quants);
+    input_quant_param_.emplace_back(quants);
   }
 
   quants.clear();
@@ -252,7 +276,11 @@ void PrimitiveC::PopulaterQuantParam(const Primitive &prim,
     quant::CalQuantizationParams(&quantParam, quantParam.min, quantParam.max, narrowRangeQuantParam,
                                  numbitsRangeQuantParam);
     quants.emplace_back(quantParam);
-    vecOutputQuantParam->emplace_back(quants);
+    output_quant_param_.emplace_back(quants);
+  } else {
+    schema::QuantParamT tmpQuantParam;
+    quants.emplace_back(tmpQuantParam);
+    output_quant_param_.emplace_back(quants);
   }
 }
 
@@ -278,12 +306,46 @@ schema::PrimitiveT *PrimitiveC::GetPrimitiveT() const { return this->primitive_;
 
 void PrimitiveC::ClearPrimitiveT() { this->primitive_ = nullptr; }
 
-void PrimitiveC::SetInputQuantParam(const std::vector<std::vector<schema::QuantParamT>> &input_quant_param) {
+void PrimitiveC::SetInputQuantParams(const std::vector<std::vector<schema::QuantParamT>> &input_quant_param) {
   this->input_quant_param_ = input_quant_param;
 }
 
-void PrimitiveC::SetOutputQuantParam(const std::vector<std::vector<schema::QuantParamT>> &output_quant_param) {
+void PrimitiveC::SetInputQuantParam(const size_t &index, const std::vector<schema::QuantParamT> &input_quant_param) {
+  MS_ASSERT(index < this->input_quant_param_.size());
+  this->input_quant_param_[index] = input_quant_param;
+}
+
+void PrimitiveC::SetOutputQuantParams(const std::vector<std::vector<schema::QuantParamT>> &output_quant_param) {
   this->output_quant_param_ = output_quant_param;
+}
+
+void PrimitiveC::SetOutputQuantParam(const size_t &index, const std::vector<schema::QuantParamT> &output_quant_param) {
+  MS_ASSERT(index < this->output_quant_param_.size());
+  this->output_quant_param_[index] = output_quant_param;
+}
+
+bool PrimitiveC::IsInputQuantParamsInited() {
+  if (this->input_quant_param_.empty()) {
+    return false;
+  }
+  for (auto &quant_param : this->input_quant_param_) {
+    if (!quant_param.front().inited) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool PrimitiveC::IsOutputQuantParamsInited() {
+  if (this->output_quant_param_.empty()) {
+    return false;
+  }
+  for (auto &quant_param : this->output_quant_param_) {
+    if (!quant_param.front().inited) {
+      return false;
+    }
+  }
+  return true;
 }
 
 void PrimitiveC::ClearInputOutputQuantParam() {
@@ -453,6 +515,22 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<OneHot>(prim, inputs, quantType);
   } else if (op_type == "Dropout") {
     return NewPrimitiveC<Dropout>(prim, inputs, quantType);
+  } else if (op_type == "While") {
+    return NewPrimitiveC<While>(prim, inputs, quantType);
+  } else if (op_type == "OneHot") {
+    return NewPrimitiveC<OneHot>(prim, inputs, quantType);
+  } else if (op_type == "GatherV2") {
+    return NewPrimitiveC<Gather>(prim, inputs, quantType);
+  } else if (op_type == "OnesLike") {
+    return NewPrimitiveC<OnesLike>(prim, inputs, quantType);
+  } else if (op_type == "Pow") {
+    return NewPrimitiveC<Power>(prim, inputs, quantType);
+  } else if (op_type == "Sub") {
+    return NewPrimitiveC<Sub>(prim, inputs, quantType);
+  } else if (op_type == "ExpandDims") {
+    return NewPrimitiveC<ExpandDims>(prim, inputs, quantType);
+  } else if (op_type == "UnsortedSegmentSum") {
+    return NewPrimitiveC<UnsortedSegmentSum>(prim, inputs, quantType);
 
 #ifdef SUPPORT_TRAIN
   } else if (op_type == "SoftmaxCrossEntropyWithLogits") {
@@ -463,6 +541,8 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<ApplyMomentum>(prim, inputs, quantType);
   } else if (op_type == "Depend") {
     return NewPrimitiveC<Depend>(prim, inputs, quantType);
+  } else if (op_type == "ControlDepend") {
+    return NewPrimitiveC<ControlDepend>(prim, inputs, quantType);
   } else if ((op_type == "ReluGrad" || op_type == "ReLU6Grad" || op_type == "SigmoidGrad" ||
               op_type == "HSigmoidGrad" || op_type == "HSwishGrad")) {
     return NewPrimitiveC<ActivationGrad>(prim, inputs, quantType);
@@ -494,6 +574,12 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<MaximumGrad>(prim, inputs, quantType);
   } else if (op_type == "MinimumGrad") {
     return NewPrimitiveC<MinimumGrad>(prim, inputs, quantType);
+  } else if (op_type == "AssignAdd") {
+    return NewPrimitiveC<AssignAdd>(prim, inputs, quantType);
+  } else if (op_type == "BinaryCrossEntropy") {
+    return NewPrimitiveC<BinaryCrossEntropy>(prim, inputs, quantType);
+  } else if (op_type == "BinaryCrossEntropyGrad") {
+    return NewPrimitiveC<BinaryCrossEntropyGrad>(prim, inputs, quantType);
 #else
   } else if (op_type == "Conv2DBackpropInput") {
     return NewPrimitiveC<DeConv2D>(prim, inputs, quantType);
@@ -723,6 +809,8 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new HashtableLookup(primitive);
     case schema::PrimitiveType_SkipGram:
       return new SkipGram(primitive);
+    case schema::PrimitiveType_Clip:
+      return new Clip(primitive);
     case schema::PrimitiveType_CustomPredict:
       return new CustomPredict(primitive);
     case schema::PrimitiveType_CustomNormalize:
@@ -731,6 +819,30 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new CustomExtractFeatures(primitive);
     case schema::PrimitiveType_Upsample:
       return new Upsample(primitive);
+    case schema::PrimitiveType_LayerNorm:
+      return new LayerNorm(primitive);
+    case schema::PrimitiveType_NonMaxSuppression:
+      return new NonMaxSuppression(primitive);
+    case schema::PrimitiveType_Identity:
+      return new Identity(primitive);
+    case schema::PrimitiveType_Rfft:
+      return new Rfft(primitive);
+    case schema::PrimitiveType_FftReal:
+      return new FftReal(primitive);
+    case schema::PrimitiveType_FftImag:
+      return new FftImag(primitive);
+    case schema::PrimitiveType_AudioSpectrogram:
+      return new AudioSpectrogram(primitive);
+    case schema::PrimitiveType_Mfcc:
+      return new Mfcc(primitive);
+    case schema::PrimitiveType_InstanceNorm:
+      return new InstanceNorm(primitive);
+    case schema::PrimitiveType_While:
+      return new While(primitive);
+    case schema::PrimitiveType_OnnxInt8Quantize:
+      return new Quant(primitive);
+    case schema::PrimitiveType_OnnxInt8Dequantize:
+      return new Dequant(primitive);
 
 #ifdef SUPPORT_TRAIN
     case schema::PrimitiveType_ActivationGrad:
@@ -763,6 +875,8 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new PowerGrad(primitive);
     case schema::PrimitiveType_Depend:
       return new Depend(primitive);
+    case schema::PrimitiveType_ControlDepend:
+      return new ControlDepend(primitive);
     case schema::PrimitiveType_FlattenGrad:
       return new FlattenGrad(primitive);
     case schema::PrimitiveType_NegGrad:
@@ -1060,6 +1174,17 @@ PrimitiveC *PrimitiveC::Create(const schema::Primitive *primitive) {
       return NewPrimitiveC<MaximumGrad>(primitive);
     case schema::PrimitiveType_MinimumGrad:
       return NewPrimitiveC<MinimumGrad>(primitive);
+    case schema::PrimitiveType_AssignAdd:
+      return new AssignAdd(primitive);
+    case schema::PrimitiveType_OnesLike:
+      return new OnesLike(primitive);
+    case schema::PrimitiveType_UnsortedSegmentSum:
+      return new UnsortedSegmentSum(primitive);
+    case schema::PrimitiveType_BinaryCrossEntropyGrad:
+      return new BinaryCrossEntropyGrad(primitive);
+    case schema::PrimitiveType_BinaryCrossEntropy:
+      return new BinaryCrossEntropy(primitive);
+
 #endif
     default:
       MS_LOG(ERROR) << "Unsupported primitive type in Create : " << schema::EnumNamePrimitiveType(op_type);
@@ -1067,6 +1192,7 @@ PrimitiveC *PrimitiveC::Create(const schema::Primitive *primitive) {
   }
   return nullptr;
 }
+#else
 void PrimitiveC::SetQuantType(schema::QuantType quant_type) { this->quant_type_ = quant_type; }
 schema::QuantType PrimitiveC::GetQuantType() const { return quant_type_; }
 #endif

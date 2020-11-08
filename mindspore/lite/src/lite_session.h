@@ -42,7 +42,7 @@ class LiteSession : public session::LiteSession {
 
   ~LiteSession() override;
 
-  virtual int Init(Context *context);
+  virtual int Init(const Context *context);
 
   void BindThread(bool if_bind) override;
 
@@ -52,8 +52,7 @@ class LiteSession : public session::LiteSession {
 
   mindspore::tensor::MSTensor *GetInputsByTensorName(const std::string &name) const override;
 
-  int RunGraph(const session::KernelCallBack &before = nullptr,
-               const session::KernelCallBack &after = nullptr) override;
+  int RunGraph(const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr) override;
 
   std::vector<mindspore::tensor::MSTensor *> GetOutputsByNodeName(const std::string &node_name) const override;
 
@@ -87,6 +86,8 @@ class LiteSession : public session::LiteSession {
 
   int ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims);
 
+  int PrepareKernels();
+
  private:
   void ResetInputsShape(const std::vector<std::vector<int>> &dims);
 
@@ -109,7 +110,7 @@ class LiteSession : public session::LiteSession {
   std::vector<std::string> output_tensor_names_;
   // graph output tensor name -- output tensor
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> output_tensor_map_;
-  Executor *executor = nullptr;
+  Executor *executor_ = nullptr;
   std::atomic<bool> is_running_ = false;
 #if SUPPORT_GPU
   opencl::OpenCLRuntimeWrapper ocl_runtime_wrap_;

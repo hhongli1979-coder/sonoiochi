@@ -17,6 +17,10 @@
 #include "src/ops/space_to_batch.h"
 #include "src/common/common.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -65,7 +69,14 @@ int SpaceToBatch::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbu
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *SpaceToBatchCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<SpaceToBatch>(primitive);
+}
+Registry SpaceToBatchRegistry(schema::PrimitiveType_SpaceToBatch, SpaceToBatchCreator);
+
 #endif
+
 namespace {
 constexpr int kSpaceToBatchNDOutputNum = 1;
 constexpr int kSpaceToBatchNDInputNum = 1;

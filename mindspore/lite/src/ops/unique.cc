@@ -16,6 +16,10 @@
 
 #include "src/ops/unique.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -39,6 +43,9 @@ int Unique::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers:
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *UniqueCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Unique>(primitive); }
+Registry UniqueRegistry(schema::PrimitiveType_Unique, UniqueCreator);
 #endif
 
 int Unique::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

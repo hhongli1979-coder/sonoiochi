@@ -19,6 +19,10 @@
 #include <string>
 #include <vector>
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 
@@ -157,6 +161,9 @@ int Pooling::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *PoolingCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Pooling>(primitive); }
+Registry PoolingRegistry(schema::PrimitiveType_Pooling, PoolingCreator);
 
 #endif
 

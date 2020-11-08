@@ -16,6 +16,10 @@
 
 #include "src/ops/group_conv2d_grad_input.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -142,9 +146,10 @@ int GroupConv2DGradInput::GetActivationType() const {
 
 #endif
 
+
 int GroupConv2DGradInput::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
   if (2 != inputs.size()) {
-    MS_LOG(ERROR) << "Conv2d Grad Input should have 3 inputs";
+    MS_LOG(ERROR) << "Conv2d Grad Input should have 2 inputs";
     return RET_ERROR;
   }
   if (1 != outputs.size()) {
@@ -157,6 +162,7 @@ int GroupConv2DGradInput::InferShape(std::vector<Tensor *> inputs, std::vector<T
   auto *out = outputs.at(0);
   MS_ASSERT(out != nullptr);
   out->set_shape(GetInputShape());
+  
   out->set_data_type(in0->data_type());
   out->SetFormat(in0->GetFormat());
 

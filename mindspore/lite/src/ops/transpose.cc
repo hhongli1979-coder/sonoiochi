@@ -19,6 +19,10 @@
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -101,6 +105,12 @@ int Transpose::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffe
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *TransposeCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<Transpose>(primitive);
+}
+Registry TransposeRegistry(schema::PrimitiveType_Transpose, TransposeCreator);
+
 #endif
 
 int Transpose::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

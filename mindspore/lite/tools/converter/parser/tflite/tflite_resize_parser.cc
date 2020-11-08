@@ -15,15 +15,16 @@
  */
 
 #include "tools/converter/parser/tflite/tflite_resize_parser.h"
-#include <vector>
+#include <map>
 #include <memory>
 #include <string>
-#include <map>
+#include <vector>
 
 namespace mindspore {
 namespace lite {
 STATUS TfliteResizeParser::Parse(TfliteTensorsInfo *tensors_info, const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                 const std::unique_ptr<tflite::ModelT> &tflite_model, schema::CNodeT *op) {
+                                 const std::unique_ptr<tflite::ModelT> &tflite_model,
+                                 const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, schema::CNodeT *op) {
   if (op == nullptr) {
     MS_LOG(ERROR) << "op is null";
     return RET_NULL_PTR;
@@ -39,7 +40,7 @@ STATUS TfliteResizeParser::Parse(TfliteTensorsInfo *tensors_info, const std::uni
     MS_LOG(ERROR) << "new op failed";
     return RET_NULL_PTR;
   }
-
+  attr->coordinateTransformMode = schema::CoordinateTransformMode_COMMON;
   std::vector<std::string> node_name_str;
   Split(op->name.data(), &node_name_str, "-");
   const char *node_name = node_name_str.data()->c_str();
@@ -50,8 +51,16 @@ STATUS TfliteResizeParser::Parse(TfliteTensorsInfo *tensors_info, const std::uni
       MS_LOG(ERROR) << "get op: " << op->name.c_str() << " attr failed";
       return RET_NULL_PTR;
     }
-    attr->alignCorners = tfliteAttr->align_corners;
-    attr->method = schema::ResizeMethod_BILINEAR;
+    if (tfliteAttr->align_corners) {
+      attr->alignCorners = tfliteAttr->align_corners;
+      attr->coordinateTransformMode = schema::CoordinateTransformMode_ALIGN_CORNERS;
+    }
+    if (tfliteAttr->half_pixel_centers) {
+      attr->coordinateTransformMode = (attr->coordinateTransformMode == schema::CoordinateTransformMode_COMMON
+                                         ? schema::CoordinateTransformMode_TF_HALF_PIXEL
+                                         : schema::CoordinateTransformMode_ALIGN_CORNERS_WITH_HALF_PIEXL);
+    }
+    attr->method = schema::ResizeMethod_LINEAR;
   } else if (std::strcmp(node_name, "NearestNeighbor") == 0) {
     MS_LOG(DEBUG) << "parse TfliteResizeNearestNeighborParser";
     const auto &tfliteAttr = tflite_op->builtin_options.AsResizeNearestNeighborOptions();
@@ -59,8 +68,17 @@ STATUS TfliteResizeParser::Parse(TfliteTensorsInfo *tensors_info, const std::uni
       MS_LOG(ERROR) << "get op: " << op->name.c_str() << " attr failed";
       return RET_NULL_PTR;
     }
-    attr->alignCorners = tfliteAttr->align_corners;
-    attr->method = schema::ResizeMethod_NEAREST_NEIGHBOR;
+    if (tfliteAttr->align_corners) {
+      attr->alignCorners = tfliteAttr->align_corners;
+      attr->coordinateTransformMode = schema::CoordinateTransformMode_ALIGN_CORNERS;
+    }
+    if (tfliteAttr->half_pixel_centers) {
+      attr->coordinateTransformMode = (attr->coordinateTransformMode == schema::CoordinateTransformMode_COMMON
+                                         ? schema::CoordinateTransformMode_TF_HALF_PIXEL
+                                         : schema::CoordinateTransformMode_ALIGN_CORNERS_WITH_HALF_PIEXL);
+    }
+    attr->method = schema::ResizeMethod_NEAREST;
+    attr->nearestMode = schema::NearestMode_NORMAL;
   } else {
     MS_LOG(ERROR) << "wrong resize type";
     return RET_ERROR;
@@ -70,7 +88,7 @@ STATUS TfliteResizeParser::Parse(TfliteTensorsInfo *tensors_info, const std::uni
   attr->preserveAspectRatio = false;
 
   auto tfliteResizeTensorIndex = tflite_op->inputs[1];
-  const auto &shape_tensor = tflite_model->subgraphs[0]->tensors[tfliteResizeTensorIndex];
+  const auto &shape_tensor = tflite_subgraph->tensors[tfliteResizeTensorIndex];
   if (shape_tensor == nullptr) {
     MS_LOG(ERROR) << "shape_tensor is null";
     return RET_NULL_PTR;
@@ -92,14 +110,11 @@ STATUS TfliteResizeParser::Parse(TfliteTensorsInfo *tensors_info, const std::uni
   op->primitive->value.type = schema::PrimitiveType_Resize;
   op->primitive->value.value = attr.release();
 
-  AddOpInput(op, tensors_info, tflite_op->inputs[0], tflite_model->subgraphs[0]->tensors.size(),
-             schema::Format::Format_NHWC);
+  AddOpInput(op, tensors_info, tflite_op->inputs[0], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
   if (buffData == nullptr) {
-    AddOpInput(op, tensors_info, tflite_op->inputs[1], tflite_model->subgraphs[0]->tensors.size(),
-               schema::Format::Format_NHWC);
+    AddOpInput(op, tensors_info, tflite_op->inputs[1], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
   }
-  AddOpOutput(op, tensors_info, tflite_op->outputs[0], tflite_model->subgraphs[0]->tensors.size(),
-              schema::Format::Format_NHWC);
+  AddOpOutput(op, tensors_info, tflite_op->outputs[0], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
   return RET_OK;
 }
 

@@ -45,7 +45,7 @@ class Assign(PrimitiveWithCheck):
         >>>
         >>>     def construct(self, x):
         >>>         P.Assign()(self.y, x)
-        >>>         return x
+        >>>         return self.y
         >>> x = Tensor([2.0], mindspore.float32)
         >>> net = Net()
         >>> net(x)
@@ -61,8 +61,38 @@ class Assign(PrimitiveWithCheck):
 
     def check_dtype(self, variable, value):
         if variable != mstype.type_refkey:
-            validator.check_tensor_type_same({"variable": variable}, mstype.number_type, self.name)
-        validator.check_scalar_or_tensor_type_same({"value": value}, mstype.number_type, self.name)
+            validator.check_tensor_dtype_valid("variable", variable, mstype.number_type, self.name)
+        validator.check_scalar_or_tensor_types_same({"value": value}, mstype.number_type, self.name)
+
+
+class InplaceAssign(PrimitiveWithInfer):
+    """
+    Inplace assign `Parameter` with a value.
+    This primitive can only use in graph kernel.
+    Inputs:
+        - **variable** (Parameter) - The `Parameter`.
+        - **value** (Tensor) - The value to be assigned.
+        - **depend** (Tensor) - The dependent tensor to keep this op connected in graph.
+    Outputs:
+        Tensor, has the same type as original `variable`.
+    Examples:
+    >>> def construct(self, x):
+    >>> val = x - 1.0
+    >>> ret = x + 2.0
+    >>> return InplaceAssign()(x, val, ret)
+    >>> x = Tensor([2.0], mindspore.float32)
+    >>> net = Net()
+    >>> net(x)
+   """
+    @ prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['x', 'y', 'z'], outputs=['output'])
+
+    def infer_shape(self, x, y, z):
+        return z
+
+    def infer_dtype(self, x, y, z):
+        return z
 
 
 class BoundingBoxEncode(PrimitiveWithInfer):
@@ -112,7 +142,7 @@ class BoundingBoxEncode(PrimitiveWithInfer):
 
     def infer_dtype(self, anchor_box, groundtruth_box):
         args = {"anchor_box": anchor_box, "groundtruth_box": groundtruth_box}
-        validator.check_tensor_type_same(args, mstype.number_type, self.name)
+        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
         return anchor_box
 
 
@@ -169,7 +199,7 @@ class BoundingBoxDecode(PrimitiveWithInfer):
 
     def infer_dtype(self, anchor_box, deltas):
         args = {"anchor_box": anchor_box, "deltas": deltas}
-        validator.check_tensor_type_same(args, mstype.number_type, self.name)
+        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
         return anchor_box
 
 
@@ -221,8 +251,8 @@ class CheckValid(PrimitiveWithInfer):
 
     def infer_dtype(self, bboxes_type, metas_type):
         valid_type = [mstype.float32, mstype.float16, mstype.int16, mstype.uint8]
-        validator.check_tensor_type_same({"bboxes_type": bboxes_type}, valid_type, self.name)
-        validator.check_tensor_type_same({"metas_type": metas_type}, valid_type, self.name)
+        validator.check_tensor_dtype_valid("bboxes_type", bboxes_type, valid_type, self.name)
+        validator.check_tensor_dtype_valid("metas_type", metas_type, valid_type, self.name)
         return mstype.bool_
 
 
@@ -281,8 +311,8 @@ class IOU(PrimitiveWithInfer):
 
     def infer_dtype(self, anchor_boxes, gt_boxes):
         valid_type = [mstype.float32, mstype.float16]
-        validator.check_tensor_type_same({"anchor_boxes": anchor_boxes}, valid_type, self.name)
-        validator.check_tensor_type_same({"gt_boxes": gt_boxes}, valid_type, self.name)
+        validator.check_tensor_dtype_valid("anchor_boxes", anchor_boxes, valid_type, self.name)
+        validator.check_tensor_dtype_valid("gt_boxes", gt_boxes, valid_type, self.name)
         return anchor_boxes
 
 
@@ -478,7 +508,7 @@ class ConfusionMatrix(PrimitiveWithInfer):
         if weights is not None:
             validator.check_subclass('weights', weights, mstype.tensor, self.name)
         args = {"labels": labels, "predictions": predictions}
-        validator.check_tensor_type_same(args, (mstype.number_type), self.name)
+        validator.check_tensors_dtypes_same_and_valid(args, (mstype.number_type), self.name)
         return labels
 
 
@@ -506,9 +536,9 @@ class PopulationCount(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        args = {"x": x_dtype}
-        validator.check_tensor_type_same(args, (mstype.int16, mstype.uint16,), self.name)
+        validator.check_tensor_dtype_valid("x", x_dtype, (mstype.int16, mstype.uint16,), self.name)
         return mstype.tensor_type(mstype.uint8)
+
 
 class Push(PrimitiveWithInfer):
     """
@@ -540,6 +570,7 @@ class Push(PrimitiveWithInfer):
     def infer_dtype(self, inputs, shapes):
         return mstype.uint64
 
+
 class Pull(PrimitiveWithInfer):
     """
     Pulls weight from parameter server.
@@ -563,6 +594,7 @@ class Pull(PrimitiveWithInfer):
 
     def infer_dtype(self, key_dtype, weight_dtype):
         return mstype.float32
+
 
 class identity(Primitive):
     """

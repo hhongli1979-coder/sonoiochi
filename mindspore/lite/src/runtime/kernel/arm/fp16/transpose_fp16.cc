@@ -31,10 +31,6 @@ using mindspore::schema::PrimitiveType_Transpose;
 
 namespace mindspore::kernel {
 int TransposeFp16CPUKernel::Init() {
-  TransposeParameter *param = reinterpret_cast<TransposeParameter *>(this->op_parameter_);
-  num_unit_ = static_cast<int>(in_tensors_[kInputIndex]->shape().at(param->perm_[kNHWC_H]));
-  thread_h_num_ = MSMIN(thread_num_, num_unit_);
-  thread_h_stride_ = UP_DIV(num_unit_, thread_h_num_);
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -42,9 +38,12 @@ int TransposeFp16CPUKernel::Init() {
 }
 
 int TransposeFp16CPUKernel::ReSize() {
+  TransposeParameter *param = reinterpret_cast<TransposeParameter *>(this->op_parameter_);
+  num_unit_ = static_cast<int>(in_tensors_[kInputIndex]->shape().at(param->perm_[kNHWC_H]));
+  thread_h_num_ = MSMIN(thread_num_, num_unit_);
+  thread_h_stride_ = UP_DIV(num_unit_, thread_h_num_);
   auto &in_tensor = in_tensors_.front();
   auto &out_tensor = out_tensors_.front();
-  auto param = reinterpret_cast<TransposeParameter *>(op_parameter_);
   auto in_shape = in_tensor->shape();
   auto out_shape = out_tensor->shape();
   param->strides_[param->num_axes_ - 1] = 1;
@@ -107,8 +106,8 @@ int TransposeFp16CPUKernel::TransposeParallel(int task_id) {
   int thread_offset = task_id * thread_h_stride_;
   TransposeParameter *param = reinterpret_cast<TransposeParameter *>(this->op_parameter_);
 
-  auto ret = DoTranspose(fp16_in_data_, fp16_out_data_, in_shape_, out_shape_, param, thread_offset,
-                         thread_offset + num_unit_thread);
+  auto ret = Fp16DoTranspose(fp16_in_data_, fp16_out_data_, in_shape_, out_shape_, param, thread_offset,
+                             thread_offset + num_unit_thread);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Transpose error task_id[" << task_id << "] error_code[" << ret << "]";
     return RET_ERROR;
@@ -128,11 +127,6 @@ static int TransposeFp16Run(void *cdata, int task_id) {
 }
 
 int TransposeFp16CPUKernel::Run() {
-  auto ret = Prepare();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
-    return ret;
-  }
   MS_ASSERT(in_tensors_.size() == TransposeInputNum);
   MS_ASSERT(out_tensors_.size() == TransposeOutputNum);
   auto &in_tensor = in_tensors_.front();
@@ -143,7 +137,7 @@ int TransposeFp16CPUKernel::Run() {
   }
 
   // malloc when Run
-  ret = MallocFp16Buffer();
+  auto ret = MallocFp16Buffer();
   if (ret != RET_OK) {
     FreeFp16Buffer();
     return ret;

@@ -145,6 +145,7 @@ from .sqrt_ds import _sqrt_ds_tbe
 from .sparse_apply_ftrl_d import _sparse_apply_ftrl_d
 from .sparse_apply_ftrl_d_ds import _sparse_apply_ftrl_d_ds
 from .sparse_apply_proximal_adagrad import _sparse_apply_proximal_adagrad
+from .sparse_apply_proximal_adagrad_ds import _sparse_apply_proximal_adagrad_ds
 from .apply_proximal_adagrad import _apply_proximal_adagrad
 from .transpose_d import _transpose_d_tbe
 from .truncate_div import _truncate_div_tbe
@@ -281,10 +282,13 @@ from .inv import _inv_tbe
 from .inv_grad import _inv_grad_tbe
 from .invert import _invert_tbe
 from .basic_lstm_cell import _basic_lstm_cell_tbe
+from .basic_lstm_cell_c_state_grad_v2 import _basic_lstm_cell_c_state_grad_tbe_v2
 from .basic_lstm_cell_c_state_grad import _basic_lstm_cell_c_state_grad_tbe
 from .basic_lstm_cell_weight_grad import _basic_lstm_cell_weight_grad_tbe
 from .basic_lstm_cell_input_grad import _basic_lstm_cell_input_grad_tbe
 from .dynamic_rnn import _dynamic_rnn_tbe
+from .dynamic_gru_v2 import _dynamic_gru_v2_tbe
+from .gru_v2_hidden_grad import _gru_v2_hidden_grad_tbe
 from .lstm_input_grad import _lstm_input_grad_tbe
 from .confusion_matrix import _confusion_matrix_tbe
 from .broadcast_to import _broadcast_to_tbe
@@ -295,6 +299,7 @@ from .fused_mul_add_n_l2loss import _fused_mul_add_n_l2loss_tbe
 from .fused_mul_apply_momentum_extern import _fused_mul_apply_momentum_extern_tbe
 from .lamb_next_right import _lamb_next_right_tbe
 from .sparse_gather_v2 import _sparse_gather_v2_tbe
+from .sparse_gather_v2_ds import _sparse_gather_v2_ds_tbe
 from .data_format_dim_map import _data_format_dim_map_tbe
 from .histogram_fixed_width import _histogram_fixed_width_tbe
 from .tensor_scatter_update import _tensor_scatter_update_tbe
@@ -321,6 +326,11 @@ from .parallel_concat import _parallel_concat_tbe
 from .adam_apply_one_assign import _adam_apply_one_assign_tbe
 from .adam_apply_one_with_decay_assign import _adam_apply_one_with_decay_assign_tbe
 from .ifmr import _ifmr_tbe
+from .acts_ulq import _acts_ulq_tbe
+from .acts_ulq_input_grad import _acts_ulq_input_grad_tbe
+from .act_ulq_clamp_min_grad import _act_ulq_clamp_min_grad_tbe
+from .act_ulq_clamp_max_grad import _act_ulq_clamp_max_grad_tbe
+from .wts_arq import _wts_arq_tbe
 from .fake_quant_with_min_max_vars import _fake_quant_with_min_max_vars_tbe
 from .fake_quant_with_min_max_vars_gradient import _fake_quant_with_min_max_vars_gradient_tbe
 from .fake_quant_with_min_max_vars_per_channel import _fake_quant_with_min_max_vars_per_channel_tbe

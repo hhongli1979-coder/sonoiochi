@@ -16,6 +16,10 @@
 
 #include "src/ops/reverse_sequence.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -45,6 +49,12 @@ int ReverseSequence::UnPackToFlatBuilder(const schema::Primitive *primitive, fla
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *ReverseSequenceCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<ReverseSequence>(primitive);
+}
+Registry ReverseSequenceRegistry(schema::PrimitiveType_ReverseSequence, ReverseSequenceCreator);
+
 #endif
 
 int ReverseSequence::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {

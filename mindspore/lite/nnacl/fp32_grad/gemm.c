@@ -57,8 +57,6 @@ static void RowMajor2Row4MajorStride(const float *src_ptr, float *dst_ptr, int r
       dst_ptr[cd8 * 4 * row + r * 4 + cm8] = src[c];
     }
   }
-  return;
-}
 #endif
 
 static void RowMajor2Row8MajorStride(const float *src_ptr, float *dst_ptr, int row, int col, int lead) {
@@ -250,6 +248,8 @@ static void RowMajor2Col12MajorStride(const float *src_ptr, float *dst_ptr, size
   }
   return;
 }
+
+
 
 static void RowMajor2Col8MajorStride(const float *src_ptr, float *dst_ptr, size_t row, size_t col, int lead) {
   size_t row8 = row / C8NUM * C8NUM;

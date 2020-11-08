@@ -24,8 +24,11 @@
 #include "src/common/log_adapter.h"
 #ifdef PRIMITIVE_WRITEABLE
 #include <float.h>
-
 #include "tools/converter/quantizer/quantize_util.h"
+#endif
+
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
 #endif
 
 namespace mindspore {
@@ -274,13 +277,7 @@ int Conv2D::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
     PopulaterConv2DSingleGroup(prim, this->primitive_, group);
   }
 
-  if (GetQuantType() == schema::QuantType_AwareTraining) {
-    std::vector<std::vector<schema::QuantParamT>> vecInputQuantParam;
-    std::vector<std::vector<schema::QuantParamT>> vecOutputQuantParam;
-    PopulaterQuantParam(prim, &vecInputQuantParam, &vecOutputQuantParam, inputs);
-    SetInputQuantParam(vecInputQuantParam);
-    SetOutputQuantParam(vecOutputQuantParam);
-  }
+  PopulaterQuantParam(prim, inputs);
   return RET_OK;
 }
 
@@ -320,7 +317,10 @@ int Conv2D::GetDilateH() const { return this->primitive_->value_as_Conv2D()->dil
 bool Conv2D::GetHasBias() const { return this->primitive_->value_as_Conv2D()->hasBias(); }
 int Conv2D::GetActivationType() const { return this->primitive_->value_as_Conv2D()->activationType(); }
 
+PrimitiveC *Conv2DCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Conv2D>(primitive); }
+Registry Conv2DRegistry(schema::PrimitiveType_Conv2D, Conv2DCreator);
 #endif
+
 void Conv2D::ConvInferShape(int input_h, int input_w, int *output_h, int *output_w) {
   MS_ASSERT(this->primitive_ != nullptr);
   int kernel_w = GetKernelW();
@@ -329,10 +329,6 @@ void Conv2D::ConvInferShape(int input_h, int input_w, int *output_h, int *output
   int stride_h = GetStrideH();
   int dilate_w = GetDilateW();
   int dilate_h = GetDilateH();
-  pad_l_ = GetPadLeft();
-  pad_u_ = GetPadUp();
-  pad_d_ = GetPadDown();
-  pad_r_ = GetPadRight();
 
   if (GetPadMode() == schema::PadMode_SAME_UPPER) {
     *output_w = std::ceil(static_cast<float>(input_w) / static_cast<float>(stride_w));
@@ -378,6 +374,11 @@ int Conv2D::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outp
 
   out_tensor->SetFormat(input_tensor->GetFormat());
   out_tensor->set_data_type(input_tensor->data_type());
+  pad_l_ = GetPadLeft();
+  pad_u_ = GetPadUp();
+  pad_d_ = GetPadDown();
+  pad_r_ = GetPadRight();
+
   if (!GetInferFlag()) {
     return RET_OK;
   }

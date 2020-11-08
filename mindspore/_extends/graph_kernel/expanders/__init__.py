@@ -15,6 +15,11 @@
 """expanders init"""
 
 from .gelu import expand_gelu
+from .gelu_grad import expand_gelugrad
 from .layernorm import expand_layernorm
 from .softmax import expand_softmax
 from .square import expand_square
+from .bias_add import expand_biasadd
+from .bias_add_grad import expand_biasaddgrad
+from .fused_adam import expand_fusedadam
+from .fused_adam_weight_decay import expand_fusedadamweightdecay

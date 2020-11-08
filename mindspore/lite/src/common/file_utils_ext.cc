@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace lite {
-static float CompareOutputRelativeData(float *output_data, float *correct_data, int data_size) {
+static float CompareOutputRelativeData(const float *output_data, const float *correct_data, int data_size) {
   float error = 0;
 
   // relative error
@@ -38,7 +38,7 @@ static float CompareOutputRelativeData(float *output_data, float *correct_data, 
   return error;
 }
 
-int CompareRelativeOutput(float *output_data, std::string file_path) {
+int CompareRelativeOutput(const float *output_data, std::string file_path) {
   size_t output_size;
   auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_path.c_str(), &output_size));
   if (ground_truth == nullptr) {
@@ -53,8 +53,8 @@ int CompareRelativeOutput(float *output_data, std::string file_path) {
   return 0;
 }
 
-float RelativeOutputError(float *output_data, std::string file_path) {
-  size_t output_size;
+float RelativeOutputError(const float *output_data, std::string file_path) {
+  size_t output_size = 0;
   auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_path.c_str(), &output_size));
   size_t output_num = output_size / sizeof(float);
   float error = CompareOutputRelativeData(output_data, ground_truth, output_num);

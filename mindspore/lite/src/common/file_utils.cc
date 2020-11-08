@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#include <stdlib.h>
+#include "src/common/file_utils.h"
 #include <fcntl.h>
+#include <cstdlib>
 #include <climits>
 #include <cmath>
-#include "src/common/file_utils.h"
 #include "securec/include/securec.h"
 
 namespace mindspore {
@@ -78,31 +78,14 @@ std::string RealPath(const char *path) {
   char *real_path = realpath(path, resolvedPath.get());
 #endif
   if (real_path == nullptr || strlen(real_path) == 0) {
-    MS_LOG(ERROR) << "Proto file path is not valid";
+    MS_LOG(ERROR) << "file path is not valid : " << path;
     return "";
   }
   std::string res = resolvedPath.get();
   return res;
 }
 
-int WriteToBin(const std::string &file_path, void *data, size_t size) {
-  std::ofstream out_file;
-
-  out_file.open(file_path.c_str(), std::ios::binary);
-  if (!out_file.good()) {
-    MS_LOG(ERROR) << "file is bad";
-    return -1;
-  }
-
-  if (!out_file.is_open()) {
-    MS_LOG(ERROR) << "file open failed";
-    return -1;
-  }
-  out_file.write(reinterpret_cast<char *>(data), size);
-  return 0;
-}
-
-int CompareOutputData(float *output_data, size_t output_size, float *correct_data, size_t data_size) {
+int CompareOutputData(const float *output_data, size_t output_size, const float *correct_data, size_t data_size) {
   if (output_size != data_size) {
     printf("compare failed, output_size %zu isn't equal to data_size %zu.\n", output_size, data_size);
     return 0;
@@ -124,8 +107,8 @@ int CompareOutputData(float *output_data, size_t output_size, float *correct_dat
   return 0;
 }
 
-int CompareOutput(float *output_data, size_t output_num, std::string file_path) {
-  size_t ground_truth_size;
+int CompareOutput(const float *output_data, size_t output_num, const std::string &file_path) {
+  size_t ground_truth_size = 0;
   auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_path.c_str(), &ground_truth_size));
   size_t ground_truth_num = ground_truth_size / sizeof(float);
   printf("ground truth num : %zu\n", ground_truth_num);

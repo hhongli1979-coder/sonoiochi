@@ -186,6 +186,7 @@ inline Option<bool> GenericParseValue(const std::string &value) {
 
   return Option<bool>(None());
 }
+
 }  // namespace lite
 }  // namespace mindspore
 

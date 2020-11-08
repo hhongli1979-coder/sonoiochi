@@ -16,6 +16,10 @@
 
 #include "src/ops/sparse_to_dense.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -41,6 +45,11 @@ int SparseToDense::UnPackToFlatBuilder(const schema::Primitive *primitive, flatb
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *SparseToDenseCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<SparseToDense>(primitive);
+}
+Registry SparseToDenseRegistry(schema::PrimitiveType_SparseToDense, SparseToDenseCreator);
 #endif
 
 int SparseToDense::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

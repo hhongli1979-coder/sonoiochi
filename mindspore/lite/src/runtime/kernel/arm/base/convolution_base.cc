@@ -19,6 +19,7 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "src/ops/conv2d.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -32,10 +33,6 @@ ConvolutionBaseCPUKernel::~ConvolutionBaseCPUKernel() {
   if (bias_data_ != nullptr) {
     free(bias_data_);
     bias_data_ = nullptr;
-  }
-  if (nhwc4_input_ != nullptr) {
-    free(nhwc4_input_);
-    nhwc4_input_ = nullptr;
   }
 }
 
@@ -80,6 +77,11 @@ void ConvolutionBaseCPUKernel::FreeQuantParam() {
 }
 
 int ConvolutionBaseCPUKernel::Init() {
+  auto conv2d_lite_primitive = (lite::Conv2D *)primitive_;
+  conv_param_->pad_u_ = conv2d_lite_primitive->PadUp();
+  conv_param_->pad_d_ = conv2d_lite_primitive->PadDown();
+  conv_param_->pad_l_ = conv2d_lite_primitive->PadLeft();
+  conv_param_->pad_r_ = conv2d_lite_primitive->PadRight();
   auto input = this->in_tensors_.front();
   auto output = this->out_tensors_.front();
   conv_param_->input_batch_ = input->Batch();
@@ -101,18 +103,6 @@ int ConvolutionBaseCPUKernel::CheckResizeValid() {
   int resize_in_channel = in_tensors_.at(kInputIndex)->Channel();
   if (filter_in_channel != resize_in_channel) {
     MS_LOG(ERROR) << "Channel of resized input should be equal to in channel of filter.";
-    return RET_ERROR;
-  }
-  return RET_OK;
-}
-
-int ConvolutionBaseCPUKernel::CheckLayout(lite::Tensor *input_tensor) {
-  auto data_type = input_tensor->data_type();
-  auto input_format = input_tensor->GetFormat();
-  schema::Format execute_format = schema::Format::Format_NHWC4;
-  convert_func_ = LayoutTransform(data_type, input_format, execute_format);
-  if (convert_func_ == nullptr) {
-    MS_LOG(ERROR) << "layout convert func is nullptr.";
     return RET_ERROR;
   }
   return RET_OK;
@@ -148,34 +138,6 @@ int ConvolutionBaseCPUKernel::SetIfPerChannel() {
     per_channel = per_channel | OUTPUT_PER_CHANNEL;
   }
   conv_quant_arg_->per_channel_ = per_channel;
-  return RET_OK;
-}
-
-int ConvolutionBaseCPUKernel::SetIfAsymmetric() {
-  uint8_t asymmetric = 0b0;
-  auto filter_tensor = in_tensors_.at(kWeightIndex);
-  auto filter_ele_num = filter_tensor->ElementsNum();
-  auto filter_data = reinterpret_cast<int8_t *>(filter_tensor->MutableData());
-  int min_value = INT8_MAX;
-  int max_value = INT8_MIN;
-  for (int i = 0; i < filter_ele_num; ++i) {
-    min_value = min_value < filter_data[i] ? min_value : filter_data[i];
-    max_value = max_value > filter_data[i] ? max_value : filter_data[i];
-  }
-  if (conv_quant_arg_->filter_arg_num_ == kPerTensor) {
-    auto filter_zp = conv_quant_arg_->filter_quant_args_[0].zp_;
-    if (filter_zp != 0 && min_value >= -128 && max_value <= 127) {
-      asymmetric = asymmetric | FILTER_ASYMMETRIC;
-    }
-  } else {
-    auto filter_arg = conv_quant_arg_->filter_quant_args_;
-    for (int i = 0; i < conv_param_->output_channel_; ++i) {
-      if (filter_arg[i].zp_ != 0 && min_value >= -128 && max_value <= 127) {
-        asymmetric = asymmetric | FILTER_ASYMMETRIC;
-      }
-    }
-  }
-  conv_quant_arg_->asymmetric_ = asymmetric;
   return RET_OK;
 }
 
@@ -328,11 +290,6 @@ int ConvolutionBaseCPUKernel::SetQuantParam() {
   ret = SetIfPerChannel();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Set if per tensor channel failed.";
-    return ret;
-  }
-  ret = SetIfAsymmetric();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Set if per asymmetric failed.";
     return ret;
   }
 

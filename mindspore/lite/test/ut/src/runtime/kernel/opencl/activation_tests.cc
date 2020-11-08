@@ -28,15 +28,19 @@ using mindspore::kernel::LiteKernel;
 using mindspore::kernel::SubGraphOpenCLKernel;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
+using mindspore::lite::Tensor;
+using mindspore::schema::ActivationType_HSWISH;
 using mindspore::schema::ActivationType_LEAKY_RELU;
 using mindspore::schema::ActivationType_RELU;
 using mindspore::schema::ActivationType_RELU6;
 using mindspore::schema::ActivationType_SIGMOID;
+using mindspore::schema::ActivationType_SWISH;
 using mindspore::schema::ActivationType_TANH;
 using mindspore::schema::PrimitiveType_Activation;
 
 namespace mindspore {
 class TestActivationOpenCL : public mindspore::CommonTest {};
+
 class TestActivationOpenCLTanh : public mindspore::CommonTest {};
 
 void LoadActivationData(void *dst, size_t dst_size, const std::string &file_path) {
@@ -91,8 +95,7 @@ TEST_F(TestActivationOpenCL, ReluFp_dim4) {
   MS_LOG(INFO) << "Init tensors.";
   std::vector<int> input_shape = {1, 9};
   schema::Format format = schema::Format_NC;
-  schema::Format op_format = schema::Format_NC4;
-  auto tensor_type = lite::TensorCategory(schema::NodeType_ValueNode);
+  auto tensor_type = lite::Tensor::CONST_TENSOR;
   auto *input_tensor = new (std::nothrow) lite::Tensor(data_type, input_shape, format, tensor_type);
   if (input_tensor == nullptr) {
     MS_LOG(ERROR) << "new input tensor error!";
@@ -124,7 +127,6 @@ TEST_F(TestActivationOpenCL, ReluFp_dim4) {
   param->type_ = ActivationType_RELU;
   auto *kernel =
     new (std::nothrow) kernel::ActivationOpenClKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs);
-  kernel->SetFormatType(op_format);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Kernel:Relu create fail.";
     delete param;
@@ -199,8 +201,7 @@ TEST_F(TestActivationOpenCL, Relu6Fp_dim4) {
   MS_LOG(INFO) << "Init tensors.";
   std::vector<int> input_shape = {1, 9};
   schema::Format format = schema::Format_NC;
-  schema::Format op_format = schema::Format_NC4;
-  auto tensor_type = lite::TensorCategory(schema::NodeType_ValueNode);
+  auto tensor_type = lite::Tensor::CONST_TENSOR;
   auto *input_tensor = new (std::nothrow) lite::Tensor(data_type, input_shape, format, tensor_type);
   if (input_tensor == nullptr) {
     MS_LOG(ERROR) << "new input tensor error!";
@@ -241,7 +242,6 @@ TEST_F(TestActivationOpenCL, Relu6Fp_dim4) {
     delete output_tensor;
     return;
   }
-  kernel->SetFormatType(op_format);
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     delete param;
@@ -310,8 +310,7 @@ TEST_F(TestActivationOpenCL, SigmoidFp_dim4) {
   MS_LOG(INFO) << "Init tensors.";
   std::vector<int> input_shape = {1, 9};
   schema::Format format = schema::Format_NC;
-  schema::Format op_format = schema::Format_NC4;
-  auto tensor_type = lite::TensorCategory(schema::NodeType_ValueNode);
+  auto tensor_type = lite::Tensor::CONST_TENSOR;
   auto *input_tensor = new (std::nothrow) lite::Tensor(data_type, input_shape, format, tensor_type);
   if (input_tensor == nullptr) {
     MS_LOG(ERROR) << "new input tensor error!";
@@ -352,7 +351,6 @@ TEST_F(TestActivationOpenCL, SigmoidFp_dim4) {
     delete output_tensor;
     return;
   }
-  kernel->SetFormatType(op_format);
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     delete param;
@@ -414,15 +412,14 @@ TEST_F(TestActivationOpenCL, LeakyReluFp_dim4) {
   MS_LOG(INFO) << "Leaky relu Begin test!";
   auto ocl_runtime = lite::opencl::OpenCLRuntimeWrapper().GetInstance();
   ocl_runtime->Init();
-  auto data_type = kNumberTypeFloat16;  // need modify
+  auto data_type = kNumberTypeFloat16;
   ocl_runtime->SetFp16Enable(data_type == kNumberTypeFloat16);
   bool enable_fp16 = ocl_runtime->GetFp16Enable();
 
   MS_LOG(INFO) << "Init tensors.";
-  std::vector<int> input_shape = {1, 9};  // need modify
-  auto tensor_type = lite::TensorCategory(schema::NodeType_ValueNode);
-  schema::Format format = schema::Format_NC;        // need modify
-  schema::Format op_format = schema::Format_NHWC4;  // need modify
+  std::vector<int> input_shape = {1, 9};
+  auto tensor_type = lite::Tensor::CONST_TENSOR;
+  schema::Format format = schema::Format_NC;
   auto *input_tensor = new (std::nothrow) lite::Tensor(data_type, input_shape, format, tensor_type);
   if (input_tensor == nullptr) {
     MS_LOG(ERROR) << "new input tensor error!";
@@ -464,7 +461,6 @@ TEST_F(TestActivationOpenCL, LeakyReluFp_dim4) {
     delete output_tensor;
     return;
   }
-  kernel->SetFormatType(op_format);
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     delete param;
@@ -531,8 +527,7 @@ TEST_F(TestActivationOpenCLTanh, TanhFp_dim4) {
   MS_LOG(INFO) << "Init tensors.";
   std::vector<int> input_shape = {1, 2, 3, 9};
   schema::Format format = schema::Format_NHWC;
-  schema::Format op_format = schema::Format_NC4HW4;
-  auto tensor_type = lite::TensorCategory(schema::NodeType_ValueNode);
+  auto tensor_type = lite::Tensor::CONST_TENSOR;
   auto *input_tensor = new (std::nothrow) lite::Tensor(data_type, input_shape, format, tensor_type);
   if (input_tensor == nullptr) {
     MS_LOG(ERROR) << "new input tensor error!";
@@ -573,7 +568,6 @@ TEST_F(TestActivationOpenCLTanh, TanhFp_dim4) {
     delete output_tensor;
     return;
   }
-  kernel->SetFormatType(op_format);
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     delete param;
@@ -623,10 +617,169 @@ TEST_F(TestActivationOpenCLTanh, TanhFp_dim4) {
     printf_tensor<float>("Tanh:FP32--output data---", outputs[0]);
     CompareRes<float>(output_tensor, out_file);
   }
-  input_tensor->SetData(nullptr);
+  input_tensor->set_data(nullptr);
   delete input_tensor;
-  output_tensor->SetData(nullptr);
+  output_tensor->set_data(nullptr);
   delete output_tensor;
+  delete sub_graph;
+}
+
+TEST_F(TestActivationOpenCL, SwishFp16_dim4) {
+  size_t input_size;
+  std::string in_file = "/data/local/tmp/test_data/in_swishfp16.bin";
+  std::string out_file = "/data/local/tmp/test_data/out_swishfp16.bin";
+  auto input_data = reinterpret_cast<float16_t *>(mindspore::lite::ReadFile(in_file.c_str(), &input_size));
+  MS_LOG(INFO) << "Swish Begin test!";
+  auto ocl_runtime = lite::opencl::OpenCLRuntimeWrapper();
+  auto runtime = ocl_runtime.GetInstance();
+  runtime->Init();
+  auto data_type = kNumberTypeFloat16;
+  runtime->SetFp16Enable(data_type == kNumberTypeFloat16);
+  bool enable_fp16 = runtime->GetFp16Enable();
+
+  MS_LOG(INFO) << "Init tensors.";
+  std::vector<int> input_shape = {1, 2, 3, 9};
+  schema::Format format = schema::Format_NHWC;
+  auto tensor_type = lite::Tensor::CONST_TENSOR;
+  auto input_tensor = Tensor(data_type, input_shape, format, tensor_type);
+  auto output_tensor = Tensor(data_type, input_shape, format, tensor_type);
+
+  std::vector<lite::Tensor *> inputs{&input_tensor};
+  std::vector<lite::Tensor *> outputs{&output_tensor};
+  auto allocator = runtime->GetAllocator();
+  inputs[0]->MallocData(allocator);
+  MS_LOG(INFO) << "Initialize input data";
+  memcpy(inputs[0]->data_c(), input_data, input_size);
+  if (enable_fp16) {
+    printf_tensor<float16_t>("Swish:FP16--input data--", inputs[0]);
+  } else {
+    printf_tensor<float>("Swish:FP32--input data--", inputs[0]);
+  }
+
+  auto param = reinterpret_cast<ActivationParameter *>(malloc(sizeof(ActivationParameter)));
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "New ActivationParameter fail.";
+    return;
+  }
+  param->type_ = ActivationType_SWISH;
+  auto *kernel =
+    new (std::nothrow) kernel::ActivationOpenClKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "Kernel:Swish create fail.";
+    delete param;
+    return;
+  }
+  auto ret = kernel->Init();
+  if (ret != RET_OK) {
+    delete param;
+    delete kernel;
+    MS_LOG(ERROR) << "Init Swish fail.";
+    return;
+  }
+  MS_LOG(INFO) << "Create kernel SubGraphOpenCLKernel.";
+  std::vector<kernel::LiteKernel *> kernels{kernel};
+  auto *sub_graph = new (std::nothrow) kernel::SubGraphOpenCLKernel(inputs, outputs, kernels, kernels, kernels);
+  if (sub_graph == nullptr) {
+    delete kernel;
+    delete param;
+    MS_LOG(ERROR) << "Kernel SubGraphOpenCLKernel create fail.";
+    return;
+  }
+
+  MS_LOG(INFO) << "Initialize sub_graph.";
+  ret = sub_graph->Init();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init sub_graph error.";
+    delete sub_graph;
+    return;
+  }
+
+  MS_LOG(INFO) << "Run SubGraphOpenCLKernel.";
+  ret = sub_graph->Run();
+  if (ret != RET_OK) {
+    delete param;
+    delete sub_graph;
+    MS_LOG(ERROR) << "Run SubGraphOpenCLKernel error.";
+    return;
+  }
+  CompareRes<float16_t>(&output_tensor, out_file);
+  delete sub_graph;
+}
+
+TEST_F(TestActivationOpenCL, HSwishFp16_dim4) {
+  MS_LOG(INFO) << " begin test ";
+  auto runtime_wrapper = lite::opencl::OpenCLRuntimeWrapper();
+  auto runtime = runtime_wrapper.GetInstance();
+  runtime->Init();
+  auto allocator = runtime->GetAllocator();
+
+  std::vector<int> input_shape = {1, 1, 2, 4};
+  std::vector<int> output_shape = {1, 1, 2, 4};
+  auto data_type = kNumberTypeFloat32;
+
+  auto tensor_type = lite::Tensor::CONST_TENSOR;
+  schema::Format format = schema::Format_NHWC;
+  float input_data[] = {-3.0, -2.0, -1.0, 0.0, 1.0, 5.0, 6.0, 7.0};
+  float correctOutput[] = {-0, -0.33333334, -0.33333334, 0, 0.6666667, 5, 6, 7};
+
+  MS_LOG(INFO) << "Init tensors.";
+  auto output_tensor = Tensor(data_type, input_shape, format, tensor_type);
+  auto in_tensor = Tensor(data_type, output_shape, format, tensor_type);
+  std::vector<lite::Tensor *> inputs{&in_tensor};
+  std::vector<lite::Tensor *> outputs{&output_tensor};
+  runtime->SetFp16Enable(data_type == kNumberTypeFloat16);
+
+  MS_LOG(INFO) << "Initialize input data";
+  auto param = reinterpret_cast<ActivationParameter *>(malloc(sizeof(ActivationParameter)));
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "New ActivationParameter fail.";
+    return;
+  }
+  param->type_ = ActivationType_HSWISH;
+  auto *kernel =
+    new (std::nothrow) kernel::ActivationOpenClKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "Kernel:HSwish create fail.";
+    delete param;
+    return;
+  }
+  auto ret = kernel->Init();
+  if (ret != RET_OK) {
+    delete param;
+    delete kernel;
+    MS_LOG(ERROR) << "Init HSwish fail.";
+    return;
+  }
+  inputs[0]->MallocData(allocator);
+  memcpy(inputs[0]->data_c(), input_data, sizeof(input_data));
+  MS_LOG(INFO) << "Create kernel SubGraphOpenCLKernel.";
+  std::vector<kernel::LiteKernel *> kernels{kernel};
+  auto *sub_graph = new (std::nothrow) kernel::SubGraphOpenCLKernel(inputs, outputs, kernels, kernels, kernels);
+  if (sub_graph == nullptr) {
+    delete kernel;
+    delete param;
+    MS_LOG(ERROR) << "Kernel SubGraphOpenCLKernel create fail.";
+    return;
+  }
+
+  MS_LOG(INFO) << "Initialize sub_graph.";
+  ret = sub_graph->Init();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init sub_graph error.";
+    delete sub_graph;
+    return;
+  }
+
+  MS_LOG(INFO) << "Run SubGraphOpenCLKernel.";
+  ret = sub_graph->Run();
+  if (ret != RET_OK) {
+    delete param;
+    delete sub_graph;
+    MS_LOG(ERROR) << "Run SubGraphOpenCLKernel error.";
+    return;
+  }
+  auto *output_data_gpu = reinterpret_cast<float *>(output_tensor.data_c());
+  CompareOutputData(output_data_gpu, correctOutput, output_tensor.ElementsNum(), 0.0001);
   delete sub_graph;
 }
 }  // namespace mindspore

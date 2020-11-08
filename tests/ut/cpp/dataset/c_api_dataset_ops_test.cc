@@ -18,7 +18,7 @@
 #include "minddata/dataset/include/datasets.h"
 #include "minddata/dataset/include/vision.h"
 
-using namespace mindspore::dataset::api;
+using namespace mindspore::dataset;
 using mindspore::dataset::Tensor;
 
 class MindDataTestPipeline : public UT::DatasetOpTesting {
@@ -32,6 +32,41 @@ mindspore::dataset::TensorRow BucketBatchTestFunction(mindspore::dataset::Tensor
                       mindspore::dataset::DataType(mindspore::dataset::DataType::Type::DE_INT32), &out);
   out->SetItemAt({0}, 2);
   output.push_back(out);
+  return output;
+}
+
+TensorRow Predicate1(TensorRow input) {
+  // Return true if input is equal to 3
+  uint64_t input_value;
+  input.at(0)->GetItemAt(&input_value, {0});
+  bool result = (input_value == 3);
+
+  // Convert from boolean to TensorRow
+  TensorRow output;
+  std::shared_ptr<Tensor> out;
+  Tensor::CreateEmpty(mindspore::dataset::TensorShape({1}),
+                      mindspore::dataset::DataType(mindspore::dataset::DataType::Type::DE_BOOL), &out);
+  out->SetItemAt({0}, result);
+  output.push_back(out);
+
+  return output;
+}
+
+TensorRow Predicate2(TensorRow input) {
+  // Return true if label is more than 1
+  // The index of label in input is 1
+  uint64_t input_value;
+  input.at(1)->GetItemAt(&input_value, {0});
+  bool result = (input_value > 1);
+
+  // Convert from boolean to TensorRow
+  TensorRow output;
+  std::shared_ptr<Tensor> out;
+  Tensor::CreateEmpty(mindspore::dataset::TensorShape({1}),
+                      mindspore::dataset::DataType(mindspore::dataset::DataType::Type::DE_BOOL), &out);
+  out->SetItemAt({0}, result);
+  output.push_back(out);
+
   return output;
 }
 
@@ -161,7 +196,12 @@ TEST_F(MindDataTestPipeline, TestBucketBatchByLengthFail1) {
 
   // Create a BucketBatchByLength operation on ds
   ds = ds->BucketBatchByLength({"image"}, {}, {1});
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestBucketBatchByLengthFail2) {
@@ -176,7 +216,12 @@ TEST_F(MindDataTestPipeline, TestBucketBatchByLengthFail2) {
 
   // Create a BucketBatchByLength operation on ds
   ds = ds->BucketBatchByLength({"image"}, {1}, {});
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestBucketBatchByLengthFail3) {
@@ -191,7 +236,12 @@ TEST_F(MindDataTestPipeline, TestBucketBatchByLengthFail3) {
 
   // Create a BucketBatchByLength operation on ds
   ds = ds->BucketBatchByLength({"image"}, {-1, 1}, {1, 2, 3});
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestBucketBatchByLengthFail4) {
@@ -206,7 +256,12 @@ TEST_F(MindDataTestPipeline, TestBucketBatchByLengthFail4) {
 
   // Create a BucketBatchByLength operation on ds
   ds = ds->BucketBatchByLength({"image"}, {2, 2}, {1, 2, 3});
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestBucketBatchByLengthFail5) {
@@ -221,7 +276,12 @@ TEST_F(MindDataTestPipeline, TestBucketBatchByLengthFail5) {
 
   // Create a BucketBatchByLength operation on ds
   ds = ds->BucketBatchByLength({"image"}, {1, 2}, {1, 2});
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestBucketBatchByLengthFail6) {
@@ -235,7 +295,12 @@ TEST_F(MindDataTestPipeline, TestBucketBatchByLengthFail6) {
   EXPECT_NE(ds, nullptr);
   // Create a BucketBatchByLength operation on ds
   ds = ds->BucketBatchByLength({"image"}, {1, 2}, {1, -2, 3});
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestBucketBatchByLengthFail7) {
@@ -250,7 +315,12 @@ TEST_F(MindDataTestPipeline, TestBucketBatchByLengthFail7) {
 
   // Create a BucketBatchByLength operation on ds
   ds = ds->BucketBatchByLength({"image", "label"}, {1, 2}, {1, 2, 3});
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestConcatFail1) {
@@ -297,7 +367,12 @@ TEST_F(MindDataTestPipeline, TestConcatFail2) {
   // Create a Concat operation on the ds
   // Input dataset to concat is empty
   ds = ds->Concat({});
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestConcatSuccess) {
@@ -349,6 +424,34 @@ TEST_F(MindDataTestPipeline, TestConcatSuccess) {
   EXPECT_EQ(i, 19);
   // Manually terminate the pipeline
   iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestConcatGetDatasetSize) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestConcatGetDatasetSize.";
+
+  // Create an ImageFolder Dataset
+  // Column names: {"image", "label"}
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, RandomSampler(false, 10));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Cifar10 Dataset
+  // Column names: {"image", "label"}
+  folder_path = datasets_root_path_ + "/testCifar10Data/";
+  std::shared_ptr<Dataset> ds2 = Cifar10(folder_path, "all", RandomSampler(false, 9));
+  EXPECT_NE(ds2, nullptr);
+
+  // Create a Project operation on ds
+  ds = ds->Project({"image"});
+  EXPECT_NE(ds, nullptr);
+  ds2 = ds2->Project({"image"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Concat operation on the ds
+  ds = ds->Concat({ds2});
+  EXPECT_NE(ds, nullptr);
+
+  EXPECT_EQ(ds->GetDatasetSize(), 19);
 }
 
 TEST_F(MindDataTestPipeline, TestConcatSuccess2) {
@@ -403,6 +506,180 @@ TEST_F(MindDataTestPipeline, TestConcatSuccess2) {
   iter->Stop();
 }
 
+TEST_F(MindDataTestPipeline, TestFilterSuccess1) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFilterSuccess1.";
+  // Test basic filter api with specific predicate to judge if label is equal to 3
+
+  // Create a TFRecord Dataset
+  std::string data_file = datasets_root_path_ + "/test_tf_file_3_images/train-0000-of-0001.data";
+  std::string schema_file = datasets_root_path_ + "/test_tf_file_3_images/datasetSchema.json";
+  std::shared_ptr<Dataset> ds = TFRecord({data_file}, schema_file, {"image", "label"}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> decode_op = vision::Decode(true);
+  EXPECT_NE(decode_op, nullptr);
+
+  std::shared_ptr<TensorOperation> resize_op = vision::Resize({64, 64});
+  EXPECT_NE(resize_op, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({decode_op, resize_op});
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Filter operation on ds
+  ds = ds->Filter(Predicate1, {"label"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // iterate over the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  std::vector<uint64_t> label_list;
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto label = row["label"];
+    uint64_t label_value;
+    label->GetItemAt(&label_value, {0});
+    label_list.push_back(label_value);
+    iter->GetNextRow(&row);
+  }
+
+  // Only 1 column whose label is equal to 3
+  EXPECT_EQ(i, 1);
+  EXPECT_EQ(label_list.at(0), 3);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestFilterSuccess2) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFilterSuccess2.";
+  // Test filter api without input_columns
+
+  // Create a TFRecord Dataset
+  std::string data_file = datasets_root_path_ + "/test_tf_file_3_images/train-0000-of-0001.data";
+  std::string schema_file = datasets_root_path_ + "/test_tf_file_3_images/datasetSchema.json";
+  std::shared_ptr<Dataset> ds = TFRecord({data_file}, schema_file, {"image", "label"}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Filter operation on ds
+  ds = ds->Filter(Predicate2);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // iterate over the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  std::vector<uint64_t> label_list;
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto label = row["label"];
+    uint64_t label_value;
+    label->GetItemAt(&label_value, {0});
+    label_list.push_back(label_value);
+    iter->GetNextRow(&row);
+  }
+
+  // There are 2 columns whose label is more than 1
+  EXPECT_EQ(i, 2);
+  EXPECT_EQ(label_list.at(0), 2);
+  EXPECT_EQ(label_list.at(1), 3);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestFilterFail1) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFilterFail1.";
+  // Test filter api with nullptr predicate
+
+  // Create a TFRecord Dataset
+  std::string data_file = datasets_root_path_ + "/test_tf_file_3_images/train-0000-of-0001.data";
+  std::string schema_file = datasets_root_path_ + "/test_tf_file_3_images/datasetSchema.json";
+  std::shared_ptr<Dataset> ds = TFRecord({data_file}, schema_file, {"image", "label"}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  std::function<TensorRow(TensorRow)> predicate_null = nullptr;
+
+  // Create a Filter operation on ds
+  ds = ds->Filter(predicate_null);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Filter input with nullptr predicate
+  EXPECT_EQ(iter, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestFilterFail2) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFilterFail2.";
+  // Test filter api with wrong input_columns
+
+  // Create a TFRecord Dataset
+  std::string data_file = datasets_root_path_ + "/test_tf_file_3_images/train-0000-of-0001.data";
+  std::string schema_file = datasets_root_path_ + "/test_tf_file_3_images/datasetSchema.json";
+  std::shared_ptr<Dataset> ds = TFRecord({data_file}, schema_file, {"image", "label"}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Filter operation on ds
+  ds = ds->Filter(Predicate1, {"not_exist"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // iterate over the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    iter->GetNextRow(&row);
+  }
+
+  // Expect failure: column check fail and return nothing
+  EXPECT_EQ(i, 0);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestFilterFail3) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFilterFail3.";
+  // Test filter api with empty input_columns
+
+  // Create a TFRecord Dataset
+  std::string data_file = datasets_root_path_ + "/test_tf_file_3_images/train-0000-of-0001.data";
+  std::string schema_file = datasets_root_path_ + "/test_tf_file_3_images/datasetSchema.json";
+  std::shared_ptr<Dataset> ds = TFRecord({data_file}, schema_file, {"image", "label"}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Filter operation on ds
+  ds = ds->Filter(Predicate1, {""});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Filter input with empty string of column name
+  EXPECT_EQ(iter, nullptr);
+}
+
 TEST_F(MindDataTestPipeline, TestImageFolderBatchAndRepeat) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestImageFolderBatchAndRepeat.";
 
@@ -442,6 +719,27 @@ TEST_F(MindDataTestPipeline, TestImageFolderBatchAndRepeat) {
 
   // Manually terminate the pipeline
   iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestPipelineGetDatasetSize) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPipelineGetDatasetSize.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, RandomSampler(false, 10));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 2;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Batch operation on ds
+  int32_t batch_size = 2;
+  ds = ds->Batch(batch_size);
+  EXPECT_NE(ds, nullptr);
+
+  EXPECT_EQ(ds->GetDatasetSize(), 10);
 }
 
 TEST_F(MindDataTestPipeline, TestProjectMap) {
@@ -498,8 +796,8 @@ TEST_F(MindDataTestPipeline, TestProjectMap) {
   iter->Stop();
 }
 
-TEST_F(MindDataTestPipeline, TestProjectDuplicateColumn) {
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestProjectDuplicateColumn.";
+TEST_F(MindDataTestPipeline, TestProjectDuplicateColumnFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestProjectDuplicateColumnFail.";
 
   // Create an ImageFolder Dataset
   std::string folder_path = datasets_root_path_ + "/testPK/data/";
@@ -517,13 +815,18 @@ TEST_F(MindDataTestPipeline, TestProjectDuplicateColumn) {
   // Create a Project operation on ds
   std::vector<std::string> column_project = {"image", "image"};
 
-  // Expect failure: duplicate project column name
+  // Create a Project operation on ds
   ds = ds->Project(column_project);
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: duplicate project op column name
+  EXPECT_EQ(iter, nullptr);
 }
 
-TEST_F(MindDataTestPipeline, TestMapDuplicateColumn) {
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMapDuplicateColumn.";
+TEST_F(MindDataTestPipeline, TestMapDuplicateColumnFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMapDuplicateColumnFail.";
 
   // Create an ImageFolder Dataset
   std::string folder_path = datasets_root_path_ + "/testPK/data/";
@@ -536,18 +839,30 @@ TEST_F(MindDataTestPipeline, TestMapDuplicateColumn) {
 
   // Create a Map operation on ds
   auto ds1 = ds->Map({random_vertical_flip_op}, {"image", "image"}, {}, {});
-  // Expect failure: duplicate input column name
-  EXPECT_EQ(ds1, nullptr);
+  EXPECT_NE(ds1, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  // Expect failure: duplicate Map op input column name
+  EXPECT_EQ(iter1, nullptr);
 
   // Create a Map operation on ds
   auto ds2 = ds->Map({random_vertical_flip_op}, {}, {"label", "label"}, {});
-  // Expect failure: duplicate output column name
-  EXPECT_EQ(ds2, nullptr);
+  EXPECT_NE(ds2, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter2 = ds2->CreateIterator();
+  // Expect failure: duplicate Map op output column name
+  EXPECT_EQ(iter2, nullptr);
 
   // Create a Map operation on ds
   auto ds3 = ds->Map({random_vertical_flip_op}, {}, {}, {"image", "image"});
-  // Expect failure: duplicate project column name
-  EXPECT_EQ(ds3, nullptr);
+  EXPECT_NE(ds3, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter3 = ds3->CreateIterator();
+  // Expect failure: duplicate Map op project column name
+  EXPECT_EQ(iter3, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestProjectMapAutoInjection) {
@@ -617,7 +932,12 @@ TEST_F(MindDataTestPipeline, TestRenameFail1) {
 
   // Create a Rename operation on ds
   ds = ds->Rename({"image", "label"}, {"col2"});
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestRenameFail2) {
@@ -631,7 +951,12 @@ TEST_F(MindDataTestPipeline, TestRenameFail2) {
 
   // Create a Rename operation on ds
   ds = ds->Rename({"image", "label"}, {"col2", ""});
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestRenameFail3) {
@@ -645,11 +970,21 @@ TEST_F(MindDataTestPipeline, TestRenameFail3) {
 
   // Create a Rename operation on ds
   auto ds1 = ds->Rename({"image", "image"}, {"col1", "col2"});
-  EXPECT_EQ(ds1, nullptr);
+  EXPECT_NE(ds1, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter1, nullptr);
 
   // Create a Rename operation on ds
   auto ds2 = ds->Rename({"image", "label"}, {"col1", "col1"});
-  EXPECT_EQ(ds2, nullptr);
+  EXPECT_NE(ds2, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter2 = ds2->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter2, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestRenameSuccess) {
@@ -795,7 +1130,12 @@ TEST_F(MindDataTestPipeline, TestRepeatFail1) {
   // Create a Repeat operation on ds
   int32_t repeat_num = 0;
   ds = ds->Repeat(repeat_num);
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestRepeatFail2) {
@@ -810,7 +1150,12 @@ TEST_F(MindDataTestPipeline, TestRepeatFail2) {
   // Create a Repeat operation on ds
   int32_t repeat_num = -2;
   ds = ds->Repeat(repeat_num);
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestShuffleDataset) {
@@ -897,6 +1242,22 @@ TEST_F(MindDataTestPipeline, TestSkipDataset) {
   iter->Stop();
 }
 
+TEST_F(MindDataTestPipeline, TestSkipGetDatasetSize) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSkipGetDatasetSize.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, RandomSampler(false, 10));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Skip operation on ds
+  int32_t count = 3;
+  ds = ds->Skip(count);
+  EXPECT_NE(ds, nullptr);
+
+  EXPECT_EQ(ds->GetDatasetSize(), 7);
+}
+
 TEST_F(MindDataTestPipeline, TestSkipDatasetError1) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSkipDatasetError1.";
 
@@ -908,8 +1269,12 @@ TEST_F(MindDataTestPipeline, TestSkipDatasetError1) {
   // Create a Skip operation on ds with invalid count input
   int32_t count = -1;
   ds = ds->Skip(count);
-  // Expect nullptr for invalid input skip_count
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Skip input
+  EXPECT_EQ(iter, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestTakeDatasetDefault) {
@@ -920,7 +1285,7 @@ TEST_F(MindDataTestPipeline, TestTakeDatasetDefault) {
   std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, RandomSampler(false, 7));
   EXPECT_NE(ds, nullptr);
 
-  // Create a Take operation on ds, dafault count = -1
+  // Create a Take operation on ds, default count = -1
   ds = ds->Take();
   EXPECT_NE(ds, nullptr);
 
@@ -949,6 +1314,21 @@ TEST_F(MindDataTestPipeline, TestTakeDatasetDefault) {
   iter->Stop();
 }
 
+TEST_F(MindDataTestPipeline, TestTakeGetDatasetSize) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTakeGetDatasetSize.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, RandomSampler(false, 7));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Take operation on ds, dafault count = -1
+  ds = ds->Take(2);
+  EXPECT_NE(ds, nullptr);
+
+  EXPECT_EQ(ds->GetDatasetSize(), 2);
+}
+
 TEST_F(MindDataTestPipeline, TestTakeDatasetError1) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTakeDatasetError1.";
 
@@ -960,14 +1340,22 @@ TEST_F(MindDataTestPipeline, TestTakeDatasetError1) {
   // Create a Take operation on ds with invalid count input
   int32_t count = -5;
   auto ds1 = ds->Take(count);
-  // Expect nullptr for invalid input take_count
-  EXPECT_EQ(ds1, nullptr);
+  EXPECT_NE(ds1, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds1->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter, nullptr);
 
   // Create a Take operation on ds with invalid count input
   count = 0;
   auto ds2 = ds->Take(count);
-  // Expect nullptr for invalid input take_count
-  EXPECT_EQ(ds2, nullptr);
+  EXPECT_NE(ds2, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  iter = ds2->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestTakeDatasetNormal) {
@@ -1100,7 +1488,12 @@ TEST_F(MindDataTestPipeline, TestZipFail2) {
   // Create a Zip operation on the datasets
   // Input dataset to zip is empty
   ds = Zip({});
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Op input
+  EXPECT_EQ(iter, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestZipSuccess) {
@@ -1171,6 +1564,44 @@ TEST_F(MindDataTestPipeline, TestZipSuccess) {
 
   // Manually terminate the pipeline
   iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestZipGetDatasetSize) {
+  // Testing the member zip() function
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestZipGetDatasetSize.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, RandomSampler(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Project operation on ds
+  std::vector<std::string> column_project = {"image"};
+  ds = ds->Project(column_project);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an ImageFolder Dataset
+  std::shared_ptr<Dataset> ds1 = ImageFolder(folder_path, true, RandomSampler(false, 3));
+  EXPECT_NE(ds1, nullptr);
+
+  // Create a Rename operation on ds (so that the 3 datasets we are going to zip have distinct column names)
+  ds1 = ds1->Rename({"image", "label"}, {"col1", "col2"});
+  EXPECT_NE(ds1, nullptr);
+
+  folder_path = datasets_root_path_ + "/testCifar10Data/";
+  std::shared_ptr<Dataset> ds2 = Cifar10(folder_path, "all", RandomSampler(false, 5));
+  EXPECT_NE(ds2, nullptr);
+
+  // Create a Project operation on ds
+  column_project = {"label"};
+  ds2 = ds2->Project(column_project);
+  EXPECT_NE(ds2, nullptr);
+
+  // Create a Zip operation on the datasets
+  ds = ds->Zip({ds1, ds2});
+  EXPECT_NE(ds, nullptr);
+
+  EXPECT_EQ(ds->GetDatasetSize(), 2);
 }
 
 TEST_F(MindDataTestPipeline, TestZipSuccess2) {

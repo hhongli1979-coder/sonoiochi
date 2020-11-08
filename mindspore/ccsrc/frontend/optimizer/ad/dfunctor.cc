@@ -16,9 +16,9 @@
 
 #include "frontend/optimizer/ad/dfunctor.h"
 
+#include <map>
 #include <memory>
 #include <string>
-#include <utility>
 
 #include "ir/anf.h"
 #include "utils/info.h"
@@ -71,6 +71,11 @@ void DFunctor::Init(bool is_top) {
   }
 }
 
+void DFunctor::Finish() {
+  CallDoutHoleOnTape();
+  EliminatePrimalGraph();
+}
+
 void DFunctor::Clear() {
   func_graph_to_functor_.clear();
   anfnode_to_adjoin_definition_.clear();
@@ -99,14 +104,23 @@ void DFunctor::BackPropagateFv(const AnfNodePtr &fv, const AnfNodePtr &din) {
       fv_adjoint = anfnode_to_adjoin_indirect_fv_.find(fv);
     }
   }
-  auto node = tape_->NewCNode({NewValueNode(prim::kPrimEmbed), fv_adjoint->second->k()});
-  fv_adjoint->second->RegisterKUser(node, 1);
-  auto default_val = tape_->NewCNode({NewValueNode(prim::GetPythonOps("zeros_like")), fv_adjoint->second->k()});
-  fv_adjoint->second->RegisterKUser(default_val, 1);
-  auto dfv = tape_->NewCNode({NewValueNode(prim::kPrimEnvGetItem), din, node, default_val});
+  auto fv_node = fv_adjoint->second->k();
+  auto cached_envitem_iter = anfnode_to_envitem_.find(fv_node);
+  CNodePtr embed_node, default_val_node;
+  if (cached_envitem_iter != anfnode_to_envitem_.end()) {
+    embed_node = cached_envitem_iter->second.first;
+    default_val_node = cached_envitem_iter->second.second;
+  } else {
+    embed_node = tape_->NewCNode({NewValueNode(prim::kPrimEmbed), fv_node});
+    default_val_node = tape_->NewCNode({NewValueNode(prim::GetPythonOps("zeros_like")), fv_node});
+    fv_adjoint->second->RegisterKUser(embed_node, 1);
+    fv_adjoint->second->RegisterKUser(default_val_node, 1);
+    anfnode_to_envitem_[fv_node] = std::make_pair(embed_node, default_val_node);
+  }
+  auto dfv = tape_->NewCNode({NewValueNode(prim::kPrimEnvGetItem), din, embed_node, default_val_node});
   MS_LOG(DEBUG) << "BackPropagateFv find adjoint in anfnode_to_adjoin_ or anfnode_to_adjoin_indirect_fv_ fv "
                 << fv->func_graph()->ToString() << " " << fv->ToString() << ".";
-  MS_LOG(DEBUG) << "BackPropagateFv get item from " << din->ToString() << " key " << node->ToString() << ".";
+  MS_LOG(DEBUG) << "BackPropagateFv get item from " << din->ToString() << " key " << embed_node->ToString() << ".";
   fv_adjoint->second->AccumulateDout(dfv);
 }
 
@@ -116,6 +130,7 @@ void DFunctor::BackPropagateSwitchLayer(const CNodePtr &cnode_morph, const CNode
   if (!IsPrimitiveCNode(input, prim::kPrimMakeTuple)) {
     MS_LOG(EXCEPTION) << "The 2th input of switch_layer expect a tuple of graphs, but got " << input->ToString() << ".";
   }
+  std::unordered_map<AnfNodePtr, FuncGraphPtr> node_to_fg;
   auto tuple_graphs = input->cast<CNodePtr>();
   for (size_t i = 1; i < tuple_graphs->size(); ++i) {
     auto graph = tuple_graphs->input(i);
@@ -131,29 +146,39 @@ void DFunctor::BackPropagateSwitchLayer(const CNodePtr &cnode_morph, const CNode
     }
     // Consider direct and indirect fvs.
     for (auto fv : func_graph->free_variables_nodes()) {
+      if (node_to_fg.find(fv) != node_to_fg.end()) {
+        continue;
+      }
+      node_to_fg[fv] = func_graph;
       BackPropagateFv(fv, env);
     }
     for (auto indirect_fv : functor->second->anfnode_to_adjoin_indirect_fv_) {
       MS_LOG(DEBUG) << "BackPropagateSwitchLayer backprop indirect fv " << func_graph->ToString() << " "
                     << indirect_fv.first->ToString() << ".";
+      if (node_to_fg.find(indirect_fv.first) != node_to_fg.end()) {
+        continue;
+      }
+      node_to_fg[indirect_fv.first] = func_graph;
       BackPropagateFv(indirect_fv.first, env);
     }
   }
 }
 
 void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app, const AdjointPtr &node_adjoint) {
-  auto bprop = k_graph_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), k_app, NewValueNode(1)});
+  auto bprop =
+    k_graph_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), k_app, NewValueNode(static_cast<int64_t>(1))});
   // Call with delimited continuation dout.
   auto bprop_app = tape_->NewCNode({bprop, node_adjoint->dout()});
   node_adjoint->RegisterDoutUser(bprop_app, 1);
   // Special case for switch_layer
   if (IsPrimitiveCNode(cnode_morph, prim::kPrimSwitchLayer)) {
-    auto din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(0)});
+    auto din =
+      tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(static_cast<int64_t>(0))});
     BackPropagateSwitchLayer(cnode_morph, din);
     return;
   }
   for (size_t i = 0; i < cnode_morph->size(); i++) {
-    auto din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(SizeToInt(i))});
+    auto din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(SizeToLong(i))});
     auto input = cnode_morph->input(i);
     // Backprop sens wrt fvs.
     if (IsValueNode<FuncGraph>(input)) {
@@ -229,7 +254,8 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
   }
 
   // Do forward computation
-  auto foward_app = k_graph_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), k_app, NewValueNode(0)});
+  auto foward_app =
+    k_graph_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), k_app, NewValueNode(static_cast<int64_t>(0))});
   // K:: cnode -> forward_app
   auto node_adjoint = std::make_shared<Adjoint>(morph, foward_app, tape_);
   UpdateAdjoint(node_adjoint);
@@ -719,10 +745,7 @@ void DFunctor::CallDoutHoleOnTape() {
     }
   }
 }
-FuncGraphPtr DFunctor::k_graph() {
-  CallDoutHoleOnTape();
-  return k_graph_;
-}
+FuncGraphPtr DFunctor::k_graph() { return k_graph_; }
 
 void DFunctor::BroadCastStopFlag() {
   // As stop set expanding, all directly or indirectly stopped CNode will be cut off
@@ -758,6 +781,29 @@ bool DFunctor::AllReferencesStopped(const CNodePtr &node) {
     }
   }
   return true;
+}
+
+// To replace the primal graph with k graph
+void DFunctor::EliminatePrimalGraph() {
+  auto k_vnode = NewValueNode(k_graph_);
+  auto idx0 = NewValueNode(SizeToLong(0));
+  auto imm0 = std::make_shared<Int64Imm>(0);
+  idx0->set_abstract(std::make_shared<abstract::AbstractScalar>(imm0));
+  auto manager = primal_graph_->manager();
+  auto users = primal_graph_->func_graph_cnodes_index();
+  for (auto &it : users) {
+    auto cnode = it.first->first->cast<CNodePtr>();
+    auto index = it.first->second;
+    auto vnode = cnode->inputs()[index];
+    if (index != 0) {
+      MS_LOG(INFO) << "Primal is used but not called, at {" << cnode->DebugString(3) << "/" << index << "}";
+      continue;
+    }
+    cnode->set_input(0, k_vnode);  // Replace primal graph with k graph
+    auto construct_wrapper = cnode->func_graph();
+    auto getitem0 = construct_wrapper->NewCNode({NewValueNode(prim::kPrimTupleGetItem), cnode, idx0});
+    manager->Replace(cnode, getitem0);
+  }
 }
 }  // namespace ad
 }  // namespace mindspore

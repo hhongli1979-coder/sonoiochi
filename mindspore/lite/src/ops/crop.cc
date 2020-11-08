@@ -16,6 +16,10 @@
 
 #include "src/ops/crop.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -51,7 +55,10 @@ std::vector<int64_t> Crop::GetOffsets() const {
   return std::vector<int64_t>(fb_vector->begin(), fb_vector->end());
 }
 
+PrimitiveC *CropCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Crop>(primitive); }
+Registry CropRegistry(schema::PrimitiveType_Crop, CropCreator);
 #endif
+
 namespace {
 constexpr int kCropOutputNum = 1;
 constexpr int kCropInputNum = 2;

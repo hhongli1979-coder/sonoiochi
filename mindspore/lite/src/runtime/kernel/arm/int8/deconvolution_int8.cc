@@ -103,13 +103,13 @@ void DeConvInt8CPUKernel::CheckSupportOptimize() {
     if (dlopen_error != nullptr) {
       MS_LOG(ERROR) << "load matmul func failed! " << dlopen_error << ".";
       support_optimize_ = false;
-      matmul_func_ = nullptr;
+      matmul_func_ = MatMulR4Int8Neon64;
     } else {
       support_optimize_ = true;
     }
   } else {
     support_optimize_ = false;
-    matmul_func_ = nullptr;
+    matmul_func_ = MatMulR4Int8Neon64;
   }
 #endif
   return;
@@ -150,7 +150,7 @@ int DeConvInt8CPUKernel::InitBiasWeight() {
     MS_LOG(ERROR) << "deconv int8 malloc weight_ptr_ error!";
     return RET_ERROR;
   }
-  memset(weight_ptr_, static_cast<int8_t>(conv_param_->conv_quant_arg_.filter_quant_args_[0].zp_), size);
+  memset(weight_ptr_, 0, size);
   DeConvWeightTransInt8(reinterpret_cast<int8_t *>(in_tensors_[1]->MutableData()), weight_ptr_,
                         conv_param_->input_channel_, conv_param_->output_channel_,
                         conv_param_->kernel_h_ * conv_param_->kernel_w_, support_optimize_);
@@ -163,8 +163,8 @@ int DeConvInt8CPUKernel::InitBiasWeight() {
   }
   memset(weight_sum_, 0, size * sizeof(int32_t));
   DeConvPackWeightSum(weight_ptr_, weight_sum_, conv_param_->conv_quant_arg_.input_quant_args_[0].zp_,
-                      conv_param_->conv_quant_arg_.filter_quant_args_[0].zp_, UP_ROUND(matmul_param_->deep_, C16NUM),
-                      size, support_optimize_);
+                      conv_param_->conv_quant_arg_.filter_quant_args_[0].zp_, matmul_param_->deep_, size,
+                      support_optimize_);
 
   return RET_OK;
 }
@@ -258,11 +258,6 @@ int DeConvInt8CPUKernel::DoDeconv(int task_id) {
 }
 
 int DeConvInt8CPUKernel::Run() {
-  auto ret = Prepare();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare failed.";
-    return RET_ERROR;
-  }
   int8_t *src_in = reinterpret_cast<int8_t *>(in_tensors_[0]->MutableData());
   int8_t *src_out = reinterpret_cast<int8_t *>(out_tensors_[0]->MutableData());
 

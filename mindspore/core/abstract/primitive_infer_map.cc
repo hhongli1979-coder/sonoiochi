@@ -72,6 +72,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimListSetItem, {InferImplListSetItem, true}},
     {prim::kPrimDictGetItem, {InferImplDictGetItem, true}},
     {prim::kPrimDictSetItem, {InferImplDictSetItem, true}},
+    {prim::kPrimDictGetKeys, {InferImplDictGetKeys, true}},
+    {prim::kPrimDictGetValues, {InferImplDictGetValues, true}},
     {prim::kPrimListAppend, {InferImplListAppend, true}},
     {prim::kPrimTupleLen, {InferImplTupleLen, true}},
     {prim::kPrimListLen, {InferImplListLen, true}},
@@ -125,6 +127,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimBroadcast, {InferImplBroadcast, true}},
     {prim::kPrimAllGather, {InferImplAllGather, true}},
     {prim::kPrimReduceScatter, {InferImplReduceScatter, true}},
+    {prim::kPrimMemCpyAsync, {InferImplMemCpyAsync, true}},
   };
   return prim_eval_implement_map;
 }

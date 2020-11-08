@@ -22,6 +22,7 @@
 #include <exception>
 #include <algorithm>
 #include <thread>
+#include "debug/data_dump/e2e_dump_util.h"
 #include "runtime/device/ascend/ascend_device_address.h"
 #include "runtime/device/cpu/mpi/mpi_interface.h"
 #include "utils/ms_context.h"
@@ -106,6 +107,7 @@ std::string GetRankId() {
 }
 }  // namespace
 
+std::vector<rtExceptionInfo> AscendKernelRuntime::exception_infos_;
 AscendKernelRuntime::~AscendKernelRuntime() { graph_model_map_.clear(); }
 
 void AscendKernelRuntime::SetContext() {
@@ -263,71 +265,31 @@ bool AscendKernelRuntime::Init() {
   if (!ret) {
     return ret;
   }
+  SetDebugger();
   mem_manager_ = std::make_shared<AscendMemoryManager>();
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->MallocDeviceMemory();
+
+  // Set callback func when exception error
+  auto rt_ret = rtSetTaskFailCallback(ExceptionCallback);
+  if (rt_ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "SetTaskFailCallback failed, error: " << rt_ret;
+  }
 
   initialized_ = true;
   return ret;
 }
 
-#ifdef ENABLE_DEBUGGER
-namespace {
-void LoadOutput(mindspore::session::KernelGraph *graph, Debugger *debugger) {
-  MS_EXCEPTION_IF_NULL(graph);
-  // trans_flag: "true" means tensor values will be transfered to host format, otherwise not.
-  bool trans_flag = false;
-  const auto &apply_kernels = graph->execution_order();
-  // for kernels, execution order starts from 1
-  int exec_order = 1;
-  auto debugger_i = mindspore::Debugger::GetInstance();
-  DebugServices *debug_services = debugger_i->debug_services();
-  auto watchpoint_table = debug_services->GetWatchpointTable();
-  for (const auto &node : apply_kernels) {
-    MS_EXCEPTION_IF_NULL(node);
-    auto node_name = AnfAlgo::GetCNodeName(node);
-    std::string kernel_name = node->fullname_with_scope();
-    auto output_size = AnfAlgo::GetOutputTensorNum(node);
-    if (debugger_i->partial_memory()) {
-      if (!debug_services->IsWatchPoint(kernel_name, watchpoint_table)) {
-        continue;
-      }
-    }
-    for (size_t j = 0; j < output_size; ++j) {
-      auto addr = AnfAlgo::GetOutputAddr(node, j);
-      auto type = AnfAlgo::GetOutputInferDataType(node, j);
-      auto format = kOpFormat_DEFAULT;
-      string tensor_name = kernel_name + ':' + std::to_string(j);
-      auto ascend_addr = dynamic_cast<const mindspore::device::ascend::AscendDeviceAddress *>(addr);
-      MS_EXCEPTION_IF_NULL(ascend_addr);
-      ShapeVector int_shapes;
-      auto shape = AnfAlgo::GetOutputDeviceShape(node, j);
-      (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
-                           [](size_t inner_item) { return SizeToInt(inner_item); });
-      auto ret = ascend_addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false);
-      if (!ret) {
-        MS_LOG(ERROR) << "LoadMemToHost: flag:" << trans_flag << ", tensor_name:" << tensor_name
-                      << ", host_format:" << format << ".!";
-      }
-    }
-    exec_order = exec_order + 1;
-  }
-}
-
-}  // namespace
-#endif
-
-bool AscendKernelRuntime::LoadData(mindspore::session::KernelGraph *graph, Debugger *debugger) {
+bool AscendKernelRuntime::LoadData(mindspore::session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
 #ifdef ENABLE_DEBUGGER
-  debugger_ = debugger;
   MS_LOG(INFO) << "Start load step";
   uint32_t cur_iter = 0;
   MS_LOG(INFO) << "Cur iter is " << cur_iter;
   // load output
-  LoadOutput(graph, debugger);
+  debugger_->LoadGraphOutputs();
   // load parameters
-  if (debugger) debugger->LoadParametersAndConst();
+  debugger_->LoadParametersAndConst();
 #endif
   return true;
 }
@@ -362,6 +324,17 @@ bool AscendKernelRuntime::Load(session::KernelGraph *graph, bool is_task_sink) {
   if (!is_task_sink) {
     return true;
   }
+
+  // Bind hccl context to current thread
+  if (graph->is_dynamic_shape()) {
+    if (rt_context_hccl_ != nullptr) {
+      auto ret = rtCtxSetCurrent(rt_context_hccl_);
+      if (ret != RT_ERROR_NONE) {
+        MS_LOG(EXCEPTION) << "Call rtCtxSetCurrent failed, ret[" << ret << "]";
+      }
+    }
+  }
+
   // Do HcomExecutorInitialize
   if (graph->is_dynamic_shape() && !HcclExecutorManager::GetInstance().Initialize()) {
     MS_LOG(ERROR) << "Init Hccl Executor Failed";
@@ -385,16 +358,13 @@ bool AscendKernelRuntime::GenDynamicKernel(const session::KernelGraph *graph) {
     MS_EXCEPTION_IF_NULL(cnode);
     MS_LOG(INFO) << "Generate node:" << cnode->fullname_with_scope() << " dynamic kernel";
     auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
     auto dynamic_kernel = kernel_mod->GenDynamicKernel(cnode, stream_);
     MS_EXCEPTION_IF_NULL(dynamic_kernel);
     dynamic_kernel->Initialize();
     dynamic_kernels.emplace_back(dynamic_kernel);
   }
-  auto ret = graph_dynamic_kernel_map_.try_emplace(graph->graph_id(), dynamic_kernels);
-  if (!ret.second) {
-    MS_LOG(ERROR) << "Graph:" << graph->graph_id() << " already generator executor";
-    return false;
-  }
+  graph_dynamic_kernel_map_[graph->graph_id()] = dynamic_kernels;
   MS_LOG(INFO) << "GenDynamicKernel end";
   return true;
 }
@@ -542,15 +512,45 @@ void AscendKernelRuntime::LaunchDataDump(GraphId graph_id) {
   }
 }
 
-void AscendKernelRuntime::DebugTaskIdName(GraphId graph_id) {
-  auto runtime_info_map = ModelRunner::Instance().GetRuntimeInfoMap(graph_id);
-  for (auto iter : runtime_info_map) {
-    MS_LOG(WARNING) << "Task name:" << iter.first << " task_id:" << std::get<kTupleTaskId>(*iter.second)
-                    << " stream_id:" << std::get<kTupleStreamId>(*iter.second);
+void AscendKernelRuntime::ExceptionCallback(rtExceptionInfo *exception_info) {
+  static std::mutex exception_mutex;
+  std::lock_guard<std::mutex> lock(exception_mutex);
+  exception_infos_.push_back(*exception_info);
+}
+
+void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  std::vector<std::string> full_scope_name{};
+  // Find node name(full scope name)
+  auto runtime_info_map = ModelRunner::Instance().GetRuntimeInfoMap(graph->graph_id());
+  MS_LOG(ERROR) << "Exception_infos_ size: " << exception_infos_.size() << ". first example: "
+                << ", task_id: " << exception_infos_.at(0).taskid << ", stream_id: " << exception_infos_.at(0).streamid
+                << ", tid: " << exception_infos_.at(0).tid << ", device_id: " << exception_infos_.at(0).deviceid;
+
+  for (const auto &exception_info : exception_infos_) {
+    for (const auto &iter : runtime_info_map) {
+      auto task_id = std::get<kTupleTaskId>(*iter.second);
+      auto stream_id = std::get<kTupleStreamId>(*iter.second);
+      if (task_id == exception_info.taskid && stream_id == exception_info.streamid) {
+        full_scope_name.push_back(iter.first);
+        MS_LOG(ERROR) << "Node: " << iter.first << ", run task error.";
+      }
+    }
+  }
+  // Dump error data in local path
+  const std::string local_path = std::string("./task_error_dump/") + std::to_string(exception_infos_.at(0).deviceid);
+  for (const auto &node : graph->execution_order()) {
+    for (auto &name : full_scope_name) {
+      if (node->fullname_with_scope() == name) {
+        MS_LOG(ERROR) << "Begin to dump node (" << name << ") task error input/output data in local path.";
+        E2eDumpUtil::DumpInputImpl(node, false, local_path, &name, nullptr);
+        E2eDumpUtil::DumpOutputImpl(node, false, local_path, &name, nullptr);
+      }
+    }
   }
 }
 
-bool AscendKernelRuntime::Run(session::KernelGraph *graph, bool is_task_sink, Debugger *debugger) {
+bool AscendKernelRuntime::Run(session::KernelGraph *graph, bool is_task_sink) {
   bool ret = false;
 #if defined(_WIN32) || defined(_WIN64)
   auto start_time = std::chrono::steady_clock::now();
@@ -603,7 +603,6 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph *grap
     }
 
     if (dynamic_kernel->is_dynamic_shape()) {
-      ExecutorCallback::GetInstance().Consume();
       dynamic_kernel->InferShape();
       dynamic_kernel->UpdateArgs();
     }
@@ -617,15 +616,13 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph *grap
     // Enable profiling trace point end
     rt_callback.RegisterCallback(
       [&]() { RECORD_CALLBACK_EVENT(&async_profiler, dynamic_kernel->GetKernelName().c_str(), "[Callback] end"); });
-
-    ExecutorCallback::GetInstance().RegistCallback([&dynamic_kernel] { dynamic_kernel->PostExecute(); });
+    dynamic_kernel->PostExecute();
   }
 
   if (!SyncStream()) {
     MS_LOG(ERROR) << "SyncStream failed";
     return false;
   }
-  ExecutorCallback::GetInstance().Consume();
 
   rt_callback.Destroy();
   async_profiler.Dump(std::cout);
@@ -659,8 +656,7 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph *graph) {
 
   bool status = ModelRunner::Instance().RunModel(graph->graph_id(), input_tensors, output_tensors);
   if (!status) {
-    MS_LOG(ERROR) << "Run task failed";
-    DebugTaskIdName(graph->graph_id());
+    DumpTaskExceptionInfo(graph);
     return false;
   }
   return true;
@@ -700,6 +696,12 @@ bool AscendKernelRuntime::InitDevice() {
     }
   }
 
+  ret = rtCtxGetCurrent(&rt_context_hccl_);
+  if (ret != RT_ERROR_NONE || rt_context_hccl_ == nullptr) {
+    MS_LOG(ERROR) << "Call rtCtxGetCurrent failed, ret[" << ret << "]";
+    return false;
+  }
+
   ret = rtCtxCreate(&rt_context_, 0, device_id_);
   if (ret != RT_ERROR_NONE) {
     MS_EXCEPTION(DeviceProcessError) << "Call rtCtxCreate, ret[" << static_cast<int>(ret) << "]";
@@ -730,6 +732,10 @@ bool AscendKernelRuntime::ResetDevice() {
     }
     rt_context_ = nullptr;
   }
+
+  // set to nullptr as its not created, only bounded to existing context
+  rt_context_hccl_ = nullptr;
+
   return true;
 }
 

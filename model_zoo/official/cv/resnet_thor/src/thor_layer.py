@@ -198,7 +198,7 @@ class Conv2d_Thor_GPU(_Conv):
         self.damping = Parameter(Tensor(damping), name="damping_value", requires_grad=False)
         self.dampingA = Tensor(np.identity(self.matrix_A_dim), mstype.float32)
         self.dampingG = Tensor(np.identity(self.matrix_G_dim), mstype.float32)
-        self.cholesky = P.Cholesky(split_dim=split_dim)
+        self.cholesky = P.CholeskyTrsm(split_dim=split_dim)
         self.vector_matmul = P.BatchMatMul(transpose_a=True)
 
     def save_gradient(self, dout):
@@ -340,7 +340,7 @@ class Dense_Thor_GPU(Cell):
         self.axis = 0
         self.add = P.TensorAdd()
         self.sqrt = P.Sqrt()
-        self.cholesky = P.Cholesky(split_dim=split_dim)
+        self.cholesky = P.CholeskyTrsm(split_dim=split_dim)
         self.vector_matmul = P.BatchMatMul(transpose_a=True)
 
     def save_gradient(self, dout):
@@ -392,15 +392,12 @@ class Dense_Thor_GPU(Cell):
 
     def extend_repr(self):
         """extend_repr"""
-        str_info = 'in_channels={}, out_channels={}, weight={}, has_bias={}' \
-            .format(self.in_channels, self.out_channels, self.weight, self.has_bias)
+        s = 'in_channels={}, out_channels={}'.format(self.in_channels, self.out_channels)
         if self.has_bias:
-            str_info = str_info + ', bias={}'.format(self.bias)
-
+            s += ', has_bias={}'.format(self.has_bias)
         if self.activation_flag:
-            str_info = str_info + ', activation={}'.format(self.activation)
-
-        return str_info
+            s += ', activation={}'.format(self.activation)
+        return s
 
 
 class Conv2d_Thor(_Conv):
@@ -775,12 +772,9 @@ class Dense_Thor(Cell):
 
     def extend_repr(self):
         """extend_repr"""
-        str_info = 'in_channels={}, out_channels={}, weight={}, has_bias={}' \
-            .format(self.in_channels, self.out_channels, self.weight, self.has_bias)
+        s = 'in_channels={}, out_channels={}'.format(self.in_channels, self.out_channels)
         if self.has_bias:
-            str_info = str_info + ', bias={}'.format(self.bias)
-
+            s += ', has_bias={}'.format(self.has_bias)
         if self.activation_flag:
-            str_info = str_info + ', activation={}'.format(self.activation)
-
-        return str_info
+            s += ', activation={}'.format(self.activation)
+        return s

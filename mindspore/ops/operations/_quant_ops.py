@@ -14,6 +14,7 @@
 # ============================================================================
 
 """Operators for quantization."""
+from functools import partial
 
 import mindspore.context as context
 from ..._checkparam import Validator as validator
@@ -92,12 +93,10 @@ class MinMaxUpdatePerLayer(PrimitiveWithInfer):
         return min_shape, max_shape
 
     def infer_dtype(self, x_type, min_type, max_type):
-        valid_types = (mstype.float16, mstype.float32)
-        validator.check_tensor_type_same({"x": x_type}, valid_types, self.name)
-        validator.check_tensor_type_same(
-            {"min": min_type}, valid_types, self.name)
-        validator.check_tensor_type_same(
-            {"max": max_type}, valid_types, self.name)
+        tuple(map(partial(validator.check_tensor_dtype_valid,
+                          valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
+                  ("x", "min", "max"),
+                  (x_type, min_type, max_type)))
         return min_type, max_type
 
 
@@ -157,13 +156,10 @@ class MinMaxUpdatePerChannel(PrimitiveWithInfer):
         return min_shape, max_shape
 
     def infer_dtype(self, x_type, min_type, max_type):
-        valid_types = (mstype.float16, mstype.float32)
-        validator.check_tensor_type_same(
-            {"x": x_type}, valid_types, self.name)
-        validator.check_tensor_type_same(
-            {"min": min_type}, valid_types, self.name)
-        validator.check_tensor_type_same(
-            {"max": max_type}, valid_types, self.name)
+        tuple(map(partial(validator.check_tensor_dtype_valid,
+                          valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
+                  ("x", "min", "max"),
+                  (x_type, min_type, max_type)))
         return min_type, max_type
 
 
@@ -193,6 +189,7 @@ class FakeQuantWithMinMaxVars(PrimitiveWithInfer):
         >>>                 input_tensor, min_tensor, max_tensor)
         >>> output_tensor shape: (3, 16, 5, 5)  data type: mstype.float32
     """
+
     @prim_attr_register
     def __init__(self,
                  num_bits=8,
@@ -217,10 +214,10 @@ class FakeQuantWithMinMaxVars(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_type, min_type, max_type):
-        valid_types = (mstype.float16, mstype.float32)
-        validator.check_tensor_type_same({'x': x_type}, valid_types, self.name)
-        validator.check_tensor_type_same({'min': min_type}, valid_types, self.name)
-        validator.check_tensor_type_same({'max': max_type}, valid_types, self.name)
+        tuple(map(partial(validator.check_tensor_dtype_valid,
+                          valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
+                  ("x", "min", "max"),
+                  (x_type, min_type, max_type)))
         return x_type
 
 
@@ -241,9 +238,9 @@ class FakeQuantWithMinMaxVarsGradient(PrimitiveWithInfer):
         - **max** (Tensor) - Value of the max range of the input data x.
 
     Outputs:
-        - **backprops_wrt_x** (Tensor) - The gradient of input x, with the same shape date type as input x.
-        - **backprops_wrt_min** (Tensor) - The gradient of input min, with the same shape date type as input min.
-        - **backprops_wrt_max** (Tensor) - The gradient of input max, with the same shape date type as input max.
+        - **backprops_wrt_x** (Tensor) - The gradient of input x, with the same shape and date type as input x.
+        - **backprops_wrt_min** (Tensor) - The gradient of input min, with the same shape and date type as input min.
+        - **backprops_wrt_max** (Tensor) - The gradient of input max, with the same shape and date type as input max.
 
     Examples:
         >>> gradients = Tensor(np.random.rand(3, 16, 5, 5), mstype.float32)
@@ -256,6 +253,7 @@ class FakeQuantWithMinMaxVarsGradient(PrimitiveWithInfer):
         >>> min_gradient shape: (1,)           data type: mstype.float32
         >>> max_gradient shape: (1,)           data type: mstype.float32
     """
+
     @prim_attr_register
     def __init__(self,
                  num_bits=8,
@@ -281,11 +279,10 @@ class FakeQuantWithMinMaxVarsGradient(PrimitiveWithInfer):
         return x_shape, min_shape, max_shape
 
     def infer_dtype(self, dout_type, x_type, min_type, max_type):
-        valid_types = (mstype.float16, mstype.float32)
-        validator.check_tensor_type_same({'dout': dout_type}, valid_types, self.name)
-        validator.check_tensor_type_same({'x': x_type}, valid_types, self.name)
-        validator.check_tensor_type_same({'min': min_type}, valid_types, self.name)
-        validator.check_tensor_type_same({'max': max_type}, valid_types, self.name)
+        tuple(map(partial(validator.check_tensor_dtype_valid,
+                          valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
+                  ('dout', "x", "min", "max"),
+                  (dout_type, x_type, min_type, max_type)))
         return x_type, min_type, max_type
 
 
@@ -315,6 +312,7 @@ class FakeQuantWithMinMaxVarsPerChannel(PrimitiveWithInfer):
         >>>                 input_tensor, min_tensor, max_tensor)
         >>> output_tensor shape: (3, 16, 3, 4)  data type: mstype.float32
     """
+
     @prim_attr_register
     def __init__(self,
                  num_bits=8,
@@ -332,10 +330,10 @@ class FakeQuantWithMinMaxVarsPerChannel(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_type, min_type, max_type):
-        valid_types = (mstype.float16, mstype.float32)
-        validator.check_tensor_type_same({'x': x_type}, valid_types, self.name)
-        validator.check_tensor_type_same({'min': min_type}, valid_types, self.name)
-        validator.check_tensor_type_same({'max': max_type}, valid_types, self.name)
+        tuple(map(partial(validator.check_tensor_dtype_valid,
+                          valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
+                  ("x", "min", "max"),
+                  (x_type, min_type, max_type)))
         return x_type
 
 
@@ -356,9 +354,9 @@ class FakeQuantWithMinMaxVarsPerChannelGradient(PrimitiveWithInfer):
         - **max** (Tensor) - Value of the max range of the input data x.
 
     Outputs:
-        - **backprops_wrt_x** (Tensor) - The gradient of input x, with the same shape date type as input x.
-        - **backprops_wrt_min** (Tensor) - The gradient of input min, with the same shape date type as input min.
-        - **backprops_wrt_max** (Tensor) - The gradient of input max, with the same shape date type as input max.
+        - **backprops_wrt_x** (Tensor) - The gradient of input x, with the same shape and date type as input x.
+        - **backprops_wrt_min** (Tensor) - The gradient of input min, with the same shape and date type as input min.
+        - **backprops_wrt_max** (Tensor) - The gradient of input max, with the same shape and date type as input max.
 
     Examples:
         >>> gradients = Tensor(np.random.rand(3, 16, 3, 4), mstype.float32)
@@ -372,6 +370,7 @@ class FakeQuantWithMinMaxVarsPerChannelGradient(PrimitiveWithInfer):
         >>> min_gradient shape: (4,)           data type: mstype.float32
         >>> max_gradient shape: (4,)           data type: mstype.float32
     """
+
     @prim_attr_register
     def __init__(self,
                  num_bits=8,
@@ -390,11 +389,10 @@ class FakeQuantWithMinMaxVarsPerChannelGradient(PrimitiveWithInfer):
         return x_shape, min_shape, max_shape
 
     def infer_dtype(self, dout_type, x_type, min_type, max_type):
-        valid_types = (mstype.float16, mstype.float32)
-        validator.check_tensor_type_same({'dout': dout_type}, valid_types, self.name)
-        validator.check_tensor_type_same({'x': x_type}, valid_types, self.name)
-        validator.check_tensor_type_same({'min': min_type}, valid_types, self.name)
-        validator.check_tensor_type_same({'max': max_type}, valid_types, self.name)
+        tuple(map(partial(validator.check_tensor_dtype_valid,
+                          valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
+                  ("dout", "x", "min", "max"),
+                  (dout_type, x_type, min_type, max_type)))
         return x_type, min_type, max_type
 
 
@@ -467,12 +465,13 @@ class FakeQuantPerLayer(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_type, min_type, max_type):
-        valid_types = (mstype.float16, mstype.float32)
-        validator.check_tensor_type_same({"x": x_type}, valid_types, self.name)
-        validator.check_tensor_type_same(
-            {"min": min_type}, valid_types, self.name)
-        validator.check_tensor_type_same(
-            {"max": max_type}, valid_types, self.name)
+        if context.get_context('device_target') == "GPU":
+            valid_dtypes = (mstype.float32,)
+        else:
+            valid_dtypes = (mstype.float16, mstype.float32)
+        tuple(map(partial(validator.check_tensor_dtype_valid, valid_dtypes=valid_dtypes, prim_name=self.name),
+                  ("x", "min", "max"),
+                  (x_type, min_type, max_type)))
         return x_type
 
 
@@ -521,14 +520,13 @@ class FakeQuantPerLayerGrad(PrimitiveWithInfer):
         return dout_shape
 
     def infer_dtype(self, dout_type, x_type, min_type, max_type):
-        valid_types = (mstype.float16, mstype.float32)
-        validator.check_tensor_type_same(
-            {"dout": dout_type}, valid_types, self.name)
-        validator.check_tensor_type_same({"x": x_type}, valid_types, self.name)
-        validator.check_tensor_type_same(
-            {"min": min_type}, valid_types, self.name)
-        validator.check_tensor_type_same(
-            {"max": max_type}, valid_types, self.name)
+        if context.get_context('device_target') == "GPU":
+            valid_dtypes = (mstype.float32,)
+        else:
+            valid_dtypes = (mstype.float16, mstype.float32)
+        tuple(map(partial(validator.check_tensor_dtype_valid, valid_dtypes=valid_dtypes, prim_name=self.name),
+                  ("dout", "x", "min", "max"),
+                  (dout_type, x_type, min_type, max_type)))
         return dout_type
 
 
@@ -616,12 +614,13 @@ class FakeQuantPerChannel(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_type, min_type, max_type):
-        valid_types = (mstype.float16, mstype.float32)
-        validator.check_tensor_type_same({"x": x_type}, valid_types, self.name)
-        validator.check_tensor_type_same(
-            {"min": min_type}, valid_types, self.name)
-        validator.check_tensor_type_same(
-            {"max": max_type}, valid_types, self.name)
+        if context.get_context('device_target') == "GPU":
+            valid_dtypes = (mstype.float32,)
+        else:
+            valid_dtypes = (mstype.float16, mstype.float32)
+        tuple(map(partial(validator.check_tensor_dtype_valid, valid_dtypes=valid_dtypes, prim_name=self.name),
+                  ("x", "min", "max"),
+                  (x_type, min_type, max_type)))
         return x_type
 
 
@@ -670,14 +669,13 @@ class FakeQuantPerChannelGrad(PrimitiveWithInfer):
         return dout_shape
 
     def infer_dtype(self, dout_type, x_type, min_type, max_type):
-        valid_types = (mstype.float16, mstype.float32)
-        validator.check_tensor_type_same(
-            {"dout": dout_type}, valid_types, self.name)
-        validator.check_tensor_type_same({"x": x_type}, valid_types, self.name)
-        validator.check_tensor_type_same(
-            {"min": min_type}, valid_types, self.name)
-        validator.check_tensor_type_same(
-            {"max": max_type}, valid_types, self.name)
+        if context.get_context('device_target') == "GPU":
+            valid_dtypes = (mstype.float32,)
+        else:
+            valid_dtypes = (mstype.float16, mstype.float32)
+        tuple(map(partial(validator.check_tensor_dtype_valid, valid_dtypes=valid_dtypes, prim_name=self.name),
+                  ("dout", "x", "min", "max"),
+                  (dout_type, x_type, min_type, max_type)))
         return dout_type
 
 
@@ -738,8 +736,8 @@ class BatchNormFold(PrimitiveWithInfer):
         validator.check("input type", x_type, "mean type", mean_type)
         validator.check("input type", x_type, "variance type", variance_type)
         args = {"x": x_type, "mean": mean_type, "variance": variance_type}
-        validator.check_tensor_type_same(args, (mstype.float16, mstype.float32), self.name)
-        validator.check_tensor_type_same({"global_step": global_step_type}, (mstype.int32,), self.name)
+        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensor_dtype_valid("global_step", global_step_type, (mstype.int32,), self.name)
         return x_type, x_type, x_type, x_type
 
 
@@ -785,8 +783,8 @@ class BatchNormFoldGrad(PrimitiveWithInfer):
                     global_step_type):
         args = {"input": x_type, "d_batch_mean": d_batch_mean_type, "d_batch_std": d_batch_std_type,
                 "batch_mean": batch_mean_type, "batch_std": batch_std_type}
-        validator.check_tensor_type_same(args, (mstype.float16, mstype.float32), self.name)
-        validator.check_tensor_type_same({"global_step": global_step_type}, (mstype.int32,), self.name)
+        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensor_dtype_valid("global_step", global_step_type, (mstype.int32,), self.name)
         return x_type
 
 
@@ -829,7 +827,7 @@ class CorrectionMul(PrimitiveWithInfer):
 
     def infer_dtype(self, x_type, batch_std_type, running_std_type):
         args = {"x": x_type, "batch_std": batch_std_type, "running_std": running_std_type}
-        validator.check_tensor_type_same(args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
         return x_type
 
 
@@ -867,7 +865,7 @@ class CorrectionMulGrad(PrimitiveWithInfer):
 
     def infer_dtype(self, dout_type, x_type, gamma_type, running_std_type):
         args = {"dout": dout_type, "x": x_type, "gamma": gamma_type, "running_std": running_std_type}
-        validator.check_tensor_type_same(args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
         if context.get_context('device_target') == "Ascend":
             return x_type, x_type
         return x_type, gamma_type
@@ -960,8 +958,8 @@ class BatchNormFold2(PrimitiveWithInfer):
                     running_mean_type, global_step_type):
         args = {"batch_std": batch_std_type, "running_std": running_std_type, "batch_mean": batch_mean_type,
                 "beta": beta_type, "running_mean": running_mean_type, "gamma": gamma_type, "x": x_type}
-        validator.check_tensor_type_same(args, (mstype.float16, mstype.float32), self.name)
-        validator.check_tensor_type_same({"global_step": global_step_type}, (mstype.int32,), self.name)
+        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensor_dtype_valid("global_step", global_step_type, (mstype.int32,), self.name)
         return x_type
 
 
@@ -1019,8 +1017,8 @@ class BatchNormFold2Grad(PrimitiveWithInfer):
                         "dout type", dout_type)
         args = {"batch_std": batch_std_type, "batch_mean": batch_mean_type, "gamma": gamma_type,
                 "running_std": running_std_type, "running_mean": running_mean_type, "dout": dout_type}
-        validator.check_tensor_type_same(args, (mstype.float16, mstype.float32), self.name)
-        validator.check_tensor_type_same({"global_step": global_step_type}, (mstype.int32,), self.name)
+        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensor_dtype_valid("global_step", global_step_type, (mstype.int32,), self.name)
         return gamma_type, gamma_type, gamma_type, gamma_type, gamma_type
 
 
@@ -1049,7 +1047,7 @@ class BatchNormFoldD(PrimitiveWithInfer):
         validator.check("input type", x_type, "mean type", mean_type)
         validator.check("input type", x_type, "variance type", variance_type)
         args = {"x": x_type, "mean": mean_type, "variance": variance_type}
-        validator.check_tensor_type_same(args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
         return x_type, x_type, x_type, x_type, x_type, x_type, x_type
 
 
@@ -1078,8 +1076,7 @@ class BatchNormFoldGradD(PrimitiveWithInfer):
         validator.check("input type", x_type, "d_batch_std type", d_batch_std_type)
         validator.check("input type", x_type, "batch_mean type", batch_mean_type)
         validator.check("input type", x_type, "batch_std type", batch_std_type)
-        args = {"input type": x_type}
-        validator.check_tensor_type_same(args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensor_dtype_valid("input type", x_type, (mstype.float16, mstype.float32), self.name)
         return x_type
 
 
@@ -1124,7 +1121,7 @@ class BatchNormFold2_D(PrimitiveWithInfer):
     def infer_dtype(self, x_type, beta_type, gamma_type, batch_std_type, running_std_type, batch_mean_type):
         args = {"batch_std": batch_std_type, "running_std": running_std_type, "batch_mean": batch_mean_type,
                 "beta": beta_type, "gamma": gamma_type, "x": x_type}
-        validator.check_tensor_type_same(args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
         return x_type
 
 
@@ -1162,7 +1159,7 @@ class BatchNormFold2GradD(PrimitiveWithInfer):
                         "dout type", dout_type)
         args = {"batch_std": batch_std_type, "batch_mean": batch_mean_type, "gamma": gamma_type,
                 "running_std": running_std_type, "dout": dout_type}
-        validator.check_tensor_type_same(args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
         return gamma_type, gamma_type, gamma_type, gamma_type
 
 
@@ -1185,3 +1182,205 @@ class BatchNormFold2GradReduce(PrimitiveWithInfer):
     def infer_dtype(self, dout_type, x_type):
         validator.check("dout type", dout_type, "x type", x_type)
         return dout_type, dout_type
+
+
+class ActsULQ(PrimitiveWithInfer):
+    """
+    The ActsULQ(Activation universal learnable quantization).
+
+    Args:
+        fixed_min (bool): whether fix clamp min to zero.
+        num_bits (int): The bits num used for quantize.
+
+    Inputs:
+        - **x** (Tensor) - A Tensor of feature map. With float16 or float32 data type.
+        - **clamp_min** (Tensor) - A Tensor of clamp min with the same type as x.
+        - **clamp_max** (Tensor) - A Tensor of clamp max with the same type as x.
+
+    Outputs:
+        - **y** (Tensor) - A tensor of fake quant of feature map with the same type as `w`.
+        - **clamp_min** (Tensor) - A tensor of boolean masks if data in feature map >= clamp_min.
+        - **clamp_max** (Tensor) - A tensor of boolean masks if data in feature map <= clamp_max.
+        - **x_clamped_loss** (Tensor) - A tensor of clamped loss.
+
+    Examples:
+        >>> data_type = np.float32
+        >>> x= np.random.uniform(-10, 10, (32, 120)).astype(data_type)
+        >>> clamp_max = 0.7 * np.max(x)
+        >>> clamp_min = 0.7 * np.min(x)
+        >>> clamp_max = np.array([clamp_max], dtype=data_type)
+        >>> clamp_min = np.array([clamp_min], dtype=data_type)
+        >>> acts_ulq = Q.ActsULQ(fixed_mini=True, num_bits=8)
+        >>> quant_x, clamp_min_mask, clamp_max_mask, x_clamped_loss = acts_ulq(Tensor(x), Tensor( clamp_min),
+                                                                               Tensor(clamp_max))
+    """
+    @prim_attr_register
+    def __init__(self, fixed_min=False, num_bits=8):
+        validator.check_value_type("fixed_min", fixed_min, [bool], self.name)
+        validator.check_value_type("num_bits", num_bits, [int], self.name)
+        validator.check_int(num_bits, 8, Rel.EQ, "value of num_bits", self.name)
+
+    def infer_shape(self, x_shape, clamp_min_shape, clamp_max_shape):
+        """infer shape of primitive"""
+        validator.check_int(len(clamp_min_shape), len(x_shape), Rel.EQ, "dims of clamp_min", self.name)
+        validator.check_int(len(clamp_max_shape), len(x_shape), Rel.EQ, "dims of clamp_max", self.name)
+
+        x_shape_len = len(x_shape)
+        for i in range(x_shape_len):
+            validator.check_int(clamp_min_shape[i], 1, Rel.EQ, "dims of clamp_min", self.name)
+            validator.check_int(clamp_max_shape[i], 1, Rel.EQ, "dims of clamp_max", self.name)
+
+        return x_shape, x_shape, x_shape, x_shape
+
+    def infer_dtype(self, x_dtype, clamp_min_dtype, clamp_max_dtype):
+        """infer dtype of primitive"""
+        valid_types = [mstype.float32, mstype.float16]
+        validator.check_tensor_type_same({"x": x_dtype}, valid_types, self.name)
+        validator.check_tensor_type_same({"clamp_min": clamp_min_dtype}, valid_types, self.name)
+        validator.check_tensor_type_same({"clamp_max": clamp_max_dtype}, valid_types, self.name)
+
+        return x_dtype, mstype.bool_, mstype.bool_, x_dtype
+
+
+class ActsULQInputGrad(PrimitiveWithInfer):
+    """
+    The ActsULQInputGrad(grad of ActsULQ).
+
+    Inputs:
+        - **y_grad** (Tensor) - A Tensor of grad. With float16 or float32 data type.
+
+    Outputs:
+        - **x_grad** (Tensor) - A tensor of data grad with the same type as `y_grad`.
+    """
+    @prim_attr_register
+    def __init__(self):
+        pass
+
+    def infer_shape(self, y_grad_shape, clamp_min_mask_shape, clamp_max_mask_shape):
+        return y_grad_shape
+
+    def infer_dtype(self, y_grad_type, clamp_min_mask_type, clamp_max_mask_type):
+        valid_types = [mstype.float32, mstype.float16]
+        validator.check_tensor_type_same({"y_grad": y_grad_type}, valid_types, self.name)
+        return y_grad_type
+
+
+class ActULQClampMinGrad(PrimitiveWithInfer):
+    """
+    The ActULQClampMinGrad(Activation Universal Linear Quantization on Clamp Minimum Gradient)
+
+    Inputs:
+        - **y_grad** (Tensor) - A tensor of gradient, with float16 or float32 type.
+        - **clamp_min_mask** - A tensor of mask, only support int8 type.
+        - **x_clamped_loss** - A tensor of loss, with the same type as "y_grad".
+
+    Outputs:
+        - **clamp_min_grad** - A tensor of clamp minimum gradient, with the same type as "y_grad".
+          The length of tensor is 1.
+
+    Examples:
+        >>> data_type = np.float32
+        >>> y_grad = np.random.uniform(-10, 10, (32, 120)).astype(data_type)
+        >>> clamp_min_mask = np.where(np.random.rand(32, 120) >= 0.5, 1, 0)
+        >>> x_clamped_loss = np.random.uniform(-10, 10, (32, 120)).astype(data_type)
+        >>> act_ulq_clamp_min_grad = Q.ActULQClampMinGrad()
+        >>> clamp_min_grad = act_ulq_clamp_min_grad(Tensor(y_grad), Tensor(clamp_min_mask, mindspore.bool_),
+                                                           Tensor(x_clamped_loss))
+    """
+    @prim_attr_register
+    def __init__(self):
+        pass
+
+    def infer_shape(self, input_x, input_y, input_z):
+        input_x_len = len(input_x)
+        output_shape = []
+        for _ in range(input_x_len):
+            output_shape.append(1)
+        return tuple(output_shape)
+
+    def infer_dtype(self, input_x, input_y, input_z):
+        return input_x
+
+
+class ActULQClampMaxGrad(PrimitiveWithInfer):
+    """
+    The ActULQClampMaxGrad(Activation Universal Linear Quantization on Clamp Maximum Gradient)
+
+    Inputs:
+        - **y_grad** (Tensor) - A tensor of gradient, with float16 or float32 type.
+        - **clamp_max_mask** - A tensor of mask, only support int8 type.
+        - **x_clamped_loss** - A tensor of loss, with the same type as "y_grad".
+
+    Outputs:
+        - **clamp_max_grad** - A tensor of clamp maximum gradient, with the same type as "y_grad".
+          The length of tensor is 1.
+
+    Examples:
+        >>> data_type = np.float32
+        >>> y_grad = np.random.uniform(-10, 10, (32, 120)).astype(data_type)
+        >>> clamp_max_mask = np.where(np.random.rand(32, 120) >= 0.5, 1, 0)
+        >>> x_clamped_loss = np.random.uniform(-10, 10, (32, 120)).astype(data_type)
+        >>> act_ulq_clamp_max_grad = Q.ActULQClampMaxGrad()
+        >>> clamp_max_grad = act_ulq_clamp_max_grad(Tensor(y_grad), Tensor(clamp_max_mask, mindspore.bool_),
+                                                    Tensor(x_clamped_loss))
+    """
+    @prim_attr_register
+    def __init__(self):
+        pass
+
+    def infer_shape(self, input_x, input_y, input_z):
+        input_x_len = len(input_x)
+        output_shape = []
+        for _ in range(input_x_len):
+            output_shape.append(1)
+        return tuple(output_shape)
+
+    def infer_dtype(self, input_x, input_y, input_z):
+        return input_x
+
+
+class WtsARQ(PrimitiveWithInfer):
+    """
+    The WtsARQ(Weights Adaptive Range Quantization).
+
+    Args:
+        axes (list): Specify channels for ARQ algorithm.
+        num_bits (int): The bits num used for quantize.
+        offset_flag (bool): Whether use offset for quantize.
+
+    Inputs:
+        - **w** (Tensor) - A Tensor of weights. With float16 or float32 data type.
+
+    Outputs:
+        - **scale** (Tensor) - A tensor of optimal scale, has the same type as `w`.
+        - **offset** (Tensor) - A tensor of optimal offset, has the same type as `w`.
+        - If axis is [],
+          the shape of scale and offset is :math:`(1, )`.
+        - If axis is [0],
+          the shape of scale and offset is :math:`(w_1, )`.
+        - If axis is [1],
+          the shape of scale and offset is :math:`(w_2, )`.
+        - **y** (Tensor) - A tensor of fakequant weights, has the same type and shape as `w`.
+
+    Examples:
+        >>> data = Tensor(np.random.rand(1, 3, 6, 4).astype(np.float32))
+        >>> wts_arq = Q.WtsARQ(axes=[0], num_bits=8, offset_flag=False)
+        >>> scale, offset, y = wts_arq(data)
+    """
+    @prim_attr_register
+    def __init__(self, num_bits, offset_flag):
+        validator.check_value_type("num_bits", num_bits, [int], self.name)
+        validator.check_int(num_bits, 8, Rel.EQ, "value of num_bits", self.name)
+        validator.check_value_type("offset_flag", offset_flag, [bool], self.name)
+
+    def infer_shape(self, w_shape, w_min_shape, w_max_shape):
+        validator.check_int(len(w_min_shape), len(w_shape), Rel.EQ, "dims of w_min", self.name)
+        validator.check_int(len(w_max_shape), len(w_shape), Rel.EQ, "dims of w_max", self.name)
+        return w_shape
+
+    def infer_dtype(self, w_dtype, w_min_dtype, w_max_dtype):
+        valid_types = [mstype.float32, mstype.float16]
+        validator.check_tensor_type_same({"w": w_dtype}, valid_types, self.name)
+        validator.check_tensor_type_same({"w_min": w_min_dtype}, valid_types, self.name)
+        validator.check_tensor_type_same({"w_max": w_max_dtype}, valid_types, self.name)
+        return w_dtype

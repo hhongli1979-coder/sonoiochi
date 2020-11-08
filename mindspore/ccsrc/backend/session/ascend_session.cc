@@ -45,6 +45,9 @@
 #include "debug/anf_ir_dump.h"
 #include "debug/dump_proto.h"
 #include "toolchain/adx_datadump_server.h"
+#if ENABLE_CPU && ENABLE_D
+#include "ps/util.h"
+#endif
 
 namespace mindspore {
 namespace session {
@@ -118,6 +121,9 @@ GraphId AscendSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNode
   MS_LOG(INFO) << "Start";
   // construct graph, if successfully, graph_sum_ + 1
   auto graph = ConstructKernelGraph(lst, outputs);
+  // Update Graph Dynamic Shape Attr
+  UpdateGraphDynamicShapeAttr(NOT_NULL(graph));
+  graph->UpdateGraphDynamicAttr();
   auto graph_id = graph->graph_id();
   MS_LOG(INFO) << "Compile graph " << graph_id << " success";
   return graph_id;
@@ -164,11 +170,22 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   InsertMakeTupleForOutput(NOT_NULL(root_graph));
   // root root_graph valiate,include genearte execute order and so on
   RootGraphExecutorValidate(NOT_NULL(root_graph));
+  // dump graph before remove nop nodes
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  if (save_graphs) {
+    DumpIRProto(root_graph, "before_removeNop_" + std::to_string(graph_sum_));
+  }
+
   // adjust kernel
   AdjustKernel(root_graph);
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
-  // Assign parameter keys.
-  AssignParamKey(root_graph);
+#if ENABLE_CPU && ENABLE_D
+  if (ps::Util::IsParamServerMode()) {
+    CheckPSModeConsistence(root_graph);
+    // Assign parameter keys.
+    AssignParamKey(root_graph);
+  }
 #endif
   // assign stream
   AssignStream(NOT_NULL(root_graph));
@@ -187,6 +204,8 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   MemoryAlloc(root_graph.get());
   // generate and load task into device
   Load(root_graph);
+  root_graph->SetInputNodes();
+  root_graph->SetOptimizerFlag();
   DumpAllGraphs(all_graphs);
   // return the root_graph id to backend
   auto graph_id = root_graph->graph_id();
@@ -220,8 +239,6 @@ void AscendSession::BuildGraphImpl(GraphId graph_id) {
     if (!graph->executable()) {
       return;
     }
-    // insert assigns to child graph
-    InsertAllAssigns();
     SetFinalGraphSummaryFlag(graph);
     // OptChildGraphs
     auto graph_order = GetGraphOrder(final_graph_id_);
@@ -314,7 +331,7 @@ void AscendSession::RunGraphImpl(const GraphId &graph_id, const std::vector<tens
   if (debugger_) {
     debugger_->PreExecute(kernel_graph);
   }
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if ENABLE_CPU && ENABLE_D
   // Initialize parameter server
   InitPSParamAndOptim(kernel_graph, inputs);
 #endif
@@ -350,7 +367,7 @@ bool AscendSession::GraphCacheExist(const GraphInfo &graph_info) const {
 
 void AscendSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
                                 const std::vector<tensor::TensorPtr> &input_tensors,
-                                const std::vector<int> &tensors_mask) {
+                                const std::vector<int64_t> &tensors_mask) {
   MS_LOG(INFO) << "Build op " << op_run_info.op_name << " start !";
   if (GraphCacheExist(graph_info)) {
     MS_LOG(INFO) << "Build op " << op_run_info.op_name << " graph cache has existed !";
@@ -381,6 +398,8 @@ void AscendSession::RunOpImpl(const OpRunInfo &op_run_info, const GraphInfo &gra
   MS_LOG(INFO) << "Run op " << op_run_info.op_name << " start!";
   // malloc mem
   RunOpMemoryAlloc(op_run_info.value, input_tensors, graph.get());
+  // Build dynamic kernel
+  BuildDynamicKernel(graph);
   // load input data to device
   LoadInputData(graph, input_tensors);
   // run op
@@ -501,6 +520,17 @@ void AscendSession::BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph
   MS_LOG(INFO) << "Finish!";
 }
 
+void AscendSession::BuildDynamicKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const {
+  MS_LOG(INFO) << "Start!";
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  if (!runtime_instance->GenDynamicKernel(kernel_graph.get())) {
+    MS_LOG(DEBUG) << "Graph:" << kernel_graph->graph_id() << " failed to generate dynamic kernel!";
+  }
+  MS_LOG(INFO) << "Finish!";
+}
+
 void AscendSession::MemoryAlloc(KernelGraph *kernel_graph) const {
   MS_LOG(INFO) << "Start!";
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -602,7 +632,7 @@ void AscendSession::LoadTensor(const std::shared_ptr<KernelGraph> &kernel_graph)
     tensor_loader->EmptyTensor();
     uint32_t iter_num = tensor_loader->GetIterNum();
     tensor_loader->set_iter_num(++iter_num);
-    (void)runtime_instance->LoadData(kernel_graph.get(), debugger_.get());
+    (void)runtime_instance->LoadData(kernel_graph.get());
     tensor_loader->EmptyPrevTensor();
   }
 #endif
@@ -645,37 +675,6 @@ void AscendSession::SetSummaryNodes(KernelGraph *graph) {
   RecurseSetSummaryNodes(graph, &summary);
   graph->set_summary_nodes(summary);
   MS_LOG(DEBUG) << "Update summary end size: " << summary.size();
-}
-
-void AscendSession::InsertAllAssigns() {
-  std::vector<std::pair<AnfNodePtr, AnfNodePtr>> assigns;
-  for (auto assign : assigns_) {
-    auto front_anf = std::get<0>(assign);
-    auto to_graph_id = std::get<1>(assign);
-    auto input_idx = std::get<2>(assign);
-    auto to_graph = GetGraph(to_graph_id);
-    MS_EXCEPTION_IF_NULL(to_graph);
-    std::vector<AnfNodePtr> graph_inputs = to_graph->inputs();
-    if (input_idx >= graph_inputs.size()) {
-      MS_LOG(EXCEPTION) << "Input_index " << input_idx << " out of range size " << graph_inputs.size();
-    }
-    auto backend_parameter = graph_inputs[input_idx];
-    assigns.emplace_back(std::pair<AnfNodePtr, AnfNodePtr>(front_anf, backend_parameter));
-  }
-  // erase the repeat assign
-  std::set<std::pair<AnfNodePtr, AnfNodePtr>> inserted_nodes;
-  for (auto &assign : assigns) {
-    auto front_anf = assign.first;
-    auto backend_parameter = assign.second;
-    auto from_graph_id = GetGraphIdByNode(front_anf);
-    auto from_graph = GetGraph(from_graph_id);
-    MS_EXCEPTION_IF_NULL(from_graph);
-    auto backend_arg = from_graph->GetBackendAnfByFrontAnf(front_anf);
-    if (inserted_nodes.find(assign) == inserted_nodes.end()) {
-      InsertAssignToGraph(from_graph_id, backend_arg, backend_parameter);
-      (void)inserted_nodes.insert(assign);
-    }
-  }
 }
 
 GraphId AscendSession::GetGraphIdByNode(const AnfNodePtr &front_anf) const {
@@ -746,30 +745,6 @@ void AscendSession::MergeGraphExecOrder() {
   MS_EXCEPTION_IF_NULL(final_graph);
   DumpGraphExeOrder(final_exec_order);
   final_graph->set_execution_order(final_exec_order);
-}
-
-void AscendSession::InsertAssignToGraph(GraphId graph_id, const AnfNodePtr &from, const AnfNodePtr &to) {
-  MS_EXCEPTION_IF_NULL(from);
-  MS_EXCEPTION_IF_NULL(to);
-  if (AnfAlgo::OutputAddrExist(from, 0) && AnfAlgo::OutputAddrExist(to, 0) &&
-      AnfAlgo::GetOutputAddr(from, 0) == AnfAlgo::GetOutputAddr(to, 0)) {
-    return;
-  }
-  if (from.get() == to.get()) {
-    return;
-  }
-  MS_LOG(INFO) << "Insert assign to graph " << graph_id << " from " << from->DebugString() << " to "
-               << to->DebugString();
-  auto graph = graphs_[graph_id];
-  MS_EXCEPTION_IF_NULL(graph);
-  // config inputs of assign node
-  std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>("Assign")), to, from};
-  // generate a new cnode
-  auto assign_node = graph->NewCNode(inputs);
-  MS_EXCEPTION_IF_NULL(assign_node);
-  assign_node->set_abstract(to->abstract());
-  // append the assign at the end of from graph
-  AscendControlParser::InsertDependToGraph(NOT_NULL(graph), NOT_NULL(assign_node));
 }
 
 const std::vector<GraphId> &AscendSession::GetGraphOrder(GraphId final_graph_id) const {

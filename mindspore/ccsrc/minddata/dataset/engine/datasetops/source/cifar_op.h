@@ -75,7 +75,7 @@ class CifarOp : public ParallelOp, public RandomAccessOp {
     // Setter method
     // @param std::shared_ptr<Sampler> sampler
     // @return Builder setter method returns reference to the builder.
-    Builder &SetSampler(std::shared_ptr<Sampler> sampler) {
+    Builder &SetSampler(std::shared_ptr<SamplerRT> sampler) {
       sampler_ = std::move(sampler);
       return *this;
     }
@@ -123,7 +123,7 @@ class CifarOp : public ParallelOp, public RandomAccessOp {
     int32_t num_workers_;
     int32_t rows_per_buffer_;
     int32_t op_connect_size_;
-    std::shared_ptr<Sampler> sampler_;
+    std::shared_ptr<SamplerRT> sampler_;
     std::unique_ptr<DataSchema> schema_;
     CifarType cifar_type_;
   };
@@ -138,7 +138,7 @@ class CifarOp : public ParallelOp, public RandomAccessOp {
   // @param std::unique_ptr<Sampler> sampler - sampler tells ImageFolderOp what to read
   CifarOp(CifarType type, const std::string &usage, int32_t num_works, int32_t rows_per_buf,
           const std::string &file_dir, int32_t queue_size, std::unique_ptr<DataSchema> data_schema,
-          std::shared_ptr<Sampler> sampler);
+          std::shared_ptr<SamplerRT> sampler);
   // Destructor.
   ~CifarOp() = default;
 
@@ -174,6 +174,11 @@ class CifarOp : public ParallelOp, public RandomAccessOp {
   // Op name getter
   // @return Name of the current Op
   std::string Name() const override { return "CifarOp"; }
+
+  /// \brief Base-class override for GetDatasetSize
+  /// \param[out] dataset_size the size of the dataset
+  /// \return Status of the function
+  Status GetDatasetSize(int64_t *dataset_size) override;
 
  private:
   // Initialize Sampler, calls sampler->Init() within

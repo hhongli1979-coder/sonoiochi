@@ -218,6 +218,9 @@ void DumpJsonParser::ParseDumpPath(const nlohmann::json &content) {
   if (path_.empty()) {
     MS_LOG(EXCEPTION) << "Dump path is empty";
   }
+  if (path_[0] != '/') {
+    MS_LOG(EXCEPTION) << "Dump path only support absolute path and should start with '/'";
+  }
 }
 
 void DumpJsonParser::ParseNetName(const nlohmann::json &content) {
@@ -307,11 +310,6 @@ void DumpJsonParser::JudgeDumpEnabled() {
   MS_EXCEPTION_IF_NULL(context);
   if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
     async_dump_enabled_ = false;
-    // GPU not support dump kernel inputs
-    if (input_output_ != kDumpOutputOnly) {
-      MS_LOG(WARNING) << "Data dump only support dump kernel output when device target is GPU";
-      input_output_ = kDumpOutputOnly;
-    }
   }
 
   if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {

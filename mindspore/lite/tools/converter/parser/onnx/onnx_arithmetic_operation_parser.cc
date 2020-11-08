@@ -129,6 +129,24 @@ STATUS OnnxPowParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Node
     return RET_NULL_PTR;
   }
 
+  const auto &onnx_pow_power = onnx_node.input(1);
+  auto nodeIter =
+    std::find_if(onnx_graph.node().begin(), onnx_graph.node().end(),
+                 [onnx_pow_power](const onnx::NodeProto &proto) { return proto.output(0) == onnx_pow_power; });
+  if (nodeIter == onnx_graph.node().end()) {
+    MS_LOG(ERROR) << "can not find node: " << onnx_pow_power;
+    return RET_ERROR;
+  }
+  const float *pW = nullptr;
+  for (const auto &attrPower : nodeIter->attribute()) {
+    if (attrPower.name() == "value") {
+      const auto &t = attrPower.t();
+      pW = reinterpret_cast<const float *>(t.raw_data().data());
+    }
+  }
+  attr->power = *pW;
+  attr->scale = 1.0f;
+  attr->shift = 0.0f;
   op->primitive->value.type = schema::PrimitiveType_Power;
   op->primitive->value.value = attr.release();
   return RET_OK;
@@ -216,13 +234,13 @@ STATUS OnnxMinParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Node
     return RET_NULL_PTR;
   }
 
-  std::unique_ptr<schema::MinT> attr = std::make_unique<schema::MinT>();
+  std::unique_ptr<schema::MinimumT> attr = std::make_unique<schema::MinimumT>();
   if (attr == nullptr) {
     MS_LOG(ERROR) << "new op failed";
     return RET_NULL_PTR;
   }
 
-  op->primitive->value.type = schema::PrimitiveType_Min;
+  op->primitive->value.type = schema::PrimitiveType_Minimum;
   op->primitive->value.value = attr.release();
   return RET_OK;
 }
@@ -582,12 +600,100 @@ STATUS OnnxSignParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
   return RET_OK;
 }
 
+STATUS OnnxAndParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  MS_LOG(DEBUG) << "onnx AndParser";
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
+  }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
+  if (op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
+  }
+
+  std::unique_ptr<schema::LogicalAndT> attr = std::make_unique<schema::LogicalAndT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
+  op->primitive->value.type = schema::PrimitiveType_LogicalAnd;
+  op->primitive->value.value = attr.release();
+  return RET_OK;
+}
+
+STATUS OnnxOrParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  MS_LOG(DEBUG) << "onnx OrParser";
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
+  }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
+  if (op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
+  }
+
+  std::unique_ptr<schema::LogicalOrT> attr = std::make_unique<schema::LogicalOrT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
+  op->primitive->value.type = schema::PrimitiveType_LogicalOr;
+  op->primitive->value.value = attr.release();
+  return RET_OK;
+}
+
+STATUS OnnxNotParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  MS_LOG(DEBUG) << "onnx NotParser";
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
+  }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
+  if (op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
+  }
+
+  std::unique_ptr<schema::LogicalNotT> attr = std::make_unique<schema::LogicalNotT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
+  op->primitive->value.type = schema::PrimitiveType_LogicalNot;
+  op->primitive->value.value = attr.release();
+  return RET_OK;
+}
+
+STATUS OnnxRoundParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
+                              schema::CNodeT *op) {
+  MS_LOG(DEBUG) << "onnx RoundParser";
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
+  }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
+  if (op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
+  }
+
+  std::unique_ptr<schema::RoundT> attr = std::make_unique<schema::RoundT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
+  op->primitive->value.type = schema::PrimitiveType_Round;
+  op->primitive->value.value = attr.release();
+  return RET_OK;
+}
 OnnxNodeRegistrar g_onnxAddParser("Add", new OnnxAddParser());
 OnnxNodeRegistrar g_onnxInt8AddParser("Int8Add", new OnnxAddParser());
 OnnxNodeRegistrar g_onnxSubParser("Sub", new OnnxSubParser());
 OnnxNodeRegistrar g_onnxMulParser("Mul", new OnnxMulParser());
 OnnxNodeRegistrar g_onnxDivParser("Div", new OnnxDivParser());
-OnnxNodeRegistrar g_onnxPowParser("Power", new OnnxPowParser());
+OnnxNodeRegistrar g_onnxPowParser("Pow", new OnnxPowParser());
 OnnxNodeRegistrar g_onnxEqualParser("Equal", new OnnxEqualParser());
 OnnxNodeRegistrar g_onnxLessParser("Less", new OnnxLessParser());
 OnnxNodeRegistrar g_onnxGreaterParser("Greater", new OnnxGreaterParser());
@@ -608,5 +714,9 @@ OnnxNodeRegistrar g_onnxAtanParser("Atan", new OnnxAtanParser());
 OnnxNodeRegistrar g_onnxAsinParser("Asin", new OnnxAsinParser());
 OnnxNodeRegistrar g_onnxTanhParser("Tanh", new OnnxTanhParser());
 OnnxNodeRegistrar g_onnxSignParser("Sign", new OnnxTanhParser());
+OnnxNodeRegistrar g_onnxAndParser("And", new OnnxAndParser());
+OnnxNodeRegistrar g_onnxOrParser("Or", new OnnxOrParser());
+OnnxNodeRegistrar g_onnxNotParser("Not", new OnnxNotParser());
+OnnxNodeRegistrar g_onnxRoundParser("Round", new OnnxRoundParser());
 }  // namespace lite
 }  // namespace mindspore

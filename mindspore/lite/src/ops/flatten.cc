@@ -17,6 +17,10 @@
 #include "src/ops/flatten.h"
 #include <memory>
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 
@@ -86,6 +90,9 @@ int Flatten::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+PrimitiveC *FlattenCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Flatten>(primitive); }
+Registry FlattenRegistry(schema::PrimitiveType_Flatten, FlattenCreator);
 #endif
+
 }  // namespace lite
 }  // namespace mindspore

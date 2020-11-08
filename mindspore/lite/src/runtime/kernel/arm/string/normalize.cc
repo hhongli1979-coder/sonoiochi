@@ -21,6 +21,8 @@
 #include "src/kernel_registry.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_CustomNormalize;
 
 namespace mindspore::kernel {
@@ -84,7 +86,7 @@ std::string NormalizeCPUKernel::Normalize(const std::string &str) {
   if (result.size() > kMaxStringLength) {
     result = result.substr(0, kMaxStringLength);
   }
-
+  result = "<S> " + result + " <E>";
   return result;
 }
 
@@ -98,11 +100,6 @@ void NormalizeCPUKernel::FreeBuffer() {
 }
 
 int NormalizeCPUKernel::Run() {
-  auto ret = Prepare();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail! Ret error code: " << ret;
-    return ret;
-  }
   auto input_tensor = in_tensors_.at(0);
   int string_num = lite::GetStringCount(input_tensor);
   std::vector<lite::StringPack> all_string_pack = ParseTensorBuffer(input_tensor);
@@ -112,9 +109,9 @@ int NormalizeCPUKernel::Run() {
 
   for (int i = 0; i < string_num; ++i) {
     auto chars = all_string_pack[i];
-    std::string str(chars.data);
+    std::string str(chars.data, chars.len);
     std::string result = Normalize(str);
-    int str_length = result.size() + 1;
+    int str_length = result.size();
 
     char *normalized_str = nullptr;
     normalized_str = reinterpret_cast<char *>(context_->allocator->Malloc(sizeof(char) * str_length));

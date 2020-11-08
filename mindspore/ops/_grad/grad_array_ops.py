@@ -33,6 +33,7 @@ reduce_sum = P.ReduceSum()
 unsorted_segment_sum = P.UnsortedSegmentSum()
 transpose = P.Transpose()
 shape_op = P.Shape()
+dyn_shape_op = P.DynamicShape()
 reshape = P.Reshape()
 size_op = P.Size()
 invert_permutation = P.InvertPermutation()
@@ -365,11 +366,23 @@ def get_bprop_gather_v2(self):
         # Example: out_shape:(3,2,3) axis 1 -> (1,0,2)
         perm_1 = _generate_shape_index(out_shp, ind_shp, axis)
         values_transpose = transpose(dout, perm_1)
-        params_grad = unsorted_segment_sum(values_transpose, indices, shape_op(x)[axis])
+        if -1 in shape_op(x):
+            params_grad = unsorted_segment_sum(values_transpose, indices, dyn_shape_op(x)[axis])
+        else:
+            params_grad = unsorted_segment_sum(values_transpose, indices, shape_op(x)[axis])
         # Example: out_shape:(3,2,3) axis 2 -> (1,2,0)
         perm_2 = _generate_inverse_index(x_shp, axis)
         params_grad = transpose(params_grad, perm_2)
         return params_grad, zeros_like(indices), zeros_like(axis)
+
+    return bprop
+
+
+@bprop_getters.register(P.GatherD)
+def get_bprop_gather_d(self):
+
+    def bprop(x, dim, index, out, dout):
+        return P.GatherDGrad(dim)(index, dout)
 
     return bprop
 
@@ -842,5 +855,15 @@ def get_bprop_unique(self):
     op = G.UniqueGrad()
     def bprop(x, out, dout):
         dx = op(dout, out)
+        return (dx,)
+    return bprop
+
+
+@bprop_getters.register(P.RepeatElements)
+def get_bprop_repeat_elements(self):
+    """Generate bprop for RepeatElements"""
+    op = G.RepeatElementsGrad(self.rep, self.axis)
+    def bprop(x, y, dy):
+        dx = op(dy)
         return (dx,)
     return bprop

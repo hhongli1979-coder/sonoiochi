@@ -15,12 +15,12 @@
  */
 
 #include "tools/converter/parser/onnx/onnx_model_parser.h"
+#include <algorithm>
 #include <cfloat>
 #include <unordered_map>
-#include <algorithm>
 #include <utility>
-#include "tools/common/graph_util.h"
 #include "src/common/utils.h"
+#include "tools/common/graph_util.h"
 #include "tools/common/protobuf_utils.h"
 
 namespace mindspore {
@@ -36,7 +36,8 @@ static const std::unordered_map<int, mindspore::TypeId> TYPE_MAP = {
   {onnx::TensorProto_DataType_UINT32, mindspore::kNumberTypeUInt32},
   {onnx::TensorProto_DataType_INT64, mindspore::kNumberTypeInt64},
   {onnx::TensorProto_DataType_FLOAT16, mindspore::kNumberTypeFloat16},
-  {onnx::TensorProto_DataType_FLOAT, mindspore::kNumberTypeFloat32}};
+  {onnx::TensorProto_DataType_FLOAT, mindspore::kNumberTypeFloat32},
+  {onnx::TensorProto_DataType_BOOL, mindspore::kNumberTypeBool}};
 
 TypeId OnnxModelParser::GetDataTypeFromOnnx(onnx::TensorProto_DataType onnx_type) {
   auto iter = TYPE_MAP.find(onnx_type);
@@ -140,7 +141,7 @@ STATUS OnnxModelParser::AddTensorProto(const onnx::TensorProto &proto, const std
   return RET_OK;
 }
 
-STATUS OnnxModelParser::SetGraphInputTensor(const onnx::GraphProto &onnx_graph, schema::MetaGraphT *graph,
+STATUS OnnxModelParser::SetGraphInputTensor(const onnx::GraphProto &onnx_graph, schema::SubGraphT *graph,
                                             TensorCache *tensor_cache) {
   for (const auto &input_value : onnx_graph.input()) {
     auto ret = tensor_cache->FindTensor(input_value.name());
@@ -151,29 +152,33 @@ STATUS OnnxModelParser::SetGraphInputTensor(const onnx::GraphProto &onnx_graph, 
         return status;
       }
       MS_LOG(DEBUG) << "input_value name: " << input_value.name() << ", graph input index: " << index;
-      graph->inputIndex.emplace_back(static_cast<uint32_t>(index));
+      graph->inputIndices.emplace_back(static_cast<uint32_t>(index));
     }
   }
   return RET_OK;
 }
 
-STATUS OnnxModelParser::SetGraphOutputTensor(const onnx::GraphProto &onnx_graph, schema::MetaGraphT *graph,
+STATUS OnnxModelParser::SetGraphOutputTensor(const onnx::GraphProto &onnx_graph, schema::SubGraphT *graph,
                                              TensorCache *tensor_cache) {
   for (const auto &output_value : onnx_graph.output()) {
     int index;
-    const auto status = AddValueInfo(output_value, output_value.name(), OP_OUTPUT, tensor_cache, &index);
-    if (status != RET_OK) {
-      return status;
+    if (tensor_cache->FindTensor(output_value.name()) != -1) {
+      index = tensor_cache->FindTensor(output_value.name());
+    } else {
+      const auto status = AddValueInfo(output_value, output_value.name(), OP_OUTPUT, tensor_cache, &index);
+      if (status != RET_OK) {
+        return status;
+      }
     }
-    graph->outputIndex.emplace_back(index);
+    graph->outputIndices.emplace_back(index);
     MS_LOG(DEBUG) << "output_value name: " << output_value.name() << ", graph output index: " << index;
   }
   return RET_OK;
 }
 
 void OnnxModelParser::ParseOnnxGemmNode(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
-                                        schema::MetaGraphT *graph, TensorCache *tensor_cache,
-                                        const QuantType &quant_type) {
+                                        schema::SubGraphT *sub_graph, schema::MetaGraphT *graph,
+                                        TensorCache *tensor_cache, const QuantType &quant_type) {
   std::unique_ptr<schema::CNodeT> dst_op_1 = std::make_unique<schema::CNodeT>();
   dst_op_1->name = "Gemm_MatMul_" + onnx_node.output(0);
   dst_op_1->quantType = quant_type;
@@ -184,6 +189,7 @@ void OnnxModelParser::ParseOnnxGemmNode(const onnx::GraphProto &onnx_graph, cons
   SetOpInputIndex(matmul_inputs, dst_op_1.get(), onnx_node, tensor_cache);
   SetOpOutputIndex(matmul_outputs, dst_op_1.get(), tensor_cache);
   graph->nodes.emplace_back(std::move(dst_op_1));
+  sub_graph->nodeIndices.push_back(graph->nodes.size() - 1);
 
   std::unique_ptr<schema::CNodeT> dst_op_2 = std::make_unique<schema::CNodeT>();
   dst_op_2->name = "Gemm_BiasAdd_" + onnx_node.output(0);
@@ -194,6 +200,7 @@ void OnnxModelParser::ParseOnnxGemmNode(const onnx::GraphProto &onnx_graph, cons
   SetOpInputIndex(biasadd_inputs, dst_op_2.get(), onnx_node, tensor_cache);
   SetOpOutputIndex(biasadd_outputs, dst_op_2.get(), tensor_cache);
   graph->nodes.emplace_back(std::move(dst_op_2));
+  sub_graph->nodeIndices.push_back(graph->nodes.size() - 1);
 }
 
 STATUS OnnxModelParser::ParseOnnxGivenFillNode(const onnx::NodeProto &onnx_node, TensorCache *tensor_cache) {
@@ -250,7 +257,8 @@ STATUS OnnxModelParser::ParseOnnxGivenFillNode(const onnx::NodeProto &onnx_node,
 
 STATUS OnnxModelParser::ParseOnnxNodeToDstOp(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
                                              schema::CNodeT *dst_op, schema::TensorT *dst_tensor,
-                                             TensorCache *tensor_cache, const QuantType &quantType) {
+                                             TensorCache *tensor_cache, const QuantType &quantType,
+                                             schema::MetaGraphT *dst_graph) {
   // change op_type() to name(), that is unique
   static bool interrupt = false;
   dst_op->name = onnx_node.op_type() + "_" + onnx_node.output(0);
@@ -260,23 +268,34 @@ STATUS OnnxModelParser::ParseOnnxNodeToDstOp(const onnx::GraphProto &onnx_graph,
                 << onnx_node.input_size();
   // get the real op type
   SetOpQuantParams(onnx_graph, onnx_node, dst_op, dst_tensor, tensor_cache);
-  auto node_parser = OnnxNodeParserRegistry::GetInstance()->GetNodeParser(onnx_node.op_type());
-  if (node_parser == nullptr || interrupt) {
+  if (onnx_node.op_type() == "Loop") {
+    NoSupportOp::GetInstance()->InsertOp(onnx_node.op_type());
     interrupt = true;
-    if (node_parser == nullptr) {
-      NoSupportOp::GetInstance()->InsertOp(onnx_node.op_type());
-    }
     return RET_NOT_FIND_OP;
-  }
-  auto status = node_parser->Parse(onnx_graph, onnx_node, dst_op);
-  if (status != RET_OK) {
-    interrupt = true;
-    if (status == RET_NOT_SUPPORT) {
-      NoSupportOp::GetInstance()->InsertOp(onnx_node.op_type());
-    } else {
-      MS_LOG(ERROR) << "parser onnx node " << onnx_node.op_type() << " attr failed";
+    int status = ParseSubgraph(dst_op, onnx_node, quantType, dst_graph);
+    if (status != RET_OK || interrupt) {
+      interrupt = true;
+      return status;
     }
-    return status;
+  } else {
+    auto node_parser = OnnxNodeParserRegistry::GetInstance()->GetNodeParser(onnx_node.op_type());
+    if (node_parser == nullptr || interrupt) {
+      interrupt = true;
+      if (node_parser == nullptr) {
+        NoSupportOp::GetInstance()->InsertOp(onnx_node.op_type());
+      }
+      return RET_NOT_FIND_OP;
+    }
+    auto status = node_parser->Parse(onnx_graph, onnx_node, dst_op);
+    if (status != RET_OK) {
+      interrupt = true;
+      if (status == RET_NOT_FIND_OP) {
+        NoSupportOp::GetInstance()->InsertOp(onnx_node.op_type());
+      } else {
+        MS_LOG(ERROR) << "parser onnx node " << onnx_node.op_type() << " attr failed";
+      }
+      return status;
+    }
   }
   // set op input index
   std::vector<string> node_inputs;
@@ -366,7 +385,7 @@ STATUS OnnxModelParser::SetOpInputIndex(const std::vector<string> &node_inputs, 
                                         const onnx::NodeProto &onnx_node, TensorCache *tensor_cache) {
   for (const auto &onnx_node_input : node_inputs) {
     if (onnx_node_input != "") {
-      auto index = tensor_cache->FindTensor(onnx_node_input);
+      int index = tensor_cache->FindTensor(onnx_node_input);
       if (index < 0) {
         MS_LOG(ERROR) << "input " << onnx_node_input << " of node " << onnx_node.name() << " can't be found";
         return RET_ERROR;
@@ -428,8 +447,8 @@ STATUS OnnxModelParser::CopyOnnxTensorData(const onnx::TensorProto &onnx_const_v
       }
       for (size_t i = 0; i < data_count; ++i) {
         if (in_data[i] > static_cast<int64_t>(INT32_MAX) || in_data[i] < static_cast<int64_t>(INT32_MIN)) {
-          MS_LOG(ERROR) << "int64 data " << in_data[i] << "too big to fit into int32";
-          return RET_ERROR;
+          MS_LOG(WARNING) << "int64 data " << in_data[i] << "too big to fit into int32";
+          buffer[i] = in_data[i] > 0 ? INT32_MAX : INT32_MIN;
         } else {
           buffer[i] = static_cast<int>(in_data[i]);
         }
@@ -438,6 +457,7 @@ STATUS OnnxModelParser::CopyOnnxTensorData(const onnx::TensorProto &onnx_const_v
       break;
     case kNumberTypeUInt8:
     case kNumberTypeInt8:
+    case kNumberTypeBool:
       data_size = data_count * sizeof(uint8_t);
       tensor_data = onnx_const_value.raw_data().data();
       break;
@@ -446,7 +466,7 @@ STATUS OnnxModelParser::CopyOnnxTensorData(const onnx::TensorProto &onnx_const_v
       return RET_ERROR;
   }
   tensor->data.resize(data_size);
-  if (memcpy_s(static_cast<void *>(tensor->data.data()), data_size, tensor_data, data_size) != 0) {
+  if (data_size != 0 && memcpy_s(static_cast<void *>(tensor->data.data()), data_size, tensor_data, data_size) != 0) {
     MS_LOG(ERROR) << "memcpy_s failed";
     return RET_ERROR;
   }
@@ -475,6 +495,111 @@ void OnnxModelParser::FindGraphInputAndConst(const onnx::GraphProto &onnx_graph)
   }
 }
 
+STATUS OnnxModelParser::ParseSubgraph(schema::CNodeT *dst_op, const onnx::NodeProto &onnx_node,
+                                      const QuantType &quantType, schema::MetaGraphT *dst_graph) {
+  MS_LOG(DEBUG) << "onnx LoopParser";
+  if (dst_op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
+  }
+  dst_op->primitive = std::make_unique<schema::PrimitiveT>();
+  if (dst_op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
+  }
+  std::unique_ptr<schema::LoopT> attr = std::make_unique<schema::LoopT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
+  attr->subGraphIndex = subGraphNum;
+  auto sub_graph = std::make_unique<schema::SubGraphT>();
+  int ret = ParseGraph(dst_graph, sub_graph.get(), onnx_node.attribute().at(0).g(), quantType);
+  dst_graph->subGraph.push_back(std::move(sub_graph));
+  subGraphNum += 1;
+  if (ret != RET_OK) {
+    return ret;
+  }
+  dst_op->primitive->value.type = schema::PrimitiveType_Loop;
+  dst_op->primitive->value.value = attr.release();
+  return RET_OK;
+}
+
+int OnnxModelParser::ParseGraph(schema::MetaGraphT *dst_graph, schema::SubGraphT *dst_sub_graph,
+                                const onnx::GraphProto &onnx_graph, const QuantType &quantType) {
+  TensorCache tensor_cache;
+  // dst_graph->name = onnx_graph.name();  // this is not used
+  // find out input names and const names
+  FindGraphInputAndConst(onnx_graph);
+  // set const tensor
+  int status = SetGraphConstTensor(onnx_graph, &tensor_cache);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "SetGraphConstTensor failed";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return RET_ERROR;
+  }
+
+  // init onnx model graph input tensor
+
+  status = SetGraphInputTensor(onnx_graph, dst_sub_graph, &tensor_cache);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "SetGraphInputTensor failed";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return RET_ERROR;
+  }
+
+  // init op node input/output tensor, and dst_op attr
+  NoSupportOp::GetInstance()->SetFmkType("ONNX");
+  for (const auto &onnx_node : onnx_graph.node()) {
+    int status_node = RET_OK;
+    if (onnx_node.op_type() == "Constant") {
+      continue;
+    }
+    if (onnx_node.op_type() == "Gemm") {
+      if (status == RET_OK) {
+        ParseOnnxGemmNode(onnx_graph, onnx_node, dst_sub_graph, dst_graph, &tensor_cache, quantType);
+      }
+      continue;
+    } else if (onnx_node.op_type() == "Int8GivenIntTensorFill" || onnx_node.op_type() == "Int8GivenTensorFill") {
+      if (status == RET_OK) {
+        status_node = ParseOnnxGivenFillNode(onnx_node, &tensor_cache);
+        if (status_node != RET_OK) {
+          MS_LOG(ERROR) << "ParseOnnxGivenFillNode failed: " << status_node;
+          status = (status == RET_OK ? status_node : status);
+        }
+      }
+      continue;
+    }
+
+    std::unique_ptr<schema::CNodeT> dst_op = std::make_unique<schema::CNodeT>();
+    std::unique_ptr<schema::TensorT> dst_tensor = std::make_unique<schema::TensorT>();
+    status_node =
+      ParseOnnxNodeToDstOp(onnx_graph, onnx_node, dst_op.get(), dst_tensor.get(), &tensor_cache, quantType, dst_graph);
+    if (status_node != RET_OK) {
+      status = (status == RET_OK ? status_node : status);
+      continue;
+    }
+    dst_graph->nodes.emplace_back(std::move(dst_op));
+    dst_sub_graph->nodeIndices.push_back((dst_graph->nodes.size() - 1));
+  }
+  if (status != RET_OK) {
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    for (auto &tensor : tensor_cache.GetCachedTensor()) {
+      delete tensor;
+    }
+    return RET_ERROR;
+  }
+  // init onnx model graph output tensor
+  status = SetGraphOutputTensor(onnx_graph, dst_sub_graph, &tensor_cache);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "SetGraphOutputTensor failed";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return RET_ERROR;
+  }
+  SetAllTensors(tensor_cache, dst_graph);
+  return RET_OK;
+}
+
 schema::MetaGraphT *OnnxModelParser::ParseToFb(const std::string &modelFile, const std::string &weightFile,
                                                const QuantType &quantType) {
   int status = ValidateFileStr(modelFile, ".onnx");
@@ -491,76 +616,34 @@ schema::MetaGraphT *OnnxModelParser::ParseToFb(const std::string &modelFile, con
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
+  OnnxNodeParser::set_opset_version(onnx_model.opset_import().Get(0).version());
   const onnx::GraphProto &onnx_graph = onnx_model.graph();
   MS_LOG(INFO) << "model producer name: " << onnx_model.producer_name() << ", graph name: " << onnx_graph.name();
-  TensorCache tensor_cache;
-  // dst_graph->name = onnx_graph.name();  // this is not used
-  // find out input names and const names
-  FindGraphInputAndConst(onnx_graph);
-  // set const tensor
-  status = SetGraphConstTensor(onnx_graph, &tensor_cache);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "SetGraphConstTensor failed";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-    return nullptr;
-  }
-  auto dst_graph = std::make_unique<schema::MetaGraphT>();
-  // init onnx model graph input tensor
-  status = SetGraphInputTensor(onnx_graph, dst_graph.get(), &tensor_cache);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "SetGraphInputTensor failed";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-    return nullptr;
-  }
-  // init onnx model graph output tensor
-  status = SetGraphOutputTensor(onnx_graph, dst_graph.get(), &tensor_cache);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "SetGraphOutputTensor failed";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-    return nullptr;
-  }
-  // init op node input/output tensor, and dst_op attr
-  NoSupportOp::GetInstance()->SetFmkType("ONNX");
-  for (const auto &onnx_node : onnx_graph.node()) {
-    int status_node = RET_OK;
-    if (onnx_node.op_type() == "Constant") {
-      continue;
-    }
-    if (onnx_node.op_type() == "Gemm") {
-      if (status == RET_OK) {
-        ParseOnnxGemmNode(onnx_graph, onnx_node, dst_graph.get(), &tensor_cache, quantType);
-      }
-      continue;
-    } else if (onnx_node.op_type() == "Int8GivenIntTensorFill" || onnx_node.op_type() == "Int8GivenTensorFill") {
-      if (status == RET_OK) {
-        status_node = ParseOnnxGivenFillNode(onnx_node, &tensor_cache);
-        if (status_node != RET_OK) {
-          MS_LOG(ERROR) << "ParseOnnxGivenFillNode failed: " << status_node;
-          status = (status == RET_OK ? status_node : status);
-        }
-      }
-      continue;
-    }
 
-    std::unique_ptr<schema::CNodeT> dst_op = std::make_unique<schema::CNodeT>();
-    std::unique_ptr<schema::TensorT> dst_tensor = std::make_unique<schema::TensorT>();
-    status_node = ParseOnnxNodeToDstOp(onnx_graph, onnx_node, dst_op.get(), dst_tensor.get(), &tensor_cache, quantType);
-    if (status_node != RET_OK) {
-      status = (status == RET_OK ? status_node : status);
-      continue;
-    }
-    dst_graph->nodes.emplace_back(std::move(dst_op));
-  }
-  if (status != RET_OK) {
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-    for (auto &tensor : tensor_cache.GetCachedTensor()) {
-      delete tensor;
-    }
+  auto dst_graph = std::make_unique<schema::MetaGraphT>();
+  auto dst_sub_graph = std::make_unique<schema::SubGraphT>();
+  int ret = ParseGraph(dst_graph.get(), dst_sub_graph.get(), onnx_graph, quantType);
+  dst_graph->subGraph.push_back(std::move(dst_sub_graph));
+  subGraphNum += 1;
+  if (ret == RET_ERROR) {
     return nullptr;
   }
-  SetAllTensors(tensor_cache, dst_graph.get());
   dst_graph->name = GetModelName(modelFile);
+
+  std::vector<uint32_t> input_temp_index;
+  for (size_t i = 0; i < dst_graph->subGraph.front()->inputIndices.size(); i++) {
+    input_temp_index.push_back(dst_graph->subGraph.front()->inputIndices[i]);
+  }
+  dst_graph->inputIndex = input_temp_index;
+
+  std::vector<uint32_t> output_temp_index;
+  for (size_t i = 0; i < dst_graph->subGraph.front()->outputIndices.size(); i++) {
+    output_temp_index.push_back(dst_graph->subGraph.front()->outputIndices[i]);
+  }
+  dst_graph->outputIndex = output_temp_index;
+
   return dst_graph.release();
 }
+
 }  // namespace lite
 }  // namespace mindspore

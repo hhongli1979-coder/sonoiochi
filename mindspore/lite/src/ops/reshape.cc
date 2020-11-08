@@ -20,6 +20,9 @@
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "src/tensor.h"
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
 
 namespace mindspore {
 namespace lite {
@@ -59,6 +62,9 @@ int Reshape::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &in
           MS_ASSERT(elem != nullptr);
           attr->shape.emplace_back(static_cast<int>(elem->value()));
         }
+      } else {
+        int dim = GetValue<int>(val);
+        attr->shape = {dim};
       }
     }
     if (attr == nullptr) {
@@ -100,6 +106,9 @@ int Reshape::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *ReshapeCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Reshape>(primitive); }
+Registry ReshapeRegistry(schema::PrimitiveType_Reshape, ReshapeCreator);
 #endif
 
 int Reshape::CalNewShape(const Tensor *in_tensor, std::vector<int> *out_shape) const {

@@ -23,77 +23,48 @@
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
 #include "schema/model_generated.h"
 #include "nnacl/conv_parameter.h"
+#include "schema/ops_generated.h"
 
 namespace mindspore::kernel {
 
 class ConvolutionOpenCLKernel : public OpenCLKernel {
  public:
-  explicit ConvolutionOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                                   const std::vector<lite::Tensor *> &outputs)
-      : OpenCLKernel(parameter, inputs, outputs) {}
-  ~ConvolutionOpenCLKernel() override{};
+  ConvolutionOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                          const std::vector<lite::Tensor *> &outputs)
+      : OpenCLKernel(parameter, inputs, outputs), param_(reinterpret_cast<ConvParameter *>(parameter)) {}
+  ~ConvolutionOpenCLKernel() override = default;
 
   int Init() override;
   int Run() override;
-  int GetImageSize(size_t idx, std::vector<size_t> *img_size) override;
+  int InitWeights() override;
+  void SetGlobalLocal() override;
 
  private:
-  int InitBuffer();
+  void SetBlockSize();
   int InitWeight();
   int InitBias();
   int GenerateWinogradWeight();
-  std::string CodeGenConvolutionNHWC4();
-  std::string CodeGenConvolutionNC4HW4();
-  std::string CodeGenWinograd4x4To36();
-  std::string CodeGenWinogradConvolution();
-  std::string CodeGenWinograd36To4x4();
-  int SetGlobalLocalConv(std::vector<size_t> *global, std::vector<size_t> *local);
-
-  size_t sizeof_FLT() const { return use_fp16_ ? sizeof(float16_t) : sizeof(float); }
 
   bool UseWinograd4x4To6x6() {
-    auto param = reinterpret_cast<ConvParameter *>(op_parameter_);
-    const bool attr_valid = param->kernel_h_ == 3 && param->kernel_w_ == 3 && param->stride_h_ == 1 &&
-                            param->stride_w_ == 1 && param->pad_u_ == 1 && param->pad_d_ == 1 && param->pad_l_ == 1 &&
-                            param->pad_r_ == 1 && param->dilation_h_ == 1 && param->dilation_w_ == 1 && IH_ == OH_ &&
-                            IW_ == OW_ && batch_size_ == 1;
-    const bool channel_good = CI_SLICES_ >= 12 && CO_SLICES_ >= 12;
+    const bool attr_valid = param_->kernel_h_ == 3 && param_->kernel_w_ == 3 && param_->stride_h_ == 1 &&
+                            param_->stride_w_ == 1 && param_->pad_u_ == 1 && param_->pad_d_ == 1 &&
+                            param_->pad_l_ == 1 && param_->pad_r_ == 1 && param_->dilation_h_ == 1 &&
+                            param_->dilation_w_ == 1 && IH_ == OH_ && IW_ == OW_ && batch_size_ == 1;
+    const bool channel_good = CI_SLICES_ >= 8 && CO_SLICES_ >= 8;
     const bool hw_good = TILES_X_ * TILES_Y_ >= 16;
     return attr_valid && channel_good && hw_good;
   }
 
-  std::string get_code_id() {
-    auto param = reinterpret_cast<ConvParameter *>(op_parameter_);
-    std::vector<int> vpara{batch_size_,
-                           CI_,
-                           IH_,
-                           IW_,
-                           CO_,
-                           OH_,
-                           OW_,
-                           KH_,
-                           KW_,
-                           param->stride_h_,
-                           param->stride_w_,
-                           param->pad_u_,
-                           param->pad_l_,
-                           param->pad_d_,
-                           param->pad_r_,
-                           param->dilation_h_,
-                           param->dilation_w_,
-                           has_bias_,
-                           use_fp16_,
-                           op_format_,
-                           param->act_type_};
-    std::string code_id;
-    for (auto &iv : vpara) {
-      code_id += "_" + std::to_string(iv);
-    }
-    return code_id;
-  }
+  cl::Kernel kernel_4x4to36_;
+  cl::Kernel kernel_conv_;
+  cl::Kernel kernel_36to4x4_;
+  std::vector<size_t> global_;
+  std::vector<size_t> local_;
 
-  bool use_fp16_ = false;
+  bool use_fp16_{false};
+  size_t sizeof_FLT_{4};
 
+  ConvParameter *param_{nullptr};
   int batch_size_{};
   int CI_{};
   int IH_{};
@@ -105,20 +76,22 @@ class ConvolutionOpenCLKernel : public OpenCLKernel {
   int CO_SLICES_{};
   int KH_{};
   int KW_{};
-  void *packed_weight_ = nullptr;
-  void *packed_bias_ = nullptr;
-  bool has_bias_ = false;
+  void *packed_weight_{nullptr};
+  void *packed_bias_{nullptr};
+  bool has_bias_{false};
 
-  bool use_winograd_ = false;
+  bool use_winograd_{false};
   int TILES_X_{};
   int TILES_Y_{};
   int TILES_XY_{};
-  void *winograd_mem0_ = nullptr;
-  void *winograd_mem1_ = nullptr;
+  void *winograd_mem0_{nullptr};
+  void *winograd_mem1_{nullptr};
 
-  cl::Kernel kernel_4x4to36_;
-  cl::Kernel kernel_conv_;
-  cl::Kernel kernel_36to4x4_;
+  struct {
+    int H{1};
+    int W{1};
+    int C{1};
+  } block_size_;
 };
 }  // namespace mindspore::kernel
 

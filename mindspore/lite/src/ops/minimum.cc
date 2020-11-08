@@ -16,6 +16,10 @@
 
 #include "src/ops/minimum.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -55,6 +59,9 @@ int Minimum::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+PrimitiveC *MinimumCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Minimum>(primitive); }
+Registry MinimumRegistry(schema::PrimitiveType_Minimum, MinimumCreator);
 #endif
+
 }  // namespace lite
 }  // namespace mindspore

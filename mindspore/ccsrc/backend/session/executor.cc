@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "backend/session/executor.h"
+#include <algorithm>
 #include <exception>
 #include "runtime/device/kernel_runtime_manager.h"
 #include "backend/session/executor_manager.h"
@@ -52,6 +53,19 @@ void UpdateOutputTensors(const VectorRef *outputs,
         tensor->set_device_address(nullptr);
         tensor->set_sync_status(kNeedSyncHostToDevice);
       }
+    }
+  }
+}
+
+void NotifyOutputTensors(const VectorRef *outputs) {
+  MS_EXCEPTION_IF_NULL(outputs);
+  for (auto item : *outputs) {
+    if (utils::isa<VectorRefPtr>(item)) {
+      auto vector_ref = utils::cast<VectorRef>(item);
+      NotifyOutputTensors(&vector_ref);
+    } else if (utils::isa<tensor::TensorPtr>(item)) {
+      auto tensor = utils::cast<tensor::TensorPtr>(item);
+      MS_EXCEPTION_IF_NULL(tensor);
       tensor->SetNeedWait(false);
     }
   }
@@ -92,13 +106,14 @@ void RunGraphTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
   try {
     session_->RunGraphImpl(graph_id_, input_tensors_, &outputs_);
+    UpdateOutputTensors(&outputs_, tensor_to_node_);
   } catch (const std::exception &e) {
     MsException::GetInstance().SetException();
   }
-  UpdateOutputTensors(&outputs_, tensor_to_node_);
   for (auto &tensor : input_need_lock_tensors_) {
     tensor->SetNeedWait(false);
   }
+  NotifyOutputTensors(&outputs_);
   ExecutorManager::Instance().OnRunGraphFinished();
 }
 
@@ -155,11 +170,12 @@ void Executor::WorkerLoop() {
     } catch (const std::exception &e) {
       MsException::GetInstance().SetException();
     }
+    {
+      std::unique_lock<std::mutex> lock(task_mutex_);
+      done_tasks_.emplace_back(task);
+    }
     if (task->type_ != kRunGraph || task->sync_run_) {
-      task = nullptr;
       sync_cond_var_.notify_all();
-    } else {
-      task = nullptr;
     }
   }
 }
@@ -204,6 +220,7 @@ bool Executor::IsTaskReady(const std::shared_ptr<RunGraphTask> &task) {
 void Executor::SyncRunTask(const std::shared_ptr<Task> &task) {
   std::unique_lock<std::mutex> lock(task_mutex_);
   ready_tasks_.push(task);
+  done_tasks_.clear();
   task_cond_var_.notify_all();
   sync_cond_var_.wait(lock);
   MsException::GetInstance().CheckException();
@@ -252,19 +269,19 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
                              const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(session);
   MS_EXCEPTION_IF_NULL(outputs);
-  if (session != nullptr) {
-    RunGraph(session, graph_id, inputs, outputs);
-    return;
-  }
   auto task = std::make_shared<RunGraphTask>();
   task->session_ = session;
   task->graph_id_ = graph_id;
   task->input_tensors_ = inputs;
-  task->input_need_lock_tensors_ = session->GetNeedLockInputTensors(graph_id, inputs);
-  // lock inputs
+  task->input_need_lock_tensors_ = session->GetInputNeedLockTensors(graph_id, inputs);
   for (auto &tensor : inputs) {
     if (tensor->NeedWait()) {
-      task->input_need_wait_tensors_.emplace_back(tensor);
+      if (tensor->IsGraphOutput()) {
+        task->input_need_wait_tensors_.emplace_back(tensor);
+      } else {
+        mindspore::ScopedLongRunning long_running;
+        tensor->Wait();
+      }
     }
   }
   for (auto &tensor : task->input_need_lock_tensors_) {
@@ -290,11 +307,12 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   }
   std::unique_lock<std::mutex> lock(task_mutex_);
   ready_tasks_.push(task);
+  done_tasks_.clear();
   task_cond_var_.notify_all();
 }
 
 void Executor::BuildOp(const SessionPtr &session, OpRunInfo *op_run_info, const GraphInfo &graph_info,
-                       const std::vector<tensor::TensorPtr> &input_tensors, const std::vector<int> &tensors_mask) {
+                       const std::vector<tensor::TensorPtr> &input_tensors, const std::vector<int64_t> &tensors_mask) {
   auto task = std::make_shared<BuildOpTask>();
   task->session_ = session;
   task->op_run_info_ = op_run_info;
@@ -311,6 +329,11 @@ void Executor::RunOp(const SessionPtr &session, OpRunInfo *op_run_info, const Gr
   task->op_run_info_ = op_run_info;
   task->graph_info_ = graph_info;
   task->input_tensors_ = input_tensors;
+  for (auto &tensor : input_tensors) {
+    if (tensor->NeedWait()) {
+      tensor->Wait();
+    }
+  }
   SyncRunTask(task);
   *outputs = task->outputs_;
 }

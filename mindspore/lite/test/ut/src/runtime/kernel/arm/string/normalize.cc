@@ -15,7 +15,7 @@
  */
 
 #include <iostream>
-#include "src/runtime/kernel/arm/fp32/skip_gram.h"
+#include "src/runtime/kernel/arm/fp32/skip_gram_fp32.h"
 #include "src/runtime/kernel/arm/string/normalize.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "nnacl/fp32/skip_gram.h"
@@ -68,20 +68,20 @@ TEST_F(TestNormalize, TestSentence) {
   kernel_ = creator_(inputs_, outputs_, &parameter_, &ctx_, desc_, nullptr);
   ASSERT_NE(kernel_, nullptr);
   auto ret = kernel_->Init();
-  MS_ASSERT(ret == 0);
+  ASSERT_EQ(ret, 0);
   ret = kernel_->Run();
-  MS_ASSERT(ret == 0);
+  ASSERT_EQ(ret, 0);
 
   std::vector<StringPack> output = mindspore::lite::ParseTensorBuffer(outputs_[0]);
-  for (size_t i = 0; i < output.size(); i++) {
+  for (unsigned int i = 0; i < output.size(); i++) {
     for (int j = 0; j < output[i].len; j++) {
       printf("%c", output[i].data[j]);
     }
     printf("\n");
   }
 
-  input_tensor_.SetData(nullptr);
-  output_tensor_.SetData(nullptr);
+  input_tensor_.set_data(nullptr);
+  output_tensor_.set_data(nullptr);
 }
 
 }  // namespace mindspore

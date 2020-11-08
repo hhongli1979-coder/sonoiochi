@@ -15,6 +15,9 @@
  */
 
 #include "src/ops/unstack.h"
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
 
 namespace mindspore {
 namespace lite {
@@ -42,6 +45,9 @@ int Unstack::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *UnstackCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Unstack>(primitive); }
+Registry UnstackRegistry(schema::PrimitiveType_Unstack, UnstackCreator);
 #endif
 
 int Unstack::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
