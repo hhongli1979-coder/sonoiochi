@@ -98,12 +98,11 @@ int ConvolutionTrainCPUKernel::Execute(int task_id) {
         const float *mat_b = w_addr + j * nweights / groups;
         float *mat_c = y_addr + (i * groups) * n * m + j * (out_ch / groups) + ci * out_ch;
         float *im = x_addr + (i * groups) * (in_ch / groups) * in_h * in_w + j * (in_ch / groups);
-        rolling_im2col_hwc(im, mat_a, conv_param_, out_h, out_w, real_chunk, ci);
+        RollingIm2ColPackUnitFp32(im, conv_param_, mat_a, real_chunk, ci);
         gemm_matmul(0, 1, real_chunk, n, k, 1, mat_a, k, mat_b, k, 0, mat_c, out_ch, mat_workspace);
       }
     }
   }
-
   return RET_OK;
 }
 

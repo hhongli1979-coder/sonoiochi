@@ -103,7 +103,8 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
         float *mat_b = workspace;
         float *mat_c = dw_addr + j * nweights / groups;
         float *im = x_addr + (i * in_ch * in_h * in_w) + j * (in_ch / groups);
-        rolling_im2col_hwc(im, mat_b, conv_param, out_h, out_w, real_chunk, ci);
+        memset(mat_b, 0, n * real_chunk * sizeof(float));
+        RollingIm2ColPackUnitFp32(im, conv_param, mat_b, real_chunk, ci);
         gemm_matmul(1, 0, k, n, real_chunk, 1, mat_a, out_ch, mat_b, n, 1, mat_c, n, mat_workspace);
       }
     }

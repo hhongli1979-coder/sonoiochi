@@ -16,10 +16,12 @@
 
 #include <string.h>
 #include "nnacl/fp32_grad/pack_ext.h"
+#include "nnacl/pack.h"
 
 static int is_a_ge_zero_and_a_lt_b(int a, int b) { return (unsigned)(a) < (unsigned)(b); }
 
-void im2col_hwc(const float *in_data, float *data_col, ConvParameter *conv_param) {
+
+void rolling_im2col_hwc(const float *in_data, float *data_col, const ConvParameter *conv_param, int rows, int start) {
   const int pad_left = conv_param->pad_l_;
   const int pad_up = conv_param->pad_u_;
 
@@ -45,57 +47,6 @@ void im2col_hwc(const float *in_data, float *data_col, ConvParameter *conv_param
 
   int row_stride_offset = 0;
 
-  for (output_rows = output_h; output_rows; output_rows--) {
-    int col_stride_offset = 0;
-    for (output_col = output_w; output_col; output_col--) {
-      for (kernel_row = 0; kernel_row < kernel_h; kernel_row++) {
-        int input_row = -pad_up + kernel_row * dilation_h + row_stride_offset;
-        for (kernel_col = 0; kernel_col < kernel_w; kernel_col++) {
-          int input_col = -pad_left + kernel_col * dilation_w + col_stride_offset;
-
-          if (is_a_ge_zero_and_a_lt_b(input_row, in_height) && is_a_ge_zero_and_a_lt_b(input_col, in_width)) {
-            const int offset = (input_row * in_width + input_col) * tot_channels;
-            memcpy(data_col, in_data + offset, sizeof(float) * channels);
-            data_col += channels;
-          } else {
-            memset(data_col, 0, sizeof(float) * channels);
-            data_col += channels;
-          }
-        }
-      }
-      col_stride_offset += stride_w;
-    }
-    row_stride_offset += stride_h;
-  }
-}
-
-void rolling_im2col_hwc(const float *in_data, float *data_col, ConvParameter *conv_param, int height, int width,
-                        int rows, int start) {
-  const int pad_left = conv_param->pad_l_;
-  const int pad_up = conv_param->pad_u_;
-
-  const int stride_h = conv_param->stride_h_;
-  const int stride_w = conv_param->stride_w_;
-
-  const int dilation_h = conv_param->dilation_h_;
-  const int dilation_w = conv_param->dilation_w_;
-
-  const int kernel_h = conv_param->kernel_h_;
-  const int kernel_w = conv_param->kernel_w_;
-
-  const int in_height = conv_param->input_h_;
-  const int in_width = conv_param->input_w_;
-
-  const int output_h = height;
-  const int output_w = width;
-
-  const int channels = conv_param->input_channel_ / conv_param->group_;
-  const int tot_channels = conv_param->input_channel_;
-
-  int kernel_row, kernel_col, output_rows, output_col;
-
-  int row_stride_offset = 0;
-
   for (int i = 0; i < rows; i++) {
     int block_start = start + i;
     int input_h = block_start / output_w * stride_h;
@@ -119,106 +70,16 @@ void rolling_im2col_hwc(const float *in_data, float *data_col, ConvParameter *co
   }
 }
 
-void rolling_im2col_hwc_x(const float *in_data, float *data_col, ConvParameter *conv_param, int rows, int start) {
-  const int pad_left = conv_param->pad_l_;
-  const int pad_up = conv_param->pad_u_;
 
-  const int stride_h = conv_param->stride_h_;
-  const int stride_w = conv_param->stride_w_;
-
-  const int dilation_h = conv_param->dilation_h_;
-  const int dilation_w = conv_param->dilation_w_;
-
-  const int kernel_h = conv_param->kernel_h_;
-  const int kernel_w = conv_param->kernel_w_;
-
-  const int in_height = conv_param->output_h_;
-  const int in_width = conv_param->output_w_;
-
-  const int output_h = conv_param->input_h_;
-  const int output_w = conv_param->input_w_;
-
-  const int tot_channels = conv_param->output_channel_;
-  const int channels = tot_channels / conv_param->group_;
-
-  int kernel_row, kernel_col, output_rows, output_col;
-
-  int row_stride_offset = 0;
-
-  for (int i = 0; i < rows; i++) {
-    int block_start = start + i;
-    int input_h = block_start / output_w * stride_h;
-    int input_w = block_start % output_w * stride_w;
-    int col_stride_offset = 0;
-    for (kernel_row = 0; kernel_row < kernel_h; kernel_row++) {
-      int input_row = -pad_up + kernel_row * dilation_h + input_h;
-      for (kernel_col = 0; kernel_col < kernel_w; kernel_col++) {
-        int input_col = -pad_left + kernel_col * dilation_w + input_w;
-
-        if (is_a_ge_zero_and_a_lt_b(input_row, in_height) && is_a_ge_zero_and_a_lt_b(input_col, in_width)) {
-          const int offset = (input_row * in_width + input_col) * tot_channels;
-          memcpy(data_col, in_data + offset, sizeof(float) * channels);
-          data_col += channels;
-        } else {
-          memset(data_col, 0, sizeof(float) * channels);
-          data_col += channels;
-        }
-      }
-    }
-  }
-}
-
-void RollingIm2ColPackUnitFp32(const float *input_data, ConvParameter *conv_param, float *packed_input,
+void RollingIm2ColPackUnitFp32(const float *input_data, const ConvParameter *conv_param, float *packed_input,
                                int real_cal_num, int block_index) {
-  // input format : nhwc
-  int kernel_h = conv_param->kernel_h_;
-  int kernel_w = conv_param->kernel_w_;
-  int kernel_plane = kernel_h * kernel_w;
-  int stride_h = conv_param->stride_h_;
-  int stride_w = conv_param->stride_w_;
-  int pad_h = conv_param->pad_u_;
-  int pad_w = conv_param->pad_l_;
-  int dilation_h = conv_param->dilation_h_;
-  int dilation_w = conv_param->dilation_w_;
-  int in_channel = conv_param->input_channel_;
-  int in_h = conv_param->input_h_;
-  int in_w = conv_param->input_w_;
-  int out_w = conv_param->output_w_;
-  int groups = conv_param->group_;
-  const int channels = conv_param->input_channel_ / conv_param->group_;
-
-  for (int i = 0; i < real_cal_num; i++) {
-    int block_start = block_index + i;
-    int input_h = block_start / out_w * stride_h - pad_h;
-    int input_w = block_start % out_w * stride_w - pad_w;
-    int input_stride = (input_h * in_w + input_w) * in_channel;
-    int kh_s = MSMAX(0, UP_DIV(-input_h, dilation_h));
-    int kh_e = MSMIN(kernel_h, UP_DIV(in_h - input_h, dilation_h));
-    int kw_s = MSMAX(0, UP_DIV(-input_w, dilation_w));
-    int kw_e = MSMIN(kernel_w, UP_DIV(in_w - input_w, dilation_w));
-    if (dilation_w == 1 && dilation_h == 1) {
-      for (int j = kh_s; j < kh_e; j++) {
-        int input_y_stride = j * in_w * in_channel + input_stride;
-        int input_x_stride = input_y_stride + kw_s * in_channel;
-        int input_plane_offset = (j * kernel_w + kw_s) * in_channel + i * in_channel * kernel_plane;
-        memcpy(packed_input + input_plane_offset, input_data + input_x_stride,
-               (kw_e - kw_s) * channels * sizeof(float));
-      }  // kernel_h loop
-    } else {
-      for (int j = kh_s; j < kh_e; j++) {
-        int input_y_stride = j * dilation_h * in_w * in_channel + input_stride;
-        for (int k = kw_s; k < kw_e; ++k) {
-          int input_x_stride = input_y_stride + k * dilation_w * in_channel;
-          int input_plane_offset = (j * kernel_w + k) * in_channel + i * in_channel * kernel_plane;
-          memcpy(packed_input + input_plane_offset, input_data + input_x_stride, channels * sizeof(float));
-        }
-      }  // kernel_h loop
-    }
-  }  // tile num loop
-}
+  if (conv_param->group_ == 1) Im2ColPackUnitFp32(input_data, conv_param, packed_input, real_cal_num, block_index);
+  else
+    rolling_im2col_hwc(input_data, packed_input, conv_param, real_cal_num, block_index);
+  }
 
 // output matrix is (kernel_h*kernel_w*channels)X(output_h*output_w)
-void im2row_hwc(const float *in_data, float *data_row, ConvParameter *conv_param, bool transpose) {
+void im2row_hwc(const float *in_data, float *data_row, const ConvParameter *conv_param, bool transpose) {
   const int pad_left = conv_param->pad_l_;
   const int pad_up = conv_param->pad_u_;
 
@@ -298,7 +159,7 @@ void im2row_hwc(const float *in_data, float *data_row, ConvParameter *conv_param
   }
 }
 
-void rolling_im2row_hwc(const float *in_data, float *data_row, ConvParameter *conv_param, int rows, int start) {
+void rolling_im2row_hwc(const float *in_data, float *data_row, const ConvParameter *conv_param, int rows, int start) {
   const int pad_left = conv_param->pad_l_;
   const int pad_up = conv_param->pad_u_;
 
@@ -348,7 +209,7 @@ void rolling_im2row_hwc(const float *in_data, float *data_row, ConvParameter *co
   }
 }
 
-void col2im_hwc(const float *data_col, float *data_im, ConvParameter *conv_param) {
+void col2im_hwc(const float *data_col, float *data_im, const ConvParameter *conv_param) {
   const int pad_left = conv_param->pad_l_;
   const int pad_up = conv_param->pad_u_;
 
@@ -397,7 +258,7 @@ void col2im_hwc(const float *data_col, float *data_im, ConvParameter *conv_param
   }
 }
 
-ptrdiff_t rolling_col2im_hwc(const float *data_col, float *data_im, ConvParameter *conv_param, int rows, int start) {
+void rolling_col2im_hwc(const float *data_col, float *data_im, const ConvParameter *conv_param, int rows, int start) {
   const int pad_left = conv_param->pad_l_;
   const int pad_up = conv_param->pad_u_;
 
@@ -419,7 +280,6 @@ ptrdiff_t rolling_col2im_hwc(const float *data_col, float *data_im, ConvParamete
   const int tot_channels = conv_param->input_channel_;
 
   int kernel_row, kernel_col;
-  float *data_im_ptr;
 
   for (int r = 0; r < rows; r++) {
     int output_col = (start + r) % output_w;
@@ -436,7 +296,7 @@ ptrdiff_t rolling_col2im_hwc(const float *data_col, float *data_im, ConvParamete
 
           if (is_a_ge_zero_and_a_lt_b(input_row, in_height) && is_a_ge_zero_and_a_lt_b(input_col, in_width)) {
             int offset = (input_row * in_width + input_col) * tot_channels;
-            data_im_ptr = &data_im[offset];
+            float *data_im_ptr = &data_im[offset];
             for (int i = 0; i < channels; i++) {
               data_im_ptr[i] += data_col[i];
             }
@@ -444,9 +304,6 @@ ptrdiff_t rolling_col2im_hwc(const float *data_col, float *data_im, ConvParamete
           data_col += channels;
         }
       }
-      // col_stride_offset += stride_w;
     }
-    // row_stride_offset += stride_h;
   }
-  return data_im_ptr + channels - data_im;
 }
