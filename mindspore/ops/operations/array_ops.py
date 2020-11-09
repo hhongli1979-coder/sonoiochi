@@ -4170,3 +4170,52 @@ class RepeatElements(PrimitiveWithInfer):
     def infer_dtype(self, x_dtype):
         validator.check_subclass("x_dtype", x_dtype, mstype.tensor, self.name)
         return x_dtype
+
+
+class SequenceMask(PrimitiveWithCheck):
+    """
+    Returns a mask tensor representing the first N positions of each cell.
+
+    If lengths has shape [d_1, d_2, ..., d_n], then the resulting tensor mask has type dtype and shape
+    [d_1, d_2, ..., d_n, maxlen], with mask[i_1, i_2, ..., i_n, j] = (j < lengths[i_1, i_2, ..., i_n])
+
+    Args:
+        max_output_size (int): The maximum number of bytes to allocate for the
+            output. Optional, defaults to 1MB.
+
+    Inputs:
+        lengths (Tensor): Tensor to calculate the mask for. Must be of type int32.
+
+        # note: here we have to use -1 or some other invalid value to represent
+        # the default behavior on tf, because our framework doesn't support optional
+        # inputs
+        maxlen (int): size of the last dimension of returned tensor, must be
+            positive. If -1 is provided as the value for maxlen, the maximum value in
+            lenghts will be used as maxlen.
+
+    Outputs:
+        One mask tensor of shape lengths.shape + (maxlen,).
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 3], [2, 0]])
+        >>> sequence_mask = P.SequenceMask()
+        >>> output = sequence_mask(x, -1)
+        [[[True, False, False],
+          [True, True, True]],
+         [[True, True, False],
+          [False, False, False]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, max_output_size=1048576):
+        self.init_prim_io_names(inputs=["lengths", "maxlen"], outputs=["mask"])
+
+        validator.check("max_output_size", max_output_size, "", 0, Rel.GT, self.name)
+        self.max_output_size = max_output_size
+
+    def check_shape(self, lengths_shape, maxlen_shape):
+        validator.check("maxlen_shape", len(maxlen_shape), "", 0, Rel.EQ, self.name)
+
+    def check_dtype(self, lengths_dtype, maxlen_dtype):
+        validator.check_subclass("lengths_dtype", lengths_dtype, mstype.tensor, self.name)
+        validator.check_subclass("maxlen", maxlen_dtype, mstype.number, self.name)

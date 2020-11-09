@@ -377,5 +377,20 @@ AbstractBasePtr InferImplDynamicShape(const AnalysisEnginePtr &, const Primitive
 
   return tensor->ToAbstract();
 }
+
+AbstractBasePtr InferImplSequenceMask(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                      const AbstractBasePtrList &args_spec_list) {
+  const std::string &op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 2);
+  AbstractTensorPtr lengths = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  AbstractScalarPtr maxlen = CheckArg<AbstractScalar>(op_name, args_spec_list, 1);
+
+  (void)CheckScalarType(maxlen, {kInt32}, "Input 0 (maxlen) for SequenceMask should be %s");
+  (void)CheckTensorDType(lengths, {kFloat16, kInt32}, "Input 1 (lengths) for SequenceMask should be %s");
+
+  TypePtr mask_type = kBool;
+  ShapeVector mask_shape = {Shape::SHP_ANY};
+  return std::make_shared<AbstractTensor>(mask_type, mask_shape);
+}
 }  // namespace abstract
 }  // namespace mindspore
