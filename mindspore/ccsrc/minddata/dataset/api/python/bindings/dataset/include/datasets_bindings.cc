@@ -72,103 +72,96 @@
 namespace mindspore {
 namespace dataset {
 
-PYBIND_REGISTER(DatasetNode, 1, ([](const py::module *m) {
-                  (void)py::class_<DatasetNode, std::shared_ptr<DatasetNode>>(*m, "Dataset")
-                    .def("SetNumWorkers",
-                         [](std::shared_ptr<DatasetNode> self, std::optional<int32_t> num_workers) {
-                           return num_workers ? self->SetNumWorkers(*num_workers) : self;
-                         })
-                    .def(
-                      "Batch",
-                      [](std::shared_ptr<DatasetNode> self, int32_t batch_size, bool drop_remainder) {
-                        auto batch = std::make_shared<BatchNode>(self, batch_size, drop_remainder);
-                        THROW_IF_ERROR(batch->ValidateParams());
-                        return batch;
-                      },
-                      py::arg("batch_size"), py::arg("drop_remainder") = false)
-                    .def(
-                      "Concat",
-                      [](std::shared_ptr<DatasetNode> self, py::list datasets) {
-                        auto concat = std::make_shared<ConcatNode>(std::move(toDatasetNode(self, datasets)));
-                        THROW_IF_ERROR(concat->ValidateParams());
-                        return concat;
-                      },
-                      py::arg("datasets"))
-                    .def(
-                      "Map",
-                      [](std::shared_ptr<DatasetNode> self, std::optional<py::list> operations,
-                         std::optional<py::list> input_columns, std::optional<py::list> output_columns) {
-                        std::vector<std::string> project_columns;
-                        auto map = std::make_shared<MapNode>(self, std::move(toTensorOperations(operations)),
-                                                             toStringVector(input_columns),
-                                                             toStringVector(output_columns), project_columns, nullptr);
-                        THROW_IF_ERROR(map->ValidateParams());
-                        return map;
-                      },
-                      py::arg("operations"), py::arg("input_columns"), py::arg("output_columns"))
-                    .def(
-                      "Project",
-                      [](std::shared_ptr<DatasetNode> self, py::list columns) {
-                        auto project = std::make_shared<ProjectNode>(self, toStringVector(columns));
-                        THROW_IF_ERROR(project->ValidateParams());
-                        return project;
-                      },
-                      py::arg("columns"))
-                    .def(
-                      "Rename",
-                      [](std::shared_ptr<DatasetNode> self, std::optional<py::list> input_columns,
-                         std::optional<py::list> output_columns) {
-                        auto rename = std::make_shared<RenameNode>(self, toStringVector(input_columns),
-                                                                   toStringVector(output_columns));
-                        THROW_IF_ERROR(rename->ValidateParams());
-                        return rename;
-                      },
-                      py::arg("input_columns"), py::arg("output_columns"))
-                    .def(
-                      "Repeat",
-                      [](std::shared_ptr<DatasetNode> self, std::optional<int32_t> count) {
-                        if (!count) {
-                          *count = -1;
-                        }
-                        auto repeat = std::make_shared<RepeatNode>(self, *count);
-                        THROW_IF_ERROR(repeat->ValidateParams());
-                        return repeat;
-                      },
-                      py::arg("count") = py::none())
-                    .def(
-                      "Shuffle",
-                      [](std::shared_ptr<DatasetNode> self, int32_t shuffle_size) {
-                        bool reset_every_epoch = true;
-                        auto shuffle = std::make_shared<ShuffleNode>(self, shuffle_size, reset_every_epoch);
-                        THROW_IF_ERROR(shuffle->ValidateParams());
-                        return shuffle;
-                      },
-                      py::arg("shuffle_size"))
-                    .def(
-                      "Skip",
-                      [](std::shared_ptr<DatasetNode> self, int32_t count) {
-                        auto skip = std::make_shared<SkipNode>(self, count);
-                        THROW_IF_ERROR(skip->ValidateParams());
-                        return skip;
-                      },
-                      py::arg("count"))
-                    .def(
-                      "Take",
-                      [](std::shared_ptr<DatasetNode> self, int32_t count) {
-                        auto take = std::make_shared<TakeNode>(self, count);
-                        THROW_IF_ERROR(take->ValidateParams());
-                        return take;
-                      },
-                      py::arg("count") = -1)
-                    .def(
-                      "Zip",
-                      [](std::shared_ptr<DatasetNode> self, py::list datasets) {
-                        auto zip = std::make_shared<ZipNode>(std::move(toDatasetNode(self, datasets)));
-                        THROW_IF_ERROR(zip->ValidateParams());
-                        return zip;
-                      },
-                      py::arg("datasets"));
-                }));
+PYBIND_REGISTER(
+  DatasetNode, 1, ([](const py::module *m) {
+    (void)py::class_<DatasetNode, std::shared_ptr<DatasetNode>>(*m, "Dataset")
+      .def("SetNumWorkers",
+           [](std::shared_ptr<DatasetNode> self, std::optional<int32_t> num_workers) {
+             return num_workers ? self->SetNumWorkers(*num_workers) : self;
+           })
+      .def(
+        "Concat",
+        [](std::shared_ptr<DatasetNode> self, py::list datasets) {
+          auto concat = std::make_shared<ConcatNode>(std::move(toDatasetNode(self, datasets)));
+          THROW_IF_ERROR(concat->ValidateParams());
+          return concat;
+        },
+        py::arg("datasets"))
+      .def(
+        "Map",
+        [](std::shared_ptr<DatasetNode> self, std::optional<py::list> operations, std::optional<py::list> input_columns,
+           std::optional<py::list> output_columns) {
+          std::vector<std::string> project_columns;
+          auto map =
+            std::make_shared<MapNode>(self, std::move(toTensorOperations(operations)), toStringVector(input_columns),
+                                      toStringVector(output_columns), project_columns, nullptr);
+          THROW_IF_ERROR(map->ValidateParams());
+          return map;
+        },
+        py::arg("operations"), py::arg("input_columns"), py::arg("output_columns"))
+      .def(
+        "Project",
+        [](std::shared_ptr<DatasetNode> self, py::list columns) {
+          auto project = std::make_shared<ProjectNode>(self, toStringVector(columns));
+          THROW_IF_ERROR(project->ValidateParams());
+          return project;
+        },
+        py::arg("columns"))
+      .def(
+        "Rename",
+        [](std::shared_ptr<DatasetNode> self, std::optional<py::list> input_columns,
+           std::optional<py::list> output_columns) {
+          auto rename =
+            std::make_shared<RenameNode>(self, toStringVector(input_columns), toStringVector(output_columns));
+          THROW_IF_ERROR(rename->ValidateParams());
+          return rename;
+        },
+        py::arg("input_columns"), py::arg("output_columns"))
+      .def(
+        "Repeat",
+        [](std::shared_ptr<DatasetNode> self, std::optional<int32_t> count) {
+          if (!count) {
+            *count = -1;
+          }
+          auto repeat = std::make_shared<RepeatNode>(self, *count);
+          THROW_IF_ERROR(repeat->ValidateParams());
+          return repeat;
+        },
+        py::arg("count") = py::none())
+      .def(
+        "Shuffle",
+        [](std::shared_ptr<DatasetNode> self, int32_t shuffle_size) {
+          bool reset_every_epoch = true;
+          auto shuffle = std::make_shared<ShuffleNode>(self, shuffle_size, reset_every_epoch);
+          THROW_IF_ERROR(shuffle->ValidateParams());
+          return shuffle;
+        },
+        py::arg("shuffle_size"))
+      .def(
+        "Skip",
+        [](std::shared_ptr<DatasetNode> self, int32_t count) {
+          auto skip = std::make_shared<SkipNode>(self, count);
+          THROW_IF_ERROR(skip->ValidateParams());
+          return skip;
+        },
+        py::arg("count"))
+      .def(
+        "Take",
+        [](std::shared_ptr<DatasetNode> self, int32_t count) {
+          auto take = std::make_shared<TakeNode>(self, count);
+          THROW_IF_ERROR(take->ValidateParams());
+          return take;
+        },
+        py::arg("count") = -1)
+      .def(
+        "Zip",
+        [](std::shared_ptr<DatasetNode> self, py::list datasets) {
+          auto zip = std::make_shared<ZipNode>(std::move(toDatasetNode(self, datasets)));
+          THROW_IF_ERROR(zip->ValidateParams());
+          return zip;
+        },
+        py::arg("datasets"));
+  }));
 
 // PYBIND FOR LEAF NODES
 // (In alphabetical order)
@@ -334,11 +327,11 @@ PYBIND_REGISTER(RandomNode, 2, ([](const py::module *m) {
 PYBIND_REGISTER(TextFileNode, 2, ([](const py::module *m) {
                   (void)py::class_<TextFileNode, DatasetNode, std::shared_ptr<TextFileNode>>(*m, "TextFileNode",
                                                                                              "to create a TextFileNode")
-                    .def(py::init([](py::list dataset_files, int32_t num_samples,
-                                     int32_t shuffle, int32_t num_shards, int32_t shard_id) {
-                      std::shared_ptr<TextFileNode> textfile_node = std::make_shared<TextFileNode>(
-                        toStringVector(dataset_files), num_samples, toShuffleMode(shuffle),
-                        num_shards, shard_id, nullptr);
+                    .def(py::init([](py::list dataset_files, int32_t num_samples, int32_t shuffle, int32_t num_shards,
+                                     int32_t shard_id) {
+                      std::shared_ptr<TextFileNode> textfile_node =
+                        std::make_shared<TextFileNode>(toStringVector(dataset_files), num_samples,
+                                                       toShuffleMode(shuffle), num_shards, shard_id, nullptr);
                       THROW_IF_ERROR(textfile_node->ValidateParams());
                       return textfile_node;
                     }));
@@ -386,8 +379,21 @@ PYBIND_REGISTER(VOCNode, 2, ([](const py::module *m) {
 PYBIND_REGISTER(BatchNode, 2, ([](const py::module *m) {
                   (void)py::class_<BatchNode, DatasetNode, std::shared_ptr<BatchNode>>(*m, "BatchNode",
                                                                                        "to create a BatchNode")
-                    .def(py::init([](std::shared_ptr<DatasetNode> self, int32_t batch_size, bool drop_remainder) {
-                      auto batch = std::make_shared<BatchNode>(self, batch_size, drop_remainder);
+                    .def(py::init([](std::shared_ptr<DatasetNode> self, int32_t batch_size, bool drop_remainder,
+                                     bool pad, py::list in_col_names, py::list out_col_names, py::list col_order,
+                                     py::object size_obj, py::object map_obj, py::dict pad_info) {
+                      std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> c_pad_info;
+                      std::vector<std::string> tmp_col_order = toStringVector(col_order);
+                      if (pad) {
+                        THROW_IF_ERROR(toPadInfo(pad_info, &c_pad_info));
+                      }
+                      py::function size_func =
+                        py::isinstance<py::function>(size_obj) ? size_obj.cast<py::function>() : py::function();
+                      py::function map_func =
+                        py::isinstance<py::function>(map_obj) ? map_obj.cast<py::function>() : py::function();
+                      auto batch =
+                        std::make_shared<BatchNode>(self, batch_size, drop_remainder, pad, toStringVector(in_col_names),
+                                                    toStringVector(out_col_names), size_func, map_func, c_pad_info);
                       THROW_IF_ERROR(batch->ValidateParams());
                       return batch;
                     }));

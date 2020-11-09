@@ -1718,28 +1718,28 @@ class BatchDataset(Dataset):
 
         BatchDataset._update_batch_size_for_syncwait(input_dataset, batch_size)
 
-        self.batch_size = batch_size
+        # replace non on input args
+        input_columns = _replace_none(input_columns, [])
+        output_columns = _replace_none(output_columns, [])
+        column_order = _replace_none(column_order, [])
+        # if batch_size is callable, set batch_size to 1 and batch_size_func to that callable function
+        self.batch_size = batch_size if not callable(batch_size) else 1
+        self.batch_size_func = None if not callable(batch_size) else batch_size
         self.drop_remainder = drop_remainder
         self.per_batch_map = per_batch_map
         self.input_columns = input_columns if not isinstance(input_columns, str) else [input_columns]
         self.output_columns = output_columns if not isinstance(output_columns, str) else [output_columns]
         self.column_order = column_order if not isinstance(column_order, str) else [column_order]
-        self.pad_info = pad_info
+        self.pad_info = _replace_none(pad_info, dict())
+
+        # TODO(zirui): figure out what this var is, likely noy needed
         self._input_indexs = input_dataset.input_indexs
 
     def parse(self, children=None):
-        return cde.BatchNode(children[0], self.batch_size, self.drop_remainder)
-
-    def get_args(self):
-        args = super().get_args()
-        args["batch_size"] = self.batch_size
-        args["drop_remainder"] = self.drop_remainder
-        args["per_batch_map"] = self.per_batch_map
-        args["input_columns"] = self.input_columns
-        args["output_columns"] = self.output_columns
-        args["column_order"] = self.column_order
-        args["pad_info"] = self.pad_info
-        return args
+        # TODO(zirui): whether value error should be raised, if children size is > 1? where should this be checked?
+        return cde.BatchNode(children[0], self.batch_size, self.drop_remainder, bool(self.pad_info),
+                             self.input_columns, self.output_columns,
+                             self.column_order, self.batch_size_func, self.per_batch_map, self.pad_info)
 
     def get_dataset_size(self):
         """
@@ -5637,7 +5637,7 @@ class TextFileDataset(SourceDataset):
                 shuffle_flag = 2
             elif self.shuffle == Shuffle.FILES:
                 shuffle_flag = 1
-        return cde.TextFileNode(self.dataset_files, self.num_samples, shuffle_flag, self.num_shards, 
+        return cde.TextFileNode(self.dataset_files, self.num_samples, shuffle_flag, self.num_shards,
                                 self.shard_id).SetNumWorkers(self.num_parallel_workers)
 
     @check_textfiledataset
