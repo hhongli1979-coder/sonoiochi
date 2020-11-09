@@ -198,14 +198,13 @@ Before running the command below, please check the checkpoint path used for eval
 | Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory, 755G              | NV SMX2 V100-32G                                 |
 | uploaded Date              | 06/09/2020 (month/day/year)                                 | 17/09/2020 (month/day/year)                      |
 | MindSpore Version          | 1.0.0                                                  | 0.7.0-beta                                       |
-| Dataset                    | CIFAR-10                                                    | CIFAR-10                                         |
 | Training Parameters        | epoch=30, steps=1562, batch_size = 32, lr=0.002             | epoch=30, steps=1562, batch_size = 32, lr=0.002  |
 | Optimizer                  | Momentum                                                    | Momentum                                         |
 | Loss Function              | Softmax Cross Entropy                                       | Softmax Cross Entropy                            |
 | outputs                    | probability                                                 | probability                                      |
 | Loss                       | 0.08                                                      | 0.01                                             |
-| Speed                      | 7.3 ms/step                                                  | 16.8 ms/step                                     |
-| Total time                 | 6 mins                                                     | 14 mins                                          |
+| Speed                      | 1p: 4983fps(CIFAR-10), 10125fps(ImageNet); 8P: 17768fps(ImageNet)        | 1p: 1706fps(CIFAR-10)                                     |
+| Accuracy                 | 88.24%(CIFAR-10), 57%(ImageNet)                                  | 88.10%(CIFAR-10), 57%(ImageNet)                                        |
 | Checkpoint for Fine tuning | 445M (.ckpt file)                                           | 445M (.ckpt file)                                |
 | Scripts                    | https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/alexnet | https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/alexnet |
 
