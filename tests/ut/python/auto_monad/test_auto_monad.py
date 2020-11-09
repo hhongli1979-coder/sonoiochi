@@ -22,6 +22,8 @@ from mindspore.nn import Cell
 from mindspore import context, Tensor
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
+import mindspore.nn.probability.distribution as msd
+from mindspore import dtype
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
@@ -504,3 +506,152 @@ def test_assign_while():
     net = Assign_While()
     out = net(input_x, input_y)
     assert out == expect
+
+
+class For(Cell):
+    def __init__(self):
+        super().__init__()
+
+    def construct(self, x, y):
+        y = x + y
+        for i in range(20):
+            y = y + 1
+        return y
+
+
+def test_for():
+    input_x = Tensor(2, dtype=ms.int32)
+    input_y = Tensor(4, dtype=ms.int32)
+    expect = Tensor(26, dtype=ms.int32)
+    net = For()
+    out = net(input_x, input_y)
+    assert out == expect
+
+
+class Print_For(Cell):
+    def __init__(self):
+        super().__init__()
+        self.print = op.Print()
+
+    def construct(self, x, y):
+        y = x + y
+        self.print("input_x before:", x, "input_y before:", y)
+        for i in range(1):
+            y = y + 1
+            self.print("input_x after:", x, "input_y after:", y)
+        return y
+
+
+def test_print_for():
+    def auto_monad_print_for():
+        input_x = Tensor(2, dtype=ms.int32)
+        input_y = Tensor(4, dtype=ms.int32)
+        expect = Tensor(7, dtype=ms.int32)
+        net = Print_For()
+        out = net(input_x, input_y)
+        assert out == expect
+
+    cap = Capture()
+    cap.start()
+    auto_monad_print_for()
+    output = cap.stop()
+    pattern_expect = {r'input_x before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=2)',
+                      r'input_y before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=6)',
+                      r'input_x after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=2)',
+                      r'input_y after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=7)'}
+    check_output(output, pattern_expect)
+
+
+class Print_Assign_For(Cell):
+    def __init__(self):
+        super().__init__()
+        self.print = op.Print()
+        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+    def construct(self, x, y):
+        y = x + y
+        self.print("input_x before:", x, "input_y before:", y, "para before:", self.para)
+        for i in range(1):
+            y = y + 1
+            self.para = x + y
+            self.print("input_x after:", x, "input_y after:", y, "para after:", self.para)
+        return y
+
+
+def test_print_assign_for():
+    def auto_monad_print_assign_for():
+        input_x = Tensor(2, dtype=ms.int32)
+        input_y = Tensor(4, dtype=ms.int32)
+        expect = Tensor(7, dtype=ms.int32)
+        net = Print_Assign_For()
+        out = net(input_x, input_y)
+        assert out == expect
+
+    cap = Capture()
+    cap.start()
+    auto_monad_print_assign_for()
+    output = cap.stop()
+    pattern_expect = {r'input_x before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=2)',
+                      r'input_y before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=6)',
+                      r'para before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=1)',
+                      r'input_x after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=2)',
+                      r'input_y after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=7)',
+                      r'para after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=9)'}
+    check_output(output, pattern_expect)
+
+
+class Assign_For(Cell):
+    def __init__(self):
+        super().__init__()
+        self.assign = op.Assign()
+        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+    def construct(self, x, y):
+        y = y + 4
+        for i in range(5):
+            x = x + y
+            self.para = x
+        return self.para
+
+
+def test_assign_for():
+    input_x = Tensor(2, dtype=ms.int32)
+    input_y = Tensor(3, dtype=ms.int32)
+    expect = Tensor(37, dtype=ms.int32)
+    net = Assign_For()
+    out = net(input_x, input_y)
+    assert out == expect
+
+
+# https://gitee.com/mindspore/mindspore/issues/I24GPL?from=project-issue
+class Sampling(Cell):
+    """
+    Test class: sample of Normal distribution.
+    """
+    def __init__(self, shape, seed=0):
+        super(Sampling, self).__init__()
+        self.n1 = msd.Normal(0, 1, seed=seed, dtype=dtype.float32)
+        self.shape = shape
+
+    def construct(self, mean=None, sd=None):
+        s1 =  self.n1.sample(self.shape, mean, sd)
+        s2 =  self.n1.sample(self.shape, mean, sd)
+        s3 =  self.n1.sample(self.shape, mean, sd)
+        return s1, s2, s3
+
+
+def test_sample_graph():
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    shape = (2, 3)
+    seed = 0
+    samp = Sampling(shape, seed=seed)
+    sample1,sample2,sample3 = samp()
+    '''
+    Multiple calls of the same function will be optimized as one call during complication.
+    However, the function has random values calculated, and the results should be different.
+    '''
+    print("first sample is :", sample1)
+    print("second sample is:", sample2)
+    print("third sample is:", sample3)
+    assert ((sample1 != sample2).all() and (sample1 != sample3).all() and (sample2 != sample3).all()), \
+        "The results should be different!"
