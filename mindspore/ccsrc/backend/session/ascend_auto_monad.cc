@@ -127,6 +127,7 @@ class AscendAutoMonadContext : public BaseContext {
   // Label id start from 1, and increased by 1 for each new id.
   uint32_t NewLabel() { return label_id_++; }
 
+  // Current label id, also the number of label ids we currently used.
   uint32_t CurrentLabel() const { return label_id_; }
 
  private:
@@ -179,21 +180,24 @@ class AscendAutoMonadConverter {
  private:
   // Handle call and switch node, return true if call/switch found.
   bool HandleCallSwitch() {
-    // We assume that call and switch are always tail calls.
-    auto cnode = dyn_cast<CNode>(kernel_graph_->output());
-    if (cnode == nullptr) {
-      return false;
-    }
-    if (cnode->size() < 1) {
-      MS_LOG(EXCEPTION) << "Invalid CNode: " << cnode->DebugString() << std::endl;
-    }
-    if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimCall)) {
-      HandleCall(cnode);
-      return true;
-    }
-    if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitch)) {
-      HandleSwitch(cnode);
-      return true;
+    auto nodes = TopoSort(kernel_graph_->output());
+    for (auto &node : nodes) {
+      MS_EXCEPTION_IF_NULL(node);
+      auto cnode = node->cast<CNodePtr>();
+      if (cnode == nullptr) {
+        continue;
+      }
+      if (cnode->size() < 1) {
+        MS_LOG(EXCEPTION) << "Invalid CNode: " << cnode->DebugString() << std::endl;
+      }
+      if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimCall)) {
+        HandleCall(cnode);
+        return true;
+      }
+      if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitch)) {
+        HandleSwitch(cnode);
+        return true;
+      }
     }
     return false;
   }
@@ -224,9 +228,9 @@ class AscendAutoMonadConverter {
     // Set child graph attribute, so that process such as 'select kernel' can handle sub graphs.
     SetChildGrapAttr(goto_node, {graph});
 
-    // Setup output parameter for the return value.
+    // Replace call node with the output parameter.
     auto output_para = MakeOutputParameter(cnode->abstract());
-    kernel_graph_->set_output(output_para);
+    kernel_graph_->ReplaceNode(NOT_NULL(cnode), NOT_NULL(output_para));
 
     // Handle sub-graph recursively.
     HandleSubGraph(graph, output_para);
@@ -271,9 +275,9 @@ class AscendAutoMonadConverter {
     uint32_t return_label = context_.NewLabel();
     LabelSet(return_label);
 
-    // Setup output parameter for the return value.
+    // Replace switch node with the output parameter.
     auto output_para = MakeOutputParameter(cnode->abstract());
-    kernel_graph_->set_output(output_para);
+    kernel_graph_->ReplaceNode(NOT_NULL(cnode), NOT_NULL(output_para));
 
     // Handle sub-graphs recursively.
     for (auto &graph : graphes) {
@@ -326,6 +330,10 @@ class AscendAutoMonadConverter {
     }
     for (size_t i = 0; i < args.size(); ++i) {
       auto &target = paras.at(i);
+      if (HasAbstractMonad(target)) {
+        // Skip monad arguments.
+        continue;
+      }
       auto &value = args.at(i);
       Assign(target, value);
     }
