@@ -66,6 +66,14 @@ def _alter_node(node):
     return node
 
 
+def parse_tree(dataset):
+    ir_children = [parse_tree(d) for d in dataset.children]
+
+    ir_node = dataset.parse(ir_children)
+
+    return ir_node
+
+
 class Iterator:
     """
     General Iterator over a dataset.
@@ -75,24 +83,23 @@ class Iterator:
     """
 
     def __init__(self, dataset, num_epochs=-1, output_numpy=False):
-        if dataset.cpp_dataset is None:
-            raise ValueError("The dataset is not created properly")
-
         # todo: find a way for cop
         # create a copy of tree and work on it.
-        # self.dataset = copy.deepcopy(dataset)
+        self.dataset = copy.deepcopy(dataset)
         self.ori_dataset = dataset
+
+        ir_tree = parse_tree(self.dataset)
 
         self._runtime_context = cde.PythonRuntimeContext()
         self._runtime_context.Init()
         consumer = cde.PythonIteratorConsumer(num_epochs)
-        consumer.Init(dataset.cpp_dataset)
+        consumer.Init(ir_tree)
         self._runtime_context.AssignConsumer(consumer)
         self._iterator = self._runtime_context.GetConsumer()
 
         self._transform_tensor = lambda t: t.as_array()
         if not output_numpy:
-            self._transform_tensor = lambda t: Tensor(t)
+            self._transform_tensor = lambda t: Tensor(t.as_array())
         self._index = 0
 
         # todo remove next when ContextManager is done

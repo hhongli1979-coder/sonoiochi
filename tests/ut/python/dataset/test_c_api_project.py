@@ -16,7 +16,7 @@ import numpy as np
 
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
-import mindspore.dataset.transforms.vision.py_transforms as F
+import mindspore.dataset.vision.py_transforms as F
 from mindspore.common import dtype as mstype
 import numpy as np
 
@@ -35,7 +35,7 @@ def load_ImageFolder(path):
 
     # data1 = data1.map(input_columns=["image"], operations=transforms1())
 
-    for d in data1:
+    for d in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
         images.append(d[0])
         labels.append(d[1])
     return data1, images, labels
@@ -52,22 +52,22 @@ def test_case_project_single_column():
     data, images, labels = load_ImageFolder(DATA_DIR)
 
     i = 0
-    for d in data:
+    for d in data.create_tuple_iterator(num_epochs=1, output_numpy=True):
         np.testing.assert_array_equal(d[0], images[i])
         np.testing.assert_array_equal(d[1], labels[i])
-        i+=1
+        i += 1
 
     data1 = data.project(columns=column1)
     i = 0
-    for d in data1:
+    for d in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
         np.testing.assert_array_equal(d[0], labels[i])
-        i+=1
+        i += 1
 
     data2 = data.project(columns=column2)
     i = 0
-    for d in data2:
+    for d in data2.create_tuple_iterator(num_epochs=1, output_numpy=True):
         np.testing.assert_array_equal(d[0], images[i])
-        i+=1
+        i += 1
 
 def test_case_project_multiple_columns_in_order():
     columns = ["image", "label"]
@@ -76,10 +76,10 @@ def test_case_project_multiple_columns_in_order():
     data1 = data1.project(columns=columns)
 
     i = 0
-    for d in data1:
+    for d in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
         np.testing.assert_array_equal(d[0], images[i])
         np.testing.assert_array_equal(d[1], labels[i])
-        i+=1
+        i += 1
 
 def test_case_project_multiple_columns_out_of_order():
     columns = ["label", "image"]
@@ -88,10 +88,10 @@ def test_case_project_multiple_columns_out_of_order():
     data1 = data1.project(columns=columns)
 
     i = 0
-    for d in data1:
+    for d in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
         np.testing.assert_array_equal(d[1], images[i])
         np.testing.assert_array_equal(d[0], labels[i])
-        i+=1
+        i += 1
 
 def test_case_project_map():
     columns = ["label", "image"]
@@ -102,12 +102,12 @@ def test_case_project_map():
     data1 = data1.map(operations=type_cast_op, input_columns=["image"])
 
     i = 0
-    for d in data1:
+    for d in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
         np.testing.assert_array_equal(d[1], images[i])
         np.testing.assert_array_equal(d[0], labels[i])
-        assert(d[0].dtype == "int32")
-        assert(d[1].dtype == "int64")
-        i+=1
+        assert (d[0].dtype == "int32")
+        assert (d[1].dtype == "int64")
+        i += 1
 
 def test_case_map_project():
     columns = ["label", "image"]
@@ -118,12 +118,12 @@ def test_case_map_project():
     data1 = data1.project(columns=columns)
 
     i = 0
-    for d in data1:
+    for d in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
         np.testing.assert_array_equal(d[1], images[i])
         np.testing.assert_array_equal(d[0], labels[i])
-        assert(d[0].dtype == "int32")
-        assert(d[1].dtype == "int64")
-        i+=1
+        assert (d[0].dtype == "int32")
+        assert (d[1].dtype == "int64")
+        i += 1
 
 def test_case_project_between_maps():
     columns = ["label", "image"]
@@ -143,12 +143,12 @@ def test_case_project_between_maps():
     data1 = data1.map(operations=type_cast_op, input_columns=["image"])
 
     i = 0
-    for d in data1:
+    for d in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
         np.testing.assert_array_equal(d[1], images[i])
         np.testing.assert_array_equal(d[0], labels[i])
-        assert(d[0].dtype == "int32")
-        assert(d[1].dtype == "int64")
-        i+=1
+        assert (d[0].dtype == "int32")
+        assert (d[1].dtype == "int64")
+        i += 1
 
 def test_case_project_repeat():
     columns = ["label", "image"]
@@ -160,14 +160,14 @@ def test_case_project_repeat():
     data1 = data1.repeat(repeat_count)
 
     i = 0
-    for d in data1:
-        if(i>=size):
-            np.testing.assert_array_equal(d[1], images[i-size])
-            np.testing.assert_array_equal(d[0], labels[i-size])
+    for d in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
+        if (i >= size):
+            np.testing.assert_array_equal(d[1], images[i - size])
+            np.testing.assert_array_equal(d[0], labels[i - size])
         else:
             np.testing.assert_array_equal(d[1], images[i])
-            np.testing.assert_array_equal(d[0], labels[i])  
-        i+=1
+            np.testing.assert_array_equal(d[0], labels[i])
+        i += 1
 
     assert(i == size*repeat_count)
 
@@ -179,16 +179,16 @@ def test_case_repeat_project():
     repeat_count = 2
     data1 = data1.repeat(repeat_count)
     data1 = data1.project(columns=columns)
-    
+
     i = 0
-    for d in data1:
-        if(i>=size):
-            np.testing.assert_array_equal(d[1], images[i-size])
-            np.testing.assert_array_equal(d[0], labels[i-size])
+    for d in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
+        if (i >= size):
+            np.testing.assert_array_equal(d[1], images[i - size])
+            np.testing.assert_array_equal(d[0], labels[i - size])
         else:
             np.testing.assert_array_equal(d[1], images[i])
-            np.testing.assert_array_equal(d[0], labels[i])  
-        i+=1
+            np.testing.assert_array_equal(d[0], labels[i])
+        i += 1
 
     assert(i == size*repeat_count)
 
@@ -204,12 +204,12 @@ def test_case_map_project_map_project():
     data1 = data1.project(columns=columns2)
 
     i = 0
-    for d in data1:
+    for d in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
         np.testing.assert_array_equal(d[0], images[i])
         np.testing.assert_array_equal(d[1], labels[i])
-        assert(d[0].dtype == "int64")
-        assert(d[1].dtype == "int64")
-        i+=1
+        assert (d[0].dtype == "int64")
+        assert (d[1].dtype == "int64")
+        i += 1
 
 # SKIP test_column_order because of missing GeneratorDataset()
 def skip_test_column_order():
