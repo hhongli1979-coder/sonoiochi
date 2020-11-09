@@ -35,6 +35,10 @@ class Cifar10Node : public MappableSourceNode {
   /// \brief Destructor
   ~Cifar10Node() = default;
 
+  /// \brief Node name getter
+  /// \return Name of the current node
+  std::string Name() const override { return kCifar10Node; }
+
   /// \brief a base class override function to create the required runtime dataset op objects for this class
   /// \return The list of shared pointers to the newly created DatasetOps
   std::vector<std::shared_ptr<DatasetOp>> Build() override;

@@ -105,15 +105,23 @@ Status NodePass::Run(std::shared_ptr<DatasetNode> root_ir, bool *modified) {
 
 // Helper function to perform DFS visit
 Status NodePass::DFSNodeVisit(std::shared_ptr<DatasetNode> node_ir, bool *modified) {
-  RETURN_IF_NOT_OK(node_ir->Accept(this, modified));
+  bool m = false;
+
+  RETURN_IF_NOT_OK(node_ir->Accept(this, &m));
+  *modified |= m;
   for (const auto &c : node_ir->Children()) {
-    RETURN_IF_NOT_OK(this->DFSNodeVisit(c, modified));
+    RETURN_IF_NOT_OK(this->DFSNodeVisit(c, &m));
+    *modified |= m;
   }
-  return node_ir->AcceptAfter(this, modified);
+  RETURN_IF_NOT_OK(node_ir->AcceptAfter(this, &m));
+  *modified |= m;
+  return Status::OK();
 }
 
 // Helper function to perform BFS visit
 Status NodePass::BFSNodeVisit(std::shared_ptr<DatasetNode> node_ir, bool *modified) {
+  bool m = false;
+
   // Initialize bfs queue with root
   std::queue<std::shared_ptr<DatasetNode>> bfsQueue;
   bfsQueue.push(node_ir);
@@ -125,7 +133,8 @@ Status NodePass::BFSNodeVisit(std::shared_ptr<DatasetNode> node_ir, bool *modifi
     bfsQueue.pop();
 
     // Run node pass
-    RETURN_IF_NOT_OK(curNode->Accept(this, modified));
+    RETURN_IF_NOT_OK(curNode->Accept(this, &m));
+    *modified |= m;
 
     // Push children into bfs queue
     for (const auto &c : curNode->Children()) {

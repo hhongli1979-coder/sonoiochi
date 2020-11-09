@@ -42,6 +42,43 @@ class NodePass;
     }                             \
   } while (false)
 
+// Names for non-leaf IR node
+constexpr char kBatchNode[] = "BatchNode";
+constexpr char kBucketBatchByLengthNode[] = "BucketBatchByLengthNode";
+constexpr char kBuildSentencePieceVocabNode[] = "BuildSentencePieceVocabNode";
+constexpr char kBuildVocabNode[] = "BuildVocabNode";
+constexpr char kConcatNode[] = "ConcatNode";
+constexpr char kDatasetNode[] = "DatasetNode";
+constexpr char kFilterNode[] = "FilterNode";
+constexpr char kMapNode[] = "MapNode";
+constexpr char kProjectNode[] = "ProjectNode";
+constexpr char kRenameNode[] = "RenameNode";
+constexpr char kRepeatNode[] = "RepeatNode";
+constexpr char kShuffleNode[] = "ShuffleNode";
+constexpr char kSkipNode[] = "SkipNode";
+constexpr char kSyncWaitNode[] = "SyncWaitNode";
+constexpr char kTakeNode[] = "TakeNode";
+constexpr char kTransferNode[] = "TransferNode";
+constexpr char kZipNode[] = "ZipNode";
+
+// Names for leaf IR node
+constexpr char kAlbumNode[] = "AlbumDataset";
+constexpr char kCelebANode[] = "CelebADataset";
+constexpr char kCifar100Node[] = "Cifar100Dataset";
+constexpr char kCifar10Node[] = "Cifar10Dataset";
+constexpr char kCLUENode[] = "CLUEDataset";
+constexpr char kCocoNode[] = "CocoDataset";
+constexpr char kCSVNode[] = "CSVDataset";
+constexpr char kGeneratorNode[] = "GeneratorDataset";
+constexpr char kImageFolderNode[] = "ImageFolderDataset";
+constexpr char kManifestNode[] = "ManifestDataset";
+constexpr char kMindDataNode[] = "MindDataDataset";
+constexpr char kMnistNode[] = "MnistDataset";
+constexpr char kRandomNode[] = "RandomDataset";
+constexpr char kTextFileNode[] = "TextFileDataset";
+constexpr char kTFRecordNode[] = "TFRecordDataset";
+constexpr char kVOCNode[] = "VOCDataset";
+
 Status AddShuffleOp(int64_t num_files, int64_t num_devices, int64_t num_rows, int64_t total_rows,
                     int32_t connector_que_size, int32_t rows_per_buffer, std::shared_ptr<DatasetOp> *shuffle_op);
 
@@ -86,6 +123,10 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
 
   /// \brief Destructor
   ~DatasetNode() = default;
+
+  /// \brief Node name getter
+  /// \return Name of the current node
+  virtual std::string Name() const = 0;
 
   /// \brief Pure virtual function to convert a DatasetNode class into a runtime dataset object
   /// \return The list of shared pointers to the newly created DatasetOps
@@ -164,6 +205,10 @@ class SourceNode : public DatasetNode {
   /// \brief Destructor
   ~SourceNode() = default;
 
+  /// \brief Node name getter
+  /// \return Name of the current node
+  virtual std::string Name() const = 0;
+
   /// \brief Base-class override for accepting NodePass visitor
   /// \param[in] p The node to visit
   /// \param[out] modified Indicator if the node was modified
@@ -197,6 +242,10 @@ class MappableSourceNode : public SourceNode {
 
   /// \brief Destructor
   ~MappableSourceNode() = default;
+
+  /// \brief Node name getter
+  /// \return Name of the current node
+  virtual std::string Name() const = 0;
 };
 
 class NonMappableSourceNode : public SourceNode {
@@ -212,6 +261,10 @@ class NonMappableSourceNode : public SourceNode {
 
   /// \brief Destructor
   ~NonMappableSourceNode() = default;
+
+  /// \brief Node name getter
+  /// \return Name of the current node
+  virtual std::string Name() const = 0;
 };
 
 class NonLeafNode : public DatasetNode {
@@ -221,6 +274,10 @@ class NonLeafNode : public DatasetNode {
 
   /// \brief Destructor
   ~NonLeafNode() = default;
+
+  /// \brief Node name getter
+  /// \return Name of the current node
+  virtual std::string Name() const = 0;
 };
 
 class SinkNode : public DatasetNode {
@@ -230,6 +287,10 @@ class SinkNode : public DatasetNode {
 
   /// \brief Destructor
   ~SinkNode() = default;
+
+  /// \brief Node name getter
+  /// \return Name of the current node
+  virtual std::string Name() const = 0;
 };
 }  // namespace dataset
 }  // namespace mindspore

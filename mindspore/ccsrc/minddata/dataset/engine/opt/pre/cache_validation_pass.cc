@@ -15,7 +15,11 @@
  */
 
 #include <memory>
+#include "minddata/dataset/engine/ir/datasetops/concat_node.h"
+#include "minddata/dataset/engine/ir/datasetops/filter_node.h"
 #include "minddata/dataset/engine/ir/datasetops/map_node.h"
+#include "minddata/dataset/engine/ir/datasetops/repeat_node.h"
+#include "minddata/dataset/engine/ir/datasetops/zip_node.h"
 #include "minddata/dataset/include/transforms.h"
 #include "minddata/dataset/engine/opt/pre/cache_validation_pass.h"
 
@@ -27,15 +31,16 @@ CacheValidationPass::CacheValidationPass() : is_cached_(false), is_mappable_(fal
 
 // Returns an error if ZipOp exists under a cache
 Status CacheValidationPass::Visit(std::shared_ptr<ZipNode> node, bool *modified) {
+  MS_LOG(DEBUG) << "CacheValidationPass::Visit(<ZipNode>): visiting " << node->Name() << ".";
   if (is_cached_) {
     RETURN_STATUS_UNEXPECTED("ZipNode is not supported as a descendant operator under a cache.");
   }
-
   return Status::OK();
 }
 
 // Returns an error if MapNode with non-deterministic tensor operations exists under a cache
 Status CacheValidationPass::Visit(std::shared_ptr<MapNode> node, bool *modified) {
+  MS_LOG(DEBUG) << "CacheValidationPass::Visit(<MapNode>): visiting " << node->Name() << ".";
   if (node->IsCached()) {
     // If Map is created to be cached, set the flag indicating we found an operation with a cache.
     is_cached_ = true;
@@ -52,6 +57,7 @@ Status CacheValidationPass::Visit(std::shared_ptr<MapNode> node, bool *modified)
 
 // Returns an error if ConcatOp exists under a cache
 Status CacheValidationPass::Visit(std::shared_ptr<ConcatNode> node, bool *modified) {
+  MS_LOG(DEBUG) << "CacheValidationPass::Visit(<ConcatNode>): visiting " << node->Name() << ".";
   if (is_cached_) {
     RETURN_STATUS_UNEXPECTED("ConcatNode is not supported as a descendant operator under a cache.");
   }
@@ -60,6 +66,7 @@ Status CacheValidationPass::Visit(std::shared_ptr<ConcatNode> node, bool *modifi
 
 // Returns an error if FilterNode exists under a cache
 Status CacheValidationPass::Visit(std::shared_ptr<FilterNode> node, bool *modified) {
+  MS_LOG(DEBUG) << "CacheValidationPass::Visit(<FilterNode>): visiting " << node->Name() << ".";
   if (is_cached_) {
     RETURN_STATUS_UNEXPECTED("FilterNode is not supported as a descendant operator under a cache.");
   }
@@ -68,6 +75,7 @@ Status CacheValidationPass::Visit(std::shared_ptr<FilterNode> node, bool *modifi
 
 // Identifies this node is cached and/or is a mappable dataset
 Status CacheValidationPass::Visit(std::shared_ptr<SourceNode> node, bool *modified) {
+  MS_LOG(DEBUG) << "CacheValidationPass::Visit(<SourceNode>): visiting " << node->Name() << ".";
   // Check if this is an operation in which a cache is specified
   if (node->IsCached()) {
     is_cached_ = true;
@@ -81,6 +89,7 @@ Status CacheValidationPass::Visit(std::shared_ptr<SourceNode> node, bool *modifi
 
 // Flag an error if we have a cache over another cache
 Status CacheValidationPass::Visit(std::shared_ptr<DatasetNode> node, bool *modified) {
+  MS_LOG(DEBUG) << "CacheValidationPass::Visit(<DatasetNode>): visiting " << node->Name() << ".";
   if (is_cached_ && node->IsCached()) {
     RETURN_STATUS_UNEXPECTED("Operation with cache under another cache is not supported.");
   }
@@ -90,6 +99,7 @@ Status CacheValidationPass::Visit(std::shared_ptr<DatasetNode> node, bool *modif
 // Returns an error if MappableSource <- Repeat <- Node with a cache
 // Because there is no operator in the cache hit stream to consume EoEs, caching above repeat causes problem.
 Status CacheValidationPass::VisitAfter(std::shared_ptr<RepeatNode> node, bool *modified) {
+  MS_LOG(DEBUG) << "CacheValidationPass::VisitAfter(<RepeatNode>): visiting " << node->Name() << ".";
   if (is_cached_ && is_mappable_) {
     RETURN_STATUS_UNEXPECTED("Repeat is not supported over a mappable dataset but under a cache.");
   }
@@ -98,6 +108,7 @@ Status CacheValidationPass::VisitAfter(std::shared_ptr<RepeatNode> node, bool *m
 
 // Reset the flag when all descendants are visited
 Status CacheValidationPass::VisitAfter(std::shared_ptr<DatasetNode> node, bool *modified) {
+  MS_LOG(DEBUG) << "CacheValidationPass::VisitAfter(<DatasetNode>): visiting " << node->Name() << ".";
   is_cached_ = false;
   return Status::OK();
 }

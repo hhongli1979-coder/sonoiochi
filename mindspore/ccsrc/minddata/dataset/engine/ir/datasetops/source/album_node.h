@@ -36,6 +36,10 @@ class AlbumNode : public MappableSourceNode {
   /// \brief Destructor
   ~AlbumNode() = default;
 
+  /// \brief Node name getter
+  /// \return Name of the current node
+  std::string Name() const override { return kAlbumNode; }
+
   /// \brief a base class override function to create a runtime dataset op object from this class
   /// \return shared pointer to the newly created DatasetOp
   std::vector<std::shared_ptr<DatasetOp>> Build() override;

@@ -34,6 +34,10 @@ class ShuffleNode : public DatasetNode {
 
   ~ShuffleNode() = default;
 
+  /// \brief Node name getter
+  /// \return Name of the current node
+  std::string Name() const override { return kShuffleNode; }
+
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   Status ValidateParams() override;

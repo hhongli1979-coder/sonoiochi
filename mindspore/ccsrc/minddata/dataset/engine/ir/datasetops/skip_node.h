@@ -34,6 +34,10 @@ class SkipNode : public DatasetNode {
   /// \brief Destructor
   ~SkipNode() = default;
 
+  /// \brief Node name getter
+  /// \return Name of the current node
+  std::string Name() const override { return kSkipNode; }
+
   /// \brief a base class override function to create the required runtime dataset op objects for this class
   /// \return The list of shared pointers to the newly created DatasetOps
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
