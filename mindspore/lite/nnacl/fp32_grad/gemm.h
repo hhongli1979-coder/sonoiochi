@@ -21,8 +21,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-void gemm(int transpose_a, int transpose_b, int M, int N, int K, float alpha, float *mat_a, int lda, float *mat_b,
-          int ldb, float beta, float *mat_c, int ldc);
+
 void gemm_matmul(int ta, int tb, int M, int N, int K, float alpha, const float *mat_a, int lda, const float *mat_b,
                  int ldb, float beta, float *mat_c, int ldc, float *workspace);
 int mat_size(int row, int col, int round);

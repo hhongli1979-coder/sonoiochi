@@ -23,15 +23,12 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-void im2col_hwc(const float *in_data, float *data_col, ConvParameter *conv_param);
-void im2row_hwc(const float *in_data, float *data_row, ConvParameter *conv_param, bool transpose);
-void col2im_hwc(const float *data_col, float *data_im, ConvParameter *conv_param);
-void RollingIm2ColPackUnitFp32(const float *input_data, ConvParameter *conv_param, float *packed_input,
+
+void RollingIm2ColPackUnitFp32(const float *input_data, const ConvParameter *conv_param, float *packed_input,
                                int real_cal_num, int block_index);
-void rolling_im2col_hwc(const float *in_data, float *data_col, ConvParameter *conv_param, int height, int width,
-                        int rows, int start);
-void rolling_im2row_hwc(const float *in_data, float *data_row, ConvParameter *conv_param, int rows, int start);
-ptrdiff_t rolling_col2im_hwc(const float *data_col, float *data_im, ConvParameter *conv_param, int rows, int row);
+void rolling_im2col_hwc(const float *in_data, float *data_col, const ConvParameter *conv_param, int rows, int start);
+void rolling_im2row_hwc(const float *in_data, float *data_row, const ConvParameter *conv_param, int rows, int start);
+void rolling_col2im_hwc(const float *data_col, float *data_im, const ConvParameter *conv_param, int rows, int start);
 #ifdef __cplusplus
 }
 #endif

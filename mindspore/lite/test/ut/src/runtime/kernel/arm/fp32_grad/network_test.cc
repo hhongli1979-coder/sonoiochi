@@ -556,24 +556,25 @@ TEST_F(NetworkTest, lenetnet) {
                                         mindspore::schema::PrimitiveType_DepthwiseConv2D};
   auto regb1 = reg->GetCreator(desc1);
   auto regb2 = reg->GetCreator(desc2);
-  ASSERT_EQ(regb1 == mindspore::kernel::CpuConvTrainFp32KernelCreator, false);
+  EXPECT_EQ(regb1 == mindspore::kernel::CpuConvTrainFp32KernelCreator, false);
 
   auto session = session::TrainSession::CreateSession(context);
-  ASSERT_NE(session, nullptr);
+  EXPECT_NE(session, nullptr);
   auto ret = session->CompileTrainGraph(model);
-  ASSERT_EQ(lite::RET_OK, ret);
+  EXPECT_EQ(lite::RET_OK, ret);
 
   auto rega1 = reg->GetCreator(desc1);
   auto rega2 = reg->GetCreator(desc2);
-  ASSERT_EQ(regb1, rega1);
-  ASSERT_EQ(regb2, rega2);
-  ASSERT_EQ(rega1 == mindspore::kernel::CpuConvTrainFp32KernelCreator, false);
+  EXPECT_EQ(regb1, rega1);
+  EXPECT_EQ(regb2, rega2);
+  EXPECT_EQ(rega1 == mindspore::kernel::CpuConvTrainFp32KernelCreator, false);
   // end of check registration
 
   session->Eval();
   std::string in = "./test_data/nets/x_lenet.bin";
   std::string out = "./test_data/nets/y_lenet.bin";
   auto res = runNet(session, in, out, "24");
+  delete model;
   delete session;
   delete context;
   ASSERT_EQ(res, 0);
@@ -597,7 +598,7 @@ TEST_F(NetworkTest, retina_net) {
   auto session = session::LiteSession::CreateSession(context);
   ASSERT_NE(session, nullptr);
   auto ret = session->CompileGraph(model);
-  ASSERT_EQ(lite::RET_OK, ret);
+  EXPECT_EQ(lite::RET_OK, ret);
   // session->Eval();
 
   std::string in = "./test_data/nets/test1.hwc_normalized_f32";
@@ -624,10 +625,12 @@ TEST_F(NetworkTest, retina_net) {
     final_res |= res;
   }
 
-  ASSERT_EQ(final_res, 0);
+  EXPECT_EQ(final_res, 0);
 
+  delete model;
   delete session;
   delete context;
+
 }
 
 TEST_F(NetworkTest, mobileface_net) {

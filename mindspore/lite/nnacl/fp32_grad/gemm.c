@@ -63,7 +63,7 @@ static void RowMajor2Row4MajorStride(const float *src_ptr, float *dst_ptr, int r
 
 static void RowMajor2Row8MajorStride(const float *src_ptr, float *dst_ptr, int row, int col, int lead) {
   for (int r = 0; r < row; r++) {
-    float *src = src_ptr + r * lead;
+    const float *src = src_ptr + r * lead;
     for (int c = 0; c < col; c++) {
       int cd8 = c / 8;
       int cm8 = c % 8;
@@ -75,7 +75,7 @@ static void RowMajor2Row8MajorStride(const float *src_ptr, float *dst_ptr, int r
 
 static void RowMajor2Row12MajorStride(const float *src_ptr, float *dst_ptr, int row, int col, int lead) {
   for (int r = 0; r < row; r++) {
-    float *src = src_ptr + r * lead;
+    const float *src = src_ptr + r * lead;
     for (int c = 0; c < col; c++) {
       int cd8 = c / C12NUM;
       int cm8 = c % C12NUM;
@@ -89,14 +89,14 @@ static void RowMajor2Col12MajorStride(const float *src_ptr, float *dst_ptr, size
   size_t row_up_12 = UP_ROUND(row, C12NUM);
   size_t row12 = row / C12NUM * C12NUM;
   size_t col4 = col / C4NUM * C4NUM;
-  float *src_r = src_ptr;
+  const float *src_r = src_ptr;
   float *dst_r = dst_ptr;
 
   size_t ri = 0;
   for (; ri < row12; ri += C12NUM) {
     size_t ci = 0;
     for (; ci < col4; ci += C4NUM) {
-      float *src_c = src_r + ci;
+      const float *src_c = src_r + ci;
       float *dst_c = dst_r + ci * C12NUM;
 
       /* 12x4 row-major to col-major */
@@ -224,7 +224,7 @@ static void RowMajor2Col12MajorStride(const float *src_ptr, float *dst_ptr, size
 #endif
     }
     for (; ci < col; ci++) {
-      float *src_c = src_r + ci;
+      const float *src_c = src_r + ci;
       float *dst_c = dst_r + ci * C12NUM;
       for (size_t i = 0; i < C12NUM; i++) {
         dst_c[i] = src_c[i * lead];
@@ -260,14 +260,14 @@ static void RowMajor2Col8MajorStride(const float *src_ptr, float *dst_ptr, size_
   size_t col_skip = col / C4NUM * C4NUM;
   int skip_size = C4NUM;
 #endif
-  float *src_r = src_ptr;
+  const float *src_r = src_ptr;
   float *dst_r = dst_ptr;
 
   size_t ri = 0;
   for (; ri < row8; ri += C8NUM) {
     size_t ci = 0;
     for (; ci < col_skip; ci += skip_size) {
-      float *src_c = src_r + ci;
+      const float *src_c = src_r + ci;
       float *dst_c = dst_r + ci * C8NUM;
 
 #ifdef ENABLE_ARM64
@@ -399,7 +399,7 @@ static void RowMajor2Col8MajorStride(const float *src_ptr, float *dst_ptr, size_
 #endif
     }
     for (; ci < col; ci++) {
-      float *src_c = src_r + ci;
+      const float *src_c = src_r + ci;
       float *dst_c = dst_r + ci * C8NUM;
       for (size_t i = 0; i < C8NUM; i++) {
         dst_c[i] = src_c[i * lead];
@@ -488,260 +488,6 @@ static void RowMajor2Col4MajorStride(const float *src_ptr, float *dst_ptr, size_
 }
 #endif
 
-static void gemm_not_trana_not_tranb(int M, int N, int K, float alpha, float *mat_a, int lda, float *mat_b, int ldb,
-                                     float *mat_c, int ldc) {
-  const int block_size = 4;
-  int block_mod = N % block_size;
-  int block_c4 = N - block_mod;
-
-  int i, j, k;
-  for (i = 0; i < M; ++i) {
-    for (k = 0; k < K; ++k) {
-      float a = alpha * mat_a[i * lda + k];
-#ifdef __ARM_NEON
-      float32x4_t va = vmovq_n_f32(a);
-#endif
-      for (j = 0; j < block_c4; j += block_size) {
-        float *b = &mat_b[k * ldb + j];
-        float *c = &mat_c[i * ldc + j];
-#ifdef __ARM_NEON
-        float32x4_t vb = vld1q_f32(b);
-        float32x4_t vc = vld1q_f32(c);
-        float32x4_t vc_sum = vmlaq_f32(vc, va, vb);
-        vst1q_f32(c, vc_sum);
-#else
-        c[0] += a * b[0];
-        c[1] += a * b[1];
-        c[2] += a * b[2];
-        c[3] += a * b[3];
-#endif
-      }
-      for (; j < N; ++j) {
-        mat_c[i * ldc + j] += a * mat_b[k * ldb + j];
-      }
-    }
-  }
-}
-
-static void gemm_not_trana_tranb(int M, int N, int K, float alpha, float *mat_a, int lda, float *mat_b, int ldb,
-                                 float *mat_c, int ldc) {
-  const int block_size = 4;
-  int block_mod = K % block_size;
-  int block_c4 = K - block_mod;
-
-  int i, j, k;
-  for (i = 0; i < M; ++i) {
-    for (j = 0; j < N; ++j) {
-      float sum = 0;
-#ifdef __ARM_NEON
-      float32x4_t v_sum = vmovq_n_f32(0);
-#endif
-      for (k = 0; k < block_c4; k += block_size) {
-        float *a = &mat_a[i * lda + k];
-        float *b = &mat_b[j * ldb + k];
-#ifdef __ARM_NEON
-        float32x4_t va = vld1q_f32(a);
-        float32x4_t vb = vld1q_f32(b);
-        va = vmulq_n_f32(va, alpha);
-        v_sum = vmlaq_f32(v_sum, va, vb);
-#else
-        sum += alpha * a[0] * b[0];
-        sum += alpha * a[1] * b[1];
-        sum += alpha * a[2] * b[2];
-        sum += alpha * a[3] * b[3];
-#endif
-      }
-#ifdef __ARM_NEON
-      float32x2_t tmp = vadd_f32(vget_high_f32(v_sum), vget_low_f32(v_sum));
-      sum = vget_lane_f32(vpadd_f32(tmp, tmp), 0);
-#endif
-      for (; k < K; ++k) {
-        sum += alpha * mat_a[i * lda + k] * mat_b[j * ldb + k];
-      }
-      mat_c[i * ldc + j] += sum;
-    }
-  }
-}
-
-static void gemm_trana_not_tranb(int M, int N, int K, float alpha, float *mat_a, int lda, float *mat_b, int ldb,
-                                 float *mat_c, int ldc) {
-  const int block_size = 4;
-  int block_mod = N % block_size;
-  int block_c4 = N - block_mod;
-
-  int i, j, k;
-  for (i = 0; i < M; ++i) {
-    for (k = 0; k < K; ++k) {
-      float a = alpha * mat_a[k * lda + i];
-#ifdef __ARM_NEON
-      float32x4_t va = vmovq_n_f32(a);
-#endif
-      for (j = 0; j < block_c4; j += block_size) {
-        float *b = &mat_b[k * ldb + j];
-        float *c = &mat_c[i * ldc + j];
-#ifdef __ARM_NEON
-        float32x4_t vb = vld1q_f32(b);
-        float32x4_t vc = vld1q_f32(c);
-        float32x4_t vc_sum = vmlaq_f32(vc, va, vb);
-        vst1q_f32(c, vc_sum);
-#else
-        c[0] += a * b[0];
-        c[1] += a * b[1];
-        c[2] += a * b[2];
-        c[3] += a * b[3];
-#endif
-      }
-      for (; j < N; ++j) {
-        mat_c[i * ldc + j] += a * mat_b[k * ldb + j];
-      }
-    }
-  }
-}
-
-static void gemm_trana_tranb(int M, int N, int K, float alpha, float *mat_a, int lda, float *mat_b, int ldb,
-                             float *mat_c, int ldc) {
-  int i, j, k;
-  const int block_size = 4;
-  int k_block_mod = K % block_size;
-  int k_block_c4 = K - k_block_mod;
-
-  int m_block_mod = M % block_size;
-  int m_block_c4 = M - m_block_mod;
-
-  for (i = 0; i < m_block_c4; i += block_size) {
-    for (j = 0; j < N; ++j) {
-      float sum0 = 0;
-      float sum1 = 0;
-      float sum2 = 0;
-      float sum3 = 0;
-
-#ifdef __ARM_NEON
-      float32x4_t v_sum0 = vmovq_n_f32(0);
-      float32x4_t v_sum1 = vmovq_n_f32(0);
-      float32x4_t v_sum2 = vmovq_n_f32(0);
-      float32x4_t v_sum3 = vmovq_n_f32(0);
-#endif
-
-      for (k = 0; k < k_block_c4; k += block_size) {
-        float *b = &mat_b[j * ldb + k];
-#if __ARM_NEON
-        float32x4_t tmp = vld1q_f32(b);
-        float32x4_t vb = vmulq_n_f32(tmp, alpha);
-
-        float32x4_t va0 = vld1q_f32(mat_a + i + (k)*lda);
-        float32x4_t va1 = vld1q_f32(mat_a + i + (k + 1) * lda);
-        float32x4_t va2 = vld1q_f32(mat_a + i + (k + 2) * lda);
-        float32x4_t va3 = vld1q_f32(mat_a + i + (k + 3) * lda);
-        // transpose
-        float32x4x2_t v01 = vtrnq_f32(va0, va1);
-        float32x4x2_t v23 = vtrnq_f32(va2, va3);
-        float32x4_t vta0 = vcombine_f32(vget_low_f32(v01.val[0]), vget_low_f32(v23.val[0]));
-        float32x4_t vta1 = vcombine_f32(vget_low_f32(v01.val[1]), vget_low_f32(v23.val[1]));
-        float32x4_t vta2 = vcombine_f32(vget_high_f32(v01.val[0]), vget_high_f32(v23.val[0]));
-        float32x4_t vta3 = vcombine_f32(vget_high_f32(v01.val[1]), vget_high_f32(v23.val[1]));
-
-        v_sum0 = vmlaq_f32(v_sum0, vta0, vb);
-        v_sum1 = vmlaq_f32(v_sum1, vta1, vb);
-        v_sum2 = vmlaq_f32(v_sum2, vta2, vb);
-        v_sum3 = vmlaq_f32(v_sum3, vta3, vb);
-#else
-        sum0 += alpha * mat_a[i + k * lda] * b[0];
-        sum0 += alpha * mat_a[i + (k + 1) * lda] * b[1];
-        sum0 += alpha * mat_a[i + (k + 2) * lda] * b[2];
-        sum0 += alpha * mat_a[i + (k + 3) * lda] * b[3];
-
-        sum1 += alpha * mat_a[i + 1 + k * lda] * b[0];
-        sum1 += alpha * mat_a[i + 1 + (k + 1) * lda] * b[1];
-        sum1 += alpha * mat_a[i + 1 + (k + 2) * lda] * b[2];
-        sum1 += alpha * mat_a[i + 1 + (k + 3) * lda] * b[3];
-
-        sum2 += alpha * mat_a[i + 2 + k * lda] * b[0];
-        sum2 += alpha * mat_a[i + 2 + (k + 1) * lda] * b[1];
-        sum2 += alpha * mat_a[i + 2 + (k + 2) * lda] * b[2];
-        sum2 += alpha * mat_a[i + 2 + (k + 3) * lda] * b[3];
-
-        sum3 += alpha * mat_a[i + 3 + k * lda] * b[0];
-        sum3 += alpha * mat_a[i + 3 + (k + 1) * lda] * b[1];
-        sum3 += alpha * mat_a[i + 3 + (k + 2) * lda] * b[2];
-        sum3 += alpha * mat_a[i + 3 + (k + 3) * lda] * b[3];
-#endif
-      }
-#if __ARM_NEON
-      float32x2_t tmp = vadd_f32(vget_high_f32(v_sum0), vget_low_f32(v_sum0));
-      sum0 = vget_lane_f32(vpadd_f32(tmp, tmp), 0);
-
-      tmp = vadd_f32(vget_high_f32(v_sum1), vget_low_f32(v_sum1));
-      sum1 = vget_lane_f32(vpadd_f32(tmp, tmp), 0);
-
-      tmp = vadd_f32(vget_high_f32(v_sum2), vget_low_f32(v_sum2));
-      sum2 = vget_lane_f32(vpadd_f32(tmp, tmp), 0);
-
-      tmp = vadd_f32(vget_high_f32(v_sum3), vget_low_f32(v_sum3));
-      sum3 = vget_lane_f32(vpadd_f32(tmp, tmp), 0);
-#endif
-      for (; k < K; ++k) {
-        float *b = &mat_b[j * ldb + k];
-        sum0 += alpha * mat_a[i + (k * lda)] * b[0];
-        sum1 += alpha * mat_a[i + 1 + (k * lda)] * b[0];
-        sum2 += alpha * mat_a[i + 2 + (k * lda)] * b[0];
-        sum3 += alpha * mat_a[i + 3 + (k * lda)] * b[0];
-      }
-      mat_c[i * ldc + j] += sum0;
-      mat_c[(i + 1) * ldc + j] += sum1;
-      mat_c[(i + 2) * ldc + j] += sum2;
-      mat_c[(i + 3) * ldc + j] += sum3;
-    }
-  }
-  // no more block of 4x4
-  for (; i < M; ++i) {
-    for (j = 0; j < N; ++j) {
-      float sum = 0;
-      for (k = 0; k < K; ++k) {
-        sum += alpha * mat_a[i + k * lda] * mat_b[k + j * ldb];
-      }
-      mat_c[i * ldc + j] += sum;
-    }
-  }
-}
-
-// mat_c = alpha*op( mat_a )*op( mat_b ) + beta*C
-// M - number of rows of matrix a
-// N - number of cols of matrix b
-// K - number of cols of matrix a
-// lda - fast dim of matrix a
-// ldb - fast dim of matrix b
-// ldc - fast dim of matrix c
-void gemm(int transpose_a, int transpose_b, int M, int N, int K, float alpha, float *mat_a, int lda, float *mat_b,
-          int ldb, float beta, float *mat_c, int ldc) {
-  if (beta >= 0.f && beta <= 0.f) {
-    memset(mat_c, 0, M * N * sizeof(float));
-  } else if (beta < 1.f || beta > 1.f) {
-    const int block_size = 4;
-    const int size = M * N;
-    int block_mod = size % block_size;
-    int block_c4 = size - block_mod;
-    int i;
-    for (i = 0; i < block_c4; i += block_size) {
-      float *c = &mat_c[i];
-      c[0] *= beta;
-      c[1] *= beta;
-      c[2] *= beta;
-      c[3] *= beta;
-    }
-    for (; i < size; ++i) {
-      mat_c[i] *= beta;
-    }
-  }
-  if (transpose_a && transpose_b) {
-    gemm_trana_tranb(M, N, K, alpha, mat_a, lda, mat_b, ldb, mat_c, ldc);
-  } else if (!transpose_a && !transpose_b) {
-    gemm_not_trana_not_tranb(M, N, K, alpha, mat_a, lda, mat_b, ldb, mat_c, ldc);
-  } else if (!transpose_a && transpose_b) {
-    gemm_not_trana_tranb(M, N, K, alpha, mat_a, lda, mat_b, ldb, mat_c, ldc);
-  } else {
-    gemm_trana_not_tranb(M, N, K, alpha, mat_a, lda, mat_b, ldb, mat_c, ldc);
-  }
-}
 
 void gemm_matmul(int ta, int tb, int M, int N, int K, float alpha, const float *mat_a, int lda, const float *mat_b,
                  int ldb, float beta, float *mat_c, int ldc, float *workspace) {
