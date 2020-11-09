@@ -35,34 +35,6 @@
 #include "minddata/dataset/engine/ir/datasetops/take_node.h"
 #include "minddata/dataset/engine/ir/datasetops/transfer_node.h"
 #include "minddata/dataset/engine/ir/datasetops/zip_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/album_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/celeba_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/cifar100_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/cifar10_node.h"
-#ifndef ENABLE_ANDROID
-#include "minddata/dataset/engine/ir/datasetops/source/clue_node.h"
-#endif
-#include "minddata/dataset/engine/ir/datasetops/source/coco_node.h"
-#ifndef ENABLE_ANDROID
-#include "minddata/dataset/engine/ir/datasetops/source/csv_node.h"
-#endif
-#ifdef ENABLE_PYTHON
-#include "minddata/dataset/engine/ir/datasetops/source/generator_node.h"
-#endif
-#include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/manifest_node.h"
-#ifndef ENABLE_ANDROID
-#include "minddata/dataset/engine/ir/datasetops/source/minddata_node.h"
-#endif
-#include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
-#ifndef ENABLE_ANDROID
-#include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
-#endif
-#ifndef ENABLE_ANDROID
-#include "minddata/dataset/engine/ir/datasetops/source/tf_record_node.h"
-#endif
-#include "minddata/dataset/engine/ir/datasetops/source/voc_node.h"
 
 //////////////////////////////////
 // This section of code will be removed once the migration of optimizer from DatasetOp to DatasetNode is done.
@@ -266,106 +238,12 @@ Status NodePass::VisitAfter(std::shared_ptr<BuildSentenceVocabNode> node, bool *
 #endif
 
 // For leaf IR Node
-Status NodePass::Visit(std::shared_ptr<AlbumNode> node, bool *modified) {
+Status NodePass::Visit(std::shared_ptr<SourceNode> node, bool *modified) {
   return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-Status NodePass::VisitAfter(std::shared_ptr<AlbumNode> node, bool *modified) {
+Status NodePass::VisitAfter(std::shared_ptr<SourceNode> node, bool *modified) {
   return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
 }
-Status NodePass::Visit(std::shared_ptr<CelebANode> node, bool *modified) {
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::VisitAfter(std::shared_ptr<CelebANode> node, bool *modified) {
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::Visit(std::shared_ptr<Cifar100Node> node, bool *modified) {
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::VisitAfter(std::shared_ptr<Cifar100Node> node, bool *modified) {
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::Visit(std::shared_ptr<Cifar10Node> node, bool *modified) {
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::VisitAfter(std::shared_ptr<Cifar10Node> node, bool *modified) {
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::Visit(std::shared_ptr<CocoNode> node, bool *modified) {
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::VisitAfter(std::shared_ptr<CocoNode> node, bool *modified) {
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::Visit(std::shared_ptr<ImageFolderNode> node, bool *modified) {
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::VisitAfter(std::shared_ptr<ImageFolderNode> node, bool *modified) {
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::Visit(std::shared_ptr<ManifestNode> node, bool *modified) {
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::VisitAfter(std::shared_ptr<ManifestNode> node, bool *modified) {
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::Visit(std::shared_ptr<MnistNode> node, bool *modified) {
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::VisitAfter(std::shared_ptr<MnistNode> node, bool *modified) {
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::Visit(std::shared_ptr<RandomNode> node, bool *modified) {
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::VisitAfter(std::shared_ptr<RandomNode> node, bool *modified) {
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::Visit(std::shared_ptr<VOCNode> node, bool *modified) {
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::VisitAfter(std::shared_ptr<VOCNode> node, bool *modified) {
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-#ifdef ENABLE_PYTHON
-Status NodePass::Visit(std::shared_ptr<GeneratorNode> node, bool *modified) {
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::VisitAfter(std::shared_ptr<GeneratorNode> node, bool *modified) {
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-#endif
-#ifndef ENABLE_ANDROID
-Status NodePass::Visit(std::shared_ptr<CLUENode> node, bool *modified) {
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::VisitAfter(std::shared_ptr<CLUENode> node, bool *modified) {
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::Visit(std::shared_ptr<CSVNode> node, bool *modified) {
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::VisitAfter(std::shared_ptr<CSVNode> node, bool *modified) {
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::Visit(std::shared_ptr<MindDataNode> node, bool *modified) {
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::VisitAfter(std::shared_ptr<MindDataNode> node, bool *modified) {
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::Visit(std::shared_ptr<TextFileNode> node, bool *modified) {
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::VisitAfter(std::shared_ptr<TextFileNode> node, bool *modified) {
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::Visit(std::shared_ptr<TFRecordNode> node, bool *modified) {
-  return Visit(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-Status NodePass::VisitAfter(std::shared_ptr<TFRecordNode> node, bool *modified) {
-  return VisitAfter(std::static_pointer_cast<DatasetNode>(node), modified);
-}
-#endif
 
 //////////////////////////////////
 // This section of code will be removed once the migration of optimizer from DatasetOp to DatasetNode is done.

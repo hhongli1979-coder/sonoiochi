@@ -28,7 +28,7 @@ namespace dataset {
 
 /// \class CLUENode
 /// \brief A Dataset derived class to represent CLUE dataset
-class CLUENode : public DatasetNode {
+class CLUENode : public NonMappableSourceNode {
  public:
   /// \brief Constructor
   CLUENode(const std::vector<std::string> dataset_files, std::string task, std::string usage, int64_t num_samples,

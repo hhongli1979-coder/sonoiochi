@@ -28,7 +28,7 @@ namespace dataset {
 
 /// \class TextFileNode
 /// \brief A Dataset derived class to represent TextFile dataset
-class TextFileNode : public DatasetNode {
+class TextFileNode : public NonMappableSourceNode {
  public:
   /// \brief Constructor
   TextFileNode(std::vector<std::string> dataset_files, int32_t num_samples, ShuffleMode shuffle, int32_t num_shards,

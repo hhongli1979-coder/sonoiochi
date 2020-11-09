@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace dataset {
 
-class AlbumNode : public DatasetNode {
+class AlbumNode : public MappableSourceNode {
  public:
   /// \brief Constructor
   AlbumNode(const std::string &dataset_dir, const std::string &data_schema,

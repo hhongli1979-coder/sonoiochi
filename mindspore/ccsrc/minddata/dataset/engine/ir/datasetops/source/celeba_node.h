@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace dataset {
 
-class CelebANode : public DatasetNode {
+class CelebANode : public MappableSourceNode {
  public:
   /// \brief Constructor
   CelebANode(const std::string &dataset_dir, const std::string &usage, const std::shared_ptr<SamplerObj> &sampler,

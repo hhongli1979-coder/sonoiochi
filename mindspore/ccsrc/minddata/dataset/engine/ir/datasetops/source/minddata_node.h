@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace dataset {
 
-class MindDataNode : public DatasetNode {
+class MindDataNode : public MappableSourceNode {
  public:
   /// \brief Constructor
   MindDataNode(const std::vector<std::string> &dataset_files, const std::vector<std::string> &columns_list,

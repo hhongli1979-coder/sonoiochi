@@ -209,10 +209,7 @@ Status DatasetNode::AddCacheOp(std::vector<std::shared_ptr<DatasetOp>> *node_ops
   return Status::OK();
 }
 // Constructor to initialize the cache
-DatasetNode::DatasetNode(const std::shared_ptr<DatasetCache> &dataset_cache, const bool mappable)
-    : DatasetNode(mappable) {
-  cache_ = dataset_cache;
-}
+DatasetNode::DatasetNode(const std::shared_ptr<DatasetCache> &dataset_cache) : DatasetNode() { cache_ = dataset_cache; }
 
 std::shared_ptr<DatasetNode> DatasetNode::SetNumWorkers(int32_t num_workers) {
 #if !defined(_WIN32) && !defined(_WIN64)
@@ -232,7 +229,7 @@ std::shared_ptr<DatasetNode> DatasetNode::SetNumWorkers(int32_t num_workers) {
   return shared_from_this();
 }
 
-DatasetNode::DatasetNode(const bool mappable) {
+DatasetNode::DatasetNode() {
   // Fetch some default value from config manager
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   num_workers_ = cfg->num_parallel_workers();
@@ -240,7 +237,6 @@ DatasetNode::DatasetNode(const bool mappable) {
   connector_que_size_ = cfg->op_connector_size();
   worker_connector_size_ = cfg->worker_connector_size();
   cache_ = nullptr;
-  mappable_ = mappable;
 }
 
 // In DFS tree traversal, each node is visited twice. Accept is called on the first visit.
@@ -254,6 +250,18 @@ Status DatasetNode::Accept(NodePass *p, bool *modified) {
 Status DatasetNode::AcceptAfter(NodePass *p, bool *modified) {
   // This method will only be called if its derived class does not implement one.
   return p->VisitAfter(shared_from_this(), modified);
+}
+
+// Visitor accepting method for NodePass
+Status SourceNode::Accept(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->Visit(shared_from_base<SourceNode>(), modified);
+}
+
+// Visitor accepting method for NodePass
+Status SourceNode::AcceptAfter(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->VisitAfter(shared_from_base<SourceNode>(), modified);
 }
 }  // namespace dataset
 }  // namespace mindspore

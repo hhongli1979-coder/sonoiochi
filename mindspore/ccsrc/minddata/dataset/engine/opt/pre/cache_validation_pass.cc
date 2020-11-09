@@ -66,11 +66,8 @@ Status CacheValidationPass::Visit(std::shared_ptr<FilterNode> node, bool *modifi
   return Status::OK();
 }
 
-// Identifies the subtree below this node as being cached
-Status CacheValidationPass::Visit(std::shared_ptr<DatasetNode> node, bool *modified) {
-  if (is_cached_ && node->IsCached()) {
-    RETURN_STATUS_UNEXPECTED("Operation with cache under another cache is not supported.");
-  }
+// Identifies this node is cached and/or is a mappable dataset
+Status CacheValidationPass::Visit(std::shared_ptr<SourceNode> node, bool *modified) {
   // Check if this is an operation in which a cache is specified
   if (node->IsCached()) {
     is_cached_ = true;
@@ -82,11 +79,19 @@ Status CacheValidationPass::Visit(std::shared_ptr<DatasetNode> node, bool *modif
   return Status::OK();
 }
 
-// Returns an error if Repeat exists under a cache
+// Flag an error if we have a cache over another cache
+Status CacheValidationPass::Visit(std::shared_ptr<DatasetNode> node, bool *modified) {
+  if (is_cached_ && node->IsCached()) {
+    RETURN_STATUS_UNEXPECTED("Operation with cache under another cache is not supported.");
+  }
+  return Status::OK();
+}
+
+// Returns an error if MappableSource <- Repeat <- Node with a cache
 // Because there is no operator in the cache hit stream to consume EoEs, caching above repeat causes problem.
 Status CacheValidationPass::VisitAfter(std::shared_ptr<RepeatNode> node, bool *modified) {
   if (is_cached_ && is_mappable_) {
-    RETURN_STATUS_UNEXPECTED("Repeat is not supported as a descendant operator under a mappable cache.");
+    RETURN_STATUS_UNEXPECTED("Repeat is not supported over a mappable dataset but under a cache.");
   }
   return Status::OK();
 }

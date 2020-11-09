@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace dataset {
 
-class VOCNode : public DatasetNode {
+class VOCNode : public MappableSourceNode {
  public:
   /// \brief Constructor
   VOCNode(const std::string &dataset_dir, const std::string &task, const std::string &usage,

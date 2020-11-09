@@ -242,42 +242,8 @@ class NodePass : public Pass {
   virtual Status VisitAfter(std::shared_ptr<BuildSentenceVocabNode> node, bool *modified);
 #endif
   // Leaf IR node
-  virtual Status Visit(std::shared_ptr<AlbumNode> node, bool *modified);
-  virtual Status VisitAfter(std::shared_ptr<AlbumNode> node, bool *modified);
-  virtual Status Visit(std::shared_ptr<CelebANode> node, bool *modified);
-  virtual Status VisitAfter(std::shared_ptr<CelebANode> node, bool *modified);
-  virtual Status Visit(std::shared_ptr<Cifar100Node> node, bool *modified);
-  virtual Status VisitAfter(std::shared_ptr<Cifar100Node> node, bool *modified);
-  virtual Status Visit(std::shared_ptr<Cifar10Node> node, bool *modified);
-  virtual Status VisitAfter(std::shared_ptr<Cifar10Node> node, bool *modified);
-  virtual Status Visit(std::shared_ptr<CocoNode> node, bool *modified);
-  virtual Status VisitAfter(std::shared_ptr<CocoNode> node, bool *modified);
-  virtual Status Visit(std::shared_ptr<ImageFolderNode> node, bool *modified);
-  virtual Status VisitAfter(std::shared_ptr<ImageFolderNode> node, bool *modified);
-  virtual Status Visit(std::shared_ptr<ManifestNode> node, bool *modified);
-  virtual Status VisitAfter(std::shared_ptr<ManifestNode> node, bool *modified);
-  virtual Status Visit(std::shared_ptr<MnistNode> node, bool *modified);
-  virtual Status VisitAfter(std::shared_ptr<MnistNode> node, bool *modified);
-  virtual Status Visit(std::shared_ptr<RandomNode> node, bool *modified);
-  virtual Status VisitAfter(std::shared_ptr<RandomNode> node, bool *modified);
-  virtual Status Visit(std::shared_ptr<VOCNode> node, bool *modified);
-  virtual Status VisitAfter(std::shared_ptr<VOCNode> node, bool *modified);
-#ifdef ENABLE_PYTHON
-  virtual Status Visit(std::shared_ptr<GeneratorNode> node, bool *modified);
-  virtual Status VisitAfter(std::shared_ptr<GeneratorNode> node, bool *modified);
-#endif
-#ifndef ENABLE_ANDROID
-  virtual Status Visit(std::shared_ptr<CLUENode> node, bool *modified);
-  virtual Status VisitAfter(std::shared_ptr<CLUENode> node, bool *modified);
-  virtual Status Visit(std::shared_ptr<CSVNode> node, bool *modified);
-  virtual Status VisitAfter(std::shared_ptr<CSVNode> node, bool *modified);
-  virtual Status Visit(std::shared_ptr<MindDataNode> node, bool *modified);
-  virtual Status VisitAfter(std::shared_ptr<MindDataNode> node, bool *modified);
-  virtual Status Visit(std::shared_ptr<TextFileNode> node, bool *modified);
-  virtual Status VisitAfter(std::shared_ptr<TextFileNode> node, bool *modified);
-  virtual Status Visit(std::shared_ptr<TFRecordNode> node, bool *modified);
-  virtual Status VisitAfter(std::shared_ptr<TFRecordNode> node, bool *modified);
-#endif
+  virtual Status Visit(std::shared_ptr<SourceNode> node, bool *modified);
+  virtual Status VisitAfter(std::shared_ptr<SourceNode> node, bool *modified);
 
   //////////////////////////////////
   // This section of code will be removed once the migration of optimizer from DatasetOp to DatasetNode is done.

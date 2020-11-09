@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace dataset {
 
-class Cifar10Node : public DatasetNode {
+class Cifar10Node : public MappableSourceNode {
  public:
   /// \brief Constructor
   Cifar10Node(const std::string &dataset_dir, const std::string &usage, std::shared_ptr<SamplerObj> sampler,

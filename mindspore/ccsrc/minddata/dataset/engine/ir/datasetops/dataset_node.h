@@ -78,11 +78,11 @@ std::shared_ptr<SamplerObj> SelectSampler(int64_t num_samples, bool shuffle, int
 class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
  public:
   /// \brief Constructor
-  explicit DatasetNode(const bool mappable = false);
+  DatasetNode();
 
   /// \brief Constructor that initializes the cache
   /// \param dataset_cache DatasetCache
-  explicit DatasetNode(const std::shared_ptr<DatasetCache> &dataset_cache, const bool mappable = false);
+  explicit DatasetNode(const std::shared_ptr<DatasetCache> &dataset_cache);
 
   /// \brief Destructor
   ~DatasetNode() = default;
@@ -108,10 +108,6 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   /// \brief  Check if this node has cache
   /// \return True if the data of this node will be cached
   const bool IsCached() const { return (cache_ != nullptr); }
-
-  /// \brief  Check if this node is a mappable dataset. Only applicable to leaf nodes
-  /// \return True if the dataset represented by this node is a mappable dataset
-  const bool IsMappable() const { return (mappable_ == true); }
 
   /// \brief Setter function for runtime number of workers
   /// \param[in] num_workers The number of threads in this operator
@@ -154,9 +150,87 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   int32_t rows_per_buffer_;
   int32_t connector_que_size_;
   int32_t worker_connector_size_;
+};
+
+class SourceNode : public DatasetNode {
+ public:
+  /// \brief Constructor
+  SourceNode() : DatasetNode(){};
+
+  /// \brief Constructor that initializes the cache
+  /// \param dataset_cache DatasetCache
+  explicit SourceNode(const std::shared_ptr<DatasetCache> &dataset_cache) : DatasetNode(dataset_cache){};
+
+  /// \brief Destructor
+  ~SourceNode() = default;
+
+  /// \brief Base-class override for accepting NodePass visitor
+  /// \param[in] p The node to visit
+  /// \param[out] modified Indicator if the node was modified
+  /// \return Status of the node visit
+  virtual Status Accept(NodePass *p, bool *modified) override;
+
+  /// \brief Base-class override for accepting NodePass visitor
+  /// \param[in] p The node to visit
+  /// \param[out] modified Indicator if the node was modified
+  /// \return Status of the node visit
+  virtual Status AcceptAfter(NodePass *p, bool *modified) override;
+
+  /// \brief  Check if this node is a mappable dataset. Only applicable to leaf nodes
+  /// \return True if the dataset represented by this node is a mappable dataset
+  const bool IsMappable() const { return (mappable_ == true); }
+
+ protected:
   bool mappable_;
 };
 
+class MappableSourceNode : public SourceNode {
+ public:
+  /// \brief Constructor
+  MappableSourceNode() : SourceNode() { mappable_ = true; };
+
+  /// \brief Constructor that initializes the cache
+  /// \param dataset_cache DatasetCache
+  explicit MappableSourceNode(const std::shared_ptr<DatasetCache> &dataset_cache) : SourceNode(dataset_cache) {
+    mappable_ = true;
+  };
+
+  /// \brief Destructor
+  ~MappableSourceNode() = default;
+};
+
+class NonMappableSourceNode : public SourceNode {
+ public:
+  /// \brief Constructor
+  NonMappableSourceNode() : SourceNode() { mappable_ = false; };
+
+  /// \brief Constructor that initializes the cache
+  /// \param dataset_cache DatasetCache
+  explicit NonMappableSourceNode(const std::shared_ptr<DatasetCache> &dataset_cache) : SourceNode(dataset_cache) {
+    mappable_ = false;
+  };
+
+  /// \brief Destructor
+  ~NonMappableSourceNode() = default;
+};
+
+class NonLeafNode : public DatasetNode {
+ public:
+  /// \brief Constructor
+  NonLeafNode();
+
+  /// \brief Destructor
+  ~NonLeafNode() = default;
+};
+
+class SinkNode : public DatasetNode {
+ public:
+  /// \brief Constructor
+  SinkNode();
+
+  /// \brief Destructor
+  ~SinkNode() = default;
+};
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_IR_DATASETOPS_DATASET_NODE_H_

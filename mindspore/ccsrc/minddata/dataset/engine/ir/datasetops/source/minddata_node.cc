@@ -30,7 +30,7 @@ namespace dataset {
 
 MindDataNode::MindDataNode(const std::vector<std::string> &dataset_files, const std::vector<std::string> &columns_list,
                            const std::shared_ptr<SamplerObj> &sampler, nlohmann::json padded_sample, int64_t num_padded)
-    : DatasetNode(true),
+    : MappableSourceNode(),
       dataset_file_(std::string()),
       dataset_files_(dataset_files),
       search_for_pattern_(false),
@@ -42,7 +42,7 @@ MindDataNode::MindDataNode(const std::vector<std::string> &dataset_files, const 
 
 MindDataNode::MindDataNode(const std::string &dataset_file, const std::vector<std::string> &columns_list,
                            const std::shared_ptr<SamplerObj> &sampler, nlohmann::json padded_sample, int64_t num_padded)
-    : DatasetNode(true),
+    : MappableSourceNode(),
       dataset_file_(dataset_file),
       dataset_files_({}),
       search_for_pattern_(true),

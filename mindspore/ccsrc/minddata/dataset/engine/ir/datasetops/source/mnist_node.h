@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace dataset {
 
-class MnistNode : public DatasetNode {
+class MnistNode : public MappableSourceNode {
  public:
   /// \brief Constructor
   MnistNode(std::string dataset_dir, std::string usage, std::shared_ptr<SamplerObj> sampler,

@@ -59,7 +59,13 @@ class CacheValidationPass : public NodePass {
   /// \return Status The error code return
   Status Visit(std::shared_ptr<FilterNode> node, bool *modified) override;
 
-  /// \brief Identifies the subtree below this node as being cached
+  /// \brief Identifies the subtree below this node as being cached and/or a mappable dataset
+  /// \param[in] node The node being visited
+  /// \param[inout] modified Indicator if the node was changed at all
+  /// \return Status The error code return
+  Status Visit(std::shared_ptr<SourceNode> node, bool *modified) override;
+
+  /// \brief Returns an error if there is a cache over another cache
   /// \param[in] node The node being visited
   /// \param[inout] modified Indicator if the node was changed at all
   /// \return Status The error code return

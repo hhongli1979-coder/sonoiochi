@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace dataset {
 
-class RandomNode : public DatasetNode {
+class RandomNode : public NonMappableSourceNode {
  public:
   // Some constants to provide limits to random generation.
   static constexpr int32_t kMaxNumColumns = 4;
@@ -37,7 +37,7 @@ class RandomNode : public DatasetNode {
   /// \brief Constructor
   RandomNode(const int32_t &total_rows, std::shared_ptr<SchemaObj> schema, const std::vector<std::string> &columns_list,
              std::shared_ptr<DatasetCache> cache)
-      : DatasetNode(std::move(cache)),
+      : NonMappableSourceNode(std::move(cache)),
         total_rows_(total_rows),
         schema_path_(""),
         schema_(std::move(schema)),
@@ -46,7 +46,7 @@ class RandomNode : public DatasetNode {
   /// \brief Constructor
   RandomNode(const int32_t &total_rows, std::string schema_path, const std::vector<std::string> &columns_list,
              std::shared_ptr<DatasetCache> cache)
-      : DatasetNode(std::move(cache)),
+      : NonMappableSourceNode(std::move(cache)),
         total_rows_(total_rows),
         schema_path_(schema_path),
         columns_list_(columns_list) {}

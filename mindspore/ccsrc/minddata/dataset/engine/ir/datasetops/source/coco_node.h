@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace dataset {
 
-class CocoNode : public DatasetNode {
+class CocoNode : public MappableSourceNode {
  public:
   /// \brief Constructor
   CocoNode(const std::string &dataset_dir, const std::string &annotation_file, const std::string &task,
