@@ -143,16 +143,20 @@ std::vector<int> GroupConv2DGradInput::GetInputShape() const {
 int GroupConv2DGradInput::GetActivationType() const {
   return this->primitive_->value_as_GroupConv2DGradInput()->activationType();
 }
+PrimitiveC *GroupConv2DGradInputCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<GroupConv2DGradInput>(primitive);
+}
+Registry GroupConv2DGradInputRegistry(schema::PrimitiveType_GroupConv2DGradInput, GroupConv2DGradInputCreator);
 
 #endif
 
 int GroupConv2DGradInput::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
   if (2 != inputs.size()) {
-    MS_LOG(ERROR) << "Conv2d Grad Input should have 2 inputs";
+    MS_LOG(ERROR) << "Conv2d Grad input should have 2 inputs";
     return RET_ERROR;
   }
   if (1 != outputs.size()) {
-    MS_LOG(ERROR) << "Conv2d Grad input should have one output";
+    MS_LOG(ERROR) << "Conv2d Grad output should have one output";
     return RET_ERROR;
   }
 
