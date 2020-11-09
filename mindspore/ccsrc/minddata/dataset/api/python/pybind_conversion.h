@@ -1,3 +1,9 @@
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
 #include "pybind11/stl_bind.h"
@@ -30,10 +36,13 @@ std::vector<std::shared_ptr<TensorOperation>> toTensorOperations(std::optional<p
 
 std::vector<std::shared_ptr<DatasetNode>> toDatasetNode(std::shared_ptr<DatasetNode> self, py::list datasets);
 
-std::shared_ptr<SamplerObj> toSamplerObj(std::optional<py::handle> py_sampler);
+std::shared_ptr<SamplerObj> toSamplerObj(std::optional<py::handle> py_sampler, bool isMindDataset = false);
 
 ShuffleMode toShuffleMode(const int32_t shuffle);
 
 std::vector<std::shared_ptr<CsvBase>> toCSVBase(py::list csv_bases);
+
+Status ToJson(const py::handle &padded_sample, nlohmann::json *padded_sample_json,
+              std::map<std::string, std::string> *sample_bytes);
 }  // namespace dataset
 }  // namespace mindspore

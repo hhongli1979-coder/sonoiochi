@@ -18,6 +18,7 @@ MNIST, Cifar10/100, Manifest, MindRecord, and more. This module loads data with
 high performance and parses data precisely. Some of the operations that are
 provided to users to preprocess data include shuffle, batch, repeat, map, and zip.
 """
+import numpy as np
 from enum import Enum
 import mindspore._c_dataengine as cde
 from .iterators import DictIterator, TupleIterator
@@ -563,6 +564,30 @@ class ImageFolderDataset(SourceDataset):
         self.cpp_dataset = cde.ImageFolderNode(dataset_dir, decode, sampler, extensions, class_indexing).SetNumWorkers(
             num_parallel_workers)
 
+class MindDataset(SourceDataset):
+    @check_minddataset
+    def __init__(self, dataset_file, columns_list=None, num_parallel_workers=None,
+                 shuffle=None, num_shards=None, shard_id=None, sampler=None,
+                 padded_sample=None, num_padded=None, num_samples=None):
+        super().__init__()
+        
+        sampler = select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
+        if sampler is not None:
+            sampler = sampler.get_internal_sampler()
+
+        if columns_list is None:
+            columns_list = []
+
+        new_padded_sample = {}
+        if padded_sample:
+            for k, v in padded_sample.items():
+                if isinstance(v, np.ndarray):
+                    new_padded_sample[k] = v.tobytes()
+                else:
+                    new_padded_sample[k] = v
+
+        self.cpp_dataset = cde.MindDataNode(dataset_file, columns_list, sampler, new_padded_sample,
+                                            num_padded).SetNumWorkers(num_parallel_workers)
 
 class ManifestDataset(SourceDataset):
     """

@@ -30,4 +30,4 @@ __all__ = ["zip", "ImageFolderDataset", "ManifestDataset", "MnistDataset", "Cele
            "Cifar100Dataset", "CLUEDataset", "RandomDataset", "TFRecordDataset", "CocoDataset", "CSVDataset",
            "VOCDataset", "DictIterator",
            "DistributedSampler", "PKSampler", "RandomSampler", "SequentialSampler", "SubsetRandomSampler",
-           "WeightedRandomSampler"]
+           "WeightedRandomSampler", "MindDataset"]

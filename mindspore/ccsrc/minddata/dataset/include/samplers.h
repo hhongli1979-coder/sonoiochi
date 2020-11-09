@@ -174,16 +174,23 @@ class PKSamplerObj : public SamplerObj {
 
 class PreBuiltSamplerObj : public SamplerObj {
  public:
-  PreBuiltSamplerObj(std::shared_ptr<SamplerRT> sampler);
+  explicit PreBuiltSamplerObj(std::shared_ptr<SamplerRT> sampler);
+
+  explicit PreBuiltSamplerObj(std::shared_ptr<mindrecord::ShardOperator> sampler);
 
   ~PreBuiltSamplerObj() = default;
 
   std::shared_ptr<SamplerRT> Build() override;
 
+#ifndef ENABLE_ANDROID
+  std::shared_ptr<mindrecord::ShardOperator> BuildForMindDataset() override;
+#endif
+
   bool ValidateParams() override;
 
  private:
   std::shared_ptr<SamplerRT> sp_;
+  std::shared_ptr<mindrecord::ShardOperator> sp_minddataset_;
 };
 
 class RandomSamplerObj : public SamplerObj {

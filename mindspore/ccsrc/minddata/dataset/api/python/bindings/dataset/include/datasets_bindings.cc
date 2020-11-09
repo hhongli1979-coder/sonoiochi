@@ -178,8 +178,8 @@ PYBIND_REGISTER(ImageFolderNode, 2, ([](const py::module *m) {
                     .def(py::init([](std::string dataset_dir, bool decode, std::optional<py::handle> sampler,
                                      std::optional<py::list> extensions, std::optional<py::dict> class_indexing) {
                       bool recursive = true;
-                      auto node = std::make_shared<ImageFolderNode>(dataset_dir, decode, toSamplerObj(sampler), recursive,
-                                                                    toStringSet(extensions),
+                      auto node = std::make_shared<ImageFolderNode>(dataset_dir, decode, toSamplerObj(sampler),
+                                                                    recursive, toStringSet(extensions),
                                                                     toStringMap(class_indexing), nullptr);
                       THROW_IF_ERROR(node->ValidateParams());
                       return node;
@@ -212,7 +212,8 @@ PYBIND_REGISTER(Cifar100Node, 2, ([](const py::module *m) {
                   (void)py::class_<Cifar100Node, DatasetNode, std::shared_ptr<Cifar100Node>>(*m, "Cifar100Node",
                                                                                              "to create a Cifar100Node")
                     .def(py::init([](std::string dataset_dir, std::string usage, std::optional<py::handle> sampler) {
-                      auto cifar100 = std::make_shared<Cifar100Node>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
+                      auto cifar100 =
+                        std::make_shared<Cifar100Node>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
                       THROW_IF_ERROR(cifar100->ValidateParams());
                       return cifar100;
                     }));
@@ -236,8 +237,8 @@ PYBIND_REGISTER(CocoNode, 2, ([](const py::module *m) {
                                                                                      "to create a CocoNode")
                     .def(py::init([](std::string dataset_dir, std::string annotation_file, std::string task,
                                      bool decode, std::optional<py::handle> sampler) {
-                      std::shared_ptr<CocoNode> coco =
-                        std::make_shared<CocoNode>(dataset_dir, annotation_file, task, decode, toSamplerObj(sampler), nullptr);
+                      std::shared_ptr<CocoNode> coco = std::make_shared<CocoNode>(
+                        dataset_dir, annotation_file, task, decode, toSamplerObj(sampler), nullptr);
                       THROW_IF_ERROR(coco->ValidateParams());
                       return coco;
                     }));
@@ -276,6 +277,35 @@ PYBIND_REGISTER(ManifestNode, 2, ([](const py::module *m) {
                                                                      toStringMap(class_indexing), decode, nullptr);
                       THROW_IF_ERROR(manifest->ValidateParams());
                       return manifest;
+                    }));
+                }));
+
+PYBIND_REGISTER(MindDataNode, 2, ([](const py::module *m) {
+                  (void)py::class_<MindDataNode, DatasetNode, std::shared_ptr<MindDataNode>>(*m, "MindDataNode",
+                                                                                             "to create a MindDataNode")
+                    .def(py::init([](std::string dataset_file, std::optional<py::list> columns_list,
+                                     std::optional<py::handle> sampler, py::dict padded_sample, int64_t num_padded) {
+                      nlohmann::json padded_sample_json;
+                      std::map<std::string, std::string> sample_bytes;
+                      THROW_IF_ERROR(ToJson(padded_sample, &padded_sample_json, &sample_bytes));
+                      auto minddata =
+                        std::make_shared<MindDataNode>(dataset_file, toStringVector(columns_list),
+                                                       toSamplerObj(sampler, true), padded_sample_json, num_padded);
+                      minddata->SetSampleBytes(&sample_bytes);
+                      THROW_IF_ERROR(minddata->ValidateParams());
+                      return minddata;
+                    }))
+                    .def(py::init([](py::list dataset_file, std::optional<py::list> columns_list,
+                                     std::optional<py::handle> sampler, py::dict padded_sample, int64_t num_padded) {
+                      nlohmann::json padded_sample_json;
+                      std::map<std::string, std::string> sample_bytes;
+                      THROW_IF_ERROR(ToJson(padded_sample, &padded_sample_json, &sample_bytes));
+                      auto minddata =
+                        std::make_shared<MindDataNode>(toStringVector(dataset_file), toStringVector(columns_list),
+                                                       toSamplerObj(sampler, true), padded_sample_json, num_padded);
+                      minddata->SetSampleBytes(&sample_bytes);
+                      THROW_IF_ERROR(minddata->ValidateParams());
+                      return minddata;
                     }));
                 }));
 

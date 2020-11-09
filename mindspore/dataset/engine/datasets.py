@@ -3114,6 +3114,10 @@ class MindDataset(MappableDataset):
         ValueError: If shard_id is specified but num_shards is None.
     """
 
+    def parse(self, children=None):
+        return cde.MindDataNode(self.dataset_file, self.columns_list, self.sampler, self.new_padded_sample,
+                                self.num_padded).SetNumWorkers(self.num_parallel_workers)
+
     @check_minddataset
     def __init__(self, dataset_file, columns_list=None, num_parallel_workers=None,
                  shuffle=None, num_shards=None, shard_id=None,
@@ -3125,7 +3129,7 @@ class MindDataset(MappableDataset):
         else:
             self.load_dataset = True
         self.dataset_file = dataset_file
-        self.columns_list = columns_list
+        self.columns_list = _replace_none(columns_list, [])
         self.shuffle_option = shuffle
         self.num_shards = num_shards
         self.shard_id = shard_id
@@ -3140,11 +3144,17 @@ class MindDataset(MappableDataset):
 
         self.sampler = _select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         self.num_samples = num_samples
-        if num_padded is None:
-            num_padded = 0
 
         self.padded_sample = padded_sample
-        self.num_padded = num_padded
+        self.num_padded = _replace_none(num_padded, 0)
+
+        self.new_padded_sample = {}
+        if padded_sample:
+            for k, v in padded_sample.items():
+                if isinstance(v, np.ndarray):
+                    self.new_padded_sample[k] = v.tobytes()
+                else:
+                    self.new_padded_sample[k] = v
 
     def get_args(self):
         args = super().get_args()

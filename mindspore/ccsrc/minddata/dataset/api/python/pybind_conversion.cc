@@ -80,12 +80,23 @@ std::vector<std::shared_ptr<DatasetNode>> toDatasetNode(std::shared_ptr<DatasetN
   return vector;
 }
 
-std::shared_ptr<SamplerObj> toSamplerObj(std::optional<py::handle> py_sampler) {
+std::shared_ptr<SamplerObj> toSamplerObj(std::optional<py::handle> py_sampler, bool isMindDataset) {
   if (py_sampler) {
-    auto create = py::reinterpret_borrow<py::object>(py_sampler.value()).attr("create");
-    std::shared_ptr<SamplerRT> sampler = create().cast<std::shared_ptr<SamplerRT>>();
-    std::shared_ptr<SamplerObj> sampler_obj = std::make_shared<PreBuiltSamplerObj>(std::move(sampler));
-    return sampler_obj; 
+    std::shared_ptr<SamplerObj> sampler_obj;
+    if (!isMindDataset) {
+      // Common Sampler
+      std::shared_ptr<SamplerRT> sampler;
+      auto create = py::reinterpret_borrow<py::object>(py_sampler.value()).attr("create");
+      sampler = create().cast<std::shared_ptr<SamplerRT>>();
+      sampler_obj = std::make_shared<PreBuiltSamplerObj>(std::move(sampler));
+    } else {
+      // Mindrecord Sampler
+      std::shared_ptr<mindrecord::ShardOperator> sampler;
+      auto create = py::reinterpret_borrow<py::object>(py_sampler.value()).attr("create_for_minddataset");
+      sampler = create().cast<std::shared_ptr<mindrecord::ShardOperator>>();
+      sampler_obj = std::make_shared<PreBuiltSamplerObj>(std::move(sampler));
+    }
+    return sampler_obj;
   } else {
     THROW_IF_ERROR([]() { RETURN_STATUS_UNEXPECTED("Error: sampler input is not SamplerRT."); }());
   }
@@ -122,5 +133,31 @@ std::vector<std::shared_ptr<CsvBase>> toCSVBase(py::list csv_bases) {
   return vector;
 }
 
+Status ToJson(const py::handle &padded_sample, nlohmann::json *padded_sample_json,
+              std::map<std::string, std::string> *sample_bytes) {
+  for (const py::handle &key : padded_sample) {
+    if (py::isinstance<py::bytes>(padded_sample[key])) {
+      (*sample_bytes)[py::str(key).cast<std::string>()] = padded_sample[key].cast<std::string>();
+      // py::str(key) enter here will loss its key name, so we create an unuse key for it in json, to pass ValidateParam
+      (*padded_sample_json)[py::str(key).cast<std::string>()] = nlohmann::json::object();
+    } else {
+      nlohmann::json obj_json;
+      if (padded_sample[key].is_none()) {
+        obj_json = nullptr;
+      } else if (py::isinstance<py::int_>(padded_sample[key])) {
+        obj_json = padded_sample[key].cast<int64_t>();
+      } else if (py::isinstance<py::float_>(padded_sample[key])) {
+        obj_json = padded_sample[key].cast<double>();
+      } else if (py::isinstance<py::str>(padded_sample[key])) {
+        obj_json = padded_sample[key].cast<std::string>();  // also catch py::bytes
+      } else {
+        MS_LOG(ERROR) << "Python object convert to json failed: " << py::cast<std::string>(padded_sample[key]);
+        RETURN_STATUS_SYNTAX_ERROR("Python object convert to json failed");
+      }
+      (*padded_sample_json)[py::str(key).cast<std::string>()] = obj_json;
+    }
+  }
+  return Status::OK();
+}
 }  // namespace dataset
 }  // namespace mindspore
