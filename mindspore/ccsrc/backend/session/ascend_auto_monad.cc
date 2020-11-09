@@ -320,7 +320,7 @@ class AscendAutoMonadConverter {
 
   // Assign actual arguments to graph's formal arguments.
   void AssignArguments(const std::vector<AnfNodePtr> &args, const KernelGraphPtr &graph) {
-    auto &paras = graph->parameters();
+    auto &paras = graph->inputs();
     if (args.size() != paras.size()) {
       MS_LOG(EXCEPTION) << "Wrong arg number! " << graph->ToString() << " " << args.size() << " != " << paras.size();
     }
@@ -486,10 +486,7 @@ class ExecuteOrderGenerator {
   ~ExecuteOrderGenerator() = default;
 
   void Run() {
-    // Skip if graph already visited.
-    if (context_.IsVisited(graph_)) {
-      return;
-    }
+    // Mark graph is visited.
     context_.MarkVisited(graph_);
 
     // Generate topo-sorted kernel cnodes list for this graph.
@@ -500,12 +497,21 @@ class ExecuteOrderGenerator {
     for (auto cnode : cnodes) {
       // Push current node to execution order list.
       execution_order.push_back(cnode);
+      // For cnode with sub-graphs, such as LabelSwitch, LabelGoto,
+      // Generate execute order for these sub-graphs,
+      // and then append them to current execution order list.
       if (HasSubGraphs(cnode)) {
-        // For cnode with sub-graphs, such as LabelSwitch, LabelGoto,
-        // Generate execute order for these sub-graphs,
-        // and then append them to current execution order list.
+        // We use reversed order to generate sub-graph's execution order,
+        // because the true branch of LabelSwitch is the second one, but
+        // we want to make true branch ahead of false branch in the generated
+        // execution order.
         auto sub_graphs = GetSubGraphs(cnode);
-        for (auto &sub_graph : sub_graphs) {
+        for (auto iter = sub_graphs.rbegin(); iter != sub_graphs.rend(); iter++) {
+          auto &sub_graph = *iter;
+          if (context_.IsVisited(sub_graph)) {
+            // Skip visited sub-graphs.
+            continue;
+          }
           GenerateGraphOrder(sub_graph);
           AppendGraphOrder(execution_order, sub_graph);
         }
