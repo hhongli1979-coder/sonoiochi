@@ -713,6 +713,29 @@ def get_bprop_unsorted_segment_sum(self):
     return bprop
 
 
+@bprop_getters.register(P.UnsortedSegmentMax)
+def get_bprop_unsorted_segment_min(self):
+    """Generate bprop for UnsortedSegmentMax"""
+    equal = P.Equal()
+    cast = P.Cast()
+    divide = P.RealDiv()
+    get_dtype = P.DType()
+    select = P.Select()
+
+    def bprop(x, segment_ids, num_segments, out, dout):
+        gathered_outputs, zero_clipped_indices, is_positive = _GatherDropNegatives(out, segment_ids, None, None)
+        is_selected = equal(x, gathered_outputs)
+        is_selected = logical_and(is_selected, is_positive)
+        num_selected = unsorted_segment_sum(cast(is_selected, get_dtype(dout)),
+                                            segment_ids, num_segments)
+        weighted_grads = divide(dout, num_selected)
+        gathered_grads, _, _ = _GatherDropNegatives(weighted_grads, None,
+                                                    zero_clipped_indices, is_positive)
+        zeros = zeros_like(gathered_grads)
+        return select(is_selected, gathered_grads, zeros), zeros_like(segment_ids), zeros_like(num_segments)
+    return bprop
+
+
 @bprop_getters.register(P.UnsortedSegmentMin)
 def get_bprop_unsorted_segment_min(self):
     """Generate bprop for UnsortedSegmentMin"""
