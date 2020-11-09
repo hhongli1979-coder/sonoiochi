@@ -331,6 +331,19 @@ PYBIND_REGISTER(RandomNode, 2, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(TextFileNode, 2, ([](const py::module *m) {
+                  (void)py::class_<TextFileNode, DatasetNode, std::shared_ptr<TextFileNode>>(*m, "TextFileNode",
+                                                                                             "to create a TextFileNode")
+                    .def(py::init([](py::list dataset_files, int32_t num_samples,
+                                     int32_t shuffle, int32_t num_shards, int32_t shard_id) {
+                      std::shared_ptr<TextFileNode> textfile_node = std::make_shared<TextFileNode>(
+                        toStringVector(dataset_files), num_samples, toShuffleMode(shuffle),
+                        num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(textfile_node->ValidateParams());
+                      return textfile_node;
+                    }));
+                }));
+
 PYBIND_REGISTER(TFRecordNode, 2, ([](const py::module *m) {
                   (void)py::class_<TFRecordNode, DatasetNode, std::shared_ptr<TFRecordNode>>(*m, "TFRecordNode",
                                                                                              "to create a TFRecordNode")

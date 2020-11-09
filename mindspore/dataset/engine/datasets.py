@@ -5625,13 +5625,29 @@ class TextFileDataset(SourceDataset):
         >>> dataset = ds.TextFileDataset(dataset_files=dataset_files)
     """
 
+    def parse(self, children=None):
+        shuffle_flag = 2
+        if not isinstance(self.shuffle, Shuffle):
+            if self.shuffle:
+                shuffle_flag = 2
+            else:
+                shuffle_flag = 0
+        else:
+            if self.shuffle == Shuffle.GLOBAL:
+                shuffle_flag = 2
+            elif self.shuffle == Shuffle.FILES:
+                shuffle_flag = 1
+        return cde.TextFileNode(self.dataset_files, self.num_samples, shuffle_flag, self.num_shards, 
+                                self.shard_id).SetNumWorkers(self.num_parallel_workers)
+
     @check_textfiledataset
     def __init__(self, dataset_files, num_samples=None, num_parallel_workers=None,
                  shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, cache=None):
         super().__init__(num_parallel_workers=num_parallel_workers)
+        self.shuffle = shuffle
         self.dataset_files = self._find_files(dataset_files)
         self.dataset_files.sort()
-        self.num_samples = num_samples
+        self.num_samples = _replace_none(num_samples, 0)
 
         if not isinstance(shuffle, (bool, Shuffle)):
             raise TypeError("shuffle must be of type boolean or enum 'Shuffle'.")
@@ -5646,8 +5662,8 @@ class TextFileDataset(SourceDataset):
             self.shuffle_level = shuffle
             self.shuffle_files = True
 
-        self.num_shards = num_shards
-        self.shard_id = shard_id
+        self.num_shards = _replace_none(num_shards, 1)
+        self.shard_id = _replace_none(shard_id, 0)
 
         self.cache = cache
         # The text file dataset does not directly support a sampler.  It has provided sampling arguments
@@ -5655,7 +5671,7 @@ class TextFileDataset(SourceDataset):
         # the pipeline contains a cache.  If there is no cache above it, then this sampler is not used.
         sampler_shuffle = self.shuffle_files
         sampler = None
-        self.sampler = _select_sampler(self.num_samples, sampler, sampler_shuffle, num_shards, shard_id,
+        self.sampler = _select_sampler(num_samples, sampler, sampler_shuffle, num_shards, shard_id,
                                        non_mappable=True)
 
     def get_args(self):
