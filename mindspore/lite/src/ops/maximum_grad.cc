@@ -19,8 +19,11 @@
 #include "src/common/log_adapter.h"
 #ifdef PRIMITIVE_WRITEABLE
 #include <float.h>
-
 #include "tools/converter/quantizer/quantize_util.h"
+#endif
+
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
 #endif
 
 namespace mindspore {
@@ -62,6 +65,11 @@ int MaximumGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuf
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+PrimitiveC *MaximumGradCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<MaximumGrad>(primitive);
+}
+Registry MaximumGradRegistry(schema::PrimitiveType_MaximumGrad, MaximumGradCreator);
+
 #endif
 int MaximumGrad::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
   if (inputs_.size() != 3) {

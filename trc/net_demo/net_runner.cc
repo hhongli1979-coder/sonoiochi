@@ -324,9 +324,9 @@ int NetRunner::train() {
   assert(model != nullptr);
 
   auto context = new mindspore::lite::Context;
-  context->device_type_ = mindspore::lite::DT_CPU;
-  context->cpu_bind_mode_ = mindspore::lite::NO_BIND;
+  context->device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = mindspore::lite::NO_BIND;
   context->thread_num_ = 1;
+
   auto session = mindspore::session::TrainSession::CreateSession(context);
   assert(nullptr != session);
   auto ret = session->CompileTrainGraph(model);

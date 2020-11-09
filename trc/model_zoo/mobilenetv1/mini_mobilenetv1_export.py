@@ -16,6 +16,6 @@ n.set_train()
 predict=M.Tensor(np.ones((32,1,32,32)), M.float32)
 label = M.Tensor(np.zeros([32, 10]).astype(np.float32))
 net = TrainStepWrap(NetWithLossClass(n))
-export(net, predict, label, file_name="mini_mobilenetv1_tod.pb", file_format='MINDIR')
+export(net, predict, label, file_name="mini_mobilenetv1_tod.mindir", file_format='MINDIR')
 
 print("finished exporting")

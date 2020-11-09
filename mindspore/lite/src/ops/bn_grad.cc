@@ -78,6 +78,12 @@ int BNGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers:
   return RET_OK;
 }
 
+PrimitiveC *BNGradCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<BNGrad>(primitive);
+}
+Registry BNGradRegistry(schema::PrimitiveType_BNGrad, BNGradCreator);
+
+
 float BNGrad::GetEps() const { return this->primitive_->value_as_BNGrad()->eps(); }
 float BNGrad::GetMomentum() const { return this->primitive_->value_as_BNGrad()->momentum(); }
 #endif
