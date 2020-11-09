@@ -38,7 +38,17 @@ int DropoutGradCPUKernel::Init() {
     MS_LOG(ERROR) << "Dropout op_parameter_ nullptr";
     return RET_NULL_PTR;
   }
-  scale_ = 1. / (1. - param->ratio_);
+
+  if ((param->ratio_ > 1.0f) || (param->ratio_ < 0.0f)) {
+    MS_LOG(ERROR) << "unsupported ratio value - Dropout ratio should be between zero to one";
+    return RET_ERROR;
+  }
+
+  if (param->ratio_ == 1.0f) {
+    scale_ = 1.0f;
+  } else {
+    scale_ = 1. / (1. - param->ratio_);
+  }
   if (!InferShapeDone()) {
     return RET_OK;
   }
