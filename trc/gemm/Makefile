@@ -6,10 +6,10 @@ MSDIR:=$(BASE_DIR)/mindspore/lite/build/src
 SRC:=gemm_runner.cc 
 OBJ:=$(SRC:.cc=.o)
 
-CFLAGS := -g -std=c++17  \
+CFLAGS := -g -std=c++17 \
 	-I $(BASE_DIR)/mindspore/lite \
 	-I $(BASE_DIR)/mindspore/lite/build \
-	-I $(BASE_DIR)/mindspore/lite/nnacl/fp32_grad \
+	-I $(BASE_DIR)/mindspore/lite/nnacl \
 	-I $(BASE_DIR)/mindspore/core \
 	-I $(BASE_DIR)/third_party/flatbuffers/include \
 	-I $(BASE_DIR)/third_party/securec/include  \
@@ -18,7 +18,13 @@ CFLAGS := -g -std=c++17  \
 
 
 LDFLAGS := -L$(MSDIR) -l$(MSLIB) -lpthread -Wl,-rpath,$(MSDIR)
-  
+
+ifeq ($(TARGET),rpi4)
+CXX := aarch64-linux-gnu-g++-10
+LD :=  aarch64-linux-gnu-ld
+#LDFLAGS = $(BASE_DIR)/mindspore/lite/build//src/libmindspore-lite.a -pthread
+LDFLAGS += -ldl
+endif    
 
 #LDFLAGS += ../build/mindspore/_deps/protobuf-src/_build/libprotobuf.a
 #LDFLAGS += ../third_party/protobuf/src/.libs/libprotobuf.a

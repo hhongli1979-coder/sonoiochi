@@ -6,10 +6,17 @@ git branch tod_m
 git checkout tod_m
 git branch -D export
 git pull upstream master
+#fix and test
+git commit -a
+# clang format changed files
+./trc/clang.sh
+git commit -a #check that only relevant file changed.
 git diff -u --binary upstream/master -- mindspore/lite > export.diff
 #share with others if needed
 git push origin tod_m
 
+
+# transfer to export !
 git checkout -b export upstream/master
 git apply --binary export.diff
 git add mindspore/lite/src mindspore/lite/test mindspore/lite/include mindspore/lite/nnacl
@@ -29,8 +36,9 @@ git checkout tod_m
 git apply tod_m.diff
 
 #merge back to tod
+git checkout tod
 git merge tod_m
-
+git commit -a
 
 
 
@@ -42,3 +50,5 @@ git merge tod_m
 #issues:
 # if change in submodule:
 # git submodule update
+# to see pr.sh file
+git show tod:trc/pr.sh

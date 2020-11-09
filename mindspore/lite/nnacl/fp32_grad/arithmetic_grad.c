@@ -49,8 +49,8 @@ void MaximumByAxes(const float *input0, const float *input1, const float *dy, co
       output1[offset] = input1[offset] >= input0[offset] ? dy[offset]: 0.;
     } while (NextIndex(num_dims, input0_dims, input_iter));
   } else {
-    for (int idx = 0; idx < num_output0; ++idx) output0[idx] = 0;  // zero output
-    for (int idx = 0; idx < num_output1; ++idx) output1[idx] = 0;  // zero output
+    for (int idx = 0; idx < num_output0; ++idx) output0[idx] = 0.;  // zero output
+    for (int idx = 0; idx < num_output1; ++idx) output1[idx] = 0.;  // zero output
 
     int input_iter[8] = {0};
     int axes0[5] = {0};
