@@ -13,7 +13,6 @@
 # limitations under the License.
 # ==============================================================================
 import os, sys
-import re
 import tempfile
 import numpy as np
 import mindspore as ms
@@ -46,13 +45,10 @@ class Capture(object):
         return out
 
 
-def check_output(output, pattern_expect):
+def check_output(output, patterns):
     out = ''.join(output)
-    for pattern, expect in pattern_expect.items():
-        result = re.search(pattern, out, re.S)
-        assert result != None, "Can not find output matching the pattern: " + repr(pattern) + " !"
-        assert result.group(1) == expect, ("pattern: " + repr(pattern) + "\nexpect: " + repr(expect) +
-               "\nresult: " + repr(result.group(1)))
+    for pattern in patterns:
+        assert out.find(pattern) != -1, "Can not find:\n" + pattern
 
 
 class Print(Cell):
@@ -77,9 +73,9 @@ def test_print():
     # auto_monad_print() cannot be expanded, otherwise output is []. 
     auto_monad_print()
     output = cap.stop()
-    pattern_expect = {r'input_x:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)',
-                      r'input_y:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)'}
-    check_output(output, pattern_expect)
+    patterns = {'input_x:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
+                'input_y:\nTensor(shape=[1], dtype=Int32, value=4)'}
+    check_output(output, patterns)
 
 
 class Print_Add(Cell):
@@ -107,9 +103,9 @@ def test_print_add():
     cap.start()
     auto_monad_print_add()
     output = cap.stop()
-    pattern_expect = {r'input_x:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=7)',
-                      r'input_y:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)'}
-    check_output(output, pattern_expect)
+    patterns = {'input_x:\nTensor(shape=[1], dtype=Int32, value=7)\n' \
+                'input_y:\nTensor(shape=[1], dtype=Int32, value=4)'}
+    check_output(output, patterns)
 
 
 class Print_Assign(Cell):
@@ -137,9 +133,9 @@ def test_print_assign():
     cap.start()
     auto_monad_print_assign()
     output = cap.stop()
-    pattern_expect = {r'before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=1)',
-                      r'after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)'}
-    check_output(output, pattern_expect)
+    patterns = {'before:\nTensor(shape=[1], dtype=Int32, value=1)',
+                'after:\nTensor(shape=[1], dtype=Int32, value=3)'}
+    check_output(output, patterns)
 
 
 class Print_Assign_Add(Cell):
@@ -171,9 +167,9 @@ def test_print_assign_add():
     cap.start()
     auto_monad_print_assign_add()
     output = cap.stop()
-    pattern_expect = {r'before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=1)',
-                      r'after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)'}
-    check_output(output, pattern_expect)
+    patterns = {'before:\nTensor(shape=[1], dtype=Int32, value=1)',
+                'after:\nTensor(shape=[1], dtype=Int32, value=3)'}
+    check_output(output, patterns)
 
 
 # issue I1Q4ND
@@ -192,7 +188,7 @@ class Print_While(Cell):
 
 def test_print_while():
     def auto_monad_print_while():
-        input_x = Tensor(3, dtype=ms.int32)
+        input_x = Tensor(1, dtype=ms.int32)
         input_y = Tensor(4, dtype=ms.int32)
         net = Print_While()
         out = net(input_x, input_y)
@@ -202,11 +198,15 @@ def test_print_while():
     cap.start()
     auto_monad_print_while()
     output = cap.stop()
-    pattern_expect = {r'input_x before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)',
-                      r'input_y before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)',
-                      r'input_x after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)',
-                      r'input_y after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)'}
-    check_output(output, pattern_expect)
+    patterns = {'input_x before:\nTensor(shape=[1], dtype=Int32, value=1)\n' \
+                'input_y before:\nTensor(shape=[1], dtype=Int32, value=4)',
+                'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
+                'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)',
+                'input_x after:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
+                'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)',
+                'input_x after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
+                'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)'}
+    check_output(output, patterns)
 
 
 class Print_If(Cell):
@@ -234,11 +234,11 @@ def test_print_if():
     cap.start()
     auto_monad_print_if()
     output = cap.stop()
-    pattern_expect = {r'input_x before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)',
-                      r'input_y before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)',
-                      r'input_x after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)',
-                      r'input_y after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)'}
-    check_output(output, pattern_expect)
+    patterns = {'input_x before:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
+                'input_y before:\nTensor(shape=[1], dtype=Int32, value=4)',
+                'input_x after:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
+                'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)'}
+    check_output(output, patterns)
 
 
 class Print_Assign_While(Cell):
@@ -246,12 +246,12 @@ class Print_Assign_While(Cell):
         super().__init__()
         self.print = op.Print()
         self.assign = op.Assign()
-        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+        self.para = Parameter(Tensor(0, dtype=ms.int32), name='para')
 
     def construct(self, x, y):
         self.print("input_x before:", x, "input_y before:", y, "para before:", self.para)
-        self.para = x
         while x < y:
+            self.para = x
             x = self.para + 1
             self.print("input_x after:", x, "input_y after:", y, "para after:", self.para)
         return x
@@ -259,7 +259,7 @@ class Print_Assign_While(Cell):
 
 def test_print_assign_while():
     def auto_monad_print_assign_while():
-        input_x = Tensor(3, dtype=ms.int32)
+        input_x = Tensor(1, dtype=ms.int32)
         input_y = Tensor(4, dtype=ms.int32)
         net = Print_Assign_While()
         out = net(input_x, input_y)
@@ -269,13 +269,20 @@ def test_print_assign_while():
     cap.start()
     auto_monad_print_assign_while()
     output = cap.stop()
-    pattern_expect = {r'input_x before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)',
-                      r'input_y before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)',
-                      r'para before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=1)',
-                      r'input_x after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)',
-                      r'input_y after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)',
-                      r'para after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)'}
-    check_output(output, pattern_expect)
+    patterns = {
+        'input_x before:\nTensor(shape=[1], dtype=Int32, value=1)\n' \
+        'input_y before:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
+        'para before:\nTensor(shape=[1], dtype=Int32, value=0)',
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
+        'para after:\nTensor(shape=[1], dtype=Int32, value=1)',
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
+        'para after:\nTensor(shape=[1], dtype=Int32, value=2)',
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
+        'para after:\nTensor(shape=[1], dtype=Int32, value=3)'}
+    check_output(output, patterns)
 
 
 class Print_Assign_If(Cell):
@@ -306,13 +313,14 @@ def test_print_assign_if():
     cap.start()
     auto_monad_print_assign_if()
     output = cap.stop()
-    pattern_expect = {r'input_x before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)',
-                      r'input_y before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)',
-                      r'para before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=1)',
-                      r'input_x after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)',
-                      r'input_y after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)',
-                      r'para after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)'}
-    check_output(output, pattern_expect)
+    patterns = {
+        'input_x before:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
+        'input_y before:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
+        'para before:\nTensor(shape=[1], dtype=Int32, value=1)',
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
+        'para after:\nTensor(shape=[1], dtype=Int32, value=3)'}
+    check_output(output, patterns)
 
 
 class Assign(Cell):
@@ -536,7 +544,7 @@ class Print_For(Cell):
     def construct(self, x, y):
         y = x + y
         self.print("input_x before:", x, "input_y before:", y)
-        for i in range(1):
+        for i in range(3):
             y = y + 1
             self.print("input_x after:", x, "input_y after:", y)
         return y
@@ -546,7 +554,7 @@ def test_print_for():
     def auto_monad_print_for():
         input_x = Tensor(2, dtype=ms.int32)
         input_y = Tensor(4, dtype=ms.int32)
-        expect = Tensor(7, dtype=ms.int32)
+        expect = Tensor(9, dtype=ms.int32)
         net = Print_For()
         out = net(input_x, input_y)
         assert out == expect
@@ -555,11 +563,16 @@ def test_print_for():
     cap.start()
     auto_monad_print_for()
     output = cap.stop()
-    pattern_expect = {r'input_x before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=2)',
-                      r'input_y before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=6)',
-                      r'input_x after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=2)',
-                      r'input_y after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=7)'}
-    check_output(output, pattern_expect)
+    patterns = {
+        'input_x before:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
+        'input_y before:\nTensor(shape=[1], dtype=Int32, value=6)',
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=7)',
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=8)',
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=9)'}
+    check_output(output, patterns)
 
 
 class Print_Assign_For(Cell):
@@ -571,7 +584,7 @@ class Print_Assign_For(Cell):
     def construct(self, x, y):
         y = x + y
         self.print("input_x before:", x, "input_y before:", y, "para before:", self.para)
-        for i in range(1):
+        for i in range(3):
             y = y + 1
             self.para = x + y
             self.print("input_x after:", x, "input_y after:", y, "para after:", self.para)
@@ -582,7 +595,7 @@ def test_print_assign_for():
     def auto_monad_print_assign_for():
         input_x = Tensor(2, dtype=ms.int32)
         input_y = Tensor(4, dtype=ms.int32)
-        expect = Tensor(7, dtype=ms.int32)
+        expect = Tensor(9, dtype=ms.int32)
         net = Print_Assign_For()
         out = net(input_x, input_y)
         assert out == expect
@@ -591,13 +604,20 @@ def test_print_assign_for():
     cap.start()
     auto_monad_print_assign_for()
     output = cap.stop()
-    pattern_expect = {r'input_x before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=2)',
-                      r'input_y before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=6)',
-                      r'para before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=1)',
-                      r'input_x after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=2)',
-                      r'input_y after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=7)',
-                      r'para after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=9)'}
-    check_output(output, pattern_expect)
+    patterns = {
+        'input_x before:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
+        'input_y before:\nTensor(shape=[1], dtype=Int32, value=6)\n' \
+        'para before:\nTensor(shape=[1], dtype=Int32, value=1)',
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=7)\n' \
+        'para after:\nTensor(shape=[1], dtype=Int32, value=9)',
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=8)\n' \
+        'para after:\nTensor(shape=[1], dtype=Int32, value=10)',
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=9)\n' \
+        'para after:\nTensor(shape=[1], dtype=Int32, value=11)'}
+    check_output(output, patterns)
 
 
 class Assign_For(Cell):
