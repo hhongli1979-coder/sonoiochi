@@ -81,7 +81,10 @@ TEST_F(TestSoftmaxCrossEntropyFp32, SoftmaxCrossEntropyFp32) {
 
   ((mindspore::kernel::SparseSoftmaxCrossEntropyWithLogitsCPUKernel *)kernel_obj)->train();
   kernel_obj->Run();
-
+  // normalize by batch size the result
+  for (int i = 0; i < 24; i++) {
+    grad[i] /= 6;
+  }
   printf("==================output data=================\n");
   for (int i = 0; i < 12; i++) {
     std::cout << grad[i] << " ,";
