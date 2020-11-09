@@ -54,7 +54,7 @@ def test_celeba_dataset_op():
     data = data.map(operations=resize_op, input_columns=["image"])
 
     count = 0
-    for item in data.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for item in data.create_dict_iterator(num_epochs=1):
         logger.info("----------image--------")
         logger.info(item["image"])
         count = count + 1
@@ -84,7 +84,7 @@ def test_celeba_dataset_ext():
 def test_celeba_dataset_distribute():
     data = ds.CelebADataset(DATA_DIR, decode=True, num_shards=2, shard_id=0)
     count = 0
-    for item in data.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for item in data.create_dict_iterator(num_epochs=1):
         logger.info("----------image--------")
         logger.info(item["image"])
         logger.info("----------attr--------")
@@ -93,7 +93,7 @@ def test_celeba_dataset_distribute():
     assert count == 2
 
 
-def skip_test_celeba_get_dataset_size():
+def test_celeba_get_dataset_size():
     data = ds.CelebADataset(DATA_DIR, shuffle=False, decode=True)
     size = data.get_dataset_size()
     assert size == 4
@@ -115,4 +115,4 @@ if __name__ == '__main__':
     test_celeba_dataset_op()
     test_celeba_dataset_ext()
     test_celeba_dataset_distribute()
-    skip_test_celeba_get_dataset_size()
+    test_celeba_get_dataset_size()

@@ -15,7 +15,7 @@
 import pytest
 import mindspore.dataset as ds
 from mindspore import log as logger
-from util_c_api import config_get_set_num_parallel_workers, config_get_set_seed
+from util import config_get_set_num_parallel_workers, config_get_set_seed
 
 
 DATA_FILE = "../data/dataset/testTextFileDataset/1.txt"

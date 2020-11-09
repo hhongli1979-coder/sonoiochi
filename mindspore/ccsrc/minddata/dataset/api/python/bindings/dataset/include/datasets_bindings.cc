@@ -146,14 +146,6 @@ PYBIND_REGISTER(
         },
         py::arg("count"))
       .def(
-        "Take",
-        [](std::shared_ptr<DatasetNode> self, int32_t count) {
-          auto take = std::make_shared<TakeNode>(self, count);
-          THROW_IF_ERROR(take->ValidateParams());
-          return take;
-        },
-        py::arg("count") = -1)
-      .def(
         "Zip",
         [](std::shared_ptr<DatasetNode> self, py::list datasets) {
           auto zip = std::make_shared<ZipNode>(std::move(toDatasetNode(self, datasets)));

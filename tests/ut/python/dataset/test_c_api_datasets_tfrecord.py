@@ -21,7 +21,7 @@ import pytest
 import mindspore.common.dtype as mstype
 import mindspore.c_dataset as ds
 from mindspore import log as logger
-from util_c_api import save_and_check_dict
+from util import save_and_check_dict
 
 
 FILES = ["../data/dataset/testTFTestAllTypes/test.data"]
