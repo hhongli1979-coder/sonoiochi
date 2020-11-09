@@ -303,7 +303,7 @@ class SampledSoftmaxLoss(_Loss):
         self.sampled_values = sampled_values
         self.remove_accidental_hits = remove_accidental_hits
         self.seed = seed
-        self.sampler = P.UniformSampler(
+        self.sampler = P.UniformCandidateSampler(
             num_true,
             num_sampled,
             True,
@@ -543,7 +543,7 @@ class CosineEmbeddingLoss(_Loss):
         >>> x1 = Tensor(np.array([[0.3, 0.8], [0.4, 0.3]]), mindspore.float32)
         >>> x2 = Tensor(np.array([[0.4, 1.2], [-0.4, -0.9]]), mindspore.float32)
         >>> y = Tensor(np.array([1,-1]), mindspore.int32)
-        >>> cosine_embedding_loss = P.CosineEmbeddingLoss()
+        >>> cosine_embedding_loss = nn.CosineEmbeddingLoss()
         >>> cosine_embedding_loss(x1, x2, y)
         [0.0003426671]
     """

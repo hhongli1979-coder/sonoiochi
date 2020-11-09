@@ -319,6 +319,8 @@ class ReLU6(PrimitiveWithInfer):
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> relu6 = P.ReLU6()
         >>> result = relu6(input_x)
+        [[0. 4. 0.]
+         [2. 0. 6.]]
     """
 
     @prim_attr_register
@@ -352,7 +354,7 @@ class ReLUV2(PrimitiveWithInfer):
         >>> relu_v2 = P.ReLUV2()
         >>> output = relu_v2(input_x)
         ([[[[1., 0.], [0., 4.]], [[0., 6.], [7., 0.]]]],
-         [[[[1, 0], [2, 0]], [[2, 0], [1, 0]]]])
+         [[[[[1, 0], [2, 0]], [[2, 0], [1, 0]]]]])
     """
 
     @prim_attr_register
@@ -599,10 +601,10 @@ class FusedBatchNorm(Primitive):
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`.
-        - **scale** (Tensor) - Tensor of shape :math:`(C,)`.
-        - **bias** (Tensor) - Tensor of shape :math:`(C,)`.
-        - **mean** (Tensor) - Tensor of shape :math:`(C,)`.
-        - **variance** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **scale** (Parameter) - Tensor of shape :math:`(C,)`.
+        - **bias** (Parameter) - Tensor of shape :math:`(C,)`.
+        - **mean** (Parameter) - Tensor of shape :math:`(C,)`.
+        - **variance** (Parameter) - Tensor of shape :math:`(C,)`.
 
     Outputs:
         Tuple of 5 Tensor, the normalized input and the updated parameters.
@@ -614,13 +616,30 @@ class FusedBatchNorm(Primitive):
         - **updated_moving_variance** (Tensor) - Tensor of shape :math:`(C,)`.
 
     Examples:
+        >>> import mindspore
+        >>> import mindspore.nn as nn
+        >>> import numpy as np
+        >>> from mindspore import Parameter
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops import operations as P
+        >>> class FusedBatchNormNet(nn.Cell):
+        >>>     def __init__(self):
+        >>>         super(FusedBatchNormNet, self).__init__()
+        >>>         self.fused_batch_norm = P.FusedBatchNorm()
+        >>>         self.scale = Parameter(Tensor(np.ones([64]), mindspore.float32), name="scale")
+        >>>         self.bias = Parameter(Tensor(np.ones([64]), mindspore.float32), name="bias")
+        >>>         self.mean = Parameter(Tensor(np.ones([64]), mindspore.float32), name="mean")
+        >>>         self.variance = Parameter(Tensor(np.ones([64]), mindspore.float32), name="variance")
+        >>>
+        >>>     def construct(self, input_x):
+        >>>         out = self.fused_batch_norm(input_x, self.scale, self.bias, self.mean, self.variance)
+        >>>         return out
+        >>>
         >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
-        >>> scale = Tensor(np.ones([64]), mindspore.float32)
-        >>> bias = Tensor(np.ones([64]), mindspore.float32)
-        >>> mean = Tensor(np.ones([64]), mindspore.float32)
-        >>> variance = Tensor(np.ones([64]), mindspore.float32)
-        >>> op = P.FusedBatchNorm()
-        >>> output = op(input_x, scale, bias, mean, variance)
+        >>> net = FusedBatchNormNet()
+        >>> output = net(input_x)
+        >>> output[0].shape
+        (128, 64, 32, 64)
     """
     __mindspore_signature__ = (
         sig.make_sig('input_x', dtype=sig.sig_dtype.T2),
@@ -671,12 +690,12 @@ class FusedBatchNormEx(PrimitiveWithInfer):
     Inputs:
         - **input_x** (Tensor) - The input of FusedBatchNormEx, Tensor of shape :math:`(N, C)`,
           data type: float16 or float32.
-        - **scale** (Tensor) - Parameter scale, same with gamma above-mentioned, Tensor of shape :math:`(C,)`,
+        - **scale** (Parameter) - Parameter scale, same with gamma above-mentioned, Tensor of shape :math:`(C,)`,
           data type: float32.
-        - **bias** (Tensor) - Parameter bias, same with beta above-mentioned, Tensor of shape :math:`(C,)`,
+        - **bias** (Parameter) - Parameter bias, same with beta above-mentioned, Tensor of shape :math:`(C,)`,
           data type: float32.
-        - **mean** (Tensor) - mean value, Tensor of shape :math:`(C,)`, data type: float32.
-        - **variance** (Tensor) - variance value, Tensor of shape :math:`(C,)`, data type: float32.
+        - **mean** (Parameter) - mean value, Tensor of shape :math:`(C,)`, data type: float32.
+        - **variance** (Parameter) - variance value, Tensor of shape :math:`(C,)`, data type: float32.
 
     Outputs:
         Tuple of 6 Tensors, the normalized input, the updated parameters and reserve.
@@ -690,13 +709,30 @@ class FusedBatchNormEx(PrimitiveWithInfer):
         - **reserve** (Tensor) - reserve space, Tensor of shape :math:`(C,)`, data type: float32.
 
     Examples:
+        >>> import mindspore
+        >>> import mindspore.nn as nn
+        >>> import numpy as np
+        >>> from mindspore import Parameter
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops import operations as P
+        >>> class FusedBatchNormExNet(nn.Cell):
+        >>>     def __init__(self):
+        >>>         super(FusedBatchNormExNet, self).__init__()
+        >>>         self.fused_batch_norm_ex = P.FusedBatchNormEx()
+        >>>         self.scale = Parameter(Tensor(np.ones([64]), mindspore.float32), name="scale")
+        >>>         self.bias = Parameter(Tensor(np.ones([64]), mindspore.float32), name="bias")
+        >>>         self.mean = Parameter(Tensor(np.ones([64]), mindspore.float32), name="mean")
+        >>>         self.variance = Parameter(Tensor(np.ones([64]), mindspore.float32), name="variance")
+        >>>
+        >>>     def construct(self, input_x):
+        >>>         out = self.fused_batch_norm_ex(input_x, self.scale, self.bias, self.mean, self.variance)
+        >>>         return out
+        >>>
         >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
-        >>> scale = Tensor(np.ones([64]), mindspore.float32)
-        >>> bias = Tensor(np.ones([64]), mindspore.float32)
-        >>> mean = Tensor(np.ones([64]), mindspore.float32)
-        >>> variance = Tensor(np.ones([64]), mindspore.float32)
-        >>> op = P.FusedBatchNormEx()
-        >>> output = op(input_x, scale, bias, mean, variance)
+        >>> net = FusedBatchNormExNet()
+        >>> output = net(input_x)
+        >>> output[0].shape
+        (128, 64, 32, 64)
     """
     __mindspore_signature__ = (
         sig.make_sig('input_x', dtype=sig.sig_dtype.T2),
@@ -754,7 +790,7 @@ class BNTrainingReduce(PrimitiveWithInfer):
 
     Examples:
         >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
-        >>> bn_training_reduce = P.BNTrainingReduce(input_x)
+        >>> bn_training_reduce = P.BNTrainingReduce()
         >>> output = bn_training_reduce(input_x)
     """
 
@@ -836,12 +872,12 @@ class BNTrainingUpdate(PrimitiveWithInfer):
         validator.check_equal_int(len(b), 1, "b rank", self.name)
         validator.check_equal_int(len(mean), 1, "mean rank", self.name)
         validator.check_equal_int(len(variance), 1, "variance rank", self.name)
-        validator.check("sum shape", sum, "x_shape[1]", x[1], Rel.EQ, self.name)
+        validator.check("sum shape", sum[0], "x_shape[1]", x[1], Rel.EQ, self.name)
         validator.check("square_sum shape", square_sum, "sum", sum, Rel.EQ, self.name)
-        validator.check("scale shape", scale, "x_shape[1]", x[1], Rel.EQ, self.name)
-        validator.check("offset shape", b, "x_shape[1]", x[1], Rel.EQ, self.name)
-        validator.check("mean shape", mean, "x_shape[1]", x[1], Rel.EQ, self.name)
-        validator.check("variance shape", variance, "x_shape[1]", x[1], Rel.EQ, self.name)
+        validator.check("scale shape", scale[0], "x_shape[1]", x[1], Rel.EQ, self.name)
+        validator.check("offset shape", b[0], "x_shape[1]", x[1], Rel.EQ, self.name)
+        validator.check("mean shape", mean[0], "x_shape[1]", x[1], Rel.EQ, self.name)
+        validator.check("variance shape", variance[0], "x_shape[1]", x[1], Rel.EQ, self.name)
         return (x, variance, variance, variance, variance)
 
     def infer_dtype(self, x, sum, square_sum, scale, b, mean, variance):
@@ -892,7 +928,7 @@ class BatchNorm(PrimitiveWithInfer):
         - **reserve_space_2** (Tensor) - Tensor of shape :math:`(C,)`.
 
     Examples:
-        >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
+        >>> input_x = Tensor(np.ones([32, 64]), mindspore.float32)
         >>> scale = Tensor(np.ones([64]), mindspore.float32)
         >>> bias = Tensor(np.ones([64]), mindspore.float32)
         >>> mean = Tensor(np.ones([64]), mindspore.float32)
@@ -2558,7 +2594,11 @@ class ResizeBilinear(PrimitiveWithInfer):
         >>> tensor = Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mindspore.float32)
         >>> resize_bilinear = P.ResizeBilinear((5, 5))
         >>> result = resize_bilinear(tensor)
-        >>> assert result.shape == (1, 1, 5, 5)
+        [[[[1. 2. 3. 4. 5.]
+           [1. 2. 3. 4. 5.]
+           [1. 2. 3. 4. 5.]
+           [1. 2. 3. 4. 5.]
+           [1. 2. 3. 4. 5.]]]]
     """
 
     @prim_attr_register
@@ -4548,8 +4588,8 @@ class SparseApplyProximalAdagrad(PrimitiveWithCheck):
         >>>     def __init__(self):
         >>>         super(Net, self).__init__()
         >>>         self.sparse_apply_proximal_adagrad = P.SparseApplyProximalAdagrad()
-        >>>         self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
+        >>>         self.var = Parameter(Tensor(np.random.rand(1, 3).astype(np.float32)), name="var")
+        >>>         self.accum = Parameter(Tensor(np.random.rand(1, 3).astype(np.float32)), name="accum")
         >>>         self.lr = 0.01
         >>>         self.l1 = 0.0
         >>>         self.l2 = 0.0
@@ -4558,9 +4598,11 @@ class SparseApplyProximalAdagrad(PrimitiveWithCheck):
                                                              self.l2, grad, indices)
         >>>         return out
         >>> net = Net()
-        >>> grad = Tensor(np.random.rand(3, 3).astype(np.float32))
-        >>> indices = Tensor(np.ones((3,), np.int32))
+        >>> grad = Tensor(np.random.rand(1, 3).astype(np.float32))
+        >>> indices = Tensor(np.ones((1,), np.int32))
         >>> output = net(grad, indices)
+        ([[6.94971561e-01, 5.24479389e-01, 5.52502394e-01]],
+         [[1.69961065e-01, 9.21632349e-01, 7.83344746e-01]])
     """
 
     __mindspore_signature__ = (
@@ -5261,18 +5303,21 @@ class SparseApplyFtrlV2(PrimitiveWithInfer):
         >>>         super(SparseApplyFtrlV2Net, self).__init__()
         >>>         self.sparse_apply_ftrl_v2 = P.SparseApplyFtrlV2(lr=0.01, l1=0.0, l2=0.0,
                                                                     l2_shrinkage=0.0, lr_power=-0.5)
-        >>>         self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
-        >>>         self.linear = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="linear")
+        >>>         self.var = Parameter(Tensor(np.random.rand(1, 3).astype(np.float32)), name="var")
+        >>>         self.accum = Parameter(Tensor(np.random.rand(1, 3).astype(np.float32)), name="accum")
+        >>>         self.linear = Parameter(Tensor(np.random.rand(1, 3).astype(np.float32)), name="linear")
         >>>
         >>>     def construct(self, grad, indices):
         >>>         out = self.sparse_apply_ftrl_v2(self.var, self.accum, self.linear, grad, indices)
         >>>         return out
         >>>
         >>> net = SparseApplyFtrlV2Net()
-        >>> grad = Tensor(np.random.rand(3, 3).astype(np.float32))
-        >>> indices = Tensor(np.ones([3]), mindspore.int32)
+        >>> grad = Tensor(np.random.rand(1, 3).astype(np.float32))
+        >>> indices = Tensor(np.ones([1]), mindspore.int32)
         >>> output = net(grad, indices)
+        ([[3.98493223e-02, 4.38684933e-02, 8.25387388e-02]],
+         [[6.40987396e-01, 7.19417334e-01, 1.52606890e-01]],
+         [[7.43463933e-01, 2.92334408e-01, 6.81572020e-01]])
     """
 
     __mindspore_signature__ = (
@@ -5436,7 +5481,7 @@ class CTCGreedyDecoder(PrimitiveWithInfer):
           `num_labels` indicates the number of actual labels. Blank labels are reserved.
           Default blank label is `num_classes - 1`. Data type must be float32 or float64.
         - **sequence_length** (Tensor) - A tensor containing sequence lengths with the shape of (`batch_size`).
-          The type must be int32. Each value in the tensor must not greater than `max_time`.
+          The type must be int32. Each value in the tensor must be equal to or less than `max_time`.
 
     Outputs:
         - **decoded_indices** (Tensor) - A tensor with shape of (`total_decoded_outputs`, 2).
@@ -5651,13 +5696,30 @@ class DynamicRNN(PrimitiveWithInfer):
           Has the same type with input `b`.
 
     Examples:
+        >>> import mindspore
+        >>> import mindspore.nn as nn
+        >>> import numpy as np
+        >>> from mindspore import Parameter
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops import operations as P
+        >>> import mindspore.context as context
+        >>> context.set_context(mode=context.GRAPH_MODE)
+        >>> class DynamicRNNNet(nn.Cell):
+        >>>     def __init__(self):
+        >>>         super(DynamicRNNNet, self).__init__()
+        >>>         self.dynamic_rnn = P.DynamicRNN()
+        >>>
+        >>>     def construct(self, x, w, b, init_h, init_c):
+        >>>         out = self.dynamic_rnn(x, w, b, None, init_h, init_c)
+        >>>         return out
+        >>>
         >>> x = Tensor(np.random.rand(2, 16, 64).astype(np.float16))
         >>> w = Tensor(np.random.rand(96, 128).astype(np.float16))
         >>> b = Tensor(np.random.rand(128).astype(np.float16))
         >>> init_h = Tensor(np.random.rand(1, 16, 32).astype(np.float16))
         >>> init_c = Tensor(np.random.rand(1, 16, 32).astype(np.float16))
-        >>> dynamic_rnn = P.DynamicRNN()
-        >>> output = dynamic_rnn(x, w, b, None, init_h, init_c)
+        >>> net = DynamicRNNNet()
+        >>> output = net(x, w, b, init_h, init_c)
         >>> output[0].shape
         (2, 16, 32)
     """
@@ -5716,7 +5778,7 @@ class DynamicRNN(PrimitiveWithInfer):
         return y_shape, y_shape, y_shape, y_shape, y_shape, y_shape, y_shape, y_shape
 
     def infer_dtype(self, x_dtype, w_dtype, b_dtype, seq_dtype, h_dtype, c_dtype):
-        tuple(map(partial(validator.check_tensor_dtype_valid, valid_dtypes=mstype.float16, prim_name=self.name),
+        tuple(map(partial(validator.check_tensor_dtype_valid, valid_dtypes=[mstype.float16], prim_name=self.name),
                   ("x", "w", "h", "c"),
                   (x_dtype, w_dtype, h_dtype, c_dtype)))
         validator.check_tensor_dtype_valid("b", b_dtype, (mstype.float16, mstype.float32), self.name)
@@ -5815,7 +5877,7 @@ class LRN(PrimitiveWithInfer):
         return x_shape
 
 
-class UniformSampler(PrimitiveWithInfer):
+class UniformCandidateSampler(PrimitiveWithInfer):
     r"""
     Uniform candidate sampler.
 
@@ -5843,7 +5905,7 @@ class UniformSampler(PrimitiveWithInfer):
         sampled_candidates. Shape: (num_sampled, ).
 
     Examples:
-        >>> sampler = P.UniformSampler(1, 3, False, 4)
+        >>> sampler = P.UniformCandidateSampler(1, 3, False, 4)
         >>> SampledCandidates, TrueExpectedCount, SampledExpectedCount = sampler(Tensor(np.array([[1],[3],[4],[6],
         [3]], dtype=np.int32)))
         [1, 1, 3], [[0.75], [0.75], [0.75], [0.75], [0.75]], [0.75, 0.75, 0.75]
@@ -5851,7 +5913,7 @@ class UniformSampler(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, num_true, num_sampled, unique, range_max, seed=0, remove_accidental_hits=False):
-        """Initialize UniformSampler"""
+        """Initialize UniformCandidateSampler"""
         validator.check_value_type("num_true", num_true, [int], self.name)
         validator.check_value_type("num_sampled", num_sampled, [int], self.name)
         validator.check_value_type("unique", unique, [bool], self.name)

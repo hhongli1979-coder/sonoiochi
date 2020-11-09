@@ -19,6 +19,8 @@
 
 #include "nnacl/op_base.h"
 
+#define MAX_TRANSPOSE_DIM_SIZE 5
+
 typedef struct TransposeParameter {
   OpParameter op_parameter_;
   int perm_[8];
@@ -28,24 +30,5 @@ typedef struct TransposeParameter {
   int out_strides_[8];
   int data_size_;
 } TransposeParameter;
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-int DoTranspose(const float *in_data, float *out_data, int *input_shape, const int *output_shape,
-                TransposeParameter *transpose_param, int h_start, int h_end, int *size, int *position);
-void TransposeDim2(const float *in_data, float *out_data, const int *strides, int *out_strides, const int *perm,
-                   const int *output_shape, int h_start, int h_end);
-void TransposeDim3(const float *in_data, float *out_data, const int *strides, const int *out_strides, const int *perm,
-                   const int *output_shape, int h_start, int h_end);
-void TransposeDim4(const float *in_data, float *out_data, const int *strides, const int *out_strides, const int *perm,
-                   const int *output_shape, int h_start, int h_end);
-void TransposeDim5(const float *in_data, float *out_data, const int *strides, const int *out_strides, const int *perm,
-                   const int *output_shape, int h_start, int h_end);
-void TransposeDims(const float *in_data, float *out_data, const int *strides, const int *out_strides, const int *perm,
-                   const int *output_shape, int h_start, int h_end, int dims, int *size, int *position);
-#ifdef __cplusplus
-}
-#endif
 
 #endif  // MINDSPORE_LITE_NNACL_TRANSPOSE_H_

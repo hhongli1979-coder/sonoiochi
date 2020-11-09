@@ -42,16 +42,30 @@ if (ENABLE_CACHE)
       storage_container.cc)
 
   add_executable(cache_server cache_main.cc)
-  target_link_libraries(cache_server
-      engine-cache-server
-      _c_dataengine
-      _c_mindrecord
-      mindspore::protobuf
-      mindspore::grpc++
-      mindspore_gvar
-      ${PYTHON_LIBRARIES}
-      ${SECUREC_LIBRARY}
-      pthread)
+  if (ENABLE_GPU)
+    target_link_libraries(cache_server
+        engine-cache-server
+        _c_dataengine
+        _c_mindrecord
+        mindspore::protobuf
+        mindspore::grpc++
+        mindspore_gvar
+        ${CUDNN_LIBRARY_PATH}
+        ${PYTHON_LIBRARIES}
+        ${SECUREC_LIBRARY}
+        pthread)
+  else()
+    target_link_libraries(cache_server
+        engine-cache-server
+        _c_dataengine
+        _c_mindrecord
+        mindspore::protobuf
+        mindspore::grpc++
+        mindspore_gvar
+        ${PYTHON_LIBRARIES}
+        ${SECUREC_LIBRARY}
+        pthread)
+  endif()
 
   if (USE_GLOG)
     target_link_libraries(cache_server mindspore::glog)
@@ -62,7 +76,7 @@ if (ENABLE_CACHE)
   endif ()
 
   add_executable(cache_admin cache_admin.cc cache_admin_arg.cc)
-  target_link_libraries(cache_admin _c_dataengine _c_mindrecord ${PYTHON_LIBRARIES})
+  target_link_libraries(cache_admin _c_dataengine _c_mindrecord mindspore::protobuf ${PYTHON_LIBRARIES} pthread)
 
   if (USE_GLOG)
     target_link_libraries(cache_admin mindspore::glog)

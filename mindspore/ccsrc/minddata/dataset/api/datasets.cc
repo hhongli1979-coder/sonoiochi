@@ -33,6 +33,7 @@
 // IR non-leaf nodes
 #include "minddata/dataset/engine/ir/datasetops/batch_node.h"
 #include "minddata/dataset/engine/ir/datasetops/concat_node.h"
+#include "minddata/dataset/engine/ir/datasetops/filter_node.h"
 #include "minddata/dataset/engine/ir/datasetops/map_node.h"
 #include "minddata/dataset/engine/ir/datasetops/project_node.h"
 #include "minddata/dataset/engine/ir/datasetops/rename_node.h"
@@ -111,7 +112,7 @@ bool Dataset::DeviceQueue(bool send_epoch_end) {
   Status rc;
 
   // Build and launch tree
-  std::unique_ptr<RuntimeContext> runtime_context = std::make_unique<RuntimeContext>();
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   rc = runtime_context->Init();
   if (rc.IsError()) {
     MS_LOG(ERROR) << "Failed to init runtime context. Error status: " << rc;
@@ -147,7 +148,7 @@ bool Dataset::Save(std::string dataset_path, int32_t num_files, std::string data
   Status rc;
   // Build and launch tree
   auto ds = shared_from_this();
-  std::unique_ptr<RuntimeContext> runtime_context = std::make_unique<RuntimeContext>();
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   rc = runtime_context->Init();
   if (rc.IsError()) {
     MS_LOG(ERROR) << "CreateSaver failed." << rc;
@@ -193,7 +194,7 @@ Dataset::Dataset() { tree_getters_ = std::make_shared<TreeGetters>(); }
 int64_t Dataset::GetDatasetSize() {
   int64_t dataset_size;
   Status rc;
-  std::unique_ptr<RuntimeContext> runtime_context = std::make_unique<RuntimeContext>();
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   rc = runtime_context->Init();
   if (rc.IsError()) {
     MS_LOG(ERROR) << "GetDatasetSize: Initializing RuntimeContext failed.";
@@ -213,7 +214,7 @@ int64_t Dataset::GetDatasetSize() {
 std::vector<DataType> Dataset::GetOutputTypes() {
   std::vector<DataType> types;
   Status rc;
-  std::unique_ptr<RuntimeContext> runtime_context = std::make_unique<RuntimeContext>();
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   rc = runtime_context->Init();
   if (rc.IsError()) {
     MS_LOG(ERROR) << "GetOutputTypes: Initializing RuntimeContext failed.";
@@ -240,7 +241,7 @@ std::vector<DataType> Dataset::GetOutputTypes() {
 std::vector<TensorShape> Dataset::GetOutputShapes() {
   std::vector<TensorShape> shapes;
   Status rc;
-  std::unique_ptr<RuntimeContext> runtime_context = std::make_unique<RuntimeContext>();
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   rc = runtime_context->Init();
   if (rc.IsError()) {
     MS_LOG(ERROR) << "GetOutputShapes: Initializing RuntimeContext failed.";
@@ -268,7 +269,7 @@ int64_t Dataset::GetNumClasses() {
   int64_t num_classes;
   auto ds = shared_from_this();
   Status rc;
-  std::unique_ptr<RuntimeContext> runtime_context = std::make_unique<RuntimeContext>();
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   rc = runtime_context->Init();
   if (rc.IsError()) {
     MS_LOG(ERROR) << "GetNumClasses: Initializing RuntimeContext failed.";
@@ -478,20 +479,31 @@ BucketBatchByLengthDataset::BucketBatchByLengthDataset(
 
 ConcatDataset::ConcatDataset(const std::vector<std::shared_ptr<Dataset>> &datasets) {
   std::vector<std::shared_ptr<DatasetNode>> all_datasets;
-  (void)std::transform(
-    datasets.begin(), datasets.end(), std::back_inserter(all_datasets),
-    [](std::shared_ptr<Dataset> dataset) -> std::shared_ptr<DatasetNode> { return dataset->IRNode(); });
+  (void)std::transform(datasets.begin(), datasets.end(), std::back_inserter(all_datasets),
+                       [](std::shared_ptr<Dataset> dataset) -> std::shared_ptr<DatasetNode> {
+                         return (dataset != nullptr) ? dataset->IRNode() : nullptr;
+                       });
 
   auto ds = std::make_shared<ConcatNode>(all_datasets);
 
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
+#ifndef ENABLE_ANDROID
+FilterDataset::FilterDataset(std::shared_ptr<Dataset> input, std::function<TensorRow(TensorRow)> predicate,
+                             std::vector<std::string> input_columns) {
+  auto ds = std::make_shared<FilterNode>(input->IRNode(), predicate, input_columns);
+
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+#endif
+
 MapDataset::MapDataset(std::shared_ptr<Dataset> input, std::vector<std::shared_ptr<TensorOperation>> operations,
                        std::vector<std::string> input_columns, std::vector<std::string> output_columns,
-                       const std::vector<std::string> &project_columns, const std::shared_ptr<DatasetCache> &cache) {
-  auto ds =
-    std::make_shared<MapNode>(input->IRNode(), operations, input_columns, output_columns, project_columns, cache);
+                       const std::vector<std::string> &project_columns, const std::shared_ptr<DatasetCache> &cache,
+                       std::vector<std::shared_ptr<DSCallback>> callbacks) {
+  auto ds = std::make_shared<MapNode>(input->IRNode(), operations, input_columns, output_columns, project_columns,
+                                      cache, callbacks);
 
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
@@ -562,7 +574,7 @@ int64_t Dataset::GetBatchSize() {
   int64_t batch_size;
   auto ds = shared_from_this();
   Status rc;
-  std::unique_ptr<RuntimeContext> runtime_context = std::make_unique<RuntimeContext>();
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   rc = runtime_context->Init();
   if (rc.IsError()) {
     MS_LOG(ERROR) << "GetBatchSize: Initializing RuntimeContext failed.";
@@ -583,7 +595,7 @@ int64_t Dataset::GetRepeatCount() {
   int64_t repeat_count;
   auto ds = shared_from_this();
   Status rc;
-  std::unique_ptr<RuntimeContext> runtime_context = std::make_unique<RuntimeContext>();
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   rc = runtime_context->Init();
   if (rc.IsError()) {
     MS_LOG(ERROR) << "GetRepeatCount: Initializing RuntimeContext failed.";
@@ -613,7 +625,7 @@ std::shared_ptr<SentencePieceVocab> Dataset::BuildSentencePieceVocab(
   auto ds = std::make_shared<BuildSentenceVocabNode>(IRNode(), vocab, col_names, vocab_size, character_coverage,
                                                      model_type, params);
 
-  std::unique_ptr<RuntimeContext> runtime_context = std::make_unique<RuntimeContext>();
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   Status rc = runtime_context->Init();
   if (rc.IsError()) {
     MS_LOG(ERROR) << "BuildSentencePieceVocab: Failed to init runtime context. Error status: " << rc;
@@ -645,7 +657,7 @@ std::shared_ptr<Vocab> Dataset::BuildVocab(const std::vector<std::string> &colum
   auto ds =
     std::make_shared<BuildVocabNode>(IRNode(), vocab, columns, freq_range, top_k, special_tokens, special_first);
 
-  std::unique_ptr<RuntimeContext> runtime_context = std::make_unique<RuntimeContext>();
+  std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   Status rc = runtime_context->Init();
   if (rc.IsError()) {
     MS_LOG(ERROR) << "BuildVocab: Failed to init runtime context. Error status: " << rc;

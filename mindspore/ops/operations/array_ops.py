@@ -1082,6 +1082,7 @@ class TupleToArray(PrimitiveWithInfer):
 
     Examples:
         >>> type = P.TupleToArray()((1,2,3))
+        [1 2 3]
     """
 
     @prim_attr_register
@@ -1125,6 +1126,7 @@ class ScalarToArray(PrimitiveWithInfer):
         >>> op = P.ScalarToArray()
         >>> data = 1.0
         >>> output = op(data)
+        1.0
     """
 
     @prim_attr_register
@@ -1156,6 +1158,7 @@ class ScalarToTensor(PrimitiveWithInfer):
         >>> op = P.ScalarToTensor()
         >>> data = 1
         >>> output = op(data, mindspore.float32)
+        1.0
     """
 
     @prim_attr_register
@@ -1409,7 +1412,7 @@ class ArgMinWithValue(PrimitiveWithInfer):
     Outputs:
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
         tensor.
-        - index (Tensor) - The index for the maximum value of the input tensor. If `keep_dims` is true, the shape of
+        - index (Tensor) - The index for the minimum value of the input tensor. If `keep_dims` is true, the shape of
         output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
         :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
         - output_x (Tensor) - The minimum value of input tensor, with the same shape as index.
@@ -1574,7 +1577,8 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         num_segments_type = num_segments['dtype']
         validator.check_subclass("num_segments", num_segments_type, [mstype.tensor, mstype.number], self.name)
         if isinstance(num_segments_type, type(mstype.tensor)):
-            validator.check_tensor_dtype_valid("num_segments", num_segments_type, [mstype.int32], self.name)
+            validator.check_tensor_dtype_valid("num_segments", num_segments_type, [mstype.int32, mstype.int64],
+                                               self.name)
             shp = [-1]
         else:
             validator.check_value_type('num_segments', num_segments_v, [int], self.name)
@@ -2987,7 +2991,7 @@ class ScatterMul(_ScatterOp):
     Examples:
         >>> input_x = Parameter(Tensor(np.array([[1.0, 1.0, 1.0], [2.0, 2.0, 2.0]]), mindspore.float32), name="x")
         >>> indices = Tensor(np.array([0, 1]), mindspore.int32)
-        >>> updates = Tensor(np.ones([[2.0, 2.0, 2.0], [2.0, 2.0, 2.0]]), mindspore.float32)
+        >>> updates = Tensor(np.array([[2.0, 2.0, 2.0], [2.0, 2.0, 2.0]]), mindspore.float32)
         >>> scatter_mul = P.ScatterMul()
         >>> output = scatter_mul(input_x, indices, updates)
         [[2.0, 2.0, 2.0], [4.0, 4.0, 4.0]]
@@ -3496,7 +3500,7 @@ class BatchToSpaceND(PrimitiveWithInfer):
 
     This operation will divide batch dimension N into blocks with block_shape, the output tensor's N dimension
     is the corresponding number of blocks after division. The output tensor's H, W dimension is product of original H, W
-    dimension and block_shape with given amount to crop from dimension, respectively.B
+    dimension and block_shape with given amount to crop from dimension, respectively.
 
     Args:
         block_shape (Union[list(int), tuple(int)]): The block shape of dividing block with all value >= 1.
@@ -3977,8 +3981,8 @@ class Sort(PrimitiveWithInfer):
         >>> x = Tensor(np.array([[8, 2, 1], [5, 9, 3], [4, 6, 7]]), mindspore.float16)
         >>> sort = P.Sort()
         >>> sort(x)
-        >>> ([[1.0, 2.0, 8.0], [3.0, 5.0, 9.0], [4.0, 6.0 ,7.0]],
-             [[2, 1, 0], [2, 0, 1], [0, 1, 2]])
+        ([[1.0, 2.0, 8.0], [3.0, 5.0, 9.0], [4.0, 6.0 ,7.0]],
+         [[2, 1, 0], [2, 0, 1], [0, 1, 2]])
     """
 
     @prim_attr_register
@@ -4072,7 +4076,7 @@ class GatherD(PrimitiveWithInfer):
     def __infer__(self, x, dim, index):
         validator.check_subclass("x", x['dtype'], mstype.tensor, self.name)
         validator.check_tensor_dtype_valid("index", index['dtype'], [mstype.int32, mstype.int64], self.name)
-        validator.check_subclass("dim", dim['dtype'], mstype.int32, self.name)
+        validator.check_subclass("dim", dim['dtype'], [mstype.int32, mstype.int64], self.name)
         x_shp = x['shape']
         idx_shp = index['shape']
         x_rank = len(x_shp)

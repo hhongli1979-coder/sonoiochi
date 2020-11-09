@@ -121,7 +121,7 @@ class AscendEnvChecker(EnvChecker):
     """ascend environment check"""
 
     def __init__(self):
-        self.version = ["1.76.T2.0.B020"]
+        self.version = ["1.76.T10.0.B100"]
         atlas_nnae_version = "/usr/local/Ascend/nnae/latest/fwkacllib/version.info"
         atlas_toolkit_version = "/usr/local/Ascend/ascend-toolkit/latest/fwkacllib/version.info"
         hisi_fwk_version = "/usr/local/Ascend/fwkacllib/version.info"
@@ -165,10 +165,10 @@ class AscendEnvChecker(EnvChecker):
         self.ascend_opp_path = os.getenv("ASCEND_OPP_PATH")
 
         # check content
-        self.path_check = "/fwkacllib/ccec_compiler/bin/"
-        self.python_path_check = "opp/op_impl/built-in/ai_core/tbe/"
-        self.ld_lib_path_check_fwk = "/fwkacllib/lib64/"
-        self.ld_lib_path_check_addons = "/add-ons/"
+        self.path_check = "/fwkacllib/ccec_compiler/bin"
+        self.python_path_check = "opp/op_impl/built-in/ai_core/tbe"
+        self.ld_lib_path_check_fwk = "/fwkacllib/lib64"
+        self.ld_lib_path_check_addons = "/add-ons"
         self.ascend_opp_path_check = "/op"
         self.v = ""
 

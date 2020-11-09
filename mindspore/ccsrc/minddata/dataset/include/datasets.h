@@ -67,6 +67,7 @@ class CsvBase;
 class BatchDataset;
 #ifndef ENABLE_ANDROID
 class BucketBatchByLengthDataset;
+class FilterDataset;
 #endif
 class CSVDataset;
 class ConcatDataset;
@@ -242,6 +243,18 @@ class Dataset : public std::enable_shared_from_this<Dataset> {
     return std::make_shared<ConcatDataset>(all_datasets);
   }
 
+#ifndef ENABLE_ANDROID
+  /// \brief Function to filter dataset by predicate
+  /// \notes If input_columns is not provided or empty, all columns will be used
+  /// \param[in] predicate Function callable which returns a boolean value. If false then filter the element
+  /// \param[in] input_columns List of names of the input columns to filter
+  /// \return Shared pointer to the current FilterNode
+  std::shared_ptr<FilterDataset> Filter(std::function<TensorRow(TensorRow)> predicate,
+                                        std::vector<std::string> input_columns = {}) {
+    return std::make_shared<FilterDataset>(shared_from_this(), predicate, input_columns);
+  }
+#endif
+
   /// \brief Function to create a MapDataset
   /// \notes Applies each operation in operations to this dataset
   /// \param[in] operations Vector of operations to be applied on the dataset. Operations are
@@ -263,9 +276,10 @@ class Dataset : public std::enable_shared_from_this<Dataset> {
                                   std::vector<std::string> input_columns = {},
                                   std::vector<std::string> output_columns = {},
                                   const std::vector<std::string> &project_columns = {},
-                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+                                  const std::shared_ptr<DatasetCache> &cache = nullptr,
+                                  std::vector<std::shared_ptr<DSCallback>> callbacks = {}) {
     return std::make_shared<MapDataset>(shared_from_this(), operations, input_columns, output_columns, project_columns,
-                                        cache);
+                                        cache, callbacks);
   }
 
   /// \brief Function to create a Project Dataset
@@ -418,11 +432,20 @@ class ConcatDataset : public Dataset {
   explicit ConcatDataset(const std::vector<std::shared_ptr<Dataset>> &input);
 };
 
+#ifndef ENABLE_ANDROID
+class FilterDataset : public Dataset {
+ public:
+  FilterDataset(std::shared_ptr<Dataset> input, std::function<TensorRow(TensorRow)> predicate,
+                std::vector<std::string> input_columns);
+};
+#endif
+
 class MapDataset : public Dataset {
  public:
   MapDataset(std::shared_ptr<Dataset> input, std::vector<std::shared_ptr<TensorOperation>> operations,
              std::vector<std::string> input_columns, std::vector<std::string> output_columns,
-             const std::vector<std::string> &project_columns, const std::shared_ptr<DatasetCache> &cache);
+             const std::vector<std::string> &project_columns, const std::shared_ptr<DatasetCache> &cache,
+             std::vector<std::shared_ptr<DSCallback>> callbacks);
 };
 
 class ProjectDataset : public Dataset {
