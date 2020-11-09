@@ -363,8 +363,9 @@ class KernelGraph : public FuncGraph {
   bool has_optimizer_{false};
   bool is_dynamic_shape_{false};
 
-  // number of labels.
-  uint32_t label_num_ = 0;
+  // Number of labels. This is also the 'batch_num' for DavinciModel,
+  // It should be 1 if no labels used for control flow.
+  uint32_t label_num_ = 1;
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;

@@ -157,40 +157,73 @@ int GetSideEffectPropagate(const PrimitivePtr &prim) {
   return 0;
 }
 
+// Gets branch graph from a switch cnode at given input index.
+FuncGraphPtr GetSwitchBranch(const CNodePtr &cnode, size_t index) {
+  auto branch = GetValueNode<FuncGraphPtr>(cnode->inputs().at(index));
+  if (branch == nullptr) {
+    MS_LOG(EXCEPTION) << "Invalid switch: " << cnode->DebugString();
+  }
+  return branch;
+}
+
+// Gets branch graphs from a switch cnode.
+std::vector<FuncGraphPtr> GetSwitchBranches(const CNodePtr &cnode) {
+  constexpr size_t switch_cnode_size = 4;
+  constexpr size_t cond_index = 1;
+  constexpr size_t true_index = 2;
+  constexpr size_t false_index = 3;
+  // Check size.
+  if (cnode->size() != switch_cnode_size) {
+    MS_LOG(EXCEPTION) << "Invalid switch: " << cnode->DebugString();
+  }
+  // Get condition input.
+  auto &cond_node = cnode->inputs().at(cond_index);
+  auto cond = GetValueNode<BoolImmPtr>(cond_node);
+  if (cond != nullptr) {
+    // When the condition is a const bool value,
+    // return one of the branches according to the bool value.
+    auto branch_index = (cond->value() ? true_index : false_index);
+    return {GetSwitchBranch(cnode, branch_index)};
+  }
+  // Return both branches if condition is not a const bool value.
+  return {GetSwitchBranch(cnode, true_index), GetSwitchBranch(cnode, false_index)};
+}
+
+// Merge effect info for switch branch graphs.
+EffectInfo MergeEffectInfo(const std::vector<FuncGraphPtr> &branches) {
+  EffectInfo info = {EffectInfo::kDetected, false, false, false};
+  for (auto &branch : branches) {
+    EffectInfo branch_info = GetEffectInfo(branch);
+    info.memory = (info.memory || branch_info.memory);
+    info.io = (info.io || branch_info.io);
+    info.load = (info.load || branch_info.load);
+  }
+  return info;
+}
+
+// Add monad parameter to switch branch graphs.
+void AddMonadParameter(const std::vector<FuncGraphPtr> &branches, const std::string &name, const AbstractBasePtr &abs) {
+  for (auto &branch : branches) {
+    (void)AddMonadParameter(branch, name, abs);
+  }
+}
+
 // Trace effect info for Switch cnode.
 EffectInfo TraceSwitchEffectInfo(const CNodePtr &cnode) {
-  constexpr size_t switch_cnode_size = 4;
-  constexpr size_t branch1_index = 2;
-  constexpr size_t branch2_index = 3;
-  if (cnode->size() != switch_cnode_size) {
-    MS_LOG(EXCEPTION) << "Invalid switch node: " << cnode->DebugString();
-  }
-  auto branch1 = GetValueNode<FuncGraphPtr>(cnode->input(branch1_index));
-  auto branch2 = GetValueNode<FuncGraphPtr>(cnode->input(branch2_index));
+  // Find branches from switch cnode.
+  auto branches = GetSwitchBranches(cnode);
   // For some case, only one branch is set.
-  if (branch1 != nullptr && branch2 == nullptr) {
-    return GetEffectInfo(branch1);
+  if (branches.size() == 1) {
+    return GetEffectInfo(branches.front());
   }
-  if (branch1 == nullptr && branch2 != nullptr) {
-    return GetEffectInfo(branch2);
-  }
-  MS_EXCEPTION_IF_NULL(branch1);
-  MS_EXCEPTION_IF_NULL(branch2);
-  EffectInfo info1 = GetEffectInfo(branch1);
-  EffectInfo info2 = GetEffectInfo(branch2);
-  // Merge effect info from both branches.
-  EffectInfo info = {.state = EffectInfo::kDetected,
-                     .memory = (info1.memory || info2.memory),
-                     .io = (info1.io || info2.io),
-                     .load = (info1.load || info2.load)};
+  // When both branches are set, merge their effect infos.
+  EffectInfo info = MergeEffectInfo(branches);
   // Ensure both branches graph have same monad parameters.
   if (info.memory || info.load) {
-    (void)AddMonadParameter(branch1, "u", kUMonad->ToAbstract());
-    (void)AddMonadParameter(branch2, "u", kUMonad->ToAbstract());
+    AddMonadParameter(branches, "u", kUMonad->ToAbstract());
   }
   if (info.io) {
-    (void)AddMonadParameter(branch1, "io", kIOMonad->ToAbstract());
-    (void)AddMonadParameter(branch2, "io", kIOMonad->ToAbstract());
+    AddMonadParameter(branches, "io", kIOMonad->ToAbstract());
   }
   return info;
 }
