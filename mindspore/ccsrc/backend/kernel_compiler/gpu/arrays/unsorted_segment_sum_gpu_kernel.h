@@ -62,6 +62,18 @@ class UnsortedSegmentSumGpuKernel : public GpuKernel {
     auto ids_shapes = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 1);
     auto output_shapes = AnfAlgo::GetOutputRealDeviceShapeIfExist(kernel_node, 0);
 
+    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node); // Check for input shape size?
+    if (input_num == 3) {
+      // got three tensors so we can't know the output shape => Use Max allocation size?
+      MS_LOG(WARNING) << "Input number is 3 ";
+      // return false;
+    } else {
+      MS_LOG(WARNING) << "Input number is 2 ";
+    }
+
+    MS_LOG(WARNING) << "CONTINUING!";
+    // REST OF OP IS NOT IMPORTANT RIGHT NOW - ONLY WANT TO MAKE SURE CORRECT INPUTS COMING IN
+
     auto axis = ids_shapes.size();
     for (size_t i = 0; i < input_shapes.size(); i++) {
       if (i < axis) {
