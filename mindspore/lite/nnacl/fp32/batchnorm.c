@@ -25,7 +25,7 @@ void BatchNormFp32(const void *input, const void *mean, const void *variance, Ba
   int completed_units = task_id * units_per_thread;
   int cur_unit = MSMIN(units_per_thread, param->unit_ - completed_units);
   int cur_offset = completed_units * param->channel_;
-
+  
   for (int i = 0; i < cur_unit; i++) {
     for (int c = 0; c < param->channel_; c++) {
       float variance_sqrt = sqrt(((const float *)variance)[c] + param->epsilon_);
@@ -55,8 +55,9 @@ void FusedBatchNormFp32(const void *input, const void *scale, const void *offset
 
 void FusedBatchNormFp32MeanVar(const float *input, float *run_mean, float *run_var, BatchNormParameter *param,
                                float *save_mean, float *save_var) {
-  const float N = (double)param->unit_;
-  const float VN = N;  // (N > 1.0f) ? (N - 1.0f) : 1.0f;
+  const float N = (float)param->unit_;
+  const float VN =  N;
+  const float VNUB =  (N > 1.0f) ? (N - 1.0f) : 1.0f;
   const float momentum = (1.0f - param->momentum_);
 
   for (int i = 0; i < param->unit_; i++) {
@@ -75,8 +76,9 @@ void FusedBatchNormFp32MeanVar(const float *input, float *run_mean, float *run_v
     }
   }
   for (int c = 0; c < param->channel_; c++) {
+    float unbiased_var = (run_var[c] / VNUB);
     run_var[c] = (run_var[c] / VN);
     save_mean[c] = momentum * save_mean[c] + (1.0f - momentum) * run_mean[c];
-    save_var[c] = momentum * save_var[c] + (1.0f - momentum) * run_var[c];
+    save_var[c] = momentum * save_var[c] + (1.0f - momentum) * unbiased_var;
   }
 }

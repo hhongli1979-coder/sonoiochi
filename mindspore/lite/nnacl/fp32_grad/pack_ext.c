@@ -71,10 +71,7 @@ void rolling_im2col_hwc(const float *in_data, float *data_col, const ConvParamet
 
 void RollingIm2ColPackUnitFp32(const float *input_data, const ConvParameter *conv_param, float *packed_input,
                                int real_cal_num, int block_index) {
-  // if (conv_param->group_ == 1)
-  //   Im2ColPackUnitFp32(input_data, (ConvParameter *)conv_param, packed_input, real_cal_num, block_index);
-  // else
-    rolling_im2col_hwc(input_data, packed_input, conv_param, real_cal_num, block_index);
+  rolling_im2col_hwc(input_data, packed_input, conv_param, real_cal_num, block_index);
 }
 
 // output matrix is (kernel_h*kernel_w*channels)X(output_h*output_w)

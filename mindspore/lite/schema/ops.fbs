@@ -481,13 +481,10 @@ table DeConv2DGradFilter {
 }
 
 table BNGrad {
-    eps : float;
+    eps: float;
     momentum: float;
 }
-table BNGradInput {
-    eps : float;
-    momentum: float;
-}
+
 table Scale {
     axis: int;
     activationType: ActivationType = 0;

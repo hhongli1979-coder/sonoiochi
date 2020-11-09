@@ -101,6 +101,7 @@ int FusedBatchnormCPUKernel::Run() {
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "BatchnormRun error error_code[" << ret << "]";
   }
+
   return ret;
 }
 

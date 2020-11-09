@@ -76,3 +76,98 @@ def effnet_tune(**kwargs):
     network = TrainStepWrap(NetWithLossClass(tune_net), tune_net.tune_weights)
 
     return network
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    ############################################################
+
+
+class NetTuneLayerv2(nn.Cell):
+    """
+    NetTuneLayerv2 definition
+    """
+    def __init__(self, num_classes=10):
+        super(NetTuneLayerv2, self).__init__()
+        self.classifier = nn.Dense(1000, num_classes)
+        self.relu = nn.ReLU()
+
+    def construct(self, x):
+        # x = P.Reshape()(x,(-1, 1000))
+        x = self.relu(x)
+        x = self.classifier(x)
+        return x
+
+
+
+class TrainStepWrapv2(nn.Cell):
+    """
+    TrainStepWrapv2 definition
+    """
+    def __init__(self, network):
+        super(TrainStepWrapv2, self).__init__()
+        self.network = network
+        self.network.set_train()
+        self.weights = ParameterTuple(network.trainable_params())
+        #self.optimizer = nn.Momentum(self.weights, 0.01, 0.0)
+        self.optimizer = nn.Adam(self.weights, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False, use_nesterov=True, weight_decay=0.0, loss_scale=1.0)
+        self.hyper_map = C.HyperMap()
+        self.grad = C.GradOperation(get_by_list=True)
+
+    def construct(self, x, label):
+        weights = self.weights
+        grads = self.grad(self.network, weights)(x, label)
+        return self.optimizer(grads)
+
+
+class TuneCombine(nn.Cell):
+    """
+    TuneCombine architecture.
+
+    Args:
+        backbone (Cell): the features extract layers.
+        head (Cell):  the tune learned graph.
+    Returns:
+        Tensor, output tensor.
+
+    Examples:
+        >>> TuneCombine(num_classes=1000)
+    """
+
+    def __init__(self, backbone, tune):
+        super(TuneCombine, self).__init__(auto_prefix=False)
+        self.backbone = backbone
+        self.tune = tune
+
+    def construct(self, x, l):
+        x = self.backbone(x)
+        x = self.tune(x, l)
+        return x
+
+
+def effnet_tunev2(**kwargs):
+   
+    #step I - Generate effnetB0 and load pre trained weights
+    backbone_net = effnet(num_classes=1000)
+    load_checkpoint("effNet_logits.ckpt", net=backbone_net)
+    
+    #step II - Add Tune Layer on top of backbone
+    tune_net = NetTuneLayerv2(**kwargs)
+
+    #step III - add grad operations
+    tune_net_with_grad = TrainStepWrapv2(NetWithLossClass(tune_net))
+
+    #step IV - concatinate tune to backbone
+    network = TuneCombine(backbone_net, tune_net_with_grad)
+    return network
