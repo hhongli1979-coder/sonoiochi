@@ -14,31 +14,52 @@
  * limitations under the License.
  */
 #include "backend/session/session_basic.h"
-#include <utility>
+
 #include <algorithm>
 #include <unordered_map>
+#include <utility>
 
+<<<<<<< HEAD
 #include "c_ops/primitive_c.h"
 #include "ir/manager.h"
+=======
+>>>>>>> Run ops one by one in pynative bp graph
 #include "backend/kernel_compiler/common_utils.h"
-#include "base/core_ops.h"
-#include "common/trans.h"
-#include "utils/config_manager.h"
+#include "backend/optimizer/common/common_backend_optimization.h"
+#include "backend/optimizer/common/helper.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/executor_manager.h"
+<<<<<<< HEAD
 #include "backend/optimizer/common/common_backend_optimization.h"
 #include "backend/optimizer/common/helper.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/ms_utils.h"
+=======
+#include "base/base_ref_utils.h"
+#include "base/core_ops.h"
+#include "c_ops/primitive_c.h"
+#include "common/trans.h"
+>>>>>>> Run ops one by one in pynative bp graph
 #include "ir/anf.h"
+#include "ir/dtype.h"
 #include "ir/func_graph_cloner.h"
+#include "ir/manager.h"
+#include "ir/param_info.h"
+#include "runtime/device/kernel_runtime_manager.h"
+#include "utils/config_manager.h"
+#include "utils/ms_utils.h"
 #include "utils/utils.h"
 #include "debug/anf_ir_dump.h"
 #include "mindspore/core/base/base_ref_utils.h"
 
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+<<<<<<< HEAD
 #include "ps/worker.h"
+=======
+#include "ps/common.h"
+>>>>>>> Run ops one by one in pynative bp graph
 #include "ps/util.h"
+#include "ps/worker.h"
 #endif
 
 namespace mindspore {
@@ -139,6 +160,38 @@ BaseRef CreateNodeOutputTensor(const session::KernelWithIndex &node_output_pair,
   return tensor;
 }
 
+BaseRef CreateNodeOutputPlaceholder(const session::KernelWithIndex &node_output_pair, const KernelGraphPtr &graph,
+                                    const std::vector<tensor::TensorPtr> &input_tensors,
+                                    const std::vector<size_t> &indexes,
+                                    std::map<KernelWithIndex, std::vector<size_t>> *output_indexes) {
+  auto &node = node_output_pair.first;
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(output_indexes);
+  MS_LOG(INFO) << "Create placeholder for output[" << node->DebugString() << "] index[" << node_output_pair.second
+               << "]";
+  // if node is a value node, no need sync addr from device to host
+  if (node->isa<ValueNode>()) {
+    auto value_node = node->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    return value_node->value();
+  }
+  if (node->isa<Parameter>()) {
+    for (size_t input_idx = 0; input_idx < graph->inputs().size(); input_idx++) {
+      if (input_idx >= input_tensors.size()) {
+        MS_LOG(EXCEPTION) << "Input idx:" << input_idx << "out of range:" << input_tensors.size();
+      }
+      if (graph->inputs()[input_idx] == node) {
+        return input_tensors[input_idx];
+      }
+    }
+    MS_LOG(EXCEPTION) << "Parameter: " << node->DebugString() << " has no output addr";
+  }
+  (*output_indexes)[node_output_pair] = indexes;
+  BaseRef output_placeholder = std::make_shared<BaseRef>();
+  return output_placeholder;
+}
+
 BaseRef CreateNodeOutputTensors(const AnfNodePtr &anf, const KernelGraphPtr &graph,
                                 const std::vector<tensor::TensorPtr> &input_tensors,
                                 std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node) {
@@ -167,6 +220,37 @@ BaseRef CreateNodeOutputTensors(const AnfNodePtr &anf, const KernelGraphPtr &gra
     return VectorRef();
   }
   return CreateNodeOutputTensor(item_with_index, graph, input_tensors, tensor_to_node);
+}
+
+BaseRef CreateNodeOutputPlaceholder(const AnfNodePtr &anf, const KernelGraphPtr &graph,
+                                    const std::vector<tensor::TensorPtr> &input_tensors,
+                                    const std::vector<size_t> &indexes,
+                                    std::map<KernelWithIndex, std::vector<size_t>> *output_indexes) {
+  MS_EXCEPTION_IF_NULL(anf);
+  MS_EXCEPTION_IF_NULL(output_indexes);
+  MS_LOG(INFO) << "Create placeholder for output[" << anf->DebugString() << "]";
+  auto item_with_index = AnfAlgo::VisitKernelWithReturnType(anf, 0);
+  MS_EXCEPTION_IF_NULL(item_with_index.first);
+  MS_LOG(INFO) << "Create placeholder for output after visit:" << item_with_index.first->DebugString();
+  // special handle for maketuple
+  if (AnfAlgo::CheckPrimitiveType(item_with_index.first, prim::kPrimMakeTuple)) {
+    auto cnode = item_with_index.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    VectorRef ret;
+    for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+      std::vector<size_t> cur_index = indexes;
+      cur_index.emplace_back(i - 1);
+      auto out = CreateNodeOutputPlaceholder(cnode->input(i), graph, input_tensors, cur_index, output_indexes);
+      ret.push_back(out);
+    }
+    return ret;
+  }
+  // if is graph return nothing ,the function should return a null anylist
+  size_t size = AnfAlgo::GetOutputTensorNum(item_with_index.first);
+  if (size == 0) {
+    return VectorRef();
+  }
+  return CreateNodeOutputPlaceholder(item_with_index, graph, input_tensors, indexes, output_indexes);
 }
 
 ValueNodePtr CreateNewValueNode(const AnfNodePtr &anf, KernelGraph *graph) {
@@ -622,7 +706,7 @@ std::vector<AnfNodePtr> SessionBasic::CreateCallSwitchInputs(const CNodePtr &cno
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(graph);
   std::vector<AnfNodePtr> cnode_inputs = {
-    graph->NewValueNode(NewValueNode(std::make_shared<Primitive>(prim::kPrimCall->name())))};
+      graph->NewValueNode(NewValueNode(std::make_shared<Primitive>(prim::kPrimCall->name())))};
   auto attr_input = cnode->input(kAnfPrimitiveIndex);
   MS_EXCEPTION_IF_NULL(attr_input);
   auto cnode_input = graph->GetBackendAnfByFrontAnf(attr_input);
@@ -659,7 +743,7 @@ std::vector<AnfNodePtr> SessionBasic::CreateSwitchOrPartialNode(const CNodePtr &
   MS_EXCEPTION_IF_NULL(graph);
   // create primitive of cnode:call(partial or switch)
   std::vector<AnfNodePtr> cnode_inputs = {
-    graph->NewValueNode(NewValueNode(std::make_shared<Primitive>(prim::kPrimCall->name())))};
+      graph->NewValueNode(NewValueNode(std::make_shared<Primitive>(prim::kPrimCall->name())))};
   auto attr_input = cnode->input(kAnfPrimitiveIndex);
   MS_EXCEPTION_IF_NULL(attr_input);
   auto cnode_input = graph->GetBackendAnfByFrontAnf(attr_input);
@@ -837,6 +921,206 @@ ParameterPtr SessionBasic::CreateNewParameter(const AnfNodePtr &anf, KernelGraph
   new_parameter->IncreaseUsedGraphCount();
 
   return new_parameter;
+}
+
+void SessionBasic::GetRefCount(KernelGraph *graph, std::map<KernelWithIndex, size_t> *ref_count) {
+  MS_EXCEPTION_IF_NULL(graph);
+  for (const auto &kernel : graph->execution_order()) {
+    for (size_t i = 1; i < kernel->inputs().size(); i += 1) {
+      const auto &input = kernel->input(i);
+      auto kernel_with_index = AnfAlgo::VisitKernel(input, 0);
+      if (kernel_with_index.first->isa<Parameter>()) {
+        continue;
+      }
+      (*ref_count)[kernel_with_index] += 1;
+    }
+  }
+}
+
+void SessionBasic::GetParameterIndex(KernelGraph *graph, std::map<AnfNodePtr, size_t> *parameter_index) {
+  size_t index = 0;
+  for (const auto &input_node : graph->inputs()) {
+    auto params = AnfAlgo::GetAllOutput(input_node);
+    for (const auto &param : params) {
+      parameter_index->emplace(param, index++);
+    }
+  }
+}
+
+void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
+                                     const std::map<KernelWithIndex, tensor::TensorPtr> &op_output,
+                                     const std::map<AnfNodePtr, size_t> &parameter_index,
+                                     const std::vector<tensor::TensorPtr> &graph_inputs,
+                                     std::vector<tensor::TensorPtr> *op_input_tensors,
+                                     std::vector<int64_t> *op_input_tensors_mask,
+                                     std::set<KernelWithIndex> *input_kernel) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  for (size_t i = 1; i < cnode->inputs().size(); i += 1) {
+    const auto &input = cnode->input(i);
+    auto kernel_with_index = AnfAlgo::VisitKernel(input, 0);
+    auto real_input = kernel_with_index.first;
+    MS_EXCEPTION_IF_NULL(real_input);
+    tensor::TensorPtr tensor = nullptr;
+    if (real_input->isa<ValueNode>()) {
+      auto value_node = input->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(value_node);
+      auto value = GetValueNode(value_node);
+      MS_EXCEPTION_IF_NULL(value_node);
+      if (value->isa<ValueTuple>()) {
+        auto value_tuple = value->cast<ValueTuplePtr>();
+        MS_EXCEPTION_IF_NULL(value_tuple);
+        if (kernel_with_index.second >= value_tuple->size()) {
+          MS_LOG(EXCEPTION) << "Index " << kernel_with_index.second << "is out of value tuple range";
+        }
+        auto tensor_value = value_tuple->value()[kernel_with_index.second];
+        if (tensor_value->isa<tensor::Tensor>()) {
+          tensor = tensor_value->cast<tensor::TensorPtr>();
+        }
+      } else if (value->isa<tensor::Tensor>()) {
+        if (kernel_with_index.second != 0) {
+          MS_LOG(EXCEPTION) << "Index should be 0 for Tensor ValueNode, but is " << kernel_with_index.second;
+        }
+        tensor = GetValueNode<TensorPtr>(value_node);
+      }
+      input_kernel->insert(kernel_with_index);
+    } else if (real_input->isa<Parameter>()) {
+      const auto &iter = parameter_index.find(input);
+      if (iter == parameter_index.end()) {
+        MS_LOG(EXCEPTION) << "Can not find parameter input of cnode, node = " << cnode->DebugString();
+      }
+      const size_t index = iter->second;
+      if (index >= graph_inputs.size()) {
+        MS_LOG(EXCEPTION) << "Parameter index is greater than size of graph's input tensor, parameter index = "
+                          << cnode->DebugString() << "input tensor size = " << graph_inputs.size();
+      }
+      tensor = graph_inputs[index];
+    } else if (real_input->isa<CNode>()) {
+      const auto &iter = op_output.find(kernel_with_index);
+      if (iter == op_output.end()) {
+        MS_LOG(EXCEPTION) << "Can not find output tensor of cnode, node = " << real_input->DebugString();
+      }
+      tensor = iter->second;
+      input_kernel->insert(kernel_with_index);
+    } else {
+      MS_LOG(EXCEPTION) << "Invalid input node, node = " << real_input->DebugString();
+    }
+    MS_EXCEPTION_IF_NULL(tensor);
+    MS_LOG(DEBUG) << "Get" << i << "th input tensor of " << cnode->fullname_with_scope() << " from "
+                  << real_input->fullname_with_scope() << "-" << kernel_with_index.second;
+    op_input_tensors_mask->emplace_back(tensor->is_parameter() ? kParameterWeightTensorMask : kParameterDataTensorMask);
+    op_input_tensors->emplace_back(tensor);
+  }
+}
+
+void SessionBasic::HandleOpInputs(const std::set<KernelWithIndex> &input_kernel,
+                                  std::map<KernelWithIndex, size_t> *ref_count,
+                                  std::map<KernelWithIndex, tensor::TensorPtr> *op_output) {
+  for (auto &kernel_with_index : input_kernel) {
+    auto ref_iter = ref_count->find(kernel_with_index);
+    if (ref_iter == ref_count->end()) {
+      MS_LOG(EXCEPTION) << "Can not find input KernelWithIndex in ref_count map, input cnode = "
+                        << kernel_with_index.first->DebugString() << ", index = " << kernel_with_index.second;
+    }
+    ref_iter->second -= 1;
+    if (ref_iter->second != 0) {
+      continue;
+    }
+    ref_count->erase(ref_iter);
+    if (kernel_with_index.first->isa<ValueNode>()) {
+      auto value = GetValueNode(kernel_with_index.first);
+      MS_EXCEPTION_IF_NULL(value);
+      if (value->isa<Tensor>()) {
+        auto input_tensor = value->cast<TensorPtr>();
+        input_tensor->set_device_address(nullptr);
+      } else if (value->isa<ValueTuple>()) {
+        const ValueTuplePtr &value_tuple = value->cast<ValueTuplePtr>();
+        MS_EXCEPTION_IF_NULL(value_tuple);
+        auto input_tensor = value_tuple->operator[](kernel_with_index.second)->cast<TensorPtr>();
+        MS_EXCEPTION_IF_NULL(input_tensor);
+        input_tensor->set_device_address(nullptr);
+      }
+    } else {
+      auto output_iter = op_output->find(kernel_with_index);
+      if (output_iter == op_output->end()) {
+        MS_LOG(EXCEPTION) << "Can not find input KernelWithIndex in op_output map, input cnode = "
+                          << kernel_with_index.first->DebugString() << ", index = " << kernel_with_index.second;
+      }
+      op_output->erase(output_iter);
+    }
+  }
+}
+
+void SessionBasic::HandleOpOutputs(const AnfNodePtr &kernel, const VectorRef &op_outputs,
+                                   const std::map<KernelWithIndex, std::vector<size_t>> &output_indexes,
+                                   const std::map<KernelWithIndex, size_t> &ref_count,
+                                   std::map<KernelWithIndex, tensor::TensorPtr> *op_output, VectorRef *outputs) {
+  auto output_tensors = TransformVectorRefToMultiTensor(op_outputs);
+  if (output_tensors.size() != op_outputs.size()) {
+    MS_LOG(EXCEPTION) << "Op output contains tuple, node = " << kernel->DebugString();
+  }
+  size_t out_index = 0;
+  for (const auto &output_tensor : output_tensors) {
+    auto kernel_with_index = make_pair(kernel, out_index++);
+    if (ref_count.find(kernel_with_index) != ref_count.end()) {
+      op_output->operator[](kernel_with_index) = output_tensor;
+    }
+    const auto &iter = output_indexes.find(kernel_with_index);
+    if (iter == output_indexes.end()) {
+      continue;
+    }
+    const std::vector<size_t> &ref_indexes = iter->second;
+    size_t n = 0;
+    const VectorRef *cur_vector_ref = outputs;
+    while (n != ref_indexes.size() - 1) {
+      size_t index = ref_indexes.at(n++);
+      const BaseRef &base_ref = (*cur_vector_ref)[index];
+      if (!utils::isa<VectorRef>(base_ref)) {
+        MS_LOG(EXCEPTION) << "Get none VectorRef by ref index, indexes: " << ref_indexes << "cur n: " << n - 1;
+      }
+      cur_vector_ref = &utils::cast<VectorRef>(base_ref);
+    }
+    BaseRef &tensor_ref = (*const_cast<VectorRef *>(cur_vector_ref))[ref_indexes.at(n)];
+    tensor_ref = output_tensor;
+  }
+}
+
+void SessionBasic::GetSingleOpRunInfo(const CNodePtr cnode, OpRunInfo *run_info) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(run_info);
+  auto primitive = AnfAlgo::GetCNodePrimitive(cnode);
+  run_info->primitive = primitive;
+  run_info->op_name = primitive->name();
+  run_info->value = nullptr;
+  if (cnode->abstract() == nullptr) {
+    MS_LOG(EXCEPTION) << "Abstract is nullptr, node = " << cnode->DebugString();
+  }
+  run_info->abstract = cnode->abstract();
+}
+
+GraphInfo SessionBasic::GetSingleOpGraphInfo(const PrimitivePtr &prim,
+                                             const std::vector<tensor::TensorPtr> &input_tensors) {
+  MS_EXCEPTION_IF_NULL(prim);
+  GraphInfo graph_info;
+  // get input tensor info
+  for (const auto &tensor : input_tensors) {
+    MS_EXCEPTION_IF_NULL(tensor);
+    auto tensor_shape = tensor->shape();
+    (void)std::for_each(tensor_shape.begin(), tensor_shape.end(),
+                        [&](const auto &dim) { (void)graph_info.append(std::to_string(dim) + "_"); });
+    (void)graph_info.append(std::to_string(tensor->data_type()) + "_");
+    if (tensor->device_address() != nullptr) {
+      (void)graph_info.append(
+          std::to_string(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->type_id()) + "_");
+      (void)graph_info.append(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->format() +
+                              "_");
+    }
+  }
+  // get attr info
+  const auto &attr_map = prim->evaluate_added_attrs();
+  (void)std::for_each(attr_map.begin(), attr_map.end(),
+                      [&](const auto &element) { (void)graph_info.append(element.second->ToString() + "_"); });
+  graph_info.append(prim->id());
+  return graph_info;
 }
 
 KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
@@ -1143,6 +1427,22 @@ void SessionBasic::GetModelOutputsInfo(uint32_t graph_id, std::vector<tensor::Te
   *outputs = TransformVectorRefToMultiTensor(vector_outputs);
   for (size_t i = 0; i < outputs->size(); i++) {
     output_names->push_back("output" + std::to_string(i));
+  }
+}
+void SessionBasic::CreateOutputPlaceholder(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &input_tensors,
+                                           VectorRef *outputs,
+                                           std::map<KernelWithIndex, std::vector<size_t>> *output_indexes) {
+  auto kernel_graph = GetGraph(graph_id);
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_EXCEPTION_IF_NULL(outputs);
+  MS_EXCEPTION_IF_NULL(output_indexes);
+  auto anf_outputs = kernel_graph->outputs();
+  size_t index = 0;
+  for (auto &item : anf_outputs) {
+    MS_EXCEPTION_IF_NULL(item);
+    MS_LOG(INFO) << "Create node output placeholder[" << item->DebugString() << "]";
+    std::vector<size_t> indexes{index++};
+    outputs->emplace_back(CreateNodeOutputPlaceholder(item, kernel_graph, input_tensors, indexes, output_indexes));
   }
 }
 
@@ -1530,6 +1830,12 @@ void SessionBasic::RunOp(OpRunInfo *op_run_info, const GraphInfo &graph_info,
                          const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(executor_);
   executor_->RunOp(shared_from_this(), op_run_info, graph_info, input_tensors, outputs);
+}
+
+void SessionBasic::RunOpsInGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
+                                 VectorRef *outputs) {
+  MS_EXCEPTION_IF_NULL(executor_);
+  executor_->RunOpsInGraph(shared_from_this(), graph_id, inputs, outputs);
 }
 
 void SessionBasic::RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {

@@ -997,6 +997,52 @@ AnfNodePtr PynativeExecutor::GetInput(const py::object &obj, bool op_mask) {
   return node;
 }
 
+void PynativeExecutor::UpdateAbstractAndDeviceAddress(const OpExecInfoPtr &op_exec_info, const py::object &out_real) {
+  MS_EXCEPTION_IF_NULL(op_exec_info);
+  auto output_value = op_exec_info->value;
+  if (output_value == nullptr) {
+    return;
+  }
+  std::vector<tensor::TensorPtr> tensors;
+  TensorValueToTensor(output_value, &tensors);
+  if (py::isinstance<tensor::Tensor>(out_real)) {
+    auto output_tensor = py::cast<tensor::TensorPtr>(out_real);
+    MS_EXCEPTION_IF_NULL(output_tensor);
+    if (tensors.size() != 1) {
+      MS_LOG(EXCEPTION) << "The size of output tensor in value node should be one, op is: " << op_exec_info->op_name;
+    }
+    if (tensor_id_with_tensor_.find(tensors[0]->id()) != tensor_id_with_tensor_.end()) {
+      for (const auto &tensor : tensor_id_with_tensor_[tensors[0]->id()]) {
+        tensor->set_shape(output_tensor->shape_c());
+        tensor->set_data_type(output_tensor->data_type());
+        tensor->set_device_address(output_tensor->device_address());
+      }
+    }
+  } else if (py::isinstance<py::tuple>(out_real)) {
+    auto tuple_out = py::cast<py::tuple>(out_real);
+    if (tuple_out.size() == 1 || tuple_out.size() != tensors.size()) {
+      MS_LOG(EXCEPTION) << "The size of tuple out " << tuple_out.size() << "is wrong, op: " << op_exec_info->op_name;
+    }
+    for (size_t i = 0; i < tuple_out.size(); ++i) {
+      if (!py::isinstance<tensor::Tensor>(tuple_out[i])) {
+        MS_LOG(EXCEPTION) << "The output object in tuple out of op: " << op_exec_info->op_name
+                          << " should be a tensor!";
+      }
+      auto output_tensor = py::cast<tensor::TensorPtr>(tuple_out[i]);
+      MS_EXCEPTION_IF_NULL(output_tensor);
+      if (tensor_id_with_tensor_.find(tensors[i]->id()) != tensor_id_with_tensor_.end()) {
+        for (const auto &tensor : tensor_id_with_tensor_[tensors[i]->id()]) {
+          tensor->set_shape(output_tensor->shape_c());
+          tensor->set_data_type(output_tensor->data_type());
+          tensor->set_device_address(output_tensor->device_address());
+        }
+      }
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "The output of op: " << op_exec_info->op_name << " should be a tensor or a tuple!";
+  }
+}
+
 AnfNodePtr PynativeExecutor::GetObjNode(const py::object &obj, const std::string &obj_id) {
   auto &out = graph_info_map_[curr_g_].node_map[obj_id];
   if (out.second.size() == 1 && out.second[0] == -1) {
