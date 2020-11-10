@@ -62,15 +62,14 @@ class Tensor(Tensor_):
         # If input data is numpy number, convert it to np array
         if isinstance(input_data, np_types):
             input_data = np.array(input_data)
-
         # If input_data is tuple/list/numpy.ndarray, it's support in check_type method.
         validator.check_value_type('input_data', input_data, (Tensor_, np.ndarray, list, tuple, float, int, bool),
                                    'Tensor')
         valid_dtypes = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64,
                         np.float16, np.float32, np.float64, np.bool_)
         if isinstance(input_data, np.ndarray) and input_data.dtype not in valid_dtypes:
-            raise TypeError(f"For Tensor, the input_data is a numpy array whose data type is "
-                            f"{input_data.dtype} that is not supported to initialize a Tensor.")
+            raise TypeError(f"For Tensor, the input_data is a numpy array whose value is {input_data} and "
+                            f"data type is {input_data.dtype} that is not supported to initialize a Tensor.")
         if isinstance(input_data, (tuple, list)):
             if np.array(input_data).dtype not in valid_dtypes:
                 raise TypeError(f"For Tensor, the input_data is {input_data} that contain unsupported element.")
@@ -342,6 +341,9 @@ class Tensor(Tensor_):
         with seed_context(self.init):
             self.init(arr)
         data = np.array(arr)
+        print("lilei:", np.mean(data))
+        print("lilei:", np.var(data))
+        import pdb; pdb.set_trace()
         if opt_shard_group:
             rank = get_rank(opt_shard_group)
             size = get_group_size(opt_shard_group)

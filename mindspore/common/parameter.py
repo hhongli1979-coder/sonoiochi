@@ -42,7 +42,7 @@ class Parameter(MetaTensor):
     After initialized `Parameter` is a subtype of `Tensor`.
 
     In auto_parallel mode of  "semi_auto_parallel" and "auto_parallel", if init `Parameter` by
-    an `Tensor`, the type of Parameter will be `MetaTensor` not `Tensor`. `MetaTensor`
+    an `Tensor`, the type of Parameter will be `Tensor` not `Tensor`. `MetaTensor`
     only saves the shape and type info of a tensor with no memory usage. The shape can be changed while
     compiling for auto-parallel. Call `init_data` will return a Tensor Parameter with initialized data.
 
@@ -53,7 +53,7 @@ class Parameter(MetaTensor):
         then the Parameters as this part of the inputs are not allowed to be cast.
 
     Args:
-        default_input (Union[Tensor, Number]): Parameter data, to be set initialized.
+        default_input (Union[Tensor, Tensor, Number]): Parameter data, to be set initialized.
         name (str): Name of the child parameter.
         requires_grad (bool): True if the parameter requires gradient. Default: True.
         layerwise_parallel (bool): A kind of model parallel mode. When layerwise_parallel is true in parallel mode,
@@ -143,10 +143,10 @@ class Parameter(MetaTensor):
         """Set `set_data` of current `Parameter`."""
         if isinstance(data, bool):
             raise ValueError('Parameter data can not be `bool`')
-        if isinstance(data, MetaTensor) and data.init is not None:
+        if isinstance(data, Tensor) and data.init is not None:
             if _is_in_parallel_mode() or _is_role_worker():
                 # do not init data while in auto parallel.
-                return (Tensor.init, data.dtype, data.shape)
+                return (MetaTensor, data.dtype, data.shape)
             data = data.to_tensor()
         if isinstance(data, Tensor):
             # make a copy of Tensor to init the parameter
@@ -339,7 +339,7 @@ class Parameter(MetaTensor):
                             f"Use .set_dtype(xxx) to change the dtype.")
 
         if not isinstance(data, (MetaTensor, int, float)):
-            raise TypeError(f"Parameter data must be [`MetaTensor`, `int`, `float`] or a kind of `MetaTensor` "
+            raise TypeError(f"Parameter data must be [`Tensor`, `int`, `float`] or a kind of `MetaTensor` "
                             f"(like `Tensor` or `MetaTensor`). But with type {type(data)}.")
         if isinstance(data, (int, float)):
             if self.dtype in mstype.int_type and isinstance(data, float):
@@ -364,7 +364,7 @@ class Parameter(MetaTensor):
                 raise_type_error(data.dtype)
             else:
                 data = Tensor(data, self.dtype)
-        if isinstance(data, Tensor):
+        if isinstance(data, Tensor) and data.init is not None:
             # The parameter has been initializered, directly update by the data
             if is_current_tensor:
                 self._update_tensor_data(data.to_tensor())
@@ -414,7 +414,7 @@ class Parameter(MetaTensor):
             if len(layout) < 3:
                 raise ValueError("The length of layout must be larger than 3! layout is {}.".format(layout))
             slice_index = int(_get_slice_index(layout[0], layout[1]))
-            if (self.init_in_server and self.is_param_ps and isinstance(self.init_mode, Tensor)):
+            if (self.init_in_server and self.is_param_ps and isinstance(self.init_mode, Tensor) and self.init_mode is not None):
                 if _is_role_worker():
                     data = self.init_mode.to_tensor(0, [1])
                 else:
@@ -422,7 +422,7 @@ class Parameter(MetaTensor):
             else:
                 data = self.init_mode.to_tensor(slice_index, layout[2], layout[5])
         else:
-            if (self.init_in_server and self.is_param_ps and isinstance(self.init_mode, Tensor)):
+            if (self.init_in_server and self.is_param_ps and isinstance(self.init_mode, Tensor) and self.init_mode is not None):
                 if _is_role_worker():
                     data = self.init_mode.to_tensor(0, [1])
                 else:

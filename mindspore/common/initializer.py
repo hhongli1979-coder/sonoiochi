@@ -448,7 +448,7 @@ def initializer(init, shape=None, dtype=mstype.float32):
     elif isinstance(init, numbers.Number):
         init = Constant(init)
     shape = shape if shape is not None else init.shape
-    init_obj = Tensor(dtype=dtype, init=init)
+    init_obj = Tensor(input_data=np.zeros(shape), dtype=dtype, init=init)
     return init_obj
 
 __all__ = [
