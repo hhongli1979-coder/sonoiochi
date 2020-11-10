@@ -236,12 +236,24 @@ void TrainSession::BuildInferenceKernelsRecursive(kernel::LiteKernel *kernel, st
 void TrainSession::BuildInferenceKernelsMap() {
   std::vector<kernel::LiteKernel *> req_kernels;
   for (auto kernel : this->kernels_) {
-    if (IsLossKernel(kernel)) {  // For each loss in the system add backward tree
-      for (auto in_node : kernel->in_kernels()) {
-        BuildInferenceKernelsRecursive(in_node, &req_kernels);
+    if (kernel->subgraph_type() == kernel::kNotSubGraph) {
+      if (IsLossKernel(kernel)) {  // For each loss in the system add backward tree
+        for (auto in_node : kernel->in_kernels()) {
+          BuildInferenceKernelsRecursive(in_node, &req_kernels);
+        }
+      }
+    } else {
+      auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+      for (auto sb_kernel : sub_graph->nodes()) {
+        if (IsLossKernel(sb_kernel)) {  // For each loss in the system add backward tree
+          for (auto in_node : sb_kernel->in_kernels()) {
+            BuildInferenceKernelsRecursive(in_node, &req_kernels);
+          }
+        }
       }
     }
   }
+
   inference_kernels_.clear();
   for (auto ori_kernel : kernels_) {
     if (ori_kernel->subgraph_type() == kernel::kNotSubGraph) {
