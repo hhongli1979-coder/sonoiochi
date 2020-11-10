@@ -19,7 +19,7 @@ import numpy as np
 import pytest
 
 import mindspore.common.dtype as mstype
-import mindspore.c_dataset as ds
+import mindspore.dataset as ds
 from mindspore import log as logger
 from util import save_and_check_dict
 
@@ -162,7 +162,8 @@ def test_tfrecord_schema():
 
     data2 = ds.TFRecordDataset(FILES, schema=SCHEMA_FILE, shuffle=ds.Shuffle.FILES)
 
-    for d1, d2 in zip(data1, data2):
+    for d1, d2 in zip(data1.create_tuple_iterator(num_epochs=1, output_numpy=True),
+                      data2.create_tuple_iterator(num_epochs=1, output_numpy=True)):
         for t1, t2 in zip(d1, d2):
             np.testing.assert_array_equal(t1, t2)
 

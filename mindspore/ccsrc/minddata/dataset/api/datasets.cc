@@ -688,37 +688,34 @@ std::shared_ptr<BatchDataset> Dataset::Batch(int32_t batch_size, bool drop_remai
 SchemaObj::SchemaObj(const std::string &schema_file) : schema_file_(schema_file), num_rows_(0), dataset_type_("") {}
 
 // SchemaObj init function
-bool SchemaObj::init() {
+Status SchemaObj::init() {
   if (schema_file_ != "") {
     Path schema_file(schema_file_);
-    if (!schema_file.Exists()) {
-      MS_LOG(ERROR) << "The file " << schema_file << " does not exist or permission denied!";
-      return false;
-    }
+    CHECK_FAIL_RETURN_UNEXPECTED(schema_file.Exists(),
+                                 "The file " + schema_file_ + " does not exist or permission denied!");
 
     nlohmann::json js;
     try {
       std::ifstream in(schema_file_);
       in >> js;
-      if (js.find("columns") == js.end()) {
-        MS_LOG(ERROR) << "\"columns\" node is required in the schema json file.";
-        return false;
-      }
+      CHECK_FAIL_RETURN_UNEXPECTED(js.find("columns") != js.end(),
+                                   "\"columns\" node is required in the schema json file.");
+
     } catch (const std::exception &err) {
-      MS_LOG(ERROR) << "Schema file failed to load";
-      return false;
+      RETURN_STATUS_SYNTAX_ERROR("Schema file failed to load");
     }
     return from_json(js);
   }
-  return true;
+  return Status::OK();
 }
 
 // Function to add a column to schema with a mstype de_type
-bool SchemaObj::add_column(std::string name, TypeId de_type, std::vector<int32_t> shape) {
+Status SchemaObj::add_column(std::string name, TypeId de_type, std::vector<int32_t> shape) {
   nlohmann::json new_column;
   new_column["name"] = name;
   // if de_type is mstype
   DataType data_type = dataset::MSTypeToDEType(de_type);
+  CHECK_FAIL_RETURN_UNEXPECTED(data_type != DataType::DE_UNKNOWN, "Type is unknonw.");
   new_column["type"] = data_type.ToString();
   if (shape.size() > 0) {
     new_column["shape"] = shape;
@@ -727,14 +724,15 @@ bool SchemaObj::add_column(std::string name, TypeId de_type, std::vector<int32_t
     new_column["rank"] = 1;
   }
   columns_.push_back(new_column);
-  return true;
+  return Status::OK();
 }
 
 // Function to add a column to schema with a string de_type
-bool SchemaObj::add_column(std::string name, std::string de_type, std::vector<int32_t> shape) {
+Status SchemaObj::add_column(std::string name, std::string de_type, std::vector<int32_t> shape) {
   nlohmann::json new_column;
   new_column["name"] = name;
   DataType data_type(de_type);
+  CHECK_FAIL_RETURN_UNEXPECTED(data_type != DataType::DE_UNKNOWN, "Type is unknonw.");
   new_column["type"] = data_type.ToString();
   if (shape.size() > 0) {
     new_column["shape"] = shape;
@@ -743,7 +741,7 @@ bool SchemaObj::add_column(std::string name, std::string de_type, std::vector<in
     new_column["rank"] = 1;
   }
   columns_.push_back(new_column);
-  return true;
+  return Status::OK();
 }
 
 std::string SchemaObj::to_json() {
@@ -760,7 +758,7 @@ std::string SchemaObj::to_json() {
   return json_file.dump(2);
 }
 
-bool SchemaObj::parse_column(nlohmann::json columns) {
+Status SchemaObj::parse_column(nlohmann::json columns) {
   std::string name, de_type;
   std::vector<int32_t> shape;
 
@@ -770,15 +768,13 @@ bool SchemaObj::parse_column(nlohmann::json columns) {
     for (auto column : columns) {
       auto key_name = column.find("name");
       if (key_name == column.end()) {
-        MS_LOG(ERROR) << "Column's name is missing";
-        return false;
+        RETURN_STATUS_SYNTAX_ERROR("Column's name is missing");
       }
       name = *key_name;
 
       auto key_type = column.find("type");
       if (key_type == column.end()) {
-        MS_LOG(ERROR) << "Column's type is missing";
-        return false;
+        RETURN_STATUS_SYNTAX_ERROR("Column's type is missing");
       }
       de_type = *key_type;
 
@@ -787,17 +783,14 @@ bool SchemaObj::parse_column(nlohmann::json columns) {
       if (key_shape != column.end()) {
         shape.insert(shape.end(), (*key_shape).begin(), (*key_shape).end());
       }
-      if (!add_column(name, de_type, shape)) {
-        return false;
-      }
+      RETURN_IF_NOT_OK(add_column(name, de_type, shape));
     }
   } else if (columns.type() == nlohmann::json::value_t::object) {
     for (const auto &it_child : columns.items()) {
       name = it_child.key();
       auto key_type = it_child.value().find("type");
       if (key_type == it_child.value().end()) {
-        MS_LOG(ERROR) << "Column's type is missing";
-        return false;
+        RETURN_STATUS_SYNTAX_ERROR("Column's type is missing");
       }
       de_type = *key_type;
 
@@ -807,43 +800,34 @@ bool SchemaObj::parse_column(nlohmann::json columns) {
         shape.insert(shape.end(), (*key_shape).begin(), (*key_shape).end());
       }
 
-      if (!add_column(name, de_type, shape)) {
-        return false;
-      }
+      RETURN_IF_NOT_OK(add_column(name, de_type, shape));
     }
   } else {
-    MS_LOG(ERROR) << "columns must be dict or list, columns contain name, type, shape(optional).";
-    return false;
+    RETURN_STATUS_SYNTAX_ERROR("columns must be dict or list, columns contain name, type, shape(optional).");
   }
-  return true;
+  return Status::OK();
 }
 
-bool SchemaObj::from_json(nlohmann::json json_obj) {
+Status SchemaObj::from_json(nlohmann::json json_obj) {
   for (const auto &it_child : json_obj.items()) {
     if (it_child.key() == "datasetType") {
       dataset_type_ = it_child.value();
     } else if (it_child.key() == "numRows") {
       num_rows_ = it_child.value();
     } else if (it_child.key() == "columns") {
-      if (!parse_column(it_child.value())) {
-        MS_LOG(ERROR) << "parse columns failed";
-        return false;
-      }
+      RETURN_IF_NOT_OK(parse_column(it_child.value()));
     } else {
-      MS_LOG(ERROR) << "Unknown field " << it_child.key();
-      return false;
+      RETURN_STATUS_SYNTAX_ERROR("Unknown field " + it_child.key());
     }
   }
   if (columns_.empty()) {
-    MS_LOG(ERROR) << "Columns are missing.";
-    return false;
+    RETURN_STATUS_SYNTAX_ERROR("Columns are missing.");
   }
-  if (num_rows_ <= 0) {
-    MS_LOG(ERROR) << "numRows must be greater than 0";
-    return false;
+  if (num_rows_ < 0) {
+    RETURN_STATUS_SYNTAX_ERROR("numRows must be greater than or equal to 0");
   }
 
-  return true;
+  return Status::OK();
 }
 
 // OTHER FUNCTIONS

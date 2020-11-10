@@ -3753,7 +3753,12 @@ class TFRecordDataset(SourceDataset):
                 shuffle_flag = 2
             elif self.shuffle == Shuffle.FILES:
                 shuffle_flag = 1
-        return cde.TFRecordNode(self.dataset_files, self.schema, self.columns_list, self.num_samples,
+
+        schema = self.schema
+        if schema is not None:
+            schema = self.schema.cpp_schema
+
+        return cde.TFRecordNode(self.dataset_files, schema, self.columns_list, self.num_samples,
                                 shuffle_flag,
                                 self.num_shards, self.shard_id, self.shard_equal_rows).SetNumWorkers(
             self.num_parallel_workers)
@@ -3762,20 +3767,22 @@ class TFRecordDataset(SourceDataset):
     def __init__(self, dataset_files, schema=None, columns_list=None, num_samples=None, num_parallel_workers=None,
                  shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, shard_equal_rows=False, cache=None):
         super().__init__(num_parallel_workers=num_parallel_workers)
-        self.dataset_files = dataset_files
+        # todo push down to c++
+        self.dataset_files = self._find_files(dataset_files)
+        self.dataset_files.sort()
         if not isinstance(self.dataset_files, list):
             self.dataset_files = [self.dataset_files]
         self.num_shards = num_shards
         self.shard_id = shard_id
-        schema_obj = None
+        self.schema = schema
         if (schema is not None) and (not isinstance(schema, Schema)):
-            schema_obj = Schema(schema)  # read the schema file and convert to schema object to validate it
-        self.schema = schema_obj
+            self.schema = Schema(schema)  # read the schema file and convert to schema object to validate it
+        self.shuffle = shuffle
         self.columns_list = columns_list
         self.num_samples = num_samples
         self.cache = cache
-        if schema_obj is not None and num_samples is None:
-            self.num_samples = schema_obj.num_rows
+        if self.schema is not None and num_samples is None and self.schema.cpp_schema.get_num_rows() != 0:
+            self.num_samples = self.schema.cpp_schema.get_num_rows()
 
         if not isinstance(shuffle, (bool, Shuffle)):
             raise TypeError("shuffle must be of type boolean or enum 'Shuffle'.")
@@ -4364,7 +4371,10 @@ class RandomDataset(SourceDataset):
     """
 
     def parse(self, children=None):
-        return cde.RandomNode(self.total_rows, self.schema, self.columns_list, self.sampler).SetNumWorkers(
+        schema = self.schema
+        if schema is not None:
+            schema = self.schema.cpp_schema
+        return cde.RandomNode(self.total_rows, schema, self.columns_list, self.sampler).SetNumWorkers(
             self.num_parallel_workers)
 
     @check_random_dataset
@@ -4383,8 +4393,8 @@ class RandomDataset(SourceDataset):
 
         self.num_samples = num_samples
         self.cache = cache
-        if schema_obj is not None and total_rows is None:
-            self.total_rows = schema_obj.num_rows
+        if schema_obj is not None and total_rows is None and schema_obj.cpp_schema.get_num_rows() != 0:
+            self.total_rows = schema_obj.cpp_schema.get_num_rows()
         elif total_rows is None:
             self.total_rows = 0
         else:
@@ -4468,23 +4478,8 @@ class Schema:
     """
 
     def __init__(self, schema_file=None):
-        self.num_rows = None
-        if schema_file is None:
-            self.columns = []
-            self.dataset_type = ''
-        else:
-            if not os.path.isfile(schema_file) or not os.access(schema_file, os.R_OK):
-                raise ValueError("The file %s does not exist or permission denied!" % schema_file)
-            try:
-                with open(schema_file, 'r') as load_f:
-                    json_obj = json.load(load_f)
-            except json.decoder.JSONDecodeError:
-                raise RuntimeError("Schema file failed to load.")
-            except UnicodeDecodeError:
-                raise RuntimeError("Schema file failed to decode.")
-            except Exception:
-                raise RuntimeError("Schema file failed to open.")
-            self.from_json(json_obj)
+        self.schema_file = _replace_none(schema_file, "")
+        self.cpp_schema = cde.SchemaObj(self.schema_file)
 
     @check_add_column
     def add_column(self, name, de_type, shape=None):
@@ -4500,20 +4495,12 @@ class Schema:
         Raises:
             ValueError: If column type is unknown.
         """
-        new_column = dict()
-        new_column["name"] = name
         if isinstance(de_type, typing.Type):
             de_type = mstype_to_detype(de_type)
-            new_column["type"] = str(de_type)
+            col_type = str(de_type)
         else:
-            new_column["type"] = str(DataType(de_type))
-
-        if shape is not None:
-            new_column["shape"] = shape
-            new_column["rank"] = len(shape)
-        else:
-            new_column["rank"] = 1
-        self.columns.append(new_column)
+            col_type = str(cde.DataType(de_type))
+        self.cpp_schema.add_column(name, col_type, shape)
 
     def to_json(self):
         """
@@ -4522,104 +4509,17 @@ class Schema:
         Returns:
             Str, JSON string of the schema.
         """
-        json_file = dict()
-        json_file["columns"] = self.columns
-        if self.dataset_type:
-            json_file["datasetType"] = self.dataset_type
-        if self.num_rows:
-            json_file["numRows"] = self.num_rows
-        return json.dumps(json_file, indent=2)
-
-    def parse_columns(self, columns):
-        """
-        Parse the columns and add it to self.
-
-        Args:
-            columns (Union[dict, list[dict]]): Dataset attribute information, decoded from schema file.
-
-                - list[dict], 'name' and 'type' must be in keys, 'shape' optional.
-
-                - dict, columns.keys() as name, columns.values() is dict, and 'type' inside, 'shape' optional.
-
-        Raises:
-            RuntimeError: If failed to parse columns.
-            RuntimeError: If unknown items in columns.
-            RuntimeError: If column's name field is missing.
-            RuntimeError: If column's type field is missing.
-
-        Example:
-            >>> schema = Schema()
-            >>> columns1 = [{'name': 'image', 'type': 'int8', 'shape': [3, 3]},
-            >>>             {'name': 'label', 'type': 'int8', 'shape': [1]}]
-            >>> schema.parse_columns(columns1)
-            >>> columns2 = {'image': {'shape': [3, 3], 'type': 'int8'}, 'label': {'shape': [1], 'type': 'int8'}}
-            >>> schema.parse_columns(columns2)
-        """
-        self.columns = []
-        if isinstance(columns, list):
-            for column in columns:
-                try:
-                    name = column.pop("name")
-                except KeyError:
-                    raise RuntimeError("Column's name is missing")
-                try:
-                    de_type = column.pop("type")
-                except KeyError:
-                    raise RuntimeError("Column' type is missing")
-                shape = column.pop("shape", None)
-                column.pop("t_impl", None)
-                column.pop("rank", None)
-                if column:
-                    raise RuntimeError("Unknown field {}".format(",".join(column.keys())))
-                self.add_column(name, de_type, shape)
-        elif isinstance(columns, dict):
-            for key, value in columns.items():
-                name = key
-                try:
-                    de_type = value.pop("type")
-                except KeyError:
-                    raise RuntimeError("Column' type is missing")
-                shape = value.pop("shape", None)
-                value.pop("t_impl", None)
-                value.pop("rank", None)
-                if value:
-                    raise RuntimeError("Unknown field {}".format(",".join(value.keys())))
-                self.add_column(name, de_type, shape)
-        else:
-            raise RuntimeError("columns must be dict or list, columns contain name, type, shape(optional).")
-
-    def from_json(self, json_obj):
-        """
-        Get schema file from JSON file.
-
-        Args:
-            json_obj(dictionary): Object of JSON parsed.
-
-        Raises:
-            RuntimeError: if there is unknown item in the object.
-            RuntimeError: if dataset type is missing in the object.
-            RuntimeError: if columns are missing in the object.
-        """
-        if not isinstance(json_obj, dict) or json_obj is None:
-            raise ValueError("Expected non-empty dict.")
-        for k, v in json_obj.items():
-            if k == "datasetType":
-                self.dataset_type = v
-            elif k == "numRows":
-                self.num_rows = v
-            elif k == "columns":
-                self.parse_columns(v)
-            else:
-                raise RuntimeError("Unknown field %s" % k)
-
-        if self.columns is None:
-            raise RuntimeError("Columns are missing.")
-        if self.num_rows is not None:
-            if not isinstance(self.num_rows, int) or self.num_rows <= 0:
-                raise ValueError("numRows must be greater than 0")
+        return self.cpp_schema.to_json()
 
     def __str__(self):
         return self.to_json()
+
+    # def __deepcopy__(self, memodict={}):
+    #     if id(self) in memodict:
+    #         return memodict[id(self)]
+    #     new_op = Schema(self.schema_file)
+    #     memodict[id(self)] = new_op
+    #     return new_op
 
 
 class VOCDataset(MappableDataset):
