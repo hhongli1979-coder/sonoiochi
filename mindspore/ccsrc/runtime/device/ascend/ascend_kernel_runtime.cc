@@ -688,6 +688,19 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph *grap
     rt_callback.RegisterCallback(
       [&]() { RECORD_CALLBACK_EVENT(&async_profiler, dynamic_kernel->GetKernelName().c_str(), "[Callback] end"); });
     dynamic_kernel->PostExecute();
+
+    if (DumpJsonParser::GetInstance().e2e_dump_enabled()) {
+      if (!SyncStream()) {
+        MS_LOG(ERROR) << "SyncStream failed";
+        E2eDumpUtil::DumpDataByNode(dynamic_kernel->GetCNode(), device_id_, nullptr);
+        return false;
+      }
+      E2eDumpUtil::DumpDataByNode(dynamic_kernel->GetCNode(), device_id_, nullptr);
+    }
+  }
+
+  if (DumpJsonParser::GetInstance().e2e_dump_enabled()) {
+    DumpJsonParser::GetInstance().UpdateDumpIter();
   }
 
   if (!SyncStream()) {

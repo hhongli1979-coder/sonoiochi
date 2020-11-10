@@ -62,13 +62,6 @@ bool DumpJsonParser::IsDumpEnabled() {
     return false;
   }
   MS_LOG(INFO) << "Dump config path is " << config_path;
-
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    MS_LOG(INFO) << "Dump is disabled in PyNative mode";
-    return false;
-  }
   return true;
 }
 

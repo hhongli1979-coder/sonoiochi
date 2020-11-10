@@ -30,6 +30,7 @@
 #include "utils/ms_utils.h"
 #include "utils/shape_utils.h"
 #include "utils/utils.h"
+#include "debug/data_dump/e2e_dump_util.h"
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
 
@@ -732,7 +733,7 @@ void KernelRuntime::AssignDynamicMemory(session::KernelGraph *graph) {
   bool is_enable_mem_reuse = context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_REUSE);
   auto mem_type = kDynamicMem;
   auto &dump_json_parser = DumpJsonParser::GetInstance();
-  if (dump_json_parser.e2e_dump_enabled() && dump_json_parser.dump_mode() == 0) {
+  if (dump_json_parser.e2e_dump_enabled() && dump_json_parser.dump_mode() == 0 && !graph->is_dynamic_shape()) {
     context_ptr->set_param<bool>(MS_CTX_ENABLE_MEM_REUSE, false);
     is_enable_mem_reuse = false;
     MS_LOG(INFO) << "Disable Memory Reuse when e2e dump is enable and dump mode is set to dump all kernels";
@@ -910,6 +911,15 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
         return false;
       }
       KernelLaunchProfiling(kernels[i]->fullname_with_scope());
+      // Dump Data for PyNative
+      if (DumpJsonParser::GetInstance().e2e_dump_enabled()) {
+        if (!SyncStream()) {
+          MS_LOG(ERROR) << "SyncStream failed";
+          E2eDumpUtil::DumpDataByNode(kernels[i], device_id_, nullptr);
+          return false;
+        }
+        E2eDumpUtil::DumpDataByNode(kernels[i], device_id_, nullptr);
+      }
     }
   }
   return true;
