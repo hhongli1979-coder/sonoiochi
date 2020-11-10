@@ -277,18 +277,43 @@ void TrainSession::BuildInferenceKernelsMap() {
 void TrainSession::MarkOptimizedKernels() {
   std::vector<lite::Tensor *> ot;
   for (auto kernel : this->kernels_) {
-    if (IsOptimizer(kernel)) {
-      for (auto it : kernel->in_tensors()) {
-        ot.push_back(it);
+    if (kernel->subgraph_type() == kernel::kNotSubGraph) {
+      if (IsOptimizer(kernel)) {
+        for (auto it : kernel->in_tensors()) {
+          ot.push_back(it);
+        }
+      }
+    } else {
+      auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+      for (auto sb_kernel : sub_graph->nodes()) {
+        if (IsOptimizer(sb_kernel)) {
+          for (auto it : sb_kernel->in_tensors()) {
+            ot.push_back(it);
+          }
+        }
       }
     }
   }
   for (auto kernel : this->kernels_) {
-    if (!IsOptimizer(kernel)) {
-      for (auto it : kernel->in_tensors()) {
-        if (std::find(ot.begin(), ot.end(), it) != ot.end()) {
-          kernel->set_trainable(true);
-          break;
+    if (kernel->subgraph_type() == kernel::kNotSubGraph) {
+      if (!IsOptimizer(kernel)) {
+        for (auto it : kernel->in_tensors()) {
+          if (std::find(ot.begin(), ot.end(), it) != ot.end()) {
+            kernel->set_trainable(true);
+            break;
+          }
+        }
+      }
+    } else {
+      auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+      for (auto sb_kernel : sub_graph->nodes()) {
+        if (!IsOptimizer(sb_kernel)) {
+          for (auto it : sb_kernel->in_tensors()) {
+            if (std::find(ot.begin(), ot.end(), it) != ot.end()) {
+              kernel->set_trainable(true);
+              break;
+            }
+          }
         }
       }
     }
