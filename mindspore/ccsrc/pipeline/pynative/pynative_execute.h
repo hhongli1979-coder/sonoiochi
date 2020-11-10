@@ -136,10 +136,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   void SaveAllResult(const OpExecInfoPtr &op_exec_info, const CNodePtr &cnode, const py::tuple &out);
   // Update the abstract and device address info of value node and tensors in bprop graph
   void UpdateAbstractAndDeviceAddress(const OpExecInfoPtr &op_exec_info, const py::object &out_real);
-  void set_tensor_id_with_tensor(std::string tensor_id, const tensor::TensorPtr &tensor) {
-    MS_EXCEPTION_IF_NULL(tensor);
-    tensor_id_with_tensor_[tensor_id].emplace_back(tensor);
-  }
+  void SaveTensorsInValueNode(const ResourcePtr &resource);
 
   // construct grad graph
   void PushCurrentGraphToStack();

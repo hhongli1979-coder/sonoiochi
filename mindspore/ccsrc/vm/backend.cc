@@ -84,7 +84,7 @@ LinConvertResult MsBackend::MsConvert(const GraphSegmentPtr &segment, const std:
   }
   auto ms_context = MsContext::GetInstance();
   const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
-  if (!pynative_mode) {
+  if (!pynative_mode || target != "Ascend") {
     if (target != target_device_ && !target.empty()) {
       other_sess_->BuildGraph(graph_id);
     } else if (!is_multi_graph_sink_) {
@@ -92,11 +92,11 @@ LinConvertResult MsBackend::MsConvert(const GraphSegmentPtr &segment, const std:
     }
   }
   result.run = std::make_shared<RunFunc>(
-      [graph_id, target, this](const VectorRef &args) -> VectorRef { return MsRunGraph(graph_id, args, target); });
+    [graph_id, target, this](const VectorRef &args) -> VectorRef { return MsRunGraph(graph_id, args, target); });
   MS_EXCEPTION_IF_NULL(result.run);
 
   result.simu_run = std::make_shared<RunFunc>(
-      [graph_id, this](const VectorRef &args) -> VectorRef { return MsSimuRunGraph(graph_id, args); });
+    [graph_id, this](const VectorRef &args) -> VectorRef { return MsSimuRunGraph(graph_id, args); });
   MS_EXCEPTION_IF_NULL(result.simu_run);
   result.graph_id = graph_id;
 
@@ -165,7 +165,7 @@ VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const s
   if (target != target_device_ && !target.empty()) {
     other_sess_->RunGraphAsync(g, inputs, &outputs);
   } else {
-    if (pynative_mode) {
+    if (pynative_mode && target == "Ascend") {
       target_sess_->RunOpsInGraph(g, inputs, &outputs);
     } else {
       target_sess_->RunGraphAsync(g, inputs, &outputs);

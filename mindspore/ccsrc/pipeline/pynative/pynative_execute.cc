@@ -693,6 +693,8 @@ py::tuple PynativeExecutor::RunOpInner(const OpExecInfoPtr &op_exec_info) {
   if (cnode != nullptr) {
     PynativeExecutor::GetInstance()->SaveAllResult(op_exec_info, cnode->cast<CNodePtr>(), result);
   }
+  // Update the abstract and device address of value node with tensor in grad graph
+  UpdateAbstractAndDeviceAddress(op_exec_info, out_real);
   return result;
 }
 
@@ -1040,6 +1042,20 @@ void PynativeExecutor::UpdateAbstractAndDeviceAddress(const OpExecInfoPtr &op_ex
     }
   } else {
     MS_LOG(EXCEPTION) << "The output of op: " << op_exec_info->op_name << " should be a tensor or a tuple!";
+  }
+}
+
+void PynativeExecutor::SaveTensorsInValueNode(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  const auto &func_graph = resource->func_graph();
+  const auto &value_node_list = func_graph->value_nodes();
+  for (const auto &elem : value_node_list) {
+    auto value_node = elem.first->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    std::vector<tensor::TensorPtr> tensors;
+    TensorValueToTensor(value_node->value(), &tensors);
+    std::for_each(tensors.begin(), tensors.end(),
+                  [&](tensor::TensorPtr &tensor) { tensor_id_with_tensor_[tensor->id()].emplace_back(tensor); });
   }
 }
 
@@ -1769,6 +1785,7 @@ void PynativeExecutor::GradNetInner(const GradOperationPtr &grad, const py::obje
 
   MS_LOG(DEBUG) << "Start opt";
   PynativeOptimizeAction(resource_);
+  SaveTensorsInValueNode(resource_);
   TaskEmitAction(resource_);
   ExecuteAction(resource_);
   cell_graph_map_[cell_id].second = true;

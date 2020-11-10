@@ -16,6 +16,7 @@
 #include "backend/session/session_basic.h"
 
 #include <algorithm>
+#include <set>
 #include <unordered_map>
 #include <utility>
 
@@ -706,7 +707,7 @@ std::vector<AnfNodePtr> SessionBasic::CreateCallSwitchInputs(const CNodePtr &cno
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(graph);
   std::vector<AnfNodePtr> cnode_inputs = {
-      graph->NewValueNode(NewValueNode(std::make_shared<Primitive>(prim::kPrimCall->name())))};
+    graph->NewValueNode(NewValueNode(std::make_shared<Primitive>(prim::kPrimCall->name())))};
   auto attr_input = cnode->input(kAnfPrimitiveIndex);
   MS_EXCEPTION_IF_NULL(attr_input);
   auto cnode_input = graph->GetBackendAnfByFrontAnf(attr_input);
@@ -743,7 +744,7 @@ std::vector<AnfNodePtr> SessionBasic::CreateSwitchOrPartialNode(const CNodePtr &
   MS_EXCEPTION_IF_NULL(graph);
   // create primitive of cnode:call(partial or switch)
   std::vector<AnfNodePtr> cnode_inputs = {
-      graph->NewValueNode(NewValueNode(std::make_shared<Primitive>(prim::kPrimCall->name())))};
+    graph->NewValueNode(NewValueNode(std::make_shared<Primitive>(prim::kPrimCall->name())))};
   auto attr_input = cnode->input(kAnfPrimitiveIndex);
   MS_EXCEPTION_IF_NULL(attr_input);
   auto cnode_input = graph->GetBackendAnfByFrontAnf(attr_input);
@@ -984,7 +985,7 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
       }
       input_kernel->insert(kernel_with_index);
     } else if (real_input->isa<Parameter>()) {
-      const auto &iter = parameter_index.find(input);
+      const auto &iter = parameter_index.find(real_input);
       if (iter == parameter_index.end()) {
         MS_LOG(EXCEPTION) << "Can not find parameter input of cnode, node = " << cnode->DebugString();
       }
@@ -1109,10 +1110,10 @@ GraphInfo SessionBasic::GetSingleOpGraphInfo(const PrimitivePtr &prim,
                         [&](const auto &dim) { (void)graph_info.append(std::to_string(dim) + "_"); });
     (void)graph_info.append(std::to_string(tensor->data_type()) + "_");
     if (tensor->device_address() != nullptr) {
-      (void)graph_info.append(
-          std::to_string(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->type_id()) + "_");
-      (void)graph_info.append(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->format() +
-                              "_");
+      const auto type_id = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->type_id();
+      (void)graph_info.append(std::to_string(type_id) + "_");
+      const auto format = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->format();
+      (void)graph_info.append(format + "_");
     }
   }
   // get attr info
