@@ -52,6 +52,33 @@ def saveT(t,file):
     x = t.asnumpy()
     x.tofile(file)
 
+def createCalibOutputFile(name, x, net, output_name, dims, batch, height, width, channel):
+  y_name = name + "_outputs.bin"
+  y=net(x)
+  if (type(y) == tuple):
+    for t in y:
+      with open(y_name, 'w') as f:
+        f.write(str(output_name) + " ")
+        f.write(str(dims) + " ")
+        f.write(str(batch) + " ")
+        f.write(str(height) + " ")
+        f.write(str(width) + " ")
+        f.write(str(channel) + " " + "\n")
+        for x in t.asnumpy().flatten():
+          f.write(str(x)+' ')
+  else:  # single output
+    # print("y:\n", y)
+    with open(y_name, 'w') as f:
+      f.write(str(output_name) + " ")
+      f.write(str(dims) + " ")
+      f.write(str(batch) + " ")
+      f.write(str(height) + " ")
+      f.write(str(width) + " ")
+      f.write(str(channel) + " " + "\n")
+      for x in y.asnumpy().flatten():
+        f.write(str(x)+' ')
+
+
 
 def saveInOut(name, x, l, net, net_train):
   x_name = name + "_input1.bin"  

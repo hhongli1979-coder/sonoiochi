@@ -363,9 +363,9 @@ Run_x86_status=$?
 
 # Run on arm64
 # echo "start Run arm64 ..."
-Run_arm64 
-Run_arm64_status=$?
-sleep 3
+# Run_arm64 
+# Run_arm64_status=$?
+# sleep 3
 
 # Run on arm32
 # echo "start Run arm32 ..."
@@ -391,12 +391,12 @@ if [[ ${Run_x86_status} != 0 ]];then
     # exit 1
 fi
 
-if [[ ${Run_arm64_status} != 0 ]];then
-    echo "Run_arm64 failed"
-    cat ${run_arm64_log_file}
-    # Print_Benchmark_Result
-    # exit 1
-fi
+# if [[ ${Run_arm64_status} != 0 ]];then
+#     echo "Run_arm64 failed"
+#     cat ${run_arm64_log_file}
+#     # Print_Benchmark_Result
+#     # exit 1
+# fi
 
 # if [[ ${Run_arm32_status} != 0 ]];then
 #     echo "Run_arm32 failed"
