@@ -44,7 +44,7 @@ int DropoutGradCPUKernel::Init() {
     return RET_ERROR;
   }
 
-  if (param->ratio_ == 1.0f) {
+  if (param->ratio_ >= 1.0f) {
     scale_ = 1.0f;
   } else {
     scale_ = 1. / (1. - param->ratio_);
