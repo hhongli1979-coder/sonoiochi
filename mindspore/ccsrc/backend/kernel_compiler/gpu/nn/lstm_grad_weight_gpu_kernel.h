@@ -89,9 +89,9 @@ class LstmGradWeightGpuKernel : public GpuKernel {
     seq_len_ = SizeToInt(input_shape[0]);
     batch_size_ = SizeToInt(input_shape[1]);
 
-    input_size_ = GetAttr<int>(kernel_node, "input_size");
-    hidden_size_ = GetAttr<int>(kernel_node, "hidden_size");
-    num_layers_ = GetAttr<int>(kernel_node, "num_layers");
+    input_size_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "input_size"));
+    hidden_size_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "hidden_size"));
+    num_layers_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "num_layers"));
     has_bias_ = GetAttr<bool>(kernel_node, "has_bias");
     bidirectional_ = GetAttr<bool>(kernel_node, "bidirectional");
     dropout_ = GetAttr<float>(kernel_node, "dropout");
@@ -162,6 +162,13 @@ class LstmGradWeightGpuKernel : public GpuKernel {
                                 "get workspace size failed");
     workspace_size_list_.push_back(workspace_size);
   }
+  void DestroyResource() noexcept override {
+    CHECK_CUDNN_RET_WITH_ERROR(cudnnDestroyRNNDescriptor(rnn_desc_), "destroy rnn_desc failed");
+    CHECK_CUDNN_RET_WITH_ERROR(cudnnDestroyDropoutDescriptor(dropout_desc_), "destroy dropout_desc failed");
+    CHECK_CUDNN_RET_WITH_ERROR(cudnnDestroyFilterDescriptor(dw_desc_), "destroy dw_desc_ failed");
+    CHECK_CUDNN_RET_WITH_ERROR(cudnnDestroyTensorDescriptor(hx_desc_), "destroy hx_desc_ failed");
+    DestroyTensorDescGrp();
+  }
 
  private:
   void CreateTensorDescGrp() {
@@ -186,13 +193,6 @@ class LstmGradWeightGpuKernel : public GpuKernel {
       CHECK_CUDNN_RET_WITH_ERROR(cudnnDestroyTensorDescriptor(y_desc_[i]), "destroy y_desc failed");
       CHECK_CUDNN_RET_WITH_ERROR(cudnnDestroyTensorDescriptor(x_desc_[i]), "destroy x_desc failed");
     }
-  }
-  void DestroyResource() noexcept {
-    CHECK_CUDNN_RET_WITH_ERROR(cudnnDestroyRNNDescriptor(rnn_desc_), "destroy rnn_desc failed");
-    CHECK_CUDNN_RET_WITH_ERROR(cudnnDestroyDropoutDescriptor(dropout_desc_), "destroy dropout_desc failed");
-    CHECK_CUDNN_RET_WITH_ERROR(cudnnDestroyFilterDescriptor(dw_desc_), "destroy dw_desc_ failed");
-    CHECK_CUDNN_RET_WITH_ERROR(cudnnDestroyTensorDescriptor(hx_desc_), "destroy hx_desc_ failed");
-    DestroyTensorDescGrp();
   }
 
   int batch_size_;

@@ -12,3 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""GNMTv2 Init."""
+from .dataset import load_dataset
+from .dataset import bi_data_loader
+from .gnmt_model import GNMT, infer, GNMTNetworkWithLoss, GNMTTrainOneStepWithLossScaleCell
+from .gnmt_model import LabelSmoothedCrossEntropyCriterion
+
+__all__ = [
+    "load_dataset",
+    "bi_data_loader",
+    "GNMT",
+    "infer",
+    "GNMTNetworkWithLoss",
+    "GNMTTrainOneStepWithLossScaleCell",
+    "LabelSmoothedCrossEntropyCriterion"
+]

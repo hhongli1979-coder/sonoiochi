@@ -75,7 +75,7 @@ class CNodeDecoder {
       std::string value = attr_json[kJsonKeyValue];
       return MakeValue(value);
     } else if (type == "int") {
-      int value = attr_json[kJsonKeyValue];
+      int64_t value = attr_json[kJsonKeyValue];
       return MakeValue(value);
     } else if (type == "bool") {
       bool value = attr_json[kJsonKeyValue];
@@ -84,7 +84,7 @@ class CNodeDecoder {
       float value = attr_json[kJsonKeyValue];
       return MakeValue(value);
     } else if (type == "listInt") {
-      std::vector<int> value = attr_json[kJsonKeyValue];
+      std::vector<int64_t> value = attr_json[kJsonKeyValue];
       return MakeValue(value);
     } else if (type == "listStr") {
       std::vector<std::string> value = attr_json[kJsonKeyValue];
@@ -168,7 +168,7 @@ class CNodeDecoder {
         output_formats_.push_back(output_desc[kJsonKeyFormat]);
         output_types_.push_back(DtypeToTypeId(output_desc[kJsonKeyDataType]));
         auto get_item =
-          func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), cnode_, NewValueNode(SizeToInt(j))});
+          func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), cnode_, NewValueNode(SizeToLong(j))});
         func_graph->AddNode(get_item);
         nodes_map_[output_desc[kJsonKeyTensorName]] = get_item;
       }

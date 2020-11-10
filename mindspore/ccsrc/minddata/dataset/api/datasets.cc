@@ -33,6 +33,7 @@
 // IR non-leaf nodes
 #include "minddata/dataset/engine/ir/datasetops/batch_node.h"
 #include "minddata/dataset/engine/ir/datasetops/concat_node.h"
+#include "minddata/dataset/engine/ir/datasetops/filter_node.h"
 #include "minddata/dataset/engine/ir/datasetops/map_node.h"
 #include "minddata/dataset/engine/ir/datasetops/project_node.h"
 #include "minddata/dataset/engine/ir/datasetops/rename_node.h"
@@ -478,20 +479,31 @@ BucketBatchByLengthDataset::BucketBatchByLengthDataset(
 
 ConcatDataset::ConcatDataset(const std::vector<std::shared_ptr<Dataset>> &datasets) {
   std::vector<std::shared_ptr<DatasetNode>> all_datasets;
-  (void)std::transform(
-    datasets.begin(), datasets.end(), std::back_inserter(all_datasets),
-    [](std::shared_ptr<Dataset> dataset) -> std::shared_ptr<DatasetNode> { return dataset->IRNode(); });
+  (void)std::transform(datasets.begin(), datasets.end(), std::back_inserter(all_datasets),
+                       [](std::shared_ptr<Dataset> dataset) -> std::shared_ptr<DatasetNode> {
+                         return (dataset != nullptr) ? dataset->IRNode() : nullptr;
+                       });
 
   auto ds = std::make_shared<ConcatNode>(all_datasets);
 
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
+#ifndef ENABLE_ANDROID
+FilterDataset::FilterDataset(std::shared_ptr<Dataset> input, std::function<TensorRow(TensorRow)> predicate,
+                             std::vector<std::string> input_columns) {
+  auto ds = std::make_shared<FilterNode>(input->IRNode(), predicate, input_columns);
+
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+#endif
+
 MapDataset::MapDataset(std::shared_ptr<Dataset> input, std::vector<std::shared_ptr<TensorOperation>> operations,
                        std::vector<std::string> input_columns, std::vector<std::string> output_columns,
-                       const std::vector<std::string> &project_columns, const std::shared_ptr<DatasetCache> &cache) {
-  auto ds =
-    std::make_shared<MapNode>(input->IRNode(), operations, input_columns, output_columns, project_columns, cache);
+                       const std::vector<std::string> &project_columns, const std::shared_ptr<DatasetCache> &cache,
+                       std::vector<std::shared_ptr<DSCallback>> callbacks) {
+  auto ds = std::make_shared<MapNode>(input->IRNode(), operations, input_columns, output_columns, project_columns,
+                                      cache, callbacks);
 
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }

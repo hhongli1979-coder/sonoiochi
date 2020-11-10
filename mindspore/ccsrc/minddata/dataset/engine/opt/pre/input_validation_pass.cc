@@ -14,28 +14,17 @@
  * limitations under the License.
  */
 
-#include "runtime/device/ascend/executor/executor_callback.h"
-#include "utils/log_adapter.h"
+#include <vector>
+#include "minddata/dataset/include/datasets.h"
+#include "minddata/dataset/engine/opt/pre/input_validation_pass.h"
 
 namespace mindspore {
-namespace device {
-namespace ascend {
-void ExecutorCallback::RegistCallback(const std::function<void()> &callback) {
-  std::lock_guard<std::mutex> guard(lock_);
-  callback_queue_.push(callback);
-}
+namespace dataset {
 
-void ExecutorCallback::Consume() {
-  std::lock_guard<std::mutex> guard(lock_);
-  while (!callback_queue_.empty()) {
-    auto callback_func = callback_queue_.front();
-    callback_queue_.pop();
-    if (!callback_func) {
-      MS_LOG(EXCEPTION) << "callback_func is empty";
-    }
-    callback_func();
-  }
+Status InputValidationPass::Visit(std::shared_ptr<DatasetNode> node, bool *modified) {
+  *modified = false;
+  RETURN_IF_NOT_OK(node->ValidateParams());
+  return Status::OK();
 }
-}  // namespace ascend
-}  // namespace device
+}  // namespace dataset
 }  // namespace mindspore
