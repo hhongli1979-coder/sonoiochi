@@ -12,8 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-import os, sys
-import tempfile
+import time
 import numpy as np
 import mindspore as ms
 import mindspore.ops.operations as op
@@ -23,33 +22,9 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 import mindspore.nn.probability.distribution as msd
 from mindspore import dtype
+from capture import Capture, capture, check_output
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-
-
-class Capture(object):
-    def start(self):
-        self._old_stdout = sys.stdout
-        self._stdout_fd = self._old_stdout.fileno()
-        self._saved_stdout_fd = os.dup(self._stdout_fd)
-        self._file = sys.stdout = tempfile.TemporaryFile(mode='w+t')
-        os.dup2(self._file.fileno(), self._stdout_fd)
-    
-    def stop(self):
-        os.dup2(self._saved_stdout_fd, self._stdout_fd)
-        os.close(self._saved_stdout_fd)
-        sys.stdout = self._old_stdout
-        self._file.seek(0)
-        out = self._file.readlines()
-        self._file.close()
-        return out
-
-
-def check_output(output, patterns):
-    out = ''.join(output)
-    for pattern in patterns:
-        assert out.find(pattern) != -1, "Can not find:\n" + pattern
-
 
 class Print(Cell):
     def __init__(self):
@@ -62,20 +37,17 @@ class Print(Cell):
 
 
 def test_print():    
-    def auto_monad_print():
+    cap = Capture()
+    with capture(cap):
         input_x = Tensor(3, dtype=ms.int32)
         input_y = Tensor(4, dtype=ms.int32)
         net = Print()
         out = net(input_x, input_y)
+        time.sleep(0.1)
         
-    cap = Capture()
-    cap.start()
-    # auto_monad_print() cannot be expanded, otherwise output is []. 
-    auto_monad_print()
-    output = cap.stop()
     patterns = {'input_x:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
                 'input_y:\nTensor(shape=[1], dtype=Int32, value=4)'}
-    check_output(output, patterns)
+    check_output(cap.output, patterns)
 
 
 class Print_Add(Cell):
@@ -91,21 +63,19 @@ class Print_Add(Cell):
 
 
 def test_print_add():
-    def auto_monad_print_add():
+    cap = Capture()
+    with capture(cap):
         input_x = Tensor(3, dtype=ms.int32)
         input_y = Tensor(4, dtype=ms.int32)
         expect = Tensor(7, dtype=ms.int32)
         net = Print_Add()
         out = net(input_x, input_y)
-        assert out == expect
+        time.sleep(0.1)
+        np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
-    cap = Capture()
-    cap.start()
-    auto_monad_print_add()
-    output = cap.stop()
     patterns = {'input_x:\nTensor(shape=[1], dtype=Int32, value=7)\n' \
                 'input_y:\nTensor(shape=[1], dtype=Int32, value=4)'}
-    check_output(output, patterns)
+    check_output(cap.output, patterns)
 
 
 class Print_Assign(Cell):
@@ -123,19 +93,18 @@ class Print_Assign(Cell):
 
 
 def test_print_assign():
-    def auto_monad_print_assign():
+    cap = Capture()
+    with capture(cap):
         input_x = Tensor(3, dtype=ms.int32)
+        expect = Tensor(3, dtype=ms.int32)
         net = Print_Assign()
         out = net(input_x)
-        assert out == input_x
+        time.sleep(0.1)
+        np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
-    cap = Capture()
-    cap.start()
-    auto_monad_print_assign()
-    output = cap.stop()
     patterns = {'before:\nTensor(shape=[1], dtype=Int32, value=1)',
                 'after:\nTensor(shape=[1], dtype=Int32, value=3)'}
-    check_output(output, patterns)
+    check_output(cap.output, patterns)
 
 
 class Print_Assign_Add(Cell):
@@ -155,21 +124,19 @@ class Print_Assign_Add(Cell):
 
 
 def test_print_assign_add():
-    def auto_monad_print_assign_add():
+    cap = Capture()
+    with capture(cap):
         input_x = Tensor(3, dtype=ms.int32)
         input_y = Tensor(4, dtype=ms.int32)
         expect = Tensor(7, dtype=ms.int32)
         net = Print_Assign_Add()
         out = net(input_x, input_y)
-        assert out == expect
+        time.sleep(0.1)
+        np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
-    cap = Capture()
-    cap.start()
-    auto_monad_print_assign_add()
-    output = cap.stop()
     patterns = {'before:\nTensor(shape=[1], dtype=Int32, value=1)',
                 'after:\nTensor(shape=[1], dtype=Int32, value=3)'}
-    check_output(output, patterns)
+    check_output(cap.output, patterns)
 
 
 # issue I1Q4ND
@@ -187,26 +154,25 @@ class Print_While(Cell):
 
 
 def test_print_while():
-    def auto_monad_print_while():
+    cap = Capture()
+    with capture(cap):
         input_x = Tensor(1, dtype=ms.int32)
         input_y = Tensor(4, dtype=ms.int32)
+        expect = Tensor(4, dtype=ms.int32)
         net = Print_While()
         out = net(input_x, input_y)
-        assert out == input_y
+        time.sleep(0.1)
+        np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
-    cap = Capture()
-    cap.start()
-    auto_monad_print_while()
-    output = cap.stop()
     patterns = {'input_x before:\nTensor(shape=[1], dtype=Int32, value=1)\n' \
                 'input_y before:\nTensor(shape=[1], dtype=Int32, value=4)',
+                'input_x after:\nTensor(shape=[1], dtype=Int32, value=1)\n' \
+                'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)',
                 'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
                 'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)',
                 'input_x after:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
-                'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)',
-                'input_x after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
                 'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)'}
-    check_output(output, patterns)
+    check_output(cap.output, patterns)
 
 
 class Print_If(Cell):
@@ -223,22 +189,21 @@ class Print_If(Cell):
 
 
 def test_print_if():
-    def auto_monad_print_if():
+    cap = Capture()
+    with capture(cap):
         input_x = Tensor(3, dtype=ms.int32)
         input_y = Tensor(4, dtype=ms.int32)
+        expect = Tensor(4, dtype=ms.int32)
         net = Print_If()
         out = net(input_x, input_y)
-        assert out == input_y
+        time.sleep(0.1)
+        np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
-    cap = Capture()
-    cap.start()
-    auto_monad_print_if()
-    output = cap.stop()
     patterns = {'input_x before:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
                 'input_y before:\nTensor(shape=[1], dtype=Int32, value=4)',
                 'input_x after:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
                 'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)'}
-    check_output(output, patterns)
+    check_output(cap.output, patterns)
 
 
 class Print_Assign_While(Cell):
@@ -258,17 +223,16 @@ class Print_Assign_While(Cell):
 
 
 def test_print_assign_while():
-    def auto_monad_print_assign_while():
+    cap = Capture()
+    with capture(cap):
         input_x = Tensor(1, dtype=ms.int32)
         input_y = Tensor(4, dtype=ms.int32)
+        expect = Tensor(4, dtype=ms.int32)
         net = Print_Assign_While()
         out = net(input_x, input_y)
-        assert out == input_y
+        time.sleep(0.1)
+        np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
-    cap = Capture()
-    cap.start()
-    auto_monad_print_assign_while()
-    output = cap.stop()
     patterns = {
         'input_x before:\nTensor(shape=[1], dtype=Int32, value=1)\n' \
         'input_y before:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
@@ -282,7 +246,7 @@ def test_print_assign_while():
         'input_x after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
         'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
         'para after:\nTensor(shape=[1], dtype=Int32, value=3)'}
-    check_output(output, patterns)
+    check_output(cap.output, patterns)
 
 
 class Print_Assign_If(Cell):
@@ -302,17 +266,16 @@ class Print_Assign_If(Cell):
 
 
 def test_print_assign_if():
-    def auto_monad_print_assign_if():
+    cap = Capture()
+    with capture(cap):
         input_x = Tensor(3, dtype=ms.int32)
         input_y = Tensor(4, dtype=ms.int32)
+        expect = Tensor(4, dtype=ms.int32)
         net = Print_Assign_If()
         out = net(input_x, input_y)
-        assert out == input_y
+        time.sleep(0.1)
+        np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
-    cap = Capture()
-    cap.start()
-    auto_monad_print_assign_if()
-    output = cap.stop()
     patterns = {
         'input_x before:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
         'input_y before:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
@@ -320,7 +283,7 @@ def test_print_assign_if():
         'input_x after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
         'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
         'para after:\nTensor(shape=[1], dtype=Int32, value=3)'}
-    check_output(output, patterns)
+    check_output(cap.output, patterns)
 
 
 class Assign(Cell):
@@ -336,10 +299,10 @@ class Assign(Cell):
 
 def test_assign():
     input_x = Tensor(3, dtype=ms.int32)
+    expect = Tensor(3, dtype=ms.int32)
     net = Assign()
     out = net(input_x)
-    print("out:", out)
-    assert out == input_x
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
 # issue I1SIZ8
@@ -357,11 +320,11 @@ class Assign_Implicit(Cell):
 # implicit_dtype_cast_equal_by_operator_assignop
 def test_assign_implicit():
     input_data = Tensor(np.ones([5]).astype(np.int32))
+    expect = Tensor(np.ones([5]).astype(np.int32))
     net = Assign_Implicit()
     out = net(input_data)
-    print("input_data:", input_data)
-    print("out:", out)
     assert out.dtype == ms.float32
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
 class Assign_WAR(Cell):
@@ -391,7 +354,7 @@ def test_assign_write_after_read():
     expect = Tensor(-1, dtype=ms.int32)
     net = Assign_WAR()
     out = net(input_x, input_y)
-    assert out == expect
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
 class Assign_RAW(Cell):
@@ -423,7 +386,7 @@ def test_assign_read_after_write():
     expect = Tensor(7, dtype=ms.int32)
     net = Assign_RAW()
     out = net(input_x, input_y)
-    assert out == expect
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
 class Assign_If(Cell):
@@ -443,9 +406,10 @@ class Assign_If(Cell):
 def test_assign_if():
     input_x = Tensor(3, dtype=ms.int32)
     input_y = Tensor(4, dtype=ms.int32)
+    expect = Tensor(3, dtype=ms.int32)
     net = Assign_If()
     out = net(input_x, input_y)
-    assert out == input_x
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
 class If(Cell):
@@ -468,7 +432,7 @@ def test_if():
     expect = Tensor(7, dtype=ms.int32)
     net = If()
     out = net(input_x, input_y)
-    assert out == expect
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
 class While(Cell):
@@ -489,7 +453,7 @@ def test_while():
     expect = Tensor(21, dtype=ms.int32)
     net = While()
     out = net(input_x, input_y)
-    assert out == expect
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
 class Assign_While(Cell):
@@ -513,7 +477,7 @@ def test_assign_while():
     expect = Tensor(17, dtype=ms.int32)
     net = Assign_While()
     out = net(input_x, input_y)
-    assert out == expect
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
 class For(Cell):
@@ -533,7 +497,7 @@ def test_for():
     expect = Tensor(26, dtype=ms.int32)
     net = For()
     out = net(input_x, input_y)
-    assert out == expect
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
 class Print_For(Cell):
@@ -551,18 +515,16 @@ class Print_For(Cell):
 
 
 def test_print_for():
-    def auto_monad_print_for():
+    cap = Capture()
+    with capture(cap):
         input_x = Tensor(2, dtype=ms.int32)
         input_y = Tensor(4, dtype=ms.int32)
         expect = Tensor(9, dtype=ms.int32)
         net = Print_For()
         out = net(input_x, input_y)
-        assert out == expect
+        time.sleep(0.1)
+        np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
-    cap = Capture()
-    cap.start()
-    auto_monad_print_for()
-    output = cap.stop()
     patterns = {
         'input_x before:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
         'input_y before:\nTensor(shape=[1], dtype=Int32, value=6)',
@@ -572,7 +534,7 @@ def test_print_for():
         'input_y after:\nTensor(shape=[1], dtype=Int32, value=8)',
         'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
         'input_y after:\nTensor(shape=[1], dtype=Int32, value=9)'}
-    check_output(output, patterns)
+    check_output(cap.output, patterns)
 
 
 class Print_Assign_For(Cell):
@@ -592,18 +554,16 @@ class Print_Assign_For(Cell):
 
 
 def test_print_assign_for():
-    def auto_monad_print_assign_for():
+    cap = Capture()
+    with capture(cap):
         input_x = Tensor(2, dtype=ms.int32)
         input_y = Tensor(4, dtype=ms.int32)
         expect = Tensor(9, dtype=ms.int32)
         net = Print_Assign_For()
         out = net(input_x, input_y)
-        assert out == expect
+        time.sleep(0.1)
+        np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
-    cap = Capture()
-    cap.start()
-    auto_monad_print_assign_for()
-    output = cap.stop()
     patterns = {
         'input_x before:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
         'input_y before:\nTensor(shape=[1], dtype=Int32, value=6)\n' \
@@ -617,7 +577,7 @@ def test_print_assign_for():
         'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
         'input_y after:\nTensor(shape=[1], dtype=Int32, value=9)\n' \
         'para after:\nTensor(shape=[1], dtype=Int32, value=11)'}
-    check_output(output, patterns)
+    check_output(cap.output, patterns)
 
 
 class Assign_For(Cell):
@@ -640,7 +600,7 @@ def test_assign_for():
     expect = Tensor(37, dtype=ms.int32)
     net = Assign_For()
     out = net(input_x, input_y)
-    assert out == expect
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
 # https://gitee.com/mindspore/mindspore/issues/I24GPL?from=project-issue
