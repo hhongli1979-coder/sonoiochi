@@ -19,7 +19,6 @@ class NetRunner {
  public:
   int train();
   bool read_args(int argc, char *argv[]);
-  int train_ut();
 
  private:
   float RelativeErr(int data_size, float *correct_data, float *output_data);
@@ -447,7 +446,7 @@ int main(int argc, char **argv) {
   NetRunner nr;
 
   if (nr.read_args(argc, argv))
-    nr.train_ut();
+    nr.train();
   else
     return -1;
   return 0;
