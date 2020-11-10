@@ -35,7 +35,7 @@ namespace mindspore::kernel {
 int BNGradCPUKernel::Init() {
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
-  SetWorkspaceSize(3 * channels * sizeof(float));
+  SetWorkspaceSize(2 * channels * sizeof(float));
   return RET_OK;
 }
 
@@ -55,16 +55,15 @@ int BNGradCPUKernel::Execute(int task_id) {
   auto *output_dx = out_tensors_.at(0);
   auto *output_scale = out_tensors_.at(1);
   auto *output_bias = out_tensors_.at(2);
-  int batch = input_x->Batch();
-  int channels = input_x->Channel();
-  int spatial = input_x->Height() * input_x->Width();
+  size_t batch = input_x->Batch();
+  size_t channels = input_x->Channel();
+  size_t spatial = input_x->Height() * input_x->Width();
   float eps = bn_param->epsilon_;
 
   float *workspace = static_cast<float *>(GetWorkspace());
   std::fill(workspace, workspace + GetWorkspaceSize() / sizeof(*workspace), 0.f);
-  float *dxhat_sum = workspace + channels;
+  float *dxhat_sum = workspace;
   float *dxhathat_sum = dxhat_sum + channels;
-  float *dxmue = dxhathat_sum + channels;
 
   float *x = reinterpret_cast<float *>(input_x->MutableData());
   float *yt = reinterpret_cast<float *>(input_yt->MutableData());
@@ -75,7 +74,7 @@ int BNGradCPUKernel::Execute(int task_id) {
 
   var2Invar(save_var, input_var->ElementsNum(), eps);
   // dx
-  backwardX(x, yt, scale, batch * spatial, channels, eps, save_mean, save_var, dxhat_sum, dxhathat_sum, dxmue, dx);
+  backwardX(x, yt, scale, batch * spatial, channels, save_mean, save_var, dxhat_sum, dxhathat_sum, dx);
   // dbias
   sumSpatialBatch(yt, batch * spatial, channels, dbias);
   // dscale

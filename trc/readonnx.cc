@@ -41,11 +41,25 @@ void printType(onnx::TypeProto const &type) {
 }
 
 void printTensor(onnx::TensorProto const &tensor) {
+  union {
+    float x;
+    unsigned char b[4];
+  } val;
+
   std::cout << tensor.name();
   std::cout << " "
             << "t:" << tensor.data_type() << " ";
   if (tensor.has_raw_data()) {
     std::cout << "(" << tensor.raw_data().size() << ")\n";
+
+    // const char* tmp =  (tensor.raw_data()).c_str();
+    // for(int i=0; i < 1; i++){
+    //   for(int j=0; j < sizeof(float); j++) {
+    //     val.b[j] =tmp[j + sizeof(float)*i];
+    //   }
+    //   std::cout << val.x  << " ";
+    // } 
+    // std::cout << std::endl;
   } else {
     switch (tensor.data_type()) {
       case onnx::TensorProto_DataType_FLOAT:

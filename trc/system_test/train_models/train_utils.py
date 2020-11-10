@@ -2,6 +2,7 @@ import mindspore.nn as nn
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.common.parameter import ParameterTuple
+import mindspore as M
 
 class TrainStepWrap(nn.Cell):
     """
@@ -54,7 +55,7 @@ def saveT(t,file):
 
 def saveInOut(name, x, l, net, net_train):
   x_name = name + "_input1.bin"  
-  saveT(x, x_name)
+  saveT(M.Tensor(x.asnumpy().transpose(0,2,3,1)), x_name)
 
   l_name = name + "_input2.bin"  
   saveT(l, l_name)
