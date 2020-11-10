@@ -55,12 +55,12 @@ PYBIND_REGISTER(PythonRuntimeContext, 2, ([](const py::module *m) {
                 }));
 
 PYBIND_REGISTER(BuildVocabConsumer, 1, ([](const py::module *m) {
-                  (void)py::class_<BuildVocabConsumer, TreeConsumer, std::shared_ptr<BuildVocabConsumer>>(
+                  (void)py::class_<PythonBuildVocabConsumer, TreeConsumer, std::shared_ptr<PythonBuildVocabConsumer>>(
                     *m, "BuildVocabConsumer")
                     .def(py::init<>())
-                    .def("Init",
-                         [](BuildVocabConsumer &self, std::shared_ptr<DatasetNode> d) { THROW_IF_ERROR(self.Init(d)); })
-                    .def("Start", [](BuildVocabConsumer &self) { THROW_IF_ERROR(self.Start()); });
+                    .def("Init", [](PythonBuildVocabConsumer &self,
+                                    std::shared_ptr<DatasetNode> d) { THROW_IF_ERROR(self.Init(d)); })
+                    .def("Start", [](PythonBuildVocabConsumer &self) { THROW_IF_ERROR(self.Start()); });
                 }));
 
 }  // namespace dataset

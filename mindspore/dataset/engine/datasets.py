@@ -966,6 +966,7 @@ class Dataset:
         return ProjectDataset(self, columns)
 
     def build_vocab(self, vocab, columns, freq_range, top_k, special_tokens, special_first):
+
         return BuildVocabDataset(self, vocab, columns, freq_range, top_k, special_tokens, special_first)
 
     def build_sentencepiece_vocab(self, vocab, col_names, vocab_size,

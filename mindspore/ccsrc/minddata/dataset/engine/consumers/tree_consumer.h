@@ -97,7 +97,7 @@ class SaveToDisk : public TreeConsumer {
   /// Save the given dataset to MindRecord format on disk. This is a blocking method (i.e., after returning, all rows
   /// would be written to disk)
   /// \return  Status error code
-  Status Save();
+  virtual Status Save();
 
  protected:
   /// Method to return the name of the consumer
@@ -186,7 +186,7 @@ class BuildVocabConsumer : public TreeConsumer {
 
   /// Start consuming
   /// \return  Status error code
-  Status Start();
+  virtual Status Start();
 
  protected:
   /// Method to return the name of the consumer

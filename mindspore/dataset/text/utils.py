@@ -30,8 +30,10 @@ __all__ = [
     "Vocab", "SentencePieceVocab", "to_str", "to_bytes"
 ]
 
+
 def _replace_none(value, default):
     return value if value is not None else default
+
 
 class Vocab(cde.Vocab):
     """
@@ -77,7 +79,12 @@ class Vocab(cde.Vocab):
         columns = _replace_none(columns, [])
         if not isinstance(columns, list):
             columns = [columns]
+
         freq_range = _replace_none(freq_range, (0, 9223372036854775807))
+        if freq_range[0] is None:
+            freq_range = (0, freq_range[1])
+        if freq_range[1] is None:
+            freq_range = (freq_range[0], 9223372036854775807)
         special_tokens = _replace_none(special_tokens, [])
         top_k = _replace_none(top_k, 9223372036854775807)
 
@@ -157,6 +164,7 @@ class SentencePieceVocab(cde.SentencePieceVocab):
     """
     SentencePiece obiect that is used to segmentate words
     """
+
     @classmethod
     @check_from_dataset_sentencepiece
     def from_dataset(cls, dataset, col_names, vocab_size, character_coverage, model_type, params):
@@ -283,6 +291,7 @@ class SentencePieceModel(IntEnum):
     BPE = 1
     CHAR = 2
     WORD = 3
+
 
 DE_C_INTER_SENTENCEPIECE_MODE = {
     SentencePieceModel.UNIGRAM: cde.SentencePieceModel.DE_SENTENCE_PIECE_UNIGRAM,

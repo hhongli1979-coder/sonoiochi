@@ -43,4 +43,14 @@ Status PythonIteratorConsumer::GetNextAsDict(py::dict *out) {
   }
   return Status::OK();
 }
+Status PythonBuildVocabConsumer::Start() {
+  py::gil_scoped_release gil_release;
+  return BuildVocabConsumer::Start();
+}
+Status PythonSaveToDisk::Save() {
+  py::gil_scoped_release gil_release;
+  return SaveToDisk::Save();
+}
+PythonSaveToDisk::PythonSaveToDisk(const std::string &datasetPath, int32_t numFiles, const std::string &datasetType)
+    : SaveToDisk(datasetPath, numFiles, datasetType) {}
 }  // namespace mindspore::dataset
