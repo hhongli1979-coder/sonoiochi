@@ -70,6 +70,7 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_Conv2D,
                                                               schema::PrimitiveType_DepthwiseConv2D,
                                                               schema::PrimitiveType_Add,
+                                                              schema::PrimitiveType_Transpose,
                                                               schema::PrimitiveType_Pooling,
                                                               schema::PrimitiveType_Concat,
                                                               schema::PrimitiveType_SoftMax,
@@ -131,7 +132,8 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_DetectionPostProcess,
                                                               schema::PrimitiveType_Crop,
                                                               schema::PrimitiveType_PriorBox,
-                                                              schema::PrimitiveType_QuantDTypeCast};
+                                                              schema::PrimitiveType_QuantDTypeCast,
+                                                              schema::PrimitiveType_L2Norm};
 
 static const std::vector<schema::PrimitiveType> needInsertOpList = {
   schema::PrimitiveType_Eltwise, schema::PrimitiveType_Activation,   schema::PrimitiveType_Concat,

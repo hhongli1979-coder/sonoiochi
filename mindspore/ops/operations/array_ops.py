@@ -69,6 +69,37 @@ class _ScatterOp(PrimitiveWithInfer):
         return x_dtype
 
 
+class _ScatterOp_Dynamic(PrimitiveWithCheck):
+    """
+    Defines Scatter operators with dynamic shape
+    """
+    __mindspore_signature__ = (
+        sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
+
+    def _check_scatter_shape(self, x_shape, indices_shape, updates_shape, prim_name):
+        if indices_shape != [-1] and updates_shape and updates_shape != indices_shape + x_shape[1:]:
+            raise ValueError(f"For '{prim_name}', "
+                             f"updates_shape = indices_shape + x_shape[1:], but got x_shape: {x_shape}, "
+                             f"indices_shape: {indices_shape}, updates_shape: {updates_shape}.")
+
+    @prim_attr_register
+    def __init__(self, use_locking=False):
+        """Initialize _ScatterOp_Dynamic"""
+        validator.check_value_type('use_locking', use_locking, [bool], self.name)
+        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
+
+    def check_shape(self, x_shape, indices_shape, updates_shape):
+        self._check_scatter_shape(x_shape, indices_shape, updates_shape, self.name)
+
+    def check_dtype(self, x_dtype, indices_dtype, updates_dtype):
+        validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32], self.name)
+        args = {"x": x_dtype, "updates": updates_dtype}
+        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
+
+
 class _ScatterNdOp(_ScatterOp):
     """
     Defines _ScatterNd operators
@@ -162,7 +193,9 @@ class DType(PrimitiveWithInfer):
 
     Examples:
         >>> input_tensor = Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32)
-        >>> type = P.DType()(input_tensor)
+        >>> output = P.DType()(input_tensor)
+        >>> print(output)
+        Float32
     """
 
     @prim_attr_register
@@ -238,7 +271,11 @@ class Cast(PrimitiveWithInfer):
         >>> input_x = Tensor(input_np)
         >>> type_dst = mindspore.float16
         >>> cast = P.Cast()
-        >>> result = cast(input_x, type_dst)
+        >>> output = cast(input_x, type_dst)
+        >>> print(output.dtype)
+        Float16
+        >>> print(output.shape)
+        (2, 3, 4, 5)
     """
 
     @prim_attr_register
@@ -552,7 +589,7 @@ class Squeeze(PrimitiveWithInfer):
         return x_dtype
 
 
-class Transpose(PrimitiveWithInfer):
+class Transpose(PrimitiveWithCheck):
     """
     Permutes the dimensions of input tensor according to input permutation.
 
@@ -584,32 +621,13 @@ class Transpose(PrimitiveWithInfer):
         """Initialize Transpose"""
         self.init_prim_io_names(inputs=['x', 'perm'], outputs=['output'])
 
-    def __infer__(self, x, perm):
-        x_shape = x['shape']
-        p_value = perm['value']
-        x_type = x['dtype']
-        validator.check_value_type("p_value", p_value, [tuple], self.name)
-        validator.check_subclass("x_type", x_type, mstype.tensor, self.name)
-
-        if len(x_shape) != len(p_value):
+    def check_shape(self, x, perm):
+        validator.check_value_type("perm", perm, [tuple], self.name)
+        if len(x) != len(perm):
             raise ValueError('The dimension of x and perm must be equal.')
 
-        tmp = list(p_value)
-        for i, dim in enumerate(p_value):
-            validator.check_int(dim, 0, Rel.GE, f'perm[{i}]', self.name)
-            validator.check_int(dim, len(p_value), Rel.LT, f'perm[{i}]', self.name)
-            tmp.remove(dim)
-            if dim in tmp:
-                raise ValueError('The value of perm is wrong.')
-
-        out_shapes = []
-        for i in p_value:
-            out_shapes.append(x_shape[i])
-        out = {'shape': tuple(out_shapes),
-               'dtype': x['dtype'],
-               'value': None}
-        return out
-
+    def check_dtype(self, x, perm):
+        validator.check_subclass("x", x, mstype.tensor, self.name)
 
 class Unique(Primitive):
     """
@@ -1034,7 +1052,7 @@ class OnesLike(PrimitiveWithInfer):
         return x_dtype
 
 
-class ZerosLike(PrimitiveWithInfer):
+class ZerosLike(PrimitiveWithCheck):
     """
     Creates a new tensor. All elements value are 0.
 
@@ -1059,12 +1077,8 @@ class ZerosLike(PrimitiveWithInfer):
         """Initialize ZerosLike"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
+    def check_dtype(self, x_dtype):
         validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type + (mstype.bool_,), self.name)
-        return x_dtype
 
 
 class TupleToArray(PrimitiveWithInfer):
@@ -1082,6 +1096,7 @@ class TupleToArray(PrimitiveWithInfer):
 
     Examples:
         >>> type = P.TupleToArray()((1,2,3))
+        [1 2 3]
     """
 
     @prim_attr_register
@@ -1411,7 +1426,7 @@ class ArgMinWithValue(PrimitiveWithInfer):
     Outputs:
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
         tensor.
-        - index (Tensor) - The index for the maximum value of the input tensor. If `keep_dims` is true, the shape of
+        - index (Tensor) - The index for the minimum value of the input tensor. If `keep_dims` is true, the shape of
         output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
         :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
         - output_x (Tensor) - The minimum value of input tensor, with the same shape as index.
@@ -2476,10 +2491,10 @@ class DiagPart(PrimitiveWithInfer):
     :math:`output[i_1,..., i_k] = input[i_1,..., i_k, i_1,..., i_k]`.
 
     Inputs:
-        - **input_x** (Tensor) - The input Tensor.
+        - **input_x** (Tensor) - tensor of rank k where k is even and not zero.
 
     Outputs:
-        Tensor.
+        Tensor, the extracted diagonal has the same dtype as the `input_x`.
 
     Examples
         >>> input_x = Tensor([[1, 0, 0, 0],
@@ -2487,7 +2502,8 @@ class DiagPart(PrimitiveWithInfer):
         >>>                   [0, 0, 3, 0],
         >>>                   [0, 0, 0, 4]])
         >>> diag_part = P.DiagPart()
-        >>> diag_part(input_x)
+        >>> output = diag_part(input_x)
+        >>> print(output)
         [1, 2, 3, 4]
     """
 
@@ -2726,7 +2742,7 @@ class TensorScatterUpdate(PrimitiveWithInfer):
         return x_dtype
 
 
-class ScatterUpdate(_ScatterOp):
+class ScatterUpdate(_ScatterOp_Dynamic):
     """
     Updates tensor value by using input indices and value.
 
@@ -2760,19 +2776,11 @@ class ScatterUpdate(_ScatterOp):
         [[2.0, 1.2, 1.0],
          [3.0, 1.2, 1.0]]
     """
-
     @prim_attr_register
     def __init__(self, use_locking=True):
         """Initialize ScatterUpdate"""
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
         self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
-
-    def infer_dtype(self, x_dtype, indices_dtype, value_dtype):
-        validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32], self.name)
-        args = {"x": x_dtype, "value": value_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.bool_,) + mstype.number_type, self.name)
-        return x_dtype
-
 
 class ScatterNdUpdate(_ScatterNdOp):
     """
@@ -2894,7 +2902,7 @@ class ScatterMin(_ScatterOp):
     """
 
 
-class ScatterAdd(_ScatterOp):
+class ScatterAdd(_ScatterOp_Dynamic):
     """
     Updates the value of the input tensor through the add operation.
 
@@ -2926,6 +2934,11 @@ class ScatterAdd(_ScatterOp):
         >>> output = scatter_add(input_x, indices, updates)
         [[1.0, 1.0, 1.0], [3.0, 3.0, 3.0]]
     """
+    @prim_attr_register
+    def __init__(self, use_locking=False):
+        """Initialize ScatterAdd"""
+        validator.check_value_type('use_locking', use_locking, [bool], self.name)
+        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
 
 
 class ScatterSub(_ScatterOp):
@@ -2956,7 +2969,7 @@ class ScatterSub(_ScatterOp):
     Examples:
         >>> input_x = Parameter(Tensor(np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]]), mindspore.float32), name="x")
         >>> indices = Tensor(np.array([[0, 1]]), mindspore.int32)
-        >>> updates = Tensor(np.array([[1.0, 1.0, 1.0], [2.0, 2.0, 2.0]]), mindspore.float32)
+        >>> updates = Tensor(np.array([[[1.0, 1.0, 1.0], [2.0, 2.0, 2.0]]]), mindspore.float32)
         >>> scatter_sub = P.ScatterSub()
         >>> output = scatter_sub(input_x, indices, updates)
         [[-1.0, -1.0, -1.0], [-1.0, -1.0, -1.0]]
@@ -3215,17 +3228,18 @@ class DepthToSpace(PrimitiveWithInfer):
         block_size (int): The block size used to divide depth data. It must be >= 2.
 
     Inputs:
-        - **x** (Tensor) - The target tensor. It must be a 4-D tensor.
+        - **x** (Tensor) - The target tensor. It must be a 4-D tensor with shape :math:`(N, C_{in}, H_{in}, W_{in})`.
 
     Outputs:
-        Tensor, has the same shape and dtype as the 'x'.
+        Tensor of shape :math:`(N, C_{in} / \text{block_size}, H_{in} * \text{block_size}, W_{in} * \text{block_size})`.
 
     Examples:
         >>> x = Tensor(np.random.rand(1,12,1,1), mindspore.float32)
         >>> block_size = 2
         >>> op = P.DepthToSpace(block_size)
         >>> output = op(x)
-        >>> output.asnumpy().shape == (1,3,2,2)
+        >>> print(output.shape)
+        (1, 3, 2, 2)
     """
 
     @prim_attr_register
@@ -3980,8 +3994,8 @@ class Sort(PrimitiveWithInfer):
         >>> x = Tensor(np.array([[8, 2, 1], [5, 9, 3], [4, 6, 7]]), mindspore.float16)
         >>> sort = P.Sort()
         >>> sort(x)
-        >>> ([[1.0, 2.0, 8.0], [3.0, 5.0, 9.0], [4.0, 6.0 ,7.0]],
-             [[2, 1, 0], [2, 0, 1], [0, 1, 2]])
+        ([[1.0, 2.0, 8.0], [3.0, 5.0, 9.0], [4.0, 6.0 ,7.0]],
+         [[2, 1, 0], [2, 0, 1], [0, 1, 2]])
     """
 
     @prim_attr_register

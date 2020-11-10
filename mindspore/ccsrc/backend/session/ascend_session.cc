@@ -262,6 +262,9 @@ void AscendSession::BuildGraphImpl(GraphId graph_id) {
   }
   // adjust execution order because  merge child graph and other special operations
   AdjustKernel(graph);
+  // Reorder optimizer order
+  auto execution_order = graph->execution_order();
+  Reorder(&execution_order);
   // Assign streams for control sink and hccl and so on
   AssignStream(NOT_NULL(graph));
 
@@ -399,7 +402,9 @@ void AscendSession::RunOpImpl(const OpRunInfo &op_run_info, const GraphInfo &gra
   // malloc mem
   RunOpMemoryAlloc(op_run_info.value, input_tensors, graph.get());
   // Build dynamic kernel
-  BuildDynamicKernel(graph);
+  if (op_run_info.is_dynamic_shape) {
+    BuildDynamicKernel(graph);
+  }
   // load input data to device
   LoadInputData(graph, input_tensors);
   // run op
