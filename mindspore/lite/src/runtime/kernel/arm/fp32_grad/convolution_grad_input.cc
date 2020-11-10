@@ -93,7 +93,6 @@ int ConvolutionGradInputCPUKernel::Execute(int task_id) {
   float *workspace = reinterpret_cast<float *>(GetWorkspace());
   float *mat_workspace = workspace + ws_size;
   memset(dx_addr, 0, sizeof(float) * batch * in_ch * in_h * in_w);
-  int chunk = 3;
   for (i = 0; i < batch; ++i) {
     for (j = 0; j < groups; ++j) {
       for (int ci = 0; ci < m; ci += chunk) {
