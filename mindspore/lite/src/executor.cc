@@ -60,32 +60,6 @@ int Executor::Run(std::vector<Tensor *> &in_tensors, std::vector<Tensor *> &out_
       MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
       return ret;
     }
-
-#if 0
-    printf("%s\n", kernel->name().c_str());
-    for (size_t i = 0; i < (kernel->in_tensors()).size(); i++) {
-      int num2p = ((kernel->in_tensors()).at(i)->ElementsNum());
-      printf("in%ld(%d): ", i, num2p);
-      if (num2p > 10) num2p =10;
-      if ((kernel->in_tensors()).at(i)->data_type() == mindspore::kNumberTypeInt32) {
-        auto d = reinterpret_cast<int*>((kernel->in_tensors()).at(i)->MutableData());
-        for (int j=0; j < num2p; j++) printf("%d, ", d[j]);
-      } else {
-        auto d = reinterpret_cast<float*>((kernel->in_tensors()).at(i)->MutableData());
-        for (int j=0; j < num2p; j++) printf("%f, ", d[j]);
-      }
-      printf("\n");
-    }
-    for (size_t i = 0; i < (kernel->out_tensors()).size(); i++) {
-      auto d = reinterpret_cast<float*>((kernel->out_tensors()).at(i)->MutableData());
-      int num2p = ((kernel->out_tensors()).at(i)->ElementsNum());
-      printf("ou%ld(%d): ", i, num2p);
-      if (num2p > 10) num2p =10;
-      for (int j=0; j < num2p; j++) printf("%f, ", d[j]);
-      printf("\n");
-    }
-#endif
-
     ret = kernel->PostProcess();
     if (RET_OK != ret) {
       MS_LOG(ERROR) << "PostProcess kernel failed, name: " << kernel->name();
