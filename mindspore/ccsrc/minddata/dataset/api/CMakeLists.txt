@@ -4,7 +4,13 @@ if (ENABLE_PYTHON)
     add_library(APItoPython OBJECT
             python/de_pipeline.cc
             python/pybind_register.cc
+            python/pybind_conversion.cc
             python/bindings.cc
+            python/bindings/dataset/include/datasets_bindings.cc
+            python/bindings/dataset/include/iterator_bindings.cc
+            python/bindings/dataset/include/transforms_bindings.cc
+            python/bindings/dataset/include/samplers_bindings.cc
+            python/bindings/dataset/include/schema_bindings.cc
             python/bindings/dataset/engine/cache/bindings.cc
             python/bindings/dataset/core/bindings.cc
             python/bindings/dataset/callback/bindings.cc

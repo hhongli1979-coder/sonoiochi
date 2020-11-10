@@ -73,6 +73,18 @@ Status OneHotOperation::ValidateParams() {
 
 std::shared_ptr<TensorOp> OneHotOperation::Build() { return std::make_shared<OneHotOp>(num_classes_); }
 
+// PreBuiltOperation
+PreBuiltOperation::PreBuiltOperation(std::shared_ptr<TensorOp> tensor_op) : op_(tensor_op) {}
+
+Status PreBuiltOperation::ValidateParams() {
+  //TODO: check tensor_op valid or not
+  return Status::OK();
+}
+
+std::shared_ptr<TensorOp> PreBuiltOperation::Build() {
+  return op_;
+}
+
 // TypeCastOperation
 TypeCastOperation::TypeCastOperation(std::string data_type) : data_type_(data_type) {}
 
