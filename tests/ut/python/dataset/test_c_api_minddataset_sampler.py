@@ -501,6 +501,7 @@ def test_cv_minddataset_sequential_sampler_offeset(add_and_remove_cv_file):
         num_iter += 1
     assert num_iter == 10
 
+
 def test_cv_minddataset_sequential_sampler_exceed_size(add_and_remove_cv_file):
     data = get_data(CV_DIR_NAME, True)
     columns_list = ["data", "file_name", "label"]
@@ -525,223 +526,223 @@ def test_cv_minddataset_sequential_sampler_exceed_size(add_and_remove_cv_file):
         num_iter += 1
     assert num_iter == 10
 
-# TypeError: can't pickle mindspore._c_dataengine.MindDataNode objects
-# def test_cv_minddataset_split_basic(add_and_remove_cv_file):
-#     data = get_data(CV_DIR_NAME, True)
-#     columns_list = ["data", "file_name", "label"]
-#     num_readers = 4
-#     d = ds.MindDataset(CV_FILE_NAME + "0", columns_list,
-#                        num_readers, shuffle=False)
-#     d1, d2 = d.split([8, 2], randomize=False)
-#     assert d.get_dataset_size() == 10
-#     assert d1.get_dataset_size() == 8
-#     assert d2.get_dataset_size() == 2
-#     num_iter = 0
-#     for item in d1.create_dict_iterator(num_epochs=1, output_numpy=True):
-#         logger.info(
-#             "-------------- item[data]: {}  -----------------------------".format(item["data"]))
-#         logger.info(
-#             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
-#         logger.info(
-#             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-#         assert item['file_name'] == np.array(data[num_iter]['file_name'],
-#                                              dtype='S')
-#         num_iter += 1
-#     assert num_iter == 8
-#     num_iter = 0
-#     for item in d2.create_dict_iterator(num_epochs=1, output_numpy=True):
-#         logger.info(
-#             "-------------- item[data]: {}  -----------------------------".format(item["data"]))
-#         logger.info(
-#             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
-#         logger.info(
-#             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-#         assert item['file_name'] == np.array(data[num_iter + 8]['file_name'],
-#                                              dtype='S')
-#         num_iter += 1
-#     assert num_iter == 2
 
-# TypeError: can't pickle mindspore._c_dataengine.MindDataNode objects
-# def test_cv_minddataset_split_exact_percent(add_and_remove_cv_file):
-#     data = get_data(CV_DIR_NAME, True)
-#     columns_list = ["data", "file_name", "label"]
-#     num_readers = 4
-#     d = ds.MindDataset(CV_FILE_NAME + "0", columns_list,
-#                        num_readers, shuffle=False)
-#     d1, d2 = d.split([0.8, 0.2], randomize=False)
-#     assert d.get_dataset_size() == 10
-#     assert d1.get_dataset_size() == 8
-#     assert d2.get_dataset_size() == 2
-#     num_iter = 0
-#     for item in d1.create_dict_iterator(num_epochs=1, output_numpy=True):
-#         logger.info(
-#             "-------------- item[data]: {}  -----------------------------".format(item["data"]))
-#         logger.info(
-#             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
-#         logger.info(
-#             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-#         assert item['file_name'] == np.array(
-#             data[num_iter]['file_name'], dtype='S')
-#         num_iter += 1
-#     assert num_iter == 8
-#     num_iter = 0
-#     for item in d2.create_dict_iterator(num_epochs=1, output_numpy=True):
-#         logger.info(
-#             "-------------- item[data]: {}  -----------------------------".format(item["data"]))
-#         logger.info(
-#             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
-#         logger.info(
-#             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-#         assert item['file_name'] == np.array(data[num_iter + 8]['file_name'],
-#                                              dtype='S')
-#         num_iter += 1
-#     assert num_iter == 2
+def test_cv_minddataset_split_basic(add_and_remove_cv_file):
+    data = get_data(CV_DIR_NAME, True)
+    columns_list = ["data", "file_name", "label"]
+    num_readers = 4
+    d = ds.MindDataset(CV_FILE_NAME + "0", columns_list,
+                       num_readers, shuffle=False)
+    d1, d2 = d.split([8, 2], randomize=False)
+    assert d.get_dataset_size() == 10
+    assert d1.get_dataset_size() == 8
+    assert d2.get_dataset_size() == 2
+    num_iter = 0
+    for item in d1.create_dict_iterator(num_epochs=1, output_numpy=True):
+        logger.info(
+            "-------------- item[data]: {}  -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
+        assert item['file_name'] == np.array(data[num_iter]['file_name'],
+                                             dtype='S')
+        num_iter += 1
+    assert num_iter == 8
+    num_iter = 0
+    for item in d2.create_dict_iterator(num_epochs=1, output_numpy=True):
+        logger.info(
+            "-------------- item[data]: {}  -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
+        assert item['file_name'] == np.array(data[num_iter + 8]['file_name'],
+                                             dtype='S')
+        num_iter += 1
+    assert num_iter == 2
 
-# TypeError: can't pickle mindspore._c_dataengine.MindDataNode objects
-# def test_cv_minddataset_split_fuzzy_percent(add_and_remove_cv_file):
-#     data = get_data(CV_DIR_NAME, True)
-#     columns_list = ["data", "file_name", "label"]
-#     num_readers = 4
-#     d = ds.MindDataset(CV_FILE_NAME + "0", columns_list,
-#                        num_readers, shuffle=False)
-#     d1, d2 = d.split([0.41, 0.59], randomize=False)
-#     assert d.get_dataset_size() == 10
-#     assert d1.get_dataset_size() == 4
-#     assert d2.get_dataset_size() == 6
-#     num_iter = 0
-#     for item in d1.create_dict_iterator(num_epochs=1, output_numpy=True):
-#         logger.info(
-#             "-------------- item[data]: {}  -----------------------------".format(item["data"]))
-#         logger.info(
-#             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
-#         logger.info(
-#             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-#         assert item['file_name'] == np.array(
-#             data[num_iter]['file_name'], dtype='S')
-#         num_iter += 1
-#     assert num_iter == 4
-#     num_iter = 0
-#     for item in d2.create_dict_iterator(num_epochs=1, output_numpy=True):
-#         logger.info(
-#             "-------------- item[data]: {}  -----------------------------".format(item["data"]))
-#         logger.info(
-#             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
-#         logger.info(
-#             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-#         assert item['file_name'] == np.array(data[num_iter + 4]['file_name'],
-#                                              dtype='S')
-#         num_iter += 1
-#     assert num_iter == 6
 
-# TypeError: can't pickle mindspore._c_dataengine.MindDataNode objects
-# def test_cv_minddataset_split_deterministic(add_and_remove_cv_file):
-#     columns_list = ["data", "file_name", "label"]
-#     num_readers = 4
-#     d = ds.MindDataset(CV_FILE_NAME + "0", columns_list,
-#                        num_readers, shuffle=False)
-#     # should set seed to avoid data overlap
-#     ds.config.set_seed(111)
-#     d1, d2 = d.split([0.8, 0.2])
-#     assert d.get_dataset_size() == 10
-#     assert d1.get_dataset_size() == 8
-#     assert d2.get_dataset_size() == 2
+def test_cv_minddataset_split_exact_percent(add_and_remove_cv_file):
+    data = get_data(CV_DIR_NAME, True)
+    columns_list = ["data", "file_name", "label"]
+    num_readers = 4
+    d = ds.MindDataset(CV_FILE_NAME + "0", columns_list,
+                       num_readers, shuffle=False)
+    d1, d2 = d.split([0.8, 0.2], randomize=False)
+    assert d.get_dataset_size() == 10
+    assert d1.get_dataset_size() == 8
+    assert d2.get_dataset_size() == 2
+    num_iter = 0
+    for item in d1.create_dict_iterator(num_epochs=1, output_numpy=True):
+        logger.info(
+            "-------------- item[data]: {}  -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
+        assert item['file_name'] == np.array(
+            data[num_iter]['file_name'], dtype='S')
+        num_iter += 1
+    assert num_iter == 8
+    num_iter = 0
+    for item in d2.create_dict_iterator(num_epochs=1, output_numpy=True):
+        logger.info(
+            "-------------- item[data]: {}  -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
+        assert item['file_name'] == np.array(data[num_iter + 8]['file_name'],
+                                             dtype='S')
+        num_iter += 1
+    assert num_iter == 2
 
-#     d1_dataset = []
-#     d2_dataset = []
-#     num_iter = 0
-#     for item in d1.create_dict_iterator(num_epochs=1, output_numpy=True):
-#         logger.info(
-#             "-------------- item[data]: {}  -----------------------------".format(item["data"]))
-#         logger.info(
-#             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
-#         logger.info(
-#             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-#         d1_dataset.append(item['file_name'])
-#         num_iter += 1
-#     assert num_iter == 8
-#     num_iter = 0
-#     for item in d2.create_dict_iterator(num_epochs=1, output_numpy=True):
-#         logger.info(
-#             "-------------- item[data]: {}  -----------------------------".format(item["data"]))
-#         logger.info(
-#             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
-#         logger.info(
-#             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-#         d2_dataset.append(item['file_name'])
-#         num_iter += 1
-#     assert num_iter == 2
-#     inter_dataset = [x for x in d1_dataset if x in d2_dataset]
-#     assert inter_dataset == []   # intersection of  d1 and d2
 
-# TypeError: can't pickle mindspore._c_dataengine.MindDataNode objects
-# def test_cv_minddataset_split_sharding(add_and_remove_cv_file):
-#     data = get_data(CV_DIR_NAME, True)
-#     columns_list = ["data", "file_name", "label"]
-#     num_readers = 4
-#     d = ds.MindDataset(CV_FILE_NAME + "0", columns_list,
-#                        num_readers, shuffle=False)
-#     # should set seed to avoid data overlap
-#     ds.config.set_seed(111)
-#     d1, d2 = d.split([0.8, 0.2])
-#     assert d.get_dataset_size() == 10
-#     assert d1.get_dataset_size() == 8
-#     assert d2.get_dataset_size() == 2
-#     distributed_sampler = ds.DistributedSampler(2, 0)
-#     d1.use_sampler(distributed_sampler)
-#     assert d1.get_dataset_size() == 4
+def test_cv_minddataset_split_fuzzy_percent(add_and_remove_cv_file):
+    data = get_data(CV_DIR_NAME, True)
+    columns_list = ["data", "file_name", "label"]
+    num_readers = 4
+    d = ds.MindDataset(CV_FILE_NAME + "0", columns_list,
+                       num_readers, shuffle=False)
+    d1, d2 = d.split([0.41, 0.59], randomize=False)
+    assert d.get_dataset_size() == 10
+    assert d1.get_dataset_size() == 4
+    assert d2.get_dataset_size() == 6
+    num_iter = 0
+    for item in d1.create_dict_iterator(num_epochs=1, output_numpy=True):
+        logger.info(
+            "-------------- item[data]: {}  -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
+        assert item['file_name'] == np.array(
+            data[num_iter]['file_name'], dtype='S')
+        num_iter += 1
+    assert num_iter == 4
+    num_iter = 0
+    for item in d2.create_dict_iterator(num_epochs=1, output_numpy=True):
+        logger.info(
+            "-------------- item[data]: {}  -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
+        assert item['file_name'] == np.array(data[num_iter + 4]['file_name'],
+                                             dtype='S')
+        num_iter += 1
+    assert num_iter == 6
 
-#     num_iter = 0
-#     d1_shard1 = []
-#     for item in d1.create_dict_iterator(num_epochs=1, output_numpy=True):
-#         logger.info(
-#             "-------------- item[data]: {}  -----------------------------".format(item["data"]))
-#         logger.info(
-#             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
-#         logger.info(
-#             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-#         num_iter += 1
-#         d1_shard1.append(item['file_name'])
-#     assert num_iter == 4
-#     assert d1_shard1 != [x['file_name'] for x in data[0:4]]
 
-#     distributed_sampler = ds.DistributedSampler(2, 1)
-#     d1.use_sampler(distributed_sampler)
-#     assert d1.get_dataset_size() == 4
+def test_cv_minddataset_split_deterministic(add_and_remove_cv_file):
+    columns_list = ["data", "file_name", "label"]
+    num_readers = 4
+    d = ds.MindDataset(CV_FILE_NAME + "0", columns_list,
+                       num_readers, shuffle=False)
+    # should set seed to avoid data overlap
+    ds.config.set_seed(111)
+    d1, d2 = d.split([0.8, 0.2])
+    assert d.get_dataset_size() == 10
+    assert d1.get_dataset_size() == 8
+    assert d2.get_dataset_size() == 2
 
-#     d1s = d1.repeat(3)
-#     epoch1_dataset = []
-#     epoch2_dataset = []
-#     epoch3_dataset = []
-#     num_iter = 0
-#     for item in d1s.create_dict_iterator(num_epochs=1, output_numpy=True):
-#         logger.info(
-#             "-------------- item[data]: {}  -----------------------------".format(item["data"]))
-#         logger.info(
-#             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
-#         logger.info(
-#             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-#         num_iter += 1
-#         if num_iter <= 4:
-#             epoch1_dataset.append(item['file_name'])
-#         elif num_iter <= 8:
-#             epoch2_dataset.append(item['file_name'])
-#         else:
-#             epoch3_dataset.append(item['file_name'])
-#     assert len(epoch1_dataset) == 4
-#     assert len(epoch2_dataset) == 4
-#     assert len(epoch3_dataset) == 4
-#     inter_dataset = [x for x in d1_shard1 if x in epoch1_dataset]
-#     assert inter_dataset == [] # intersection of d1's shard1 and d1's shard2
-#     assert epoch1_dataset not in (epoch2_dataset, epoch3_dataset)
-#     assert epoch2_dataset not in (epoch1_dataset, epoch3_dataset)
-#     assert epoch3_dataset not in (epoch1_dataset, epoch2_dataset)
+    d1_dataset = []
+    d2_dataset = []
+    num_iter = 0
+    for item in d1.create_dict_iterator(num_epochs=1, output_numpy=True):
+        logger.info(
+            "-------------- item[data]: {}  -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
+        d1_dataset.append(item['file_name'])
+        num_iter += 1
+    assert num_iter == 8
+    num_iter = 0
+    for item in d2.create_dict_iterator(num_epochs=1, output_numpy=True):
+        logger.info(
+            "-------------- item[data]: {}  -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
+        d2_dataset.append(item['file_name'])
+        num_iter += 1
+    assert num_iter == 2
+    inter_dataset = [x for x in d1_dataset if x in d2_dataset]
+    assert inter_dataset == []   # intersection of  d1 and d2
 
-#     epoch1_dataset.sort()
-#     epoch2_dataset.sort()
-#     epoch3_dataset.sort()
-#     assert epoch1_dataset != epoch2_dataset
-#     assert epoch2_dataset != epoch3_dataset
-#     assert epoch3_dataset != epoch1_dataset
+
+def test_cv_minddataset_split_sharding(add_and_remove_cv_file):
+    data = get_data(CV_DIR_NAME, True)
+    columns_list = ["data", "file_name", "label"]
+    num_readers = 4
+    d = ds.MindDataset(CV_FILE_NAME + "0", columns_list,
+                       num_readers, shuffle=False)
+    # should set seed to avoid data overlap
+    ds.config.set_seed(111)
+    d1, d2 = d.split([0.8, 0.2])
+    assert d.get_dataset_size() == 10
+    assert d1.get_dataset_size() == 8
+    assert d2.get_dataset_size() == 2
+    distributed_sampler = ds.DistributedSampler(2, 0)
+    d1.use_sampler(distributed_sampler)
+    assert d1.get_dataset_size() == 4
+
+    num_iter = 0
+    d1_shard1 = []
+    for item in d1.create_dict_iterator(num_epochs=1, output_numpy=True):
+        logger.info(
+            "-------------- item[data]: {}  -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
+        num_iter += 1
+        d1_shard1.append(item['file_name'])
+    assert num_iter == 4
+    assert d1_shard1 != [x['file_name'] for x in data[0:4]]
+
+    distributed_sampler = ds.DistributedSampler(2, 1)
+    d1.use_sampler(distributed_sampler)
+    assert d1.get_dataset_size() == 4
+
+    d1s = d1.repeat(3)
+    epoch1_dataset = []
+    epoch2_dataset = []
+    epoch3_dataset = []
+    num_iter = 0
+    for item in d1s.create_dict_iterator(num_epochs=1, output_numpy=True):
+        logger.info(
+            "-------------- item[data]: {}  -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
+        num_iter += 1
+        if num_iter <= 4:
+            epoch1_dataset.append(item['file_name'])
+        elif num_iter <= 8:
+            epoch2_dataset.append(item['file_name'])
+        else:
+            epoch3_dataset.append(item['file_name'])
+    assert len(epoch1_dataset) == 4
+    assert len(epoch2_dataset) == 4
+    assert len(epoch3_dataset) == 4
+    inter_dataset = [x for x in d1_shard1 if x in epoch1_dataset]
+    assert inter_dataset == [] # intersection of d1's shard1 and d1's shard2
+    assert epoch1_dataset not in (epoch2_dataset, epoch3_dataset)
+    assert epoch2_dataset not in (epoch1_dataset, epoch3_dataset)
+    assert epoch3_dataset not in (epoch1_dataset, epoch2_dataset)
+
+    epoch1_dataset.sort()
+    epoch2_dataset.sort()
+    epoch3_dataset.sort()
+    assert epoch1_dataset != epoch2_dataset
+    assert epoch2_dataset != epoch3_dataset
+    assert epoch3_dataset != epoch1_dataset
 
 
 def get_data(dir_name, sampler=False):

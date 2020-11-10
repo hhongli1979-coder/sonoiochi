@@ -58,5 +58,23 @@ PYBIND_REGISTER(
       .def("GetConsumer", &PythonRuntimeContext::GetPythonConsumer, py::return_value_policy::reference);
   }));
 
+PYBIND_REGISTER(BuildVocabConsumer, 1, ([](const py::module *m) {
+                  (void)py::class_<BuildVocabConsumer, TreeConsumer, std::shared_ptr<BuildVocabConsumer>>(
+                    *m, "BuildVocabConsumer")
+                    .def(py::init<>())
+                    .def("Init",
+                         [](BuildVocabConsumer &self, std::shared_ptr<DatasetNode> d) { THROW_IF_ERROR(self.Init(d)); })
+                    .def("Start", [](BuildVocabConsumer &self) { THROW_IF_ERROR(self.Start()); });
+                }));
+
+PYBIND_REGISTER(RuntimeContext, 2, ([](const py::module *m) {
+                  (void)py::class_<RuntimeContext, std::shared_ptr<RuntimeContext>>(*m, "RuntimeContext")
+                    .def(py::init<>())
+                    .def("Init", [](RuntimeContext &self) { THROW_IF_ERROR(self.Init()); })
+                    .def("AssignConsumer", &RuntimeContext::AssignConsumer)
+                    .def("Terminate", &RuntimeContext::Terminate)
+                    .def("GetConsumer", &RuntimeContext::GetConsumer, py::return_value_policy::reference);
+                }));
+
 }  // namespace dataset
 }  // namespace mindspore

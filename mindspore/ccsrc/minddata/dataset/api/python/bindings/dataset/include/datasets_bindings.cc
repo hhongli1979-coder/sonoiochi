@@ -382,6 +382,19 @@ PYBIND_REGISTER(BatchNode, 2, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(BuildVocabNode, 2, ([](const py::module *m) {
+                  (void)py::class_<BuildVocabNode, DatasetNode, std::shared_ptr<BuildVocabNode>>(
+                    *m, "BuildVocabNode", "to create a BuildVocabNode")
+                    .def(py::init([](std::shared_ptr<DatasetNode> self, std::shared_ptr<Vocab> vocab, py::list columns,
+                                     py::tuple freq_range, int64_t top_k, py::list special_tokens, bool special_first) {
+                      auto build_vocab =
+                        std::make_shared<BuildVocabNode>(self, vocab, toStringVector(columns), toIntPair(freq_range),
+                                                         top_k, toStringVector(special_tokens), special_first);
+                      THROW_IF_ERROR(build_vocab->ValidateParams());
+                      return build_vocab;
+                    }));
+                }));
+
 PYBIND_REGISTER(ConcatNode, 2, ([](const py::module *m) {
                   (void)py::class_<ConcatNode, DatasetNode, std::shared_ptr<ConcatNode>>(*m, "ConcatNode",
                                                                                          "to create a ConcatNode")

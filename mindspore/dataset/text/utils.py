@@ -21,6 +21,7 @@ from enum import IntEnum
 import copy
 import numpy as np
 import mindspore._c_dataengine as cde
+from mindspore.dataset.engine.iterators import parse_tree
 
 from .validators import check_from_file, check_from_list, check_from_dict, check_from_dataset, \
     check_from_dataset_sentencepiece, check_from_file_sentencepiece, check_save_model
@@ -29,6 +30,8 @@ __all__ = [
     "Vocab", "SentencePieceVocab", "to_str", "to_bytes"
 ]
 
+def _replace_none(value, default):
+    return value if value is not None else default
 
 class Vocab(cde.Vocab):
     """
@@ -70,19 +73,30 @@ class Vocab(cde.Vocab):
             Vocab, Vocab object built from dataset.
         """
 
-        vocab = Vocab()
-        if columns is None:
-            columns = []
+        vocab = cde.Vocab()
+        columns = _replace_none(columns, [])
         if not isinstance(columns, list):
             columns = [columns]
-        if freq_range is None:
-            freq_range = (None, None)
-        if special_tokens is None:
-            special_tokens = []
+        freq_range = _replace_none(freq_range, (0, 9223372036854775807))
+        special_tokens = _replace_none(special_tokens, [])
+        top_k = _replace_none(top_k, 9223372036854775807)
+        
+        # vocab node
         root = copy.deepcopy(dataset).build_vocab(vocab, columns, freq_range, top_k, special_tokens, special_first)
-        for d in root.create_dict_iterator(num_epochs=1):
-            if d is not None:
-                raise ValueError("from_dataset should receive data other than None.")
+        
+        # parse node
+        ir_tree = parse_tree(root)
+        runtime_context = cde.RuntimeContext()
+        runtime_context.Init()
+
+        # build vocab
+        consumer = cde.BuildVocabConsumer()
+        consumer.Init(ir_tree)
+        runtime_context.AssignConsumer(consumer)
+        iterator = runtime_context.GetConsumer()
+        iterator.Start()
+        # runtime_context.Terminate()   # need?
+
         return vocab
 
     @classmethod

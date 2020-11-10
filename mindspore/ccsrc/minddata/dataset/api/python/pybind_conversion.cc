@@ -6,6 +6,8 @@ float toFloat(const py::handle &handle) { return py::reinterpret_borrow<py::floa
 
 int toInt(const py::handle &handle) { return py::reinterpret_borrow<py::int_>(handle); }
 
+int64_t toInt64(const py::handle &handle) { return py::reinterpret_borrow<py::int_>(handle); }
+
 bool toBool(const py::handle &handle) { return py::reinterpret_borrow<py::bool_>(handle); }
 
 std::string toString(const py::handle &handle) { return py::reinterpret_borrow<py::str>(handle); }
@@ -43,6 +45,14 @@ std::vector<std::string> toStringVector(const std::optional<py::list> list) {
     }
   }
   return vector;
+}
+
+std::pair<int64_t, int64_t> toIntPair(const std::optional<py::tuple> tuple) {
+  std::pair<int64_t, int64_t> pair;
+  if (tuple) {
+    pair = std::make_pair(toInt64((*tuple)[0]), toInt64((*tuple)[1]));
+  }
+  return pair;
 }
 
 std::vector<std::shared_ptr<TensorOperation>> toTensorOperations(std::optional<py::list> operations) {

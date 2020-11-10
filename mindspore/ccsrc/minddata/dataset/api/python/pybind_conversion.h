@@ -22,6 +22,8 @@ float toFloat(const py::handle &handle);
 
 int toInt(const py::handle &handle);
 
+int64_t toInt64(const py::handle &handle);
+
 bool toBool(const py::handle &handle);
 
 std::string toString(const py::handle &handle);
@@ -31,6 +33,8 @@ std::set<std::string> toStringSet(const std::optional<py::list> list);
 std::map<std::string, int32_t> toStringMap(const std::optional<py::dict> dict);
 
 std::vector<std::string> toStringVector(const std::optional<py::list> list);
+
+std::pair<int64_t, int64_t> toIntPair(const std::optional<py::tuple> tuple);
 
 std::vector<std::shared_ptr<TensorOperation>> toTensorOperations(std::optional<py::list> operations);
 

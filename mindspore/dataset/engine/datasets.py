@@ -1416,6 +1416,19 @@ class Dataset:
     def parse(self, children=None):
         raise NotImplementedError("Dataset has to implement parse method.")
 
+class BuildVocabDataset(Dataset):
+    def parse(self, children=None):
+        return cde.BuildVocabNode(children[0], self.vocab, self.columns, self.freq_range, self.top_k,
+                                    self.special_tokens, self.special_first)
+
+    def __init__(self, input_dataset, vocab, columns, freq_range, top_k, special_tokens, special_first, prefetch_size=None):
+        super().__init__(children=input_dataset)
+        self.columns = columns
+        self.vocab = vocab
+        self.freq_range = freq_range
+        self.top_k = top_k
+        self.special_tokens = special_tokens
+        self.special_first = special_first
 
 class SourceDataset(Dataset):
     """
