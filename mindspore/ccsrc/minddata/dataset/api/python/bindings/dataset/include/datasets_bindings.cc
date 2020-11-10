@@ -374,9 +374,9 @@ PYBIND_REGISTER(BatchNode, 2, ([](const py::module *m) {
                         py::isinstance<py::function>(size_obj) ? size_obj.cast<py::function>() : py::function();
                       py::function map_func =
                         py::isinstance<py::function>(map_obj) ? map_obj.cast<py::function>() : py::function();
-                      auto batch =
-                        std::make_shared<BatchNode>(self, batch_size, drop_remainder, pad, toStringVector(in_col_names),
-                                                    toStringVector(out_col_names), size_func, map_func, c_pad_info);
+                      auto batch = std::make_shared<BatchNode>(
+                        self, batch_size, drop_remainder, pad, toStringVector(in_col_names),
+                        toStringVector(out_col_names), toStringVector(col_order), size_func, map_func, c_pad_info);
                       THROW_IF_ERROR(batch->ValidateParams());
                       return batch;
                     }));

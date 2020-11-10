@@ -3758,12 +3758,12 @@ class TFRecordDataset(SourceDataset):
         # set c++ parameters
         shuffle_flag = 2
         if not isinstance(self.shuffle, Shuffle):
-            if self.shuffle:
+            if self._shuffle:
                 shuffle_flag = 2
             else:
                 shuffle_flag = 0
         else:
-            if self.shuffle == Shuffle.GLOBAL:
+            if self._shuffle == Shuffle.GLOBAL:
                 shuffle_flag = 2
             elif self.shuffle == Shuffle.FILES:
                 shuffle_flag = 1
@@ -3791,7 +3791,7 @@ class TFRecordDataset(SourceDataset):
         self.schema = schema
         if (schema is not None) and (not isinstance(schema, Schema)):
             self.schema = Schema(schema)  # read the schema file and convert to schema object to validate it
-        self.shuffle = shuffle
+        self._shuffle = shuffle
         self.columns_list = columns_list
         self.num_samples = num_samples
         self.cache = cache
