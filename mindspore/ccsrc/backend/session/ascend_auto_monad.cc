@@ -215,11 +215,11 @@ class AscendAutoMonadConverter {
     auto graph = GetCallGraph(cnode);
     MS_EXCEPTION_IF_NULL(graph);
 
-    // Assign arguments to sub-graph inputs.
+    // Link arguments for the sub-graph.
     constexpr size_t call_arg_index = 2;
     auto &inputs = cnode->inputs();
     std::vector<AnfNodePtr> args(inputs.begin() + call_arg_index, inputs.end());
-    AssignArguments(args, graph);
+    LinkArguments(args, graph);
 
     // Goto sub-graph label.
     uint32_t graph_label = GetOrCreateGraphLabel(graph);
@@ -228,7 +228,8 @@ class AscendAutoMonadConverter {
     // Set child graph attribute, so that process such as 'select kernel' can handle sub graphs.
     SetChildGrapAttr(goto_node, {graph});
 
-    // Replace call node with the output parameter.
+    // Make a parameter to store graph output, and
+    // Replace the call node with the output parameter.
     auto output_para = MakeOutputParameter(cnode->abstract());
     kernel_graph_->ReplaceNode(NOT_NULL(cnode), NOT_NULL(output_para));
 
@@ -253,14 +254,14 @@ class AscendAutoMonadConverter {
     // Get both branches of the switch.
     auto branches = GetSwitchBranches(cnode);
 
-    // Assign arguments and generate labels for both branches
+    // Link arguments and generate labels for both branches
     std::vector<KernelGraphPtr> graphes;
     std::vector<uint32_t> labels;
     for (auto &[graph, args] : branches) {
       if (graph == nullptr) {
         MS_LOG(EXCEPTION) << "Invalid switch: " << cnode->DebugString();
       }
-      AssignArguments(args, graph);
+      LinkArguments(args, graph);
       graphes.push_back(graph);
       labels.push_back(GetOrCreateGraphLabel(graph));
     }
@@ -275,7 +276,8 @@ class AscendAutoMonadConverter {
     uint32_t return_label = context_.NewLabel();
     LabelSet(return_label);
 
-    // Replace switch node with the output parameter.
+    // Make a parameter to store graph output, and
+    // Replace the the switch node with the output parameter.
     auto output_para = MakeOutputParameter(cnode->abstract());
     kernel_graph_->ReplaceNode(NOT_NULL(cnode), NOT_NULL(output_para));
 
@@ -322,19 +324,31 @@ class AscendAutoMonadConverter {
     return {GetSwitchBranch(cnode, false_index), GetSwitchBranch(cnode, true_index)};
   }
 
-  // Assign actual arguments to graph's formal arguments.
-  void AssignArguments(const std::vector<AnfNodePtr> &args, const KernelGraphPtr &graph) {
+  //
+  // Link actual arguments to graph's formal arguments.
+  // convert:
+  //   r = Call(fg, arg, u)
+  // to:
+  //   r = Assign(para, arg, c)  # link regular argument by Assign and UpdateState.
+  //   c = UpdateState(c, r)
+  //   c = UpdateState(c, u)     # link monad argument by UpdateState.
+  //   c = LabelGoto(c) fg_label
+  //   r = output_param
+  //
+  void LinkArguments(const std::vector<AnfNodePtr> &args, const KernelGraphPtr &graph) {
     auto &paras = graph->inputs();
     if (args.size() != paras.size()) {
       MS_LOG(EXCEPTION) << "Wrong arg number! " << graph->ToString() << " " << args.size() << " != " << paras.size();
     }
     for (size_t i = 0; i < args.size(); ++i) {
-      auto &target = paras.at(i);
-      if (HasAbstractMonad(target)) {
-        // Skip monad arguments.
+      auto &value = args.at(i);
+      if (HasAbstractMonad(value)) {
+        // Use 'UpdateState' for monad arguments.
+        monad_ = UpdateState(GetMonad(), value);
         continue;
       }
-      auto &value = args.at(i);
+      // Use 'Assign' (and 'UpdateState') for general arguments.
+      auto &target = paras.at(i);
       Assign(target, value);
     }
   }
@@ -350,9 +364,9 @@ class AscendAutoMonadConverter {
     monad_ = UpdateState(monad, cnode);
   }
 
-  AnfNodePtr UpdateState(const AnfNodePtr &state, const CNodePtr &cnode) {
+  AnfNodePtr UpdateState(const AnfNodePtr &state, const AnfNodePtr &input) {
     auto update_state = NewValueNode(prim::kPrimUpdateState);
-    auto update_state_cnode = kernel_graph_->NewCNode({update_state, state, cnode});
+    auto update_state_cnode = kernel_graph_->NewCNode({update_state, state, input});
     update_state_cnode->set_abstract(state->abstract());
     return update_state_cnode;
   }
