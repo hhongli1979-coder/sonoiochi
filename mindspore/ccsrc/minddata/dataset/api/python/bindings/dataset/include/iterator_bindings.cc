@@ -44,19 +44,15 @@ PYBIND_REGISTER(PythonIteratorConsumer, 1, ([](const py::module *m) {
                     });
                 }));
 
-PYBIND_REGISTER(
-  PythonRuntimeContext, 2, ([](const py::module *m) {
-    (void)py::class_<PythonRuntimeContext, std::shared_ptr<PythonRuntimeContext>>(*m, "PythonRuntimeContext")
-      .def(py::init<>())
-      .def("Init", [](PythonRuntimeContext &self) { THROW_IF_ERROR(self.Init()); })
-      //                    .def("AssignConsumer",
-      //                         [](PythonRuntimeContext &self, std::unique_ptr<PythonIteratorConsumer> x) {
-      //                           self.AssignConsumer(std::move(x));
-      //                         })
-      .def("AssignConsumer", &PythonRuntimeContext::AssignConsumer)
-      .def("Terminate", &PythonRuntimeContext::Terminate)
-      .def("GetConsumer", &PythonRuntimeContext::GetPythonConsumer, py::return_value_policy::reference);
-  }));
+PYBIND_REGISTER(PythonRuntimeContext, 2, ([](const py::module *m) {
+                  (void)py::class_<PythonRuntimeContext, std::shared_ptr<PythonRuntimeContext>>(*m,
+                                                                                                "PythonRuntimeContext")
+                    .def(py::init<>())
+                    .def("Init", [](PythonRuntimeContext &self) { THROW_IF_ERROR(self.Init()); })
+                    .def("AssignConsumer", &PythonRuntimeContext::AssignConsumer)
+                    .def("Terminate", [](PythonRuntimeContext &self) { THROW_IF_ERROR(self.Terminate()); })
+                    .def("GetConsumer", &PythonRuntimeContext::GetPythonConsumer, py::return_value_policy::reference);
+                }));
 
 PYBIND_REGISTER(BuildVocabConsumer, 1, ([](const py::module *m) {
                   (void)py::class_<BuildVocabConsumer, TreeConsumer, std::shared_ptr<BuildVocabConsumer>>(
@@ -65,15 +61,6 @@ PYBIND_REGISTER(BuildVocabConsumer, 1, ([](const py::module *m) {
                     .def("Init",
                          [](BuildVocabConsumer &self, std::shared_ptr<DatasetNode> d) { THROW_IF_ERROR(self.Init(d)); })
                     .def("Start", [](BuildVocabConsumer &self) { THROW_IF_ERROR(self.Start()); });
-                }));
-
-PYBIND_REGISTER(RuntimeContext, 2, ([](const py::module *m) {
-                  (void)py::class_<RuntimeContext, std::shared_ptr<RuntimeContext>>(*m, "RuntimeContext")
-                    .def(py::init<>())
-                    .def("Init", [](RuntimeContext &self) { THROW_IF_ERROR(self.Init()); })
-                    .def("AssignConsumer", &RuntimeContext::AssignConsumer)
-                    .def("Terminate", &RuntimeContext::Terminate)
-                    .def("GetConsumer", &RuntimeContext::GetConsumer, py::return_value_policy::reference);
                 }));
 
 }  // namespace dataset

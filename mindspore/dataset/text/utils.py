@@ -80,21 +80,21 @@ class Vocab(cde.Vocab):
         freq_range = _replace_none(freq_range, (0, 9223372036854775807))
         special_tokens = _replace_none(special_tokens, [])
         top_k = _replace_none(top_k, 9223372036854775807)
-        
+
         # vocab node
         root = copy.deepcopy(dataset).build_vocab(vocab, columns, freq_range, top_k, special_tokens, special_first)
-        
+
         # parse node
         ir_tree = parse_tree(root)
-        runtime_context = cde.RuntimeContext()
+        runtime_context = cde.PythonRuntimeContext()
         runtime_context.Init()
 
         # build vocab
         consumer = cde.BuildVocabConsumer()
         consumer.Init(ir_tree)
         runtime_context.AssignConsumer(consumer)
-        iterator = runtime_context.GetConsumer()
-        iterator.Start()
+
+        consumer.Start()
         # runtime_context.Terminate()   # need?
 
         return vocab

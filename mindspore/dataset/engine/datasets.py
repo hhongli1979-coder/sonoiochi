@@ -3757,7 +3757,7 @@ class TFRecordDataset(SourceDataset):
     def parse(self, children=None):
         # set c++ parameters
         shuffle_flag = 2
-        if not isinstance(self.shuffle, Shuffle):
+        if not isinstance(self._shuffle, Shuffle):
             if self._shuffle:
                 shuffle_flag = 2
             else:
@@ -3765,7 +3765,7 @@ class TFRecordDataset(SourceDataset):
         else:
             if self._shuffle == Shuffle.GLOBAL:
                 shuffle_flag = 2
-            elif self.shuffle == Shuffle.FILES:
+            elif self._shuffle == Shuffle.FILES:
                 shuffle_flag = 1
 
         schema = self.schema
@@ -5171,15 +5171,15 @@ class CLUEDataset(SourceDataset):
     def parse(self, children=None):
         # C default values
         shuffle_flag = 2
-        if not isinstance(self.shuffle, Shuffle):
-            if self.shuffle:
+        if not isinstance(self._shuffle, Shuffle):
+            if self._shuffle:
                 shuffle_flag = 2
             else:
                 shuffle_flag = 0
         else:
-            if self.shuffle == Shuffle.GLOBAL:
+            if self._shuffle == Shuffle.GLOBAL:
                 shuffle_flag = 2
-            elif self.shuffle == Shuffle.FILES:
+            elif self._shuffle == Shuffle.FILES:
                 shuffle_flag = 1
         return cde.CLUENode(self.dataset_files, self.task, self.usage, self.num_samples, shuffle_flag,
                             self.num_shards,
@@ -5314,7 +5314,7 @@ class CLUEDataset(SourceDataset):
         self.cols_to_keyword = self.task_dict[task][usage]
         self.usage = usage
         self.task = task
-        self.shuffle = shuffle
+        self._shuffle = shuffle
         if not isinstance(shuffle, (bool, Shuffle)):
             raise TypeError("shuffle must be of type boolean or enum 'Shuffle'.")
         # To be removed later
@@ -5541,15 +5541,15 @@ class TextFileDataset(SourceDataset):
 
     def parse(self, children=None):
         shuffle_flag = 2
-        if not isinstance(self.shuffle, Shuffle):
-            if self.shuffle:
+        if not isinstance(self._shuffle, Shuffle):
+            if self._shuffle:
                 shuffle_flag = 2
             else:
                 shuffle_flag = 0
         else:
-            if self.shuffle == Shuffle.GLOBAL:
+            if self._shuffle == Shuffle.GLOBAL:
                 shuffle_flag = 2
-            elif self.shuffle == Shuffle.FILES:
+            elif self._shuffle == Shuffle.FILES:
                 shuffle_flag = 1
         return cde.TextFileNode(self.dataset_files, self.num_samples, shuffle_flag, self.num_shards,
                                 self.shard_id).SetNumWorkers(self.num_parallel_workers)
@@ -5558,7 +5558,7 @@ class TextFileDataset(SourceDataset):
     def __init__(self, dataset_files, num_samples=None, num_parallel_workers=None,
                  shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, cache=None):
         super().__init__(num_parallel_workers=num_parallel_workers)
-        self.shuffle = shuffle
+        self._shuffle = shuffle
         self.dataset_files = self._find_files(dataset_files)
         self.dataset_files.sort()
         self.num_samples = _replace_none(num_samples, 0)
