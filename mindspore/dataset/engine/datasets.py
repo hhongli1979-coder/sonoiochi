@@ -1755,8 +1755,6 @@ class BatchDataset(Dataset):
         self.column_order = column_order if not isinstance(column_order, str) else [column_order]
         self.pad_info = _replace_none(pad_info, dict())
 
-        # TODO(zirui): figure out what this var is, likely noy needed
-
     def parse(self, children=None):
         # TODO(zirui): whether value error should be raised, if children size is > 1? where should this be checked?
         return cde.BatchNode(children[0], self.batch_size, self.drop_remainder, bool(self.pad_info),

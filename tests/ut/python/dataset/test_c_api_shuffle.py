@@ -22,7 +22,7 @@ DATA_DIR = ["../data/dataset/testTFTestAllTypes/test.data"]
 GENERATE_GOLDEN = False
 
 
-def skip_test_shuffle_01():
+def test_shuffle_01():
     """
     Test shuffle: buffer_size < number-of-rows-in-dataset
     """
@@ -40,7 +40,7 @@ def skip_test_shuffle_01():
     save_and_check_dict(data1, filename, generate_golden=GENERATE_GOLDEN)
 
 
-def skip_test_shuffle_02():
+def test_shuffle_02():
     """
     Test shuffle: buffer_size = number-of-rows-in-dataset
     """
@@ -58,7 +58,7 @@ def skip_test_shuffle_02():
     save_and_check_dict(data1, filename, generate_golden=GENERATE_GOLDEN)
 
 
-def skip_test_shuffle_03():
+def test_shuffle_03():
     """
     Test shuffle: buffer_size=2 (minimum size), number-of-rows-in-dataset > 2
     """
@@ -94,7 +94,7 @@ def test_shuffle_04():
     save_and_check_dict(data1, filename, generate_golden=GENERATE_GOLDEN)
 
 
-def skip_test_shuffle_05():
+def test_shuffle_05():
     """
     Test shuffle: buffer_size > number-of-rows-in-dataset
     """
@@ -243,11 +243,11 @@ def test_shuffle_exception_07():
 
 
 if __name__ == '__main__':
-    skip_test_shuffle_01()
-    skip_test_shuffle_02()
-    skip_test_shuffle_03()
+    test_shuffle_01()
+    test_shuffle_02()
+    test_shuffle_03()
     test_shuffle_04()
-    skip_test_shuffle_05()
+    test_shuffle_05()
     test_shuffle_06()
     test_shuffle_exception_01()
     test_shuffle_exception_02()

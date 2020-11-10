@@ -715,7 +715,7 @@ Status SchemaObj::add_column(std::string name, TypeId de_type, std::vector<int32
   new_column["name"] = name;
   // if de_type is mstype
   DataType data_type = dataset::MSTypeToDEType(de_type);
-  CHECK_FAIL_RETURN_UNEXPECTED(data_type != DataType::DE_UNKNOWN, "Type is unknonw.");
+  CHECK_FAIL_RETURN_UNEXPECTED(data_type != DataType::DE_UNKNOWN, "Type is unknown.");
   new_column["type"] = data_type.ToString();
   if (shape.size() > 0) {
     new_column["shape"] = shape;
@@ -732,7 +732,7 @@ Status SchemaObj::add_column(std::string name, std::string de_type, std::vector<
   nlohmann::json new_column;
   new_column["name"] = name;
   DataType data_type(de_type);
-  CHECK_FAIL_RETURN_UNEXPECTED(data_type != DataType::DE_UNKNOWN, "Type is unknonw.");
+  CHECK_FAIL_RETURN_UNEXPECTED(data_type != DataType::DE_UNKNOWN, "Type is unknown.");
   new_column["type"] = data_type.ToString();
   if (shape.size() > 0) {
     new_column["shape"] = shape;
