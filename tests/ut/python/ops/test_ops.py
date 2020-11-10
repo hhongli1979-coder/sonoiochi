@@ -1648,6 +1648,17 @@ test_case_nn_ops = [
         'desc_const': [4],
         'desc_inputs': [[3, 2, 1, 3], Tensor(np.array([1, 2, 3]).astype(np.int32))],
         'desc_bprop': [[4, 2, 1, 3]]}),
+    ('UnsortedSegmentMax', {
+        'block': P.UnsortedSegmentMax(),
+        'desc_const': [4],
+        'desc_inputs': [[3, 2, 1, 3], Tensor(np.array([1, 2, 3]).astype(np.int32))],
+        'desc_bprop': [[4, 2, 1, 3]]}),
+    ('UnsortedSegmentMax_1', {
+        'block': P.UnsortedSegmentMax(),
+        'desc_const': [2],
+        'desc_inputs': [Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32)),
+                        Tensor(np.array([0, 1, 1]).astype(np.int32))],
+        'desc_bprop': [Tensor(np.array([[1, 2, 3], [4, 2, 1]]).astype(np.float32))]}),
     ('UnsortedSegmentProd', {
         'block': P.UnsortedSegmentProd(),
         'desc_const': [4],
