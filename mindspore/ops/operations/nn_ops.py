@@ -77,7 +77,7 @@ def _check_shape(arg_name, arg_value, prim_name):
 
 class Flatten(PrimitiveWithInfer):
     r"""
-    Flattens a tensor without changing its batch size on the 0-th axis.
+    ``Ascend`` ``GPU`` ``CPU`` Flattens a tensor without changing its batch size on the 0-th axis.
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, \ldots)` to be flattened.
@@ -109,7 +109,7 @@ class Flatten(PrimitiveWithInfer):
 
 class Softmax(PrimitiveWithInfer):
     r"""
-    Softmax operation.
+    ``Ascend`` ``GPU`` ``CPU`` Softmax operation.
 
     Applies the Softmax operation to the input tensor on the specified axis.
     Suppose a slice in the given aixs :math:`x`, then for each element :math:`x_i`,
@@ -159,7 +159,7 @@ class Softmax(PrimitiveWithInfer):
 
 class LogSoftmax(PrimitiveWithInfer):
     r"""
-    Log Softmax activation function.
+    ``Ascend`` ``GPU`` Log Softmax activation function.
 
     Applies the Log Softmax function to the input tensor on the specified axis.
     Suppose a slice in the given aixs, :math:`x` for each element :math:`x_i`,
@@ -202,7 +202,7 @@ class LogSoftmax(PrimitiveWithInfer):
 
 class Softplus(PrimitiveWithInfer):
     r"""
-    Softplus activation function.
+    ``Ascend`` Softplus activation function.
 
     Softplus is a smooth approximation to the ReLU function.
     The function is shown as follows:
@@ -273,7 +273,7 @@ class Softsign(PrimitiveWithInfer):
 
 class ReLU(PrimitiveWithInfer):
     r"""
-    Computes ReLU(Rectified Linear Unit) of input tensor element-wise.
+    ``Ascend`` ``GPU`` ``CPU`` Computes ReLU(Rectified Linear Unit) of input tensor element-wise.
 
     It returns :math:`\max(x,\  0)` element-wise.
 
@@ -305,7 +305,7 @@ class ReLU(PrimitiveWithInfer):
 
 class ReLU6(PrimitiveWithInfer):
     r"""
-    Computes ReLU(Rectified Linear Unit) upper bounded by 6 of input tensor element-wise.
+    ``Ascend`` ``GPU`` ``CPU`` Computes ReLU(Rectified Linear Unit) upper bounded by 6 of input tensor element-wise.
 
     It returns :math:`\min(\max(0,x), 6)` element-wise.
 
@@ -395,7 +395,7 @@ class ReLUV2(PrimitiveWithInfer):
 
 class Elu(PrimitiveWithInfer):
     r"""
-    Computes exponential linear: `alpha * (exp(x) - 1)` if x < 0, `x` otherwise.
+    ``Ascend`` ``GPU`` Computes exponential linear: `alpha * (exp(x) - 1)` if x < 0, `x` otherwise.
     The data type of input tensor must be float.
 
     Args:
@@ -432,7 +432,7 @@ class Elu(PrimitiveWithInfer):
 
 class HSwish(PrimitiveWithInfer):
     r"""
-    Hard swish activation function.
+    ``GPU`` Hard swish activation function.
 
     Applies hswish-type activation element-wise. The input is a Tensor with any valid shape.
 
@@ -469,7 +469,7 @@ class HSwish(PrimitiveWithInfer):
 
 class Sigmoid(PrimitiveWithInfer):
     r"""
-    Sigmoid activation function.
+    ``Ascend`` ``GPU`` Sigmoid activation function.
 
     Computes Sigmoid of input element-wise. The Sigmoid function is defined as:
 
@@ -505,7 +505,7 @@ class Sigmoid(PrimitiveWithInfer):
 
 class HSigmoid(PrimitiveWithInfer):
     r"""
-    Hard sigmoid activation function.
+    ``GPU`` Hard sigmoid activation function.
 
     Applies hard sigmoid activation element-wise. The input is a Tensor with any valid shape.
 
@@ -542,7 +542,7 @@ class HSigmoid(PrimitiveWithInfer):
 
 class Tanh(PrimitiveWithInfer):
     r"""
-    Tanh activation function.
+    ``Ascend`` ``GPU`` Tanh activation function.
 
     Computes hyperbolic tangent of input element-wise. The Tanh function is defined as:
 
@@ -890,7 +890,7 @@ class BNTrainingUpdate(PrimitiveWithInfer):
 
 class BatchNorm(PrimitiveWithInfer):
     r"""
-    Batch Normalization for input data and updated parameters.
+    ``Ascend`` Batch Normalization for input data and updated parameters.
 
     Batch Normalization is widely used in convolutional neural networks. This operation
     applies Batch Normalization over input to avoid internal covariate shift as described
@@ -1993,7 +1993,7 @@ class SmoothL1Loss(PrimitiveWithInfer):
 
 class L2Loss(PrimitiveWithInfer):
     """
-    Calculates half of the L2 norm of a tensor without using the `sqrt`.
+    ``Ascend`` Calculates half of the L2 norm of a tensor without using the `sqrt`.
 
     Set `input_x` as x and output as loss.
 
@@ -2069,7 +2069,7 @@ class DataFormatDimMap(PrimitiveWithInfer):
 
 class RNNTLoss(PrimitiveWithInfer):
     """
-    Computes the RNNTLoss and its gradient with respect to the softmax outputs.
+    ``Ascend`` Computes the RNNTLoss and its gradient with respect to the softmax outputs.
 
     Args:
         blank_label (int): blank label. Default: 0.
@@ -3026,7 +3026,7 @@ class Pad(PrimitiveWithInfer):
 
 class MirrorPad(PrimitiveWithInfer):
     """
-    Pads the input tensor according to the paddings and mode.
+    ``Ascend`` ``GPU`` Pads the input tensor according to the paddings and mode.
 
     Args:
         mode (str): Specifies the padding mode. The optional values are "REFLECT" and "SYMMETRIC".
@@ -5408,7 +5408,7 @@ class Dropout(PrimitiveWithInfer):
 
 class CTCLoss(PrimitiveWithInfer):
     """
-    Calculates the CTC (Connectionist Temporal Classification) loss and the gradient.
+    ``Ascend`` ``GPU`` Calculates the CTC (Connectionist Temporal Classification) loss and the gradient.
 
     Args:
         preprocess_collapse_repeated (bool): If true, repeated labels will be collapsed prior to the CTC calculation.

@@ -1914,7 +1914,7 @@ def _get_pack_shape(x_shape, x_type, axis, prim_name):
 
 class Pack(PrimitiveWithInfer):
     r"""
-    Packs a list of tensors in specified axis.
+    ``Ascend`` Packs a list of tensors in specified axis.
 
     Packs the list of input tensors with the same rank `R`, output is a tensor of rank `(R+1)`.
 
@@ -1964,7 +1964,7 @@ class Pack(PrimitiveWithInfer):
 
 class Unpack(PrimitiveWithInfer):
     r"""
-    Unpacks tensor in specified axis.
+    ``Ascend`` Unpacks tensor in specified axis.
 
     Unpacks a tensor of rank `R` along axis dimension, output tensors will have rank `(R-1)`.
 
