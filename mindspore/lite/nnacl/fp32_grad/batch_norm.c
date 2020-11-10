@@ -27,22 +27,6 @@ void sumSpatialBatch(const float *in, size_t size, int ch, float *out) {
   }
 }
 
-static void meanVar(const float *in, int size, int ch, float eps, float *mean, float *invar) {
-  float N = (float)(size);
-  sumSpatialBatch(in, N, ch, mean);
-  for (size_t f = 0; f < ch; ++f) {
-    mean[f] /= N;
-  }
-  for (size_t f = 0; f < ch; f++) {
-    float tvar = 0;
-    for (size_t i = 0; i < N; i++) {
-      float x = in[i * ch + f];
-      tvar += (x - mean[f]) * (x - mean[f]);
-    }
-    invar[f] = 1.0f / (sqrt(tvar / N + eps));
-  }
-}
-
 void backwardX(const float *in, const float *dout, const float *scale, const size_t size, int channels,
                float *mean, float *invar, float *dxhathat_sum, float *dxhat_sum, float *out) {
   const float N = (size);
