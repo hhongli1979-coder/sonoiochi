@@ -203,32 +203,41 @@ AbstractBasePtr InferImplUnsortedSegmentSum(const AnalysisEnginePtr &, const Pri
                                             const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();
   CheckArgsSize(op_name, args_spec_list, 3);
+  
+  // input x
   auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(x);
   MS_EXCEPTION_IF_NULL(x->shape());
   auto x_shape = x->shape()->shape();
 
+  // segment_ids
   auto segment_ids = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
   MS_EXCEPTION_IF_NULL(segment_ids);
   MS_EXCEPTION_IF_NULL(segment_ids->shape());
   auto segment_ids_shape = segment_ids->shape()->shape();
   auto num_segments = CheckArg<AbstractTensor>(op_name, args_spec_list, 2);
 
-  ShapeVector shape;
-  auto num_segments_value = num_segments->BuildValue();
-  MS_EXCEPTION_IF_NULL(num_segments_value);
-  if (!num_segments_value->isa<tensor::Tensor>()) {
-    MS_LOG(WARNING) << num_segments_value << "evaluator num_segments_value should be tensor, but got "
-                    << num_segments_value->type_name();
-    shape.emplace_back(-1);
-  } else {
-    auto num_segments_tensor = num_segments_value->cast<tensor::TensorPtr>();
-    int64_t value = *(static_cast<int64_t *>(num_segments_tensor->data_c()));
-    MS_LOG(INFO) << "Infer UnsortedSegmentSum output shape:" << value;
-    shape.emplace_back(value);
-  }
+  // checks on Tensors 1 and 2 types
+  (void)CheckTensorDType(x, {kFloat32, kInt32}, "Input 0 (x) for SequenceMask should be %s");
+  (void)CheckTensorDType(segment_ids, {kInt32, kInt64}, "Input 1 (segment_ids) for SequenceMask should be %s");
 
-  shape.insert(shape.end(), x_shape.begin() + segment_ids_shape.size(), x_shape.end());
+  ShapeVector shape;
+
+  // num_segments  -> DUAL MODE - EITHER A TENSOR OR A SCALAR // CANNOT READ TENSOR VALUE 
+  if (args_spec_list[2]->isa<AbstractTensor>()) {
+    auto num_segments = CheckArg<AbstractTensor>(op_name, args_spec_list, 2);
+    MS_EXCEPTION_IF_NULL(num_segments);
+    MS_LOG(WARNING) << " -> GOT A TENSOR IN INFER ";
+    shape.emplace_back(-1); // RETURN UNKNOWN SHAPE 
+  } else if (args_spec_list[2]->isa<AbstractScalar>()) { // SCALAR - WE CAN READ THIS VALUE HERE 
+    MS_LOG(WARNING) << " -> GOT AN SCALAR IN INFER ";
+    auto num_segments = CheckArg<AbstractScalar>(op_name, args_spec_list, 2);
+    auto num_segments_value = GetValue<int>(num_segments->BuildValue());
+    shape.emplace_back(num_segments_value);
+    shape.insert(shape.end(), x_shape.begin() + segment_ids_shape.size(), x_shape.end());
+  } else {
++    MS_LOG(EXCEPTION) << " INCORRECT TYPE GIVEN "; // SHOULD NOT GET ANY OTHER TYPES HERE
+  }
 
   AbstractTensorPtr ret = std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(shape));
   return ret;
@@ -300,13 +309,8 @@ AbstractBasePtr InferImplGatherV2(const AnalysisEnginePtr &, const PrimitivePtr 
   int64_t axis_val = 0;
   // 3rd input is a Tensor when GatherV2 is a dynamic shape operator
   if (args_spec_list[2]->isa<AbstractTensor>()) {
-    auto axis = args_spec_list[2]->cast<AbstractTensorPtr>();
-    MS_EXCEPTION_IF_NULL(axis);
-    auto axis_value_ptr = axis->BuildValue();
-    MS_EXCEPTION_IF_NULL(axis_value_ptr);
-    auto axis_tensor = axis_value_ptr->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(axis_tensor);
-    axis_val = *static_cast<int64_t *>(axis_tensor->data_c());
+    ShapeVector output_shape = {Shape::SHP_ANY};
+    return std::make_shared<AbstractTensor>(params->element(), std::make_shared<Shape>(output_shape));
   } else if (args_spec_list[2]->isa<AbstractScalar>()) {
     auto axis = args_spec_list[2]->cast<AbstractScalarPtr>();
     axis_val = GetValue<int64_t>(axis->BuildValue());

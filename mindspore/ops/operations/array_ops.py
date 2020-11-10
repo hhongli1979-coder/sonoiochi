@@ -1536,7 +1536,7 @@ class Tile(PrimitiveWithInfer):
                 'value': value}
 
 
-class UnsortedSegmentSum(PrimitiveWithInfer):
+class UnsortedSegmentSum(PrimitiveWithCheck):
     r"""
     Computes the sum along segments of a tensor.
 
@@ -1570,7 +1570,7 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x', 'segment_ids', 'num_segments'], outputs=['y'])
         self.add_prim_attr("dynamic_shape_depends", [2])
 
-    def __infer__(self, x, segment_ids, num_segments):
+    def __check__(self, x, segment_ids, num_segments):
         x_type = x['dtype']
         x_shp = x['shape']
         validator.check_subclass("input_x", x_type, mstype.tensor, self.name)
@@ -1587,29 +1587,8 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
                         'rank of segments_id', len(segment_ids_shp), Rel.GE, self.name)
         for i, value in enumerate(segment_ids_shp):
             validator.check("ids[%d]" % i, value, 'input[%d]' % i, x_shp[i], Rel.EQ, self.name)
-        num_segments_v = num_segments['value']
         num_segments_type = num_segments['dtype']
         validator.check_subclass("num_segments", num_segments_type, [mstype.tensor, mstype.number], self.name)
-        if isinstance(num_segments_type, type(mstype.tensor)):
-            validator.check_tensor_dtype_valid("num_segments", num_segments_type, [mstype.int32, mstype.int64],
-                                               self.name)
-            shp = [-1]
-        else:
-            validator.check_value_type('num_segments', num_segments_v, [int], self.name)
-            validator.check_positive_int(num_segments_v, "num_segments", self.name)
-            shp = [num_segments_v]
-
-        shp += x_shp[segment_ids_shp_len:]
-        if 'max_shape' in x:
-            output_max_shape = x['max_shape']
-        else:
-            output_max_shape = x_shp
-        out = {'shape': shp,
-               'max_shape': output_max_shape,
-               'min_shape': [1] * segment_ids_shp_len + x_shp[segment_ids_shp_len:],
-               'dtype': mstype.tensor_type(x_type.element_type()),
-               'value': None}
-        return out
 
 
 class UnsortedSegmentMin(PrimitiveWithInfer):
