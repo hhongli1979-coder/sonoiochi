@@ -129,15 +129,6 @@ PYBIND_REGISTER(
         },
         py::arg("count") = py::none())
       .def(
-        "Shuffle",
-        [](std::shared_ptr<DatasetNode> self, int32_t shuffle_size) {
-          bool reset_every_epoch = true;
-          auto shuffle = std::make_shared<ShuffleNode>(self, shuffle_size, reset_every_epoch);
-          THROW_IF_ERROR(shuffle->ValidateParams());
-          return shuffle;
-        },
-        py::arg("shuffle_size"))
-      .def(
         "Skip",
         [](std::shared_ptr<DatasetNode> self, int32_t count) {
           auto skip = std::make_shared<SkipNode>(self, count);
