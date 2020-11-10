@@ -1254,6 +1254,18 @@ class Dataset:
 
     @property
     def input_indexs(self):
+        if self._input_indexs != ():
+            return self._input_indexs
+
+        # find input_indexes of children
+        children_input_index = [child.input_indexs for child in self.children]
+
+        # in case of more than one child, return the first input_indexes
+        for cix in children_input_index:
+            if cix != ():
+                return cix
+
+        # if all children's input_indexes are () or the node is a leaf
         return self._input_indexs
 
     @input_indexs.setter
@@ -1639,8 +1651,6 @@ class BucketBatchByLengthDataset(Dataset):
         self.pad_to_bucket_boundary = pad_to_bucket_boundary
         self.drop_remainder = drop_remainder
 
-        self._input_indexs = input_dataset.input_indexs
-
     def parse(self, children=None):
         return cde.BucketBatchByLengthNode(children[0], self.column_names, self.bucket_boundaries,
                                            self.bucket_batch_sizes, self.element_length_function, self.pad_info,
@@ -1733,7 +1743,6 @@ class BatchDataset(Dataset):
         self.pad_info = _replace_none(pad_info, dict())
 
         # TODO(zirui): figure out what this var is, likely noy needed
-        self._input_indexs = input_dataset.input_indexs
 
     def parse(self, children=None):
         # TODO(zirui): whether value error should be raised, if children size is > 1? where should this be checked?
@@ -1978,7 +1987,7 @@ class ShuffleDataset(Dataset):
         super().__init__(children=input_dataset)
         self.buffer_size = buffer_size
         self.reshuffle_each_epoch = None
-        self._input_indexs = input_dataset.input_indexs
+
         if self.is_sync():
             raise RuntimeError("No shuffle after sync operators")
 
@@ -2119,7 +2128,6 @@ class MapDataset(Dataset):
                 and self.column_order is None:
             raise ValueError("When (len(input_columns) != len(output_columns)), column_order must be specified.")
 
-        self._input_indexs = input_dataset.input_indexs
         self.python_multiprocessing = python_multiprocessing
         self.process_pool = None
 
@@ -2318,8 +2326,6 @@ class SkipDataset(Dataset):
         super().__init__(input_dataset)
         self.count = count
 
-        self._input_indexs = input_dataset.input_indexs
-
     def parse(self, children=None):
         return cde.SkipNode(children[0], self.count)
 
@@ -2355,8 +2361,6 @@ class TakeDataset(Dataset):
     def __init__(self, input_dataset, count):
         super().__init__(children=input_dataset)
         self.count = count
-
-        self._input_indexs = input_dataset.input_indexs
 
     def parse(self, children=None):
         return cde.TakeNode(children[0], self.count)
@@ -2582,8 +2586,6 @@ class RenameDataset(Dataset):
         self.input_column_names = input_columns
         self.output_column_names = output_columns
 
-        self._input_indexs = input_dataset.input_indexs
-
     def parse(self, children=None):
         return cde.RenameNode(children[0], self.input_column_names, self.output_column_names)
 
@@ -2611,7 +2613,6 @@ class ProjectDataset(Dataset):
             columns = [columns]
         self.columns = columns
         self.prefetch_size = prefetch_size
-        self._input_indexs = input_dataset.input_indexs
 
     def parse(self, children=None):
         return cde.ProjectNode(children[0], self.columns)
@@ -2639,7 +2640,7 @@ class TransferDataset(Dataset):
         super().__init__(children=input_dataset)
 
         self.queue_name = queue_name
-        self._input_indexs = input_dataset.input_indexs
+
         self._device_type = device_type
         self._device_id = device_id
         self._send_epoch_end = send_epoch_end

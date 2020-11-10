@@ -83,7 +83,6 @@ class Iterator:
     """
 
     def __init__(self, dataset, num_epochs=-1, output_numpy=False):
-        # todo: find a way for cop
         # create a copy of tree and work on it.
         self.dataset = copy.deepcopy(dataset)
         self.ori_dataset = dataset
