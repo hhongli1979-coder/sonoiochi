@@ -3,8 +3,10 @@
 # Run Export on x86 platform and create output test files:
 function Run_Export(){
     cd $models_path || exit 1
-    cloud_model_zoo=$basepath'/../../../model_zoo/'
-    echo 'CLOUD_MODEL_ZOO='$cloud_model_zoo
+    if [[ -z "${CLOUD_MODEL_ZOO}" ]]; then
+        echo "CLOUD_MODEL_ZOO is not defined - exiting export models"
+        exit 1
+    fi    
     # Export mindspore train models:
     while read line; do
         model_name=${line}
@@ -14,7 +16,7 @@ function Run_Export(){
         echo ${model_name}'_train_export.py' >> "${export_log_file}"
         echo 'exporting' ${model_name}
         echo 'docker run --user $(id -u):$(id -g) -w $PWD --runtime=nvidia -v /home/$USER:/home/$USER -v /opt/share:/opt/share --privileged=true mindspore_dev:5 python '${models_path}'/'${model_name}'_train_export.py' >>  "${export_log_file}"
-        docker run --user $(id -u):$(id -g) --env CLOUD_MODEL_ZOO=$cloud_model_zoo  -w $PWD --runtime=nvidia -v /home/$USER:/home/$USER -v /opt/share:/opt/share --privileged=true mindspore_dev:5 python ${models_path}'/'${model_name}_train_export.py
+        docker run --user $(id -u):$(id -g) --env CLOUD_MODEL_ZOO=${CLOUD_MODEL_ZOO}  -w $PWD --runtime=nvidia -v /home/$USER:/home/$USER -v /opt/share:/opt/share --privileged=true mindspore_dev:5 python ${models_path}'/'${model_name}_train_export.py
         if [ $? = 0 ]; then
             export_result='export mindspore '${model_name}'_train_export pass';echo ${export_result} >> ${export_result_file}
         else
@@ -83,26 +85,26 @@ function Run_x86() {
 function Run_arm64() {
     # Unzip arm64
     cd ${arm64_path} || exit 1
-    tar -zxf mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}-train.tar.gz || exit 1
+    tar -zxf mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train.tar.gz || exit 1
 
     # If build with minddata, copy the minddata related libs
     cd ${net_train_test_path} || exit 1
-    if [ -f ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}-train/lib/libminddata-lite.so ]; then
-        cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}-train/third_party/libjpeg-turbo/lib/libjpeg.so ${net_train_test_path}/libjpeg.so || exit 1
-        cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}-train/third_party/libjpeg-turbo/lib/libturbojpeg.so ${net_train_test_path}/libturbojpeg.so || exit 1
-        cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}-train/third_party/opencv/lib/libopencv_core.so ${net_train_test_path}/libopencv_core.so || exit 1
-        cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}-train/third_party/opencv/lib/libopencv_imgcodecs.so ${net_train_test_path}/libopencv_imgcodecs.so || exit 1
-        cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}-train/third_party/opencv/lib/libopencv_imgproc.so ${net_train_test_path}/libopencv_imgproc.so || exit 1
-        cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}-train/lib/libminddata-lite.so ${net_train_test_path}/libminddata-lite.so || exit 1
+    if [ -f ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/lib/libminddata-lite.so ]; then
+        cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/third_party/libjpeg-turbo/lib/libjpeg.so ${net_train_test_path}/libjpeg.so || exit 1
+        cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/third_party/libjpeg-turbo/lib/libturbojpeg.so ${net_train_test_path}/libturbojpeg.so || exit 1
+        cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/third_party/opencv/lib/libopencv_core.so ${net_train_test_path}/libopencv_core.so || exit 1
+        cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/third_party/opencv/lib/libopencv_imgcodecs.so ${net_train_test_path}/libopencv_imgcodecs.so || exit 1
+        cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/third_party/opencv/lib/libopencv_imgproc.so ${net_train_test_path}/libopencv_imgproc.so || exit 1
+        cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/lib/libminddata-lite.so ${net_train_test_path}/libminddata-lite.so || exit 1
     fi
 
-    cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}-train/lib/libmindspore-lite.so ${net_train_test_path}/libmindspore-lite.so || exit 1
-    cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}-train/lib/libmindspore-lite-fp16.so ${net_train_test_path}/libmindspore-lite-fp16.so || exit 1
-    cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}-train/lib/libmindspore-lite-optimize.so ${net_train_test_path}/libmindspore-lite-optimize.so || exit 1
-    cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}-train/net_train/net_train ${net_train_test_path}/net_train || exit 1
+    cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/lib/libmindspore-lite.so ${net_train_test_path}/libmindspore-lite.so || exit 1
+    cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/lib/libmindspore-lite-fp16.so ${net_train_test_path}/libmindspore-lite-fp16.so || exit 1
+    cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/lib/libmindspore-lite-optimize.so ${net_train_test_path}/libmindspore-lite-optimize.so || exit 1
+    cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/net_train/net_train ${net_train_test_path}/net_train || exit 1
 
     # adb push all needed files to the phone
-    cd ${platforn_tools_path}
+    cd ${platform_tools_path}
     ./adb -s ${device_id} push ${net_train_test_path} /data/local/tmp/ > ${adb_push_log_file}
 
     # run adb ,run session ,check the result:
@@ -218,10 +220,10 @@ function Print_Result() {
 basepath=$(pwd)
 echo ${basepath}
 #set -e
-platforn_tools_path=/opt/tools/platform-tools/  # default path, can be changed using -t flag 
+platform_tools_path=/opt/tools/platform-tools/  # default path, can be changed using -t flag 
 
 # Example:run_net_train.sh -r /home/emir/Work/TestingEnv/release -m /home/emir/Work/TestingEnv/train_models -i /home/emir/Work/TestingEnv/train_io -d "8KE5T19620002408"
-# For running on arm64, use -t to set ANDROID_NDK environment variable
+# For running on arm64, use -t to set platform tools path (for using adb commands)
 while getopts "r:m:d:i:e:t:" opt; do
     case ${opt} in
         r)
@@ -245,8 +247,8 @@ while getopts "r:m:d:i:e:t:" opt; do
             echo "enable_export = ${OPTARG}"
             ;;    
         t)
-	    platforn_tools_path=${OPTARG}
-            echo "platforn_tools_path = ${OPTARG}"
+	    platform_tools_path=${OPTARG}
+            echo "platform_tools_path = ${OPTARG}"
             ;;        
         ?)
             echo "unknown para"
@@ -257,7 +259,7 @@ done
 arm64_path=${release_path}/android_aarch64
 file_name=$(ls ${arm64_path}/*runtime-arm64*train.tar.gz)
 IFS="-" read -r -a file_name_array <<< "$file_name"
-version=${file_name_array[2]}
+version_arm=${file_name_array[2]}
 process_unit_arm64=${file_name_array[5]}
 
 #arm32_path=${release_path}/android_aarch32
@@ -269,6 +271,7 @@ process_unit_arm64=${file_name_array[5]}
 x86_path=${release_path}/ubuntu_x86
 file_name=$(ls ${x86_path}/*runtime-x86*train.tar.gz)
 IFS="-" read -r -a file_name_array <<< "$file_name"
+version=${file_name_array[2]}
 process_unit_x86=${file_name_array[5]}
 
 # Set models config filepath
