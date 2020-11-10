@@ -34,7 +34,7 @@ function Run_Converter() {
     tar -zxf mindspore-lite-${version}-converter-ubuntu-train.tar.gz || exit 1
     cd ${x86_path}/mindspore-lite-${version}-converter-ubuntu-train || exit 1
     cp converter/converter_lite ./ || exit 1
-    export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./lib/:./third_party/protobuf/lib:./third_party/flatbuffers/lib:./third_party/glog/lib
+    
 
     # Convert the models
     cd ${x86_path}/mindspore-lite-${version}-converter-ubuntu-train || exit 1
@@ -50,11 +50,14 @@ function Run_Converter() {
         fi
         echo ${model_name}'_train' >> "${run_converter_log_file}"
         echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_name}'_train.mindir --outputFile='${ms_models_path}'/'${model_name}'_train  --trainModel=true' >> "${run_converter_log_file}"
-        ./converter_lite  --fmk=MINDIR --modelFile=${models_path}/${model_name}_train.mindir --outputFile=${ms_models_path}/${model_name}'_train' --trainModel=true
+        LD_LIBRARY_PATH=./lib/:./third_party/protobuf/lib:./third_party/flatbuffers/lib:./third_party/glog/lib \
+         ./converter_lite  --fmk=MINDIR --modelFile=${models_path}/${model_name}_train.mindir \
+         --outputFile=${ms_models_path}/${model_name}'_train' \
+         --trainModel=true
         if [ $? = 0 ]; then
             converter_result='converter mindspore '${model_name}'_train pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter mindspore '${model_name}'_train failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter mindspore '${model_name}'_train failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_mindspore_train_config}
 }
@@ -67,16 +70,22 @@ function Run_x86() {
         if [[ $model_name == \#* ]]; then
           continue
         fi
+        
         echo ${model_name}'_train' >> "${run_x86_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-runtime-x86-'${process_unit_x86}-train >> "${run_x86_log_file}"
         cd ${x86_path}/mindspore-lite-${version}-runtime-x86-${process_unit_x86}-train || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./net_train/net_train --modelFile='${ms_models_path}'/'${model_name}'_train.ms --inDataFile='${input_path}'/'${model_name}'_input1.bin,'${train_io_path}'/'${model_name}'_input2.bin --expectedDataFile='${train_io_path}'/'${model_name}'_outputs.bin --exportFile='${ms_models_path}'/'${model_name}'_train_exported.ms' >> "${run_x86_log_file}"
+        echo 'LD_LIBRARY_PATH='${LD_LIBRARY_PATH}':./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./net_train/net_train --modelFile='${ms_models_path}'/'${model_name}'_train.ms --inDataFile='${input_path}'/'${model_name}'_input1.bin,'${train_io_path}'/'${model_name}'_input2.bin --expectedDataFile='${train_io_path}'/'${model_name}'_outputs.bin --exportFile='${ms_models_path}'/'${model_name}'_train_exported.ms' >> "${run_x86_log_file}"
         echo '-------------------------------------------------------------------------------' >> "${run_x86_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./net_train/net_train --modelFile=${ms_models_path}/${model_name}_train.ms --inDataFile=${train_io_path}/${model_name}_input1.bin,${train_io_path}/${model_name}_input2.bin --expectedDataFile=${train_io_path}/${model_name}_outputs.bin --exportFile=${ms_models_path}/${model_name}_train_exported.ms >> "${run_x86_log_file}"
+        LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib \
+        ./net_train/net_train \
+        --modelFile=${ms_models_path}/${model_name}_train.ms \
+        --inDataFile=${train_io_path}/${model_name}_input1.bin,${train_io_path}/${model_name}_input2.bin \
+        --expectedDataFile=${train_io_path}/${model_name}_outputs.bin \
+        --exportFile=${ms_models_path}/${model_name}_train_exported.ms >> "${run_x86_log_file}"
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}'_train pass'; echo ${run_result} >> ${run_net_train_result_file}
         else
-            run_result='x86: '${model_name}'_train failed'; echo ${run_result} >> ${run_net_train_result_file}; return 1
+            run_result='x86: '${model_name}'_train failed'; echo ${run_result} >> ${run_net_train_result_file}
         fi
     done < ${models_mindspore_train_config}
 }
@@ -257,7 +266,8 @@ while getopts "r:m:d:i:e:t:" opt; do
 done
 
 arm64_path=${release_path}/android_aarch64
-file_name=$(ls ${arm64_path}/*runtime-arm64*train.tar.gz)
+file=$(ls ${arm64_path}/*runtime-arm64*train.tar.gz)
+file_name="${file##*/}"
 IFS="-" read -r -a file_name_array <<< "$file_name"
 version_arm=${file_name_array[2]}
 process_unit_arm64=${file_name_array[5]}
@@ -269,7 +279,8 @@ process_unit_arm64=${file_name_array[5]}
 #process_unit_arm32=${suffix[0]}
 
 x86_path=${release_path}/ubuntu_x86
-file_name=$(ls ${x86_path}/*runtime-x86*train.tar.gz)
+file=$(ls ${x86_path}/*runtime-x86*train.tar.gz)
+file_name="${file##*/}"
 IFS="-" read -r -a file_name_array <<< "$file_name"
 version=${file_name_array[2]}
 process_unit_x86=${file_name_array[5]}
