@@ -53,7 +53,6 @@ int ConvolutionGradFilterCPUKernel::Init() {
 
   ws_size = chunk * conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
 
-  int m = conv_param->output_h_ * conv_param->output_w_;
   int n = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
   int k = conv_param->output_channel_ / conv_param->group_;
   size_t mat_alloc = mat_size_total(k, n, chunk, n);
