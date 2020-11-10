@@ -27,7 +27,6 @@ INVALID_CATEGORY_ID_FILE = "../data/dataset/testCOCO/annotations/invalid_categor
 
 
 def test_coco_detection():
-
     data1 = ds.CocoDataset(DATA_DIR, annotation_file=ANNOTATION_FILE, task="Detection",
                            decode=True, shuffle=False)
     num_iter = 0
@@ -177,31 +176,31 @@ def test_coco_panootic_classindex():
         num_iter += 1
     assert num_iter == 2
 
-# Not support pad_info={} in data.batch(). Besides may have some problem in batch iterator 
-# def test_coco_case_0():
-#     data1 = ds.CocoDataset(DATA_DIR, annotation_file=ANNOTATION_FILE, task="Detection", decode=True)
-#     data1 = data1.shuffle(10)
-#     #data1 = data1.batch(2)#, pad_info={})
-#     num_iter = 0
-#     for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
-#         num_iter += 1
-#     assert num_iter == 2
 
-# Not support data.split()
-# def test_coco_case_1():
-#     data1 = ds.CocoDataset(DATA_DIR, annotation_file=ANNOTATION_FILE, task="Detection", decode=True)
-#     sizes = [0.5, 0.5]
-#     randomize = False
-#     dataset1, dataset2 = data1.split(sizes=sizes, randomize=randomize)
+def skip_test_coco_case_0():
+    data1 = ds.CocoDataset(DATA_DIR, annotation_file=ANNOTATION_FILE, task="Detection", decode=True)
+    data1 = data1.shuffle(10)
+    data1 = data1.batch(3, pad_info={})
+    num_iter = 0
+    for _ in data1.create_dict_iterator(num_epochs=1):
+        num_iter += 1
+    assert num_iter == 2
 
-#     num_iter = 0
-#     for _ in dataset1.create_dict_iterator(num_epochs=1):
-#         num_iter += 1
-#     assert num_iter == 3
-#     num_iter = 0
-#     for _ in dataset2.create_dict_iterator(num_epochs=1):
-#         num_iter += 1
-#     assert num_iter == 3
+
+def test_coco_case_1():
+    data1 = ds.CocoDataset(DATA_DIR, annotation_file=ANNOTATION_FILE, task="Detection", decode=True)
+    sizes = [0.5, 0.5]
+    randomize = False
+    dataset1, dataset2 = data1.split(sizes=sizes, randomize=randomize)
+
+    num_iter = 0
+    for _ in dataset1.create_dict_iterator(num_epochs=1):
+        num_iter += 1
+    assert num_iter == 3
+    num_iter = 0
+    for _ in dataset2.create_dict_iterator(num_epochs=1):
+        num_iter += 1
+    assert num_iter == 3
 
 
 def test_coco_case_2():
@@ -253,8 +252,6 @@ def test_coco_case_exception():
     except ValueError as e:
         assert "Invalid task type" in str(e)
 
-    # The following try cannot get exception, guess it's because the exception in py is different from C++
-    # reply: change self.GetNextAsDict(&output) to THROW_IF_ERROR(self.GetNextAsDict(&output)), then we got runtime err
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=LACKOFIMAGE_FILE, task="Detection")
         for _ in data1.__iter__():
@@ -278,7 +275,7 @@ def test_coco_case_exception():
         assert False
     except RuntimeError as e:
         assert "json.exception.parse_error" in str(e)
-    
+
     try:
         sampler = ds.PKSampler(3)
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=INVALID_FILE, task="Detection", sampler=sampler)
@@ -296,8 +293,8 @@ if __name__ == '__main__':
     test_coco_panoptic()
     test_coco_detection_classindex()
     test_coco_panootic_classindex()
-    # test_coco_case_0()
-    # test_coco_case_1()
+    skip:test_coco_case_0()
+    test_coco_case_1()
     test_coco_case_2()
     test_coco_case_3()
     test_coco_case_exception()

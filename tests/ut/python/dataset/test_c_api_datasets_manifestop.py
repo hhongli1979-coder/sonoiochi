@@ -52,8 +52,8 @@ def test_manifest_dataset_eval():
 def test_manifest_dataset_class_index():
     class_indexing = {"dog": 11}
     data = ds.ManifestDataset(DATA_FILE, decode=True, class_indexing=class_indexing)
-    # out_class_indexing = data.get_class_indexing()
-    # assert out_class_indexing == {"dog": 11}
+    out_class_indexing = data.get_class_indexing()
+    assert out_class_indexing == {"dog": 11}
     count = 0
     for item in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         logger.info("item[image] is {}".format(item["image"]))
@@ -63,15 +63,15 @@ def test_manifest_dataset_class_index():
     assert count == 1
 
 
-def test_manifest_dataset_get_class_index():
+def skip_test_manifest_dataset_get_class_index():
     data = ds.ManifestDataset(DATA_FILE, decode=True)
-    # class_indexing = data.get_class_indexing()
-    # assert class_indexing == {'cat': 0, 'dog': 1, 'flower': 2}
+    class_indexing = data.get_class_indexing()
+    assert class_indexing == {'cat': 0, 'dog': 1, 'flower': 2}
     data = data.shuffle(4)
-    # class_indexing = data.get_class_indexing()
-    # assert class_indexing == {'cat': 0, 'dog': 1, 'flower': 2}
+    class_indexing = data.get_class_indexing()
+    assert class_indexing == {'cat': 0, 'dog': 1, 'flower': 2}
     count = 0
-    for item in data.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for item in data.create_dict_iterator(num_epochs=1):
         logger.info("item[image] is {}".format(item["image"]))
         count = count + 1
     assert count == 4
@@ -117,6 +117,6 @@ if __name__ == '__main__':
     test_manifest_dataset_train()
     test_manifest_dataset_eval()
     test_manifest_dataset_class_index()
-    test_manifest_dataset_get_class_index()
+    skip_test_manifest_dataset_get_class_index()
     test_manifest_dataset_multi_label()
     test_manifest_dataset_multi_label_onehot()

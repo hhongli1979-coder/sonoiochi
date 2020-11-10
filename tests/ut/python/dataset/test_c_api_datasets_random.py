@@ -17,7 +17,7 @@ import mindspore.dataset as ds
 from mindspore import log as logger
 
 # just a basic test with parallel random data op
-def test_randomdataset_basic1():
+def skip_test_randomdataset_basic1():
     logger.info("Test randomdataset basic 1")
 
     schema = ds.Schema()
@@ -41,7 +41,7 @@ def test_randomdataset_basic1():
 
 
 # Another simple test
-def test_randomdataset_basic2():
+def skip_test_randomdataset_basic2():
     logger.info("Test randomdataset basic 2")
 
     schema = ds.Schema()
@@ -66,7 +66,7 @@ def test_randomdataset_basic2():
 
 
 # Another simple test
-def test_randomdataset_basic3():
+def skip_test_randomdataset_basic3():
     logger.info("Test randomdataset basic 3")
 
     # Make up 10 samples, but here even the schema is randomly created
@@ -85,6 +85,6 @@ def test_randomdataset_basic3():
     logger.info("Test randomdataset basic 3 Complete")
 
 if __name__ == '__main__':
-    test_randomdataset_basic1()
-    test_randomdataset_basic2()
-    test_randomdataset_basic3()
+    skip_test_randomdataset_basic1()
+    skip_test_randomdataset_basic2()
+    skip_test_randomdataset_basic3()

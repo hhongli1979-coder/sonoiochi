@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import pytest
 import mindspore.dataset as ds
 from mindspore import log as logger
 
@@ -28,7 +29,7 @@ def test_imagefolder_basic():
     data1 = data1.repeat(repeat_count)
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         # in this example, each dictionary has keys "image" and "label"
         logger.info("image is {}".format(item["image"]))
         logger.info("label is {}".format(item["label"]))
@@ -48,7 +49,7 @@ def test_imagefolder_numsamples():
     data1 = data1.repeat(repeat_count)
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         # in this example, each dictionary has keys "image" and "label"
         logger.info("image is {}".format(item["image"]))
         logger.info("label is {}".format(item["label"]))
@@ -61,7 +62,7 @@ def test_imagefolder_numsamples():
     data1 = ds.ImageFolderDataset(DATA_DIR, num_parallel_workers=2, sampler=random_sampler)
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for item in data1.create_dict_iterator(num_epochs=1):
         num_iter += 1
 
     assert num_iter == 3
@@ -70,7 +71,7 @@ def test_imagefolder_numsamples():
     data1 = ds.ImageFolderDataset(DATA_DIR, num_parallel_workers=2, sampler=random_sampler)
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for item in data1.create_dict_iterator(num_epochs=1):
         num_iter += 1
 
     assert num_iter == 3
@@ -86,7 +87,7 @@ def test_imagefolder_numshards():
     data1 = data1.repeat(repeat_count)
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         # in this example, each dictionary has keys "image" and "label"
         logger.info("image is {}".format(item["image"]))
         logger.info("label is {}".format(item["label"]))
@@ -106,7 +107,7 @@ def test_imagefolder_shardid():
     data1 = data1.repeat(repeat_count)
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         # in this example, each dictionary has keys "image" and "label"
         logger.info("image is {}".format(item["image"]))
         logger.info("label is {}".format(item["label"]))
@@ -126,7 +127,7 @@ def test_imagefolder_noshuffle():
     data1 = data1.repeat(repeat_count)
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         # in this example, each dictionary has keys "image" and "label"
         logger.info("image is {}".format(item["image"]))
         logger.info("label is {}".format(item["label"]))
@@ -147,7 +148,7 @@ def test_imagefolder_extrashuffle():
     data1 = data1.repeat(repeat_count)
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         # in this example, each dictionary has keys "image" and "label"
         logger.info("image is {}".format(item["image"]))
         logger.info("label is {}".format(item["label"]))
@@ -218,7 +219,7 @@ def test_imagefolder_extensions():
     data1 = data1.repeat(repeat_count)
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         # in this example, each dictionary has keys "image" and "label"
         logger.info("image is {}".format(item["image"]))
         logger.info("label is {}".format(item["label"]))
@@ -239,7 +240,7 @@ def test_imagefolder_decode():
     data1 = data1.repeat(repeat_count)
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         # in this example, each dictionary has keys "image" and "label"
         logger.info("image is {}".format(item["image"]))
         logger.info("label is {}".format(item["label"]))
@@ -287,7 +288,7 @@ def test_random_sampler():
     data1 = data1.repeat(repeat_count)
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         # in this example, each dictionary has keys "image" and "label"
         logger.info("image is {}".format(item["image"]))
         logger.info("label is {}".format(item["label"]))
@@ -308,7 +309,7 @@ def test_distributed_sampler():
     data1 = data1.repeat(repeat_count)
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         # in this example, each dictionary has keys "image" and "label"
         logger.info("image is {}".format(item["image"]))
         logger.info("label is {}".format(item["label"]))
@@ -329,7 +330,7 @@ def test_pk_sampler():
     data1 = data1.repeat(repeat_count)
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         # in this example, each dictionary has keys "image" and "label"
         logger.info("image is {}".format(item["image"]))
         logger.info("label is {}".format(item["label"]))
@@ -351,7 +352,7 @@ def test_subset_random_sampler():
     data1 = data1.repeat(repeat_count)
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         # in this example, each dictionary has keys "image" and "label"
         logger.info("image is {}".format(item["image"]))
         logger.info("label is {}".format(item["label"]))
@@ -373,7 +374,7 @@ def test_weighted_random_sampler():
     data1 = data1.repeat(repeat_count)
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         # in this example, each dictionary has keys "image" and "label"
         logger.info("image is {}".format(item["image"]))
         logger.info("label is {}".format(item["label"]))
@@ -382,6 +383,35 @@ def test_weighted_random_sampler():
     logger.info("Number of data in data1: {}".format(num_iter))
     assert num_iter == 11
 
+def test_weighted_random_sampler_exception():
+    """
+    Test error cases for WeightedRandomSampler
+    """
+    logger.info("Test error cases for WeightedRandomSampler")
+    error_msg_1 = "type of weights element should be number"
+    with pytest.raises(TypeError, match=error_msg_1):
+        weights = ""
+        ds.WeightedRandomSampler(weights)
+
+    error_msg_2 = "type of weights element should be number"
+    with pytest.raises(TypeError, match=error_msg_2):
+        weights = (0.9, 0.8, 1.1)
+        ds.WeightedRandomSampler(weights)
+
+    error_msg_3 = "weights size should not be 0"
+    with pytest.raises(ValueError, match=error_msg_3):
+        weights = []
+        ds.WeightedRandomSampler(weights)
+
+    error_msg_4 = "weights should not contain negative numbers"
+    with pytest.raises(ValueError, match=error_msg_4):
+        weights = [1.0, 0.1, 0.02, 0.3, -0.4]
+        ds.WeightedRandomSampler(weights)
+
+    error_msg_5 = "elements of weights should not be all zero"
+    with pytest.raises(ValueError, match=error_msg_5):
+        weights = [0, 0, 0, 0, 0]
+        ds.WeightedRandomSampler(weights)
 
 def test_imagefolder_rename():
     logger.info("Test Case rename")
@@ -393,7 +423,7 @@ def test_imagefolder_rename():
     data1 = data1.repeat(repeat_count)
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         # in this example, each dictionary has keys "image" and "label"
         logger.info("image is {}".format(item["image"]))
         logger.info("label is {}".format(item["label"]))
@@ -405,7 +435,7 @@ def test_imagefolder_rename():
     data1 = data1.rename(input_columns=["image"], output_columns="image2")
 
     num_iter = 0
-    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         # in this example, each dictionary has keys "image" and "label"
         logger.info("image is {}".format(item["image2"]))
         logger.info("label is {}".format(item["label"]))
@@ -430,7 +460,7 @@ def test_imagefolder_zip():
     data3 = ds.zip((data1, data2))
 
     num_iter = 0
-    for item in data3.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+    for item in data3.create_dict_iterator(num_epochs=1):  # each data is a dictionary
         # in this example, each dictionary has keys "image" and "label"
         logger.info("image is {}".format(item["image"]))
         logger.info("label is {}".format(item["label"]))
@@ -464,6 +494,9 @@ if __name__ == '__main__':
 
     test_weighted_random_sampler()
     logger.info('test_weighted_random_sampler Ended.\n')
+
+    test_weighted_random_sampler_exception()
+    logger.info('test_weighted_random_sampler_exception Ended.\n')
 
     test_imagefolder_numshards()
     logger.info('test_imagefolder_numshards Ended.\n')

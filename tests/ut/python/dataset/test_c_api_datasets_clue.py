@@ -16,23 +16,23 @@
 import mindspore.dataset as ds
 
 
-# def test_clue():
-#     """
-#     Test CLUE with repeat, skip and so on
-#     """
-#     TRAIN_FILE = '../data/dataset/testCLUE/afqmc/train.json'
-#
-#     buffer = []
-#     data = ds.CLUEDataset(TRAIN_FILE, task='AFQMC', usage='train', shuffle=False)
-#     data = data.repeat(2)
-#     data = data.skip(3)
-#     for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-#         buffer.append({
-#             'label': d['label'].item().decode("utf8"),
-#             'sentence1': d['sentence1'].item().decode("utf8"),
-#             'sentence2': d['sentence2'].item().decode("utf8")
-#         })
-#     assert len(buffer) == 3
+def test_clue():
+    """
+    Test CLUE with repeat, skip and so on
+    """
+    TRAIN_FILE = '../data/dataset/testCLUE/afqmc/train.json'
+
+    buffer = []
+    data = ds.CLUEDataset(TRAIN_FILE, task='AFQMC', usage='train', shuffle=False)
+    data = data.repeat(2)
+    data = data.skip(3)
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
+        buffer.append({
+            'label': d['label'].item().decode("utf8"),
+            'sentence1': d['sentence1'].item().decode("utf8"),
+            'sentence2': d['sentence2'].item().decode("utf8")
+        })
+    assert len(buffer) == 3
 
 
 def test_clue_num_shards():
@@ -65,15 +65,15 @@ def test_clue_num_samples():
     assert count == 2
 
 
-# def test_textline_dataset_get_datasetsize():
-#     """
-#     Test get_dataset_size of CLUE dataset
-#     """
-#     TRAIN_FILE = '../data/dataset/testCLUE/afqmc/train.json'
-#
-#     data = ds.TextFileDataset(TRAIN_FILE)
-#     size = data.get_dataset_size()
-#     assert size == 3
+def test_textline_dataset_get_datasetsize():
+    """
+    Test get_dataset_size of CLUE dataset
+    """
+    TRAIN_FILE = '../data/dataset/testCLUE/afqmc/train.json'
+
+    data = ds.TextFileDataset(TRAIN_FILE)
+    size = data.get_dataset_size()
+    assert size == 3
 
 
 def test_clue_afqmc():
@@ -344,25 +344,25 @@ def test_clue_wsc():
         })
     assert len(buffer) == 3
 
-# def test_clue_to_device():
-#     """
-#     Test CLUE with to_device
-#     """
-#     TRAIN_FILE = '../data/dataset/testCLUE/afqmc/train.json'
-#     data = ds.CLUEDataset(TRAIN_FILE, task='AFQMC', usage='train', shuffle=False)
-#     data = data.to_device()
-#     data.send()
+def skip_test_clue_to_device():
+    """
+    Test CLUE with to_device
+    """
+    TRAIN_FILE = '../data/dataset/testCLUE/afqmc/train.json'
+    data = ds.CLUEDataset(TRAIN_FILE, task='AFQMC', usage='train', shuffle=False)
+    data = data.to_device()
+    data.send()
 
 
 if __name__ == "__main__":
     test_clue()
     test_clue_num_shards()
     test_clue_num_samples()
-    # test_textline_dataset_get_datasetsize()
+    test_textline_dataset_get_datasetsize()
     test_clue_afqmc()
     test_clue_cmnli()
     test_clue_csl()
     test_clue_iflytek()
     test_clue_tnews()
     test_clue_wsc()
-    test_clue_to_device()
+    skip_test_clue_to_device()

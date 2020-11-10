@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2019 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@ from mindspore import log as logger
 
 DATA_DIR_10 = "../data/dataset/testCifar10Data"
 DATA_DIR_100 = "../data/dataset/testCifar100Data"
+NO_BIN_DIR = "../data/dataset/testMnistData"
 
 
 def load_cifar(path, kind="cifar10"):
@@ -90,21 +91,21 @@ def test_cifar10_basic():
     # case 0: test loading the whole dataset
     data0 = ds.Cifar10Dataset(DATA_DIR_10)
     num_iter0 = 0
-    for _ in data0.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for _ in data0.create_dict_iterator(num_epochs=1):
         num_iter0 += 1
     assert num_iter0 == 10000
 
     # case 1: test num_samples
     data1 = ds.Cifar10Dataset(DATA_DIR_10, num_samples=100)
     num_iter1 = 0
-    for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for _ in data1.create_dict_iterator(num_epochs=1):
         num_iter1 += 1
     assert num_iter1 == 100
 
     # case 2: test num_parallel_workers
     data2 = ds.Cifar10Dataset(DATA_DIR_10, num_samples=50, num_parallel_workers=1)
     num_iter2 = 0
-    for _ in data2.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for _ in data2.create_dict_iterator(num_epochs=1):
         num_iter2 += 1
     assert num_iter2 == 50
 
@@ -112,31 +113,31 @@ def test_cifar10_basic():
     data3 = ds.Cifar10Dataset(DATA_DIR_10, num_samples=100)
     data3 = data3.repeat(3)
     num_iter3 = 0
-    for _ in data3.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for _ in data3.create_dict_iterator(num_epochs=1):
         num_iter3 += 1
     assert num_iter3 == 300
 
     # case 4: test batch with drop_remainder=False
     data4 = ds.Cifar10Dataset(DATA_DIR_10, num_samples=100)
-    #assert data4.get_dataset_size() == 100
-    #assert data4.get_batch_size() == 1
+    assert data4.get_dataset_size() == 100
+    assert data4.get_batch_size() == 1
     data4 = data4.batch(batch_size=7)  # drop_remainder is default to be False
-    #assert data4.get_dataset_size() == 15
-    #assert data4.get_batch_size() == 7
+    assert data4.get_dataset_size() == 15
+    assert data4.get_batch_size() == 7
     num_iter4 = 0
-    for _ in data4.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for _ in data4.create_dict_iterator(num_epochs=1):
         num_iter4 += 1
     assert num_iter4 == 15
 
     # case 5: test batch with drop_remainder=True
     data5 = ds.Cifar10Dataset(DATA_DIR_10, num_samples=100)
-    #assert data5.get_dataset_size() == 100
-    #assert data5.get_batch_size() == 1
+    assert data5.get_dataset_size() == 100
+    assert data5.get_batch_size() == 1
     data5 = data5.batch(batch_size=7, drop_remainder=True)  # the rest of incomplete batch will be dropped
-    #assert data5.get_dataset_size() == 14
-    #assert data5.get_batch_size() == 7
+    assert data5.get_dataset_size() == 14
+    assert data5.get_batch_size() == 7
     num_iter5 = 0
-    for _ in data5.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for _ in data5.create_dict_iterator(num_epochs=1):
         num_iter5 += 1
     assert num_iter5 == 14
 
@@ -209,6 +210,12 @@ def test_cifar10_exception():
     with pytest.raises(ValueError, match=error_msg_6):
         ds.Cifar10Dataset(DATA_DIR_10, shuffle=False, num_parallel_workers=88)
 
+    error_msg_7 = "no .bin files found"
+    with pytest.raises(RuntimeError, match=error_msg_7):
+        ds1 = ds.Cifar10Dataset(NO_BIN_DIR)
+        for _ in ds1.__iter__():
+            pass
+
 
 def test_cifar10_visualize(plot=False):
     """
@@ -262,43 +269,43 @@ def test_cifar100_basic():
     # case 1: test num_samples
     data1 = ds.Cifar100Dataset(DATA_DIR_100, num_samples=100)
     num_iter1 = 0
-    for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for _ in data1.create_dict_iterator(num_epochs=1):
         num_iter1 += 1
     assert num_iter1 == 100
 
     # case 2: test repeat
     data1 = data1.repeat(2)
     num_iter2 = 0
-    for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for _ in data1.create_dict_iterator(num_epochs=1):
         num_iter2 += 1
     assert num_iter2 == 200
 
     # case 3: test num_parallel_workers
     data2 = ds.Cifar100Dataset(DATA_DIR_100, num_samples=100, num_parallel_workers=1)
     num_iter3 = 0
-    for _ in data2.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for _ in data2.create_dict_iterator(num_epochs=1):
         num_iter3 += 1
     assert num_iter3 == 100
 
     # case 4: test batch with drop_remainder=False
     data3 = ds.Cifar100Dataset(DATA_DIR_100, num_samples=100)
-    #assert data3.get_dataset_size() == 100
-    #assert data3.get_batch_size() == 1
+    assert data3.get_dataset_size() == 100
+    assert data3.get_batch_size() == 1
     data3 = data3.batch(batch_size=3)
-    #assert data3.get_dataset_size() == 34
-    #assert data3.get_batch_size() == 3
+    assert data3.get_dataset_size() == 34
+    assert data3.get_batch_size() == 3
     num_iter4 = 0
-    for _ in data3.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for _ in data3.create_dict_iterator(num_epochs=1):
         num_iter4 += 1
     assert num_iter4 == 34
 
     # case 4: test batch with drop_remainder=True
     data4 = ds.Cifar100Dataset(DATA_DIR_100, num_samples=100)
     data4 = data4.batch(batch_size=3, drop_remainder=True)
-    #assert data4.get_dataset_size() == 33
-    #assert data4.get_batch_size() == 3
+    assert data4.get_dataset_size() == 33
+    assert data4.get_batch_size() == 3
     num_iter5 = 0
-    for _ in data4.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for _ in data4.create_dict_iterator(num_epochs=1):
         num_iter5 += 1
     assert num_iter5 == 33
 
@@ -353,6 +360,12 @@ def test_cifar100_exception():
     with pytest.raises(ValueError, match=error_msg_6):
         ds.Cifar100Dataset(DATA_DIR_100, shuffle=False, num_parallel_workers=88)
 
+    error_msg_7 = "no .bin files found"
+    with pytest.raises(RuntimeError, match=error_msg_7):
+        ds1 = ds.Cifar100Dataset(NO_BIN_DIR)
+        for _ in ds1.__iter__():
+            pass
+
 
 def test_cifar100_visualize(plot=False):
     """
@@ -380,16 +393,71 @@ def test_cifar100_visualize(plot=False):
         visualize_dataset(image_list, label_list)
 
 
+def test_cifar_usage():
+    """
+    test usage of cifar
+    """
+    logger.info("Test Cifar100Dataset usage flag")
+
+    # flag, if True, test cifar10 else test cifar100
+    def test_config(usage, flag=True, cifar_path=None):
+        if cifar_path is None:
+            cifar_path = DATA_DIR_10 if flag else DATA_DIR_100
+        try:
+            data = ds.Cifar10Dataset(cifar_path, usage=usage) if flag else ds.Cifar100Dataset(cifar_path, usage=usage)
+            num_rows = 0
+            for _ in data.create_dict_iterator(num_epochs=1, output_numpy=True):
+                num_rows += 1
+        except (ValueError, TypeError, RuntimeError) as e:
+            return str(e)
+        return num_rows
+
+    # test the usage of CIFAR100
+    assert test_config("train") == 10000
+    assert test_config("all") == 10000
+    assert "usage is not within the valid set of ['train', 'test', 'all']" in test_config("invalid")
+    assert "Argument usage with value ['list'] is not of type (<class 'str'>,)" in test_config(["list"])
+    assert "no valid data matching the dataset API Cifar10Dataset" in test_config("test")
+
+    # test the usage of CIFAR10
+    assert test_config("test", False) == 10000
+    assert test_config("all", False) == 10000
+    assert "no valid data matching the dataset API Cifar100Dataset" in test_config("train", False)
+    assert "usage is not within the valid set of ['train', 'test', 'all']" in test_config("invalid", False)
+
+    # change this directory to the folder that contains all cifar10 files
+    all_cifar10 = None
+    if all_cifar10 is not None:
+        assert test_config("train", True, all_cifar10) == 50000
+        assert test_config("test", True, all_cifar10) == 10000
+        assert test_config("all", True, all_cifar10) == 60000
+        assert ds.Cifar10Dataset(all_cifar10, usage="train").get_dataset_size() == 50000
+        assert ds.Cifar10Dataset(all_cifar10, usage="test").get_dataset_size() == 10000
+        assert ds.Cifar10Dataset(all_cifar10, usage="all").get_dataset_size() == 60000
+
+    # change this directory to the folder that contains all cifar100 files
+    all_cifar100 = None
+    if all_cifar100 is not None:
+        assert test_config("train", False, all_cifar100) == 50000
+        assert test_config("test", False, all_cifar100) == 10000
+        assert test_config("all", False, all_cifar100) == 60000
+        assert ds.Cifar100Dataset(all_cifar100, usage="train").get_dataset_size() == 50000
+        assert ds.Cifar100Dataset(all_cifar100, usage="test").get_dataset_size() == 10000
+        assert ds.Cifar100Dataset(all_cifar100, usage="all").get_dataset_size() == 60000
+
+
 if __name__ == '__main__':
     test_cifar10_content_check()
     test_cifar10_basic()
     test_cifar10_pk_sampler()
     test_cifar10_sequential_sampler()
-    #test_cifar10_exception()
+    test_cifar10_exception()
     test_cifar10_visualize(plot=False)
 
     test_cifar100_content_check()
     test_cifar100_basic()
     test_cifar100_pk_sampler()
-    #test_cifar100_exception()
+    test_cifar100_exception()
     test_cifar100_visualize(plot=False)
+
+    test_cifar_usage()

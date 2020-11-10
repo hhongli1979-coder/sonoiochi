@@ -23,7 +23,6 @@ import mindspore.dataset as ds
 from mindspore import log as logger
 from util import save_and_check_dict
 
-
 FILES = ["../data/dataset/testTFTestAllTypes/test.data"]
 DATASET_ROOT = "../data/dataset/testTFTestAllTypes/"
 SCHEMA_FILE = "../data/dataset/testTFTestAllTypes/datasetSchema.json"
@@ -34,16 +33,16 @@ DATA_FILES2 = ["../data/dataset/test_tf_file_3_images2/train-0000-of-0001.data",
 SCHEMA_FILE2 = "../data/dataset/test_tf_file_3_images2/datasetSchema.json"
 GENERATE_GOLDEN = False
 
-## output_shapes not support yet
-# def test_tfrecord_shape():
-#     logger.info("test_tfrecord_shape")
-#     schema_file = "../data/dataset/testTFTestAllTypes/datasetSchemaRank0.json"
-#     ds1 = ds.TFRecordDataset(FILES, schema_file)
-#     ds1 = ds1.batch(2)
-#     for data in ds1.create_dict_iterator(num_epochs=1, output_numpy=True):
-#         logger.info(data)
-#     output_shape = ds1.output_shapes()
-#     assert len(output_shape[-1]) == 1
+
+def skip_test_tfrecord_shape():
+    logger.info("test_tfrecord_shape")
+    schema_file = "../data/dataset/testTFTestAllTypes/datasetSchemaRank0.json"
+    ds1 = ds.TFRecordDataset(FILES, schema_file)
+    ds1 = ds1.batch(2)
+    for data in ds1.create_dict_iterator(num_epochs=1, output_numpy=True):
+        logger.info(data)
+    output_shape = ds1.output_shapes()
+    assert len(output_shape[-1]) == 1
 
 
 def test_tfrecord_read_all_dataset():
@@ -52,7 +51,7 @@ def test_tfrecord_read_all_dataset():
     ds1 = ds.TFRecordDataset(FILES, schema_file)
     assert ds1.get_dataset_size() == 12
     count = 0
-    for _ in ds1:
+    for _ in ds1.create_tuple_iterator(num_epochs=1):
         count += 1
     assert count == 12
 
@@ -63,7 +62,7 @@ def test_tfrecord_num_samples():
     ds1 = ds.TFRecordDataset(FILES, schema_file, num_samples=8)
     assert ds1.get_dataset_size() == 8
     count = 0
-    for _ in ds1.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for _ in ds1.create_dict_iterator(num_epochs=1):
         count += 1
     assert count == 8
 
@@ -74,18 +73,17 @@ def test_tfrecord_num_samples2():
     ds1 = ds.TFRecordDataset(FILES, schema_file)
     assert ds1.get_dataset_size() == 7
     count = 0
-    for _ in ds1.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for _ in ds1.create_dict_iterator(num_epochs=1):
         count += 1
     assert count == 7
 
 
-## output_shapes not support yet
-# def test_tfrecord_shape2():
-#     logger.info("test_tfrecord_shape2")
-#     ds1 = ds.TFRecordDataset(FILES, SCHEMA_FILE)
-#     ds1 = ds1.batch(2)
-#     output_shape = ds1.output_shapes()
-#     assert len(output_shape[-1]) == 2
+def skip_test_tfrecord_shape2():
+    logger.info("test_tfrecord_shape2")
+    ds1 = ds.TFRecordDataset(FILES, SCHEMA_FILE)
+    ds1 = ds1.batch(2)
+    output_shape = ds1.output_shapes()
+    assert len(output_shape[-1]) == 2
 
 
 def test_tfrecord_files_basic():
@@ -141,7 +139,7 @@ def test_tfrecord_multi_files():
     data1 = ds.TFRecordDataset(DATA_FILES2, SCHEMA_FILE2, shuffle=False)
     data1 = data1.repeat(1)
     num_iter = 0
-    for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for _ in data1.create_dict_iterator(num_epochs=1):
         num_iter += 1
 
     assert num_iter == 12
@@ -162,23 +160,21 @@ def test_tfrecord_schema():
 
     data2 = ds.TFRecordDataset(FILES, schema=SCHEMA_FILE, shuffle=ds.Shuffle.FILES)
 
-    for d1, d2 in zip(data1.create_tuple_iterator(num_epochs=1, output_numpy=True),
-                      data2.create_tuple_iterator(num_epochs=1, output_numpy=True)):
+    for d1, d2 in zip(data1, data2):
         for t1, t2 in zip(d1, d2):
-            np.testing.assert_array_equal(t1, t2)
+            np.testing.assert_array_equal(t1.asnumpy(), t2.asnumpy())
 
 
-## config.set_seed not support yet
-# def test_tfrecord_shuffle():
-#     logger.info("test_tfrecord_shuffle")
-#     ds.config.set_seed(1)
-#     data1 = ds.TFRecordDataset(FILES, schema=SCHEMA_FILE, shuffle=ds.Shuffle.GLOBAL)
-#     data2 = ds.TFRecordDataset(FILES, schema=SCHEMA_FILE, shuffle=ds.Shuffle.FILES)
-#     data2 = data2.shuffle(10000)
+def test_tfrecord_shuffle():
+    logger.info("test_tfrecord_shuffle")
+    ds.config.set_seed(1)
+    data1 = ds.TFRecordDataset(FILES, schema=SCHEMA_FILE, shuffle=ds.Shuffle.GLOBAL)
+    data2 = ds.TFRecordDataset(FILES, schema=SCHEMA_FILE, shuffle=ds.Shuffle.FILES)
+    data2 = data2.shuffle(10000)
 
-#     for d1, d2 in zip(data1, data2):
-#         for t1, t2 in zip(d1, d2):
-#             np.testing.assert_array_equal(t1, t2)
+    for d1, d2 in zip(data1, data2):
+        for t1, t2 in zip(d1, d2):
+            np.testing.assert_array_equal(t1.asnumpy(), t2.asnumpy())
 
 
 def test_tfrecord_shard():
@@ -276,17 +272,15 @@ def test_tfrecord_invalid_files():
     invalid_file = "../data/dataset/testTFTestAllTypes/invalidFile.txt"
     files = [invalid_file, valid_file, SCHEMA_FILE]
 
-## get_next() not supported in dict_iterator
+    data = ds.TFRecordDataset(files, SCHEMA_FILE, shuffle=ds.Shuffle.FILES)
 
-    # data = ds.TFRecordDataset(files, SCHEMA_FILE, shuffle=ds.Shuffle.FILES)
-
-    # with pytest.raises(RuntimeError) as info:
-    #     _ = data.create_dict_iterator(num_epochs=1, output_numpy=True).get_next()
-    # assert "cannot be opened" in str(info.value)
-    # assert "not valid tfrecord files" in str(info.value)
-    # assert valid_file not in str(info.value)
-    # assert invalid_file in str(info.value)
-    # assert SCHEMA_FILE in str(info.value)
+    with pytest.raises(RuntimeError) as info:
+        _ = data.create_dict_iterator(num_epochs=1, output_numpy=True).get_next()
+    assert "cannot be opened" in str(info.value)
+    assert "not valid tfrecord files" in str(info.value)
+    assert valid_file not in str(info.value)
+    assert invalid_file in str(info.value)
+    assert SCHEMA_FILE in str(info.value)
 
     nonexistent_file = "this/file/does/not/exist"
     files = [invalid_file, valid_file, SCHEMA_FILE, nonexistent_file]
@@ -300,21 +294,40 @@ def test_tfrecord_invalid_files():
     assert nonexistent_file in str(info.value)
 
 
+def test_tf_wrong_schema():
+    logger.info("test_tf_wrong_schema")
+    files = ["../data/dataset/test_tf_file_3_images2/train-0000-of-0001.data"]
+    schema = ds.Schema()
+    schema.add_column('image', de_type=mstype.uint8, shape=[1])
+    schema.add_column('label', de_type=mstype.int64, shape=[1])
+    data1 = ds.TFRecordDataset(files, schema, shuffle=False)
+    exception_occurred = False
+    try:
+        for _ in data1:
+            pass
+    except RuntimeError as e:
+        exception_occurred = True
+        assert "Shape in schema's column 'image' is incorrect" in str(e)
+
+    assert exception_occurred, "test_tf_wrong_schema failed."
+
+
 if __name__ == '__main__':
-    # test_tfrecord_shape()
+    skip_test_tfrecord_shape()
     test_tfrecord_read_all_dataset()
     test_tfrecord_num_samples()
     test_tfrecord_num_samples2()
-    # test_tfrecord_shape2()
+    skip_test_tfrecord_shape2()
     test_tfrecord_files_basic()
     test_tfrecord_no_schema()
     test_tfrecord_pad()
     test_tfrecord_read_files()
     test_tfrecord_multi_files()
     test_tfrecord_schema()
-    # test_tfrecord_shuffle()
+    test_tfrecord_shuffle()
     test_tfrecord_shard()
     test_tfrecord_shard_equal_rows()
     test_tfrecord_no_schema_columns_list()
     test_tfrecord_schema_columns_list()
     test_tfrecord_invalid_files()
+    test_tf_wrong_schema()

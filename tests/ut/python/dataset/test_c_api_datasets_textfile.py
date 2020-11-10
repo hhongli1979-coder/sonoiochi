@@ -181,6 +181,31 @@ def test_textline_dataset_repeat():
         count += 1
     assert count == 9
 
+
+def test_textline_dataset_get_datasetsize():
+    data = ds.TextFileDataset(DATA_FILE)
+    size = data.get_dataset_size()
+    assert size == 3
+
+def skip_test_textline_dataset_to_device():
+    data = ds.TextFileDataset(DATA_FILE, shuffle=False)
+    data = data.to_device()
+    data.send()
+
+def test_textline_dataset_exceptions():
+    with pytest.raises(ValueError) as error_info:
+        _ = ds.TextFileDataset(DATA_FILE, num_samples=-1)
+    assert "Input num_samples is not within the required interval" in str(error_info.value)
+
+    with pytest.raises(ValueError) as error_info:
+        _ = ds.TextFileDataset("does/not/exist/no.txt")
+    assert "The following patterns did not match any files" in str(error_info.value)
+
+    with pytest.raises(ValueError) as error_info:
+        _ = ds.TextFileDataset("")
+    assert "The following patterns did not match any files" in str(error_info.value)
+
+
 if __name__ == "__main__":
     test_textline_dataset_one_file()
     test_textline_dataset_all_file()
@@ -194,3 +219,6 @@ if __name__ == "__main__":
     test_textline_dataset_num_samples()
     test_textline_dataset_distribution()
     test_textline_dataset_repeat()
+    test_textline_dataset_get_datasetsize()
+    skip_test_textline_dataset_to_device()
+    test_textline_dataset_exceptions()

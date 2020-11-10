@@ -19,7 +19,7 @@ import mindspore.dataset as ds
 DATA_FILE = '../data/dataset/testCSV/1.csv'
 
 
-def skip_test_csv_dataset_basic():
+def test_csv_dataset_basic():
     """
     Test CSV with repeat, skip and so on
     """
@@ -222,7 +222,7 @@ def test_csv_dataset_type_error():
 
 
 if __name__ == "__main__":
-    # test_csv_dataset_basic()
+    test_csv_dataset_basic()
     test_csv_dataset_one_file()
     test_csv_dataset_all_file()
     test_csv_dataset_num_samples()
