@@ -17,9 +17,9 @@
 #include "cxx_api/model/acl/model_converter.h"
 #include <memory>
 #include "pybind11/pybind11.h"
-#include "utils/load_onnx/anf_converter.h"
 #include "transform/graph_ir/convert.h"
 #include "transform/graph_ir/graph_runner.h"
+#include "core/load_mindir/anf_converter.h"
 #include "mindspore/core/utils/ms_context.h"
 #include "backend/kernel_compiler/oplib/oplib.h"
 

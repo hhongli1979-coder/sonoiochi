@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_UTILS_LOAD_ONNX_ANF_CONVERTER_H
-#define MINDSPORE_CCSRC_UTILS_LOAD_ONNX_ANF_CONVERTER_H
+#ifndef MINDSPORE_CORE_LOAD_MINDIR_ANF_CONVERTER_H
+#define MINDSPORE_CORE_LOAD_MINDIR_ANF_CONVERTER_H
 #include <string>
 #include <memory>
 #include "google/protobuf/io/zero_copy_stream_impl.h"
-#include "proto/onnx.pb.h"
+#include "proto/mind_ir.pb.h"
 #include "ir/func_graph.h"
 
 namespace mindspore {
@@ -34,6 +34,6 @@ class AnfConverter {
   static int ValidateFileStr(const std::string &modelFile, std::string fileType);
   static bool ReadOnnxFromBinary(const std::string &modelFile, google::protobuf::Message *onnx_model);
 };
-}  // namespace lite
+}
 }  // namespace mindspore
 #endif

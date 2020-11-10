@@ -20,11 +20,11 @@
 #include <fstream>
 
 #include "include/inference.h"
-#include "utils/load_onnx/anf_converter.h"
 #include "backend/session/session_basic.h"
 #include "backend/session/session_factory.h"
 #include "backend/session/executor_manager.h"
 #include "base/base_ref_utils.h"
+#include "load_mindir/anf_converter.h"
 #include "backend/kernel_compiler/oplib/oplib.h"
 #include "utils/context/context_extends.h"
 #include "runtime/device/kernel_runtime_manager.h"
@@ -213,6 +213,7 @@ Status MSInferSession::ExecuteModel(uint32_t model_id, const RequestBase &reques
     }
     inputs.push_back(input);
   }
+
   auto ret = CheckModelInputs(model_id, inputs);
   if (ret != SUCCESS) {
     MS_LOG(ERROR) << "Check Model " << model_id << " Inputs Failed";
@@ -250,7 +251,7 @@ Status MSInferSession::FinalizeEnv() {
   return SUCCESS;
 }
 
-std::shared_ptr<FuncGraph> MSInferSession::LoadModel(const char *model_buf, size_t size, const std::string &device) {
+  std::shared_ptr<FuncGraph> MSInferSession::LoadModel(const char *model_buf, size_t size, const std::string &device) {
   try {
     auto anf_graph = lite::AnfConverter::RunAnfConverter(model_buf, size);
     return anf_graph;
