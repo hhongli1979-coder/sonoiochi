@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 """
-Test Repeat Op
+Test Input Indexes
 """
 import numpy as np
 import pytest
@@ -21,9 +21,9 @@ import mindspore.dataset as ds
 from mindspore import log as logger
 
 
-def test_basics():
+def test_basics_input_indexes():
     """
-    Test a a basic case.
+    Test basic cases for input indexes.
     """
 
     data = ds.NumpySlicesDataset([1, 2, 3])
@@ -46,3 +46,6 @@ def test_basics():
 
     data3 = data + data2
     assert data3.input_indexs == 10
+
+if __name__ == '__main__':
+    test_basics_input_indexes()

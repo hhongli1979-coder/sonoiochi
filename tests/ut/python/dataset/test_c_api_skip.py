@@ -38,7 +38,7 @@ def test_tf_skip():
     data1 = data1.skip(2)
 
     num_iter = 0
-    for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+    for _ in data1.create_dict_iterator(num_epochs=1):
         num_iter += 1
     assert num_iter == 1
 
@@ -50,190 +50,189 @@ def generator_md():
     for i in range(5):
         yield (np.array([i]),)
 
-# Not support GeneratorDataset yet
 
-# def test_generator_skip():
-#     ds1 = ds.GeneratorDataset(generator_md, ["data"], num_parallel_workers=4)
+def test_generator_skip():
+    ds1 = ds.GeneratorDataset(generator_md, ["data"], num_parallel_workers=4)
 
-#     # Here ds1 should be [3, 4]
-#     ds1 = ds1.skip(3)
+    # Here ds1 should be [3, 4]
+    ds1 = ds1.skip(3)
 
-#     buf = []
-#     for data in ds1.create_tuple_iterator(output_numpy=True):
-#         buf.append(data[0][0])
-#     assert len(buf) == 2
-#     assert buf == [3, 4]
-
-
-# def test_skip_1():
-#     ds1 = ds.GeneratorDataset(generator_md, ["data"])
-
-#     # Here ds1 should be []
-#     ds1 = ds1.skip(7)
-
-#     buf = []
-#     for data in ds1.create_tuple_iterator(output_numpy=True):
-#         buf.append(data[0][0])
-#     assert buf == []
+    buf = []
+    for data in ds1.create_tuple_iterator(output_numpy=True):
+        buf.append(data[0][0])
+    assert len(buf) == 2
+    assert buf == [3, 4]
 
 
-# def test_skip_2():
-#     ds1 = ds.GeneratorDataset(generator_md, ["data"])
+def test_skip_1():
+    ds1 = ds.GeneratorDataset(generator_md, ["data"])
 
-#     # Here ds1 should be [0, 1, 2, 3, 4]
-#     ds1 = ds1.skip(0)
+    # Here ds1 should be []
+    ds1 = ds1.skip(7)
 
-#     buf = []
-#     for data in ds1.create_tuple_iterator(output_numpy=True):
-#         buf.append(data[0][0])
-#     assert len(buf) == 5
-#     assert buf == [0, 1, 2, 3, 4]
-
-
-# def test_skip_repeat_1():
-#     ds1 = ds.GeneratorDataset(generator_md, ["data"])
-
-#     # Here ds1 should be [0, 1, 2, 3, 4, 0, 1, 2, 3, 4]
-#     ds1 = ds1.repeat(2)
-
-#     # Here ds1 should be [3, 4, 0, 1, 2, 3, 4]
-#     ds1 = ds1.skip(3)
-
-#     buf = []
-#     for data in ds1.create_tuple_iterator(output_numpy=True):
-#         buf.append(data[0][0])
-#     assert len(buf) == 7
-#     assert buf == [3, 4, 0, 1, 2, 3, 4]
+    buf = []
+    for data in ds1.create_tuple_iterator(output_numpy=True):
+        buf.append(data[0][0])
+    assert buf == []
 
 
-# def test_skip_repeat_2():
-#     ds1 = ds.GeneratorDataset(generator_md, ["data"])
+def test_skip_2():
+    ds1 = ds.GeneratorDataset(generator_md, ["data"])
 
-#     # Here ds1 should be [3, 4]
-#     ds1 = ds1.skip(3)
+    # Here ds1 should be [0, 1, 2, 3, 4]
+    ds1 = ds1.skip(0)
 
-#     # Here ds1 should be [3, 4, 3, 4]
-#     ds1 = ds1.repeat(2)
-
-#     buf = []
-#     for data in ds1.create_tuple_iterator(output_numpy=True):
-#         buf.append(data[0][0])
-#     assert len(buf) == 4
-#     assert buf == [3, 4, 3, 4]
+    buf = []
+    for data in ds1.create_tuple_iterator(output_numpy=True):
+        buf.append(data[0][0])
+    assert len(buf) == 5
+    assert buf == [0, 1, 2, 3, 4]
 
 
-# def test_skip_repeat_3():
-#     ds1 = ds.GeneratorDataset(generator_md, ["data"])
+def test_skip_repeat_1():
+    ds1 = ds.GeneratorDataset(generator_md, ["data"])
 
-#     # Here ds1 should be [0, 1, 2, 3, 4, 0, 1, 2, 3, 4]
-#     ds1 = ds1.repeat(2)
+    # Here ds1 should be [0, 1, 2, 3, 4, 0, 1, 2, 3, 4]
+    ds1 = ds1.repeat(2)
 
-#     # Here ds1 should be [3, 4]
-#     ds1 = ds1.skip(8)
+    # Here ds1 should be [3, 4, 0, 1, 2, 3, 4]
+    ds1 = ds1.skip(3)
 
-#     # Here ds1 should be [3, 4, 3, 4, 3, 4]
-#     ds1 = ds1.repeat(3)
-
-#     buf = []
-#     for data in ds1.create_tuple_iterator(output_numpy=True):
-#         buf.append(data[0][0])
-#     assert len(buf) == 6
-#     assert buf == [3, 4, 3, 4, 3, 4]
+    buf = []
+    for data in ds1.create_tuple_iterator(output_numpy=True):
+        buf.append(data[0][0])
+    assert len(buf) == 7
+    assert buf == [3, 4, 0, 1, 2, 3, 4]
 
 
-# def test_skip_take_1():
-#     ds1 = ds.GeneratorDataset(generator_md, ["data"])
+def test_skip_repeat_2():
+    ds1 = ds.GeneratorDataset(generator_md, ["data"])
 
-#     # Here ds1 should be [0, 1, 2, 3]
-#     ds1 = ds1.take(4)
+    # Here ds1 should be [3, 4]
+    ds1 = ds1.skip(3)
 
-#     # Here ds1 should be [2, 3]
-#     ds1 = ds1.skip(2)
+    # Here ds1 should be [3, 4, 3, 4]
+    ds1 = ds1.repeat(2)
 
-#     buf = []
-#     for data in ds1.create_tuple_iterator(output_numpy=True):
-#         buf.append(data[0][0])
-#     assert len(buf) == 2
-#     assert buf == [2, 3]
-
-
-# def test_skip_take_2():
-#     ds1 = ds.GeneratorDataset(generator_md, ["data"])
-
-#     # Here ds1 should be [2, 3, 4]
-#     ds1 = ds1.skip(2)
-
-#     # Here ds1 should be [2, 3]
-#     ds1 = ds1.take(2)
-
-#     buf = []
-#     for data in ds1.create_tuple_iterator(output_numpy=True):
-#         buf.append(data[0][0])
-#     assert len(buf) == 2
-#     assert buf == [2, 3]
+    buf = []
+    for data in ds1.create_tuple_iterator(output_numpy=True):
+        buf.append(data[0][0])
+    assert len(buf) == 4
+    assert buf == [3, 4, 3, 4]
 
 
-# def generator_1d():
-#     for i in range(64):
-#         yield (np.array([i]),)
+def test_skip_repeat_3():
+    ds1 = ds.GeneratorDataset(generator_md, ["data"])
+
+    # Here ds1 should be [0, 1, 2, 3, 4, 0, 1, 2, 3, 4]
+    ds1 = ds1.repeat(2)
+
+    # Here ds1 should be [3, 4]
+    ds1 = ds1.skip(8)
+
+    # Here ds1 should be [3, 4, 3, 4, 3, 4]
+    ds1 = ds1.repeat(3)
+
+    buf = []
+    for data in ds1.create_tuple_iterator(output_numpy=True):
+        buf.append(data[0][0])
+    assert len(buf) == 6
+    assert buf == [3, 4, 3, 4, 3, 4]
 
 
-# def test_skip_filter_1():
-#     dataset = ds.GeneratorDataset(generator_1d, ['data'])
-#     dataset = dataset.skip(5)
-#     dataset = dataset.filter(predicate=lambda data: data < 11, num_parallel_workers=4)
+def test_skip_take_1():
+    ds1 = ds.GeneratorDataset(generator_md, ["data"])
 
-#     buf = []
-#     for item in dataset.create_tuple_iterator(output_numpy=True):
-#         buf.append(item[0][0])
-#     assert buf == [5, 6, 7, 8, 9, 10]
+    # Here ds1 should be [0, 1, 2, 3]
+    ds1 = ds1.take(4)
 
+    # Here ds1 should be [2, 3]
+    ds1 = ds1.skip(2)
 
-# def test_skip_filter_2():
-#     dataset = ds.GeneratorDataset(generator_1d, ['data'])
-#     dataset = dataset.filter(predicate=lambda data: data < 11, num_parallel_workers=4)
-#     dataset = dataset.skip(5)
-
-#     buf = []
-#     for item in dataset.create_tuple_iterator(output_numpy=True):
-#         buf.append(item[0][0])
-#     assert buf == [5, 6, 7, 8, 9, 10]
+    buf = []
+    for data in ds1.create_tuple_iterator(output_numpy=True):
+        buf.append(data[0][0])
+    assert len(buf) == 2
+    assert buf == [2, 3]
 
 
-# def test_skip_exception_1():
-#     data1 = ds.GeneratorDataset(generator_md, ["data"])
+def test_skip_take_2():
+    ds1 = ds.GeneratorDataset(generator_md, ["data"])
 
-#     try:
-#         data1 = data1.skip(count=-1)
-#         num_iter = 0
-#         for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
-#             num_iter += 1
+    # Here ds1 should be [2, 3, 4]
+    ds1 = ds1.skip(2)
 
-#     except RuntimeError as e:
-#         logger.info("Got an exception in DE: {}".format(str(e)))
-#         assert "skip count should be greater than or equal to 0." in str(e)
+    # Here ds1 should be [2, 3]
+    ds1 = ds1.take(2)
+
+    buf = []
+    for data in ds1.create_tuple_iterator(output_numpy=True):
+        buf.append(data[0][0])
+    assert len(buf) == 2
+    assert buf == [2, 3]
 
 
-# def test_skip_exception_2():
-#     ds1 = ds.GeneratorDataset(generator_md, ["data"])
+def generator_1d():
+    for i in range(64):
+        yield (np.array([i]),)
 
-#     with pytest.raises(ValueError) as e:
-#         ds1 = ds1.skip(-2)
-#     assert "Input count is not within the required interval" in str(e.value)
+
+def skip_test_skip_filter_1():
+    dataset = ds.GeneratorDataset(generator_1d, ['data'])
+    dataset = dataset.skip(5)
+    dataset = dataset.filter(predicate=lambda data: data < 11, num_parallel_workers=4)
+
+    buf = []
+    for item in dataset.create_tuple_iterator(output_numpy=True):
+        buf.append(item[0][0])
+    assert buf == [5, 6, 7, 8, 9, 10]
+
+
+def skip_test_skip_filter_2():
+    dataset = ds.GeneratorDataset(generator_1d, ['data'])
+    dataset = dataset.filter(predicate=lambda data: data < 11, num_parallel_workers=4)
+    dataset = dataset.skip(5)
+
+    buf = []
+    for item in dataset.create_tuple_iterator(output_numpy=True):
+        buf.append(item[0][0])
+    assert buf == [5, 6, 7, 8, 9, 10]
+
+
+def skip_test_skip_exception_1():
+    data1 = ds.GeneratorDataset(generator_md, ["data"])
+
+    try:
+        data1 = data1.skip(count=-1)
+        num_iter = 0
+        for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+            num_iter += 1
+
+    except RuntimeError as e:
+        logger.info("Got an exception in DE: {}".format(str(e)))
+        assert "skip count should be greater than or equal to 0." in str(e)
+
+
+def test_skip_exception_2():
+    ds1 = ds.GeneratorDataset(generator_md, ["data"])
+
+    with pytest.raises(ValueError) as e:
+        ds1 = ds1.skip(-2)
+    assert "Input count is not within the required interval" in str(e.value)
 
 
 
 if __name__ == "__main__":
     test_tf_skip()
-    # test_generator_skip()
-    # test_skip_1()
-    # test_skip_2()
-    # test_skip_repeat_1()
-    # test_skip_repeat_2()
-    # test_skip_repeat_3()
-    # test_skip_take_1()
-    # test_skip_take_2()
-    # test_skip_filter_1()
-    # test_skip_filter_2()
-    # test_skip_exception_1()
-    # test_skip_exception_2()
+    test_generator_skip()
+    test_skip_1()
+    test_skip_2()
+    test_skip_repeat_1()
+    test_skip_repeat_2()
+    test_skip_repeat_3()
+    test_skip_take_1()
+    test_skip_take_2()
+    skip_test_skip_filter_1()
+    skip_test_skip_filter_2()
+    skip_test_skip_exception_1()
+    test_skip_exception_2()
