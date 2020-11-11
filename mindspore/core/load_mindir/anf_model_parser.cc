@@ -34,7 +34,6 @@
 using std::string;
 
 namespace mindspore {
-namespace lite {
 using PrimitiveCPtr = std::shared_ptr<PrimitiveC>;
 
 static constexpr char kConstantValueNode[] = "Constant";
@@ -91,7 +90,6 @@ static std::unordered_map<int, TypeId> kDefaultValueSwitchMap{
 //  {kNameSoftmax, std::make_shared<Softmax>()},
 //  {kNameSqueeze, std::make_shared<Squeeze>()},
 //};
-
 
 PrimitiveCPtr GetCNodePrimitive(std::string kName) {
   if (kName == kNameTensorAdd) {
@@ -295,6 +293,7 @@ bool MSANFModelParser::BuildParameterForFuncGraph(const ParameterPtr &node, cons
   string debug_info_name = ParseParameterName(parameter_proto.name());
   auto debug_info_ptr = std::make_shared<NodeDebugInfo>(debug_info_name);
   node->set_debug_info(debug_info_ptr);
+  node->set_name(parameter_proto.name());
 
   tensor::TensorPtr tensor_info = BuildTensorInfoForFuncGraph(parameter_proto);
   auto tensor_abstract = tensor_info->ToAbstract();
@@ -327,6 +326,7 @@ bool MSANFModelParser::BuildInputForFuncGraph(const ParameterPtr &node, const mi
   string debug_info_name = ParseParameterName(value_proto.name());
   auto debug_info_ptr = std::make_shared<NodeDebugInfo>(debug_info_name);
   node->set_debug_info(debug_info_ptr);
+  node->set_name(value_proto.name());
 
   // one tensor ?
   const mind_ir::TensorProto &tensor_proto = value_proto.tensor(0);
@@ -843,6 +843,5 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto) {
   }
   MS_LOG(INFO) << "Parse pb to build FuncGraph Success!";
   return dstGraph;
-}
 }
 }  // namespace mindspore

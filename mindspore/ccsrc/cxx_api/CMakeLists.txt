@@ -1,6 +1,6 @@
 # build mindspore_shared_lib
 set(LOAD_MINDIR_SRC
-        ${CMAKE_SOURCE_DIR}/mindspore/core/load_mindir/anf_converter.cc
+        ${CMAKE_SOURCE_DIR}/mindspore/core/load_mindir/load_model.cc
         ${CMAKE_SOURCE_DIR}/mindspore/core/load_mindir/anf_model_parser.cc
         )
 file(GLOB_RECURSE API_OPS_SRC ${CMAKE_CURRENT_SOURCE_DIR} "ops/*.cc")

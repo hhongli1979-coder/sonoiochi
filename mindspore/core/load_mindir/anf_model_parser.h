@@ -33,7 +33,6 @@
 #include "c_ops/squeeze.h"
 
 namespace mindspore {
-namespace lite {
 using int32 = int32_t;
 using int64 = int64_t;
 using uint64 = uint64_t;
@@ -82,7 +81,6 @@ class MSANFModelParser {
   std::string ir_version_;
   std::unordered_map<std::string, AnfNodePtr> anfnode_build_map_;
 };
-}
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_LOAD_MINDIR_ANF_MODEL_PARSER_H

@@ -19,7 +19,7 @@
 #include "pybind11/pybind11.h"
 #include "transform/graph_ir/convert.h"
 #include "transform/graph_ir/graph_runner.h"
-#include "core/load_mindir/anf_converter.h"
+#include "core/load_mindir/load_model.h"
 #include "mindspore/core/utils/ms_context.h"
 #include "backend/kernel_compiler/oplib/oplib.h"
 
@@ -80,7 +80,7 @@ bool CreateSessionAndGraphRunner() {
 std::shared_ptr<FuncGraph> ModelConverter::ConvertMindIrToFuncGraph(const Buffer &model_data) {
   try {
     auto anf_graph =
-      lite::AnfConverter::RunAnfConverter(reinterpret_cast<const char *>(model_data.Data()), model_data.DataSize());
+      ConvertStreamToFuncGraph(reinterpret_cast<const char *>(model_data.Data()), model_data.DataSize());
     return anf_graph;
   } catch (std::exception &e) {
     MS_LOG(ERROR) << "Load MindIR failed.";

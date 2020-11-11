@@ -157,7 +157,7 @@ endif()
 ## make sub objects
 set(SUB_COMP
         transform/graph_ir
-        transform/onnx
+        transform/express_ir
         backend/optimizer
         backend/kernel_compiler
         backend/session
@@ -346,7 +346,7 @@ endif ()
 
 # build inference
 set(LOAD_MINDIR_SRC
-        ${CMAKE_SOURCE_DIR}/mindspore/core/load_mindir/anf_converter.cc
+        ${CMAKE_SOURCE_DIR}/mindspore/core/load_mindir/load_model.cc
         ${CMAKE_SOURCE_DIR}/mindspore/core/load_mindir/anf_model_parser.cc
         )
 add_library(inference SHARED

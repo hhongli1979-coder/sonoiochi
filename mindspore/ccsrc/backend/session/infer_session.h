@@ -55,8 +55,6 @@ class MSInferSession : public InferSession {
 #endif
 
   static void RegAllOp();
-  std::shared_ptr<FuncGraph> LoadModel(const char *model_buf, size_t size, const std::string &device);
-  std::shared_ptr<std::vector<char>> ReadFile(const std::string &file);
   string AjustTargetName(const std::string &device);
   Status CompileGraph(std::shared_ptr<FuncGraph> funcGraphPtr, uint32_t &model_id);
   Status CheckModelInputs(uint32_t graph_id, const std::vector<tensor::TensorPtr> &inputs) const;
