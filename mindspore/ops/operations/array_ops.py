@@ -696,6 +696,7 @@ class GatherV2(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['params', 'indices', 'axis'], outputs=['output'])
         self.add_prim_attr("dynamic_shape_depends", [2])
 
+
     def __check__(self, params, indices, axis):
         validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
         validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
@@ -1573,7 +1574,8 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         >>> input_x = Tensor([1, 2, 3, 4], mindspore.float32)
         >>> segment_ids = Tensor([0, 0, 1, 2], mindspore.int32)
         >>> num_segments = 4
-        >>> P.UnsortedSegmentSum()(input_x, segment_ids, num_segments)
+        >>> result = P.UnsortedSegmentSum()(input_x, segment_ids, num_segments)
+        >>> print(result) 
         [3, 3, 4, 0]
     """
 
