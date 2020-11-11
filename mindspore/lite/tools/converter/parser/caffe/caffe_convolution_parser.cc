@@ -52,8 +52,14 @@ STATUS CaffeConvolutionParser::ParseGroupConvolution(schema::CNodeT *op, schema:
 }
 
 STATUS CaffeConvolutionParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight,
-                                     schema::CNodeT *op, std::vector<schema::TensorT *> *weightVec) {
+                                     schema::CNodeT *op, std::vector<schema::TensorT *> *weightVec,
+                                     const bool matchFlag) {
   MS_LOG(DEBUG) << "parse CaffeConvolutionParser";
+
+  if (!matchFlag) {
+    MS_LOG(ERROR) << "Can't find corresponding proto layer : " + proto.name() + " from weight model.";
+    return RET_ERROR;
+  }
 
   if (op == nullptr) {
     MS_LOG(ERROR) << "op is null";

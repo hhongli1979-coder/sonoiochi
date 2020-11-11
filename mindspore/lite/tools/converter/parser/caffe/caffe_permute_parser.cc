@@ -20,7 +20,7 @@
 namespace mindspore {
 namespace lite {
 STATUS CaffePermuteParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight,
-                                 schema::CNodeT *op, std::vector<schema::TensorT *> *weightVec) {
+                                 schema::CNodeT *op, std::vector<schema::TensorT *> *weightVecv, const bool matchFlag) {
   MS_LOG(DEBUG) << "parse CaffePermuteParser";
   if (op == nullptr) {
     MS_LOG(ERROR) << "op is null";

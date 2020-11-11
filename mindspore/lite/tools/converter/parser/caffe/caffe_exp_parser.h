@@ -29,7 +29,7 @@ class CaffeExpParser : public CaffeNodeParser {
   ~CaffeExpParser() = default;
 
   STATUS Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
-               std::vector<schema::TensorT *> *weightVec) override;
+               std::vector<schema::TensorT *> *weightVec, const bool matchFlag) override;
 };
 }  // namespace lite
 }  // namespace mindspore

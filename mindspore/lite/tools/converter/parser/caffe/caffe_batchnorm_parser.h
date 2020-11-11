@@ -28,7 +28,7 @@ class CaffeBatchNormParser : public CaffeNodeParser {
   CaffeBatchNormParser() : CaffeNodeParser("batchnorm") {}
 
   STATUS Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
-               std::vector<schema::TensorT *> *weightVec) override;
+               std::vector<schema::TensorT *> *weightVec, const bool matchFlag) override;
 };
 }  // namespace lite
 }  // namespace mindspore

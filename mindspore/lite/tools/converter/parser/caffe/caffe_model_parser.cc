@@ -189,13 +189,16 @@ STATUS CaffeModelParser::ParseLayer(const caffe::NetParameter &proto, const caff
     auto layer = proto.layer(i);
 
     caffe::LayerParameter layerP;
+    bool flag = false;
     for (int j = 0; j < weight.layer_size(); j++) {
       auto tempLayer = weight.layer(j);
       if (tempLayer.name() == layer.name()) {
         layerP = tempLayer;
+        flag = true;
         break;
       }
     }
+
     if (layer.type() == "Input") {
       std::unique_ptr<schema::TensorT> msTensor = std::make_unique<schema::TensorT>();
       for (int j = 0; j < layer.input_param().shape(0).dim_size(); j++) {
@@ -240,7 +243,7 @@ STATUS CaffeModelParser::ParseLayer(const caffe::NetParameter &proto, const caff
       }
 
       std::vector<schema::TensorT *> weightVec;
-      auto status_node = nodeParser->Parse(layer, layerP, op.get(), &weightVec);
+      auto status_node = nodeParser->Parse(layer, layerP, op.get(), &weightVec, flag);
       if (status_node != RET_OK) {
         interrupt = true;
         if (status_node == RET_NOT_FIND_OP) {

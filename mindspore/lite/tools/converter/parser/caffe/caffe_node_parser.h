@@ -35,7 +35,7 @@ class CaffeNodeParser {
   virtual ~CaffeNodeParser() {}
 
   virtual int Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
-                    std::vector<schema::TensorT *> *weightVec) = 0;
+                    std::vector<schema::TensorT *> *weightVec, const bool matchFlag) = 0;
 
  protected:
   const std::string name;

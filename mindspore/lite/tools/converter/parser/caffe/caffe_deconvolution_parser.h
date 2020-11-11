@@ -30,7 +30,7 @@ class CaffeDeconvolutionParser : public CaffeNodeParser {
   ~CaffeDeconvolutionParser() = default;
 
   STATUS Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
-               std::vector<schema::TensorT *> *weightVec) override;
+               std::vector<schema::TensorT *> *weightVec, const bool matchFlag) override;
 
  private:
   STATUS ParseGroupDeconvolution(schema::CNodeT *op, schema::DeConv2DT *attr);
