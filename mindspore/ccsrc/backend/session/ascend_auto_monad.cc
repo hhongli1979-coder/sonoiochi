@@ -17,7 +17,9 @@
 #include "backend/session/ascend_auto_monad.h"
 #include <set>
 #include <stack>
+#include <vector>
 #include <utility>
+#include <algorithm>
 #include "utils/ms_context.h"
 #include "base/core_ops.h"
 #include "debug/anf_ir_dump.h"
@@ -124,14 +126,46 @@ class BaseContext {
 //
 class AscendAutoMonadContext : public BaseContext {
  public:
+  explicit AscendAutoMonadContext(const KernelGraphPtr &kg) : top_graph_(kg) {}
+  ~AscendAutoMonadContext() = default;
+
   // Label id start from 1, and increased by 1 for each new id.
   uint32_t NewLabel() { return label_id_++; }
 
   // Current label id, also the number of label ids we currently used.
   uint32_t CurrentLabel() const { return label_id_; }
 
+  // Get or create a parameter for output with the given abstract.
+  AnfNodePtr GetOutputParameter(const abstract::AbstractBasePtr &abs) {
+    // Find parameter in pool by the given abstract.
+    auto iter = std::find_if(para_pool_.begin(), para_pool_.end(), [&abs](auto &para) {
+      auto para_abs = para->abstract();
+      return para_abs && (*para_abs == *abs);
+    });
+    // Return the parameter if found.
+    if (iter != para_pool_.end()) {
+      return *iter;
+    }
+    // If parameter not found with the given abstrat, create a new one.
+    auto para = top_graph_->NewParameter(abs);
+    auto out_para = top_graph_->TransTupleToMakeTuple(para);
+    // This is required, so that device memory can be allocated for it.
+    top_graph_->AddChildGraphResult(out_para);
+    // Save new para to pool.
+    para_pool_.push_back(out_para);
+    return out_para;
+  }
+
  private:
+  // The top graph.
+  const KernelGraphPtr &top_graph_;
+
+  // Current label id.
   uint32_t label_id_ = 1;
+
+  // Cache output parameters by its abstract, so that we can reuse
+  // parameter with same abstract to store return values.
+  std::vector<AnfNodePtr> para_pool_;
 };
 
 //
@@ -151,26 +185,19 @@ class AscendAutoMonadConverter {
       return;
     }
     context_.MarkVisited(kernel_graph_);
+
     // Update directly called sub-graphs.
     kernel_graph_->UpdateChildGraphOrder();
-    // Only sub-graphs have entry label.
+
+    // Setup entry label if needed.
     auto entry_label = GetGraphLabel(kernel_graph_);
     if (entry_label != kNoLabel) {
-      // Make graph entry point for sub-graphs.
-      MakeGraphEntry(entry_label);
+      SetupEntryLabel(entry_label);
     }
+
     // Handle call and switch nodes.
-    if (!HandleCallSwitch()) {
-      // If no call or switch found, we should
-      // assign output to return parameter,
-      // and then goto the return label.
-      if (return_parameter_) {
-        Assign(return_parameter_, kernel_graph_->output());
-      }
-      if (return_label_ != kNoLabel) {
-        (void)LabelGoto(return_label_);
-      }
-    }
+    HandleCallSwitch();
+
     // Let output depend on monad.
     if (monad_) {
       MakeMonadDepend();
@@ -178,8 +205,39 @@ class AscendAutoMonadConverter {
   }
 
  private:
-  // Handle call and switch node, return true if call/switch found.
-  bool HandleCallSwitch() {
+  //
+  // Handle call and switch node, return true if tail call found.
+  //
+  void HandleCallSwitch() {
+    // Get call switch nodes and tail call node.
+    auto [call_switch_nodes, tail_call_node] = GetCallSwitchNodes();
+    // Handle call switch nodes.
+    for (auto &cnode : call_switch_nodes) {
+      if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimCall)) {
+        HandleCall(cnode, (tail_call_node == cnode));
+      } else if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitch)) {
+        HandleSwitch(cnode, (tail_call_node == cnode));
+      } else {
+        MS_LOG(EXCEPTION) << "Not a call/switch node: " << cnode->DebugString();
+      }
+    }
+    // If no tail call, assign output value to output parameter,
+    // and then goto the return label if set.
+    if (tail_call_node == nullptr) {
+      if (output_parameter_) {
+        Assign(output_parameter_, kernel_graph_->output());
+      }
+      if (return_label_ != kNoLabel) {
+        (void)LabelGoto(return_label_);
+      }
+    }
+  }
+
+  // Gets call and switch nodes from graph, return call/switch
+  // nodes and the tail call/switch cnode if it is existed.
+  std::pair<std::vector<CNodePtr>, CNodePtr> GetCallSwitchNodes() {
+    CNodePtr tail_call_node;
+    std::vector<CNodePtr> call_switch_nodes;
     auto nodes = TopoSort(kernel_graph_->output());
     for (auto &node : nodes) {
       MS_EXCEPTION_IF_NULL(node);
@@ -190,16 +248,17 @@ class AscendAutoMonadConverter {
       if (cnode->size() < 1) {
         MS_LOG(EXCEPTION) << "Invalid CNode: " << cnode->DebugString() << std::endl;
       }
-      if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimCall)) {
-        HandleCall(cnode);
-        return true;
-      }
-      if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitch)) {
-        HandleSwitch(cnode);
-        return true;
+      if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimCall) ||
+          AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitch)) {
+        // Found call/switch node, set it as the tail call node.
+        tail_call_node = cnode;
+        call_switch_nodes.emplace_back(cnode);
+      } else if (tail_call_node != nullptr && AnfAlgo::IsRealKernel(cnode)) {
+        // Set no tail call if we found real kernel cnode after call/switch.
+        tail_call_node = nullptr;
       }
     }
-    return false;
+    return {call_switch_nodes, tail_call_node};
   }
 
   //
@@ -210,7 +269,7 @@ class AscendAutoMonadConverter {
   //     c = UpdateState(c, r)
   //     c = LabelGoto(c) : L1
   //
-  void HandleCall(const CNodePtr &cnode) {
+  void HandleCall(const CNodePtr &cnode, bool is_tail_call) {
     // The callee graph.
     auto graph = GetCallGraph(cnode);
     MS_EXCEPTION_IF_NULL(graph);
@@ -225,16 +284,16 @@ class AscendAutoMonadConverter {
     uint32_t graph_label = GetOrCreateGraphLabel(graph);
     auto goto_node = LabelGoto(graph_label);
 
-    // Set child graph attribute, so that process such as 'select kernel' can handle sub graphs.
+    // Set child graph attribute, so that subsequence steps such
+    // as 'select kernel' can handle sub graphs.
     SetChildGrapAttr(goto_node, {graph});
 
-    // Make a parameter to store graph output, and
-    // Replace the call node with the output parameter.
-    auto output_para = MakeOutputParameter(cnode->abstract());
-    kernel_graph_->ReplaceNode(NOT_NULL(cnode), NOT_NULL(output_para));
+    // Setup return label if this is not a tail call.
+    bool need_return = !is_tail_call;
+    auto [output_para, return_label] = MakeAfterPart(cnode, need_return);
 
     // Handle sub-graph recursively.
-    HandleSubGraph(graph, output_para);
+    HandleSubGraph(graph, output_para, return_label);
   }
 
   //
@@ -250,7 +309,7 @@ class AscendAutoMonadConverter {
   //     c = LabelSwitch(cond, c) : L1, L2
   //     c = LabelSet(c) : <return label>
   //
-  void HandleSwitch(const CNodePtr &cnode) {
+  void HandleSwitch(const CNodePtr &cnode, bool is_tail_call) {
     // Get both branches of the switch.
     auto branches = GetSwitchBranches(cnode);
 
@@ -272,14 +331,9 @@ class AscendAutoMonadConverter {
     // Set child graph attribute for switch node.
     SetChildGrapAttr(switch_node, graphes);
 
-    // Setup return label.
-    uint32_t return_label = context_.NewLabel();
-    LabelSet(return_label);
-
-    // Make a parameter to store graph output, and
-    // Replace the the switch node with the output parameter.
-    auto output_para = MakeOutputParameter(cnode->abstract());
-    kernel_graph_->ReplaceNode(NOT_NULL(cnode), NOT_NULL(output_para));
+    // Setup return label if required.
+    bool need_return = (return_label_ == kNoLabel || !is_tail_call);
+    auto [output_para, return_label] = MakeAfterPart(cnode, need_return);
 
     // Handle sub-graphs recursively.
     for (auto &graph : graphes) {
@@ -287,10 +341,32 @@ class AscendAutoMonadConverter {
     }
   }
 
+  // Make part after the LabelGoto/LabelSwitch node.
+  std::pair<AnfNodePtr, uint32_t> MakeAfterPart(const CNodePtr &cnode, bool need_return) {
+    // Prepare return label and output parameter.
+    uint32_t return_label = return_label_;
+    auto output_para = context_.GetOutputParameter(cnode->abstract());
+    auto output = output_para;
+
+    // Setup return label if return is required.
+    if (need_return) {
+      // Set a new label at return point.
+      return_label = context_.NewLabel();
+      LabelSet(return_label);
+      // Let output depend on monad, this ensures the
+      // return label is set before output is used.
+      output = MakeDepend(output, GetMonad());
+    }
+
+    // Replace the the switch node with the output.
+    kernel_graph_->ReplaceNode(NOT_NULL(cnode), NOT_NULL(output));
+    return {output_para, return_label};
+  }
+
   // Handle sub-graphs recursively.
-  void HandleSubGraph(const KernelGraphPtr &graph, const AnfNodePtr &output_para, uint32_t return_label = kNoLabel) {
+  void HandleSubGraph(const KernelGraphPtr &graph, const AnfNodePtr &out_para, uint32_t return_label) {
     AscendAutoMonadConverter converter(context_, graph);
-    converter.return_parameter_ = output_para;
+    converter.output_parameter_ = out_para;
     converter.return_label_ = return_label;
     converter.Run();
   }
@@ -383,11 +459,11 @@ class AscendAutoMonadConverter {
   //     y = Depend(y, c)
   //     return add(x, y)
   //
-  void MakeGraphEntry(uint32_t entry_label) {
+  void SetupEntryLabel(uint32_t entry_label) {
     // Set entry label.
     LabelSet(entry_label);
     // Let all inputs depend on monad, this ensures that all other
-    // part of the graph is behind the entry LabelSet node.
+    // part of the graph is executed after the entry label.
     auto monad = GetMonad();
     for (auto &input : kernel_graph_->inputs()) {
       auto new_input = MakeDepend(input, monad);
@@ -395,6 +471,7 @@ class AscendAutoMonadConverter {
     }
   }
 
+  // Make a Depend cnode.
   CNodePtr MakeDepend(const AnfNodePtr &origin, const AnfNodePtr &input) {
     auto depend = NewValueNode(prim::kPrimDepend);
     auto depend_cnode = kernel_graph_->NewCNode({depend, origin, input});
@@ -421,6 +498,7 @@ class AscendAutoMonadConverter {
     return monad_;
   }
 
+  // Make a LabelGoto node.
   CNodePtr LabelGoto(uint32_t label_id) {
     auto monad = GetMonad();
     auto label_goto = NewPrimitive(prim::kPrimLabelGoto);
@@ -431,6 +509,7 @@ class AscendAutoMonadConverter {
     return cnode;
   }
 
+  // Make a LabelSet node.
   void LabelSet(uint32_t label_id) {
     auto monad = GetMonad();
     auto label_set = NewPrimitive(prim::kPrimLabelSet);
@@ -440,6 +519,7 @@ class AscendAutoMonadConverter {
     monad_ = cnode;
   }
 
+  // Make a LabelSwitch node.
   CNodePtr LabelSwitch(const AnfNodePtr &cond, const std::vector<uint32_t> &labels) {
     auto monad = GetMonad();
     auto label_switch = NewPrimitive(prim::kPrimLabelSwitch);
@@ -451,19 +531,6 @@ class AscendAutoMonadConverter {
     return cnode;
   }
 
-  AnfNodePtr MakeOutputParameter(const abstract::AbstractBasePtr &abs) {
-    // Use caller graph output parameter if set.
-    if (return_parameter_ != nullptr) {
-      return return_parameter_;
-    }
-    // Otherwise, create a new one.
-    auto para = kernel_graph_->NewParameter(abs);
-    auto out_para = kernel_graph_->TransTupleToMakeTuple(para);
-    // This is required, so that device memory can be allocated for it.
-    kernel_graph_->AddChildGraphResult(out_para);
-    return out_para;
-  }
-
   // Return kNoLabel when label id attribute not set for the graph.
   uint32_t GetGraphLabel(const KernelGraphPtr &kg) {
     auto value = kg->get_attr(kAttrLabelIndex);
@@ -473,6 +540,7 @@ class AscendAutoMonadConverter {
     return GetValue<uint32_t>(value);
   }
 
+  // Get or create entry label for the given graph.
   uint32_t GetOrCreateGraphLabel(const KernelGraphPtr &kg) {
     auto label = GetGraphLabel(kg);
     if (label == kNoLabel) {
@@ -494,10 +562,10 @@ class AscendAutoMonadConverter {
   // The control flow monad.
   AnfNodePtr monad_;
 
-  // Parameter to store return value.
-  AnfNodePtr return_parameter_;
+  // Parameter to store the return value.
+  AnfNodePtr output_parameter_;
 
-  // Return label id.
+  // The return label id.
   uint32_t return_label_ = kNoLabel;
 };
 
@@ -570,7 +638,7 @@ class ExecuteOrderGenerator {
 
 void AscendAutoMonad::Run() {
   MS_LOG(DEBUG) << "Ascend auto-monad start.";
-  AscendAutoMonadContext context;
+  AscendAutoMonadContext context(kernel_graph_.get());
   AscendAutoMonadConverter converter(context, kernel_graph_.get());
   converter.Run();
   kernel_graph_->set_label_num(context.CurrentLabel());
