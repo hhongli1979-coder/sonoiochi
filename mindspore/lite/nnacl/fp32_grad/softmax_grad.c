@@ -51,10 +51,10 @@ void SoftmaxGrad(const float *input_ptr, const float *yt_ptr, float *output_ptr,
         sum_data[k] += output_ptr[offset] * input_ptr[offset];
       }
     }
-    for (int i = 0; i < M; ++i) {
-      float a = -sum_mul[i];
+    for (int k = 0; k < M; ++k) {
+      float a = -sum_mul[k];
       for (int j = 0; j < N; ++j) {
-        *(output_ptr + outter_offset + i * N + j) += a * sum_data[j];
+        *(output_ptr + outter_offset + k * N + j) += a * sum_data[j];
       }
     }
 

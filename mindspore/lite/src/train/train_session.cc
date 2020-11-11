@@ -279,17 +279,13 @@ void TrainSession::MarkOptimizedKernels() {
   for (auto kernel : this->kernels_) {
     if (kernel->subgraph_type() == kernel::kNotSubGraph) {
       if (IsOptimizer(kernel)) {
-        for (auto it : kernel->in_tensors()) {
-          ot.push_back(it);
-        }
+        std::copy(kernel->in_tensors().begin(), kernel->in_tensors().end(), std::back_inserter(ot));
       }
     } else {
       auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
       for (auto sb_kernel : sub_graph->nodes()) {
         if (IsOptimizer(sb_kernel)) {
-          for (auto it : sb_kernel->in_tensors()) {
-            ot.push_back(it);
-          }
+          std::copy(sb_kernel->in_tensors().begin(), sb_kernel->in_tensors().end(), std::back_inserter(ot));
         }
       }
     }

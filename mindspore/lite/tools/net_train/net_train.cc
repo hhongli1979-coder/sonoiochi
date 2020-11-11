@@ -501,8 +501,8 @@ int NetTrain::RunNetTrain() {
     }
   }
   if (!flags_->export_file_.empty()) {
-    size_t size = 0;
-    auto buf = session_->ExportToBuf(nullptr, &size);
+    size_t tsize = 0;
+    auto buf = session_->ExportToBuf(nullptr, &tsize);
     if (buf == nullptr) {
       MS_LOG(ERROR) << "Run ExportToBuf error";
       std::cout << "Run ExportToBuf error";
