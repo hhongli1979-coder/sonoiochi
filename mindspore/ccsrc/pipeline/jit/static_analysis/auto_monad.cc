@@ -376,14 +376,31 @@ bool HasRefParameter(const CNodePtr &cnode) {
   return false;
 }
 
+// For call node, returns effect info of the callee graph.
+EffectInfo GetCallEffectInfo(const CNodePtr &cnode) {
+  constexpr size_t min_call_node_size = 2;
+  if (cnode->size() < min_call_node_size) {
+    MS_LOG(EXCEPTION) << "Invalid call node: " << cnode->DebugString();
+  }
+  auto func_graph = GetValueNode<FuncGraphPtr>(cnode->inputs().at(1));
+  if (func_graph == nullptr) {
+    MS_LOG(EXCEPTION) << "Invalid call node: " << cnode->DebugString();
+  }
+  return GetEffectInfo(func_graph);
+}
+
 // Detect effect info by depth first search.
 EffectInfo DetectEffectInfo(const CNodePtr &cnode) {
   // For primitive, get effect info from its attributes and inputs.
   auto prim = GetPrimitive(cnode);
   if (prim) {
     // Skip 'return' cnode.
-    if (prim->name() == prim::kPrimReturn->name()) {
+    if (IsPrimitiveEquals(prim, prim::kPrimReturn)) {
       return {EffectInfo::kDetected, false, false, false};
+    }
+    // Special handling for 'call' cnode.
+    if (IsPrimitiveEquals(prim, prim::kPrimCall)) {
+      return GetCallEffectInfo(cnode);
     }
     auto info = GetEffectInfo(prim);
     if (!info.memory) {
