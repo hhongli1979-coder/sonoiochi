@@ -193,7 +193,9 @@ class DType(PrimitiveWithInfer):
 
     Examples:
         >>> input_tensor = Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32)
-        >>> type = P.DType()(input_tensor)
+        >>> output = P.DType()(input_tensor)
+        >>> print(output)
+        Float32
     """
 
     @prim_attr_register
@@ -269,7 +271,11 @@ class Cast(PrimitiveWithInfer):
         >>> input_x = Tensor(input_np)
         >>> type_dst = mindspore.float16
         >>> cast = P.Cast()
-        >>> result = cast(input_x, type_dst)
+        >>> output = cast(input_x, type_dst)
+        >>> print(output.dtype)
+        Float16
+        >>> print(output.shape)
+        (2, 3, 4, 5)
     """
 
     @prim_attr_register
@@ -583,7 +589,7 @@ class Squeeze(PrimitiveWithInfer):
         return x_dtype
 
 
-class Transpose(PrimitiveWithInfer):
+class Transpose(PrimitiveWithCheck):
     """
     Permutes the dimensions of input tensor according to input permutation.
 
@@ -615,32 +621,13 @@ class Transpose(PrimitiveWithInfer):
         """Initialize Transpose"""
         self.init_prim_io_names(inputs=['x', 'perm'], outputs=['output'])
 
-    def __infer__(self, x, perm):
-        x_shape = x['shape']
-        p_value = perm['value']
-        x_type = x['dtype']
-        validator.check_value_type("p_value", p_value, [tuple], self.name)
-        validator.check_subclass("x_type", x_type, mstype.tensor, self.name)
-
-        if len(x_shape) != len(p_value):
+    def check_shape(self, x, perm):
+        validator.check_value_type("perm", perm, [tuple], self.name)
+        if len(x) != len(perm):
             raise ValueError('The dimension of x and perm must be equal.')
 
-        tmp = list(p_value)
-        for i, dim in enumerate(p_value):
-            validator.check_int(dim, 0, Rel.GE, f'perm[{i}]', self.name)
-            validator.check_int(dim, len(p_value), Rel.LT, f'perm[{i}]', self.name)
-            tmp.remove(dim)
-            if dim in tmp:
-                raise ValueError('The value of perm is wrong.')
-
-        out_shapes = []
-        for i in p_value:
-            out_shapes.append(x_shape[i])
-        out = {'shape': tuple(out_shapes),
-               'dtype': x['dtype'],
-               'value': None}
-        return out
-
+    def check_dtype(self, x, perm):
+        validator.check_subclass("x", x, mstype.tensor, self.name)
 
 class Unique(Primitive):
     """
@@ -695,6 +682,7 @@ class GatherV2(PrimitiveWithCheck):
         """Initialize index_select"""
         self.init_prim_io_names(inputs=['params', 'indices', 'axis'], outputs=['output'])
         self.add_prim_attr("dynamic_shape_depends", [2])
+
 
     def __check__(self, params, indices, axis):
         validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
@@ -1573,7 +1561,8 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         >>> input_x = Tensor([1, 2, 3, 4], mindspore.float32)
         >>> segment_ids = Tensor([0, 0, 1, 2], mindspore.int32)
         >>> num_segments = 4
-        >>> P.UnsortedSegmentSum()(input_x, segment_ids, num_segments)
+        >>> result = P.UnsortedSegmentSum()(input_x, segment_ids, num_segments)
+        >>> print(result) 
         [3, 3, 4, 0]
     """
 
@@ -2504,10 +2493,10 @@ class DiagPart(PrimitiveWithInfer):
     :math:`output[i_1,..., i_k] = input[i_1,..., i_k, i_1,..., i_k]`.
 
     Inputs:
-        - **input_x** (Tensor) - The input Tensor.
+        - **input_x** (Tensor) - tensor of rank k where k is even and not zero.
 
     Outputs:
-        Tensor.
+        Tensor, the extracted diagonal has the same dtype as the `input_x`.
 
     Examples
         >>> input_x = Tensor([[1, 0, 0, 0],
@@ -2515,7 +2504,8 @@ class DiagPart(PrimitiveWithInfer):
         >>>                   [0, 0, 3, 0],
         >>>                   [0, 0, 0, 4]])
         >>> diag_part = P.DiagPart()
-        >>> diag_part(input_x)
+        >>> output = diag_part(input_x)
+        >>> print(output)
         [1, 2, 3, 4]
     """
 
@@ -3240,17 +3230,18 @@ class DepthToSpace(PrimitiveWithInfer):
         block_size (int): The block size used to divide depth data. It must be >= 2.
 
     Inputs:
-        - **x** (Tensor) - The target tensor. It must be a 4-D tensor.
+        - **x** (Tensor) - The target tensor. It must be a 4-D tensor with shape :math:`(N, C_{in}, H_{in}, W_{in})`.
 
     Outputs:
-        Tensor, has the same shape and dtype as the 'x'.
+        Tensor of shape :math:`(N, C_{in} / \text{block_size}, H_{in} * \text{block_size}, W_{in} * \text{block_size})`.
 
     Examples:
         >>> x = Tensor(np.random.rand(1,12,1,1), mindspore.float32)
         >>> block_size = 2
         >>> op = P.DepthToSpace(block_size)
         >>> output = op(x)
-        >>> output.asnumpy().shape == (1,3,2,2)
+        >>> print(output.shape)
+        (1, 3, 2, 2)
     """
 
     @prim_attr_register
