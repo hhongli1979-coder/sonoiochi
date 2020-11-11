@@ -50,13 +50,14 @@ int mat_size_total(int row, int col, int deep, int stride) {
 #ifdef ENABLE_ARM32
 static void RowMajor2Row4MajorStride(const float *src_ptr, float *dst_ptr, int row, int col, int lead) {
   for (int r = 0; r < row; r++) {
-    float *src = src_ptr + r * lead;
+    const float *src = src_ptr + r * lead;
     for (int c = 0; c < col; c++) {
       int cd8 = c / 4;
       int cm8 = c % 4;
       dst_ptr[cd8 * 4 * row + r * 4 + cm8] = src[c];
     }
   }
+}
 #endif
 
   static void RowMajor2Row8MajorStride(const float *src_ptr, float *dst_ptr, int row, int col, int lead) {
@@ -71,6 +72,7 @@ static void RowMajor2Row4MajorStride(const float *src_ptr, float *dst_ptr, int r
     return;
   }
 
+#ifndef ENABLE_ARM32
   static void RowMajor2Row12MajorStride(const float *src_ptr, float *dst_ptr, int row, int col, int lead) {
     for (int r = 0; r < row; r++) {
       const float *src = src_ptr + r * lead;
@@ -82,6 +84,7 @@ static void RowMajor2Row4MajorStride(const float *src_ptr, float *dst_ptr, int r
     }
     return;
   }
+
 
   static void RowMajor2Col12MajorStride(const float *src_ptr, float *dst_ptr, size_t row, size_t col, int lead) {
     size_t row_up_12 = UP_ROUND(row, C12NUM);
@@ -248,6 +251,7 @@ static void RowMajor2Row4MajorStride(const float *src_ptr, float *dst_ptr, int r
     }
     return;
   }
+#endif
 
   static void RowMajor2Col8MajorStride(const float *src_ptr, float *dst_ptr, size_t row, size_t col, int lead) {
     size_t row8 = row / C8NUM * C8NUM;
@@ -419,14 +423,14 @@ static void RowMajor2Row4MajorStride(const float *src_ptr, float *dst_ptr, int r
   static void RowMajor2Col4MajorStride(const float *src_ptr, float *dst_ptr, size_t row, size_t col, int lead) {
     size_t row8 = row / C4NUM * C4NUM;
     size_t col4 = col / C4NUM * C4NUM;
-    float *src_r = src_ptr;
+    const float *src_r = src_ptr;
     float *dst_r = dst_ptr;
 
     size_t ri = 0;
     for (; ri < row8; ri += C4NUM) {
       size_t ci = 0;
       for (; ci < col4; ci += C4NUM) {
-        float *src_c = src_r + ci;
+        const float *src_c = src_r + ci;
         float *dst_c = dst_r + ci * C4NUM;
 
         /* 4x4 row-major to col-major */
@@ -466,7 +470,7 @@ static void RowMajor2Row4MajorStride(const float *src_ptr, float *dst_ptr, int r
 #endif
       }
       for (; ci < col; ci++) {
-        float *src_c = src_r + ci;
+        const float *src_c = src_r + ci;
         float *dst_c = dst_r + ci * C4NUM;
         for (size_t i = 0; i < C4NUM; i++) {
           dst_c[i] = src_c[i * lead];
@@ -505,9 +509,9 @@ static void RowMajor2Row4MajorStride(const float *src_ptr, float *dst_ptr, int r
 
 #ifdef ENABLE_ARM32
     if (ta) {
-      RowMajor2Row4Major(mat_a, mat_a_input, K, M);
+      RowMajor2Row4MajorStride(mat_a, mat_a_input, K, M, lda);
     } else {
-      RowMajor2Col4Major(mat_a, mat_a_input, M, K);
+      RowMajor2Col4MajorStride(mat_a, mat_a_input, M, K, lda);
     }
 #else
   if (ta) {
