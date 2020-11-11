@@ -16,6 +16,10 @@
 
 #include "src/ops/dropout_grad.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -53,7 +57,6 @@ int DropoutGrad::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr>
   }
   return RET_OK;
 }
-
 #else
 int DropoutGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
   MS_ASSERT(nullptr != primitive);
@@ -69,6 +72,11 @@ int DropoutGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuf
   return RET_OK;
 }
 float DropoutGrad::GetRatio() const { return this->primitive_->value_as_DropoutGrad()->ratio(); }
+
+PrimitiveC *DropoutGradCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<DropoutGrad>(primitive);
+}
+Registry DropoutGradRegistry(schema::PrimitiveType_DropoutGrad, DropoutGradCreator);
 
 #endif
 int DropoutGrad::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
