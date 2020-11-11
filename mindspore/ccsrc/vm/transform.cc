@@ -226,22 +226,24 @@ std::vector<AnfNodePtr> OptimizeGetItemOrder(const std::vector<AnfNodePtr> &node
 
 std::vector<AnfNodePtr> SplitSort(const FuncGraphPtr &graph, const std::string &default_target) {
   std::vector<AnfNodePtr> result;
-  std::stack<AnfNodePtr> to_visit;
-  std::stack<AnfNodePtr> next_to_visit;
+  std::stack<AnfNodePtr> handle_nodes;
+  std::stack<AnfNodePtr> next_handle_nodes;
+  std::stack<AnfNodePtr> wait_handle_nodes;
   std::map<AnfNodePtr, size_t> nodes_ref;
   std::map<AnfNodePtr, std::vector<AnfNodePtr>> control_edges;
   CalcNodeRefCount(graph, &nodes_ref, &control_edges);
   std::string handle_target = default_target;
   std::string next_target = "";
-  to_visit.push(graph->get_return());
-  while (!to_visit.empty() || !next_to_visit.empty()) {
-    if (to_visit.empty()) {
-      to_visit.swap(next_to_visit);
-      handle_target = next_target;
+  handle_nodes.push(graph->get_return());
+  while (!handle_nodes.empty() || !next_handle_nodes.empty() || !wait_handle_nodes.empty()) {
+    if (handle_nodes.empty()) {
+      handle_nodes.swap(next_handle_nodes);
+      handle_target.swap(next_target);
+      next_handle_nodes.swap(wait_handle_nodes);
     }
-    auto &node = to_visit.top();
+    auto &node = handle_nodes.top();
     MS_EXCEPTION_IF_NULL(node);
-    to_visit.pop();
+    handle_nodes.pop();
     result.emplace_back(node);
     if (!node->isa<CNode>()) {
       continue;
@@ -254,6 +256,8 @@ std::vector<AnfNodePtr> SplitSort(const FuncGraphPtr &graph, const std::string &
     if (ctrl_inputs != control_edges.end()) {
       node_inputs.insert(node_inputs.end(), ctrl_inputs->second.begin(), ctrl_inputs->second.end());
     }
+    std::vector<AnfNodePtr> same_target_ready_inputs;
+    std::vector<AnfNodePtr> diff_target_ready_inputs;
     for (auto &input : node_inputs) {
       auto iter = nodes_ref.find(input);
       if (iter != nodes_ref.end()) {
@@ -263,17 +267,32 @@ std::vector<AnfNodePtr> SplitSort(const FuncGraphPtr &graph, const std::string &
         }
       }
       if (!input->isa<CNode>()) {
-        to_visit.push(input);
+        handle_nodes.push(input);
         continue;
       }
       std::string input_target = GetCNodeTarget(input);
       if (input_target == handle_target) {
-        to_visit.push(input);
-      } else if (next_to_visit.empty() || input_target == next_target) {
-        next_to_visit.push(input);
-        next_target = input_target;
+        same_target_ready_inputs.emplace_back(input);
       } else {
-        MS_LOG(EXCEPTION) << "only support two different target";
+        if (next_target.empty()) {
+          next_target = input_target;
+        }
+        if (input_target != next_target) {
+          MS_LOG(EXCEPTION) << "only support two different target";
+        }
+        diff_target_ready_inputs.emplace_back(input);
+      }
+    }
+    if (diff_target_ready_inputs.size() == 0) {
+      for (auto &input : same_target_ready_inputs) {
+        handle_nodes.push(input);
+      }
+    } else {
+      for (auto &input : same_target_ready_inputs) {
+        wait_handle_nodes.push(input);
+      }
+      for (auto &input : diff_target_ready_inputs) {
+        next_handle_nodes.push(input);
       }
     }
   }
