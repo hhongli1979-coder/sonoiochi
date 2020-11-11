@@ -15,13 +15,14 @@
  */
 
 #include <memory>
+#include "minddata/dataset/engine/opt/pre/cache_validation_pass.h"
+
 #include "minddata/dataset/engine/ir/datasetops/concat_node.h"
 #include "minddata/dataset/engine/ir/datasetops/filter_node.h"
 #include "minddata/dataset/engine/ir/datasetops/map_node.h"
 #include "minddata/dataset/engine/ir/datasetops/repeat_node.h"
 #include "minddata/dataset/engine/ir/datasetops/zip_node.h"
 #include "minddata/dataset/include/transforms.h"
-#include "minddata/dataset/engine/opt/pre/cache_validation_pass.h"
 
 namespace mindspore {
 namespace dataset {
@@ -46,7 +47,7 @@ Status CacheValidationPass::Visit(std::shared_ptr<MapNode> node, bool *modified)
     is_cached_ = true;
     auto tfuncs = node->TensorOperations();
     for (size_t i = 0; i < tfuncs.size(); i++) {
-      if (!tfuncs[i]->Deterministic()) {
+      if (!tfuncs[i]->IsDeterministic()) {
         RETURN_STATUS_UNEXPECTED(
           "MapNode with non-deterministic operations is not supported as a descendant of cache.");
       }

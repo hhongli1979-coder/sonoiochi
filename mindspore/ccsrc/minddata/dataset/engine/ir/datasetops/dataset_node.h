@@ -112,6 +112,7 @@ Status ValidateDatasetDirParam(const std::string &dataset_name, std::string data
 /// \return Shared pointer to the current Sampler.
 std::shared_ptr<SamplerObj> SelectSampler(int64_t num_samples, bool shuffle, int32_t num_shards, int32_t shard_id);
 
+// The base class of all IR nodes
 class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
  public:
   /// \brief Constructor
@@ -193,6 +194,7 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   int32_t worker_connector_size_;
 };
 
+// SourceNode represents the leaf nodes of a pipeline where the data is pulled into.
 class SourceNode : public DatasetNode {
  public:
   /// \brief Constructor
@@ -223,12 +225,13 @@ class SourceNode : public DatasetNode {
 
   /// \brief  Check if this node is a mappable dataset. Only applicable to leaf nodes
   /// \return True if the dataset represented by this node is a mappable dataset
-  const bool IsMappable() const { return (mappable_ == true); }
+  const bool IsMappable() const { return mappable_; }
 
  protected:
   bool mappable_;
 };
 
+// MappableSourceNode represents the leaf nodes that can be randomly accessed with indexes.
 class MappableSourceNode : public SourceNode {
  public:
   /// \brief Constructor
@@ -248,6 +251,7 @@ class MappableSourceNode : public SourceNode {
   virtual std::string Name() const = 0;
 };
 
+// NonMappableSourceNode represents the leaf nodes that can not be randomly accessed.
 class NonMappableSourceNode : public SourceNode {
  public:
   /// \brief Constructor
@@ -267,6 +271,7 @@ class NonMappableSourceNode : public SourceNode {
   virtual std::string Name() const = 0;
 };
 
+// NonLeafNode represents operations over data in a pipeline.
 class NonLeafNode : public DatasetNode {
  public:
   /// \brief Constructor
@@ -280,6 +285,7 @@ class NonLeafNode : public DatasetNode {
   virtual std::string Name() const = 0;
 };
 
+// SinkNode represents the end node of a pipeline where the data is pushed out.
 class SinkNode : public DatasetNode {
  public:
   /// \brief Constructor

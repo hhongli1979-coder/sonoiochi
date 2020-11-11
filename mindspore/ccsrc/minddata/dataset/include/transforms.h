@@ -45,7 +45,7 @@ class TensorOperation : public std::enable_shared_from_this<TensorOperation> {
 
   /// \brief Check whether the operation is deterministic.
   /// \return true if the operation will return deterministic result
-  bool Deterministic() const { return is_deterministic_; }
+  bool IsDeterministic() const { return is_deterministic_; }
 
  protected:
   bool is_deterministic_{true};
