@@ -59,7 +59,6 @@ int NetTrain::GenerateInputData() {
       MS_LOG(ERROR) << "MallocData for inTensor failed";
       return RET_ERROR;
     }
-    MS_ASSERT(tensor->GetData() != nullptr);
     auto tensor_byte_size = tensor->Size();
     auto status = GenerateRandomData(tensor_byte_size, input_data);
     if (status != 0) {
