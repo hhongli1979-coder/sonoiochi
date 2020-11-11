@@ -1018,22 +1018,21 @@ class Conv2D(PrimitiveWithInfer):
         group (int): Splits input into groups. Default: 1.
         data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'. Default: "NCHW".
 
-    Returns:
-        Tensor, the value that applied 2D convolution.
-
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
         - **weight** (Tensor) - Set size of kernel is :math:`(K_1, K_2)`, then the shape is
           :math:`(C_{out}, C_{in}, K_1, K_2)`.
 
     Outputs:
-        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
+        Tensor, the value that applied 2D convolution. The shape is :math:`(N, C_{out}, H_{out}, W_{out})`.
 
     Examples:
         >>> input = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
         >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
         >>> conv2d = P.Conv2D(out_channel=32, kernel_size=3)
-        >>> conv2d(input, weight)
+        >>> output = conv2d(input, weight)
+        >>> print(output.shape)
+        (10, 32, 30, 30)
     """
 
     @prim_attr_register
@@ -1177,7 +1176,8 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
         >>> weight = Tensor(np.ones([1, 32, 3, 3]), mindspore.float32)
         >>> depthwise_conv2d = P.DepthwiseConv2dNative(channel_multiplier = 3, kernel_size = (3, 3))
         >>> output = depthwise_conv2d(input, weight)
-        >>> output.shape == (10, 96, 30, 30)
+        >>> print(output.shape)
+        (10, 96, 30, 30)
     """
 
     @prim_attr_register
@@ -1571,15 +1571,25 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
         data_format (str) - The format of input and output data. It should be 'NHWC' or 'NCHW'，\
             default is 'NCHW'.
 
-    Returns:
-        Tensor, the gradients of convolution.
+    Inputs:
+        - **dout** (Tensor) - the gradients w.r.t the output of the convolution. The shape conforms to the default
+          data_format :math:`(N, C_{out}, H_{out}, W_{out})`.
+        - **weight** (Tensor) - Set size of kernel is :math:`(K_1, K_2)`, then the shape is
+          :math:`(C_{out}, C_{in}, K_1, K_2)`.
+        - **input_size** (Tensor) - A tuple describes the shape of the input which conforms to the format
+          :math:`(N, C_{in}, H_{in}, W_{in})`.
+
+    Outputs:
+        Tensor, the gradients w.r.t the input of convolution. It has the same shape as the input.
 
     Examples:
         >>> dout = Tensor(np.ones([10, 32, 30, 30]), mindspore.float32)
         >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
         >>> x = Tensor(np.ones([10, 32, 32, 32]))
         >>> conv2d_backprop_input = P.Conv2DBackpropInput(out_channel=32, kernel_size=3)
-        >>> conv2d_backprop_input(dout, weight, F.shape(x))
+        >>> output = conv2d_backprop_input(dout, weight, F.shape(x))
+        >>> print(output.shape)
+        (10, 32, 32, 32)
     """
 
     @prim_attr_register
@@ -1960,7 +1970,8 @@ class SmoothL1Loss(PrimitiveWithInfer):
         >>> loss = P.SmoothL1Loss()
         >>> input_data = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> target_data = Tensor(np.array([1, 2, 2]), mindspore.float32)
-        >>> loss(input_data, target_data)
+        >>> output = loss(input_data, target_data)
+        >>> print(output)
         [0, 0, 0.5]
     """
 
@@ -2001,7 +2012,8 @@ class L2Loss(PrimitiveWithInfer):
     Examples
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float16)
         >>> l2_loss = P.L2Loss()
-        >>> l2_loss(input_x)
+        >>> output = l2_loss(input_x)
+        >>> print(output)
         7.0
     """
 
@@ -2037,7 +2049,8 @@ class DataFormatDimMap(PrimitiveWithInfer):
     Examples:
         >>> x = Tensor([0, 1, 2, 3], mindspore.int32)
         >>> dfdm = P.DataFormatDimMap()
-        >>> dfdm(x)
+        >>> output = dfdm(x)
+        >>> print(output)
         [0 3 1 2]
     """
 
@@ -2076,6 +2089,7 @@ class RNNTLoss(PrimitiveWithInfer):
 
     Examples:
         >>> B, T, U, V = 1, 2, 3, 5
+        >>> blank = 0
         >>> acts = np.random.random((B, T, U, V)).astype(np.float32)
         >>> labels = np.array([[1, 2]]).astype(np.int32)
         >>> input_length = np.array([T] * B).astype(np.int32)
@@ -2111,7 +2125,7 @@ class RNNTLoss(PrimitiveWithInfer):
         return (acts_type, acts_type)
 
 
-class SGD(PrimitiveWithInfer):
+class SGD(PrimitiveWithCheck):
     """
     Computes stochastic gradient descent (optionally with momentum).
 
@@ -2158,7 +2172,7 @@ class SGD(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['parameters', 'gradient', 'learning_rate', 'accum', 'momentum', 'stat'],
                                 outputs=['output'])
 
-    def infer_shape(self, parameters_shape, gradient_shape, learning_rate_shape,
+    def check_shape(self, parameters_shape, gradient_shape, learning_rate_shape,
                     accum_shape, momentum_shape, stat_shape):
         validator.check_positive_int(len(parameters_shape), "parameters rank", self.name)
         validator.check_int(len(gradient_shape), 0, Rel.GE, f'gradient rank', self.name)
@@ -2167,15 +2181,13 @@ class SGD(PrimitiveWithInfer):
         validator.check_int(len(momentum_shape), 0, Rel.GE, f'momentum rank', self.name)
         validator.check_int(len(stat_shape), 0, Rel.GE, f'stat rank', self.name)
         validator.check("gradient shape", gradient_shape, "stat shape", stat_shape, Rel.EQ, self.name)
-        return parameters_shape
 
-    def infer_dtype(self, parameters_dtype, gradient_dtype, learning_rate_dtype,
+    def check_dtype(self, parameters_dtype, gradient_dtype, learning_rate_dtype,
                     accum_dtype, momentum_dtype, stat_dtype):
         tuple(map(partial(validator.check_tensor_dtype_valid,
                           valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
                   ("parameters", "gradient", "learning_rate", "accum", "momentum", "stat"),
                   (parameters_dtype, gradient_dtype, learning_rate_dtype, accum_dtype, momentum_dtype, stat_dtype)))
-        return parameters_dtype
 
 
 class ApplyRMSProp(PrimitiveWithInfer):
@@ -2230,7 +2242,8 @@ class ApplyRMSProp(PrimitiveWithInfer):
         >>> decay = 0.0
         >>> momentum = 1e-10
         >>> epsilon = 0.001
-        >>> result = apply_rms(input_x, mean_square, moment, learning_rate, grad, decay, momentum, epsilon)
+        >>> output = apply_rms(input_x, mean_square, moment, learning_rate, grad, decay, momentum, epsilon)
+        >>> print(output)
         (-2.9977674, 0.80999994, 1.9987665)
     """
 
@@ -2328,8 +2341,9 @@ class ApplyCenteredRMSProp(PrimitiveWithInfer):
         >>> decay = 0.0
         >>> momentum = 1e-10
         >>> epsilon = 0.05
-        >>> result = centered_rms_prop(input_x, mean_grad, mean_square, moment, grad,
+        >>> output = centered_rms_prop(input_x, mean_grad, mean_square, moment, grad,
         >>>                            learning_rate, decay, momentum, epsilon)
+        >>> print(output)
         [[[ -6.        -9.024922]
           [-12.049845 -15.074766]
           [-18.09969  -21.124613]]
@@ -2410,6 +2424,7 @@ class LayerNorm(Primitive):
         >>> beta = Tensor(np.ones([3]), mindspore.float32)
         >>> layer_norm = P.LayerNorm()
         >>> output = layer_norm(input_x, gamma, beta)
+        >>> print(output)
         ([[-0.22474492, 1., 2.2247488], [-0.22474492, 1., 2.2247488]],
          [[2.], [2.]], [[0.6666667], [0.6666667]])
     """
@@ -2445,7 +2460,8 @@ class L2Normalize(PrimitiveWithInfer):
     Examples:
         >>> l2_normalize = P.L2Normalize()
         >>> input_x = Tensor(np.random.randint(-256, 256, (2, 3, 4)), mindspore.float32)
-        >>> result = l2_normalize(input_x)
+        >>> output = l2_normalize(input_x)
+        >>> print(output)
         [[[-0.47247353   -0.30934513   -0.4991462   0.8185567 ]
           [-0.08070751   -0.9961299    -0.5741758   0.09262337]
           [-0.9916556    -0.3049123     0.5730487  -0.40579924]
@@ -2489,7 +2505,8 @@ class DropoutGenMask(Primitive):
         >>> dropout_gen_mask = P.DropoutGenMask()
         >>> shape = (2, 4, 5)
         >>> keep_prob = Tensor(0.5, mindspore.float32)
-        >>> mask = dropout_gen_mask(shape, keep_prob)
+        >>> output = dropout_gen_mask(shape, keep_prob)
+        >>> print(output)
         [249, 11, 134, 133, 143, 246, 89, 52, 169, 15, 94, 63, 146, 103, 7, 101]
     """
 
@@ -2593,7 +2610,8 @@ class ResizeBilinear(PrimitiveWithInfer):
     Examples:
         >>> tensor = Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mindspore.float32)
         >>> resize_bilinear = P.ResizeBilinear((5, 5))
-        >>> result = resize_bilinear(tensor)
+        >>> output = resize_bilinear(tensor)
+        >>> print(output)
         [[[[1. 2. 3. 4. 5.]
            [1. 2. 3. 4. 5.]
            [1. 2. 3. 4. 5.]
@@ -2649,7 +2667,8 @@ class OneHot(PrimitiveWithInfer):
         >>> indices = Tensor(np.array([0, 1, 2]), mindspore.int32)
         >>> depth, on_value, off_value = 3, Tensor(1.0, mindspore.float32), Tensor(0.0, mindspore.float32)
         >>> onehot = P.OneHot()
-        >>> result = onehot(indices, depth, on_value, off_value)
+        >>> output = onehot(indices, depth, on_value, off_value)
+        >>> print(output)
         [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
     """
 
@@ -2940,10 +2959,11 @@ class SigmoidCrossEntropyWithLogits(PrimitiveWithInfer):
         Tensor, with the same shape and type as input `logits`.
 
     Examples:
-        >>> logits = Tensor(np.array([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]]).astype(np.float16))
-        >>> labels = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]).astype(np.float16))
+        >>> logits = Tensor(np.array([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]]).astype(np.float32))
+        >>> labels = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]).astype(np.float32))
         >>> sigmoid = P.SigmoidCrossEntropyWithLogits()
-        >>> sigmoid(logits, labels)
+        >>> output = sigmoid(logits, labels)
+        >>> print(output)
         [[0.6113 0.5034 0.263 ]
          [0.5845 0.553 -0.4365]]
     """
@@ -5367,15 +5387,20 @@ class Dropout(PrimitiveWithInfer):
           means dropping out 10% of input units.
 
     Inputs:
-        - **shape** (tuple[int]) - The shape of target mask.
+        - **input** (Tensor) - The input tensor.
 
     Outputs:
-        Tensor, the value of generated mask for input shape.
+        - **output** (Tensor) - with the same shape as the input tensor.
+        - **mask** (Tensor) - with the same shape as the input tensor.
 
     Examples:
         >>> dropout = P.Dropout(keep_prob=0.5)
-        >>> in = Tensor((20, 16, 50, 50))
-        >>> out = dropout(in)
+        >>> x = Tensor((20, 16, 50, 50), mindspore.float32)
+        >>> output, mask = dropout(x)
+        >>> print(output)
+        [ 0.	32.	0.	0.]
+        >>> print(mask)
+        [0.	1.	0.	0.]
     """
 
     @prim_attr_register
@@ -5429,7 +5454,15 @@ class CTCLoss(PrimitiveWithInfer):
         >>> labels_values = Tensor(np.array([2, 2]), mindspore.int32)
         >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
         >>> ctc_loss = P.CTCLoss()
-        >>> output = ctc_loss(inputs, labels_indices, labels_values, sequence_length)
+        >>> loss, gradient = ctc_loss(inputs, labels_indices, labels_values, sequence_length)
+        >>> print(loss)
+        [0.69121575	0.5381993 ]
+        >>> print(gradient)
+        [[[ 0.25831494	0.3623634	-0.62067937]
+          [ 0.25187883	0.2921483	-0.5440271 ]]
+
+         [[ 0.43522435	0.24408469	0.07787037 ]
+          [ 0.29642645	0.4232373 	0.06138104 ]]]
     """
 
     @prim_attr_register
