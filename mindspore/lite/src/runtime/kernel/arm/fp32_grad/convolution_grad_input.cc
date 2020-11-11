@@ -53,7 +53,6 @@ int ConvolutionGradInputCPUKernel::Init() {
   conv_param->output_w_ = dy_tensor->shape()[kNHWC_W];
   ws_size = chunk * conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
 
-  int m = conv_param->output_h_ * conv_param->output_w_;
   int n = conv_param->kernel_w_ * conv_param->kernel_h_ * conv_param->input_channel_ / conv_param->group_;
   int k = conv_param->output_channel_ / conv_param->group_;
 
@@ -94,10 +93,8 @@ int ConvolutionGradInputCPUKernel::Execute(int task_id) {
   float *workspace = reinterpret_cast<float *>(GetWorkspace());
   float *mat_workspace = workspace + ws_size;
   memset(dx_addr, 0, sizeof(float) * batch * in_ch * in_h * in_w);
-  int chunk = 3;
   for (i = 0; i < batch; ++i) {
     for (j = 0; j < groups; ++j) {
-      ptrdiff_t total_offset = 0;
       for (int ci = 0; ci < m; ci += chunk) {
         int real_chunk = MSMIN(m - ci, chunk);
         float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
@@ -105,7 +102,7 @@ int ConvolutionGradInputCPUKernel::Execute(int task_id) {
         float *mat_c = workspace;
         gemm_matmul(0, 0, real_chunk, n, k, 1, mat_a, out_ch, mat_b, n, 0, mat_c, n, mat_workspace);
         rolling_col2im_hwc(mat_c, dx_addr + (i * groups) * (in_ch / groups) * in_h * in_w + j * (in_ch / groups),
-                           conv_param, real_chunk, ci);
+          conv_param, real_chunk, ci);
       }
     }
   }

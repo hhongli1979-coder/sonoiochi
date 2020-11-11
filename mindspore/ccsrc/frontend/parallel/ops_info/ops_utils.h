@@ -104,6 +104,9 @@ constexpr char GROUP[] = "group";
 constexpr char FUSION[] = "fusion";
 constexpr char AXIS[] = "axis";
 constexpr char AXES[] = "axes";
+constexpr char START[] = "start";
+constexpr char LIMIT[] = "limit";
+constexpr char DELTA[] = "delta";
 constexpr char OUTPUT_NUM[] = "output_num";
 constexpr char SPLIT_COUNT[] = "split_count";
 constexpr char SPLIT_DIM[] = "split_dim";
@@ -146,6 +149,7 @@ constexpr char FIELD_SIZE[] = "field_size";
 constexpr char OPTIMIZER_SUB_STRING[] = "optimizer";
 constexpr char DEVICE[] = "Device";
 constexpr char PARALLEL_OPTIMIZER_ALLGATHER[] = "parallel_optimizer_allgather";
+constexpr char CELLLIST_KEYWORD_PATTERN[] = "-CellList/(\\d+)-";
 
 // Operator
 constexpr char VIRTUAL_DIV[] = "_VirtualDiv";
@@ -193,6 +197,7 @@ constexpr char SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS[] = "SparseSoftmaxCrossE
 constexpr char RELU[] = "ReLU";
 constexpr char REPEAT_ELEMENTS[] = "RepeatElements";
 constexpr char TENSOR_DOT[] = "TensorDot";
+constexpr char RANGE[] = "Range";
 constexpr char ONEHOT[] = "OneHot";
 constexpr char DROPOUT_DO_MASK[] = "DropoutDoMask";
 constexpr char DROPOUT_GEN_MASK[] = "DropoutGenMask";

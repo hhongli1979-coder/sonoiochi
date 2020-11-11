@@ -14,7 +14,6 @@
 # ============================================================================
 """ test ops """
 import functools
-import pytest
 
 import numpy as np
 
@@ -771,8 +770,6 @@ class StridedSliceNet(nn.Cell):
         return out_0, out_1, out_2, out_3
 
 
-# Constructing a tensor with 0 in shape is not support, excluding empty tensor.
-@pytest.mark.skip(reason='0 in shape is not support')
 def test_strided_slice_const():
     class StridedSLiceConstNet(nn.Cell):
         """StridedSLiceConstNet net definition"""
@@ -1446,7 +1443,7 @@ test_case_math_ops = [
         'desc_inputs': [[3, 4, 5], [2, 3, 4, 5]],
         'desc_bprop': [[2, 3, 4, 5]]}),
     ('IFMR', {
-        'block': P.IFMR(min_percentile=0.2, max_percentile=0.9, search_range=(1.0, 2.0),
+        'block': Q.IFMR(min_percentile=0.2, max_percentile=0.9, search_range=(1.0, 2.0),
                         search_step=1.0, with_offset=False),
         'desc_inputs': [[3, 4, 5], Tensor([0.1], mstype.float32), Tensor([0.9], mstype.float32),
                         Tensor(np.random.rand(4).astype(np.int32))],
@@ -1648,6 +1645,11 @@ test_case_nn_ops = [
         'desc_bprop': [[4, 1, 3]]}),
     ('UnsortedSegmentMin', {
         'block': P.UnsortedSegmentMin(),
+        'desc_const': [4],
+        'desc_inputs': [[3, 2, 1, 3], Tensor(np.array([1, 2, 3]).astype(np.int32))],
+        'desc_bprop': [[4, 2, 1, 3]]}),
+    ('UnsortedSegmentMax', {
+        'block': P.UnsortedSegmentMax(),
         'desc_const': [4],
         'desc_inputs': [[3, 2, 1, 3], Tensor(np.array([1, 2, 3]).astype(np.int32))],
         'desc_bprop': [[4, 2, 1, 3]]}),

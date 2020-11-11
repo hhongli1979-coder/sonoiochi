@@ -168,7 +168,6 @@ int NetTrain::ReadCalibData() {
       string_line2 >> tmp_data;
       tensor_data.push_back(tmp_data);
     }
-
     auto *check_tensor = new CheckTensor(dims, tensor_data);
     this->data_.insert(std::make_pair(tensor_name, check_tensor));
   }
@@ -182,6 +181,7 @@ int NetTrain::CompareOutput() {
   float total_bias = 0;
   int total_size = 0;
   bool has_error = false;
+
   for (const auto &calib_tensor : data_) {
     std::string node_or_tensor_name = calib_tensor.first;
     auto tensors = session_->GetOutputsByNodeName(node_or_tensor_name);
@@ -198,7 +198,8 @@ int NetTrain::CompareOutput() {
       tensor = tensors.front();
     }
     MS_ASSERT(tensor->MutableData() != nullptr);
-    float bias = CompareData<float>(node_or_tensor_name, tensor->shape(), static_cast<float *>(tensor->MutableData()));
+    auto outputs = tensor->MutableData();
+    float bias = CompareData<float>(node_or_tensor_name, tensor->shape(), reinterpret_cast<float *>(outputs));
 
     if (bias >= 0) {
       total_bias += bias;
@@ -236,19 +237,6 @@ int NetTrain::CompareOutput() {
 }
 
 int NetTrain::MarkPerformance() {
-  if (flags_->warm_up_loop_count_ > 0) {
-    MS_LOG(INFO) << "Running warm up loops...";
-    std::cout << "Running warm up loops..." << std::endl;
-    for (int i = 0; i < flags_->warm_up_loop_count_; i++) {
-      auto status = session_->RunGraph();
-      if (status != 0) {
-        MS_LOG(ERROR) << "Inference error " << status;
-        std::cerr << "Inference error " << status << std::endl;
-        return status;
-      }
-    }
-  }
-
   MS_LOG(INFO) << "Running train loops...";
   std::cout << "Running train loops..." << std::endl;
   uint64_t time_min = 1000000;
@@ -333,6 +321,96 @@ int NetTrain::MarkAccuracy() {
     MS_LOG(ERROR) << "Compare output error " << status;
     std::cerr << "Compare output error " << status << std::endl;
     return status;
+  }
+  return RET_OK;
+}
+
+int NetTrain::RunExportedNet() {
+  auto start_prepare_time = GetTimeUs();
+  // Load graph
+  std::string model_name = flags_->export_file_.substr(flags_->export_file_.find_last_of(DELIM_SLASH) + 1);
+
+  MS_LOG(INFO) << "start reading exported model file";
+  std::cout << "start reading exported model file" << std::endl;
+  size_t size = 0;
+  char *graph_buf = ReadFile(flags_->export_file_.c_str(), &size);
+  if (graph_buf == nullptr) {
+    MS_LOG(ERROR) << "Read exported model file failed while running " << model_name.c_str();
+    std::cerr << "Read exported model file failed while running " << model_name.c_str() << std::endl;
+    return RET_ERROR;
+  }
+  auto model = lite::TrainModel::Import(graph_buf, size);
+  delete[](graph_buf);
+  if (model == nullptr) {
+    MS_LOG(ERROR) << "Import exported model file failed while running " << model_name.c_str();
+    std::cerr << "Import exported model file failed while running " << model_name.c_str() << std::endl;
+    return RET_ERROR;
+  }
+  auto context = std::make_shared<Context>();
+  if (context == nullptr) {
+    MS_LOG(ERROR) << "New context failed while running " << model_name.c_str();
+    std::cerr << "New context failed while running " << model_name.c_str() << std::endl;
+    return RET_ERROR;
+  }
+
+  if (flags_->cpu_bind_mode_ == 2) {
+    context->device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = MID_CPU;
+  } else if (flags_->cpu_bind_mode_ == 1) {
+    context->device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = HIGHER_CPU;
+  } else {
+    context->device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = NO_BIND;
+  }
+
+  context->thread_num_ = flags_->num_threads_;
+  // context->enable_float16_ = flags_->enable_fp16_;
+  session_ = session::TrainSession::CreateSession(context.get());
+  if (session_ == nullptr) {
+    MS_LOG(ERROR) << "CreateSession failed while running ", model_name.c_str();
+    std::cout << "CreateSession failed while running ", model_name.c_str();
+    return RET_ERROR;
+  }
+  auto ret = session_->CompileTrainGraph(model);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "CompileGraph failed while running ", model_name.c_str();
+    std::cout << "CompileGraph failed while running ", model_name.c_str();
+    return ret;
+  }
+
+  ms_inputs_ = session_->GetInputs();
+  auto end_prepare_time = GetTimeUs();
+  MS_LOG(INFO) << "Exported model PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms";
+  std::cout << "Exported model PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms" << std::endl;
+
+  // Load input
+  MS_LOG(INFO) << "start generate input data";
+  auto status = LoadInput();
+  if (status != 0) {
+    MS_LOG(ERROR) << "Generate input data error";
+    return status;
+  }
+
+  status = session_->RunGraph();
+  if (status != 0) {
+    MS_LOG(ERROR) << "Inference error " << status;
+    std::cerr << "Inference error " << status << std::endl;
+    return status;
+  }
+
+  if (!flags_->data_file_.empty()) {
+    MS_LOG(INFO) << "Check accuracy for exported model";
+    std::cout << "Check accuracy for exported model " << std::endl;
+    status = MarkAccuracy();
+    for (auto &data : data_) {
+      data.second->shape.clear();
+      data.second->data.clear();
+      delete data.second;
+    }
+    data_.clear();
+    if (status != 0) {
+      MS_LOG(ERROR) << "Run MarkAccuracy on exported model error: " << status;
+      std::cout << "Run MarkAccuracy on exported model error: " << status << std::endl;
+      return status;
+    }
   }
   return RET_OK;
 }
@@ -432,6 +510,13 @@ int NetTrain::RunNetTrain() {
       return RET_ERROR;
     }
     SaveFile(flags_->export_file_, buf, size);
+
+    status = RunExportedNet();
+    if (status != 0) {
+      MS_LOG(ERROR) << "Run Exported model error: " << status;
+      std::cout << "Run Exported model error: " << status << std::endl;
+      return status;
+    }
   }
   return RET_OK;
 }
@@ -528,10 +613,11 @@ int NetTrain::Init() {
   MS_LOG(INFO) << "WarmUpLoopCount = " << this->flags_->warm_up_loop_count_;
   MS_LOG(INFO) << "NumThreads = " << this->flags_->num_threads_;
   MS_LOG(INFO) << "expectedDataFile = " << this->flags_->data_file_;
+  MS_LOG(INFO) << "exportDataFile = " << this->flags_->export_file_;
 
   if (this->flags_->epochs_ < 0) {
-    MS_LOG(ERROR) << "epochs:" << this->flags_->epochs_ << " must be greater/eq than 0";
-    std::cerr << "epochs:" << this->flags_->epochs_ << " must be greater/eq than 0" << std::endl;
+    MS_LOG(ERROR) << "epochs:" << this->flags_->epochs_ << " must be equal/greater than 0";
+    std::cerr << "epochs:" << this->flags_->epochs_ << " must be equal/greater than 0" << std::endl;
     return RET_ERROR;
   }
 
@@ -544,8 +630,14 @@ int NetTrain::Init() {
   this->flags_->in_data_type_ = this->flags_->in_data_type_in_ == "img" ? kImage : kBinary;
 
   if (flags_->in_data_file_.empty() && !flags_->data_file_.empty()) {
-    MS_LOG(ERROR) << "expectedDataFile not supported in the case that inDataFile is not provided";
-    std::cerr << "expectedDataFile is not supported in the case that inDataFile is not provided" << std::endl;
+    MS_LOG(ERROR) << "expectedDataFile not supported in case that inDataFile is not provided";
+    std::cerr << "expectedDataFile is not supported in case that inDataFile is not provided" << std::endl;
+    return RET_ERROR;
+  }
+
+  if (flags_->in_data_file_.empty() && !flags_->export_file_.empty()) {
+    MS_LOG(ERROR) << "exportDataFile not supported in case that inDataFile is not provided";
+    std::cerr << "exportDataFile is not supported in case that inDataFile is not provided" << std::endl;
     return RET_ERROR;
   }
 

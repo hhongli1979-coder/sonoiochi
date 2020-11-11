@@ -36,21 +36,17 @@ void rolling_im2col_hwc(const float *in_data, float *data_col, const ConvParamet
   const int in_height = conv_param->input_h_;
   const int in_width = conv_param->input_w_;
 
-  const int output_h = conv_param->output_h_;
   const int output_w = conv_param->output_w_;
 
   const int channels = conv_param->input_channel_ / conv_param->group_;
   const int tot_channels = conv_param->input_channel_;
 
-  int kernel_row, kernel_col, output_rows, output_col;
-
-  int row_stride_offset = 0;
+  int kernel_row, kernel_col;
 
   for (int i = 0; i < rows; i++) {
     int block_start = start + i;
     int input_h = block_start / output_w * stride_h;
     int input_w = block_start % output_w * stride_w;
-    int col_stride_offset = 0;
     for (kernel_row = 0; kernel_row < kernel_h; kernel_row++) {
       int input_row = -pad_up + kernel_row * dilation_h + input_h;
       for (kernel_col = 0; kernel_col < kernel_w; kernel_col++) {
@@ -71,7 +67,7 @@ void rolling_im2col_hwc(const float *in_data, float *data_col, const ConvParamet
 
 void RollingIm2ColPackUnitFp32(const float *input_data, const ConvParameter *conv_param, float *packed_input,
                                int real_cal_num, int block_index) {
-  rolling_im2col_hwc(input_data, packed_input, conv_param, real_cal_num, block_index);
+    rolling_im2col_hwc(input_data, packed_input, conv_param, real_cal_num, block_index);
 }
 
 // output matrix is (kernel_h*kernel_w*channels)X(output_h*output_w)
@@ -171,7 +167,6 @@ void rolling_im2row_hwc(const float *in_data, float *data_row, const ConvParamet
   const int in_height = conv_param->output_h_;
   const int in_width = conv_param->output_w_;
 
-  const int output_h = conv_param->input_h_;
   const int output_w = conv_param->input_w_;
 
   const int tot_channels = conv_param->output_channel_;
@@ -270,7 +265,6 @@ void rolling_col2im_hwc(const float *data_col, float *data_im, const ConvParamet
   const int in_height = conv_param->input_h_;
   const int in_width = conv_param->input_w_;
 
-  const int output_h = conv_param->output_h_;
   const int output_w = conv_param->output_w_;
   const int channels = conv_param->input_channel_ / conv_param->group_;
   const int tot_channels = conv_param->input_channel_;

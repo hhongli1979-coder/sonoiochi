@@ -1,5 +1,30 @@
 #!/bin/bash
 
+# Run Export on x86 platform and create output test files:
+function Run_Export(){
+    cd $models_path || exit 1
+    if [[ -z "${CLOUD_MODEL_ZOO}" ]]; then
+        echo "CLOUD_MODEL_ZOO is not defined - exiting export models"
+        exit 1
+    fi    
+    # Export mindspore train models:
+    while read line; do
+        model_name=${line}
+        if [[ $model_name == \#* ]]; then
+          continue
+        fi
+        echo ${model_name}'_train_export.py' >> "${export_log_file}"
+        echo 'exporting' ${model_name}
+        echo 'docker run --user $(id -u):$(id -g) -w $PWD --runtime=nvidia -v /home/$USER:/home/$USER -v /opt/share:/opt/share --privileged=true mindspore_dev:5 python '${models_path}'/'${model_name}'_train_export.py' >>  "${export_log_file}"
+        docker run --user $(id -u):$(id -g) --env CLOUD_MODEL_ZOO=${CLOUD_MODEL_ZOO}  -w $PWD --runtime=nvidia -v /home/$USER:/home/$USER -v /opt/share:/opt/share --privileged=true mindspore_dev:5 python ${models_path}'/'${model_name}_train_export.py
+        if [ $? = 0 ]; then
+            export_result='export mindspore '${model_name}'_train_export pass';echo ${export_result} >> ${export_result_file}
+        else
+            export_result='export mindspore '${model_name}'_train_export failed';echo ${export_result} >> ${export_result_file};return 1
+        fi
+    done < ${models_mindspore_train_config}
+}
+
 # Run converter on x86 platform:
 function Run_Converter() {
     # Unzip x86 runtime and convertor
@@ -9,7 +34,7 @@ function Run_Converter() {
     tar -zxf mindspore-lite-${version}-converter-ubuntu-train.tar.gz || exit 1
     cd ${x86_path}/mindspore-lite-${version}-converter-ubuntu-train || exit 1
     cp converter/converter_lite ./ || exit 1
-    export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./lib/:./third_party/protobuf/lib:./third_party/flatbuffers/lib:./third_party/glog/lib
+    
 
     # Convert the models
     cd ${x86_path}/mindspore-lite-${version}-converter-ubuntu-train || exit 1
@@ -24,12 +49,15 @@ function Run_Converter() {
           continue
         fi
         echo ${model_name}'_train' >> "${run_converter_log_file}"
-        echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_name}'_train.pb --outputFile='${ms_models_path}'/'${model_name}'_train  --trainModel=true' >> "${run_converter_log_file}"
-        ./converter_lite  --fmk=MINDIR --modelFile=${models_path}/${model_name}_train.pb --outputFile=${ms_models_path}/${model_name}'_train' --trainModel=true
+        echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_name}'_train.mindir --outputFile='${ms_models_path}'/'${model_name}'_train  --trainModel=true' >> "${run_converter_log_file}"
+        LD_LIBRARY_PATH=./lib/:./third_party/protobuf/lib:./third_party/flatbuffers/lib:./third_party/glog/lib \
+         ./converter_lite  --fmk=MINDIR --modelFile=${models_path}/${model_name}_train.mindir \
+         --outputFile=${ms_models_path}/${model_name}'_train' \
+         --trainModel=true
         if [ $? = 0 ]; then
             converter_result='converter mindspore '${model_name}'_train pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter mindspore '${model_name}'_train failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter mindspore '${model_name}'_train failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_mindspore_train_config}
 }
@@ -42,15 +70,22 @@ function Run_x86() {
         if [[ $model_name == \#* ]]; then
           continue
         fi
+        
         echo ${model_name}'_train' >> "${run_x86_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-runtime-x86-'${process_unit_x86}-train >> "${run_x86_log_file}"
         cd ${x86_path}/mindspore-lite-${version}-runtime-x86-${process_unit_x86}-train || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./net_train/net_train --modelFile='${ms_models_path}'/'${model_name}'_train.ms --inDataFile='${input_path}'/'${model_name}'_input1.bin,'${train_io_path}'/'${model_name}'_input2.bin' >> "${run_x86_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./net_train/net_train --modelFile=${ms_models_path}/${model_name}_train.ms --inDataFile=${train_io_path}/${model_name}_input1.bin,${train_io_path}/${model_name}_input2.bin >> "${run_x86_log_file}"
+        echo 'LD_LIBRARY_PATH='${LD_LIBRARY_PATH}':./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./net_train/net_train --modelFile='${ms_models_path}'/'${model_name}'_train.ms --inDataFile='${input_path}'/'${model_name}'_input1.bin,'${train_io_path}'/'${model_name}'_input2.bin --expectedDataFile='${train_io_path}'/'${model_name}'_outputs.bin --exportFile='${ms_models_path}'/'${model_name}'_train_exported.ms' >> "${run_x86_log_file}"
+        echo '-------------------------------------------------------------------------------' >> "${run_x86_log_file}"
+        LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib \
+        ./net_train/net_train \
+        --modelFile=${ms_models_path}/${model_name}_train.ms \
+        --inDataFile=${train_io_path}/${model_name}_input1.bin,${train_io_path}/${model_name}_input2.bin \
+        --expectedDataFile=${train_io_path}/${model_name}_outputs.bin \
+        --exportFile=${ms_models_path}/${model_name}_train_exported.ms >> "${run_x86_log_file}"
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}'_train pass'; echo ${run_result} >> ${run_net_train_result_file}
         else
-            run_result='x86: '${model_name}'_train failed'; echo ${run_result} >> ${run_net_train_result_file}; return 1
+            run_result='x86: '${model_name}'_train failed'; echo ${run_result} >> ${run_net_train_result_file}
         fi
     done < ${models_mindspore_train_config}
 }
@@ -59,56 +94,48 @@ function Run_x86() {
 function Run_arm64() {
     # Unzip arm64
     cd ${arm64_path} || exit 1
-    tar -zxf mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}.tar.gz || exit 1
+    tar -zxf mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train.tar.gz || exit 1
 
     # If build with minddata, copy the minddata related libs
     cd ${net_train_test_path} || exit 1
-    if [ -f ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}/lib/libminddata-lite.so ]; then
-        cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}/third_party/libjpeg-turbo/lib/libjpeg.so ${net_train_test_path}/libjpeg.so || exit 1
-        cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}/third_party/libjpeg-turbo/lib/libturbojpeg.so ${net_train_test_path}/libturbojpeg.so || exit 1
-        cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}/third_party/opencv/lib/libopencv_core.so ${net_train_test_path}/libopencv_core.so || exit 1
-        cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}/third_party/opencv/lib/libopencv_imgcodecs.so ${net_train_test_path}/libopencv_imgcodecs.so || exit 1
-        cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}/third_party/opencv/lib/libopencv_imgproc.so ${net_train_test_path}/libopencv_imgproc.so || exit 1
-        cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}/lib/libminddata-lite.so ${net_train_test_path}/libminddata-lite.so || exit 1
+    if [ -f ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/lib/libminddata-lite.so ]; then
+        cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/third_party/libjpeg-turbo/lib/libjpeg.so ${net_train_test_path}/libjpeg.so || exit 1
+        cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/third_party/libjpeg-turbo/lib/libturbojpeg.so ${net_train_test_path}/libturbojpeg.so || exit 1
+        cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/third_party/opencv/lib/libopencv_core.so ${net_train_test_path}/libopencv_core.so || exit 1
+        cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/third_party/opencv/lib/libopencv_imgcodecs.so ${net_train_test_path}/libopencv_imgcodecs.so || exit 1
+        cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/third_party/opencv/lib/libopencv_imgproc.so ${net_train_test_path}/libopencv_imgproc.so || exit 1
+        cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/lib/libminddata-lite.so ${net_train_test_path}/libminddata-lite.so || exit 1
     fi
 
-    cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}/lib/libmindspore-lite.so ${net_train_test_path}/libmindspore-lite.so || exit 1
-    cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}/lib/libmindspore-lite-fp16.so ${net_train_test_path}/libmindspore-lite-fp16.so || exit 1
-    cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}/lib/libmindspore-lite-optimize.so ${net_train_test_path}/libmindspore-lite-optimize.so || exit 1
-    cp -a ${arm64_path}/mindspore-lite-${version}-runtime-arm64-${process_unit_arm64}/net_train/net_train ${net_train_test_path}/net_train || exit 1
+    cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/lib/libmindspore-lite.so ${net_train_test_path}/libmindspore-lite.so || exit 1
+    cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/lib/libmindspore-lite-fp16.so ${net_train_test_path}/libmindspore-lite-fp16.so || exit 1
+    cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/lib/libmindspore-lite-optimize.so ${net_train_test_path}/libmindspore-lite-optimize.so || exit 1
+    cp -a ${arm64_path}/mindspore-lite-${version_arm}-runtime-arm64-${process_unit_arm64}-train/net_train/net_train ${net_train_test_path}/net_train || exit 1
 
     # adb push all needed files to the phone
-    adb -s ${device_id} push ${net_train_test_path} /data/local/tmp/ > adb_push_log.txt
+    cd ${platform_tools_path}
+    ./adb -s ${device_id} push ${net_train_test_path} /data/local/tmp/ > ${adb_push_log_file}
 
     # run adb ,run session ,check the result:
-    echo 'cd  /data/local/tmp/net_train_test' > adb_cmd.txt
-    echo 'cp  /data/local/tmp/libc++_shared.so ./' >> adb_cmd.txt
-    echo 'chmod 777 net_train' >> adb_cmd.txt
+    echo 'cd  /data/local/tmp/net_train_test' > ${adb_cmd_file}
+    echo 'chmod 777 net_train' >> ${adb_cmd_file}
 
-    adb -s ${device_id} shell < adb_cmd.txt
-
+    ./adb -s ${device_id} shell < ${adb_cmd_file}
+    
     # Run mindir converted train models:
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
           continue
         fi
-        echo ${model_name}'_train' >> "${run_arm64_log_file}"
-        echo 'cd /data/local/tmp/net_train_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin' >> "${run_arm64_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin' >> adb_run_cmd.txt
-        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_log_file}"
-        if [ $? = 0 ]; then
-            run_result='arm64: '${model_name}'_train pass'; echo ${run_result} >> ${run_net_train_result_file}
-        else
-            run_result='arm64: '${model_name}'_train failed'; echo ${run_result} >> ${run_net_train_result_file}; return 1
-        fi
+
         # run net_train test without clib data
-        echo ${model_name} >> "${run_arm64_log_file}"
-        echo 'cd /data/local/tmp/net_train_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --warmUpLoopCount=1 --loopCount=2' >> "{run_arm64_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --warmUpLoopCount=1 --loopCount=2' >> adb_run_cmd.txt
-        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_log_file}"
+        echo ${model_name}'_train' >> "${run_arm64_log_file}"
+        ./adb -s ${device_id} push ${train_io_path}/${model_name}_input*.bin ${train_io_path}/${model_name}_outputs.bin  /data/local/tmp/net_train_test >> ${adb_push_log_file}
+        echo 'cd /data/local/tmp/net_train_test' > ${adb_cmd_run_file}
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${run_arm64_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${adb_cmd_run_file}"
+        ./adb -s ${device_id} shell < ${adb_cmd_run_file} >> ${run_arm64_log_file}
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}'_train pass'; echo ${run_result} >> ${run_net_train_result_file}
         else
@@ -166,8 +193,8 @@ function Run_arm32() {
         # run net_train test without clib data
         echo ${model_name} >> "${run_arm32_log_file}"
         echo 'cd  /data/local/tmp/net_train_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2' >> "${run_arm32_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2' >> adb_run_cmd.txt
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'.ms' >> "${run_arm32_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'.ms' >> adb_run_cmd.txt
         adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm32_log_file}"
         if [ $? = 0 ]; then
             run_result='arm32: '${model_name}' pass'; echo ${run_result} >> ${run_net_train_result_file}
@@ -190,13 +217,23 @@ function MS_PRINT_TESTCASE_END_MSG() {
     echo -e "-----------------------------------------------------------------------------------------------------------------------------------"
 }
 
+function Print_Result() {
+    MS_PRINT_TESTCASE_END_MSG
+    while read line; do
+        arr=("${line}")
+        printf "%-15s %-20s %-90s %-7s\n" ${arr[0]} ${arr[1]} ${arr[2]} ${arr[3]}
+    done < $1
+    MS_PRINT_TESTCASE_END_MSG
+}
+
 basepath=$(pwd)
 echo ${basepath}
 #set -e
+platform_tools_path=/opt/tools/platform-tools/  # default path, can be changed using -t flag 
 
-# Example:sh run_net_train.sh -r /home/temp_test -m /home/temp_test/models -i /home/temp_test/train_io -d "8KE5T19620002408"
-# Example:sh run_net_train.sh -r /home/emir/Work/TestingEnv/release -m /home/emir/Work/TestingEnv/train_models -i /home/emir/Work/TestingEnv/train_io -d "8KE5T19620002408"
-while getopts "r:m:d:i:" opt; do
+# Example:run_net_train.sh -r /home/emir/Work/TestingEnv/release -m /home/emir/Work/TestingEnv/train_models -i /home/emir/Work/TestingEnv/train_io -d "8KE5T19620002408"
+# For running on arm64, use -t to set platform tools path (for using adb commands)
+while getopts "r:m:d:i:e:t:" opt; do
     case ${opt} in
         r)
 	    release_path=${OPTARG}
@@ -214,6 +251,14 @@ while getopts "r:m:d:i:" opt; do
 	    device_id=${OPTARG}
             echo "device_id is ${OPTARG}"
             ;;
+        e)
+	    enable_export=${OPTARG}
+            echo "enable_export = ${OPTARG}"
+            ;;    
+        t)
+	    platform_tools_path=${OPTARG}
+            echo "platform_tools_path = ${OPTARG}"
+            ;;        
         ?)
             echo "unknown para"
             exit 1;;
@@ -221,9 +266,10 @@ while getopts "r:m:d:i:" opt; do
 done
 
 arm64_path=${release_path}/android_aarch64
-file_name=$(ls ${arm64_path}/*runtime-arm64*train.tar.gz)
+file=$(ls ${arm64_path}/*runtime-arm64*train.tar.gz)
+file_name="${file##*/}"
 IFS="-" read -r -a file_name_array <<< "$file_name"
-version=${file_name_array[2]}
+version_arm=${file_name_array[2]}
 process_unit_arm64=${file_name_array[5]}
 
 #arm32_path=${release_path}/android_aarch32
@@ -233,8 +279,10 @@ process_unit_arm64=${file_name_array[5]}
 #process_unit_arm32=${suffix[0]}
 
 x86_path=${release_path}/ubuntu_x86
-file_name=$(ls ${x86_path}/*runtime-x86*train.tar.gz)
+file=$(ls ${x86_path}/*runtime-x86*train.tar.gz)
+file_name="${file##*/}"
 IFS="-" read -r -a file_name_array <<< "$file_name"
+version=${file_name_array[2]}
 process_unit_x86=${file_name_array[5]}
 
 # Set models config filepath
@@ -243,54 +291,69 @@ models_arm32_config=${basepath}/models_arm32.cfg
 
 ms_models_path=${basepath}/ms_models
 
-# Write converter result to temp file
-run_converter_log_file=${basepath}/run_converter_log.txt
-echo ' ' > ${run_converter_log_file}
+logs_path=${basepath}/logs
+rm -rf ${logs_path}
+mkdir -p ${logs_path}
 
-run_converter_result_file=${basepath}/run_converter_result.txt
-echo ' ' > ${run_converter_result_file}
+# Export model if enabled
+if [[ $enable_export == 1 ]]; then
+    echo "Start Exporting models ..."
+    # Write export result to temp file
+    export_log_file=${logs_path}/export_log.txt
+    echo ' ' > ${export_log_file}
 
-# Run converter
-echo "start run converter ..."
-Run_Converter
-Run_converter_PID=$!
-sleep 1
+    export_result_file=${logs_path}/export_result.txt
+    echo ' ' > ${export_result_file}
+    # Run export
+    Run_Export
+    Print_Result ${export_result_file}
 
-wait ${Run_converter_PID}
-Run_converter_status=$?
+fi    
 
-function Print_Converter_Result() {
-    MS_PRINT_TESTCASE_END_MSG
-    while read line; do
-        arr=("${line}")
-        printf "%-15s %-20s %-90s %-7s\n" ${arr[0]} ${arr[1]} ${arr[2]} ${arr[3]}
-    done < ${run_converter_result_file}
-    MS_PRINT_TESTCASE_END_MSG
-}
+if true; then
+    # Write converter result to temp file
+    run_converter_log_file=${logs_path}/run_converter_log.txt
+    echo ' ' > ${run_converter_log_file}
 
-# Check converter result and return value
-if [[ ${Run_converter_status} = 0 ]];then
-    echo "Run converter success"
-    Print_Converter_Result
-else
-    echo "Run converter failed"
-    cat ${run_converter_log_file}
-    Print_Converter_Result
-    exit 1
+    run_converter_result_file=${logs_path}/run_converter_result.txt
+    echo ' ' > ${run_converter_result_file}
+
+    # Run converter
+    echo "start run converter ..."
+    Run_Converter
+    Run_converter_PID=$!
+    sleep 1
+
+    wait ${Run_converter_PID}
+    Run_converter_status=$?
+
+    # Check converter result and return value
+    if [[ ${Run_converter_status} = 0 ]];then
+        echo "Run converter success"
+        Print_Result ${run_converter_result_file}
+    else
+        echo "Run converter failed"
+        cat ${run_converter_log_file}
+        Print_Result ${run_converter_result_file}
+        exit 1
+    fi
 fi
 
 
 # Write net_train result to temp file
-run_net_train_result_file=${basepath}/run_net_train_result.txt
+run_net_train_result_file=${logs_path}/run_net_train_result.txt
 echo ' ' > ${run_net_train_result_file}
 
-run_x86_log_file=${basepath}/run_x86_log.txt
+run_x86_log_file=${logs_path}/run_x86_log.txt
 echo 'run x86 logs: ' > ${run_x86_log_file}
 
-run_arm64_log_file=${basepath}/run_arm64_log.txt
+run_arm64_log_file=${logs_path}/run_arm64_log.txt
 echo 'run arm64 logs: ' > ${run_arm64_log_file}
+adb_push_log_file=${logs_path}/adb_push_log.txt
+adb_cmd_file=${logs_path}/adb_cmd.txt
+adb_cmd_run_file=${logs_path}/adb_cmd_run.txt
 
-#run_arm32_log_file=${basepath}/run_arm32_log.txt
+#run_arm32_log_file=${logs_path}/run_arm32_log.txt
 #echo 'run arm32 logs: ' > ${run_arm32_log_file}
 
 # Copy the MindSpore models:
@@ -306,23 +369,24 @@ Run_x86 &
 Run_x86_PID=$!
 sleep 1
 
-wait ${Run_x86_PID}
+# wait ${Run_x86_PID}
 cat ${run_net_train_result_file}
-exit 0
-Run on arm64
-echo "start Run arm64 ..."
-Run_arm64
-Run_arm64_status=$?
-sleep 1
-
-# Run on arm32
-echo "start Run arm32 ..."
-Run_arm32
-Run_arm32_status=$?
-sleep 1
-
+# exit 0
 wait ${Run_x86_PID}
 Run_x86_status=$?
+
+# Run on arm64
+# echo "start Run arm64 ..."
+# Run_arm64 
+# Run_arm64_status=$?
+# sleep 3
+
+# Run on arm32
+# echo "start Run arm32 ..."
+# Run_arm32
+# Run_arm32_status=$?
+# sleep 1
+
 
 function Print_Benchmark_Result() {
     MS_PRINT_TESTCASE_START_MSG
@@ -337,24 +401,24 @@ function Print_Benchmark_Result() {
 if [[ ${Run_x86_status} != 0 ]];then
     echo "Run_x86 failed"
     cat ${run_x86_log_file}
-    Print_Benchmark_Result
-    exit 1
+    # Print_Benchmark_Result
+    # exit 1
 fi
 
-if [[ ${Run_arm64_status} != 0 ]];then
-    echo "Run_arm64 failed"
-    cat ${run_arm64_log_file}
-    Print_Benchmark_Result
-    exit 1
-fi
+# if [[ ${Run_arm64_status} != 0 ]];then
+#     echo "Run_arm64 failed"
+#     cat ${run_arm64_log_file}
+#     # Print_Benchmark_Result
+#     # exit 1
+# fi
 
-if [[ ${Run_arm32_status} != 0 ]];then
-    echo "Run_arm32 failed"
-    cat ${run_arm32_log_file}
-    Print_Benchmark_Result
-    exit 1
-fi
+# if [[ ${Run_arm32_status} != 0 ]];then
+#     echo "Run_arm32 failed"
+#     cat ${run_arm32_log_file}
+#     Print_Benchmark_Result
+#     exit 1
+# fi
 
-echo "Run_x86 and Run_arm64 and Run_arm32 is ended"
+echo "Run_x86 and Run_arm64 has ended"
 Print_Benchmark_Result
 exit 0
