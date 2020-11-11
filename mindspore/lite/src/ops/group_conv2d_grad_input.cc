@@ -163,7 +163,6 @@ int GroupConv2DGradInput::InferShape(std::vector<Tensor *> inputs, std::vector<T
   auto *in0 = inputs.at(0);
 
   MS_ASSERT(in0 != nullptr);
- 
 
   auto *out = outputs.at(0);
   MS_ASSERT(out != nullptr);

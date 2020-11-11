@@ -102,7 +102,7 @@ int ConvolutionGradInputCPUKernel::Execute(int task_id) {
         float *mat_c = workspace;
         gemm_matmul(0, 0, real_chunk, n, k, 1, mat_a, out_ch, mat_b, n, 0, mat_c, n, mat_workspace);
         rolling_col2im_hwc(mat_c, dx_addr + (i * groups) * (in_ch / groups) * in_h * in_w + j * (in_ch / groups),
-          conv_param, real_chunk, ci);
+                           conv_param, real_chunk, ci);
       }
     }
   }

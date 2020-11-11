@@ -58,7 +58,7 @@ void printTensor(onnx::TensorProto const &tensor) {
     //     val.b[j] =tmp[j + sizeof(float)*i];
     //   }
     //   std::cout << val.x  << " ";
-    // } 
+    // }
     // std::cout << std::endl;
   } else {
     switch (tensor.data_type()) {

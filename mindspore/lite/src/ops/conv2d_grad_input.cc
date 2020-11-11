@@ -234,7 +234,7 @@ int Conv2DGradInput::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor
 
   auto *in0 = inputs.at(0);
   MS_ASSERT(in0 != nullptr);
- 
+
   auto *out = outputs.at(0);
   MS_ASSERT(out != nullptr);
   out->set_shape(GetInputShape());
