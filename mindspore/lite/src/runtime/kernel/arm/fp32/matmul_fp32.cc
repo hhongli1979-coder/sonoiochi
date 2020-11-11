@@ -56,12 +56,18 @@ int MatmulCPUKernel::MallocMatrixABuffer() {
   }
   params_->batch = batch;
   params_->row_ = params_->a_transpose_ ? a_shape[a_shape.size() - 1] : a_shape[a_shape.size() - 2];
+  if (params_->row_ < 1) {
+    params_->row_ = 1;
+  }
 #ifdef ENABLE_ARM64
   if (params_->a_init_shape_ && params_->row_ == 1) {
     is_vector_a_ = true;
   }
 #endif
   params_->deep_ = params_->a_transpose_ ? a_shape[a_shape.size() - 2] : a_shape[a_shape.size() - 1];
+  if (params_->deep_ < 1) {
+    params_->deep_ = 1;
+  }
   params_->row_4_ = UP_ROUND(params_->row_, C4NUM);
   params_->row_12_ = UP_ROUND(params_->row_, C12NUM);
 
