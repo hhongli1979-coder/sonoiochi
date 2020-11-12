@@ -55,6 +55,14 @@ class TrainSession : public session::LiteSession {
   /// \return pointer to the export buffer
   virtual void *ExportToBuf(char *buf, size_t *len) const = 0;
 
+
+  /// \brief Save the trained model into a flatbuffer file
+  ///
+  /// \param[in] filename Filename to save flatbuffer to
+  ///
+  /// \return 0 on success or -1 in case of error
+  virtual int SaveToFile(const std::string &filename) const = 0;
+
   /// \brief Set model to train mode
   virtual void Train() = 0;
 
@@ -63,7 +71,7 @@ class TrainSession : public session::LiteSession {
   /// \return boolean indication if model is in train mode
   bool IsTrain() { return train_mode_ == true; }
 
-  /// \brief Set model to eval MOde
+  /// \brief Set model to eval mode
   virtual void Eval() = 0;
 
   /// \brief Check mode of model
