@@ -8,6 +8,7 @@ add_library(engine-opt OBJECT
           pre/cache_validation_pass.cc
           pre/epoch_injection_pass.cc
           pre/input_validation_pass.cc
+          pre/node_removal_pass.cc
           pre/removal_pass.cc
           optional/tensor_op_fusion_pass.cc
           util/printer_pass.cc

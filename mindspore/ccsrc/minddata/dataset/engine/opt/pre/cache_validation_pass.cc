@@ -77,6 +77,9 @@ Status CacheValidationPass::Visit(std::shared_ptr<FilterNode> node, bool *modifi
 // Identifies this node is cached and/or is a mappable dataset
 Status CacheValidationPass::Visit(std::shared_ptr<SourceNode> node, bool *modified) {
   MS_LOG(DEBUG) << "CacheValidationPass::Visit(<SourceNode>): visiting " << node->Name() << ".";
+  if (is_cached_ && node->IsCached()) {
+    RETURN_STATUS_UNEXPECTED("Operation with cache under another cache is not supported.");
+  }
   // Check if this is an operation in which a cache is specified
   if (node->IsCached()) {
     is_cached_ = true;

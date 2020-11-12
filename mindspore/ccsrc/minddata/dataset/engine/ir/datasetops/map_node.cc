@@ -38,7 +38,7 @@ MapNode::MapNode(std::shared_ptr<DatasetNode> child, std::vector<std::shared_ptr
       project_columns_(project_columns),
       DatasetNode(std::move(cache)),
       callbacks_(callbacks) {
-  this->children.push_back(child);
+  this->AddChild(child);
 }
 
 std::vector<std::shared_ptr<DatasetOp>> MapNode::Build() {

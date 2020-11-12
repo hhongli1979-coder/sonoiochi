@@ -27,7 +27,7 @@ namespace mindspore {
 namespace dataset {
 
 RepeatNode::RepeatNode(std::shared_ptr<DatasetNode> child, int32_t count) : repeat_count_(count) {
-  this->children.push_back(child);
+  this->AddChild(child);
 }
 
 std::vector<std::shared_ptr<DatasetOp>> RepeatNode::Build() {

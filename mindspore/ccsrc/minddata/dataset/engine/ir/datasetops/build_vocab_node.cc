@@ -36,7 +36,7 @@ BuildVocabNode::BuildVocabNode(std::shared_ptr<DatasetNode> child, std::shared_p
       top_k_(top_k),
       special_tokens_(special_tokens),
       special_first_(special_first) {
-  this->children.push_back(child);
+  this->AddChild(child);
 }
 
 // Function to build BuildVocabNode

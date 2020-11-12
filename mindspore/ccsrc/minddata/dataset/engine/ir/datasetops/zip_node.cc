@@ -27,9 +27,7 @@ namespace mindspore {
 namespace dataset {
 
 ZipNode::ZipNode(const std::vector<std::shared_ptr<DatasetNode>> &datasets) : datasets_(datasets) {
-  for (auto dataset : datasets_) {
-    this->children.push_back(dataset);
-  }
+  this->AddChildren(datasets);
 }
 
 Status ZipNode::ValidateParams() {

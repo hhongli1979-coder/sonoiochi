@@ -29,7 +29,7 @@ namespace dataset {
 // Function to build ProjectOp
 ProjectNode::ProjectNode(std::shared_ptr<DatasetNode> child, const std::vector<std::string> &columns)
     : columns_(columns) {
-  this->children.push_back(child);
+  this->AddChild(child);
 }
 
 Status ProjectNode::ValidateParams() {

@@ -145,7 +145,16 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
 
   /// \brief Getter function for child nodes
   /// \return Child nodes
-  const std::vector<std::shared_ptr<DatasetNode>> Children() const { return children; }
+  const std::vector<std::shared_ptr<DatasetNode>> Children() const { return children_; }
+
+  /// \brief Establish the parent-child relationship between this node and its child.
+  void AddChild(std::shared_ptr<DatasetNode> child);
+
+  /// \brief Establish the parent-child relationships between this node and its children.
+  void AddChildren(std::vector<std::shared_ptr<DatasetNode>> children);
+
+  /// \brief Remove itself from the tree it belongs to.
+  Status Remove();
 
   /// \brief  Check if this node has cache
   /// \return True if the data of this node will be cached
@@ -183,8 +192,8 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   virtual Status AcceptAfter(NodePass *p, bool *modified);
 
  protected:
-  std::vector<std::shared_ptr<DatasetNode>> children;
-  std::shared_ptr<DatasetNode> parent;
+  std::vector<std::shared_ptr<DatasetNode>> children_;
+  DatasetNode *parent_;
   std::shared_ptr<DatasetCache> cache_;
   Status AddCacheOp(std::vector<std::shared_ptr<DatasetOp>> *node_ops);
 
@@ -285,7 +294,7 @@ class NonLeafNode : public DatasetNode {
   virtual std::string Name() const = 0;
 };
 
-// SinkNode represents the end node of a pipeline where the data is pushed out.
+// SinkNode represents the end node of a pipeline where the data is pushed out
 class SinkNode : public DatasetNode {
  public:
   /// \brief Constructor

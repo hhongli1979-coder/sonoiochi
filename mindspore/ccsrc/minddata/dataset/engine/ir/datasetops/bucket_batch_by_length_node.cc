@@ -41,7 +41,7 @@ BucketBatchByLengthNode::BucketBatchByLengthNode(
       pad_info_(pad_info),
       pad_to_bucket_boundary_(pad_to_bucket_boundary),
       drop_remainder_(drop_remainder) {
-  this->children.push_back(child);
+  this->AddChild(child);
 }
 
 std::vector<std::shared_ptr<DatasetOp>> BucketBatchByLengthNode::Build() {

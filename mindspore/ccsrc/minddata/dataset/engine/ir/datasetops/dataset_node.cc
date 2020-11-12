@@ -239,6 +239,30 @@ DatasetNode::DatasetNode() {
   cache_ = nullptr;
 }
 
+void DatasetNode::AddChild(std::shared_ptr<DatasetNode> child) {
+  children_.push_back(child);
+  child->parent_ = this;
+}
+
+void DatasetNode::AddChildren(std::vector<std::shared_ptr<DatasetNode>> children) {
+  for (auto const& elem : children) {
+    elem->parent_ = this;
+  }
+  children_ = children;
+}
+
+Status DatasetNode::Remove() {
+  DatasetNode *parent = this->parent_;
+  RETURN_UNEXPECTED_IF_NULL(parent);
+  if (!this->children_.empty()) {
+    parent->AddChildren(this->children_);
+  }
+  this->parent_ = nullptr;
+  this->children_.clear();
+  // Do we need to free "this"?
+  return Status::OK();
+}
+
 // In DFS tree traversal, each node is visited twice. Accept is called on the first visit.
 Status DatasetNode::Accept(NodePass *p, bool *modified) {
   // This method will only be called if its derived class does not implement one.

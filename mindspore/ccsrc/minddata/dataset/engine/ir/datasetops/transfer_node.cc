@@ -29,7 +29,7 @@ namespace dataset {
 // Constructor for TransferNode
 TransferNode::TransferNode(std::shared_ptr<DatasetNode> child, bool send_epoch_end)
     : prefetch_size_(16), send_epoch_end_(send_epoch_end), total_batch_(0) {
-  this->children.push_back(child);
+  this->AddChild(child);
 }
 
 // Validator for TransferNode

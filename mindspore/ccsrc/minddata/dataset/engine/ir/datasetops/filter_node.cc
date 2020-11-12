@@ -31,7 +31,7 @@ namespace dataset {
 FilterNode::FilterNode(std::shared_ptr<DatasetNode> child, std::function<TensorRow(TensorRow)> predicate,
                        std::vector<std::string> input_columns)
     : predicate_(predicate), input_columns_(input_columns) {
-  this->children.push_back(child);
+  this->AddChild(child);
 }
 
 std::vector<std::shared_ptr<DatasetOp>> FilterNode::Build() {

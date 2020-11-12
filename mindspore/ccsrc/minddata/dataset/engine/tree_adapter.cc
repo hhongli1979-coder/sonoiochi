@@ -21,34 +21,24 @@
 #include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/engine/opt/pre/cache_validation_pass.h"
 #include "minddata/dataset/engine/opt/pre/input_validation_pass.h"
+#include "minddata/dataset/engine/opt/pre/node_removal_pass.h"
 
 namespace mindspore {
 namespace dataset {
 
 Status TreeAdapter::PrePass(std::shared_ptr<DatasetNode> ir) {
-  // Vector of actions in validation pass
-  std::vector<std::unique_ptr<NodePass>> validations;
-
-  MS_LOG(INFO) << "Running pre pass loops.";
-  validations.push_back(std::make_unique<InputValidationPass>());
-  validations.push_back(std::make_unique<CacheValidationPass>());
-
-  // Vector of flags for each action
-  // Apply validation actions
-  for (auto i = 0; i < validations.size(); i++) {
-    auto modified = false;
-    // InputValidationPass does not change the IR tree. We don't need to capture the "modified" value.
-    RETURN_IF_NOT_OK(validations[i]->Run(ir, &modified));
-  }
-
   // Vector of actions in pre-pass phase
   std::vector<std::unique_ptr<Pass>> actions;
 
-  // We will gradually move CacheErrorPass, EpochInjectionPass, CacheTransformPass
-  // from ExecutionTree::PrepareTreePreAction to here.
+  MS_LOG(INFO) << "Running pre pass loops.";
+  actions.push_back(std::make_unique<InputValidationPass>());
+  actions.push_back(std::make_unique<CacheValidationPass>());
+  actions.push_back(std::make_unique<NodeRemovalPass>());
 
   // Vector of flags for each action
   std::vector<bool> modified(actions.size(), false);
+
+  // Vector of flags for each action
   // Apply pre-pass actions
   for (auto i = 0; i < actions.size(); i++) {
     auto m = false;

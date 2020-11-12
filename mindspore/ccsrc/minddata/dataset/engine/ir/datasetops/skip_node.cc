@@ -28,7 +28,7 @@ namespace dataset {
 
 // Constructor for SkipNode
 SkipNode::SkipNode(std::shared_ptr<DatasetNode> child, int32_t count) : skip_count_(count) {
-  this->children.push_back(child);
+  this->AddChild(child);
 }
 
 // Function to build the SkipOp

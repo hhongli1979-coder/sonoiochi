@@ -38,7 +38,7 @@ BuildSentenceVocabNode::BuildSentenceVocabNode(std::shared_ptr<DatasetNode> chil
       character_coverage_(character_coverage),
       model_type_(model_type),
       params_(params) {
-  this->children.push_back(child);
+  this->AddChild(child);
 }
 
 // Function to build BuildSentenceVocabNode

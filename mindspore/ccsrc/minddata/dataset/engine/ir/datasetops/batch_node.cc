@@ -43,14 +43,14 @@ BatchNode::BatchNode(std::shared_ptr<DatasetNode> child, int32_t batch_size, boo
       batch_size_func_(batch_size_func),
       batch_map_func_(batch_map_func),
       pad_map_(pad_map) {
-  this->children.push_back(child);
+  this->AddChild(child);
 }
 #endif
 
 // constructor #2, called by C++ API
 BatchNode::BatchNode(std::shared_ptr<DatasetNode> child, int32_t batch_size, bool drop_remainder)
     : batch_size_(batch_size), drop_remainder_(drop_remainder), pad_(false) {
-  this->children.push_back(child);
+  this->AddChild(child);
 }
 
 Status BatchNode::ValidateParams() {
