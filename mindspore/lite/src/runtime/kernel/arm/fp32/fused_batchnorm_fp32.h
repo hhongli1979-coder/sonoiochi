@@ -29,7 +29,7 @@ class FusedBatchnormCPUKernel : public BatchnormCPUKernel {
       : BatchnormCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~FusedBatchnormCPUKernel() { FreeScaleAndOffset(); }
 
-  void eval() override;
+  void Eval() override;
   int ReSize() override;
   int Run() override;
   int InitConstTensor() override;

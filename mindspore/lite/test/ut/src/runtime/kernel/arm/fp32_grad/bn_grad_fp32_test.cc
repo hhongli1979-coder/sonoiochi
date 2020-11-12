@@ -175,7 +175,7 @@ TEST_F(TestBNGradFp32, BNTtrainFp32) {
   float *curr_mean = reinterpret_cast<float *>(mean_tensor.MutableData());
   float *curr_var = reinterpret_cast<float *>(var_tensor.MutableData());
 
-  kernel_obj->train();
+  kernel_obj->Train();
   kernel_obj->SetTrainable(true);
   kernel_obj->Run();
 

@@ -346,11 +346,11 @@ int MatmulCPUKernel::Run() {
   return RET_OK;
 }
 
-void MatmulCPUKernel::eval() {
+void MatmulCPUKernel::Eval() {
   // Copy weights after training
   auto a_src = reinterpret_cast<float *>(in_tensors_[0]->data_c());
   auto b_src = reinterpret_cast<float *>(in_tensors_[1]->data_c());
-  LiteKernel::eval();
+  LiteKernel::Eval();
   if (params_->a_const_) {
     if (a_pack_ptr_ == nullptr) {
       auto ret = MallocMatrixABuffer();

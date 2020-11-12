@@ -544,7 +544,7 @@ TEST_F(TestConvolutionGradFp32, ConvGroupDilation) {
   kernel->Init();
   mindspore::kernel::LiteKernel::AllocWorkspace(kernel->GetWorkspaceSize());
 
-  kernel->train();
+  kernel->Train();
   EXPECT_EQ(kernel->IsTrain(), 1);
 
   // warm up loop

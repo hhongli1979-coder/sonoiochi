@@ -95,11 +95,11 @@ class LiteKernel {
 
   std::string name() const { return this->name_; }
 
-  virtual void train() { train_mode_ = true; }
+  virtual void Train() { train_mode_ = true; }
 
   virtual bool IsTrain() const { return train_mode_; }
 
-  virtual void eval() { train_mode_ = false; }
+  virtual void Eval() { train_mode_ = false; }
 
   virtual bool IsEval() const { return !train_mode_; }
 

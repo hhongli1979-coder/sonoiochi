@@ -105,8 +105,8 @@ int FusedBatchnormCPUKernel::Run() {
   return ret;
 }
 
-void FusedBatchnormCPUKernel::eval() {
-  LiteKernel::eval();
+void FusedBatchnormCPUKernel::Eval() {
+  LiteKernel::Eval();
   if (trained_) {
     float *save_mean = static_cast<float *>(in_tensors_[3]->MutableData());
     float *save_var = static_cast<float *>(in_tensors_[4]->MutableData());

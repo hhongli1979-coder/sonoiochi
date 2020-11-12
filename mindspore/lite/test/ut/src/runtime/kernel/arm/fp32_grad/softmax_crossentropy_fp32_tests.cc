@@ -78,7 +78,7 @@ TEST_F(TestSoftmaxCrossEntropyFp32, SoftmaxCrossEntropyFp32) {
   std::string output_path = "./test_data/operators/sce_fp32_1_loss_1.bin";
   lite::CompareOutput(loss, 1, output_path);
 
-  ((mindspore::kernel::SparseSoftmaxCrossEntropyWithLogitsCPUKernel *)kernel_obj)->train();
+  ((mindspore::kernel::SparseSoftmaxCrossEntropyWithLogitsCPUKernel *)kernel_obj)->Train();
   kernel_obj->Run();
   // normalize by batch size the result
   for (int i = 0; i < 24; i++) {
