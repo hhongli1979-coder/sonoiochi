@@ -27,8 +27,6 @@ net = TrainStepWrap(NetWithLossClass(n), optimizer="SGD")
 
 
 export(net, x, label, file_name="mobilenetv2_train.mindir", file_format='MINDIR')
-print("finished exporting")
 
 saveInOut("../train_io/mobilenetv2", x, label, n, net)
 createCalibOutputFile("../train_io/mobilenetv2", x, n, "674", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
-print("finish generate test IO")

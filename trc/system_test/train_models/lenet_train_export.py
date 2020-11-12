@@ -109,10 +109,6 @@ net = TrainStepWrap(NetWithLossClass(n), optimizer="SGD")
 
 
 export(net, x, label, file_name="lenet_train.mindir", file_format='MINDIR')
-print("finish export")
 
 saveInOut("../train_io/lenet", x, label, n, net)
 createCalibOutputFile("../train_io/lenet", x, n, "23", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
-print("finish generate test IO")
-
-# print(n.bn1)

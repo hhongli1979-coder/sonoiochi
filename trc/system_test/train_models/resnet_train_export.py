@@ -27,8 +27,8 @@ label = M.Tensor(np.zeros([32, 10]).astype(np.float32))
 net = TrainStepWrap(NetWithLossClass(n),  optimizer="SGD")
 export(net, x, label, file_name="resnet_train.mindir", file_format='MINDIR')
 
-print("finished exporting")
+# print("finished exporting")
 
 saveInOut("../train_io/resnet", x, label, n, net)
 createCalibOutputFile("../train_io/resnet", x, n, "707", 2, 32, 10, 1, 1)  # output size = batch*num_of_classes
-print("finish generate test IO")
+# print("finish generate test IO")
