@@ -85,6 +85,10 @@ class ConfigManager {
   // @return The queue size of the operator's output connector
   int32_t op_connector_size() const { return op_connector_size_; }
 
+  int32_t rank_id() const { return rank_id_; }
+
+  int32_t rank_num() const { return rank_num_; }
+
   // getter function
   // @return The internal worker-to-master connector queue size
   int32_t worker_connector_size() const { return worker_connector_size_; }
@@ -120,6 +124,10 @@ class ConfigManager {
   // setter function
   // @param connector_size - The setting to apply to the config
   void set_op_connector_size(int32_t connector_size);
+
+  void set_rank_id(int32_t rank_id);
+
+  void set_rank_num(int32_t rank_num);
 
   // setter function
   // @param cache_host - The hostname of cache server
@@ -164,6 +172,8 @@ class ConfigManager {
   int32_t num_parallel_workers_;
   int32_t worker_connector_size_;
   int32_t op_connector_size_;
+  int32_t rank_id_;
+  int32_t rank_num_;
   uint32_t seed_;
   uint32_t monitor_sampling_interval_;
   uint32_t callback_timout_;

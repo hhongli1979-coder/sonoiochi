@@ -32,6 +32,13 @@
 #include "minddata/dataset/engine/opt/pre/epoch_injection_pass.h"
 #include "minddata/dataset/engine/perf/profiling.h"
 #include "minddata/dataset/engine/perf/monitor.h"
+#ifdef NUMA_ENABLED
+#include <numa.h>
+#include <sys/shm.h>
+#include <sys/ipc.h>
+#define IPCKEY 0x366378
+#include "minddata/dataset/engine/datasetops/numa_ipc.h"
+#endif
 
 namespace mindspore {
 namespace dataset {
@@ -151,6 +158,16 @@ Status ExecutionTree::Launch() {
     // Launch Monitor Thread
     RETURN_IF_NOT_OK(profiling_manager_->LaunchMonitor());
   }
+
+  // Consider suitable numa node
+#ifdef NUMA_ENABLED
+  if (std::dynamic_pointer_cast<DistributedSamplerRT>(root_->sampler_) != nullptr) {
+      unsigned int *numa_node_id;
+      RETURN_IF_NOT_OK(select_numa_node(numa_node_id));
+      numa_run_on_node(*numa_node_id);
+      numa_set_preferred(*numa_node_id);
+    }
+#endif
 
   MS_LOG(DEBUG) << "Printing the tree before launch tasks:\n" << ss.str();
   for (auto itr = this->begin(); itr != this->end(); ++itr) {
