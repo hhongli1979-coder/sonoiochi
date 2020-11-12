@@ -434,7 +434,7 @@ TEST_F(NetworkTest, tuning_layer) {
   }
   std::cout << std::endl;
   error = lite::RelativeOutputError(outData, output_path);
-  //EXPECT_LT(error, 2e-3);
+  // EXPECT_LT(error, 2e-3);
 
   session->Train();
   session->Eval();  // do some more zig-zags
@@ -450,7 +450,7 @@ TEST_F(NetworkTest, tuning_layer) {
   }
   std::cout << std::endl;
   error = lite::RelativeOutputError(outData, output_path);
-  //EXPECT_LT(error, 2e-3);
+  // EXPECT_LT(error, 2e-3);
 
   delete session;
   MS_LOG(INFO) << "TuningLayer passed";

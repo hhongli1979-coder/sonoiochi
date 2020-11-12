@@ -123,12 +123,12 @@ int MatmulCPUKernel::InitBias() {
     auto col = c_shape[c_shape.size() - 1];
     auto col_8 = UP_ROUND(col, 8);
     auto col_tmp = is_vector_a_ ? col : col_8;
-    if (bias_ptr_ == nullptr ) {
-    	bias_ptr_ = reinterpret_cast<float *>(malloc(col_tmp * sizeof(float)));
-    }
     if (bias_ptr_ == nullptr) {
-      FreeTmpBuffer();
-      return RET_MEMORY_FAILED;
+      bias_ptr_ = reinterpret_cast<float *>(malloc(col_tmp * sizeof(float)));
+      if (bias_ptr_ == nullptr) {
+        FreeTmpBuffer();
+        return RET_MEMORY_FAILED;
+      }
     }
     memcpy(bias_ptr_, in_tensors_[2]->data_c(), in_tensors_[2]->ElementsNum() * sizeof(float));
   }

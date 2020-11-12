@@ -27,8 +27,8 @@ void sumSpatialBatch(const float *in, size_t size, int ch, float *out) {
   }
 }
 
-void backwardX(const float *in, const float *dout, const float *scale, const size_t size, int channels,
-               float *mean, float *invar, float *dxhathat_sum, float *dxhat_sum, float *out) {
+void backwardX(const float *in, const float *dout, const float *scale, const size_t size, int channels, float *mean,
+               float *invar, float *dxhathat_sum, float *dxhat_sum, float *out) {
   const float N = (size);
   for (size_t i = 0; i < size; i++) {
     for (size_t f = 0; f < channels; f++) {
@@ -49,8 +49,8 @@ void backwardX(const float *in, const float *dout, const float *scale, const siz
   }
 }
 
-void backwardScale(const float *x, const float *mean, const float *invar, const float *delta, int batch,
-                   int n, int size, float *scale_updates) {
+void backwardScale(const float *x, const float *mean, const float *invar, const float *delta, int batch, int n,
+                   int size, float *scale_updates) {
   size_t i, b, f;
   memset(scale_updates, 0, n * sizeof(float));
   for (b = 0; b < batch; ++b) {

@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/fp32_grad/bn_grad.h"
+#include <math.h>
 #include <algorithm>
 #include <vector>
 #include "schema/model_generated.h"
@@ -22,7 +23,6 @@
 #include "nnacl/fp32_grad/batch_norm.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
-#include <math.h>
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;

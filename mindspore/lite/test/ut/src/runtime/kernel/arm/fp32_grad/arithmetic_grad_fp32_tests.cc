@@ -49,7 +49,6 @@ ArithmeticParameter *PopulateArithmeticParameter(mindspore::schema::PrimitiveTyp
   return arithmetic_param;
 }
 
-
 class TestArithmeticGradFp32 : public mindspore::CommonTest {
  public:
   TestArithmeticGradFp32() {}
@@ -631,7 +630,6 @@ TEST_F(TestArithmeticGradFp32, Test3DDivGrad2Fp32) {
   delete kernel_obj;
   MS_LOG(INFO) << "TestDivGrad2Fp32 passed";
 }
-
 
 TEST_F(TestArithmeticGradFp32, TestMaximumGradBroadcastFp32) {
   std::vector<int> large_dim({4, 6});

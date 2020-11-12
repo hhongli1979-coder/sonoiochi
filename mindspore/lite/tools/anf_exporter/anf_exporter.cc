@@ -445,8 +445,6 @@ int AnfExporter::ConvertInputValueNode(std::shared_ptr<AnfNode> input_anode,
     MS_LOG(DEBUG) << "Value type is ValueSequence.";
     return RET_OK;
 #else
-    MS_LOG(DEBUG) << "Value type is ValueSequence.";
-    return RET_OK;
     auto valueAbstract = valueNode->abstract();
     auto abstractSequnce = utils::cast<abstract::AbstractSequeuePtr>(valueAbstract);
     if (abstractSequnce->isa<abstract::AbstractTuple>()) {

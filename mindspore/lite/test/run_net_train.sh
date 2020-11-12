@@ -93,8 +93,7 @@ function Run_x86() {
 # Run on arm platform: 
 # Gets a parameter - arm64/arm32
 function Run_arm() {
-    arm_type=$1
-    if (arm_type=arm64); then
+    if [ "$1" == arm64 ]; then
         arm_path=${arm64_path}
         process_unit=${process_unit_arm64}
         version_arm=${version_arm64}
@@ -102,7 +101,7 @@ function Run_arm() {
         adb_cmd_run_file=${adb_cmd_arm64_run_file} 
         adb_push_log_file=${adb_push_arm64_log_file} 
         adb_cmd_file=${adb_cmd_arm64_file}
-    elif (arm_type=arm32); then
+    elif [ "$1" == arm32 ]; then
         arm_path=${arm32_path}
         process_unit=${process_unit_arm32}
         version_arm=${version_arm32}
@@ -111,9 +110,10 @@ function Run_arm() {
         adb_push_log_file=${adb_push_arm32_log_file} 
         adb_cmd_file=${adb_cmd_arm32_file}
     else
-        echo 'type ' arm_type 'is not supported'
+        echo 'type ' $1 'is not supported'
         exit 1
     fi   
+    arm_type=$1
 
     # Unzip
     cd ${arm_path} || exit 1
@@ -131,8 +131,10 @@ function Run_arm() {
     fi
 
     cp -a ${arm_path}/mindspore-lite-${version_arm}-runtime-${arm_type}-${process_unit}-train/lib/libmindspore-lite.so ${net_train_test_path}/libmindspore-lite.so || exit 1
-    cp -a ${arm_path}/mindspore-lite-${version_arm}-runtime-${arm_type}-${process_unit}-train/lib/libmindspore-lite-fp16.so ${net_train_test_path}/libmindspore-lite-fp16.so || exit 1
-    cp -a ${arm_path}/mindspore-lite-${version_arm}-runtime-${arm_type}-${process_unit}-train/lib/libmindspore-lite-optimize.so ${net_train_test_path}/libmindspore-lite-optimize.so || exit 1
+    if [ "$1" == arm64 ]; then    
+        cp -a ${arm_path}/mindspore-lite-${version_arm}-runtime-${arm_type}-${process_unit}-train/lib/libmindspore-lite-fp16.so ${net_train_test_path}/libmindspore-lite-fp16.so || exit 1
+        cp -a ${arm_path}/mindspore-lite-${version_arm}-runtime-${arm_type}-${process_unit}-train/lib/libmindspore-lite-optimize.so ${net_train_test_path}/libmindspore-lite-optimize.so || exit 1
+    fi    
     cp -a ${arm_path}/mindspore-lite-${version_arm}-runtime-${arm_type}-${process_unit}-train/net_train/net_train ${net_train_test_path}/net_train || exit 1
 
     # adb push all needed files to the phone
@@ -156,13 +158,20 @@ function Run_arm() {
         echo ${model_name}'_train' >> "${run_arm_log_file}"
         ./adb -s ${device_id} push ${train_io_path}/${model_name}_input*.bin ${train_io_path}/${model_name}_outputs.bin  /data/local/tmp/net_train_test >> ${adb_push_log_file}
         echo 'cd /data/local/tmp/net_train_test' > ${adb_cmd_run_file}
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${run_arm_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${adb_cmd_run_file}"
+        if [ "$1" == arm64 ]; then
+            echo 'export LD_LIBRARY_PATH=/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${run_arm_log_file}"
+            echo 'export LD_LIBRARY_PATH=/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${adb_cmd_run_file}"
+        elif [ "$1" == arm32 ]; then 
+            echo 'export LD_LIBRARY_PATH=/data/local/tmp/:/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${run_arm_log_file}"
+            echo 'export LD_LIBRARY_PATH=/data/local/tmp/:/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${adb_cmd_run_file}"
+        fi    
+
         ./adb -s ${device_id} shell < ${adb_cmd_run_file} >> ${run_arm_log_file}
+        # TODO: change to arm_type
         if [ $? = 0 ]; then
-            run_result='arm64: '${model_name}'_train pass'; echo ${run_result} >> ${run_net_train_result_file}
+            run_result=$1': '${model_name}'_train pass'; echo ${run_result} >> ${run_net_train_result_file}
         else
-            run_result='arm64: '${model_name}'_train failed'; echo ${run_result} >> ${run_net_train_result_file}
+            run_result=$1': '${model_name}'_train failed'; echo ${run_result} >> ${run_net_train_result_file}
         fi
     done < ${models_mindspore_train_config}
 }
@@ -236,7 +245,8 @@ version_arm64=${file_name_array[2]}
 process_unit_arm64=${file_name_array[5]}
 
 arm32_path=${release_path}/android_aarch32
-file_name=$(ls ${arm32_path}/*runtime-arm32*train.tar.gz)
+file=$(ls ${arm32_path}/*runtime-arm32*train.tar.gz)
+file_name="${file##*/}"
 IFS="-" read -r -a file_name_array <<< "$file_name"
 version_arm32=${file_name_array[2]}
 process_unit_arm32=${file_name_array[5]}
@@ -278,6 +288,8 @@ echo ' ' > ${run_converter_log_file}
 
 run_converter_result_file=${logs_path}/run_converter_result.txt
 echo ' ' > ${run_converter_result_file}
+
+START=$(date +%s.%N)
 
 # Run converter
 echo "start run converter ..."
@@ -340,17 +352,19 @@ wait ${Run_x86_PID}
 Run_x86_status=$?
 
 # Run on arm64
-# echo "start Run arm64 ..."
+echo "start Run arm64 ..."
 Run_arm arm64 
 Run_arm64_status=$?
 sleep 3
 
 # Run on arm32
-# echo "start Run arm32 ..."
-# Run_arm arm32
-# Run_arm32_status=$?
-# sleep 1
+echo "start Run arm32 ..."
+Run_arm arm32
+Run_arm32_status=$?
+sleep 1
 
+END=$(date +%s.%N)
+DIFF=$(echo "$END - $START" | bc)
 
 function Print_Benchmark_Result() {
     MS_PRINT_TESTCASE_START_MSG
@@ -372,13 +386,12 @@ if [[ ${Run_arm64_status} != 0 ]];then
     cat ${run_arm64_log_file}
 fi
 
-# if [[ ${Run_arm32_status} != 0 ]];then
-#     echo "Run_arm32 failed"
-#     cat ${run_arm32_log_file}
-#     Print_Benchmark_Result
-#     exit 1
-# fi
+if [[ ${Run_arm32_status} != 0 ]];then
+    echo "Run_arm32 failed"
+    cat ${run_arm32_log_file}
+fi
 
-echo "Run_x86 and Run_arm64 has ended"
+echo "Test ended - Results:"
 Print_Benchmark_Result
+echo "Test run Time:" $DIFF
 exit 0
