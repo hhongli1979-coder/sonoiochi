@@ -77,7 +77,7 @@ function Run_x86() {
         echo 'LD_LIBRARY_PATH='${LD_LIBRARY_PATH}':./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./net_train/net_train --modelFile='${ms_models_path}'/'${model_name}'_train.ms --inDataFile='${input_path}'/'${model_name}'_input1.bin,'${train_io_path}'/'${model_name}'_input2.bin --expectedDataFile='${train_io_path}'/'${model_name}'_outputs.bin --exportFile='${ms_models_path}'/'${model_name}'_train_exported.ms' >> "${run_x86_log_file}"
         echo '-------------------------------------------------------------------------------' >> "${run_x86_log_file}"
         LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib \
-        ./net_train/net_train \
+        ${run_valgrind}./net_train/net_train \
         --modelFile=${ms_models_path}/${model_name}_train.ms \
         --inDataFile=${train_io_path}/${model_name}_input1.bin,${train_io_path}/${model_name}_input2.bin \
         --expectedDataFile=${train_io_path}/${model_name}_outputs.bin \
@@ -138,14 +138,13 @@ function Run_arm() {
     cp -a ${arm_path}/mindspore-lite-${version_arm}-runtime-${arm_type}-${process_unit}-train/net_train/net_train ${net_train_test_path}/net_train || exit 1
 
     # adb push all needed files to the phone
-    cd ${platform_tools_path}
-    ./adb -s ${device_id} push ${net_train_test_path} /data/local/tmp/ > ${adb_push_log_file}
+    adb -s ${device_id} push ${net_train_test_path} /data/local/tmp/ > ${adb_push_log_file}
 
     # run adb ,run session ,check the result:
     echo 'cd  /data/local/tmp/net_train_test' > ${adb_cmd_file}
     echo 'chmod 777 net_train' >> ${adb_cmd_file}
 
-    ./adb -s ${device_id} shell < ${adb_cmd_file}
+    adb -s ${device_id} shell < ${adb_cmd_file}
     
     # Run mindir converted train models:
     while read line; do
@@ -156,7 +155,7 @@ function Run_arm() {
 
         # run net_train test without clib data
         echo ${model_name}'_train' >> "${run_arm_log_file}"
-        ./adb -s ${device_id} push ${train_io_path}/${model_name}_input*.bin ${train_io_path}/${model_name}_outputs.bin  /data/local/tmp/net_train_test >> ${adb_push_log_file}
+        adb -s ${device_id} push ${train_io_path}/${model_name}_input*.bin ${train_io_path}/${model_name}_outputs.bin  /data/local/tmp/net_train_test >> ${adb_push_log_file}
         echo 'cd /data/local/tmp/net_train_test' > ${adb_cmd_run_file}
         if [ "$1" == arm64 ]; then
             echo 'export LD_LIBRARY_PATH=/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${run_arm_log_file}"
@@ -166,7 +165,7 @@ function Run_arm() {
             echo 'export LD_LIBRARY_PATH=/data/local/tmp/:/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${adb_cmd_run_file}"
         fi    
 
-        ./adb -s ${device_id} shell < ${adb_cmd_run_file} >> ${run_arm_log_file}
+        adb -s ${device_id} shell < ${adb_cmd_run_file} >> ${run_arm_log_file}
         # TODO: change to arm_type
         if [ $? = 0 ]; then
             run_result=$1': '${model_name}'_train pass'; echo ${run_result} >> ${run_net_train_result_file}
@@ -200,12 +199,10 @@ function Print_Result() {
 
 basepath=$(pwd)
 echo ${basepath}
-#set -e
-platform_tools_path=/opt/tools/platform-tools/  # default path, can be changed using -t flag 
 
 # Example:run_net_train.sh -r /home/emir/Work/TestingEnv/release -m /home/emir/Work/TestingEnv/train_models -i /home/emir/Work/TestingEnv/train_io -d "8KE5T19620002408"
 # For running on arm64, use -t to set platform tools path (for using adb commands)
-while getopts "r:m:d:i:e:t:" opt; do
+while getopts "r:m:d:i:e:v" opt; do
     case ${opt} in
         r)
 	    release_path=${OPTARG}
@@ -226,11 +223,11 @@ while getopts "r:m:d:i:e:t:" opt; do
         e)
 	    enable_export=${OPTARG}
             echo "enable_export = ${OPTARG}"
-            ;;    
-        t)
-	    platform_tools_path=${OPTARG}
-            echo "platform_tools_path = ${OPTARG}"
-            ;;        
+            ;;          
+        v)
+	    run_valgrind="valgrind "
+            echo "Run x86 with valgrind"
+            ;;            
         ?)
             echo "unknown para"
             exit 1;;
