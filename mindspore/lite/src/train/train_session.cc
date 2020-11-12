@@ -15,9 +15,12 @@
  */
 
 #include "src/train/train_session.h"
+#include <sys/stat.h>
 #include <algorithm>
 #include <utility>
 #include <vector>
+#include <iostream>
+#include <fstream>
 #include "include/errorcode.h"
 #include "include/train_model.h"
 #include "src/common/utils.h"
@@ -126,6 +129,27 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
     return executor.Run(this->inputs_, this->outputs_, inference_kernels_, this->context_->allocator.get(), before,
                         after);
   }
+}
+
+int TrainSession::SaveToFile(const std::string &filename) const {
+  size_t fb_size = 0;
+  auto *buf = reinterpret_cast<char *>(ExportToBuf(nullptr, &fb_size));
+  if (buf == NULL) {
+    MS_LOG(ERROR) << "Could not Export Trained model";
+    return -1;
+  }
+  std::ofstream ofs(filename);
+  if ((true != ofs.good()) || (true != ofs.is_open())) {
+    MS_LOG(ERROR) << "Could not open file \"" << filename << "\" for writing";
+    free(buf);
+    return -1;
+  }
+
+  ofs.seekp(0, std::ios::beg);
+  ofs.write(buf, fb_size);
+  ofs.close();
+  free(buf);
+  return chmod(filename.c_str(), S_IRUSR);
 }
 
 void TrainSession::Train() {

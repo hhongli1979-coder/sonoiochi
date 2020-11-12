@@ -55,6 +55,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   int CompileTrainGraph(lite::TrainModel *model) override;
 
   void *ExportToBuf(char *buf, size_t *len) const override;
+  int SaveToFile(const std::string &filename) const override;
 
   void Train() override;
   void Eval() override;
