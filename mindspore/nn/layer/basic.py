@@ -26,7 +26,6 @@ from mindspore.ops.functional import identity
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.common.parameter import Parameter
-from mindspore._extends import cell_attr_register
 from mindspore._checkparam import Rel, Validator
 from mindspore.common.api import ms_function
 from mindspore import context
