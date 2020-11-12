@@ -515,8 +515,11 @@ void KernelRuntime::AssignCommunicationNodeInputMem(MemType type, const AnfNodeP
       MS_LOG(INFO) << "Disable Memory Reuse for " << node->fullname_with_scope() << "'s input.";
     }
   }
-
-  uint8_t *input_ptr = mem_manager_->MallocOutputMem(node, 0, type, total_size, addr_size[0].first);
+  auto cnode = node->cast<CNodePtr>();
+  auto first_input_node = cnode->input(1);
+  auto prenode_index = AnfAlgo::VisitKernelWithReturnType(first_input_node, 0, true);
+  uint8_t *input_ptr =
+    mem_manager_->MallocOutputMem(prenode_index.first, prenode_index.second, type, total_size, addr_size[0].first);
   for (const auto &iter : addr_size) {
     MS_EXCEPTION_IF_NULL(iter.first);
     iter.first->set_ptr(input_ptr);
