@@ -593,7 +593,11 @@ class Conv2dTranspose(_Conv):
         self.is_same = self.pad_mode == 'same'
         self.is_pad = self.pad_mode == 'pad'
         if Validator.check_bool(has_bias):
-            self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
+            if isinstance(bias_init, str):
+                self.bias = Parameter(initializer(bias_init, [1, out_channels]), name='bias')
+                self.bias.set_data(Tensor(self.bias.asnumpy().squeeze(0), self.bias.dtype), slice_shape=True)
+            else:
+                self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
 
         # cause Conv2DBackpropInput's out_channel refers to Conv2D's out_channel.
         self.conv2d_transpose = P.Conv2DBackpropInput(out_channel=in_channels,
