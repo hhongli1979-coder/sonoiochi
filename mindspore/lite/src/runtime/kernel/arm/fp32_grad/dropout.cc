@@ -67,7 +67,7 @@ int DropoutCPUKernel::Execute(int task_id) {
     MS_LOG(ERROR) << "Dropout op_parameter_ nullptr";
     return RET_NULL_PTR;
   }
-  if (is_eval()) {
+  if (IsEval()) {
     std::copy(input_ptr, input_ptr + length, output_ptr);
   } else {
     std::default_random_engine generator;

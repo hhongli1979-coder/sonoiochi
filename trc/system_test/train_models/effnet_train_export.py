@@ -19,8 +19,6 @@ label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
 net = TrainStepWrap(NetWithLossClass(n), optimizer="SGD")
 export(net, x, label, file_name="effnet_train.mindir", file_format='MINDIR')
 
-print("finish export")
 
 saveInOut("../train_io/effnet", x, label, n, net)
 createCalibOutputFile("../train_io/effnet", x, n, "877", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
-print("finish generate test IO")

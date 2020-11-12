@@ -20,7 +20,7 @@ class TrainStepWrap(nn.Cell):
         elif optimizer == "Momentum":
           self.optimizer = nn.Momentum(self.weights, 0.01, 0.9, use_nesterov=False)
         elif optimizer == "SGD":
-          self.optimizer = nn.SGD(self.weights, learning_rate=0.01, momentum=0.9, dampening=0.0, weight_decay=0.0, nesterov=False, loss_scale=1.0)
+          self.optimizer = nn.SGD(self.weights, learning_rate=0.01, momentum=0.9, dampening=0.0, weight_decay=0.0, nesterov=True, loss_scale=1.0)
         #self.optimizer = nn.Momentum(self.weights, 0.01, 0.9)
         #self.optimizer = nn.Momentum(self.weights, 0.01, 0.9, use_nesterov=True)
         #self.optimizer = nn.Momentum(self.weights, 0.01, 0.9, weight_decay=0.01, loss_scale=0.01, use_nesterov=True)
