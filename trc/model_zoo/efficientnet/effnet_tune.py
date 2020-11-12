@@ -38,7 +38,7 @@ class TrainStepWrap(nn.Cell):
         self.network.set_train()
         self.weights = weights
         #self.optimizer = nn.Momentum(self.weights, 0.01, 0.0)
-        self.optimizer = nn.Adam(self.weights, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False, use_nesterov=True, weight_decay=0.0, loss_scale=1.0)
+        self.optimizer = nn.Adam(self.weights, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False, use_nesterov=False, weight_decay=0.0, loss_scale=1.0)
         self.hyper_map = C.HyperMap()
         self.grad = C.GradOperation(get_by_list=True)
 

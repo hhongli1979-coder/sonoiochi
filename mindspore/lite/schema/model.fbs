@@ -221,9 +221,6 @@ union PrimitiveType {
     Sgd,
     Adam,
     GroupConv2DGradInput,
-    DropoutGrad,
-    MaximumGrad,
-    MinimumGrad,
     Loop,
     NonMaxSuppression,
     InstanceNorm,
@@ -237,6 +234,9 @@ union PrimitiveType {
     BinaryCrossEntropyGrad,
     BinaryCrossEntropy,
     LpNormalization,
+    DropoutGrad,
+    MaximumGrad,
+    MinimumGrad
 }
 
 enum QuantType: int {

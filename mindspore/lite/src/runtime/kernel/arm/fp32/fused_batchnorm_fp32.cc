@@ -68,7 +68,7 @@ int FusedBatchnormCPUKernel::InitConstTensor() {
 
 int FusedBatchnormCPUKernel::Run() {
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
-  if (is_train() && is_trainable() && in_tensors_.size() >= 5) {
+  if (IsTrain() && IsTrainable() && in_tensors_.size() >= 5) {
     float *in = static_cast<float *>(in_tensors_[0]->MutableData());
     float *scale = static_cast<float *>(in_tensors_[1]->MutableData());
     float *offset = static_cast<float *>(in_tensors_[2]->MutableData());
@@ -105,8 +105,8 @@ int FusedBatchnormCPUKernel::Run() {
   return ret;
 }
 
-void FusedBatchnormCPUKernel::eval() {
-  LiteKernel::eval();
+void FusedBatchnormCPUKernel::Eval() {
+  LiteKernel::Eval();
   if (trained_) {
     float *save_mean = static_cast<float *>(in_tensors_[3]->MutableData());
     float *save_var = static_cast<float *>(in_tensors_[4]->MutableData());

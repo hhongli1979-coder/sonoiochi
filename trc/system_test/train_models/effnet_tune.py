@@ -168,4 +168,4 @@ def effnet_tunev2(**kwargs):
 
     #step IV - concatinate tune to backbone
     network = TuneCombine(backbone_net, tune_net_with_grad)
-    return network
+    return backbone_net, tune_net, tune_net_with_grad, network 

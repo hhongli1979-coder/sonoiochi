@@ -7,11 +7,14 @@ class TrainStepWrap(nn.Cell):
     """
     TrainStepWrap definition
     """
-    def __init__(self, network, optimizer=None):
+    def __init__(self, network, optimizer=None, weights=None):
         super(TrainStepWrap, self).__init__()
         self.network = network
         self.network.set_train()
-        self.weights = ParameterTuple(network.trainable_params())
+        if weights != None:
+          self.weights=weights
+        else:
+          self.weights = ParameterTuple(network.trainable_params())
         if optimizer == None or optimizer == "Adam":
           self.optimizer = nn.Adam(self.weights, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False, use_nesterov=True, weight_decay=0.0, loss_scale=1.0)
           if optimizer == None:

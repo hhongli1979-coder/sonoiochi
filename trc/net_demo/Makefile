@@ -3,14 +3,14 @@ APP:=net_runner
 MSLIB:=mindspore-lite
 MSDIR:=$(BASE_DIR)/mindspore/lite/build/src
 
-SRC:=net_runner.cc 
+SRC:=net_runner.cc  dataset.cc
 OBJ:=$(SRC:.cc=.o)
 
 
 
 
 
-CFLAGS := -g -std=c++17  \
+CFLAGS := -g -Ofast -std=c++17  \
 	-I $(BASE_DIR)/mindspore/lite \
 	-I $(BASE_DIR)/mindspore/lite/build \
 	-I $(BASE_DIR)/mindspore/core \
