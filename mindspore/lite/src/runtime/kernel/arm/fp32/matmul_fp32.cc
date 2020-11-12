@@ -293,7 +293,7 @@ int MatmulCPUKernel::Run() {
   auto b_src = reinterpret_cast<float *>(in_tensors_[1]->data_c());
   auto c_src = reinterpret_cast<float *>(out_tensors_[0]->data_c());
 
-  if (params_->a_const_ == false || is_train()) {
+  if (params_->a_const_ == false || IsTrain()) {
     if (is_vector_a_) {
       a_ptr_ = a_src;
     } else {
@@ -301,7 +301,7 @@ int MatmulCPUKernel::Run() {
       a_ptr_ = a_pack_ptr_;
     }
   }
-  if (params_->b_const_ == false || is_train()) {
+  if (params_->b_const_ == false || IsTrain()) {
     if (is_vector_a_ && params_->b_transpose_) {
       b_ptr_ = b_src;
     } else {
@@ -309,7 +309,7 @@ int MatmulCPUKernel::Run() {
       b_ptr_ = b_pack_ptr_;
     }
   }
-  if (is_train()) {
+  if (IsTrain()) {
     InitBias();
   }
   for (int i = 0; i < params_->batch; ++i) {
