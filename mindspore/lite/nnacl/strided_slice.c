@@ -15,6 +15,7 @@
  */
 
 #include "nnacl/strided_slice.h"
+#include <string.h>
 #include "nnacl/errorcode.h"
 
 void PadStridedSliceParameterTo6D(StridedSliceParameter *param) {
@@ -93,7 +94,17 @@ int DoStridedSlice(const void *in_data, void *out_data, StridedSliceParameter *p
   dim_offset[1] = in_shape[2] * dim_offset[2];
   dim_offset[0] = in_shape[1] * dim_offset[1];
   size_t out_offset = 0;
+  size_t type_size = 0;
+  if (param->data_type == kDataTypeFloat || param->data_type == kDataTypeInt) {
+    type_size = 4;
+  } else if (param->data_type == kDataTypeInt8) {
+    type_size = 1;
+  } else {
+    return NNACL_ERR;
+  }
   int32_t dim0, dim1, dim2, dim3, dim4, dim5;
+  uint8_t *output = out_data;
+  const uint8_t *input = in_data;
   for (dim0 = begins[0]; LoopContinue(strides[0], dim0, ends[0]); dim0 += strides[0]) {
     for (dim1 = begins[1]; LoopContinue(strides[1], dim1, ends[1]); dim1 += strides[1]) {
       for (dim2 = begins[2]; LoopContinue(strides[2], dim2, ends[2]); dim2 += strides[2]) {
@@ -102,15 +113,7 @@ int DoStridedSlice(const void *in_data, void *out_data, StridedSliceParameter *p
             for (dim5 = begins[5]; LoopContinue(strides[5], dim5, ends[5]); dim5 += strides[5]) {
               int32_t in_offset = dim0 * dim_offset[0] + dim1 * dim_offset[1] + dim2 * dim_offset[2] +
                                   dim3 * dim_offset[3] + dim4 * dim_offset[4] + dim5;
-              if (param->data_type == kDataTypeFloat) {
-                *((float *)out_data + out_offset) = *((float *)in_data + in_offset);
-              } else if (param->data_type == kDataTypeInt8) {
-                *((int8_t *)out_data + out_offset) = *((int8_t *)in_data + in_offset);
-              } else if (param->data_type == kDataTypeInt) {
-                *((int32_t *)out_data + out_offset) = *((int32_t *)in_data + in_offset);
-              } else {
-                return NNACL_ERR;
-              }
+              memcpy(output + out_offset * type_size, input + in_offset * type_size, type_size);
               out_offset++;
             }
           }
