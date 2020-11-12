@@ -20,6 +20,7 @@ from mindspore import context
 from mindspore.common.api import _executor
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
+from mindspore.ops.operations import _inner_ops as inner
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 
@@ -49,7 +50,7 @@ class GradWrap(nn.Cell):
 class Net(nn.Cell):
     def __init__(self, strategy1=None, strategy2=None):
         super().__init__()
-        self.dropout = P.Dropout(keep_prob=0.6).shard(strategy1)
+        self.dropout = inner.Dropout(keep_prob=0.6).shard(strategy1)
         self.matmul = P.MatMul().shard(strategy2)
 
     def construct(self, x, y):
