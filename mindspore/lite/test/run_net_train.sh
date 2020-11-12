@@ -237,19 +237,19 @@ while getopts "r:m:d:i:e:t:" opt; do
     esac
 done
 
-arm64_path=${release_path}/android_aarch64
-file=$(ls ${arm64_path}/*runtime-arm64*train.tar.gz)
-file_name="${file##*/}"
-IFS="-" read -r -a file_name_array <<< "$file_name"
-version_arm64=${file_name_array[2]}
-process_unit_arm64=${file_name_array[5]}
+# arm64_path=${release_path}/android_aarch64
+# file=$(ls ${arm64_path}/*runtime-arm64*train.tar.gz)
+# file_name="${file##*/}"
+# IFS="-" read -r -a file_name_array <<< "$file_name"
+# version_arm64=${file_name_array[2]}
+# process_unit_arm64=${file_name_array[5]}
 
-arm32_path=${release_path}/android_aarch32
-file=$(ls ${arm32_path}/*runtime-arm32*train.tar.gz)
-file_name="${file##*/}"
-IFS="-" read -r -a file_name_array <<< "$file_name"
-version_arm32=${file_name_array[2]}
-process_unit_arm32=${file_name_array[5]}
+# arm32_path=${release_path}/android_aarch32
+# file=$(ls ${arm32_path}/*runtime-arm32*train.tar.gz)
+# file_name="${file##*/}"
+# IFS="-" read -r -a file_name_array <<< "$file_name"
+# version_arm32=${file_name_array[2]}
+# process_unit_arm32=${file_name_array[5]}
 
 x86_path=${release_path}/ubuntu_x86
 file=$(ls ${x86_path}/*runtime-x86*train.tar.gz)
@@ -351,17 +351,17 @@ cat ${run_net_train_result_file}
 wait ${Run_x86_PID}
 Run_x86_status=$?
 
-# Run on arm64
-echo "start Run arm64 ..."
-Run_arm arm64 
-Run_arm64_status=$?
-sleep 3
+# # Run on arm64
+# echo "start Run arm64 ..."
+# Run_arm arm64 
+# Run_arm64_status=$?
+# sleep 3
 
-# Run on arm32
-echo "start Run arm32 ..."
-Run_arm arm32
-Run_arm32_status=$?
-sleep 1
+# # Run on arm32
+# echo "start Run arm32 ..."
+# Run_arm arm32
+# Run_arm32_status=$?
+# sleep 1
 
 END=$(date +%s.%N)
 DIFF=$(echo "$END - $START" | bc)
