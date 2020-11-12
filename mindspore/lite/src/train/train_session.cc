@@ -319,7 +319,7 @@ void TrainSession::MarkOptimizedKernels() {
       if (!IsOptimizer(kernel)) {
         for (auto it : kernel->in_tensors()) {
           if (std::find(ot.begin(), ot.end(), it) != ot.end()) {
-            kernel->set_trainable(true);
+            kernel->SetTrainable(true);
             break;
           }
         }
@@ -330,7 +330,7 @@ void TrainSession::MarkOptimizedKernels() {
         if (!IsOptimizer(sb_kernel)) {
           for (auto it : sb_kernel->in_tensors()) {
             if (std::find(ot.begin(), ot.end(), it) != ot.end()) {
-              sb_kernel->set_trainable(true);
+              sb_kernel->SetTrainable(true);
               break;
             }
           }
@@ -352,7 +352,11 @@ bool TrainSession::IsOptimizer(kernel::LiteKernel *kernel) const {
 }  // namespace lite
 
 session::TrainSession *session::TrainSession::CreateSession(lite::Context *context) {
-  auto session = new lite::TrainSession();
+  auto session = new (std::nothrow) lite::TrainSession();
+  if (session == nullptr) {
+    MS_LOG(ERROR) << "create session failed";
+    return nullptr;
+  }
   auto ret = session->Init(context);
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "init sesssion failed";
