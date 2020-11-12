@@ -166,6 +166,11 @@ else()
 endif()
 target_link_libraries(_c_dataengine PUBLIC mindspore::jpeg_turbo mindspore::turbojpeg mindspore::opencv_core mindspore::opencv_imgcodecs
                        mindspore::opencv_imgproc mindspore::tinyxml2 mindspore::sentencepiece_train ${ICU_LIB})
+
+if (${NUMA_FOUND})
+    target_link_libraries(_c_dataengine PUBLIC numa)
+endif ()
+
 if (ENABLE_GPUQUE)
     target_link_libraries(_c_dataengine PRIVATE gpu_queue
                                      ${CUDNN_LIBRARY_PATH}

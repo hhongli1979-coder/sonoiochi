@@ -91,6 +91,14 @@ def set_prefetch_size(size):
     _config.set_op_connector_size(size)
 
 
+def set_rank_id(rank_id):
+    _config.set_rank_id(rank_id)
+
+
+def set_rank_num(rank_num):
+    _config.set_rank_num(rank_num)
+
+
 def get_prefetch_size():
     """
     Get the prefetch size in number of rows.

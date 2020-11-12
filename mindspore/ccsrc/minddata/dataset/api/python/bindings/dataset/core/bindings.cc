@@ -37,6 +37,8 @@ PYBIND_REGISTER(ConfigManager, 0, ([](const py::module *m) {
                     .def("set_num_parallel_workers", &ConfigManager::set_num_parallel_workers)
                     .def("set_worker_connector_size", &ConfigManager::set_worker_connector_size)
                     .def("set_op_connector_size", &ConfigManager::set_op_connector_size)
+                    .def("set_rank_id", &ConfigManager::set_rank_id)
+                    .def("set_rank_num", &ConfigManager::set_rank_num)
                     .def("set_seed", &ConfigManager::set_seed)
                     .def("set_monitor_sampling_interval", &ConfigManager::set_monitor_sampling_interval)
                     .def("get_rows_per_buffer", &ConfigManager::rows_per_buffer)
