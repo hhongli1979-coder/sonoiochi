@@ -117,6 +117,8 @@ class BaseContext {
 
   bool IsVisited(const KernelGraphPtr &kg) const { return visited_graphs_.find(kg) != visited_graphs_.end(); }
 
+  const std::set<KernelGraphPtr> &visited_graphs() const { return visited_graphs_; }
+
  private:
   std::set<KernelGraphPtr> visited_graphs_;
 };
@@ -576,6 +578,39 @@ class ExecuteOrderGenerator {
   ~ExecuteOrderGenerator() = default;
 
   void Run() {
+    GenerateExecuteOrder();
+    EraseParameter();
+    EraseLabel();
+  }
+
+ private:
+  void GenerateGraphOrder(const KernelGraphPtr &graph) {
+    ExecuteOrderGenerator generator(context_, graph);
+    generator.GenerateExecuteOrder();
+  }
+
+  void AppendGraphOrder(std::vector<CNodePtr> &execution_order, const KernelGraphPtr &graph) {
+    auto &order = graph->execution_order();
+    execution_order.insert(execution_order.end(), order.begin(), order.end());
+  }
+
+  bool HasSubGraphs(const CNodePtr &cnode) { return (cnode && AnfAlgo::HasNodeAttr(kAttrChildGraph, cnode)); }
+
+  std::vector<KernelGraphPtr> GetSubGraphs(const CNodePtr &cnode) {
+    return AnfAlgo::GetNodeAttr<std::vector<KernelGraphPtr>>(cnode, kAttrChildGraph);
+  }
+
+  void EraseNodeFromExecOrder(const AnfNodePtr &node,
+                              const NotNull<std::vector<CNodePtr> *> exec_order) {
+    MS_EXCEPTION_IF_NULL(node);
+    auto exec_iter = std::find(exec_order->begin(), exec_order->end(), node);
+    if (exec_iter == exec_order->end()) {
+      MS_LOG(EXCEPTION) << "Cannot find " << node->DebugString() << " in exec order.";
+    }
+    exec_order->erase(exec_iter);
+  }
+
+  void GenerateExecuteOrder() {
     // Mark graph is visited.
     context_.MarkVisited(graph_);
 
@@ -613,21 +648,93 @@ class ExecuteOrderGenerator {
     graph_->set_execution_order(std::move(execution_order));
   }
 
- private:
-  void GenerateGraphOrder(const KernelGraphPtr &graph) {
-    ExecuteOrderGenerator generator(context_, graph);
-    generator.Run();
+  // Erase redundant parameters and assign nodes
+  void EraseParameter() {
+    std::set<CNodePtr> all_nodes;
+    std::vector<CNodePtr> exec_order = graph_->execution_order();
+    std::map<AnfNodePtr, int32_t> param_write_times;
+    auto &all_graphs = context_.visited_graphs();
+    for (auto &graph : all_graphs) {
+      auto out = graph->output();
+      MS_EXCEPTION_IF_NULL(out);
+      auto nodes = TopoSort(out);
+      for (auto &node : nodes) {
+        MS_EXCEPTION_IF_NULL(node);
+        auto cnode = node->cast<CNodePtr>();
+        if (cnode != nullptr) {
+          all_nodes.insert(cnode);
+        }
+      }
+      auto sub_graph_inputs = graph->inputs();
+      for (auto input : sub_graph_inputs) {
+        param_write_times[input]++;
+      }
+    }
+    constexpr size_t assign_target_index = 1;
+    constexpr size_t assign_source_index = 2;
+    for (auto &node : all_nodes) {
+      if (IsPrimitiveCNode(node, prim::kPrimAssign)) {
+        auto param = node->input(assign_target_index);
+        MS_EXCEPTION_IF_NULL(param);
+        if (param->isa<Parameter>()) {
+          param_write_times[param]++;
+        }
+      }
+    }
+    for (auto &node : all_nodes) {
+      if (IsPrimitiveCNode(node, prim::kPrimAssign)) {
+        auto param = node->input(assign_target_index);
+        MS_EXCEPTION_IF_NULL(param);
+        // assign(target, source)
+        // if target only write once, source should replace target, assign node should erase
+        if (param->isa<Parameter>() && param_write_times[param] == 1) {
+          auto source = node->input(assign_source_index);
+          graph_->ReplaceNode(NOT_NULL(param), NOT_NULL(source));
+          EraseNodeFromExecOrder(node, NOT_NULL(&exec_order));
+          param_write_times[param] = 0;
+        }
+      }
+    }
+    graph_->set_execution_order(std::move(exec_order));
   }
 
-  void AppendGraphOrder(std::vector<CNodePtr> &execution_order, const KernelGraphPtr &graph) {
-    auto &order = graph->execution_order();
-    execution_order.insert(execution_order.end(), order.begin(), order.end());
-  }
-
-  bool HasSubGraphs(const CNodePtr &cnode) { return (cnode && AnfAlgo::HasNodeAttr(kAttrChildGraph, cnode)); }
-
-  std::vector<KernelGraphPtr> GetSubGraphs(const CNodePtr &cnode) {
-    return AnfAlgo::GetNodeAttr<std::vector<KernelGraphPtr>>(cnode, kAttrChildGraph);
+  // Erase LabelGoto and LabelSet
+  void EraseLabel() {
+    std::vector<CNodePtr> exec_order = graph_->execution_order();
+    std::set<CNodePtr> nodes{exec_order.begin(), exec_order.end()};
+    std::map<uint32_t, uint32_t> label_count;
+    for (auto &node : nodes) {
+      if (IsPrimitiveCNode(node, prim::kPrimLabelSwitch)) {
+        auto label_switch_list = AnfAlgo::GetNodeAttr<std::vector<uint32_t>>(node, kAttrLabelSwitchList);
+        for (auto index : label_switch_list) {
+          label_count[index]++;
+        }
+      } else if (IsPrimitiveCNode(node, prim::kPrimLabelGoto)) {
+        auto labelgoto_index = AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrLabelIndex);
+        label_count[labelgoto_index]++;
+        auto iter = std::find(exec_order.begin(), exec_order.end(), node);
+        if (iter != exec_order.end() - 1) {
+          auto next_node = *(iter + 1);
+          // LabelGoto and LabelSet direct connection, erase LabelGoto
+          if (IsPrimitiveCNode(next_node, prim::kPrimLabelSet)) {
+            auto labelset_index = AnfAlgo::GetNodeAttr<uint32_t>(next_node, kAttrLabelIndex);
+            if (labelgoto_index == labelset_index) {
+              EraseNodeFromExecOrder(node, NOT_NULL(&exec_order));
+              label_count[labelset_index]--;
+            }
+          }
+        }
+      }
+    }
+    for (auto &node : nodes) {
+      if (IsPrimitiveCNode(node, prim::kPrimLabelSet)) {
+        auto labelset_index = AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrLabelIndex);
+        if (label_count[labelset_index] == 0) {
+          EraseNodeFromExecOrder(node, NOT_NULL(&exec_order));
+        }
+      }
+    }
+    graph_->set_execution_order(std::move(exec_order));
   }
 
   Context &context_;
