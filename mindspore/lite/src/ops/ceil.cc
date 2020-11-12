@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,12 +14,18 @@
  * limitations under the License.
  */
 
-message KVMessage {
-  repeated int32 keys = 1;
-  repeated float values = 2;
-}
+#include "src/ops/ceil.h"
 
-message HeartBeatMessage {
-  // *.*.*.*:port
-  repeated string host_and_port = 1;
-}
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
+namespace mindspore {
+namespace lite {
+#ifndef PRIMITIVE_WRITEABLE
+PrimitiveC *CeilCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Ceil>(primitive); }
+Registry CeilRegistry(schema::PrimitiveType_Ceil, CeilCreator);
+#endif
+
+}  // namespace lite
+}  // namespace mindspore

@@ -27,14 +27,13 @@ namespace mindspore {
 namespace lite {
 class Minimum : public Arithmetic {
  public:
-#ifdef PRIMITIVE_WRITEABLE
-  MS_DECLARE_PARENT(Minimum, Arithmetic);
   Minimum() = default;
+  ~Minimum() = default;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Arithmetic, Arithmetic);
   explicit Minimum(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
   int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
 #else
-  Minimum() = default;
-
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
 };

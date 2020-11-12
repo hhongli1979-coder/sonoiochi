@@ -182,7 +182,9 @@ class AssignAdd(PrimitiveWithInfer):
         >>>
         >>> net = Net()
         >>> value = Tensor(np.ones([1]).astype(np.int64)*100)
-        >>> net(value)
+        >>> output = net(value)
+        >>> print(output)
+        Parameter (name=global_step)
     """
     __mindspore_signature__ = (
         sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
@@ -232,7 +234,9 @@ class AssignSub(PrimitiveWithInfer):
         >>>
         >>> net = Net()
         >>> value = Tensor(np.ones([1]).astype(np.int32)*100)
-        >>> net(value)
+        >>> output = net(value)
+        >>> print(output)
+        Parameter (name=global_step)
     """
 
     __mindspore_signature__ = (
@@ -773,127 +777,6 @@ class BatchMatMul(MatMul):
         if len(x) != len(y) or len(x) < 3:
             raise ValueError('For \'BatchMatMul\' input x, y should be the same dimension size and should be '
                              'greater or equal to 3,' + f' while x size = {len(x)}, y size= {len(y)}')
-
-
-class TensorDot(PrimitiveWithInfer):
-    """
-    Computation of Tensor contraction on arbitrary axes between tensors `a` and `b`.
-
-    Contraction allows for the summation of products of elements of `a` and `b` on specified axes.
-    The same number of axes must be specified for both x1 and x2, and values must be within range
-    of number of dims of both `a` and `b`.
-
-    Selected dims in both inputs must also match.
-
-    axes = 0 leads to outer product, and axes = 1 leads to normal matrix multiplication.
-    axes = 1 is the same as axes = ((0,),(1,) where length of input shape is 2 for both `a` and `b`
-    axes = 2 is the same as axes = ((0,1),(1,2)) where length of input shape is 3 for both `a` and `b`
-
-    Args:
-        **axes** (Union[int, tuple(int), tuple(tuple(int)), list(list(int))]): Single value or
-        tuple/list of length 2 with dimensions specified for `a` and `b` each. If single value `N` passed,
-        automatically picks up first N dims from `a` input shape and last N dims from `b` input shape.
-
-    Inputs:
-        - **x1** (Tensor): First tensor in TensorDot op with datatype float16 or float32
-        - **x2** (Tensor): Second tensor in TensorDot op with datatype float16 or float32
-
-    Outputs:
-        Tensor, the shape of the output tensor is :math:`(N + M)`. Where :math:`N` and :math:`M` are the free axes not
-        contracted in both inputs
-
-    Examples:
-        >>> input_x1 = Tensor(np.ones(shape=[1, 2, 3]), mindspore.float32)
-        >>> input_x2 = Tensor(np.ones(shape=[3, 1, 2]), mindspore.float32)
-        >>> tensordot = P.TensorDot(((0,1),(1,2)))
-        >>> output = tensordot(input_x1, input_x2)
-    """
-
-    @prim_attr_register
-    def __init__(self, axes):
-        self.axes = axes
-        validator.check_value_type('axes', axes, [int, tuple, list], self.name)
-        if not isinstance(self.axes, int):
-            self.axes = list(self.axes)  # to avoid immutability issues
-            if len(self.axes) != 2:
-                raise ValueError("Require two axes inputs, given less")
-            self.int_to_tuple_conv()  # convert before length checks
-            if len(self.axes[0]) != len(self.axes[1]):
-                raise ValueError("Axes have to be the same size/length")
-            if len(self.axes[0]) != len(set(self.axes[0])) or len(self.axes[1]) != len(set(self.axes[1])):
-                raise ValueError("Axes cannot have duplicating values")
-            self.add_prim_attr("axes", self.axes)
-
-    def int_to_tuple_conv(self):
-        """
-        Converts ints to tuples in input axes, expected by most validation checks.
-        """
-        for x in [0, 1]:
-            if isinstance(self.axes[x], int):
-                self.axes[x] = (self.axes[x],)
-
-    def check_input_axes(self, x1_shape, x2_shape):
-        """
-        Convert from single int axes to 2d tuple if required and check for validity with inputs.
-        """
-        if isinstance(self.axes, int):
-            if self.axes <= 0:
-                # outer product, no input validation required
-                self.axes = ([], [])  # no axes selected for either
-                return
-            if self.axes > len(x1_shape) or self.axes > len(x2_shape):
-                raise ValueError(
-                    "Axes value too high for given input arrays dimensions.")
-            x1_ind = tuple(range(len(x1_shape))[-1 * self.axes:])
-            x2_ind = tuple(range(len(x2_shape))[:self.axes])
-            self.axes = tuple((x1_ind, x2_ind))
-            self.int_to_tuple_conv()
-        for i in range(len(self.axes[0])):  # sizes already validated
-            if x1_shape[self.axes[0][i]] != x2_shape[self.axes[1][i]]:
-                raise ValueError(
-                    "Given Axes are incompatible with given input arrays")
-
-    def calc_new_shape(self, shape, position=0):
-        """
-        Calculate transpose and reshape parameters for input transformations,
-        'position' refers to whether tensor is first or second in the op.
-        """
-        contraction_axes = [i if i >= 0 else i + len(shape) for i in self.axes[position]]
-        prod_contraction = int(np.prod([shape[i] for i in contraction_axes]))
-        free_axes = [i for i in range(len(shape)) if i not in contraction_axes]
-        free_dims = [shape[i] for i in free_axes]
-        prod_free = int(np.prod(free_dims))
-
-        transpose_perm = list(contraction_axes) + free_axes if position else free_axes + list(contraction_axes)
-        new_shape = [prod_contraction, prod_free] if position else [prod_free, prod_contraction]
-        return new_shape, transpose_perm, free_dims
-
-    def generate_transform_dims(self, x1_shape, x2_shape):
-        """
-        Initiate calls for input transform calculations and calculate paramters for output
-        and for backprop tranformations.
-        """
-        self.x1_reshape_fwd, self.x1_transpose_fwd, x1_ret = self.calc_new_shape(x1_shape, 0)
-        self.x2_reshape_fwd, self.x2_transpose_fwd, x2_ret = self.calc_new_shape(x2_shape, 1)
-        self.output_shape = x1_ret + x2_ret  # combine free axes from both inputs
-        self.x1_reshape_back = [x1_shape[x] for x in self.x1_transpose_fwd]
-        self.x2_reshape_back = [x2_shape[x] for x in self.x2_transpose_fwd]
-
-    def infer_shape(self, x1, x2):
-        self.check_input_axes(x1, x2)
-        self.generate_transform_dims(x1, x2)
-        # processed parameters for reading directly into kernel
-        self.add_prim_attr('x1_transpose_fwd', self.x1_transpose_fwd)
-        self.add_prim_attr('x2_transpose_fwd', self.x2_transpose_fwd)
-        self.add_prim_attr('x1_reshape_fwd', self.x1_reshape_fwd)
-        self.add_prim_attr('x2_reshape_fwd', self.x2_reshape_fwd)
-        return self.output_shape
-
-    def infer_dtype(self, x1, x2):
-        args = {"x1": x1, "x2": x2}
-        valid_dtypes = [mstype.float16, mstype.float32]
-        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
-        return x1
 
 
 class CumSum(PrimitiveWithInfer):
@@ -1772,7 +1655,7 @@ class Erfc(PrimitiveWithInfer):
         >>> input_x = Tensor(np.array([-1, 0, 1, 2, 3]), mindspore.float32)
         >>> erfc = P.Erfc()
         >>> erfc(input_x)
-        [1.8427168, 0., 0.1572832, 0.00469124, 0.00002235]
+        [1.8427168, 1.0, 0.1572832, 0.00469124, 0.00002235]
     """
 
     @prim_attr_register
@@ -2895,6 +2778,8 @@ class FloatStatus(PrimitiveWithInfer):
         >>> float_status = P.FloatStatus()
         >>> input_x = Tensor(np.array([np.log(-1), 1, np.log(0)]), mindspore.float32)
         >>> result = float_status(input_x)
+        >>> print(result)
+        [1.]
     """
 
     @prim_attr_register
@@ -3345,8 +3230,9 @@ class Atan(PrimitiveWithInfer):
         >>> tan = P.Tan()
         >>> output_y = tan(input_x)
         >>> atan = P.Atan()
-        >>> atan(output_y)
-        [[1.047, 07850001]]
+        >>> output = atan(output_y)
+        >>> print(output)
+        [[1.047, 0.7850001]]
     """
 
     @prim_attr_register
@@ -3471,7 +3357,7 @@ class BitwiseAnd(_BitwiseBinaryOp):
         - **input_x2** (Tensor) - The input tensor with same type as the `input_x1`.
 
     Outputs:
-        - **y** (Tensor) - The same type as the `input_x1`.
+        Tensor, has the same type as the `input_x1`.
 
     Examples:
          >>> input_x1 = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mstype.int16)
@@ -3497,7 +3383,7 @@ class BitwiseOr(_BitwiseBinaryOp):
         - **input_x2** (Tensor) - The input tensor with same type as the `input_x1`.
 
     Outputs:
-        - **y** (Tensor) - The same type as the `input_x1`.
+        Tensor, has the same type as the `input_x1`.
 
     Examples:
          >>> input_x1 = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mstype.int16)
@@ -3523,7 +3409,7 @@ class BitwiseXor(_BitwiseBinaryOp):
         - **input_x2** (Tensor) - The input tensor with same type as the `input_x1`.
 
     Outputs:
-        - **y** (Tensor) - The same type as the `input_x1`.
+        Tensor, has the same type as the `input_x1`.
 
     Examples:
          >>> input_x1 = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mstype.int16)
@@ -3539,10 +3425,11 @@ class BesselI0e(PrimitiveWithInfer):
     Computes BesselI0e of input element-wise.
 
     Inputs:
-        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`. Data type must be float16 or
+          float32.
 
     Outputs:
-        Tensor, has the same shape as `input_x`. Data type must be float16 or float32.
+        Tensor, has the same shape as `input_x`.
 
     Examples:
         >>> bessel_i0e = P.BesselI0e()
@@ -3568,10 +3455,11 @@ class BesselI1e(PrimitiveWithInfer):
     Computes BesselI1e of input element-wise.
 
     Inputs:
-        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`. Data type must be float16 or
+          float32.
 
     Outputs:
-        Tensor, has the same shape as `input_x`. Data type must be float16 or float32.
+        Tensor, has the same shape as `input_x`.
 
     Examples:
         >>> bessel_i1e = P.BesselI1e()
