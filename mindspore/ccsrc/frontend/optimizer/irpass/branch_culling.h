@@ -126,6 +126,14 @@ class ConvertSwitchReplacement : public OptimizerCaller {
       auto trans_g2 = internal::TransformGraphCondFalseBranchNodes(g2_, x_);
 
       std::vector<AnfNodePtr> params;
+      auto cnode = node->cast<CNodePtr>();
+      if (cnode && cnode->size() > 1) {
+        // There are arguments for the call of switch result,
+        // usually these are monad states added by auto-monad.
+        for (size_t i = 1; i < cnode->size(); ++i) {
+          params.push_back(cnode->inputs().at(i));
+        }
+      }
       auto fg = node->func_graph();
       auto cloned_g1 = InlineClone(trans_g1, fg, params);
       auto cloned_g2 = InlineClone(trans_g2, fg, params);
