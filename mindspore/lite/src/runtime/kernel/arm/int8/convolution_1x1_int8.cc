@@ -349,29 +349,60 @@ void Convolution1x1Int8CPUKernel::Pre1x1Trans(int8_t *src_input, int8_t *src_out
 }
 
 int Convolution1x1Int8CPUKernel::RunArm64(int task_id) {
-  if (task_id > 0) {
+  int cur_stride = thread_stride_ * C4NUM;
+  int res_stride = matmul_param_->row_ - task_id * thread_stride_ * C4NUM;
+  int cur_hw = MSMIN(cur_stride, res_stride);
+  if (cur_hw <= 0) {
     return RET_OK;
   }
 
-  RowMajor2Row16x4MajorInt8(input_ptr_, packed_input_, matmul_param_->row_, matmul_param_->deep_);
-  PackInputSum16x4Int8(packed_input_, input_sum_, filter_zp_ptr_, conv_param_);
+  int8_t *hw_in = input_ptr_ + task_id * thread_stride_ * C4NUM * conv_param_->input_channel_;
+  int8_t *hw_out = output_ptr_ + task_id * thread_stride_ * C4NUM * conv_param_->output_channel_;
+  int8_t *hw_packed_in = packed_input_ + task_id * thread_stride_ * C4NUM * matmul_param_->deep_16_;
+  int32_t *hw_input_sum = filter_peroc_ ? input_sum_ + task_id * thread_stride_ * C4NUM * matmul_param_->col_4_
+                                        : input_sum_ + task_id * thread_stride_ * C4NUM;
 
-  Conv1x1Int8(packed_input_, packed_weight_, output_ptr_, input_sum_, reinterpret_cast<int32_t *>(bias_data_),
-              matmul_param_->row_, matmul_param_->col_, matmul_param_->deep_16_, left_shift_, right_shift_, multiplier_,
-              conv_param_);
+  RowMajor2Row16x4MajorInt8(hw_in, hw_packed_in, cur_hw, matmul_param_->deep_);
+
+  if (filter_peroc_) {
+    PackInputSum16x4PerChannel(hw_packed_in, hw_input_sum, filter_zp_ptr_, cur_hw, matmul_param_->deep_,
+                               matmul_param_->col_);
+  } else {
+    PackInputSum16x4PerLayer(hw_packed_in, hw_input_sum, conv_param_->conv_quant_arg_.filter_quant_args_[0].zp_,
+                             UP_ROUND(cur_hw, C4NUM), matmul_param_->deep_16_);
+  }
+
+  Conv1x1Int8(hw_packed_in, packed_weight_, hw_out, hw_input_sum, reinterpret_cast<int32_t *>(bias_data_), cur_hw,
+              matmul_param_->col_, matmul_param_->deep_16_, left_shift_, right_shift_, multiplier_, conv_param_);
   return RET_OK;
 }
 
 int Convolution1x1Int8CPUKernel::RunArm32(int task_id) {
-  if (task_id > 0) {
+  int cur_stride = thread_stride_ * C4NUM;
+  int res_stride = matmul_param_->row_ - task_id * thread_stride_ * C4NUM;
+  int cur_hw = MSMIN(cur_stride, res_stride);
+  if (cur_hw <= 0) {
     return RET_OK;
   }
-  RowMajor2Row16x4MajorInt8(input_ptr_, packed_input_, matmul_param_->row_, matmul_param_->deep_);
-  PackInputSum16x4Int8(packed_input_, input_sum_, filter_zp_ptr_, conv_param_);
 
-  Conv1x1Int8Arm32(packed_input_, packed_weight_, output_ptr_, input_sum_, reinterpret_cast<int32_t *>(bias_data_),
-                   matmul_param_->row_, matmul_param_->col_, matmul_param_->deep_16_, left_shift_, right_shift_,
-                   multiplier_, conv_param_);
+  int8_t *hw_in = input_ptr_ + task_id * thread_stride_ * C4NUM * conv_param_->input_channel_;
+  int8_t *hw_out = output_ptr_ + task_id * thread_stride_ * C4NUM * conv_param_->output_channel_;
+  int8_t *hw_packed_in = packed_input_ + task_id * thread_stride_ * C4NUM * matmul_param_->deep_16_;
+  int32_t *hw_input_sum = filter_peroc_ ? input_sum_ + task_id * thread_stride_ * C4NUM * matmul_param_->col_2_
+                                        : input_sum_ + task_id * thread_stride_ * C4NUM;
+
+  RowMajor2Row16x4MajorInt8(hw_in, hw_packed_in, cur_hw, matmul_param_->deep_);
+
+  if (filter_peroc_) {
+    PackInputSum16x4PerChannelArm32(hw_packed_in, hw_input_sum, filter_zp_ptr_, cur_hw, conv_param_->input_channel_,
+                                    conv_param_->output_channel_);
+  } else {
+    PackInputSum16x4PerLayer(hw_packed_in, hw_input_sum, conv_param_->conv_quant_arg_.filter_quant_args_[0].zp_,
+                             UP_ROUND(cur_hw, C4NUM), matmul_param_->deep_16_);
+  }
+
+  Conv1x1Int8Arm32(hw_packed_in, packed_weight_, hw_out, hw_input_sum, reinterpret_cast<int32_t *>(bias_data_), cur_hw,
+                   matmul_param_->col_, matmul_param_->deep_16_, left_shift_, right_shift_, multiplier_, conv_param_);
 
   return RET_OK;
 }
