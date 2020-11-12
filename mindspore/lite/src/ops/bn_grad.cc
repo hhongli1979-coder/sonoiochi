@@ -16,6 +16,10 @@
 
 #include "src/ops/bn_grad.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -73,6 +77,12 @@ int BNGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers:
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *BNGradCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<BNGrad>(primitive);
+}
+Registry BNGradRegistry(schema::PrimitiveType_BNGrad, BNGradCreator);
+
 
 float BNGrad::GetEps() const { return this->primitive_->value_as_BNGrad()->eps(); }
 float BNGrad::GetMomentum() const { return this->primitive_->value_as_BNGrad()->momentum(); }

@@ -33,14 +33,16 @@ Specifically, Transformer contains six encoder modules and six decoder modules. 
 
 # [Dataset](#contents)
 
+Note that you can run the scripts based on the dataset mentioned in original paper or widely used in relevant domain/network architecture. In the following sections, we will introduce how to run the scripts using the related dataset below.
+
 - *WMT Englis-German* for training.
 - *WMT newstest2014* for evaluation. 
 
 
 # [Environment Requirements](#contents)
 
-- Hardware（Ascend）
-  - Prepare hardware environment with Ascend processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources. 
+- Hardware（Ascend/GPU）
+  - Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources. 
 - Framework
   - [MindSpore](https://gitee.com/mindspore/mindspore)
 - For more information, please check the resources below：
@@ -193,10 +195,10 @@ Parameters for learning rate:
 
 - Set options in `config.py`, including loss_scale, learning rate and network hyperparameters. Click [here](https://www.mindspore.cn/tutorial/training/zh-CN/master/use/data_preparation.html) for more information about dataset.
 
-- Run `run_standalone_train_ascend.sh` for non-distributed training of Transformer model.
+- Run `run_standalone_train.sh` for non-distributed training of Transformer model.
 
     ``` bash
-    sh scripts/run_standalone_train_ascend.sh DEVICE_ID EPOCH_SIZE DATA_PATH
+    sh scripts/run_standalone_train.sh DEVICE_TARGET DEVICE_ID EPOCH_SIZE DATA_PATH
     ```
 - Run `run_distribute_train_ascend.sh` for distributed training of Transformer model.
 
@@ -233,11 +235,11 @@ Parameters for learning rate:
 
 ### Training Performance 
 
-| Parameters                 | Transformer                                                    |
+| Parameters                 | Ascend                                                         |
 | -------------------------- | -------------------------------------------------------------- |
 | Resource                   | Ascend 910                                                     |
-| uploaded Date              | 06/09/2020 (month/day/year)                                    |
-| MindSpore Version          | 0.5.0-beta                                                     |
+| uploaded Date              | 09/15/2020 (month/day/year)                                    |
+| MindSpore Version          | 1.0.0                                                          |
 | Dataset                    | WMT Englis-German                                              |
 | Training Parameters        | epoch=52, batch_size=96                                        |
 | Optimizer                  | Adam                                                           |
@@ -252,11 +254,11 @@ Parameters for learning rate:
 
 ### Evaluation Performance
 
-| Parameters          | GoogleNet                   |
+| Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
 | Resource            | Ascend 910                  |
-| Uploaded Date       | 06/09/2020 (month/day/year) |
-| MindSpore Version   | 0.5.0-beta                  |
+| Uploaded Date       | 09/15/2020 (month/day/year) |
+| MindSpore Version   | 1.0.0                       |
 | Dataset             | WMT newstest2014            |
 | batch_size          | 1                           |
 | outputs             | BLEU score                  |

@@ -302,6 +302,19 @@ class Dataset:
             >>> # Create a dataset where every 100 rows is combined into a batch
             >>> # and drops the last incomplete batch if there is one.
             >>> data = data.batch(100, True)
+            >>>
+            >>> # resize image according to its batch number, if it's 5-th batch, resize to (5^2, 5^2) = (25, 25)
+            >>> def np_resize(col, batchInfo):
+            >>>     output = col.copy()
+            >>>     s = (batchInfo.get_batch_num() + 1) ** 2
+            >>>     index = 0
+            >>>     for c in col:
+            >>>         img = Image.fromarray(c.astype('uint8')).convert('RGB')
+            >>>         img = img.resize((s, s), Image.ANTIALIAS)
+            >>>         output[index] = np.array(img)
+            >>>         index += 1
+            >>>     return (output,)
+            >>> data = data.batch(batch_size=8, input_columns=["image"], per_batch_map=np_resize)
         """
         return BatchDataset(self, batch_size, drop_remainder, num_parallel_workers, per_batch_map, input_columns,
                             output_columns, column_order, pad_info)
@@ -1134,7 +1147,8 @@ class Dataset:
             1. To save the samples in order, set dataset's shuffle to False and num_files to 1.
             2. Before calling the function, do not use batch operator, repeat operator or data augmentation operators
                with random attribute in map operator.
-            3. Mindrecord does not support DE_UINT64, multi-dimensional DE_UINT8(drop dimension) nor
+            3. Can not save number type tensor whose shape is dynamic.
+            4. Mindrecord does not support DE_UINT64, multi-dimensional DE_UINT8(drop dimension) nor
                multi-dimensional DE_STRING.
 
         Args:
@@ -2152,6 +2166,8 @@ class MapDataset(DatasetOp):
         new_op.operations = self.operations
         new_op.dataset_size = self.dataset_size
         new_op.callbacks = self.callbacks
+        if hasattr(self, "__total_batch__"):
+            new_op.__total_batch__ = self.__total_batch__
         return new_op
 
     # Iterator bootstrap will be called on iterator construction.
@@ -2507,6 +2523,7 @@ class ConcatDataset(DatasetOp):
             if isinstance(child, BatchDataset):
                 raise TypeError("The parameter %s of concat must not be BatchDataset!" % (child))
 
+            # if child is mappable and the length is greater than 0
             if not self._children_flag_and_nums[index][0] and self._children_flag_and_nums[index][1]:
 
                 tem_value = cumulative_samples_nums + self._children_flag_and_nums[index][1]
@@ -2623,6 +2640,8 @@ class TransferDataset(DatasetOp):
         args["device_type"] = self._device_type
         args["device_id"] = self._device_id
         args["send_epoch_end"] = self._send_epoch_end
+        if hasattr(self.children[0], "__total_batch__"):
+            args["total_batch"] = self.children[0].__total_batch__
         return args
 
     def create_dict_iterator(self, num_epochs=-1, output_numpy=False):
@@ -3047,7 +3066,10 @@ class MindDataset(MappableDataset):
     A source dataset that reads MindRecord files.
 
     Args:
-        dataset_file (Union[str, list[str]]): One of file names or file list in dataset.
+        dataset_file (Union[str, list[str]]): If dataset_file is a str, it represents for
+            a file name of one component of a mindrecord source, other files with identical source
+            in the same path will be found and loaded automatically. If dataset_file is a list,
+            it represents for a list of dataset files to be read directly.
         columns_list (list[str], optional): List of columns to be read (default=None).
         num_parallel_workers (int, optional): The number of readers (default=None).
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset
@@ -3059,7 +3081,7 @@ class MindDataset(MappableDataset):
             dataset (default=None, sampler is exclusive
             with shuffle and block_reader). Support list: SubsetRandomSampler,
             PkSampler, RandomSampler, SequentialSampler, DistributedSampler.
-        padded_sample (dict, optional): Samples will be appended to dataset, which
+        padded_sample (dict, optional): Samples will be appended to dataset, where
             keys are the same as column_list.
         num_padded (int, optional): Number of padding samples. Dataset size
             plus num_padded should be divisible by num_shards.
@@ -3221,21 +3243,19 @@ def _cpp_sampler_fn(sampler, dataset):
         yield tuple([np.array(x, copy=False) for x in val])
 
 
-def _cpp_sampler_fn_mp(sampler, dataset, num_worker, multi_process):
+def _cpp_sampler_fn_mp(sampler, sample_fn):
     """
     Multiprocessing generator function wrapper for mappable dataset with cpp sampler.
     """
     indices = sampler.get_indices()
-    sample_fn = SamplerFn(dataset, num_worker, multi_process)
     return sample_fn.process(indices)
 
 
-def _py_sampler_fn_mp(sampler, num_samples, dataset, num_worker, multi_process):
+def _py_sampler_fn_mp(sampler, num_samples, sample_fn):
     """
     Multiprocessing generator function wrapper for mappable dataset with Python sampler.
     """
     indices = _fetch_py_sampler_indices(sampler, num_samples)
-    sample_fn = SamplerFn(dataset, num_worker, multi_process)
     return sample_fn.process(indices)
 
 
@@ -3281,17 +3301,21 @@ class SamplerFn:
         self.multi_process = multi_process
         # Event for end of epoch
         if multi_process is True:
-            self.eoe = multiprocessing.Event()
+            self.eof = multiprocessing.Event()
         else:
-            self.eoe = threading.Event()
             self.eof = threading.Event()
         # Create workers
         for _ in range(num_worker):
             if multi_process is True:
-                worker = _GeneratorWorkerMp(dataset, self.eoe)
+                worker = _GeneratorWorkerMp(dataset, self.eof)
+                worker.daemon = True
+                # When multi processes fork a subprocess, the lock of the main process is copied to the subprocess,
+                # which may cause deadlock. Therefore, the subprocess startup is performed in che initialization phase.
+                # In this phase, the main process is not locked.
+                worker.start()
             else:
-                worker = _GeneratorWorkerMt(dataset, self.eoe, self.eof)
-            worker.daemon = True
+                worker = _GeneratorWorkerMt(dataset, self.eof)
+                worker.daemon = True
             self.workers.append(worker)
 
     def process(self, indices):
@@ -3299,13 +3323,17 @@ class SamplerFn:
         The main process, start the child process or child thread, and fill the index queue.
         Get the result and return.
         """
+        for w in self.workers:
+            # Check whether the queue of the subprocess is empty.
+            if not w.queue_empty():
+                raise Exception("The queue of the subprocess is not empty.")
+            # Start all workers
+            if not w.is_alive():
+                w.start()
+
         # Fill initial index queues
         idx_cursor = 0
         idx_cursor = _fill_worker_indices(self.workers, indices, idx_cursor)
-
-        # Start all workers
-        for w in self.workers:
-            w.start()
 
         # Fetch results
         for i in range(len(indices)):
@@ -3322,64 +3350,31 @@ class SamplerFn:
                 raise Exception("Generator worker receives KeyboardInterrupt")
             if idx_cursor < len(indices):
                 idx_cursor = _fill_worker_indices(self.workers, indices, idx_cursor)
-            # Set end-of-epoch (eoe) event once all indices are sent
-            if idx_cursor == len(indices) and not self.eoe.is_set():
-                self.eoe.set()
             yield tuple([np.array(x, copy=False) for x in result])
 
     def __del__(self):
-        self.eoe.set()
-        if self.multi_process is False:
-            self.eof.set()
-            for w in self.workers:
-                w.join()
+        self.eof.set()
 
 
-def _generator_worker_loop_mp(dataset, idx_queue, result_queue, eoe):
+def _generator_worker_loop(dataset, idx_queue, result_queue, eof):
     """
-    Multiprocessing generator worker process loop
+    Multithread or multiprocess generator worker process loop.
     """
     while True:
         # Fetch index, block
         try:
-            idx = idx_queue.get()
-        except KeyboardInterrupt:
-            raise Exception("Generator worker receives KeyboardInterrupt")
-        if idx is None:
-            # When the queue is out of scope from master process, a None item can be fetched from the queue.
-            # Upon receiving None, worker process should check if EOE is set.
-            assert eoe.is_set(), ""
-            return
-        # Fetch data, any exception from __getitem__ will terminate worker and timeout master process
-        result = dataset[idx]
-        # Send data, block
-        try:
-            result_queue.put(result)
-        except KeyboardInterrupt:
-            raise Exception("Generator worker receives KeyboardInterrupt")
-        del result, idx
-
-
-def _generator_worker_loop_mt(dataset, idx_queue, result_queue, eoe, eof):
-    """
-    Multithread generator worker process loop.
-    """
-    while True:
-        # Fetch index, block
-        try:
-            # Index is generated very fast, so the timeout is very short
-            idx = idx_queue.get(timeout=0.01)
+            idx = idx_queue.get(timeout=1)
         except KeyboardInterrupt:
             raise Exception("Generator worker receives KeyboardInterrupt")
         except queue.Empty:
-            if eof.is_set() or eoe.is_set():
+            if eof.is_set():
                 return
-            # If end-of-epoch (eoe) or end-of-file (eof) is not set, continue to get data from idx_queue
+            # If end-of-file (eof) is not set, continue to get data from idx_queue
             continue
         if idx is None:
             # When the queue is out of scope from master process, a None item can be fetched from the queue.
-            # Upon receiving None, worker process should check if EOE is set.
-            assert eoe.is_set(), ""
+            # Upon receiving None, worker process should check if eof is set.
+            assert eof.is_set(), ""
             return
         if eof.is_set():
             return
@@ -3398,8 +3393,6 @@ def _generator_worker_loop_mt(dataset, idx_queue, result_queue, eoe, eof):
                 continue
             break
         del result, idx
-        if eoe.is_set() and idx_queue.empty():
-            return
 
 
 class _GeneratorWorkerMt(threading.Thread):
@@ -3407,10 +3400,10 @@ class _GeneratorWorkerMt(threading.Thread):
     Worker process for multithread Generator.
     """
 
-    def __init__(self, dataset, eoe, eof):
+    def __init__(self, dataset, eof):
         self.idx_queue = queue.Queue(16)
         self.res_queue = queue.Queue(16)
-        super().__init__(target=_generator_worker_loop_mt, args=(dataset, self.idx_queue, self.res_queue, eoe, eof))
+        super().__init__(target=_generator_worker_loop, args=(dataset, self.idx_queue, self.res_queue, eof))
 
     def put(self, item):
         """
@@ -3424,16 +3417,25 @@ class _GeneratorWorkerMt(threading.Thread):
         """
         return self.res_queue.get(timeout=30)
 
+    def queue_empty(self):
+        if not self.idx_queue.empty():
+            logger.error("idx_queue is not empty")
+            return False
+        if not self.res_queue.empty():
+            logger.error("res_queue is not empty")
+            return False
+        return True
+
 
 class _GeneratorWorkerMp(multiprocessing.Process):
     """
     Worker process for multiprocess Generator.
     """
 
-    def __init__(self, dataset, eoe):
+    def __init__(self, dataset, eof):
         self.idx_queue = multiprocessing.Queue(16)
         self.res_queue = multiprocessing.Queue(16)
-        super().__init__(target=_generator_worker_loop_mp, args=(dataset, self.idx_queue, self.res_queue, eoe))
+        super().__init__(target=_generator_worker_loop, args=(dataset, self.idx_queue, self.res_queue, eof))
 
     def put(self, item):
         """
@@ -3448,6 +3450,15 @@ class _GeneratorWorkerMp(multiprocessing.Process):
         # Relax 10s to 30s, since it sometimes will cause "Generator worker process timeout"
         # when we run too many iterators with infinite epoch(num_epoch=-1)
         return self.res_queue.get(timeout=30)
+
+    def queue_empty(self):
+        if not self.idx_queue.empty():
+            logger.error("idx_queue is not empty")
+            return False
+        if not self.res_queue.empty():
+            logger.error("res_queue is not empty")
+            return False
+        return True
 
     def __del__(self):
         # Try to destruct here, sometimes the class itself will be destructed in advance,
@@ -3631,6 +3642,8 @@ class GeneratorDataset(MappableDataset):
         new_op.num_samples = copy.deepcopy(self.num_samples, memodict)
         new_op.dataset_size = self.dataset_size
         new_op.sampler = copy.deepcopy(self.sampler)
+        if hasattr(self, "__total_batch__"):
+            new_op.__total_batch__ = self.__total_batch__
         if new_op.sampler is not None and hasattr(self.source, "__getitem__"):
             if isinstance(new_op.sampler, (samplers.SequentialSampler, samplers.DistributedSampler,
                                            samplers.RandomSampler, samplers.SubsetRandomSampler,
@@ -3639,16 +3652,14 @@ class GeneratorDataset(MappableDataset):
                 sampler_instance.set_num_rows(len(self.source))
                 sampler_instance.initialize()
                 if new_op.num_parallel_workers > 1:
-                    new_op.source = (lambda: _cpp_sampler_fn_mp(sampler_instance, self.source,
-                                                                new_op.num_parallel_workers,
-                                                                self.python_multiprocessing))
+                    sample_fn = SamplerFn(self.source, new_op.num_parallel_workers, self.python_multiprocessing)
+                    new_op.source = (lambda: _cpp_sampler_fn_mp(sampler_instance, sample_fn))
                 else:
                     new_op.source = (lambda: _cpp_sampler_fn(sampler_instance, self.source))
             else:
                 if new_op.num_parallel_workers > 1:
-                    new_op.source = (lambda: _py_sampler_fn_mp(new_op.sampler, new_op.num_samples, self.source,
-                                                               new_op.num_parallel_workers,
-                                                               self.python_multiprocessing))
+                    sample_fn = SamplerFn(self.source, new_op.num_parallel_workers, self.python_multiprocessing)
+                    new_op.source = (lambda: _py_sampler_fn_mp(new_op.sampler, new_op.num_samples, sample_fn))
                 else:
                     new_op.source = (lambda: _py_sampler_fn(new_op.sampler, new_op.num_samples, self.source))
         else:
@@ -5698,10 +5709,11 @@ class NumpySlicesDataset(GeneratorDataset):
 
     Args:
         data (Union[list, tuple, dict]) Input of given data. Supported data types include: list, tuple, dict and other
-            NumPy formats. Input data will be sliced along the first dimension and generate additional rows.
-            Large data is not recommended to be loaded in this way as data is loading into memory.
+            NumPy formats. Input data will be sliced along the first dimension and generate additional rows, if input is
+            list, there will be one column in each row, otherwise there tends to be multi columns. Large data is not
+            recommended to be loaded in this way as data is loading into memory.
         column_names (list[str], optional): List of column names of the dataset (default=None). If column_names is not
-            provided, when data is dict, column_names will be its keys, otherwise it will be like column_1, column_2 ...
+            provided, when data is dict, column_names will be its keys, otherwise it will be like column_0, column_1 ...
         num_samples (int, optional): The number of samples to be included in the dataset (default=None, all images).
         num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.

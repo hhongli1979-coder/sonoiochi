@@ -1,150 +1,422 @@
+#pragma OPENCL EXTENSION cl_khr_fp16 : enable
+
+__constant sampler_t smp_zero = CLK_NORMALIZED_COORDS_FALSE | CLK_ADDRESS_CLAMP | CLK_FILTER_NEAREST;
+
 #define CI_TILE 4
-#define CO_TILE 4
+#define MAX_IMAGE2D_SIZE 65535
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
-// #define __global
-// #pragma OPENCL EXTENSION cl_arm_printf : enable
-__kernel void convolution_NHWC_OHWI(__global float *input, __global float *weight, __global float *bias,
-                                    __global float *output,
-                                    const int4 input_shape,    // NHWC
-                                    const int4 output_shape,   // NHWC
-                                    const int4 kernel_stride,  // kernelHW_strideHW
-                                    const int4 pad) {
-  int ow = get_global_id(0);
-  int oh = get_global_id(1);
-  int co_slice = get_global_id(2);
 
-  int CI = input_shape.w, IH = input_shape.y, IW = input_shape.z;
-  int CO = output_shape.w, OH = output_shape.y, OW = output_shape.z;
-  int KH = kernel_stride.x, KW = kernel_stride.y;
-  int strideH = kernel_stride.z, strideW = kernel_stride.w;
-  int padTop = pad.x, padLeft = pad.z;
-  int CI_SLICES = UP_DIV(CI, CI_TILE);
-  int CO_SLICES = UP_DIV(CO, CO_TILE);
+#define ActType_Relu 1
+#define ActType_Relu6 3
 
-  if (oh >= OH || ow >= OW || co_slice >= CO_SLICES) return;
+#define DEFINE_ARGS                                                               \
+  const int N = input_shape.x;                                                    \
+  const int IH = input_shape.y, IW = input_shape.z, CI_SLICES = input_shape.w;    \
+  const int OH = output_shape.y, OW = output_shape.z, CO_SLICES = output_shape.w; \
+  const int KH = kernel_stride.x, KW = kernel_stride.y;                           \
+  const int strideH = kernel_stride.z, strideW = kernel_stride.w;                 \
+  const int padTop = pad.x, padBottom = pad.y, padLeft = pad.z, padRight = pad.w; \
+  const int dilationH = dilation.x, dilationW = dilation.y;                       \
+                                                                                  \
+  const int n_oh = get_global_id(0);                                              \
+  const int ow = get_global_id(1) * BlockW;                                       \
+  const int co_slice = get_global_id(2) * BlockC;                                 \
+  const int OH_SLICES = UP_DIV(OH, BlockH);                                       \
+  const int n = n_oh / OH_SLICES;                                                 \
+  const int oh = (n_oh % OH_SLICES) * BlockH;                                     \
+  if (n >= N || oh >= OH || ow >= OW || co_slice >= CO_SLICES) {                  \
+    return;                                                                       \
+  }
 
-  float4 acc = (float4)(0.0f, 0.0f, 0.0f, 0.0f);
+__kernel void Convolution_H1W1C1(__read_only image2d_t input, __write_only image2d_t output, __global FLT4 *weight,
+                                 __global FLT4 *bias, const int4 input_shape, const int4 output_shape,
+                                 const int4 kernel_stride, const int4 pad, const int2 dilation, const int act_type) {
+  const int BlockH = 1;
+  const int BlockW = 1;
+  const int BlockC = 1;
+  DEFINE_ARGS;
+
+  const int oh0 = oh + 0;
+  const int n_oh0 = n * OH + oh0;
+  const int ow0 = ow + 0;
+  const int co_slice0 = co_slice + 0;
+
+  FLT4 out_h0_w0_c0 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+
+  __global FLT4 *weight_ptr = weight + co_slice / BlockC * KH * KW * CI_SLICES * BlockC * CI_TILE;
+
   for (int kh = 0; kh < KH; ++kh) {
-    int ih = kh + oh * strideH - padTop;
+    const int ih0 = kh * dilationH + oh0 * strideH - padTop;
+    const int y_idx0 = (ih0 >= 0 && ih0 < IH) ? n * IH + ih0 : -1;
+
     for (int kw = 0; kw < KW; ++kw) {
-      int iw = kw + ow * strideW - padLeft;
-      for (int ci_slice = 0; ci_slice < CI_SLICES; ++ci_slice) {
-        for (int ci_inner = 0; ci_inner < CI_TILE; ++ci_inner) {
-          int ci = ci_slice * CI_TILE + ci_inner;
-          if (ci >= CI) break;
+      const int iw0 = kw * dilationW + ow0 * strideW - padLeft;
+      int x_idx0 = iw0 * CI_SLICES;
 
-          int input_idx = ih * IW * CI + iw * CI + ci;
-          float value = 0;
-          if (ih < 0 || ih >= IH || iw < 0 || iw >= IW)
-            value = 0;
-          else
-            value = input[input_idx];
+      for (int ci_slice = 0; ci_slice < CI_SLICES; ci_slice++) {
+        FLT4 in_h0_w0 = READ_IMAGE(input, smp_zero, (int2)(x_idx0, y_idx0));
+        x_idx0++;
 
-          int CO_OFFSET = KH * KW * CI;
-          int weight_idx = (co_slice * CO_TILE) * CO_OFFSET + kh * KW * CI + kw * CI + ci;
-          acc.x += weight[weight_idx + 0 * CO_OFFSET] * value;
-          acc.y += weight[weight_idx + 1 * CO_OFFSET] * value;
-          acc.z += weight[weight_idx + 2 * CO_OFFSET] * value;
-          acc.w += weight[weight_idx + 3 * CO_OFFSET] * value;
-        }
+        out_h0_w0_c0 += weight_ptr[0] * in_h0_w0.x;
+        out_h0_w0_c0 += weight_ptr[1] * in_h0_w0.y;
+        out_h0_w0_c0 += weight_ptr[2] * in_h0_w0.z;
+        out_h0_w0_c0 += weight_ptr[3] * in_h0_w0.w;
+
+        weight_ptr += 4;
       }
     }
   }
-  int output_idx = oh * OW * CO + ow * CO + (co_slice * CO_TILE);
-  if (co_slice < CO_SLICES - 1 || CO % CO_TILE == 0) {
-    output[output_idx + 0] = acc.x + bias[co_slice * CO_TILE + 0];
-    output[output_idx + 1] = acc.y + bias[co_slice * CO_TILE + 1];
-    output[output_idx + 2] = acc.z + bias[co_slice * CO_TILE + 2];
-    output[output_idx + 3] = acc.w + bias[co_slice * CO_TILE + 3];
-  } else if (CO % CO_TILE == 1) {
-    output[output_idx + 0] = acc.x + bias[co_slice * CO_TILE + 0];
-  } else if (CO % CO_TILE == 2) {
-    output[output_idx + 0] = acc.x + bias[co_slice * CO_TILE + 0];
-    output[output_idx + 1] = acc.y + bias[co_slice * CO_TILE + 1];
-  } else if (CO % CO_TILE == 3) {
-    output[output_idx + 0] = acc.x + bias[co_slice * CO_TILE + 0];
-    output[output_idx + 1] = acc.y + bias[co_slice * CO_TILE + 1];
-    output[output_idx + 2] = acc.z + bias[co_slice * CO_TILE + 2];
+
+  if (bias) {
+    out_h0_w0_c0 += bias[co_slice0];
+  }
+
+  if (act_type == ActType_Relu) {
+    out_h0_w0_c0 = max(out_h0_w0_c0, (FLT4)(0.0f));
+  } else if (act_type == ActType_Relu6) {
+    out_h0_w0_c0 = clamp(out_h0_w0_c0, (FLT4)(0.0f), (FLT4)(6.0f));
+  }
+
+  if (OW * CO_SLICES <= MAX_IMAGE2D_SIZE) {
+    WRITE_IMAGE(output, (int2)(ow0 * CO_SLICES + co_slice0, n_oh0), out_h0_w0_c0);
+  } else {
+    WRITE_IMAGE(output, (int2)(n_oh0 * CO_SLICES + co_slice0, ow0), out_h0_w0_c0);
   }
 }
 
-// #pragma OPENCL EXTENSION cl_khr_fp16 : enable
-// #define FLT4 half4
-#define FLT4 float4
-__kernel void convolution_NHWC4_OHWIIO_float8(__global FLT4 *input, __global FLT4 *weight, __global FLT4 *bias,
-                                              __global FLT4 *output,
-                                              const int4 input_shape,    // NHWC
-                                              const int4 output_shape,   // NHWC
-                                              const int4 kernel_stride,  // kernelHW_strideHW
-                                              const int4 pad) {
-  int oh = get_global_id(0);        // [0, OH)
-  int ow = get_global_id(1);        // [0, OW)
-  int co_slice = get_global_id(2);  // [0, UP_DIV(CO, CO_TILE) )
+__kernel void Convolution_H2W1C1(__read_only image2d_t input, __write_only image2d_t output, __global FLT4 *weight,
+                                 __global FLT4 *bias, const int4 input_shape, const int4 output_shape,
+                                 const int4 kernel_stride, const int4 pad, const int2 dilation, const int act_type) {
+  const int BlockH = 2;
+  const int BlockW = 1;
+  const int BlockC = 1;
+  DEFINE_ARGS;
 
-  int CI = input_shape.w, IH = input_shape.y, IW = input_shape.z;
-  int CO = output_shape.w, OH = output_shape.y, OW = output_shape.z;
-  int CI_SLICES = UP_DIV(CI, CI_TILE);
-  int CO_SLICES = UP_DIV(CO, CO_TILE);
-  int KH = kernel_stride.x, KW = kernel_stride.y;
-  int strideH = kernel_stride.z, strideW = kernel_stride.w;
-  int padTop = pad.x, padLeft = pad.z;
+  const int oh0 = oh + 0;
+  const int oh1 = oh + 1;
+  const int n_oh0 = n * OH + oh0;
+  const int n_oh1 = n * OH + oh1;
+  const int ow0 = ow + 0;
+  const int co_slice0 = co_slice + 0;
 
-  if (oh >= OH || ow >= OW || 2 * co_slice >= CO_SLICES) return;
-  if (2 * co_slice + 1 >= CO_SLICES) {
-    FLT4 out0_c4 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
-    __global FLT4 *w0_ic1_oc4 = weight + (2 * co_slice + 0) * KH * KW * CI_SLICES * CI_TILE;
-    for (int kh = 0; kh < KH; ++kh) {
-      int ih = kh + oh * strideH - padTop;
-      for (int kw = 0; kw < KW; ++kw) {
-        int iw = kw + ow * strideW - padLeft;
-        if (ih >= 0 && ih < IH && iw >= 0 && iw < IW) {
-          for (int ci_slice = 0; ci_slice < CI_SLICES; ci_slice++) {
-            FLT4 in_c4 = input[ih * IW * CI_SLICES + iw * CI_SLICES + ci_slice];
-            out0_c4 += w0_ic1_oc4[0] * in_c4.x;
-            out0_c4 += w0_ic1_oc4[1] * in_c4.y;
-            out0_c4 += w0_ic1_oc4[2] * in_c4.z;
-            out0_c4 += w0_ic1_oc4[3] * in_c4.w;
-            w0_ic1_oc4 += 4;
-          }
-        } else {
-          w0_ic1_oc4 += 4 * CI_SLICES;
-        }
+  FLT4 out_h0_w0_c0 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+  FLT4 out_h1_w0_c0 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+
+  __global FLT4 *weight_ptr = weight + co_slice / BlockC * KH * KW * CI_SLICES * BlockC * CI_TILE;
+
+  for (int kh = 0; kh < KH; ++kh) {
+    const int ih0 = kh * dilationH + oh0 * strideH - padTop;
+    // no need to check oh1, finally write out will check (oh1 < OH)
+    const int ih1 = kh * dilationH + oh1 * strideH - padTop;
+    // check ih0 and ih1
+    const int y_idx0 = (ih0 >= 0 && ih0 < IH) ? n * IH + ih0 : -1;
+    const int y_idx1 = (ih1 >= 0 && ih1 < IH) ? n * IH + ih1 : -1;
+
+    for (int kw = 0; kw < KW; ++kw) {
+      const int iw0 = kw * dilationW + ow0 * strideW - padLeft;
+      int x_idx0 = iw0 * CI_SLICES;
+
+      for (int ci_slice = 0; ci_slice < CI_SLICES; ci_slice++) {
+        FLT4 in_h0_w0 = READ_IMAGE(input, smp_zero, (int2)(x_idx0, y_idx0));
+        FLT4 in_h1_w0 = READ_IMAGE(input, smp_zero, (int2)(x_idx0, y_idx1));
+        x_idx0++;
+
+        out_h0_w0_c0 += weight_ptr[0] * in_h0_w0.x;
+        out_h1_w0_c0 += weight_ptr[0] * in_h1_w0.x;
+        out_h0_w0_c0 += weight_ptr[1] * in_h0_w0.y;
+        out_h1_w0_c0 += weight_ptr[1] * in_h1_w0.y;
+        out_h0_w0_c0 += weight_ptr[2] * in_h0_w0.z;
+        out_h1_w0_c0 += weight_ptr[2] * in_h1_w0.z;
+        out_h0_w0_c0 += weight_ptr[3] * in_h0_w0.w;
+        out_h1_w0_c0 += weight_ptr[3] * in_h1_w0.w;
+
+        weight_ptr += 4;
       }
     }
-    output[oh * OW * CO_SLICES + ow * CO_SLICES + 2 * co_slice + 0] = out0_c4 + bias[2 * co_slice + 0];
+  }
+
+  if (bias) {
+    out_h0_w0_c0 += bias[co_slice0];
+    out_h1_w0_c0 += bias[co_slice0];
+  }
+
+  if (act_type == ActType_Relu) {
+    out_h0_w0_c0 = max(out_h0_w0_c0, (FLT4)(0.0f));
+    out_h1_w0_c0 = max(out_h1_w0_c0, (FLT4)(0.0f));
+  } else if (act_type == ActType_Relu6) {
+    out_h0_w0_c0 = clamp(out_h0_w0_c0, (FLT4)(0.0f), (FLT4)(6.0f));
+    out_h1_w0_c0 = clamp(out_h1_w0_c0, (FLT4)(0.0f), (FLT4)(6.0f));
+  }
+
+  if (OW * CO_SLICES <= MAX_IMAGE2D_SIZE) {
+    WRITE_IMAGE(output, (int2)(ow0 * CO_SLICES + co_slice0, n_oh0), out_h0_w0_c0);
+    if (oh1 < OH) {
+      WRITE_IMAGE(output, (int2)(ow0 * CO_SLICES + co_slice0, n_oh1), out_h1_w0_c0);
+    }  // end if (oh1 < OH)
   } else {
-    FLT4 out0_c4 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
-    FLT4 out1_c4 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
-    __global FLT4 *w0_ic1_oc4 = weight + (2 * co_slice + 0) * KH * KW * CI_SLICES * CI_TILE;
-    __global FLT4 *w1_ic1_oc4 = weight + (2 * co_slice + 1) * KH * KW * CI_SLICES * CI_TILE;
-    for (int kh = 0; kh < KH; ++kh) {
-      int ih = kh + oh * strideH - padTop;
-      for (int kw = 0; kw < KW; ++kw) {
-        int iw = kw + ow * strideW - padLeft;
-        if (ih >= 0 && ih < IH && iw >= 0 && iw < IW) {
-          int idx = ih * IW * CI_SLICES + iw * CI_SLICES;
-          for (int ci_slice = 0; ci_slice < CI_SLICES; ci_slice++) {
-            FLT4 in_c4 = input[idx + ci_slice];
+    WRITE_IMAGE(output, (int2)(n_oh0 * CO_SLICES + co_slice0, ow0), out_h0_w0_c0);
+    if (oh1 < OH) {
+      WRITE_IMAGE(output, (int2)(n_oh1 * CO_SLICES + co_slice0, ow0), out_h1_w0_c0);
+    }  // end (oh1 < OH)
+  }
+}
 
-            out0_c4 += w0_ic1_oc4[0] * in_c4.x;
-            out0_c4 += w0_ic1_oc4[1] * in_c4.y;
-            out0_c4 += w0_ic1_oc4[2] * in_c4.z;
-            out0_c4 += w0_ic1_oc4[3] * in_c4.w;
-            w0_ic1_oc4 += 4;
+__kernel void Convolution_H2W1C2(__read_only image2d_t input, __write_only image2d_t output, __global FLT4 *weight,
+                                 __global FLT4 *bias, const int4 input_shape, const int4 output_shape,
+                                 const int4 kernel_stride, const int4 pad, const int2 dilation, const int act_type) {
+  const int BlockH = 2;
+  const int BlockW = 1;
+  const int BlockC = 2;
+  DEFINE_ARGS;
 
-            out1_c4 += w1_ic1_oc4[0] * in_c4.x;
-            out1_c4 += w1_ic1_oc4[1] * in_c4.y;
-            out1_c4 += w1_ic1_oc4[2] * in_c4.z;
-            out1_c4 += w1_ic1_oc4[3] * in_c4.w;
-            w1_ic1_oc4 += 4;
-          }
-        } else {
-          w0_ic1_oc4 += 4 * CI_SLICES;
-          w1_ic1_oc4 += 4 * CI_SLICES;
-        }
+  const int oh0 = oh + 0;
+  const int oh1 = oh + 1;
+  const int n_oh0 = n * OH + oh0;
+  const int n_oh1 = n * OH + oh1;
+  const int ow0 = ow + 0;
+  const int co_slice0 = co_slice + 0;
+  const int co_slice1 = co_slice + 1;
+
+  FLT4 out_h0_w0_c0 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+  FLT4 out_h1_w0_c0 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+  FLT4 out_h0_w0_c1 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+  FLT4 out_h1_w0_c1 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+
+  __global FLT4 *weight_ptr = weight + co_slice / BlockC * KH * KW * CI_SLICES * BlockC * CI_TILE;
+
+  for (int kh = 0; kh < KH; ++kh) {
+    const int ih0 = kh * dilationH + oh0 * strideH - padTop;
+    // no need to check oh1, finally write out will check (oh1 < OH)
+    const int ih1 = kh * dilationH + oh1 * strideH - padTop;
+    // check ih0 and ih1
+    const int y_idx0 = (ih0 >= 0 && ih0 < IH) ? n * IH + ih0 : -1;
+    const int y_idx1 = (ih1 >= 0 && ih1 < IH) ? n * IH + ih1 : -1;
+
+    for (int kw = 0; kw < KW; ++kw) {
+      const int iw0 = kw * dilationW + ow0 * strideW - padLeft;
+      int x_idx0 = iw0 * CI_SLICES;
+
+      for (int ci_slice = 0; ci_slice < CI_SLICES; ci_slice++) {
+        FLT4 in_h0_w0 = READ_IMAGE(input, smp_zero, (int2)(x_idx0, y_idx0));
+        FLT4 in_h1_w0 = READ_IMAGE(input, smp_zero, (int2)(x_idx0, y_idx1));
+        x_idx0++;
+
+        out_h0_w0_c0 += weight_ptr[0] * in_h0_w0.x;
+        out_h1_w0_c0 += weight_ptr[0] * in_h1_w0.x;
+        out_h0_w0_c0 += weight_ptr[1] * in_h0_w0.y;
+        out_h1_w0_c0 += weight_ptr[1] * in_h1_w0.y;
+        out_h0_w0_c0 += weight_ptr[2] * in_h0_w0.z;
+        out_h1_w0_c0 += weight_ptr[2] * in_h1_w0.z;
+        out_h0_w0_c0 += weight_ptr[3] * in_h0_w0.w;
+        out_h1_w0_c0 += weight_ptr[3] * in_h1_w0.w;
+
+        out_h0_w0_c1 += weight_ptr[4] * in_h0_w0.x;
+        out_h1_w0_c1 += weight_ptr[4] * in_h1_w0.x;
+        out_h0_w0_c1 += weight_ptr[5] * in_h0_w0.y;
+        out_h1_w0_c1 += weight_ptr[5] * in_h1_w0.y;
+        out_h0_w0_c1 += weight_ptr[6] * in_h0_w0.z;
+        out_h1_w0_c1 += weight_ptr[6] * in_h1_w0.z;
+        out_h0_w0_c1 += weight_ptr[7] * in_h0_w0.w;
+        out_h1_w0_c1 += weight_ptr[7] * in_h1_w0.w;
+
+        weight_ptr += 8;
       }
     }
-    output[oh * OW * CO_SLICES + ow * CO_SLICES + 2 * co_slice + 0] = out0_c4 + bias[2 * co_slice + 0];
-    output[oh * OW * CO_SLICES + ow * CO_SLICES + 2 * co_slice + 1] = out1_c4 + bias[2 * co_slice + 1];
+  }
+
+  if (bias) {
+    out_h0_w0_c0 += bias[co_slice0];
+    out_h1_w0_c0 += bias[co_slice0];
+    out_h0_w0_c1 += bias[co_slice1];
+    out_h1_w0_c1 += bias[co_slice1];
+  }
+
+  if (act_type == ActType_Relu) {
+    out_h0_w0_c0 = max(out_h0_w0_c0, (FLT4)(0.0f));
+    out_h1_w0_c0 = max(out_h1_w0_c0, (FLT4)(0.0f));
+    out_h0_w0_c1 = max(out_h0_w0_c1, (FLT4)(0.0f));
+    out_h1_w0_c1 = max(out_h1_w0_c1, (FLT4)(0.0f));
+  } else if (act_type == ActType_Relu6) {
+    out_h0_w0_c0 = clamp(out_h0_w0_c0, (FLT4)(0.0f), (FLT4)(6.0f));
+    out_h1_w0_c0 = clamp(out_h1_w0_c0, (FLT4)(0.0f), (FLT4)(6.0f));
+    out_h0_w0_c1 = clamp(out_h0_w0_c1, (FLT4)(0.0f), (FLT4)(6.0f));
+    out_h1_w0_c1 = clamp(out_h1_w0_c1, (FLT4)(0.0f), (FLT4)(6.0f));
+  }
+
+  if (OW * CO_SLICES <= MAX_IMAGE2D_SIZE) {
+    WRITE_IMAGE(output, (int2)(ow0 * CO_SLICES + co_slice0, n_oh0), out_h0_w0_c0);
+    if (oh1 < OH) {
+      WRITE_IMAGE(output, (int2)(ow0 * CO_SLICES + co_slice0, n_oh1), out_h1_w0_c0);
+    }  // end if (oh1 < OH)
+    if (co_slice1 < CO_SLICES) {
+      WRITE_IMAGE(output, (int2)(ow0 * CO_SLICES + co_slice1, n_oh0), out_h0_w0_c1);
+      if (oh1 < OH) {
+        WRITE_IMAGE(output, (int2)(ow0 * CO_SLICES + co_slice1, n_oh1), out_h1_w0_c1);
+      }  // end if (oh1 < OH)
+    }    // end if (co_slice1 < CO_SLICES)
+  } else {
+    WRITE_IMAGE(output, (int2)(n_oh0 * CO_SLICES + co_slice0, ow0), out_h0_w0_c0);
+    if (oh1 < OH) {
+      WRITE_IMAGE(output, (int2)(n_oh1 * CO_SLICES + co_slice0, ow0), out_h1_w0_c0);
+    }  // end (oh1 < OH)
+    if (co_slice1 < CO_SLICES) {
+      WRITE_IMAGE(output, (int2)(n_oh0 * CO_SLICES + co_slice1, ow0), out_h0_w0_c1);
+      if (oh1 < OH) {
+        WRITE_IMAGE(output, (int2)(n_oh1 * CO_SLICES + co_slice1, ow0), out_h1_w0_c1);
+      }  // end if (oh1 < OH)
+    }    // end if (co_slice1 < CO_SLICES)
+  }
+}
+
+__kernel void Convolution_H2W2C2(__read_only image2d_t input, __write_only image2d_t output, __global FLT4 *weight,
+                                 __global FLT4 *bias, const int4 input_shape, const int4 output_shape,
+                                 const int4 kernel_stride, const int4 pad, const int2 dilation, const int act_type) {
+  const int BlockH = 2;
+  const int BlockW = 2;
+  const int BlockC = 2;
+  DEFINE_ARGS;
+
+  const int oh0 = oh + 0;
+  const int oh1 = oh + 1;
+  const int n_oh0 = n * OH + oh0;
+  const int n_oh1 = n * OH + oh1;
+  const int ow0 = ow + 0;
+  const int ow1 = ow + 1;
+  const int co_slice0 = co_slice + 0;
+  const int co_slice1 = co_slice + 1;
+
+  FLT4 out_h0_w0_c0 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+  FLT4 out_h0_w1_c0 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+  FLT4 out_h1_w0_c0 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+  FLT4 out_h1_w1_c0 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+  FLT4 out_h0_w0_c1 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+  FLT4 out_h0_w1_c1 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+  FLT4 out_h1_w0_c1 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+  FLT4 out_h1_w1_c1 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+
+  __global FLT4 *weight_ptr = weight + co_slice / BlockC * KH * KW * CI_SLICES * BlockC * CI_TILE;
+
+  for (int kh = 0; kh < KH; ++kh) {
+    const int ih0 = kh * dilationH + oh0 * strideH - padTop;
+    // no need to check oh1, finally write out will check (oh1 < OH)
+    const int ih1 = kh * dilationH + oh1 * strideH - padTop;
+    // check ih0 and ih1
+    const int y_idx0 = (ih0 >= 0 && ih0 < IH) ? n * IH + ih0 : -1;
+    const int y_idx1 = (ih1 >= 0 && ih1 < IH) ? n * IH + ih1 : -1;
+
+    for (int kw = 0; kw < KW; ++kw) {
+      const int iw0 = kw * dilationW + ow0 * strideW - padLeft;
+      int iw1 = (ow1 < OW) ? kw * dilationW + ow1 * strideW - padLeft : -2;
+      int x_idx0 = iw0 * CI_SLICES;
+      int x_idx1 = iw1 * CI_SLICES;
+
+      for (int ci_slice = 0; ci_slice < CI_SLICES; ci_slice++) {
+        FLT4 in_h0_w0 = READ_IMAGE(input, smp_zero, (int2)(x_idx0, y_idx0));
+        FLT4 in_h0_w1 = READ_IMAGE(input, smp_zero, (int2)(x_idx1, y_idx0));
+        FLT4 in_h1_w0 = READ_IMAGE(input, smp_zero, (int2)(x_idx0, y_idx1));
+        FLT4 in_h1_w1 = READ_IMAGE(input, smp_zero, (int2)(x_idx1, y_idx1));
+        x_idx0++;
+        x_idx1++;
+
+        out_h0_w0_c0 += weight_ptr[0] * in_h0_w0.x;
+        out_h0_w1_c0 += weight_ptr[0] * in_h0_w1.x;
+        out_h1_w0_c0 += weight_ptr[0] * in_h1_w0.x;
+        out_h1_w1_c0 += weight_ptr[0] * in_h1_w1.x;
+        out_h0_w0_c0 += weight_ptr[1] * in_h0_w0.y;
+        out_h0_w1_c0 += weight_ptr[1] * in_h0_w1.y;
+        out_h1_w0_c0 += weight_ptr[1] * in_h1_w0.y;
+        out_h1_w1_c0 += weight_ptr[1] * in_h1_w1.y;
+        out_h0_w0_c0 += weight_ptr[2] * in_h0_w0.z;
+        out_h0_w1_c0 += weight_ptr[2] * in_h0_w1.z;
+        out_h1_w0_c0 += weight_ptr[2] * in_h1_w0.z;
+        out_h1_w1_c0 += weight_ptr[2] * in_h1_w1.z;
+        out_h0_w0_c0 += weight_ptr[3] * in_h0_w0.w;
+        out_h0_w1_c0 += weight_ptr[3] * in_h0_w1.w;
+        out_h1_w0_c0 += weight_ptr[3] * in_h1_w0.w;
+        out_h1_w1_c0 += weight_ptr[3] * in_h1_w1.w;
+
+        out_h0_w0_c1 += weight_ptr[4] * in_h0_w0.x;
+        out_h0_w1_c1 += weight_ptr[4] * in_h0_w1.x;
+        out_h1_w0_c1 += weight_ptr[4] * in_h1_w0.x;
+        out_h1_w1_c1 += weight_ptr[4] * in_h1_w1.x;
+        out_h0_w0_c1 += weight_ptr[5] * in_h0_w0.y;
+        out_h0_w1_c1 += weight_ptr[5] * in_h0_w1.y;
+        out_h1_w0_c1 += weight_ptr[5] * in_h1_w0.y;
+        out_h1_w1_c1 += weight_ptr[5] * in_h1_w1.y;
+        out_h0_w0_c1 += weight_ptr[6] * in_h0_w0.z;
+        out_h0_w1_c1 += weight_ptr[6] * in_h0_w1.z;
+        out_h1_w0_c1 += weight_ptr[6] * in_h1_w0.z;
+        out_h1_w1_c1 += weight_ptr[6] * in_h1_w1.z;
+        out_h0_w0_c1 += weight_ptr[7] * in_h0_w0.w;
+        out_h0_w1_c1 += weight_ptr[7] * in_h0_w1.w;
+        out_h1_w0_c1 += weight_ptr[7] * in_h1_w0.w;
+        out_h1_w1_c1 += weight_ptr[7] * in_h1_w1.w;
+
+        weight_ptr += 8;
+      }
+    }
+  }
+
+  if (bias) {
+    out_h0_w0_c0 += bias[co_slice0];
+    out_h0_w1_c0 += bias[co_slice0];
+    out_h1_w0_c0 += bias[co_slice0];
+    out_h1_w1_c0 += bias[co_slice0];
+    out_h0_w0_c1 += bias[co_slice1];
+    out_h0_w1_c1 += bias[co_slice1];
+    out_h1_w0_c1 += bias[co_slice1];
+    out_h1_w1_c1 += bias[co_slice1];
+  }
+
+  if (act_type == ActType_Relu) {
+    out_h0_w0_c0 = max(out_h0_w0_c0, (FLT4)(0.0f));
+    out_h0_w1_c0 = max(out_h0_w1_c0, (FLT4)(0.0f));
+    out_h1_w0_c0 = max(out_h1_w0_c0, (FLT4)(0.0f));
+    out_h1_w1_c0 = max(out_h1_w1_c0, (FLT4)(0.0f));
+    out_h0_w0_c1 = max(out_h0_w0_c1, (FLT4)(0.0f));
+    out_h0_w1_c1 = max(out_h0_w1_c1, (FLT4)(0.0f));
+    out_h1_w0_c1 = max(out_h1_w0_c1, (FLT4)(0.0f));
+    out_h1_w1_c1 = max(out_h1_w1_c1, (FLT4)(0.0f));
+  } else if (act_type == ActType_Relu6) {
+    out_h0_w0_c0 = clamp(out_h0_w0_c0, (FLT4)(0.0f), (FLT4)(6.0f));
+    out_h0_w1_c0 = clamp(out_h0_w1_c0, (FLT4)(0.0f), (FLT4)(6.0f));
+    out_h1_w0_c0 = clamp(out_h1_w0_c0, (FLT4)(0.0f), (FLT4)(6.0f));
+    out_h1_w1_c0 = clamp(out_h1_w1_c0, (FLT4)(0.0f), (FLT4)(6.0f));
+    out_h0_w0_c1 = clamp(out_h0_w0_c1, (FLT4)(0.0f), (FLT4)(6.0f));
+    out_h0_w1_c1 = clamp(out_h0_w1_c1, (FLT4)(0.0f), (FLT4)(6.0f));
+    out_h1_w0_c1 = clamp(out_h1_w0_c1, (FLT4)(0.0f), (FLT4)(6.0f));
+    out_h1_w1_c1 = clamp(out_h1_w1_c1, (FLT4)(0.0f), (FLT4)(6.0f));
+  }
+
+  if (OW * CO_SLICES <= MAX_IMAGE2D_SIZE) {
+    WRITE_IMAGE(output, (int2)(ow0 * CO_SLICES + co_slice0, n_oh0), out_h0_w0_c0);
+    WRITE_IMAGE(output, (int2)(ow1 * CO_SLICES + co_slice0, n_oh0), out_h0_w1_c0);
+    if (oh1 < OH) {
+      WRITE_IMAGE(output, (int2)(ow0 * CO_SLICES + co_slice0, n_oh1), out_h1_w0_c0);
+      WRITE_IMAGE(output, (int2)(ow1 * CO_SLICES + co_slice0, n_oh1), out_h1_w1_c0);
+    }  // end if (oh1 < OH)
+    if (co_slice1 < CO_SLICES) {
+      WRITE_IMAGE(output, (int2)(ow0 * CO_SLICES + co_slice1, n_oh0), out_h0_w0_c1);
+      WRITE_IMAGE(output, (int2)(ow1 * CO_SLICES + co_slice1, n_oh0), out_h0_w1_c1);
+      if (oh1 < OH) {
+        WRITE_IMAGE(output, (int2)(ow0 * CO_SLICES + co_slice1, n_oh1), out_h1_w0_c1);
+        WRITE_IMAGE(output, (int2)(ow1 * CO_SLICES + co_slice1, n_oh1), out_h1_w1_c1);
+      }  // end if (oh1 < OH)
+    }    // end if (co_slice1 < CO_SLICES)
+  } else {
+    WRITE_IMAGE(output, (int2)(n_oh0 * CO_SLICES + co_slice0, ow0), out_h0_w0_c0);
+    WRITE_IMAGE(output, (int2)(n_oh0 * CO_SLICES + co_slice0, ow1), out_h0_w1_c0);
+    if (oh1 < OH) {
+      WRITE_IMAGE(output, (int2)(n_oh1 * CO_SLICES + co_slice0, ow0), out_h1_w0_c0);
+      WRITE_IMAGE(output, (int2)(n_oh1 * CO_SLICES + co_slice0, ow1), out_h1_w1_c0);
+    }  // end (oh1 < OH)
+    if (co_slice1 < CO_SLICES) {
+      WRITE_IMAGE(output, (int2)(n_oh0 * CO_SLICES + co_slice1, ow0), out_h0_w0_c1);
+      WRITE_IMAGE(output, (int2)(n_oh0 * CO_SLICES + co_slice1, ow1), out_h0_w1_c1);
+      if (oh1 < OH) {
+        WRITE_IMAGE(output, (int2)(n_oh1 * CO_SLICES + co_slice1, ow0), out_h1_w0_c1);
+        WRITE_IMAGE(output, (int2)(n_oh1 * CO_SLICES + co_slice1, ow1), out_h1_w1_c1);
+      }  // end if (oh1 < OH)
+    }    // end if (co_slice1 < CO_SLICES)
   }
 }

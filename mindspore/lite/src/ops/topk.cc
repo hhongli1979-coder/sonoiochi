@@ -16,6 +16,10 @@
 
 #include "src/ops/topk.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -42,11 +46,15 @@ int TopK::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::F
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *TopKCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<TopK>(primitive); }
+Registry TopKRegistry(schema::PrimitiveType_TopK, TopKCreator);
+
 #endif
 
 int TopK::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
   MS_ASSERT(this->primitive_ != nullptr);
-  if (inputs_.size() != kSingleNum || outputs_.size() != kDoubleNum) {
+  if ((inputs_.size() != kSingleNum && inputs_.size() != kDoubleNum) || outputs_.size() != kDoubleNum) {
     MS_LOG(ERROR) << "input size: " << inputs_.size() << ", output size: " << outputs_.size();
     return RET_INPUT_TENSOR_ERROR;
   }
@@ -63,9 +71,11 @@ int TopK::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> output
   if (!GetInferFlag()) {
     return RET_OK;
   }
-  MS_ASSERT(topk_prim != nullptr);
   auto out_shape = input->shape();
   out_shape[out_shape.size() - 1] = GetK();
+  if (inputs_.size() == kDoubleNum && inputs_.at(1)->data_c() != nullptr) {
+    out_shape[out_shape.size() - 1] = reinterpret_cast<int *>(inputs_.at(1)->data_c())[0];
+  }
   output0->set_shape(out_shape);
   output1->set_shape(out_shape);
   return RET_OK;

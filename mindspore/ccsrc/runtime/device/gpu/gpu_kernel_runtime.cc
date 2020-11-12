@@ -36,6 +36,8 @@
 #include "profiler/device/gpu/gpu_profiling.h"
 #include "utils/shape_utils.h"
 #include "debug/data_dump/dump_json_parser.h"
+#include "backend/kernel_compiler/gpu/gpu_kernel.h"
+#include "runtime/device/executor/executor_callback.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
 #endif
@@ -51,6 +53,10 @@ static const size_t PARAMETER_OUTPUT_INDEX = 0;
 bool GPUKernelRuntime::SyncStream() { return GPUDeviceManager::GetInstance().SyncStream(stream_); }
 
 bool GPUKernelRuntime::Init() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  enable_relation_cache_ = context_ptr->get_param<bool>(MS_CTX_ENABLE_GRAPH_KERNEL);
+
   if (device_init_ == true) {
     GPUMemoryAllocator::GetInstance().CheckMaxDeviceMemory();
     return true;
@@ -73,6 +79,7 @@ bool GPUKernelRuntime::Init() {
     (*init_nccl_comm_funcptr)();
   }
   device_init_ = true;
+  SetDebugger();
   return ret;
 }
 
@@ -102,87 +109,72 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
                     bool dump_enabled) {
   // check if we should read the kernel data
   bool read_data = false;
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
   std::string kernel_name = kernel->fullname_with_scope();
-  if (debugger) {
-    debugger->SetCurNode(kernel_name);
-    if (dump_enabled) {
-      auto &dump_json_parser = DumpJsonParser::GetInstance();
-      auto dump_mode = dump_json_parser.dump_mode();
-      // dump the node if dump_mode is 0, which means all kernels, or if this kernel is in the kernels list
-      if ((dump_mode == 0) || ((dump_mode == 1) && dump_json_parser.NeedDump(kernel_name))) {
-        read_data = true;
-      }
-    } else if (debugger->debugger_enabled()) {
-      read_data = debugger->ReadNodeDataRequired();
+  debugger->SetCurNode(kernel_name);
+  if (dump_enabled) {
+    auto dump_mode = dump_json_parser.dump_mode();
+    // dump the node if dump_mode is 0, which means all kernels, or if this kernel is in the kernels list
+    if ((dump_mode == 0) || ((dump_mode == 1) && dump_json_parser.NeedDump(kernel_name))) {
+      read_data = true;
     }
+  } else if (debugger->debugger_enabled()) {
+    read_data = debugger->ReadNodeDataRequired(kernel);
   }
   if (!read_data) {
     return;
   }
 
-  // get inputs
-  auto input_size = AnfAlgo::GetInputTensorNum(kernel);
-  for (size_t j = 0; j < input_size; ++j) {
-    auto input_kernel = kernel->input(j + 1);
-    std::string input_kernel_name = input_kernel->fullname_with_scope();
-    auto addr = kernel_inputs[j];
-    auto type = AnfAlgo::GetOutputInferDataType(input_kernel, PARAMETER_OUTPUT_INDEX);
-    auto format = kOpFormat_DEFAULT;
-    auto gpu_addr = std::make_unique<GPUDeviceAddress>(addr->addr, addr->size, format, type);
-    string input_tensor_name = input_kernel_name + ':' + "0";
-    ShapeVector int_shapes;
-    auto shape = AnfAlgo::GetOutputDeviceShape(input_kernel, PARAMETER_OUTPUT_INDEX);
-    (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
-                         [](size_t inner_item) { return SizeToInt(inner_item); });
-    auto ret = gpu_addr->LoadMemToHost(input_tensor_name, exec_order, format, int_shapes, type, 0, true);
-    if (!ret) {
-      MS_LOG(ERROR) << "LoadMemToHost:"
-                    << ", tensor_name:" << input_tensor_name << ", host_format:" << format << ".!";
+  if (debugger->debugger_enabled() || dump_json_parser.InputNeedDump()) {
+    // get inputs
+    auto input_size = AnfAlgo::GetInputTensorNum(kernel);
+    for (size_t j = 0; j < input_size; ++j) {
+      auto input_kernel = kernel->input(j + 1);
+      std::string input_kernel_name = input_kernel->fullname_with_scope();
+      auto addr = kernel_inputs[j];
+      auto type = AnfAlgo::GetOutputInferDataType(input_kernel, PARAMETER_OUTPUT_INDEX);
+      auto format = kOpFormat_DEFAULT;
+      auto gpu_addr = std::make_unique<GPUDeviceAddress>(addr->addr, addr->size, format, type);
+      string input_tensor_name = input_kernel_name + ':' + "0";
+      ShapeVector int_shapes;
+      auto shape = AnfAlgo::GetOutputDeviceShape(input_kernel, PARAMETER_OUTPUT_INDEX);
+      (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
+                           [](size_t inner_item) { return SizeToInt(inner_item); });
+      auto ret = gpu_addr->LoadMemToHost(input_tensor_name, exec_order, format, int_shapes, type, 0, true);
+      if (!ret) {
+        MS_LOG(ERROR) << "LoadMemToHost:"
+                      << ", tensor_name:" << input_tensor_name << ", host_format:" << format << ".!";
+      }
     }
   }
 
-  // get outputs
-  auto output_size = AnfAlgo::GetOutputTensorNum(kernel);
-  auto node_name = AnfAlgo::GetCNodeName(kernel);
+  if (debugger->debugger_enabled() || dump_json_parser.OutputNeedDump()) {
+    // get outputs
+    auto output_size = AnfAlgo::GetOutputTensorNum(kernel);
+    auto node_name = AnfAlgo::GetCNodeName(kernel);
 
-  std::vector<int> real_outputs;
-  real_outputs = CheckRealOutput(node_name, output_size);
+    std::vector<int> real_outputs;
+    real_outputs = CheckRealOutput(node_name, output_size);
 
-  for (std::vector<int>::iterator it = real_outputs.begin(); it != real_outputs.end(); ++it) {
-    auto j = *it;
-    auto addr = kernel_outputs[j];
-    auto type = AnfAlgo::GetOutputInferDataType(kernel, j);
-    auto format = kOpFormat_DEFAULT;
-    auto gpu_addr = std::make_unique<GPUDeviceAddress>(addr->addr, addr->size, format, type);
-    string tensor_name = kernel_name + ':' + std::to_string(j);
-    ShapeVector int_shapes;
-    auto shape = AnfAlgo::GetOutputDeviceShape(kernel, j);
-    (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
-                         [](size_t inner_item) { return SizeToInt(inner_item); });
-    auto ret = gpu_addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false);
-    if (!ret) {
-      MS_LOG(ERROR) << "LoadMemToHost:"
-                    << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
+    for (std::vector<int>::iterator it = real_outputs.begin(); it != real_outputs.end(); ++it) {
+      auto j = *it;
+      auto addr = kernel_outputs[j];
+      auto type = AnfAlgo::GetOutputInferDataType(kernel, j);
+      auto format = kOpFormat_DEFAULT;
+      auto gpu_addr = std::make_unique<GPUDeviceAddress>(addr->addr, addr->size, format, type);
+      string tensor_name = kernel_name + ':' + std::to_string(j);
+      ShapeVector int_shapes;
+      auto shape = AnfAlgo::GetOutputDeviceShape(kernel, j);
+      (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
+                           [](size_t inner_item) { return SizeToInt(inner_item); });
+      auto ret = gpu_addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false);
+      if (!ret) {
+        MS_LOG(ERROR) << "LoadMemToHost:"
+                      << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
+      }
     }
   }
-
-  debugger->PostExecuteNode();
-}
-
-void UpdateStepNum(Debugger *debugger, bool dump_enabled) {
-  if (debugger && (debugger->debugger_enabled() || dump_enabled)) {
-    auto cur_step_num = debugger->step_num();
-    cur_step_num = cur_step_num + 1;
-    debugger->SetStepNum(cur_step_num);
-  }
-}
-
-void ClearCurrentData(Debugger *debugger, bool dump_enabled) {
-  if (debugger && (debugger->debugger_enabled() || dump_enabled)) {
-    DebugServices *debug_services = debugger->debug_services();
-    TensorLoader *tensor_loader = debug_services->tensor_loader();
-    tensor_loader->EmptyCurrentTensor();
-  }
+  debugger->PostExecuteNode(kernel);
 }
 }  // namespace
 
@@ -195,14 +187,6 @@ bool GPUKernelRuntime::InitDevice() {
   if (GPUDeviceManager::GetInstance().device_count() <= 0) {
     MS_LOG(ERROR) << "No GPU device found.";
     return false;
-  }
-  const void *collective_handle_ = CollectiveInitializer::instance().collective_handle();
-  bool collective_inited = CollectiveInitializer::instance().collective_inited();
-  if (collective_inited && collective_handle_ != nullptr) {
-    auto get_local_rank_funcptr =
-      reinterpret_cast<GetLocalRankId>(dlsym(const_cast<void *>(collective_handle_), "local_rank_id"));
-    MS_EXCEPTION_IF_NULL(get_local_rank_funcptr);
-    device_id_ = IntToUint((*get_local_rank_funcptr)());
   }
   if (!GPUDeviceManager::GetInstance().is_device_id_init()) {
     if (!GPUDeviceManager::GetInstance().set_cur_device_id(device_id_)) {
@@ -277,6 +261,11 @@ void GPUKernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id, const std::v
 }
 
 void GPUKernelRuntime::AllocInplaceNodeMemory(const session::KernelGraph *graph) {
+  if (is_alloc_inplace_res_[graph->graph_id()]) {
+    return;
+  }
+  is_alloc_inplace_res_[graph->graph_id()] = true;
+
   std::map<uint32_t, std::vector<CNodePtr>> inplace_groups;
   auto kernel_cnodes = graph->execution_order();
   for (auto &kernel : kernel_cnodes) {
@@ -299,7 +288,7 @@ void GPUKernelRuntime::AllocInplaceNodeMemory(const session::KernelGraph *graph)
 
     auto primitive = AnfAlgo::GetCNodePrimitive(item[0]);
     auto output_index = GetValue<uint32_t>(primitive->GetAttr("inplace_output_index"));
-    auto device_address = AnfAlgo::GetMutableOutputAddr(item[0], output_index, false);
+    auto device_address = GetMutableOutputAddr(item[0], output_index, false);
     if (device_address->GetPtr() != nullptr) {
       continue;
     }
@@ -341,7 +330,7 @@ void GPUKernelRuntime::AssignMemory(session::KernelGraph *graph) {
   }
 }
 
-bool GPUKernelRuntime::Run(session::KernelGraph *graph, bool is_task_sink, Debugger *debugger) {
+bool GPUKernelRuntime::Run(session::KernelGraph *graph, bool is_task_sink) {
   struct timeval start_time, end_time;
   (void)gettimeofday(&start_time, nullptr);
   bool ret = true;
@@ -364,7 +353,7 @@ bool GPUKernelRuntime::Run(session::KernelGraph *graph, bool is_task_sink, Debug
     mem_reuse_util_ = mem_reuse_iter->second;
     MS_EXCEPTION_IF_NULL(mem_reuse_util_);
 
-    ret = RunOneStep(graph, debugger);
+    ret = RunOneStep(graph);
   } else {
     py::gil_scoped_release gil_release;
     ret = LaunchKernel(graph);
@@ -377,28 +366,28 @@ bool GPUKernelRuntime::Run(session::KernelGraph *graph, bool is_task_sink, Debug
   return ret;
 }
 
-bool GPUKernelRuntime::RunOneStep(const session::KernelGraph *graph, Debugger *debugger) {
+bool GPUKernelRuntime::RunOneStep(const session::KernelGraph *graph) {
   bool ret = true;
   auto graph_id = graph->graph_id();
   if (!is_first_step_map_[graph_id]) {
     // Normally run graph
-    ret = LaunchKernelDynamic(graph, debugger);
+    ret = LaunchKernelDynamic(graph);
   } else {
     // Mock run first step
-    ret = LaunchKernelDynamic(graph, debugger, true, false);
+    ret = LaunchKernelDynamic(graph, true, false);
     if (ret) {
       // Normally run graph
-      ret = LaunchKernelDynamic(graph, debugger);
+      ret = LaunchKernelDynamic(graph);
     } else {
       // Trigger memory swap
-      ret = SearchMemSwapScheme(graph, debugger);
+      ret = SearchMemSwapScheme(graph);
     }
     is_first_step_map_[graph_id] = false;
   }
   return ret;
 }
 
-bool GPUKernelRuntime::SearchMemSwapScheme(const session::KernelGraph *graph, Debugger *debugger) {
+bool GPUKernelRuntime::SearchMemSwapScheme(const session::KernelGraph *graph) {
   MS_LOG(WARNING) << "Run out of memory and try memory swapping, it may take some time, please wait a moment.";
   bool ret = false;
   ClearKernelOldOutputAndWorkspace(graph);
@@ -412,7 +401,7 @@ bool GPUKernelRuntime::SearchMemSwapScheme(const session::KernelGraph *graph, De
     if (!mem_swap_manager_->RetreatSwapInfo()) {
       return false;
     }
-    ret = LaunchKernelDynamic(graph, debugger, true, false);
+    ret = LaunchKernelDynamic(graph, true, false);
     if (!ret) {
       ClearKernelOldOutputAndWorkspace(graph);
     }
@@ -420,14 +409,14 @@ bool GPUKernelRuntime::SearchMemSwapScheme(const session::KernelGraph *graph, De
   mem_swap_manager_->AssignHostMemory();
 
   // Time profiling
-  ret = LaunchKernelDynamic(graph, debugger, false, true);
+  ret = LaunchKernelDynamic(graph, false, true);
   if (!ret) {
     return ret;
   }
-  return RefineMemSwapScheme(graph, debugger);
+  return RefineMemSwapScheme(graph);
 }
 
-bool GPUKernelRuntime::RefineMemSwapScheme(const session::KernelGraph *graph, Debugger *debugger) {
+bool GPUKernelRuntime::RefineMemSwapScheme(const session::KernelGraph *graph) {
   MS_LOG(WARNING) << "Refine memory swap scheme, it may take some time, please wait a moment.";
   auto &kernels = graph->execution_order();
   for (const auto &kernel : kernels) {
@@ -440,7 +429,7 @@ bool GPUKernelRuntime::RefineMemSwapScheme(const session::KernelGraph *graph, De
       bool ret = false;
       while (!ret) {
         mem_swap_manager_->AdjustSwapInPos(kernel, swap_in_task_idx);
-        ret = LaunchKernelDynamic(graph, debugger, true, false);
+        ret = LaunchKernelDynamic(graph, true, false);
         if (!ret) {
           ClearKernelOldOutputAndWorkspace(graph);
           ClearSwapInfo(true);
@@ -579,8 +568,7 @@ void GPUKernelRuntime::ClearKernelWorkspaceAddress(const session::KernelGraph *g
   }
 }
 
-bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, Debugger *debugger, bool mock,
-                                           bool profiling) {
+bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bool mock, bool profiling) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(mem_reuse_util_);
   // Reset the reference count.
@@ -589,10 +577,9 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, De
   AllocCommunicationOpDynamicRes(graph);
   AllocInplaceNodeMemory(graph);
 
-  debugger_ = debugger;
   bool dump_enabled = GPUKernelRuntime::DumpDataEnabledIteration();
   if (!mock) {
-    UpdateStepNum(debugger, dump_enabled);
+    debugger_->UpdateStepNum();
   }
   auto &kernels = graph->execution_order();
   int exec_order = 1;
@@ -607,6 +594,29 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, De
       MS_LOG(INFO) << "[inplace optimizer] skip node: " << kernel->DebugString();
       continue;
     }
+
+    // akg kernel do not support dynamic shape by now.
+    device::DynamicKernelPtr dynamic_kernel = nullptr;
+    kernel::GpuKernel *gpu_kernel = nullptr;
+    if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) != KernelType::AKG_KERNEL) {
+      gpu_kernel = dynamic_cast<kernel::GpuKernel *>(kernel_mod);
+      dynamic_kernel = gpu_kernel->DynamicKernel();
+    }
+
+    if (dynamic_kernel && dynamic_kernel->have_depends()) {
+      MS_LOG(INFO) << "Match Dynamic Kernel, Start SyncStream";
+      if (!SyncStream()) {
+        MS_LOG(ERROR) << "SyncStream failed";
+        return false;
+      }
+    }
+
+    if (dynamic_kernel && dynamic_kernel->is_dynamic_shape()) {
+      ExecutorCallback::GetInstance().Consume();
+      dynamic_kernel->InferShape();
+      dynamic_kernel->UpdateArgs();
+    }
+
     AddressPtrList kernel_inputs;
     AddressPtrList kernel_workspaces;
     AddressPtrList kernel_outputs;
@@ -614,7 +624,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, De
     if (!ret) {
       if (!mock) {
         // invalidate current data collected by the debugger
-        ClearCurrentData(debugger, dump_enabled);
+        debugger_->ClearCurrentData();
       }
       return false;
     }
@@ -634,8 +644,12 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, De
       } else {
         LaunchKernelWithTimeProfiling(kernel, kernel_inputs, kernel_workspaces, kernel_outputs);
       }
+
+      ExecutorCallback::GetInstance().RegistCallback([&gpu_kernel] {
+        if (gpu_kernel) gpu_kernel->PostExecute();
+      });
       // called once per kernel to collect the outputs to the kernel (does a SyncDeviceToHost)
-      LoadKernelData(debugger, kernel, kernel_inputs, kernel_workspaces, kernel_outputs, exec_order, stream_,
+      LoadKernelData(debugger_.get(), kernel, kernel_inputs, kernel_workspaces, kernel_outputs, exec_order, stream_,
                      dump_enabled);
     }
     exec_order = exec_order + 1;
@@ -643,15 +657,16 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, De
     if (!UpdateMemorySwapTask(kernel, mock, profiling)) {
       if (!mock) {
         // invalidate current data collected by the debugger
-        ClearCurrentData(debugger, dump_enabled);
+        debugger_->ClearCurrentData();
       }
       return false;
     }
   }
   if (!mock) {
     // collect weights and bias for dump mode
-    if (debugger) debugger->LoadParametersAndConst();
+    debugger_->LoadParametersAndConst();
     CHECK_OP_RET_WITH_EXCEPT(SyncStream(), "SyncStream failed.");
+    ExecutorCallback::GetInstance().Consume();
   }
   ClearSwapInfo(mock);
   return true;
@@ -689,7 +704,7 @@ bool GPUKernelRuntime::AddMemorySwapTask(const AnfNodePtr &kernel, bool mock, bo
     MS_EXCEPTION_IF_NULL(need_swap_kernel);
     const HostAddress &host_address =
       mem_swap_manager_->QueryKernelHostAddr(need_swap_kernel, mem_swap_info.output_idx_);
-    auto device_address = AnfAlgo::GetMutableOutputAddr(need_swap_kernel, mem_swap_info.output_idx_, false);
+    auto device_address = GetMutableOutputAddr(need_swap_kernel, mem_swap_info.output_idx_, false);
 
     if (mem_swap_info.swap_kind_ == SwapKind::kDeviceToHost) {
       if (mem_swap_manager_->QueryKernelHostAddrIsDirty(need_swap_kernel, mem_swap_info.output_idx_)) {
@@ -840,10 +855,10 @@ bool GPUKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &k
     DeviceAddressPtr device_address;
     if (mem_reuse_util_->is_all_nop_node()) {
       // Graph may be all nop nodes and not remove nop node, so this can not skip nop node.
-      device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, i, false);
+      device_address = GetPrevNodeMutableOutputAddr(kernel, i, false);
     } else {
       // Graph may be "nop node + depend + node",  the input of node is the depend, so this case need skip nop node.
-      device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, i, true);
+      device_address = GetPrevNodeMutableOutputAddr(kernel, i, true);
     }
 
     // Get in-place output_address
@@ -852,7 +867,7 @@ bool GPUKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &k
       auto input_index = GetValue<uint32_t>(primitive->GetAttr("aggregate_input_index"));
       if (i == input_index) {
         auto skip_node = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(kernel), input_index);
-        device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(skip_node, 0, false);
+        device_address = GetPrevNodeMutableOutputAddr(skip_node, 0, false);
         MS_LOG(INFO) << "[inplace optimizer] aggregate: " << kernel->DebugString()
                      << ", skip: " << skip_node->DebugString() << ", address: " << device_address->GetMutablePtr();
       }
@@ -878,7 +893,7 @@ bool GPUKernelRuntime::AllocKernelOutputDynamicRes(const mindspore::kernel::Kern
   UpdateHostSwapOutQueue(mock);
   auto output_sizes = kernel_mod.GetOutputSizeList();
   for (size_t i = 0; i < output_sizes.size(); ++i) {
-    auto device_address = AnfAlgo::GetMutableOutputAddr(kernel, i, false);
+    auto device_address = GetMutableOutputAddr(kernel, i, false);
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->ptr_ == nullptr && !AttemptMallocMem(device_address, output_sizes[i], mock)) {
       return false;
@@ -917,6 +932,11 @@ bool GPUKernelRuntime::AllocKernelWorkspaceDynamicRes(const mindspore::kernel::K
 }
 
 void GPUKernelRuntime::AllocCommunicationOpDynamicRes(const session::KernelGraph *graph) {
+  if (is_alloc_communication_res_[graph->graph_id()]) {
+    return;
+  }
+  is_alloc_communication_res_[graph->graph_id()] = true;
+
   MS_EXCEPTION_IF_NULL(graph);
   auto &kernels = graph->execution_order();
   for (auto &kernel : kernels) {
@@ -943,10 +963,10 @@ void GPUKernelRuntime::AllocCommunicationOpInputDynamicRes(const mindspore::AnfN
     DeviceAddressPtr device_address;
     if (mem_reuse_util_->is_all_nop_node()) {
       // Graph may be all nop nodes and not remove nop node, so this can not skip nop node.
-      device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, i, false);
+      device_address = GetPrevNodeMutableOutputAddr(kernel, i, false);
     } else {
       // Graph may be "nop node + depend + node",  the input of node is the depend, so this case need skip nop node.
-      device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, i, true);
+      device_address = GetPrevNodeMutableOutputAddr(kernel, i, true);
     }
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->ptr_ == nullptr) {
@@ -972,7 +992,7 @@ void GPUKernelRuntime::AllocCommunicationOpOutputDynamicRes(const mindspore::Anf
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto output_sizes = kernel_mod->GetOutputSizeList();
   for (size_t i = 0; i < output_sizes.size(); ++i) {
-    auto device_address = AnfAlgo::GetMutableOutputAddr(kernel, i, false);
+    auto device_address = GetMutableOutputAddr(kernel, i, false);
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->ptr_ == nullptr) {
       is_need_alloc_memory = true;
@@ -1027,6 +1047,11 @@ void GPUKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel)
       }
     }
 
+    auto kernel_with_index = GetPrevNodeOutput(kernel, i);
+    if (AnfAlgo::IsCommunicationOp(kernel_with_index.first)) {
+      continue;
+    }
+
     auto kernel_ref_count_ptr = mem_reuse_util_->GetKernelInputRef(cnode, i);
     if (kernel_ref_count_ptr == nullptr) {
       continue;
@@ -1039,10 +1064,10 @@ void GPUKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel)
       DeviceAddressPtr device_address;
       if (mem_reuse_util_->is_all_nop_node()) {
         // Graph may be all nop nodes and not remove nop node, so this can not skip nop node.
-        device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, i, false);
+        device_address = GetPrevNodeMutableOutputAddr(kernel, i, false);
       } else {
         // Graph may be "nop node + depend + node",  the input of node is the depend, so this case need skip nop node.
-        device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, i, true);
+        device_address = GetPrevNodeMutableOutputAddr(kernel, i, true);
       }
       mem_manager_->FreeMemFromMemPool(device_address);
       device_address->set_status(DeviceAddressStatus::kInDevice);
@@ -1055,7 +1080,7 @@ void GPUKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel)
       continue;
     }
     if (kernel_ref_count_ptr->ref_count_dynamic_use_ == 0) {
-      auto device_address = AnfAlgo::GetMutableOutputAddr(kernel, i, false);
+      auto device_address = GetMutableOutputAddr(kernel, i, false);
       mem_manager_->FreeMemFromMemPool(device_address);
       device_address->set_status(DeviceAddressStatus::kInDevice);
     }
@@ -1070,6 +1095,71 @@ void GPUKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel)
       mem_manager_->FreeMemFromMemPool(device_address);
     }
   }
+}
+
+DeviceAddressPtr GPUKernelRuntime::GetPrevNodeMutableOutputAddr(const AnfNodePtr &node, size_t i, bool visit_nop_node) {
+  if (!enable_relation_cache_) {
+    return AnfAlgo::GetPrevNodeMutableOutputAddr(node, i, visit_nop_node);
+  }
+
+  auto &addr_cache = visit_nop_node ? prev_node_mut_output_addr_cache_ : prev_node_mut_output_addr_skip_nop_node_cache_;
+  std::unordered_map<AnfNodePtr, std::vector<DeviceAddressPtr>>::iterator addr_iter;
+  if (auto iter = addr_cache.find(node); iter == addr_cache.end()) {
+    addr_iter = addr_cache.insert({node, {AnfAlgo::GetInputTensorNum(node), nullptr}}).first;
+  } else {
+    addr_iter = iter;
+  }
+
+  if (addr_iter->second[i] == nullptr) {
+    auto device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(node, i, visit_nop_node);
+    addr_iter->second[i] = device_address;
+  }
+
+  return addr_iter->second[i];
+}
+
+DeviceAddressPtr GPUKernelRuntime::GetMutableOutputAddr(const AnfNodePtr &node, size_t i, bool visit_nop_node) {
+  if (!enable_relation_cache_) {
+    return AnfAlgo::GetMutableOutputAddr(node, i, visit_nop_node);
+  }
+
+  auto &addr_cache = visit_nop_node ? mut_output_addr_cache_ : mut_output_addr_skip_nop_node_cache_;
+  std::unordered_map<AnfNodePtr, std::vector<DeviceAddressPtr>>::iterator addr_iter;
+  if (auto iter = addr_cache.find(node); iter == addr_cache.end()) {
+    auto kernel_mod = AnfAlgo::GetKernelMod(node);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    auto output_sizes = kernel_mod->GetOutputSizeList();
+    addr_iter = addr_cache.insert({node, {output_sizes.size(), nullptr}}).first;
+  } else {
+    addr_iter = iter;
+  }
+
+  if (addr_iter->second[i] == nullptr) {
+    auto device_address = AnfAlgo::GetMutableOutputAddr(node, i, visit_nop_node);
+    addr_iter->second[i] = device_address;
+  }
+
+  return addr_iter->second[i];
+}
+
+session::KernelWithIndex GPUKernelRuntime::GetPrevNodeOutput(const AnfNodePtr &node, size_t i) {
+  if (!enable_relation_cache_) {
+    return AnfAlgo::GetPrevNodeOutput(node, i);
+  }
+
+  std::unordered_map<AnfNodePtr, std::vector<session::KernelWithIndex>>::iterator addr_iter;
+  if (auto iter = prev_node_output_cache_.find(node); iter == prev_node_output_cache_.end()) {
+    addr_iter = prev_node_output_cache_.insert({node, {AnfAlgo::GetInputTensorNum(node), {nullptr, 0}}}).first;
+  } else {
+    addr_iter = iter;
+  }
+
+  if (addr_iter->second[i].first == nullptr) {
+    auto kernel_with_index = AnfAlgo::GetPrevNodeOutput(node, i);
+    addr_iter->second[i] = kernel_with_index;
+  }
+
+  return addr_iter->second[i];
 }
 }  // namespace gpu
 }  // namespace device

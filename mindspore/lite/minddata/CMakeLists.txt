@@ -47,13 +47,17 @@ AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/engine MINDDATA_ENGINE_SRC_FILES)
 # TODO: add cache
 AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/engine/cache MINDDATA_ENGINE_CACHE_SRC_FILES)
 
+AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/engine/consumers MINDDATA_ENGINE_CONSUMERS_SRC_FILES)
 AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/engine/datasetops MINDDATA_ENGINE_DATASETOPS_SRC_FILES)
 AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/engine/datasetops/map_op MINDDATA_ENGINE_DATASETOPS_MAPOP_SRC_FILES)
 AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/engine/datasetops/source MINDDATA_ENGINE_DATASETOPS_SOURCE_SRC_FILES)
 AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/engine/datasetops/source/sampler MINDDATA_ENGINE_DATASETOPS_SOURCE_SAMPLER_SRC_FILES)
+AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/engine/ir/cache MINDDATA_ENGINE_IR_CACHE_SRC_FILES)
+AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/engine/ir/datasetops MINDDATA_ENGINE_IR_DATASETOPS_SRC_FILES)
+AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/engine/ir/datasetops/source MINDDATA_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES)
 
 AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/engine/opt MINDDATA_ENGINE_OPT_SRC_FILES)
-AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/engine/opt/optional MINDDATA_ENGINE_OPT_OPTIONAL_SRC_FILES)
+# AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/engine/opt/optional MINDDATA_ENGINE_OPT_OPTIONAL_SRC_FILES)
 AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/engine/opt/post MINDDATA_ENGINE_OPT_POST_SRC_FILES)
 AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/engine/opt/pre MINDDATA_ENGINE_OPT_PRE_SRC_FILES)
 AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/engine/opt/util MINDDATA_ENGINE_OPT_UTIL_SRC_FILES)
@@ -77,30 +81,33 @@ AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/kernels/image/lite_cv  MINDDATA_KERNELS_IMA
 
 
 if (BUILD_MINDDATA STREQUAL "full")
-    list(REMOVE_ITEM MINDDATA_API_SRC_FILES 
-        "${MINDDATA_DIR}/api/text.cc" 
-        "${MINDDATA_DIR}/api/de_tensor.cc"
-        "${MINDDATA_DIR}/api/execute.cc"
-        )
-    
-    list(REMOVE_ITEM MINDDATA_CALLBACK_SRC_FILES 
-        "${MINDDATA_DIR}/callback/py_ds_callback.cc" 
-        )
-    
-    list(REMOVE_ITEM MINDDATA_KERNELS_SRC_FILES "${MINDDATA_DIR}/kernels/py_func_op.cc")
-    list(REMOVE_ITEM MINDDATA_ENGINE_DATASETOPS_SRC_FILES 
-        "${MINDDATA_DIR}/engine/datasetops/build_sentence_piece_vocab_op.cc"
-        "${MINDDATA_DIR}/engine/datasetops/filter_op.cc"
-        "${MINDDATA_DIR}/engine/datasetops/barrier_op.cc"
-        "${MINDDATA_DIR}/engine/datasetops/bucket_batch_by_length_op.cc"
-        "${MINDDATA_DIR}/engine/datasetops/build_vocab_op.cc"
-        "${MINDDATA_DIR}/engine/datasetops/cache_merge_op.cc"
-        "${MINDDATA_DIR}/engine/datasetops/cache_base_op.cc"
-        "${MINDDATA_DIR}/engine/datasetops/cache_lookup_op.cc"
-        "${MINDDATA_DIR}/engine/datasetops/cache_op.cc"
-        )
+    include_directories("${CMAKE_SOURCE_DIR}/../ccsrc/minddata/dataset/kernels/image")
+    list(REMOVE_ITEM MINDDATA_API_SRC_FILES
+            "${MINDDATA_DIR}/api/text.cc"
+            )
 
-    list(REMOVE_ITEM MINDDATA_ENGINE_DATASETOPS_SOURCE_SRC_FILES 
+    list(REMOVE_ITEM MINDDATA_CALLBACK_SRC_FILES
+            "${MINDDATA_DIR}/callback/py_ds_callback.cc"
+            )
+
+    list(REMOVE_ITEM MINDDATA_CORE_SRC_FILES
+            "${MINDDATA_DIR}/core/cv_tensor.cc"
+            )
+
+    list(REMOVE_ITEM MINDDATA_KERNELS_SRC_FILES "${MINDDATA_DIR}/kernels/py_func_op.cc")
+    list(REMOVE_ITEM MINDDATA_ENGINE_DATASETOPS_SRC_FILES
+            "${MINDDATA_DIR}/engine/datasetops/build_sentence_piece_vocab_op.cc"
+            "${MINDDATA_DIR}/engine/datasetops/filter_op.cc"
+            "${MINDDATA_DIR}/engine/datasetops/barrier_op.cc"
+            "${MINDDATA_DIR}/engine/datasetops/bucket_batch_by_length_op.cc"
+            "${MINDDATA_DIR}/engine/datasetops/build_vocab_op.cc"
+            "${MINDDATA_DIR}/engine/datasetops/cache_merge_op.cc"
+            "${MINDDATA_DIR}/engine/datasetops/cache_base_op.cc"
+            "${MINDDATA_DIR}/engine/datasetops/cache_lookup_op.cc"
+            "${MINDDATA_DIR}/engine/datasetops/cache_op.cc"
+            )
+
+    list(REMOVE_ITEM MINDDATA_ENGINE_DATASETOPS_SOURCE_SRC_FILES
         "${MINDDATA_DIR}/engine/datasetops/source/generator_op.cc"
         "${MINDDATA_DIR}/engine/datasetops/source/voc_op.cc"
         "${MINDDATA_DIR}/engine/datasetops/source/manifest_op.cc"
@@ -112,30 +119,109 @@ if (BUILD_MINDDATA STREQUAL "full")
         "${MINDDATA_DIR}/engine/datasetops/source/sampler/python_sampler.cc"
         )
 
-        list(REMOVE_ITEM MINDDATA_ENGINE_OPT_POST_SRC_FILES
+    list(REMOVE_ITEM MINDDATA_ENGINE_OPT_POST_SRC_FILES
         "${MINDDATA_DIR}/engine/opt/post/repeat_pass.cc"
         )
 
     list(REMOVE_ITEM MINDDATA_ENGINE_OPT_PRE_SRC_FILES
         "${MINDDATA_DIR}/engine/opt/pre/cache_transform_pass.cc"
+        "${MINDDATA_DIR}/engine/opt/pre/cache_error_pass.cc"
         )
 
+    list(REMOVE_ITEM MINDDATA_ENGINE_IR_CACHE_SRC_FILES
+        "${MINDDATA_DIR}/engine/ir/cache/dataset_cache_impl.cc"
+        )
+
+    list(REMOVE_ITEM MINDDATA_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
+        "${MINDDATA_DIR}/engine/ir/datasetops/source/generator_node.cc"
+        "${MINDDATA_DIR}/engine/ir/datasetops/source/manifest_node.cc"
+        "${MINDDATA_DIR}/engine/ir/datasetops/source/minddata_node.cc"
+        "${MINDDATA_DIR}/engine/ir/datasetops/source/tf_record_node.cc"
+        "${MINDDATA_DIR}/engine/ir/datasetops/source/voc_node.cc"
+        )
+    list(REMOVE_ITEM MINDDATA_KERNELS_IMAGE_SRC_FILES
+        "${MINDDATA_DIR}/kernels/image/affine_op.cc"
+        "${MINDDATA_DIR}/kernels/image/auto_contrast_op.cc"
+        "${MINDDATA_DIR}/kernels/image/bounding_box_op.cc"
+        "${MINDDATA_DIR}/kernels/image/bounding_box_augment_op.cc"
+        "${MINDDATA_DIR}/kernels/image/concatenate_op.cc"
+        "${MINDDATA_DIR}/kernels/image/cut_out_op.cc"
+        "${MINDDATA_DIR}/kernels/image/cutmix_batch_op.cc"
+        "${MINDDATA_DIR}/kernels/image/equalize_op.cc"
+	"${MINDDATA_DIR}/kernels/image/hwc_to_chw_op.cc"
+        "${MINDDATA_DIR}/kernels/image/image_utils.cc"
+        "${MINDDATA_DIR}/kernels/image/invert_op.cc"
+        "${MINDDATA_DIR}/kernels/image/math_utils.cc"
+        "${MINDDATA_DIR}/kernels/image/mixup_batch_op.cc"
+        "${MINDDATA_DIR}/kernels/image/pad_op.cc"
+        "${MINDDATA_DIR}/kernels/image/posterize_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_affine_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_color_adjust_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_crop_and_resize_with_bbox_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_crop_decode_resize_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_crop_and_resize_op.cc"
+            "${MINDDATA_DIR}/kernels/image/random_crop_op.cc"
+            "${MINDDATA_DIR}/kernels/image/random_crop_with_bbox_op.cc"
+            "${MINDDATA_DIR}/kernels/image/random_horizontal_flip_op.cc"
+            "${MINDDATA_DIR}/kernels/image/random_horizontal_flip_with_bbox_op.cc"
+            "${MINDDATA_DIR}/kernels/image/random_posterize_op.cc"
+            "${MINDDATA_DIR}/kernels/image/random_resize_op.cc"
+            "${MINDDATA_DIR}/kernels/image/random_rotation_op.cc"
+            "${MINDDATA_DIR}/kernels/image/random_select_subpolicy_op.cc"
+            "${MINDDATA_DIR}/kernels/image/random_solarize_op.cc"
+            "${MINDDATA_DIR}/kernels/image/random_vertical_flip_op.cc"
+            "${MINDDATA_DIR}/kernels/image/random_vertical_flip_with_bbox_op.cc"
+            "${MINDDATA_DIR}/kernels/image/random_sharpness_op.cc"
+            "${MINDDATA_DIR}/kernels/image/rescale_op.cc"
+            "${MINDDATA_DIR}/kernels/image/rgba_to_bgr_op.cc"
+            "${MINDDATA_DIR}/kernels/image/rgba_to_rgb_op.cc"
+            "${MINDDATA_DIR}/kernels/image/sharpness_op.cc"
+            "${MINDDATA_DIR}/kernels/image/solarize_op.cc"
+            "${MINDDATA_DIR}/kernels/image/swap_red_blue_op.cc"
+            "${MINDDATA_DIR}/kernels/image/uniform_aug_op.cc"
+            "${MINDDATA_DIR}/kernels/image/resize_with_bbox_op.cc"
+            "${MINDDATA_DIR}/kernels/image/random_resize_with_bbox_op.cc"
+            "${MINDDATA_DIR}/kernels/image/random_color_op.cc"
+            )
+
+    list(REMOVE_ITEM MINDDATA_ENGINE_IR_DATASETOPS_SRC_FILES
+            "${MINDDATA_DIR}/engine/ir/datasetops/bucket_batch_by_length_node.cc"
+            "${MINDDATA_DIR}/engine/ir/datasetops/build_sentence_piece_vocab_node.cc"
+            "${MINDDATA_DIR}/engine/ir/datasetops/build_vocab_node.cc"
+            "${MINDDATA_DIR}/engine/ir/datasetops/filter_node.cc"
+            "${MINDDATA_DIR}/engine/ir/datasetops/sync_wait_node.cc"
+            )
+    list(REMOVE_ITEM MINDDATA_ENGINE_CONSUMERS_SRC_FILES
+            "${MINDDATA_DIR}/engine/consumers/python_tree_consumer.cc"
+            )
+
+    list(REMOVE_ITEM MINDDATA_ENGINE_SRC_FILES
+            "${MINDDATA_DIR}/engine/python_runtime_context.cc"
+            )
+
+    list(REMOVE_ITEM MINDDATA_KERNELS_DATA_SRC_FILES
+            "${MINDDATA_DIR}/kernels/data/unique_op.cc"
+            )
     include_directories("${CMAKE_BINARY_DIR}/minddata/dataset/engine/cache")
 
     if (BUILD_MINDDATA_EXAMPLE AND (PLATFORM_ARM32 OR PLATFORM_ARM64))
-        set(MINDDATA_EXAMPLE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/example/jni-example.cc)
-    endif()
+      set(MINDDATA_EXAMPLE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/example/jni-example.cc)
+    endif ()
 
     add_library(minddata-lite SHARED
-        ${MINDDATA_API_SRC_FILES}
+            ${MINDDATA_API_SRC_FILES}
         ${MINDDATA_CALLBACK_SRC_FILES}
         ${MINDDATA_CORE_SRC_FILES}
         ${MINDDATA_ENGINE_SRC_FILES}
         #${MINDDATA_ENGINE_CACHE_SRC_FILES}
+        ${MINDDATA_ENGINE_CONSUMERS_SRC_FILES}
         ${MINDDATA_ENGINE_DATASETOPS_SRC_FILES}
         ${MINDDATA_ENGINE_DATASETOPS_MAPOP_SRC_FILES}
         ${MINDDATA_ENGINE_DATASETOPS_SOURCE_SRC_FILES}
         ${MINDDATA_ENGINE_DATASETOPS_SOURCE_SAMPLER_SRC_FILES}
+        ${MINDDATA_ENGINE_IR_DATASETOPS_SRC_FILES}
+	${MINDDATA_ENGINE_IR_CACHE_SRC_FILES}
+        ${MINDDATA_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES}
         ${MINDDATA_ENGINE_OPT_SRC_FILES}
         ${MINDDATA_ENGINE_OPT_OPTIONAL_SRC_FILES}
         ${MINDDATA_ENGINE_OPT_POST_SRC_FILES}
@@ -143,26 +229,27 @@ if (BUILD_MINDDATA STREQUAL "full")
         ${MINDDATA_ENGINE_OPT_UTIL_SRC_FILES}
         ${MINDDATA_ENGINE_PERF_SRC_FILES}
         ${MINDDATA_KERNELS_SRC_FILES}
+	${MINDDATA_KERNELS_IMAGE_LITE_CV_FILES}
         ${MINDDATA_KERNELS_IMAGE_SRC_FILES}
         ${MINDDATA_KERNELS_DATA_SRC_FILES}
         ${MINDDATA_UTIL_SRC_FILES}
         ${MINDDATA_EXAMPLE_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/log_adapter.cc
         ${CORE_DIR}/utils/ms_utils.cc
-        ${CORE_DIR}/gvar/logging_level.cc
-        ${CCSRC_DIR}/utils/system/crc32c.cc
         )
 
+    find_package(Threads REQUIRED)
     target_link_libraries(minddata-lite
         securec
         jpeg-turbo
         jpeg
-        opencv_core
-        opencv_imgcodecs
-        opencv_imgproc
+	#opencv_core
+	#opencv_imgcodecs
+	#opencv_imgproc
         mindspore::json
+        Threads::Threads
         )
-    
+
     # ref: https://github.com/android/ndk/issues/1202
     if (PLATFORM_ARM32)
         file(GLOB_RECURSE LIBCLANG_RT_LIB $ENV{ANDROID_NDK}/libclang_rt.builtins-arm-android.a)
@@ -184,31 +271,81 @@ if (BUILD_MINDDATA STREQUAL "full")
 elseif (BUILD_MINDDATA STREQUAL "lite")
     list(REMOVE_ITEM MINDDATA_CORE_SRC_FILES "${MINDDATA_DIR}/core/client.cc")
     list(REMOVE_ITEM MINDDATA_KERNELS_SRC_FILES "${MINDDATA_DIR}/kernels/py_func_op.cc")
-    add_library(minddata_eager_mid OBJECT 
+    add_library(minddata_eager_mid OBJECT
         ${MINDDATA_DIR}/api/de_tensor.cc
         ${MINDDATA_DIR}/api/execute.cc
+        )
+    list(REMOVE_ITEM MINDDATA_CORE_SRC_FILES
+        "${MINDDATA_DIR}/core/cv_tensor.cc"
+        )
+
+    list(REMOVE_ITEM MINDDATA_KERNELS_IMAGE_SRC_FILES
+        "${MINDDATA_DIR}/kernels/image/affine_op.cc"
+        "${MINDDATA_DIR}/kernels/image/auto_contrast_op.cc"
+        "${MINDDATA_DIR}/kernels/image/bounding_box_op.cc"
+        "${MINDDATA_DIR}/kernels/image/bounding_box_augment_op.cc"
+        "${MINDDATA_DIR}/kernels/image/center_crop_op.cc"
+        "${MINDDATA_DIR}/kernels/image/concatenate_op.cc"
+        "${MINDDATA_DIR}/kernels/image/cut_out_op.cc"
+        "${MINDDATA_DIR}/kernels/image/cutmix_batch_op.cc"
+        "${MINDDATA_DIR}/kernels/image/equalize_op.cc"
+        "${MINDDATA_DIR}/kernels/image/hwc_to_chw_op.cc"
+        "${MINDDATA_DIR}/kernels/image/image_utils.cc"
+        "${MINDDATA_DIR}/kernels/image/invert_op.cc"
+        "${MINDDATA_DIR}/kernels/image/math_utils.cc"
+        "${MINDDATA_DIR}/kernels/image/mixup_batch_op.cc"
+        "${MINDDATA_DIR}/kernels/image/pad_op.cc"
+        "${MINDDATA_DIR}/kernels/image/posterize_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_affine_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_color_adjust_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_crop_and_resize_with_bbox_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_crop_decode_resize_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_crop_and_resize_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_crop_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_crop_with_bbox_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_horizontal_flip_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_horizontal_flip_with_bbox_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_posterize_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_resize_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_rotation_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_select_subpolicy_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_solarize_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_vertical_flip_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_vertical_flip_with_bbox_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_sharpness_op.cc"
+        "${MINDDATA_DIR}/kernels/image/rescale_op.cc"
+        "${MINDDATA_DIR}/kernels/image/rgba_to_bgr_op.cc"
+        "${MINDDATA_DIR}/kernels/image/rgba_to_rgb_op.cc"
+        "${MINDDATA_DIR}/kernels/image/sharpness_op.cc"
+        "${MINDDATA_DIR}/kernels/image/solarize_op.cc"
+        "${MINDDATA_DIR}/kernels/image/swap_red_blue_op.cc"
+        "${MINDDATA_DIR}/kernels/image/uniform_aug_op.cc"
+        "${MINDDATA_DIR}/kernels/image/resize_with_bbox_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_resize_with_bbox_op.cc"
+        "${MINDDATA_DIR}/kernels/image/random_color_op.cc"
         )
 
     add_library(minddata-lite SHARED
         ${MINDDATA_CORE_SRC_FILES}
         ${MINDDATA_KERNELS_SRC_FILES}
+	${MINDDATA_KERNELS_IMAGE_LITE_CV_FILES}
         ${MINDDATA_KERNELS_IMAGE_SRC_FILES}
         ${MINDDATA_KERNELS_DATA_SRC_FILES}
         ${MINDDATA_DIR}/util/status.cc
         ${MINDDATA_DIR}/util/memory_pool.cc
         ${MINDDATA_DIR}/util/path.cc
         ${MINDDATA_DIR}/api/transforms.cc
-        ${CORE_DIR}/utils/log_adapter.cc
-        ${CORE_DIR}/gvar/logging_level.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/log_adapter.cc
+        ${CORE_DIR}/utils/ms_utils.cc
         )
 
     target_link_libraries(minddata-lite
         securec
         jpeg-turbo
         jpeg
-        opencv_core
-        opencv_imgcodecs
-        opencv_imgproc
+	# opencv_core
+	# opencv_imgcodecs
+	# opencv_imgproc
         mindspore::json
         )
 

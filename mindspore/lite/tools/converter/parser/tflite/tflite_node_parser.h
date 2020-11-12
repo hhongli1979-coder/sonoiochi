@@ -39,7 +39,8 @@ class TfliteNodeParser {
   virtual ~TfliteNodeParser() = default;
 
   virtual STATUS Parse(TfliteTensorsInfo *tensors_info, const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                       const std::unique_ptr<tflite::ModelT> &tflite_model, schema::CNodeT *op) = 0;
+                       const std::unique_ptr<tflite::ModelT> &tflite_model,
+                       const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, schema::CNodeT *op) = 0;
 
   void AddOpInput(schema::CNodeT *op, TfliteTensorsInfo *tensors_info, int idx, int total, schema::Format format) {
     int new_idx = tensors_info->tensorsId.size();
@@ -86,6 +87,10 @@ class TfliteNodeParser {
       return RET_NULL_PTR;
     }
     auto data_ptr = buf_data->data.data();
+    if (data_ptr == nullptr) {
+      MS_LOG(DEBUG) << "data is not a constant";
+      return RET_NO_CHANGE;
+    }
     switch (tflite_tensors[tensor_index]->type) {
       case tflite::TensorType_UINT8: {
         for (int i = 0; i < count; i++) {

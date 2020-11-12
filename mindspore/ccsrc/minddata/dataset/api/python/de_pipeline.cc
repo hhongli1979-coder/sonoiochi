@@ -41,6 +41,7 @@
 #include "minddata/dataset/engine/datasetops/source/text_file_op.h"
 #include "minddata/dataset/engine/datasetops/source/voc_op.h"
 #include "minddata/dataset/kernels/py_func_op.h"
+#include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/random.h"
 #include "minddata/dataset/util/status.h"
 #include "minddata/mindrecord/include/shard_category.h"
@@ -51,7 +52,6 @@
 #include "minddata/mindrecord/include/shard_shuffle.h"
 #include "minddata/mindrecord/include/shard_writer.h"
 #include "pybind11/stl.h"
-#include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
@@ -829,8 +829,9 @@ Status DEPipeline::ParseFilterOp(const py::dict &args, std::shared_ptr<DatasetOp
         if (!py::isinstance<py::function>(op)) {
           RETURN_STATUS_UNEXPECTED("Error: predicate is not recognised (not pyfunc).");
         }
-        py::function predicate_func = op.cast<py::function>();
-        (void)builder->SetPredicateFunc(std::move(predicate_func));
+        std::shared_ptr<TensorOp> py_func;
+        py_func = std::make_shared<PyFuncOp>(value.cast<py::function>(), DataType::DE_BOOL);
+        (void)builder->SetPredicateFunc(py_func);
       } else if (key == "input_columns") {
         std::vector<std::string> in_col_names = ToStringVector(args["input_columns"]);
         (void)builder->SetInColNames(in_col_names);
@@ -1067,6 +1068,8 @@ Status DEPipeline::ParseDeviceQueueOp(const py::dict &args, std::shared_ptr<Data
         (void)builder->SetDeviceId(ToInt(value));
       } else if (key == "send_epoch_end") {
         (void)builder->SetSendEpochEnd(ToBool(value));
+      } else if (key == "total_batch") {
+        (void)builder->SetTotalBatch(ToInt(value));
       }
     }
   }
@@ -1138,7 +1141,7 @@ Status DEPipeline::ParseConcatOp(const py::dict &args, std::shared_ptr<DatasetOp
     if (!value.is_none()) {
       if (key == "sampler") {
         auto create = py::reinterpret_borrow<py::object>(value).attr("create");
-        std::shared_ptr<Sampler> sampler = create().cast<std::shared_ptr<Sampler>>();
+        std::shared_ptr<SamplerRT> sampler = create().cast<std::shared_ptr<SamplerRT>>();
         (void)builder->SetSampler(std::move(sampler));
       }
       if (key == "children_flag_and_nums") {
@@ -1162,7 +1165,7 @@ Status DEPipeline::ParseTFReaderOp(const py::dict &args, std::shared_ptr<Dataset
   // Required arguments
   std::vector<std::string> files_list;
   std::shared_ptr<CacheClient> cache_client = nullptr;
-  std::shared_ptr<Sampler> sampler = nullptr;
+  std::shared_ptr<SamplerRT> sampler = nullptr;
   int num_workers = 0;
   std::shared_ptr<TFReaderOp::Builder> builder = std::make_shared<TFReaderOp::Builder>();
   if (!args["dataset_files"].is_none()) {
@@ -1208,7 +1211,7 @@ Status DEPipeline::ParseTFReaderOp(const py::dict &args, std::shared_ptr<Dataset
         cache_client = value.cast<std::shared_ptr<CacheClient>>();
       } else if (key == "sampler") {
         auto create = py::reinterpret_borrow<py::object>(value).attr("create");
-        sampler = create().cast<std::shared_ptr<Sampler>>();
+        sampler = create().cast<std::shared_ptr<SamplerRT>>();
       }
     }
   }
@@ -1232,7 +1235,7 @@ Status DEPipeline::ParseTFReaderOp(const py::dict &args, std::shared_ptr<Dataset
   } else if (cache_client) {
     const int64_t num_samples = 0;
     const int64_t start_index = 0;
-    sampler = std::make_shared<SequentialSampler>(num_samples, start_index);
+    sampler = std::make_shared<SequentialSamplerRT>(num_samples, start_index);
     (void)builder->SetSampler(std::move(sampler));
   }
 
@@ -1306,7 +1309,7 @@ Status DEPipeline::ParseImageFolderOp(const py::dict &args, std::shared_ptr<Data
         (void)builder->SetNumWorkers(num_workers);
       } else if (key == "sampler") {
         auto create = py::reinterpret_borrow<py::object>(value).attr("create");
-        std::shared_ptr<Sampler> sampler = create().cast<std::shared_ptr<Sampler>>();
+        std::shared_ptr<SamplerRT> sampler = create().cast<std::shared_ptr<SamplerRT>>();
         (void)builder->SetSampler(std::move(sampler));
       } else if (key == "extensions") {
         (void)builder->SetExtensions(ToStringSet(value));
@@ -1361,7 +1364,7 @@ Status DEPipeline::ParseManifestOp(const py::dict &args, std::shared_ptr<Dataset
         (void)builder->SetNumWorkers(num_workers);
       } else if (key == "sampler") {
         auto create = py::reinterpret_borrow<py::object>(value).attr("create");
-        std::shared_ptr<Sampler> sampler = create().cast<std::shared_ptr<Sampler>>();
+        std::shared_ptr<SamplerRT> sampler = create().cast<std::shared_ptr<SamplerRT>>();
         (void)builder->SetSampler(std::move(sampler));
       } else if (key == "class_indexing") {
         (void)builder->SetClassIndex(ToStringMap(value));
@@ -1414,7 +1417,7 @@ Status DEPipeline::ParseVOCOp(const py::dict &args, std::shared_ptr<DatasetOp> *
         (void)builder->SetNumWorkers(num_workers);
       } else if (key == "sampler") {
         auto create = py::reinterpret_borrow<py::object>(value).attr("create");
-        std::shared_ptr<Sampler> sampler = create().cast<std::shared_ptr<Sampler>>();
+        std::shared_ptr<SamplerRT> sampler = create().cast<std::shared_ptr<SamplerRT>>();
         (void)builder->SetSampler(std::move(sampler));
       } else if (key == "decode") {
         (void)builder->SetDecode(ToBool(value));
@@ -1476,7 +1479,7 @@ Status DEPipeline::ParseCocoOp(const py::dict &args, std::shared_ptr<DatasetOp> 
         (void)builder->SetNumWorkers(num_workers);
       } else if (key == "sampler") {
         auto create = py::reinterpret_borrow<py::object>(value).attr("create");
-        std::shared_ptr<Sampler> sampler = create().cast<std::shared_ptr<Sampler>>();
+        std::shared_ptr<SamplerRT> sampler = create().cast<std::shared_ptr<SamplerRT>>();
         (void)builder->SetSampler(std::move(sampler));
       } else if (key == "decode") {
         (void)builder->SetDecode(ToBool(value));
@@ -1527,7 +1530,7 @@ Status DEPipeline::ParseCifar10Op(const py::dict &args, std::shared_ptr<DatasetO
         (void)builder->SetNumWorkers(num_workers);
       } else if (key == "sampler") {
         auto create = py::reinterpret_borrow<py::object>(value).attr("create");
-        std::shared_ptr<Sampler> sampler = create().cast<std::shared_ptr<Sampler>>();
+        std::shared_ptr<SamplerRT> sampler = create().cast<std::shared_ptr<SamplerRT>>();
         (void)builder->SetSampler(std::move(sampler));
       } else if (key == "usage") {
         (void)builder->SetUsage(ToString(value));
@@ -1581,7 +1584,7 @@ Status DEPipeline::ParseCifar100Op(const py::dict &args, std::shared_ptr<Dataset
         (void)builder->SetNumWorkers(num_workers);
       } else if (key == "sampler") {
         auto create = py::reinterpret_borrow<py::object>(value).attr("create");
-        std::shared_ptr<Sampler> sampler = create().cast<std::shared_ptr<Sampler>>();
+        std::shared_ptr<SamplerRT> sampler = create().cast<std::shared_ptr<SamplerRT>>();
         (void)builder->SetSampler(std::move(sampler));
       } else if (key == "usage") {
         (void)builder->SetUsage(ToString(value));
@@ -1616,7 +1619,7 @@ Status DEPipeline::ParseRandomDataOp(const py::dict &args, std::shared_ptr<Datas
   // Required arguments
   RandomDataOp::Builder builder;
   std::shared_ptr<CacheClient> cache_client = nullptr;
-  std::shared_ptr<Sampler> sampler = nullptr;
+  std::shared_ptr<SamplerRT> sampler = nullptr;
   int num_workers = 0;
 
   if (args["total_rows"].is_none()) {
@@ -1644,7 +1647,7 @@ Status DEPipeline::ParseRandomDataOp(const py::dict &args, std::shared_ptr<Datas
         cache_client = value.cast<std::shared_ptr<CacheClient>>();
       } else if (key == "sampler") {
         auto create = py::reinterpret_borrow<py::object>(value).attr("create");
-        sampler = create().cast<std::shared_ptr<Sampler>>();
+        sampler = create().cast<std::shared_ptr<SamplerRT>>();
       }
     }
   }
@@ -1668,7 +1671,7 @@ Status DEPipeline::ParseRandomDataOp(const py::dict &args, std::shared_ptr<Datas
   } else if (cache_client) {
     const int64_t num_samples = 0;
     const int64_t start_index = 0;
-    sampler = std::make_shared<SequentialSampler>(num_samples, start_index);
+    sampler = std::make_shared<SequentialSamplerRT>(num_samples, start_index);
     (void)builder.SetSampler(std::move(sampler));
   }
 
@@ -1713,7 +1716,7 @@ Status DEPipeline::ParseMnistOp(const py::dict &args, std::shared_ptr<DatasetOp>
         (void)builder->SetNumWorkers(num_workers);
       } else if (key == "sampler") {
         auto create = py::reinterpret_borrow<py::object>(value).attr("create");
-        std::shared_ptr<Sampler> sampler = create().cast<std::shared_ptr<Sampler>>();
+        std::shared_ptr<SamplerRT> sampler = create().cast<std::shared_ptr<SamplerRT>>();
         (void)builder->SetSampler(std::move(sampler));
       } else if (key == "usage") {
         (void)builder->SetUsage(ToString(value));
@@ -1766,7 +1769,7 @@ Status DEPipeline::ParseCelebAOp(const py::dict &args, std::shared_ptr<DatasetOp
         (void)builder->SetNumWorkers(num_workers);
       } else if (key == "sampler") {
         auto create = py::reinterpret_borrow<py::object>(value).attr("create");
-        std::shared_ptr<Sampler> sampler = create().cast<std::shared_ptr<Sampler>>();
+        std::shared_ptr<SamplerRT> sampler = create().cast<std::shared_ptr<SamplerRT>>();
         (void)builder->SetSampler(std::move(sampler));
       } else if (key == "decode") {
         (void)builder->SetDecode(ToBool(value));
@@ -1804,7 +1807,7 @@ Status DEPipeline::ParseTextFileOp(const py::dict &args, std::shared_ptr<Dataset
   // Required arguments
   std::vector<std::string> files_list;
   std::shared_ptr<CacheClient> cache_client = nullptr;
-  std::shared_ptr<Sampler> sampler = nullptr;
+  std::shared_ptr<SamplerRT> sampler = nullptr;
   int num_workers = 0;
   std::shared_ptr<TextFileOp::Builder> builder = std::make_shared<TextFileOp::Builder>();
   if (!args["dataset_files"].is_none()) {
@@ -1838,7 +1841,7 @@ Status DEPipeline::ParseTextFileOp(const py::dict &args, std::shared_ptr<Dataset
         cache_client = value.cast<std::shared_ptr<CacheClient>>();
       } else if (key == "sampler") {
         auto create = py::reinterpret_borrow<py::object>(value).attr("create");
-        sampler = create().cast<std::shared_ptr<Sampler>>();
+        sampler = create().cast<std::shared_ptr<SamplerRT>>();
       }
     }
   }
@@ -1853,7 +1856,7 @@ Status DEPipeline::ParseTextFileOp(const py::dict &args, std::shared_ptr<Dataset
   } else if (cache_client) {
     int64_t num_samples = 0;
     int64_t start_index = 0;
-    sampler = std::make_shared<SequentialSampler>(num_samples, start_index);
+    sampler = std::make_shared<SequentialSamplerRT>(num_samples, start_index);
     (void)builder->SetSampler(std::move(sampler));
   }
 
@@ -1957,6 +1960,8 @@ Status DEPipeline::ParseBuildSentencePieceVocabOp(const py::dict &args, std::sha
     if (!value.is_none()) {
       if (key == "vocab_size") {
         builder->SetVocabSize(ToInt(value));
+      } else if (key == "columns") {
+        (void)builder->SetColumnNames(ToStringVector(value));
       } else if (key == "character_coverage") {
         (void)builder->SetCharacterCoverage(ToFloat(value));
       } else if (key == "params") {
@@ -1987,7 +1992,7 @@ Status DEPipeline::ParseClueOp(const py::dict &args, std::shared_ptr<DatasetOp> 
                                std::shared_ptr<DatasetOp> *bottom) {
   std::vector<std::string> files_list;
   std::shared_ptr<CacheClient> cache_client = nullptr;
-  std::shared_ptr<Sampler> sampler = nullptr;
+  std::shared_ptr<SamplerRT> sampler = nullptr;
   int num_workers = 0;
 
   std::shared_ptr<ClueOp::Builder> builder = std::make_shared<ClueOp::Builder>();
@@ -2032,7 +2037,7 @@ Status DEPipeline::ParseClueOp(const py::dict &args, std::shared_ptr<DatasetOp> 
         cache_client = value.cast<std::shared_ptr<CacheClient>>();
       } else if (key == "sampler") {
         auto create = py::reinterpret_borrow<py::object>(value).attr("create");
-        sampler = create().cast<std::shared_ptr<Sampler>>();
+        sampler = create().cast<std::shared_ptr<SamplerRT>>();
       }
     }
   }
@@ -2047,7 +2052,7 @@ Status DEPipeline::ParseClueOp(const py::dict &args, std::shared_ptr<DatasetOp> 
   } else if (cache_client) {
     int64_t num_samples = 0;
     int64_t start_index = 0;
-    sampler = std::make_shared<SequentialSampler>(num_samples, start_index);
+    sampler = std::make_shared<SequentialSamplerRT>(num_samples, start_index);
     (void)builder->SetSampler(std::move(sampler));
   }
 
@@ -2112,7 +2117,7 @@ Status DEPipeline::ParseCsvOp(const py::dict &args, std::shared_ptr<DatasetOp> *
                               std::shared_ptr<DatasetOp> *bottom) {
   std::vector<std::string> files_list;
   std::shared_ptr<CacheClient> cache_client = nullptr;
-  std::shared_ptr<Sampler> sampler = nullptr;
+  std::shared_ptr<SamplerRT> sampler = nullptr;
   int num_workers = 0;
   std::shared_ptr<CsvOp::Builder> builder = std::make_shared<CsvOp::Builder>();
   if (!args["dataset_files"].is_none()) {
@@ -2169,7 +2174,7 @@ Status DEPipeline::ParseCsvOp(const py::dict &args, std::shared_ptr<DatasetOp> *
         cache_client = value.cast<std::shared_ptr<CacheClient>>();
       } else if (key == "sampler") {
         auto create = py::reinterpret_borrow<py::object>(value).attr("create");
-        sampler = create().cast<std::shared_ptr<Sampler>>();
+        sampler = create().cast<std::shared_ptr<SamplerRT>>();
       }
     }
   }
@@ -2184,7 +2189,7 @@ Status DEPipeline::ParseCsvOp(const py::dict &args, std::shared_ptr<DatasetOp> *
   } else if (cache_client) {
     int64_t num_samples = 0;
     int64_t start_index = 0;
-    sampler = std::make_shared<SequentialSampler>(num_samples, start_index);
+    sampler = std::make_shared<SequentialSamplerRT>(num_samples, start_index);
     (void)builder->SetSampler(std::move(sampler));
   }
 

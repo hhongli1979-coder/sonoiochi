@@ -121,7 +121,7 @@ class Exponential(Distribution):
         param = dict(locals())
         param['param_dict'] = {'rate': rate}
         valid_dtype = mstype.float_type
-        Validator.check_type(type(self).__name__, dtype, valid_dtype)
+        Validator.check_type_name("dtype", dtype, valid_dtype, type(self).__name__)
         super(Exponential, self).__init__(seed, dtype, name, param)
 
         self._rate = self._add_parameter(rate, 'rate')
@@ -145,10 +145,10 @@ class Exponential(Distribution):
 
     def extend_repr(self):
         if self.is_scalar_batch:
-            str_info = f'rate = {self.rate}'
+            s = f'rate = {self.rate}'
         else:
-            str_info = f'batch_shape = {self._broadcast_shape}'
-        return str_info
+            s = f'batch_shape = {self._broadcast_shape}'
+        return s
 
     @property
     def rate(self):
@@ -156,6 +156,16 @@ class Exponential(Distribution):
         Return `rate` of the distribution.
         """
         return self._rate
+
+    def _get_dist_type(self):
+        return "Exponential"
+
+    def _get_dist_args(self, rate=None):
+        if rate is not None:
+            self.checktensor(rate, 'rate')
+        else:
+            rate = self.rate
+        return (rate,)
 
     def _mean(self, rate=None):
         r"""

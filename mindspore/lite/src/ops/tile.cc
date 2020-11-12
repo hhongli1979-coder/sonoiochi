@@ -17,6 +17,10 @@
 #include "src/ops/tile.h"
 #include <algorithm>
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -48,6 +52,12 @@ int Tile::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &input
       MS_LOG(ERROR) << "new primitiveT value failed";
       return RET_ERROR;
     }
+    if (prim.GetAttr("dims") == nullptr) {
+      MS_LOG(WARNING) << "get dims failed";
+      attr->dims = {1};
+    } else {
+      attr->dims = GetValue<std::vector<int>>(prim.GetAttr("dims"));
+    }
     if (inputs.size() == kAnfPopulaterTwo) {
       auto inputNode = inputs[kAnfPopulaterOne];
       MS_ASSERT(inputNode != nullptr);
@@ -64,6 +74,9 @@ int Tile::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &input
             MS_ASSERT(elem != nullptr);
             attr->multiples.emplace_back(elem->value());
           }
+        } else {
+          int multiple = GetValue<int>(value);
+          attr->multiples = {multiple};
         }
       }
     }
@@ -108,6 +121,9 @@ int Tile::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::F
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *TileCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Tile>(primitive); }
+Registry TileRegistry(schema::PrimitiveType_Tile, TileCreator);
 #endif
 
 int Tile::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
@@ -122,7 +138,6 @@ int Tile::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> output
     return RET_OK;
   }
 
-  MS_ASSERT(tile_prim != nullptr);
   std::vector<int> out_shape;
   std::vector<int> multiples = GetMultiples();
   const size_t in_dims = input->shape().size();

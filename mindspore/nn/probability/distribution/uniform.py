@@ -126,7 +126,7 @@ class Uniform(Distribution):
         param = dict(locals())
         param['param_dict'] = {'low': low, 'high': high}
         valid_dtype = mstype.float_type
-        Validator.check_type(type(self).__name__, dtype, valid_dtype)
+        Validator.check_type_name("dtype", dtype, valid_dtype, type(self).__name__)
         super(Uniform, self).__init__(seed, dtype, name, param)
 
         self._low = self._add_parameter(low, 'low')
@@ -154,10 +154,10 @@ class Uniform(Distribution):
 
     def extend_repr(self):
         if self.is_scalar_batch:
-            str_info = f'low = {self.low}, high = {self.high}'
+            s = f'low = {self.low}, high = {self.high}'
         else:
-            str_info = f'batch_shape = {self._broadcast_shape}'
-        return str_info
+            s = f'batch_shape = {self._broadcast_shape}'
+        return s
 
     @property
     def low(self):
@@ -172,6 +172,20 @@ class Uniform(Distribution):
         Return the upper bound of the distribution.
         """
         return self._high
+
+    def _get_dist_type(self):
+        return "Uniform"
+
+    def _get_dist_args(self, low=None, high=None):
+        if low is not None:
+            self.checktensor(low, 'low')
+        else:
+            low = self.low
+        if high is not None:
+            self.checktensor(high, 'high')
+        else:
+            high = self.high
+        return high, low
 
     def _range(self, low=None, high=None):
         r"""

@@ -280,6 +280,12 @@ void KernelAdjust::InsertSwitchLoop(const std::shared_ptr<session::KernelGraph> 
   for (size_t idx = i + 1; idx < orders.size(); idx++) {
     cur_cnode = orders[idx];
     if (AnfAlgo::HasNodeAttr(kAttrLabelForInsertStreamActive, cur_cnode)) {
+      auto pre_node = orders[idx - 1];
+      auto pre_kernel_name = AnfAlgo::GetCNodeName(pre_node);
+      if (pre_kernel_name == kAtomicAddrCleanOpName) {
+        other_list.pop_back();
+        memcpy_list.push_back(pre_node);
+      }
       memcpy_list.emplace_back(cur_cnode);
     } else {
       other_list.emplace_back(cur_cnode);
@@ -431,9 +437,9 @@ CNodePtr KernelAdjust::CreateStreamActiveOp(const std::shared_ptr<session::Kerne
 
 CNodePtr KernelAdjust::CreatTupleGetItemNode(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                              const CNodePtr &node, size_t output_idx) {
-  auto idx = NewValueNode(SizeToInt(output_idx));
+  auto idx = NewValueNode(SizeToLong(output_idx));
   MS_EXCEPTION_IF_NULL(idx);
-  auto imm = std::make_shared<Int32Imm>(SizeToInt(output_idx));
+  auto imm = std::make_shared<Int64Imm>(SizeToInt(output_idx));
   auto abstract_scalar = std::make_shared<abstract::AbstractScalar>(imm);
   idx->set_abstract(abstract_scalar);
   CNodePtr tuple_getitem = kernel_graph_ptr->NewCNode({NewValueNode(prim::kPrimTupleGetItem), node, idx});

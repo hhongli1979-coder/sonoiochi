@@ -17,15 +17,12 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-#include <utility>
 #include <memory>
 #include "tools/converter/legacy_optimizer/fusion/mul_add_fusion_pass.h"
 #include "src/common/log_adapter.h"
-#include "securec/include/securec.h"
 #include "tools/common/graph_util.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
-#include "src/common/op_utils.h"
 
 namespace mindspore {
 namespace lite {
@@ -99,6 +96,10 @@ STATUS MulAddFusionPass::DoFusion(MetaGraphT *graph, const std::string &patternN
   MS_ASSERT(mulNodeBiasTensor != nullptr);
   if (mulNodeBiasTensor->refCount != schema::NodeType::NodeType_ValueNode) {
     // dont fusion, return
+    return RET_OK;
+  }
+  if (mulNodeBiasTensor->dataType == TypeId::kNumberTypeUInt8) {
+    MS_LOG(DEBUG) << "won't fusion uint8 mul add for precision.";
     return RET_OK;
   }
   // add node the second tensor is not constant tensor, don't fusion

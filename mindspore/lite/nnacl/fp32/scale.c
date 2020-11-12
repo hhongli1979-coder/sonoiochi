@@ -18,8 +18,8 @@
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
 #endif
-void ScaleInner(float *in_data, float *out_data, float *scale, float *offset, int outer_start, int outer_end,
-                int axis_size, int inner_size) {
+void ScaleInner(const float *in_data, float *out_data, const float *scale, const float *offset, int outer_start,
+                int outer_end, int axis_size, int inner_size) {
   for (int out = outer_start; out < outer_end; out++) {
     int out_offset = out * axis_size * inner_size;
     for (int i = 0; i < axis_size; i++) {
@@ -43,8 +43,8 @@ void ScaleInner(float *in_data, float *out_data, float *scale, float *offset, in
   }
 }
 
-void ScaleAxis(float *in_data, float *out_data, float *scale, float *offset, int outer_start, int outer_end,
-               int axis_size) {
+void ScaleAxis(const float *in_data, float *out_data, const float *scale, const float *offset, int outer_start,
+               int outer_end, int axis_size) {
   for (int out = outer_start; out < outer_end; out++) {
     int out_offset = out * axis_size;
     int index = 0;
@@ -65,7 +65,8 @@ void ScaleAxis(float *in_data, float *out_data, float *scale, float *offset, int
   }
 }
 
-void DoScale(float *in_data, float *out_data, float *scale, float *offset, int task_id, ScaleParameter *scale_param) {
+void DoScale(const float *in_data, float *out_data, const float *scale, const float *offset, int task_id,
+             ScaleParameter *scale_param) {
   int outer_step = UP_DIV(scale_param->outer_size_, scale_param->op_parameter_.thread_num_);
   int outer_start = task_id * outer_step;
   int outer_end = MSMIN(outer_start + outer_step, scale_param->outer_size_);
@@ -78,8 +79,8 @@ void DoScale(float *in_data, float *out_data, float *scale, float *offset, int t
   }
 }
 
-void ScaleInnerRelu(float *in_data, float *out_data, float *scale, float *offset, int outer_start, int outer_end,
-                    int axis_size, int inner_size) {
+void ScaleInnerRelu(const float *in_data, float *out_data, const float *scale, const float *offset, int outer_start,
+                    int outer_end, int axis_size, int inner_size) {
 #ifdef ENABLE_ARM64
   float32x4_t zeros = {0, 0, 0, 0};
 #endif
@@ -108,8 +109,8 @@ void ScaleInnerRelu(float *in_data, float *out_data, float *scale, float *offset
   }
 }
 
-void ScaleAxisRelu(float *in_data, float *out_data, float *scale, float *offset, int outer_start, int outer_end,
-                   int axis_size) {
+void ScaleAxisRelu(const float *in_data, float *out_data, const float *scale, const float *offset, int outer_start,
+                   int outer_end, int axis_size) {
 #ifdef ENABLE_ARM64
   float32x4_t zeros = {0, 0, 0, 0};
 #endif
@@ -135,7 +136,7 @@ void ScaleAxisRelu(float *in_data, float *out_data, float *scale, float *offset,
   }
 }
 
-void DoScaleRelu(float *in_data, float *out_data, float *scale, float *offset, int task_id,
+void DoScaleRelu(const float *in_data, float *out_data, const float *scale, const float *offset, int task_id,
                  ScaleParameter *scale_param) {
   int outer_step = UP_DIV(scale_param->outer_size_, scale_param->op_parameter_.thread_num_);
   int outer_start = task_id * outer_step;
@@ -149,8 +150,8 @@ void DoScaleRelu(float *in_data, float *out_data, float *scale, float *offset, i
   }
 }
 
-void ScaleInnerRelu6(float *in_data, float *out_data, float *scale, float *offset, int outer_start, int outer_end,
-                     int axis_size, int inner_size) {
+void ScaleInnerRelu6(const float *in_data, float *out_data, const float *scale, const float *offset, int outer_start,
+                     int outer_end, int axis_size, int inner_size) {
 #ifdef ENABLE_ARM64
   float32x4_t zeros = {0, 0, 0, 0};
   float32x4_t bounds = {6, 6, 6, 6};
@@ -180,8 +181,8 @@ void ScaleInnerRelu6(float *in_data, float *out_data, float *scale, float *offse
   }
 }
 
-void ScaleAxisRelu6(float *in_data, float *out_data, float *scale, float *offset, int outer_start, int outer_end,
-                    int axis_size) {
+void ScaleAxisRelu6(const float *in_data, float *out_data, const float *scale, const float *offset, int outer_start,
+                    int outer_end, int axis_size) {
 #ifdef ENABLE_ARM64
   float32x4_t zeros = {0, 0, 0, 0};
   float32x4_t bounds = {6, 6, 6, 6};
@@ -208,7 +209,7 @@ void ScaleAxisRelu6(float *in_data, float *out_data, float *scale, float *offset
   }
 }
 
-void DoScaleRelu6(float *in_data, float *out_data, float *scale, float *offset, int task_id,
+void DoScaleRelu6(const float *in_data, float *out_data, const float *scale, const float *offset, int task_id,
                   ScaleParameter *scale_param) {
   int outer_step = UP_DIV(scale_param->outer_size_, scale_param->op_parameter_.thread_num_);
   int outer_start = task_id * outer_step;

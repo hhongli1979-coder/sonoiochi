@@ -19,6 +19,9 @@
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "src/tensor.h"
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
 
 namespace mindspore {
 namespace lite {
@@ -76,6 +79,9 @@ int Concat::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers:
 int Concat::GetAxis() const { return this->primitive_->value_as_Concat()->axis(); }
 int Concat::GetN() const { return this->primitive_->value_as_Concat()->n(); }
 
+PrimitiveC *ConcatCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Concat>(primitive); }
+Registry ConcatRegistry(schema::PrimitiveType_Concat, ConcatCreator);
+
 #endif
 
 namespace {
@@ -98,7 +104,6 @@ int Concat::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outp
     return RET_OK;
   }
 
-  MS_ASSERT(concat_prim != nullptr);
   auto input0_shape = inputs_.at(0)->shape();
   auto axis = GetAxis() < 0 ? GetAxis() + input0_shape.size() : GetAxis();
   if (axis < 0 || axis >= input0_shape.size()) {

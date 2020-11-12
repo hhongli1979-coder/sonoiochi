@@ -35,8 +35,9 @@ std::vector<Tensor *> ConvertTensorToLiteTensor(MetaGraphT *graph, const std::ve
   for (size_t i = 0; i < tensor_indexs.size(); i++) {
     auto &tensorT = graph->allTensors.at(tensor_indexs[i]);
     auto tensor_shape = tensorT->dims;
-    auto lite_tensor = std::make_unique<Tensor>(TypeId(tensorT->dataType), tensor_shape, tensorT->format,
-                                                TensorCategory(tensorT->nodeType));
+    auto lite_tensor = std::make_unique<Tensor>(
+      TypeId(tensorT->dataType), tensor_shape, tensorT->format,
+      TensorCategory(tensorT->nodeType, tensorT->dims.size(), TypeId(tensorT->dataType), tensorT->data.size()));
     if (lite_tensor == nullptr) {
       MS_LOG(ERROR) << "lite tensor is nullptr";
       return std::vector<Tensor *>();
@@ -92,7 +93,7 @@ STATUS InferShapePass::Run(MetaGraphT *graph) {
     auto input_tensor = graph->allTensors[idx].get();
     for (auto &dim : input_tensor->dims) {
       if (dim == 0) {
-        MS_LOG(WARNING) << "One dimension of the input shape is 0, which would be set to 32 as a default value.";
+        MS_LOG(WARNING) << "One dimension of the input shape is 0, which would be set to -1 as a default value.";
         dim = DEFAULT_DIM_VALUE;
       }
     }

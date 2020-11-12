@@ -15,16 +15,11 @@
  */
 #include "common/common.h"
 #include "minddata/dataset/include/datasets.h"
-#include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/global_context.h"
 
 #include "mindspore/core/ir/dtype/type_id.h"
 
 using namespace mindspore::dataset;
-using namespace mindspore::dataset::api;
-using mindspore::dataset::Tensor;
-using mindspore::dataset::TensorShape;
-using mindspore::dataset::DataType;
 
 class MindDataTestPipeline : public UT::DatasetOpTesting {
  protected:
@@ -72,6 +67,19 @@ TEST_F(MindDataTestPipeline, TestRandomDatasetBasic1) {
 
   // Manually terminate the pipeline
   iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestRandomDatasetGetDatasetSize) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomDatasetGetDatasetSize.";
+
+  // Create a RandomDataset
+  std::shared_ptr<SchemaObj> schema = Schema();
+  schema->add_column("image", mindspore::TypeId::kNumberTypeUInt8, {2});
+  schema->add_column("label", mindspore::TypeId::kNumberTypeUInt8, {1});
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  EXPECT_EQ(ds->GetDatasetSize(), 50);
 }
 
 TEST_F(MindDataTestPipeline, TestRandomDatasetBasic2) {
@@ -403,7 +411,7 @@ TEST_F(MindDataTestPipeline, TestRandomDatasetWithNullSampler) {
   schema->add_column("label", mindspore::TypeId::kNumberTypeUInt8, {1});
   std::shared_ptr<Dataset> ds = RandomData(50, schema, {}, nullptr);
   // Expect failure: sampler can not be nullptr
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_EQ(ds->CreateIterator(), nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestRandomDatasetDuplicateColumnName) {
@@ -415,5 +423,5 @@ TEST_F(MindDataTestPipeline, TestRandomDatasetDuplicateColumnName) {
   schema->add_column("label", mindspore::TypeId::kNumberTypeUInt8, {1});
   std::shared_ptr<Dataset> ds = RandomData(50, schema, {"image", "image"});
   // Expect failure: duplicate column names
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_EQ(ds->CreateIterator(), nullptr);
 }

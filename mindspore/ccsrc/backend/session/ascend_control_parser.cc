@@ -216,7 +216,7 @@ void AscendControlParser::EraseParameter(NotNull<KernelGraphPtr> root_graph,
   std::set<CNodePtr> search_list(exec_order.begin(), exec_order.end());
   std::set<AnfNodePtr> root_inputs(root_graph->inputs().begin(), root_graph->inputs().end());
   auto ref_map = root_graph->GetRefMap();
-  ReferenceCounter parameter_count([](int32_t read, int32_t write) -> bool { return write == 1; });
+  ReferenceCounter parameter_count([](int64_t read, int64_t write) -> bool { return write == 1; });
   std::multimap<AnfNodePtr, std::tuple<size_t, AnfNodePtr, size_t>> ref_multimap;
   std::transform(ref_map.begin(), ref_map.end(), std::inserter(ref_multimap, ref_multimap.end()),
                  [](const std::pair<std::pair<AnfNodePtr, size_t>, std::pair<AnfNodePtr, size_t>> &p)
@@ -771,16 +771,13 @@ std::vector<CNodePtr> AscendControlParser::RecurseGraph(NotNull<KernelGraphPtr> 
   }
 
   std::vector<CNodePtr> execution_order;
-  uint32_t child_order_index = 0;
   auto recurse_child_graph = [&](uint32_t index, uint32_t label_index, const CNodePtr &node) {
-    if (!CheckLabelIndex(index, label_index, node)) {
+    KernelGraphPtr cur_child_graph;
+    if (!CheckLabelIndex(index, label_index, node, &cur_child_graph)) {
       MS_LOG(EXCEPTION) << "Check label index fail";
     }
-    if (child_order_index >= graph->child_graph_order().size()) {
-      MS_LOG(EXCEPTION) << "Index out of range:" << graph->child_graph_order().size();
-    }
-    auto child_graph = graph->child_graph_order()[child_order_index++];
-    auto child_execution_order = RecurseGraph(NOT_NULL(child_graph.lock()), memo);
+    MS_EXCEPTION_IF_NULL(cur_child_graph);
+    auto child_execution_order = RecurseGraph(NOT_NULL(cur_child_graph), memo);
     execution_order.insert(execution_order.end(), child_execution_order.begin(), child_execution_order.end());
   };
 
@@ -809,18 +806,19 @@ std::vector<CNodePtr> AscendControlParser::RecurseGraph(NotNull<KernelGraphPtr> 
   return execution_order;
 }
 
-bool AscendControlParser::CheckLabelIndex(uint32_t index, uint32_t label_index, const CNodePtr &cur_label) {
+bool AscendControlParser::CheckLabelIndex(uint32_t index, uint32_t label_index, const CNodePtr &cur_label,
+                                          KernelGraphPtr *cur_child_graph) {
   auto child_graphs = AnfAlgo::GetNodeAttr<std::vector<KernelGraphPtr>>(cur_label, kAttrChildGraph);
   // check index and child order size
   if (child_graphs.size() <= IntToSize(index)) {
     MS_LOG(EXCEPTION) << "Child graph index is wrong, current node " << cur_label->ToString() << " child graph size "
                       << child_graphs.size() << " goto index " << index;
   }
-  auto child_graph = child_graphs[index];
-  MS_EXCEPTION_IF_NULL(child_graph);
+  *cur_child_graph = child_graphs[index];
+  MS_EXCEPTION_IF_NULL(*cur_child_graph);
 
   // get start_label_set_index of child graph
-  auto start_label_set = child_graph->get_start_label();
+  auto start_label_set = (*cur_child_graph)->get_start_label();
   uint32_t start_label_set_index = AnfAlgo::GetNodeAttr<uint32_t>(start_label_set, kAttrLabelIndex);
   if (label_index != start_label_set_index) {
     MS_EXCEPTION_IF_NULL(cur_label);
@@ -833,7 +831,7 @@ bool AscendControlParser::CheckLabelIndex(uint32_t index, uint32_t label_index, 
   }
 }
 
-void AscendControlParser::ReferenceCounter::AddReadCount(const AnfNodePtr &key, int32_t num) {
+void AscendControlParser::ReferenceCounter::AddReadCount(const AnfNodePtr &key, int64_t num) {
   auto iter = count_.find(key);
   if (iter != count_.end()) {
     iter->second.first += num;
@@ -842,7 +840,7 @@ void AscendControlParser::ReferenceCounter::AddReadCount(const AnfNodePtr &key, 
   }
 }
 
-void AscendControlParser::ReferenceCounter::AddWriteCount(const AnfNodePtr &key, int32_t num) {
+void AscendControlParser::ReferenceCounter::AddWriteCount(const AnfNodePtr &key, int64_t num) {
   auto iter = count_.find(key);
   if (iter != count_.end()) {
     iter->second.second += num;
@@ -862,7 +860,7 @@ bool AscendControlParser::ReferenceCounter::HasValidElem() const {
   return it != count_.end();
 }
 
-std::tuple<AnfNodePtr, int32_t, int32_t> AscendControlParser::ReferenceCounter::GetOneValidElem() const {
+std::tuple<AnfNodePtr, int64_t, int64_t> AscendControlParser::ReferenceCounter::GetOneValidElem() const {
   auto it = std::find_if(count_.begin(), count_.end(),
                          [this](const std::pair<AnfNodePtr, std::pair<uint32_t, uint32_t>> &p) -> bool {
                            auto &[read, written] = p.second;

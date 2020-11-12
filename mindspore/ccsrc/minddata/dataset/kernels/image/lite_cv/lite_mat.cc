@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "lite_cv/lite_mat.h"
+#include "minddata/dataset/kernels/image/lite_cv/lite_mat.h"
 
 namespace mindspore {
 namespace dataset {
@@ -26,6 +26,7 @@ LiteMat::LiteMat() {
   channel_ = 0;
   c_step_ = 0;
   dims_ = 0;
+  size_ = 0;
   data_type_ = LDataType::UINT8;
   ref_count_ = 0;
 }
@@ -70,6 +71,20 @@ LiteMat::LiteMat(int width, int height, int channel, LDataType data_type) {
   ref_count_ = 0;
   size_ = 0;
   Init(width, height, channel, data_type);
+}
+
+LiteMat::LiteMat(int width, int height, int channel, void *p_data, LDataType data_type) {
+  data_type_ = data_type;
+  InitElemSize(data_type);
+  width_ = width;
+  height_ = height;
+  dims_ = 3;
+  channel_ = channel;
+  c_step_ = height_ * width_;
+  size_ = c_step_ * channel_ * elem_size_;
+  data_ptr_ = p_data;
+  ref_count_ = new int[1];
+  *ref_count_ = 0;
 }
 
 LiteMat::~LiteMat() { Release(); }
@@ -198,16 +213,13 @@ void *LiteMat::AlignMalloc(unsigned int size) {
   }
   return nullptr;
 }
-void LiteMat::AlignFree(void *ptr) { (void)free(reinterpret_cast<void **>(ptr)[-1]); }
-inline void LiteMat::InitElemSize(LDataType data_type) {
-  if (data_type == LDataType::UINT8) {
-    elem_size_ = 1;
-  } else if (data_type == LDataType::UINT16) {
-    elem_size_ = 2;
-  } else if (data_type == LDataType::FLOAT32) {
-    elem_size_ = 4;
-  } else {
-  }
+
+void LiteMat::AlignFree(void *ptr) {
+  (void)free(reinterpret_cast<void **>(ptr)[-1]);
+  ptr = nullptr;
 }
+
+inline void LiteMat::InitElemSize(LDataType data_type) { elem_size_ = data_type.SizeInBytes(); }
+
 }  // namespace dataset
 }  // namespace mindspore

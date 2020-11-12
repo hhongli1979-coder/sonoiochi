@@ -153,6 +153,9 @@ class PrimLib:
         'make_tuple': Prim(CONTROL),
         'ControlDepend': Prim(CONTROL),
         'Assign': Prim(ELEMWISE),
+        'Tanh': Prim(ELEMWISE),
+        'ExpandDims': Prim(ELEMWISE),
+        'InplaceAssign': Prim(ELEMWISE),
         '@ReduceInit': Prim(ELEMWISE),
     }
 
@@ -257,10 +260,10 @@ class Value:
         self.data_format = data_format
 
     def __str__(self):
-        return self.name + str(list(self.shape)) + str(self.value)
+        return self.name + str(list(self.shape))
 
     def __repr__(self):
-        return "%s.%s%s%s" % (self.name, self.dtype, str(list(self.shape)), str(self.value))
+        return "%s.%s%s" % (self.name, self.dtype, str(list(self.shape)))
 
     def get_size(self):
         return 1
@@ -296,6 +299,7 @@ class Graph:
     def __init__(self, name, ops):
         self.name = name
         self.ops = ops  # in topo order, can not use set
+        self.inputs = []
         self.outputs = []
 
     def set_processor(self, processor):
@@ -341,6 +345,9 @@ class Graph:
                         if d not in self.ops:
                             outputs.append(op.output)
                             break
+        if self.inputs:
+            inputs = self.inputs
+
         if self.outputs:
             outputs = self.outputs
         return inputs, outputs

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,37 +18,35 @@
 #include "backend/kernel_compiler/gpu/cuda_impl/gather.cuh"
 #include "runtime/device/gpu/cuda_common.h"
 template <typename T, typename S>
-__global__ void GatherKernel(T *input, S *indices, T *output, size_t output_dim0, size_t output_dim1,
-                             size_t output_dim2, size_t input_dim1) {
-  int num = output_dim0 * output_dim1 * output_dim2;
-  int i, j, k;
-  for (int write_index = blockIdx.x * blockDim.x + threadIdx.x; write_index < num;
-       write_index += blockDim.x * gridDim.x) {
-    i = write_index / (output_dim1 * output_dim2) % output_dim0;
-    j = write_index / output_dim2 % output_dim1;
-    k = write_index % output_dim2;
+__global__ void GatherKernel(const T *input, const S *index, T *output, const size_t output_dim0,
+                             const size_t output_dim1, const size_t output_dim2) {
+  size_t num = output_dim0 * output_dim1 * output_dim2;
+  size_t i, k;
+  for (size_t id = blockIdx.x * blockDim.x + threadIdx.x; id < num;
+       id += blockDim.x * gridDim.x) {
+    i = id / (output_dim1 * output_dim2) % output_dim0;
+    k = id % output_dim2;
 
-    if ((indices[j] >= 0) && (indices[j] < input_dim1)) {
-      int read_index = i * input_dim1 * output_dim2 + indices[j] * output_dim2 + k;
-      output[write_index] = input[read_index];
-    } else {
-      output[write_index] = 0;
-    }
+    size_t j_read = static_cast<size_t>(index[id]);
+    size_t read_id = i * output_dim1 * output_dim2 + j_read * output_dim2 + k;
+    output[id] = input[read_id];
   }
-
   return;
 }
 template <typename T, typename S>
-void Gather(T *input, S *indices, T *output, size_t output_dim0, size_t output_dim1, size_t output_dim2,
-            size_t input_dim1, cudaStream_t stream) {
-  int size = output_dim0 * output_dim1 * output_dim2;
-  GatherKernel<<<GET_BLOCKS(size), GET_THREADS, 0, stream>>>(input, indices, output, output_dim0, output_dim1,
-                                                             output_dim2, input_dim1);
+void Gather(const T *input, const S *index, T *output, const size_t output_dim0, const size_t output_dim1,
+            const size_t output_dim2, cudaStream_t stream) {
+  size_t size = output_dim0 * output_dim1 * output_dim2;
+  GatherKernel<<<GET_BLOCKS(size), GET_THREADS, 0, stream>>>(input, index, output, output_dim0, output_dim1,
+                                                             output_dim2);
   return;
 }
 
-template void Gather<float, int>(float *input, int *indices, float *output, size_t output_dim0, size_t output_dim1,
-                                 size_t output_dim2, size_t input_dim1, cudaStream_t stream);
-
-template void Gather<half, int>(half *input, int *indices, half *output, size_t output_dim0, size_t output_dim1,
-                                size_t output_dim2, size_t input_dim1, cudaStream_t stream);
+template void Gather<float, int>(const float *input, const int *index, float *output, const size_t output_dim0,
+                                 const size_t output_dim1, const size_t output_dim2, cudaStream_t stream);
+template void Gather<float, int64_t>(const float *input, const int64_t *index, float *output, const size_t output_dim0,
+                                 const size_t output_dim1, const size_t output_dim2, cudaStream_t stream);
+template void Gather<half, int>(const half *input, const int *index, half *output, const size_t output_dim0,
+                                const size_t output_dim1, const size_t output_dim2, cudaStream_t stream);
+template void Gather<half, int64_t>(const half *input, const int64_t *index, half *output, const size_t output_dim0,
+                                const size_t output_dim1, const size_t output_dim2, cudaStream_t stream);

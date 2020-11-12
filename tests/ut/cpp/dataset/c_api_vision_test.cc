@@ -18,8 +18,9 @@
 #include "minddata/dataset/include/transforms.h"
 #include "minddata/dataset/include/vision.h"
 
-using namespace mindspore::dataset::api;
+using namespace mindspore::dataset;
 using mindspore::dataset::BorderType;
+using mindspore::dataset::InterpolationMode;
 using mindspore::dataset::Tensor;
 
 class MindDataTestPipeline : public UT::DatasetOpTesting {
@@ -27,6 +28,164 @@ class MindDataTestPipeline : public UT::DatasetOpTesting {
 };
 
 // Tests for vision ops (in alphabetical order)
+
+TEST_F(MindDataTestPipeline, TestAutoContrastSuccess1) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAutoContrastSuccess1.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, RandomSampler(false, 5));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 3;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create auto contrast object with default values
+  std::shared_ptr<TensorOperation> auto_contrast = vision::AutoContrast();
+  EXPECT_NE(auto_contrast, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({auto_contrast});
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Batch operation on ds
+  int32_t batch_size = 1;
+  ds = ds->Batch(batch_size);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 15);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestAutoContrastSuccess2) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAutoContrastSuccess2.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, RandomSampler(false, 5));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 3;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create auto contrast object
+  std::shared_ptr<TensorOperation> auto_contrast = vision::AutoContrast(10, {10, 20});
+  EXPECT_NE(auto_contrast, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({auto_contrast});
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Batch operation on ds
+  int32_t batch_size = 1;
+  ds = ds->Batch(batch_size);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 15);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestAutoContrastFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAutoContrastFail with invalid params.";
+  // Testing invalid cutoff < 0
+  std::shared_ptr<TensorOperation> auto_contrast1 = vision::AutoContrast(-1.0);
+  EXPECT_EQ(auto_contrast1, nullptr);
+  // Testing invalid cutoff > 100
+  std::shared_ptr<TensorOperation> auto_contrast2 = vision::AutoContrast(110.0, {10, 20});
+  EXPECT_EQ(auto_contrast2, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestBoundingBoxAugmentSuccess) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestBoundingBoxAugmentSuccess.";
+  // Create an VOC Dataset
+  std::string folder_path = datasets_root_path_ + "/testVOC2012_2";
+  std::shared_ptr<Dataset> ds = VOC(folder_path, "Detection", "train", {}, true, SequentialSampler(0, 3));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> bound_box_augment = vision::BoundingBoxAugment(vision::RandomRotation({90.0}), 1.0);
+  EXPECT_NE(bound_box_augment, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({bound_box_augment}, {"image", "bbox"}, {"image", "bbox"}, {"image", "bbox"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 3);
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestBoundingBoxAugmentFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestBoundingBoxAugmentFail with invalid params.";
+  // Testing invalid ratio < 0.0
+  std::shared_ptr<TensorOperation> bound_box_augment = vision::BoundingBoxAugment(vision::RandomRotation({90.0}), -1.0);
+  EXPECT_EQ(bound_box_augment, nullptr);
+  // Testing invalid ratio > 1.0
+  std::shared_ptr<TensorOperation> bound_box_augment1 = vision::BoundingBoxAugment(vision::RandomRotation({90.0}), 2.0);
+  EXPECT_EQ(bound_box_augment1, nullptr);
+  // Testing invalid transform
+  std::shared_ptr<TensorOperation> bound_box_augment2 = vision::BoundingBoxAugment(nullptr, 0.5);
+  EXPECT_EQ(bound_box_augment2, nullptr);
+}
 
 TEST_F(MindDataTestPipeline, TestCenterCrop) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestCenterCrop with single integer input.";
@@ -81,16 +240,16 @@ TEST_F(MindDataTestPipeline, TestCenterCropFail) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestCenterCrop with invalid parameters.";
 
   // center crop height value negative
-  std::shared_ptr<TensorOperation> center_crop = mindspore::dataset::api::vision::CenterCrop({-32, 32});
+  std::shared_ptr<TensorOperation> center_crop = mindspore::dataset::vision::CenterCrop({-32, 32});
   EXPECT_EQ(center_crop, nullptr);
   // center crop width value negative
-  center_crop = mindspore::dataset::api::vision::CenterCrop({32, -32});
+  center_crop = mindspore::dataset::vision::CenterCrop({32, -32});
   EXPECT_EQ(center_crop, nullptr);
   // 0 value would result in nullptr
-  center_crop = mindspore::dataset::api::vision::CenterCrop({0, 32});
+  center_crop = mindspore::dataset::vision::CenterCrop({0, 32});
   EXPECT_EQ(center_crop, nullptr);
   // center crop with 3 values
-  center_crop = mindspore::dataset::api::vision::CenterCrop({10, 20, 30});
+  center_crop = mindspore::dataset::vision::CenterCrop({10, 20, 30});
   EXPECT_EQ(center_crop, nullptr);
 }
 
@@ -98,13 +257,13 @@ TEST_F(MindDataTestPipeline, TestCropFail) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestCrop with invalid parameters.";
 
   // wrong width
-  std::shared_ptr<TensorOperation> crop = mindspore::dataset::api::vision::Crop({0, 0}, {32, -32});
+  std::shared_ptr<TensorOperation> crop = mindspore::dataset::vision::Crop({0, 0}, {32, -32});
   EXPECT_EQ(crop, nullptr);
   // wrong height
-  crop = mindspore::dataset::api::vision::Crop({0, 0}, {-32, -32});
+  crop = mindspore::dataset::vision::Crop({0, 0}, {-32, -32});
   EXPECT_EQ(crop, nullptr);
   // zero height
-  crop = mindspore::dataset::api::vision::Crop({0, 0}, {0, 32});
+  crop = mindspore::dataset::vision::Crop({0, 0}, {0, 32});
   EXPECT_EQ(crop, nullptr);
 }
 
@@ -519,6 +678,44 @@ TEST_F(MindDataTestPipeline, TestHwcToChw) {
   iter->Stop();
 }
 
+TEST_F(MindDataTestPipeline, TestInvert) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestInvert.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, RandomSampler(false, 20));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> invert_op = vision::Invert();
+  EXPECT_NE(invert_op, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({invert_op});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 20);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
 TEST_F(MindDataTestPipeline, TestMixUpBatchFail1) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMixUpBatchFail1 with negative alpha parameter.";
 
@@ -723,21 +920,15 @@ TEST_F(MindDataTestPipeline, TestNormalize) {
 TEST_F(MindDataTestPipeline, TestNormalizeFail) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestNormalizeFail with invalid parameters.";
 
-  // mean value 0.0
-  std::shared_ptr<TensorOperation> normalize =
-    mindspore::dataset::api::vision::Normalize({0.0, 115.0, 100.0}, {70.0, 68.0, 71.0});
-  EXPECT_EQ(normalize, nullptr);
   // std value at 0.0
-  normalize = mindspore::dataset::api::vision::Normalize({121.0, 115.0, 100.0}, {0.0, 68.0, 71.0});
-  EXPECT_EQ(normalize, nullptr);
-  // mean value 300.0 greater than 255.0
-  normalize = mindspore::dataset::api::vision::Normalize({300.0, 115.0, 100.0}, {70.0, 68.0, 71.0});
+  std::shared_ptr<TensorOperation> normalize =
+    mindspore::dataset::vision::Normalize({121.0, 115.0, 100.0}, {0.0, 68.0, 71.0});
   EXPECT_EQ(normalize, nullptr);
   // normalize with 2 values (not 3 values) for mean
-  normalize = mindspore::dataset::api::vision::Normalize({121.0, 115.0}, {70.0, 68.0, 71.0});
+  normalize = mindspore::dataset::vision::Normalize({121.0, 115.0}, {70.0, 68.0, 71.0});
   EXPECT_EQ(normalize, nullptr);
   // normalize with 2 values (not 3 values) for standard deviation
-  normalize = mindspore::dataset::api::vision::Normalize({121.0, 115.0, 100.0}, {68.0, 71.0});
+  normalize = mindspore::dataset::vision::Normalize({121.0, 115.0, 100.0}, {68.0, 71.0});
   EXPECT_EQ(normalize, nullptr);
 }
 
@@ -937,7 +1128,7 @@ TEST_F(MindDataTestPipeline, TestRandomColor) {
 
   // Failure case: Set invalid negative lower bound
   std::shared_ptr<TensorOperation> random_color_op_4 = vision::RandomColor(-0.5, 0.5);
-  EXPECT_EQ(random_color_op_2, nullptr);
+  EXPECT_EQ(random_color_op_4, nullptr);
 
   // Create a Map operation on ds
   ds = ds->Map({random_color_op_1, random_color_op_3});
@@ -1040,6 +1231,182 @@ TEST_F(MindDataTestPipeline, TestRandomColorAdjust) {
   iter->Stop();
 }
 
+TEST_F(MindDataTestPipeline, TestRandomCropSuccess) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomCropSuccess.";
+  // Create an VOC Dataset
+  std::string folder_path = datasets_root_path_ + "/testVOC2012_2";
+  std::shared_ptr<Dataset> ds = VOC(folder_path, "Detection", "train", {}, true, SequentialSampler(0, 10));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  // Testing siez of size vector is 1
+  std::shared_ptr<TensorOperation> random_crop = vision::RandomCrop({20});
+  EXPECT_NE(random_crop, nullptr);
+
+  // Testing siez of size vector is 2
+  std::shared_ptr<TensorOperation> random_crop1 = vision::RandomCrop({20, 20});
+  EXPECT_NE(random_crop1, nullptr);
+
+  // Testing siez of paddiing vector is 1
+  std::shared_ptr<TensorOperation> random_crop2 = vision::RandomCrop({20, 20}, {10});
+  EXPECT_NE(random_crop2, nullptr);
+
+  // Testing siez of paddiing vector is 2
+  std::shared_ptr<TensorOperation> random_crop3 = vision::RandomCrop({20, 20}, {10, 20});
+  EXPECT_NE(random_crop3, nullptr);
+
+  // Testing siez of paddiing vector is 2
+  std::shared_ptr<TensorOperation> random_crop4 = vision::RandomCrop({20, 20}, {10, 10, 10, 10});
+  EXPECT_NE(random_crop4, nullptr);
+
+  // Testing siez of fill_value vector is 1
+  std::shared_ptr<TensorOperation> random_crop5 = vision::RandomCrop({20, 20}, {10, 10, 10, 10}, false, {5});
+  EXPECT_NE(random_crop5, nullptr);
+
+  // Testing siez of fill_value vector is 3
+  std::shared_ptr<TensorOperation> random_crop6 = vision::RandomCrop({20, 20}, {10, 10, 10, 10}, false, {4, 4, 4});
+  EXPECT_NE(random_crop6, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({random_crop, random_crop1, random_crop2, random_crop3, random_crop4, random_crop5, random_crop6});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 10);
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestRandomCropFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomCropFail with invalid parameters.";
+  // Create an VOC Dataset
+  std::string folder_path = datasets_root_path_ + "/testVOC2012_2";
+  std::shared_ptr<Dataset> ds = VOC(folder_path, "Detection", "train", {}, true, SequentialSampler(0, 3));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  // Testing the size parameter is negative.
+  std::shared_ptr<TensorOperation> random_crop = vision::RandomCrop({-28, 28});
+  EXPECT_EQ(random_crop, nullptr);
+  // Testing the size parameter is None.
+  std::shared_ptr<TensorOperation> random_crop1 = vision::RandomCrop({});
+  EXPECT_EQ(random_crop1, nullptr);
+  // Testing the size of size vector is 3.
+  std::shared_ptr<TensorOperation> random_crop2 = vision::RandomCrop({28, 28, 28});
+  EXPECT_EQ(random_crop2, nullptr);
+  // Testing the padding parameter is negative.
+  std::shared_ptr<TensorOperation> random_crop3 = vision::RandomCrop({28, 28}, {-5});
+  EXPECT_EQ(random_crop3, nullptr);
+  // Testing the size of padding vector is empty.
+  std::shared_ptr<TensorOperation> random_crop4 = vision::RandomCrop({28, 28}, {});
+  EXPECT_EQ(random_crop4, nullptr);
+  // Testing the size of padding vector is 3.
+  std::shared_ptr<TensorOperation> random_crop5 = vision::RandomCrop({28, 28}, {5, 5, 5});
+  EXPECT_EQ(random_crop5, nullptr);
+  // Testing the size of padding vector is 5.
+  std::shared_ptr<TensorOperation> random_crop6 = vision::RandomCrop({28, 28}, {5, 5, 5, 5, 5});
+  EXPECT_EQ(random_crop6, nullptr);
+  // Testing the size of fill_value vector is empty.
+  std::shared_ptr<TensorOperation> random_crop7 = vision::RandomCrop({28, 28}, {0, 0, 0, 0}, false, {});
+  EXPECT_EQ(random_crop7, nullptr);
+  // Testing the size of fill_value vector is 2.
+  std::shared_ptr<TensorOperation> random_crop8 = vision::RandomCrop({28, 28}, {0, 0, 0, 0}, false, {0, 0});
+  EXPECT_EQ(random_crop8, nullptr);
+  // Testing the size of fill_value vector is 4.
+  std::shared_ptr<TensorOperation> random_crop9 = vision::RandomCrop({28, 28}, {0, 0, 0, 0}, false, {0, 0, 0, 0});
+  EXPECT_EQ(random_crop9, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestRandomCropWithBboxSuccess) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomCropWithBboxSuccess.";
+  // Create an VOC Dataset
+  std::string folder_path = datasets_root_path_ + "/testVOC2012_2";
+  std::shared_ptr<Dataset> ds = VOC(folder_path, "Detection", "train", {}, true, SequentialSampler(0, 3));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> random_crop = mindspore::dataset::vision::RandomCropWithBBox({128, 128});
+  EXPECT_NE(random_crop, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({random_crop}, {"image", "bbox"}, {"image", "bbox"}, {"image", "bbox"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    EXPECT_EQ(image->shape()[0], 128);
+    EXPECT_EQ(image->shape()[1], 128);
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 3);
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestRandomCropWithBboxFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomCropWithBboxFail with invalid parameters.";
+  // Create an VOC Dataset
+  std::string folder_path = datasets_root_path_ + "/testVOC2012_2";
+  std::shared_ptr<Dataset> ds = VOC(folder_path, "Detection", "train", {}, true, SequentialSampler(0, 3));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  // The size parameter is negative.
+  std::shared_ptr<TensorOperation> random_crop = vision::RandomCropWithBBox({-10});
+  EXPECT_EQ(random_crop, nullptr);
+  // The parameter in the padding vector is negative.
+  std::shared_ptr<TensorOperation> random_crop1 = vision::RandomCropWithBBox({10, 10}, {-2, 2, 2, 2});
+  EXPECT_EQ(random_crop1, nullptr);
+  // The size container is empty.
+  std::shared_ptr<TensorOperation> random_crop2 = vision::RandomCropWithBBox({});
+  EXPECT_EQ(random_crop2, nullptr);
+  // The size of the size container is too large.
+  std::shared_ptr<TensorOperation> random_crop3 = vision::RandomCropWithBBox({10, 10, 10});
+  EXPECT_EQ(random_crop3, nullptr);
+  // The padding container is empty.
+  std::shared_ptr<TensorOperation> random_crop4 = vision::RandomCropWithBBox({10, 10}, {});
+  EXPECT_EQ(random_crop4, nullptr);
+  // The size of the padding container is too large.
+  std::shared_ptr<TensorOperation> random_crop5 = vision::RandomCropWithBBox({10, 10}, {5, 5, 5, 5, 5});
+  EXPECT_EQ(random_crop5, nullptr);
+  // The fill_value container is empty.
+  std::shared_ptr<TensorOperation> random_crop6 = vision::RandomCropWithBBox({10, 10}, {5, 5, 5, 5}, false, {});
+  EXPECT_EQ(random_crop6, nullptr);
+  // The size of the fill_value container is too large.
+  std::shared_ptr<TensorOperation> random_crop7 =
+    vision::RandomCropWithBBox({10, 10}, {5, 5, 5, 5}, false, {3, 3, 3, 3});
+  EXPECT_EQ(random_crop7, nullptr);
+}
+
 TEST_F(MindDataTestPipeline, DISABLED_TestRandomHorizontalFlipFail) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomHorizontalFlipFail with invalid parameters.";
 
@@ -1050,6 +1417,59 @@ TEST_F(MindDataTestPipeline, DISABLED_TestRandomHorizontalFlipFail) {
   // Invalid >1 input
   random_horizontal_flip_op = vision::RandomHorizontalFlip(2);
   EXPECT_EQ(random_horizontal_flip_op, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestRandomHorizontalFlipWithBBoxSuccess) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomHorizontalFlipWithBBoxSuccess.";
+  // Create an VOC Dataset
+  std::string folder_path = datasets_root_path_ + "/testVOC2012_2";
+  std::shared_ptr<Dataset> ds = VOC(folder_path, "Detection", "train", {}, true, SequentialSampler(0, 3));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> random_horizontal_flip_op = vision::RandomHorizontalFlipWithBBox(0.5);
+  EXPECT_NE(random_horizontal_flip_op, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({random_horizontal_flip_op}, {"image", "bbox"}, {"image", "bbox"}, {"image", "bbox"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 3);
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestRandomHorizontalFlipWithBBoxFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomHorizontalFlipWithBBoxFail with invalid parameters.";
+  // Create an VOC Dataset
+  std::string folder_path = datasets_root_path_ + "/testVOC2012_2";
+  std::shared_ptr<Dataset> ds = VOC(folder_path, "Detection", "train", {}, true, SequentialSampler(0, 3));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  // Incorrect prob parameter.
+  std::shared_ptr<TensorOperation> random_horizontal_flip_op = vision::RandomHorizontalFlipWithBBox(-1.0);
+  EXPECT_EQ(random_horizontal_flip_op, nullptr);
+  // Incorrect prob parameter.
+  std::shared_ptr<TensorOperation> random_horizontal_flip_op1 = vision::RandomHorizontalFlipWithBBox(2.0);
+  EXPECT_EQ(random_horizontal_flip_op1, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestRandomHorizontalAndVerticalFlip) {
@@ -1220,6 +1640,208 @@ TEST_F(MindDataTestPipeline, TestRandomPosterizeSuccess2) {
   iter->Stop();
 }
 
+TEST_F(MindDataTestPipeline, TestRandomResizeSuccess1) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomResizeSuccess1 with single integer input.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, RandomSampler(false, 5));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> random_resize = vision::RandomResize({66});
+  EXPECT_NE(random_resize, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({random_resize}, {"image"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    EXPECT_EQ(image->shape()[0] == 66, true);
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 5);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestRandomResizeSuccess2) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomResizeSuccess2 with (height, width) input.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, RandomSampler(false, 3));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 2;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> random_resize = vision::RandomResize({66, 77});
+  EXPECT_NE(random_resize, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({random_resize}, {"image"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    EXPECT_EQ(image->shape()[0] == 66 && image->shape()[1] == 77, true);
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 6);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestRandomResizeFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomResizeFail incorrect size.";
+
+  // RandomResize : size must only contain positive integers
+  std::shared_ptr<TensorOperation> random_resize1 = vision::RandomResize({-66, 77});
+  EXPECT_EQ(random_resize1, nullptr);
+
+  // RandomResize : size must be a vector of one or two values
+  std::shared_ptr<TensorOperation> random_resize2 = vision::RandomResize({1, 2, 3});
+  EXPECT_EQ(random_resize2, nullptr);
+
+  // RandomResize : size must be a vector of one or two values
+  std::shared_ptr<TensorOperation> random_resize3 = vision::RandomResize({});
+  EXPECT_EQ(random_resize3, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestRandomResizeWithBBoxSuccess1) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomResizeWithBBoxSuccess1 with single integer input.";
+
+  // Create an VOC Dataset
+  std::string folder_path = datasets_root_path_ + "/testVOC2012_2";
+  std::shared_ptr<Dataset> ds = VOC(folder_path, "Detection", "train", {}, true, SequentialSampler(0, 3));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> random_resize = vision::RandomResizeWithBBox({88});
+  EXPECT_NE(random_resize, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({random_resize}, {"image", "bbox"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    EXPECT_EQ(image->shape()[0] == 88, true);
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 3);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestRandomResizeWithBBoxSuccess2) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomResizeWithBBoxSuccess2 with (height, width) input.";
+
+  // Create an VOC Dataset
+  std::string folder_path = datasets_root_path_ + "/testVOC2012_2";
+  std::shared_ptr<Dataset> ds = VOC(folder_path, "Detection", "train", {}, true, SequentialSampler(0, 4));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 2;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> random_resize = vision::RandomResizeWithBBox({88, 99});
+  EXPECT_NE(random_resize, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({random_resize}, {"image", "bbox"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    EXPECT_EQ(image->shape()[0] == 88 && image->shape()[1] == 99, true);
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 8);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestRandomResizeWithBBoxFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomResizeWithBBoxFail incorrect size.";
+
+  // RandomResizeWithBBox : size must only contain positive integers
+  std::shared_ptr<TensorOperation> random_resize_with_bbox1 = vision::RandomResizeWithBBox({-66, 77});
+  EXPECT_EQ(random_resize_with_bbox1, nullptr);
+
+  // RandomResizeWithBBox : size must be a vector of one or two values
+  std::shared_ptr<TensorOperation> random_resize_with_bbox2 = vision::RandomResizeWithBBox({1, 2, 3});
+  EXPECT_EQ(random_resize_with_bbox2, nullptr);
+
+  // RandomResizeWithBBox : size must be a vector of one or two values
+  std::shared_ptr<TensorOperation> random_resize_with_bbox3 = vision::RandomResizeWithBBox({});
+  EXPECT_EQ(random_resize_with_bbox3, nullptr);
+}
+
 TEST_F(MindDataTestPipeline, TestRandomResizedCropSuccess1) {
   // Testing RandomResizedCrop with default values
   // Create a Cifar10 Dataset
@@ -1361,11 +1983,23 @@ TEST_F(MindDataTestPipeline, TestRandomRotation) {
   EXPECT_NE(ds, nullptr);
 
   // Create objects for the tensor ops
-  std::shared_ptr<TensorOperation> random_rotation_op = vision::RandomRotation({-180, 180});
+  // Testing the size of degrees is 1
+  std::shared_ptr<TensorOperation> random_rotation_op = vision::RandomRotation({180});
   EXPECT_NE(random_rotation_op, nullptr);
+  // Testing the size of degrees is 2
+  std::shared_ptr<TensorOperation> random_rotation_op1 = vision::RandomRotation({-180, 180});
+  EXPECT_NE(random_rotation_op1, nullptr);
+  // Testing the size of fill_value is 1
+  std::shared_ptr<TensorOperation> random_rotation_op2 =
+    vision::RandomRotation({180}, InterpolationMode::kNearestNeighbour, false, {-1, -1}, {2});
+  EXPECT_NE(random_rotation_op2, nullptr);
+  // Testing the size of fill_value is 3
+  std::shared_ptr<TensorOperation> random_rotation_op3 =
+    vision::RandomRotation({180}, InterpolationMode::kNearestNeighbour, false, {-1, -1}, {2, 2, 2});
+  EXPECT_NE(random_rotation_op3, nullptr);
 
   // Create a Map operation on ds
-  ds = ds->Map({random_rotation_op});
+  ds = ds->Map({random_rotation_op, random_rotation_op1, random_rotation_op2, random_rotation_op3});
   EXPECT_NE(ds, nullptr);
 
   // Create a Batch operation on ds
@@ -1394,6 +2028,111 @@ TEST_F(MindDataTestPipeline, TestRandomRotation) {
 
   // Manually terminate the pipeline
   iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestRandomRotationFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomRotationFail with invalid parameters.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, RandomSampler(false, 10));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  // Testing the size of degrees vector is 0
+  std::shared_ptr<TensorOperation> random_rotation_op = vision::RandomRotation({});
+  EXPECT_EQ(random_rotation_op, nullptr);
+  // Testing the size of degrees vector is 3
+  std::shared_ptr<TensorOperation> random_rotation_op1 = vision::RandomRotation({-50.0, 50.0, 100.0});
+  EXPECT_EQ(random_rotation_op1, nullptr);
+  // Test the case where the first column value of degrees is greater than the second column value
+  std::shared_ptr<TensorOperation> random_rotation_op2 = vision::RandomRotation({50.0, -50.0});
+  EXPECT_EQ(random_rotation_op2, nullptr);
+  // Testing the size of center vector is 1
+  std::shared_ptr<TensorOperation> random_rotation_op3 =
+    vision::RandomRotation({-50.0, 50.0}, InterpolationMode::kNearestNeighbour, false, {-1.0});
+  EXPECT_EQ(random_rotation_op3, nullptr);
+  // Testing the size of center vector is 3
+  std::shared_ptr<TensorOperation> random_rotation_op4 =
+    vision::RandomRotation({-50.0, 50.0}, InterpolationMode::kNearestNeighbour, false, {-1.0, -1.0, -1.0});
+  EXPECT_EQ(random_rotation_op4, nullptr);
+  // Testing the size of fill_value vector is 2
+  std::shared_ptr<TensorOperation> random_rotation_op5 =
+    vision::RandomRotation({-50.0, 50.0}, InterpolationMode::kNearestNeighbour, false, {-1.0, -1.0}, {2, 2});
+  EXPECT_EQ(random_rotation_op5, nullptr);
+  // Testing the size of fill_value vector is 4
+  std::shared_ptr<TensorOperation> random_rotation_op6 =
+    vision::RandomRotation({-50.0, 50.0}, InterpolationMode::kNearestNeighbour, false, {-1.0, -1.0}, {2, 2, 2, 2});
+  EXPECT_EQ(random_rotation_op6, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestRandomSelectSubpolicySuccess) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomSelectSubpolicySuccess.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, RandomSampler(false, 7));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  // Valid case: TensorOperation is not null and probability is between (0,1)
+  std::shared_ptr<TensorOperation> random_select_subpolicy = vision::RandomSelectSubpolicy(
+    {{{vision::Invert(), 0.5}, {vision::Equalize(), 0.5}}, {{vision::Resize({15, 15}), 1}}});
+  EXPECT_NE(random_select_subpolicy, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({random_select_subpolicy});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 7);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestRandomSelectSubpolicyFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomSelectSubpolicyFail.";
+
+  // RandomSelectSubpolicy : probability of transform must be between 0.0 and 1.0
+  std::shared_ptr<TensorOperation> random_select_subpolicy1 = vision::RandomSelectSubpolicy(
+    {{{vision::Invert(), 1.5}, {vision::Equalize(), 0.5}}, {{vision::Resize({15, 15}), 1}}});
+  EXPECT_EQ(random_select_subpolicy1, nullptr);
+
+  // RandomSelectSubpolicy: policy must not be empty
+  std::shared_ptr<TensorOperation> random_select_subpolicy2 = vision::RandomSelectSubpolicy(
+    {{{vision::Invert(), 0.5}, {vision::Equalize(), 0.5}}, {{nullptr, 1}}});
+  EXPECT_EQ(random_select_subpolicy2, nullptr);
+
+  // RandomSelectSubpolicy: policy must not be empty
+  std::shared_ptr<TensorOperation> random_select_subpolicy3 = vision::RandomSelectSubpolicy({});
+  EXPECT_EQ(random_select_subpolicy3, nullptr);
+
+  // RandomSelectSubpolicy: policy must not be empty
+  std::shared_ptr<TensorOperation> random_select_subpolicy4 = vision::RandomSelectSubpolicy(
+    {{{vision::Invert(), 0.5}, {vision::Equalize(), 0.5}}, {}});
+  EXPECT_EQ(random_select_subpolicy4, nullptr);
+
+  // RandomSelectSubpolicy: policy must not be empty
+  std::shared_ptr<TensorOperation> random_select_subpolicy5 = vision::RandomSelectSubpolicy(
+    {{{}, {vision::Equalize(), 0.5}}, {{vision::Resize({15, 15}), 1}}});
+  EXPECT_EQ(random_select_subpolicy5, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestRandomSharpness) {
@@ -1468,7 +2207,7 @@ TEST_F(MindDataTestPipeline, TestRandomSolarizeSucess1) {
 
   // Create objects for the tensor ops
   std::vector<uint8_t> threshold = {10, 100};
-  std::shared_ptr<TensorOperation> random_solarize = mindspore::dataset::api::vision::RandomSolarize(threshold);
+  std::shared_ptr<TensorOperation> random_solarize = mindspore::dataset::vision::RandomSolarize(threshold);
   EXPECT_NE(random_solarize, nullptr);
 
   // Create a Map operation on ds
@@ -1507,7 +2246,7 @@ TEST_F(MindDataTestPipeline, TestRandomSolarizeSucess2) {
   EXPECT_NE(ds, nullptr);
 
   // Create objects for the tensor ops
-  std::shared_ptr<TensorOperation> random_solarize = mindspore::dataset::api::vision::RandomSolarize();
+  std::shared_ptr<TensorOperation> random_solarize = mindspore::dataset::vision::RandomSolarize();
   EXPECT_NE(random_solarize, nullptr);
 
   // Create a Map operation on ds
@@ -1541,19 +2280,19 @@ TEST_F(MindDataTestPipeline, TestRandomSolarizeFail) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomSolarizeFail with invalid parameters.";
 
   std::vector<uint8_t> threshold = {13, 1};
-  std::shared_ptr<TensorOperation> random_solarize = mindspore::dataset::api::vision::RandomSolarize(threshold);
+  std::shared_ptr<TensorOperation> random_solarize = mindspore::dataset::vision::RandomSolarize(threshold);
   EXPECT_EQ(random_solarize, nullptr);
 
   threshold = {1, 2, 3};
-  random_solarize = mindspore::dataset::api::vision::RandomSolarize(threshold);
+  random_solarize = mindspore::dataset::vision::RandomSolarize(threshold);
   EXPECT_EQ(random_solarize, nullptr);
 
   threshold = {1};
-  random_solarize = mindspore::dataset::api::vision::RandomSolarize(threshold);
+  random_solarize = mindspore::dataset::vision::RandomSolarize(threshold);
   EXPECT_EQ(random_solarize, nullptr);
 
   threshold = {};
-  random_solarize = mindspore::dataset::api::vision::RandomSolarize(threshold);
+  random_solarize = mindspore::dataset::vision::RandomSolarize(threshold);
   EXPECT_EQ(random_solarize, nullptr);
 }
 
@@ -1572,14 +2311,123 @@ TEST_F(MindDataTestPipeline, DISABLED_TestRandomVerticalFlipFail) {
 TEST_F(MindDataTestPipeline, TestResizeFail) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestResize with invalid parameters.";
   // negative resize value
-  std::shared_ptr<TensorOperation> resize_op = mindspore::dataset::api::vision::Resize({30, -30});
+  std::shared_ptr<TensorOperation> resize_op = mindspore::dataset::vision::Resize({30, -30});
   EXPECT_EQ(resize_op, nullptr);
   // zero resize value
-  resize_op = mindspore::dataset::api::vision::Resize({0, 30});
+  resize_op = mindspore::dataset::vision::Resize({0, 30});
   EXPECT_EQ(resize_op, nullptr);
   // resize with 3 values
-  resize_op = mindspore::dataset::api::vision::Resize({30, 20, 10});
+  resize_op = mindspore::dataset::vision::Resize({30, 20, 10});
   EXPECT_EQ(resize_op, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestResizeWithBBoxSuccess) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestResizeWithBBoxSuccess.";
+  // Create an VOC Dataset
+  std::string folder_path = datasets_root_path_ + "/testVOC2012_2";
+  std::shared_ptr<Dataset> ds = VOC(folder_path, "Detection", "train", {}, true, SequentialSampler(0, 3));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> resize_with_bbox_op = vision::ResizeWithBBox({30});
+  EXPECT_NE(resize_with_bbox_op, nullptr);
+
+  std::shared_ptr<TensorOperation> resize_with_bbox_op1 = vision::ResizeWithBBox({30, 30});
+  EXPECT_NE(resize_with_bbox_op1, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({resize_with_bbox_op, resize_with_bbox_op1}, {"image", "bbox"}, {"image", "bbox"}, {"image", "bbox"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 3);
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestResizeWithBBoxFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestResizeWithBBoxFail with invalid parameters.";
+  // Testing negative resize value
+  std::shared_ptr<TensorOperation> resize_with_bbox_op = vision::ResizeWithBBox({10, -10});
+  EXPECT_EQ(resize_with_bbox_op, nullptr);
+  // Testing negative resize value
+  std::shared_ptr<TensorOperation> resize_with_bbox_op1 = vision::ResizeWithBBox({-10});
+  EXPECT_EQ(resize_with_bbox_op1, nullptr);
+  // Testinig zero resize value
+  std::shared_ptr<TensorOperation> resize_with_bbox_op2 = vision::ResizeWithBBox({0, 10});
+  EXPECT_EQ(resize_with_bbox_op2, nullptr);
+  // Testing resize with 3 values
+  std::shared_ptr<TensorOperation> resize_with_bbox_op3 = vision::ResizeWithBBox({10, 10, 10});
+  EXPECT_EQ(resize_with_bbox_op3, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestRandomVerticalFlipWithBBoxSuccess) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomVerticalFlipWithBBoxSuccess.";
+  // Create an VOC Dataset
+  std::string folder_path = datasets_root_path_ + "/testVOC2012_2";
+  std::shared_ptr<Dataset> ds = VOC(folder_path, "Detection", "train", {}, true, SequentialSampler(0, 3));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> random_vertical_flip_op = vision::RandomVerticalFlipWithBBox(0.4);
+  EXPECT_NE(random_vertical_flip_op, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({random_vertical_flip_op}, {"image", "bbox"}, {"image", "bbox"}, {"image", "bbox"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 3);
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestRandomVerticalFlipWithBBoxFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomVerticalFlipWithBBoxFail with invalid parameters.";
+  // Create an VOC Dataset
+  std::string folder_path = datasets_root_path_ + "/testVOC2012_2";
+  std::shared_ptr<Dataset> ds = VOC(folder_path, "Detection", "train", {}, true, SequentialSampler(0, 3));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  // Incorrect prob parameter.
+  std::shared_ptr<TensorOperation> random_vertical_flip_op = vision::RandomVerticalFlipWithBBox(-0.5);
+  EXPECT_EQ(random_vertical_flip_op, nullptr);
+  // Incorrect prob parameter.
+  std::shared_ptr<TensorOperation> random_vertical_flip_op1 = vision::RandomVerticalFlipWithBBox(3.0);
+  EXPECT_EQ(random_vertical_flip_op1, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestResize1) {
@@ -1628,6 +2476,327 @@ TEST_F(MindDataTestPipeline, TestResize1) {
 
   // Manually terminate the pipeline
   iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestRescaleSucess1) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRescaleSucess1.";
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, SequentialSampler(0, 1));
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  auto image = row["image"];
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> rescale = mindspore::dataset::vision::Rescale(1.0, 0.0);
+  EXPECT_NE(rescale, nullptr);
+
+  // Convert to the same type
+  std::shared_ptr<TensorOperation> type_cast = transforms::TypeCast("uint8");
+  EXPECT_NE(type_cast, nullptr);
+
+  ds = ds->Map({rescale, type_cast}, {"image"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter1 = ds->CreateIterator();
+  EXPECT_NE(iter1, nullptr);
+
+  // Iterate the dataset and get each row1
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row1;
+  iter1->GetNextRow(&row1);
+
+  auto image1 = row1["image"];
+
+  EXPECT_EQ(*image, *image1);
+
+  // Manually terminate the pipeline
+  iter1->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestRescaleSucess2) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRescaleSucess2 with different params.";
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, RandomSampler(false, 1));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> rescale = mindspore::dataset::vision::Rescale(1.0 / 255, 1.0);
+  EXPECT_NE(rescale, nullptr);
+
+  ds = ds->Map({rescale}, {"image"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 1);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestRescaleFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRescaleFail with invalid params.";
+  // incorrect negative rescale parameter
+  std::shared_ptr<TensorOperation> rescale = mindspore::dataset::vision::Rescale(-1.0, 0.0);
+  EXPECT_EQ(rescale, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestSoftDvppDecodeRandomCropResizeJpegSuccess1) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSoftDvppDecodeRandomCropResizeJpegSuccess1 with single integer input.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, false, RandomSampler(false, 4));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> soft_dvpp_decode_random_crop_resize_jpeg =
+    vision::SoftDvppDecodeRandomCropResizeJpeg({500});
+  EXPECT_NE(soft_dvpp_decode_random_crop_resize_jpeg, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({soft_dvpp_decode_random_crop_resize_jpeg}, {"image"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    EXPECT_EQ(image->shape()[0] == 500 && image->shape()[1] == 500, true);
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 4);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestSoftDvppDecodeRandomCropResizeJpegSuccess2) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSoftDvppDecodeRandomCropResizeJpegSuccess2 with (height, width) input.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, false, RandomSampler(false, 6));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> soft_dvpp_decode_random_crop_resize_jpeg =
+    vision::SoftDvppDecodeRandomCropResizeJpeg({500, 600}, {0.25, 0.75}, {0.5, 1.25}, 20);
+  EXPECT_NE(soft_dvpp_decode_random_crop_resize_jpeg, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({soft_dvpp_decode_random_crop_resize_jpeg}, {"image"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    EXPECT_EQ(image->shape()[0] == 500 && image->shape()[1] == 600, true);
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 6);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestSoftDvppDecodeRandomCropResizeJpegFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSoftDvppDecodeRandomCropResizeJpegFail with incorrect parameters.";
+
+  // SoftDvppDecodeRandomCropResizeJpeg: size must only contain positive integers
+  auto soft_dvpp_decode_random_crop_resize_jpeg1 = vision::SoftDvppDecodeRandomCropResizeJpeg({-500, 600});
+  EXPECT_EQ(soft_dvpp_decode_random_crop_resize_jpeg1, nullptr);
+
+  // SoftDvppDecodeRandomCropResizeJpeg: size must only contain positive integers
+  auto soft_dvpp_decode_random_crop_resize_jpeg2 = vision::SoftDvppDecodeRandomCropResizeJpeg({-500});
+  EXPECT_EQ(soft_dvpp_decode_random_crop_resize_jpeg2, nullptr);
+
+  // SoftDvppDecodeRandomCropResizeJpeg: size must be a vector of one or two values
+  auto soft_dvpp_decode_random_crop_resize_jpeg3 = vision::SoftDvppDecodeRandomCropResizeJpeg({500, 600, 700});
+  EXPECT_EQ(soft_dvpp_decode_random_crop_resize_jpeg3, nullptr);
+
+  // SoftDvppDecodeRandomCropResizeJpeg: scale must be greater than or equal to 0
+  auto soft_dvpp_decode_random_crop_resize_jpeg4 = vision::SoftDvppDecodeRandomCropResizeJpeg({500}, {-0.1, 0.9});
+  EXPECT_EQ(soft_dvpp_decode_random_crop_resize_jpeg4, nullptr);
+
+  // SoftDvppDecodeRandomCropResizeJpeg: scale must be in the format of (min, max)
+  auto soft_dvpp_decode_random_crop_resize_jpeg5 = vision::SoftDvppDecodeRandomCropResizeJpeg({500}, {0.6, 0.2});
+  EXPECT_EQ(soft_dvpp_decode_random_crop_resize_jpeg5, nullptr);
+
+  // SoftDvppDecodeRandomCropResizeJpeg: scale must be a vector of two values
+  auto soft_dvpp_decode_random_crop_resize_jpeg6 = vision::SoftDvppDecodeRandomCropResizeJpeg({500}, {0.5, 0.6, 0.7});
+  EXPECT_EQ(soft_dvpp_decode_random_crop_resize_jpeg6, nullptr);
+
+  // SoftDvppDecodeRandomCropResizeJpeg: ratio must be greater than or equal to 0
+  auto soft_dvpp_decode_random_crop_resize_jpeg7 =
+    vision::SoftDvppDecodeRandomCropResizeJpeg({500}, {0.5, 0.9}, {-0.2, 0.4});
+  EXPECT_EQ(soft_dvpp_decode_random_crop_resize_jpeg7, nullptr);
+
+  // SoftDvppDecodeRandomCropResizeJpeg: ratio must be in the format of (min, max)
+  auto soft_dvpp_decode_random_crop_resize_jpeg8 =
+    vision::SoftDvppDecodeRandomCropResizeJpeg({500}, {0.5, 0.9}, {0.4, 0.2});
+  EXPECT_EQ(soft_dvpp_decode_random_crop_resize_jpeg8, nullptr);
+
+  // SoftDvppDecodeRandomCropResizeJpeg: ratio must be a vector of two values
+  auto soft_dvpp_decode_random_crop_resize_jpeg9 =
+    vision::SoftDvppDecodeRandomCropResizeJpeg({500}, {0.5, 0.9}, {0.1, 0.2, 0.3});
+  EXPECT_EQ(soft_dvpp_decode_random_crop_resize_jpeg9, nullptr);
+
+  // SoftDvppDecodeRandomCropResizeJpeg: max_attempts must be greater than or equal to 1
+  auto soft_dvpp_decode_random_crop_resize_jpeg10 =
+    vision::SoftDvppDecodeRandomCropResizeJpeg({500}, {0.5, 0.9}, {0.1, 0.2}, 0);
+  EXPECT_EQ(soft_dvpp_decode_random_crop_resize_jpeg10, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestSoftDvppDecodeResizeJpegSuccess1) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSoftDvppDecodeResizeJpegSuccess1 with single integer input.";
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, false, RandomSampler(false, 4));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 3;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create SoftDvppDecodeResizeJpeg object with single integer input
+  std::shared_ptr<TensorOperation> soft_dvpp_decode_resize_jpeg_op = vision::SoftDvppDecodeResizeJpeg({1134});
+  EXPECT_NE(soft_dvpp_decode_resize_jpeg_op, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({soft_dvpp_decode_resize_jpeg_op});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 12);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestSoftDvppDecodeResizeJpegSuccess2) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSoftDvppDecodeResizeJpegSuccess2 with (height, width) input.";
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, false, RandomSampler(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Create SoftDvppDecodeResizeJpeg object with single integer input
+  std::shared_ptr<TensorOperation> soft_dvpp_decode_resize_jpeg_op = vision::SoftDvppDecodeResizeJpeg({100, 200});
+  EXPECT_NE(soft_dvpp_decode_resize_jpeg_op, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({soft_dvpp_decode_resize_jpeg_op});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 2);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestSoftDvppDecodeResizeJpegFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSoftDvppDecodeResizeJpegFail with incorrect size.";
+
+  // CSoftDvppDecodeResizeJpeg: size must be a vector of one or two values
+  std::shared_ptr<TensorOperation> soft_dvpp_decode_resize_jpeg_op1 = vision::SoftDvppDecodeResizeJpeg({});
+  EXPECT_EQ(soft_dvpp_decode_resize_jpeg_op1, nullptr);
+
+  // SoftDvppDecodeResizeJpeg: size must be a vector of one or two values
+  std::shared_ptr<TensorOperation> soft_dvpp_decode_resize_jpeg_op2 = vision::SoftDvppDecodeResizeJpeg({1, 2, 3});
+  EXPECT_EQ(soft_dvpp_decode_resize_jpeg_op2, nullptr);
+
+  // SoftDvppDecodeResizeJpeg: size must only contain positive integers
+  std::shared_ptr<TensorOperation> soft_dvpp_decode_resize_jpeg_op3 = vision::SoftDvppDecodeResizeJpeg({20, -20});
+  EXPECT_EQ(soft_dvpp_decode_resize_jpeg_op3, nullptr);
+
+  // SoftDvppDecodeResizeJpeg: size must only contain positive integers
+  std::shared_ptr<TensorOperation> soft_dvpp_decode_resize_jpeg_op4 = vision::SoftDvppDecodeResizeJpeg({0});
+  EXPECT_EQ(soft_dvpp_decode_resize_jpeg_op4, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, DISABLED_TestUniformAugmentFail1) {

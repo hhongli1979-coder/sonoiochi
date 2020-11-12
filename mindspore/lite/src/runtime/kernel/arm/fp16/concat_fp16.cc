@@ -15,7 +15,7 @@
  */
 #include "src/runtime/kernel/arm/fp16/concat_fp16.h"
 #include "src/runtime/kernel/arm/fp16/common_fp16.h"
-#include "src/runtime/kernel/arm/fp32/concat.h"
+#include "src/runtime/kernel/arm/fp32/concat_fp32.h"
 #include "nnacl/fp16/concat_fp16.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -69,7 +69,7 @@ int ConcatFp16CPUKernel::MallocTmpBuffer() {
 }
 
 void ConcatFp16CPUKernel::FreeTmpBuffer() {
-  for (auto i = 0; i < fp16_inputs_.size(); i++) {
+  for (size_t i = 0; i < fp16_inputs_.size(); i++) {
     auto &in_tensor = in_tensors_.at(i);
     auto in_ptr = fp16_inputs_.at(i);
     if (in_tensor->data_type() == kNumberTypeFloat32 || in_tensor->data_type() == kNumberTypeFloat) {
@@ -91,12 +91,6 @@ void ConcatFp16CPUKernel::FreeTmpBuffer() {
 }
 
 int ConcatFp16CPUKernel::Run() {
-  auto prepare_ret = Prepare();
-  if (prepare_ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
-    return prepare_ret;
-  }
-
   auto ret = MallocTmpBuffer();
   if (ret != RET_OK) {
     FreeTmpBuffer();

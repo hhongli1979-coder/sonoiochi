@@ -21,14 +21,13 @@
 #include <memory>
 #include "minddata/dataset/core/constants.h"
 #include "minddata/dataset/include/de_tensor.h"
+#include "minddata/dataset/include/tensor.h"
 #include "minddata/dataset/include/transforms.h"
 
 namespace mindspore {
 namespace dataset {
 
 class TensorOp;
-
-namespace api {
 
 // class to run tensor operations in eager mode
 class Execute {
@@ -40,12 +39,12 @@ class Execute {
   /// \param[inout] input - the tensor to be transformed
   /// \return - the output tensor, nullptr if Compute fails
   std::shared_ptr<tensor::MSTensor> operator()(std::shared_ptr<tensor::MSTensor> input);
+  std::shared_ptr<dataset::Tensor> operator()(std::shared_ptr<dataset::Tensor> input);
 
  private:
   std::shared_ptr<TensorOperation> op_;
 };
 
-}  // namespace api
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // DATASET_API_EXECUTE_H_

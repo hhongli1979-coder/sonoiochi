@@ -21,10 +21,14 @@
 #include "schema/model_generated.h"
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
+#include "src/kernel_registry.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
+
+using mindspore::lite::KernelRegistrar;
+using mindspore::schema::PrimitiveType_Squeeze;
 
 namespace mindspore::kernel {
 
@@ -70,7 +74,7 @@ int SqueezeInt8CPUKernel::Init() {
     quant_Squeeze_parm_->in_quant_args_[i].zp_ = quant_args.front().zeroPoint;
   }
 
-  MS_ASSERT(outputs_.size() == 1);
+  MS_ASSERT(this->out_tensors_.size() == 1);
   auto output_tensor = out_tensors_.at(0);
   MS_ASSERT(output_tensor != nullptr);
   auto quant_args = output_tensor->GetQuantParams();
@@ -90,7 +94,6 @@ int SqueezeInt8CPUKernel::ReSize() {
     auto *input_tensor = in_tensors_.at(i);
     MS_ASSERT(input_tensor != nullptr);
     auto input_size = input_tensor->shape().size();
-    MS_ASSERT(input_size != NULL);
     quant_Squeeze_parm_->input_shapes_[i] = reinterpret_cast<int *>(malloc(sizeof(int) * input_size));
     if (quant_Squeeze_parm_->input_shapes_[i] == nullptr) {
       MS_LOG(ERROR) << "Null pointer reference: quant_Squeeze_parm_->input_shapes_[" << i << "].";
@@ -109,7 +112,6 @@ int SqueezeInt8CPUKernel::ReSize() {
   auto output_tensor = out_tensors_.at(0);
   MS_ASSERT(output_tensor != nullptr);
   auto output_shape = output_tensor->shape();
-  MS_ASSERT(output_shape != NULL);
   auto output_dim = output_shape.size();
   quant_Squeeze_parm_->output_dim_ = output_dim;
   int output_size = 1;
@@ -128,11 +130,6 @@ int SqueezeInt8CPUKernel::ReSize() {
 }
 
 int SqueezeInt8CPUKernel::Run() {
-  auto ret = Prepare();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
-    return ret;
-  }
   auto input_dim = quant_Squeeze_parm_->input_num_;
   int8_t **inputs_array = reinterpret_cast<int8_t **>(malloc(sizeof(int8_t *) * input_dim));
   if (inputs_array == nullptr) {
@@ -175,7 +172,7 @@ int SqueezeInt8CPUKernel::Run() {
     free(*(inputs_array + i));
   }
 
-  ret = ParallelLaunch(this->context_->thread_pool_, SqueezeInt8Run, this, thread_count_);
+  auto ret = ParallelLaunch(this->context_->thread_pool_, SqueezeInt8Run, this, thread_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "RunSqueezeParam failed. errorcode: ";
   }
@@ -199,5 +196,30 @@ int SqueezeInt8CPUKernel::DoExecute(int task_id) {
   Squeeze(&input_data, output_data, task_id, quant_Squeeze_parm_, para_, data_size);
   return RET_OK;
 }
+kernel::LiteKernel *CpuSqueezeInt8KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                                const InnerContext *ctx, const kernel::KernelKey &desc,
+                                                const mindspore::lite::PrimitiveC *primitive) {
+  if (opParameter == nullptr) {
+    MS_LOG(ERROR) << "Input opParameter is nullptr!";
+    return nullptr;
+  }
+  MS_ASSERT(desc.type == schema::PrimitiveType_Squeeze);
+  auto *kernel = new (std::nothrow) SqueezeInt8CPUKernel(opParameter, inputs, outputs, ctx, primitive);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "new SqueezeCPUKernel fail!";
+    free(opParameter);
+    return nullptr;
+  }
+  auto ret = kernel->Init();
+  if (ret != RET_OK) {
+    delete kernel;
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    return nullptr;
+  }
+  return kernel;
+}
+REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Squeeze, CpuSqueezeInt8KernelCreator)
 
 }  // namespace mindspore::kernel

@@ -18,13 +18,14 @@
 #include <memory>
 #include <set>
 #include <vector>
+#include <algorithm>
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "src/kernel_registry.h"
 #include "src/inner_context.h"
-#include "src/populate_parameter.h"
 #include "src/ops/primitive_c.h"
 #include "src/tensor.h"
+#include "src/ops/populate/populate_register.h"
 
 using mindspore::lite::KernelRegistry;
 using mindspore::lite::PrimitiveC;
@@ -41,8 +42,9 @@ std::vector<Tensor *> GetCNodeInputTensors(const CNodePtr &CNode) {
   for (auto input_index : tmp_fb_node->inputIndex) {
     auto tensorT = tmp_meta_graph->allTensors.at(input_index).get();
     auto tensor_shape = tensorT->dims;
-    auto lite_tensor = new (std::nothrow)
-      Tensor(TypeId(tensorT->dataType), tensor_shape, tensorT->format, lite::TensorCategory(tensorT->nodeType));
+    auto lite_tensor = new (std::nothrow) Tensor(
+      TypeId(tensorT->dataType), tensor_shape, tensorT->format,
+      lite::TensorCategory(tensorT->nodeType, tensorT->dims.size(), TypeId(tensorT->dataType), tensorT->data.size()));
     if (lite_tensor == nullptr) {
       MS_LOG(ERROR) << "lite tensor is nullptr";
       return input_tensors;
@@ -67,7 +69,7 @@ std::vector<Tensor *> GetCNodeInputTensors(const CNodePtr &CNode) {
       lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_MEMORY_FAILED);
       return {};
     }
-    lite_tensor->SetData(tensor_data);
+    lite_tensor->set_data(tensor_data);
     input_tensors.emplace_back(lite_tensor);
   }
   return input_tensors;
@@ -76,9 +78,12 @@ std::vector<Tensor *> GetCNodeInputTensors(const CNodePtr &CNode) {
 ParameterPtr CreateNewParamter(const FuncGraphPtr &func_graph, Tensor *tensor) {
   auto parameter = func_graph->add_parameter();
   std::vector<int> shape(tensor->shape());
+  std::vector<int64_t> shape_vector;
+  (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_vector),
+                       [](const int32_t &value) { return static_cast<int64_t>(value); });
   auto type_id = static_cast<TypeId>(tensor->data_type());
   auto type_ptr = TypeIdToType(type_id);
-  auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape);
+  auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector);
   parameter->set_abstract(abstract_tensor);
 
   ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
@@ -233,7 +238,11 @@ const AnfNodePtr ConstFoldPass::Process(const FuncGraphPtr &func_graph, const An
       }
     }
     lite_primitive->InferShape(input_tensors, output_tensors);
-    auto parameter = kernel::PopulateParameter(lite_primitive.get());
+    auto primitive = lite_primitive.get();
+    MS_ASSERT(primitive != nullptr);
+    auto parameter =
+      lite::PopulateRegistry::GetInstance()->getParameterCreator(schema::PrimitiveType(primitive->Type()))(primitive);
+
     if (parameter == nullptr) {
       MS_LOG(ERROR) << "PopulateParameter return nullptr, type: "
                     << schema::EnumNamePrimitiveType((schema::PrimitiveType)(lite_primitive->Type()));
@@ -244,6 +253,14 @@ const AnfNodePtr ConstFoldPass::Process(const FuncGraphPtr &func_graph, const An
       MS_LOG(ERROR) << "constant_folding schedule node lite kernel nullptr";
       FreeTensors(&input_tensors, &output_tensors);
       return nullptr;
+    }
+    for (auto output_tensor : output_tensors) {
+      auto ret = output_tensor->MallocData();
+      if (RET_OK != ret) {
+        MS_LOG(ERROR) << "MallocData failed";
+        FreeTensors(&input_tensors, &output_tensors);
+        return nullptr;
+      }
     }
     auto ret = lite_kernel->Run();
     if (0 != ret) {

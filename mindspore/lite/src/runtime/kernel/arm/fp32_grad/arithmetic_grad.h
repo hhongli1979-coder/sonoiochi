@@ -24,10 +24,10 @@
 
 using mindspore::schema::PrimitiveType_AddGrad;
 using mindspore::schema::PrimitiveType_DivGrad;
-using mindspore::schema::PrimitiveType_MulGrad;
-using mindspore::schema::PrimitiveType_SubGrad;
 using mindspore::schema::PrimitiveType_MaximumGrad;
 using mindspore::schema::PrimitiveType_MinimumGrad;
+using mindspore::schema::PrimitiveType_MulGrad;
+using mindspore::schema::PrimitiveType_SubGrad;
 
 namespace mindspore::kernel {
 

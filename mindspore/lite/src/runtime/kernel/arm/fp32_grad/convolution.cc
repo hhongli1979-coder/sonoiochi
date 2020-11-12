@@ -52,11 +52,9 @@ int ConvolutionTrainCPUKernel::Init() {
   conv_param_->kernel_w_ = input_weight->shape().at(kNHWC_W);
 
   conv_param_->group_ = (conv_param_->group_ == 0) ? conv_param_->input_channel_ : conv_param_->group_;
-
-  ws_size = chunk * conv_param_->kernel_h_ * conv_param_->kernel_w_ *
-            conv_param_->input_channel_ / conv_param_->group_;
-  int n = conv_param_->output_channel_ * conv_param_->group_;
-  int k = conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ / conv_param_->group_;
+  const int n = conv_param_->output_channel_ * conv_param_->group_;
+  const int k = conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ / conv_param_->group_;
+  ws_size = chunk * k;
   int mat_alloc = mat_size_total(chunk, n, k, 0);
   SetWorkspaceSize((ws_size + mat_alloc) * sizeof(float));
   return RET_OK;
@@ -92,8 +90,8 @@ int ConvolutionTrainCPUKernel::Execute(int task_id) {
   float *mat_workspace = workspace + ws_size;
   for (int i = 0; i < batch; ++i) {
     for (int j = 0; j < groups; ++j) {
-      for (int ci = 0 ;  ci < m ; ci += chunk) {
-        int real_chunk = MSMIN(m - ci , chunk);
+      for (int ci = 0; ci < m; ci += chunk) {
+        int real_chunk = MSMIN(m - ci, chunk);
         float *mat_a = workspace;
         const float *mat_b = w_addr + j * nweights / groups;
         float *mat_c = y_addr + (i * groups) * n * m + j * (out_ch / groups) + ci * out_ch;
@@ -117,11 +115,6 @@ int ConvolutionTrainRun(void *cdata, int task_id) {
 }
 
 int ConvolutionTrainCPUKernel::Run() {
-  auto prepare_ret = Prepare();
-  if (prepare_ret != RET_OK) {
-    MS_LOG(ERROR) << "ConvolutionTrainCPUKernel Prepare fail!ret: " << prepare_ret;
-    return prepare_ret;
-  }
   int error_code = ParallelLaunch(this->context_->thread_pool_, ConvolutionTrainRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "conv train function error error_code[" << error_code << "]";

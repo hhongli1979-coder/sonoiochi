@@ -16,6 +16,10 @@
 
 #include "src/ops/scatter_nd.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 
@@ -73,5 +77,6 @@ int ScatterND::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffe
   return RET_OK;
 }
 #endif
+
 }  // namespace lite
 }  // namespace mindspore

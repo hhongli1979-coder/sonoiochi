@@ -16,6 +16,10 @@
 
 #include "src/ops/squeeze.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -42,12 +46,13 @@ int Squeeze::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &in
       MS_LOG(ERROR) << "new primitiveT value failed";
       return RET_ERROR;
     }
-    attr->axis = GetValue<std::vector<int>>(prim.GetAttr("axis"));
-    this->primitive_->value.value = attr;
-    if (this->primitive_->value.value == nullptr) {
-      MS_LOG(ERROR) << "primitive value is nullptr";
-      return RET_ERROR;
+    if (prim.GetAttr("axis") == nullptr) {
+      MS_LOG(WARNING) << "get axis failed";
+      attr->axis = {0};
+    } else {
+      attr->axis = GetValue<std::vector<int>>(prim.GetAttr("axis"));
     }
+    this->primitive_->value.value = attr;
   }
   return RET_OK;
 }
@@ -77,6 +82,9 @@ int Squeeze::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *SqueezeCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Squeeze>(primitive); }
+Registry SqueezeRegistry(schema::PrimitiveType_Squeeze, SqueezeCreator);
 #endif
 
 namespace {

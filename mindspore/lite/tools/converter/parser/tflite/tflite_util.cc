@@ -123,6 +123,7 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_HASHTABLE_LOOKUP, "HashtableLookup"},
   {tflite::BuiltinOperator_LSH_PROJECTION, "LshProjection"},
   {tflite::BuiltinOperator_SKIP_GRAM, "SKipGram"},
+  {tflite::BuiltinOperator_WHILE, "While"},
 };
 
 std::map<tflite::ActivationFunctionType, schema::ActivationType> tfMsActivationFunctionMap{
@@ -188,7 +189,7 @@ size_t GetDataTypeSize(const TypeId &data_type) {
       return sizeof(int64_t);
     default:
       MS_LOG(ERROR) << data_type << " is Unsupported datatype";
-      return RET_ERROR;
+      return TypeId::kTypeUnknown;
   }
 }
 
@@ -198,7 +199,10 @@ STATUS getPaddingParam(const std::unique_ptr<tflite::TensorT> &tensor, schema::P
     MS_LOG(ERROR) << "the input tensor is null";
     return RET_ERROR;
   }
-
+  if (tensor->shape.empty()) {
+    MS_LOG(DEBUG) << "the tensor's shape is dynamic, which obtain nly when running.";
+    return RET_NO_CHANGE;
+  }
   int padUp = 0;
   int padDown = 0;
   int padLeft = 0;

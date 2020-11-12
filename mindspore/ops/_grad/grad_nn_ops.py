@@ -31,7 +31,7 @@ from ... import context
 @bprop_getters.register(P.BiasAdd)
 def get_bprop_bias_add(self):
     """Grad definition for `BiasAdd` operation."""
-    bias_grad = SG.BiasAddGrad()
+    bias_grad = SG.BiasAddGrad(self.data_format)
 
     def bprop(x, w, out, dout):
         return dout, bias_grad(dout)
@@ -44,11 +44,11 @@ def get_bprop_conv2d(self):
     """Grad definition for `Conv2D` operation."""
     input_grad = P.Conv2DBackpropInput(
         self.out_channel, self.kernel_size, self.pad_mode, self.pad, self.pad_list, mode=self.mode,
-        dilation=self.dilation, stride=self.stride, group=self.group
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
     )
     filter_grad = G.Conv2DBackpropFilter(
         self.out_channel, self.kernel_size, self.pad_mode, self.pad, self.pad_list, mode=self.mode,
-        dilation=self.dilation, stride=self.stride, group=self.group
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
     )
     get_shape = P.Shape()
 
@@ -224,7 +224,8 @@ def get_bprop_max_pool_grad(self):
     maxpool_grad = G.MaxPoolGrad(
         ksize=self.ksize,
         strides=self.strides,
-        padding=self.padding)
+        padding=self.padding,
+        data_format=self.format)
 
     def bprop(x, out, dout):
         dx = maxpool_grad(x, out, dout)
@@ -268,8 +269,6 @@ def _get_mean_matrix(x_shape, ksize, stride, padding, x_dtype):
 
     n_input, c_input, h_input, w_input = x_shape
     h_ksize, w_ksize = ksize[2], ksize[3]
-    if h_ksize == h_input and w_ksize == w_input and padding == "VALID":
-        return None
     h_stride, w_stride = stride[2], stride[3]
     n_output = n_input
     c_output = c_input
@@ -307,10 +306,6 @@ def _get_mean_matrix(x_shape, ksize, stride, padding, x_dtype):
 
 @constexpr
 def _get_kernel_matrix(x_shape_nchw, kernel_matrix_shape, padding, x_dtype):
-    if x_shape_nchw[2] == kernel_matrix_shape[2] \
-        and x_shape_nchw[3] == kernel_matrix_shape[3] \
-        and padding == 'VALID':
-        return None
     kernel_matrix = np.ones(kernel_matrix_shape)
     return Tensor(kernel_matrix, x_dtype)
 
@@ -324,7 +319,8 @@ def get_bprop_avg_pool_grad(self):
         avgpool_grad_gpu = G.AvgPoolGradGpu(
                         ksize=self.ksize,
                         strides=self.strides,
-                        padding=self.padding)
+                        padding=self.padding,
+                        data_format=self.format)
 
         def bprop_gpu(x, out, dout):
             dx = avgpool_grad_gpu(x, out, dout)
@@ -558,11 +554,17 @@ def get_bprop_gelu(self):
 def get_bprop_fused_batch_norm(self):
     """Grad definition for `FusedBatchNorm` operation."""
     input_grad = G.FusedBatchNormGrad(self.epsilon, self.momentum)
-
+    target_cpu = False
+    if self.target == "CPU":
+        input_grad = G.FusedBatchNormGradCPU(self.epsilon, self.momentum)
+        target_cpu = True
     def bprop(x, scale, b, mean, variance, out, dout):
         saved_mean = out[3]
         saved_variance = out[4]
-        out = input_grad(dout[0], x, scale, saved_mean, saved_variance)
+        if target_cpu:
+            out = input_grad(dout[0], x, scale, b, saved_mean, saved_variance)
+        else:
+            out = input_grad(dout[0], x, scale, saved_mean, saved_variance)
         dx = out[0]
         dscale = out[1]
         dbias = out[2]
@@ -574,7 +576,7 @@ def get_bprop_fused_batch_norm(self):
 @bprop_getters.register(P.FusedBatchNormEx)
 def get_bprop_fused_batch_norm_ex(self):
     """Grad definition for `FusedBatchNormEx` operation."""
-    input_grad = G.FusedBatchNormGradEx(self.epsilon, self.momentum)
+    input_grad = G.FusedBatchNormGradEx(self.epsilon, self.momentum, self.format)
 
     def bprop(x, scale, b, mean, variance, out, dout):
         saved_mean = out[3]
@@ -841,7 +843,16 @@ def get_bprop_lstm(self):
 @bprop_getters.register(P.DynamicRNN)
 def get_bprop_dynamic_rnn(self):
     """Grad definition for `DynamicRNN` operation."""
-    dynamic_rnn_grad = G.DynamicRNNGrad(forget_bias=self.forget_bias)
+    dynamic_rnn_grad = G.DynamicRNNGrad(cell_type=self.cell_type,
+                                        direction=self.direction,
+                                        cell_depth=self.cell_depth,
+                                        use_peephole=self.use_peephole,
+                                        keep_prob=self.keep_prob,
+                                        cell_clip=self.cell_clip,
+                                        num_proj=self.num_proj,
+                                        time_major=self.time_major,
+                                        forget_bias=self.forget_bias)
+    expand_dims = P.ExpandDims()
 
     def bprop(x, w, b, seq_length, init_h, init_c, out, dout):
         dy, dh, dc, _, _, _, _, _, = dout
@@ -850,7 +861,27 @@ def get_bprop_dynamic_rnn(self):
         y, h, c, i, j, f, o, tanhct = out
         dw, db, dx, dh_prev, dc_prev = dynamic_rnn_grad(x, w, b, y, init_h[0], init_c[0], h,
                                                         c, dy, dh, dc, i, j, f, o, tanhct)
+        dh_prev = expand_dims(dh_prev, 0)
+        dc_prev = expand_dims(dc_prev, 0)
         return dx, dw, db, (0), dh_prev, dc_prev
+    return bprop
+
+
+@bprop_getters.register(inner.DynamicGRUV2)
+def get_bprop_dynamic_gru_v2(self):
+    """Grad definition for `DynamicGRUV2` operation."""
+    dynamic_gru_v2_grad = G.DynamicGRUV2Grad(self.direction, self.cell_depth, self.keep_prob, self.cell_clip,
+                                             self.num_proj, self.time_major, 'double_bias', self.gate_order,
+                                             self.reset_after)
+
+    def bprop(x, winput, whidden, binput, bhidden, seq, init_h, out, dout):
+        y, out_h, update, reset, new, hidden_new = out
+        dy, dout_h, _, _, _, _ = dout
+
+        dw_input, dw_hidden, db_input, db_hidden, dx, dh_prev = dynamic_gru_v2_grad(x, winput, whidden, y, init_h,
+                                                                                    out_h, dy, dout_h[-1], update,
+                                                                                    reset, new, hidden_new, None, None)
+        return dx, dw_input, dw_hidden, db_input, db_hidden, (0), dh_prev
     return bprop
 
 
@@ -922,11 +953,11 @@ def get_bprop_conv2d_backprop_input(self):
     """Grad definition for `Conv2DBackpropInput` operation."""
     filter_grad = G.Conv2DBackpropFilter(
         self.out_channel, self.kernel_size, self.pad_mode, self.pad, self.pad_list, mode=self.mode,
-        dilation=self.dilation, stride=self.stride, group=self.group
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
     )
     input_grad = P.Conv2D(
         self.out_channel, self.kernel_size, pad_mode=self.pad_mode.lower(), pad=self.pad,
-        dilation=self.dilation, stride=self.stride, group=self.group
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
     )
 
     def bprop(x, w, f_sizes, out, dout):

@@ -15,6 +15,9 @@
  */
 
 #include "src/ops/real_div.h"
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
 
 namespace mindspore {
 namespace lite {
@@ -52,6 +55,8 @@ int RealDiv::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+PrimitiveC *RealDivCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<RealDiv>(primitive); }
+Registry RealDivRegistry(schema::PrimitiveType_RealDiv, RealDivCreator);
 #endif
 }  // namespace lite
 }  // namespace mindspore

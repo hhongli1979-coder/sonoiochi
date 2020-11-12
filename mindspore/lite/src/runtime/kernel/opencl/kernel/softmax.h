@@ -26,32 +26,32 @@ namespace mindspore::kernel {
 
 class SoftmaxOpenCLKernel : public OpenCLKernel {
  public:
-  explicit SoftmaxOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                               const std::vector<lite::Tensor *> &outputs)
+  SoftmaxOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                      const std::vector<lite::Tensor *> &outputs)
       : OpenCLKernel(parameter, inputs, outputs) {
     parameter_ = reinterpret_cast<SoftmaxParameter *>(parameter);
   }
 
-  ~SoftmaxOpenCLKernel() override{};
-  int Init() override;
+  ~SoftmaxOpenCLKernel() override = default;
   int Run() override;
-  int GetImageSize(size_t idx, std::vector<size_t> *img_size) override;
+  int Prepare() override;
+  int CheckSpecs() override;
+  void SetConstArgs() override;
+  void SetGlobalLocal() override;
 
+ private:
   int InitGlobalSize();
   int SetWorkGroupSize1x1();
   int SetWorkGroupSize();
   std::vector<float> GetMaskForLastChannel(int channels);
 
- private:
   cl::Kernel kernel_;
   SoftmaxParameter *parameter_;
-
   bool onexone_flag_{false};
   std::vector<size_t> local_size_;
   std::vector<size_t> global_size_;
-  bool enable_fp16_{false};
   int axis_{0};
-  std::vector<int> nhwc_shape_;
+  Image2DInfo out_shape = Image2DInfo(nullptr);
 };
 
 }  // namespace mindspore::kernel

@@ -19,8 +19,11 @@
 #include "src/common/log_adapter.h"
 #ifdef PRIMITIVE_WRITEABLE
 #include <float.h>
-
 #include "tools/converter/quantizer/quantize_util.h"
+#endif
+
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
 #endif
 
 namespace mindspore {
@@ -53,7 +56,13 @@ int MinimumGrad::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr>
   }
   return RET_OK;
 }
+
 #else
+PrimitiveC *MinimumGradCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<MinimumGrad>(primitive);
+}
+Registry MinimumGradRegistry(schema::PrimitiveType_MinimumGrad, MinimumGradCreator);
+
 int MinimumGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
   MS_ASSERT(nullptr != primitive);
   MS_ASSERT(nullptr != fbb);

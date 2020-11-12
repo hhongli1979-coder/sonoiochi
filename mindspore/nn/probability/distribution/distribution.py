@@ -72,13 +72,12 @@ class Distribution(Cell):
             if not(k == 'self' or k.startswith('_')):
                 self._parameters[k] = param[k]
 
-        # some attributes
-        if 'distribution' in self.parameters.keys():
-            self.parameter_type = self.parameters['distribution'].parameter_type
-        else:
+        # if not a transformed distribution, set the following attribute
+        if 'distribution' not in self.parameters.keys():
             self.parameter_type = set_param_type(self.parameters['param_dict'], dtype)
-        self._broadcast_shape = self._calc_broadcast_shape()
-        self._is_scalar_batch = self._check_is_scalar_batch()
+            self._batch_shape = self._calc_batch_shape()
+            self._is_scalar_batch = self._check_is_scalar_batch()
+            self._broadcast_shape = self._batch_shape
 
         # set the function to call according to the derived class's attributes
         self._set_prob()
@@ -129,8 +128,16 @@ class Distribution(Cell):
         return self._is_scalar_batch
 
     @property
+    def batch_shape(self):
+        return self._batch_shape
+
+    @property
     def broadcast_shape(self):
         return self._broadcast_shape
+
+    def _reset_parameters(self):
+        self.default_parameters = []
+        self.parameter_names = []
 
     def _add_parameter(self, value, name):
         """
@@ -204,8 +211,6 @@ class Distribution(Cell):
         """
         Check if the parameters used during initialization are scalars.
         """
-        if 'distribution' in self.parameters.keys():
-            return self.parameters['distribution'].is_scalar_batch
         param_dict = self.parameters['param_dict']
         for value in param_dict.values():
             if value is None:
@@ -214,12 +219,10 @@ class Distribution(Cell):
                 return False
         return True
 
-    def _calc_broadcast_shape(self):
+    def _calc_batch_shape(self):
         """
         Calculate the broadcast shape of the parameters used during initialization.
         """
-        if 'distribution' in self.parameters.keys():
-            return self.parameters['distribution'].broadcast_shape
         param_dict = self.parameters['param_dict']
         broadcast_shape_tensor = None
         for value in param_dict.values():
@@ -339,6 +342,33 @@ class Distribution(Cell):
             self._call_cross_entropy = self._cross_entropy
         else:
             self._call_cross_entropy = self._raise_not_implemented_error('cross_entropy')
+
+    def _get_dist_args(self, *args, **kwargs):
+        return raise_not_implemented_util('get_dist_args', self.name, *args, **kwargs)
+
+    def get_dist_args(self, *args, **kwargs):
+        """
+        Check the availability and validity of default parameters and `dist_spec_args`.
+
+        Args:
+            *args (list): the list of positional arguments forwarded to subclasses.
+            **kwargs (dictionary): the dictionary of keyword arguments forwarded to subclasses.
+
+        Note:
+            `dist_spec_args` must be passed in through list or dictionary. The order of `dist_spec_args`
+            should follow the initialization order of default parameters through `_add_parameter`.
+            If some `dist_spec_args` is None, the corresponding default parameter is returned.
+        """
+        return self._get_dist_args(*args, **kwargs)
+
+    def _get_dist_type(self):
+        return raise_not_implemented_util('get_dist_type', self.name)
+
+    def get_dist_type(self):
+        """
+        Return the type of the distribution.
+        """
+        return self._get_dist_type()
 
     def _raise_not_implemented_error(self, func_name):
         name = self.name
@@ -717,4 +747,8 @@ class Distribution(Cell):
             return self._call_cross_entropy(*args, **kwargs)
         if name == 'sample':
             return self._sample(*args, **kwargs)
+        if name == 'get_dist_args':
+            return self._get_dist_args(*args, **kwargs)
+        if name == 'get_dist_type':
+            return self._get_dist_type()
         return raise_not_implemented_util(name, self.name, *args, **kwargs)

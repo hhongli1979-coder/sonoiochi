@@ -16,7 +16,11 @@ n.set_train()
 
 x=M.Tensor(np.ones((32,1,32,32)), M.float32)
 label = M.Tensor(np.zeros([32, 10]).astype(np.float32))
+<<<<<<< HEAD
 net = TrainStepWrap(NetWithLossClass(n), optimizer="Momentum")
+=======
+net = TrainStepWrap(NetWithLossClass(n), optimizer="SGD")
+>>>>>>> 216c8f1252ea7c00fbc8f0a365e24df773206333
 export(net, x, label, file_name="lenet_tod.mindir", file_format='MINDIR')
 
 print("finished exporting")

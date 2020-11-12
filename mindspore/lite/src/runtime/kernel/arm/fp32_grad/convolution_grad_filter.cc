@@ -51,10 +51,8 @@ int ConvolutionGradFilterCPUKernel::Init() {
   conv_param->output_h_ = dy_tensor->shape()[kNHWC_H];
   conv_param->output_w_ = dy_tensor->shape()[kNHWC_W];
 
-  ws_size = chunk * conv_param->kernel_h_ * conv_param->kernel_w_ *
-            conv_param->input_channel_ / conv_param->group_;
+  ws_size = chunk * conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
 
-  int m = conv_param->output_h_ * conv_param->output_w_;
   int n = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
   int k = conv_param->output_channel_ / conv_param->group_;
   size_t mat_alloc = mat_size_total(k, n, chunk, n);
@@ -98,7 +96,7 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   for (i = 0; i < batch; ++i) {
     for (j = 0; j < groups; ++j) {
       for (int ci = 0; ci < m; ci += chunk) {
-        int real_chunk = MSMIN(m- ci, chunk);
+        int real_chunk = MSMIN(m - ci, chunk);
         float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
         float *mat_b = workspace;
         float *mat_c = dw_addr + j * nweights / groups;
@@ -123,11 +121,6 @@ int ConvolutionGradFilterRun(void *cdata, int task_id) {
 }
 
 int ConvolutionGradFilterCPUKernel::Run() {
-  auto prepare_ret = Prepare();
-  if (prepare_ret != RET_OK) {
-    MS_LOG(ERROR) << "ConvolutionGradFilterCPUKernel Prepare fail!ret: " << prepare_ret;
-    return prepare_ret;
-  }
   int error_code = ParallelLaunch(this->context_->thread_pool_, ConvolutionGradFilterRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "conv filter function error error_code[" << error_code << "]";

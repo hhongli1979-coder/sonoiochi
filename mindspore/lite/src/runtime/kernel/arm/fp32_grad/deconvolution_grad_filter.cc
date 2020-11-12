@@ -55,7 +55,6 @@ int DeConvolutionGradFilterCPUKernel::Init() {
 
   int m = conv_param->input_channel_ / conv_param->group_;
   int n = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->output_channel_ / conv_param->group_;
-  int k = conv_param->input_h_ * conv_param->input_w_;
   size_t mat_alloc = mat_size_total(n, m, chunk * conv_param->input_w_, conv_param->input_channel_);
 
   SetWorkspaceSize((ws_size + mat_alloc) * sizeof(float));
@@ -89,7 +88,6 @@ int DeConvolutionGradFilterCPUKernel::Execute(int task_id) {
 
   const int m = in_ch / groups;
   const int n = k_h * k_w * out_ch / groups;
-  const int k = in_h * in_w;
 
   float *workspace = reinterpret_cast<float *>(GetWorkspace());
   float *mat_workspace = workspace + ws_size;
@@ -123,12 +121,6 @@ int DeConvolutionGradFilterRun(void *cdata, int task_id) {
 }
 
 int DeConvolutionGradFilterCPUKernel::Run() {
-  auto prepare_ret = Prepare();
-  if (prepare_ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
-    return prepare_ret;
-  }
-
   int error_code = ParallelLaunch(this->context_->thread_pool_, DeConvolutionGradFilterRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "conv filter function error error_code[" << error_code << "]";

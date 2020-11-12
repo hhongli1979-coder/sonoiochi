@@ -18,6 +18,7 @@
 #include <utility>
 #include <memory>
 #include <vector>
+#include <set>
 #include "tools/common/graph_util.h"
 #include "tools/common/storage.h"
 #include "flatbuffers/flatbuffers.h"
@@ -75,12 +76,6 @@ void TfliteModelParser::SetTensorQuantParam(const std::unique_ptr<tflite::Tensor
       quant_param->zeroPoint = tflite_tensor->quantization->zero_point[i];
     }
 
-    // change quant param min to 0 to fit ms-lite ops
-    if (GetTfliteDataType(tflite_tensor->type) == TypeId::kNumberTypeUInt8 && tensor->data.empty()) {
-      quant_param->zeroPoint = quant_param->zeroPoint - 128;
-      tensor->dataType = TypeId::kNumberTypeInt8;
-    }
-
     if (!tflite_tensor->quantization->min.empty()) {
       quant_param->min = tflite_tensor->quantization->min[i];
     }
@@ -102,11 +97,6 @@ STATUS TfliteModelParser::ConvertOp(const std::unique_ptr<tflite::ModelT> &tflit
   for (const auto &tflite_op : tflite_subgraph->operators) {
     auto tflite_op_type = (tflite_model->operator_codes[tflite_op->opcode_index])->builtin_code;
     auto op_type = GetMSOpType(tflite_op_type);
-    if (op_type == "CUSTOM") {
-      auto custom_type = (tflite_model->operator_codes[tflite_op->opcode_index])->custom_code;
-      MS_LOG(ERROR) << "CUSTOM op is not supported, the type is " << custom_type;
-      return RET_ERROR;
-    }
 
     auto op = std::make_unique<schema::CNodeT>();
     op->name = op_type + "-" + std::to_string(idx++);
@@ -120,16 +110,17 @@ STATUS TfliteModelParser::ConvertOp(const std::unique_ptr<tflite::ModelT> &tflit
       continue;
     }
     if (status == RET_OK) {
-      status = node_parser->Parse(&tensorsInfo, tflite_op, tflite_model, op.get());
+      status = node_parser->Parse(&tensorsInfo, tflite_op, tflite_model, tflite_subgraph, op.get());
       if (status != RET_OK) {
-        if (status == RET_NOT_SUPPORT) {
+        if (status == RET_NOT_FIND_OP) {
+          op_type =
+            (op_type != "Custom" ? op_type : (tflite_model->operator_codes[tflite_op->opcode_index])->custom_code);
           NoSupportOp::GetInstance()->InsertOp(op_type);
         } else {
           MS_LOG(ERROR) << "node " << op_type.c_str() << " parser failed";
         }
         continue;
       }
-
       sub_graph->nodes.emplace_back(op.release());
       opMap[sub_graph->nodes.back()->name] = sub_graph->nodes.back().get();
       tfliteOpMap[tflite_op.get()] = sub_graph->nodes.back().get();
@@ -141,6 +132,16 @@ STATUS TfliteModelParser::ConvertOp(const std::unique_ptr<tflite::ModelT> &tflit
 STATUS TfliteModelParser::ConvertTensor(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                         const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
                                         schema::MetaGraphT *sub_graph) {
+  std::set<int> output_index;
+  for (const auto &tflite_op : tflite_subgraph->operators) {
+    for (size_t j = 0; j < tflite_op->outputs.size(); ++j) {
+      int idx = tflite_op->outputs[j];
+      if (idx < 0) {
+        idx += tflite_subgraph->tensors.size();
+      }
+      output_index.insert(idx);
+    }
+  }
   for (size_t i = 0; i < tensorsInfo.tensorsId.size(); i++) {
     auto idx = tensorsInfo.tensorsId[i];
     if (idx < 0) {
@@ -173,11 +174,16 @@ STATUS TfliteModelParser::ConvertTensor(const std::unique_ptr<tflite::SubGraphT>
         return status;
       }
     }
+
     // set tensor attr
     if (isInput || isConst) {
       tensor->nodeType = schema::NodeType::NodeType_ValueNode;
     } else {
-      tensor->nodeType = schema::NodeType_Parameter;
+      if (output_index.find(idx) == output_index.end() && tflite_tensor->shape[0] == 0) {
+        tensor->nodeType = schema::NodeType::NodeType_ValueNode;
+      } else {
+        tensor->nodeType = schema::NodeType_Parameter;
+      }
     }
 
     // quant param
@@ -246,7 +252,6 @@ STATUS TfliteModelParser::ConvertGroupDepthwiseOp(schema::MetaGraphT *sub_graph)
     if (op->primitive->value.type == schema::PrimitiveType_DepthwiseConv2D) {
       auto attr = op->primitive->value.AsDepthwiseConv2D();
       if (attr->channelMultiplier > 1) {
-        std::unique_ptr<schema::Conv2DT> conv_attr = std::make_unique<schema::Conv2DT>();
         // get channel attr
         if (op->inputIndex.empty()) {
           MS_LOG(ERROR) << "the input of DepthwiseConv2D is null";
@@ -263,7 +268,11 @@ STATUS TfliteModelParser::ConvertGroupDepthwiseOp(schema::MetaGraphT *sub_graph)
           return RET_NULL_PTR;
         }
         auto data_shape = data_tensor->dims;
-
+        if (data_shape.empty()) {
+          MS_LOG(DEBUG) << "the tensor's shape is dynamic, which obtain only when running";
+          return RET_NO_CHANGE;
+        }
+        std::unique_ptr<schema::Conv2DT> conv_attr = std::make_unique<schema::Conv2DT>();
         if (data_shape[3] == 1) {
           conv_attr->channelIn = data_shape[3];
           conv_attr->channelOut = conv_attr->channelIn * attr->channelMultiplier;
@@ -321,18 +330,10 @@ STATUS TfliteModelParser::ConvertGroupDepthwiseOp(schema::MetaGraphT *sub_graph)
   return RET_OK;
 }
 
-schema::MetaGraphT *TfliteModelParser::ParseToFb(const std::string &model_file, const std::string &weight_file,
-                                                 const QuantType &quant_type) {
-  // load graph
-  auto tflite_model = ReadTfliteModel(model_file.c_str());
-  if (tflite_model == nullptr) {
-    MS_LOG(ERROR) << "read tflite model failed";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_GRAPH_FILE_ERR);
-    return nullptr;
-  }
-
-  if (tflite_model->subgraphs.size() != 1) {
-    MS_LOG(ERROR) << "read tflite model subgraphs failed";
+std::unique_ptr<schema::MetaGraphT> TfliteModelParser::ConstructMainGraph(
+  const std::unique_ptr<tflite::ModelT> &tflite_model, const QuantType &quant_type) {
+  if (tflite_model->subgraphs.size() < 1) {
+    MS_LOG(ERROR) << "read tflite model main subgraphs failed";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_GRAPH_FILE_ERR);
     return nullptr;
   }
@@ -372,13 +373,34 @@ schema::MetaGraphT *TfliteModelParser::ParseToFb(const std::string &model_file, 
 
   // update for depthwiseConv
   status = ConvertGroupDepthwiseOp(meta_graph.get());
-  if (status != RET_OK) {
+  if (status != RET_OK && status != RET_NO_CHANGE) {
     MS_LOG(ERROR) << "convert group depthwise conv failed";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
 
-  return meta_graph.release();
+  return meta_graph;
+}
+
+schema::MetaGraphT *TfliteModelParser::ParseToFb(const std::string &model_file, const std::string &weight_file,
+                                                 const QuantType &quant_type) {
+  // load graph
+  auto tflite_model = ReadTfliteModel(model_file.c_str());
+  if (tflite_model == nullptr) {
+    MS_LOG(ERROR) << "read tflite model failed";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_GRAPH_FILE_ERR);
+    return nullptr;
+  }
+
+  // construct main_meta_graph
+  auto main_meta_graph = ConstructMainGraph(tflite_model, quant_type);
+  if (main_meta_graph == nullptr) {
+    MS_LOG(ERROR) << "ConstructMainGraph failed";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_GRAPH_FILE_ERR);
+    return nullptr;
+  }
+
+  return main_meta_graph.release();
 }
 }  // namespace lite
 }  // namespace mindspore

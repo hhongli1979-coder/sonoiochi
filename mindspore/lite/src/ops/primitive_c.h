@@ -27,6 +27,7 @@
 #else
 #include "schema/model_generated.h"
 #endif
+#include "nnacl/op_base.h"
 #include "src/tensor.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
@@ -87,9 +88,17 @@ class PrimitiveC : public mindspore::Primitive {
     }
   }
 
-  void SetInputQuantParam(const std::vector<std::vector<schema::QuantParamT>> &input_quant_param);
+  void SetInputQuantParams(const std::vector<std::vector<schema::QuantParamT>> &input_quant_param);
 
-  void SetOutputQuantParam(const std::vector<std::vector<schema::QuantParamT>> &output_quant_param);
+  void SetInputQuantParam(const size_t &index, const std::vector<schema::QuantParamT> &input_quant_param);
+
+  void SetOutputQuantParams(const std::vector<std::vector<schema::QuantParamT>> &output_quant_param);
+
+  void SetOutputQuantParam(const size_t &index, const std::vector<schema::QuantParamT> &output_quant_param);
+
+  bool IsInputQuantParamsInited();
+
+  bool IsOutputQuantParamsInited();
 
   void ClearInputOutputQuantParam();
 
@@ -119,10 +128,8 @@ class PrimitiveC : public mindspore::Primitive {
 
   static std::shared_ptr<PrimitiveC> Create(const Primitive &prim, const std::vector<AnfNodePtr> &inputs,
                                             const schema::QuantType &quantType);
-  void PopulaterQuantParam(const Primitive &prim, std::vector<std::vector<schema::QuantParamT>> *vecInputQuantParam,
-                           std::vector<std::vector<schema::QuantParamT>> *vecOutputQuantParam,
-                           const std::vector<AnfNodePtr> &inputs);
-  void CalQuantParam(const double &mean, const double &stdDev, float *mMin, float *mMax);
+  void PopulaterQuantParam(const Primitive &prim, const std::vector<AnfNodePtr> &inputs);
+  void CalFloatScopeByMeanAndStddev(const double &mean, const double &stdDev, float *mMin, float *mMax);
 
  protected:
   virtual int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) { return RET_ERROR; }
@@ -160,7 +167,6 @@ class PrimitiveC {
   void SetQuantType(schema::QuantType quant_type);
   schema::QuantType GetQuantType() const;
 
- protected:
   template <typename T, typename = std::enable_if<std::is_base_of<PrimitiveC, T>::value>>
   static PrimitiveC *NewPrimitiveC(const schema::Primitive *primitive) {
     auto primc = new T();
@@ -177,6 +183,7 @@ class PrimitiveC {
     return primc;
   }
 
+ protected:
   int UnPackSchemaPrimitive(const schema::Primitive *primitive) {
     flatbuffers::FlatBufferBuilder fbb(1024);
     if (UnPackToFlatBuilder(primitive, &fbb) != RET_OK) {
@@ -212,7 +219,10 @@ class PrimitiveC {
   bool infer_flag_ = true;
   schema::QuantType quant_type_{schema::QuantType_QUANT_NONE};
 };
+typedef PrimitiveC *(*PrimitiveCCreator)(const schema::Primitive *primitive);
 #endif
+typedef OpParameter *(*ParameterCreator)(const PrimitiveC *primitive);
+
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_OPS_PRIMITIVE_C_H_

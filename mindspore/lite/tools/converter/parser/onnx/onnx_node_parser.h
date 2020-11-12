@@ -24,23 +24,34 @@
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "schema/inner/model_generated.h"
-
+#include "ir/dtype/type_id.h"
 namespace mindspore {
 namespace lite {
 class OnnxNodeParser {
  public:
-  explicit OnnxNodeParser(const std::string &nodeName) : name(nodeName) {}
+  explicit OnnxNodeParser(const std::string nodeName) : name(nodeName) {}
 
   virtual ~OnnxNodeParser() = default;
 
   virtual STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) = 0;
+
+  STATUS GetTensorDataFromOnnx(const onnx::TensorProto &onnx_tensor, std::vector<float> *value, int *type);
+
+  static STATUS set_opset_version(int version) {
+    opset_version_ = version;
+    return RET_OK;
+  }
+  static int opset_version() { return opset_version_; }
 
  protected:
   schema::PadMode GetOnnxPadMode(const onnx::AttributeProto &onnx_node_attr);
 
   void Split(const std::string &src_str, std::vector<std::string> *dst_str, const std::string &chr);
 
-  const std::string &name;
+  const std::string name;
+
+ private:
+  static int opset_version_;
 };
 }  // namespace lite
 }  // namespace mindspore

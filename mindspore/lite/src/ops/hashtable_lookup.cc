@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 #include "src/ops/hashtable_lookup.h"
+
 #include "src/common/string_util.h"
+
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
 
 namespace mindspore {
 namespace lite {
@@ -29,14 +34,18 @@ int HashtableLookup::UnPackToFlatBuilder(const schema::Primitive *primitive, fla
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+PrimitiveC *HashtableLookupCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<HashtableLookup>(primitive);
+}
+Registry HashtableLookupRegistry(schema::PrimitiveType_HashtableLookup, HashtableLookupCreator);
 #endif
+
 int HashtableLookup::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
   auto input = inputs_.at(0);
   auto values = inputs_.at(2);
   auto output = outputs_.at(0);
   auto hits = outputs_.at(1);
   MS_ASSERT(input != nullptr);
-  MS_ASSERT(keys != nullptr);
   MS_ASSERT(values != nullptr);
   MS_ASSERT(output != nullptr);
   MS_ASSERT(hits != nullptr);
@@ -54,10 +63,6 @@ int HashtableLookup::InferShape(std::vector<Tensor *> inputs_, std::vector<Tenso
     MS_LOG(INFO) << "Do infer shape in runtime.";
     return RET_INFER_INVALID;
   }
-  int string_num = lite::GetStringCount(input);
-  std::vector<int> output_shape;
-  output_shape.push_back(string_num == 0 ? 1 : string_num);
-  output->set_shape(output_shape);
   return RET_OK;
 }
 }  // namespace lite

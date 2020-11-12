@@ -15,6 +15,7 @@
  */
 
 #include "tools/converter/parser/onnx/onnx_pool_parser.h"
+
 #include <memory>
 
 namespace mindspore {
@@ -77,7 +78,11 @@ STATUS OnnxPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
       }
     }
     if (attribute_name == "auto_pad") {
-      MS_ASSERT(false);
+      if (onnx_node_attr.s() == "SAME_UPPER") {
+        attr->padMode = schema::PadMode_SAME_UPPER;
+      } else if (onnx_node_attr.s() == "SAME_LOWER") {
+        attr->padMode = schema::PadMode_SAME_LOWER;
+      }
     }
     if (attribute_name == "pads") {
       if (onnx_node_attr.ints_size() == 4) {
@@ -89,7 +94,11 @@ STATUS OnnxPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
       }
     }
     if (attribute_name == "ceil_mode") {
-      attr->roundMode = schema::RoundMode_CEIL;
+      if (onnx_node_attr.i() == 0) {
+        attr->roundMode = schema::RoundMode_FLOOR;
+      } else {
+        attr->roundMode = schema::RoundMode_CEIL;
+      }
     }
     if (attribute_name == "dilations") {
       MS_LOG(ERROR) << "pooling op not support dilations now";

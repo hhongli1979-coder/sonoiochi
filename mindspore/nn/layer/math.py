@@ -19,12 +19,13 @@ from mindspore.ops import operations as P
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.common.tensor import Tensor
 from mindspore.ops.primitive import constexpr
+from mindspore.ops import functional as F
 from ..cell import Cell
 from ...common import dtype as mstype
 from ..._checkparam import Validator as validator
 
 
-__all__ = ['ReduceLogSumExp', 'Range', 'LinSpace', 'LGamma', 'MatMul']
+__all__ = ['ReduceLogSumExp', 'Range', 'LinSpace', 'LGamma', 'MatMul', 'Moments']
 
 
 class ReduceLogSumExp(Cell):
@@ -35,11 +36,11 @@ class ReduceLogSumExp(Cell):
     The dtype of the tensor to be reduced is number.
 
     Args:
+        axis (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
+            Only constant value is allowed.
         keep_dims (bool): If True, keep these reduced dimensions and the length is 1.
             If False, don't keep these dimensions.
             Default : False.
-        axis (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
-            Only constant value is allowed.
 
     Inputs:
         - **input_x** (Tensor[Number]) - The input tensor. With float16 or float32 data type.
@@ -56,7 +57,7 @@ class ReduceLogSumExp(Cell):
 
     Examples:
         >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-        >>> op = nn.ReduceLogSumExp(keep_dims=True, 1)
+        >>> op = nn.ReduceLogSumExp(1, keep_dims=True)
         >>> output = op(input_x)
         >>> output.shape
         (3, 1, 5, 6)
@@ -339,6 +340,12 @@ def get_broadcast_matmul_shape(x_shape, y_shape):
 @constexpr
 def check_col_row_equal(x1_shape, x2_shape, transpose_x1, transpose_x2):
     """check col and row equal"""
+    if len(x1_shape) == 1:
+        transpose_x1 = False
+        x1_shape = (1,) + x1_shape
+    if len(x2_shape) == 1:
+        transpose_x2 = False
+        x2_shape = x2_shape + (1,)
     x1_last = x1_shape[-2:]
     x2_last = x2_shape[-2:]
     x1_col = x1_last[not transpose_x1]  # x1_col = x1_last[1] if (not transpose_a) else x1_last[0]
@@ -348,27 +355,47 @@ def check_col_row_equal(x1_shape, x2_shape, transpose_x1, transpose_x2):
                          + f'the row of matrix dimensions of x2, but got {x1_col} and {x2_row}.')
 
 
+def matmul_op_select(x1_shape, x2_shape, transpose_x1, transpose_x2):
+    """select matmul op"""
+    x1_dim, x2_dim = len(x1_shape), len(x2_shape)
+    if x1_dim == 1 and x2_dim == 1:
+        matmul_op = P.Mul()
+    elif x1_dim <= 2 and x2_dim <= 2:
+        transpose_x1 = False if x1_dim == 1 else transpose_x1
+        transpose_x2 = False if x2_dim == 1 else transpose_x2
+        matmul_op = P.MatMul(transpose_x1, transpose_x2)
+    elif x1_dim == 1 and x2_dim > 2:
+        matmul_op = P.BatchMatMul(False, transpose_x2)
+    elif x1_dim > 2 and x2_dim == 1:
+        matmul_op = P.BatchMatMul(transpose_x1, False)
+    else:
+        matmul_op = P.BatchMatMul(transpose_x1, transpose_x2)
+    return matmul_op
+
+
 class MatMul(Cell):
     """
     Multiplies matrix `x1` by matrix `x2`.
 
-    The rank of input tensors must be not less than `2`. The none-matrix dimensions(batch) of inputs
-    will be broadcasted and must be broadcastable.
+    - If both x1 and x2 are 1-dimensional, the dot product is returned.
+    - If the dimensions of x1 and x2 are all not greater than 2,  the matrix-matrix product will be returned. Note if
+      one of 'x1' and 'x2' is 1-dimensional, the argument will first be expanded to 2 dimension. After the matrix
+      multiply, the expanded dimension will be removed.
+    - If at least one of x1 and x2 is N-dimensional (N>2), the none-matrix dimensions(batch) of inputs will be
+      broadcasted and must be broadcastable. Note if one of 'x1' and 'x2' is 1-dimensional, the argument will first be
+      expanded to 2 dimension and then the none-matrix dimensions will be broadcasted. After the matrix multiply, the
+      expanded dimension will be removed.
 
     Args:
         transpose_x1 (bool): If true, `a` is transposed before multiplication. Default: False.
         transpose_x2 (bool): If true, `b` is transposed before multiplication. Default: False.
 
     Inputs:
-        - **input_x1** (Tensor) - The first tensor to be multiplied. The shape of the tensor is :math:`(*A, N, C)`,
-          where :math:`*A` represents the batch size of `x1` which can be multidimensional.
-          If `transpose_a` is True, its shape must be :math:`(*A, N, C)` after transposing.
-        - **input_x2** (Tensor) - The second tensor to be multiplied. The shape of the tensor is :math:`(*B, C, M)`,
-          where :math:`*B` represents the batch size of `x2` which can be multidimensional.
-          If `transpose_b` is True, its shape must be :math:`(*B, C, M)` after transposing.
+        - **input_x1** (Tensor) - The first tensor to be multiplied.
+        - **input_x2** (Tensor) - The second tensor to be multiplied.
 
     Outputs:
-        Tensor, the shape of the output tensor is :math:`(*L, N, M)`. :math:`*L` is the batch size after broadcasting.
+        Tensor, the shape of the output tensor depends on the dimension of input tensors.
 
     Examples:
         >>> net = nn.MatMul()
@@ -387,13 +414,26 @@ class MatMul(Cell):
         self.transpose_x1 = transpose_x1
         self.transpose_x2 = transpose_x2
         self.shape_op = P.Shape()
-        self.matmul_op = P.MatMul(self.transpose_x1, self.transpose_x2)
-        self.batch_matmul_op = P.BatchMatMul(self.transpose_x1, self.transpose_x2)
+        self.expand_op = P.ExpandDims()
+        self.squeeze_left_op = P.Squeeze(-2)
+        self.squeeze_right_op = P.Squeeze(-1)
+        self.reduce_sum_op = P.ReduceSum(keep_dims=False)
 
     def construct(self, x1, x2):
         x1_shape = self.shape_op(x1)
         x2_shape = self.shape_op(x2)
         check_col_row_equal(x1_shape, x2_shape, self.transpose_x1, self.transpose_x2)
+        matmul_op = matmul_op_select(x1_shape, x2_shape, self.transpose_x1, self.transpose_x2)
+
+        x1_dim, x2_dim = len(x1_shape), len(x2_shape)
+        if x1_dim == x2_dim and x2_dim == 1:
+            return self.reduce_sum_op(matmul_op(x1, x2), -1)
+        if x1_dim == 1:
+            x1 = self.expand_op(x1, 0)
+            x1_shape = self.shape_op(x1)
+        if x2_dim == 1:
+            x2 = self.expand_op(x2, 1)
+            x2_shape = self.shape_op(x2)
 
         x1_broadcast_shape, x2_broadcast_shape = get_broadcast_matmul_shape(x1_shape, x2_shape)
         x1_broadcast_to = P.BroadcastTo(x1_broadcast_shape)
@@ -402,8 +442,74 @@ class MatMul(Cell):
             x1 = x1_broadcast_to(x1)
         if x2_broadcast_shape != x2_shape:
             x2 = x2_broadcast_to(x2)
-        if len(x1_broadcast_shape) == 2:
-            matmul_broadcast = self.matmul_op(x1, x2)
-        else:
-            matmul_broadcast = self.batch_matmul_op(x1, x2)
+
+        matmul_broadcast = matmul_op(x1, x2)
+
+        if x1_dim == 1:
+            matmul_broadcast = self.squeeze_left_op(matmul_broadcast)
+        if x2_dim == 1:
+            matmul_broadcast = self.squeeze_right_op(matmul_broadcast)
+
         return matmul_broadcast
+
+
+@constexpr
+def _check_input_dtype(param_name, input_dtype, allow_dtypes, cls_name):
+    validator.check_type_name(param_name, input_dtype, allow_dtypes, cls_name)
+
+
+class Moments(Cell):
+    """
+    Calculate the mean and variance of `x`.
+
+    Args:
+        axis (Union[int, tuple(int)]): Calculates the mean and variance along the specified axis. Default: ().
+        keep_dims (bool): If true, The dimension of mean and variance are identical with input's.
+                          If false, don't keep these dimensions. Default: False.
+
+    Inputs:
+        - **input_x** (Tensor) - The tensor to be calculated. Only float16 and float32 are supported.
+
+    Outputs:
+        - **mean** (Tensor) - The mean of input x, with the same date type as input x.
+        - **variance** (Tensor) - The variance of input x, with the same date type as input x.
+
+    Examples:
+        >>> net = nn.Moments(axis=3, keep_dims=True)
+        >>> input_x = Tensor(np.array([[[[1, 2, 3, 4], [3, 4, 5, 6]]]]), mindspore.float32)
+        >>> mean, var = net(input_x)
+        mean: [[[[2.5], [4.5]]]]
+        var:  [[[[1.25], [1.25]]]]
+    """
+
+    def __init__(self, axis=None, keep_dims=None):
+        super(Moments, self).__init__()
+        if axis is None:
+            axis = ()
+        if isinstance(axis, tuple):
+            for idx, item in enumerate(axis):
+                validator.check_value_type("axis[%d]" % idx, item, [int], self.cls_name)
+        self.axis = validator.check_value_type('axis', axis, [int, tuple], self.cls_name)
+        if keep_dims is None:
+            keep_dims = False
+        self.keep_dims = validator.check_value_type('keep_dims', keep_dims, [bool], self.cls_name)
+        self.cast = P.Cast()
+        self.reduce_mean = P.ReduceMean(keep_dims=True)
+        self.square_diff = P.SquaredDifference()
+        self.squeeze = P.Squeeze(self.axis)
+
+    def construct(self, x):
+        tensor_dtype = x.dtype
+        _check_input_dtype("input x", tensor_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        if tensor_dtype == mstype.float16:
+            x = self.cast(x, mstype.float32)
+        mean = self.reduce_mean(x, self.axis)
+        variance = self.reduce_mean(self.square_diff(x, F.stop_gradient(mean)), self.axis)
+        if not self.keep_dims:
+            mean = self.squeeze(mean)
+            variance = self.squeeze(variance)
+        if tensor_dtype == mstype.float16:
+            mean = self.cast(mean, mstype.float16)
+            variance = self.cast(variance, mstype.float16)
+            return mean, variance
+        return mean, variance

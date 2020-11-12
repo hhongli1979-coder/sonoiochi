@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_CACHE_GRPC_SERVER_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_CACHE_GRPC_SERVER_H_
 
+#include <atomic>
 #include <memory>
 #include <string>
 #include <utility>
@@ -34,6 +35,7 @@ namespace dataset {
 class CacheServerRequest : public BaseRequest {
  public:
   friend class CacheServer;
+  friend class CacheService;
   enum class STATE : int8_t { CREATE = 1, PROCESS = 2, FINISH = 3 };
   explicit CacheServerRequest(int32_t queue_id)
       : BaseRequest::BaseRequest(BaseRequest::RequestType::kRequestUnknown),
@@ -85,6 +87,9 @@ class CacheServerGreeterImpl final {
   /// \return Return the shared memory pool
   CachedSharedMemoryArena *GetSharedMemoryPool() { return shm_pool_.get(); }
 
+  /// \brief Montor the status of the unix socket in case it is gone.
+  Status MonitorUnixSocket();
+
   void Shutdown();
 
  private:
@@ -95,6 +100,7 @@ class CacheServerGreeterImpl final {
   std::unique_ptr<grpc::ServerCompletionQueue> cq_;
   std::unique_ptr<grpc::Server> server_;
   std::unique_ptr<CachedSharedMemoryArena> shm_pool_;
+  SharedMemory::shm_key_t shm_key_;
 };
 }  // namespace dataset
 }  // namespace mindspore

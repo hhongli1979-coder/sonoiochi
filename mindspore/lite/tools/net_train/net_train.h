@@ -36,7 +36,7 @@
 #include "include/train_session.h"
 
 namespace mindspore::lite {
-enum MS_API InDataType { kImage = 0, kBinary = 1 };
+enum MS_API DataType { kImage = 0, kBinary = 1 };
 
 constexpr float relativeTolerance = 1e-5;
 constexpr float absoluteTolerance = 1e-8;
@@ -77,7 +77,7 @@ class MS_API NetTrainFlags : public virtual FlagParser {
   std::string model_file_;
   std::string in_data_file_;
   std::vector<std::string> input_data_list_;
-  InDataType in_data_type_;
+  DataType in_data_type_;
   std::string in_data_type_in_ = "bin";
   int cpu_bind_mode_ = 0;
   // MarkPerformance
@@ -103,6 +103,7 @@ class MS_API NetTrain {
 
   int Init();
   int RunNetTrain();
+  int RunExportedNet();
 
  private:
   // call GenerateInputData or ReadInputFile to init inputTensors
@@ -189,8 +190,10 @@ class MS_API NetTrain {
             }
           } else {
             // just assume that atol = rtol
-            meanError += absoluteError / (fabs(calibTensor->data.at(j)) + FLT_MIN);
-            errorCount++;
+            if (absoluteError > 1e-5) {
+              meanError += absoluteError / (fabs(calibTensor->data.at(j)) + FLT_MIN);
+              errorCount++;
+            }
           }
         }
       }
@@ -223,7 +226,6 @@ class MS_API NetTrain {
   std::unordered_map<std::string, CheckTensor *> data_;
   std::unordered_map<std::string, TypeId> data_type_map_{{"FLOAT", TypeId::kNumberTypeFloat},
                                                          {"INT32", TypeId::kNumberTypeInt32}};
-  TypeId msCalibDataType_ = TypeId::kNumberTypeFloat;
 
   // callback parameters
   uint64_t op_begin_ = 0;
@@ -232,8 +234,8 @@ class MS_API NetTrain {
   std::map<std::string, std::pair<int, float>> op_times_by_type_;
   std::map<std::string, std::pair<int, float>> op_times_by_name_;
 
-  session::KernelCallBack before_call_back_;
-  session::KernelCallBack after_call_back_;
+  mindspore::KernelCallBack before_call_back_;
+  mindspore::KernelCallBack after_call_back_;
 };
 
 int MS_API RunNetTrain(int argc, const char **argv);

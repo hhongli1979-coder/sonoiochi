@@ -403,6 +403,7 @@ class Model:
             epoch_num = epoch
         else:
             epoch_num = math.ceil(epoch * sink_size / train_dataset.get_dataset_size())
+            train_dataset.__total_batch__ = epoch * sink_size
 
         dataset_helper, train_network = self._exec_preprocess(self._train_network,
                                                               is_train=True,
@@ -477,7 +478,7 @@ class Model:
                 len_element = len(next_element)
                 next_element = _transfer_tensor_to_tuple(next_element)
                 if self._loss_fn and len_element != 2:
-                    raise ValueError("when loss_fn is not None, train_dataset should"
+                    raise ValueError("when loss_fn is not None, train_dataset should "
                                      "return two elements, but got {}".format(len_element))
                 cb_params.cur_step_num += 1
 
@@ -680,7 +681,7 @@ class Model:
 
         self._clear_metrics()
 
-        if context.get_context("device_target") == "CPU":
+        if context.get_context("device_target") == "CPU" and dataset_sink_mode:
             dataset_sink_mode = False
             logger.warning("CPU cannot support dataset sink mode currently."
                            "So the evaluating process will be performed with dataset non-sink mode.")

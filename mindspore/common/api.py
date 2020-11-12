@@ -135,7 +135,7 @@ class _MindSporeFunction:
         _exec_init_graph(self.obj, init_phase)
 
     def compile(self, arguments_dict, method_name):
-        """Returns pipline for the given args."""
+        """Returns pipeline for the given args."""
         args_list = tuple(arguments_dict.values())
         arg_names = tuple(arguments_dict.keys())
 
@@ -298,6 +298,9 @@ class _PynativeExecutor:
     def end_graph(self, obj, output, *args, **kwargs):
         self._executor.end_graph(obj, output, *args, *(kwargs.values()))
 
+    def check_graph(self, obj, *args, **kwargs):
+        return self._executor.check_graph(obj, *args, *(kwargs.values()))
+
     def grad(self, grad, obj, weights, *args, **kwargs):
         self._executor.grad_net(grad, obj, weights, *args, *(kwargs.values()))
 
@@ -383,8 +386,6 @@ class _Executor:
             Str, the full phase of the cell.
             Bool, if the graph has been compiled before, return False, else return True.
         """
-        obj.check_names()
-        _check_full_batch()
         args_names, args_list = _generate_pip_args(obj, *args)
         dic = dict(zip(args_names, args_list))
         key = generate_key(phase, dic)
@@ -393,22 +394,23 @@ class _Executor:
             phase = phase + '.' + self.phase_prefix + '.' + str(obj.create_time)
         else:
             phase = self.phase_prefix + phase + '.' + str(obj.create_time)
-        enable_debug_runtime = context.get_context("enable_debug_runtime")
-        enable_ge = context.get_context("enable_ge")
-
-        use_vm = not enable_ge or (enable_debug_runtime and context.get_context("mode") == context.PYNATIVE_MODE)
-
-        self._set_dataset_mode(args_list)
 
         if phase in self.compile_cache.keys():
             logger.debug("%r graph has existed.", phase)
             return phase, False
+
+        obj.check_names()
+        _check_full_batch()
+        self._set_dataset_mode(args_list)
 
         is_sink_mode = args and isinstance(args[0], Tensor) and args[0].virtual_flag
         if auto_parallel_mode and _need_to_full() and not is_sink_mode and obj.auto_parallel_compile_and_run():
             args_full = _to_full_tensor(args, _get_device_num(), _get_global_rank())
             _, args_list = _generate_pip_args(obj, *args_full)
 
+        enable_debug_runtime = context.get_context("enable_debug_runtime")
+        enable_ge = context.get_context("enable_ge")
+        use_vm = not enable_ge or (enable_debug_runtime and context.get_context("mode") == context.PYNATIVE_MODE)
         result = self._executor.compile(obj, args_list, phase, use_vm)
         self.compile_cache[phase] = phase
         if not result:
@@ -452,6 +454,10 @@ class _Executor:
     def _get_shard_strategy(self, obj):
         real_phase = self.phase_prefix + obj.phase + '.' + str(obj.create_time)
         return self._executor.get_strategy(real_phase)
+
+    def _get_num_parallel_ops(self, obj):
+        real_phase = self.phase_prefix + obj.phase + '.' + str(obj.create_time)
+        return self._executor.get_num_parallel_ops(real_phase)
 
     def _get_allreduce_fusion(self, obj):
         real_phase = self.phase_prefix + obj.phase + '.' + str(obj.create_time)

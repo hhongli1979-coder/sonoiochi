@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 #include "src/ops/custom_extract_features.h"
+
 #include "src/common/string_util.h"
+
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
 
 namespace mindspore {
 namespace lite {
@@ -30,6 +35,10 @@ int CustomExtractFeatures::UnPackToFlatBuilder(const schema::Primitive *primitiv
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+PrimitiveC *CustomExtractFeaturesCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<CustomExtractFeatures>(primitive);
+}
+Registry CustomExtractFeaturesRegistry(schema::PrimitiveType_CustomExtractFeatures, CustomExtractFeaturesCreator);
 #endif
 
 int CustomExtractFeatures::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
@@ -40,9 +49,9 @@ int CustomExtractFeatures::InferShape(std::vector<Tensor *> inputs_, std::vector
   MS_ASSERT(output0 != nullptr);
   MS_ASSERT(output1 != nullptr);
 
-  output0->set_data_type(input->data_type());
+  output0->set_data_type(kNumberTypeInt32);
   output0->SetFormat(input->GetFormat());
-  output1->set_data_type(input->data_type());
+  output1->set_data_type(kNumberTypeFloat32);
   output1->SetFormat(input->GetFormat());
 
   if (input->data_c() == nullptr) {

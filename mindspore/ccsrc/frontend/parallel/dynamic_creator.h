@@ -133,6 +133,9 @@ REGISTER(LogicalAndInfo);
 REGISTER(LogicalOrInfo);
 REGISTER(EluInfo);
 REGISTER(ReLUInfo);
+REGISTER(RepeatElementsInfo);
+REGISTER(TensorDotInfo);
+REGISTER(RangeInfo);
 REGISTER(ReLU6Info);
 REGISTER(ReLUV2Info);
 REGISTER(SoftplusInfo);
@@ -173,6 +176,8 @@ REGISTER(ExpandDimsInfo);
 REGISTER(SqueezeInfo);
 REGISTER(SigmoidCrossEntropyWithLogitsInfo);
 REGISTER(SquareInfo);
+REGISTER(UnsortedSegmentSumInfo);
+REGISTER(UnsortedSegmentMinInfo);
 REGISTER(GatherV2PInfo);
 REGISTER(EmbeddingLookupInfo);
 REGISTER(TileInfo);
@@ -182,6 +187,7 @@ REGISTER(DropoutInfo);
 REGISTER(PackInfo);
 REGISTER(ConcatInfo);
 REGISTER(SplitInfo);
+REGISTER(UniqueInfo);
 }  // namespace parallel
 }  // namespace mindspore
 

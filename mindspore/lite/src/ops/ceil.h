@@ -43,6 +43,7 @@ class Ceil : public ArithmeticSelf {
   }
 #endif
 };
+
 }  // namespace lite
 }  // namespace mindspore
 

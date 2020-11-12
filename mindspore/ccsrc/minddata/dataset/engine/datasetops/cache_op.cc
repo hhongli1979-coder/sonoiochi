@@ -25,8 +25,8 @@
 #include "minddata/dataset/engine/data_buffer.h"
 #include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/engine/opt/pass.h"
+#include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/task_manager.h"
-#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {
@@ -64,7 +64,7 @@ Status CacheOp::Builder::Build(std::shared_ptr<CacheOp> *ptr) {
 
 // Constructor of CacheOp
 CacheOp::CacheOp(int32_t num_workers, int32_t op_connector_size, int32_t rows_per_buf,
-                 std::shared_ptr<CacheClient> cache_client, std::shared_ptr<Sampler> sampler)
+                 std::shared_ptr<CacheClient> cache_client, std::shared_ptr<SamplerRT> sampler)
     : CacheBase(num_workers, op_connector_size, rows_per_buf, std::move(cache_client), std::move(sampler)),
       num_guys_in_(0),
       phase_(Phase::kBuildPhase) {}
@@ -149,7 +149,7 @@ Status CacheOp::WaitForCachingAllRows() {
   bool BuildPhaseDone = true;
   do {
     RETURN_IF_NOT_OK(cache_client_->GetStat(&stat));
-    BuildPhaseDone = stat.cache_service_state == static_cast<uint8_t>(CacheService::State::kFetchPhase);
+    BuildPhaseDone = stat.cache_service_state == static_cast<uint8_t>(CacheServiceState::kFetchPhase);
     if (!BuildPhaseDone) {
       std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }

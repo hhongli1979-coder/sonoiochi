@@ -80,7 +80,7 @@ int ScaleFp16CPUKernel::Scale(int task_id) {
       DoScaleRelu6Fp16(input_, output_, scale_, offset_, task_id, scale_param_);
       break;
     case schema::ActivationType_RELU:
-      DoScaleReluFp16(input_, output_, scale_, offset_, task_id, scale_param_);
+      Fp16DoScaleRelu(input_, output_, scale_, offset_, task_id, scale_param_);
       break;
     case schema::ActivationType_NO_ACTIVATION:
       DoScaleFp16(input_, output_, scale_, offset_, task_id, scale_param_);
@@ -103,12 +103,7 @@ int ScaleFp16Run(void *cdata, int task_id) {
 }
 
 int ScaleFp16CPUKernel::Run() {
-  auto ret = Prepare();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
-    return ret;
-  }
-  ret = InitScaleOffset();
+  auto ret = InitScaleOffset();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Scale fp16 InitScaleOffset failed.";
     return RET_ERROR;

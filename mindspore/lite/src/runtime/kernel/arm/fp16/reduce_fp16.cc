@@ -76,12 +76,6 @@ static int ReduceFp16Impl(void *cdata, int task_id) {
 }
 
 int ReduceFp16CPUKernel::Run() {
-  auto prepare_ret = Prepare();
-  if (prepare_ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
-    return prepare_ret;
-  }
-
   auto ret = MallocTmpBuffer();
   if (ret != RET_OK) {
     FreeTmpBuffer();
@@ -97,7 +91,7 @@ int ReduceFp16CPUKernel::Run() {
   }
 
   fp16_src_data_ = fp16_input_;
-  for (int i = 0; i < data_buffers_.size(); ++i) {
+  for (size_t i = 0; i < data_buffers_.size(); ++i) {
     fp16_dst_data_ = data_buffers_[i];
     outer_size_ = outer_sizes_[i];
     inner_size_ = inner_sizes_[i];

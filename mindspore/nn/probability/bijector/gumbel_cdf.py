@@ -13,8 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """GumbelCDF Bijector"""
-from mindspore.common import dtype as mstype
-from ..distribution._utils.utils import cast_to_tensor, check_greater_zero, set_param_type
+from mindspore.ops import operations as P
+from ..distribution._utils.utils import check_greater_zero
 from ..distribution._utils.custom_ops import exp_generic, log_generic
 from .bijector import Bijector
 
@@ -28,11 +28,11 @@ class GumbelCDF(Bijector):
         Y = \exp(-\exp(\frac{-(X - loc)}{scale}))
 
     Note:
-        For `reverse` and `reverse_log_jacobian`, input should be in range of (0, 1).
+        For `inverse` and `inverse_log_jacobian`, input should be in range of (0, 1).
 
     Args:
-        loc (int, float, list, numpy.ndarray, Tensor): The location. Default: 0..
-        scale (int, float, list, numpy.ndarray, Tensor): The scale. Default: 1.0.
+        loc (float, list, numpy.ndarray, Tensor): The location. Default: 0..
+        scale (float, list, numpy.ndarray, Tensor): The scale. Default: 1.0.
         name (str): The name of the Bijector. Default: 'Gumbel_CDF'.
 
     Examples:
@@ -63,12 +63,15 @@ class GumbelCDF(Bijector):
         Constructor of GumbelCDF Bijector.
         """
         param = dict(locals())
-        parameter_type = set_param_type({'loc': loc, "scale": scale}, mstype.float32)
-        super(GumbelCDF, self).__init__(name=name, dtype=parameter_type, param=param)
-        self._loc = cast_to_tensor(loc, parameter_type)
-        self._scale = cast_to_tensor(scale, parameter_type)
+        param['param_dict'] = {'loc': loc, 'scale': scale}
+        super(GumbelCDF, self).__init__(name=name, param=param)
+
+        self._loc = self._add_parameter(loc, 'loc')
+        self._scale = self._add_parameter(scale, 'scale')
         check_greater_zero(self._scale, "scale")
 
+
+        self.cast = P.Cast()
         self.exp = exp_generic
         self.log = log_generic
 
@@ -82,26 +85,33 @@ class GumbelCDF(Bijector):
         return self._scale
 
     def extend_repr(self):
-        str_info = f'loc = {self.loc}, scale = {self.scale}'
+        if self.is_scalar_batch:
+            str_info = f'loc = {self.loc}, scale = {self.scale}'
+        else:
+            str_info = f'batch_shape = {self.batch_shape}'
         return str_info
 
-    def shape_mapping(self, shape):
-        return shape
-
     def _forward(self, x):
-        x = self._check_value(x, 'value')
-        z = (x - self.loc) / self.scale
+        x = self._check_value_dtype(x)
+        loc_local = self.cast_param_by_value(x, self.loc)
+        scale_local = self.cast_param_by_value(x, self.scale)
+        z = (x - loc_local) / scale_local
         return self.exp(-self.exp(-z))
 
     def _inverse(self, y):
-        y = self._check_value(y, 'value')
-        return self.loc - self.scale * self.log(-self.log(y))
+        y = self._check_value_dtype(y)
+        loc_local = self.cast_param_by_value(y, self.loc)
+        scale_local = self.cast_param_by_value(y, self.scale)
+        return loc_local - scale_local * self.log(-self.log(y))
 
     def _forward_log_jacobian(self, x):
-        x = self._check_value(x, 'value')
-        z = (x - self.loc) / self.scale
-        return -z - self.exp(-z) - self.log(self.scale)
+        x = self._check_value_dtype(x)
+        loc_local = self.cast_param_by_value(x, self.loc)
+        scale_local = self.cast_param_by_value(x, self.scale)
+        z = (x - loc_local) / scale_local
+        return -z - self.exp(-z) - self.log(scale_local)
 
     def _inverse_log_jacobian(self, y):
-        y = self._check_value(y, 'value')
-        return self.log(self.scale / (-y * self.log(y)))
+        y = self._check_value_dtype(y)
+        scale_local = self.cast_param_by_value(y, self.scale)
+        return self.log(scale_local / (-1. * y * self.log(y)))

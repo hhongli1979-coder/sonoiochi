@@ -16,7 +16,7 @@
 #include "common/common.h"
 #include "minddata/dataset/include/datasets.h"
 
-using namespace mindspore::dataset::api;
+using namespace mindspore::dataset;
 using mindspore::dataset::Tensor;
 
 class MindDataTestPipeline : public UT::DatasetOpTesting {
@@ -54,6 +54,40 @@ TEST_F(MindDataTestPipeline, TestManifestBasic) {
   iter->Stop();
 }
 
+TEST_F(MindDataTestPipeline, TestManifestGetters) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestManifestGetters.";
+
+  std::string file_path1 = datasets_root_path_ + "/testManifestData/cpp.json";
+  std::string file_path2 = datasets_root_path_ + "/testManifestData/cpp2.json";
+  // Create a Manifest Dataset
+  std::shared_ptr<Dataset> ds1 = Manifest(file_path1);
+  std::shared_ptr<Dataset> ds2 = Manifest(file_path2);
+
+  EXPECT_NE(ds1, nullptr);
+  EXPECT_EQ(ds1->GetDatasetSize(), 2);
+  EXPECT_EQ(ds1->GetNumClasses(), 2);
+
+  EXPECT_NE(ds2, nullptr);
+  EXPECT_EQ(ds2->GetDatasetSize(), 4);
+  EXPECT_EQ(ds2->GetNumClasses(), 3);
+
+  std::vector<std::pair<std::string, std::vector<int32_t>>> class_index1 = ds1->GetClassIndexing();
+  EXPECT_EQ(class_index1.size(), 2);
+  EXPECT_EQ(class_index1[0].first, "cat");
+  EXPECT_EQ(class_index1[0].second[0], 0);
+  EXPECT_EQ(class_index1[1].first, "dog");
+  EXPECT_EQ(class_index1[1].second[0], 1);
+
+  std::vector<std::pair<std::string, std::vector<int32_t>>> class_index2 = ds2->GetClassIndexing();
+  EXPECT_EQ(class_index2.size(), 3);
+  EXPECT_EQ(class_index2[0].first, "cat");
+  EXPECT_EQ(class_index2[0].second[0], 0);
+  EXPECT_EQ(class_index2[1].first, "dog");
+  EXPECT_EQ(class_index2[1].second[0], 1);
+  EXPECT_EQ(class_index2[2].first, "flower");
+  EXPECT_EQ(class_index2[2].second[0], 2);
+}
+
 TEST_F(MindDataTestPipeline, TestManifestDecode) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestManifestDecode.";
 
@@ -78,7 +112,7 @@ TEST_F(MindDataTestPipeline, TestManifestDecode) {
     auto shape = image->shape();
     MS_LOG(INFO) << "Tensor image shape size: " << shape.Size();
     MS_LOG(INFO) << "Tensor image shape: " << image->shape();
-    EXPECT_GT(shape.Size(), 1); // Verify decode=true took effect
+    EXPECT_GT(shape.Size(), 1);  // Verify decode=true took effect
     iter->GetNextRow(&row);
   }
 
@@ -127,11 +161,18 @@ TEST_F(MindDataTestPipeline, TestManifestClassIndex) {
   map["cat"] = 111;  // forward slash is not good, but we need to add this somewhere, also in windows, its a '\'
   map["dog"] = 222;  // forward slash is not good, but we need to add this somewhere, also in windows, its a '\'
   map["wrong folder name"] = 1234;  // this is skipped
-  std::vector<int> expected_label = {111, 222};
+  std::vector<int64_t> expected_label = {111, 222};
 
   // Create a Manifest Dataset
   std::shared_ptr<Dataset> ds = Manifest(file_path, "train", RandomSampler(), map, true);
   EXPECT_NE(ds, nullptr);
+
+  std::vector<std::pair<std::string, std::vector<int32_t>>> class_index1 = ds->GetClassIndexing();
+  EXPECT_EQ(class_index1.size(), 2);
+  EXPECT_EQ(class_index1[0].first, "cat");
+  EXPECT_EQ(class_index1[0].second[0], 111);
+  EXPECT_EQ(class_index1[1].first, "dog");
+  EXPECT_EQ(class_index1[1].second[0], 222);
 
   // Create an iterator over the result of the above dataset
   // This will trigger the creation of the Execution Tree and launch it.
@@ -196,24 +237,43 @@ TEST_F(MindDataTestPipeline, TestManifestError) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestManifestError.";
 
   std::string file_path = datasets_root_path_ + "/testManifestData/cpp.json";
-  // Create a Manifest Dataset with not exist file
+  // Create a Manifest Dataset with non-existing file
   std::shared_ptr<Dataset> ds0 = Manifest("NotExistFile", "train");
-  EXPECT_EQ(ds0, nullptr);
+  EXPECT_NE(ds0, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter0 = ds0->CreateIterator();
+  // Expect failure: invalid Manifest input
+  EXPECT_EQ(iter0, nullptr);
 
   // Create a Manifest Dataset with invalid usage
   std::shared_ptr<Dataset> ds1 = Manifest(file_path, "invalid_usage");
-  EXPECT_EQ(ds1, nullptr);
+  EXPECT_NE(ds1, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  // Expect failure: invalid Manifest input
+  EXPECT_EQ(iter1, nullptr);
 
   // Create a Manifest Dataset with invalid string
   std::shared_ptr<Dataset> ds2 = Manifest(":*?\"<>|`&;'", "train");
-  EXPECT_EQ(ds2, nullptr);
+  EXPECT_NE(ds2, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter2 = ds2->CreateIterator();
+  // Expect failure: invalid Manifest input
+  EXPECT_EQ(iter2, nullptr);
 }
 
-TEST_F(MindDataTestPipeline, TestManifestWithNullSampler) {
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestManifestWithNullSampler.";
+TEST_F(MindDataTestPipeline, TestManifestWithNullSamplerError) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestManifestWithNullSamplerError.";
   std::string file_path = datasets_root_path_ + "/testManifestData/cpp.json";
   // Create a Manifest Dataset
   std::shared_ptr<Dataset> ds = Manifest(file_path, "train", nullptr);
-  // Expect failure: sampler can not be nullptr
-  EXPECT_EQ(ds, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Manifest input, sampler cannot be nullptr
+  EXPECT_EQ(iter, nullptr);
 }

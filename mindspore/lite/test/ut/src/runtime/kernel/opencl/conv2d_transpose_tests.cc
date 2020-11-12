@@ -64,7 +64,7 @@ void RunTestCaseConv2dTranspose(const std::vector<int> &shape, void *input_data,
     MS_LOG(ERROR) << "tensor_w create error.";
     return;
   }
-  tensor_w->SetData(weight_data);
+  tensor_w->set_data(weight_data);
 
   std::vector<int> bias_shape = {co};
   auto tensor_bias_ptr =
@@ -74,7 +74,7 @@ void RunTestCaseConv2dTranspose(const std::vector<int> &shape, void *input_data,
     MS_LOG(ERROR) << "tensor_bias create error.";
     return;
   }
-  tensor_bias->SetData(bias_data);
+  tensor_bias->set_data(bias_data);
 
   std::vector<int> out_shape = {1, oh, ow, co};
   auto tensor_out_ptr =
@@ -99,15 +99,13 @@ void RunTestCaseConv2dTranspose(const std::vector<int> &shape, void *input_data,
   opParameter->pad_l_ = pad;
   opParameter->input_channel_ = ci;
   opParameter->output_channel_ = co;
-  auto op_kernel_ptr = std::make_unique<kernel::Conv2dTransposeOpenCLKernel>(
-    reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
-  auto op_kernel = op_kernel_ptr.release();
+  auto op_kernel = kernel::OpenCLKernelCreator<kernel::Conv2dTransposeOpenCLKernel>(
+    inputs, outputs, reinterpret_cast<OpParameter *>(opParameter), nullptr, kernel::KernelKey(), nullptr);
   if (op_kernel == nullptr) {
     MS_LOG(ERROR) << "op_kernel create error.";
     return;
   }
   op_kernel->set_name("DeConv");
-  op_kernel->Init();
 
   inputs[0]->MallocData(allocator);
   std::vector<kernel::LiteKernel *> kernels{op_kernel};
@@ -129,10 +127,10 @@ void RunTestCaseConv2dTranspose(const std::vector<int> &shape, void *input_data,
   }
 
   for (auto t : inputs) {
-    t->SetData(nullptr);
+    t->set_data(nullptr);
   }
   for (auto t : outputs) {
-    t->SetData(nullptr);
+    t->set_data(nullptr);
   }
 }
 

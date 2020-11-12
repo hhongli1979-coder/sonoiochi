@@ -16,6 +16,10 @@
 
 #include "src/ops/addn.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -62,6 +66,8 @@ int AddN::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::F
 }
 int AddN::GetN() const { return this->primitive_->value_as_AddN()->N(); }
 
+PrimitiveC *AddNCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<AddN>(primitive); }
+Registry AddNRegistry(schema::PrimitiveType_AddN, AddNCreator);
 #endif
 
 namespace {

@@ -5,32 +5,12 @@ set(CCSRC_SRC
         ${CCSRC_DIR}/backend/optimizer/common/pattern_engine.cc
         ${CCSRC_DIR}/backend/optimizer/common/visit.cc
         ${CCSRC_DIR}/backend/optimizer/common/optimizer.cc
-)
+        )
 
 include(${TOP_DIR}/cmake/external_libs/glog.cmake)
-if (WIN32)
-    set(LITE_SRC
-            #src
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/tensor.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/model.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/lite_session.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/inner_context.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/kernel_registry.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/graph_util.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/string_util.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/runtime/runtime_api.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/runtime/thread_pool.c
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/runtime/workspace_pool.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/runtime/allocator.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/executor.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/scheduler.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/lite_kernel.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}../../nnacl/pack.c
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/populate_parameter.cc
-            )
-endif()
 
-file(GLOB_RECURSE OPS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ops/*.cc)
+file(GLOB_RECURSE OPS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ops/*.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ops/populate/*.cc)
 
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../flag/flag_parser.cc
@@ -60,9 +40,15 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/fusion/conv_bn_fusion.cc
         ../optimizer/fusion/constant_folding_fusion.cc
         ../optimizer/fusion/quant_dtype_cast_fusion.cc
+        ../optimizer/fusion/layer_norm_fusion.cc
+        ../optimizer/fusion/batchmatmul_fusion.cc
+        ../optimizer/fusion/sigmoid_mul_fusion.cc
         ../optimizer/graph/weight_format_transform_pass.cc
         ../optimizer/graph/weight_format_hardcode_pass.cc
+        ../optimizer/graph/clip_convert_activation_pass.cc
         ../optimizer/graph/unused_cast_node_remove_pass.cc
+        ../optimizer/graph/unused_transpose_node_remove_pass.cc
+        ../optimizer/graph/identity_remove_pass.cc
         )
 
 add_subdirectory(../anf_importer anf_importer)
@@ -86,16 +72,18 @@ set(LITE_SRC
         ${SRC_DIR}/tensor.cc
         ${SRC_DIR}/kernel_registry.cc
         ${SRC_DIR}/lite_kernel.cc
-        ${SRC_DIR}/populate_parameter.cc
         ${SRC_DIR}/scheduler.cc
+        ${SRC_DIR}/sub_graph_kernel.cc
         ${SRC_DIR}/lite_session.cc
         ${SRC_DIR}/executor.cc
         ${SRC_DIR}/model.cc
+        ${SRC_DIR}/model_common.cc
+        ${SRC_DIR}/errorcode.cc
         )
 if (SUPPORT_TRAIN)
-set(LITE_SRC
-        ${LITE_SRC}
- )
+    set(LITE_SRC
+            ${LITE_SRC}
+            )
 
 endif ()
 set(ARM_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src/runtime/kernel/arm)
@@ -141,29 +129,8 @@ add_executable(converter_lite
         ${LITE_SRC}
         )
 add_dependencies(converter_lite tflite_fbs_src)
+add_dependencies(converter_lite fbs_src)
 add_dependencies(converter_lite fbs_inner_src)
-
-if (WIN32)
-    add_library(converter_mid OBJECT
-            ${CCSRC_SRC}
-            ${CONVERTER_SRC}
-            ${OPS_SRC}
-            ${KERNEL_SRC}
-            ${LITE_SRC}
-            ${PROTO_SRCS}
-            )
-    add_library(converter_parser STATIC
-            $<TARGET_OBJECTS:tflite_parser_mid>
-            $<TARGET_OBJECTS:caffe_parser_mid>
-            $<TARGET_OBJECTS:onnx_parser_mid>
-            $<TARGET_OBJECTS:anf_importer_mid>
-            $<TARGET_OBJECTS:anf_exporter_mid>
-            $<TARGET_OBJECTS:graph_pass_mid>
-            $<TARGET_OBJECTS:fusion_mid>
-            $<TARGET_OBJECTS:quantizer_mid>
-            $<TARGET_OBJECTS:converter_mid>
-            )
-endif()
 
 target_link_libraries(converter_lite PRIVATE
         tflite_parser_mid
@@ -184,12 +151,3 @@ target_link_libraries(converter_lite PRIVATE
         mindspore::flatbuffers
         pthread
         )
-
-if (NOT PLATFORM_ARM64 AND NOT PLATFORM_ARM32)
-    install(TARGETS converter_lite
-            RUNTIME DESTINATION ${MAIN_DIR}-${COMPONENT_NAME}/converter COMPONENT ${COMPONENT_NAME})
-    install(FILES ${TOP_DIR}/mindspore/lite/build/tools/converter/mindspore_core/gvar/libmindspore_gvar.so
-            DESTINATION ${MAIN_DIR}-${COMPONENT_NAME}/lib COMPONENT ${COMPONENT_NAME})
-    install(FILES ${glog_LIBPATH}/libglog.so.0.4.0
-            DESTINATION ${MAIN_DIR}-${COMPONENT_NAME}/third_party/glog/lib RENAME libglog.so.0 COMPONENT ${COMPONENT_NAME})
-endif ()

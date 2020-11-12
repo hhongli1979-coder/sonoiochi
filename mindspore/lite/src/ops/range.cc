@@ -16,6 +16,10 @@
 
 #include "src/ops/range.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -48,6 +52,9 @@ int Range::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *RangeCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Range>(primitive); }
+Registry RangeRegistry(schema::PrimitiveType_Range, RangeCreator);
 #endif
 
 int Range::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
@@ -56,8 +63,6 @@ int Range::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outpu
   MS_ASSERT(input != nullptr);
   auto output = outputs_.front();
   MS_ASSERT(output != nullptr);
-
-  MS_ASSERT(range_prim != nullptr);
 
   output->set_data_type(input->data_type());
   output->SetFormat(input->GetFormat());

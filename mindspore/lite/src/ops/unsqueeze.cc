@@ -19,6 +19,10 @@
 #include "src/common/log_adapter.h"
 #include "src/tensor.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -51,6 +55,12 @@ int Unsqueeze::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffe
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *UnsqueezeCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<Unsqueeze>(primitive);
+}
+Registry UnsqueezeRegistry(schema::PrimitiveType_Unsqueeze, UnsqueezeCreator);
+
 #endif
 
 int Unsqueeze::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
@@ -94,9 +104,7 @@ int Unsqueeze::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> o
         out_shape.emplace_back(1);
         ax_itr++;
       } else {
-        if (in_shape[in_itr] > 1) {
-          out_shape.emplace_back(in_shape[in_itr]);
-        }
+        out_shape.emplace_back(in_shape[in_itr]);
         in_itr++;
       }
     }

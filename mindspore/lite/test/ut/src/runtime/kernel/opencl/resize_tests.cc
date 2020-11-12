@@ -15,13 +15,13 @@
  */
 #include <iostream>
 #include <memory>
-#include "src/common/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/common/file_utils.h"
-#include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
-#include "mindspore/lite/src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
-#include "mindspore/lite/src/runtime/kernel/opencl/kernel/resize.h"
-#include "mindspore/lite/test/ut/src/runtime/kernel/opencl/utils_tests.h"
+#include "src/common/file_utils.h"
+#include "src/common/log_adapter.h"
+#include "src/runtime/kernel/opencl/kernel/resize.h"
+#include "src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
+#include "src/runtime/opencl/opencl_runtime.h"
+#include "test/ut/src/runtime/kernel/opencl/utils_tests.h"
 
 namespace mindspore {
 class TestResizeOpenCL : public mindspore::CommonTest {
@@ -69,14 +69,12 @@ void RunTestCaseResize(const std::vector<int> &shape, void *input_data, void *ou
   }
   std::vector<lite::Tensor *> inputs{tensor_x};
   std::vector<lite::Tensor *> outputs{tensor_out};
-  auto arith_kernel_ptr =
-    std::make_unique<kernel::ResizeOpenCLKernel>(reinterpret_cast<OpParameter *>(param), inputs, outputs);
-  auto arith_kernel = arith_kernel_ptr.release();
+  auto arith_kernel = kernel::OpenCLKernelCreator<kernel::ResizeOpenCLKernel>(
+    inputs, outputs, reinterpret_cast<OpParameter *>(param), nullptr, kernel::KernelKey(), nullptr);
   if (arith_kernel == nullptr) {
     MS_LOG(ERROR) << "arith_kernel create error.";
     return;
   }
-  arith_kernel->Init();
 
   inputs[0]->MallocData(allocator);
 
@@ -98,10 +96,10 @@ void RunTestCaseResize(const std::vector<int> &shape, void *input_data, void *ou
     CompareOutput(outputs[0]->MutableData(), output_data, outputs[0]->ElementsNum(), static_cast<float>(1e-5));
   }
   for (auto t : inputs) {
-    t->SetData(nullptr);
+    t->set_data(nullptr);
   }
   for (auto t : outputs) {
-    t->SetData(nullptr);
+    t->set_data(nullptr);
   }
 
   MS_LOG(INFO) << "Test Resize passed";
@@ -119,7 +117,7 @@ TEST_F(TestResizeOpenCL, ResizeBilinearFp32) {
   std::vector<float> input_data = {0.0f, 1.0f, 2.0f, 3.0f};
   std::vector<float> output_data = {0.0f, 0.5f, 1.0f, 1.0f, 1.0f, 1.5f, 2.0f, 2.0f,
                                     2.0f, 2.5f, 3.0f, 3.0f, 2.0f, 2.5f, 3.0f, 3.0f};
-  RunTestCaseResize(shape, input_data.data(), output_data.data(), false, schema::ResizeMethod_BILINEAR, align_corners);
+  RunTestCaseResize(shape, input_data.data(), output_data.data(), false, schema::ResizeMethod_LINEAR, align_corners);
 }
 
 TEST_F(TestResizeOpenCL, ResizeBilinearFp16) {
@@ -134,7 +132,7 @@ TEST_F(TestResizeOpenCL, ResizeBilinearFp16) {
   std::vector<float16_t> input_data = {0.0f, 1.0f, 2.0f, 3.0f};
   std::vector<float16_t> output_data = {0.0f, 0.5f, 1.0f, 1.0f, 1.0f, 1.5f, 2.0f, 2.0f,
                                         2.0f, 2.5f, 3.0f, 3.0f, 2.0f, 2.5f, 3.0f, 3.0f};
-  RunTestCaseResize(shape, input_data.data(), output_data.data(), true, schema::ResizeMethod_BILINEAR, align_corners);
+  RunTestCaseResize(shape, input_data.data(), output_data.data(), true, schema::ResizeMethod_LINEAR, align_corners);
 }
 
 TEST_F(TestResizeOpenCL, ResizeBilinearAlignFp32) {
@@ -148,7 +146,7 @@ TEST_F(TestResizeOpenCL, ResizeBilinearAlignFp32) {
   std::vector<int> shape = {n, h, w, oh, ow, c};
   std::vector<float> input_data = {0.0f, 1.0f, 2.0f, 3.0f};
   std::vector<float> output_data = {0.0f, 0.5f, 1.0f, 1.0f, 1.5f, 2.0f, 2.0f, 2.5f, 3.0f};
-  RunTestCaseResize(shape, input_data.data(), output_data.data(), false, schema::ResizeMethod_BILINEAR, align_corners);
+  RunTestCaseResize(shape, input_data.data(), output_data.data(), false, schema::ResizeMethod_LINEAR, align_corners);
 }
 
 TEST_F(TestResizeOpenCL, ResizeNearestNeighborFp32) {
@@ -163,8 +161,7 @@ TEST_F(TestResizeOpenCL, ResizeNearestNeighborFp32) {
   std::vector<float> input_data = {0.0f, 1.0f, 2.0f, 3.0f};
   std::vector<float> output_data = {0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f,
                                     2.0f, 2.0f, 3.0f, 3.0f, 2.0f, 2.0f, 3.0f, 3.0f};
-  RunTestCaseResize(shape, input_data.data(), output_data.data(), false, schema::ResizeMethod_NEAREST_NEIGHBOR,
-                    align_corners);
+  RunTestCaseResize(shape, input_data.data(), output_data.data(), false, schema::ResizeMethod_NEAREST, align_corners);
 }
 
 TEST_F(TestResizeOpenCL, ResizeNearestNeighborFp16) {
@@ -179,7 +176,6 @@ TEST_F(TestResizeOpenCL, ResizeNearestNeighborFp16) {
   std::vector<float16_t> input_data = {0.0f, 1.0f, 2.0f, 3.0f};
   std::vector<float16_t> output_data = {0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f,
                                         2.0f, 2.0f, 3.0f, 3.0f, 2.0f, 2.0f, 3.0f, 3.0f};
-  RunTestCaseResize(shape, input_data.data(), output_data.data(), true, schema::ResizeMethod_NEAREST_NEIGHBOR,
-                    align_corners);
+  RunTestCaseResize(shape, input_data.data(), output_data.data(), true, schema::ResizeMethod_NEAREST, align_corners);
 }
 }  // namespace mindspore

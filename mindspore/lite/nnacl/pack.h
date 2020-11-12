@@ -32,11 +32,9 @@ void Im2ColPackUnitFp32(const float *input_data, ConvParameter *conv_param, floa
 
 void PackHWCToWHC(const float *src, float *dst, int height, int width, int channel);
 
-void Im2ColPackUnitInt8(const int8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
-                        int32_t *input_sum, ConvParameter *conv_param);
-
-void Im2ColPackUnitInt8Opt(const int8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
-                           int32_t *input_sum, ConvParameter *conv_param);
+void Im2ColPackUnitInt8Opt(const int8_t *input_data, int8_t *packed_input, int8_t *matmul_input, int real_cal_num,
+                           int block_index, int32_t *filter_zp, int32_t *input_sum, ConvParameter *conv_param,
+                           bool per_channel, bool is_optimize);
 
 void PackInputSum16x4PerLayer(const int8_t *src, int32_t *dst, int32_t filter_zp, size_t row4, size_t col16);
 
@@ -51,8 +49,6 @@ void PackInputToC8Int8(const int8_t *input_data, int16_t *packed_input, ConvPara
 void PackWeightKHWToHWKFp32(const void *src, void *dst, int plane, int channel);
 
 void PackWeightInt8(int8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum);
-
-void PackWeightInt8Opt(int8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum);
 
 void PackWeightToC8Int8(const int8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param);
 
@@ -83,6 +79,8 @@ void PackNHWC4ToNHWCInt8(const void *src, void *dst, int batch, int plane, int c
 void PackNHWCToNHWC8Int8(const void *src, void *dst, int batch, int plane, int channel);
 
 void PackNHWC8ToNHWCInt8(const void *src, void *dst, int batch, int plane, int channel);
+
+void PackNCHWToNC8HW8Int8(const void *src, void *dst, int batch, int plane, int channel);
 
 void PackNC4HW4ToNHWCInt8(const void *src, void *dst, int batch, int plane, int channel);
 

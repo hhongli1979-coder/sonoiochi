@@ -17,6 +17,10 @@
 #include "src/ops/reduce.h"
 #include <memory>
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -82,6 +86,9 @@ int Reduce::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
             MS_ASSERT(elem != nullptr);
             attr->axes.emplace_back(elem->value());
           }
+        } else {
+          int axes_item = GetValue<int>(value);
+          attr->axes.push_back(axes_item);
         }
       }
     }
@@ -124,6 +131,9 @@ int Reduce::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers:
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *ReduceCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Reduce>(primitive); }
+Registry ReduceRegistry(schema::PrimitiveType_Reduce, ReduceCreator);
 #endif
 
 namespace {

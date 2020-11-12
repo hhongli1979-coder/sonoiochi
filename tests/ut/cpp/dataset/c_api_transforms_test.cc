@@ -18,7 +18,7 @@
 #include "minddata/dataset/include/transforms.h"
 #include "minddata/dataset/include/vision.h"
 
-using namespace mindspore::dataset::api;
+using namespace mindspore::dataset;
 using mindspore::dataset::BorderType;
 using mindspore::dataset::Tensor;
 
@@ -143,6 +143,18 @@ TEST_F(MindDataTestPipeline, TestOneHotSuccess2) {
 
   // Manually terminate the pipeline
   iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestOneHotFail) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestOneHotFail with invalid params.";
+
+  // incorrect num_class
+  std::shared_ptr<TensorOperation> one_hot_op1 = transforms::OneHot(0);
+  EXPECT_EQ(one_hot_op1, nullptr);
+
+  // incorrect num_class
+  std::shared_ptr<TensorOperation> one_hot_op2 = transforms::OneHot(-5);
+  EXPECT_EQ(one_hot_op2, nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestTypeCastSuccess) {

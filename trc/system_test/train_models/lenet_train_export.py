@@ -8,7 +8,7 @@ from mindspore.common.initializer import TruncatedNormal
 from mindspore.ops import operations as P
 
 sys.path.append('../utils')
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut
+from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile
 
 model_zoo_path=os.environ['CLOUD_MODEL_ZOO']
 sys.path.append(model_zoo_path + 'official/cv/lenet/src/')
@@ -98,20 +98,21 @@ class LeNet5WithBN(nn.Cell):
 #M.context.set_context(mode=M.context.GRAPH_MODE,device_target="CPU", save_graphs=False)
 M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
 
-#n = LeNet5()
-n = LeNet5WithBN()
+n = LeNet5()
+# n = LeNet5WithBN()
 
-x=M.Tensor(np.ones((2,1,32,32)), M.float32)
+x=M.Tensor(np.random.randn(2,1,32,32), M.float32)
 label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
 #net = TrainStepWrap(NetWithLossClass(n), optimizer="Momentum")
 #net = TrainStepWrap(NetWithLossClass(n), optimizer="Adam")
 net = TrainStepWrap(NetWithLossClass(n), optimizer="SGD")
 
 
-export(net, x, label, file_name="lenet_tod.pb", file_format='MINDIR')
+export(net, x, label, file_name="lenet_train.mindir", file_format='MINDIR')
 print("finish export")
 
 saveInOut("../train_io/lenet", x, label, n, net)
+createCalibOutputFile("../train_io/lenet", x, n, "23", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
 print("finish generate test IO")
 
-print(n.bn1)
+# print(n.bn1)

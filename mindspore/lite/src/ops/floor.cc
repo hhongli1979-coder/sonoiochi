@@ -16,6 +16,10 @@
 
 #include "src/ops/floor.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifndef PRIMITIVE_WRITEABLE
@@ -28,7 +32,9 @@ int Floor::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::
   fbb->Finish(prim_offset);
   return RET_OK;
 }
-
+PrimitiveC *FloorCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Floor>(primitive); }
+Registry FloorRegistry(schema::PrimitiveType_Floor, FloorCreator);
 #endif
+
 }  // namespace lite
 }  // namespace mindspore

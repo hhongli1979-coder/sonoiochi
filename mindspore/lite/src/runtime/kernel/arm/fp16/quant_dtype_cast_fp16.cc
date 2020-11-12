@@ -15,7 +15,7 @@
  */
 #include "src/runtime/kernel/arm/fp16/quant_dtype_cast_fp16.h"
 #include <vector>
-#include "nnacl/int8/quant_dtype_cast.h"
+#include "nnacl/int8/quant_dtype_cast_int8.h"
 #include "nnacl/fp16/quant_dtype_cast_fp16.h"
 #include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
@@ -113,12 +113,6 @@ int QuantDTypeCastRun(void *cdata, int task_id) {
 }
 
 int QuantDTypeCastFp16CPUKernel::Run() {
-  auto prepare_ret = Prepare();
-  if (prepare_ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
-    return prepare_ret;
-  }
-
   if (in_tensors_[0]->data_type() == TypeId::kNumberTypeInt8 &&
       out_tensors_[0]->data_type() == TypeId::kNumberTypeFloat16) {
     int8_ptr_ = reinterpret_cast<int8_t *>(in_tensors_[0]->data_c());

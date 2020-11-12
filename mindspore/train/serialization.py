@@ -29,10 +29,9 @@ from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
 from mindspore.common.api import _executor
 from mindspore.common import dtype as mstype
-from mindspore._checkparam import check_input_data
-from mindspore.train.quant import quant
+from mindspore._checkparam import check_input_data, Validator
+from mindspore.compression.export import quant_export
 import mindspore.context as context
-from .._checkparam import Validator
 
 __all__ = ["save_checkpoint", "load_checkpoint", "load_param_into_net", "export", "parse_print",
            "build_searched_strategy", "merge_sliced_parameter"]
@@ -48,17 +47,6 @@ tensor_to_np_type = {"Int8": np.int8, "Uint8": np.uint8, "Int16": np.int16, "Uin
 
 _ckpt_mutex = Lock()
 SLICE_SIZE = 512 * 1024 * 1024
-
-
-def _set_pb_env():
-    """Set env variable `PROTOCOL_BUFFERS` to prevent memory overflow."""
-    if os.getenv("PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION") == "cpp":
-        logger.warning("Current env variable `PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=cpp`,\
-            When the parameter is too large, it may cause memory limit error.\
-            This can be solved by set env `PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python`.")
-    else:
-        os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
-        logger.debug("Set the `PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python`.")
 
 
 def _special_process_par(par, new_par):
@@ -174,10 +162,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
 
     if not isinstance(save_obj, nn.Cell) and not isinstance(save_obj, list):
         raise TypeError("The parameter save_obj should be nn.Cell or list, but got {}".format(type(save_obj)))
-    if not isinstance(integrated_save, bool):
-        raise TypeError("The parameter integrated_save should be bool, but got {}".format(type(integrated_save)))
-    if not isinstance(async_save, bool):
-        raise TypeError("The parameter async_save should be bool, but got {}".format(type(async_save)))
+    integrated_save = Validator.check_bool(integrated_save)
+    async_save = Validator.check_bool(async_save)
 
     logger.info("Execute save checkpoint process.")
 
@@ -228,19 +214,36 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
     logger.info("Save checkpoint process finish.")
 
 
-def load_checkpoint(ckpt_file_name, net=None):
+def _check_param_prefix(filter_prefix, param_name):
+    """Checks whether the prefix of parameter name matches the given filter_prefix."""
+    for prefix in filter_prefix:
+        if param_name.find(prefix) == 0 \
+                and (param_name == prefix or param_name[len(prefix)] == "." or (prefix and prefix[-1] == ".")):
+            return True
+    return False
+
+
+def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None):
     """
     Loads checkpoint info from a specified file.
 
     Args:
         ckpt_file_name (str): Checkpoint file name.
         net (Cell): Cell network. Default: None
+        strict_load (bool): Whether to strict load the parameter into net. If False, it will load parameter
+                           in the param_dict into net with the same suffix. Default: False
+        filter_prefix (Union[str, list[str], tuple[str]]): Parameters starting with the filter_prefix
+            will not be loaded. Default: None.
 
     Returns:
         Dict, key is parameter name, value is a Parameter.
 
     Raises:
         ValueError: Checkpoint file is incorrect.
+
+    Examples:
+        >>> ckpt_file_name = "./checkpoint/LeNet5-2_1875.ckpt"
+        >>> param_dict = load_checkpoint(ckpt_file_name, filter_prefix="conv1")
     """
     if not isinstance(ckpt_file_name, str):
         raise ValueError("The ckpt_file_name must be string.")
@@ -253,6 +256,19 @@ def load_checkpoint(ckpt_file_name, net=None):
 
     if os.path.getsize(ckpt_file_name) == 0:
         raise ValueError("The checkpoint file may be empty, please make sure enter the correct file name.")
+
+    if filter_prefix is not None:
+        if not isinstance(filter_prefix, (str, list, tuple)):
+            raise TypeError(f"The type of filter_prefix must be str, list[str] or tuple[str] "
+                            f"when filter_prefix is not None, but got {str(type(filter_prefix))}.")
+        if isinstance(filter_prefix, str):
+            filter_prefix = (filter_prefix,)
+        if not filter_prefix:
+            raise ValueError("The filter_prefix can't be empty when filter_prefix is list or tuple.")
+        for index, prefix in enumerate(filter_prefix):
+            if not isinstance(prefix, str):
+                raise TypeError(f"The type of filter_prefix must be str, list[str] or tuple[str], "
+                                f"but got {str(type(prefix))} at index {index}.")
 
     logger.info("Execute load checkpoint process.")
     checkpoint_list = Checkpoint()
@@ -267,9 +283,10 @@ def load_checkpoint(ckpt_file_name, net=None):
 
     parameter_dict = {}
     try:
-        element_id = 0
         param_data_list = []
-        for element in checkpoint_list.value:
+        for element_id, element in enumerate(checkpoint_list.value):
+            if filter_prefix is not None and _check_param_prefix(filter_prefix, element.tag):
+                continue
             data = element.tensor.tensor_content
             data_type = element.tensor.tensor_type
             np_type = tensor_to_np_type[data_type]
@@ -297,30 +314,38 @@ def load_checkpoint(ckpt_file_name, net=None):
                     param_value = param_data.reshape(param_dim)
                     parameter_dict[element.tag] = Parameter(Tensor(param_value, ms_type), name=element.tag)
 
-            element_id += 1
-
         logger.info("Load checkpoint process finish.")
 
     except BaseException as e:
         logger.error("Failed to load the checkpoint file `%s`.", ckpt_file_name)
         raise RuntimeError(e.__str__())
 
+    if not parameter_dict:
+        raise ValueError(f"The loaded parameter dict is empty after filtering, please check filter_prefix.")
+
     if net is not None:
-        load_param_into_net(net, parameter_dict)
+        load_param_into_net(net, parameter_dict, strict_load)
 
     return parameter_dict
 
 
-def load_param_into_net(net, parameter_dict):
+def load_param_into_net(net, parameter_dict, strict_load=False):
     """
     Loads parameters into network.
 
     Args:
         net (Cell): Cell network.
         parameter_dict (dict): Parameter dictionary.
+        strict_load (bool): Whether to strict load the parameter into net. If False, it will load parameter
+                           in the param_dict into net with the same suffix. Default: False
 
     Raises:
         TypeError: Argument is not a Cell, or parameter_dict is not a Parameter dictionary.
+
+    Examples:
+        >>> net = LeNet5()
+        >>> param_dict = load_checkpoint("LeNet5-2_1875.ckpt")
+        >>> load_param_into_net(net, param_dict)
     """
     if not isinstance(net, nn.Cell):
         logger.error("Failed to combine the net and the parameters.")
@@ -332,6 +357,7 @@ def load_param_into_net(net, parameter_dict):
         msg = ("Argument parameter_dict should be a dict, but got {}.".format(type(parameter_dict)))
         raise TypeError(msg)
 
+    strict_load = Validator.check_bool(strict_load)
     logger.info("Execute load parameter into net process.")
     net.init_parameters_data()
     param_not_load = []
@@ -346,14 +372,15 @@ def load_param_into_net(net, parameter_dict):
         else:
             param_not_load.append(param.name)
 
-    if param_not_load:
+    if param_not_load and not strict_load:
         _load_dismatch_prefix_params(net, parameter_dict, param_not_load)
 
     logger.debug("Params not matched(in net but not in parameter_dict):")
     for param_name in param_not_load:
         logger.debug("%s", param_name)
 
-    logger.info("Load parameter into net finish, {} parameters has not been loaded.".format(len(param_not_load)))
+    logger.info("Load parameter into net finish.")
+    logger.warning("{} parameters in the net are not loaded.".format(len(param_not_load)))
     return param_not_load
 
 
@@ -429,13 +456,18 @@ def _get_merged_param_data(net, param_name, param_data):
     # while any dim is not equal to -1, means param is split and needs to be merged
     # pipeline parallel need to be supported here later
     for dim in tensor_map:
-        if dim != -1 or opt_shard_group:
-            allgather_net = get_allgather_cell(opt_shard_group)
+        if dim != -1:
+            if opt_shard_group:
+                allgather_net = get_allgather_cell(opt_shard_group, True)
+            else:
+                allgather_net = get_allgather_cell(opt_shard_group, False)
             param_data = allgather_net(param_data)
             if field_size:
                 return _reshape_param_data_with_weight(param_data, dev_mat, field_size)
             return _reshape_param_data(param_data, dev_mat, tensor_map)
-
+    if opt_shard_group:
+        allgather_net = get_allgather_cell(opt_shard_group, False)
+        param_data = allgather_net(param_data)
     return param_data
 
 
@@ -473,6 +505,7 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
         inputs (Tensor): Inputs of the `net`.
         file_name (str): File name of the model to be exported.
         file_format (str): MindSpore currently supports 'AIR', 'ONNX' and 'MINDIR' format for exported model.
+
             - AIR: Ascend Intermidiate Representation. An intermidiate representation format of Ascend model.
               Recommended suffix for output file is '.air'.
             - ONNX: Open Neural Network eXchange. An open format built to represent machine learning models.
@@ -480,7 +513,9 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
             - MINDIR: MindSpore Native Intermidiate Representation for Anf. An intermidiate representation format
               for MindSpore models.
               Recommended suffix for output file is '.mindir'.
+
         kwargs (dict): Configuration options dictionary.
+
             - quant_mode: The mode of quant.
             - mean: Input data mean. Default: 127.5.
             - std_dev: Input data variance. Default: 127.5.
@@ -488,7 +523,7 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     logger.info("exporting model file:%s format:%s.", file_name, file_format)
     check_input_data(*inputs, data_class=Tensor)
 
-    net = _quant_export(net, *inputs, file_format='AIR', **kwargs)
+    net = _quant_export(net, *inputs, file_format=file_format, **kwargs)
     _export(net, file_name, file_format, *inputs)
 
 
@@ -535,7 +570,7 @@ def _export(net, file_name, file_format, *inputs):
         net.set_train(mode=True)
 
 
-def _quant_export(network, *inputs, file_format='AIR', **kwargs):
+def _quant_export(network, *inputs, file_format, **kwargs):
     """
     Exports MindSpore quantization predict model to deploy with AIR and MINDIR.
     """
@@ -546,15 +581,15 @@ def _quant_export(network, *inputs, file_format='AIR', **kwargs):
     supported_formats = ['AIR', 'MINDIR']
     quant_mode_formats = ['AUTO', 'MANUAL']
 
-    mean = kwargs['mean'] if kwargs.get('mean', None) else 127.5
-    std_dev = kwargs['std_dev'] if kwargs.get('std_dev', None) else 127.5
+    mean = 127.5 if kwargs.get('mean', None) is None else kwargs['mean']
+    std_dev = 127.5 if kwargs.get('std_dev', None) is None else kwargs['std_dev']
 
     quant_mode = kwargs['quant_mode']
     if quant_mode not in quant_mode_formats:
         raise KeyError(f'Quant_mode input is wrong, Please choose the right mode of the quant_mode.')
 
-    mean = Validator.check_type("mean", mean, (int, float))
-    std_dev = Validator.check_type("std_dev", std_dev, (int, float))
+    mean = Validator.check_value_type("mean", mean, (int, float))
+    std_dev = Validator.check_value_type("std_dev", std_dev, (int, float))
 
     if context.get_context('device_target') not in supported_device:
         raise KeyError("Unsupported {} device target.".format(context.get_context('device_target')))
@@ -565,14 +600,14 @@ def _quant_export(network, *inputs, file_format='AIR', **kwargs):
     network.set_train(False)
     if file_format == "MINDIR":
         if quant_mode == 'MANUAL':
-            exporter = quant.ExportManualQuantNetwork(network, mean, std_dev, *inputs, is_mindir=True)
+            exporter = quant_export.ExportManualQuantNetwork(network, mean, std_dev, *inputs, is_mindir=True)
         else:
-            exporter = quant.ExportToQuantInferNetwork(network, mean, std_dev, *inputs, is_mindir=True)
+            exporter = quant_export.ExportToQuantInferNetwork(network, mean, std_dev, *inputs, is_mindir=True)
     else:
         if quant_mode == 'MANUAL':
-            exporter = quant.ExportManualQuantNetwork(network, mean, std_dev, *inputs)
+            exporter = quant_export.ExportManualQuantNetwork(network, mean, std_dev, *inputs)
         else:
-            exporter = quant.ExportToQuantInferNetwork(network, mean, std_dev, *inputs)
+            exporter = quant_export.ExportToQuantInferNetwork(network, mean, std_dev, *inputs)
     deploy_net = exporter.run()
     return deploy_net
 
@@ -857,6 +892,3 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
         merged_parameter = Parameter(merged_tensor, parameter_name, requires_grad, layerwise_parallel)
 
     return merged_parameter
-
-
-_set_pb_env()

@@ -16,6 +16,10 @@
 
 #include "src/ops/one_hot.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -71,6 +75,9 @@ int OneHot::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers:
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *OneHotCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<OneHot>(primitive); }
+Registry OneHotRegistry(schema::PrimitiveType_OneHot, OneHotCreator);
 #endif
 
 namespace {

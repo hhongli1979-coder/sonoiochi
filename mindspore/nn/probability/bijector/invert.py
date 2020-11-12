@@ -53,10 +53,12 @@ class Invert(Bijector):
         name = (name + bijector.name) if name == 'Invert' else name
         super(Invert, self).__init__(is_constant_jacobian=bijector.is_constant_jacobian,
                                      is_injective=bijector.is_injective,
-                                     dtype=bijector.dtype,
                                      name=name,
+                                     dtype=bijector.dtype,
                                      param=param)
         self._bijector = bijector
+        self._batch_shape = self.bijector.batch_shape
+        self._is_scalar_batch = self.bijector.is_scalar_batch
 
     @property
     def bijector(self):

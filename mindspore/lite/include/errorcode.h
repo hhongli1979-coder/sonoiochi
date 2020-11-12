@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_LITE_INCLUDE_ERRORCODE_H_
 #define MINDSPORE_LITE_INCLUDE_ERRORCODE_H_
 
+#include <string>
+
 namespace mindspore {
 namespace lite {
 /// \brief STATUS defined for holding error code in MindSpore Lite.
@@ -57,6 +59,13 @@ constexpr int RET_INFER_INVALID = -501; /**< Invalid infer shape before runtime.
 
 /* User input param error code, range: [-600, 700)*/
 constexpr int RET_INPUT_PARAM_INVALID = -600; /**< Invalid input param by user. */
+
+/// \brief Print description of errorcode.
+///
+/// \param[in] error_code define return status of procedure.
+///
+/// \return String of errorcode info.
+std::string GetErrorInfo(STATUS error_code);
 }  // namespace lite
 }  // namespace mindspore
 

@@ -16,6 +16,10 @@
 
 #include "src/ops/mean.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -53,6 +57,8 @@ int Mean::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::F
   return RET_OK;
 }
 
+PrimitiveC *MeanCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Mean>(primitive); }
+Registry MeanRegistry(schema::PrimitiveType_Mean, MeanCreator);
 #endif
 
 namespace {

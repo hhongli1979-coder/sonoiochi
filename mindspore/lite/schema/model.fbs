@@ -32,8 +32,9 @@ table QuantParam {
     narrowRange: bool = true;
     numBits: int = 8;
     inited: bool = false;
-    var_corr: double = 1;
-    mean_corr: double = 0;
+    varCorr: float = 1;
+    meanCorr: float = 0;
+    dstDtype: int = 32;
 }
 
 table Tensor {
@@ -47,6 +48,7 @@ table Tensor {
     offset: int;
     data: [ubyte];
     quantParams: [QuantParam];
+    quantClusters: [float];
 }
 
 union PrimitiveType {
@@ -222,6 +224,19 @@ union PrimitiveType {
     DropoutGrad,
     MaximumGrad,
     MinimumGrad,
+    Loop,
+    NonMaxSuppression,
+    InstanceNorm,
+    Identity,
+    LayerNorm,
+    While,
+    ControlDepend,
+    UnsortedSegmentSum,
+    AssignAdd,
+    OnesLike,
+    BinaryCrossEntropyGrad,
+    BinaryCrossEntropy,
+    LpNormalization,
 }
 
 enum QuantType: int {
@@ -244,6 +259,14 @@ table CNode {
     quantType: QuantType = QUANT_NONE;
 }
 
+table SubGraph {
+    name:string;
+    inputIndices: [uint];
+    outputIndices: [uint];
+    nodeIndices: [uint];
+    tensorIndices: [uint];
+}
+
 table MetaGraph {
     name: string;
     version: string;
@@ -253,6 +276,7 @@ table MetaGraph {
     mempoolSize: uint;
     nodes: [CNode];
     allTensors: [Tensor]; // weight + input + output
+    subGraph : [SubGraph];
 }
 
 root_type MetaGraph;

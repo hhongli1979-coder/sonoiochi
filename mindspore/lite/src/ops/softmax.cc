@@ -15,6 +15,9 @@
  */
 
 #include "src/ops/softmax.h"
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
 
 namespace mindspore {
 namespace lite {
@@ -69,6 +72,9 @@ int SoftMax::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *SoftMaxCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<SoftMax>(primitive); }
+Registry SoftMaxRegistry(schema::PrimitiveType_SoftMax, SoftMaxCreator);
 #endif
 
 int SoftMax::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

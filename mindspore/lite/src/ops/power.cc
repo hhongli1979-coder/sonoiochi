@@ -16,6 +16,10 @@
 
 #include "src/ops/power.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -26,6 +30,53 @@ float Power::GetShift() const { return this->primitive_->value.AsPower()->shift;
 void Power::SetPower(float power) { this->primitive_->value.AsPower()->power = power; }
 void Power::SetScale(float scale) { this->primitive_->value.AsPower()->scale = scale; }
 void Power::SetShift(float shift) { this->primitive_->value.AsPower()->shift = shift; }
+
+int Power::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
+  if (this->primitive_ == nullptr) {
+    this->primitive_ = new (std::nothrow) schema::PrimitiveT;
+    if (this->primitive_ == nullptr) {
+      MS_LOG(ERROR) << "new primitiveT failed";
+      return RET_ERROR;
+    }
+    this->primitive_->value.type = schema::PrimitiveType_Power;
+  }
+  if (this->primitive_->value.type != schema::PrimitiveType_Power) {
+    MS_LOG(ERROR) << "Primitive type is error :" << this->primitive_->value.type;
+    delete this->primitive_;
+    this->primitive_ = nullptr;
+    return RET_ERROR;
+  }
+  if (this->primitive_->value.value == nullptr) {
+    auto attr = new (std::nothrow) schema::PowerT();
+    if (attr == nullptr) {
+      MS_LOG(ERROR) << "new primitiveT value failed";
+      delete this->primitive_;
+      this->primitive_ = nullptr;
+      return RET_ERROR;
+    }
+
+    if (prim.GetAttr("scale") == nullptr) {
+      MS_LOG(WARNING) << "get scale failed";
+      attr->scale = 1.0f;
+    } else {
+      attr->scale = GetValue<float>(prim.GetAttr("scale"));
+    }
+    if (prim.GetAttr("power") == nullptr) {
+      MS_LOG(WARNING) << "get power failed";
+      attr->power = 1.0f;
+    } else {
+      attr->power = GetValue<float>(prim.GetAttr("power"));
+    }
+    if (prim.GetAttr("shift") == nullptr) {
+      MS_LOG(WARNING) << "get shift failed";
+      attr->shift = 0;
+    } else {
+      attr->shift = GetValue<float>(prim.GetAttr("shift"));
+    }
+    this->primitive_->value.value = attr;
+  }
+  return RET_OK;
+}
 
 #else
 
@@ -45,6 +96,9 @@ int Power::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *PowerCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Power>(primitive); }
+Registry PowerRegistry(schema::PrimitiveType_Power, PowerCreator);
 #endif
 
 int Power::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {

@@ -59,7 +59,7 @@ class CropAndResize(PrimitiveWithInfer):
         >>>         super(CropAndResizeNet, self).__init__()
         >>>         self.crop_and_resize = P.CropAndResize()
         >>>         self.crop_size = crop_size
-        >>>     @ms_function
+        >>>
         >>>     def construct(self, x, boxes, box_index):
         >>>         return self.crop_and_resize(x, boxes, box_index, self.crop_size)
         >>>
@@ -74,7 +74,8 @@ class CropAndResize(PrimitiveWithInfer):
         >>> crop_size = (24, 24)
         >>> crop_and_resize = CropAndResizeNet(crop_size=crop_size)
         >>> output = crop_and_resize(Tensor(image), Tensor(boxes), Tensor(box_index))
-        >>> print(output.asnumpy())
+        >>> output.shape
+        (5, 24, 24, 3)
     """
 
     @prim_attr_register
@@ -103,11 +104,11 @@ class CropAndResize(PrimitiveWithInfer):
         box_index_dtype = box_index['dtype']
         crop_size_dtype = crop_size['dtype']
         # check dytpe
-        validator.check_tensor_type_same({"x": x_dtype},
-                                         [mstype.int8, mstype.int16, mstype.int32, mstype.int64, mstype.float16,
-                                          mstype.float32, mstype.float64, mstype.uint8, mstype.uint16], self.name)
-        validator.check_tensor_type_same({"boxes": boxes_dtype}, [mstype.float32], self.name)
-        validator.check_tensor_type_same({"box_index": box_index_dtype}, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid("x", x_dtype,
+                                           [mstype.int8, mstype.int16, mstype.int32, mstype.int64, mstype.float16,
+                                            mstype.float32, mstype.float64, mstype.uint8, mstype.uint16], self.name)
+        validator.check_tensor_dtype_valid("boxes", boxes_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid("box_index", box_index_dtype, [mstype.int32], self.name)
         validator.check_value_type("crop_size", crop_size_value, [tuple], self.name)
         # check input shape rank
         validator.check("x rank", len(x_shape), "expected", 4, Rel.EQ, self.name)
@@ -120,8 +121,10 @@ class CropAndResize(PrimitiveWithInfer):
         validator.check("crop_height", crop_size_value[0], "minimum", 0, Rel.GT, self.name)
         validator.check("crop_width", crop_size_value[1], "minimum", 0, Rel.GT, self.name)
         # check crop_size element type
-        validator.check("crop_height dtype", crop_size_dtype[0], "expected", mstype.int32, Rel.EQ, self.name)
-        validator.check("crop_width dtype", crop_size_dtype[1], "expected", mstype.int32, Rel.EQ, self.name)
+        validator.check("crop_height dtype", crop_size_dtype[0], "expected", [mstype.int32, mstype.int64], Rel.IN,
+                        self.name)
+        validator.check("crop_width dtype", crop_size_dtype[1], "expected", [mstype.int32, mstype.int64], Rel.IN,
+                        self.name)
 
         num_boxes = boxes_shape[0]
         crop_height = crop_size_value[0]

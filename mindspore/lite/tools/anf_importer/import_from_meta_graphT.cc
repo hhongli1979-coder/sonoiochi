@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
+#include "tools/anf_importer/import_from_meta_graphT.h"
 #include <vector>
 #include <algorithm>
 #include "schema/inner/model_generated.h"
 #include "frontend/operator/ops.h"
 #include "src/param_value_lite.h"
-#include "tools/anf_importer/import_from_meta_graphT.h"
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
 #include "tools/common/tensor_util.h"
@@ -41,7 +41,10 @@ int AnfImporterFromMetaGraphT::ConverterConstTensor() {
     std::copy(tensor->dims.begin(), tensor->dims.end(), shape.begin());
     auto type_id = static_cast<TypeId>(tensor->dataType);
     auto type_ptr = TypeIdToType(type_id);
-    auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape);
+    std::vector<int64_t> shape_vector;
+    (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_vector),
+                         [](const int32_t &value) { return static_cast<int64_t>(value); });
+    auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector);
     parameter->set_abstract(abstract_tensor);
     parameter->set_name("const_" + std::to_string(i) + "_parameter");
 
@@ -71,32 +74,36 @@ ValueNodePtr AnfImporterFromMetaGraphT::ConvertPrimitive(const std::unique_ptr<s
   MS_ASSERT(nullptr != meta_graph_);
   MS_ASSERT(nullptr != cNode);
   auto primitiveCValue = PrimitiveC::Create(cNode->primitive.release());
+  if (primitiveCValue == nullptr) {
+    MS_LOG(ERROR) << "fail to convert primitive";
+    return nullptr;
+  }
   cNode->primitive = nullptr;
   // add quant parameter
-  if (cNode->quantType != schema::QuantType_PostTraining && cNode->quantType != schema::QuantType_WeightQuant) {
-    primitiveCValue->SetQuantType(cNode->quantType);
-    for (int index : cNode->inputIndex) {
-      if (!meta_graph_->allTensors[index]->quantParams.empty()) {
-        std::vector<schema::QuantParamT> quant_params(meta_graph_->allTensors[index]->quantParams.size());
-        std::transform(
-          meta_graph_->allTensors[index]->quantParams.begin(), meta_graph_->allTensors[index]->quantParams.end(),
-          quant_params.begin(),
-          [](std::unique_ptr<schema::QuantParamT> &quant_param) -> schema::QuantParamT { return *quant_param; });
-        primitiveCValue->AddInputQuantParam(quant_params);
-      } else {
-        std::vector<schema::QuantParamT> empty_quant_params;
-        primitiveCValue->AddInputQuantParam(empty_quant_params);
-      }
+  for (auto index : cNode->inputIndex) {
+    if (!meta_graph_->allTensors[index]->quantParams.empty()) {
+      std::vector<schema::QuantParamT> quant_params(meta_graph_->allTensors[index]->quantParams.size());
+      std::transform(
+        meta_graph_->allTensors[index]->quantParams.begin(), meta_graph_->allTensors[index]->quantParams.end(),
+        quant_params.begin(),
+        [](std::unique_ptr<schema::QuantParamT> &quant_param) -> schema::QuantParamT { return *quant_param; });
+      primitiveCValue->AddInputQuantParam(quant_params);
+    } else {
+      std::vector<schema::QuantParamT> notinited_quant_params(1);
+      primitiveCValue->AddInputQuantParam(notinited_quant_params);
     }
-    for (int index : cNode->outputIndex) {
-      if (!meta_graph_->allTensors[index]->quantParams.empty()) {
-        std::vector<schema::QuantParamT> quant_params(meta_graph_->allTensors[index]->quantParams.size());
-        std::transform(
-          meta_graph_->allTensors[index]->quantParams.begin(), meta_graph_->allTensors[index]->quantParams.end(),
-          quant_params.begin(),
-          [](std::unique_ptr<schema::QuantParamT> &quant_param) -> schema::QuantParamT { return *quant_param; });
-        primitiveCValue->AddOutputQuantParam(quant_params);
-      }
+  }
+  for (auto index : cNode->outputIndex) {
+    if (!meta_graph_->allTensors[index]->quantParams.empty()) {
+      std::vector<schema::QuantParamT> quant_params(meta_graph_->allTensors[index]->quantParams.size());
+      std::transform(
+        meta_graph_->allTensors[index]->quantParams.begin(), meta_graph_->allTensors[index]->quantParams.end(),
+        quant_params.begin(),
+        [](std::unique_ptr<schema::QuantParamT> &quant_param) -> schema::QuantParamT { return *quant_param; });
+      primitiveCValue->AddOutputQuantParam(quant_params);
+    } else {
+      std::vector<schema::QuantParamT> notinited_quant_params(1);
+      primitiveCValue->AddOutputQuantParam(notinited_quant_params);
     }
   }
   auto value_node = NewValueNode(std::shared_ptr<PrimitiveC>(primitiveCValue));
@@ -110,7 +117,10 @@ abstract::AbstractTensorPtr AnfImporterFromMetaGraphT::ConvertTensorToAbstractTe
   std::copy(tensor->dims.begin(), tensor->dims.end(), shape.begin());
   auto type_id = static_cast<TypeId>(tensor->dataType);
   auto type_ptr = TypeIdToType(type_id);
-  return std::make_shared<abstract::AbstractTensor>(type_ptr, shape);
+  std::vector<int64_t> shape_vector;
+  (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_vector),
+                       [](const int32_t &value) { return static_cast<int64_t>(value); });
+  return std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector);
 }
 
 int AnfImporterFromMetaGraphT::ConvertAbstract(const std::unique_ptr<schema::CNodeT> &src_cnode,
@@ -156,13 +166,17 @@ int AnfImporterFromMetaGraphT::ConverterCNode() {
   MS_ASSERT(nullptr != func_graph_);
   for (const auto &cNode : meta_graph_->nodes) {
     MS_ASSERT(nullptr != cNode);
-
-    std::vector<AnfNodePtr> op_inputs = {ConvertPrimitive(cNode)};
+    auto anf_primitive = ConvertPrimitive(cNode);
+    if (anf_primitive == nullptr) {
+      MS_LOG(ERROR) << "cannot obtain anf primitive";
+      return RET_NULL_PTR;
+    }
+    std::vector<AnfNodePtr> op_inputs = {anf_primitive};
     for (unsigned int j : cNode->inputIndex) {
       auto node = GetNode(j);
       if (nullptr == node) {
         MS_LOG(ERROR) << "Can't find input node.";
-        return RET_NOT_FIND_OP;
+        return RET_ERROR;
       }
       op_inputs.push_back(node);
     }
@@ -195,7 +209,7 @@ int AnfImporterFromMetaGraphT::AddReturnCNode() {
       auto cNode = GetNode(tensor_id);
       if (nullptr == cNode) {
         MS_LOG(ERROR) << "Can't find input node.";
-        return RET_NOT_FIND_OP;
+        return RET_ERROR;
       }
       make_tuple_inputs.emplace_back(cNode);
     }
@@ -225,7 +239,7 @@ int AnfImporterFromMetaGraphT::AddReturnCNode() {
     auto cnode = GetNode(meta_graph_->outputIndex.front());
     if (nullptr == cnode) {
       MS_LOG(ERROR) << "Can't find input node.";
-      return RET_NOT_FIND_OP;
+      return RET_ERROR;
     }
     op_inputs.emplace_back(cnode);
     auto return_cnode = func_graph_->NewCNode(op_inputs);

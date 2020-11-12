@@ -32,6 +32,7 @@
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/device/kernel_runtime.h"
 #include "debug/data_dump/e2e_dump_util.h"
+#include "utils/config_manager.h"
 
 using debugger::EventReply;
 using debugger::GraphProto;
@@ -40,6 +41,7 @@ using debugger::TensorProto;
 using debugger::WatchCondition;
 using debugger::WatchCondition_Condition_inf;
 using debugger::WatchCondition_Condition_nan;
+using debugger::WatchCondition_Parameter;
 using debugger::WatchNode;
 using debugger::WatchpointHit;
 
@@ -49,7 +51,7 @@ namespace mindspore {
 
 DebuggerPtr Debugger::debugger_ = nullptr;
 std::mutex Debugger::instance_lock_;
-static const size_t PRAMATER_OUTPUT_INDEX = 0;
+static const size_t PARAMETER_OUTPUT_INDEX = 0;
 static const size_t VALUE_NODE_OUTPUT_INDEX = 0;
 
 Debugger::Debugger()
@@ -66,14 +68,15 @@ Debugger::Debugger()
       is_dataset_graph_(false),
       partial_memory_(false),
       last_overflow_bin_(0),
-      overflow_bin_path_("") {
+      overflow_bin_path_(""),
+      initial_suspend_(true) {
   if (CheckDebuggerEnabled()) {
     // configure partial memory reuse
     partial_memory_ = CheckDebuggerPartialMemoryEnabled();
 
-    // switch memory reuse on or off
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
+    // switch memory reuse on or off
     context_ptr->set_param<bool>(MS_CTX_ENABLE_MEM_REUSE, partial_memory_);
     // print some message about memory reuse to user
     if (partial_memory_) {
@@ -194,6 +197,18 @@ void Debugger::EnableDebugger() {
   debug_services_ = std::make_unique<DebugServices>();
 }
 
+void Debugger::CheckDatasetSinkMode() {
+  if (CheckDebuggerDumpEnabled() && ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE) {
+    MS_EXCEPTION(NotSupportError)
+      << "e2e_dump not supported on GPU with dataset_sink_mode=True. Please set dataset_sink_mode=False";
+  }
+
+  if (CheckDebuggerEnabled() && ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE) {
+    MS_EXCEPTION(NotSupportError)
+      << "Debugger is not supported with dataset_sink_mode=True. Please set dataset_sink_mode=False";
+  }
+}
+
 bool Debugger::CheckDebuggerDumpEnabled() {
   // see if dump is enabled
   if (device_target_ == kGPUDevice) {
@@ -247,6 +262,7 @@ void Debugger::Reset() {
 void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
+  CheckDatasetSinkMode();
   if (debugger_->DebuggerBackendEnabled()) {
     // check and save graph_ptr, suspend if graph is new
     CheckGraphPtr(graph_ptr);
@@ -269,7 +285,8 @@ void Debugger::PostExecute() {
       if (device_target_ != kGPUDevice) {
         num_step_++;
         MS_LOG(INFO) << "Debugger suspend at end of step; number of steps executed: " << num_step_;
-        SendWatchpointsAndSuspend(CheckWatchpoints());
+        SendWatchpoints(CheckWatchpoints());
+        CommandLoop();
       } else {
         CommandLoop();
       }
@@ -277,10 +294,9 @@ void Debugger::PostExecute() {
   }
 }
 
-bool Debugger::ReadNodeDataRequired() {
+bool Debugger::ReadNodeDataRequired(const CNodePtr &kernel) {
   if (debugger_enabled_ && !is_dataset_graph_) {
-    auto watchpoint_table = debug_services_->GetWatchpointTable();
-    auto is_watchpoint = debug_services_->IsWatchPoint(cur_name_, watchpoint_table);
+    auto is_watchpoint = debug_services_->IsWatchPoint(cur_name_, kernel);
     // if node has a watchpoint on it, is next_to node, or continue_to node then read the kernel tensor data
     if (is_watchpoint || (run_level_ == "node" && (node_name_ == "" || node_name_ == cur_name_))) {
       return true;
@@ -289,22 +305,22 @@ bool Debugger::ReadNodeDataRequired() {
   return false;
 }
 
-void Debugger::PostExecuteNode() {
+void Debugger::PostExecuteNode(const CNodePtr &kernel) {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
   if (pipeline::ExecutorPy::GetDebugTerminate()) {
     return;
   }
   if (debugger_enabled_ && !is_dataset_graph_) {
-    auto watchpoint_table = debug_services_->GetWatchpointTable();
-    auto is_watchpoint = debug_services_->IsWatchPoint(cur_name_, watchpoint_table);
+    auto is_watchpoint = debug_services_->IsWatchPoint(cur_name_, kernel);
 
     // if kernel is watchpoint,and get hit. suspend.
     bool hit_empty_flag = true;
     if (is_watchpoint) {
-      auto hits = CheckWatchpoints(cur_name_);
+      auto hits = CheckWatchpoints(cur_name_, kernel);
       if (!hits.empty()) {
-        SendWatchpointsAndSuspend(hits);
+        SendWatchpoints(hits);
+        CommandLoop();
         hit_empty_flag = false;
       }
     }
@@ -430,10 +446,12 @@ void Debugger::CommandLoop() {
         MS_LOG(ERROR) << "Failed to connect to MindInsight debugger server. Please check the config "
                          "of debugger host and port.";
         Exit();
+        run = true;
+      } else {
+        MS_LOG(ERROR) << "Number of consecutive WaitForCommand fail:" << num_wait_fail << "; Retry after "
+                      << num_wait_fail << "s";
+        std::this_thread::sleep_for(std::chrono::milliseconds(1000 * num_wait_fail));
       }
-      MS_LOG(ERROR) << "Number of consecutive WaitForCommand fail:" << num_wait_fail << "; Retry after "
-                    << num_wait_fail << "s";
-      std::this_thread::sleep_for(std::chrono::milliseconds(1000 * num_wait_fail));
       continue;
     }
 
@@ -457,7 +475,12 @@ void Debugger::CommandLoop() {
         break;
       case DebuggerCommand::kRunCMD:
         MS_LOG(INFO) << "RunCMD";
-        {
+        if (GetRunLevel(reply) == "recheck") {
+          MS_LOG(INFO) << "rechecking all watchpoints";
+          SendWatchpoints(CheckWatchpoints());
+        } else {
+          // no longer the initial suspension.
+          initial_suspend_ = false;
           // print run cmd content
           // get run_level and node_name
           run_level_ = GetRunLevel(reply);
@@ -465,29 +488,33 @@ void Debugger::CommandLoop() {
 
           MS_LOG(INFO) << "run_level: " << run_level_;
           MS_LOG(INFO) << "node_name_: " << node_name_;
-        }
 
-        // exit loop
-        run = true;
+          // exit loop
+          run = true;
+        }
         break;
       case DebuggerCommand::kSetCMD:
         MS_LOG(INFO) << "SetCMD";
-        {
-          // print set cmd content
+        MS_LOG(INFO) << "id: " << GetWatchpointID(reply);
+        MS_LOG(INFO) << "delete: " << GetWatchpointDelete(reply);
+        if (GetWatchpointDelete(reply)) {
+          MS_LOG(INFO) << "Deleting watchpoint";
+          RemoveWatchpoint(GetWatchpointID(reply));
+        } else {
+          MS_LOG(INFO) << "Setting watchpoint";
+          MS_LOG(INFO) << "condition: " << GetWatchcondition(reply).condition();
           ProtoVector<WatchNode> recieved_nodes = GetWatchnodes(reply);
-          for (auto node : recieved_nodes) {
+          for (const auto &node : recieved_nodes) {
             MS_LOG(INFO) << "node name: " << node.node_name();
             MS_LOG(INFO) << "node type: " << node.node_type();
           }
-          MS_LOG(INFO) << "condition: " << GetWatchcondition(reply).condition();
-          MS_LOG(INFO) << "id: " << GetWatchpointID(reply);
-          MS_LOG(INFO) << "delete: " << GetWatchpointDelete(reply);
-        }
-        MS_LOG(INFO) << "Setting watchpoint";
-        if (GetWatchpointDelete(reply)) {
-          RemoveWatchpoint(GetWatchpointID(reply));
-        } else {
-          SetWatchpoint(GetWatchnodes(reply), GetWatchcondition(reply), GetWatchpointID(reply));
+          ProtoVector<WatchCondition_Parameter> parameters = GetParameters(reply);
+          for (const auto &parameter : parameters) {
+            MS_LOG(INFO) << "parameter name: " << parameter.name();
+            MS_LOG(INFO) << "parameter is disabled: " << parameter.disabled();
+            MS_LOG(INFO) << "parameter value: " << parameter.value();
+          }
+          SetWatchpoint(GetWatchnodes(reply), GetWatchcondition(reply), GetWatchpointID(reply), GetParameters(reply));
         }
         break;
       case DebuggerCommand::kViewCMD:
@@ -539,13 +566,25 @@ void AddTensorProtoInfo(TensorProto *tensor_item, TensorProto tensor) {
   tensor_item->clear_dims();
 }
 
-void Debugger::SetWatchpoint(const ProtoVector<WatchNode> &nodes, const WatchCondition &condition, const int32_t id) {
+void Debugger::SetWatchpoint(const ProtoVector<WatchNode> &nodes, const WatchCondition &condition, const int32_t id,
+                             const ProtoVector<WatchCondition_Parameter> &parameters) {
   std::vector<std::tuple<std::string, bool>> check_node_list;
+  std::vector<DebugServices::parameter_t> parameter_list;
+
   std::transform(nodes.begin(), nodes.end(), std::back_inserter(check_node_list),
-                 [](WatchNode node) -> std::tuple<std::string, bool> {
+                 [](const WatchNode &node) -> std::tuple<std::string, bool> {
                    return make_tuple(node.node_name(), node.node_type() == "scope");
                  });
-  debug_services_->AddWatchpoint(id, condition.condition(), condition.value(), check_node_list);
+
+  std::transform(
+    parameters.begin(), parameters.end(), std::back_inserter(parameter_list),
+    [](const WatchCondition_Parameter &parameter) -> DebugServices::parameter_t {
+      return DebugServices::parameter_t{parameter.name(), parameter.disabled(), parameter.value(), parameter.hit()};
+    });
+  debug_services_->AddWatchpoint(id, condition.condition(), condition.value(), check_node_list, parameter_list);
+  if (initial_suspend_ &&
+      static_cast<DebugServices::CONDITION_TYPE>(condition.condition()) == DebugServices::CONDITION_TYPE::INIT)
+    SendWatchpoints(CheckWatchpoints());
 }
 
 void Debugger::RemoveWatchpoint(const int32_t id) { debug_services_->RemoveWatchpoint(id); }
@@ -556,7 +595,7 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
   std::vector<char *> data_ptr;
   std::vector<unsigned int> data_size;
   std::vector<TypePtr> dtype;
-  std::vector<std::vector<int>> shape;
+  std::vector<std::vector<int64_t>> shape;
 
   std::transform(tensors.begin(), tensors.end(), std::back_inserter(name), GetTensorFullName);
 
@@ -618,12 +657,13 @@ void Debugger::Exit() {
   }
 }
 
-std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode) {
+std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode, const CNodePtr &kernel) {
   std::vector<std::string> name;
   std::vector<std::string> slot;
   std::vector<int> condition;
   std::vector<unsigned int> watchpoint_id;
   std::vector<std::string> overflow_ops;
+  std::vector<std::vector<DebugServices::parameter_t>> parameters;
 #ifdef ENABLE_D
   overflow_ops = CheckOpOverflow();
 #endif
@@ -633,12 +673,14 @@ std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode
     tensor_list = tensor_loader->GetTensor();
   } else {
     tensor_list = tensor_loader->GetNodeTensorMap(watchnode);
+    debug_services_->AddWeightsBiasInputs(&tensor_list, kernel);
   }
-
-  debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, overflow_ops, tensor_list);
+  debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, overflow_ops, tensor_list,
+                                    initial_suspend_);
   std::list<WatchpointHit> hits;
   for (unsigned int i = 0; i < name.size(); i++) {
     WatchpointHit hit;
+    std::vector<DebugServices::parameter_t> &parameter = parameters[i];
     hit.set_id(watchpoint_id[i]);
 
     // here TensorProto act as a tensor indicator, not sending tensor content
@@ -649,13 +691,19 @@ std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode
 
     WatchCondition *condition_item = hit.mutable_watch_condition();
     condition_item->set_condition(debugger::WatchCondition_Condition(condition[i]));
-
+    for (const auto &p : parameter) {
+      auto x = condition_item->mutable_params()->Add();
+      x->set_name(p.name);
+      x->set_disabled(p.disabled);
+      x->set_value(p.value);
+      x->set_hit(p.hit);
+    }
     hits.push_back(hit);
   }
   return hits;
 }
 
-void Debugger::SendWatchpointsAndSuspend(const std::list<WatchpointHit> &points) {
+void Debugger::SendWatchpoints(const std::list<WatchpointHit> &points) {
   // send info about watchpoint
   if (!points.empty()) {
     EventReply reply = grpc_client_->SendWatchpointHits(points);
@@ -663,8 +711,6 @@ void Debugger::SendWatchpointsAndSuspend(const std::list<WatchpointHit> &points)
       MS_LOG(ERROR) << "Error: SendWatchpointHits failed";
     }
   }
-  // enter command loop
-  CommandLoop();
 }
 
 DebugServices *Debugger::debug_services() const { return debug_services_.get(); }
@@ -691,6 +737,14 @@ DebuggerCommand GetCommand(const EventReply &reply) {
       break;
   }
   return cmd;
+}
+
+ProtoVector<WatchCondition_Parameter> GetParameters(const EventReply &reply) {
+  if (!reply.has_set_cmd() || !reply.set_cmd().has_watch_condition()) {
+    MS_LOG(ERROR) << "Error: Can not get Parameters from command. Returning default value: ProtoVector<Parameter>().";
+    return ProtoVector<WatchCondition_Parameter>();
+  }
+  return reply.set_cmd().watch_condition().params();
 }
 
 ProtoVector<WatchNode> GetWatchnodes(const EventReply &reply) {
@@ -914,7 +968,7 @@ void Debugger::LoadParametersAndConst() {
   MS_LOG(INFO) << "Start to load Parameters!";
   const auto &parameters = graph_ptr_->inputs();
   for (auto &item : parameters) {
-    LoadSingleAnfnode(item, PRAMATER_OUTPUT_INDEX);
+    LoadSingleAnfnode(item, PARAMETER_OUTPUT_INDEX);
   }
   // load value nodes
   // get all constant avlues from the graph
@@ -923,6 +977,52 @@ void Debugger::LoadParametersAndConst() {
   for (auto &item : value_nodes) {
     LoadSingleAnfnode(item, VALUE_NODE_OUTPUT_INDEX);
   }
+}
+
+void Debugger::LoadGraphOutputs() {
+  if (!(debugger_enabled() && device_target_ == kAscendDevice)) return;
+  MS_EXCEPTION_IF_NULL(graph_ptr_);
+  const auto &apply_kernels = graph_ptr_->execution_order();
+  // for kernels, execution order starts from 1
+  int exec_order = 1;
+  for (const auto &node : apply_kernels) {
+    MS_EXCEPTION_IF_NULL(node);
+    auto node_name = AnfAlgo::GetCNodeName(node);
+    std::string kernel_name = node->fullname_with_scope();
+    auto output_size = AnfAlgo::GetOutputTensorNum(node);
+    if (partial_memory_) {
+      if (!debug_services_->IsWatchPoint(kernel_name, node)) {
+        continue;
+      }
+    }
+    for (size_t j = 0; j < output_size; ++j) {
+      auto addr = AnfAlgo::GetOutputAddr(node, j);
+      MS_EXCEPTION_IF_NULL(addr);
+      auto type = AnfAlgo::GetOutputInferDataType(node, j);
+      auto format = kOpFormat_DEFAULT;
+      string tensor_name = kernel_name + ':' + std::to_string(j);
+      ShapeVector int_shapes;
+      auto shape = AnfAlgo::GetOutputDeviceShape(node, j);
+      (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
+                           [](size_t inner_item) { return SizeToInt(inner_item); });
+      auto ret = addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false);
+      if (!ret) {
+        MS_LOG(ERROR) << "LoadMemToHost:"
+                      << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
+      }
+    }
+    exec_order = exec_order + 1;
+  }
+}
+
+void Debugger::UpdateStepNum() {
+  if (device_target_ == kGPUDevice && (debugger_enabled_ || device::KernelRuntime::DumpDataEnabledIteration()))
+    ++num_step_;
+}
+
+void Debugger::ClearCurrentData() {
+  if (device_target_ == kGPUDevice && (debugger_enabled_ || device::KernelRuntime::DumpDataEnabledIteration()))
+    debug_services_->tensor_loader()->EmptyCurrentTensor();
 }
 
 }  // namespace mindspore

@@ -16,6 +16,10 @@
 
 #include "src/ops/full_connection.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -51,7 +55,12 @@ int FullConnection::GetAxis() const { return this->primitive_->value_as_FullConn
 bool FullConnection::GetUseAxis() const { return this->primitive_->value_as_FullConnection()->useAxis(); }
 int FullConnection::GetActivationType() const { return this->primitive_->value_as_FullConnection()->activationType(); }
 
+PrimitiveC *FullConnectionCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<FullConnection>(primitive);
+}
+Registry FullConnectionRegistry(schema::PrimitiveType_FullConnection, FullConnectionCreator);
 #endif
+
 int FullConnection::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) {
   MS_ASSERT(this->primitive_ != nullptr);
   auto input0 = inputs_.front();

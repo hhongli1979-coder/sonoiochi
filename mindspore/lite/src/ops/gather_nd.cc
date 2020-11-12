@@ -16,6 +16,10 @@
 
 #include "src/ops/gather_nd.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -40,6 +44,10 @@ int GatherNd::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffer
 }
 int GatherNd::GetBatchDims() const { return this->primitive_->value_as_GatherNd()->batchDims(); }
 
+PrimitiveC *GatherNdCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<GatherNd>(primitive);
+}
+Registry GatherNdRegistry(schema::PrimitiveType_GatherNd, GatherNdCreator);
 #endif
 
 int GatherNd::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

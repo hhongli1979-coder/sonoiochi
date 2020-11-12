@@ -23,6 +23,7 @@
 #include <unordered_map>
 #include <cstdlib>
 #include <algorithm>
+#include <iomanip>
 
 #include "ir/param_info.h"
 #include "pipeline/jit/pass.h"
@@ -78,15 +79,26 @@ ExecutorPyPtr ExecutorPy::executor_ = nullptr;
 std::mutex ExecutorPy::instance_lock_;
 bool ExecutorPy::debugger_terminate_ = false;
 
-std::unordered_map<abstract::AbstractBasePtrList, int, abstract::AbstractBasePtrListHasher,
+std::unordered_map<abstract::AbstractBasePtrList, int64_t, abstract::AbstractBasePtrListHasher,
                    abstract::AbstractBasePtrListEqual>
   g_args_cache;
 
 namespace {
-std::string GetBaseNameForIR(int stage_idx, const std::string &action_name) {
+std::string GetBaseNameForIR(int64_t stage_idx, const std::string &action_name) {
   std::ostringstream oss;
-  oss << stage_idx << "_" << action_name;
+  oss << std::setfill('0') << std::setw(2) << stage_idx << "_" << action_name;
   return oss.str();
+}
+
+void CheckArgIsTensor(const ValuePtr &arg, std::size_t idx) {
+  MS_EXCEPTION_IF_NULL(arg);
+  auto tensor_arg = arg->cast<TensorPtr>();
+  if (tensor_arg == nullptr) {
+    MS_EXCEPTION(TypeError) << "For 'graph mode', the " << idx << "th arg: " << arg->ToString() << " is not a tensor.";
+  }
+  if (tensor_arg->is_parameter()) {
+    MS_EXCEPTION(TypeError) << "The inputs could not be Parameter.";
+  }
 }
 }  // namespace
 
@@ -105,7 +117,7 @@ py::tuple GenerateKey(const std::string &name, const std::unordered_map<std::str
     args_spec.push_back(abstract::FromValue(converted, true));
   }
   if (g_args_cache.count(args_spec) == 0) {
-    static int key = 0;
+    static int64_t key = 0;
     MS_LOG(INFO) << "Start new args and compile key:" << key;
     g_args_cache[args_spec] = key++;
   }
@@ -170,13 +182,6 @@ FuncGraphPtr ExecutorPy::GetFuncGraph(const std::string &phase) {
   return info_[phase]->func_graph;
 }
 
-std::size_t ExecutorPy::ArgListSize(const std::string &phase) {
-  if (info_.count(phase) == 0) {
-    MS_LOG(EXCEPTION) << "No phase in executor:" << GetPhasePrefix(phase);
-  }
-  return info_[phase]->arg_list_size;
-}
-
 compile::VmEvalFuncPtr ExecutorPy::GetVmEvalFunc(const std::string &phase) {
   ResourcePtr res = GetResource(phase);
   MS_EXCEPTION_IF_NULL(res);
@@ -239,9 +244,22 @@ py::dict ExecutorPy::GetParameterLayout(const std::string &phase) {
 
 py::dict ExecutorPy::GetCNodeStrategy(const std::string &phase) {
   MS_LOG(DEBUG) << "GetCNodeStrategy!";
-  std::string layout_graph = phase + kStepParallelGraph;
-  auto graph = GetFuncGraph(layout_graph);
-  return mindspore::parallel::GetCNodeStrategy(graph);
+  return stra_dict_[phase];
+}
+
+void ExecutorPy::SetCNodeStrategy(const std::string &name, const parallel::Strategys &strategy) {
+  MS_LOG(DEBUG) << "SetCNodeStrategy!";
+  stra_dict_[phase_][py::str(name)] = strategy;
+}
+
+size_t ExecutorPy::GetNumOpsInfo(const std::string &phase) {
+  MS_LOG(DEBUG) << "GetNumOpsInfo!";
+  return phase_to_num_op_info_[phase];
+}
+
+void ExecutorPy::SetNumOpsInfo(size_t num_ops) {
+  MS_LOG(DEBUG) << "SetNumOpsInfo!";
+  phase_to_num_op_info_[phase_] = num_ops;
 }
 
 py::dict ExecutorPy::GetAllreduceFusion(const std::string &phase) {
@@ -323,8 +341,8 @@ std::map<std::string, std::pair<PrimitivePyPtr, std::string>> ExecutorPy::FetchI
     }
     auto weight_name = weight_node->cast<ParameterPtr>()->name();
     // find the fakequant from input
-    int count = 0;
-    const int max_depth = 5;
+    int64_t count = 0;
+    const int64_t max_depth = 5;
     while (!is_quant_cnode(x)) {
       if (count >= max_depth) {
         break;
@@ -445,6 +463,7 @@ bool ExecutorPy::CompileInner(const py::object &obj, const py::tuple &args, cons
 #endif
   ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
   auto phase_s = py::cast<std::string>(phase);
+  phase_ = phase_s;
   MS_LOG(INFO) << "ExecutorPy compile phase:" << phase_s << "!";
   ResourcePtr resource = std::make_shared<Resource>(obj);
 
@@ -459,6 +478,9 @@ bool ExecutorPy::CompileInner(const py::object &obj, const py::tuple &args, cons
     bool succ = parse::ConvertData(args[i], &converted);
     if (!succ) {
       MS_LOG(EXCEPTION) << "Args convert error";
+    }
+    if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
+      CheckArgIsTensor(converted, i);
     }
     bool broaden = true;
     args_spec.push_back(abstract::FromValue(converted, broaden));
@@ -620,7 +642,7 @@ void Pipeline::Run() {
   FuncGraphPtr user_graph = nullptr;
 
   WITH(MsProfile::GetProfile())[&user_graph, this]() {
-    int i = 0;
+    int64_t i = 0;
     for (auto &action : actions_) {
 #ifdef ENABLE_TIMELINE
       DumpTime &dump_time = DumpTime::GetInstance();
@@ -688,8 +710,9 @@ void Pipeline::Run() {
 }
 
 void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef *const arg_list) {
+  MS_EXCEPTION_IF_NULL(arg_list);
   std::size_t size = args.size();
-
+  bool arg_list_inited = !arg_list->empty();
   for (std::size_t i = 0; i < size; i++) {
     py::object arg = args[i];
     auto ms_context = MsContext::GetInstance();
@@ -701,16 +724,14 @@ void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef 
     if (!succ) {
       MS_LOG(EXCEPTION) << "The " << i << "th arg convert failed.";
     }
-    if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == 0) {
-      if (!converted->isa<tensor::Tensor>()) {
-        MS_EXCEPTION(TypeError) << "For 'graph mode', the " << i << "th arg: " << converted->ToString()
-                                << " is not tensor.";
-      }
-      if (converted->cast<TensorPtr>()->is_parameter()) {
-        MS_EXCEPTION(TypeError) << "The inputs could not be Parameter.";
-      }
+    if (!arg_list_inited) {
+      arg_list->push_back(converted);
+      continue;
     }
-    arg_list->push_back(converted);
+    if (i >= arg_list->size()) {
+      MS_LOG(EXCEPTION) << "i:" << i << " output of range:" << arg_list->size();
+    }
+    (*arg_list)[i] = converted;
   }
 
   MS_EXCEPTION_IF_NULL(res);
@@ -787,20 +808,23 @@ py::object ExecutorPy::Run(const py::tuple &args, const py::object &phase) {
     return args;
   }
 #endif
-  std::size_t full_arg_size = ArgListSize(phase_s);
-  if (size > full_arg_size) {
-    MS_LOG(WARNING) << "The arg num : size = " << size << ". full_arg_size = " << full_arg_size;
+  auto iter = info_.find(phase_s);
+  if (iter == info_.end()) {
+    MS_LOG(EXCEPTION) << "No phase in executor:" << GetPhasePrefix(phase_s);
   }
-  VectorRef arg_list;
-  ProcessVmArg(args, phase_s, &arg_list);
-
+  auto &execute_info = iter->second;
+  MS_EXCEPTION_IF_NULL(execute_info);
+  if (size > execute_info->arg_list_size) {
+    MS_LOG(WARNING) << "The arg num : size = " << size << ". full_arg_size = " << execute_info->arg_list_size;
+  }
+  ProcessVmArg(args, phase_s, &execute_info->arg_list);
+  // Start to run phase.
   compile::VmEvalFuncPtr run = GetVmEvalFunc(phase_s);
   if (run == nullptr) {
     MS_LOG(EXCEPTION) << "Can't find run graph func for " << phase_s;
   }
-
   MS_LOG(DEBUG) << "Eval run" << backend;
-  BaseRef value = (*run)(arg_list);
+  BaseRef value = (*run)(execute_info->arg_list);
   MS_LOG(DEBUG) << "Run end";
   return BaseRefToPyData(value);
 }
@@ -872,19 +896,19 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   MS_LOG(INFO) << "Start InitDataSet Entry";
   ShapeVector int_input_indexes;
   (void)std::transform(input_indexes.begin(), input_indexes.end(), std::back_inserter(int_input_indexes),
-                       [](int64_t item) { return static_cast<int>(item); });
+                       [](int64_t item) { return static_cast<int64_t>(item); });
   std::vector<ShapeVector> int_shapes;
   (void)std::transform(shapes.begin(), shapes.end(), std::back_inserter(int_shapes),
                        [](const std::vector<int64_t> &item) {
                          ShapeVector vector_item;
                          (void)std::transform(item.begin(), item.end(), std::back_inserter(vector_item),
-                                              [](int64_t inner_item) { return static_cast<int>(inner_item); });
+                                              [](int64_t inner_item) { return static_cast<int64_t>(inner_item); });
                          return vector_item;
                        });
   auto p_init = std::make_shared<Primitive>("InitDataSetQueue");
   p_init->set_attr("queue_name", MakeValue(queue_name));
-  p_init->set_attr("size", MakeValue(static_cast<int>(size)));
-  p_init->set_attr("batch_size", MakeValue(static_cast<int>(batch_size)));
+  p_init->set_attr("size", MakeValue(static_cast<int64_t>(size)));
+  p_init->set_attr("batch_size", MakeValue(static_cast<int64_t>(batch_size)));
   p_init->set_attr("types", MakeValue(types));
   p_init->set_attr("shapes", MakeValue(int_shapes));
   p_init->set_attr("input_indexes", MakeValue(int_input_indexes));
@@ -967,7 +991,7 @@ void ExportGraph(const std::string &file_name, const std::string &, const std::s
 #if (ENABLE_GE || ENABLE_D)
   ExportDFGraph(file_name, phase);
 #else
-  MS_EXCEPTION(ValueError) << "Only MindSpore with Ascend backend support exporting file in 'AIR' format.";
+  MS_EXCEPTION(ValueError) << "Only support export file in 'AIR' format with Ascend backend.";
 #endif
 }
 

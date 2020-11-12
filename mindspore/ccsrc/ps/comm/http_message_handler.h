@@ -38,7 +38,7 @@ namespace mindspore {
 namespace ps {
 namespace comm {
 
-typedef std::map<std::string, std::list<std::string>> HttpHeaders;
+using HttpHeaders = std::map<std::string, std::list<std::string>>;
 
 class HttpMessageHandler {
  public:
@@ -54,7 +54,7 @@ class HttpMessageHandler {
         resp_buf_(nullptr),
         resp_code_(HTTP_OK) {}
 
-  ~HttpMessageHandler();
+  virtual ~HttpMessageHandler() = default;
 
   void InitHttpMessage();
   std::string GetRequestUri();
