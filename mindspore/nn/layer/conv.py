@@ -203,7 +203,7 @@ class Conv2d(_Conv):
         (1, 240, 1024, 640)
     """
 
-    @cell_attr_register
+    # @cell_attr_register
     def __init__(self,
                  in_channels,
                  out_channels,

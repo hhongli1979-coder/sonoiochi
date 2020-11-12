@@ -200,7 +200,7 @@ class Dense(Cell):
         [[ 2.5246444   2.2738023   0.5711005  -3.9399147 ]
          [ 1.0739875   4.0155234   0.94188046 -5.459526  ]]
     """
-    @cell_attr_register(attrs=['has_bias', 'activation'])
+    # @cell_attr_register(attrs=['has_bias', 'activation'])
     def __init__(self,
                  in_channels,
                  out_channels,
