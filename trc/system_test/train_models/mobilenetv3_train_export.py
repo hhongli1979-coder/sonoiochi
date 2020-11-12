@@ -20,8 +20,6 @@ label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
 net = TrainStepWrap(NetWithLossClass(n), optimizer="SGD")
 
 export(net, x, label, file_name="mobilenetv3_train.mindir", file_format='MINDIR')
-print("finished exporting")
 
 saveInOut("../train_io/mobilenetv3", x, label, n, net)
 createCalibOutputFile("../train_io/mobilenetv3", x, n, "554", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
-print("finish generate test IO")

@@ -22,8 +22,7 @@ net = TrainStepWrap(NetWithLossClass(network), optimizer="SGD")
 # net = TrainStepWrap(NetWithLossClass(network, sparse=True), optimizer="SGD")
 
 export(net, x, label, file_name="alexnet_train.mindir", file_format='MINDIR')
-# print("finish export")
 
 saveInOut("../train_io/alexnet", x, label, network, net)
 createCalibOutputFile("../train_io/alexnet", x, network, "47", 2, 2, number_of_classes, 1, 1)  # output size = batch*num_of_classes
-# print("finish generate test IO")
+
