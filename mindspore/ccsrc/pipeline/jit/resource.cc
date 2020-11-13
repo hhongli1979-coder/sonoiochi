@@ -123,7 +123,8 @@ BuiltInTypeMap &GetMethodMap() {
                                          {"__ms_iter__", prim::kPrimIdentity},              // P.identity,
                                          {"__ms_next__", std::string("tuple_next")},        // C.tuple_next,
                                          {"__ms_hasnext__", std::string("tuple_hasnext")},  // C.tuple_hasnext
-                                         {"__bool__", std::string("tuple_bool")}            // C.tuple_bool
+                                         {"__bool__", std::string("tuple_bool")},           // C.tuple_bool
+                                         {"index", std::string("sequence_index")},          // C.sequence_index
                                        }},
                                       {kObjectTypeList,
                                        {
@@ -134,6 +135,7 @@ BuiltInTypeMap &GetMethodMap() {
                                          {"__ms_next__", std::string("list_next")},  // C.list_next
                                          {"append", std::string("list_append")},     // C.list_next
                                          {"__bool__", std::string("list_bool")},     // C.list_bool
+                                         {"index", std::string("sequence_index")},   // C.sequence_index
                                          {"__ms_hasnext__", std::string("list_hasnext")},
                                        }},
                                       {kObjectTypeDictionary,
