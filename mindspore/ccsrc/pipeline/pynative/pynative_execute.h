@@ -115,17 +115,18 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   void SaveOutputNodeMap(const std::string &obj_id, const py::object &out_real, const AnfNodePtr &cnode);
 
   // replace for grad graph
+  std::string GetForwardOpId(const OpExecInfoPtr &op_exec_info);
   ValuePtr CleanTupleAddr(const ValueTuplePtr &tuple);
   ValuePtr GetForwardValue(const OpExecInfoPtr &op_exec_info);
-  void SaveForwardResult(const CNodePtr &cnode, const py::object &out);
   void GenTupleMap(const ValueTuplePtr &tuple, std::map<std::string, tensor::TensorPtr> *t_map);
-  void SaveAllResult(const OpExecInfoPtr &op_exec_info, const CNodePtr &cnode, const py::tuple &out);
+  void SaveAllResult(const OpExecInfoPtr &op_exec_info, const CNodePtr &cnode, const py::object &out_real);
 
   // construct grad graph
   void Pushp();
   void Popp();
   void NewGraphInner(const py::object &cell, const py::args &args);
   void MakeNewTopGraph(const string &cell_id, const py::args &args, const FuncGraphPtr &g);
+  void InitResourceForBuildGradGraph(const py::args &args);
   void EndGraphInner(const py::object &cell, const py::object &out, const py::args &args);
   void EndGraphByOutId(const std::string &out_id, const py::object &cell, const py::object &out, const py::args &args);
   FuncGraphPtr MakeGradGraph(const py::object &cell, const py::args &args);
@@ -159,10 +160,13 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   static std::mutex instance_lock_;
   static int64_t graph_id_;
   bool grad_flag_{false};
-  bool first_grad_step_{false};
-  bool grad_is_running{false};
-  bool dynamic_shape{false};
+  bool grad_is_running_{false};
 
+  // used for checking whether the construct of cell has been changed
+  size_t cell_num_ = 0;
+  std::string cell_op_id_;
+  std::vector<string> cell_op_id_list_;
+  bool top_cell_need_rebuild_{false};
   // Used for construct grad graph
   FuncGraphPtr top_g_{nullptr};
   FuncGraphPtr curr_g_{nullptr};

@@ -51,8 +51,8 @@ enum RunOpArgsEnum { PY_PRIM = 0, PY_NAME, PY_INPUTS, PY_ARGS_NUM };
 struct OpExecInfo {
   std::string op_name;
   std::string prim_id;
-  PrimitivePyPtr py_primitive;
-  AbstractBasePtr abstract;
+  PrimitivePyPtr py_primitive = nullptr;
+  AbstractBasePtr abstract = nullptr;
   bool is_dynamic_shape = false;
 
   ValuePtr value = nullptr;

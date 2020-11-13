@@ -321,6 +321,7 @@ class GradOperation(GradOperation_):
                 fn.set_grad()
                 fn(*args, **kwargs)
                 fn.already_run = False
+                self.need_forward = False
 
     def __call__(self, fn, weights=None):
         grad_ = GradOperation(self.get_all, self.get_by_list, self.sens_param)
