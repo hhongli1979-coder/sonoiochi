@@ -27,6 +27,7 @@ fi
  mkdir -p ${base}/trc/system_test/release/android_aarch64 || exit 1
  mkdir -p ${base}/trc/system_test/release/android_aarch32 || exit 1
  mkdir -p ${base}/trc/system_test/release/ubuntu_x86 || exit 1
+ mkdir -p ${base}/trc/system_test/train_io
  cp output/mindspore-lite-1.0.0-runtime-arm64-cpu-train.tar.gz ${base}/trc/system_test/release/android_aarch64 || exit 1
  cp output/mindspore-lite-1.0.0-runtime-arm32-cpu-train.tar.gz ${base}/trc/system_test/release/android_aarch32 || exit 1
  cp output/mindspore-lite-1.0.0-runtime-x86-cpu-train.tar.gz ${base}/trc/system_test/release/ubuntu_x86 || exit 1

@@ -18,12 +18,23 @@
 #define MINDSPORE_LITE_NNACL_FP32_GRAD_GEMM_H_
 
 #include <stdlib.h>
+#include "nnacl/op_base.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
+typedef struct {
+  int ca;
+  int cb;
+  ActType atype;
+  float *bias;
+  float *mat_a;
+  float *mat_b;
+} GemmCb;
 
-void gemm_matmul(int ta, int tb, int M, int N, int K, float alpha, const float *mat_a, int lda, const float *mat_b,
-                 int ldb, float beta, float *mat_c, int ldc, float *workspace);
+void GemmMatmulPlus(int ta, int tb, int M, int N, int K, float alpha, const float *mat_a, int lda, const float *mat_b,
+                    int ldb, float beta, float *mat_c, int ldc, float *workspace, GemmCb *cb);
+void GemmMatmul(int ta, int tb, int M, int N, int K, float alpha, const float *mat_a, int lda, const float *mat_b,
+                int ldb, float beta, float *mat_c, int ldc, float *workspace);
 int mat_size(int row, int col, int round);
 int mat_size_total(int row, int col, int deep, int inc);
 #ifdef __cplusplus

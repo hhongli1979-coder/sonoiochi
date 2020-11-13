@@ -19,7 +19,6 @@
 #ifdef __ARM_NEON
 #include <arm_neon.h>
 #endif
-#include "nnacl/op_base.h"
 #include "nnacl/fp32/matmul.h"
 
 static void addv(const float *restrict v1, float *restrict v2, float beta, int row, int col, int stride) {
@@ -489,43 +488,60 @@ static void RowMajor2Col4MajorStride(const float *src_ptr, float *dst_ptr, size_
 }
 #endif
 
-void gemm_matmul(int ta, int tb, int M, int N, int K, float alpha, const float *mat_a, int lda, const float *mat_b,
-                 int ldb, float beta, float *mat_c, int ldc, float *workspace) {
+void GemmMatmul(int ta, int tb, int M, int N, int K, float alpha, const float *mat_a, int lda, const float *mat_b,
+                int ldb, float beta, float *mat_c, int ldc, float *workspace) {
+  GemmCb gcb;
+  gcb.atype = ActType_No;
+  gcb.ca = 0;
+  gcb.cb = 0;
+  gcb.bias = NULL;
+  GemmMatmulPlus(ta, tb, M, N, K, alpha, mat_a, lda, mat_b, ldb, beta, mat_c, ldc, workspace, &gcb);
+}
+
+void GemmMatmulPlus(int ta, int tb, int M, int N, int K, float alpha, const float *mat_a, int lda, const float *mat_b,
+                    int ldb, float beta, float *mat_c, int ldc, float *workspace, GemmCb *gcb) {
 #ifdef ENABLE_ARM32
   const int num = C4NUM;
 #else
   const int num = C12NUM;
 #endif
-  float *output;
+  float *output = mat_c;
+  float *fworkspace = workspace;
   int incremental = (beta < 0.f) || (beta > 0.f);
-  float *mat_a_input = workspace;
-  float *mat_b_input = workspace + mat_size(M, K, num);
-  if (incremental) {
-    output = mat_b_input + mat_size(N, K, C8NUM);
-  } else {
-    output = mat_c;
-  }
+  float *mat_a_input = (float *)mat_a;
+  float *mat_b_input = (float *)mat_b;
 
 #ifdef ENABLE_ARM32
-  if (ta) {
-    RowMajor2Row4MajorStride(mat_a, mat_a_input, K, M, lda);
-  } else {
-    RowMajor2Col4MajorStride(mat_a, mat_a_input, M, K, lda);
+  if (!cb->ca) {
+    if (ta) {
+      RowMajor2Row4MajorStride(mat_a, mat_a_input, K, M, lda);
+    } else {
+      RowMajor2Col4MajorStride(mat_a, mat_a_input, M, K, lda);
+    }
   }
 #else
-  if (ta) {
-    RowMajor2Row12MajorStride(mat_a, mat_a_input, K, M, lda);
-  } else {
-    RowMajor2Col12MajorStride(mat_a, mat_a_input, M, K, lda);
+  if (!gcb->ca) {
+    mat_a_input = fworkspace;
+    fworkspace  +=  mat_size(M, K, num);
+    if (ta) {
+      RowMajor2Row12MajorStride(mat_a, mat_a_input, K, M, lda);
+    } else {
+      RowMajor2Col12MajorStride(mat_a, mat_a_input, M, K, lda);
+    }
   }
 #endif
-
-  if (tb) {
-    RowMajor2Col8MajorStride(mat_b, mat_b_input, N, K, ldb);
-  } else {
-    RowMajor2Row8MajorStride(mat_b, mat_b_input, K, N, ldb);
+  if (!gcb->cb) {
+    mat_b_input = fworkspace;
+    fworkspace += mat_size(N, K, C8NUM);
+    if (tb) {
+      RowMajor2Col8MajorStride(mat_b, mat_b_input, N, K, ldb);
+    } else {
+      RowMajor2Row8MajorStride(mat_b, mat_b_input, K, N, ldb);
+    }
   }
-
-  MatMulOpt(mat_a_input, mat_b_input, output, NULL, ActType_No, K, M, N, ldc, OutType_Nhwc);
+  if (incremental) output = fworkspace;
+  MatMulOpt(mat_a_input, mat_b_input, output, gcb->bias, gcb->atype, K, M, N, ldc, OutType_Nhwc);
   if (incremental) addv(output, mat_c, beta, M, N, ldc);
+  gcb->mat_a = mat_a_input;
+  gcb->mat_b = mat_b_input;
 }

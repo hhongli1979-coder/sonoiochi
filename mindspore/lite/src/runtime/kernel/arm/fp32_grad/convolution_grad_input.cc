@@ -95,12 +95,23 @@ int ConvolutionGradInputCPUKernel::Execute(int task_id) {
   memset(dx_addr, 0, sizeof(float) * batch * in_ch * in_h * in_w);
   for (i = 0; i < batch; ++i) {
     for (j = 0; j < groups; ++j) {
+      GemmCb gcb;
       for (int ci = 0; ci < m; ci += chunk) {
+        float *mat_b;
+        if (ci == 0) {
+          mat_b = w_addr + j * nweights / groups;
+          gcb.ca = 0;
+          gcb.cb = 0;
+          gcb.bias = nullptr;
+          gcb.atype = ActType_No;
+        } else {
+          mat_b = gcb.mat_b;
+          gcb.cb = 1;
+        }
         int real_chunk = MSMIN(m - ci, chunk);
         float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
-        float *mat_b = w_addr + j * nweights / groups;
         float *mat_c = workspace;
-        gemm_matmul(0, 0, real_chunk, n, k, 1, mat_a, out_ch, mat_b, n, 0, mat_c, n, mat_workspace);
+        GemmMatmulPlus(0, 0, real_chunk, n, k, 1, mat_a, out_ch, mat_b, n, 0, mat_c, n, mat_workspace, &gcb);
         rolling_col2im_hwc(mat_c, dx_addr + (i * groups) * (in_ch / groups) * in_h * in_w + j * (in_ch / groups),
                            conv_param, real_chunk, ci);
       }
