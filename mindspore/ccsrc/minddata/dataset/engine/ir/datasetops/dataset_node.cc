@@ -241,14 +241,18 @@ DatasetNode::DatasetNode() {
 
 void DatasetNode::AddChild(std::shared_ptr<DatasetNode> child) {
   children_.push_back(child);
-  child->parent_ = this;
+  if (child != nullptr) {
+    child->parent_ = this;
+  }
 }
 
 void DatasetNode::AddChildren(std::vector<std::shared_ptr<DatasetNode>> children) {
-  for (auto const& elem : children) {
-    elem->parent_ = this;
-  }
   children_ = children;
+  for (auto const& elem : children) {
+    if (elem != nullptr) {
+      elem->parent_ = this;
+    }
+  }
 }
 
 Status DatasetNode::Remove() {
