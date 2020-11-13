@@ -95,7 +95,7 @@ void DeConvInt8CPUKernel::CheckSupportOptimize() {
   support_optimize_ = true;
   matmul_func_ = MatMulInt8_16x4;
 #ifdef ENABLE_ARM64
-  void *optimize_op_handler = OptimizeModule::GetInstance()->optimized_op_handler_;
+  void *optimize_op_handler = OptimizeModule::GetInstance()->optimized_op_handler();
   if (optimize_op_handler != nullptr) {
     dlerror();
     *(reinterpret_cast<void **>(&matmul_func_)) = dlsym(optimize_op_handler, "MatMulR4Int8_optimize_handler");

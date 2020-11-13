@@ -1,0 +1,716 @@
+--------- beginning of system
+11-06 14:16:15.282  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:16:16.391  1325  1672 I HwBatteryService: quick charge status : 0
+11-06 14:16:16.391  1325  1672 D HwBatteryService: onUEvent fcpStatus = 0
+11-06 14:16:16.391  1325  1672 D HwBatteryService: onUEvent scpStatus = 0 ,ovpStatus = 0
+11-06 14:16:16.391  1325  1672 I HwBatteryService: handleWirelessTxStatus
+11-06 14:16:16.391  1325  1672 I HwBatteryService: switch not open, return, mWirelessTxFlag : 0
+11-06 14:16:16.391  1325  1672 W HwBatteryService: need return. Invalid value: 0
+11-06 14:16:16.391  1325  1672 D HwBatteryService: setHwChargeTimeRemaining, time = -1 String time: 0
+11-06 14:16:21.284  1325  1490 I AppEyeFwkBlock: do monitor
+--------- beginning of main
+11-06 14:16:20.068  2009  2566 I chatty  : uid=1000(system) OllieServiceThr expire 1 line
+11-06 14:16:30.104  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:16:32.146  2015  3009 I HwNaturalBase: [Timer-1]: MultiUserManagerService:  getNotActiveUser start
+11-06 14:16:34.741  2299  2900 D SleepClean: run sleepClean start
+11-06 14:16:37.848   939  3738 E Thermal-daemon:ambient: calc_ambient_temp: median filter output 31542
+11-06 14:16:37.848   939  3738 E Thermal-daemon:ambient: ambient_sample: write temp 31542 to ambient node
+11-06 14:16:38.221  2015  2792 I HwNaturalBase: [CommonHandler]: 28406Kb ram is used.
+11-06 14:16:40.144  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:16:39.291  1325  1490 I chatty  : uid=1000(system) monitor thread identical 3 lines
+11-06 14:16:45.293  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:16:47.103  1325  1672 I HwBatteryService: quick charge status : 0
+11-06 14:16:47.103  1325  1672 D HwBatteryService: onUEvent fcpStatus = 0
+11-06 14:16:47.103  1325  1672 D HwBatteryService: onUEvent scpStatus = 0 ,ovpStatus = 0
+11-06 14:16:47.103  1325  1672 I HwBatteryService: handleWirelessTxStatus
+11-06 14:16:47.103  1325  1672 I HwBatteryService: switch not open, return, mWirelessTxFlag : 0
+11-06 14:16:47.103  1325  1672 W HwBatteryService: need return. Invalid value: 0
+11-06 14:16:47.103  1325  1672 D HwBatteryService: setHwChargeTimeRemaining, time = -1 String time: 0
+11-06 14:16:49.506  2299  2662 I CoreService: CoreService pss : 20427, charging:true
+11-06 14:16:49.572  2299  2662 I m.huawei.iawar: Explicit concurrent copying GC freed 6454(494KB) AllocSpace objects, 20(400KB) LOS objects, 69% free, 2754KB/8898KB, paused 177us total 65.205ms
+11-06 14:16:50.169  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:16:51.293  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:16:53.328   898  2028 I maple   : [GC] Start force
+11-06 14:16:53.329   898  2028 D maple   : non-recursive thread list lock level=16 rec=0 owner=0 
+11-06 14:16:53.362   898  2028 D maple   : non-recursive thread list lock level=16 rec=0 owner=0 
+11-06 14:16:53.366   898  2028 I maple   : Force GC finished
+11-06 14:16:53.367   898  2028 I maple   :  NaiveRC GC for force: async:collected objects: 0(0B), 91.1917% utilization (3MiB/3MiB), max pause: 242us, total pause: 396us, total GC time: 38ms
+11-06 14:16:56.856   939   939 E Thermal-daemon:hw_thermal: [shell_frame] temp_new :32  temp_old :33
+11-06 14:16:56.857  2299 17532 I ThermalTrace_ThermalRaise: Shell:34,33,32,currentBatteryTemp:34
+11-06 14:16:56.858   939   939 E Thermal-daemon:hw_thermal: Report temperature: [shell_frame] temp :32  report_threshold:1
+11-06 14:17:00.202  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:17:03.724  2009  3499 I DPMS_DeviceStatusMonitor: start to decode device id.
+11-06 14:17:03.724  2009  3499 W DPMS_DeviceStatusMonitor: decode device id fail.
+11-06 14:17:03.724  2009  3499 I DPMS_DeviceStatusMonitor: check if need to loop.
+11-06 14:17:03.724  2009  3499 I DPMS_DeviceStatusMonitor: no online device to execute command
+11-06 14:16:57.294  1325  1490 I chatty  : uid=1000(system) monitor thread identical 1 line
+11-06 14:17:03.296  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:17:03.820   938   995 I storaged: storaged_t::event: storage_info refreshed.
+11-06 14:17:09.299  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:17:10.240  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:17:15.299  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:17:17.826  1325  1672 I HwBatteryService: quick charge status : 0
+11-06 14:17:17.826  1325  1672 D HwBatteryService: onUEvent fcpStatus = 0
+11-06 14:17:17.826  1325  1672 D HwBatteryService: onUEvent scpStatus = 0 ,ovpStatus = 0
+11-06 14:17:17.826  1325  1672 I HwBatteryService: handleWirelessTxStatus
+11-06 14:17:17.826  1325  1672 I HwBatteryService: switch not open, return, mWirelessTxFlag : 0
+11-06 14:17:17.826  1325  1672 W HwBatteryService: need return. Invalid value: 0
+11-06 14:17:17.826  1325  1672 D HwBatteryService: setHwChargeTimeRemaining, time = -1 String time: 0
+11-06 14:17:21.301  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:17:20.274  2009  2566 I chatty  : uid=1000(system) OllieServiceThr identical 1 line
+11-06 14:17:30.311  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:17:32.148  2015  3009 I HwNaturalBase: [Timer-1]: MultiUserManagerService:  getNotActiveUser start
+11-06 14:17:35.932  3831  7621 I TimeController: CAWARENESS: releaseMemory() totalPss : 15323
+11-06 14:17:35.932  3831  7621 I TimeController: CAWARENESS: releaseMemory() current memory less than standard
+11-06 14:17:37.942   939  3738 E Thermal-daemon:ambient: calc_ambient_temp: median filter output 31689
+11-06 14:17:37.943   939  3738 E Thermal-daemon:ambient: ambient_sample: write temp 31689 to ambient node
+11-06 14:17:38.280  2015  2792 I HwNaturalBase: [CommonHandler]: 28410Kb ram is used.
+11-06 14:17:40.340  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:17:42.478  2518  3272 I fwkit_EvilKitRecognitionService: [I/fwkit/fwkit_EvilKitRecognitionService 2518:48 EvilKitRecognitionService.java:968] memory monitor handler send delay message(5 min)
+11-06 14:17:42.478  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.478  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.480  2518  3272 I fwkit_kims: [I/fwkit/fwkit_kims 2518:48 KIMSServiceController.java:661] kit name: ekris illegal. Pay attention start with :
+11-06 14:17:42.480  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.480  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.481  2518  3272 I fwkit_kims: [I/fwkit/fwkit_kims 2518:48 KIMSServiceController.java:1028] getPackageNameByKitName success. PackageName is: com.huawei.hms.ekr
+11-06 14:17:42.481  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.481  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.481  2518  3272 I fwkit_kams_scheduler: [I/fwkit/fwkit_kams_scheduler 2518:48 StubScheduler.java:334]  [ KAMS ] RemoteConfig ProcessName: { com.huawei.hwid.container3}
+11-06 14:17:42.481  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.481  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.482  2518  3272 I fwkit_kams: [I/fwkit/fwkit_kams 2518:48 KAMSServiceController.java:1011] [getKcsForAIDLRequest] Assign com.huawei.hwid.container3 for ekr aidl request
+11-06 14:17:42.482  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.482  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.503  6344 18449 I fwkit_HmsProfiler: [I/fwkit/fwkit_HmsProfiler 6344:42731 HmsProfiler.java:218] simple not upload or memory flag is false.
+11-06 14:17:42.503  6344 18449 I fwkit_msg_invoke_remote: [I/fwkit/fwkit_msg_invoke_remote 6344:42731 AIDLInvokeRemote.java:84] execute requestId:39f1d86e-456b-44e1-81ba-3cb47026a363 uri:ekr.memory
+11-06 14:17:42.503  6344 18449 I fwkit_HmsProfiler: [I/fwkit/fwkit_HmsProfiler 6344:42731 HmsProfiler.java:260] simple not upload trace info.
+11-06 14:17:42.503  6344 18449 I fwkit_msg_fr: [I/fwkit/fwkit_msg_fr 6344:42731 FinderRemote.java:76] findRequest uri: ekr.memory apiLevel: 1
+11-06 14:17:42.504  6344 18449 I fwkit_HmsProfiler: [I/fwkit/fwkit_HmsProfiler 6344:42731 HmsProfiler.java:260] simple not upload trace info.
+11-06 14:17:42.504  6344 18449 I fwkit_kac_kitloader: [I/fwkit/fwkit_kac_kitloader 6344:42731 KitLoaderManager.java:182] Kit already exits, no need to reload 
+11-06 14:17:42.505  2518  4128 I fwkit_kims: [I/fwkit/fwkit_kims 2518:199 KIMSServiceController.java:661] kit name: ekris illegal. Pay attention start with :
+11-06 14:17:42.505  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.505  2518  4128 I fwkit_kims: [I/fwkit/fwkit_kims 2518:199 KIMSServiceController.java:1028] getPackageNameByKitName success. PackageName is: com.huawei.hms.ekr
+11-06 14:17:42.505  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.506  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.506  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.506  6344 18449 I fwkit_msg_aidl_request: [I/fwkit/fwkit_msg_aidl_request 6344:42731 AIDLRequest.java:119] execute, uri: ekr.memory
+11-06 14:17:42.506  6344 18449 I fwkit_ekr_tm: addTask: MemoryTask
+11-06 14:17:42.506  6344 18449 I fwkit_ekr_tm: bindService
+11-06 14:17:42.506  2518  4128 I fwkit_kams: [I/fwkit/fwkit_kams 2518:199 KAMSServiceController.java:598]  [ KAMS ] Service Kit ComponentName: {com.huawei.hms.ekr/com.huawei.hms.ekr.TaskService}
+11-06 14:17:42.507  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.507  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.508  6344  7094 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.509  2518  4128 I fwkit_kims: [I/fwkit/fwkit_kims 2518:199 KIMSServiceController.java:329] get ServiceInfo success. componentName: ComponentInfo{com.huawei.hms.ekr/com.huawei.hms.ekr.TaskService}
+11-06 14:17:42.510  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.510  2518  4128 I fwkit_kams_scheduler: [I/fwkit/fwkit_kams_scheduler 2518:199 StubScheduler.java:294]  [ KAMS ] RemoteConfig ProcessName: { com.huawei.hwid.container3}
+11-06 14:17:42.510  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.510  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.510  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.512  2518  4128 W fwkit_kit_breaker: [W/fwkit/fwkit_kit_breaker 2518:199 KitBreaker.java:327] isNeedBreaker kitBreakerInfos is null or empty
+11-06 14:17:42.512  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.512  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.513  2518  4128 I fwkit_kims: [I/fwkit/fwkit_kims 2518:199 KIMSServiceController.java:651] get KitInfoList success. By package name: com.huawei.hms.ekr
+11-06 14:17:42.513  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.513  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.514  6344  7076 I fwkit_kac_kitloader: [I/fwkit/fwkit_kac_kitloader 6344:95 KitLoaderManager.java:182] Kit already exits, no need to reload 
+11-06 14:17:42.515  6344  7094 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.521  6344 18451 I fwkit_MemoryTask: MemoryTask start.
+11-06 14:17:42.521  6344 18451 I fwkit_MemoryTask: runMonitorTask run comming.
+11-06 14:17:42.521  6344 18451 I fwkit_EkrUtil: Is China ROM and no need to check ANALYTICS_STATE
+11-06 14:17:42.522  6344 18449 I fwkit_HmsProfiler: [I/fwkit/fwkit_HmsProfiler 6344:42731 HmsProfiler.java:218] simple not upload or memory flag is false.
+11-06 14:17:42.522  6344 18451 I fwkit_process_utils: [getFwkProcsNoOOBE] fwk process set 7[com.huawei.hwid.nobreakcontainer, com.huawei.hwid.persistent, com.huawei.hwid.core, com.huawei.hwid.container1, com.huawei.hwid.container2, com.huawei.hwid, com.huawei.hwid.container3]
+11-06 14:17:42.522  6344 18451 I fwkit_MemoryTask: uploadMemInfo comming.
+11-06 14:17:42.522  6344  7094 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.524  6344 18451 I fwkit_MemoryTask: memory info need sampled, no record into db.
+11-06 14:17:42.524  6344 18451 I fwkit_MemoryTask: uploadMemInfo comming.
+11-06 14:17:42.527  6344  6344 I fwkit_kac_service_help: [I/fwkit/fwkit_kac_service_help 6344:1 ContainerServiceHelper.java:63] ContainerServiceHelper instance be created!
+11-06 14:17:42.528  6344  7094 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.529  2518  4128 I fwkit_kams_session: [I/fwkit/fwkit_kams_session 2518:199 SessionManager.java:181] [verifySession] passed!
+11-06 14:17:42.529  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.529  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.530  2518  4128 I fwkit_kims: [I/fwkit/fwkit_kims 2518:199 KIMSServiceController.java:661] kit name: ekris illegal. Pay attention start with :
+11-06 14:17:42.530  2518  4128 I fwkit_kims: [I/fwkit/fwkit_kims 2518:199 KIMSServiceController.java:1028] getPackageNameByKitName success. PackageName is: com.huawei.hms.ekr
+11-06 14:17:42.530  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.530  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.530  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.530  6344  6344 I fwkit_kac_kitloader: [I/fwkit/fwkit_kac_kitloader 6344:1 KitLoaderManager.java:182] Kit already exits, no need to reload 
+11-06 14:17:42.530  2518  4128 I fwkit_kims: [I/fwkit/fwkit_kims 2518:199 KIMSServiceController.java:661] kit name: ekris illegal. Pay attention start with :
+11-06 14:17:42.531  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.531  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.531  2518  4128 I fwkit_kims: [I/fwkit/fwkit_kims 2518:199 KIMSServiceController.java:1028] getPackageNameByKitName success. PackageName is: com.huawei.hms.ekr
+11-06 14:17:42.531  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.531  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.531  6344  7094 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.531  6344  6344 I fwkit_kac_kitloader: [I/fwkit/fwkit_kac_kitloader 6344:1 KitLoaderManager.java:399] when inject get kit info:ekr_50001304
+11-06 14:17:42.531  6344  6344 I fwkit_ekr_tm_service: onCreate
+11-06 14:17:42.531  6344  6344 I fwkit_kac_service_dele: [I/fwkit/fwkit_kac_service_dele 6344:1 ServiceDelegateImpl.java:64] kit class no need to reload again!
+11-06 14:17:42.532  6344  7094 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.532  2518  4128 I fwkit_kams_stubmanager: [I/fwkit/fwkit_kams_stubmanager 2518:199 StubManagerService.java:257] [ KAMS ] Notify kit ComponentName:{com.huawei.hms.ekr/com.huawei.hms.ekr.TaskService} ,Status: {1} ,stub ComponentName:{com.huawei.hwid/com.huawei.hms.runtimekit.stub.HMSKitC3NEStubService1}
+11-06 14:17:42.532  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.532  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.532  2518  3272 I fwkit_EvilKitRecognitionService: [I/fwkit/fwkit_EvilKitRecognitionService 2518:48 EvilKitRecognitionService.java:787] kitComponentCreate start
+11-06 14:17:42.532  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.532  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.533  2518  4128 E fwkit_kims: [E/fwkit/fwkit_kims 2518:199 KIMSServiceController.java:817] the componentName is null
+11-06 14:17:42.533  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.533  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.533  2518  4128 W fwkit_kims: [W/fwkit/fwkit_kims 2518:199 KIMSServiceController.java:322] cannot find any ComponentInfo in DB. componentName: null
+11-06 14:17:42.533  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.533  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.533  2518  4128 I fwkit_kams_pr: [I/fwkit/fwkit_kams_pr 2518:199 ProcessRecord.java:851] [ KAMS ] NOTIFY ONSTART SUCCESS:ComponentInfo{com.huawei.hwid/com.huawei.hms.runtimekit.stub.HMSKitC3NEStubService1}ComponentInfo{com.huawei.hms.ekr/com.huawei.hms.ekr.TaskService}
+11-06 14:17:42.533  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.533  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.533  6344  6344 I fwkit_ekr_tm_service: service onBind
+11-06 14:17:42.533  2518  3280 I fwkit_EvilKitRecognitionService: [I/fwkit/fwkit_EvilKitRecognitionService 2518:53 EvilKitRecognitionService.java:863] on event start
+11-06 14:17:42.533  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.533  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.533  6344  6344 I fwkit_HmsProfiler: [I/fwkit/fwkit_HmsProfiler 6344:1 HmsHiAnalyticsClient.java:136] Is China ROM and no need to check ANALYTICS_STATE
+11-06 14:17:42.533  2518  3280 I fwkit_EvilKitRecognitionService: [I/fwkit/fwkit_EvilKitRecognitionService 2518:53 EvilKitRecognitionService.java:863] on event start
+11-06 14:17:42.533  2518  3280 I fwkit_EvilKitRecognitionService: [I/fwkit/fwkit_EvilKitRecognitionService 2518:53 EvilKitRecognitionService.java:863] on event start
+11-06 14:17:42.534  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.534  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.534  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.534  6344  6344 I fwkit_HmsProfiler: [I/fwkit/fwkit_HmsProfiler 6344:1 HmsProfiler.java:427] traceApiEvent input : com.huawei.hms.ekr_50001304
+11-06 14:17:42.534  2518  3280 I fwkit_EvilKitRecognitionService: [I/fwkit/fwkit_EvilKitRecognitionService 2518:53 EvilKitRecognitionService.java:863] on event start
+11-06 14:17:42.534  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.534  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.534  2518  3280 I fwkit_EvilKitRecognitionService: [I/fwkit/fwkit_EvilKitRecognitionService 2518:53 EvilKitRecognitionService.java:863] on event start
+11-06 14:17:42.534  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.534  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.534  6344  7094 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.534  6344  6344 I fwkit_HmsProfiler: [I/fwkit/fwkit_HmsProfiler 6344:1 HmsProfiler.java:483] traceApiEvent update kit info time.
+11-06 14:17:42.535  6344  7094 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.535  6344  6344 I fwkit_HmsProfiler: [I/fwkit/fwkit_HmsProfiler 6344:1 HmsProfiler.java:435] simple not upload trace info.
+11-06 14:17:42.535  6344  7094 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.536  2518  3280 I fwkit_EvilKitRecognitionService: [I/fwkit/fwkit_EvilKitRecognitionService 2518:53 EvilKitRecognitionService.java:863] on event start
+11-06 14:17:42.536  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.536  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.537  2518  3280 I fwkit_EvilKitRecognitionService: [I/fwkit/fwkit_EvilKitRecognitionService 2518:53 EvilKitRecognitionService.java:863] on event start
+11-06 14:17:42.537  2518  3280 I fwkit_EvilKitRecognitionService: [I/fwkit/fwkit_EvilKitRecognitionService 2518:53 EvilKitRecognitionService.java:863] on event start
+11-06 14:17:42.537  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.537  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.537  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.537  6344  6344 I fwkit_ekr_tm: onServiceConnected, com.huawei.hms.runtimekit.stub.HMSKitC3NEStubService1
+11-06 14:17:42.537  2518  3280 I fwkit_EvilKitRecognitionService: [I/fwkit/fwkit_EvilKitRecognitionService 2518:53 EvilKitRecognitionService.java:863] on event start
+11-06 14:17:42.538  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.538  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.538  2518  3280 I fwkit_EvilKitRecognitionService: [I/fwkit/fwkit_EvilKitRecognitionService 2518:53 EvilKitRecognitionService.java:863] on event start
+11-06 14:17:42.538  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.538  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.538  2518  3280 I fwkit_EvilKitRecognitionService: [I/fwkit/fwkit_EvilKitRecognitionService 2518:53 EvilKitRecognitionService.java:863] on event start
+11-06 14:17:42.538  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.538  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.538  2518  3272 W fwkit_EvilKitRecognitionService: [W/fwkit/fwkit_EvilKitRecognitionService 2518:48 EvilKitRecognitionService.java:831] event list is empty
+11-06 14:17:42.538  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.538  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.538  2518  3272 I fwkit_EvilKitRecognitionService: [I/fwkit/fwkit_EvilKitRecognitionService 2518:48 EvilKitRecognitionService.java:807] kitComponentCreate end
+11-06 14:17:42.538  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.538  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.549  6344 18451 I fwkit_MemoryTask: memory info need sampled, no record into db.
+11-06 14:17:42.549  6344 18451 I fwkit_MemoryTask: uploadMemInfo comming.
+11-06 14:17:42.603  6344 18451 I fwkit_MemoryTask: memory info need sampled, no record into db.
+11-06 14:17:42.603  6344 18451 I fwkit_MemoryTask: uploadMemInfo comming.
+11-06 14:17:42.603  2518  3272 W fwkit_EvilKitRecognitionService: [W/fwkit/fwkit_EvilKitRecognitionService 2518:48 EvilKitRecognitionService.java:542] getMemThreshold not contains 6
+11-06 14:17:42.603  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.603  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.603  2518  3272 W fwkit_EvilKitRecognitionService: [W/fwkit/fwkit_EvilKitRecognitionService 2518:48 EvilKitRecognitionService.java:1066] getCoreResidentMem remoteConfig memory is invalid, use default: 61440
+11-06 14:17:42.603  2518  3272 I fwkit_EvilKitRecognitionService: [I/fwkit/fwkit_EvilKitRecognitionService 2518:48 EvilKitRecognitionService.java:1043] core process memory is over threshold, need report.
+11-06 14:17:42.603  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.604  2518  3272 I fwkit_HmsProfiler: [I/fwkit/fwkit_HmsProfiler 2518:48 HmsHiAnalyticsClient.java:136] Is China ROM and no need to check ANALYTICS_STATE
+11-06 14:17:42.604  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.604  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.604  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.604  2518  3272 I fwkit_HmsProfiler: [I/fwkit/fwkit_HmsProfiler 2518:48 HmsHiAnalyticsClient.java:136] Is China ROM and no need to check ANALYTICS_STATE
+11-06 14:17:42.604  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.604  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.604  2518  3272 I fwkit_HmsProfiler: [I/fwkit/fwkit_HmsProfiler 2518:48 HmsHiAnalyticsClient.java:375] getfwkitVersion runtimeVersionCode is: 50001304
+11-06 14:17:42.604  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.604  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.606  2518  3248 I fwkit_remoteconfig: [I/fwkit/fwkit_remoteconfig 2518:43 RemoteConfigManager.java:429] NetWork not Connect delay 6928236
+11-06 14:17:42.606  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.607  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.607  2518  3248 I fwkit_remoteconfig: [I/fwkit/fwkit_remoteconfig 2518:43 RemoteConfigManager.java:384] get from cloud delay 6928236
+11-06 14:17:42.607  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.607  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.607  2518  3272 I fwkit_HmsProfiler: [I/fwkit/fwkit_HmsProfiler 2518:48 HmsHiAnalyticsClient.java:286] eventTag is: ramabnormal
+11-06 14:17:42.608  2518  3272 W fwkit_EvilKitRecognitionService: [W/fwkit/fwkit_EvilKitRecognitionService 2518:48 EvilKitRecognitionService.java:1049] core memory reach restart threshold
+11-06 14:17:42.608  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.608  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.608  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.628  6344 18451 I fwkit_MemoryTask: memory info need sampled, no record into db.
+11-06 14:17:42.628  2518  3272 W fwkit_EvilKitRecognitionService: [W/fwkit/fwkit_EvilKitRecognitionService 2518:48 EvilKitRecognitionService.java:603] getPersistentStartUpMem tmpMap not contains ramSize: 6
+11-06 14:17:42.628  6344 18451 I fwkit_ekr_tm: task finished MemoryTask
+11-06 14:17:42.628  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.628  6344 18451 I fwkit_ekr_tm: unbindService
+11-06 14:17:42.628  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.628  2518  3248 I fwkit_remoteconfig: [I/fwkit/fwkit_remoteconfig 2518:43 RemoteConfigManager.java:429] NetWork not Connect delay 3896739
+11-06 14:17:42.629  2518  3248 I fwkit_remoteconfig: [I/fwkit/fwkit_remoteconfig 2518:43 RemoteConfigManager.java:384] get from cloud delay 3896739
+11-06 14:17:42.629  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.629  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.629  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.631  6344  6344 I fwkit_HmsProfiler: [I/fwkit/fwkit_HmsProfiler 6344:1 HmsHiAnalyticsClient.java:136] Is China ROM and no need to check ANALYTICS_STATE
+11-06 14:17:42.632  6344  6344 I fwkit_HmsProfiler: [I/fwkit/fwkit_HmsProfiler 6344:1 HmsProfiler.java:427] traceApiEvent input : com.huawei.hms.ekr_50001304
+11-06 14:17:42.632  6344  6344 I fwkit_HmsProfiler: [I/fwkit/fwkit_HmsProfiler 6344:1 HmsProfiler.java:435] simple not upload trace info.
+11-06 14:17:42.632  6344  6344 I fwkit_ekr_tm_service: onUnbind
+11-06 14:17:42.632  6344  7094 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.632  6344  6344 I fwkit_ekr_tm_service: onDestroy
+11-06 14:17:42.632  2518  4128 I fwkit_kams_stubmanager: [I/fwkit/fwkit_kams_stubmanager 2518:199 StubManagerService.java:257] [ KAMS ] Notify kit ComponentName:{com.huawei.hms.ekr/com.huawei.hms.ekr.TaskService} ,Status: {2} ,stub ComponentName:{com.huawei.hwid/com.huawei.hms.runtimekit.stub.HMSKitC3NEStubService1}
+11-06 14:17:42.633  2518  4128 I fwkit_kams_pr: [I/fwkit/fwkit_kams_pr 2518:199 ProcessRecord.java:1016] [ KAMS ] stub status wait for use!
+11-06 14:17:42.633  2518  4128 I fwkit_kams_pr: [I/fwkit/fwkit_kams_pr 2518:199 ProcessRecord.java:1026] [ KAMS ] NOTIFY ONSTOP SUCCESS:{com.huawei.hwid/com.huawei.hms.runtimekit.stub.HMSKitC3NEStubService1}{com.huawei.hms.ekr/com.huawei.hms.ekr.TaskService}
+11-06 14:17:42.633  6344  7094 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:42.633  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.633  2518  3221 I chatty  : uid=10071(com.huawei.hwid) Core-LogWrite identical 1 line
+11-06 14:17:42.633  2518  3221 D LogWrite: wtf Exception
+11-06 14:17:42.633  2518  3221 D AppLogManager: PrintWoker poll timeout , shutdown
+11-06 14:17:39.303  1325  1490 I chatty  : uid=1000(system) monitor thread identical 3 lines
+11-06 14:17:45.304  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:17:48.553  1325  1672 I HwBatteryService: quick charge status : 0
+11-06 14:17:48.554  1325  1672 D HwBatteryService: onUEvent fcpStatus = 0
+11-06 14:17:48.554  1325  1672 D HwBatteryService: onUEvent scpStatus = 0 ,ovpStatus = 0
+11-06 14:17:48.554  1325  1672 I HwBatteryService: handleWirelessTxStatus
+11-06 14:17:48.554  1325  1672 I HwBatteryService: switch not open, return, mWirelessTxFlag : 0
+11-06 14:17:48.554  1325  1672 W HwBatteryService: need return. Invalid value: 0
+11-06 14:17:48.554  1325  1672 D HwBatteryService: setHwChargeTimeRemaining, time = -1 String time: 0
+11-06 14:17:50.368  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:17:51.304  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:17:57.305  1325  1490 I chatty  : uid=1000(system) monitor thread identical 1 line
+11-06 14:18:03.306  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:18:03.821   938   995 I storaged: storaged_t::event: storage_info refreshed.
+11-06 14:18:09.306  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:18:00.392  2009  2566 I chatty  : uid=1000(system) OllieServiceThr identical 1 line
+11-06 14:18:10.414  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:18:11.936   939   939 E Thermal-daemon:hw_thermal: [shell_frame] temp_new :33  temp_old :32
+11-06 14:18:11.938  2299 17532 I ThermalTrace_ThermalRaise: Shell:33,32,33,currentBatteryTemp:34
+11-06 14:18:11.938   939   939 E Thermal-daemon:hw_thermal: Report temperature: [shell_frame] temp :33  report_threshold:1
+11-06 14:18:15.307  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:18:19.266  1325  1672 I HwBatteryService: quick charge status : 0
+11-06 14:18:19.266  1325  1672 D HwBatteryService: onUEvent fcpStatus = 0
+11-06 14:18:19.266  1325  1672 D HwBatteryService: onUEvent scpStatus = 0 ,ovpStatus = 0
+11-06 14:18:19.266  1325  1672 I HwBatteryService: handleWirelessTxStatus
+11-06 14:18:19.266  1325  1672 I HwBatteryService: switch not open, return, mWirelessTxFlag : 0
+11-06 14:18:19.266  1325  1672 W HwBatteryService: need return. Invalid value: 0
+11-06 14:18:19.266  1325  1672 D HwBatteryService: setHwChargeTimeRemaining, time = -1 String time: 0
+11-06 14:18:20.439  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:18:21.308  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:18:30.464  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:18:32.148  2015  3009 I HwNaturalBase: [Timer-1]: MultiUserManagerService:  getNotActiveUser start
+11-06 14:18:34.779  2299  2900 D SleepClean: run sleepClean start
+11-06 14:18:38.003   939  3738 E Thermal-daemon:ambient: calc_ambient_temp: median filter output 31689
+11-06 14:18:38.003   939  3738 E Thermal-daemon:ambient: ambient_sample: write temp 31689 to ambient node
+11-06 14:18:38.339  2015  2792 I HwNaturalBase: [CommonHandler]: 28410Kb ram is used.
+11-06 14:18:40.490  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:18:49.425  3986  4557 I DataSrv-10.5.0.301-O-0528-22:45-WatchMan: message come: 0
+11-06 14:18:49.426  3986  4557 I DataSrv-10.5.0.301-O-0528-22:45-WatchMan: processStateMachineCheck
+11-06 14:18:49.427  3986  4557 I DataSrv-10.5.0.301-O-0528-22:45-VSimManager: handleEvent async
+11-06 14:18:49.428  3986  4557 I DataSrv-10.5.0.301-O-0528-22:45-StateManager: handleEvent prepare[3567]: HEART_BEAT
+11-06 14:18:49.430  3986 18459 I DataSrv-10.5.0.301-O-0528-22:45-StateManager: handleEvent run: HEART_BEAT
+11-06 14:18:49.431  3986 18459 I DataSrv-10.5.0.301-O-0528-22:45-StateManager: handleEvent end: HEART_BEAT
+11-06 14:18:49.432  3986 18459 I DataSrv-10.5.0.301-O-0528-22:45-WatchMan: onHeartBeat
+11-06 14:18:39.309  1325  1490 I chatty  : uid=1000(system) monitor thread identical 3 lines
+11-06 14:18:45.309  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:18:49.985  1325  1672 I HwBatteryService: quick charge status : 0
+11-06 14:18:49.985  1325  1672 D HwBatteryService: onUEvent fcpStatus = 0
+11-06 14:18:49.985  1325  1672 D HwBatteryService: onUEvent scpStatus = 0 ,ovpStatus = 0
+11-06 14:18:49.985  1325  1672 I HwBatteryService: handleWirelessTxStatus
+11-06 14:18:49.985  1325  1672 I HwBatteryService: switch not open, return, mWirelessTxFlag : 0
+11-06 14:18:49.985  1325  1672 W HwBatteryService: need return. Invalid value: 0
+11-06 14:18:49.986  1325  1672 D HwBatteryService: setHwChargeTimeRemaining, time = -1 String time: 0
+11-06 14:18:50.514  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:18:51.310  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:18:57.310  1325  1490 I chatty  : uid=1000(system) monitor thread identical 1 line
+11-06 14:19:03.311  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:19:03.822   938   995 I storaged: storaged_t::event: storage_info refreshed.
+11-06 14:19:00.539  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:19:05.184  2299  2299 D PGApp   : monitor memory pss : 20234 Pid : 2299
+11-06 14:19:09.311  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:19:10.560  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:19:15.312  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:19:20.707  1325  1672 I HwBatteryService: quick charge status : 0
+11-06 14:19:20.707  1325  1672 D HwBatteryService: onUEvent fcpStatus = 0
+11-06 14:19:20.707  1325  1672 D HwBatteryService: onUEvent scpStatus = 0 ,ovpStatus = 0
+11-06 14:19:20.707  1325  1672 I HwBatteryService: handleWirelessTxStatus
+11-06 14:19:20.707  1325  1672 I HwBatteryService: switch not open, return, mWirelessTxFlag : 0
+11-06 14:19:20.707  1325  1672 W HwBatteryService: need return. Invalid value: 0
+11-06 14:19:20.707  1325  1672 D HwBatteryService: setHwChargeTimeRemaining, time = -1 String time: 0
+11-06 14:19:21.312  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:19:20.585  2009  2566 I chatty  : uid=1000(system) OllieServiceThr identical 1 line
+11-06 14:19:30.609  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:19:32.149  2015  3009 I HwNaturalBase: [Timer-1]: MultiUserManagerService:  getNotActiveUser start
+11-06 14:19:36.065  3831  7621 I TimeController: CAWARENESS: releaseMemory() totalPss : 15582
+11-06 14:19:36.065  3831  7621 I TimeController: CAWARENESS: releaseMemory() current memory less than standard
+11-06 14:19:38.067   939  3738 E Thermal-daemon:ambient: calc_ambient_temp: median filter output 31618
+11-06 14:19:38.068   939  3738 E Thermal-daemon:ambient: ambient_sample: write temp 31618 to ambient node
+11-06 14:19:38.398  2015  2792 I HwNaturalBase: [CommonHandler]: 28414Kb ram is used.
+11-06 14:19:40.634  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:19:33.313  1325  1490 I chatty  : uid=1000(system) monitor thread identical 2 lines
+11-06 14:19:39.314  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:19:43.972  1325  1325 W DE J DES: [effect] ChargingStateReceiver on recieve, mDisplayManager is null! returned.
+11-06 14:19:43.977  3986 18462 I DataSrv-10.5.0.301-O-0528-22:45-OOBEUtil: agreeOOBEPolicy agree:true ,oobeStatus:1
+11-06 14:19:43.977  1994  1994 W KeyguardUpdateMonitor: ACTION_BATTERY_CHANGED AMP: 1400000; Volt: 4947000
+11-06 14:19:43.977  3986 18462 I DataSrv-10.5.0.301-O-0528-22:45-VSimDynamicBroadcastReceiver: reveive broadcast:android.intent.action.BATTERY_CHANGED
+11-06 14:19:43.977  3986 18462 I DataSrv-10.5.0.301-O-0528-22:45-BusinessAsyncExecutor: processBroadcast
+11-06 14:19:43.977  3986 18462 I DataSrv-10.5.0.301-O-0528-22:45-BusinessAsyncExecutor: processBroadcast do
+11-06 14:19:43.977  1994  1994 W KeyguardUpdateMonitor: ChargingSpeed  Wattage: 6925800 ST: 5000000 --> 7500000
+11-06 14:19:43.977  1994  1994 I KgBattery: BatteryInfo updated:  4lPc1
+11-06 14:19:43.978  1994  1994 W KG_FDT  : isFaceUnlockEnabled 0
+11-06 14:19:43.979  1994  1994 W HwLockScreenPanel: refreshBatteryInfo: null
+11-06 14:19:43.979  1994  1994 W HwLockScreenPanel: Handle message: 100
+11-06 14:19:43.980  2012  2012 D SmartChargeService: update soc and temperature: soc: 77, temp: 340
+11-06 14:19:43.981  2009  2009 D AutoUpdateManager: onReceiveBatteryBroadcast isBatteryCharging:true
+11-06 14:19:43.981  3986  4556 I DataSrv-10.5.0.301-O-0528-22:45-VSimServiceImpl: Battery changed! Current status; 4
+11-06 14:19:43.982  2009  2009 W Settings: Setting device_provisioned has moved from android.provider.Settings.Secure to android.provider.Settings.Global.
+11-06 14:19:43.980  1325  1325 I WifiClientModeImpl: mBcastReceiver: PluggedType = 2 mIsScanCtrlPluggedin = true
+11-06 14:19:43.982  2009  2009 D AutoUpdateManager: isDeviceIdle() isBatteryCharging:true,isWifiConnected:false,isScreenOff:true, isStartupGuideFinished:true, isUserUnlocked:true
+11-06 14:19:43.983  2299  2299 I MsgReceiver: intent action: android.intent.action.BATTERY_CHANGED
+11-06 14:19:43.986  1325  1818 D HwGameAssistantController: isGameForeground? false
+11-06 14:19:43.986  1325  1325 D HwCustTethering: P2P new plugged:2, current plugged:2
+11-06 14:19:45.314  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:19:50.660  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:19:51.315  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:19:51.419  1325  1672 I HwBatteryService: quick charge status : 0
+11-06 14:19:51.419  1325  1672 D HwBatteryService: onUEvent fcpStatus = 0
+11-06 14:19:51.419  1325  1672 D HwBatteryService: onUEvent scpStatus = 0 ,ovpStatus = 0
+11-06 14:19:51.419  1325  1672 I HwBatteryService: handleWirelessTxStatus
+11-06 14:19:51.419  1325  1672 I HwBatteryService: switch not open, return, mWirelessTxFlag : 0
+11-06 14:19:51.419  1325  1672 W HwBatteryService: need return. Invalid value: 0
+11-06 14:19:51.419  1325  1672 D HwBatteryService: setHwChargeTimeRemaining, time = -1 String time: 0
+11-06 14:19:51.441  1325  1325 W DE J DES: [effect] ChargingStateReceiver on recieve, mDisplayManager is null! returned.
+11-06 14:19:51.444  1325  1325 I WifiClientModeImpl: mBcastReceiver: PluggedType = 2 mIsScanCtrlPluggedin = true
+11-06 14:19:51.445  3986 18462 I DataSrv-10.5.0.301-O-0528-22:45-OOBEUtil: agreeOOBEPolicy agree:true ,oobeStatus:1
+11-06 14:19:51.445  3986 18462 I DataSrv-10.5.0.301-O-0528-22:45-VSimDynamicBroadcastReceiver: reveive broadcast:android.intent.action.BATTERY_CHANGED
+11-06 14:19:51.445  3986 18462 I DataSrv-10.5.0.301-O-0528-22:45-BusinessAsyncExecutor: processBroadcast
+11-06 14:19:51.445  3986 18462 I DataSrv-10.5.0.301-O-0528-22:45-BusinessAsyncExecutor: processBroadcast do
+11-06 14:19:51.446  1325  1325 D HwCustTethering: P2P new plugged:2, current plugged:2
+11-06 14:19:51.448  3986  4556 I DataSrv-10.5.0.301-O-0528-22:45-VSimServiceImpl: Battery changed! Current status; 4
+11-06 14:19:51.448  1994  1994 W KeyguardUpdateMonitor: ACTION_BATTERY_CHANGED AMP: 1400000; Volt: 4999000
+11-06 14:19:51.448  1994  1994 W KeyguardUpdateMonitor: ChargingSpeed  Wattage: 6998600 ST: 5000000 --> 7500000
+11-06 14:19:51.448  1994  1994 I KgBattery: BatteryInfo updated:  4lPc1
+11-06 14:19:51.449  1994  1994 W KG_FDT  : isFaceUnlockEnabled 0
+11-06 14:19:51.449  2009  2009 D AutoUpdateManager: onReceiveBatteryBroadcast isBatteryCharging:true
+11-06 14:19:51.450  1994  1994 W HwLockScreenPanel: refreshBatteryInfo: null
+11-06 14:19:51.450  1994  1994 W HwLockScreenPanel: Handle message: 100
+11-06 14:19:51.450  2009  2009 W Settings: Setting device_provisioned has moved from android.provider.Settings.Secure to android.provider.Settings.Global.
+11-06 14:19:51.451  2009  2009 D AutoUpdateManager: isDeviceIdle() isBatteryCharging:true,isWifiConnected:false,isScreenOff:true, isStartupGuideFinished:true, isUserUnlocked:true
+11-06 14:19:51.452  2012  2012 D SmartChargeService: update soc and temperature: soc: 77, temp: 340
+11-06 14:19:51.454  2299  2299 I MsgReceiver: intent action: android.intent.action.BATTERY_CHANGED
+11-06 14:19:51.457  1325  3426 D HwGameAssistantController: isGameForeground? false
+11-06 14:19:57.315  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:20:00.683  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:20:03.316  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:20:03.823   938   995 I storaged: storaged_t::event: storage_info refreshed.
+11-06 14:20:07.995 18473 18473 I         : [CAF] out_sc_config: sc_enable=1, max_size=3670016 
+11-06 14:20:07.995 18473 18473 I         : [CAF] sc_policy[0] = 0x0
+11-06 14:20:07.995 18473 18473 I         : [CAF] sc_policy[1] = 0x0
+11-06 14:20:07.995 18473 18473 I         : [CAF] sc_policy[2] = 0x0
+11-06 14:20:07.995 18473 18473 I         : [CAF] sc_policy[3] = 0x0
+11-06 14:20:08.639  1325  1334 I maple   : [GC] Start force
+11-06 14:20:08.639  1325  1334 D maple   : non-recursive thread list lock level=16 rec=0 owner=0 
+11-06 14:20:08.821  1325  1334 D maple   : non-recursive thread list lock level=16 rec=0 owner=0 
+11-06 14:20:08.848  1325  1334 I maple   : Force GC finished
+11-06 14:20:08.849  1325  1334 I maple   : system_server NaiveRC GC for force: sync: collected objects: 10(464B), 82.8423% utilization (37MiB/45MiB), max pause: 958us, total pause: 1ms, total GC time: 210ms
+11-06 14:20:09.316  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:20:10.391  2299  4781 I m.huawei.iawar: Explicit concurrent copying GC freed 8984(449KB) AllocSpace objects, 4(80KB) LOS objects, 69% free, 2753KB/8897KB, paused 186us total 72.754ms
+11-06 14:20:10.705  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:20:11.996   939   939 E Thermal-daemon:hw_thermal: [pa_0] temp_new :37  temp_old :34
+11-06 14:20:11.997   939   939 E Thermal-daemon:hw_thermal: Report temperature: [pa_0] temp :37  report_threshold:1
+11-06 14:20:11.998  2299  4771 D HwThermalStateManager: Thermal type: 1 cur_temperature:37
+11-06 14:20:11.998   939   939 E Thermal-daemon:hw_thermal: [ap] temp_new :35  temp_old :34
+11-06 14:20:11.999   939   939 E Thermal-daemon:hw_thermal: Report temperature: [ap] temp :35  report_threshold:1
+--------- beginning of crash
+11-06 14:20:12.645 18473 18473 F libc    : Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x30 in tid 18473 (benchmark), pid 18473 (benchmark)
+11-06 14:20:12.700 18489 18489 I crash_dump64: obtaining output fd from tombstoned, type: kDebuggerdTombstone
+11-06 14:20:12.703   965   965 I /system/bin/tombstoned: received crash request for pid 18473
+11-06 14:20:12.706 18489 18489 I crash_dump64: performing dump of process 18473 (target tid = 18473)
+11-06 14:20:12.707 18489 18489 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+11-06 14:20:12.707 18489 18489 F DEBUG   : Build fingerprint: 'HUAWEI/ANA-AN00/HWANA:10/HUAWEIANA-AN00/10.1.0.145SP2C00:user/release-keys'
+11-06 14:20:12.707 18489 18489 F DEBUG   : Revision: '0'
+11-06 14:20:12.707 18489 18489 F DEBUG   : ABI: 'arm64'
+11-06 14:20:12.707 18489 18489 E libc    : Access denied finding property "persist.mygote.disable"
+11-06 14:20:12.707 18489 18489 E libc    : Access denied finding property "persist.mygote.escape.enable"
+11-06 14:20:12.710 18489 18489 F DEBUG   : SYSVMTYPE: Maple
+11-06 14:20:12.710 18489 18489 F DEBUG   : APPVMTYPE: Art
+11-06 14:20:12.712 18489 18489 F DEBUG   : Timestamp: 2020-11-06 14:20:12+0800
+11-06 14:20:12.713 18489 18489 F DEBUG   : pid: 18473, tid: 18473, name: benchmark  >>> ./benchmark <<<
+11-06 14:20:12.713 18489 18489 F DEBUG   : uid: 2000
+11-06 14:20:12.713 18489 18489 F DEBUG   : signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x30
+11-06 14:20:12.713 18489 18489 F DEBUG   : Cause: null pointer dereference
+11-06 14:20:12.713 18489 18489 F DEBUG   :     x0  0000000000000000  x1  0000007433256f30  x2  0000007fe537b988  x3  0000000000000000
+11-06 14:20:12.713 18489 18489 F DEBUG   :     x4  0000000000000001  x5  0000000000000000  x6  00000000000a1000  x7  00000074332dc480
+11-06 14:20:12.713 18489 18489 F DEBUG   :     x8  713b5686f2e27dfb  x9  0000000000000000  x10 00000000000000a0  x11 0000000000000000
+11-06 14:20:12.713 18489 18489 F DEBUG   :     x12 fffffffffffe0000  x13 00000000000a0000  x14 00000074337be000  x15 0000000000000002
+11-06 14:20:12.713 18489 18489 F DEBUG   :     x16 000000741a974a98  x17 00000074337a8c40  x18 0000000000000400  x19 000000743338ef90
+11-06 14:20:12.713 18489 18489 F DEBUG   :     x20 0000007433367b60  x21 0000007434028020  x22 0000000000000000  x23 0000007433256f30
+11-06 14:20:12.713 18489 18489 F DEBUG   :     x24 0000007434028020  x25 0000007433a3b404  x26 0000007434023bf8  x27 00000074337b6000
+11-06 14:20:12.713 18489 18489 F DEBUG   :     x28 0000000000000018  x29 0000007fe537bc60
+11-06 14:20:12.713 18489 18489 F DEBUG   :     sp  0000007fe537bae0  lr  000000741a5c7f68  pc  000000741a5cb61c
+11-06 14:20:12.720 18489 18489 F DEBUG   : 
+11-06 14:20:12.720 18489 18489 F DEBUG   : backtrace:
+11-06 14:20:12.720 18489 18489 F DEBUG   :     NOTE: Function names and BuildId information is missing for some frames due
+11-06 14:20:12.720 18489 18489 F DEBUG   :     NOTE: to unreadable libraries. For unwinds of apps, only shared libraries
+11-06 14:20:12.720 18489 18489 F DEBUG   :     NOTE: found under the lib/ directory are readable.
+11-06 14:20:12.720 18489 18489 F DEBUG   :       #00 pc 000000000248661c  /vendor/lib64/egl/libGLES_mali.so (BuildId: dff395cdbdfbe4aeea7db4cd99b0485e)
+11-06 14:20:12.720 18489 18489 F DEBUG   :       #01 pc 0000000002482f64  /vendor/lib64/egl/libGLES_mali.so (BuildId: dff395cdbdfbe4aeea7db4cd99b0485e)
+11-06 14:20:12.720 18489 18489 F DEBUG   :       #02 pc 0000000002172d64  /vendor/lib64/egl/libGLES_mali.so (BuildId: dff395cdbdfbe4aeea7db4cd99b0485e)
+11-06 14:20:12.720 18489 18489 F DEBUG   :       #03 pc 0000000002173b20  /vendor/lib64/egl/libGLES_mali.so (clReleaseContext+104) (BuildId: dff395cdbdfbe4aeea7db4cd99b0485e)
+11-06 14:20:12.720 18489 18489 F DEBUG   :       #04 pc 0000000000139754  /data/local/tmp/benchmark_test/libmindspore-lite.so
+11-06 14:20:12.720 18489 18489 F DEBUG   :       #05 pc 000000000013a410  /data/local/tmp/benchmark_test/libmindspore-lite.so
+11-06 14:20:12.720 18489 18489 F DEBUG   :       #06 pc 00000000000d0f68  /apex/com.android.runtime/lib64/bionic/libc.so (__cxa_finalize+212) (BuildId: 212095a5bb472f1fd33898cf4066bc50)
+11-06 14:20:12.720 18489 18489 F DEBUG   :       #07 pc 00000000000cc950  /apex/com.android.runtime/lib64/bionic/libc.so (exit+24) (BuildId: 212095a5bb472f1fd33898cf4066bc50)
+11-06 14:20:12.720 18489 18489 F DEBUG   :       #08 pc 000000000006a054  /apex/com.android.runtime/lib64/bionic/libc.so (__libc_init+112) (BuildId: 212095a5bb472f1fd33898cf4066bc50)
+11-06 14:20:12.735  1325  2036 W NativeCrashListener: Couldn't find ProcessRecord for pid 18473
+11-06 14:20:12.737   965   965 E /system/bin/tombstoned: Tombstone written to: /data/tombstones/tombstone_05
+11-06 14:20:12.755  1325  1512 I BootReceiver: Copying /data/tombstones/tombstone_05 to DropBox (SYSTEM_TOMBSTONE)
+11-06 14:20:12.756  1325  1512 I DropBoxManagerService: add tag=SYSTEM_TOMBSTONE isTagEnabled=true flags=0x2
+11-06 14:20:12.887   964  3630 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:12.914   964  3630 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:12.914   964  3629 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:12.914   964  3630 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:12.914   964  3629 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:12.914   964  3629 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:12.914   964  3629 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:12.920   964  3629 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:14.952   964  3629 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:14.953   964  3629 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:14.953   964  3629 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:14.953   964  3629 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:14.953   964  3629 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:14.953   964  3644 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:14.955   964  3644 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:14.955   964  3644 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:14.958   964  3644 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:15.316  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:20:15.694   964  3644 I chatty  : uid=0(root) RFD_TASK2 identical 23 lines
+11-06 14:20:15.697   964  3644 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:15.698   964  3644 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:15.698   964  3644 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:15.698   964  5567 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:15.698   964  5567 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:15.698   964  5567 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:15.698   964  5567 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:15.699   964  5567 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:15.699   964  5567 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:15.700   964  5567 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:15.700   964  5567 I         : PrivacyPolicy::queryPName()
+11-06 14:20:15.858  1325  3426 I HwPackageManagerService: app:benchmark, not exists!
+11-06 14:20:15.858   964  5567 I         : PrivacyPolicy: name benchmark :: mask 128
+11-06 14:20:15.859   964  5567 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:15.859   964  5568 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:15.859   964  5568 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:15.859   964  5568 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:15.860   964  5568 I iMonitor: create: 901001002
+11-06 14:20:15.860   964  5568 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:15.860   964  5568 I iMonitor: trace is not open or not valid
+11-06 14:20:15.869   964  5568 I iMonitor: send: 901001002
+11-06 14:20:15.870   964  5568 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:15.870   964  5568 E         : FaultDetect: DumptoolPrintf return.
+11-06 14:20:15.972   964  5568 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:15.972   964  5568 E         : FaultDetect: FaultEngineTracePrintf return.
+11-06 14:20:17.000   939   939 E Thermal-daemon:hw_thermal: [charger_ic] temp_new :35  temp_old :34
+11-06 14:20:17.001   939   939 E Thermal-daemon:hw_thermal: Report temperature: [charger_ic] temp :35  report_threshold:1
+11-06 14:20:17.002   939   939 E Thermal-daemon:hw_thermal: [pa_0] temp_new :36  temp_old :37
+11-06 14:20:17.003   939   939 E Thermal-daemon:hw_thermal: Report temperature: [pa_0] temp :36  report_threshold:1
+11-06 14:20:20.730  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:20:21.317  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:20:22.005   939   939 E Thermal-daemon:hw_thermal: [pa_0] temp_new :35  temp_old :36
+11-06 14:20:22.006   939   939 E Thermal-daemon:hw_thermal: Report temperature: [pa_0] temp :35  report_threshold:1
+11-06 14:20:22.139  1325  1672 I HwBatteryService: quick charge status : 0
+11-06 14:20:22.139  1325  1672 D HwBatteryService: onUEvent fcpStatus = 0
+11-06 14:20:22.139  1325  1672 D HwBatteryService: onUEvent scpStatus = 0 ,ovpStatus = 0
+11-06 14:20:22.139  1325  1672 I HwBatteryService: handleWirelessTxStatus
+11-06 14:20:22.139  1325  1672 I HwBatteryService: switch not open, return, mWirelessTxFlag : 0
+11-06 14:20:22.139  1325  1672 W HwBatteryService: need return. Invalid value: 0
+11-06 14:20:22.139  1325  1672 D HwBatteryService: setHwChargeTimeRemaining, time = -1 String time: 0
+11-06 14:20:27.008   939   939 E Thermal-daemon:hw_thermal: [charger_ic] temp_new :34  temp_old :35
+11-06 14:20:27.009   939   939 E Thermal-daemon:hw_thermal: Report temperature: [charger_ic] temp :34  report_threshold:1
+11-06 14:20:27.318  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:20:30.756  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:20:32.150  2015  3009 I HwNaturalBase: [Timer-1]: MultiUserManagerService:  getNotActiveUser start
+11-06 14:20:34.819  2299  2900 D SleepClean: run sleepClean start
+11-06 14:20:37.013   939   939 E Thermal-daemon:hw_thermal: [pa_0] temp_new :34  temp_old :35
+11-06 14:20:37.014   939   939 E Thermal-daemon:hw_thermal: Report temperature: [pa_0] temp :34  report_threshold:1
+11-06 14:20:38.142   939  3738 E Thermal-daemon:ambient: calc_ambient_temp: median filter output 31542
+11-06 14:20:38.142   939  3738 E Thermal-daemon:ambient: ambient_sample: write temp 31542 to ambient node
+11-06 14:20:38.459  2015  2792 I HwNaturalBase: [CommonHandler]: 28344Kb ram is used.
+11-06 14:20:40.779  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:20:47.017   939   939 E Thermal-daemon:hw_thermal: [shell_frame] temp_new :32  temp_old :33
+11-06 14:20:47.018  2299 17532 I ThermalTrace_ThermalRaise: Shell:32,33,32,currentBatteryTemp:34
+11-06 14:20:47.019   939   939 E Thermal-daemon:hw_thermal: Report temperature: [shell_frame] temp :32  report_threshold:1
+11-06 14:20:49.563  1996  1996 D UsbSettingsService: handleMessage, msg.what = 4
+11-06 14:20:49.563  1996  1996 D UsbSettingsService: receive message to check monkey running.
+11-06 14:20:50.801  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:20:52.021   939   939 E Thermal-daemon:hw_thermal: [shell_frame] temp_new :33  temp_old :32
+11-06 14:20:52.022  2299 17532 I ThermalTrace_ThermalRaise: Shell:33,32,33,currentBatteryTemp:34
+11-06 14:20:52.022   939   939 E Thermal-daemon:hw_thermal: Report temperature: [shell_frame] temp :33  report_threshold:1
+11-06 14:20:45.320  1325  1490 I chatty  : uid=1000(system) monitor thread identical 3 lines
+11-06 14:20:51.320  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:20:52.859  1325  1672 I HwBatteryService: quick charge status : 0
+11-06 14:20:52.859  1325  1672 D HwBatteryService: onUEvent fcpStatus = 0
+11-06 14:20:52.859  1325  1672 D HwBatteryService: onUEvent scpStatus = 0 ,ovpStatus = 0
+11-06 14:20:52.859  1325  1672 I HwBatteryService: handleWirelessTxStatus
+11-06 14:20:52.859  1325  1672 I HwBatteryService: switch not open, return, mWirelessTxFlag : 0
+11-06 14:20:52.859  1325  1672 W HwBatteryService: need return. Invalid value: 0
+11-06 14:20:52.859  1325  1672 D HwBatteryService: setHwChargeTimeRemaining, time = -1 String time: 0
+11-06 14:20:54.439   898  2028 I maple   : [GC] Start force
+11-06 14:20:54.440   898  2028 D maple   : non-recursive thread list lock level=16 rec=0 owner=0 
+11-06 14:20:54.472   898  2028 D maple   : non-recursive thread list lock level=16 rec=0 owner=0 
+11-06 14:20:54.476   898  2028 I maple   : Force GC finished
+11-06 14:20:54.476   898  2028 I maple   :  NaiveRC GC for force: async:collected objects: 0(0B), 91.1917% utilization (3MiB/3MiB), max pause: 310us, total pause: 432us, total GC time: 36ms
+11-06 14:20:57.320  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:21:00.826  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:21:03.321  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:21:03.825   938   995 I storaged: storaged_t::event: storage_info refreshed.
+11-06 14:21:06.146  3831  4461 I FenceManager: CAWARENESS: isSatisfyFenceTime() topKey : cawareness.locationcollector_1:1;8,4,1~2020-11-6D14H21 type : 8 startTime : null endTime : null
+11-06 14:21:06.147  3831  4461 I FenceManager: CAWARENESS: isSatisfyFenceTime() startTime or endTime is empty topKey : cawareness.locationcollector_1:1;8,4,1~2020-11-6D14H21
+11-06 14:21:06.147  3831  4461 I FenceManager: CAWARENESS: doNotifyListKeyChange() topKey : cawareness.locationcollector_1:1;8,4,1~2020-11-6D14H21 isSatisfy time condition: true
+11-06 14:21:06.148  3831  4461 I EventManager: CAWARENESS: notifyUserByPendingIntent() isNeedRemoveEvent :  true
+11-06 14:21:06.150  3831  4461 I ServiceBindingManager: CAWARENESS: removeBindingCallback success cawareness.locationcollector_1:1;8,4,1~2020-11-6D14H21
+11-06 14:21:06.156  3831  4461 I FenceManager: CAWARENESS: removeFence() sFenceHashMap has removed topKey : cawareness.locationcollector_1:1;8,4,1~2020-11-6D14H21
+11-06 14:21:06.157  3831  4461 I EventManager: CAWARENESS: notifyUserByPendingIntentWithSingleFence() pendingIntent.send topKey = cawareness.locationcollector_1:1;8,4,1~2020-11-6D14H21
+11-06 14:21:06.157  3831  4461 I EventManager: CAWARENESS: sendPendingIntent() topKey = cawareness.locationcollector_1:1;8,4,1~2020-11-6D14H21
+11-06 14:21:06.157  3831  4461 I EventManager: CAWARENESS: sendPendingIntent() pendingIntent.send topKey = cawareness.locationcollector_1:1;8,4,1~2020-11-6D14H21
+11-06 14:21:06.157  3831  4393 I ServiceRestartManager: CAWARENESS: removeBindPackageInterval() ignore interval event
+11-06 14:21:06.160  1325  3426 I ActivityManager: sendIntentSender target:PendingIntentRecord{130fdf5 com.huawei.hiai broadcastIntent}, intent:null
+11-06 14:21:06.169  3831  3831 I LocationCollectRequestBroadcast: CAWARENESS:  action = location_collect_time_broadcast_tag
+11-06 14:21:06.174  3831  7614 I FLTAG_AFM: feature exist and loaded: com.huawei.featurelayer.sharedfeature.map
+11-06 14:21:06.174  3831  7614 I LocationManager: CAWARENESS: isHwMapFeatureExist() isFeatureExist : true
+11-06 14:21:06.177  3831  7614 I ServiceBindingManager: CAWARENESS: addCBack not contain cawareness.locationcollector
+11-06 14:21:06.178  3831  4393 I ServiceRestartManager: CAWARENESS: addBindPackageInterval() ignore interval event
+11-06 14:21:06.179  3831  7614 I ServiceBindingManager: CAWARENESS: addCBack suc cawareness.locationcollector_1:1;8,4,1~2020-11-6D14H41
+11-06 14:21:06.181  3831 18494 I RequestRunnable: CAWARENESS: run RequestResult{8, 0, 0, null, 0, 0, 0, cawareness.locationcollector_1:1;8,4,1~2020-11-6D14H41, 1, null, 3, -1, null}
+11-06 14:21:06.182  3831  7614 I LocationCollector: CAWARENESS: Wifi is not connected
+11-06 14:21:06.182  3831  7614 I LocationCollector: CAWARENESS: isInAbsoluteStillStatus() == TRUE
+11-06 14:21:06.185  3831  7614 W LocationCollector: CAWARENESS: setNetworkInfo() wifi is not connect
+11-06 14:21:06.187  3831  7614 I TelephonyManager: getAllCellInfo calling app is com.huawei.hiai
+11-06 14:21:06.199  2311  3171 E LocationAccessPolicy: Allowing com.huawei.hiai fine because it doesn't target API 29 yet. Please fix this app. Called from getAllCellInfo
+11-06 14:21:06.203  2311  3171 W PhoneInterfaceManager: shouldBlockLocation running ...
+11-06 14:21:06.215  2311  3171 I PhoneInterfaceManager: shouldBlockLocation  ret:false
+11-06 14:21:06.223  3831  7614 E NetworkUtils: CAWARENESS: getCellInfo cellInfoList is null or empty
+11-06 14:21:06.223  3831  7614 W LocationCollector: CAWARENESS: setNetworkInfo() CellInfo not get
+11-06 14:21:06.224  3831  7614 I LocationCollector: CAWARENESS: setRawLocationRecord() currentFullDate:2020-11-06 14:21:06
+11-06 14:21:06.224  3831  7614 I LocationCollector: CAWARENESS: notifyInsertRawLocationRecord() is sent
+11-06 14:21:06.225  3831  7614 W PlaceRecognition: CAWARENESS: setRawPositionState() location is null
+11-06 14:21:06.234  2311  2455 W m.android.phon: Reducing the number of considered missed Gc histogram windows from 9412 to 100
+11-06 14:21:06.434  2015  6033 I HwNaturalBase: [Binder:2015_7]: Database monitor for dsCollectEncrypt is enabled, threshold: 100Mb, action: 0.
+11-06 14:21:06.434  2015  6033 I HwNaturalBase: [Binder:2015_7]: dsCollectEncrypt's size is 0M.
+11-06 14:21:06.443  2015  6033 I HwNaturalBase: [Binder:2015_7]: DataManager-0: DbEngine for dsCollectEncrypt is reopened.
+11-06 14:21:06.513  3831  7614 I FLTAG_AFM: feature exist and loaded: com.huawei.featurelayer.sharedfeature.map
+11-06 14:21:06.513  3831  7614 I LocationManager: CAWARENESS: isHwMapFeatureExist() isFeatureExist : true
+11-06 14:21:06.513  3831  7614 E LocationReport: CAWARENESS: getDistance() gps == null get failed
+11-06 14:21:06.513  3831  7614 E LocationReport: CAWARENESS: getDistance() gps == null get failed
+11-06 14:21:06.513  3831  7614 E LocationReport: CAWARENESS: handleLastInOtherLocationChanged() need't report 
+11-06 14:21:09.321  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:21:10.849  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:21:12.032   939   939 E Thermal-daemon:hw_thermal: [ap] temp_new :34  temp_old :35
+11-06 14:21:12.033   939   939 E Thermal-daemon:hw_thermal: Report temperature: [ap] temp :34  report_threshold:1
+11-06 14:21:20.873  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:21:22.038   939   939 E Thermal-daemon:hw_thermal: [ap] temp_new :35  temp_old :34
+11-06 14:21:22.039   939   939 E Thermal-daemon:hw_thermal: Report temperature: [ap] temp :35  report_threshold:1
+11-06 14:21:15.322  1325  1490 I chatty  : uid=1000(system) monitor thread identical 1 line
+11-06 14:21:21.323  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:21:23.586  1325  1672 I HwBatteryService: quick charge status : 0
+11-06 14:21:23.586  1325  1672 D HwBatteryService: onUEvent fcpStatus = 0
+11-06 14:21:23.586  1325  1672 D HwBatteryService: onUEvent scpStatus = 0 ,ovpStatus = 0
+11-06 14:21:23.586  1325  1672 I HwBatteryService: handleWirelessTxStatus
+11-06 14:21:23.586  1325  1672 I HwBatteryService: switch not open, return, mWirelessTxFlag : 0
+11-06 14:21:23.586  1325  1672 W HwBatteryService: need return. Invalid value: 0
+11-06 14:21:23.586  1325  1672 D HwBatteryService: setHwChargeTimeRemaining, time = -1 String time: 0
+11-06 14:21:27.323  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:21:30.898  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:21:32.149  2015  3009 I HwNaturalBase: [Timer-1]: MultiUserManagerService:  getNotActiveUser start
+11-06 14:21:36.186  3831  7621 I TimeController: CAWARENESS: releaseMemory() totalPss : 16729
+11-06 14:21:36.186  3831  7621 I TimeController: CAWARENESS: releaseMemory() release memory now
+11-06 14:21:36.236  3831  7621 I i.engineservic: Explicit concurrent copying GC freed 57790(2945KB) AllocSpace objects, 0(0B) LOS objects, 60% free, 4069KB/10213KB, paused 127us total 49.277ms
+11-06 14:21:36.236  3831  7621 W i.engineservic: Reducing the number of considered missed Gc histogram windows from 120 to 100
+11-06 14:21:37.045   939   939 E Thermal-daemon:hw_thermal: [ap] temp_new :34  temp_old :35
+11-06 14:21:37.047   939   939 E Thermal-daemon:hw_thermal: Report temperature: [ap] temp :34  report_threshold:1
+11-06 14:21:38.205   939  3738 E Thermal-daemon:ambient: calc_ambient_temp: median filter output 31618
+11-06 14:21:38.206   939  3738 E Thermal-daemon:ambient: ambient_sample: write temp 31618 to ambient node
+11-06 14:21:38.490  2015  2792 I HwNaturalBase: [CommonHandler]: 31793Kb ram is used.
+11-06 14:21:40.926  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:21:42.049   939   939 E Thermal-daemon:hw_thermal: [ap] temp_new :35  temp_old :34
+11-06 14:21:42.051   939   939 E Thermal-daemon:hw_thermal: Report temperature: [ap] temp :35  report_threshold:1
+11-06 14:21:49.199  2017  5040 I HwDubaiService: Received buffered log, magic: 5
+11-06 14:21:49.200  2017  2605 I NcDftChip: TriggerEventReport:909009519
+11-06 14:21:49.200  2017  2605 I NcDftImpl: chipdft trigger succ: eventId 909009519
+11-06 14:21:49.207   926  1746 I dubaid  : [AmoledPanel.cpp] UpdateAodPowerPara# Aod time:0
+11-06 14:21:49.209   682   682 I netd    : trafficSwapActiveStatsMap() <7.80ms>
+11-06 14:21:49.209  2017  2615 I NcDftChip: NcChipDftEvent receive:NcChipDftEvent{Id=909009519, Length=48, Flag=0}
+11-06 14:21:49.209  2017  2605 E NcDftImpl: NcChipDftEvent igonred:NcChipDftEvent{Id=909009519, Length=48, Flag=0}
+11-06 14:21:49.213  2017  2615 I NcDftChip: NcChipDftEvent receive:NcChipDftEvent{Id=909009127, Length=16, Flag=0}
+11-06 14:21:49.213  2017  2615 I NcDftChip: NcChipDftEvent receive:NcChipDftEvent{Id=909009126, Length=180, Flag=0}
+11-06 14:21:49.213  2017  2615 I NcDftChip: NcChipDftEvent receive:NcChipDftEvent{Id=909009521, Length=464, Flag=0}
+11-06 14:21:49.213  2017  2605 E WifiNcChipNative: chr_createWifiChrObj, eventId:909009127
+11-06 14:21:49.218  2017  2605 E NcDftImpl: NcChipDftEvent igonred:NcChipDftEvent{Id=909009127, Length=16, Flag=0}
+11-06 14:21:49.218  2017  2605 E WifiNcChipNative: chr_createWifiChrObj, eventId:909009126
+11-06 14:21:49.218  2017  2605 E NcDftImpl: NcChipDftEvent igonred:NcChipDftEvent{Id=909009126, Length=180, Flag=0}
+11-06 14:21:49.218  2017  2605 E WifiNcChipNative: chr_createWifiChrObj, eventId:909009521
+11-06 14:21:49.220   731   841 I smartpakit: smartpa_algo_control: enter, cmd = 5
+11-06 14:21:49.220   731   841 I spk_dev_interface: soc_adsp_send_sync_cmd: enter, in_size 0x14, out_size 0x14
+11-06 14:21:49.227   926  1745 I dubaid  : [DubaiUtils.cpp] PowerPushToPg# code: 185, tag: cpu, message: 0:kernel_kworker:0.026:123535:1664#2000:./benchmark:0.016:75845:10040#2000:/system/bin/adbd:0.041:195260:2099
+11-06 14:21:49.230  2299  2662 I HardwareAdapter: isOnlyChargingType adaptor_detect=1
+11-06 14:21:49.231  2299  2662 I HardwareAdapter: isOnlyChargingType chargerType=1
+11-06 14:21:49.232  2299  2662 I BroadcastAdapter: send hight cpu load msg to thermal!
+11-06 14:21:49.233  2299  2299 I ThermalTrace:SystemInfo: ThermalTrace:receive high cpu load msg:0:kernel_kworker:0.026:123535:1664#2000:./benchmark:0.016:75845:10040#2000:/system/bin/adbd:0.041:195260:2099,timeStamp:20201106 14:21:49
+11-06 14:21:49.246   848   848 D pmom_cat: nr=0xfc8
+11-06 14:21:49.247   848   848 D pmomd   : dubai_send_data# new inquires arrived, timestamp=2137809240
+11-06 14:21:49.247   848   848 D pmomd   : free_list# free list, count=0
+11-06 14:21:49.247   848   848 D pmomd   : add_element# add element, count=1
+11-06 14:21:49.247   848   848 D pmomd   : add_driver_data# add driver data
+11-06 14:21:49.253   731   841 I smartpakit: get_power_consumption: result[1] is 0x0 result[0] is 0x0
+11-06 14:21:49.255   731   841 I smartpakit: get_power_consumption: result[3] is 0x0 result[2] is 0x0
+11-06 14:21:49.255   731   841 I smartpakit: getSmartPAPOWER is pa1=0 pa2=0
+11-06 14:21:49.264  2017  2605 E NcDftImpl: NcChipDftEvent igonred:NcChipDftEvent{Id=909009521, Length=464, Flag=0}
+11-06 14:21:49.269   848   848 D pmomd   : add_element# add element, count=2
+11-06 14:21:49.269   848   848 D pmomd   : add_1x_cas_data# add 1x cas data
+11-06 14:21:49.269   848   848 D pmomd   : add_element# add element, count=3
+11-06 14:21:49.269   848   848 D pmomd   : add_was_data# add was data modemId:11 fach:0 urapch:0 cellpch:0 dch:0 idle:60116 idlecnt:0 pchcnt:0 fachcnt:0
+11-06 14:21:49.269   848   848 D pmomd   : add_element# add element, count=4
+11-06 14:21:49.269   848   848 D pmomd   : add_was_data# add was data modemId:267 fach:0 urapch:0 cellpch:0 dch:0 idle:60116 idlecnt:0 pchcnt:0 fachcnt:0
+11-06 14:21:49.269   848   848 D pmomd   : add_element# add element, count=5
+11-06 14:21:49.269   848   848 D pmomd   : add_1x_cproc_data# add 1x cproc data
+11-06 14:21:49.269   848   848 D pmomd   : add_element# add element, count=6
+11-06 14:21:49.269   848   848 D pmomd   : add_driver_data# add driver data
+11-06 14:21:49.269   848   848 D pmomd   : send_data# send buffered log, buf_length=836, head_length=8, data_length=828
+11-06 14:21:49.287   848   848 D pmomd   : free_list# free list, count=6
+11-06 14:21:49.287   848   848 D pmom_cat: read_off=0xfc8, left=0x0
+11-06 14:21:49.287   848   848 D pmom_cat: 
+11-06 14:21:49.304   926  1028 E dubaid  : [SchemaTable.cpp] GetTableAttribute# There is no table named raw_cpu_its_data
+11-06 14:21:49.344   926  1028 I dubaid  : [DubaiStorage.cpp] DoFlushEntriesBuffer# Flush all entries into database
+11-06 14:21:49.357   926  1753 I dubaid  : [DubaiUtils.cpp] PowerPushToPg# code: 207, tag: wakelock, message: 0+kernel+charge_wakelock+599987+599995+599987+0+2137808007#0+kernel+hisi_tcpc_attach_wakelock+599986+599995+599986+0+2137808007#0+kernel+usb_wake_lock+599987+599995+599987+0+2137807528
+11-06 14:21:49.699  2017  5040 E NcDftMisc: trigger wifi rate&power event fail
+11-06 14:21:49.700  2017  2605 I NcDftChip: TriggerEventReport:909009520
+11-06 14:21:49.700  2017  2605 I NcDftImpl: chipdft trigger succ: eventId 909009520
+11-06 14:21:49.709  2017  2615 I NcDftChip: NcChipDftEvent receive:NcChipDftEvent{Id=909009520, Length=32, Flag=0}
+11-06 14:21:49.709  2017  2605 E NcDftImpl: NcChipDftEvent igonred:NcChipDftEvent{Id=909009520, Length=32, Flag=0}
+11-06 14:21:50.200  2017  5040 E NcDftMisc: trigger wifi worktime event fail
+11-06 14:21:50.201  2017  2605 I NcDftChip: TriggerEventReport:909009599
+11-06 14:21:50.201  2017  2605 I NcDftImpl: chipdft trigger succ: eventId 909009599
+11-06 14:21:50.209  2017  2615 I NcDftChip: NcChipDftEvent receive:NcChipDftEvent{Id=909009599, Length=232, Flag=0}
+11-06 14:21:50.210  2017  2605 E NcDftImpl: NcChipDftEvent igonred:NcChipDftEvent{Id=909009599, Length=232, Flag=0}
+11-06 14:21:50.701  2017  5040 E NcDftMisc: trigger detail event fail
+11-06 14:21:50.710   682   682 I netd    : trafficSwapActiveStatsMap() <0.76ms>
+11-06 14:21:50.780   926  1028 I dubaid  : [DubaiStorage.cpp] DoFlushEntriesBuffer# Flush all entries into database
+11-06 14:21:50.951  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:21:52.056   939   939 E Thermal-daemon:hw_thermal: [ap] temp_new :34  temp_old :35
+11-06 14:21:52.057   939   939 E Thermal-daemon:hw_thermal: Report temperature: [ap] temp :34  report_threshold:1
+11-06 14:21:45.324  1325  1490 I chatty  : uid=1000(system) monitor thread identical 3 lines
+11-06 14:21:51.325  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:21:54.299  1325  1672 I HwBatteryService: quick charge status : 0
+11-06 14:21:54.299  1325  1672 D HwBatteryService: onUEvent fcpStatus = 0
+11-06 14:21:54.299  1325  1672 D HwBatteryService: onUEvent scpStatus = 0 ,ovpStatus = 0
+11-06 14:21:54.299  1325  1672 I HwBatteryService: handleWirelessTxStatus
+11-06 14:21:54.299  1325  1672 I HwBatteryService: switch not open, return, mWirelessTxFlag : 0
+11-06 14:21:54.299  1325  1672 W HwBatteryService: need return. Invalid value: 0
+11-06 14:21:54.299  1325  1672 D HwBatteryService: setHwChargeTimeRemaining, time = -1 String time: 0
+11-06 14:21:57.326  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:22:00.978  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:22:03.716  2009  3499 I DPMS_DeviceStatusMonitor: start to decode device id.
+11-06 14:22:03.716  2009  3499 W DPMS_DeviceStatusMonitor: decode device id fail.
+11-06 14:22:03.716  2009  3499 I DPMS_DeviceStatusMonitor: check if need to loop.
+11-06 14:22:03.716  2009  3499 I DPMS_DeviceStatusMonitor: no online device to execute command
+11-06 14:22:03.326  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:22:03.826   938   995 I storaged: storaged_t::event: storage_info refreshed.
+11-06 14:22:09.326  1325  1490 I AppEyeFwkBlock: do monitor
+11-06 14:22:11.002  2009  2566 I SpeedTestNotifier: is low speed scene
+11-06 14:22:17.071   939   939 E Thermal-daemon:hw_thermal: [ap] temp_new :35  temp_old :34
+11-06 14:22:17.072   939   939 E Thermal-daemon:hw_thermal: Report temperature: [ap] temp :35  report_threshold:1
