@@ -938,11 +938,30 @@ void SessionBasic::GetRefCount(KernelGraph *graph, std::map<KernelWithIndex, siz
   }
 }
 
-void SessionBasic::GetParameterIndex(KernelGraph *graph, std::map<AnfNodePtr, size_t> *parameter_index) {
+void SessionBasic::GetParameterIndex(KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
+                                     std::map<AnfNodePtr, size_t> *parameter_index) {
   size_t index = 0;
   for (const auto &input_node : graph->inputs()) {
     auto params = AnfAlgo::GetAllOutput(input_node);
     for (const auto &param : params) {
+      if (index >= inputs.size()) {
+        MS_LOG(EXCEPTION) << "Parameter size out of range. Parameter index: " << index
+                          << ", input size: " << inputs.size();
+      }
+      const auto &input = inputs[index];
+      // Check shape of input and parameter
+      const auto &input_shape = input->shape();
+      const auto &param_shape = AnfAlgo::GetOutputInferShape(param, 0);
+      if (input_shape.size() != param_shape.size()) {
+        MS_LOG(EXCEPTION) << "Shapes of input and parameter are different, input index: " << index
+                          << ", parameter: " << param->fullname_with_scope();
+      }
+      for (size_t i = 0; i < input_shape.size(); i += 1) {
+        if (input_shape[i] < 0 || static_cast<size_t>(input_shape[i]) != param_shape[i]) {
+          MS_LOG(EXCEPTION) << "Shapes of input and parameter are different, input index: " << index
+                            << ", parameter: " << param->fullname_with_scope();
+        }
+      }
       parameter_index->emplace(param, index++);
     }
   }

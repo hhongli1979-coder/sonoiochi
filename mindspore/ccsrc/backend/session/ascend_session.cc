@@ -416,12 +416,12 @@ void AscendSession::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector
                                       VectorRef *outputs) {
   MS_LOG(INFO) << "Start";
   auto kernel_graph = GetGraph(graph_id);
+  std::map<AnfNodePtr, size_t> parameter_index;
+  GetParameterIndex(kernel_graph.get(), inputs, &parameter_index);
   std::map<KernelWithIndex, std::vector<size_t>> output_indexes;
   CreateOutputPlaceholder(graph_id, inputs, outputs, &output_indexes);
   std::map<KernelWithIndex, size_t> ref_count;
   GetRefCount(kernel_graph.get(), &ref_count);
-  std::map<AnfNodePtr, size_t> parameter_index;
-  GetParameterIndex(kernel_graph.get(), &parameter_index);
 
   std::map<KernelWithIndex, tensor::TensorPtr> op_output;
   for (const auto &kernel : kernel_graph->execution_order()) {

@@ -176,7 +176,8 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   // create graph output for RunOp
   void CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr<KernelGraph> &graph);
   static void GetRefCount(KernelGraph *graph, std::map<KernelWithIndex, size_t> *ref_count);
-  static void GetParameterIndex(KernelGraph *graph, std::map<AnfNodePtr, size_t> *parameter_index);
+  static void GetParameterIndex(KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
+                                std::map<AnfNodePtr, size_t> *parameter_index);
   static void GetOpInputTensors(const CNodePtr &cnode, const std::map<KernelWithIndex, tensor::TensorPtr> &op_output,
                                 const std::map<AnfNodePtr, size_t> &parameter_index,
                                 const std::vector<tensor::TensorPtr> &graph_inputs,
