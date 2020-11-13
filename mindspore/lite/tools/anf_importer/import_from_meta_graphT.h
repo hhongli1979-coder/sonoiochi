@@ -48,6 +48,7 @@ class AnfImporterFromMetaGraphT : public AnfImporter {
  private:
   schema::MetaGraphT *meta_graph_;
   FuncGraphPtr func_graph_;
+  std::vector<AnfNodePtr> nodes_need_return{};
 };
 }  // namespace mindspore::lite
 

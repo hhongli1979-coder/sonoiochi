@@ -86,7 +86,20 @@ NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, siz
                          std::unique_ptr<schema::CNodeT> toAddNode, STATUS *errorCode, OpDefCopyer opDefCopyer);
 
 STATUS ValidateFileStr(const std::string &modelFile, std::string fileType);
+
 std::string GetModelName(const std::string &modelFile);
+
+std::vector<schema::CNodeT *> SubGraphInputCNode(const size_t &subgraph_idx, schema::MetaGraphT *meta_graph);
+
+std::vector<schema::CNodeT *> SubGraphOutputCNode(const size_t &subgraph_idx, schema::MetaGraphT *meta_graph);
+
+std::vector<schema::CNodeT *> SubGraphCNode(const size_t &subgraph_idx, schema::MetaGraphT *meta_graph);
+
+std::vector<schema::CNodeT *> GetTensorsInputNodes(const std::vector<uint32_t> &tensors_indices, const size_t &subgraph_idx,
+                                               const schema::MetaGraphT *meta_graph);
+
+std::vector<schema::CNodeT *> GetTensorsOutputNodes(const std::vector<uint32_t> &tensors_indices,
+                                                const size_t &subgraph_idx, const schema::MetaGraphT *meta_graph);
 }  // namespace lite
 }  // namespace mindspore
 
