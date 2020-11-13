@@ -15,7 +15,7 @@
  */
 
 #include "tools/anf_importer/import_from_meta_graphT.h"
-#include <vector>
+#include <set>
 #include <algorithm>
 #include "schema/inner/model_generated.h"
 #include "frontend/operator/ops.h"
@@ -23,6 +23,7 @@
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
 #include "tools/common/tensor_util.h"
+#include "tools/common/graph_util.h"
 
 namespace mindspore::lite {
 int AnfImporterFromMetaGraphT::ConverterConstTensor() {
@@ -167,6 +168,21 @@ int AnfImporterFromMetaGraphT::ConvertAbstract(const std::unique_ptr<schema::CNo
 int AnfImporterFromMetaGraphT::ConverterCNode() {
   MS_ASSERT(nullptr != meta_graph_);
   MS_ASSERT(nullptr != func_graph_);
+  std::set<schema::CNodeT *> output_nodes;
+  if (!meta_graph_->subGraph.empty()) {
+    for (size_t i = 0; i < meta_graph_->subGraph.size(); ++i) {
+      auto subgraph_nodes = SubGraphOutputCNode(i, meta_graph_);
+      for (auto node : subgraph_nodes) {
+        output_nodes.insert(node);
+      }
+    }
+  } else {
+    auto graph_output_nodes = GraphOutputCNode(meta_graph_->outputIndex, meta_graph_);
+    for (auto node : graph_output_nodes) {
+      output_nodes.insert(node);
+    }
+  }
+
   for (const auto &cNode : meta_graph_->nodes) {
     MS_ASSERT(nullptr != cNode);
     auto anf_primitive = ConvertPrimitive(cNode);
@@ -190,6 +206,9 @@ int AnfImporterFromMetaGraphT::ConverterCNode() {
       MS_LOG(ERROR) << "ConvertAbstract failed.";
       return status;
     }
+    if (output_nodes.count(cNode.get()) != 0) {
+      nodes_need_return.push_back(new_cnode);
+    }
   }
   return RET_OK;
 }
@@ -199,7 +218,7 @@ int AnfImporterFromMetaGraphT::AddReturnCNode() {
     MS_LOG(ERROR) << "meta_graph or func_graph is nullptr";
     return RET_NULL_PTR;
   }
-  if (meta_graph_->outputIndex.size() > 1) {
+  if (nodes_need_return.size() > 1) {
     std::vector<AnfNodePtr> make_tuple_inputs;
     auto make_tuple_prim_ptr = GetMakeTuplePrim();
     if (make_tuple_prim_ptr == nullptr) {
@@ -208,14 +227,9 @@ int AnfImporterFromMetaGraphT::AddReturnCNode() {
     }
     auto make_tuple_prim = NewValueNode(make_tuple_prim_ptr);
     make_tuple_inputs.emplace_back(make_tuple_prim);
-    for (auto tensor_id : meta_graph_->outputIndex) {
-      auto cNode = GetNode(tensor_id);
-      if (nullptr == cNode) {
-        MS_LOG(ERROR) << "Can't find input node.";
-        return RET_ERROR;
-      }
-      make_tuple_inputs.emplace_back(cNode);
-    }
+    auto origin_size = make_tuple_inputs.size();
+    make_tuple_inputs.resize(make_tuple_inputs.size() + nodes_need_return.size());
+    std::copy(nodes_need_return.begin(), nodes_need_return.end(), make_tuple_inputs.begin() + origin_size);
     auto make_tuple_cnode = func_graph_->NewCNode(make_tuple_inputs);
     make_tuple_cnode->set_fullname_with_scope("return tuple");
 
@@ -239,12 +253,7 @@ int AnfImporterFromMetaGraphT::AddReturnCNode() {
     }
     auto value_node = NewValueNode(return_prim_ptr);
     std::vector<AnfNodePtr> op_inputs{value_node};
-    auto cnode = GetNode(meta_graph_->outputIndex.front());
-    if (nullptr == cnode) {
-      MS_LOG(ERROR) << "Can't find input node.";
-      return RET_ERROR;
-    }
-    op_inputs.emplace_back(cnode);
+    op_inputs.emplace_back(nodes_need_return.front());
     auto return_cnode = func_graph_->NewCNode(op_inputs);
     return_cnode->set_fullname_with_scope("return");
     func_graph_->set_return(return_cnode);

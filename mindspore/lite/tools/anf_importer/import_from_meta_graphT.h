@@ -19,6 +19,7 @@
 
 #include <utility>
 #include <memory>
+#include <vector>
 #include "schema/inner/model_generated.h"
 #include "tools/anf_importer/anf_importer.h"
 #include "src/ops/primitive_c.h"
@@ -48,6 +49,7 @@ class AnfImporterFromMetaGraphT : public AnfImporter {
  private:
   schema::MetaGraphT *meta_graph_;
   FuncGraphPtr func_graph_;
+  std::vector<AnfNodePtr> nodes_need_return{};
 };
 }  // namespace mindspore::lite
 
