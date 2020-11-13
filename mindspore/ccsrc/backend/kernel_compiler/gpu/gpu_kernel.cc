@@ -22,11 +22,14 @@ void GpuDynamicKernel::UpdateArgs() {
   if (!is_input_dynamic_shape_ && is_output_dynamic_shape_ && !have_depends()) {
     return;
   }
+  if (AnfAlgo::GetKernelType(cnode_ptr_) == AKG_KERNEL) {
+    return;
+  }
 
   MS_LOG(INFO) << "Update Args: " << cnode_ptr_->fullname_with_scope();
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode_ptr_);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  auto gpu_kernel_mod = dynamic_cast<GpuKernel *>(kernel_mod);
+  auto gpu_kernel_mod = static_cast<GpuKernel *>(kernel_mod);
   MS_EXCEPTION_IF_NULL(gpu_kernel_mod);
   gpu_kernel_mod->DestroyResource();
   gpu_kernel_mod->ResetResource();

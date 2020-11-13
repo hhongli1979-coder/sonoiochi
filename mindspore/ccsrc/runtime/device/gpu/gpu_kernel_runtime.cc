@@ -598,7 +598,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
     device::DynamicKernelPtr dynamic_kernel = nullptr;
     kernel::GpuKernel *gpu_kernel = nullptr;
     if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) != KernelType::AKG_KERNEL) {
-      gpu_kernel = dynamic_cast<kernel::GpuKernel *>(kernel_mod);
+      gpu_kernel = static_cast<kernel::GpuKernel *>(kernel_mod);
       dynamic_kernel = gpu_kernel->DynamicKernel();
     }
 
