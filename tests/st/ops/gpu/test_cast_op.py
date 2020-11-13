@@ -563,3 +563,37 @@ def test_cast30():
     assert type0 == 'uint16'
     type1 = output[1].asnumpy().dtype
     assert type1 == 'uint32'
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_cast31():
+    x0 = Tensor(np.arange(24).reshape((4, 3, 2)).astype(np.float16))
+    t0 = mstype.uint64
+    x1 = Tensor(np.arange(24).reshape((4, 3, 2)).astype(np.float16))
+    t1 = mstype.int8
+
+    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
+    net = Net(t0, t1)
+    output = net(x0, x1)
+    type0 = output[0].asnumpy().dtype
+    assert type0 == 'uint64'
+    type1 = output[1].asnumpy().dtype
+    assert type1 == 'int8'
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_cast32():
+    x0 = Tensor(np.arange(24).reshape((4, 3, 2)).astype(np.uint8))
+    t0 = mstype.float16
+    x1 = Tensor(np.arange(24).reshape((4, 3, 2)).astype(np.int64))
+    t1 = mstype.float16
+
+    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
+    net = Net(t0, t1)
+    output = net(x0, x1)
+    type0 = output[0].asnumpy().dtype
+    assert type0 == 'float16'
+    type1 = output[1].asnumpy().dtype
+    assert type1 == 'float16'
