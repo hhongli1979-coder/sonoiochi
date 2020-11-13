@@ -64,6 +64,21 @@ void MatrixEmptyInt8(int8_t *dst, int row, int col) {
   return;
 }
 
+void RowMajor2Row4x16MajorInt8(const int8_t *src_ptr, int8_t *dst_ptr, int row, int col) {
+  int col4 = UP_ROUND(col, C4NUM);
+  for (int r = 0; r < row; r++) {
+    int rd16 = r / C16NUM;
+    int rm16 = r % C16NUM;
+    for (int c = 0; c < col; c++) {
+      int cd4 = c / C4NUM;
+      int cm4 = c % C4NUM;
+      int dst_index = rd16 * col4 * C16NUM + cd4 * C16NUM * C4NUM + rm16 * C4NUM + cm4;
+      int src_index = r * col + c;
+      dst_ptr[dst_index] = src_ptr[src_index];
+    }
+  }
+}
+
 void RowMajor2Row16x4MajorInt8(int8_t *src_ptr, int8_t *dst_ptr, int row, int col) {
   /* Row-major to row16x4-major (block row-major) */
   int col16 = UP_ROUND(col, C16NUM);
@@ -263,6 +278,607 @@ void MatMulInt8_8x8_r(const int8_t *a, const int8_t *b, int8_t *dst, size_t row,
       value = MSMIN(maxi, value);
       value = MSMAX(mini, value);
       dst[ci] = (int8_t)value;
+    }
+  }
+  return;
+}
+
+void MatMulInt8_4x16_r(const int8_t *a, const int8_t *b, int8_t *dst, size_t row, size_t col, size_t deep_4, size_t stride,
+                       const int32_t *input_sum, const int32_t *bias, int32_t *left_shift, int32_t *right_shift,
+                       int32_t *multiplier, int32_t output_zp, int32_t mini, int32_t maxi, size_t per_channel) {
+  /*  row4x4-major * row4x16-major => (int8)row-major  */
+  int col_16 = UP_ROUND(col, C16NUM);
+  for (int r = 0; r < row; r++) {
+    for (int c = 0; c < col; c++) {
+      int r4div = r / C4NUM, r4mod = r % C4NUM;
+      int c16div = c / C16NUM, c16mod = c % C16NUM;
+      size_t ci = r * col + c;
+      int32_t value = 0;
+      for (int d = 0; d < deep_4; d++) {
+        int d4div = d / C4NUM, d4mod = d % C4NUM;
+        size_t ai = r4div * deep_4 * C4NUM + d4div * C4NUM * C4NUM + r4mod * C4NUM + d4mod;
+        size_t bi = c16div * deep_4 * C16NUM + d4div * C16NUM * C4NUM + c16mod * C4NUM + d4mod;
+        value = value + a[ai] * b[bi];
+      }
+      int32_t cur_input_sum = per_channel ? input_sum[r * col_16 + c] : input_sum[r];
+      value -= cur_input_sum;
+      value += bias[c];
+      int32_t cur_left_shift = per_channel ? left_shift[c] : left_shift[0];
+      int32_t cur_right_shift = per_channel ? right_shift[c] : right_shift[0];
+      int32_t cur_multiplier = per_channel ? multiplier[c] : multiplier[0];
+      value = MultiplyByQuantizedMultiplier(value, cur_multiplier, cur_left_shift, cur_right_shift) + output_zp;
+      value = MSMIN(maxi, value);
+      value = MSMAX(mini, value);
+      dst[ci] = (int8_t)value;
+    }
+  }
+  return;
+}
+
+void PackInput4x4AndInputSumPeroc(const int8_t *src_input, int8_t *packed_input, int32_t *input_sum,
+                                  size_t input_channel, size_t output_channel, size_t plane_size, int32_t *filter_zp) {
+  /* src_input row-major -> pack_input row4x4 -> input_sum oc_16-major */
+  int ic4 = UP_ROUND(input_channel, C4NUM);
+  int oc16 = UP_ROUND(output_channel, C16NUM);
+  size_t hw_4div = plane_size / C4NUM * C4NUM;
+  size_t ic_4div = input_channel / C4NUM * C4NUM;
+  size_t oc_16div = output_channel / C16NUM * C16NUM;
+  size_t oc_16res = output_channel - oc_16div;
+
+  const int8_t *src_r = src_input;
+  int8_t *pack_r = packed_input;
+  int32_t *input_sum_r = input_sum;
+
+  for (int hwi = 0; hwi < hw_4div; hwi += C4NUM) {
+    const int8_t *src_ic = src_r;
+    int8_t *pack_ic = pack_r;
+#ifdef ENABLE_ARM64
+    size_t src_stride = input_channel;
+    size_t ic_4res = input_channel - ic_4div;
+    asm volatile(
+      "dup v16.4s, wzr \n"
+      "dup v17.4s, wzr \n"
+      "mov x10, %[src_ic] \n"
+      "mov x11, %[pack_ic] \n"
+
+      "mov x0, #0 \n"
+      "1: \n"
+      "cmp x0, %[ic_4div] \n"
+      "add x0, x0, #4 \n"
+      "mov x12, x10 \n"
+      "add x10, x10, #4 \n"
+      "blt 2f \n"
+      "cmp %[ic_4res], #0 \n"
+      "beq 6f \n"
+      "cmp %[ic_4res], #1 \n"
+      "beq 3f \n"
+      "cmp %[ic_4res], #2 \n"
+      "beq 4f \n"
+      "cmp %[ic_4res], #3 \n"
+      "beq 5f \n"
+
+      "2: \n"
+      "ld1 {v0.s}[0], [x12], %[src_stride] \n"
+      "ld1 {v0.s}[1], [x12], %[src_stride] \n"
+      "ld1 {v0.s}[2], [x12], %[src_stride] \n"
+      "ld1 {v0.s}[3], [x12], %[src_stride] \n"
+
+      "st1 {v0.16b}, [x11], #16 \n"
+
+      "saddlp v4.8h, v0.16b \n"
+      "saddlp v0.4s, v4.8h \n"
+      "add v16.4s, v16.4s, v0.4s \n"
+      "b 1b \n"
+
+      "3: \n" /* ic res 1 */
+      "dup v0.4s, wzr \n"
+
+      "ld1 {v0.b}[0],  [x12], %[src_stride] \n"
+      "ld1 {v0.b}[4],  [x12], %[src_stride] \n"
+      "ld1 {v0.b}[8],  [x12], %[src_stride] \n"
+      "ld1 {v0.b}[12], [x12], %[src_stride] \n"
+
+      "st1 {v0.16b}, [x11], #16 \n"
+      "saddlp v4.8h, v0.16b \n"
+      "saddlp v0.4s, v4.8h \n"
+      "add v16.4s, v16.4s, v0.4s \n"
+      "b 6f \n"
+
+      "4: \n" /* ic res 2 */
+      "dup v0.4s, wzr \n"
+
+      "ld1 {v0.h}[0], [x12], %[src_stride] \n"
+      "ld1 {v0.h}[2], [x12], %[src_stride] \n"
+      "ld1 {v0.h}[4], [x12], %[src_stride] \n"
+      "ld1 {v0.h}[6], [x12], %[src_stride] \n"
+
+      "st1 {v0.16b}, [x11], #16 \n"
+      "saddlp v4.8h, v0.16b \n"
+      "saddlp v0.4s, v4.8h \n"
+      "add v16.4s, v16.4s, v0.4s \n"
+      "b 6f \n"
+
+      "5: \n" /* ic res 3 */
+      "dup v0.4s, wzr \n"
+      "add x13, x12, #2 \n"
+
+      "ld1 {v0.h}[0], [x12], %[src_stride] \n"
+      "ld1 {v0.b}[2], [x13], %[src_stride] \n"
+      "ld1 {v0.h}[2], [x12], %[src_stride] \n"
+      "ld1 {v0.b}[6], [x13], %[src_stride] \n"
+      "ld1 {v0.h}[4], [x12], %[src_stride] \n"
+      "ld1 {v0.b}[10], [x13], %[src_stride] \n"
+      "ld1 {v0.h}[6], [x12], %[src_stride] \n"
+      "ld1 {v0.b}[14], [x13], %[src_stride] \n"
+
+      "st1 {v0.16b}, [x11], #16 \n"
+      "saddlp v4.8h, v0.16b \n"
+      "saddlp v0.4s, v4.8h \n"
+      "add v0.4s, v16.4s, v0.4s \n"
+      "b 6f \n"
+
+      "6: \n"
+      "mov x4, #0 \n"
+      "mov x10, %[filter_zp] \n"
+      "mov x11, %[input_sum_r] \n"
+
+      "7: \n"
+      "cmp x4, %[oc_16div] \n"
+      "beq 8f \n"
+      "add x4, x4, #16 \n"
+      "ld1 {v17.4s, v18.4s, v19.4s, v20.4s}, [x10], #64 \n"
+
+      "mul v21.4s, v17.4s, v16.s[0] \n"
+      "mul v22.4s, v18.4s, v16.s[0] \n"
+      "mul v23.4s, v19.4s, v16.s[0] \n"
+      "mul v24.4s, v20.4s, v16.s[0] \n"
+      
+      "mul v25.4s, v17.4s, v16.s[1] \n"
+      "mul v26.4s, v18.4s, v16.s[1] \n"
+      "st1 {v21.4s, v22.4s, v23.4s, v24.4s}, [x11], #64 \n"
+      "mul v27.4s, v19.4s, v16.s[1] \n"
+      "mul v28.4s, v20.4s, v16.s[1] \n"
+
+      "mul v21.4s, v17.4s, v16.s[2] \n"
+      "mul v22.4s, v18.4s, v16.s[2] \n"
+      "st1 {v25.4s, v26.4s, v27.4s, v28.4s}, [x11], #64 \n"
+      "mul v23.4s, v19.4s, v16.s[2] \n"
+      "mul v24.4s, v20.4s, v16.s[2] \n"
+
+      "mul v25.4s, v17.4s, v16.s[0] \n"
+      "mul v26.4s, v18.4s, v16.s[0] \n"
+      "st1 {v21.4s, v22.4s, v23.4s, v24.4s}, [x11], #64 \n"
+      "mul v27.4s, v19.4s, v16.s[0] \n"
+      "mul v28.4s, v20.4s, v16.s[0] \n"
+      "st1 {v25.4s, v26.4s, v27.4s, v28.4s}, [x11], #64 \n"
+
+      "b 7b \n"
+
+      "8: \n"
+      "cmp %[oc_16res], #0 \n"
+      "beq 24f \n"
+
+      "dup v16.4s, wzr \n"
+      "cmp %[oc_16res], #1 \n"
+      "beq 9f \n"
+      "cmp %[oc_16res], #2 \n"
+      "beq 10f \n"
+      "cmp %[oc_16res], #3 \n"
+      "beq 11f \n"
+      "cmp %[oc_16res], #4 \n"
+      "beq 12f \n"
+      "cmp %[oc_16res], #5 \n"
+      "beq 13f \n"
+      "cmp %[oc_16res], #6 \n"
+      "beq 14f \n"
+      "cmp %[oc_16res], #7 \n"
+      "beq 15f \n"
+      "cmp %[oc_16res], #8 \n"
+      "beq 16f \n"
+      "cmp %[oc_16res], #9 \n"
+      "beq 17f \n"
+      "cmp %[oc_16res], #10 \n"
+      "beq 18f \n"
+      "cmp %[oc_16res], #11 \n"
+      "beq 19f \n"
+      "cmp %[oc_16res], #12 \n"
+      "beq 20f \n"
+      "cmp %[oc_16res], #13 \n"
+      "beq 21f \n"
+      "cmp %[oc_16res], #14 \n"
+      "beq 22f \n"
+      "cmp %[oc_16res], #15 \n"
+      "beq 23f \n"
+
+      "9: \n"
+      "ld1 {v17.s}[0], [x10] \n"
+      "b 24f \n"
+
+      "10: \n"
+      "ld1 {v17.d}[0], [x10] \n"
+      "b 24f \n"
+
+      "11: \n"
+      "ld1 {v17.d}[0], [x10], #8 \n"
+      "ld1 {v17.s}[2], [x10] \n"
+      "b 24f \n"
+
+      "12: \n"
+      "ld1 {v17.4s}, [x10] \n"
+      "b 24f \n"
+
+      "13: \n"
+      "ld1 {v17.4s}, [x10], #16 \n"
+      "ld1 {v18.s}[0], [x10] \n"
+      "b 24f \n"
+
+      "14: \n"
+      "ld1 {v17.4s}, [x10], #16 \n"
+      "ld1 {v18.d}[0], [x10] \n"
+      "b 24f \n"
+
+      "15: \n"
+      "ld1 {v17.4s}, [x10], #16 \n"
+      "ld1 {v18.d}[0], [x10], #8 \n"
+      "ld1 {v18.s}[2], [x10] \n"
+      "b 24f \n"
+
+      "16: \n"
+      "ld1 {v17.4s}, [x10], #16 \n"
+      "ld1 {v18.4s}, [x10] \n"
+      "b 24f \n"
+
+      "17: \n"
+      "ld1 {v17.4s}, [x10], #16 \n"
+      "ld1 {v18.4s}, [x10], #16 \n"
+      "ld1 {v19.s}[0], [x10] \n"
+      "b 24f \n"
+
+      "18: \n"
+      "ld1 {v17.4s}, [x10], #16 \n"
+      "ld1 {v18.4s}, [x10], #16 \n"
+      "ld1 {v19.d}[0], [x10] \n"
+      "b 24f \n"
+
+      "19: \n"
+      "ld1 {v17.4s}, [x10], #16 \n"
+      "ld1 {v18.4s}, [x10], #16 \n"
+      "ld1 {v19.d}[0], [x10], #8 \n"
+      "ld1 {v19.s}[2], [x10] \n"
+      "b 24f \n"
+
+      "20: \n"
+      "ld1 {v17.4s}, [x10], #16 \n"
+      "ld1 {v18.4s}, [x10], #16 \n"
+      "ld1 {v19.4s}, [x10] \n"
+      "b 24f \n"
+
+      "21: \n"
+      "ld1 {v17.4s}, [x10], #16 \n"
+      "ld1 {v18.4s}, [x10], #16 \n"
+      "ld1 {v19.4s}, [x10], #16 \n"
+      "ld1 {v20.s}[0], [x10] \n"
+      "b 24f \n"
+
+      "22: \n"
+      "ld1 {v17.4s}, [x10], #16 \n"
+      "ld1 {v18.4s}, [x10], #16 \n"
+      "ld1 {v19.4s}, [x10], #16 \n"
+      "ld1 {v20.d}[0], [x10] \n"
+      "b 24f \n"
+
+      "23: \n"
+      "ld1 {v17.4s}, [x10], #16 \n"
+      "ld1 {v18.4s}, [x10], #16 \n"
+      "ld1 {v19.4s}, [x10], #16 \n"
+      "ld1 {v20.d}[0], [x10], #8 \n"
+      "ld1 {v20.s}[2], [x10] \n"
+      "b 24f \n"
+
+      "24: \n"
+      "ld1 {v17.4s, v18.4s, v19.4s, v20.4s}, [x10], #64 \n"
+      
+      "mul v21.4s, v17.4s, v16.s[0] \n"
+      "mul v22.4s, v18.4s, v16.s[0] \n"
+      "mul v23.4s, v19.4s, v16.s[0] \n"
+      "mul v24.4s, v20.4s, v16.s[0] \n"
+      
+      "mul v25.4s, v17.4s, v16.s[1] \n"
+      "mul v26.4s, v18.4s, v16.s[1] \n"
+      "st1 {v21.4s, v22.4s, v23.4s, v24.4s}, [x11], #64 \n"
+      "mul v27.4s, v19.4s, v16.s[1] \n"
+      "mul v28.4s, v20.4s, v16.s[1] \n"
+
+      "mul v21.4s, v17.4s, v16.s[2] \n"
+      "mul v22.4s, v18.4s, v16.s[2] \n"
+      "st1 {v25.4s, v26.4s, v27.4s, v28.4s}, [x11], #64 \n"
+      "mul v23.4s, v19.4s, v16.s[2] \n"
+      "mul v24.4s, v20.4s, v16.s[2] \n"
+
+      "mul v25.4s, v17.4s, v16.s[0] \n"
+      "mul v26.4s, v18.4s, v16.s[0] \n"
+      "st1 {v21.4s, v22.4s, v23.4s, v24.4s}, [x11], #64 \n"
+      "mul v27.4s, v19.4s, v16.s[0] \n"
+      "mul v28.4s, v20.4s, v16.s[0] \n"
+      "st1 {v25.4s, v26.4s, v27.4s, v28.4s}, [x11], #64 \n"
+
+      "24: \n"
+
+      :
+      : [ src_ic ] "r"(src_ic), [ pack_ic ] "r"(pack_ic), [ input_sum_r ] "r"(input_sum_r),
+        [ src_stride ] "r"(src_stride), [ ic_4div ] "r"(ic_4div), [ ic_4res ] "r"(ic_4res),
+        [ filter_zp ] "r"(filter_zp), [ oc_16div ] "r"(oc_16div), [ oc_16res ] "r"(oc_16res)
+      : "x0", "x1", "x10", "x11", "x12", "x13", "x14", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17",
+        "v20");
+#else
+    int32_t tmp_sum_value[4] = {0};
+    for (int ici = 0; ici < ic_4div; ici += C4NUM) {
+      for (int i = 0; i < C4NUM; i++) {
+        tmp_sum_value[i] += src_ic[0 + i * input_channel];
+        tmp_sum_value[i] += src_ic[1 + i * input_channel];
+        tmp_sum_value[i] += src_ic[2 + i * input_channel];
+        tmp_sum_value[i] += src_ic[3 + i * input_channel];
+        pack_ic[0 + i * C4NUM] = src_ic[0 + i * input_channel];
+        pack_ic[1 + i * C4NUM] = src_ic[1 + i * input_channel];
+        pack_ic[2 + i * C4NUM] = src_ic[2 + i * input_channel];
+        pack_ic[3 + i * C4NUM] = src_ic[3 + i * input_channel];
+      }
+      src_ic += C4NUM;
+      pack_ic += C4NUM * C4NUM;
+    }
+    for (int ici = ic_4div; ici < input_channel; ici += 1) {
+      for (int i = 0; i < C4NUM; i++) {
+        tmp_sum_value[i] += src_ic[i * input_channel];
+        pack_ic[i * C4NUM] = src_ic[i * input_channel];
+      }
+      src_ic += 1;
+      pack_ic += 1;
+    }
+
+    for (int ici = input_channel; ici < ic4; ici += 1) {
+      for (int i = 0; i < C4NUM; i++) {
+        pack_ic[i * C4NUM] = 0;
+      }
+      pack_ic += 1;
+    }
+
+    int oci = 0;
+    for (; oci < output_channel; oci++) {
+      for (int ri = 0; ri < C4NUM; ri++) {
+        input_sum_r[ri * oc16 + oci] = tmp_sum_value[ri] * filter_zp[oci];
+      }
+    }
+    for (; oci < oc16; oci++) {
+      for (int ri = 0; ri < C4NUM; ri++) {
+        input_sum_r[ri * oc16 + oci] = 0;
+      }
+    }
+#endif
+    src_r += input_channel * C4NUM;
+    pack_r += ic4 * C4NUM;
+    input_sum_r += oc16 * C4NUM;
+  }
+
+  if (hw_4div != plane_size) {
+    memset(pack_r, 0, C4NUM * ic4 * sizeof(int8_t));
+    memset(input_sum_r, 0, C4NUM * oc16 * sizeof(int32_t));
+    for (int hwi = hw_4div; hwi < plane_size; hwi += 1) {
+      int32_t tmp_sum_value = 0;
+      const int8_t *src_ic = src_r;
+      int8_t *pack_ic = pack_r;
+      for (int ici = 0; ici < ic_4div; ici += C4NUM) {
+        tmp_sum_value += src_ic[0];
+        tmp_sum_value += src_ic[1];
+        tmp_sum_value += src_ic[2];
+        tmp_sum_value += src_ic[3];
+        pack_ic[0] = src_ic[0];
+        pack_ic[1] = src_ic[1];
+        pack_ic[2] = src_ic[2];
+        pack_ic[3] = src_ic[3];
+        src_ic += C4NUM;
+        pack_ic += C4NUM * C4NUM;
+      }
+      for (int ici = ic_4div; ici < input_channel; ici += 1) {
+        tmp_sum_value += src_ic[0];
+        pack_ic[0] = src_ic[0];
+        src_ic += 1;
+        pack_ic += 1;
+      }
+
+      for (int oci = 0; oci < output_channel; oci++) {
+        input_sum_r[oci] = tmp_sum_value * filter_zp[oci];
+      }
+
+      src_r += input_channel;
+      pack_r += C4NUM;
+      input_sum_r += oc16;
+    }
+  }
+  return;
+}
+
+void PackInput4x4AndInputSumPert(const int8_t *src_input, int8_t *packed_input, int32_t *input_sum,
+                                 size_t input_channel, size_t plane_size, int32_t filter_zp) {
+  int ic4 = UP_ROUND(input_channel, C4NUM);
+  int hw4 = UP_ROUND(plane_size, C4NUM);
+  size_t hw_4div = plane_size / C4NUM * C4NUM;
+  size_t ic_4div = input_channel / C4NUM * C4NUM;
+
+  const int8_t *src_r = src_input;
+  int8_t *pack_r = packed_input;
+  /* per layer */
+  for (int hwi = 0; hwi < hw_4div; hwi += C4NUM) {
+    const int8_t *src_ic = src_r;
+    int8_t *pack_ic = pack_r;
+    int32_t *input_sum_r = input_sum + hwi;
+#ifdef ENABLE_ARM64
+    size_t src_stride = input_channel;
+    size_t ic_4res = input_channel - ic_4div;
+    asm volatile(
+      "dup v16.4s, wzr \n"
+      "dup v17.4s, wzr \n"
+      "mov x14, %[input_sum_r] \n"
+      "dup v20.4s, %w[filter_zp]  \n"
+
+      "mov x10, %[src_ic] \n"
+      "mov x11, %[pack_ic] \n"
+
+      "mov x0, #0 \n"
+      "1: \n"
+      "cmp x0, %[ic_4div] \n"
+      "add x0, x0, #4\n"
+      "mov x12, x10 \n"
+      "add x10, x10, #4\n"
+      "blt 2f \n"
+      "cmp %[ic_4res], #0\n"
+      "beq 6f \n"
+      "cmp %[ic_4res], #1\n"
+      "beq 3f \n"
+      "cmp %[ic_4res], #2\n"
+      "beq 4f \n"
+      "cmp %[ic_4res], #3\n"
+      "beq 5f \n"
+
+      "2: \n"
+      "ld1 {v0.s}[0], [x12], %[src_stride]\n"
+      "ld1 {v0.s}[1], [x12], %[src_stride]\n"
+      "ld1 {v0.s}[2], [x12], %[src_stride]\n"
+      "ld1 {v0.s}[3], [x12], %[src_stride]\n"
+
+      "st1 {v0.16b}, [x11], #16\n"
+
+      "saddlp v4.8h, v0.16b \n"
+      "saddlp v0.4s, v4.8h \n"
+      "add v16.4s, v16.4s, v0.4s \n"
+      "b 1b \n"
+
+      "3: \n" /* ic res 1 */
+      "dup v0.4s, wzr \n"
+
+      "ld1 {v0.b}[0],  [x12], %[src_stride]\n"
+      "ld1 {v0.b}[4],  [x12], %[src_stride]\n"
+      "ld1 {v0.b}[8],  [x12], %[src_stride]\n"
+      "ld1 {v0.b}[12], [x12], %[src_stride]\n"
+
+      "st1 {v0.16b}, [x11], #16\n"
+      "saddlp v4.8h, v0.16b \n"
+      "saddlp v0.4s, v4.8h \n"
+      "add v16.4s, v16.4s, v0.4s \n"
+      "b 6f \n"
+
+      "4: \n" /* ic res 2 */
+      "dup v0.4s, wzr \n"
+
+      "ld1 {v0.h}[0], [x12], %[src_stride]\n"
+      "ld1 {v0.h}[2], [x12], %[src_stride]\n"
+      "ld1 {v0.h}[4], [x12], %[src_stride]\n"
+      "ld1 {v0.h}[6], [x12], %[src_stride]\n"
+
+      "st1 {v0.16b}, [x11], #16\n"
+      "saddlp v4.8h, v0.16b \n"
+      "saddlp v0.4s, v4.8h \n"
+      "add v16.4s, v16.4s, v0.4s \n"
+      "b 6f \n"
+
+      "5: \n" /* ic res 3 */
+      "dup v0.4s, wzr \n"
+      "add x13, x12, #2 \n"
+
+      "ld1 {v0.h}[0], [x12], %[src_stride]\n"
+      "ld1 {v0.b}[2], [x13], %[src_stride]\n"
+      "ld1 {v0.h}[2], [x12], %[src_stride]\n"
+      "ld1 {v0.b}[6], [x13], %[src_stride]\n"
+      "ld1 {v0.h}[4], [x12], %[src_stride]\n"
+      "ld1 {v0.b}[10], [x13], %[src_stride]\n"
+      "ld1 {v0.h}[6], [x12], %[src_stride]\n"
+      "ld1 {v0.b}[14], [x13], %[src_stride]\n"
+
+      "st1 {v0.16b}, [x11], #16\n"
+      "saddlp v4.8h, v0.16b \n"
+      "saddlp v0.4s, v4.8h \n"
+      "add v16.4s, v16.4s, v0.4s \n"
+      "b 6f \n"
+
+      "6: \n"
+      "mul v16.4s, v16.4s, v20.4s \n"
+
+      "st1 {v16.4s}, [x14], #16 \n"
+
+      :
+      : [ src_ic ] "r"(src_ic), [ pack_ic ] "r"(pack_ic), [ input_sum_r ] "r"(input_sum_r),
+        [ src_stride ] "r"(src_stride), [ ic_4div ] "r"(ic_4div), [ ic_4res ] "r"(ic_4res), [ filter_zp ] "r"(filter_zp)
+      : "x0", "x1", "x10", "x11", "x12", "x13", "x14", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17",
+        "v20");
+#else
+    int32_t tmp_sum_value[4] = {0};
+    for (int ici = 0; ici < ic_4div; ici += C4NUM) {
+      for (int i = 0; i < C4NUM; i++) {
+        tmp_sum_value[i] += src_ic[0 + i * input_channel];
+        tmp_sum_value[i] += src_ic[1 + i * input_channel];
+        tmp_sum_value[i] += src_ic[2 + i * input_channel];
+        tmp_sum_value[i] += src_ic[3 + i * input_channel];
+        pack_ic[0 + i * C4NUM] = src_ic[0 + i * input_channel];
+        pack_ic[1 + i * C4NUM] = src_ic[1 + i * input_channel];
+        pack_ic[2 + i * C4NUM] = src_ic[2 + i * input_channel];
+        pack_ic[3 + i * C4NUM] = src_ic[3 + i * input_channel];
+      }
+      src_ic += C4NUM;
+      pack_ic += C4NUM * C4NUM;
+    }
+    for (int ici = ic_4div; ici < input_channel; ici += 1) {
+      for (int i = 0; i < C4NUM; i++) {
+        tmp_sum_value[i] += src_ic[i * input_channel];
+        pack_ic[i * C4NUM] = src_ic[i * input_channel];
+      }
+      src_ic += 1;
+      pack_ic += 1;
+    }
+
+    for (int ici = input_channel; ici < ic4; ici += 1) {
+      for (int i = 0; i < C4NUM; i++) {
+        pack_ic[i * C4NUM] = 0;
+      }
+      pack_ic += 1;
+    }
+
+    for (int i = 0; i < C4NUM; i++) {
+      input_sum_r[i] = tmp_sum_value[i] * filter_zp;
+    }
+#endif
+    src_r += input_channel * C4NUM;
+    pack_r += ic4 * C4NUM;
+  }
+
+  if (hw_4div != plane_size) {
+    memset(pack_r, 0, C4NUM * ic4);
+    for (int hwi = hw_4div; hwi < plane_size; hwi += 1) {
+      int32_t tmp_sum_value = 0;
+      const int8_t *src_ic = src_r;
+      int8_t *pack_ic = pack_r;
+      for (int ici = 0; ici < ic_4div; ici += C4NUM) {
+        tmp_sum_value += src_ic[0];
+        tmp_sum_value += src_ic[1];
+        tmp_sum_value += src_ic[2];
+        tmp_sum_value += src_ic[3];
+        pack_ic[0] = src_ic[0];
+        pack_ic[1] = src_ic[1];
+        pack_ic[2] = src_ic[2];
+        pack_ic[3] = src_ic[3];
+        src_ic += C4NUM;
+        pack_ic += C4NUM * C4NUM;
+      }
+      for (int ici = ic_4div; ici < input_channel; ici += 1) {
+        tmp_sum_value += src_ic[0];
+        pack_ic[0] = src_ic[0];
+        src_ic += 1;
+        pack_ic += 1;
+      }
+      input_sum[hwi] = tmp_sum_value * filter_zp;
+      src_r += input_channel;
+      pack_r += C4NUM;
+    }
+    for (int hwi = plane_size; hwi < hw4; hwi++) {
+      input_sum[hwi] = 0;
     }
   }
   return;
