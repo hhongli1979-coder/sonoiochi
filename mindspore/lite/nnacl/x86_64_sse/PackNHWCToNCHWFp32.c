@@ -233,7 +233,7 @@ void PostFuncBiasReluC4(float *dst, const float *src, const float *bias, size_t 
       _mm_storeu_ps(ch_ptr + hw * output_channel * sizeof(float), v0_ma);
     }
   }
-
+  /*
   if (oc4mod > 0) {
     int hw = 0;
     float *ch_ptr = dst + c4 * C4NUM * sizeof(float);
@@ -255,6 +255,6 @@ void PostFuncBiasReluC4(float *dst, const float *src, const float *bias, size_t 
         _mm_store_ss(ch_ptr + hw * output_channel * sizeof(float) + i * sizeof(float), v0_ma);
       }
     }
-  }
+  } */
 }
 #endif
