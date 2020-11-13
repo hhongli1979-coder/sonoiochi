@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#ifdef ENABLE_X86_64_SSE
+//#ifdef ENABLE_X86_64_SSE
 #include <nmmintrin.h>
 #include "nnacl/pack.h"
 
@@ -250,7 +250,7 @@ void PostFuncBiasReluC4(float *dst, const float *src, const float *bias, size_t 
             v0_ma = _mm_min_ps(const_ma, v0_ma);
           }
         }
-        _mm_storeu_ps(ch_ptr + hw * output_channel * C4NUM, v0_ma);
+        _mm_store_ss(ch_ptr + hw * output_channel * C4NUM, v0_ma);
       }
     } else if(oc4mod ==2) {
       __m128 bias0_ma = _mm_load_sd(bias_ptr + c4 * C4NUM);
@@ -258,11 +258,37 @@ void PostFuncBiasReluC4(float *dst, const float *src, const float *bias, size_t 
       for(;hw > 0; --hw) {
         __m128 v0_ma = _mm_loadu_ps(hw_ptr + hw * size * C4NUM);
         v0_ma = _mm_add_ps(v0_ma, bias_ma);
-        if(relu_type == ActType_Relu || relu_type == ActType_Relu6) {
-          
+        if (relu_type == ActType_Relu || relu_type == ActType_Relu6) {
+          __m128 zero_ma = _mm_loadu_ps(hw_ptr + hw * C4NUM * sizeof(float));
+          v0_ma = _mm_max_ps(zero_ma, v0_ma);
+          if (relu_type == ActType_Relu6) {
+            __m128 const_ma = _mm_set_ps(6.0f, 6.0f, 6.0f, 6.0f);
+            v0_ma = _mm_min_ps(const_ma, v0_ma);
+          }
         }
+        __m128d vd_ma = _mm_min_ps(const_ma, v0_ma);
+        _mm_store_sd(ch_ptr + hw * output_channel * C4NUM, vd_ma);
       }
-
+    } else if (oc4mod == 3) {
+      __m128d bias0_ma = _mm_load_sd(bias_ptr + c4 * C4NUM);
+      __m128 tmp_ma = _mm_load_ss(bias_ptr + c4 * C4NUM + 2 * C4NUM);
+      __m128 bias_ma = _mm_castpd_ps(bias0_ma);
+      for(;hw > 0; --hw) {
+        __m128 v0_ma = _mm_loadu_ps(hw_ptr + hw * size * C4NUM);
+        v0_ma = _mm_add_ps(v0_ma, bias_ma);
+        if (relu_type == ActType_Relu || relu_type == ActType_Relu6) {
+          __m128 zero_ma = _mm_loadu_ps(hw_ptr + hw * C4NUM * sizeof(float));
+          v0_ma = _mm_max_ps(zero_ma, v0_ma);
+          if (relu_type == ActType_Relu6) {
+            __m128 const_ma = _mm_set_ps(6.0f, 6.0f, 6.0f, 6.0f);
+            v0_ma = _mm_min_ps(const_ma, v0_ma);
+          }
+        }
+        __m128d vd_ma = _mm_min_ps(const_ma, v0_ma);
+        _mm_store_sd(ch_ptr + hw * output_channel * C4NUM, vd_ma);
+        v0_ma = _mm_movehl_ps(v0_ma, v0_ma);
+        _mm_store_ss(ch_ptr + hw * output_channel * C4NUM + 2 * C4NUM, v0_ma);
+      }
     }
   }
 }
