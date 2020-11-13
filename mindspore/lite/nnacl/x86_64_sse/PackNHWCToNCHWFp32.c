@@ -17,7 +17,6 @@
 #ifdef ENABLE_X86_64_SSE
 #include <nmmintrin.h>
 #include "nnacl/pack.h"
-#include "nnacl/int8/conv_int8.h"
 
 void PackNHWCToNCHWFp32(const void *src, void *dst, int batches, int plane, int channel) {
   int hw8 = plane / C8NUM * C8NUM;
@@ -33,7 +32,6 @@ void PackNHWCToNCHWFp32(const void *src, void *dst, int batches, int plane, int 
         const float *src_ptr = src_batch + hw * channel + c;
         float *dst_ptr = dst_batch + c * plane + hw;
 
-        // 11-14
         __m128 v0_ma = _mm_loadu_ps(src_ptr);
         __m128 v1_ma = _mm_loadu_ps(src_ptr + channel);
         __m128 v2_ma = _mm_loadu_ps(src_ptr + 2 * channel);
@@ -54,7 +52,6 @@ void PackNHWCToNCHWFp32(const void *src, void *dst, int batches, int plane, int 
         _mm_storeu_ps(dst_ptr + 2 * plane, v10_ma);
         _mm_storeu_ps(dst_ptr + 3 * plane, v11_ma);
 
-        // 15-18
         v0_ma = _mm_loadu_ps(src_ptr + C4NUM);
         v1_ma = _mm_loadu_ps(src_ptr + channel + C4NUM);
         v2_ma = _mm_loadu_ps(src_ptr + 2 * channel + C4NUM);
@@ -75,7 +72,6 @@ void PackNHWCToNCHWFp32(const void *src, void *dst, int batches, int plane, int 
         _mm_storeu_ps(dst_ptr + (C4NUM + 2) * plane, v10_ma);
         _mm_storeu_ps(dst_ptr + (C4NUM + 3) * plane, v11_ma);
 
-        // 21-24
         v0_ma = _mm_loadu_ps(src_ptr + C4NUM * channel);
         v1_ma = _mm_loadu_ps(src_ptr + (C4NUM + 1) * channel);
         v2_ma = _mm_loadu_ps(src_ptr + (C4NUM + 2) * channel);
@@ -96,7 +92,6 @@ void PackNHWCToNCHWFp32(const void *src, void *dst, int batches, int plane, int 
         _mm_storeu_ps(dst_ptr + 2 * plane + C4NUM, v10_ma);
         _mm_storeu_ps(dst_ptr + 3 * plane + C4NUM, v11_ma);
 
-        // 25-28
         v0_ma = _mm_loadu_ps(src_ptr + C4NUM * channel + C4NUM);
         v1_ma = _mm_loadu_ps(src_ptr + (C4NUM + 1) * channel + C4NUM);
         v2_ma = _mm_loadu_ps(src_ptr + (C4NUM + 2) * channel + C4NUM);
@@ -137,4 +132,138 @@ void PackNHWCToNCHWFp32(const void *src, void *dst, int batches, int plane, int 
   return;
 }
 
+void PostFuncBiasReluC4(float *dst, const float *src, const float *bias, size_t oc4div, size_t oc4mod,
+                        size_t plane_size, size_t plane_stride, size_t relu_type) {
+  int hw4 = plane_size / C4NUM;
+  int hw2 = plane_size / C4NUM;
+  int c4 = oc4div / C4NUM;
+  int output_channel = oc4div + oc4mod;
+
+  int c1 = 0;
+  for (; c1 < c4; c1 += C4NUM) {
+    float *ch_ptr = out_ptr + c * C4NUM * sizeof(float);
+    const float *hw_ptr = src_ptr + c * plane_size * size * C4NUM;
+
+    __m128 bias0_ma, bias1_ma, bias2_ma, bias3_ma;
+    if (bias_ptr != NULL) {
+      bias0_ma = _mm_load_ps1(bias_ptr + c1 * sizeof(float));
+      bias1_ma = _mm_load_ps1(bias_ptr + (c1 + 1)* sizeof(float));
+      bias2_ma = _mm_load_ps1(bias_ptr + (c1 + 2)* sizeof(float));
+      bias3_ma = _mm_load_ps1(bias_ptr + (c1 + 3)* sizeof(float));
+    }
+
+    int hw = 0;
+    // 16 loop
+    for (; hw < hw4; hw += C4NUM) {
+      __m128 v0_ma = _mm_loadu_ps(hw_ptr + hw * C4NUM * sizeof(float));
+      __m128 v1_ma = _mm_loadu_ps(hw_ptr + (hw + 1)* C4NUM * sizeof(float));
+      __m128 v2_ma = _mm_loadu_ps(hw_ptr + (hw + 2) * C4NUM * sizeof(float));
+      __m128 v2_ma = _mm_loadu_ps(hw_ptr + (hw + 3) * C4NUM * sizeof(float));
+
+      if (bias_ptr != NULL) {
+        v0_ma = _mm_max_ps(zero_ma, v0_ma);
+        v1_ma = _mm_max_ps(zero_ma, v1_ma);
+        v2_ma = _mm_max_ps(zero_ma, v2_ma);
+        v3_ma = _mm_max_ps(zero_ma, v3_ma);
+      }
+
+      __m128 zero_ma = _mm_setzero_ps();
+      if (relu_type == ActType_Relu || relu_type == ActType_Relu6) {
+        v0_ma = _mm_max_ps(zero_ma, v0_ma);
+        v1_ma = _mm_max_ps(zero_ma, v1_ma);
+        v2_ma = _mm_max_ps(zero_ma, v2_ma);
+        v3_ma = _mm_max_ps(zero_ma, v3_ma);
+
+        if (relu_type == ActType_Relu6) {
+          __m128 const_ma = _mm_set_ps(6.0f, 6.0f, 6.0f, 6.0f);
+          v0_ma = _mm_min_ps(const_ma, v0_ma);
+          v1_ma = _mm_min_ps(const_ma, v1_ma);
+          v2_ma = _mm_min_ps(const_ma, v2_ma);
+          v3_ma = _mm_min_ps(const_ma, v3_ma);
+        }
+      }
+      _mm_storeu_ps(ch_ptr + hw * output_channel * C4NUM, v0_ma);
+      _mm_storeu_ps(ch_ptr + (hw + 1)* output_channel * C4NUM, v1_ma);
+      _mm_storeu_ps(ch_ptr + (hw + 2)* output_channel * C4NUM, v2_ma);
+      _mm_storeu_ps(ch_ptr + (hw + 3)* output_channel * C4NUM, v3_ma);
+    }
+
+    // c2 loop
+    for (;hw < hw2; hw += C2NUM) {
+      __m128 v0_ma = _mm_loadu_ps(hw_ptr + hw * C2NUM * sizeof(float));
+      __m128 v1_ma = _mm_loadu_ps(hw_ptr + (hw + 1)* C2NUM * sizeof(float));
+
+      if (bias_ptr != NULL) {
+        v0_ma = _mm_add_ps(v0_ma, bias0_ma);
+        v1_ma = _mm_add_ps(v1_ma, bias1_ma);
+      }
+
+      __m128 zero_ma = _mm_setzero_ps();
+      if (relu_type == ActType_Relu || relu_type == ActType_Relu6) {
+        v0_ma = _mm_max_ps(zero_ma, v0_ma);
+        v1_ma = _mm_max_ps(zero_ma, v1_ma);
+
+        if(relu_type == ActType_Relu6) {
+          __m128 const_ma = _mm_set_ps(6.0f, 6.0f, 6.0f, 6.0f);
+          v0_ma = _mm_min_ps(const_ma, v0_ma);
+          v1_ma = _mm_min_ps(const_ma, v1_ma);
+        }
+      }
+      _mm_storeu_ps(ch_ptr + hw * output_channel * C4NUM, v0_ma);
+      _mm_storeu_ps(ch_ptr + (hw + 1) * output_channel * C4NUM, v1_ma);
+    }
+
+    // c1 loop
+    for (;hw < plane_size; hw += C2NUM) {
+      __m128 v0_ma = _mm_loadu_ps(hw_ptr + hw * size * C2NUM);
+      if(bias_ptr != NULL) {
+        v0_ma = _mm_max_ps(zero_ma, v0_ma);
+      }
+      __m128 zero_ma = _mm_setzero_ps();
+      if (relu_type == ActType_Relu || relu_type == ActType_Relu6) {
+        v0_ma = _mm_max_ps(zero_ma, v0_ma);
+
+        if(relu_type == ActType_Relu6) {
+          __m128 const_ma = _mm_set_ps(6.0f, 6.0f, 6.0f, 6.0f);
+          v0_ma = _mm_min_ps(const_ma, v0_ma);
+        }
+      }
+      _mm_storeu_ps(ch_ptr + hw * output_channel * C4NUM, v0_ma);
+    }
+  }
+
+  if(oc4mod > 0) {
+    int hw = plane_size;
+    float* ch_ptr = out_ptr + c4 * C4NUM * sizeof(float);
+    const float* hw_ptr = src_ptr + c4 * plane_size * C4NUM;
+    if (oc4mod == 1) {
+      __m128 bias0_ma = _mm_load_ps1(bias_ptr + c4 * C4NUM);
+      for (;hw > 0; --hw) {
+        __m128 v0_ma = _mm_loadu_ps(hw_ptr + hw * sizeof(float));
+        v0_ma = _mm_add_ps(v0_ma, bias0_ma);
+        if(relu_type == ActType_Relu || relu_type == ActType_Relu6) {
+          __m128 zero_ma = _mm_setzero_ps();
+          v0_ma = _mm_max_ps(zero_ma, v0_ma);
+
+          if(relu_type == ActType_Relu6) {
+            __m128 const_ma = _mm_set_ps(6.0f, 6.0f, 6.0f, 6.0f);
+            v0_ma = _mm_min_ps(const_ma, v0_ma);
+          }
+        }
+        _mm_storeu_ps(ch_ptr + hw * output_channel * C4NUM, v0_ma);
+      }
+    } else if(oc4mod ==2) {
+      __m128 bias0_ma = _mm_load_sd(bias_ptr + c4 * C4NUM);
+      __m128 bias_ma = _mm_castpd_ps(bias0_ma);
+      for(;hw > 0; --hw) {
+        __m128 v0_ma = _mm_loadu_ps(hw_ptr + hw * size * C4NUM);
+        v0_ma = _mm_add_ps(v0_ma, bias_ma);
+        if(relu_type == ActType_Relu || relu_type == ActType_Relu6) {
+          
+        }
+      }
+
+    }
+  }
+}
 #endif
