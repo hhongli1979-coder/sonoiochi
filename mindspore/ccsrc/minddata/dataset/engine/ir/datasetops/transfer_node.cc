@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "minddata/dataset/engine/datasetops/device_queue_op.h"
+#include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
@@ -87,5 +88,16 @@ Status TransferNode::get_distribution(std::shared_ptr<DatasetNode> ds, int32_t *
   return Status::OK();
 }
 
+// Visitor accepting method for NodePass
+Status TransferNode::Accept(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->Visit(shared_from_base<TransferNode>(), modified);
+}
+
+// Visitor accepting method for NodePass
+Status TransferNode::AcceptAfter(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->VisitAfter(shared_from_base<TransferNode>(), modified);
+}
 }  // namespace dataset
 }  // namespace mindspore

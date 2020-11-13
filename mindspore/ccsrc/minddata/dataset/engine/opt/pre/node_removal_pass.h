@@ -80,7 +80,7 @@ class NodeRemovalPass : public TreePass {
   /// \param[inout] tree The tree to operate on.
   /// \param[inout] Indicate of the tree was modified.
   /// \return Status The error code return
-  Status RunOnTree(ExecutionTree *tree, bool *modified) override;
+  Status RunOnTree(std::shared_ptr<DatasetNode> root_ir, bool *modified) override;
 };
 }  // namespace dataset
 }  // namespace mindspore

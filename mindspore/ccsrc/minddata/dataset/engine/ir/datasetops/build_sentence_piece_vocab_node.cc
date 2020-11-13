@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "minddata/dataset/engine/datasetops/build_sentence_piece_vocab_op.h"
+#include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
@@ -77,5 +78,16 @@ Status BuildSentenceVocabNode::ValidateParams() {
   return Status::OK();
 }
 
+// Visitor accepting method for NodePass
+Status BuildSentenceVocabNode::Accept(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->Visit(shared_from_base<BuildSentenceVocabNode>(), modified);
+}
+
+// Visitor accepting method for NodePass
+Status BuildSentenceVocabNode::AcceptAfter(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->VisitAfter(shared_from_base<BuildSentenceVocabNode>(), modified);
+}
 }  // namespace dataset
 }  // namespace mindspore

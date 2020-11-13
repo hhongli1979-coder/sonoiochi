@@ -36,6 +36,7 @@ class MapNode;
 class ProjectNode;
 class RenameNode;
 class RepeatNode;
+class RootNode;
 class ShuffleNode;
 class SkipNode;
 class TakeNode;
@@ -138,6 +139,13 @@ class TreePass : public Pass {
   /// \param[inout] modified Indicate if the tree was modified
   Status Run(std::shared_ptr<DatasetNode> root_ir, bool *modified) final;
 
+  /// \brief Derived classes may implement the runOnTree function to implement tree transformation.
+  ///     "modified" flag needs to be set to true if tree is modified during the pass execution.
+  /// \param[inout] tree The tree to operate on.
+  /// \param[inout] Indicate of the tree was modified.
+  /// \return Status The error code return
+  virtual Status RunOnTree(std::shared_ptr<DatasetNode> root_ir, bool *modified) { return Status::OK(); }
+
   //////////////////////////////////
   // This section of code will be removed once the migration of optimizer from DatasetOp to DatasetNode is done.
   /// \brief Run the transformation pass against the execution tree.
@@ -223,6 +231,8 @@ class NodePass : public Pass {
   virtual Status VisitAfter(std::shared_ptr<RenameNode> node, bool *modified);
   virtual Status Visit(std::shared_ptr<RepeatNode> node, bool *modified);
   virtual Status VisitAfter(std::shared_ptr<RepeatNode> node, bool *modified);
+  virtual Status Visit(std::shared_ptr<RootNode> node, bool *modified);
+  virtual Status VisitAfter(std::shared_ptr<RootNode> node, bool *modified);
   virtual Status Visit(std::shared_ptr<ShuffleNode> node, bool *modified);
   virtual Status VisitAfter(std::shared_ptr<ShuffleNode> node, bool *modified);
   virtual Status Visit(std::shared_ptr<SkipNode> node, bool *modified);

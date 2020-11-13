@@ -16,10 +16,13 @@
 
 #include "minddata/dataset/engine/tree_adapter.h"
 
+#include <memory>
 #include "minddata/dataset/core/client.h"
 #include "minddata/dataset/include/datasets.h"
+#include "minddata/dataset/engine/ir/datasetops/root_node.h"
 #include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/engine/opt/pre/cache_validation_pass.h"
+#include "minddata/dataset/engine/opt/pre/epoch_ctrl_pass.h"
 #include "minddata/dataset/engine/opt/pre/input_validation_pass.h"
 #include "minddata/dataset/engine/opt/pre/node_removal_pass.h"
 
@@ -34,6 +37,7 @@ Status TreeAdapter::PrePass(std::shared_ptr<DatasetNode> ir) {
   actions.push_back(std::make_unique<InputValidationPass>());
   actions.push_back(std::make_unique<CacheValidationPass>());
   actions.push_back(std::make_unique<NodeRemovalPass>());
+  actions.push_back(std::make_unique<EpochCtrlPass>());
 
   // Vector of flags for each action
   std::vector<bool> modified(actions.size(), false);
@@ -109,11 +113,13 @@ Status TreeAdapter::BuildExecutionTree(std::shared_ptr<DatasetNode> ir, std::sha
   return Status::OK();
 }
 
-Status TreeAdapter::Compile(std::shared_ptr<DatasetNode> root_ir, int32_t num_epochs) {
-  num_epochs_ = num_epochs;
+Status TreeAdapter::Compile(std::shared_ptr<DatasetNode> input_ir, int32_t num_epochs) {
   optimize_ = true;  // Always ON (temporary)
 
-  RETURN_UNEXPECTED_IF_NULL(root_ir);
+  RETURN_UNEXPECTED_IF_NULL(input_ir);
+
+  // Create a root node to host the input IR tree
+  auto root_ir = std::make_shared<RootNode>(input_ir, num_epochs);
 
   // Pre-pass of the IR tree
   RETURN_IF_NOT_OK(PrePass(root_ir));
@@ -129,8 +135,9 @@ Status TreeAdapter::Compile(std::shared_ptr<DatasetNode> root_ir, int32_t num_ep
   // This will evolve in the long run
   tree_ = std::make_unique<ExecutionTree>();
 
+  // Build the Execution tree from the child of the root node
   std::shared_ptr<DatasetOp> root_op;
-  RETURN_IF_NOT_OK(BuildExecutionTree(root_ir, &root_op));
+  RETURN_IF_NOT_OK(BuildExecutionTree(root_ir->Children()[0], &root_op));
   RETURN_IF_NOT_OK(tree_->AssignRoot(root_op));
 
   // Note: We will gradually move the pre pass, optimizer pass, and post pass

@@ -59,11 +59,11 @@ Status NodeRemovalPass::RemovalNodes::Visit(std::shared_ptr<ShuffleNode> node, b
 NodeRemovalPass::NodeRemovalPass() {}
 
 // Walk the tree to collect the nodes to remove, then removes them.
-Status NodeRemovalPass::RunOnTree(ExecutionTree *tree, bool *modified) {
+Status NodeRemovalPass::RunOnTree(std::shared_ptr<DatasetNode> root_ir, bool *modified) {
   MS_LOG(DEBUG) << "Pre pass: node removal pass started.";
   // Create the removal node pass which can identify which nodes need to be removed.
   std::unique_ptr<NodeRemovalPass::RemovalNodes> removal_nodes = std::make_unique<NodeRemovalPass::RemovalNodes>();
-  RETURN_IF_NOT_OK(removal_nodes->Run(tree, modified));
+  RETURN_IF_NOT_OK(removal_nodes->Run(root_ir, modified));
 
   // Then, execute the removal of any nodes that were set up for removal
   for (auto node : removal_nodes->nodes_to_remove()) {

@@ -237,6 +237,7 @@ DatasetNode::DatasetNode() {
   connector_que_size_ = cfg->op_connector_size();
   worker_connector_size_ = cfg->worker_connector_size();
   cache_ = nullptr;
+  parent_ = nullptr;
 }
 
 void DatasetNode::AddChild(std::shared_ptr<DatasetNode> child) {

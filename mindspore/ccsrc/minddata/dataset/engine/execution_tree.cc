@@ -236,10 +236,10 @@ Status ExecutionTree::PrepareTreePreAction() {
   // Construct pre actions
   MS_LOG(INFO) << "Running pre pass loops.";
 #ifndef ENABLE_ANDROID
-  pre_actions.push_back(std::make_unique<CacheErrorPass>());
+  //pre_actions.push_back(std::make_unique<CacheErrorPass>());
 #endif
-  pre_actions.push_back(std::make_unique<EpochInjectionPass>());
-  pre_actions.push_back(std::make_unique<RemovalPass>());
+  //pre_actions.push_back(std::make_unique<EpochInjectionPass>());
+  //pre_actions.push_back(std::make_unique<RemovalPass>());
 #ifndef ENABLE_ANDROID
   pre_actions.push_back(std::make_unique<CacheTransformPass>());
 #endif
