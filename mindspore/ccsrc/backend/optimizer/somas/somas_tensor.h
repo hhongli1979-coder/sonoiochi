@@ -70,7 +70,6 @@ class SomasTensor {
   size_t aligned_size_{0};
   LifeLongType lifelong_value_;
 
-  bool ref_overlap_;
   bool between_streams_;
 
   lifetime_t lifetime_;
@@ -103,7 +102,6 @@ class SomasTensor {
   bool IsBetweenStreams() { return between_streams_; }
   bool IsSemiLifelongStart() { return lifelong_value_ == kLifeLongGraphStart; }
   bool IsSemiLifelongEnd() { return lifelong_value_ == kLifeLongGraphEnd; }
-  bool IsRefOverlap() { return ref_overlap_; }
   bool IsGap() { return type_ == kGap; }
 
   // Computing functions
