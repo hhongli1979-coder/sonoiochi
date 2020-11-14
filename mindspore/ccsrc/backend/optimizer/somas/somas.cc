@@ -818,6 +818,32 @@ bool Somas::Assign(const session::KernelGraph *graph) {
       }
     }
   }
+
+  vector<vector<size_t>> contiguous_tensors_list_removed_ref = contiguous_tensors_list_;
+  for (auto contiguous_tensors : contiguous_tensors_list_) {
+    size_t ref_output_tensor_cnt = 0;
+    for (auto tensor_id : contiguous_tensors) {
+      MS_EXCEPTION_IF_NULL(tensors_list_[tensor_id]);
+      ref_output_tensor_cnt += (tensors_list_[tensor_id]->type_ == kRefNodeOutput);
+    }
+
+    if (ref_output_tensor_cnt == 0) {
+      continue;
+    } else if (ref_output_tensor_cnt == contiguous_tensors.size() - 2) {
+      // all tensors except 2 gap tensors are refnode output tensor
+      auto iterator = std::find(contiguous_tensors_list_removed_ref.begin(), contiguous_tensors_list_removed_ref.end(),
+                                contiguous_tensors);
+      if (iterator != contiguous_tensors_list_removed_ref.end()) {
+        contiguous_tensors_list_removed_ref.erase(iterator);
+      } else {
+        MS_LOG(ERROR) << "Could not find contiguous list to remove for ref";
+      }
+    } else {
+      MS_LOG(ERROR) << "Invalid contiguous list size:" << contiguous_tensors.size() << " has only "
+                    << ref_output_tensor_cnt << " refnode output tensors";
+    }
+  }
+  contiguous_tensors_list_ = contiguous_tensors_list_removed_ref;
   MS_LOG(INFO) << "End Solving Preprocessing for Ref Overlap";
 
   // Compute number of constraints for each tensor
