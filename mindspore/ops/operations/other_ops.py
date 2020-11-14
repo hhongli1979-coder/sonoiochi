@@ -17,7 +17,8 @@
 import functools
 from .. import signature as sig
 from ..._checkparam import Validator as validator, Rel
-from ...common import dtype as mstype, monad
+from ...common import dtype as mstype
+from ...common import monad
 from ..primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
 
 
