@@ -111,7 +111,7 @@ class Somas {
   void SummaryInputProcess(const session::KernelGraph *graph);
   void RefNodeProcess(const session::KernelGraph *graph);
   void UnReuseNodeProcess(const session::KernelGraph *graph);
-  SomasTensorPtr CreateGapTensor(size_t gap_tensor_id);
+  SomasTensorPtr CreateGapTensor(size_t gap_tensor_id, SomasTensorPtr bind_tensor);
   void GenContiguousList(const session::KernelGraph *graph);
 
   void PreprocessingConflicts();

@@ -44,7 +44,6 @@ class SomasNode {
 
   std::set<SomasNodePtr>
     ancestor_nodes_;  // keeping only distance *one* ancestor nodes; enough to ComputeAncestorNodes()
-  std::set<SomasTensorPtr> tensors_;
 
   std::vector<SomasTensorPtr> input_tensors_;
   std::vector<SomasTensorPtr> output_tensors_;

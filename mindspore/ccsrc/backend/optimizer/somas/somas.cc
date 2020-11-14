@@ -153,7 +153,6 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       tensors_list_.push_back(tensor);
       tensors_map_[output_tensor_index] = tensor;
       stream->tensors_.push_back(tensor);
-      node->tensors_.insert(tensor);
       node->output_tensors_.push_back(tensor);
     }
 
@@ -169,7 +168,6 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       tensors_list_.push_back(tensor);
       tensors_map_[workspace_tensor_index] = tensor;
       stream->tensors_.push_back(tensor);
-      node->tensors_.insert(tensor);
       node->workspace_tensors_.push_back(tensor);
     }
   }
@@ -452,16 +450,20 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph *graph) {
   }
 }
 
-SomasTensorPtr Somas::CreateGapTensor(size_t gap_tensor_id) {
-  // real size 512 and lifelong_
+SomasTensorPtr Somas::CreateGapTensor(size_t gap_tensor_id, SomasTensorPtr bind_tensor) {
+  MS_EXCEPTION_IF_NULL(bind_tensor);
   const size_t gap_size = 512;
-  auto gap_tensor = std::make_shared<SomasTensor>(gap_tensor_id++, nullptr, nullptr, gap_size, kLifeLongGraphAll);
+  auto gap_tensor =
+    std::make_shared<SomasTensor>(gap_tensor_id++, bind_tensor->GetSourceNode(), bind_tensor->GetSourceStream(),
+                                  gap_size, bind_tensor->lifelong_value_);
   gap_tensor->type_ = kGap;
-  gap_tensor->lifetime_.start_ = 0;
-  gap_tensor->lifetime_.end_ = 0xffff;
+  gap_tensor->lifetime_.start_ = bind_tensor->lifetime_.start_;
+  gap_tensor->lifetime_.end_ = bind_tensor->lifetime_.end_;
   gap_tensor->aligned_size_ = gap_size;
   tensors_map_[gap_tensor->GetId()] = gap_tensor;
   tensors_list_.push_back(gap_tensor);
+  MS_EXCEPTION_IF_NULL(bind_tensor->GetSourceStream());
+  bind_tensor->GetSourceStream()->tensors_.push_back(gap_tensor);
   return gap_tensor;
 }
 
@@ -473,42 +475,51 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
     if (node->GetType() != kCommunicationNode) {
       continue;
     }
-    std::vector<size_t> inputs;
-    auto input_before_gap = CreateGapTensor(gap_tensor_id);
-    input_before_gap->contiguous_ = true;
-    gap_tensor_id++;
-    inputs.push_back(input_before_gap->GetId());
 
-    for (const auto &input_tensor : node->input_tensors_) {
-      comm_input_total_size_ += input_tensor->aligned_size_;
-      input_tensor->contiguous_ = true;
-      inputs.push_back(input_tensor->GetId());
+    if (node->input_tensors_.size() > 0) {
+      std::vector<size_t> inputs;
+      auto first_input_tensor = node->input_tensors_[0];
+      auto input_before_gap = CreateGapTensor(gap_tensor_id, first_input_tensor);
+      input_before_gap->contiguous_ = true;
+      gap_tensor_id++;
+      inputs.push_back(input_before_gap->GetId());
+
+      for (const auto &input_tensor : node->input_tensors_) {
+        comm_input_total_size_ += input_tensor->aligned_size_;
+        input_tensor->contiguous_ = true;
+        inputs.push_back(input_tensor->GetId());
+      }
+
+      auto last_input_tensor = node->input_tensors_[node->input_tensors_.size() - 1];
+      auto input_after_gap = CreateGapTensor(gap_tensor_id, last_input_tensor);
+      gap_tensor_id++;
+      input_after_gap->contiguous_ = true;
+      inputs.push_back(input_after_gap->GetId());
+      contiguous_tensors_list_.push_back(inputs);
     }
 
-    auto input_after_gap = CreateGapTensor(gap_tensor_id);
-    gap_tensor_id++;
-    input_after_gap->contiguous_ = true;
-    inputs.push_back(input_after_gap->GetId());
-    contiguous_tensors_list_.push_back(inputs);
+    if (node->output_tensors_.size() > 0) {
+      std::vector<size_t> outputs;
+      auto first_output_tensor = node->output_tensors_[0];
+      auto output_before_gap = CreateGapTensor(gap_tensor_id, first_output_tensor);
+      gap_tensor_id++;
+      output_before_gap->contiguous_ = true;
+      outputs.push_back(output_before_gap->GetId());
 
-    std::vector<size_t> outputs;
-    auto output_before_gap = CreateGapTensor(gap_tensor_id);
-    gap_tensor_id++;
-    output_before_gap->contiguous_ = true;
-    outputs.push_back(output_before_gap->GetId());
+      for (const auto &output_tensor : node->output_tensors_) {
+        output_tensor->lifelong_value_ = kLifeLongGraphStart;
+        comm_output_total_size_ += output_tensor->aligned_size_;
+        output_tensor->contiguous_ = true;
+        outputs.push_back(output_tensor->GetId());
+      }
 
-    for (const auto &output_tensor : node->output_tensors_) {
-      output_tensor->lifelong_value_ = kLifeLongGraphStart;
-      comm_output_total_size_ += output_tensor->aligned_size_;
-      output_tensor->contiguous_ = true;
-      outputs.push_back(output_tensor->GetId());
+      auto last_output_tensor = node->output_tensors_[node->output_tensors_.size() - 1];
+      auto output_after_gap = CreateGapTensor(gap_tensor_id, last_output_tensor);
+      gap_tensor_id++;
+      output_after_gap->contiguous_ = true;
+      outputs.push_back(output_after_gap->GetId());
+      contiguous_tensors_list_.push_back(outputs);
     }
-
-    auto output_after_gap = CreateGapTensor(gap_tensor_id);
-    gap_tensor_id++;
-    output_after_gap->contiguous_ = true;
-    outputs.push_back(output_after_gap->GetId());
-    contiguous_tensors_list_.push_back(outputs);
   }
 }
 
@@ -553,9 +564,6 @@ void Somas::PreprocessingConflicts() {
   // Atomic: fix any issues on saved lifetimes of tensors
   for (auto tensor : tensors_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
-    if (tensor->IsGap()) {
-      continue;
-    }
     for (auto node : tensor->destinations_) {
       MS_EXCEPTION_IF_NULL(node);
       MS_EXCEPTION_IF_NULL(tensor->GetSourceNode());
@@ -654,7 +662,6 @@ void Somas::ComputeConflictPairs() {
 
         if (!ancestor_tensor->IsBetweenStreams() || Subset(ancestor_tensor->destinationStreams_, ancestors)) {
           for (auto tensor : stream->tensors_) {
-            if (tensor->IsGap()) continue;
             if (tensor->GetAlignedSize() == 0) continue;
             if (tensor->IsLifelong()) continue;
             if (tensor->IsSemiLifelongStart()) continue;
@@ -668,7 +675,6 @@ void Somas::ComputeConflictPairs() {
           for (auto tensor : stream->tensors_) {
             if (Subset(ancestor_tensor->destinationStreams_, ancestors_and_self) &&
                 ancestor_tensor->max_destination_id_[tensor->GetSourceStream()] < tensor->lifetime_.start_) {
-              if (tensor->IsGap()) continue;
               if (tensor->GetAlignedSize() == 0) continue;
               if (tensor->IsLifelong()) continue;
               if (tensor->IsSemiLifelongStart()) continue;
@@ -698,7 +704,6 @@ void Somas::ComputeConflictPairs() {
 
         if (!ancestor_tensor->IsBetweenStreams()) {
           for (auto tensor : stream->tensors_) {
-            if (tensor->IsGap()) continue;
             if (tensor->GetAlignedSize() == 0) continue;
             if (tensor->IsLifelong()) continue;
             if (tensor->IsSemiLifelongStart()) continue;
@@ -720,7 +725,6 @@ void Somas::ComputeConflictPairs() {
           ancestors_and_self.insert(stream);
 
           for (auto tensor : stream->tensors_) {
-            if (tensor->IsGap()) continue;
             if (tensor->GetAlignedSize() == 0) continue;
             if (tensor->IsLifelong()) continue;
             if (tensor->IsSemiLifelongStart()) continue;
