@@ -24,6 +24,7 @@ from .. import signature as sig
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
+from ...common import monad
 from ...common.tensor import Tensor, MetaTensor
 from .._utils import get_broadcast_shape
 from ..primitive import PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
@@ -206,18 +207,20 @@ class AssignAdd(PrimitiveWithInfer):
     """
     __mindspore_signature__ = (
         sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('value', dtype=sig.sig_dtype.T)
+        sig.make_sig('value', dtype=sig.sig_dtype.T),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T1)
     )
 
     @prim_attr_register
     def __init__(self):
         """Initialize AssignAdd"""
-        self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
+        self.init_prim_io_names(inputs=['ref', 'value', 'u'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, variable, value):
+    def infer_shape(self, variable, value, u):
         return value
 
-    def infer_dtype(self, variable, value):
+    def infer_dtype(self, variable, value, u):
         args = {"variable": variable, "value": value}
         validator.check_scalar_or_tensor_types_same(args, mstype.number_type, self.name)
         return value
@@ -262,17 +265,20 @@ class AssignSub(PrimitiveWithInfer):
 
     __mindspore_signature__ = (
         sig.make_sig('variable', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('value', dtype=sig.sig_dtype.T)
+        sig.make_sig('value', dtype=sig.sig_dtype.T),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T1)
     )
 
     @prim_attr_register
     def __init__(self):
         """Initialize AssignSub"""
+        self.init_prim_io_names(inputs=['ref', 'value', 'u'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, variable, value):
+    def infer_shape(self, variable, value, u):
         return value
 
-    def infer_dtype(self, variable, value):
+    def infer_dtype(self, variable, value, u):
         args = {"variable": variable, "value": value}
         validator.check_scalar_or_tensor_types_same(args, mstype.number_type, self.name)
         return value
