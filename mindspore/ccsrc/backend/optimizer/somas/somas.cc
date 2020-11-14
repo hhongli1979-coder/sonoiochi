@@ -837,11 +837,11 @@ bool Somas::Assign(const session::KernelGraph *graph) {
 }
 
 void Somas::RefOverlapConflictComputing() const {
-  //@TODO: add a funtion to use this feature as UnReuseNodeProcess
+  // @TODO: add a funtion to use this feature as UnReuseNodeProcess
   MS_LOG(INFO) << "Start Solving Preprocessing for Ref Overlap";
   for (auto ref_overlap_list : ref_overlap_constraints_) {
     for (size_t tid_1 : ref_overlap_list) {
-      for(auto tensor: tensors_list_) {
+      for (auto tensor : tensors_list_) {
         auto tid_other = tensor->GetId();
         (*cannot_reuse_)(tid_1, tid_other) = 1;
         (*cannot_reuse_)(tid_other, tid_1) = 1;
