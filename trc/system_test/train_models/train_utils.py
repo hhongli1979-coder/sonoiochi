@@ -80,11 +80,15 @@ def createCalibOutputFile(name, x, net, output_name, dims, batch, height, width,
 
 
 
-def saveInOut(name, x, l, net, net_train):
+def saveInOut(name, x, l, net, net_train, sparse=False):
   x_name = name + "_input1.bin"  
+  if (sparse==True):
+    x_name = name + "_input2.bin"
   saveT(M.Tensor(x.asnumpy().transpose(0,2,3,1)), x_name)
 
-  l_name = name + "_input2.bin"  
+  l_name = name + "_input2.bin"
+  if (sparse==True):
+      l_name = name + "_input1.bin"
   saveT(l, l_name)
 
   net.set_train(False)

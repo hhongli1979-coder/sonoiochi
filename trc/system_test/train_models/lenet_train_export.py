@@ -102,13 +102,14 @@ n = LeNet5()
 # n = LeNet5WithBN()
 
 x=M.Tensor(np.random.randn(2,1,32,32), M.float32)
-label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
-#net = TrainStepWrap(NetWithLossClass(n), optimizer="Momentum")
+# label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
+label = M.Tensor(np.zeros([2]).astype(np.int32))
+net = TrainStepWrap(NetWithLossClass(n, sparse=True), optimizer="Momentum")
 #net = TrainStepWrap(NetWithLossClass(n), optimizer="Adam")
-net = TrainStepWrap(NetWithLossClass(n), optimizer="SGD")
+# net = TrainStepWrap(NetWithLossClass(n), optimizer="SGD")
 
 
 export(net, x, label, file_name="lenet_train.mindir", file_format='MINDIR')
 
-saveInOut("../train_io/lenet", x, label, n, net)
-createCalibOutputFile("../train_io/lenet", x, n, "23", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
+saveInOut("../train_io/lenet", x, label, n, net, sparse=True)
+createCalibOutputFile("../train_io/lenet", x, n, "28", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
