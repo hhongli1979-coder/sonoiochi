@@ -102,6 +102,20 @@ int TrainSession::CompileTrainGraph(mindspore::lite::TrainModel *model) {
   RestoreOps(restore);
   AllocWorkSpace();
   MarkOptimizedKernels();
+  CompileTrainKernels();
+  if (train_mode_) {
+    auto ret = Train();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "faild to initialize network in train mode";
+      return RET_ERROR;
+    }
+  } else {
+    auto ret = Eval();
+     if (ret != RET_OK) {
+      MS_LOG(ERROR) << "faild to initialize network in eval mode";
+      return RET_ERROR;
+    }
+  }
   return ret;
 }
 
@@ -114,19 +128,24 @@ void *TrainSession::ExportToBuf(char *buf, size_t *len) const { return model_->E
 
 int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &after) {
   this->outputs_.clear();
-  for (auto ms_tensors : output_node_map_)
-    for (auto ms_tensor : ms_tensors.second) this->outputs_.push_back((static_cast<lite::Tensor *>(ms_tensor)));
-  if (train_mode_) return lite::LiteSession::RunGraph(before, after);
+
+  // build out tensor
+  for (auto ms_tensors : output_node_map_) {
+    for (auto ms_tensor : ms_tensors.second) {
+     this->outputs_.push_back((static_cast<lite::Tensor *>(ms_tensor)));
+    }
+  }
 
   if (this->context_ == nullptr) {
     MS_LOG(ERROR) << "context is null";
     return lite::RET_NULL_PTR;
   }
+  auto run_kernel = (train_mode_) ? train_kernels_ : inference_kernels_;
   lite::Executor executor;
   if (before == nullptr && after == nullptr) {
-    return executor.Run(this->inputs_, this->outputs_, inference_kernels_, this->context_->allocator.get());
+    return executor.Run(this->inputs_, this->outputs_, run_kernel, this->context_->allocator.get());
   } else {
-    return executor.Run(this->inputs_, this->outputs_, inference_kernels_, this->context_->allocator.get(), before,
+    return executor.Run(this->inputs_, this->outputs_, run_kernel, this->context_->allocator.get(), before,
                         after);
   }
 }
@@ -136,13 +155,13 @@ int TrainSession::SaveToFile(const std::string &filename) const {
   auto *buf = reinterpret_cast<char *>(ExportToBuf(nullptr, &fb_size));
   if (buf == NULL) {
     MS_LOG(ERROR) << "Could not Export Trained model";
-    return -1;
+    return lite::RET_NULL_PTR;
   }
   std::ofstream ofs(filename);
   if ((true != ofs.good()) || (true != ofs.is_open())) {
     MS_LOG(ERROR) << "Could not open file \"" << filename << "\" for writing";
     free(buf);
-    return -1;
+    return RET_ERROR;
   }
 
   ofs.seekp(0, std::ios::beg);
@@ -152,17 +171,25 @@ int TrainSession::SaveToFile(const std::string &filename) const {
   return chmod(filename.c_str(), S_IRUSR);
 }
 
-void TrainSession::Train() {
+int TrainSession::Train() {
   for (auto ori_kernel : kernels_) {
     MS_ASSERT(nullptr != ori_kernel);
     if (ori_kernel->subgraph_type() == kernel::kNotSubGraph) {
-      ori_kernel->Train();
+      auto ret = ori_kernel->Train();
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << ori_kernel->name() << " failed to set train mode";
+        return RET_ERROR;
+      }
     } else {
       auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(ori_kernel);
       MS_ASSERT(nullptr != sub_graph);
       for (auto kernel : sub_graph->nodes()) {
         MS_ASSERT(nullptr != kernel);
-        kernel->Train();
+        auto ret = kernel->Train();
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << kernel->name() << " failed to set train mode";
+          return RET_ERROR;
+        }
       }
     }
   }
@@ -182,6 +209,7 @@ void TrainSession::Train() {
       }
     }
   }
+  return RET_OK;
 }
 
 void TrainSession::UpdateOutputMapByLossKernel(const kernel::LiteKernel *kernel) {
@@ -215,17 +243,25 @@ void TrainSession::UpdateOutputMapByInKernel(const kernel::LiteKernel *kernel) {
   }
 }
 
-void TrainSession::Eval() {
+int TrainSession::Eval() {
   for (auto ori_kernel : kernels_) {
     MS_ASSERT(nullptr != ori_kernel);
     if (ori_kernel->subgraph_type() == kernel::kNotSubGraph) {
-      ori_kernel->Eval();
+      auto ret = ori_kernel->Eval();
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << ori_kernel->name() << " failed to set eval mode";
+        return RET_ERROR;
+      }
     } else {
       auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(ori_kernel);
       MS_ASSERT(nullptr != sub_graph);
       for (auto kernel : sub_graph->nodes()) {
         MS_ASSERT(nullptr != kernel);
-        kernel->Eval();
+        auto ret = kernel->Eval();
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << kernel->name() << " failed to set eval mode";
+          return RET_ERROR;
+        }
       }
     }
   }
@@ -246,6 +282,7 @@ void TrainSession::Eval() {
   if (inference_kernels_.size() == 0) {
     BuildInferenceKernelsMap();
   }
+  return RET_OK;
 }
 
 void TrainSession::BuildInferenceKernelsRecursive(kernel::LiteKernel *kernel, std::vector<kernel::LiteKernel *> *v) {
@@ -295,6 +332,20 @@ void TrainSession::BuildInferenceKernelsMap() {
   }
   if (inference_kernels_.size() == 0) {
     inference_kernels_ = this->kernels_;
+  }
+}
+
+void TrainSession::CompileTrainKernels() {
+  train_kernels_.clear();
+  for (auto ori_kernel : kernels_) {
+    if (ori_kernel->subgraph_type() == kernel::kNotSubGraph) {
+      train_kernels_.push_back(ori_kernel);
+    } else {
+      auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(ori_kernel);
+      for (auto kernel : sub_graph->nodes()) {
+        train_kernels_.push_back(kernel);
+      }
+    }
   }
 }
 

@@ -55,7 +55,7 @@ int DeConvolutionGradFilterCPUKernel::Init() {
 
   int m = conv_param->input_channel_ / conv_param->group_;
   int n = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->output_channel_ / conv_param->group_;
-  size_t mat_alloc = mat_size_total(n, m, chunk * conv_param->input_w_, conv_param->input_channel_);
+  size_t mat_alloc = MatSizeTotal(n, m, chunk * conv_param->input_w_, conv_param->input_channel_);
 
   SetWorkspaceSize((ws_size + mat_alloc) * sizeof(float));
 

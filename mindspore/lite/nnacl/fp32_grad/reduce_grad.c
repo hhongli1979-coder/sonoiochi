@@ -68,7 +68,7 @@ void ReduceSumByAxes(const float *input, const int *input_dims, float *output, c
     return;
   }
 
-  for (int idx = 0; idx < num_outputs; ++idx) output[idx] = 0;  // zero output
+  memset(output, 0, num_outputs*sizeof(float));  // zero output
 
   int input_iter[8] = {0};
   int axes[5] = {0};

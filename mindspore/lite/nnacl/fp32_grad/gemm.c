@@ -25,24 +25,26 @@ static void addv(const float *restrict v1, float *restrict v2, float beta, int r
   const float *src_ptr = v1;
   float *dst_ptr = v2;
   for (int r = 0; r < row; r++) {
-    for (int c = 0; c < col; c++) dst_ptr[c] += beta * src_ptr[c];
+    for (int c = 0; c < col; c++) {
+      dst_ptr[c] += beta * src_ptr[c];
+    }
     src_ptr += stride;
     dst_ptr += stride;
   }
 }
 
-int mat_size(int row, int col, int round) {
+int MatSize(int row, int col, int round) {
   int res = UP_ROUND(row, round) * col;
   return res;
 }
 
-int mat_size_total(int row, int col, int deep, int stride) {
+int MatSizeTotal(int row, int col, int deep, int stride) {
 #ifdef ENABLE_ARM32
   const int num = C4NUM;
 #else
   const int num = C12NUM;
 #endif
-  int res = mat_size(row, deep, num) + mat_size(col, deep, C8NUM);
+  int res = MatSize(row, deep, num) + MatSize(col, deep, C8NUM);
   if (stride > 0) res += row * stride;
   return res;
 }
@@ -512,7 +514,9 @@ void GemmMatmulPlus(int ta, int tb, int M, int N, int K, float alpha, const floa
   float *mat_b_input = (float *)mat_b;
 
 #ifdef ENABLE_ARM32
-  if (!cb->ca) {
+  if (!gcb->ca) {
+    mat_a_input = fworkspace;
+    fworkspace  +=  MatSize(M, K, num);
     if (ta) {
       RowMajor2Row4MajorStride(mat_a, mat_a_input, K, M, lda);
     } else {
@@ -522,7 +526,7 @@ void GemmMatmulPlus(int ta, int tb, int M, int N, int K, float alpha, const floa
 #else
   if (!gcb->ca) {
     mat_a_input = fworkspace;
-    fworkspace  +=  mat_size(M, K, num);
+    fworkspace  +=  MatSize(M, K, num);
     if (ta) {
       RowMajor2Row12MajorStride(mat_a, mat_a_input, K, M, lda);
     } else {
@@ -532,7 +536,7 @@ void GemmMatmulPlus(int ta, int tb, int M, int N, int K, float alpha, const floa
 #endif
   if (!gcb->cb) {
     mat_b_input = fworkspace;
-    fworkspace += mat_size(N, K, C8NUM);
+    fworkspace += MatSize(N, K, C8NUM);
     if (tb) {
       RowMajor2Col8MajorStride(mat_b, mat_b_input, N, K, ldb);
     } else {

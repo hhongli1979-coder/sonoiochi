@@ -105,7 +105,7 @@ int FusedBatchnormCPUKernel::Run() {
   return ret;
 }
 
-void FusedBatchnormCPUKernel::Eval() {
+int FusedBatchnormCPUKernel::Eval() {
   LiteKernel::Eval();
   if (trained_) {
     float *save_mean = static_cast<float *>(in_tensors_[3]->MutableData());
@@ -119,6 +119,7 @@ void FusedBatchnormCPUKernel::Eval() {
     memcpy(mean_, save_mean, in_tensors_[3]->Size());
     memcpy(variance_, save_var, in_tensors_[4]->Size());
   }
+  return RET_OK;
 }
 
 int FusedBatchnormCPUKernel::DoExecute(int task_id) {

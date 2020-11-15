@@ -212,7 +212,7 @@ void GemmRunner::setup(int m, int n, int k, int ta, int tb, int stride) {
   mat_b = (float *)malloc(sizeof(float) * (k + stride) * (n + stride));
   mat_c = (float *)malloc(sizeof(float) * (m + stride) * (n + stride));
   mat_c_gt = (float *)malloc(sizeof(float) * (m + stride) * (n + stride));
-  int workspace_size = mat_size_total(row, col, deep, 0);
+  int workspace_size = MatSizeTotal(row, col, deep, 0);
   workspace = (float *)malloc(workspace_size * sizeof(float));
   fill_rnd_data(mat_a, (m + stride) * (k + stride));
   fill_rnd_data(mat_b, (n + stride) * (k + stride));

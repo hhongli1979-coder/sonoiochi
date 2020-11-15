@@ -15,6 +15,7 @@
  */
 
 #include "nnacl/fp32_grad/arithmetic_grad.h"
+#include <string.h>
 #include "nnacl/fp32_grad/utils.h"
 
 void ElementDivNegSquare(const float *nom, const float *denom, float *output, int element_size) {
@@ -50,8 +51,8 @@ void MaximumByAxes(const float *input0, const float *input1, const float *dy, co
       output1[offset] = input1[offset] >= input0[offset] ? dy[offset] : 0.;
     } while (NextIndex(num_dims, input0_dims, input_iter));
   } else {
-    for (int idx = 0; idx < num_output0; ++idx) output0[idx] = 0.;  // zero output
-    for (int idx = 0; idx < num_output1; ++idx) output1[idx] = 0.;  // zero output
+    memset(output0, 0, num_output0*sizeof(float));  // zero output
+    memset(output1, 0, num_output1*sizeof(float));  // zero output
 
     int input_iter[8] = {0};
     int axes0[5] = {0};

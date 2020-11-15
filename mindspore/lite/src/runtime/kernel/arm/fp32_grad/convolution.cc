@@ -55,7 +55,7 @@ int ConvolutionTrainCPUKernel::Init() {
   const int n = conv_param_->output_channel_ * conv_param_->group_;
   const int k = conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ / conv_param_->group_;
   ws_size = chunk * k;
-  int mat_alloc = mat_size_total(chunk, n, k, 0);
+  int mat_alloc = MatSizeTotal(chunk, n, k, 0);
   SetWorkspaceSize((ws_size + mat_alloc) * sizeof(float));
   return RET_OK;
 }

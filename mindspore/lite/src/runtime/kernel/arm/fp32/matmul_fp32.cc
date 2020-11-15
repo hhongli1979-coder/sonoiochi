@@ -346,7 +346,7 @@ int MatmulCPUKernel::Run() {
   return RET_OK;
 }
 
-void MatmulCPUKernel::Eval() {
+int MatmulCPUKernel::Eval() {
   // Copy weights after training
   auto a_src = reinterpret_cast<float *>(in_tensors_[0]->data_c());
   auto b_src = reinterpret_cast<float *>(in_tensors_[1]->data_c());
@@ -356,7 +356,7 @@ void MatmulCPUKernel::Eval() {
       auto ret = MallocMatrixABuffer();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "Matmul fp32 malloc matrix a buffer failed";
-        return;
+        return RET_ERROR;
       }
     }
     if (is_vector_a_) {
@@ -371,7 +371,7 @@ void MatmulCPUKernel::Eval() {
       auto ret = MallocMatrixBBuffer();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "Matmul fp32 malloc matrix b buffer failed";
-        return;
+        return RET_ERROR;
       }
     }
     if (is_vector_a_ && params_->b_transpose_) {
@@ -382,6 +382,7 @@ void MatmulCPUKernel::Eval() {
     }
   }
   InitBias();
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuMatmulFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
