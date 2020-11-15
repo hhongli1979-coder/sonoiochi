@@ -185,7 +185,7 @@ float NetRunner::CheckTrainAccuracy(mindspore::session::TrainSession *session, i
   return accuracy;
 }
 
-int NetRunner::eval() {
+int NetRunner::giteval() {
   size_t fb_size = 0;
   auto fb = ReadFile(fb_name, &fb_size);
   assert(fb_size != 0);

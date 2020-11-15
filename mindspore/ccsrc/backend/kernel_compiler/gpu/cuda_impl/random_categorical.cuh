@@ -14,12 +14,16 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMPL_CAST_H_
-#define MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMPL_CAST_H_
+#ifndef MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMP_RANDOM_CATEGORICAL_IMPL_H_
+#define MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMP_RANDOM_CATEGORICAL_IMPL_H_
 
-#include <vector>
 #include "runtime/device/gpu/cuda_common.h"
+template <typename T>
+void GetCdfKernel(const T *logits_addr, double** dev_cdf, const int batch_size, const int num_classes,
+                  cudaStream_t cuda_stream);
+template <typename S>
+void RandomCategoricalKernel(int num_samples, double** dev_rand, double** dev_cdf,
+                             int batch_size, int num_classes, S *output_addr,
+                             cudaStream_t cuda_stream);
 
-template <typename S, typename T>
-void Cast(const int input_size, const S *input_addr, T *output_addr, cudaStream_t stream);
-#endif  // MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMPL_CAST_H_
+#endif  // MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMP_RANDOM_CATEGORICAL_IMPL_H_

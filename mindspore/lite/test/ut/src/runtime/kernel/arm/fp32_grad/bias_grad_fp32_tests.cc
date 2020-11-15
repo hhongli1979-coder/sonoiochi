@@ -18,7 +18,6 @@
 #include "src/common/log_adapter.h"
 #include "common/common_test.h"
 #include "src/common/file_utils.h"
-#include "src/common/file_utils_ext.h"
 #include "src/runtime/kernel/arm/fp32_grad/bias_grad.h"
 #include "src/kernel_registry.h"
 
@@ -62,7 +61,7 @@ TEST_F(TestBiasGradFp32, BiasGradFp32) {
   }
   std::cout << std::endl;
   std::string output_path = "./test_data/operators/biasgradfp32_1_db_7.bin";
-  auto res = mindspore::lite::CompareRelativeOutput(output_data, output_path);
+  auto res = CompareRelativeOutput(output_data, output_path);
   EXPECT_EQ(res, 0);
 
   delete[] input_data;
@@ -107,7 +106,7 @@ TEST_F(TestBiasGradFp32, BiasGrad2DFp32) {
   }
   std::cout << std::endl;
   std::string output_path = "./test_data/operators/fc_b_grad.f32";
-  auto res = mindspore::lite::CompareRelativeOutput(output_data, output_path);
+  auto res = CompareRelativeOutput(output_data, output_path);
   EXPECT_EQ(res, 0);
 
   delete[] input_data;

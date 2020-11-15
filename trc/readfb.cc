@@ -6,6 +6,7 @@
 
 #include "schema/model_generated.h"
 #include "schema/ops_generated.h"
+#include  "core/ir/dtype/type_id.h"
 
 using namespace mindspore::schema;
 
@@ -24,6 +25,25 @@ std::string fmt_str(int fmt) {
     default:
       return std::to_string(fmt);
   }
+}
+
+std::string data_type_str(int datatype)
+{
+  std::string res;
+  switch (datatype) {
+    case mindspore::kNumberTypeFloat32:
+      res = "Float32";
+      break;
+    case mindspore:: kNumberTypeInt8:
+      res = "int8";
+      break;
+    case mindspore::kNumberTypeUInt8:
+      res = "uint8";
+      break;
+    default:
+      res = std::to_string(datatype);
+  }
+  return res;
 }
 
 std::string fmt_str(const MetaGraph *graph, int num) {
@@ -98,6 +118,9 @@ void printNode(const CNode *node) {
     printDWConv(node->primitive()->value_as_DepthwiseConv2D());
 }
 
+
+
+
 void printTensor(const Tensor *tensor) {
   union {
     float x;
@@ -106,7 +129,7 @@ void printTensor(const Tensor *tensor) {
 
   std::cout << "tensor type: " << tensor->nodeType() << "\n";
   std::cout << "format:" << fmt_str(tensor->format()) << "\n";
-  std::cout << "data type:" << tensor->dataType() << "\n";
+  std::cout << "data type:" << data_type_str(tensor->dataType()) << "\n";
   std::cout << "dim: ";
   auto dims = tensor->dims();
   if (dims != nullptr) {

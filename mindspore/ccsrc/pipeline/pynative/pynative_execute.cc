@@ -181,15 +181,15 @@ std::map<SignatureEnumDType, TypeId> GetDstType(const py::tuple &py_args,
     }
     size_t priority = 0;
     TypeId max_type = TypeId::kTypeUnknown;
-    bool has_float = false;
-    bool has_int = false;
-    bool has_int8 = false;
+    bool has_scalar_float32 = false;
+    bool has_scalar_int64 = false;
+    bool has_tensor_int8 = false;
     for (size_t index : indexes) {
-      if (!has_float && py::isinstance<py::float_>(py_args[index])) {
-        has_float = true;
+      if (!has_scalar_float32 && py::isinstance<py::float_>(py_args[index])) {
+        has_scalar_float32 = true;
       }
-      if (!has_int && !py::isinstance<py::bool_>(py_args[index]) && py::isinstance<py::int_>(py_args[index])) {
-        has_int = true;
+      if (!has_scalar_int64 && !py::isinstance<py::bool_>(py_args[index]) && py::isinstance<py::int_>(py_args[index])) {
+        has_scalar_int64 = true;
       }
 
       auto obj = py_args[index];
@@ -201,7 +201,7 @@ std::map<SignatureEnumDType, TypeId> GetDstType(const py::tuple &py_args,
           continue;
         }
         if (arg_type_id == kNumberTypeInt8) {
-          has_int8 = true;
+          has_tensor_int8 = true;
         }
         if (type_priority->second > priority) {
           max_type = type_priority->first;
@@ -210,18 +210,18 @@ std::map<SignatureEnumDType, TypeId> GetDstType(const py::tuple &py_args,
       }
     }
     if (max_type == TypeId::kNumberTypeBool) {
-      if (has_int) {
+      if (has_scalar_int64) {
         max_type = TypeId::kNumberTypeInt64;
       }
-      if (has_float) {
+      if (has_scalar_float32) {
         max_type = TypeId::kNumberTypeFloat32;
       }
     }
     if (max_type != TypeId::kNumberTypeFloat16 && max_type != TypeId::kNumberTypeFloat32 &&
-        max_type != TypeId::kNumberTypeFloat64 && max_type != TypeId::kTypeUnknown && has_float) {
+        max_type != TypeId::kNumberTypeFloat64 && max_type != TypeId::kTypeUnknown && has_scalar_float32) {
       max_type = TypeId::kNumberTypeFloat32;
     }
-    if (max_type == TypeId::kNumberTypeUInt8 && has_int8) {
+    if (max_type == TypeId::kNumberTypeUInt8 && has_tensor_int8) {
       max_type = TypeId::kNumberTypeInt16;
     }
     (void)dst_type.emplace(std::make_pair(type, max_type));
@@ -747,7 +747,7 @@ py::tuple PynativeExecutor::RunOpInner(const py::args &args) {
     }
   }
 
-  if (op_exec_info->abstract == nullptr) {
+  if (op_exec_info->abstract == nullptr || force_infer_prim.find(op_exec_info->op_name) != force_infer_prim.end()) {
     // use python infer method
     if (ignore_infer_prim.find(op_exec_info->op_name) == ignore_infer_prim.end()) {
       PynativeInfer(prim, op_exec_info->op_inputs, op_exec_info.get(), args_spec_list);
@@ -1415,7 +1415,7 @@ void PynativeExecutor::MakeNewTopGraph(const string &cell_id, const py::args &ar
 
 void PynativeExecutor::set_node_map(const FuncGraphPtr &g, const py::object &node, const AnfNodePtr &cnode,
                                     bool is_param) {
-  if (!py::isinstance<py::tuple>(node)) {
+  if (!py::isinstance<py::tuple>(node) && !py::isinstance<py::list>(node)) {
     return;
   }
   auto tuple = node.cast<py::tuple>();
@@ -1432,7 +1432,7 @@ void PynativeExecutor::set_node_map(const FuncGraphPtr &g, const py::object &nod
 
 void PynativeExecutor::set_tuple_node_map(const FuncGraphPtr &g, const py::object &node, const AnfNodePtr &cnode,
                                           const std::vector<int64_t> &idx, bool is_param) {
-  if (!py::isinstance<py::tuple>(node)) {
+  if (!py::isinstance<py::tuple>(node) && !py::isinstance<py::list>(node)) {
     return;
   }
   auto tuple = node.cast<py::tuple>();
@@ -1461,7 +1461,7 @@ void PynativeExecutor::EndGraphInner(const py::object &cell, const py::object &o
   auto out_id = GetId(out);
   // x =op1, y =op2, return (x, y)
   if (graph_info_map_[curr_g_].node_map.find(out_id) == graph_info_map_[curr_g_].node_map.end()) {
-    if (py::isinstance<py::tuple>(out)) {
+    if (py::isinstance<py::tuple>(out) || py::isinstance<py::list>(out)) {
       auto tuple = out.cast<py::tuple>();
       auto tuple_size = static_cast<int64_t>(tuple.size());
 

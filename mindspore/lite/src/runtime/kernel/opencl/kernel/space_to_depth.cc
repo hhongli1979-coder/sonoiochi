@@ -37,7 +37,7 @@ int SpaceToDepthOpenCLKernel::Prepare() {
   std::string kernel_name;
   in_shape_ = Image2DInfo(in_tensors_[0]);
   out_shape_ = Image2DInfo(out_tensors_[0]);
-  if (in_shape_.C % 4 != 0) {
+  if (in_shape_.C % C4NUM != 0) {
     kernel_name = "SpaceToDepth";
   } else {
     kernel_name = "SpaceToDepthAlign";

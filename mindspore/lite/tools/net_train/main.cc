@@ -15,9 +15,14 @@
  */
 
 #include "tools/net_train/net_train.h"
+#include <malloc.h>
 #include "include/version.h"
 
 int main(int argc, const char **argv) {
+
   MS_LOG(INFO) << mindspore::lite::Version();
-  return mindspore::lite::RunNetTrain(argc, argv);
+  int res = mindspore::lite::RunNetTrain(argc, argv);
+  struct mallinfo info=mallinfo();
+  std::cout << "total allocation: " << info.arena << "\n";
+  return res;
 }
