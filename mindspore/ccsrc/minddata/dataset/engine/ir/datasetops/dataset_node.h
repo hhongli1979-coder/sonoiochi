@@ -219,18 +219,18 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   int32_t worker_connector_size_;
   std::string PrintColumns(std::vector<std::string> columns) const;
   Status AddCacheOp(std::vector<std::shared_ptr<DatasetOp>> *node_ops);
-  std::string PrintTree(int &level) const;
+  std::string PrintTree(int *level) const;
 };
 
 // SourceNode represents the leaf nodes of a pipeline where the data is pulled into.
 class SourceNode : public DatasetNode {
  public:
   /// \brief Constructor
-  SourceNode() : DatasetNode(){};
+  SourceNode() : DatasetNode() {}
 
   /// \brief Constructor that initializes the cache
   /// \param dataset_cache DatasetCache
-  explicit SourceNode(const std::shared_ptr<DatasetCache> &dataset_cache) : DatasetNode(dataset_cache){};
+  explicit SourceNode(const std::shared_ptr<DatasetCache> &dataset_cache) : DatasetNode(dataset_cache) {}
 
   /// \brief Destructor
   ~SourceNode() = default;
@@ -243,13 +243,13 @@ class SourceNode : public DatasetNode {
   /// \param[in] p The node to visit
   /// \param[out] modified Indicator if the node was modified
   /// \return Status of the node visit
-  virtual Status Accept(NodePass *p, bool *modified) override;
+  Status Accept(NodePass *p, bool *modified) override;
 
   /// \brief Base-class override for accepting NodePass visitor
   /// \param[in] p The node to visit
   /// \param[out] modified Indicator if the node was modified
   /// \return Status of the node visit
-  virtual Status AcceptAfter(NodePass *p, bool *modified) override;
+  Status AcceptAfter(NodePass *p, bool *modified) override;
 
   /// \brief  Check if this node is a mappable dataset. Only applicable to leaf nodes
   /// \return True if the dataset represented by this node is a mappable dataset
@@ -263,13 +263,13 @@ class SourceNode : public DatasetNode {
 class MappableSourceNode : public SourceNode {
  public:
   /// \brief Constructor
-  MappableSourceNode() : SourceNode() { mappable_ = true; };
+  MappableSourceNode() : SourceNode() { mappable_ = true; }
 
   /// \brief Constructor that initializes the cache
   /// \param dataset_cache DatasetCache
   explicit MappableSourceNode(const std::shared_ptr<DatasetCache> &dataset_cache) : SourceNode(dataset_cache) {
     mappable_ = true;
-  };
+  }
 
   /// \brief Destructor
   ~MappableSourceNode() = default;
@@ -283,13 +283,13 @@ class MappableSourceNode : public SourceNode {
 class NonMappableSourceNode : public SourceNode {
  public:
   /// \brief Constructor
-  NonMappableSourceNode() : SourceNode() { mappable_ = false; };
+  NonMappableSourceNode() : SourceNode() { mappable_ = false; }
 
   /// \brief Constructor that initializes the cache
   /// \param dataset_cache DatasetCache
   explicit NonMappableSourceNode(const std::shared_ptr<DatasetCache> &dataset_cache) : SourceNode(dataset_cache) {
     mappable_ = false;
-  };
+  }
 
   /// \brief Destructor
   ~NonMappableSourceNode() = default;

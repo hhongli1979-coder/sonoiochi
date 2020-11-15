@@ -273,24 +273,22 @@ std::string DatasetNode::PrintColumns(std::vector<std::string> columns) const {
 
 std::string DatasetNode::PrintTree() const {
   int level = 0;
-  return this->PrintTree(level);
+  return this->PrintTree(&level);
 }
 
-std::string DatasetNode::PrintTree(int &level) const {
+std::string DatasetNode::PrintTree(int *level) const {
   std::string plan;
   const std::string prefix = "+-";
   const std::string indent = "  ";
-  char s[20];
-  sprintf(&s[0], " (%p)", this);
-  plan = prefix + this->Print() + std::string(s);
+  plan = prefix + this->Print();
   for (const auto &c : this->Children()) {
     plan += '\n';
-    ++level;
-    for (auto i = 0; i < level; i++) {
+    ++(*level);
+    for (auto i = 0; i < *level; i++) {
       plan += indent;
     }
     plan += c->PrintTree(level);
-    --level;
+    --(*level);
   }
   return plan;
 }

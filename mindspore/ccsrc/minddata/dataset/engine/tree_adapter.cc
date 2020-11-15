@@ -114,12 +114,12 @@ Status TreeAdapter::Compile(std::shared_ptr<DatasetNode> input_ir, int32_t num_e
   optimize_ = true;  // Always ON (temporary)
 
   RETURN_UNEXPECTED_IF_NULL(input_ir);
-  LOG(INFO) << "Input Plan:" << '\n' << input_ir->PrintTree() << '\n';
+  MS_LOG(INFO) << "Input Plan:" << '\n' << input_ir->PrintTree() << '\n';
 
   // Copy the input IR tree and insert under the root node
   // Create a root node to host the input IR tree
   auto root = std::make_shared<RootNode>(input_ir->DeepCopy(), num_epochs);
-  LOG(INFO) << "Plan before PrePass:" << '\n' << root->PrintTree() << '\n';
+  MS_LOG(INFO) << "Plan before PrePass:" << '\n' << root->PrintTree() << '\n';
 
   // Pre-pass of the IR tree
   RETURN_IF_NOT_OK(PrePass(root));
@@ -131,7 +131,7 @@ Status TreeAdapter::Compile(std::shared_ptr<DatasetNode> input_ir, int32_t num_e
 
   // Post-pass of the IR tree
   RETURN_IF_NOT_OK(PostPass(root));
-  LOG(INFO) << "Plan after PostPass:" << '\n' << root->PrintTree() << '\n';
+  MS_LOG(INFO) << "Plan after PostPass:" << '\n' << root->PrintTree() << '\n';
 
   // This will evolve in the long run
   tree_ = std::make_unique<ExecutionTree>();

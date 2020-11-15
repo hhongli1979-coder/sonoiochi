@@ -55,7 +55,7 @@ class EpochCtrlPass : public TreePass {
     Status Visit(std::shared_ptr<BuildVocabNode> node, bool *modified) override;
 
 #ifndef ENABLE_ANDROID
-    /// \brief Performs finder work for BuildSentencePieceVocabNode that has special rules about epoch control injection.
+    /// \brief Performs finder work for BuildSentenceVocabNode that has special rules about epoch control injection.
     /// \param[in] node The node being visited
     /// \param[inout] modified Indicator if the node was changed at all
     /// \return Status The error code return

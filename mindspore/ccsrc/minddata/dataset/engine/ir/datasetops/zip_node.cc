@@ -26,9 +26,7 @@
 namespace mindspore {
 namespace dataset {
 
-ZipNode::ZipNode(const std::vector<std::shared_ptr<DatasetNode>> &datasets) {
-  this->AddChildren(datasets);
-}
+ZipNode::ZipNode(const std::vector<std::shared_ptr<DatasetNode>> &datasets) { this->AddChildren(datasets); }
 
 std::shared_ptr<DatasetNode> ZipNode::Copy() {
   std::vector<std::shared_ptr<DatasetNode>> empty_vector;
