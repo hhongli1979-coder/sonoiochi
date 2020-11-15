@@ -104,14 +104,14 @@ int TrainSession::CompileTrainGraph(mindspore::lite::TrainModel *model) {
   MarkOptimizedKernels();
   CompileTrainKernels();
   if (train_mode_) {
-    auto ret = Train();
-    if (ret != RET_OK) {
+    auto ret1 = Train();
+    if (ret1 != RET_OK) {
       MS_LOG(ERROR) << "faild to initialize network in train mode";
       return RET_ERROR;
     }
   } else {
-    auto ret = Eval();
-    if (ret != RET_OK) {
+    auto ret1 = Eval();
+    if (ret1 != RET_OK) {
       MS_LOG(ERROR) << "faild to initialize network in eval mode";
       return RET_ERROR;
     }

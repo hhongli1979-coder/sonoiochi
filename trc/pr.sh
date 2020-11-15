@@ -19,7 +19,7 @@ git push origin tod_m
 # transfer to export !
 git checkout -b export upstream/master
 git apply --binary export.diff
-git add mindspore/lite/src mindspore/lite/test mindspore/lite/include mindspore/lite/nnacl
+git add mindspore/lite/src mindspore/lite/test mindspore/lite/include mindspore/lite/nnacl mindspore/lite/tools
 # audit what added or removed
 git diff --compact-summary upstream/master | grep "new\|gone"
 git commit -a 

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "tools/net_train/net_train.h"
 #include <malloc.h>
+#include "tools/net_train/net_train.h"
 #include "include/version.h"
 
 int main(int argc, const char **argv) {
