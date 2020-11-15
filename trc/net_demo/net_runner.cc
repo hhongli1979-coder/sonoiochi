@@ -28,8 +28,6 @@
 #include "include/context.h"
 #include "./dataset.h"
 
-
-
 class NetRunner {
  public:
   int eval();  // only for LiteSesssion
@@ -46,13 +44,13 @@ class NetRunner {
     const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) const;
   mindspore::tensor::MSTensor *SearchOutputsForSize(mindspore::session::LiteSession *session, size_t size) const;
   std::vector<int> FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
-               const std::vector<DataLabelTuple> &dataset, bool is_train_set = false) const;
+                            const std::vector<DataLabelTuple> &dataset, bool is_train_set = false) const;
   float CheckAccuracy(mindspore::session::LiteSession *session, int max_tests = -1) const;
   float CheckTrainAccuracy(mindspore::session::TrainSession *session, int max_tests = -1) const;
   void FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs);
 
   DataSet ds;
-  mindspore::lite::Context* context = nullptr;
+  mindspore::lite::Context *context = nullptr;
 
   int epochs = 100;
   std::string fb_name = "hcdemo_train.fb";
@@ -66,7 +64,7 @@ class NetRunner {
   float const_flag = false;
   bool eval_mode = false;
   bool inference = false;
-  int  save_checkpoint = 0;
+  int save_checkpoint = 0;
 };
 
 NetRunner::~NetRunner() {
@@ -100,7 +98,7 @@ mindspore::tensor::MSTensor *NetRunner::SearchOutputsForSize(mindspore::session:
   for (auto it = outputs.begin(); it != outputs.end(); ++it) {
     if (it->second->ElementsNum() == size) return it->second;
   }
-  std::cout <<  "Model does not have an output tensor with size " << size << std::endl;
+  std::cout << "Model does not have an output tensor with size " << size << std::endl;
   return nullptr;
 }
 
@@ -114,7 +112,7 @@ std::vector<mindspore::tensor::MSTensor *> NetRunner::SearchOutputs(
 }
 
 std::vector<int> NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
-                        const std::vector<DataLabelTuple> &dataset, bool is_train_set) const {
+                                     const std::vector<DataLabelTuple> &dataset, bool is_train_set) const {
   std::vector<int> labels_vec;
   static unsigned int idx = 1;
   int total_size = dataset.size();
@@ -124,7 +122,7 @@ std::vector<int> NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> 
     if (is_train_set) {
       idx = (idx + i) % total_size;
     } else {
-      idx = rand()%total_size;
+      idx = rand() % total_size;
     }
     int label = 0;
     char *data_ = nullptr;
@@ -141,7 +139,7 @@ std::vector<int> NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> 
   if (label_index != -1) {
     if (inputs.at(label_index)->ElementsNum() == batch_size) {  // sparse
       auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
-      for (int i = 0; i < batch_size; i++)  labels[i] = labels_vec[i];
+      for (int i = 0; i < batch_size; i++) labels[i] = labels_vec[i];
     } else {
       auto labels = reinterpret_cast<float *>(inputs.at(label_index)->MutableData());
       std::fill(labels, labels + inputs.at(label_index)->ElementsNum(), 0.f);
@@ -153,11 +151,10 @@ std::vector<int> NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> 
 
 float NetRunner::CheckAccuracy(mindspore::session::LiteSession *session, int max_tests) const {
   float accuracy = 0.0;
-  auto  inputs = session->GetInputs();
+  auto inputs = session->GetInputs();
   const std::vector<DataLabelTuple> test_set = ds.TestData();
-  int   tests = test_set.size() / batch_size;
-  if (max_tests != -1 && tests < max_tests)
-    tests = max_tests;
+  int tests = test_set.size() / batch_size;
+  if (max_tests != -1 && tests < max_tests) tests = max_tests;
 
   for (int i = 0; i < tests; i++) {
     auto labels = FillData(inputs, test_set, (max_tests == -1));
@@ -221,8 +218,7 @@ int NetRunner::InitDB() {
   else if (data_dir.find(std::string("mnist")) != std::string::npos)
     type = DS_MNIST_BINARY;
 
-  if (data_size != 0)
-    ds.SetExpectDataSize(data_size);
+  if (data_size != 0) ds.SetExpectDataSize(data_size);
   int ret = ds.Init(data_dir, type);
   num_of_classes = ds.NumOfClasses();
   if (ds.TestData().size() == 0) {
@@ -232,7 +228,6 @@ int NetRunner::InitDB() {
 
   return ret;
 }
-
 
 int NetRunner::train() {
   size_t fb_size = 0;
@@ -265,15 +260,16 @@ int NetRunner::train() {
 
       if (outputsv != nullptr) {
         auto loss = reinterpret_cast<float *>(outputsv->MutableData());
-
-        if (save_checkpoint != 0 && (i+1)%save_checkpoint == 0) {
-          session->SaveToFile(fb_name.substr(0, fb_name.find_last_of('.')) + "_trained_" + std::to_string(i+1) + ".ms");
+        if (save_checkpoint != 0 && (i + 1) % save_checkpoint == 0) {
+          session->SaveToFile(fb_name.substr(0, fb_name.find_last_of('.')) + "_trained_" + std::to_string(i + 1) +
+                              ".ms");
         }
         // if (i%10 == 9)
-        printf("%d: Loss is %f [min=%f] max_acc=%f\n", i + 1, loss[0], (min_loss > loss[0])? loss[0] : min_loss, max_acc);
+        printf("%d: Loss is %f [min=%f] max_acc=%f\n", i + 1, loss[0], (min_loss > loss[0]) ? loss[0] : min_loss,
+               max_acc);
         if (min_loss > loss[0]) {
           min_loss = loss[0];
-          if ((i > 9*epochs / 10) || (last_loss_acc/min_loss >= 10)) {  // each time accuracy is increased by 5
+          if ((i > 9 * epochs / 10) || (last_loss_acc / min_loss >= 10)) {  // each time accuracy is increased by 5
             last_loss_acc = min_loss;
 
             float acc = CheckTrainAccuracy(session, 10);
@@ -336,7 +332,6 @@ bool NetRunner::read_args(int argc, char *argv[]) {
   }
   return true;
 }
-
 
 int main(int argc, char **argv) {
   NetRunner nr;

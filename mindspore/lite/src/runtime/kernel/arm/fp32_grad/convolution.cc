@@ -55,7 +55,7 @@ int ConvolutionTrainCPUKernel::Init() {
   const int n = conv_param_->output_channel_ * conv_param_->group_;
   const int k = conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ / conv_param_->group_;
   ws_size = chunk * k;
-  int mat_alloc = mat_size_total(chunk, n, k, 0);
+  int mat_alloc = MatSizeTotal(chunk, n, k, 0);
   SetWorkspaceSize((ws_size + mat_alloc) * sizeof(float));
   return RET_OK;
 }
@@ -97,7 +97,7 @@ int ConvolutionTrainCPUKernel::Execute(int task_id) {
         float *mat_c = y_addr + (i * groups) * n * m + j * (out_ch / groups) + ci * out_ch;
         float *im = x_addr + (i * groups) * (in_ch / groups) * in_h * in_w + j * (in_ch / groups);
         RollingIm2ColPackUnitFp32(im, conv_param_, mat_a, real_chunk, ci);
-        gemm_matmul(0, 1, real_chunk, n, k, 1, mat_a, k, mat_b, k, 0, mat_c, out_ch, mat_workspace);
+        GemmMatmul(0, 1, real_chunk, n, k, 1, mat_a, k, mat_b, k, 0, mat_c, out_ch, mat_workspace);
       }
     }
   }

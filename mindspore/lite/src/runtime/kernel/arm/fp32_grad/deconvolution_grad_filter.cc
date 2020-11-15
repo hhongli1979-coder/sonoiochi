@@ -55,7 +55,7 @@ int DeConvolutionGradFilterCPUKernel::Init() {
 
   int m = conv_param->input_channel_ / conv_param->group_;
   int n = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->output_channel_ / conv_param->group_;
-  size_t mat_alloc = mat_size_total(n, m, chunk * conv_param->input_w_, conv_param->input_channel_);
+  size_t mat_alloc = MatSizeTotal(n, m, chunk * conv_param->input_w_, conv_param->input_channel_);
 
   SetWorkspaceSize((ws_size + mat_alloc) * sizeof(float));
 
@@ -102,7 +102,7 @@ int DeConvolutionGradFilterCPUKernel::Execute(int task_id) {
         float *mat_c = dw_addr + j * m;
         float *im = dy_addr + (i * (out_h * out_w * out_ch) + j * (out_ch / groups));
         rolling_im2row_hwc(im, mat_b, conv_param, real_chunk, ci);
-        gemm_matmul(0, 0, n, m, real_chunk * in_w, 1, mat_b, real_chunk * in_w, mat_a, in_ch, 1, mat_c, in_ch,
+        GemmMatmul(0, 0, n, m, real_chunk * in_w, 1, mat_b, real_chunk * in_w, mat_a, in_ch, 1, mat_c, in_ch,
                     mat_workspace);
       }
     }

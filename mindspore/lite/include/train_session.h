@@ -55,7 +55,6 @@ class TrainSession : public session::LiteSession {
   /// \return pointer to the export buffer
   virtual void *ExportToBuf(char *buf, size_t *len) const = 0;
 
-
   /// \brief Save the trained model into a flatbuffer file
   ///
   /// \param[in] filename Filename to save flatbuffer to

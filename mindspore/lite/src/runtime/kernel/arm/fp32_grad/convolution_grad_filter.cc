@@ -55,7 +55,7 @@ int ConvolutionGradFilterCPUKernel::Init() {
 
   int n = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
   int k = conv_param->output_channel_ / conv_param->group_;
-  size_t mat_alloc = mat_size_total(k, n, chunk, n);
+  size_t mat_alloc = MatSizeTotal(k, n, chunk, n);
   SetWorkspaceSize((ws_size + mat_alloc) * sizeof(float));
   return RET_OK;
 }
@@ -103,7 +103,7 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
         float *im = x_addr + (i * in_ch * in_h * in_w) + j * (in_ch / groups);
         memset(mat_b, 0, n * real_chunk * sizeof(float));
         RollingIm2ColPackUnitFp32(im, conv_param, mat_b, real_chunk, ci);
-        gemm_matmul(1, 0, k, n, real_chunk, 1, mat_a, out_ch, mat_b, n, 1, mat_c, n, mat_workspace);
+        GemmMatmul(1, 0, k, n, real_chunk, 1, mat_a, out_ch, mat_b, n, 1, mat_c, n, mat_workspace);
       }
     }
   }

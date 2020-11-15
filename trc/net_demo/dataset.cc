@@ -23,11 +23,9 @@
 #include <memory>
 #include <filesystem>
 
-
-
 using LabelId = std::map<std::string, int>;
 
-char* ReadFile(const std::string &file, size_t *size) {
+char *ReadFile(const std::string &file, size_t *size) {
   assert(size != nullptr);
   std::string realPath(file);
   std::ifstream ifs(realPath);
@@ -68,12 +66,12 @@ DataSet::~DataSet() {
   }
 }
 
-int DataSet::Init(const std::string &data_base_directory, database_type type ) {
+int DataSet::Init(const std::string &data_base_directory, database_type type) {
   if (type == DS_CIFAR10_BINARY) {
     InitializeCifar10BinDatabase(data_base_directory);
   } else if (type == DS_MNIST_BINARY) {
     InitializeMNISTDatabase(data_base_directory);
-  } else  {  // DS_OTHER
+  } else {  // DS_OTHER
     InitializeDatabase(data_base_directory + "/testing", &test_data_);
     InitializeDatabase(data_base_directory + "/training", &train_data_);
   }
@@ -109,21 +107,16 @@ void DataSet::InitializeCifar10BinDatabase(std::string dpath) {
 void DataSet::InitializeMNISTDatabase(std::string dpath) {
   int total_data = 0;
   num_of_classes_ = 10;
-  total_data += ReadMNISTFile(dpath + "/train-images-idx3-ubyte",
-                              dpath + "/train-labels-idx1-ubyte",
-                              &train_data_);
-  total_data += ReadMNISTFile(dpath + "/t10k-images-idx3-ubyte",
-                              dpath + "/t10k-labels-idx1-ubyte",
-                              &test_data_);
+  total_data += ReadMNISTFile(dpath + "/train-images-idx3-ubyte", dpath + "/train-labels-idx1-ubyte", &train_data_);
+  total_data += ReadMNISTFile(dpath + "/t10k-images-idx3-ubyte", dpath + "/t10k-labels-idx1-ubyte", &test_data_);
 }
-
 
 int DataSet::ReadCifar10File(const std::string &file, std::vector<DataLabelTuple> *dataset) {
   const size_t channels = 3;
-  const size_t height   = 32;
-  const size_t width    = 32;
+  const size_t height = 32;
+  const size_t width = 32;
   const size_t cStride = width * height;
-  const size_t hStride = channels*width;
+  const size_t hStride = channels * width;
 
   std::string realPath(file);
   std::ifstream ifs(realPath);
@@ -143,13 +136,13 @@ int DataSet::ReadCifar10File(const std::string &file, std::vector<DataLabelTuple
   std::unique_ptr<unsigned char[]> chw_buffer(new unsigned char[file_size]);
 
   ifs.seekg(0, std::ios::beg);
-  ifs.read(reinterpret_cast<char*>(chw_buffer.get()), file_size);
+  ifs.read(reinterpret_cast<char *>(chw_buffer.get()), file_size);
   ifs.close();
 
-  auto data_size = file_size/3073;
+  auto data_size = file_size / 3073;
 
   for (std::size_t i = 0; i < data_size; ++i) {
-    std::unique_ptr<float[]> hwc_bin_image(new (std::nothrow) float[height*width*channels]);
+    std::unique_ptr<float[]> hwc_bin_image(new (std::nothrow) float[height * width * channels]);
 
     int data_start = i * 3073;
     int label = static_cast<int>(chw_buffer[data_start]);
@@ -158,21 +151,19 @@ int DataSet::ReadCifar10File(const std::string &file, std::vector<DataLabelTuple
     for (size_t h = 0; h < height; h++) {
       for (size_t w = 0; w < width; w++) {
         for (size_t c = 0; c < channels; c++) {
-          hwc_bin_image[h*hStride + w*channels + c] =
-             (static_cast<float>(chw_buffer[data_start + c*cStride + h*width + w]))/255.0;
+          hwc_bin_image[h * hStride + w * channels + c] =
+            (static_cast<float>(chw_buffer[data_start + c * cStride + h * width + w])) / 255.0;
         }
       }
     }
-    DataLabelTuple data_entry = std::make_tuple(reinterpret_cast<char*>(hwc_bin_image.release()), label);
+    DataLabelTuple data_entry = std::make_tuple(reinterpret_cast<char *>(hwc_bin_image.release()), label);
     dataset->push_back(data_entry);
   }
   return data_size;
 }
 
-
-int  DataSet::ReadMNISTFile(const std::string &ifile_name,
-                            const std::string &lfile_name,
-                            std::vector<DataLabelTuple> *dataset) {
+int DataSet::ReadMNISTFile(const std::string &ifile_name, const std::string &lfile_name,
+                           std::vector<DataLabelTuple> *dataset) {
   std::ifstream lfile(lfile_name, std::ios::binary);
   assert(lfile.is_open());
 
@@ -199,15 +190,15 @@ int  DataSet::ReadMNISTFile(const std::string &ifile_name,
   }
 
   int number_of_images = 0;
-  ifile.read(reinterpret_cast<char*>(&number_of_images), sizeof(number_of_images));
+  ifile.read(reinterpret_cast<char *>(&number_of_images), sizeof(number_of_images));
   number_of_images = ntohl(number_of_images);
 
   int n_rows = 0;
-  ifile.read(reinterpret_cast<char*>(&n_rows), sizeof(n_rows));
+  ifile.read(reinterpret_cast<char *>(&n_rows), sizeof(n_rows));
   n_rows = ntohl(n_rows);
 
   int n_cols = 0;
-  ifile.read(reinterpret_cast<char*>(&n_cols), sizeof(n_cols));
+  ifile.read(reinterpret_cast<char *>(&n_cols), sizeof(n_cols));
   n_cols = ntohl(n_cols);
 
   if (number_of_labels != number_of_images) {
@@ -216,29 +207,27 @@ int  DataSet::ReadMNISTFile(const std::string &ifile_name,
   }
 
   int image_size = n_rows * n_cols;
-  unsigned char  labels[number_of_labels];
-  unsigned char  data[image_size];
-  lfile.read(reinterpret_cast<char*>(labels), number_of_labels);
+  unsigned char labels[number_of_labels];
+  unsigned char data[image_size];
+  lfile.read(reinterpret_cast<char *>(labels), number_of_labels);
 
   for (int i = 0; i < number_of_labels; ++i) {
-    std::unique_ptr<float[]> hwc_bin_image(new (std::nothrow) float[32*32]);
+    std::unique_ptr<float[]> hwc_bin_image(new (std::nothrow) float[32 * 32]);
     ifile.read(reinterpret_cast<char *>(data), image_size);
 
     for (size_t r = 0; r < 32; r++) {
-      for (size_t c = 0; c <32; c++) {
+      for (size_t c = 0; c < 32; c++) {
         if (r < 2 || r > 29 || c < 2 || c > 29)
-          hwc_bin_image[r*32+c] = 0.0;
+          hwc_bin_image[r * 32 + c] = 0.0;
         else
-          hwc_bin_image[r*32+c] = (static_cast<float>(data[(r-2)*28+(c-2)]))/255.0;
+          hwc_bin_image[r * 32 + c] = (static_cast<float>(data[(r - 2) * 28 + (c - 2)])) / 255.0;
       }
     }
-    DataLabelTuple data_entry = std::make_tuple(reinterpret_cast<char*>(hwc_bin_image.release()), labels[i]);
+    DataLabelTuple data_entry = std::make_tuple(reinterpret_cast<char *>(hwc_bin_image.release()), labels[i]);
     dataset->push_back(data_entry);
   }
   return number_of_labels;
 }
-
-
 
 std::vector<FileTuple> DataSet::ReadFileList(std::string dpath) {
   std::vector<FileTuple> vec;
@@ -253,7 +242,6 @@ std::vector<FileTuple> DataSet::ReadFileList(std::string dpath) {
   }
   return vec;
 }
-
 
 std::vector<FileTuple> DataSet::ReadDir(const std::string dpath) {
   std::filesystem::directory_iterator dir(dpath);
@@ -286,4 +274,3 @@ std::vector<FileTuple> DataSet::ReadDir(const std::string dpath) {
   }
   return vec;
 }
-

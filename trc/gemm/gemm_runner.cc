@@ -212,7 +212,7 @@ void GemmRunner::setup(int m, int n, int k, int ta, int tb, int stride) {
   mat_b = (float *)malloc(sizeof(float) * (k + stride) * (n + stride));
   mat_c = (float *)malloc(sizeof(float) * (m + stride) * (n + stride));
   mat_c_gt = (float *)malloc(sizeof(float) * (m + stride) * (n + stride));
-  int workspace_size = mat_size_total(row, col, deep, 0);
+  int workspace_size = MatSizeTotal(row, col, deep, 0);
   workspace = (float *)malloc(workspace_size * sizeof(float));
   fill_rnd_data(mat_a, (m + stride) * (k + stride));
   fill_rnd_data(mat_b, (n + stride) * (k + stride));
@@ -287,7 +287,7 @@ bool GemmRunner::run_test_matmul(int m, int n, int k, int ta, int tb) {
       for (int oc = 0; oc < 2; oc++) {
         if (res) break;
         gemm_cpu(ta, tb, m, n, k, alpha, mat_a, lda + oa, mat_b, ldb + ob, beta, mat_c_gt, ldc + oc);
-        gemm_matmul(ta, tb, m, n, k, alpha, mat_a, lda + oa, mat_b, ldb + ob, beta, mat_c, ldc + oc, workspace);
+        GemmMatmul(ta, tb, m, n, k, alpha, mat_a, lda + oa, mat_b, ldb + ob, beta, mat_c, ldc + oc, workspace);
         res = CompareData(mat_c_gt, mat_c, m * n);
         if (res != false) {
           std::cout << "fail: oa=" << oa << " ob=" << ob << " oc=" << oc << "\n";
@@ -326,7 +326,7 @@ unsigned long GemmRunner::measure_matmul(int loops) {
   for (int loop = 0; loop < loops; loop++) {
     for (int ta = 0; ta < 2; ta++) {
       for (int tb = 0; tb < 2; tb++) {
-        gemm_matmul(ta, tb, m, n, k, 1.0, mat_a, lda, mat_b, ldb, beta, mat_c, n, workspace);
+        GemmMatmul(ta, tb, m, n, k, 1.0, mat_a, lda, mat_b, ldb, beta, mat_c, n, workspace);
       }
     }
   }
