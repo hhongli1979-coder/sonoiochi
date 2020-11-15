@@ -98,7 +98,7 @@ std::vector<lite::Tensor *> GenerateTensorsForTest(const char *test, int test_id
     delete[] dy_data;
     return ret_vector;
   }
-  dy_tensor->set_data(dy_tensor);
+  dy_tensor->set_data(dy_data);
 
   auto x1_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(dx1_file, &input_size));
   if (x1_data == nullptr) {
@@ -192,7 +192,12 @@ std::vector<lite::Tensor *> GenerateTensorsForTest(const char *test, int test_id
   }
   dx2_tensor->set_data(dx2_data);
 
-  ret_vector = {dy_tensor, x1_tensor, x2_tensor, dx1_tensor, dx2_tensor};
+  ret_vector.push_back(dy_tensor);
+  ret_vector.push_back(x1_tensor);
+  ret_vector.push_back(x2_tensor);
+  ret_vector.push_back(dx1_tensor);
+  ret_vector.push_back(dx2_tensor);
+
   return ret_vector;
 }
 
