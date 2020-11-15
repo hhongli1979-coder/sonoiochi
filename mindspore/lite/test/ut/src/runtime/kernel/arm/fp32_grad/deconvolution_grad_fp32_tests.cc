@@ -423,7 +423,7 @@ TEST_F(TestDeConvolutionGradFp32, DeConvFp32Dilation2Group3Stride1FilterGrad) {
     kernel->Run();
   }
 
-// runtime part
+  // runtime part
   printf("Calculating runtime cost...\n");
   uint64_t time_avg = 0;
   int loop_count = 100;

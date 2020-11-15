@@ -111,7 +111,7 @@ int TrainSession::CompileTrainGraph(mindspore::lite::TrainModel *model) {
     }
   } else {
     auto ret = Eval();
-     if (ret != RET_OK) {
+    if (ret != RET_OK) {
       MS_LOG(ERROR) << "faild to initialize network in eval mode";
       return RET_ERROR;
     }
@@ -132,7 +132,7 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
   // build out tensor
   for (auto ms_tensors : output_node_map_) {
     for (auto ms_tensor : ms_tensors.second) {
-     this->outputs_.push_back((static_cast<lite::Tensor *>(ms_tensor)));
+      this->outputs_.push_back((static_cast<lite::Tensor *>(ms_tensor)));
     }
   }
 
@@ -145,8 +145,7 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
   if (before == nullptr && after == nullptr) {
     return executor.Run(this->inputs_, this->outputs_, run_kernel, this->context_->allocator.get());
   } else {
-    return executor.Run(this->inputs_, this->outputs_, run_kernel, this->context_->allocator.get(), before,
-                        after);
+    return executor.Run(this->inputs_, this->outputs_, run_kernel, this->context_->allocator.get(), before, after);
   }
 }
 

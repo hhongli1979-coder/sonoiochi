@@ -6,7 +6,7 @@
 
 #include "schema/model_generated.h"
 #include "schema/ops_generated.h"
-#include  "core/ir/dtype/type_id.h"
+#include "core/ir/dtype/type_id.h"
 
 using namespace mindspore::schema;
 
@@ -27,14 +27,13 @@ std::string fmt_str(int fmt) {
   }
 }
 
-std::string data_type_str(int datatype)
-{
+std::string data_type_str(int datatype) {
   std::string res;
   switch (datatype) {
     case mindspore::kNumberTypeFloat32:
       res = "Float32";
       break;
-    case mindspore:: kNumberTypeInt8:
+    case mindspore::kNumberTypeInt8:
       res = "int8";
       break;
     case mindspore::kNumberTypeUInt8:
@@ -117,9 +116,6 @@ void printNode(const CNode *node) {
   else if (node->primitive()->value_type() == PrimitiveType_DepthwiseConv2D)
     printDWConv(node->primitive()->value_as_DepthwiseConv2D());
 }
-
-
-
 
 void printTensor(const Tensor *tensor) {
   union {

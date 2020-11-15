@@ -516,7 +516,7 @@ void GemmMatmulPlus(int ta, int tb, int M, int N, int K, float alpha, const floa
 #ifdef ENABLE_ARM32
   if (!gcb->ca) {
     mat_a_input = fworkspace;
-    fworkspace  +=  MatSize(M, K, num);
+    fworkspace += MatSize(M, K, num);
     if (ta) {
       RowMajor2Row4MajorStride(mat_a, mat_a_input, K, M, lda);
     } else {
@@ -526,7 +526,7 @@ void GemmMatmulPlus(int ta, int tb, int M, int N, int K, float alpha, const floa
 #else
   if (!gcb->ca) {
     mat_a_input = fworkspace;
-    fworkspace  +=  MatSize(M, K, num);
+    fworkspace += MatSize(M, K, num);
     if (ta) {
       RowMajor2Row12MajorStride(mat_a, mat_a_input, K, M, lda);
     } else {

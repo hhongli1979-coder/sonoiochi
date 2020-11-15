@@ -51,8 +51,8 @@ void MaximumByAxes(const float *input0, const float *input1, const float *dy, co
       output1[offset] = input1[offset] >= input0[offset] ? dy[offset] : 0.;
     } while (NextIndex(num_dims, input0_dims, input_iter));
   } else {
-    memset(output0, 0, num_output0*sizeof(float));  // zero output
-    memset(output1, 0, num_output1*sizeof(float));  // zero output
+    memset(output0, 0, num_output0 * sizeof(float));  // zero output
+    memset(output1, 0, num_output1 * sizeof(float));  // zero output
 
     int input_iter[8] = {0};
     int axes0[5] = {0};

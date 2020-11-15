@@ -103,7 +103,7 @@ int DeConvolutionGradFilterCPUKernel::Execute(int task_id) {
         float *im = dy_addr + (i * (out_h * out_w * out_ch) + j * (out_ch / groups));
         rolling_im2row_hwc(im, mat_b, conv_param, real_chunk, ci);
         GemmMatmul(0, 0, n, m, real_chunk * in_w, 1, mat_b, real_chunk * in_w, mat_a, in_ch, 1, mat_c, in_ch,
-                    mat_workspace);
+                   mat_workspace);
       }
     }
   }

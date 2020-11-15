@@ -31,8 +31,7 @@ static inline size_t GetInputOffset(int num_dims, const int *dims, const int *it
   return offset;
 }
 
-static inline size_t GetOutputOffset(int num_dims, const int *dims, const int *iter, int num_axis,
-                                     const int *axes) {
+static inline size_t GetOutputOffset(int num_dims, const int *dims, const int *iter, int num_axis, const int *axes) {
   size_t offset = 0;
   for (int idx = 0; idx < num_dims; ++idx) {
     // if we need to skip this axis
