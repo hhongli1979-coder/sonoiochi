@@ -273,7 +273,6 @@ void Somas::GetNextOutputProcess(const session::KernelGraph *graph) {
     if (iter != nodes_map_.end()) {
       auto getnext_output_tensors = iter->second->output_tensors_;
       for (auto &tensor : getnext_output_tensors) {
-        if (tensor->contiguous_) continue;
         tensor->offset_ = total_size;
         total_size += tensor->GetAlignedSize();
         tensor->lifelong_value_ = kLifeLongGraphAll;
