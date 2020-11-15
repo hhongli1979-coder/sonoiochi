@@ -38,7 +38,9 @@ void MaximumByAxes(const float *input0, const float *input1, const float *dy, co
   for (int idx = 0; idx < num_dims; ++idx) {
     num_output0 *= input0_dims[idx];
     num_output1 *= input1_dims[idx];
-    if (input0_dims[idx] != input1_dims[idx]) same_shape = 0;
+    if (input0_dims[idx] != input1_dims[idx]) { 
+      same_shape = 0;
+    }
   }
 
   if (same_shape) {
@@ -60,8 +62,12 @@ void MaximumByAxes(const float *input0, const float *input1, const float *dy, co
     int num_axes0 = 0;
     int num_axes1 = 0;
     for (int i = 0; i < num_dims; i++) {
-      if (input0_dims[i] == 1) axes0[num_axes0++] = i;
-      if (input1_dims[i] == 1) axes1[num_axes1++] = i;
+      if (input0_dims[i] == 1) {
+        axes0[num_axes0++] = i;
+      }
+      if (input1_dims[i] == 1) {
+        axes1[num_axes1++] = i;
+      }
     }
 
     do {
@@ -82,7 +88,9 @@ void MinimumByAxes(const float *input0, const float *input1, const float *dy, co
   for (int idx = 0; idx < num_dims; ++idx) {
     num_output0 *= input0_dims[idx];
     num_output1 *= input1_dims[idx];
-    if (input0_dims[idx] != input1_dims[idx]) same_shape = 0;
+    if (input0_dims[idx] != input1_dims[idx]) {
+      same_shape = 0;
+    }
   }
 
   if (same_shape) {
@@ -95,8 +103,8 @@ void MinimumByAxes(const float *input0, const float *input1, const float *dy, co
       output1[offset] = input1[offset] <= input0[offset] ? dy[offset] : 0.;
     } while (NextIndex(num_dims, input0_dims, input_iter));
   } else {
-    for (int idx = 0; idx < num_output0; ++idx) output0[idx] = 0;  // zero output
-    for (int idx = 0; idx < num_output1; ++idx) output1[idx] = 0;  // zero output
+    memset(output0, 0, num_output0 * sizeof(float));  // zero output
+    memset(output1, 0, num_output1 * sizeof(float));  // zero output
 
     int input_iter[8] = {0};
     int axes0[5] = {0};
@@ -104,8 +112,12 @@ void MinimumByAxes(const float *input0, const float *input1, const float *dy, co
     int num_axes0 = 0;
     int num_axes1 = 0;
     for (int i = 0; i < num_dims; i++) {
-      if (input0_dims[i] == 1) axes0[num_axes0++] = i;
-      if (input1_dims[i] == 1) axes1[num_axes1++] = i;
+      if (input0_dims[i] == 1) {
+        axes0[num_axes0++] = i;
+      }
+      if (input1_dims[i] == 1) {
+        axes1[num_axes1++] = i;
+      }
     }
 
     do {
