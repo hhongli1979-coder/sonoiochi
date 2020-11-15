@@ -24,7 +24,7 @@ extern "C" {
 
 void gemm_matmul(int ta, int tb, int M, int N, int K, float alpha, const float *mat_a, int lda, const float *mat_b,
                  int ldb, float beta, float *mat_c, int ldc, float *workspace);
-int mat_size(int row, int col, int round);
+int MatSize(int row, int col, int round);
 int mat_size_total(int row, int col, int deep, int inc);
 #ifdef __cplusplus
 }

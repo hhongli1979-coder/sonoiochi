@@ -44,14 +44,14 @@ static inline size_t GetOutputOffset(const int num_dims, const int *dims, const 
       }
     }
 
-    if (!is_axis) {
+    if (is_axis != 0) {
       offset = offset * (size_t)(dims[idx]) + (size_t)(iter[idx]);
     }
   }
   return offset;
 }
 
-static inline int NextIndex(const int num_dims, const int *dims, int *current) {
+static inline int NextIndex(int num_dims, const int *dims, int *current) {
   int carry = 1;
   for (int idx = num_dims - 1; idx >= 0; --idx) {
     int current_val = current[idx] + carry;

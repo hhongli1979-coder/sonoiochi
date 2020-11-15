@@ -26,13 +26,15 @@ static void addv(const float *restrict v1, float *restrict v2, float beta, int r
   const float *src_ptr = v1;
   float *dst_ptr = v2;
   for (int r = 0; r < row; r++) {
-    for (int c = 0; c < col; c++) dst_ptr[c] += beta * src_ptr[c];
+    for (int c = 0; c < col; c++) {
+      dst_ptr[c] += beta * src_ptr[c];
+    }
     src_ptr += stride;
     dst_ptr += stride;
   }
 }
 
-int mat_size(int row, int col, int round) {
+int MatSize(int row, int col, int round) {
   int res = UP_ROUND(row, round) * col;
   return res;
 }
@@ -43,7 +45,7 @@ int mat_size_total(int row, int col, int deep, int stride) {
 #else
   const int num = C12NUM;
 #endif
-  int res = mat_size(row, deep, num) + mat_size(col, deep, C8NUM);
+  int res = MatSize(row, deep, num) + MatSize(col, deep, C8NUM);
   if (stride > 0) res += row * stride;
   return res;
 }
@@ -499,9 +501,9 @@ void gemm_matmul(int ta, int tb, int M, int N, int K, float alpha, const float *
   float *output;
   int incremental = (beta < 0.f) || (beta > 0.f);
   float *mat_a_input = workspace;
-  float *mat_b_input = workspace + mat_size(M, K, num);
+  float *mat_b_input = workspace + MatSize(M, K, num);
   if (incremental) {
-    output = mat_b_input + mat_size(N, K, C8NUM);
+    output = mat_b_input + MatSize(N, K, C8NUM);
   } else {
     output = mat_c;
   }

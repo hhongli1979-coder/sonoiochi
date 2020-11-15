@@ -64,7 +64,8 @@ class TrainSession : public session::LiteSession {
   virtual int SaveToFile(const std::string &filename) const = 0;
 
   /// \brief Set model to train mode
-  virtual void Train() = 0;
+  /// \return STATUS as an error code of compiling graph, STATUS is defined in errorcode.h
+  virtual int Train() = 0;
 
   /// \brief Check mode of model
   ///
@@ -72,7 +73,8 @@ class TrainSession : public session::LiteSession {
   bool IsTrain() { return train_mode_ == true; }
 
   /// \brief Set model to eval mode
-  virtual void Eval() = 0;
+  /// \return STATUS as an error code of compiling graph, STATUS is defined in errorcode.h
+  virtual int Eval() = 0;
 
   /// \brief Check mode of model
   ///

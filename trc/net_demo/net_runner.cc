@@ -265,6 +265,7 @@ int NetRunner::train() {
 
       if (outputsv != nullptr) {
         auto loss = reinterpret_cast<float *>(outputsv->MutableData());
+
         if (save_checkpoint != 0 && (i+1)%save_checkpoint == 0) {
           session->SaveToFile(fb_name.substr(0, fb_name.find_last_of('.')) + "_trained_" + std::to_string(i+1) + ".ms");
         }
