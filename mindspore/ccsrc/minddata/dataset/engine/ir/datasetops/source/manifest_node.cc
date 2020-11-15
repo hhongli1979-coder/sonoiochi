@@ -39,6 +39,23 @@ ManifestNode::ManifestNode(const std::string &dataset_file, const std::string &u
       class_index_(class_indexing),
       sampler_(sampler) {}
 
+std::shared_ptr<DatasetNode> ManifestNode::Copy() {
+  auto node = std::make_shared<ManifestNode>(dataset_file_, usage_, sampler_, class_index_, decode_, cache_);
+  return node;
+}
+
+std::string ManifestNode::Print() const {
+  std::string me = Name() + "(file:" + dataset_file_;
+  if (sampler_ != nullptr) {
+    me += ",sampler";
+  }
+  if (cache_ != nullptr) {
+    me += ",cache";
+  }
+  me += ")";
+  return me;
+}
+
 Status ManifestNode::ValidateParams() {
   std::vector<char> forbidden_symbols = {':', '*', '?', '"', '<', '>', '|', '`', '&', '\'', ';'};
   for (char c : dataset_file_) {

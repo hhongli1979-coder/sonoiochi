@@ -29,6 +29,18 @@ namespace dataset {
 // Function to build ConcatOp
 ConcatNode::ConcatNode(const std::vector<std::shared_ptr<DatasetNode>> &datasets) { this->AddChildren(datasets); }
 
+std::shared_ptr<DatasetNode> ConcatNode::Copy() {
+  std::vector<std::shared_ptr<DatasetNode>> empty_vector;
+  empty_vector.clear();
+  auto node = std::make_shared<ConcatNode>(empty_vector);
+  return node;
+}
+
+std::string ConcatNode::Print() const {
+  std::string me = Name();
+  return me;
+}
+
 Status ConcatNode::ValidateParams() {
   if (children_.size() < 2) {
     std::string err_msg = "ConcatNode: concatenated datasets are not specified.";

@@ -33,6 +33,16 @@ RenameNode::RenameNode(std::shared_ptr<DatasetNode> child, const std::vector<std
   this->AddChild(child);
 }
 
+std::shared_ptr<DatasetNode> RenameNode::Copy() {
+  auto node = std::make_shared<RenameNode>(nullptr, input_columns_, output_columns_);
+  return node;
+}
+
+std::string RenameNode::Print() const {
+  std::string me = Name() + "(input:" + PrintColumns(input_columns_) + ",output:" + PrintColumns(output_columns_) + ")";
+  return me;
+}
+
 Status RenameNode::ValidateParams() {
   if (input_columns_.size() != output_columns_.size()) {
     std::string err_msg = "RenameNode: input and output columns must be the same size";

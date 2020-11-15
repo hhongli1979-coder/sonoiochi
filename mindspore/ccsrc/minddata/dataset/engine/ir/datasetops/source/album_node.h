@@ -40,6 +40,14 @@ class AlbumNode : public MappableSourceNode {
   /// \return Name of the current node
   std::string Name() const override { return kAlbumNode; }
 
+  /// \brief Print the description
+  /// \return Descriptive message of the current node
+  std::string Print() const override;
+
+  /// \brief Copy the node to a new object
+  /// \return A shared pointer to the new copy
+  std::shared_ptr<DatasetNode> Copy() override;
+
   /// \brief a base class override function to create a runtime dataset op object from this class
   /// \return shared pointer to the newly created DatasetOp
   std::vector<std::shared_ptr<DatasetOp>> Build() override;

@@ -52,6 +52,21 @@ MindDataNode::MindDataNode(const std::string &dataset_file, const std::vector<st
       sample_bytes_({}),
       num_padded_(num_padded) {}
 
+std::shared_ptr<DatasetNode> MindDataNode::Copy() {
+  std::shared_ptr<MindDataNode> node;
+  if (dataset_files_.empty()) {
+    node = std::make_shared<MindDataNode>(dataset_file_, columns_list_, sampler_, padded_sample_, num_padded_);
+  } else {
+    node = std::make_shared<MindDataNode>(dataset_files_, columns_list_, sampler_, padded_sample_, num_padded_);
+  }
+  return node;
+}
+
+std::string MindDataNode::Print() const {
+  std::string me = Name() + "(file:" + dataset_file_ + ",...)";
+  return me;
+}
+
 Status MindDataNode::ValidateParams() {
   if (!search_for_pattern_ && dataset_files_.size() > 4096) {
     std::string err_msg =

@@ -43,6 +43,18 @@ CSVNode::CSVNode(const std::vector<std::string> &csv_files, char field_delim,
       num_shards_(num_shards),
       shard_id_(shard_id) {}
 
+std::shared_ptr<DatasetNode> CSVNode::Copy() {
+  auto node = std::make_shared<CSVNode>(dataset_files_, field_delim_, column_defaults_, column_names_, num_samples_,
+                                        shuffle_, num_shards_, shard_id_, cache_);
+  return node;
+}
+
+std::string CSVNode::Print() const {
+  std::string me = Name() + "(cache:" + ((cache_ != nullptr) ? "true" : "false") + ",..." +
+                   ",num_shards:" + std::to_string(num_shards_) + ",shard_id:" + std::to_string(shard_id_) + ")";
+  return me;
+}
+
 Status CSVNode::ValidateParams() {
   RETURN_IF_NOT_OK(ValidateDatasetFilesParam("CSVNode", dataset_files_));
 

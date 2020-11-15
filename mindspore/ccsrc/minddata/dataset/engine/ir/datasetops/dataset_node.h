@@ -43,25 +43,25 @@ class NodePass;
   } while (false)
 
 // Names for non-leaf IR node
-constexpr char kBatchNode[] = "BatchNode";
-constexpr char kBucketBatchByLengthNode[] = "BucketBatchByLengthNode";
-constexpr char kBuildSentencePieceVocabNode[] = "BuildSentencePieceVocabNode";
-constexpr char kBuildVocabNode[] = "BuildVocabNode";
-constexpr char kConcatNode[] = "ConcatNode";
-constexpr char kDatasetNode[] = "DatasetNode";
-constexpr char kEpochCtrlNode[] = "EpochCtrlNode";
-constexpr char kFilterNode[] = "FilterNode";
-constexpr char kMapNode[] = "MapNode";
-constexpr char kProjectNode[] = "ProjectNode";
-constexpr char kRenameNode[] = "RenameNode";
-constexpr char kRepeatNode[] = "RepeatNode";
-constexpr char kRootNode[] = "RootNode";
-constexpr char kShuffleNode[] = "ShuffleNode";
-constexpr char kSkipNode[] = "SkipNode";
-constexpr char kSyncWaitNode[] = "SyncWaitNode";
-constexpr char kTakeNode[] = "TakeNode";
-constexpr char kTransferNode[] = "TransferNode";
-constexpr char kZipNode[] = "ZipNode";
+constexpr char kBatchNode[] = "Batch";
+constexpr char kBucketBatchByLengthNode[] = "BucketBatchByLength";
+constexpr char kBuildSentencePieceVocabNode[] = "BuildSentencePieceVocab";
+constexpr char kBuildVocabNode[] = "BuildVocab";
+constexpr char kConcatNode[] = "Concat";
+constexpr char kDatasetNode[] = "Dataset";
+constexpr char kEpochCtrlNode[] = "EpochCtrl";
+constexpr char kFilterNode[] = "Filter";
+constexpr char kMapNode[] = "Map";
+constexpr char kProjectNode[] = "Project";
+constexpr char kRenameNode[] = "Rename";
+constexpr char kRepeatNode[] = "Repeat";
+constexpr char kRootNode[] = "Top";
+constexpr char kShuffleNode[] = "Shuffle";
+constexpr char kSkipNode[] = "Skip";
+constexpr char kSyncWaitNode[] = "SyncWait";
+constexpr char kTakeNode[] = "Take";
+constexpr char kTransferNode[] = "Transfer";
+constexpr char kZipNode[] = "Zip";
 
 // Names for leaf IR node
 constexpr char kAlbumNode[] = "AlbumDataset";
@@ -131,6 +131,22 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   /// \return Name of the current node
   virtual std::string Name() const = 0;
 
+  /// \brief Pure virtual function to print the description
+  /// \return Descriptive message of the current node
+  virtual std::string Print() const = 0;
+
+  /// \brief Pure virtual function to make a new copy of the node
+  /// \return The new copy of the node
+  virtual std::shared_ptr<DatasetNode> Copy() = 0;
+
+  /// \brief Print the tree
+  /// \return The tree
+  std::string PrintTree() const;
+
+  /// \brief Make a new copy of the tree from the current node
+  /// \return The new copy of the tree
+  std::shared_ptr<DatasetNode> DeepCopy();
+
   /// \brief Pure virtual function to convert a DatasetNode class into a runtime dataset object
   /// \return The list of shared pointers to the newly created DatasetOps
   virtual std::vector<std::shared_ptr<DatasetOp>> Build() = 0;
@@ -197,12 +213,13 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   std::vector<std::shared_ptr<DatasetNode>> children_;
   DatasetNode *parent_;
   std::shared_ptr<DatasetCache> cache_;
-  Status AddCacheOp(std::vector<std::shared_ptr<DatasetOp>> *node_ops);
-
   int32_t num_workers_;
   int32_t rows_per_buffer_;
   int32_t connector_que_size_;
   int32_t worker_connector_size_;
+  std::string PrintColumns(std::vector<std::string> columns) const;
+  Status AddCacheOp(std::vector<std::shared_ptr<DatasetOp>> *node_ops);
+  std::string PrintTree(int &level) const;
 };
 
 // SourceNode represents the leaf nodes of a pipeline where the data is pulled into.

@@ -34,6 +34,16 @@ FilterNode::FilterNode(std::shared_ptr<DatasetNode> child, std::function<TensorR
   this->AddChild(child);
 }
 
+std::shared_ptr<DatasetNode> FilterNode::Copy() {
+  auto node = std::make_shared<FilterNode>(nullptr, predicate_, input_columns_);
+  return node;
+}
+
+std::string FilterNode::Print() const {
+  std::string me = Name() + "(<predicate>," + "input_cols:" + PrintColumns(input_columns_) + ")";
+  return me;
+}
+
 std::vector<std::shared_ptr<DatasetOp>> FilterNode::Build() {
   // A vector containing shared pointer to the Dataset Ops that this object will create
   std::vector<std::shared_ptr<DatasetOp>> node_ops;

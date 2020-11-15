@@ -27,8 +27,16 @@ namespace mindspore {
 namespace dataset {
 
 // Constructor for TakeNode
-TakeNode::TakeNode(std::shared_ptr<DatasetNode> child, int32_t count) : take_count_(count) {
-  this->AddChild(child);
+TakeNode::TakeNode(std::shared_ptr<DatasetNode> child, int32_t count) : take_count_(count) { this->AddChild(child); }
+
+std::shared_ptr<DatasetNode> TakeNode::Copy() {
+  auto node = std::make_shared<TakeNode>(nullptr, take_count_);
+  return node;
+}
+
+std::string TakeNode::Print() const {
+  std::string me = Name() + "(num_rows:" + std::to_string(take_count_) + ")";
+  return me;
 }
 
 // Function to build the TakeOp

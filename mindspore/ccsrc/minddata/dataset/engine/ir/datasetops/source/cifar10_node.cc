@@ -32,6 +32,16 @@ Cifar10Node::Cifar10Node(const std::string &dataset_dir, const std::string &usag
                          std::shared_ptr<DatasetCache> cache)
     : MappableSourceNode(std::move(cache)), dataset_dir_(dataset_dir), usage_(usage), sampler_(sampler) {}
 
+std::shared_ptr<DatasetNode> Cifar10Node::Copy() {
+  auto node = std::make_shared<Cifar10Node>(dataset_dir_, usage_, sampler_, cache_);
+  return node;
+}
+
+std::string Cifar10Node::Print() const {
+  std::string me = Name() + "(cache:" + ((cache_ != nullptr) ? "true" : "false") + ")";
+  return me;
+}
+
 Status Cifar10Node::ValidateParams() {
   RETURN_IF_NOT_OK(ValidateDatasetDirParam("Cifar10Node", dataset_dir_));
 

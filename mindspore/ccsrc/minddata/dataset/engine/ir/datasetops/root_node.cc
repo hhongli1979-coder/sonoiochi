@@ -33,6 +33,16 @@ RootNode::RootNode(std::shared_ptr<DatasetNode> child, int32_t num_epochs) : num
   this->AddChild(child);
 }
 
+std::shared_ptr<DatasetNode> RootNode::Copy() {
+  auto node = std::make_shared<RootNode>(nullptr, num_epochs_);
+  return node;
+}
+
+std::string RootNode::Print() const {
+  std::string me = Name();
+  return me;
+}
+
 // Function to build the TakeOp
 std::vector<std::shared_ptr<DatasetOp>> RootNode::Build() {
   // A dummy vector
@@ -56,8 +66,13 @@ Status RootNode::ValidateParams() {
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
-  if (children_.size() != 1 || children_[0] == nullptr) {
+  if (children_.size() != 1) {
     std::string err_msg = "Internal error: root node should have one child node";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  if (children_[0] == nullptr) {
+    std::string err_msg = "Internal error: root node's child is a null pointer";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }

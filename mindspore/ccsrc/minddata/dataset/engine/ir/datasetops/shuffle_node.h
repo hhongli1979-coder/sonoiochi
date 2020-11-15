@@ -38,6 +38,14 @@ class ShuffleNode : public DatasetNode {
   /// \return Name of the current node
   std::string Name() const override { return kShuffleNode; }
 
+  /// \brief Print the description
+  /// \return Descriptive message of the current node
+  std::string Print() const override;
+
+  /// \brief Copy the node to a new object
+  /// \return A shared pointer to the new copy
+  std::shared_ptr<DatasetNode> Copy() override;
+
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   Status ValidateParams() override;

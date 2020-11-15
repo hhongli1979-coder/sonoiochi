@@ -32,6 +32,16 @@ ProjectNode::ProjectNode(std::shared_ptr<DatasetNode> child, const std::vector<s
   this->AddChild(child);
 }
 
+std::shared_ptr<DatasetNode> ProjectNode::Copy() {
+  auto node = std::make_shared<ProjectNode>(nullptr, this->columns_);
+  return node;
+}
+
+std::string ProjectNode::Print() const {
+  std::string me = Name() + "(column: " + PrintColumns(columns_) + ")";
+  return me;
+}
+
 Status ProjectNode::ValidateParams() {
   if (columns_.empty()) {
     std::string err_msg = "ProjectNode: No columns are specified.";

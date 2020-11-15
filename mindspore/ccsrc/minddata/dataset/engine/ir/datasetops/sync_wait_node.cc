@@ -33,6 +33,17 @@ SyncWaitNode::SyncWaitNode(std::shared_ptr<DatasetNode> child, const std::string
   this->AddChild(child);
 }
 
+std::shared_ptr<DatasetNode> SyncWaitNode::Copy() {
+  auto node = std::make_shared<SyncWaitNode>(nullptr, condition_name_, num_batch_, callback_);
+  return node;
+}
+
+std::string SyncWaitNode::Print() const {
+  std::string me =
+    Name() + "(cond_name:" + condition_name_ + ",num_batch:" + std::to_string(num_batch_) + "<pyfunc>" + ")";
+  return me;
+}
+
 // Function to build the BarrierOp
 std::vector<std::shared_ptr<DatasetOp>> SyncWaitNode::Build() {
   // A vector containing shared pointer to the Dataset Ops that this object will create

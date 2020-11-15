@@ -39,6 +39,14 @@ class MnistNode : public MappableSourceNode {
   /// \return Name of the current node
   std::string Name() const override { return kMnistNode; }
 
+  /// \brief Print the description
+  /// \return Descriptive message of the current node
+  std::string Print() const override;
+
+  /// \brief Copy the node to a new object
+  /// \return A shared pointer to the new copy
+  std::shared_ptr<DatasetNode> Copy() override;
+
   /// \brief a base class override function to create the required runtime dataset op objects for this class
   /// \return The list of shared pointers to the newly created DatasetOps
   std::vector<std::shared_ptr<DatasetOp>> Build() override;

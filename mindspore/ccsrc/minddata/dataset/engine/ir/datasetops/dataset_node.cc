@@ -238,29 +238,95 @@ DatasetNode::DatasetNode() {
   worker_connector_size_ = cfg->worker_connector_size();
   cache_ = nullptr;
   parent_ = nullptr;
+  children_.clear();
+}
+
+std::shared_ptr<DatasetNode> DatasetNode::DeepCopy() {
+  // Need to revisit. Some of the embedded objects may not be copied properly, such as SamplerObj, SchemaObj.
+  std::shared_ptr<DatasetNode> new_node;
+  new_node = this->Copy();
+  for (const auto &c : this->Children()) {
+    auto c_node = c->DeepCopy();
+    new_node->AddChild(c_node);
+  }
+  return new_node;
+}
+
+std::string DatasetNode::PrintColumns(std::vector<std::string> columns) const {
+  std::string me;
+  if (columns.empty()) {
+    me = "<nil>";
+  } else {
+    me = "[";
+    auto i = 0;
+    for (auto it = columns.begin(); it < columns.end(); ++it, ++i) {
+      me += *it;
+      if (i < columns.size() - 1) {
+        me += ", ";
+      } else {
+        me += "]";
+      }
+    }
+  }
+  return me;
+}
+
+std::string DatasetNode::PrintTree() const {
+  int level = 0;
+  return this->PrintTree(level);
+}
+
+std::string DatasetNode::PrintTree(int &level) const {
+  std::string plan;
+  const std::string prefix = "+-";
+  const std::string indent = "  ";
+  char s[20];
+  sprintf(&s[0], " (%p)", this);
+  plan = prefix + this->Print() + std::string(s);
+  for (const auto &c : this->Children()) {
+    plan += '\n';
+    ++level;
+    for (auto i = 0; i < level; i++) {
+      plan += indent;
+    }
+    plan += c->PrintTree(level);
+    --level;
+  }
+  return plan;
 }
 
 void DatasetNode::AddChild(std::shared_ptr<DatasetNode> child) {
-  children_.push_back(child);
   if (child != nullptr) {
+    // Severe the current tie between the child and its parent first.
+    auto parent = child->parent_;
+    if (parent != nullptr) {
+      // Remove this child from the parent's list of children
+      for (auto it = parent->children_.begin(); it != parent->children_.end();) {
+        if (*it == child) {
+          it = parent->children_.erase(it);
+        } else {
+          ++it;
+        }
+      }
+    }
+    // Then establish the new parent-child relationship with the new parent.
+    children_.push_back(child);
     child->parent_ = this;
   }
 }
 
 void DatasetNode::AddChildren(std::vector<std::shared_ptr<DatasetNode>> children) {
-  children_ = children;
-  for (auto const& elem : children) {
-    if (elem != nullptr) {
-      elem->parent_ = this;
-    }
+  for (auto const &child : children) {
+    this->AddChild(child);
   }
 }
 
 Status DatasetNode::Remove() {
-  DatasetNode *parent = this->parent_;
-  RETURN_UNEXPECTED_IF_NULL(parent);
+  DatasetNode *grandparent = this->parent_;
+  RETURN_UNEXPECTED_IF_NULL(grandparent);
   if (!this->children_.empty()) {
-    parent->AddChildren(this->children_);
+    // Ask its parent to adopt the children.
+    grandparent->AddChildren(this->children_);
   }
   this->parent_ = nullptr;
   this->children_.clear();

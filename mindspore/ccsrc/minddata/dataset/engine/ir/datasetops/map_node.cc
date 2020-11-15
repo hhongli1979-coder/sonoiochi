@@ -41,6 +41,18 @@ MapNode::MapNode(std::shared_ptr<DatasetNode> child, std::vector<std::shared_ptr
   this->AddChild(child);
 }
 
+std::shared_ptr<DatasetNode> MapNode::Copy() {
+  auto node = std::make_shared<MapNode>(nullptr, operations_, input_columns_, output_columns_, project_columns_, cache_,
+                                        callbacks_);
+  return node;
+}
+
+std::string MapNode::Print() const {
+  std::string me = Name() + "(<ops>" + ",input:" + PrintColumns(input_columns_) +
+                   ",output:" + PrintColumns(output_columns_) + ",<project_cols>" + ",...)";
+  return me;
+}
+
 std::vector<std::shared_ptr<DatasetOp>> MapNode::Build() {
   // A vector containing shared pointer to the Dataset Ops that this object will create
   std::vector<std::shared_ptr<DatasetOp>> node_ops;

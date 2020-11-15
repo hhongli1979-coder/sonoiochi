@@ -41,6 +41,17 @@ ImageFolderNode::ImageFolderNode(std::string dataset_dir, bool decode, std::shar
       class_indexing_(class_indexing),
       exts_(extensions) {}
 
+std::shared_ptr<DatasetNode> ImageFolderNode::Copy() {
+  auto node =
+    std::make_shared<ImageFolderNode>(dataset_dir_, decode_, sampler_, recursive_, exts_, class_indexing_, cache_);
+  return node;
+}
+
+std::string ImageFolderNode::Print() const {
+  std::string me = Name() + "(path:" + dataset_dir_ + ",decode:" + (decode_ ? "true" : "false") + ",...)";
+  return me;
+}
+
 Status ImageFolderNode::ValidateParams() {
   RETURN_IF_NOT_OK(ValidateDatasetDirParam("ImageFolderNode", dataset_dir_));
 

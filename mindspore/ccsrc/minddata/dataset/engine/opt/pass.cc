@@ -87,7 +87,12 @@ namespace mindspore {
 namespace dataset {
 
 // Driver method for TreePass
-Status TreePass::Run(std::shared_ptr<DatasetNode> root_ir, bool *modified) { return Status::OK(); }
+Status TreePass::Run(std::shared_ptr<DatasetNode> root_ir, bool *modified) {
+  if (root_ir == nullptr || modified == nullptr) {
+    return Status(StatusCode::kUnexpectedError, "Null pointer passed to TreePass");
+  }
+  return this->RunOnTree(root_ir, modified);
+}
 
 // Driver method for NodePass
 Status NodePass::Run(std::shared_ptr<DatasetNode> root_ir, bool *modified) {

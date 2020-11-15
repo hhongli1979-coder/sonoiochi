@@ -37,6 +37,16 @@ CocoNode::CocoNode(const std::string &dataset_dir, const std::string &annotation
       decode_(decode),
       sampler_(sampler) {}
 
+std::shared_ptr<DatasetNode> CocoNode::Copy() {
+  auto node = std::make_shared<CocoNode>(dataset_dir_, annotation_file_, task_, decode_, sampler_, cache_);
+  return node;
+}
+
+std::string CocoNode::Print() const {
+  std::string me = Name();
+  return me;
+}
+
 Status CocoNode::ValidateParams() {
   RETURN_IF_NOT_OK(ValidateDatasetDirParam("CocoNode", dataset_dir_));
 

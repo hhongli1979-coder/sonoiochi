@@ -38,6 +38,16 @@ CelebANode::CelebANode(const std::string &dataset_dir, const std::string &usage,
       decode_(decode),
       extensions_(extensions) {}
 
+std::shared_ptr<DatasetNode> CelebANode::Copy() {
+  auto node = std::make_shared<CelebANode>(dataset_dir_, usage_, sampler_, decode_, extensions_, cache_);
+  return node;
+}
+
+std::string CelebANode::Print() const {
+  std::string me = Name() + "(cache:" + ((cache_ != nullptr) ? "true" : "false") + ")";
+  return me;
+}
+
 Status CelebANode::ValidateParams() {
   RETURN_IF_NOT_OK(ValidateDatasetDirParam("CelebANode", dataset_dir_));
 

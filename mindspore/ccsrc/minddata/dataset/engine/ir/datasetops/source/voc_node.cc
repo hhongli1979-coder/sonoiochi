@@ -40,6 +40,16 @@ VOCNode::VOCNode(const std::string &dataset_dir, const std::string &task, const 
       decode_(decode),
       sampler_(sampler) {}
 
+std::shared_ptr<DatasetNode> VOCNode::Copy() {
+  auto node = std::make_shared<VOCNode>(dataset_dir_, task_, usage_, class_index_, decode_, sampler_, cache_);
+  return node;
+}
+
+std::string VOCNode::Print() const {
+  std::string me = Name();
+  return me;
+}
+
 Status VOCNode::ValidateParams() {
   Path dir(dataset_dir_);
 

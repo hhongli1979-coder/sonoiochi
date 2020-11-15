@@ -39,6 +39,16 @@ AlbumNode::AlbumNode(const std::string &dataset_dir, const std::string &data_sch
       decode_(decode),
       sampler_(sampler) {}
 
+std::shared_ptr<DatasetNode> AlbumNode::Copy() {
+  auto node = std::make_shared<AlbumNode>(dataset_dir_, schema_path_, column_names_, decode_, sampler_, cache_);
+  return node;
+}
+
+std::string AlbumNode::Print() const {
+  std::string me = Name() + "(cache:" + ((cache_ != nullptr) ? "true" : "false") + ")";
+  return me;
+}
+
 Status AlbumNode::ValidateParams() {
   RETURN_IF_NOT_OK(ValidateDatasetDirParam("AlbumNode", dataset_dir_));
 

@@ -44,6 +44,17 @@ BucketBatchByLengthNode::BucketBatchByLengthNode(
   this->AddChild(child);
 }
 
+std::shared_ptr<DatasetNode> BucketBatchByLengthNode::Copy() {
+  auto node = std::make_shared<BucketBatchByLengthNode>(nullptr, column_names_, bucket_boundaries_, bucket_batch_sizes_,
+                                                        element_length_function_, pad_info_, pad_to_bucket_boundary_);
+  return node;
+}
+
+std::string BucketBatchByLengthNode::Print() const {
+  std::string me = Name() + "(columns:" + PrintColumns(column_names_) + ",...)";
+  return me;
+}
+
 std::vector<std::shared_ptr<DatasetOp>> BucketBatchByLengthNode::Build() {
   // A vector containing shared pointer to the Dataset Ops that this object will create
   std::vector<std::shared_ptr<DatasetOp>> node_ops;

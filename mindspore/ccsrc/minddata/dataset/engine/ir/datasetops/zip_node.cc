@@ -26,23 +26,34 @@
 namespace mindspore {
 namespace dataset {
 
-ZipNode::ZipNode(const std::vector<std::shared_ptr<DatasetNode>> &datasets) : datasets_(datasets) {
+ZipNode::ZipNode(const std::vector<std::shared_ptr<DatasetNode>> &datasets) {
   this->AddChildren(datasets);
 }
 
+std::shared_ptr<DatasetNode> ZipNode::Copy() {
+  std::vector<std::shared_ptr<DatasetNode>> empty_vector;
+  empty_vector.clear();
+  auto node = std::make_shared<ZipNode>(empty_vector);
+  return node;
+}
+
+std::string ZipNode::Print() const {
+  std::string me = Name();
+  return me;
+}
+
 Status ZipNode::ValidateParams() {
-  if (datasets_.empty()) {
-    std::string err_msg = "ZipNode: datasets to zip are not specified.";
+  if (children_.size() < 2) {
+    std::string err_msg = "ZipNode: input datasets are not specified.";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
 
-  if (find(datasets_.begin(), datasets_.end(), nullptr) != datasets_.end()) {
-    std::string err_msg = "ZipNode: zip datasets should not be null.";
+  if (find(children_.begin(), children_.end(), nullptr) != children_.end()) {
+    std::string err_msg = "ZipNode: input datasets should not be null.";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
-
   return Status::OK();
 }
 

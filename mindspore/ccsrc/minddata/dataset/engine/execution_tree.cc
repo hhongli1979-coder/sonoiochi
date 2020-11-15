@@ -212,8 +212,9 @@ Status ExecutionTree::LaunchWorkers(int32_t num_workers, std::function<Status(ui
 //    For example, repeatOp inlining
 //
 // @return Status - The error code return
-Status ExecutionTree::Prepare(int32_t num_epochs) {
+Status ExecutionTree::Prepare(int32_t num_epochs, bool partial) {
   num_epochs_ = num_epochs;
+  partially_prepare_ = partial;
 
   // Pre optimization compulsory transformation
   RETURN_IF_NOT_OK(this->PrepareTreePreAction());
@@ -235,11 +236,14 @@ Status ExecutionTree::PrepareTreePreAction() {
   std::vector<std::unique_ptr<Pass>> pre_actions;
   // Construct pre actions
   MS_LOG(INFO) << "Running pre pass loops.";
+  if (!partially_prepare_) {
+    // Temporary: until we fully parse python-api to IR tree and migrate the optimizer to IR tree.
 #ifndef ENABLE_ANDROID
-  //pre_actions.push_back(std::make_unique<CacheErrorPass>());
+    pre_actions.push_back(std::make_unique<CacheErrorPass>());
 #endif
-  //pre_actions.push_back(std::make_unique<EpochInjectionPass>());
-  //pre_actions.push_back(std::make_unique<RemovalPass>());
+    pre_actions.push_back(std::make_unique<EpochInjectionPass>());
+    pre_actions.push_back(std::make_unique<RemovalPass>());
+  }
 #ifndef ENABLE_ANDROID
   pre_actions.push_back(std::make_unique<CacheTransformPass>());
 #endif

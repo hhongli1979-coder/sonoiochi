@@ -31,6 +31,16 @@ MnistNode::MnistNode(std::string dataset_dir, std::string usage, std::shared_ptr
                      std::shared_ptr<DatasetCache> cache)
     : MappableSourceNode(std::move(cache)), dataset_dir_(dataset_dir), usage_(usage), sampler_(sampler) {}
 
+std::shared_ptr<DatasetNode> MnistNode::Copy() {
+  auto node = std::make_shared<MnistNode>(dataset_dir_, usage_, sampler_, cache_);
+  return node;
+}
+
+std::string MnistNode::Print() const {
+  std::string me = Name();
+  return me;
+}
+
 Status MnistNode::ValidateParams() {
   RETURN_IF_NOT_OK(ValidateDatasetDirParam("MnistNode", dataset_dir_));
 

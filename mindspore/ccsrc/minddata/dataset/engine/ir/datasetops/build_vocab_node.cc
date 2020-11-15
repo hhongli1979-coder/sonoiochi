@@ -39,6 +39,17 @@ BuildVocabNode::BuildVocabNode(std::shared_ptr<DatasetNode> child, std::shared_p
   this->AddChild(child);
 }
 
+std::shared_ptr<DatasetNode> BuildVocabNode::Copy() {
+  auto node =
+    std::make_shared<BuildVocabNode>(nullptr, vocab_, columns_, freq_range_, top_k_, special_tokens_, special_first_);
+  return node;
+}
+
+std::string BuildVocabNode::Print() const {
+  std::string me = Name() + "(<vocab>," + "columns:" + PrintColumns(columns_) + ",...)";
+  return me;
+}
+
 // Function to build BuildVocabNode
 std::vector<std::shared_ptr<DatasetOp>> BuildVocabNode::Build() {
   // A vector containing shared pointer to the Dataset Ops that this object will create

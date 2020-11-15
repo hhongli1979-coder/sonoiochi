@@ -30,6 +30,16 @@ RepeatNode::RepeatNode(std::shared_ptr<DatasetNode> child, int32_t count) : repe
   this->AddChild(child);
 }
 
+std::shared_ptr<DatasetNode> RepeatNode::Copy() {
+  auto node = std::make_shared<RepeatNode>(nullptr, this->repeat_count_);
+  return node;
+}
+
+std::string RepeatNode::Print() const {
+  std::string me = Name() + "(count:" + std::to_string(repeat_count_) + ")";
+  return me;
+}
+
 std::vector<std::shared_ptr<DatasetOp>> RepeatNode::Build() {
   // A vector containing shared pointer to the Dataset Ops that this object will create
   std::vector<std::shared_ptr<DatasetOp>> node_ops;

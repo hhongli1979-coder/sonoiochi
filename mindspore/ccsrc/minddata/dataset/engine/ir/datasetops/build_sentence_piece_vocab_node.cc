@@ -42,6 +42,18 @@ BuildSentenceVocabNode::BuildSentenceVocabNode(std::shared_ptr<DatasetNode> chil
   this->AddChild(child);
 }
 
+std::shared_ptr<DatasetNode> BuildSentenceVocabNode::Copy() {
+  auto node = std::make_shared<BuildSentenceVocabNode>(nullptr, vocab_, col_names_, vocab_size_, character_coverage_,
+                                                       model_type_, params_);
+  return node;
+}
+
+std::string BuildSentenceVocabNode::Print() const {
+  std::string me = Name() + "<vocab>," + "columns:" + PrintColumns(col_names_) +
+                   ",vocab_size:" + std::to_string(vocab_size_) + ",...)";
+  return me;
+}
+
 // Function to build BuildSentenceVocabNode
 std::vector<std::shared_ptr<DatasetOp>> BuildSentenceVocabNode::Build() {
   // A vector containing shared pointer to the Dataset Ops that this object will create

@@ -18,7 +18,6 @@
 
 #include <memory>
 #include "minddata/dataset/core/client.h"
-#include "minddata/dataset/include/datasets.h"
 #include "minddata/dataset/engine/ir/datasetops/root_node.h"
 #include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/engine/opt/pre/cache_validation_pass.h"
@@ -33,7 +32,6 @@ Status TreeAdapter::PrePass(std::shared_ptr<DatasetNode> ir) {
   // Vector of actions in pre-pass phase
   std::vector<std::unique_ptr<Pass>> actions;
 
-  MS_LOG(INFO) << "Running pre pass loops.";
   actions.push_back(std::make_unique<InputValidationPass>());
   actions.push_back(std::make_unique<CacheValidationPass>());
   actions.push_back(std::make_unique<NodeRemovalPass>());
@@ -49,7 +47,6 @@ Status TreeAdapter::PrePass(std::shared_ptr<DatasetNode> ir) {
     RETURN_IF_NOT_OK(actions[i]->Run(ir, &m));
     modified[i] = m;
   }
-  MS_LOG(INFO) << "Pre pass complete.";
   return Status::OK();
 }
 
@@ -117,33 +114,37 @@ Status TreeAdapter::Compile(std::shared_ptr<DatasetNode> input_ir, int32_t num_e
   optimize_ = true;  // Always ON (temporary)
 
   RETURN_UNEXPECTED_IF_NULL(input_ir);
+  LOG(INFO) << "Input Plan:" << '\n' << input_ir->PrintTree() << '\n';
 
+  // Copy the input IR tree and insert under the root node
   // Create a root node to host the input IR tree
-  auto root_ir = std::make_shared<RootNode>(input_ir, num_epochs);
+  auto root = std::make_shared<RootNode>(input_ir->DeepCopy(), num_epochs);
+  LOG(INFO) << "Plan before PrePass:" << '\n' << root->PrintTree() << '\n';
 
   // Pre-pass of the IR tree
-  RETURN_IF_NOT_OK(PrePass(root_ir));
+  RETURN_IF_NOT_OK(PrePass(root));
 
   // Optional phase of optimization
   if (optimize_) {
-    RETURN_IF_NOT_OK(Optimize(root_ir));
+    RETURN_IF_NOT_OK(Optimize(root));
   }
 
   // Post-pass of the IR tree
-  RETURN_IF_NOT_OK(PostPass(root_ir));
+  RETURN_IF_NOT_OK(PostPass(root));
+  LOG(INFO) << "Plan after PostPass:" << '\n' << root->PrintTree() << '\n';
 
   // This will evolve in the long run
   tree_ = std::make_unique<ExecutionTree>();
 
   // Build the Execution tree from the child of the root node
   std::shared_ptr<DatasetOp> root_op;
-  RETURN_IF_NOT_OK(BuildExecutionTree(root_ir->Children()[0], &root_op));
+  RETURN_IF_NOT_OK(BuildExecutionTree(root->Children()[0], &root_op));
   RETURN_IF_NOT_OK(tree_->AssignRoot(root_op));
 
   // Note: We will gradually move the pre pass, optimizer pass, and post pass
   //       on ExecutionTree to perform on IR tree.
   // Prepare the tree
-  RETURN_IF_NOT_OK(tree_->Prepare(num_epochs));
+  RETURN_IF_NOT_OK(tree_->Prepare(num_epochs, true));
 
   // After the tree is prepared, the col_name_id_map can safely be obtained
   column_name_map_ = tree_->root()->column_name_id_map();

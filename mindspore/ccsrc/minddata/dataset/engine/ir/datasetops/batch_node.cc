@@ -53,6 +53,17 @@ BatchNode::BatchNode(std::shared_ptr<DatasetNode> child, int32_t batch_size, boo
   this->AddChild(child);
 }
 
+std::shared_ptr<DatasetNode> BatchNode::Copy() {
+  auto node = std::make_shared<BatchNode>(nullptr, this->batch_size_, this->drop_remainder_);
+  return node;
+}
+
+std::string BatchNode::Print() const {
+  std::string me = Name() + "(batch_size:" + std::to_string(batch_size_) +
+                   " drop_remainder:" + (drop_remainder_ ? "true" : "false") + ")";
+  return me;
+}
+
 Status BatchNode::ValidateParams() {
   if (batch_size_ <= 0) {
     std::string err_msg = "BatchNode: batch_size should be positive integer, but got: " + std::to_string(batch_size_);

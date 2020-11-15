@@ -73,14 +73,12 @@ Status EpochCtrlPass::RunOnTree(std::shared_ptr<DatasetNode> root_ir, bool *modi
   // Do not inject the op if the number of epochs is 1.
   std::shared_ptr<DatasetNode> epoch_inject_node = finder.injection_point();
   int32_t num_epochs = finder.num_epochs();
-  std::shared_ptr<DatasetNode> child = epoch_inject_node->Children()[0];
-  // Check there is this child has no sibling ??
   if (num_epochs != 1 && epoch_inject_node != nullptr) {
-    // Change to a real EpochCtrlNode ??
+    std::shared_ptr<DatasetNode> child = epoch_inject_node->Children()[0];
+    // Check there is this child has no sibling ??
     auto epoch_ctrl_node = std::make_shared<EpochCtrlNode>(child, num_epochs);
     epoch_inject_node->AddChild(epoch_ctrl_node);
   }
-
   MS_LOG(INFO) << "Pre pass: Injection pass complete.";
   return Status::OK();
 }

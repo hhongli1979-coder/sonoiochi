@@ -24,11 +24,10 @@ namespace dataset {
 
 NodeRemovalPass::RemovalNodes::RemovalNodes() : is_caching_(false) {}
 
-#ifndef ENABLE_ANDROID
 // Identifies the subtree below this node as a cached descendant tree.
 Status NodeRemovalPass::RemovalNodes::Visit(std::shared_ptr<DatasetNode> node, bool *modified) {
   *modified = false;
-  MS_LOG(DEBUG) << "Node removal pass: Operation with cache found, identified descendant tree.";
+  MS_LOG(INFO) << "Node removal pass: Operation with cache found, identified descendant tree.";
   if (node->IsCached()) {
     is_caching_ = true;
   }
@@ -38,18 +37,17 @@ Status NodeRemovalPass::RemovalNodes::Visit(std::shared_ptr<DatasetNode> node, b
 // Resets the tracking of the cache within the tree
 Status NodeRemovalPass::RemovalNodes::VisitAfter(std::shared_ptr<DatasetNode> node, bool *modified) {
   *modified = false;
-  MS_LOG(DEBUG) << "Removal pass: Descendant walk is complete.";
+  MS_LOG(INFO) << "Removal pass: Descendant walk is complete.";
   is_caching_ = false;
   return Status::OK();
 }
-#endif
 
 // Perform ShuffleOp removal check.
 Status NodeRemovalPass::RemovalNodes::Visit(std::shared_ptr<ShuffleNode> node, bool *modified) {
   *modified = false;
   // If we are in a cache descendant tree, then this shuffle op needs to be removed
   if (is_caching_) {
-    MS_LOG(DEBUG) << "Shuffle under an operation with cache is identified for removal.";
+    MS_LOG(INFO) << "Shuffle under an operation with cache is identified for removal.";
     nodes_to_remove_.push_back(std::static_pointer_cast<DatasetNode>(node));
   }
   return Status::OK();
@@ -60,7 +58,7 @@ NodeRemovalPass::NodeRemovalPass() {}
 
 // Walk the tree to collect the nodes to remove, then removes them.
 Status NodeRemovalPass::RunOnTree(std::shared_ptr<DatasetNode> root_ir, bool *modified) {
-  MS_LOG(DEBUG) << "Pre pass: node removal pass started.";
+  MS_LOG(INFO) << "Pre pass: node removal pass started.";
   // Create the removal node pass which can identify which nodes need to be removed.
   std::unique_ptr<NodeRemovalPass::RemovalNodes> removal_nodes = std::make_unique<NodeRemovalPass::RemovalNodes>();
   RETURN_IF_NOT_OK(removal_nodes->Run(root_ir, modified));
@@ -69,7 +67,7 @@ Status NodeRemovalPass::RunOnTree(std::shared_ptr<DatasetNode> root_ir, bool *mo
   for (auto node : removal_nodes->nodes_to_remove()) {
     RETURN_IF_NOT_OK(node->Remove());
   }
-  MS_LOG(DEBUG) << "Pre pass: node removal pass complete.";
+  MS_LOG(INFO) << "Pre pass: node removal pass complete.";
   return Status::OK();
 }
 }  // namespace dataset

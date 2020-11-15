@@ -33,6 +33,16 @@ GeneratorNode::GeneratorNode(py::function generator_function, const std::vector<
       column_names_(column_names),
       column_types_(column_types) {}
 
+std::shared_ptr<DatasetNode> GeneratorNode::Copy() {
+  auto node = std::make_shared<GeneratorNode>(generator_function_, column_names_, column_types_);
+  return node;
+}
+
+std::string GeneratorNode::Print() const {
+  std::string me = Name() + "(<func>:" + ",columns:" + PrintColumns(column_names_) + ",<col_types>)";
+  return me;
+}
+
 std::vector<std::shared_ptr<DatasetOp>> GeneratorNode::Build() {
   // A vector containing shared pointer to the Dataset Ops that this object will create
   std::vector<std::shared_ptr<DatasetOp>> node_ops;

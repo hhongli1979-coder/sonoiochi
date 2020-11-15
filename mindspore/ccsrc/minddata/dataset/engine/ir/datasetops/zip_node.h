@@ -38,6 +38,14 @@ class ZipNode : public DatasetNode {
   /// \return Name of the current node
   std::string Name() const override { return kZipNode; }
 
+  /// \brief Print the description
+  /// \return Descriptive message of the current node
+  std::string Print() const override;
+
+  /// \brief Copy the node to a new object
+  /// \return A shared pointer to the new copy
+  std::shared_ptr<DatasetNode> Copy() override;
+
   /// \brief a base class override function to create the required runtime dataset op objects for this class
   /// \return The list of shared pointers to the newly created DatasetOps
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
@@ -57,9 +65,6 @@ class ZipNode : public DatasetNode {
   /// \param[out] modified Indicator if the node was modified
   /// \return Status of the node visit
   Status AcceptAfter(NodePass *p, bool *modified) override;
-
- private:
-  std::vector<std::shared_ptr<DatasetNode>> datasets_;
 };
 
 }  // namespace dataset

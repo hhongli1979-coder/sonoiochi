@@ -32,6 +32,17 @@ ShuffleNode::ShuffleNode(std::shared_ptr<DatasetNode> child, int32_t shuffle_siz
   this->AddChild(child);
 }
 
+std::shared_ptr<DatasetNode> ShuffleNode::Copy() {
+  auto node = std::make_shared<ShuffleNode>(nullptr, shuffle_size_, reset_every_epoch_);
+  return node;
+}
+
+std::string ShuffleNode::Print() const {
+  std::string me = Name() + "(shuffle_size:" + std::to_string(shuffle_size_) +
+                   ",reset_every_epoch:" + (reset_every_epoch_ ? "true" : "false") + ")";
+  return me;
+}
+
 // Function to build the ShuffleOp
 std::vector<std::shared_ptr<DatasetOp>> ShuffleNode::Build() {
   // A vector containing shared pointer to the Dataset Ops that this object will create

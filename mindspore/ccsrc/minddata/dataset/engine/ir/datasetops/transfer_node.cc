@@ -33,6 +33,18 @@ TransferNode::TransferNode(std::shared_ptr<DatasetNode> child, bool send_epoch_e
   this->AddChild(child);
 }
 
+std::shared_ptr<DatasetNode> TransferNode::Copy() {
+  auto node = std::make_shared<TransferNode>(nullptr, send_epoch_end_);
+  return node;
+}
+
+std::string TransferNode::Print() const {
+  std::string me = Name() + "(prefetch_size:" + std::to_string(prefetch_size_) +
+                   ",send_epoch_end:" + (send_epoch_end_ ? "true" : "false") +
+                   ",total_batch:" + std::to_string(total_batch_) + ")";
+  return me;
+}
+
 // Validator for TransferNode
 Status TransferNode::ValidateParams() {
   // Check if device_type_ is in {"CPU", "GPU", "Ascend"}
