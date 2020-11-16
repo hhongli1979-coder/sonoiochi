@@ -53,25 +53,31 @@ class TfliteModelParser : public ModelParser {
 
   STATUS ConvertOp(const std::unique_ptr<tflite::ModelT> &tflite_model,
                    const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, const QuantType &quant_type,
-                   schema::MetaGraphT *sub_graph);
+                   schema::MetaGraphT *meta_graph, schema::SubGraphT *sub_graph, TfliteTensorsInfo *tensors_info);
 
   STATUS ConvertTensor(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                        const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
-                       schema::MetaGraphT *sub_graph);
+                       schema::MetaGraphT *meta_graph, schema::SubGraphT *sub_graph, TfliteTensorsInfo *tensors_info);
 
-  STATUS GetGraphInfo(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, schema::MetaGraphT *sub_graph);
+  STATUS GetGraphInfo(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, schema::MetaGraphT *meta_graph,
+                      schema::SubGraphT *sub_graph, TfliteTensorsInfo *tensors_info);
 
-  STATUS ConvertGroupDepthwiseOp(schema::MetaGraphT *sub_graph);
+  STATUS ConvertGroupDepthwiseOp(schema::MetaGraphT *meta_graph);
 
+  std::unique_ptr<schema::SubGraphT> ConstructSubGraph(const std::unique_ptr<tflite::ModelT> &tflite_model,
+                                                       const size_t &subgraph_index, const QuantType &quant_type,
+                                                       schema::MetaGraphT *meta_graph, TfliteTensorsInfo *tensors_info);
+
+  STATUS AddFreeTensor(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, TfliteTensorsInfo *tensors_info);
+
+  STATUS UpdateOpTensorInfo(schema::MetaGraphT *meta_graph, const std::vector<TfliteTensorsInfo> &tensors_info_vec);
+
+ protected:
   QuantType quantType = QuantType_QUANT_NONE;
   char *tfliteModelBuf = nullptr;
-  std::unique_ptr<schema::MetaGraphT> ConstructMainGraph(const std::unique_ptr<tflite::ModelT> &tflite_model,
-                                                         const QuantType &quant_type);
 
  private:
-  TfliteTensorsInfo tensorsInfo;
   std::vector<schema::TensorT *> tensors;
-
   std::map<std::string, schema::CNodeT *> opMap;
   std::map<const tflite::OperatorT *, schema::CNodeT *> tfliteOpMap;
 };
