@@ -232,6 +232,8 @@ class AnfRuntimeAlgorithm {
   static bool IsNodeDynamicShape(const AnfNodePtr &node);
   static std::vector<size_t> GetInputRealDeviceShapeIfExist(const AnfNodePtr &anf_node, size_t index);
   static std::vector<size_t> GetOutputRealDeviceShapeIfExist(const AnfNodePtr &anf_node, size_t index);
+  static void InferShape(const CNodePtr &node);
+  static bool IsTupleGetItem(const AnfNodePtr &anf_node);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

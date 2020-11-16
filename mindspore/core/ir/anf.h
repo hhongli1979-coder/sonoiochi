@@ -315,9 +315,13 @@ class Parameter : public ANode {
     return shared_from_this() == other.shared_from_this();
   }
 
+  void SetNotUsedByRealKernel() { is_real_kernel_used_ = false; }
+  bool IsUsedByRealKernel() { return is_real_kernel_used_; }
+
  private:
   std::string name_;
   bool has_default_;
+  bool is_real_kernel_used_ = true;
   ValuePtr default_param_;
   // The count of graphs using the parameter.
   int used_graph_count_;
