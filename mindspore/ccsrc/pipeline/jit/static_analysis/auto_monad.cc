@@ -17,6 +17,11 @@
  */
 
 #include "pipeline/jit/static_analysis/auto_monad.h"
+#include <map>
+#include <unordered_map>
+#include <vector>
+#include <stack>
+#include <algorithm>
 #include "pipeline/jit/parse/resolve.h"
 #include "frontend/operator/ops.h"
 #include "utils/flags.h"
@@ -24,15 +29,72 @@
 #include "abstract/abstract_value.h"
 
 namespace mindspore::pipeline {
-
 namespace {  // namespace anonymous
 
-// Forward declare here because they call each other recusively.
-EffectInfo GetEffectInfo(const CNodePtr &cnode);
-EffectInfo GetEffectInfo(const FuncGraphPtr &func_graph);
-EffectInfo TraceEffectInfo(const AnfNodePtr &node);
-EffectInfo TraceEffectInfo(const CNodePtr &cnode);
-EffectInfo TraceEffectInfo(const ParameterPtr &para);
+using ClassTypePtr = std::shared_ptr<parse::ClassType>;
+
+// Add or get a monad parameter.
+AnfNodePtr AddMonadParameter(const FuncGraphPtr &func_graph, const std::string &name,
+                             const abstract::AbstractBasePtr &abs) {
+  // Search for existed parameters, return it if found.
+  for (auto &node : func_graph->parameters()) {
+    auto para = dyn_cast<Parameter>(node);
+    if (para == nullptr) {
+      continue;
+    }
+    auto para_abs = para->abstract();
+    if (para->name() == name && para_abs && *para_abs == *abs) {
+      return para;
+    }
+  }
+  // Create a new parameter if not existed.
+  auto para = std::make_shared<Parameter>(func_graph);
+  para->set_name(name);
+  para->debug_info()->set_name(name);
+  para->set_abstract(abs);
+  func_graph->add_parameter(para);
+  return para;
+}
+
+// Gets side effect propagate attribute value from a ClassType object.
+int GetSideEffectPropagate(const ClassTypePtr &class_type) {
+  if (class_type) {
+    auto obj = class_type->obj();
+    if (py::hasattr(obj, GRAPH_FLAG_SIDE_EFFECT_PROPAGATE)) {
+      auto value = py::getattr(obj, GRAPH_FLAG_SIDE_EFFECT_PROPAGATE);
+      return value.cast<int>();
+    }
+  }
+  return 0;
+}
+
+// Return parameter if it is ref type.
+ParameterPtr GetRefParameter(const AnfNodePtr &node) {
+  auto para = dyn_cast<Parameter>(node);
+  if (para == nullptr) {
+    return nullptr;
+  }
+  if (auto abs = para->abstract(); (abs != nullptr) && abs->isa<abstract::AbstractRef>()) {
+    return para;
+  }
+  return nullptr;
+}
+
+// Return true if cnode has ref parameter input.
+bool HasRefParameter(const CNodePtr &cnode) {
+  // keep Ref as Ref for some primitives: RefToEmbed;
+  if (IsPrimitiveCNode(cnode, prim::kPrimRefToEmbed)) {
+    return false;
+  }
+  if (cnode && cnode->size() > 1) {
+    for (size_t i = 1; i < cnode->size(); ++i) {
+      if (GetRefParameter(cnode->input(i)) != nullptr) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 // Gets primitive if the node is a primitive value node.
 PrimitivePtr GetPrimitive(const AnfNodePtr &node) {
@@ -64,31 +126,8 @@ bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr) {
   return false;
 }
 
-// Add or get a monad parameter.
-AnfNodePtr AddMonadParameter(const FuncGraphPtr &func_graph, const std::string &name,
-                             const abstract::AbstractBasePtr &abs) {
-  // Search for existed parameters, return it if found.
-  for (auto &node : func_graph->parameters()) {
-    auto para = dyn_cast<Parameter>(node);
-    if (para == nullptr) {
-      continue;
-    }
-    auto para_abs = para->abstract();
-    if (para->name() == name && para_abs && *para_abs == *abs) {
-      return para;
-    }
-  }
-  // Create a new parameter if not existed.
-  auto para = std::make_shared<Parameter>(func_graph);
-  para->set_name(name);
-  para->debug_info()->set_name(name);
-  para->set_abstract(abs);
-  func_graph->add_parameter(para);
-  return para;
-}
-
 // Gets effect info from a primitive by its attributes.
-EffectInfo GetEffectInfo(const PrimitivePtr &prim) {
+EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim) {
   bool mem = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM);
   bool io = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO);
   return {EffectInfo::kDetected, mem, io, false};
@@ -102,8 +141,6 @@ FuncGraphPtr GetFuncGraph(const CNodePtr &cnode) {
   return nullptr;
 }
 
-using ClassTypePtr = std::shared_ptr<parse::ClassType>;
-
 // Gets class_type from the given cnode->inputs[0].
 ClassTypePtr GetClassType(const CNodePtr &cnode) {
   if (cnode && !cnode->inputs().empty()) {
@@ -114,18 +151,6 @@ ClassTypePtr GetClassType(const CNodePtr &cnode) {
     }
   }
   return nullptr;
-}
-
-// Gets side effect propagate attribute value from a ClassType object.
-int GetSideEffectPropagate(const ClassTypePtr &class_type) {
-  if (class_type) {
-    auto obj = class_type->obj();
-    if (py::hasattr(obj, GRAPH_FLAG_SIDE_EFFECT_PROPAGATE)) {
-      auto value = py::getattr(obj, GRAPH_FLAG_SIDE_EFFECT_PROPAGATE);
-      return value.cast<int>();
-    }
-  }
-  return 0;
 }
 
 // Gets first input as cnode from the given cnode,
@@ -157,345 +182,523 @@ int GetSideEffectPropagate(const PrimitivePtr &prim) {
   return 0;
 }
 
-// Gets branch graph from a switch cnode at given input index.
-FuncGraphPtr GetSwitchBranch(const CNodePtr &cnode, size_t index) {
-  auto branch = GetValueNode<FuncGraphPtr>(cnode->inputs().at(index));
-  if (branch == nullptr) {
-    MS_LOG(EXCEPTION) << "Invalid switch: " << cnode->DebugString();
-  }
-  return branch;
-}
+// --------------------------------------------------------------------
+// SCC (Strongly Connected Components) related types.
+// --------------------------------------------------------------------
+using SccVector = std::set<FuncGraphPtr>;
+using SccPtr = std::shared_ptr<SccVector>;
+using SccMap = std::unordered_map<FuncGraphPtr, SccPtr>;
 
-// Gets branch graphs from a switch cnode.
-std::vector<FuncGraphPtr> GetSwitchBranches(const CNodePtr &cnode) {
-  constexpr size_t switch_cnode_size = 4;
-  constexpr size_t cond_index = 1;
-  constexpr size_t true_index = 2;
-  constexpr size_t false_index = 3;
-  // Check size.
-  if (cnode->size() != switch_cnode_size) {
-    MS_LOG(EXCEPTION) << "Invalid switch: " << cnode->DebugString();
-  }
-  // Get condition input.
-  auto &cond_node = cnode->inputs().at(cond_index);
-  auto cond = GetValueNode<BoolImmPtr>(cond_node);
-  if (cond != nullptr) {
-    // When the condition is a const bool value,
-    // return one of the branches according to the bool value.
-    auto branch_index = (cond->value() ? true_index : false_index);
-    return {GetSwitchBranch(cnode, branch_index)};
-  }
-  // Return both branches if condition is not a const bool value.
-  return {GetSwitchBranch(cnode, true_index), GetSwitchBranch(cnode, false_index)};
-}
+// ---------------------------------------------------------------------
+// SccFinder find SCCs using Tarjan's algorithm.
+// ---------------------------------------------------------------------
+class SccFinder {
+ public:
+  explicit SccFinder(FuncGraphPtr root) : root_(root) {}
+  ~SccFinder() = default;
+  void Run() { (void)Search(root_); }
+  SccMap &scc_map() { return scc_map_; };
 
-// Merge effect info for switch branch graphs.
-EffectInfo MergeEffectInfo(const std::vector<FuncGraphPtr> &branches) {
-  EffectInfo info = {EffectInfo::kDetected, false, false, false};
-  for (auto &branch : branches) {
-    EffectInfo branch_info = GetEffectInfo(branch);
-    info.memory = (info.memory || branch_info.memory);
-    info.io = (info.io || branch_info.io);
-    info.load = (info.load || branch_info.load);
-  }
-  return info;
-}
+ private:
+  // Save state of a func graph.
+  struct State {
+    size_t index = 0;
+    size_t lowlink = 0;
+    bool in_stack = false;
+    State(size_t index) : index(index), lowlink(index), in_stack(false) {}
+    ~State() = default;
+  };
 
-// Add monad parameter to switch branch graphs.
-void AddMonadParameter(const std::vector<FuncGraphPtr> &branches, const std::string &name, const AbstractBasePtr &abs) {
-  for (auto &branch : branches) {
-    (void)AddMonadParameter(branch, name, abs);
-  }
-}
-
-// Trace effect info for Switch cnode.
-EffectInfo TraceSwitchEffectInfo(const CNodePtr &cnode) {
-  // Find branches from switch cnode.
-  auto branches = GetSwitchBranches(cnode);
-  // For some case, only one branch is set.
-  if (branches.size() == 1) {
-    return GetEffectInfo(branches.front());
-  }
-  // When both branches are set, merge their effect infos.
-  EffectInfo info = MergeEffectInfo(branches);
-  // Ensure both branches graph have same monad parameters.
-  if (info.memory || info.load) {
-    AddMonadParameter(branches, "u", kUMonad->ToAbstract());
-  }
-  if (info.io) {
-    AddMonadParameter(branches, "io", kIOMonad->ToAbstract());
-  }
-  return info;
-}
-
-// Trace a cnode for effect info.
-EffectInfo TraceEffectInfo(const CNodePtr &cnode) {
-  auto prim = GetPrimitive(cnode);
-  if (IsPrimitiveEquals(prim, prim::kPrimSwitch)) {
-    // Special handling for Switch primitive.
-    return TraceSwitchEffectInfo(cnode);
-  }
-  // For high-order pritimive such as Partial,
-  // we trace effect info from its argument.
-  int index = GetSideEffectPropagate(prim);
-  if (index > 0 && index < static_cast<int>(cnode->size())) {
-    return TraceEffectInfo(cnode->input(static_cast<size_t>(index)));
+  // Search SCCs from the given graph.
+  const State &Search(FuncGraphPtr graph) {
+    // Create graph state, set it as visited.
+    auto [inserted, ok] = visited_.emplace(graph, State(index_++));
+    if (!ok) {
+      MS_LOG(EXCEPTION) << "Already visited: " << graph->ToString();
+    }
+    auto &state = inserted->second;
+    // Push visited graph to stack.
+    stack_.push(graph);
+    state.in_stack = true;
+    // Search successor graphs.
+    for (auto &used : graph->func_graphs_used()) {
+      auto &sg = used.first;
+      auto iter = visited_.find(sg);
+      if (iter == visited_.end()) {
+        // Successor graph has not yet been visited, recurse on it.
+        auto &sg_state = Search(sg);
+        state.lowlink = std::min(state.lowlink, sg_state.lowlink);
+      } else if (iter->second.in_stack) {
+        // Successor graph is in stack and hence in the current SCC.
+        state.lowlink = std::min(state.lowlink, iter->second.index);
+      }
+    }
+    // If index == lowlink, this means it is the root of SCC.
+    if (state.index == state.lowlink) {
+      // Pop members of the SCC from stack, they are on top of its root.
+      auto scc = std::make_shared<SccVector>();
+      while (!stack_.empty()) {
+        auto g = stack_.top();
+        stack_.pop();
+        auto found = visited_.find(g);
+        if (found == visited_.end()) {
+          MS_LOG(EXCEPTION) << "Unexpected graph: " << g->ToString();
+        }
+        found->second.in_stack = false;
+        // Add graph to SCC, and create the map from graph to SCC.
+        scc->insert(g);
+        scc_map_.emplace(g, scc);
+        if (g == graph) {
+          break;
+        }
+      }
+      // SCC should not be empty.
+      if (scc->empty()) {
+        MS_LOG(EXCEPTION) << "Invalid SCC for: " << graph->ToString();
+      }
+    }
+    return state;
   }
 
-  // For func graph calls, we trace effect info from its output.
-  auto called_graph = GetFuncGraph(cnode);
-  if (called_graph) {
-    return TraceEffectInfo(called_graph->output());
+ private:
+  // The root graph.
+  FuncGraphPtr root_;
+
+  // Current index by DFS order.
+  size_t index_ = 1;
+
+  // Visited graphs and their states.
+  std::unordered_map<FuncGraphPtr, State> visited_;
+
+  // The stack for Tarjan algorithm.
+  std::stack<FuncGraphPtr> stack_;
+
+  // The result SCC map, from graph to its SCC.
+  SccMap scc_map_;
+};
+
+// -------------------------------------------------------------------------------
+// SideEffectFinder search and mark side effects for graph and its sub-graphs.
+// -------------------------------------------------------------------------------
+class SideEffectFinder {
+ public:
+  static void Search(const FuncGraphPtr &root) {
+    SideEffectFinder finder(root);
+    finder.Run();
   }
 
-  //
-  // For ClassType as the input[0], if it is a primitive class
-  // with 'side_effect_propagate' attribute, we trace side effect
-  // from its argument indxed by the attribute value.
-  //
-  // e.g.:
-  //     setpara = P.Partial()(P.Assign, self.para)
-  //     setpara(x)
-  //
-  auto class_type = GetClassType(cnode);
-  if (class_type) {
-    int index = GetSideEffectPropagate(class_type);
+ private:
+  explicit SideEffectFinder(const FuncGraphPtr &root) : root_(root) {}
+  ~SideEffectFinder() = default;
+
+  void Run() {
+    // To handle recursive calls, we generate SCC map before search.
+    GenerateSccMap();
+    // Find side effects by DFS from the top graph.
+    (void)GetEffectInfo(root_);
+  }
+
+  // Generate SCC map by SccFinder.
+  void GenerateSccMap() {
+    SccFinder scc_finder(root_);
+    scc_finder.Run();
+    scc_map_ = std::move(scc_finder.scc_map());
+  }
+
+  // Gets branch graph from a switch cnode at given input index.
+  FuncGraphPtr GetSwitchBranch(const CNodePtr &cnode, size_t index) {
+    auto branch = GetValueNode<FuncGraphPtr>(cnode->inputs().at(index));
+    if (branch == nullptr) {
+      MS_LOG(EXCEPTION) << "Invalid switch: " << cnode->DebugString();
+    }
+    return branch;
+  }
+
+  // Gets branch graphs from a switch cnode.
+  std::vector<FuncGraphPtr> GetSwitchBranches(const CNodePtr &cnode) {
+    constexpr size_t switch_cnode_size = 4;
+    constexpr size_t cond_index = 1;
+    constexpr size_t true_index = 2;
+    constexpr size_t false_index = 3;
+    // Check size.
+    if (cnode->size() != switch_cnode_size) {
+      MS_LOG(EXCEPTION) << "Invalid switch: " << cnode->DebugString();
+    }
+    // Get condition input.
+    auto &cond_node = cnode->inputs().at(cond_index);
+    auto cond = GetValueNode<BoolImmPtr>(cond_node);
+    if (cond != nullptr) {
+      // When the condition is a const bool value,
+      // return one of the branches according to the bool value.
+      auto branch_index = (cond->value() ? true_index : false_index);
+      return {GetSwitchBranch(cnode, branch_index)};
+    }
+    // Return both branches if condition is not a const bool value.
+    return {GetSwitchBranch(cnode, true_index), GetSwitchBranch(cnode, false_index)};
+  }
+
+  // Add monad parameter to switch branch graphs.
+  void AddMonadParameters(const std::vector<FuncGraphPtr> &branches, const std::string &name,
+                          const AbstractBasePtr &abs) {
+    for (auto &branch : branches) {
+      (void)AddMonadParameter(branch, name, abs);
+    }
+  }
+
+  // Trace effect info for Switch cnode.
+  EffectInfo TraceSwitchEffectInfo(const CNodePtr &cnode) {
+    // Find branches from switch cnode.
+    auto branches = GetSwitchBranches(cnode);
+    // For some case, only one branch is set.
+    if (branches.size() == 1) {
+      return GetEffectInfo(branches.front());
+    }
+    // When both branches are set, merge their effect infos.
+    EffectInfo info = MergeEffectInfo(branches);
+    if (info.state == EffectInfo::kDetected) {
+      // Ensure both branches graph have same monad parameters.
+      SetupBranchMonadParameter(info, branches);
+    }
+    return info;
+  }
+
+  // Setup monad parameters for all branches according the effect info.
+  void SetupBranchMonadParameter(const EffectInfo &info, const std::vector<FuncGraphPtr> &branches) {
+    if (info.memory || info.load) {
+      AddMonadParameters(branches, "u", kUMonad->ToAbstract());
+    }
+    if (info.io) {
+      AddMonadParameters(branches, "io", kIOMonad->ToAbstract());
+    }
+  }
+
+  // Merge effect info for switch branch graphs.
+  EffectInfo MergeEffectInfo(const std::vector<FuncGraphPtr> &branches) {
+    EffectInfo info = {EffectInfo::kDetected, false, false, false};
+    for (auto &branch : branches) {
+      EffectInfo branch_info = GetEffectInfo(branch);
+      info.Merge(branch_info);
+    }
+    return info;
+  }
+
+  // Trace a cnode for effect info.
+  EffectInfo TraceEffectInfo(const CNodePtr &cnode) {
+    auto prim = GetPrimitive(cnode);
+    if (IsPrimitiveEquals(prim, prim::kPrimSwitch)) {
+      // Special handling for Switch primitive.
+      return TraceSwitchEffectInfo(cnode);
+    }
+    // For high-order pritimive such as Partial,
+    // we trace effect info from its argument.
+    int index = GetSideEffectPropagate(prim);
     if (index > 0 && index < static_cast<int>(cnode->size())) {
       return TraceEffectInfo(cnode->input(static_cast<size_t>(index)));
     }
-  }
 
-  // Otherwise, no side effect found and stop trace.
-  return {EffectInfo::kDetected, false, false, false};
-}
-
-// Trace an ANFNode for effect info.
-EffectInfo TraceEffectInfo(const AnfNodePtr &node) {
-  if (node) {
-    // Trace cnode.
-    auto cnode = node->cast<CNodePtr>();
-    if (cnode) {
-      return TraceEffectInfo(cnode);
+    // For func graph calls, we trace effect info from its output.
+    auto called_graph = GetFuncGraph(cnode);
+    if (called_graph) {
+      return TraceEffectInfo(called_graph->output());
     }
 
-    // Trace parameter.
-    auto para = node->cast<ParameterPtr>();
-    if (para) {
-      return TraceEffectInfo(para);
-    }
-
-    // Trace primitive.
-    auto prim = GetPrimitive(node);
-    if (prim) {
-      return GetEffectInfo(prim);
-    }
-
-    // Trace func graph.
-    auto value_node = node->cast<ValueNodePtr>();
-    if (value_node && value_node->value()) {
-      auto graph = value_node->value()->cast<FuncGraphPtr>();
-      if (graph) {
-        return GetEffectInfo(graph);
-      }
-      // Something is wrong if we reached here.
-      MS_LOG(WARNING) << "EffectInfo untraceable: " << value_node->DebugString() << std::endl;
-    }
-  }
-
-  // Otherwise, no side effects.
-  return {EffectInfo::kDetected, false, false, false};
-}
-
-int GetParameterIndex(const FuncGraphPtr &func_graph, const ParameterPtr &para) {
-  int index = 0;
-  for (auto &parameter : func_graph->parameters()) {
-    if (para == parameter) {
-      return index;
-    }
-    ++index;
-  }
-  MS_LOG(EXCEPTION) << "Parameter not found: " << (para ? para->DebugString() : "<null>") << std::endl;
-}
-
-// Trace effect info from function parameter.
-EffectInfo TraceEffectInfo(const ParameterPtr &para) {
-  EffectInfo info{EffectInfo::kDetected, false, false, false};
-  auto func_graph = para->func_graph();
-  if (func_graph == nullptr) {
-    return info;
-  }
-  // Find index of the parameter, starts from 0.
-  const int para_index = GetParameterIndex(func_graph, para);
-  const size_t input_index = static_cast<size_t>(para_index) + 1;
-  // Search user cnodes of the func graph.
-  auto &users = func_graph->func_graph_cnodes_index();
-  for (auto &user : users) {
-    auto use_index = user.first->second;
-    if (use_index != 0) {
-      // Skip non-caller usage.
-      continue;
-    }
-    // Caller cnode.
-    auto cnode = dyn_cast<CNode>(user.first->first);
-    if (cnode && input_index < cnode->size()) {
-      // Merge caller input effect info.
-      auto input_info = TraceEffectInfo(cnode->input(input_index));
-      info.memory = info.memory || input_info.memory;
-      info.io = info.io || input_info.io;
-      info.load = info.load || input_info.load;
-    }
-  }
-  return info;
-}
-
-// Return parameter if it is ref type.
-ParameterPtr GetRefParameter(const AnfNodePtr &node) {
-  auto para = dyn_cast<Parameter>(node);
-  if (para == nullptr) {
-    return nullptr;
-  }
-  if (auto abs = para->abstract(); (abs != nullptr) && abs->isa<abstract::AbstractRef>()) {
-    return para;
-  }
-  return nullptr;
-}
-
-// Return true if cnode has ref parameter input.
-bool HasRefParameter(const CNodePtr &cnode) {
-  // keep Ref as Ref for some primitives: RefToEmbed;
-  if (IsPrimitiveCNode(cnode, prim::kPrimRefToEmbed)) {
-    return false;
-  }
-  if (cnode && cnode->size() > 1) {
-    for (size_t i = 1; i < cnode->size(); ++i) {
-      if (GetRefParameter(cnode->input(i)) != nullptr) {
-        return true;
+    //
+    // For ClassType as the input[0], if it is a primitive class
+    // with 'side_effect_propagate' attribute, we trace side effect
+    // from its argument indxed by the attribute value.
+    //
+    // e.g.:
+    //     setpara = P.Partial()(P.Assign, self.para)
+    //     setpara(x)
+    //
+    auto class_type = GetClassType(cnode);
+    if (class_type) {
+      int index = GetSideEffectPropagate(class_type);
+      if (index > 0 && index < static_cast<int>(cnode->size())) {
+        return TraceEffectInfo(cnode->input(static_cast<size_t>(index)));
       }
     }
-  }
-  return false;
-}
 
-// For call node, returns effect info of the callee graph.
-EffectInfo GetCallEffectInfo(const CNodePtr &cnode) {
-  constexpr size_t min_call_node_size = 2;
-  if (cnode->size() < min_call_node_size) {
-    MS_LOG(EXCEPTION) << "Invalid call node: " << cnode->DebugString();
+    // Otherwise, no side effect found and stop trace.
+    return {EffectInfo::kDetected, false, false, false};
   }
-  auto func_graph = GetValueNode<FuncGraphPtr>(cnode->inputs().at(1));
-  if (func_graph == nullptr) {
-    MS_LOG(EXCEPTION) << "Invalid call node: " << cnode->DebugString();
-  }
-  return GetEffectInfo(func_graph);
-}
 
-// Detect effect info by depth first search.
-EffectInfo DetectEffectInfo(const CNodePtr &cnode) {
-  // For primitive, get effect info from its attributes and inputs.
-  auto prim = GetPrimitive(cnode);
-  if (prim) {
-    // Skip 'return' cnode.
-    if (IsPrimitiveEquals(prim, prim::kPrimReturn)) {
-      return {EffectInfo::kDetected, false, false, false};
+  // Trace an ANFNode for effect info.
+  EffectInfo TraceEffectInfo(const AnfNodePtr &node) {
+    if (node) {
+      // Trace cnode.
+      auto cnode = node->cast<CNodePtr>();
+      if (cnode) {
+        return TraceEffectInfo(cnode);
+      }
+
+      // Trace parameter.
+      auto para = node->cast<ParameterPtr>();
+      if (para) {
+        return TraceEffectInfo(para);
+      }
+
+      // Trace primitive.
+      auto prim = GetPrimitive(node);
+      if (prim) {
+        return GetPrimEffectInfo(prim);
+      }
+
+      // Trace func graph.
+      auto value_node = node->cast<ValueNodePtr>();
+      if (value_node && value_node->value()) {
+        auto graph = value_node->value()->cast<FuncGraphPtr>();
+        if (graph) {
+          return GetEffectInfo(graph);
+        }
+        // Something is wrong if we reached here.
+        MS_LOG(WARNING) << "EffectInfo untraceable: " << value_node->DebugString() << std::endl;
+      }
     }
-    // Special handling for 'call' cnode.
-    if (IsPrimitiveEquals(prim, prim::kPrimCall)) {
-      return GetCallEffectInfo(cnode);
+
+    // Otherwise, no side effects.
+    return {EffectInfo::kDetected, false, false, false};
+  }
+
+  int GetParameterIndex(const FuncGraphPtr &func_graph, const ParameterPtr &para) {
+    int index = 0;
+    for (auto &parameter : func_graph->parameters()) {
+      if (para == parameter) {
+        return index;
+      }
+      ++index;
     }
-    auto info = GetEffectInfo(prim);
-    if (!info.memory) {
-      // For primitive calls, if no memory effects but
-      // Ref parameter used, we will insert 'load' before them.
-      info.load = HasRefParameter(cnode);
+    MS_LOG(EXCEPTION) << "Parameter not found: " << (para ? para->DebugString() : "<null>") << std::endl;
+  }
+
+  // Trace effect info from function parameter.
+  EffectInfo TraceEffectInfo(const ParameterPtr &para) {
+    EffectInfo info{EffectInfo::kDetected, false, false, false};
+    auto func_graph = para->func_graph();
+    if (func_graph == nullptr) {
+      return info;
+    }
+    // Find index of the parameter, starts from 0.
+    const int para_index = GetParameterIndex(func_graph, para);
+    const size_t input_index = static_cast<size_t>(para_index) + 1;
+    // Search user cnodes of the func graph.
+    auto &users = func_graph->func_graph_cnodes_index();
+    for (auto &user : users) {
+      auto use_index = user.first->second;
+      if (use_index != 0) {
+        // Skip non-caller usage.
+        continue;
+      }
+      // Caller cnode.
+      auto cnode = dyn_cast<CNode>(user.first->first);
+      if (cnode && input_index < cnode->size()) {
+        // Merge caller input effect info.
+        auto input_info = TraceEffectInfo(cnode->input(input_index));
+        info.Merge(input_info);
+      }
     }
     return info;
   }
 
-  // For func graph, detect effect info by its children cnodes.
-  auto func_graph = GetFuncGraph(cnode);
-  if (func_graph) {
+  // For call node, returns effect info of the callee graph.
+  EffectInfo GetCallEffectInfo(const CNodePtr &cnode) {
+    constexpr size_t min_call_node_size = 2;
+    if (cnode->size() < min_call_node_size) {
+      MS_LOG(EXCEPTION) << "Invalid call node: " << cnode->DebugString();
+    }
+    auto func_graph = GetValueNode<FuncGraphPtr>(cnode->inputs().at(1));
+    if (func_graph == nullptr) {
+      MS_LOG(EXCEPTION) << "Invalid call node: " << cnode->DebugString();
+    }
     return GetEffectInfo(func_graph);
   }
 
-  // When input[0] is a cnode, it is a function returned from
-  // a high-order function call, we trace it by return value.
-  auto func_cnode = GetFuncCNode(cnode);
-  if (func_cnode) {
-    return TraceEffectInfo(func_cnode);
+  // Detect effect info by depth first search.
+  EffectInfo DetectEffectInfo(const CNodePtr &cnode) {
+    // For primitive, get effect info from its attributes and inputs.
+    auto prim = GetPrimitive(cnode);
+    if (prim) {
+      // Skip 'return' cnode.
+      if (IsPrimitiveEquals(prim, prim::kPrimReturn)) {
+        return {EffectInfo::kDetected, false, false, false};
+      }
+      // Special handling for 'call' cnode.
+      if (IsPrimitiveEquals(prim, prim::kPrimCall)) {
+        return GetCallEffectInfo(cnode);
+      }
+      auto info = GetPrimEffectInfo(prim);
+      if (!info.memory) {
+        // For primitive calls, if no memory effects but
+        // Ref parameter used, we will insert 'load' before them.
+        info.load = HasRefParameter(cnode);
+      }
+      return info;
+    }
+
+    // For func graph, detect effect info by its children cnodes.
+    auto func_graph = GetFuncGraph(cnode);
+    if (func_graph) {
+      return GetEffectInfo(func_graph);
+    }
+
+    // When input[0] is a cnode, it is a function returned from
+    // a high-order function call, we trace it by return value.
+    auto func_cnode = GetFuncCNode(cnode);
+    if (func_cnode) {
+      return TraceEffectInfo(func_cnode);
+    }
+
+    // When input[0] is a parameter, it is a function parameter for
+    // the high-order function, we trace it by caller.
+    auto func_para = GetFuncParameter(cnode);
+    if (func_para) {
+      return TraceEffectInfo(func_para);
+    }
+
+    return {EffectInfo::kDetected, false, false, false};
   }
 
-  // When input[0] is a parameter, it is a function parameter for
-  // the high-order function, we trace it by caller.
-  auto func_para = GetFuncParameter(cnode);
-  if (func_para) {
-    return TraceEffectInfo(func_para);
+  // Gets EffectInfo for CNode.
+  EffectInfo GetEffectInfo(const CNodePtr &cnode) {
+    auto &effect_info = cnode->GetEffectInfo();
+    if (effect_info.state == EffectInfo::kDetected) {
+      // Effect info already detected, return it.
+      return effect_info;
+    }
+
+    // Detect effect info for the cnode.
+    EffectInfo info = DetectEffectInfo(cnode);
+    if (info.state == EffectInfo::kDetected) {
+      // Save detected info into cnode.
+      cnode->SetEffectInfo(info);
+    }
+    return info;
   }
 
-  return {EffectInfo::kDetected, false, false, false};
-}
-
-// Gets EffectInfo for CNode.
-EffectInfo GetEffectInfo(const CNodePtr &cnode) {
-  auto &effect_info = cnode->GetEffectInfo();
-  if (effect_info.state != EffectInfo::kUnknown) {
-    // Effect info already set, return it.
-    return effect_info;
+  // Gets SCC that the given graph belongs to.
+  const SccPtr &GetScc(const FuncGraphPtr &func_graph) const {
+    auto found = scc_map_.find(func_graph);
+    if (found == scc_map_.end()) {
+      MS_LOG(EXCEPTION) << "SCC not found for " << func_graph->ToString();
+    }
+    return found->second;
   }
 
-  // Detect effect info for the cnode.
-  EffectInfo info = DetectEffectInfo(cnode);
-  if (effect_info.state == EffectInfo::kDetected) {
-    // Save detected info into cnode.
-    cnode->SetEffectInfo(info);
-  }
-  return info;
-}
-
-// Gets EffectInfo for func graph.
-EffectInfo GetEffectInfo(const FuncGraphPtr &func_graph) {
-  auto &effect_info = func_graph->GetEffectInfo();
-  if (effect_info.state != EffectInfo::kUnknown) {
-    // Effect info already set, return it.
-    return effect_info;
-  }
-  // To handle recusive graph call, we set effect info
-  // to 'kDetecting' state before search.
-  EffectInfo info{EffectInfo::kDetecting, false, false, false};
-  func_graph->SetEffectInfo(info);
-  for (auto &cnode : func_graph->order_list()) {
-    auto cnode_effect = GetEffectInfo(cnode);
-    // Merge effect info from detected nodes, skip not detected ones.
-    if (cnode_effect.state == EffectInfo::kDetected) {
-      info.memory = info.memory || cnode_effect.memory;
-      info.io = info.io || cnode_effect.io;
-      info.load = info.load || cnode_effect.load;
+  // Set effect info for all member graphs in the SCC.
+  void SetSccEffectInfo(const SccPtr &scc, const EffectInfo &info) {
+    for (auto &g : *scc) {
+      g->SetEffectInfo(info);
     }
   }
-  // Update effect into for the func graph.
-  info.state = EffectInfo::kDetected;
-  func_graph->SetEffectInfo(info);
-  return info;
-}
+
+  // Gets EffectInfo for func graph.
+  EffectInfo GetEffectInfo(const FuncGraphPtr &func_graph) {
+    auto &effect_info = func_graph->GetEffectInfo();
+    if (effect_info.state != EffectInfo::kUnknown) {
+      // Effect info already set, return it.
+      return effect_info;
+    }
+    // Get SCC that this graph belongs to.
+    auto &scc = GetScc(func_graph);
+    // To prevent SCC members be visited again, we set effect info
+    // to 'kDetecting' state before start to check cnodes.
+    EffectInfo info{EffectInfo::kDetecting, false, false, false};
+    SetSccEffectInfo(scc, info);
+    // Check side effects for all cnodes in the SCC.
+    std::vector<CNodePtr> undetected;
+    for (auto &g : *scc) {
+      for (auto &cnode : g->order_list()) {
+        auto cnode_effect = GetEffectInfo(cnode);
+        if (cnode_effect.state != EffectInfo::kDetected) {
+          // For side effect undetected node, it could be a call to the SCC member graph,
+          // we will try to check side effect again after SCC side effect detected.
+          undetected.push_back(cnode);
+        }
+        // Merge effect info from the node.
+        info.Merge(cnode_effect);
+      }
+    }
+    // Update effect into for all members of the SCC.
+    info.state = EffectInfo::kDetected;
+    SetSccEffectInfo(scc, info);
+    // Check undetected cnodes again after side effect of the SCC is detected.
+    for (auto &cnode : undetected) {
+      auto cnode_effect = GetEffectInfo(cnode);
+      // Side effect should be detected now.
+      if (cnode_effect.state != EffectInfo::kDetected) {
+        MS_LOG(EXCEPTION) << "Side effect is undectable: " << cnode->DebugString();
+      }
+    }
+    return info;
+  }
+
+ private:
+  // The root graph.
+  FuncGraphPtr root_;
+
+  // SCC map.
+  SccMap scc_map_;
+
+};  // class SideEffectFinder
 
 // --------------------------------------------------------------------
 // AutoMonadConverter converts side-effect cnodes into monad form.
 // --------------------------------------------------------------------
 class AutoMonadConverter {
  public:
+  static void Handle(const FuncGraphPtr &func_graph, bool top) {
+    AutoMonadConverter converter(func_graph, top);
+    converter.Run();
+  }
+
+ private:
   AutoMonadConverter(const FuncGraphPtr &func_graph, bool top)
       : func_graph_(func_graph), manager_(func_graph->manager()), top_(top) {}
 
   ~AutoMonadConverter() = default;
 
   void Run() {
+    // Handle cnodes if graph has side effects.
+    if (HasSideEffects()) {
+      HandleCNodes();
+    }
+    // Clean up after conversion finished.
+    func_graph_->ClearIsolateNodes();
+    func_graph_->ClearOrderList();
+  }
+
+  // Check if current graph has side effects.
+  bool HasSideEffects() const {
+    auto &info = func_graph_->GetEffectInfo();
+    if (info.state != EffectInfo::kDetected) {
+      // Effect info should have been set by SideEffectFinder, except unused graphs.
+      MS_LOG(INFO) << "No effect info for unused graph: " << func_graph_->ToString();
+      return false;
+    }
+    return (info.memory || info.io || info.load);
+  }
+
+  // Gets effect info for a cnode.
+  const EffectInfo &GetEffectInfo(const CNodePtr &cnode) {
+    auto &effect_info = cnode->GetEffectInfo();
+    if (effect_info.state != EffectInfo::kDetected) {
+      // Effect info should have been set by SideEffectFinder.
+      MS_LOG(EXCEPTION) << "Side effects not detected: " << cnode->DebugString();
+    }
+    return effect_info;
+  }
+
+  //
+  // Handle CNodes for side effects.
+  //
+  void HandleCNodes() {
     // For functions that simply call another function,
     // UpdateState and Depend is not required.
     bool update_state = !IsSimpleCall();
 
-    EffectInfo func_graph_effect_info;
     // Check all cnodes in order list.
     for (auto &cnode : func_graph_->order_list()) {
-      auto info = GetEffectInfo(cnode);
+      auto &info = GetEffectInfo(cnode);
       // Handle cnode with memory side effects.
       if (info.memory) {
         HandleMemoryEffects(cnode, update_state);
@@ -503,32 +706,17 @@ class AutoMonadConverter {
         // If no memory side effects, handle load if need.
         HandleLoad(cnode, update_state);
       }
-
       // Handle cnode with IO side effects.
       if (info.io) {
         HandleIoEffects(cnode, update_state);
       }
-      // Update effect info in FuncGraph from cnode;
-      if (info.state == EffectInfo::kDetected) {
-        func_graph_effect_info.memory = info.memory || func_graph_effect_info.memory;
-        func_graph_effect_info.io = info.io || func_graph_effect_info.io;
-        func_graph_effect_info.load = info.load || func_graph_effect_info.load;
-      }
     }
-    // Update effect into for the func graph.
-    func_graph_effect_info.state = EffectInfo::kDetected;
-    func_graph_->SetEffectInfo(func_graph_effect_info);
     // Insert Depend nodes for states if required.
     if (update_state) {
       InsertStateDepends();
     }
-
-    // Clean up after conversion finished.
-    func_graph_->ClearIsolateNodes();
-    func_graph_->ClearOrderList();
   }
 
- private:
   //
   // Convert cnode with memory side effect to monad form,
   // from:
@@ -598,8 +786,8 @@ class AutoMonadConverter {
   //    output = Prim(input, self.para)
   // to:
   //    p = Load(self.para, u)
+  //    u = UpdateState(u, p) # if update_state is true
   //    output = Prim(input, p)
-  //    u = UpdateState(u, output) # if update_state is true
   //
   void InsertLoad(const CNodePtr &cnode, const ParameterPtr &para, const std::vector<size_t> &indexes,
                   bool update_state) {
@@ -718,6 +906,7 @@ class AutoMonadConverter {
     return (order_list.size() == simple_call_size) && (func_graph_->output() == *order_list.begin());
   }
 
+ private:
   // The func graph to be converted.
   const FuncGraphPtr &func_graph_;
 
@@ -742,13 +931,15 @@ bool AutoMonad(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(func_graph->manager());
 
+  // Search and mark side effects for the graph and sub-graphs.
+  // this should be called before auto-monad starts.
+  SideEffectFinder::Search(func_graph);
+
   // Execute auto-monad conversion on top graph.
-  AutoMonadConverter converter(func_graph, true);
-  converter.Run();
+  AutoMonadConverter::Handle(func_graph, true);
   // Convert used sub-graphs.
   for (auto &fg : func_graph->func_graphs_used_total()) {
-    AutoMonadConverter converter(fg, false);
-    converter.Run();
+    AutoMonadConverter::Handle(fg, false);
   }
 
   // Clear isolate nodes after auto-monad finished.
