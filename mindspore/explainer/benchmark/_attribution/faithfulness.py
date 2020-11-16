@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""Faithfulness"""
+"""Faithfulness."""
 import math
 from typing import Callable, Optional, Union, Tuple
 
@@ -23,7 +23,7 @@ from mindspore import log
 import mindspore as ms
 import mindspore.nn as nn
 import mindspore.ops.operations as op
-from .metric import AttributionMetric
+from .metric import LabelSensitiveMetric
 from ..._utils import calc_correlation, calc_auc, format_tensor_to_ndarray, rank_pixels
 from ...explanation._attribution._attribution import Attribution as _Attribution
 
@@ -344,7 +344,7 @@ class NaiveFaithfulness(_FaithfulnessHelper):
         feature_importance = _calc_feature_importance(saliency, masks)
 
         perturbations = ms.Tensor(perturbations, dtype=ms.float32)
-        predictions = model(perturbations).asnumpy()[:, targets]
+        predictions = model(perturbations)[:, targets].asnumpy()
 
         faithfulness = calc_correlation(feature_importance, predictions)
         normalized_faithfulness = (faithfulness + 1) / 2
@@ -419,11 +419,11 @@ class DeletionAUC(_FaithfulnessHelper):
         reference = self._get_reference(inputs)
         perturbations = self._perturb(inputs, saliency, reference)
         perturbations = ms.Tensor(perturbations, dtype=ms.float32)
-        predictions = model(perturbations).asnumpy()[:, targets]
+        predictions = model(perturbations)[:, targets]
         input_tensor = op.ExpandDims()(ms.Tensor(inputs, ms.float32), 0)
-        original_output = model(input_tensor).asnumpy()[:, targets]
+        original_output = model(input_tensor)[:, targets]
 
-        auc = calc_auc(original_output - predictions)
+        auc = calc_auc(original_output.asnumpy() - predictions.asnumpy())
         return np.array([1 - auc])
 
 
@@ -496,15 +496,15 @@ class InsertionAUC(_FaithfulnessHelper):
         reference = self._get_reference(inputs)
         perturbations = self._perturb(inputs, saliency, reference)
         perturbations = ms.Tensor(perturbations, dtype=ms.float32)
-        predictions = model(perturbations).asnumpy()[:, targets]
+        predictions = model(perturbations)[:, targets]
         base_tensor = op.ExpandDims()(ms.Tensor(reference, ms.float32), 0)
-        base_outputs = model(base_tensor).asnumpy()[:, targets]
+        base_outputs = model(base_tensor)[:, targets]
 
-        auc = calc_auc(predictions - base_outputs)
+        auc = calc_auc(predictions.asnumpy() - base_outputs.asnumpy())
         return np.array([auc])
 
 
-class Faithfulness(AttributionMetric):
+class Faithfulness(LabelSensitiveMetric):
     """
     Provides evaluation on faithfulness on XAI explanations.
 

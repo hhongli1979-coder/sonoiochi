@@ -14,10 +14,12 @@
 # ============================================================================
 """Predefined XAI metrics."""
 
+from ._attribution.class_sensitivity import ClassSensitivity
 from ._attribution.faithfulness import Faithfulness
 from ._attribution.localization import Localization
 
 __all__ = [
+    "ClassSensitivity",
     "Faithfulness",
     "Localization"
 ]

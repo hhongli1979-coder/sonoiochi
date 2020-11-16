@@ -27,7 +27,7 @@ from mindspore.ops.operations import ExpandDims
 from mindspore.train.summary._summary_adapter import _convert_image_format, _make_image
 from mindspore.train.summary.summary_record import SummaryRecord
 from .benchmark import Localization
-from .benchmark._attribution.metric import AttributionMetric
+from .benchmark._attribution.metric import AttributionMetric, LabelSensitiveMetric, LabelAgnosticMetric
 from .explanation._attribution._attribution import Attribution
 
 _EXPAND_DIMS = ExpandDims()
@@ -211,7 +211,8 @@ class ExplainRunner:
                         benchmark.benchmark_method = bench.__class__.__name__
 
                         benchmark.total_score = bench.performance
-                        benchmark.label_score.extend(bench.class_performances)
+                        if isinstance(bench, LabelSensitiveMetric):
+                            benchmark.label_score.extend(bench.class_performances)
 
                     print("Finish running and writing explanation and benchmark data for {}. "
                           "Time elapsed: {}s".format(exp.__class__.__name__, time() - start))
@@ -493,6 +494,12 @@ class ExplainRunner:
                         res = benchmarker.evaluate(explainer, inp, targets=label, mask=bboxes[idx][label],
                                                    saliency=saliency)
                         benchmarker.aggregate(res, label)
-                else:
+                elif isinstance(benchmarker, LabelSensitiveMetric):
                     res = benchmarker.evaluate(explainer, inp, targets=label, saliency=saliency)
                     benchmarker.aggregate(res, label)
+                elif isinstance(benchmarker, LabelAgnosticMetric):
+                    res = benchmarker.evaluate(explainer, inp)
+                    benchmarker.aggregate(res)
+                else:
+                    raise TypeError('benchmarker must be one of LabelSensitiveMetric or LabelAgnosticMetric, but'
+                                    'receive {}'.format(type(benchmarker)))
