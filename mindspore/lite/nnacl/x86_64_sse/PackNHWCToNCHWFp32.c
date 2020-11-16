@@ -160,10 +160,10 @@ void PostFuncBiasReluC4(float *dst, const float *src, const float *bias, size_t 
       __m128 v3_ma = _mm_loadu_ps(hw_ptr + (hw + 3) * C4NUM);
 
       if (bias != NULL) {
-        v0_ma = _mm_add_ps(v0_ma, bias0_ma);
-        v1_ma = _mm_add_ps(v1_ma, bias0_ma);
-        v2_ma = _mm_add_ps(v2_ma, bias0_ma);
-        v3_ma = _mm_add_ps(v3_ma, bias0_ma);
+        v0_ma = _mm_add_ps(v0_ma, bias_ma);
+        v1_ma = _mm_add_ps(v1_ma, bias_ma);
+        v2_ma = _mm_add_ps(v2_ma, bias_ma);
+        v3_ma = _mm_add_ps(v3_ma, bias_ma);
       }
 
       __m128 zero_ma = _mm_setzero_ps();
