@@ -19,6 +19,7 @@
 #include <time.h>
 #include <utility>
 #include <set>
+#include <algorithm>
 #include "schema/inner/model_generated.h"
 #include "tools/common/tensor_util.h"
 #include "tools/common/node_util.h"
@@ -606,6 +607,81 @@ std::string GetModelName(const std::string &modelFile) {
   modelName = modelName.substr(modelName.find_last_of('/') + 1);
   modelName = modelName.substr(0, modelName.find_last_of('.'));
   return modelName;
+}
+
+std::vector<schema::CNodeT *> GraphOutputCNode(const std::vector<uint32_t> &tensors_indices,
+                                               schema::MetaGraphT *meta_graph) {
+  std::vector<schema::CNodeT *> output_node{};
+  for (const auto &node : meta_graph->nodes) {
+    if (std::find(output_node.begin(), output_node.end(), node.get()) != output_node.end()) {
+      continue;
+    }
+    for (const auto &idx : node->outputIndex) {
+      if (std::find(tensors_indices.begin(), tensors_indices.end(), idx) != tensors_indices.end()) {
+        output_node.push_back(node.get());
+        break;
+      }
+    }
+  }
+  return output_node;
+}
+
+std::vector<schema::CNodeT *> SubGraphInputCNode(const size_t &subgraph_idx, schema::MetaGraphT *meta_graph) {
+  const auto &subgraph = meta_graph->subGraph.at(subgraph_idx);
+  auto input_nodes = GetTensorsOutputNodes(subgraph->inputIndices, subgraph_idx, meta_graph);
+  return input_nodes;
+}
+
+std::vector<schema::CNodeT *> SubGraphOutputCNode(const size_t &subgraph_idx, schema::MetaGraphT *meta_graph) {
+  const auto &subgraph = meta_graph->subGraph.at(subgraph_idx);
+  auto output_nodes = GetTensorsInputNodes(subgraph->outputIndices, subgraph_idx, meta_graph);
+  return output_nodes;
+}
+
+std::vector<schema::CNodeT *> SubGraphCNode(const size_t &subgraph_idx, schema::MetaGraphT *meta_graph) {
+  std::vector<schema::CNodeT *> subgraph_nodes{};
+  const auto &subgraph = meta_graph->subGraph.at(subgraph_idx);
+  std::transform(subgraph->nodeIndices.begin(), subgraph->nodeIndices.end(), subgraph_nodes.begin(),
+                 [meta_graph](uint32_t node_index) { return meta_graph->nodes.at(node_index).get(); });
+  return subgraph_nodes;
+}
+
+std::vector<schema::CNodeT *> GetTensorsInputNodes(const std::vector<uint32_t> &tensors_indices,
+                                                   const size_t &subgraph_idx, const schema::MetaGraphT *meta_graph) {
+  std::vector<schema::CNodeT *> tensors_input_nodes{};
+  const auto &subgraph = meta_graph->subGraph.at(subgraph_idx);
+  for (const auto &node_idx : subgraph->nodeIndices) {
+    auto &node = meta_graph->nodes.at(node_idx);
+    if (std::find(tensors_input_nodes.begin(), tensors_input_nodes.end(), node.get()) != tensors_input_nodes.end()) {
+      continue;
+    }
+    for (const auto &idx : node->outputIndex) {
+      if (std::find(tensors_indices.begin(), tensors_indices.end(), idx) != tensors_indices.end()) {
+        tensors_input_nodes.push_back(meta_graph->nodes.at(node_idx).get());
+        break;
+      }
+    }
+  }
+  return tensors_input_nodes;
+}
+
+std::vector<schema::CNodeT *> GetTensorsOutputNodes(const std::vector<uint32_t> &tensors_indices,
+                                                    const size_t &subgraph_idx, const schema::MetaGraphT *meta_graph) {
+  std::vector<schema::CNodeT *> tensors_output_nodes{};
+  const auto &subgraph = meta_graph->subGraph.at(subgraph_idx);
+  for (const auto &node_idx : subgraph->nodeIndices) {
+    auto &node = meta_graph->nodes.at(node_idx);
+    if (std::find(tensors_output_nodes.begin(), tensors_output_nodes.end(), node.get()) != tensors_output_nodes.end()) {
+      continue;
+    }
+    for (const auto &idx : node->inputIndex) {
+      if (std::find(tensors_indices.begin(), tensors_indices.end(), idx) != tensors_indices.end()) {
+        tensors_output_nodes.push_back(meta_graph->nodes.at(node_idx).get());
+        break;
+      }
+    }
+  }
+  return tensors_output_nodes;
 }
 }  // namespace lite
 }  // namespace mindspore
