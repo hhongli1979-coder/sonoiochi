@@ -90,6 +90,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 Parameters for both training and evaluation can be set in config.py
 
 - config for MobileNetV2-quant, ImageNet2012 dataset
+- traing in Ascend
 
   ```python
   'class_num': 1000         # the number of classes in the dataset
@@ -108,7 +109,25 @@ Parameters for both training and evaluation can be set in config.py
   'keep_checkpoint_max': 300  #  only keep the last keep_checkpoint_max checkpoint
   'save_checkpoint_path': './checkpoint'  # the absolute full path to save the checkpoint file
   ```
+- traing in GPU
 
+  ```python
+  'class_num': 1000         # the number of classes in the dataset
+  'batch_size': 300         # training batch size
+  'epoch_size': 60         # training epochs of mobilenetv2-quant
+  'start epoch':200         # pretraining epochs of unquantative network
+  'warmup_epochs': 0        # number of warmup epochs
+  'lr': 0.05                 #learning rate
+  'momentum': 0.997           # momentum
+  'weight_decay': 4e-5      # weight decay value
+  'loss_scale': 1024        # the initial loss_scale value
+  'label_smooth': 0.1       #label smooth factor
+  'loss_scale': 1024        # the initial loss_scale value
+  'save_checkpoint':True    # whether save checkpoint file after training finish
+  'save_checkpoint_epochs': 1 # the step from which start to save checkpoint file.
+  'keep_checkpoint_max': 300  #  only keep the last keep_checkpoint_max checkpoint
+  'save_checkpoint_path': './checkpoint'  # the absolute full path to save the checkpoint file
+  ```
 ## [Training process](#contents)
 
 ### Usage
@@ -190,6 +209,23 @@ result: {'acc': 0.71976314102564111}
 | Checkpoint for Fine tuning |                                                            |
 | Model for inference        |                                                            |
 
+| Parameters                 | MobilenetV2                                                |
+| -------------------------- | ---------------------------------------------------------- |
+| Model Version              | V2                                                         |
+| Resource                   | GPU V100, cpu:2.60GHz 192cores, memory:755G               |
+| uploaded Date              | 11/15/2020                                                 |
+| MindSpore Version          | 1.0.0                                                      |
+| Dataset                    | ImageNet                                                   |
+| Training Parameters        | src/config.py                                              |
+| Optimizer                  | Momentum                                                   |
+| Loss Function              | SoftmaxCrossEntropy                                        |
+| outputs                    | ckpt file                                                  |
+| Loss                       | 2.034                                                      |
+| Accuracy                   |                                                            |
+| Total time                 | 10h                                                        |
+| Params (M)                 | batch_size=300, epoch=60                                   |
+| Checkpoint for Fine tuning |                                                            |
+| Model for inference        |                                                            |
 #### Evaluation Performance
 
 | Parameters                 |                               |
@@ -206,6 +242,18 @@ result: {'acc': 0.71976314102564111}
 | Total time                 | 5min                          |
 | Model for inference        |                               |
 
+| Parameters                 |                               |
+| -------------------------- | ----------------------------- |
+| Model Version              | V2                            |
+| Resource                   | GPU V100                      |
+| uploaded Date              | 11/15/2020                    |
+| MindSpore Version          | 1.0.0                         |
+| Dataset                    | ImageNet, 1.2W                |
+| batch_size                 | 300(8P)                       |
+| outputs                    | probability                   |
+| Accuracy                   | ACC1[72.1%]                   |
+| Speed                      | 1100ms/step                   |
+| Model for inference        |                               |
 # [Description of Random Situation](#contents)
 
 In dataset.py, we set the seed inside “create_dataset" function. We also use random seed in train.py.
