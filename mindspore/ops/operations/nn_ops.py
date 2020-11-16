@@ -287,9 +287,10 @@ class ReLU(PrimitiveWithInfer):
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> relu = P.ReLU()
-        >>> result = relu(input_x)
-        >>> print(result)
-        [[0, 4.0, 0.0], [2.0, 0.0, 9.0]]
+        >>> output = relu(input_x)
+        >>> print(output)
+        [[0. 4. 0.]
+         [2. 0. 9.]]
     """
 
     @prim_attr_register
@@ -355,9 +356,17 @@ class ReLUV2(PrimitiveWithInfer):
     Examples:
         >>> input_x = Tensor(np.array([[[[1, -2], [-3, 4]], [[-5, 6], [7, -8]]]]), mindspore.float32)
         >>> relu_v2 = P.ReLUV2()
-        >>> output = relu_v2(input_x)
-        ([[[[1., 0.], [0., 4.]], [[0., 6.], [7., 0.]]]],
-         [[[[[1, 0], [2, 0]], [[2, 0], [1, 0]]]]])
+        >>> output, mask= relu_v2(input_x)
+        >>> print(output)
+        [[[[1. 0.]
+           [0. 4.]]
+          [[0. 6.]
+           [7. 0.]]]]
+        >>> print(mask)
+        [[[[[1 0]
+            [2 0]]
+           [[2 0]
+            [1 0]]]]]
     """
 
     @prim_attr_register
@@ -414,10 +423,10 @@ class Elu(PrimitiveWithInfer):
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> elu = P.Elu()
-        >>> result = elu(input_x)
-        >>> print(result)
-        [[-0.632  4.0   -0.999]
-         [2.0    -0.993  9.0  ]]
+        >>> output = elu(input_x)
+        >>> print(output)
+        [[-0.63212055  4.         -0.99966455]
+         [ 2.         -0.99326205  9.        ]]
     """
 
     @prim_attr_register
@@ -1831,10 +1840,12 @@ class SoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
         >>> logits = Tensor([[2, 4, 1, 4, 5], [2, 1, 2, 4, 3]], mindspore.float32)
         >>> labels = Tensor([[0, 0, 0, 0, 1], [0, 0, 0, 1, 0]], mindspore.float32)
         >>> softmax_cross = P.SoftmaxCrossEntropyWithLogits()
-        >>> loss, backprop = softmax_cross(logits, labels)
-        >>> print((loss, backprop))
-        ([0.5899297, 0.52374405], [[0.02760027, 0.20393994, 0.01015357, 0.20393994, -0.44563377],
-        [0.08015892, 0.02948882, 0.08015892, -0.4077012, 0.21789455]])
+        >>> loss, dlogits = softmax_cross(logits, labels)
+        >>> print(loss)
+        [0.5899297  0.52374405]
+        >>> print(dlogits)
+        [[ 0.02760027  0.20393994  0.01015357  0.20393994 -0.44563377]
+         [ 0.08015892  0.02948882  0.08015892 -0.4077012   0.21789455]]
     """
 
     @prim_attr_register
@@ -2277,7 +2288,8 @@ class ApplyRMSProp(PrimitiveWithInfer):
         >>> epsilon = 0.001
         >>> output = apply_rms(input_x, mean_square, moment, learning_rate, grad, decay, momentum, epsilon)
         >>> print(output)
-        (-2.9977674, 0.80999994, 1.9987665)
+        (Tensor(shape=[], dtype=Float32, value= 0.100112), Tensor(shape=[], dtype=Float32, value= 4),
+        Tensor(shape=[], dtype=Float32, value= 0.899888))
     """
 
     @prim_attr_register
@@ -2456,10 +2468,16 @@ class LayerNorm(Primitive):
         >>> gamma = Tensor(np.ones([3]), mindspore.float32)
         >>> beta = Tensor(np.ones([3]), mindspore.float32)
         >>> layer_norm = P.LayerNorm()
-        >>> output = layer_norm(input_x, gamma, beta)
+        >>> output, mean, variance = layer_norm(input_x, gamma, beta)
         >>> print(output)
-        ([[-0.22474492, 1., 2.2247488], [-0.22474492, 1., 2.2247488]],
-         [[2.], [2.]], [[0.6666667], [0.6666667]])
+        [[-0.2247448  1.         2.2247448]
+         [-0.2247448  1.         2.2247448]]
+        >>> print(mean)
+        [[2.]
+         [2.]]
+        >>> print(variance)
+        [[0.6666667]
+         [0.6666667]])
     """
 
     @prim_attr_register
@@ -2540,7 +2558,7 @@ class DropoutGenMask(Primitive):
         >>> keep_prob = Tensor(0.5, mindspore.float32)
         >>> output = dropout_gen_mask(shape, keep_prob)
         >>> print(output)
-        [249, 11, 134, 133, 143, 246, 89, 52, 169, 15, 94, 63, 146, 103, 7, 101]
+        [249  11 134 133 143 246  89  52 169  15  94  63 146 103   7 101]
     """
 
     @prim_attr_register
@@ -2577,11 +2595,11 @@ class DropoutDoMask(PrimitiveWithInfer):
         >>> dropout_do_mask = P.DropoutDoMask()
         >>> mask = dropout_gen_mask(shape, keep_prob)
         >>> output = dropout_do_mask(x, mask, keep_prob)
-        >>> assert output.shape == (2, 2, 3)
-        [[[2.0, 0.0, 0.0],
-          [0.0, 0.0, 0.0]],
-         [[0.0, 0.0, 0.0],
-          [2.0, 2.0, 2.0]]]
+        >>> print(output)
+        [[[2. 0. 0.]
+          [2. 0. 0.]]
+         [[0. 2. 2.]
+          [2. 0. 2.]]]
     """
 
     @prim_attr_register
@@ -2702,7 +2720,9 @@ class OneHot(PrimitiveWithInfer):
         >>> onehot = P.OneHot()
         >>> output = onehot(indices, depth, on_value, off_value)
         >>> print(output)
-        [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+        [[1. 0. 0.]
+         [0. 1. 0.]
+         [0. 0. 1.]]
     """
 
     @prim_attr_register
@@ -3182,10 +3202,10 @@ class ROIAlign(PrimitiveWithInfer):
         >>> input_tensor = Tensor(np.array([[[[1., 2.], [3., 4.]]]]), mindspore.float32)
         >>> rois = Tensor(np.array([[0, 0.2, 0.3, 0.2, 0.3]]), mindspore.float32)
         >>> roi_align = P.ROIAlign(2, 2, 0.5, 2)
-        >>> output_tensor = roi_align(input_tensor, rois)
-        >>> print(output_tensor)
-        [[[[1.77499998e+00, 2.02500010e+00],
-           [2.27500010e+00, 2.52500010e+00]]]]
+        >>> output = roi_align(input_tensor, rois)
+        >>> print(output)
+        [[[[1.775 2.025]
+           [2.275 2.525]]]]
     """
 
     @prim_attr_register
@@ -5890,9 +5910,9 @@ class InTopK(PrimitiveWithInfer):
         >>> x1 = Tensor(np.array([[1, 8, 5, 2, 7], [4, 9, 1, 3, 5]]), mindspore.float32)
         >>> x2 = Tensor(np.array([1, 3]), mindspore.int32)
         >>> in_top_k = P.InTopK(3)
-        >>> result = in_top_k(x1, x2)
-        >>> print(result)
-        [True  False]
+        >>> output = in_top_k(x1, x2)
+        >>> print(output)
+        [ True  False]
     """
 
     @prim_attr_register
