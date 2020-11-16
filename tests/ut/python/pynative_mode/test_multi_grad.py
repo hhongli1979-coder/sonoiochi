@@ -185,7 +185,7 @@ def test_net_inner_first_run_grad():
             super().__init__()
             self.net = net
             self.z2 = Parameter(Tensor(np.ones([32]), dtype=mstype.float32), name='z2')
-            self.z3 = Parameter(Tensor(np.ones([32]), dtype=mstype.float32), name='z2')
+            self.z3 = Parameter(Tensor(np.ones([32]), dtype=mstype.float32), name='z3')
 
         def construct(self, x, y):
             a = x + x*self.z3

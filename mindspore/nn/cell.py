@@ -283,6 +283,8 @@ class Cell(Cell_):
         return tuple(res)
 
     def __call__(self, *inputs, **kwargs):
+        self.check_names()
+
         if kwargs:
             bound_args = inspect.signature(self.construct).bind(*inputs, **kwargs)
             inputs = bound_args.args
@@ -726,7 +728,9 @@ class Cell(Cell_):
         for name, param in self.parameters_and_names(expand=recurse):
             if prefix != '':
                 param.is_init = False
-            param.name = prefix + name
+            cell_name = (".".join(name.split(".")[:len(name.split("."))-len(param.name.split("."))]) + ".") \
+                if len(name.split(".")) - len(param.name.split(".")) > 0 else ""
+            param.name = prefix + cell_name + param.name
 
     def trainable_params(self, recurse=True):
         """

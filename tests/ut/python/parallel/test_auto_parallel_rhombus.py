@@ -88,8 +88,8 @@ def test_rhombus2():
             self.tadd1 = P.TensorAdd()
             self.tadd2 = P.TensorAdd()
             self.tadd3 = P.TensorAdd()
-            self.weight1 = Parameter(Tensor(np.ones([128, 128]).astype(np.float32) * 0.01), "w", requires_grad=True)
-            self.weight2 = Parameter(Tensor(np.ones([128, 128]).astype(np.float32) * 0.01), "w", requires_grad=True)
+            self.weight1 = Parameter(Tensor(np.ones([128, 128]).astype(np.float32) * 0.01), "w1", requires_grad=True)
+            self.weight2 = Parameter(Tensor(np.ones([128, 128]).astype(np.float32) * 0.01), "w2", requires_grad=True)
 
         def construct(self, x, y, z):
             mm1_out = self.matmul1(x, self.weight1)
