@@ -422,8 +422,9 @@ class ReduceAll(_Reduce):
         >>> input_x = Tensor(np.array([[True, False], [True, True]]))
         >>> op = P.ReduceAll(keep_dims=True)
         >>> output = op(input_x, 1)
+        >>> print(output)
         [[False]
-         [True ]]
+         [ True]]
     """
 
     def __infer__(self, input_x, axis):
@@ -461,8 +462,8 @@ class ReduceAny(_Reduce):
         >>> op = P.ReduceAny(keep_dims=True)
         >>> output = op(input_x, 1)
         >>> print(output)
-        [[True],
-         [True]]
+        [[ True]
+         [ True]]
     """
 
     def __infer__(self, input_x, axis):
@@ -744,6 +745,7 @@ class BatchMatMul(MatMul):
         >>> input_y = Tensor(np.ones(shape=[2, 4, 3, 4]), mindspore.float32)
         >>> batmatmul = P.BatchMatMul()
         >>> output = batmatmul(input_x, input_y)
+        >>> print(output)
         [[[[3. 3. 3. 3.]]
           [[3. 3. 3. 3.]]
           [[3. 3. 3. 3.]]
@@ -757,6 +759,7 @@ class BatchMatMul(MatMul):
         >>> input_y = Tensor(np.ones(shape=[2, 4, 3, 4]), mindspore.float32)
         >>> batmatmul = P.BatchMatMul(transpose_a=True)
         >>> output = batmatmul(input_x, input_y)
+        >>> print(output)
         [[[[3. 3. 3. 3.]]
           [[3. 3. 3. 3.]]
           [[3. 3. 3. 3.]]
@@ -800,6 +803,7 @@ class CumSum(PrimitiveWithInfer):
         >>> input = Tensor(np.array([[3, 4, 6, 10],[1, 6, 7, 9],[4, 3, 8, 7],[1, 3, 7, 9]]).astype(np.float32))
         >>> cumsum = P.CumSum()
         >>> output = cumsum(input, 1)
+        >>> print(output)
         [[ 3.  7. 13. 23.]
          [ 1.  7. 14. 23.]
          [ 4.  7. 15. 22.]
@@ -983,8 +987,8 @@ class Neg(PrimitiveWithInfer):
     Examples:
         >>> neg = P.Neg()
         >>> input_x = Tensor(np.array([1, 2, -1, 2, 0, -3.5]), mindspore.float32)
-        >>> result = neg(input_x)
-        >>> print(result)
+        >>> output = neg(input_x)
+        >>> print(output)
         [-1.  -2.   1.  -2.   0.   3.5]
     """
 
@@ -2201,7 +2205,8 @@ class Cosh(PrimitiveWithInfer):
         >>> cosh = P.Cosh()
         >>> input_x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
         >>> output = cosh(input_x)
-        [1.0289385 1.364684 1.048436 1.4228927]
+        >>> print(output)
+        [1.0289385 1.364684 1.048436 1.0040528]
     """
 
     @prim_attr_register
@@ -2230,7 +2235,8 @@ class Asinh(PrimitiveWithInfer):
         >>> asinh = P.Asinh()
         >>> input_x = Tensor(np.array([-5.0, 1.5, 3.0, 100.0]), mindspore.float32)
         >>> output = asinh(input_x)
-        [-2.3212, 1.1976, 1.8184, 5.2983]
+        >>> print(output)
+        [-2.3124385  1.1947632  1.8184465  5.298342 ]
     """
 
     @prim_attr_register
@@ -2259,7 +2265,8 @@ class Sinh(PrimitiveWithInfer):
         >>> sinh = P.Sinh()
         >>> input_x = Tensor(np.array([0.62, 0.28, 0.43, 0.62]), mindspore.float32)
         >>> output = sinh(input_x)
-        [0.6604918 0.28367308 0.44337422 0.6604918]
+        >>> print(output)
+        [0.6604918  0.28367308 0.44337422 0.6604918 ]
     """
 
     @prim_attr_register
@@ -2352,8 +2359,9 @@ class ApproximateEqual(_LogicBinaryOp):
         >>> x1 = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> x2 = Tensor(np.array([2, 4, 6]), mindspore.float32)
         >>> approximate_equal = P.ApproximateEqual(2.)
-        >>> result = approximate_equal(x1, x2)
-        [True  True  False]
+        >>> output = approximate_equal(x1, x2)
+        >>> print(output)
+        [ True  True  False]
     """
 
     @prim_attr_register
@@ -2753,8 +2761,9 @@ class IsFinite(PrimitiveWithInfer):
     Examples:
         >>> is_finite = P.IsFinite()
         >>> input_x = Tensor(np.array([np.log(-1), 1, np.log(0)]), mindspore.float32)
-        >>> result = is_finite(input_x)
-        [False   True   False]
+        >>> output = is_finite(input_x)
+        >>> print(output)
+        [False  True False]
     """
 
     @prim_attr_register
@@ -2816,8 +2825,9 @@ class NPUAllocFloatStatus(PrimitiveWithInfer):
 
     Examples:
         >>> alloc_status = P.NPUAllocFloatStatus()
-        >>> init = alloc_status()
-        Tensor([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], shape=(8,), dtype=mindspore.float32)
+        >>> output = alloc_status()
+        >>> print(output)
+        [0. 0. 0. 0. 0. 0. 0. 0.]
     """
 
     @prim_attr_register
@@ -2851,8 +2861,9 @@ class NPUGetFloatStatus(PrimitiveWithInfer):
         >>> alloc_status = P.NPUAllocFloatStatus()
         >>> get_status = P.NPUGetFloatStatus()
         >>> init = alloc_status()
-        >>> flag = get_status(init)
-        Tensor([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], shape=(8,), dtype=mindspore.float32)
+        >>> output = get_status(init)
+        >>> print(output)
+        [0. 0. 0. 0. 0. 0. 0. 0.]
     """
 
     @prim_attr_register
@@ -2894,9 +2905,9 @@ class NPUClearFloatStatus(PrimitiveWithInfer):
         >>> clear_status = P.NPUClearFloatStatus()
         >>> init = alloc_status()
         >>> flag = get_status(init)
-        >>> clear = clear_status(init)
-        >>> print(clear)
-        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        >>> output = clear_status(init)
+        >>> print(output)
+        [0. 0. 0. 0. 0. 0. 0. 0.]
     """
 
     @prim_attr_register
@@ -2987,7 +2998,8 @@ class Sin(PrimitiveWithInfer):
         >>> sin = P.Sin()
         >>> input_x = Tensor(np.array([0.62, 0.28, 0.43, 0.62]), mindspore.float32)
         >>> output = sin(input_x)
-        [0.5810352 0.27635565 0.41687083 0.5810352]
+        >>> print(output)
+        [0.5810352  0.27635565 0.41687083 0.5810352 ]
     """
 
     @prim_attr_register
@@ -3016,7 +3028,8 @@ class Asin(PrimitiveWithInfer):
         >>> asin = P.Asin()
         >>> input_x = Tensor(np.array([0.74, 0.04, 0.30, 0.56]), mindspore.float32)
         >>> output = asin(input_x)
-        [0.8331, 0.0400, 0.3047, 0.5944]
+        >>> print(output)
+        [0.8330927  0.04001068  0.30469266  0.59438497]
     """
 
     @prim_attr_register
@@ -3148,7 +3161,7 @@ class Sign(PrimitiveWithInfer):
          >>> sign = P.Sign()
          >>> output = sign(input_x)
          >>> print(output)
-         [[1.0, 0.0, -1.0]]
+         [[ 1.  0. -1.]]
     """
 
     @prim_attr_register
@@ -3445,7 +3458,7 @@ class BesselI0e(PrimitiveWithInfer):
         >>> input_x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
         >>> output = bessel_i0e(input_x)
         >>> print(output)
-        [0.7979961, 0.5144438, 0.75117415, 0.9157829]
+        [0.7979961  0.5144438  0.75117415  0.9157829 ]
     """
 
     @prim_attr_register
@@ -3476,7 +3489,7 @@ class BesselI1e(PrimitiveWithInfer):
         >>> input_x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
         >>> output = bessel_i1e(input_x)
         >>> print(output)
-        [0.09507662, 0.19699717, 0.11505538, 0.04116856]
+        [0.09507662 0.19699717 0.11505538 0.04116856]
     """
 
     @prim_attr_register
@@ -3507,7 +3520,7 @@ class Inv(PrimitiveWithInfer):
         >>> input_x = Tensor(np.array([0.25, 0.4, 0.31, 0.52]), mindspore.float32)
         >>> output = inv(input_x)
         >>> print(output)
-        [4., 2.5, 3.2258065, 1.923077]
+        [4.        2.5       3.2258065 1.923077 ]
     """
 
     @prim_attr_register
@@ -3538,7 +3551,7 @@ class Invert(PrimitiveWithInfer):
         >>> input_x = Tensor(np.array([25, 4, 13, 9]), mindspore.int16)
         >>> output = invert(input_x)
         >>> print(output)
-        [-26, -5, -14, -10]
+        [-26 -5 -14 -10]
     """
 
     @prim_attr_register
@@ -3565,9 +3578,9 @@ class Eps(PrimitiveWithInfer):
 
     Examples:
         >>> input_x = Tensor([4, 1, 2, 3], mindspore.float32)
-        >>> out = P.Eps()(input_x)
-        >>> print(out)
-        [1.52587891e-05, 1.52587891e-05, 1.52587891e-05, 1.52587891e-05]
+        >>> output = P.Eps()(input_x)
+        >>> print(output)
+        [1.5258789e-05 1.5258789e-05 1.5258789e-05 1.5258789e-05]
     """
 
     @prim_attr_register
