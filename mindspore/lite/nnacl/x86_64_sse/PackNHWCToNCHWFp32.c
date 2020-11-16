@@ -252,7 +252,6 @@ void PostFuncBiasReluC4(float *dst, const float *src, const float *bias, size_t 
         v1_ma = _mm_add_ps(v1_ma, bias_ma);
       }
 
-
       if (relu_type == ActType_Relu || relu_type == ActType_Relu6) {
         __m128 zero_ma = _mm_setzero_ps();
         v0_ma = _mm_max_ps(zero_ma, v0_ma);
