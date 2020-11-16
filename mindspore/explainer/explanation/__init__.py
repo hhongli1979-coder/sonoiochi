@@ -14,13 +14,15 @@
 # ============================================================================
 """Predefined Attribution explainers."""
 
-from ._attribution._backprop.gradcam import GradCAM
-from ._attribution._backprop.gradient import Gradient
-from ._attribution._backprop.modified_relu import Deconvolution, GuidedBackprop
+from ._attribution.backprop.gradcam import GradCAM
+from ._attribution.backprop.gradient import Gradient
+from ._attribution.backprop.modified_relu import Deconvolution, GuidedBackprop
+from ._attribution.perturbation.occlusion import Occlusion
 
 __all__ = [
     'Gradient',
     'Deconvolution',
     'GuidedBackprop',
     'GradCAM',
+    'Occlusion'
 ]

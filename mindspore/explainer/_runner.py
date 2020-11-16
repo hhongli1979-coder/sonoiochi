@@ -28,7 +28,7 @@ from mindspore.train.summary._summary_adapter import _convert_image_format, _mak
 from mindspore.train.summary.summary_record import SummaryRecord
 from .benchmark import Localization
 from .benchmark._attribution.metric import AttributionMetric, LabelSensitiveMetric, LabelAgnosticMetric
-from .explanation._attribution._attribution import Attribution
+from .explanation._attribution.attribution import Attribution
 
 _EXPAND_DIMS = ExpandDims()
 _CMAP_0 = np.reshape(np.array([55, 25, 86, 255]), [1, 1, 4]) / 255

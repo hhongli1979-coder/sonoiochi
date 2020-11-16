@@ -23,7 +23,7 @@ from mindspore import log as logger
 from mindspore.train._utils import check_value_type
 from ..._operators import Tensor
 from ..._utils import format_tensor_to_ndarray
-from ...explanation._attribution._attribution import Attribution
+from ...explanation._attribution.attribution import Attribution
 
 _Explainer = Attribution
 
