@@ -139,7 +139,7 @@ void PostFuncBiasReluC4(float *dst, const float *src, const float *bias, size_t 
   int hw2 = plane_size / C2NUM;
   int c4 = oc4div / C4NUM;
   int output_channel = oc4div + oc4mod;
-  plane_stride = plane_size + plane_stride / (C4NUM + sizeof(float));
+  plane_stride = plane_size + plane_stride / (C4NUM * sizeof(float));
 
   int c1 = 0;
   for (; c1 < c4; c1 += C4NUM) {
