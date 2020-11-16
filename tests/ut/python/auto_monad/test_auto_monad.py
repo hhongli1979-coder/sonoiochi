@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import pytest
 import time
 import numpy as np
 import mindspore as ms
@@ -20,6 +21,7 @@ from mindspore.nn import Cell
 from mindspore import context, Tensor
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
+from mindspore.ops.primitive import constexpr
 import mindspore.nn.probability.distribution as msd
 from mindspore import dtype
 from capture import Capture, capture, check_output
@@ -36,7 +38,7 @@ class Print(Cell):
         return x
 
 
-def test_print():    
+def test_print():
     cap = Capture()
     with capture(cap):
         input_x = Tensor(3, dtype=ms.int32)
@@ -44,7 +46,7 @@ def test_print():
         net = Print()
         out = net(input_x, input_y)
         time.sleep(0.1)
-        
+
     patterns = {'input_x:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
                 'input_y:\nTensor(shape=[1], dtype=Int32, value=4)'}
     check_output(cap.output, patterns)
@@ -635,3 +637,33 @@ def test_sample_graph():
     print("third sample is:", sample3)
     assert ((sample1 != sample2).all() and (sample1 != sample3).all() and (sample2 != sample3).all()), \
         "The results should be different!"
+
+@constexpr
+def _check_shape(shape):
+    if len(shape) != 1:
+        raise ValueError(f"Invalid shape {shape}")
+
+class ConstexprCheck(Cell):
+    def __init__(self):
+        super(ConstexprCheck, self).__init__()
+        self.shape = op.Shape()
+
+    def construct(self, x, y):
+        s = self.shape(x)
+        _check_shape(s)
+        x = x + y
+        return x
+
+def test_constexpr_check():
+    x = Tensor([2], dtype=ms.int32)
+    y = Tensor([3], dtype=ms.int32)
+    expect = Tensor(5, dtype=ms.int32)
+    net = ConstexprCheck()
+    # Input with valid shape.
+    out = net(x, y)
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
+    # Input with wrong shape, exception is expected.
+    with pytest.raises(ValueError):
+        wrong_x = Tensor(np.ones((2, 2)), dtype=ms.int32)
+        out = net(wrong_x, y)
+        print(out)
