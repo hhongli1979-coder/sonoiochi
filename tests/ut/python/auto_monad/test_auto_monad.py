@@ -22,7 +22,6 @@ from mindspore import context, Tensor
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.ops.primitive import constexpr
-import mindspore.nn.probability.distribution as msd
 from mindspore import dtype
 from capture import Capture, capture, check_output
 
@@ -604,39 +603,6 @@ def test_assign_for():
     out = net(input_x, input_y)
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
-
-# https://gitee.com/mindspore/mindspore/issues/I24GPL?from=project-issue
-class Sampling(Cell):
-    """
-    Test class: sample of Normal distribution.
-    """
-    def __init__(self, shape, seed=0):
-        super(Sampling, self).__init__()
-        self.n1 = msd.Normal(0, 1, seed=seed, dtype=dtype.float32)
-        self.shape = shape
-
-    def construct(self, mean=None, sd=None):
-        s1 =  self.n1.sample(self.shape, mean, sd)
-        s2 =  self.n1.sample(self.shape, mean, sd)
-        s3 =  self.n1.sample(self.shape, mean, sd)
-        return s1, s2, s3
-
-
-def test_sample_graph():
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    shape = (2, 3)
-    seed = 0
-    samp = Sampling(shape, seed=seed)
-    sample1,sample2,sample3 = samp()
-    '''
-    Multiple calls of the same function will be optimized as one call during complication.
-    However, the function has random values calculated, and the results should be different.
-    '''
-    print("first sample is :", sample1)
-    print("second sample is:", sample2)
-    print("third sample is:", sample3)
-    assert ((sample1 != sample2).all() and (sample1 != sample3).all() and (sample2 != sample3).all()), \
-        "The results should be different!"
 
 @constexpr
 def _check_shape(shape):
