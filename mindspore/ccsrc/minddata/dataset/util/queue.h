@@ -58,6 +58,7 @@ class Queue {
   virtual ~Queue() { ResetQue(); }
 
   size_t size() const {
+    std::unique_lock<std::mutex> _lock(mux_);
     size_t v = tail_ - head_;
     return (v >= 0) ? v : 0;
   }
@@ -165,7 +166,7 @@ class Queue {
   size_t head_;
   size_t tail_;
   std::string my_name_;
-  std::mutex mux_;
+  mutable std::mutex mux_;
   CondVar empty_cv_;
   CondVar full_cv_;
 };
