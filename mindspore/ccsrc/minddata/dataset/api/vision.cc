@@ -801,7 +801,9 @@ RandomAffineOperation::RandomAffineOperation(const std::vector<float_t> &degrees
       scale_range_(scale_range),
       shear_ranges_(shear_ranges),
       interpolation_(interpolation),
-      fill_value_(fill_value) {}
+      fill_value_(fill_value) {
+  is_deterministic_ = false;
+}
 
 Status RandomAffineOperation::ValidateParams() {
   // Degrees
@@ -934,7 +936,9 @@ std::shared_ptr<TensorOp> RandomAffineOperation::Build() {
 }
 
 // RandomColorOperation.
-RandomColorOperation::RandomColorOperation(float t_lb, float t_ub) : t_lb_(t_lb), t_ub_(t_ub) {}
+RandomColorOperation::RandomColorOperation(float t_lb, float t_ub) : t_lb_(t_lb), t_ub_(t_ub) {
+  is_deterministic_ = false;
+}
 
 Status RandomColorOperation::ValidateParams() {
   // Do some input validation.
@@ -958,7 +962,9 @@ Status RandomColorOperation::ValidateParams() {
 // RandomColorAdjustOperation.
 RandomColorAdjustOperation::RandomColorAdjustOperation(std::vector<float> brightness, std::vector<float> contrast,
                                                        std::vector<float> saturation, std::vector<float> hue)
-    : brightness_(brightness), contrast_(contrast), saturation_(saturation), hue_(hue) {}
+    : brightness_(brightness), contrast_(contrast), saturation_(saturation), hue_(hue) {
+  is_deterministic_ = false;
+}
 
 Status RandomColorAdjustOperation::ValidateParams() {
   // brightness
@@ -1083,7 +1089,9 @@ RandomCropOperation::RandomCropOperation(std::vector<int32_t> size, std::vector<
       padding_(padding),
       pad_if_needed_(pad_if_needed),
       fill_value_(fill_value),
-      padding_mode_(padding_mode) {}
+      padding_mode_(padding_mode) {
+  is_deterministic_ = false;
+}
 
 Status RandomCropOperation::ValidateParams() {
   // size
@@ -1150,7 +1158,9 @@ std::shared_ptr<TensorOp> RandomCropOperation::Build() {
 RandomCropDecodeResizeOperation::RandomCropDecodeResizeOperation(std::vector<int32_t> size, std::vector<float> scale,
                                                                  std::vector<float> ratio,
                                                                  InterpolationMode interpolation, int32_t max_attempts)
-    : size_(size), scale_(scale), ratio_(ratio), interpolation_(interpolation), max_attempts_(max_attempts) {}
+    : size_(size), scale_(scale), ratio_(ratio), interpolation_(interpolation), max_attempts_(max_attempts) {
+  is_deterministic_ = false;
+}
 
 Status RandomCropDecodeResizeOperation::ValidateParams() {
   // size
@@ -1247,7 +1257,9 @@ RandomCropWithBBoxOperation::RandomCropWithBBoxOperation(std::vector<int32_t> si
       padding_(padding),
       pad_if_needed_(pad_if_needed),
       fill_value_(fill_value),
-      padding_mode_(padding_mode) {}
+      padding_mode_(padding_mode) {
+  is_deterministic_ = false;
+}
 
 Status RandomCropWithBBoxOperation::ValidateParams() {
   // size
@@ -1312,7 +1324,9 @@ std::shared_ptr<TensorOp> RandomCropWithBBoxOperation::Build() {
 }
 
 // RandomHorizontalFlipOperation
-RandomHorizontalFlipOperation::RandomHorizontalFlipOperation(float probability) : probability_(probability) {}
+RandomHorizontalFlipOperation::RandomHorizontalFlipOperation(float probability) : probability_(probability) {
+  is_deterministic_ = false;
+}
 
 Status RandomHorizontalFlipOperation::ValidateParams() {
   RETURN_IF_NOT_OK(ValidateVectorProbability("RandomHorizontalFlip", probability_));
@@ -1327,7 +1341,9 @@ std::shared_ptr<TensorOp> RandomHorizontalFlipOperation::Build() {
 
 // RandomHorizontalFlipWithBBoxOperation
 RandomHorizontalFlipWithBBoxOperation::RandomHorizontalFlipWithBBoxOperation(float probability)
-    : probability_(probability) {}
+    : probability_(probability) {
+  is_deterministic_ = false;
+}
 
 Status RandomHorizontalFlipWithBBoxOperation::ValidateParams() {
   RETURN_IF_NOT_OK(ValidateVectorProbability("RandomHorizontalFlipWithBBox", probability_));
@@ -1342,7 +1358,9 @@ std::shared_ptr<TensorOp> RandomHorizontalFlipWithBBoxOperation::Build() {
 }
 
 // RandomPosterizeOperation
-RandomPosterizeOperation::RandomPosterizeOperation(const std::vector<uint8_t> &bit_range) : bit_range_(bit_range) {}
+RandomPosterizeOperation::RandomPosterizeOperation(const std::vector<uint8_t> &bit_range) : bit_range_(bit_range) {
+  is_deterministic_ = false;
+}
 
 Status RandomPosterizeOperation::ValidateParams() {
   if (bit_range_.size() != 2) {
@@ -1376,7 +1394,7 @@ std::shared_ptr<TensorOp> RandomPosterizeOperation::Build() {
 }
 
 // RandomResizeOperation
-RandomResizeOperation::RandomResizeOperation(std::vector<int32_t> size) : size_(size) {}
+RandomResizeOperation::RandomResizeOperation(std::vector<int32_t> size) : size_(size) { is_deterministic_ = false; }
 
 Status RandomResizeOperation::ValidateParams() {
   // size
@@ -1410,7 +1428,9 @@ std::shared_ptr<TensorOp> RandomResizeOperation::Build() {
 }
 
 // RandomResizeWithBBoxOperation
-RandomResizeWithBBoxOperation::RandomResizeWithBBoxOperation(std::vector<int32_t> size) : size_(size) {}
+RandomResizeWithBBoxOperation::RandomResizeWithBBoxOperation(std::vector<int32_t> size) : size_(size) {
+  is_deterministic_ = false;
+}
 
 Status RandomResizeWithBBoxOperation::ValidateParams() {
   // size
@@ -1447,7 +1467,9 @@ std::shared_ptr<TensorOp> RandomResizeWithBBoxOperation::Build() {
 RandomResizedCropOperation::RandomResizedCropOperation(std::vector<int32_t> size, std::vector<float> scale,
                                                        std::vector<float> ratio, InterpolationMode interpolation,
                                                        int32_t max_attempts)
-    : size_(size), scale_(scale), ratio_(ratio), interpolation_(interpolation), max_attempts_(max_attempts) {}
+    : size_(size), scale_(scale), ratio_(ratio), interpolation_(interpolation), max_attempts_(max_attempts) {
+  is_deterministic_ = false;
+}
 
 Status RandomResizedCropOperation::ValidateParams() {
   // size
@@ -1528,7 +1550,9 @@ RandomRotationOperation::RandomRotationOperation(std::vector<float> degrees, Int
       interpolation_mode_(interpolation_mode),
       expand_(expand),
       center_(center),
-      fill_value_(fill_value) {}
+      fill_value_(fill_value) {
+  is_deterministic_ = false;
+}
 
 Status RandomRotationOperation::ValidateParams() {
   // degrees
@@ -1591,7 +1615,9 @@ std::shared_ptr<TensorOp> RandomRotationOperation::Build() {
 // RandomSelectSubpolicyOperation.
 RandomSelectSubpolicyOperation::RandomSelectSubpolicyOperation(
   std::vector<std::vector<std::pair<std::shared_ptr<TensorOperation>, double>>> policy)
-    : policy_(policy) {}
+    : policy_(policy) {
+  is_deterministic_ = false;
+}
 
 Status RandomSelectSubpolicyOperation::ValidateParams() {
   if (policy_.empty()) {
@@ -1638,7 +1664,9 @@ std::shared_ptr<TensorOp> RandomSelectSubpolicyOperation::Build() {
 }
 
 // Function to create RandomSharpness.
-RandomSharpnessOperation::RandomSharpnessOperation(std::vector<float> degrees) : degrees_(degrees) {}
+RandomSharpnessOperation::RandomSharpnessOperation(std::vector<float> degrees) : degrees_(degrees) {
+  is_deterministic_ = false;
+}
 
 Status RandomSharpnessOperation::ValidateParams() {
   if (degrees_.size() != 2 || degrees_[0] < 0 || degrees_[1] < 0) {
@@ -1662,7 +1690,9 @@ std::shared_ptr<TensorOp> RandomSharpnessOperation::Build() {
 }
 
 // RandomSolarizeOperation.
-RandomSolarizeOperation::RandomSolarizeOperation(std::vector<uint8_t> threshold) : threshold_(threshold) {}
+RandomSolarizeOperation::RandomSolarizeOperation(std::vector<uint8_t> threshold) : threshold_(threshold) {
+  is_deterministic_ = false;
+}
 
 Status RandomSolarizeOperation::ValidateParams() {
   if (threshold_.size() != 2) {
@@ -1693,7 +1723,9 @@ std::shared_ptr<TensorOp> RandomSolarizeOperation::Build() {
 }
 
 // RandomVerticalFlipOperation
-RandomVerticalFlipOperation::RandomVerticalFlipOperation(float probability) : probability_(probability) {}
+RandomVerticalFlipOperation::RandomVerticalFlipOperation(float probability) : probability_(probability) {
+  is_deterministic_ = false;
+}
 
 Status RandomVerticalFlipOperation::ValidateParams() {
   RETURN_IF_NOT_OK(ValidateVectorProbability("RandomVerticalFlip", probability_));
@@ -1708,7 +1740,9 @@ std::shared_ptr<TensorOp> RandomVerticalFlipOperation::Build() {
 
 // RandomVerticalFlipWithBBoxOperation
 RandomVerticalFlipWithBBoxOperation::RandomVerticalFlipWithBBoxOperation(float probability)
-    : probability_(probability) {}
+    : probability_(probability) {
+  is_deterministic_ = false;
+}
 
 Status RandomVerticalFlipWithBBoxOperation::ValidateParams() {
   RETURN_IF_NOT_OK(ValidateVectorProbability("RandomVerticalFlipWithBBox", probability_));

@@ -176,7 +176,7 @@ class ExecutionTree {
   //    For example, repeatOp inlining
   //
   // @return Status - The error code return
-  Status Prepare(int num_epochs = -1);
+  Status Prepare(int num_epochs = -1, bool partial = false);
 
   // Compulsory transformation/action pre optimization.
   // @return Status - The error code return
@@ -270,6 +270,8 @@ class ExecutionTree {
   int32_t num_epochs_;                                   // Total number of epochs to run for this tree
   std::unique_ptr<ProfilingManager> profiling_manager_;  // Profiling manager
   bool optimize_;                                        // Flag to enable optional optimizations
+  bool partially_prepare_;                               // Temporary: during migration to IR true
+                                                         //            perform remaining passes.
 };
 }  // namespace dataset
 }  // namespace mindspore
