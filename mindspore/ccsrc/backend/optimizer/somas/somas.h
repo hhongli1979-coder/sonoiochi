@@ -124,6 +124,8 @@ class Somas {
   std::string GetSplitName(const string &scope_name) const;
   size_t CalcLowerBound() const;
   void GenStatisticInfo();
+  void RefNodeConflictComputing();
+  void RefOverlapConflictComputing() const;
 };
 
 using SomasPtr = std::shared_ptr<Somas>;

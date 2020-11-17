@@ -273,7 +273,6 @@ void Somas::GetNextOutputProcess(const session::KernelGraph *graph) {
     if (iter != nodes_map_.end()) {
       auto getnext_output_tensors = iter->second->output_tensors_;
       for (auto &tensor : getnext_output_tensors) {
-        if (tensor->contiguous_) continue;
         tensor->offset_ = total_size;
         total_size += tensor->GetAlignedSize();
         tensor->lifelong_value_ = kLifeLongGraphAll;
@@ -475,38 +474,32 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
     }
     std::vector<size_t> inputs;
     auto input_before_gap = CreateGapTensor(gap_tensor_id);
-    input_before_gap->contiguous_ = true;
     gap_tensor_id++;
     inputs.push_back(input_before_gap->GetId());
 
     for (const auto &input_tensor : node->input_tensors_) {
       comm_input_total_size_ += input_tensor->aligned_size_;
-      input_tensor->contiguous_ = true;
       inputs.push_back(input_tensor->GetId());
     }
 
     auto input_after_gap = CreateGapTensor(gap_tensor_id);
     gap_tensor_id++;
-    input_after_gap->contiguous_ = true;
     inputs.push_back(input_after_gap->GetId());
     contiguous_tensors_list_.push_back(inputs);
 
     std::vector<size_t> outputs;
     auto output_before_gap = CreateGapTensor(gap_tensor_id);
     gap_tensor_id++;
-    output_before_gap->contiguous_ = true;
     outputs.push_back(output_before_gap->GetId());
 
     for (const auto &output_tensor : node->output_tensors_) {
       output_tensor->lifelong_value_ = kLifeLongGraphStart;
       comm_output_total_size_ += output_tensor->aligned_size_;
-      output_tensor->contiguous_ = true;
       outputs.push_back(output_tensor->GetId());
     }
 
     auto output_after_gap = CreateGapTensor(gap_tensor_id);
     gap_tensor_id++;
-    output_after_gap->contiguous_ = true;
     outputs.push_back(output_after_gap->GetId());
     contiguous_tensors_list_.push_back(outputs);
   }
@@ -650,7 +643,6 @@ void Somas::ComputeConflictPairs() {
         if (ancestor_tensor->GetAlignedSize() == 0) continue;
         if (ancestor_tensor->IsLifelong()) continue;
         if (ancestor_tensor->IsSemiLifelongEnd()) continue;
-        if (ancestor_tensor->IsRefOverlap()) continue;
 
         if (!ancestor_tensor->IsBetweenStreams() || Subset(ancestor_tensor->destinationStreams_, ancestors)) {
           for (auto tensor : stream->tensors_) {
@@ -658,7 +650,6 @@ void Somas::ComputeConflictPairs() {
             if (tensor->GetAlignedSize() == 0) continue;
             if (tensor->IsLifelong()) continue;
             if (tensor->IsSemiLifelongStart()) continue;
-            if (tensor->IsRefOverlap()) continue;
 
             (*cannot_reuse_)(ancestor_tensor->GetId(), tensor->GetId()) = 0;
             (*cannot_reuse_)(tensor->GetId(), ancestor_tensor->GetId()) = 0;
@@ -672,7 +663,6 @@ void Somas::ComputeConflictPairs() {
               if (tensor->GetAlignedSize() == 0) continue;
               if (tensor->IsLifelong()) continue;
               if (tensor->IsSemiLifelongStart()) continue;
-              if (tensor->IsRefOverlap()) continue;
 
               (*cannot_reuse_)(ancestor_tensor->GetId(), tensor->GetId()) = 0;
               (*cannot_reuse_)(tensor->GetId(), ancestor_tensor->GetId()) = 0;
@@ -694,7 +684,6 @@ void Somas::ComputeConflictPairs() {
         if (ancestor_tensor->GetAlignedSize() == 0) continue;
         if (ancestor_tensor->IsLifelong()) continue;
         if (ancestor_tensor->IsSemiLifelongEnd()) continue;
-        if (ancestor_tensor->IsRefOverlap()) continue;
 
         if (!ancestor_tensor->IsBetweenStreams()) {
           for (auto tensor : stream->tensors_) {
@@ -702,7 +691,6 @@ void Somas::ComputeConflictPairs() {
             if (tensor->GetAlignedSize() == 0) continue;
             if (tensor->IsLifelong()) continue;
             if (tensor->IsSemiLifelongStart()) continue;
-            if (tensor->IsRefOverlap()) continue;
 
             size_t max_ancestor_order = tensor->GetSourceNode()->anc_stream_max_order_[ancestor_stream->GetId()];
 
@@ -724,7 +712,6 @@ void Somas::ComputeConflictPairs() {
             if (tensor->GetAlignedSize() == 0) continue;
             if (tensor->IsLifelong()) continue;
             if (tensor->IsSemiLifelongStart()) continue;
-            if (tensor->IsRefOverlap()) continue;
 
             if (ValidSubset(dest_streams, ancestors_and_self, ancestor_tensor, tensor)) {
               (*cannot_reuse_)(ancestor_tensor->GetId(), tensor->GetId()) = 0;
@@ -743,7 +730,6 @@ void Somas::ComputeConflictPairs() {
     for (auto tensor1 : stream->tensors_) {
       if (tensor1->GetAlignedSize() == 0) continue;
       if (tensor1->IsLifelong()) continue;
-      if (tensor1->IsRefOverlap()) continue;
 
       for (auto tensor2 : stream->tensors_) {
         if (tensor2->GetId() >= tensor1->GetId())
@@ -751,7 +737,6 @@ void Somas::ComputeConflictPairs() {
 
         if (tensor2->GetAlignedSize() == 0) continue;
         if (tensor2->IsLifelong()) continue;
-        if (tensor2->IsRefOverlap()) continue;
 
         // Between streams extra safety
         if (tensor1->IsBetweenStreams() && tensor2->IsBetweenStreams()) continue;
@@ -780,158 +765,8 @@ void Somas::ComputeConflictPairs() {
     }
   }
 
-  MS_LOG(INFO) << "End Conflict Computing";
-  MS_LOG(INFO) << "Found " << count_reuse << " tensor pairs of allowed reusability";
-}
-
-bool Somas::Assign(const session::KernelGraph *graph) {
-  if (tensors_list_.empty()) {
-    MS_LOG(INFO) << "No Tensor for Assigner";
-    return true;
-  }
-
-  // Ref Node Preprocessing
-  MS_LOG(INFO) << "Start Solving Preprocessing for Ref Node";
-  std::map<size_t, size_t> contiguous_ref_map;
-  for (auto ref_node_list : ref_node_constraints_) {
-    // Count contiguous tensors in ref list
-    size_t contiguous_in_ref_list = std::count_if(ref_node_list.begin(), ref_node_list.end(),
-                                                  [this](size_t tid) { return tensors_map_[tid]->contiguous_; });
-    // Keep all constraints for first tensor in list
-    size_t tid_0 = ref_node_list[0];
-    for (SomasTensorPtr tensor : tensors_list_) {
-      if ((*cannot_reuse_)(tid_0, tensor->GetId()) == 1) {
-        continue;
-      }
-      for (size_t tid : ref_node_list) {
-        if ((*cannot_reuse_)(tid, tensor->GetId()) == 1) {
-          (*cannot_reuse_)(tid_0, tensor->GetId()) = 1;
-          (*cannot_reuse_)(tensor->GetId(), tid_0) = 1;
-          break;
-        }
-      }
-    }
-    // Set rest to size 0, so that solver ignores them (if not contiguous)
-    for (size_t i = 1; i < ref_node_list.size(); ++i) {
-      if (!tensors_map_[ref_node_list[i]]->contiguous_) {
-        tensors_map_[ref_node_list[i]]->aligned_size_ = 0;
-      }
-    }
-    // Keep info about contiguous and check for errors
-    if (ref_node_list.size() > 2 && contiguous_in_ref_list > 0) {
-      MS_LOG(WARNING) << "Ref node of size greater than two with at least one contiguous tensor in";
-    }
-    if (ref_node_list.size() == 2 && contiguous_in_ref_list == 1) {
-      MS_LOG(WARNING) << "Ref node of size two with only one contiguous tensor" << ref_node_list[0] << ":"
-                      << tensors_map_[ref_node_list[0]]->contiguous_ << ", " << ref_node_list[1] << ":"
-                      << tensors_map_[ref_node_list[1]]->contiguous_;
-    }
-    if (ref_node_list.size() == 2 && contiguous_in_ref_list == 2) {
-      contiguous_ref_map[ref_node_list[0]] = ref_node_list[1];
-    }
-  }
-  // Handle contiguous ref node (remove ref from contiguous_tensors_list_)
-  std::map<size_t, size_t> contiguous_ref_list_map;
-  std::map<size_t, std::map<size_t, std::set<size_t>>> contiguous_ref_list_error_check_map;
-  for (auto ref_pair : contiguous_ref_map) {
-    size_t ref_first = ref_pair.first;
-    size_t ref_second = ref_pair.second;
-    bool found_first = false;
-    bool found_second = false;
-    size_t index_first = 0;
-    size_t index_second = 0;
-    size_t index_in_list_first = 0;
-    size_t index_in_list_second = 0;
-    for (size_t index = 0; index < contiguous_tensors_list_.size() && (!found_first || !found_second); index++) {
-      if (!found_first) {
-        auto iterator_first =
-          std::find(contiguous_tensors_list_[index].begin(), contiguous_tensors_list_[index].end(), ref_first);
-        if (iterator_first != contiguous_tensors_list_[index].end()) {
-          index_first = index;
-          index_in_list_first = iterator_first - contiguous_tensors_list_[index].begin();
-          found_first = true;
-        }
-      }
-      if (!found_second) {
-        auto iterator_second =
-          std::find(contiguous_tensors_list_[index].begin(), contiguous_tensors_list_[index].end(), ref_second);
-        if (iterator_second != contiguous_tensors_list_[index].end()) {
-          index_second = index;
-          index_in_list_second = iterator_second - contiguous_tensors_list_[index].begin();
-          found_second = true;
-        }
-      }
-    }
-    if (!found_first) {
-      MS_LOG(WARNING) << "Contiguous ref tensor " << ref_first << " not found in any contiguous list";
-    }
-    if (!found_second) {
-      MS_LOG(WARNING) << "Contiguous ref tensor " << ref_second << " not found in any contiguous list";
-    }
-    if (contiguous_ref_list_map.find(index_first) == contiguous_ref_list_map.end() ||
-        contiguous_ref_list_map[index_first] == index_second) {
-      contiguous_ref_list_map[index_first] = index_second;
-      // Checking for error cases
-      if (index_in_list_first != index_in_list_second) {
-        MS_LOG(WARNING) << "Inconsistency in contiguous ref: tensor " << ref_first << " in position "
-                        << index_in_list_first << " of contiguous list " << index_first << " and tensor " << ref_second
-                        << " in position " << index_in_list_second << " of contiguous list " << index_second;
-      }
-      contiguous_ref_list_error_check_map[index_first][index_second].insert(index_in_list_first);
-    } else {  // contiguous_ref_list_map.find(index_first) != contiguous_ref_list_map.end() &&
-      // contiguous_ref_list_map[index_first] != index_second
-      MS_LOG(WARNING) << "Contiguous list " << index_first << " associated (ref node) with two other contiguous lists: "
-                      << contiguous_ref_list_map[index_first] << " and " << index_second;
-    }
-  }
-
-  for (auto check_list_pair : contiguous_ref_list_error_check_map) {
-    auto first_list = check_list_pair.first;
-    auto index_set_map = check_list_pair.second;
-    for (auto index_set : index_set_map) {
-      auto second_list = index_set.first;
-      if (contiguous_tensors_list_[first_list].size() != contiguous_tensors_list_[second_list].size()) {
-        MS_LOG(WARNING) << "Contiguous lists " << first_list << " and " << second_list
-                        << " considered in ref do not have the same size";
-      }
-      for (size_t x = 0; x < contiguous_tensors_list_[second_list].size(); x++) {
-        if (contiguous_ref_list_error_check_map[first_list][second_list].count(x) == 0) {
-          MS_LOG(WARNING) << "Contiguous lists " << first_list << " and " << second_list
-                          << " considered in ref: ref pair at in-lists index " << x << " has not been considered";
-        }
-      }
-    }
-  }
-
-  std::set<vector<size_t>> contiguous_tensors_list_to_remove;
-  for (auto ref_list_pair : contiguous_ref_list_map) {
-    contiguous_tensors_list_to_remove.insert(contiguous_tensors_list_[ref_list_pair.second]);
-  }
-  vector<vector<size_t>> contiguous_tensors_list_removed_ref = contiguous_tensors_list_;
-  for (auto contiguous_list : contiguous_tensors_list_to_remove) {
-    auto iterator = std::find(contiguous_tensors_list_removed_ref.begin(), contiguous_tensors_list_removed_ref.end(),
-                              contiguous_list);
-    if (iterator != contiguous_tensors_list_removed_ref.end()) {
-      contiguous_tensors_list_removed_ref.erase(iterator);
-    } else {
-      MS_LOG(WARNING) << "Could not find contiguous list to remove for ref";
-    }
-  }
-  MS_LOG(INFO) << "End Solving Preprocessing for Ref Node";
-
-  // Ref Overlap Preprocessing
-  MS_LOG(INFO) << "Start Solving Preprocessing for Ref Overlap";
-  // In ConflictComputing(), by use of ref_overlap_ flag, each tensor in a ref_overlap_list has all entries 1 in
-  // cannot_reuse_ array Here, we allow reuse only among tensors in same list
-  for (auto ref_overlap_list : ref_overlap_constraints_) {
-    for (size_t tid_1 : ref_overlap_list) {
-      for (size_t tid_2 : ref_overlap_list) {
-        (*cannot_reuse_)(tid_1, tid_2) = 0;
-        (*cannot_reuse_)(tid_2, tid_1) = 0;
-      }
-    }
-  }
-  MS_LOG(INFO) << "End Solving Preprocessing for Ref Overlap";
+  RefNodeConflictComputing();
+  RefOverlapConflictComputing();
 
   // Compute number of constraints for each tensor
   for (auto tensor1 : tensors_list_) {
@@ -944,7 +779,16 @@ bool Somas::Assign(const session::KernelGraph *graph) {
     tensor1->num_constraints_ = count_constraints;
   }
 
-  // Solver info -- moved here because we set sizes to zero in ref node preprocessing (was before in GetSomasTensors())
+  MS_LOG(INFO) << "End Conflict Computing";
+  MS_LOG(INFO) << "Found " << count_reuse << " tensor pairs of allowed reusability";
+}
+
+bool Somas::Assign(const session::KernelGraph *graph) {
+  if (tensors_list_.empty()) {
+    MS_LOG(INFO) << "No Tensor for Assigner";
+    return true;
+  }
+
   MS_LOG(INFO) << "Start Loop to create solver info";
   for (auto tensor : tensors_list_) {
     if (tensor->GetSolverTensorDesc() != nullptr && tensor->type_ != kGetNextOutput) {
@@ -962,13 +806,8 @@ bool Somas::Assign(const session::KernelGraph *graph) {
   }
 
   somas_solver_ = std::make_shared<SomasSolverPre>();
-  auto status =
-    somas_solver_->Solving(graph, &solver_tensor_desc_list_, cannot_reuse_, contiguous_tensors_list_removed_ref, false);
+  somas_solver_->Solving(graph, &solver_tensor_desc_list_, cannot_reuse_, contiguous_tensors_list_, false);
   MS_LOG(INFO) << "End Solving";
-  if (status != SUCCESS) {
-    GenStatisticInfo();
-    MS_LOG(EXCEPTION) << "SOMAS Solving Failed.";
-  }
 
   // Update solver_tensor_desc offset to tensors list
   for (const auto &tensor : tensors_list_) {
@@ -983,15 +822,6 @@ bool Somas::Assign(const session::KernelGraph *graph) {
       tensors_map_[ref_node_list[i]]->offset_ = tensors_map_[ref_node_list[0]]->offset_;
     }
   }
-  // Handle contiguous ref node
-  for (auto ref_list_pair : contiguous_ref_list_map) {
-    size_t index_first = ref_list_pair.first;
-    size_t index_second = ref_list_pair.second;
-    for (size_t x = 0; x < contiguous_tensors_list_[index_second].size(); x++) {
-      tensors_map_[contiguous_tensors_list_[index_second][x]]->offset_ =
-        tensors_map_[contiguous_tensors_list_[index_first][x]]->offset_;
-    }
-  }
   MS_LOG(INFO) << "\nEnd Solving Postprocessing for Ref Node";
 
   // Set mem_offset_ value by solver result
@@ -1003,6 +833,74 @@ bool Somas::Assign(const session::KernelGraph *graph) {
     DumpSomasMemoryPoolInfoIR(mem_pool_file_path);
   }
   return true;
+}
+
+void Somas::RefOverlapConflictComputing() const {
+  // @TODO: add a funtion to use this feature as UnReuseNodeProcess
+  MS_LOG(INFO) << "Start Solving Preprocessing for Ref Overlap";
+  for (auto ref_overlap_list : ref_overlap_constraints_) {
+    for (size_t tid_1 : ref_overlap_list) {
+      for (auto tensor : tensors_list_) {
+        auto tid_other = tensor->GetId();
+        (*cannot_reuse_)(tid_1, tid_other) = 1;
+        (*cannot_reuse_)(tid_other, tid_1) = 1;
+      }
+      for (size_t tid_2 : ref_overlap_list) {
+        (*cannot_reuse_)(tid_1, tid_2) = 0;
+        (*cannot_reuse_)(tid_2, tid_1) = 0;
+      }
+    }
+  }
+  MS_LOG(INFO) << "End Solving Preprocessing for Ref Overlap";
+}
+
+void Somas::RefNodeConflictComputing() {  // Ref Node Preprocessing
+  MS_LOG(INFO) << "Start Solving Preprocessing for Ref Node";
+  for (auto ref_node_list : ref_node_constraints_) {
+    // Keep all constraints for first tensor in list
+    size_t tid_0 = ref_node_list[0];
+    for (auto tensor : tensors_list_) {
+      if ((*cannot_reuse_)(tid_0, tensor->GetId()) == 1) continue;
+      for (size_t tid : ref_node_list) {
+        if ((*cannot_reuse_)(tid, tensor->GetId()) == 1) {
+          (*cannot_reuse_)(tid_0, tensor->GetId()) = 1;
+          (*cannot_reuse_)(tensor->GetId(), tid_0) = 1;
+          break;
+        }
+      }
+    }
+    // Set rest to size 0, so that solver ignores them
+    for (size_t i = 1; i < ref_node_list.size(); ++i) {
+      tensors_map_[ref_node_list[i]]->aligned_size_ = 0;
+    }
+  }
+
+  std::vector<std::vector<size_t>> contiguous_tensors_list_removed_ref = contiguous_tensors_list_;
+  for (auto contiguous_tensors : contiguous_tensors_list_) {
+    size_t ref_output_tensor_cnt = 0;
+    for (auto tensor_id : contiguous_tensors) {
+      MS_EXCEPTION_IF_NULL(tensors_list_[tensor_id]);
+      ref_output_tensor_cnt += (tensors_list_[tensor_id]->type_ == kRefNodeOutput);
+    }
+
+    if (ref_output_tensor_cnt == 0) {
+      continue;
+    } else if (ref_output_tensor_cnt == contiguous_tensors.size() - 2) {
+      // all tensors except 2 gap tensors are refnode output tensor
+      auto iterator = std::find(contiguous_tensors_list_removed_ref.begin(), contiguous_tensors_list_removed_ref.end(),
+                                contiguous_tensors);
+      if (iterator != contiguous_tensors_list_removed_ref.end()) {
+        contiguous_tensors_list_removed_ref.erase(iterator);
+      } else {
+        MS_LOG(ERROR) << "Could not find contiguous list to remove for ref";
+      }
+    } else {
+      MS_LOG(ERROR) << "Invalid contiguous list size:" << contiguous_tensors.size() << " has only "
+                    << ref_output_tensor_cnt << " refnode output tensors";
+    }
+  }
+  contiguous_tensors_list_ = contiguous_tensors_list_removed_ref;
+  MS_LOG(INFO) << "End Solving Preprocessing for Ref Node";
 }
 
 std::string Somas::GetSplitName(const std::string &scope_name) const {
