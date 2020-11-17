@@ -36,7 +36,7 @@
 #include <nmmintrin.h>
 
 void RowMajor2Col16Major(float *src_ptr, float *dst_ptr, size_t row, size_t col) {
-  size_t row_up_16 = UP_ROUND(row, C16NUM);
+  size_t row_up_4 = (row + C4NUM - 1)/ C4NUM;
   size_t row16 = row / C16NUM * C16NUM;
   size_t col8 = col / C8NUM * C8NUM;
   size_t col4 = col / C4NUM * C4NUM;
@@ -54,8 +54,6 @@ void RowMajor2Col16Major(float *src_ptr, float *dst_ptr, size_t row, size_t col)
       /* 16x8 row-major to col-major */
       __m256 r0, r1, r2, r3, r4, r5, r6, r7;
       __m256 t0, t1, t2, t3, t4, t5, t6, t7;
-      __m256 r8, r9, r10, r11, r12, r13, r14, r15;
-      __m256 t8, t9, t10, t11, t12, t13, t14, t15;
 
       r0 = _mm256_loadu_ps(src_c);
       r1 = _mm256_loadu_ps(src_c + col);
@@ -93,6 +91,17 @@ void RowMajor2Col16Major(float *src_ptr, float *dst_ptr, size_t row, size_t col)
       t6 = _mm256_permute2f128_ps(r2, r6, 0x31);
       t7 = _mm256_permute2f128_ps(r3, r7, 0x31);
 
+      _mm256_storeu_ps(dst_c, t0);
+      _mm256_storeu_ps(dst_c + 1 * C16NUM, t1);
+      _mm256_storeu_ps(dst_c + 2 * C16NUM, t2);
+      _mm256_storeu_ps(dst_c + 3 * C16NUM, t3);
+      _mm256_storeu_ps(dst_c + 4 * C16NUM, t4);
+      _mm256_storeu_ps(dst_c + 5 * C16NUM, t5);
+      _mm256_storeu_ps(dst_c + 6 * C16NUM, t6);
+      _mm256_storeu_ps(dst_c + 7 * C16NUM, t7);
+
+      __m256 r8, r9, r10, r11, r12, r13, r14, r15;
+      __m256 t8, t9, t10, t11, t12, t13, t14, t15;
       r8 = _mm256_loadu_ps(src_c + 8 * col);
       r9 = _mm256_loadu_ps(src_c + 9 * col);
       r10 = _mm256_loadu_ps(src_c + 10 * col);
@@ -129,30 +138,22 @@ void RowMajor2Col16Major(float *src_ptr, float *dst_ptr, size_t row, size_t col)
       t14 = _mm256_permute2f128_ps(r10, r14, 0x31);
       t15 = _mm256_permute2f128_ps(r11, r15, 0x31);
 
-      _mm256_store_ps(dst_c, t0);
-      _mm256_store_ps(dst_c + 4, t8);
-      _mm256_store_ps(dst_c + 8, t1);
-      _mm256_store_ps(dst_c + 12, t9);
-      _mm256_store_ps(dst_c + 16, t2);
-      _mm256_store_ps(dst_c + 20, t10);
-      _mm256_store_ps(dst_c + 24, t3);
-      _mm256_store_ps(dst_c + 28, t11);
-      _mm256_store_ps(dst_c + 32, t4);
-      _mm256_store_ps(dst_c + 36, t12);
-      _mm256_store_ps(dst_c + 40, t5);
-      _mm256_store_ps(dst_c + 44, t13);
-      _mm256_store_ps(dst_c + 48, t6);
-      _mm256_store_ps(dst_c + 52, t14);
-      _mm256_store_ps(dst_c + 56, t7);
-      _mm256_store_ps(dst_c + 60, t15);
+      _mm256_storeu_ps(dst_c + 8, t8);
+      _mm256_storeu_ps(dst_c + 1 * C16NUM + 8, t9);
+      _mm256_storeu_ps(dst_c + 2 * C16NUM + 8, t10);
+      _mm256_storeu_ps(dst_c + 3 * C16NUM + 8, t11);
+      _mm256_storeu_ps(dst_c + 4 * C16NUM + 8, t12);
+      _mm256_storeu_ps(dst_c + 5 * C16NUM + 8, t13);
+      _mm256_storeu_ps(dst_c + 6 * C16NUM + 8, t14);
+      _mm256_storeu_ps(dst_c + 7 * C16NUM + 8, t15);
     }
 
-    // 16 * 4
+    /* 16 x 4 row-major to col-major */
     for (; ci < col4; ci += C4NUM) {
       float *src_c = src_r + ci;
       float *dst_c = dst_r + ci * C16NUM;
 
-      __m128 r0 , r1, r2, r3, r4, r5, r6, r7;
+      __m128 r0, r1, r2, r3, r4, r5, r6, r7;
       __m128 t0, t1, t2, t3, t4, t5, t6, t7;
 
       r0 = _mm_loadu_ps(src_c);
@@ -188,7 +189,6 @@ void RowMajor2Col16Major(float *src_ptr, float *dst_ptr, size_t row, size_t col)
       _mm_storeu_ps(dst_c + C16NUM + 4, r5);
       _mm_storeu_ps(dst_c + 2 * C16NUM + 4, r6);
       _mm_storeu_ps(dst_c + 3 * C16NUM + 4, r7);
-
 
       r0 = _mm_loadu_ps(src_c + 8 * col);
       r1 = _mm_loadu_ps(src_c + 9 * col);
@@ -233,8 +233,8 @@ void RowMajor2Col16Major(float *src_ptr, float *dst_ptr, size_t row, size_t col)
         dst_c[i] = src_c[i * col];
       }
     }
-    src_r += C12NUM * col;
-    dst_r += C12NUM * col;
+    src_r += C16NUM * col;
+    dst_r += C16NUM * col;
   }
 
   for (; ri < row; ri++) {
@@ -244,10 +244,10 @@ void RowMajor2Col16Major(float *src_ptr, float *dst_ptr, size_t row, size_t col)
     src_r += col;
     dst_r += 1;
   }
-
-  for (; ri < row_up_16; ri++) {
+  // default 4 alignment
+  for (; ri < row_up_4; ri++) {
     for (size_t i = 0; i < col; i++) {
-      dst_r[i * C12NUM] = 0;
+      dst_r[i * C16NUM] = 0;
     }
     dst_r += 1;
   }
