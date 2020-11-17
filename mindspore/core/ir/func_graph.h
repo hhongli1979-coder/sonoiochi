@@ -345,11 +345,7 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   std::list<CNodePtr> GetOrderedCnodes();
   void EraseUnusedNodeInOrder(const AnfNodePtr &n);
   void EraseUnusedNodeInOrder();
-  void CheckOrder();
   void DumpCNodeList();
-  void ReleaseFullOrderToEffectOrder();
-  void SetEffectDepends(const std::vector<AnfNodePtr> &depend_inputs);
-  bool HasEffect(const CNodePtr &cnode);
   const std::list<CNodePtr> &order_list() const { return order_; }
 
   // Add a cnode at the end of order list.
