@@ -15,6 +15,7 @@
  */
 
 #include "nnacl/fp32/matmul.h"
+#include <immintrin.h>
 
 void RowMajor2ColMajor(const float *src_ptr, float *dst_ptr, int row, int col) {
   for (int r = 0; r < row; ++r) {
