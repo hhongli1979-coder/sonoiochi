@@ -17,12 +17,12 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_STREAM_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_STREAM_H_
 
-#include "backend/optimizer/somas/somas_node.h"
-#include "backend/optimizer/somas/somas_tensor.h"
-
 #include <memory>
 #include <set>
 #include <vector>
+#include "backend/optimizer/somas/somas_node.h"
+#include "backend/optimizer/somas/somas_tensor.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace somas {
@@ -37,6 +37,7 @@ class SomasStream {
 
   // Attributes mutated in code
   std::vector<SomasTensorPtr> tensors_;  // vector needed for same-stream loop in ConflictComputing()
+  std::vector<CNodePtr> kernels_;
   std::set<SomasStreamPtr> ancestor_streams_;
   std::set<SomasStreamPtr> ancestor_streams_group_;
 
