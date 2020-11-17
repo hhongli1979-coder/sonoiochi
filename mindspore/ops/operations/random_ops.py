@@ -15,7 +15,9 @@
 """Operators for random."""
 
 from ..._checkparam import Validator, Rel
+from .. import signature as sig
 from ...common import dtype as mstype
+from ...common import monad
 from ..primitive import PrimitiveWithInfer, prim_attr_register
 from .._utils import get_broadcast_shape
 
@@ -45,15 +47,20 @@ class StandardNormal(PrimitiveWithInfer):
         >>> print(result)
         (4, 16)
     """
+    __mindspore_signature__ = (
+        sig.make_sig('shape', dtype=sig.sig_dtype.T),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T1)
+    )
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize StandardNormal"""
-        self.init_prim_io_names(inputs=['shape'], outputs=['output'])
+        self.init_prim_io_names(inputs=['shape', 'u'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape):
+    def __infer__(self, shape, u):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -96,15 +103,20 @@ class StandardLaplace(PrimitiveWithInfer):
         >>> print(result)
         (4, 16)
     """
+    __mindspore_signature__ = (
+    sig.make_sig('shape', dtype=sig.sig_dtype.T),
+    sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T1)
+    )
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize StandardLaplace"""
-        self.init_prim_io_names(inputs=['shape'], outputs=['output'])
+        self.init_prim_io_names(inputs=['shape', 'u'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
 
-    def __infer__(self, shape):
+    def __infer__(self, shape, u):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -153,15 +165,22 @@ class Gamma(PrimitiveWithInfer):
         >>> print(result)
         (3, 2, 2)
     """
+    __mindspore_signature__ = (
+        sig.make_sig('shape', dtype=sig.sig_dtype.T),
+        sig.make_sig('alpha', dtype=sig.sig_dtype.T1),
+        sig.make_sig('beta', dtype=sig.sig_dtype.T1),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T2)
+    )
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize Gamma"""
-        self.init_prim_io_names(inputs=['shape', 'alpha', 'beta'], outputs=['output'])
+        self.init_prim_io_names(inputs=['shape', 'alpha', 'beta', 'u'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape, alpha, beta):
+    def __infer__(self, shape, alpha, beta, u):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -211,15 +230,21 @@ class Poisson(PrimitiveWithInfer):
         >>> print(result)
         (4, 2)
     """
+    __mindspore_signature__ = (
+        sig.make_sig('shape', dtype=sig.sig_dtype.T),
+        sig.make_sig('mean', dtype=sig.sig_dtype.T1),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T2)
+    )
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize Poisson"""
-        self.init_prim_io_names(inputs=['shape', 'mean'], outputs=['output'])
+        self.init_prim_io_names(inputs=['shape', 'mean', 'u'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape, mean):
+    def __infer__(self, shape, mean, u):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -273,15 +298,22 @@ class UniformInt(PrimitiveWithInfer):
         >>> print(result)
         (2, 4)
     """
+    __mindspore_signature__ = (
+        sig.make_sig('shape', dtype=sig.sig_dtype.T),
+        sig.make_sig('minval', dtype=sig.sig_dtype.T1),
+        sig.make_sig('maxval', dtype=sig.sig_dtype.T1),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T2)
+    )
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize UniformInt"""
-        self.init_prim_io_names(inputs=['shape', 'minval', 'maxval'], outputs=['output'])
+        self.init_prim_io_names(inputs=['shape', 'minval', 'maxval', 'u'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape, minval, maxval):
+    def __infer__(self, shape, minval, maxval, u):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -326,15 +358,20 @@ class UniformReal(PrimitiveWithInfer):
         >>> print(result)
         (2, 2)
     """
+    __mindspore_signature__ = (
+        sig.make_sig('shape', dtype=sig.sig_dtype.T),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T1)
+    )
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize UniformReal"""
-        self.init_prim_io_names(inputs=['shape'], outputs=['output'])
+        self.init_prim_io_names(inputs=['shape', 'u'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape):
+    def __infer__(self, shape, u):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
