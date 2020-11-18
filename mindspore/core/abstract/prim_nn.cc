@@ -460,7 +460,7 @@ AbstractBasePtr InferImplDropoutGenMask(const AnalysisEnginePtr &, const Primiti
 
 AbstractBasePtr InferImplSparseApplyFtrl(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                          const AbstractBasePtrList &args_spec_list) {
-  CheckArgsSize(primitive->name(), args_spec_list, 5);
+  CheckRequiredArgsSize(primitive->name(), args_spec_list, 5);
   AbstractBasePtrList elements;
   for (size_t i = 0; i < 3; ++i) {
     elements.push_back(args_spec_list[i]->Clone()->Broaden());
@@ -470,7 +470,7 @@ AbstractBasePtr InferImplSparseApplyFtrl(const AnalysisEnginePtr &, const Primit
 
 AbstractBasePtr InferImplSparseApplyProximalAdagrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                     const AbstractBasePtrList &args_spec_list) {
-  CheckArgsSize(primitive->name(), args_spec_list, 7);
+  CheckRequiredArgsSize(primitive->name(), args_spec_list, 7);
   AbstractBasePtrList elements;
   for (size_t i = 0; i < 2; ++i) {
     elements.push_back(args_spec_list[i]->Clone()->Broaden());
