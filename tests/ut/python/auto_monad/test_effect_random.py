@@ -42,7 +42,6 @@ class Sampling(Cell):
 
 
 def test_sample_graph():
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     shape = (2, 3)
     seed = 0
     samp = Sampling(shape, seed=seed)
