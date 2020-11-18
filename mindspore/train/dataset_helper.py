@@ -169,6 +169,10 @@ class DatasetHelper:
         """continue send data to device at the beginning of epoch."""
         self.iter.continue_send()
 
+    def get_data_info(self):
+        """get types and shape of data"""
+        return self.iter.get_data_info()
+
 
 class _DatasetIter:
     """Base iter for dataset helper"""
@@ -180,7 +184,7 @@ class _DatasetIter:
         if not hasattr(dataset, '__transfer_dataset__'):
             if hasattr(dataset, '__loop_size__'):
                 self.sink_size = dataset.__loop_size__
-            dataset.__transfer_dataset__ = _exec_datagraph(dataset, self.sink_size)
+            dataset.__transfer_dataset__ = _exec_datagraph(dataset, self.sink_size, create_data_info_queue=(sink_size==1))
 
             if not hasattr(dataset, '__no_send__'):
                 _send_data(dataset, epoch_num)
@@ -189,6 +193,7 @@ class _DatasetIter:
 
         self.stop_send = dataset.__transfer_dataset__.stop_send
         self.continue_send = dataset.__transfer_dataset__.continue_send
+        self.get_data_info = dataset.__transfer_dataset__.get_data_info
         self.dataset_types, self.dataset_shapes = _get_types_and_shapes(dataset)
 
     def __iter__(self):
