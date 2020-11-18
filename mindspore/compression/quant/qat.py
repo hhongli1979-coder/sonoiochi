@@ -138,6 +138,7 @@ class QuantizationAwareTraining(Quantizer):
             The first element represents weights and the second element represents data flow. Default: (False, False)
         optimize_option (OptimizeOption, list or tuple): Specifies the quant algorithm and options, currently only
             support QAT. Default: OptimizeOption.QAT
+        use_one_conv_fold (bool): Flag to used one conv bn fold ops for simulation inference operation. Default: False.
 
     Examples:
         >>> class Net(nn.Cell):
