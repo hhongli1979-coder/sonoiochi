@@ -46,7 +46,10 @@ namespace mindspore {
 namespace abstract {
 class BaseShape;
 class AbstractBase;
+class EvalResult;
 }  // namespace abstract
+using EvalResultPtr = std::shared_ptr<abstract::EvalResult>;
+
 using BaseShapePtr = std::shared_ptr<abstract::BaseShape>;
 using AbstractBasePtr = std::shared_ptr<abstract::AbstractBase>;
 using AbstractBasePtrList = std::vector<AbstractBasePtr>;
@@ -96,6 +99,7 @@ class AnfNode : public Base {
       : func_graph_(FuncGraphWeakPtr(func_graph)),
         abstract_(nullptr),
         intermediate_abstract_(nullptr),
+        volatile_eval_result_(nullptr),
         debug_info_(std::make_shared<NodeDebugInfo>()),
         fullname_with_scope_(""),
         hash_(std::hash<const AnfNode *>()),
@@ -125,6 +129,9 @@ class AnfNode : public Base {
 
   AbstractBasePtr intermediate_abstract() { return intermediate_abstract_; }
   void set_intermediate_abstract(const AbstractBasePtr &abs) { intermediate_abstract_ = abs; }
+
+  EvalResultPtr volatile_eval_result() const { return volatile_eval_result_; }
+  void set_volatile_eval_result(const EvalResultPtr &result) { volatile_eval_result_ = result; }
 
   NodeDebugInfoPtr debug_info() {
     MS_EXCEPTION_IF_NULL(debug_info_);
@@ -196,6 +203,7 @@ class AnfNode : public Base {
   FuncGraphWeakPtr func_graph_;
   AbstractBasePtr abstract_;
   AbstractBasePtr intermediate_abstract_;
+  EvalResultPtr volatile_eval_result_;
   NodeDebugInfoPtr debug_info_;
   std::string fullname_with_scope_;
 

@@ -167,7 +167,7 @@ std::string AnalyzedFuncGraphExporter::GetNodeType(const AnfNodePtr &node) {
 
   MS_EXCEPTION_IF_NULL(engine_);
   auto cfg = engine_->MakeConfig(node, cur_ctx_);
-  auto ret = engine_->cache().GetValue(cfg);
+  auto ret = engine_->analysis_cache().GetValue(cfg);
   if (ret == nullptr) {
     return "Undefined";
   }
@@ -180,7 +180,7 @@ AbstractBasePtr AnalyzedFuncGraphExporter::GetNodeAbstract(const AnfNodePtr &nod
   }
   MS_EXCEPTION_IF_NULL(engine_);
   auto cfg = engine_->MakeConfig(node, cur_ctx_);
-  auto ret = engine_->cache().GetValue(cfg);
+  auto ret = engine_->analysis_cache().GetValue(cfg);
   return ret == nullptr ? nullptr : ret->abstract();
 }
 

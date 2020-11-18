@@ -66,7 +66,7 @@ class Config : public Base {
   Config() = default;
   ~Config() override = default;
   MS_DECLARE_PARENT(Config, Base);
-  virtual EvalResultPtr GetEvaluatedValue() = 0;
+  virtual EvalResultPtr ObtainEvalResult(bool checking_volatile = false) = 0;
 };
 
 // Config will be stored in AnalysisCache
@@ -94,7 +94,7 @@ class AnfNodeConfig : public Config {
   ~AnfNodeConfig() override = default;
   MS_DECLARE_PARENT(AnfNodeConfig, Config);
 
-  EvalResultPtr GetEvaluatedValue() override;
+  EvalResultPtr ObtainEvalResult(bool checking_volatile = false) override;
 
   AnalysisContextPtr context() const { return context_; }
 
@@ -144,7 +144,7 @@ class VirtualConfig : public Config {
 
   ~VirtualConfig() override = default;
   MS_DECLARE_PARENT(VirtualConfig, Config);
-  EvalResultPtr GetEvaluatedValue() override {
+  EvalResultPtr ObtainEvalResult(bool checking_volatile = false) override {
     return std::make_shared<EvalResult>(abstract_, std::make_shared<AttrValueMap>());
   }
 
@@ -157,12 +157,12 @@ class AnalysisCache {
  public:
   AnalysisCache() = default;
   ~AnalysisCache() = default;
-  void Clear() { cache_.clear(); }
+  void Clear() { analysis_cache_map_.clear(); }
   void set_value(const AnfNodeConfigPtr &conf, const EvalResultPtr &arg);
   EvalResultPtr GetValue(const AnfNodeConfigPtr &conf);
 
  private:
-  std::unordered_map<AnfNodeConfigPtr, EvalResultPtr, AnfNodeConfigHasher, AnfNodeConfigEqual> cache_;
+  std::unordered_map<AnfNodeConfigPtr, EvalResultPtr, AnfNodeConfigHasher, AnfNodeConfigEqual> analysis_cache_map_;
 };
 
 using PrimEvaluatorMap = std::unordered_map<PrimitivePtr, EvaluatorPtr, PrimitiveHasher, PrimitiveEqual>;
@@ -185,7 +185,7 @@ struct PartialAppHasher {
 class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
  public:
   AnalysisEngine(const PrimEvaluatorMap &prim_evaluator_map, const FuncGraphManagerPtr &func_graph_manager)
-      : cache_(AnalysisCache()), prim_constructors_(prim_evaluator_map), func_graph_manager_(func_graph_manager) {
+      : analysis_cache_(AnalysisCache()), prim_constructors_(prim_evaluator_map), func_graph_manager_(func_graph_manager) {
     function_call_depth_ = 0;
   }
   ~AnalysisEngine() = default;
@@ -193,7 +193,8 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   // func_graph: The func_graph to analyze.
   // args_spec_list: The abstracted arguments for the func_graph. Must be a tuple of AbstractBase.
   AnalysisResult Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list);
-  EvalResultPtr GetEvaluatedValue(const AnfNodeConfigPtr &conf);
+  EvalResultPtr ObtainEvalResultWithCache(const AnfNodeConfigPtr &conf, bool checking_volatile = false,
+                                          bool checking_cache = true);
   // Return the Evaluator for the given function.
   EvaluatorPtr GetEvaluatorFor(const AbstractFunctionPtr &fn);
 
@@ -203,7 +204,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   EvalResultPtr Execute(const AbstractFunctionPtr &fn, const AbstractBasePtrList &args_spec_list);
   void Clear();
   void ClearEvaluatorCache();
-  AnalysisCache &cache() { return cache_; }
+  AnalysisCache &analysis_cache() { return analysis_cache_; }
   AnfNodeConfigPtr MakeConfig(const AnfNodePtr &node, const AnalysisContextPtr &context) {
     return std::make_shared<AnfNodeConfig>(shared_from_this(), node, context);
   }
@@ -226,11 +227,11 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
     (void)anfnode_config_map_.emplace(orig_conf, new_conf);
     MS_LOG(DEBUG) << "Forward orig_conf: " << orig_conf->node()->DebugString()
                   << ", to new_conf: " << new_conf->node()->DebugString();
-    return GetEvaluatedValue(new_conf);
+    return ObtainEvalResultWithCache(new_conf);
   }
   const PrimEvaluatorMap &PrimConstructors() const { return prim_constructors_; }
 
-  AnalysisCache cache_;
+  AnalysisCache analysis_cache_;
   std::unordered_map<PrimitivePyPtr, EvaluatorPtr> prim_py_evaluators_;
 
   void ResetFunctionCallDepth() { function_call_depth_ = 0; }
