@@ -30,11 +30,11 @@
 namespace mindspore {
 namespace abstract {
 namespace {
-inline AbstractBasePtr GetEvaluatedValueWrap(const AnfNodeConfigPtr &conf) {
+inline AbstractBasePtr GetEvaluatedValue(const AnfNodeConfigPtr &conf) {
   if (conf->node()->intermediate_abstract()) {
     return conf->node()->intermediate_abstract();
   }
-  return conf->GetEvaluatedValue()->abstract();
+  return conf->ObtainEvalResult()->abstract();
 }
 
 AnfNodePtr BuildValueNode(const ValuePtr &v, const AbstractBasePtr &abs_base) {
@@ -80,7 +80,7 @@ std::shared_ptr<FuncGraphSpecializer> ProgramSpecializer::GetFuncGraphSpecialize
   if (iter != specializations_.end()) {
     return iter->second;
   }
-  if (context->func_graph()) {
+  if (context->func_graph() != nullptr) {
     MS_LOG(EXCEPTION) << "Specialize inner error";
   }
   return nullptr;
@@ -229,7 +229,7 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
                       << ", specialized_func_graph_: " << specialized_func_graph_->ToString();
     return;
   }
-  new_node->set_abstract(GetEvaluatedValueWrap(conf));
+  new_node->set_abstract(GetEvaluatedValue(conf));
   if (new_node->isa<CNode>() && new_node->abstract()->isa<PartialAbstractClosure>()) {
     auto partial_abstract = dyn_cast<PartialAbstractClosure>(new_node->abstract());
     if (partial_abstract->node() == node) {
@@ -240,7 +240,7 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
   MS_LOG(DEBUG) << "Set new_node: " << new_node->ToString() << ", abstract as: " << new_node->abstract()->ToString();
 
   if (node->isa<CNode>()) {
-    auto attrs = conf->GetEvaluatedValue()->attribute();
+    auto attrs = conf->ObtainEvalResult()->attribute();
     auto c_old = node->cast<CNodePtr>();
     auto c_new = new_node->cast<CNodePtr>();
     auto new_inputs = c_new->inputs();
@@ -248,7 +248,7 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
     for (size_t i = 0; i < old_inputs.size(); ++i) {
       auto node_input = old_inputs[i];
       AnfNodeConfigPtr iconf = MakeConfig(node_input);
-      AbstractBasePtr ival = GetEvaluatedValueWrap(iconf);
+      AbstractBasePtr ival = GetEvaluatedValue(iconf);
       // First try to check if node_input can be replaced by a ValueNode. If cannot, then try to check if
       // can be replaced by another CNode from anfnode_config_map, otherwise use the replicated node.
       AnfNodePtr replace_node = BuildPossibleValueNode(iconf->node(), ival, attrs);
@@ -474,8 +474,8 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedParameterNode(const CNodePtr &n
 const EvaluatorCacheMapPtr &FuncGraphSpecializer::GetEvalCache(const EvaluatorPtr &eval) {
   auto cache_iter = evalcaches_.find(eval);
   if (cache_iter == evalcaches_.end()) {
-    evalcaches_[eval] = eval->cache();
-    return eval->cache();
+    evalcaches_[eval] = eval->evaluator_cache_map();
+    return eval->evaluator_cache_map();
   }
   return cache_iter->second;
 }
@@ -626,7 +626,7 @@ SpecializeStatusCode FuncGraphSpecializer::FindUniqueArgvals(const AbstractFunct
   MS_EXCEPTION_IF_NULL(eval);
   MS_EXCEPTION_IF_NULL(result);
 
-  EvaluatorCacheMap evaluator_cache_map = *eval->cache();
+  EvaluatorCacheMap evaluator_cache_map = *eval->evaluator_cache_map();
   if (evaluator_cache_map.find(argvals) != evaluator_cache_map.end()) {
     *result = std::make_pair(argvals, evaluator_cache_map[argvals]->abstract());
     return kSpecializeSuccess;

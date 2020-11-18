@@ -413,14 +413,15 @@ AnfNodePtr Parser::ParseExprNode(const FunctionBlockPtr &block, const py::object
 // Process the expr statement and expand it
 FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Expr";
-  // Expr only have value , no target
+  // Expr only have value, no target
   py::tuple expand_info = ast_->CallParserObjMethod(PYTHON_PARSE_EXPAND_EXPR_STATEMENT, node);
 
   // Refer python function expand_expr_statement, expand_info is one of the following:
   // True, expr.value, x
   // True, expr.value
   // False, None, None
-  // check the expand info result
+  //
+  // Check the expand info result
   auto is_expand = py::cast<bool>(expand_info[0]);
   if (is_expand) {
     // Process the expr statement
@@ -428,13 +429,13 @@ FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::obje
     // Make a Expr CNode.
     AnfNodePtr call_node = ParseExprNode(block, value_object);
     if (py::len(expand_info) == 2) {
-      // expression that not assigned to any variable,
-      // this is usually a call with side effects,
+      // Expression that not assigned to any variable.
+      // This is usually a call with side effects.
       // e.g.: print(x)
       // We save it as an isolated node.
       call_node->func_graph()->AddIsolatedNode(call_node);
     } else {
-      // expand the assign statement,
+      // Expand the assign statement,
       // e.g.: x.append(y)  -> x = x.append(y)
       py::object target_node = expand_info[2];
       WriteAssignVars(block, target_node, call_node);

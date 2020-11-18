@@ -217,15 +217,15 @@ static void AttachIsolatedNodes(const FuncGraphPtr func_graph) {
   std::vector<AnfNodePtr> states;
   states.emplace_back(make_tuple_op);
   for (auto &node : func_graph->isolated_nodes()) {
-    MS_LOG(ERROR) << "Adding dependency, node: " << node->DebugString() << ", side-effect: " << IsSideEffectCNode(node)
+    MS_LOG(DEBUG) << "Adding dependency, node: " << node->DebugString() << ", side-effect: " << IsSideEffectCNode(node)
                   << " in " << func_graph->ToString();
     if (IsSideEffectCNode(node)) {
       states.emplace_back(node);
     }
   }
-  MS_LOG(ERROR) << "states.size: " << states.size();
   if (states.size() == 1) {
-    // If only make_tuple node, do nothing.
+    // If only make_tuple node, no isolated node has side-effect.
+    func_graph->ClearIsolatedNodes();
     return;
   } if (states.size() == 2) {
     // If there are only make_tuple node and another node in states(states size is 2)
@@ -246,7 +246,8 @@ static void AttachIsolatedNodes(const FuncGraphPtr func_graph) {
     old_ret = NewValueNode(kNone);
   }
   AnfNodePtr depend_node = func_graph->NewCNode({depend_op, old_ret, state});
-  MS_LOG(ERROR) << "depend_node: " << depend_node->DebugString();
+  MS_LOG(INFO) << "Attached for side-effect nodes, depend_node: " << depend_node->DebugString() << ", state: "
+               << state->DebugString(2);
   func_graph->set_output(depend_node, true);
   func_graph->ClearIsolatedNodes();
 }
