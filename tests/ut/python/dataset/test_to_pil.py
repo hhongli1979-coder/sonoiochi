@@ -15,6 +15,9 @@
 """
 Testing ToPIL op in DE
 """
+import numpy as np
+import pytest
+
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.py_transforms
 import mindspore.dataset.vision.c_transforms as c_vision
@@ -51,9 +54,10 @@ def test_to_pil_01():
     filename = "to_pil_01_result.npz"
     save_and_check_md5(data1, filename, generate_golden=GENERATE_GOLDEN)
 
+
 def test_to_pil_02():
     """
-    Test ToPIL Op with md5 comparison: input is not PIL image
+    Test implicit ToPIL Op with md5 comparison: input is not PIL image
     Expected to pass
     """
     logger.info("test_to_pil_02")
@@ -62,8 +66,6 @@ def test_to_pil_02():
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     decode_op = c_vision.Decode()
     transforms = [
-        # If input type is not PIL.
-        py_vision.ToPIL(),
         py_vision.CenterCrop(375),
         py_vision.ToTensor()
     ]
@@ -75,6 +77,31 @@ def test_to_pil_02():
     filename = "to_pil_02_result.npz"
     save_and_check_md5(data1, filename, generate_golden=GENERATE_GOLDEN)
 
+
+# add test for failure of implicit PIL
+def test_failure_to_PIL():
+    """
+    Test implicit ToPIL, which will fail due to the np array before being passed with the wrong type
+    """
+    logger.info("test_to_pil_03")
+
+    def pil_output(x):
+        array = np.linspace(start=0, stop=255, num=9 * x[0])
+        # reshape to 2d
+        array = array.reshape((3, 3, -1))
+
+        return array
+
+    with pytest.raises(RuntimeError) as error_info:
+        op_list = mindspore.dataset.transforms.py_transforms.Compose([pil_output, py_vision.Resize((3, 3))])
+        data = ds.NumpySlicesDataset([[3], [3]], column_names=["col0"], shuffle=False)
+        data = data.map(operations=op_list)
+
+        for _ in data.create_dict_iterator(output_numpy=True):
+            pass
+    assert 'Conversion to PIL Image failed.' in str(error_info.value)
+
 if __name__ == "__main__":
     test_to_pil_01()
     test_to_pil_02()
+    test_failure_to_PIL()

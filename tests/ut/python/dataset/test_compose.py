@@ -14,7 +14,9 @@
 # ==============================================================================
 
 import numpy as np
+from PIL import Image
 import pytest
+
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as c_transforms
@@ -86,7 +88,7 @@ def test_compose():
            == [[[0, 2]], [[2, 0]]]
     assert test_config([1, 0], [py_transforms.OneHotOp(2), (lambda x: x + x)]) == [[[0, 2]], [[2, 0]]]
 
-    # Test a non callable function
+    # Test a non-callable function
     with pytest.raises(ValueError) as error_info:
         py_transforms.Compose([1])
     assert "transforms[0] is not callable." in str(error_info.value)
@@ -99,8 +101,8 @@ def test_compose():
     # Pass in extra brackets
     with pytest.raises(TypeError) as error_info:
         py_transforms.Compose([(lambda x: x + x)])()
-    assert "Compose was called without an image. Fix invocation (avoid it being invoked as Compose([...])())." in str(
-        error_info.value)
+    assert "Compose was called without arguments. Fix invocation (avoid it being invoked as Compose([...])())." in \
+           str(error_info.value)
 
 
 def test_lambdas():
@@ -128,6 +130,12 @@ def test_lambdas():
            [[1], [2]]
     assert test_config(arr, ["col0", "col1"], ["a", "b"],
                        [lambda x, y: (x, x + y), lambda x, y: (x, y * 2)]) == [[1], [8]]
+    assert test_config([[1, 2]], ["col0"], ["a"],
+                       [lambda x: (x, x + x), lambda x, y: x + y]) == [[3, 6]]
+
+    assert test_config(["test"], ["col0"], ["a"], [(lambda x: x)]) == [b"test"]
+
+    assert test_config([0, 1], ["col0"], ["a", "b"], [(lambda x: x), (lambda x: (x, x + x))]) == [0, 0, 1, 2]
 
 
 def test_c_py_compose_transforms_module():
@@ -196,21 +204,59 @@ def test_c_py_compose_vision_module(plot=False, run_golden=True):
     test_config(op_list=[c_vision.Decode(),
                          py_vision.ToPIL(),
                          py_vision.Resize((224, 224)),
-                         np.array],
+                         ],
                 plot=plot, file_name="compose_c_py_1.npz")
 
     test_config(op_list=[c_vision.Decode(),
                          c_vision.Resize((224, 244)),
                          py_vision.ToPIL(),
-                         np.array,
-                         c_vision.Resize((24, 24))],
+                         c_vision.Resize((24, 24))
+                         ],
                 plot=plot, file_name="compose_c_py_2.npz")
 
     test_config(op_list=[py_vision.Decode(),
                          py_vision.Resize((224, 224)),
-                         np.array,
                          c_vision.RandomColor()],
                 plot=plot, file_name="compose_c_py_3.npz")
+
+    # Restore configuration
+    ds.config.set_seed(original_seed)
+    ds.config.set_num_parallel_workers((original_num_parallel_workers))
+
+
+def test_c_py_compose_vision_module_with_separate_maps(plot=False, run_golden=True):
+    """
+    Test combining Python and C++ vision transforms with implicit conversions
+    """
+    original_seed = config_get_set_seed(10)
+    original_num_parallel_workers = config_get_set_num_parallel_workers(1)
+
+    def test_config(plot, file_name):
+        data_dir = "../data/dataset/testImageNetData/train/"
+        data1 = ds.ImageFolderDataset(dataset_dir=data_dir, shuffle=False)
+
+        data1 = data1.map(operations=py_vision.Decode(), input_columns=["image"])
+        data1 = data1.map(operations=c_vision.Resize((224, 244)), input_columns=["image"])
+        data1 = data1.map(operations=py_vision.Resize((24, 24)), input_columns=["image"])
+        data1 = data1.map(operations=c_vision.RandomColor((2, 3)), input_columns=["image"])
+        original_images = []
+
+        data2 = ds.ImageFolderDataset(dataset_dir=data_dir, shuffle=False)
+        data2 = data2.map(operations=c_vision.Decode(), input_columns=["image"])
+        transformed_images = []
+
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+            transformed_images.append(item["image"])
+        for item in data2.create_dict_iterator(num_epochs=1, output_numpy=True):
+            original_images.append(item["image"])
+
+        if run_golden:
+            save_and_check_md5(data1, file_name, generate_golden=GENERATE_GOLDEN)
+
+        if plot:
+            visualize_list(original_images, transformed_images)
+
+    test_config(plot, "compose_c_py_4.npz")
 
     # Restore configuration
     ds.config.set_seed(original_seed)
@@ -229,9 +275,8 @@ def test_py_transforms_with_c_vision():
         data = ds.ImageFolderDataset(dataset_dir=data_dir, shuffle=False)
         data = data.map(operations=op_list)
         res = []
-        for i in data.create_dict_iterator(output_numpy=True):
-            for col_name in output_cols:
-                res.append(i[col_name].tolist())
+        for _ in data.create_dict_iterator(output_numpy=True):
+            pass
         return res
 
     with pytest.raises(ValueError) as error_info:
@@ -308,25 +353,53 @@ def test_compose_with_custom_function():
     Test Python Compose with custom function
     """
 
-    def custom_function(x):
+    def test_config(arr, input_columns, output_cols, op_list):
+        data = ds.NumpySlicesDataset(arr, column_names=input_columns, shuffle=False)
+        data = data.map(operations=op_list, input_columns=input_columns, output_columns=output_cols,
+                        column_order=output_cols)
+        res = []
+        for i in data.create_dict_iterator(output_numpy=True):
+            for col_name in output_cols:
+                res.append(i[col_name].tolist())
+        return res
+
+    # multi column output
+    def multi_column_output(x):
         return (x, x * x)
 
     # First dataset
     op_list = [
         lambda x: x * 3,
-        custom_function,
+        multi_column_output,
         # convert two column output to one
         lambda *images: np.stack(images)
     ]
 
-    data = ds.NumpySlicesDataset([[1, 2]], column_names=["col0"], shuffle=False)
-    data = data.map(input_columns=["col0"], operations=op_list)
-    #
+    assert test_config([[1, 2]], ["col0"], ["col0"], op_list) == [[[3, 6], [9, 36]]]
 
-    res = []
-    for i in data.create_dict_iterator(output_numpy=True):
-        res.append(i["col0"].tolist())
-    assert res == [[[3, 6], [9, 36]]]
+    # test with varying return types (int, and list)
+    def multiple_return_types(val):
+        if val:
+            return [[1, 2], [3, 5]]
+        return 0
+
+    assert test_config([0, 1, 2], ["col0"], ["a"], multiple_return_types) == [0, [[1, 2], [3, 5]], [[1, 2], [3, 5]]]
+    assert test_config([0, 1], ["col0"], ["a"], [multiple_return_types, (lambda x: x)]) == [0, [[1, 2], [3, 5]]]
+
+    ## test with a more complex return type, like a PIL image
+    def pil_output(x):
+        array = np.linspace(start=x, stop=x + x, num=4)
+
+        # reshape to 2d
+        mat = array.reshape((2, 2))
+
+        # Creates PIL image
+        img = Image.fromarray(np.uint8(mat), 'L')
+        return img
+
+    exp_arr1 = [[1, 1], [1, 2]]
+    exp_arr2 = [[2, 2], [3, 4]]
+    assert test_config([[1], [2]], ["col0"], ["a"], pil_output) == [exp_arr1, exp_arr2]
 
 
 if __name__ == "__main__":
@@ -334,6 +407,7 @@ if __name__ == "__main__":
     test_lambdas()
     test_c_py_compose_transforms_module()
     test_c_py_compose_vision_module(plot=True)
+    test_c_py_compose_vision_module_with_separate_maps(plot=True)
     test_py_transforms_with_c_vision()
     test_py_vision_with_c_transforms()
     test_compose_with_custom_function()

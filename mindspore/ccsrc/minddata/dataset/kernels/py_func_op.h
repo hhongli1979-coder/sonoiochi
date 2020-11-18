@@ -48,6 +48,7 @@ class PyFuncOp : public TensorOp {
   /// \param[output] The TensorRow output
   /// \return Status
   Status CastOutput(const py::object &ret_py_obj, TensorRow *output);
+  Status ConvertOutputToNumPy(const py::object &ret_py_obj, TensorRow *output);
   std::string Name() const override { return kPyFuncOp; }
 
  private:

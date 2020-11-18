@@ -16,9 +16,7 @@
 #include "minddata/dataset/engine/datasetops/source/generator_op.h"
 #include <iomanip>
 #include "minddata/dataset/core/global_context.h"
-#include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/engine/data_buffer.h"
-#include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/util/task_manager.h"
 #include "minddata/dataset/engine/opt/pass.h"
 
@@ -125,12 +123,15 @@ Status GeneratorOp::PyRowToTensorRow(py::object py_data, TensorRow *tensor_row) 
   // Iterate over two containers simultaneously for memory copy
   for (int i = 0; i < py_row.size(); ++i) {
     py::object ret_py_ele = py_row[i];
-    if (!py::isinstance<py::array>(ret_py_ele)) {
-      return Status(StatusCode::kPyFuncException, __LINE__, __FILE__,
-                    "Invalid parameter, Generator should return a tuple of numpy arrays.");
-    }
+
     std::shared_ptr<Tensor> tensor;
-    RETURN_IF_NOT_OK(Tensor::CreateFromNpArray(ret_py_ele.cast<py::array>(), &tensor));
+    try {
+      RETURN_IF_NOT_OK(Tensor::CreateFromNpArray(ret_py_ele.cast<py::array>(), &tensor));
+    } catch (const std::exception &e) {
+      return Status(StatusCode::kPyFuncException, __LINE__, __FILE__,
+                    "Invalid parameter, Generator was unable to convert input to a NumPy array.");
+    }
+
     if ((!column_types_.empty()) && (column_types_[i] != DataType::DE_UNKNOWN) &&
         (column_types_[i] != tensor->type())) {
       return Status(StatusCode::kPyFuncException, __LINE__, __FILE__,
