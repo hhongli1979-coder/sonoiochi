@@ -69,9 +69,14 @@ int Convolution1x1Int8CPUKernel::InitRunBuf() {
     MS_LOG(ERROR) << "malloc input_sum_ failed.";
     return RET_ERROR;
   }
+#ifdef ENABLE_ARM32
+  int tile_num = C4NUM;
+#else
+  int tile_num = C8NUM;
+#endif
 
   size_t size = support_optimize_ ? UP_ROUND(matmul_param_->row_, C8NUM) * UP_ROUND(matmul_param_->deep_, C4NUM)
-                                  : UP_ROUND(matmul_param_->row_, C4NUM) * UP_ROUND(matmul_param_->deep_, C16NUM);
+                                  : UP_ROUND(matmul_param_->row_, tile_num) * matmul_param_->deep_;
   packed_input_ = reinterpret_cast<int8_t *>(ctx_->allocator->Malloc(size * sizeof(int8_t)));
   if (packed_input_ == nullptr) {
     MS_LOG(ERROR) << "conv1x1 int8 Malloc packed_input_ error!";
@@ -128,8 +133,12 @@ int Convolution1x1Int8CPUKernel::InitBiasByzp(void *src_weight, int input_channe
     if (filter_zp_ptr_ == nullptr) {
       return RET_ERROR;
     }
-    for (int fi = 0; fi < output_channel; fi++) {
+    int fi = 0;
+    for (; fi < output_channel; fi++) {
       filter_zp_ptr_[fi] = conv_param_->conv_quant_arg_.filter_quant_args_[fi].zp_;
+    }
+    for (; fi < round_oc; fi++) {
+      filter_zp_ptr_[fi] = 0;
     }
 
     /* left shift */
@@ -170,7 +179,7 @@ int Convolution1x1Int8CPUKernel::InitWeightBias() {
 
   /* weight */
   size_t size = support_optimize_ ? UP_ROUND(input_channel, C4NUM) * UP_ROUND(output_channel, C16NUM) * sizeof(int8_t)
-                                  : UP_ROUND(input_channel, C16NUM) * UP_ROUND(output_channel, C4NUM) * sizeof(int8_t);
+                                  : input_channel * UP_ROUND(output_channel, C8NUM) * sizeof(int8_t);
   packed_weight_ = reinterpret_cast<int8_t *>(malloc(size));
   if (packed_weight_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 int8 Malloc weight error!";
@@ -181,11 +190,11 @@ int Convolution1x1Int8CPUKernel::InitWeightBias() {
     RowMajor2Row4x16MajorInt8(reinterpret_cast<int8_t *>(filter_tensor->MutableData()), packed_weight_, output_channel,
                               input_channel);
   } else {
-    RowMajor2Row16x4MajorInt8(reinterpret_cast<int8_t *>(filter_tensor->MutableData()), packed_weight_, output_channel,
-                              input_channel);
+    RowMajor2Col8MajorInt8(reinterpret_cast<int8_t *>(filter_tensor->MutableData()), packed_weight_, output_channel,
+                           input_channel);
   }
 
-  size = support_optimize_ ? UP_ROUND(output_channel, C16NUM) : UP_ROUND(output_channel, C4NUM);
+  size = support_optimize_ ? UP_ROUND(output_channel, C16NUM) : UP_ROUND(output_channel, C8NUM);
   bias_data_ = malloc(size * sizeof(int32_t));
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 int8 Malloc bias_ptr_ error!";
@@ -249,11 +258,7 @@ int Convolution1x1Int8CPUKernel::Init() {
 
   CheckSupportOptimize();
 
-#ifdef ENABLE_ARM32
-  ret = InitWeightBiasArm32();
-#else
   ret = InitWeightBias();
-#endif
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init weight bias failed.";
     return ret;
@@ -286,14 +291,14 @@ int Convolution1x1Int8CPUKernel::InitParam() {
 
 #ifdef ENABLE_ARM32
   row_pack_count = C4NUM;
-  col_pack_count = C2NUM;
+  col_pack_count = C8NUM;
 #else
   if (support_optimize_) {
     row_pack_count = C4NUM;
     col_pack_count = C16NUM;
   } else {
-    row_pack_count = C4NUM;
-    col_pack_count = C4NUM;
+    row_pack_count = C8NUM;
+    col_pack_count = C8NUM;
   }
 #endif
 
@@ -346,62 +351,34 @@ void Convolution1x1Int8CPUKernel::Pre1x1Trans(int8_t *src_input, int8_t *src_out
   return;
 }
 
-int Convolution1x1Int8CPUKernel::RunArm64(int task_id) {
-  int cur_stride = thread_stride_ * C4NUM;
-  int res_stride = matmul_param_->row_ - task_id * thread_stride_ * C4NUM;
+int Convolution1x1Int8CPUKernel::RunArm(int task_id) {
+#ifdef ENABLE_ARM32
+  int tile_num = C4NUM;
+#else
+  int tile_num = C8NUM;
+#endif
+  int cur_stride = thread_stride_ * tile_num;
+  int res_stride = matmul_param_->row_ - task_id * thread_stride_ * tile_num;
   int cur_hw = MSMIN(cur_stride, res_stride);
   if (cur_hw <= 0) {
     return RET_OK;
   }
 
-  int8_t *hw_in = input_ptr_ + task_id * thread_stride_ * C4NUM * conv_param_->input_channel_;
-  int8_t *hw_out = output_ptr_ + task_id * thread_stride_ * C4NUM * conv_param_->output_channel_;
-  int8_t *hw_packed_in = packed_input_ + task_id * thread_stride_ * C4NUM * matmul_param_->deep_16_;
-  int32_t *hw_input_sum = filter_peroc_ ? input_sum_ + task_id * thread_stride_ * C4NUM * matmul_param_->col_4_
-                                        : input_sum_ + task_id * thread_stride_ * C4NUM;
+  int8_t *hw_in = input_ptr_ + task_id * thread_stride_ * tile_num * conv_param_->input_channel_;
+  int8_t *hw_out = output_ptr_ + task_id * thread_stride_ * tile_num * conv_param_->output_channel_;
+  int8_t *hw_packed_in = packed_input_ + task_id * thread_stride_ * tile_num * matmul_param_->deep_;
+  int32_t *hw_input_sum = filter_peroc_ ? input_sum_ + task_id * thread_stride_ * tile_num * matmul_param_->col_8_
+                                        : input_sum_ + task_id * thread_stride_ * tile_num;
 
-  RowMajor2Row16x4MajorInt8(hw_in, hw_packed_in, cur_hw, matmul_param_->deep_);
-
-  if (filter_peroc_) {
-    PackInputSum16x4PerChannel(hw_packed_in, hw_input_sum, filter_zp_ptr_, cur_hw, matmul_param_->deep_,
-                               matmul_param_->col_);
-  } else {
-    PackInputSum16x4PerLayer(hw_packed_in, hw_input_sum, conv_param_->conv_quant_arg_.filter_quant_args_[0].zp_,
-                             UP_ROUND(cur_hw, C4NUM), matmul_param_->deep_16_);
-  }
+#ifdef ENABLE_ARM32
+  RowMajor2Col4MajorInt8(hw_in, hw_packed_in, cur_hw, matmul_param_->deep_);
+#else
+  RowMajor2Col8MajorInt8(hw_in, hw_packed_in, cur_hw, matmul_param_->deep_);
+#endif
+  PackInputSumInt8(hw_packed_in, hw_input_sum, filter_zp_ptr_, conv_param_);
 
   Conv1x1Int8(hw_packed_in, packed_weight_, hw_out, hw_input_sum, reinterpret_cast<int32_t *>(bias_data_), cur_hw,
-              matmul_param_->col_, matmul_param_->deep_16_, left_shift_, right_shift_, multiplier_, conv_param_);
-  return RET_OK;
-}
-
-int Convolution1x1Int8CPUKernel::RunArm32(int task_id) {
-  int cur_stride = thread_stride_ * C4NUM;
-  int res_stride = matmul_param_->row_ - task_id * thread_stride_ * C4NUM;
-  int cur_hw = MSMIN(cur_stride, res_stride);
-  if (cur_hw <= 0) {
-    return RET_OK;
-  }
-
-  int8_t *hw_in = input_ptr_ + task_id * thread_stride_ * C4NUM * conv_param_->input_channel_;
-  int8_t *hw_out = output_ptr_ + task_id * thread_stride_ * C4NUM * conv_param_->output_channel_;
-  int8_t *hw_packed_in = packed_input_ + task_id * thread_stride_ * C4NUM * matmul_param_->deep_16_;
-  int32_t *hw_input_sum = filter_peroc_ ? input_sum_ + task_id * thread_stride_ * C4NUM * matmul_param_->col_2_
-                                        : input_sum_ + task_id * thread_stride_ * C4NUM;
-
-  RowMajor2Row16x4MajorInt8(hw_in, hw_packed_in, cur_hw, matmul_param_->deep_);
-
-  if (filter_peroc_) {
-    PackInputSum16x4PerChannelArm32(hw_packed_in, hw_input_sum, filter_zp_ptr_, cur_hw, conv_param_->input_channel_,
-                                    conv_param_->output_channel_);
-  } else {
-    PackInputSum16x4PerLayer(hw_packed_in, hw_input_sum, conv_param_->conv_quant_arg_.filter_quant_args_[0].zp_,
-                             UP_ROUND(cur_hw, C4NUM), matmul_param_->deep_16_);
-  }
-
-  Conv1x1Int8Arm32(hw_packed_in, packed_weight_, hw_out, hw_input_sum, reinterpret_cast<int32_t *>(bias_data_), cur_hw,
-                   matmul_param_->col_, matmul_param_->deep_16_, left_shift_, right_shift_, multiplier_, conv_param_);
-
+              matmul_param_->col_, matmul_param_->deep_, left_shift_, right_shift_, multiplier_, conv_param_);
   return RET_OK;
 }
 
@@ -432,15 +409,11 @@ int Convolution1x1Int8CPUKernel::RunArm64Opt(int task_id) {
 }
 
 int Convolution1x1Int8CPUKernel::DoRun(int task_id) {
-#ifdef ENABLE_ARM32
-  return RunArm32(task_id);
-#else
   if (support_optimize_) {
     return RunArm64Opt(task_id);
   } else {
-    return RunArm64(task_id);
+    return RunArm(task_id);
   }
-#endif
 }
 
 int Convolution1x1Int8Run(void *cdata, int task_id) {

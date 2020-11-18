@@ -48,8 +48,7 @@ class Convolution1x1Int8CPUKernel : public ConvolutionBaseCPUKernel {
   int DoRun(int task_id);
 
  private:
-  int RunArm32(int task_id);
-  int RunArm64(int task_id);
+  int RunArm(int task_id);
   int RunArm64Opt(int task_id);
 
  private:
