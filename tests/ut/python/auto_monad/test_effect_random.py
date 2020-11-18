@@ -13,11 +13,12 @@
 # limitations under the License.
 # ==============================================================================
 import numpy as np
-import mindspore as ms
+import mindspore.nn as nn
 import mindspore.ops.operations as P
 import mindspore.nn.probability.distribution as msd
-from mindspore.nn import Cell
 from mindspore import context, Tensor
+from mindspore.ops import composite as C
+from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
 from mindspore import dtype
 
@@ -25,7 +26,7 @@ context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
 
 # https://gitee.com/mindspore/mindspore/issues/I24GPL?from=project-issue
-class Sampling(Cell):
+class Sampling(nn.Cell):
     """
     Test class: sample of Normal distribution.
     """
@@ -57,7 +58,121 @@ def test_sample_graph():
         "The results should be different!"
 
 
-class StandardNormalNet(Cell):
+class CompositeNormalNet(nn.Cell):
+    def __init__(self, shape=None, seed=0):
+        super(CompositeNormalNet, self).__init__()
+        self.shape = shape
+        self.seed = seed
+
+    def construct(self, mean, stddev):
+        s1 = C.normal(self.shape, mean, stddev, self.seed)
+        s2 = C.normal(self.shape, mean, stddev, self.seed)
+        s3 = C.normal(self.shape, mean, stddev, self.seed)
+        return s1, s2, s3
+
+
+def test_composite_normal():
+    shape = (3, 2, 4)
+    mean = Tensor(0.0, mstype.float32)
+    stddev = Tensor(1.0, mstype.float32)
+    net = CompositeNormalNet(shape)
+    s1, s2, s3 = net(mean, stddev)
+    assert ((s1 != s2).any() and (s1 != s3).any() and (s2 != s3).any()), \
+        "The results should be different!"
+
+
+class CompositeLaplaceNet(nn.Cell):
+    def __init__(self, shape=None, seed=0):
+        super(CompositeLaplaceNet, self).__init__()
+        self.shape = shape
+        self.seed = seed
+
+    def construct(self, mean, lambda_param):
+        s1 = C.laplace(self.shape, mean, lambda_param, self.seed)
+        s2 = C.laplace(self.shape, mean, lambda_param, self.seed)
+        s3 = C.laplace(self.shape, mean, lambda_param, self.seed)
+        return s1, s2, s3
+
+
+def test_composite_laplace():
+    shape = (3, 2, 4)
+    mean = Tensor(1.0, mstype.float32)
+    lambda_param = Tensor(1.0, mstype.float32)
+    net = CompositeLaplaceNet(shape)
+    s1, s2, s3 = net(mean, lambda_param)
+    assert ((s1 != s2).any() and (s1 != s3).any() and (s2 != s3).any()), \
+        "The results should be different!"
+
+
+class CompositeGammaNet(nn.Cell):
+    def __init__(self, shape=None, seed=0):
+        super(CompositeGammaNet, self).__init__()
+        self.shape = shape
+        self.seed = seed
+
+    def construct(self, alpha, beta):
+        s1 = C.gamma(self.shape, alpha, beta, self.seed)
+        s2 = C.gamma(self.shape, alpha, beta, self.seed)
+        s3 = C.gamma(self.shape, alpha, beta, self.seed)
+        return s1, s2, s3
+
+
+def test_composite_gamma():
+    shape = (3, 2, 4)
+    alpha = Tensor(1.0, mstype.float32)
+    beta = Tensor(1.0, mstype.float32)
+    net = CompositeGammaNet(shape)
+    s1, s2, s3 = net(alpha, beta)
+    assert ((s1 != s2).any() and (s1 != s3).any() and (s2 != s3).any()), \
+        "The results should be different!"
+
+
+class CompositePoissonNet(nn.Cell):
+    def __init__(self, shape=None, seed=0):
+        super(CompositePoissonNet, self).__init__()
+        self.shape = shape
+        self.seed = seed
+
+    def construct(self, mean):
+        s1 = C.poisson(self.shape, mean, self.seed)
+        s2 = C.poisson(self.shape, mean, self.seed)
+        s3 = C.poisson(self.shape, mean, self.seed)
+        return s1, s2, s3
+
+
+def test_composite_poisson():
+    shape = (3, 2, 4)
+    mean = Tensor(2.0, mstype.float32)
+    net = CompositePoissonNet(shape)
+    s1, s2, s3 = net(mean)
+    assert ((s1 != s2).any() and (s1 != s3).any() and (s2 != s3).any()), \
+        "The results should be different!"
+
+
+class CompositeUniformNet(nn.Cell):
+    def __init__(self, shape=None, seed=0):
+        super(CompositeUniformNet, self).__init__()
+        self.shape = shape
+        self.seed = seed
+
+    def construct(self, a, b):
+        s1 = C.uniform(self.shape, a, b, self.seed)
+        s2 = C.uniform(self.shape, a, b, self.seed)
+        s3 = C.uniform(self.shape, a, b, self.seed)
+        return s1, s2, s3
+
+
+def test_composite_uniform():
+    shape = (3, 2, 4)
+    a = Tensor(0.0, mstype.float32)
+    b = Tensor(1.0, mstype.float32)
+    net = CompositeUniformNet(shape)
+    s1, s2, s3 = net(a, b)
+    assert ((s1 != s2).any() and (s1 != s3).any() and (s2 != s3).any()), \
+        "The results should be different!"
+
+
+class StandardNormalNet(nn.Cell):
     def __init__(self, shape, seed=0, seed2=0):
         super(StandardNormalNet, self).__init__()
         self.shape = shape
@@ -80,7 +195,7 @@ def test_standard_normal():
         "The results should be different!"
 
 
-class StandardLaplaceNet(Cell):
+class StandardLaplaceNet(nn.Cell):
     def __init__(self, shape, seed=0, seed2=0):
         super(StandardLaplaceNet, self).__init__()
         self.shape = shape
@@ -103,7 +218,7 @@ def test_standard_laplace():
         "The results should be different!"
 
 
-class GammaNet(Cell):
+class GammaNet(nn.Cell):
     def __init__(self, shape, alpha, beta, seed=0, seed2=0):
         super(GammaNet, self).__init__()
         self.shape = shape
@@ -122,15 +237,15 @@ class GammaNet(Cell):
 
 def test_gamma():
     shape = (4, 16)
-    alpha = Tensor(1.0, ms.float32)
-    beta = Tensor(1.0, ms.float32)
+    alpha = Tensor(1.0, mstype.float32)
+    beta = Tensor(1.0, mstype.float32)
     net = GammaNet(shape, alpha, beta)
     s1, s2, s3 = net()
     assert ((s1 != s2).any() and (s1 != s3).any() and (s2 != s3).any()), \
         "The results should be different!"
 
 
-class PoissonNet(Cell):
+class PoissonNet(nn.Cell):
     def __init__(self, shape, seed=0, seed2=0):
         super(PoissonNet, self).__init__()
         self.shape = shape
@@ -147,14 +262,14 @@ class PoissonNet(Cell):
 
 def test_poisson():
     shape = (4, 16)
-    mean = Tensor(5.0, ms.float32)
+    mean = Tensor(5.0, mstype.float32)
     net = PoissonNet(shape=shape)
     s1, s2, s3 = net(mean)
     assert ((s1 != s2).any() and (s1 != s3).any() and (s2 != s3).any()), \
         "The results should be different!"
 
 
-class UniformIntNet(Cell):
+class UniformIntNet(nn.Cell):
     def __init__(self, shape, seed=0, seed2=0):
         super(UniformIntNet, self).__init__()
         self.shape = shape
@@ -171,15 +286,15 @@ class UniformIntNet(Cell):
 
 def test_uniform_int():
     shape = (4, 16)
-    minval = Tensor(1, ms.int32)
-    maxval = Tensor(5, ms.int32)
+    minval = Tensor(1, mstype.int32)
+    maxval = Tensor(5, mstype.int32)
     net = UniformIntNet(shape)
     s1, s2, s3 = net(minval, maxval)
     assert ((s1 != s2).any() and (s1 != s3).any() and (s2 != s3).any()), \
         "The results should be different!"
 
 
-class UniformRealNet(Cell):
+class UniformRealNet(nn.Cell):
     def __init__(self, shape, seed=0, seed2=0):
         super(UniformRealNet, self).__init__()
         self.shape = shape
