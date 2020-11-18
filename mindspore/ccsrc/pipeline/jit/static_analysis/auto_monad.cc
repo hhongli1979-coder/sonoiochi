@@ -518,11 +518,9 @@ class SideEffectFinder {
     // For primitive, get effect info from its attributes and inputs.
     auto prim = GetPrimitive(cnode);
     if (prim) {
-      // Handle 'return' cnode.
+      // Skip 'return' cnode.
       if (IsPrimitiveEquals(prim, prim::kPrimReturn)) {
-        // 'Return' has no side effects, but requires a 'load' when a parameter is directly returned.
-        auto load = (cnode->size() > 1 && (GetRefParameter(cnode->input(1)) != nullptr));
-        return {EffectInfo::kDetected, false, false, load};
+        return {EffectInfo::kDetected, false, false, false};
       }
       // Special handling for 'call' cnode.
       if (IsPrimitiveEquals(prim, prim::kPrimCall)) {
