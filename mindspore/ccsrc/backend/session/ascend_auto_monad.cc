@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -142,7 +142,8 @@ class AscendAutoMonadContext : public BaseContext {
     // Find parameter in pool by the given abstract.
     auto iter = std::find_if(para_pool_.begin(), para_pool_.end(), [&abs](auto &para) {
       auto para_abs = para->abstract();
-      return para_abs && (*para_abs == *abs);
+      // Reuse output parameter with compatible abstract.
+      return IsCompatible(abs, para_abs);
     });
     // Return the parameter if found.
     if (iter != para_pool_.end()) {
@@ -156,6 +157,21 @@ class AscendAutoMonadContext : public BaseContext {
     // Save new para to pool.
     para_pool_.push_back(out_para);
     return out_para;
+  }
+
+ private:
+  // Check if one abstract is compatible with another abstract.
+  static bool IsCompatible(const abstract::AbstractBasePtr &a1, const abstract::AbstractBasePtr &a2) {
+    if (a1 == nullptr || a2 == nullptr) {
+      return false;
+    }
+    if (a1->isa<abstract::AbstractTensor>() && a2->isa<abstract::AbstractTensor>()) {
+      // This make AbstractRef compatible with AbstractTensor.
+      auto &t1 = static_cast<abstract::AbstractTensor &>(*a1);
+      auto &t2 = static_cast<abstract::AbstractTensor &>(*a2);
+      return t1 == t2;
+    }
+    return *a1 == *a2;
   }
 
  private:
@@ -600,8 +616,7 @@ class ExecuteOrderGenerator {
     return AnfAlgo::GetNodeAttr<std::vector<KernelGraphPtr>>(cnode, kAttrChildGraph);
   }
 
-  void EraseNodeFromExecOrder(const AnfNodePtr &node,
-                              const NotNull<std::vector<CNodePtr> *> exec_order) {
+  void EraseNodeFromExecOrder(const AnfNodePtr &node, const NotNull<std::vector<CNodePtr> *> exec_order) {
     MS_EXCEPTION_IF_NULL(node);
     auto exec_iter = std::find(exec_order->begin(), exec_order->end(), node);
     if (exec_iter == exec_order->end()) {
