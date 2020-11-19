@@ -79,6 +79,217 @@ void RowMajor2Row4x16MajorInt8(const int8_t *src_ptr, int8_t *dst_ptr, int row, 
   }
 }
 
+void RowMajor2Col8MajorInt8(const int8_t *src_ptr, int8_t *dst_ptr, int row, int col) {
+  size_t row8 = row / C8NUM * C8NUM;
+  size_t col8 = col / C8NUM * C8NUM;
+  const int8_t *src_r = src_ptr;
+  int8_t *dst_r = dst_ptr;
+  size_t ri = 0;
+  for (; ri < row8; ri += C8NUM) {
+    size_t ci = 0;
+    for (; ci < col8; ci += C8NUM) {
+      const int8_t *src_c = src_r + ci;
+      int8_t *dst_c = dst_r + ci * C8NUM;
+#ifdef ENABLE_ARM64
+      size_t stride = col * sizeof(int8_t);
+      asm volatile(
+        "mov x10, %[src_c]\n"
+        "mov x11, %[dst_c]\n"
+
+        "ld1 {v0.8b}, [x10], %[stride]\n"
+        "ld1 {v1.8b}, [x10], %[stride]\n"
+        "ld1 {v2.8b}, [x10], %[stride]\n"
+        "ld1 {v3.8b}, [x10], %[stride]\n"
+        "ld1 {v4.8b}, [x10], %[stride]\n"
+        "ld1 {v5.8b}, [x10], %[stride]\n"
+        "ld1 {v6.8b}, [x10], %[stride]\n"
+        "ld1 {v7.8b}, [x10], %[stride]\n"
+
+        "zip1 v8.8b, v0.8b, v1.8b\n"
+        "zip1 v9.8b, v2.8b, v3.8b\n"
+        "zip1 v10.8b, v4.8b, v5.8b\n"
+        "zip1 v11.8b, v6.8b, v7.8b\n"
+
+        "trn1 v12.4h, v8.4h, v9.4h\n"
+        "trn1 v14.4h, v10.4h, v11.4h\n"
+        "trn2 v13.4h, v8.4h, v9.4h\n"
+        "trn2 v15.4h, v10.4h, v11.4h\n"
+
+        "trn1 v16.2s, v12.2s, v14.2s\n"
+        "trn2 v18.2s, v12.2s, v14.2s\n"
+        "trn1 v17.2s, v13.2s, v15.2s\n"
+        "trn2 v19.2s, v13.2s, v15.2s\n"
+
+        "zip2 v8.8b, v0.8b, v1.8b\n"
+        "zip2 v9.8b, v2.8b, v3.8b\n"
+        "zip2 v10.8b, v4.8b, v5.8b\n"
+        "zip2 v11.8b, v6.8b, v7.8b\n"
+
+        "trn1 v12.4h, v8.4h, v9.4h\n"
+        "trn1 v14.4h, v10.4h, v11.4h\n"
+        "trn2 v13.4h, v8.4h, v9.4h\n"
+        "trn2 v15.4h, v10.4h, v11.4h\n"
+
+        "trn1 v20.2s, v12.2s, v14.2s\n"
+        "trn2 v22.2s, v12.2s, v14.2s\n"
+        "trn1 v21.2s, v13.2s, v15.2s\n"
+        "trn2 v23.2s, v13.2s, v15.2s\n"
+
+        "st1 {v16.8b}, [x11], #8\n"
+        "st1 {v17.8b}, [x11], #8\n"
+        "st1 {v18.8b}, [x11], #8\n"
+        "st1 {v19.8b}, [x11], #8\n"
+        "st1 {v20.8b}, [x11], #8\n"
+        "st1 {v21.8b}, [x11], #8\n"
+        "st1 {v22.8b}, [x11], #8\n"
+        "st1 {v23.8b}, [x11], #8\n"
+        :
+        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
+        : "x10", "x11", "x12", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13",
+          "v14", "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23");
+#elif ENABLE_ARM32
+      size_t stride = col * sizeof(int8_t);
+      asm volatile(
+        "mov r10, %[src_c]\n"
+        "mov r11, %[dst_c]\n"
+
+        "vld1.8 d0, [r10]\n"
+        "add r10, r10, %[stride]\n"
+        "vld1.8 d1, [r10]\n"
+        "add r10, r10, %[stride]\n"
+        "vld1.8 d2, [r10]\n"
+        "add r10, r10, %[stride]\n"
+        "vld1.8 d3, [r10]\n"
+        "add r10, r10, %[stride]\n"
+        "vld1.8 d4, [r10]\n"
+        "add r10, r10, %[stride]\n"
+        "vld1.8 d5, [r10]\n"
+        "add r10, r10, %[stride]\n"
+        "vld1.8 d6, [r10]\n"
+        "add r10, r10, %[stride]\n"
+        "vld1.8 d7, [r10]\n"
+        "add r10, r10, %[stride]\n"
+
+        "vtrn.8 d0, d1\n"
+        "vtrn.8 d2, d3\n"
+        "vtrn.8 d4, d5\n"
+        "vtrn.8 d6, d7\n"
+
+        "vtrn.16 d0, d2\n"
+        "vtrn.16 d1, d3\n"
+        "vtrn.16 d4, d6\n"
+        "vtrn.16 d5, d7\n"
+
+        "vtrn.32 d0, d4\n"
+        "vtrn.32 d1, d5\n"
+        "vtrn.32 d2, d6\n"
+        "vtrn.32 d3, d7\n"
+
+        "vst1.8 d0, [r11]!\n"
+        "vst1.8 d1, [r11]!\n"
+        "vst1.8 d2, [r11]!\n"
+        "vst1.8 d3, [r11]!\n"
+        "vst1.8 d4, [r11]!\n"
+        "vst1.8 d5, [r11]!\n"
+        "vst1.8 d6, [r11]!\n"
+        "vst1.8 d7, [r11]!\n"
+        :
+        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
+        : "r10", "r11", "q0", "q1", "q2", "q3");
+#else
+      for (int tr = 0; tr < C8NUM; tr++) {
+        for (int tc = 0; tc < C8NUM; tc++) {
+          dst_c[tc * C8NUM + tr] = src_c[tr * col + tc];
+        }
+      }
+#endif
+    }
+    for (; ci < col; ci++) {
+      const int8_t *src_c = src_r + ci;
+      int8_t *dst_c = dst_r + ci * C8NUM;
+      for (size_t i = 0; i < C8NUM; i++) {
+        dst_c[i] = src_c[i * col];
+      }
+    }
+    src_r += C8NUM * col;
+    dst_r += C8NUM * col;
+  }
+  for (; ri < row; ri++) {
+    for (size_t i = 0; i < col; i++) {
+      dst_r[i * C8NUM] = src_r[i];
+    }
+    src_r += col;
+    dst_r += 1;
+  }
+  return;
+}
+
+void RowMajor2Col4MajorInt8(const int8_t *src_ptr, int8_t *dst_ptr, int row, int col) {
+  size_t row4 = row / C4NUM * C4NUM;
+  size_t col8 = col / C8NUM * C8NUM;
+  const int8_t *src_r = src_ptr;
+  int8_t *dst_r = dst_ptr;
+  size_t ri = 0;
+  for (; ri < row4; ri += C4NUM) {
+    size_t ci = 0;
+    for (; ci < col8; ci += C8NUM) {
+      const int8_t *src_c = src_r + ci;
+      int8_t *dst_c = dst_r + ci * C4NUM;
+#ifdef ENABLE_ARM32
+      size_t stride = col * sizeof(int8_t);
+      asm volatile(
+        "mov r10, %[src_c]\n"
+        "mov r11, %[dst_c]\n"
+
+        "vld1.8 {d0}, [r10], %[stride]\n"
+        "vld1.8 {d1}, [r10], %[stride]\n"
+        "vld1.8 {d2}, [r10], %[stride]\n"
+        "vld1.8 {d3}, [r10], %[stride]\n"
+
+        "vtrn.8 d0, d1\n"
+        "vtrn.8 d2, d3\n"
+
+        "vtrn.16 d0, d2\n"
+        "vtrn.16 d1, d3\n"
+
+        "vtrn.32 d0, d1\n"
+        "vtrn.32 d2, d3\n"
+
+        "vst1.8 d0, [r11]!\n"
+        "vst1.8 d2, [r11]!\n"
+        "vst1.8 d1, [r11]!\n"
+        "vst1.8 d3, [r11]!\n"
+        :
+        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
+        : "r10", "r11", "q0", "q1");
+#else
+      for (int tr = 0; tr < C4NUM; tr++) {
+        for (int tc = 0; tc < C8NUM; tc++) {
+          dst_c[tc * C4NUM + tr] = src_c[tr * col + tc];
+        }
+      }
+#endif
+    }
+    for (; ci < col; ci++) {
+      const int8_t *src_c = src_r + ci;
+      int8_t *dst_c = dst_r + ci * C4NUM;
+      for (size_t i = 0; i < C4NUM; i++) {
+        dst_c[i] = src_c[i * col];
+      }
+    }
+    src_r += C4NUM * col;
+    dst_r += C4NUM * col;
+  }
+  for (; ri < row; ri++) {
+    for (size_t i = 0; i < col; i++) {
+      dst_r[i * C4NUM] = src_r[i];
+    }
+    src_r += col;
+    dst_r += 1;
+  }
+  return;
+}
+
 void RowMajor2Row16x4MajorInt8(int8_t *src_ptr, int8_t *dst_ptr, int row, int col) {
   /* Row-major to row16x4-major (block row-major) */
   int col16 = UP_ROUND(col, C16NUM);
@@ -301,6 +512,42 @@ void MatMulInt8_4x16_r(const int8_t *a, const int8_t *b, int8_t *dst, size_t row
         value = value + a[ai] * b[bi];
       }
       int32_t cur_input_sum = per_channel ? input_sum[r] * filter_zp[c] : input_sum[r];
+      value -= cur_input_sum;
+      value += bias[c];
+      int32_t cur_left_shift = per_channel ? left_shift[c] : left_shift[0];
+      int32_t cur_right_shift = per_channel ? right_shift[c] : right_shift[0];
+      int32_t cur_multiplier = per_channel ? multiplier[c] : multiplier[0];
+      value = MultiplyByQuantizedMultiplier(value, cur_multiplier, cur_left_shift, cur_right_shift) + output_zp;
+      value = MSMIN(maxi, value);
+      value = MSMAX(mini, value);
+      dst[ci] = (int8_t)value;
+    }
+  }
+  return;
+}
+
+void MatMulInt8_8nXn8_r(const int8_t *a, const int8_t *b, int8_t *dst, size_t row, size_t col, size_t deep,
+                        size_t stride, const int32_t *input_sum, const int32_t *bias, int32_t *left_shift,
+                        int32_t *right_shift, int32_t *multiplier, int32_t output_zp, int32_t mini, int32_t maxi,
+                        size_t per_channel) {
+  /*  col8xdeep-major * row8xdeep-major => (int8)row-major  */
+#ifdef ENABLE_ARM32
+  int tile_num = C4NUM;
+#else
+  int tile_num = C8NUM;
+#endif
+  for (int r = 0; r < row; r++) {
+    for (int c = 0; c < col; c++) {
+      int r8div = r / tile_num, r8mod = r % tile_num;
+      int c8div = c / C8NUM, c8mod = c % C8NUM;
+      size_t ci = r * stride + c;
+      int32_t value = 0;
+      for (int d = 0; d < deep; d++) {
+        size_t ai = r8div * deep * tile_num + d * tile_num + r8mod;
+        size_t bi = c8div * deep * C8NUM + d * C8NUM + c8mod;
+        value = value + a[ai] * b[bi];
+      }
+      int32_t cur_input_sum = per_channel ? input_sum[r * UP_ROUND(stride, C8NUM) + c] : input_sum[r];
       value -= cur_input_sum;
       value += bias[c];
       int32_t cur_left_shift = per_channel ? left_shift[c] : left_shift[0];

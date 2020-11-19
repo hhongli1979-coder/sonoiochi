@@ -118,6 +118,219 @@ void Pack1x1WeightFp32(const float *weight_data, float *packed_weight, ConvParam
   return;
 }
 
+void PackInputSumPerLayer(const int8_t *src, int32_t *dst, int32_t filter_zp, size_t hw, size_t ic, size_t tile_num) {
+  /* normal matmul : 4x16 * 16x4 -> 4x4  */
+  size_t r = 0;
+  for (; r < hw; r += tile_num) {
+    const int8_t *src_ptr = src + r * ic;
+    int32_t *dst_ptr = dst + r;
+#ifdef ENABLE_ARM64
+    asm volatile(
+      "mov x10, %[src_ptr]\n"
+      "mov x11, %[dst_ptr]\n"
+      "mov x12, %[ic]\n"
+
+      "dup v0.4s, wzr\n"
+      "dup v1.4s, wzr\n"
+      "dup v6.4s, %w[filter_zp]\n"
+
+      "1:\n"
+      "ld1 {v2.8b}, [x10], #8\n"
+      "sshll v3.8h, v2.8b, #0\n"
+      "sshll v4.4s, v3.4h, #0\n"
+      "sshll2 v5.4s, v3.8h, #0\n"
+      "add v0.4s, v0.4s, v4.4s\n"
+      "add v1.4s, v1.4s, v5.4s\n"
+      "subs x12, x12, #1\n"
+      "bgt 1b\n"
+
+      "mul v0.4s, v0.4s, v6.4s\n"
+      "mul v1.4s, v1.4s, v6.4s\n"
+      "st1 {v0.4s, v1.4s}, [x11]\n"
+      :
+      : [ dst_ptr ] "r"(dst_ptr), [ src_ptr ] "r"(src_ptr), [ ic ] "r"(ic), [ filter_zp ] "r"(filter_zp)
+      : "x10", "x11", "x12", "v0", "v1", "v2", "v3", "v4", "v5", "v6");
+#elif ENABLE_ARM32
+    asm volatile(
+      "mov r10, %[src_ptr]\n"
+      "mov r11, %[dst_ptr]\n"
+      "mov r12, %[ic]\n"
+
+      "veor q0, q0, q0\n"
+      "vdup.32 q1, %[filter_zp]\n"
+
+      "1:\n"
+      "vld1.32 d4[0], [r10]!\n"
+      "vmovl.s8 q3, d4\n"
+      "vmovl.s16 q4, d6\n"
+      "vadd.s32 q0, q0, q4\n"
+      "subs r12, r12, #1\n"
+      "bgt 1b\n"
+
+      "vmul.s32 q0, q0, q1\n"
+      "vst1.32 {q0}, [r11]\n"
+      :
+      : [ dst_ptr ] "r"(dst_ptr), [ src_ptr ] "r"(src_ptr), [ ic ] "r"(ic), [ filter_zp ] "r"(filter_zp)
+      : "r10", "r11", "r12", "q0", "q1", "q2", "q3", "q4");
+#else
+    for (int j = 0; j < tile_num; j++) {
+      const int8_t *src_cal = src_ptr + j;
+      int32_t *dst_cal = dst_ptr + j;
+      int tmp_value = 0;
+      for (int c = 0; c < ic; c++) {
+        tmp_value += (int)src_cal[c * tile_num];
+      }
+      *dst_cal = tmp_value * filter_zp;
+    }
+#endif
+  }
+  return;
+}
+
+void PackInputSumPerChannel(const int8_t *src, int32_t *dst, int32_t *zp, size_t hw, size_t ic, size_t oc8,
+                            size_t tile_num) {
+  size_t r = 0;
+  for (; r < hw; r += tile_num) {
+    const int8_t *src_ptr = src + r * ic;
+    int32_t *dst_ptr = dst + r * oc8;
+#ifdef ENABLE_ARM64
+    size_t oc_stride = oc8 * sizeof(float);
+    asm volatile(
+      "mov x9, %[zp]\n"
+      "mov x10, %[src_ptr]\n"
+      "mov x11, %[dst_ptr]\n"
+      "mov x12, %[ic]\n"
+      "mov x13, %[oc8]\n"
+
+      "dup v0.4s, wzr\n"
+      "dup v1.4s, wzr\n"
+
+      "1:\n"
+      "ld1 {v2.8b}, [x10], #8\n"
+      "sshll v3.8h, v2.8b, #0\n"
+      "sshll v4.4s, v3.4h, #0\n"
+      "sshll2 v5.4s, v3.8h, #0\n"
+      "add v0.4s, v0.4s, v4.4s\n"
+      "add v1.4s, v1.4s, v5.4s\n"
+      "subs x12, x12, #1\n"
+      "bgt 1b\n"
+
+      "2:\n"
+      "mov x7, x11\n"
+      "ld1 {v2.4s, v3.4s}, [x9], #32\n"
+      "mul v5.4s, v2.4s, v0.s[0]\n"
+      "mul v6.4s, v3.4s, v0.s[0]\n"
+      "mul v7.4s, v2.4s, v0.s[1]\n"
+      "mul v8.4s, v3.4s, v0.s[1]\n"
+      "st1 {v5.4s, v6.4s}, [x11], %[oc_stride]\n"
+      "mul v9.4s, v2.4s, v0.s[2]\n"
+      "mul v10.4s, v3.4s, v0.s[2]\n"
+      "st1 {v7.4s, v8.4s}, [x11], %[oc_stride]\n"
+      "mul v11.4s, v2.4s, v0.s[3]\n"
+      "mul v12.4s, v3.4s, v0.s[3]\n"
+      "st1 {v9.4s, v10.4s}, [x11], %[oc_stride]\n"
+      "mul v5.4s, v2.4s, v1.s[0]\n"
+      "mul v6.4s, v3.4s, v1.s[0]\n"
+      "st1 {v11.4s, v12.4s}, [x11], %[oc_stride]\n"
+      "mul v7.4s, v2.4s, v1.s[1]\n"
+      "mul v8.4s, v3.4s, v1.s[1]\n"
+      "st1 {v5.4s, v6.4s}, [x11], %[oc_stride]\n"
+      "mul v9.4s, v2.4s, v1.s[2]\n"
+      "mul v10.4s, v3.4s, v1.s[2]\n"
+      "st1 {v7.4s, v8.4s}, [x11], %[oc_stride]\n"
+      "mul v11.4s, v2.4s, v1.s[3]\n"
+      "mul v12.4s, v3.4s, v1.s[3]\n"
+      "st1 {v9.4s, v10.4s}, [x11], %[oc_stride]\n"
+      "st1 {v11.4s, v12.4s}, [x11], %[oc_stride]\n"
+      "add x11, x7, #32\n"
+      "subs x13, x13, #8\n"
+      "bgt 2b\n"
+      :
+      : [ dst_ptr ] "r"(dst_ptr), [ src_ptr ] "r"(src_ptr), [ ic ] "r"(ic), [ zp ] "r"(zp), [ oc8 ] "r"(oc8),
+        [ oc_stride ] "r"(oc_stride)
+      : "x7", "x9", "x10", "x11", "x12", "x13", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10",
+        "v11", "v12");
+#elif ENABLE_ARM32
+    size_t oc_stride = oc8 * sizeof(float);
+    asm volatile(
+      "mov r4, %[zp]\n"
+      "mov r10, %[src_ptr]\n"
+      "mov r11, %[dst_ptr]\n"
+      "mov r12, %[ic]\n"
+      "mov r6, %[oc8]\n"
+
+      "veor q0, q0, q0\n"
+
+      "1:\n"
+      "vld1.8 d4, [r10]!\n"
+      "vmovl.s8 q3, d4\n"
+      "vmovl.s16 q4, d6\n"
+      "vadd.s32 q0, q0, q4\n"
+      "subs r12, r12, #1\n"
+      "bgt 1b\n"
+
+      "2:\n"
+      "mov r5, r11\n"
+      "vld1.32 {q2-q3}, [r4]!\n"
+      "vmul.s32 q5, q2, d0[0]\n"
+      "vmul.s32 q6, q3, d0[0]\n"
+      "vmul.s32 q7, q2, d0[1]\n"
+      "vmul.s32 q8, q3, d0[1]\n"
+      "vst1.32 {q5-q6}, [r11]\n"
+      "add r11, r11, %[oc_stride]\n"
+      "vmul.s32 q9, q2, d1[0]\n"
+      "vmul.s32 q10, q3, d1[0]\n"
+      "vst1.32 {q7-q8}, [r11]\n"
+      "add r11, r11, %[oc_stride]\n"
+      "vmul.s32 q11, q2, d1[1]\n"
+      "vmul.s32 q12, q3, d1[1]\n"
+      "vst1.32 {q9-q10}, [r11]\n"
+      "add r11, r11, %[oc_stride]\n"
+      "vst1.32 {q11-q12}, [r11]\n"
+      "add r11, r11, %[oc_stride]\n"
+      "add r11, r5, #32\n"
+      "subs r6, r6, #8\n"
+      "bgt 2b\n"
+      :
+      : [ dst_ptr ] "r"(dst_ptr), [ src_ptr ] "r"(src_ptr), [ ic ] "r"(ic), [ zp ] "r"(zp), [ oc8 ] "r"(oc8),
+        [ oc_stride ] "r"(oc_stride)
+      : "r4", "r5", "r6", "r10", "r11", "r12", "q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", "q10", "q11",
+        "q12");
+#else
+    for (int j = 0; j < tile_num; j++) {
+      const int8_t *src_cal = src_ptr + j;
+      int32_t *dst_cal = dst_ptr + j * oc8;
+      int tmp_value = 0;
+      for (int c = 0; c < ic; c++) {
+        tmp_value += (int)src_cal[c * tile_num];
+      }
+      for (int c = 0; c < oc8; c++) {
+        int32_t *dst_oc = dst_cal + c;
+        *dst_oc = tmp_value * zp[c];
+      }
+    }
+#endif
+  }
+  return;
+}
+
+void PackInputSumInt8(const int8_t *input, int32_t *input_sum, int32_t *filter_zp, ConvParameter *conv_param) {
+#ifdef ENABLE_ARM32
+  size_t tile_num = C4NUM;
+#else
+  size_t tile_num = C8NUM;
+#endif
+  size_t hw = UP_ROUND(conv_param->input_h_ * conv_param->input_w_, tile_num);
+  size_t ic = conv_param->input_channel_;
+  if (conv_param->conv_quant_arg_.filter_arg_num_ == 1) {
+    PackInputSumPerLayer(input, input_sum, conv_param->conv_quant_arg_.filter_quant_args_[0].zp_, hw, ic, tile_num);
+  } else {
+    size_t oc8 = UP_ROUND(conv_param->output_channel_, C8NUM);
+    PackInputSumPerChannel(input, input_sum, filter_zp, hw, ic, oc8, tile_num);
+  }
+  return;
+}
+
 void PackInputSum16x4PerLayer(const int8_t *src, int32_t *dst, int32_t filter_zp, size_t row4, size_t col16) {
   /* normal matmul : 4x16 * 16x4 -> 4x4  */
 #ifdef ENABLE_ARM
