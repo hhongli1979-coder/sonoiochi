@@ -423,6 +423,10 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
         >>> print(result)
         (256,)
     """
+    __mindspore_signature__ = (
+        sig.make_sig('x', dtype=sig.sig_dtype.T),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T1)
+    )
 
     @prim_attr_register
     def __init__(self, count=256, seed=0, seed2=0):
@@ -431,13 +435,14 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
         Validator.check_positive_int(count, "count", self.name)
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
+        self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, x_shape):
+    def infer_shape(self, x_shape, u):
         Validator.check_int(len(x_shape), 1, Rel.GE, "input_x rank", self.name)
         Validator.check_int(len(x_shape), 5, Rel.LE, "input_x rank", self.name)
         return ([self.count, len(x_shape)], [self.count])
 
-    def infer_dtype(self, x_dtype):
+    def infer_dtype(self, x_dtype, u):
         Validator.check_tensor_dtype_valid('x', x_dtype, [mstype.bool_], self.name)
         return (mstype.int32, mstype.bool_)
 
@@ -477,6 +482,12 @@ class RandomCategorical(PrimitiveWithInfer):
         >>> print(result)
         (10, 8)
     """
+    __mindspore_signature__ = (
+        sig.make_sig('logits', dtype=sig.sig_dtype.T),
+        sig.make_sig('num_samples', dtype=sig.sig_dtype.T1),
+        sig.make_sig('seed', dtype=sig.sig_dtype.T2),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T3)
+    )
 
     @prim_attr_register
     def __init__(self, dtype=mstype.int64):
@@ -485,10 +496,11 @@ class RandomCategorical(PrimitiveWithInfer):
 
         valid_values = (mstype.int32, mstype.int16, mstype.int64)
         Validator.check_type_name("dtype", dtype, valid_values, self.name)
-        self.init_prim_io_names(inputs=['logits', 'num_samples', 'seed'],
+        self.init_prim_io_names(inputs=['logits', 'num_samples', 'seed', 'u'],
                                 outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
 
-    def __infer__(self, logits, num_samples, seed):
+    def __infer__(self, logits, num_samples, seed, u):
         logits_dtype = logits['dtype']
         valid_dtypes = (mstype.float32, mstype.float16, mstype.float64)
         Validator.check_tensor_dtype_valid('logits', logits_dtype, valid_dtypes, self.name)
