@@ -30,7 +30,18 @@ namespace dataset {
 SyncWaitNode::SyncWaitNode(std::shared_ptr<DatasetNode> child, const std::string &condition_name, int32_t num_batch,
                            py::function callback)
     : condition_name_(condition_name), num_batch_(num_batch), callback_(callback) {
-  this->children.push_back(child);
+  this->AddChild(child);
+}
+
+std::shared_ptr<DatasetNode> SyncWaitNode::Copy() {
+  auto node = std::make_shared<SyncWaitNode>(nullptr, condition_name_, num_batch_, callback_);
+  return node;
+}
+
+std::string SyncWaitNode::Print() const {
+  std::string me =
+    Name() + "(cond_name:" + condition_name_ + ",num_batch:" + std::to_string(num_batch_) + "<pyfunc>" + ")";
+  return me;
 }
 
 // Function to build the BarrierOp

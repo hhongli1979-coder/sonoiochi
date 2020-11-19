@@ -23,6 +23,7 @@ namespace dataset {
 
 Status InputValidationPass::Visit(std::shared_ptr<DatasetNode> node, bool *modified) {
   *modified = false;
+  MS_LOG(DEBUG) << "InputValidationPass::Visit(<DatasetNode>): visiting " << node->Name() << ".";
   RETURN_IF_NOT_OK(node->ValidateParams());
   return Status::OK();
 }

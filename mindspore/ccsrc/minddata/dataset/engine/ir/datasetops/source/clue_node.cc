@@ -32,7 +32,7 @@ namespace dataset {
 // Constructor for CLUENode
 CLUENode::CLUENode(const std::vector<std::string> clue_files, std::string task, std::string usage, int64_t num_samples,
                    ShuffleMode shuffle, int32_t num_shards, int32_t shard_id, std::shared_ptr<DatasetCache> cache)
-    : DatasetNode(std::move(cache)),
+    : NonMappableSourceNode(std::move(cache)),
       dataset_files_(clue_files),
       task_(task),
       usage_(usage),
@@ -40,6 +40,18 @@ CLUENode::CLUENode(const std::vector<std::string> clue_files, std::string task, 
       shuffle_(shuffle),
       num_shards_(num_shards),
       shard_id_(shard_id) {}
+
+std::shared_ptr<DatasetNode> CLUENode::Copy() {
+  auto node =
+    std::make_shared<CLUENode>(dataset_files_, task_, usage_, num_samples_, shuffle_, num_shards_, shard_id_, cache_);
+  return node;
+}
+
+std::string CLUENode::Print() const {
+  std::string me = Name() + "(cache:" + ((cache_ != nullptr) ? "true" : "false") + ",..." +
+                   ",num_shards:" + std::to_string(num_shards_) + ",shard_id:" + std::to_string(shard_id_) + ")";
+  return me;
+}
 
 Status CLUENode::ValidateParams() {
   RETURN_IF_NOT_OK(ValidateDatasetFilesParam("CLUENode", dataset_files_));
