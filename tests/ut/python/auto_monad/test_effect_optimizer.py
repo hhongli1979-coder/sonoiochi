@@ -14,12 +14,44 @@
 # ==============================================================================
 import numpy as np
 import mindspore.nn as nn
-import mindspore.ops.operations as P
 from mindspore import context, Tensor
+from mindspore.ops import operations as P
+from mindspore.ops import functional as F
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+
+
+class AdamNet(nn.Cell):
+    def __init__(self, var, m, v):
+        super(AdamNet, self).__init__()
+        self.apply_adam = P.Adam()
+        self.var = Parameter(var, name="var")
+        self.m = Parameter(m, name="m")
+        self.v = Parameter(v, name="v")
+
+    def construct(self, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad):
+        self.apply_adam(self.var, self.m, self.v, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad)
+        return self.var, self.m, self.v
+
+
+def test_apply_adam():
+    var = Tensor(np.ones([3, 3, 3]).astype(np.float32))
+    m = Tensor(np.ones([3, 3, 3]).astype(np.float32))
+    v = Tensor(np.ones([3, 3, 3]).astype(np.float32))
+    net = AdamNet(var, m, v)
+
+    beta1_power = Tensor(0.9, mstype.float32)
+    beta2_power = Tensor(0.999, mstype.float32)
+    lr = Tensor(0.001, mstype.float32)
+    beta1 = Tensor(0.9, mstype.float32)
+    beta2 = Tensor(0.999, mstype.float32)
+    epsilon = Tensor(1e-8, mstype.float32)
+    grad = Tensor(np.random.rand(3, 3, 3).astype(np.float32))
+    new_var, new_m, new_v = net(beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad)
+    assert ((new_var != var).any() and (new_m != m).any() and (new_v != v).any()), \
+        "The results should be different!"
 
 
 class ApplyAdaMaxNet(nn.Cell):
@@ -41,7 +73,7 @@ def test_apply_ada_max():
     v = Tensor(np.random.rand(3, 3).astype(np.float32))
     net = ApplyAdaMaxNet(var, m, v)
 
-    beta1_power =Tensor(0.9, mstype.float32)
+    beta1_power = Tensor(0.9, mstype.float32)
     lr = Tensor(0.001, mstype.float32)
     beta1 = Tensor(0.9, mstype.float32)
     beta2 = Tensor(0.99, mstype.float32)
@@ -152,6 +184,60 @@ def test_apply_add_sign():
     grad = Tensor(np.random.rand(3, 3).astype(np.float32))
     new_var, new_m = net(lr, alpha, sign_decay, beta, grad)
     assert ((new_var != var).any() and (new_m != m).any()), \
+        "The results should be different!"
+
+
+class ApplyCenteredRMSPropNet(nn.Cell):
+    def __init__(self, var):
+        super(ApplyCenteredRMSPropNet, self).__init__()
+        self.apply_centered_rms_prop = P.ApplyCenteredRMSProp()
+        self.var = Parameter(var, name="var")
+
+    def construct(mean_grad, mean_square, moment, grad, learning_rate):
+        self.apply_centered_rms_prop(self.var, mean_grad, mean_square, moment, grad,
+                                     learning_rate, 0.0, 1e-10, 0.05)
+        return self.var
+
+
+def test_apply_centered_rms_prop():
+    var = Tensor(np.arange(-6, 6).astype(np.float32).reshape(2, 3, 2), mstype.float32)
+    net = ApplyCenteredRMSPropNet(var)
+
+    mean_grad = Tensor(np.arange(12).astype(np.float32).reshape(2, 3, 2), mstype.float32)
+    mean_square = Tensor(np.arange(-8, 4).astype(np.float32).reshape(2, 3, 2), mstype.float32)
+    moment = Tensor(np.arange(12).astype(np.float32).reshape(2, 3, 2), mstype.float32)
+    grad = Tensor(np.arange(12).astype(np.float32).reshape(2, 3, 2), mstype.float32)
+    learning_rate = Tensor(0.9, mstype.float32)
+    new_var = net(mean_grad, mean_square, moment, grad, learning_rate)
+    assert (new_var != var).any(), "The results should be different!"
+
+
+class ApplyFtrlNet(nn.Cell):
+    def __init__(self, var, accum, linear):
+        super(ApplyFtrlNet, self).__init__()
+        self.apply_ftrl = P.ApplyFtrl()
+        self.var = Parameter(var, name="var")
+        self.accum = Parameter(accum, name="accum")
+        self.linear = Parameter(linear, name="linear")
+
+    def construct(self, grad, lr, l1, l2, lr_power):
+        self.apply_ftrl(self.var, self.accum, self.linear, grad, lr, l1, l2, lr_power)
+        return self.var, self.accum, self.linear
+
+
+def test_apply_ftrl():
+    var = Tensor(np.random.rand(3, 3).astype(np.float32))
+    accum = Tensor(np.random.rand(3, 3).astype(np.float32))
+    linear = Tensor(np.random.rand(3, 3).astype(np.float32))
+    net = ApplyFtrlNet(var, accum, linear)
+
+    grad = Tensor(np.random.randint(-4, 4, (3, 3)), mstype.float32)
+    lr = Tensor(0.001, mstype.float32)
+    l1 = Tensor(0.0, mstype.float32)
+    l2 = Tensor(0.0, mstype.float32)
+    lr_power = Tensor(-0.5, mstype.float32)
+    new_var, new_accum, new_linear = net(grad, lr, l1, l2, lr_power)
+    assert ((new_var != var).any() and (new_accum != accum).any() and (new_linear != linear).any()), \
         "The results should be different!"
 
 
@@ -275,6 +361,29 @@ def test_apply_proximal_gradient_descent():
     delta = Tensor(np.random.rand(3, 3).astype(np.float32))
     new_var = net(alpha, l1, l2, delta)
     assert (new_var != var).any() , "The results should be different!"
+
+
+class ApplyRMSPropNet(nn.Cell):
+    def __init__(self, var):
+        super(ApplyRMSPropNet, self).__init__()
+        self.apply_rms_prop = P.ApplyRMSProp()
+        self.var = Parameter(var, name="var")
+
+    def construct(mean_square, moment, learning_rate, grad):
+        self.apply_rms_prop(self.var, mean_square, moment, learning_rate, grad, 0.0, 1e-10, 0.001)
+        return self.var
+
+
+def test_apply_rms_prop():
+    var = Tensor(1., mstype.float32)
+    net = ApplyRMSPropNet(var)
+
+    mean_square = Tensor(2., mstype.float32)
+    moment = Tensor(1., mstype.float32)
+    learning_rate = Tensor(0.9, mstype.float32)
+    grad = Tensor(2., mstype.float32 )
+    new_var = net(mean_square, moment, learning_rate, grad)
+    assert (new_var != var).any(), "The results should be different!"
 
 
 class FusedSparseAdamNet(nn.Cell):
@@ -521,3 +630,27 @@ def test_sparse_apply_proximal_adagrad():
     new_var, new_accum = net(lr, l1, l2, grad, indices)
     assert ((new_var != var).any() and (new_accum != accum).any()), \
         "The results should be different!"
+
+
+class SGDNet(nn.Cell):
+    def __init__(self, var):
+        super(SGDNet, self).__init__()
+        self.sgd = P.SGD()
+        self.var = Parameter(var, name="var")
+
+    def construct(self, gradient, learning_rate, accum, momentum, stat):
+        self.sgd(self.var, gradient, learning_rate, accum, momentum, stat)
+        return self.var
+
+
+def test_sgd():
+    var = Tensor(np.array([2, -0.5, 1.7, 4]), mstype.float32)
+    net = SGDNet(var)
+
+    gradient = Tensor(np.array([1, -1, 0.5, 2]), mstype.float32)
+    learning_rate = Tensor(0.01, mstype.float32)
+    accum = Tensor(np.array([0.1, 0.3, -0.2, -0.1]), mstype.float32)
+    momentum = Tensor(0.1, mstype.float32)
+    stat = Tensor(np.array([1.5, -0.3, 0.2, -0.7]), mstype.float32)
+    new_var = net(gradient, learning_rate, accum, momentum, stat)
+    assert (new_var != var).any() , "The results should be different!"
