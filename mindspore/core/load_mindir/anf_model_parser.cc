@@ -23,19 +23,16 @@
 #include <vector>
 #include <unordered_map>
 #include <utility>
-#include "google/protobuf/io/zero_copy_stream_impl.h"
 #include "ir/tensor.h"
 #include "ir/param_info.h"
+#include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
-#include "proto/onnx.pb.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 
 using std::string;
 
 namespace mindspore {
-using PrimitiveCPtr = std::shared_ptr<PrimitiveC>;
-
 static constexpr char kConstantValueNode[] = "Constant";
 static constexpr char kCNodeShapeAttr[] = "shape";
 static constexpr char kCNodeShape1Attr[] = "shape1";
@@ -44,10 +41,17 @@ enum ParseForm : int {
   FORM_PARSE_TYPE = 0,
   FORM_PARSE_SCALAR = 1,
   FORM_PARSE_TENSOR = 2,
+  FORM_PARSE_NONE = 3,
+  FORM_PARSE_UNDEFINE = 4,
 };
 
 static std::map<std::string, ParseForm> kParseTypeSwitchMap{
-  {"type", FORM_PARSE_TYPE}, {"scalar", FORM_PARSE_SCALAR}, {"tensor", FORM_PARSE_TENSOR}};
+  {"type", FORM_PARSE_TYPE},
+  {"scalar", FORM_PARSE_SCALAR},
+  {"tensor", FORM_PARSE_TENSOR},
+  {"none", FORM_PARSE_NONE},
+  {"", FORM_PARSE_UNDEFINE}
+};
 
 static std::unordered_map<int, TypeId> kDefaultValueSwitchMap{
   {mind_ir::TensorProto_DataType_BOOL, kNumberTypeBool},
@@ -64,54 +68,6 @@ static std::unordered_map<int, TypeId> kDefaultValueSwitchMap{
   {mind_ir::TensorProto_DataType_DOUBLE, kNumberTypeFloat64},
   {mind_ir::TensorProto_DataType_STRING, kObjectTypeString},
 };
-
-//static std::unordered_map<int, TypeId> kDefaultAttrTypeSwitchMap{
-//  {mind_ir::TensorProto_AttributeProto_AttributeType_STRING, kObjectTypeString},
-//  {mind_ir::TensorProto_AttributeProto_AttributeType_BOOL, kNumberTypeBool},
-//  {mind_ir::TensorProto_AttributeProto_AttributeType_INIT8, kNumberTypeInt8},
-//  {mind_ir::TensorProto_AttributeProto_AttributeType_INIT16, kNumberTypeInt16},
-//  {mind_ir::TensorProto_AttributeProto_AttributeType_INIT32, kNumberTypeInt32},
-//  {mind_ir::TensorProto_AttributeProto_AttributeType_INIT64, kNumberTypeInt64},
-//  {mind_ir::TensorProto_AttributeProto_AttributeType_UNIT8, kNumberTypeUInt8},
-//  {mind_ir::TensorProto_AttributeProto_AttributeType_UNIT16, kNumberTypeUInt16},
-//  {mind_ir::TensorProto_AttributeProto_AttributeType_UNIT32, kNumberTypeUInt32},
-//  {mind_ir::TensorProto_AttributeProto_AttributeType_UNIT64, kNumberTypeUInt64},
-//  {mind_ir::TensorProto_AttributeProto_AttributeType_FLOAT, kNumberTypeFloat32},
-//  {mind_ir::TensorProto_AttributeProto_AttributeType_DOUBLE, kNumberTypeFloat64},
-//};
-
-//static std::unordered_map<string, PrimitiveCPtr> kDefaultCNodeSwitchMap{
-//  {kNameTensorAdd, std::make_shared<TensorAdd>()},
-//  {kNameAvgPool, std::make_shared<AvgPool>()},
-//  {kConv2DName, std::make_shared<Conv2D>()},
-//  {kNameDepthWiseConv2D, std::make_shared<DepthWiseConv2D>()},
-//  {kNameRelu6, std::make_shared<Relu6>()},
-//  {kNameReshape, std::make_shared<Reshape>()},
-//  {kNameSoftmax, std::make_shared<Softmax>()},
-//  {kNameSqueeze, std::make_shared<Squeeze>()},
-//};
-
-PrimitiveCPtr GetCNodePrimitive(std::string kName) {
-  if (kName == kNameTensorAdd) {
-    return std::make_shared<TensorAdd>();
-  } else if (kName == kNameAvgPool) {
-    return std::make_shared<AvgPool>();
-  } else if (kName == kConv2DName) {
-    return std::make_shared<Conv2D>();
-  } else if (kName == kNameDepthWiseConv2D) {
-    return std::make_shared<DepthWiseConv2D>();
-  } else if (kName == kNameRelu6) {
-    return std::make_shared<Relu6>();
-  } else if (kName == kNameReshape) {
-    return std::make_shared<Reshape>();
-  } else if (kName == kNameSoftmax) {
-    return std::make_shared<Softmax>();
-  } else if (kName == kNameSqueeze) {
-    return std::make_shared<Squeeze>();
-  } else {
-    return nullptr;
-  }
-}
 
 template <typename T, typename P>
 std::shared_ptr<T> ParserAttr(const std::string &str, const std::unordered_map<string, P> &kv) {
@@ -225,12 +181,12 @@ std::string ParseCNodeName(const string &name) {
 
 #define PARSE_MINDIR_ATTR_IN_INT_FORM(type, valuetype)                                    \
   ValuePtr ParseAttrInScalar_##type##_##valuetype(const mind_ir::AttributeProto &attr_proto, int index) { \
-    auto value = static_cast<valuetype>(attr_proto.ints(index));                      \
-    return MakeValue<valuetype>(value);                                                   \
+    auto value = static_cast<int64_t>(attr_proto.ints(index));                      \
+    return MakeValue<int64_t>(value);                                                   \
   }                                                                                   \
   ValuePtr ParseAttrInSingleScalar_##type##_##valuetype(const mind_ir::AttributeProto &attr_proto) { \
-    auto value = static_cast<valuetype>(attr_proto.i());                      \
-    return MakeValue<valuetype>(value);                                                   \
+    auto value = static_cast<int64_t>(attr_proto.i());                      \
+    return MakeValue<int64_t>(value);                                                   \
   }
 
 #define PARSE_MINDIR_ATTR_IN_SCALAR_FORM(type, valuetype)                                 \
@@ -239,13 +195,19 @@ std::string ParseCNodeName(const string &name) {
     return MakeValue<valuetype>(value);                                                   \
   }
 
+PARSE_MINDIR_ATTR_IN_INT_FORM(int8, int8)
+PARSE_MINDIR_ATTR_IN_INT_FORM(int16, int16)
+PARSE_MINDIR_ATTR_IN_INT_FORM(int32, int32)
+PARSE_MINDIR_ATTR_IN_INT_FORM(int64, int64)
+PARSE_MINDIR_ATTR_IN_INT_FORM(uint8, uint8)
+PARSE_MINDIR_ATTR_IN_INT_FORM(uint16, uint16)
+PARSE_MINDIR_ATTR_IN_INT_FORM(uint32, uint32)
+PARSE_MINDIR_ATTR_IN_INT_FORM(uint64, uint64)
+PARSE_MINDIR_ATTR_IN_INT_FORM(int32, bool)
+
 PARSE_MINDIR_ATTR_IN_SCALAR_FORM(double, double)
 PARSE_MINDIR_ATTR_IN_SCALAR_FORM(float, float)
 PARSE_MINDIR_ATTR_IN_SCALAR_FORM(string, string)
-PARSE_MINDIR_ATTR_IN_INT_FORM(int32, int32)
-PARSE_MINDIR_ATTR_IN_INT_FORM(int32, bool)
-PARSE_MINDIR_ATTR_IN_INT_FORM(int64, int64)
-PARSE_MINDIR_ATTR_IN_INT_FORM(uint64, uint64)
 
 ValuePtr ParseAttrInSingleScalar_string_string(const mind_ir::AttributeProto &attr_proto) {
   auto value = static_cast<string>(attr_proto.s());
@@ -283,7 +245,8 @@ tensor::TensorPtr MSANFModelParser::BuildTensorInfoForFuncGraph(const mind_ir::T
   return tensor_info;
 }
 
-bool MSANFModelParser::BuildParameterForFuncGraph(const ParameterPtr &node, const mind_ir::TensorProto &parameter_proto) {
+bool MSANFModelParser::BuildParameterForFuncGraph(const ParameterPtr &node,
+                                                  const mind_ir::TensorProto &parameter_proto) {
   MS_EXCEPTION_IF_NULL(node);
 
   if (!parameter_proto.has_name()) {
@@ -300,13 +263,12 @@ bool MSANFModelParser::BuildParameterForFuncGraph(const ParameterPtr &node, cons
   MS_EXCEPTION_IF_NULL(tensor_abstract);
   node->set_abstract(tensor_abstract);
 
-  // 校验 ？
   std::string initial_data = parameter_proto.raw_data();
   auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->data_c());
   MS_EXCEPTION_IF_NULL(tensor_data_buf);
   auto ret = memcpy_s(tensor_data_buf, tensor_info->data().nbytes(), initial_data.data(), initial_data.size());
   if (ret != 0) {
-    MS_LOG(EXCEPTION) << "memcpy_s error, errorno" << ret;
+    MS_LOG(EXCEPTION) << "memcpy_s error for build parameter, errorno" << ret;
   }
 
   node->set_default_param(tensor_info);
@@ -328,7 +290,6 @@ bool MSANFModelParser::BuildInputForFuncGraph(const ParameterPtr &node, const mi
   node->set_debug_info(debug_info_ptr);
   node->set_name(value_proto.name());
 
-  // one tensor ?
   const mind_ir::TensorProto &tensor_proto = value_proto.tensor(0);
 
   tensor::TensorPtr tensor_info = BuildTensorInfoForFuncGraph(tensor_proto);
@@ -343,79 +304,63 @@ bool MSANFModelParser::BuildInputForFuncGraph(const ParameterPtr &node, const mi
 bool MSANFModelParser::ImportParametersForGraph(const FuncGraphPtr &outputFuncGraph,
                                                 const mind_ir::GraphProto &importProto) {
   MS_EXCEPTION_IF_NULL(outputFuncGraph);
-  MS_LOG(INFO) << "Parameters had default paramerer size is: " << importProto.parameter_size();
-
+  MS_LOG(INFO) << "All Parameters size is: " << importProto.parameter_size();
   for (int i = 0; i < importProto.parameter_size(); ++i) {
     const mind_ir::TensorProto &parameter_proto = importProto.parameter(i);
-    if (!parameter_proto.has_name()) {
-      MS_LOG(ERROR) << "parameter vector of mindir GraphProto has no name at index: " << i;
-      return false;
-    }
     if (!BuildParameterForFuncGraph(outputFuncGraph->add_parameter(), parameter_proto)) {
       MS_LOG(ERROR) << "Build parameter for funcgraph fail at index: " << i;
       return false;
     }
   }
 
-  MS_LOG(INFO) << "all inputs size: " << importProto.input_size();
+  MS_LOG(INFO) << "All inputs size is: " << importProto.input_size();
   for (int i = 0; i < importProto.input_size(); ++i) {
     const mind_ir::ValueInfoProto &input_proto = importProto.input(i);
     if (!BuildInputForFuncGraph(outputFuncGraph->add_parameter(), input_proto)) {
-      MS_LOG(ERROR) << "Build parameter for funcgraph fail at index: " << i;
+      MS_LOG(ERROR) << "Build input for funcgraph fail at index: " << i;
       return false;
     }
   }
   return true;
 }
 
-bool MSANFModelParser::ObtainCNodeAttrInTypeForm(const PrimitivePtr &prim, const std::string &attr_name,
-                                                 const mind_ir::TensorProto &attr_tensor) {
+bool MSANFModelParser::ObtainCNodeAttrInTypeForm(const PrimitivePtr &prim, const mind_ir::AttributeProto &attr_proto) {
   MS_EXCEPTION_IF_NULL(prim);
-  const int attr_tensor_type = attr_tensor.data_type();
+  const int attr_tensor_type = attr_proto.tensors(0).data_type();
   if (kDefaultValueSwitchMap.find(attr_tensor_type) == kDefaultValueSwitchMap.end()) {
     MS_LOG(ERROR) << "Obtain attr in type-form has not support input type:" << attr_tensor_type;
     return false;
   }
-  prim->AddAttr(attr_name, TypeIdToType(kDefaultValueSwitchMap[attr_tensor_type]));
+  prim->AddAttr(attr_proto.name(), TypeIdToType(kDefaultValueSwitchMap[attr_tensor_type]));
   return true;
 }
 
-void MSANFModelParser::ObtainCNodeAttrInScalarForm(const mind_ir::AttributeProto &attr_proto,
-                                              std::unordered_map<std::string, ValuePtr> &multi_value_map) {
-  string name;
-  for (int i = 0; i < attr_proto.ints_size(); i++) {
-    auto res = ParseCNodeAttrInScalar(attr_proto, i);
-    name = "value" + std::to_string(i+1);
-    multi_value_map.insert(std::pair<string, ValuePtr>(name, res));
-  }
-  for (int i = 0; i < attr_proto.doubles_size(); i++) {
-    auto res = ParseCNodeAttrInScalar(attr_proto, i);
-    name = "value" + std::to_string(i+1);
-    multi_value_map.insert(std::pair<string, ValuePtr>(name, res));
-    }
-  for (int i = 0; i < attr_proto.floats_size(); i++) {
-    auto res = ParseCNodeAttrInScalar(attr_proto, i);
-    name = "value" + std::to_string(i+1);
-    multi_value_map.insert(std::pair<string, ValuePtr>(name, res));
-  }
-  for (int i = 0; i < attr_proto.strings_size(); i++) {
-    auto res = ParseCNodeAttrInScalar(attr_proto, i);
-    name = "value" + std::to_string(i+1);
-    multi_value_map.insert(std::pair<string, ValuePtr>(name, res));
-  }
-}
-
-ValuePtr MSANFModelParser::ParseCNodeAttrInScalar(const mind_ir::AttributeProto &attr_proto, int index) {
+ValuePtr MSANFModelParser::ParseAttrInScalarForm(const mind_ir::AttributeProto &attr_proto, int index) {
   const int attr_type = attr_proto.type();
   switch (attr_type) {
     case mind_ir::AttributeProto_AttributeType_STRING: {
       return ParseAttrInScalar_string_string(attr_proto, index);
+    }
+    case mind_ir::AttributeProto_AttributeType_INT8: {
+      return ParseAttrInScalar_int8_int8(attr_proto, index);
+    }
+    case mind_ir::AttributeProto_AttributeType_INT16: {
+      return ParseAttrInScalar_int16_int16(attr_proto, index);
     }
     case mind_ir::AttributeProto_AttributeType_INT32: {
       return ParseAttrInScalar_int32_int32(attr_proto, index);
     }
     case mind_ir::AttributeProto_AttributeType_INT64: {
       return ParseAttrInScalar_int64_int64(attr_proto, index);
+    }
+    case mind_ir::AttributeProto_AttributeType_UINT8: {
+      return ParseAttrInScalar_uint8_uint8(attr_proto, index);
+    }
+    case mind_ir::AttributeProto_AttributeType_UINT16: {
+      return ParseAttrInScalar_uint16_uint16(attr_proto, index);
+    }
+    case mind_ir::AttributeProto_AttributeType_UINT32: {
+      return ParseAttrInScalar_uint32_uint32(attr_proto, index);
     }
     case mind_ir::AttributeProto_AttributeType_UINT64: {
       return ParseAttrInScalar_uint64_uint64(attr_proto, index);
@@ -436,17 +381,57 @@ ValuePtr MSANFModelParser::ParseCNodeAttrInScalar(const mind_ir::AttributeProto 
   return {};
 }
 
+void MSANFModelParser::ObtainCNodeAttrInScalarForm(const mind_ir::AttributeProto &attr_proto,
+                                                   std::unordered_map<std::string, ValuePtr> *multi_value_map) {
+  string name;
+  for (int i = 0; i < attr_proto.ints_size(); i++) {
+    auto res = ParseAttrInScalarForm(attr_proto, i);
+    name = "value" + std::to_string(i + 1);
+    multi_value_map->insert(std::pair<string, ValuePtr>(name, res));
+  }
+  for (int i = 0; i < attr_proto.doubles_size(); i++) {
+    auto res = ParseAttrInScalarForm(attr_proto, i);
+    name = "value" + std::to_string(i + 1);
+    multi_value_map->insert(std::pair<string, ValuePtr>(name, res));
+    }
+  for (int i = 0; i < attr_proto.floats_size(); i++) {
+    auto res = ParseAttrInScalarForm(attr_proto, i);
+    name = "value" + std::to_string(i + 1);
+    multi_value_map->insert(std::pair<string, ValuePtr>(name, res));
+  }
+  for (int i = 0; i < attr_proto.strings_size(); i++) {
+    auto res = ParseAttrInScalarForm(attr_proto, i);
+    name = "value" + std::to_string(i + 1);
+    multi_value_map->insert(std::pair<string, ValuePtr>(name, res));
+  }
+}
+
 ValuePtr MSANFModelParser::ObtainCNodeAttrInSingleScalarForm(const mind_ir::AttributeProto &attr_proto) {
   const int attr_type = attr_proto.type();
   switch (attr_type) {
     case mind_ir::AttributeProto_AttributeType_STRING: {
       return ParseAttrInSingleScalar_string_string(attr_proto);
     }
+    case mind_ir::AttributeProto_AttributeType_INT8: {
+      return ParseAttrInSingleScalar_int8_int8(attr_proto);
+    }
+    case mind_ir::AttributeProto_AttributeType_INT16: {
+      return ParseAttrInSingleScalar_int16_int16(attr_proto);
+    }
     case mind_ir::AttributeProto_AttributeType_INT32: {
       return ParseAttrInSingleScalar_int32_int32(attr_proto);
     }
     case mind_ir::AttributeProto_AttributeType_INT64: {
       return ParseAttrInSingleScalar_int64_int64(attr_proto);
+    }
+    case mind_ir::AttributeProto_AttributeType_UINT8: {
+      return ParseAttrInSingleScalar_uint8_uint8(attr_proto);
+    }
+    case mind_ir::AttributeProto_AttributeType_UINT16: {
+      return ParseAttrInSingleScalar_uint16_uint16(attr_proto);
+    }
+    case mind_ir::AttributeProto_AttributeType_UINT32: {
+      return ParseAttrInSingleScalar_uint32_uint32(attr_proto);
     }
     case mind_ir::AttributeProto_AttributeType_UINT64: {
       return ParseAttrInSingleScalar_uint64_uint64(attr_proto);
@@ -467,11 +452,24 @@ ValuePtr MSANFModelParser::ObtainCNodeAttrInSingleScalarForm(const mind_ir::Attr
   return {};
 }
 
-bool MSANFModelParser::ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim, const std::string &attr_name,
-                                                   const mind_ir::TensorProto &attr_tensor) {
+bool MSANFModelParser::ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim,
+                                                   const mind_ir::AttributeProto &attr_proto) {
   MS_EXCEPTION_IF_NULL(prim);
-  MS_LOG(ERROR) << "parse attr type don't support attr type is tensor";
-  return false;
+  const mind_ir::TensorProto attr_tensor = attr_proto.tensors(0);
+  const int attr_tensor_type = attr_tensor.data_type();
+  ShapeVector shape;
+  for (int i = 0; i < attr_tensor.dims_size(); ++i) {
+    shape.push_back(attr_tensor.dims(i));
+  }
+  tensor::TensorPtr tensor_info = std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor_type], shape);
+  const std::string &tensor_buf = attr_tensor.raw_data();
+  auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->data_c());
+  auto ret = memcpy_s(tensor_data_buf, tensor_info->data().nbytes(), tensor_buf.data(), tensor_buf.size());
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "memcpy_s error, errorno" << ret;
+  }
+  prim->AddAttr(attr_proto.name(), MakeValue(tensor_info));
+  return true;
 }
 
 bool MSANFModelParser::GetAttrValueForCNode(const PrimitivePtr &prim, const mind_ir::AttributeProto &attr_proto) {
@@ -482,7 +480,7 @@ bool MSANFModelParser::GetAttrValueForCNode(const PrimitivePtr &prim, const mind
     return false;
   }
   const std::string &ref_attr_name = attr_proto.ref_attr_name();
-  string type;
+  string type = "";
   std::size_t pos(0);
   if ((pos = ref_attr_name.find("scalar:")) != std::string::npos) {
     type = ref_attr_name.substr(pos, string("scalar:").length() - 1);
@@ -494,7 +492,7 @@ bool MSANFModelParser::GetAttrValueForCNode(const PrimitivePtr &prim, const mind
   std::unordered_map<std::string, ValuePtr> multi_value_map;
   switch (kParseTypeSwitchMap[type]) {
     case FORM_PARSE_TYPE: {
-      ObtainCNodeAttrInTypeForm(prim, attr_name, attr_proto.tensors(0));
+      ObtainCNodeAttrInTypeForm(prim, attr_proto);
       break;
     }
     case FORM_PARSE_SCALAR: {
@@ -504,15 +502,15 @@ bool MSANFModelParser::GetAttrValueForCNode(const PrimitivePtr &prim, const mind
         prim->AddAttr(attr_name, res);
         break;
       }
-      ObtainCNodeAttrInScalarForm(attr_proto, multi_value_map);
+      ObtainCNodeAttrInScalarForm(attr_proto, &multi_value_map);
       break;
     }
     case FORM_PARSE_TENSOR: {
-      ObtainCNodeAttrInTensorForm(prim, attr_name, attr_proto.tensors(0));
+      ObtainCNodeAttrInTensorForm(prim, attr_proto);
       break;
     }
     default:
-      MS_LOG(ERROR) << "parse attr type don't support input of ref_attr_name";
+      MS_LOG(ERROR) << "parse attr type don't support the ref_attr_name: " << ref_attr_name;
       return false;
     }
 
@@ -566,6 +564,14 @@ bool MSANFModelParser::ObtainValueNodeInTypeForm(const std::string &value_node_n
   return true;
 }
 
+bool MSANFModelParser::ObtainValueNodeInNoneForm(const std::string &value_node_name,
+                                                 const mind_ir::AttributeProto &attr_proto) {
+  auto new_value_node = NewValueNode(kNone);
+  MS_EXCEPTION_IF_NULL(new_value_node);
+  anfnode_build_map_[value_node_name] = new_value_node;
+  return true;
+}
+
 bool MSANFModelParser::GetAttrValueForValueNode(const std::string &value_node_name,
                                                 const mind_ir::AttributeProto &attr_proto) {
   if (!attr_proto.has_ref_attr_name()) {
@@ -573,7 +579,7 @@ bool MSANFModelParser::GetAttrValueForValueNode(const std::string &value_node_na
     return false;
   }
   const std::string &ref_attr_name = attr_proto.ref_attr_name();
-  string type;
+  string type = "";
   std::size_t pos(0);
   if ((pos = ref_attr_name.find("scalar:")) != std::string::npos) {
     type = ref_attr_name.substr(pos, string("scalar:").length() - 1);
@@ -581,6 +587,8 @@ bool MSANFModelParser::GetAttrValueForValueNode(const std::string &value_node_na
     type = ref_attr_name.substr(pos, string("type:").length() - 1);
   } else if ((pos = ref_attr_name.find("tensor:")) != std::string::npos) {
     type = ref_attr_name.substr(pos, string("tensor:").length() - 1);
+  } else if (ref_attr_name == "none") {
+    type = ref_attr_name;
   }
 
   ValueNodePtr new_value_node;
@@ -599,15 +607,19 @@ bool MSANFModelParser::GetAttrValueForValueNode(const std::string &value_node_na
         anfnode_build_map_[value_node_name] = new_value_node;
         break;
       }
-      ObtainCNodeAttrInScalarForm(attr_proto, multi_value_map);
+      ObtainCNodeAttrInScalarForm(attr_proto, &multi_value_map);
       break;
     }
     case FORM_PARSE_TENSOR: {
       ObtainValueNodeInTensorForm(value_node_name, attr_proto.tensors(0));
       break;
     }
+    case FORM_PARSE_NONE: {
+      ObtainValueNodeInNoneForm(value_node_name, attr_proto);
+      break;
+    }
     default:
-      MS_LOG(ERROR) << "parse attr type don't support input of ref_attr_name";
+      MS_LOG(ERROR) << "parse attr type don't support the ref_attr_name: " << ref_attr_name;
       return false;
     }
 
@@ -666,8 +678,11 @@ CNodePtr MSANFModelParser::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFunc
   const std::string &fullname_with_scope = node_proto.domain();
   const std::string &node_type = node_proto.op_type();
 
-  PrimitivePtr prim = GetCNodePrimitive(node_type);
-  if (!prim) {
+  std::shared_ptr<Primitive> prim;
+  auto op_primc_fns = OpPrimCRegister::GetInstance().GetPrimCMap();
+  if (op_primc_fns.find(node_type) != op_primc_fns.end()) {
+    prim = op_primc_fns[node_type]();
+  } else {
     prim = std::make_shared<Primitive>(node_type);
     prim->set_instance_name(node_type);
   }
@@ -700,7 +715,7 @@ CNodePtr MSANFModelParser::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFunc
 
     inputs.push_back(anfnode_build_map_[input_name]);
   }
-  
+
   auto cnode_ptr = outputFuncGraph->NewCNode(prim, inputs);
   MS_EXCEPTION_IF_NULL(cnode_ptr);
 
@@ -727,8 +742,8 @@ CNodePtr MSANFModelParser::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFunc
   return cnode_ptr;
 }
 
-bool MSANFModelParser::BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::GraphProto &importProto,
-                                               const CNodePtr &cnode_ptr) {
+bool MSANFModelParser::BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGraph,
+                                               const mind_ir::GraphProto &importProto, const CNodePtr &cnode_ptr) {
   MS_EXCEPTION_IF_NULL(outputFuncGraph);
   MS_EXCEPTION_IF_NULL(cnode_ptr);
   std::vector<AnfNodePtr> inputs;
@@ -763,7 +778,8 @@ bool MSANFModelParser::BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGra
   return true;
 }
 
-bool MSANFModelParser::ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::GraphProto &importProto) {
+bool MSANFModelParser::ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph,
+                                           const mind_ir::GraphProto &importProto) {
   MS_EXCEPTION_IF_NULL(outputFuncGraph);
   MS_LOG(INFO) << "The CNdoe size : " << importProto.node_size();
   CNodePtr cnode_ptr = nullptr;

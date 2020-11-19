@@ -23,14 +23,6 @@
 #include "google/protobuf/io/zero_copy_stream_impl.h"
 #include "ir/func_graph.h"
 #include "proto/mind_ir.pb.h"
-#include "c_ops/conv2d.h"
-#include "c_ops/add.h"
-#include "c_ops/avg_pool.h"
-#include "c_ops/depthwise_conv2d.h"
-#include "c_ops/relu6.h"
-#include "c_ops/reshape.h"
-#include "c_ops/softmax.h"
-#include "c_ops/squeeze.h"
 
 namespace mindspore {
 using int32 = int32_t;
@@ -59,20 +51,17 @@ class MSANFModelParser {
   bool BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::GraphProto &importProto,
                                const CNodePtr &cnode_ptr);
   bool GetAttrValueForCNode(const PrimitivePtr &prim, const mind_ir::AttributeProto &attr_proto);
-  bool ObtainCNodeAttrInTypeForm(const PrimitivePtr &prim, const std::string &attr_name,
-                                 const mind_ir::TensorProto &attr_tensor);
+  bool ObtainCNodeAttrInTypeForm(const PrimitivePtr &prim, const mind_ir::AttributeProto &attr_proto);
   void ObtainCNodeAttrInScalarForm(const mind_ir::AttributeProto &attr_proto,
-                                   std::unordered_map<std::string, ValuePtr> &multi_value_map);
-  ValuePtr ParseCNodeAttrInScalar(const mind_ir::AttributeProto &attr_proto, int index);
+                                   std::unordered_map<std::string, ValuePtr> *multi_value_map);
+  ValuePtr ParseAttrInScalarForm(const mind_ir::AttributeProto &attr_proto, int index);
   ValuePtr ObtainCNodeAttrInSingleScalarForm(const mind_ir::AttributeProto &attr_proto);
-  bool ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim, const std::string &attr_name,
-                                   const mind_ir::TensorProto &attr_tensor);
+  bool ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim, const mind_ir::AttributeProto &attr_proto);
   bool BuildValueNodeForFuncGraph(const mind_ir::NodeProto &node_proto);
   bool ObtainValueNodeInTensorForm(const string &value_node_name, const mind_ir::TensorProto &attr_tensor);
-
-  bool ObtainValueNodeInScalarForm(const string &value_node_name, const mind_ir::TensorProto &attr_tensor);
   bool GetAttrValueForValueNode(const std::string &value_node_name, const mind_ir::AttributeProto &attr_tensor);
   bool ObtainValueNodeInTypeForm(const string &value_node_name, const mind_ir::TensorProto &attr_tensor);
+  bool ObtainValueNodeInNoneForm(const std::string &value_node_name, const mind_ir::AttributeProto &attr_proto);
   std::unordered_map<std::string, abstract::AbstractBasePtr> GetAbstractForCNode(
     const mind_ir::AttributeProto &attr_proto);
 

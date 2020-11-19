@@ -655,6 +655,7 @@ void IrExportBuilder::SetSequenceToAttributeProto(const ValueSequeuePtr &value,
     const ValueTuplePtr &tuple_value = value->cast<ValueTuplePtr>();
     if (tuple_value->value().size() == 0) {
       MS_LOG(DEBUG) << "SetSequenceToAttributeProto tuple size is 0";
+      *seq_string += "],";
       return;
     }
     for (const auto &item : tuple_value->value()) {
@@ -670,6 +671,7 @@ void IrExportBuilder::SetSequenceToAttributeProto(const ValueSequeuePtr &value,
     const ValueListPtr &list_value = value->cast<ValueListPtr>();
     if (list_value->value().size() == 0) {
       MS_LOG(DEBUG) << "SetSequenceToAttributeProto list size is 0.";
+      *seq_string += "],";
       return;
     }
     for (const auto &item : list_value->value()) {
