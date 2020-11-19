@@ -150,7 +150,7 @@ bool FootPrint::findOffset(const std::shared_ptr<Array> &constraints, const Bloc
   // transform constrained tensors in non eligible intervals
   for (size_t i = 0; i < m_starts_.size(); i++) {
     if (block.Alone() && m_starts_[i]->Alone() &&
-      (*constraints)(block.m_start_tensor_->index_, m_starts_[i]->m_start_tensor_->index_) != kReuse) {
+        (*constraints)(block.m_start_tensor_->index_, m_starts_[i]->m_start_tensor_->index_) != kReuse) {
       if (m_algorithm_ != 1 && i == 0) return false;
       Interval It = Interval(m_starts_[i]->m_start_tensor_);
       l_interval.emplace_back(It);

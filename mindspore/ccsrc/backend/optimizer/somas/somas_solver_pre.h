@@ -60,7 +60,7 @@ enum ReuseType { kNotReuse = 0, kReuse, kContinuous, kNumReuseTypes };
 
 class Array {
  public:
-  Array(const size_t &max_id) : max_id_(max_id), entries_(max_id * (max_id + 1) / 2) {
+  explicit Array(const size_t &max_id) : max_id_(max_id), entries_(max_id * (max_id + 1) / 2) {
     conflicts_array_ = std::make_unique<ReuseType[]>(max_id * (max_id + 1) / 2);  // default value is kNotReuse
   }
 
