@@ -243,27 +243,11 @@ class AscendAutoMonadConverter {
     // and then goto the return label if set.
     if (tail_call_node == nullptr) {
       if (output_parameter_) {
-        AssignOutput();
+        AssignAll(output_parameter_, kernel_graph_->output());
       }
       if (return_label_ != kNoLabel) {
         (void)LabelGoto(return_label_);
       }
-    }
-  }
-
-  void AssignOutput() {
-    if (AnfAlgo::CheckPrimitiveType(output_parameter_, prim::kPrimMakeTuple)) {
-      std::vector<AnfNodePtr> to_outputs = AnfAlgo::GetAllOutput(output_parameter_, {prim::kPrimTupleGetItem});
-      std::vector<AnfNodePtr> from_outputs = AnfAlgo::GetAllOutput(kernel_graph_->output(), {prim::kPrimTupleGetItem});
-      if (from_outputs.size() != to_outputs.size()) {
-        MS_LOG(EXCEPTION) << "From outputs size[" << from_outputs.size() << "] is not equal to to outputs size["
-                          << to_outputs.size() << "]";
-      }
-      for (size_t i = 0; i < from_outputs.size(); i++) {
-        Assign(to_outputs[i], from_outputs[i]);
-      }
-    } else {
-      Assign(output_parameter_, kernel_graph_->output());
     }
   }
 
@@ -472,6 +456,23 @@ class AscendAutoMonadConverter {
     auto cnode = kernel_graph_->NewCNode({assign, target, source, monad});
     cnode->set_abstract(target->abstract());
     monad_ = UpdateState(monad, cnode);
+  }
+
+  // AissgnAll support tuple to tuple assign.
+  void AssignAll(const AnfNodePtr &target, const AnfNodePtr &source) {
+    if (AnfAlgo::CheckPrimitiveType(target, prim::kPrimMakeTuple)) {
+      std::vector<AnfNodePtr> targets = AnfAlgo::GetAllOutput(target, {prim::kPrimTupleGetItem});
+      std::vector<AnfNodePtr> sources = AnfAlgo::GetAllOutput(source, {prim::kPrimTupleGetItem});
+      if (targets.size() != sources.size()) {
+        MS_LOG(EXCEPTION) << "Target size " << targets.size() << " != source size " << sources.size();
+      }
+      for (size_t i = 0; i < targets.size(); ++i) {
+        // To support tuple-of-tuple, change Assign to AssignAll.
+        Assign(targets[i], sources[i]);
+      }
+    } else {
+      Assign(target, source);
+    }
   }
 
   AnfNodePtr UpdateState(const AnfNodePtr &state, const AnfNodePtr &input) {

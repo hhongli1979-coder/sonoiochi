@@ -40,7 +40,19 @@ void FunctionBlock::AddPrevBlock(const FunctionBlockPtr &block) { prev_blocks_.p
 // write variable records the variable name to corresponding node
 void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr &node) {
   MS_LOG(DEBUG) << func_graph_->ToString() << " write var " << var_name << " with node " << node->DebugString();
-  vars_[var_name] = {node, false};
+  auto [iter, is_new_name] = vars_.emplace(var_name, std::make_pair(node, false));
+  if (!is_new_name) {
+    // If a cnode variable with same name already existed but not used,
+    // add it as an isolate node. for example:
+    //   a = print(x)
+    //   a = print(y)
+    // when we write variable 'a = print(y)',
+    // the cnode 'print(x)' should added as an isolate node.
+    if (!iter->second.second && iter->second.first->isa<CNode>()) {
+      func_graph_->AddIsolateNode(iter->second.first);
+    }
+    iter->second = std::make_pair(node, false);
+  }
 }
 
 // read variable from predecessors
@@ -293,7 +305,6 @@ void FunctionBlock::Jump(const FunctionBlockPtr &target_block, AnfNodePtr node) 
   jumps_[target_block.get()] = jump;
   target_block->AddPrevBlock(shared_from_this());
   func_graph()->set_output(jump);
-  HandleReturn();
 }
 
 // Perform a conditional jump using switch operation.
@@ -309,7 +320,6 @@ void FunctionBlock::ConditionalJump(AnfNodePtr condNode, const FunctionBlockPtr 
                                    NewValueNode(false_block->func_graph())});
   CNodePtr switch_app_new = func_graph()->NewCNodeInOrder({switch_app});
   func_graph()->set_output(switch_app_new);
-  HandleReturn();
 }
 
 // Create cnode for the assign statement like 'self.target = source'.
@@ -322,7 +332,7 @@ void FunctionBlock::SetStateAssign(const AnfNodePtr &target, const AnfNodePtr &s
   func_graph_->AddIsolateNode(assign);
 }
 
-void FunctionBlock::HandleReturn() {
+void FunctionBlock::FindIsolateVariables() {
   //
   // Search isolate nodes from variables, for example,
   // variable 'a' is an isolate node in below code:
@@ -331,15 +341,21 @@ void FunctionBlock::HandleReturn() {
   //        a = print(x) # isolate node
   //        return x + y
   //
+  std::set<AnfNodePtr> used;
+  std::set<AnfNodePtr> unused;
+  // Find used and unused variables.
   for (auto &var : vars_) {
-    bool used = var.second.second;
-    if (used) {
-      // Skip used variables.
-      continue;
-    }
-    // For unused variable, if it is CNode, add it as isolate node.
     auto &node = var.second.first;
-    if (node && node->isa<CNode>()) {
+    bool is_used = var.second.second;
+    auto &node_set = (is_used ? used : unused);
+    if (node != nullptr) {
+      node_set.insert(node);
+    }
+  }
+  // Add isolate nodes which is in unused set
+  // and not found in used set.
+  for (auto &node : unused) {
+    if (node->isa<CNode>() && used.find(node) == used.end()) {
       func_graph_->AddIsolateNode(node);
     }
   }
