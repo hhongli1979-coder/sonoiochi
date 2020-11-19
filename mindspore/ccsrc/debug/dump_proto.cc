@@ -158,6 +158,8 @@ void ProtoExporter::SetNodeOutputType(const TypePtr &type, const BaseShapePtr &s
     // Do Nothing.
   } else if (type->isa<MonadType>()) {
     // Do Nothing.
+  } else if (type->isa<Problem>()) {
+    MS_LOG(WARNING) << "The type: " << type->type_name();
   } else {
     MS_LOG(EXCEPTION) << "Unknown type: " << type->type_name();
   }
