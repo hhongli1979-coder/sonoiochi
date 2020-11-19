@@ -350,6 +350,7 @@ target_link_libraries(inference PRIVATE ${PYTHON_LIBRARIES} ${SECUREC_LIBRARY}
 
 if (ENABLE_D)
     find_library(adump_server libadump_server.a ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
+    target_link_libraries(_c_expression PRIVATE inference)
     target_link_libraries(_c_expression PRIVATE ${adump_server})
     target_link_libraries(inference PRIVATE ${adump_server})
 endif()

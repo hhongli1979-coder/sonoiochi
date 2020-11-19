@@ -121,6 +121,22 @@ Status MSInferSession::LoadModelFromFile(const std::string &file_name, uint32_t 
   return SUCCESS;
 }
 
+FuncGraphPtr MSInferSession::LoadModelFromFile(const std::string &file_name) {
+  auto graphBuf = ReadFile(file_name);
+  if (graphBuf == nullptr) {
+    MS_LOG(ERROR) << "Read model file failed, file name is " << file_name.c_str();
+    return nullptr;
+  }
+  auto graph = LoadModel(graphBuf->data(), graphBuf->size(), device_type_);
+  if (graph == nullptr) {
+    MS_LOG(ERROR) << "Load graph model failed, file name is " << file_name.c_str();
+    return nullptr;
+  }
+
+  MS_LOG(INFO) << "Load model from file " << file_name << " success";
+  return graph;
+}
+
 Status MSInferSession::UnloadModel(uint32_t model_id) { return SUCCESS; }
 
 Status ServingTensor2MSTensor(size_t index, const InferTensorBase &out_tensor, tensor::TensorPtr &ms_tensor) {
@@ -382,5 +398,11 @@ Status MSInferSession::GetModelInputsInfo(uint32_t model_id, std::vector<inferen
   }
   return SUCCESS;
 }
+
+FuncGraphPtr LoadVmGraph(const std::string &file_name) {
+  auto session = std::make_shared<MSInferSession>();
+  return session->LoadModelFromFile(file_name);
+}
+
 }  // namespace inference
 }  // namespace mindspore

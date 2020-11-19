@@ -22,7 +22,15 @@
 #include <unordered_map>
 #include "google/protobuf/io/zero_copy_stream_impl.h"
 #include "ir/func_graph.h"
-#include "proto/onnx.pb.h"
+#include "proto/mind_ir.pb.h"
+#include "c_ops/conv2d.h"
+#include "c_ops/add.h"
+#include "c_ops/avg_pool.h"
+#include "c_ops/depthwise_conv2d.h"
+#include "c_ops/relu6.h"
+#include "c_ops/reshape.h"
+#include "c_ops/softmax.h"
+#include "c_ops/squeeze.h"
 
 namespace mindspore {
 namespace lite {
@@ -31,44 +39,48 @@ using int64 = int64_t;
 using uint64 = uint64_t;
 class MSANFModelParser {
  public:
-  MSANFModelParser() : producer_name_(""), model_version_(0), ir_version_(0) {}
+  MSANFModelParser() : producer_name_(""), model_version_(""), ir_version_("") {}
   ~MSANFModelParser() = default;
 
-  FuncGraphPtr Parse(const onnx::ModelProto &model_proto);
-  bool MSANFParseModelConfigureInfo(const onnx::ModelProto &model_proto);
+  FuncGraphPtr Parse(const mind_ir::ModelProto &model_proto);
+  bool MSANFParseModelConfigureInfo(const mind_ir::ModelProto &model_proto);
 
   std::string GetProducerName() { return producer_name_; }
-  int GetProducerVersion() { return model_version_; }
-  int GetIrVersion() { return ir_version_; }
+  std::string GetProducerVersion() { return model_version_; }
+  std::string GetIrVersion() { return ir_version_; }
 
  private:
-  bool BuildFuncGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto);
-  bool ImportParametersForGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto);
-  bool ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto);
-  bool BuildParameterForFuncGraph(const ParameterPtr &node, const onnx::ValueInfoProto &value_proto);
-  CNodePtr BuildCNodeForFuncGraph(const FuncGraphPtr &outputFuncGraph, const onnx::NodeProto &node_proto);
-  bool BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto,
+  bool BuildFuncGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::GraphProto &importProto);
+  bool ImportParametersForGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::GraphProto &importProto);
+  bool ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::GraphProto &importProto);
+  bool BuildParameterForFuncGraph(const ParameterPtr &node, const mind_ir::TensorProto &tensor_proto);
+  bool BuildInputForFuncGraph(const ParameterPtr &node, const mind_ir::ValueInfoProto &value_proto);
+  tensor::TensorPtr BuildTensorInfoForFuncGraph(const mind_ir::TensorProto &tensor_proto);
+  CNodePtr BuildCNodeForFuncGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::NodeProto &node_proto);
+  bool BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::GraphProto &importProto,
                                const CNodePtr &cnode_ptr);
-  bool GetAttrValueForCNode(const PrimitivePtr &prim, const onnx::AttributeProto &attr_proto);
+  bool GetAttrValueForCNode(const PrimitivePtr &prim, const mind_ir::AttributeProto &attr_proto);
   bool ObtainCNodeAttrInTypeForm(const PrimitivePtr &prim, const std::string &attr_name,
-                                 const onnx::TensorProto &attr_tensor);
-  ValuePtr ObtainCNodeAttrInScalarForm(const onnx::TensorProto &attr_tensor);
+                                 const mind_ir::TensorProto &attr_tensor);
+  void ObtainCNodeAttrInScalarForm(const mind_ir::AttributeProto &attr_proto,
+                                   std::unordered_map<std::string, ValuePtr> &multi_value_map);
+  ValuePtr ParseCNodeAttrInScalar(const mind_ir::AttributeProto &attr_proto, int index);
+  ValuePtr ObtainCNodeAttrInSingleScalarForm(const mind_ir::AttributeProto &attr_proto);
   bool ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim, const std::string &attr_name,
-                                   const onnx::TensorProto &attr_tensor);
-  bool BuildValueNodeForFuncGraph(const onnx::NodeProto &node_proto);
-  bool ObtainValueNodeInTensorForm(const string &value_node_name, const onnx::TensorProto &attr_tensor);
+                                   const mind_ir::TensorProto &attr_tensor);
+  bool BuildValueNodeForFuncGraph(const mind_ir::NodeProto &node_proto);
+  bool ObtainValueNodeInTensorForm(const string &value_node_name, const mind_ir::TensorProto &attr_tensor);
 
-  bool ObtainValueNodeInScalarForm(const string &value_node_name, const onnx::TensorProto &attr_tensor);
-  bool GetAttrValueForValueNode(const std::string &value_node_name, const onnx::AttributeProto &attr_tensor);
-  bool ObtainValueNodeInTypeForm(const string &value_node_name, const onnx::TensorProto &attr_tensor);
+  bool ObtainValueNodeInScalarForm(const string &value_node_name, const mind_ir::TensorProto &attr_tensor);
+  bool GetAttrValueForValueNode(const std::string &value_node_name, const mind_ir::AttributeProto &attr_tensor);
+  bool ObtainValueNodeInTypeForm(const string &value_node_name, const mind_ir::TensorProto &attr_tensor);
   std::unordered_map<std::string, abstract::AbstractBasePtr> GetAbstractForCNode(
-    const onnx::AttributeProto &attr_proto);
+    const mind_ir::AttributeProto &attr_proto);
 
   std::string producer_name_;
-  int model_version_;
-  int ir_version_;
+  std::string model_version_;
+  std::string ir_version_;
   std::unordered_map<std::string, AnfNodePtr> anfnode_build_map_;
-  std::map<std::string, onnx::TensorProto> default_para_map_;
 };
 }  // namespace lite
 }  // namespace mindspore
