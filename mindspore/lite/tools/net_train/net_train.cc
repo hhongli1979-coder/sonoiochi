@@ -32,15 +32,6 @@ static const char *DELIM_COLON = ":";
 static const char *DELIM_COMMA = ",";
 static const char *DELIM_SLASH = "/";
 
-void SaveFile(std::string path, void *buf, size_t size) {
-  std::ofstream ofs(path);
-  assert(true == ofs.good());
-  assert(true == ofs.is_open());
-
-  ofs.seekp(0, std::ios::beg);
-  ofs.write((const char *)buf, size);
-  ofs.close();
-}
 
 int NetTrain::GenerateRandomData(size_t size, void *data) {
   MS_ASSERT(data != nullptr);
@@ -331,20 +322,7 @@ int NetTrain::RunExportedNet() {
 
   MS_LOG(INFO) << "start reading exported model file";
   std::cout << "start reading exported model file" << std::endl;
-  size_t size = 0;
-  char *graph_buf = ReadFile(flags_->export_file_.c_str(), &size);
-  if (graph_buf == nullptr) {
-    MS_LOG(ERROR) << "Read exported model file failed while running " << model_name.c_str();
-    std::cerr << "Read exported model file failed while running " << model_name.c_str() << std::endl;
-    return RET_ERROR;
-  }
-  auto model = lite::TrainModel::Import(graph_buf, size);
-  delete[](graph_buf);
-  if (model == nullptr) {
-    MS_LOG(ERROR) << "Import exported model file failed while running " << model_name.c_str();
-    std::cerr << "Import exported model file failed while running " << model_name.c_str() << std::endl;
-    return RET_ERROR;
-  }
+
   auto context = std::make_shared<Context>();
   if (context == nullptr) {
     MS_LOG(ERROR) << "New context failed while running " << model_name.c_str();
@@ -362,17 +340,11 @@ int NetTrain::RunExportedNet() {
 
   context->thread_num_ = flags_->num_threads_;
   // context->enable_float16_ = flags_->enable_fp16_;
-  session_ = session::TrainSession::CreateSession(context.get());
+  session_ = session::TrainSession::CreateSession(flags_->export_file_.c_str(), context.get());
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "CreateSession failed while running ", model_name.c_str();
     std::cout << "CreateSession failed while running ", model_name.c_str();
     return RET_ERROR;
-  }
-  auto ret = session_->CompileTrainGraph(model);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "CompileGraph failed while running ", model_name.c_str();
-    std::cout << "CompileGraph failed while running ", model_name.c_str();
-    return ret;
   }
 
   ms_inputs_ = session_->GetInputs();
@@ -421,20 +393,7 @@ int NetTrain::RunNetTrain() {
 
   MS_LOG(INFO) << "start reading model file";
   std::cout << "start reading model file" << std::endl;
-  size_t size = 0;
-  char *graph_buf = ReadFile(flags_->model_file_.c_str(), &size);
-  if (graph_buf == nullptr) {
-    MS_LOG(ERROR) << "Read model file failed while running " << model_name.c_str();
-    std::cerr << "Read model file failed while running " << model_name.c_str() << std::endl;
-    return RET_ERROR;
-  }
-  auto model = lite::TrainModel::Import(graph_buf, size);
-  delete[](graph_buf);
-  if (model == nullptr) {
-    MS_LOG(ERROR) << "Import model file failed while running " << model_name.c_str();
-    std::cerr << "Import model file failed while running " << model_name.c_str() << std::endl;
-    return RET_ERROR;
-  }
+
   auto context = std::make_shared<Context>();
   if (context == nullptr) {
     MS_LOG(ERROR) << "New context failed while running " << model_name.c_str();
@@ -451,17 +410,11 @@ int NetTrain::RunNetTrain() {
   }
   context->thread_num_ = flags_->num_threads_;
   // context->enable_float16_ = flags_->enable_fp16_;
-  session_ = session::TrainSession::CreateSession(context.get());
+  session_ = session::TrainSession::CreateSession(flags_->model_file_.c_str(), context.get());
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "CreateSession failed while running ", model_name.c_str();
     std::cout << "CreateSession failed while running ", model_name.c_str();
     return RET_ERROR;
-  }
-  auto ret = session_->CompileTrainGraph(model);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "CompileGraph failed while running ", model_name.c_str();
-    std::cout << "CompileGraph failed while running ", model_name.c_str();
-    return ret;
   }
 
   session_->Train();
@@ -502,13 +455,12 @@ int NetTrain::RunNetTrain() {
   }
   if (!flags_->export_file_.empty()) {
     size_t tsize = 0;
-    auto buf = session_->ExportToBuf(nullptr, &tsize);
-    if (buf == nullptr) {
-      MS_LOG(ERROR) << "Run ExportToBuf error";
-      std::cout << "Run ExportToBuf error";
+    auto ret = session_->SaveToFile(flags_->export_file_);
+    if (ret != 0) {
+      MS_LOG(ERROR) << "SaveToFile error";
+      std::cout << "Run SaveToFile error";
       return RET_ERROR;
     }
-    SaveFile(flags_->export_file_, buf, size);
 
     status = RunExportedNet();
     if (status != 0) {
