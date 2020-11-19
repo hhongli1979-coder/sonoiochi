@@ -3698,10 +3698,9 @@ class ScatterNonAliasingAdd(_ScatterNdOp):
     @prim_attr_register
     def __init__(self):
         """Initialize ScatterNonAliasingAdd"""
-        self.init_prim_io_names(inputs=['x', 'indices', 'updates', 'u'], outputs=['y'])
-        self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
 
-    def infer_dtype(self, x_dtype, indices_dtype, updates_dtype, u):
+    def infer_dtype(self, x_dtype, indices_dtype, updates_dtype):
         validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32], self.name)
         args = {"x": x_dtype, "updates": updates_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32, mstype.int32], self.name)

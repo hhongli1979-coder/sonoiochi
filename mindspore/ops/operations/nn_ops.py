@@ -2359,17 +2359,27 @@ class SGD(PrimitiveWithCheck):
         >>> print(output[0])
         (Tensor(shape=[4], dtype=Float32, value= [ 1.98989999e+00, -4.90300000e-01,  1.69520009e+00,  3.98009992e+00]),)
     """
+    __mindspore_signature__ = (
+        sig.make_sig('parameters', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('gradient', dtype=sig.sig_dtype.T),
+        sig.make_sig('learning_rate', dtype=sig.sig_dtype.T1),
+        sig.make_sig('accum', dtype=sig.sig_dtype.T),
+        sig.make_sig('momentum', dtype=sig.sig_dtype.T2),
+        sig.make_sig('stat', dtype=sig.sig_dtype.T3),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T4)
+    )
 
     @prim_attr_register
     def __init__(self, dampening=0.0, weight_decay=0.0, nesterov=False):
         validator.check_value_type("nesterov", nesterov, [bool], self.name)
         if nesterov and dampening != 0:
             raise ValueError(f"Nesterov need zero dampening!")
-        self.init_prim_io_names(inputs=['parameters', 'gradient', 'learning_rate', 'accum', 'momentum', 'stat'],
+        self.init_prim_io_names(inputs=['parameters', 'gradient', 'learning_rate', 'accum', 'momentum', 'stat', 'u'],
                                 outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
 
     def check_shape(self, parameters_shape, gradient_shape, learning_rate_shape,
-                    accum_shape, momentum_shape, stat_shape):
+                    accum_shape, momentum_shape, stat_shape, u):
         validator.check_positive_int(len(parameters_shape), "parameters rank", self.name)
         validator.check_int(len(gradient_shape), 0, Rel.GE, f'gradient rank', self.name)
         validator.check_int(len(learning_rate_shape), 0, Rel.GE, f'learning rate rank', self.name)
@@ -2379,7 +2389,7 @@ class SGD(PrimitiveWithCheck):
         validator.check("gradient shape", gradient_shape, "stat shape", stat_shape, Rel.EQ, self.name)
 
     def check_dtype(self, parameters_dtype, gradient_dtype, learning_rate_dtype,
-                    accum_dtype, momentum_dtype, stat_dtype):
+                    accum_dtype, momentum_dtype, stat_dtype, u):
         tuple(map(partial(validator.check_tensor_dtype_valid,
                           valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
                   ("parameters", "gradient", "learning_rate", "accum", "momentum", "stat"),
@@ -2446,17 +2456,29 @@ class ApplyRMSProp(PrimitiveWithInfer):
         (Tensor(shape=[], dtype=Float32, value= 0.100112), Tensor(shape=[], dtype=Float32, value= 4),
         Tensor(shape=[], dtype=Float32, value= 0.899888))
     """
+    __mindspore_signature__ = (
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('mean_gradient', dtype=sig.sig_dtype.T),
+        sig.make_sig('moment', dtype=sig.sig_dtype.T),
+        sig.make_sig('learning_rate', dtype=sig.sig_dtype.T1),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('decay', dtype=sig.sig_dtype.T2),
+        sig.make_sig('momentum', dtype=sig.sig_dtype.T2),
+        sig.make_sig('epsilon', dtype=sig.sig_dtype.T2),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T3)
+    )
 
     @prim_attr_register
     def __init__(self, use_locking=False):
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
         self.init_prim_io_names(inputs=['var', 'mean_square', 'moment', 'learning_rate', 'grad',
-                                        'rho', 'momentum', 'epsilon'], outputs=['output'])
+                                        'rho', 'momentum', 'epsilon', 'u'], outputs=['output'])
         self.is_ge = context.get_context("enable_ge")
         self.is_d = context.get_context("device_target") == "Ascend"
+        self.add_prim_attr('side_effect_mem', True)
 
     def infer_shape(self, var_shape, mean_square_shape, moment_shape, learning_rate_shape, grad_shape, decay_shape,
-                    momentum_shape, epsilon_shape):
+                    momentum_shape, epsilon_shape, u):
         validator.check("var_shape", var_shape, "mean_square_shape", mean_square_shape, Rel.EQ, self.name)
         validator.check("var_shape", var_shape, "moment_shape", moment_shape, Rel.EQ, self.name)
         validator.check("var_shape", var_shape, "grad_shape", grad_shape, Rel.EQ, self.name)
@@ -2465,7 +2487,7 @@ class ApplyRMSProp(PrimitiveWithInfer):
         return var_shape
 
     def infer_dtype(self, var_dtype, mean_square_dtype, moment_dtype, learning_rate_dtype, grad_dtype, decay_dtype,
-                    momentum_dtype, epsilon_dtype):
+                    momentum_dtype, epsilon_dtype, u):
         args = {"var": var_dtype, "mean_square": mean_square_dtype, "moment": moment_dtype, "grad": grad_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
 
@@ -2478,7 +2500,7 @@ class ApplyRMSProp(PrimitiveWithInfer):
             return var_dtype, var_dtype, var_dtype
         return var_dtype
 
-    def infer_value(self, var, mean_square, moment, learning_rate, grad, decay, momentum, epsilon):
+    def infer_value(self, var, mean_square, moment, learning_rate, grad, decay, momentum, epsilon, u):
         if decay is None or momentum is None or epsilon is None:
             raise ValueError(f"For {self.name}, decay, momentum, epsilon must be const.")
 
@@ -2557,14 +2579,27 @@ class ApplyCenteredRMSProp(PrimitiveWithInfer):
         [[ 0.00000000e+00,  4.02492237e+00],
          [ 8.04984474e+00,  1.20747662e+01]]))
     """
+    __mindspore_signature__ = (
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('mean_gradient', dtype=sig.sig_dtype.T),
+        sig.make_sig('mean_square', dtype=sig.sig_dtype.T),
+        sig.make_sig('moment', dtype=sig.sig_dtype.T),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('learning_rate', dtype=sig.sig_dtype.T1),
+        sig.make_sig('rho', dtype=sig.sig_dtype.T2),
+        sig.make_sig('momentum', dtype=sig.sig_dtype.T2),
+        sig.make_sig('epsilon', dtype=sig.sig_dtype.T2),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T3)
+    )
 
     @prim_attr_register
     def __init__(self, use_locking=False):
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
         self.is_ascend = context.get_context("device_target") == "Ascend"
+        self.add_prim_attr('side_effect_mem', True)
 
     def infer_shape(self, var_shape, mean_gradient_shape, mean_square_shape, moment_shape, grad_shape,
-                    learning_rate_shape, decay_shape, momentum_shape, epsilon_shape):
+                    learning_rate_shape, decay_shape, momentum_shape, epsilon_shape, u):
         validator.check("var_shape", var_shape, "mean_gradient_shape", mean_gradient_shape, Rel.EQ, self.name)
         validator.check("var_shape", var_shape, "mean_square_shape", mean_square_shape, Rel.EQ, self.name)
         validator.check("var_shape", var_shape, "moment_shape", moment_shape, Rel.EQ, self.name)
@@ -2574,7 +2609,7 @@ class ApplyCenteredRMSProp(PrimitiveWithInfer):
         return var_shape
 
     def infer_dtype(self, var_dtype, mean_gradient_dtype, mean_square_dtype, moment_dtype, grad_dtype,
-                    learning_rate_dtype, rho_dtype, momentum_dtype, epsilon_dtype):
+                    learning_rate_dtype, rho_dtype, momentum_dtype, epsilon_dtype, u):
         args = {"var": var_dtype, "mean_gradient": mean_gradient_dtype,
                 "mean_square": mean_square_dtype, "moment": moment_dtype, "grad": grad_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
@@ -2739,6 +2774,7 @@ class DropoutGenMask(Primitive):
         validator.check_value_type("Seed0", Seed0, [int], self.name)
         validator.check_value_type("Seed1", Seed1, [int], self.name)
         self.add_prim_attr("_random_effect", True)
+        self.add_prim_attr('side_effect_mem', True)
 
 
 class DropoutDoMask(PrimitiveWithInfer):
@@ -3667,21 +3703,35 @@ class Adam(PrimitiveWithInfer):
         [[ 9.99301195e-01,  9.99511480e-01],
          [ 9.99363303e-01,  9.99296904e-01]]))
     """
+    __mindspore_signature__ = (
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('m', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('v', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('beta1_power', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta2_power', dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta1', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta2', dtype=sig.sig_dtype.T),
+        sig.make_sig('epsilon', dtype=sig.sig_dtype.T),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T1)
+    )
 
     @prim_attr_register
     def __init__(self, use_locking=False, use_nesterov=False):
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
         validator.check_value_type("use_nesterov", use_nesterov, [bool], self.name)
+        self.add_prim_attr('side_effect_mem', True)
 
     def infer_shape(self, var_shape, m_shape, v_shape, beta1_power_shape, beta2_power_shape, lr_shape,
-                    beta1_shape, beta2_shape, epsilon_shape, grad_shape):
+                    beta1_shape, beta2_shape, epsilon_shape, grad_shape, u):
         validator.check("var_shape", var_shape, "m_shape", m_shape, Rel.EQ, self.name)
         validator.check("var_shape", var_shape, "v_shape", v_shape, Rel.EQ, self.name)
         validator.check("var_shape", var_shape, "grad_shape", grad_shape, Rel.EQ, self.name)
         return var_shape, m_shape, v_shape
 
     def infer_dtype(self, var_dtype, m_dtype, v_dtype, beta1_power_dtype, beta2_power_dtype, lr_dtype,
-                    beta1_dtype, beta2_dtype, epsilon_dtype, grad_dtype):
+                    beta1_dtype, beta2_dtype, epsilon_dtype, grad_dtype, u):
         args = {"var": var_dtype, "m": m_dtype, "v": v_dtype, "grad": grad_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
 
@@ -5898,23 +5948,35 @@ class ApplyFtrl(PrimitiveWithInfer):
          [[-1869.9479 -1649.0599]
           [ -322.1879 -1201.6399]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('linear', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T1),
+        sig.make_sig('l1', dtype=sig.sig_dtype.T2),
+        sig.make_sig('l2', dtype=sig.sig_dtype.T3),
+        sig.make_sig('lr_power', dtype=sig.sig_dtype.T4),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T5)
+    )
 
     @prim_attr_register
     def __init__(self, use_locking=False):
-        self.init_prim_io_names(inputs=['var', 'accum', 'linear', 'grad', 'lr', 'l1', 'l2', 'lr_power'],
+        self.init_prim_io_names(inputs=['var', 'accum', 'linear', 'grad', 'lr', 'l1', 'l2', 'lr_power', 'u'],
                                 outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
         self.is_tbe = context.get_context("device_target") == "Ascend"
 
     def infer_shape(self, var_shape, accum_shape, linear_shape, grad_shape, lr_shape, l1_shape, l2_shape,
-                    lr_power_shape):
+                    lr_power_shape, u):
         validator.check('var shape', var_shape, 'accum shape', accum_shape, Rel.EQ, self.name)
         validator.check('var shape', var_shape, 'linear shape', linear_shape, Rel.EQ, self.name)
         if self.is_tbe:
             return var_shape, var_shape, var_shape
         return var_shape
 
-    def infer_dtype(self, var_type, accum_type, linear_type, grad_type, lr_type, l1_type, l2_type, lr_power_type):
+    def infer_dtype(self, var_type, accum_type, linear_type, grad_type, lr_type, l1_type, l2_type, lr_power_type, u):
         valid_dtypes = [mstype.float16, mstype.float32]
         args = {'var': var_type, 'accum': accum_type, 'linear': linear_type, 'grad': grad_type}
         validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)

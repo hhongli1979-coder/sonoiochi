@@ -46,14 +46,7 @@ def test_sample_graph():
     shape = (2, 3)
     seed = 0
     samp = Sampling(shape, seed=seed)
-    sample1,sample2,sample3 = samp()
-    '''
-    Multiple calls of the same function will be optimized as one call during complication.
-    However, the function has random values calculated, and the results should be different.
-    '''
-    print("first sample is :", sample1)
-    print("second sample is:", sample2)
-    print("third sample is:", sample3)
+    sample1, sample2, sample3 = samp()
     assert ((sample1 != sample2).any() and (sample1 != sample3).any() and (sample2 != sample3).any()), \
         "The results should be different!"
 
@@ -315,3 +308,66 @@ def test_uniform_real():
     s1, s2, s3 = net()
     assert ((s1 != s2).any() and (s1 != s3).any() and (s2 != s3).any()), \
         "The results should be different!"
+
+
+class DropoutGenMaskNet(nn.Cell):
+    def __init__(self, shape):
+        super(DropoutGenMaskNet, self).__init__()
+        self.shape = shape
+        self.dropout_gen_mask = P.DropoutGenMask(Seed0=0, Seed1=0)
+
+    def construct(self, keep_prob):
+        s1 = self.dropout_gen_mask(self.shape, keep_prob)
+        s2 = self.dropout_gen_mask(self.shape, keep_prob)
+        s3 = self.dropout_gen_mask(self.shape, keep_prob)
+        return s1, s2, s3
+
+
+def test_dropout_gen_mask():
+    shape = (2, 4, 5)
+    keep_prob = Tensor(0.5, mstype.float32)
+    net = DropoutGenMaskNet(shape)
+    s1, s2, s3 = net(keep_prob)
+    assert ((s1 != s2).any() and (s1 != s3).any() and (s2 != s3).any()), \
+        "The results should be different!"
+
+
+class RandomChoiceWithMaskNet(nn.Cell):
+    def __init__(self):
+        super(RandomChoiceWithMaskNet, self).__init__()
+        self.rnd_choice_mask = P.RandomChoiceWithMask(count=4, seed=0)
+
+    def construct(self, x):
+        index1, mask1 = self.rnd_choice_mask(x)
+        index2, mask2 = self.rnd_choice_mask(x)
+        index3, mask3 = self.rnd_choice_mask(x)
+        return index1, index2, index3
+
+
+def test_random_choice_with_mask():
+    net = RandomChoiceWithMaskNet()
+    x = Tensor(np.array([[1, 0, 1, 0], [0, 0, 0, 1], [1, 1, 1, 1], [0, 0, 0, 1]]).astype(np.bool))
+    index1, index2, index3 = net(x)
+    assert ((index1 != index2).any() and (index1 != index3).any() and (index2 != index3).any()), \
+        "The results should be different!"
+
+
+class RandomCategoricalNet(nn.Cell):
+    def __init__(self, num_sample):
+        super(RandomCategoricalNet, self).__init__()
+        self.random_categorical = P.RandomCategorical(mstype.int64)
+        self.num_sample = num_sample
+
+    def construct(self, logits, seed=0):
+        s1 = self.random_categorical(logits, self.num_sample, seed)
+        s2 = self.random_categorical(logits, self.num_sample, seed)
+        s3 = self.random_categorical(logits, self.num_sample, seed)
+        return s1, s2, s3
+
+
+def test_random_categorical():
+    num_sample = 8
+    net = RandomCategoricalNet(num_sample)
+    x = Tensor(np.random.random((10, 5)).astype(np.float32))
+    # Outputs may be the same, only basic functions are verified here.
+    s1, s2, s3 = net(x)
