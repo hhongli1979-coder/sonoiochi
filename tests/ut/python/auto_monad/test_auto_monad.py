@@ -633,3 +633,50 @@ def test_constexpr_check():
         wrong_x = Tensor(np.ones((2, 2)), dtype=ms.int32)
         out = net(wrong_x, y)
         print(out)
+
+class If_Lambda(Cell):
+    def __init__(self):
+        super().__init__()
+        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+    def construct(self, x, y):
+        out = x
+        if x < y:
+            x2 = (lambda a : a + a)
+            out = x2(self.para)
+            out = out + y
+        return out
+
+
+def test_if_lambda():
+    input_x = Tensor(2, dtype=ms.int32)
+    input_y = Tensor(3, dtype=ms.int32)
+    expect = Tensor(5, dtype=ms.int32)
+    net = If_Lambda()
+    out = net(input_x, input_y)
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
+
+
+class Multi_Assign(Cell):
+    def __init__(self):
+        super().__init__()
+        self.assign = op.Assign()
+        self.para1 = Parameter(Tensor(1, dtype=ms.int32), name='para1')
+        self.para2 = Parameter(Tensor(2, dtype=ms.int32), name='para2')
+        self.para3 = Parameter(Tensor(3, dtype=ms.int32), name='para3')
+
+    def construct(self, x, y, z):
+        a = self.assign(self.para1, x)
+        a = self.assign(self.para2, y)
+        a = self.assign(self.para3, z)
+        return self.para1 + self.para2 + a
+
+
+def test_multi_assign():
+    x = Tensor(4, dtype=ms.int32)
+    y = Tensor(5, dtype=ms.int32)
+    z = Tensor(6, dtype=ms.int32)
+    expect = Tensor(15, dtype=ms.int32)
+    net = Multi_Assign()
+    out = net(x, y, z)
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
