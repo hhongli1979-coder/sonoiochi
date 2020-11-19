@@ -141,7 +141,7 @@ Status TreeAdapter::Compile(std::shared_ptr<DatasetNode> root_ir, int32_t num_ep
   RETURN_IF_NOT_OK(BuildExecutionTree(root_ir, &root_op));
   RETURN_IF_NOT_OK(tree_->AssignRoot(root_op));
 
-  if(pre_pass_override_) tree_->SetPrePassOverride(pre_pass_override_);
+  if (pre_pass_override_) tree_->SetPrePassOverride(pre_pass_override_);
 
   // Note: We will gradually move the pre pass, optimizer pass, and post pass
   //       on ExecutionTree to perform on IR tree.

@@ -498,8 +498,8 @@ Status TreeGetters::GetColumnNames(std::vector<std::string> *output, std::shared
             [](const std::pair<std::string, int32_t> &a, const std::pair<std::string, int32_t> &b) {
               return a.second < b.second;
             });
-  for (const auto &item : col_name_id_vec) output->push_back(item.first);
-
+  std::transform(col_name_id_vec.begin(), col_name_id_vec.end(), std::back_inserter(*output),
+                 [](const std::pair<std::string, int32_t> &p) { return p.first; });
   return Status::OK();
 }
 

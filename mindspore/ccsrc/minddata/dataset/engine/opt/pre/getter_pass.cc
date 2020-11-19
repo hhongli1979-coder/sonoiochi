@@ -73,5 +73,6 @@ Status GetterPass::RunOnTree(ExecutionTree *tree, bool *modified) {
 
   return Status::OK();
 }
+
 }  // namespace dataset
 }  // namespace mindspore

@@ -533,8 +533,8 @@ int64_t Dataset::GetBatchSize() {
     MS_LOG(ERROR) << "GetBatchSize: Initializing RuntimeContext failed.";
     return -1;
   }
-  rc = tree_getters_->GetBatchSize(&batch_size, this->IRNode());
-  return rc.IsError() ? -1 : batch_size;
+  RETURN_SECOND_IF_ERROR(tree_getters_->GetBatchSize(&batch_size, this->IRNode()), -1);
+  return batch_size;
 }
 
 int64_t Dataset::GetRepeatCount() {
@@ -546,8 +546,8 @@ int64_t Dataset::GetRepeatCount() {
     MS_LOG(ERROR) << "GetRepeatCount: Initializing RuntimeContext failed.";
     return -1;
   }
-  rc = tree_getters_->GetRepeatCount(&repeat_count, this->IRNode());
-  return rc.IsError() ? 0 : repeat_count;
+  RETURN_SECOND_IF_ERROR(tree_getters_->GetRepeatCount(&repeat_count, this->IRNode()), 0);
+  return repeat_count;
 }
 
 std::shared_ptr<Dataset> Dataset::SetNumWorkers(int32_t num_workers) {
