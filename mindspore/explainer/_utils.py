@@ -16,6 +16,7 @@
 
 __all__ = [
     'ForwardProbe',
+    'abs_max',
     'calc_auc',
     'calc_correlation',
     'format_tensor_to_ndarray',
@@ -41,6 +42,16 @@ import mindspore.ops.operations as op
 _Array = np.ndarray
 _Module = nn.Cell
 _Tensor = ms.Tensor
+
+
+def abs_max(gradients):
+    """
+    Transform gradients to saliency through abs then take max along
+    channels.
+    """
+    gradients = op.Abs()(gradients)
+    saliency = op.ReduceMax(keep_dims=True)(gradients, axis=1)
+    return saliency
 
 
 def generate_one_hot(indices, depth):
@@ -210,14 +221,14 @@ def calc_correlation(x: Union[ms.Tensor, np.ndarray],
     return faithfulness
 
 
-def calc_auc(x: _Array) -> float:
+def calc_auc(x: _Array) -> _Array:
     """Calculate the Aera under Curve."""
     # take mean for multiple patches if the model is fully convolutional model
     if len(x.shape) == 4:
         x = np.mean(np.mean(x, axis=2), axis=3)
 
     auc = (x.sum() - x[0] - x[-1]) / len(x)
-    return float(auc)
+    return auc
 
 
 def rank_pixels(inputs: _Array, descending: bool = True) -> _Array:
