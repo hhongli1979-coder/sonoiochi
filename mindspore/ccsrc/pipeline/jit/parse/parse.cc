@@ -210,6 +210,11 @@ FuncGraphPtr Parser::ParseFuncGraph() {
     return nullptr;
   }
 
+  // Add unused variables as isolate nodes.
+  for (auto &block : func_block_list_) {
+    block->FindIsolateVariables();
+  }
+
   RemoveUnnecessaryPhis();
 
   MS_EXCEPTION_IF_NULL(pFnBlock);
@@ -341,17 +346,15 @@ FunctionBlockPtr Parser::ParseFunction(const py::object &node, const FunctionBlo
 }
 
 FunctionBlockPtr Parser::ParseStatements(FunctionBlockPtr fn_block, const py::object &nodes) {
-  py::int_ pcount = python_adapter::CallPyObjMethod(nodes, "__len__");
-  size_t count = LongToSize(pcount);
+  auto node_list = py::cast<py::list>(nodes);
+  size_t count = py::len(node_list);
   MS_LOG(DEBUG) << "The nodes count is " << count;
-  for (size_t i = 0; i < count; i++) {
-    auto node = py::cast<py::list>(nodes)[i];
+  for (size_t i = 0; i < count; ++i) {
+    auto node = node_list[i];
     TraceManager::DebugTrace(GetLocation(node));
     fn_block = ParseStatement(fn_block, node);
     TraceManager::EndTrace();
     if (fn_block->func_graph()->get_return() != nullptr) {
-      // Handle return for the function block if it has a return node.
-      fn_block->HandleReturn();
       // Skip statements after 'return' (or 'break', 'continue').
       break;
     }
@@ -1254,10 +1257,12 @@ FunctionBlockPtr Parser::ParseForIter(const FunctionBlockPtr &block, const py::o
   // generate the iterator next apply
   // process as following: `app = next(it); target = app[0]; it = app[1];`
   CNodePtr app = body_block->func_graph()->NewCNodeInOrder({op_next, iter_param});
-  CNodePtr target_app = body_block->func_graph()->NewCNodeInOrder({op_getitem, app, NewValueNode(static_cast<int64_t>(0))});
+  CNodePtr target_app =
+    body_block->func_graph()->NewCNodeInOrder({op_getitem, app, NewValueNode(static_cast<int64_t>(0))});
   py::object target_node = python_adapter::GetPyObjAttr(node, "target");
 
-  CNodePtr iter2_app = body_block->func_graph()->NewCNodeInOrder({op_getitem, app, NewValueNode(static_cast<int64_t>(1))});
+  CNodePtr iter2_app =
+    body_block->func_graph()->NewCNodeInOrder({op_getitem, app, NewValueNode(static_cast<int64_t>(1))});
   WriteAssignVars(body_block, target_node, target_app);
 
   // link the variable name with the target
