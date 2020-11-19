@@ -17,6 +17,9 @@
 from typing import Callable
 
 import mindspore as ms
+import mindspore.nn as nn
+from mindspore.train._utils import check_value_type
+
 
 class Attribution:
     r"""
@@ -26,7 +29,7 @@ class Attribution:
     should inherit this class.
 
     Args:
-        network (ms.nn.Cell): The black-box model to explanation.
+        network (nn.Cell): The black-box model to explanation.
     """
 
     def __init__(self, network):
@@ -40,9 +43,8 @@ class Attribution:
         """
         Verify the input `network` for __init__ function.
         """
-        if not isinstance(model, ms.nn.Cell):
+        if not isinstance(model, nn.Cell):
             raise TypeError("The parsed `network` must be a `mindspore.nn.Cell` object.")
-
 
     __call__: Callable
     """
@@ -60,3 +62,15 @@ class Attribution:
     @property
     def model(self):
         return self._model
+
+    @staticmethod
+    def _verify_data(inputs, targets):
+        """Verify the validity of the parsed inputs."""
+        check_value_type('inputs', inputs, ms.Tensor)
+        if len(inputs.shape) != 4:
+            raise ValueError('Argument inputs must be 4D Tensor')
+        check_value_type('targets', targets, (ms.Tensor, int))
+        if isinstance(targets, ms.Tensor):
+            if len(targets.shape) > 1 or (len(targets.shape) == 1 and len(targets) != len(inputs)):
+                raise ValueError('Argument targets must be a 1D or 0D Tensor. If it is a 1D Tensor, '
+                                 'it should have the same length as inputs.')
