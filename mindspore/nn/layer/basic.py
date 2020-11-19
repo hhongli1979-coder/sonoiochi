@@ -26,7 +26,6 @@ from mindspore.ops.functional import identity
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.common.parameter import Parameter
-from mindspore._extends import cell_attr_register
 from mindspore._checkparam import Rel, Validator
 from mindspore.common.api import ms_function
 from mindspore import context
@@ -203,7 +202,7 @@ class Dense(Cell):
         [[ 2.5246444   2.2738023   0.5711005  -3.9399147 ]
          [ 1.0739875   4.0155234   0.94188046 -5.459526  ]]
     """
-    @cell_attr_register(attrs=['has_bias', 'activation'])
+    # @cell_attr_register(attrs=['has_bias', 'activation'])
     def __init__(self,
                  in_channels,
                  out_channels,
