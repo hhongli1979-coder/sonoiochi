@@ -173,8 +173,8 @@ ParameterPtr GetFuncParameter(const CNodePtr &cnode) {
 int GetSideEffectPropagate(const PrimitivePtr &prim) {
   if (prim) {
     auto attr = prim->GetAttr(GRAPH_FLAG_SIDE_EFFECT_PROPAGATE);
-    if (attr && (attr->isa<Int32Imm>() || attr->isa<Int64Imm>())) {
-      return GetValue<int>(attr);
+    if (attr && attr->isa<Int64Imm>()) {
+      return static_cast<int>(attr->cast<Int64ImmPtr>()->value());
     }
   }
   return 0;
