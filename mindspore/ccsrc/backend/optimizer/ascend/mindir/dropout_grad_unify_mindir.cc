@@ -112,21 +112,31 @@ ValueNodePtr CreateShapeValueNode(const FuncGraphPtr &func_graph, const std::vec
 const BaseRef DropoutGradUnifyMindIR::DefinePattern() const {
   VarPtr X = std::make_shared<Var>();
   VarPtr Y = std::make_shared<Var>();
+  VarPtr Z = std::make_shared<Var>();
+  MS_EXCEPTION_IF_NULL(X);
+  MS_EXCEPTION_IF_NULL(Y);
+  MS_EXCEPTION_IF_NULL(Z);
   auto dropout_prim = std::make_shared<Primitive>(kDropoutOpName);
+  auto tuple_getitem_prim = prim::kPrimTupleGetItem;
   auto dropout_grad_prim = std::make_shared<Primitive>(kDropoutGradOpName);
   MS_EXCEPTION_IF_NULL(dropout_prim);
   MS_EXCEPTION_IF_NULL(dropout_grad_prim);
-  auto dropout_ref = VectorRef({dropout_prim, X});
-  return VectorRef({dropout_grad_prim, dropout_ref, Y});
+  auto ref0 = VectorRef({dropout_prim, X});
+  auto ref1 = VectorRef({tuple_getitem_prim, ref0, Y});
+  return VectorRef({dropout_grad_prim, Z, ref1});
 }
 
 const AnfNodePtr DropoutGradUnifyMindIR::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                             const EquivPtr &) const {
+                                                 const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
   auto dropout_grad = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(dropout_grad);
-  auto dropout_node = dropout_grad->input(2);
+  auto tuple_getitem = dropout_grad->input(2);
+  MS_EXCEPTION_IF_NULL(tuple_getitem);
+  auto tuple_getitem_cnode = tuple_getitem->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(tuple_getitem_cnode);
+  auto dropout_node = tuple_getitem_cnode->input(1);
   MS_EXCEPTION_IF_NULL(dropout_node);
   float keep_prob = 0;
   auto dropout_input = GetDropoutKeepProb(dropout_node, &keep_prob);
