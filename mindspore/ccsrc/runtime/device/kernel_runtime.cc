@@ -848,7 +848,11 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
       AddressPtrList kernel_workspaces;
       AddressPtrList kernel_outputs;
       GenLaunchArgs(*kernel_mod, kernels[i], &kernel_inputs, &kernel_workspaces, &kernel_outputs);
+
+      ProfileCallbackStart(kernels[i]);
       auto ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
+      ProfileCallbackEnd(kernels[i]);
+
       if (!ret) {
         MS_LOG(ERROR) << "Launch kernel failed.";
         return false;

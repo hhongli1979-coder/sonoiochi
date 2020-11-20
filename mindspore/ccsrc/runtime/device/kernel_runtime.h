@@ -115,6 +115,9 @@ class KernelRuntime {
   void AssignCommunicationNodeInputMem(MemType type, const AnfNodePtr &node);
   void AssignCommunicationNodeMem(MemType type, const AnfNodePtr &node);
 
+  virtual void ProfileCallbackStart(const CNodePtr &kernel) {}
+  virtual void ProfileCallbackEnd(const CNodePtr &kernel) {}
+
  private:
   void AssignStaticMemoryOutput(const session::KernelGraph *graph);
   bool LaunchKernelMod(const session::KernelGraph &graph);

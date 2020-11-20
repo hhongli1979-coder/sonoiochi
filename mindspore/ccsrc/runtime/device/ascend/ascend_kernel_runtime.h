@@ -59,6 +59,9 @@ class AscendKernelRuntime : public KernelRuntime {
   bool NodeOutputDeviceAddressExist(const AnfNodePtr &node, size_t index) override;
   bool KernelMemNotReuse(const AnfNodePtr &node) override;
 
+  void ProfileCallbackStart(const CNodePtr &kernel) override;
+  void ProfileCallbackEnd(const CNodePtr &kernel) override;
+
  private:
   bool InitDevice();
   bool ResetDevice();
@@ -73,6 +76,8 @@ class AscendKernelRuntime : public KernelRuntime {
   bool CheckGraphIdValid(GraphId graph_id) const;
   void DistributeDebugTask(NotNull<const session::KernelGraph *> graph, NotNull<std::function<void *()>> model_handle);
   void LaunchDataDump(GraphId graph_id);
+  void InitNonSinkProfiling();
+  void FinalizeNonSinkProfiling();
   static void DumpTaskExceptionInfo(const session::KernelGraph *graph);
   static void ExceptionCallback(rtExceptionInfo *exception_info);
 

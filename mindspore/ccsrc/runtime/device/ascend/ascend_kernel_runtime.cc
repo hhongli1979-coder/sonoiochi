@@ -111,6 +111,12 @@ std::string GetRankId() {
 std::vector<rtExceptionInfo> AscendKernelRuntime::exception_infos_;
 AscendKernelRuntime::~AscendKernelRuntime() { graph_model_map_.clear(); }
 
+bool IsProfilingEnabled() {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  return context->get_param<bool>(MS_CTX_ENABLE_PROFILING);
+}
+
 void AscendKernelRuntime::SetContext() {
   if (rt_context_ == nullptr) {
     return;
@@ -683,6 +689,24 @@ bool AscendKernelRuntime::SyncStream() {
   return true;
 }
 
+void AscendKernelRuntime::InitNonSinkProfiling() {
+  if (!IsProfilingEnabled()) {
+    return;
+  }
+  auto &rt_callback = CallbackManager::GetInstance(stream_);
+  rt_callback.Init();
+}
+
+void AscendKernelRuntime::FinalizeNonSinkProfiling() {
+  if (!IsProfilingEnabled()) {
+    return;
+  }
+  // write profiling output to std::cout
+  CallbackManager::GetInstance(stream_).Destroy();
+  AscendProfiler::GetInstance().Dump(std::cout);
+  AscendProfiler::GetInstance().Reset();
+}
+
 bool AscendKernelRuntime::InitDevice() {
   int device_count = 0;
   auto ret = rtGetDeviceCount(&device_count);
@@ -724,11 +748,14 @@ bool AscendKernelRuntime::InitDevice() {
     MS_LOG(EXCEPTION) << "Call rtStreamCreate, ret[" << ret << "]";
   }
 
+  InitNonSinkProfiling();
   return true;
 }
 
 bool AscendKernelRuntime::ResetDevice() {
   InnerSetContext();
+  FinalizeNonSinkProfiling();
+
   if (stream_ != nullptr) {
     auto ret = rtStreamDestroy(stream_);
     if (ret != RT_ERROR_NONE) {
@@ -817,6 +844,26 @@ bool AscendKernelRuntime::GraphWithEmptyTaskList(const session::KernelGraph *gra
 
 bool AscendKernelRuntime::CheckGraphIdValid(GraphId graph_id) const {
   return task_map_.find(graph_id) != task_map_.end() && graph_model_map_.find(graph_id) != graph_model_map_.end();
+}
+
+void AscendKernelRuntime::ProfileCallbackStart(const CNodePtr &kernel) {
+  if (!IsProfilingEnabled()) {
+    return;
+  }
+  auto &async_profiler = AscendProfiler::GetInstance();
+  // Enable profiling trace point start
+  CallbackManager::GetInstance(stream_).RegisterCallback(
+    [&]() { RECORD_CALLBACK_EVENT(&async_profiler, kernel->fullname_with_scope().c_str(), "[Callback] start"); });
+}
+
+void AscendKernelRuntime::ProfileCallbackEnd(const CNodePtr &kernel) {
+  if (!IsProfilingEnabled()) {
+    return;
+  }
+  auto &async_profiler = AscendProfiler::GetInstance();
+  // Enable profiling trace point end
+  CallbackManager::GetInstance(stream_).RegisterCallback(
+    [&]() { RECORD_CALLBACK_EVENT(&async_profiler, kernel->fullname_with_scope().c_str(), "[Callback] end"); });
 }
 }  // namespace ascend
 }  // namespace device

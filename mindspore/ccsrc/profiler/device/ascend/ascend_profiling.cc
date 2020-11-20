@@ -43,6 +43,9 @@ void AscendProfiler::RecordEvent(EventType event_type, const char *fmt, ...) {
   va_end(args);
   std::string event = buf;
   auto index = counter_++;
+  if (counter_ >= kMaxEvents) {
+    MS_LOG(EXCEPTION) << "Too many event";
+  }
   auto &evt = events_[index];
   evt.timestamp = std::chrono::system_clock::now();
   evt.desc = std::move(event);
@@ -61,6 +64,9 @@ void AscendProfiler::Dump(std::ostream &output_stream) {
   prev_timestamps.resize(kMaxEventTypes, start);
 
   for (int i = 0; i < counter_; ++i) {
+    if (i >= kMaxEvents) {
+      MS_LOG(EXCEPTION) << "Too many event";
+    }
     auto &evt = events_[i];
     auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(evt.timestamp - start).count();
     auto &prev_ts = prev_timestamps[evt.event_type];
