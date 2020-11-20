@@ -17,6 +17,7 @@
 
 import numpy as np
 import mindspore.common.dtype as mstype
+from mindspore.common.seed import _get_graph_seed
 from mindspore.common.tensor import Tensor
 from mindspore.common.initializer import initializer
 from mindspore.ops import operations as P
@@ -89,6 +90,9 @@ class Dropout(Cell):
             raise ValueError("dropout probability should be a number in range (0, 1], but got {}".format(keep_prob))
         Validator.check_subclass("dtype", dtype, mstype.number_type, self.cls_name)
         Validator.check_value_type('keep_prob', keep_prob, [float], self.cls_name)
+        seed0, seed1 = _get_graph_seed(0, "dropout")
+        self.seed0 = seed0
+        self.seed1 = seed1
         self.keep_prob = keep_prob
         self.dropout = P.Dropout(keep_prob)
 

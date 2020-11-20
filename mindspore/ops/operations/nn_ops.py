@@ -18,7 +18,6 @@
 import math
 import operator
 from functools import reduce, partial
-from mindspore.common.seed import _get_graph_seed
 import numpy as np
 from ... import context
 from .. import signature as sig
@@ -5666,8 +5665,7 @@ class Dropout(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, keep_prob=0.5):
-        Seed0, Seed1 = _get_graph_seed(0, "dropout")
+    def __init__(self, keep_prob=0.5, Seed0=0, Seed1=0):
         self.seed0 = validator.check_value_type("Seed0", Seed0, [int], self.name)
         self.seed1 = validator.check_value_type("Seed1", Seed1, [int], self.name)
         self.keep_prob = validator.check_float_range(keep_prob, 0, 1, Rel.INC_RIGHT, "keep_prob", self.name)
