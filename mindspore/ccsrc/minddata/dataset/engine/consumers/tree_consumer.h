@@ -164,26 +164,24 @@ class ToDevice : public TreeConsumer {
 /// Consumer that is used to get some pipeline information
 class TreeGetters : public TreeConsumer {
  public:
-  TreeGetters();
+  TreeGetters() : dataset_size_(-1) {}
   ~TreeGetters() = default;
-  Status Init(std::shared_ptr<DatasetNode> d) override;
-  Status GetDatasetSize(int64_t *size);
-  Status GetOutputTypes(std::vector<DataType> *types);
-  Status GetOutputShapes(std::vector<TensorShape> *shapes);
-  Status GetBatchSize(int64_t *batch_size);
-  Status GetRepeatCount(int64_t *repeat_count);
-  Status GetNumClasses(int64_t *num_classes);
-  Status GetColumnNames(std::vector<std::string> *output);
-  Status GetClassIndexing(std::vector<std::pair<std::string, std::vector<int32_t>>> *output_class_indexing);
-  bool isInitialized();
+  Status GetDatasetSize(int64_t *size, std::shared_ptr<DatasetNode> root);
+  Status GetOutputTypes(std::vector<DataType> *types, std::shared_ptr<DatasetNode>);
+  Status GetOutputShapes(std::vector<TensorShape> *shapes, std::shared_ptr<DatasetNode>);
+  Status GetBatchSize(int64_t *batch_size, std::shared_ptr<DatasetNode>);
+  Status GetRepeatCount(int64_t *repeat_count, std::shared_ptr<DatasetNode>);
+  Status GetNumClasses(int64_t *num_classes, std::shared_ptr<DatasetNode>);
+  Status GetColumnNames(std::vector<std::string> *output, std::shared_ptr<DatasetNode>);
+  Status GetClassIndexing(std::vector<std::pair<std::string, std::vector<int32_t>>> *output_class_indexing,
+                          std::shared_ptr<DatasetNode>);
   std::string Name() override { return "TreeGetters"; }
-  Status GetRow(TensorRow *r);
 
  private:
+  DatasetNode *prev_root_;
+  // cached values
+  TensorRow first_row_;
   int64_t dataset_size_;
-  TensorRow row_;
-  bool init_flag_;  // indicate whether the tree has initialized
-  bool row_flag_;   // indicate whether the first row has been stored in row_
 };
 
 class BuildVocabConsumer : public TreeConsumer {

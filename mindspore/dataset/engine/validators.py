@@ -523,6 +523,8 @@ def check_batch(method):
             sig = ins.signature(batch_size)
             if len(sig.parameters) != 1:
                 raise ValueError("callable batch_size should take one parameter (BatchInfo).")
+        else:
+            check_pos_int32(int(batch_size), "batch_size")
 
         if num_parallel_workers is not None:
             check_num_parallel_workers(num_parallel_workers)

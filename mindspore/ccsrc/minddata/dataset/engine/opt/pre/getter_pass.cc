@@ -48,16 +48,6 @@ Status GetterPass::GetterNodes::RunOnNode(std::shared_ptr<MapOp> node, bool *mod
   return Status::OK();
 }
 
-Status GetterPass::GetterNodes::RunOnNode(std::shared_ptr<ProjectOp> node, bool *modified) {
-  if (type_ == kDatasetSize) nodes_to_remove_.push_back(node);
-  return Status::OK();
-}
-
-Status GetterPass::GetterNodes::RunOnNode(std::shared_ptr<RenameOp> node, bool *modified) {
-  if (type_ == kDatasetSize) nodes_to_remove_.push_back(node);
-  return Status::OK();
-}
-
 Status GetterPass::GetterNodes::PreRunOnNode(std::shared_ptr<ConcatOp> node, bool *modified) {
   if (type_ == kOutputShapeAndType) nodes_to_remove_.push_back(node);
   return Status::OK();
@@ -83,5 +73,6 @@ Status GetterPass::RunOnTree(ExecutionTree *tree, bool *modified) {
 
   return Status::OK();
 }
+
 }  // namespace dataset
 }  // namespace mindspore

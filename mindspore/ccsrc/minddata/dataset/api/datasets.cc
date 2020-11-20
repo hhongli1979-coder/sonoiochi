@@ -199,127 +199,49 @@ Dataset::Dataset() { tree_getters_ = std::make_shared<TreeGetters>(); }
 
 int64_t Dataset::GetDatasetSize() {
   int64_t dataset_size;
-  Status rc;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
-  rc = runtime_context->Init();
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetDatasetSize: Initializing RuntimeContext failed.";
-    return -1;
-  }
-  rc = tree_getters_->Init(this->IRNode());
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetDatasetSize: Initializing TreeGetters failed.";
-    return -1;
-  }
-  rc = tree_getters_->GetDatasetSize(&dataset_size);
-  return rc.IsError() ? -1 : dataset_size;
+  RETURN_SECOND_IF_ERROR(runtime_context->Init(), -1);
+  RETURN_SECOND_IF_ERROR(tree_getters_->GetDatasetSize(&dataset_size, this->IRNode()), -1);
+  return dataset_size;
 }
 
 std::vector<DataType> Dataset::GetOutputTypes() {
   std::vector<DataType> types;
-  Status rc;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
-  rc = runtime_context->Init();
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetOutputTypes: Initializing RuntimeContext failed.";
-    return types;
-  }
-  rc = tree_getters_->Init(this->IRNode());
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetOutputTypes: Initializing TreeGetters failed.";
-    return types;
-  }
-  rc = tree_getters_->GetOutputTypes(&types);
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetOutputTypes: Get Output Types failed.";
-    types.clear();
-    return types;
-  }
+  RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
+  RETURN_SECOND_IF_ERROR(tree_getters_->GetOutputTypes(&types, this->IRNode()), {});
   return types;
 }
 
 std::vector<TensorShape> Dataset::GetOutputShapes() {
   std::vector<TensorShape> shapes;
-  Status rc;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
-  rc = runtime_context->Init();
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetOutputShapes: Initializing RuntimeContext failed.";
-    return shapes;
-  }
-  rc = tree_getters_->Init(this->IRNode());
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetOutputShapes: Initializing TreeGetters failed.";
-    return shapes;
-  }
-  rc = tree_getters_->GetOutputShapes(&shapes);
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetOutputShapes: Get Output Shapes failed.";
-    shapes.clear();
-    return shapes;
-  }
+  RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
+  RETURN_SECOND_IF_ERROR(tree_getters_->GetOutputShapes(&shapes, this->IRNode()), {});
   return shapes;
 }
 
 int64_t Dataset::GetNumClasses() {
   int64_t num_classes;
-  auto ds = shared_from_this();
-  Status rc;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
-  rc = runtime_context->Init();
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetNumClasses: Initializing RuntimeContext failed.";
-    return -1;
-  }
-  rc = tree_getters_->Init(ds->IRNode());
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetNumClasses: Initializing TreeGetters failed.";
-    return -1;
-  }
-  rc = tree_getters_->GetNumClasses(&num_classes);
-  return rc.IsError() ? -1 : num_classes;
+  RETURN_SECOND_IF_ERROR(runtime_context->Init(), -1);
+  RETURN_SECOND_IF_ERROR(tree_getters_->GetNumClasses(&num_classes, this->IRNode()), -1);
+  return num_classes;
 }
 
 std::vector<std::string> Dataset::GetColumnNames() {
   std::vector<std::string> col_names;
-  auto ds = shared_from_this();
-  Status rc;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
-  rc = runtime_context->Init();
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetColumnNames: Initializing RuntimeContext failed.";
-    return std::vector<std::string>();
-  }
-  rc = tree_getters_->Init(ds->IRNode());
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetColumnNames: Initializing TreeGetters failed.";
-    return std::vector<std::string>();
-  }
-  rc = tree_getters_->GetColumnNames(&col_names);
-  return rc.IsError() ? std::vector<std::string>() : col_names;
+  RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
+  RETURN_SECOND_IF_ERROR(tree_getters_->GetColumnNames(&col_names, this->IRNode()), {});
+  return col_names;
 }
 
 std::vector<std::pair<std::string, std::vector<int32_t>>> Dataset::GetClassIndexing() {
   std::vector<std::pair<std::string, std::vector<int32_t>>> output_class_indexing;
-  auto ds = shared_from_this();
-  Status rc;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
-  rc = runtime_context->Init();
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetClassIndexing: Initializing RuntimeContext failed.";
-    return output_class_indexing;
-  }
-  rc = tree_getters_->Init(ds->IRNode());
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetClassIndexing: Initializing TreeGetters failed.";
-    return output_class_indexing;
-  }
-  rc = tree_getters_->GetClassIndexing(&output_class_indexing);
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetClassIndexing: Get Class Index failed.";
-    output_class_indexing.clear();
-    return output_class_indexing;
-  }
+  RETURN_SECOND_IF_ERROR(runtime_context->Init(), {});
+  RETURN_SECOND_IF_ERROR(tree_getters_->GetClassIndexing(&output_class_indexing, this->IRNode()), {});
   return output_class_indexing;
 }
 
@@ -604,7 +526,6 @@ ZipDataset::ZipDataset(const std::vector<std::shared_ptr<Dataset>> &datasets) {
 #endif
 int64_t Dataset::GetBatchSize() {
   int64_t batch_size;
-  auto ds = shared_from_this();
   Status rc;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   rc = runtime_context->Init();
@@ -612,18 +533,12 @@ int64_t Dataset::GetBatchSize() {
     MS_LOG(ERROR) << "GetBatchSize: Initializing RuntimeContext failed.";
     return -1;
   }
-  rc = tree_getters_->Init(ds->IRNode());
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetBatchSize: Initializing TreeGetters failed.";
-    return -1;
-  }
-  rc = tree_getters_->GetBatchSize(&batch_size);
-  return rc.IsError() ? -1 : batch_size;
+  RETURN_SECOND_IF_ERROR(tree_getters_->GetBatchSize(&batch_size, this->IRNode()), -1);
+  return batch_size;
 }
 
 int64_t Dataset::GetRepeatCount() {
   int64_t repeat_count;
-  auto ds = shared_from_this();
   Status rc;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   rc = runtime_context->Init();
@@ -631,13 +546,8 @@ int64_t Dataset::GetRepeatCount() {
     MS_LOG(ERROR) << "GetRepeatCount: Initializing RuntimeContext failed.";
     return -1;
   }
-  rc = tree_getters_->Init(ds->IRNode());
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetRepeatCount: Initializing TreeGetters failed.";
-    return -1;
-  }
-  rc = tree_getters_->GetRepeatCount(&repeat_count);
-  return rc.IsError() ? 0 : repeat_count;
+  RETURN_SECOND_IF_ERROR(tree_getters_->GetRepeatCount(&repeat_count, this->IRNode()), 0);
+  return repeat_count;
 }
 
 std::shared_ptr<Dataset> Dataset::SetNumWorkers(int32_t num_workers) {

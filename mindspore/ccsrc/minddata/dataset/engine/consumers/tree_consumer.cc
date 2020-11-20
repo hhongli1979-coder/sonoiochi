@@ -23,13 +23,15 @@
 #include <vector>
 #include "minddata/dataset/engine/consumers/tree_consumer.h"
 #include "minddata/dataset/engine/tree_adapter.h"
+#include "minddata/dataset/engine/opt/pre/getter_pass.h"
 
 #ifndef ENABLE_ANDROID
 #include "minddata/mindrecord/include/shard_header.h"
 #include "minddata/mindrecord/include/shard_writer.h"
 #endif
 
-namespace mindspore::dataset {
+namespace mindspore {
+namespace dataset {
 
 // TreeConsumer
 TreeConsumer::TreeConsumer() { tree_adapter_ = std::make_unique<TreeAdapter>(); }
@@ -378,117 +380,6 @@ Status SaveToDisk::TransfromTensor(const unsigned char *src, const TensorShape &
   return Status::OK();
 }
 #endif
-
-TreeGetters::TreeGetters() : dataset_size_(-1), init_flag_(false), row_flag_(false) {
-  tree_adapter_ = std::make_unique<TreeAdapter>();
-}
-
-Status TreeGetters::Init(std::shared_ptr<DatasetNode> d) {
-  if (init_flag_) {
-    return Status::OK();
-  }
-  Status s = tree_adapter_->Compile(std::move(d), 1);
-  if (!s.IsError()) {
-    init_flag_ = true;
-  }
-  return s;
-}
-
-bool TreeGetters::isInitialized() { return init_flag_; }
-
-Status TreeGetters::GetRow(TensorRow *row) {
-  if (row_flag_ == false) {
-    RETURN_IF_NOT_OK(tree_adapter_->GetNext(row));
-    row_flag_ = true;
-  }
-  return Status::OK();
-}
-
-Status TreeGetters::GetDatasetSize(int64_t *dataset_size) {
-  if (dataset_size_ == -1) {
-    std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
-    CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
-    RETURN_IF_NOT_OK(root->GetDatasetSize(dataset_size));
-    dataset_size_ = *dataset_size;
-    if (*dataset_size == -1) {
-      RETURN_IF_NOT_OK(GetRow(&row_));
-      int64_t num_rows = 0;
-      TensorRow row = row_;
-      while (row.size() != 0) {
-        num_rows++;
-        RETURN_IF_NOT_OK(tree_adapter_->GetNext(&row));
-      }
-      dataset_size_ = num_rows;
-    }
-  }
-
-  *dataset_size = dataset_size_;
-  return Status::OK();
-}
-
-Status TreeGetters::GetOutputTypes(std::vector<DataType> *types) {
-  RETURN_IF_NOT_OK(GetRow(&row_));
-  for (auto ts : row_) {
-    DataType dt = ts->type();
-    types->push_back(dt);
-  }
-  return Status::OK();
-}
-
-Status TreeGetters::GetOutputShapes(std::vector<TensorShape> *shapes) {
-  RETURN_IF_NOT_OK(GetRow(&row_));
-  for (auto ts : row_) {
-    TensorShape t = ts->shape();
-    shapes->push_back(t);
-  }
-  return Status::OK();
-}
-
-Status TreeGetters::GetBatchSize(int64_t *batch_size) {
-  std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
-  CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
-  *batch_size = root->GetTreeBatchSize();
-  CHECK_FAIL_RETURN_UNEXPECTED(*batch_size != -1, "Error in finding the batch size.");
-  return Status::OK();
-}
-
-Status TreeGetters::GetRepeatCount(int64_t *repeat_count) {
-  std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
-  CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
-  *repeat_count = root->GetTreeRepeatCount();
-  return Status::OK();
-}
-
-Status TreeGetters::GetNumClasses(int64_t *num_classes) {
-  std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
-  CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
-  RETURN_IF_NOT_OK(root->GetNumClasses(num_classes));
-  return Status::OK();
-}
-
-Status TreeGetters::GetColumnNames(std::vector<std::string> *output) {
-  std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
-  std::unordered_map<std::string, int32_t> column_name_id_map = root->column_name_id_map();
-  if (column_name_id_map.empty()) RETURN_STATUS_UNEXPECTED("GetColumnNames: column_name_id map was empty.");
-  std::vector<std::pair<std::string, int32_t>> column_name_id_vector(column_name_id_map.begin(),
-                                                                     column_name_id_map.end());
-  std::sort(column_name_id_vector.begin(), column_name_id_vector.end(),
-            [](const std::pair<std::string, int32_t> &a, const std::pair<std::string, int32_t> &b) {
-              return a.second < b.second;
-            });
-  for (auto item : column_name_id_vector) {
-    (*output).push_back(item.first);
-  }
-  return Status::OK();
-}
-
-Status TreeGetters::GetClassIndexing(std::vector<std::pair<std::string, std::vector<int32_t>>> *output_class_indexing) {
-  std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
-  CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
-  RETURN_IF_NOT_OK(root->GetClassIndexing(output_class_indexing));
-  return Status::OK();
-}
-
 Status BuildVocabConsumer::Init(std::shared_ptr<DatasetNode> d) { return tree_adapter_->Compile(std::move(d), 1); }
 
 Status BuildVocabConsumer::Start() {
@@ -499,4 +390,128 @@ Status BuildVocabConsumer::Start() {
   CHECK_FAIL_RETURN_UNEXPECTED(row.empty(), "The fetched row from BuildVocab should be an EOE.");
   return Status::OK();
 }
-}  // namespace mindspore::dataset
+
+Status TreeGetters::GetDatasetSize(int64_t *dataset_size, std::shared_ptr<DatasetNode> ir_root) {
+  // only need to re-get dataset_size if ir is changed and dataset_size is already obtained
+  if (ir_root.get() != prev_root_ || dataset_size_ == -1) {
+    prev_root_ = ir_root.get();
+    TreeAdapter tmp_adapter;
+    tmp_adapter.SetPrePassOverride([](OptPass pre) {
+      pre.push_back(std::make_unique<GetterPass>(GetterPass::kDatasetSize));
+      return pre;
+    });
+    RETURN_IF_NOT_OK(tmp_adapter.Compile(ir_root, 1));
+    std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tmp_adapter.GetRoot());
+    RETURN_UNEXPECTED_IF_NULL(root);
+    RETURN_IF_NOT_OK(root->GetDatasetSize(dataset_size));
+    if (*dataset_size == -1) {  // run through the tree and get everything
+      TensorRow row;
+      RETURN_IF_NOT_OK(tmp_adapter.GetNext(&row));
+      int64_t row_cnt = 0;
+      while (!row.empty()) {
+        ++row_cnt;
+        RETURN_IF_NOT_OK(tmp_adapter.GetNext(&row));
+      }
+      *dataset_size = row_cnt;
+    }
+    dataset_size_ = *dataset_size;  // save the previous result
+  }
+  *dataset_size = dataset_size_;
+  return Status::OK();
+}
+
+Status TreeGetters::GetOutputTypes(std::vector<DataType> *types, std::shared_ptr<DatasetNode> ir_root) {
+  // construct the tree if ir_root is different or first row isn't set
+  if (ir_root.get() != prev_root_ || first_row_.empty()) {
+    prev_root_ = ir_root.get();
+    TreeAdapter tmp_adapter;
+    tmp_adapter.SetPrePassOverride([](OptPass pre) {
+      pre.push_back(std::make_unique<GetterPass>(GetterPass::kOutputShapeAndType));
+      return pre;
+    });
+    RETURN_IF_NOT_OK(tmp_adapter.Compile(ir_root, 1));
+    RETURN_IF_NOT_OK(tmp_adapter.GetNext(&first_row_));
+  }
+
+  std::transform(first_row_.begin(), first_row_.end(), std::back_inserter(*types),
+                 [](const TensorPtr &t) { return t->type(); });
+
+  return Status::OK();
+}
+
+Status TreeGetters::GetOutputShapes(std::vector<TensorShape> *shapes, std::shared_ptr<DatasetNode> ir_root) {
+  // construct the tree if ir_root is different or first row isn't set
+  if (ir_root.get() != prev_root_ || first_row_.empty()) {
+    prev_root_ = ir_root.get();
+    TreeAdapter tmp_adapter;
+    tmp_adapter.SetPrePassOverride([](OptPass pre) {
+      pre.push_back(std::make_unique<GetterPass>(GetterPass::kOutputShapeAndType));
+      return pre;
+    });
+    RETURN_IF_NOT_OK(tmp_adapter.Compile(ir_root, 1));
+    RETURN_IF_NOT_OK(tmp_adapter.GetNext(&first_row_));
+  }
+
+  std::transform(first_row_.begin(), first_row_.end(), std::back_inserter(*shapes),
+                 [](const TensorPtr &t) { return t->shape(); });
+
+  return Status::OK();
+}
+
+Status TreeGetters::GetBatchSize(int64_t *batch_size, std::shared_ptr<DatasetNode> ir_root) {
+  TreeAdapter tmp_adapter;
+  RETURN_IF_NOT_OK(tmp_adapter.Compile(ir_root, 1));
+  std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tmp_adapter.GetRoot());
+  RETURN_UNEXPECTED_IF_NULL(root);
+  *batch_size = root->GetTreeBatchSize();
+  CHECK_FAIL_RETURN_UNEXPECTED(*batch_size != -1, "Error in finding the batch size.");
+  return Status::OK();
+}
+
+Status TreeGetters::GetRepeatCount(int64_t *repeat_count, std::shared_ptr<DatasetNode> ir_root) {
+  TreeAdapter tmp_adapter;
+  RETURN_IF_NOT_OK(tmp_adapter.Compile(ir_root, 1));
+  std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tmp_adapter.GetRoot());
+  RETURN_UNEXPECTED_IF_NULL(root);
+  *repeat_count = root->GetTreeRepeatCount();
+  return Status::OK();
+}
+
+Status TreeGetters::GetNumClasses(int64_t *num_classes, std::shared_ptr<DatasetNode> ir_root) {
+  TreeAdapter tmp_adapter;
+  RETURN_IF_NOT_OK(tmp_adapter.Compile(ir_root, 1));
+  std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tmp_adapter.GetRoot());
+  RETURN_UNEXPECTED_IF_NULL(root);
+  RETURN_IF_NOT_OK(root->GetNumClasses(num_classes));
+  return Status::OK();
+}
+
+Status TreeGetters::GetColumnNames(std::vector<std::string> *output, std::shared_ptr<DatasetNode> ir_root) {
+  TreeAdapter tmp_adapter;
+  RETURN_IF_NOT_OK(tmp_adapter.Compile(ir_root, 1));
+  std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tmp_adapter.GetRoot());
+  RETURN_UNEXPECTED_IF_NULL(root);
+  std::unordered_map<std::string, int32_t> column_name_id_map = root->column_name_id_map();
+  CHECK_FAIL_RETURN_UNEXPECTED(!column_name_id_map.empty(), "GetColumnNames: column_name_id map is empty.");
+  std::vector<std::pair<std::string, int32_t>> col_name_id_vec(column_name_id_map.begin(), column_name_id_map.end());
+  std::sort(col_name_id_vec.begin(), col_name_id_vec.end(),
+            [](const std::pair<std::string, int32_t> &a, const std::pair<std::string, int32_t> &b) {
+              return a.second < b.second;
+            });
+  std::transform(col_name_id_vec.begin(), col_name_id_vec.end(), std::back_inserter(*output),
+                 [](const std::pair<std::string, int32_t> &p) { return p.first; });
+  return Status::OK();
+}
+
+Status TreeGetters::GetClassIndexing(std::vector<std::pair<std::string, std::vector<int32_t>>> *output_class_indexing,
+                                     std::shared_ptr<DatasetNode> ir_root) {
+  TreeAdapter tmp_adapter;
+  RETURN_IF_NOT_OK(tmp_adapter.Compile(ir_root, 1));
+  std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tmp_adapter.GetRoot());
+  RETURN_UNEXPECTED_IF_NULL(root);
+  RETURN_IF_NOT_OK(root->GetClassIndexing(output_class_indexing));
+  return Status::OK();
+}
+
+}  // namespace dataset
+}  // namespace mindspore

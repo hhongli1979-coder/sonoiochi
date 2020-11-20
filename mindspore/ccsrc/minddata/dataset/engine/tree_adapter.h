@@ -60,6 +60,9 @@ class TreeAdapter {
   // Set optional optimization pass
   void SetOptimize(bool value) { optimize_ = value; }
 
+  // function to override override the pre-pass
+  void SetPrePassOverride(std::function<OptPass(OptPass)> pre_pass_override) { pre_pass_override_ = pre_pass_override; }
+
   // Optional optimizations status
   bool OptimizationEnabled() const { return optimize_; }
 
@@ -84,7 +87,8 @@ class TreeAdapter {
   std::unordered_map<std::string, int32_t> column_name_map_;
   std::unique_ptr<ExecutionTree> tree_;
   int32_t num_epochs_;
-  bool optimize_;  // Flag to enable optional optimization pass
+  bool optimize_;                                      // Flag to enable optional optimization pass
+  std::function<OptPass(OptPass)> pre_pass_override_;  // function ptr that overrides pre pass, called in PrePrepare()
 };
 }  // namespace dataset
 }  // namespace mindspore
