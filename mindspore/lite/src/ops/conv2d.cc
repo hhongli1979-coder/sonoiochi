@@ -372,14 +372,14 @@ int Conv2D::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outp
   MS_ASSERT(input_tensor != nullptr);
   MS_ASSERT(out_tensor != nullptr);
 
-  out_tensor->SetFormat(input_tensor->GetFormat());
+  out_tensor->set_format(input_tensor->format());
   out_tensor->set_data_type(input_tensor->data_type());
   pad_l_ = GetPadLeft();
   pad_u_ = GetPadUp();
   pad_d_ = GetPadDown();
   pad_r_ = GetPadRight();
 
-  if (!GetInferFlag()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   auto in_shape = input_tensor->shape();
