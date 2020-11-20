@@ -162,7 +162,7 @@ constexpr auto kDepthwiseConv2dNativeName = "DepthwiseConv2dNative";
 constexpr auto kFusionOpConv2DBackpropInputReluGradV2Name = "FusionOp_Conv2DBackpropInput_ReluGradV2";
 constexpr auto kFusionOpConv2DBackpropInputAddNReluGradV2Name = "FusionOp_Conv2DBackpropInput_AddN_ReluGradV2";
 constexpr auto kLabelSetOpName = "LabelSet";
-constexpr auto kLabelSwitchOpName = "LabelSwitch";
+constexpr auto kLa >>>>>>> jiaorui - sparse - unify - mindirbelSwitchOpName = "LabelSwitch";
 constexpr auto kLabelGotoOpName = "LabelGoto";
 constexpr auto kBNInferGradOpName = "BNInferGrad";
 constexpr auto kCallOpName = "call";
@@ -344,6 +344,7 @@ constexpr auto kAttrFusionType = "fusion_type";
 constexpr auto kAttrStrides = "strides";
 constexpr auto kAttrKsize = "ksize";
 constexpr auto kAttrPadding = "padding";
+constexpr auto kAttrIsGrad = "is_grad";
 
 // attr value
 constexpr auto kValueTargetSwitch = "target_switch";

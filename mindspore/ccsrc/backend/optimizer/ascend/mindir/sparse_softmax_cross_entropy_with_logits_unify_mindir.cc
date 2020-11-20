@@ -27,7 +27,9 @@
 namespace mindspore {
 namespace opt {
 
-ValueNodePtr CreateValueNode(const ValuePtr value_ptr, TypeId output_type) {
+ValueNodePtr SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::CreateValueNode(const ValuePtr value_ptr,
+                                                                             TypeId output_type) const {
+  MS_EXCEPTION_IF_NULL(value_ptr);
   auto new_node = std::make_shared<ValueNode>(value_ptr);
   MS_EXCEPTION_IF_NULL(new_node);
   auto value_abstract = value_ptr->ToAbstract();
@@ -43,7 +45,8 @@ ValueNodePtr CreateValueNode(const ValuePtr value_ptr, TypeId output_type) {
   return new_node;
 }
 
-CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_node) {
+CNodePtr SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::CreateOneHot(const FuncGraphPtr &graph,
+                                                                      const CNodePtr &sparse_softmax_node) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(sparse_softmax_node);
 
@@ -89,8 +92,8 @@ CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_
   return one_hot_node;
 }
 
-CNodePtr CreateSoftmaxCrossEntropyWithLogits(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_node,
-                                             const CNodePtr &one_hot_node) {
+CNodePtr SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::CreateSoftmaxCrossEntropyWithLogits(
+  const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_node, const CNodePtr &one_hot_node) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(sparse_softmax_node);
   MS_EXCEPTION_IF_NULL(one_hot_node);
@@ -120,7 +123,8 @@ CNodePtr CreateSoftmaxCrossEntropyWithLogits(const FuncGraphPtr &graph, const CN
   AnfAlgo::SetOutputInferTypeAndShape(types, shapes, softmax_node.get());
   return softmax_node;
 }
-CNodePtr CreateSoftmaxCrossEntropyWithLogits(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_node) {
+CNodePtr SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::CreateSoftmaxCrossEntropyWithLogits(
+  const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_node) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(sparse_softmax_node);
 
@@ -147,7 +151,7 @@ CNodePtr CreateSoftmaxCrossEntropyWithLogits(const FuncGraphPtr &graph, const CN
   return softmax_node;
 }
 
-ValueNodePtr GetAxis(const AnfNodePtr &node) {
+ValueNodePtr SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::GetAxis(const AnfNodePtr &node) const {
   MS_EXCEPTION_IF_NULL(node);
   std::vector<size_t> output_shape = AnfAlgo::GetOutputInferShape(node, 0);
   if (output_shape.empty()) {
@@ -162,8 +166,9 @@ ValueNodePtr GetAxis(const AnfNodePtr &node) {
   return axis_node;
 }
 
-CNodePtr CreateReduceMeanOrSum(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_node,
-                               const AnfNodePtr &softmax_output_node, const string OpName) {
+CNodePtr SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::CreateReduceMean(const FuncGraphPtr &graph,
+                                                                          const CNodePtr &sparse_softmax_node,
+                                                                          const AnfNodePtr &softmax_output_node) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(sparse_softmax_node);
   MS_EXCEPTION_IF_NULL(softmax_output_node);
@@ -173,7 +178,7 @@ CNodePtr CreateReduceMeanOrSum(const FuncGraphPtr &graph, const CNodePtr &sparse
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   kernel_graph->AddValueNodeToGraph(axis_node);
 
-  auto reduce_primitive = std::make_shared<Primitive>(OpName);
+  auto reduce_primitive = std::make_shared<Primitive>(kReduceMeanOpName);
   std::vector<std::string> input_names = {"x", "axis"};
   std::vector<std::string> output_names = {"y"};
   reduce_primitive->set_attr(kAttrInputNames, MakeValue(input_names));
@@ -193,9 +198,7 @@ CNodePtr CreateReduceMeanOrSum(const FuncGraphPtr &graph, const CNodePtr &sparse
 const BaseRef SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::DefinePattern() const {
   VarPtr x1 = std::make_shared<Var>();
   VarPtr x2 = std::make_shared<Var>();
-  auto sparse_softmax_cross_entropy_with_logits_prim =
-    std::make_shared<Primitive>(kSparseSoftmaxCrossEntropyWithLogitsOpName);
-  return VectorRef({sparse_softmax_cross_entropy_with_logits_prim, x1, x2});
+  return VectorRef({prim::kPrimSparseSoftmaxCrossEntropyWithLogits, x1, x2});
 }
 
 const AnfNodePtr SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::Process(const FuncGraphPtr &graph,
@@ -203,34 +206,27 @@ const AnfNodePtr SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::Process(const F
                                                                          const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
+
   auto sparse_softmax_node = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(sparse_softmax_node);
   if (sparse_softmax_node->size() != kSparseSoftmaxCrossEntropyWithLogitsInputNum) {
     MS_LOG(EXCEPTION) << "Op SparseSoftmaxCrossEntropyWithLogits's input not equal "
                       << kSparseSoftmaxCrossEntropyWithLogitsInputNum;
   }
+  if (AnfAlgo::HasNodeAttr(kAttrIsGrad, sparse_softmax_node) &&
+      AnfAlgo::GetNodeAttr<bool>(sparse_softmax_node, kAttrIsGrad)) {
+    return nullptr;
+  }
 
   CNodePtr softmax_node;
-  auto is_sparse = AnfAlgo::GetNodeAttr<bool>(node, "sparse");
-  if (is_sparse) {
-    auto one_hot_node = CreateOneHot(graph, sparse_softmax_node);
-    softmax_node = CreateSoftmaxCrossEntropyWithLogits(graph, sparse_softmax_node, one_hot_node);
-  } else {
-    softmax_node = CreateSoftmaxCrossEntropyWithLogits(graph, sparse_softmax_node);
-  }
+  auto one_hot_node = CreateOneHot(graph, sparse_softmax_node);
+  softmax_node = CreateSoftmaxCrossEntropyWithLogits(graph, sparse_softmax_node, one_hot_node);
 
   std::vector<AnfNodePtr> softmax_node_outputs;
   CreateMultipleOutputsOfAnfNode(graph, softmax_node, kSoftmaxCrossEntropyWithLogitsOutputNum, &softmax_node_outputs);
+  auto reduce_node = CreateReduceMean(graph, sparse_softmax_node, softmax_node_outputs[0]);
 
-  auto reduction = AnfAlgo::GetNodeAttr<std::string>(node, "reduction");
-
-  if (reduction == "mean") {
-    return CreateReduceMeanOrSum(graph, sparse_softmax_node, softmax_node_outputs[0], kReduceMeanOpName);
-  } else if (reduction == "sum") {
-    return CreateReduceMeanOrSum(graph, sparse_softmax_node, softmax_node_outputs[0], kReduceSumOpName);
-  } else {
-    return softmax_node_outputs[0];
-  }
+  return reduce_node;
 }
 }  // namespace opt
 }  // namespace mindspore
