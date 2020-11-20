@@ -80,6 +80,8 @@ int Get_Kenrnel_nums(const CNodePtr &conv_node) {
     return 0;
   }
 }
+
+// todo add bias quant param
 int GenConvNewBias(const FuncGraphPtr &func_graph, const CNodePtr &conv_node, const CNodePtr &bias_node) {
   AnfNodePtr conv_bias_node = nullptr;
   AnfNodePtr conv_weight_node = nullptr;
@@ -212,6 +214,7 @@ const AnfNodePtr ConvBiasaddFusion::Process(const FuncGraphPtr &func_graph, cons
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(ret);
     return nullptr;
   }
+  primitive_c->InferBiasQuantParam();
   return conv_node;
 }
 }  // namespace mindspore::opt

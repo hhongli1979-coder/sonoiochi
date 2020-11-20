@@ -98,7 +98,7 @@ STATUS TensorQuantPass::Run(schema::MetaGraphT *graph) {
         void *biasData = tensor->data.data();
         auto *rawDatas = static_cast<float *>(biasData);
         for (size_t i = 0; i < bShapeSize; ++i) {
-          qDatas[i] = (int32_t)std::round(rawDatas[i] / quantParam->scale);
+          qDatas[i] = (int32_t)std::round(quantParam->zeroPoint + rawDatas[i] / quantParam->scale);
         }
         tensor->dataType = TypeId::kNumberTypeInt32;
         tensor->data.clear();
