@@ -202,7 +202,7 @@ def test_pynative_custom_bprop_and_Cell_MulAdd():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_pynative_custom_bprop_and_Cell_Ms_Cell_Change_shape():
+def test_pynative_custom_bprop_and_Cell_Ms_Cell_Change_Shape():
     custom_cell = test_custom_cell_base()
     ms_Cell = custom_cell.test_custom_cell_function(Ms_Cell_Change_Shape())
     ms_Cell.bprop_debug = True

@@ -412,6 +412,27 @@ void AscendSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &g
   MS_LOG(INFO) << "Build op " << op_run_info.op_name << " finish !";
 }
 
+void AscendSession::RunOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+                              const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) {
+  auto graph = run_op_graphs_[graph_info];
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(INFO) << "Run op " << op_run_info.op_name << " start!";
+  // malloc mem
+  RunOpMemoryAlloc(op_run_info.value, input_tensors, graph.get());
+  // Build dynamic kernel
+  if (op_run_info.is_dynamic_shape) {
+    BuildDynamicKernel(graph);
+  }
+  // load input data to device
+  LoadInputData(graph, input_tensors);
+  // run op
+  Execute(graph, false);
+  // get output
+  UpdateOutputs(graph, outputs, input_tensors);
+  RunOpMemoryClear(graph.get());
+  MS_LOG(INFO) << "Run op " << op_run_info.op_name << " finish!";
+}
+
 void AscendSession::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
                                       VectorRef *outputs) {
   MS_LOG(INFO) << "Start";
@@ -438,6 +459,7 @@ void AscendSession::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector
 
     // Build and run current single op
     BuildOpImpl(run_info, graph_info, input_tensors, input_tensors_mask);
+    SyncParameterDeviceAddr(graph_info, input_tensors);
     VectorRef op_outputs;
     RunOpImpl(run_info, graph_info, input_tensors, &op_outputs);
 
@@ -447,25 +469,21 @@ void AscendSession::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector
   }
 }
 
-void AscendSession::RunOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
-                              const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) {
+void AscendSession::SyncParameterDeviceAddr(const GraphInfo &graph_info,
+                                            const std::vector<tensor::TensorPtr> &input_tensors) {
+  MS_LOG(INFO) << "SyncParameterDeviceAddr start";
   auto graph = run_op_graphs_[graph_info];
   MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "Run op " << op_run_info.op_name << " start!";
-  // malloc mem
-  RunOpMemoryAlloc(op_run_info.value, input_tensors, graph.get());
-  // Build dynamic kernel
-  if (op_run_info.is_dynamic_shape) {
-    BuildDynamicKernel(graph);
+  auto &input_nodes = graph->input_nodes();
+  for (size_t i = 0; i < input_tensors.size(); ++i) {
+    auto tensor = input_tensors[i];
+    MS_EXCEPTION_IF_NULL(tensor);
+    auto input_node = input_nodes[i];
+    MS_EXCEPTION_IF_NULL(input_node);
+    AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address()),
+                           0, input_node.get());
   }
-  // load input data to device
-  LoadInputData(graph, input_tensors);
-  // run op
-  Execute(graph, false);
-  // get output
-  UpdateOutputs(graph, outputs, input_tensors);
-  RunOpMemoryClear(graph.get());
-  MS_LOG(INFO) << "Run op " << op_run_info.op_name << " finish!";
+  MS_LOG(INFO) << "SyncParameterDeviceAddr end";
 }
 
 // compile graph steps
