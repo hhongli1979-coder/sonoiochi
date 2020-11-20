@@ -369,7 +369,7 @@ void TrainSession::MarkOptimizedKernels() {
       if (!IsOptimizer(kernel)) {
         for (auto it : kernel->in_tensors()) {
           if (std::find(ot.begin(), ot.end(), it) != ot.end()) {
-            kernel->SetTrainable(true);
+            kernel->set_trainable(true);
             break;
           }
         }
@@ -380,7 +380,7 @@ void TrainSession::MarkOptimizedKernels() {
         if (!IsOptimizer(sb_kernel)) {
           for (auto it : sb_kernel->in_tensors()) {
             if (std::find(ot.begin(), ot.end(), it) != ot.end()) {
-              sb_kernel->SetTrainable(true);
+              sb_kernel->set_trainable(true);
               break;
             }
           }

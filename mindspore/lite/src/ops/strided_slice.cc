@@ -343,10 +343,10 @@ int StridedSlice::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lit
   }
   auto input = inputs.at(0);
   outputs.front()->set_data_type(input->data_type());
-  outputs[0]->SetFormat(input->GetFormat());
+  outputs[0]->set_format(input->format());
   MS_ASSERT(input != nullptr);
   auto input_shape = input->shape();
-  auto inferflag = GetInferFlag();
+  auto inferflag = infer_flag();
 
   in_shape_.clear();
   begins_.clear();
