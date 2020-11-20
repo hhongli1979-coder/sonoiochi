@@ -89,6 +89,7 @@ Note that you can run the scripts based on the dataset mentioned in original pap
     │   ├── imdb.py             # imdb dataset read script
     │   └── lstm.py             # Sentiment model
     ├── eval.py                 # evaluation script on both GPU and CPU
+    ├── mindspore_hub_conf.py   # config for mindspore hub 
     └── train.py                # training script on both GPU and CPU
 ```
 
