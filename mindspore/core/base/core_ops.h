@@ -26,7 +26,7 @@
 
 namespace mindspore {
 namespace prim {
-inline const ValuePtr kValueOne = std::make_shared<Int32Imm>(1);
+inline const ValuePtr kValueOne = std::make_shared<Int64Imm>(1);
 inline const std::unordered_map<std::string, ValuePtr> kSideEffectPropagate = {
   {mindspore::GRAPH_FLAG_SIDE_EFFECT_PROPAGATE, kValueOne},
 };
