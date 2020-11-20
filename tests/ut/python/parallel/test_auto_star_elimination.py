@@ -68,7 +68,7 @@ class MarginCE(_Loss):
         self.fc3 = CustomMatMul(transpose_b=True)
         self.fc4 = CustomMatMul(transpose_b=True)
         self.param = Parameter(Tensor(np.ones([512, 512]), dtype=mstype.float32), name="param", requires_grad=False)
-        self.param2 = Parameter(Tensor(np.ones([512, 512]), dtype=mstype.float32), name="param", requires_grad=False)
+        self.param2 = Parameter(Tensor(np.ones([512, 512]), dtype=mstype.float32), name="param2", requires_grad=False)
 
     def construct(self, feature, label):
         fc_out = self.fc(feature, label)
