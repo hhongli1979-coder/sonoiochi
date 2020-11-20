@@ -22,8 +22,7 @@ from ...common.parameter import Parameter
 from ...ops import functional as F
 from ...ops import composite as C
 from ...ops import operations as P
-from ...ops.operations import NPUGetFloatStatus, NPUAllocFloatStatus, NPUClearFloatStatus, ReduceSum, LessEqual, \
-    ControlDepend
+from ...ops.operations import NPUGetFloatStatus, NPUAllocFloatStatus, NPUClearFloatStatus, ReduceSum, LessEqual
 from ...common import dtype as mstype
 
 _grad_scale = C.MultitypeFuncGraph("grad_scale")
@@ -290,7 +289,6 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         self.reduce_sum = ReduceSum(keep_dims=False)
         self.base = Tensor(1, mstype.float32)
         self.less_equal = LessEqual()
-        self.depend_parameter_use = ControlDepend(depend_mode=1)
         self.allreduce = P.AllReduce()
         self.is_distributed = self.parallel_mode != ParallelMode.STAND_ALONE
 
@@ -307,7 +305,6 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         else:
             raise TypeError("The scale_sense must be Cell or Tensor, but got {}".format(type(scale_sense)))
 
-    @C.add_flags(has_effect=True)
     def construct(self, *inputs):
         weights = self.weights
         loss = self.network(*inputs)
@@ -344,12 +341,9 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         if self.loss_scaling_manager is not None:
             overflow = self.loss_scaling_manager(self.scale_sense, cond)
         # if there is no overflow, do optimize
-        if overflow:
-            opt = False
-        else:
-            opt = self.optimizer(grads)
-        ret = (loss, cond, scaling_sens)
-        return F.depend(ret, opt)
+        if not overflow:
+            self.optimizer(grads)
+        return loss, cond, scaling_sens
 
     def set_sense_scale(self, sens):
         """If the user has set the sens in the training process and wants to reassign the value, he can call
