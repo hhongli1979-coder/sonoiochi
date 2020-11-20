@@ -88,10 +88,11 @@ def parse_args():
     parser.add_argument('--momentum', type=float, default=0.9, help='Momentum. Default: 0.9')
 
     # loss related
-    parser.add_argument('--loss_scale', type=int, default=1024, help='Static loss scale. Default: 1024')
+    parser.add_argument('--loss_scale', type=int, default=16384, help='Static loss scale. Default: 16384')
     parser.add_argument('--label_smooth', type=int, default=0, help='Whether to use label smooth in CE. Default:0')
     parser.add_argument('--label_smooth_factor', type=float, default=0.1,
                         help='Smooth strength of original one-hot. Default: 0.1')
+    parser.add_argument('--sens', type=int, default=32, help='Static sens. Default: 32')
 
     # logging related
     parser.add_argument('--log_interval', type=int, default=100, help='Logging interval steps. Default: 100')
@@ -218,7 +219,7 @@ def train():
                                           level="O2", keep_batchnorm_fp32=False)
         keep_loss_fp32(network)
     else:
-        network = TrainingWrapper(network, opt)
+        network = TrainingWrapper(network, opt, sens=args.sens)
         network.set_train()
 
     if args.rank_save_ckpt_flag:
