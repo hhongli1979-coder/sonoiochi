@@ -74,6 +74,9 @@ class Array {
   Array &operator=(const Array &array) { return *this; }
 
   ReuseType &operator()(size_t i, size_t j) {
+    if (i == j) {
+      MS_LOG(ERROR) << "Searching for constraint of tensor with itself";
+    }
     if (i > j) {
       const size_t temp = i;
       i = j;

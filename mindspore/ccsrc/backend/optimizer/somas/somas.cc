@@ -788,8 +788,10 @@ bool Somas::Assign(const session::KernelGraph *graph) {
     // Keep all constraints for first tensor in list
     size_t tid_0 = ref_node_list[0];
     for (SomasTensorPtr tensor : tensors_list_) {
+      if (tid_0 == tensor->GetId()) continue;
       if ((*cannot_reuse_)(tid_0, tensor->GetId()) == kNotReuse) continue;
       for (size_t tid : ref_node_list) {
+        if (tid == tensor->GetId()) continue;
         if ((*cannot_reuse_)(tid, tensor->GetId()) == kNotReuse) {
           (*cannot_reuse_)(tid_0, tensor->GetId()) = kNotReuse;
           break;
@@ -911,6 +913,7 @@ bool Somas::Assign(const session::KernelGraph *graph) {
   for (auto ref_overlap_list : ref_overlap_constraints_) {
     for (size_t tid_1 : ref_overlap_list) {
       for (size_t tid_2 : ref_overlap_list) {
+        if (tid_1 == tid_2) continue;
         (*cannot_reuse_)(tid_1, tid_2) = kReuse;
       }
     }
@@ -949,12 +952,16 @@ bool Somas::Assign(const session::KernelGraph *graph) {
     // Update conflicts to conflicts of neighbour
     size_t front_neighbour_id = contiguous_list[1];
     size_t back_neighbour_id = contiguous_list[contiguous_list.size() - 2];
+    (*cannot_reuse_)(front_gap_id, front_neighbour_id) = kNotReuse;
+    (*cannot_reuse_)(back_gap_id, back_neighbour_id) = kNotReuse;
     for (SomasTensorPtr tensor : tensors_list_) {
       MS_EXCEPTION_IF_NULL(tensor);
-      (*cannot_reuse_)(tensor->GetId(), front_gap_id) = (*cannot_reuse_)(tensor->GetId(), front_neighbour_id);
-      (*cannot_reuse_)(front_gap_id, tensor->GetId()) = (*cannot_reuse_)(front_neighbour_id, tensor->GetId());
-      (*cannot_reuse_)(tensor->GetId(), back_gap_id) = (*cannot_reuse_)(tensor->GetId(), back_neighbour_id);
-      (*cannot_reuse_)(back_gap_id, tensor->GetId()) = (*cannot_reuse_)(back_neighbour_id, tensor->GetId());
+      if(front_gap_id != tensor->GetId() && front_neighbour_id != tensor->GetId()){
+        (*cannot_reuse_)(front_gap_id, tensor->GetId()) = (*cannot_reuse_)(front_neighbour_id, tensor->GetId());
+      }
+      if (back_gap_id != tensor->GetId() && back_neighbour_id != tensor->GetId()){
+        (*cannot_reuse_)(back_gap_id, tensor->GetId()) = (*cannot_reuse_)(back_neighbour_id, tensor->GetId());
+      }
     }
     SomasTensorPtr front_neighbour = tensors_map_[front_neighbour_id];
     SomasTensorPtr back_neighbour = tensors_map_[back_neighbour_id];
