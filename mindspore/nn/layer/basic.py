@@ -94,7 +94,7 @@ class Dropout(Cell):
         self.seed0 = seed0
         self.seed1 = seed1
         self.keep_prob = keep_prob
-        self.dropout = P.Dropout(keep_prob)
+        self.dropout = P.Dropout(keep_prob, seed0, seed1)
 
     def construct(self, x):
         if not self.training:
