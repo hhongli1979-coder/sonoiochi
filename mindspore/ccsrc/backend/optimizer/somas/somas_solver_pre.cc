@@ -38,7 +38,7 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph,
       std::max_element(tensors.begin(), tensors.end(),
                        [](const std::pair<size_t, SomasSolverTensorDescPtr> &a,
                           const std::pair<size_t, SomasSolverTensorDescPtr> &b) { return a.first < b.first; });
-    maxIndex = max->first;
+    size_t maxIndex = max->first;
     if (maxIndex > pConstraints->MaxId()) {
       MS_LOG(WARNING) << "ERROR: MaxIndex invalid, MaxIndex " << maxIndex << ", Rows " << pConstraints->MaxId();
       return FAILED;

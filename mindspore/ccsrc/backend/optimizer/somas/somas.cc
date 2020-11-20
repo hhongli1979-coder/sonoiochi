@@ -956,10 +956,10 @@ bool Somas::Assign(const session::KernelGraph *graph) {
     (*cannot_reuse_)(back_gap_id, back_neighbour_id) = kNotReuse;
     for (SomasTensorPtr tensor : tensors_list_) {
       MS_EXCEPTION_IF_NULL(tensor);
-      if(front_gap_id != tensor->GetId() && front_neighbour_id != tensor->GetId()){
+      if (front_gap_id != tensor->GetId() && front_neighbour_id != tensor->GetId()) {
         (*cannot_reuse_)(front_gap_id, tensor->GetId()) = (*cannot_reuse_)(front_neighbour_id, tensor->GetId());
       }
-      if (back_gap_id != tensor->GetId() && back_neighbour_id != tensor->GetId()){
+      if (back_gap_id != tensor->GetId() && back_neighbour_id != tensor->GetId()) {
         (*cannot_reuse_)(back_gap_id, tensor->GetId()) = (*cannot_reuse_)(back_neighbour_id, tensor->GetId());
       }
     }
