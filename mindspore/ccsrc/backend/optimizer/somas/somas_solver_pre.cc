@@ -39,8 +39,8 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph,
                        [](const std::pair<size_t, SomasSolverTensorDescPtr> &a,
                           const std::pair<size_t, SomasSolverTensorDescPtr> &b) { return a.first < b.first; });
     size_t maxIndex = max->first;
-    if (maxIndex > pConstraints->Rows() - 1) {
-      MS_LOG(WARNING) << "ERROR: MaxIndex invalid, MaxIndex " << maxIndex << ", Rows " << pConstraints->Rows();
+    if (maxIndex > pConstraints->MaxId()) {
+      MS_LOG(WARNING) << "ERROR: MaxIndex invalid, MaxIndex " << maxIndex << ", Rows " << pConstraints->MaxId();
       return FAILED;
     }
     MS_LOG(INFO) << "Filling in constraints matrix..";
@@ -60,8 +60,6 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph,
           return FAILED;
         }
 
-        const size_t continuous = 2;
-        (*pConstraints)(index2, index1) = continuous;
         if (tensors[index1]->right_)
           MS_LOG(WARNING) << "Warning:tensor " << index1
                           << " already has a right tensor (id: " << tensors[index1]->right_->index_;
@@ -143,7 +141,7 @@ void SomasSolverPre::Log(const session::KernelGraph *graph,
     for (auto &t2 : tensors) {
       size_t idx1 = t1.first;
       size_t idx2 = t2.first;
-      if ((idx1 != idx2) && (*pConstraints)(idx1, idx2) == 1) {
+      if ((idx1 != idx2) && (*pConstraints)(idx1, idx2) == kNotReuse) {
         ofs_1 << "C " << idx1 << " " << idx2 << std::endl;
       }
     }

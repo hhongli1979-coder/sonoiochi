@@ -125,7 +125,7 @@ void FootPrint::ConstrainedBLocks(const std::shared_ptr<Array> &constraints, con
 
   for (SomasSolverTensorDescPtr p1 = b1.m_start_tensor_; NULL != p1; p1 = p1->right_) {
     for (SomasSolverTensorDescPtr p2 = b2.m_start_tensor_; NULL != p2; p2 = p2->right_) {
-      if ((*constraints)(p1->index_, p2->index_) == 1) {
+      if ((*constraints)(p1->index_, p2->index_) == kNotReuse) {
         Interval a = Interval(acum, acum + p1->size_);
         Interval b = Interval(p2);
         if (a.lb() < b.ub()) {
@@ -150,7 +150,7 @@ bool FootPrint::findOffset(const std::shared_ptr<Array> &constraints, const Bloc
   // transform constrained tensors in non eligible intervals
   for (size_t i = 0; i < m_starts_.size(); i++) {
     if (block.Alone() && m_starts_[i]->Alone() &&
-        (*constraints)(block.m_start_tensor_->index_, m_starts_[i]->m_start_tensor_->index_)) {
+        (*constraints)(block.m_start_tensor_->index_, m_starts_[i]->m_start_tensor_->index_) != kReuse) {
       if (m_algorithm_ != 1 && i == 0) return false;
       Interval It = Interval(m_starts_[i]->m_start_tensor_);
       l_interval.emplace_back(It);

@@ -56,37 +56,44 @@ enum FittingType {
 #endif
   kNumFittingTypes
 };
+enum ReuseType { kNotReuse = 0, kReuse, kContinuous, kNumReuseTypes };
 
 class Array {
  public:
-  Array(const size_t &rows, const size_t &cols) : rows_(rows), cols_(cols) {
-    conflicts_array_ = std::make_unique<int[]>(rows * cols);
-    for (uint32_t i = 0; i < rows * cols; i++) {
-      conflicts_array_[i] = 1;
-    }
+  explicit Array(const size_t &max_id) : max_id_(max_id), entries_(max_id * (max_id + 1) / 2) {
+    conflicts_array_ = std::make_unique<ReuseType[]>(max_id * (max_id + 1) / 2);  // default value is kNotReuse
   }
 
-  Array(const Array &array) : rows_(array.rows_), cols_(array.cols_) {
-    conflicts_array_ = std::make_unique<int[]>(array.rows_ * array.cols_);
-    for (uint32_t i = 0; i < array.rows_ * array.cols_; i++) {
+  Array(const Array &array) : max_id_(array.max_id_), entries_(array.entries_) {
+    conflicts_array_ = std::make_unique<ReuseType[]>(array.entries_);
+    for (uint32_t i = 0; i < array.entries_; i++) {
       conflicts_array_[i] = array.conflicts_array_[i];
     }
   }
 
   Array &operator=(const Array &array) { return *this; }
 
-  int &operator()(const size_t &i, const size_t &j) {
-    assert((i * cols_ + j) < (rows_ * cols_));
-    return conflicts_array_[i * cols_ + j];
+  ReuseType &operator()(size_t i, size_t j) {
+    if (i == j) {
+      MS_LOG(ERROR) << "Searching for constraint of tensor with itself";
+    }
+    if (i > j) {
+      const size_t temp = i;
+      i = j;
+      j = temp;
+    }
+
+    assert(i * (2 * max_id_ - i + 1) / 2 + (j - i - 1) < entries_);
+    return conflicts_array_[i * (2 * max_id_ - i + 1) / 2 + (j - i - 1)];
   }
 
-  const size_t &Rows() { return rows_; }
-  const size_t &Cols() { return cols_; }
+  const size_t &Entries() { return entries_; }
+  const size_t &MaxId() { return max_id_; }
 
  private:
-  const size_t rows_;
-  const size_t cols_;
-  std::unique_ptr<int[]> conflicts_array_;
+  const size_t max_id_;
+  const size_t entries_;
+  std::unique_ptr<ReuseType[]> conflicts_array_;
 };
 
 struct SomasSolverTensorDesc {
