@@ -17,13 +17,13 @@
 #include <cmath>
 #include <memory>
 #include "schema/inner/model_generated.h"
-#include "mindspore/lite/include/model.h"
+#include "include/model.h"
 #include "common/common_test.h"
 #include "include/lite_session.h"
 #include "include/context.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
-#include "mindspore/lite/src/lite_kernel.h"
+#include "src/lite_kernel.h"
 
 namespace mindspore {
 class UtilsTest : public mindspore::CommonTest {
@@ -55,14 +55,16 @@ TEST_F(UtilsTest, TestSubgraph) {
   kernel2->set_out_tensors({tensor4.get()});
 
   std::vector<kernel::LiteKernel *> kernels = {kernel0.get(), kernel1.get(), kernel2.get()};
+  std::vector<lite::Tensor *> graph_input{tensor0.get(), tensor1.get()};
+  std::vector<lite::Tensor *> graph_output{tensor4.get()};
 
-  auto input_kernels = kernel::LiteKernelUtil::SubgraphInputKernels(kernels);
+  auto input_kernels = kernel::LiteKernelUtil::SubgraphInputKernels(kernels, &graph_input);
   ASSERT_EQ(input_kernels.size(), 1);
-  auto output_kernels = kernel::LiteKernelUtil::SubgraphOutputKernels(kernels);
+  auto output_kernels = kernel::LiteKernelUtil::SubgraphOutputKernels(kernels, &graph_output);
   ASSERT_EQ(output_kernels.size(), 1);
-  auto input_tensors = kernel::LiteKernelUtil::SubgraphInputTensors(kernels);
+  auto input_tensors = kernel::LiteKernelUtil::SubgraphInputTensors(kernels, &graph_input);
   ASSERT_EQ(input_tensors.size(), 2);
-  auto output_tensors = kernel::LiteKernelUtil::SubgraphOutputTensors(kernels);
+  auto output_tensors = kernel::LiteKernelUtil::SubgraphOutputTensors(kernels, &graph_output);
   ASSERT_EQ(output_tensors.size(), 1);
 }
 }  // namespace mindspore
