@@ -96,6 +96,7 @@ union PrimitiveType {
     Exp,
     Crop,
     Range,
+    Adder,
     Rsqrt,
     ExpandDims,
     Tile,
