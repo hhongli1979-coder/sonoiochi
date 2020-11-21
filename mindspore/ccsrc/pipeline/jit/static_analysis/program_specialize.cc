@@ -287,7 +287,6 @@ void FuncGraphSpecializer::ProcessIsolateNodes() {
   // Process isolate nodes, take the isolate cnode as one because it may be forward to a new cnode.
   for (const auto &node : func_graph_->isolate_nodes()) {
     (void)marked_.insert(node);
-
     ScopeGuard scope_guard(node->scope());
     auto conf = MakeConfig(node);
     auto replace_node = BuildReplacedNode(conf);
@@ -295,6 +294,28 @@ void FuncGraphSpecializer::ProcessIsolateNodes() {
     replace_node->set_abstract(GetEvaluatedValueWrap(conf));
     MS_LOG(DEBUG) << "BuildReplacedNode for isolate node, new_node: " << replace_node->DebugString()
                   << ", old node: " << node->DebugString();
+    // Build replace cnode inputs.
+    if (replace_node->isa<CNode>()) {
+      auto attrs = conf->GetEvaluatedValue()->attribute();
+      auto c_old = node->cast<CNodePtr>();
+      auto c_new = replace_node->cast<CNodePtr>();
+      auto new_inputs = c_new->inputs();
+      auto old_inputs = c_old->inputs();
+      for (size_t i = 0; i < old_inputs.size(); ++i) {
+        auto node_input = old_inputs[i];
+        AnfNodeConfigPtr iconf = MakeConfig(node_input);
+        AbstractBasePtr ival = GetEvaluatedValueWrap(iconf);
+        replace_node = BuildReplacedNode(iconf);
+        MS_EXCEPTION_IF_NULL(replace_node);
+        replace_node->set_abstract(ival);
+        MS_LOG(DEBUG) << "Set replaced: " << replace_node->ToString() << ", to abstract: " << ival->ToString();
+        if (new_inputs[i] != replace_node) {
+          new_inputs[i] = replace_node;
+          MS_LOG(DEBUG) << "Set new_input[" << i << "] = " << replace_node->DebugString();
+        }
+      }
+      c_new->set_inputs(new_inputs);
+    }
   }
 }
 
