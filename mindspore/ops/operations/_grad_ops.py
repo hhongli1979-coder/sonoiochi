@@ -1483,6 +1483,25 @@ class SigmoidGrad(PrimitiveWithInfer):
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
         return out
 
+class SigmoidGradGrad(PrimitiveWithInfer):
+    """
+    Gets the second order gradient of SigmoidGrad operation.
+    dx = y_grad * y * (1 - y) where (y_grad, y) are inputs of the function SigmoidGrad.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['y' , 'y_grad', 'dx_grad'], outputs=['ddy', 'd2x'])
+
+    def infer_shape(self, y_shape, y_grad_shape, dx_grad_shape):
+        return y_shape,y_shape
+
+    def infer_dtype(self, y_dtype, y_grad_dtype, dx_grad_dtype):
+        valid_dtypes = (mstype.float16, mstype.float32)
+        validator.check_tensor_dtype_valid("y", y_dtype, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid("y_grad", y_grad_dtype, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid("dx_grad", dx_grad_dtype, valid_dtypes, self.name)
+        return y_dtype, y_dtype
 
 class HSigmoidGrad(PrimitiveWithInfer):
     """Gets the gradient of HSigmoid operation."""
