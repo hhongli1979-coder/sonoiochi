@@ -1346,15 +1346,17 @@ class Dataset:
         """
         Get pipeline information.
         """
+        parent = self.parent
+        self.parent = []
         dataset = copy.deepcopy(self)
         ir_tree = dataset.parse_tree()
-
+        self.parent = parent
         runtime_context = cde.PythonRuntimeContext()
         runtime_context.Init()
         getter = cde.TreeGetters()
         getter.Init(ir_tree)
         runtime_context.AssignConsumer(getter)
-        return getter, runtime_context
+        return getter, runtime_context, dataset
 
     def get_col_names(self):
         """
