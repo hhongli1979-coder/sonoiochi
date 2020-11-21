@@ -680,3 +680,31 @@ def test_multi_assign():
     net = Multi_Assign()
     out = net(x, y, z)
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
+
+
+def test_isolate_call():
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+            self.para1 = Parameter(Tensor(1, dtype=ms.int32), name='para1')
+            self.para2 = Parameter(Tensor(2, dtype=ms.int32), name='para2')
+
+        def construct(self, x, y):
+            self.setpara(x, y)
+            return self.para1 + self.para2
+
+        def setpara(self, x, y):
+            self.para1 = x
+            self.setpara2(y)
+            return x
+
+        def setpara2(self, y):
+            self.para2 = y
+            return y
+
+    x = Tensor(4, dtype=ms.int32)
+    y = Tensor(5, dtype=ms.int32)
+    expect = Tensor(9, dtype=ms.int32)
+    net = Net()
+    out = net(x, y)
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
