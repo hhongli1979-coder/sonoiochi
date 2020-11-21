@@ -128,7 +128,8 @@ PYBIND_REGISTER(ToDevice, 1, ([](const py::module *m) {
                     .def("Init", [](ToDevice &self, std::shared_ptr<DatasetNode> d) { THROW_IF_ERROR(self.Init(d)); })
                     .def("Send", [](ToDevice &self) { THROW_IF_ERROR(self.Send()); })
                     .def("ContinueSend", [](ToDevice &self) { THROW_IF_ERROR(self.Continue()); })
-                    .def("StopSend", [](ToDevice &self) { THROW_IF_ERROR(self.Stop()); });
+                    .def("StopSend", [](ToDevice &self) { THROW_IF_ERROR(self.Stop()); })
+                    .def("__deepcopy__", [](py::object &to_device, py::dict memo) { return to_device; });
                 }));
 
 PYBIND_REGISTER(PythonSaveToDisk, 1, ([](const py::module *m) {
