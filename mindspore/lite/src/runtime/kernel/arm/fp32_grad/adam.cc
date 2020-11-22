@@ -49,14 +49,14 @@ int AdamCPUKernel::Execute(int task_id) {
 
   if (adam_param_->use_nesterov_) {  // Nadam
     for (size_t i = 0; i < elem_num; ++i) {
-      m[i] += (gradient[i] - m[i]) * (1 - beta1);
+      m[i] += (gradient[i] - m[i]) * (1.f - beta1);
       v[i] += (gradient[i] * gradient[i] - v[i]) * (1 - beta2);
       weight[i] -= update_lr * (m[i] * beta1 + (1 - beta1) * gradient[i]) / (std::sqrt(v[i]) + eps);
     }
   } else {
     for (size_t i = 0; i < elem_num; ++i) {
-      m[i] += (gradient[i] - m[i]) * (1 - beta1);
-      v[i] += (gradient[i] * gradient[i] - v[i]) * (1 - beta2);
+      m[i] += (gradient[i] - m[i]) * (1.f - beta1);
+      v[i] += (gradient[i] * gradient[i] - v[i]) * (1.f - beta2);
       weight[i] -= update_lr * m[i] / (std::sqrt(v[i]) + eps);
     }
   }

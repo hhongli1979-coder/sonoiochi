@@ -391,7 +391,8 @@ void TrainSession::MarkOptimizedKernels() {
 }
 
 bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
-  return (kernel->Type() == schema::PrimitiveType_SoftmaxCrossEntropy);
+  return (kernel->Type() == schema::PrimitiveType_SoftmaxCrossEntropy ||
+          kernel->Type() == schema::PrimitiveType_SparseSoftmaxCrossEntropy);
 }
 
 bool TrainSession::IsOptimizer(kernel::LiteKernel *kernel) const {

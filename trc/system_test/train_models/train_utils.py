@@ -4,6 +4,21 @@ from mindspore.ops import composite as C
 from mindspore.common.parameter import ParameterTuple
 import mindspore as M
 
+
+def TrainWrap(net, loss_fn=None, optimizer=None, weights=None):
+  if loss_fn == None:
+    loss_fn = nn.SoftmaxCrossEntropyWithLogits()
+  loss_net = nn.WithLossCell(net, loss_fn)
+  loss_net.set_train()
+  if weights == None:
+    weights = ParameterTuple(net.trainable_params())
+  if optimizer == None:
+     optimizer = nn.Adam(weights, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False, use_nesterov=False, weight_decay=0.0, loss_scale=1.0)
+  train_net = nn.TrainOneStepCell(loss_net, optimizer)
+
+  return train_net
+
+
 class TrainStepWrap(nn.Cell):
     """
     TrainStepWrap definition
@@ -80,7 +95,7 @@ def createCalibOutputFile(name, x, net, output_name, dims, batch, height, width,
 
 
 
-def saveInOut(name, x, l, net, net_train, sparse=False):
+def saveInOut(name, x, l, net, net_train, sparse=False, epoch=1):
   x_name = name + "_input1.bin"  
   if (sparse==True):
     x_name = name + "_input2.bin"
@@ -90,7 +105,7 @@ def saveInOut(name, x, l, net, net_train, sparse=False):
   if (sparse==True):
       l_name = name + "_input1.bin"
   saveT(l, l_name)
-
+  
   net.set_train(False)
   y=net(x)
   y2_name = name + "_output2.bin"
@@ -98,8 +113,10 @@ def saveInOut(name, x, l, net, net_train, sparse=False):
   
   #train network
   net.set_train(True)
-  net_train(x, l)
-  
+  for i in range(epoch):
+    z = net_train(x, l)
+    print(z)
+
   #save Y after training
   net.set_train(False)
   y=net(x)

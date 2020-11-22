@@ -190,10 +190,8 @@ class MS_API NetTrain {
             }
           } else {
             // just assume that atol = rtol
-            if (absoluteError > 1e-5) {
-              meanError += absoluteError / (fabs(calibTensor->data.at(j)) + FLT_MIN);
-              errorCount++;
-            }
+            meanError += absoluteError / (fabs(calibTensor->data.at(j)) + FLT_MIN);
+            errorCount++;
           }
         }
       }

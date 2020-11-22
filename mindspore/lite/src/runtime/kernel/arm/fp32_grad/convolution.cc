@@ -88,6 +88,7 @@ int ConvolutionTrainCPUKernel::Execute(int task_id) {
   const int k = k_h * k_w * in_ch / groups;
   float *workspace = static_cast<float *>(GetWorkspace());
   float *mat_workspace = workspace + ws_size;
+
   for (int i = 0; i < batch; ++i) {
     for (int j = 0; j < groups; ++j) {
       for (int ci = 0; ci < m; ci += chunk) {

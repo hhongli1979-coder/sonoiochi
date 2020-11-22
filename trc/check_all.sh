@@ -1,4 +1,4 @@
-while getopts "ne" opt; do
+while getopts "net:" opt; do
     case ${opt} in
         n)
 	    no_compile=1
@@ -6,6 +6,10 @@ while getopts "ne" opt; do
         e)
         create_fb="-e 1"
         ;;
+        t)
+        epoch_num="-t ${OPTARG}"
+        ;;
+
         ?)
             echo "unknown para"
             exit 1;;
@@ -36,7 +40,7 @@ fi
 ./run_net_train.sh -r ${base}/trc/system_test/release \
 -m ${base}/trc/system_test/train_models \
  -i ${base}/trc/system_test/train_io \
- -d 66J0218B22000854 ${create_fb}
+ -d 66J0218B22000854 ${create_fb} ${epoch_num}
  popd
  popd
 

@@ -10,6 +10,11 @@ from train_utils import TrainStepWrap, NetWithLossClass, createCalibOutputFile, 
 
 M.context.set_context(mode=M.context.GRAPH_MODE,device_target="GPU", save_graphs=False)
 
+# get epoch number
+epoch_num = 1
+if (len(sys.argv) > 1):
+    epoch_num = int(sys.argv[1])
+
 # generate tune network
 backbone_net, tune_net, tune_net_with_grad, network = effnet_tunev2(num_classes=10)
 x = M.Tensor(np.random.randn(2,3,224,224), M.float32)
@@ -27,8 +32,9 @@ saveT(label, l_name)
   
 #train network
 tune_net_with_grad.set_train(True)
-network(x, label)
-  
+for i in range(epoch_num):
+    network(x, label)
+
 #save Y after training
 inf_nets.set_train(False)
 y=inf_nets(x)

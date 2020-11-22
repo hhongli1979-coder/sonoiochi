@@ -8,7 +8,7 @@ from mindspore.common.initializer import TruncatedNormal
 from mindspore.ops import operations as P
 
 sys.path.append('../utils')
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile
+from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap
 
 model_zoo_path=os.environ['CLOUD_MODEL_ZOO']
 sys.path.append(model_zoo_path + 'official/cv/lenet/src/')
@@ -97,19 +97,27 @@ class LeNet5WithBN(nn.Cell):
 
 #M.context.set_context(mode=M.context.GRAPH_MODE,device_target="CPU", save_graphs=False)
 M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
+# get epoch number
+epoch_num = 1
+if (len(sys.argv) > 1):
+    epoch_num = int(sys.argv[1])
 
 n = LeNet5()
-# n = LeNet5WithBN()
+#n = LeNet5WithBN()
 
 x=M.Tensor(np.random.randn(2,1,32,32), M.float32)
-# label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
 label = M.Tensor(np.zeros([2]).astype(np.int32))
-net = TrainStepWrap(NetWithLossClass(n, sparse=True), optimizer="Momentum")
-#net = TrainStepWrap(NetWithLossClass(n), optimizer="Adam")
-# net = TrainStepWrap(NetWithLossClass(n), optimizer="SGD")
+#"mean", "sum"
+loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
+optimizer = M.nn.Momentum(n.trainable_params(), 0.01, 0.9, use_nesterov=False)
+optimizer = M.nn.SGD(n.trainable_params(), learning_rate=0.01, momentum=0.9, dampening=0.1, weight_decay=0.0, nesterov=False, loss_scale=1.0)
+optimizer = M.nn.Adam(n.trainable_params(), learning_rate=1e-2, beta1=0.5, beta2=0.7, eps=1e-2, use_locking=True, use_nesterov=False, weight_decay=0.0, loss_scale=0.3)
+net = TrainWrap(n, loss_fn, optimizer)
+
 
 
 export(net, x, label, file_name="lenet_train.mindir", file_format='MINDIR')
 
-saveInOut("../train_io/lenet", x, label, n, net, sparse=True)
-createCalibOutputFile("../train_io/lenet", x, n, "28", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
+saveInOut("../train_io/lenet", x, label, n, net, sparse=False, epoch=epoch_num)
+createCalibOutputFile("../train_io/lenet", x, n, "31", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
+#23
