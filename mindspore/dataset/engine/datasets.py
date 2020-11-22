@@ -141,11 +141,11 @@ class Dataset:
         parent = self.parent
         self.parent = []
         dataset = copy.deepcopy(self)
-        ir_tree = dataset._parse_tree()
+        ir_tree = dataset.parse_tree()
         self.parent = parent
         return ir_tree, dataset
 
-    def _parse_tree(self):
+    def parse_tree(self):
         """
         Internal method to parse the API tree into an IR tree.
         Returns:
@@ -153,7 +153,7 @@ class Dataset:
         """
         if len(self.parent) > 1:
             raise ValueError("The data pipeline is not a tree (i.e., one node has 2 consumers)")
-        ir_children = [d._parse_tree() for d in self.children]
+        ir_children = [d.parse_tree() for d in self.children]
         ir_node = self.parse(ir_children)
         return self._alter_node(ir_node)
 
@@ -1016,7 +1016,7 @@ class Dataset:
         special_tokens = replace_none(special_tokens, [])
         top_k = replace_none(top_k, 9223372036854775807)
 
-        ir_tree, dataset = self.create_ir_tree()
+        ir_tree, api_tree = self.create_ir_tree()
 
         # vocab node
         vocab_node = cde.BuildVocabNode(ir_tree, vocab, columns, freq_range, top_k, special_tokens, special_first)
@@ -1030,6 +1030,7 @@ class Dataset:
         runtime_context.AssignConsumer(consumer)
 
         consumer.Start()
+        del api_tree
 
         return vocab
 
@@ -1064,7 +1065,7 @@ class Dataset:
         """
         vocab = cde.SentencePieceVocab()
 
-        ir_tree, dataset = self.create_ir_tree()
+        ir_tree, api_tree = self.create_ir_tree()
 
         # vocab node
         vocab_node = cde.BuildSentenceVocabNode(ir_tree, vocab, columns, vocab_size, character_coverage, model_type,
@@ -1079,6 +1080,7 @@ class Dataset:
         runtime_context.AssignConsumer(consumer)
 
         consumer.Start()
+        del api_tree
 
         return vocab
 
@@ -1277,7 +1279,7 @@ class Dataset:
         """
         # todo(CRC) warning("Used shuffle, repeat, batch before save operator.")
 
-        ir_tree, dataset = self.create_ir_tree()
+        ir_tree, api_tree = self.create_ir_tree()
 
         runtime_context = cde.PythonRuntimeContext()
         runtime_context.Init()
@@ -1286,6 +1288,7 @@ class Dataset:
         runtime_context.AssignConsumer(consumer)
 
         consumer.Save()
+        del api_tree
 
     @check_tuple_iterator
     def create_tuple_iterator(self, columns=None, num_epochs=-1, output_numpy=False):
@@ -1398,14 +1401,14 @@ class Dataset:
         """
         Get pipeline information.
         """
-        ir_tree, dataset = self.create_ir_tree()
+        ir_tree, api_tree = self.create_ir_tree()
 
         runtime_context = cde.PythonRuntimeContext()
         runtime_context.Init()
         getter = cde.TreeGetters()
         getter.Init(ir_tree)
         runtime_context.AssignConsumer(getter)
-        return getter, runtime_context, dataset
+        return getter, runtime_context, api_tree
 
     def get_col_names(self):
         """
@@ -2656,6 +2659,51 @@ class ProjectDataset(Dataset):
         return args
 
 
+class _ToDevice:
+    """
+    Internal class to handle sending data to device.
+    """
+
+    def __init__(self, dataset, num_epochs):
+        ir_tree, self.api_tree = dataset.create_ir_tree()
+
+        self._runtime_context = cde.PythonRuntimeContext()
+        self._runtime_context.Init()
+        self._to_device = cde.ToDevice(num_epochs)
+        self._to_device.Init(ir_tree)
+        self._runtime_context.AssignConsumer(self._to_device)
+
+        # todo remove next when ContextManager is done
+        ITERATORS_LIST.append(weakref.ref(self))
+        _unset_iterator_cleanup()
+
+    def send(self):
+        self._to_device.Send()
+
+    def stop_send(self):
+        self._to_device.StopSend()
+
+    def continue_send(self):
+        self._to_device.ContinueSend()
+
+    def release(self):
+        """
+        Manually terminate Device Queue instead of relying on out of scope destruction.
+        """
+        logger.info("Terminating Device Queue. This will also terminate C++ pipeline.")
+        if hasattr(self, '_runtime_context') and self._runtime_context:
+            if hasattr(self, '_to_device') and self._to_device:
+                self._runtime_context.Terminate()
+                del self._to_device
+            del self._runtime_context
+
+    def __del__(self):
+        self.release()
+
+    def __deepcopy__(self, memodict):
+        return self
+
+
 class TransferDataset(Dataset):
     """
     The result of applying TDT operator to the input Dataset.
@@ -2708,43 +2756,23 @@ class TransferDataset(Dataset):
         """
         Send to device
         """
-        # need to keep iterator alive so the executionTree is not destroyed
-        if Dataset._noop_mode():
-            return
-        if self._to_device is not None:
-            del self._to_device
-
-        # create a copy of tree and work on it.
-        ir_tree, dataset = self.create_ir_tree()
-
-        self._runtime_context = cde.PythonRuntimeContext()
-        self._runtime_context.Init()
-        self._to_device = cde.ToDevice(num_epochs)
-        self._to_device.Init(ir_tree)
-        self._runtime_context.AssignConsumer(self._to_device)
-
-        # todo remove next when ContextManager is done
-        ITERATORS_LIST.append(weakref.ref(self))
-        _unset_iterator_cleanup()
-
-        self._to_device.Send()
+        self._to_device = _ToDevice(self, num_epochs)
+        self._to_device.send()
 
     def stop_send(self):
-        self._to_device.StopSend()
+        if self._to_device is not None:
+            self._to_device.stop_send()
 
     def continue_send(self):
-        self._to_device.ContinueSend()
+        if self._to_device is not None:
+            self._to_device.continue_send()
 
     def release(self):
         """
         Manually terminate Device Queue instead of relying on out of scope destruction.
         """
-        logger.info("Terminating Device Queue. This will also terminate C++ pipeline.")
-        if hasattr(self, '_runtime_context') and self._runtime_context:
-            if hasattr(self, '_to_device') and self._to_device:
-                self._runtime_context.Terminate()
-                del self._to_device
-            del self._runtime_context
+        if self._to_device is not None:
+            self._to_device.release()
 
     def __del__(self):
         self.release()

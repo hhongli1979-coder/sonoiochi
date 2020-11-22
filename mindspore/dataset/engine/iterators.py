@@ -15,7 +15,6 @@
 """Built-in iterators.
 """
 from abc import abstractmethod
-import copy
 import weakref
 import numpy as np
 
@@ -23,7 +22,6 @@ from mindspore.common.tensor import Tensor
 import mindspore._c_dataengine as cde
 
 from mindspore import log as logger
-from . import datasets as de
 
 _ITERATOR_CLEANUP = False
 
@@ -55,17 +53,6 @@ def _cleanup():
             itr.release()
 
 
-def _alter_node(node):
-    """DEPRECATED"""
-    # Please check ccsrc/dataset/engine/opt for tree transformation.
-    if isinstance(node, de.MapDataset):
-        if node.python_multiprocessing:
-            # Bootstrap can only be performed on a copy of the original dataset node.
-            # Bootstrap on original dataset node will make all iterators share the same process pool
-            node.iterator_bootstrap()
-    return node
-
-
 class Iterator:
     """
     General Iterator over a dataset.
@@ -80,7 +67,7 @@ class Iterator:
         # create a copy of tree and work on it.
         self.ori_dataset = dataset
 
-        self.ir_tree, dataset = dataset.create_ir_tree()
+        self.ir_tree, self.dataset = dataset.create_ir_tree()
 
         self._runtime_context = cde.PythonRuntimeContext()
         self._runtime_context.Init()
@@ -112,13 +99,7 @@ class Iterator:
                 self._runtime_context.Terminate()
                 del self._iterator
             del self._runtime_context
-
-    def __batch_node(self, dataset, level):
-        """Recursively get batch node in the dataset tree."""
-        if isinstance(dataset, de.BatchDataset):
-            return
-        for input_op in dataset.children:
-            self.__batch_node(input_op, level + 1)
+            del self.dataset
 
     def release(self):
         self.stop()
