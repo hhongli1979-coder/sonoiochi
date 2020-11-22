@@ -454,7 +454,6 @@ int NetTrain::RunNetTrain() {
     }
   }
   if (!flags_->export_file_.empty()) {
-    size_t tsize = 0;
     auto ret = session_->SaveToFile(flags_->export_file_);
     if (ret != 0) {
       MS_LOG(ERROR) << "SaveToFile error";
