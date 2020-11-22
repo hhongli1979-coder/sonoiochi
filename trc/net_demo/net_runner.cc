@@ -23,10 +23,40 @@
 #include <filesystem>
 #include <map>
 #include "include/train_session.h"
-#include "include/train_model.h"
 #include "include/ms_tensor.h"
 #include "include/context.h"
 #include "./dataset.h"
+
+// Definition of callback function after forwarding operator.
+bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
+                    const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
+                    const mindspore::CallBackParam &call_param) {
+  printf("%s\n", call_param.node_name.c_str());
+  for (size_t i = 0; i < after_inputs.size(); i++) {
+     int num2p = (after_inputs.at(i)->ElementsNum());
+     printf("in%ld(%d): ", i, num2p);
+     if (num2p > 10) num2p =10;
+     if (after_inputs.at(i)->data_type() == mindspore::kNumberTypeInt32) {
+       auto d = reinterpret_cast<int*>(after_inputs.at(i)->MutableData());
+       for (int j=0; j < num2p; j++) printf("%d, ", d[j]);
+     } else {
+       auto d = reinterpret_cast<float*>(after_inputs.at(i)->MutableData());
+       for (int j=0; j < num2p; j++) printf("%f, ", d[j]);
+     }
+     printf("\n");
+  }
+  for (size_t i = 0; i < after_outputs.size(); i++) {
+     auto d = reinterpret_cast<float*>(after_outputs.at(i)->MutableData());
+     int num2p = (after_outputs.at(i)->ElementsNum());
+     printf("ou%ld(%d): ", i, num2p);
+     if (num2p > 10) num2p =10;
+     for (int j=0; j < num2p; j++) printf("%f, ", d[j]);
+     printf("\n");
+  }
+  return true;
+}
+
+
 
 class NetRunner {
  public:
@@ -62,7 +92,7 @@ class NetRunner {
   int num_of_classes = 0;
   float const_data = 0;
   float const_flag = false;
-  bool eval_mode = false;
+  bool verbose = false;
   bool inference = false;
   int save_checkpoint = 0;
 };
@@ -185,18 +215,14 @@ float NetRunner::CheckTrainAccuracy(mindspore::session::TrainSession *session, i
   return accuracy;
 }
 
-int NetRunner::giteval() {
+int NetRunner::eval() {
   size_t fb_size = 0;
   auto fb = ReadFile(fb_name, &fb_size);
   assert(fb_size != 0);
   assert(fb != nullptr);
 
-  auto model = mindspore::lite::Model::Import(fb, fb_size);
-  assert(model != nullptr);
-  auto session = mindspore::session::LiteSession::CreateSession(context);
+  auto session = mindspore::session::LiteSession::CreateSession(fb, fb_size, context);
   assert(nullptr != session);
-  auto ret = session->CompileGraph(model);
-  assert(ret == 0);
 
   auto inputs = session->GetInputs();
   FigureInputs(inputs);
@@ -230,17 +256,8 @@ int NetRunner::InitDB() {
 }
 
 int NetRunner::train() {
-  size_t fb_size = 0;
-  auto fb = ReadFile(fb_name, &fb_size);
-  assert(fb_size != 0);
-  assert(fb != nullptr);
-
-  auto model = mindspore::lite::TrainModel::Import(fb, fb_size);
-  assert(model != nullptr);
-  auto session = mindspore::session::TrainSession::CreateSession(context);
+  auto session = mindspore::session::TrainSession::CreateSession(fb_name, context);
   assert(nullptr != session);
-  auto ret = session->CompileTrainGraph(model);
-  assert(ret == 0);
 
   auto inputs = session->GetInputs();
   FigureInputs(inputs);
@@ -248,14 +265,14 @@ int NetRunner::train() {
 
   InitDB();
 
-  if (eval_mode == false) {
+  if (epochs > 0) {
     session->Train();
     float min_loss = 2.;
     float max_acc = 0.;
     float last_loss_acc = min_loss;
     for (int i = 0; i < epochs; i++) {
       FillData(inputs, ds.TrainData());
-      session->RunGraph();
+      session->RunGraph(nullptr, verbose? after_callback : nullptr);
       auto outputsv = SearchOutputsForSize(session, 1);  // Search for Loss which is a single value tensor
 
       if (outputsv != nullptr) {
@@ -283,17 +300,16 @@ int NetRunner::train() {
 
   float acc = CheckTrainAccuracy(session);
   printf("accuracy = %f\n", acc);
-  if ((!eval_mode) && (epochs > 0)) {
+  if (epochs > 0) {
     session->SaveToFile(fb_name.substr(0, fb_name.find_last_of('.')) + "_trained_" + std::to_string(epochs) + ".ms");
   }
-  delete[] fb;
   delete session;
   return 0;
 }
 
 void NetRunner::usage() {
   std::cout << "Usage: net_runner -f<flatbuffer_file> -e <num of training epochs>"
-            << "-d <data_dir> -c <const value> -v (eval mode) -i (run inference session)"
+            << "-d <data_dir> -c <const value> -v (verbose) -i (run inference session)"
             << "-s <save checkpoint every X iterations>\n";
 }
 
@@ -313,10 +329,10 @@ bool NetRunner::read_args(int argc, char *argv[]) {
       case 'c':
         const_data = atof(optarg);
         const_flag = true;
-        eval_mode = true;
+        epochs = 0;
         break;
       case 'v':
-        eval_mode = true;
+        verbose = true;
         break;
       case 'i':
         inference = true;

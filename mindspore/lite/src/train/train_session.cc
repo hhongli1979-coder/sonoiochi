@@ -21,8 +21,8 @@
 #include <vector>
 #include <iostream>
 #include <fstream>
+#include <memory>
 #include "include/errorcode.h"
-#include "include/train_model.h"
 #include "src/common/utils.h"
 #include "src/tensor.h"
 #include "src/train/loss_kernel.h"
@@ -104,14 +104,14 @@ int TrainSession::CompileTrainGraph(mindspore::lite::TrainModel *model) {
   MarkOptimizedKernels();
   CompileTrainKernels();
   if (train_mode_) {
-    auto ret = Train();
-    if (ret != RET_OK) {
+    auto ret1 = Train();
+    if (ret1 != RET_OK) {
       MS_LOG(ERROR) << "faild to initialize network in train mode";
       return RET_ERROR;
     }
   } else {
-    auto ret = Eval();
-    if (ret != RET_OK) {
+    auto ret1 = Eval();
+    if (ret1 != RET_OK) {
       MS_LOG(ERROR) << "faild to initialize network in eval mode";
       return RET_ERROR;
     }
@@ -402,9 +402,18 @@ bool TrainSession::IsOptimizer(kernel::LiteKernel *kernel) const {
 
 }  // namespace lite
 
-session::TrainSession *session::TrainSession::CreateSession(lite::Context *context) {
+
+session::TrainSession *session::TrainSession::CreateSession(const char *model_buf, size_t size,
+                                                            lite::Context *context, bool train_mode) {
+  auto model = mindspore::lite::TrainModel::Import(model_buf, size);
+  if (model == nullptr) {
+    MS_LOG(ERROR) << "create model for  train session failed";
+    return nullptr;
+  }
+
   auto session = new (std::nothrow) lite::TrainSession();
   if (session == nullptr) {
+    delete model;
     MS_LOG(ERROR) << "create session failed";
     return nullptr;
   }
@@ -414,7 +423,59 @@ session::TrainSession *session::TrainSession::CreateSession(lite::Context *conte
     delete session;
     return nullptr;
   }
+
+  ret = session->CompileTrainGraph(model);
+  if (ret != mindspore::lite::RET_OK) {
+    MS_LOG(ERROR) << "Compiling Train Graph sesssion failed";
+    delete session;
+    return nullptr;
+  }
+
+  if (train_mode) {
+    ret = session->Train();
+  } else {
+    ret = session->Eval();
+  }
+  if (ret != mindspore::lite::RET_OK) {
+    MS_LOG(ERROR) << "Could not switch to Train Modei " << train_mode;
+    delete session;
+    return nullptr;
+  }
+
   return session;
+}
+
+session::TrainSession *session::TrainSession::CreateSession(const std::string& filename, lite::Context *context,
+                                                            bool train_mode) {
+  std::ifstream ifs(filename);
+  if (!ifs.good()) {
+    MS_LOG(ERROR) << "File: " << filename << " does not exist";
+    return nullptr;
+  }
+
+  if (!ifs.is_open()) {
+    MS_LOG(ERROR) << "File: " << filename << " open failed";
+    return nullptr;
+  }
+
+  ifs.seekg(0, std::ios::end);
+  auto size = ifs.tellg();
+  if (size == 0) {
+    MS_LOG(ERROR) << "Could not read file " << filename;
+    return nullptr;
+  }
+  std::unique_ptr<char[]> buf(new (std::nothrow) char[size]);
+  if (buf == nullptr) {
+    MS_LOG(ERROR)  << "malloc buf failed, file: " << filename;
+    ifs.close();
+    return nullptr;
+  }
+
+  ifs.seekg(0, std::ios::beg);
+  ifs.read(buf.get(), size);
+  ifs.close();
+
+  return session::TrainSession::CreateSession(buf.get(), size, context, train_mode);
 }
 
 }  // namespace mindspore

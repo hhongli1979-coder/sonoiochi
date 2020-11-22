@@ -38,7 +38,7 @@ void MaximumByAxes(const float *input0, const float *input1, const float *dy, co
   for (int idx = 0; idx < num_dims; ++idx) {
     num_output0 *= input0_dims[idx];
     num_output1 *= input1_dims[idx];
-    if (input0_dims[idx] != input1_dims[idx]) { 
+    if (input0_dims[idx] != input1_dims[idx]) {
       same_shape = 0;
     }
   }

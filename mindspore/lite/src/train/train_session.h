@@ -21,7 +21,7 @@
 #include <unordered_map>
 #include "src/ops/primitive_c.h"
 #include "include/train_session.h"
-#include "include/train_model.h"
+#include "src/train/train_model.h"
 #include "src/lite_session.h"
 
 /*
@@ -52,7 +52,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   int RunGraph(const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr) override;
 
   int CompileGraph(lite::Model *model) override;
-  int CompileTrainGraph(lite::TrainModel *model) override;
+  virtual int CompileTrainGraph(lite::TrainModel *model);
 
   void *ExportToBuf(char *buf, size_t *len) const override;
   int SaveToFile(const std::string &filename) const override;
