@@ -78,10 +78,9 @@ class Iterator:
         self._col_names = None
 
         # create a copy of tree and work on it.
-        self.dataset = copy.deepcopy(dataset)
         self.ori_dataset = dataset
 
-        self.ir_tree = self.dataset.parse_tree()
+        self.ir_tree, dataset = dataset.create_ir_tree()
 
         self._runtime_context = cde.PythonRuntimeContext()
         self._runtime_context.Init()
