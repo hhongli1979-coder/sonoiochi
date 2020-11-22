@@ -193,7 +193,7 @@ Status DeviceQueueOp::SendDataToAscend() {
           return Status(StatusCode::kTDTPushFailure, "TDT Push Failed");
         }
       }
-      MS_LOG(INFO) << "an epoch has already sent, now stop send data.";
+      MS_LOG(ERROR) << "an epoch has already sent, now stop send data.";
       stop_send_ = true;
     }
     if (isProfilingEnable) {
@@ -205,7 +205,7 @@ Status DeviceQueueOp::SendDataToAscend() {
   }
 
   tree_->SetFinished();
-  MS_LOG(INFO) << "Device queue total batch is " << send_batch;
+  MS_LOG(ERROR) << "Device queue total batch is " << send_batch;
 
   return Status::OK();
 }
