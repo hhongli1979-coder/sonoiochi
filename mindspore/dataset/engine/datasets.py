@@ -2712,6 +2712,8 @@ class TransferDataset(Dataset):
         """
         Send to device
         """
+        if self._to_device is not None:
+            del self._to_device
         self._to_device = _ToDevice(self, num_epochs)
         self._to_device.send()
 
