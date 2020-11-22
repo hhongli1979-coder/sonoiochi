@@ -8,44 +8,57 @@ from mindspore.train.serialization import export
 from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap
 from mindspore import Tensor
 
+
+class ConvBNReLU(nn.Cell):
+    def __init__(self, inp, oup, stride):
+        super(ConvBNReLU, self).__init__()
+        conv2d = nn.Conv2d(in_channels=inp, out_channels=oup, kernel_size=3, stride=stride, pad_mode='pad', padding=1, has_bias=False)
+        bn =  nn.BatchNorm2d(num_features=oup)
+        act =   nn.LeakyReLU()  
+        layers = [conv2d, bn, act]
+        self.features = nn.SequentialCell(layers)
+
+    def construct(self, x):
+        output = self.features(x)
+        return output
+
+
+class DwBNReLU(nn.Cell):
+    def __init__(self, inp, oup, stride):
+        super(DwBNReLU, self).__init__()
+        conv = nn.Conv2d(in_channels=inp, out_channels=inp, kernel_size=3, stride=stride, pad_mode='pad', padding=1, group=inp, has_bias=False)
+        bn =  nn.BatchNorm2d(num_features=inp)
+        act =   nn.LeakyReLU()          
+        conv2 = nn.Conv2d(in_channels=inp, out_channels=oup, kernel_size=1, stride=1, pad_mode='pad', padding=0, has_bias=False)
+        bn2   =     nn.BatchNorm2d(num_features=oup)
+        act2 =        nn.LeakyReLU()        
+        layers = [conv, bn, act, conv2, bn2, act2]
+        self.features = nn.SequentialCell(layers)
+
+    def construct(self, x):
+        output = self.features(x)
+        return output
+
 class MobileNet(nn.Cell):
     def __init__(self):
         super(MobileNet, self).__init__()
 
-        def conv_bn(inp, oup, stride):
-            return nn.SequentialCell(
-                nn.Conv2d(in_channels=inp, out_channels=oup, kernel_size=3, stride=stride, pad_mode='pad', padding=1, has_bias=False),
-                nn.BatchNorm2d(num_features=oup),
-                nn.LeakyReLU()
-            )
-
-        def conv_dw(inp, oup, stride):
-            return nn.SequentialCell(
-                nn.Conv2d(in_channels=inp, out_channels=inp, kernel_size=3, stride=stride, pad_mode='pad', padding=1, group=inp, has_bias=False),
-                nn.BatchNorm2d(num_features=inp),
-                nn.ReLU(),
-
-                nn.Conv2d(in_channels=inp, out_channels=oup, kernel_size=1, stride=1, pad_mode='pad', padding=0, has_bias=False),
-                nn.BatchNorm2d(num_features=oup),
-                nn.ReLU(),
-            )
-
         self.model = nn.SequentialCell(
-            conv_bn(  3,  32, 2), 
-            conv_dw( 32,  64, 1),
-            conv_dw( 64, 128, 2),
-            conv_dw(128, 128, 1),
-            conv_dw(128, 256, 2),
-            conv_dw(256, 256, 1),
-            conv_dw(256, 512, 2),
-            conv_dw(512, 512, 1),
-            conv_dw(512, 512, 1),
-            conv_dw(512, 512, 1),
-            conv_dw(512, 512, 1),
-            conv_dw(512, 512, 1),
-            conv_dw(512, 1024, 2),
-            conv_dw(1024, 1024, 1),
-            nn.AvgPool2d(kernel_size=7),
+            ConvBNReLU(  3,  32, 2), 
+            DwBNReLU( 32,  64, 1),
+            DwBNReLU( 64, 128, 2),
+            DwBNReLU(128, 128, 1),
+            DwBNReLU(128, 256, 2),
+            DwBNReLU(256, 256, 1),
+            DwBNReLU(256, 512, 2),
+            DwBNReLU(512, 512, 1),
+            DwBNReLU(512, 512, 1),
+            DwBNReLU(512, 512, 1),
+            DwBNReLU(512, 512, 1),
+            DwBNReLU(512, 512, 1),
+            DwBNReLU(512, 1024, 2),
+            DwBNReLU(1024, 1024, 1),
+            nn.AvgPool2d(kernel_size=7)
         )
         self.fc = nn.Dense(1024, 10)
         #self.fc = nn.DenseBnAct(1024, 10, has_bias=True, has_bn=True)
@@ -54,7 +67,7 @@ class MobileNet(nn.Cell):
 
 
     def _initialize_weights(self):
-        self.init_parameters_data()
+        self.init_parameters_data()          
         for _, m in self.cells_and_names():
             if isinstance(m, (nn.Conv2d)):
                 n = m.kernel_size[0] * m.kernel_size[1] * m.out_channels
@@ -86,8 +99,10 @@ M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_gra
 n = MobileNet()
 
 
-x=M.Tensor(np.random.randn(2,3,224,224), M.float32)
-label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
+# x=M.Tensor(np.random.randn(2,3,224,224), M.float32)
+# label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
+x=M.Tensor(np.random.normal(0., 1., (2,3,224,224)), M.float32)
+label=M.Tensor(np.random.normal(0., 1., (2, 10)), M.float32)
 
 # get epoch number
 epoch_num = 1
@@ -104,7 +119,7 @@ net = TrainWrap(n, loss_fn, optimizer)
 export(net, x, label, file_name="mobilenetv1_train.mindir", file_format='MINDIR')
 
 saveInOut("../train_io/mobilenetv1", x, label, n, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/mobilenetv1", x, n, "359", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
+createCalibOutputFile("../train_io/mobilenetv1", x, n, "411", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
 
 #wo bn 89
 #adam 367
