@@ -137,7 +137,15 @@ class Dataset:
         self._class_indexing = None
         self._sync = False
 
-    def parse_tree(self):
+    def create_ir_tree(self):
+        parent = self.parent
+        self.parent = []
+        dataset = copy.deepcopy(self)
+        ir_tree = dataset._parse_tree()
+        self.parent = parent
+        return ir_tree, dataset
+
+    def _parse_tree(self):
         """
         Internal method to parse the API tree into an IR tree.
         Returns:
@@ -145,11 +153,12 @@ class Dataset:
         """
         if len(self.parent) > 1:
             raise ValueError("The data pipeline is not a tree (i.e., one node has 2 consumers)")
-        ir_children = [d.parse_tree() for d in self.children]
+        ir_children = [d._parse_tree() for d in self.children]
         ir_node = self.parse(ir_children)
         return self._alter_node(ir_node)
 
-    def _alter_node(self, node):
+    @staticmethod
+    def _alter_node(node):
         """
         Internal method to add process pool to copied map node.
         Returns:
@@ -1007,9 +1016,7 @@ class Dataset:
         special_tokens = replace_none(special_tokens, [])
         top_k = replace_none(top_k, 9223372036854775807)
 
-        dataset = copy.deepcopy(self)
-        # parse node
-        ir_tree = dataset.parse_tree()
+        ir_tree, dataset = self.create_ir_tree()
 
         # vocab node
         vocab_node = cde.BuildVocabNode(ir_tree, vocab, columns, freq_range, top_k, special_tokens, special_first)
@@ -1057,9 +1064,7 @@ class Dataset:
         """
         vocab = cde.SentencePieceVocab()
 
-        dataset = copy.deepcopy(self)
-        # parse node
-        ir_tree = dataset.parse_tree()
+        ir_tree, dataset = self.create_ir_tree()
 
         # vocab node
         vocab_node = cde.BuildSentenceVocabNode(ir_tree, vocab, columns, vocab_size, character_coverage, model_type,
@@ -1224,8 +1229,7 @@ class Dataset:
         """
         # todo(CRC) warning("Used shuffle, repeat, batch before save operator.")
 
-        dataset = copy.deepcopy(self)
-        ir_tree = dataset.parse_tree()
+        ir_tree, dataset = self.create_ir_tree()
 
         runtime_context = cde.PythonRuntimeContext()
         runtime_context.Init()
@@ -1346,11 +1350,8 @@ class Dataset:
         """
         Get pipeline information.
         """
-        parent = self.parent
-        self.parent = []
-        dataset = copy.deepcopy(self)
-        ir_tree = dataset.parse_tree()
-        self.parent = parent
+        ir_tree, dataset = self.create_ir_tree()
+
         runtime_context = cde.PythonRuntimeContext()
         runtime_context.Init()
         getter = cde.TreeGetters()
@@ -2671,8 +2672,7 @@ class TransferDataset(Dataset):
             del self._to_device
 
         # create a copy of tree and work on it.
-        dataset = copy.deepcopy(self)
-        ir_tree = dataset.parse_tree()
+        ir_tree, dataset = self.create_ir_tree()
 
         self._runtime_context = cde.PythonRuntimeContext()
         self._runtime_context.Init()
