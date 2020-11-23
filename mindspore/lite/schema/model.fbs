@@ -132,7 +132,6 @@ union PrimitiveType {
     Unsqueeze,
     Upsample,
     Dropout,
-    Broadcast,
     BroadcastTo,
     Lrn,
     ZerosLike,
