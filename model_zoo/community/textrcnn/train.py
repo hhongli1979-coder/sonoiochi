@@ -43,7 +43,7 @@ if __name__ == '__main__':
 
     network = textrcnn(weight=Tensor(embedding_table), vocab_size=embedding_table.shape[0], cell=cfg.cell, batch_size=cfg.batch_size)
 
-    loss = nn.SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True)
+    loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
     if cfg.opt == "adam":
         opt = nn.Adam(params=network.trainable_params(), learning_rate=cfg.lr)
     elif cfg.opt == "momentum":
