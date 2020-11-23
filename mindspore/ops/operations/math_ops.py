@@ -232,10 +232,10 @@ class AssignAdd(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['ref', 'value', 'u'], outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, variable, value, u):
+    def infer_shape(self, variable, value, u=None):
         return value
 
-    def infer_dtype(self, variable, value, u):
+    def infer_dtype(self, variable, value, u=None):
         args = {"variable": variable, "value": value}
         validator.check_scalar_or_tensor_types_same(args, mstype.number_type, self.name)
         return value
@@ -290,10 +290,10 @@ class AssignSub(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['ref', 'value', 'u'], outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, variable, value, u):
+    def infer_shape(self, variable, value, u=None):
         return value
 
-    def infer_dtype(self, variable, value, u):
+    def infer_dtype(self, variable, value, u=None):
         args = {"variable": variable, "value": value}
         validator.check_scalar_or_tensor_types_same(args, mstype.number_type, self.name)
         return value

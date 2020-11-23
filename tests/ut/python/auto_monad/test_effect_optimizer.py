@@ -193,7 +193,7 @@ class ApplyCenteredRMSPropNet(nn.Cell):
         self.apply_centered_rms_prop = P.ApplyCenteredRMSProp()
         self.var = Parameter(var, name="var")
 
-    def construct(mean_grad, mean_square, moment, grad, learning_rate):
+    def construct(self, mean_grad, mean_square, moment, grad, learning_rate):
         self.apply_centered_rms_prop(self.var, mean_grad, mean_square, moment, grad,
                                      learning_rate, 0.0, 1e-10, 0.05)
         return self.var
@@ -369,7 +369,7 @@ class ApplyRMSPropNet(nn.Cell):
         self.apply_rms_prop = P.ApplyRMSProp()
         self.var = Parameter(var, name="var")
 
-    def construct(mean_square, moment, learning_rate, grad):
+    def construct(self, mean_square, moment, learning_rate, grad):
         self.apply_rms_prop(self.var, mean_square, moment, learning_rate, grad, 0.0, 1e-10, 0.001)
         return self.var
 
