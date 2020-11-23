@@ -33,7 +33,7 @@ class ScalarCast(PrimitiveWithInfer):
         Scalar. The type is the same as the python type corresponding to `input_y`.
 
     Examples:
-        >>> scalar_cast = P.ScalarCast()
+        >>> scalar_cast = ops.ScalarCast()
         >>> output = scalar_cast(255.0, mindspore.int32)
         >>> print(output)
         255
