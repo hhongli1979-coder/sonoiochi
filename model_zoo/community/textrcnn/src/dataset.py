@@ -6,7 +6,6 @@ import numpy as np
 from mindspore.mindrecord import FileWriter
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.c_transforms as C
 
 # preprocess part
 def encode_samples(tokenized_samples, word_to_idx):
@@ -119,7 +118,7 @@ def get_imdb_data(labels_data, features_data):
     return data_list
 
 
-def convert_to_mindrecord(embed_size, data_path, proprocess_path, glove_path, pos_dir, neg_dir):
+def convert_to_mindrecord(embed_size, data_path, proprocess_path, glove_path):
     """ convert imdb dataset to mindrecord """
 
     num_shard = 4
@@ -160,7 +159,7 @@ def create_dataset(base_path, batch_size, num_epochs, is_train):
         path = os.path.join(base_path, 'aclImdb_test.mindrecord0')
 
     data_set = ds.MindDataset(path, columns_list, num_consumer)
-
+    ds.config.set_seed(1)
     data_set = data_set.shuffle(buffer_size=data_set.get_dataset_size())
     data_set = data_set.batch(batch_size, drop_remainder=True)
     #data_set = data_set.repeat(count=num_epochs)
