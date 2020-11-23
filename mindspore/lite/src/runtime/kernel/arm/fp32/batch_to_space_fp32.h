@@ -15,22 +15,36 @@
  */
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_BATCH_TO_SPACE_H_
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_BATCH_TO_SPACE_H_
+
 #include <vector>
-#include "src/runtime/kernel/arm/base/batch_to_space_base.h"
+#include "include/errorcode.h"
+#include "src/lite_kernel.h"
+#include "nnacl/batch_to_space.h"
+#include "nnacl/arithmetic_common.h"
 
 namespace mindspore::kernel {
-class BatchToSpaceCPUKernel : public BatchToSpaceBaseCPUKernel {
+class BatchToSpaceCPUKernel : public LiteKernel {
  public:
   BatchToSpaceCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                         const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                         const mindspore::lite::PrimitiveC *primitive)
-      : BatchToSpaceBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
-
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
+    thread_count_ = op_parameter_->thread_num_;
+    param_ = reinterpret_cast<BatchToSpaceParameter *>(parameter);
+  }
   ~BatchToSpaceCPUKernel() = default;
-
   int Init() override;
   int ReSize() override;
   int Run() override;
+
+ public:
+  int DoRun(int task_id);
+
+ private:
+  BatchToSpaceParameter *param_;
+  float *input_ptr_ = nullptr;
+  float *output_ptr_ = nullptr;
+  int thread_count_ = 1;
 };
 }  // namespace mindspore::kernel
 

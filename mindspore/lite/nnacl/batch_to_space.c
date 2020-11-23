@@ -15,30 +15,29 @@
  */
 
 #include "nnacl/batch_to_space.h"
-#include "nnacl/arithmetic_common.h"
 
-void BatchToSpaceNoCropForNHWC(const void *input, void *output, const int *in_shape, int out_n, const int *block,
-                               int data_size) {
+void BatchToSpaceNoCrop(const void *input, void *output, const int *in_shape, int out_n, const int *block,
+                        int data_size, int thread_count, int task_id) {
   int block_h = block[0];
   int block_w = block[1];
   int in_h = in_shape[1];
   int in_w = in_shape[2];
   int in_c = in_shape[3];
   size_t stride_h = block_w * out_n;
-  size_t output_offset = 0;
   size_t copy_size = in_c * data_size;
   size_t in_stride_h = in_w * in_c;
   size_t in_stride_n = in_stride_h * in_h;
   for (int n = 0; n < out_n; ++n) {
-    for (int h = 0; h < in_h; ++h) {
+    for (int h = task_id; h < in_h; h += thread_count) {
+      int8_t *out_ptr = (int8_t *)output + (n * in_h + h) * block_h * in_w * block_w * copy_size;
       size_t h_offset = h * in_stride_h;
       for (int bh = 0; bh < block_h; ++bh) {
         for (int w = 0; w < in_w; ++w) {
           size_t w_offset = w * in_c;
           for (int bw = 0; bw < block_w; ++bw) {
             size_t in_offset = in_stride_n * (bh * stride_h + bw * out_n + n) + w_offset + h_offset;
-            memcpy((int8_t *)output + output_offset, (int8_t *)input + in_offset * data_size, copy_size);
-            output_offset += copy_size;
+            memcpy(out_ptr, (int8_t *)input + in_offset * data_size, copy_size);
+            out_ptr += copy_size;
           }
         }
       }
@@ -46,8 +45,11 @@ void BatchToSpaceNoCropForNHWC(const void *input, void *output, const int *in_sh
   }
 }
 
-void BatchToSpaceForNHWC(const void *input, void *output, const int *in_shape, int out_n, const int *block,
-                         const int *crops, int data_size) {
+void BatchToSpaceWithCrop(const void *input, void *output, const int *in_shape, int out_n, const int *block,
+                          const int *crops, int data_size, int thread_count, int task_id) {
+  if (task_id > 0) {
+    return;
+  }
   int block_h = block[0];
   int block_w = block[1];
   int in_h = in_shape[1];

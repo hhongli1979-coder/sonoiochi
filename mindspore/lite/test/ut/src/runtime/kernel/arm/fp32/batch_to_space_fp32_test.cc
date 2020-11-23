@@ -34,7 +34,7 @@ TEST_F(BatchToSpaceTestFp32, BatchToSpaceTest1) {
   int in_shape[4] = {4, 1, 1, 3};
   int out_n = 1;
   int block[2] = {2, 2};
-  BatchToSpaceNoCropForNHWC(input, output, in_shape, out_n, block, sizeof(float));
+  BatchToSpaceNoCrop(input, output, in_shape, out_n, block, sizeof(float), 1, 0);
   for (int i = 0; i < kOutSize; ++i) {
     std::cout << output[i] << " ";
   }
@@ -52,7 +52,7 @@ TEST_F(BatchToSpaceTestFp32, BatchToSpaceTest_crop_1) {
   int out_n = 1;
   int block[2] = {2, 2};
   int crops[4] = {1, 0, 0, 1};
-  BatchToSpaceForNHWC(input, output, in_shape, out_n, block, crops, sizeof(float));
+  BatchToSpaceWithCrop(input, output, in_shape, out_n, block, crops, sizeof(float), 1, 0);
   for (int i = 0; i < kOutSize; ++i) {
     std::cout << output[i] << " ";
   }
@@ -71,11 +71,17 @@ TEST_F(BatchToSpaceTestFp32, BatchToSpaceTest2) {
   int in_shape[4] = {4, 2, 2, 2};
   int out_n = 1;
   int block[2] = {2, 2};
-  BatchToSpaceNoCropForNHWC(input, output, in_shape, out_n, block, sizeof(float));
+  BatchToSpaceNoCrop(input, output, in_shape, out_n, block, sizeof(float), 1, 0);
   for (int i = 0; i < kOutSize; ++i) {
     std::cout << output[i] << " ";
   }
   std::cout << "\n";
+  ASSERT_EQ(0, CompareOutputData(output, expect_out, kOutSize, 0.000001));
+
+  memset(output, 0, kOutSize * sizeof(float));
+  for (int i = 0; i < 2; i++) {
+    BatchToSpaceNoCrop(input, output, in_shape, out_n, block, sizeof(float), 2, i);
+  }
   ASSERT_EQ(0, CompareOutputData(output, expect_out, kOutSize, 0.000001));
 }
 
@@ -90,11 +96,17 @@ TEST_F(BatchToSpaceTestFp32, BatchToSpaceTest_crop_2) {
   int out_n = 1;
   int block[2] = {2, 2};
   int crops[4] = {1, 1, 1, 0};
-  BatchToSpaceForNHWC(input, output, in_shape, out_n, block, crops, sizeof(float));
+  BatchToSpaceWithCrop(input, output, in_shape, out_n, block, crops, sizeof(float), 1, 0);
   for (int i = 0; i < kOutSize; ++i) {
     std::cout << output[i] << " ";
   }
   std::cout << "\n";
+  ASSERT_EQ(0, CompareOutputData(output, expect_out, kOutSize, 0.000001));
+
+  memset(output, 0, kOutSize * sizeof(float));
+  for (int i = 0; i < 2; i++) {
+    BatchToSpaceWithCrop(input, output, in_shape, out_n, block, crops, sizeof(float), 2, i);
+  }
   ASSERT_EQ(0, CompareOutputData(output, expect_out, kOutSize, 0.000001));
 }
 
@@ -113,11 +125,17 @@ TEST_F(BatchToSpaceTestFp32, BatchToSpaceTest3) {
   int in_shape[4] = {8, 2, 2, 2};
   int out_n = 2;
   int block[2] = {2, 2};
-  BatchToSpaceNoCropForNHWC(input, output, in_shape, out_n, block, sizeof(float));
+  BatchToSpaceNoCrop(input, output, in_shape, out_n, block, sizeof(float), 1, 0);
   for (int i = 0; i < kOutSize && i < 32; ++i) {
     std::cout << output[i] << " ";
   }
   std::cout << "\n";
+  ASSERT_EQ(0, CompareOutputData(output, expect_out, kOutSize, 0.000001));
+
+  memset(output, 0, kOutSize * sizeof(float));
+  for (int i = 0; i < 2; i++) {
+    BatchToSpaceNoCrop(input, output, in_shape, out_n, block, sizeof(float), 2, i);
+  }
   ASSERT_EQ(0, CompareOutputData(output, expect_out, kOutSize, 0.000001));
 }
 
@@ -134,7 +152,7 @@ TEST_F(BatchToSpaceTestFp32, BatchToSpaceTest_crop_3) {
   int out_n = 2;
   int block[2] = {2, 2};
   int crops[4] = {2, 0, 0, 2};
-  BatchToSpaceForNHWC(input, output, in_shape, out_n, block, crops, sizeof(float));
+  BatchToSpaceWithCrop(input, output, in_shape, out_n, block, crops, sizeof(float), 1, 0);
   for (int i = 0; i < kOutSize && i < 32; ++i) {
     std::cout << output[i] << " ";
   }
@@ -159,7 +177,7 @@ TEST_F(BatchToSpaceTestFp32, BatchToSpaceTest4) {
   int in_shape[4] = {12, 2, 2, 2};
   int out_n = 2;
   int block[2] = {3, 2};
-  BatchToSpaceNoCropForNHWC(input, output, in_shape, out_n, block, sizeof(float));
+  BatchToSpaceNoCrop(input, output, in_shape, out_n, block, sizeof(float), 1, 0);
   for (int i = 0; i < kOutSize && i < 32; ++i) {
     std::cout << output[i] << " ";
   }
@@ -182,7 +200,7 @@ TEST_F(BatchToSpaceTestFp32, BatchToSpaceTest_crop_4) {
   int out_n = 2;
   int block[2] = {3, 2};
   int crops[4] = {1, 2, 1, 1};
-  BatchToSpaceForNHWC(input, output, in_shape, out_n, block, crops, sizeof(float));
+  BatchToSpaceWithCrop(input, output, in_shape, out_n, block, crops, sizeof(float), 1, 0);
   for (int i = 0; i < kOutSize && i < 32; ++i) {
     std::cout << output[i] << " ";
   }
