@@ -62,11 +62,11 @@ class _ScatterOp(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x', 'indices', 'updates', 'u'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, x_shape, indices_shape, updates_shape, u):
+    def infer_shape(self, x_shape, indices_shape, updates_shape, u_shape=None):
         self._check_scatter_shape(x_shape, indices_shape, updates_shape, self.name)
         return x_shape
 
-    def infer_dtype(self, x_dtype, indices_dtype, updates_dtype, u):
+    def infer_dtype(self, x_dtype, indices_dtype, updates_dtype, u_dtype=None):
         validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32], self.name)
         args = {"x": x_dtype, "updates": updates_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
@@ -103,10 +103,10 @@ class _ScatterOp_Dynamic(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['x', 'indices', 'updates', 'u'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def check_shape(self, x_shape, indices_shape, updates_shape, u):
+    def check_shape(self, x_shape, indices_shape, updates_shape, u_shape=None):
         self._check_scatter_shape(x_shape, indices_shape, updates_shape, self.name)
 
-    def check_dtype(self, x_dtype, indices_dtype, updates_dtype, u):
+    def check_dtype(self, x_dtype, indices_dtype, updates_dtype, u_dtype=None):
         validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32], self.name)
         args = {"x": x_dtype, "updates": updates_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
@@ -3280,7 +3280,7 @@ class ScatterNdUpdate(_ScatterNdOp):
         self.init_prim_io_names(inputs=['x', 'indices', 'value', 'u'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_dtype(self, x_dtype, indices_dtype, value_dtype, u):
+    def infer_dtype(self, x_dtype, indices_dtype, value_dtype, u_dtype=None):
         validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32], self.name)
         args = {"x": x_dtype, "value": value_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, (mstype.bool_,) + mstype.number_type, self.name)
