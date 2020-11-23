@@ -461,8 +461,7 @@ Tensor::Tensor(const Tensor &tensor, TypeId data_type)
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data)
     : MetaTensor(data_type, shape), data_(std::move(data)), id_(MakeId()) {}
 
-Tensor::Tensor(TypeId data_type, const ShapeVector &shape)
-    : Tensor(data_type, shape, MakeTensorData(data_type, shape)) {}
+Tensor::Tensor(TypeId data_type, const ShapeVector &shape) : MetaTensor(data_type, shape) {}
 
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape, void *data, size_t data_len)
     : Tensor(data_type, shape, MakeTensorData(data_type, shape, data, data_len)) {}
