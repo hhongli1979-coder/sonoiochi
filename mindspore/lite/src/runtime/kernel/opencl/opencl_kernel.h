@@ -162,6 +162,8 @@ class OpenCLKernel : public LiteKernel {
   ~OpenCLKernel() override = default;
   int AlignGlobalLocal(const std::vector<size_t> &global, const std::vector<size_t> &local);
 
+  int PostProcess() override;
+  int FreeInWorkTensor() const override;
   int Prepare() override { return RET_OK; }
   int PreProcess() override { return RET_ERROR; }
   int ReSize() override { return RET_ERROR; }
