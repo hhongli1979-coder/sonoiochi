@@ -441,8 +441,9 @@ void AscendSession::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector
   GetParameterIndex(kernel_graph.get(), inputs, &parameter_index);
   std::map<KernelWithIndex, std::vector<size_t>> output_indexes;
   CreateOutputPlaceholder(graph_id, inputs, outputs, &output_indexes);
-  std::map<KernelWithIndex, size_t> ref_count;
-  GetRefCount(kernel_graph.get(), &ref_count);
+  std::map<KernelWithIndex, size_t> cnode_ref;
+  std::map<tensor::TensorPtr, size_t> input_tensor_ref;
+  GetRefCount(kernel_graph.get(), &cnode_ref, &input_tensor_ref);
 
   std::map<KernelWithIndex, tensor::TensorPtr> op_output;
   for (const auto &kernel : kernel_graph->execution_order()) {
@@ -459,31 +460,13 @@ void AscendSession::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector
 
     // Build and run current single op
     BuildOpImpl(run_info, graph_info, input_tensors, input_tensors_mask);
-    SyncParameterDeviceAddr(graph_info, input_tensors);
     VectorRef op_outputs;
     RunOpImpl(run_info, graph_info, input_tensors, &op_outputs);
 
     // Handle inputs and outputs of current op
-    HandleOpInputs(input_kernel, &ref_count, &op_output);
-    HandleOpOutputs(kernel, op_outputs, output_indexes, ref_count, &op_output, outputs);
+    HandleOpInputs(input_kernel, &cnode_ref, &input_tensor_ref, &op_output);
+    HandleOpOutputs(kernel, op_outputs, output_indexes, cnode_ref, &op_output, outputs);
   }
-}
-
-void AscendSession::SyncParameterDeviceAddr(const GraphInfo &graph_info,
-                                            const std::vector<tensor::TensorPtr> &input_tensors) {
-  MS_LOG(INFO) << "SyncParameterDeviceAddr start";
-  auto graph = run_op_graphs_[graph_info];
-  MS_EXCEPTION_IF_NULL(graph);
-  auto &input_nodes = graph->input_nodes();
-  for (size_t i = 0; i < input_tensors.size(); ++i) {
-    auto tensor = input_tensors[i];
-    MS_EXCEPTION_IF_NULL(tensor);
-    auto input_node = input_nodes[i];
-    MS_EXCEPTION_IF_NULL(input_node);
-    AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address()),
-                           0, input_node.get());
-  }
-  MS_LOG(INFO) << "SyncParameterDeviceAddr end";
 }
 
 // compile graph steps

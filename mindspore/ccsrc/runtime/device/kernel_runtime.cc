@@ -89,7 +89,7 @@ void KernelRuntime::RunOpAssignMemory(const ValuePtr &pre_output_value,
   mem_manager_->ResetDynamicMemory();
   RunOpAssignInputMemory(input_tensors, graph);
   AssignStaticMemoryValueNode(graph);
-  // RunOpAssignOutputNodeMemory(pre_output_value, graph);
+  RunOpAssignOutputNodeMemory(pre_output_value, graph);
   for (const auto &cnode : graph->execution_order()) {
     RunOpAssignOutputMemory(cnode);
     RunOpAssignWorkSpaceMemory(cnode);
@@ -168,7 +168,7 @@ void KernelRuntime::RunOpAssignInputMemory(const std::vector<tensor::TensorPtr> 
     for (size_t index = 0; index < output_size; index++) {
       MS_EXCEPTION_IF_NULL(input_tensors[input_index]);
       auto output_address =
-          std::dynamic_pointer_cast<device::DeviceAddress>(input_tensors[input_index]->device_address());
+        std::dynamic_pointer_cast<device::DeviceAddress>(input_tensors[input_index]->device_address());
       if (output_address != nullptr) {
         AnfAlgo::SetOutputAddr(output_address, index, item.get());
         continue;
@@ -179,7 +179,7 @@ void KernelRuntime::RunOpAssignInputMemory(const std::vector<tensor::TensorPtr> 
       }
       auto tensor_size = CountNodeDeviceMemorySize(item, index);
       auto device_address =
-          CreateDeviceAddress(nullptr, tensor_size, AnfAlgo::GetOutputFormat(item, index), output_type_id);
+        CreateDeviceAddress(nullptr, tensor_size, AnfAlgo::GetOutputFormat(item, index), output_type_id);
       MS_EXCEPTION_IF_NULL(device_address);
       MS_EXCEPTION_IF_NULL(mem_manager_);
       auto ret = mem_manager_->MallocMemFromMemPool(device_address, tensor_size);

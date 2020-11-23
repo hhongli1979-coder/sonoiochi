@@ -175,7 +175,8 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   void Summary(KernelGraph *graph);
   // create graph output for RunOp
   void CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr<KernelGraph> &graph);
-  static void GetRefCount(KernelGraph *graph, std::map<KernelWithIndex, size_t> *ref_count);
+  static void GetRefCount(KernelGraph *graph, std::map<KernelWithIndex, size_t> *cnode_ref,
+                          std::map<tensor::TensorPtr, size_t> *input_tensor_ref);
   static void GetParameterIndex(KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
                                 std::map<AnfNodePtr, size_t> *parameter_index);
   static void GetOpInputTensors(const CNodePtr &cnode, const std::map<KernelWithIndex, tensor::TensorPtr> &op_output,
@@ -185,6 +186,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
                                 std::vector<int64_t> *op_input_tensors_mask, std::set<KernelWithIndex> *input_kernel);
   static void HandleOpInputs(const std::set<KernelWithIndex> &input_kernel,
                              std::map<KernelWithIndex, size_t> *ref_count,
+                             std::map<tensor::TensorPtr, size_t> *input_tensor_ref,
                              std::map<KernelWithIndex, tensor::TensorPtr> *op_output);
   static void HandleOpOutputs(const AnfNodePtr &kernel, const VectorRef &op_outputs,
                               const std::map<KernelWithIndex, std::vector<size_t>> &output_indexes,

@@ -20,47 +20,27 @@
 #include <unordered_map>
 #include <utility>
 
-<<<<<<< HEAD
 #include "c_ops/primitive_c.h"
 #include "ir/manager.h"
-=======
->>>>>>> Run ops one by one in pynative bp graph
 #include "backend/kernel_compiler/common_utils.h"
-#include "backend/optimizer/common/common_backend_optimization.h"
-#include "backend/optimizer/common/helper.h"
+#include "base/core_ops.h"
+#include "common/trans.h"
+#include "utils/config_manager.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/executor_manager.h"
-<<<<<<< HEAD
 #include "backend/optimizer/common/common_backend_optimization.h"
 #include "backend/optimizer/common/helper.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/ms_utils.h"
-=======
-#include "base/base_ref_utils.h"
-#include "base/core_ops.h"
-#include "c_ops/primitive_c.h"
-#include "common/trans.h"
->>>>>>> Run ops one by one in pynative bp graph
 #include "ir/anf.h"
-#include "ir/dtype.h"
 #include "ir/func_graph_cloner.h"
-#include "ir/manager.h"
-#include "ir/param_info.h"
-#include "runtime/device/kernel_runtime_manager.h"
-#include "utils/config_manager.h"
-#include "utils/ms_utils.h"
 #include "utils/utils.h"
 #include "debug/anf_ir_dump.h"
 #include "mindspore/core/base/base_ref_utils.h"
 
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
-<<<<<<< HEAD
 #include "ps/worker.h"
-=======
-#include "ps/common.h"
->>>>>>> Run ops one by one in pynative bp graph
 #include "ps/util.h"
-#include "ps/worker.h"
 #endif
 
 namespace mindspore {
@@ -924,16 +904,29 @@ ParameterPtr SessionBasic::CreateNewParameter(const AnfNodePtr &anf, KernelGraph
   return new_parameter;
 }
 
-void SessionBasic::GetRefCount(KernelGraph *graph, std::map<KernelWithIndex, size_t> *ref_count) {
+void SessionBasic::GetRefCount(KernelGraph *graph, std::map<KernelWithIndex, size_t> *conde_ref,
+                               std::map<tensor::TensorPtr, size_t> *input_tensor_ref) {
   MS_EXCEPTION_IF_NULL(graph);
   for (const auto &kernel : graph->execution_order()) {
     for (size_t i = 1; i < kernel->inputs().size(); i += 1) {
       const auto &input = kernel->input(i);
       auto kernel_with_index = AnfAlgo::VisitKernel(input, 0);
-      if (kernel_with_index.first->isa<Parameter>()) {
+      const auto &node = kernel_with_index.first;
+      if (node->isa<Parameter>()) {
         continue;
+      } else if (node->isa<CNode>()) {
+        (*conde_ref)[kernel_with_index] += 1;
+      } else if (node->isa<ValueNode>()) {
+        const auto &value = GetValueNode(node);
+        std::vector<tensor::TensorPtr> tensors;
+        TensorValueToTensor(value, &tensors);
+        if (kernel_with_index.second >= tensors.size()) {
+          MS_LOG(EXCEPTION) << "Value node out index out of range, index: " << kernel_with_index.second
+                            << ", output size: " << tensors.size();
+        }
+        const auto &tensor = tensors[kernel_with_index.second];
+        (*input_tensor_ref)[tensor] += 1;
       }
-      (*ref_count)[kernel_with_index] += 1;
     }
   }
 }
@@ -1033,33 +1026,43 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
 }
 
 void SessionBasic::HandleOpInputs(const std::set<KernelWithIndex> &input_kernel,
-                                  std::map<KernelWithIndex, size_t> *ref_count,
+                                  std::map<KernelWithIndex, size_t> *cnode_ref,
+                                  std::map<tensor::TensorPtr, size_t> *input_tensor_ref,
                                   std::map<KernelWithIndex, tensor::TensorPtr> *op_output) {
   for (auto &kernel_with_index : input_kernel) {
-    auto ref_iter = ref_count->find(kernel_with_index);
-    if (ref_iter == ref_count->end()) {
-      MS_LOG(EXCEPTION) << "Can not find input KernelWithIndex in ref_count map, input cnode = "
-                        << kernel_with_index.first->DebugString() << ", index = " << kernel_with_index.second;
-    }
-    ref_iter->second -= 1;
-    if (ref_iter->second != 0) {
-      continue;
-    }
-    ref_count->erase(ref_iter);
     if (kernel_with_index.first->isa<ValueNode>()) {
       auto value = GetValueNode(kernel_with_index.first);
       MS_EXCEPTION_IF_NULL(value);
+      TensorPtr input_tensor = nullptr;
       if (value->isa<Tensor>()) {
-        auto input_tensor = value->cast<TensorPtr>();
-        input_tensor->set_device_address(nullptr);
+        input_tensor = value->cast<TensorPtr>();
       } else if (value->isa<ValueTuple>()) {
         const ValueTuplePtr &value_tuple = value->cast<ValueTuplePtr>();
         MS_EXCEPTION_IF_NULL(value_tuple);
-        auto input_tensor = value_tuple->operator[](kernel_with_index.second)->cast<TensorPtr>();
+        input_tensor = value_tuple->operator[](kernel_with_index.second)->cast<TensorPtr>();
         MS_EXCEPTION_IF_NULL(input_tensor);
-        input_tensor->set_device_address(nullptr);
       }
-    } else {
+      auto ref_iter = input_tensor_ref->find(input_tensor);
+      if (ref_iter == input_tensor_ref->end()) {
+        MS_LOG(EXCEPTION) << "Can not find input tensor in input node reference count map, input value node = "
+                          << kernel_with_index.first->DebugString() << ", index = " << kernel_with_index.second;
+      }
+      ref_iter->second -= 1;
+      if (ref_iter->second == 0) {
+        input_tensor->set_device_address(nullptr);
+        input_tensor_ref->erase(ref_iter);
+      }
+    } else if (kernel_with_index.first->isa<CNode>()) {
+      auto ref_iter = cnode_ref->find(kernel_with_index);
+      if (ref_iter == cnode_ref->end()) {
+        MS_LOG(EXCEPTION) << "Can not find input KernelWithIndex in cnode reference count map, input cnode = "
+                          << kernel_with_index.first->DebugString() << ", index = " << kernel_with_index.second;
+      }
+      ref_iter->second -= 1;
+      if (ref_iter->second != 0) {
+        continue;
+      }
+      cnode_ref->erase(ref_iter);
       auto output_iter = op_output->find(kernel_with_index);
       if (output_iter == op_output->end()) {
         MS_LOG(EXCEPTION) << "Can not find input KernelWithIndex in op_output map, input cnode = "
