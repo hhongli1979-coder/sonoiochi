@@ -107,6 +107,7 @@ FuncGraphPtr Renormalize(const ResourcePtr &res, const FuncGraphPtr &func_graph,
   MsProfile::StatTime("renormalize.infer", t2 - t1);
   MsProfile::StatTime("renormalize.specialize", t3 - t2);
 #endif
+  pipeline::AutoMonad(ret);
   MS_LOG(DEBUG) << "Renormalize end";
   return ret;
 }

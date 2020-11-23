@@ -1,5 +1,6 @@
 import numpy as np
 
+import mindspore as ms
 import mindspore.ops.composite as C
 from mindspore import context
 import mindspore.nn as nn
@@ -7,9 +8,10 @@ from mindspore.ops import operations as P
 from mindspore import Tensor
 from mindspore.common.parameter import Parameter, ParameterTuple
 
+grad_all = C.GradOperation(get_all=True)
 grad_all_list = C.GradOperation(get_all=True, get_by_list=True)
 
-context.set_context(mode=context.GRAPH_MODE, save_graphs=False)
+context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
 
 
 def test_load_grad():
@@ -83,3 +85,29 @@ def test_load_assign_grad():
     x = Tensor(np.array([2.0], np.float32))
     y = Tensor(np.array([3.0], np.float32))
     print(net(x, y))
+
+
+def test_insert_gradient_of():
+    class LoadNet(nn.Cell):
+        def __init__(self):
+            super(LoadNet, self).__init__()
+            self.gather = P.GatherV2()
+            self.damping = Tensor(np.array([0.03, 0.03]).astype(np.float32))
+            self.cov_step = Parameter(0, name="cov_step", requires_grad=False)
+            self.freq = Tensor(278, ms.int32)
+            self.getG = P.InsertGradientOf(self.save_gradient)
+
+        def save_gradient(self, dout):
+            self.cov_step = self.cov_step + self.freq
+            return dout
+
+        def construct(self, x):
+            self.gather(self.damping, self.cov_step, 0)
+            out = P.ReLU()(x)
+            out = self.getG(out)
+            return out
+
+    net = LoadNet()
+    input_data = np.array([[1.2, 2.1], [2.2, 3.2]]).astype('float32')
+    grad_net = grad_all_list(net, ParameterTuple(net.trainable_params()))
+    print(grad_net(ms.Tensor(input_data)))

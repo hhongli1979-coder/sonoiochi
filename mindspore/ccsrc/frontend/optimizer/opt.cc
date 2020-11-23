@@ -140,6 +140,8 @@ bool SubstitutionList::ApplyTransform(const OptimizerPtr &optimizer, const AnfNo
 #ifdef ENABLE_PROFILE
         double t = GetTime();
 #endif
+        MS_LOG(DEBUG) << "transform: " << transform->name_ << ", origin node: " << node->DebugString()
+                      << ", new node: " << ret->DebugString();
         (void)manager->Replace(node, ret);
 #ifdef ENABLE_PROFILE
         MsProfile::StatTime("replace." + transform->name_, GetTime() - t);
