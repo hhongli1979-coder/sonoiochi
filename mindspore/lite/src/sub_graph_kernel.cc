@@ -149,6 +149,23 @@ int SubGraphKernel::ReSize(bool is_interrupt) {
   return RET_OK;
 }
 
+void SubGraphKernel::FindInoutKernels(const std::vector<kernel::LiteKernel *> &scope_kernels) {
+  LiteKernel::FindInoutKernels(scope_kernels);
+  std::vector<kernel::LiteKernel *> node_scope_kernels = {};
+  node_scope_kernels.insert(node_scope_kernels.end(), this->in_kernels().begin(), this->in_kernels().end());
+  node_scope_kernels.insert(node_scope_kernels.end(), this->out_kernels().begin(), this->out_kernels().end());
+  node_scope_kernels.insert(node_scope_kernels.end(), nodes_.begin(), nodes_.end());
+  for (auto *node : nodes_) {
+    node->FindInoutKernels(node_scope_kernels);
+  }
+}
+
+void SubGraphKernel::InitOutTensorInitRefCount() {
+  for (auto *node : nodes_) {
+    node->InitOutTensorInitRefCount();
+  }
+}
+
 int CpuSubGraph::Prepare() {
   auto ret = SubGraphKernel::Prepare();
   if (ret != RET_OK) {
