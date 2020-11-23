@@ -2237,7 +2237,7 @@ class MapDataset(Dataset):
         cc = self.cache.cache_client if self.cache else None
         callbacks = [cb.create_runtime_obj() for cb in self.callbacks] if self.callbacks else []
         return cde.MapNode(children[0], self.operations, self.input_columns, self.output_columns, column_order, cc,
-                           callbacks)
+                           callbacks).SetNumWorkers(self.num_parallel_workers)
 
     def get_args(self):
         args = super().get_args()
