@@ -127,8 +127,8 @@ class Dataset:
         # todo check the following:
         self._device_iter = 0
         self._input_indexs = ()
-        self._output_types = None
-        self._output_shapes = None
+        self.saved_output_types = None
+        self.saved_output_shapes = None
         self._col_names = None
         self.dataset_size = None
         self._batch_size = None
@@ -1378,10 +1378,10 @@ class Dataset:
         Return:
             List, list of shapes of each column.
         """
-        if self._output_shapes is None:
+        if self.saved_output_shapes is None:
             runtime_getter = self._init_tree_getters()
-            self._output_shapes = runtime_getter[0].GetOutputShapes()
-        return self._output_shapes
+            self.saved_output_shapes = runtime_getter[0].GetOutputShapes()
+        return self.saved_output_shapes
 
     def output_types(self):
         """
@@ -1390,10 +1390,10 @@ class Dataset:
         Return:
             List of data types.
         """
-        if self._output_types is None:
+        if self.saved_output_types is None:
             runtime_getter = self._init_tree_getters()
-            self._output_types = runtime_getter[0].GetOutputTypes()
-        return self._output_types
+            self.saved_output_types = runtime_getter[0].GetOutputTypes()
+        return self.saved_output_types
 
     def get_dataset_size(self):
         """
@@ -2267,6 +2267,9 @@ class MapDataset(Dataset):
         new_op.hook = copy.deepcopy(self.hook, memodict)
         new_op.operations = self.operations
         new_op.dataset_size = self.dataset_size
+        new_op.saved_output_types = self.saved_output_types
+        new_op.saved_output_shapes = self.saved_output_shapes
+
         new_op.callbacks = self.callbacks
         if hasattr(self, "__total_batch__"):
             new_op.__total_batch__ = self.__total_batch__
@@ -3643,6 +3646,9 @@ class GeneratorDataset(MappableDataset):
         new_op.column_types = copy.deepcopy(self.column_types, memodict)
         new_op.num_samples = copy.deepcopy(self.num_samples, memodict)
         new_op.sampler = copy.deepcopy(self.sampler)
+        new_op.dataset_size = self.dataset_size
+        new_op.saved_output_types = self.saved_output_types
+        new_op.saved_output_shapes = self.saved_output_shapes
         if hasattr(self, "__total_batch__"):
             new_op.__total_batch__ = self.__total_batch__
         if new_op.sampler is not None and hasattr(self.source, "__getitem__"):
