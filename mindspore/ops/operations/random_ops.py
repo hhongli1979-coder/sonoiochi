@@ -60,7 +60,7 @@ class StandardNormal(PrimitiveWithInfer):
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape, u):
+    def __infer__(self, shape, u=None):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -116,7 +116,7 @@ class StandardLaplace(PrimitiveWithInfer):
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
 
-    def __infer__(self, shape, u):
+    def __infer__(self, shape, u=None):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -180,7 +180,7 @@ class Gamma(PrimitiveWithInfer):
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape, alpha, beta, u):
+    def __infer__(self, shape, alpha, beta, u=None):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -244,7 +244,7 @@ class Poisson(PrimitiveWithInfer):
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape, mean, u):
+    def __infer__(self, shape, mean, u=None):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -313,7 +313,7 @@ class UniformInt(PrimitiveWithInfer):
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape, minval, maxval, u):
+    def __infer__(self, shape, minval, maxval, u=None):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -371,7 +371,7 @@ class UniformReal(PrimitiveWithInfer):
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape, u):
+    def __infer__(self, shape, u=None):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -437,12 +437,12 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
         Validator.check_value_type('seed2', seed2, [int], self.name)
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, x_shape, u):
+    def infer_shape(self, x_shape, u_shape=None):
         Validator.check_int(len(x_shape), 1, Rel.GE, "input_x rank", self.name)
         Validator.check_int(len(x_shape), 5, Rel.LE, "input_x rank", self.name)
         return ([self.count, len(x_shape)], [self.count])
 
-    def infer_dtype(self, x_dtype, u):
+    def infer_dtype(self, x_dtype, u_dtype=None):
         Validator.check_tensor_dtype_valid('x', x_dtype, [mstype.bool_], self.name)
         return (mstype.int32, mstype.bool_)
 
@@ -500,7 +500,7 @@ class RandomCategorical(PrimitiveWithInfer):
                                 outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def __infer__(self, logits, num_samples, seed, u):
+    def __infer__(self, logits, num_samples, seed, u=None):
         logits_dtype = logits['dtype']
         valid_dtypes = (mstype.float32, mstype.float16, mstype.float64)
         Validator.check_tensor_dtype_valid('logits', logits_dtype, valid_dtypes, self.name)
