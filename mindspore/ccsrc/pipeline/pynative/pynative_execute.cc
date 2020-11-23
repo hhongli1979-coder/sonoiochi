@@ -825,11 +825,18 @@ AnfNodePtr PynativeExecutor::MakeCNode(const OpExecInfoPtr &op_exec_info, std::v
   const auto &signature = prim->signatures();
   auto sig_size = signature.size();
   auto size = op_exec_info->op_inputs.size();
-  // ignore signature for cast op
+
+  // ignore monad signature
+  for (auto sig : signature) {
+    if (sig.default_value != nulllptr && (sig.default_value->ToString() == "U" || sig.default_value->ToString() == "IO")) {
+      --sig_size;
+    }
+  }
   if (sig_size > 0 && sig_size != size) {
     MS_EXCEPTION(ValueError) << op_exec_info->op_name << " inputs size " << size << " does not match the requires "
                              << "inputs size " << sig_size;
   }
+  // ignore signature for cast op
   bool is_cast_op = (op_exec_info->op_name == "Cast");
   if (!is_cast_op) {
     RunParameterAutoMixPrecisionCast(op_exec_info);
