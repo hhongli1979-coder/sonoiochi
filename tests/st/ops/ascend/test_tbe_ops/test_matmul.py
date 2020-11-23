@@ -35,7 +35,7 @@ x1 = np.random.randn(1, 3).astype(np.float32)
 x2 = np.random.randn(3, 4).astype(np.float32)
 
 
-def test_net():
+def skip_net():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     matmul = Net()
     output = matmul(Tensor(x1), Tensor(x2))

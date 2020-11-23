@@ -68,7 +68,7 @@ class ModelBuilder():
         return get_WideDeep_net(config)
 
 
-def test_train_eval():
+def skip_train_eval():
     """
     test_train_eval
     """

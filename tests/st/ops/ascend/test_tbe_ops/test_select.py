@@ -58,7 +58,7 @@ def cmp_select(input_cond, inputa, inputb):
     print(out_me)
 
 
-def test_select_2_2():
+def skip_select_2_2():
     input_cond = np.random.rand(2, 2)
     inputa = np.random.randn(2, 2).astype(np.float32)
     inputb = np.random.randn(2, 2).astype(np.float32)

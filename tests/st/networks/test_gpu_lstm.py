@@ -108,7 +108,7 @@ batch_size = 64
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_LSTM():
+def skip_LSTM():
     num_epochs = 5
     embed_size = 100
     num_hiddens = 100

@@ -31,7 +31,7 @@ class Net(nn.Cell):
     def construct(self, x, w, b):
         return self.bias_add(self.matmul(x, w), b)
 
-# def test_net():
+# def skip_net():
 #     x = np.random.randn(32, 2048).astype(np.float16)
 #     w = np.random.randn(1001, 2048).astype(np.float16)
 #     b = np.random.randn(1001).astype(np.float16)

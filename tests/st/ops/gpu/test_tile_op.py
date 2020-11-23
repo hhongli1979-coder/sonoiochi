@@ -118,7 +118,7 @@ class Net16(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_tile():
+def skip_tile():
     net = Net()
     output = net()
 
@@ -144,7 +144,7 @@ def test_tile():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_tile_32():
+def skip_tile_32():
     net = Net32()
     output = net()
 
@@ -170,7 +170,7 @@ def test_tile_32():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_tile_16():
+def skip_tile_16():
     net = Net16()
     output = net()
 

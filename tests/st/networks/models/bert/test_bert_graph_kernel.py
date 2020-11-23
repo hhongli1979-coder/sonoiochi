@@ -146,7 +146,7 @@ class ModelCallback(Callback):
         print("epoch: {}, outputs are: {}".format(cb_params.cur_epoch_num, str(cb_params.net_outputs)))
 
 
-def test_bert_tdt():
+def skip_bert_tdt():
     """test bert tdt"""
     np.random.seed(0)
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", reserve_class_name_in_scope=False)

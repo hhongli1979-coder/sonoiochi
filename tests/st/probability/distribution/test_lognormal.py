@@ -34,7 +34,7 @@ class Prob(nn.Cell):
     def construct(self, x_):
         return self.ln.prob(x_)
 
-def test_pdf():
+def skip_pdf():
     """
     Test pdf.
     """
@@ -56,7 +56,7 @@ class LogProb(nn.Cell):
     def construct(self, x_):
         return self.ln.log_prob(x_)
 
-def test_log_likelihood():
+def skip_log_likelihood():
     """
     Test log_pdf.
     """
@@ -78,7 +78,7 @@ class KL(nn.Cell):
     def construct(self, x_, y_):
         return self.ln.kl_loss('LogNormal', x_, y_)
 
-def test_kl_loss():
+def skip_kl_loss():
     """
     Test kl_loss.
     """
@@ -110,7 +110,7 @@ class Basics(nn.Cell):
     def construct(self):
         return self.ln.mean(), self.ln.sd(), self.ln.mode()
 
-def test_basics():
+def skip_basics():
     """
     Test mean/standard deviation/mode.
     """
@@ -137,7 +137,7 @@ class Sampling(nn.Cell):
     def construct(self, mean=None, sd=None):
         return self.ln.sample(self.shape, mean, sd)
 
-def test_sample():
+def skip_sample():
     """
     Test sample.
     """
@@ -160,7 +160,7 @@ class CDF(nn.Cell):
     def construct(self, x_):
         return self.ln.cdf(x_)
 
-def test_cdf():
+def skip_cdf():
     """
     Test cdf.
     """
@@ -182,7 +182,7 @@ class LogCDF(nn.Cell):
     def construct(self, x_):
         return self.ln.log_cdf(x_)
 
-def test_log_cdf():
+def skip_log_cdf():
     """
     Test log cdf.
     """
@@ -204,7 +204,7 @@ class SF(nn.Cell):
     def construct(self, x_):
         return self.ln.survival_function(x_)
 
-def test_survival():
+def skip_survival():
     """
     Test log_survival.
     """
@@ -226,7 +226,7 @@ class LogSF(nn.Cell):
     def construct(self, x_):
         return self.ln.log_survival(x_)
 
-def test_log_survival():
+def skip_log_survival():
     """
     Test log_survival.
     """
@@ -248,7 +248,7 @@ class EntropyH(nn.Cell):
     def construct(self):
         return self.ln.entropy()
 
-def test_entropy():
+def skip_entropy():
     """
     Test entropy.
     """
@@ -274,7 +274,7 @@ class CrossEntropy(nn.Cell):
         cross_entropy = self.ln.cross_entropy('LogNormal', x_, y_)
         return h_sum_kl - cross_entropy
 
-def test_cross_entropy():
+def skip_cross_entropy():
     """
     Test cross_entropy.
     """
@@ -300,7 +300,7 @@ class Net(nn.Cell):
         prob = self.LogNormal.prob(kl)
         return prob
 
-def test_multiple_graphs():
+def skip_multiple_graphs():
     """
     Test multiple graphs case.
     """

@@ -36,7 +36,7 @@ class Net(nn.Cell):
         return self.fused_sparse_proximal_adagrad(self.var, self.accum, self.lr, self.l1, self.l2,
                                                   grad, indices)
 
-def test_net():
+def skip_net():
     gradient = Tensor(np.array([-3, 2, 3, 0, 0, 0, -4, -1, -2])
                       .reshape([3, 3]).astype(np.float32))
     indices = Tensor(np.ones([3]), mstype.int32)

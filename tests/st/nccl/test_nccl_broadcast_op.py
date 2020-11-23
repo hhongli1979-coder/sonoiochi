@@ -47,7 +47,7 @@ class Net(nn.Cell):
                 self.broadcast3((self.x3,)))
 
 
-def test_Broadcast():
+def skip_Broadcast():
     broadcast = Net()
     output = broadcast()
 

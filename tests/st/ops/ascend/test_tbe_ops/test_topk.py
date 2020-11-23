@@ -32,7 +32,7 @@ class Net(nn.Cell):
         return self.topk(x, self.k)
 
 
-def test_net():
+def skip_net():
     x = np.random.randn(4, 4).astype(np.float16)
     k = 2
     TopK = Net(k)

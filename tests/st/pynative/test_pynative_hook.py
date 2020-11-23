@@ -57,7 +57,7 @@ class test_custom_hook_function_base():
     def __init__(self):
         pass
 
-    def test_custom_hook_function(self, hook_function, cell_hook_function):
+    def skip_custom_hook_function(self, hook_function, cell_hook_function):
         return hook_function, cell_hook_function
 
 
@@ -119,7 +119,7 @@ class test_custom_cell_base():
     def __init__(self):
         pass
 
-    def test_custom_cell_function(self, cell):
+    def skip_custom_cell_function(self, cell):
         return cell
 
 
@@ -153,7 +153,7 @@ class Ms_Cell(nn.Cell):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_pynative_lenet_train_hook_function_print_and_save_grad():
+def skip_pynative_lenet_train_hook_function_print_and_save_grad():
     hook = test_custom_hook_function_base()
     function = hook.test_custom_hook_function(custom_hook_function_print_and_save_grad,
                                               cell_hook_function_print_grad)
@@ -177,7 +177,7 @@ def test_pynative_lenet_train_hook_function_print_and_save_grad():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_pynative_custom_bprop_and_Cell_MulAdd():
+def skip_pynative_custom_bprop_and_Cell_MulAdd():
     custom_cell = test_custom_cell_base()
     mul_add = custom_cell.test_custom_cell_function(MulAdd())
     mul_add.bprop_debug = True
@@ -190,7 +190,7 @@ def test_pynative_custom_bprop_and_Cell_MulAdd():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_pynative_custom_bprop_and_Cell_Ms_Cell():
+def skip_pynative_custom_bprop_and_Cell_Ms_Cell():
     custom_cell = test_custom_cell_base()
     ms_Cell = custom_cell.test_custom_cell_function(Ms_Cell())
     ms_Cell.bprop_debug = True

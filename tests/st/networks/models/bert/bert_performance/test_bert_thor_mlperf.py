@@ -186,7 +186,7 @@ def train_process_bert_thor(q, device_id, epoch_size, device_num):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
-def test_bert_thor_mlperf_8p():
+def skip_bert_thor_mlperf_8p():
     """test bert thor mlperf 8p"""
     q = Queue()
     device_num = 8

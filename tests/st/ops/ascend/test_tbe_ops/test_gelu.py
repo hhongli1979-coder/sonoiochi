@@ -39,7 +39,7 @@ def gelu_forward_cmp(input_shape, data_type=np.float32):
 
 
 @pytest.mark.skip(reason="scalar")
-def test_gelu_input_scalar():
+def skip_gelu_input_scalar():
     input_np = np.random.randn()
     input_me = Tensor(input_np)
     out_me = gelu_forward_me_impl(input_me)
@@ -47,86 +47,86 @@ def test_gelu_input_scalar():
     logger.info(out_me)
 
 
-def test_gelu_input_dim_0():
+def skip_gelu_input_dim_0():
     input_shape = [0]
     with pytest.raises(ValueError):
         gelu_forward_cmp(input_shape)
 
 
-def test_gelu_input_dim_10240_1024():
+def skip_gelu_input_dim_10240_1024():
     input_shape = [10240, 1024]
     gelu_forward_cmp(input_shape)
 
 
-def test_gelu_input_dim_10240_768():
+def skip_gelu_input_dim_10240_768():
     input_shape = [10240, 768]
     gelu_forward_cmp(input_shape)
 
 
 @pytest.mark.lower_bs
-def test_gelu_input_dim_1024_3072():
+def skip_gelu_input_dim_1024_3072():
     input_shape = [1024, 3072]
     gelu_forward_cmp(input_shape)
 
 
 @pytest.mark.lower_bs
-def test_gelu_input_dim_1024_4096():
+def skip_gelu_input_dim_1024_4096():
     input_shape = [1024, 4096]
     gelu_forward_cmp(input_shape)
 
 
-def test_gelu_input_dim_1280_1024():
+def skip_gelu_input_dim_1280_1024():
     input_shape = [1280, 1024]
     gelu_forward_cmp(input_shape)
 
 
 @pytest.mark.lower_bs
-def test_gelu_input_dim_1280_768():
+def skip_gelu_input_dim_1280_768():
     input_shape = [1280, 768]
     gelu_forward_cmp(input_shape)
 
 
 @pytest.mark.lower_bs
-def test_gelu_input_dim_128_3072():
+def skip_gelu_input_dim_128_3072():
     input_shape = [128, 3072]
     gelu_forward_cmp(input_shape)
 
 
 @pytest.mark.lower_bs
-def test_gelu_input_dim_128_4096():
+def skip_gelu_input_dim_128_4096():
     input_shape = [128, 4096]
     gelu_forward_cmp(input_shape)
 
 
 @pytest.mark.lower_bs
-def test_gelu_input_dim_160_1024():
+def skip_gelu_input_dim_160_1024():
     input_shape = [160, 1024]
     gelu_forward_cmp(input_shape)
 
 
 @pytest.mark.lower_bs
-def test_gelu_input_dim_160_768():
+def skip_gelu_input_dim_160_768():
     input_shape = [160, 768]
     gelu_forward_cmp(input_shape)
 
 
 @pytest.mark.lower_bs
-def test_gelu_input_dim_16384_3072():
+def skip_gelu_input_dim_16384_3072():
     input_shape = [16384, 3072]
     gelu_forward_cmp(input_shape)
 
 
-def test_gelu_input_dim_16384_4096():
+def skip_gelu_input_dim_16384_4096():
     input_shape = [16384, 4096]
     gelu_forward_cmp(input_shape)
 
 
 @pytest.mark.lower_bs
-def test_gelu_input_dim_20_1024():
+def skip_gelu_input_dim_20_1024():
     input_shape = [20, 1024]
     gelu_forward_cmp(input_shape)
 
 
-def test_gelu_input_dim_20480_1024():
+def skip_gelu_input_dim_20480_1024():
     input_shape = [20480, 1024]
     gelu_forward_cmp(input_shape)

@@ -34,7 +34,7 @@ class NetEluGrad(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_elu_grad_fp16():
+def skip_elu_grad_fp16():
     x = Tensor(np.array([[0.5, 2, 5.5], [4.5, -2, 0]]).astype(np.float16))
     dy = Tensor(np.array([[2, 1, 1.5], [-0.5, -1, -3]]).astype(np.float16))
     expect = np.array([[2, 1, 1.5], [-0.5, 1, -3]]).astype(np.float16)
@@ -49,7 +49,7 @@ def test_elu_grad_fp16():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_elu_grad_fp32():
+def skip_elu_grad_fp32():
     x = Tensor(np.array([[0.5, 2, 5.5], [4.5, -2, 0]]).astype(np.float32))
     dy = Tensor(np.array([[2, 1, 1.5], [-0.5, -1, -3]]).astype(np.float32))
     expect = np.array([[2, 1, 1.5], [-0.5, 1, -3]]).astype(np.float32)

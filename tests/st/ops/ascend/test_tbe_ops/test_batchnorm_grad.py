@@ -51,7 +51,7 @@ class Net(nn.Cell):
         return self.bn(x, self.scale, self.offset, self.mean, self.variance)[0]
 
 
-def test_net():
+def skip_net():
     x = np.random.randn(1, 64, 112, 112).astype(np.float32)
     sens = np.random.randn(1, 64, 112, 112).astype(np.float32)
     net = Grad(Net())

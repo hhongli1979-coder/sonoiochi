@@ -45,7 +45,7 @@ class Grad(nn.Cell):
         return self.grad(self.network)(x, y)
 
 
-def test_net():
+def skip_net():
     x = np.random.random(size=(2, 3, 4, 5, 6)).astype(np.float32)
     y = np.random.random(size=(2, 3, 4, 5, 6)).astype(np.float32)
     net = Grad(Net())

@@ -35,7 +35,7 @@ class Prob(nn.Cell):
     def construct(self, x_):
         return self.c.prob(x_)
 
-def test_pmf():
+def skip_pmf():
     """
     Test pmf.
     """
@@ -58,7 +58,7 @@ class LogProb(nn.Cell):
     def construct(self, x_):
         return self.c.log_prob(x_)
 
-def test_log_likelihood():
+def skip_log_likelihood():
     """
     Test log_pmf.
     """
@@ -80,7 +80,7 @@ class KL(nn.Cell):
     def construct(self, x_):
         return self.c.kl_loss('Categorical', x_)
 
-def test_kl_loss():
+def skip_kl_loss():
     """
     Test kl_loss.
     """
@@ -101,7 +101,7 @@ class Sampling(nn.Cell):
     def construct(self):
         return self.c.sample(self.shape)
 
-def test_sample():
+def skip_sample():
     """
     Test sample.
     """
@@ -120,7 +120,7 @@ class Basics(nn.Cell):
     def construct(self):
         return self.c.mean(), self.c.var(), self.c.mode()
 
-def test_basics():
+def skip_basics():
     """
     Test mean/variance/mode.
     """
@@ -146,7 +146,7 @@ class CDF(nn.Cell):
     def construct(self, x_):
         return self.c.cdf(x_)
 
-def test_cdf():
+def skip_cdf():
     """
     Test cdf.
     """
@@ -168,7 +168,7 @@ class LogCDF(nn.Cell):
     def construct(self, x_):
         return self.c.log_cdf(x_)
 
-def test_logcdf():
+def skip_logcdf():
     """
     Test log_cdf.
     """
@@ -191,7 +191,7 @@ class SF(nn.Cell):
     def construct(self, x_):
         return self.c.survival_function(x_)
 
-def test_survival():
+def skip_survival():
     """
     Test survival funciton.
     """
@@ -214,7 +214,7 @@ class LogSF(nn.Cell):
     def construct(self, x_):
         return self.c.log_survival(x_)
 
-def test_log_survival():
+def skip_log_survival():
     """
     Test log survival funciton.
     """
@@ -236,7 +236,7 @@ class EntropyH(nn.Cell):
     def construct(self):
         return self.c.entropy()
 
-def test_entropy():
+def skip_entropy():
     """
     Test entropy.
     """
@@ -262,7 +262,7 @@ class CrossEntropy(nn.Cell):
         cross_entropy = self.c.cross_entropy('Categorical', x_)
         return h_sum_kl - cross_entropy
 
-def test_cross_entropy():
+def skip_cross_entropy():
     """
     Test cross_entropy.
     """

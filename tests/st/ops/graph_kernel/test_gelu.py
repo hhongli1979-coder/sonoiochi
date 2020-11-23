@@ -46,7 +46,7 @@ def CalGelu(x):
     return expect
 
 
-def test_gelu():
+def skip_gelu():
     np.random.seed(0)
     input_x = np.random.normal(0, 1, [2, 3, 4, 3]).astype(np.float32)
 
@@ -59,7 +59,7 @@ def test_gelu():
     assert res
 
 
-def test_gelu_grad():
+def skip_gelu_grad():
     np.random.seed(0)
     input_dy = np.random.normal(0, 1, [2, 3, 4, 3]).astype(np.float32)
     input_x = np.random.normal(0, 1, [2, 3, 4, 3]).astype(np.float32)
@@ -80,7 +80,7 @@ def test_gelu_grad():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_gelu_gpu():
+def skip_gelu_gpu():
     context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="GPU")
     test_gelu()
 
@@ -89,7 +89,7 @@ def test_gelu_gpu():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_gelu_ascend():
+def skip_gelu_ascend():
     context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="Ascend")
     test_gelu()
 
@@ -97,7 +97,7 @@ def test_gelu_ascend():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_gelu_grad_gpu():
+def skip_gelu_grad_gpu():
     context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="GPU")
     test_gelu_grad()
 
@@ -106,6 +106,6 @@ def test_gelu_grad_gpu():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_gelu_grad_ascend():
+def skip_gelu_grad_ascend():
     context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="Ascend")
     test_gelu_grad()

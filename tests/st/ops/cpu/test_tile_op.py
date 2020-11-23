@@ -38,7 +38,7 @@ arr_x = np.array([[0], [1], [2], [3]]).astype(np.int32)
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_net():
+def skip_net():
     tile = Net()
     print(arr_x)
     output = tile(Tensor(arr_x))

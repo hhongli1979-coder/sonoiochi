@@ -76,7 +76,7 @@ class GradOfAllInputs(_Grad):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_row_tensor_in_while():
+def skip_row_tensor_in_while():
     class RowTensorValuesDouble(nn.Cell):
 
         def construct(self, x):
@@ -124,7 +124,7 @@ def test_row_tensor_in_while():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_parser_switch_layer_inputs_tuple():
+def skip_parser_switch_layer_inputs_tuple():
     class Add(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -183,7 +183,7 @@ def test_parser_switch_layer_inputs_tuple():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_imagenet():
+def skip_imagenet():
     class ImageGradients(nn.Cell):
         def __init__(self):
             super().__init__()

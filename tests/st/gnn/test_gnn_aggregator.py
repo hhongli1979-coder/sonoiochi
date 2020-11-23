@@ -41,14 +41,14 @@ class MeanAggregatorGrad(nn.Cell):
         return grad_op
 
 
-def test_MeanAggregator():
+def skip_MeanAggregator():
     """Compile MeanAggregator forward graph"""
     aggregator = MeanAggregator(32, 64, activation="relu", dropout_ratio=0.5)
     input_data = Tensor(np.array(np.random.rand(32, 3, 32), dtype=np.float32))
     _executor.compile(aggregator, input_data)
 
 
-def test_MeanAggregator_grad():
+def skip_MeanAggregator_grad():
     """Compile MeanAggregator backward graph"""
     aggregator = MeanAggregator(32, 64, activation="relu", dropout_ratio=0.5)
     input_data = Tensor(np.array(np.random.rand(32, 3, 32), dtype=np.float32))
@@ -57,7 +57,7 @@ def test_MeanAggregator_grad():
     _executor.compile(grad_op, input_data, sens)
 
 
-def test_AttentionHead():
+def skip_AttentionHead():
     """Compile AttentionHead forward graph"""
     head = AttentionHead(1433,
                          8,
@@ -69,7 +69,7 @@ def test_AttentionHead():
     _executor.compile(head, input_data, biases)
 
 
-def test_AttentionAggregator():
+def skip_AttentionAggregator():
     input_data = Tensor(np.array(np.random.rand(1, 2708, 1433), dtype=np.float32))
     biases = Tensor(np.array(np.random.rand(1, 2708, 2708), dtype=np.float32))
     net = AttentionAggregator(1433, 8, 8)

@@ -25,7 +25,7 @@ import mindspore.context as context
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_gpu_convert_to_dyanamic_shape_confirm_dynamic():
+def skip_gpu_convert_to_dyanamic_shape_confirm_dynamic():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
     class AssertDynamicShapeNet(nn.Cell):
@@ -83,7 +83,7 @@ def gpu_convert_to_dynamic_shape_int(dtype):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_gpu_convert_to_dynamic_shape_bool():
+def skip_gpu_convert_to_dynamic_shape_bool():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
     np.random.seed(0)
@@ -94,59 +94,59 @@ def test_gpu_convert_to_dynamic_shape_bool():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_gpu_convert_to_dynamic_shape_float16():
+def skip_gpu_convert_to_dynamic_shape_float16():
     gpu_convert_to_dynamic_shape_float(np.float16)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_gpu_convert_to_dynamic_shape_float32():
+def skip_gpu_convert_to_dynamic_shape_float32():
     gpu_convert_to_dynamic_shape_float(np.float32)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_gpu_convert_to_dynamic_shape_int8():
+def skip_gpu_convert_to_dynamic_shape_int8():
     gpu_convert_to_dynamic_shape_int(np.int8)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_gpu_convert_to_dynamic_shape_int16():
+def skip_gpu_convert_to_dynamic_shape_int16():
     gpu_convert_to_dynamic_shape_int(np.int16)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_gpu_convert_to_dynamic_shape_int32():
+def skip_gpu_convert_to_dynamic_shape_int32():
     gpu_convert_to_dynamic_shape_int(np.int32)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_gpu_convert_to_dynamic_shape_int64():
+def skip_gpu_convert_to_dynamic_shape_int64():
     gpu_convert_to_dynamic_shape_int(np.int64)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_gpu_convert_to_dynamic_shape_uint8():
+def skip_gpu_convert_to_dynamic_shape_uint8():
     gpu_convert_to_dynamic_shape_int(np.uint8)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_gpu_convert_to_dynamic_shape_uint16():
+def skip_gpu_convert_to_dynamic_shape_uint16():
     gpu_convert_to_dynamic_shape_int(np.uint16)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_gpu_convert_to_dynamic_shape_uint32():
+def skip_gpu_convert_to_dynamic_shape_uint32():
     gpu_convert_to_dynamic_shape_int(np.uint32)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_gpu_convert_to_dynamic_shape_uint64():
+def skip_gpu_convert_to_dynamic_shape_uint64():
     gpu_convert_to_dynamic_shape_int(np.uint64)

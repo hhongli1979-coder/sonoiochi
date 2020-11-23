@@ -156,7 +156,7 @@ class pass_branch(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_cont_break():
+def skip_cont_break():
     count = 20
     dev = 'CPU'
     run_test(for_loop_with_break, count, dev)

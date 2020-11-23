@@ -30,7 +30,7 @@ class Net(nn.Cell):
         return self.uniformreal(self.shape)
 
 
-def test_net():
+def skip_net():
     seed = 10
     shape = (3, 2, 4)
     net = Net(shape, seed=seed)

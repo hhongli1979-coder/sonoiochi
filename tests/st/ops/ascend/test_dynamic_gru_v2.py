@@ -31,7 +31,7 @@ class DynamicGRUV2(nn.Cell):
         return self.dynamic_gru(x, weight_i, weight_h, bias_i, bias_h, None, init_h)
 
 
-def test_dynamic_gru_v2():
+def skip_dynamic_gru_v2():
     x = Tensor(np.random.rand(2, 8, 64).astype(np.float16))
     weight_i = Tensor(np.random.rand(64, 48).astype(np.float16))
     weight_h = Tensor(np.random.rand(16, 48).astype(np.float16))

@@ -33,7 +33,7 @@ grad_by_list = C.GradOperation(get_by_list=True)
 grad_all = C.GradOperation(get_all=True)
 
 
-def test_while_forward():
+def skip_while_forward():
     class MyWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -55,7 +55,7 @@ def test_while_forward():
     net(idx, end, x)
 
 
-def test_while_grad():
+def skip_while_grad():
     class MyWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -86,7 +86,7 @@ def test_while_grad():
     net(idx, end, x)
 
 
-def test_while_with_param_forward():
+def skip_while_with_param_forward():
     class MyWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -112,7 +112,7 @@ def test_while_with_param_forward():
     net(idx, end, x)
 
 
-def test_while_endless_case():
+def skip_while_endless_case():
     """endless case when optmization"""
     class MyWhileNet(nn.Cell):
         def __init__(self):
@@ -137,7 +137,7 @@ def test_while_endless_case():
     net(idx, end, x)
 
 
-def test_while_with_param_grad():
+def skip_while_with_param_grad():
     class MyWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -173,7 +173,7 @@ def test_while_with_param_grad():
     net(idx, end, x)
 
 
-def test_while_with_param_forward_with_const_branch():
+def skip_while_with_param_forward_with_const_branch():
     class MyWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -201,7 +201,7 @@ def test_while_with_param_forward_with_const_branch():
     net(idx, end, x)
 
 
-def test_while_opt_endless():
+def skip_while_opt_endless():
     """endless during optimization case"""
     class MyWhileNet(nn.Cell):
         def __init__(self):
@@ -238,7 +238,7 @@ def test_while_opt_endless():
     net(idx, end, x)
 
 
-def test_no_while_call():
+def skip_no_while_call():
     class MyWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -264,7 +264,7 @@ def test_no_while_call():
     net(idx, end, x)
 
 
-def test_while_with_param_grad_with_const_branch():
+def skip_while_with_param_grad_with_const_branch():
     class MyWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -301,7 +301,7 @@ def test_while_with_param_grad_with_const_branch():
     net(idx, end, x)
 
 
-def test_for_while_with_param_grad_with_const_branch():
+def skip_for_while_with_param_grad_with_const_branch():
     class MyWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -341,7 +341,7 @@ def test_for_while_with_param_grad_with_const_branch():
     net(idx, end, x)
 
 
-def test_for_while_with_param_grad_basic():
+def skip_for_while_with_param_grad_basic():
     class MyWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -378,7 +378,7 @@ def test_for_while_with_param_grad_basic():
     net(idx, end, x)
 
 
-def test_for_while_with_param_grad_normal():
+def skip_for_while_with_param_grad_normal():
     class MyWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -415,7 +415,7 @@ def test_for_while_with_param_grad_normal():
     net(idx, end, x)
 
 
-def test_while_with_param_basic_grad():
+def skip_while_with_param_basic_grad():
     class MyWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -449,7 +449,7 @@ def test_while_with_param_basic_grad():
     net(idx, end, x)
 
 
-def test_while_with_param_basic_grad_mul():
+def skip_while_with_param_basic_grad_mul():
     class MyWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -483,7 +483,7 @@ def test_while_with_param_basic_grad_mul():
     net(idx, end, x)
 
 
-def test_while_with_param_basic_grad_two():
+def skip_while_with_param_basic_grad_two():
     class MyWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -518,7 +518,7 @@ def test_while_with_param_basic_grad_two():
     net(idx, end, x)
 
 
-def test_while_with_param_basic_grad_three():
+def skip_while_with_param_basic_grad_three():
     class MyWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -554,7 +554,7 @@ def test_while_with_param_basic_grad_three():
     net(idx, end, x)
 
 
-def test_while_if_with_param_grad():
+def skip_while_if_with_param_grad():
     class MyWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -591,7 +591,7 @@ def test_while_if_with_param_grad():
     net(idx, end, x)
 
 
-def test_while_with_param_grad_not_enter_while():
+def skip_while_with_param_grad_not_enter_while():
     class MyWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -624,7 +624,7 @@ def test_while_with_param_grad_not_enter_while():
     net(idx, end, x)
 
 
-def test_with_param_if_by_if_forward():
+def skip_with_param_if_by_if_forward():
     class MyIfByIfNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -653,7 +653,7 @@ def test_with_param_if_by_if_forward():
     net(idx, end, x)
 
 
-def test_with_param_if_by_if_grad_inputs():
+def skip_with_param_if_by_if_grad_inputs():
     class MyIfByIfNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -686,7 +686,7 @@ def test_with_param_if_by_if_grad_inputs():
     net(idx, end, x)
 
 
-def test_with_param_if_by_if_grad_parameter():
+def skip_with_param_if_by_if_grad_parameter():
     class MyIfByIfNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -720,7 +720,7 @@ def test_with_param_if_by_if_grad_parameter():
     net(idx, end, x)
 
 
-def test_with_param_if_by_if_grad_param_excute_null():
+def skip_with_param_if_by_if_grad_param_excute_null():
     class MyIfByIfNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -752,7 +752,7 @@ def test_with_param_if_by_if_grad_param_excute_null():
     net(idx, end, x)
 
 
-def test_if_by_if_return_inside_grad():
+def skip_if_by_if_return_inside_grad():
     class MyIfByIfNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -786,7 +786,7 @@ def test_if_by_if_return_inside_grad():
     net(idx, end, x)
 
 
-def test_if_by_if_forward():
+def skip_if_by_if_forward():
     class MyIfByIfNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -821,7 +821,7 @@ def test_if_by_if_forward():
     net(idx, end, x)
 
 
-def test_if_by_if_forward_control_tuple_switch():
+def skip_if_by_if_forward_control_tuple_switch():
     """tuple_get from  swtich op will generate new switch inside to eliminate tuple_get"""
     class Branch3Net(nn.Cell):
         def __init__(self):
@@ -883,7 +883,7 @@ def test_if_by_if_forward_control_tuple_switch():
 
 
 
-def test_if_by_if_forward_control_inside_net():
+def skip_if_by_if_forward_control_inside_net():
     class Branch3Net(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -943,7 +943,7 @@ def test_if_by_if_forward_control_inside_net():
 
 
 
-def test_if_by_if_forward_use_namespace():
+def skip_if_by_if_forward_use_namespace():
     class MyIfByIfNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -978,7 +978,7 @@ def test_if_by_if_forward_use_namespace():
     net(idx, end, x)
 
 
-def test_if_by_if_forward_use_global_op():
+def skip_if_by_if_forward_use_global_op():
     class MyIfByIfNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -1017,7 +1017,7 @@ def test_if_by_if_forward_use_global_op():
     net(idx, end, x)
 
 
-def test_for_with_if_by_if_forward():
+def skip_for_with_if_by_if_forward():
     class MyIfByIfNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -1044,7 +1044,7 @@ def test_for_with_if_by_if_forward():
 
 
 
-def test_for_with_if_by_if_forward_namespace():
+def skip_for_with_if_by_if_forward_namespace():
     class MyIfByIfNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -1073,7 +1073,7 @@ def test_for_with_if_by_if_forward_namespace():
 
 
 
-def test_if_by_if_forward_const_branch_inner():
+def skip_if_by_if_forward_const_branch_inner():
     class MyIfByIfNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -1114,7 +1114,7 @@ def test_if_by_if_forward_const_branch_inner():
 
 
 
-def test_if_by_if_forward_all_const_branch():
+def skip_if_by_if_forward_all_const_branch():
     class MyIfByIfNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -1156,7 +1156,7 @@ def test_if_by_if_forward_all_const_branch():
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_if_const_grad():
+def skip_if_const_grad():
     class MyNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -1191,7 +1191,7 @@ def test_if_const_grad():
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_if_by_if_const_grad():
+def skip_if_by_if_const_grad():
     class MyNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -1230,7 +1230,7 @@ def test_if_by_if_const_grad():
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_while_const_grad():
+def skip_while_const_grad():
     class MyNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -1263,7 +1263,7 @@ def test_while_const_grad():
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_if_by_while_const_grad():
+def skip_if_by_while_const_grad():
     class MyNet(nn.Cell):
         def __init__(self):
             super().__init__()

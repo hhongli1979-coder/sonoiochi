@@ -34,7 +34,7 @@ class Net(nn.Cell):
         return output
 
 
-def test_net():
+def skip_net():
     x = np.random.randn(32, 64, 112, 112).astype(np.float32)
     maxpool = Net()
     output = maxpool(Tensor(x))

@@ -44,7 +44,7 @@ class Net(nn.Cell):
         return self.simplemean(x, (-2, -1))
 
 
-def test_net():
+def skip_net():
     x = np.random.randn(32, 2048, 7, 7).astype(np.float32)
     sens = np.random.randn(32, 2048, 1, 1).astype(np.float32)
     net = Grad(Net())

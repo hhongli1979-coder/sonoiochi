@@ -32,7 +32,7 @@ class Net(nn.Cell):
         return output
 
 
-def test_net():
+def skip_net():
     x = np.random.randn(32, 64, 112, 112).astype(np.float16)
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     maxpool = Net()

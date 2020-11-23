@@ -40,7 +40,7 @@ class Net(Cell):
         return self.add(add1_res, add1_res)
 
 
-def test_basic():
+def skip_basic():
     input_x = np.random.normal(0, 1, [2, 3, 4, 3]).astype(np.float32)
     input_y = np.random.normal(0, 1, [2, 3, 4, 3]).astype(np.float32)
     sub_res = input_x - input_y
@@ -61,7 +61,7 @@ def test_basic():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_basic_gpu():
+def skip_basic_gpu():
     context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="GPU")
     test_basic()
 
@@ -70,6 +70,6 @@ def test_basic_gpu():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_basic_ascend():
+def skip_basic_ascend():
     context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="Ascend")
     test_basic()

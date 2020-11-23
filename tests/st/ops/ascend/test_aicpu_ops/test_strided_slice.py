@@ -43,7 +43,7 @@ end = (2, 2, 3)
 strides = (1, 1, 2)
 
 
-def test_net():
+def skip_net():
     net = Net(begin, end, strides)
     tinput = Tensor(input_x)
     output = net(tinput)

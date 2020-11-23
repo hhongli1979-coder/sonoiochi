@@ -30,7 +30,7 @@ class MinmumGradNet(Cell):
         return self.minimum_grad(x, y, dy)
 
 
-def test_minimum_grad():
+def skip_minimum_grad():
     np.random.seed(0)
     input_x = np.random.normal(0, 1, [2, 3]).astype(np.float32)
     input_y = np.random.normal(0, 1, [2, 3]).astype(np.float32)
@@ -46,7 +46,7 @@ def test_minimum_grad():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_basic_gpu():
+def skip_basic_gpu():
     context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="GPU")
     test_minimum_grad()
 
@@ -55,6 +55,6 @@ def test_basic_gpu():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_basic_ascend():
+def skip_basic_ascend():
     context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="Ascend")
     test_minimum_grad()

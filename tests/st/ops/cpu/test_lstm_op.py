@@ -151,7 +151,7 @@ class LstmNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_lstm():
+def skip_lstm():
     seq_len = 5
     batch_size = 2
     input_size = 3
@@ -257,7 +257,7 @@ class MultiLayerBiLstmNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_multi_layer_bilstm():
+def skip_multi_layer_bilstm():
     batch_size = 2
     input_size = 10
     hidden_size = 2
@@ -348,7 +348,7 @@ class Net(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_grad():
+def skip_grad():
     seq_len = 5
     batch_size = 2
     input_size = 3

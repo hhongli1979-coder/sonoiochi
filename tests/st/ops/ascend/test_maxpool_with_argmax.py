@@ -39,7 +39,7 @@ class Net(nn.Cell):
         return output[0]
 
 
-def test_net():
+def skip_net():
     maxpool = Net()
     output = maxpool()
     print("***********output output*********")

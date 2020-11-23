@@ -112,7 +112,7 @@ class GradWrapWithLoss(Cell):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_grad_values_and_infer_shape():
+def skip_grad_values_and_infer_shape():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
     inputs_np = np.random.rand(32, 1, 32, 32).astype(np.float32)
     sens = np.ones((inputs_np.shape[0], 10)).astype(np.float32)
@@ -131,7 +131,7 @@ def test_grad_values_and_infer_shape():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_multi_grads():
+def skip_multi_grads():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
     sparse = False
     inputs_np = np.random.rand(32, 1, 32, 32).astype(np.float32)

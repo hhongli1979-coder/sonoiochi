@@ -24,7 +24,7 @@ from gat import GAT
 context.set_context(mode=context.GRAPH_MODE)
 
 
-def test_GAT():
+def skip_GAT():
     ft_sizes = 1433
     num_class = 7
     num_nodes = 2708

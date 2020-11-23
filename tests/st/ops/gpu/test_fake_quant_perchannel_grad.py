@@ -36,7 +36,7 @@ class Net(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_fake_quant_grad1():
+def skip_fake_quant_grad1():
     # WithVarsPerChannelDim1GradientNudgedDown_ZeroMinAndMax
     dout = np.random.uniform(-1, 1, size=[4]).astype('float32')
     x = np.array([0.0, 0.0, 0.0, 0.0]).astype(np.float32)
@@ -58,7 +58,7 @@ def test_fake_quant_grad1():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_fake_quant_grad2():
+def skip_fake_quant_grad2():
     # WithVarsPerChannelDim1GradientNudgedDown_RegularRange
     dout = np.random.uniform(-1, 1, size=[4]).astype('float32')
     x = np.array([-0.1, 0.0, 63.75, 63.8]).astype(np.float32)
@@ -80,7 +80,7 @@ def test_fake_quant_grad2():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_fake_quant_grad3():
+def skip_fake_quant_grad3():
     # WithVarsPerChannelDim1GradientNudgedDown_NarrowRange
     dout = np.random.uniform(-1, 1, size=[4]).astype('float32')
     x = np.array([-0.1, 0.0, 63.5, 63.6]).astype(np.float32)
@@ -102,7 +102,7 @@ def test_fake_quant_grad3():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_fake_quant_grad4():
+def skip_fake_quant_grad4():
     # WithVarsPerChannelDim1GradientNudgedUp_RegularRange
     dout = np.random.uniform(-1, 1, size=[4]).astype('float32')
     x = np.array([-0.3, -0.25, 63.5, 63.6]).astype(np.float32)
@@ -124,7 +124,7 @@ def test_fake_quant_grad4():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_fake_quant_grad5():
+def skip_fake_quant_grad5():
     # WithVarsPerChannelDim1GradientNudgedUp_NarrowRange
     dout = np.random.uniform(-1, 1, size=[4]).astype('float32')
     x = np.array([-0.3, -0.25, 63.25, 63.3]).astype(np.float32)
@@ -146,7 +146,7 @@ def test_fake_quant_grad5():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_fake_quant_grad6():
+def skip_fake_quant_grad6():
     # WithVarsPerChannelDim2GradientNudgedDown_RegularRange
     read_dout = np.random.uniform(-1, 1, size=[3, 2]).astype('float32')
     x = np.array([-0.1, 0.0, 0.1, 0.25, 63.75, 63.8]
@@ -172,7 +172,7 @@ def test_fake_quant_grad6():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_fake_quant_grad7():
+def skip_fake_quant_grad7():
     # WithVarsPerChannelDim2GradientNudgedDown_NarrowRange
     read_dout = np.random.uniform(-1, 1, size=[3, 2]).astype('float32')
     x = np.array([-0.1, 0.0, 0.1, 0.25, 63.5, 63.6]
@@ -198,7 +198,7 @@ def test_fake_quant_grad7():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_fake_quant_grad8():
+def skip_fake_quant_grad8():
     # WithVarsPerChannelDim2GradientNudgedUp_RegularRange
     read_dout = np.random.uniform(-1, 1, size=[3, 2]).astype('float32')
     x = np.array([-0.3, -0.25, -0.2, 0.0, 63.5, 63.6]
@@ -224,7 +224,7 @@ def test_fake_quant_grad8():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_fake_quant_grad9():
+def skip_fake_quant_grad9():
     # WithVarsPerChannelDim2GradientNudgedUp_NarrowRange
     read_dout = np.random.uniform(-1, 1, size=[3, 2]).astype('float32')
     x = np.array([-0.3, -0.25, -0.2, 0.0, 63.25, 63.3]
@@ -250,7 +250,7 @@ def test_fake_quant_grad9():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_fake_quant_grad10():
+def skip_fake_quant_grad10():
     # WithVarsPerChannelDim4GradientNudgedDown_RegularRange
     read_dout = np.random.uniform(-1, 1, size=[4, 3, 2, 1]).astype('float32')
     x = np.array([-0.1, 0.0, 63.75, 63.8, -0.1, 0.0,
@@ -282,7 +282,7 @@ def test_fake_quant_grad10():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_fake_quant_grad11():
+def skip_fake_quant_grad11():
     # WithVarsPerChannelDim4GradientNudgedDown_NarrowRange
     read_dout = np.random.uniform(-1, 1, size=[4, 3, 2, 1]).astype('float32')
     x = np.array([-0.1, 0.0, 63.5, 63.6, -0.1, 0.0, 63.5, 63.6, -0.1, 0.0, 63.5, 63.6, -0.1, 0.0, 63.5,
@@ -312,7 +312,7 @@ def test_fake_quant_grad11():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_fake_quant_grad12():
+def skip_fake_quant_grad12():
     # WithVarsPerChannelDim4GradientNudgedUp_RegularRange
     read_dout = np.random.uniform(-1, 1, size=[4, 3, 2, 1]).astype('float32')
     x = np.array([-0.3, -0.25, 63.5, 63.6, -0.3, -0.25,
@@ -344,7 +344,7 @@ def test_fake_quant_grad12():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_fake_quant_grad13():
+def skip_fake_quant_grad13():
     # WithVarsPerChannelDim4GradientNudgedUp_NarrowRange
     read_dout = np.random.uniform(-1, 1, size=[4, 3, 2, 1]).astype('float32')
     x = np.array([-0.3, -0.25, 63.25, 63.3, -0.3, -0.25,

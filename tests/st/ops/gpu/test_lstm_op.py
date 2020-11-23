@@ -108,7 +108,7 @@ class LstmNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_lstm():
+def skip_lstm():
     seq_len = 5
     batch_size = 2
 
@@ -258,7 +258,7 @@ class BiLstmNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_bilstm():
+def skip_bilstm():
     seq_len = 5
     batch_size = 2
 
@@ -504,7 +504,7 @@ class MultiLayerBiLstmNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_multi_layer_bilstm():
+def skip_multi_layer_bilstm():
     seq_len = 5
     batch_size = 2
 
@@ -771,7 +771,7 @@ class Net(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_grad():
+def skip_grad():
     seq_len = 5
     batch_size = 2
 
@@ -948,7 +948,7 @@ class LstmNetWithDropout(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_lstm_dropout():
+def skip_lstm_dropout():
     seq_len = 5
     batch_size = 2
 

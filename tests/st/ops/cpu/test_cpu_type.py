@@ -24,7 +24,7 @@ class Net(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_bias_add1():
+def skip_bias_add1():
     x = np.ones([2, 2]).astype(np.float16)
     b = np.array([1, 1]).astype(np.float16)
     c = np.array([1, 1]).astype(np.float16)
@@ -60,7 +60,7 @@ class Net2(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_bias_add2():
+def skip_bias_add2():
     x = np.ones([2, 2]).astype(np.float32)
     a = np.array([1, 1]).astype(np.float32)
     b = np.array([1, 1]).astype(np.float32)
@@ -95,7 +95,7 @@ class MomentumNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_momentum():
+def skip_momentum():
     epoch = 1
     net = MomentumNet()
     learning_rate = (0.1, 0.2)

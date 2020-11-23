@@ -33,7 +33,7 @@ class Net(nn.Cell):
         return self.uniq(x)
 
 
-def test_net_fp32():
+def skip_net_fp32():
     x = Tensor(np.array([1, 2, 5, 2]), mstype.float32)
     uniq = Net()
     output = uniq(x)
@@ -47,7 +47,7 @@ def test_net_fp32():
     assert (output[1].asnumpy() == expect_idx_result).all()
 
 
-def test_net_int32():
+def skip_net_int32():
     x = Tensor(np.array([1, 2, 5, 2]), mstype.int32)
     uniq = Net()
     output = uniq(x)
@@ -61,7 +61,7 @@ def test_net_int32():
     assert (output[1].asnumpy() == expect_idx_result).all()
 
 
-def test_net_int64():
+def skip_net_int64():
     x = Tensor(np.array([1, 2, 5, 2]), mstype.int64)
     uniq = Net()
     output = uniq(x)
