@@ -15,10 +15,27 @@
 
 """bprop primitives"""
 from .. import functional as F
+from .. import operations as P
 from ..composite import multitype_ops as C
 from .grad_base import bprops
 
 # Unused parameters are placeholders.
+
+
+@bprops.register("MaximumGrad")
+def bprop_maximum_grad_grad(x, y, z, out, dout):
+    """Backpropagator for primitive `MaximumGrad`."""
+    out0, out1 = out
+    dout0, dout1 = dout
+
+    get_dtype = P.DType()
+    out0 = F.cast(out[0] > 0, get_dtype(dout0))
+    out1 = F.cast(out[1] > 0, get_dtype(dout1))
+
+    dx = dout0 * out0
+    dy = dout1 * out1
+
+    return dx, dy, F.zeros_like(z)
 
 
 @bprops.register("scalar_add")
