@@ -20,11 +20,11 @@
 namespace mindspore::dataset {
 
 Status PythonRuntimeContext::Terminate() {
-  MS_LOG(INFO) << "Terminating a PythonRuntime";
+  MS_LOG(ERROR) << "Terminating a PythonRuntime";
   if (tree_consumer_ != nullptr) {
     return TerminateImpl();
   }
-  MS_LOG(WARNING) << "TreeConsumer was not initialized";
+  MS_LOG(ERROR) << "TreeConsumer was not initialized";
   return Status::OK();
 }
 
