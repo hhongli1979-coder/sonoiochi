@@ -55,6 +55,7 @@ class GetterPass : public TreePass {
 
     Status RunOnNode(std::shared_ptr<ShuffleOp> node, bool *modified) override;
     Status RunOnNode(std::shared_ptr<RepeatOp> node, bool *modified) override;
+    Status RunOnNode(std::shared_ptr<EpochCtrlOp> node, bool *modified) override { return Status::OK(); }
     Status RunOnNode(std::shared_ptr<SkipOp> node, bool *modified) override;
     Status RunOnNode(std::shared_ptr<TakeOp> node, bool *modified) override;
     Status RunOnNode(std::shared_ptr<MapOp> node, bool *modified) override;
