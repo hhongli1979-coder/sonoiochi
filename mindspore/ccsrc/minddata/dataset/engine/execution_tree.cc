@@ -152,7 +152,7 @@ Status ExecutionTree::Launch() {
     RETURN_IF_NOT_OK(profiling_manager_->LaunchMonitor());
   }
 
-  MS_LOG(INFO) << "Printing the tree before launch tasks:\n" << ss.str();
+  MS_LOG(ERROR) << "Printing the tree before launch tasks:\n" << ss.str();
   for (auto itr = this->begin(); itr != this->end(); ++itr) {
     // An inlined operator is one that has an output connector size of 0, and it does not
     // require a thread to execute.  Instead, the work of this operator is executed inlined
@@ -250,18 +250,18 @@ Status ExecutionTree::PrepareTreePreAction() {
   // this offers a way to override the preset optimization pass with customized ones
   // this is used when certain nodes are removed for tree getters
   if (pre_pass_override_) {
-    MS_LOG(INFO) << "Default pre optimization passes is being overridden,"
+    MS_LOG(ERROR) << "Default pre optimization passes is being overridden,"
                  << " number of passes before the override:" << pre_actions.size() << ".";
     pre_actions = pre_pass_override_(std::move(pre_actions));
   }
 
-  MS_LOG(INFO) << "Running " << pre_actions.size() << " pre pass loops.";
+  MS_LOG(ERROR) << "Running " << pre_actions.size() << " pre pass loops.";
 
   // Apply pre action passes
   for (auto &pass : pre_actions) {
     RETURN_IF_NOT_OK(pass->Run(this, &modified));
   }
-  MS_LOG(INFO) << "Pre passes complete.";
+  MS_LOG(ERROR) << "Pre passes complete.";
   return Status::OK();
 }
 
@@ -272,7 +272,7 @@ Status ExecutionTree::PrepareTreePostAction() {
   bool modified = false;
   OptPass post_actions;
   // Construct pre actions
-  MS_LOG(INFO) << "Running post pass loops.";
+  MS_LOG(ERROR) << "Running post pass loops.";
 #ifndef ENABLE_ANDROID
   post_actions.push_back(std::make_unique<RepeatPass>());
 #endif
@@ -281,7 +281,7 @@ Status ExecutionTree::PrepareTreePostAction() {
   for (auto &pass : post_actions) {
     RETURN_IF_NOT_OK(pass->Run(this, &modified));
   }
-  MS_LOG(INFO) << "Post passes complete.";
+  MS_LOG(ERROR) << "Post passes complete.";
 
   return Status::OK();
 }

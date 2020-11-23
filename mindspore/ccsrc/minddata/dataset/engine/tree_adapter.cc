@@ -28,7 +28,7 @@ Status TreeAdapter::PrePass(std::shared_ptr<DatasetNode> ir) {
   // Vector of actions in validation pass
   std::vector<std::unique_ptr<NodePass>> validations;
 
-  MS_LOG(INFO) << "Running pre pass loops.";
+  MS_LOG(ERROR) << "Running pre pass loops.";
   validations.push_back(std::make_unique<InputValidationPass>());
 
   // Vector of flags for each action
@@ -53,14 +53,14 @@ Status TreeAdapter::PrePass(std::shared_ptr<DatasetNode> ir) {
     RETURN_IF_NOT_OK(actions[i]->Run(ir, &m));
     modified[i] = m;
   }
-  MS_LOG(INFO) << "Pre pass complete.";
+  MS_LOG(ERROR) << "Pre pass complete.";
   return Status::OK();
 }
 
 Status TreeAdapter::Optimize(std::shared_ptr<DatasetNode> ir) {
   // Vector of optimizations
   std::vector<std::unique_ptr<NodePass>> optimizations;
-  MS_LOG(INFO) << "Running optimization pass loops";
+  MS_LOG(ERROR) << "Running optimization pass loops";
 
   // We will gradually move TensorOpFusionPass from ExecutionTree::Optimize to here.
 
@@ -72,14 +72,14 @@ Status TreeAdapter::Optimize(std::shared_ptr<DatasetNode> ir) {
     RETURN_IF_NOT_OK(optimizations[i]->Run(ir, &m));
     modified[i] = m;
   }
-  MS_LOG(INFO) << "Optimization pass complete.";
+  MS_LOG(ERROR) << "Optimization pass complete.";
   return Status::OK();
 }
 
 Status TreeAdapter::PostPass(std::shared_ptr<DatasetNode> ir) {
   // Vector of actions in post-pass phase
   std::vector<std::unique_ptr<Pass>> actions;
-  MS_LOG(INFO) << "Running post pass loops.";
+  MS_LOG(ERROR) << "Running post pass loops.";
 
   // We will gradually move RepeatPass from ExecutionTree::PrepareTreePostAction to here.
 
@@ -90,7 +90,7 @@ Status TreeAdapter::PostPass(std::shared_ptr<DatasetNode> ir) {
     RETURN_IF_NOT_OK(actions[i]->Run(ir, &m));
     modified[i] = m;
   }
-  MS_LOG(INFO) << "Post passes complete.";
+  MS_LOG(ERROR) << "Post passes complete.";
   return Status::OK();
 }
 
@@ -183,7 +183,7 @@ Status TreeAdapter::GetNext(TensorRow *row) {
     }
     RETURN_IF_NOT_OK(tree_->root()->GetNextBuffer(&cur_db_));  // first buf can't be eof or empty buf with none flag
     if (cur_db_->eoe()) {                                      // return empty tensor if 1st buf is a ctrl buf (no rows)
-      MS_LOG(INFO) << "End of data iteration.";
+      MS_LOG(ERROR) << "End of data iteration.";
       if (isProfilingEnable) {
         tree_->SetEpochEnd();
       }
@@ -196,7 +196,7 @@ Status TreeAdapter::GetNext(TensorRow *row) {
   if (cur_db_->NumRows() == 0) {  // a new row is fetched if cur buf is empty or a ctrl buf
     RETURN_IF_NOT_OK(tree_->root()->GetNextBuffer(&cur_db_));
     if (cur_db_->eoe()) {  // return empty if this new buffer is a ctrl flag
-      MS_LOG(INFO) << "End of data iteration.";
+      MS_LOG(ERROR) << "End of data iteration.";
       if (isProfilingEnable) {
         tree_->SetEpochEnd();
       }
