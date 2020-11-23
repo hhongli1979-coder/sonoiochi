@@ -68,7 +68,7 @@ class Assign(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['ref', 'value', 'u'], outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def check_dtype(self, variable, value, u):
+    def check_dtype(self, variable, value, u=None):
         types = mstype.number_type + (mstype.bool_,)
         if variable != mstype.type_refkey:
             validator.check_tensor_dtype_valid("variable", variable, types, self.name)
@@ -131,7 +131,7 @@ class Load(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['ref', 'u'], outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def check_dtype(self, variable, u):
+    def check_dtype(self, variable, u=None):
         if variable != mstype.type_refkey:
             validator.check_tensor_type_same({"variable": variable}, mstype.number_type, self.name)
 
