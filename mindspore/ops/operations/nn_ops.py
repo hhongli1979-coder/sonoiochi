@@ -111,7 +111,7 @@ class Flatten(PrimitiveWithInfer):
         return input_x
 
 
-class Softmax(PrimitiveWithInfer):
+class Softmax(PrimitiveWithCheck):
     r"""
     Softmax operation.
 
@@ -153,14 +153,13 @@ class Softmax(PrimitiveWithInfer):
         for item in self.axis:
             validator.check_value_type("item of axis", item, [int], self.name)
 
-    def infer_shape(self, logits):
+    def check_shape(self, logits):
         validator.check_int(len(self.axis), 1, Rel.GE, "length of axis", self.name)
         rank = len(logits)
         for axis_v in self.axis:
             validator.check_int_range(axis_v, -rank, rank, Rel.INC_LEFT, "axis", self.name)
-        return logits
 
-    def infer_dtype(self, logits):
+    def check_dtype(self, logits):
         validator.check_tensor_dtype_valid("logits", logits, mstype.float_type, self.name)
         return logits
 
@@ -609,7 +608,7 @@ class HSigmoid(PrimitiveWithInfer):
         return x_dtype
 
 
-class Tanh(PrimitiveWithInfer):
+class Tanh(PrimitiveWithCheck):
     r"""
     Tanh activation function.
 
@@ -641,12 +640,8 @@ class Tanh(PrimitiveWithInfer):
     def __init__(self):
         pass
 
-    def infer_shape(self, input_x):
-        return input_x
-
-    def infer_dtype(self, input_x):
+    def check_dtype(self, input_x):
         validator.check_subclass("input_x", input_x, mstype.tensor, self.name)
-        return input_x
 
 
 class FusedBatchNorm(Primitive):
@@ -993,7 +988,7 @@ class BNTrainingUpdate(PrimitiveWithInfer):
         return (x, variance, variance, variance, variance)
 
 
-class BatchNorm(PrimitiveWithInfer):
+class BatchNorm(PrimitiveWithCheck):
     r"""
     Batch Normalization for input data and updated parameters.
 
@@ -1063,7 +1058,7 @@ class BatchNorm(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x', 'scale', 'offset', 'mean', 'variance'],
                                 outputs=['y', 'batch_mean', 'batch_variance', 'reserve_space_1', 'reserve_space_2'])
 
-    def infer_shape(self, input_x, scale, bias, mean, variance):
+    def check_shape(self, input_x, scale, bias, mean, variance):
         input_shape_norm = input_x if self.format == "NCHW" else (input_x[0], input_x[3], input_x[1], input_x[2])
         validator.check_equal_int(len(scale), 1, "scale rank", self.name)
         validator.check("scale shape", scale, "bias shape", bias, Rel.EQ, self.name)
@@ -1072,9 +1067,8 @@ class BatchNorm(PrimitiveWithInfer):
             validator.check_equal_int(len(mean), 1, "mean rank", self.name)
             validator.check("mean shape", mean, "variance shape", variance, Rel.EQ, self.name)
             validator.check("mean shape", mean, "scale shape", scale, Rel.EQ, self.name)
-        return (input_x, scale, scale, scale, scale)
 
-    def infer_dtype(self, input_x, scale, bias, mean, variance):
+    def check_dtype(self, input_x, scale, bias, mean, variance):
         validator.check_tensor_dtype_valid("input_x", input_x, [mstype.float16, mstype.float32], self.name)
         args = {"scale": scale, "bias": bias}
         validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
@@ -1085,7 +1079,6 @@ class BatchNorm(PrimitiveWithInfer):
         else:
             args_moving = {"mean": mean, "variance": variance}
             validator.check_tensors_dtypes_same_and_valid(args_moving, [mstype.float16, mstype.float32], self.name)
-        return (input_x, scale, bias, input_x, input_x)
 
 
 class Conv2D(PrimitiveWithInfer):
@@ -1817,18 +1810,20 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
         return out
 
 
-class BiasAdd(PrimitiveWithInfer):
+class BiasAdd(PrimitiveWithCheck):
     r"""
     Returns sum of input and bias tensor.
 
     Adds the 1-D bias tensor to the input tensor, and broadcasts the shape on all axis
     except for the channel axis.
 
+    Args:
+        data_format (str): The format of input and output data. It should be 'NHWC' or 'NCHW'，\
+          default is 'NCHW'.
+
     Inputs:
         - **input_x** (Tensor) - The input tensor. The shape can be 2-4 dimensions.
         - **bias** (Tensor) - The bias tensor, with shape :math:`(C)`.
-        - **data_format** (str) - The format of input and output data. It should be 'NHWC' or 'NCHW'，\
-          default is 'NCHW'.
           The shape of `bias` must be the same as `input_x` in the second dimension.
 
     Outputs:
@@ -1855,17 +1850,15 @@ class BiasAdd(PrimitiveWithInfer):
             raise ValueError("NHWC format only support in GPU target.")
         self.add_prim_attr('data_format', self.format)
 
-    def infer_shape(self, x_shape, b_shape):
+    def check_shape(self, x_shape, b_shape):
         validator.check_int(len(x_shape), 2, Rel.GE, "x rank", self.name)
         validator.check_equal_int(len(b_shape), 1, "bias rank", self.name)
         x_channel = x_shape[1] if self.format == "NCHW" else x_shape[-1]
         validator.check("b_shape[0]", b_shape[0], "x_shape[1]", x_channel, Rel.EQ, self.name)
-        return x_shape
 
-    def infer_dtype(self, x_type, b_type):
+    def check_dtype(self, x_type, b_type):
         args = {"input_x": x_type, "bias": b_type}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return x_type
 
 
 class TopK(PrimitiveWithInfer):
@@ -2713,7 +2706,7 @@ class DropoutGenMask(Primitive):
         self.add_prim_attr("_random_effect", True)
 
 
-class DropoutDoMask(PrimitiveWithInfer):
+class DropoutDoMask(PrimitiveWithCheck):
     """
     Applies dropout mask on the input tensor.
 
@@ -2753,7 +2746,7 @@ class DropoutDoMask(PrimitiveWithInfer):
     def __init__(self):
         pass
 
-    def __infer__(self, input_x, mask, keep_prob):
+    def __check__(self, input_x, mask, keep_prob):
         input_x_shape = input_x['shape']
         mask_shape = mask['shape']
         keep_prob_shape = keep_prob['shape']
@@ -2762,7 +2755,7 @@ class DropoutDoMask(PrimitiveWithInfer):
         if len(mask_shape) != 1:
             raise ValueError("DropoutDoMask mask shape should be 1-dimension.")
         size_y = mask_shape[0] * 8
-        if size_x > size_y:
+        if mask_shape[0] != -1 and size_x > size_y:
             raise ValueError(f"DropoutDoMask y mask do not math input input_x shape:"
                              "{input_x_shape}, mask shape: {mask_shape}.")
 
@@ -2777,11 +2770,6 @@ class DropoutDoMask(PrimitiveWithInfer):
             else:
                 validator.check_value_type("keep_prob", keep_prob_v, [float], self.name)
                 validator.check_float_range(keep_prob_v, 0, 1, Rel.INC_BOTH, 'keep_prob', self.name)
-
-        out = {'shape': input_x_shape,
-               'dtype': input_x['dtype'],
-               'value': None}
-        return out
 
 
 class ResizeBilinear(PrimitiveWithInfer):
@@ -3188,7 +3176,7 @@ class LSTM(PrimitiveWithInfer):
         return ld
 
 
-class SigmoidCrossEntropyWithLogits(PrimitiveWithInfer):
+class SigmoidCrossEntropyWithLogits(PrimitiveWithCheck):
     r"""
     Uses the given logits to compute sigmoid cross entropy.
 
@@ -3226,14 +3214,9 @@ class SigmoidCrossEntropyWithLogits(PrimitiveWithInfer):
         """Initialize SigmoidCrossEntropyWithLogits"""
         self.init_prim_io_names(inputs=['predict', 'target'], outputs=['loss'])
 
-    def infer_shape(self, x_shape, y_shape):
-        validator.check("x_shape", x_shape, "y_shape", y_shape, Rel.EQ, self.name)
-        return x_shape
-
-    def infer_dtype(self, x_dtype, y_dtype):
+    def check_dtype(self, x_dtype, y_dtype):
         args = {"x_dtype": x_dtype, "y_dtype": y_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return x_dtype
 
 
 class Pad(PrimitiveWithInfer):

@@ -40,7 +40,7 @@ AbstractBasePtr InferImplMinOrMaxGrad(const AnalysisEnginePtr &, const Primitive
 
 AbstractBasePtr InferImplSqrt(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const AbstractBasePtrList &args_spec_list) {
-  // Inputs: three tensors.
+  // Inputs: one tensors.
   const std::string op_name = primitive->name();
   CheckArgsSize(op_name, args_spec_list, 1);
   auto inp = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
@@ -167,5 +167,55 @@ AbstractBasePtr InferImplDivNoNan(const AnalysisEnginePtr &engine_ptr, const Pri
                                   const AbstractBasePtrList &args_spec_list) {
   return InferImplBinaryBase(engine_ptr, primitive, args_spec_list);
 }
+
+AbstractBasePtr InferImplReduce(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const AbstractBasePtrList &args_spec_list) {
+  const std::string &op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 2);
+  AbstractTensorPtr x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  ShapeVector x_shape = x->shape()->shape();
+  int rank_base = SizeToInt(x_shape.size());
+
+  ShapeVector axis_vec;
+  if (args_spec_list[1]->isa<AbstractList>()) {
+    AbstractListPtr perm = CheckArg<AbstractList>(op_name, args_spec_list, 1);
+    auto perm_data = perm->elements();
+    for (std::size_t i = 0; i < perm->size(); ++i) {
+      auto value_track = perm_data[i]->BuildValue();
+      int64_t value = GetValue<int64_t>(value_track);
+      axis_vec.emplace_back(GetPositiveAxis(value, IntToSize(rank_base + 1)));
+    }
+  } else if (args_spec_list[1]->isa<AbstractTuple>()) {
+    AbstractTuplePtr perm = CheckArg<AbstractTuple>(op_name, args_spec_list, 1);
+    auto perm_data = perm->elements();
+    for (std::size_t i = 0; i < perm->size(); ++i) {
+      auto value_track = perm_data[i]->BuildValue();
+      int64_t value = GetValue<int64_t>(value_track);
+      axis_vec.emplace_back(GetPositiveAxis(value, IntToSize(rank_base + 1)));
+    }
+  } else {
+    AbstractScalarPtr perm = CheckArg<AbstractScalar>(op_name, args_spec_list, 1);
+    int64_t value = GetValue<int64_t>(perm->BuildValue());
+    axis_vec.emplace_back(GetPositiveAxis(value, IntToSize(rank_base + 1)));
+  }
+
+  bool keep_dims = GetValue<bool>(primitive->GetAttr("keep_dims"));
+  ShapeVector out_shape;
+  for (std::size_t i = 0; i < x_shape.size(); i++) {
+    bool in_axis_vec = std::any_of(axis_vec.begin(), axis_vec.end(), [i](int64_t dim) { return dim == SizeToLong(i); });
+    if (in_axis_vec) {
+      if (keep_dims) {
+        out_shape.emplace_back(1);
+      }
+    } else {
+      out_shape.emplace_back(x_shape[i]);
+    }
+  }
+
+  AbstractBasePtr ret = x->Broaden();
+  ret->set_shape(std::make_shared<Shape>(out_shape));
+  return ret;
+}
+
 }  // namespace abstract
 }  // namespace mindspore

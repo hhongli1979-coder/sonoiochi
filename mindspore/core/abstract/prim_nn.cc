@@ -410,6 +410,7 @@ AbstractBasePtr InferImplDropoutGenMask(const AnalysisEnginePtr &, const Primiti
 
   auto x_shape_data = x_shape->elements();
   int64_t count = 1;
+  bool is_dyn_shape = false;
   for (std::size_t i = 0; i < x_shape->size(); ++i) {
     auto value_track = x_shape_data[i]->GetValueTrack();
     MS_EXCEPTION_IF_NULL(value_track);
@@ -422,12 +423,22 @@ AbstractBasePtr InferImplDropoutGenMask(const AnalysisEnginePtr &, const Primiti
     }
 
     if (e_value <= 0) {
-      MS_LOG(EXCEPTION) << "DropOutGenMask product of x_shape should be > 0";
+      if (e_value == Shape::SHP_ANY) {
+        is_dyn_shape = true;
+      } else {
+        MS_LOG(EXCEPTION) << "DropOutGenMask product of x_shape should be > 0";
+      }
     }
     if (std::numeric_limits<int64_t>::max() / count / e_value < 1) {
       MS_LOG(EXCEPTION) << "integer multiply integer overflow";
     }
     count = count * e_value;
+  }
+  if (is_dyn_shape) {
+    std::vector<int64_t> shape_y{Shape::SHP_ANY};
+    primitive->set_attr("T", kInt32);
+    return std::make_shared<AbstractTensor>(std::make_shared<AbstractScalar>(kAnyValue, kUInt8),
+                                            std::make_shared<Shape>(std::vector<int64_t>{shape_y}));
   }
 
   // convert to bytes(8 bits) mask, using round up
@@ -441,6 +452,14 @@ AbstractBasePtr InferImplDropoutGenMask(const AnalysisEnginePtr &, const Primiti
   primitive->set_attr("T", kInt32);
   return std::make_shared<AbstractTensor>(std::make_shared<AbstractScalar>(kAnyValue, kUInt8),
                                           std::make_shared<Shape>(std::vector<int64_t>{shape_y}));
+}
+
+AbstractBasePtr InferImplDropoutDoMask(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                       const AbstractBasePtrList &args_spec_list) {
+  const std::string &op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 3);
+  AbstractTensorPtr input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  return input_x->Clone()->Broaden();
 }
 
 AbstractBasePtr InferImplSparseApplyFtrl(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -470,5 +489,48 @@ AbstractBasePtr InferImplSGD(const AnalysisEnginePtr &, const PrimitivePtr &prim
   elements.push_back(args_spec_list[0]->Clone()->Broaden());
   return std::make_shared<AbstractTuple>(elements);
 }
+
+AbstractBasePtr InferImplBiasAdd(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                 const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 2);
+  auto inp = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  return inp->Clone()->Broaden();
+}
+
+AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                   const AbstractBasePtrList &args_spec_list) {
+  const std::string &op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 5);
+  auto input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  auto scale = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
+
+  AbstractBasePtr output_x = input_x->Broaden();
+  AbstractBasePtr other = scale->Broaden();
+
+  AbstractBasePtrList elements = {output_x, other, other, other, other};
+  return std::make_shared<AbstractTuple>(elements);
+}
+
+AbstractBasePtr InferImplTanh(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const AbstractBasePtrList &args_spec_list) {
+  CheckArgsSize(primitive->name(), args_spec_list, 1);
+  return args_spec_list[0]->Broaden();
+}
+
+AbstractBasePtr InferImplSoftmax(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                 const AbstractBasePtrList &args_spec_list) {
+  CheckArgsSize(primitive->name(), args_spec_list, 1);
+  return args_spec_list[0]->Broaden();
+}
+
+AbstractBasePtr InferImplSigmoidCrossEntropyWithLogits(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                       const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 2);
+  auto logits = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  return logits->Broaden();
+}
+
 }  // namespace abstract
 }  // namespace mindspore
