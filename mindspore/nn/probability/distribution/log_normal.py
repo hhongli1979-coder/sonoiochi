@@ -19,7 +19,7 @@ from mindspore.common import dtype as mstype
 import mindspore.nn.probability.bijector as msb
 import mindspore.nn.probability.distribution as msd
 from ._utils.utils import check_distribution_name
-from ._utils.custom_ops import exp_generic, expm1_generic, log_generic
+from ._utils.custom_ops import exp_generic, log_generic
 
 class LogNormal(msd.TransformedDistribution):
     """
@@ -47,7 +47,7 @@ class LogNormal(msd.TransformedDistribution):
         >>> # The following creates two independent LogNormal distributions.
         >>> n = msd.LogNormal([3.0, 3.0], [4.0, 4.0], dtype=mstype.float32)
         >>>
-        >>> # A LogNormal distribution can be initilize without arguments.
+        >>> # A LogNormal distribution can be initialized without arguments.
         >>> # In this case, `loc` and `scale` must be passed in during function calls.
         >>> n = msd.LogNormal(dtype=mstype.float32)
         >>>
@@ -122,7 +122,6 @@ class LogNormal(msd.TransformedDistribution):
         ...         ans = self.n1.sample((2,3))
         ...         ans = self.n1.sample((2,3), loc_b, scale_b)
         ...         ans = self.n2.sample((2,3), loc_a, scale_a)
-        ...
     """
 
     def __init__(self,
@@ -147,7 +146,7 @@ class LogNormal(msd.TransformedDistribution):
 
         #ops needed for the class
         self.exp = exp_generic
-        self.expm1 = expm1_generic
+        self.expm1 = P.Expm1()
         self.log = log_generic
         self.const = P.ScalarToArray()
         self.erf = P.Erf()

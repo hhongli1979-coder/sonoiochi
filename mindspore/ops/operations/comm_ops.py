@@ -25,7 +25,7 @@ from ..primitive import PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_regist
 
 class ReduceOp:
     """
-    Operation options for reduce tensors.
+    Operation options for reducing tensors.
 
     There are four kinds of operation options, "SUM", "MAX", "MIN", and "PROD".
 
@@ -33,6 +33,9 @@ class ReduceOp:
         - MAX: Take the maximum.
         - MIN: Take the minimum.
         - PROD: Take the product.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
     """
     SUM = "sum"
     MAX = "max"
@@ -66,6 +69,9 @@ class AllReduce(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape of the input, i.e., :math:`(x_1, x_2, ..., x_R)`.
         The contents depend on the specified operation.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> from mindspore.communication import init
@@ -110,7 +116,7 @@ class AllReduce(PrimitiveWithInfer):
         return x_dtype
 
 
-class Send(PrimitiveWithInfer):
+class _Send(PrimitiveWithInfer):
     """
     Send tensors from src_rank to the specified dest_rank.
 
@@ -164,7 +170,7 @@ class Send(PrimitiveWithInfer):
         return x_dtype
 
 
-class Receive(PrimitiveWithInfer):
+class _Receive(PrimitiveWithInfer):
     """
     receive tensors from src_rank.
 
@@ -199,7 +205,7 @@ class Receive(PrimitiveWithInfer):
         >>>                               group="hccl_world_group")
         >>>
         >>>     def construct(self, x):
-        >>>         out = self.depend(x, self.send(x))
+        >>>         out = self.depend(x, self.recv(x))
         >>>         return out
         >>>
         >>> input_ = Tensor(np.ones([2, 8]).astype(np.float32))
@@ -214,10 +220,10 @@ class Receive(PrimitiveWithInfer):
         self.dtype = dtype
         self.group = group
 
-    def infer_shape(self):
+    def infer_shape(self, x_shape=None):
         return self.shape
 
-    def infer_dtype(self):
+    def infer_dtype(self, x_dtype=None):
         return self.dtype
 
 
@@ -242,6 +248,9 @@ class AllGather(PrimitiveWithInfer):
     Outputs:
         Tensor. If the number of devices in the group is N,
         then the shape of output is :math:`(N, x_1, x_2, ..., x_R)`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> import mindspore.ops.operations as ops
@@ -355,6 +364,9 @@ class ReduceScatter(PrimitiveWithInfer):
     Raises:
         TypeError: If any of operation and group is not a string.
         ValueError: If the first dimension of the input cannot be divided by the rank size.
+
+    Supported Platforms:
+        ``GPU``
 
     Examples:
         >>> from mindspore import Tensor
@@ -473,6 +485,9 @@ class Broadcast(PrimitiveWithInfer):
 
     Raises:
         TypeError: If root_rank is not a integer or group is not a string.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> from mindspore import Tensor

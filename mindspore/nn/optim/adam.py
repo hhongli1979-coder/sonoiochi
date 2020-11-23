@@ -272,6 +272,9 @@ class Adam(Optimizer):
     Outputs:
         Tensor[bool], the value is True.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> net = Net()
         >>> #1) All parameters use the same learning rate and weight decay
@@ -350,8 +353,8 @@ class Adam(Optimizer):
         if not isinstance(value, str):
             raise TypeError("The value must be str type, but got value type is {}".format(type(value)))
 
-        if value not in ('CPU', 'Ascend'):
-            raise ValueError("The value must be 'CPU' or 'Ascend', but got value {}".format(value))
+        if value not in ('CPU', 'Ascend', 'GPU'):
+            raise ValueError("The value must be 'CPU', 'Ascend' or 'GPU', but got value {}".format(value))
 
         self._is_device = (value != 'CPU')
         self._target = value
@@ -406,6 +409,9 @@ class AdamWeightDecay(Optimizer):
 
     Outputs:
         tuple[bool], all elements are True.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> net = Net()
@@ -534,6 +540,9 @@ class AdamOffload(Optimizer):
 
     Outputs:
         Tensor[bool], the value is True.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = Net()

@@ -38,12 +38,13 @@ const BaseRef ConvTupleActivationFusion::DefinePattern() const {
   auto act_prim = new schema::PrimitiveT();
   act_prim->value.type = primitive_type;
   auto act_value = std::make_shared<lite::PrimitiveC>(act_prim);
-
   return VectorRef({act_value, tuple_get_item});
 }
 
 const AnfNodePtr ConvTupleActivationFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                     const EquivPtr &) const {
+  MS_ASSERT(func_graph != nullptr);
+  MS_ASSERT(node != nullptr);
   MS_LOG(DEBUG) << "conv tuple activation pass process:" << schema::EnumNamesPrimitiveType()[primitive_type];
   if (CheckIfFuncGraphIsNull(func_graph) != lite::RET_OK || CheckIfAnfNodeIsNull(node) != lite::RET_OK) {
     return nullptr;

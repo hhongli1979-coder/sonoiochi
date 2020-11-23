@@ -119,7 +119,6 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/runtime/allocator.cc
         ${LITE_DIR}/src/runtime/runtime_api.cc
         ${LITE_DIR}/src/runtime/thread_pool.c
-        ${LITE_DIR}/src/runtime/workspace_pool.cc
         ${LITE_DIR}/src/runtime/parallel_executor.cc
         ${LITE_DIR}/src/tensor.cc
         ${LITE_DIR}/src/executor.cc
@@ -307,6 +306,7 @@ if (ENABLE_CONVERTER)
             tflite_parser_mid
             caffe_parser_mid
             onnx_parser_mid
+            tf_parser_mid
             graph_pass_mid
             fusion_mid
             quantizer_mid

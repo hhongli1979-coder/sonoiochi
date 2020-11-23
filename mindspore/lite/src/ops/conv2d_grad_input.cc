@@ -140,8 +140,8 @@ int Conv2DGradInput::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
       attr->activationType = schema::ActivationType_NO_ACTIVATION;
     }
 
-    if (inputs.size() >= kAnfPopulaterThree) {
-      auto input_shape = inputs[kAnfPopulaterTwo];
+    if (inputs.size() >= kAnfPopulaterInputNumThree) {
+      auto input_shape = inputs[kAnfPopulaterInputNumTwo];
       MS_ASSERT(input_shape != nullptr);
       if (input_shape->isa<ValueNode>()) {
         auto valueNode = input_shape->cast<ValueNodePtr>();
@@ -154,9 +154,9 @@ int Conv2DGradInput::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
           const int nchw2nhwc[] = {0, 3, 1, 2};
           attr->input_shape.resize(valTuplPtr->size());
           for (size_t i = 0; i < valTuplPtr->size(); i++) {
-            auto elem = dyn_cast<Int32Imm>((*valTuplPtr)[i]);
+            auto elem = (*valTuplPtr)[i];
             MS_ASSERT(elem != nullptr);
-            attr->input_shape[nchw2nhwc[i]] = elem->value();
+            attr->input_shape[nchw2nhwc[i]] = CastToInt(elem, false).front();
           }
         }
       }
@@ -239,7 +239,7 @@ int Conv2DGradInput::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor
   MS_ASSERT(out != nullptr);
   out->set_shape(GetInputShape());
   out->set_data_type(in0->data_type());
-  out->SetFormat(in0->GetFormat());
+  out->set_format(in0->format());
 
   return RET_OK;
 }

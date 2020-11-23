@@ -35,7 +35,9 @@ struct OpenCLToFormatParameter {
 };
 
 template <typename SrcT, typename DstT>
-void Broadcast2GpuShape(const SrcT *src, DstT *dst, int src_num) {
+void Broadcast2GpuShape(DstT *dst, const SrcT *src, int src_num) {
+  MS_ASSERT(dst);
+  MS_ASSERT(src);
   auto *N = dst;
   auto *H = dst + 1;
   auto *W = dst + 2;
@@ -54,43 +56,34 @@ void Broadcast2GpuShape(const SrcT *src, DstT *dst, int src_num) {
     *H = src[1];
     *W = src[2];
     *C = src[3];
-  } else if (src_num >= 5) {
+  } else if (src_num > 4) {
     MS_LOG(ERROR) << "GPU doesn't support ndim>=" << src_num;
   }
 }
 
 template <typename SrcT, typename DstT>
-void Broadcast2GpuShape(const SrcT *src, DstT *dst, int src_num, DstT default_value) {
+void Broadcast2GpuShape(DstT *dst, const SrcT *src, int src_num, DstT default_value) {
+  MS_ASSERT(dst);
+  MS_ASSERT(src);
   for (int i = 0; i < 4; ++i) {
     dst[i] = default_value;
   }
-  Broadcast2GpuShape(src, dst, src_num);
+  Broadcast2GpuShape(dst, src, src_num);
 }
 
-struct Image2DInfo {
-  explicit Image2DInfo(const lite::Tensor *tensor) {
+struct GpuTensorInfo {
+  explicit GpuTensorInfo(const lite::Tensor *tensor) {
     if (tensor == nullptr) {
       return;
     }
-    auto shape = tensor->shape();
-    OriDim = shape.size();
-    if (OriDim == 1) {
-      N = shape[0];
-    } else if (OriDim == 2) {
-      N = shape[0];
-      C = shape[1];
-    } else if (OriDim == 3) {
-      N = shape[0];
-      W = shape[1];
-      C = shape[2];
-    } else if (OriDim == 4) {
-      N = shape[0];
-      H = shape[1];
-      W = shape[2];
-      C = shape[3];
-    } else if (OriDim >= 5) {
-      MS_LOG(ERROR) << "GPU doesn't support Tensor with ndim>=" << OriDim;
-    }
+    auto shape_ori = tensor->shape();
+    NDim = shape_ori.size();
+    cl_int4 shape;
+    Broadcast2GpuShape(shape.s, shape_ori.data(), shape_ori.size(), 1);
+    N = shape.s[0];
+    H = shape.s[1];
+    W = shape.s[2];
+    C = shape.s[3];
     Slice = UP_DIV(C, C4NUM);
 
     FLT_size = tensor->data_type() == kNumberTypeFloat16 ? sizeof(cl_half) : sizeof(cl_float);
@@ -112,19 +105,20 @@ struct Image2DInfo {
   size_t RowPitch() const {
     auto runtime_wrapper = lite::opencl::OpenCLRuntimeWrapper();
     int alignment = runtime_wrapper.GetInstance()->GetImagePitchAlignment();
+    MS_ASSERT(alignment);
     size_t row_pitch = UP_ROUND(width, alignment) * FLT4_size;
     return row_pitch;
   }
 
   int AlignAxis(int oriAxis) const {
-    if (OriDim == 0) {
+    if (NDim == 0) {
       return 0;
     }
-    int no_neg_axis = (oriAxis + OriDim) % OriDim;
+    int no_neg_axis = static_cast<int>((oriAxis + NDim) % NDim);
     if (no_neg_axis == 0) {
       return 0;
     }
-    return no_neg_axis + 4 - OriDim;
+    return static_cast<int>(no_neg_axis + 4 - NDim);
   }
 
   size_t N{1};
@@ -140,7 +134,7 @@ struct Image2DInfo {
   size_t ElementsC4Num{};
   size_t OriginSize{};
   size_t Image2DSize{};
-  size_t OriDim{};
+  size_t NDim{};
 };
 
 class OpenCLKernel : public LiteKernel {
@@ -154,31 +148,31 @@ class OpenCLKernel : public LiteKernel {
   int AlignGlobalLocal(const std::vector<size_t> &global, const std::vector<size_t> &local) {
     std::vector<size_t> internal_global_ws = global;
     for (size_t i = 0; i < local.size(); ++i) {
-      internal_global_ws[i] = UP_ROUND(global[i], local[i]);
+      internal_global_ws.at(i) = UP_ROUND(global.at(i), local.at(i));
     }
 
     MS_LOG(DEBUG) << "global size: " << global.size() << ", local size: " << local.size();
     for (size_t i = 0; i < global.size(); i++) {
-      MS_LOG(DEBUG) << "global[" << i << "] = " << global[i];
+      MS_LOG(DEBUG) << "global[" << i << "] = " << global.at(i);
     }
     for (size_t i = 0; i < local.size(); i++) {
-      MS_LOG(DEBUG) << "local[" << i << "] = " << local[i];
+      MS_LOG(DEBUG) << "local[" << i << "] = " << local.at(i);
     }
 
     if (global.size() == 1) {
-      global_range_ = cl::NDRange(internal_global_ws[0]);
+      global_range_ = cl::NDRange(internal_global_ws.at(0));
       if (!local.empty()) {
-        local_range_ = cl::NDRange(local[0]);
+        local_range_ = cl::NDRange(local.at(0));
       }
     } else if (global.size() == 2) {
-      global_range_ = cl::NDRange(internal_global_ws[0], internal_global_ws[1]);
+      global_range_ = cl::NDRange(internal_global_ws.at(0), internal_global_ws.at(1));
       if (!local.empty()) {
-        local_range_ = cl::NDRange(local[0], local[1]);
+        local_range_ = cl::NDRange(local.at(0), local.at(1));
       }
     } else if (global.size() == 3) {
-      global_range_ = cl::NDRange(internal_global_ws[0], internal_global_ws[1], internal_global_ws[2]);
+      global_range_ = cl::NDRange(internal_global_ws.at(0), internal_global_ws.at(1), internal_global_ws.at(2));
       if (!local.empty()) {
-        local_range_ = cl::NDRange(local[0], local[1], local[2]);
+        local_range_ = cl::NDRange(local.at(0), local.at(1), local.at(2));
       }
     } else {
       MS_LOG(ERROR) << "Not supported NDRange!";
@@ -202,10 +196,11 @@ class OpenCLKernel : public LiteKernel {
     return RET_ERROR;
   }
   int GetImageSize(size_t idx, std::vector<size_t> *img_size) {
+    MS_ASSERT(img_size);
     if (idx >= out_tensors_.size()) {
       return RET_ERROR;
     }
-    auto img_info = Image2DInfo(out_tensors_[idx]);
+    auto img_info = GpuTensorInfo(out_tensors_[idx]);
     size_t img_dtype = ocl_runtime_->GetFp16Enable() ? CL_HALF_FLOAT : CL_FLOAT;
     *img_size = {img_info.width, img_info.height, img_dtype};
     return RET_OK;

@@ -89,7 +89,7 @@ void GPUSession::Init(uint32_t device_id) {
   ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
 
   MS_LOG(INFO) << "Set device id " << device_id << " for gpu session.";
-  InitDevice(kGPUDevice, device_id);
+  InitExecutor(kGPUDevice, device_id);
 }
 
 void GPUSession::SelectKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const {
@@ -248,7 +248,8 @@ void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
         }
       }
       if (need_sync) {
-        if (AnfAlgo::IsParameterWeight(input_node->cast<ParameterPtr>())) {
+        if (AnfAlgo::IsParameterWeight(input_node->cast<ParameterPtr>()) ||
+            ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
           tensor->set_device_address(device_address);
         }
         MS_EXCEPTION_IF_NULL(device_address);

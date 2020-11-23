@@ -58,8 +58,8 @@ int Tile::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &input
     } else {
       attr->dims = CastToInt(prim.GetAttr("dims"), true);
     }
-    if (inputs.size() == kAnfPopulaterTwo) {
-      auto inputNode = inputs[kAnfPopulaterOne];
+    if (inputs.size() == kAnfPopulaterInputNumTwo) {
+      auto inputNode = inputs[kAnfPopulaterInputNumOne];
       MS_ASSERT(inputNode != nullptr);
       if (inputNode->isa<ValueNode>()) {
         auto valueNode = inputNode->cast<ValueNodePtr>();
@@ -70,9 +70,9 @@ int Tile::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &input
           auto valTuplPtr = dyn_cast<ValueTuple>(value);
           MS_ASSERT(valTuplPtr != nullptr);
           for (size_t i = 0; i < valTuplPtr->size(); i++) {
-            auto elem = dyn_cast<Int32Imm>((*valTuplPtr)[i]);
+            auto elem = (*valTuplPtr)[i];
             MS_ASSERT(elem != nullptr);
-            attr->multiples.emplace_back(elem->value());
+            attr->multiples.emplace_back(CastToInt(elem, false).front());
           }
         } else {
           int multiple = CastToInt(value, false).front();
@@ -133,8 +133,8 @@ int Tile::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> output
   auto output = outputs_.front();
   MS_ASSERT(output != nullptr);
   output->set_data_type(input->data_type());
-  output->SetFormat(input->GetFormat());
-  if (!GetInferFlag()) {
+  output->set_format(input->format());
+  if (!infer_flag()) {
     return RET_OK;
   }
 

@@ -48,6 +48,9 @@ class ScalarSummary(PrimitiveWithInfer):
         - **name** (str) - The name of the input variable, it must not be an empty string.
         - **value** (Tensor) - The value of scalar, and the shape of value must be [] or [1].
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> class SummaryDemo(nn.Cell):
         ...     def __init__(self,):
@@ -81,11 +84,14 @@ class ScalarSummary(PrimitiveWithInfer):
 
 class ImageSummary(PrimitiveWithInfer):
     """
-    Outputs image tensor to protocol buffer through image summary operator.
+    Outputs the image tensor to protocol buffer through image summary operator.
 
     Inputs:
         - **name** (str) - The name of the input variable, it must not be an empty string.
         - **value** (Tensor) - The value of image, the rank of tensor must be 4.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -125,6 +131,9 @@ class TensorSummary(PrimitiveWithInfer):
         - **name** (str) - The name of the input variable.
         - **value** (Tensor) - The value of tensor, and the rank of tensor must be greater than 0.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> class SummaryDemo(nn.Cell):
         ...     def __init__(self,):
@@ -158,11 +167,14 @@ class TensorSummary(PrimitiveWithInfer):
 
 class HistogramSummary(PrimitiveWithInfer):
     """
-    Outputs tensor to protocol buffer through histogram summary operator.
+    Outputs the tensor to protocol buffer through histogram summary operator.
 
     Inputs:
         - **name** (str) - The name of the input variable.
         - **value** (Tensor) - The value of tensor, and the rank of tensor must be greater than 0.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class SummaryDemo(nn.Cell):
@@ -197,7 +209,7 @@ class HistogramSummary(PrimitiveWithInfer):
 
 class InsertGradientOf(PrimitiveWithInfer):
     """
-    Attaches callback to graph node that will be invoked on the node's gradient.
+    Attaches callback to the graph node that will be invoked on the node's gradient.
 
     Args:
         f (Function): MindSpore's Function. Callback function.
@@ -207,6 +219,9 @@ class InsertGradientOf(PrimitiveWithInfer):
 
     Outputs:
         Tensor, returns `input_x` directly. `InsertGradientOf` does not affect the forward result.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> def clip_gradient(dx):
@@ -310,7 +325,7 @@ class HookBackward(PrimitiveWithInfer):
 
 class Print(PrimitiveWithInfer):
     """
-    Outputs tensor or string to stdout.
+    Outputs the tensor or string to stdout.
 
     Note:
         In pynative mode, please use python print function.
@@ -318,6 +333,9 @@ class Print(PrimitiveWithInfer):
     Inputs:
         - **input_x** (Union[Tensor, str]) - The graph node to attach to. The input supports
           multiple strings and tensors which are separated by ','.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> class PrintDemo(nn.Cell):
@@ -350,7 +368,7 @@ class Print(PrimitiveWithInfer):
 
 class Assert(PrimitiveWithInfer):
     """
-    Asserts that the given condition is true.
+    Asserts that the given condition is True.
     If input condition evaluates to false, print the list of tensor in data.
 
     Args:

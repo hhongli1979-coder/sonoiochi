@@ -60,6 +60,9 @@ class Embedding(Cell):
     Outputs:
         Tensor of shape :math:`(\text{batch_size}, \text{input_length}, \text{embedding_size})`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> net = nn.Embedding(20000, 768,  True)
         >>> input_data = Tensor(np.ones([8, 128]), mindspore.int32)
@@ -127,7 +130,7 @@ def _make_axis_range(start, end):
 
 class EmbeddingLookup(Cell):
     r"""
-    Returns a slice of input tensor based on the specified indices.
+    Returns a slice of the input tensor based on the specified indices.
 
     Note:
         When 'target' is set to 'CPU', this module will use
@@ -160,13 +163,15 @@ class EmbeddingLookup(Cell):
     Outputs:
         Tensor, the shape of tensor is :math:`(z_1, z_2, ..., z_N)`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_indices = Tensor(np.array([[1, 0], [3, 2]]), mindspore.int32)
         >>> result = nn.EmbeddingLookup(4,2)(input_indices)
         >>> print(result)
         [[[ 0.00856617  0.01039034]
           [ 0.00196276 -0.00094072]]
-
          [[ 0.01279703  0.00078912]
           [ 0.00084863 -0.00742412]]]
     """

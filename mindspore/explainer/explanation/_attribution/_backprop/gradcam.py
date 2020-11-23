@@ -13,14 +13,13 @@
 # limitations under the License.
 # ============================================================================
 
-""" GradCAM and GuidedGradCAM. """
+"""GradCAM."""
 
 from mindspore.ops import operations as op
 
 from .backprop_utils import compute_gradients
 from .intermediate_layer import IntermediateLayerAttribution
 from ...._utils import ForwardProbe, retrieve_layer, unify_inputs, unify_targets
-
 
 
 def _gradcam_aggregation(attributions):
@@ -76,10 +75,7 @@ class GradCAM(IntermediateLayerAttribution):
         >>> gradcam = GradCAM(net, layer=layer_name)
     """
 
-    def __init__(
-            self,
-            network,
-            layer=""):
+    def __init__(self, network, layer=""):
         super(GradCAM, self).__init__(network, layer)
 
         self._saliency_cell = retrieve_layer(self._backward_model, target_layer=layer)
@@ -98,7 +94,7 @@ class GradCAM(IntermediateLayerAttribution):
         """
         Hook function to deal with the backward gradient.
 
-        The arguments are set as required by Cell.register_back_hook
+        The arguments are set as required by `Cell.register_backward_hook`.
         """
         self._intermediate_grad = grad_input
 

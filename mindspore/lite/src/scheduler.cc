@@ -72,10 +72,6 @@ int Scheduler::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels) {
       return RET_ERROR;
     }
     auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
-    if (sub_graph == nullptr) {
-      MS_LOG(ERROR) << "node " << kernel->name() << " is neither a kernel or a sub_graph";
-      return RET_ERROR;
-    }
     auto ret = sub_graph->ReSize(infer_shape_interrupt);
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape is interrupted";
@@ -115,13 +111,13 @@ int Scheduler::InferShape(const lite::Model *model, std::vector<Tensor *> *tenso
       MS_LOG(ERROR) << "Op " << node->name_ << " should exist in model!";
       return RET_ERROR;
     }
-    primitive->SetInferFlag(!infer_shape_interrupt);
+    primitive->set_infer_flag(!infer_shape_interrupt);
     auto ret = primitive->InferShape(inputs, outputs);
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape shouldn't be done before runtime, name: " << node->name_
                    << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(primitive->Type()))
                    << "flag set to false.";
-      primitive->SetInferFlag(false);
+      primitive->set_infer_flag(false);
       infer_shape_interrupt = true;
     } else if (ret != RET_OK) {
       MS_LOG(ERROR) << "InferShape failed, name: " << node->name_ << ", type: "
@@ -133,7 +129,7 @@ int Scheduler::InferShape(const lite::Model *model, std::vector<Tensor *> *tenso
   return RET_OK;
 }
 
-int Scheduler::BuildKernels(const lite::Model *model, std::vector<Tensor *> *tensors,
+int Scheduler::BuildKernels(const lite::Model *model, const std::vector<Tensor *> *tensors,
                             std::vector<kernel::LiteKernel *> *kernels) {
   MS_ASSERT(model != nullptr);
   MS_ASSERT(tensors != nullptr);
@@ -171,6 +167,33 @@ int Scheduler::BuildKernels(const lite::Model *model, std::vector<Tensor *> *ten
   return RET_OK;
 }
 
+std::vector<kernel::LiteKernel *> Scheduler::FindAllSubGraphKernels(
+  kernel::LiteKernel *head_kernel, std::map<const kernel::LiteKernel *, bool> *sinked_kernel_map) {
+  MS_ASSERT(head_kernel != nullptr);
+  MS_ASSERT(sinked_kernel_map != nullptr);
+  std::vector<kernel::LiteKernel *> sub_kernels;
+  std::queue<kernel::LiteKernel *> kernel_queue;
+  kernel_queue.emplace(head_kernel);
+  auto cur_sub_graph_type = mindspore::lite::Scheduler::GetKernelSubGraphType(head_kernel);
+  while (!kernel_queue.empty()) {
+    auto cur_kernel = kernel_queue.front();
+    kernel_queue.pop();
+    (*sinked_kernel_map)[cur_kernel] = true;
+    sub_kernels.emplace_back(cur_kernel);
+    auto post_kernels = cur_kernel->out_kernels();
+    for (auto post_kernel : post_kernels) {
+      if (cur_sub_graph_type == mindspore::lite::Scheduler::GetKernelSubGraphType(post_kernel)) {
+        auto post_kernel_inputs = post_kernel->in_kernels();
+        if (std::all_of(post_kernel_inputs.begin(), post_kernel_inputs.end(),
+                        [&](kernel::LiteKernel *kernel) { return (*sinked_kernel_map)[kernel]; })) {
+          kernel_queue.emplace(post_kernel);
+        }
+      }
+    }
+  }
+  return sub_kernels;
+}
+
 int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> *kernels) {
   auto old_kernels = *kernels;
   kernels->clear();
@@ -194,27 +217,8 @@ int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> *kernels) {
       MS_LOG(ERROR) << "Not support NPU and APU now";
       return RET_NOT_SUPPORT;
     }
-
-    std::vector<kernel::LiteKernel *> sub_kernels;
-    std::queue<kernel::LiteKernel *> kernel_queue;
-    kernel_queue.emplace(head_kernel);
     auto cur_sub_graph_type = mindspore::lite::Scheduler::GetKernelSubGraphType(head_kernel);
-    while (!kernel_queue.empty()) {
-      auto cur_kernel = kernel_queue.front();
-      kernel_queue.pop();
-      is_kernel_sinked[cur_kernel] = true;
-      sub_kernels.emplace_back(cur_kernel);
-      auto post_kernels = cur_kernel->out_kernels();
-      for (auto post_kernel : post_kernels) {
-        if (cur_sub_graph_type == mindspore::lite::Scheduler::GetKernelSubGraphType(post_kernel)) {
-          auto post_kernel_inputs = post_kernel->in_kernels();
-          if (std::all_of(post_kernel_inputs.begin(), post_kernel_inputs.end(),
-                          [&](kernel::LiteKernel *kernel) { return is_kernel_sinked[kernel]; })) {
-            kernel_queue.emplace(post_kernel);
-          }
-        }
-      }
-    }
+    auto sub_kernels = FindAllSubGraphKernels(head_kernel, &is_kernel_sinked);
     auto subgraph = CreateSubGraphKernel(sub_kernels, cur_sub_graph_type);
     if (subgraph == nullptr) {
       MS_LOG(ERROR) << "Create SubGraphKernel failed";
@@ -236,21 +240,21 @@ kernel::SubGraphKernel *Scheduler::CreateSubGraphKernel(const std::vector<kernel
   std::vector<kernel::LiteKernel *> output_kernels = kernel::LiteKernelUtil::SubgraphOutputKernels(kernels);
   if (type == kernel::kGpuSubGraph) {
 #if SUPPORT_GPU
-    auto sub_kernel =
-      new kernel::SubGraphOpenCLKernel(input_tensors, output_tensors, input_kernels, output_kernels, kernels, context_);
+    auto sub_kernel = new (std::nothrow)
+      kernel::SubGraphOpenCLKernel(input_tensors, output_tensors, input_kernels, output_kernels, kernels, context_);
     return sub_kernel;
 #else
     return nullptr;
 #endif
   }
   if (type == kernel::kCpuFP16SubGraph) {
-    auto sub_kernel =
-      new kernel::CpuFp16SubGraph(input_tensors, output_tensors, input_kernels, output_kernels, kernels, context_);
+    auto sub_kernel = new (std::nothrow)
+      kernel::CpuFp16SubGraph(input_tensors, output_tensors, input_kernels, output_kernels, kernels, context_);
     return sub_kernel;
   }
   if (type == kernel::kCpuFP32SubGraph) {
-    auto sub_kernel =
-      new kernel::CpuFp32SubGraph(input_tensors, output_tensors, input_kernels, output_kernels, kernels, context_);
+    auto sub_kernel = new (std::nothrow)
+      kernel::CpuFp32SubGraph(input_tensors, output_tensors, input_kernels, output_kernels, kernels, context_);
     return sub_kernel;
   }
   return nullptr;
@@ -336,7 +340,7 @@ void Scheduler::SetKernelTensorDataType(kernel::LiteKernel *kernel) {
   }
 }
 
-kernel::SubGraphType Scheduler::GetKernelSubGraphType(kernel::LiteKernel *kernel) {
+kernel::SubGraphType Scheduler::GetKernelSubGraphType(const kernel::LiteKernel *kernel) {
   if (kernel == nullptr) {
     return kernel::kNotSubGraph;
   }

@@ -35,13 +35,7 @@ class Executor {
                   const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr);
 
  protected:
-  int CheckInputs(std::vector<Tensor *> &in_tensors);
-
-  int TransformTensorLayoutFp32(Tensor *tensor, schema::Format dst_format, Allocator *allocator = nullptr);
-
-  int TransformTensorLayoutUint8(Tensor *tensor, schema::Format dst_format, Allocator *allocator = nullptr);
-
-  int TransformTensorLayout(Tensor *tensor, schema::Format dst_format, Allocator *allocator = nullptr);
+  static int CheckInputs(std::vector<Tensor *> &in_tensors);
 };
 }  // namespace mindspore::lite
 #endif

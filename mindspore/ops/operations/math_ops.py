@@ -135,6 +135,9 @@ class TensorAdd(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> add = ops.TensorAdd()
         >>> input_x = Tensor(np.array([1,2,3]).astype(np.float32))
@@ -169,6 +172,9 @@ class AssignAdd(PrimitiveWithInfer):
         - **variable** (Parameter) - The `Parameter`.
         - **value** (Union[numbers.Number, Tensor]) - The value to be added to the `variable`.
           It must have the same shape as `variable` if it is a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -221,6 +227,9 @@ class AssignSub(PrimitiveWithInfer):
         - **variable** (Parameter) - The `Parameter`.
         - **value** (Union[numbers.Number, Tensor]) - The value to be subtracted from the `variable`.
           It must have the same shape as `variable` if it is a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -321,7 +330,7 @@ class _Reduce(PrimitiveWithInfer):
 
 class ReduceMean(_Reduce):
     """
-     Reduce a dimension of a tensor by averaging all elements in the dimension.
+     Reduces a dimension of a tensor by averaging all elements in the dimension.
 
      The dtype of the tensor to be reduced is number.
 
@@ -344,18 +353,22 @@ class ReduceMean(_Reduce):
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
         >>> op = ops.ReduceMean(keep_dims=True)
         >>> output = op(input_x, 1)
-        >>> output.shape
+        >>> result = output.shape
+        >>> print(result)
         (3, 1, 5, 6)
     """
 
 
 class ReduceSum(_Reduce):
     """
-    Reduce a dimension of a tensor by summing all elements in the dimension.
+    Reduces a dimension of a tensor by summing all elements in the dimension.
 
     The dtype of the tensor to be reduced is number.
 
@@ -378,6 +391,9 @@ class ReduceSum(_Reduce):
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
         >>> op = ops.ReduceSum(keep_dims=True)
@@ -395,7 +411,7 @@ class ReduceSum(_Reduce):
 
 class ReduceAll(_Reduce):
     """
-    Reduce a dimension of a tensor by the "logical and" of all elements in the dimension.
+    Reduces a dimension of a tensor by the "logicalAND" of all elements in the dimension.
 
     The dtype of the tensor to be reduced is bool.
 
@@ -419,6 +435,9 @@ class ReduceAll(_Reduce):
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.array([[True, False], [True, True]]))
         >>> op = ops.ReduceAll(keep_dims=True)
@@ -434,7 +453,7 @@ class ReduceAll(_Reduce):
 
 class ReduceAny(_Reduce):
     """
-    Reduce a dimension of a tensor by the "logical OR" of all elements in the dimension.
+    Reduces a dimension of a tensor by the "logical OR" of all elements in the dimension.
 
     The dtype of the tensor to be reduced is bool.
 
@@ -458,6 +477,9 @@ class ReduceAny(_Reduce):
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.array([[True, False], [True, True]]))
         >>> op = ops.ReduceAny(keep_dims=True)
@@ -473,7 +495,7 @@ class ReduceAny(_Reduce):
 
 class ReduceMax(_Reduce):
     """
-    Reduce a dimension of a tensor by the maximum value in this dimension.
+    Reduces a dimension of a tensor by the maximum value in this dimension.
 
     The dtype of the tensor to be reduced is number.
 
@@ -497,11 +519,15 @@ class ReduceMax(_Reduce):
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
         >>> op = ops.ReduceMax(keep_dims=True)
         >>> output = op(input_x, 1)
-        >>> output.shape
+        >>> result = output.shape
+        >>> print(result)
         (3, 1, 5, 6)
     """
 
@@ -517,7 +543,7 @@ class ReduceMax(_Reduce):
 
 class ReduceMin(_Reduce):
     """
-    Reduce a dimension of a tensor by the minimum value in the dimension.
+    Reduces a dimension of a tensor by the minimum value in the dimension.
 
     The dtype of the tensor to be reduced is number.
 
@@ -541,18 +567,22 @@ class ReduceMin(_Reduce):
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
         >>> op = ops.ReduceMin(keep_dims=True)
         >>> output = op(input_x, 1)
-        >>> output.shape
+        >>> result = output.shape
+        >>> print(result)
         (3, 1, 5, 6)
     """
 
 
 class ReduceProd(_Reduce):
     """
-    Reduce a dimension of a tensor by multiplying all elements in the dimension.
+    Reduces a dimension of a tensor by multiplying all elements in the dimension.
 
     The dtype of the tensor to be reduced is number.
 
@@ -576,18 +606,22 @@ class ReduceProd(_Reduce):
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
         >>> op = ops.ReduceProd(keep_dims=True)
         >>> output = op(input_x, 1)
-        >>> output.shape
+        >>> reuslt = output.shape
+        >>> print(result)
         (3, 1, 5, 6)
     """
 
 
 class CumProd(PrimitiveWithInfer):
     """
-    Compute the cumulative product of the tensor x along axis.
+    Computes the cumulative product of the tensor x along axis.
 
     Args:
         exclusive (bool): If true, perform exclusive cumulative product. Default: False.
@@ -600,6 +634,9 @@ class CumProd(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape and dtype as the `input_x`.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> a, b, c, = 1, 2, 3
@@ -661,6 +698,9 @@ class MatMul(PrimitiveWithInfer):
 
     Outputs:
         Tensor, the shape of the output tensor is :math:`(N, M)`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x1 = Tensor(np.ones(shape=[1, 3]), mindspore.float32)
@@ -741,6 +781,9 @@ class BatchMatMul(MatMul):
     Outputs:
         Tensor, the shape of the output tensor is :math:`(*B, N, M)`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.ones(shape=[2, 4, 1, 3]), mindspore.float32)
         >>> input_y = Tensor(np.ones(shape=[2, 4, 3, 4]), mindspore.float32)
@@ -800,6 +843,9 @@ class CumSum(PrimitiveWithInfer):
     Outputs:
         Tensor, the shape of the output tensor is consistent with the input tensor's.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input = Tensor(np.array([[3, 4, 6, 10],[1, 6, 7, 9],[4, 3, 8, 7],[1, 3, 7, 9]]).astype(np.float32))
         >>> cumsum = ops.CumSum()
@@ -844,6 +890,9 @@ class AddN(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape and dtype as each entry of the `input_x`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class NetAddN(nn.Cell):
@@ -928,6 +977,9 @@ class AccumulateNV2(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape and dtype as each entry of the `input_x`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> class NetAccumulateNV2(nn.Cell):
         ...     def __init__(self):
@@ -987,6 +1039,9 @@ class Neg(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape and dtype as input.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> neg = ops.Neg()
         >>> input_x = Tensor(np.array([1, 2, -1, 2, 0, -3.5]), mindspore.float32)
@@ -1031,6 +1086,9 @@ class InplaceAdd(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape and dtype as input_x.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> indices = (0, 1)
@@ -1090,6 +1148,9 @@ class InplaceSub(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape and dtype as input_x.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> indices = (0, 1)
@@ -1155,6 +1216,9 @@ class Sub(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
         >>> input_y = Tensor(np.array([4, 5, 6]), mindspore.int32)
@@ -1194,6 +1258,9 @@ class Mul(_MathBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
@@ -1235,6 +1302,9 @@ class SquaredDifference(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
         >>> input_y = Tensor(np.array([2.0, 4.0, 6.0]), mindspore.float32)
@@ -1258,6 +1328,9 @@ class Square(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape and dtype as the `input_x`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
@@ -1297,6 +1370,9 @@ class Rsqrt(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same type and shape as `input_x`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> input_tensor = Tensor([[4, 4], [9, 9]], mindspore.float32)
@@ -1338,6 +1414,9 @@ class Sqrt(PrimitiveWithCheck):
     Outputs:
         Tensor, has the same shape as the `input_x`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_x = Tensor(np.array([1.0, 4.0, 9.0]), mindspore.float32)
         >>> sqrt = ops.Sqrt()
@@ -1372,6 +1451,9 @@ class Reciprocal(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape as the `input_x`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
@@ -1427,6 +1509,9 @@ class Pow(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
         >>> input_y = 3.0
@@ -1462,6 +1547,9 @@ class Exp(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape and dtype as the `input_x`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
@@ -1502,6 +1590,9 @@ class Expm1(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape as the `input_x`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.array([0.0, 1.0, 2.0, 4.0]), mindspore.float32)
         >>> expm1 = ops.Expm1()
@@ -1539,6 +1630,9 @@ class HistogramFixedWidth(PrimitiveWithInfer):
 
     Outputs:
         Tensor, the type is int32.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> x = Tensor([-1.0, 0.0, 1.5, 2.0, 5.0, 15], mindspore.float16)
@@ -1578,6 +1672,9 @@ class Log(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape as the `input_x`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
         >>> log = ops.Log()
@@ -1616,6 +1713,9 @@ class Log1p(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape as the `input_x`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
         >>> log1p = ops.Log1p()
@@ -1647,6 +1747,9 @@ class Erf(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape and dtype as the `input_x`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.array([-1, 0, 1, 2, 3]), mindspore.float32)
         >>> erf = ops.Erf()
@@ -1677,6 +1780,9 @@ class Erfc(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape and dtype as the `input_x`.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> input_x = Tensor(np.array([-1, 0, 1, 2, 3]), mindspore.float32)
@@ -1720,6 +1826,9 @@ class Minimum(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.array([1.0, 5.0, 3.0]), mindspore.float32)
         >>> input_y = Tensor(np.array([4.0, 2.0, 6.0]), mindspore.float32)
@@ -1760,6 +1869,9 @@ class Maximum(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.array([1.0, 5.0, 3.0]), mindspore.float32)
         >>> input_y = Tensor(np.array([4.0, 2.0, 6.0]), mindspore.float32)
@@ -1781,7 +1893,7 @@ class Maximum(_MathBinaryOp):
 
 class RealDiv(_MathBinaryOp):
     """
-    Divide the first input tensor by the second input tensor in floating-point type element-wise.
+    Divides the first input tensor by the second input tensor in floating-point type element-wise.
 
     Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
@@ -1799,6 +1911,9 @@ class RealDiv(_MathBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
@@ -1841,6 +1956,9 @@ class Div(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.array([-4.0, 5.0, 6.0]), mindspore.float32)
         >>> input_y = Tensor(np.array([3.0, 2.0, 3.0]), mindspore.float32)
@@ -1861,7 +1979,7 @@ class Div(_MathBinaryOp):
 
 class DivNoNan(_MathBinaryOp):
     """
-    Computes a safe divide which returns 0 if the y is zero.
+    Computes a safe divide and returns 0 if the y is zero.
 
     Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
@@ -1879,6 +1997,9 @@ class DivNoNan(_MathBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> input_x = Tensor(np.array([-1.0, 0., 1.0, 5.0, 6.0]), mindspore.float32)
@@ -1907,7 +2028,7 @@ class DivNoNan(_MathBinaryOp):
 
 class FloorDiv(_MathBinaryOp):
     """
-    Divide the first input tensor by the second input tensor element-wise and round down to the closest integer.
+    Divides the first input tensor by the second input tensor element-wise and round down to the closest integer.
 
     Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
@@ -1926,6 +2047,9 @@ class FloorDiv(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.array([2, 4, -1]), mindspore.int32)
         >>> input_y = Tensor(np.array([3, 3, 3]), mindspore.int32)
@@ -1938,7 +2062,7 @@ class FloorDiv(_MathBinaryOp):
 
 class TruncateDiv(_MathBinaryOp):
     """
-    Divide the first input tensor by the second input tensor element-wise for integer types, negative numbers will
+    Divides the first input tensor by the second input tensor element-wise for integer types, negative numbers will
     round fractional quantities towards zero.
 
     Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
@@ -1958,6 +2082,9 @@ class TruncateDiv(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.array([2, 4, -1]), mindspore.int32)
         >>> input_y = Tensor(np.array([3, 3, 3]), mindspore.int32)
@@ -1970,7 +2097,7 @@ class TruncateDiv(_MathBinaryOp):
 
 class TruncateMod(_MathBinaryOp):
     """
-    Returns element-wise remainder of division.
+    Returns the remainder of division element-wise.
 
     Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
@@ -1988,6 +2115,9 @@ class TruncateMod(_MathBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> input_x = Tensor(np.array([2, 4, -1]), mindspore.int32)
@@ -2021,6 +2151,9 @@ class Mod(_MathBinaryOp):
     Raises:
         ValueError: When `input_x` and `input_y` are not the same dtype.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.array([-4.0, 5.0, 6.0]), mindspore.float32)
         >>> input_y = Tensor(np.array([3.0, 2.0, 3.0]), mindspore.float32)
@@ -2040,13 +2173,16 @@ class Mod(_MathBinaryOp):
 
 class Floor(PrimitiveWithInfer):
     """
-    Round a tensor down to the closest integer element-wise.
+    Rounds a tensor down to the closest integer element-wise.
 
     Inputs:
         - **input_x** (Tensor) - The input tensor. Its element data type must be float.
 
     Outputs:
         Tensor, has the same shape as `input_x`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1.1, 2.5, -1.5]), mindspore.float32)
@@ -2070,7 +2206,7 @@ class Floor(PrimitiveWithInfer):
 
 class FloorMod(_MathBinaryOp):
     """
-    Compute the remainder of division element-wise.
+    Computes the remainder of division element-wise.
 
     Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
@@ -2089,6 +2225,9 @@ class FloorMod(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.array([2, 4, -1]), mindspore.int32)
         >>> input_y = Tensor(np.array([3, 3, 3]), mindspore.int32)
@@ -2101,13 +2240,16 @@ class FloorMod(_MathBinaryOp):
 
 class Ceil(PrimitiveWithInfer):
     """
-    Round a tensor up to the closest integer element-wise.
+    Rounds a tensor up to the closest integer element-wise.
 
     Inputs:
         - **input_x** (Tensor) - The input tensor. It's element data type must be float16 or float32.
 
     Outputs:
         Tensor, has the same shape as `input_x`.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> input_x = Tensor(np.array([1.1, 2.5, -1.5]), mindspore.float32)
@@ -2131,7 +2273,7 @@ class Ceil(PrimitiveWithInfer):
 
 class Xdivy(_MathBinaryOp):
     """
-    Divide the first input tensor by the second input tensor element-wise. Returns zero when `x` is zero.
+    Divides the first input tensor by the second input tensor element-wise. Returns zero when `x` is zero.
 
     Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
@@ -2150,6 +2292,9 @@ class Xdivy(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.array([2, 4, -1]), mindspore.float32)
         >>> input_y = Tensor(np.array([2, 2, 2]), mindspore.float32)
@@ -2165,7 +2310,7 @@ class Xdivy(_MathBinaryOp):
 
 class Xlogy(_MathBinaryOp):
     """
-    Computes first input tensor multiplied by the logarithm of second input tensor element-wise.
+    Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
     Returns zero when `x` is zero.
 
     Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
@@ -2186,6 +2331,9 @@ class Xlogy(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.array([-5, 0, 4]), mindspore.float32)
         >>> input_y = Tensor(np.array([2, 2, 2]), mindspore.float32)
@@ -2201,13 +2349,16 @@ class Xlogy(_MathBinaryOp):
 
 class Acosh(PrimitiveWithInfer):
     """
-    Compute inverse hyperbolic cosine of the input element-wise.
+    Computes inverse hyperbolic cosine of the input element-wise.
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
         Tensor, has the same shape as `input_x`.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> acosh = ops.Acosh()
@@ -2237,6 +2388,9 @@ class Cosh(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape as `input_x`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> cosh = ops.Cosh()
         >>> input_x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
@@ -2259,13 +2413,16 @@ class Cosh(PrimitiveWithInfer):
 
 class Asinh(PrimitiveWithInfer):
     """
-    Compute inverse hyperbolic sine of the input element-wise.
+    Computes inverse hyperbolic sine of the input element-wise.
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
         Tensor, has the same shape as `input_x`.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> asinh = ops.Asinh()
@@ -2289,13 +2446,16 @@ class Asinh(PrimitiveWithInfer):
 
 class Sinh(PrimitiveWithInfer):
     """
-    Computes hyperbolic sine of input element-wise.
+    Computes hyperbolic sine of the input element-wise.
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
         Tensor, has the same shape as `input_x`.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> sinh = ops.Sinh()
@@ -2350,6 +2510,9 @@ class Equal(_LogicBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> equal = ops.Equal()
@@ -2379,7 +2542,7 @@ class Equal(_LogicBinaryOp):
 
 class ApproximateEqual(_LogicBinaryOp):
     """
-    Returns true if abs(x1-x2) is smaller than tolerance element-wise, otherwise false.
+    Returns True if abs(x1-x2) is smaller than tolerance element-wise, otherwise False.
 
     Inputs of `x1` and `x2` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
@@ -2395,6 +2558,9 @@ class ApproximateEqual(_LogicBinaryOp):
 
     Outputs:
         Tensor, the shape is the same as the shape of 'x1', and the data type is bool.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> x1 = Tensor(np.array([1, 2, 3]), mindspore.float32)
@@ -2433,6 +2599,9 @@ class EqualCount(PrimitiveWithInfer):
 
     Outputs:
         Tensor, with the type same as input tensor and size as (1,).
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
@@ -2477,6 +2646,9 @@ class NotEqual(_LogicBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> not_equal = ops.NotEqual()
@@ -2516,6 +2688,9 @@ class Greater(_LogicBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
         >>> input_y = Tensor(np.array([1, 1, 4]), mindspore.int32)
@@ -2553,6 +2728,9 @@ class GreaterEqual(_LogicBinaryOp):
 
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
@@ -2592,6 +2770,9 @@ class Less(_LogicBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
         >>> input_y = Tensor(np.array([1, 1, 4]), mindspore.int32)
@@ -2630,6 +2811,9 @@ class LessEqual(_LogicBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
         >>> input_y = Tensor(np.array([1, 1, 4]), mindspore.int32)
@@ -2657,6 +2841,9 @@ class LogicalNot(PrimitiveWithInfer):
 
     Outputs:
         Tensor, the shape is the same as the `input_x`, and the dtype is bool.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([True, False, True]), mindspore.bool_)
@@ -2698,6 +2885,9 @@ class LogicalAnd(_LogicBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting, and the data type is bool.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.array([True, False, True]), mindspore.bool_)
         >>> input_y = Tensor(np.array([True, True, False]), mindspore.bool_)
@@ -2730,6 +2920,9 @@ class LogicalOr(_LogicBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.array([True, False, True]), mindspore.bool_)
         >>> input_y = Tensor(np.array([True, True, False]), mindspore.bool_)
@@ -2745,13 +2938,16 @@ class LogicalOr(_LogicBinaryOp):
 
 class IsNan(PrimitiveWithInfer):
     """
-    Judge which elements are nan for each position.
+    Determines which elements are NaN for each position.
 
     Inputs:
         - **input_x** (Tensor) - The input tensor.
 
     Outputs:
         Tensor, has the same shape of input, and the dtype is bool.
+
+    Supported Platforms:
+        ``GPU``
 
     Examples:
         >>> is_nan = ops.IsNan()
@@ -2773,13 +2969,16 @@ class IsNan(PrimitiveWithInfer):
 
 class IsInf(PrimitiveWithInfer):
     """
-    Judging which elements are inf or -inf for each position
+    Determines which elements are inf or -inf for each position
 
     Inputs:
         - **input_x** (Tensor) - The input tensor.
 
     Outputs:
         Tensor, has the same shape of input, and the dtype is bool.
+
+    Supported Platforms:
+        ``GPU``
 
     Examples:
         >>> is_inf = ops.IsInf()
@@ -2801,13 +3000,16 @@ class IsInf(PrimitiveWithInfer):
 
 class IsFinite(PrimitiveWithInfer):
     """
-    Judge which elements are finite for each position.
+    Deternubes which elements are finite for each position.
 
     Inputs:
         - **input_x** (Tensor) - The input tensor.
 
     Outputs:
         Tensor, has the same shape of input, and the dtype is bool.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> is_finite = ops.IsFinite()
@@ -2832,7 +3034,7 @@ class IsFinite(PrimitiveWithInfer):
 
 class FloatStatus(PrimitiveWithInfer):
     """
-    Determine if the elements contain Not a Number(NaN), infinite or negative infinite. 0 for normal, 1 for overflow.
+    Determines if the elements contain Not a Number(NaN), infinite or negative infinite. 0 for normal, 1 for overflow.
 
     Inputs:
         - **input_x** (Tensor) - The input tensor. The data type must be float16 or float32.
@@ -2840,6 +3042,9 @@ class FloatStatus(PrimitiveWithInfer):
     Outputs:
         Tensor, has the shape of `(1,)`, and has the same dtype of input `mindspore.dtype.float32` or
         `mindspore.dtype.float16`.
+
+    Supported Platforms:
+        ``GPU``
 
     Examples:
         >>> float_status = ops.FloatStatus()
@@ -2874,6 +3079,9 @@ class NPUAllocFloatStatus(PrimitiveWithInfer):
     Outputs:
         Tensor, has the shape of `(8,)`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> alloc_status = ops.NPUAllocFloatStatus()
         >>> output = alloc_status()
@@ -2895,7 +3103,7 @@ class NPUAllocFloatStatus(PrimitiveWithInfer):
 
 class NPUGetFloatStatus(PrimitiveWithInfer):
     """
-    Updates the flag which is the output tensor of `NPUAllocFloatStatus` with latest overflow status.
+    Updates the flag which is the output tensor of `NPUAllocFloatStatus` with the latest overflow status.
 
     The flag is a tensor whose shape is `(8,)` and data type is `mindspore.dtype.float32`.
     If the sum of the flag equals to 0, there is no overflow happened. If the sum of the flag is bigger than 0, there
@@ -2907,6 +3115,9 @@ class NPUGetFloatStatus(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape as `input_x`. All the elements in the tensor will be zero.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> alloc_status = ops.NPUAllocFloatStatus()
@@ -2935,7 +3146,7 @@ class NPUGetFloatStatus(PrimitiveWithInfer):
 
 class NPUClearFloatStatus(PrimitiveWithInfer):
     """
-    Clear the flag which stores the overflow status.
+    Clears the flag which stores the overflow status.
 
     Note:
         The flag is in the register on the `Ascend` device. It will be reset and can not be reused again after the
@@ -2949,6 +3160,9 @@ class NPUClearFloatStatus(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape as `input_x`. All the elements in the tensor will be zero.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> alloc_status = ops.NPUAllocFloatStatus()
@@ -2987,6 +3201,9 @@ class Cos(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape as `input_x`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> cos = ops.Cos()
         >>> input_x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
@@ -3009,13 +3226,16 @@ class Cos(PrimitiveWithInfer):
 
 class ACos(PrimitiveWithInfer):
     """
-    Computes arccosine of input element-wise.
+    Computes arccosine of input tensors element-wise.
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
         Tensor, has the same shape as `input_x`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> acos = ops.ACos()
@@ -3037,13 +3257,16 @@ class ACos(PrimitiveWithInfer):
 
 class Sin(PrimitiveWithInfer):
     """
-    Computes sine of input element-wise.
+    Computes sine of the input element-wise.
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
         Tensor, has the same shape as `input_x`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> sin = ops.Sin()
@@ -3067,13 +3290,16 @@ class Sin(PrimitiveWithInfer):
 
 class Asin(PrimitiveWithInfer):
     """
-    Computes arcsine of input element-wise.
+    Computes arcsine of input tensors element-wise.
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
         Tensor, has the same shape as `input_x`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> asin = ops.Asin()
@@ -3097,7 +3323,7 @@ class Asin(PrimitiveWithInfer):
 
 class NMSWithMask(PrimitiveWithInfer):
     """
-    Select some bounding boxes in descending order of score.
+    Selects some bounding boxes in descending order of score.
 
     Args:
         iou_threshold (float): Specifies the threshold of overlap boxes with respect to
@@ -3124,6 +3350,9 @@ class NMSWithMask(PrimitiveWithInfer):
           valid input bounding boxes.
         - **selected_mask** (Tensor) - The shape of tensor is :math:`(N,)`. A mask list of
           valid output bounding boxes.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> bbox = np.random.rand(128, 5)
@@ -3164,6 +3393,9 @@ class Abs(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape as the `input_x`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_x = Tensor(np.array([-1.0, 1.0, 0.0]), mindspore.float32)
         >>> abs = ops.Abs()
@@ -3194,7 +3426,7 @@ class Abs(PrimitiveWithInfer):
 
 class Sign(PrimitiveWithInfer):
     r"""
-    Perform :math:`sign` on tensor element-wise.
+    Performs sign on the tensor element-wise.
 
     Note:
         .. math::
@@ -3207,6 +3439,9 @@ class Sign(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape and type as the `input_x`.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
          >>> input_x = Tensor(np.array([[2.0, 0.0, -1.0]]), mindspore.float32)
@@ -3237,6 +3472,9 @@ class Round(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape and type as the `input_x`.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
          >>> input_x = Tensor(np.array([0.8, 1.5, 2.3, 2.5, -4.5]), mindspore.float32)
@@ -3270,6 +3508,9 @@ class Tan(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape as `input_x`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> tan = ops.Tan()
         >>> input_x = Tensor(np.array([-1.0, 0.0, 1.0]), mindspore.float32)
@@ -3299,6 +3540,9 @@ class Atan(PrimitiveWithInfer):
 
     Outputs:
         A Tensor, has the same type as the input.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> input_x = Tensor(np.array([1.047, 0.785]), mindspore.float32)
@@ -3331,6 +3575,9 @@ class Atanh(PrimitiveWithInfer):
 
     Outputs:
         A Tensor, has the same type as the input.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> input_x = Tensor(np.array([1.047, 0.785]), mindspore.float32)
@@ -3371,6 +3618,9 @@ class Atan2(_MathBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,and the data type is same as `input_x`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.array([0, 1]), mindspore.float32)
         >>> input_y = Tensor(np.array([1, 1]), mindspore.float32)
@@ -3383,7 +3633,7 @@ class Atan2(_MathBinaryOp):
 
 class SquareSumAll(PrimitiveWithInfer):
     """
-    Returns square sum all of a tensor element-wise
+    Returns the square sum of a tensor element-wise
 
     Inputs:
         - **input_x1** (Tensor) - The input tensor. The data type must be float16 or float32.
@@ -3395,6 +3645,9 @@ class SquareSumAll(PrimitiveWithInfer):
     Outputs:
         - **output_y1** (Tensor) - The same type as the `input_x1`.
         - **output_y2** (Tensor) - The same type as the `input_x1`.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> input_x1 = Tensor(np.array([0, 0, 2, 0]), mindspore.float32)
@@ -3438,6 +3691,9 @@ class BitwiseAnd(_BitwiseBinaryOp):
     Outputs:
         Tensor, has the same type as the `input_x1`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x1 = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
         >>> input_x2 = Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mindspore.int16)
@@ -3464,6 +3720,9 @@ class BitwiseOr(_BitwiseBinaryOp):
 
     Outputs:
         Tensor, has the same type as the `input_x1`.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> input_x1 = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
@@ -3492,6 +3751,9 @@ class BitwiseXor(_BitwiseBinaryOp):
     Outputs:
         Tensor, has the same type as the `input_x1`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x1 = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
         >>> input_x2 = Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mindspore.int16)
@@ -3512,6 +3774,9 @@ class BesselI0e(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape as `input_x`.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> bessel_i0e = ops.BesselI0e()
@@ -3544,6 +3809,9 @@ class BesselI1e(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape as `input_x`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> bessel_i1e = ops.BesselI1e()
         >>> input_x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
@@ -3574,6 +3842,9 @@ class Inv(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape and data type as `input_x`.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> inv = ops.Inv()
@@ -3606,6 +3877,9 @@ class Invert(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape as `input_x`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> invert = ops.Invert()
         >>> input_x = Tensor(np.array([25, 4, 13, 9]), mindspore.int16)
@@ -3628,13 +3902,16 @@ class Invert(PrimitiveWithInfer):
 
 class Eps(PrimitiveWithInfer):
     """
-    Creates a tensor filled with `input_x` dtype minimum val.
+    Creates a tensor filled with `input_x` dtype minimum value.
 
     Inputs:
         - **input_x** (Tensor) - Input tensor. The data type must be float16 or float32.
 
     Outputs:
         Tensor, has the same type and shape as `input_x`, but filled with `input_x` dtype minimum val.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> input_x = Tensor([4, 1, 2, 3], mindspore.float32)

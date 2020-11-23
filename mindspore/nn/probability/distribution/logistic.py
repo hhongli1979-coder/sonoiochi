@@ -20,7 +20,7 @@ from mindspore._checkparam import Validator
 from mindspore.common import dtype as mstype
 from .distribution import Distribution
 from ._utils.utils import check_greater_zero
-from ._utils.custom_ops import exp_generic, expm1_generic, log_generic, log1p_generic
+from ._utils.custom_ops import exp_generic, log_generic
 
 
 class Logistic(Distribution):
@@ -47,7 +47,7 @@ class Logistic(Distribution):
         >>> # The following creates two independent Logistic distributions.
         >>> n = msd.Logistic([3.0, 3.0], [4.0, 4.0], dtype=mstype.float32)
         >>>
-        >>> # A Logistic distribution can be initilize without arguments.
+        >>> # A Logistic distribution can be initialized without arguments.
         >>> # In this case, `loc` and `scale` must be passed in through arguments.
         >>> n = msd.Logistic(dtype=mstype.float32)
         >>>
@@ -97,7 +97,6 @@ class Logistic(Distribution):
         ...         ans = self.l1.sample((2,3))
         ...         ans = self.l1.sample((2,3), loc_b, scale_b)
         ...         ans = self.l2.sample((2,3), loc_a, scale_a)
-        ...
     """
 
     def __init__(self,
@@ -125,11 +124,11 @@ class Logistic(Distribution):
         self.const = P.ScalarToArray()
         self.dtypeop = P.DType()
         self.exp = exp_generic
-        self.expm1 = expm1_generic
+        self.expm1 = P.Expm1()
         self.fill = P.Fill()
         self.less = P.Less()
         self.log = log_generic
-        self.log1p = log1p_generic
+        self.log1p = P.Log1p()
         self.logicalor = P.LogicalOr()
         self.erf = P.Erf()
         self.greater = P.Greater()

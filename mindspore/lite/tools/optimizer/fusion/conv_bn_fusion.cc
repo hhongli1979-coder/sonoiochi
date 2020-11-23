@@ -57,6 +57,11 @@ void CalTransale(const AnfNodePtr &bn_scale_node, const AnfNodePtr &bn_var_node,
   for (int32_t i = 0; i < kernel_num; i++) {
     float tmp = trans_scale[i] + eps;
     tmp = pow(tmp, POW_NUM);
+    if (tmp <= 0.0f) {
+      MS_LOG(ERROR) << "divisor cannot be 0";
+      lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_ERROR);
+      return;
+    }
     trans_scale[i] = 1 / tmp;
   }
   if (bn_scale_node != nullptr) {
@@ -111,6 +116,8 @@ const BaseRef ConvBatchNormFusion::DefinePattern() const {
 const void ConvBatchNormFusion::InitTransParam(const CNodePtr &bn_node, int kernel_num, float *trans_scale,
                                                float *trans_bias) const {
   MS_ASSERT(bn_node != nullptr);
+  MS_ASSERT(trans_bias != nullptr);
+  MS_ASSERT(trans_scale != nullptr);
   AnfNodePtr bn_mean_node = nullptr;
   AnfNodePtr bn_variance_node = nullptr;
   AnfNodePtr bn_scale_node = nullptr;

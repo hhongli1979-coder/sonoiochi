@@ -35,7 +35,7 @@ class KernelRegistry {
   virtual ~KernelRegistry();
 
   static KernelRegistry *GetInstance();
-  int Init();
+  static int Init();
   virtual kernel::KernelCreator GetCreator(const kernel::KernelKey &desc);
   const kernel::KernelCreator *GetCreatorArrays();
   int GetCreatorFuncIndex(kernel::KernelKey desc);
@@ -50,8 +50,7 @@ class KernelRegistry {
   static const int data_type_length_{kNumberTypeEnd - kNumberTypeBegin + 1};
   static const int op_type_length_{PrimitiveType_MAX - PrimitiveType_MIN + 1};
   static const int array_size_{device_type_length_ * data_type_length_ * op_type_length_};
-  kernel::KernelCreator creator_arrays_[array_size_] = {0};
-  std::vector<OpParameter *> op_parameters_;
+  kernel::KernelCreator creator_arrays_[array_size_] = {nullptr};
 };
 
 class KernelRegistrar {
