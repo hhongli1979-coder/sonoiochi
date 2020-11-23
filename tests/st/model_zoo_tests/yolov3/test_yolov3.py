@@ -156,8 +156,8 @@ def test_yolov3():
         epoch_mseconds0 = np.array(time_monitor_callback.epoch_mseconds_list)[2]
         epoch_mseconds1 = np.array(time_monitor_callback.epoch_mseconds_list)[3]
         epoch_mseconds2 = np.array(time_monitor_callback.epoch_mseconds_list)[4]
-        expect_epoch_mseconds = 2000
-        print("epoch mseconds: {}, {}, {}".format(epoch_mseconds0, epoch_mseconds1, epoch_mseconds2))
+        expect_epoch_mseconds = 1250
+        print("epoch mseconds: {}".format(epoch_mseconds0))
         assert epoch_mseconds0 <= expect_epoch_mseconds or \
                epoch_mseconds1 <= expect_epoch_mseconds or \
                epoch_mseconds2 <= expect_epoch_mseconds
@@ -165,7 +165,7 @@ def test_yolov3():
         per_step_mseconds0 = np.array(time_monitor_callback.per_step_mseconds_list)[2]
         per_step_mseconds1 = np.array(time_monitor_callback.per_step_mseconds_list)[3]
         per_step_mseconds2 = np.array(time_monitor_callback.per_step_mseconds_list)[4]
-        expect_per_step_mseconds = 250
+        expect_per_step_mseconds = 130
         print("per step mseconds: {}".format(per_step_mseconds0))
         assert per_step_mseconds0 <= expect_per_step_mseconds or \
                per_step_mseconds1 <= expect_per_step_mseconds or \
