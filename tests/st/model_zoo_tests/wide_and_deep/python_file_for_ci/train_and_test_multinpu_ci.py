@@ -68,9 +68,9 @@ class ModelBuilder():
         return get_WideDeep_net(config)
 
 
-def test_train_eval():
+def skip_train_eval():
     """
-    test_train_eval
+    skip_train_eval
     """
     config = WideDeepConfig()
     data_path = config.data_path
@@ -103,4 +103,4 @@ def test_train_eval():
 
 
 if __name__ == "__main__":
-    test_train_eval()
+    skip_train_eval()

@@ -74,7 +74,7 @@ def CalFusedAdam(beta1, beta2, one_sub_beta_1, one_sub_beta_2, gradient, eps, we
     return param_expect, m_expect, v_expect
 
 
-def test_adam():
+def skip_adam():
     np.random.seed(0)
     beta1 = np.array([0.9]).astype(np.float32)
     beta2 = np.array([0.999]).astype(np.float32)
@@ -100,7 +100,7 @@ def test_adam():
     assert np.allclose(opt.v.data.asnumpy(), v_expect, rtol=1.e-4, atol=1.e-8, equal_nan=True)
 
 
-def test_adam_weight_decay():
+def skip_adam_weight_decay():
     np.random.seed(0)
     beta1 = np.array([0.9]).astype(np.float32)
     beta2 = np.array([0.999]).astype(np.float32)
@@ -130,32 +130,32 @@ def test_adam_weight_decay():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_adam_gpu():
+def skip_adam_gpu():
     context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="GPU")
-    test_adam()
+    skip_adam()
 
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_adam_ascend():
+def skip_adam_ascend():
     context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="Ascend")
-    test_adam()
+    skip_adam()
 
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_adam_weight_decay_gpu():
+def skip_adam_weight_decay_gpu():
     context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="GPU")
-    test_adam_weight_decay()
+    skip_adam_weight_decay()
 
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_adam_weight_decay_ascend():
+def skip_adam_weight_decay_ascend():
     context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="Ascend")
-    test_adam_weight_decay()
+    skip_adam_weight_decay()

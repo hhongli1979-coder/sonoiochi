@@ -172,7 +172,7 @@ def train_process(q, device_id, epoch_size, num_classes, device_num, batch_size,
     q.put(loss_cb.get_loss())
 
 
-def test_resnet_cifar_8p():
+def skip_resnet_cifar_8p():
     q = Queue()
     device_num = 8
     epoch_size = 1

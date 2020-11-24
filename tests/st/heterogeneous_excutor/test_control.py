@@ -54,7 +54,7 @@ class Net2(nn.Cell):
         return c, e
 
 
-def test_net():
+def skip_net():
     x = np.random.randn(2, 3, 3, 4).astype(np.float32)
     y = np.random.randn(2, 3, 3, 4).astype(np.float32)
     net1 = Net1()
@@ -68,4 +68,4 @@ def test_net():
 
 
 if __name__ == "__main__":
-    test_net()
+    skip_net()

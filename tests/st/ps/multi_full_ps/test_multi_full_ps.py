@@ -26,7 +26,7 @@ from mindspore.communication.management import init, get_group_size
 from mindspore.parallel._ps_context import _is_role_pserver
 # from resnet import resnet50
 
-parser = argparse.ArgumentParser(description="test_ps_lenet")
+parser = argparse.ArgumentParser(description="skip_ps_lenet")
 parser.add_argument("--device_target", type=str, default="Ascend")
 args, _ = parser.parse_known_args()
 device_target = args.device_target

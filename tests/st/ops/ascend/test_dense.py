@@ -44,7 +44,7 @@ class MultiLayerDense(nn.Cell):
         return x
 
 
-def test_net():
+def skip_net():
     x = np.random.randn(32, 2048).astype(np.float32)
     net = Net()
     output = net(Tensor(x))
@@ -52,7 +52,7 @@ def test_net():
     print(output.asnumpy())
 
 
-def test_net_ND():
+def skip_net_ND():
     x = np.random.randn(2, 332, 2048).astype(np.float32)
     net = Net()
     output = net(Tensor(x))
@@ -60,7 +60,7 @@ def test_net_ND():
     print(output.asnumpy())
 
 
-def test_net_multilayer():
+def skip_net_multilayer():
     x = np.random.randn(16, 32, 256).astype(np.float32)
     net = MultiLayerDense()
     output = net(Tensor(x))

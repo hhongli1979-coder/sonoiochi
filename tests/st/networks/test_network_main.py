@@ -16,7 +16,7 @@
 Function:
     test network
 Usage:
-    python test_network_main.py --net lenet --target Ascend
+    python skip_network_main.py --net lenet --target Ascend
 """
 import argparse
 
@@ -48,21 +48,21 @@ def train(net, data, label):
     assert res
 
 
-def test_resnet50():
+def skip_resnet50():
     data = Tensor(np.ones([32, 3, 224, 224]).astype(np.float32) * 0.01)
     label = Tensor(np.ones([32]).astype(np.int32))
     net = resnet50(32, 10)
     train(net, data, label)
 
 
-def test_lenet():
+def skip_lenet():
     data = Tensor(np.ones([32, 1, 32, 32]).astype(np.float32) * 0.01)
     label = Tensor(np.ones([32]).astype(np.int32))
     net = LeNet()
     train(net, data, label)
 
 
-def test_alexnet():
+def skip_alexnet():
     data = Tensor(np.ones([32, 3, 227, 227]).astype(np.float32) * 0.01)
     label = Tensor(np.ones([32]).astype(np.int32))
     net = AlexNet()
@@ -76,10 +76,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     context.set_context(device_target=args.device)
     if args.net == 'resnet50':
-        test_resnet50()
+        skip_resnet50()
     elif args.net == 'lenet':
-        test_lenet()
+        skip_lenet()
     elif args.net == 'alexnet':
-        test_alexnet()
+        skip_alexnet()
     else:
         print("Please add net name like --net lenet")

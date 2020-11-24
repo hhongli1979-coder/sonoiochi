@@ -58,7 +58,7 @@ class Net(nn.Cell):
         return self.conv(x, self.w)
 
 
-def test_net():
+def skip_net():
     x = np.ones([32, 2048, 7, 7]).astype(np.float32)
     sens = np.ones([32, 512, 7, 7]).astype(np.float32)
     net = Grad(Net())

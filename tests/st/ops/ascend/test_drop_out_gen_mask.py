@@ -38,7 +38,7 @@ x = np.ones([2, 4, 2, 2]).astype(np.int32)
 y = np.array([1.0]).astype(np.float32)
 
 
-def test_net():
+def skip_net():
     mask = Net()
     tx, ty = Tensor(x), Tensor(y)
     output = mask(tx, ty)

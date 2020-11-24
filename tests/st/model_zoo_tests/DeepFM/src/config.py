@@ -23,7 +23,7 @@ class DataConfig:
     """
     data_vocab_size = 184965
     train_num_of_parts = 21
-    test_num_of_parts = 3
+    skip_num_of_parts = 3
     batch_size = 16000
     data_field_size = 39
     # dataset format, 1: mindrecord, 2: tfrecord, 3: h5

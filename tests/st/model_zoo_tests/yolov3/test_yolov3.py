@@ -88,7 +88,7 @@ DATA_DIR = "/home/workspace/mindspore_dataset/coco/coco2017/mindrecord_train/yol
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
-def test_yolov3():
+def skip_yolov3():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     rank = 0
     device_num = 1

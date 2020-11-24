@@ -136,14 +136,14 @@ if __name__ == "__main__":
     train_bnn_network.set_train()
 
     train_set = create_dataset('/home/workspace/mindspore_dataset/mnist_data/train', 64, 1)
-    test_set = create_dataset('/home/workspace/mindspore_dataset/mnist_data/test', 64, 1)
+    skip_set = create_dataset('/home/workspace/mindspore_dataset/mnist_data/test', 64, 1)
 
     epoch = 500
 
     for i in range(epoch):
         train_loss, train_acc = train_model(train_bnn_network, network, train_set)
 
-        valid_acc = validate_model(network, test_set)
+        valid_acc = validate_model(network, skip_set)
 
         print('Epoch: {} \tTraining Loss: {:.4f} \tTraining Accuracy: {:.4f} \tvalidation Accuracy: {:.4f}'.format(
             i, train_loss, train_acc, valid_acc))

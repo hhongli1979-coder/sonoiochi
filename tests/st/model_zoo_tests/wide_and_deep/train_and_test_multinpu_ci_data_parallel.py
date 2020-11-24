@@ -65,9 +65,9 @@ class ModelBuilder():
         return get_WideDeep_net(config)
 
 
-def test_train_eval():
+def skip_train_eval():
     """
-    test_train_eval
+    skip_train_eval
     """
     np.random.seed(1000)
     config = WideDeepConfig()
@@ -109,4 +109,4 @@ def test_train_eval():
 
 
 if __name__ == "__main__":
-    test_train_eval()
+    skip_train_eval()

@@ -63,7 +63,7 @@ dataset_path = "/home/workspace/mindspore_dataset/cifar-10-batches-bin/"
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_resnet50_quant():
+def skip_resnet50_quant():
     set_seed(1)
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     config = config_quant
@@ -128,4 +128,4 @@ def test_resnet50_quant():
 
 
 if __name__ == '__main__':
-    test_resnet50_quant()
+    skip_resnet50_quant()

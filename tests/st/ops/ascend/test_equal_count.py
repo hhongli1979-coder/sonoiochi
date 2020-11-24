@@ -35,7 +35,7 @@ x = np.random.randn(32).astype(np.int32)
 y = np.random.randn(32).astype(np.int32)
 
 
-def test_net():
+def skip_net():
     equal_count = Net()
     output = equal_count(Tensor(x), Tensor(y))
     print(x)

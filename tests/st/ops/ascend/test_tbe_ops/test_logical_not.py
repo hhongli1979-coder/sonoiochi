@@ -35,7 +35,7 @@ class Net(nn.Cell):
 x1 = [True, True, False, False, True, True, False, False]
 
 
-def test_net():
+def skip_net():
     logical_not = Net()
     output = logical_not(Tensor(x1))
     print(x1)

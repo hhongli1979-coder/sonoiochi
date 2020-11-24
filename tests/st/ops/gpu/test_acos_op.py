@@ -24,7 +24,7 @@ context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_acos_fp32():
+def skip_acos_fp32():
     x_np = np.array([0.74, 0.04, 0.30, 0.56]).astype(np.float32)
     output_ms = P.ACos()(Tensor(x_np))
     output_np = np.arccos(x_np)
@@ -33,7 +33,7 @@ def test_acos_fp32():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_acos_fp16():
+def skip_acos_fp16():
     x_np = np.array([0.74, 0.04, 0.30, 0.56]).astype(np.float16)
     output_ms = P.ACos()(Tensor(x_np))
     output_np = np.arccos(x_np)

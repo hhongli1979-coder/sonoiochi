@@ -21,8 +21,8 @@ import numpy as np
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_single
-def test_serving():
-    """test_serving"""
+def skip_serving():
+    """skip_serving"""
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     python_path_folders = []
     for python_path in sys.path:
@@ -36,4 +36,4 @@ def test_serving():
     assert np.allclose(ret, 0, 0.0001, 0.0001)
 
 if __name__ == '__main__':
-    test_serving()
+    skip_serving()

@@ -77,7 +77,7 @@ def get_config(version='base', batch_size=1):
         transformer_cfg = TransformerConfig(batch_size=batch_size)
     return transformer_cfg
 
-def load_test_data(batch_size=1, data_file=None):
+def load_skip_data(batch_size=1, data_file=None):
     """Load test dataset."""
     ds = de.MindDataset(data_file,
                         columns_list=["source_eos_ids", "source_eos_mask",
@@ -128,7 +128,7 @@ class TimeMonitor(Callback):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_transformer():
+def skip_transformer():
     """
     Transformer training.
     """
@@ -139,7 +139,7 @@ def test_transformer():
     batch_size = 96
     epoch_size = 3
     config = get_config(version=version, batch_size=batch_size)
-    dataset = load_test_data(batch_size=transformer_net_cfg.batch_size, data_file=DATA_DIR)
+    dataset = load_skip_data(batch_size=transformer_net_cfg.batch_size, data_file=DATA_DIR)
 
     netwithloss = TransformerNetworkWithLoss(config, True)
 
@@ -195,4 +195,4 @@ def test_transformer():
     assert per_step_mseconds <= expect_per_step_mseconds + 2
 
 if __name__ == '__main__':
-    test_transformer()
+    skip_transformer()

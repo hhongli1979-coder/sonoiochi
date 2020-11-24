@@ -46,7 +46,7 @@ class GradNetwork(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_tensor_dot_fp32():
+def skip_tensor_dot_fp32():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
     np.random.seed(12876)
     shape_x1 = (1, 3, 9, 7)
@@ -108,7 +108,7 @@ def test_tensor_dot_fp32():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_tensor_dot_fp16():
+def skip_tensor_dot_fp16():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
     np.random.seed(41329)
     shape_x1 = (1, 3, 4, 1)
@@ -170,7 +170,7 @@ def test_tensor_dot_fp16():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_tensor_dot_outer():
+def skip_tensor_dot_outer():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     np.random.seed(2746)
     shape_x1 = (1, 2, 3)  # incompatable dims for x1 and x2
@@ -191,7 +191,7 @@ def test_tensor_dot_outer():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_tensor_dot_backprop():
+def skip_tensor_dot_backprop():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     # TEST 1
     shape_x1 = (2, 4, 2)

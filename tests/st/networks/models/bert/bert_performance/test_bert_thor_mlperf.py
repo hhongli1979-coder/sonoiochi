@@ -38,7 +38,7 @@ from model_zoo.official.nlp.bert_thor.src.model_thor import Model
 from model_zoo.official.nlp.bert_thor.src.thor_for_bert_arg import THOR
 
 MINDSPORE_HCCL_CONFIG_PATH = "/home/workspace/mindspore_config/hccl/rank_table_8p.json"
-DATASET_PATH = "/home/workspace/mindspore_dataset/bert/thor/en-wiki-512_test_first1wan"
+DATASET_PATH = "/home/workspace/mindspore_dataset/bert/thor/en-wiki-512_skip_first1wan"
 load_checkpoint_path = ""
 data_sink_steps = 100
 train_steps = 200
@@ -186,7 +186,7 @@ def train_process_bert_thor(q, device_id, epoch_size, device_num):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
-def test_bert_thor_mlperf_8p():
+def skip_bert_thor_mlperf_8p():
     """test bert thor mlperf 8p"""
     q = Queue()
     device_num = 8
@@ -231,4 +231,4 @@ def test_bert_thor_mlperf_8p():
     assert mean_loss < 7.9
 
 if __name__ == '__main__':
-    test_bert_thor_mlperf_8p()
+    skip_bert_thor_mlperf_8p()

@@ -34,7 +34,7 @@ class Net(nn.Cell):
 arr_x = np.array([[0], [1], [2], [3]]).astype(np.int32)
 
 
-def test_net():
+def skip_net():
     tile = Net()
     print(arr_x)
     output = tile(Tensor(arr_x))

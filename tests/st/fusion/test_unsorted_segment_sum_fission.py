@@ -35,7 +35,7 @@ class Net(nn.Cell):
         return x
 
 
-def test_net():
+def skip_net():
     input_x = np.random.randn(3, 39, 1).astype(np.float32)
     segment_ids = Tensor([0, 1, 2], mindspore.int32)
     net = Net()
@@ -44,4 +44,4 @@ def test_net():
 
 
 if __name__ == "__main__":
-    test_net()
+    skip_net()

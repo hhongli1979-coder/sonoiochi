@@ -242,23 +242,23 @@ def strided_slice_grad(nptype):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_strided_slice_grad_float32():
+def skip_strided_slice_grad_float32():
     strided_slice_grad(np.float32)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_strided_slice_grad_int16():
+def skip_strided_slice_grad_int16():
     strided_slice_grad(np.int16)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_strided_slice_grad_uint8():
+def skip_strided_slice_grad_uint8():
     strided_slice_grad(np.uint8)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_strided_slice_grad_bool():
+def skip_strided_slice_grad_bool():
     strided_slice_grad(np.bool)

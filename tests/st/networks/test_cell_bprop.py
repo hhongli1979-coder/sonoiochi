@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-""" test_cell_bprop """
+""" skip_cell_bprop """
 import numpy as np
 import pytest
 
@@ -43,7 +43,7 @@ class MulAdd(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_grad_mul_add():
+def skip_grad_mul_add():
     mul_add = MulAdd()
     x = Tensor(1, dtype=ms.int32)
     y = Tensor(2, dtype=ms.int32)
@@ -62,7 +62,7 @@ class InlineMulADD(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_grad_inline_mul_add():
+def skip_grad_inline_mul_add():
     inline_mul_add = InlineMulADD()
     x = Tensor(1, dtype=ms.int32)
     y = Tensor(2, dtype=ms.int32)
@@ -85,7 +85,7 @@ class WithParameter(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_with_param():
+def skip_with_param():
     with_param = WithParameter()
     with pytest.raises(RuntimeError):
         grad_all(with_param)(1, 2)
@@ -98,7 +98,7 @@ class WithNoBprop(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_with_no_bprop():
+def skip_with_no_bprop():
     with_no_bprop = WithNoBprop()
     x = Tensor(1, dtype=ms.int32)
     y = Tensor(2, dtype=ms.int32)
@@ -107,7 +107,7 @@ def test_with_no_bprop():
 @pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_grad_in_bprop_1():
+def skip_grad_in_bprop_1():
     class GradInBprop_1(nn.Cell):
         def __init__(self):
             super(GradInBprop_1, self).__init__()
@@ -145,7 +145,7 @@ def test_grad_in_bprop_1():
 @pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_grad_in_bprop_2():
+def skip_grad_in_bprop_2():
     class GradInBprop_1(nn.Cell):
         def __init__(self):
             super(GradInBprop_1, self).__init__()
@@ -186,7 +186,7 @@ def test_grad_in_bprop_2():
 @pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_grad_in_bprop_3():
+def skip_grad_in_bprop_3():
     class GradInBprop_1(nn.Cell):
         def __init__(self):
             super(GradInBprop_1, self).__init__()
@@ -239,7 +239,7 @@ class OneInputBprop(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_grad_one_input_bprop():
+def skip_grad_one_input_bprop():
     net = OneInputBprop()
     input1 = Tensor(np.ones([2, 2]).astype(np.float32))
     grad = grad_all(net)(input1)
@@ -266,7 +266,7 @@ class InlineBpropTwoInput(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_grad_inline_bprop_two_input():
+def skip_grad_inline_bprop_two_input():
     net = InlineBpropTwoInput()
     input1 = Tensor(np.ones([2, 2]).astype(np.float32))
     input2 = Tensor(np.ones([2, 2]).astype(np.float32))
@@ -327,7 +327,7 @@ class InlineMutilTwoInputParameterCell(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_grad_inline_bprop_multi_input():
+def skip_grad_inline_bprop_multi_input():
     net = InlineMutilTwoInputParameterCell()
     input1 = Tensor(np.ones([2, 2]).astype(np.float32))
     input2 = Tensor(np.ones([2, 2]).astype(np.float32))
@@ -350,7 +350,7 @@ class MulAddWithParam(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_refkey_bprop():
+def skip_refkey_bprop():
     grad_by_list = C.GradOperation(get_all=True, get_by_list=True)
     class GradWrap(nn.Cell):
         def __init__(self, network):
@@ -378,7 +378,7 @@ class MulAddWithWrongOutputNum(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_grad_mul_add_with_wrong_output_num():
+def skip_grad_mul_add_with_wrong_output_num():
     context.set_context(check_bprop=True)
     mul_add = MulAddWithWrongOutputNum()
     with pytest.raises(TypeError):
@@ -395,7 +395,7 @@ class MulAddWithWrongOutputType(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_grad_mul_add_with_wrong_output_type():
+def skip_grad_mul_add_with_wrong_output_type():
     context.set_context(check_bprop=True)
     mul_add = MulAddWithWrongOutputType()
     with pytest.raises(TypeError):
@@ -416,7 +416,7 @@ class MulAddWithWrongOutputShape(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_grad_mul_add_with_wrong_output_shape():
+def skip_grad_mul_add_with_wrong_output_shape():
     context.set_context(check_bprop=True)
     mul_add = MulAddWithWrongOutputShape()
     with pytest.raises(TypeError):

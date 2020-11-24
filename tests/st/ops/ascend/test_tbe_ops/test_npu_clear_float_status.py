@@ -36,7 +36,7 @@ class Net(nn.Cell):
 arr_x1 = np.random.randn(8).astype(np.float32)
 
 
-def test_net():
+def skip_net():
     npu_clear_float_status = Net()
     output = npu_clear_float_status(Tensor(arr_x1))
     print(arr_x1)

@@ -47,7 +47,7 @@ def comapre_un_seg_sum(shape, indices, num_segments, dtype):
     print(out_me)
 
 
-def test_net():
+def skip_net():
     np.random.seed(0)
     indices = np.random.randint(0, 1280, 1280)
     comapre_un_seg_sum([1280, 768], indices, 8192, np.float32)

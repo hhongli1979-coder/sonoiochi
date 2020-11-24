@@ -36,7 +36,7 @@ x1 = [True, True, False, False, True, True, False, False]
 x2 = [True, False, False, True, True, False, False, True]
 
 
-def test_net():
+def skip_net():
     logical_or = Net()
     output = logical_or(Tensor(x1), Tensor(x2))
     print(x1)

@@ -37,7 +37,7 @@ class Slice(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_slice():
+def skip_slice():
     x = Tensor(
         np.array([[[1, -1, 1], [2, -2, 2]], [[3, -3, 3], [4, -4, 4]], [[5, -5, 5], [6, -6, 6]]]), mstype.float32)
     expect = [[[2., -2., 2.]],
@@ -60,7 +60,7 @@ class Slice2(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_slice2():
+def skip_slice2():
     x = Tensor(np.arange(3 * 2 * 3).reshape(3, 2, 3), mstype.float32)
     expect = [[[6., 7., 8.],
                [9., 10., 11.]]]
@@ -82,7 +82,7 @@ class Slice3(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_slice3():
+def skip_slice3():
     inputx = np.random.rand(4, 4, 4, 4).astype(np.float32)
     x = Tensor(inputx)
     slice_op = Slice3()
@@ -105,7 +105,7 @@ class Slice4(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_slice4():
+def skip_slice4():
     inputx = np.random.rand(4, 4, 4).astype(np.float32)
     x = Tensor(inputx)
     slice_op = Slice4()
@@ -128,7 +128,7 @@ class Slice5(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_slice5():
+def skip_slice5():
     inputx = np.arange(3 * 5 * 4).reshape(3, 5, 4).astype(np.float32)
     x = Tensor(inputx)
     begin = (0, 1, 0)
@@ -150,7 +150,7 @@ class Slice6(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_slice6():
+def skip_slice6():
     inputx = np.random.rand(4, 4, 4).astype(np.float32)
     x = Tensor(inputx)
     slice_op = Slice6()
@@ -161,9 +161,9 @@ def test_slice6():
 
 
 if __name__ == '__main__':
-    test_slice()
-    test_slice2()
-    test_slice3()
-    test_slice4()
-    test_slice5()
-    test_slice6()
+    skip_slice()
+    skip_slice2()
+    skip_slice3()
+    skip_slice4()
+    skip_slice5()
+    skip_slice6()

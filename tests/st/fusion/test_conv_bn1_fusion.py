@@ -53,7 +53,7 @@ def me_train_tensor(net, input_np, label_np, epoch_size=2):
         print(output.asnumpy())
 
 
-def test_conv_bn_add_relu_fusion():
+def skip_conv_bn_add_relu_fusion():
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
@@ -84,7 +84,7 @@ def test_conv_bn_add_relu_fusion():
     me_train_tensor(net, input_np, label_np)
 
 
-def test_conv_bn_relu_fusion():
+def skip_conv_bn_relu_fusion():
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
@@ -111,7 +111,7 @@ def test_conv_bn_relu_fusion():
     me_train_tensor(net, input_np, label_np)
 
 
-def test_conv_bn_fusion():
+def skip_conv_bn_fusion():
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()

@@ -34,7 +34,7 @@ class Net(nn.Cell):
 arr_x = np.array([[5, 1]]).astype(np.float32)
 
 
-def test_net():
+def skip_net():
     softmax = Net()
     output = softmax(Tensor(arr_x))
     print(arr_x)

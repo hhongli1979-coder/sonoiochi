@@ -207,7 +207,7 @@ def create_dataset(data_path, batch_size=32, repeat_size=1,
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_gradient_accumulation():
+def skip_gradient_accumulation():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     ds_train = create_dataset(os.path.join("/home/workspace/mindspore_dataset/mnist", "train"), 32)
 

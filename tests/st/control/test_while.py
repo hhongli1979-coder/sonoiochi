@@ -26,7 +26,7 @@ def t1_while(x, y):
     return x
 
 
-def test_net():
+def skip_net():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     c1 = Tensor([2], mstype.int32)
     c2 = Tensor([14], mstype.int32)
@@ -36,4 +36,4 @@ def test_net():
 
 
 if __name__ == "__main__":
-    test_net()
+    skip_net()

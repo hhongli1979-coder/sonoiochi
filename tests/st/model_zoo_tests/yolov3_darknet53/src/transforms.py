@@ -447,7 +447,7 @@ def preprocess_fn(image, box, config, input_size, device_num):
 
 
 def reshape_fn(image, img_id, config):
-    input_size = config.test_img_shape
+    input_size = config.skip_img_shape
     image, ori_image_shape = _reshape_data(image, image_size=input_size)
     return image, ori_image_shape, img_id
 

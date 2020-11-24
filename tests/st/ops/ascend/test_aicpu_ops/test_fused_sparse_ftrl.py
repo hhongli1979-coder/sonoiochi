@@ -38,7 +38,7 @@ class Net(nn.Cell):
     def construct(self, grad, indices):
         return self.fused_sparse_ftrl(self.var, self.accum, self.linear, grad, indices)
 
-def test_net():
+def skip_net():
     gradient = Tensor(np.array([-3, 2, 3, 0, 0, 0, -4, -1, -2])
                       .reshape([3, 3]).astype(np.float32))
     indices = Tensor(np.ones([3]), mstype.int32)

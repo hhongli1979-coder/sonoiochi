@@ -47,14 +47,14 @@ class SummaryNet(nn.Cell):
         return scalar
 
 
-def train_summary_record(test_writer, steps):
+def train_summary_record(skip_writer, steps):
     """Train and record summary."""
     net = SummaryNet()
     out_me_dict = {}
     for i in range(0, steps):
         image_tensor = Tensor(np.array([[[[i]]]]).astype(np.float32))
         out_put = net(image_tensor)
-        test_writer.record(i)
+        skip_writer.record(i)
         out_me_dict[i] = out_put.asnumpy()
     return out_me_dict
 
@@ -62,7 +62,7 @@ def train_summary_record(test_writer, steps):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_summary_step2_summary_record1():
+def skip_summary_step2_summary_record1():
     """Test record 10 step summary."""
     if platform.system() == "Windows":
         # Summary does not support windows currently.
@@ -70,10 +70,10 @@ def test_summary_step2_summary_record1():
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         steps = 2
-        with SummaryRecord(tmp_dir) as test_writer:
-            train_summary_record(test_writer, steps=steps)
+        with SummaryRecord(tmp_dir) as skip_writer:
+            train_summary_record(skip_writer, steps=steps)
 
-            file_name = os.path.realpath(test_writer.full_file_name)
+            file_name = os.path.realpath(skip_writer.full_file_name)
         with SummaryReader(file_name) as summary_writer:
             for _ in range(steps):
                 event = summary_writer.read_event()

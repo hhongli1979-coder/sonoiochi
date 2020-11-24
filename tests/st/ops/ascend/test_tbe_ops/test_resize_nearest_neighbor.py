@@ -33,7 +33,7 @@ class Net(nn.Cell):
         return self.upsample(x)
 
 
-def test_net():
+def skip_net():
     x = np.random.random(size=(32, 3, 32, 32)).astype(np.float32)
     upsample = Net()
     output = upsample(Tensor(x))

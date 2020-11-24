@@ -37,7 +37,7 @@ input_np = np.random.randn(*input_shape).astype(np.float32)
 input_me = Tensor(input_np)
 
 
-def test_net():
+def skip_net():
     context.set_context(mode=context.GRAPH_MODE)
     tanh_grad = Net()
     tanh_grad.set_train()

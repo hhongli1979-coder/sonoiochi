@@ -38,7 +38,7 @@ class UnsortedSegmentSumNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_1D():
+def skip_1D():
     input_x = Tensor([1, 2, 3, 4], mstype.float32)
     segment_ids = Tensor([0, 0, 1, 2], mstype.int32)
     num_segments = 4
@@ -52,7 +52,7 @@ def test_1D():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_2D():
+def skip_2D():
     input_x = Tensor([[1, 2, 3, 4],
                       [5, 6, 7, 8],
                       [9, 10, 11, 12]], mstype.float32)
@@ -71,7 +71,7 @@ def test_2D():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_3D():
+def skip_3D():
     input_x = Tensor(np.arange(4 * 5 * 3, dtype=np.float32).reshape(4, 5, 3))
     segment_ids = Tensor([2, 1, 1, -1], mstype.int32)
     num_segments = 5

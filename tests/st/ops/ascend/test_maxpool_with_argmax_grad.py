@@ -49,7 +49,7 @@ class Net(nn.Cell):
         return output[0]
 
 
-def test_net():
+def skip_net():
     x = np.random.randn(32, 64, 112, 112).astype(np.float32)
     sens = np.random.randn(32, 64, 56, 56).astype(np.float32)
     net = Grad(Net())

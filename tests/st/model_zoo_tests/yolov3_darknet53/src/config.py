@@ -63,8 +63,8 @@ class ConfigYOLOV3DarkNet53:
                      (373, 326)]
     out_channel = 255
 
-    # test_param
-    test_img_shape = [416, 416]
+    # skip_param
+    skip_img_shape = [416, 416]
 
     label_smooth = 0
     label_smooth_factor = 0.1

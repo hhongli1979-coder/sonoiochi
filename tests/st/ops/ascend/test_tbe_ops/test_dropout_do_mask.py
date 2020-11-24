@@ -32,7 +32,7 @@ class Net(nn.Cell):
         return self.dropoutdomask(x, mask, keep_prob)
 
 
-def test_net():
+def skip_net():
     x = np.random.randn(2, 5, 8).astype(np.float32)
     mask = np.random.randn(16).astype(np.uint8)
     keep_prob = 1

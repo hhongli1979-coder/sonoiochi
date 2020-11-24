@@ -32,7 +32,7 @@ random.seed(1)
 np.random.seed(1)
 de.config.set_seed(1)
 
-def test_bert():
+def skip_bert():
     MAX_MESSAGE_LENGTH = 0x7fffffff
     input_ids = np.random.randint(0, 1000, size=(2, 32), dtype=np.int32)
     segment_ids = np.zeros((2, 32), dtype=np.int32)

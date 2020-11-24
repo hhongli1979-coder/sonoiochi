@@ -46,7 +46,7 @@ class Net(nn.Cell):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_net():
+def skip_net():
     x = np.random.randn(32, 10).astype(np.float32)
     y = np.random.randn(10).astype(np.float32)
     net = Net()

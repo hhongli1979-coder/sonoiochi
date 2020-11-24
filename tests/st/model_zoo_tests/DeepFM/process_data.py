@@ -6,7 +6,7 @@ import argparse
 import numpy as np
 import pandas as pd
 TRAIN_LINE_COUNT = 45840617
-TEST_LINE_COUNT = 6042135
+skip_LINE_COUNT = 6042135
 
 
 class DataStatsDict():
@@ -129,30 +129,30 @@ def add_write(file_path, wrt_str):
     with open(file_path, 'a', encoding="utf-8") as file_out:
         file_out.write(wrt_str + "\n")
 
-def random_split_trans2h5(input_file_path, output_path, data_stats2, part_rows=2000000, test_size=0.1, seed=2020):
-    test_size = int(TRAIN_LINE_COUNT * test_size)
+def random_split_trans2h5(input_file_path, output_path, data_stats2, part_rows=2000000, skip_size=0.1, seed=2020):
+    skip_size = int(TRAIN_LINE_COUNT * skip_size)
 
     all_indices = [i for i in range(TRAIN_LINE_COUNT)]
     np.random.seed(seed)
     np.random.shuffle(all_indices)
     print("all_indices.size: {}".format(len(all_indices)))
-    test_indices_set = set(all_indices[: test_size])
-    print("test_indices_set.size: {}".format(len(test_indices_set)))
+    skip_indices_set = set(all_indices[: skip_size])
+    print("skip_indices_set.size: {}".format(len(skip_indices_set)))
     print("----------" * 10 + "\n" * 2)
 
     train_feature_file_name = os.path.join(output_path, "train_input_part_{}.h5")
     train_label_file_name = os.path.join(output_path, "train_output_part_{}.h5")
-    test_feature_file_name = os.path.join(output_path, "test_input_part_{}.h5")
-    test_label_file_name = os.path.join(output_path, "test_output_part_{}.h5")
+    skip_feature_file_name = os.path.join(output_path, "skip_input_part_{}.h5")
+    skip_label_file_name = os.path.join(output_path, "skip_output_part_{}.h5")
 
     train_feature_list = []
     train_label_list = []
-    test_feature_list = []
-    test_label_list = []
+    skip_feature_list = []
+    skip_label_list = []
     with open(input_file_path, encoding="utf-8") as file_in:
         count = 0
         train_part_number = 0
-        test_part_number = 0
+        skip_part_number = 0
         for i, line in enumerate(file_in):
             count += 1
             if count % 1000000 == 0:
@@ -167,12 +167,12 @@ def random_split_trans2h5(input_file_path, output_path, data_stats2, part_rows=2
             assert len(values) == 13, "values.size： {}".format(len(values))
             assert len(cats) == 26, "cats.size： {}".format(len(cats))
             ids, wts = data_stats2.map_cat2id(values, cats)
-            if i not in test_indices_set:
+            if i not in skip_indices_set:
                 train_feature_list.append(ids + wts)
                 train_label_list.append(label)
             else:
-                test_feature_list.append(ids + wts)
-                test_label_list.append(label)
+                skip_feature_list.append(ids + wts)
+                skip_label_list.append(label)
             if train_label_list and (len(train_label_list) % part_rows == 0):
                 pd.DataFrame(np.asarray(train_feature_list)).to_hdf(train_feature_file_name.format(train_part_number),
                                                                     key="fixed")
@@ -181,14 +181,14 @@ def random_split_trans2h5(input_file_path, output_path, data_stats2, part_rows=2
                 train_feature_list = []
                 train_label_list = []
                 train_part_number += 1
-            if test_label_list and (len(test_label_list) % part_rows == 0):
-                pd.DataFrame(np.asarray(test_feature_list)).to_hdf(test_feature_file_name.format(test_part_number),
+            if skip_label_list and (len(skip_label_list) % part_rows == 0):
+                pd.DataFrame(np.asarray(skip_feature_list)).to_hdf(skip_feature_file_name.format(skip_part_number),
                                                                    key="fixed")
-                pd.DataFrame(np.asarray(test_label_list)).to_hdf(test_label_file_name.format(test_part_number),
+                pd.DataFrame(np.asarray(skip_label_list)).to_hdf(skip_label_file_name.format(skip_part_number),
                                                                  key="fixed")
-                test_feature_list = []
-                test_label_list = []
-                test_part_number += 1
+                skip_feature_list = []
+                skip_label_list = []
+                skip_part_number += 1
 
         if train_label_list:
             pd.DataFrame(np.asarray(train_feature_list)).to_hdf(train_feature_file_name.format(train_part_number),
@@ -196,10 +196,10 @@ def random_split_trans2h5(input_file_path, output_path, data_stats2, part_rows=2
             pd.DataFrame(np.asarray(train_label_list)).to_hdf(train_label_file_name.format(train_part_number),
                                                               key="fixed")
 
-        if test_label_list:
-            pd.DataFrame(np.asarray(test_feature_list)).to_hdf(test_feature_file_name.format(test_part_number),
+        if skip_label_list:
+            pd.DataFrame(np.asarray(skip_feature_list)).to_hdf(skip_feature_file_name.format(skip_part_number),
                                                                key="fixed")
-            pd.DataFrame(np.asarray(test_label_list)).to_hdf(test_label_file_name.format(test_part_number), key="fixed")
+            pd.DataFrame(np.asarray(skip_label_list)).to_hdf(skip_label_file_name.format(skip_part_number), key="fixed")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Get and Process datasets')
@@ -230,4 +230,4 @@ if __name__ == "__main__":
     # step 2, transform data trans2h5; version 2: np.random.shuffle
     in_file_path = "./train.txt"
     mkdir_path(args.output_path)
-    random_split_trans2h5(in_file_path, args.output_path, data_stats, part_rows=2000000, test_size=0.1, seed=2020)
+    random_split_trans2h5(in_file_path, args.output_path, data_stats, part_rows=2000000, skip_size=0.1, seed=2020)

@@ -93,7 +93,7 @@ DATA_DIR = "/home/workspace/mindspore_dataset/coco/coco2014/"
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_yolov3_darknet53():
+def skip_yolov3_darknet53():
     devid = int(os.getenv('DEVICE_ID')) if os.getenv('DEVICE_ID') else 0
     context.set_context(mode=context.GRAPH_MODE, enable_auto_mixed_precision=True,
                         device_target="Ascend", device_id=devid)
