@@ -172,7 +172,7 @@ Status CpuSampling::Sample() {
 
 Status CpuSampling::SaveTimeStampToFile() {
   // Save time stamp to json file
-  // If the file is already exist (created by other sampling node), simply add the data to corresponding field.
+  // If the file is already exist, simply add the data to corresponding field.
   Path path = Path(file_path_);
   json output;
   if (path.Exists()) {
@@ -186,10 +186,28 @@ Status CpuSampling::SaveTimeStampToFile() {
   return Status::OK();
 }
 
+Status CpuSampling::SaveSamplingItervalToFile() {
+  // If the file is already exist, simply add the data to corresponding field.
+  Path path = Path(file_path_);
+  json output;
+  if (path.Exists()) {
+    std::ifstream file(file_path_);
+    file >> output;
+  }
+  output["sampling_interval"] = GlobalContext::config_manager()->monitor_sampling_interval();
+  std::ofstream os(file_path_, std::ios::trunc);
+  os << output;
+ 
+  return Status::OK();
+}
+
 // Save profiling data to file
 Status CpuSampling::SaveToFile() {
   // Save time stamp to json file
   RETURN_IF_NOT_OK(SaveTimeStampToFile());
+
+  // Save time stamp to json file
+  RETURN_IF_NOT_OK(SaveSamplingItervalToFile());
 
   // Save cpu information to json file
   for (auto cpu : cpu_) {
