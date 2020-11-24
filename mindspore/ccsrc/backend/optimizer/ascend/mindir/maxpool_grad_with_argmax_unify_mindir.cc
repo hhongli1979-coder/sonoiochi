@@ -68,9 +68,11 @@ const AnfNodePtr MaxPoolGradWithArgmaxUnifyMindIR::Process(const FuncGraphPtr &g
   MS_EXCEPTION_IF_NULL(tuple_getitem0_anf);
 
   TypeId argmax_dtype = kNumberTypeUInt16;
-  auto types = {argmax_dtype};
-  auto shapes = {AnfAlgo::GetOutputInferShape(tuple_getitem0_anf, 0)};
-  AnfAlgo::SetOutputInferTypeAndShape(types, shapes, tuple_getitem0_anf.get());
+  auto ksize = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(maxpool_grad_with_argmax, kAttrKsize);
+  auto argmax_shape = AnfAlgo::GetOutputInferShape(tuple_getitem0_anf, 0);
+  argmax_shape[3] = (argmax_shape[2]*argmax_shape[3] + 15) / 16 + 1;
+  argmax_shape[2] = ksize[1] * ksize[2];
+  AnfAlgo::SetOutputInferTypeAndShape({argmax_dtype}, {argmax_shape}, tuple_getitem0_anf.get());
 
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
