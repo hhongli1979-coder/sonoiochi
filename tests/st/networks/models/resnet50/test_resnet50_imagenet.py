@@ -320,71 +320,71 @@ def train_process_thor(q, device_id, epoch_size, device_num, enable_hccl):
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
 def test_resnet_and_resnet_thor_imagenet_4p_resnet():
-    q = Queue()
-    #q2 = Queue()
+    #q = Queue()
+    q2 = Queue()
 
     # resnet50
     device_num = 4
     epoch_size = 2
     epoch_size_2 = 1
     enable_hccl = True
-    process = []
-    #process2 = []
+    #process = []
+    process2 = []
     for i in range(device_num):
         device_id = i
-        process.append(Process(target=train_process,
-                               args=(q, device_id, epoch_size, device_num, enable_hccl)))
-        #process2.append(Process(target=train_process_thor,
-        #                        args=(q2, device_id + 4, epoch_size_2, device_num, enable_hccl)))
+        #process.append(Process(target=train_process,
+        #                       args=(q, device_id, epoch_size, device_num, enable_hccl)))
+        process2.append(Process(target=train_process_thor,
+                                args=(q2, device_id + 4, epoch_size_2, device_num, enable_hccl)))
 
     for i in range(device_num):
-        process[i].start()
-        #process2[i].start()
+        #process[i].start()
+        process2[i].start()
 
     print("Waiting for all subprocesses done...")
 
     for i in range(device_num):
-        process[i].join()
-        #process2[i].join()
+        #process[i].join()
+        process2[i].join()
 
     # resnet
-    acc = 0.0
-    cost = 0.0
-    for i in range(device_num):
-        output = q.get(timeout=5)
-        acc += output['acc']
-        cost += output['cost']
-    acc = acc / device_num
-    cost = cost / device_num
+    #acc = 0.0
+    #cost = 0.0
+    #for i in range(device_num):
+    #    output = q.get(timeout=5)
+    #    acc += output['acc']
+    #    cost += output['cost']
+    #acc = acc / device_num
+    #cost = cost / device_num
 
-    for i in range(device_num):
-        os.system("rm -rf " + str(i))
-    print("End training...")
-    assert acc > 0.15
-    assert cost < 20
+    #for i in range(device_num):
+    #    os.system("rm -rf " + str(i))
+    #print("End training...")
+    #assert acc > 0.15
+    #assert cost < 20
 
     # THOR
-    # thor_acc = 0.0
-    # thor_cost = 0.0
-    # for i in range(device_num):
-    #     output = q2.get()
-    #     thor_acc += output['acc']
-    #     thor_cost += output['cost']
-    # thor_acc = thor_acc / device_num
-    # thor_cost = thor_cost / device_num
+    thor_acc = 0.0
+    thor_cost = 0.0
+    for i in range(device_num):
+        output = q2.get()
+        thor_acc += output['acc']
+        thor_cost += output['cost']
+    thor_acc = thor_acc / device_num
+    thor_cost = thor_cost / device_num
     #
-    # for i in range(4, device_num + 4):
-    #     os.system("rm -rf " + str(i))
-    # print("End training...")
-    # assert thor_acc > 0.22
-    # assert thor_cost < 21
+    for i in range(4, device_num + 4):
+        os.system("rm -rf " + str(i))
+    print("End training...")
+    assert thor_acc > 0.22
+    assert thor_cost < 21
 
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
-def test_resnet_and_resnet_thor_imagenet_4p_thor():
+def skip_resnet_and_resnet_thor_imagenet_4p_thor():
     q = Queue()
     #q2 = Queue()
 
@@ -432,7 +432,7 @@ def test_resnet_and_resnet_thor_imagenet_4p_thor():
     #thor_acc = 0.0
     #thor_cost = 0.0
     #for i in range(device_num):
-    #    #output = q2.get(timeout=5)
+    #    output = q2.get(timeout=5)
     #    thor_acc += output['acc']
     #    thor_cost += output['cost']
     #thor_acc = thor_acc / device_num
