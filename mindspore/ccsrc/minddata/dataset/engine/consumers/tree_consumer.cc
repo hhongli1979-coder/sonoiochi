@@ -35,11 +35,18 @@ namespace mindspore::dataset {
 // TreeConsumer
 TreeConsumer::TreeConsumer() { tree_adapter_ = std::make_unique<TreeAdapter>(); }
 
-Status TreeConsumer::Init(std::shared_ptr<DatasetNode> d) { return tree_adapter_->Compile(std::move(d)); }
-Status TreeConsumer::Terminate() { return tree_adapter_->AllTasks()->ServiceStop(); }
+Status TreeConsumer::Init(std::shared_ptr<DatasetNode> d) {
+  MS_LOG(ERROR) << this->Name() << "::Init() is called\n";
+  return tree_adapter_->Compile(std::move(d));
+}
+Status TreeConsumer::Terminate() {
+  MS_LOG(ERROR) << "TreeConsumer::Terminate() is called, Stopping services of tree_adapter's Tasks\n";
+  return tree_adapter_->AllTasks()->ServiceStop();
+}
 
 // IteratorConsumer
 Status IteratorConsumer::Init(std::shared_ptr<DatasetNode> d) {
+  MS_LOG(ERROR) << this->Name() << "::Init() is called with num_epochs=" << num_epochs_ << "\n";
   return tree_adapter_->Compile(std::move(d), num_epochs_);
 }
 
@@ -107,13 +114,19 @@ Status IteratorConsumer::GetNextAsOrderedPair(std::vector<std::pair<std::string,
 }
 
 // ToDevice
-Status ToDevice::Init(std::shared_ptr<DatasetNode> d) { return tree_adapter_->Compile(std::move(d), num_epochs_); }
+Status ToDevice::Init(std::shared_ptr<DatasetNode> d) {
+  MS_LOG(ERROR) << this->Name() << "::Init() is called with num_epochs=" << num_epochs_ << "\n";
+  return tree_adapter_->Compile(std::move(d), num_epochs_);
+}
 
 Status ToDevice::Send() {
   std::unique_ptr<DataBuffer> db;
+  MS_LOG(ERROR) << "ToDevice::Send() 1/3, launching tree\n";
   RETURN_IF_NOT_OK(tree_adapter_->Launch());
+  MS_LOG(ERROR) << "ToDevice::Send() 2/3, tree launched, getting root\n";
   std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
   CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
+  MS_LOG(ERROR) << "ToDevice::Send() 3/3,Success\n";
   return Status::OK();
 }
 
@@ -123,20 +136,25 @@ Status ToDevice::Continue() {
   CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
   DeviceQueueOp *op = dynamic_cast<DeviceQueueOp *>(root.get());
   CHECK_FAIL_RETURN_UNEXPECTED(op != nullptr, "ContinueSend only supported by DeviceQueueOp");
+  MS_LOG(ERROR) << "ToDevice::Continue() is called, calling ContinueSend() of root DeviceQueueOp\n";
   op->ContinueSend();
   return Status::OK();
 }
 
 Status ToDevice::Stop() {
+  MS_LOG(ERROR) << "ToDevice::Stop() is called 1/2\n";
   std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
   CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
   DeviceQueueOp *op = dynamic_cast<DeviceQueueOp *>(root.get());
   CHECK_FAIL_RETURN_UNEXPECTED(op != nullptr, "StopSend only supported by DeviceQueueOp");
+  MS_LOG(ERROR) << "ToDevice::Stop() is called 2/2, calling StopSend() of root DeviceQueueOp success\n";
   op->StopSend();
+
   return Status::OK();
 }
 Status ToDevice::Terminate() {
 #ifdef ENABLE_TDTQUE
+  MS_LOG(ERROR) << "ToDevice::Terminate() is called, calling StopWaiting() of root DeviceQueueOp \n";
   std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
   CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
   DeviceQueueOp *op = dynamic_cast<DeviceQueueOp *>(root.get());
@@ -424,6 +442,7 @@ Status SaveToDisk::TransformTensor(const unsigned char *src, const TensorShape &
 TreeGetters::TreeGetters() : dataset_size_(-1), init_flag_(false) { tree_adapter_ = std::make_unique<TreeAdapter>(); }
 
 Status TreeGetters::Init(std::shared_ptr<DatasetNode> d) {
+  MS_LOG(ERROR) << this->Name() << "::Init() is called\n";
   root_ = std::move(d);
   return Status::OK();
 }
@@ -520,6 +539,8 @@ Status TreeGetters::GetClassIndexing(std::vector<std::pair<std::string, std::vec
   return Status::OK();
 }
 Status TreeGetters::InternalInit(int8_t type) {
+  MS_LOG(ERROR) << this->Name() << "InternalInit() is called with type value,  init_flag_\n"
+                << (init_flag_ ? "true" : "false") << "\n";
   if (init_flag_) return Status::OK();
   tree_adapter_->SetPrePassOverride([&type](OptPass pre) {
     pre.push_back(std::make_unique<GetterPass>(static_cast<GetterPass::GetterType>(type)));
@@ -530,12 +551,17 @@ Status TreeGetters::InternalInit(int8_t type) {
   return s;
 }
 Status TreeGetters::InternalInit() {
+  MS_LOG(ERROR) << this->Name() << "InternalInit() is called without type value,  init_flag_\n"
+                << (init_flag_ ? "true" : "false") << "\n";
   if (init_flag_) return Status::OK();
   Status s = tree_adapter_->Compile(std::move(root_), 1);
   if (!s.IsError()) init_flag_ = true;
   return s;
 }
-Status BuildVocabConsumer::Init(std::shared_ptr<DatasetNode> d) { return tree_adapter_->Compile(std::move(d), 1); }
+Status BuildVocabConsumer::Init(std::shared_ptr<DatasetNode> d) {
+  MS_LOG(ERROR) << this->Name() << "C::Init() is called with num_epochs=1\n";
+  return tree_adapter_->Compile(std::move(d), 1);
+}
 
 Status BuildVocabConsumer::Start() {
   // Getting one row would trigger building the vocab

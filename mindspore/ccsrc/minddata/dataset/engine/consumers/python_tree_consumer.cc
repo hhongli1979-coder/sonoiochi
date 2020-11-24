@@ -22,11 +22,13 @@
 namespace mindspore::dataset {
 
 Status PythonIteratorConsumer::GetNextAsList(py::list *out) {
+  MS_LOG(ERROR) << "PythonIteratorConsumer::GetNextAsList 1/2, releasing GIL and getting row\n";
   std::vector<TensorPtr> row;
   {
     py::gil_scoped_release gil_release;
     RETURN_IF_NOT_OK(GetNextAsVector(&row));
   }
+  MS_LOG(ERROR) << "PythonIteratorConsumer::GetNextAsList 2/2 row acquired, row size:" << row.size() << "\n";
   for (auto el : row) {
     (*out).append(el);
   }
@@ -34,6 +36,7 @@ Status PythonIteratorConsumer::GetNextAsList(py::list *out) {
 }
 
 Status PythonIteratorConsumer::GetNextAsDict(py::dict *out) {
+  MS_LOG(ERROR) << "PythonIteratorConsumer::GetNextAsDict 1/2, releasing GIL and getting row\n";
   std::vector<std::pair<std::string, std::shared_ptr<Tensor>>> vec;
   Status s;
   {
@@ -41,7 +44,7 @@ Status PythonIteratorConsumer::GetNextAsDict(py::dict *out) {
     s = GetNextAsOrderedPair(&vec);
   }
   RETURN_IF_NOT_OK(s);
-
+  MS_LOG(ERROR) << "PythonIteratorConsumer::GetNextAsDict 2/2 row acquired, row size:" << vec.size() << "\n";
   // Generate Python dict, python dict maintains its insertion order
   for (const auto &pair : vec) {
     (*out)[common::SafeCStr(pair.first)] = pair.second;
@@ -63,6 +66,7 @@ PythonSaveToDisk::PythonSaveToDisk(const std::string &datasetPath, int32_t numFi
     : SaveToDisk(datasetPath, numFiles, datasetType) {}
 
 Status PythonTreeGetters::GetRow(TensorRow *r) {
+  MS_LOG(ERROR) << "PythonTreeGetters::GetRow is called, releasing GIL and getting row\n";
   py::gil_scoped_release gil_release;
   return TreeGetters::GetRow(r);
 }
