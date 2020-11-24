@@ -147,7 +147,7 @@ void BatchOp::Print(std::ostream &out, bool show_all) const {
     // Call the super class for displaying any common 1-liner info
     ParallelOp::Print(out, show_all);
     // Then show any custom derived-internal 1-liner info for this op
-    out << " [batch size: " << start_batch_size_ << "]\n";
+    out << " [batch size: " << std::dec << start_batch_size_ << "]\n";
   } else {
     // Call the super class for displaying any common detailed info
     ParallelOp::Print(out, show_all);
