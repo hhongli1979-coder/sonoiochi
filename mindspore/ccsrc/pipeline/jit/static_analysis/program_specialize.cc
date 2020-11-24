@@ -715,6 +715,22 @@ static PrimitivePtr BuildPrimtiveValueWithAttributes(const PrimitivePtr &prim, c
   return prim;
 }
 
+// Return true if this node can be replaced by value.
+static bool CanReplaceByValue(const AnfNodePtr &node) {
+  auto cnode = dyn_cast<CNode>(node);
+  if (cnode == nullptr || cnode->inputs().empty()) {
+    return true;
+  }
+  auto &input0 = cnode->inputs().at(0);
+  // Keep parameter not be replaced by value.
+  if (input0->isa<Parameter>()) {
+    return false;
+  }
+  // Keep 'depend' node not be replaced by value.
+  auto prim = GetValueNode<PrimitivePtr>(input0);
+  return !IsPrimitiveEquals(prim, prim::kPrimDepend);
+}
+
 AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin_node, const AbstractBasePtr &ival,
                                                         const AttrValueMapPtr &attrs) {
   MS_EXCEPTION_IF_NULL(origin_node);
@@ -755,8 +771,7 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
     if (val->isa<AnyValue>()) {
       return nullptr;
     }
-    // keep primitive 'depend' not to be optimized
-    if (IsPrimitiveCNode(origin_node, prim::kPrimDepend)) {
+    if (!CanReplaceByValue(origin_node)) {
       return nullptr;
     }
     return BuildValueNode(val, ival);
