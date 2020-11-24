@@ -155,7 +155,7 @@ ClassTypePtr GetClassType(const CNodePtr &cnode) {
 // return null if input[0] is not a cnode.
 CNodePtr GetFuncCNode(const CNodePtr &cnode) {
   if (cnode != nullptr && !cnode->inputs().empty()) {
-    return cnode->input(0)->cast<CNodePtr>();
+    return dyn_cast<CNode>(cnode->input(0));
   }
   return nullptr;
 }
@@ -305,34 +305,32 @@ class SideEffectFinder {
 
   // Gets branch graph from a switch cnode at given input index.
   FuncGraphPtr GetSwitchBranch(const CNodePtr &cnode, size_t index) {
-    auto branch = GetValueNode<FuncGraphPtr>(cnode->inputs().at(index));
-    if (branch == nullptr) {
-      MS_LOG(EXCEPTION) << "Invalid switch: " << cnode->DebugString();
-    }
-    return branch;
+    return GetValueNode<FuncGraphPtr>(cnode->inputs().at(index));
   }
 
   // Gets branch graphs from a switch cnode.
   std::vector<FuncGraphPtr> GetSwitchBranches(const CNodePtr &cnode) {
     constexpr size_t switch_cnode_size = 4;
-    constexpr size_t cond_index = 1;
     constexpr size_t true_index = 2;
     constexpr size_t false_index = 3;
     // Check size.
     if (cnode->size() != switch_cnode_size) {
       MS_LOG(EXCEPTION) << "Invalid switch: " << cnode->DebugString();
     }
-    // Get condition input.
-    auto &cond_node = cnode->inputs().at(cond_index);
-    auto cond = GetValueNode<BoolImmPtr>(cond_node);
-    if (cond != nullptr) {
-      // When the condition is a const bool value,
-      // return one of the branches according to the bool value.
-      auto branch_index = (cond->value() ? true_index : false_index);
-      return {GetSwitchBranch(cnode, branch_index)};
+    // Add both branches, in some case, only one branch is set.
+    std::vector<FuncGraphPtr> branches;
+    auto true_branch = GetSwitchBranch(cnode, true_index);
+    if (true_branch != nullptr) {
+      branches.emplace_back(true_branch);
     }
-    // Return both branches if condition is not a const bool value.
-    return {GetSwitchBranch(cnode, true_index), GetSwitchBranch(cnode, false_index)};
+    auto false_branch = GetSwitchBranch(cnode, false_index);
+    if (false_branch != nullptr) {
+      branches.emplace_back(false_branch);
+    }
+    if (branches.empty()) {
+      MS_LOG(EXCEPTION) << "Invalid switch: " << cnode->DebugString();
+    }
+    return branches;
   }
 
   // Add monad parameter to switch branch graphs.
@@ -349,24 +347,97 @@ class SideEffectFinder {
     auto branches = GetSwitchBranches(cnode);
     // For some case, only one branch is set.
     if (branches.size() == 1) {
-      return GetEffectInfo(branches.front());
+      auto &branch = branches.front();
+      // Save branch caller, so that we can update arguments for the caller.
+      SaveBranchCaller(cnode, branch);
+      return GetEffectInfo(branch);
     }
     // When both branches are set, merge their effect infos.
     EffectInfo info = MergeEffectInfo(branches);
     if (info.state == EffectInfo::kDetected) {
-      // Ensure both branches graph have same monad parameters.
-      SetupBranchMonadParameter(info, branches);
+      // Setup both branches according the merged effect info.
+      SetupEffectBranches(info, branches);
     }
     return info;
   }
 
-  // Setup monad parameters for all branches according the effect info.
-  void SetupBranchMonadParameter(const EffectInfo &info, const std::vector<FuncGraphPtr> &branches) {
+  // Trace effect info from tuple_getitem cnode.
+  EffectInfo TraceTupleEffectInfo(const CNodePtr &cnode) {
+    constexpr size_t tuple_input = 1;
+    constexpr size_t index_input = 2;
+    constexpr size_t cnode_size = 3;
+    if (cnode->size() != cnode_size) {
+      MS_LOG(EXCEPTION) << "Invalid tuple_getitem: " << cnode->DebugString() << std::endl;
+    }
+    // Get item index.
+    auto &index_node = cnode->inputs().at(index_input);
+    auto index_value = GetValueNode<Int64ImmPtr>(index_node);
+    if (index_value == nullptr) {
+      MS_LOG(EXCEPTION) << "Tuple_getitem with non-const index " << cnode->DebugString() << std::endl;
+    }
+    int64_t index = index_value->value();
+
+    // Get tuple value.
+    auto &tuple_node = cnode->inputs().at(tuple_input);
+    return TraceTupleEffectInfo(tuple_node, index);
+  }
+
+  EffectInfo TraceTupleEffectInfo(const AnfNodePtr &tuple_node, int64_t index) {
+    auto para = dyn_cast<Parameter>(tuple_node);
+    if (para != nullptr) {
+      return TraceTupleParaEffectInfo(para, index);
+    }
+    auto tuple_cnode = dyn_cast<CNode>(tuple_node);
+    if (tuple_cnode != nullptr) {
+      return TraceTupleCNodeEffectInfo(tuple_cnode, index);
+    }
+    // Should not reach here.
+    MS_LOG(EXCEPTION) << "Side effects untraceable: " << tuple_node->DebugString() << std::endl;
+  }
+
+  EffectInfo TraceTupleParaEffectInfo(const ParameterPtr &para, int64_t index) {
+    EffectInfo info{EffectInfo::kDetected, false, false, false};
+    ForEachRealArguments(para, [this, &info, index](const AnfNodePtr &arg) {
+      // Merge real argument effect info.
+      auto arg_info = TraceTupleEffectInfo(arg, index);
+      info.Merge(arg_info);
+    });
+    return info;
+  }
+
+  EffectInfo TraceTupleCNodeEffectInfo(const CNodePtr &cnode, int64_t index) {
+    // Trace make_tuple.
+    auto prim = GetPrimitive(cnode);
+    if (prim && IsPrimitiveEquals(prim, prim::kPrimMakeTuple)) {
+      size_t input_index = index + 1;
+      if (input_index < cnode->size()) {
+        return TraceEffectInfo(cnode->inputs().at(input_index));
+      }
+      MS_LOG(EXCEPTION) << "Invalid make_tuple: " << cnode->DebugString() << " index=" << index;
+    }
+    // Tuple returned from func graph call.
+    auto func_graph = GetFuncGraph(cnode);
+    if (func_graph != nullptr) {
+      return TraceTupleEffectInfo(func_graph->output(), index);
+    }
+    // Should not reach here.
+    MS_LOG(EXCEPTION) << "Not support: " << cnode->DebugString() << std::endl;
+  }
+
+  // Setup all branches according the effect info.
+  void SetupEffectBranches(const EffectInfo &info, const std::vector<FuncGraphPtr> &branches) {
+    // Setup monad parameters for all branches according the effect info.
     if (info.memory || info.load) {
       AddMonadParameters(branches, "u", kUMonad->ToAbstract());
     }
     if (info.io) {
       AddMonadParameters(branches, "io", kIOMonad->ToAbstract());
+    }
+    // Set merged effect info to both branches.
+    for (auto &branch : branches) {
+      branch->SetEffectInfo(info);
+      // Update caller if it is existed.
+      UpdateBranchCaller(branch);
     }
   }
 
@@ -387,6 +458,12 @@ class SideEffectFinder {
       // Special handling for Switch primitive.
       return TraceSwitchEffectInfo(cnode);
     }
+
+    if (IsPrimitiveEquals(prim, prim::kPrimTupleGetItem)) {
+      // Trace tuple_getitem.
+      return TraceTupleEffectInfo(cnode);
+    }
+
     // For high-order pritimive such as Partial,
     // we trace effect info from its argument.
     int index = GetSideEffectPropagate(prim);
@@ -472,15 +549,25 @@ class SideEffectFinder {
   // Trace effect info from function parameter.
   EffectInfo TraceEffectInfo(const ParameterPtr &para) {
     EffectInfo info{EffectInfo::kDetected, false, false, false};
+    ForEachRealArguments(para, [this, &info](const AnfNodePtr &arg) {
+      // Merge caller input effect info.
+      auto input_info = TraceEffectInfo(arg);
+      info.Merge(input_info);
+    });
+    return info;
+  }
+
+  void ForEachRealArguments(const ParameterPtr &para, std::function<void(const AnfNodePtr &)> handler) {
     auto func_graph = para->func_graph();
-    if (func_graph == nullptr) {
-      return info;
-    }
+    MS_EXCEPTION_IF_NULL(func_graph);
     // Find index of the parameter, starts from 0.
     const int para_index = GetParameterIndex(func_graph, para);
     const size_t input_index = static_cast<size_t>(para_index) + 1;
     // Search user cnodes of the func graph.
     auto &users = func_graph->func_graph_cnodes_index();
+    if (users.empty()) {
+      MS_LOG(WARNING) << "Unused graph for parameter " << para->DebugString() << std::endl;
+    }
     for (auto &user : users) {
       auto use_index = user.first->second;
       if (use_index != 0) {
@@ -490,12 +577,9 @@ class SideEffectFinder {
       // Caller cnode.
       auto cnode = dyn_cast<CNode>(user.first->first);
       if (cnode && input_index < cnode->size()) {
-        // Merge caller input effect info.
-        auto input_info = TraceEffectInfo(cnode->input(input_index));
-        info.Merge(input_info);
+        handler(cnode->input(input_index));
       }
     }
-    return info;
   }
 
   // For call node, returns effect info of the callee graph.
@@ -630,12 +714,75 @@ class SideEffectFinder {
     return info;
   }
 
+  void SaveBranchCaller(const CNodePtr &switch_node, const FuncGraphPtr &branch) {
+    auto manager = branch->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+    auto &node_users = manager->node_users();
+    auto found = node_users.find(switch_node);
+    if (found == node_users.end()) {
+      MS_LOG(WARNING) << "Caller not found for " << switch_node->DebugString() << std::endl;
+      return;
+    }
+    if (found->second.size() != 1) {
+      MS_LOG(WARNING) << "Wrong callers " << found->second.size() << " for " << switch_node->DebugString() << std::endl;
+      return;
+    }
+    auto &user = *found->second.begin();
+    auto cnode = dyn_cast<CNode>(user.first);
+    if (cnode != nullptr || user.second == 0) {
+      branch_caller_map.emplace(branch, cnode);
+    }
+  }
+
+  void UpdateBranchCaller(const FuncGraphPtr &branch) {
+    auto iter = branch_caller_map.find(branch);
+    if (iter == branch_caller_map.end()) {
+      return;
+    }
+    auto &caller = iter->second;
+    auto &info = branch->GetEffectInfo();
+    if (info.memory || info.load) {
+      // Add u monad argument to caller if need.
+      AddMonadArgument(caller, kUMonad);
+    }
+    if (info.io) {
+      // Add io monad argument to caller if need.
+      AddMonadArgument(caller, kIOMonad);
+    }
+  }
+
+  void AddMonadArgument(const CNodePtr &cnode, const ValuePtr &monad) {
+    auto monad_abs = monad->ToAbstract();
+    for (size_t i = 1; i < cnode->size(); ++i) {
+      auto abs = cnode->inputs().at(i)->abstract();
+      if (abs != nullptr && *abs == *monad_abs) {
+        // Skip if monad argument already existed.
+        return;
+      }
+    }
+    // Add monad argument if not yet.
+    auto monad_input = NewValueNode(monad);
+    monad_input->set_abstract(monad_abs);
+    if ((monad == kUMonad) && cnode->size() > 1) {
+      // Insert u monad before io monad.
+      size_t last_index = cnode->size() - 1;
+      cnode->add_input(cnode->input(last_index));
+      cnode->set_input(last_index, monad_input);
+    } else {
+      // Add monad as the last input.
+      cnode->add_input(monad_input);
+    }
+  }
+
  private:
   // The root graph.
   FuncGraphPtr root_;
 
   // SCC map.
   SccMap scc_map_;
+
+  // Single branch (in switch) and its caller cnode.
+  std::map<FuncGraphPtr, CNodePtr> branch_caller_map;
 
 };  // class SideEffectFinder
 

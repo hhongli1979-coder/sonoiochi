@@ -298,7 +298,14 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
   };
   func->Visit(build_evaluator);
 
-  return ExecuteEvaluators(infs, conf, args_conf_list);
+  auto eval_result = ExecuteEvaluators(infs, conf, args_conf_list);
+  // If a CNode with FuncGraph which has side effect, then don't Eval that CNode to a constant abstract value,
+  // otherwise that FuncGraph may not be specialized, so side effect is lost.
+  auto fg = GetCNodeFuncGraph(cnode);
+  if (fg != nullptr && !fg->isolate_nodes().empty()) {
+    eval_result = std::make_shared<EvalResult>(eval_result->abstract()->Broaden(), eval_result->attribute());
+  }
+  return eval_result;
 }
 
 EvalResultPtr AnalysisEngine::Execute(const AbstractFunctionPtr &func, const AbstractBasePtrList &args_spec_list) {

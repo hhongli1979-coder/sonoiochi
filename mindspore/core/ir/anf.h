@@ -448,6 +448,9 @@ static S GetValue(const ValuePtr &value) {
 
 std::string GetCNodeFuncName(CNodePtr cnode);
 
+// used to get FuncGraphPtr from a cnode first input
+FuncGraphPtr GetCNodeFuncGraph(const AnfNodePtr &node);
+
 // used to check whether an AnfNode is a cnode with a kind of Primitive as first input
 bool IsPrimitiveCNode(const AnfNodePtr &node, const PrimitivePtr &value = nullptr);
 
