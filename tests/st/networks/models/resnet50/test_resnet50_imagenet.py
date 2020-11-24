@@ -155,7 +155,8 @@ def train_process(q, device_id, epoch_size, device_num, enable_hccl):
     # train dataset
     dataset = create_dataset(dataset_path=dataset_path, do_train=True,
                              repeat_num=1, batch_size=config.batch_size)
-
+    
+    print("WHAT IS MY BATCH", config.batch_size)
     step_size = dataset.get_dataset_size()
     eval_interval = config.eval_interval
     dataset.__loop_size__ = step_size * eval_interval
@@ -256,12 +257,16 @@ def train_process_thor(q, device_id, epoch_size, device_num, enable_hccl):
                              repeat_num=1, batch_size=thor_config.batch_size)
 
     step_size = dataset.get_dataset_size()
+    my_batch_size = dataset.get_batch_size()
+    print("MY SIZE", my_batch_size)
     eval_interval = thor_config.eval_interval
 
     # evalutation dataset
     eval_dataset = create_dataset(dataset_path=eval_path, do_train=False,
                                   repeat_num=1, batch_size=thor_config.eval_batch_size)
 
+    eval_batch_size = eval_dataset.get_batch_size()
+    print("MY SIZE", eval_batch_size)
     # loss scale
     loss_scale = FixedLossScaleManager(thor_config.loss_scale, drop_overflow_update=False)
 
