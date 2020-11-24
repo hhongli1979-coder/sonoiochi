@@ -95,12 +95,8 @@ def test_float():
 def test_tensor_abs():
     x1 = ms.Tensor([-1, 2, -3])
     x2 = ms.Tensor([[-1, -2, 3], [-1, -2, 3]])
-    x3 = ms.Tensor([1., 2., 3.])
-    x4 = ms.Tensor([[1., 2., 3.], [-1., -2., -3.]])
     assert x1.abs().asnumpy().sum() == 6
     assert x2.abs().asnumpy().sum() == 12
-    assert x3.abs().asnumpy().sum() == 6.
-    assert x4.abs().asnumpy().sum() == 12.
 
 
 def test_tensor_mean():
@@ -113,7 +109,7 @@ def test_tensor_mean():
     assert x2.mean(axis=0).asnumpy()[0][0] == 3.
     assert x2.mean(axis=1).asnumpy()[0][0] == 2.
     assert x2.mean(axis=2).asnumpy()[0][0] == 1.5
-    
+
 
 def test_tensor_method_sub():
     """test_tensor_method_sub"""
