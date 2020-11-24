@@ -45,7 +45,7 @@ class Grad(nn.Cell):
         return self.grad(self.network)(images, grads)
 
 
-def test_net():
+def skip_net():
     image = np.random.random(size=(32, 3, 16, 16)).astype(np.float32)
     grads = np.random.random(size=(32, 3, 2, 2)).astype(np.float32)
     grad = Grad(Net())

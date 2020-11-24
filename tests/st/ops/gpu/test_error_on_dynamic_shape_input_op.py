@@ -21,7 +21,7 @@ import mindspore.context as context
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_error_on_dynamic_shape_input_is_dynamic():
+def skip_error_on_dynamic_shape_input_is_dynamic():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
     error_on_dynamic_shape_input = inner.ErrorOnDynamicShapeInput()
@@ -49,7 +49,7 @@ def test_error_on_dynamic_shape_input_is_dynamic():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_error_on_dynamic_shape_input_not_dynamic():
+def skip_error_on_dynamic_shape_input_not_dynamic():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
     error_on_dynamic_shape_input = inner.ErrorOnDynamicShapeInput()

@@ -24,7 +24,7 @@ from mindspore.ops import operations as P
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_sqrt():
+def skip_sqrt():
     x_np = np.random.rand(2, 3, 4, 4).astype(np.float32)
 
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")

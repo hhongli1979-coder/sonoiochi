@@ -331,7 +331,7 @@ def resnet50(num_classes):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_trainTensor(num_classes=10, epoch=8, batch_size=1):
+def skip_trainTensor(num_classes=10, epoch=8, batch_size=1):
     net = resnet50(num_classes)
     lr = 0.1
     momentum = 0.9
@@ -355,7 +355,7 @@ def test_trainTensor(num_classes=10, epoch=8, batch_size=1):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_trainTensor_big_batchSize(num_classes=10, epoch=8, batch_size=338):
+def skip_trainTensor_big_batchSize(num_classes=10, epoch=8, batch_size=338):
     net = resnet50(num_classes)
     lr = 0.1
     momentum = 0.9
@@ -379,7 +379,7 @@ def test_trainTensor_big_batchSize(num_classes=10, epoch=8, batch_size=338):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_trainTensor_amp(num_classes=10, epoch=18, batch_size=16):
+def skip_trainTensor_amp(num_classes=10, epoch=18, batch_size=16):
     net = resnet50(num_classes)
     lr = 0.1
     momentum = 0.9

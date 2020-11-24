@@ -40,7 +40,7 @@ def SoftplusCompute(x):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_softplus_1d():
+def skip_softplus_1d():
     x_np = np.random.random((50,)).astype(np.float32)
     y_np = SoftplusCompute(x_np)
 
@@ -54,7 +54,7 @@ def test_softplus_1d():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_softplus_2d():
+def skip_softplus_2d():
     x_np = np.random.random((50, 40)).astype(np.float32)
     y_np = SoftplusCompute(x_np)
 
@@ -68,7 +68,7 @@ def test_softplus_2d():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_softplus_4d():
+def skip_softplus_4d():
     x_np = np.random.random((32, 3, 224, 224)).astype(np.float32)
     y_np = SoftplusCompute(x_np)
 
@@ -82,7 +82,7 @@ def test_softplus_4d():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_softplus_neg():
+def skip_softplus_neg():
     x_np = np.random.random((32, 3, 224, 224)).astype(np.float32) * -1
     y_np = SoftplusCompute(x_np)
 
@@ -95,7 +95,7 @@ def test_softplus_neg():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_softplus_4d_fp16():
+def skip_softplus_4d_fp16():
     x_np = np.random.random((32, 3, 224, 224)).astype(np.float16)
     y_np = SoftplusCompute(x_np)
 

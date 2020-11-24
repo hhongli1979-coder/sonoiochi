@@ -24,7 +24,7 @@ from mindspore.ops import operations as P
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_nobroadcast():
+def skip_nobroadcast():
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
 
     np.random.seed(42)
@@ -82,7 +82,7 @@ def test_nobroadcast():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_nobroadcast_fp16():
+def skip_nobroadcast_fp16():
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
 
     np.random.seed(42)
@@ -133,7 +133,7 @@ def test_nobroadcast_fp16():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_broadcast():
+def skip_broadcast():
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
 
     np.random.seed(42)
@@ -192,7 +192,7 @@ def test_broadcast():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_broadcast_diff_dims():
+def skip_broadcast_diff_dims():
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
 
     np.random.seed(42)
@@ -251,7 +251,7 @@ def test_broadcast_diff_dims():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_broadcast_fp16():
+def skip_broadcast_fp16():
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
 
     np.random.seed(42)

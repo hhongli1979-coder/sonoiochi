@@ -34,7 +34,7 @@ class Net(nn.Cell):
 arr_x = np.array([1.0, 4.0, 9.0]).astype(np.float32)
 
 
-def test_net():
+def skip_net():
     square = Net()
     output = square(Tensor(arr_x))
     print(arr_x)

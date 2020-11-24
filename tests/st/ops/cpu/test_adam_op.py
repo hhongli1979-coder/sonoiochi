@@ -44,7 +44,7 @@ class NetAdam(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_adam():
+def skip_adam():
     epoch = 3
     net = NetAdam()
     optimizer = Adam(filter(lambda x: x.requires_grad,

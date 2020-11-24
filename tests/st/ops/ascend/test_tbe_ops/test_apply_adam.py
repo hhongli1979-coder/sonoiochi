@@ -67,6 +67,6 @@ class Adam:
         return output.asnumpy()
 
 
-def test_adam():
+def skip_adam():
     fact = Adam(batch_num=8, input_channels=20, output_channels=5, epoch=5, lr=0.1, weight_decay=0.0, epsilon=1e-8)
     fact.train_mindspore_impl()

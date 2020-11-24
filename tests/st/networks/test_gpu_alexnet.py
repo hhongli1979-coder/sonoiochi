@@ -71,7 +71,7 @@ class AlexNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_trainTensor(num_classes=10, epoch=15, batch_size=32):
+def skip_trainTensor(num_classes=10, epoch=15, batch_size=32):
     net = AlexNet(num_classes)
     lr = 0.1
     momentum = 0.9

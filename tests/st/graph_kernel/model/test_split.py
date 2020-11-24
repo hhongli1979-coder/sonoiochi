@@ -324,7 +324,7 @@ def graph_mo_4():
     return gb.get()[0]
 
 
-def test_binary_split():
+def skip_binary_split():
     """Test binary split"""
     def _test(graph, expected_space_size):
         print("********* test on graph : {} *************".format(graph.name))
@@ -343,7 +343,7 @@ def test_binary_split():
     _test(graph_6(), 24)
 
 
-def test_resolve_connnected_graphs():
+def skip_resolve_connnected_graphs():
     """Test resolve connected graphs"""
     graph = graph_5()
     sp = split.GraphSpliter(graph)
@@ -361,7 +361,7 @@ def test_resolve_connnected_graphs():
     assert len(graphs) == 3
 
 
-def test_split():
+def skip_split():
     """Test split"""
     def _print_cost(name, c):
         print("%s\tdma_ratio=%f, saturation=%f, mix_saturation=%f, type=%s" %
@@ -387,7 +387,7 @@ def test_split():
     # _test(graph_4())
 
 
-def test_estimate():
+def skip_estimate():
     """Test estimate"""
     graph = graph_5()
     e = estimate.Estimator(graph)
@@ -395,7 +395,7 @@ def test_estimate():
     print(e.iter_space)
 
 
-def test_pattern_split():
+def skip_pattern_split():
     """Test pattern split"""
     def _test(graph, expect_n=0):
         print("************* main graph **************")

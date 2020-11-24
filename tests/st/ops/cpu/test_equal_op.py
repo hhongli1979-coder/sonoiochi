@@ -42,7 +42,7 @@ class NetEqualBool(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_equal_bool():
+def skip_equal_bool():
     Equal = NetEqualBool()
     output = Equal()
     print("================================")
@@ -67,7 +67,7 @@ class NetEqualInt(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_equal_int():
+def skip_equal_int():
     Equal = NetEqualInt()
     output = Equal()
     print("================================")
@@ -92,7 +92,7 @@ class NetEqualFloat(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_equal_float():
+def skip_equal_float():
     Equal = NetEqualFloat()
     output = Equal()
     print("================================")

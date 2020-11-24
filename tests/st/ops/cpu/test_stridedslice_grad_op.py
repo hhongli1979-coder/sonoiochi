@@ -41,7 +41,7 @@ class StridedSliceGrad(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_slice():
+def skip_slice():
     x = Tensor(np.array([[[1., 1., 1.], [2, 2, 2]], [[3, 3, 3], [4, 4, 4]], [[5, 5, 5], [6, 7, 8]]]).astype(np.float32))
     dy = Tensor(np.array([[[5., 1., 5.], [6., 1., 8.]]]).astype(np.float32))
     ssg = StridedSliceGrad()
@@ -63,7 +63,7 @@ class StridedSliceGrad2(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_slice2():
+def skip_slice2():
     x = Tensor(np.arange(2 * 4 * 2).reshape(2, 4, 2), mstype.float32)
     dy = Tensor(np.arange(4 * 2).reshape(4, 2), mstype.float32)
     ssg = StridedSliceGrad2()

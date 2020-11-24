@@ -147,7 +147,7 @@ class TestSummary:
     @pytest.mark.level0
     @pytest.mark.platform_x86_ascend_training
     @pytest.mark.env_onecard
-    def test_summary_ascend(self):
+    def skip_summary_ascend(self):
         """Test summary ascend."""
         context.set_context(mode=context.GRAPH_MODE)
         self._run_network()

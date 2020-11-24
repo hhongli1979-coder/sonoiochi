@@ -16,6 +16,6 @@
 import os
 
 
-def test_expand_loss():
+def skip_expand_loss():
     ret = os.system("sh run_onehot_model_parallel.sh")
     assert ret == 0

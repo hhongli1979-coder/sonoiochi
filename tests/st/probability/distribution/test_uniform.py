@@ -34,7 +34,7 @@ class Prob(nn.Cell):
     def construct(self, x_):
         return self.u.prob(x_)
 
-def test_pdf():
+def skip_pdf():
     """
     Test pdf.
     """
@@ -57,7 +57,7 @@ class LogProb(nn.Cell):
     def construct(self, x_):
         return self.u.log_prob(x_)
 
-def test_log_likelihood():
+def skip_log_likelihood():
     """
     Test log_pdf.
     """
@@ -80,7 +80,7 @@ class KL(nn.Cell):
     def construct(self, x_, y_):
         return self.u.kl_loss('Uniform', x_, y_)
 
-def test_kl_loss():
+def skip_kl_loss():
     """
     Test kl_loss.
     """
@@ -105,7 +105,7 @@ class Basics(nn.Cell):
     def construct(self):
         return self.u.mean(), self.u.sd()
 
-def test_basics():
+def skip_basics():
     """
     Test mean/standard deviation.
     """
@@ -129,7 +129,7 @@ class Sampling(nn.Cell):
     def construct(self, low=None, high=None):
         return self.u.sample(self.shape, low, high)
 
-def test_sample():
+def skip_sample():
     """
     Test sample.
     """
@@ -152,7 +152,7 @@ class CDF(nn.Cell):
     def construct(self, x_):
         return self.u.cdf(x_)
 
-def test_cdf():
+def skip_cdf():
     """
     Test cdf.
     """
@@ -208,7 +208,7 @@ class EntropyH(nn.Cell):
     def construct(self):
         return self.u.entropy()
 
-def test_entropy():
+def skip_entropy():
     """
     Test entropy.
     """
@@ -234,7 +234,7 @@ class CrossEntropy(nn.Cell):
         cross_entropy = self.u.cross_entropy('Uniform', x_, y_)
         return h_sum_kl - cross_entropy
 
-def test_log_cdf():
+def skip_log_cdf():
     """
     Test log_cdf.
     """
@@ -246,7 +246,7 @@ def test_log_cdf():
     tol = 1e-6
     assert (np.abs(output.asnumpy() - expect_logcdf) < tol).all()
 
-def test_survival():
+def skip_survival():
     """
     Test survival function.
     """
@@ -258,7 +258,7 @@ def test_survival():
     tol = 1e-6
     assert (np.abs(output.asnumpy() - expect_survival) < tol).all()
 
-def test_log_survival():
+def skip_log_survival():
     """
     Test log survival function.
     """
@@ -270,7 +270,7 @@ def test_log_survival():
     tol = 1e-6
     assert (np.abs(output.asnumpy() - expect_logsurvival) < tol).all()
 
-def test_cross_entropy():
+def skip_cross_entropy():
     """
     Test cross_entropy.
     """

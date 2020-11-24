@@ -46,7 +46,7 @@ def ms_transpose(input_, perm_in):
     print(output.asnumpy())
 
 
-def test_net():
+def skip_net():
     input_ = np.random.randn(8, 24, 1, 1).astype(np.float16)
     perm = (0, 2, 3, 1)
     ms_transpose(input_, perm)

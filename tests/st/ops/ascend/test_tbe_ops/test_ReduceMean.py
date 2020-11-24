@@ -37,7 +37,7 @@ class Net(nn.Cell):
 x1 = np.random.randn(64).astype(np.float32)
 
 
-def test_net():
+def skip_net():
     keepdims = False
     axis = -1
     Reduce_mean = Net(keepdims, axis)

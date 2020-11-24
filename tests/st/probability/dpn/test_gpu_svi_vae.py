@@ -88,7 +88,7 @@ def create_dataset(data_path, batch_size=32, repeat_size=1,
     return mnist_ds
 
 
-def test_svi_vae():
+def skip_svi_vae():
     # define the encoder and decoder
     encoder = Encoder()
     decoder = Decoder()

@@ -193,7 +193,7 @@ class NotOperation(nn.Cell):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_simple_if():
+def skip_simple_if():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     x = np.array(3).astype(np.float32)
     y = np.array(2).astype(np.float32)
@@ -211,7 +211,7 @@ def test_simple_if():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_simple_if_with_assign():
+def skip_simple_if_with_assign():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     x = np.array(0).astype(np.float32)
     y = np.array(1).astype(np.float32)
@@ -227,7 +227,7 @@ def test_simple_if_with_assign():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_if_in_if():
+def skip_if_in_if():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     x = np.array(2.345678).astype(np.float32)
     y = np.array(1.234567).astype(np.float32)
@@ -241,7 +241,7 @@ def test_if_in_if():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_if_by_if_by_if():
+def skip_if_by_if_by_if():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     x = np.array(2.345678).astype(np.float32)
     y = np.array(1.234567).astype(np.float32)
@@ -259,7 +259,7 @@ def test_if_by_if_by_if():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_simple_while():
+def skip_simple_while():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     x = np.array(True).astype(np.bool)
     y = np.array(False).astype(np.bool)
@@ -275,7 +275,7 @@ def test_simple_while():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_mixed_while_if():
+def skip_mixed_while_if():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     x = np.array(2).astype(np.int32)
     y = np.array(14).astype(np.int32)
@@ -292,7 +292,7 @@ def test_mixed_while_if():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_and_or_operation():
+def skip_and_or_operation():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     x = np.array([0, 1]).astype(np.float32)
     y = np.array([0, 0]).astype(np.float32)

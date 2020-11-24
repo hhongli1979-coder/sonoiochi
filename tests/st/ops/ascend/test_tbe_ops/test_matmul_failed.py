@@ -37,7 +37,7 @@ x1 = np.random.randn(10, 1).astype(np.float32)
 x2 = np.random.randn(100, 1).astype(np.float32)
 
 
-def test_net():
+def skip_net():
     matmul = Net()
     output = matmul(Tensor(x1), Tensor(x2))
     print(x1)

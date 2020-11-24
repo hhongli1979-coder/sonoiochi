@@ -43,14 +43,14 @@ class Net(nn.Cell):
         return self.dense(x)
 
 
-def test_net():
+def skip_net():
     x = np.random.randn(32, 2048).astype(np.float32)
     sens = np.random.randn(32, 1001).astype(np.float32)
     net = Grad(Net())
     output = net(Tensor(x), Tensor(sens))
     print(output.asnumpy())
 
-def test_net_ND():
+def skip_net_ND():
     x = np.random.randn(2, 32, 2048).astype(np.float32)
     sens = np.random.randn(2, 32, 1001).astype(np.float32)
     net = Grad(Net())

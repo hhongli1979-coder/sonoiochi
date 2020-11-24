@@ -132,7 +132,7 @@ class GradWrap(nn.Cell):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_ascend_pynative_lenet():
+def skip_ascend_pynative_lenet():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
 
     epoch_size = 20

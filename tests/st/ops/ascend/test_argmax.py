@@ -33,7 +33,7 @@ class Net(nn.Cell):
         return self.argmax(x)
 
 
-def test_net():
+def skip_net():
     x = np.random.randn(32, 10).astype(np.float32)
     argmax = Net()
     output = argmax(Tensor(x))

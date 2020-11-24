@@ -51,7 +51,7 @@ class Net(nn.Cell):
                 self.all_reduce3(self.x3))
 
 
-def test_AllReduce():
+def skip_AllReduce():
     all_reduce = Net()
     output = all_reduce()
 
@@ -97,7 +97,7 @@ class Net2(nn.Cell):
         return (x_, y, z)
 
 
-def test_AllReduce2():
+def skip_AllReduce2():
     all_reduce = Net2()
     output = all_reduce()
 

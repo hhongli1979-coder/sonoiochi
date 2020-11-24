@@ -58,7 +58,7 @@ def cmp_min(a, b):
     print(out_me)
 
 
-def test_minimum_2_2():
+def skip_minimum_2_2():
     a = np.random.randn(2, 2, 1, 1).astype(np.float32)
     b = np.random.randn(2, 2, 1, 1).astype(np.float32)
     cmp_min(a, b)

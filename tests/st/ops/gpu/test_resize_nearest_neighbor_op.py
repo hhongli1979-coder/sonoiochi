@@ -172,7 +172,7 @@ def resize_nn_grayscale_not_integer_ratio(datatype):
     np.testing.assert_array_equal(output.asnumpy(), input_tensor.asnumpy())
 
 
-def test_resize_nn_rgb_integer_ratio():
+def skip_resize_nn_rgb_integer_ratio():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
     input_tensor = Tensor(np.array(
         [[[[1, 2, 3], [4, 5, 6], [7, 8, 9]],
@@ -294,7 +294,7 @@ def test_resize_nn_rgb_integer_ratio():
     np.testing.assert_array_equal(output.asnumpy(), input_tensor.asnumpy())
 
 
-def test_resize_nn_rgb_not_integer_ratio():
+def skip_resize_nn_rgb_not_integer_ratio():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
     input_tensor = Tensor(np.array([[[[1, 2, 3, 4],
                                       [5, 6, 7, 8],
@@ -475,7 +475,7 @@ def resize_nn_grayscale_align_corners(datatype):
     np.testing.assert_raises(AssertionError, np.testing.assert_array_equal, output.asnumpy(), expected_output.asnumpy())
 
 
-def test_resize_nn_rgb_multiple():
+def skip_resize_nn_rgb_multiple():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
     input_tensor = Tensor(np.array([[[[1, 2, 3, 4, 5],
                                       [6, 7, 8, 9, 10]],
@@ -512,7 +512,7 @@ def test_resize_nn_rgb_multiple():
     np.testing.assert_array_equal(output.asnumpy(), expected_output.asnumpy())
 
 
-def test_resize_nn_rgb_align_corners():
+def skip_resize_nn_rgb_align_corners():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
     input_tensor = Tensor(np.array([[[[1, 2, 3, 4], [5, 6, 7, 8]],
                                      [[11, 12, 13, 14], [15, 16, 17, 18]],
@@ -532,28 +532,28 @@ def test_resize_nn_rgb_align_corners():
     np.testing.assert_raises(AssertionError, np.testing.assert_array_equal, output.asnumpy(), expected_output.asnumpy())
 
 
-def test_resize_nn_grayscale_integer_ratio_half():
+def skip_resize_nn_grayscale_integer_ratio_half():
     resize_nn_grayscale_integer_ratio(np.float16)
 
-def test_resize_nn_grayscale_integer_ratio_float():
+def skip_resize_nn_grayscale_integer_ratio_float():
     resize_nn_grayscale_integer_ratio(np.float32)
 
-def test_resize_nn_grayscale_not_integer_ratio_half():
+def skip_resize_nn_grayscale_not_integer_ratio_half():
     resize_nn_grayscale_not_integer_ratio(np.float16)
 
-def test_resize_nn_grayscale_not_integer_ratio_float():
+def skip_resize_nn_grayscale_not_integer_ratio_float():
     resize_nn_grayscale_not_integer_ratio(np.float32)
 
-def test_resize_nn_grayscale_multiple_half():
+def skip_resize_nn_grayscale_multiple_half():
     resize_nn_grayscale_multiple_images(np.float16)
 
-def test_resize_nn_grayscale_multiple_float():
+def skip_resize_nn_grayscale_multiple_float():
     resize_nn_grayscale_multiple_images(np.float32)
 
-def test_resize_nn_grayscale_align_corners_half():
+def skip_resize_nn_grayscale_align_corners_half():
     resize_nn_grayscale_align_corners(np.float16)
 
-def test_resize_nn_grayscale_align_corners_float():
+def skip_resize_nn_grayscale_align_corners_float():
     resize_nn_grayscale_align_corners(np.float32)
 
 

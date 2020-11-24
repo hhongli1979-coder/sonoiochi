@@ -39,7 +39,7 @@ value = np.array([[1, 2], [3, 4.0]]).astype(np.float32)
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_assign():
+def skip_assign():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     var = Tensor(x)
     assign = Net(var)

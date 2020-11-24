@@ -45,7 +45,7 @@ def me_stridedslice(input1, begin, end, stride):
     print(output.asnumpy())
 
 
-def test_stridedslice_input_2d():
+def skip_stridedslice_input_2d():
     input_ = np.random.randn(5, 5).astype(np.int32)
     begin = (0, 0)
     end = (2, 2)
@@ -54,7 +54,7 @@ def test_stridedslice_input_2d():
     me_stridedslice(input_, begin, end, stride)
 
 
-def test_stridedslice_input_3d():
+def skip_stridedslice_input_3d():
     input_ = np.random.randn(5, 5, 5).astype(np.float32)
     begin = (0, 0, 0)
     end = (3, 3, 3)

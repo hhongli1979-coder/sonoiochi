@@ -34,7 +34,7 @@ class Net(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_Sub():
+def skip_Sub():
     np_x0 = np.random.uniform(-2, 2, (2, 3, 4, 4)).astype(np.float32)
     np_y0 = np.random.uniform(-2, 2, (2, 3, 4, 4)).astype(np.float32)
     np_x1 = np.random.uniform(-2, 2, (2, 3, 4, 4)).astype(np.float32)

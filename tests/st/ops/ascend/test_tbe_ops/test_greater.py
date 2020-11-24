@@ -48,7 +48,7 @@ def me_greater(inputa, inputb):
 
 
 @pytest.mark.ssd_tbe
-def test_greater_2d_scalar0():
+def skip_greater_2d_scalar0():
     a = np.random.randint(-5, 5, [8, 32]).astype(np.int32)
     b = np.random.randint(-5, 5, [8, 32]).astype(np.int32)
     out_me = me_greater(Tensor(a), Tensor(b))

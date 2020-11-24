@@ -34,7 +34,7 @@ class Net(nn.Cell):
         return self.embedding(param, index, self.offset)
 
 
-def test_embedding_lookup_sparse():
+def skip_embedding_lookup_sparse():
     params = Tensor(np.array([[8, 9], [10, 11], [12, 13], [14, 15]]), mstype.int32)
     indices = Tensor(np.array([[5, 2], [8, 5]]), mstype.int32)
     offset = 4

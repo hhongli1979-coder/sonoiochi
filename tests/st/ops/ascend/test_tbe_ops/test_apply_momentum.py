@@ -39,7 +39,7 @@ class Net(nn.Cell):
         return self.apply_momentum(self.variable, self.accumulation, self.learning_rate, self.gradient, self.momentum)
 
 
-def test_net():
+def skip_net():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     apply_momentum = Net()
     output = apply_momentum()

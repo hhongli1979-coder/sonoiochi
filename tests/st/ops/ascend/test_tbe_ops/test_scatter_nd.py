@@ -35,7 +35,7 @@ arr_indices = np.array([[0, 1], [1, 1]]).astype(np.int32)
 arr_update = np.array([3.2, 1.1]).astype(np.float32)
 
 
-def test_net():
+def skip_net():
     scatternd = Net()
     print(arr_indices)
     print(arr_update)

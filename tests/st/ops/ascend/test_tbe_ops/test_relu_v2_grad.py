@@ -44,7 +44,7 @@ class Net(nn.Cell):
         return self.relu_v2(x)
 
 
-def test_net():
+def skip_net():
     x = Tensor(np.ones((2, 3, 3, 4)).astype(np.float32))
     relu_net = Net()
     relu_output = relu_net(x)
