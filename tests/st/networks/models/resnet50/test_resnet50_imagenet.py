@@ -158,6 +158,7 @@ def train_process(q, device_id, epoch_size, device_num, enable_hccl):
     
     print("WHAT IS MY BATCH", config.batch_size)
     step_size = dataset.get_dataset_size()
+    print("MY DATASET SIZE", step_size)
     eval_interval = config.eval_interval
     dataset.__loop_size__ = step_size * eval_interval
 
