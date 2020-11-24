@@ -290,20 +290,20 @@ class Tensor(Tensor_):
         if axis is None:
             axis = ()
         return tensor_operator_registry.get('any')(keep_dims)(self, axis)
-    
+
     def abs(self):
         """
-        Return absolute value element-wisely
+        Return absolute value element-wisely.
 
         Returns:
             Tensor, has the same data type as x.
         """
         return tensor_operator_registry.get('abs')()(self)
-    
+
     def mean(self, axis=(), keep_dims=False):
         """
-        Reduce a dimension of a tensor by averaging all elements in the dimension
-        
+        Reduce a dimension of a tensor by averaging all elements in the dimension.
+
         Args:
             axis (Union[None, int, tuple(int)): Dimensions of reduction,
                 when axis is None or empty tuple, reduce all dimensions.
