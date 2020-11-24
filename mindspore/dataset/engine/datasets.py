@@ -1124,7 +1124,7 @@ class Dataset:
         return dataset
 
     @check_device_send
-    def device_que(self, prefetch_size=None, send_epoch_end=True, create_data_info_queue=False):
+    def device_que(self, prefetch_size=None, send_epoch_end=True):
         """
         Return a transferred Dataset that transfers data through a device.
 
@@ -1132,8 +1132,6 @@ class Dataset:
             prefetch_size (int, optional): Prefetch number of records ahead of the
                 user's request (default=None).
             send_epoch_end (bool, optional): Whether to send end of sequence to device or not (default=True).
-            create_data_info_queue (bool, optional): Whether to create queue which stores
-                types and shapes of data or not(default=False).
 
         Note:
             If device is Ascend, features of data will be transferred one by one. The limitation
@@ -1142,17 +1140,15 @@ class Dataset:
         Return:
             TransferDataset, dataset for transferring.
         """
-        return self.to_device(send_epoch_end=send_epoch_end, create_data_info_queue=create_data_info_queue)
+        return self.to_device(send_epoch_end=send_epoch_end)
 
     @check_device_send
-    def to_device(self, send_epoch_end=True, create_data_info_queue=False):
+    def to_device(self, send_epoch_end=True):
         """
         Transfer data through CPU, GPU or Ascend devices.
 
         Args:
             send_epoch_end (bool, optional): Whether to send end of sequence to device or not (default=True).
-            create_data_info_queue (bool, optional): Whether to create queue which stores
-                types and shapes of data or not(default=False).
 
         Note:
             If device is Ascend, features of data will be transferred one by one. The limitation
@@ -1164,51 +1160,7 @@ class Dataset:
         Raises:
             RuntimeError: If distribution file path is given but failed to read.
         """
-        queue_name = str(uuid.uuid1())
-
-        if context:
-            device_type = context.get_context("device_target")
-        else:
-            device_type = "CPU"
-
-        if device_type == "":
-            raise TypeError("Please set device_type in context")
-
-        if device_type not in ('Ascend', 'GPU', 'CPU'):
-            raise ValueError("Only CPU, Ascend or GPU device type is supported.")
-
-        def get_distribution(output_dataset):
-            dev_id = 0
-            if isinstance(output_dataset, (Cifar10Dataset, Cifar100Dataset, GeneratorDataset, ImageFolderDataset,
-                                           ManifestDataset, MnistDataset, VOCDataset, CocoDataset, CelebADataset,
-                                           MindDataset)):
-                sampler = output_dataset.sampler
-                if isinstance(sampler, samplers.DistributedSampler):
-                    dev_id = sampler.shard_id
-                return "", dev_id
-            if isinstance(output_dataset, (TFRecordDataset, TextFileDataset, CLUEDataset, CSVDataset)):
-                if output_dataset.shard_id is not None:
-                    dev_id = output_dataset.shard_id
-                return "", dev_id
-
-            if not output_dataset.children:
-                raise RuntimeError("Unknown output_dataset: {}.".format(type(output_dataset)))
-            input_dataset = output_dataset.children[0]
-            return get_distribution(input_dataset)
-
-        distribution_path, device_id = get_distribution(self)
-        if distribution_path == "":
-            return TransferDataset(self, queue_name, device_id, device_type, send_epoch_end, create_data_info_queue)
-        try:
-            with open(distribution_path, 'r') as distribution_f:
-                dist = json.load(distribution_f)
-                device_id = dist["deviceId"]
-        except json.decoder.JSONDecodeError:
-            raise RuntimeError("Json decode error when load distribution file.")
-        except Exception:
-            raise RuntimeError("Failed to read Distribution file.")
-
-        return TransferDataset(self, queue_name, device_id, device_type, send_epoch_end, create_data_info_queue)
+        return TransferDataset(self, send_epoch_end)
 
     @check_save
     def save(self, file_name, num_files=1, file_type='mindrecord'):
@@ -2718,29 +2670,33 @@ class TransferDataset(Dataset):
     Args:
         input_dataset (Dataset): Input Dataset to be transferred.
         send_epoch_end (bool, optional): Whether to send end of sequence to device or not (default=True).
-        create_data_info_queue (bool, optional): Whether to create queue which stores
-            types and shapes of data or not(default=False).
+
+    Raises:
+        TypeError: If device_type is empty.
+        ValueError: If device_type is not 'Ascend', 'GPU' or 'CPU'.
+        RuntimeError: If dataset is unknown.
     """
 
-    def __init__(self, input_dataset, queue_name, device_id, device_type, send_epoch_end=True,
-                 create_data_info_queue=False):
-        super().__init__()
-        self.children.append(input_dataset)
-        input_dataset.parent.append(self)
-        self.queue_name = queue_name
-        self._input_indexs = input_dataset.input_indexs
-        self._device_type = device_type
-        self._device_id = device_id
-        self._send_epoch_end = send_epoch_end
-        self.iterator = None
-        self._create_data_info_queue = create_data_info_queue
+    def __init__(self, input_dataset, send_epoch_end=True):
+        super().__init__(children=input_dataset)
+        self.queue_name = str(uuid.uuid1())
+        self.device_type = context.get_context("device_target") if context else "CPU"
+
+        self._send_epoch_end = replace_none(send_epoch_end, True)
+
+        self._to_device = None
+
+    def parse(self, children=None):
+        total_batch = 0
+        if hasattr(self.children[0], "__total_batch__"):
+            total_batch = self.children[0].__total_batch__
+        return cde.TransferNode(children[0], self.queue_name, self.device_type, self._send_epoch_end, total_batch)
 
     def get_args(self):
         args = super().get_args()
         args["send_epoch_end"] = self._send_epoch_end
         if hasattr(self.children[0], "__total_batch__"):
             args["total_batch"] = self.children[0].__total_batch__
-        args["create_data_info_queue"] = self._create_data_info_queue
         return args
 
     def create_dict_iterator(self, num_epochs=-1, output_numpy=False):
@@ -2785,9 +2741,6 @@ class TransferDataset(Dataset):
 
     def __del__(self):
         self.release()
-
-    def get_data_info(self):
-        return self.iterator.depipeline.GetDataInfo()
 
 
 class RangeDataset(MappableDataset):

@@ -79,8 +79,17 @@ std::vector<std::shared_ptr<DatasetOp>> TransferNode::Build() {
     MS_LOG(ERROR) << "Unknown device target.";
     return {};
   }
-  node_ops.push_back(std::make_shared<DeviceQueueOp>(queue_name_, type, device_id_, prefetch_size_, send_epoch_end_,
-                                                     total_batch_, false));
+
+  // Get device ID (shard ID) from children
+  device_id_ = 0;
+  build_status = this->GetShardId(&device_id_);  // remove me after changing return val of Build()
+  RETURN_EMPTY_IF_ERROR(build_status);
+
+  // A vector containing shared pointer to the Dataset Ops that this object will create
+  std::vector<std::shared_ptr<DatasetOp>> node_ops;
+
+  node_ops.push_back(
+    std::make_shared<DeviceQueueOp>(queue_name_, type, device_id_, prefetch_size_, send_epoch_end_, total_batch_));
   return node_ops;
 }
 
