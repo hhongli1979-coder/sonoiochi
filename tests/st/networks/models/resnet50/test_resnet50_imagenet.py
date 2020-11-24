@@ -269,10 +269,12 @@ def train_process_thor(q, device_id, epoch_size, device_num, enable_hccl):
     eval_dataset = create_dataset(dataset_path=eval_path, do_train=False,
                                   repeat_num=1, batch_size=thor_config.eval_batch_size)
 
+    eval_dataset_size = dataset.get_dataset_size()
     eval_batch_size = eval_dataset.get_batch_size()
     eval_out_shapes = dataset.output_shapes()
     print("MY EVAL SIZE", eval_batch_size)
     print("MY EVAL SHAPE", eval_out_shapes)
+    print("MY EVAL DATASET SIZE", eval_dataset_size)
     # loss scale
     loss_scale = FixedLossScaleManager(thor_config.loss_scale, drop_overflow_update=False)
 
