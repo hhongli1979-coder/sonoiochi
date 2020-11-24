@@ -950,6 +950,8 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructKernelGraph(const FuncGraphP
       MS_LOG_EXCEPTION << "construct func graph " << func_graph->ToString() << "fail!";
     }
   }
+  // if a graph jump back unconditionally, return op of this graph will never be executed, so output is null.
+  graph->set_output_null(true);
   AddParameterToGraphInputs(func_graph->parameters(), graph.get());
   graph->SetExecOrderByDefault();
   if (ExistSummaryNode(graph.get())) {
