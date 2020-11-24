@@ -42,6 +42,11 @@ DeviceQueueOp::DeviceQueueOp(std::string channel_name, DeviceType device_type, i
       send_epoch_end_(send_epoch_end),
       stop_send_(false),
       total_batch_(total_batch) {
+  // MS_LOG(ERROR) << "DeviceQueueOp constructor is called with the following parameters: "
+  //               << "\nChannel name: " << channel_name_ << "\ndevice_type_(Ascend=0,GPU=1,CPU=2): " << device_type
+  //               << "\n device id:" << device_id << "\n total_batch:" << total_batch
+  //               << "\n send_epoch_end(0 false, 1 true):" << send_epoch_end
+  //               << "\n stop_send(0 false, 1 true):" << stop_send_ << "\n";
 #ifdef ENABLE_TDTQUE
   ascend_keep_waiting_ = true;
 #endif
