@@ -31,7 +31,7 @@ set_seed(1)
 # @pytest.mark.platform_arm_ascend_training
 # @pytest.mark.platform_x86_ascend_training
 # @pytest.mark.env_onecard
-def test_deepfm():
+def skip_deepfm():
     data_config = DataConfig()
     train_config = TrainConfig()
     device_id = int(os.getenv('DEVICE_ID'))

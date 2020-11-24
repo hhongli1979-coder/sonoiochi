@@ -33,7 +33,7 @@ class Net(nn.Cell):
         return self.relu(x)
 
 
-def test_net():
+def skip_net():
     x = np.random.randn(2, 3, 3, 4).astype(np.float32)
     relu = Net()
     output = relu(Tensor(x))

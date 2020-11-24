@@ -86,6 +86,6 @@ def gelu_backward_me_large_in_impl(x1, x2, output_grad):
     return input_grad[0].asnumpy(), input_grad[1].asnumpy()
 
 
-def test_grad_gelu_input_10240_1024():
+def skip_grad_gelu_input_10240_1024():
     input_shape = [10240, 1024]
     gelu_backward_cmp(input_shape)

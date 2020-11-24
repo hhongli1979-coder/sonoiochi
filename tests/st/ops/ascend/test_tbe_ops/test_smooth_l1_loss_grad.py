@@ -43,7 +43,7 @@ class Grad(nn.Cell):
         return self.grad(self.network)(pred, gt, dout)
 
 
-def test_net():
+def skip_net():
     pred = np.random.randn(2, 4).astype(np.float32)
     gt = np.random.randn(2, 4).astype(np.float32)
     dout = np.random.randn(2, 4).astype(np.float32)

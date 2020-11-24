@@ -34,7 +34,7 @@ class NetReciprocal(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_Reciprocal():
+def skip_Reciprocal():
     x0_np = np.random.uniform(-2, 2, (2, 3, 4, 4)).astype(np.float32)
     x1_np = np.random.uniform(-2, 2, 1).astype(np.float32)
     x0 = Tensor(x0_np)

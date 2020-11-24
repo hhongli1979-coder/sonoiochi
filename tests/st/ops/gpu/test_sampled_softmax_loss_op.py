@@ -20,7 +20,7 @@ import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
 
-def generate_test_data(num_classes, batch_size, sampled):
+def generate_skip_data(num_classes, batch_size, sampled):
     dim = 10
     weights_s = np.linspace(start=1, stop=num_classes * dim, num=num_classes * dim)
     weights_s = np.reshape(weights_s, (num_classes, dim)).astype(np.float32) / 100.0
@@ -39,12 +39,12 @@ def generate_test_data(num_classes, batch_size, sampled):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_sampled_softmax_loss_assigned_sampler():
+def skip_sampled_softmax_loss_assigned_sampler():
     np.random.seed(0)
     num_classes = 7
     batch_size = 3
     labels = [0, 1, 2]
-    (weights, biases, hidden_acts, sampled_vals) = generate_test_data(
+    (weights, biases, hidden_acts, sampled_vals) = generate_skip_data(
         num_classes=num_classes,
         batch_size=batch_size,
         sampled=[4, 0, 2, 3])
@@ -70,7 +70,7 @@ def test_sampled_softmax_loss_assigned_sampler():
     context.set_context(mode=context.PYNATIVE_MODE, device_target='GPU')
     case_not_remove_accidental_hits()
 
-    (weights, biases, hidden_acts, sampled_vals) = generate_test_data(
+    (weights, biases, hidden_acts, sampled_vals) = generate_skip_data(
         num_classes=num_classes,
         batch_size=batch_size,
         sampled=[4, 5, 6, 3])
@@ -99,12 +99,12 @@ def test_sampled_softmax_loss_assigned_sampler():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_sampled_softmax_loss_none_sampler():
+def skip_sampled_softmax_loss_none_sampler():
     np.random.seed(0)
     num_classes = 7
     batch_size = 3
     labels = [0, 1, 2]
-    (weights, biases, hidden_acts, _) = generate_test_data(
+    (weights, biases, hidden_acts, _) = generate_skip_data(
         num_classes=num_classes,
         batch_size=batch_size,
         sampled=[4, 0, 2, 3])
@@ -134,7 +134,7 @@ def test_sampled_softmax_loss_none_sampler():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_sampledsoftmaxloss_reduction_invalid():
+def skip_sampledsoftmaxloss_reduction_invalid():
     # Check 'reduction'
     with pytest.raises(ValueError):
         nn.SampledSoftmaxLoss(num_sampled=4, num_classes=7, reduction="")
@@ -163,5 +163,5 @@ def test_sampledsoftmaxloss_reduction_invalid():
                               sampled_values=sampled_values_wrong_type)
 
 if __name__ == "__main__":
-    test_sampled_softmax_loss_assigned_sampler()
-    test_sampled_softmax_loss_none_sampler()
+    skip_sampled_softmax_loss_assigned_sampler()
+    skip_sampled_softmax_loss_none_sampler()

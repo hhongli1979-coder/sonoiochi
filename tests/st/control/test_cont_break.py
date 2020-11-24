@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-""" test_cont_break """
+""" skip_cont_break """
 import numpy as np
 import pytest
 
@@ -156,7 +156,7 @@ class pass_branch(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_cont_break():
+def skip_cont_break():
     count = 20
     dev = 'CPU'
     run_test(for_loop_with_break, count, dev)

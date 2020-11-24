@@ -33,7 +33,7 @@ class Net(nn.Cell):
         return self.softmax(x)
 
 
-def test_net():
+def skip_net():
     x = np.random.randn(32, 10).astype(np.float32)
     softmax = Net()
     output = softmax(Tensor(x))

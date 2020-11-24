@@ -24,7 +24,7 @@ from mindspore.ops import operations as P
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_broadcast():
+def skip_broadcast():
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
 
     x_np = np.random.rand(3, 1, 5, 1).astype(np.float32)

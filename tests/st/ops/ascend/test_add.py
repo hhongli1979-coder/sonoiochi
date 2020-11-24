@@ -35,7 +35,7 @@ x = np.ones([1, 3, 3, 4]).astype(np.float32)
 y = np.ones([1, 3, 3, 4]).astype(np.float32)
 
 
-def test_net():
+def skip_net():
     add = Net()
     output = add(Tensor(x), Tensor(y))
     print(x)

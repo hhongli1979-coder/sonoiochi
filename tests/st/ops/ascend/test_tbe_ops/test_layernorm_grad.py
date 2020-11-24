@@ -58,7 +58,7 @@ def py_me_layernorm_grad(input_data, normalized_shape, gamma, beta, axis, gradie
     logger.info(out_grad.asnumpy())
 
 
-def test_normal_layernorm_grad_normalize_2d():
+def skip_normal_layernorm_grad_normalize_2d():
     """
     1 input[1, 128, 1024],normalized_shape=[1024],element_affine=False
     """

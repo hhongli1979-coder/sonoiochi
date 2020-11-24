@@ -151,7 +151,7 @@ def train_process(epoch_size, num_classes, batch_size):
     return res
 
 
-def test_resnet_cifar_1p():
+def skip_resnet_cifar_1p():
     epoch_size = 1
     num_classes = 10
     batch_size = 32

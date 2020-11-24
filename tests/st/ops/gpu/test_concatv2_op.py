@@ -55,25 +55,25 @@ def axis32(nptype):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_axis32_float32():
+def skip_axis32_float32():
     axis32(np.float32)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_axis32_int16():
+def skip_axis32_int16():
     axis32(np.int16)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_axis32_uint8():
+def skip_axis32_uint8():
     axis32(np.uint8)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_axis32_bool():
+def skip_axis32_bool():
     axis32(np.bool)
 
 
@@ -112,25 +112,25 @@ def axis43(nptype):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_axis43_float32():
+def skip_axis43_float32():
     axis43(np.float32)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_axis43_int16():
+def skip_axis43_int16():
     axis43(np.int16)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_axis43_uint8():
+def skip_axis43_uint8():
     axis43(np.uint8)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_axis43_bool():
+def skip_axis43_bool():
     axis43(np.bool)
 
 
@@ -160,25 +160,25 @@ def axis21(nptype):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_axis21_float32():
+def skip_axis21_float32():
     axis21(np.float32)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_axis21_int16():
+def skip_axis21_int16():
     axis21(np.int16)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_axis21_uint8():
+def skip_axis21_uint8():
     axis21(np.uint8)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_axis21_bool():
+def skip_axis21_bool():
     axis21(np.bool)
 
 
@@ -211,25 +211,25 @@ def concat_3i(nptype):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_concat_3i_float32():
+def skip_concat_3i_float32():
     concat_3i(np.float32)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_concat_3i_int16():
+def skip_concat_3i_int16():
     concat_3i(np.int16)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_concat_3i_uint8():
+def skip_concat_3i_uint8():
     concat_3i(np.uint8)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_concat_3i_bool():
+def skip_concat_3i_bool():
     cat = Concat3INet()
 
     x1_np = np.random.choice([True, False], (32, 4, 224, 224)).astype(np.bool)
@@ -276,25 +276,25 @@ def concat_4i(nptype):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_concat_4i_float32():
+def skip_concat_4i_float32():
     concat_4i(np.float32)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_concat_4i_int16():
+def skip_concat_4i_int16():
     concat_4i(np.int16)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_concat_4i_uint8():
+def skip_concat_4i_uint8():
     concat_4i(np.uint8)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_concat_4i_bool():
+def skip_concat_4i_bool():
     cat = Concat4INet()
 
     x1_np = np.random.choice([True, False], (32, 4, 224, 224)).astype(np.bool)

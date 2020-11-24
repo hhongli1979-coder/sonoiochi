@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-""" test_multigraph_sink """
+""" skip_multigraph_sink """
 import pytest
 
 import mindspore.context as context
@@ -136,13 +136,13 @@ def while_in_while_in_while(x, y, z):
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
-def test_simple_if():
+def skip_simple_if():
     output = simple_if(c1, c2)
     expect = Tensor([6], mstype.int32)
     assert output == expect
 
 
-def test_if_by_if():
+def skip_if_by_if():
     output = if_by_if(c1, c2)
     expect = Tensor([8], mstype.int32)
     assert output == expect
@@ -152,7 +152,7 @@ def test_if_by_if():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
-def test_if_in_if():
+def skip_if_in_if():
     output = if_in_if(c1, c2, c3)
     expect = Tensor([7], mstype.int32)
     assert output == expect
@@ -162,7 +162,7 @@ def test_if_in_if():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
-def test_simple_while():
+def skip_simple_while():
     output = simple_while(c1, c2)
     expect = Tensor([21], mstype.int32)
     assert output == expect
@@ -172,7 +172,7 @@ def test_simple_while():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
-def test_while_by_while():
+def skip_while_by_while():
     output = while_by_while(c1, c2, c3)
     expect = Tensor([28], mstype.int32)
     assert output == expect
@@ -182,7 +182,7 @@ def test_while_by_while():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
-def test_while_in_while():
+def skip_while_in_while():
     output = while_in_while(c1, c2, c3)
     expect = Tensor([1274], mstype.int32)
     assert output == expect
@@ -192,7 +192,7 @@ def test_while_in_while():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
-def test_while_by_while_in_while():
+def skip_while_by_while_in_while():
     output = while_by_while_in_while(c1, c2, c3)
     expect = Tensor([350], mstype.int32)
     assert output == expect
@@ -202,7 +202,7 @@ def test_while_by_while_in_while():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
-def test_while_in_while_in_while():
+def skip_while_in_while_in_while():
     output = while_in_while_in_while(c1, c2, c3)
     expect = Tensor([2534], mstype.int32)
     assert output == expect

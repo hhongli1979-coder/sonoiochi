@@ -36,7 +36,7 @@ def runMSRun(op, bbox):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_nms_with_mask_check_order():
+def skip_nms_with_mask_check_order():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
     nms_op = P.NMSWithMask(0.5)
     for _ in range(10):
@@ -57,7 +57,7 @@ def test_nms_with_mask_check_order():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_nms_with_mask_edge_case_1():
+def skip_nms_with_mask_edge_case_1():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     # CASE 1  - FULL OVERLAP BOXES - Every box is duplicated and has a different score
     nms_op1 = P.NMSWithMask(0.3)
@@ -78,7 +78,7 @@ def test_nms_with_mask_edge_case_1():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_nms_with_mask_edge_case_2():
+def skip_nms_with_mask_edge_case_2():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     # CASE 2 - 0 value boxes - with valid scores
     nms_op2 = P.NMSWithMask(0.5)
@@ -95,7 +95,7 @@ def test_nms_with_mask_edge_case_2():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_nms_with_mask_edge_case_3():
+def skip_nms_with_mask_edge_case_3():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     # CASE 3 - x2/x1 and y2/y1 sequence out of place
     nms_op3 = P.NMSWithMask(0.7)

@@ -28,7 +28,7 @@ from mindspore.common import set_seed
 from mindspore.ops import operations as P
 from mindspore.parallel._ps_context import _is_role_pserver, _is_role_worker
 
-parser = argparse.ArgumentParser(description="test_sparse_embedding")
+parser = argparse.ArgumentParser(description="skip_sparse_embedding")
 parser.add_argument("--device_target", type=str, default="Ascend")
 args, _ = parser.parse_known_args()
 device_target = args.device_target

@@ -32,7 +32,7 @@ class Net(nn.Cell):
         return self.uniformint(self.shape, minval, maxval)
 
 
-def test_net_1D():
+def skip_net_1D():
     seed = 10
     shape = (3, 2, 4)
     minval = 1

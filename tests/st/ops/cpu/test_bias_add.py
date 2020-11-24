@@ -35,7 +35,7 @@ class Net(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_bias_add1():
+def skip_bias_add1():
     x = np.ones([2, 3, 4, 4]).astype(np.float32)
     b = np.array([1, 1, 1]).astype(np.float32)
     bias_add = Net()
@@ -48,7 +48,7 @@ def test_bias_add1():
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_bias_add2():
+def skip_bias_add2():
     x = np.ones([2, 3]).astype(np.float32)
     b = np.array([1, 1, 1]).astype(np.float32)
     bias_add = Net()

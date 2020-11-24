@@ -175,7 +175,7 @@ class TimeMonitor(Callback):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_bert_performance():
+def skip_bert_performance():
     """test bert performance"""
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", reserve_class_name_in_scope=False)
     ds, new_repeat_count, sink_size = me_de_train_dataset(sink_mode=True)
@@ -251,4 +251,4 @@ def test_bert_performance():
     assert per_step_mseconds <= expect_per_step_mseconds + 1
 
 if __name__ == '__main__':
-    test_bert_performance()
+    skip_bert_performance()

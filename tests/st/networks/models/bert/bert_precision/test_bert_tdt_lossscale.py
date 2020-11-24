@@ -174,7 +174,7 @@ class TimeMonitor(Callback):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_bert_percision():
+def skip_bert_percision():
     """test bert percision"""
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", reserve_class_name_in_scope=False)
     ds, new_repeat_count, _ = me_de_train_dataset()
@@ -240,4 +240,4 @@ def test_bert_percision():
 
 
 if __name__ == '__main__':
-    test_bert_percision()
+    skip_bert_percision()

@@ -33,7 +33,7 @@ class Net(nn.Cell):
         return self.bias_add_grad(dout)
 
 
-def test_net():
+def skip_net():
     dout = np.random.rand(1, 1001).astype(np.float32)
     bias_add_grad = Net()
     output = bias_add_grad(Tensor(dout))

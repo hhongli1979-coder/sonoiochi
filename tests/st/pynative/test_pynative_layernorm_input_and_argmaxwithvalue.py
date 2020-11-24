@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-""" test_pynative_layernorm_input_and_argmaxwithvalue """
+""" skip_pynative_layernorm_input_and_argmaxwithvalue """
 import pytest
 import numpy as np
 import mindspore as ms
@@ -209,7 +209,7 @@ class ArgMaxWithValueFactory(OpsFactory):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_layernorm_input():
+def skip_layernorm_input():
     fact = LayerNormFactory(input_shape=(1, 128, 1024), norm_shape=(1024,), gamma_shape=(1024,), beta_shape=(1024,),
                             norm_axis=2, params_axis=2, dtype=np.float16)
     fact.forward_cmp()
@@ -220,7 +220,7 @@ def test_layernorm_input():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_argmaxwithvalue_input():
+def skip_argmaxwithvalue_input():
     fact = ArgMaxWithValueFactory(input_shape=[1024, 1024], axis=-1, keep_dims=False)
     fact.forward_cmp()
     fact.grad_cmp()

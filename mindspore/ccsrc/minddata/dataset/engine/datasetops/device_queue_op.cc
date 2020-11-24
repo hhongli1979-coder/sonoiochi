@@ -43,6 +43,13 @@ DeviceQueueOp::DeviceQueueOp(std::string channel_name, DeviceType device_type, i
       stop_send_(false),
       total_batch_(total_batch),
       create_data_info_queue_(create_data_info_queue) {
+  MS_LOG(ERROR) << "DeviceQueueOp Constructor: " << "\n"
+    << "channel_name: " << channel_name_ << "\n"
+                << "device_id: " << device_id_ << "\n"
+                  << "prefetch_size: " << prefetch_size_ << "\n"
+                  << "send_epoch_end: " << send_epoch_end_ << "\n"
+                  << "total_batch: " << total_batch_ << "\n"
+                  << "create_data_info_queue: " << create_data_info_queue_ << "\n";
 #ifdef ENABLE_TDTQUE
   ascend_keep_waiting_ = true;
 #endif
@@ -66,6 +73,7 @@ DeviceQueueOp::Builder::Builder(int32_t prefetch_size)
       builder_total_batch_(0) {}
 
 Status DeviceQueueOp::EoeReceived(int32_t worker_id) {
+  MS_LOG(ERROR) << "DeviceQueueOp EoeReceived. worker_id: " << worker_id;
   state_ = OpState::kDeOpIdle;
   return Status::OK();
 }
@@ -88,6 +96,7 @@ Status DeviceQueueOp::operator()() {
 
   if (device_type_ == DeviceType::Ascend) {
 #ifdef ENABLE_TDTQUE
+    MS_LOG(ERROR) << "Device queue, operator. create_data_info_queue_: " << create_data_info_queue_;
     if (create_data_info_queue_) {
       data_info_queue_ptr_ = std::make_unique<DATA_INFO_QUEUE>(kDataInfoQueueCapacity);
       RETURN_IF_NOT_OK(data_info_queue_ptr_->Register(tree_->AllTasks()));
@@ -108,7 +117,7 @@ Status DeviceQueueOp::operator()() {
 
 #ifdef ENABLE_TDTQUE
 Status DeviceQueueOp::SendDataToAscend() {
-  MS_LOG(INFO) << "Device queue, sending data to Ascend.";
+  MS_LOG(ERROR) << "Device queue, sending data to Ascend.";
   int64_t send_batch = 0;
   double batch_start_time, end_time;
   int32_t batch_cost, tdt_cost;
@@ -132,16 +141,18 @@ Status DeviceQueueOp::SendDataToAscend() {
     while (!current_buffer->eoe() && !is_break_loop) {
       RETURN_IF_NOT_OK(CheckExceptions(current_buffer));
       TensorRow currRow;
+      MS_LOG(ERROR) << "Device queue, sending data to Ascend. while loop. ascend_keep_waiting: " << ascend_keep_waiting_;
       for (int row_id = 0; row_id < current_buffer->NumRows(); row_id++) {
         RETURN_IF_NOT_OK(current_buffer->GetRow(row_id, &currRow));
         while (stop_send_ && ascend_keep_waiting_) {
-          MS_LOG(DEBUG) << "stop_send flag is set, waiting for continue signal...";
+          MS_LOG(ERROR) << "Device queue, sending data to Ascend. while loop. ascend_keep_waiting: " << ascend_keep_waiting_ << " stop_send: " << stop_send_;
+          MS_LOG(ERROR) << "stop_send flag is set, waiting for continue signal...";
           std::this_thread::sleep_for(std::chrono::microseconds(100));
         }
         auto status = tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, tdt_cost);
         if (status == TdtStatus::FAILED) {
           if (stop_send_) {
-            MS_LOG(INFO) << "stop_send received";
+            MS_LOG(ERROR) << "stop_send received";
             return Status::OK();
           } else {
             return Status(StatusCode::kTDTPushFailure, "TDT Push Failed");
@@ -157,6 +168,7 @@ Status DeviceQueueOp::SendDataToAscend() {
 
         if (isProfilingEnable) {
           end_time = ProfilingTime::GetCurMilliSecond();
+          MS_LOG(ERROR) << "Device queue, sending data to Ascend. while loop isProfilingEnable. end_time: " << end_time;
           // record push tdt time
           profiling_node->Record(TIME, TDT_PUSH_TIME, send_batch + 1, tdt_cost);
           batch_cost = (int32_t)(end_time - batch_start_time);
@@ -187,13 +199,13 @@ Status DeviceQueueOp::SendDataToAscend() {
         tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, tdt_cost, tdt::TDT_END_OF_SEQUENCE);
       if (status == TdtStatus::FAILED) {
         if (stop_send_) {
-          MS_LOG(INFO) << "stop_send received";
+          MS_LOG(ERROR) << "stop_send received";
           return Status::OK();
         } else {
           return Status(StatusCode::kTDTPushFailure, "TDT Push Failed");
         }
       }
-      MS_LOG(INFO) << "an epoch has already sent, now stop send data.";
+      MS_LOG(ERROR) << "an epoch has already sent, now stop send data.";
       stop_send_ = true;
     }
     if (isProfilingEnable) {
@@ -205,7 +217,7 @@ Status DeviceQueueOp::SendDataToAscend() {
   }
 
   tree_->SetFinished();
-  MS_LOG(INFO) << "Device queue total batch is " << send_batch;
+  MS_LOG(ERROR) << "Device queue total batch is " << send_batch;
 
   return Status::OK();
 }
@@ -228,7 +240,7 @@ Status DeviceQueueOp::GetDataInfo(DATA_INFO *data_info) {
 
 #ifdef ENABLE_GPUQUE
 Status DeviceQueueOp::SendDataToGPU() {
-  MS_LOG(INFO) << "Device queue, sending data to GPU.";
+  MS_LOG(ERROR) << "Device queue, sending data to GPU.";
   int64_t send_batch = 0;
   bool is_break_loop = false;
   bool is_open = false;
@@ -312,7 +324,7 @@ Status DeviceQueueOp::SendDataToGPU() {
   }
 
   tree_->SetFinished();
-  MS_LOG(INFO) << "Device queue total batch is " << send_batch << ".";
+  MS_LOG(ERROR) << "Device queue total batch is " << send_batch << ".";
 
   GpuBufferMgr::GetInstance().Close(handle);
   GpuBufferMgr::GetInstance().CloseConfirm();
@@ -348,7 +360,7 @@ Status DeviceQueueOp::RetryPushGPUData(const std::vector<size_t> &data_size, con
         return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "Invalid input data, please check it.");
       } else {
         if (!stop_send_) {
-          MS_LOG(DEBUG) << "Retry pushing data...";
+          MS_LOG(ERROR) << "Retry pushing data...";
           continue;
         }
         break;
@@ -381,7 +393,8 @@ Status DeviceQueueOp::MallocForGPUData(std::vector<device::DataItemGpu> *items, 
 #endif
 
 Status DeviceQueueOp::SendDataToCPU() {
-  MS_LOG(INFO) << "Device queue, sending data to CPU.";
+  MS_LOG(ERROR) << "DeviceQueueOp SendDataToCPU.";
+  MS_LOG(ERROR) << "Device queue, sending data to CPU.";
   int64_t total_batch = 0;
 
   std::unique_ptr<ChildIterator> child_iterator = std::make_unique<ChildIterator>(this, 0, 0);
@@ -391,14 +404,14 @@ Status DeviceQueueOp::SendDataToCPU() {
 
     if (!curr_row.empty()) {
       for (auto &tensor : curr_row) {
-        MS_LOG(DEBUG) << "Feature size is " << tensor->SizeInBytes() << ".";
+        MS_LOG(ERROR) << "Feature size is " << tensor->SizeInBytes() << ".";
       }
       total_batch++;
       if (stop_send_) break;
     }
   }
 
-  MS_LOG(INFO) << "Device queue total batch is " << total_batch << ".";
+  MS_LOG(ERROR) << "Device queue total batch is " << total_batch << ".";
 
   return Status::OK();
 }

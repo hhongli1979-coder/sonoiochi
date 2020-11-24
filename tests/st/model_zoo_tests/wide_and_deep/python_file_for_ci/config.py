@@ -20,7 +20,7 @@ def argparse_init():
     argparse_init
     """
     parser = argparse.ArgumentParser(description='WideDeep')
-    parser.add_argument("--data_path", type=str, default="./test_raw_data/")
+    parser.add_argument("--data_path", type=str, default="./skip_raw_data/")
     parser.add_argument("--epochs", type=int, default=15)
     parser.add_argument("--batch_size", type=int, default=16000)
     parser.add_argument("--eval_batch_size", type=int, default=16000)

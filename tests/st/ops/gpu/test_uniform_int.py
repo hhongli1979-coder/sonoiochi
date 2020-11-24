@@ -35,7 +35,7 @@ class Net(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_net_1D():
+def skip_net_1D():
     seed = 10
     shape = (3, 2, 4)
     a = 1

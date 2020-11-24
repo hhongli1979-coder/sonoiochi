@@ -1023,6 +1023,7 @@ class Dataset:
         Return:
             TransferDataset, dataset for transferring.
         """
+        logger.error("device_que function ===========================")
         return self.to_device(send_epoch_end=send_epoch_end, create_data_info_queue=create_data_info_queue)
 
     @check_device_send
@@ -1048,6 +1049,7 @@ class Dataset:
             RuntimeError: If dataset is unknown.
             RuntimeError: If distribution file path is given but failed to read.
         """
+        logger.error("to_device called =========================")
         queue_name = str(uuid.uuid1())
 
         if context:
@@ -1060,8 +1062,10 @@ class Dataset:
 
         if device_type not in ('Ascend', 'GPU', 'CPU'):
             raise ValueError("Only CPU, Ascend or GPU device type is supported.")
+        logger.error("device_type: " + device_type)
 
         def get_distribution(output_dataset):
+            logger.error("get_distribution =========================")
             dev_id = 0
             if isinstance(output_dataset, (Cifar10Dataset, Cifar100Dataset, GeneratorDataset, ImageFolderDataset,
                                            ManifestDataset, MnistDataset, VOCDataset, CocoDataset, CelebADataset,
@@ -1091,7 +1095,7 @@ class Dataset:
             raise RuntimeError("Json decode error when load distribution file.")
         except Exception:
             raise RuntimeError("Failed to read Distribution file.")
-
+        logger.error("get_distribution_end =========================")
         return TransferDataset(self, queue_name, device_id, device_type, send_epoch_end, create_data_info_queue)
 
     @check_save
@@ -2650,6 +2654,7 @@ class TransferDataset(DatasetOp):
 
     def __init__(self, input_dataset, queue_name, device_id, device_type, send_epoch_end=True,
                  create_data_info_queue=False):
+        logger.error("TransferDataset called. queue_name: {}, device_type: {}, send_epoch_end: {}, create_data_info_queue: {}".format(queue_name, device_type, send_epoch_end, create_data_info_queue))
         super().__init__()
         self.children.append(input_dataset)
         input_dataset.parent.append(self)
@@ -2689,10 +2694,13 @@ class TransferDataset(DatasetOp):
 
     def send(self, num_epochs=-1):
         # need to keep iterator alive so the executionTree is not destroyed
+        logger.error("TransferDataset send called. num_epochs: " + str(num_epochs) + " =====================")
         if self._noop_mode():
+            logger.error("TransferDataset send: noop")
             return
         if self.iterator is not None:
             del self.iterator
+        logger.error("TransferDataset send: iterator not none. TupleIterator created")
         self.iterator = TupleIterator(self, num_epochs=num_epochs)
 
     def stop_send(self):

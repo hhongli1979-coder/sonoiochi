@@ -44,13 +44,13 @@ class H5Dataset():
         data_path (str): Dataset directory.
         train_mode (bool): Whether dataset is used for train or eval (default=True).
         train_num_of_parts (int): The number of train data file (default=21).
-        test_num_of_parts (int): The number of test data file (default=3).
+        skip_num_of_parts (int): The number of test data file (default=3).
     """
     max_length = 39
 
     def __init__(self, data_path, train_mode=True,
                  train_num_of_parts=DataConfig.train_num_of_parts,
-                 test_num_of_parts=DataConfig.test_num_of_parts):
+                 skip_num_of_parts=DataConfig.skip_num_of_parts):
         self._hdf_data_dir = data_path
         self._is_training = train_mode
         if self._is_training:
@@ -58,7 +58,7 @@ class H5Dataset():
             self._num_of_parts = train_num_of_parts
         else:
             self._file_prefix = 'test'
-            self._num_of_parts = test_num_of_parts
+            self._num_of_parts = skip_num_of_parts
         self.data_size = self._bin_count(self._hdf_data_dir, self._file_prefix, self._num_of_parts)
         print("data_size: {}".format(self.data_size))
 
@@ -194,7 +194,7 @@ def _get_mindrecord_dataset(directory, train_mode=True, epochs=1, batch_size=100
     Returns:
         Dataset.
     """
-    file_prefix_name = 'train_input_part.mindrecord' if train_mode else 'test_input_part.mindrecord'
+    file_prefix_name = 'train_input_part.mindrecord' if train_mode else 'skip_input_part.mindrecord'
     file_suffix_name = '00' if train_mode else '0'
     shuffle = train_mode
 

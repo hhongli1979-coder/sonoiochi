@@ -31,7 +31,7 @@ class Net(nn.Cell):
         return self.add((x, y))
 
 
-def test_net():
+def skip_net():
     x = np.random.randn(1, 3, 3, 4).astype(np.float32)
     y = np.random.randn(1, 3, 3, 4).astype(np.float32)
     add = Net()

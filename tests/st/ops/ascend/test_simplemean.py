@@ -33,7 +33,7 @@ class Net(nn.Cell):
         return self.simplemean(x, (-2, -1))
 
 
-def test_net():
+def skip_net():
     x = np.random.randn(32, 2048, 7, 7).astype(np.float32)
     simplemean = Net()
     output = simplemean(Tensor(x))

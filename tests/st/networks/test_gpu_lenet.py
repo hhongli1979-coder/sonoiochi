@@ -129,7 +129,7 @@ def multisteplr(total_steps, gap, base_lr=0.9, gamma=0.1, dtype=mstype.float32):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_train_lenet():
+def skip_train_lenet():
     epoch = 100
     net = LeNet()
     momentum = 0.9
@@ -189,7 +189,7 @@ def create_dataset(data_path, batch_size=32, repeat_size=1,
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_train_and_eval_lenet():
+def skip_train_and_eval_lenet():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     network = LeNet5(10)
     net_loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")

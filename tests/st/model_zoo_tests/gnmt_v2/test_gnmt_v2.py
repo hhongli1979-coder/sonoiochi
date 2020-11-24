@@ -40,7 +40,7 @@ parser.add_argument("--config_test", type=str, required=True,
                     help="model config json file path.")
 parser.add_argument("--dataset_schema_test", type=str, required=True,
                     help="dataset schema for evaluation.")
-parser.add_argument("--test_dataset", type=str, required=True,
+parser.add_argument("--skip_dataset", type=str, required=True,
                     help="test dataset address.")
 parser.add_argument("--existed_ckpt", type=str, required=True,
                     help="existed checkpoint address.")
@@ -48,7 +48,7 @@ parser.add_argument("--vocab", type=str, required=True,
                     help="Vocabulary to use.")
 parser.add_argument("--bpe_codes", type=str, required=True,
                     help="bpe codes to use.")
-parser.add_argument("--test_tgt", type=str, required=True,
+parser.add_argument("--skip_tgt", type=str, required=True,
                     default=None,
                     help="data file of the test target")
 parser.add_argument("--output", type=str, required=False,
@@ -87,7 +87,7 @@ if __name__ == '__main__':
     _check_args(args.config_test)
     _config_test = get_config(args.config_test)
     _config_test.dataset_schema = args.dataset_schema_test
-    _config_test.test_dataset = args.test_dataset
+    _config_test.skip_dataset = args.skip_dataset
     _config_test.existed_ckpt = args.existed_ckpt
     result = infer(_config_test)
 
@@ -97,9 +97,9 @@ if __name__ == '__main__':
     result_npy_addr = args.output
     vocab = args.vocab
     bpe_codes = args.bpe_codes
-    test_tgt = args.test_tgt
+    skip_tgt = args.skip_tgt
     tokenizer = Tokenizer(vocab, bpe_codes, 'en', 'de')
-    scores = bleu_calculate(tokenizer, result_npy_addr, test_tgt)
+    scores = bleu_calculate(tokenizer, result_npy_addr, skip_tgt)
     print(f"BLEU scores is :{scores}")
     end_time = datetime.datetime.now()
     cost_time = (end_time - start_time).seconds

@@ -44,7 +44,7 @@ class Net(nn.Cell):
         return self.conv(x, self.w)
 
 
-def test_net():
+def skip_net():
     x = np.random.randn(32, 3, 224, 224).astype(np.float32)
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     conv = Net()

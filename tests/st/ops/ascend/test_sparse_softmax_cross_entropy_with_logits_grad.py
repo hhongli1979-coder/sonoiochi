@@ -33,7 +33,7 @@ class Net(nn.Cell):
         return self.SparseSoftmaxCrossEntropyWithLogits(features, labels)
 
 
-def test_net():
+def skip_net():
     features = np.random.randn(32, 1001, 1, 1).astype(np.float16)
     labels = np.random.randn(32, 1, 1, 1).astype(np.int32)
     gradSparseSoftmaxCrossEntropyWithLogits = Net(is_grad=True)

@@ -38,7 +38,7 @@ class Net(nn.Cell):
         return out
 
 
-def test_net():
+def skip_net():
     """test AssignAdd"""
     net = Net()
     x = Tensor(np.ones([1]).astype(np.float32) * 100)

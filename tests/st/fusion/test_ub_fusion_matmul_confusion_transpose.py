@@ -40,7 +40,7 @@ class Net(nn.Cell):
         return res
 
 
-def test_net():
+def skip_net():
     x = Tensor(np.ones(shape=[12288, 1024]), mindspore.float16)
     y = Tensor(np.ones(shape=[1024, 1024]), mindspore.float16)
     z = Tensor(np.ones(shape=[1024]), mindspore.float16)
@@ -50,4 +50,4 @@ def test_net():
 
 
 if __name__ == "__main__":
-    test_net()
+    skip_net()

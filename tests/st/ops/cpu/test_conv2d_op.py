@@ -51,7 +51,7 @@ class NetConv2d(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_conv2d():
+def skip_conv2d():
     conv2d = NetConv2d()
     output = conv2d()
     print("================================")
@@ -92,7 +92,7 @@ class NetConv(nn.Cell):
         return self.conv(self.x)
 
 
-def test_conv():
+def skip_conv():
     weight = np.array([[[[0.38968208, 0.14398979, 0.7962463],
                          [-2.1836321, -0.63823014, -0.50588065],
                          [0.6660469, 0.64673275, -0.13160042],
@@ -170,5 +170,5 @@ def test_conv():
     assert (loss < error).all()
 
 
-test_conv2d()
-test_conv()
+skip_conv2d()
+skip_conv()

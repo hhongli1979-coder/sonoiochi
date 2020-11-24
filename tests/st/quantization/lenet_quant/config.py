@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """
-network config setting, will be used in test_lenet_quant.py
+network config setting, will be used in skip_lenet_quant.py
 """
 
 from easydict import EasyDict as edict

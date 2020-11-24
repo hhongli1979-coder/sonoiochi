@@ -34,7 +34,7 @@ class Net(nn.Cell):
         forward = self.bijector.forward(x_)
         return forward
 
-def test_forward():
+def skip_forward():
     x = np.array([2.0, 3.0, 4.0, 5.0], dtype=np.float32)
     tx = Tensor(x, dtype=dtype.float32)
     forward = Net()
@@ -55,7 +55,7 @@ class Net1(nn.Cell):
         inverse = self.bijector.inverse(y_)
         return inverse
 
-def test_inverse():
+def skip_inverse():
     y = np.array([2.0, 3.0, 4.0, 5.0], dtype=np.float32)
     ty = Tensor(y, dtype=dtype.float32)
     inverse = Net1()
@@ -75,7 +75,7 @@ class Net2(nn.Cell):
     def construct(self, x_):
         return self.bijector.forward_log_jacobian(x_)
 
-def test_forward_jacobian():
+def skip_forward_jacobian():
     x = np.array([2.0, 3.0, 4.0, 5.0], dtype=np.float32)
     tx = Tensor(x, dtype=dtype.float32)
     forward_jacobian = Net2()
@@ -95,7 +95,7 @@ class Net3(nn.Cell):
     def construct(self, y_):
         return self.bijector.inverse_log_jacobian(y_)
 
-def test_inverse_jacobian():
+def skip_inverse_jacobian():
     y = np.array([2.0, 3.0, 4.0, 5.0], dtype=np.float32)
     ty = Tensor(y, dtype=dtype.float32)
     inverse_jacobian = Net3()

@@ -59,7 +59,7 @@ dataset_path = "/home/workspace/mindspore_dataset/cifar-10-batches-bin/"
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_mobilenetv2_quant():
+def skip_mobilenetv2_quant():
     set_seed(1)
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     config = config_ascend_quant
@@ -119,4 +119,4 @@ def test_mobilenetv2_quant():
 
 
 if __name__ == '__main__':
-    test_mobilenetv2_quant()
+    skip_mobilenetv2_quant()

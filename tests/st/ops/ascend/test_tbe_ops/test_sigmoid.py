@@ -32,7 +32,7 @@ class Net(nn.Cell):
         return self.sigmoid(x)
 
 
-def test_net():
+def skip_net():
     x = np.random.random(size=(2, 3)).astype(np.float32)
     sigmoid = Net()
     output = sigmoid(Tensor(x))

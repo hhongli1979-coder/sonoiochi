@@ -33,7 +33,7 @@ class NetSoftmaxCrossEntropyWithLogits(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_softmax_cross_entropy_with_logits():
+def skip_softmax_cross_entropy_with_logits():
     logits = Tensor(np.array([[1, 1, 10],
                               [1, 10, 1],
                               [10, 1, 1]]).astype(np.float32))
@@ -49,4 +49,4 @@ def test_softmax_cross_entropy_with_logits():
     diff0 = output.asnumpy() - expect_loss
     assert np.all(abs(diff0) < error0)
 
-test_softmax_cross_entropy_with_logits()
+skip_softmax_cross_entropy_with_logits()

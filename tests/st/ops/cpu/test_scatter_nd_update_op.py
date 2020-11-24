@@ -59,7 +59,7 @@ class ScatterNdUpdate3(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_op1():
+def skip_op1():
     indices = Tensor(np.array([[0, 0], [1, 1]]), mstype.int32)
     update = Tensor(np.array([1.0, 2.2]), mstype.float32)
 
@@ -73,7 +73,7 @@ def test_op1():
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_op2():
+def skip_op2():
     indices = Tensor(np.array([[4], [3], [1], [7]]), mstype.int32)
     update = Tensor(np.array([9, 10, 11, 12]), mstype.float32)
 
@@ -87,7 +87,7 @@ def test_op2():
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_op3():
+def skip_op3():
     indices = Tensor(np.array([[0], [2]]), mstype.int32)
     update = Tensor(np.array([[[5, 5, 5, 5], [6, 6, 6, 6],
                                [7, 7, 7, 7], [8, 8, 8, 8]],

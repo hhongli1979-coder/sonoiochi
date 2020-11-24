@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-""" test_pynative_mixed_precision_cells """
+""" skip_pynative_mixed_precision_cells """
 import pytest
 import numpy as np
 import mindspore as ms
@@ -119,7 +119,7 @@ def mixed_precision_multiple_cells_03():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_mixed_precision_multiples_cell_01():
+def skip_mixed_precision_multiples_cell_01():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     graph_relu_01, graph_tanh_01, graph_softmax_01 = mixed_precision_multiple_cells_01()
 
@@ -134,7 +134,7 @@ def test_mixed_precision_multiples_cell_01():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_mixed_precision_multiples_cell_02():
+def skip_mixed_precision_multiples_cell_02():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     graph_relu_02, graph_tanh_02, graph_softmax_02 = mixed_precision_multiple_cells_02()
 
@@ -149,7 +149,7 @@ def test_mixed_precision_multiples_cell_02():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_mixed_precision_multiples_cell_03():
+def skip_mixed_precision_multiples_cell_03():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     graph_output_03 = mixed_precision_multiple_cells_03()
 

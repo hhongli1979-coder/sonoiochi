@@ -29,7 +29,7 @@ data_path = sys.argv[1]
 SCHEMA_DIR = "{0}/resnet_all_datasetSchema.json".format(data_path)
 
 
-def test_me_de_train_dataset():
+def skip_me_de_train_dataset():
     data_list = ["{0}/train-00001-of-01024.data".format(data_path)]
     data_set_new = ds.TFRecordDataset(data_list, schema=SCHEMA_DIR,
                                       columns_list=["image/encoded", "image/class/label"])
@@ -69,7 +69,7 @@ def convert_type(shapes, types):
 
 
 if __name__ == '__main__':
-    data_set = test_me_de_train_dataset()
+    data_set = skip_me_de_train_dataset()
     dataset_size = data_set.get_dataset_size()
     batch_size = data_set.get_batch_size()
 

@@ -18,7 +18,7 @@ import mindspore.nn.probability.distribution as msd
 
 context.set_context(device_target='GPU')
 
-def test_categorical1():
+def skip_categorical1():
     cat1 = msd.Categorical(probs=[[0.9, 0.2], [0.9, 0.2]])
     cat1out1 = cat1.sample((1,))
     cat1out2 = cat1.sample((3, 2))

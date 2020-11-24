@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-""" test_training """
+""" skip_training """
 import os
 
 import numpy as np

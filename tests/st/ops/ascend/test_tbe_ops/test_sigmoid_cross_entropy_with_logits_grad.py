@@ -45,7 +45,7 @@ class Grad(nn.Cell):
         return self.grad(self.network)(features, labels, dout)
 
 
-def test_net():
+def skip_net():
     features = np.random.randn(2, 3).astype(np.float16)
     labels = np.random.randn(2, 3).astype(np.float16)
     dout = np.random.randn(2, 3).astype(np.float16)

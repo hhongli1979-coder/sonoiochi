@@ -41,7 +41,7 @@ class Net(nn.Cell):
         return self.fused_sparse_lazy_adam(self.var, self.m, self.v, beta1_power, beta2_power,
                                            lr, beta1, beta2, epsilon, grad, indices)
 
-def test_net():
+def skip_net():
     gradient = Tensor(np.array([0.22948648, 0.14569908, 0.92861906, 0.66870148])
                       .reshape([2, 1, 2]).astype(np.float32))
     indices = Tensor([0, 1], mstype.int32)

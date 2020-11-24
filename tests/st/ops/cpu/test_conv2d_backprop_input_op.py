@@ -63,7 +63,7 @@ class Net5(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_conv2d_backprop_input():
+def skip_conv2d_backprop_input():
     conv2d_input = Net5()
     output = conv2d_input()
     print("================================")

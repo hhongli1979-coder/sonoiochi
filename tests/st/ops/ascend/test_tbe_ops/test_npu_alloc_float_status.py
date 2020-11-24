@@ -31,7 +31,7 @@ class Net(nn.Cell):
         return self.npu_alloc_float_status()
 
 
-def test_net():
+def skip_net():
     npu_alloc_float_status = Net()
     output = npu_alloc_float_status()
     print(output.asnumpy())

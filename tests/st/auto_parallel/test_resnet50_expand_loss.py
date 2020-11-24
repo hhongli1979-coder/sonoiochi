@@ -15,7 +15,7 @@
 import os
 
 
-def test_expand_loss():
+def skip_expand_loss():
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     ret = os.system(f"sh {sh_path}/run_auto_parallel_resnet50_expand_loss.sh")
     assert ret == 0

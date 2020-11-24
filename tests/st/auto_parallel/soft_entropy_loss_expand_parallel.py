@@ -266,7 +266,7 @@ class LossFactory():
         return loss_value
 
 
-def test_all_trains():
+def skip_all_trains():
     loss_factory = LossFactory()
     context.reset_auto_parallel_context()
     single_loss = loss_factory.single_matmul_trains()

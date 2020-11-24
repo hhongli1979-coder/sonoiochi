@@ -37,7 +37,7 @@ x1 = np.random.randn(3, 4).astype(np.float16)
 x2 = np.random.randn(3, 4).astype(np.float16)
 
 
-def test_net():
+def skip_net():
     less_equal = Net()
     output = less_equal(Tensor(x1), Tensor(x2))
     print(x1)

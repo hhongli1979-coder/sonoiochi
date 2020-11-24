@@ -34,7 +34,7 @@ class Net(nn.Cell):
     def construct(self, x_):
         return self.invert.forward(x_), self.origin.inverse(x_)
 
-def test_forward():
+def skip_forward():
     forward = Net()
     x = np.array([2.0, 3.0, 4.0, 5.0]).astype(np.float32)
     ans, ans2 = forward(Tensor(x, dtype=dtype.float32))
@@ -53,7 +53,7 @@ class Net1(nn.Cell):
     def construct(self, x_):
         return self.invert.inverse(x_), self.origin.forward(x_)
 
-def test_backward():
+def skip_backward():
     backward = Net1()
     x = np.array([2.0, 3.0, 4.0, 5.0]).astype(np.float32)
     ans, ans2 = backward(Tensor(x, dtype=dtype.float32))
@@ -73,7 +73,7 @@ class Net2(nn.Cell):
         return self.invert.forward_log_jacobian(x_),\
                self.origin.inverse_log_jacobian(x_)
 
-def test_forward_jacobian():
+def skip_forward_jacobian():
     forward_jacobian = Net2()
     x = Tensor([2.0, 3.0, 4.0, 5.0], dtype=dtype.float32)
     ans, ans2 = forward_jacobian(x)
@@ -93,7 +93,7 @@ class Net3(nn.Cell):
         return self.invert.inverse_log_jacobian(x_),\
                self.origin.forward_log_jacobian(x_)
 
-def test_backward_jacobian():
+def skip_backward_jacobian():
     backward_jacobian = Net3()
     x = Tensor([2.0, 3.0, 4.0, 5.0], dtype=dtype.float32)
     ans, ans2 = backward_jacobian(x)

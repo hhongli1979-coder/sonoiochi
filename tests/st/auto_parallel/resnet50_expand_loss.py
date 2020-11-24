@@ -359,7 +359,7 @@ class ModelCallback(Callback):
         self.loss_list.append(result.asnumpy().mean())
 
 
-def test_train_feed(num_classes=65536):
+def skip_train_feed(num_classes=65536):
     set_algo_parameters(elementwise_op_strategy_follow=True)
     parallel_callback = ModelCallback()
     data_gen = DataGenerator()

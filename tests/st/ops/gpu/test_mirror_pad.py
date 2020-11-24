@@ -26,33 +26,33 @@ from mindspore.ops.composite import GradOperation
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_mirror_pad():
+def skip_mirror_pad():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
     test1_arr_in = [[[[1, 2, 3], [4, 5, 6], [7, 8, 9]]]]
-    test_1_paddings = ((0, 0), (0, 0), (1, 1), (2, 2))
+    skip_1_paddings = ((0, 0), (0, 0), (1, 1), (2, 2))
     test1_arr_exp = [[[[6, 5, 4, 5, 6, 5, 4], [3, 2, 1, 2, 3, 2, 1], [6, 5, 4, 5, 6, 5, 4],
                        [9, 8, 7, 8, 9, 8, 7], [6, 5, 4, 5, 6, 5, 4]]]]
 
     test2_arr_in = [[[[1, 2, 3], [4, 5, 6], [7, 8, 9]]]]
-    test_2_paddings = ((0, 0), (0, 0), (1, 1), (2, 2))
+    skip_2_paddings = ((0, 0), (0, 0), (1, 1), (2, 2))
     test2_arr_exp = [[[[2, 1, 1, 2, 3, 3, 2], [2, 1, 1, 2, 3, 3, 2], [5, 4, 4, 5, 6, 6, 5],
                        [8, 7, 7, 8, 9, 9, 8], [8, 7, 7, 8, 9, 9, 8]]]]
 
-    reflectOp = nn.Pad(mode='REFLECT', paddings=test_1_paddings)
-    symmOp = nn.Pad(mode='SYMMETRIC', paddings=test_2_paddings)
+    reflectOp = nn.Pad(mode='REFLECT', paddings=skip_1_paddings)
+    symmOp = nn.Pad(mode='SYMMETRIC', paddings=skip_2_paddings)
 
-    x_test_1 = Tensor(np.array(test1_arr_in), dtype=mindspore.float32)
-    x_test_2 = Tensor(np.array(test2_arr_in), dtype=mindspore.float32)
+    x_skip_1 = Tensor(np.array(test1_arr_in), dtype=mindspore.float32)
+    x_skip_2 = Tensor(np.array(test2_arr_in), dtype=mindspore.float32)
 
-    y_test_1 = reflectOp(x_test_1).asnumpy()
-    y_test_2 = symmOp(x_test_2).asnumpy()
+    y_skip_1 = reflectOp(x_skip_1).asnumpy()
+    y_skip_2 = symmOp(x_skip_2).asnumpy()
 
     print(np.array(test1_arr_in))
-    print(y_test_1)
+    print(y_skip_1)
 
-    np.testing.assert_equal(np.array(test1_arr_exp), y_test_1)
-    np.testing.assert_equal(np.array(test2_arr_exp), y_test_2)
+    np.testing.assert_equal(np.array(test1_arr_exp), y_skip_1)
+    np.testing.assert_equal(np.array(test2_arr_exp), y_skip_2)
 
 
 class Grad(nn.Cell):
@@ -74,39 +74,39 @@ class Net(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_mirror_pad_backprop():
+def skip_mirror_pad_backprop():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    test_arr_in = [[[[1, 2, 3], [4, 5, 6], [7, 8, 9]]]] # size -> 3*3
-    test_arr_in = Tensor(test_arr_in, dtype=mindspore.float32)
+    skip_arr_in = [[[[1, 2, 3], [4, 5, 6], [7, 8, 9]]]] # size -> 3*3
+    skip_arr_in = Tensor(skip_arr_in, dtype=mindspore.float32)
     dy = (np.ones((1, 1, 4, 5)) * 0.1).astype(np.float32)
     expected_dx = np.array([[[[0.2, 0.2, 0.1],
                               [0.4, 0.4, 0.2],
                               [0.2, 0.2, 0.1]]]])
     net = Grad(Net(((0, 0), (0, 0), (1, 0), (0, 2)), "REFLECT"))
-    dx = net(test_arr_in, Tensor(dy))
+    dx = net(skip_arr_in, Tensor(dy))
     dx = dx[0].asnumpy()
     np.testing.assert_array_almost_equal(dx, expected_dx)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_mirror_pad_fwd_back_4d_int32_reflect():
+def skip_mirror_pad_fwd_back_4d_int32_reflect():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     # set constants
     shape = (2, 3, 3, 5)
     pads = ((1, 0), (2, 0), (1, 2), (3, 4))
     total_val = np.prod(shape)
-    test_arr_np = np.arange(total_val).reshape(shape) + 1
-    test_arr_ms = Tensor(test_arr_np, dtype=mindspore.int32)
+    skip_arr_np = np.arange(total_val).reshape(shape) + 1
+    skip_arr_ms = Tensor(skip_arr_np, dtype=mindspore.int32)
     # fwd_pass_check
     op = nn.Pad(mode="REFLECT", paddings=pads)
-    expected_np_result = np.pad(test_arr_np, pads, 'reflect')
-    obtained_ms_res = op(test_arr_ms).asnumpy()
+    expected_np_result = np.pad(skip_arr_np, pads, 'reflect')
+    obtained_ms_res = op(skip_arr_ms).asnumpy()
     np.testing.assert_array_equal(expected_np_result, obtained_ms_res)
     # backwards pass check
     GradNet = Grad(Net(pads, "REFLECT"))
     dy_value = Tensor(np.ones(obtained_ms_res.shape), dtype=mindspore.int32)
-    dx_value_obtained = GradNet(test_arr_ms, dy_value)[0].asnumpy()
+    dx_value_obtained = GradNet(skip_arr_ms, dy_value)[0].asnumpy()
     dx_value_expected = np.array([[[[4, 6, 6, 6, 2],
                                     [6, 9, 9, 9, 3],
                                     [2, 3, 3, 3, 1]],
@@ -131,23 +131,23 @@ def test_mirror_pad_fwd_back_4d_int32_reflect():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_mirror_pad_fwd_back_4d_int32_symm():
+def skip_mirror_pad_fwd_back_4d_int32_symm():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     # set constants
     shape = (2, 3, 3, 5)
     pads = ((1, 0), (2, 0), (1, 2), (3, 4))
     total_val = np.prod(shape)
-    test_arr_np = np.arange(total_val).reshape(shape) + 1
-    test_arr_ms = Tensor(test_arr_np, dtype=mindspore.int32)
+    skip_arr_np = np.arange(total_val).reshape(shape) + 1
+    skip_arr_ms = Tensor(skip_arr_np, dtype=mindspore.int32)
     # fwd_pass_check
     op = nn.Pad(mode="SYMMETRIC", paddings=pads)
-    expected_np_result = np.pad(test_arr_np, pads, 'symmetric')
-    obtained_ms_res = op(test_arr_ms).asnumpy()
+    expected_np_result = np.pad(skip_arr_np, pads, 'symmetric')
+    obtained_ms_res = op(skip_arr_ms).asnumpy()
     np.testing.assert_array_equal(expected_np_result, obtained_ms_res)
     # backwards pass check
     GradNet = Grad(Net(pads, "SYMMETRIC"))
     dy_value = Tensor(np.ones(obtained_ms_res.shape), dtype=mindspore.int32)
-    dx_value_obtained = GradNet(test_arr_ms, dy_value)[0].asnumpy()
+    dx_value_obtained = GradNet(skip_arr_ms, dy_value)[0].asnumpy()
     dx_value_expected = np.array([[[[16, 24, 24, 16, 16],
                                     [16, 24, 24, 16, 16],
                                     [16, 24, 24, 16, 16]],

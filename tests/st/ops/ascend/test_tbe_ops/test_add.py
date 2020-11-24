@@ -33,7 +33,7 @@ x = np.random.randn(1, 3, 3, 4).astype(np.float32)
 y = np.random.randn(1, 3, 3, 4).astype(np.float32)
 
 
-def test_net():
+def skip_net():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     add = Net()
     output = add(Tensor(x), Tensor(y))
