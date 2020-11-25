@@ -110,11 +110,13 @@ def clip_by_global_norm(x, clip_norm=1.0, use_norm=None):
     Clips tensor values by the ratio of the sum of their norms.
 
     Note:
-        input 'x' should be a tuple or list of tensors. Otherwise, it will raise an error.
+        input 'x' should be a tuple or list of tensors and only support float16 and float32
+        Tensor in PYNATIVE mode. Otherwise, it will raise an error.
 
     Args:
-          x (Union(tuple[Tensor], list[Tensor])): Input data to clip.
-          clip_norm (Union(float, int)): The clipping ratio, it should be greater than 0. Default: 1.0
+          x (Union(tuple[Tensor], list[Tensor])): Input data to clip. Currently it only support
+                                                  float16 and float32 Tensor in PYNATIVE mode.
+          clip_norm (Union(float, int)): The clipping ratio, it should be greater than 0. Default: 1.0.
           use_norm (None): The global norm. Default: None. Currently only none is supported.
 
     Returns:
