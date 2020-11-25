@@ -4,16 +4,15 @@
 - [Model Architecture](#model-architecture)
 - [Dataset](#dataset)
 - [Environment Requirements](#environment-requirements)
-- [Quick Start](#quick-start)    
+- [Quick Start](#quick-start)
 - [Script Description](#script-description)
-  - [Script and Sample Code](#script-and-sample-code)
-  - [Script Parameters](#script-parameters)
-  - [Training Process](#training-process)
-  - [Evaluation Process](#evaluation-process)
+    - [Script and Sample Code](#script-and-sample-code)
+    - [Script Parameters](#script-parameters)
+    - [Training Process](#training-process)
+    - [Evaluation Process](#evaluation-process)
 - [Model Description](#model-description)
-  - [Performance](#performance)  
+    - [Performance](#performance)
 - [ModelZoo Homepage](#modelzoo-homepage)
-
 
 # [TextCNN Description](#contents)
 
@@ -21,38 +20,30 @@ TextCNN is an algorithm that uses convolutional neural networks to classify text
 
 [Paper](https://arxiv.org/abs/1408.5882): Kim Y. Convolutional neural networks for sentence classification[J]. arXiv preprint arXiv:1408.5882, 2014.
 
-
-
-
 # [Model Architecture](#contents)
 
 The basic network structure design of TextCNN can refer to the paper "Convolutional Neural Networks for Sentence Classification". The specific implementation takes reading a sentence "I like this movie very much!" as an example. First, the word segmentation algorithm is used to divide the words into 7 words, and then the words in each part are expanded into a five-dimensional vector through the embedding method. Then use different convolution kernels ([3,4,5]*5) to perform convolution operations on them to obtain feature maps. The default number of convolution kernels is 2. Then use the maxpool operation to pool all the feature maps, and finally merge the pooling result into a one-dimensional feature vector through the connection operation. At last, it can be divided into 2 categories with softmax, and the positive/negative emotions are obtained.
 
-
 # [Dataset](#contents)
 
-Dataset used: [Movie Review Data](<http://www.cs.cornell.edu/people/pabo/movie-review-data/>) 
+Dataset used: [Movie Review Data](<http://www.cs.cornell.edu/people/pabo/movie-review-data/>)
 
 - Dataset size：1.18M，5331 positive and 5331 negative processed sentences / snippets.
-  - Train：1.06M, 9596 sentences / snippets
-  - Test：0.12M, 1066 sentences / snippets
+    - Train：1.06M, 9596 sentences / snippets
+    - Test：0.12M, 1066 sentences / snippets
 - Data format：text
-  - Please click [here](<http://www.cs.cornell.edu/people/pabo/movie-review-data/rt-polaritydata.tar.gz>) to download the data, and change the files into utf-8. Then put it into the `data` directory.
-  - Note：Data will be processed in src/dataset.py
-
-
+    - Please click [here](<http://www.cs.cornell.edu/people/pabo/movie-review-data/rt-polaritydata.tar.gz>) to download the data, and change the files into utf-8. Then put it into the `data` directory.
+    - Note：Data will be processed in src/dataset.py
 
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend）
-  - Prepare hardware environment with Ascend processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources. 
+    - Prepare hardware environment with Ascend processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources. 
 - Framework
-  - [MindSpore](https://www.mindspore.cn/install/en)
+    - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
-
-
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 # [Quick Start](#contents)
 
@@ -72,28 +63,24 @@ After installing MindSpore via the official website, you can start training and 
   sh scripts/run_eval.sh ckpt_path
   ```
 
-  
-
-
-
 # [Script Description](#contents)
 
 ## [Script and Sample Code](#contents)
 
 ```
-├── model_zoo
-    ├── README.md                          // descriptions about all the models
-    ├── textcnn       
-        ├── README.md                    // descriptions about textcnn
-        ├── scripts 
+├──model_zoo
+    ├──README.md                          // descriptions about all the models
+    ├──textcnn       
+        ├──README.md                    // descriptions about textcnn
+        ├──scripts 
         │   ├──run_train.sh             // shell script for distributed on Ascend
         │   ├──run_eval.sh              // shell script for evaluation on Ascend
-        ├── src 
+        ├──src 
         │   ├──dataset.py             // Processing dataset
         │   ├──textcnn.py          // textcnn architecture
         │   ├──config.py            // parameter configuration 
-        ├── train.py               // training script 
-        ├── eval.py               //  evaluation script 
+        ├──train.py               // training script 
+        ├──eval.py               //  evaluation script 
         
 ```
 
@@ -143,7 +130,6 @@ For more configuration details, please refer the script `config.py`.
 
   The model checkpoint will be saved in the `ckpt` directory. 
 
-
 ## [Evaluation Process](#contents)
 
 - evaluation on movie review dataset when running on Ascend
@@ -163,14 +149,11 @@ For more configuration details, please refer the script `config.py`.
   accuracy: {'acc': 0.7971428571428572}
   ```
 
-  
-
-
 # [Model Description](#contents)
 
 ## [Performance](#contents)
 
-#### TextCNN on Movie Review Dataset
+###TextCNN on Movie Review Dataset
 
 | Parameters          | Ascend                                                       |
 | ------------------- | ------------------------------------------------------------ |
@@ -187,9 +170,6 @@ For more configuration details, please refer the script `config.py`.
 | Speed               | 1pc: 12.069 ms/step                                          |
 | Total time          | 1pc: 13s                                                     |
 | Scripts             | [textcnn script](https://gitee.com/xinyunfan/textcnn)        |
-
-
-
 
 # [ModelZoo Homepage](#contents)  
 
