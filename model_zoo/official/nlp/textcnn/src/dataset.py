@@ -30,7 +30,7 @@ class Generator():
         self.input_list = input_list
 
     def __getitem__(self, item):
-        return np.array(self.input_list[item][0],dtype=np.int32), np.array(self.input_list[item][1], dtype=np.int32)
+        return np.array(self.input_list[item][0], dtype=np.int32), np.array(self.input_list[item][1], dtype=np.int32)
 
     def __len__(self):
         return len(self.input_list)
@@ -66,7 +66,7 @@ class MovieReview:
         # walk through the root_dir
         for root, _, filename in os.walk(self.path):
             for each in filename:
-                self.files.append(os.path.join(root,each))
+                self.files.append(os.path.join(root, each))
             break
 
         # check whether get two files
@@ -140,9 +140,9 @@ class MovieReview:
                     self.maxlen = self.maxlen if self.maxlen >= len(sentence) else len(sentence)
                     self.minlen = self.minlen if self.minlen <= len(sentence) else len(sentence)
                     if 'pos' in filePath:
-                        self.Pos.append([sentence,self.feelMap['pos']])
+                        self.Pos.append([sentence, self.feelMap['pos']])
                     else:
-                        self.Neg.append([sentence,self.feelMap['neg']])
+                        self.Neg.append([sentence, self.feelMap['neg']])
 
     def text2vec(self, maxlen):
         """
@@ -180,8 +180,8 @@ class MovieReview:
         trunk_pos_size = math.ceil((1-split)*len(self.Pos))
         trunk_neg_size = math.ceil((1-split)*len(self.Neg))
         trunk_num = int(1/(1-split))
-        pos_temp=list()
-        neg_temp=list()
+        pos_temp = list()
+        neg_temp = list()
         for index in range(trunk_num):
             pos_temp.append(self.Pos[index*trunk_pos_size:(index+1)*trunk_pos_size])
             neg_temp.append(self.Neg[index*trunk_neg_size:(index+1)*trunk_neg_size])
@@ -197,21 +197,19 @@ class MovieReview:
         """
         if self.doConvert:
             return len(self.Vocab)
-        else:
-            print("Haven't finished Text2Vec")
-            return -1
+        #else:
+        #    print("Haven't finished Text2Vec")
+        #    return -1
 
     def create_train_dataset(self, epoch_size, batch_size):
         dataset = ds.GeneratorDataset(source=Generator(input_list=self.train),
-                                      column_names=["data","label"], shuffle=False)
-        # dataset.set_dataset_size(len(self.train))
-        dataset=dataset.batch(batch_size=batch_size, drop_remainder=True)
-        dataset=dataset.repeat(epoch_size)
+                                      column_names=["data", "label"], shuffle=False)
+        dataset = dataset.batch(batch_size=batch_size, drop_remainder=True)
+        dataset = dataset.repeat(epoch_size)
         return dataset
 
     def create_test_dataset(self, batch_size):
         dataset = ds.GeneratorDataset(source=Generator(input_list=self.test),
-                                      column_names=["data","label"], shuffle=False)
-        # dataset.set_dataset_size(len(self.test))
-        dataset=dataset.batch(batch_size=batch_size, drop_remainder=True)
+                                      column_names=["data", "label"], shuffle=False)
+        dataset = dataset.batch(batch_size=batch_size, drop_remainder=True)
         return dataset
