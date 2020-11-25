@@ -67,7 +67,7 @@ After installing MindSpore via the official website, you can start training and 
 
 ## [Script and Sample Code](#contents)
 
-```python
+```
 ├── model_zoo
     ├── README.md                          // descriptions about all the models
     ├── textcnn
