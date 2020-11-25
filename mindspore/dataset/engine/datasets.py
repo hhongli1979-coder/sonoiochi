@@ -1124,7 +1124,7 @@ class Dataset:
         return dataset
 
     @check_device_send
-    def device_que(self, prefetch_size=None, send_epoch_end=True):
+    def device_que(self, prefetch_size=None, send_epoch_end=True, create_data_info_queue=False):
         """
         Return a transferred Dataset that transfers data through a device.
 
@@ -1132,6 +1132,8 @@ class Dataset:
             prefetch_size (int, optional): Prefetch number of records ahead of the
                 user's request (default=None).
             send_epoch_end (bool, optional): Whether to send end of sequence to device or not (default=True).
+            create_data_info_queue (bool, optional): Whether to create queue which stores
+                types and shapes of data or not(default=False).
 
         Note:
             If device is Ascend, features of data will be transferred one by one. The limitation
@@ -1140,15 +1142,17 @@ class Dataset:
         Return:
             TransferDataset, dataset for transferring.
         """
-        return self.to_device(send_epoch_end=send_epoch_end)
+        return self.to_device(send_epoch_end=send_epoch_end, create_data_info_queue=create_data_info_queue)
 
     @check_device_send
-    def to_device(self, send_epoch_end=True):
+    def to_device(self, send_epoch_end=True, create_data_info_queue=False):
         """
         Transfer data through CPU, GPU or Ascend devices.
 
         Args:
             send_epoch_end (bool, optional): Whether to send end of sequence to device or not (default=True).
+            create_data_info_queue (bool, optional): Whether to create queue which stores
+                types and shapes of data or not(default=False).
 
         Note:
             If device is Ascend, features of data will be transferred one by one. The limitation
@@ -1160,7 +1164,7 @@ class Dataset:
         Raises:
             RuntimeError: If distribution file path is given but failed to read.
         """
-        return TransferDataset(self, send_epoch_end)
+        return TransferDataset(self, send_epoch_end, create_data_info_queue)
 
     @check_save
     def save(self, file_name, num_files=1, file_type='mindrecord'):
@@ -2645,6 +2649,9 @@ class _ToDevice:
     def continue_send(self):
         self._to_device.ContinueSend()
 
+    def get_data_info(self):
+        self._to_device.GetDataInfo()
+
     def release(self):
         """
         Manually terminate Device Queue instead of relying on out of scope destruction.
@@ -2667,6 +2674,8 @@ class TransferDataset(Dataset):
     Args:
         input_dataset (Dataset): Input Dataset to be transferred.
         send_epoch_end (bool, optional): Whether to send end of sequence to device or not (default=True).
+        create_data_info_queue (bool, optional): Whether to create queue which stores
+            types and shapes of data or not(default=False).
 
     Raises:
         TypeError: If device_type is empty.
@@ -2674,20 +2683,21 @@ class TransferDataset(Dataset):
         RuntimeError: If dataset is unknown.
     """
 
-    def __init__(self, input_dataset, send_epoch_end=True):
+    def __init__(self, input_dataset, send_epoch_end=True, create_data_info_queue=False):
         super().__init__(children=input_dataset)
         self.queue_name = str(uuid.uuid1())
         self.device_type = context.get_context("device_target") if context else "CPU"
 
         self._send_epoch_end = replace_none(send_epoch_end, True)
-
+        self._create_data_info_queue = create_data_info_queue
         self._to_device = None
 
     def parse(self, children=None):
         total_batch = 0
         if hasattr(self.children[0], "__total_batch__"):
             total_batch = self.children[0].__total_batch__
-        return cde.TransferNode(children[0], self.queue_name, self.device_type, self._send_epoch_end, total_batch)
+        return cde.TransferNode(children[0], self.queue_name, self.device_type, self._send_epoch_end, total_batch,
+                                self._create_data_info_queue)
 
     def get_args(self):
         args = super().get_args()
@@ -2728,6 +2738,10 @@ class TransferDataset(Dataset):
     def continue_send(self):
         if self._to_device is not None:
             self._to_device.continue_send()
+
+    def get_data_info(self):
+        if self._to_device is not None:
+            return self._to_device.get_data_info()
 
     def release(self):
         """

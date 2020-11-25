@@ -136,6 +136,22 @@ Status ToDevice::Stop() {
 
   return Status::OK();
 }
+
+Status ToDevice::GetDataInfo(std::vector<DataType> *types, std::vector<TensorShape> *shapes) {
+  // tree_.root() must be DeviceQueueOp
+  std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
+  CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
+  DeviceQueueOp *op = dynamic_cast<DeviceQueueOp *>(root.get());
+  CHECK_FAIL_RETURN_UNEXPECTED(op != nullptr, "GetDataInfo only supported by DeviceQueueOp");
+  DATA_INFO data_info;
+  RETURN_IF_NOT_OK(op->GetDataInfo(&data_info));
+  for (auto el : data_info) {
+    types->push_back(el.first);
+    shapes->push_back(el.second);
+  }
+  return Status::OK();
+}
+
 Status ToDevice::Terminate() {
 #ifdef ENABLE_TDTQUE
   std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
@@ -520,6 +536,7 @@ Status TreeGetters::GetClassIndexing(std::vector<std::pair<std::string, std::vec
   RETURN_IF_NOT_OK(root->GetClassIndexing(output_class_indexing));
   return Status::OK();
 }
+
 Status TreeGetters::InternalInit(int8_t type) {
   if (init_flag_) return Status::OK();
   tree_adapter_->SetPrePassOverride([&type](OptPass pre) {

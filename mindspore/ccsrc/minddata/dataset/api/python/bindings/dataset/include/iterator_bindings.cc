@@ -129,6 +129,13 @@ PYBIND_REGISTER(ToDevice, 1, ([](const py::module *m) {
                     .def("Send", [](ToDevice &self) { THROW_IF_ERROR(self.Send()); })
                     .def("ContinueSend", [](ToDevice &self) { THROW_IF_ERROR(self.Continue()); })
                     .def("StopSend", [](ToDevice &self) { THROW_IF_ERROR(self.Stop()); })
+                    .def("GetDataInfo",
+                         [](ToDevice &self) {
+                           std::vector<DataType> types;
+                           std::vector<TensorShape> shapes;
+                           THROW_IF_ERROR(self.GetDataInfo(&types, &shapes));
+                           return py::make_tuple(types, shapes);
+                         })
                     .def("__deepcopy__", [](py::object &to_device, py::dict memo) { return to_device; });
                 }));
 

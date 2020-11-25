@@ -31,12 +31,13 @@ namespace dataset {
 
 // Constructor for TransferNode
 TransferNode::TransferNode(std::shared_ptr<DatasetNode> child, std::string queue_name, std::string device_type,
-                           bool send_epoch_end, int32_t total_batch)
+                           bool send_epoch_end, int32_t total_batch, bool create_data_info_queue)
     : prefetch_size_(16),
       queue_name_(std::move(queue_name)),
       device_type_(std::move(device_type)),
       send_epoch_end_(send_epoch_end),
       total_batch_(total_batch),
+      create_data_info_queue_(create_data_info_queue),
       device_id_(0) {
   this->children.push_back(child);
 }
@@ -88,8 +89,8 @@ std::vector<std::shared_ptr<DatasetOp>> TransferNode::Build() {
   // A vector containing shared pointer to the Dataset Ops that this object will create
   std::vector<std::shared_ptr<DatasetOp>> node_ops;
 
-  node_ops.push_back(
-    std::make_shared<DeviceQueueOp>(queue_name_, type, device_id_, prefetch_size_, send_epoch_end_, total_batch_));
+  node_ops.push_back(std::make_shared<DeviceQueueOp>(queue_name_, type, device_id_, prefetch_size_, send_epoch_end_,
+                                                     total_batch_, create_data_info_queue_));
   return node_ops;
 }
 

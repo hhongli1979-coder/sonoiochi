@@ -157,6 +157,10 @@ class ToDevice : public TreeConsumer {
   /// \return  Status error code
   virtual Status Continue();
 
+  /// Get data info from TDT
+  /// \return  Status error code
+  virtual Status GetDataInfo(std::vector<DataType> *types, std::vector<TensorShape> *shapes);
+
  protected:
   /// Method to return the name of the consumer
   /// \return string
