@@ -37,6 +37,8 @@ from src.dataset import create_yolo_dataset
 from src.config import ConfigYOLOV3ResNet18
 
 np.random.seed(1)
+
+
 def get_lr(learning_rate, start_step, global_step, decay_step, decay_rate, steps=False):
     """Set learning rate."""
     lr_each_step = []
@@ -57,6 +59,7 @@ def init_net_param(network, init_value='ones'):
         if isinstance(p.data, Tensor) and 'beta' not in p.name and 'gamma' not in p.name and 'bias' not in p.name:
             p.set_data(initializer(init_value, p.data.shape, p.data.dtype))
 
+
 class ModelCallback(Callback):
     def __init__(self):
         super(ModelCallback, self).__init__()
@@ -67,13 +70,16 @@ class ModelCallback(Callback):
         self.loss_list.append(cb_params.net_outputs.asnumpy())
         print("epoch: {}, outputs are: {}".format(cb_params.cur_epoch_num, str(cb_params.net_outputs)))
 
+
 class TimeMonitor(Callback):
     """Time Monitor."""
+
     def __init__(self, data_size):
         super(TimeMonitor, self).__init__()
         self.data_size = data_size
         self.epoch_mseconds_list = []
         self.per_step_mseconds_list = []
+
     def epoch_begin(self, run_context):
         self.epoch_time = time.time()
 
@@ -82,7 +88,9 @@ class TimeMonitor(Callback):
         self.epoch_mseconds_list.append(epoch_mseconds)
         self.per_step_mseconds_list.append(epoch_mseconds / self.data_size)
 
+
 DATA_DIR = "/home/workspace/mindspore_dataset/coco/coco2017/mindrecord_train/yolov3"
+
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
@@ -148,8 +156,8 @@ def test_yolov3():
         epoch_mseconds0 = np.array(time_monitor_callback.epoch_mseconds_list)[2]
         epoch_mseconds1 = np.array(time_monitor_callback.epoch_mseconds_list)[3]
         epoch_mseconds2 = np.array(time_monitor_callback.epoch_mseconds_list)[4]
-        expect_epoch_mseconds = 1250
-        print("epoch mseconds: {}".format(epoch_mseconds0))
+        expect_epoch_mseconds = 2000
+        print("epoch mseconds: {}, {}, {}".format(epoch_mseconds0, epoch_mseconds1, epoch_mseconds2))
         assert epoch_mseconds0 <= expect_epoch_mseconds or \
                epoch_mseconds1 <= expect_epoch_mseconds or \
                epoch_mseconds2 <= expect_epoch_mseconds
@@ -157,7 +165,7 @@ def test_yolov3():
         per_step_mseconds0 = np.array(time_monitor_callback.per_step_mseconds_list)[2]
         per_step_mseconds1 = np.array(time_monitor_callback.per_step_mseconds_list)[3]
         per_step_mseconds2 = np.array(time_monitor_callback.per_step_mseconds_list)[4]
-        expect_per_step_mseconds = 130
+        expect_per_step_mseconds = 250
         print("per step mseconds: {}".format(per_step_mseconds0))
         assert per_step_mseconds0 <= expect_per_step_mseconds or \
                per_step_mseconds1 <= expect_per_step_mseconds or \

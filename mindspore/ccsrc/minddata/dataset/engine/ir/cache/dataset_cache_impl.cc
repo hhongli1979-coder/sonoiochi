@@ -18,8 +18,8 @@
 #include "minddata/dataset/engine/ir/cache/dataset_cache_impl.h"
 #include "minddata/dataset/engine/datasetops/cache_op.h"
 
-namespace mindspore::dataset {
-
+namespace mindspore {
+namespace dataset {
 /// Method to initialize the DatasetCache by creating an instance of a CacheClient
 /// \return Status Error code
 Status DatasetCacheImpl::Build() {
@@ -40,5 +40,5 @@ Status DatasetCacheImpl::CreateCacheOp(int32_t num_workers, std::shared_ptr<Data
 
   return Status::OK();
 }
-
-}  // namespace mindspore::dataset
+}  // namespace dataset
+}  // namespace mindspore
