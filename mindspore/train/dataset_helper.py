@@ -16,6 +16,7 @@
 import math
 import os
 
+from mindspore import log as logger
 from mindspore._checkparam import Validator
 from mindspore.common.dtype import pytype_to_dtype
 from .. import context, nn
@@ -99,6 +100,7 @@ def connect_network_with_dataset(network, dataset_helper):
             dataset.__network__ = network
         network = dataset.__network__
 
+        logger.error("get_data_info dataset_helper: {}".format(dataset_helper.get_data_info()))
         dataset_types, dataset_shapes = dataset_helper.get_data_info()
         dataset_types = [pytype_to_dtype(x) for x in dataset_types]
 
@@ -122,6 +124,7 @@ def connect_network_with_dataset(network, dataset_helper):
 
         network = _DataWrapper(network, dataset_types, dataset_shapes, queue_name)
     return network
+
 
 class DatasetHelper:
     """
@@ -196,7 +199,6 @@ class DatasetHelper:
 
     def get_data_info(self):
         return self.iter.get_data_info()
-
 
 class _DatasetIter:
     """Base iter for dataset helper"""
@@ -331,7 +333,6 @@ class _DatasetIterPSLite(_DatasetIter):
 
 class _DatasetIterNormal:
     """Iter for normal(non sink) mode, feed the data from host."""
-
     def __init__(self, dataset, epoch_num=-1):
         self.dataset = dataset
         self.device_num = _get_device_num()
