@@ -40,8 +40,8 @@ if __name__ == '__main__':
     instance = MovieReview(root_dir=cfg.data_path, maxlen=cfg.word_len, split=0.9)
     dataset = instance.create_test_dataset(batch_size=cfg.batch_size)
     loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
-    net = TextCNN(vocab_len=instance.get_dict_len(),word_len=cfg.word_len,
-                  num_classes=cfg.num_classes,vec_length=cfg.vec_length)
+    net = TextCNN(vocab_len=instance.get_dict_len(), word_len=cfg.word_len,
+                  num_classes=cfg.num_classes, vec_length=cfg.vec_length)
     opt = nn.Adam(filter(lambda x: x.requires_grad, net.get_parameters()), learning_rate=0.001,
                   weight_decay=cfg.weight_decay)
 
