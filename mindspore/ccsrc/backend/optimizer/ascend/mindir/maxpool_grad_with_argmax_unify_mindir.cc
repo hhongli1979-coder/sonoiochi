@@ -70,6 +70,9 @@ const AnfNodePtr MaxPoolGradWithArgmaxUnifyMindIR::Process(const FuncGraphPtr &g
   TypeId argmax_dtype = kNumberTypeUInt16;
   auto ksize = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(maxpool_grad_with_argmax, kAttrKsize);
   auto argmax_shape = AnfAlgo::GetOutputInferShape(tuple_getitem0_anf, 0);
+  if (argmax_shape.size() != 4) {
+    MS_LOG(DEBUG) << "argmax's infer shape size not equal 4";
+  }
   argmax_shape[3] = (argmax_shape[2]*argmax_shape[3] + 15) / 16 + 1;
   argmax_shape[2] = ksize[1] * ksize[2];
   AnfAlgo::SetOutputInferTypeAndShape({argmax_dtype}, {argmax_shape}, tuple_getitem0_anf.get());

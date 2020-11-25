@@ -39,16 +39,12 @@ const AnfNodePtr MaxPoolWithArgmaxUnifyMindIR::Process(const FuncGraphPtr &graph
   MS_EXCEPTION_IF_NULL(maxpool_with_argmax);
 
   TypeId argmax_dtype = kNumberTypeUInt16;
-  if (AnfAlgo::IsDynamicShape(maxpool_with_argmax)) {
-    return nullptr;
-  }
   auto ksize = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(maxpool_with_argmax, kAttrKsize);
   auto output_shape = AnfAlgo::GetOutputInferShape(maxpool_with_argmax, 0);
   auto argmax_shape = output_shape;
   if (argmax_shape.size() != 4) {
     MS_LOG(DEBUG) << "argmax's infer shape size not equal 4";
   }
-
   argmax_shape[2] = ksize[1] * ksize[2];
   argmax_shape[3] = (output_shape[2]*output_shape[3] + 15) / 16 + 1;
   auto types = {AnfAlgo::GetOutputInferDataType(maxpool_with_argmax, 0), argmax_dtype};
