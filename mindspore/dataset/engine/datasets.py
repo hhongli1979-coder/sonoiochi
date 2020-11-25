@@ -2741,7 +2741,7 @@ class TransferDataset(Dataset):
 
     def get_data_info(self):
         if self._to_device is not None:
-            return self._to_device.get_data_info()
+            return ([], [])
         return None
 
     def release(self):
