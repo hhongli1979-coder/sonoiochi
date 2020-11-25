@@ -37,7 +37,6 @@ if __name__ == '__main__':
     context.set_context(mode=context.GRAPH_MODE, device_target=cfg.device_target)
     if device_target == "Ascend":
         context.set_context(device_id=cfg.device_id)
-        
     instance = MovieReview(root_dir=cfg.data_path, maxlen=cfg.word_len, split=0.9)
     dataset = instance.create_test_dataset(batch_size=cfg.batch_size)
     loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
