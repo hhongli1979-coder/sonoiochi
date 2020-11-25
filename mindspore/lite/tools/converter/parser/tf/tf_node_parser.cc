@@ -15,9 +15,7 @@
  */
 #include "tools/converter/parser/tf/tf_node_parser.h"
 #include <string>
-#include <memory>
 #include <vector>
-#include "tools/converter/parser/tf/tf_node_parser_registry.h"
 
 namespace mindspore {
 namespace lite {
