@@ -34,6 +34,10 @@ if (ENABLE_PYTHON)
   target_include_directories(engine PRIVATE ${pybind11_INCLUDE_DIRS})
 endif ()
 
+if (${NUMA_FOUND})
+  ADD_DEFINITIONS(-DNUMA_ENABLED)
+endif ()
+
 add_dependencies(engine engine-datasetops engine-datasetops-source engine-opt engine-gnn engine-perf engine-cache-client engine-datasetops-mapop)
 
 if (ENABLE_TDTQUE)

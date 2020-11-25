@@ -121,6 +121,10 @@ void ConfigManager::set_worker_connector_size(int32_t connector_size) { worker_c
 // Setter function
 void ConfigManager::set_op_connector_size(int32_t connector_size) { op_connector_size_ = connector_size; }
 
+void ConfigManager::set_rank_id(int32_t rank_id) { rank_id_ = rank_id; }
+
+void ConfigManager::set_rank_num(int32_t rank_num) { rank_num_ = rank_num; }
+
 uint32_t ConfigManager::seed() const { return seed_; }
 
 void ConfigManager::set_seed(uint32_t seed) { seed_ = seed; }
