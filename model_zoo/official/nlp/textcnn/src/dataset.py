@@ -1,38 +1,58 @@
+# Copyright 2020 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""
+Data operations, will be used in train.py and eval.py
+"""
 import os
 import math
 import random
 import codecs
+from pathlib import Path
 import numpy as np
 import mindspore.dataset as ds
-from pathlib import Path
+
 
 
 class Generator():
     def __init__(self, input_list):
-        self.input_list=input_list
-    def __getitem__(self,item):
-        return (np.array(self.input_list[item][0],dtype=np.int32),np.array(self.input_list[item][1],dtype=np.int32))
+        self.input_list = input_list
+
+    def __getitem__(self, item):
+        return np.array(self.input_list[item][0],dtype=np.int32), np.array(self.input_list[item][1], dtype=np.int32)
+
     def __len__(self):
         return len(self.input_list)
 
 
 class MovieReview:
-    '''
+    """
     preprocess MR dataset
-    '''
+    """
     def __init__(self, root_dir, maxlen, split):
-        '''
+        """
         input:
             root_dir: the root directory path of the MR dataset
             maxlen: set the max length of the sentence
             split: set the ratio of training set to testing set
             rank: the logic order of the worker
             size: the worker num
-        '''
+        """
         self.path = root_dir
         self.feelMap = {
-            'neg':0,
-            'pos':1
+            'neg': 0,
+            'pos': 1
         }
         self.files = []
 
@@ -44,7 +64,7 @@ class MovieReview:
             raise ValueError
 
         # walk through the root_dir
-        for root,_,filename in os.walk(self.path):
+        for root, _, filename in os.walk(self.path):
             for each in filename:
                 self.files.append(os.path.join(root,each))
             break
@@ -73,46 +93,46 @@ class MovieReview:
         self.split_dataset(split=split)
 
     def read_data(self, filePath):
-        '''
+        """
         read text into memory
 
         input:
             filePath: the path where the data is stored in
-        '''
-        with open(filePath,'r') as f:
+        """
+        with open(filePath, 'r') as f:
             
             for sentence in f.readlines():
-                sentence = sentence.replace('\n','')\
-                                    .replace('"','')\
-                                    .replace('\'','')\
-                                    .replace('.','')\
-                                    .replace(',','')\
-                                    .replace('[','')\
-                                    .replace(']','')\
-                                    .replace('(','')\
-                                    .replace(')','')\
-                                    .replace(':','')\
-                                    .replace('--','')\
-                                    .replace('-',' ')\
-                                    .replace('\\','')\
-                                    .replace('0','')\
-                                    .replace('1','')\
-                                    .replace('2','')\
-                                    .replace('3','')\
-                                    .replace('4','')\
-                                    .replace('5','')\
-                                    .replace('6','')\
-                                    .replace('7','')\
-                                    .replace('8','')\
-                                    .replace('9','')\
-                                    .replace('`','')\
-                                    .replace('=','')\
-                                    .replace('$','')\
-                                    .replace('/','')\
-                                    .replace('*','')\
-                                    .replace(';','')\
-                                    .replace('<b>','')\
-                                    .replace('%','')
+                sentence = sentence.replace('\n', '')\
+                                    .replace('"', '')\
+                                    .replace('\'', '')\
+                                    .replace('.', '')\
+                                    .replace(',', '')\
+                                    .replace('[', '')\
+                                    .replace(']', '')\
+                                    .replace('(', '')\
+                                    .replace(')', '')\
+                                    .replace(':', '')\
+                                    .replace('--', '')\
+                                    .replace('-', '')\
+                                    .replace('\\', '')\
+                                    .replace('0', '')\
+                                    .replace('1', '')\
+                                    .replace('2', '')\
+                                    .replace('3', '')\
+                                    .replace('4', '')\
+                                    .replace('5', '')\
+                                    .replace('6', '')\
+                                    .replace('7', '')\
+                                    .replace('8', '')\
+                                    .replace('9', '')\
+                                    .replace('`', '')\
+                                    .replace('=', '')\
+                                    .replace('$', '')\
+                                    .replace('/', '')\
+                                    .replace('*', '')\
+                                    .replace(';', '')\
+                                    .replace('<b>', '')\
+                                    .replace('%', '')
                 sentence = sentence.split(' ')
                 sentence = list(filter(lambda x: x, sentence))
                 if sentence:
@@ -125,12 +145,12 @@ class MovieReview:
                         self.Neg.append([sentence,self.feelMap['neg']])
 
     def text2vec(self, maxlen):
-        '''
+        """
         convert the sentence into a vector in an int type
 
         input:
             maxlen: max length of the sentence
-        '''
+        """
         # Vocab = {word : index}
         self.Vocab = dict()
 
@@ -149,13 +169,13 @@ class MovieReview:
         self.doConvert = True
 
     def split_dataset(self, split):
-        '''
+        """
         split the dataset into training set and test set
         input:
             split: the ratio of training set to test set
             rank: logic order
             size: device num
-        '''
+        """
 
         trunk_pos_size = math.ceil((1-split)*len(self.Pos))
         trunk_neg_size = math.ceil((1-split)*len(self.Neg))
@@ -172,9 +192,9 @@ class MovieReview:
         # random.shuffle(self.test)
 
     def get_dict_len(self):
-        '''
+        """
         get number of different words in the whole dataset
-        '''
+        """
         if self.doConvert:
             return len(self.Vocab)
         else:
@@ -182,22 +202,16 @@ class MovieReview:
             return -1
 
     def create_train_dataset(self, epoch_size, batch_size):
-        dataset = ds.GeneratorDataset(
-                                        source=Generator(input_list=self.train), 
-                                        column_names=["data","label"], 
-                                        shuffle=False
-                                        )
+        dataset = ds.GeneratorDataset(source=Generator(input_list=self.train),
+                                      column_names=["data","label"], shuffle=False)
         # dataset.set_dataset_size(len(self.train))
-        dataset=dataset.batch(batch_size=batch_size,drop_remainder=True)
+        dataset=dataset.batch(batch_size=batch_size, drop_remainder=True)
         dataset=dataset.repeat(epoch_size)
         return dataset
 
     def create_test_dataset(self, batch_size):
-        dataset = ds.GeneratorDataset(
-                                        source=Generator(input_list=self.test), 
-                                        column_names=["data","label"], 
-                                        shuffle=False
-                                        )
+        dataset = ds.GeneratorDataset(source=Generator(input_list=self.test),
+                                      column_names=["data","label"], shuffle=False)
         # dataset.set_dataset_size(len(self.test))
-        dataset=dataset.batch(batch_size=batch_size,drop_remainder=True)
+        dataset=dataset.batch(batch_size=batch_size, drop_remainder=True)
         return dataset
