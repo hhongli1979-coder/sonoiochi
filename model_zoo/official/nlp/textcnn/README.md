@@ -38,7 +38,7 @@ Dataset used: [Movie Review Data](<http://www.cs.cornell.edu/people/pabo/movie-r
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend）
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources. 
+    - Prepare hardware environment with Ascend processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -47,7 +47,7 @@ Dataset used: [Movie Review Data](<http://www.cs.cornell.edu/people/pabo/movie-r
 
 # [Quick Start](#contents)
 
-After installing MindSpore via the official website, you can start training and evaluation as follows: 
+After installing MindSpore via the official website, you can start training and evaluation as follows:
 
 - runing on Ascend
 
@@ -55,10 +55,10 @@ After installing MindSpore via the official website, you can start training and 
   # run training example
   python train.py > train.log 2>&1 &
   OR
-  sh scripts/run_train.sh 
+  sh scripts/run_train.sh
   
   # run evaluation example
-  python eval.py > eval.log 2>&1 & 
+  python eval.py > eval.log 2>&1 &
   OR
   sh scripts/run_eval.sh ckpt_path
   ```
@@ -67,21 +67,20 @@ After installing MindSpore via the official website, you can start training and 
 
 ## [Script and Sample Code](#contents)
 
-```
+```python
 ├──model_zoo
     ├──README.md                          // descriptions about all the models
-    ├──textcnn       
+    ├──textcnn 
         ├──README.md                    // descriptions about textcnn
-        ├──scripts 
+        ├──scripts
         │   ├──run_train.sh             // shell script for distributed on Ascend
         │   ├──run_eval.sh              // shell script for evaluation on Ascend
-        ├──src 
+        ├──src
         │   ├──dataset.py             // Processing dataset
         │   ├──textcnn.py          // textcnn architecture
-        │   ├──config.py            // parameter configuration 
-        ├──train.py               // training script 
-        ├──eval.py               //  evaluation script 
-        
+        │   ├──config.py            // parameter configuration
+        ├──train.py               // training script
+        ├──eval.py               //  evaluation script
 ```
 
 ## [Script Parameters](#contents)
@@ -111,24 +110,24 @@ For more configuration details, please refer the script `config.py`.
 
 - running on Ascend
 
-  ```
-  python train.py > train.log 2>&1 & 
+  ```python
+  python train.py > train.log 2>&1 &
   OR
-  sh scripts/run_train.sh 
+  sh scripts/run_train.sh
   ```
 
   The python command above will run in the background, you can view the results through the file `train.log`.
 
   After training, you'll get some checkpoint files in `ckpt`. The loss value will be achieved as follows:
 
-  ```
+  ```python
   # grep "loss is " train.log
   epoch: 1 step 149, loss is 0.6194226145744324
   epoch: 2 step 149, loss is 0.38729554414749146
   ...
   ```
 
-  The model checkpoint will be saved in the `ckpt` directory. 
+  The model checkpoint will be saved in the `ckpt` directory.
 
 ## [Evaluation Process](#contents)
 
@@ -136,7 +135,7 @@ For more configuration details, please refer the script `config.py`.
 
   Before running the command below, please check the checkpoint path used for evaluation. Please set the checkpoint path to be the absolute full path, e.g., "username/textcnn/ckpt/train_textcnn.ckpt".
 
-  ```
+  ```python
   python eval.py --checkpoint_path=ckpt_path > eval.log 2>&1 &
   OR
   sh scripts/run_eval.sh ckpt_path
@@ -144,7 +143,7 @@ For more configuration details, please refer the script `config.py`.
 
   The above python command will run in the background. You can view the results through the file "eval.log". The accuracy of the test dataset will be as follows:
 
-  ```
+  ```python
   # grep "accuracy: " eval.log
   accuracy: {'acc': 0.7971428571428572}
   ```
@@ -153,7 +152,7 @@ For more configuration details, please refer the script `config.py`.
 
 ## [Performance](#contents)
 
-###TextCNN on Movie Review Dataset
+### TextCNN on Movie Review Dataset
 
 | Parameters          | Ascend                                                       |
 | ------------------- | ------------------------------------------------------------ |
