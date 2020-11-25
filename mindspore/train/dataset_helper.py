@@ -16,6 +16,7 @@
 import math
 import os
 
+from mindspore import log as logger
 from mindspore._checkparam import Validator
 from mindspore.common.dtype import pytype_to_dtype
 from .. import context, nn
@@ -99,6 +100,7 @@ def connect_network_with_dataset(network, dataset_helper):
             dataset.__network__ = network
         network = dataset.__network__
 
+        logger.error("get_data_info dataset_helper: {}".format(dataset_helper.get_data_info()))
         dataset_types, dataset_shapes = dataset_helper.get_data_info()
         dataset_types = [pytype_to_dtype(x) for x in dataset_types]
 

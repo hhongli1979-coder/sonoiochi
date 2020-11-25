@@ -2650,7 +2650,7 @@ class _ToDevice:
         self._to_device.ContinueSend()
 
     def get_data_info(self):
-        self._to_device.GetDataInfo()
+        return self._to_device.GetDataInfo()
 
     def release(self):
         """
@@ -2740,6 +2740,7 @@ class TransferDataset(Dataset):
             self._to_device.continue_send()
 
     def get_data_info(self):
+        logger.error("to_device: {}". format(self._to_device))
         if self._to_device is not None:
             return self._to_device.get_data_info()
         return None
