@@ -43,7 +43,7 @@ if __name__ == '__main__':
     context.set_context(device_id=args_opt.device_id)
 
     instance = MovieReview(root_dir=cfg.data_path, maxlen=cfg.word_len, split=0.9)
-    dataset = instance.create_train_dataset(batch_size=cfg.batch_size,epoch_size=cfg.epoch_size)
+    dataset = instance.create_train_dataset(batch_size=cfg.batch_size, epoch_size=cfg.epoch_size)
     batch_num = dataset.get_dataset_size()
 
     learning_rate = []
