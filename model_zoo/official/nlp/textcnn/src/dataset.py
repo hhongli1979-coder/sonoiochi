@@ -55,10 +55,9 @@ class MovieReview:
             'pos': 1
         }
         self.files = []
-
         self.doConvert = False
-        
         mypath = Path(self.path)
+
         if not mypath.exists() or not mypath.is_dir():
             print("please check the root_dir!")
             raise ValueError
@@ -88,7 +87,6 @@ class MovieReview:
             file_object.write(ff)
             self.read_data(filename)
         self.PosNeg = self.Pos + self.Neg
-
         self.text2vec(maxlen=maxlen)
         self.split_dataset(split=split)
 
@@ -100,7 +98,6 @@ class MovieReview:
             filePath: the path where the data is stored in
         """
         with open(filePath, 'r') as f:
-            
             for sentence in f.readlines():
                 sentence = sentence.replace('\n', '')\
                                     .replace('"', '')\
@@ -176,7 +173,6 @@ class MovieReview:
             rank: logic order
             size: device num
         """
-
         trunk_pos_size = math.ceil((1-split)*len(self.Pos))
         trunk_neg_size = math.ceil((1-split)*len(self.Neg))
         trunk_num = int(1/(1-split))
@@ -197,6 +193,7 @@ class MovieReview:
         """
         if self.doConvert:
             return len(self.Vocab)
+        return -1
         #else:
         #    print("Haven't finished Text2Vec")
         #    return -1
