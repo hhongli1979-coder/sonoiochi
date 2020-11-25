@@ -56,7 +56,7 @@ After installing MindSpore via the official website, you can start training and 
   python train.py > train.log 2>&1 &
   OR
   sh scripts/run_train.sh
-  
+
   # run evaluation example
   python eval.py > eval.log 2>&1 &
   OR
@@ -68,19 +68,19 @@ After installing MindSpore via the official website, you can start training and 
 ## [Script and Sample Code](#contents)
 
 ```python
-├──model_zoo
-    ├──README.md                          // descriptions about all the models
-    ├──textcnn 
-        ├──README.md                    // descriptions about textcnn
+├── model_zoo
+    ├── README.md                          // descriptions about all the models
+    ├── textcnn
+        ├── README.md                    // descriptions about textcnn
         ├──scripts
-        │   ├──run_train.sh             // shell script for distributed on Ascend
-        │   ├──run_eval.sh              // shell script for evaluation on Ascend
-        ├──src
-        │   ├──dataset.py             // Processing dataset
-        │   ├──textcnn.py          // textcnn architecture
-        │   ├──config.py            // parameter configuration
-        ├──train.py               // training script
-        ├──eval.py               //  evaluation script
+        │   ├── run_train.sh             // shell script for distributed on Ascend
+        │   ├── run_eval.sh              // shell script for evaluation on Ascend
+        ├── src
+        │   ├── dataset.py             // Processing dataset
+        │   ├── textcnn.py          // textcnn architecture
+        │   ├── config.py            // parameter configuration
+        ├── train.py               // training script
+        ├── eval.py               //  evaluation script
 ```
 
 ## [Script Parameters](#contents)
