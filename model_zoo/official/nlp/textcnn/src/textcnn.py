@@ -14,13 +14,13 @@
 # ============================================================================
 """TextCNN"""
 
-import mindspore
 import numpy as np
 import mindspore.nn as nn
 import mindspore.ops.operations as P
 from mindspore import Tensor
 from mindspore.nn.cell import Cell
 import mindspore.ops.functional as F
+import mindspore
 
 
 class SoftmaxCrossEntropyExpand(Cell):
@@ -72,6 +72,9 @@ class SoftmaxCrossEntropyExpand(Cell):
         self.sub = P.Sub()
 
     def construct(self, logit, label):
+        """
+        construct
+        """
         logit_max = self.reduce_max(logit, -1)
         exp = self.exp(self.sub(logit, logit_max))
         exp_sum = self.reduce_sum(exp, -1)
@@ -101,7 +104,7 @@ def make_conv_layer(kernel_size):
 
 class TextCNN(nn.Cell):
     """
-    TextCNN network
+    TextCNN architecture
     """
     def __init__(self, vocab_len, word_len, num_classes, vec_length):
         super(TextCNN, self).__init__()
@@ -132,7 +135,10 @@ class TextCNN(nn.Cell):
             ]
         )
 
-    def construct(self,x):
+    def construct(self, x):
+        """
+        construct
+        """
         x = self.unsqueeze(x, 1)
         x = self.embedding(x)
         x1 = self.layer1(x)
