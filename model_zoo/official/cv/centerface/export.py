@@ -20,7 +20,7 @@ import mindspore
 from mindspore import context, Tensor
 from mindspore.train.serialization import load_checkpoint, load_param_into_net, export
 
-from src.centerface import CenterfaceMobilev2
+from src.centerface import CenterfaceMobilev2, CenterFaceWithNms
 from src.config import ConfigCenterface
 
 parser = argparse.ArgumentParser(description='centerface export')
@@ -48,6 +48,7 @@ if __name__ == '__main__':
             param_dict_new[key] = values
 
     load_param_into_net(net, param_dict_new)
+    net = CenterFaceWithNms(net)
     net.set_train(False)
 
     input_data = Tensor(np.zeros([args.batch_size, 3, config.input_h, config.input_w]), mindspore.float32)
