@@ -126,7 +126,7 @@ class TextCNN(nn.Cell):
         self.drop = nn.Dropout(keep_prob=0.5)
         self.print = P.Print()
         self.reducemean = P.ReduceMax(keep_dims=False)
-        
+
     def make_layer(self, kernel_height):
         return nn.SequentialCell(
             [
