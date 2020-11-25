@@ -100,6 +100,9 @@ def make_conv_layer(kernel_size):
 
 
 class TextCNN(nn.Cell):
+    """
+    TextCNN network
+    """
     def __init__(self, vocab_len, word_len, num_classes, vec_length):
         super(TextCNN, self).__init__()
         self.vec_length = vec_length
@@ -124,9 +127,8 @@ class TextCNN(nn.Cell):
     def make_layer(self, kernel_height):
         return nn.SequentialCell(
             [
-                make_conv_layer((kernel_height,self.vec_length)),
-                nn.ReLU(),
-                nn.MaxPool2d(kernel_size=(self.word_len-kernel_height+1,1)),
+                make_conv_layer((kernel_height, self.vec_length)), nn.ReLU(),
+                nn.MaxPool2d(kernel_size=(self.word_len-kernel_height+1, 1)),
             ]
         )
 
