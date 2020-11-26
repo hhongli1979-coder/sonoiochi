@@ -828,6 +828,8 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new Quant(primitive);
     case schema::PrimitiveType_OnnxInt8Dequantize:
       return new Dequant(primitive);
+    case schema::PrimitiveType_SetItem:
+      return new TensorListSetItemCPUKernel(primitive);
 
 #ifdef SUPPORT_TRAIN
     case schema::PrimitiveType_ActivationGrad:
