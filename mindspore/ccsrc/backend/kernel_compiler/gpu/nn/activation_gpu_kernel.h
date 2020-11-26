@@ -44,9 +44,8 @@ class ActivationGpuFwdKernel : public GpuKernel {
     T *output = GetDeviceAddress<T>(outputs, 0);
 
     const float alpha = 1;
-    const float beta = 0;
     CHECK_CUDNN_RET_WITH_EXCEPT(cudnnActivationForward(cudnn_handle_, activation_desc_, &alpha, data_descriptor_, input,
-                                                       &beta, data_descriptor_, output),
+                                                       &beta_, data_descriptor_, output),
                                 "cudnnActivationForward failed");
 
     return true;
@@ -100,6 +99,7 @@ class ActivationGpuFwdKernel : public GpuKernel {
       CudnnSetTensorNdDescriptor(input_shape, data_descriptor_, cudnn_data_type_);
     }
 
+    beta_ = GetAttrWithDefault(kernel_node, "inplace_algo", std::string("cover")) == "cover" ? 0 : 1;
     InitSizeLists();
     return true;
   }
@@ -123,6 +123,7 @@ class ActivationGpuFwdKernel : public GpuKernel {
     input_size_ = 0;
     output_size_ = 0;
     workspace_size_ = 0;
+    beta_ = 0;
   }
 
  protected:
@@ -162,6 +163,7 @@ class ActivationGpuFwdKernel : public GpuKernel {
   size_t input_size_;
   size_t output_size_;
   size_t workspace_size_;
+  float beta_;
 };
 }  // namespace kernel
 }  // namespace mindspore

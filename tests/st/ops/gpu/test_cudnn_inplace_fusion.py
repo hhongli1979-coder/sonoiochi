@@ -23,6 +23,7 @@ from mindspore.common.initializer import initializer
 from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore.ops.operations import _grad_ops as G
+import mindspore.common.dtype as mstype
 
 
 class Conv2dBpropInputInplace(nn.Cell):
@@ -71,5 +72,78 @@ def test_inplace_fusion1():
 
     context.set_context(device_target='GPU', mode=context.PYNATIVE_MODE)
     no_fusion_output = net(x1, x2, x3)
+
+    assert np.allclose(fusion_output.asnumpy(), no_fusion_output.asnumpy(), atol=2e-5)
+
+
+class BnReluInplace(nn.Cell):
+    def __init__(self):
+        super(BnReluInplace, self).__init__()
+        self.bn = P.FusedBatchNormEx()
+        self.scale = Parameter(Tensor(np.random.randn(64,), mstype.float32), name="scale")
+        self.bias = Parameter(Tensor(np.random.randn(64,), mstype.float32), name="bias")
+        self.mean = Parameter(Tensor(np.random.randn(64,), mstype.float32), name="mean")
+        self.variance = Parameter(Tensor(np.ones(64,), mstype.float32), name="variance")
+        self.relu = P.ReLU()
+        self.add = P.TensorAdd()
+
+    def construct(self, x1, x2):
+        x1 = self.bn(x1, self.scale, self.bias, self.mean, self.variance)
+        x2 = self.relu(x2)
+        y = self.add(x1[0], x2)
+        y = self.relu(y)
+        return y
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_inplace_fusion2():
+    np.random.seed(42)
+    net = BnReluInplace()
+    x1_np = np.random.randn(128, 64, 32, 64).astype(np.float32)
+    x2_np = np.random.randn(128, 64, 32, 64).astype(np.float32)
+
+    context.set_context(device_target='GPU', mode=context.GRAPH_MODE)
+    fusion_output = net(Tensor(x1_np), Tensor(x2_np))
+
+    context.set_context(device_target='GPU', mode=context.PYNATIVE_MODE)
+    no_fusion_output = net(Tensor(x1_np), Tensor(x2_np))
+
+    assert np.allclose(fusion_output.asnumpy(), no_fusion_output.asnumpy(), atol=2e-5)
+
+
+class BnBnInplace(nn.Cell):
+    def __init__(self):
+        super(BnBnInplace, self).__init__()
+        self.bn = P.FusedBatchNormEx()
+        self.scale = Parameter(Tensor(np.random.randn(64,), mstype.float32), name="scale")
+        self.bias = Parameter(Tensor(np.random.randn(64,), mstype.float32), name="bias")
+        self.mean = Parameter(Tensor(np.random.randn(64,), mstype.float32), name="mean")
+        self.variance = Parameter(Tensor(np.ones(64,), mstype.float32), name="variance")
+        self.relu = P.ReLU()
+        self.add = P.TensorAdd()
+
+    def construct(self, x1, x2):
+        x1 = self.bn(x1, self.scale, self.bias, self.mean, self.variance)
+        x2 = self.bn(x2, self.scale, self.bias, self.mean, self.variance)
+        y = self.add(x1[0], x2[0])
+        y = self.relu(y)
+        return y
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_inplace_fusion3():
+    np.random.seed(42)
+    net = BnBnInplace()
+    x1_np = np.random.randn(128, 64, 32, 64).astype(np.float32)
+    x2_np = np.random.randn(128, 64, 32, 64).astype(np.float32)
+
+    context.set_context(device_target='GPU', mode=context.GRAPH_MODE)
+    fusion_output = net(Tensor(x1_np), Tensor(x2_np))
+
+    context.set_context(device_target='GPU', mode=context.PYNATIVE_MODE)
+    no_fusion_output = net(Tensor(x1_np), Tensor(x2_np))
 
     assert np.allclose(fusion_output.asnumpy(), no_fusion_output.asnumpy(), atol=2e-5)
