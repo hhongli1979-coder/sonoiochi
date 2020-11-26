@@ -57,6 +57,11 @@ class Attribution:
     """
 
     @property
+    def network(self):
+        """Return the network."""
+        return self._model
+
+    @property
     def model(self):
         """Return the model."""
         return self._model
