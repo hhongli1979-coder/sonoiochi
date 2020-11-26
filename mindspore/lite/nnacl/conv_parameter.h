@@ -32,6 +32,7 @@ typedef struct ConvParameter {
   int stride_w_;
   int dilation_h_;
   int dilation_w_;
+  int pad_mode_;
   int pad_u_;
   int pad_d_;
   int pad_l_;
