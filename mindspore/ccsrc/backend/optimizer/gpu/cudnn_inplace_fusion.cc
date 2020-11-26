@@ -43,15 +43,21 @@ struct AnfNodeIndex {
 
 // opname, output idx
 std::map<string, uint32_t> kInplaceOpNames = {{kConv2DBackpropInputOpName, 0},
-                                              {kFusedBatchNormGradExWithAddAndActivation, 3}};
+                                              {kFusedBatchNormGradExWithAddAndActivation, 3},
+                                              {kFusedBatchNormEx, 0},
+                                              {kReluOpName, 0},
+                                              {kReluGradOpName, 0}};
 
 std::set<string> kSkipOpNames = {
   kTensorAddOpName,
 };
 
 // opname, input idx
-std::map<string, uint32_t> kAggregatesOpNames = {
-  {kConv2DBackpropInputOpName, 0}, {kmaxPoolGradOpName, 2}, {kFusedBatchNormGradExWithAddAndActivation, 0}};
+std::map<string, uint32_t> kAggregatesOpNames = {{kConv2DBackpropInputOpName, 0},
+                                                 {kmaxPoolGradOpName, 2},
+                                                 {kFusedBatchNormGradExWithAddAndActivation, 0},
+                                                 {kReluOpName, 0},
+                                                 {kReluGradOpName, 0}};
 
 template <typename T>
 void SetPrimAttr(AnfNodePtr inplace_node, const string &key, const T &value) {
@@ -76,22 +82,17 @@ void SetNodeAttr(AnfNodeIndex aggregate_node, AnfNodePtr skip_node, std::vector<
 }
 
 void InsertControlDependToGraph(const FuncGraphPtr &graph, const std::vector<AnfNodeIndex> &inplace_nodes,
-                                const AnfNodePtr aggregate_node) {
+                                const AnfNodePtr skip_node, const AnfNodePtr aggregate_node) {
   std::vector<AnfNodePtr> inputs1 = {NewValueNode(std::make_shared<Primitive>(prim::kPrimControlDepend->name())),
                                      inplace_nodes[0].node, inplace_nodes[1].node};
   auto control_depend_node = graph->NewCNode(inputs1);
 
   std::vector<AnfNodePtr> inputs2 = {NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())),
-                                     aggregate_node, control_depend_node};
+                                     inplace_nodes[1].node, control_depend_node};
   auto depend_node = graph->NewCNode(inputs2);
 
-  auto users = GetRealNodeUsedList(graph, aggregate_node);
-  if (users->size() == 0) {
-    MS_LOG(EXCEPTION) << "No users found: " << aggregate_node->DebugString();
-  }
-  auto mount_node = users->at(0).first->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(mount_node);
-  mount_node->set_input(kFirstDataInputIndex, depend_node);
+  auto mount_node = skip_node->cast<CNodePtr>();
+  mount_node->set_input(kFirstDataInputIndex + 1, depend_node);
 }
 
 bool PatternMatch(const FuncGraphPtr &graph, const AnfNodePtr &node, AnfNodeIndex *aggregate, AnfNodePtr *skip_node,
@@ -189,7 +190,7 @@ bool CudnnInplaceAggregate::Run(const FuncGraphPtr &graph) {
     // 2. Set Node attr
     SetNodeAttr(aggregate_node, skip_node, &inplace_node);
     // 3. Set dependence for inplace nodes
-    InsertControlDependToGraph(graph, inplace_node, aggregate_node.node);
+    InsertControlDependToGraph(graph, inplace_node, skip_node, aggregate_node.node);
   }
 
   return true;
