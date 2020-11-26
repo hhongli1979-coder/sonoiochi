@@ -137,6 +137,9 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   ValuePtr GetForwardValue(const OpExecInfoPtr &op_exec_info);
   void GenTupleMap(const ValueTuplePtr &tuple, std::map<std::string, tensor::TensorPtr> *t_map);
   void SaveAllResult(const OpExecInfoPtr &op_exec_info, const CNodePtr &cnode, const py::tuple &out);
+  // Update the abstract and device address info of value node and tensors in bprop graph
+  void UpdateAbstractAndDeviceAddress(const OpExecInfoPtr &op_exec_info, const py::object &out_real);
+  void SaveTensorsInValueNode(const ResourcePtr &resource);
 
   // construct grad graph
   void PushCurrentGraphToStack();
@@ -202,6 +205,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   std::unordered_map<std::string, ValuePtr> op_forward_map_;
   std::unordered_map<std::string, size_t> op_id_map_;
   std::unordered_map<std::string, std::string> obj_to_forward_id_;
+  std::unordered_map<std::string, std::vector<tensor::TensorPtr>> tensor_id_with_tensor_;
   std::unordered_map<std::string, abstract::AbstractBasePtr> node_abs_map_;
   std::unordered_map<std::string, AbstractListMap> prim_abs_list_;
   const inline static std::string kOpsFunctionModelName = "mindspore.ops.functional";

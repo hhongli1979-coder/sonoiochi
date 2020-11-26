@@ -432,6 +432,42 @@ void AscendSession::RunOpImpl(const OpRunInfo &op_run_info, const GraphInfo &gra
   MS_LOG(INFO) << "Run op " << op_run_info.op_name << " finish!";
 }
 
+void AscendSession::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
+                                      VectorRef *outputs) {
+  MS_LOG(INFO) << "Start";
+  auto kernel_graph = GetGraph(graph_id);
+  std::map<AnfNodePtr, size_t> parameter_index;
+  GetParameterIndex(kernel_graph.get(), inputs, &parameter_index);
+  std::map<KernelWithIndex, std::vector<size_t>> output_indexes;
+  CreateOutputPlaceholder(graph_id, inputs, outputs, &output_indexes);
+  std::map<KernelWithIndex, size_t> cnode_ref;
+  std::map<tensor::TensorPtr, size_t> input_tensor_ref;
+  GetRefCount(kernel_graph.get(), &cnode_ref, &input_tensor_ref);
+
+  std::map<KernelWithIndex, tensor::TensorPtr> op_output;
+  for (const auto &kernel : kernel_graph->execution_order()) {
+    // Generate input tensors, tensor masks and input kernel with index
+    std::vector<tensor::TensorPtr> input_tensors;
+    std::set<KernelWithIndex> input_kernel;
+    std::vector<int64_t> input_tensors_mask;
+    GetOpInputTensors(kernel, op_output, parameter_index, inputs, &input_tensors, &input_tensors_mask, &input_kernel);
+
+    // Get OpRunInfo and GraphInfo
+    OpRunInfo run_info;
+    GetSingleOpRunInfo(kernel, &run_info);
+    GraphInfo graph_info = GetSingleOpGraphInfo(run_info.primitive, input_tensors);
+
+    // Build and run current single op
+    BuildOpImpl(run_info, graph_info, input_tensors, input_tensors_mask);
+    VectorRef op_outputs;
+    RunOpImpl(run_info, graph_info, input_tensors, &op_outputs);
+
+    // Handle inputs and outputs of current op
+    HandleOpInputs(input_kernel, &cnode_ref, &input_tensor_ref, &op_output);
+    HandleOpOutputs(kernel, op_outputs, output_indexes, cnode_ref, &op_output, outputs);
+  }
+}
+
 // compile graph steps
 void AscendSession::SelectKernel(const KernelGraph &kernel_graph) const {
   MS_LOG(INFO) << "Start!";
