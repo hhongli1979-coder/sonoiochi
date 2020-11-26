@@ -61,10 +61,10 @@ int AnfImporterFromMetaGraphT::ConverterConstTensor() {
       auto ret = memcpy_s(tensor_data, size, tensor->data.data(), size);
       if (EOK != ret) {
         MS_LOG(ERROR) << "memcpy_s error";
+        delete[] tensor_data;
         return RET_MEMORY_FAILED;
       }
-      param_value->set_tensor_addr(tensor_data);
-      param_value->set_tensor_size(size);
+      param_value->SetTensorData(tensor_data, size);
       parameter->set_default_param(param_value);
     } else if (std::find(meta_graph_->inputIndex.begin(), meta_graph_->inputIndex.end(), i) ==
                meta_graph_->inputIndex.end()) {

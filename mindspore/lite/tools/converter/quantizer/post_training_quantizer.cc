@@ -833,7 +833,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
         MS_LOG(WARNING) << "index value node is null";
         continue;
       }
-      size_t index = CastToInt(index_value_node->value(), false).front();
+      size_t index = CastToInt(index_value_node->value()).front();
       auto input_node = cnode->input(1);
       MS_ASSERT(input_node != nullptr);
       auto input_cnode = std::dynamic_pointer_cast<mindspore::CNode>(input_node);
@@ -1462,8 +1462,7 @@ STATUS PostTrainingQuantizer::BiasCorrection(const FuncGraphPtr &func_graph) {
           delete[] tensor_data;
           return false;
         }
-        param_value->set_tensor_addr(tensor_data);
-        param_value->set_tensor_size(size);
+        param_value->SetTensorData(tensor_data, size);
         parameter->set_default_param(param_value);
         cnode->add_input(parameter);
         DoBiasQuant(parameter, primitive_c);

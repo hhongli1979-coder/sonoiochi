@@ -106,8 +106,7 @@ ParameterPtr CreateNewParamter(const FuncGraphPtr &func_graph, Tensor *tensor) {
       MS_LOG(ERROR) << "memcpy error: " << ret;
       return nullptr;
     }
-    param_value->set_tensor_addr(tensor_data);
-    param_value->set_tensor_size(size);
+    param_value->SetTensorData(tensor_data, size);
   }
   parameter->set_default_param(param_value);
   return parameter;
@@ -231,28 +230,25 @@ const AnfNodePtr ConstFoldPass::Process(const FuncGraphPtr &func_graph, const An
         output_tensors[m]->AddQuantParam(quant_arg);
       }
     }
-    // here, input_tensor's format need to be transposed nhwc according to fmkType,
-    // but for the time being, we only transpose the tensor with 0/1/2/3D.
-    // Others should be added in future.
-    for (auto &input_tensor : input_tensors) {
-      input_tensor->set_format(schema::Format::Format_NHWC);
-      if (input_tensor->shape().size() == 4) {
-        MS_LOG(INFO) << "init input_tensor format to nhwc";
-      }
-    }
     lite_primitive->InferShape(input_tensors, output_tensors);
     auto primitive = lite_primitive.get();
     MS_ASSERT(primitive != nullptr);
     MS_ASSERT(primitive->Type() != nullptr);
-    auto parameter =
-      lite::PopulateRegistry::GetInstance()->getParameterCreator(schema::PrimitiveType(primitive->Type()))(primitive);
+    auto func_pointer =
+      lite::PopulateRegistry::GetInstance()->GetParameterCreator(schema::PrimitiveType(primitive->Type()));
+    if (func_pointer == nullptr) {
+      MS_LOG(ERROR) << "ParameterCreator function pointer is nullptr, type: "
+                    << schema::EnumNamePrimitiveType((schema::PrimitiveType)primitive->Type());
+      return nullptr;
+    }
+    auto parameter = func_pointer(primitive);
 
     if (parameter == nullptr) {
       MS_LOG(ERROR) << "PopulateParameter return nullptr, type: "
                     << schema::EnumNamePrimitiveType((schema::PrimitiveType)(lite_primitive->Type()));
       return nullptr;
     }
-    auto lite_kernel = GetLiteKernel(input_tensors, output_tensors, parameter, context, lite_primitive.get());
+    auto lite_kernel = GetLiteKernel(input_tensors, output_tensors, parameter, context.get(), lite_primitive.get());
     if (lite_kernel == nullptr) {
       MS_LOG(ERROR) << "constant_folding schedule node lite kernel nullptr";
       FreeTensors(&input_tensors, &output_tensors);

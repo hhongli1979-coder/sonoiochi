@@ -29,10 +29,23 @@ namespace dataset {
 class TransferNode : public DatasetNode {
  public:
   /// \brief Constructor
-  TransferNode(std::shared_ptr<DatasetNode> child, bool send_epoch_end);
+  TransferNode(std::shared_ptr<DatasetNode> child, std::string queue_name, std::string device_type, bool send_epoch_end,
+               int32_t total_batch, bool create_data_info_queue);
 
   /// \brief Destructor
   ~TransferNode() = default;
+
+  /// \brief Node name getter
+  /// \return Name of the current node
+  std::string Name() const override { return kTransferNode; }
+
+  /// \brief Print the description
+  /// \param out - The output stream to write output to
+  void Print(std::ostream &out) const override;
+
+  /// \brief Copy the node to a new object
+  /// \return A shared pointer to the new copy
+  std::shared_ptr<DatasetNode> Copy() override;
 
   /// \brief a base class override function to create the required runtime dataset op objects for this class
   /// \return shared pointer to the list of newly created DatasetOps
@@ -44,6 +57,18 @@ class TransferNode : public DatasetNode {
 
   static Status get_distribution(std::shared_ptr<DatasetNode> ds, int32_t *device_id);
 
+  /// \brief Base-class override for accepting NodePass visitor
+  /// \param[in] p The node to visit
+  /// \param[out] modified Indicator if the node was modified
+  /// \return Status of the node visit
+  Status Accept(NodePass *p, bool *modified) override;
+
+  /// \brief Base-class override for accepting NodePass visitor
+  /// \param[in] p The node to visit
+  /// \param[out] modified Indicator if the node was modified
+  /// \return Status of the node visit
+  Status AcceptAfter(NodePass *p, bool *modified) override;
+
  private:
   std::string queue_name_;
   int32_t device_id_;
@@ -51,6 +76,7 @@ class TransferNode : public DatasetNode {
   int32_t prefetch_size_;
   bool send_epoch_end_;
   int32_t total_batch_;
+  bool create_data_info_queue_;
 };
 
 }  // namespace dataset

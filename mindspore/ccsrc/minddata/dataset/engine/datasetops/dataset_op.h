@@ -81,7 +81,7 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
   /// Constructor
   /// \param op_connector_size - The size for the output connector of this operator.
   /// \param sampler - The sampler for the op
-  explicit DatasetOp(int32_t op_connector_size, std::shared_ptr<SamplerRT> sampler);
+  DatasetOp(int32_t op_connector_size, std::shared_ptr<SamplerRT> sampler);
 
   /// Destructor
   virtual ~DatasetOp() { tree_ = nullptr; }
@@ -271,7 +271,7 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
 
   /// \brief Getter function
   /// \return The number of repeats per epoch for the operator
-  int32_t op_num_repeats_per_epoch() { return op_num_repeats_per_epoch_; }
+  int32_t op_num_repeats_per_epoch() const { return op_num_repeats_per_epoch_; }
 
   /// \brief Register the internal worker connectors. No op unless it is a parallel op
   /// \return Status
@@ -345,6 +345,10 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
   /// Op name getter
   /// \return Name of the current Op
   virtual std::string Name() const = 0;
+
+  /// Op name and ID getter
+  /// \return Name and ID of the current Op
+  std::string NameWithID() const { return Name() + "(ID:" + std::to_string(id()) + ")"; }
 
   /// Execution Tree getter
   /// \return Pointer to the ExecutionTree the current op belongs to, no ownership
