@@ -288,6 +288,73 @@ class ConcatOffset(PrimitiveWithInfer):
         return out
 
 
+class Conv3DBackpropFilter(PrimitiveWithInfer):
+    """
+    Computes the gradients of convolution 3D with respect to the filter.
+
+    Args:
+        out_channel (int): The dimensionality of the output space.
+        kernel_size (Union[int, tuple[int]]): The size of the convolution window.
+        pad_mode (str): Modes to fill padding. It could be "valid", "same", or "pad". Default: "valid".
+        pad (int): The pad value to be filled. Default: 0.
+        mode (int): Modes for different convolutions. 0 Math convolutiuon, 1 cross-correlation convolution ,
+                    2 deconvolution, 3 depthwise convolution. Default: 1.
+        stride (tuple): The stride to be applied to the convolution filter. Default: (1, 1, 1, 1, 1).
+        dilation (tuple): Specifies the dilation rate to be used for the dilated convolution. Default: (1, 1, 1, 1, 1).
+        group (int): Splits input into groups. Default: 1.
+        data_format (str) - The format of input and output data. It should be 'NDHWC' or 'NCDHW'，\
+            default is 'NCDHW'.
+
+    Returns:
+        Tensor, the gradients of convolution 3D.
+    """
+
+    @prim_attr_register
+    def __init__(self,
+                 out_channel,
+                 kernel_size,
+                 pad_mode="valid",
+                 pad=0,
+                 pad_list=(0, 0, 0, 0, 0),
+                 mode=1,
+                 stride=(1, 1, 1, 1, 1),
+                 dilation=(1, 1, 1, 1, 1),
+                 group=1,
+                 data_format="NCDHW"):
+        """Initialize Convolution"""
+        self.init_prim_io_names(inputs=['out_backprop', 'input', 'filter_size'], outputs=['output'])
+        self.out_channel = out_channel
+        self.kernel_size = kernel_size
+        self.mode = mode
+        pad_mode = pad_mode.upper()
+        self.add_prim_attr('pad_mode', pad_mode)
+        self.pad = pad
+        if isinstance(stride, tuple) and len(stride) == 5:
+            self.stride = (stride[1], stride[2], stride[3])
+            self.add_prim_attr('strides', self.stride)
+        self.dilation = dilation
+        self.group = group
+        self.add_prim_attr('groups', group)
+        self.format = validator.check_string(data_format, ['NCDHW', 'NDHWC'], 'format', self.name)
+        # if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+        #     raise ValueError("NHWC format only support in GPU target.")
+        self.add_prim_attr('data_format', self.format)
+
+    def __infer__(self, doutput, x, w_size):
+        w_size_v = w_size['value']
+        validator.check_value_type('w_size', w_size_v, [tuple], self.name)
+        for i, dim_len in enumerate(w_size_v):
+            validator.check_value_type("w_size[%d]" % i, dim_len, [int], self.name)
+        args = {"x": x['dtype'], "doutput": doutput['dtype']}
+        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
+        out = {
+            'value': None,
+            'shape': w_size_v,
+            'dtype': doutput['dtype'],
+        }
+        return out
+
+
 class Conv2DBackpropFilter(PrimitiveWithInfer):
     """
     Computes the gradients of convolution with respect to the filter.

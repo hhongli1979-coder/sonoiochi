@@ -60,6 +60,27 @@ def get_bprop_conv2d(self):
     return bprop
 
 
+@bprop_getters.register(P.Conv3D)
+def get_bprop_conv3d(self):
+    """Grad definition for `Conv3D` operation."""
+    input_grad = P.Conv3DBackpropInput(
+        self.out_channel, self.kernel_size, self.pad_mode, self.pad, self.pad_list, mode=self.mode,
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
+    )
+    filter_grad = G.Conv3DBackpropFilter(
+        self.out_channel, self.kernel_size, self.pad_mode, self.pad, self.pad_list, mode=self.mode,
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
+    )
+    get_shape = P.Shape()
+
+    def bprop(x, w, out, dout):
+        dx = input_grad(dout, w, get_shape(x))
+        dw = filter_grad(dout, x, get_shape(w))
+        return dx, dw
+
+    return bprop
+
+
 @bprop_getters.register(inner.ExtractImagePatches)
 def get_bprop_extract_image_patches(self):
     """Grad definition for `ExtractImagePatches` operation."""
@@ -957,6 +978,26 @@ def get_bprop_roi_align(self):
                             sample_num,
                             )(dout, rois)
         return dx, zeros_like(rois)
+
+    return bprop
+
+
+@bprop_getters.register(P.Conv3DBackpropInput)
+def get_bprop_conv3d_backprop_input(self):
+    """Grad definition for `Conv3DBackpropInput` operation."""
+    filter_grad = G.Conv3DBackpropFilter(
+        self.out_channel, self.kernel_size, self.pad_mode, self.pad, self.pad_list, mode=self.mode,
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
+    )
+    input_grad = P.Conv3D(
+        self.out_channel, self.kernel_size, pad_mode=self.pad_mode.lower(), pad=self.pad,
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
+    )
+
+    def bprop(x, w, f_sizes, out, dout):
+        dx = input_grad(dout, w)
+        dw = filter_grad(x, dout, F.shape(w))
+        return dx, dw, zeros_like(f_sizes)
 
     return bprop
 

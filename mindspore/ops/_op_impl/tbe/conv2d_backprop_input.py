@@ -23,10 +23,10 @@ conv2d_backprop_input_op_info = TBERegOp("Conv2DBackpropInput") \
     .compute_cost(10) \
     .kernel_name("conv2d_backprop_input_d") \
     .partial_flag(True) \
-    .attr("input_sizes", "required", "listInt", "all") \
-    .attr("stride", "required", "listInt", "all") \
-    .attr("pad_list", "required", "listInt", "all") \
-    .attr("dilation", "required", "listInt", "all") \
+    .attr("input_size", "required", "listInt", "all") \
+    .attr("strides", "required", "listInt", "all") \
+    .attr("pads", "required", "listInt", "all") \
+    .attr("dilations", "required", "listInt", "all") \
     .attr("groups", "optional", "int", "all") \
     .attr("data_format", "optional", "str", "all") \
     .input(0, "out_backprop", False, "required", "all") \

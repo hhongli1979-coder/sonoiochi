@@ -58,6 +58,38 @@ def _check_positive_int_or_tuple(arg_name, arg_value, prim_name, allow_four=Fals
     return ret_value
 
 
+def _check_conv3d_positive_int_or_tuple(arg_name, arg_value, prim_name,
+                                        allow_five=False, ret_five=False):
+    """
+    Checks whether an argument is a positive int or tuple with 3 or 5(when allow_five is True) positive int elements.
+    """
+
+    def _raise_message():
+        raise ValueError(f"For '{prim_name}' attr '{arg_name}' should be an positive int number or a tuple of three "
+                         f"{'or five ' if allow_five else ''}positive int numbers, but got {arg_value}")
+
+    def _get_return_value():
+        if isinstance(arg_value, int):
+            ret = (1, arg_value, arg_value, arg_value, 1) if ret_five else (arg_value, arg_value, arg_value)
+        elif len(arg_value) == 3:
+            ret = (1, arg_value[0], arg_value[1], arg_value[2], 1) if ret_five else arg_value
+        elif len(arg_value) == 5:
+            if not allow_five:
+                _raise_message()
+            ret = arg_value if ret_five else (arg_value[1], arg_value[2], arg_value[3])
+        else:
+            _raise_message()
+        return ret
+
+    validator.check_value_type(arg_name, arg_value, (int, tuple), prim_name)
+    ret_value = _get_return_value()
+    for item in ret_value:
+        if isinstance(item, int) and not isinstance(item, bool) and item > 0:
+            continue
+        _raise_message()
+    return tuple(ret_value)
+
+
 def _check_shape(arg_name, arg_value, prim_name):
     """
     Checks whether an shape dims is a positive int elements.
@@ -1254,6 +1286,472 @@ class Conv2D(PrimitiveWithInfer):
         if x_dtype.element_type() == mstype.int8:
             return mstype.tensor_type(mstype.int32)
         return x_dtype
+
+
+class Conv3D(PrimitiveWithInfer):
+    r"""
+    3D convolution layer.
+
+    Applies a 3D convolution over an input tensor which is typically of shape
+    :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`, where :math:`N` is batch size and :math:`C_{in}` is channel number.
+    For each batch of shape :math:`(C_{in}, D_{in}, H_{in}, W_{in})`.
+
+    If the 'pad_mode' is set to be "valid", the output height and width will be
+    :math:`\left \lfloor{1 + \frac{D_{in} + 2 \times \text{padding} - \text{ks_d} -
+    (\text{ks_d} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` and
+    :math:`\left \lfloor{1 + \frac{H_{in} + 2 \times \text{padding} - \text{ks_h} -
+    (\text{ks_h} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` and
+    :math:`\left \lfloor{1 + \frac{W_{in} + 2 \times \text{padding} - \text{ks_w} -
+    (\text{ks_w} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` respectively.
+
+    Args:
+        out_channel (int): The dimension of the output.
+        kernel_size (Union[int, tuple[int]]): The kernel size of the 3D convolution.
+        mode (int): Modes for different convolutions. 0 Math convolutiuon, 1 cross-correlation convolution ,
+                       2 deconvolution, 3 depthwise convolution. Default: 1.
+        pad_mode (str): Modes to fill padding. It could be "valid", "same", or "pad". Default: "valid".
+        pad (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
+                    head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four
+                    integers, the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2],
+                    pad[3], pad[4] and pad[5] correspondingly.
+        stride (Union(int, tuple[int])): The stride to be applied to the convolution filter. Default: 1.
+        dilation (Union(int, tuple[int])): Specifies the space to use between kernel elements. Default: 1.
+        group (int): Splits input into groups. Default: 1.
+        data_format (str): The optional value for data format, is 'NDHWC' or 'NCDHW'. Default: "NCDHW".
+
+    Inputs:
+        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
+        - **weight** (Tensor) - Set size of kernel is :math:`(K_1, K_2, K_3)`, then the shape is
+          :math:`(C_{out}, C_{in}, D_{in}, K_1, K_2)`.
+
+    Outputs:
+        Tensor, the value that applied 3D convolution. The shape is :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
+
+    Examples:
+        >>> input = Tensor(np.ones([16, 3, 10, 32, 32]), mindspore.float32)
+        >>> weight = Tensor(np.ones([32, 3, 4, 3, 3]), mindspore.float32)
+        >>> conv3d = P.Conv3D(out_channel=32, kernel_size=(4, 3, 3))
+        >>> output = conv3d(input, weight)
+        >>> print(output.shape)
+        (16, 32, 7, 30, 30)
+    """
+
+    @prim_attr_register
+    def __init__(self,
+                 out_channel,
+                 kernel_size,
+                 mode=1,
+                 pad_mode="valid",
+                 pad=0,
+                 stride=1,
+                 dilation=1,
+                 group=1,
+                 data_format="NCDHW"):
+        """Initialize Conv3D"""
+        self.init_prim_io_names(inputs=['x', 'w'], outputs=['output'])
+        self.kernel_size = _check_conv3d_positive_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.stride = _check_conv3d_positive_int_or_tuple('stride', stride, self.name, allow_five=True, ret_five=True)
+        self.add_prim_attr('strides', self.stride)
+        self.dilation = _check_conv3d_positive_int_or_tuple('dilation', dilation,
+                                                            self.name, allow_five=True, ret_five=True)
+        self.add_prim_attr('dilations', self.dilation)
+        validator.check_value_type('pad', pad, (int, tuple), self.name)
+        if isinstance(pad, int):
+            pad = (pad,) * 6
+        else:
+            validator.check_equal_int(len(pad), 6, 'pad size', self.name)
+        self.padding = pad
+        self.pad_mode = validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.name)
+
+        if pad_mode != 'pad' and pad != (0, 0, 0, 0, 0, 0):
+            raise ValueError(f"For '{self.name}', padding must be zero when pad_mode is '{pad_mode}'.")
+        if self.pad_mode == 'pad':
+            for item in pad:
+                validator.check_non_negative_int(item, 'pad item', self.name)
+
+        self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
+        self.format = validator.check_string(data_format, ['NCDHW', 'NDHWC'], 'format', self.name)
+        # if context.get_context("device_target") != "GPU" and self.format == "NDHWC":
+        #     raise ValueError("NDHWC format only support in GPU target.")
+        self.add_prim_attr('data_format', self.format)
+        self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
+        self.group = validator.check_positive_int(group, 'group', self.name)
+        self.add_prim_attr('groups', self.group)
+        self.add_prim_attr('offset_a', 0)
+
+    def infer_shape(self, x_shape, w_shape, b_shape=None):
+        x_shape_norm = x_shape if self.format == "NCDHW" else \
+            (x_shape[0], x_shape[4], x_shape[1], x_shape[2], x_shape[3])
+        w_shape_norm = w_shape if self.format == "NCDHW" else \
+            (w_shape[0], w_shape[4], w_shape[1], w_shape[2], w_shape[3])
+        self.stride = self.stride if self.format == "NCDHW" else \
+            (self.stride[0], self.stride[4], self.stride[1], self.stride[2], self.stride[3])
+        self.dilation = self.dilation if self.format == "NCDHW" else \
+            (self.dilation[0], self.dilation[4], self.dilation[1], self.dilation[2], self.dilation[3])
+        validator.check_equal_int(len(w_shape_norm), 5, "weight rank", self.name)
+        validator.check_equal_int(len(x_shape_norm), 5, "x rank", self.name)
+        validator.check(f"x_shape[1] / group", x_shape_norm[1] // self.group, "w_shape[1]", w_shape_norm[1], \
+                        Rel.EQ, self.name)
+        validator.check('out_channel', self.out_channel, 'w_shape[0]', w_shape_norm[0], Rel.EQ, self.name)
+        validator.check('kernel_size', self.kernel_size, 'w_shape[1:4]', tuple(w_shape_norm[2:]), Rel.EQ, self.name)
+
+        kernel_size_d = w_shape_norm[2]
+        kernel_size_h = w_shape_norm[3]
+        kernel_size_w = w_shape_norm[4]
+
+        stride_d = self.stride[2]
+        stride_h = self.stride[3]
+        stride_w = self.stride[4]
+
+        dilation_d = self.dilation[2]
+        dilation_h = self.dilation[3]
+        dilation_w = self.dilation[4]
+
+        if self.pad_mode == "valid":
+            d_out = math.ceil((x_shape_norm[1] - dilation_d * (kernel_size_d - 1)) / stride_d)
+            h_out = math.ceil((x_shape_norm[2] - dilation_h * (kernel_size_h - 1)) / stride_h)
+            w_out = math.ceil((x_shape_norm[3] - dilation_w * (kernel_size_w - 1)) / stride_w)
+            pad_head, pad_tail, pad_top, pad_bottom, pad_left, pad_right = 0, 0, 0, 0, 0, 0
+
+        elif self.pad_mode == "same":
+            d_out = math.ceil(x_shape_norm[1] / stride_d)
+            h_out = math.ceil(x_shape_norm[2] / stride_h)
+            w_out = math.ceil(x_shape_norm[3] / stride_w)
+
+            pad_needed_d = max(0, (d_out - 1) * stride_d + dilation_d * (kernel_size_d - 1) + 1 - x_shape_norm[1])
+            pad_head = math.floor(pad_needed_d / 2)
+            pad_tail = pad_needed_d - pad_head
+
+            pad_needed_h = max(0, (h_out - 1) * stride_h + dilation_h * (kernel_size_h - 1) + 1 - x_shape_norm[2])
+            pad_top = math.floor(pad_needed_h / 2)
+            pad_bottom = pad_needed_h - pad_top
+
+            pad_needed_w = max(0, (w_out - 1) * stride_w + dilation_w * (kernel_size_w - 1) + 1 - x_shape_norm[3])
+            pad_left = math.floor(pad_needed_w / 2)
+            pad_right = pad_needed_w - pad_left
+
+        elif self.pad_mode == 'pad':
+            pad_head, pad_tail, pad_top, pad_bottom, pad_left, pad_right = self.padding
+            d_out = 1 + (x_shape_norm[1] + pad_head + pad_tail - kernel_size_d - (kernel_size_d - 1) \
+                         * (dilation_d - 1)) / stride_d
+            h_out = 1 + (x_shape_norm[2] + pad_top + pad_bottom - kernel_size_h - (kernel_size_h - 1) \
+                         * (dilation_h - 1)) / stride_h
+            w_out = 1 + (x_shape_norm[3] + pad_left + pad_right - kernel_size_w - (kernel_size_w - 1) \
+                         * (dilation_w - 1)) / stride_w
+            d_out = math.floor(d_out)
+            h_out = math.floor(h_out)
+            w_out = math.floor(w_out)
+
+        self.pad_list = [pad_head, pad_tail, pad_top, pad_bottom, pad_left, pad_right]
+        self.add_prim_attr('pads', (pad_head, pad_tail, pad_top, pad_bottom, pad_left, pad_right))
+        out_channel = self.out_channel
+        out_shape = [x_shape_norm[0], out_channel, d_out, h_out, w_out] if self.format == "NCDHW" else \
+            (x_shape_norm[0], d_out, h_out, w_out, out_channel)
+        _check_shape('output', out_shape, self.name)
+        return out_shape
+
+    def infer_dtype(self, x_dtype, w_dtype, b_dtype=None):
+        args = {'x': x_dtype, 'w': w_dtype}
+        valid_dtypes = [mstype.float16, mstype.float32]
+        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
+        return x_dtype
+
+
+class Conv3DTranspose(PrimitiveWithInfer):
+    """
+    Computes the gradients of convolution 3D with respect to the input.
+
+    Args:
+        out_channel (int): The dimension of the output.
+        kernel_size (Union[int, tuple[int]]): The kernel size of the 3D convolution.
+        mode (int): Modes for different convolutions. 0 Math convolutiuon, 1 cross-correlation convolution ,
+                       2 deconvolution, 3 depthwise convolution. Default: 1.
+        pad_mode (str): Modes to fill padding. It could be "valid", "same", or "pad". Default: "valid".
+        pad (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
+                    head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four
+                    integers, the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2],
+                    pad[3], pad[4] and pad[5] correspondingly.
+        stride (Union(int, tuple[int])): The stride to be applied to the convolution filter. Default: 1.
+        dilation (Union(int, tuple[int])): Specifies the space to use between kernel elements. Default: 1.
+        group (int): Splits input into groups. Default: 1.
+        data_format (str): The optional value for data format, is 'NDHWC' or 'NCDHW'. Default: "NDHWC".
+
+    Inputs:
+        - **dout** (Tensor) - the gradients w.r.t the output of the convolution. The shape conforms to the default
+          data_format :math:`(N, D_{out}, H_{out}, W_{out}, C_{out})`.
+        - **weight** (Tensor) - Set size of kernel is :math:`(K_1, K_2, K_3)`, then the shape is
+          :math:`(C_{out}, D_{in}, K_1, K_2, C_{in})`.
+        - **input_size** (Tensor) - A tuple describes the shape of the input which conforms to the format
+          :math:`(N, D_{in}, H_{in}, W_{in}, C_{in})`.
+
+    Outputs:
+        Tensor, the gradients w.r.t the input of convolution 3D. It has the same shape as the input.
+
+    Examples:
+        >>> dout = Tensor(np.ones([16, 10, 32, 32, 4]), mindspore.float32)
+        >>> weight = Tensor(np.ones([4, 4, 6, 2, 32]), mindspore.float32)
+        >>> x = Tensor(np.ones([16, 13, 37, 33, 32]))
+        >>> conv3d_transpose = P.Conv3DTranspose(out_channel=4, kernel_size=(4, 6, 2))
+        >>> output = conv3d_transpose(dout, weight, F.shape(x))
+        >>> print(output.shape)
+        (16, 13, 37, 33, 32)
+    """
+
+    @prim_attr_register
+    def __init__(self,
+                 input_size,
+                 out_channel,
+                 kernel_size,
+                 pad_mode="valid",
+                 pad=0,
+                 pad_list=None,
+                 output_padding=0,
+                 mode=1,
+                 stride=1,
+                 dilation=1,
+                 group=1,
+                 data_format="NDHWC"):
+        """Initialize Conv3DTranspose"""
+        self.init_prim_io_names(inputs=['out_backprop', 'filter', 'input_size'], outputs=['output'])
+        self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
+        self.kernel_size = _check_conv3d_positive_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.stride = _check_conv3d_positive_int_or_tuple('stride', stride,
+                                                          self.name, allow_five=True, ret_five=False)
+        self.add_prim_attr('strides', self.stride)
+        self.dilation = _check_conv3d_positive_int_or_tuple('dilation', dilation,
+                                                            self.name, allow_five=True, ret_five=True)
+        self.add_prim_attr('dilations', self.dilation)
+        validator.check_value_type('x_size', input_size, [tuple], self.name)
+        for i, dim_len in enumerate(input_size):
+            validator.check_value_type("x_size[%d]" % i, dim_len, [int], self.name)
+        if len(input_size) != 5:
+            raise ValueError("The input_size should be a tuple of 5 int.")
+        self.input_size = _check_conv3d_positive_int_or_tuple('input_size', input_size,
+                                                              self.name, allow_five=True, ret_five=True)
+        self.add_prim_attr('input_size', self.input_size)
+        validator.check_value_type('pad', pad, (int, tuple), self.name)
+        if isinstance(pad, int):
+            pad = (pad,) * 6
+        else:
+            validator.check_equal_int(len(pad), 6, 'pad size', self.name)
+        self.padding = pad
+        self.pad_mode = validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.name)
+        if pad_mode != 'pad' and pad != (0, 0, 0, 0, 0, 0):
+            raise ValueError(f"For '{self.name}', padding must be zero when pad_mode is '{pad_mode}'.")
+        if self.pad_mode == 'pad':
+            for item in pad:
+                validator.check_non_negative_int(item, 'pad item', self.name)
+
+        pad_mode = pad_mode.upper()
+        self.add_prim_attr('pad_mode', pad_mode)
+        self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
+        self.group = validator.check_positive_int(group, 'group', self.name)
+        self.add_prim_attr('groups', self.group)
+        self.format = validator.check_string(data_format, ['NCDHW', 'NDHWC'], 'format', self.name)
+        # if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+        #     raise ValueError("NHWC format only support in GPU target.")
+        self.add_prim_attr('data_format', self.format)
+        if pad_list:
+            for x in pad_list:
+                validator.check_non_negative_int(x, 'element of pad_list', self.name)
+            self.pad_list = pad_list
+        self.output_padding = _check_conv3d_positive_int_or_tuple('output_padding', output_padding,
+                                                                  self.name, allow_five=True, ret_five=True)
+        self.add_prim_attr('output_padding', self.output_padding)
+
+    def __infer__(self, x, w, b=None):
+        args = {'x': x['dtype'], 'w': w['dtype']}
+        if b is not None:
+            args = {'x': x['dtype'], 'w': w['dtype'], 'b':b['dtype']}
+        valid_dtypes = [mstype.float16, mstype.float32]
+        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
+        output_shape = self.input_size
+        if self.input_size != (0, 0, 0, 0, 0):
+            # infer shape
+            dout_shape = x['shape']
+            dout_shape_norm = dout_shape if self.format == "NDHWC" else \
+                [dout_shape[0], dout_shape[2], dout_shape[3], dout_shape[4], dout_shape[1]]
+            kernel_d = self.kernel_size[0]
+            kernel_h = self.kernel_size[1]
+            kernel_w = self.kernel_size[2]
+            stride_d = self.stride[0]
+            stride_h = self.stride[1]
+            stride_w = self.stride[2]
+            dilation_d = self.dilation[1]
+            dilation_h = self.dilation[2]
+            dilation_w = self.dilation[3]
+            # default pad mode is valid
+            pad_list = (0, 0, 0, 0, 0, 0)
+            if self.pad_list:
+                pad_list = tuple(self.pad_list)
+            elif self.pad_mode == "SAME":
+                pad_needed_d = max(0, (dout_shape_norm[1] - 1) * stride_d + dilation_d * (kernel_d - 1) + 1 - x_size_v[1])
+                pad_head = math.floor(pad_needed_d / 2)
+                pad_tail = pad_needed_d - pad_head
+
+                pad_needed_h = max(0, (dout_shape_norm[2] - 1) * stride_h + dilation_h * (kernel_h - 1) + 1 - x_size_v[2])
+                pad_top = math.floor(pad_needed_h / 2)
+                pad_bottom = pad_needed_h - pad_top
+
+                pad_needed_w = max(0, (dout_shape_norm[3] - 1) * stride_w + dilation_w * (kernel_w - 1) + 1 - x_size_v[3])
+                pad_left = math.floor(pad_needed_w / 2)
+                pad_right = pad_needed_w - pad_left
+                pad_list = (pad_head, pad_tail, pad_top, pad_bottom, pad_left, pad_right)
+            elif self.pad_mode == 'PAD':
+                pad_list = self.padding
+            self.add_prim_attr('pads', pad_list)
+        else:
+            pass
+
+        out = {
+            'value': None,
+            'shape': output_shape,
+            'dtype': x['dtype'],
+        }
+        return out
+
+class Conv3DBackpropInput(PrimitiveWithInfer):
+    """
+    Computes the gradients of convolution 3D with respect to the input.
+
+    Args:
+        out_channel (int): The dimension of the output.
+        kernel_size (Union[int, tuple[int]]): The kernel size of the 3D convolution.
+        mode (int): Modes for different convolutions. 0 Math convolutiuon, 1 cross-correlation convolution ,
+                       2 deconvolution, 3 depthwise convolution. Default: 1.
+        pad_mode (str): Modes to fill padding. It could be "valid", "same", or "pad". Default: "valid".
+        pad (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
+                    head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four
+                    integers, the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2],
+                    pad[3], pad[4] and pad[5] correspondingly.
+        stride (Union(int, tuple[int])): The stride to be applied to the convolution filter. Default: 1.
+        dilation (Union(int, tuple[int])): Specifies the space to use between kernel elements. Default: 1.
+        group (int): Splits input into groups. Default: 1.
+        data_format (str): The optional value for data format, is 'NDHWC' or 'NCDHW'. Default: "NCDHW".
+
+    Inputs:
+        - **dout** (Tensor) - the gradients w.r.t the output of the convolution. The shape conforms to the default
+          data_format :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
+        - **weight** (Tensor) - Set size of kernel is :math:`(K_1, K_2, K_3)`, then the shape is
+          :math:`(C_{out}, C_{in}, D_{in}, K_1, K_2)`.
+        - **input_size** (Tensor) - A tuple describes the shape of the input which conforms to the format
+          :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
+
+    Outputs:
+        Tensor, the gradients w.r.t the input of convolution 3D. It has the same shape as the input.
+
+    Examples:
+        >>> dout = Tensor(np.ones([16, 4, 10, 32, 32]), mindspore.float32)
+        >>> weight = Tensor(np.ones([4, 32, 4, 6, 2]), mindspore.float32)
+        >>> x = Tensor(np.ones([16, 32, 13, 37, 33]))
+        >>> conv3d_backprop_input = P.Conv3DBackpropInput(out_channel=4, kernel_size=(4, 6, 2))
+        >>> output = conv3d_backprop_input(dout, weight, F.shape(x))
+        >>> print(output.shape)
+        (16, 32, 13, 37, 33)
+    """
+
+    @prim_attr_register
+    def __init__(self,
+                 out_channel,
+                 kernel_size,
+                 pad_mode="valid",
+                 pad=0,
+                 pad_list=None,
+                 mode=1,
+                 stride=1,
+                 dilation=1,
+                 group=1,
+                 data_format="NCDHW"):
+        """Initialize Conv3DBackpropInput"""
+        self.init_prim_io_names(inputs=['out_backprop', 'filter', 'input_size'], outputs=['output'])
+        self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
+        self.kernel_size = _check_conv3d_positive_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.stride = _check_conv3d_positive_int_or_tuple('stride', stride,
+                                                          self.name, allow_five=True, ret_five=True)
+        self.add_prim_attr('strides', self.stride)
+        self.dilation = _check_conv3d_positive_int_or_tuple('dilation', dilation,
+                                                            self.name, allow_five=True, ret_five=True)
+        self.add_prim_attr('dilations', self.dilation)
+        validator.check_value_type('pad', pad, (int, tuple), self.name)
+        if isinstance(pad, int):
+            pad = (pad,) * 6
+        else:
+            validator.check_equal_int(len(pad), 6, 'pad size', self.name)
+        self.padding = pad
+        self.pad_mode = validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.name)
+        if pad_mode != 'pad' and pad != (0, 0, 0, 0, 0, 0):
+            raise ValueError(f"For '{self.name}', padding must be zero when pad_mode is '{pad_mode}'.")
+        if self.pad_mode == 'pad':
+            for item in pad:
+                validator.check_non_negative_int(item, 'pad item', self.name)
+
+        pad_mode = pad_mode.upper()
+        self.add_prim_attr('pad_mode', pad_mode)
+        self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
+        self.group = validator.check_positive_int(group, 'group', self.name)
+        self.add_prim_attr('groups', self.group)
+        self.format = validator.check_string(data_format, ['NCDHW', 'NDHWC'], 'format', self.name)
+        # if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+        #     raise ValueError("NHWC format only support in GPU target.")
+        self.add_prim_attr('data_format', self.format)
+        if pad_list:
+            for x in pad_list:
+                validator.check_non_negative_int(x, 'element of pad_list', self.name)
+            self.pad_list = pad_list
+
+    def __infer__(self, doutput, w, x_size):
+        x_size_v = x_size['value']
+        validator.check_value_type('x_size', x_size_v, [tuple], self.name)
+        for i, dim_len in enumerate(x_size_v):
+            validator.check_value_type("x_size[%d]" % i, dim_len, [int], self.name)
+        args = {'doutput': doutput['dtype'], 'w': w['dtype']}
+        valid_dtypes = [mstype.float16, mstype.float32]
+        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
+
+        # infer shape
+        dout_shape = doutput['shape']
+        dout_shape_norm = dout_shape if self.format == "NCDHW" else \
+            [dout_shape[0], dout_shape[4], dout_shape[1], dout_shape[2], dout_shape[3]]
+        self.stride = self.stride if self.format == "NCDHW" else \
+            (self.stride[0], self.stride[4], self.stride[1], self.stride[2], self.stride[3])
+        self.dilation = self.dilation if self.format == "NCDHW" else \
+            (self.dilation[0], self.dilation[4], self.dilation[1], self.dilation[2], self.dilation[3])
+
+        kernel_d = self.kernel_size[0]
+        kernel_h = self.kernel_size[1]
+        kernel_w = self.kernel_size[2]
+        stride_d = self.stride[2]
+        stride_h = self.stride[3]
+        stride_w = self.stride[4]
+        dilation_d = self.dilation[2]
+        dilation_h = self.dilation[3]
+        dilation_w = self.dilation[4]
+        # default pad mode is valid
+        pad_list = (0, 0, 0, 0, 0, 0)
+        if self.pad_list:
+            pad_list = tuple(self.pad_list)
+        elif self.pad_mode == "SAME":
+            pad_needed_d = max(0, (dout_shape_norm[1] - 1) * stride_d + dilation_d * (kernel_d - 1) + 1 - x_size_v[1])
+            pad_head = math.floor(pad_needed_d / 2)
+            pad_tail = pad_needed_d - pad_head
+
+            pad_needed_h = max(0, (dout_shape_norm[2] - 1) * stride_h + dilation_h * (kernel_h - 1) + 1 - x_size_v[2])
+            pad_top = math.floor(pad_needed_h / 2)
+            pad_bottom = pad_needed_h - pad_top
+
+            pad_needed_w = max(0, (dout_shape_norm[3] - 1) * stride_w + dilation_w * (kernel_w - 1) + 1 - x_size_v[3])
+            pad_left = math.floor(pad_needed_w / 2)
+            pad_right = pad_needed_w - pad_left
+            pad_list = (pad_head, pad_tail, pad_top, pad_bottom, pad_left, pad_right)
+        elif self.pad_mode == 'PAD':
+            pad_list = self.padding
+        self.add_prim_attr('pads', pad_list)
+        out = {
+            'value': None,
+            'shape': x_size_v,
+            'dtype': doutput['dtype'],
+        }
+        return out
 
 
 class DepthwiseConv2dNative(PrimitiveWithInfer):
@@ -3644,6 +4142,7 @@ class AdamNoUpdateParam(PrimitiveWithInfer):
         [-0.00013441 -0.00013441 -0.00013441]]
 
     """
+
     @prim_attr_register
     def __init__(self, use_locking=False, use_nesterov=False):
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
