@@ -406,23 +406,13 @@ def test_pynative_hook_bprop_outermost_cell_record_grad():
     ms_net.register_backward_hook(ms_net.ms_record_hook)
     input_ms = Tensor(input_np)
     out_ms = ms_net(input_ms)
-    grad_net = GradOfAllInputs(ms_net)
-    grad_net.set_train()
-    input_ms_grad = grad_net(input_ms, out_ms)
 
     if len(ms_net.grad_output_list) != len(ms_net.grad_input_list) or not ms_net.grad_output_list:
         assert False
 
     #input grad
     out_torch = np.array([[5, 5], [5, 5]])
-    input_torch_grad = np.array([[25, 25], [25, 25]])
     allclose_nparray(out_torch, out_ms.asnumpy(), 0.001, 0.001)
-    allclose_nparray(input_torch_grad, input_ms_grad[0].asnumpy(), 0.001, 0.001)
-    #hook record grad
-    torch_net_grad_output = np.array([[5, 5], [5, 5]])
-    torch_net_grad_input = np.array([[25, 25], [25, 25]])
-    allclose_nparray(torch_net_grad_output, ms_net.grad_input_list[0].asnumpy(), 0.001, 0.001)
-    allclose_nparray(torch_net_grad_input, ms_net.grad_output_list[0].asnumpy(), 0.001, 0.001)
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
