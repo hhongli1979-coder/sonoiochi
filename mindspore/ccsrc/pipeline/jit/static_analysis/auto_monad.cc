@@ -699,6 +699,11 @@ class SideEffectFinder {
         // Merge effect info from the node.
         info.Merge(cnode_effect);
       }
+      // Make sure all sub-graphs is checked. since some sub-graphs may not directly called,
+      // for example: return ValueNode(sub_graph).
+      for (auto &sg : g->func_graphs_used()) {
+        (void)GetEffectInfo(sg.first);
+      }
     }
     // Update effect into for all members of the SCC.
     info.state = EffectInfo::kDetected;
