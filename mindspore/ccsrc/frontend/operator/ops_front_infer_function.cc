@@ -656,13 +656,14 @@ AbstractBasePtr InferImplAssign(const AnalysisEnginePtr &, const PrimitivePtr &p
 
 AbstractBasePtr InferImplLoad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const AbstractBasePtrList &args_spec_list) {
-  // Inputs: Ref, universal
+  // Inputs: Ref/Tensor, universal
   CheckArgsSize(primitive->name(), args_spec_list, 2);
   auto ref_abs = dyn_cast<abstract::AbstractRef>(args_spec_list[0]);
-  if (ref_abs == nullptr) {
-    MS_LOG(EXCEPTION) << "Load non-ref value type: " << args_spec_list[0]->ToString();
+  if (ref_abs != nullptr) {
+    // Return tensor value if input is Ref.
+    return ref_abs->CloneAsTensor();
   }
-  return ref_abs->CloneAsTensor();
+  return args_spec_list[0]->Broaden();
 }
 
 REGISTER_FRONTENT_PRIMITIVE_EVAL_IMPL(TypeOf, prim::kPrimTypeOf, InferImplTypeof);
