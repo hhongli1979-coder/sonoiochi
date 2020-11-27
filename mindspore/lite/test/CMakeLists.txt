@@ -30,6 +30,7 @@ file(GLOB KERNEL_OP_SRC
         ${LITE_DIR}/nnacl/*.c
         ${LITE_DIR}/nnacl/fp32/*.c
         ${LITE_DIR}/nnacl/int8/*.c
+        ${LITE_DIR}/nnacl/infer/*.c
         ${LITE_DIR}/nnacl/quantization/*.c
         )
 
@@ -226,6 +227,7 @@ file(GLOB_RECURSE TEST_CASE_KERNEL_SRC
     ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32/*.cc
     ${TEST_DIR}/ut/src/runtime/kernel/arm/int8/*.cc
     ${TEST_DIR}/ut/src/runtime/kernel/arm/string/*.cc
+    ${TEST_DIR}/ut/nnacl/infer/*.cc
 )
 
 file(GLOB_RECURSE TEST_CASE_KERNEL_TRAIN_SRC
