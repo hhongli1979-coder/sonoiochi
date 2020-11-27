@@ -81,6 +81,7 @@ class ExecutorPy : public std::enable_shared_from_this<ExecutorPy> {
   py::object Run(const py::tuple &args, const py::object &phase);
   ResourcePtr GetResource(const std::string &phase);
   FuncGraphPtr GetFuncGraph(const std::string &phase);
+  py::bytes ConvertFuncGraphToMindIR(const FuncGraphPtr &fg_ptr);
   py::bytes GetFuncGraphProto(const std::string &phase, const std::string &type);
   compile::VmEvalFuncPtr GetVmEvalFunc(const std::string &phase);
   bool HasCompiled(const std::string &phase) const;
@@ -122,6 +123,8 @@ class ExecutorPy : public std::enable_shared_from_this<ExecutorPy> {
   std::map<std::string, size_t> phase_to_num_op_info_;
 };
 using ExecutorPyPtr = std::shared_ptr<ExecutorPy>;
+
+FuncGraphPtr LoadMindIR(const std::string &file_name);
 
 // Generate a key for mapping function graph
 py::tuple GenerateKey(const std::string &name, const std::unordered_map<std::string, py::object> &defaults);
