@@ -205,8 +205,8 @@ kernel::LiteKernel *OpenCLDepthwiseConv2dKernelCreator(const std::vector<lite::T
   }
   auto ret = kernel->Init();
   if (ret != mindspore::lite::RET_OK) {
-    delete kernel;
     MS_LOG(ERROR) << "Init DepthwiseConv2dOpenCLKernel failed!";
+    delete kernel;
     return nullptr;
   }
   return kernel;
