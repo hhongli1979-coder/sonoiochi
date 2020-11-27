@@ -13,8 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """ test_mean """
-import pytest
-
 import mindspore as ms
 from mindspore import nn
 from mindspore import context

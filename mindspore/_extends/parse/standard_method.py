@@ -30,7 +30,7 @@ trans = P.Transpose()
 shape_ = P.Shape()
 reshape_ = P.Reshape()
 dtype_ = P.DType()
-abs = P.Abs()
+# abs = P.Abs()
 
 def mean(x, axis=(), keep_dims=False):
     """
@@ -47,7 +47,7 @@ def mean(x, axis=(), keep_dims=False):
         Tensor, has the same data type as x.
     """
     if axis is None:
-        axis = () 
+        axis = ()
     reduce_mean = P.ReduceMean(keep_dims)
     return reduce_mean(x, axis)
 
