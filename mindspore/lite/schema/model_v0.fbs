@@ -236,7 +236,7 @@ union PrimitiveType {
     LpNormalization,
     DropoutGrad,
     MaximumGrad,
-    MinimumGrad
+    MinimumGrad,
 }
 
 enum QuantType: int {
