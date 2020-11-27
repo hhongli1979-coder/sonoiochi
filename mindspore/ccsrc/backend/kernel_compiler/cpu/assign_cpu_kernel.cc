@@ -37,8 +37,7 @@ static std::map<TypeId, size_t> input_x_dtype_size_map = {
   {kNumberTypeUInt64, 8},
   {kNumberTypeFloat16, 2},
   {kNumberTypeFloat32, 4},
-  {kNumberTypeFloat64, 8},
-  {kNumberTypeComplex64, 8}
+  {kNumberTypeFloat64, 8}
 };
 
 void AssignCPUKernel::InitKernel(const CNodePtr &kernel_node) {
@@ -52,11 +51,11 @@ void AssignCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     }
     batch_size_ *= input_x_shape[i];
   }
-  input_x_dtype_ = AnfAlgo::GetPrevodeOutputInferDataType(kernel_node, 0);
+  input_x_dtype_ = AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, 0);
   if (input_x_dtype_size_map.find(input_x_dtype_) == input_x_dtype_size_map.end()) {
     MS_LOG(EXCEPTION) << "unsupported input_x dtype";
   }
-  input_x_dtype_size_ = input_x_dtype_size_map[input_x_dtype_size_map];
+  input_x_dtype_size_ = input_x_dtype_size_map[input_x_dtype_];
 }
 
 bool AssignCPUKernel::Launch(const std::vector<AddressPtr> &inputs,
@@ -69,7 +68,7 @@ bool AssignCPUKernel::Launch(const std::vector<AddressPtr> &inputs,
                       << ", max size is : " << max_size;
     return false;
   }
-  int ret = memcpy_s(inputs[0]->addr), total_size, inputs[1]->addr, total_size);
+  int ret = memcpy_s(inputs[0]->addr, total_size, inputs[1]->addr, total_size);
   if (ret != 0) {
     MS_LOG(ERROR) << "memcpy_s error, errorno" << ret;
     return false;
