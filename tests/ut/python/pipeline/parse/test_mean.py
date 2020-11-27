@@ -29,9 +29,20 @@ def test_mean():
             self.value = ms.Tensor([[1, 2, 3], [4, 5, 6]], dtype=ms.float32)
 
         def construct(self):
-            self.value.mean()
-            self.value.mean(axis=0)
-            self.value.mean(axis=1)
+            return self.value.mean()
+
+    net = Net()
+    net()
+
+
+def test_mean_axis():
+    class Net(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.value = ms.Tensor([[1, 2, 3], [4, 5, 6]], dtype=ms.float32)
+
+        def construct(self):
+            return self.value.mean(axis=1)
 
     net = Net()
     net()
@@ -42,11 +53,22 @@ def test_mean_parameter():
         def __init__(self):
             super().__init__()
 
-        def construct(self, x, axis=None):
-            return x.mean(axis=axis)
+        def construct(self, x):
+            return x.mean()
 
     x = ms.Tensor([[1, 2, 3], [1, 2, 3]], dtype=ms.float32)
     net = Net()
     net(x)
-    net(x, axis=0)
-    net(x, axis=1)
+
+
+def test_mean_parameter_axis():
+    class Net(nn.Cell):
+        def __init__(self):
+            super().__init__()
+
+        def construct(self, x):
+            return x.mean(axis=1)
+
+    x = ms.Tensor([[1, 2, 3], [1, 2, 3]], dtype=ms.float32)
+    net = Net()
+    net(x)
