@@ -375,6 +375,19 @@ epoch: 0.0, current epoch percent: 0.000, step: 2, outpus are (Tensor(shape=[1],
 ...
 ```
 
+### Training
+#### running on GPU
+```
+bash scripts/run_standalone_pretrain_for_gpu.sh 0 1 /path/cn-wiki-128
+```
+The command above will run in the background, you can view the results the file pretraining_log.txt. After training, you will get some checkpoint files under the script folder by default. The loss value will be achieved as follows:
+```
+# grep "epoch" pretraining_log.txt
+epoch: 0.0, current epoch percent: 0.000, step: 1, outpus are (Tensor(shape=[1], dtype=Float32, [ 1.0856101e+01]), Tensor(shape=[], dtype=Bool, False), Tensor(shape=[], dtype=Float32, 65536))
+epoch: 0.0, current epoch percent: 0.000, step: 2, outpus are (Tensor(shape=[1], dtype=Float32, [ 1.0821701e+01]), Tensor(shape=[], dtype=Bool, False), Tensor(shape=[], dtype=Float32, 65536))
+...
+```
+
 > **Attention** If you are running with a huge dataset, it's better to add an external environ variable to make sure the hccl won't timeout.
 > ```
 > export HCCL_CONNECT_TIMEOUT=600
@@ -392,6 +405,22 @@ epoch: 0.0, current epoch percent: 0.000, step: 2, outpus are (Tensor(shape=[1],
 bash scripts/run_distributed_pretrain_ascend.sh /path/cn-wiki-128 /path/hccl.json
 ```
 The command above will run in the background, you can view training logs in pretraining_log.txt. After training finished, you will get some checkpoint files under the LOG* folder by default. The loss value will be displayed as follows:
+```
+# grep "epoch" LOG*/pretraining_log.txt
+epoch: 0.0, current epoch percent: 0.001, step: 100, outpus are (Tensor(shape=[1], dtype=Float32, [ 1.08209e+01]), Tensor(shape=[], dtype=Bool, False), Tensor(shape=[], dtype=Float32, 65536))
+epoch: 0.0, current epoch percent: 0.002, step: 200, outpus are (Tensor(shape=[1], dtype=Float32, [ 1.07566e+01]), Tensor(shape=[], dtype=Bool, False), Tensor(shape=[], dtype=Float32, 65536))
+...
+epoch: 0.0, current epoch percent: 0.001, step: 100, outpus are (Tensor(shape=[1], dtype=Float32, [ 1.08218e+01]), Tensor(shape=[], dtype=Bool, False), Tensor(shape=[], dtype=Float32, 65536))
+epoch: 0.0, current epoch percent: 0.002, step: 200, outpus are (Tensor(shape=[1], dtype=Float32, [ 1.07770e+01]), Tensor(shape=[], dtype=Bool, False), Tensor(shape=[], dtype=Float32, 65536))
+...
+```
+
+### Distributed Training
+#### running on GPU
+```
+bash scripts/run_distributed_pretrain_for_gpu.sh /path/cn-wiki-128
+```
+The command above will run in the background, you can view the results the file pretraining_log.txt. After training, you will get some checkpoint files under the LOG* folder by default. The loss value will be achieved as follows:
 ```
 # grep "epoch" LOG*/pretraining_log.txt
 epoch: 0.0, current epoch percent: 0.001, step: 100, outpus are (Tensor(shape=[1], dtype=Float32, [ 1.08209e+01]), Tensor(shape=[], dtype=Bool, False), Tensor(shape=[], dtype=Float32, 65536))
@@ -448,57 +477,57 @@ The result will be as follows:
 | Parameters                 | Ascend                                                     | GPU                       |
 | -------------------------- | ---------------------------------------------------------- | ------------------------- |
 | Model Version              | BERT_base                                                  | BERT_base                 |
-| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G              | NV SMX2 V100-32G          |
+| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G              | NV SMX2 V100-16G, cpu: Intel(R) Xeon(R) Platinum 8160 CPU @2.10GHz, memory: 256G         |
 | uploaded Date              | 08/22/2020                                                 | 05/06/2020                |
 | MindSpore Version          | 1.0.0                                                      | 1.0.0                     |
-| Dataset                    | cn-wiki-128(4000w)                                         | ImageNet                  |
+| Dataset                    | cn-wiki-128(4000w)                                         | cn-wiki-128(4000w)        |
 | Training Parameters        | src/config.py                                              | src/config.py             |
-| Optimizer                  | Lamb                                                       | Momentum                  |
+| Optimizer                  | Lamb                                                       | AdamWeightDecay           |
 | Loss Function              | SoftmaxCrossEntropy                                        | SoftmaxCrossEntropy       |
-| outputs                    | probability                                                |                           |
-| Epoch                      | 40                                                         |                           |                      |
-| Batch_size                 | 256*8                                                      | 130(8P)                   |                      |
-| Loss                       | 1.7                                                        | 1.913                     |
-| Speed                      | 340ms/step                                                 | 1.913                     |
-| Total time                 | 73h                                                        |                           |
-| Params (M)                 | 110M                                                       |                           |
-| Checkpoint for Fine tuning | 1.2G(.ckpt file)                                           |                           |
-| Scripts                    | [BERT_base](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/bert)  |                           |
+| outputs                    | probability                                                | probability               |
+| Epoch                      | 40                                                         | 40                        |
+| Batch_size                 | 256*8                                                      | 32*8                      |
+| Loss                       | 1.7                                                        | 1.7                       |
+| Speed                      | 340ms/step                                                 | 290ms/step                |
+| Total time                 | 73h                                                        | 610H                      |
+| Params (M)                 | 110M                                                       | 110M                      |
+| Checkpoint for Fine tuning | 1.2G(.ckpt file)                                           | 1.2G(.ckpt file)          |
+| Scripts                    | [BERT_base](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/bert)  | [BERT_base](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/bert)     |
 
-| Parameters                 | Ascend                                                     | GPU                       |
-| -------------------------- | ---------------------------------------------------------- | ------------------------- |
-| Model Version              | BERT_NEZHA                                                 | BERT_NEZHA                |
-| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G              | NV SMX2 V100-32G          |
-| uploaded Date              | 08/20/2020                                                 | 05/06/2020                |
-| MindSpore Version          | 1.0.0                                                      | 1.0.0                     |
-| Dataset                    | cn-wiki-128(4000w)                                         | ImageNet                  |
-| Training Parameters        | src/config.py                                              | src/config.py             |
-| Optimizer                  | Lamb                                                       | Momentum                  |
-| Loss Function              | SoftmaxCrossEntropy                                        | SoftmaxCrossEntropy       |
-| outputs                    | probability                                                |                           |
-| Epoch                      | 40                                                         |                           |                      |
-| Batch_size                 | 96*8                                                       | 130(8P)                   |
-| Loss                       | 1.7                                                        | 1.913                     |
-| Speed                      | 360ms/step                                                 | 1.913                     |
-| Total time                 | 200h                                                       |                           |
-| Params (M)                 | 340M                                                       |                           |
-| Checkpoint for Fine tuning | 3.2G(.ckpt file)                                           |                           |             
-| Scripts                    | [BERT_NEZHA](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/bert)  |                           |
+| Parameters                 | Ascend                                                     |
+| -------------------------- | ---------------------------------------------------------- |
+| Model Version              | BERT_NEZHA                                                 |
+| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G              |
+| uploaded Date              | 08/20/2020                                                 |
+| MindSpore Version          | 1.0.0                                                      |
+| Dataset                    | cn-wiki-128(4000w)                                         |
+| Training Parameters        | src/config.py                                              |
+| Optimizer                  | Lamb                                                       |
+| Loss Function              | SoftmaxCrossEntropy                                        |
+| outputs                    | probability                                                |
+| Epoch                      | 40                                                         |
+| Batch_size                 | 96*8                                                       |
+| Loss                       | 1.7                                                        |
+| Speed                      | 360ms/step                                                 |
+| Total time                 | 200h                                                       |
+| Params (M)                 | 340M                                                       |
+| Checkpoint for Fine tuning | 3.2G(.ckpt file)                                           |             
+| Scripts                    | [BERT_NEZHA](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/bert)  |
 
 #### Inference Performance
 
-| Parameters                 | Ascend                        | GPU                       |
-| -------------------------- | ----------------------------- | ------------------------- | 
-| Model Version              |                               |                           |                      
-| Resource                   | Ascend 910                    | NV SMX2 V100-32G          | 
-| uploaded Date              | 08/22/2020                    | 05/22/2020                |                      
-| MindSpore Version          | 1.0.0                         | 1.0.0                     |
-| Dataset                    | cola, 1.2W                    | ImageNet, 1.2W            |
-| batch_size                 | 32(1P)                        | 130(8P)                   |                      
-| Accuracy                   | 0.588986                      | ACC1[72.07%] ACC5[90.90%] |                     
-| Speed                      | 59.25ms/step                  |                           |                     
-| Total time                 | 15min                         |                           |                     
-| Model for inference        | 1.2G(.ckpt file)              |                           |                     
+| Parameters                 | Ascend                        |
+| -------------------------- | ----------------------------- | 
+| Model Version              |                               |                      
+| Resource                   | Ascend 910                    | 
+| uploaded Date              | 08/22/2020                    |                      
+| MindSpore Version          | 1.0.0                         |
+| Dataset                    | cola, 1.2W                    |
+| batch_size                 | 32(1P)                        |                      
+| Accuracy                   | 0.588986                      |                     
+| Speed                      | 59.25ms/step                  |                     
+| Total time                 | 15min                         |                     
+| Model for inference        | 1.2G(.ckpt file)              |                     
 
 # [Description of Random Situation](#contents)
 
