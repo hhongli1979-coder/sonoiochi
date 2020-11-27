@@ -30,7 +30,7 @@ trans = P.Transpose()
 shape_ = P.Shape()
 reshape_ = P.Reshape()
 dtype_ = P.DType()
-# abs = P.Abs()
+abs = P.Abs()
 
 def mean(x, axis=(), keep_dims=False):
     """
