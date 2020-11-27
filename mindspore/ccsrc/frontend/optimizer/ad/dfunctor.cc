@@ -75,7 +75,7 @@ void DFunctor::Init(bool is_top) {
 
 void DFunctor::Finish() {
   CallDoutHoleOnTape();
-  EliminatePrimalGraph();
+  // EliminatePrimalGraph();
 }
 
 void DFunctor::Clear() {
