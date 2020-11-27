@@ -109,8 +109,7 @@ bool IsDirectParentCall(FuncGraphPtr fg, AnfNodePtr node) {
 // {G, Xs}
 class InlinerBase : public AnfVisitor {
  public:
-  explicit InlinerBase(std::vector<std::pair<CriterionFuncType, bool>> criterions, bool use_move = true)
-      : use_move_(use_move), criterions_(criterions) {}
+  explicit InlinerBase(std::vector<std::pair<CriterionFuncType, bool>> criterions) : criterions_(criterions) {}
   ~InlinerBase() override = default;
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     if (!node->isa<CNode>()) {
@@ -170,8 +169,7 @@ class InlinerBase : public AnfVisitor {
         return TransformBranchCall(fg, node, args);
       }
     }
-
-    if (use_move_ && is_unique_use) {
+    if (is_unique_use) {
       auto mng = fg->manager();
       MS_EXCEPTION_IF_NULL(mng);
       ReplaceParams(mng, args, fg);
@@ -297,7 +295,6 @@ class InlinerBase : public AnfVisitor {
 
  private:
   bool is_checked_{false}, is_recursive_{false};
-  bool use_move_;
   std::vector<std::pair<CriterionFuncType, bool>> criterions_;
   std::unordered_map<FuncGraphPtr, bool> graph_branch_cache_;
   // Key is the old func graph, and the value is the new func_graph
@@ -306,7 +303,7 @@ class InlinerBase : public AnfVisitor {
 
 class Inliner : public InlinerBase {
  public:
-  explicit Inliner(bool use_move = true)
+  explicit Inliner()
       : InlinerBase(
           {
             {IsUniqueUse, true},
@@ -315,20 +312,8 @@ class Inliner : public InlinerBase {
             {IsCore, false},
             {IsDirectParentCall, false},
             {NoCriterion, true},
-          },
-          use_move) {}
+          }) {}
   ~Inliner() override = default;
-};
-
-class DirectInliner : public InlinerBase {
- public:
-  explicit DirectInliner(bool use_move = true)
-      : InlinerBase(
-          {
-            {IsDirectParentCall, false},
-          },
-          use_move) {}
-  ~DirectInliner() override = default;
 };
 }  // namespace irpass
 }  // namespace opt

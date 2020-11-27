@@ -133,9 +133,6 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.depend_value_elim_,
     irpass.all_reduce_const_elim_,
   });
-  opt::OptPassConfig a_after_grad = opt::OptPassConfig({
-    irpass.inline_without_move_,
-  });
   opt::OptPassConfig a_3 = opt::OptPassConfig({
     irpass.arithmetic_simplify2_,
     irpass.same_eliminate_,
@@ -147,9 +144,9 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig grad = opt::OptPassConfig({irpass.expand_jprim_}, true);
   opt::irpass::ResolveIRPassLib resolve_irpass;
 
-  opt::OptPassConfig resolve_pass =
+  opt::OptPassConfig after_grad =
     opt::OptPassConfig({resolve_irpass.resolver_resolve_, resolve_irpass.resolver_getattr_,
-                        irpass.get_make_ref_eliminate_, irpass.replace_old_param_});
+                        irpass.get_make_ref_eliminate_, irpass.replace_old_param_, irpass.inline_,});
 
   OptPassGroupMap map_a({{"a_1", a_1},
                          {"a_2", a_2},
@@ -158,8 +155,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
                          {"virtual_dataset", virtual_dataset},
                          {"grad", grad},
-                         {"resolve", resolve_pass},
-                         {"a_after_grad", a_after_grad},
+                         {"after_grad", after_grad},
                          {"renormalize", opt::OptPassConfig::Renormalize()},
                          {"cse", opt::OptPassConfig(opt::CSEPass(false))},
                          {"a_3", a_3}});
