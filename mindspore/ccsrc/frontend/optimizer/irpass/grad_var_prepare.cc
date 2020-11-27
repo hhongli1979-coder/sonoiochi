@@ -138,7 +138,7 @@ AnfNodePtr GradVarPrepare::operator()(const OptimizerPtr &, const AnfNodePtr &no
   } else {
     inputs_y[0] = grad_op_cnode;
   }
-  return func_graph->NewCNode(inputs_y);
+  return func_graph->NewCNodeBefore(node, inputs_y);
 }
 }  // namespace irpass
 }  // namespace opt
