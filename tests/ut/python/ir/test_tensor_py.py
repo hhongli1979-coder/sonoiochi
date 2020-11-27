@@ -92,6 +92,25 @@ def test_float():
     assert a.dtype == ms.float16
 
 
+def test_tensor_abs():
+    x1 = ms.Tensor([-1, 2, -3])
+    x2 = ms.Tensor([[-1, -2, 3], [-1, -2, 3]])
+    assert x1.abs().asnumpy().sum() == 6
+    assert x2.abs().asnumpy().sum() == 12
+
+
+def test_tensor_mean():
+    x1 = ms.Tensor([[1, 2], [3, 4]], dtype=ms.float32)
+    x2 = ms.Tensor([[[1, 2], [3, 4]], [[5, 6], [7, 8]]], dtype=ms.float32)
+    assert x1.mean().asnumpy().sum() == 2.5
+    assert x1.mean(axis=0).asnumpy()[0] == 2.
+    assert x1.mean(axis=1).asnumpy()[0] == 1.5
+    assert x2.mean().asnumpy().sum() == 4.5
+    assert x2.mean(axis=0).asnumpy()[0][0] == 3.
+    assert x2.mean(axis=1).asnumpy()[0][0] == 2.
+    assert x2.mean(axis=2).asnumpy()[0][0] == 1.5
+
+
 def test_tensor_method_sub():
     """test_tensor_method_sub"""
 
