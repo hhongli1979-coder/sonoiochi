@@ -53,7 +53,7 @@ class ExportToQuantInferNetwork:
         self.input_scale = 1 / std_dev
         self.input_zero_point = round(mean)
         self.data_type = mstype.int8
-        self.network = copy.deepcopy(network)
+        self.network = network
         self.all_parameters = {p.name: p for p in self.network.get_parameters()}
         self.get_inputs_table(inputs)
         self.mean = mean
