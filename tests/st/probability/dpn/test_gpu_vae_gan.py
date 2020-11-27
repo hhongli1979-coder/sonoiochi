@@ -99,7 +99,7 @@ class VaeGan(nn.Cell):
 
     def construct(self, x):
         recon_x, x, mu, std = self.vae(x)
-        z_p = self.normal(self.shape(mu), self.to_tensor(0.0), self.to_tensor(1.0), seed=0)
+        z_p = self.normal(self.shape(mu), self.create_data(0.0), self.create_data(1.0), seed=0)
         z_p = self.dense(z_p)
         x_p = self.G(z_p)
         ld_real = self.D(x)
