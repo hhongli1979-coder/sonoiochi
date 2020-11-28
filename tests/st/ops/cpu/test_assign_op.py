@@ -167,17 +167,17 @@ def test_assign_uint64():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_assign_float16():
-    x = Tensor(np.array([[0.1, 0.2, 0.3], 
-                         [0.4, 0.5, 0.5], 
+    x = Tensor(np.array([[0.1, 0.2, 0.3],
+                         [0.4, 0.5, 0.5],
                          [0.6, 0.7, 0.8]]).astype(np.float16))
-    y = Tensor(np.array([[0.4, 0.5, 0.5], 
-                         [0.6, 0.7, 0.8], 
+    y = Tensor(np.array([[0.4, 0.5, 0.5],
+                         [0.6, 0.7, 0.8],
                          [0.1, 0.2, 0.3]]).astype(np.float16))
     assign = Assign(x, y)
     output = assign()
     output = output.asnumpy()
-    output_expect = np.array([[0.1, 0.2, 0.3], 
-                              [0.4, 0.5, 0.5], 
+    output_expect = np.array([[0.1, 0.2, 0.3],
+                              [0.4, 0.5, 0.5],
                               [0.6, 0.7, 0.8]]).astype(np.float16)
     print(output)
     assert np.all(output - output_expect < 1e-6)
@@ -187,8 +187,8 @@ def test_assign_float16():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_assign_float32():
-    x = Tensor(np.array([[0.1, 0.2, 0.3], 
-                         [0.4, 0.5, 0.5], 
+    x = Tensor(np.array([[0.1, 0.2, 0.3],
+                         [0.4, 0.5, 0.5],
                          [0.6, 0.7, 0.8]]).astype(np.float32))
     y = Tensor(np.array([[0.4, 0.5, 0.5], 
                          [0.6, 0.7, 0.8], 
@@ -196,8 +196,8 @@ def test_assign_float32():
     assign = Assign(x, y)
     output = assign()
     output = output.asnumpy()
-    output_expect = np.array([[0.1, 0.2, 0.3], 
-                              [0.4, 0.5, 0.5], 
+    output_expect = np.array([[0.1, 0.2, 0.3],
+                              [0.4, 0.5, 0.5],
                               [0.6, 0.7, 0.8]]).astype(np.float32)
     print(output)
     assert np.all(output - output_expect < 1e-6)
@@ -207,8 +207,8 @@ def test_assign_float32():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_assign_float64():
-    x = Tensor(np.array([[0.1, 0.2, 0.3], 
-                         [0.4, 0.5, 0.5], 
+    x = Tensor(np.array([[0.1, 0.2, 0.3],
+                         [0.4, 0.5, 0.5],
                          [0.6, 0.7, 0.8]]).astype(np.float64))
     y = Tensor(np.array([[0.4, 0.5, 0.5], 
                          [0.6, 0.7, 0.8], 
@@ -216,8 +216,8 @@ def test_assign_float64():
     assign = Assign(x, y)
     output = assign()
     output = output.asnumpy()
-    output_expect = np.array([[0.1, 0.2, 0.3], 
-                              [0.4, 0.5, 0.5], 
+    output_expect = np.array([[0.1, 0.2, 0.3],
+                              [0.4, 0.5, 0.5],
                               [0.6, 0.7, 0.8]]).astype(np.float64)
     print(output)
     assert np.all(output - output_expect < 1e-6)
