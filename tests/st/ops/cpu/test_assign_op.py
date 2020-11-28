@@ -190,8 +190,8 @@ def test_assign_float32():
     x = Tensor(np.array([[0.1, 0.2, 0.3],
                          [0.4, 0.5, 0.5],
                          [0.6, 0.7, 0.8]]).astype(np.float32))
-    y = Tensor(np.array([[0.4, 0.5, 0.5], 
-                         [0.6, 0.7, 0.8], 
+    y = Tensor(np.array([[0.4, 0.5, 0.5],
+                         [0.6, 0.7, 0.8],
                          [0.1, 0.2, 0.3]]).astype(np.float32))
     assign = Assign(x, y)
     output = assign()
@@ -210,8 +210,8 @@ def test_assign_float64():
     x = Tensor(np.array([[0.1, 0.2, 0.3],
                          [0.4, 0.5, 0.5],
                          [0.6, 0.7, 0.8]]).astype(np.float64))
-    y = Tensor(np.array([[0.4, 0.5, 0.5], 
-                         [0.6, 0.7, 0.8], 
+    y = Tensor(np.array([[0.4, 0.5, 0.5],
+                         [0.6, 0.7, 0.8],
                          [0.1, 0.2, 0.3]]).astype(np.float64))
     assign = Assign(x, y)
     output = assign()
