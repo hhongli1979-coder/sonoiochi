@@ -22,4 +22,3 @@ U = UMonad()
 IO = IOMonad()
 
 __all__ = ['U', 'IO']
-

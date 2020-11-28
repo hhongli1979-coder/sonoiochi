@@ -348,15 +348,9 @@ FunctionBlockPtr Parser::ParseStatements(FunctionBlockPtr fn_block, const py::ob
   auto node_list = py::cast<py::list>(nodes);
   size_t count = py::len(node_list);
   MS_LOG(DEBUG) << "The nodes count is " << count;
-<<<<<<< HEAD
   for (size_t i = 0; i < count; i++) {
     auto node = py::cast<py::list>(nodes)[i];
     TraceGuard guard(GetLocation(node));
-=======
-  for (size_t i = 0; i < count; ++i) {
-    auto node = node_list[i];
-    TraceManager::DebugTrace(GetLocation(node));
->>>>>>> [auto-monad] Fix incorrect isolate node problem
     fn_block = ParseStatement(fn_block, node);
     // insert appropriate depended items for the function block if it has a return node
     if (fn_block->func_graph()->get_return() != nullptr) {
@@ -1369,13 +1363,8 @@ FunctionBlockPtr Parser::ParseForLoop(const FunctionBlockPtr &block, const py::o
   CNodePtr target_var = body_block->func_graph()->NewCNodeInOrder({op_getitem, iter_node, loop_var});
   WriteAssignVars(body_block, target_node, target_var);
   // create 'i = i + 1'
-<<<<<<< HEAD
-  CNodePtr loop_var_inc =
-    body_block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimScalarAdd), loop_var, NewValueNode(1)});
-=======
   CNodePtr loop_var_inc = body_block->func_graph()->NewCNodeInOrder(
     {NewValueNode(prim::kPrimScalarAdd), loop_var, NewValueNode(static_cast<int64_t>(1))});
->>>>>>> [auto-monad] Resolve rebase master conflits
   body_block->WriteVariable(loop_var->name(), loop_var_inc);
 
   // link the variable name with the target

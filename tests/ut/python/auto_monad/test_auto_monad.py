@@ -12,8 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-import pytest
 import time
+import pytest
 import numpy as np
 import mindspore as ms
 import mindspore.ops.operations as op
@@ -22,7 +22,6 @@ from mindspore import context, Tensor
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.ops.primitive import constexpr
-from mindspore import dtype
 from capture import Capture, capture, check_output
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
@@ -43,7 +42,7 @@ def test_print():
         input_x = Tensor(3, dtype=ms.int32)
         input_y = Tensor(4, dtype=ms.int32)
         net = Print()
-        out = net(input_x, input_y)
+        net(input_x, input_y)
         time.sleep(0.1)
 
     patterns = {'input_x:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
@@ -437,9 +436,6 @@ def test_if():
 
 
 class While(Cell):
-    def __init__(self):
-        super().__init__()
-
     def construct(self, x, y):
         y = y + 4
         while x < y:
@@ -482,12 +478,9 @@ def test_assign_while():
 
 
 class For(Cell):
-    def __init__(self):
-        super().__init__()
-
     def construct(self, x, y):
         y = x + y
-        for i in range(20):
+        for _ in range(20):
             y = y + 1
         return y
 
@@ -509,7 +502,7 @@ class Print_For(Cell):
     def construct(self, x, y):
         y = x + y
         self.print("input_x before:", x, "input_y before:", y)
-        for i in range(3):
+        for _ in range(3):
             y = y + 1
             self.print("input_x after:", x, "input_y after:", y)
         return y
@@ -547,7 +540,7 @@ class Print_Assign_For(Cell):
     def construct(self, x, y):
         y = x + y
         self.print("input_x before:", x, "input_y before:", y, "para before:", self.para)
-        for i in range(3):
+        for _ in range(3):
             y = y + 1
             self.para = x + y
             self.print("input_x after:", x, "input_y after:", y, "para after:", self.para)
@@ -589,7 +582,7 @@ class Assign_For(Cell):
 
     def construct(self, x, y):
         y = y + 4
-        for i in range(5):
+        for _ in range(5):
             x = x + y
             self.para = x
         return self.para
@@ -642,7 +635,7 @@ class If_Lambda(Cell):
     def construct(self, x, y):
         out = x
         if x < y:
-            x2 = (lambda a : a + a)
+            x2 = (lambda a: a + a)
             out = x2(self.para)
             out = out + y
         return out
