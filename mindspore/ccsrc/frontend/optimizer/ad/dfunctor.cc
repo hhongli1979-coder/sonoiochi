@@ -786,28 +786,94 @@ bool DFunctor::AllReferencesStopped(const CNodePtr &node) {
   return true;
 }
 
-// To replace the primal graph with k graph
-void DFunctor::EliminatePrimalGraph() {
-  auto k_vnode = NewValueNode(k_graph_);
-  auto idx0 = NewValueNode(SizeToLong(0));
-  auto imm0 = std::make_shared<Int64Imm>(0);
-  idx0->set_abstract(std::make_shared<abstract::AbstractScalar>(imm0));
-  auto manager = primal_graph_->manager();
-  auto users = primal_graph_->func_graph_cnodes_index();
-  for (auto &it : users) {
-    auto cnode = it.first->first->cast<CNodePtr>();
-    auto index = it.first->second;
-    auto vnode = cnode->inputs()[index];
-    if (index != 0) {
-      MS_LOG(DEBUG) << "Primal is used but not called, at {" << cnode->DebugString(3) << "/" << index << "}";
-      continue;
+static std::pair<CNodePtr, CNodePtr> FindPrimalJPair(const FuncGraphPtr &primal_graph) {
+  CNodePtr primal_user = nullptr;
+  CNodePtr j_user = nullptr;
+  auto manager = primal_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto &node_user_map = manager->node_users();
+  // Search primal graph user cnodes.
+  for (auto &entry : primal_graph->func_graph_cnodes_index()) {
+    auto cnode = entry.first->first->cast<CNodePtr>();
+    auto index = entry.first->second;
+    if (index == 0) {
+      // To find real calling.
+      primal_user = cnode;
+    } else if (IsPrimitive(cnode->inputs().at(0), prim::kPrimJ)) {
+      // To find J user.
+      auto it = node_user_map.find(cnode);
+      if (it == node_user_map.end()) {
+        MS_LOG(EXCEPTION) << "J CNode not used {" << cnode->DebugString(2) << "/" << index << "}";
+      }
+      auto &j_users = it->second;
+      auto size = j_users.size();
+      if (size != 1) {
+        MS_LOG(EXCEPTION) << "Wrong J CNode use size " << size << " {" << cnode->DebugString(2) << "/" << index << "}";
+      }
+      j_user = j_users.begin()->first->cast<CNodePtr>();
     }
-    cnode->set_input(0, k_vnode);  // Replace primal graph with k graph
-    auto construct_wrapper = cnode->func_graph();
-    TraceGuard trace_guard(std::make_shared<TraceGradFpropApp>(cnode->debug_info()));
-    auto getitem0 = construct_wrapper->NewCNode({NewValueNode(prim::kPrimTupleGetItem), cnode, idx0});
-    manager->Replace(cnode, getitem0);
+    if (j_user != nullptr && primal_user != nullptr) {
+      break;
+    }
   }
+  return {primal_user, j_user};
+}
+
+//
+// To replace the primal graph with k graph.
+// Convert:
+//   x = primal(args, u0)
+//   ...
+//   tuple = K(args, u1)
+// To:
+//   tuple = K(args, u0)
+//   x = get_item(tuple, 0)
+//   ...
+//   tuple = K(args, u0)
+//
+void DFunctor::EliminatePrimalGraph() {
+  // Find primal user and paired J user cnodes.
+  auto [primal_user, j_user] = FindPrimalJPair(primal_graph_);
+  if (primal_user == nullptr || j_user == nullptr) {
+    // Skip if one of them not found.
+    return;
+  }
+  // Check input size.
+  if (primal_user->size() != j_user->size()) {
+    MS_LOG(WARNING) << "Input size incorrect, primal:" << primal_user->DebugString()
+                    << " juser:" << j_user->DebugString();
+    return;
+  }
+  // Replace primal graph with k graph.
+  auto k_vnode = NewValueNode(k_graph_);
+  auto primal_abs = primal_user->abstract();
+  primal_user->set_input(0, k_vnode);
+  primal_user->set_abstract(j_user->abstract());
+
+  // If both inputs are same except monads, we copy primal monad args to k graph
+  // so that they can be combined in CSE (common subexpression elimination) pass.
+  auto &primal_inputs = primal_user->inputs();
+  auto &j_user_inputs = j_user->inputs();
+  for (size_t i = 1; i < primal_inputs.size(); ++i) {
+    auto &input = primal_inputs.at(i);
+    if (HasAbstractMonad(input)) {
+      // Copy monad input from primal to j_user.
+      j_user->set_input(i, input);
+    } else if (input != j_user_inputs.at(i)) {
+      // Skip if there are different non-monad inputs.
+      break;
+    }
+  }
+
+  // Insert tuple_getitem after primal user cnode.
+  auto construct_wrapper = primal_user->func_graph();
+  auto tuple_getitem = NewValueNode(prim::kPrimTupleGetItem);
+  auto imm0 = std::make_shared<Int64Imm>(0);
+  auto idx0 = NewValueNode(SizeToLong(0));
+  idx0->set_abstract(std::make_shared<abstract::AbstractScalar>(imm0));
+  auto getitem0 = construct_wrapper->NewCNode({tuple_getitem, primal_user, idx0});
+  getitem0->set_abstract(primal_abs);
+  primal_graph_->manager()->Replace(primal_user, getitem0);
 }
 }  // namespace ad
 }  // namespace mindspore
