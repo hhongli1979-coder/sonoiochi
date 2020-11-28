@@ -41,20 +41,18 @@ class _Grad(Cell):
             self.params = ParameterTuple(self.network.trainable_params())
 
     def construct(self, *inputs):
-        if self.wrt_params:
-            if self.real_inputs_count is None or self.sens_param is False:
+        if self.real_inputs_count is None or self.sens_param is False:
+            if self.wrt_params:
                 return self.grad(self.network, self.params)(*inputs)
             else:
-                real_inputs = inputs[:self.real_inputs_count]
-                sense_param_inputs = inputs[self.real_inputs_count:]
-                return self.grad(self.network, self.params)(*real_inputs, sense_param_inputs)
-        else:
-            if self.real_inputs_count is None or self.sens_param is False:
                 return self.grad(self.network)(*inputs)
-            else:
-                real_inputs = inputs[:self.real_inputs_count]
-                sense_param_inputs = inputs[self.real_inputs_count:]
-                return self.grad(self.network)(*real_inputs, sense_param_inputs)
+
+        real_inputs = inputs[:self.real_inputs_count]
+        sense_param_inputs = inputs[self.real_inputs_count:]
+        if self.wrt_params:
+            return self.grad(self.network, self.params)(*real_inputs, sense_param_inputs)
+        else:
+            return self.grad(self.network)(*real_inputs, sense_param_inputs)
 
 
 class GradOfAllInputs(_Grad):
@@ -100,12 +98,12 @@ class ControlGraphSupportNotEqual(Cell):
         else:
             out2 = input / input
         if x == z:
-            out3_f = (lambda a : a+a)
+            out3_f = (lambda a: a+a)
             out3 = out3_f(input)
         else:
-            out3_f = (lambda a : a+a+a)
+            out3_f = (lambda a: a+a+a)
             out3 = out3_f(input)
-        return out,out2,out3
+        return out, out2, out3
 
 
 def test_ctrl_if_while_graph_support_not_equal_true():
@@ -155,12 +153,12 @@ class ControlBprop(Cell):
         else:
             out2 = input / input
         if x == z:
-            out3_f = (lambda a : a+a)
+            out3_f = (lambda a: a+a)
             out3 = out3_f(input)
         else:
-            out3_f = (lambda a : a+a+a)
+            out3_f = (lambda a: a+a+a)
             out3 = out3_f(input)
-        return out,out2,out3
+        return out, out2, out3
 
     def bprop(self, x, y, z, input, out, dout):
         return x*2, y*3, z, input*5.1
@@ -193,11 +191,11 @@ class TwoInput(Cell):
 
 class InlineBpropTwoInput1(Cell):
     def __init__(self):
-       super().__init__()
-       self.f = TwoInput()
-       self.f.set_grad()
-       self.grad = GradOfAllInputs(self.f, sens_param=False)
-       self.print = op.Print()
+        super().__init__()
+        self.f = TwoInput()
+        self.f.set_grad()
+        self.grad = GradOfAllInputs(self.f, sens_param=False)
+        self.print = op.Print()
 
     def construct(self, x, y):
         if x > y:

@@ -650,7 +650,7 @@ class ExecuteOrderGenerator {
     graph_->SetExecOrderByDefault();
 
     std::vector<CNodePtr> execution_order;
-    auto &cnodes = graph_->execution_order();
+    const auto &cnodes = graph_->execution_order();
     for (auto cnode : cnodes) {
       // Push current node to execution order list.
       execution_order.push_back(cnode);
