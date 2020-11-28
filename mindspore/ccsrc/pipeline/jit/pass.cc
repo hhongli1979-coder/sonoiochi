@@ -104,6 +104,11 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.env_get_item_eliminate_,
     irpass.cast_eliminate_,
     irpass.reshape_eliminate_,
+
+    irpass.reshape_checker_,
+
+
+    
     irpass.reduce_eliminate_,
     irpass.tile_eliminate_,
     irpass.transpose_eliminate_,

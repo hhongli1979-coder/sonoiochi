@@ -72,6 +72,11 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   tile_eliminate_ = MakeSubstitution(std::make_shared<TileEliminater>(), "tile_eliminate", prim::kPrimTile);
   cast_eliminate_ = MakeSubstitution(std::make_shared<CastEliminater>(), "cast_eliminate", prim::kPrimCast);
   reshape_eliminate_ = MakeSubstitution(std::make_shared<ReshapeEliminater>(), "reshape_eliminate", prim::kPrimReshape);
+
+  reshape_checker_ = MakeSubstitution(std::make_shared<ReshapeChecker>(), "reshape_checker", prim::kPrimReshape);
+
+
+
   transpose_eliminate_ =
     MakeSubstitution(std::make_shared<TransposeSameIOEliminater>(), "transpose_eliminate", prim::kPrimTranspose);
   reduce_eliminate_ = MakeSubstitution(
