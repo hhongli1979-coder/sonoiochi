@@ -245,7 +245,7 @@ class ExportManualQuantNetwork(ExportToQuantInferNetwork):
             elif isinstance(subcell, nn.DenseBnAct):
                 network, change = self._convert_subcell(network, change, name, subcell, conv=False)
             elif isinstance(subcell, (quant.Conv2dBnFoldQuant, quant.Conv2dBnWithoutFoldQuant,
-                                      quant.Conv2dQuant, quant.DenseQuant)):
+                                      quant.Conv2dQuant, quant.DenseQuant, quant.Conv2dBnFoldQuantOneConv)):
                 network, change = self._convert_subcell(network, change, name, subcell, core=False)
             elif isinstance(subcell, quant.FakeQuantWithMinMaxObserver) and self.upcell:
                 np_type = mstype.dtype_to_nptype(self.data_type)
