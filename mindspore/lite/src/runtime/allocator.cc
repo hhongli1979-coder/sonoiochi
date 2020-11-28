@@ -49,6 +49,10 @@ void *DefaultAllocator::Malloc(size_t size) {
     MS_LOG(ERROR) << "MallocData out of max_size, size: " << size;
     return nullptr;
   }
+  if (size == 0) {
+    MS_LOG(ERROR) << "MallocData size 0";
+    return nullptr;
+  }
   Lock();
   auto iter = freeList_.lower_bound(size);
   if (iter != freeList_.end() && (iter->second->size >= size) && (iter->second->size < (size << shiftFactor_))) {
