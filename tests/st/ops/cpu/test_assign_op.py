@@ -33,7 +33,7 @@ class Assign(nn.Cell):
         self.assign = P.Assign()
 
     def construct(self):
-        self.add(self.y, self.x)
+        self.assign(self.y, self.x)
         return self.y
 
 
