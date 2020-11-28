@@ -22,7 +22,6 @@
 #include <algorithm>
 #include <memory>
 #include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
-#include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/group_manager.h"
@@ -33,8 +32,6 @@
 namespace mindspore {
 namespace parallel {
 static std::unordered_map<AnfNodePtr, std::set<int>> parameter_color_map;
-static std::pair<bool, int> IsSharedNode(const AnfNodePtr &node, const AnfNodeIndexSet &node_users);
-static bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name);
 static int send_tag = 0;
 static int recv_tag = 0;
 
@@ -207,7 +204,7 @@ SendAttr PipelineTransformer::InsertSend(const FuncGraphPtr &graph, const AnfNod
   auto dest_rank = global_rank_ + (user_node_stage - node_stage) * per_stage_rank_num_;
   Attr attr_rank = std::make_pair("dest_rank", MakeValue(dest_rank));
   OperatorAttrs attrs = {attr_tag, attr_rank};
-  auto send_op = CreatOpInstance(attrs, "_Send", "send");
+  auto send_op = CreatOpInstance(attrs, "Send", "send");
   auto send_node = NewValueNode(send_op);
   auto prim = GetValueNode<PrimitivePtr>(send_node);
   auto shape_type_pair = GetShapeType(parameter);
@@ -233,13 +230,13 @@ void PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const AnfNode
   Attr attr_shape = std::make_pair("shape", shape_type_pair.first);
   Attr attr_dtype = std::make_pair("dtype", shape_type_pair.second);
   OperatorAttrs attrs = {attr_tag, attr_rank, attr_shape, attr_dtype};
-  auto recv_op = CreatOpInstance(attrs, "_Receive", "recv");
+  auto recv_op = CreatOpInstance(attrs, "Receive", "recv");
   std::vector<AnfNodePtr> recv_input = {NewValueNode(recv_op), virtual_param_};
   auto recv = graph->NewCNode(recv_input);
   manager_->SetEdge(use_node, index, recv);
 }
 
-static std::pair<bool, int> IsSharedNode(const AnfNodePtr &node, const AnfNodeIndexSet &node_users) {
+std::pair<bool, int> PipelineTransformer::IsSharedNode(const AnfNodePtr &node, const AnfNodeIndexSet &node_users) {
   std::set<int> tag_set;
   auto node_stage = node->stage();
   int min_tag = node_stage;
@@ -371,7 +368,7 @@ void PipelineTransformer::ElimGraphStage() {
   }
 }
 
-static bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name) {
+bool PipelineTransformer::IsSomePrimitive(const CNodePtr &cnode, const std::string &name) {
   ValueNodePtr anf_node = cnode->input(0)->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(anf_node);
   PrimitivePtr prim = anf_node->value()->cast<PrimitivePtr>();

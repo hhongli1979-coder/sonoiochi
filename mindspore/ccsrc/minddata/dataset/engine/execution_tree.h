@@ -21,6 +21,12 @@
 #include <stack>
 #include <string>
 #include <vector>
+#ifndef ENABLE_ANDROID
+#if !defined(_WIN32) && !defined(_WIN64)
+#include <sys/sysinfo.h>
+#include <opencv2/imgproc/imgproc.hpp>
+#endif
+#endif
 #include "minddata/dataset/engine/datasetops/dataset_op.h"
 #include "minddata/dataset/util/status.h"
 #include "mindspore/ccsrc/minddata/dataset/engine/perf/profiling.h"
@@ -150,7 +156,7 @@ class ExecutionTree {
   // @param num_workers - The number of workers to launch
   // @param func - The function entry point that workers will execute
   // @return Status - The error code return
-  Status LaunchWorkers(int32_t num_workers, std::function<Status(uint32_t)> func);
+  Status LaunchWorkers(int32_t num_workers, std::function<Status(uint32_t)> func, std::string name = "");
 
   // Getter method
   // @return shared_ptr to the root operator

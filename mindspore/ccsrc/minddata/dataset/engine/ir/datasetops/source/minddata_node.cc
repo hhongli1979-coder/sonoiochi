@@ -30,7 +30,8 @@ namespace dataset {
 
 MindDataNode::MindDataNode(const std::vector<std::string> &dataset_files, const std::vector<std::string> &columns_list,
                            const std::shared_ptr<SamplerObj> &sampler, nlohmann::json padded_sample, int64_t num_padded)
-    : dataset_file_(std::string()),
+    : MappableSourceNode(),
+      dataset_file_(std::string()),
       dataset_files_(dataset_files),
       search_for_pattern_(false),
       columns_list_(columns_list),
@@ -41,7 +42,8 @@ MindDataNode::MindDataNode(const std::vector<std::string> &dataset_files, const 
 
 MindDataNode::MindDataNode(const std::string &dataset_file, const std::vector<std::string> &columns_list,
                            const std::shared_ptr<SamplerObj> &sampler, nlohmann::json padded_sample, int64_t num_padded)
-    : dataset_file_(dataset_file),
+    : MappableSourceNode(),
+      dataset_file_(dataset_file),
       dataset_files_({}),
       search_for_pattern_(true),
       columns_list_(columns_list),
@@ -49,6 +51,19 @@ MindDataNode::MindDataNode(const std::string &dataset_file, const std::vector<st
       padded_sample_(padded_sample),
       sample_bytes_({}),
       num_padded_(num_padded) {}
+
+std::shared_ptr<DatasetNode> MindDataNode::Copy() {
+  std::shared_ptr<MindDataNode> node;
+  std::shared_ptr<SamplerObj> sampler = sampler_ == nullptr ? nullptr : sampler_->Copy();
+  if (dataset_files_.empty()) {
+    node = std::make_shared<MindDataNode>(dataset_file_, columns_list_, sampler, padded_sample_, num_padded_);
+  } else {
+    node = std::make_shared<MindDataNode>(dataset_files_, columns_list_, sampler, padded_sample_, num_padded_);
+  }
+  return node;
+}
+
+void MindDataNode::Print(std::ostream &out) const { out << Name() + "(file:" + dataset_file_ + ",...)"; }
 
 Status MindDataNode::ValidateParams() {
   if (!search_for_pattern_ && dataset_files_.size() > 4096) {
@@ -138,7 +153,8 @@ std::vector<std::shared_ptr<DatasetOp>> MindDataNode::Build() {
   std::vector<std::shared_ptr<DatasetOp>> node_ops;
 
   std::vector<std::shared_ptr<ShardOperator>> operators_;
-  RETURN_EMPTY_IF_ERROR(BuildMindDatasetSamplerChain(sampler_, &operators_, num_padded_));
+  build_status = BuildMindDatasetSamplerChain(sampler_, &operators_, num_padded_);
+  RETURN_EMPTY_IF_ERROR(build_status);  // remove me after changing return val of Build()
 
   std::shared_ptr<MindRecordOp> mindrecord_op;
   // If pass a string to MindData(), it will be treated as a pattern to search for matched files,
@@ -154,7 +170,8 @@ std::vector<std::shared_ptr<DatasetOp>> MindDataNode::Build() {
                                                    padded_sample_, sample_bytes_);
   }
 
-  RETURN_EMPTY_IF_ERROR(mindrecord_op->Init());
+  build_status = mindrecord_op->Init();  // remove me after changing return val of Build()
+  RETURN_EMPTY_IF_ERROR(build_status);
   node_ops.push_back(mindrecord_op);
 
   return node_ops;

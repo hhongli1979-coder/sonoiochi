@@ -20,7 +20,8 @@
 #include "nnacl/errorcode.h"
 #include "nnacl/op_base.h"
 
-int ROIPooling(float *in_ptr, float *out_ptr, const float *roi, float *max_c, int tid, ROIPoolingParameter *param) {
+int ROIPooling(const float *in_ptr, float *out_ptr, const float *roi, float *max_c, int tid,
+               const ROIPoolingParameter *param) {
   int num_rois = param->output_n_;
   int units = UP_DIV(num_rois, param->thread_num_);
   int roi_st = tid * units;
@@ -52,7 +53,7 @@ int ROIPooling(float *in_ptr, float *out_ptr, const float *roi, float *max_c, in
 
     float bin_size_h = (float)roi_height / (float)pooled_height;
     float bin_size_w = (float)roi_width / (float)pooled_width;
-    float *batch_data = in_ptr + param->in_strides_[kNHWC_N] * roi_batch_ind;
+    const float *batch_data = in_ptr + param->in_strides_[kNHWC_N] * roi_batch_ind;
 
     for (int ph = 0; ph < pooled_height; ++ph) {
       for (int pw = 0; pw < pooled_width; ++pw) {
@@ -65,12 +66,9 @@ int ROIPooling(float *in_ptr, float *out_ptr, const float *roi, float *max_c, in
         hend = MSMIN(MSMAX(hend + roi_start_h, 0), height_);
         wstart = MSMIN(MSMAX(wstart + roi_start_w, 0), width_);
         wend = MSMIN(MSMAX(wend + roi_start_w, 0), width_);
+        bool is_empty = (hend <= hstart) || (wend <= wstart);
         for (int j = 0; j < channels_; ++j) {
-          max_c[j] = -__FLT_MAX__;
-          bool is_empty = (hend <= hstart) || (wend <= wstart);
-          if (is_empty) {
-            max_c[j] = 0;
-          }
+          max_c[j] = is_empty ? 0 : -__FLT_MAX__;
         }
         int pooled_index = i * param->out_strides_[0] + ph * param->out_strides_[1] + pw * param->out_strides_[2];
         int bd_index = hstart * param->in_strides_[1];

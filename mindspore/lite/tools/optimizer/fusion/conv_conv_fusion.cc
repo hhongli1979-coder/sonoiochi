@@ -15,11 +15,11 @@
  */
 
 #include "tools/optimizer/fusion/conv_conv_fusion.h"
-#include <memory>
 #include <functional>
-#include "src/ops/primitive_c.h"
-#include "src/ops/conv2d.h"
+#include <memory>
 #include "schema/inner/model_generated.h"
+#include "src/ops/conv2d.h"
+#include "src/ops/primitive_c.h"
 #include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore::opt {
@@ -69,7 +69,11 @@ STATUS GenNewConvBias(const ParameterPtr &down_bias_node, const ParameterPtr &do
     MS_LOG(ERROR) << "tensor_data is nullptr";
     return RET_ERROR;
   }
-  memset(new_bias_data, 0, new_bias_size * sizeof(float));
+  if (memset_s(new_bias_data, new_bias_size * sizeof(float), 0, new_bias_size * sizeof(float)) != EOK) {
+    MS_LOG(ERROR) << "memset_s failed";
+    delete[] new_bias_data;
+    return RET_ERROR;
+  }
   auto up_bias_size = up_bias_shape[0];
   for (int i = 0; i < new_bias_size; i++) {
     for (int j = 0; j < up_bias_size; j++) {
@@ -84,8 +88,7 @@ STATUS GenNewConvBias(const ParameterPtr &down_bias_node, const ParameterPtr &do
   param_value->set_tensor_shape({new_bias_size});
   param_value->set_tensor_type(up_bias_param->tensor_type());
   param_value->set_format(up_bias_param->format());
-  param_value->set_tensor_addr(new_bias_data);
-  param_value->set_tensor_size(sizeof(float) * new_bias_size);
+  param_value->SetTensorData(new_bias_data, sizeof(float) * new_bias_size);
   new_bias_node->set_name(down_bias_node->fullname_with_scope());
   new_bias_node->set_default_param(param_value);
   new_bias_node->set_abstract(down_bias_node->abstract());
@@ -112,8 +115,11 @@ STATUS GenNewConvWeight(const ParameterPtr &down_weight_node, const ParameterPtr
     MS_LOG(ERROR) << "tensor_data is nullptr";
     return RET_ERROR;
   }
-  memset(new_weight_data, 0, size * sizeof(float));
-
+  if (memset_s(new_weight_data, size * sizeof(float), 0, size * sizeof(float)) != EOK) {
+    MS_LOG(ERROR) << "memset_s failed";
+    delete[] new_weight_data;
+    return RET_ERROR;
+  }
   for (int i = 0; i < cout1; i++) {
     auto down_weight_base = i * cout0;
     auto new_weight_base = i * window_size * cin0;
@@ -121,6 +127,7 @@ STATUS GenNewConvWeight(const ParameterPtr &down_weight_node, const ParameterPtr
       for (int k = 0; k < cout0; k++) {
         auto up_weight_offset = k * window_size * cin0 + j;
         auto down_weight_offset = down_weight_base + k;
+
         auto new_weight_offset = new_weight_base + j;
         for (int m = 0; m < window_size; m++) {
           new_weight_data[new_weight_offset + cin0 * m] +=
@@ -134,8 +141,7 @@ STATUS GenNewConvWeight(const ParameterPtr &down_weight_node, const ParameterPtr
   param_value->set_tensor_shape(new_weight_shape);
   param_value->set_tensor_type(up_weight_param->tensor_type());
   param_value->set_format(up_weight_param->format());
-  param_value->set_tensor_addr(new_weight_data);
-  param_value->set_tensor_size(sizeof(float) * size);
+  param_value->SetTensorData(new_weight_data, sizeof(float) * size);
   new_weight_node->set_name(down_weight_node->fullname_with_scope());
   new_weight_node->set_default_param(param_value);
   new_weight_node->set_abstract(down_weight_node->abstract());

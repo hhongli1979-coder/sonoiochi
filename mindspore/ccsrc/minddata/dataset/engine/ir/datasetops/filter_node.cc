@@ -21,27 +21,33 @@
 #include <vector>
 
 #include "minddata/dataset/engine/datasetops/filter_op.h"
-
+#include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
 namespace dataset {
 
 // Constructor for FilterNode
-FilterNode::FilterNode(std::shared_ptr<DatasetNode> child, std::function<TensorRow(TensorRow)> predicate,
+FilterNode::FilterNode(std::shared_ptr<DatasetNode> child, std::shared_ptr<TensorOp> predicate,
                        std::vector<std::string> input_columns)
     : predicate_(predicate), input_columns_(input_columns) {
-  this->children.push_back(child);
+  this->AddChild(child);
+}
+
+std::shared_ptr<DatasetNode> FilterNode::Copy() {
+  auto node = std::make_shared<FilterNode>(nullptr, predicate_, input_columns_);
+  return node;
+}
+
+void FilterNode::Print(std::ostream &out) const {
+  out << Name() + "(<predicate>," + "input_cols:" + PrintColumns(input_columns_) + ")";
 }
 
 std::vector<std::shared_ptr<DatasetOp>> FilterNode::Build() {
   // A vector containing shared pointer to the Dataset Ops that this object will create
   std::vector<std::shared_ptr<DatasetOp>> node_ops;
 
-  std::shared_ptr<TensorOp> c_func;
-  c_func = std::make_shared<CFuncOp>(predicate_);
-
-  node_ops.push_back(std::make_shared<FilterOp>(input_columns_, num_workers_, connector_que_size_, c_func));
+  node_ops.push_back(std::make_shared<FilterOp>(input_columns_, num_workers_, connector_que_size_, predicate_));
   return node_ops;
 }
 
@@ -55,6 +61,18 @@ Status FilterNode::ValidateParams() {
     RETURN_IF_NOT_OK(ValidateDatasetColumnParam("FilterNode", "input_columns", input_columns_));
   }
   return Status::OK();
+}
+
+// Visitor accepting method for NodePass
+Status FilterNode::Accept(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->Visit(shared_from_base<FilterNode>(), modified);
+}
+
+// Visitor accepting method for NodePass
+Status FilterNode::AcceptAfter(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->VisitAfter(shared_from_base<FilterNode>(), modified);
 }
 
 }  // namespace dataset

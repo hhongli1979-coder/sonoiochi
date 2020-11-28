@@ -26,10 +26,8 @@ namespace mindspore {
 namespace lite {
 class TensorFlowUtils {
  public:
-  static bool FindAttrValue(const tensorflow::NodeDef *nodeDef, std::string attr_name,
+  static bool FindAttrValue(const tensorflow::NodeDef &nodeDef, const std::string &attr_name,
                             tensorflow::AttrValue *attr_value);
-
-  static bool TfReadProtoFromBinary(const char *filepath, google::protobuf::Message *message);
 };
 }  // namespace lite
 }  // namespace mindspore
