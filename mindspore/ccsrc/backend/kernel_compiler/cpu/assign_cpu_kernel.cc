@@ -24,9 +24,6 @@ namespace kernel {
 
 static std::map<TypeId, size_t> input_x_dtype_size_map = {
   {kNumberTypeBool, sizeof(bool)},
-  {kNumberTypeInt, sizeof(int)},
-  {kNumberTypeUInt, sizeof(uint)},
-  {kNumberTypeFloat, sizeof(float)},
   {kNumberTypeInt8, 1},
   {kNumberTypeInt16, 2},
   {kNumberTypeInt32, 4},

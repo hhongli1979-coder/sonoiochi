@@ -66,7 +66,7 @@ class Assign(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
 
     def check_dtype(self, variable, value):
-        types = tuple(list(mstype.number_type) + [mstype.bool_, mstype.int_, mstype.uint, mstype.float_])
+        types = mstype.number_type + （mstype.bool_,)
         if variable != mstype.type_refkey:
             validator.check_tensor_dtype_valid("variable", variable, types, self.name)
         validator.check_scalar_or_tensor_types_same({"value": value}, types, self.name)

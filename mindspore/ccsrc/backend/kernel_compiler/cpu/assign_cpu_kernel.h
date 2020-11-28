@@ -46,21 +46,6 @@ MS_REG_CPU_KERNEL(
   AssignCPUKernel);
 
 MS_REG_CPU_KERNEL(
-  Assign, 
-  KernelAttr().AddInputAttr(kNumberTypeInt).AddInputAttr(kNumberTypeInt).AddOutputAttr(kNumberTypeInt),
-  AssignCPUKernel);
-
-MS_REG_CPU_KERNEL(
-  Assign, 
-  KernelAttr().AddInputAttr(kNumberTypeUInt).AddInputAttr(kNumberTypeUInt).AddOutputAttr(kNumberTypeUInt),
-  AssignCPUKernel);
-
-MS_REG_CPU_KERNEL(
-  Assign, 
-  KernelAttr().AddInputAttr(kNumberTypeFloat).AddInputAttr(kNumberTypeFloat).AddOutputAttr(kNumberTypeFloat),
-  AssignCPUKernel);
-
-MS_REG_CPU_KERNEL(
   Assign,
   KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
   AssignCPUKernel);
