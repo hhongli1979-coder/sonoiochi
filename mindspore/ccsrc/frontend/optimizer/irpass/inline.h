@@ -70,43 +70,16 @@ class ReplaceApplicator : public AnfVisitor {
   }
 };
 
-using CriterionFuncType = std::function<bool(const FuncGraphPtr&, const AnfNodePtr&)>;
+class InlinerBase;
+using CriterionFuncType = std::function<bool(InlinerBase *, const FuncGraphPtr &, const AnfNodePtr &)>;
 
-bool IsTrivial(const FuncGraphPtr &fg, const AnfNodePtr&) {
-  auto n_cnode = fg->nodes().size() - fg->parameters().size();
-  // There is at least one CNode(return, other_node).
-  return n_cnode <= 2;
-}
+bool IsUniqueUse(InlinerBase *, const FuncGraphPtr &fg, const AnfNodePtr &);
 
-bool IsUniqueUse(const FuncGraphPtr &fg, const AnfNodePtr&) {
-  auto &cnodes = fg->func_graph_cnodes_index();
-  int64_t n_use = std::accumulate(
-    cnodes.begin(), cnodes.end(), 0,
-    [](int64_t sum, const std::pair<const CNodeIndexPairPtr, int64_t> &item) { return sum + item.second; });
-  return n_use == 1;
-}
-
-bool IsInside(const FuncGraphPtr&, const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node->func_graph());
-  return node->func_graph()->has_flag("inline_inside");
-}
-
-bool IsCore(const FuncGraphPtr &fg, const AnfNodePtr) { return fg->has_flag("core"); }
-
-bool IsDirectParentCall(const FuncGraphPtr &fg, const AnfNodePtr &node) {
-  bool unique_use = IsUniqueUse(fg, nullptr);
-  bool is_recursive = fg->recursive();
-  if (fg->parent() != nullptr && is_recursive) {
-    if (fg->parent() == node->func_graph() && unique_use) {
-      return true;
-    }
-  }
-  return false;
-}
-
-bool IsNotRecursive(const FuncGraphPtr &fg, const AnfNodePtr&) {
-  return !fg->recursive();
-}
+bool IsTrivial(InlinerBase *, const FuncGraphPtr &fg, const AnfNodePtr &);
+bool IsInside(InlinerBase *, const FuncGraphPtr &, const AnfNodePtr &node);
+bool IsCore(InlinerBase *, const FuncGraphPtr &fg, const AnfNodePtr &);
+bool IsDirectParentCall(InlinerBase *, const FuncGraphPtr &fg, const AnfNodePtr &node);
+bool IsNotRecursive(InlinerBase *inliner, const FuncGraphPtr &fg, const AnfNodePtr &);
 
 // {G, Xs}
 class InlinerBase : public AnfVisitor {
@@ -138,13 +111,13 @@ class InlinerBase : public AnfVisitor {
     }
 
     // 'criterions_': {criterion_group_1:{criterion1, criterion2, ...}, criterion_group_2:{...}, ...}
-    // All the criterions of 'criterion group' are true would set 'criterion group' as 'true'
-    // Anyone of 'criterion group' in 'criterions_' is 'true' would be matched.
+    // All the criterions of 'criterion group' are true would set 'criterion group' as 'true'. As [AND].
+    // Anyone of 'criterion group' in 'criterions_' is 'true' would be matched. As [OR].
     bool is_match = false;
-    for (auto &criterions : criterions_) {  // Each criterion group in criterions_.
+    for (auto &criterions : criterions_) {  // Each 'criterion group' in criterions_.
       is_match = true;
-      for (auto &criterion : criterions) {  // Each criterion in criterion group.
-        if (!criterion(fg, node)) {
+      for (auto &criterion : criterions) {  // Each criterion in 'criterion group'.
+        if (!criterion(this, fg, node)) {
           is_match = false;
           break;
         }
@@ -164,7 +137,7 @@ class InlinerBase : public AnfVisitor {
     if (fg->parameters().size() != args.size()) {
       return nullptr;
     }
-    if (IsUniqueUse(fg, nullptr)) {
+    if (IsUniqueUse(nullptr, fg, nullptr)) {
       auto mng = fg->manager();
       MS_EXCEPTION_IF_NULL(mng);
       ReplaceParams(mng, args, fg);
@@ -189,6 +162,19 @@ class InlinerBase : public AnfVisitor {
     for (size_t i = 0; i < old_size; i++) {
       (void)mng->Replace(params[i], new_params[i]);
     }
+  }
+
+  bool IsRecursive(const FuncGraphPtr &fg) {
+    if (!is_checked_) {
+      is_checked_ = true;
+      is_recursive_ = fg->recursive();
+    }
+    return is_recursive_;
+  }
+
+  void Reset() {
+    is_checked_ = false;
+    is_recursive_ = false;
   }
 
   // For after block which contains branch call, delete the parameters which is not used.
@@ -279,19 +265,55 @@ class InlinerBase : public AnfVisitor {
   }
 
  private:
+  bool is_checked_{false}, is_recursive_{false};
   std::vector<std::vector<CriterionFuncType>> criterions_;
   std::unordered_map<FuncGraphPtr, bool> graph_branch_cache_;
   // Key is the old func graph, and the value is the new func_graph
   std::unordered_map<FuncGraphPtr, FuncGraphPtr> transformed_branch_chache_;
 };
 
+bool IsUniqueUse(InlinerBase *, const FuncGraphPtr &fg, const AnfNodePtr &) {
+  auto &cnodes = fg->func_graph_cnodes_index();
+  int64_t n_use = std::accumulate(
+    cnodes.begin(), cnodes.end(), 0,
+    [](int64_t sum, const std::pair<const CNodeIndexPairPtr, int64_t> &item) { return sum + item.second; });
+  return n_use == 1;
+}
+
+bool IsTrivial(InlinerBase *, const FuncGraphPtr &fg, const AnfNodePtr &) {
+  auto n_cnode = fg->nodes().size() - fg->parameters().size();
+  // There is at least one CNode(return, other_node).
+  return n_cnode <= 2;
+}
+
+bool IsInside(InlinerBase *, const FuncGraphPtr &, const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node->func_graph());
+  return node->func_graph()->has_flag("inline_inside");
+}
+
+bool IsCore(InlinerBase *, const FuncGraphPtr &fg, const AnfNodePtr &) { return fg->has_flag("core"); }
+
+bool IsDirectParentCall(InlinerBase *, const FuncGraphPtr &fg, const AnfNodePtr &node) {
+  bool unique_use = IsUniqueUse(nullptr, fg, nullptr);
+  bool is_recursive = fg->recursive();
+  if (fg->parent() != nullptr && is_recursive) {
+    if (fg->parent() == node->func_graph() && unique_use) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool IsNotRecursive(InlinerBase *inliner, const FuncGraphPtr &fg, const AnfNodePtr &) {
+  return !inliner->IsRecursive(fg);
+}
+
 class Inliner : public InlinerBase {
  public:
-  explicit Inliner()
+  Inliner()
       : InlinerBase(
           // Supports AND conditions in one criterion, Ex. {IsUniqueUse, IsNotRecursive}.
           {
-            // {IsUniqueUse, IsNotRecursive},
             {IsTrivial},
             {IsInside},
             {IsCore},

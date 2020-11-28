@@ -146,7 +146,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
 
   opt::OptPassConfig after_grad =
     opt::OptPassConfig({resolve_irpass.resolver_resolve_, resolve_irpass.resolver_getattr_,
-                        irpass.get_make_ref_eliminate_, irpass.replace_old_param_, irpass.inline_,});
+                        irpass.get_make_ref_eliminate_, irpass.replace_old_param_, irpass.inline_});
 
   OptPassGroupMap map_a({{"a_1", a_1},
                          {"a_2", a_2},
