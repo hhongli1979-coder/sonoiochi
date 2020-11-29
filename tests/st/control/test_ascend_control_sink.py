@@ -50,13 +50,13 @@ class ControlSimpleIfWithAssign(nn.Cell):
         super().__init__()
         self.addn = op.AddN()
         self.assign = op.Assign()
-        self.input_data = Parameter(initializer(1, input_shape, mstype.float32), name="var")
+        self.input_data = Parameter(initializer(1, input_shape, mstype.float32))
 
-    def construct(self, x, y, input_data):
+    def construct(self, x, y, input_data1):
         if x > y:
-            out = self.addn([input_data, input_data, input_data])
+            out = self.addn([input_data1, input_data1, input_data1])
         else:
-            out = self.assign(self.input_data, input_data)
+            out = self.assign(self.input_data, input_data1)
         return out
 
 

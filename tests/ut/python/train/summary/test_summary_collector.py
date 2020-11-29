@@ -364,14 +364,19 @@ class TestSummaryCollector:
         """Test collect histogram from regular success."""
         mock_add_value.side_effect = add_value
         cb_params = _InternalCallbackParam()
-        parameters = [
-            Parameter(Tensor(1), 'conv1.weight1'),
-            Parameter(Tensor(2), 'conv2.weight2'),
-            Parameter(Tensor(3), 'conv1.bias1'),
-            Parameter(Tensor(4), 'conv3.bias'),
-            Parameter(Tensor(5), 'conv5.bias'),
-            Parameter(Tensor(6), 'conv6.bias'),
-        ]
+        parameter1 = Parameter(Tensor(1))
+        parameter1.name = 'conv1.weight1'
+        parameter2 = Parameter(Tensor(2))
+        parameter2.name = 'conv2.weight2'
+        parameter3 = Parameter(Tensor(3))
+        parameter3.name = 'conv1.bias1'
+        parameter4 = Parameter(Tensor(4))
+        parameter4.name = 'conv3.bias'
+        parameter5 = Parameter(Tensor(5))
+        parameter5.name = 'conv5.bias'
+        parameter6 = Parameter(Tensor(6))
+        parameter6.name = 'conv6.bias'
+        parameters = [parameter1, parameter2, parameter3, parameter4, parameter5, parameter6]
         cb_params.optimizer = Optimizer(learning_rate=0.1, parameters=parameters)
         with SummaryCollector((tempfile.mkdtemp(dir=self.base_summary_dir))) as summary_collector:
             summary_collector._collect_specified_data['histogram_regular'] = histogram_regular

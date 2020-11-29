@@ -284,13 +284,23 @@ def test_stop_update_name():
     assert names[2] == "mod2.weight"
 
 
+class SubModel(nn.Cell):
+    def __init__(self, tensor):
+        super(SubModel, self).__init__()
+        self.w2 = Parameter(tensor)
+        self.w1 = Parameter(tensor)
+        self.w3 = Parameter(tensor)
+        self.w4 = Parameter(tensor)
+
+    def construct(self, *inputs):
+        pass
+
+
 class ModelName(nn.Cell):
     def __init__(self, tensor):
-        super(ModelName, self).__init__()
-        self.w2 = Parameter(tensor, name="weight")
-        self.w1 = Parameter(tensor, name="weight")
-        self.w3 = Parameter(tensor, name=None)
-        self.w4 = Parameter(tensor, name=None)
+        super(ModelName, self).__init__(auto_prefix=False)
+        self.m1 = SubModel(tensor)
+        self.m2 = SubModel(tensor)
 
     def construct(self, *inputs):
         pass

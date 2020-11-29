@@ -45,7 +45,7 @@ def test_momentum():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, weight):
             super().__init__()
-            self.weight = Parameter(weight, "w1")
+            self.weight = Parameter(weight)
             self.matmul = P.MatMul(transpose_a=False, transpose_b=True).shard(strategy1)
             self.relu = P.ReLU().shard(strategy2)
 
@@ -148,7 +148,7 @@ def test_momentum_with_loss_scale_and_dynamic_lr():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, weight):
             super().__init__()
-            self.weight = Parameter(weight, "w1")
+            self.weight = Parameter(weight)
             self.matmul = P.MatMul(transpose_a=False, transpose_b=True).shard(strategy1)
             self.relu = P.ReLU().shard(strategy2)
 
@@ -184,7 +184,7 @@ def test_lars():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, weight):
             super().__init__()
-            self.weight = Parameter(weight, "w1")
+            self.weight = Parameter(weight)
             self.matmul = P.MatMul(transpose_a=False, transpose_b=True).shard(strategy1)
             self.relu = P.ReLU().shard(strategy2)
 

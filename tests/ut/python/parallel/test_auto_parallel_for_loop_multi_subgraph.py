@@ -28,11 +28,11 @@ from mindspore.parallel._utils import _reset_op_id as reset_op_id
 
 
 class SubNet(nn.Cell):
-    def __init__(self, index):
+    def __init__(self):
         super().__init__()
         self.matmul = P.BatchMatMul()
         self.relu = P.ReLU()
-        self.weight = Parameter(Tensor(np.ones([8, 8, 8, 8]), dtype=ms.float32), "matmul_w"+str(index))
+        self.weight = Parameter(Tensor(np.ones([8, 8, 8, 8]), dtype=ms.float32))
 
     def construct(self, x):
         out = self.matmul(x, self.weight)
@@ -47,9 +47,8 @@ class Net(nn.Cell):
         self.relu = P.ReLU()
         self.wd = Parameter(Tensor(np.ones([8, 8, 8, 8]).astype(np.float32)), name="wide")
         self.wt = Parameter(Tensor(np.ones([8, 8, 8, 8]).astype(np.float32)), name="l")
-        self.layers = nn.CellList()
-        for i in range(3):
-            self.layers.append(SubNet(i))
+        layers = [SubNet() for i in range(3)]
+        self.layers = nn.CellList(layers)
 
     def construct(self, x):
         for i in range(3):

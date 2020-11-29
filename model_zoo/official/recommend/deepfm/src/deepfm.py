@@ -64,15 +64,16 @@ class AUCMetric(Metric):
         return auc
 
 
-def init_method(method, shape, name, max_val=1.0):
+def init_method(method, shape, max_val=1.0):
+    """Init parameter."""
     if method in ['uniform']:
-        params = Parameter(initializer(Uniform(max_val), shape, ms_type), name=name)
+        params = Parameter(initializer(Uniform(max_val), shape, ms_type))
     elif method == "one":
-        params = Parameter(initializer("ones", shape, ms_type), name=name)
+        params = Parameter(initializer("ones", shape, ms_type))
     elif method == 'zero':
-        params = Parameter(initializer("zeros", shape, ms_type), name=name)
+        params = Parameter(initializer("zeros", shape, ms_type))
     elif method == "normal":
-        params = Parameter(Tensor(np.random.normal(loc=0.0, scale=0.01, size=shape).astype(dtype=np_type)), name=name)
+        params = Parameter(Tensor(np.random.normal(loc=0.0, scale=0.01, size=shape).astype(dtype=np_type)))
     return params
 
 
@@ -84,14 +85,21 @@ def init_var_dict(init_args, var_list):
         key, shape, method = var_list[i]
         if key not in var_map.keys():
             if method in ['random', 'uniform']:
-                var_map[key] = Parameter(initializer(Uniform(max_val), shape, ms_type), name=key)
+                parameter = Parameter(initializer(Uniform(max_val), shape, ms_type))
+                parameter.name = key
+                var_map[key] = parameter
             elif method == "one":
-                var_map[key] = Parameter(initializer("ones", shape, ms_type), name=key)
+                parameter = Parameter(initializer("ones", shape, ms_type))
+                parameter.name = key
+                var_map[key] = parameter
             elif method == "zero":
-                var_map[key] = Parameter(initializer("zeros", shape, ms_type), name=key)
+                parameter = Parameter(initializer("zeros", shape, ms_type))
+                parameter.name = key
+                var_map[key] = parameter
             elif method == 'normal':
-                var_map[key] = Parameter(Tensor(np.random.normal(loc=0.0, scale=0.01, size=shape).
-                                                astype(dtype=np_type)), name=key)
+                parameter = Parameter(Tensor(np.random.normal(loc=0.0, scale=0.01, size=shape).astype(dtype=np_type)))
+                parameter.name = key
+                var_map[key] = parameter
     return var_map
 #
 
@@ -105,8 +113,8 @@ class DenseLayer(nn.Cell):
                  use_act=True):
         super(DenseLayer, self).__init__()
         weight_init, bias_init = weight_bias_init
-        self.weight = init_method(weight_init, [input_dim, output_dim], name="weight")
-        self.bias = init_method(bias_init, [output_dim], name="bias")
+        self.weight = init_method(weight_init, [input_dim, output_dim])
+        self.bias = init_method(bias_init, [output_dim])
         self.act_func = self._init_activation(act_str)
         self.matmul = P.MatMul(transpose_b=False)
         self.bias_add = P.BiasAdd()

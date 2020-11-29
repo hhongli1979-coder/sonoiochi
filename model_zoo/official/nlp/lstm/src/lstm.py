@@ -93,9 +93,11 @@ class StackLSTM(nn.Cell):
             # numpy weight
             stdv = 1 / math.sqrt(hidden_size)
             w_np = np.random.uniform(-stdv, stdv, (weight_size, 1, 1)).astype(np.float32)
+            parameter = Parameter(initializer(Tensor(w_np), w_np.shape))
+            parameter.name = "weight" + str(i)
 
             # lstm weight
-            weights.append(Parameter(initializer(Tensor(w_np), w_np.shape), name="weight" + str(i)))
+            weights.append(parameter)
 
         #
         self.lstms = layers

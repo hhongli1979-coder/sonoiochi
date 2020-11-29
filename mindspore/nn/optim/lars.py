@@ -88,7 +88,8 @@ class LARS(Optimizer):
         self.use_clip = use_clip
         self.lars_flag = tuple(lars_filter(x) for x in self.parameters)
         self.is_group = optimizer.is_group
-        self.learning_rate = Parameter(Tensor(0.0, dtype=mstype.float32), name="fake_lr")
+        self.learning_rate = Parameter(Tensor(0.0, dtype=mstype.float32))
+        self.learning_rate.name = "fake_lr"
         self.decay_flags = optimizer.decay_flags
         self.reciprocal_scale = optimizer.reciprocal_scale
         self.need_scale = optimizer.need_scale

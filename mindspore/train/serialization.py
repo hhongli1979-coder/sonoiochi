@@ -302,15 +302,21 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                         param_data = float(param_data[0])
                     elif 'Int' in data_type:
                         param_data = int(param_data[0])
-                    parameter_dict[element.tag] = Parameter(Tensor(param_data, ms_type), name=element.tag)
+                    parameter = Parameter(Tensor(param_data, ms_type))
+                    parameter.name = element.tag
+                    parameter_dict[element.tag] = parameter
                 elif dims == [1]:
-                    parameter_dict[element.tag] = Parameter(Tensor(param_data, ms_type), name=element.tag)
+                    parameter = Parameter(Tensor(param_data, ms_type))
+                    parameter.name = element.tag
+                    parameter_dict[element.tag] = parameter
                 else:
                     param_dim = []
                     for dim in dims:
                         param_dim.append(dim)
                     param_value = param_data.reshape(param_dim)
-                    parameter_dict[element.tag] = Parameter(Tensor(param_value, ms_type), name=element.tag)
+                    parameter = Parameter(Tensor(param_value, ms_type))
+                    parameter.name = element.tag
+                    parameter_dict[element.tag] = parameter
 
         logger.info("Load checkpoint process finish.")
 

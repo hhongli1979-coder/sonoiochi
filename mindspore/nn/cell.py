@@ -289,6 +289,7 @@ class Cell(Cell_):
         return tuple(res)
 
     def __call__(self, *inputs, **kwargs):
+        self.check_names()
         if kwargs:
             bound_args = inspect.signature(self.construct).bind(*inputs, **kwargs)
             inputs = bound_args.args
@@ -596,6 +597,8 @@ class Cell(Cell_):
             raise KeyError("Duplicated parameter name '{}'.".format(param_name))
         if not isinstance(param, Parameter) and param is not None:
             raise TypeError("The type of parameter should be 'Parameter' if not None.")
+        if isinstance(param, Parameter):
+            param.name = param_name
         self._params[param_name] = param
 
     def cast_param(self, param):
