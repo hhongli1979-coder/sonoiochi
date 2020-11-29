@@ -50,7 +50,7 @@ int Squeeze::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &in
       MS_LOG(INFO) << "Squeeze's attr xis is set to default";
       attr->axis = {0};
     } else {
-      attr->axis = GetValue<std::vector<int>>(prim.GetAttr("axis"));
+      attr->axis = CastToInt(prim.GetAttr("axis"));
     }
     this->primitive_->value.value = attr;
   }
@@ -103,8 +103,8 @@ int Squeeze::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> out
   }
   auto *in_tensor = inputs_.front();
   outputs_.front()->set_data_type(in_tensor->data_type());
-  outputs_.front()->SetFormat(in_tensor->GetFormat());
-  if (!GetInferFlag()) {
+  outputs_.front()->set_format(in_tensor->format());
+  if (!infer_flag()) {
     return RET_OK;
   }
   auto in_shape = in_tensor->shape();

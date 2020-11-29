@@ -92,7 +92,7 @@ int Conv2DGradInput::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
       MS_LOG(ERROR) << "new primitiveT value failed";
       return RET_ERROR;
     }
-    attr->group = GetValue<int>(prim.GetAttr("group"));
+    attr->group = CastToInt(prim.GetAttr("group")).front();
     if (attr->group > 1) {
       this->primitive_->value.type = schema::PrimitiveType_GroupConv2DGradInput;
     }
@@ -104,25 +104,25 @@ int Conv2DGradInput::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
     } else {
       attr->format = schema::Format_NUM_OF_FORMAT;
     }
-    auto pad_list = GetValue<std::vector<int>>(prim.GetAttr("pad_list"));
+    auto pad_list = CastToInt(prim.GetAttr("pad_list"));
     attr->padUp = pad_list[0];
     attr->padDown = pad_list[1];
     attr->padLeft = pad_list[2];
     attr->padRight = pad_list[3];
 
-    auto dilation = GetValue<std::vector<int>>(prim.GetAttr("dilation"));
+    auto dilation = CastToInt(prim.GetAttr("dilation"));
     attr->dilateH = dilation[2];
     attr->dilateW = dilation[3];
 
-    auto kernel_size = GetValue<std::vector<int>>(prim.GetAttr("kernel_size"));
+    auto kernel_size = CastToInt(prim.GetAttr("kernel_size"));
     attr->kernelH = kernel_size[0];
     attr->kernelW = kernel_size[1];
 
-    auto stride = GetValue<std::vector<int>>(prim.GetAttr("stride"));
+    auto stride = CastToInt(prim.GetAttr("stride"));
     attr->strideH = stride[0];
     attr->strideW = stride[1];
 
-    attr->channelOut = GetValue<int>(prim.GetAttr("out_channel"));
+    attr->channelOut = CastToInt(prim.GetAttr("out_channel")).front();
 
     auto pad_mode = GetValue<std::string>(prim.GetAttr("pad_mode"));
     if (pad_mode == "valid") {
@@ -140,8 +140,8 @@ int Conv2DGradInput::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
       attr->activationType = schema::ActivationType_NO_ACTIVATION;
     }
 
-    if (inputs.size() >= kAnfPopulaterThree) {
-      auto input_shape = inputs[kAnfPopulaterTwo];
+    if (inputs.size() >= kAnfPopulaterInputNumThree) {
+      auto input_shape = inputs[kAnfPopulaterInputNumTwo];
       MS_ASSERT(input_shape != nullptr);
       if (input_shape->isa<ValueNode>()) {
         auto valueNode = input_shape->cast<ValueNodePtr>();
@@ -154,9 +154,9 @@ int Conv2DGradInput::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
           const int nchw2nhwc[] = {0, 3, 1, 2};
           attr->input_shape.resize(valTuplPtr->size());
           for (size_t i = 0; i < valTuplPtr->size(); i++) {
-            auto elem = dyn_cast<Int32Imm>((*valTuplPtr)[i]);
+            auto elem = (*valTuplPtr)[i];
             MS_ASSERT(elem != nullptr);
-            attr->input_shape[nchw2nhwc[i]] = elem->value();
+            attr->input_shape[nchw2nhwc[i]] = CastToInt(elem).front();
           }
         }
       }
@@ -239,7 +239,7 @@ int Conv2DGradInput::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor
   MS_ASSERT(out != nullptr);
   out->set_shape(GetInputShape());
   out->set_data_type(in0->data_type());
-  out->SetFormat(in0->GetFormat());
+  out->set_format(in0->format());
 
   return RET_OK;
 }

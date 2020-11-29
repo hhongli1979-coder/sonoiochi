@@ -15,6 +15,7 @@
  */
 #include "minddata/dataset/engine/datasetops/source/sampler/sampler.h"
 
+#include <algorithm>
 #include <string>
 
 namespace mindspore {
@@ -26,7 +27,7 @@ Status RandomAccessOp::GetNumRowsInDataset(int64_t *num) const {
   // Here, it is just a getter method to return the value.  However, it is invalid if there is
   // not a value set for this count, so generate a failure if that is the case.
   if (num == nullptr || num_rows_ == 0) {
-    RETURN_STATUS_UNEXPECTED("RandomAccessOp has not computed it's num rows yet.");
+    RETURN_STATUS_UNEXPECTED("RandomAccessOp has not computed its num rows yet.");
   }
   (*num) = num_rows_;
   return Status::OK();
@@ -130,6 +131,15 @@ Status SamplerRT::SetNumSamples(int64_t num_samples) {
 }
 
 int64_t SamplerRT::GetNumSamples() { return num_samples_; }
+
+int64_t SamplerRT::CalculateNumSamples(int64_t num_rows) {
+  int64_t childs = num_rows;
+  if (!child_.empty()) {
+    childs = child_[0]->CalculateNumSamples(num_rows);
+  }
+
+  return (num_samples_ > 0) ? std::min(childs, num_samples_) : childs;
+}
 
 Status SamplerRT::SetNumRowsInDataset(int64_t num_rows) {
   CHECK_FAIL_RETURN_UNEXPECTED(num_rows > 0, "Invalid parameter, num_rows must be greater than 0.");

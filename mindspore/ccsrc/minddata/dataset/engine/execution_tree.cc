@@ -16,6 +16,7 @@
 #include "minddata/dataset/engine/execution_tree.h"
 #include <iostream>
 #include <string>
+#include <utility>
 #include "minddata/dataset/engine/datasetops/dataset_op.h"
 #include "minddata/dataset/engine/datasetops/shuffle_op.h"
 #include "minddata/dataset/engine/datasetops/device_queue_op.h"
@@ -35,7 +36,7 @@
 namespace mindspore {
 namespace dataset {
 // Constructor
-ExecutionTree::ExecutionTree() : id_count_(0) {
+ExecutionTree::ExecutionTree() : id_count_(0), pre_pass_override_(nullptr) {
   tg_ = std::make_unique<TaskGroup>();
   tree_state_ = kDeTStateInit;
   prepare_flags_ = kDePrepNone;
@@ -133,6 +134,20 @@ void ExecutionTree::PrintNode(std::ostream &out, const std::shared_ptr<DatasetOp
 
 // Start the execution of the tree
 Status ExecutionTree::Launch() {
+  // opencv limit too many threads
+#ifndef ENABLE_ANDROID
+#if !defined(_WIN32) && !defined(_WIN64)
+  int32_t thread_num = get_nprocs();
+  if (thread_num == 0) {
+    std::string err_msg = "Invalid thread number.";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  if (thread_num > 8)
+    cv::setNumThreads(8);
+  else
+    cv::setNumThreads(thread_num);
+#endif
+#endif
   // Tree must be built and prepared before it can be launched!
   if (tree_state_ != kDeTStateReady) {
     std::string err_msg =
@@ -140,8 +155,6 @@ Status ExecutionTree::Launch() {
       " Expected state: " + std::to_string(static_cast<int>(kDeTStateReady));
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
-  std::ostringstream ss;
-  ss << *this;
 
   // Profiling infrastructures need to be initialized before Op launching
   if (profiling_manager_->IsProfilingEnable()) {
@@ -151,6 +164,8 @@ Status ExecutionTree::Launch() {
     RETURN_IF_NOT_OK(profiling_manager_->LaunchMonitor());
   }
 
+  std::ostringstream ss;
+  ss << *this;
   MS_LOG(DEBUG) << "Printing the tree before launch tasks:\n" << ss.str();
   for (auto itr = this->begin(); itr != this->end(); ++itr) {
     // An inlined operator is one that has an output connector size of 0, and it does not
@@ -159,7 +174,7 @@ Status ExecutionTree::Launch() {
     // the launching tree/user thread.  Do not exec any thread for an inlined op.
     itr->state_ = DatasetOp::OpState::kDeOpRunning;
     if (!itr->inlined()) {
-      RETURN_IF_NOT_OK(tg_->CreateAsyncTask("Op launched, OperatorId:" + std::to_string(itr->id()), std::ref(*itr)));
+      RETURN_IF_NOT_OK(tg_->CreateAsyncTask(itr->NameWithID(), std::ref(*itr)));
       // Set the state of the Operator as running. This only matters in Leaf ops, CacheOp and TakeOp
     }
   }
@@ -188,10 +203,10 @@ ExecutionTree::Iterator::Iterator(const std::shared_ptr<DatasetOp> &root) : ind_
 
 // Given the number of workers, launches the worker entry function for each. Essentially a
 // wrapper for the TaskGroup handling that is stored inside the execution tree.
-Status ExecutionTree::LaunchWorkers(int32_t num_workers, std::function<Status(uint32_t)> func) {
+Status ExecutionTree::LaunchWorkers(int32_t num_workers, std::function<Status(uint32_t)> func, std::string name) {
   // Launch the workers
   for (int32_t i = 0; i < num_workers; ++i) {
-    RETURN_IF_NOT_OK(tg_->CreateAsyncTask("Parallel Op Worker", std::bind(func, i)));
+    RETURN_IF_NOT_OK(tg_->CreateAsyncTask(name, std::bind(func, i)));
   }
   return Status::OK();
 }
@@ -234,7 +249,6 @@ Status ExecutionTree::PrepareTreePreAction() {
   bool modified = false;
   std::vector<std::unique_ptr<Pass>> pre_actions;
   // Construct pre actions
-  MS_LOG(INFO) << "Running pre pass loops.";
 #ifndef ENABLE_ANDROID
   pre_actions.push_back(std::make_unique<CacheErrorPass>());
 #endif
@@ -243,6 +257,17 @@ Status ExecutionTree::PrepareTreePreAction() {
 #ifndef ENABLE_ANDROID
   pre_actions.push_back(std::make_unique<CacheTransformPass>());
 #endif
+
+  // this offers a way to override the preset optimization pass with customized ones
+  // this is used when certain nodes are removed for tree getters
+  if (pre_pass_override_) {
+    MS_LOG(INFO) << "Default pre optimization passes is being overridden,"
+                 << " number of passes before the override:" << pre_actions.size() << ".";
+    pre_actions = pre_pass_override_(std::move(pre_actions));
+  }
+
+  MS_LOG(INFO) << "Running " << pre_actions.size() << " pre pass loops.";
+
   // Apply pre action passes
   for (auto &pass : pre_actions) {
     RETURN_IF_NOT_OK(pass->Run(this, &modified));
@@ -256,7 +281,7 @@ Status ExecutionTree::PrepareTreePostAction() {
   tree_state_ = kDeTStatePrepare;
 
   bool modified = false;
-  std::vector<std::unique_ptr<Pass>> post_actions;
+  OptPass post_actions;
   // Construct pre actions
   MS_LOG(INFO) << "Running post pass loops.";
 #ifndef ENABLE_ANDROID
@@ -274,7 +299,7 @@ Status ExecutionTree::PrepareTreePostAction() {
 
 Status ExecutionTree::Optimize() {
   // Vector of optimizations, currently only 1, add more as necessary
-  std::vector<std::unique_ptr<NodePass>> optimizations;
+  OptPass optimizations;
 #ifndef ENABLE_ANDROID
   optimizations.push_back(std::make_unique<TensorOpFusionPass>());
 #endif

@@ -44,7 +44,12 @@ __all__ = ["MinMaxUpdatePerLayer",
            "BatchNormFold2_D",
            "BatchNormFold2GradD",
            "BatchNormFold2GradReduce",
-           "IFMR"
+           "IFMR",
+           "ActsULQ",
+           "ActsULQInputGrad",
+           "ActULQClampMinGrad",
+           "ActULQClampMaxGrad",
+           "WtsARQ"
            ]
 
 
@@ -187,7 +192,7 @@ class FakeQuantWithMinMaxVars(PrimitiveWithInfer):
         >>> min_tensor = Tensor(np.array([-6]), mstype.float32)
         >>> max_tensor = Tensor(np.array([6]), mstype.float32)
         >>> output_tensor = FakeQuantWithMinMaxVars(num_bits=8, narrow_range=False)(
-        >>>                 input_tensor, min_tensor, max_tensor)
+        ...                 input_tensor, min_tensor, max_tensor)
         >>> output_tensor shape: (3, 16, 5, 5)  data type: mstype.float32
     """
 
@@ -249,7 +254,7 @@ class FakeQuantWithMinMaxVarsGradient(PrimitiveWithInfer):
         >>> min_tensor = Tensor(np.array([-6]), mstype.float32)
         >>> max_tensor = Tensor(np.array([6]), mstype.float32)
         >>> x_gradient, min_gradient, max_gradient = FakeQuantWithMinMaxVarsGradient(num_bits=8,narrow_range=False)
-        >>>                                          (gradients, input_tensor, min_tensor, max_tensor)
+        ...                                          (gradients, input_tensor, min_tensor, max_tensor)
         >>> x_gradient   shape: (3, 16, 5, 5)  data type: mstype.float32
         >>> min_gradient shape: (1,)           data type: mstype.float32
         >>> max_gradient shape: (1,)           data type: mstype.float32
@@ -310,7 +315,7 @@ class FakeQuantWithMinMaxVarsPerChannel(PrimitiveWithInfer):
         >>> min_tensor = Tensor(np.array([-6, -1, -2, -3]), mstype.float32)
         >>> max_tensor = Tensor(np.array([6, 1, 2, 3]), mstype.float32)
         >>> output_tensor = FakeQuantWithMinMaxVars(num_bits=8, narrow_range=False)(
-        >>>                 input_tensor, min_tensor, max_tensor)
+        ...                 input_tensor, min_tensor, max_tensor)
         >>> output_tensor shape: (3, 16, 3, 4)  data type: mstype.float32
     """
 
@@ -365,8 +370,8 @@ class FakeQuantWithMinMaxVarsPerChannelGradient(PrimitiveWithInfer):
         >>> min_tensor = Tensor(np.array([-6, -1, -2, -3]), mstype.float32)
         >>> max_tensor = Tensor(np.array([6, 1, 2, 3]), mstype.float32)
         >>> x_gradient, min_gradient, max_gradient = FakeQuantWithMinMaxVarsPerChannelGradient(
-        >>>                                          num_bits=8, narrow_range=False)(
-        >>>                                          gradients, input_tensor, min_tensor, max_tensor)
+        ...                                          num_bits=8, narrow_range=False)(
+        ...                                          gradients, input_tensor, min_tensor, max_tensor)
         >>> x_gradient   shape: (3, 16, 3, 4)  data type: mstype.float32
         >>> min_gradient shape: (4,)           data type: mstype.float32
         >>> max_gradient shape: (4,)           data type: mstype.float32
@@ -747,7 +752,7 @@ class BatchNormFoldGrad(PrimitiveWithInfer):
     Performs grad of BatchNormFold operation.
 
     Examples:
-        >>> batch_norm_fold_grad = P.BatchNormFoldGrad()
+        >>> batch_norm_fold_grad = ops.BatchNormFoldGrad()
         >>> d_batch_mean = Tensor(np.random.randint(-2., 2., (1, 2, 2, 3)), mindspore.float32)
         >>> d_batch_std = Tensor(np.random.randn(1, 2, 2, 3), mindspore.float32)
         >>> input_x = Tensor(np.random.randint(0, 256, (4, 1, 4, 6)), mindspore.float32)
@@ -804,7 +809,7 @@ class CorrectionMul(PrimitiveWithInfer):
         - **out** (Tensor) - Tensor has the same shape as x.
 
     Examples:
-        >>> correction_mul = P.CorrectionMul()
+        >>> correction_mul = ops.CorrectionMul()
         >>> input_x = Tensor(np.random.randint(-8, 12, (3, 4)), mindspore.float32)
         >>> batch_std = Tensor(np.array([1.5, 3, 2]), mindspore.float32)
         >>> running_std = Tensor(np.array([2, 1.2, 0.5]), mindspore.float32)
@@ -837,7 +842,7 @@ class CorrectionMulGrad(PrimitiveWithInfer):
     Performs grad of CorrectionMul operation.
 
     Examples:
-        >>> correction_mul_grad = P.CorrectionMulGrad()
+        >>> correction_mul_grad = ops.CorrectionMulGrad()
         >>> dout = Tensor(np.array([1.5, -2.2, 0.7, -3, 1.6, 2.8]).reshape(2, 1, 1, 3), mindspore.float32)
         >>> input_x = Tensor(np.random.randint(0, 256, (2, 1, 1, 3)), mindspore.float32)
         >>> gamma = Tensor(np.array([0.2, -0.2, 2.5, -1.]).reshape(2, 1, 2), mindspore.float32)
@@ -877,7 +882,7 @@ class CorrectionMulGradReduce(PrimitiveWithInfer):
     Performs grad reduce of CorrectionMul operation.
 
     Examples:
-        >>> correction_mul_grad_rd = P.CorrectionMulGradReduce()
+        >>> correction_mul_grad_rd = ops.CorrectionMulGradReduce()
         >>> dout = Tensor(np.array([1.5, -2.2, 0.7, -3, 1.6, 2.8]).reshape(2, 1, 1, 3), mindspore.float32)
         >>> input_x = Tensor(np.random.randint(0, 256, (2, 1, 1, 3)), mindspore.float32)
         >>> gamma = Tensor(np.array([0.2, -0.2, 2.5, -1.]).reshape(2, 1, 2), mindspore.float32)
@@ -921,7 +926,7 @@ class BatchNormFold2(PrimitiveWithInfer):
         - **y** (Tensor) - Tensor has the same shape as x.
 
     Examples:
-        >>> batch_norm_fold2 = P.BatchNormFold2()
+        >>> batch_norm_fold2 = ops.BatchNormFold2()
         >>> input_x = Tensor(np.random.randint(-6, 6, (4, 3)), mindspore.float32)
         >>> beta = Tensor(np.array([0.2, -0.1, 0.25]), mindspore.float32)
         >>> gamma = Tensor(np.array([-0.1, -0.25, 0.1]), mindspore.float32)
@@ -969,7 +974,7 @@ class BatchNormFold2Grad(PrimitiveWithInfer):
     Performs grad of CorrectionAddGrad operation.
 
     Examples:
-        >>> bnf2_grad = P.BatchNormFold2Grad()
+        >>> bnf2_grad = ops.BatchNormFold2Grad()
         >>> input_x = Tensor(np.arange(3*3*12*12).reshape(6, 3, 6, 12), mindspore.float32)
         >>> dout = Tensor(np.random.randint(-32, 32, (6, 3, 6, 12)), mindspore.float32)
         >>> gamma = Tensor(np.random.randint(-4, 4, (3, 1, 1, 2)), mindspore.float32)
@@ -1236,9 +1241,9 @@ class ActsULQ(PrimitiveWithInfer):
     def infer_dtype(self, x_dtype, clamp_min_dtype, clamp_max_dtype):
         """infer dtype of primitive"""
         valid_types = [mstype.float32, mstype.float16]
-        validator.check_tensor_type_same({"x": x_dtype}, valid_types, self.name)
-        validator.check_tensor_type_same({"clamp_min": clamp_min_dtype}, valid_types, self.name)
-        validator.check_tensor_type_same({"clamp_max": clamp_max_dtype}, valid_types, self.name)
+        validator.check_tensor_dtype_valid("x", x_dtype, valid_types, self.name)
+        validator.check_tensor_dtype_valid("clamp_min", clamp_min_dtype, valid_types, self.name)
+        validator.check_tensor_dtype_valid("clamp_max", clamp_max_dtype, valid_types, self.name)
 
         return x_dtype, mstype.bool_, mstype.bool_, x_dtype
 
@@ -1262,7 +1267,7 @@ class ActsULQInputGrad(PrimitiveWithInfer):
 
     def infer_dtype(self, y_grad_type, clamp_min_mask_type, clamp_max_mask_type):
         valid_types = [mstype.float32, mstype.float16]
-        validator.check_tensor_type_same({"y_grad": y_grad_type}, valid_types, self.name)
+        validator.check_tensor_dtype_valid("y_grad", y_grad_type, valid_types, self.name)
         return y_grad_type
 
 
@@ -1300,7 +1305,7 @@ class ActULQClampMinGrad(PrimitiveWithInfer):
         return tuple(output_shape)
 
     def infer_dtype(self, input_x, input_y, input_z):
-        return input_x
+        return mstype.float32
 
 
 class ActULQClampMaxGrad(PrimitiveWithInfer):
@@ -1337,7 +1342,7 @@ class ActULQClampMaxGrad(PrimitiveWithInfer):
         return tuple(output_shape)
 
     def infer_dtype(self, input_x, input_y, input_z):
-        return input_x
+        return mstype.float32
 
 
 class WtsARQ(PrimitiveWithInfer):
@@ -1381,9 +1386,9 @@ class WtsARQ(PrimitiveWithInfer):
 
     def infer_dtype(self, w_dtype, w_min_dtype, w_max_dtype):
         valid_types = [mstype.float32, mstype.float16]
-        validator.check_tensor_type_same({"w": w_dtype}, valid_types, self.name)
-        validator.check_tensor_type_same({"w_min": w_min_dtype}, valid_types, self.name)
-        validator.check_tensor_type_same({"w_max": w_max_dtype}, valid_types, self.name)
+        validator.check_tensor_dtype_valid("w", w_dtype, valid_types, self.name)
+        validator.check_tensor_dtype_valid("w_min", w_min_dtype, valid_types, self.name)
+        validator.check_tensor_dtype_valid("w_max", w_max_dtype, valid_types, self.name)
         return w_dtype
 
 
@@ -1412,13 +1417,15 @@ class IFMR(PrimitiveWithInfer):
 
     Examples:
         >>> data = Tensor(np.random.rand(1, 3, 6, 4).astype(np.float32))
-        >>> data_min = Tensor([0.1], mstype.float32)
-        >>> data_max = Tensor([0.5], mstype.float32)
+        >>> data_min = Tensor([0.1], mindspore.float32)
+        >>> data_max = Tensor([0.5], mindspore.float32)
         >>> cumsum = Tensor(np.random.rand(4).astype(np.int32))
         >>> ifmr = Q.IFMR(min_percentile=0.2, max_percentile=0.9, search_range=(1.0, 2.0),
-        >>>               search_step=1.0, with_offset=False)
+        ...               search_step=1.0, with_offset=False)
         >>> output = ifmr(data, data_min, data_max, cumsum)
-        ([7.87401572e-03], [0.00000000e+00])
+        >>> print(output)
+        (Tensor(shape=[1], dtype=Float32, value= [7.87401572e-03]),
+         Tensor(shape=[1], dtype=Float32, value= [0.00000000e+00]))
     """
 
     @prim_attr_register

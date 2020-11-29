@@ -23,7 +23,7 @@ from ..primitive import prim_attr_register, PrimitiveWithInfer
 
 class ScalarCast(PrimitiveWithInfer):
     """
-    Cast the input scalar to another type.
+    Casts the input scalar to another type.
 
     Inputs:
         - **input_x** (scalar) - The input scalar. Only constant value is allowed.
@@ -32,9 +32,13 @@ class ScalarCast(PrimitiveWithInfer):
     Outputs:
         Scalar. The type is the same as the python type corresponding to `input_y`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
-        >>> scalar_cast = P.ScalarCast()
+        >>> scalar_cast = ops.ScalarCast()
         >>> output = scalar_cast(255.0, mindspore.int32)
+        >>> print(output)
         255
     """
 

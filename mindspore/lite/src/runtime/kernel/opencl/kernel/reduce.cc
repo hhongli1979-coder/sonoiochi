@@ -41,8 +41,9 @@ using mindspore::schema::ReduceMode_ReduceSumSquare;
 namespace mindspore::kernel {
 
 std::string ReduceOpenCLKernel::GetReduceTypeStr(int type) {
-  static const std::map<int, std::string> reduce_type2str{{ReduceMode_ReduceMean, "mean"},
-                                                          {ReduceMode_ReduceSum, "sum"}};
+  static const std::map<int, std::string> reduce_type2str{
+    {ReduceMode_ReduceMean, "Mean"}, {ReduceMode_ReduceSum, "Sum"},   {ReduceMode_ReduceMin, "Min"},
+    {ReduceMode_ReduceMax, "Max"},   {ReduceMode_ReduceProd, "Prod"}, {ReduceMode_ReduceSumSquare, "SumSquare"}};
   auto result_iter = reduce_type2str.find(type);
   if (result_iter != reduce_type2str.end()) {
     return result_iter->second;
@@ -50,7 +51,26 @@ std::string ReduceOpenCLKernel::GetReduceTypeStr(int type) {
   return "";
 }
 
+cl_float4 ReduceOpenCLKernel::GenC4Mask() {
+  auto reduce_param = reinterpret_cast<ReduceParameter *>(op_parameter_);
+  int last_c4 = in_tensors_[0]->shape()[3] % C4NUM;
+  last_c4 = (C4NUM - last_c4) % 4;
+  static const std::map<int, float> reduce_type2init{
+    {ReduceMode_ReduceMean, 0.f},     {ReduceMode_ReduceSum, 0.f},  {ReduceMode_ReduceMin, 10000.f},
+    {ReduceMode_ReduceMax, -10000.f}, {ReduceMode_ReduceProd, 1.f}, {ReduceMode_ReduceSumSquare, 0.f}};
+  float init_float = reduce_type2init.find(reduce_param->mode_)->second;
+  cl_float4 mask = {0.f, 0.f, 0.f, 0.f};
+  for (int i = 0; i < last_c4; i++) {
+    mask.s[C4NUM - i - 1] = init_float;
+  }
+  return mask;
+}
+
 int ReduceOpenCLKernel::CheckSpecs() {
+  if (in_tensors_[0]->shape()[0] > 1) {
+    MS_LOG(ERROR) << "reduce op only support n=2";
+    return RET_PARAM_INVALID;
+  }
   auto reduce_param = reinterpret_cast<ReduceParameter *>(op_parameter_);
   if (GetReduceTypeStr(reduce_param->mode_).empty()) {
     MS_LOG(ERROR) << "not supported reduce type:" << reduce_param->mode_;
@@ -76,31 +96,34 @@ int ReduceOpenCLKernel::CheckSpecs() {
 }
 
 int ReduceOpenCLKernel::Prepare() {
-  outShape = Image2DInfo(out_tensors_[0]);
+  outShape = GpuTensorInfo(out_tensors_[0]);
   auto reduce_param = reinterpret_cast<ReduceParameter *>(op_parameter_);
   if (reduce_param == nullptr) {
     return RET_NULL_PTR;
   }
 
-  std::string kernel_name = GetReduceTypeStr(reduce_param->mode_);
-  if (wc_reduce_) {
-    kernel_name += "_WC";
-  }
+  std::string kernel_name;
   if (in_tensors_[0]->shape()[reduce_param->axes_[0]] >= LOCAL_CACHE_THREAD ||
       in_tensors_[0]->shape()[reduce_param->axes_[1]] >= LOCAL_CACHE_THREAD) {
     use_local_ = true;
-    kernel_name += "_local";
+    kernel_name += "Local";
+  } else {
+    use_local_ = false;
+    kernel_name += "Global";
   }
-  kernel_name += "_NHWC4";
-
+  if (wc_reduce_) {
+    kernel_name += "WC";
+  } else {
+    kernel_name += "HW";
+  }
+  kernel_name += GetReduceTypeStr(reduce_param->mode_);
 #ifdef PROGRAM_WITH_IL
   kernel_ = ocl_runtime_->GetKernelFromBinary(kernel_name);
 #else
-  std::set<std::string> build_options;
   std::string source = reduce_source;
   std::string program_name = "Reduce";
   ocl_runtime_->LoadSource(program_name, source);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options);
+  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name);
 #endif
   SetConstArgs();
   SetGlobalLocal();
@@ -116,21 +139,31 @@ void ReduceOpenCLKernel::SetConstArgs() {
   cl_int4 size = {h, w, c4, c};
   int arg_idx = 2;
   ocl_runtime_->SetKernelArg(kernel_, arg_idx++, size);
+  if (wc_reduce_) {
+    ocl_runtime_->SetKernelArg(kernel_, arg_idx++, GenC4Mask());
+  }
 }
 void ReduceOpenCLKernel::SetGlobalLocal() {
   std::vector<int> shapex = in_tensors_[0]->shape();
   int h = shapex[1];
   int c = shapex[3];
   int c4 = UP_DIV(c, C4NUM);
-  std::vector<size_t> local = {};
+  local_size_ = {};
   if (use_local_) {
-    local = {1, LOCAL_CACHE_THREAD, LOCAL_CACHE_THREAD};
+    local_size_ = {1, LOCAL_CACHE_THREAD, LOCAL_CACHE_THREAD};
   }
-  std::vector<size_t> global = {static_cast<size_t>(c4), 1, 1};
+  global_size_ = {static_cast<size_t>(c4), 1, 1};
   if (wc_reduce_) {
-    global = {static_cast<size_t>(h), 1, 1};
+    global_size_ = {static_cast<size_t>(h), 1, 1};
   }
-  AlignGlobalLocal(global, local);
+  AlignGlobalLocal(global_size_, local_size_);
+}
+
+int ReduceOpenCLKernel::Tune() {
+  if (use_local_) {
+    return RET_OK;
+  }
+  return OpenCLKernel::Tune();
 }
 
 int ReduceOpenCLKernel::Run() {
@@ -138,7 +171,7 @@ int ReduceOpenCLKernel::Run() {
   int arg_idx = 0;
   ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data_c());
   ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data_c());
-  ocl_runtime_->RunKernel(kernel_, global_range_, local_range_, nullptr);
+  ocl_runtime_->RunKernel(kernel_, global_range_, local_range_, nullptr, &event_);
   return mindspore::lite::RET_OK;
 }
 

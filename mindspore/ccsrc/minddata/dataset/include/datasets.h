@@ -145,9 +145,16 @@ class Dataset : public std::enable_shared_from_this<Dataset> {
   /// \brief Function to transfer data through a device.
   /// \notes If device is Ascend, features of data will be transferred one by one. The limitation
   ///     of data transmission per time is 256M.
+  /// \param[in] queue_name Channel name (default="", create new unique name).
+  /// \param[in] device_type Type of device (default="", get from MSContext).
+  /// \param[in] num_epochs Number of epochs (default=-1, infinite epochs).
   /// \param[in] send_epoch_end Whether to send end of sequence to device or not (default=true).
+  /// \param[in] total_batches Number of batches to be sent to the device (default=0, all data).
+  /// \param[in] create_data_info_queue Whether to create queue which stores types and shapes
+  ///     of data or not(default=false).
   /// \return Returns true if no error encountered else false.
-  bool DeviceQueue(bool send_epoch_end = true);
+  bool DeviceQueue(std::string queue_name = "", std::string device_type = "", int32_t num_epochs = -1,
+                   bool send_epoch_end = true, int32_t total_batches = 0, bool create_data_info_queue = false);
 
   /// \brief Function to create a Saver to save the dynamic data processed by the dataset pipeline
   /// \note Usage restrictions:
@@ -280,7 +287,6 @@ class Dataset : public std::enable_shared_from_this<Dataset> {
   ///     name as the input columns, i.e., the columns will be replaced
   /// \param[in] project_columns A list of column names to project
   /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
-  ///     The cache feature is under development and is not recommended.
   /// \return Shared pointer to the current MapDataset
   std::shared_ptr<MapDataset> Map(std::vector<std::shared_ptr<TensorOperation>> operations,
                                   std::vector<std::string> input_columns = {},
@@ -371,21 +377,34 @@ class SchemaObj {
 
   /// \brief SchemaObj init function
   /// \return bool true if schema init success
-  bool init();
+  Status init();
+
+  /// \brief Add new column to the schema with unknown shape of rank 1
+  /// \param[in] name name of the column.
+  /// \param[in] de_type data type of the column(TypeId).
+  /// \return bool true if schema init success
+  Status add_column(std::string name, TypeId de_type);
+
+  /// \brief Add new column to the schema with unknown shape of rank 1
+  /// \param[in] name name of the column.
+  /// \param[in] de_type data type of the column(std::string).
+  /// \param[in] shape shape of the column.
+  /// \return bool true if schema init success
+  Status add_column(std::string name, std::string de_type);
 
   /// \brief Add new column to the schema
   /// \param[in] name name of the column.
   /// \param[in] de_type data type of the column(TypeId).
   /// \param[in] shape shape of the column.
   /// \return bool true if schema init success
-  bool add_column(std::string name, TypeId de_type, std::vector<int32_t> shape);
+  Status add_column(std::string name, TypeId de_type, std::vector<int32_t> shape);
 
   /// \brief Add new column to the schema
   /// \param[in] name name of the column.
   /// \param[in] de_type data type of the column(std::string).
   /// \param[in] shape shape of the column.
   /// \return bool true if schema init success
-  bool add_column(std::string name, std::string de_type, std::vector<int32_t> shape);
+  Status add_column(std::string name, std::string de_type, std::vector<int32_t> shape);
 
   /// \brief Get a JSON string of the schema
   /// \return JSON string of the schema
@@ -395,25 +414,27 @@ class SchemaObj {
   std::string to_string() { return to_json(); }
 
   /// \brief set a new value to dataset_type
-  inline void set_dataset_type(std::string dataset_type) { dataset_type_ = dataset_type; }
+  inline void set_dataset_type(std::string dataset_type) { dataset_type_ = std::move(dataset_type); }
 
   /// \brief set a new value to num_rows
   inline void set_num_rows(int32_t num_rows) { num_rows_ = num_rows; }
 
   /// \brief get the current num_rows
-  inline int32_t get_num_rows() { return num_rows_; }
+  inline int32_t get_num_rows() const { return num_rows_; }
+
+  Status FromJSONString(const std::string &json_string);
 
  private:
   /// \brief Parse the columns and add it to columns
   /// \param[in] columns dataset attribution information, decoded from schema file.
   ///    support both nlohmann::json::value_t::array and nlohmann::json::value_t::onject.
   /// \return JSON string of the schema
-  bool parse_column(nlohmann::json columns);
+  Status parse_column(nlohmann::json columns);
 
   /// \brief Get schema file from json file
   /// \param[in] json_obj object of json parsed.
   /// \return bool true if json dump success
-  bool from_json(nlohmann::json json_obj);
+  Status from_json(nlohmann::json json_obj);
 
   int32_t num_rows_;
   std::string dataset_type_;
@@ -424,6 +445,7 @@ class SchemaObj {
 class BatchDataset : public Dataset {
  public:
   BatchDataset(std::shared_ptr<Dataset> input, int32_t batch_size, bool drop_remainder = false);
+  ~BatchDataset() = default;
 };
 
 #ifndef ENABLE_ANDROID
@@ -435,17 +457,20 @@ class BucketBatchByLengthDataset : public Dataset {
     std::function<TensorRow(TensorRow)> element_length_function = nullptr,
     const std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> &pad_info = {},
     bool pad_to_bucket_boundary = false, bool drop_remainder = false);
+  ~BucketBatchByLengthDataset() = default;
 };
 
 class ConcatDataset : public Dataset {
  public:
   explicit ConcatDataset(const std::vector<std::shared_ptr<Dataset>> &input);
+  ~ConcatDataset() = default;
 };
 
 class FilterDataset : public Dataset {
  public:
   FilterDataset(std::shared_ptr<Dataset> input, std::function<TensorRow(TensorRow)> predicate,
                 std::vector<std::string> input_columns);
+  ~FilterDataset() = default;
 };
 #endif
 
@@ -455,11 +480,13 @@ class MapDataset : public Dataset {
              std::vector<std::string> input_columns, std::vector<std::string> output_columns,
              const std::vector<std::string> &project_columns, const std::shared_ptr<DatasetCache> &cache,
              std::vector<std::shared_ptr<DSCallback>> callbacks);
+  ~MapDataset() = default;
 };
 
 class ProjectDataset : public Dataset {
  public:
   ProjectDataset(std::shared_ptr<Dataset> input, const std::vector<std::string> &columns);
+  ~ProjectDataset() = default;
 };
 
 #ifndef ENABLE_ANDROID
@@ -473,27 +500,32 @@ class RenameDataset : public Dataset {
 class RepeatDataset : public Dataset {
  public:
   RepeatDataset(std::shared_ptr<Dataset> input, int32_t count);
+  ~RepeatDataset() = default;
 };
 
 class ShuffleDataset : public Dataset {
  public:
   ShuffleDataset(std::shared_ptr<Dataset> input, int32_t buffer_size);
+  ~ShuffleDataset() = default;
 };
 
 #ifndef ENABLE_ANDROID
 class SkipDataset : public Dataset {
  public:
   SkipDataset(std::shared_ptr<Dataset> input, int32_t count);
+  ~SkipDataset() = default;
 };
 
 class TakeDataset : public Dataset {
  public:
   TakeDataset(std::shared_ptr<Dataset> input, int32_t count);
+  ~TakeDataset() = default;
 };
 
 class ZipDataset : public Dataset {
  public:
   explicit ZipDataset(const std::vector<std::shared_ptr<Dataset>> &inputs);
+  ~ZipDataset() = default;
 };
 #endif
 /// \brief Function to create a SchemaObj
@@ -507,6 +539,7 @@ class AlbumDataset : public Dataset {
                const std::vector<std::string> &column_names = {}, bool decode = false,
                const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
                const std::shared_ptr<DatasetCache> &cache = nullptr);
+  ~AlbumDataset() = default;
 };
 
 /// \brief Function to create an AlbumDataset
@@ -519,7 +552,6 @@ class AlbumDataset : public Dataset {
 /// \param[in] sampler Object used to choose samples from the dataset. If sampler is not given,
 ///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler())
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
-///     The cache feature is under development and is not recommended.
 /// \return Shared pointer to the current Dataset
 std::shared_ptr<AlbumDataset> Album(const std::string &dataset_dir, const std::string &data_schema,
                                     const std::vector<std::string> &column_names = {}, bool decode = false,
@@ -533,6 +565,7 @@ class CelebADataset : public Dataset {
                          const std::shared_ptr<SamplerObj> &sampler = RandomSampler(), bool decode = false,
                          const std::set<std::string> &extensions = {},
                          const std::shared_ptr<DatasetCache> &cache = nullptr);
+  ~CelebADataset() = default;
 };
 
 /// \brief Function to create a CelebADataset
@@ -545,7 +578,6 @@ class CelebADataset : public Dataset {
 /// \param[in] decode Decode the images after reading (default=false).
 /// \param[in] extensions Set of file extensions to be included in the dataset (default={}).
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
-///     The cache feature is under development and is not recommended.
 /// \return Shared pointer to the current Dataset
 std::shared_ptr<CelebADataset> CelebA(const std::string &dataset_dir, const std::string &usage = "all",
                                       const std::shared_ptr<SamplerObj> &sampler = RandomSampler(), bool decode = false,
@@ -557,6 +589,7 @@ class Cifar10Dataset : public Dataset {
   explicit Cifar10Dataset(const std::string &dataset_dir, const std::string &usage = "all",
                           const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
                           const std::shared_ptr<DatasetCache> &cache = nullptr);
+  ~Cifar10Dataset() = default;
 };
 
 /// \brief Function to create a Cifar10 Dataset
@@ -566,7 +599,6 @@ class Cifar10Dataset : public Dataset {
 /// \param[in] sampler Object used to choose samples from the dataset. If sampler is not given,
 ///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler())
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
-///     The cache feature is under development and is not recommended.
 /// \return Shared pointer to the current Dataset
 std::shared_ptr<Cifar10Dataset> Cifar10(const std::string &dataset_dir, const std::string &usage = "all",
                                         const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
@@ -577,6 +609,7 @@ class Cifar100Dataset : public Dataset {
   explicit Cifar100Dataset(const std::string &dataset_dir, const std::string &usage = "all",
                            const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
                            const std::shared_ptr<DatasetCache> &cache = nullptr);
+  ~Cifar100Dataset() = default;
 };
 
 /// \brief Function to create a Cifar100 Dataset
@@ -586,7 +619,6 @@ class Cifar100Dataset : public Dataset {
 /// \param[in] sampler Object used to choose samples from the dataset. If sampler is not given,
 ///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler())
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
-///     The cache feature is under development and is not recommended.
 /// \return Shared pointer to the current Dataset
 std::shared_ptr<Cifar100Dataset> Cifar100(const std::string &dataset_dir, const std::string &usage = "all",
                                           const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
@@ -598,6 +630,7 @@ class CLUEDataset : public Dataset {
                        const std::string &usage = "train", int64_t num_samples = 0,
                        ShuffleMode shuffle = ShuffleMode::kGlobal, int32_t num_shards = 1, int32_t shard_id = 0,
                        const std::shared_ptr<DatasetCache> &cache = nullptr);
+  ~CLUEDataset() = default;
 };
 
 /// \brief Function to create a CLUEDataset
@@ -617,7 +650,6 @@ class CLUEDataset : public Dataset {
 /// \param[in] shard_id The shard ID within num_shards. This argument should be
 ///     specified only when num_shards is also specified. (Default = 0)
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
-///     The cache feature is under development and is not recommended.
 /// \return Shared pointer to the current CLUEDataset
 std::shared_ptr<CLUEDataset> CLUE(const std::vector<std::string> &dataset_files, const std::string &task = "AFQMC",
                                   const std::string &usage = "train", int64_t num_samples = 0,
@@ -629,6 +661,7 @@ class CocoDataset : public Dataset {
   CocoDataset(const std::string &dataset_dir, const std::string &annotation_file, const std::string &task = "Detection",
               const bool &decode = false, const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
               const std::shared_ptr<DatasetCache> &cache = nullptr);
+  ~CocoDataset() = default;
 };
 
 /// \brief Function to create a CocoDataset
@@ -647,7 +680,6 @@ class CocoDataset : public Dataset {
 /// \param[in] sampler Object used to choose samples from the dataset. If sampler is not given,
 ///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler())
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
-///     The cache feature is under development and is not recommended.
 /// \return Shared pointer to the current Dataset
 std::shared_ptr<CocoDataset> Coco(const std::string &dataset_dir, const std::string &annotation_file,
                                   const std::string &task = "Detection", const bool &decode = false,
@@ -661,6 +693,7 @@ class CSVDataset : public Dataset {
                       const std::vector<std::string> &column_names = {}, int64_t num_samples = 0,
                       ShuffleMode shuffle = ShuffleMode::kGlobal, int32_t num_shards = 1, int32_t shard_id = 0,
                       const std::shared_ptr<DatasetCache> &cache = nullptr);
+  ~CSVDataset() = default;
 };
 
 /// \brief Function to create a CSVDataset
@@ -683,7 +716,6 @@ class CSVDataset : public Dataset {
 /// \param[in] shard_id The shard ID within num_shards. This argument should be
 ///    specified only when num_shards is also specified. (Default = 0)
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
-///     The cache feature is under development and is not recommended.
 /// \return Shared pointer to the current Dataset
 std::shared_ptr<CSVDataset> CSV(const std::vector<std::string> &dataset_files, char field_delim = ',',
                                 const std::vector<std::shared_ptr<CsvBase>> &column_defaults = {},
@@ -698,6 +730,7 @@ class ImageFolderDataset : public Dataset {
                               const std::set<std::string> &extensions = {},
                               const std::map<std::string, int32_t> &class_indexing = {},
                               const std::shared_ptr<DatasetCache> &cache = nullptr);
+  ~ImageFolderDataset() = default;
 };
 
 /// \brief Function to create an ImageFolderDataset
@@ -711,7 +744,6 @@ class ImageFolderDataset : public Dataset {
 /// \param[in] extensions File extensions to be read
 /// \param[in] class_indexing a class name to label map
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
-///     The cache feature is under development and is not recommended.
 /// \return Shared pointer to the current ImageFolderDataset
 std::shared_ptr<ImageFolderDataset> ImageFolder(const std::string &dataset_dir, bool decode = false,
                                                 const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
@@ -725,6 +757,7 @@ class ManifestDataset : public Dataset {
                            const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
                            const std::map<std::string, int32_t> &class_indexing = {}, bool decode = false,
                            const std::shared_ptr<DatasetCache> &cache = nullptr);
+  ~ManifestDataset() = default;
 };
 
 /// \brief Function to create a ManifestDataset
@@ -737,7 +770,6 @@ class ManifestDataset : public Dataset {
 ///     names will be sorted alphabetically and each class will be given a unique index starting from 0).
 /// \param[in] decode Decode the images after reading (default=false).
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
-///     The cache feature is under development and is not recommended.
 /// \return Shared pointer to the current ManifestDataset
 std::shared_ptr<ManifestDataset> Manifest(const std::string &dataset_file, const std::string &usage = "train",
                                           const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
@@ -753,6 +785,7 @@ class MindDataDataset : public Dataset {
                            const std::vector<std::string> &columns_list = {},
                            const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
                            nlohmann::json padded_sample = nullptr, int64_t num_padded = 0);
+  ~MindDataDataset() = default;
 };
 
 /// \brief Function to create a MindDataDataset
@@ -789,6 +822,7 @@ class MnistDataset : public Dataset {
   explicit MnistDataset(const std::string &dataset_dir, const std::string &usage = "all",
                         const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
                         const std::shared_ptr<DatasetCache> &cache = nullptr);
+  ~MnistDataset() = default;
 };
 
 /// \brief Function to create a MnistDataset
@@ -798,7 +832,6 @@ class MnistDataset : public Dataset {
 /// \param[in] sampler Object used to choose samples from the dataset. If sampler is not given,
 ///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler())
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
-///     The cache feature is under development and is not recommended.
 /// \return Shared pointer to the current MnistDataset
 std::shared_ptr<MnistDataset> Mnist(const std::string &dataset_dir, const std::string &usage = "all",
                                     const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
@@ -819,6 +852,8 @@ class RandomDataDataset : public Dataset {
 
   RandomDataDataset(const int32_t &total_rows, std::string schema_path, const std::vector<std::string> &columns_list,
                     std::shared_ptr<DatasetCache> cache);
+
+  ~RandomDataDataset() = default;
 };
 
 /// \brief Function to create a RandomDataset
@@ -828,7 +863,6 @@ class RandomDataDataset : public Dataset {
 /// \param[in] sampler Object used to choose samples from the dataset. If sampler is not given,
 ///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler())
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
-///     The cache feature is under development and is not recommended.
 /// \return Shared pointer to the current Dataset
 template <typename T = std::shared_ptr<SchemaObj>>
 std::shared_ptr<RandomDataDataset> RandomData(const int32_t &total_rows = 0, const T &schema = nullptr,
@@ -849,6 +883,7 @@ class TextFileDataset : public Dataset {
   explicit TextFileDataset(const std::vector<std::string> &dataset_files, int64_t num_samples = 0,
                            ShuffleMode shuffle = ShuffleMode::kGlobal, int32_t num_shards = 1, int32_t shard_id = 0,
                            const std::shared_ptr<DatasetCache> &cache = nullptr);
+  ~TextFileDataset() = default;
 };
 
 /// \brief Function to create a TextFileDataset
@@ -866,7 +901,6 @@ class TextFileDataset : public Dataset {
 /// \param[in] shard_id The shard ID within num_shards. This argument should be
 ///     specified only when num_shards is also specified. (Default = 0)
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
-///     The cache feature is under development and is not recommended.
 /// \return Shared pointer to the current TextFileDataset
 std::shared_ptr<TextFileDataset> TextFile(const std::vector<std::string> &dataset_files, int64_t num_samples = 0,
                                           ShuffleMode shuffle = ShuffleMode::kGlobal, int32_t num_shards = 1,
@@ -883,6 +917,8 @@ class TFRecordDataset : public Dataset {
   TFRecordDataset(const std::vector<std::string> &dataset_files, std::shared_ptr<SchemaObj> schema,
                   const std::vector<std::string> &columns_list, int64_t num_samples, ShuffleMode shuffle,
                   int32_t num_shards, int32_t shard_id, bool shard_equal_rows, std::shared_ptr<DatasetCache> cache);
+
+  ~TFRecordDataset() = default;
 };
 
 /// \brief Function to create a TFRecordDataset
@@ -907,7 +943,6 @@ class TFRecordDataset : public Dataset {
 /// \param[in] shard_equal_rows Get equal rows for all shards. (Default = False, number of rows of
 ///     each shard may be not equal)
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
-///     The cache feature is under development and is not recommended.
 /// \return Shared pointer to the current TFRecordDataset
 template <typename T = std::shared_ptr<SchemaObj>>
 std::shared_ptr<TFRecordDataset> TFRecord(const std::vector<std::string> &dataset_files, const T &schema = nullptr,
@@ -941,6 +976,7 @@ class VOCDataset : public Dataset {
                       const std::string &usage = "train", const std::map<std::string, int32_t> &class_indexing = {},
                       bool decode = false, const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
                       const std::shared_ptr<DatasetCache> &cache = nullptr);
+  ~VOCDataset() = default;
 };
 
 /// \brief Function to create a VOCDataset
@@ -956,7 +992,6 @@ class VOCDataset : public Dataset {
 /// \param[in] sampler Object used to choose samples from the dataset. If sampler is not given,
 ///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler())
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
-///     The cache feature is under development and is not recommended.
 /// \return Shared pointer to the current Dataset
 std::shared_ptr<VOCDataset> VOC(const std::string &dataset_dir, const std::string &task = "Segmentation",
                                 const std::string &usage = "train",
@@ -965,13 +1000,13 @@ std::shared_ptr<VOCDataset> VOC(const std::string &dataset_dir, const std::strin
                                 const std::shared_ptr<DatasetCache> &cache = nullptr);
 
 /// \brief Function the create a cache to be attached to a dataset
-/// \param id A user assigned session id for the current pipeline
-/// \param mem_sz Size of the memory set aside for the row caching. 0 for unlimited
-/// \param spill Spill to disk if out of memory
-/// \param hostname optional host name
-/// \param port optional port
-/// \param num_connections optional number of connections
-/// \param prefetch_sz optional prefetch size
+/// \param id A user assigned session id for the current pipeline.
+/// \param mem_sz Size of the memory set aside for the row caching (default=0 which means unlimited).
+/// \param spill Spill to disk if out of memory (default=False).
+/// \param hostname optional host name (default="127.0.0.1").
+/// \param port optional port (default=50052).
+/// \param num_connections optional number of connections (default=12).
+/// \param prefetch_sz optional prefetch size (default=20).
 /// \return Shared pointer to DatasetCache. If error, nullptr is returned.
 std::shared_ptr<DatasetCache> CreateDatasetCache(session_id_type id, uint64_t mem_sz, bool spill,
                                                  std::optional<std::string> hostname = std::nullopt,

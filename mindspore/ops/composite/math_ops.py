@@ -42,7 +42,7 @@ def count_nonzero(x, axis=(), keep_dims=False, dtype=mstype.int32):
     Count number of nonzero elements across axis of input tensor
 
     Args:
-        x (Union(tuple[Tensor], list[Tensor])): Input data is used to count non-zero numbers.
+        x (Tensor): Input data is used to count non-zero numbers.
         axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Only constant value is allowed.
                                                   Default: (), reduce all dimensions.
         keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
@@ -171,11 +171,11 @@ def TensorDot(x1, x2, axes):
     axes = 2 is the same as axes = ((0,1),(1,2)) where length of input shape is 3 for both `a` and `b`
 
     Inputs:
-        - **x1** (Tensor): First tensor in TensorDot op with datatype float16 or float32
-        - **x2** (Tensor): Second tensor in TensorDot op with datatype float16 or float32
-        - **axes** (Union[int, tuple(int), tuple(tuple(int)), list(list(int))]): Single value or
-        tuple/list of length 2 with dimensions specified for `a` and `b` each. If single value `N` passed,
-        automatically picks up first N dims from `a` input shape and last N dims from `b` input shape.
+        - **x1** (Tensor) - First tensor in TensorDot op with datatype float16 or float32
+        - **x2** (Tensor) - Second tensor in TensorDot op with datatype float16 or float32
+        - **axes** (Union[int, tuple(int), tuple(tuple(int)), list(list(int))]) - Single value or
+          tuple/list of length 2 with dimensions specified for `a` and `b` each. If single value `N` passed,
+          automatically picks up first N dims from `a` input shape and last N dims from `b` input shape.
 
     Outputs:
         Tensor, the shape of the output tensor is :math:`(N + M)`. Where :math:`N` and :math:`M` are the free axes not

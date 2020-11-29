@@ -79,10 +79,7 @@ class Somas {
   std::vector<vector<size_t>> ref_overlap_constraints_;
 
   // total Offset
-  size_t mem_offset_;
-
-  // getnext op output size
-  size_t get_next_size_;
+  size_t mem_offset_{0};
 
   // Memory base addr
   uint8_t *mem_base_addr_{nullptr};

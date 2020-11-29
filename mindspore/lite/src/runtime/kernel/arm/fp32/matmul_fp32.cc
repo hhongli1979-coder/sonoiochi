@@ -16,7 +16,7 @@
 
 #include "src/runtime/kernel/arm/fp32/matmul_fp32.h"
 #include "include/errorcode.h"
-#include "nnacl/fp32/matmul.h"
+#include "nnacl/fp32/matmul_fp32.h"
 #include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/base/dequant.h"
@@ -167,14 +167,14 @@ int MatmulCPUKernel::ReSize() {
   return RET_OK;
 }
 
-void MatmulCPUKernel::InitMatrixA(float *src_ptr, float *dst_ptr) {
+void MatmulCPUKernel::InitMatrixA(const float *src_ptr, float *dst_ptr) {
   if (is_vector_a_) {
     memcpy(dst_ptr, src_ptr, params_->batch * params_->deep_ * sizeof(float));
     return;
   }
 
   for (int i = 0; i < params_->batch; i++) {
-    float *src = src_ptr + i * params_->deep_ * params_->row_;
+    const float *src = src_ptr + i * params_->deep_ * params_->row_;
 #if defined(ENABLE_ARM32) || defined(ENABLE_X86_64_SSE)
     float *dst = dst_ptr + i * params_->deep_ * params_->row_4_;
     if (params_->a_transpose_) {
@@ -194,13 +194,13 @@ void MatmulCPUKernel::InitMatrixA(float *src_ptr, float *dst_ptr) {
   return;
 }
 
-void MatmulCPUKernel::InitMatrixB(float *src_ptr, float *dst_ptr) {
+void MatmulCPUKernel::InitMatrixB(const float *src_ptr, float *dst_ptr) {
   if (is_vector_a_) {
     if (params_->b_transpose_) {
       memcpy(dst_ptr, src_ptr, params_->batch * params_->col_ * params_->deep_ * sizeof(float));
     } else {
       for (int i = 0; i < params_->batch; i++) {
-        float *src = src_ptr + i * params_->deep_ * params_->col_;
+        const float *src = src_ptr + i * params_->deep_ * params_->col_;
         float *dst = dst_ptr + i * params_->deep_ * params_->col_;
         RowMajor2ColMajor(src, dst, params_->deep_, params_->col_);
       }
@@ -209,7 +209,7 @@ void MatmulCPUKernel::InitMatrixB(float *src_ptr, float *dst_ptr) {
   }
 
   for (int i = 0; i < params_->batch; i++) {
-    float *src = src_ptr + i * params_->deep_ * params_->col_;
+    const float *src = src_ptr + i * params_->deep_ * params_->col_;
     float *dst = dst_ptr + i * params_->deep_ * params_->col_8_;
     if (params_->b_transpose_) {
       RowMajor2Col8Major(src, dst, params_->col_, params_->deep_);
@@ -258,6 +258,10 @@ int MatmulCPUKernel::RunImpl(int task_id) {
   auto b = cur_b_ptr_ + task_id * thread_stride_ * C8NUM * params_->deep_;
   auto c = cur_c_ptr_ + task_id * thread_stride_ * C8NUM;
   auto bias = bias_ptr_ ? bias_ptr_ + task_id * thread_stride_ * C8NUM : NULL;
+  MS_ASSERT(cur_a_ptr_);
+  MS_ASSERT(b);
+  MS_ASSERT(c);
+  MS_ASSERT(bias);
   if (is_vector_a_) {
     MatVecMul(cur_a_ptr_, b, c, bias, ActType_No, params_->deep_, cur_oc);
   } else {
@@ -324,7 +328,11 @@ int MatmulCPUKernel::Run() {
       cur_b_ptr_ = b_ptr_ + i * params_->deep_ * params_->col_;
       cur_c_ptr_ = c_src + i * params_->row_ * params_->col_;
     } else {
+#if defined(ENABLE_ARM32) || defined(ENABLE_X86_64_SSE)
+      cur_a_ptr_ = a_ptr_ + i * params_->row_4_ * params_->deep_;
+#else
       cur_a_ptr_ = a_ptr_ + i * params_->row_12_ * params_->deep_;
+#endif
       cur_b_ptr_ = b_ptr_ + i * params_->deep_ * params_->col_8_;
       cur_c_ptr_ = c_src + i * params_->row_ * params_->col_;
     }
@@ -395,8 +403,8 @@ kernel::LiteKernel *CpuMatmulFp32KernelCreator(const std::vector<lite::Tensor *>
   auto *weight_tensor = inputs.at(kWeightIndex);
   auto *restore_data = weight_tensor->data_c();
   auto restore_type = weight_tensor->data_type();
-  bool dequant_flag = !weight_tensor->GetQuantParams().empty() && weight_tensor->GetQuantParams().front().inited &&
-                      restore_data != nullptr;
+  bool dequant_flag =
+    !weight_tensor->quant_params().empty() && weight_tensor->quant_params().front().inited && restore_data != nullptr;
   if (dequant_flag) {
     auto *dequant_weight = kernel::DequantUtil::DequantWeight(weight_tensor);
     if (dequant_weight == nullptr) {

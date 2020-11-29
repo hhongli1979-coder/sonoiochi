@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_IR_TENSOR_H_
-#define MINDSPORE_LITE_SRC_IR_TENSOR_H_
+#ifndef MINDSPORE_LITE_SRC_TENSOR_H_
+#define MINDSPORE_LITE_SRC_TENSOR_H_
 
 #include <memory>
 #include <vector>
@@ -49,18 +49,18 @@ class Tensor : public mindspore::tensor::MSTensor {
   };
   Tensor() = default;
 
-  Tensor(const TypeId data_type, const std::vector<int> &shape,
-         const schema::Format &format = schema::Format::Format_NHWC, Category category = VAR);
+  Tensor(TypeId data_type, std::vector<int> shape, const schema::Format &format = schema::Format::Format_NHWC,
+         Category category = VAR);
 
   Tensor(const Tensor &tensor);
 
-  virtual ~Tensor();
+  ~Tensor() override;
 
   int CopyTensorData(const Tensor &srcTensor);
 
   int CopyTensor(const Tensor &srcTensor, bool copyData = false);
 
-  virtual Tensor &operator=(const Tensor &tensor);
+  Tensor &operator=(const Tensor &tensor);
 
   virtual bool operator==(const Tensor &tensor);
 
@@ -92,7 +92,7 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   mindspore::lite::Allocator *allocator() const { return this->allocator_; }
 
-  int MallocData(mindspore::lite::Allocator *allocator = nullptr);
+  int MallocData(const mindspore::lite::Allocator *allocator = nullptr);
 
   int FreeData();
 
@@ -104,11 +104,11 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   Category category() { return this->category_; }
 
-  void SetFormat(schema::Format format) { this->format_ = format; }
+  void set_format(schema::Format format) { this->format_ = format; }
 
-  schema::Format GetFormat() { return this->format_; }
+  schema::Format format() { return this->format_; }
 
-  size_t ref_count() { return this->ref_count_; }
+  size_t ref_count() const { return this->ref_count_; }
 
   void set_ref_count(size_t ref_count) { this->ref_count_ = ref_count; }
 
@@ -118,11 +118,11 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   void AddQuantParam(const QuantArg &quant_arg);
 
-  std::vector<QuantArg> GetQuantParams() const;
+  std::vector<QuantArg> quant_params() const;
 
-  std::vector<float> GetQuantClusters() const;
+  std::vector<float> quant_clusters() const;
 
-  void SetQuantClusters(const std::vector<float> &clusters);
+  void set_quant_clusters(const std::vector<float> &clusters);
 
   bool IsConst();
 
@@ -132,6 +132,20 @@ class Tensor : public mindspore::tensor::MSTensor {
     if (allocator_ != nullptr) {
       data_ = allocator_->Prepare(data_);
     }
+  }
+
+ private:
+  template <typename T>
+  std::string DataToString(void *data, size_t data_number) const {
+    if (data == nullptr) {
+      return "Data of tensor is nullptr";
+    }
+    std::ostringstream oss;
+    auto casted_data = static_cast<T *>(data);
+    for (size_t i = 0; i < 40 && i < data_number; i++) {
+      oss << " " << casted_data[i];
+    }
+    return oss.str();
   }
 
  protected:
@@ -204,4 +218,4 @@ std::vector<tensor::MSTensor *> TensorVectorCast(const std::vector<Tensor *> &sr
 }  // namespace mindspore
 
 using TensorPtr = std::shared_ptr<mindspore::lite::Tensor>;
-#endif  // MINDSPORE_LITE_SRC_IR_TENSOR_H_
+#endif  // MINDSPORE_LITE_SRC_TENSOR_H_

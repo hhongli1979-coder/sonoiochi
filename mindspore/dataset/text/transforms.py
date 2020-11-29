@@ -76,7 +76,7 @@ class Lookup(cde.LookupOp):
         >>> # Load vocabulary from list
         >>> vocab = text.Vocab.from_list(['深', '圳', '欢', '迎', '您'])
         >>> # Use Lookup operator to map tokens to ids
-        >>> lookup = text.Lookup(vocab, "<unk>")
+        >>> lookup = text.Lookup(vocab)
         >>> data1 = data1.map(operations=[lookup])
     """
 
@@ -257,7 +257,7 @@ class JiebaTokenizer(cde.JiebaTokenizerOp):
             for k, v in user_dict.items():
                 self.add_word(k, v)
         else:
-            raise ValueError("the type of user_dict must str or dict")
+            raise TypeError("The type of user_dict must str or dict.")
 
     def __add_dict_py_file(self, file_path):
         """Add user defined word by file"""
@@ -273,7 +273,7 @@ class JiebaTokenizer(cde.JiebaTokenizerOp):
         """parser user defined word by file"""
         if not os.path.exists(file_path):
             raise ValueError(
-                "user dict file {} is not exist".format(file_path))
+                "user dict file {} is not exist.".format(file_path))
         real_file_path = os.path.realpath(file_path)
         file_dict = open(real_file_path)
         data_re = re.compile('^(.+?)( [0-9]+)?$', re.U)
@@ -285,7 +285,7 @@ class JiebaTokenizer(cde.JiebaTokenizerOp):
             words = data_re.match(data).groups()
             if len(words) != 2:
                 raise ValueError(
-                    "user dict file {} format error".format(real_file_path))
+                    "user dict file {} format error.".format(real_file_path))
             words_list.append(words)
         file_dict.close()
         return words_list
@@ -295,14 +295,14 @@ class JiebaTokenizer(cde.JiebaTokenizerOp):
         try:
             data = data.decode('utf-8')
         except UnicodeDecodeError:
-            raise ValueError("user dict file must utf8")
+            raise ValueError("user dict file must be utf8 format.")
         return data.lstrip('\ufeff')
 
     def __check_path__(self, model_path):
         """check model path"""
         if not os.path.exists(model_path):
             raise ValueError(
-                " jieba mode file {} is not exist".format(model_path))
+                " jieba mode file {} is not exist.".format(model_path))
 
 
 class UnicodeCharTokenizer(cde.UnicodeCharTokenizerOp):
@@ -418,7 +418,7 @@ if platform.system().lower() != 'windows':
         Tokenize a scalar tensor of UTF-8 string on ICU4C defined whitespaces, such as: ' ', '\\\\t', '\\\\r', '\\\\n'.
 
         Note:
-            The WhitespaceTokenizer is not supported on windows platform yet.
+            WhitespaceTokenizer is not supported on Windows platform yet.
 
         Args:
             with_offsets (bool, optional): If or not output offsets of tokens (default=False).
@@ -449,7 +449,7 @@ if platform.system().lower() != 'windows':
         Tokenize a scalar tensor of UTF-8 string on Unicode script boundaries.
 
         Note:
-            The UnicodeScriptTokenizer is not supported on windows platform yet.
+            UnicodeScriptTokenizer is not supported on Windows platform yet.
 
         Args:
             keep_whitespace (bool, optional): If or not emit whitespace tokens (default=False).
@@ -482,7 +482,7 @@ if platform.system().lower() != 'windows':
         Apply case fold operation on utf-8 string tensor.
 
         Note:
-            The CaseFold is not supported on windows platform yet.
+            CaseFold is not supported on Windows platform yet.
 
         Examples:
             >>> import mindspore.dataset.text as text
@@ -505,7 +505,7 @@ if platform.system().lower() != 'windows':
         Apply normalize operation on utf-8 string tensor.
 
         Note:
-            The NormalizeUTF8 is not supported on windows platform yet.
+            NormalizeUTF8 is not supported on Windows platform yet.
 
         Args:
             normalize_form (NormalizeForm, optional): Valid values can be any of [NormalizeForm.NONE,
@@ -528,7 +528,7 @@ if platform.system().lower() != 'windows':
 
         def __init__(self, normalize_form=NormalizeForm.NFKC):
             if not isinstance(normalize_form, NormalizeForm):
-                raise TypeError("Wrong input type for normalization_form, should be NormalizeForm.")
+                raise TypeError("Wrong input type for normalization_form, should be enum of 'NormalizeForm'.")
 
             self.normalize_form = DE_C_INTER_NORMALIZE_FORM[normalize_form]
             super().__init__(self.normalize_form)
@@ -541,7 +541,7 @@ if platform.system().lower() != 'windows':
         See http://userguide.icu-project.org/strings/regexp for support regex pattern.
 
         Note:
-            The RegexReplace is not supported on windows platform yet.
+            RegexReplace is not supported on Windows platform yet.
 
         Args:
             pattern (str): the regex expression patterns.
@@ -572,7 +572,7 @@ if platform.system().lower() != 'windows':
         See http://userguide.icu-project.org/strings/regexp for support regex pattern.
 
         Note:
-            The RegexTokenizer is not supported on windows platform yet.
+            RegexTokenizer is not supported on Windows platform yet.
 
         Args:
             delim_pattern (str): The pattern of regex delimiters.
@@ -610,7 +610,7 @@ if platform.system().lower() != 'windows':
         Tokenize a scalar tensor of UTF-8 string by specific rules.
 
         Note:
-            The BasicTokenizer is not supported on windows platform yet.
+            BasicTokenizer is not supported on Windows platform yet.
 
         Args:
             lower_case (bool, optional): If True, apply CaseFold, NormalizeUTF8(NFD mode), RegexReplace operation
@@ -650,7 +650,7 @@ if platform.system().lower() != 'windows':
         def __init__(self, lower_case=False, keep_whitespace=False, normalization_form=NormalizeForm.NONE,
                      preserve_unused_token=True, with_offsets=False):
             if not isinstance(normalization_form, NormalizeForm):
-                raise TypeError("Wrong input type for normalization_form, should be NormalizeForm.")
+                raise TypeError("Wrong input type for normalization_form, should be enum of 'NormalizeForm'.")
 
             self.lower_case = lower_case
             self.keep_whitespace = keep_whitespace
@@ -666,7 +666,7 @@ if platform.system().lower() != 'windows':
         Tokenizer used for Bert text process.
 
         Note:
-            The BertTokenizer is not supported on windows platform yet.
+            BertTokenizer is not supported on Windows platform yet.
 
         Args:
             vocab (Vocab): A vocabulary object.
@@ -710,7 +710,7 @@ if platform.system().lower() != 'windows':
                      lower_case=False, keep_whitespace=False, normalization_form=NormalizeForm.NONE,
                      preserve_unused_token=True, with_offsets=False):
             if not isinstance(normalization_form, NormalizeForm):
-                raise TypeError("Wrong input type for normalization_form, should be NormalizeForm.")
+                raise TypeError("Wrong input type for normalization_form, should be enum of 'NormalizeForm'.")
 
             self.vocab = vocab
             self.suffix_indicator = suffix_indicator

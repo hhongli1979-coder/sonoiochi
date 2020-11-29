@@ -35,7 +35,7 @@ from .activation import get_activation
 
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold',
-           'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag']
+           'Tril', 'Triu', 'Interpolate', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag']
 
 
 class Dropout(Cell):
@@ -72,15 +72,19 @@ class Dropout(Cell):
     Outputs:
         Tensor, output tensor with the same shape as the input.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> x = Tensor(np.ones([2, 2, 3]), mindspore.float32)
         >>> net = nn.Dropout(keep_prob=0.8)
         >>> net.set_train()
-        >>> net(x)
-        [[[0., 1.25, 0.],
-          [1.25, 1.25, 1.25]],
-         [[1.25, 1.25, 1.25],
-          [1.25, 1.25, 1.25]]]
+        >>> output = net(x)
+        >>> print(output)
+        [[[0.   1.25 0.  ]
+          [1.25 1.25 1.25]]
+         [[1.25 1.25 1.25]
+          [1.25 1.25 1.25]]]
     """
 
     def __init__(self, keep_prob=0.5, dtype=mstype.float32):
@@ -138,10 +142,14 @@ class Flatten(Cell):
         Tensor, the shape of the output tensor is :math:`(N, X)`, where :math:`X` is
         the product of the remaining dimensions.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input = Tensor(np.array([[[1.2, 1.2], [2.1, 2.1]], [[2.2, 2.2], [3.2, 3.2]]]), mindspore.float32)
         >>> net = nn.Flatten()
-        >>> net(input)
+        >>> output = net(input)
+        >>> print(output)
         [[1.2 1.2 2.1 2.1]
          [2.2 2.2 3.2 3.2]]
     """
@@ -188,19 +196,23 @@ class Dense(Cell):
         ValueError: If weight_init or bias_init shape is incorrect.
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(N, in\_channels)`.
+        - **input** (Tensor) - Tensor of shape :math:`(*, in\_channels)`.
 
     Outputs:
-        Tensor of shape :math:`(N, out\_channels)`.
+        Tensor of shape :math:`(*, out\_channels)`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input = Tensor(np.random.randint(0, 255, [2, 3]), mindspore.float32)
         >>> net = nn.Dense(3, 4)
-        >>> net(input)
+        >>> output = net(input)
+        >>> print(output)
         [[ 2.5246444   2.2738023   0.5711005  -3.9399147 ]
          [ 1.0739875   4.0155234   0.94188046 -5.459526  ]]
     """
-    @cell_attr_register(attrs=['has_bias', 'activation'])
+    @cell_attr_register(attrs=['has_bias', 'activation', 'in_channels', 'out_channels'])
     def __init__(self,
                  in_channels,
                  out_channels,
@@ -313,11 +325,15 @@ class ClipByNorm(Cell):
     Outputs:
         Tensor, clipped tensor with the same shape as the input, whose type is float32.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> net = nn.ClipByNorm()
         >>> input = Tensor(np.random.randint(0, 10, [4, 16]), mindspore.float32)
         >>> clip_norm = Tensor(np.array([100]).astype(np.float32))
-        >>> net(input, clip_norm).shape
+        >>> output = net(input, clip_norm)
+        >>> print(output.shape)
         (4, 16)
 
     """
@@ -383,11 +399,15 @@ class Norm(Cell):
         Tensor, output tensor with dimensions in 'axis' reduced to 1 will be returned if 'keep_dims' is True;
         otherwise a Tensor with dimensions in 'axis' removed is returned.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> net = nn.Norm(axis=0)
         >>> input = Tensor(np.random.randint(0, 10, [2, 4]), mindspore.float32)
-        >>> net(input)
-        [2.236068 9.848858 4. 5.656854]
+        >>> output = net(input)
+        >>> print(output)
+        [7.81025  6.708204 0.      8.602325]
     """
 
     def __init__(self, axis=(), keep_dims=False):
@@ -439,10 +459,14 @@ class OneHot(Cell):
         Tensor, the one-hot tensor of data type 'dtype' with dimension at 'axis' expanded to 'depth' and filled with
         on_value and off_value.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> net = nn.OneHot(depth=4, axis=1)
         >>> indices = Tensor([[1, 3], [0, 2]], dtype=mindspore.int32)
-        >>> net(indices)
+        >>> output = net(indices)
+        >>> print(output)
         [[[0. 0.]
           [1. 0.]
           [0. 0.]
@@ -495,20 +519,28 @@ class Pad(Cell):
           is [[1,2,3],[4,5,6],[7,8,9]] and `paddings` is [[1,1],[2,2]], then the Outputs is
           [[2,1,1,2,3,3,2],[2,1,1,2,3,3,2],[5,4,4,5,6,6,5],[8,7,7,8,9,9,8],[8,7,7,8,9,9,8]].
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> from mindspore import Tensor
         >>> from mindspore.ops import operations as P
         >>> import mindspore.nn as nn
         >>> import numpy as np
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.pad = nn.Pad(paddings=((1,1),(2,2)), mode="CONSTANT")
-        >>>     def construct(self, x):
-        >>>         return self.pad(x)
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.pad = nn.Pad(paddings=((1,1),(2,2)), mode="CONSTANT")
+        ...     def construct(self, x):
+        ...         return self.pad(x)
         >>> x = np.random.random(size=(2, 3)).astype(np.float32)
         >>> pad = Net()
-        >>> ms_output = pad(Tensor(x))
+        >>> output = pad(Tensor(x))
+        >>> print(output)
+        [[0.         0.         0.         0.         0.         0.        ]
+         [0.         0.         0.82691735 0.36147234 0.70918983 0.        ]
+         [0.         0.         0.7842975  0.44726616 0.4353459  0.        ]
+         [0.         0.         0.         0.         0.         0.        ]]
     """
 
     def __init__(self, paddings, mode="CONSTANT"):
@@ -535,6 +567,64 @@ class Pad(Cell):
         else:
             x = self.pad(x, self.paddings)
         return x
+
+
+@constexpr
+def interpolate(shape, size, scale):
+    """Check input and calculate shape"""
+    if size is None and scale is None:
+        raise ValueError("size and scale both none")
+    if size is not None and scale is not None:
+        raise ValueError("size and scale both not none")
+    if size is not None:
+        Validator.check_int(len(size), 2, Rel.EQ, "size", "interpolate")
+        return size
+    Validator.check_int(scale, 1, Rel.GE, "scale factor", "interpolate")
+    ret = (scale * shape[2], scale * shape[3])
+    return ret
+
+
+class Interpolate(Cell):
+    r"""
+    Samples the input tensor to the given size or scale_factor. Now, only support
+    bilinear interpolation.
+
+    Args:
+        size (Union[tuple[int], list[int]]): A tuple or list of 2 int elements '(new_height, new_width)',
+            the new size of the tensor. Default: None.
+        scale_factor (int): The scale factor of new size of the tensor. The value should be positive integer.
+            Default: None.
+        align_corners (bool): If true, rescale input by '(new_height - 1) / (height - 1)', which exactly aligns
+            the 4 corners of images and resized images. If false, rescale by 'new_height / height'. Default: False.
+
+    Inputs:
+        - **x** (Tensor) - Tensor to be resized. Input tensor must be a 4-D tensor with shape:
+          math:`(batch, channels, height, width)`, with data type of float16 or float32.
+
+    Outputs:
+        Resized tensor.
+        If size is set, the result is 4-D tensor with shape:math:`(batch, channels, new_height, new_width)`
+        in float32.
+        If scale is set, the result is 4-D tensor with shape:math:`(batch, channels, scale_factor * height,
+        scale_factor * width)` in float32
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops import operations as P
+        >>> tensor = Tensor([[[[1, 2, 3, 4], [5, 6, 7, 8]]]], mindspore.float32)
+        >>> interpolate = nn.Interpolate()
+        >>> result = interpolate(tensor, size=(5,5))
+        >>> assert result.shape == (1, 1, 5, 5)
+    """
+    def __init__(self):
+        super(Interpolate, self).__init__()
+
+    def construct(self, x, size=None, scale_factor=None, align_corners=False):
+        shape = interpolate(x.shape, size, scale_factor)
+        resize_bilinear = P.ResizeBilinear(shape, align_corners)
+        return resize_bilinear(x)
 
 
 class Unfold(Cell):
@@ -564,12 +654,15 @@ class Unfold(Cell):
         Tensor, a 4-D tensor whose data type is same as 'input_x',
         and the shape is [out_batch, out_depth, out_row, out_col], the out_batch is the same as the in_batch.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> net = Unfold(ksizes=[1, 2, 2, 1], strides=[1, 2, 2, 1], rates=[1, 2, 2, 1])
         >>> image = Tensor(np.ones([2, 3, 6, 6]), dtype=mstype.float16)
-        >>> net(image)
-        Tensor ([[[[1, 1] [1, 1]] [[1, 1], [1, 1]] [[1, 1] [1, 1]], [[1, 1] [1, 1]], [[1, 1] [1, 1]],
-                [[1, 1], [1, 1]]]], shape=(2, 12, 2, 2), dtype=mstype.float16)
+        >>> output = net(image)
+        >>> print(output.shape)
+        (2, 12, 2, 2)
     """
 
     def __init__(self, ksizes, strides, rates, padding="valid"):
@@ -588,6 +681,86 @@ class Unfold(Cell):
         else:
             result = self.extract_image_patches(input_x)
         return result
+
+
+@constexpr
+def tril(x_shape, x_dtype, k):
+    Validator.check_int(len(x_shape), 1, Rel.GE, "x rank", "tril")
+    Validator.check_is_int(k, "k value", "tril")
+    mask = np.tril(np.ones(x_shape), k)
+    return Tensor(mask, x_dtype)
+
+
+class Tril(Cell):
+    """
+    Returns a tensor with elements above the kth diagonal zeroed.
+
+    Inputs:
+        - **x** (Tensor) - The input tensor.
+        - **k** (Int) - The index of diagonal. Default: 0
+
+    Outputs:
+        Tensor, has the same type as input `x`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+        >>> tril = nn.Tril()
+        >>> result = tril(x)
+        >>> print(result)
+        [[1   0]
+         [3   4]]
+    """
+    def __init__(self):
+        super(Tril, self).__init__()
+        self.dtype = P.DType()
+        self.mul = P.Mul()
+
+    def construct(self, x, k=0):
+        assist = tril(x.shape, self.dtype(x), k)
+        return self.mul(x, assist)
+
+
+@constexpr
+def triu(x_shape, x_dtype, k):
+    Validator.check_int(len(x_shape), 1, Rel.GE, "x rank", "triu")
+    Validator.check_is_int(k, "k value", "triu")
+    mask = np.triu(np.ones(x_shape), k)
+    return Tensor(mask, x_dtype)
+
+
+class Triu(Cell):
+    """
+    Returns a tensor with elements below the kth diagonal zeroed.
+
+    Inputs:
+        - **x** (Tensor) - The input tensor.
+        - **k** (Int) - The index of diagonal. Default: 0
+
+    Outputs:
+        Tensor, has the same type as input `x`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+        >>> triu = nn.Triu()
+        >>> result = triu(x)
+        >>> print(result)
+        [[1   2]
+         [0   4]]
+    """
+    def __init__(self):
+        super(Triu, self).__init__()
+        self.dtype = P.DType()
+        self.mul = P.Mul()
+
+    def construct(self, x, k=0):
+        assist = triu(x.shape, self.dtype(x), k)
+        return self.mul(x, assist)
 
 
 @constexpr
@@ -617,10 +790,14 @@ class MatrixDiag(Cell):
     Outputs:
         Tensor, has the same type as input `x`. The shape must be x.shape + (x.shape[-1], ).
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> x = Tensor(np.array([1, -1]), mstype.float32)
         >>> matrix_diag = nn.MatrixDiag()
-        >>> result = matrix_diag(x)
+        >>> output = matrix_diag(x)
+        >>> print(output)
         [[1.   0.]
          [0.  -1.]]
     """
@@ -648,11 +825,17 @@ class MatrixDiagPart(Cell):
     Outputs:
         Tensor, has the same type as input `x`. The shape must be x.shape[:-2] + [min(x.shape[-2:])].
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> x = Tensor([[[-1, 0], [0, 1]], [[-1, 0], [0, 1]], [[-1, 0], [0, 1]]], mindspore.float32)
         >>> matrix_diag_part = nn.MatrixDiagPart()
-        >>> result = matrix_diag_part(x)
-        [[-1., 1.], [-1., 1.], [-1., 1.]]
+        >>> output = matrix_diag_part(x)
+        >>> print(output)
+        [[-1.  1.]
+         [-1.  1.]
+         [-1.  1.]]
     """
     def __init__(self):
         super(MatrixDiagPart, self).__init__()
@@ -679,12 +862,21 @@ class MatrixSetDiag(Cell):
     Outputs:
         Tensor, has the same type and shape as input `x`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> x = Tensor([[[-1, 0], [0, 1]], [[-1, 0], [0, 1]], [[-1, 0], [0, 1]]], mindspore.float32)
         >>> diagonal = Tensor([[-1., 2.], [-1., 1.], [-1., 1.]], mindspore.float32)
         >>> matrix_set_diag = nn.MatrixSetDiag()
-        >>> result = matrix_set_diag(x, diagonal)
-        [[[-1, 0], [0, 2]], [[-1, 0], [0, 1]], [[-1, 0], [0, 1]]]
+        >>> output = matrix_set_diag(x, diagonal)
+        >>> print(output)
+        [[[-1.  0.]
+          [ 0.  2.]]
+         [[-1.  0.]
+          [ 0.  1.]]
+         [[-1.  0.]
+          [ 0.  1.]]]
     """
     def __init__(self):
         super(MatrixSetDiag, self).__init__()

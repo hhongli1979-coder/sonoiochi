@@ -94,7 +94,7 @@ int Conv2DGradFilter::UnPackAttr(const Primitive &prim, const std::vector<AnfNod
       MS_LOG(ERROR) << "new primitiveT value failed";
       return RET_ERROR;
     }
-    attr->group = GetValue<int>(prim.GetAttr("group"));
+    attr->group = CastToInt(prim.GetAttr("group")).front();
     auto format = GetValue<std::string>(prim.GetAttr("data_format"));
     if (format == "NCHW") {
       attr->format = schema::Format_NCHW;
@@ -103,25 +103,25 @@ int Conv2DGradFilter::UnPackAttr(const Primitive &prim, const std::vector<AnfNod
     } else {
       attr->format = schema::Format_NUM_OF_FORMAT;
     }
-    auto pad_list = GetValue<std::vector<int>>(prim.GetAttr("pad_list"));
+    auto pad_list = CastToInt(prim.GetAttr("pad_list"));
     attr->padUp = pad_list[0];
     attr->padDown = pad_list[1];
     attr->padLeft = pad_list[2];
     attr->padRight = pad_list[3];
 
-    auto dilation = GetValue<std::vector<int>>(prim.GetAttr("dilation"));
+    auto dilation = CastToInt(prim.GetAttr("dilation"));
     attr->dilateH = dilation[2];
     attr->dilateW = dilation[3];
 
-    auto kernel_size = GetValue<std::vector<int>>(prim.GetAttr("kernel_size"));
+    auto kernel_size = CastToInt(prim.GetAttr("kernel_size"));
     attr->kernelH = kernel_size[0];
     attr->kernelW = kernel_size[1];
 
-    auto stride = GetValue<std::vector<int>>(prim.GetAttr("stride"));
+    auto stride = CastToInt(prim.GetAttr("stride"));
     attr->strideH = stride[0];
     attr->strideW = stride[1];
 
-    attr->channelOut = GetValue<int>(prim.GetAttr("out_channel"));
+    attr->channelOut = CastToInt(prim.GetAttr("out_channel")).front();
     auto pad_mode = GetValue<std::string>(prim.GetAttr("pad_mode"));
     if (pad_mode == "valid") {
       attr->padMode = schema::PadMode_VALID;
@@ -138,8 +138,8 @@ int Conv2DGradFilter::UnPackAttr(const Primitive &prim, const std::vector<AnfNod
       attr->activationType = schema::ActivationType_NO_ACTIVATION;
     }
 
-    if (inputs.size() >= kAnfPopulaterThree) {
-      auto filter_shape = inputs[kAnfPopulaterTwo];
+    if (inputs.size() >= kAnfPopulaterInputNumThree) {
+      auto filter_shape = inputs[kAnfPopulaterInputNumTwo];
       MS_ASSERT(filter_shape != nullptr);
       if (filter_shape->isa<ValueNode>()) {
         auto valueNode = filter_shape->cast<ValueNodePtr>();
@@ -152,9 +152,9 @@ int Conv2DGradFilter::UnPackAttr(const Primitive &prim, const std::vector<AnfNod
           const int nchw2nhwc[] = {0, 3, 1, 2};
           attr->filter_shape.resize(valTuplPtr->size());
           for (size_t i = 0; i < valTuplPtr->size(); i++) {
-            auto elem = dyn_cast<Int32Imm>((*valTuplPtr)[i]);
+            auto elem = (*valTuplPtr)[i];
             MS_ASSERT(elem != nullptr);
-            attr->filter_shape[nchw2nhwc[i]] = elem->value();
+            attr->filter_shape[nchw2nhwc[i]] = CastToInt(elem).front();
           }
         }
       }
@@ -239,7 +239,7 @@ int Conv2DGradFilter::InferShape(std::vector<Tensor *> inputs, std::vector<Tenso
 
   out->set_shape(GetFilterShape());
   out->set_data_type(in0->data_type());
-  out->SetFormat(in0->GetFormat());
+  out->set_format(in0->format());
 
   return RET_OK;
 }

@@ -322,7 +322,6 @@ int NetTrain::RunExportedNet() {
 
   MS_LOG(INFO) << "start reading exported model file";
   std::cout << "start reading exported model file" << std::endl;
-
   auto context = std::make_shared<Context>();
   if (context == nullptr) {
     MS_LOG(ERROR) << "New context failed while running " << model_name.c_str();
@@ -393,7 +392,6 @@ int NetTrain::RunNetTrain() {
 
   MS_LOG(INFO) << "start reading model file";
   std::cout << "start reading model file" << std::endl;
-
   auto context = std::make_shared<Context>();
   if (context == nullptr) {
     MS_LOG(ERROR) << "New context failed while running " << model_name.c_str();

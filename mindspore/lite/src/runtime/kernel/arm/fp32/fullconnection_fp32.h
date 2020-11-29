@@ -21,7 +21,7 @@
 #include "src/runtime/kernel/arm/base/fullconnection_base.h"
 #include "include/context.h"
 #include "include/errorcode.h"
-#include "nnacl/fp32/matmul.h"
+#include "nnacl/fp32/matmul_fp32.h"
 
 using mindspore::lite::InnerContext;
 
@@ -43,8 +43,8 @@ class FullconnectionCPUKernel : public FullconnectionBaseCPUKernel {
   void FreeBuf();
 
  private:
-  void InitMatrixA(float *src_ptr, float *dst_ptr);
-  void InitMatrixB(float *src_ptr, float *dst_ptr);
+  void InitMatrixA(const float *src_ptr, float *dst_ptr);
+  void InitMatrixB(const float *src_ptr, float *dst_ptr);
 
  private:
   float *a_pack_ptr_ = nullptr;

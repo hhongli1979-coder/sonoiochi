@@ -28,14 +28,13 @@ using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-// using mindspore::lite::REG_OP;
 using mindspore::schema::PrimitiveType_BNGrad;
 
 namespace mindspore::kernel {
 int BNGradCPUKernel::Init() {
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
-  SetWorkspaceSize(2 * channels * sizeof(float));
+  set_workspace_size(2 * channels * sizeof(float));
   return RET_OK;
 }
 
@@ -60,9 +59,9 @@ int BNGradCPUKernel::Execute(int task_id) {
   size_t spatial = input_x->Height() * input_x->Width();
   float eps = bn_param->epsilon_;
 
-  float *workspace = static_cast<float *>(GetWorkspace());
-  std::fill(workspace, workspace + GetWorkspaceSize() / sizeof(*workspace), 0.f);
-  float *dxhat_sum = workspace;
+  float *workspace_temp = static_cast<float *>(workspace());
+  std::fill(workspace_temp, workspace_temp + workspace_size() / sizeof(*workspace_temp), 0.f);
+  float *dxhat_sum = workspace_temp;
   float *dxhathat_sum = dxhat_sum + channels;
 
   float *x = reinterpret_cast<float *>(input_x->MutableData());
@@ -84,6 +83,7 @@ int BNGradCPUKernel::Execute(int task_id) {
 }
 
 int BNGradRun(void *cdata, int task_id) {
+  MS_ASSERT(cdata != nullptr);
   auto bn_kernel = reinterpret_cast<BNGradCPUKernel *>(cdata);
   if (task_id == 0) {
     auto error_code = bn_kernel->Execute(task_id);
@@ -117,7 +117,7 @@ kernel::LiteKernel *CpuBNGradFp32KernelCreator(const std::vector<lite::Tensor *>
     return nullptr;
   }
   auto ret = kernel->Init();
-  if (RET_OK != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     delete kernel;

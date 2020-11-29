@@ -44,7 +44,9 @@ void FullconnectionCPUKernel::FreeBuf() {
 int FullconnectionCPUKernel::ReSize() {
   FreeBuf();
   int row = 1;
-  for (size_t i = 0; i < out_tensors_[0]->shape().size() - 1; ++i) row *= (out_tensors_[0]->shape())[i];
+  for (size_t i = 0; i < out_tensors_[0]->shape().size() - 1; ++i) {
+    row *= (out_tensors_[0]->shape())[i];
+  }
   fc_param_->row_ = row;
   fc_param_->col_ = out_tensors_[0]->shape().back();
   fc_param_->deep_ = (in_tensors_[1]->shape())[1];
@@ -116,7 +118,7 @@ int FullconnectionCPUKernel::Init() {
   return ReSize();
 }
 
-void FullconnectionCPUKernel::InitMatrixA(float *src_ptr, float *dst_ptr) {
+void FullconnectionCPUKernel::InitMatrixA(const float *src_ptr, float *dst_ptr) {
   if (is_vector_input_) {
     memcpy(dst_ptr, src_ptr, fc_param_->deep_ * sizeof(float));
     return;
@@ -129,7 +131,7 @@ void FullconnectionCPUKernel::InitMatrixA(float *src_ptr, float *dst_ptr) {
 #endif
 }
 
-void FullconnectionCPUKernel::InitMatrixB(float *src_ptr, float *dst_ptr) {
+void FullconnectionCPUKernel::InitMatrixB(const float *src_ptr, float *dst_ptr) {
   if (is_vector_input_) {
     memcpy(dst_ptr, src_ptr, fc_param_->col_ * fc_param_->deep_ * sizeof(float));
     return;

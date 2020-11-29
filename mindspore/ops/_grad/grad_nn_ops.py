@@ -472,6 +472,19 @@ def get_bprop_sigmoid(self):
     return bprop
 
 
+@bprop_getters.register(G.SigmoidGrad)
+def get_bprop_sigmoid_grad(self):
+    """Grad definition for `SigmoidGrad` operation."""
+    sigmoid_grad = G.SigmoidGrad()
+
+    def bprop(y, grad, out, dout):
+        ddy = dout * grad * (1. - 2 * y)
+        d2x = sigmoid_grad(y, dout)
+        return (ddy, d2x)
+
+    return bprop
+
+
 @bprop_getters.register(P.Softmax)
 def get_bprop_softmax(self):
     """Grad definition for `Softmax` operation."""
@@ -545,6 +558,18 @@ def get_bprop_gelu(self):
 
     def bprop(x, out, dout):
         dx = input_grad(dout, x, out)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.FastGelu)
+def get_bprop_fast_gelu(self):
+    """Grad definition for `FastGelu` operation."""
+    input_grad = G.FastGeluGrad()
+
+    def bprop(x, out, dout):
+        dx = input_grad(dout, x)
         return (dx,)
 
     return bprop

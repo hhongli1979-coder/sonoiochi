@@ -76,11 +76,15 @@ class Conv2dBnAct(Cell):
     Outputs:
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
-        >>> net = nn.Conv2dBnAct(120, 240, 4, has_bn=True, activation='ReLU')
+        >>> net = nn.Conv2dBnAct(120, 240, 4, has_bn=True, activation='relu')
         >>> input = Tensor(np.ones([1, 120, 1024, 640]), mindspore.float32)
         >>> result = net(input)
-        >>> result.shape
+        >>> output = result.shape
+        >>> print(output)
         (1, 240, 1024, 640)
     """
 
@@ -97,7 +101,7 @@ class Conv2dBnAct(Cell):
                  weight_init='normal',
                  bias_init='zeros',
                  has_bn=False,
-                 momentum=0.9,
+                 momentum=0.997,
                  eps=1e-5,
                  activation=None,
                  alpha=0.2,
@@ -167,11 +171,15 @@ class DenseBnAct(Cell):
     Outputs:
         Tensor of shape :math:`(N, out\_channels)`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> net = nn.DenseBnAct(3, 4)
         >>> input = Tensor(np.random.randint(0, 255, [2, 3]), mindspore.float32)
         >>> result = net(input)
-        >>> result.shape
+        >>> output = result.shape
+        >>> print(output)
         (2, 4)
     """
 

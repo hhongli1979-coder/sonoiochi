@@ -65,6 +65,8 @@ bool IsPoolingNode(const BaseRef &n);
 
 bool IsQuantNode(const BaseRef &n);
 
+bool IsActivationNode(const BaseRef &n);
+
 bool CheckIsAllInputsParam(const AnfNodePtr &node);
 
 size_t GetOutputTensorNum(const AnfNodePtr &node);
@@ -74,6 +76,8 @@ bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node);
 size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item);
 
 ParamValueLitePtr GetLiteParamValue(const AnfNodePtr &node);
+
+AbstractBasePtr GetCNodeInputAbstract(const CNodePtr &cnode, size_t index);
 
 enum kTransFilterType {
   kKCHW2HWCK,  // 0

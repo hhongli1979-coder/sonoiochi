@@ -15,6 +15,7 @@
  */
 
 #include "src/ops/strided_slice.h"
+#include "src/ops/populate/strided_slice_populate.h"
 #include <algorithm>
 
 #ifndef PRIMITIVE_WRITEABLE
@@ -73,22 +74,22 @@ int StridedSlice::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr
       MS_LOG(ERROR) << "new StridedSlice failed";
       return RET_ERROR;
     }
-    attr->beginMask = GetValue<int>(prim.GetAttr("begin_mask"));
-    attr->endMask = GetValue<int>(prim.GetAttr("end_mask"));
-    attr->ellipsisMask = GetValue<int>(prim.GetAttr("ellipsis_mask"));
-    attr->newAxisMask = GetValue<int>(prim.GetAttr("new_axis_mask"));
-    attr->shrinkAxisMask = GetValue<int>(prim.GetAttr("shrink_axis_mask"));
-    auto inputNodeFirst = inputs[kAnfPopulaterOne];
+    attr->beginMask = CastToInt(prim.GetAttr("begin_mask")).front();
+    attr->endMask = CastToInt(prim.GetAttr("end_mask")).front();
+    attr->ellipsisMask = CastToInt(prim.GetAttr("ellipsis_mask")).front();
+    attr->newAxisMask = CastToInt(prim.GetAttr("new_axis_mask")).front();
+    attr->shrinkAxisMask = CastToInt(prim.GetAttr("shrink_axis_mask")).front();
+    auto inputNodeFirst = inputs[kAnfPopulaterInputNumOne];
     std::vector<int> beginVec;
     GetAttrDataFromInput(inputNodeFirst, &beginVec);
     attr->begin = beginVec;
 
-    auto inputNodeSecond = inputs[kAnfPopulaterTwo];
+    auto inputNodeSecond = inputs[kAnfPopulaterInputNumTwo];
     std::vector<int> endVec;
     GetAttrDataFromInput(inputNodeSecond, &endVec);
     attr->end = endVec;
 
-    auto inputNodeThird = inputs[kAnfPopulaterThree];
+    auto inputNodeThird = inputs[kAnfPopulaterInputNumThree];
     std::vector<int> strideVec;
     GetAttrDataFromInput(inputNodeThird, &strideVec);
     attr->stride = strideVec;
@@ -176,6 +177,15 @@ constexpr size_t kStridedSliceInputNum = 1;
 constexpr size_t kStridedSliceMultiInputNumMin = 3;
 constexpr size_t kStridedSliceMultiInputNumMax = 5;
 }  // namespace
+bool StridedSlice::CheckInputs(std::vector<lite::Tensor *> inputs_) {
+  for (size_t i = 1; i < inputs_.size(); ++i) {
+    if (inputs_[i]->data_c() == nullptr) {
+      MS_LOG(DEBUG) << "strided_slice has input from other node, which only can be obtained when running.";
+      return false;
+    }
+  }
+  return true;
+}
 
 void StridedSlice::ApplyNewAxisMask() {
   for (size_t i = 0; i < new_axis_mask_.size(); i++) {
@@ -343,10 +353,10 @@ int StridedSlice::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lit
   }
   auto input = inputs.at(0);
   outputs.front()->set_data_type(input->data_type());
-  outputs[0]->SetFormat(input->GetFormat());
+  outputs[0]->set_format(input->format());
   MS_ASSERT(input != nullptr);
   auto input_shape = input->shape();
-  auto inferflag = GetInferFlag();
+  auto inferflag = infer_flag();
 
   in_shape_.clear();
   begins_.clear();
@@ -363,6 +373,10 @@ int StridedSlice::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lit
       ends_.emplace_back((GetEnd())[i]);
       strides_.emplace_back((GetStride())[i]);
     }
+  }
+  if (!CheckInputs(inputs)) {
+    MS_LOG(DEBUG) << "Do infer shape in runtime.";
+    return RET_INFER_INVALID;
   }
   if (inputs.size() == 4) {
     // input order: input, begins, ends, strides.

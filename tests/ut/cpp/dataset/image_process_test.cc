@@ -387,15 +387,13 @@ TEST_F(MindDataImageProcess, TestPadd) {
   std::string filename = "data/dataset/apple.jpg";
   cv::Mat image = cv::imread(filename, cv::ImreadModes::IMREAD_COLOR);
 
-  cv::Mat resize_256_image;
-  cv::resize(image, resize_256_image, cv::Size(256, 256), CV_INTER_LINEAR);
   int left = 10;
-  int right = 10;
-  int top = 10;
-  int bottom = 10;
+  int right = 20;
+  int top = 30;
+  int bottom = 40;
   cv::Mat b_image;
   cv::Scalar color = cv::Scalar(255, 255, 255);
-  cv::copyMakeBorder(resize_256_image, b_image, top, bottom, left, right, cv::BORDER_CONSTANT, color);
+  cv::copyMakeBorder(image, b_image, top, bottom, left, right, cv::BORDER_CONSTANT, color);
   cv::Mat rgba_mat;
   cv::cvtColor(image, rgba_mat, CV_BGR2RGBA);
 
@@ -403,13 +401,48 @@ TEST_F(MindDataImageProcess, TestPadd) {
   bool ret =
     InitFromPixel(rgba_mat.data, LPixelType::RGBA2BGR, LDataType::UINT8, rgba_mat.cols, rgba_mat.rows, lite_mat_bgr);
   ASSERT_TRUE(ret == true);
-  LiteMat lite_mat_resize;
-  ret = ResizeBilinear(lite_mat_bgr, lite_mat_resize, 256, 256);
   ASSERT_TRUE(ret == true);
   LiteMat makeborder;
-  ret = Pad(lite_mat_resize, makeborder, top, bottom, left, right, PaddBorderType::PADD_BORDER_CONSTANT, 255, 255, 255);
+  ret = Pad(lite_mat_bgr, makeborder, top, bottom, left, right, PaddBorderType::PADD_BORDER_CONSTANT, 255, 255, 255);
   ASSERT_TRUE(ret == true);
-  cv::Mat dst_image(256 + top + bottom, 256 + left + right, CV_8UC3, makeborder.data_ptr_);
+  size_t total_size = makeborder.height_ * makeborder.width_ * makeborder.channel_;
+  double distance = 0.0f;
+  for (size_t i = 0; i < total_size; i++) {
+    distance += pow((uint8_t)b_image.data[i] - ((uint8_t*)makeborder)[i], 2);
+  }
+  distance = sqrt(distance / total_size);
+  EXPECT_EQ(distance, 0.0f);
+}
+
+TEST_F(MindDataImageProcess, TestPadZero) {
+  std::string filename = "data/dataset/apple.jpg";
+  cv::Mat image = cv::imread(filename, cv::ImreadModes::IMREAD_COLOR);
+
+  int left = 0;
+  int right = 0;
+  int top = 0;
+  int bottom = 0;
+  cv::Mat b_image;
+  cv::Scalar color = cv::Scalar(255, 255, 255);
+  cv::copyMakeBorder(image, b_image, top, bottom, left, right, cv::BORDER_CONSTANT, color);
+  cv::Mat rgba_mat;
+  cv::cvtColor(image, rgba_mat, CV_BGR2RGBA);
+
+  LiteMat lite_mat_bgr;
+  bool ret =
+    InitFromPixel(rgba_mat.data, LPixelType::RGBA2BGR, LDataType::UINT8, rgba_mat.cols, rgba_mat.rows, lite_mat_bgr);
+  ASSERT_TRUE(ret == true);
+  ASSERT_TRUE(ret == true);
+  LiteMat makeborder;
+  ret = Pad(lite_mat_bgr, makeborder, top, bottom, left, right, PaddBorderType::PADD_BORDER_CONSTANT, 255, 255, 255);
+  ASSERT_TRUE(ret == true);
+  size_t total_size = makeborder.height_ * makeborder.width_ * makeborder.channel_;
+  double distance = 0.0f;
+  for (size_t i = 0; i < total_size; i++) {
+    distance += pow((uint8_t)b_image.data[i] - ((uint8_t*)makeborder)[i], 2);
+  }
+  distance = sqrt(distance / total_size);
+  EXPECT_EQ(distance, 0.0f);
 }
 
 TEST_F(MindDataImageProcess, TestGetDefaultBoxes) {
@@ -784,6 +817,63 @@ TEST_F(MindDataImageProcess, TestDivideFloat) {
   }
   LiteMat dst_float;
   EXPECT_TRUE(Divide(src1_float, src2_float, &dst_float));
+  for (size_t i = 0; i < cols; i++) {
+    EXPECT_FLOAT_EQ(static_cast<FLOAT32_C1 *>(expect_float.data_ptr_)[i].c1,
+                    static_cast<FLOAT32_C1 *>(dst_float.data_ptr_)[i].c1);
+  }
+}
+
+TEST_F(MindDataImageProcess, TestMultiplyUint8) {
+  const size_t cols = 4;
+  // Test uint8
+  LiteMat src1_uint8(1, cols);
+  LiteMat src2_uint8(1, cols);
+  LiteMat expect_uint8(1, cols);
+  for (size_t i = 0; i < cols; i++) {
+    static_cast<UINT8_C1 *>(src1_uint8.data_ptr_)[i] = 8;
+    static_cast<UINT8_C1 *>(src2_uint8.data_ptr_)[i] = 4;
+    static_cast<UINT8_C1 *>(expect_uint8.data_ptr_)[i] = 32;
+  }
+  LiteMat dst_uint8;
+  EXPECT_TRUE(Multiply(src1_uint8, src2_uint8, &dst_uint8));
+  for (size_t i = 0; i < cols; i++) {
+    EXPECT_EQ(static_cast<UINT8_C1 *>(expect_uint8.data_ptr_)[i].c1,
+              static_cast<UINT8_C1 *>(dst_uint8.data_ptr_)[i].c1);
+  }
+}
+
+TEST_F(MindDataImageProcess, TestMultiplyUInt16) {
+  const size_t cols = 4;
+  // Test int16
+  LiteMat src1_int16(1, cols, LDataType(LDataType::UINT16));
+  LiteMat src2_int16(1, cols, LDataType(LDataType::UINT16));
+  LiteMat expect_int16(1, cols, LDataType(LDataType::UINT16));
+  for (size_t i = 0; i < cols; i++) {
+    static_cast<UINT16_C1 *>(src1_int16.data_ptr_)[i] = 60000;
+    static_cast<UINT16_C1 *>(src2_int16.data_ptr_)[i] = 2;
+    static_cast<UINT16_C1 *>(expect_int16.data_ptr_)[i] = 65535;
+  }
+  LiteMat dst_int16;
+  EXPECT_TRUE(Multiply(src1_int16, src2_int16, &dst_int16));
+  for (size_t i = 0; i < cols; i++) {
+    EXPECT_EQ(static_cast<UINT16_C1 *>(expect_int16.data_ptr_)[i].c1,
+              static_cast<UINT16_C1 *>(dst_int16.data_ptr_)[i].c1);
+  }
+}
+
+TEST_F(MindDataImageProcess, TestMultiplyFloat) {
+  const size_t cols = 4;
+  // Test float
+  LiteMat src1_float(1, cols, LDataType(LDataType::FLOAT32));
+  LiteMat src2_float(1, cols, LDataType(LDataType::FLOAT32));
+  LiteMat expect_float(1, cols, LDataType(LDataType::FLOAT32));
+  for (size_t i = 0; i < cols; i++) {
+    static_cast<FLOAT32_C1 *>(src1_float.data_ptr_)[i] = 30.0f;
+    static_cast<FLOAT32_C1 *>(src2_float.data_ptr_)[i] = -2.0f;
+    static_cast<FLOAT32_C1 *>(expect_float.data_ptr_)[i] = -60.0f;
+  }
+  LiteMat dst_float;
+  EXPECT_TRUE(Multiply(src1_float, src2_float, &dst_float));
   for (size_t i = 0; i < cols; i++) {
     EXPECT_FLOAT_EQ(static_cast<FLOAT32_C1 *>(expect_float.data_ptr_)[i].c1,
                     static_cast<FLOAT32_C1 *>(dst_float.data_ptr_)[i].c1);

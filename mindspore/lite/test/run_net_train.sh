@@ -74,19 +74,31 @@ function Run_x86() {
         echo ${model_name}'_train' >> "${run_x86_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-runtime-x86-'${process_unit_x86}-train >> "${run_x86_log_file}"
         cd ${x86_path}/mindspore-lite-${version}-runtime-x86-${process_unit_x86}-train || return 1
+<<<<<<< HEAD
         echo 'LD_LIBRARY_PATH='${LD_LIBRARY_PATH}':./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./net_train/net_train --epochs='${epoch_num}' --modelFile='${ms_models_path}'/'${model_name}'_train.ms --inDataFile='${input_path}'/'${model_name}'_input1.bin,'${train_io_path}'/'${model_name}'_input2.bin --expectedDataFile='${train_io_path}'/'${model_name}'_outputs.bin --exportFile='${ms_models_path}'/'${model_name}'_train_exported.ms'  >> "${run_x86_log_file}"
+=======
+        echo 'LD_LIBRARY_PATH='${LD_LIBRARY_PATH}':./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./net_train/net_train --modelFile='${ms_models_path}'/'${model_name}'_train.ms --inDataFile='${input_path}'/'${model_name}'_input1.bin,'${train_io_path}'/'${model_name}'_input2.bin --expectedDataFile='${train_io_path}'/'${model_name}'_outputs.bin --exportFile='${ms_models_path}'/'${model_name}'_train_exported.ms' >> "${run_x86_log_file}"
+>>>>>>> a6845395e67888d68557e56a29d45ccfc3645934
         echo '-------------------------------------------------------------------------------' >> "${run_x86_log_file}"
         LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib \
         ${run_valgrind}./net_train/net_train \
         --modelFile=${ms_models_path}/${model_name}_train.ms \
         --inDataFile=${train_io_path}/${model_name}_input1.bin,${train_io_path}/${model_name}_input2.bin \
         --expectedDataFile=${train_io_path}/${model_name}_outputs.bin \
+<<<<<<< HEAD
         --exportFile=${ms_models_path}/${model_name}_train_exported.ms >> "${run_x86_log_file}" \
         --epochs=${epoch_num}
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}'_train pass'; echo ${run_result} >> ${run_net_train_result_file}
         else
             run_result='x86: '${model_name}'_train failed'; echo ${run_result} >> ${run_net_train_result_file}
+=======
+        --exportFile=${ms_models_path}/${model_name}_train_exported.ms >> "${run_x86_log_file}"
+        if [ $? = 0 ]; then
+            run_result='x86: '${model_name}'_train pass'; echo ${run_result} >> ${run_net_train_result_file}
+        else
+            run_result='x86: '${model_name}'_train failed'; echo ${run_result} >> ${run_net_train_result_file}; return 1
+>>>>>>> a6845395e67888d68557e56a29d45ccfc3645934
         fi
     done < ${models_mindspore_train_config}
 }
@@ -132,10 +144,17 @@ function Run_arm() {
     fi
 
     cp -a ${arm_path}/mindspore-lite-${version_arm}-runtime-${arm_type}-${process_unit}-train/lib/libmindspore-lite.so ${net_train_test_path}/libmindspore-lite.so || exit 1
+<<<<<<< HEAD
     if [ "$1" == arm64 ]; then    
         cp -a ${arm_path}/mindspore-lite-${version_arm}-runtime-${arm_type}-${process_unit}-train/lib/libmindspore-lite-fp16.so ${net_train_test_path}/libmindspore-lite-fp16.so || exit 1
         cp -a ${arm_path}/mindspore-lite-${version_arm}-runtime-${arm_type}-${process_unit}-train/lib/libmindspore-lite-optimize.so ${net_train_test_path}/libmindspore-lite-optimize.so || exit 1
     fi    
+=======
+#    if [ "$1" == arm64 ]; then
+#        cp -a ${arm_path}/mindspore-lite-${version_arm}-runtime-${arm_type}-${process_unit}-train/lib/libmindspore-lite-fp16.so ${net_train_test_path}/libmindspore-lite-fp16.so || exit 1
+#        cp -a ${arm_path}/mindspore-lite-${version_arm}-runtime-${arm_type}-${process_unit}-train/lib/libmindspore-lite-optimize.so ${net_train_test_path}/libmindspore-lite-optimize.so || exit 1
+#    fi
+>>>>>>> a6845395e67888d68557e56a29d45ccfc3645934
     cp -a ${arm_path}/mindspore-lite-${version_arm}-runtime-${arm_type}-${process_unit}-train/net_train/net_train ${net_train_test_path}/net_train || exit 1
 
     # adb push all needed files to the phone
@@ -158,12 +177,24 @@ function Run_arm() {
         echo ${model_name}'_train' >> "${run_arm_log_file}"
         adb -s ${device_id} push ${train_io_path}/${model_name}_input*.bin ${train_io_path}/${model_name}_outputs.bin  /data/local/tmp/net_train_test >> ${adb_push_log_file}
         echo 'cd /data/local/tmp/net_train_test' > ${adb_cmd_run_file}
+<<<<<<< HEAD
         if [ "$1" == arm64 ]; then
             echo 'export LD_LIBRARY_PATH=/data/local/tmp/net_train_test;./net_train --epochs='${epoch_num}' --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${run_arm_log_file}"
             echo 'export LD_LIBRARY_PATH=/data/local/tmp/net_train_test;./net_train --epochs='${epoch_num}' --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${adb_cmd_run_file}"
         elif [ "$1" == arm32 ]; then 
             echo 'export LD_LIBRARY_PATH=/data/local/tmp/:/data/local/tmp/net_train_test;./net_train --epochs='${epoch_num}' --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${run_arm_log_file}"
             echo 'export LD_LIBRARY_PATH=/data/local/tmp/:/data/local/tmp/net_train_test;./net_train --epochs='${epoch_num}' --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${adb_cmd_run_file}"
+=======
+        echo 'chmod 777 net_train' >> ${adb_cmd_run_file}
+        if [ "$1" == arm64 ]; then
+            echo 'cp  /data/local/tmp/libc++_shared.so ./' >> ${adb_cmd_run_file}
+            echo 'export LD_LIBRARY_PATH=/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${run_arm_log_file}"
+            echo 'export LD_LIBRARY_PATH=/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${adb_cmd_run_file}"
+        elif [ "$1" == arm32 ]; then
+            echo 'cp  /data/local/tmp/arm32/libc++_shared.so ./' >> ${adb_cmd_run_file}
+            echo 'export LD_LIBRARY_PATH=/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${run_arm_log_file}"
+            echo 'export LD_LIBRARY_PATH=/data/local/tmp/net_train_test;./net_train --modelFile='${model_name}'_train.ms --inDataFile=/data/local/tmp/net_train_test/'${model_name}'_input1.bin,/data/local/tmp/net_train_test/'${model_name}'_input2.bin --expectedDataFile=/data/local/tmp/net_train_test/'${model_name}'_outputs.bin --exportFile='${model_name}'_train_exported.ms' >> "${adb_cmd_run_file}"
+>>>>>>> a6845395e67888d68557e56a29d45ccfc3645934
         fi    
 
         adb -s ${device_id} shell < ${adb_cmd_run_file} >> ${run_arm_log_file}
@@ -171,7 +202,11 @@ function Run_arm() {
         if [ $? = 0 ]; then
             run_result=$1': '${model_name}'_train pass'; echo ${run_result} >> ${run_net_train_result_file}
         else
+<<<<<<< HEAD
             run_result=$1': '${model_name}'_train failed'; echo ${run_result} >> ${run_net_train_result_file}
+=======
+            run_result=$1': '${model_name}'_train failed'; echo ${run_result} >> ${run_net_train_result_file}; return 1
+>>>>>>> a6845395e67888d68557e56a29d45ccfc3645934
         fi
     done < ${models_mindspore_train_config}
 }
@@ -201,17 +236,28 @@ function Print_Result() {
 basepath=$(pwd)
 echo ${basepath}
 
+<<<<<<< HEAD
 # Example:run_net_train.sh -r /home/emir/Work/TestingEnv/release -m /home/emir/Work/TestingEnv/train_models -i /home/emir/Work/TestingEnv/train_io -d "8KE5T19620002408"
 # For running on arm64, use -t to set platform tools path (for using adb commands)
 epoch_num=1
 while getopts "r:m:d:i:e:vt:" opt; do
+=======
+train_io_path=""
+# Example:run_net_train.sh -r /home/emir/Work/TestingEnv/release -m /home/emir/Work/TestingEnv/train_models -i /home/emir/Work/TestingEnv/train_io -d "8KE5T19620002408"
+# For running on arm64, use -t to set platform tools path (for using adb commands)
+while getopts "r:m:d:i:e:v" opt; do
+>>>>>>> a6845395e67888d68557e56a29d45ccfc3645934
     case ${opt} in
         r)
 	    release_path=${OPTARG}
             echo "release_path is ${OPTARG}"
             ;;
         m)
+<<<<<<< HEAD
 	    models_path=${OPTARG}
+=======
+	    models_path=${OPTARG}"/models_train"
+>>>>>>> a6845395e67888d68557e56a29d45ccfc3645934
             echo "models_path is ${OPTARG}"
             ;;
         i)
@@ -229,17 +275,29 @@ while getopts "r:m:d:i:e:vt:" opt; do
         v)
 	    run_valgrind="valgrind "
             echo "Run x86 with valgrind"
+<<<<<<< HEAD
             ;;
         t)
 	    epoch_num=${OPTARG}
             echo "train epoch num is ${OPTARG}"
             ;;                          
+=======
+            ;;            
+>>>>>>> a6845395e67888d68557e56a29d45ccfc3645934
         ?)
             echo "unknown para"
             exit 1;;
     esac
 done
 
+<<<<<<< HEAD
+=======
+if [[ $train_io_path == "" ]]
+then
+  train_io_path=${models_path}/input_output
+fi
+
+>>>>>>> a6845395e67888d68557e56a29d45ccfc3645934
 arm64_path=${release_path}/android_aarch64
 file=$(ls ${arm64_path}/*runtime-arm64*train.tar.gz)
 file_name="${file##*/}"
@@ -264,9 +322,15 @@ process_unit_x86=${file_name_array[5]}
 # Set models config filepath
 models_mindspore_train_config=${basepath}/models_ms_train.cfg
 
+<<<<<<< HEAD
 ms_models_path=${models_path}/ms_models
 
 logs_path=${models_path}/logs
+=======
+ms_models_path=${basepath}/ms_models_train
+
+logs_path=${basepath}/logs_train
+>>>>>>> a6845395e67888d68557e56a29d45ccfc3645934
 rm -rf ${logs_path}
 mkdir -p ${logs_path}
 
@@ -337,7 +401,11 @@ adb_cmd_arm32_run_file=${logs_path}/adb_arm32_cmd_run.txt
 
 # Copy the MindSpore models:
 echo "Push files to net_train_test folder and run net_train"
+<<<<<<< HEAD
 net_train_test_path=${models_path}/net_train_test
+=======
+net_train_test_path=${basepath}/net_train_test
+>>>>>>> a6845395e67888d68557e56a29d45ccfc3645934
 rm -rf ${net_train_test_path}
 mkdir -p ${net_train_test_path}
 cp -a ${ms_models_path}/*.ms ${net_train_test_path} || exit 1
@@ -382,16 +450,28 @@ function Print_Benchmark_Result() {
 if [[ ${Run_x86_status} != 0 ]];then
     echo "Run_x86 failed"
     cat ${run_x86_log_file}
+<<<<<<< HEAD
+=======
+    exit 1
+>>>>>>> a6845395e67888d68557e56a29d45ccfc3645934
 fi
 
 if [[ ${Run_arm64_status} != 0 ]];then
     echo "Run_arm64 failed"
     cat ${run_arm64_log_file}
+<<<<<<< HEAD
+=======
+    exit 1
+>>>>>>> a6845395e67888d68557e56a29d45ccfc3645934
 fi
 
 if [[ ${Run_arm32_status} != 0 ]];then
     echo "Run_arm32 failed"
     cat ${run_arm32_log_file}
+<<<<<<< HEAD
+=======
+    exit 1
+>>>>>>> a6845395e67888d68557e56a29d45ccfc3645934
 fi
 
 echo "Test ended - Results:"

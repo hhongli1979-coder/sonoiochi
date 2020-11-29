@@ -21,7 +21,7 @@
 #include <string>
 #include "src/lite_kernel.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "nnacl/fp32/space_to_depth.h"
+#include "nnacl/fp32/space_to_depth_fp32.h"
 
 namespace mindspore::kernel {
 class SpaceToDepthOpenCLKernel : public OpenCLKernel {
@@ -38,9 +38,8 @@ class SpaceToDepthOpenCLKernel : public OpenCLKernel {
   void SetGlobalLocal() override;
 
  private:
-  cl::Kernel kernel_;
-  Image2DInfo in_shape_ = Image2DInfo(nullptr);
-  Image2DInfo out_shape_ = Image2DInfo(nullptr);
+  GpuTensorInfo in_shape_ = GpuTensorInfo(nullptr);
+  GpuTensorInfo out_shape_ = GpuTensorInfo(nullptr);
 };
 }  // namespace mindspore::kernel
 

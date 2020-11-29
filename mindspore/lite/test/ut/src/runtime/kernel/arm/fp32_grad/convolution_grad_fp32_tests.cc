@@ -119,7 +119,7 @@ TEST_F(TestConvolutionGradFp32, ConvFp32FilterGrad) {
   ASSERT_NE(creator, nullptr);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), &context, desc, nullptr);
   ASSERT_NE(kernel, nullptr);
-  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->GetWorkspaceSize());
+  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->workspace_size());
   // warm up loop
   for (int i = 0; i < 3; i++) {
     kernel->Run();
@@ -196,7 +196,7 @@ TEST_F(TestConvolutionGradFp32, ConvFp32InputGrad) {
   ASSERT_NE(creator, nullptr);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), &context, desc, nullptr);
   ASSERT_NE(kernel, nullptr);
-  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->GetWorkspaceSize());
+  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->workspace_size());
 
   // warm up loop
   for (int i = 0; i < 3; i++) {
@@ -272,11 +272,8 @@ TEST_F(TestConvolutionGradFp32, ConvFp32GroupFilterGrad) {
   ASSERT_NE(creator, nullptr);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), &context, desc, nullptr);
   ASSERT_NE(kernel, nullptr);
-  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->GetWorkspaceSize());
-  // warm up loop
-  for (int i = 0; i < 3; i++) {
+  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->workspace_size());
     kernel->Run();
-  }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
@@ -348,7 +345,7 @@ TEST_F(TestConvolutionGradFp32, ConvFp32GroupInputGrad) {
   ASSERT_NE(creator, nullptr);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), &context, desc, nullptr);
   ASSERT_NE(kernel, nullptr);
-  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->GetWorkspaceSize());
+  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->workspace_size());
   // warm up loop
   for (int i = 0; i < 3; i++) {
     kernel->Run();
@@ -423,7 +420,7 @@ TEST_F(TestConvolutionGradFp32, ConvFp32GroupDilationFilterGrad) {
   ASSERT_NE(creator, nullptr);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), &context, desc, nullptr);
   ASSERT_NE(kernel, nullptr);
-  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->GetWorkspaceSize());
+  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->workspace_size());
 
   // warm up loop
   for (int i = 0; i < 3; i++) {
@@ -499,7 +496,7 @@ TEST_F(TestConvolutionGradFp32, ConvFp32GroupDilationInputGrad) {
   ASSERT_NE(creator, nullptr);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), &context, desc, nullptr);
   ASSERT_NE(kernel, nullptr);
-  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->GetWorkspaceSize());
+  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->workspace_size());
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
@@ -569,7 +566,7 @@ TEST_F(TestConvolutionGradFp32, ConvGroupDilation) {
                                                                   outputs, &context, 0);
   ASSERT_NE(kernel, nullptr);
   kernel->Init();
-  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->GetWorkspaceSize());
+  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->workspace_size());
 
   kernel->Train();
   EXPECT_EQ(kernel->IsTrain(), 1);
@@ -676,7 +673,7 @@ TEST_F(TestConvolutionGradFp32, ConvFp32Dilation2Group2Stride2FilterGrad) {
   ASSERT_NE(creator, nullptr);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), &context, desc, nullptr);
   ASSERT_NE(kernel, nullptr);
-  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->GetWorkspaceSize());
+  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->workspace_size());
 
   // warm up loop
   for (int i = 0; i < 3; i++) {
@@ -783,7 +780,7 @@ TEST_F(TestConvolutionGradFp32, ConvGroup2Dilation2Stride2) {
   ASSERT_NE(creator, nullptr);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), &context, desc, nullptr);
   ASSERT_NE(kernel, nullptr);
-  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->GetWorkspaceSize());
+  mindspore::kernel::LiteKernel::AllocWorkspace(kernel->workspace_size());
 
   // warm up loop
   for (int i = 0; i < 3; i++) {

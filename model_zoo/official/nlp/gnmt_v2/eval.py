@@ -15,6 +15,7 @@
 """Evaluation api."""
 import argparse
 import pickle
+import os
 
 from mindspore.common import dtype as mstype
 
@@ -26,11 +27,17 @@ from src.dataset.tokenizer import Tokenizer
 parser = argparse.ArgumentParser(description='gnmt')
 parser.add_argument("--config", type=str, required=True,
                     help="model config json file path.")
+parser.add_argument("--dataset_schema_test", type=str, required=True,
+                    help="dataset schema for evaluation.")
+parser.add_argument("--test_dataset", type=str, required=True,
+                    help="test dataset address.")
+parser.add_argument("--existed_ckpt", type=str, required=True,
+                    help="existed checkpoint address.")
 parser.add_argument("--vocab", type=str, required=True,
                     help="Vocabulary to use.")
 parser.add_argument("--bpe_codes", type=str, required=True,
                     help="bpe codes to use.")
-parser.add_argument("--test_tgt", type=str, required=False,
+parser.add_argument("--test_tgt", type=str, required=True,
                     default=None,
                     help="data file of the test target")
 parser.add_argument("--output", type=str, required=False,
@@ -45,9 +52,20 @@ def get_config(config):
     return config
 
 
+def _check_args(config):
+    if not os.path.exists(config):
+        raise FileNotFoundError("`config` is not existed.")
+    if not isinstance(config, str):
+        raise ValueError("`config` must be type of str.")
+
+
 if __name__ == '__main__':
     args, _ = parser.parse_known_args()
+    _check_args(args.config)
     _config = get_config(args.config)
+    _config.dataset_schema = args.dataset_schema_test
+    _config.test_dataset = args.test_dataset
+    _config.existed_ckpt = args.existed_ckpt
     result = infer(_config)
 
     with open(args.output, "wb") as f:

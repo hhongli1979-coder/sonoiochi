@@ -51,6 +51,9 @@ class Cell(Cell_):
     Args:
         auto_prefix (bool): Recursively generate namespaces. Default: True.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> class MyCell(Cell):
         >>>    def __init__(self):
@@ -244,7 +247,7 @@ class Cell(Cell_):
         raise AttributeError("'{}' object has no attribute '{}'.".format(type(self).__name__, name))
 
     def __del__(self):
-        if context.get_context("mode") == context.PYNATIVE_MODE:
+        if context.get_context is not None and context.get_context("mode") == context.PYNATIVE_MODE:
             _pynative_exec.clear(str(id(self)))
         if hasattr(self, "_create_time"):
             _executor.del_net_res(str(self._create_time))
@@ -263,11 +266,14 @@ class Cell(Cell_):
         self._attr_synced = False
 
     def _cast_mixed_precision_inputs(self, inputs, dst_type):
+        """Cast input for mixed precision"""
         res = list()
         for item in inputs:
             if isinstance(item, tuple):
                 res.append(self._cast_mixed_precision_inputs(item, dst_type))
-            elif item.dtype in {mstype.float16, mstype.float32}:
+            elif isinstance(item, float):
+                res.append(cast(item, dst_type))
+            elif hasattr(item, "dtype") and item.dtype in {mstype.float16, mstype.float32, mstype.float64}:
                 res.append(cast(item, dst_type))
             else:
                 res.append(item)
@@ -395,6 +401,8 @@ class Cell(Cell_):
             if self._auto_prefix:
                 value.update_parameters_name(name + '.')
             cells[name] = value
+            if hasattr(self, '_cell_init_args'):
+                self.cell_init_args += str({name: value})
         elif params and name in params:
             if isinstance(value, Tensor) and self._params[name] is not None:
                 self._params[name].set_data(value)

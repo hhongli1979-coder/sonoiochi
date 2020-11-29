@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <queue>
 #include "src/tensor.h"
+#include "src/common/utils.h"
 
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
@@ -26,7 +27,9 @@ using mindspore::lite::RET_OK;
 void *LiteKernel::workspace_ = nullptr;
 
 void LiteKernel::AllocWorkspace(size_t size) {
-  if (size == 0) return;
+  if (size == 0) {
+    return;
+  }
   workspace_ = malloc(size);
   if (workspace_ == nullptr) {
     MS_LOG(ERROR) << "fail to alloc " << size;
@@ -74,10 +77,10 @@ int LiteKernel::FreeWorkTensor() const {
 
 int LiteKernel::PreProcess() {
   if (!InferShapeDone()) {
-    (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->SetInferFlag(true);
+    (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->set_infer_flag(true);
     auto ret = (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->InferShape(in_tensors_, out_tensors_);
     if (ret != 0) {
-      (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->SetInferFlag(false);
+      (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->set_infer_flag(false);
       MS_LOG(ERROR) << "InferShape fail!";
       return ret;
     }
@@ -91,7 +94,12 @@ int LiteKernel::PreProcess() {
   auto outputs = this->out_tensors();
   for (auto *output : outputs) {
     MS_ASSERT(output != nullptr);
-    output->MallocData();
+
+    auto ret = output->MallocData();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "MallocData failed";
+      return ret;
+    }
   }
   return RET_OK;
 }
@@ -189,7 +197,9 @@ std::vector<lite::Tensor *> LiteKernelUtil::SubgraphInputTensors(const std::vect
     if (outer_in_kernels.empty()) {
       for (auto &in_kernel_in_tensor : in_kernel_in_tensors) {
         if (!in_kernel_in_tensor->IsConst()) {
-          input_tensors.push_back(in_kernel_in_tensor);
+          if (!lite::IsContain(input_tensors, in_kernel_in_tensor)) {
+            input_tensors.push_back(in_kernel_in_tensor);
+          }
         }
       }
       continue;
@@ -204,7 +214,9 @@ std::vector<lite::Tensor *> LiteKernelUtil::SubgraphInputTensors(const std::vect
         auto outer_in_kernel_out_tensors_iter =
           std::find(outer_in_kernel_out_tensors.begin(), outer_in_kernel_out_tensors.end(), in_kernel_in_tensor);
         if (outer_in_kernel_out_tensors_iter != outer_in_kernel_out_tensors.end()) {
-          input_tensors.emplace_back(in_kernel_in_tensor);
+          if (!lite::IsContain(input_tensors, in_kernel_in_tensor)) {
+            input_tensors.emplace_back(in_kernel_in_tensor);
+          }
         }
       }
     }
@@ -219,7 +231,11 @@ std::vector<lite::Tensor *> LiteKernelUtil::SubgraphOutputTensors(const std::vec
     auto &outer_out_kernels = output_kernel->out_kernels();
     auto &out_kernel_out_tensors = output_kernel->out_tensors();
     if (outer_out_kernels.empty()) {
-      output_tensors.insert(output_tensors.end(), out_kernel_out_tensors.begin(), out_kernel_out_tensors.end());
+      for (auto out_kernel_out_tensor : out_kernel_out_tensors) {
+        if (!lite::IsContain(output_tensors, out_kernel_out_tensor)) {
+          output_tensors.push_back(out_kernel_out_tensor);
+        }
+      }
       continue;
     }
     for (auto outer_out_kernel : outer_out_kernels) {
@@ -232,7 +248,9 @@ std::vector<lite::Tensor *> LiteKernelUtil::SubgraphOutputTensors(const std::vec
         auto outer_out_kernel_in_tensors_iter =
           std::find(outer_out_kernel_in_tensors.begin(), outer_out_kernel_in_tensors.end(), out_kernel_out_tensor);
         if (outer_out_kernel_in_tensors_iter != outer_out_kernel_in_tensors.end()) {
-          output_tensors.emplace_back(out_kernel_out_tensor);
+          if (!lite::IsContain(output_tensors, out_kernel_out_tensor)) {
+            output_tensors.emplace_back(out_kernel_out_tensor);
+          }
         }
       }
     }
@@ -279,8 +297,8 @@ int LiteKernelUtil::TopologicalSortKernels(std::vector<kernel::LiteKernel *> *ke
 void LiteKernelUtil::InitIOKernels(std::vector<kernel::LiteKernel *> &kernels) {
   for (auto *kernel : kernels) {
     // clean io kernels
-    kernel->SetInKernel({});
-    kernel->SetOutKernel({});
+    kernel->set_in_kernels({});
+    kernel->set_out_kernels({});
     // find io kernels
     for (auto *search_kernel : kernels) {
       if (search_kernel == kernel) {
@@ -306,5 +324,5 @@ void LiteKernelUtil::InitTensorRefCount(std::vector<kernel::LiteKernel *> &kerne
   }
 }
 
-int LiteKernelUtil::SetInput(LiteKernel &kernelMod, std::vector<lite::Tensor *> inputs) { return -1; }
+int LiteKernelUtil::SetInput(LiteKernel &kernelMod, const std::vector<lite::Tensor *> &inputs) { return -1; }
 }  // namespace mindspore::kernel

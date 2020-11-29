@@ -34,11 +34,15 @@ class StandardNormal(PrimitiveWithInfer):
     Outputs:
         Tensor. The shape is the same as the input `shape`. The dtype is float32.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> shape = (4, 16)
-        >>> stdnormal = P.StandardNormal(seed=2)
+        >>> stdnormal = ops.StandardNormal(seed=2)
         >>> output = stdnormal(shape)
-        >>> output.shape
+        >>> result = output.shape
+        >>> print(result)
         (4, 16)
     """
 
@@ -81,11 +85,15 @@ class StandardLaplace(PrimitiveWithInfer):
     Outputs:
         Tensor. The shape that the input 'shape' denotes. The dtype is float32.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> shape = (4, 16)
-        >>> stdlaplace = P.StandardLaplace(seed=2)
+        >>> stdlaplace = ops.StandardLaplace(seed=2)
         >>> output = stdlaplace(shape)
-        >>> output.shape
+        >>> result = output.shape
+        >>> print(result)
         (4, 16)
     """
 
@@ -110,7 +118,6 @@ class StandardLaplace(PrimitiveWithInfer):
         return out
 
 
-
 class Gamma(PrimitiveWithInfer):
     r"""
     Produces random positive floating-point values x, distributed according to probability density function:
@@ -133,11 +140,14 @@ class Gamma(PrimitiveWithInfer):
         Tensor. The shape must be the broadcasted shape of Input "shape" and shapes of alpha and beta.
         The dtype is float32.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> shape = (2, 2)
         >>> alpha = Tensor(1.0, mstype.float32)
         >>> beta = Tensor(1.0, mstype.float32)
-        >>> gamma = P.Gamma(seed=3)
+        >>> gamma = ops.Gamma(seed=3)
         >>> output = gamma(shape, alpha, beta)
         >>> print(output)
         [[0.21962446 0.33740655]
@@ -189,10 +199,13 @@ class Poisson(PrimitiveWithInfer):
         Tensor. Its shape must be the broadcasted shape of `shape` and the shape of `mean`.
         The dtype is int32.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> shape = (4, 16)
         >>> mean = Tensor(5.0, mstype.float32)
-        >>> poisson = P.Poisson(seed=5)
+        >>> poisson = ops.Poisson(seed=5)
         >>> output = poisson(shape, mean)
     """
 
@@ -244,12 +257,16 @@ class UniformInt(PrimitiveWithInfer):
     Outputs:
         Tensor. The shape is the same as the input 'shape', and the data type is int32.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> shape = (2, 4)
         >>> minval = Tensor(1, mstype.int32)
         >>> maxval = Tensor(5, mstype.int32)
-        >>> uniform_int = P.UniformInt(seed=10)
+        >>> uniform_int = ops.UniformInt(seed=10)
         >>> output = uniform_int(shape, minval, maxval)
+        >>> print(output)
         [[4 2 1 3]
          [4 3 4 5]]
     """
@@ -295,10 +312,14 @@ class UniformReal(PrimitiveWithInfer):
     Outputs:
         Tensor. The shape that the input 'shape' denotes. The dtype is float32.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> shape = (2, 2)
-        >>> uniformreal = P.UniformReal(seed=2)
+        >>> uniformreal = ops.UniformReal(seed=2)
         >>> output = uniformreal(shape)
+        >>> print(output)
         [[0.4359949 0.18508208]
          [0.02592623 0.93154085]]
     """
@@ -322,6 +343,46 @@ class UniformReal(PrimitiveWithInfer):
             'dtype': mstype.float32,
             'value': None}
         return out
+
+
+class Randperm(PrimitiveWithInfer):
+    """
+    Generates random samples from 0 to n-1.
+
+    Args:
+        n (int): Number of items expected to get and the number must be greater than 0. Default: 1.
+        dtype (mindspore.dtype): The type of output. Default: mindspore.int32.
+
+    Outputs:
+        - **output** (Tensor) - The output Tensor with shape :math:`(n,)` and type: dtype.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> randperm = ops.Randperm(20)
+        >>> output = randperm()
+        >>> print(output)
+        [15 6 11 19 14 16 9 5 13 18 4 10 8 0 17 2 14 1 12 3 7]
+    """
+
+    @prim_attr_register
+    def __init__(self, n=1, dtype=mstype.int32):
+        """Initialize Randperm"""
+        Validator.check_value_type("n", n, [int], self.name)
+        self.dtype = dtype
+        self.n = n
+        self.init_prim_io_names(inputs=[], outputs=['output'])
+
+    def infer_shape(self):
+        Validator.check_int(self.n, 1, Rel.GE, "1", self.name)
+        return [self.n]
+
+    def infer_dtype(self):
+        valid_values = (mstype.int8, mstype.int16, mstype.int32, mstype.int64,
+                        mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64)
+        Validator.check_type_name("dtype", self.dtype, valid_values, self.name)
+        return self.dtype
 
 
 class RandomChoiceWithMask(PrimitiveWithInfer):
@@ -348,13 +409,18 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
         - **index** (Tensor) - The output shape is 2-D.
         - **mask** (Tensor) - The output shape is 1-D.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
-        >>> rnd_choice_mask = P.RandomChoiceWithMask()
+        >>> rnd_choice_mask = ops.RandomChoiceWithMask()
         >>> input_x = Tensor(np.ones(shape=[240000, 4]).astype(np.bool))
         >>> output_y, output_mask = rnd_choice_mask(input_x)
-        >>> output_y.shape
+        >>> result = output_y.shape
+        >>> print(result)
         (256, 2)
-        >>> output_mask.shape
+        >>> result = output_mask.shape
+        >>> print(reuslt)
         (256,)
     """
 
@@ -392,18 +458,32 @@ class RandomCategorical(PrimitiveWithInfer):
     Outputs:
         - **output** (Tensor) - The output Tensor with shape [batch_size, num_samples].
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> class Net(nn.Cell):
-        >>>   def __init__(self, num_sample):
-        >>>     super(Net, self).__init__()
-        >>>     self.random_categorical = P.RandomCategorical(mindspore.int64)
-        >>>     self.num_sample = num_sample
-        >>>   def construct(self, logits, seed=0):
-        >>>     return self.random_categorical(logits, self.num_sample, seed)
-        >>>
+        ...   def __init__(self, num_sample):
+        ...     super(Net, self).__init__()
+        ...     self.random_categorical = ops.RandomCategorical(mindspore.int64)
+        ...     self.num_sample = num_sample
+        ...   def construct(self, logits, seed=0):
+        ...     return self.random_categorical(logits, self.num_sample, seed)
+        ...
         >>> x = np.random.random((10, 5)).astype(np.float32)
         >>> net = Net(8)
         >>> output = net(Tensor(x))
+        >>> print(output)
+        [[0 2 1 3 4 2 0 2]
+         [0 2 1 3 4 2 0 2]
+         [0 2 1 3 4 2 0 2]
+         [0 2 1 3 4 2 0 2]
+         [0 2 0 3 4 2 0 2]
+         [0 2 1 3 4 3 0 3]
+         [0 2 1 3 4 2 0 2]
+         [0 2 1 3 4 2 0 2]
+         [0 2 1 3 4 2 0 2]
+         [0 2 0 3 4 2 0 2]]
     """
 
     @prim_attr_register
@@ -456,9 +536,12 @@ class Multinomial(PrimitiveWithInfer):
     Outputs:
         Tensor with the same rows as input, each row has num_samples sampled indices.
 
+    Supported Platforms:
+        ``GPU``
+
     Examples:
         >>> input = Tensor([0., 9., 4., 0.], mstype.float32)
-        >>> multinomial = P.Multinomial(seed=10)
+        >>> multinomial = ops.Multinomial(seed=10)
         >>> output = multinomial(input, 2)
     """
 
@@ -487,3 +570,67 @@ class Multinomial(PrimitiveWithInfer):
             "dtype": mstype.int32,
             "value": None}
         return out
+
+
+class UniformCandidateSampler(PrimitiveWithInfer):
+    r"""
+    Uniform candidate sampler.
+
+    This function samples a set of classes(sampled_candidates) from [0, range_max-1] based on uniform distribution.
+    If unique=True, candidates are drawn without replacement, else unique=False with replacement.
+
+    Args:
+        num_true (int): The number of target classes in each training example.
+        num_sampled (int): The number of classes to randomly sample. The sampled_candidates will have a shape
+            of num_sampled. If unique=True, num_sampled must be less than or equal to range_max.
+        unique (bool): Whether all sampled classes in a batch are unique.
+        range_max (int): The number of possible classes, must be non-negative.
+        seed (int): Used for random number generation, must be non-negative. If seed has a value of 0,
+            seed will be replaced with a randomly generated value. Default: 0.
+        remove_accidental_hits (bool): Whether accidental hit is removed. Default: False.
+
+    Inputs:
+        - **true_classes** (Tensor) - A Tensor. The target classes with a Tensor shape of (batch_size, num_true).
+
+    Outputs:
+        - **sampled_candidates** (Tensor) - The sampled_candidates is independent of the true classes.
+            Shape: (num_sampled, ).
+        - **true_expected_count** (Tensor) - The expected counts under the sampling distribution of each
+            of true_classes. Shape: (batch_size, num_true).
+        - **sampled_expected_count** (Tensor) - The expected counts under the sampling distribution of
+            each of sampled_candidates. Shape: (num_sampled, ).
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> sampler = ops.UniformCandidateSampler(1, 3, False, 4)
+        >>> output1, output2, output3 = sampler(Tensor(np.array([[1],[3],[4],[6],[3]], dtype=np.int32)))
+        >>> print(output1, output2, output3)
+        [1, 1, 3], [[0.75], [0.75], [0.75], [0.75], [0.75]], [0.75, 0.75, 0.75]
+    """
+
+    @prim_attr_register
+    def __init__(self, num_true, num_sampled, unique, range_max, seed=0, remove_accidental_hits=False):
+        """Initialize UniformCandidateSampler"""
+        Validator.check_value_type("num_true", num_true, [int], self.name)
+        Validator.check_value_type("num_sampled", num_sampled, [int], self.name)
+        Validator.check_value_type("unique", unique, [bool], self.name)
+        Validator.check_value_type("range_max", range_max, [int], self.name)
+        Validator.check_value_type("seed", seed, [int], self.name)
+        Validator.check_value_type("remove_accidental_hits", remove_accidental_hits, [bool], self.name)
+        Validator.check("value of num_sampled", num_sampled, '', 0, Rel.GT, self.name)
+        Validator.check("value of range_max", range_max, '', 0, Rel.GT, self.name)
+        self.num_true = num_true
+        if unique:
+            Validator.check('value of num_sampled', num_sampled, "value of range_max", range_max, Rel.LE, self.name)
+        Validator.check("value of seed", seed, '', 0, Rel.GE, self.name)
+        self.num_sampled = num_sampled
+
+    def infer_dtype(self, true_classes_type):
+        Validator.check_tensor_dtype_valid("true_classes_type", true_classes_type, (mstype.int32), self.name)
+        return (true_classes_type, mstype.float32, mstype.float32)
+
+    def infer_shape(self, true_classes_shape):
+        Validator.check("true_class.shape[1]", true_classes_shape[1], "num_true", self.num_true, Rel.EQ, self.name)
+        return ([self.num_sampled], true_classes_shape, [self.num_sampled])

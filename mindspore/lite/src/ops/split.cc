@@ -52,8 +52,8 @@ int Split::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inpu
       MS_LOG(ERROR) << "new primitiveT value failed";
       return RET_ERROR;
     }
-    attr->splitDim = GetValue<int32_t>(prim.GetAttr("axis"));
-    attr->numberSplit = GetValue<int32_t>(prim.GetAttr("output_num"));
+    attr->splitDim = CastToInt(prim.GetAttr("axis")).front();
+    attr->numberSplit = CastToInt(prim.GetAttr("output_num")).front();
     this->primitive_->value.value = attr;
     if (this->primitive_->value.value == nullptr) {
       MS_LOG(ERROR) << "primitive value is nullptr";
@@ -104,8 +104,8 @@ int Split::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outpu
   MS_ASSERT(this->primitive_ != nullptr);
   auto input = inputs_.front();
   MS_ASSERT(input != nullptr);
-  if (inputs_.size() != kSplitInputNum) {
-    MS_LOG(ERROR) << "inputs number is not equal to " << kSplitInputNum;
+  if (inputs_.size() < kSplitInputNum) {
+    MS_LOG(ERROR) << "inputs number is less to " << kSplitInputNum;
     return RET_ERROR;
   }
   auto output = outputs_.front();
@@ -120,9 +120,9 @@ int Split::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outpu
   }
   for (int i = 0; i < number_split; ++i) {
     outputs_[i]->set_data_type(input->data_type());
-    outputs_[i]->SetFormat(input->GetFormat());
+    outputs_[i]->set_format(input->format());
   }
-  if (!GetInferFlag()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   size_t split_dim = GetSplitDim() == -1 ? input->shape().size() - 1 : GetSplitDim();
@@ -148,7 +148,7 @@ int Split::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outpu
     output_shape[split_dim] = split_dim_i;
     outputs_[i]->set_shape(output_shape);
     outputs_[i]->set_data_type(input->data_type());
-    outputs_[i]->SetFormat(input->GetFormat());
+    outputs_[i]->set_format(input->format());
   }
   return RET_OK;
 }

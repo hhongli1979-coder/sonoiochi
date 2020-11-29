@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "src/runtime/kernel/arm/fp32/roi_pooling_fp32.h"
-#include "nnacl/fp32/roi_pooling.h"
+#include "nnacl/fp32/roi_pooling_fp32.h"
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
@@ -74,6 +74,11 @@ int ROIPoolingCPUKernel::ReSize() {
 }
 
 int ROIPoolingCPUKernel::DoExecute(int task_id) {
+  MS_ASSERT(in_ptr_);
+  MS_ASSERT(out_ptr_);
+  MS_ASSERT(roi_ptr_);
+  MS_ASSERT(max_c_);
+  MS_ASSERT(param_);
   auto ret = ROIPooling(in_ptr_, out_ptr_, roi_ptr_, max_c_, task_id, param_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ROIPooling Execute error task_id[" << task_id << "] error_code[" << ret << "]";

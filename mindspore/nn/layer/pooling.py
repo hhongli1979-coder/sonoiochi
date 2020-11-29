@@ -104,21 +104,14 @@ class MaxPool2d(_PoolNd):
     Outputs:
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> pool = nn.MaxPool2d(kernel_size=3, stride=1)
         >>> x = Tensor(np.random.randint(0, 10, [1, 2, 4, 4]), mindspore.float32)
-        [[[[1. 5. 5. 1.]
-           [0. 3. 4. 8.]
-           [4. 2. 7. 6.]
-           [4. 9. 0. 1.]]
-          [[3. 6. 2. 6.]
-           [4. 4. 7. 8.]
-           [0. 0. 4. 0.]
-           [1. 8. 7. 0.]]]]
         >>> output = pool(x)
-        >>> output.shape
-        (1, 2, 2, 2)
-        >>> output
+        >>> print(output)
         [[[[7. 8.]
            [9. 9.]]
           [[7. 8.]
@@ -181,11 +174,15 @@ class MaxPool1d(_PoolNd):
     Outputs:
         Tensor of shape :math:`(N, C, L_{out}))`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> max_pool = nn.MaxPool1d(kernel_size=3, stride=1)
         >>> x = Tensor(np.random.randint(0, 10, [1, 2, 4]), mindspore.float32)
         >>> output = max_pool(x)
-        >>> output.shape
+        >>> result = output.shape
+        >>> printI(result)
         (1, 2, 2)
     """
 
@@ -266,21 +263,14 @@ class AvgPool2d(_PoolNd):
     Outputs:
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> pool = nn.AvgPool2d(kernel_size=3, stride=1)
         >>> x = Tensor(np.random.randint(0, 10, [1, 2, 4, 4]), mindspore.float32)
-        [[[[5. 5. 9. 9.]
-            [8. 4. 3. 0.]
-            [2. 7. 1. 2.]
-            [1. 8. 3. 3.]]
-           [[6. 8. 2. 4.]
-            [3. 0. 2. 1.]
-            [0. 8. 9. 7.]
-            [2. 1. 4. 9.]]]]
         >>> output = pool(x)
-        >>> output.shape
-        (1, 2, 2, 2)
-        >>> output
+        >>> print(output)
         [[[[4.888889  4.4444447]
            [4.111111  3.4444444]]
           [[4.2222223 4.5555553]
@@ -341,11 +331,15 @@ class AvgPool1d(_PoolNd):
     Outputs:
         Tensor of shape :math:`(N, C_{out}, L_{out})`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> pool = nn.AvgPool1d(kernel_size=6, stride=1)
         >>> x = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
         >>> output = pool(x)
-        >>> output.shape
+        >>> result = output.shape
+        >>> print(result)
         (1, 3, 1)
     """
 
@@ -371,7 +365,7 @@ class AvgPool1d(_PoolNd):
         self.squeeze = P.Squeeze(2)
 
     def construct(self, x):
-        _shape_check(self.shape(x))
+        x = F.depend(x, _shape_check(self.shape(x)))
         batch, channel, width = self.shape(x)
         if width == self.kernel_size[1]:
             x = self.reduce_mean(x, 2)

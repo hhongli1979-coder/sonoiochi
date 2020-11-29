@@ -19,8 +19,7 @@
 #include <memory>
 #include <vector>
 
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
 constexpr int32_t kSingleGroup = 1;
 bool OnnxConvParser::ParseGroupConvolution(const std::unique_ptr<schema::Conv2DT> &attr, schema::CNodeT *op) {
   MS_LOG(DEBUG) << "onnx DepthwiseConvParser";
@@ -68,7 +67,7 @@ STATUS OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
     MS_LOG(ERROR) << "new op failed";
     return RET_NULL_PTR;
   }
-  // set default params
+
   attr->strideH = 1;
   attr->strideW = 1;
   attr->dilateH = 1;
@@ -76,6 +75,7 @@ STATUS OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
   attr->group = 1;
   attr->padMode = schema::PadMode_NOTSET;
   attr->format = schema::Format::Format_NCHW;
+
   // set opdef each attr params
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     if (onnx_node_attr.name() == "group") {
@@ -131,35 +131,37 @@ STATUS OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
 
   const auto &onnx_conv_weight = onnx_node.input(1);
   if (onnx_node.op_type() == "Conv") {
-    auto nodeIter =
+    auto node_iter =
       std::find_if(onnx_graph.initializer().begin(), onnx_graph.initializer().end(),
                    [onnx_conv_weight](const onnx::TensorProto &proto) { return proto.name() == onnx_conv_weight; });
-    if (nodeIter == onnx_graph.initializer().end()) {
-      MS_LOG(ERROR) << "not find node: " << onnx_conv_weight;
-      return RET_ERROR;
+    if (node_iter == onnx_graph.initializer().end()) {
+      MS_LOG(WARNING) << "not find node: " << onnx_conv_weight;
+    } else {
+      std::vector<int> weight_shape;
+      auto size = (*node_iter).dims_size();
+      weight_shape.reserve(size);
+      for (int i = 0; i < size; ++i) {
+        weight_shape.emplace_back((*node_iter).dims(i));
+      }
+      attr->channelOut = weight_shape[0];
+      attr->channelIn = weight_shape[1] * attr->group;
     }
-    std::vector<int> weight_shape;
-    auto size = (*nodeIter).dims_size();
-    for (int i = 0; i < size; ++i) {
-      weight_shape.emplace_back((*nodeIter).dims(i));
-    }
-    attr->channelOut = weight_shape[0];
-    attr->channelIn = weight_shape[1] * attr->group;
   } else {
-    auto nodeIter =
+    auto node_iter =
       std::find_if(onnx_graph.node().begin(), onnx_graph.node().end(),
                    [onnx_conv_weight](const onnx::NodeProto &proto) { return proto.output(0) == onnx_conv_weight; });
-    if (nodeIter == onnx_graph.node().end()) {
+    if (node_iter == onnx_graph.node().end()) {
       MS_LOG(ERROR) << "can not find node: " << onnx_conv_weight;
       return RET_ERROR;
     }
     std::vector<int> dims;
-    auto iter = std::find_if((*nodeIter).attribute().begin(), (*nodeIter).attribute().end(),
+    auto iter = std::find_if((*node_iter).attribute().begin(), (*node_iter).attribute().end(),
                              [](const onnx::AttributeProto &attr) { return attr.name() == "shape"; });
-    if (iter != (*nodeIter).attribute().end()) {
-      MS_ASSERT(iter->ints() != nullptr);
-      MS_ASSERT(iter->ints().begin() != nullptr);
-      MS_ASSERT(iter->ints().end() != nullptr);
+    if (iter != (*node_iter).attribute().end()) {
+      if (iter->ints().begin() == nullptr || iter->ints().end() == nullptr) {
+        MS_LOG(ERROR) << "dims insert failed";
+        return RET_ERROR;
+      }
       dims.insert(dims.begin(), iter->ints().begin(), iter->ints().end());
     }
     attr->channelOut = dims[0];
@@ -172,7 +174,7 @@ STATUS OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
     attr->activationType = schema::ActivationType_NO_ACTIVATION;
   }
 
-  if (attr != nullptr && attr->group > kSingleGroup && attr->group == attr->channelIn) {
+  if (attr->group > kSingleGroup && attr->group == attr->channelIn) {
     if (!ParseGroupConvolution(attr, op)) {
       MS_LOG(ERROR) << "Convert Convolution to Depthwise failed";
       return RET_ERROR;
@@ -188,5 +190,4 @@ OnnxNodeRegistrar g_onnxConvParser("Conv", new OnnxConvParser());
 OnnxNodeRegistrar g_onnxInt8ConvParser("Int8Conv", new OnnxConvParser());
 OnnxNodeRegistrar g_onnxConvReluParser("ConvRelu", new OnnxConvParser());
 OnnxNodeRegistrar g_onnxInt8ConvReluParser("Int8ConvRelu", new OnnxConvParser());
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite

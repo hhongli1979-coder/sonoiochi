@@ -48,7 +48,7 @@ int OneHot::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
     }
     attr->axis = -1;
     if (prim.GetAttr("axis") != nullptr) {
-      attr->axis = GetValue<int>(prim.GetAttr("axis"));
+      attr->axis = CastToInt(prim.GetAttr("axis")).front();
     }
     this->primitive_->value.value = attr;
     if (this->primitive_->value.value == nullptr) {
@@ -82,7 +82,8 @@ Registry OneHotRegistry(schema::PrimitiveType_OneHot, OneHotCreator);
 
 namespace {
 constexpr size_t kOneHotInputNum = 4;
-}
+constexpr size_t kOneHotInputNumOpt = 3;
+}  // namespace
 int OneHot::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
   if (this->primitive_ == nullptr) {
     return RET_NULL_PTR;
@@ -90,8 +91,10 @@ int OneHot::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outpu
 
   int axis = GetAxis();
   // indices, depth, on_value, off_value
-  if (inputs.size() != kOneHotInputNum) {
-    MS_LOG(ERROR) << "OneHot got inputs num " << inputs.size() << ", should be " << kOneHotInputNum;
+  // indices, depth, on_off_value(contain 2 values);
+  if (inputs.size() != kOneHotInputNum && inputs.size() != kOneHotInputNumOpt) {
+    MS_LOG(ERROR) << "OneHot got inputs num " << inputs.size() << ", should be " << kOneHotInputNum << " or "
+                  << kOneHotInputNumOpt;
     return RET_ERROR;
   }
   auto depth_tensor = inputs.at(1);
@@ -112,8 +115,8 @@ int OneHot::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outpu
     return RET_NULL_PTR;
   }
   output->set_data_type(on_value->data_type());
-  output->SetFormat(on_value->GetFormat());
-  if (!GetInferFlag()) {
+  output->set_format(on_value->format());
+  if (!infer_flag()) {
     return RET_OK;
   }
   const auto input_shape = input->shape();

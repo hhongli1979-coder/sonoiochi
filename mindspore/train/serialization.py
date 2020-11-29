@@ -378,7 +378,8 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
         logger.debug("%s", param_name)
 
     logger.info("Load parameter into net finish.")
-    logger.warning("{} parameters in the net are not loaded.".format(len(param_not_load)))
+    if param_not_load:
+        logger.warning("{} parameters in the net are not loaded.".format(len(param_not_load)))
     return param_not_load
 
 
@@ -720,7 +721,7 @@ def _merge_param_with_strategy(sliced_data, parameter_name, strategy, is_even):
 
         if field_size > 0:
             from mindspore.parallel._tensor import _reshape_param_data_with_weight
-            merged_tensor = _reshape_param_data_with_weight(all_gather_tensor, dev_mat, [field_size])
+            merged_tensor = _reshape_param_data_with_weight(all_gather_tensor, dev_mat, field_size)
 
         else:
             from mindspore.parallel._tensor import _reshape_param_data

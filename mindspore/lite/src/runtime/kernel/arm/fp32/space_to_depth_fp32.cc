@@ -18,7 +18,7 @@
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "nnacl/fp32/space_to_depth.h"
+#include "nnacl/fp32/space_to_depth_fp32.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
@@ -45,7 +45,7 @@ int SpaceToDepthCPUKernel::Init() {
 }
 
 int SpaceToDepthCPUKernel::ReSize() {
-  if (in_tensors_[0]->GetFormat() != schema::Format::Format_NHWC) {
+  if (in_tensors_[0]->format() != schema::Format::Format_NHWC) {
     MS_LOG(ERROR) << "space_to_depth only support NHWC now!";
     return RET_FORMAT_ERR;
   }
@@ -65,6 +65,9 @@ int SpaceToDepthCPUKernel::SpaceToDepth(int task_id) {
   auto in_shape = in_tensors_[0]->shape();
   auto out_shape = out_tensors_[0]->shape();
   SpaceToDepthParameter *param = reinterpret_cast<SpaceToDepthParameter *>(op_parameter_);
+  MS_ASSERT(param);
+  MS_ASSERT(input_ptr_);
+  MS_ASSERT(output_ptr_);
   auto ret = SpaceToDepthForNHWC(input_ptr_, output_ptr_, in_shape.data(), out_shape.data(), in_shape.size(),
                                  param->block_size_, thread_offset, thread_offset + num_unit_thread);
   if (ret != RET_OK) {
@@ -87,13 +90,12 @@ int SpaceToDepthRun(void *cdata, int task_id) {
 int SpaceToDepthCPUKernel::Run() {
   input_ptr_ = reinterpret_cast<float *>(in_tensors_[0]->MutableData());
   output_ptr_ = reinterpret_cast<float *>(out_tensors_[0]->MutableData());
-  if (in_tensors_[0]->GetFormat() == schema::Format::Format_NHWC) {
+  if (in_tensors_[0]->format() == schema::Format::Format_NHWC) {
     auto ret = ParallelLaunch(this->context_->thread_pool_, SpaceToDepthRun, this, thread_h_num_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "SpaceToDepth error error_code[" << ret << "]";
       return ret;
     }
-    return RET_OK;
   } else {
     MS_LOG(ERROR) << "Only support NHWC now!";
     return RET_ERROR;
