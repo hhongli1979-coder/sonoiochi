@@ -85,6 +85,7 @@ int SoftmaxCrossEntropy::InferShape(std::vector<Tensor *> inputs, std::vector<Te
   MS_ASSERT(out != nullptr);
 
   std::vector<int> outshape;
+  outshape.push_back(in0->shape()[0]);
   outshape.push_back(1);
   out->set_shape(outshape);
   out->set_data_type(in0->data_type());

@@ -14,7 +14,8 @@ class ConvBNReLU(nn.Cell):
         super(ConvBNReLU, self).__init__()
         conv2d = nn.Conv2d(in_channels=inp, out_channels=oup, kernel_size=3, stride=stride, pad_mode='pad', padding=1, has_bias=False)
         bn =  nn.BatchNorm2d(num_features=oup)
-        act =   nn.LeakyReLU()  
+        act =   nn.LeakyReLU()
+        #act =   nn.ReLU()   
         layers = [conv2d, bn, act]
         self.features = nn.SequentialCell(layers)
 
@@ -28,10 +29,12 @@ class DwBNReLU(nn.Cell):
         super(DwBNReLU, self).__init__()
         conv = nn.Conv2d(in_channels=inp, out_channels=inp, kernel_size=3, stride=stride, pad_mode='pad', padding=1, group=inp, has_bias=False)
         bn =  nn.BatchNorm2d(num_features=inp)
-        act =   nn.LeakyReLU()          
+        act =   nn.LeakyReLU()
+        #act =   nn.ReLU()          
         conv2 = nn.Conv2d(in_channels=inp, out_channels=oup, kernel_size=1, stride=1, pad_mode='pad', padding=0, has_bias=False)
         bn2   =     nn.BatchNorm2d(num_features=oup)
-        act2 =        nn.LeakyReLU()        
+        act2 =        nn.LeakyReLU()
+        #act2 =   nn.ReLU()        
         layers = [conv, bn, act, conv2, bn2, act2]
         self.features = nn.SequentialCell(layers)
 
@@ -99,9 +102,9 @@ M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_gra
 n = MobileNet()
 
 
-# x=M.Tensor(np.random.randn(2,3,224,224), M.float32)
+x=M.Tensor(np.random.randn(2,3,224,224), M.float32)
 # label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
-x=M.Tensor(np.random.normal(0., 1., (2,3,224,224)), M.float32)
+#x=M.Tensor(np.random.normal(0., 1., (2,3,224,224)), M.float32)
 label=M.Tensor(np.random.normal(0., 1., (2, 10)), M.float32)
 
 # get epoch number
@@ -120,7 +123,5 @@ export(net, x, label, file_name="mobilenetv1_train.mindir", file_format='MINDIR'
 
 saveInOut("../train_io/mobilenetv1", x, label, n, net, epoch=epoch_num)
 createCalibOutputFile("../train_io/mobilenetv1", x, n, "411", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
-
-#wo bn 89
-#adam 367
-#sgd 359
+#LEAKY 411
+#relu 357

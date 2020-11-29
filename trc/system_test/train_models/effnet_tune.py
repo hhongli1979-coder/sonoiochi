@@ -61,6 +61,19 @@ class NetWithLossClass(nn.Cell):
         return self.loss(x, label)
 
 
+def TrainWrap(net, loss_fn=None, optimizer=None, weights=None):
+  if loss_fn == None:
+    loss_fn = nn.SoftmaxCrossEntropyWithLogits()
+  loss_net = nn.WithLossCell(net, loss_fn)
+  loss_net.set_train()
+  if weights == None:
+    weights = ParameterTuple(net.trainable_params())
+  if optimizer == None:
+     optimizer = nn.Adam(weights, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False, use_nesterov=False, weight_decay=0.0, loss_scale=1.0)
+  train_net = nn.TrainOneStepCell(loss_net, optimizer)
+
+  return train_net
+
 def effnet_tune(**kwargs):
    
     #step I - Generate effnetB0 and load pre trained weights
@@ -72,7 +85,7 @@ def effnet_tune(**kwargs):
 
     #step III - bind tune parameters
     network = TrainStepWrap(NetWithLossClass(tune_net), tune_net.tune_weights)
-
+   
     return network
 
 
@@ -98,13 +111,13 @@ class NetTuneLayerv2(nn.Cell):
     """
     def __init__(self, num_classes=10):
         super(NetTuneLayerv2, self).__init__()
-        self.classifier = nn.Dense(1000, num_classes)
+        self.classifier_tune = nn.Dense(1000, num_classes)
         self.relu = nn.ReLU()
 
     def construct(self, x):
         # x = P.Reshape()(x,(-1, 1000))
         x = self.relu(x)
-        x = self.classifier(x)
+        x = self.classifier_tune(x)
         return x
 
 
@@ -164,7 +177,11 @@ def effnet_tunev2(**kwargs):
     tune_net = NetTuneLayerv2(**kwargs)
 
     #step III - add grad operations
-    tune_net_with_grad = TrainStepWrapv2(NetWithLossClass(tune_net))
+    optimizer = nn.Adam(tune_net.trainable_params(), learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False, use_nesterov=False, weight_decay=0.0, loss_scale=1.0)
+    loss = nn.SoftmaxCrossEntropyWithLogits()
+
+    tune_net_with_grad = TrainWrap(tune_net, loss, optimizer)
+    #tune_net_with_grad = TrainStepWrapv2(NetWithLossClass(tune_net))
 
     #step IV - concatinate tune to backbone
     network = TuneCombine(backbone_net, tune_net_with_grad)

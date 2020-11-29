@@ -115,11 +115,11 @@ def saveInOut(name, x, l, net, net_train, sparse=False, epoch=1):
   net.set_train(True)
   for i in range(epoch):
     z = net_train(x, l)
-    #print(z)
+    print(z)
 
   #save Y after training
   net.set_train(False)
   y=net(x)
   y_name = name + "_output1.bin"
   saveT(y, y_name)
-  #print(y)
+  print(y)
