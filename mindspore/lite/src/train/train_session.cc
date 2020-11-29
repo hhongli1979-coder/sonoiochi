@@ -199,7 +199,6 @@ void TrainSession::CompileEvalOutputs() {
       for (auto in_kernel : kernel->in_kernels()) {
         // insert if not already in
         if (eval_output_node_map_.find(in_kernel->name()) == eval_output_node_map_.end()) {
-          std::cout << "Eval Out " << in_kernel->name() <<std::endl;
           auto *ms_tensor = in_kernel->out_tensors().at(0);
           if (ms_tensor != nullptr) {
             eval_output_node_map_[in_kernel->name()].emplace_back(ms_tensor);
@@ -225,7 +224,6 @@ void TrainSession::CompileTrainOutputs() {
     if (IsMaskOutput(kernel)) continue;
     // insert if not already in
     if (train_output_node_map_.find(kernel->name()) == train_output_node_map_.end()) {
-      std::cout << "Train Out " << kernel->name() <<std::endl;
       auto *ms_tensor = kernel->out_tensors().at(0);
       if (ms_tensor != nullptr) {
         train_output_node_map_[kernel->name()].emplace_back(ms_tensor);
