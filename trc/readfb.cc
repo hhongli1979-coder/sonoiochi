@@ -153,12 +153,25 @@ int main(int argc, char **argv) {
   char *data = new char[length];
   infile.read(data, length);
   infile.close();
+  flatbuffers::Verifier verifier = flatbuffers::Verifier(reinterpret_cast<const uint8_t *>(data), length);
+  bool res = VerifyMetaGraphBuffer(verifier);
+  if (res != true) {
+    std::cout << "fault file: " << argv[1] << "(" << length << ")\n";
+  } else {
+    std::cout << "verify pass file: " << argv[1] << "(" << length << ")\n";
+  }
   auto metaGraph = GetMetaGraph(data);
+
   std::cout << "network : =========\n ";
   std::cout << "inputs:";
-  for (int i = 0; i < metaGraph->inputIndex()->size(); i++) {
-    std::cout << " " << metaGraph->inputIndex()->Get(i);
-  };
+  if (metaGraph->inputIndex() != nullptr) {
+    std::cout << "#" << metaGraph->inputIndex()->size() << "\n";
+    for (int i = 0; i < metaGraph->inputIndex()->size(); i++) {
+      std::cout << " " << metaGraph->inputIndex()->Get(i);
+    }
+  } else {
+    std::cout << " No inputs\n";
+  }
   std::cout << "\noutputs:";
   if (metaGraph->outputIndex()) {
     for (int i = 0; i < metaGraph->outputIndex()->size(); i++) {
