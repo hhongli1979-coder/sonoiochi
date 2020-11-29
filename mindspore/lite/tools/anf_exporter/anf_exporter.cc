@@ -574,7 +574,6 @@ bool AnfExporter::IsPrimitiveCNode(const AnfNodePtr &node, schema::PrimitiveType
   if (prim == nullptr) {
     return false;
   }
-  std::cout << "Type=" << prim->Type() << std::endl;
   return (schema::PrimitiveType)(prim->Type()) == type;
 }
 

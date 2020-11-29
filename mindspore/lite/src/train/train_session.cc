@@ -71,19 +71,10 @@ void TrainSession::RestoreOps(const std::vector<CreatorOp> &restore) {
 
 void TrainSession::AllocWorkSpace() {
   size_t workspace_size = 0;
-  for (auto ori_kernel : kernels_) {
-    if (ori_kernel->subgraph_type() == kernel::kNotSubGraph) {
-      if (workspace_size < ori_kernel->GetWorkspaceSize()) {
-        workspace_size = ori_kernel->GetWorkspaceSize();
+  for (auto kernel : this->train_kernels_) {
+    if (workspace_size < kernel->GetWorkspaceSize()) {
+        workspace_size = kernel->GetWorkspaceSize();
       }
-    } else {
-      auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(ori_kernel);
-      for (auto kernel : sub_graph->nodes()) {
-        if (workspace_size < kernel->GetWorkspaceSize()) {
-          workspace_size = kernel->GetWorkspaceSize();
-        }
-      }
-    }
   }
   mindspore::kernel::LiteKernel::AllocWorkspace(workspace_size);
 }
@@ -104,12 +95,12 @@ int TrainSession::CompileTrainGraph(mindspore::lite::TrainModel *model) {
 
   for (auto inTensor : inputs_) inTensor->MutableData();
   RestoreOps(restore);
-  AllocWorkSpace();
   CompileTrainKernels();        // Prepare a list of train kernels
   CompileInferenceKernels();    // Prepare a list of eval kernels
   CompileOptimizedKernels();    // Prepare a list of kenels which are optimized (weight update step)
   CompileTrainOutputs();        // prepare outputs in train mode
   CompileEvalOutputs();         // prepare outputs in eval mode
+  AllocWorkSpace();
 
   return RET_OK;
 }
