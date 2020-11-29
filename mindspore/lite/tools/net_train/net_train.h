@@ -128,8 +128,10 @@ class MS_API NetTrain {
     MS_ASSERT(input != nullptr);
     static int i = 0;
     auto inData = reinterpret_cast<T *>(input->MutableData());
+    size_t tensorSize = input->ElementsNum();
+    size_t len = (tensorSize < 20) ? tensorSize : 20;
     std::cout << "InData" << i++ << ": ";
-    for (size_t j = 0; j < 20; j++) {
+    for (size_t j = 0; j < tensorSize; j++) {
       std::cout << inData[j] << " ";
     }
     std::cout << std::endl;
