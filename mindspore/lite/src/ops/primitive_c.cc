@@ -955,17 +955,17 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) MaximumGrad(primitive);
     case schema::PrimitiveType_MinimumGrad:
       return new (std::nothrow) MinimumGrad(primitive);
-#endif 
-      default : MS_LOG(ERROR) << "Unsupported primitive type in Create : "
-                                     << schema::EnumNamePrimitiveType(op_type);
+#endif
+    default:
+      MS_LOG(ERROR) << "Unsupported primitive type in Create : " << schema::EnumNamePrimitiveType(op_type);
       break;
   }
   return nullptr;
 }
 
 #else
-      void PrimitiveC::set_quant_type(schema::QuantType quant_type) { this->quant_type_ = quant_type; }
-      schema::QuantType PrimitiveC::quant_type() const { return quant_type_; }
+void PrimitiveC::set_quant_type(schema::QuantType quant_type) { this->quant_type_ = quant_type; }
+schema::QuantType PrimitiveC::quant_type() const { return quant_type_; }
 #endif
 
 int PrimitiveC::Type() const {
@@ -975,7 +975,7 @@ int PrimitiveC::Type() const {
 #ifdef PRIMITIVE_WRITEABLE
   return this->primitive_->value.type;
 #else
-        return this->primitive_->value_type();
+  return this->primitive_->value_type();
 #endif
 }
 bool PrimitiveC::infer_flag() const { return this->infer_flag_; }

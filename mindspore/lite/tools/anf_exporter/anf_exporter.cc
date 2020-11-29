@@ -80,9 +80,8 @@ void AnfExporter::RemoveIfDepend(const CNodePtr &cnode) {
           if (isSparseSf == false) {
             inputs.emplace_back(dependInputNode);
           }
-          std::size_t found = (utils::cast<CNodePtr>(dependInputNode))
-                                ->fullname_with_scope()
-                                .find("SparseSoftmaxCrossEntropy");
+          std::size_t found =
+            (utils::cast<CNodePtr>(dependInputNode))->fullname_with_scope().find("SparseSoftmaxCrossEntropy");
           if (found != std::string::npos) {
             isSparseSf = true;
           }

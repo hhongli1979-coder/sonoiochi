@@ -43,14 +43,14 @@ int SgdCPUKernel::Execute(int task_id) {
 
   if (stat[0] > 0) {
     stat[0] = 0;
-    memcpy(accumulate, gradient, elem_num*sizeof(float));
+    memcpy(accumulate, gradient, elem_num * sizeof(float));
     if (sgd_param_->use_nesterov_) {
       for (size_t i = 0; i < elem_num; ++i) {
-         weight[i] -= (accumulate[i] * moment + gradient[i]) * learning_rate;
+        weight[i] -= (accumulate[i] * moment + gradient[i]) * learning_rate;
       }
     } else {
       for (size_t i = 0; i < elem_num; ++i) {
-         weight[i] -= accumulate[i] * learning_rate;
+        weight[i] -= accumulate[i] * learning_rate;
       }
     }
   } else {

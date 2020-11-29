@@ -491,7 +491,7 @@ void PopulateTrainParameters() {
   lite::Registry SoftmaxCrossEntropyParameterRegistry(schema::PrimitiveType_SoftmaxCrossEntropy,
                                                       PopulateSoftmaxCrossEntropyParameter);
   lite::Registry SparseSoftmaxCrossEntropyParameterRegistry(schema::PrimitiveType_SparseSoftmaxCrossEntropy,
-                                                      PopulateSparseSoftmaxCrossEntropyParameter);
+                                                            PopulateSparseSoftmaxCrossEntropyParameter);
   lite::Registry ActivationParameterRegistry(schema::PrimitiveType_ActivationGrad, PopulateActivationGradParameter);
   lite::Registry TupleGetItemParameterRegistry(schema::PrimitiveType_TupleGetItem, DefaultPopulateParameter);
   lite::Registry DependParameterRegistry(schema::PrimitiveType_Depend, DefaultPopulateParameter);

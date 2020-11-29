@@ -98,9 +98,9 @@ int ConvolutionTrainCPUKernel::Execute(int task_id) {
         float *im = x_addr + (i * groups) * (in_ch / groups) * in_h * in_w + j * (in_ch / groups);
         RollingIm2ColPackUnitFp32(im, conv_param_, mat_a, real_chunk, ci);
         GemmMatmul(0, 1, real_chunk, n, k, 1, mat_a, k, mat_b, k, 0, mat_c, out_ch, mat_workspace);
+      }
     }
   }
- }
   return RET_OK;
 }
 
