@@ -208,7 +208,7 @@ void GPUKernelRuntime::ReleaseDeviceRes() {
 #ifdef ENABLE_DEBUGGER
   if (debugger_ && debugger_->debugger_enabled()) {
     debugger_->SetTrainingDone(true);
-    debugger_->SendMetadata();
+    debugger_->SendMetadata(false);
   }
 #endif
   if (GpuBufferMgr::GetInstance().IsInit()) {
@@ -379,9 +379,9 @@ bool GPUKernelRuntime::RunOneStep(const session::KernelGraph *graph) {
     // Normally run graph
     return LaunchKernelDynamic(graph);
   }
-  is_first_step_map_[graph_id] = false;
   // Mock run first step
   bool ret = LaunchKernelDynamic(graph, true, false);
+  is_first_step_map_[graph_id] = false;
   if (ret) {
     // Normally run graph
     return LaunchKernelDynamic(graph);

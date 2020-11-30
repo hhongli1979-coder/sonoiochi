@@ -46,6 +46,10 @@ STATUS TFActivationParser::Parse(const tensorflow::NodeDef &tf_op,
     attr->type = schema::ActivationType_RELU;
   } else if (tf_op.op() == "Relu6") {
     attr->type = schema::ActivationType_RELU6;
+  } else if (tf_op.op() == "Sigmoid") {
+    attr->type = schema::ActivationType_SIGMOID;
+  } else if (tf_op.op() == "Tanh") {
+    attr->type = schema::ActivationType_TANH;
   } else {
     MS_LOG(ERROR) << "unsupported activation type:" << tf_op.op();
   }
@@ -64,5 +68,7 @@ STATUS TFActivationParser::Parse(const tensorflow::NodeDef &tf_op,
 }
 TFNodeRegistrar g_tfReluParser("Relu", new TFActivationParser());
 TFNodeRegistrar g_tfRelu6Parser("Relu6", new TFActivationParser());
+TFNodeRegistrar g_tfSigmoidParser("Sigmoid", new TFActivationParser());
+TFNodeRegistrar g_tfTanhParser("Tanh", new TFActivationParser());
 }  // namespace lite
 }  // namespace mindspore

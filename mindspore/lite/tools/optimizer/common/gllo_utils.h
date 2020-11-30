@@ -65,6 +65,8 @@ bool IsPoolingNode(const BaseRef &n);
 
 bool IsQuantNode(const BaseRef &n);
 
+bool IsActivationNode(const BaseRef &n);
+
 bool CheckIsAllInputsParam(const AnfNodePtr &node);
 
 size_t GetOutputTensorNum(const AnfNodePtr &node);
@@ -98,7 +100,8 @@ enum kTransFilterType {
   kKHWC2KCHW,
   kCKHW2KCHW,
   kCHWK2KCHW,
-  kKCHW2CKHW  // 20
+  kKCHW2CKHW,  // 20
+  kHWCK2KHWC
 };
 
 STATUS GetFilterDim(const std::vector<int32_t> &oriDims, kTransFilterType type, int32_t *filterK, int32_t *filterC,

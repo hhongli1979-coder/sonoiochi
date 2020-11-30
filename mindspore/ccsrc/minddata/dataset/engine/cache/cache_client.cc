@@ -217,7 +217,7 @@ Status CacheClient::CreateCache(uint32_t tree_crc, bool generate_id) {
   // That is allowed, however the crc better match!
   if (server_connection_id_) {
     if (cinfo_.crc() != tree_crc) {
-      RETURN_STATUS_UNEXPECTED("Attempt to re-use a cache for a different tree!");
+      RETURN_STATUS_UNEXPECTED("Cannot re-use a cache for a different tree!");
     }
     // Check the state of the server. For non-mappable case where there is a build phase and a fetch phase, we should
     // skip the build phase.
@@ -377,7 +377,7 @@ CacheClient::CacheMissKeys::CacheMissKeys(const std::vector<row_id_type> &v) {
     gap_.insert(*it);
     ++it;
   }
-  MS_LOG(WARNING) << "# of cache miss keys between min(" << min_ << ") and max(" << max_ << ") is " << gap_.size();
+  MS_LOG(INFO) << "# of cache miss keys between min(" << min_ << ") and max(" << max_ << ") is " << gap_.size();
 }
 
 bool CacheClient::CacheMissKeys::KeyIsCacheMiss(row_id_type key) {

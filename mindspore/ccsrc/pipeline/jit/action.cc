@@ -175,7 +175,6 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
     for (auto &fv : fg->used_global_parameters()) {
       TraceManager::DebugTrace(std::make_shared<TraceCombileLikeGraphs>(fv->debug_info()));
       auto param = base_graph->add_parameter();
-      TraceManager::EndTrace();
       auto &node_users = res->manager()->node_users()[fv];
       for (auto &n : node_users) {
         // If the user is not in this graph, no need to change.
