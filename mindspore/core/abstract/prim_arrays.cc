@@ -15,7 +15,9 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
+
 #include "abstract/infer_functions.h"
 #include "abstract/utils.h"
 #include "abstract/param_validator.h"
@@ -771,5 +773,79 @@ AbstractBasePtr InferImplSplit(const AnalysisEnginePtr &, const PrimitivePtr &pr
   }
   return std::make_shared<AbstractTuple>(output_list);
 }
+
+AbstractBasePtr InferImplDynamicRange(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                      const AbstractBasePtrList &args_spec_list) {
+  // This function (and hence this operator) may not work if input values are integers
+  // and cannot be exactly representable by a double (this happens when values exceed
+  // the max/min value of int32).
+
+  const std::string &op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 3);
+  AbstractScalarPtr range_start = CheckArg<AbstractScalar>(op_name, args_spec_list, 0);
+  AbstractScalarPtr range_end = CheckArg<AbstractScalar>(op_name, args_spec_list, 1);
+  AbstractScalarPtr range_delta = CheckArg<AbstractScalar>(op_name, args_spec_list, 2);
+
+  TypePtrList supported_types = {kInt32, kInt64, kFloat32};
+
+  // check that each input is a supported type
+  (void)CheckScalarType(range_start, supported_types, "range_start input of DynamicRange should be one of %s");
+  (void)CheckScalarType(range_end, supported_types, "range_start input of DynamicRange should be one of %s");
+  (void)CheckScalarType(range_delta, supported_types, "range_start input of DynamicRange should be one of %s");
+
+  // check all 3 inputs are same type
+  if (!IsIdentidityOrSubclass(range_start->BuildType(), range_end->BuildType()) ||
+      !IsIdentidityOrSubclass(range_end->BuildType(), range_delta->BuildType())) {
+    MS_LOG(EXCEPTION) << "Invalid input type, all inputs must have same type, got: " << args_spec_list[0]->type_name()
+                      << ", " << args_spec_list[1]->type_name() << ", and " << args_spec_list[2]->type_name();
+  }
+
+  // get input values
+  double range_start_value = 0;
+  double range_end_value = 0;
+  double range_delta_value = 0;
+
+  TypePtr range_start_type = nullptr;
+  range_start_type = range_start->GetTypeTrack();
+  MS_EXCEPTION_IF_NULL(range_start_type);
+
+  TypePtr range_end_type = nullptr;
+  range_end_type = range_end->GetTypeTrack();
+  MS_EXCEPTION_IF_NULL(range_end_type);
+
+  TypePtr range_delta_type = nullptr;
+  range_delta_type = range_delta->GetTypeTrack();
+  MS_EXCEPTION_IF_NULL(range_delta_type);
+
+  // This is horrible for many reasons, but I see no better way to do this other than to list out
+  // every single type explicitly.
+  if (range_start_type->type_id() == TypeId::kNumberTypeFloat32) {
+    range_start_value = static_cast<double>(GetValue<float>(range_start->BuildValue()));
+    range_end_value = static_cast<double>(GetValue<float>(range_end->BuildValue()));
+    range_delta_value = static_cast<double>(GetValue<float>(range_delta->BuildValue()));
+  } else if (range_start_type->type_id() == TypeId::kNumberTypeInt32) {
+    range_start_value = static_cast<double>(GetValue<int32_t>(range_start->BuildValue()));
+    range_end_value = static_cast<double>(GetValue<int32_t>(range_end->BuildValue()));
+    range_delta_value = static_cast<double>(GetValue<int32_t>(range_delta->BuildValue()));
+  } else if (range_start_type->type_id() == TypeId::kNumberTypeInt64) {
+    range_start_value = static_cast<double>(GetValue<int64_t>(range_start->BuildValue()));
+    range_end_value = static_cast<double>(GetValue<int64_t>(range_end->BuildValue()));
+    range_delta_value = static_cast<double>(GetValue<int64_t>(range_delta->BuildValue()));
+  }
+
+  double epsilon = 0.000000001;
+  if (std::abs(range_delta_value) < epsilon) {
+    MS_LOG(EXCEPTION) << "delta cannot be zero";
+  }
+
+  int64_t output_shape = std::ceil((range_end_value - range_start_value) / range_delta_value);
+  if (output_shape <= 0) {
+    MS_LOG(EXCEPTION) << "given values for start, end, and delta result in an invalid range";
+  }
+
+  std::vector<int64_t> output_shape_vector = {output_shape};
+  return std::make_shared<AbstractTensor>(range_start_type, output_shape_vector);
+}
+
 }  // namespace abstract
 }  // namespace mindspore

@@ -4655,3 +4655,46 @@ class Identity(PrimitiveWithInfer):
                'dtype': x['dtype'],
                'value': None}
         return out
+
+
+class DynamicRange(PrimitiveWithCheck):
+    """
+    Creates a sequence of numbers that begins at `start` and extends by increments of
+    `delta` up to but not including `limit`. `start` cannot be the same as `limit`.
+    `delta` cannot be zero. `start`, `limit`, and `delta` must all be of the same type.
+
+    Inputs:
+        - **start** (int, float) - Acts as the first entry in the range.
+        - **limit** (int, float) - Upper limit of the sequence, exclusive.
+        - **delta** (int, float) - Number that increments `start`.
+
+    Outputs:
+       A 1-D Tensor with the same type as `start`, `limit`, and `delta`.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> range = P.DynamicRange()
+        >>> x = range(3, 10, 2)
+        >>> print(x)
+        [3, 5, 7, 9]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("dynamic_shape_depends", [0])
+        self.add_prim_attr("dynamic_shape_depends", [1])
+        self.add_prim_attr("dynamic_shape_depends", [2])
+
+        self.init_prim_io_names(inputs=['start', 'limit', 'delta'], outputs=['output'])
+
+    def check_shape(self, start_shape, limit_shape, delta_shape):
+        validator.check("start_shape", len(start_shape), "", 0, Rel.EQ, self.name)
+        validator.check("limit_shape", len(limit_shape), "", 0, Rel.EQ, self.name)
+        validator.check("delta_shape", len(delta_shape), "", 0, Rel.EQ, self.name)
+
+    def check_dtype(self, start_dtype, limit_dtype, delta_dtype):
+        validator.check_subclass("start_dtype", start_dtype, mstype.number, self.name)
+        validator.check_subclass("limit_dtype", limit_dtype, mstype.number, self.name)
+        validator.check_subclass("delta_dtype", delta_dtype, mstype.number, self.name)
