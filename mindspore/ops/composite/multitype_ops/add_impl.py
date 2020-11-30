@@ -174,4 +174,19 @@ def _add_addn(x, y):
     return F.addn((x, y))
 
 
+@_add_backward.register("UMonad", "UMonad")
+def _add_umonad_umonad(x, y):
+    """
+   Adds two monad.
+
+   Args:
+       x (UMonad): x
+       y (UMonad): y
+
+   Returns:
+       Monad, the dtype is same as x.
+   """
+    return x
+
+
 hyper_add = base.HyperMap(_add_backward)

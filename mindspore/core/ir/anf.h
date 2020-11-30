@@ -29,6 +29,7 @@
 
 #include "base/base.h"
 #include "base/user_data.h"
+#include "base/effect_info.h"
 #include "ir/kernel_info_dev.h"
 #include "ir/scope.h"
 #include "utils/info.h"
@@ -219,7 +220,7 @@ class AnfNode : public Base {
 // stop_gradient_: a flag used to stop gradient.
 // Using stop_gradient() to get this flag, mainly used in ad.
 // Using set_stop_gradient() to set this flag.
-class CNode : public AnfNode {
+class CNode : public AnfNode, public EffectInfoHolder {
  public:
   CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph);
   CNode(const std::vector<AnfNodePtr> &inputs, const VarPtr &func_graph_as_var)
@@ -444,6 +445,9 @@ static S GetValue(const ValuePtr &value) {
 
 std::string GetCNodeFuncName(CNodePtr cnode);
 
+// used to get FuncGraphPtr from a cnode first input
+FuncGraphPtr GetCNodeFuncGraph(const AnfNodePtr &node);
+
 // used to check whether an AnfNode is a cnode with a kind of Primitive as first input
 bool IsPrimitiveCNode(const AnfNodePtr &node, const PrimitivePtr &value = nullptr);
 
@@ -452,6 +456,12 @@ PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node);
 
 // used to check whether an AnfNode is a valuenode having some Primitive value
 bool IsPrimitive(const AnfNodePtr &node, const PrimitivePtr &value);
+
+// Check whether two primitives are same.
+bool IsPrimitiveEquals(const PrimitivePtr &prim1, const PrimitivePtr &prim2);
+
+// Check whether the given node has monad abstract.
+bool HasAbstractMonad(const AnfNodePtr &node);
 
 // used to check whether a ValueNode has some kind of value
 template <typename T>
