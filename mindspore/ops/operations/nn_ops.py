@@ -1738,6 +1738,12 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
         >>> print(output.shape)
         (10, 32, 32, 32)
     """
+    __mindspore_signature__ = (
+        sig.make_sig('out_backprop', dtype=sig.sig_dtype.T),
+        sig.make_sig('filter', dtype=sig.sig_dtype.T1),
+        sig.make_sig('input_sizes', dtype=sig.sig_dtype.T2),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T3),
+    )
 
     @prim_attr_register
     def __init__(self,
@@ -1752,7 +1758,7 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
                  group=1,
                  data_format="NCHW"):
         """Initialize Conv2DBackpropInput"""
-        self.init_prim_io_names(inputs=['out_backprop', 'filter', 'input_sizes'], outputs=['output'])
+        self.init_prim_io_names(inputs=['out_backprop', 'filter', 'input_sizes', 'u'], outputs=['output'])
         self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
         self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
         self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=False)
@@ -1787,7 +1793,7 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
                 validator.check_non_negative_int(x, 'element of pad_list', self.name)
             self.pad_list = pad_list
 
-    def __infer__(self, doutput, w, x_size):
+    def __infer__(self, doutput, w, x_size, u=None):
         x_size_v = x_size['value']
         validator.check_value_type('x_size', x_size_v, [tuple], self.name)
         for i, dim_len in enumerate(x_size_v):
