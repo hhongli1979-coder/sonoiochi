@@ -81,8 +81,10 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   void BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app, const AdjointPtr &node_adjoint);
   AnfNodePtr AttachFvDoutToTape(const AnfNodePtr &grad_fv);
   AnfNodePtr AttachIndirectFvDoutToTape(const AnfNodePtr &grad_fv);
-  // Map Anfnode object from D category to K category.
+  // Map AnfNode object from D category to K category.
   AnfNodePtr MapToK(const AnfNodePtr &primal);
+  // Map CNode object from D category to K category.
+  AnfNodePtr MapToK(const CNodePtr &primal_user, size_t index);
   // Map FuncGraph object from D category to K category.
   AnfNodePtr MapToK(const FuncGraphPtr &primal);
   // MapObject impls.
@@ -129,7 +131,8 @@ class KPrim {
   KPrim() = default;
   ~KPrim() = default;
 
-  FuncGraphPtr KPrimitive(const ValueNodePtr &value_node, const pipeline::ResourceBasePtr &resources);
+  FuncGraphPtr KPrimitive(const CNodePtr &primal_user, const ValueNodePtr &value_node,
+                          const pipeline::ResourceBasePtr &resources);
   MetaFuncGraphPtr KMetaFuncGraph(const PrimitivePtr &prim);
   FuncGraphPtr KUserDefinedCellBprop(FuncGraphPtr bprop);
 
@@ -145,7 +148,7 @@ class KPrim {
   FuncGraphPtr BpropCut(const ValueNodePtr &value_node, const pipeline::ResourceBasePtr &resources);
   // Given a bprop rule, do the K mapping.
   template <typename T>
-  FuncGraphPtr BpropToK(const T &primal, const FuncGraphPtr &bprop_g);
+  FuncGraphPtr BpropToK(const T &primal, const FuncGraphPtr &bprop_g, const CNodePtr &cnode);
   AnfNodePtr BuildOutput(const FuncGraphPtr &bprop_fg);
   void TransformArgs(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bprop_fg, const FuncGraphPtr &outer,
                      std::vector<AnfNodePtr> *const transf_args);
@@ -156,7 +159,7 @@ class KPrim {
 };
 
 template <typename T>
-FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg) {
+FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(primal);
   MS_EXCEPTION_IF_NULL(bprop_fg);
   CheckBprop(bprop_fg, primal->ToString());
@@ -195,7 +198,9 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg) {
   TransformArgs(mng, cloned_bprop_fg, outer, &transf_args);
 
   (void)transf_args.insert(transf_args.begin(), NewValueNode(primal));
+  TraceManager::DebugTrace(std::make_shared<TraceEquiv>(cnode->debug_info()));
   auto out_value = outer->NewCNode(transf_args);
+  TraceManager::EndTrace();
 
   (void)mng->Replace(out_param, out_value);
 
