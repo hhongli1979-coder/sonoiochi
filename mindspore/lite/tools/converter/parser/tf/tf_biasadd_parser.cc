@@ -44,7 +44,7 @@ STATUS TFBiasAddParser::Parse(const tensorflow::NodeDef &tf_op,
 
   attr->axis = {1};
 
-  primitive->value.type = schema::PrimitiveType_Add;
+  primitive->value.type = schema::PrimitiveType_BiasAdd;
   primitive->value.value = attr.release();
   *primitiveC = PrimitiveC::Create(primitive.release());
   if (*primitiveC == nullptr) {
