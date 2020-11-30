@@ -31,13 +31,14 @@ from src.textcnn import TextCNN
 from src.textcnn import SoftmaxCrossEntropyExpand
 from src.dataset import MovieReview
 
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='TextCNN')
-    parser.add_argument('--device_target', type=str, default="Ascend", choices=['Ascend', 'GPU', 'CPU'],
+parser = argparse.ArgumentParser(description='TextCNN')
+parser.add_argument('--device_target', type=str, default="Ascend", choices=['Ascend', 'GPU', 'CPU'],
                         help='device where the code will be implemented (default: Ascend)')
-    parser.add_argument('--device_id', type=int, default=5, help='device id of GPU or Ascend.')
-    args_opt = parser.parse_args()
+parser.add_argument('--device_id', type=int, default=5, help='device id of GPU or Ascend.')
+args_opt = parser.parse_args()
 
+if __name__ == '__main__':
+    rank = 0
     # set context
     context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target)
     context.set_context(device_id=args_opt.device_id)
@@ -69,7 +70,7 @@ if __name__ == '__main__':
     config_ck = CheckpointConfig(save_checkpoint_steps=int(cfg.epoch_size*batch_num/2),
                                  keep_checkpoint_max=cfg.keep_checkpoint_max)
     time_cb = TimeMonitor(data_size=batch_num)
-    ckpt_save_dir = "./ckpt"
+    ckpt_save_dir = "./ckpt_" + str(rank) + "/"
     ckpoint_cb = ModelCheckpoint(prefix="train_textcnn", directory=ckpt_save_dir, config=config_ck)
     loss_cb = LossMonitor()
     model.train(cfg.epoch_size, dataset, callbacks=[time_cb, ckpoint_cb, loss_cb])
