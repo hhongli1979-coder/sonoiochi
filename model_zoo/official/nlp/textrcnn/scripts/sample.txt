@@ -1,0 +1,2 @@
+bash ./scripts/run_train.sh 
+bash ./scripts/run_eval.sh ./ckpt/lstm_1-1_149.ckpt
