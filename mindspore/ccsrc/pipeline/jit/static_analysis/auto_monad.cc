@@ -420,8 +420,14 @@ class SideEffectFinder {
     if (func_graph != nullptr) {
       return TraceTupleEffectInfo(func_graph->output(), index);
     }
-    // Should not reach here.
-    MS_LOG(EXCEPTION) << "Not support: " << cnode->DebugString() << std::endl;
+    if (cnode->size() > 0 && IsPrimitiveCNode(cnode->input(0), prim::kPrimJ)) {
+      // Tuple is returned from J().
+      MS_LOG(DEBUG) << "Tuple from J: " << cnode->DebugString(2) << std::endl;
+    } else {
+      // Rare case.
+      MS_LOG(WARNING) << "Tuple untraceable from: " << cnode->DebugString(2) << std::endl;
+    }
+    return {EffectInfo::kDetected, false, false, false};
   }
 
   // Setup all branches according the effect info.
