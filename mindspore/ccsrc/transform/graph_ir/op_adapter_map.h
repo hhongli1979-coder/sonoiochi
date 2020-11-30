@@ -38,6 +38,7 @@ constexpr const char kNameIsFinite[] = "isFinite";
 constexpr const char kNameReciprocal[] = "Reciprocal";
 constexpr const char kNameRsqrt[] = "Rsqrt";
 constexpr const char kNameSqrt[] = "Sqrt";
+constexpr const char kNameDynamicRange[] = "DynamicRange";
 constexpr const char kNameSquare[] = "Square";
 constexpr const char kNameSquaredDifference[] = "SquaredDifference";
 constexpr const char kNamePow[] = "Pow";
