@@ -26,8 +26,7 @@ The basic network structure design of TextCNN can refer to the paper "Convolutio
 
 # [Dataset](#contents)
 
-Note that you can run the scripts based on the dataset mentioned in original paper or widely used in relevant domain/network architecture. 
-In the following sections, we will introduce how to run the scripts using the related dataset below.
+Note that you can run the scripts based on the dataset mentioned in original paper or widely used in relevant domain/network architecture. In the following sections, we will introduce how to run the scripts using the related dataset below.
 
 Dataset used: [Movie Review Data](<http://www.cs.cornell.edu/people/pabo/movie-review-data/>)
 
