@@ -26,7 +26,7 @@ class textrcnn(nn.Cell):
         self.c1 = Tensor(np.zeros(shape=(self.batch_size, self.num_hiddens)).astype(np.float16))
 
         if cell == "lstm" :
-            self.basic_lstm_cell = P.BasicLSTMCell(keep_prob=1.0, forget_bias=0.0, state_is_tuple=True, activation="tanh")
+            self.lstm = P.DynamicRNN(forget_bias=0.0)
             self.w1_fw = Parameter(
                 np.random.uniform(-k, k, (self.embed_size + self.num_hiddens, 4 * self.num_hiddens)).astype(
                     np.float16), name="w1_fw")
@@ -37,6 +37,8 @@ class textrcnn(nn.Cell):
                     np.float16), name="w1_bw")
             self.b1_bw = Parameter(np.random.uniform(-k, k, (4 * self.num_hiddens)).astype(np.float16),
                                    name="b1_bw")
+            self.h1 = Tensor(np.zeros(shape=(1, self.batch_size, self.num_hiddens)).astype(np.float16))
+            self.c1 = Tensor(np.zeros(shape=(1, self.batch_size, self.num_hiddens)).astype(np.float16))					   
 
         if cell == "vanilla" :
             self.rnnW_fw = nn.Dense(self.num_hiddens, self.num_hiddens)
@@ -71,7 +73,6 @@ class textrcnn(nn.Cell):
         self.tanh = P.Tanh()
         self.sigmoid = P.Sigmoid()
         self.slice = P.Slice()
-        self.print = P.Print()
     # self.lstm = nn.LSTM(input_size=input_size,hidden_size=hidden_size,num_layers=num_layers,has_bias=has_bias, batch_first=batch_first, bidirectional=bidirectional, dropout=0.0)
 
     def construct(self, x):
@@ -154,29 +155,16 @@ class textrcnn(nn.Cell):
             x = self.cast(x, mstype.float16)
             x = self.transpose(x, (1, 0, 2)) # sl, bs, emb_size
             x = self.drop_out(x) # sl,bs, emb_size
-            #self.print(self.w1_fw)
+
             h1_fw_init = self.h1 # bs, num_hidden
             c1_fw_init = self.c1 # bs, num_hidden
-            c1_fw, h1_fw, _, _, _, _, _ = self.basic_lstm_cell(x[0, :, :], 
-                    h1_fw_init, c1_fw_init, self.w1_fw, self.b1_fw)  # bs, num_hidden
-            output_fw = self.expand_dims(h1_fw, 0)  # 1, bs, num_hidden
-            for i in range(1, F.shape(x)[0]):
-                c1_fw, h1_fw, _, _, _, _, _ = self.basic_lstm_cell(x[i, :, :],
-                    h1_fw, c1_fw, self.w1_fw,self.b1_fw)  # bs, hidden
-                h1_after_expand_fw = self.expand_dims(h1_fw, 0) # 1, bs, num_hidden
-                output_fw = self.concat((output_fw, h1_after_expand_fw)) # 2/3/4.., bs, num_hidden
+
+            _, output_fw, _, _, _, _, _, _ = self.lstm(x, self.w1_fw, self.b1_fw, None, h1_fw_init, c1_fw_init)
             output_fw = self.cast(output_fw, mstype.float16)  # sl, bs, num_hidden
 
             h1_bw_init = self.h1 # bs, num_hidden
             c1_bw_init = self.c1 # bs, num_hidden
-            c1_bw, h1_bw, _, _, _, _, _ = self.basic_lstm_cell(x[F.shape(x)[0] - 1, :, :],
-                    h1_bw_init, c1_bw_init, self.w1_bw,self.b1_bw)  # bs, num_hidden
-            output_bw = self.expand_dims(h1_bw, 0)  # 1, bs, num_hidden
-            for i in range(F.shape(x)[0] - 2, -1, -1):
-                c1_bw, h1_bw, _, _, _, _, _ = self.basic_lstm_cell(x[i, :, :],
-                    h1_bw, c1_bw, self.w1_bw,self.b1_bw)  # bs, hidden
-                h1_after_expand_bw = self.expand_dims(h1_bw, 0) # 1, bs, num_hidden
-                output_bw = self.concat((h1_after_expand_bw, output_bw)) # 2/3/4..., bs, num_hidden
+            _, output_bw, _, _, _, _, _, _ = self.lstm(x, self.w1_bw, self.b1_bw, None, h1_bw_init, c1_bw_init)
             output_bw = self.cast(output_bw, mstype.float16)  # sl, bs, hidden
 
         c_left = self.concat0((self.left_pad_tensor, output_fw[:F.shape(x)[0] - 1]))  # sl, bs, num_hidden
