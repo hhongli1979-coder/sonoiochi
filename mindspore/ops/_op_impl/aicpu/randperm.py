@@ -18,16 +18,18 @@ from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataTyp
 
 randperm_op_info = AiCPURegOp("Randperm") \
     .fusion_type("OPAQUE") \
+    .input(0, "n", "required") \
     .output(0, "y", "required") \
-    .attr("n", "int") \
-    .dtype_format(DataType.I8_Default) \
-    .dtype_format(DataType.I16_Default) \
-    .dtype_format(DataType.I32_Default) \
-    .dtype_format(DataType.I64_Default) \
-    .dtype_format(DataType.U8_Default) \
-    .dtype_format(DataType.U16_Default) \
-    .dtype_format(DataType.U32_Default) \
-    .dtype_format(DataType.U64_Default) \
+    .attr("max_length", "int") \
+    .attr("pad", "int") \
+    .dtype_format(DataType.I32_Default, DataType.I8_Default) \
+    .dtype_format(DataType.I32_Default, DataType.I16_Default) \
+    .dtype_format(DataType.I32_Default, DataType.I32_Default) \
+    .dtype_format(DataType.I32_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I32_Default, DataType.U8_Default) \
+    .dtype_format(DataType.I32_Default, DataType.U16_Default) \
+    .dtype_format(DataType.I32_Default, DataType.U32_Default) \
+    .dtype_format(DataType.I32_Default, DataType.U64_Default) \
     .get_op_info()
 
 @op_info_register(randperm_op_info)
