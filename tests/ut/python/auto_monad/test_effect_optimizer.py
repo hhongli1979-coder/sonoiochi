@@ -16,7 +16,6 @@ import numpy as np
 import mindspore.nn as nn
 from mindspore import context, Tensor
 from mindspore.ops import operations as P
-from mindspore.ops import functional as F
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
 
@@ -259,9 +258,9 @@ def test_apply_gradient_descent():
     alpha = Tensor(0.001, mstype.float32)
     delta = Tensor(np.random.rand(3, 3).astype(np.float32))
     new_var = net(alpha, delta)
-    assert (new_var != var).any() , "The results should be different!"
+    assert (new_var != var).any(), "The results should be different!"
 
- 
+
 class ApplyMomentumNet(nn.Cell):
     def __init__(self, var, accum):
         super(ApplyMomentumNet, self).__init__()
@@ -279,9 +278,9 @@ def test_apply_momentum():
     accum = Tensor(np.random.normal(size=(2, 3, 3, 4)).astype(np.float32))
     net = ApplyMomentumNet(var, accum)
 
-    lr = Tensor(np.random.normal(size=(1, )).astype(np.float32))
+    lr = Tensor(np.random.normal(size=(1,)).astype(np.float32))
     grad = Tensor(np.random.normal(size=(2, 3, 3, 4)).astype(np.float32))
-    momentum = Tensor(np.random.normal(size=(1, )).astype(np.float32))
+    momentum = Tensor(np.random.normal(size=(1,)).astype(np.float32))
     new_var, new_accum = net(lr, grad, momentum)
     assert ((new_var != var).any() and (new_accum != accum).any()), \
         "The results should be different!"
@@ -360,7 +359,7 @@ def test_apply_proximal_gradient_descent():
     l2 = Tensor(0.0, mstype.float32)
     delta = Tensor(np.random.rand(3, 3).astype(np.float32))
     new_var = net(alpha, l1, l2, delta)
-    assert (new_var != var).any() , "The results should be different!"
+    assert (new_var != var).any(), "The results should be different!"
 
 
 class ApplyRMSPropNet(nn.Cell):
@@ -381,7 +380,7 @@ def test_apply_rms_prop():
     mean_square = Tensor(2., mstype.float32)
     moment = Tensor(1., mstype.float32)
     learning_rate = Tensor(0.9, mstype.float32)
-    grad = Tensor(2., mstype.float32 )
+    grad = Tensor(2., mstype.float32)
     new_var = net(mean_square, moment, learning_rate, grad)
     assert (new_var != var).any(), "The results should be different!"
 
@@ -524,7 +523,7 @@ def test_sparse_apply_adagrad():
 
     grad = Tensor(np.random.rand(3, 3).astype(np.float32))
     indices = Tensor(np.ones((3,), np.int32))
-    new_var, new_accum = net(grad, indices)
+    new_var, _ = net(grad, indices)
     # new_accum is equal to accum.
     assert (new_var != var).any(), "The results should be different!"
 
@@ -653,4 +652,4 @@ def test_sgd():
     momentum = Tensor(0.1, mstype.float32)
     stat = Tensor(np.array([1.5, -0.3, 0.2, -0.7]), mstype.float32)
     new_var = net(gradient, learning_rate, accum, momentum, stat)
-    assert (new_var != var).any() , "The results should be different!"
+    assert (new_var != var).any(), "The results should be different!"
