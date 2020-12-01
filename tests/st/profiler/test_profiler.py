@@ -126,7 +126,7 @@ def cleanup():
         shutil.rmtree(cache_path)
 
 class TestProfiler:
-    device_id = int(os.getenv('self.device_id')) if os.getenv('self.device_id') else 0
+    device_id = int(os.getenv('DEVICE_ID')) if os.getenv('DEVICE_ID') else 0
     mnist_path = '/home/workspace/mindspore_dataset/mnist'
     profiler_path = os.path.join(os.getcwd(), 'data/profiler/')
     
@@ -160,7 +160,7 @@ class TestProfiler:
 
         self._check_gpu_profiling_file()
 
-    def _check_gpu_profiling_file():
+    def _check_gpu_profiling_file(self):
         op_detail_file = profiler_path + f'gpu_op_detail_info_{self.device_id}.csv'
         op_type_file = profiler_path + f'gpu_op_type_info_{self.device_id}.csv'
         activity_file = profiler_path + f'gpu_activity_data_{self.device_id}.csv'
@@ -175,7 +175,7 @@ class TestProfiler:
         assert os.path.exists(getnext_file)
         assert os.path.exists(pipeline_file)
 
-    def _check_d_profiling_file():
+    def _check_d_profiling_file(self):
         aicore_file = profiler_path + f'aicore_intermediate_{self.device_id}_detail.csv'
         step_trace_file = profiler_path + f'step_trace_raw_{self.device_id}_detail_time.csv'
         timeline_file = profiler_path + f'ascend_timeline_display_{self.device_id}.json'
@@ -189,4 +189,3 @@ class TestProfiler:
         assert os.path.exists(queue_profiling_file)
         assert os.path.exists(minddata_pipeline_file)
         assert os.path.exists(aicpu_file)
-
