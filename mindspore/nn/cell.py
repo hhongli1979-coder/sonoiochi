@@ -31,6 +31,7 @@ from ..ops.operations import HookBackward
 from ..ops.functional import cast
 from ..parallel._tensor import _load_tensor_by_layout
 from ..common.tensor import Tensor, MetaTensor
+from ..common.class_define_register import class_define_registry
 
 
 class Cell(Cell_):
@@ -686,6 +687,7 @@ class Cell(Cell_):
             Dict[Parameter, Parameter], returns a dict of original parameter and replaced parameter.
         """
         replace = dict()
+
         def _updata(param):
             if param in replace:
                 return replace[param]
@@ -700,6 +702,7 @@ class Cell(Cell_):
             new_p = param.init_data(layout, set_sliced=set_sliced)
             replace[param] = new_p
             return new_p
+
         # replace all original usage.
         cells = self.cells_and_names()
         for _, cell in cells:
@@ -1090,3 +1093,6 @@ class GraphKernel(Cell):
 
     def construct(self):
         raise NotImplementedError
+
+
+class_define_registry.register('Cell', Cell)

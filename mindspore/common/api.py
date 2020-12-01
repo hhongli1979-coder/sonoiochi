@@ -27,6 +27,7 @@ from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dat
 from ..parallel._ps_context import _is_role_pserver
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _check_full_batch, _to_full_tensor, \
     _get_parameter_broadcast
+from .class_define_register import class_define_registry
 
 # store ms_function class compiled pipeline cache
 ms_compile_cache = {}
@@ -413,9 +414,7 @@ class _Executor:
             Str, the full phase of the cell.
             Bool, if the graph has been compiled before, return False, else return True.
         """
-        from mindspore import nn
-
-        class InputsToAttrCell(nn.Cell):
+        class InputsToAttrCell(class_define_registry.get("Cell")):
             """The cell that converts non-tensor inputs to attr."""
 
             def __init__(self, net, args_names, non_tensor_inputs):
