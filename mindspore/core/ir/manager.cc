@@ -641,6 +641,19 @@ void FuncGraphManager::CommitChanges(const std::vector<Change> &changes) {
   MaybeDropFuncGraphs(*drop_func_graphs);
 }
 
+void FuncGraphManager::ReplaceIsolateNode(const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
+  MS_EXCEPTION_IF_NULL(old_node);
+  MS_EXCEPTION_IF_NULL(new_node);
+  if (isolate_nodes_.erase(old_node) == 0) {
+    return;
+  }
+  if (!new_node->isa<CNode>()) {
+    MS_LOG(EXCEPTION) << "Replace isolate node: " << old_node->DebugString()
+                      << " with non-cnode: " << new_node->DebugString();
+  }
+  isolate_nodes_.insert(new_node);
+}
+
 void FuncGraphTransaction::SetParameters(FuncGraphPtr fg, const std::vector<AnfNodePtr> &params) {
   changes_.emplace_back(Change::kTxSetParams, ArgsOfSetParams{fg, params});
 }
