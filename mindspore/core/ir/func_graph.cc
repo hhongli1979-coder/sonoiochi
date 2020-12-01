@@ -628,6 +628,27 @@ void FuncGraph::ReplaceInOrder(const AnfNodePtr &old_node, const AnfNodePtr &new
   // Remove old node from order list.
   // Unused children nodes can be cleared by EraseUnusedNodeInOrder().
   order_.erase(iter);
+  // Replace isolate node if it is.
+  ReplaceIsolateNode(old_node, new_node);
+}
+
+void FuncGraph::ReplaceIsolateNode(const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
+  if (isolate_nodes_.erase(old_node) == 0) {
+    // Skip if old node is not an isloate node.
+    return;
+  }
+  if (!new_node->isa<CNode>()) {
+    // Isolate node can not replaced by a non-cnode.
+    LOG(WARNING) << "Try replace isolate node: " << old_node->DebugString() << " with: " << new_node->DebugString();
+    return;
+  }
+  // Replace old node with the new one.
+  isolate_nodes_.insert(new_node);
+  // Replace isloate node in manager.
+  auto graph_manager = manager();
+  if (graph_manager != nullptr) {
+    graph_manager->ReplaceIsolateNode(old_node, new_node);
+  }
 }
 
 static std::vector<AnfNodePtr> MakeInputNodes(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs) {
