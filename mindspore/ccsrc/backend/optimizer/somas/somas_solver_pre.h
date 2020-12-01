@@ -106,7 +106,7 @@ class DyBitSet {
   }
 
  public:
-  DyBitSet(size_t count) {
+  explicit DyBitSet(size_t count) {
     this->bit_size_ = (count + this->bit_width_ - 1) / this->bit_width_;
     reset(0x0);
   }
