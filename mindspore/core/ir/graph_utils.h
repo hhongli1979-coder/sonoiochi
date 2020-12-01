@@ -51,6 +51,8 @@ std::vector<AnfNodePtr> SuccDeeperSimple(const AnfNodePtr &node);
 std::vector<AnfNodePtr> SuccIncoming(const AnfNodePtr &node);
 std::vector<AnfNodePtr> SuccIncludeFV(const FuncGraphPtr &fg, const AnfNodePtr &node);
 
+const std::vector<AnfNodePtr> &GetInputs(const AnfNodePtr &node);
+
 IncludeType AlwaysInclude(const AnfNodePtr &node);
 IncludeType IncludeBelongGraph(const FuncGraphPtr &fg, const AnfNodePtr &node);
 
