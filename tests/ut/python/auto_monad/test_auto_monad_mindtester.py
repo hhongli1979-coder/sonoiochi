@@ -15,12 +15,10 @@
 import numpy as np
 import mindspore as ms
 import mindspore.ops.operations as op
-import mindspore.nn.probability.distribution as msd
 from mindspore.nn import Cell
 from mindspore import context, Tensor
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
-from mindspore import dtype
 from mindspore.train.model import Model
 from mindspore.ops.composite import GradOperation
 from mindspore.common import ParameterTuple
@@ -41,20 +39,16 @@ class _Grad(Cell):
             self.params = ParameterTuple(self.network.trainable_params())
 
     def construct(self, *inputs):
-        if self.wrt_params:
-            if self.real_inputs_count is None or self.sens_param is False:
+        if self.real_inputs_count is None or self.sens_param is False:
+            if self.wrt_params:
                 return self.grad(self.network, self.params)(*inputs)
-            else:
-                real_inputs = inputs[:self.real_inputs_count]
-                sense_param_inputs = inputs[self.real_inputs_count:]
-                return self.grad(self.network, self.params)(*real_inputs, sense_param_inputs)
-        else:
-            if self.real_inputs_count is None or self.sens_param is False:
-                return self.grad(self.network)(*inputs)
-            else:
-                real_inputs = inputs[:self.real_inputs_count]
-                sense_param_inputs = inputs[self.real_inputs_count:]
-                return self.grad(self.network)(*real_inputs, sense_param_inputs)
+            return self.grad(self.network)(*inputs)
+
+        real_inputs = inputs[:self.real_inputs_count]
+        sense_param_inputs = inputs[self.real_inputs_count:]
+        if self.wrt_params:
+            return self.grad(self.network, self.params)(*real_inputs, sense_param_inputs)
+        return self.grad(self.network)(*real_inputs, sense_param_inputs)
 
 
 class GradOfAllInputs(_Grad):
@@ -87,38 +81,35 @@ def allclose_nparray(data_expected, data_me, rtol, atol, equal_nan=True):
 
 
 class ControlGraphSupportNotEqual(Cell):
-    def __init__(self):
-        super().__init__()
-
-    def construct(self, x, y, z, input):
+    def construct(self, x, y, z, input_data):
         if x != y:
-            out = input + input
+            out = input_data + input_data
         else:
-            out = input - input
+            out = input_data - input_data
         if x == z:
-            out2 = input * input
+            out2 = input_data * input_data
         else:
-            out2 = input / input
+            out2 = input_data / input_data
         if x == z:
-            out3_f = (lambda a : a+a)
-            out3 = out3_f(input)
+            out3_f = (lambda a: a+a)
+            out3 = out3_f(input_data)
         else:
-            out3_f = (lambda a : a+a+a)
-            out3 = out3_f(input)
-        return out,out2,out3
+            out3_f = (lambda a: a+a+a)
+            out3 = out3_f(input_data)
+        return out, out2, out3
 
 
 def test_ctrl_if_while_graph_support_not_equal_true():
     x = np.array(0).astype(np.float32)
     y = np.array(3).astype(np.float32)
     input_shape = (512, 512, 7, 7)
-    input = np.random.randn(*input_shape).astype(np.float32)
+    input_data = np.random.randn(*input_shape).astype(np.float32)
     net = ControlGraphSupportNotEqual()
     model = Model(net)
-    out_me = model.predict(Tensor(x), Tensor(y), Tensor(x), Tensor(input))
-    out = input + input
-    out2 = input * input
-    out3 = input + input
+    out_me = model.predict(Tensor(x), Tensor(y), Tensor(x), Tensor(input_data))
+    out = input_data + input_data
+    out2 = input_data * input_data
+    out3 = input_data + input_data
     allclose_nparray(out, out_me[0].asnumpy(), 0.0001, 0.0001)
     allclose_nparray(out2, out_me[1].asnumpy(), 0.0001, 0.0001)
     allclose_nparray(out3, out_me[2].asnumpy(), 0.0001, 0.0001)
@@ -129,56 +120,53 @@ def test_ctrl_if_while_graph_support_not_equal_false():
     y = np.array(0).astype(np.float32)
     z = np.array(3).astype(np.float32)
     input_shape = (512, 512, 7, 7)
-    input = np.random.randn(*input_shape).astype(np.float32)
+    input_data = np.random.randn(*input_shape).astype(np.float32)
     net = ControlGraphSupportNotEqual()
     model = Model(net)
-    out_me = model.predict(Tensor(x), Tensor(y), Tensor(z), Tensor(input))
-    out = input - input
-    out2 = input / input
-    out3 = input + input + input
+    out_me = model.predict(Tensor(x), Tensor(y), Tensor(z), Tensor(input_data))
+    out = input_data - input_data
+    out2 = input_data / input_data
+    out3 = input_data + input_data + input_data
     allclose_nparray(out, out_me[0].asnumpy(), 0.0001, 0.0001)
     allclose_nparray(out2, out_me[1].asnumpy(), 0.0001, 0.0001)
     allclose_nparray(out3, out_me[2].asnumpy(), 0.0001, 0.0001)
 
 
 class ControlBprop(Cell):
-    def __init__(self):
-        super().__init__()
-
-    def construct(self, x, y, z, input):
+    def construct(self, x, y, z, input_data):
         if x != y:
-            out = input + input
+            out = input_data + input_data
         else:
-            out = input - input
+            out = input_data - input_data
         if x == z:
-            out2 = input * input
+            out2 = input_data * input_data
         else:
-            out2 = input / input
+            out2 = input_data / input_data
         if x == z:
-            out3_f = (lambda a : a+a)
-            out3 = out3_f(input)
+            out3_f = (lambda a: a+a)
+            out3 = out3_f(input_data)
         else:
-            out3_f = (lambda a : a+a+a)
-            out3 = out3_f(input)
-        return out,out2,out3
+            out3_f = (lambda a: a+a+a)
+            out3 = out3_f(input_data)
+        return out, out2, out3
 
-    def bprop(self, x, y, z, input, out, dout):
-        return x*2, y*3, z, input*5.1
+    def bprop(self, x, y, z, input_data, out, dout):
+        return x*2, y*3, z, input_data*5.1
 
 
 def test_ctrl_if_while_bprop_true():
     x = np.array(0).astype(np.float32)
     y = np.array(3).astype(np.float32)
     input_shape = (512, 512, 7, 7)
-    input = np.random.randn(*input_shape).astype(np.float32)
+    input_data = np.random.randn(*input_shape).astype(np.float32)
     net = ControlBprop()
     grad_net = GradOfAllInputs(net, sens_param=False)
     grad_net.set_train()
-    grads = grad_net(Tensor(x), Tensor(y), Tensor(x), Tensor(input))
+    grads = grad_net(Tensor(x), Tensor(y), Tensor(x), Tensor(input_data))
     allclose_nparray(x*2, grads[0].asnumpy(), 0.0000, 0.0000)
     allclose_nparray(y*3, grads[1].asnumpy(), 0.0000, 0.0000)
     allclose_nparray(x, grads[2].asnumpy(), 0.0000, 0.0000)
-    allclose_nparray(input*5.1, grads[3].asnumpy(), 0.0000, 0.0000)
+    allclose_nparray(input_data*5.1, grads[3].asnumpy(), 0.0000, 0.0000)
 
 
 class TwoInput(Cell):
@@ -193,11 +181,11 @@ class TwoInput(Cell):
 
 class InlineBpropTwoInput1(Cell):
     def __init__(self):
-       super().__init__()
-       self.f = TwoInput()
-       self.f.set_grad()
-       self.grad = GradOfAllInputs(self.f, sens_param=False)
-       self.print = op.Print()
+        super().__init__()
+        self.f = TwoInput()
+        self.f.set_grad()
+        self.grad = GradOfAllInputs(self.f, sens_param=False)
+        self.print = op.Print()
 
     def construct(self, x, y):
         if x > y:
@@ -232,13 +220,13 @@ class ControlOneIfOneParaOneAddn(Cell):
         self.assign = op.Assign()
         self.inputdata = Parameter(initializer(1, input_shape, ms.float32), name="global_step")
 
-    def construct(self, x, y, input):
+    def construct(self, x, y, input_data):
         if x > y:
             out = self.inputdata
         else:
-            out = self.addn([input, input, input])
+            out = self.addn([input_data, input_data, input_data])
         if x > y:
-            out = self.assign(self.inputdata, input)
+            out = self.assign(self.inputdata, input_data)
         return out
 
 
@@ -246,7 +234,7 @@ def test_ctrl_if_para_addn_true():
     x = Tensor(1, ms.float32)
     y = Tensor(0, ms.float32)
     input_shape = (1024, 512, 7, 7)
-    input = np.random.randn(*input_shape).astype(np.float32)
+    input_data = np.random.randn(*input_shape).astype(np.float32)
     net = ControlOneIfOneParaOneAddn(input_shape)
-    out = net(x, y, Tensor(input))
-    allclose_nparray(input[0], out.asnumpy()[0], 0.0001, 0.0001)
+    out = net(x, y, Tensor(input_data))
+    allclose_nparray(input_data[0], out.asnumpy()[0], 0.0001, 0.0001)

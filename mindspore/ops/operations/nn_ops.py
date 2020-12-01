@@ -4334,11 +4334,13 @@ class FusedSparseProximalAdagrad(PrimitiveWithInfer):
         self.add_prim_attr('side_effect_mem', True)
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
 
-    def infer_shape(self, var_shape, accum_shape, lr_shape, l1_shape, l2_shape, grad_shape, indices_shape, u_shape=None):
+    def infer_shape(self, var_shape, accum_shape, lr_shape, l1_shape, l2_shape,
+                    grad_shape, indices_shape, u_shape=None):
         validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
         return [1], [1]
 
-    def infer_dtype(self, var_dtype, accum_dtype, lr_dtype, l1_dtype, l2_dtype, grad_dtype, indices_dtype, u_dtype=None):
+    def infer_dtype(self, var_dtype, accum_dtype, lr_dtype, l1_dtype, l2_dtype,
+                    grad_dtype, indices_dtype, u_dtype=None):
         args = {'var': var_dtype, 'accum': accum_dtype, 'grad': grad_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, [mstype.float32], self.name)
         validator.check_scalar_or_tensor_types_same({"lr": lr_dtype}, [mstype.float32], self.name)
@@ -5374,10 +5376,12 @@ class SparseApplyProximalAdagrad(PrimitiveWithCheck):
         self.add_prim_attr('side_effect_mem', True)
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
 
-    def check_shape(self, var_shape, accum_shape, lr_shape, l1_shape, l2_shape, grad_shape, indices_shape, u_shape=None):
+    def check_shape(self, var_shape, accum_shape, lr_shape, l1_shape, l2_shape,
+                    grad_shape, indices_shape, u_shape=None):
         validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
 
-    def check_dtype(self, var_dtype, accum_dtype, lr_dtype, l1_dtype, l2_dtype, grad_dtype, indices_dtype, u_dtype=None):
+    def check_dtype(self, var_dtype, accum_dtype, lr_dtype, l1_dtype, l2_dtype,
+                    grad_dtype, indices_dtype, u_dtype=None):
         args = {'var': var_dtype, 'accum': accum_dtype, 'grad': grad_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
         validator.check_scalar_or_tensor_types_same({"lr": lr_dtype}, [mstype.float16, mstype.float32], self.name)
@@ -5474,7 +5478,8 @@ class ApplyAddSign(PrimitiveWithInfer):
         "Initialize ApplyAddSign"
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, var_shape, m_shape, lr_shape, alpha_shape, sign_decay_shape, beta_shape, grad_shape, u_shape=None):
+    def infer_shape(self, var_shape, m_shape, lr_shape, alpha_shape, sign_decay_shape,
+                    beta_shape, grad_shape, u_shape=None):
         validator.check('m_shape', m_shape, 'var_shape', var_shape, Rel.EQ, self.name)
         validator.check('grad_shape', grad_shape, 'var_shape', var_shape, Rel.EQ, self.name)
         lr_shape_len = len(lr_shape)
@@ -5495,7 +5500,8 @@ class ApplyAddSign(PrimitiveWithInfer):
             validator.check_int(beta_shape[0], 1, Rel.EQ, "beta_shape[0]", self.name)
         return var_shape, m_shape
 
-    def infer_dtype(self, var_dtype, m_dtype, lr_dtype, alpha_dtype, sign_decay_dtype, beta_dtype, grad_dtype, u_dtype=None):
+    def infer_dtype(self, var_dtype, m_dtype, lr_dtype, alpha_dtype, sign_decay_dtype,
+                    beta_dtype, grad_dtype, u_dtype=None):
         valid_dtypes = [mstype.float16, mstype.float32]
         args = {'var': var_dtype, 'm': m_dtype, 'grad': grad_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
@@ -5596,7 +5602,8 @@ class ApplyPowerSign(PrimitiveWithInfer):
         "Initialize ApplyPowerSign"
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, var_shape, m_shape, lr_shape, logbase_shape, sign_decay_shape, beta_shape, grad_shape, u_shape=None):
+    def infer_shape(self, var_shape, m_shape, lr_shape, logbase_shape, sign_decay_shape,
+                    beta_shape, grad_shape, u_shape=None):
         validator.check('m_shape', m_shape, 'var_shape', var_shape, Rel.EQ, self.name)
         validator.check('grad_shape', grad_shape, 'var_shape', var_shape, Rel.EQ, self.name)
         lr_shape_len = len(lr_shape)
@@ -5617,7 +5624,8 @@ class ApplyPowerSign(PrimitiveWithInfer):
             validator.check_int(beta_shape[0], 1, Rel.EQ, "beta_shape[0]", self.name)
         return var_shape, m_shape
 
-    def infer_dtype(self, var_dtype, m_dtype, lr_dtype, logbase_dtype, sign_decay_dtype, beta_dtype, grad_dtype, u_dtype=None):
+    def infer_dtype(self, var_dtype, m_dtype, lr_dtype, logbase_dtype, sign_decay_dtype,
+                    beta_dtype, grad_dtype, u_dtype=None):
         valid_dtypes = [mstype.float16, mstype.float32]
         args = {'var': var_dtype, 'm': m_dtype, 'grad': grad_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
@@ -5993,7 +6001,8 @@ class ApplyFtrl(PrimitiveWithInfer):
             return var_shape, var_shape, var_shape
         return var_shape
 
-    def infer_dtype(self, var_type, accum_type, linear_type, grad_type, lr_type, l1_type, l2_type, lr_power_type, u_type=None):
+    def infer_dtype(self, var_type, accum_type, linear_type, grad_type, lr_type, l1_type, l2_type,
+                    lr_power_type, u_type=None):
         valid_dtypes = [mstype.float16, mstype.float32]
         args = {'var': var_type, 'accum': accum_type, 'linear': linear_type, 'grad': grad_type}
         validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
