@@ -113,8 +113,8 @@ struct GpuTensorInfo {
   }
 
   int AlignAxis(int oriAxis) const {
-    if (NDim == 0) {
-      return 0;
+    if (NDim == 0 || NDim == 1) {
+      return 3;
     }
     int no_neg_axis = static_cast<int>((oriAxis + NDim) % NDim);
     if (no_neg_axis == 0) {
@@ -195,7 +195,6 @@ class OpenCLKernel : public LiteKernel {
     return RET_OK;
   }
 
-  int Init() override { return RET_ERROR; }  // !!!To be deleted
   int Prepare() override { return RET_OK; }
   int PreProcess() override { return RET_ERROR; }
   int ReSize() override { return RET_ERROR; }
@@ -222,6 +221,7 @@ class OpenCLKernel : public LiteKernel {
 
   lite::opencl::MemType GetMemType() { return out_mem_type_; }
   void SetMemType(lite::opencl::MemType mem_type) { out_mem_type_ = mem_type; }
+  OpParameter *GetParameter() { return op_parameter_; }
 
   virtual std::vector<BaseTuningParameter> GenerateTuningParam() {
     size_t ndim = global_size_.size();
@@ -231,10 +231,11 @@ class OpenCLKernel : public LiteKernel {
       return tuning_params;
     }
     BaseTuningParameter default_tuning_param = BaseTuningParameter();
+    default_tuning_param.local_size = local_size_;
     tuning_params.push_back(default_tuning_param);
     std::vector<size_t> max_work_items = ocl_runtime_->GetWorkItemSize();
     size_t max_workgroup_size = ocl_runtime_->GetMaxWorkGroupSize(kernel_);
-    size_t MIN_WORKGROUP_SIZE = 8;
+    const size_t MIN_WORKGROUP_SIZE = 8;
     std::set<size_t> candidate_x = GenerateLocalByGlobal(global_size_[0]);
     std::set<size_t> candidate_y = {1};
     std::set<size_t> candidate_z = {1};
@@ -263,7 +264,7 @@ class OpenCLKernel : public LiteKernel {
     return tuning_params;
   }
 
-  virtual int AssignTuningParam(const BaseTuningParameter param) {
+  virtual int AssignTuningParam(const BaseTuningParameter &param) {
     std::vector<size_t> local_size_tmp = param.local_size;
     if (local_size_tmp.size() > global_size_.size()) {
       local_size_tmp = std::vector<size_t>(local_size_tmp.begin(), local_size_tmp.begin() + global_size_.size());

@@ -18,7 +18,7 @@ using namespace google::protobuf;
 #define FLAG_DOT 0x20
 
 enum type { etensor, enode, einput };
-const std::vector<std::string> invalid_ops = {"Depend", "Constant", "tuple_getitem", "make_tuple"};
+const std::vector<std::string> invalid_ops = {"Depend", "tuple_getitem", "make_tuple"};
 
 void printType(onnx::TypeProto const &type) {
   if (type.has_tensor_type()) {
@@ -159,14 +159,8 @@ std::string getNodeName(onnx::NodeProto const &node) {
   return name;
 }
 
-bool is_removed(onnx::NodeProto const &node) {
-  if (std::find(invalid_ops.begin(), invalid_ops.end(), node.op_type()) != invalid_ops.end()) return true;
-  return false;
-}
-
-std::list<std::tuple<int, type>> getParents(const onnx::GraphProto &graph, const onnx::NodeProto &node,
-                                            const std::map<std::string, std::tuple<int, type>> &map) {
-  std::list<std::tuple<int, type>> res;
+bool is_input( const onnx::NodeProto &node, int nid, const std::map<std::string, std::tuple<int, type>> &map)
+{
   for (int i = 0; i < node.input_size(); i++) {
     auto it = map.find(node.input(i));
     if (it != map.end()) {
@@ -174,11 +168,46 @@ std::list<std::tuple<int, type>> getParents(const onnx::GraphProto &graph, const
       type t;
       std::tie(id, t) = it->second;
       if (t == enode) {
-        const onnx::NodeProto &pnode = graph.node(id);
+        if (id == nid) return true;
+  }
+    }
+
+}
+return false;
+}
+
+bool is_removed(onnx::NodeProto const &node) {
+  if (std::find(invalid_ops.begin(), invalid_ops.end(), node.op_type()) != invalid_ops.end()) return true;
+  return false;
+}
+
+std::list<std::tuple<int, type>> getParents(const onnx::GraphProto &graph, int id,
+                                            const std::map<std::string, std::tuple<int, type>> &map) {
+  std::list<std::tuple<int, type>> res;
+  const onnx::NodeProto &node = graph.node(id);
+  for (int i = 0; i < node.input_size(); i++) {
+    auto it = map.find(node.input(i));
+    if (it != map.end()) {
+      int nid;
+      type t;
+      std::tie(nid, t) = it->second;
+      if (t == enode) {
+        const onnx::NodeProto &pnode = graph.node(nid);
         if (!is_removed(pnode)) {
-          res.push_back(it->second);
+          // depend only transfer 1:1 node
+          bool found = false;
+          if (node.op_type() == "Depend") {
+            for (int j = 0; j < graph.node_size(); j++) {
+              const onnx::NodeProto &cnode = graph.node(j);
+              if ((j != id) && is_input(cnode, nid, map)) {
+                found = true;
+                break;
+              }
+          }
+          }
+          if (!found) res.push_back(it->second);
         } else {
-          auto ls = getParents(graph, pnode, map);
+          auto ls = getParents(graph, nid, map);
           if (ls.size() != 0) res.splice(res.end(), ls);
         }
       } else {
@@ -223,7 +252,7 @@ void createDot(onnx::GraphProto const &graph, std::fstream &outs, int flags) {
       if (is_removed(node))
         continue;
       else
-        res = getParents(graph, node, map);
+        res = getParents(graph, i, map);
     } else {
       for (int j = 0; j < node.input_size(); j++) {
         auto it = map.find(node.input(j));
