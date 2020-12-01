@@ -153,8 +153,10 @@ int TransposeFp16CPUKernel::Run() {
     fp16_out_data_ = reinterpret_cast<float16_t *>(out_tensor->MutableData());
   }
 
-  in_shape_ = const_cast<int *>(in_tensor->shape().data());
-  out_shape_ = const_cast<int *>(out_tensor->shape().data());
+  auto in_shape = in_tensor->shape();
+  auto out_shape = out_tensor->shape();
+  in_shape_ = const_cast<int *>(in_shape.data());
+  out_shape_ = const_cast<int *>(out_shape.data());
 
   ret = ParallelLaunch(this->context_->thread_pool_, TransposeFp16Run, this, thread_h_num_);
   if (ret != RET_OK) {
