@@ -354,6 +354,9 @@ class FuncGraphManager : public std::enable_shared_from_this<FuncGraphManager> {
   // Gets isolate nodes that not related to output, e.g. side-effect calls.
   const std::set<AnfNodePtr> &isolate_nodes() const { return isolate_nodes_; }
 
+  // Replace node in isolate node list.
+  void ReplaceIsolateNode(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
+
   // Clear all isolate nodes.
   void ClearIsolateNodes() { isolate_nodes_.clear(); }
 

@@ -366,13 +366,6 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // Add an isolate node.
   void AddIsolateNode(const AnfNodePtr &node) { isolate_nodes_.insert(node); }
 
-  // Replace an isolate node.
-  void ReplaceIsolateNode(const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
-    if (isolate_nodes_.erase(old_node) != 0) {
-      isolate_nodes_.insert(new_node);
-    }
-  }
-
   // Clear isolate nodes.
   void ClearIsolateNodes() { isolate_nodes_.clear(); }
 
@@ -384,6 +377,10 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   bool ContainMultiTarget() const;
   int64_t stage() { return stage_; }
   void set_stage(int64_t stage) { stage_ = stage; }
+
+ protected:
+  // Replace an isolate node.
+  void ReplaceIsolateNode(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
 
  private:
   // graph is manipulated by manager and others
