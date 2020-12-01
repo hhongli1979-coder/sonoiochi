@@ -21,6 +21,7 @@
 #include <vector>
 #include <iostream>
 #include <fstream>
+#include <memory>
 #include "include/errorcode.h"
 #include "src/common/utils.h"
 #include "src/tensor.h"
@@ -88,7 +89,7 @@ int TrainSession::CompileTrainGraph(mindspore::lite::TrainModel *model) {
   auto ret = lite::LiteSession::CompileGraph(model);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "failed to compile train model";
-    return ret;
+    return RET_ERROR;
   }
   orig_output_node_map_ = output_node_map_;
   orig_output_tensor_map_ = output_tensor_map_;
@@ -138,7 +139,7 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
 int TrainSession::SaveToFile(const std::string &filename) const {
   size_t fb_size = 0;
   auto *buf = reinterpret_cast<char *>(ExportToBuf(nullptr, &fb_size));
-  if (buf == NULL) {
+  if (buf == nullptr) {
     MS_LOG(ERROR) << "Could not Export Trained model";
     return lite::RET_NULL_PTR;
   }
@@ -178,7 +179,7 @@ int TrainSession::Eval() {
   // shift kernels to eval mode
   train_mode_ = false;
   for (auto kernel : this->train_kernels_) {
-    MS_ASSERT(nullptr != kernel);
+    MS_ASSERT(kernel != nullptr);
     auto ret = kernel->Eval();
     if (ret != RET_OK) {
       MS_LOG(ERROR) << kernel->name() << " failed to set eval mode";
