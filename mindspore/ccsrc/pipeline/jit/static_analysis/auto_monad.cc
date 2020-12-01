@@ -15,7 +15,9 @@
  */
 
 #include "pipeline/jit/static_analysis/auto_monad.h"
+#include <set>
 #include <map>
+#include <utility>
 #include <unordered_map>
 #include <vector>
 #include <stack>
@@ -195,7 +197,7 @@ class SccFinder {
   explicit SccFinder(FuncGraphPtr root) : root_(root) {}
   ~SccFinder() = default;
   void Run() { (void)Search(root_); }
-  SccMap &scc_map() { return scc_map_; };
+  SccMap &scc_map() { return scc_map_; }
 
  private:
   // Save state of a func graph.
@@ -788,7 +790,6 @@ class SideEffectFinder {
 
   // Single branch (in switch) and its caller cnode.
   std::map<FuncGraphPtr, CNodePtr> branch_caller_map;
-
 };  // class SideEffectFinder
 
 // --------------------------------------------------------------------

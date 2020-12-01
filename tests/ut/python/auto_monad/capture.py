@@ -43,6 +43,6 @@ def capture(cap):
         cap.stop()
 
 def check_output(output, patterns):
-    assert not output, "Capture output failed!"
+    assert output, "Capture output failed!"
     for pattern in patterns:
         assert output.find(pattern) != -1, "Unexpected output:\n" + output + "\n--- pattern ---\n" + pattern
