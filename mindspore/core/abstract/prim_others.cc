@@ -176,7 +176,7 @@ AbstractBasePtr InferImplUpdateState(const AnalysisEnginePtr &, const PrimitiveP
   if (args_spec_list.empty()) {
     MS_LOG(EXCEPTION) << primitive->name() << " input args size should be at lest 1, but got 0";
   }
-  // TODO: check first arg type should be State.
+  // TODO(XXX): check first arg type should be State.
   auto state = args_spec_list[0]->Broaden();
   return state;
 }

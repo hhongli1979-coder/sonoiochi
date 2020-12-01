@@ -16,9 +16,12 @@
 
 #include "backend/session/ascend_auto_monad.h"
 #include <set>
+#include <map>
 #include <stack>
 #include <vector>
+#include <string>
 #include <utility>
+#include <memory>
 #include <algorithm>
 #include "utils/ms_context.h"
 #include "base/core_ops.h"
@@ -42,11 +45,11 @@ bool IsSaveGraph() {
   return context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
 }
 
-void DumpAllGraphs(NotNull<KernelGraphPtr> kg, std::set<KernelGraphPtr> &memo) {
-  if (memo.find(kg) != memo.end()) {
+void DumpAllGraphs(NotNull<KernelGraphPtr> kg, std::set<KernelGraphPtr> *memo) {
+  if (memo->find(kg) != memo->end()) {
     return;
   }
-  memo.insert(kg);
+  memo->insert(kg);
   std::string file_name = "ascend_auto_monad_" + std::to_string(kg->graph_id()) + ".ir";
   DumpIR(file_name, kg.get());
   for (auto &child : kg->child_graph_order()) {
@@ -60,7 +63,7 @@ void DumpAllGraphs(NotNull<KernelGraphPtr> kg, std::set<KernelGraphPtr> &memo) {
 void DumpGraphForDebug(NotNull<KernelGraphPtr> kg) {
   if (IsSaveGraph()) {
     std::set<KernelGraphPtr> memo;
-    DumpAllGraphs(kg, memo);
+    DumpAllGraphs(kg, &memo);
   }
 }
 
@@ -192,8 +195,8 @@ class AscendAutoMonadContext : public BaseContext {
 //
 class AscendAutoMonadConverter {
  public:
-  AscendAutoMonadConverter(AscendAutoMonadContext &context, const KernelGraphPtr &kg)
-      : context_(context), kernel_graph_(kg) {}
+  AscendAutoMonadConverter(AscendAutoMonadContext *context, const KernelGraphPtr &kg)
+      : context_(*context), kernel_graph_(kg) {}
 
   ~AscendAutoMonadConverter() = default;
 
@@ -383,7 +386,7 @@ class AscendAutoMonadConverter {
 
   // Handle sub-graphs recursively.
   void HandleSubGraph(const KernelGraphPtr &graph, const AnfNodePtr &out_para, uint32_t return_label) {
-    AscendAutoMonadConverter converter(context_, graph);
+    AscendAutoMonadConverter converter(&context_, graph);
     converter.output_parameter_ = out_para;
     converter.return_label_ = return_label;
     converter.Run();
@@ -622,9 +625,9 @@ class ExecuteOrderGenerator {
     generator.GenerateExecuteOrder();
   }
 
-  void AppendGraphOrder(std::vector<CNodePtr> &execution_order, const KernelGraphPtr &graph) {
+  void AppendGraphOrder(std::vector<CNodePtr> *execution_order, const KernelGraphPtr &graph) {
     auto &order = graph->execution_order();
-    execution_order.insert(execution_order.end(), order.begin(), order.end());
+    execution_order->insert(execution_order->end(), order.begin(), order.end());
   }
 
   bool HasSubGraphs(const CNodePtr &cnode) { return (cnode && AnfAlgo::HasNodeAttr(kAttrChildGraph, cnode)); }
@@ -650,7 +653,7 @@ class ExecuteOrderGenerator {
     graph_->SetExecOrderByDefault();
 
     std::vector<CNodePtr> execution_order;
-    auto &cnodes = graph_->execution_order();
+    const auto &cnodes = graph_->execution_order();
     for (auto cnode : cnodes) {
       // Push current node to execution order list.
       execution_order.push_back(cnode);
@@ -670,7 +673,7 @@ class ExecuteOrderGenerator {
             continue;
           }
           GenerateGraphOrder(sub_graph);
-          AppendGraphOrder(execution_order, sub_graph);
+          AppendGraphOrder(&execution_order, sub_graph);
         }
         // Clear ChildGraph attribute after execute order generated.
         AnfAlgo::EraseNodeAttr(kAttrChildGraph, cnode);
@@ -778,7 +781,7 @@ class ExecuteOrderGenerator {
 void AscendAutoMonad::Run() {
   MS_LOG(DEBUG) << "Ascend auto-monad start.";
   AscendAutoMonadContext context(kernel_graph_.get());
-  AscendAutoMonadConverter converter(context, kernel_graph_.get());
+  AscendAutoMonadConverter converter(&context, kernel_graph_.get());
   converter.Run();
   kernel_graph_->set_label_num(context.CurrentLabel());
   MS_LOG(DEBUG) << "Ascend auto-monad finish.";
