@@ -115,11 +115,7 @@ void CPUSession::RunGraphImpl(const GraphId &graph_id, const std::vector<tensor:
 #endif
 
   MS_LOG(INFO) << "Run graph start";
-  auto execution_order = kernel_graph->execution_order();
-  Reorder(&execution_order);
-
   bool enable_summary = summary_callback_ != nullptr;
-  kernel_graph->set_execution_order(execution_order);
   NamedSummaryOutputs summary_outputs;
   if (enable_summary) {
     SetSummaryNodes(kernel_graph.get());
