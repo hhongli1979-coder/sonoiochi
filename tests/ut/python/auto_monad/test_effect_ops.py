@@ -18,7 +18,6 @@ import mindspore.ops.operations as P
 from mindspore import context, Tensor
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
-from mindspore import dtype
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
