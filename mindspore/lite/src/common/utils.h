@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_COMMON_UTILS_H_
-#define MINDSPORE_LITE_COMMON_UTILS_H_
+#ifndef MINDSPORE_LITE_SRC_COMMON_UTILS_H_
+#define MINDSPORE_LITE_SRC_COMMON_UTILS_H_
 
-#include <stdint.h>
 #include <ctime>
 #include <cstdint>
 #include <vector>
@@ -107,6 +106,11 @@ inline Option<std::string> ToString(bool value) {
 // get the file name from a given path
 // for example: "/usr/bin", we will get "bin"
 inline std::string GetFileName(const std::string &path) {
+  if (path.empty()) {
+    MS_LOG(ERROR) << "string is empty";
+    return "";
+  }
+
   char delim = '/';
 
   size_t i = path.rfind(delim, path.length());
@@ -151,7 +155,7 @@ std::vector<std::string> Tokenize(const std::string &src, const std::string &del
 enum RemoveSubStrMode { PREFIX, SUFFIX, ANY };
 
 // remove redundant charactor
-std::string RemoveSubStr(const std::string &from, const std::string &subStr, RemoveSubStrMode mode = ANY);
+std::string RemoveSubStr(const std::string &from, const std::string &sub_str, RemoveSubStrMode mode = ANY);
 
 template <typename T>
 inline Option<T> GenericParseValue(const std::string &value) {
@@ -185,4 +189,4 @@ inline Option<bool> GenericParseValue(const std::string &value) {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_COMMON_UTILS_H_
+#endif  // MINDSPORE_LITE_SRC_COMMON_UTILS_H_

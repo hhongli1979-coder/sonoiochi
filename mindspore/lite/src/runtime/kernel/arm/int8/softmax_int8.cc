@@ -74,7 +74,9 @@ int SoftmaxInt8CPUKernel::DoSoftmax(int task_id) {
   MS_ASSERT(out_tensors_.size() == 1);
 
   auto input_ptr = reinterpret_cast<int8_t *>(in_tensors_.at(0)->MutableData());
+  MS_ASSERT(input_ptr);
   auto output_ptr = reinterpret_cast<int8_t *>(out_tensors_.at(0)->MutableData());
+  MS_ASSERT(output_ptr);
 
   int outter_size = 1, inner_size = 1;
   for (int i = 0; i < softmax_param_->axis_; i++) {
@@ -145,9 +147,9 @@ kernel::LiteKernel *CpuSoftmaxInt8KernelCreator(const std::vector<lite::Tensor *
   }
   auto ret = kernel->Init();
   if (ret != RET_OK) {
-    delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    delete kernel;
     return nullptr;
   }
   return kernel;

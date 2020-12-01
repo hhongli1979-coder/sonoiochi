@@ -159,15 +159,33 @@ def check_prob(p):
         raise ValueError('Probabilities should be less than one')
 
 def check_sum_equal_one(probs):
-    prob_sum = np.sum(probs.asnumpy(), axis=-1)
-    comp = np.equal(np.ones(prob_sum.shape), prob_sum)
-    if not comp.all():
+    """
+    Used in categorical distribution. check if probabilities of each category sum to 1.
+    """
+    if probs is None:
+        raise ValueError(f'input value cannot be None in check_sum_equal_one')
+    if isinstance(probs, Parameter):
+        if not isinstance(probs.data, Tensor):
+            return
+        probs = probs.data
+    if isinstance(probs, Tensor):
+        probs = probs.asnumpy()
+    prob_sum = np.sum(probs, axis=-1)
+    # add a small tolerance here to increase numerical stability
+    comp = np.allclose(prob_sum, np.ones(prob_sum.shape), rtol=1e-14, atol=1e-14)
+    if not comp:
         raise ValueError('Probabilities for each category should sum to one for Categorical distribution.')
 
 def check_rank(probs):
     """
     Used in categorical distribution. check Rank >=1.
     """
+    if probs is None:
+        raise ValueError(f'input value cannot be None in check_rank')
+    if isinstance(probs, Parameter):
+        if not isinstance(probs.data, Tensor):
+            return
+        probs = probs.data
     if probs.asnumpy().ndim == 0:
         raise ValueError('probs for Categorical distribution must have rank >= 1.')
 
@@ -270,11 +288,11 @@ class CheckTuple(PrimitiveWithInfer):
         return out
 
     def __call__(self, x, name):
-        if context.get_context("mode") == 0:
-            return x["value"]
-        # Pynative mode
+        # The op is not used in a cell
         if isinstance(x, tuple):
             return x
+        if context.get_context("mode") == 0:
+            return x["value"]
         raise TypeError(f"For {name}, input type should be a tuple.")
 
 

@@ -22,7 +22,6 @@
 #include <algorithm>
 #include <memory>
 #include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
-#include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/group_manager.h"
@@ -33,8 +32,6 @@
 namespace mindspore {
 namespace parallel {
 static std::unordered_map<AnfNodePtr, std::set<int>> parameter_color_map;
-static std::pair<bool, int> IsSharedNode(const AnfNodePtr &node, const AnfNodeIndexSet &node_users);
-static bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name);
 static int send_tag = 0;
 static int recv_tag = 0;
 
@@ -165,6 +162,9 @@ void PipelineTransformer::ParameterColoring() {
         parameter->set_stage(graph->stage());
       }
     }
+    if (*parameter_stage.begin() == stage_ && !virtual_param_) {
+      virtual_param_ = parameter;
+    }
     parameter_color_map[parameter] = parameter_stage;
   }
 }
@@ -231,12 +231,12 @@ void PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const AnfNode
   Attr attr_dtype = std::make_pair("dtype", shape_type_pair.second);
   OperatorAttrs attrs = {attr_tag, attr_rank, attr_shape, attr_dtype};
   auto recv_op = CreatOpInstance(attrs, "Receive", "recv");
-  std::vector<AnfNodePtr> recv_input = {NewValueNode(recv_op)};
+  std::vector<AnfNodePtr> recv_input = {NewValueNode(recv_op), virtual_param_};
   auto recv = graph->NewCNode(recv_input);
   manager_->SetEdge(use_node, index, recv);
 }
 
-static std::pair<bool, int> IsSharedNode(const AnfNodePtr &node, const AnfNodeIndexSet &node_users) {
+std::pair<bool, int> PipelineTransformer::IsSharedNode(const AnfNodePtr &node, const AnfNodeIndexSet &node_users) {
   std::set<int> tag_set;
   auto node_stage = node->stage();
   int min_tag = node_stage;
@@ -289,7 +289,7 @@ void PipelineTransformer::CutBorder(const FuncGraphPtr &graph) {
       }
       if (node_stage == user_node_stage) {
         if (is_shared && (min_tag != node_stage)) {
-          InsertReceive(graph, node, user_node, user_pair.second, min_tag, stage_);
+          InsertReceive(graph, node, user_node, user_pair.second, stage_, min_tag);
         }
         continue;
       }
@@ -368,7 +368,7 @@ void PipelineTransformer::ElimGraphStage() {
   }
 }
 
-static bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name) {
+bool PipelineTransformer::IsSomePrimitive(const CNodePtr &cnode, const std::string &name) {
   ValueNodePtr anf_node = cnode->input(0)->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(anf_node);
   PrimitivePtr prim = anf_node->value()->cast<PrimitivePtr>();
@@ -436,6 +436,8 @@ void PipelineTransformer::ElimParameter() {
       parameter_list.push_back(parameter);
     }
   }
+  auto del_num = parameters.size() - parameter_list.size();
+  root_->set_hyper_param_count(root_->hyper_param_count() - del_num);
   manager_->SetParameters(root_, parameter_list);
 }
 }  // namespace parallel

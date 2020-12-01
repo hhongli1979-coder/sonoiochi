@@ -245,6 +245,9 @@ class DistributedGradReducer(Cell):
     Raises:
         ValueError: If degree is not a int or less than 0.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> # This example should be run with multiple processes. Refer to the run_distribute_train.sh
         >>> import os
@@ -262,7 +265,7 @@ class DistributedGradReducer(Cell):
         >>>
         >>> device_id = int(os.environ["DEVICE_ID"])
         >>> context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True,
-        >>>                     device_id=int(device_id))
+        ...                     device_id=int(device_id))
         >>> init()
         >>> context.reset_auto_parallel_context()
         >>> context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL)

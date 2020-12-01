@@ -60,10 +60,10 @@ int Reshape::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &in
         for (size_t i = 0; i < tuple->size(); ++i) {
           auto elem = tuple->value()[i];
           MS_ASSERT(elem != nullptr);
-          attr->shape.emplace_back(CastToInt(elem, false).front());
+          attr->shape.emplace_back(CastToInt(elem).front());
         }
       } else {
-        int dim = CastToInt(val, false).front();
+        int dim = CastToInt(val).front();
         attr->shape = {dim};
       }
     }
@@ -179,6 +179,13 @@ int Reshape::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> out
   std::vector<int> out_shape;
   if (inputs_.size() == kDoubleNum) {
     auto shape_tensor = inputs_.at(1);
+    if (input->ElementsNum() == 1) {
+      if (shape_tensor->shape().empty()) {
+        MS_LOG(DEBUG) << "reshape to a scalar.";
+        output->set_shape(out_shape);
+        return RET_OK;
+      }
+    }
     if (shape_tensor->data_c() == nullptr) {
       MS_LOG(INFO) << "Do infer shape in runtime.";
       return RET_INFER_INVALID;

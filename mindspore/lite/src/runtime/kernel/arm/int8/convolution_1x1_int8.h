@@ -50,11 +50,9 @@ class Convolution1x1Int8CPUKernel : public ConvolutionBaseCPUKernel {
   int OcOptPre(int task_id);
 
  private:
-  int RunArm32Oc(int task_id);
-  int RunArm64Oc(int task_id);
+  int RunArmOc(int task_id);
   int RunArm64OptOc(int task_id);
-  int RunArm32Hw(int task_id);
-  int RunArm64Hw(int task_id);
+  int RunArmHw(int task_id);
   int RunArm64OptHw(int task_id);
 
  private:
@@ -64,7 +62,7 @@ class Convolution1x1Int8CPUKernel : public ConvolutionBaseCPUKernel {
   int InitWeightBiasArm32();
   void Pre1x1Trans(int8_t *src_input, int8_t *src_output);
   void CheckSupportOptimize();
-  int InitBiasByzp(void *src_weight, int input_channel, int output_channel, int round_oc);
+  int InitBiasByzp(const void *src_weight, int input_channel, int output_channel, int round_oc);
 
  private:
   int32_t *input_sum_ = nullptr;     /* per-oc */

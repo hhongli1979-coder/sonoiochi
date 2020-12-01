@@ -33,11 +33,10 @@ from mindspore.train._utils import check_value_type
 from mindspore.train.summary._summary_adapter import _convert_image_format
 from mindspore.train.summary.summary_record import SummaryRecord
 from mindspore.train.summary_pb2 import Explain
-
 from .benchmark import Localization
-from .benchmark._attribution.metric import AttributionMetric
 from .explanation import RISE
-from .explanation._attribution._attribution import Attribution
+from .benchmark._attribution.metric import AttributionMetric, LabelSensitiveMetric, LabelAgnosticMetric
+from .explanation._attribution.attribution import Attribution
 
 # datafile directory names
 _DATAFILE_DIRNAME_PREFIX = "_explain_"
@@ -160,15 +159,17 @@ class ExplainRunner:
                 label probability distribution :math:`P(y|x)`. Default: Softmax().
 
         Examples:
+            >>> from mindspore.explainer import ExplainRunner
             >>> from mindspore.explainer.explanation import GuidedBackprop, Gradient
             >>> from mindspore.nn import Sigmoid
-            >>> # obtain dataset object
-            >>> dataset = get_dataset()
-            >>> classes = ["cat", "dog", ...]
-            >>> # load checkpoint to a network, e.g. resnet50
+            >>> from mindspore.train.serialization import load_checkpoint, load_param_into_net
+            >>> # Prepare the dataset for explaining and evaluation, e.g., Cifar10
+            >>> dataset = get_dataset('/path/to/Cifar10_dataset')
+            >>> classes = ['airplane', 'automobile', 'bird', 'cat', 'deer', 'dog', 'frog', 'horse', 'ship', 'turck']
+            >>> # load checkpoint to a network, e.g. checkpoint of resnet50 trained on Cifar10
             >>> param_dict = load_checkpoint("checkpoint.ckpt")
             >>> net = resnet50(len(classes))
-            >>> load_parama_into_net(net, param_dict)
+            >>> load_param_into_net(net, param_dict)
             >>> gbp = GuidedBackprop(net)
             >>> gradient = Gradient(net)
             >>> runner = ExplainRunner("./")
@@ -181,6 +182,9 @@ class ExplainRunner:
             raise ValueError("Argument `dataset` should be a tuple with length = 2.")
 
         dataset, classes = dataset
+        if benchmarkers is None:
+            benchmarkers = []
+
         self._verify_data_form(dataset, benchmarkers)
         self._classes = classes
 
@@ -192,7 +196,7 @@ class ExplainRunner:
             if not isinstance(exp, Attribution):
                 raise TypeError("Argument `explainers` should be a list of objects of classes in "
                                 "`mindspore.explainer.explanation`.")
-        if benchmarkers is not None:
+        if benchmarkers:
             check_value_type("benchmarkers", benchmarkers, list)
             for bench in benchmarkers:
                 if not isinstance(bench, AttributionMetric):
@@ -201,7 +205,7 @@ class ExplainRunner:
         check_value_type("activation_fn", activation_fn, Cell)
 
         self._model = ms.nn.SequentialCell([explainers[0].model, activation_fn])
-        next_element = dataset.create_tuple_iterator().get_next()
+        next_element = next(dataset.create_tuple_iterator())
         inputs, _, _ = self._unpack_next_element(next_element)
         prop_test = self._model(inputs)
         check_value_type("output of model im explainer", prop_test, ms.Tensor)
@@ -235,7 +239,7 @@ class ExplainRunner:
             explain.metadata.label.extend(classes)
             exp_names = [exp.__class__.__name__ for exp in explainers]
             explain.metadata.explain_method.extend(exp_names)
-            if benchmarkers is not None:
+            if benchmarkers:
                 bench_names = [bench.__class__.__name__ for bench in benchmarkers]
                 explain.metadata.benchmark_method.extend(bench_names)
 
@@ -250,7 +254,7 @@ class ExplainRunner:
             print(spacer.format("Finish running and writing inference data. "
                                 "Time elapsed: {:.3f} s".format(time() - now)))
 
-            if benchmarkers is None or not benchmarkers:
+            if not benchmarkers:
                 for exp in explainers:
                     start = time()
                     print("Start running and writing explanation data for {}......".format(exp.__class__.__name__))
@@ -260,7 +264,7 @@ class ExplainRunner:
                         now = time()
                         self._run_exp_step(next_element, exp, imageid_labels, summary)
                         print(spacer.format("Finish writing {}-th explanation data for {}. Time elapsed: "
-                                            "{:.3f} s".format(idx, time() - now, exp.__class__.__name__)), end='')
+                                            "{:.3f} s".format(idx, exp.__class__.__name__, time() - now)), end='')
                     print(spacer.format(
                         "Finish running and writing explanation data for {}. Time elapsed: {:.3f} s".format(
                             exp.__class__.__name__, time() - start)))
@@ -293,7 +297,8 @@ class ExplainRunner:
                         benchmark.benchmark_method = bench.__class__.__name__
 
                         benchmark.total_score = bench.performance
-                        benchmark.label_score.extend(bench.class_performances)
+                        if isinstance(bench, LabelSensitiveMetric):
+                            benchmark.label_score.extend(bench.class_performances)
 
                     print(spacer.format("Finish running and writing explanation and benchmark data for {}. "
                                         "Time elapsed: {:.3f} s".format(exp.__class__.__name__, time() - start)))
@@ -310,7 +315,7 @@ class ExplainRunner:
             dataset (`ds`): the user parsed dataset.
             benchmarkers (list[`AttributionMetric`]): the user parsed benchmarkers.
         """
-        next_element = dataset.create_tuple_iterator().get_next()
+        next_element = next(dataset.create_tuple_iterator())
 
         if len(next_element) not in [1, 2, 3]:
             raise ValueError("The dataset should provide [images] or [images, labels], [images, labels, bboxes]"
@@ -322,7 +327,7 @@ class ExplainRunner:
                 raise ValueError("The third element of dataset should be bounding boxes with shape of "
                                  "[batch_size, num_ground_truth, 4].")
         else:
-            if True in [isinstance(bench, Localization) for bench in benchmarkers]:
+            if any(map(lambda benchmarker: isinstance(benchmarker, Localization), benchmarkers)):
                 raise ValueError("The dataset must provide bboxes if Localization is to be computed.")
 
             if len(next_element) == 2:
@@ -603,22 +608,31 @@ class ExplainRunner:
         Args:
             next_element (Tuple): Data of one step
             explainer (`_Attribution`): An Attribution object to generate saliency maps.
-            imageid_labels (dict): A dict that maps the image_id and its union labels.
         """
         inputs, labels, _ = self._unpack_next_element(next_element)
         for idx, inp in enumerate(inputs):
             inp = _EXPAND_DIMS(inp, 0)
-            saliency_dict = saliency_dict_lst[idx]
-            for label, saliency in saliency_dict.items():
-                if isinstance(benchmarker, Localization):
-                    _, _, bboxes = self._unpack_next_element(next_element, True)
-                    if label in labels[idx]:
-                        res = benchmarker.evaluate(explainer, inp, targets=label, mask=bboxes[idx][label],
-                                                   saliency=saliency)
+            if isinstance(benchmarker, LabelAgnosticMetric):
+                res = benchmarker.evaluate(explainer, inp)
+                res[np.isnan(res)] = 0.0
+                benchmarker.aggregate(res)
+            else:
+                saliency_dict = saliency_dict_lst[idx]
+                for label, saliency in saliency_dict.items():
+                    if isinstance(benchmarker, Localization):
+                        _, _, bboxes = self._unpack_next_element(next_element, True)
+                        if label in labels[idx]:
+                            res = benchmarker.evaluate(explainer, inp, targets=label, mask=bboxes[idx][label],
+                                                       saliency=saliency)
+                            res[np.isnan(res)] = 0.0
+                            benchmarker.aggregate(res, label)
+                    elif isinstance(benchmarker, LabelSensitiveMetric):
+                        res = benchmarker.evaluate(explainer, inp, targets=label, saliency=saliency)
+                        res[np.isnan(res)] = 0.0
                         benchmarker.aggregate(res, label)
-                else:
-                    res = benchmarker.evaluate(explainer, inp, targets=label, saliency=saliency)
-                    benchmarker.aggregate(res, label)
+                    else:
+                        raise TypeError('Benchmarker must be one of LabelSensitiveMetric or LabelAgnosticMetric, but'
+                                        'receive {}'.format(type(benchmarker)))
 
     def _save_original_image(self, sample_id: int, image):
         """Save an image to summary directory."""

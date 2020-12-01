@@ -168,7 +168,7 @@ table FlattenGrad {
 }
 table Concat {
     axis: int;
-    n: int;
+    n: int;  // DEPRECATED
 }
 
 table SoftMax {
@@ -188,6 +188,26 @@ table ActivationGrad {
 
 
 table Conv2D {
+    format: Format = 0;
+    group: int;
+    channelIn: int;
+    channelOut: int;
+    kernelW: int;
+    kernelH: int;
+    strideW: int;
+    strideH: int;
+    padMode: PadMode;
+    padUp: int;
+    padDown: int;
+    padLeft: int;
+    padRight: int;
+    dilateW: int;
+    dilateH: int;
+    hasBias: bool = false;
+    activationType: ActivationType = 0;
+}
+
+table Adder {
     format: Format = 0;
     group: int;
     channelIn: int;
@@ -674,7 +694,7 @@ table Range {
     dType: int;
     start: int;
     limit: int;
-    delta: int;
+    delta: int = 1;
 }
 
 table ExpandDims {
@@ -822,7 +842,7 @@ table Gather {
 }
 
 table GatherNd {
-    batchDims: int;
+    batchDims: int;  // DEPRECATED
 }
 
 table Fill {
@@ -1152,6 +1172,8 @@ table Partial {
 }
 
 table TensorListFromTensor {
+   elementDType : int;
+   shapeType : int;
 }
 
 table TensorListStack {
@@ -1164,6 +1186,7 @@ table TensorListGetItem {
 }
 
 table TensorListSetItem {
+    elementDType : int;
 }
 
 table TensorListReserve {

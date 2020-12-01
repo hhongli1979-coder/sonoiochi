@@ -74,6 +74,11 @@ int ROIPoolingCPUKernel::ReSize() {
 }
 
 int ROIPoolingCPUKernel::DoExecute(int task_id) {
+  MS_ASSERT(in_ptr_);
+  MS_ASSERT(out_ptr_);
+  MS_ASSERT(roi_ptr_);
+  MS_ASSERT(max_c_);
+  MS_ASSERT(param_);
   auto ret = ROIPooling(in_ptr_, out_ptr_, roi_ptr_, max_c_, task_id, param_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ROIPooling Execute error task_id[" << task_id << "] error_code[" << ret << "]";
@@ -130,9 +135,9 @@ kernel::LiteKernel *CpuROIPoolingFp32KernelCreator(const std::vector<lite::Tenso
   }
   auto ret = kernel->Init();
   if (ret != RET_OK) {
-    delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    delete kernel;
     return nullptr;
   }
   return kernel;

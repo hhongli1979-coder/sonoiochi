@@ -146,8 +146,7 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   std::vector<KernelGraphPtr> all_graphs;
   auto root_graph = ConstructKernelGraph(func_graph, &all_graphs);
   // Update Graph Dynamic Shape Attr
-  UpdateGraphDynamicShapeAttr(NOT_NULL(root_graph));
-  root_graph->UpdateGraphDynamicAttr();
+  UpdateAllGraphDynamicShapeAttr(all_graphs);
   BackendOptimization(all_graphs);
   // empty graph dont entry to backend
   if (root_graph->execution_order().empty()) {
@@ -282,6 +281,7 @@ void AscendSession::BuildGraphImpl(GraphId graph_id) {
   // Reorder optimizer order
   auto execution_order = graph->execution_order();
   Reorder(&execution_order);
+  graph->set_execution_order(execution_order);
   // Assign streams for control sink and hccl and so on
   AssignStream(NOT_NULL(graph));
 
@@ -333,6 +333,8 @@ void AscendSession::CompileChildGraph(const KernelGraphPtr &child_graph) {
   runtime_instance->AssignStaticMemoryInput(child_graph.get());
   runtime_instance->AssignStaticMemoryValueNode(child_graph.get());
 }
+
+bool AscendSession::IsSupportSummary() { return !device::KernelAdjust::NeedInsertSwitch(); }
 
 void AscendSession::RunGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
                                  VectorRef *const outputs) {
@@ -565,6 +567,13 @@ void AscendSession::BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph
 void AscendSession::BuildDynamicKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   MS_LOG(INFO) << "Start!";
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  const auto &kernels = kernel_graph->execution_order();
+  auto iter = std::find_if(kernels.begin(), kernels.end(), [](const CNodePtr &kernel) {
+    return AnfAlgo::GetKernelType(kernel) == AICPU_KERNEL && AnfAlgo::GetBooleanAttr(kernel, kAttrOutputIsDynamicShape);
+  });
+  if (iter == kernels.end()) {
+    return;
+  }
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
   if (!runtime_instance->GenDynamicKernel(kernel_graph.get())) {
@@ -860,9 +869,6 @@ void AscendSession::CreateMultiBranchOutput(NotNull<KernelGraphPtr> graph, NotNu
         // If graph has no output, the graph is the true graph of while and will call condition graph, no need insert
         // assign from condition to true graph
         if (memo->find(child_graph) != memo->end()) {
-          continue;
-        }
-        if (child_graph->get_output_null()) {
           continue;
         }
         AscendControlParser::InsertMultipleAssignToGraph(NOT_NULL(child_graph), nullptr,

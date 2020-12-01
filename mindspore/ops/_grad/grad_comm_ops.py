@@ -95,10 +95,11 @@ def get_bprop_receive(self):
     """Generate bprop for Receive."""
     receive_grad = Send(self.tag, self.rank, self.group)
     depend = P.Depend()
+    cast = P.Cast()
 
-    def bprop(out, dout):
+    def bprop(x, out, dout):
         send_out = receive_grad(dout)
-        dx = depend(dout, send_out)
+        dx = depend(cast(zeros_like(x), F.dtype(x)), send_out)
         return (dx,)
     return bprop
 

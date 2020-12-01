@@ -19,7 +19,7 @@
 #include "include/errorcode.h"
 
 namespace mindspore::lite {
-int Executor::CheckInputs(std::vector<Tensor *> &in_tensors) {
+int Executor::CheckInputs(const std::vector<Tensor *> &in_tensors) {
   for (auto &inTensor : in_tensors) {
     if (inTensor == nullptr) {
       MS_LOG(ERROR) << "Graph input tensor is nullptr";
@@ -30,9 +30,9 @@ int Executor::CheckInputs(std::vector<Tensor *> &in_tensors) {
       return RET_ERROR;
     }
     auto shape = inTensor->shape();
-    bool valid = all_of(shape.begin(), shape.end(), [](int i) { return i > 0; });
+    bool valid = all_of(shape.begin(), shape.end(), [](int i) { return i >= 0; });
     if (!valid) {
-      MS_LOG(ERROR) << "The shape of input tensor contains zero or negative dimension,"
+      MS_LOG(ERROR) << "The shape of input tensor contains negative dimension,"
                     << "check the model and assign the input shape with method Resize().";
       return RET_ERROR;
     }

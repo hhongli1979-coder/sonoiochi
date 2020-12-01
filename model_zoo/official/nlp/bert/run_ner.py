@@ -152,6 +152,7 @@ def parse_args():
     parser.add_argument("--use_crf", type=str, default="false", choices=["true", "false"],
                         help="Use crf, default is false")
     parser.add_argument("--device_id", type=int, default=0, help="Device id, default is 0.")
+<<<<<<< delete_squad
     parser.add_argument("--epoch_num", type=int, default=5, help="Epoch number, default is 5.")
     parser.add_argument("--num_class", type=int, default=41, help="The number of class, default is 41.")
     parser.add_argument("--train_data_shuffle", type=str, default="true", choices=["true", "false"],

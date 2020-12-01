@@ -51,6 +51,36 @@ def get_bprop_fill(self):
     return bprop
 
 
+@bprop_getters.register(P.Ones)
+def get_bprop_ones(self):
+    """Generate bprop for Ones"""
+
+    def bprop(dims, dtype, out, dout):
+        return zeros_like(dims)
+
+    return bprop
+
+
+@bprop_getters.register(P.Zeros)
+def get_bprop_zeros(self):
+    """Generate bprop for Zeros"""
+
+    def bprop(dims, dtype, out, dout):
+        return zeros_like(dims)
+
+    return bprop
+
+
+@bprop_getters.register(P.SequenceMask)
+def get_bprop_sequence_mask(self):
+    """Generate bprop for SequenceMask"""
+
+    def bprop(lengths, dtype, max_length, out, dout):
+        return zeros_like(dims), zeros_like(max_length)
+
+    return bprop
+
+
 @bprop_getters.register(P.DType)
 def get_bprop_dtype(self):
     """Generate bprop for DType"""
@@ -396,16 +426,11 @@ def get_bprop_gather_v2(self):
 @bprop_getters.register(P.GatherD)
 def get_bprop_gather_d(self):
     """Generate bprop for GatherD"""
-    gather_d = P.GatherD()
 
     def bprop(x, dim, index, out, dout):
-        return P.GatherDGrad(dim)(index, dout)
-
-    def bprop_ascend(x, dim, index, out, dout):
-        return (gather_d(dout, dim, index), zeros_like(dim), zeros_like(index))
-
-    if context.get_context('device_target') == 'Ascend':
-        return bprop_ascend
+        x_shp = shape_op(x)
+        dx = G.GatherDGrad(dim, x_shp)(index, dout)
+        return dx, zeros_like(dim), zeros_like(index)
 
     return bprop
 
@@ -895,15 +920,5 @@ def get_bprop_unique(self):
     op = G.UniqueGrad()
     def bprop(x, out, dout):
         dx = op(dout, out)
-        return (dx,)
-    return bprop
-
-
-@bprop_getters.register(P.RepeatElements)
-def get_bprop_repeat_elements(self):
-    """Generate bprop for RepeatElements"""
-    op = G.RepeatElementsGrad(self.rep, self.axis)
-    def bprop(x, y, dy):
-        dx = op(dy)
         return (dx,)
     return bprop

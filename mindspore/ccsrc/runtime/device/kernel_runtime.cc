@@ -751,6 +751,18 @@ void KernelRuntime::GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod
     return GenAddrCleanLaunchArgs(cnode, kernel_inputs);
   }
   for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel); ++i) {
+    auto op_name = AnfAlgo::GetCNodeName(cnode);
+    constexpr auto none_placeholder_index = 3;
+    if (op_name == kDynamicRNNOpName && i == none_placeholder_index) {
+      continue;
+    }
+    if (op_name == kDynamicGRUV2OpName) {
+      auto none_index = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, "placeholder_index");
+      auto item = std::find(none_index.begin(), none_index.end(), i);
+      if (item != none_index.end()) {
+        continue;
+      }
+    }
     auto real_input = AnfAlgo::GetRealInputIndex(kernel, i);
     auto device_address = AnfAlgo::GetPrevNodeOutputAddr(kernel, real_input);
     MS_EXCEPTION_IF_NULL(device_address);
@@ -830,8 +842,9 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
                       << " should be equal to the size of kernels " << kernels.size();
   }
   for (size_t i = 0; i < kernels.size(); ++i) {
+    auto &kernel = kernels[i];
     if (!dynamic_kernel_list.empty() && dynamic_kernel_list[i] != nullptr &&
-        dynamic_kernel_list[i]->is_dynamic_shape()) {
+        dynamic_kernel_list[i]->is_dynamic_shape() && AnfAlgo::GetKernelType(kernel) == AICPU_KERNEL) {
       dynamic_kernel_list[i]->InferShape();
       dynamic_kernel_list[i]->UpdateArgs();
       dynamic_kernel_list[i]->Execute();
@@ -841,17 +854,18 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
       }
       dynamic_kernel_list[i]->PostExecute();
     } else {
-      auto kernel_mod = AnfAlgo::GetKernelMod(kernels[i]);
+      auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
       MS_EXCEPTION_IF_NULL(kernel_mod);
       AddressPtrList kernel_inputs;
       AddressPtrList kernel_workspaces;
       AddressPtrList kernel_outputs;
-      GenLaunchArgs(*kernel_mod, kernels[i], &kernel_inputs, &kernel_workspaces, &kernel_outputs);
+      GenLaunchArgs(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
       auto ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
       if (!ret) {
         MS_LOG(ERROR) << "Launch kernel failed.";
         return false;
       }
+      KernelLaunchProfiling(kernels[i]->fullname_with_scope());
     }
   }
   return true;

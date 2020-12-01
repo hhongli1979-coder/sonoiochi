@@ -496,7 +496,7 @@ class DropoutGrad(PrimitiveWithInfer):
         Tensor, the value of generated mask for input shape.
 
     Examples:
-        >>> dropout_grad = P.DropoutGrad(keep_prob=0.5)
+        >>> dropout_grad = ops.DropoutGrad(keep_prob=0.5)
         >>> in = Tensor((20, 16, 50, 50))
         >>> out = dropout_grad(in)
     """
@@ -634,6 +634,24 @@ class GeluGrad(PrimitiveWithInfer):
                           valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
                   ("y_backprop", "x", "y"),
                   (y_backprop_dtype, x_dtype, y_dtype)))
+        return x_dtype
+
+
+class FastGeluGrad(PrimitiveWithInfer):
+    """Gradients of FastGelu operation."""
+
+    @prim_attr_register
+    def __init__(self):
+        """init FastGeluGrad"""
+
+    def infer_shape(self, y_backprop_shape, x_shape):
+        return x_shape
+
+    def infer_dtype(self, y_backprop_dtype, x_dtype):
+        tuple(map(partial(validator.check_tensor_dtype_valid,
+                          valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
+                  ("y_backprop", "x"),
+                  (y_backprop_dtype, x_dtype)))
         return x_dtype
 
 
@@ -1385,14 +1403,15 @@ class GatherDGrad(PrimitiveWithInfer):
     """Performs grad of GatherD operation."""
 
     @prim_attr_register
-    def __init__(self, dim=0):
+    def __init__(self, dim=0, shape=None):
         """Initialize GatherDGrad"""
         validator.check_is_int(dim, int)
         self.add_prim_attr("dim", dim)
+        self.out_shape = shape
         self.init_prim_io_names(inputs=['index', 'grad'], outputs=['output'])
 
     def infer_shape(self, index_shape, grad_shape):
-        return grad_shape
+        return self.out_shape
 
     def infer_dtype(self, index_dtype, grad_dtype):
         return grad_dtype
@@ -1912,24 +1931,3 @@ class LRNGrad(PrimitiveWithInfer):
 
     def infer_shape(self, grads, x, y):
         return x
-
-
-class RepeatElementsGrad(PrimitiveWithInfer):
-    """Gradients of RepeatElements operation."""
-
-    @prim_attr_register
-    def __init__(self, rep, axis=0):
-        self.init_prim_io_names(inputs=['dy'], outputs=['dx'])
-        validator.check_value_type("rep", rep, [int], self.name)
-        validator.check_value_type("axis", axis, [int], self.name)
-        self.rep = rep
-        self.axis = axis
-
-    def infer_dtype(self, dy_type):
-        validator.check_type_name("dy_type", dy_type, [mstype.float16, mstype.float32, mstype.int32], self.name)
-        return dy_type
-
-    def infer_shape(self, dy_shape):
-        dx_shape = dy_shape
-        dx_shape[self.axis] = dy_shape[self.axis] // self.rep
-        return dx_shape

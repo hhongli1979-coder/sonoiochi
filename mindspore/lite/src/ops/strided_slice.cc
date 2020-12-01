@@ -15,6 +15,7 @@
  */
 
 #include "src/ops/strided_slice.h"
+#include "src/ops/populate/strided_slice_populate.h"
 #include <algorithm>
 
 #ifndef PRIMITIVE_WRITEABLE
@@ -73,11 +74,11 @@ int StridedSlice::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr
       MS_LOG(ERROR) << "new StridedSlice failed";
       return RET_ERROR;
     }
-    attr->beginMask = CastToInt(prim.GetAttr("begin_mask"), false).front();
-    attr->endMask = CastToInt(prim.GetAttr("end_mask"), false).front();
-    attr->ellipsisMask = CastToInt(prim.GetAttr("ellipsis_mask"), false).front();
-    attr->newAxisMask = CastToInt(prim.GetAttr("new_axis_mask"), false).front();
-    attr->shrinkAxisMask = CastToInt(prim.GetAttr("shrink_axis_mask"), false).front();
+    attr->beginMask = CastToInt(prim.GetAttr("begin_mask")).front();
+    attr->endMask = CastToInt(prim.GetAttr("end_mask")).front();
+    attr->ellipsisMask = CastToInt(prim.GetAttr("ellipsis_mask")).front();
+    attr->newAxisMask = CastToInt(prim.GetAttr("new_axis_mask")).front();
+    attr->shrinkAxisMask = CastToInt(prim.GetAttr("shrink_axis_mask")).front();
     auto inputNodeFirst = inputs[kAnfPopulaterInputNumOne];
     std::vector<int> beginVec;
     GetAttrDataFromInput(inputNodeFirst, &beginVec);
@@ -176,6 +177,15 @@ constexpr size_t kStridedSliceInputNum = 1;
 constexpr size_t kStridedSliceMultiInputNumMin = 3;
 constexpr size_t kStridedSliceMultiInputNumMax = 5;
 }  // namespace
+bool StridedSlice::CheckInputs(std::vector<lite::Tensor *> inputs_) {
+  for (size_t i = 1; i < inputs_.size(); ++i) {
+    if (inputs_[i]->data_c() == nullptr) {
+      MS_LOG(DEBUG) << "strided_slice has input from other node, which only can be obtained when running.";
+      return false;
+    }
+  }
+  return true;
+}
 
 void StridedSlice::ApplyNewAxisMask() {
   for (size_t i = 0; i < new_axis_mask_.size(); i++) {
@@ -363,6 +373,10 @@ int StridedSlice::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lit
       ends_.emplace_back((GetEnd())[i]);
       strides_.emplace_back((GetStride())[i]);
     }
+  }
+  if (!CheckInputs(inputs)) {
+    MS_LOG(DEBUG) << "Do infer shape in runtime.";
+    return RET_INFER_INVALID;
   }
   if (inputs.size() == 4) {
     // input order: input, begins, ends, strides.

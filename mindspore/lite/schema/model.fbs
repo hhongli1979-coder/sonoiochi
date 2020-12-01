@@ -54,6 +54,7 @@ table Tensor {
     data: [ubyte];
     quantParams: [QuantParam];
     quantClusters: [float];
+    name: string;
 }
 
 union PrimitiveType {
@@ -251,6 +252,7 @@ union PrimitiveType {
     TensorListReserve,
     All,
     Assert,
+    Adder,
 }
 
 enum QuantType: int {

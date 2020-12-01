@@ -138,8 +138,11 @@ int MulInt8CPUKernel::ReSize() {
 
 int MulInt8CPUKernel::Run() {
   input0_data_ = static_cast<int8_t *>(in_tensors_.at(0)->MutableData());
+  MS_ASSERT(input0_data_);
   input1_data_ = static_cast<int8_t *>(in_tensors_.at(1)->MutableData());
+  MS_ASSERT(input1_data_);
   output_data_ = static_cast<int8_t *>(out_tensors_.at(0)->MutableData());
+  MS_ASSERT(output_data_);
 
   CheckIfFastImpl();
   // can implement fast broadcast mul
@@ -233,9 +236,9 @@ kernel::LiteKernel *CpuMulInt8KernelCreator(const std::vector<lite::Tensor *> &i
   }
   auto ret = kernel->Init();
   if (ret != RET_OK) {
-    delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    delete kernel;
     return nullptr;
   }
   return kernel;

@@ -52,20 +52,24 @@ uint64_t GetTimeUs() {
   return ret_val;
 }
 
-std::string RemoveSubStr(const std::string &from, const std::string &subStr, RemoveSubStrMode mode) {
+std::string RemoveSubStr(const std::string &from, const std::string &sub_str, RemoveSubStrMode mode) {
   std::string result = from;
+  if (from.empty()) {
+    MS_LOG(ERROR) << "string is empty";
+    return "";
+  }
   if (mode == PREFIX) {
-    if (from.substr(0, subStr.length()) == subStr) {
-      result = from.substr(subStr.size());
+    if (from.substr(0, sub_str.length()) == sub_str) {
+      result = from.substr(sub_str.size());
     }
   } else if (mode == SUFFIX) {
-    if (from.rfind(subStr) == from.size() - subStr.size()) {
-      result = from.substr(0, from.size() - subStr.size());
+    if (from.rfind(sub_str) == from.size() - sub_str.size()) {
+      result = from.substr(0, from.size() - sub_str.size());
     }
   } else {
     size_t index;
-    while ((index = result.find(subStr)) != std::string::npos) {
-      result = result.erase(index, subStr.size());
+    while ((index = result.find(sub_str)) != std::string::npos) {
+      result = result.erase(index, sub_str.size());
     }
   }
 
@@ -73,6 +77,10 @@ std::string RemoveSubStr(const std::string &from, const std::string &subStr, Rem
 }
 
 std::vector<std::string> StrSplit(const std::string &str, const std::string &pattern) {
+  if (str.empty()) {
+    MS_LOG(ERROR) << "string is empty";
+    return {};
+  }
   std::string::size_type pos;
   std::vector<std::string> result;
   std::string tmpStr(str + pattern);
@@ -92,6 +100,11 @@ std::vector<std::string> StrSplit(const std::string &str, const std::string &pat
 std::vector<std::string> Tokenize(const std::string &src, const std::string &delimiters,
                                   const Option<size_t> &max_token_num) {
   if (max_token_num.IsSome() && max_token_num.Get() == 0) {
+    return {};
+  }
+
+  if (src.empty()) {
+    MS_LOG(ERROR) << "string is empty";
     return {};
   }
 

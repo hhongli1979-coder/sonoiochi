@@ -90,12 +90,27 @@ class VirtualDatasetEliminater : public AnfVisitor {
 
     std::vector<AnfNodePtr> args;
     (void)std::copy(inputs.begin() + 1, inputs.end(), std::back_inserter(args));
-    if (args.size() == 1) {
-      return args.front();
-    }
-
     (void)args.insert(args.begin(), NewValueNode(prim::kPrimMakeTuple));
 
+    return node->func_graph()->NewCNode(args);
+  }
+
+  void Visit(const AnfNodePtr &) override {}
+};
+
+// {prim::kPrimReceive, X} -> prim::kPrimReceive
+class ReceiveEliminater : public AnfVisitor {
+ public:
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    if (!IsPrimitiveCNode(node, prim::kPrimReceive) || node->func_graph() == nullptr) {
+      return nullptr;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (cnode->inputs().size() == 1) {
+      return nullptr;
+    }
+    std::vector<AnfNodePtr> args = {cnode->input(0)};
     return node->func_graph()->NewCNode(args);
   }
 
