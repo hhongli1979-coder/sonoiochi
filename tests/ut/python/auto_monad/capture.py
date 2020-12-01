@@ -12,10 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-import os, sys, tempfile
+import os
+import sys
+import tempfile
 from contextlib import contextmanager
 
-class Capture(object):
+class Capture():
     def start(self):
         self._old_stdout = sys.stdout
         self._stdout_fd = self._old_stdout.fileno()
@@ -23,7 +25,7 @@ class Capture(object):
         self._file = sys.stdout = tempfile.TemporaryFile(mode='w+t')
         self.output = ''
         os.dup2(self._file.fileno(), self._stdout_fd)
-    
+
     def stop(self):
         os.dup2(self._saved_stdout_fd, self._stdout_fd)
         os.close(self._saved_stdout_fd)
@@ -41,7 +43,6 @@ def capture(cap):
         cap.stop()
 
 def check_output(output, patterns):
-    assert len(output) > 0, "Capture output failed!"
+    assert output, "Capture output failed!"
     for pattern in patterns:
         assert output.find(pattern) != -1, "Unexpected output:\n" + output + "\n--- pattern ---\n" + pattern
-
