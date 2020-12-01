@@ -131,7 +131,7 @@ class MS_API NetTrain {
     size_t tensorSize = input->ElementsNum();
     size_t len = (tensorSize < 20) ? tensorSize : 20;
     std::cout << "InData" << i++ << ": ";
-    for (size_t j = 0; j < tensorSize; j++) {
+    for (size_t j = 0; j < len; j++) {
       std::cout << inData[j] << " ";
     }
     std::cout << std::endl;
