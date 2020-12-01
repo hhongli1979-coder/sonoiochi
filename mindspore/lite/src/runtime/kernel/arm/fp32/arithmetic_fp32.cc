@@ -79,6 +79,9 @@ int ArithmeticCPUKernel::ReSize() {
   } else {
     data_type_ = kDataTypeInt;
   }
+  auto arithmetic_lite_primitive = (lite::Arithmetic *)primitive_;
+  arithmeticParameter_->ndim_ = arithmetic_lite_primitive->NDims();
+  arithmeticParameter_->broadcasting_ = arithmetic_lite_primitive->Broadcasting();
   arithmeticParameter_->in_elements_num0_ = in_tensors_[0]->ElementsNum();
   arithmeticParameter_->in_elements_num1_ = in_tensors_[1]->ElementsNum();
   arithmeticParameter_->out_elements_num_ = out_tensors_[0]->ElementsNum();
