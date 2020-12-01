@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-
 #include <algorithm>
 #include "runtime/device/cpu/cpu_device_address.h"
 #include "backend/kernel_compiler/cpu/dropout_cpu_kernal.h"
