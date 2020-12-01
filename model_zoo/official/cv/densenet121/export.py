@@ -33,8 +33,6 @@ args = parser.parse_args()
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=args.device_id)
 
 if __name__ == "__main__":
-    ts_shape = args.testing_shape
-
     network = DenseNet121(config.num_classes)
 
     param_dict = load_checkpoint(args.ckpt_file)
@@ -53,7 +51,7 @@ if __name__ == "__main__":
     network.add_flags_recursive(fp16=True)
     network.set_train(False)
 
-    shape = [config.per_batch_size, 3] + [config.image_size.split(",")[0], config.image_size.split(",")[1]]
+    shape = [int(config.per_batch_size), 3] + [int(config.image_size.split(",")[0]), int(config.image_size.split(",")[1])]
     input_data = Tensor(np.zeros(shape), mstype.float32)
 
     export(network, input_data, file_name=args.file_name, file_format=args.file_format)

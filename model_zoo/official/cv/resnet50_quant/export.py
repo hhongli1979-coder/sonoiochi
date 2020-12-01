@@ -18,7 +18,7 @@ import numpy as np
 import mindspore
 from mindspore import context, Tensor
 from mindspore.train.serialization import export, load_checkpoint, load_param_into_net
-from mindspore.compression.quant import QuantizationAwaretraining
+from mindspore.compression.quant import QuantizationAwareTraining
 
 from src.config import config_quant
 from modelsresnet_quant_manual import resnet50_quant
@@ -46,7 +46,7 @@ if __name__ == "__main__":
     load_param_into_net(network, param_dict)
 
     network.set_train(False)
-    shape = [config.per_batch_size, 3] + [args.img_size, args.img_size]
+    shape = [config.batch_size, 3] + [args.img_size, args.img_size]
     input_data = Tensor(np.zeros(shape).astype(np.float32))
 
     export(network, input_data, file_name=args.file_name, file_format=args.file_format)
