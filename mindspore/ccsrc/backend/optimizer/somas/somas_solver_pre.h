@@ -130,9 +130,9 @@ class DyBitSet {
     std::cout << std::endl;
   }
 
-  friend void Union(DyBitSet &a, DyBitSet &b) {
-    for (size_t i = 0; i < a.bit_size_; i++) {
-      a.bit_[i] |= b.bit_[i];
+  friend void Union(DyBitSet *a, DyBitSet *b) {
+    for (size_t i = 0; i < (*a).bit_size_; i++) {
+      (*a).bit_[i] |= (*b).bit_[i];
     }
   }
 };

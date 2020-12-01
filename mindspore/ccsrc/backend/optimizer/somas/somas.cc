@@ -861,7 +861,7 @@ void Somas::ComputeConflictPairs() {
   for (const auto &node : nodes_list_) {
     for (const auto &ancestor : node->ancestor_nodes_) {
       node_path[node->GetId()].BeTrue(ancestor->GetId());
-      Union(node_path[node->GetId()], node_path[ancestor->GetId()]);
+      Union(&node_path[node->GetId()], &node_path[ancestor->GetId()]);
     }
   }
   MS_LOG(INFO) << "End Path Computing";
