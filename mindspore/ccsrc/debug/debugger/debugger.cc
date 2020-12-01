@@ -125,44 +125,29 @@ void Debugger::EnableDebugger() {
     return;
   }
 
-  // configure grpc host
-  const char *env_host_str = std::getenv("MS_DEBUGGER_HOST");
-  std::string host;
-  if (env_host_str != nullptr) {
-    std::regex reg_ip(
-      "(25[0-4]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[1-9])"
-      "[.](25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])"
-      "[.](25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])"
-      "[.](25[0-4]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[1-9])");
-    std::smatch smat;
-    std::string host_str = std::string(env_host_str);
-    if (std::regex_match(host_str, smat, reg_ip)) {
-      MS_LOG(INFO) << "Getenv MS_DEBUGGER_HOST: " << env_host_str;
-      host = std::string(env_host_str);
+  if (debugger_enabled_) {
+    // we currently only support localhost
+    std::string host = "localhost";
+    // configure grpc port
+    const char *env_port_str = std::getenv("MS_DEBUGGER_PORT");
+    std::string port;
+    if (env_port_str != nullptr) {
+      if (CheckPort(env_port_str)) {
+        MS_LOG(INFO) << "Getenv MS_DEBUGGER_PORT: " << env_port_str;
+        port = std::string(env_port_str);
+      } else {
+        debugger_enabled_ = false;
+        MS_EXCEPTION(ValueError) << "Environment variable MS_DEBUGGER_PORT is not valid. Custom port ranging from 1 to "
+                                    "65535";
+      }
     } else {
-      MS_LOG(ERROR) << "Environment variable MS_DEBUGGER_HOST isn't a valid IP address. "
-                       "Please set environment variable MS_DEBUGGER_HOST=x.x.x.x to a valid IP";
-      debugger_enabled_ = false;
+      MS_LOG(INFO) << "Environment variable MS_DEBUGGER_PORT doesn't exist. Using default debugger port: 50051";
+      port = "50051";
     }
-  } else {
-    MS_LOG(INFO) << "Environment variable MS_DEBUGGER_HOST doesn't exist. Using default debugger host: localhost";
-    host = "localhost";
+    // initialize grpc client
+    grpc_client_ = std::make_unique<GrpcClient>(host, port);
   }
-  // configure grpc port
-  const char *env_port_str = std::getenv("MS_DEBUGGER_PORT");
-  std::string port;
-  if (env_port_str != nullptr) {
-    if (CheckPort(env_port_str)) {
-      MS_LOG(INFO) << "Getenv MS_DEBUGGER_PORT: " << env_port_str;
-      port = std::string(env_port_str);
-    } else {
-      MS_LOG(ERROR) << "Environment variable MS_DEBUGGER_PORT is not valid. Custom port ranging from 1 to 65535";
-      debugger_enabled_ = false;
-    }
-  } else {
-    MS_LOG(INFO) << "Environment variable MS_DEBUGGER_PORT doesn't exist. Using default debugger port: 50051";
-    port = "50051";
-  }
+
 #ifdef ENABLE_D
   // set operation overflow info
   overflow_bin_path_ = DumpJsonParser::GetInstance().GetOpOverflowBinPath(graph_ptr_->graph_id(), device_id_);
@@ -192,11 +177,6 @@ void Debugger::EnableDebugger() {
     closedir(d);
   }
 #endif
-
-  // initialize grpc client
-  if (debugger_enabled_) {
-    grpc_client_ = std::make_unique<GrpcClient>(host, port);
-  }
 
   debug_services_ = std::make_unique<DebugServices>();
 }
