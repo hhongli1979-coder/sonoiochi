@@ -47,7 +47,8 @@ class FusedBatchNormExGpuKernel : public GpuKernel {
         scale_bias_mean_var_desc_(nullptr),
         activation_desc_(nullptr),
         handle_(nullptr),
-        cudnn_data_type_(CUDNN_DATA_FLOAT) {}
+        cudnn_data_type_(CUDNN_DATA_FLOAT),
+        beta_(0) {}
   ~FusedBatchNormExGpuKernel() override { DestroyResource(); }
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
@@ -80,9 +81,8 @@ class FusedBatchNormExGpuKernel : public GpuKernel {
       workspace_addr = GetDeviceAddress<T>(workspace, 0);
     }
     const float alpha = 1;
-    const float beta = 0;
     CHECK_CUDNN_RET_WITH_EXCEPT(
-      cudnnBatchNormalizationForwardTrainingEx(handle_, mode_, bn_ops_, &alpha, &beta, x_desc_, x, z_desc_, z, y_desc_,
+      cudnnBatchNormalizationForwardTrainingEx(handle_, mode_, bn_ops_, &alpha, &beta_, x_desc_, x, z_desc_, z, y_desc_,
                                                y, scale_bias_mean_var_desc_, scale, bias, exp_avg_factor_, runing_mean,
                                                runnig_variance, epsilon_, save_mean, save_variance, activation_desc_,
                                                workspace_addr, workspace_size_, reserve_addr, reserve_size_),
@@ -135,6 +135,8 @@ class FusedBatchNormExGpuKernel : public GpuKernel {
     if (format_attr == kOpFormat_NHWC) {
       format = kOpFormat_NHWC;
     }
+
+    beta_ = GetAttrWithDefault(kernel_node, "inplace_algo", std::string("cover")) == "cover" ? 0 : 1;
     SetTensorDescriptor(format, shape);
     InitSizeLists();
     return true;
@@ -274,6 +276,7 @@ class FusedBatchNormExGpuKernel : public GpuKernel {
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
+  float beta_;
 };
 }  // namespace kernel
 }  // namespace mindspore

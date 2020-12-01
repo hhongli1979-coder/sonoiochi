@@ -35,7 +35,7 @@ from mindspore.nn.optim import Momentum
 from mindspore.ops import operations as P
 from mindspore.ops.operations import TensorAdd
 
-context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+context.set_context(mode=context.GRAPH_MODE, device_target="GPU", save_graphs=True)
 
 
 def random_normal_init(shape, mean=0.0, stddev=0.01, seed=None):

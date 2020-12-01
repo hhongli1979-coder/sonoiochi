@@ -194,7 +194,15 @@ bool MemSwapManager::IsCommunicationRelevantOp(const AnfNodePtr &kernel) const {
 
 bool MemSwapManager::IsInplaceRelevantOp(const TensorInfo &tensor) {
   MS_EXCEPTION_IF_NULL(tensor.kernel_);
-  if (AnfAlgo::IsInplaceNode(tensor.kernel_, "inplace_algo") || AnfAlgo::IsInplaceNode(tensor.kernel_, "skip")) {
+  if (AnfAlgo::IsInplaceNode(tensor.kernel_, "inplace_algo")) {
+    auto primitive = AnfAlgo::GetCNodePrimitive(tensor.kernel_);
+    auto output_index = GetValue<uint32_t>(primitive->GetAttr("inplace_output_index"));
+    if (tensor.output_idx_ == output_index) {
+      return true;
+    }
+  }
+
+  if (AnfAlgo::IsInplaceNode(tensor.kernel_, "skip")) {
     return true;
   }
 
@@ -209,8 +217,9 @@ bool MemSwapManager::IsInplaceRelevantOp(const TensorInfo &tensor) {
       continue;
     }
 
-    auto kernel_with_index = AnfAlgo::GetPrevNodeOutput(user.first, user.second);
-    if (tensor.output_idx_ == kernel_with_index.second) {
+    auto primitive = AnfAlgo::GetCNodePrimitive(user.first);
+    auto input_index = GetValue<int32_t>(primitive->GetAttr("aggregate_input_index"));
+    if (input_index == user.second - 1) {
       MS_LOG(INFO) << " [inplace optimizer] tensor: " << tensor.kernel_->DebugString()
                    << "output idx: " << tensor.output_idx_ << " used by aggregate node: " << user.first->DebugString();
       return true;
@@ -445,6 +454,9 @@ size_t MemSwapManager::BestSwapInPerformPos(const AnfNodePtr &trigger_kernel, co
     auto kernel = QueryKernelByTopoOrder(pos - 1);
     if (QueryKernelTriggerSwapIn(kernel)) {
       return pos;
+    }
+    if (AnfAlgo::IsInplaceNode(kernel, "skip")) {
+      continue;
     }
     kernel_execution_time += QueryKernelExecutionPerform(QueryKernelByTopoOrder(pos));
     if (kernel_execution_time >= swap_in_cost_time) {
