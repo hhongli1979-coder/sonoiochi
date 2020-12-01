@@ -19,7 +19,6 @@ import mindspore.nn.probability.distribution as msd
 from mindspore import context, Tensor
 from mindspore.ops import composite as C
 from mindspore.common import dtype as mstype
-from mindspore.common.parameter import Parameter
 from mindspore import dtype
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
@@ -36,9 +35,9 @@ class Sampling(nn.Cell):
         self.shape = shape
 
     def construct(self, mean=None, sd=None):
-        s1 =  self.n1.sample(self.shape, mean, sd)
-        s2 =  self.n1.sample(self.shape, mean, sd)
-        s3 =  self.n1.sample(self.shape, mean, sd)
+        s1 = self.n1.sample(self.shape, mean, sd)
+        s2 = self.n1.sample(self.shape, mean, sd)
+        s3 = self.n1.sample(self.shape, mean, sd)
         return s1, s2, s3
 
 
@@ -338,9 +337,9 @@ class RandomChoiceWithMaskNet(nn.Cell):
         self.rnd_choice_mask = P.RandomChoiceWithMask(count=4, seed=0)
 
     def construct(self, x):
-        index1, mask1 = self.rnd_choice_mask(x)
-        index2, mask2 = self.rnd_choice_mask(x)
-        index3, mask3 = self.rnd_choice_mask(x)
+        index1, _ = self.rnd_choice_mask(x)
+        index2, _ = self.rnd_choice_mask(x)
+        index3, _ = self.rnd_choice_mask(x)
         return index1, index2, index3
 
 
@@ -370,4 +369,4 @@ def test_random_categorical():
     net = RandomCategoricalNet(num_sample)
     x = Tensor(np.random.random((10, 5)).astype(np.float32))
     # Outputs may be the same, only basic functions are verified here.
-    s1, s2, s3 = net(x)
+    net(x)

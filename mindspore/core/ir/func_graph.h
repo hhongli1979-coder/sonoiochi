@@ -19,6 +19,7 @@
 #ifndef MINDSPORE_CORE_IR_FUNC_GRAPH_H_
 #define MINDSPORE_CORE_IR_FUNC_GRAPH_H_
 
+#include <set>
 #include <map>
 #include <string>
 #include <vector>
