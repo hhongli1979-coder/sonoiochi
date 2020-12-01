@@ -224,6 +224,15 @@ std::vector<AnfNodePtr> SuccIncludeFV(const FuncGraphPtr &fg, const AnfNodePtr &
   return vecs;
 }
 
+const std::vector<AnfNodePtr> &GetInputs(const AnfNodePtr &node) {
+  static std::vector<AnfNodePtr> empty_inputs;
+  auto cnode = dyn_cast<CNode>(node);
+  if (cnode != nullptr) {
+    return cnode->inputs();
+  }
+  return empty_inputs;
+}
+
 IncludeType AlwaysInclude(const AnfNodePtr &) { return FOLLOW; }
 
 IncludeType IncludeBelongGraph(const FuncGraphPtr &fg, const AnfNodePtr &node) {
