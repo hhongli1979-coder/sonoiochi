@@ -12,9 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-""" test model train """
 import os
 import shutil
+
 import pytest
 
 from mindspore import dataset as ds
@@ -29,7 +29,6 @@ from mindspore.common.initializer import TruncatedNormal
 from mindspore.train import Model
 from mindspore.profiler import Profiler
 
-device_id = int(os.getenv('DEVICE_ID')) if os.getenv('DEVICE_ID') else 0
 mnist_path = '/home/workspace/mindspore_dataset/mnist'
 cur_path = os.getcwd()
 profiler_path = os.path.join(cur_path, 'data/profiler/')
@@ -90,7 +89,7 @@ class LeNet5(nn.Cell):
 def create_dataset(data_path, batch_size=32, repeat_size=1, num_parallel_workers=1):
     """create dataset for train"""
     # define dataset
-    mnist_ds = ds.MnistDataset(data_path)
+    mnist_ds = ds.MnistDataset(data_path, num_samples=batch_size*100)
 
     resize_height, resize_width = 32, 32
     rescale = 1.0 / 255.0
@@ -112,41 +111,11 @@ def create_dataset(data_path, batch_size=32, repeat_size=1, num_parallel_workers
     mnist_ds = mnist_ds.map(operations=hwc2chw_op, input_columns="image", num_parallel_workers=num_parallel_workers)
 
     # apply DatasetOps
-    mnist_ds = mnist_ds.shuffle(buffer_size=10000)  # 10000 as in LeNet train script
     mnist_ds = mnist_ds.batch(batch_size, drop_remainder=True)
     mnist_ds = mnist_ds.repeat(repeat_size)
 
     return mnist_ds
 
-def check_d_profiling_file():
-    aicore_file = profiler_path + f'aicore_intermediate_{device_id}_detail.csv'
-    step_trace_file = profiler_path + f'step_trace_raw_{device_id}_detail_time.csv'
-    timeline_file = profiler_path + f'ascend_timeline_display_{device_id}.json'
-    aicpu_file = profiler_path + f'aicpu_intermediate_{device_id}.csv'
-    minddata_pipeline_file = profiler_path + f'minddata_pipeline_raw_{device_id}.csv'
-    queue_profiling_file = profiler_path + f'device_queue_profiling_{device_id}.txt'
-
-    assert os.path.exists(aicore_file)
-    assert os.path.exists(step_trace_file)
-    assert os.path.exists(timeline_file)
-    assert os.path.exists(queue_profiling_file)
-    assert os.path.exists(minddata_pipeline_file)
-    assert os.path.exists(aicpu_file)
-
-def check_gpu_profiling_file():
-    op_detail_file = profiler_path + f'gpu_op_detail_info_{device_id}.csv'
-    op_type_file = profiler_path + f'gpu_op_type_info_{device_id}.csv'
-    activity_file = profiler_path + f'gpu_activity_data_{device_id}.csv'
-    timeline_file = profiler_path + f'gpu_timeline_display_{device_id}.json'
-    getnext_file = profiler_path + f'minddata_getnext_profiling_{device_id}.txt'
-    pipeline_file = profiler_path + f'minddata_pipeline_raw_{device_id}.csv'
-
-    assert os.path.exists(op_detail_file)
-    assert os.path.exists(op_type_file)
-    assert os.path.exists(activity_file)
-    assert os.path.exists(timeline_file)
-    assert os.path.exists(getnext_file)
-    assert os.path.exists(pipeline_file)
 
 def cleanup():
     data_path = os.path.join(cur_path, "data")
@@ -159,23 +128,78 @@ def cleanup():
     if os.path.exists(cache_path):
         shutil.rmtree(cache_path)
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-def test_gpu_profiler():
-    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    profiler = Profiler()
-    ds_train = create_dataset(os.path.join(mnist_path, "train"))
-    if ds_train.get_dataset_size() == 0:
-        raise ValueError("Please check dataset size > 0 and batch_size <= dataset size")
 
-    lenet = LeNet5()
-    loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
-    optim = Momentum(lenet.trainable_params(), learning_rate=0.1, momentum=0.9)
-    model = Model(lenet, loss_fn=loss, optimizer=optim, metrics={'acc': Accuracy()})
+class TestProfiler:
+    self.device_id = int(os.getenv('self.device_id')) if os.getenv('self.device_id') else 0
+    @classmethod
+    def setup_class(cls):
+        """ Run before class begin."""
+        pass
 
-    model.train(1, ds_train, dataset_sink_mode=True)
-    profiler.analyse()
+    @classmethod
+    def teardown_class(cls):
+        """ Run after class end."""
+        self.cleanup()
 
-    check_gpu_profiling_file()
-    cleanup()
+    @pytest.mark.level0
+    @pytest.mark.platform_x86_gpu_training
+    @pytest.mark.env_onecard
+    def test_gpu_profiler():
+        context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+        profiler = Profiler()
+        ds_train = create_dataset(os.path.join(mnist_path, "train"))
+        if ds_train.get_dataset_size() == 0:
+            raise ValueError("Please check dataset size > 0 and batch_size <= dataset size")
+
+        lenet = LeNet5()
+        loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
+        optim = Momentum(lenet.trainable_params(), learning_rate=0.1, momentum=0.9)
+        model = Model(lenet, loss_fn=loss, optimizer=optim, metrics={'acc': Accuracy()})
+
+        model.train(1, ds_train, dataset_sink_mode=True)
+        profiler.analyse()
+
+        self._check_gpu_profiling_file()
+
+    def _check_gpu_profiling_file():
+        op_detail_file = profiler_path + f'gpu_op_detail_info_{self.device_id}.csv'
+        op_type_file = profiler_path + f'gpu_op_type_info_{self.device_id}.csv'
+        activity_file = profiler_path + f'gpu_activity_data_{self.device_id}.csv'
+        timeline_file = profiler_path + f'gpu_timeline_display_{self.device_id}.json'
+        getnext_file = profiler_path + f'minddata_getnext_profiling_{self.device_id}.txt'
+        pipeline_file = profiler_path + f'minddata_pipeline_raw_{self.device_id}.csv'
+
+        assert os.path.exists(op_detail_file)
+        assert os.path.exists(op_type_file)
+        assert os.path.exists(activity_file)
+        assert os.path.exists(timeline_file)
+        assert os.path.exists(getnext_file)
+        assert os.path.exists(pipeline_file)
+
+    def _check_d_profiling_file():
+        aicore_file = profiler_path + f'aicore_intermediate_{self.device_id}_detail.csv'
+        step_trace_file = profiler_path + f'step_trace_raw_{self.device_id}_detail_time.csv'
+        timeline_file = profiler_path + f'ascend_timeline_display_{self.device_id}.json'
+        aicpu_file = profiler_path + f'aicpu_intermediate_{self.device_id}.csv'
+        minddata_pipeline_file = profiler_path + f'minddata_pipeline_raw_{self.device_id}.csv'
+        queue_profiling_file = profiler_path + f'device_queue_profiling_{self.device_id}.txt'
+
+        assert os.path.exists(aicore_file)
+        assert os.path.exists(step_trace_file)
+        assert os.path.exists(timeline_file)
+        assert os.path.exists(queue_profiling_file)
+        assert os.path.exists(minddata_pipeline_file)
+        assert os.path.exists(aicpu_file)
+
+
+
+    def _cleanup():
+        data_path = os.path.join(cur_path, "data")
+        kernel_meta_path = os.path.join(cur_path, "kernel_meta")
+        cache_path = os.path.join(cur_path, "__pycache__")
+        if os.path.exists(data_path):
+            shutil.rmtree(data_path)
+        if os.path.exists(kernel_meta_path):
+            shutil.rmtree(kernel_meta_path)
+        if os.path.exists(cache_path):
+            shutil.rmtree(cache_path)
