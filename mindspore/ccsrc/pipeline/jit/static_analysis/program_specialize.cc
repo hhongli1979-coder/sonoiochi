@@ -219,9 +219,8 @@ void FuncGraphSpecializer::SecondPass() {
   auto &isolate_nodes = specialized_func_graph_->isolate_nodes();
   starts.reserve(isolate_nodes.size() + 1);
   starts.push_back(specialized_func_graph_->get_return());
-  for (auto &isolate_node : isolate_nodes) {
-    starts.push_back(dyn_cast<CNode>(isolate_node));
-  }
+  (void)std::transform(isolate_nodes.begin(), isolate_nodes.end(), std::back_inserter(starts),
+                       [](auto &node) { return dyn_cast<CNode>(node); });
   for (auto &node : BroadFirstSearchGraphCNodes(starts)) {
     if (node->isa<CNode>()) {
       ProcessCNode(node->cast<CNodePtr>());

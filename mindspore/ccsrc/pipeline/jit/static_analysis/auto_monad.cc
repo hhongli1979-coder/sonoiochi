@@ -15,10 +15,12 @@
  */
 
 #include "pipeline/jit/static_analysis/auto_monad.h"
+#include <set>
 #include <map>
 #include <unordered_map>
 #include <vector>
 #include <stack>
+#include <utility>
 #include <algorithm>
 #include "pipeline/jit/parse/resolve.h"
 #include "frontend/operator/ops.h"
@@ -195,7 +197,7 @@ class SccFinder {
   explicit SccFinder(FuncGraphPtr root) : root_(root) {}
   ~SccFinder() = default;
   void Run() { (void)Search(root_); }
-  SccMap &scc_map() { return scc_map_; };
+  SccMap &scc_map() { return scc_map_; }
 
  private:
   // Save state of a func graph.
@@ -203,7 +205,7 @@ class SccFinder {
     size_t index = 0;
     size_t lowlink = 0;
     bool in_stack = false;
-    State(size_t index) : index(index), lowlink(index), in_stack(false) {}
+    explicit State(size_t index) : index(index), lowlink(index), in_stack(false) {}
     ~State() = default;
   };
 
@@ -378,7 +380,7 @@ class SideEffectFinder {
     int64_t index = index_value->value();
 
     // Get tuple value.
-    auto &tuple_node = cnode->inputs().at(tuple_input);
+    const auto &tuple_node = cnode->inputs().at(tuple_input);
     return TraceTupleEffectInfo(tuple_node, index);
   }
 
@@ -472,9 +474,9 @@ class SideEffectFinder {
 
     // For high-order pritimive such as Partial,
     // we trace effect info from its argument.
-    int index = GetSideEffectPropagate(prim);
-    if (index > 0 && index < static_cast<int>(cnode->size())) {
-      return TraceEffectInfo(cnode->input(static_cast<size_t>(index)));
+    int index_prim = GetSideEffectPropagate(prim);
+    if (index_prim > 0 && index_prim < static_cast<int>(cnode->size())) {
+      return TraceEffectInfo(cnode->input(static_cast<size_t>(index_prim)));
     }
 
     // For func graph calls, we trace effect info from its output.
@@ -648,7 +650,7 @@ class SideEffectFinder {
 
   // Gets EffectInfo for CNode.
   EffectInfo GetEffectInfo(const CNodePtr &cnode) {
-    auto &effect_info = cnode->GetEffectInfo();
+    const auto &effect_info = cnode->GetEffectInfo();
     if (effect_info.state == EffectInfo::kDetected) {
       // Effect info already detected, return it.
       return effect_info;
@@ -681,7 +683,7 @@ class SideEffectFinder {
 
   // Gets EffectInfo for func graph.
   EffectInfo GetEffectInfo(const FuncGraphPtr &func_graph) {
-    auto &effect_info = func_graph->GetEffectInfo();
+    const auto &effect_info = func_graph->GetEffectInfo();
     if (effect_info.state != EffectInfo::kUnknown) {
       // Effect info already set, return it.
       return effect_info;
@@ -750,8 +752,8 @@ class SideEffectFinder {
     if (iter == branch_caller_map.end()) {
       return;
     }
-    auto &caller = iter->second;
-    auto &info = branch->GetEffectInfo();
+    const auto &caller = iter->second;
+    const auto &info = branch->GetEffectInfo();
     if (info.memory || info.load) {
       // Add u monad argument to caller if need.
       AddMonadArgument(caller, kUMonad);
@@ -794,7 +796,6 @@ class SideEffectFinder {
 
   // Single branch (in switch) and its caller cnode.
   std::map<FuncGraphPtr, CNodePtr> branch_caller_map;
-
 };  // class SideEffectFinder
 
 // --------------------------------------------------------------------
@@ -825,7 +826,7 @@ class AutoMonadConverter {
 
   // Check if current graph has side effects.
   bool HasSideEffects() const {
-    auto &info = func_graph_->GetEffectInfo();
+    const auto &info = func_graph_->GetEffectInfo();
     if (info.state != EffectInfo::kDetected) {
       // Effect info should have been set by SideEffectFinder, except unused graphs.
       MS_LOG(INFO) << "No effect info for unused graph: " << func_graph_->ToString();
@@ -882,7 +883,7 @@ class AutoMonadConverter {
   //    u = UpdateState(u, output) # if update_state is true
   //
   void HandleMemoryEffects(const CNodePtr &cnode, bool update_state) {
-    auto &u = GetUniverse();
+    const auto &u = GetUniverse();
     AddMonadInput(cnode, u);
     if (update_state) {
       u_ = UpdateState(u, cnode);
@@ -898,7 +899,7 @@ class AutoMonadConverter {
   //    io = UpdateState(io, output) # if update_state is true
   //
   void HandleIoEffects(const CNodePtr &cnode, bool update_state) {
-    auto &io = GetIoState();
+    const auto &io = GetIoState();
     AddMonadInput(cnode, io);
     if (update_state) {
       io_ = UpdateState(io, cnode);
