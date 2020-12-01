@@ -96,7 +96,7 @@ class DyBitSet {
 
   inline size_t getInd(size_t index) { return index / bit_width_; }
 
-  inline uint64_t getPos(size_t index) { return ((unint64_t 0x1) << (bit_width_ - 1 - (index % bit_width_))); }
+  inline uint64_t getPos(size_t index) { return (((uint64_t) 0x1) << (bit_width_ - 1 - (index % bit_width_))); }
 
   inline void reset(uint64_t val) {
     bit_.clear();
@@ -106,7 +106,7 @@ class DyBitSet {
   }
 
  public:
-  ByBitSet(size_t count) {
+  DyBitSet(size_t count) {
     this->bit_size_ = (count + this->bit_width_ - 1) / this->bit_width_;
     reset(0x0);
   }
