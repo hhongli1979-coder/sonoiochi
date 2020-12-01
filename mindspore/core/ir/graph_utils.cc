@@ -96,7 +96,9 @@ std::vector<AnfNodePtr> TopoSortAll(const std::set<AnfNodePtr> &roots, const Suc
     // Follow successors.
     auto succs = succ(node);
     for (auto &next : succs) {
-      if (next != nullptr) {
+      // Cycle check is disabled by set 'next->seen_ != seen' condition,
+      // since cycle is allowed in cross graph topological sorting.
+      if (next != nullptr && next->seen_ != seen) {
         todo.emplace_back(next, false, false);
       }
     }
