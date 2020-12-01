@@ -85,10 +85,14 @@ int LayerNormInt8CPUKernel::Init() {
 
 int LayerNormInt8CPUKernel::ReSize() {
   auto shape = in_tensors_.front()->shape();
+  int begin_axis = param_->begin_axis_;
+  if (begin_axis < 0) {
+    begin_axis += shape.size();
+  }
   outer_size_ = 1;
   inner_size_ = 1;
   for (size_t i = 0; i < shape.size(); ++i) {
-    if (i + param_->normalized_dims_ < shape.size()) {
+    if (static_cast<int>(i) < begin_axis) {
       outer_size_ *= shape.at(i);
     } else {
       inner_size_ *= shape.at(i);

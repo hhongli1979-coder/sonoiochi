@@ -1136,7 +1136,7 @@ table Identity {
 }
 
 table LayerNorm {
-    normalizedShape : [int];
+    beginAxis : int;
     epsilon : float = 0.00001;
     elementwiseAffine : bool;
 }

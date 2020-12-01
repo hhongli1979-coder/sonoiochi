@@ -110,11 +110,11 @@ const BaseRef LayerNormFusion::DefinePattern() const {
 }
 
 CNodePtr LayerNormFusion::CreateLayerNormNode(const FuncGraphPtr &func_graph, const EquivPtr &equiv,
-                                              const std::vector<int> &shape, const float epsilon) const {
+                                              const int begin_axis, const float epsilon) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto layer_norm_primitive = std::make_unique<schema::PrimitiveT>();
   std::unique_ptr<schema::LayerNormT> attr = std::make_unique<schema::LayerNormT>();
-  attr->normalizedShape = shape;
+  attr->beginAxis = begin_axis;
   attr->epsilon = epsilon;
   attr->elementwiseAffine = true;
   layer_norm_primitive->value.type = schema::PrimitiveType_LayerNorm;
@@ -299,7 +299,7 @@ const AnfNodePtr LayerNormFusion::Process(const FuncGraphPtr &func_graph, const 
   }
 
   // verify two mean ops have same axes
-  if (mean1_axes.size() != mean2_axes.size()) {
+  if (mean1_axes.size() != mean2_axes.size() || mean1_axes.empty()) {
     return nullptr;
   }
   for (size_t i = 0; i < mean1_axes.size(); ++i) {
@@ -325,7 +325,8 @@ const AnfNodePtr LayerNormFusion::Process(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
 
-  auto layer_norm_cnode = CreateLayerNormNode(func_graph, equiv, gamma_shape, epsilon);
+  auto begin_axis = *std::min_element(mean1_axes.begin(), mean1_axes.end());
+  auto layer_norm_cnode = CreateLayerNormNode(func_graph, equiv, begin_axis, epsilon);
   layer_norm_cnode->set_abstract(add2_cnode->abstract()->Clone());
   layer_norm_cnode->set_fullname_with_scope("layer_norm_" + add2_cnode->fullname_with_scope());
   MS_LOG(INFO) << "layernorm node:" << layer_norm_cnode->fullname_with_scope() << " fusion success";

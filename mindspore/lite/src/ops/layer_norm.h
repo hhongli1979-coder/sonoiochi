@@ -32,14 +32,14 @@ class LayerNorm : public PrimitiveC {
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(LayerNorm, PrimitiveC);
   explicit LayerNorm(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
-  void SetNormalizedShape(const std::vector<int> &normalizedShape);
+  void SetBeginAxis(const int &beginAxis);
   void SetEpsilon(float epsilon);
   void SetElementwiseAffine(bool elementwiseAffine);
 #else
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
   int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
-  std::vector<int> GetNormalizedShape() const;
+  int GetBeginAxis() const;
   float GetEpsilon() const;
   bool GetElementwiseAffine() const;
 };
