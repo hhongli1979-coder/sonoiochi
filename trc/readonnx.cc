@@ -159,8 +159,7 @@ std::string getNodeName(onnx::NodeProto const &node) {
   return name;
 }
 
-bool is_input( const onnx::NodeProto &node, int nid, const std::map<std::string, std::tuple<int, type>> &map)
-{
+bool is_input(const onnx::NodeProto &node, int nid, const std::map<std::string, std::tuple<int, type>> &map) {
   for (int i = 0; i < node.input_size(); i++) {
     auto it = map.find(node.input(i));
     if (it != map.end()) {
@@ -169,11 +168,10 @@ bool is_input( const onnx::NodeProto &node, int nid, const std::map<std::string,
       std::tie(id, t) = it->second;
       if (t == enode) {
         if (id == nid) return true;
-  }
+      }
     }
-
-}
-return false;
+  }
+  return false;
 }
 
 bool is_removed(onnx::NodeProto const &node) {
@@ -203,7 +201,7 @@ std::list<std::tuple<int, type>> getParents(const onnx::GraphProto &graph, int i
                 found = true;
                 break;
               }
-          }
+            }
           }
           if (!found) res.push_back(it->second);
         } else {
