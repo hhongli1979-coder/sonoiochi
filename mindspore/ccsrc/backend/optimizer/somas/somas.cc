@@ -35,9 +35,6 @@
 #include "utils/ms_context.h"
 #include "debug/common.h"
 
-#define BITSET 1
-#define ARRAY 0
-
 namespace mindspore {
 namespace somas {
 std::map<TensorType, std::string> tensor_type_name_map = {{kCommon, "Common"},
@@ -58,7 +55,8 @@ bool Somas::Allocate(const session::KernelGraph *graph) {
 
   // Computing Conflict pairs
   MS_LOG(INFO) << "Start Computing Conflict Pairs";
-  ComputeConflictPairs();
+  // ComputeConflictPairs();
+  ComputeConflictPairsBitset();
   MS_LOG(INFO) << "End Computing Conflict Pairs";
 
   ret = Assign(graph);
@@ -125,6 +123,7 @@ void Somas::InitSomasStreamAndNode(const session::KernelGraph *graph) {
     MS_EXCEPTION_IF_NULL(node);
     node->scope_full_name_ = kernel->fullname_with_scope();
     nodes_list_.push_back(node);
+    stream->nodes_.push_back(node);
     auto key = kernel.get();
     nodes_map_[key] = node;
     node_index++;
@@ -632,7 +631,6 @@ void Somas::ComputeConflictPairs() {
                             tensors_list_.back()->GetId() + 1);  // array size is (max_id + 1) x (max_id + 1)
   MS_LOG(INFO) << "End Array Initialization";
 
-#if ARRAY == 1
   MS_LOG(INFO) << "Start Conflict Computing (Array model)";
   size_t count_reuse = 0;
 
@@ -780,11 +778,25 @@ void Somas::ComputeConflictPairs() {
 
   MS_LOG(INFO) << "End Conflict Computing (Array Model)";
   MS_LOG(INFO) << "Found " << count_reuse << " tensor pairs of allowed reuse";
-#endif
+}
 
-#if BITSET == 1
+void ComputeConflictPairsBitset() {
+  if (tensors_list_.empty()) {
+    MS_LOG(INFO) << "No Tensor for Conflict computing";
+    return;
+  }
+
+  MS_LOG(INFO) << "Start Preprocessing Conflicts";
+  PreprocessingConflicts();
+  MS_LOG(INFO) << "End Preprocessing Conflicts";
+
+  MS_LOG(INFO) << "Start Array Initialization";
+  cannot_reuse_ =
+    std::make_shared<Array>(tensors_list_.back()->GetId() + 1,
+                            tensors_list_.back()->GetId() + 1);  // array size is (max_id + 1) x (max_id + 1)
+  MS_LOG(INFO) << "End Array Initialization";
+
   MS_LOG(INFO) << "Start Conflict Computing (Bitset Model)";
-  start = std::chrono::system_clock::now();
   std::sort(nodes_list_.begin(), nodes_list_.end(), NodeSort);
 
   for (const auto &n : nodes_list_) {
@@ -807,7 +819,7 @@ void Somas::ComputeConflictPairs() {
 
   // Loop to add edges within each stream (node order within stream)
   for (const auto &s : streams_list_) {
-    auto &ns = s->GetNodes();
+    auto &ns = s->nodes_;
     std::sort(ns.begin(), ns.end(), NodeSort);
     // MS_LOG(INFO) << "In stream " << s->GetId();
     for (size_t i = 1; i < ns.size(); i++) {
@@ -828,14 +840,14 @@ void Somas::ComputeConflictPairs() {
       if (it == streams_list_.end()) {
         continue;
       }
-      auto &ta = (*it)->getNodes().back();
+      auto &ta = (*it)->nodes_.back();
 
       it = std::find_if(streams_list_.begin(), streams_list_.end(),
                         [stream_id_n](const SomasStreamPtr &stream) { return stream->GetId() == stream_id_n; });
       if (it == streams_list_.end()) {
         continue;
       }
-      auto &tn = (*it)->getNodes().front();
+      auto &tn = (*it)->nodes_.front();
 
       tn->ancestor_nodes_.insert(ta);
     }
@@ -867,7 +879,7 @@ void Somas::ComputeConflictPairs() {
   MS_LOG(INFO) << "End Path Computing";
 
   MS_LOG(INFO) << "Start Tensor Relation Computing";
-  count = tensors_list_.back->GetId() + 1;
+  count = tensors_list_.back()->GetId() + 1;
   for (size_t i = 0; i < count; i++) {
     tensor_relation.emplace_back(count);
   }
@@ -919,10 +931,8 @@ void Somas::ComputeConflictPairs() {
       }
 
       if (exist == true && reuse == true) {
-#if ARRAY == 0
-        (*cannot_reuse)(t0->GetId(), t1->GetId()) = 0;
-        (*cannot_reuse)(t1->GetId(), t0->GetId()) = 0;
-#endif
+        (*cannot_reuse_)(t0->GetId(), t1->GetId()) = 0;
+        (*cannot_reuse_)(t1->GetId(), t0->GetId()) = 0;
         tensor_relation[t0->GetId()].BeTrue(t1->GetId());
         tensor_relation[t1->GetId()].BeTrue(t0->GetId());
       }
@@ -931,7 +941,6 @@ void Somas::ComputeConflictPairs() {
   MS_LOG(INFO) << "End Tensor Relation Computing";
   MS_LOG(INFO) << "End Bitset";
   MS_LOG(INFO) << "End Conflict Computing (Bitset Model)";
-#endif
 }
 
 bool Somas::NodeSort(SomasNodePtr node1, SomasNodePtr node2) { return node1->GetId() < node2->GetId(); }

@@ -116,6 +116,7 @@ class Somas {
 
   void PreprocessingConflicts();
   void ComputeConflictPairs();
+  void ComputeConflictPairsBitset();
 
   bool Assign(const session::KernelGraph *graph);
 
