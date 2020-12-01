@@ -89,6 +89,54 @@ class Array {
   std::unique_ptr<int[]> conflicts_array_;
 };
 
+class DyBitSet {
+  const size_t bit_width_ = 64;
+  size_t bit_size_;
+  std::vector<uint64_t> bit_;
+
+  inline size_t getInd(size_t index) { return index / bit_width_; }
+
+  inline uint64_t getPos(size_t index) { return ((unint64_t 0x1) << (bit_width_ - 1 - (index % bit_width_))); }
+
+  inline void reset(uint64_t val) {
+    bit_.clear();
+    for (size_t i = 0; i < bit_size_; i++) {
+      bit_.push_back(val);
+    }
+  }
+
+ public:
+  ByBitSet(size_t count) {
+    this->bit_size_ = (count + this->bit_width_ - 1) / this->bit_width_;
+    reset(0x0);
+  }
+
+  void BeTrue(size_t index, bool print = false) {
+    if (print) {
+      MS_LOG(INFO) << getInd(index) << " " << getPos(index);
+    }
+    bit_[getInd(index)] |= getPos(index);
+  }
+
+  void BeFalse(size_t index) { bit_[getInd(index)] &= (~getPos(index)); }
+
+  bool GetBool(size_t index) { return (bit_[getInd(index)] & getPos(index)) != 0x0; }
+
+  void Print() {
+    std::cout << "Start Print Bitset ";
+    for (size_t i = 0; i < bit_size_; i++) {
+      std::cout << " bit [" << std::dec << i << "] = " << std::hex << bit_[i] << std::dec;
+    }
+    std::cout << std::endl;
+  }
+
+  friend void Union(DyBitSet &a, DyBitSet &b) {
+    for (size_t i = 0; i < a.bit_size_; i++) {
+      a.bit_[i] |= b.bit_[i];
+    }
+  }
+};
+
 struct SomasSolverTensorDesc {
   size_t index_;
   size_t size_;

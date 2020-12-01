@@ -35,6 +35,9 @@
 #include "utils/ms_context.h"
 #include "debug/common.h"
 
+#define BITSET 1
+#define ARRAY 0
+
 namespace mindspore {
 namespace somas {
 std::map<TensorType, std::string> tensor_type_name_map = {{kCommon, "Common"},
@@ -629,8 +632,8 @@ void Somas::ComputeConflictPairs() {
                             tensors_list_.back()->GetId() + 1);  // array size is (max_id + 1) x (max_id + 1)
   MS_LOG(INFO) << "End Array Initialization";
 
-  MS_LOG(INFO) << "Start Conflict Computing";
-
+#if ARRAY == 1
+  MS_LOG(INFO) << "Start Conflict Computing (Array model)";
   size_t count_reuse = 0;
 
   // Loop for ancestor stream groups reuse
@@ -775,9 +778,163 @@ void Somas::ComputeConflictPairs() {
     }
   }
 
-  MS_LOG(INFO) << "End Conflict Computing";
-  MS_LOG(INFO) << "Found " << count_reuse << " tensor pairs of allowed reusability";
+  MS_LOG(INFO) << "End Conflict Computing (Array Model)";
+  MS_LOG(INFO) << "Found " << count_reuse << " tensor pairs of allowed reuse";
+#endif
+
+#if BITSET == 1
+  MS_LOG(INFO) << "Start Conflict Computing (Bitset Model)";
+  start = std::chrono::system_clock::now();
+  std::sort(nodes_list_.begin(), nodes_list_.end(), NodeSort);
+
+  for (const auto &n : nodes_list_) {
+    for (const auto &m : n->ancestor_nodes_) {
+      if (m->GetId() > n->GetId()) {
+        auto mid = m->GetId();
+        auto nid = n->GetId();
+
+        auto itm = std::find_if(nodes_list_.begin(), nodes_list_.end(),
+                                [mid](const SomasNodePtr &node) { return node->GetId() == mid; });
+        auto itn = std::find_if(nodes_list_.begin(), nodes_list_.end(),
+                                [nid](const SomasNodePtr &node) { return node->GetId() == nid; });
+        if (itm - nodes_list_.begin() > itn - nodes_list_.begin()) {
+          // MS_LOG(INFO) << "m offset " << itm - nodes_list_.begin() << "n offset " << itn - nodes_list_.begin();
+          // std::iter_swap(itm, itn);
+        }
+      }
+    }
+  }
+
+  // Loop to add edges within each stream (node order within stream)
+  for (const auto &s : streams_list_) {
+    auto &ns = s->GetNodes();
+    std::sort(ns.begin(), ns.end(), NodeSort);
+    // MS_LOG(INFO) << "In stream " << s->GetId();
+    for (size_t i = 1; i < ns.size(); i++) {
+      const auto &a = ns[i - 1];
+      const auto &n = ns[i];
+      n->ancestor_nodes_.insert(a);
+    }
+  }
+
+  // Loop to add edges from end to beginning of next group
+  for (const auto &g : streams_groups_) {
+    for (size_t i = 1; i < g.size(); i++) {
+      int64_t stream_id_a = g[i - 1];
+      int64_t stream_id_n = g[i];
+
+      auto it = std::find_if(streams_list_.begin(), streams_list_.end(),
+                             [stream_id_a](const SomasStreamPtr &stream) { return stream->GetId() == stream_id_a; });
+      if (it == streams_list_.end()) {
+        continue;
+      }
+      auto &ta = (*it)->getNodes().back();
+
+      it = std::find_if(streams_list_.begin(), streams_list_.end(),
+                        [stream_id_n](const SomasStreamPtr &stream) { return stream->GetId() == stream_id_n; });
+      if (it == streams_list_.end()) {
+        continue;
+      }
+      auto &tn = (*it)->getNodes().front();
+
+      tn->ancestor_nodes_.insert(ta);
+    }
+  }
+
+  // Loop to avoid tensors with empty destinations (add itself)
+  for (const auto &t : tensors_list_) {
+    if (t->destinations_.size() == 0) {
+      t->destinations_.insert(t->GetSourceNode());
+    }
+  }
+
+  MS_LOG(INFO) << "Start Bitset";
+  std::vector<DyBitSet> node_path;
+
+  size_t count = nodes_list_.back()->GetId() + 1;
+  for (size_t i = 0; i < count; i++) {
+    node_path.emplace_back(count);
+  }
+
+  MS_LOG(INFO) << "Start Path Computing";
+  // Loop to compute ancestor paths via bitset
+  for (const auto &node : nodes_list_) {
+    for (const auto &ancestor : node->ancestor_nodes_) {
+      node_path[node->GetId()].BeTrue(ancestor->GetId());
+      Union(node_path[node->GetId()], node_path[ancestor->GetId()]);
+    }
+  }
+  MS_LOG(INFO) << "End Path Computing";
+
+  MS_LOG(INFO) << "Start Tensor Relation Computing";
+  count = tensors_list_.back->GetId() + 1;
+  for (size_t i = 0; i < count; i++) {
+    tensor_relation.emplace_back(count);
+  }
+
+  for (size_t i = 0; i < tensors_list_.size(); i++) {
+    for (size_t j = 0; j < tensors_list_.size(); j++) {
+      auto t0 = tensors_list_[i];
+      auto t1 = tensors_list_[j];
+
+      if (t0 == t1 || t0->IsGap() || t1->IsGap() || t0->IsLifelong() || t1->IsLifelong()) {
+        continue;
+      }
+
+      size_t src_t0 = t0->GetSourceNode()->GetId();
+      size_t src_t1 = t1->GetSourceNode()->GetId();
+      bool reuse = true;
+      if (src_t0 == src_t1) {
+        continue;
+      }
+
+      bool exist = false;
+      for (const auto &n : t0->destinations_) {
+        if (node_path[src_t1].GetBool(n->GetId()) == false) {
+          reuse = false;
+          break;
+        } else if (src_t1 == n->GetId()) {
+          reuse = false;
+          exist = true;
+          break;
+        } else {
+          exist = true;
+        }
+      }
+
+      if (exist == false) {
+        reuse = true;
+        for (const auto &n : t1->destinations_) {
+          if (node_path[src_t0].GetBool(n->GetId()) == false) {
+            reuse = false;
+            break;
+          } else if (src_t0 == n->GetId()) {
+            reuse = false;
+            exist = true;
+            break;
+          } else {
+            exist = true;
+          }
+        }
+      }
+
+      if (exist == true && reuse == true) {
+#if ARRAY == 0
+        (*cannot_reuse)(t0->GetId(), t1->GetId()) = 0;
+        (*cannot_reuse)(t1->GetId(), t0->GetId()) = 0;
+#endif
+        tensor_relation[t0->GetId()].BeTrue(t1->GetId());
+        tensor_relation[t1->GetId()].BeTrue(t0->GetId());
+      }
+    }
+  }
+  MS_LOG(INFO) << "End Tensor Relation Computing";
+  MS_LOG(INFO) << "End Bitset";
+  MS_LOG(INFO) << "End Conflict Computing (Bitset Model)";
+#endif
 }
+
+bool Somas::NodeSort(SomasNodePtr node1, SomasNodePtr node2) { return node1->GetId() < node2->GetId(); }
 
 bool Somas::Assign(const session::KernelGraph *graph) {
   if (tensors_list_.empty()) {

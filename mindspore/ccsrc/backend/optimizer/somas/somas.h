@@ -51,6 +51,9 @@ class Somas {
   void DumpSomasBasicIR(const string filename);
   void DumpSomasMemoryIR(const string filename);
 
+  static bool NodeSort(SomasNodePtr, SomasNodePtr);
+  std::vector<DyBitSet> tensor_relation;
+
  private:
   // Maps
   std::unordered_map<size_t, SomasTensorPtr> tensors_map_;
