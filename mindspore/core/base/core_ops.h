@@ -20,6 +20,7 @@
 #include <iostream>
 #include <string>
 #include <memory>
+#include <unordered_map>
 #include "ir/anf.h"
 #include "ir/primitive.h"
 #include "utils/flags.h"

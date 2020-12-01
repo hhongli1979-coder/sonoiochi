@@ -347,8 +347,8 @@ void FunctionBlock::FindIsolateVariables() {
   for (auto &var : vars_) {
     auto &node = var.second.first;
     bool is_used = var.second.second;
-    auto &node_set = (is_used ? used : unused);
     if (node != nullptr) {
+      auto &node_set = (is_used ? used : unused);
       node_set.insert(node);
     }
   }
