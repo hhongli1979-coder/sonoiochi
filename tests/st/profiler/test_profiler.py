@@ -29,10 +29,7 @@ from mindspore.common.initializer import TruncatedNormal
 from mindspore.train import Model
 from mindspore.profiler import Profiler
 
-mnist_path = '/home/workspace/mindspore_dataset/mnist'
-cur_path = os.getcwd()
-profiler_path = os.path.join(cur_path, 'data/profiler/')
-
+profiler_path = os.path.join(os.getcwd(), 'data/profiler/')
 
 def conv(in_channels, out_channels, kernel_size, stride=1, padding=0):
     """weight initial for conv layer"""
@@ -118,9 +115,9 @@ def create_dataset(data_path, batch_size=32, repeat_size=1, num_parallel_workers
 
 
 def cleanup():
-    data_path = os.path.join(cur_path, "data")
-    kernel_meta_path = os.path.join(cur_path, "kernel_meta")
-    cache_path = os.path.join(cur_path, "__pycache__")
+    data_path = os.path.join(os.getcwd(), "data")
+    kernel_meta_path = os.path.join(os.getcwd(), "kernel_data")
+    cache_path = os.path.join(os.getcwd(), "__pycache__")
     if os.path.exists(data_path):
         shutil.rmtree(data_path)
     if os.path.exists(kernel_meta_path):
@@ -128,23 +125,25 @@ def cleanup():
     if os.path.exists(cache_path):
         shutil.rmtree(cache_path)
 
-
 class TestProfiler:
-    self.device_id = int(os.getenv('self.device_id')) if os.getenv('self.device_id') else 0
+    device_id = int(os.getenv('self.device_id')) if os.getenv('self.device_id') else 0
+    mnist_path = '/home/workspace/mindspore_dataset/mnist'
+    profiler_path = os.path.join(os.getcwd(), 'data/profiler/')
+    
     @classmethod
-    def setup_class(cls):
+    def setup_class():
         """ Run before class begin."""
         pass
 
     @classmethod
-    def teardown_class(cls):
+    def teardown_class():
         """ Run after class end."""
-        self.cleanup()
+        cleanup()
 
     @pytest.mark.level0
     @pytest.mark.platform_x86_gpu_training
     @pytest.mark.env_onecard
-    def test_gpu_profiler():
+    def test_gpu_profiler(self):
         context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
         profiler = Profiler()
         ds_train = create_dataset(os.path.join(mnist_path, "train"))
@@ -191,15 +190,3 @@ class TestProfiler:
         assert os.path.exists(minddata_pipeline_file)
         assert os.path.exists(aicpu_file)
 
-
-
-    def _cleanup():
-        data_path = os.path.join(cur_path, "data")
-        kernel_meta_path = os.path.join(cur_path, "kernel_meta")
-        cache_path = os.path.join(cur_path, "__pycache__")
-        if os.path.exists(data_path):
-            shutil.rmtree(data_path)
-        if os.path.exists(kernel_meta_path):
-            shutil.rmtree(kernel_meta_path)
-        if os.path.exists(cache_path):
-            shutil.rmtree(cache_path)
