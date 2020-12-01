@@ -780,7 +780,7 @@ void Somas::ComputeConflictPairs() {
   MS_LOG(INFO) << "Found " << count_reuse << " tensor pairs of allowed reuse";
 }
 
-void ComputeConflictPairsBitset() {
+void Somas::ComputeConflictPairsBitset() {
   if (tensors_list_.empty()) {
     MS_LOG(INFO) << "No Tensor for Conflict computing";
     return;
