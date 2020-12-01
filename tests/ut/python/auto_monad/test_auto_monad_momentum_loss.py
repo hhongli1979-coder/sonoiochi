@@ -13,14 +13,12 @@
 # limitations under the License.
 # ==============================================================================
 import numpy as np
-import mindspore as ms
 import mindspore.ops.operations as op
 from mindspore.common.parameter import Parameter
-from mindspore.common.initializer import initializer
 from mindspore import context
 from mindspore import Tensor
 from mindspore.nn import Cell
-from mindspore.nn.optim import Momentum, Adam
+from mindspore.nn.optim import Momentum
 from mindspore.nn.wrap.cell_wrapper import WithLossCell
 from mindspore.nn.wrap.loss_scale import TrainOneStepWithLossScaleCell
 from mindspore.ops import functional as F

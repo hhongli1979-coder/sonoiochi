@@ -82,7 +82,7 @@ bool IsRealKernelCNode(const CNodePtr &cnode) {
   if (cnode->inputs().empty()) {
     MS_LOG(EXCEPTION) << "Illegal null input of cnode(%s)" << cnode->DebugString();
   }
-  auto &input = cnode->input(0);
+  const auto &input = cnode->input(0);
   bool is_virtual_node = IsOneOfPrimitive(input, virtual_prim_names);
   return !is_virtual_node;
 }

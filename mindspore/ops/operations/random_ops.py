@@ -104,8 +104,8 @@ class StandardLaplace(PrimitiveWithInfer):
         (4, 16)
     """
     __mindspore_signature__ = (
-    sig.make_sig('shape', dtype=sig.sig_dtype.T),
-    sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T1)
+        sig.make_sig('shape', dtype=sig.sig_dtype.T),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T1)
     )
 
     @prim_attr_register
