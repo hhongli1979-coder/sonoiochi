@@ -336,7 +336,6 @@ AnfNodePtr FuncGraphSpecializer::BuildReplacedNode(const AnfNodeConfigPtr &conf)
       auto iter = repl_node_->find(conf_iter->first->node());
       if (iter != repl_node_->end()) {
         new_node->func_graph()->ReplaceInOrder(iter->second, new_node);
-        new_node->func_graph()->ReplaceIsolateNode(iter->second, new_node);
       }
     }
     conf_iter = engine_->anfnode_config_map().find(new_conf);
