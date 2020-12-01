@@ -15,6 +15,7 @@
  */
 
 #include <algorithm>
+#include <random>
 #include "runtime/device/cpu/cpu_device_address.h"
 #include "backend/kernel_compiler/cpu/dropout_cpu_kernal.h"
 
@@ -51,9 +52,9 @@ void DropoutCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, const
   std::random_device rd;
   std::mt19937 gen(rd());
   std::bernoulli_distribution dis(keep_prob_);
-  float scale = 1.f / keep_prob_;
-  for (uint64_t i = 0; i < tensore_size_; ++i) {
-    mask_addr[i] = dis(gen);
+  T scale = (T)(1.f / keep_prob_);
+  for (uint64_t i = 0; i < tensor_size_; ++i) {
+    mask_addr[i] = (T)dis(gen);
     output_addr[i] = mask_addr[i] * input_addr[i] * scale;
   }
 }
