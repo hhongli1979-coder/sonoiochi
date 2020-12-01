@@ -21,6 +21,7 @@
 #include <memory>
 #include <unordered_map>
 #include <algorithm>
+#include <iomanip>
 #include "ir/graph_utils.h"
 #include "utils/symbolic.h"
 #include "ir/meta_func_graph.h"
@@ -599,6 +600,20 @@ void AnfExporter::OutputCNodes(std::ofstream &ofs, const std::vector<AnfNodePtr>
   }
 }
 
+void AnfExporter::OutputOrderList(std::ofstream &ofs, const FuncGraphPtr &func_graph) {
+  auto &order_list = func_graph->order_list();
+  if (order_list.empty()) {
+    return;
+  }
+  constexpr int width = 4;
+  ofs << "# order:\n";
+  int i = 1;
+  for (auto &node : func_graph->order_list()) {
+    ofs << '#' << std::setw(width) << i << ": " << node->DebugString() << '\n';
+    ++i;
+  }
+}
+
 void AnfExporter::ExportOneFuncGraph(std::ofstream &ofs, const FuncGraphPtr &func_graph) {
   if (func_graph == nullptr) {
     return;
@@ -634,6 +649,8 @@ void AnfExporter::ExportOneFuncGraph(std::ofstream &ofs, const FuncGraphPtr &fun
   OutputCNodes(ofs, nodes, func_graph);
 
   ofs << "}\n";
+
+  OutputOrderList(ofs, func_graph);
 }
 
 void AnfExporter::ExportFuncGraph(const std::string &filename, const FuncGraphPtr &func_graph) {

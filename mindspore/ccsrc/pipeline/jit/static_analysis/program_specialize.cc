@@ -101,9 +101,6 @@ FuncGraphSpecializer::FuncGraphSpecializer(ProgramSpecializer *const s, const Fu
   cloner_ = SpecializerClone(fg, std::make_shared<TraceSpecialize>(GetNextCounter()));
   repl_node_ = cloner_->cloned_node();
   specialized_func_graph_ = cloner_->cloned_func_graph()[fg];
-  todo_.push_back(fg->get_return());
-  auto ps = fg->parameters();
-  (void)todo_.insert(todo_.end(), ps.begin(), ps.end());
 }
 
 AnfNodePtr FuncGraphSpecializer::ReplicateDisconnectedNode(const AnfNodePtr &node) {
@@ -180,7 +177,16 @@ void FuncGraphSpecializer::Run() {
 }
 
 void FuncGraphSpecializer::FirstPass() {
-  while (todo_.size()) {
+  // Process parameter;
+  for (const auto &node : func_graph_->parameters()) {
+    (void)marked_.insert(node);
+    ProcessNode(node);
+  }
+  ProcessIsolateNodes();
+
+  todo_.push_back(func_graph_->get_return());
+
+  while (!todo_.empty()) {
     AnfNodePtr node = todo_.back();
     todo_.pop_back();
     if (node->func_graph() == nullptr) {
@@ -209,7 +215,13 @@ void FuncGraphSpecializer::FirstPass() {
 
 // Specialize CNode in func graphs
 void FuncGraphSpecializer::SecondPass() {
-  for (auto &node : BroadFirstSearchGraphCNodes(specialized_func_graph_->get_return())) {
+  std::vector<CNodePtr> starts;
+  auto &isolate_nodes = specialized_func_graph_->isolate_nodes();
+  starts.reserve(isolate_nodes.size() + 1);
+  starts.push_back(specialized_func_graph_->get_return());
+  (void)std::transform(std::begin(isolate_nodes), std::end(isolate_nodes), std::back_inserter(starts),
+                       [](auto &isolate_node) -> void * { return dyn_cast<CNode>(isolate_node); });
+  for (auto &node : BroadFirstSearchGraphCNodes(starts)) {
     if (node->isa<CNode>()) {
       ProcessCNode(node->cast<CNodePtr>());
     }
@@ -270,19 +282,62 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
   }
 }
 
+void FuncGraphSpecializer::ProcessIsolateNodes() {
+  // Process isolate nodes, take the isolate cnode as one because it may be forward to a new cnode.
+  for (const auto &node : func_graph_->isolate_nodes()) {
+    (void)marked_.insert(node);
+    ScopeGuard scope_guard(node->scope());
+    auto conf = MakeConfig(node);
+    auto replace_node = BuildReplacedNode(conf);
+    MS_EXCEPTION_IF_NULL(replace_node);
+    replace_node->set_abstract(GetEvaluatedValueWrap(conf));
+    MS_LOG(DEBUG) << "BuildReplacedNode for isolate node, new_node: " << replace_node->DebugString()
+                  << ", old node: " << node->DebugString();
+    // Build replace cnode inputs.
+    if (replace_node->isa<CNode>()) {
+      auto attrs = conf->GetEvaluatedValue()->attribute();
+      auto c_old = node->cast<CNodePtr>();
+      auto c_new = replace_node->cast<CNodePtr>();
+      auto new_inputs = c_new->inputs();
+      auto old_inputs = c_old->inputs();
+      for (size_t i = 0; i < old_inputs.size(); ++i) {
+        auto node_input = old_inputs[i];
+        AnfNodeConfigPtr iconf = MakeConfig(node_input);
+        AbstractBasePtr ival = GetEvaluatedValueWrap(iconf);
+        replace_node = BuildReplacedNode(iconf);
+        MS_EXCEPTION_IF_NULL(replace_node);
+        replace_node->set_abstract(ival);
+        MS_LOG(DEBUG) << "Set replaced: " << replace_node->ToString() << ", to abstract: " << ival->ToString();
+        if (new_inputs[i] != replace_node) {
+          new_inputs[i] = replace_node;
+          MS_LOG(DEBUG) << "Set new_input[" << i << "] = " << replace_node->DebugString();
+        }
+      }
+      c_new->set_inputs(new_inputs);
+    }
+  }
+}
+
 AnfNodePtr FuncGraphSpecializer::BuildReplacedNode(const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
 
   auto conf_iter = engine_->anfnode_config_map().find(conf);
   AnfNodeConfigPtr new_conf = conf;
   while (conf_iter != engine_->anfnode_config_map().end()) {
-    MS_LOG(DEBUG) << "Origin conf: graph(" << new_conf->node()->func_graph()->ToString() << ", node("
-                  << new_conf->node()->DebugString() << ")";
+    MS_LOG(DEBUG) << "Origin conf: , node(" << new_conf->node()->DebugString() << ")";
     new_conf = conf_iter->second;
     MS_EXCEPTION_IF_NULL(new_conf);
-    MS_LOG(DEBUG) << "Replaced conf: graph(" << conf->node()->func_graph()->ToString() << ", node("
-                  << conf->node()->DebugString() << ")";
-    (void)ReplicateDisconnectedNode(new_conf->node());
+    MS_LOG(DEBUG) << "Replaced conf: , node(" << new_conf->node()->DebugString() << ")";
+    auto new_node = ReplicateDisconnectedNode(new_conf->node());
+    if (new_node && new_node->isa<CNode>()) {
+      // Maintain order list, replace old cnode with the replicated one,
+      // The old cnode was cloned from the original node in anfnode_config_map.
+      auto iter = repl_node_->find(conf_iter->first->node());
+      if (iter != repl_node_->end()) {
+        new_node->func_graph()->ReplaceInOrder(iter->second, new_node);
+        new_node->func_graph()->ReplaceIsolateNode(iter->second, new_node);
+      }
+    }
     conf_iter = engine_->anfnode_config_map().find(new_conf);
   }
   todo_.push_back(new_conf->node());
@@ -504,7 +559,7 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &new_node) {
   std::vector<AnfNodePtr> args(new_inputs.begin() + 1, new_inputs.end());
   // CNode(CNode(Partial, f, arg1), arg2, ...) --> CNode(f, arg1, arg2, ...)
   while (IsPrimitiveCNode(func, prim::kPrimPartial)) {
-    std::vector<AnfNodePtr> inputs = func->cast<CNodePtr>()->inputs();
+    auto &inputs = func->cast<CNodePtr>()->inputs();
     // First element is partial, second is func so arg is start from 2
     (void)args.insert(args.begin(), inputs.begin() + 2, inputs.end());
     func = inputs[1];
@@ -659,6 +714,22 @@ static PrimitivePtr BuildPrimtiveValueWithAttributes(const PrimitivePtr &prim, c
   return prim;
 }
 
+// Return true if this node can be replaced by value.
+static bool CanReplaceByValue(const AnfNodePtr &node) {
+  auto cnode = dyn_cast<CNode>(node);
+  if (cnode == nullptr || cnode->inputs().empty()) {
+    return true;
+  }
+  auto &input0 = cnode->inputs().at(0);
+  // Keep parameter not be replaced by value.
+  if (input0->isa<Parameter>()) {
+    return false;
+  }
+  // Keep 'depend' node not be replaced by value.
+  auto prim = GetValueNode<PrimitivePtr>(input0);
+  return !IsPrimitiveEquals(prim, prim::kPrimDepend);
+}
+
 AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin_node, const AbstractBasePtr &ival,
                                                         const AttrValueMapPtr &attrs) {
   MS_EXCEPTION_IF_NULL(origin_node);
@@ -699,8 +770,7 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
     if (val->isa<AnyValue>()) {
       return nullptr;
     }
-    // keep primitive 'depend' not to be optimized
-    if (IsPrimitiveCNode(origin_node, prim::kPrimDepend)) {
+    if (!CanReplaceByValue(origin_node)) {
       return nullptr;
     }
     return BuildValueNode(val, ival);
