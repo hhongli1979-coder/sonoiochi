@@ -84,7 +84,8 @@ bool IsNotRecursive(InlinerBase *inliner, const FuncGraphPtr &fg, const AnfNodeP
 // {G, Xs}
 class InlinerBase : public AnfVisitor {
  public:
-  explicit InlinerBase(std::vector<std::vector<CriterionFuncType>> criterions) : criterions_(criterions) {}
+  explicit InlinerBase(std::vector<std::vector<CriterionFuncType>> criterions, bool use_move = true)
+      : use_move_(use_move), criterions_(criterions) {}
   ~InlinerBase() override = default;
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     if (!node->isa<CNode>()) {
@@ -138,12 +139,14 @@ class InlinerBase : public AnfVisitor {
       return nullptr;
     }
     if (IsUniqueUse(nullptr, fg, nullptr)) {
-      auto mng = fg->manager();
-      MS_EXCEPTION_IF_NULL(mng);
-      ReplaceParams(mng, args, fg);
-      auto out_node = fg->output();
-      mng->MoveAllCNodeDropGraph(fg, node->func_graph(), inputs[0]->scope());
-      return out_node;
+      if (use_move_) {
+        auto mng = fg->manager();
+        MS_EXCEPTION_IF_NULL(mng);
+        ReplaceParams(mng, args, fg);
+        auto out_node = fg->output();
+        mng->MoveAllCNodeDropGraph(fg, node->func_graph(), inputs[0]->scope());
+        return out_node;
+      }
     } else if (fg->has_flag(FUNC_GRAPH_FLAG_AFTER_BLOCK) && GraphHasBranch(fg)) {
       // Not to inline after block if it has switch call inside, to avoid switch expansion.
       return TransformBranchCall(fg, node, args);
@@ -266,6 +269,7 @@ class InlinerBase : public AnfVisitor {
 
  private:
   bool is_checked_{false}, is_recursive_{false};
+  bool use_move_;
   std::vector<std::vector<CriterionFuncType>> criterions_;
   std::unordered_map<FuncGraphPtr, bool> graph_branch_cache_;
   // Key is the old func graph, and the value is the new func_graph
@@ -310,7 +314,7 @@ bool IsNotRecursive(InlinerBase *inliner, const FuncGraphPtr &fg, const AnfNodeP
 
 class Inliner : public InlinerBase {
  public:
-  Inliner()
+  explicit Inliner(bool use_move = true)
       : InlinerBase(
           // Supports AND conditions in one criterion, Ex. {IsUniqueUse, IsNotRecursive}.
           {
@@ -319,9 +323,21 @@ class Inliner : public InlinerBase {
             {IsCore},
             {IsNotRecursive},
             {IsDirectParentCall},
-          }) {}
+          },
+          use_move) {}
 
   ~Inliner() override = default;
+};
+
+class DirectInliner : public InlinerBase {
+ public:
+  explicit DirectInliner(bool use_move = true)
+      : InlinerBase(
+          {
+            {IsDirectParentCall, false},
+          },
+          use_move) {}
+  ~DirectInliner() override = default;
 };
 }  // namespace irpass
 }  // namespace opt
