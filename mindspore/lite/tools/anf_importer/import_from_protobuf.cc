@@ -802,10 +802,10 @@ int AnfImporterFromProtobuf::ImportNodesForGraph(const FuncGraphPtr &outputFuncG
   if (status != RET_OK) {
     return status;
   }
-  if (!BuildReturnForFuncGraph(outputFuncGraph, importProto, cnode_ptr)) {
-    MS_LOG(ERROR) << "Build ReturnNode for funcgraph failed";
-    status = RET_ERROR;
-  }
+    if (!BuildReturnForFuncGraph(outputFuncGraph, importProto, cnode_ptr)) {
+      MS_LOG(ERROR) << "Build ReturnNode for funcgraph failed";
+      status = RET_ERROR;
+    }
   return status;
 }
 

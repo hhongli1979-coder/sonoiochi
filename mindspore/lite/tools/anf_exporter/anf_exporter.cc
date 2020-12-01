@@ -501,6 +501,11 @@ int AnfExporter::ConvertInputValueNode(const std::shared_ptr<AnfNode> &input_ano
     paramTensor->format = schema::Format(valueLite->format());
     paramTensor->dataType = valueLite->tensor_type();
     paramTensor->dims = valueLite->tensor_shape();
+#ifdef SUPPORT_TRAIN
+    if (paramTensor->dims.size() == 0) {
+       paramTensor->dims = {1};
+    }
+#endif
     auto ret = memcpy_s(paramTensor->data.data(), valueLite->tensor_size() * sizeof(uint8_t), valueLite->tensor_addr(),
                         valueLite->tensor_size());
     if (ret != EOK) {
