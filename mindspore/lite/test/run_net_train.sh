@@ -363,18 +363,19 @@ cat ${run_net_train_result_file}
 wait ${Run_x86_PID}
 Run_x86_status=$?
 # exit 0
+Run_arm32_status=0
+Run_arm64_status=0
+# # Run on arm64
+# echo "start Run arm64 ..."
+# Run_arm arm64 
+# Run_arm64_status=$?
+# sleep 3
 
-# Run on arm64
-echo "start Run arm64 ..."
-Run_arm arm64 
-Run_arm64_status=$?
-sleep 3
-
-# Run on arm32
-echo "start Run arm32 ..."
-Run_arm arm32
-Run_arm32_status=$?
-sleep 1
+# # Run on arm32
+# echo "start Run arm32 ..."
+# Run_arm arm32
+# Run_arm32_status=$?
+# sleep 1
 
 END=$(date +%s.%N)
 DIFF=$(echo "$END - $START" | bc)

@@ -73,18 +73,12 @@ void AnfExporter::RemoveIfDepend(const CNodePtr &cnode) {
     if (IsPrimitiveCNode(dependNode, schema::PrimitiveType_Depend) ||
         IsPrimitiveCNode(dependNode, schema::PrimitiveType_ControlDepend)) {
       hasDepend = true;
-      bool isSparseSf = false;
+      bool maskOut = (dependNode->inputs().size() == 3) ? true : false;
       for (size_t j = 1; j < dependNode->inputs().size(); ++j) {
         AnfNodePtr dependInputNode = dependNode->input(j);
         if (dependInputNode->isa<CNode>()) {
-          if (isSparseSf == false) {
-            inputs.emplace_back(dependInputNode);
-          }
-          std::size_t found =
-            (utils::cast<CNodePtr>(dependInputNode))->fullname_with_scope().find("SparseSoftmaxCrossEntropy");
-          if (found != std::string::npos) {
-            isSparseSf = true;
-          }
+          inputs.emplace_back(dependInputNode);
+          if (maskOut) break;
         }
       }
     } else {
