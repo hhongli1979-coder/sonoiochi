@@ -41,8 +41,10 @@ FuncGraphSet DFunctor::scope_;
 
 DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBasePtr &resources)
     : primal_graph_(primal_graph), resources_(resources), need_cut_(false), is_top_(false) {
-  TraceManager::DebugTrace(std::make_shared<TraceGradFprop>(primal_graph->debug_info()));
-  k_graph_ = std::make_shared<FuncGraph>();
+  {
+    TraceGuard guard(std::make_shared<TraceGradFprop>(primal_graph->debug_info()));
+    k_graph_ = std::make_shared<FuncGraph>();
+  }
   if (primal_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
     std::string grad_op_name = GetValue<std::string>(primal_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL));
     k_graph_->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, MakeValue(grad_op_name));
@@ -50,17 +52,17 @@ DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBas
   // To keep switch_layer's inputs from being inlined
   k_graph_->set_switch_layer_input(primal_graph->switch_layer_input());
   k_graph_->set_stage(primal_graph->stage());
-  TraceManager::EndTrace();
 
-  TraceManager::DebugTrace(std::make_shared<TraceGradBprop>(primal_graph->debug_info()));
-  tape_ = std::make_shared<FuncGraph>();
+  {
+    TraceGuard guard(std::make_shared<TraceGradBprop>(primal_graph->debug_info()));
+    tape_ = std::make_shared<FuncGraph>();
+  }
   tape_->set_stage(primal_graph->stage());
   // Add "_Grad" postfix
   if (primal_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
     std::string grad_op_name = GetValue<std::string>(primal_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) + "_Grad";
     tape_->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, MakeValue(grad_op_name));
   }
-  TraceManager::EndTrace();
 
   dout_ = tape_->add_parameter();
 }
@@ -230,33 +232,26 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
   for (size_t i = 0; i < cnode_morph->size(); i++) {
     auto node = cnode_morph->input(i);
     AdjointPtr node_adjoint = nullptr;
-    AnfNodePtr k = nullptr;
-    if (IsValueNode<Primitive>(node)) {
-      TraceManager::DebugTrace(std::make_shared<TraceEquiv>(cnode_morph->debug_info()));
-      k = MapToK(node);
-      TraceManager::EndTrace();
-      node_adjoint = std::make_shared<Adjoint>(node, k, tape_);
-      anfnode_to_adjoin_[node] = node_adjoint;
+    auto node_adjoint_iter = anfnode_to_adjoin_.find(node);
+    if (node_adjoint_iter != anfnode_to_adjoin_.end()) {
+      node_adjoint = node_adjoint_iter->second;
     } else {
-      auto node_adjoint_iter = anfnode_to_adjoin_.find(node);
-      if (node_adjoint_iter != anfnode_to_adjoin_.end()) {
-        node_adjoint = node_adjoint_iter->second;
-      } else {
-        // Input might be a CNode that needs to be handled previously.
-        node_adjoint = MapMorphism(node);
-      }
-      MS_EXCEPTION_IF_NULL(node_adjoint);
-      k = node_adjoint->k();
+      // Input might be a CNode that needs to be handled previously.
+      node_adjoint = MapMorphism(node);
     }
+    MS_EXCEPTION_IF_NULL(node_adjoint);
+    AnfNodePtr k = node_adjoint->k();
     if (k == nullptr) {
       MS_LOG(EXCEPTION) << "MapMorphism adjoint node does not exist, input[" << i << "] " << node->ToString() << ".";
     }
     inputs.push_back(k);
     param_adjoints.push_back(node_adjoint);
   }
-  TraceManager::DebugTrace(std::make_shared<TraceGradFpropApp>(cnode_morph->debug_info()));
-  auto k_app = k_graph_->NewCNode(inputs);
-  TraceManager::EndTrace();
+  CNodePtr k_app = nullptr;
+  {
+    TraceGuard guard(std::make_shared<TraceGradFpropApp>(cnode_morph->debug_info()));
+    k_app = k_graph_->NewCNode(inputs);
+  }
   ReplaceEquivdout(k_app, cnode_morph);
   cnode_morph->set_forward(nullptr, "");
   for (size_t i = 0; i < param_adjoints.size(); ++i) {
@@ -279,24 +274,6 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
   BackPropagate(cnode_morph, k_app, node_adjoint);
   MS_LOG(DEBUG) << "MapMorphism node " << morph->DebugString(4) << ".";
   return node_adjoint;
-}
-
-void TensorSetAddress(const ValuePtr &value, std::map<std::string, tensor::TensorPtr> *tuple_tensors) {
-  MS_LOG(DEBUG) << "Start set tensor address" << value->ToString() << value->isa<tensor::Tensor>();
-  if (value->isa<tensor::Tensor>()) {
-    auto tnode = value->cast<tensor::TensorPtr>();
-    if (tuple_tensors->find(tnode->id()) != tuple_tensors->end()) {
-      MS_LOG(DEBUG) << "Set tensor" << tnode->device_address();
-      (*tuple_tensors)[tnode->id()]->set_device_address(tnode->device_address());
-    }
-  }
-  if (value->isa<ValueTuple>()) {
-    auto tuple = value->cast<ValueTuplePtr>();
-    for (size_t i = 0; i < tuple->size(); i++) {
-      MS_LOG(DEBUG) << "Set tuple tensor" << (*tuple)[i]->ToString();
-      TensorSetAddress((*tuple)[i], tuple_tensors);
-    }
-  }
 }
 
 ValuePtr GenNewTensorInner(const ValuePtr &value) {
@@ -328,7 +305,6 @@ ValuePtr GenNewTensor(const FuncGraphManagerPtr &mng, const AnfNodePtr &node, co
 
 void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_morph) {
   auto forward = cnode_morph->forward().first;
-  auto forward_id = cnode_morph->forward().second;
   if (forward == nullptr) {
     return;
   }
@@ -337,6 +313,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
     return;
   }
   auto fg = GetValueNode<FuncGraphPtr>(input);
+  // {prim::maketuple, forward_output, bprop_graph}
   auto output = fg->output();
   if (!output->isa<CNode>()) {
     return;
@@ -350,25 +327,22 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   if (!IsValueNode<FuncGraph>(input_fg)) {
     return;
   }
-  std::map<std::string, tensor::TensorPtr> tuple_tensors;
+  // replace forward output with value node
   auto equivdout = cnode_input->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(equivdout);
   auto func_graph = GetValueNode<FuncGraphPtr>(input_fg);
+  MS_EXCEPTION_IF_NULL(func_graph);
   auto manager = Manage({fg, func_graph}, false);
-  auto ref_size = manager->node_users()[equivdout].size();
-  auto forward_value = forward;
-  if (!forward_id.empty() && ref_size > 1) {
-    auto inst = pynative::PynativeExecutor::GetInstance();
-    inst->SaveOpForwardValue(forward_id, forward_value, &tuple_tensors);
-  }
 
-  forward_value = GenNewTensor(manager, equivdout, forward);
+  auto forward_value = GenNewTensor(manager, equivdout, forward);
   MS_LOG(DEBUG) << "Replace: " << equivdout->ToString() << " with " << forward;
   auto value_node = NewValueNode(forward_value);
   value_node->set_has_new_value(true);
   manager->Replace(equivdout, value_node);
+  // replace input object with value node
   auto paras = fg->parameters();
   auto inputs_value = cnode_morph->inputs_value();
-  if (inputs_value.size() == 0) {
+  if (inputs_value.empty()) {
     return;
   }
   if (inputs_value.size() != paras.size()) {
@@ -379,10 +353,6 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
     auto input_value = inputs_value[i];
     if (para_ref_size > 0 && input_value.first != nullptr) {
       MS_LOG(DEBUG) << "Replace: " << paras[i]->ToString() << " with " << input_value.first;
-      auto inst = pynative::PynativeExecutor::GetInstance();
-      if (!input_value.second.empty()) {
-        inst->SaveOpForwardValue(input_value.second, input_value.first, &tuple_tensors);
-      }
       auto input_value_node = NewValueNode(input_value.first);
       input_value_node->set_has_new_value(true);
       manager->Replace(paras[i], input_value_node);
@@ -394,30 +364,19 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   res->set_func_graph(fg);
   PynativeElimOpt(res);
   auto out = fg->output()->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(out);
   auto c_input = out->input(1);
+  MS_EXCEPTION_IF_NULL(c_input);
   if (!c_input->isa<ValueNode>()) {
     return;
   }
-
   auto out_node = c_input->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(out_node);
   out_node->set_value(GenNewTensor(manager, out_node, out_node->value()));
-
+  // clear resource
   cnode_morph->clear_inputs_value();
-
-  if (tuple_tensors.size() != 0) {
-    MS_LOG(DEBUG) << "Start tuple out" << fg->output()->DebugString(4);
-    for (auto &g : manager->func_graphs()) {
-      for (auto &node : g->value_nodes()) {
-        MS_LOG(DEBUG) << "Set Tensor addr" << node.first->ToString();
-        auto vnode = node.first->cast<ValueNodePtr>()->value();
-        TensorSetAddress(vnode, &tuple_tensors);
-      }
-    }
-  }
-
   fg->ClearAllManagerInfo();
   func_graph->ClearAllManagerInfo();
-  return;
 }
 
 bool DFunctor::IsFreeMorphism(const AnfNodePtr &node) {
@@ -571,69 +530,69 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
   return nullptr;
 }
 
-// Map func graph to K
-AnfNodePtr DFunctor::MapToK(const FuncGraphPtr &primal) {
-  auto f = func_graph_to_functor_.find(primal);
+// Construct representation graph for {CNode, Index} of Primitive.
+AnfNodePtr DFunctor::MapPrimitiveToK(const CNodePtr &primitive_user, size_t index) {
+  auto primal = primitive_user->input(index);
+  if (!IsValueNode<Primitive>(primal)) {
+    MS_LOG(EXCEPTION) << "Primal graph \"" << primal->ToString() << "\" is not a ValueNode of Primitive.";
+  }
+  ScopeGuard scope_guard(primal->scope());
+  // Map Primitive to K
+  auto value_node = primal->cast<ValueNodePtr>();
+  auto prim = GetValueNode<PrimitivePtr>(value_node);
+  if (prim->Hash() == prim::kPrimStopGradient->Hash() && prim->name() == prim::kPrimStopGradient->name()) {
+    MS_LOG(DEBUG) << "Meet a kPrimStopGradient " << prim->ToString() << ".";
+    need_cut_ = true;
+  }
+  auto k_prim = g_k_prims.KPrimitive(primitive_user, value_node, resources_);
+  if (k_prim != nullptr) {
+    return NewValueNode(k_prim);
+  }
+  // When failed to find k_prim, try k_meta.
+  auto k_meta = g_k_prims.KMetaFuncGraph(prim);
+  if (k_meta != nullptr) {
+    return NewValueNode(k_meta);
+  }
+  MS_LOG(EXCEPTION) << "Fail to map Primitive of \"" << primal->ToString() << "\" to K.";
+}
+
+// Construct representation graph for ValueNode of FuncGraph.
+AnfNodePtr DFunctor::MapFuncGraphToK(const AnfNodePtr &primal) {
+  if (!IsValueNode<FuncGraph>(primal)) {
+    MS_LOG(EXCEPTION) << "Primal graph \"" << primal->ToString() << "\" is not a ValueNode of FuncGraph.";
+  }
+  ScopeGuard scope_guard(primal->scope());
+  // Map func graph to K
+  auto func_graph = GetValueNode<FuncGraphPtr>(primal);
+  auto f = func_graph_to_functor_.find(func_graph);
   if (f != func_graph_to_functor_.end()) {
-    MS_LOG(DEBUG) << "K graph functor already exist " << primal->ToString() << ".";
+    MS_LOG(DEBUG) << "K graph functor already exist " << func_graph->ToString() << ".";
     return NewValueNode(f->second->k_graph_);
   }
-
-  auto k_user_defined = KUserDefined(primal);
+  auto k_user_defined = KUserDefined(func_graph);
   if (k_user_defined != nullptr) {
-    MS_LOG(DEBUG) << "K graph functor user defined bprop " << primal->ToString() << ".";
+    MS_LOG(DEBUG) << "K graph functor user defined bprop " << func_graph->ToString() << ".";
     return NewValueNode(k_user_defined);
   }
-
-  auto functor = std::make_shared<DFunctor>(primal, resources_);
+  auto functor = std::make_shared<DFunctor>(func_graph, resources_);
   functor->Init();
   functor->MapObject();
   functor->MapMorphism();
 
-  MS_LOG(DEBUG) << "K graph K function graph " << primal->ToString() << " " << functor->k_graph_->ToString() << ".";
+  MS_LOG(DEBUG) << "Map \"" << func_graph->ToString() << "\" to \"" << functor->k_graph_->ToString() << "\"";
   return NewValueNode(functor->k_graph_);
 }
 
-// Construct representation graph for given node.
-AnfNodePtr DFunctor::MapToK(const AnfNodePtr &primal) {
+// Construct for ValueNode of Parameter.
+AnfNodePtr DFunctor::MapParameterToK(const AnfNodePtr &primal) {
+  if (!primal->isa<Parameter>()) {
+    MS_LOG(EXCEPTION) << "Primal graph \"" << primal->ToString() << "\" is not a ValueNode of Parameter.";
+  }
   ScopeGuard scope_guard(primal->scope());
-  // Map primitive to K
-  if (IsValueNode<Primitive>(primal)) {
-    auto value_node = primal->cast<ValueNodePtr>();
-    auto prim = GetValueNode<PrimitivePtr>(value_node);
-    if (prim->Hash() == prim::kPrimStopGradient->Hash() && prim->name() == prim::kPrimStopGradient->name()) {
-      MS_LOG(DEBUG) << "Meet a kPrimStopGradient " << prim->ToString() << ".";
-      need_cut_ = true;
-    }
-    auto k_prim = g_k_prims.KPrimitive(value_node, resources_);
-    if (k_prim != nullptr) {
-      return NewValueNode(k_prim);
-    }
-    // When failed to find k_prim, try k_meta.
-    auto k_meta = g_k_prims.KMetaFuncGraph(prim);
-    if (k_meta != nullptr) {
-      return NewValueNode(k_meta);
-    }
-  }
-
-  // Map func graph to K
-  if (IsValueNode<FuncGraph>(primal)) {
-    auto func_graph = GetValueNode<FuncGraphPtr>(primal);
-    auto k_func = MapToK(func_graph);
-    return k_func;
-  }
-
-  if (primal->isa<Parameter>()) {
-    TraceManager::DebugTrace(std::make_shared<TraceGradFprop>(primal->debug_info()));
-    auto ret = k_graph_->add_parameter();
-    TraceManager::EndTrace();
-    return ret;
-  }
-
-  if (!primal->isa<ValueNode>()) {
-    MS_LOG(EXCEPTION) << "K node keeped node from primal_graph_ " << primal->ToString() << " that is not a ValueNode.";
-  }
-  return primal;
+  // Map Parameter to K
+  TraceGuard trace_guard(std::make_shared<TraceGradFprop>(primal->debug_info()));
+  auto ret = k_graph_->add_parameter();
+  return ret;
 }
 
 bool DFunctor::IsInScope(const AnfNodePtr &node) {
@@ -674,7 +633,7 @@ void DFunctor::MapParamObject() {
   for (auto &p : primal_graph_->parameters()) {
     ScopeGuard scope_guard(p->scope());
     MS_LOG(DEBUG) << "MapParamObject parameter " << p->ToString() << ".";
-    auto adjoint = std::make_shared<Adjoint>(p, MapToK(p), tape_);
+    auto adjoint = std::make_shared<Adjoint>(p, MapParameterToK(p), tape_);
     UpdateAdjoint(adjoint);
     anfnode_to_adjoin_[p] = adjoint;
   }
@@ -692,12 +651,32 @@ void DFunctor::MapValueObject() {
       anfnode_to_adjoin_[node] = adjoint;
       continue;
     }
-    // Skip Primitive.
-    if (IsValueNode<Primitive>(node) && GetValueNode<PrimitivePtr>(node) == prim::kPrimReturn) {
-      continue;
+
+    AdjointPtr adjoint = nullptr;
+    if (IsValueNode<Primitive>(node)) {  // Primitive.
+      if (GetValueNode<PrimitivePtr>(node) == prim::kPrimReturn) {
+        continue;
+      }
+      MS_LOG(DEBUG) << "Map Primitive node " << node->DebugString() << ".";
+      auto &users = manager->node_users()[node];
+      if (users.size() == 0) {
+        MS_LOG(ERROR) << "\"" << node->DebugString() << "\" has no user.";
+        continue;
+      } else if (users.size() > 1) {
+        MS_LOG(DEBUG) << "\"" << node->DebugString() << "\" supposed to be used once, but users size: " << users.size();
+      }
+      auto cnode = users.begin()->first->cast<CNodePtr>();  // We just use the first user.
+      auto index = users.begin()->second;
+      adjoint = std::make_shared<Adjoint>(node, MapPrimitiveToK(cnode, index), tape_);
+    } else if (IsValueNode<FuncGraph>(node)) {  // FuncGraph
+      MS_LOG(DEBUG) << "Map FuncGraph node " << node->DebugString() << ".";
+      adjoint = std::make_shared<Adjoint>(node, MapFuncGraphToK(node), tape_);
+    } else if (node->isa<Parameter>()) {  // Parameter, hardly reach here.
+      MS_LOG(DEBUG) << "Map Parameter node " << node->DebugString() << ".";
+      adjoint = std::make_shared<Adjoint>(node, MapParameterToK(node), tape_);
+    } else {
+      adjoint = std::make_shared<Adjoint>(node, node, tape_);
     }
-    MS_LOG(DEBUG) << "MapValueObject node " << node->ToString() << ".";
-    auto adjoint = std::make_shared<Adjoint>(node, MapToK(node), tape_);
     UpdateAdjoint(adjoint);
     anfnode_to_adjoin_[node] = adjoint;
   }
@@ -812,9 +791,8 @@ void DFunctor::EliminatePrimalGraph() {
     }
     cnode->set_input(0, k_vnode);  // Replace primal graph with k graph
     auto construct_wrapper = cnode->func_graph();
-    TraceManager::DebugTrace(std::make_shared<TraceGradFpropApp>(cnode->debug_info()));
+    TraceGuard trace_guard(std::make_shared<TraceGradFpropApp>(cnode->debug_info()));
     auto getitem0 = construct_wrapper->NewCNode({NewValueNode(prim::kPrimTupleGetItem), cnode, idx0});
-    TraceManager::EndTrace();
     manager->Replace(cnode, getitem0);
   }
 }

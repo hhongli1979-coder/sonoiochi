@@ -30,8 +30,8 @@
 #include "minddata/mindrecord/include/shard_writer.h"
 #endif
 
-namespace mindspore::dataset {
-
+namespace mindspore {
+namespace dataset {
 // TreeConsumer
 TreeConsumer::TreeConsumer() { tree_adapter_ = std::make_unique<TreeAdapter>(); }
 
@@ -227,7 +227,9 @@ Status SaveToDisk::Save() {
     nlohmann::json row_raw_data;
     std::map<std::string, std::unique_ptr<std::vector<uint8_t>>> row_bin_data;
     RETURN_IF_NOT_OK(tree_adapter_->GetNext(&row));
-    if (row.empty()) break;
+    if (row.empty()) {
+      break;
+    }
     if (first_loop) {
       nlohmann::json mr_json;
       std::vector<std::string> index_fields;
@@ -249,7 +251,7 @@ Status SaveToDisk::Save() {
       raw_data.insert(
         std::pair<uint64_t, std::vector<nlohmann::json>>(mr_schema_id, std::vector<nlohmann::json>{row_raw_data}));
       std::vector<std::vector<uint8_t>> bin_data;
-      if (nullptr != output_bin_data) {
+      if (output_bin_data != nullptr) {
         bin_data.emplace_back(*output_bin_data);
       }
       mr_writer->WriteRawData(raw_data, bin_data);
@@ -438,7 +440,9 @@ Status SaveToDisk::TransformTensor(const unsigned char *src, const TensorShape &
 }
 #endif
 
-TreeGetters::TreeGetters() : dataset_size_(-1), init_flag_(false) { tree_adapter_ = std::make_unique<TreeAdapter>(); }
+TreeGetters::TreeGetters() : dataset_size_(-1), init_flag_(false), first_row_obtained_(false) {
+  tree_adapter_ = std::make_unique<TreeAdapter>();
+}
 
 Status TreeGetters::Init(std::shared_ptr<DatasetNode> d) {
   root_ = std::move(d);
@@ -447,44 +451,15 @@ Status TreeGetters::Init(std::shared_ptr<DatasetNode> d) {
 
 Status TreeGetters::GetRow(TensorRow *row) { return tree_adapter_->GetNext(row); }
 
-Status TreeGetters::GetDatasetSize(int64_t *dataset_size) {
-  if (dataset_size_ == -1) {
-    RETURN_IF_NOT_OK(InternalInit(static_cast<int8_t>(GetterPass::kDatasetSize)));
-    std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
-    RETURN_UNEXPECTED_IF_NULL(root);
-    RETURN_IF_NOT_OK(root->GetDatasetSize(dataset_size));
-    if (*dataset_size == -1) {  // run through the tree and get everything
-      TensorRow row;
-      RETURN_IF_NOT_OK(GetRow(&row));
-      int64_t row_cnt = 0;
-      while (!row.empty()) {
-        ++row_cnt;
-        RETURN_IF_NOT_OK(GetRow(&row));
-      }
-      *dataset_size = row_cnt;
-    }
-    dataset_size_ = *dataset_size;  // save the previous result
-  }
-
-  *dataset_size = dataset_size_;
-  return Status::OK();
-}
-
 Status TreeGetters::GetOutputTypes(std::vector<DataType> *types) {
-  RETURN_IF_NOT_OK(InternalInit(static_cast<int8_t>(GetterPass::kOutputShapeAndType)));
-  if (first_row_.empty()) RETURN_IF_NOT_OK(GetRow(&first_row_));
-
-  std::transform(first_row_.begin(), first_row_.end(), std::back_inserter(*types),
-                 [](const TensorPtr &t) { return t->type(); });
+  RETURN_IF_NOT_OK(GetFirstRowShapeAndType());
+  *types = first_row_type_;
   return Status::OK();
 }
 
 Status TreeGetters::GetOutputShapes(std::vector<TensorShape> *shapes) {
-  RETURN_IF_NOT_OK(InternalInit(static_cast<int8_t>(GetterPass::kOutputShapeAndType)));
-  if (first_row_.empty()) RETURN_IF_NOT_OK(GetRow(&first_row_));
-
-  std::transform(first_row_.begin(), first_row_.end(), std::back_inserter(*shapes),
-                 [](const TensorPtr &t) { return t->shape(); });
+  RETURN_IF_NOT_OK(GetFirstRowShapeAndType());
+  *shapes = first_row_shape_;
   return Status::OK();
 }
 
@@ -553,6 +528,18 @@ Status TreeGetters::InternalInit() {
   if (!s.IsError()) init_flag_ = true;
   return s;
 }
+Status TreeGetters::GetFirstRowShapeAndType() {
+  RETURN_OK_IF_TRUE(first_row_obtained_);
+  RETURN_IF_NOT_OK(InternalInit(static_cast<int8_t>(GetterPass::kOutputShapeAndType)));
+  TensorRow first_row;
+  RETURN_IF_NOT_OK(GetRow(&first_row));
+  std::transform(first_row.begin(), first_row.end(), std::back_inserter(first_row_type_),
+                 [](const TensorPtr &t) { return t->type(); });
+  std::transform(first_row.begin(), first_row.end(), std::back_inserter(first_row_shape_),
+                 [](const TensorPtr &t) { return t->shape(); });
+  first_row_obtained_ = true;
+  return Status::OK();
+}
 Status BuildVocabConsumer::Init(std::shared_ptr<DatasetNode> d) { return tree_adapter_->Compile(std::move(d), 1); }
 
 Status BuildVocabConsumer::Start() {
@@ -563,4 +550,46 @@ Status BuildVocabConsumer::Start() {
   CHECK_FAIL_RETURN_UNEXPECTED(row.empty(), "The fetched row from BuildVocab should be an EOE.");
   return Status::OK();
 }
-}  // namespace mindspore::dataset
+Status DatasetSizeGetter::GetDatasetSize(int64_t *size, bool estimate) {
+  if (dataset_size_ == -1) {
+    RETURN_IF_NOT_OK(root_->GetDatasetSize(shared_from_this(), estimate, size));
+    dataset_size_ = *size;  // save the previous result
+  }
+
+  *size = dataset_size_;
+  return Status::OK();
+}
+Status DatasetSizeGetter::Init(std::shared_ptr<DatasetNode> d) {
+  root_ = std::move(d);
+  return Status::OK();
+}
+Status DatasetSizeGetter::DryRun(std::shared_ptr<DatasetNode> ir_node, int64_t *dataset_size) {
+  std::shared_ptr<TreeAdapter> tree_adapter = std::make_shared<TreeAdapter>();
+  tree_adapters_.push_back(tree_adapter);
+  tree_adapter->SetPrePassOverride([](OptPass pre) {
+    pre.push_back(
+      std::make_unique<GetterPass>(static_cast<GetterPass::GetterType>(GetterPass::GetterType::kDatasetSize)));
+    return pre;
+  });
+  RETURN_IF_NOT_OK(tree_adapter->Compile(std::move(ir_node), 1));
+  TensorRow row;
+  RETURN_IF_NOT_OK(GetRow(tree_adapter, &row));
+  int64_t row_cnt = 0;
+  while (!row.empty()) {
+    ++row_cnt;
+    RETURN_IF_NOT_OK(GetRow(tree_adapter, &row));
+  }
+  *dataset_size = row_cnt;
+  return Status::OK();
+}
+Status DatasetSizeGetter::GetRow(const std::shared_ptr<TreeAdapter> &tree_adapter, TensorRow *row) {
+  return tree_adapter->GetNext(row);
+}
+Status DatasetSizeGetter::Terminate() {
+  for (const auto &tree : tree_adapters_) {
+    RETURN_IF_NOT_OK(tree->AllTasks()->ServiceStop());
+  }
+  return Status::OK();
+}
+}  // namespace dataset
+}  // namespace mindspore

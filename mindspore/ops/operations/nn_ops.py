@@ -291,7 +291,7 @@ class Softsign(PrimitiveWithInfer):
         return input_x
 
 
-class ReLU(PrimitiveWithInfer):
+class ReLU(PrimitiveWithCheck):
     r"""
     Computes ReLU (Rectified Linear Unit) of input tensors element-wise.
 
@@ -320,12 +320,11 @@ class ReLU(PrimitiveWithInfer):
         """Initialize ReLU"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
-    def infer_shape(self, input_x):
-        return input_x
+    def check_shape(self, input_x):
+        pass
 
-    def infer_dtype(self, input_x):
+    def check_dtype(self, input_x):
         validator.check_tensor_dtype_valid('input_x', input_x, mstype.number_type, self.name)
-        return input_x
 
 
 class ReLU6(PrimitiveWithInfer):
@@ -2971,6 +2970,9 @@ class FastGelu(PrimitiveWithInfer):
 
     Outputs:
         Tensor, with the same type and shape as input.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> tensor = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
@@ -6122,7 +6124,7 @@ class CTCGreedyDecoder(PrimitiveWithInfer):
           containing sequence log-probability, has the same type as `inputs`.
 
     Examples:
-        >>>class CTCGreedyDecoderNet(nn.Cell):
+        >>> class CTCGreedyDecoderNet(nn.Cell):
         ...    def __init__(self):
         ...        super(CTCGreedyDecoderNet, self).__init__()
         ...        self.ctc_greedy_decoder = P.CTCGreedyDecoder()

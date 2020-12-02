@@ -20,11 +20,14 @@
 #include "nnacl/op_base.h"
 
 typedef struct LstmParameter {
+  // Primitive parameter
   OpParameter op_parameter_;
+  // shape correlative
   int input_size_;
   int hidden_size_;  // output_size
   int seq_len_;
   int batch_;
+  // other parameter
   int input_step_;
   int output_step_;
   bool bidirectional_;
@@ -34,7 +37,7 @@ typedef struct LstmParameter {
 extern "C" {
 #endif
 void Lstm(float *output, const float *input, const float *weight_i, const float *weight_h, const float *bias,
-          float *hidden_state, float *cell_state, float *gate_buffer, LstmParameter *lstm_parm);
+          float *hidden_state, float *cell_state, float *gate_buffer, const LstmParameter *lstm_parm);
 #ifdef __cplusplus
 }
 #endif

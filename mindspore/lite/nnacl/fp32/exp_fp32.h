@@ -20,11 +20,13 @@
 #include "nnacl/op_base.h"
 
 typedef struct ExpParameter {
+  // Primitive parameter
   OpParameter op_parameter_;
-  int thread_num_;
   float base_;
   float scale_;
   float shift_;
+  // other parameter
+  int thread_num_;
   float in_scale_;
   float out_scale_;
   int element_num_;
@@ -33,7 +35,7 @@ typedef struct ExpParameter {
 #ifdef __cplusplus
 extern "C" {
 #endif
-int Exp(const float *input_data, float *output_data, ExpParameter *parameter, int task_id);
+int Exp(const float *input_data, float *output_data, const ExpParameter *parameter, int task_id);
 void ExpFp32(const float *src, float *dst, int num);
 #ifdef __cplusplus
 }

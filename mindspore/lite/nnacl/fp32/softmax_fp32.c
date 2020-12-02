@@ -70,7 +70,7 @@ void SumAndDiv(const float *src, float *dst, int batch, int channel) {
     }
     int k = 0;
 #ifdef ENABLE_NEON
-    float div = 1.0f / sum;
+    const float div = 1.0f / sum;
     for (; k < channel - C4NUM; k += C4NUM) {
       vst1q_f32(dst + cur_batch_offset + k, vmulq_n_f32(vld1q_f32(src + cur_batch_offset + k), div));
     }
@@ -88,10 +88,10 @@ void SoftmaxLastAxis(const float *src, float *dst, int batch, int channel) {
 }
 
 // output = exp(input) / reduce_sum(exp(input), axis)
-void Softmax(const float *input_ptr, float *output_ptr, float *sum_data, SoftmaxParameter *parameter) {
+void Softmax(const float *input_ptr, float *output_ptr, float *sum_data, const SoftmaxParameter *parameter) {
   int axis = parameter->axis_;
   int n_dim = parameter->n_dim_;
-  int *input_shape = parameter->input_shape_;
+  const int *input_shape = parameter->input_shape_;
   int inner_size = 1;
   int outter_size = 1;
 

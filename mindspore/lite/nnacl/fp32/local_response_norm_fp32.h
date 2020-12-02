@@ -20,6 +20,7 @@
 #include "nnacl/op_base.h"
 
 typedef struct LocalResponseNormParameter {
+  // Primitive parameter
   OpParameter op_parameter_;
   int depth_radius_;
   float bias_;
@@ -30,8 +31,8 @@ typedef struct LocalResponseNormParameter {
 #ifdef __cplusplus
 extern "C" {
 #endif
-int LocalResponseNorm(float *input_ptr, int out_size, int channel, float *output_ptr,
-                      LocalResponseNormParameter *param);
+int LocalResponseNorm(const float *input_ptr, int out_size, int channel, float *output_ptr,
+                      const LocalResponseNormParameter *param);
 #ifdef __cplusplus
 }
 #endif

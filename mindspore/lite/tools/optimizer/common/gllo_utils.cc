@@ -361,8 +361,7 @@ ParameterPtr AddNewBiasNode(float *bias_data, const FuncGraphPtr &func_graph, in
 
   ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
   MS_ASSERT(param_value != nullptr);
-  param_value->set_tensor_addr(bias_data);
-  param_value->set_tensor_size(kernel_num * sizeof(float) / sizeof(uint8_t));
+  param_value->SetTensorData(bias_data, kernel_num * sizeof(float) / sizeof(uint8_t));
   param_value->set_format(weight_tensor->format());
   param_value->set_tensor_type(weight_tensor->tensor_type());
   param_value->set_tensor_shape(shape);
@@ -649,7 +648,7 @@ STATUS GetFilterDim(const std::vector<int32_t> &oriDims, kTransFilterType type, 
     *filterK = oriDims.at(lite::CKHW_K);
     *filterH = oriDims.at(lite::CKHW_H);
     *filterW = oriDims.at(lite::CKHW_W);
-  } else if (type == kHWCK2KCHW || type == kHWCK2CKHW) {
+  } else if (type == kHWCK2KCHW || type == kHWCK2CKHW || type == kHWCK2KHWC) {
     *filterH = oriDims.at(lite::HWCK_H);
     *filterW = oriDims.at(lite::HWCK_W);
     *filterC = oriDims.at(lite::HWCK_C);
@@ -987,6 +986,20 @@ STATUS TransFilterFormat(const ParamValueLitePtr &tensor, schema::Format dst_for
             status = TransFilterFormat<int8_t>(tensor, kCHWK2KHWC);
           } else if (data_type == kNumberTypeFloat16) {
             status = TransFilterFormat<float16>(tensor, kCHWK2KHWC);
+          } else {
+            MS_LOG(ERROR) << "Unsupported data_type: " << data_type;
+            return RET_ERROR;
+          }
+          break;
+        case schema::Format::Format_HWCK:
+          if (data_type == kNumberTypeFloat32) {
+            status = TransFilterFormat<float>(tensor, kHWCK2KHWC);
+          } else if (data_type == kNumberTypeUInt8) {
+            status = TransFilterFormat<uint8_t>(tensor, kHWCK2KHWC);
+          } else if (data_type == kNumberTypeInt8) {
+            status = TransFilterFormat<int8_t>(tensor, kHWCK2KHWC);
+          } else if (data_type == kNumberTypeFloat16) {
+            status = TransFilterFormat<float16>(tensor, kHWCK2KHWC);
           } else {
             MS_LOG(ERROR) << "Unsupported data_type: " << data_type;
             return RET_ERROR;

@@ -66,7 +66,7 @@ int PowerInt8CPUKernel::DoPower(int task_id) {
   int8_t *output_data = reinterpret_cast<int8_t *>(out_tensors_[0]->MutableData());
   MS_ASSERT(output_data);
 
-  auto size = in_tensors_[0]->ElementsNum();
+  auto size = in_tensors_.at(0)->ElementsNum();
   int stride = UP_DIV(size, op_parameter_->thread_num_);
   int count = MSMIN(stride, size - stride * task_id);
   int8_t *exp_ptr = nullptr;
@@ -129,9 +129,9 @@ kernel::LiteKernel *CpuPowerInt8KernelCreator(const std::vector<lite::Tensor *> 
   }
   auto ret = kernel->Init();
   if (ret != RET_OK) {
-    delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    delete kernel;
     return nullptr;
   }
   return kernel;

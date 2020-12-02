@@ -19,7 +19,7 @@
 #include <string.h>
 #include "nnacl/errorcode.h"
 
-int Exp(const float *input_data, float *output_data, ExpParameter *parameter, int task_id) {
+int Exp(const float *input_data, float *output_data, const ExpParameter *parameter, int task_id) {
   if (parameter->scale_ == 1) {
     for (size_t i = task_id; i < parameter->element_num_; i += parameter->thread_num_) {
       output_data[i] = expf(input_data[i]);
@@ -68,7 +68,7 @@ void ExpFp32(const float *src, float *dst, int num) {
     float decimal = input - integer * param[0];
     int int_exp = (integer + 127) << 23;
     memcpy(dst + i, &int_exp, sizeof(float));
-    float decimal_exp =
+    const float decimal_exp =
       1.0f + decimal * (1.0f + decimal * (0.5f + decimal * (param[3] + decimal * (param[2] + decimal * param[1]))));
     dst[i] *= decimal_exp;
   }

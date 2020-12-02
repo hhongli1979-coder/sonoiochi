@@ -613,7 +613,7 @@ class ReduceProd(_Reduce):
         >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
         >>> op = ops.ReduceProd(keep_dims=True)
         >>> output = op(input_x, 1)
-        >>> reuslt = output.shape
+        >>> result = output.shape
         >>> print(result)
         (3, 1, 5, 6)
     """
@@ -1319,7 +1319,7 @@ class SquaredDifference(_MathBinaryOp):
         return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, valid_type, self.name)
 
 
-class Square(PrimitiveWithInfer):
+class Square(PrimitiveWithCheck):
     """
     Returns square of a tensor element-wise.
 
@@ -1345,12 +1345,9 @@ class Square(PrimitiveWithInfer):
         """Initialize Square"""
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
+    def __check__(self, x):
+        x_dtype = x["dtype"]
         validator.check_tensor_dtype_valid("x", x_dtype, mstype.number_type, self.name)
-        return x_dtype
 
     def infer_value(self, x):
         if x is not None:
@@ -1379,8 +1376,8 @@ class Rsqrt(PrimitiveWithInfer):
         >>> rsqrt = ops.Rsqrt()
         >>> output = rsqrt(input_tensor)
         >>> print(output)
-        [[0.5      0.5     ]
-         [0.333334 0.333334]]
+        [[0.5        0.5       ]
+         [0.33333334 0.33333334]]
     """
 
     @prim_attr_register
@@ -1680,7 +1677,7 @@ class Log(PrimitiveWithInfer):
         >>> log = ops.Log()
         >>> output = log(input_x)
         >>> print(output)
-        [0.        0.6931472 1.38629444]
+        [0.        0.6931472 1.3862944]
     """
 
     @prim_attr_register
@@ -1999,7 +1996,7 @@ class DivNoNan(_MathBinaryOp):
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([-1.0, 0., 1.0, 5.0, 6.0]), mindspore.float32)
@@ -2516,8 +2513,9 @@ class Equal(_LogicBinaryOp):
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> equal = ops.Equal()
-        >>> equal(input_x, 2.0)
-        [False, True, False]
+        >>> output = equal(input_x, 2.0)
+        >>> print(output)
+        Tensor(shape=[3], dtype=Bool, value= [False, True, False])
         >>>
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
         >>> input_y = Tensor(np.array([1, 2, 4]), mindspore.int32)

@@ -765,7 +765,8 @@ enum ReduceMode : byte {
     ReduceProd = 3,
     ReduceSum = 4,
     ReduceSumSquare = 5,
-    ReduceASum = 6
+    ReduceASum = 6,
+    ReduceAll = 7
 }
 
 table Reduce {
@@ -1172,6 +1173,8 @@ table Partial {
 }
 
 table TensorListFromTensor {
+   elementDType : int;
+   shapeType : int;
 }
 
 table TensorListStack {
@@ -1184,6 +1187,7 @@ table TensorListGetItem {
 }
 
 table TensorListSetItem {
+    elementDType : int;
 }
 
 table TensorListReserve {
