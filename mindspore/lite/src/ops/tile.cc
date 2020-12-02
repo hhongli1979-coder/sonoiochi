@@ -147,11 +147,11 @@ int Tile::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> output
 
   size_t i = 0;
   for (; i < delta_dims; ++i) {
-    int tmp = input->shape()[i];
+    int tmp = input->shape().at(i);
     out_shape.push_back(tmp);
   }
   for (; i < in_dims; ++i) {
-    int tmp = input->shape()[i] * (multiples[i - delta_dims]);
+    int tmp = input->shape().at(i) * (multiples[i - delta_dims]);
     out_shape.push_back(tmp);
   }
 #else
