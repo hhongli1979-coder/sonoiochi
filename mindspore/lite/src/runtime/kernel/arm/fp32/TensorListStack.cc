@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+#include <functional>
 #include <vector>
 #include "include/errorcode.h"
 #include "ir/dtype/type_id.h"
@@ -29,32 +31,25 @@ using mindspore::schema::PrimitiveType_TensorListStack;
 namespace mindspore::kernel {
 
 int TensorListStackCPUKernel::CheckParam() {
-  auto in0_dtype = in_tensors_[0]->data_type();
-  if (in0_dtype != kNumberTypeInt) {
-    MS_LOG(ERROR) << "in_tensors_[0]->data_type():" << in0_dtype
-                  << " must be equal \"kNumberTypeInt\":" << kNumberTypeInt;
-  }
-  auto in0_ptr = reinterpret_cast<int *>(in_tensors_[0]->data_c());
-  if (in0_ptr[1] != dtype_) {
-    MS_LOG(ERROR) << "in_tensors_[0].data_type:[" << in0_ptr[1] << "] must be equal "
+  if (input0_->data_type() != dtype_) {
+    MS_LOG(ERROR) << "in_tensors_[0].data_type:[" << input0_->data_type() << "] must be equal "
                   << "param.data_type:[" << dtype_ << "]";
     return RET_ERROR;
   }
-  if (num_element_ != -1 && in0_ptr[0] != num_element_) {
-    MS_LOG(ERROR) << "in_tensors_[0].dim0:[" << in0_ptr[0] << "] must be equal "
+  if (num_element_ != -1 && static_cast<int>(input0_->Size()) != num_element_) {
+    MS_LOG(ERROR) << "in_tensors_[0].Size():[" << input0_->Size() << "] must be equal "
                   << "param.elements_num:[" << num_element_ << "]";
     return RET_ERROR;
   }
-  num_element_ = in0_ptr[0];
+  num_element_ = input0_->Size();
   return RET_OK;
 }
 
 int TensorListStackCPUKernel::Init() {
+  input0_ = reinterpret_cast<lite::TensorList *>(in_tensors_[0]);
+  MS_ASSERT(input0_ != nullptr);
   output0_ = out_tensors_[0];
-  if (output0_->format() != schema::Format_NC) {  // shape().size() = 2
-    MS_LOG(ERROR) << "out_tensor_[0] format must be \"Format:NC\", but now is:" << output0_->format();
-    return RET_ERROR;
-  }
+  MS_ASSERT(output0_ != nullptr);
   int dim0 = output0_->shape()[0];
   if (dim0 != 1) {  // dim0 must be 1
     MS_LOG(ERROR) << "out_tensor_[0] dim0 must be 1, but now is:" << dim0;
@@ -64,23 +59,27 @@ int TensorListStackCPUKernel::Init() {
 }
 
 int TensorListStackCPUKernel::Run() {
+  if (output0_->ElementsNum() == 0) {
+    return RET_OK;
+  }
+  std::vector<std::vector<int> > &tensor_shape = input0_->GetTensorShape();
   size_t in_ele_num = 0;
   for (int i = 0; i < num_element_; ++i) {
-    in_ele_num += in_tensors_[i + 2]->ElementsNum();
+    in_ele_num += std::accumulate(tensor_shape[i].begin(), tensor_shape[i].end(), 1LL, std::multiplies<int>());
   }
-  size_t out_ele_num = out_tensors_[0]->ElementsNum();
+  size_t out_ele_num = output0_->ElementsNum();
   if (in_ele_num > out_ele_num) {
-    MS_LOG(ERROR) << "out_tensors_[0]->ElementsNum():" << out_ele_num << "must greater than or equal to in_ele_num"
-                  << in_ele_num;
+    MS_LOG(ERROR) << "out_tensors_[0]->ElementsNum():" << out_ele_num
+                  << "must greater than or equal to in_ele_num:" << in_ele_num;
     return RET_ERROR;
   }
-  size_t index = 0;
-  auto out_ptr = reinterpret_cast<float *>(out_tensors_[0]->MutableData());
+  auto out_ptr = reinterpret_cast<float *>(output0_->MutableData());
   for (int i = 0; i < num_element_; ++i) {
-    auto in_ptr = reinterpret_cast<float *>(in_tensors_[i + 2]->data_c());
-    size_t in_size = in_tensors_[i + 2]->ElementsNum();
-    memcpy(out_ptr + index, in_ptr, in_size * sizeof(float));
-    index += in_size;
+    auto in_ptr = input0_->GetDataIndex(static_cast<size_t>(i));
+    MS_ASSERT(in_ptr != nullptr);
+    size_t in_size = in_ptr->ElementsNum();
+    memcpy(out_ptr, in_ptr->data_c(), in_size * sizeof(float));
+    out_ptr += in_size;
   }
   return RET_OK;
 }

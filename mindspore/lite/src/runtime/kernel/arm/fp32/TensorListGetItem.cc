@@ -29,37 +29,39 @@ using mindspore::schema::PrimitiveType_TensorListGetItem;
 namespace mindspore::kernel {
 
 int TensorListGetItemCPUKernel::Init() {
-  auto input0 = reinterpret_cast<int *>(in_tensors_[0]->data_c());
-  size_t dim0 = *input0;
-  int in_dtype = *(input0 + 1);
-  if (dtype_ != in_dtype) {
-    MS_LOG(ERROR) << "op dtype:" << dtype_ << " is not equal in_tensors dtype:" << in_dtype;
+  auto input0 = reinterpret_cast<lite::TensorList *>(in_tensors_[0]);
+  int dim0 = input0->Size();
+  if (dtype_ != input0->data_type()) {
+    MS_LOG(ERROR) << "op dtype:" << dtype_ << " is not equal in_tensors[0] dtype:" << input0->data_type();
     return RET_ERROR;
   }
-  index_ = *(reinterpret_cast<int *>(in_tensors_[dim0 + 2]->data_c()));
-  if (index_ < 0) {
-    MS_LOG(ERROR) << "index tensor:[" << index_ << "] must be greater than or equal to 0";
+  index_ = reinterpret_cast<int *>(in_tensors_[1]->data_c())[0];
+  if (index_ < 0 || index_ > dim0) {
+    MS_LOG(ERROR) << "index tensor:[" << index_ << "] must be in [0, " << dim0 << "]!";
     return RET_ERROR;
   }
-  if (index_ > dim0) {
-    MS_LOG(ERROR) << "index tensor:[" << index_ << "] must be less than dim0:" << dim0;
-    return RET_ERROR;
-  }
-  index_ += 2;
   return RET_OK;
 }
 
 int TensorListGetItemCPUKernel::Run() {
-  if (in_tensors_[index_]->data_type() != kTypeUnknown) {
-    auto status = out_tensors_[0]->CopyTensorData(*in_tensors_[index_]);  // tensorlist shape
+  auto input0 = reinterpret_cast<lite::TensorList *>(in_tensors_[0]);
+  auto src_ptr = input0->GetDataIndex(static_cast<size_t>(index_));
+  MS_ASSERT(src_ptr != nullptr);
+  if (src_ptr->data_type() != kTypeUnknown) {
+    if (src_ptr->Size() != out_tensors_[0]->Size()) {
+      MS_LOG(ERROR) << "src_ptr->Size():" << src_ptr->Size()
+                    << " must be equal to out_tensors_[0]->Size():" << out_tensors_[0]->Size();
+      return RET_ERROR;
+    }
+    auto status = out_tensors_[0]->CopyTensorData(*src_ptr);
     if (status == RET_ERROR) {
       MS_LOG(ERROR) << "copy tensor data failed!";
       return RET_ERROR;
     }
   } else {
     // reset 0 and dtype = dtype_
-    auto out_ptr = reinterpret_cast<char *>(out_tensors_[0]->MutableData());
-    memset(out_ptr, 0, lite::DataTypeSize(dtype_) * out_tensors_[0]->ElementsNum());
+    // dtype = DT_VARIANT is not handle
+    memset(out_tensors_[0]->MutableData(), 0, out_tensors_[0]->Size());
   }
   return RET_OK;
 }

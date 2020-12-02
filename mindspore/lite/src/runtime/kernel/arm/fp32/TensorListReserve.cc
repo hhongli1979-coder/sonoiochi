@@ -30,20 +30,9 @@ namespace mindspore::kernel {
 int TensorListReserveCPUKernel::Init() { return RET_OK; }
 
 int TensorListReserveCPUKernel::Run() {
-  auto out0_ptr = reinterpret_cast<int *>(out_tensors_[0]->MutableData());  // tensorlist size() and dtype
-  out0_ptr[0] = reinterpret_cast<int *>(in_tensors_[0]->data_c())[0];       // num_elements
-  out0_ptr[1] = element_dtype_;
-  auto status = out_tensors_[1]->CopyTensorData(*in_tensors_[1]);  // elements_shape
-  if (status == RET_ERROR) {
-    MS_LOG(ERROR) << "copy tensor data failed!";
-    return RET_ERROR;
-  }
-  if (static_cast<int>(out_tensors_.size() - 2) != out0_ptr[0]) {
-    MS_LOG(ERROR) << "out_tensors_.size() - 2:" << out_tensors_.size() - 2
-                  << " must be equal num_elements:" << out0_ptr[0];
-  }
-  return RET_OK;
-}
+  // TODO: 实现
+  element_dtype_ = 0;
+  return RET_OK; }
 
 int TensorListReserveCPUKernel::ReSize() { return RET_OK; }
 
