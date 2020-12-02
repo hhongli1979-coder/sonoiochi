@@ -140,9 +140,9 @@ void Debugger::EnableDebugger() {
       MS_LOG(INFO) << "Getenv MS_DEBUGGER_HOST: " << env_host_str;
       host = std::string(env_host_str);
     } else {
-      MS_LOG(ERROR) << "Environment variable MS_DEBUGGER_HOST isn't a valid IP address. "
-                       "Please set environment variable MS_DEBUGGER_HOST=x.x.x.x to a valid IP";
       debugger_enabled_ = false;
+      MS_EXCEPTION(ValueError) << "Environment variable MS_DEBUGGER_HOST isn't a valid IP address. "
+                                  "Please set environment variable MS_DEBUGGER_HOST=x.x.x.x to a valid IP";
     }
   } else {
     MS_LOG(INFO) << "Environment variable MS_DEBUGGER_HOST doesn't exist. Using default debugger host: localhost";
@@ -156,8 +156,9 @@ void Debugger::EnableDebugger() {
       MS_LOG(INFO) << "Getenv MS_DEBUGGER_PORT: " << env_port_str;
       port = std::string(env_port_str);
     } else {
-      MS_LOG(ERROR) << "Environment variable MS_DEBUGGER_PORT is not valid. Custom port ranging from 1 to 65535";
       debugger_enabled_ = false;
+      MS_EXCEPTION(ValueError) << "Environment variable MS_DEBUGGER_PORT is not valid. Custom port ranging from 1 to "
+                                  "65535";
     }
   } else {
     MS_LOG(INFO) << "Environment variable MS_DEBUGGER_PORT doesn't exist. Using default debugger port: 50051";
