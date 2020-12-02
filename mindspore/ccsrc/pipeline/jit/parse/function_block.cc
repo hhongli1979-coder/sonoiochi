@@ -37,6 +37,24 @@ FunctionBlock::FunctionBlock(const Parser &parser) : parser_(parser) {
 
 void FunctionBlock::AddPrevBlock(const FunctionBlockPtr &block) { prev_blocks_.push_back(block.get()); }
 
+static bool CanBeIsolateNode(const AnfNodePtr &node) {
+  auto cnode = dyn_cast<CNode>(node);
+  if (cnode == nullptr || cnode->inputs().empty()) {
+    // Not a valid cnode, can not be isolate node.
+    return false;
+  }
+  auto prim = GetValueNode<PrimitivePtr>(cnode->inputs().at(0));
+  if (prim == nullptr) {
+    // Not a primitive cnode, it may have side effects or not,
+    // we should add it as an isolate node.
+    return true;
+  }
+  // For primitive cnode, only those with side effects can be isolate nodes.
+  auto effect_info = GetPrimEffectInfo(prim);
+  bool has_effects = (effect_info.memory || effect_info.io);
+  return has_effects;
+}
+
 // write variable records the variable name to corresponding node
 void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr &node) {
   MS_LOG(DEBUG) << func_graph_->ToString() << " write var " << var_name << " with node " << node->DebugString();
@@ -48,7 +66,7 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
     //   a = print(y)
     // when we write variable 'a = print(y)',
     // the cnode 'print(x)' should added as an isolate node.
-    if (!iter->second.second && iter->second.first->isa<CNode>()) {
+    if (!iter->second.second && CanBeIsolateNode(iter->second.first)) {
       func_graph_->AddIsolateNode(iter->second.first);
     }
     iter->second = std::make_pair(node, false);
@@ -355,7 +373,7 @@ void FunctionBlock::FindIsolateVariables() {
   // Add isolate nodes which is in unused set
   // and not found in used set.
   for (auto &node : unused) {
-    if (node->isa<CNode>() && used.find(node) == used.end()) {
+    if (used.find(node) == used.end() && CanBeIsolateNode(node)) {
       func_graph_->AddIsolateNode(node);
     }
   }

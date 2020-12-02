@@ -115,24 +115,6 @@ PrimitivePtr GetPrimitive(const CNodePtr &cnode) {
   return GetPrimitive(cnode->input(0));
 }
 
-// Gets primitive attribute value as a bool flag.
-bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr) {
-  if (prim != nullptr) {
-    auto flag = prim->GetAttr(attr);
-    if (flag && flag->isa<BoolImm>()) {
-      return GetValue<bool>(flag);
-    }
-  }
-  return false;
-}
-
-// Gets effect info from a primitive by its attributes.
-EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim) {
-  bool mem = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM);
-  bool io = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO);
-  return {EffectInfo::kDetected, mem, io, false};
-}
-
 // Gets func_graph from the given cnode, return nullptr if it is not a func graph call.
 FuncGraphPtr GetFuncGraph(const CNodePtr &cnode) {
   if (cnode != nullptr && !cnode->inputs().empty()) {
