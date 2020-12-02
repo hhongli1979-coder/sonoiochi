@@ -205,6 +205,22 @@ bool HasAbstractMonad(const AnfNodePtr &node) {
   return (abs && abs->isa<abstract::AbstractMonad>());
 }
 
+bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr) {
+  if (prim != nullptr) {
+    auto flag = prim->GetAttr(attr);
+    if (flag && flag->isa<BoolImm>()) {
+      return GetValue<bool>(flag);
+    }
+  }
+  return false;
+}
+
+EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim) {
+  bool mem = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM);
+  bool io = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO);
+  return {EffectInfo::kDetected, mem, io, false};
+}
+
 size_t NewSeenGeneration() {
   static size_t seen_generation = 0;
   return ++seen_generation;
