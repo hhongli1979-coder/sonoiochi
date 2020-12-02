@@ -27,22 +27,6 @@
 
 namespace mindspore {
 namespace lite {
-static const std::unordered_map<int, mindspore::TypeId> TF_TYPE_MAP = {
-  {tensorflow::DT_INT8, mindspore::kNumberTypeInt8},      {tensorflow::DT_UINT8, mindspore::kNumberTypeUInt8},
-  {tensorflow::DT_INT16, mindspore::kNumberTypeInt16},    {tensorflow::DT_UINT16, mindspore::kNumberTypeUInt16},
-  {tensorflow::DT_INT32, mindspore::kNumberTypeInt32},    {tensorflow::DT_INT64, mindspore::kNumberTypeInt64},
-  {tensorflow::DT_HALF, mindspore::kNumberTypeFloat16},   {tensorflow::DT_FLOAT, mindspore::kNumberTypeFloat32},
-  {tensorflow::DT_DOUBLE, mindspore::kNumberTypeFloat64}, {tensorflow::DT_COMPLEX64, mindspore::kNumberTypeComplex64},
-  {tensorflow::DT_BOOL, mindspore::kNumberTypeBool}};
-
-TypeId GetTFDataType(const tensorflow::DataType &tf_data_type) {
-  auto iter = TF_TYPE_MAP.find(tf_data_type);
-  if (iter == TF_TYPE_MAP.end()) {
-    MS_LOG(ERROR) << "unsupported TF data type: " << tf_data_type;
-    return kTypeUnknown;
-  }
-  return iter->second;
-}
 
 AnfNodePtr TFModelParser::GetAnfNode(const std::string &name) {
   AnfNodePtr ret = nullptr;
@@ -97,11 +81,12 @@ STATUS TFModelParser::ConvertConstTensor(const tensorflow::AttrValue &attr_value
       auto ret = ::memcpy_s(tensor_data, shape_size * sizeof(float), addr, shape_size * sizeof(float));
       if (ret != EOK) {
         MS_LOG(ERROR) << "memcpy_s failed";
+        delete[] tensor_data;
         return RET_ERROR;
       }
     }
-    param_value->set_tensor_addr(tensor_data);
     tensor_size = shape_size * sizeof(float);
+    param_value->SetTensorData(tensor_data, tensor_size);
   } else if (type == kNumberTypeInt32) {
     auto tensor_data = new (std::nothrow) int[shape_size];
     if (tensor_proto.int_val_size() == 1) {
@@ -115,11 +100,12 @@ STATUS TFModelParser::ConvertConstTensor(const tensorflow::AttrValue &attr_value
       auto ret = ::memcpy_s(tensor_data, shape_size * sizeof(int32_t), addr, shape_size * sizeof(int32_t));
       if (ret != EOK) {
         MS_LOG(ERROR) << "memcpy_s failed";
+        delete[] tensor_data;
         return RET_ERROR;
       }
     }
-    param_value->set_tensor_addr(tensor_data);
     tensor_size = shape_size * sizeof(int);
+    param_value->SetTensorData(tensor_data, tensor_size);
   } else if (type == kNumberTypeBool) {
     auto tensor_data = new (std::nothrow) int[shape_size];
     if (tensor_proto.bool_val_size() == 1) {
@@ -128,8 +114,8 @@ STATUS TFModelParser::ConvertConstTensor(const tensorflow::AttrValue &attr_value
         tensor_data[i] = value;
       }
     }
-    param_value->set_tensor_addr(tensor_data);
     tensor_size = shape_size * sizeof(int);
+    param_value->SetTensorData(tensor_data, tensor_size);
   } else {
     MS_LOG(ERROR) << "Unsupport dataType: " << type;
     return RET_ERROR;
@@ -138,7 +124,6 @@ STATUS TFModelParser::ConvertConstTensor(const tensorflow::AttrValue &attr_value
   std::vector<int> param_shape(shape_vector->begin(), shape_vector->end());
   param_value->set_tensor_shape(param_shape);
   param_value->set_tensor_type(type);
-  param_value->set_tensor_size(tensor_size);
   param_value->set_format(schema::Format::Format_NHWC);
   parameter->set_default_param(param_value);
   parameter->set_name("const_" + std::to_string(anf_node_map.size()) + "_parameter");
@@ -152,7 +137,7 @@ STATUS TFModelParser::ConvertParameter(const tensorflow::NodeDef &node, const Pa
   tensorflow::AttrValue attr_value;
   TypeId type = kNumberTypeFloat32;
   if (TensorFlowUtils::FindAttrValue(node, "dtype", &attr_value)) {
-    type = GetTFDataType(attr_value.type());
+    type = TensorFlowUtils::GetTFDataType(attr_value.type());
   }
   auto type_ptr = TypeIdToType(type);
 
@@ -414,7 +399,7 @@ STATUS TFModelParser::ConvertGraphOutputs() {
     auto cnode = funcGraphPtr->NewCNode(op_inputs);
     cnode->set_fullname_with_scope("return");
     funcGraphPtr->set_return(cnode);
-  } else {
+  } else if (output_nodes.size() == 1) {
     auto return_prim_ptr = GetReturnPrim();
     if (return_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "GetReturnPrim return nullptr";

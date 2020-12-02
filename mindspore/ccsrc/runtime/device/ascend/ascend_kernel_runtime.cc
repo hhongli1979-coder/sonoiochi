@@ -22,6 +22,8 @@
 #include <exception>
 #include <algorithm>
 #include <thread>
+#include <stack>
+#include "abstract/primitive_infer_map.h"
 #include "debug/data_dump/e2e_dump_util.h"
 #include "runtime/device/ascend/ascend_device_address.h"
 #include "runtime/device/cpu/mpi/mpi_interface.h"
@@ -39,6 +41,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/ascend/profiling/profiling_utils.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
+#include "backend/optimizer/common/helper.h"
 #include "runtime/device/ascend/ascend_memory_manager.h"
 #include "debug/tensor_load.h"
 #include "debug/data_dump/dump_json_parser.h"
@@ -57,6 +60,7 @@
 #include "utils/config_manager.h"
 #include "runtime/device/ascend/profiling/reporter/op_name_task_stream_reporter.h"
 #include "runtime/hccl_adapter/hccl_adapter.h"
+#include "backend/kernel_compiler/hccl/hccl_context.h"
 
 using ge::model_runner::ModelRunner;
 using mindspore::device::ascend::ProfilingManager;
@@ -109,6 +113,34 @@ std::string GetRankId() {
     MS_LOG(ERROR) << "Get hccl rankid failed, please set env RANK_ID";
   }
   return rank_id_str;
+}
+
+void InferShapeForNopNode(AnfNodePtr *input_node) {
+  MS_EXCEPTION_IF_NULL(*input_node);
+  if (!opt::IsNopNode(*input_node)) {
+    MS_LOG(INFO) << "Input node is not a nop node, no need infer.";
+    return;
+  }
+  MS_LOG(INFO) << "Infer shape for nop node.";
+  std::stack<AnfNodePtr> nop_road;
+  nop_road.push(*input_node);
+
+  while (true) {
+    auto input_node_with_idx = AnfAlgo::GetPrevNodeOutput(*input_node, 0);
+    auto in_node = input_node_with_idx.first;
+    MS_EXCEPTION_IF_NULL(in_node);
+    if (opt::IsNopNode(in_node)) {
+      nop_road.push(in_node);
+      *input_node = in_node;
+    } else {
+      break;
+    }
+  }
+  while (!nop_road.empty()) {
+    auto nop_node = nop_road.top();
+    AnfAlgo::InferShape(nop_node->cast<CNodePtr>());
+    nop_road.pop();
+  }
 }
 }  // namespace
 
@@ -236,7 +268,7 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
 #ifdef ENABLE_DEBUGGER
   if (debugger_ && debugger_->debugger_enabled()) {
     debugger_->SetTrainingDone(true);
-    debugger_->SendMetadata();
+    debugger_->SendMetadata(false);
   }
 #endif
   if (!initialized_) {
@@ -633,6 +665,15 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph *grap
     }
 
     if (dynamic_kernel->is_dynamic_shape()) {
+      auto kernel_node = dynamic_kernel->kernel_node();
+      MS_EXCEPTION_IF_NULL(kernel_node);
+      auto input_size = AnfAlgo::GetInputTensorNum(kernel_node);
+      for (size_t i = 0; i < input_size; i++) {
+        auto input_node_with_index = AnfAlgo::GetPrevNodeOutput(kernel_node, i);
+        auto input_node = input_node_with_index.first;
+        MS_EXCEPTION_IF_NULL(input_node);
+        InferShapeForNopNode(&input_node);
+      }
       dynamic_kernel->InferShape();
       dynamic_kernel->UpdateArgs();
     }
@@ -761,6 +802,11 @@ bool AscendKernelRuntime::ResetDevice() {
     stream_ = nullptr;
   }
 
+  if (!DestroySingleOpHccl()) {
+    MS_LOG(ERROR) << "Destroy hccl failed";
+    return false;
+  }
+
   if (rt_context_ != nullptr) {
     auto ret = rtCtxDestroy(rt_context_);
     if (ret != RT_ERROR_NONE) {
@@ -807,12 +853,38 @@ bool AscendKernelRuntime::HcclInit() {
     MS_LOG(ERROR) << "Hcom init failed.";
     return false;
   }
+  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    MS_LOG(INFO) << "PyNative hccl init";
+    return kernel::HcclContext::GetInstance().InitHccl();
+  }
+  return true;
+}
+
+bool AscendKernelRuntime::DestroySingleOpHccl() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+    return true;
+  }
+  if (!NeedDestroyHccl()) {
+    MS_LOG(INFO) << "Hccl is not enable, no need to close.";
+    return true;
+  }
+  if (!kernel::HcclContext::GetInstance().Finalize()) {
+    MS_LOG(ERROR) << "Hccl finalize failed";
+    return false;
+  }
+  MS_LOG(INFO) << "Hccl destroy successful.";
+  context_ptr->set_param<bool>(MS_CTX_ENABLE_HCCL, false);
   return true;
 }
 
 bool AscendKernelRuntime::DestroyHccl() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    return true;
+  }
   if (!NeedDestroyHccl()) {
     MS_LOG(INFO) << "Hccl is not enable, no need to close.";
     return true;
@@ -821,13 +893,11 @@ bool AscendKernelRuntime::DestroyHccl() {
   if (!HcclExecutorManager::GetInstance().Finalize()) {
     MS_LOG(ERROR) << "Dynamic Shape Hccl Finalize Failed";
   }
-
   bool res = hccl::FinalizeHccl();
   if (!res) {
     MS_LOG(ERROR) << "Hccl destroy failed";
     return false;
   }
-
   MS_LOG(INFO) << "Hccl destroy successful.";
   context_ptr->set_param<bool>(MS_CTX_ENABLE_HCCL, false);
   return true;

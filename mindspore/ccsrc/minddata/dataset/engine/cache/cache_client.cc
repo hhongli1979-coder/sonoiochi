@@ -41,15 +41,15 @@ Status CacheClient::Builder::Build(std::shared_ptr<CacheClient> *out) {
 }
 
 Status CacheClient::Builder::SanityCheck() {
-  CHECK_FAIL_RETURN_UNEXPECTED(session_id_ > 0, "session id must be positive");
-  CHECK_FAIL_RETURN_UNEXPECTED(cache_mem_sz_ >= 0, "cache memory size must not be negative. (0 implies unlimited");
-  CHECK_FAIL_RETURN_UNEXPECTED(num_connections_ > 0, "rpc connections must be positive");
-  CHECK_FAIL_RETURN_UNEXPECTED(prefetch_size_ > 0, "prefetch size must be positive");
-  CHECK_FAIL_RETURN_UNEXPECTED(!hostname_.empty(), "hostname must not be empty");
-  CHECK_FAIL_RETURN_UNEXPECTED(port_ > 1024, "Port must be in range (1025..65535)");
-  CHECK_FAIL_RETURN_UNEXPECTED(port_ <= 65535, "Port must be in range (1025..65535)");
-  CHECK_FAIL_RETURN_UNEXPECTED(hostname_ == "127.0.0.1",
-                               "now cache client has to be on the same host with cache server");
+  CHECK_FAIL_RETURN_SYNTAX_ERROR(session_id_ > 0, "session id must be positive");
+  CHECK_FAIL_RETURN_SYNTAX_ERROR(cache_mem_sz_ >= 0, "cache memory size must not be negative. (0 implies unlimited");
+  CHECK_FAIL_RETURN_SYNTAX_ERROR(num_connections_ > 0, "rpc connections must be positive");
+  CHECK_FAIL_RETURN_SYNTAX_ERROR(prefetch_size_ > 0, "prefetch size must be positive");
+  CHECK_FAIL_RETURN_SYNTAX_ERROR(!hostname_.empty(), "hostname must not be empty");
+  CHECK_FAIL_RETURN_SYNTAX_ERROR(port_ > 1024, "Port must be in range (1025..65535)");
+  CHECK_FAIL_RETURN_SYNTAX_ERROR(port_ <= 65535, "Port must be in range (1025..65535)");
+  CHECK_FAIL_RETURN_SYNTAX_ERROR(hostname_ == "127.0.0.1",
+                                 "now cache client has to be on the same host with cache server");
   return Status::OK();
 }
 
@@ -61,13 +61,11 @@ CacheClient::CacheClient(session_id_type session_id, uint64_t cache_mem_sz, bool
       spill_(spill),
       client_id_(-1),
       local_bypass_(false),
-      hostname_(std::move(hostname)),
-      port_(port),
       num_connections_(num_connections),
       prefetch_size_(prefetch_size),
       fetch_all_keys_(true) {
   cinfo_.set_session_id(session_id);
-  comm_ = std::make_shared<CacheClientGreeter>(hostname_, port_, num_connections_);
+  comm_ = std::make_shared<CacheClientGreeter>(hostname, port, num_connections_);
 }
 
 CacheClient::~CacheClient() {
@@ -99,8 +97,7 @@ CacheClient::~CacheClient() {
 void CacheClient::Print(std::ostream &out) const {
   out << "  Session id: " << session_id() << "\n  Cache crc: " << cinfo_.crc()
       << "\n  Server cache id: " << server_connection_id_ << "\n  Cache mem size: " << GetCacheMemSz()
-      << "\n  Spilling: " << std::boolalpha << isSpill() << "\n  Hostname: " << GetHostname()
-      << "\n  Port: " << GetPort() << "\n  Number of rpc workers: " << GetNumConnections()
+      << "\n  Spilling: " << std::boolalpha << isSpill() << "\n  Number of rpc workers: " << GetNumConnections()
       << "\n  Prefetch size: " << GetPrefetchSize() << "\n  Local client support: " << std::boolalpha
       << SupportLocalClient();
 }
@@ -217,7 +214,7 @@ Status CacheClient::CreateCache(uint32_t tree_crc, bool generate_id) {
   // That is allowed, however the crc better match!
   if (server_connection_id_) {
     if (cinfo_.crc() != tree_crc) {
-      RETURN_STATUS_UNEXPECTED("Attempt to re-use a cache for a different tree!");
+      RETURN_STATUS_UNEXPECTED("Cannot re-use a cache for a different tree!");
     }
     // Check the state of the server. For non-mappable case where there is a build phase and a fetch phase, we should
     // skip the build phase.
@@ -251,7 +248,7 @@ Status CacheClient::CreateCache(uint32_t tree_crc, bool generate_id) {
     }
     if (success) {
       // Attach to shared memory for local client
-      RETURN_IF_NOT_OK(comm_->AttachToSharedMemory(port_, &local_bypass_));
+      RETURN_IF_NOT_OK(comm_->AttachToSharedMemory(&local_bypass_));
       if (local_bypass_) {
         async_buffer_stream_ = std::make_shared<AsyncBufferStream>();
         RETURN_IF_NOT_OK(async_buffer_stream_->Init(this));

@@ -199,12 +199,13 @@ bool Dataset::Save(std::string dataset_path, int32_t num_files, std::string data
 // Constructor
 Dataset::Dataset() { tree_getters_ = std::make_shared<TreeGetters>(); }
 
-int64_t Dataset::GetDatasetSize() {
+int64_t Dataset::GetDatasetSize(bool estimate) {
   int64_t dataset_size;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), -1);
-  RETURN_SECOND_IF_ERROR(tree_getters_->Init(this->IRNode()), -1);
-  RETURN_SECOND_IF_ERROR(tree_getters_->GetDatasetSize(&dataset_size), -1);
+  std::shared_ptr<DatasetSizeGetter> size_getter = std::make_shared<DatasetSizeGetter>();
+  RETURN_SECOND_IF_ERROR(size_getter->Init(this->IRNode()), -1);
+  RETURN_SECOND_IF_ERROR(size_getter->GetDatasetSize(&dataset_size, estimate), -1);
   return dataset_size;
 }
 
@@ -539,7 +540,7 @@ ZipDataset::ZipDataset(const std::vector<std::shared_ptr<Dataset>> &datasets) {
 }
 #endif
 int64_t Dataset::GetBatchSize() {
-  int64_t batch_size;
+  int64_t batch_size = -1;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), -1);
   RETURN_SECOND_IF_ERROR(tree_getters_->Init(this->IRNode()), -1);
@@ -548,7 +549,7 @@ int64_t Dataset::GetBatchSize() {
 }
 
 int64_t Dataset::GetRepeatCount() {
-  int64_t repeat_count;
+  int64_t repeat_count = 0;
   std::unique_ptr<NativeRuntimeContext> runtime_context = std::make_unique<NativeRuntimeContext>();
   RETURN_SECOND_IF_ERROR(runtime_context->Init(), -1);
   RETURN_SECOND_IF_ERROR(tree_getters_->Init(this->IRNode()), 0);
@@ -782,12 +783,23 @@ Status SchemaObj::from_json(nlohmann::json json_obj) {
 
   return Status::OK();
 }
+
 Status SchemaObj::FromJSONString(const std::string &json_string) {
   try {
     nlohmann::json js = nlohmann::json::parse(json_string);
     CHECK_FAIL_RETURN_UNEXPECTED(js.find("columns") != js.end(),
                                  "\"columns\" node is required in the schema json JSON.");
     RETURN_IF_NOT_OK(from_json(js));
+  } catch (const std::exception &err) {
+    RETURN_STATUS_SYNTAX_ERROR("JSON string is failed to parse");
+  }
+  return Status::OK();
+}
+
+Status SchemaObj::ParseColumnString(const std::string &json_string) {
+  try {
+    nlohmann::json js = nlohmann::json::parse(json_string);
+    RETURN_IF_NOT_OK(parse_column(js));
   } catch (const std::exception &err) {
     RETURN_STATUS_SYNTAX_ERROR("JSON string is failed to parse");
   }

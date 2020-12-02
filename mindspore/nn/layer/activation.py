@@ -264,7 +264,7 @@ class LeakyReLU(Cell):
         >>> output = leaky_relu(input_x)
         >>> print(output)
         [[-0.2  4.  -1.6]
-         [ 2   -1.   9. ]]
+         [ 2.  -1.   9. ]]
     """
 
     def __init__(self, alpha=0.2):
@@ -365,14 +365,21 @@ class FastGelu(Cell):
     Applies FastGelu function to each element of the input. The input is a Tensor with any valid shape.
 
     FastGelu is defined as:
-    :math:`FastGelu(x_i) = \frac {x_i} {1 + \exp(-1.702 * \left| x_i \right|)} *
-                           \exp(0.851 * (x_i - \left| x_i \right|))`, where :math:`x_i` is the element of the input.
+
+    .. math::
+        FastGelu(x_i) = \frac {x_i} {1 + \exp(-1.702 * \left| x_i \right|)} *
+                           \exp(0.851 * (x_i - \left| x_i \right|))
+
+    where :math:`x_i` is the element of the input.
 
     Inputs:
         - **input_data** (Tensor) - The input of FastGelu with data type of float16 or float32.
 
     Outputs:
         Tensor, with the same type and shape as the `input_data`.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)

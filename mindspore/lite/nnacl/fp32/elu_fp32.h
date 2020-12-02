@@ -21,14 +21,17 @@
 
 typedef struct EluParameter {
   OpParameter op_parameter_;
+  // primitive parameter
   float alpha_;
+
+  // shape correlative
   int in_size_;
 } EluParameter;
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-int Elu(const float *input_data, float *output_data, EluParameter *parameter, int task_id);
+int Elu(const float *input_data, float *output_data, const EluParameter *parameter, int task_id);
 #ifdef __cplusplus
 }
 #endif

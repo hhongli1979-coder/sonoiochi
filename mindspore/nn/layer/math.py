@@ -25,7 +25,7 @@ from ...common import dtype as mstype
 from ..._checkparam import Validator as validator
 
 
-__all__ = ['ReduceLogSumExp', 'Range', 'LinSpace', 'LGamma', 'DiGamma', 'IGamma', 'MatMul', 'Moments']
+__all__ = ['ReduceLogSumExp', 'Range', 'LinSpace', 'LGamma', 'DiGamma', 'IGamma', 'LBeta', 'MatMul', 'Moments']
 
 
 @constexpr
@@ -48,10 +48,10 @@ class ReduceLogSumExp(Cell):
             Default : False.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor. With float16 or float32 data type.
+        - **x** (Tensor) - The input tensor. With float16 or float32 data type.
 
     Outputs:
-        Tensor, has the same dtype as the `input_x`.
+        Tensor, has the same dtype as the `x`.
 
         - If axis is (), and keep_dims is False,
           the output is a 0-D tensor representing the sum of all elements in the input tensor.
@@ -80,8 +80,8 @@ class ReduceLogSumExp(Cell):
         self.sum = P.ReduceSum(keep_dims)
         self.log = P.Log()
 
-    def construct(self, input_x):
-        exp = self.exp(input_x)
+    def construct(self, x):
+        exp = self.exp(x)
         sumexp = self.sum(exp, self.axis)
         logsumexp = self.log(sumexp)
         return logsumexp
@@ -227,11 +227,14 @@ class LGamma(Cell):
     when x is an integer less or equal to 0, return +inf
     when x = +/- inf, return +inf
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Inputs:
-        - **input_x** (Tensor) - The input tensor. Only float16, float32 are supported.
+        - **x** (Tensor) - The input tensor. Only float16, float32 are supported.
 
     Outputs:
-        Tensor, has the same shape and dtype as the `input_x`.
+        Tensor, has the same shape and dtype as the `x`.
 
     Supported Platforms:
         ``Ascend``
@@ -284,14 +287,14 @@ class LGamma(Cell):
         self.sin = P.Sin()
         self.isfinite = P.IsFinite()
 
-    def construct(self, input_x):
-        input_dtype = self.dtype(input_x)
+    def construct(self, x):
+        input_dtype = self.dtype(x)
         _check_input_dtype("input", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
-        infinity = self.fill(input_dtype, self.shape(input_x), self.inf)
+        infinity = self.fill(input_dtype, self.shape(x), self.inf)
 
-        need_to_reflect = self.less(input_x, 0.5)
-        neg_input = -input_x
-        z = self.select(need_to_reflect, neg_input, input_x - 1)
+        need_to_reflect = self.less(x, 0.5)
+        neg_input = -x
+        z = self.select(need_to_reflect, neg_input, x - 1)
 
         @constexpr
         def _calculate_x(z, k_base_lanczos_coeff, k_lanczos_coefficients):
@@ -307,12 +310,9 @@ class LGamma(Cell):
 
         log_y = self.log(x) + (z + self.one_half - t / log_t) * log_t + self.log_sqrt_two_pi
 
-        abs_input = self.abs(input_x)
+        abs_input = self.abs(x)
         abs_frac_input = abs_input - self.floor(abs_input)
-        input_x = self.select(self.lessequal(input_x, 0.0),
-                              self.select(self.equal(abs_frac_input, 0.0),
-                                          infinity, input_x),
-                              input_x)
+        x = self.select(self.lessequal(x, 0.0), self.select(self.equal(abs_frac_input, 0.0), infinity, x), x)
         reduced_frac_input = self.select(self.greater(abs_frac_input, 0.5),
                                          1 - abs_frac_input, abs_frac_input)
         reflection_denom = self.log(self.sin(self.pi * reduced_frac_input))
@@ -323,7 +323,7 @@ class LGamma(Cell):
 
         result = self.select(need_to_reflect, reflection, log_y)
 
-        return self.select(self.isfinite(input_x), result, infinity)
+        return self.select(self.isfinite(x), result, infinity)
 
 
 class DiGamma(Cell):
@@ -346,11 +346,14 @@ class DiGamma(Cell):
 
         digamma(x) = digamma(1 - x) - pi * cot(pi * x)
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Inputs:
-        - **input_x** (Tensor[Number]) - The input tensor. Only float16, float32 are supported.
+        - **x** (Tensor[Number]) - The input tensor. Only float16, float32 are supported.
 
     Outputs:
-        Tensor, has the same shape and dtype as the `input_x`.
+        Tensor, has the same shape and dtype as the `x`.
 
     Examples:
         >>> input_x = Tensor(np.array([2, 3, 4]).astype(np.float32))
@@ -391,12 +394,12 @@ class DiGamma(Cell):
         self.cos = P.Cos()
         self.logicaland = P.LogicalAnd()
 
-    def construct(self, input_x):
-        input_dtype = self.dtype(input_x)
-        _check_input_dtype("input x", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
-        need_to_reflect = self.less(input_x, 0.5)
-        neg_input = -input_x
-        z = self.select(need_to_reflect, neg_input, input_x - 1)
+    def construct(self, x):
+        input_dtype = self.dtype(x)
+        _check_input_dtype("input_x", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        need_to_reflect = self.less(x, 0.5)
+        neg_input = -x
+        z = self.select(need_to_reflect, neg_input, x - 1)
 
         @constexpr
         def _calculate_num_denom(z, k_base_lanczos_coeff, k_lanczos_coefficients):
@@ -413,16 +416,16 @@ class DiGamma(Cell):
 
         y = log_t + num / denom - self.k_lanczos_gamma / t
 
-        reduced_input = input_x + self.abs(self.floor(input_x + 0.5))
+        reduced_input = x + self.abs(self.floor(x + 0.5))
         reflection = y - self.pi * self.cos(self.pi * reduced_input) / self.sin(self.pi * reduced_input)
         real_result = self.select(need_to_reflect, reflection, y)
-        nan = self.fill(self.dtype(input_x), self.shape(input_x), np.nan)
+        nan = self.fill(self.dtype(x), self.shape(x), np.nan)
 
-        return self.select(self.logicaland(self.less(input_x, 0), self.equal(input_x, self.floor(input_x))),
+        return self.select(self.logicaland(self.less(x, 0), self.equal(x, self.floor(x))),
                            nan, real_result)
 
 
-eps_fp16 = Tensor(np.finfo(np.float16).eps, mstype.float16)
+eps_fp64 = Tensor(np.finfo(np.float64).eps, mstype.float64)
 eps_fp32 = Tensor(np.finfo(np.float32).eps, mstype.float32)
 
 def _while_helper_func(cond, body, vals):
@@ -441,8 +444,8 @@ def _IgammaSeries(ax, x, a, enabled):
     dtype = P.DType()
     select = P.Select()
 
-    if dtype(ax) == mstype.float16:
-        epsilon = eps_fp16
+    if dtype(ax) == mstype.float64:
+        epsilon = eps_fp64
     else:
         epsilon = eps_fp32
 
@@ -493,8 +496,8 @@ def _IgammacContinuedFraction(ax, x, a, enabled):
     dtype = P.DType()
     select = P.Select()
 
-    if dtype(ax) == mstype.float16:
-        epsilon = eps_fp16
+    if dtype(ax) == mstype.float64:
+        epsilon = eps_fp64
     else:
         epsilon = eps_fp32
 
@@ -609,10 +612,13 @@ class IGamma(Cell):
 
     Above :math:`Q(a, x)` is the upper regularized complete Gamma function.
 
+    Supported Platforms:
+        ``Ascend``
+
     Inputs:
-        - **a** (Tensor) - The input tensor. With float16 or float32 data type. `a` should have
+        - **a** (Tensor) - The input tensor. With float32 or float64 data type. `a` should have
           the same dtype with `x`.
-        - **x** (Tensor) - The input tensor. With float16 or float32 data type. `x` should have
+        - **x** (Tensor) - The input tensor. With float32 or float64 data type. `x` should have
           the same dtype with `a`.
 
     Outputs:
@@ -630,7 +636,7 @@ class IGamma(Cell):
     def __init__(self):
         super(IGamma, self).__init__()
         # const numbers
-        self.log_maxfloat16 = Tensor(np.log(np.finfo(np.float16).max), mstype.float16)
+        self.log_maxfloat64 = Tensor(np.log(np.finfo(np.float64).max), mstype.float64)
         self.log_maxfloat32 = Tensor(np.log(np.finfo(np.float32).max), mstype.float32)
 
         # operations
@@ -655,17 +661,19 @@ class IGamma(Cell):
     def construct(self, a, x):
         a_dtype = self.dtype(a)
         x_dtype = self.dtype(x)
-        _check_input_dtype("input_a", a_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        _check_input_dtype("input_a", a_dtype, [mstype.float32, mstype.float64], self.cls_name)
         _check_input_dtype("input_x", x_dtype, a_dtype, self.cls_name)
         domain_error = self.logicalor(self.less(x, 0), self.less(a, 0))
         use_igammac = self.logicaland(self.greater(x, 1), self.greater(x, a))
         ax = a * self.log(x) - x - self.lgamma(a)
-        boradcastto = P.BroadcastTo(self.shape(ax))
-        a = boradcastto(a)
-        x = boradcastto(x)
+        para_shape = self.shape(ax)
+        boradcastto = P.BroadcastTo(para_shape)
+        if para_shape != ():
+            x = boradcastto(x)
+            y = boradcastto(y)
         x_is_zero = self.equal(x, 0)
-        if a_dtype == mstype.float16:
-            log_maxfloat = self.log_maxfloat16
+        if a_dtype == mstype.float64:
+            log_maxfloat = self.log_maxfloat64
         else:
             log_maxfloat = self.log_maxfloat32
         underflow = self.less(ax, self.neg(log_maxfloat))
@@ -677,6 +685,104 @@ class IGamma(Cell):
         output = self.select(x_is_zero, self.zeroslike(output), output)
         output = self.select(domain_error, self.fill(self.dtype(a), self.shape(a), np.nan), output)
         return output
+
+
+class LBeta(Cell):
+    r"""
+    This is semantically equal to lgamma(x) + lgamma(y) - lgamma(x + y).
+
+    The method is more accurate for arguments above 8. The reason for accuracy loss in the naive computation
+    is catastrophic cancellation between the lgammas. This method avoids the numeric cancellation by explicitly
+    decomposing lgamma into the Stirling approximation and an explicit log_gamma_correction, and cancelling
+    the large terms from the Striling analytically.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Inputs:
+        - **x** (Tensor) - The input tensor. With float16 or float32 data type. `x` should have
+          the same dtype with `y`.
+        - **y** (Tensor) - The input tensor. With float16 or float32 data type. `y` should have
+          the same dtype with `x`.
+
+    Outputs:
+        Tensor, has the same dtype as `x` and `y`.
+
+    Examples:
+        >>> input_x = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
+        >>> input_y = Tensor(np.array([2.0, 3.0, 14.0, 15.0]).astype(np.float32))
+        >>> lbeta = nn.LBeta()
+        >>> output = lbeta(input_a, input_x)
+        >>> print (output)
+        [-1.7917596  -4.094345  -12.000229  -14.754799]
+    """
+
+    def __init__(self):
+        super(LBeta, self).__init__()
+        # const numbers
+        self.log_2pi = np.log(2 * np.pi)
+        self.minimax_coeff = [-0.165322962780713e-02,
+                              0.837308034031215e-03,
+                              -0.595202931351870e-03,
+                              0.793650666825390e-03,
+                              -0.277777777760991e-02,
+                              0.833333333333333e-01]
+
+        # operations
+        self.log = P.Log()
+        self.log1p = P.Log1p()
+        self.less = P.Less()
+        self.select = P.Select()
+        self.shape = P.Shape()
+        self.dtype = P.DType()
+        self.lgamma = LGamma()
+
+    def construct(self, x, y):
+        x_dtype = self.dtype(x)
+        y_dtype = self.dtype(y)
+        _check_input_dtype("input_x", x_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        _check_input_dtype("input_y", y_dtype, x_dtype, self.cls_name)
+        x_plus_y = x + y
+        para_shape = self.shape(x_plus_y)
+        boradcastto = P.BroadcastTo(para_shape)
+        if para_shape != ():
+            x = boradcastto(x)
+            y = boradcastto(y)
+        comp_less = self.less(x, y)
+        x_min = self.select(comp_less, x, y)
+        y_max = self.select(comp_less, y, x)
+
+        @constexpr
+        def _log_gamma_correction(x, minimax_coeff):
+            inverse_x = 1. / x
+            inverse_x_squared = inverse_x * inverse_x
+            accum = minimax_coeff[0]
+            for i in range(1, 6):
+                accum = accum * inverse_x_squared + minimax_coeff[i]
+            return accum * inverse_x
+
+        log_gamma_correction_x = _log_gamma_correction(x_min, self.minimax_coeff)
+        log_gamma_correction_y = _log_gamma_correction(y_max, self.minimax_coeff)
+        log_gamma_correction_x_y = _log_gamma_correction(x_plus_y, self.minimax_coeff)
+
+        # Two large arguments case: y >= x >= 8.
+        log_beta_two_large = 0.5 * self.log_2pi - 0.5 * self.log(y_max) \
+                        + log_gamma_correction_x + log_gamma_correction_y - log_gamma_correction_x_y \
+                        + (x_min - 0.5) * self.log(x_min / (x_min + y_max)) - y_max * self.log1p(x_min / y_max)
+
+        cancelled_stirling = -1 * (x_min + y_max - 0.5) * self.log1p(x_min / y_max) - x_min * self.log(y_max) + x_min
+        correction = log_gamma_correction_y - log_gamma_correction_x_y
+        log_gamma_difference_big_y = correction + cancelled_stirling
+
+        # One large argument case: x < 8, y >= 8.
+        log_beta_one_large = self.lgamma(x_min) + log_gamma_difference_big_y
+
+        # Small arguments case: x <= y < 8.
+        log_beta_small = self.lgamma(x_min) + self.lgamma(y_max) - self.lgamma(x_min + y_max)
+        comp_xless8 = self.less(x_min, 8)
+        comp_yless8 = self.less(y_max, 8)
+        temp = self.select(comp_yless8, log_beta_small, log_beta_one_large)
+        return self.select(comp_xless8, temp, log_beta_two_large)
 
 
 @constexpr

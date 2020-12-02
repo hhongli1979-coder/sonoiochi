@@ -38,16 +38,28 @@ bool TfliteInputsOrderExchangePass::Run(const FuncGraphPtr &graph) {
       auto inputs = cnode->inputs();
       inputs.pop_back();
       cnode->set_inputs(inputs);
+
+      auto input_quant_params = primitive_c->input_quant_params();
+      input_quant_params[0] = input_quant_params.at(2);
+      input_quant_params.pop_back();
+      primitive_c->set_input_quant_params(input_quant_params);
       continue;
     }
 
     if (opt::GetCNodeType(node) == schema::PrimitiveType_Split && cnode->inputs().size() == split_inputs_size) {
       cnode->set_input(1, cnode->input(2));
+      auto inputs = cnode->inputs();
+      inputs.pop_back();
+      cnode->set_inputs(inputs);
+
+      auto input_quant_params = primitive_c->input_quant_params();
+      input_quant_params[0] = input_quant_params.at(1);
+      input_quant_params.pop_back();
+      primitive_c->set_input_quant_params(input_quant_params);
       continue;
     }
 
     if (opt::GetCNodeType(node) == schema::PrimitiveType_Reduce ||
-        opt::GetCNodeType(node) == schema::PrimitiveType_StridedSlice ||
         opt::GetCNodeType(node) == schema::PrimitiveType_ArgMin ||
         opt::GetCNodeType(node) == schema::PrimitiveType_ArgMax ||
         opt::GetCNodeType(node) == schema::PrimitiveType_SpaceToBatch ||
@@ -55,9 +67,10 @@ bool TfliteInputsOrderExchangePass::Run(const FuncGraphPtr &graph) {
         opt::GetCNodeType(node) == schema::PrimitiveType_SpaceToBatchND ||
         opt::GetCNodeType(node) == schema::PrimitiveType_BatchToSpaceND ||
         opt::GetCNodeType(node) == schema::PrimitiveType_SpaceToDepth ||
-        (opt::GetCNodeType(node) == schema::PrimitiveType_Pad &&
+        (opt::GetCNodeType(node) == schema::PrimitiveType_Pad && primitive_c->primitiveT()->value.AsPad() != nullptr &&
          primitive_c->primitiveT()->value.AsPad()->paddingMode == schema::PaddingMode_CONSTANT) ||
         (opt::GetCNodeType(node) == schema::PrimitiveType_Resize &&
+         primitive_c->primitiveT()->value.AsResize() != nullptr &&
          primitive_c->primitiveT()->value.AsResize()->newHeight != 0 &&
          primitive_c->primitiveT()->value.AsResize()->newWidth != 0)) {
       std::vector<AnfNodePtr> new_inputs;

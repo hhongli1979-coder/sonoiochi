@@ -210,7 +210,8 @@ void CocoOp::Print(std::ostream &out, bool show_all) const {
     // Call the super class for displaying any common detailed info
     ParallelOp::Print(out, show_all);
     // Then show any custom derived-internal stuff
-    out << "\nNumber of rows: " << num_rows_ << "\nCOCO Directory: " << image_folder_path_ << "\n\n";
+    out << "\nNumber of rows: " << num_rows_ << "\nCOCO Directory: " << image_folder_path_
+        << "\nDecode: " << (decode_ ? "yes" : "no") << "\n\n";
   }
 }
 
@@ -677,39 +678,6 @@ Status CocoOp::ComputeColMap() {
   } else {
     MS_LOG(WARNING) << "Column name map is already set!";
   }
-  return Status::OK();
-}
-
-// Get Dataset size
-Status CocoOp::GetDatasetSize(int64_t *dataset_size) {
-  if (dataset_size_ > 0) {
-    *dataset_size = dataset_size_;
-    return Status::OK();
-  }
-  int64_t num_rows = 0, sample_size;
-  std::string task_type;
-  switch (task_type_) {
-    case TaskType::Detection:
-      task_type = "Detection";
-      break;
-    case TaskType::Keypoint:
-      task_type = "Keypoint";
-      break;
-    case TaskType::Panoptic:
-      task_type = "Panoptic";
-      break;
-    case TaskType::Stuff:
-      task_type = "Stuff";
-      break;
-  }
-  if (image_ids_.size() == 0) {
-    RETURN_IF_NOT_OK(CountTotalRows(image_folder_path_, annotation_path_, task_type, &num_rows));
-  } else {
-    num_rows = image_ids_.size();
-  }
-  sample_size = sampler_->CalculateNumSamples(num_rows);
-  *dataset_size = sample_size;
-  dataset_size_ = *dataset_size;
   return Status::OK();
 }
 
