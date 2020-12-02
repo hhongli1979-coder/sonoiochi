@@ -17,7 +17,7 @@
 
 """The names of functional part are summarized here."""
 
-from mindspore.common._register_for_tensor import tensor_operator_registry
+from mindspore.common.register_for_tensor import tensor_operator_registry
 from .primitive import Primitive
 from . import operations as P
 from .operations import _grad_ops

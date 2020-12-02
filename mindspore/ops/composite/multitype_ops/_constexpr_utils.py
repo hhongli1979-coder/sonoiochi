@@ -128,11 +128,13 @@ def is_same_type(inst, type_):
     """
     return inst == type_
 
+
 @constexpr
 def check_valid_dim(dim, name):
     if dim not in (1, 2):
         raise ValueError(
             f"For {name}, inputs dim must be 1d or 2d")
+
 
 @constexpr
 def check_valid_type(data_type, value_type, name):
@@ -424,7 +426,7 @@ def compute_new_shape(origin_shape, indexes_shapes_info):
 
 @constexpr
 def convert_int_to_slice(tuple_indexes):
-    tuple_indexes_new = tuple(slice(i, i+1, 1) for i in tuple_indexes)
+    tuple_indexes_new = tuple(slice(i, i + 1, 1) for i in tuple_indexes)
     return tuple_indexes_new
 
 
@@ -809,5 +811,107 @@ def mstype_eq(x, y):
 
 @constexpr
 def scalar_to_tensor(x):
-    """Convert a scalar to a tensor"""
+    """Convert a scalar to a tensor."""
     return Tensor(x)
+
+
+@constexpr
+def scalar_add(x, y):
+    """Scalar add scalar."""
+    return x + y
+
+
+@constexpr
+def scalar_sub(x, y):
+    """Scalar sub scalar."""
+    return x - y
+
+
+@constexpr
+def scalar_mul(x, y):
+    """Scalar mul scalar."""
+    return x * y
+
+
+@constexpr
+def scalar_div(x, y):
+    """Scalar div scalar."""
+    return x / y
+
+
+@constexpr
+def scalar_mod(x, y):
+    """Scalar mod scalar."""
+    return x % y
+
+
+@constexpr
+def scalar_floordiv(x, y):
+    """Scalar floordiv scalar."""
+    return x // y
+
+
+@constexpr
+def scalar_pow(x, y):
+    """Scalar pow scalar."""
+    return x ** y
+
+
+@constexpr
+def scalar_equal(x, y):
+    """Scalar equal scalar."""
+    return x == y
+
+
+@constexpr
+def scalar_not_equal(x, y):
+    """Scalar not equal scalar."""
+    return x != y
+
+
+@constexpr
+def scalar_greater(x, y):
+    """Scalar greater scalar."""
+    return x > y
+
+
+@constexpr
+def scalar_greater_equal(x, y):
+    """Scalar greater equal scalar."""
+    return x >= y
+
+
+@constexpr
+def scalar_less(x, y):
+    """Scalar less scalar."""
+    return x < y
+
+
+@constexpr
+def scalar_less_equal(x, y):
+    """Scalar less equal scalar."""
+    return x <= y
+
+
+@constexpr
+def scalar_and(x, y):
+    """Scalar and scalar."""
+    return x and y
+
+
+@constexpr
+def scalar_or(x, y):
+    """Scalar or scalar."""
+    return x or y
+
+
+@constexpr
+def scalar_not(x):
+    """Scalar not."""
+    return not x
+
+
+@constexpr
+def scalar_neg(x):
+    """Scalar negative."""
+    return -x

@@ -14,8 +14,10 @@
 # ============================================================================
 
 """Implementation for internal polymorphism `logical not` operations."""
-from mindspore.ops.composite import base
-from mindspore.ops import functional as F
+
+from . import _constexpr_utils as const_utils
+from ... import functional as F
+from ...composite import base
 
 # logical_not is a metagraph object which will generate function according to input type
 # using ".register" decorator
@@ -23,27 +25,29 @@ logical_not = base.MultitypeFuncGraph("logical_not", True)
 
 
 @logical_not.register("Number")
-def _logical_not_scala(x):
+def _number_logical_not(x):
     """
-    Return logical not operation result of x.
+    A number logical not.
 
     Args:
-       x(Number): Number.
+       x(Number): The input number.
 
     Returns:
-       bool, Return logical not operation result of x.
+       bool, equal to 'not x'.
    """
-    return F.bool_not(x.__bool__())
+    return const_utils.scalar_not(x)
 
 
 @logical_not.register("Tensor")
-def _logical_not_tensor(x):
+def _tensor_logical_not(x):
     """
-    Return logical not operation result of x.
+    A tensor logical not  by element wise..
+
     Args:
-       x(Tensor): Tensor.
+       x(Tensor): The input tensor whose dtype is bool.
+
     Returns:
-       Tensor, Return logical not operation result of x.
+       Tensor, the dtype is bool, and the shape is same as x.
    """
     if F.isconstant(x):
         return F.bool_not(x.__bool__())
@@ -59,6 +63,20 @@ def _logical_not_tuple(x):
        x(Tuple): The input tuple.
 
     Returns:
-       bool, Return logical not operation result of x.
+       bool, equal to len(x) == 0.
    """
-    return F.bool_not(x.__bool__())
+    return const_utils.scalar_not(x.__bool__())
+
+
+@logical_not.register("List")
+def _logical_not_list(x):
+    """
+    Return logical not operation result of a list object.
+
+    Args:
+       x(List): The input list.
+
+    Returns:
+       bool, equal to len(x) == 0.
+   """
+    return const_utils.scalar_not(x.__bool__())

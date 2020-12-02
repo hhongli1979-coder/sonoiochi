@@ -15,9 +15,9 @@
 
 """Implementation for internal polymorphism `not equal` operations."""
 
-from ...composite import base
+from . import _constexpr_utils as const_utils
 from ... import functional as F
-
+from ...composite import base
 
 not_equal = base.MultitypeFuncGraph("not_equal", True)
 """
@@ -27,108 +27,41 @@ using ".register" decorator
 
 
 @not_equal.register("Number", "Number")
-def _not_equal_scalar(x, y):
-    """
-    Determine if two numbers is not equal.
-
-    Args:
-       x (Number): x
-       y (NUmber): y
-
-    Returns:
-       bool, if x != y return true, x == y return false.
-   """
-    return not F.scalar_eq(x, y)
-
-
 @not_equal.register("String", "String")
-def _not_equal_string(x, y):
-    """
-    Determine if two strings are not equal.
-
-    Args:
-       x: str
-       y: str
-
-    Returns:
-       bool, if x != y return true, x == y return false.
-   """
-    return not F.string_eq(x, y)
-
-
 @not_equal.register("String", "None")
-def _string_not_equal_none(x, y):
-    """
-    Determine if string not equals none.
-
-    Args:
-       x: str.
-       y: None.
-
-    Returns:
-       bool, return True.
-   """
-    return True
-
-
 @not_equal.register("None", "String")
-def _none_not_equal_string(x, y):
-    """
-    Determine if string not equals none.
-
-    Args:
-       x: None.
-       y: str.
-
-    Returns:
-       bool, return True.
-   """
-    return True
-
-
 @not_equal.register("None", "None")
-def _none_not_equal_none(x, y):
-    """
-    Determine if none not equals none.
-
-    Args:
-       x: None.
-       y: None.
-
-    Returns:
-       bool, return False.
-   """
-    return False
-
-
 @not_equal.register("Number", "None")
-def _scalar_not_equal_none(x, y):
-    """
-    Determine if number not equals none.
-
-    Args:
-       x: Number.
-       y: None.
-
-    Returns:
-       bool, return True.
-   """
-    return True
-
-
 @not_equal.register("None", "Number")
-def _none_not_equal_scalar(x, y):
+def _scalar_not_equal_scalar(x, y):
     """
-    Determine if number not_equals none.
+    Determine if two numbers are not equal.
 
     Args:
-       x: None.
-       y: NUmber.
+       x (Scalar): The first scalar.
+       y (Scalar): The second scalar.
 
     Returns:
-       bool, return True.
+       bool, equal to x != y.
    """
-    return True
+    return const_utils.scalar_not_equal(x, y)
+
+
+@not_equal.register("Tensor", "Number")
+@not_equal.register("Number", "Tensor")
+@not_equal.register("Tensor", "Tensor")
+def _tensor_not_equal_tensor(x, y):
+    """
+    Determine if two tensors are not_equal.
+
+    Args:
+       x : Tensor.
+       y : Tensor.
+
+    Returns:
+       bool, if x == y return true, x != y return false.
+   """
+    return F.not_equal(x, y)
 
 
 @not_equal.register("Tuple", "Tuple")
@@ -137,8 +70,8 @@ def _not_euqal_tuple(x, y):
     Determine if two tuples are not equal by element.
 
     Args:
-       x (tuple): x
-       y (tuple): y
+       x (tuple): The first tuple.
+       y (tuple): The second tuple.
 
     Returns:
        bool, if x and y are not equal by element return true, else return false.
@@ -152,8 +85,8 @@ def _not_euqal_list(x, y):
     Determine if two lists are not equal by element.
 
     Args:
-       x (list): x
-       y (list): y
+       x (list): The first list.
+       y (list): The second list.
 
     Returns:
        bool, if x and y are not equal by element return true, else return false.
@@ -189,23 +122,6 @@ def _none_not_equal_tuple(x, y):
        bool, return True.
    """
     return True
-
-
-@not_equal.register("Tensor", "Number")
-@not_equal.register("Number", "Tensor")
-@not_equal.register("Tensor", "Tensor")
-def _tensor_not_equal_tensor(x, y):
-    """
-    Determine if two tensors are not_equal.
-
-    Args:
-       x : Tensor.
-       y : Tensor.
-
-    Returns:
-       bool, if x == y return true, x != y return false.
-   """
-    return F.not_equal(x, y)
 
 
 @not_equal.register("Tensor", "None")

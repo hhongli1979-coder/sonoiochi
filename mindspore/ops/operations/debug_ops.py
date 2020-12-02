@@ -265,6 +265,11 @@ class InsertGradientOf(PrimitiveWithInfer):
     def infer_dtype(self, x_type):
         return x_type
 
+    def infer_value(self, x):
+        if x is not None:
+            return x
+        return None
+
 
 class HookBackward(PrimitiveWithInfer):
     """

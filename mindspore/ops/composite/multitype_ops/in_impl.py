@@ -15,8 +15,8 @@
 
 """Implementation for internal polymorphism `in` operations."""
 
-from . import _constexpr_utils as const_utils
 from . import _compile_utils as compile_utils
+from . import _constexpr_utils as const_utils
 from ... import functional as F
 from ...composite import base
 

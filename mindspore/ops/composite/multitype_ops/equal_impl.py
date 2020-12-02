@@ -15,9 +15,8 @@
 
 """Implementation for internal polymorphism `equal` operations."""
 from . import _constexpr_utils as const_utils
-from ...composite import base
 from ... import functional as F
-
+from ...composite import base
 
 equal = base.MultitypeFuncGraph("equal", True)
 """
@@ -26,118 +25,52 @@ using ".register" decorator
 """
 
 
-@equal.register("Bool", "Bool")
-def _equal_bool(x, y):
-    """
-    Determine if two bool objects are equal.
-
-    Args:
-       x (bool): first input bool object.
-       y (bool): second input bool object.
-
-    Returns:
-       bool, if x == y return true, x != y return false.
-   """
-    return F.bool_eq(x, y)
-
-
+@equal.register("String", "String")
 @equal.register("Number", "Number")
-def _equal_scalar(x, y):
+@equal.register("String", "None")
+@equal.register("None", "String")
+@equal.register("None", "None")
+@equal.register("Number", "None")
+@equal.register("None", "Number")
+@equal.register("mstype", "mstype")
+def _scalar_equal_scalar(x, y):
     """
     Determine if two numbers are equal.
 
     Args:
-       x (Number): first input number.
-       y (NUmber): second input number.
+       x (Scalar): The first scalar.
+       y (Scalar): The second scalar.
 
     Returns:
-       bool, if x == y return true, x != y return false.
+       bool, equal to x == y.
    """
-    return F.scalar_eq(x, y)
+    return const_utils.scalar_equal(x, y)
 
 
-@equal.register("mstype", "mstype")
-def _equal_mstype(x, y):
+@equal.register("Tensor", "Number")
+@equal.register("Number", "Tensor")
+@equal.register("Tensor", "Tensor")
+def _tensor_equal(x, y):
     """
-    Determine if two mindspore types are equal.
+    Determine if two tensors are equal by element wise.
 
     Args:
-       x (mstype): first input mindspore type.
-       y (mstype): second input mindspore type.
+       x (Tensor, Number): first input.
+       y (Tensor, Number): second input.
 
     Returns:
-       bool, if x == y return true, x != y return false.
+       Tensor, the dtype is bool.
    """
-    return const_utils.mstype_eq(x, y)
+    return F.equal(x, y)
 
 
-@equal.register("String", "String")
-def _equal_string(x, y):
+@equal.register("Tensor", "None")
+def _tensor_equal_none(x, y):
     """
-    Determine if two strings are equal.
+    Determine if tensor equal none.
 
     Args:
-       x (str): first input string.
-       y (str): second input string.
-
-    Returns:
-       bool, if x == y return true, x != y return false.
-   """
-    return F.string_eq(x, y)
-
-
-@equal.register("String", "None")
-def _string_equal_none(x, y):
-    """
-    Determine if string equals none.
-
-    Args:
-       x (str): first input string.
-       y (None) second input None.
-
-    Returns:
-       bool, return false.
-   """
-    return False
-
-
-@equal.register("None", "String")
-def _none_equal_string(x, y):
-    """
-    Determine if string equals none.
-
-    Args:
-       x (None): first input None.
-       y (str): second input string.
-
-    Returns:
-       bool, return false.
-   """
-    return False
-
-
-@equal.register("None", "None")
-def _none_equal_none(x, y):
-    """
-    Determine if none equals none.
-
-    Args:
-       x (None): first input None.
-       y (None): second input None.
-
-    Returns:
-       bool, return true.
-   """
-    return True
-
-
-@equal.register("Number", "None")
-def _scalar_equal_none(x, y):
-    """
-    Determine if number equals none.
-
-    Args:
-       x (Number): first input number.
+       x (Tensor): first input tensor.
        y (None): second input None.
 
     Returns:
@@ -146,14 +79,14 @@ def _scalar_equal_none(x, y):
     return False
 
 
-@equal.register("None", "Number")
-def _none_equal_scalar(x, y):
+@equal.register("None", "Tensor")
+def _none_equal_tensor(x, y):
     """
-    Determine if number equals none.
+    Determine if tensor equal none.
 
     Args:
        x (None): first input None.
-       y (Number): second input Number.
+       y (Tensor): second input tensor.
 
     Returns:
        bool, return false.
@@ -162,7 +95,7 @@ def _none_equal_scalar(x, y):
 
 
 @equal.register("Tuple", "Tuple")
-def _euqal_tuple(x, y):
+def _tuple_euqal_tuple(x, y):
     """
     Determine if two tuples are equal by element.
 
@@ -177,7 +110,7 @@ def _euqal_tuple(x, y):
 
 
 @equal.register("List", "List")
-def _euqal_list(x, y):
+def _list_euqal_list(x, y):
     """
     Determine if two lists are equal by element.
 
@@ -214,53 +147,6 @@ def _none_equal_tuple(x, y):
     Args:
        x (None): first input None.
        y (tuple): second input tuple.
-
-    Returns:
-       bool, return false.
-   """
-    return False
-
-
-@equal.register("Tensor", "Number")
-@equal.register("Number", "Tensor")
-@equal.register("Tensor", "Tensor")
-def _tensor_equal_tensor(x, y):
-    """
-    Determine if two tensors are equal.
-
-    Args:
-       x (Tensor): first input tensor.
-       y (Tensor): second input tensor.
-
-    Returns:
-       bool, if x == y return true, x != y return false.
-   """
-    return F.equal(x, y)
-
-
-@equal.register("Tensor", "None")
-def _tensor_equal_none(x, y):
-    """
-    Determine if tensor equal none.
-
-    Args:
-       x (Tensor): first input tensor.
-       y (None): second input None.
-
-    Returns:
-       bool, return false.
-   """
-    return False
-
-
-@equal.register("None", "Tensor")
-def _none_equal_tensor(x, y):
-    """
-    Determine if tensor equal none.
-
-    Args:
-       x (None): first input None.
-       y (Tensor): second input tensor.
 
     Returns:
        bool, return false.

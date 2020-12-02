@@ -18,9 +18,9 @@ from . import _constexpr_utils as const_utils
 from ... import functional as F
 from ... import operations as P
 from ...composite import base
-from ....common.tensor import Tensor
 from ....common import dtype as mstype
-from ....common._register_for_tensor import tensor_operator_registry
+from ....common.register_for_tensor import tensor_operator_registry
+from ....common.tensor import Tensor
 
 hyper_map = base.HyperMap()
 pack = P.Pack(axis=-1)
@@ -67,7 +67,8 @@ def _generate_indices_from_tuple_of_mixed_tensors(data, tuple_index, op_name):
     for i in range(tuple_len):
         if i in int_positions:
             tuple_index_new += (F.scalar_to_tensor(tuple_index[i] if tuple_index[i] >= 0 else tuple_index[i] + \
-                data_shape[i], mstype.int32),)
+                                                                                              data_shape[i],
+                                                   mstype.int32),)
         else:
             tuple_index_new += (tuple_index[i],)
     indexes_types = hyper_map(F.typeof, tuple_index_new)
@@ -518,7 +519,7 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
             if index < -data_shape[i] or index >= data_shape[i]:
                 const_utils.raise_index_error("The index is out of the data's special dimension range.")
             elif index < 0:
-                tuple_index_new += (tuple_index[i]+data_shape[i],)
+                tuple_index_new += (tuple_index[i] + data_shape[i],)
             else:
                 tuple_index_new += (tuple_index[i],)
         else:

@@ -14,8 +14,10 @@
 # ============================================================================
 
 """Implementation for internal polymorphism `logical and` operations."""
-from mindspore.ops.composite import base
-from mindspore.ops import functional as F
+
+from . import _constexpr_utils as const_utils
+from ... import functional as F
+from ...composite import base
 
 # logical_and is a metagraph object which will generate function according to input type
 # using ".register" decorator
@@ -23,30 +25,32 @@ logical_and = base.MultitypeFuncGraph("logical_and", True)
 
 
 @logical_and.register("Number", "Number")
-def _logical_and_scala(x, y):
+def _number_logical_and_number(x, y):
     """
     Return logical and operation result of x and y.
 
     Args:
-       x(Number): Number.
-       y(Number): Number.
+       x(Number): The first number.
+       y(Number): The second number.
 
     Returns:
-       bool, Return logical and operation result of x and y.
+       bool, equal to 'x and y'.
    """
-    return F.bool_and(x.__bool__(), y.__bool__())
+    return const_utils.scalar_and(x, y)
 
 
+@logical_and.register("Tensor", "Number")
+@logical_and.register("Number", "Tensor")
 @logical_and.register("Tensor", "Tensor")
-def _logical_and_tensor(x, y):
+def _tensor_logical_and(x, y):
     """
-    Return logical and operation result of x and y.
+    Two tensors logical and by element wise.
 
     Args:
-       x(Tensor): Tensor.
-       y(Tensor): Tensor.
+       x(Tensor, Number): The first input whose dtype is bool.
+       y(Tensor, Number): The second input whose dtype is bool.
 
     Returns:
-       Tensor, Return logical and operation result of x and y.
+       Tensor, the dtype is bool.
    """
-    return  F.logical_and(x, y)
+    return F.logical_and(x, y)

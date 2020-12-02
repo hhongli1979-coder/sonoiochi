@@ -15,9 +15,9 @@
 
 """Implementation for internal polymorphism `negative` operations."""
 
-from ...composite import base
+from . import _constexpr_utils as const_utils
 from ... import functional as F
-
+from ...composite import base
 
 negative = base.MultitypeFuncGraph("negative", True)
 """
@@ -27,22 +27,28 @@ using ".register" decorator.
 
 
 @negative.register("Number")
-def _neg_scalar(x):
+def _number_neg(x):
     """
-    Returns the negative value of scalar x.
+    A number neg.
 
-    Outputs:
-       Number, negative value of x.
+    Args:
+       x(Number): The input number.
+
+    Returns:
+       bool, equal to '-x'.
    """
-    return F.scalar_usub(x)
+    return const_utils.scalar_neg(x)
 
 
 @negative.register("Tensor")
 def _negative_tensor(x):
     """
-    Returns the negative value of tensor x by element-wise.
+    A tensor neg by element wise.
+
+    Args:
+       x(Tensor): The input tensor.
 
     Returns:
-       Tensor, negative value of x by element-wise.
+       Tensor, has the same dtype as x.
    """
     return F.neg_tensor(x)

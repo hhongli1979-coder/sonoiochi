@@ -167,7 +167,10 @@ AbstractBasePtr InferImplDepend(const AnalysisEnginePtr &, const PrimitivePtr &p
   if (args_spec_list.empty()) {
     MS_LOG(EXCEPTION) << primitive->name() << " input args size should be at lest 1, but got 0";
   }
-  auto depends = args_spec_list[0]->Broaden();
+  AbstractBasePtr depends = args_spec_list[0]->Broaden();
+  if (depends->isa<AbstractScalar>()) {
+    depends->set_value(kAnyValue);
+  }
   return depends;
 }
 

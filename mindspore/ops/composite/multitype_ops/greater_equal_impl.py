@@ -14,8 +14,10 @@
 # ============================================================================
 
 """Implementation for internal polymorphism `greater_equal` operations."""
-from mindspore.ops.composite import base
-from mindspore.ops import functional as F
+
+from . import _constexpr_utils as const_utils
+from ... import functional as F
+from ...composite import base
 
 # greater_equal is a metagraph object which will determine if two objects are greater_equal according to input type
 # using ".register" decorator
@@ -23,31 +25,32 @@ greater_equal = base.MultitypeFuncGraph("greater_equal", True)
 
 
 @greater_equal.register("Number", "Number")
-def _greater_equal_scala(x, y):
+def _number_greater_equal_number(x, y):
     """
     Determine whether x is greater equal than y.
 
     Args:
-       x(Number): Number.
-       y(Number): Number.
+       x(Number): The first number.
+       y(Number): The second number.
 
     Returns:
-       bool, if x >= y return true, x < y return false.
+       bool, equal to x >= y.
    """
-    return F.scalar_ge(x, y)
+    return const_utils.scalar_greater_equal(x, y)
+
 
 @greater_equal.register("Tensor", "Number")
 @greater_equal.register("Number", "Tensor")
 @greater_equal.register("Tensor", "Tensor")
 def _greater_equal_tensor(x, y):
     """
-    Determine  whether tensor x is greater equal than tensor y elementwise
+    Determine  whether tensor x is greater equal than tensor y element wise
 
     Args:
-       x(Tensor): Tensor.
-       y(Tensor): Tensor.
+       x(Tensor, Number): The first input.
+       y(Tensor, Number): The second input.
 
     Returns:
-       Tensor, return value by operator P.GreaterEqual.
+       Tensor, the dtype is bool.
    """
-    return  F.tensor_ge(x, y)
+    return F.tensor_ge(x, y)

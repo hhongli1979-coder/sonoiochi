@@ -17,10 +17,9 @@
 
 """Implementation for internal polymorphism `ones_like_leaf` operations."""
 
-from ...composite import base
 from ... import functional as F
 from ... import operations as P
-
+from ...composite import base
 
 ones_like_leaf = base.MultitypeFuncGraph('ones_like_leaf', True)
 """
