@@ -47,8 +47,10 @@ class DynamicKernel {
   bool have_depends() const { return !depend_list_.empty(); }
   virtual void Initialize();
   std::string GetKernelName() { return cnode_ptr_->fullname_with_scope(); }
+
   int GetKernelType();
   CNodePtr kernel_node() const { return cnode_ptr_; }
+  const CNodePtr &GetCNode() { return cnode_ptr_; }
 
  protected:
   void RebuildDependTensor();
