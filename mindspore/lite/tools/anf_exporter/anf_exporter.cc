@@ -78,9 +78,7 @@ void AnfExporter::RemoveIfDepend(const CNodePtr &cnode) {
         AnfNodePtr dependInputNode = dependNode->input(j);
         if (dependInputNode->isa<CNode>()) {
           inputs.emplace_back(dependInputNode);
-          if (maskOut) {
-            break;
-          }
+          if (maskOut) break;
         }
       }
     } else {

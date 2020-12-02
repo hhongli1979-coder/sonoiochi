@@ -51,7 +51,7 @@ int NetTrain::GenerateInputData() {
     }
     auto tensor_byte_size = tensor->Size();
     auto status = GenerateRandomData(tensor_byte_size, input_data);
-    if (status != RET_OK) {
+    if (status != 0) {
       std::cerr << "GenerateRandomData for inTensor failed: " << status << std::endl;
       MS_LOG(ERROR) << "GenerateRandomData for inTensor failed:" << status;
       return status;
@@ -63,14 +63,14 @@ int NetTrain::GenerateInputData() {
 int NetTrain::LoadInput() {
   if (flags_->in_data_file_.empty()) {
     auto status = GenerateInputData();
-    if (status != RET_OK) {
+    if (status != 0) {
       std::cerr << "Generate input data error " << status << std::endl;
       MS_LOG(ERROR) << "Generate input data error " << status;
       return status;
     }
   } else {
     auto status = ReadInputFile();
-    if (status != RET_OK) {
+    if (status != 0) {
       std::cerr << "ReadInputFile error, " << status << std::endl;
       MS_LOG(ERROR) << "ReadInputFile error, " << status;
       return status;
@@ -237,7 +237,7 @@ int NetTrain::MarkPerformance() {
     auto start = GetTimeUs();
     auto status =
       flags_->time_profiling_ ? session_->RunGraph(before_call_back_, after_call_back_) : session_->RunGraph();
-    if (status != RET_OK) {
+    if (status != 0) {
       MS_LOG(ERROR) << "Inference error " << status;
       std::cerr << "Inference error " << status;
       return status;
@@ -353,13 +353,13 @@ int NetTrain::RunExportedNet() {
   // Load input
   MS_LOG(INFO) << "start generate input data";
   auto status = LoadInput();
-  if (status != RET_OK) {
+  if (status != 0) {
     MS_LOG(ERROR) << "Generate input data error";
     return status;
   }
 
   status = session_->RunGraph();
-  if (status != RET_OK) {
+  if (status != 0) {
     MS_LOG(ERROR) << "Inference error " << status;
     std::cerr << "Inference error " << status << std::endl;
     return status;
@@ -375,7 +375,7 @@ int NetTrain::RunExportedNet() {
       delete data.second;
     }
     data_.clear();
-    if (status != RET_OK) {
+    if (status != 0) {
       MS_LOG(ERROR) << "Run MarkAccuracy on exported model error: " << status;
       std::cout << "Run MarkAccuracy on exported model error: " << status << std::endl;
       return status;
@@ -424,7 +424,7 @@ int NetTrain::RunNetTrain() {
   // Load input
   MS_LOG(INFO) << "start generate input data";
   auto status = LoadInput();
-  if (status != RET_OK) {
+  if (status != 0) {
     MS_LOG(ERROR) << "Generate input data error";
     return status;
   }
@@ -444,7 +444,7 @@ int NetTrain::RunNetTrain() {
       delete data.second;
     }
     data_.clear();
-    if (status != RET_OK) {
+    if (status != 0) {
       MS_LOG(ERROR) << "Run MarkAccuracy error: " << status;
       std::cout << "Run MarkAccuracy error: " << status << std::endl;
       return status;
@@ -452,14 +452,14 @@ int NetTrain::RunNetTrain() {
   }
   if (!flags_->export_file_.empty()) {
     auto ret = session_->SaveToFile(flags_->export_file_);
-    if (ret != RET_OK) {
+    if (ret != 0) {
       MS_LOG(ERROR) << "SaveToFile error";
       std::cout << "Run SaveToFile error";
       return RET_ERROR;
     }
 
     status = RunExportedNet();
-    if (status != RET_OK) {
+    if (status != 0) {
       MS_LOG(ERROR) << "Run Exported model error: " << status;
       std::cout << "Run Exported model error: " << status << std::endl;
       return status;
@@ -702,14 +702,14 @@ int RunNetTrain(int argc, const char **argv) {
 
   NetTrain net_trainer(&flags);
   auto status = net_trainer.Init();
-  if (status != RET_OK) {
+  if (status != 0) {
     MS_LOG(ERROR) << "NetTrain init Error : " << status;
     std::cerr << "NetTrain init Error : " << status << std::endl;
     return RET_ERROR;
   }
 
   status = net_trainer.RunNetTrain();
-  if (status != RET_OK) {
+  if (status != 0) {
     MS_LOG(ERROR) << "Run NetTrain "
                   << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
                   << " Failed : " << status;
