@@ -323,10 +323,10 @@ class Parameter : public ANode {
     return shared_from_this() == other.shared_from_this();
   }
 
-  void set_used_by_real_kernel() { is_real_kernel_used_ = false; }
+  void set_used_by_real_kernel(bool used) { is_real_kernel_used_ = used; }
   bool is_used_by_real_kernel() { return is_real_kernel_used_; }
 
-  void set_used_by_dynamic_kernel() { is_used_by_dynamic_kernel_ = true; }
+  void set_used_by_dynamic_kernel(bool used) { is_used_by_dynamic_kernel_ = used; }
   bool is_used_by_dynamic_kernel() { return is_used_by_dynamic_kernel_; }
 
  private:
