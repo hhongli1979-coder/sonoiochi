@@ -71,11 +71,22 @@ AnfNodePtr AddTransOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePt
   MS_EXCEPTION_IF_NULL(node);
   // Init
   std::string default_format = kOpFormat_DEFAULT;
-
-  if (node->isa<CNode>() && AnfAlgo::HasNodeAttr("io_format", node->cast<CNodePtr>())) {
-    auto attr = AnfAlgo::GetNodeAttr<std::string>(node, "io_format");
-    if (attr == kOpFormat_NCDHW) {
-      default_format = kOpFormat_NCDHW;
+  if (node->isa<CNode>()) {
+    auto node_ptr = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(node_ptr);
+    if (AnfAlgo::HasNodeAttr("io_format", node_ptr)) {
+      auto attr = AnfAlgo::GetNodeAttr<std::string>(node, "io_format");
+      if (attr == kOpFormat_NCDHW) {
+        default_format = kOpFormat_NCDHW;
+      }
+    }
+    auto nums = AnfAlgo::GetInputTensorNum(node);
+    for (size_t i = 0; i < nums; i++) {
+      auto in_format = AnfAlgo::GetPrevNodeOutputFormat(node, i);
+      if (in_format == kOpFormat_NCDHW || in_format == kOpFormat_NDC1HWC0 || in_format == kOpFormat_FRACTAL_Z_3D) {
+        default_format = kOpFormat_NCDHW;
+        break;
+      }
     }
   }
   AnfNodePtr input_node = is_insert_input ? AnfAlgo::GetInputNode(node->cast<CNodePtr>(), insert_index) : node;
