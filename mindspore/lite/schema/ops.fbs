@@ -1203,3 +1203,18 @@ table All {
 table Assert {
     summarize : int;
 }
+
+table Merge {
+}
+
+table Exit {
+}
+
+table Enter {
+    frame_name : string;
+    is_constant : bool;
+    parallel_iterations : int;
+}
+
+table NextIteration {
+}
