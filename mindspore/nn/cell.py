@@ -76,6 +76,7 @@ class Cell(Cell_):
         self._cells = OrderedDict()
         self._params_list = OrderedDict()
         self._tensor_list = OrderedDict()
+        self._primitives = OrderedDict()
         self.training = False
         self.requires_grad = False
         self.pynative = False
@@ -244,6 +245,10 @@ class Cell(Cell_):
                     cast_list.append(self.cast_param(para))
                 para_list = ParameterTuple(cast_list)
                 return para_list
+        if '_primitives' in self.__dict__:
+            primitives = self.__dict__['_primitives']
+            if name in primitives:
+                return primitives[name]
         raise AttributeError("'{}' object has no attribute '{}'.".format(type(self).__name__, name))
 
     def __del__(self):
@@ -368,6 +373,7 @@ class Cell(Cell_):
         params = self.__dict__.get('_params')
         params_list = self.__dict__.get('_params_list')
         tensor_list = self.__dict__.get('_tensor_list')
+        primitives = self.__dict__.get('_primitives')
         if isinstance(value, Parameter):
             if params is None:
                 raise AttributeError("Can not assign params before Cell.__init__() call.")
@@ -421,9 +427,12 @@ class Cell(Cell_):
                 tensor_list[name] = value
             else:
                 object.__setattr__(self, name, value)
+        elif isinstance(value, Primitive):
+            value.set_prim_instance_name(name)
+            if name in self.__dict__:
+                del self.__dict__[name]
+            primitives[name] = value
         else:
-            if isinstance(value, Primitive):
-                value.set_prim_instance_name(name)
             object.__setattr__(self, name, value)
         if name not in Cell.IGNORE_LIST:
             self._attr_synced = False
@@ -663,6 +672,7 @@ class Cell(Cell_):
             Dict[Parameter, Parameter], returns a dict of original parameter and replaced parameter.
         """
         replace = dict()
+
         def _updata(param):
             if param in replace:
                 return replace[param]
@@ -677,6 +687,7 @@ class Cell(Cell_):
             new_p = param.init_data(layout, set_sliced=set_sliced)
             replace[param] = new_p
             return new_p
+
         # replace all original usage.
         cells = self.cells_and_names()
         for _, cell in cells:
@@ -880,7 +891,7 @@ class Cell(Cell_):
         for name, cell in self.name_cells().items():
             for key, value in cell._children_scope_recursive(parent_prefix + "/" + name +
                                                              (("-" + cell.__class__.__name__)
-                                                              if reserve_class_name_in_scope else "")):
+                                                             if reserve_class_name_in_scope else "")):
                 yield key, value
 
     def get_scope(self):
@@ -1041,6 +1052,20 @@ class Cell(Cell_):
         params = self.trainable_params(recurse)
         for param in params:
             param.set_param_ps(init_in_server)
+
+    def set_recomputed(self):
+        """
+        Set the cell recomputed. All the primitive in the cell will be set recomputed. If a primitive feeds into a grad
+        node and is set recomputed, we will compute it again for the grad node after the forward computation.
+        """
+        primitives = self.__dict__.get('_primitives')
+        for key in primitives:
+            primitives[key].add_prim_attr("recomputed", True)
+
+    def set_recomputed_recursive(self):
+        self.set_recomputed()
+        for cell in self.cells():
+            cell.set_recomputed_recursive()
 
 
 class GraphKernel(Cell):
