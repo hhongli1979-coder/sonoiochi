@@ -466,6 +466,12 @@ bool IsPrimitiveEquals(const PrimitivePtr &prim1, const PrimitivePtr &prim2);
 // Check whether the given node has monad abstract.
 bool HasAbstractMonad(const AnfNodePtr &node);
 
+// Gets primitive attribute value as a bool flag.
+bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr);
+
+// Gets effect info from a primitive by its attributes.
+EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim);
+
 // used to check whether a ValueNode has some kind of value
 template <typename T>
 static bool IsValueNode(const AnfNodePtr &node) {
