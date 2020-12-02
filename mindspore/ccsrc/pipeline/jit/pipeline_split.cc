@@ -24,9 +24,6 @@
 
 namespace mindspore {
 namespace pipeline {
-
-static int64_t GetRank();
-static int64_t InferStage(const int64_t &rank_id, const int64_t &stage_num, const int64_t &device_num);
 static int64_t GetRank() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
