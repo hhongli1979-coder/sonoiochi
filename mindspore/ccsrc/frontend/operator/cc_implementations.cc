@@ -224,7 +224,7 @@ bool InnerScalarGe(T x, U y) {
       if (x->isa<FP64Imm>() && y->isa<Int64Imm>()) {                                                           \
         double sum = InnerScalar##op_t(GetValue<double>(x), LongToDouble(GetValue<int64_t>(y)));               \
         return MakeValue(sum);                                                                                 \
-      }                                                                                                        \
+      }                                                                                                         \
       MS_LOG(EXCEPTION) << "Unsupported Value for Scalar" << #op_t << ", x: " << x->ToString()                 \
                         << ", y: " << y->ToString();                                                           \
     } while (0);                                                                                               \
