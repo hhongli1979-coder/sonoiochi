@@ -373,10 +373,10 @@ class AscendAutoMonadConverter {
     if (need_return) {
       // Set a new label at return point.
       return_label = context_.NewLabel();
-      LabelSet(return_label);
-      // Let output depend on monad, this ensures the
+      auto label_node = LabelSet(return_label);
+      // Let output depend on the label node, this ensures the
       // return label is set before output is used.
-      output = MakeDepend(output, GetMonad());
+      output = MakeDepend(output, label_node);
     }
 
     // Replace the the switch node with the output.
@@ -486,27 +486,20 @@ class AscendAutoMonadConverter {
   }
 
   //
-  // Make entry for sub-graph, for example,
+  // Make entry label for current graph.
   // from:
   //   def sub_graph(x, y):
   //     return add(x, y)
   // to:
   //   def sub_graph(x, y, c):
   //     c = LabelSet(c) : entry_label
-  //     x = Depend(x, c)
-  //     y = Depend(y, c)
   //     return add(x, y)
   //
   void SetupEntryLabel(uint32_t entry_label) {
     // Set entry label.
-    LabelSet(entry_label);
-    // Let all inputs depend on monad, this ensures that all other
-    // part of the graph is executed after the entry label.
-    auto monad = GetMonad();
-    for (auto &input : kernel_graph_->inputs()) {
-      auto new_input = MakeDepend(input, monad);
-      kernel_graph_->ReplaceNode(NOT_NULL(input), NOT_NULL(new_input));
-    }
+    auto label_node = LabelSet(entry_label);
+    // Make start label the first one in execution order.
+    kernel_graph_->set_start_label(label_node);
   }
 
   // Make a Depend cnode.
@@ -543,18 +536,20 @@ class AscendAutoMonadConverter {
     auto cnode = kernel_graph_->NewCNode({label_goto, monad});
     AnfAlgo::SetNodeAttr(kAttrLabelIndex, MakeValue(label_id), cnode);
     cnode->set_abstract(monad->abstract());
+    kernel_graph_->set_end_goto(cnode);  // make 'goto' the last one in execute order.
     monad_ = cnode;
     return cnode;
   }
 
   // Make a LabelSet node.
-  void LabelSet(uint32_t label_id) {
+  CNodePtr LabelSet(uint32_t label_id) {
     auto monad = GetMonad();
     auto label_set = NewPrimitive(prim::kPrimLabelSet);
     auto cnode = kernel_graph_->NewCNode({label_set, monad});
     AnfAlgo::SetNodeAttr(kAttrLabelIndex, MakeValue(label_id), cnode);
     cnode->set_abstract(monad->abstract());
     monad_ = cnode;
+    return cnode;
   }
 
   // Make a LabelSwitch node.
