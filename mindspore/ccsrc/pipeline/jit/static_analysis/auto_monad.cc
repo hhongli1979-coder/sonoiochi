@@ -346,7 +346,7 @@ class SideEffectFinder {
   }
 
   // Trace effect info from tuple_getitem cnode.
-  EffectInfo TraceTupleEffectInfo(const CNodePtr &cnode) {
+  EffectInfo TraceTupleGetItemEffectInfo(const CNodePtr &cnode, std::stack<int64_t> *tuple_indexes) {
     constexpr size_t tuple_input = 1;
     constexpr size_t index_input = 2;
     constexpr size_t cnode_size = 3;
@@ -363,54 +363,79 @@ class SideEffectFinder {
 
     // Get tuple value.
     const auto &tuple_node = cnode->inputs().at(tuple_input);
-    return TraceTupleEffectInfo(tuple_node, index);
+    // Push tuple index.
+    tuple_indexes->push(index);
+    return TraceTupleEffectInfo(tuple_node, tuple_indexes);
   }
 
-  EffectInfo TraceTupleEffectInfo(const AnfNodePtr &tuple_node, int64_t index) {
+  EffectInfo TraceTupleEffectInfo(const AnfNodePtr &tuple_node, std::stack<int64_t> *tuple_indexes) {
     auto para = dyn_cast<Parameter>(tuple_node);
     if (para != nullptr) {
-      return TraceTupleParaEffectInfo(para, index);
+      return TraceTupleParaEffectInfo(para, tuple_indexes);
     }
     auto tuple_cnode = dyn_cast<CNode>(tuple_node);
     if (tuple_cnode != nullptr) {
-      return TraceTupleCNodeEffectInfo(tuple_cnode, index);
+      return TraceTupleCNodeEffectInfo(tuple_cnode, tuple_indexes);
     }
     // Should not reach here.
     MS_LOG(EXCEPTION) << "Side effects untraceable: " << tuple_node->DebugString() << std::endl;
   }
 
-  EffectInfo TraceTupleParaEffectInfo(const ParameterPtr &para, int64_t index) {
+  EffectInfo TraceTupleParaEffectInfo(const ParameterPtr &para, std::stack<int64_t> *tuple_indexes) {
     EffectInfo info{EffectInfo::kDetected, false, false, false};
-    ForEachRealArguments(para, [this, &info, index](const AnfNodePtr &arg) {
+    ForEachRealArguments(para, [this, &info, tuple_indexes](const AnfNodePtr &arg) {
       // Merge real argument effect info.
-      auto arg_info = TraceTupleEffectInfo(arg, index);
+      auto arg_info = TraceTupleEffectInfo(arg, tuple_indexes);
       info.Merge(arg_info);
     });
     return info;
   }
 
-  EffectInfo TraceTupleCNodeEffectInfo(const CNodePtr &cnode, int64_t index) {
-    // Trace make_tuple.
+  EffectInfo TraceTupleCNodeEffectInfo(const CNodePtr &cnode, std::stack<int64_t> *tuple_indexes) {
     auto prim = GetPrimitive(cnode);
-    if (prim && IsPrimitiveEquals(prim, prim::kPrimMakeTuple)) {
-      size_t input_index = index + 1;
-      if (input_index < cnode->size()) {
+    // Trace MakeTuple.
+    if (IsPrimitiveEquals(prim, prim::kPrimMakeTuple)) {
+      if (tuple_indexes->empty()) {
+        MS_LOG(EXCEPTION) << "Unexpected make_tuple: " << cnode->DebugString(2);
+      }
+      // Pop out tuple index.
+      auto index = tuple_indexes->top();
+      tuple_indexes->pop();
+      // Follow the tuple item according the index.
+      size_t input_index = static_cast<size_t>(index) + 1;
+      if (input_index >= cnode->size()) {
+        MS_LOG(EXCEPTION) << "Invalid make_tuple: " << cnode->DebugString() << " index=" << index;
+      }
+      if (tuple_indexes->empty()) {
+        // Trace non-tuple.
         return TraceEffectInfo(cnode->inputs().at(input_index));
       }
-      MS_LOG(EXCEPTION) << "Invalid make_tuple: " << cnode->DebugString() << " index=" << index;
+      // This is the tuple of tuple case.
+      return TraceTupleEffectInfo(cnode->inputs().at(input_index), tuple_indexes);
+    }
+    // Trace TupleGetItem (tuple of tuple).
+    if (IsPrimitiveEquals(prim, prim::kPrimTupleGetItem)) {
+      return TraceTupleGetItemEffectInfo(cnode, tuple_indexes);
+    }
+    // Trace primitive propagating side effect from its input, such as Depend, Identity, etc.
+    int input_index = GetSideEffectPropagate(prim);
+    if (input_index > 0 && input_index < static_cast<int>(cnode->size())) {
+      return TraceTupleEffectInfo(cnode->input(static_cast<size_t>(input_index)), tuple_indexes);
     }
     // Tuple returned from func graph call.
     auto func_graph = GetFuncGraph(cnode);
     if (func_graph != nullptr) {
-      return TraceTupleEffectInfo(func_graph->output(), index);
+      return TraceTupleEffectInfo(func_graph->output(), tuple_indexes);
     }
+    // Tuple is returned from J().
+    //   %1 = J(primal)
+    //   tuple = %1(args)
     if (cnode->size() > 0 && IsPrimitiveCNode(cnode->input(0), prim::kPrimJ)) {
-      // Tuple is returned from J().
       MS_LOG(DEBUG) << "Tuple from J: " << cnode->DebugString(2) << std::endl;
-    } else {
-      // Rare case.
-      MS_LOG(WARNING) << "Tuple untraceable from: " << cnode->DebugString(2) << std::endl;
+      return {EffectInfo::kDetected, false, false, false};
     }
+    // Rare case.
+    MS_LOG(WARNING) << "Tuple untraceable from: " << cnode->DebugString(2) << std::endl;
     return {EffectInfo::kDetected, false, false, false};
   }
 
@@ -451,7 +476,8 @@ class SideEffectFinder {
 
     if (IsPrimitiveEquals(prim, prim::kPrimTupleGetItem)) {
       // Trace tuple_getitem.
-      return TraceTupleEffectInfo(cnode);
+      std::stack<int64_t> tuple_indexes;
+      return TraceTupleGetItemEffectInfo(cnode, &tuple_indexes);
     }
 
     // For high-order pritimive such as Partial,
@@ -461,7 +487,7 @@ class SideEffectFinder {
       return TraceEffectInfo(cnode->input(static_cast<size_t>(index_prim)));
     }
 
-    // For func graph calls, we trace effect info from its output.
+    // For func graph calls, we trace effect info from graph output.
     auto called_graph = GetFuncGraph(cnode);
     if (called_graph) {
       return TraceEffectInfo(called_graph->output());
@@ -516,12 +542,10 @@ class SideEffectFinder {
         if (graph) {
           return GetEffectInfo(graph);
         }
-        // Something is wrong if we reached here.
-        MS_LOG(WARNING) << "EffectInfo untraceable: " << value_node->DebugString() << std::endl;
       }
     }
-
-    // Otherwise, no side effects.
+    // Something is wrong if we reached here.
+    MS_LOG(WARNING) << "EffectInfo untraceable: " << node->DebugString(2) << std::endl;
     return {EffectInfo::kDetected, false, false, false};
   }
 
@@ -627,6 +651,7 @@ class SideEffectFinder {
       return TraceEffectInfo(func_para);
     }
 
+    MS_LOG(WARNING) << "Side effect undetectable: " << cnode->DebugString(2) << std::endl;
     return {EffectInfo::kDetected, false, false, false};
   }
 
