@@ -787,6 +787,7 @@ def test_isolate_call():
     out = net(x, y)
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
+
 def test_assign_return_true():
     class Net(Cell):
         def __init__(self):
@@ -816,6 +817,7 @@ def test_assign_return_true():
     out = net(x, y)
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
+
 def test_unpack_call():
     class SetPara(Cell):
         def __init__(self, para):
@@ -834,6 +836,41 @@ def test_unpack_call():
 
         def construct(self, *inputs):
             self.call_func(self.set_para, *inputs)
+            out = self.para + 1
+            return out
+
+        def call_func(self, func, *inputs):
+            func(*inputs)
+            return True
+
+    x = Tensor(2, dtype=ms.int32)
+    y = Tensor(3, dtype=ms.int32)
+    expect = Tensor(6, dtype=ms.int32)
+    net = MyNet()
+    out = net(x, y)
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
+
+
+def test_tuple_of_tuple():
+    class SetPara(Cell):
+        def __init__(self, para):
+            super(SetPara, self).__init__()
+            self.para = para
+
+        def construct(self, x, y):
+            self.para = x + y
+            return True
+
+    class MyNet(Cell):
+        def __init__(self):
+            super(MyNet, self).__init__()
+            self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+            self.set_para = SetPara(self.para)
+
+        def construct(self, x, y):
+            t1 = (self.set_para, x)
+            t2 = (t1, y)
+            t2[0][0](t2[1], t1[1])
             out = self.para + 1
             return out
 
