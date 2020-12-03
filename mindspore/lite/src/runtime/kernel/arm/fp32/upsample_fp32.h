@@ -36,7 +36,15 @@ class UpsampleCPUKernel : public ResizeCPUKernel {
   int RunImpl(int task_id) override;
 
  private:
+  int MallocNHWCData();
+  void FreeNHWCData();
+
+ private:
   UpsampleParameter *param_;
+  float *input_nhwc_data_;
+  float *output_nhwc_data_;
+  std::vector<int> input_nhwc_shape_;
+  std::vector<int> output_nhwc_shape_;
 };
 }  // namespace mindspore::kernel
 
