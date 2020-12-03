@@ -885,7 +885,7 @@ void Somas::ComputeConflictPairsBitset() {
   }
 
   for (size_t i = 0; i < tensors_list_.size(); i++) {
-    for (size_t j = 0; j < tensors_list_.size(); j++) {
+    for (size_t j = i + 1; j < tensors_list_.size(); j++) {
       auto t0 = tensors_list_[i];
       auto t1 = tensors_list_[j];
 
