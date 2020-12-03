@@ -242,7 +242,7 @@ class LGamma(Cell):
         ``Ascend`` ``GPU``
 
     Inputs:
-        - **x** (Tensor) - The input tensor. Only float16, float32 are supported.
+        - **x** (Tensor, Parameter) - The input tensor. Only float16, float32 are supported.
 
     Outputs:
         Tensor, has the same shape and dtype as the `x`.
@@ -358,7 +358,7 @@ class DiGamma(Cell):
         ``Ascend`` ``GPU``
 
     Inputs:
-        - **x** (Tensor[Number]) - The input tensor. Only float16, float32 are supported.
+        - **x** (Tensor, Parameter) - The input tensor. Only float16, float32 are supported.
 
     Outputs:
         Tensor, has the same shape and dtype as the `x`.
@@ -624,9 +624,9 @@ class IGamma(Cell):
         ``Ascend``
 
     Inputs:
-        - **a** (Tensor) - The input tensor. With float32 or float64 data type. `a` should have
+        - **a** (Tensor, Parameter) - The input tensor. With float32 or float64 data type. `a` should have
           the same dtype with `x`.
-        - **x** (Tensor) - The input tensor. With float32 or float64 data type. `x` should have
+        - **x** (Tensor, Parameter) - The input tensor. With float32 or float64 data type. `x` should have
           the same dtype with `a`.
 
     Outputs:
@@ -708,9 +708,9 @@ class LBeta(Cell):
         ``Ascend`` ``GPU``
 
     Inputs:
-        - **x** (Tensor) - The input tensor. With float16 or float32 data type. `x` should have
+        - **x** (Tensor, Parameter) - The input tensor. With float16 or float32 data type. `x` should have
           the same dtype with `y`.
-        - **y** (Tensor) - The input tensor. With float16 or float32 data type. `y` should have
+        - **y** (Tensor, Parameter) - The input tensor. With float16 or float32 data type. `y` should have
           the same dtype with `x`.
 
     Outputs:
