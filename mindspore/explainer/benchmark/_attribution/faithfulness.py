@@ -414,8 +414,10 @@ class Faithfulness(LabelSensitiveMetric):
             numpy.ndarray, 1D array of shape :math:`(N,)`, result of faithfulness evaluated on `explainer`.
 
         Examples:
-            >>> # init an explainer, the network should contain the output activation function.
-            >>> network = resnet50(20)
+            >>> import numpy as np
+            >>> import mindspore as ms
+            >>> from mindspore.explainer.explanation import Gradient
+            >>> # init an explainer with a trained network, e.g., resnet50
             >>> gradient = Gradient(network)
             >>> inputs = ms.Tensor(np.random.rand(1, 3, 224, 224), ms.float32)
             >>> targets = 5
@@ -424,7 +426,7 @@ class Faithfulness(LabelSensitiveMetric):
             >>> res = faithfulness.evaluate(gradient, inputs, targets)
             >>> # usage 2: input the generated saliency map
             >>> saliency = gradient(inputs, targets)
-            >>> res = faithfulenss.evaluate(gradient, inputs, targets, saliency)
+            >>> res = faithfulness.evaluate(gradient, inputs, targets, saliency)
         """
 
         self._check_evaluate_param(explainer, inputs, targets, saliency)

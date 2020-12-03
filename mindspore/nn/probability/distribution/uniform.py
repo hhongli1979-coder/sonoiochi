@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Uniform Distribution"""
+import numpy as np
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore._checkparam import Validator
@@ -33,6 +34,9 @@ class Uniform(Distribution):
         dtype (mindspore.dtype): The type of the event samples. Default: mstype.float32.
         name (str): The name of the distribution. Default: 'Uniform'.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Note:
         `low` must be stricly less than `high`.
         `dist_spec_args` are `high` and `low`.
@@ -44,7 +48,7 @@ class Uniform(Distribution):
         >>> import mindspore.nn as nn
         >>> import mindspore.nn.probability.distribution as msd
         >>> from mindspore import Tensor
-        >>> context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+        >>> context.set_context(mode=context.GRAPH_MODE)
         >>> # To initialize a Uniform distribution of the lower bound 0.0 and the higher bound 1.0.
         >>> u1 = msd.Uniform(0.0, 1.0, dtype=mindspore.float32)
         >>> # A Uniform distribution can be initialized without arguments.
@@ -296,7 +300,8 @@ class Uniform(Distribution):
         kl = self.log(high_b - low_b) - self.log(high_a - low_a)
         comp = self.logicaland(self.lessequal(
             low_b, low_a), self.lessequal(high_a, high_b))
-        return self.select(comp, kl, self.log(self.zeroslike(kl)))
+        inf = self.fill(self.dtypeop(kl), self.shape(kl), np.inf)
+        return self.select(comp, kl, inf)
 
     def _cdf(self, value, low=None, high=None):
         r"""

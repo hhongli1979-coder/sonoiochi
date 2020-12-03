@@ -46,7 +46,7 @@ android {
         google()
         jcenter()
         flatDir {
-            dirs 'libs'
+            dirs 'libs', '../mindsporelibrary/libs'
         }
     }
 
@@ -63,7 +63,6 @@ apply from: 'download.gradle'
 dependencies {
     implementation 'androidx.legacy:legacy-support-v4:1.0.0'
     implementation 'androidx.recyclerview:recyclerview:1.1.0'
-    implementation fileTree(dir: 'libs', include: ['*.jar', '*.aar'])
     implementation 'androidx.appcompat:appcompat:1.2.0'
     implementation 'androidx.constraintlayout:constraintlayout:2.0.4'
     testImplementation 'junit:junit:4.12'
@@ -75,5 +74,7 @@ dependencies {
 
     implementation 'com.alibaba:arouter-api:1.2.1'
     annotationProcessor 'com.alibaba:arouter-compiler:1.1.2'
+    implementation(name: 'mindspore-lite-1.0.1', ext: 'aar')
+
 
 }

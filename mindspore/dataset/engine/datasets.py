@@ -96,6 +96,9 @@ def zip(datasets):
     if len(datasets) <= 1:
         raise ValueError(
             "Can't zip empty or just one dataset!")
+    for dataset in datasets:
+        if not isinstance(dataset, Dataset):
+            raise TypeError("Invalid dataset, expected Dataset object, but got %s!" % type(dataset))
     return ZipDataset(datasets)
 
 
@@ -246,7 +249,7 @@ class Dataset:
             >>> # Create a dataset where every 100 rows is combined into a batch
             >>> # and drops the last incomplete batch if there is one.
             >>> column_names = ["col1", "col2"]
-            >>> buket_boundaries = [5, 10]
+            >>> bucket_boundaries = [5, 10]
             >>> bucket_batch_sizes = [5, 1, 1]
             >>> element_length_function = (lambda col1, col2: max(len(col1), len(col2)))
             >>>
@@ -343,8 +346,8 @@ class Dataset:
         Add a blocking condition to the input Dataset.
 
         Args:
-            num_batch (int): the number of batches without blocking at the start of each epoch.
             condition_name (str): The condition name that is used to toggle sending next row.
+            num_batch (int): the number of batches without blocking at the start of each epoch.
             callback (function): The callback funciton that will be invoked when sync_update is called.
 
         Raises:
@@ -1452,9 +1455,10 @@ class Dataset:
             num_batch (Union[int, None]): The number of batches (rows) that are released.
                 When num_batch is None, it will default to the number specified by the
                 sync_wait operator (default=None).
-            data (Union[dict, None]): The data passed to the callback (default=None).
+            data (Any): The data passed to the callback, user defined (default=None).
         """
-        if isinstance(num_batch, int) and num_batch <= 0:
+        if (not isinstance(num_batch, int) and num_batch is not None) or \
+            (isinstance(num_batch, int) and num_batch <= 0):
             # throwing exception, disable all sync_wait in pipeline
             self.disable_sync()
             raise RuntimeError("Sync_update batch size can only be positive, got : {}.".format(num_batch))
@@ -1939,7 +1943,7 @@ class BlockReleasePair:
 
     Args:
         init_release_rows (int): Number of lines to allow through the pipeline.
-        callback (function): The callback function that will be called when release is called.
+        callback (function): The callback function that will be called when release is called (default=None).
     """
 
     def __init__(self, init_release_rows, callback=None):
@@ -2014,7 +2018,7 @@ class SyncWaitDataset(Dataset):
         input_dataset (Dataset): Input dataset to apply flow control.
         num_batch (int): Number of batches without blocking at the start of each epoch.
         condition_name (str): Condition name that is used to toggle sending next row.
-        callback (function): Callback function that will be invoked when sync_update is called.
+        callback (function): Callback function that will be invoked when sync_update is called (default=None).
 
     Raises:
         RuntimeError: If condition name already exists.
@@ -2218,7 +2222,7 @@ class MapDataset(Dataset):
                 # wraps adjacent Python operations in a Compose to allow mixing of Python and C++ operations
                 new_ops, start_ind, end_ind = [], 0, 0
                 for i, op in enumerate(operations):
-                    if not callable(op):
+                    if str(op).find("c_transform") >= 0:
                         # reset counts
                         if start_ind != end_ind:
                             new_ops.append(py_transforms.Compose(operations[start_ind:end_ind]))
@@ -2451,9 +2455,6 @@ class ZipDataset(Dataset):
 
     def __init__(self, datasets):
         super().__init__(children=datasets)
-        for dataset in datasets:
-            if not isinstance(dataset, Dataset):
-                raise TypeError("Invalid dataset, expected Dataset object, but got %s!" % type(dataset))
         self.datasets = datasets
 
     def parse(self, children=None):
@@ -4478,6 +4479,33 @@ class Schema:
             self.cpp_schema.add_column(name, col_type)
         else:
             self.cpp_schema.add_column(name, col_type, shape)
+
+    def parse_columns(self, columns):
+        """
+        Parse the columns and add it to self.
+
+        Args:
+            columns (Union[dict, list[dict]]): Dataset attribute information, decoded from schema file.
+
+                - list[dict], 'name' and 'type' must be in keys, 'shape' optional.
+
+                - dict, columns.keys() as name, columns.values() is dict, and 'type' inside, 'shape' optional.
+
+        Raises:
+            RuntimeError: If failed to parse columns.
+            RuntimeError: If unknown items in columns.
+            RuntimeError: If column's name field is missing.
+            RuntimeError: If column's type field is missing.
+
+        Example:
+            >>> schema = Schema()
+            >>> columns1 = [{'name': 'image', 'type': 'int8', 'shape': [3, 3]},
+            >>>             {'name': 'label', 'type': 'int8', 'shape': [1]}]
+            >>> schema.parse_columns(columns1)
+            >>> columns2 = {'image': {'shape': [3, 3], 'type': 'int8'}, 'label': {'shape': [1], 'type': 'int8'}}
+            >>> schema.parse_columns(columns2)
+        """
+        self.cpp_schema.parse_columns(json.dumps(columns, indent=2))
 
     def to_json(self):
         """

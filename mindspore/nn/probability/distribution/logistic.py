@@ -34,6 +34,9 @@ class Logistic(Distribution):
         dtype (mindspore.dtype): The type of the event samples. Default: mstype.float32.
         name (str): The name of the distribution. Default: 'Logistic'.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Note:
         `scale` must be greater than zero.
         `dist_spec_args` are `loc` and `scale`.
@@ -134,6 +137,7 @@ class Logistic(Distribution):
         # ops needed for the class
         self.cast = P.Cast()
         self.const = P.ScalarToArray()
+        self.consttensor = P.ScalarToTensor()
         self.dtypeop = P.DType()
         self.exp = exp_generic
         self.expm1 = P.Expm1()
@@ -154,6 +158,7 @@ class Logistic(Distribution):
 
         self.threshold = np.log(np.finfo(np.float32).eps) + 1.
         self.tiny = np.finfo(np.float).tiny
+        self.sd_const = np.pi/np.sqrt(3)
 
     def _softplus(self, x):
         too_small = self.less(x, self.threshold)
@@ -219,8 +224,8 @@ class Logistic(Distribution):
         """
         The standard deviation of the distribution.
         """
-        loc, scale = self._check_param_type(loc, scale)
-        return scale * self.const(np.pi) / self.sqrt(self.const(3.0))
+        _, scale = self._check_param_type(loc, scale)
+        return scale * self.consttensor(self.sd_const, self.dtypeop(scale))
 
     def _entropy(self, loc=None, scale=None):
         r"""

@@ -33,6 +33,9 @@ class Exponential(Distribution):
         dtype (mindspore.dtype): The type of the event samples. Default: mstype.float32.
         name (str): The name of the distribution. Default: 'Exponential'.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Note:
         `rate` must be strictly greater than 0.
         `dist_spec_args` is `rate`.
@@ -40,12 +43,10 @@ class Exponential(Distribution):
 
     Examples:
         >>> import mindspore
-        >>> import mindspore.context as context
         >>> import mindspore.nn as nn
         >>> import mindspore.nn.probability.distribution as msd
         >>> from mindspore import Tensor
-        >>> context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-        >>> # To initialize a Bernoulli distribution of the probability 0.5.
+        >>> # To initialize a Exponential distribution of the probability 0.5.
         >>> e1 = msd.Exponential(0.5, dtype=mindspore.float32)
         >>> # An Exponential distribution can be initialized without arguments.
         >>> # In this case, `rate` must be passed in through `args` during function calls.

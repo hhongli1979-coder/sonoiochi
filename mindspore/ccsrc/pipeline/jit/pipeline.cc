@@ -45,8 +45,10 @@
 #include "debug/draw.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/py_pass_manager.h"
+#include "load_mindir/load_model.h"
 #include "pybind_api/pybind_patch.h"
 #include "utils/shape_utils.h"
+#include "utils/info.h"
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "ps/common.h"
 #include "ps/util.h"
@@ -102,6 +104,16 @@ void CheckArgIsTensor(const ValuePtr &arg, std::size_t idx) {
 }
 }  // namespace
 
+py::bytes ExecutorPy::ConvertFuncGraphToMindIR(const FuncGraphPtr &fg_ptr) {
+  std::string proto_str = GetBinaryProtoString(fg_ptr);
+  if (proto_str.empty()) {
+    MS_LOG(EXCEPTION) << "Graph proto is empty.";
+  }
+  return proto_str;
+}
+
+FuncGraphPtr LoadMindIR(const std::string &file_name) { return mindspore::RunLoadMindIR(file_name); }
+
 py::tuple GenerateKey(const std::string &name, const std::unordered_map<std::string, py::object> &defaults) {
   MS_LOG(DEBUG) << "GenerateKey args size:" << defaults.size();
   abstract::AbstractBasePtrList args_spec;
@@ -114,7 +126,8 @@ py::tuple GenerateKey(const std::string &name, const std::unordered_map<std::str
     if (!parse::ConvertData(arg.second, &converted)) {
       MS_LOG(EXCEPTION) << "GenerateKey convert arg failed";
     }
-    args_spec.push_back(abstract::FromValue(converted, true));
+    bool broaden = converted->isa<Tensor>() || converted->isa<MetaTensor>();
+    args_spec.push_back(abstract::FromValue(converted, broaden));
   }
   if (g_args_cache.count(args_spec) == 0) {
     static int64_t key = 0;
