@@ -1211,3 +1211,11 @@ table SmoothL1Loss {
 table SmoothL1LossGrad {
     beta : float;
 }
+
+table SigmoidCrossEntropyWithLogits {
+    beta : float;
+}
+
+table SigmoidCrossEntropyWithLogitsGrad {
+    beta : float;
+}
