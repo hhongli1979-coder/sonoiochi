@@ -675,6 +675,91 @@ def test_multi_assign():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
+class Multi_Assign_Addn(Cell):
+    def __init__(self):
+        super().__init__()
+        self.addn = op.AddN()
+        self.assign = op.Assign()
+        self.para1 = Parameter(Tensor(1.0, dtype=ms.float32), name='para1')
+        self.para2 = Parameter(Tensor(3.0, dtype=ms.float32), name='para2')
+
+    def construct(self, inputs):
+        p1 = self.assign(self.para1, inputs)
+        out = self.addn((inputs, self.para1, self.para2))
+        p2 = self.assign(self.para2, inputs)
+        out = self.addn((out, self.para1, self.para2))
+        return out
+
+
+def test_multi_assign_addn():
+    x = Tensor(9.0, dtype=ms.float32)
+    expect = Tensor(39.0, dtype=ms.float32)
+    net = Multi_Assign_Addn()
+    out = net(x)
+    np.testing.assert_almost_equal(out.asnumpy(), expect.asnumpy())
+
+
+class Multi_Assign_Print(Cell):
+    def __init__(self):
+        super().__init__()
+        self.pow = op.Pow()
+        self.print = op.Print()
+        self.assign = op.Assign()
+        self.para1 = Parameter(Tensor(1.0, dtype=ms.float32), name='para1')
+        self.para2 = Parameter(Tensor(3.0, dtype=ms.float32), name='para2')
+
+    def construct(self, inputs):
+        p1 = self.assign(self.para1, inputs)
+        p2 = self.assign(self.para2, self.pow(inputs, Tensor([2.0], ms.float32)))
+        self.print(inputs)
+        self.print(self.para1)
+        self.print(self.para2)
+        return inputs
+
+
+def test_multi_assign_print():
+    x = Tensor(9.0, dtype=ms.float32)
+    expect = Tensor(9.0, dtype=ms.float32)
+    expect_para1 = Tensor(9.0, dtype=ms.float32)
+    expect_para2 = Tensor(18.0, dtype=ms.float32)
+    net = Multi_Assign_Print()
+    out = net(x)
+    np.testing.assert_almost_equal(out.asnumpy(), expect.asnumpy())
+    np.testing.assert_almost_equal(net.para1.data.asnumpy(), expect_para1.asnumpy())
+    np.testing.assert_almost_equal(net.para2.data.asnumpy(), expect_para1.asnumpy())
+
+
+class Assign_While_If(Cell):
+    def __init__(self):
+        super().__init__()
+        self.mul = op.Mul()
+        self.addn = op.AddN()
+        self.assign = op.Assign()
+        self.assign_sub = op.AssignSub()
+        self.para = Parameter(Tensor(1.0, dtype=ms.float32), name='para')
+
+    def construct(self, x, y, z, w):
+        self.assign(self.para, x)
+        if self.para > y:
+            self.assign(self.para, y)
+            x = self.mul(x, x)
+        while self.para > z:
+            x = self.addn((x, self.para))
+            self.assign_sub(self.para, w)
+        return x
+
+
+def test_assign_while_if():
+    x = Tensor(99.0, dtype=ms.float32)
+    y = Tensor(44.0, dtype=ms.float32)
+    z = Tensor(11.0, dtype=ms.float32)
+    w = Tensor(1.0, dtype=ms.float32)
+    expect = Tensor(10725.0, dtype=ms.float32)
+    net = Assign_While_If()
+    out = net(x, y, z, w)
+    np.testing.assert_almost_equal(out.asnumpy(), expect.asnumpy())
+
+
 def test_isolate_call():
     class Net(Cell):
         def __init__(self):
