@@ -28,24 +28,10 @@
 
 namespace mindspore {
 namespace opt {
-const std::set<std::string> graph_kernel_black_list = {"BNTrainingUpdateSum", "ApplyMomentum", "LayerNormForward",
-                                                       "LambNextMV", "LambUpdateWithLR"};
-
-std::vector<AnfNodePtr> RemoveCircle(const std::vector<AnfNodePtr> &fused_op,
-                                     const std::multimap<AnfNodePtr, std::pair<AnfNodePtr, AnfNodePtr>> &depend_prior,
-                                     bool is_backward = true);
+AnfNodePtrList RemoveCircle(const std::vector<AnfNodePtr> &fused_op,
+                            const std::multimap<AnfNodePtr, std::pair<AnfNodePtr, AnfNodePtr>> &depend_prior);
 
 void TopoSortForNodeList(std::vector<AnfNodePtr> *lst);
-
-bool FuseCompositeOps(const std::shared_ptr<session::KernelGraph> &kernel_graph);
-
-class CompositeOpsFusion : public Pass {
- public:
-  CompositeOpsFusion() : Pass("composite_ops_fusion") {}
-  ~CompositeOpsFusion() override = default;
-  bool Run(const FuncGraphPtr &func_graph) override;
-};
-using FuseGraphKernelPassPtr = std::shared_ptr<CompositeOpsFusion>;
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_COMPOSITE_OPS_FUSION_H_
