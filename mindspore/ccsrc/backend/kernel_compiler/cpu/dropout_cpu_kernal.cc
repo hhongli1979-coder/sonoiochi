@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-#include "backend/kernel_compiler/cpu/dropout_cpu_kernel.h"
 #include <algorithm>
+#include <random>
 #include "runtime/device/cpu/cpu_device_address.h"
+#include "backend/kernel_compiler/cpu/dropout_cpu_kernal.h"
 
 namespace mindspore {
 namespace kernel {
@@ -33,8 +34,8 @@ void DropoutCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 }
 
 bool DropoutCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                           const std::vector<kernel::AddressPtr> & /*workspace*/,
-                           const std::vector<kernel::AddressPtr> &outputs) {
+                              const std::vector<kernel::AddressPtr> & /*workspace*/,
+                              const std::vector<kernel::AddressPtr> &outputs) {
   if (dtype_ == kNumberTypeFloat16) {
     LaunchKernel<float16>(inputs, outputs);
   } else if (dtype_ == kNumberTypeFloat32) {
@@ -51,10 +52,10 @@ void DropoutCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, const
   std::random_device rd;
   std::mt19937 gen(rd());
   std::bernoulli_distribution dis(keep_prob_);
-  float scale = 1.f / keep_prob_;
-  for (uint64_t i = 0; i < tensore_size_; ++i) {
-    mask_addr[i] = dis(gen);
-    output_addr[i] = mask_addr[i] * input_addr[i] * keep_prob_;
+  T scale = (T)(1.f / keep_prob_);
+  for (uint64_t i = 0; i < tensor_size_; ++i) {
+    mask_addr[i] = (T)dis(gen);
+    output_addr[i] = mask_addr[i] * input_addr[i] * scale;
   }
 }
 

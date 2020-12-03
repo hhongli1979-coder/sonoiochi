@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_TILE_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_TILE_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_DROPOUT_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_DROPOUT_CPU_KERNEL_H_
 #include <memory>
 #include <vector>
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
@@ -46,10 +46,19 @@ class DropoutCPUKernel : public CPUKernel {
   uint64_t tensor_size_ = 1;
 };
 
-
-MS_REG_CPU_KERNEL(Dropout, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), DropoutCPUKernel);
-MS_REG_CPU_KERNEL(Dropout, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), DropoutCPUKernel);
+MS_REG_CPU_KERNEL(Dropout, 
+		  KernelAttr()
+		    .AddInputAttr(kNumberTypeFloat16)
+		    .AddOutputAttr(kNumberTypeFloat16)
+		    .AddOutputAttr(kNumberTypeFloat16),
+                  DropoutCPUKernel);
+MS_REG_CPU_KERNEL(Dropout, 
+		  KernelAttr()
+		    .AddInputAttr(kNumberTypeFloat32)
+		    .AddOutputAttr(kNumberTypeFloat32)
+		    .AddOutputAttr(kNumberTypeFloat32),
+                  DropoutCPUKernel);
 
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_TILE_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_DROPOUT_CPU_KERNEL_H_
