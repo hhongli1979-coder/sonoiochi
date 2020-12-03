@@ -60,7 +60,7 @@ class ClassSensitivity(LabelAgnosticMetric):
         """
         self._check_evaluate_param(explainer, inputs)
 
-        outputs = explainer.model(inputs)
+        outputs = explainer.network(inputs)
 
         max_confidence_label = ops.argmax(outputs)
         min_confidence_label = ops.argmin(outputs)

@@ -18,6 +18,7 @@ import numpy as np
 
 import mindspore as ms
 import mindspore.nn as nn
+from mindspore.train._utils import check_value_type
 from mindspore import log
 from .metric import LabelSensitiveMetric
 from ...explanation._attribution._perturbation.replacement import RandomPerturb
@@ -30,17 +31,24 @@ class Robustness(LabelSensitiveMetric):
 
     Args:
         num_labels (int): Number of classes in the dataset.
+        activation_fn (Cell): The activation layer that transforms logits to prediction probabilities. For
+            single label classification tasks, `nn.Softmax` is usually applied. As for multi-label classification tasks,
+            `nn.Sigmoid` is usually be applied. Users can also pass their own customized `activation_fn` as long as
+            when combining this function with network, the final output is the probability of the input.
+
 
     Examples:
+        >>> from mindspore import nn
         >>> # Initialize a Robustness benchmarker passing num_labels of the dataset.
         >>> from mindspore.explainer.benchmark import Robustness
         >>> num_labels = 100
-        >>> robustness = Robustness(num_labels)
+        >>> activation_fn = nn.Softmax()
+        >>> robustness = Robustness(num_labels, activation_fn)
     """
 
-    def __init__(self, num_labels, activation_fn=nn.Softmax()):
+    def __init__(self, num_labels, activation_fn):
         super().__init__(num_labels)
-
+        check_value_type("activation_fn", activation_fn, ms.Cell)
         self._perturb = RandomPerturb()
         self._num_perturbations = 10  # number of perturbations used in evaluation
         self._threshold = 0.1  # threshold to generate perturbation
@@ -69,6 +77,8 @@ class Robustness(LabelSensitiveMetric):
             ValueError: If batch_size is larger than 1.
 
         Examples:
+            >>> import numpy as np
+            >>> import mindspore as ms
             >>> from mindspore.explainer.explanation import Gradient
             >>> from mindspore.explainer.benchmark import Robustness
             >>> from mindspore.train.serialization import load_checkpoint, load_param_into_net
@@ -100,7 +110,7 @@ class Robustness(LabelSensitiveMetric):
             log.warning('Get saliency norm equals 0, robustness return NaN for zero-norm saliency currently.')
             norm[norm == 0] = np.nan
 
-        model = nn.SequentialCell([explainer.model, self._activation_fn])
+        model = nn.SequentialCell([explainer.network, self._activation_fn])
         original_outputs = model(inputs).asnumpy()
         sensitivities = []
         for _ in range(self._num_perturbations):
