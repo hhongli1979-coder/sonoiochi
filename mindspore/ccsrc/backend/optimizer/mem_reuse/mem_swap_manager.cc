@@ -194,7 +194,7 @@ bool MemSwapManager::IsCommunicationRelevantOp(const AnfNodePtr &kernel) const {
 
 bool MemSwapManager::IsInplaceRelevantOp(const TensorInfo &tensor) {
   MS_EXCEPTION_IF_NULL(tensor.kernel_);
-  if (AnfAlgo::IsInplaceNode(tensor.kernel_, "inplace_algo") || AnfAlgo::IsInplaceNode(tensor.kernel_, "skip")) {
+  if (AnfAlgo::IsInplaceNode(tensor.kernel_, "inplace_group") || AnfAlgo::IsInplaceNode(tensor.kernel_, "skip_group")) {
     return true;
   }
 
@@ -205,14 +205,15 @@ bool MemSwapManager::IsInplaceRelevantOp(const TensorInfo &tensor) {
 
   auto users = user_map.find(tensor.kernel_);
   for (const auto &user : users->second) {
-    if (!AnfAlgo::IsInplaceNode(user.first, "aggregate")) {
+    if (!AnfAlgo::IsInplaceNode(user.first, "aggregate_group")) {
       continue;
     }
 
     auto kernel_with_index = AnfAlgo::GetPrevNodeOutput(user.first, user.second);
     if (tensor.output_idx_ == kernel_with_index.second) {
-      MS_LOG(INFO) << " [inplace optimizer] tensor: " << tensor.kernel_->DebugString()
-                   << "output idx: " << tensor.output_idx_ << " used by aggregate node: " << user.first->DebugString();
+      MS_LOG(INFO) << " [inplace optimizer] tensor: " << tensor.kernel_->fullname_with_scope()
+                   << "output idx: " << tensor.output_idx_
+                   << " used by aggregate node: " << user.first->fullname_with_scope();
       return true;
     }
   }
@@ -265,7 +266,7 @@ void MemSwapManager::AddSwapInfo() {
     const AnfNodePtr &kernel = tensor.kernel_;
     bool filter = IsCommunicationRelevantOp(kernel) || IsInplaceRelevantOp(tensor);
     if (filter) {
-      MS_LOG(INFO) << " [inplace optimizer] ignore swap tensor: " << kernel->DebugString() << ", index"
+      MS_LOG(INFO) << " [inplace optimizer] ignore swap tensor: " << kernel->fullname_with_scope() << ", index"
                    << tensor.output_idx_;
       continue;
     }

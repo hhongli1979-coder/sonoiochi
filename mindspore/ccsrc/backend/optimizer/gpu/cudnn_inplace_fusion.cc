@@ -61,11 +61,13 @@ void SetPrimAttr(AnfNodePtr inplace_node, const string &key, const T &value) {
 }
 
 void SetNodeAttr(AnfNodeIndex aggregate_node, AnfNodePtr skip_node, std::vector<AnfNodeIndex> *inplace_node) {
-  SetPrimAttr(aggregate_node.node, "aggregate", true);
-  SetPrimAttr(aggregate_node.node, "aggregate_input_index", aggregate_node.index);
-  SetPrimAttr(skip_node, "skip", true);
-
   static uint32_t group = 0;
+  // set aggregate node attr
+  SetPrimAttr(aggregate_node.node, "aggregate_group", group);
+  SetPrimAttr(aggregate_node.node, "aggregate_input_index", aggregate_node.index);
+  // set skip node attr
+  SetPrimAttr(skip_node, "skip_group", group);
+  // set inplace node attr
   for (size_t i = 0; i < inplace_node->size(); i++) {
     auto algo = (i == 0) ? "cover" : "accumulation";
     SetPrimAttr((*inplace_node)[i].node, "inplace_algo", algo);
@@ -171,8 +173,8 @@ bool CudnnInplaceAggregate::Run(const FuncGraphPtr &graph) {
       auto iter1 = topo_index.find(n1.node);
       auto iter2 = topo_index.find(n2.node);
       if (iter1 == topo_index.end() || iter2 == topo_index.end()) {
-        MS_LOG(EXCEPTION) << ": Node not existed in topo order. node1: " << n1.node->DebugString()
-                          << ", node2: " << n2.node->DebugString();
+        MS_LOG(EXCEPTION) << ": Node not existed in topo order. node1: " << n1.node->fullname_with_scope()
+                          << ", node2: " << n2.node->fullname_with_scope();
       }
 
       if (iter1->second < iter2->second) {
@@ -181,10 +183,11 @@ bool CudnnInplaceAggregate::Run(const FuncGraphPtr &graph) {
       return false;
     });
     MS_LOG(INFO) << "[inplace optimizer] aggregate node: " << aggregate_node.index << ", "
-                 << aggregate_node.node->DebugString() << "; skip node: " << skip_node->DebugString() << std::endl
-                 << "; inplace node 0: " << inplace_node[0].index << ", " << inplace_node[0].node->DebugString()
+                 << aggregate_node.node->fullname_with_scope() << "; skip node: " << skip_node->fullname_with_scope()
                  << std::endl
-                 << "; inplace node 1: " << inplace_node[1].index << ", " << inplace_node[1].node->DebugString()
+                 << "; inplace node 0: " << inplace_node[0].index << ", " << inplace_node[0].node->fullname_with_scope()
+                 << std::endl
+                 << "; inplace node 1: " << inplace_node[1].index << ", " << inplace_node[1].node->fullname_with_scope()
                  << std::endl;
     // 2. Set Node attr
     SetNodeAttr(aggregate_node, skip_node, &inplace_node);
