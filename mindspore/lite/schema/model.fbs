@@ -253,7 +253,9 @@ union PrimitiveType {
     All,
     Assert,
     Adder,
-    SparseSoftmaxCrossEntropy
+    SparseSoftmaxCrossEntropy,
+    SmoothL1Loss,
+    SmoothL1LossGrad
 }
 
 enum QuantType: int {

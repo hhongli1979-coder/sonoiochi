@@ -232,7 +232,7 @@ while getopts "r:m:d:i:e:vt:" opt; do
             echo "enable_export = ${OPTARG}"
             ;;          
         v)
-	    run_valgrind="valgrind --log-file=valgrind.log "
+	    run_valgrind="valgrind --log-file=valgrind%p.log "
             echo "Run x86 with valgrind"
             ;;
         t)

@@ -1202,3 +1202,11 @@ table All {
 table Assert {
     summarize : int;
 }
+
+table SmoothL1Loss {
+    beta : float;
+}
+
+table SmoothL1LossGrad {
+    beta : float;
+}
