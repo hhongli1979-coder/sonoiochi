@@ -23,6 +23,7 @@
 #include <utility>
 #include <stack>
 #include <vector>
+#include <tuple>
 #include <string>
 #include <fstream>
 #include <deque>
@@ -34,50 +35,83 @@
 
 namespace mindspore {
 std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &root, const SuccFunc &succ, const IncludeFunc &include) {
+  std::set<AnfNodePtr> roots = {root};
+  return TopoSortAll(roots, succ, include);
+}
+
+// Topological sorting with depth-first search algorithm, starts from a set of roots.
+// We use node.seen_ as the temporary mark and use node.extra_seen_ as the permanent mark.
+std::vector<AnfNodePtr> TopoSortAll(const std::set<AnfNodePtr> &roots, const SuccFunc &succ,
+                                    const IncludeFunc &include) {
   std::vector<AnfNodePtr> res;
-  if (root == nullptr) {
+  if (roots.empty()) {
     return res;
   }
+  // Put roots into todo list except null ones.
+  std::deque<std::tuple<AnfNodePtr, bool, bool>> todo;
+  for (auto &root : roots) {
+    if (root != nullptr) {
+      todo.emplace_back(root, false, false);
+    }
+  }
+  // Prepare a new mark value.
   size_t seen = NewSeenGeneration();
-  std::deque<AnfNodePtr> todo(1024);
-  todo.clear();
-  todo.push_back(root);
-
+  // Loop until todo list is empty.
   while (!todo.empty()) {
-    AnfNodePtr node = todo.back();
-    if (node->extra_seen_ == seen) {  // We use extra_seen_ as finish flag
-      todo.pop_back();
+    // Pop the last one from todo list.
+    auto [node, backward, is_include] = todo.back();
+    todo.pop_back();
+    // Skip if permanent mark is set.
+    if (node->extra_seen_ == seen) {
       continue;
     }
-    auto incl = include(node);
-    if (node->seen_ == seen) {  // We use seen_ as checking flag
-      todo.pop_back();
-      if (incl != EXCLUDE) {
-        res.push_back(node);
+    // Handle backward node.
+    if (backward) {
+      if (node->seen_ != seen) {
+        MS_LOG(EXCEPTION) << "Backward with not visited node: " << node->DebugString();
       }
+      // Remove temporary mark.
+      node->seen_ = 0;
+      // Mark with permanent mark.
       node->extra_seen_ = seen;
+      // Put node to sorted list if required.
+      if (is_include) {
+        res.emplace_back(node);
+      }
       continue;
     }
-    if (node->seen_ == seen && node->extra_seen_ != seen) {
+    // It is a cycle if temporary mark already set.
+    if (node->seen_ == seen) {
       MS_LOG(EXCEPTION) << "Graph exists cycle, node " << node->DebugString(2);
     }
+    // Mark with temporary mark.
     node->seen_ = seen;
-    if (incl == FOLLOW) {
-      auto succs = succ(node);
-      (void)std::copy_if(succs.begin(), succs.end(), std::back_inserter(todo),
-                         [seen](const AnfNodePtr &next) { return next != nullptr && next->seen_ != seen; });
-    } else if (incl > EXCLUDE) {  // Not NOFOLLOW or EXCLUDE
-      MS_LOG(EXCEPTION) << "The result of include(node) must be one of: \"follow\", \"nofollow\", \"exclude\"";
+    // Retrieve include state by calling 'include' function.
+    auto state = include(node);
+    // Put node back to todo list for backward process.
+    todo.emplace_back(node, true, state != EXCLUDE);
+    if (state != FOLLOW) {
+      // Skip successors if FOLLOW is not required.
+      continue;
+    }
+    // Follow successors.
+    auto succs = succ(node);
+    for (auto &next : succs) {
+      // Cycle check is disabled by set 'next->seen_ != seen' condition,
+      // since cycle is allowed in cross graph topological sorting.
+      if (next != nullptr && next->seen_ != seen) {
+        todo.emplace_back(next, false, false);
+      }
     }
   }
   return res;
 }
 
 // search the cnodes inside this graph only
-std::vector<CNodePtr> BroadFirstSearchGraphCNodes(CNodePtr ret) {
+std::vector<CNodePtr> BroadFirstSearchGraphCNodes(const std::vector<CNodePtr> &starts) {
   std::deque<CNodePtr> todo(1024);
   todo.clear();
-  todo.push_back(ret);
+  todo.insert(todo.end(), starts.begin(), starts.end());
   std::vector<CNodePtr> sorted_nodes;
   auto seen = NewSeenGeneration();
   while (!todo.empty()) {
@@ -120,6 +154,14 @@ std::vector<FuncGraphPtr> BroadFirstSearchGraphUsed(FuncGraphPtr root) {
   return sorted;
 }
 
+// PushSuccessors push cnode inputs to a vector as successors for topo sort.
+static void PushSuccessors(const CNodePtr &cnode, std::vector<AnfNodePtr> *vecs) {
+  auto &inputs = cnode->inputs();
+  vecs->reserve(vecs->size() + inputs.size());
+  // To keep evaluate order from left to right, we push inputs in reversed order.
+  vecs->insert(vecs->end(), inputs.rbegin(), inputs.rend());
+}
+
 std::vector<AnfNodePtr> SuccDeeper(const AnfNodePtr &node) {
   std::vector<AnfNodePtr> vecs;
   if (node == nullptr) {
@@ -135,8 +177,7 @@ std::vector<AnfNodePtr> SuccDeeper(const AnfNodePtr &node) {
     return vecs;
   } else if (node->func_graph() != nullptr) {
     if (node->isa<CNode>()) {
-      auto &inputs = node->cast<CNodePtr>()->inputs();
-      (void)vecs.insert(vecs.end(), inputs.begin(), inputs.end());
+      PushSuccessors(node->cast<CNodePtr>(), &vecs);
     }
     auto graph = node->func_graph();
     if (graph->get_return() != nullptr) {
@@ -163,8 +204,7 @@ std::vector<AnfNodePtr> SuccDeeperSimple(const AnfNodePtr &node) {
     return vecs;
   } else {
     if (node->isa<CNode>()) {
-      auto &inputs = node->cast<CNodePtr>()->inputs();
-      (void)vecs.insert(vecs.end(), inputs.begin(), inputs.end());
+      PushSuccessors(node->cast<CNodePtr>(), &vecs);
     }
     return vecs;
   }
@@ -172,13 +212,9 @@ std::vector<AnfNodePtr> SuccDeeperSimple(const AnfNodePtr &node) {
 
 std::vector<AnfNodePtr> SuccIncoming(const AnfNodePtr &node) {
   std::vector<AnfNodePtr> vecs;
-  if (node == nullptr) {
-    return vecs;
-  }
-
-  if (node->isa<CNode>()) {
-    auto &inputs = node->cast<CNodePtr>()->inputs();
-    (void)vecs.insert(vecs.end(), inputs.begin(), inputs.end());
+  auto cnode = dyn_cast<CNode>(node);
+  if (cnode != nullptr) {
+    PushSuccessors(cnode, &vecs);
   }
   return vecs;
 }
@@ -202,9 +238,18 @@ std::vector<AnfNodePtr> SuccIncludeFV(const FuncGraphPtr &fg, const AnfNodePtr &
         }
       }
     }
-    (void)vecs.insert(vecs.end(), inputs.begin(), inputs.end());
+    PushSuccessors(cnode, &vecs);
   }
   return vecs;
+}
+
+const std::vector<AnfNodePtr> &GetInputs(const AnfNodePtr &node) {
+  static std::vector<AnfNodePtr> empty_inputs;
+  auto cnode = dyn_cast<CNode>(node);
+  if (cnode != nullptr) {
+    return cnode->inputs();
+  }
+  return empty_inputs;
 }
 
 IncludeType AlwaysInclude(const AnfNodePtr &) { return FOLLOW; }

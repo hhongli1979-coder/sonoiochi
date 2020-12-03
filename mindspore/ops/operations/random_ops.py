@@ -15,7 +15,9 @@
 """Operators for random."""
 
 from ..._checkparam import Validator, Rel
+from .. import signature as sig
 from ...common import dtype as mstype
+from ...common import monad
 from ..primitive import PrimitiveWithInfer, prim_attr_register
 from .._utils import get_broadcast_shape
 
@@ -45,15 +47,20 @@ class StandardNormal(PrimitiveWithInfer):
         >>> print(result)
         (4, 16)
     """
+    __mindspore_signature__ = (
+        sig.make_sig('shape', dtype=sig.sig_dtype.T),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T1)
+    )
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize StandardNormal"""
-        self.init_prim_io_names(inputs=['shape'], outputs=['output'])
+        self.init_prim_io_names(inputs=['shape', 'u'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape):
+    def __infer__(self, shape, u=None):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -96,15 +103,20 @@ class StandardLaplace(PrimitiveWithInfer):
         >>> print(result)
         (4, 16)
     """
+    __mindspore_signature__ = (
+        sig.make_sig('shape', dtype=sig.sig_dtype.T),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T1)
+    )
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize StandardLaplace"""
-        self.init_prim_io_names(inputs=['shape'], outputs=['output'])
+        self.init_prim_io_names(inputs=['shape', 'u'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
 
-    def __infer__(self, shape):
+    def __infer__(self, shape, u=None):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -153,15 +165,22 @@ class Gamma(PrimitiveWithInfer):
         [[0.21962446 0.33740655]
          [1.0859369  0.25875127]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('shape', dtype=sig.sig_dtype.T),
+        sig.make_sig('alpha', dtype=sig.sig_dtype.T1),
+        sig.make_sig('beta', dtype=sig.sig_dtype.T1),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T2)
+    )
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize Gamma"""
-        self.init_prim_io_names(inputs=['shape', 'alpha', 'beta'], outputs=['output'])
+        self.init_prim_io_names(inputs=['shape', 'alpha', 'beta', 'u'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape, alpha, beta):
+    def __infer__(self, shape, alpha, beta, u=None):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -208,15 +227,21 @@ class Poisson(PrimitiveWithInfer):
         >>> poisson = ops.Poisson(seed=5)
         >>> output = poisson(shape, mean)
     """
+    __mindspore_signature__ = (
+        sig.make_sig('shape', dtype=sig.sig_dtype.T),
+        sig.make_sig('mean', dtype=sig.sig_dtype.T1),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T2)
+    )
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize Poisson"""
-        self.init_prim_io_names(inputs=['shape', 'mean'], outputs=['output'])
+        self.init_prim_io_names(inputs=['shape', 'mean', 'u'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape, mean):
+    def __infer__(self, shape, mean, u=None):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -270,15 +295,22 @@ class UniformInt(PrimitiveWithInfer):
         [[4 2 1 3]
          [4 3 4 5]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('shape', dtype=sig.sig_dtype.T),
+        sig.make_sig('minval', dtype=sig.sig_dtype.T1),
+        sig.make_sig('maxval', dtype=sig.sig_dtype.T1),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T2)
+    )
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize UniformInt"""
-        self.init_prim_io_names(inputs=['shape', 'minval', 'maxval'], outputs=['output'])
+        self.init_prim_io_names(inputs=['shape', 'minval', 'maxval', 'u'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape, minval, maxval):
+    def __infer__(self, shape, minval, maxval, u=None):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -323,15 +355,20 @@ class UniformReal(PrimitiveWithInfer):
         [[0.4359949 0.18508208]
          [0.02592623 0.93154085]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('shape', dtype=sig.sig_dtype.T),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T1)
+    )
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize UniformReal"""
-        self.init_prim_io_names(inputs=['shape'], outputs=['output'])
+        self.init_prim_io_names(inputs=['shape', 'u'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape):
+    def __infer__(self, shape, u=None):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
@@ -423,6 +460,10 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
         >>> print(result)
         (256,)
     """
+    __mindspore_signature__ = (
+        sig.make_sig('x', dtype=sig.sig_dtype.T),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T1)
+    )
 
     @prim_attr_register
     def __init__(self, count=256, seed=0, seed2=0):
@@ -431,13 +472,14 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
         Validator.check_positive_int(count, "count", self.name)
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
+        self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, x_shape):
+    def infer_shape(self, x_shape, u_shape=None):
         Validator.check_int(len(x_shape), 1, Rel.GE, "input_x rank", self.name)
         Validator.check_int(len(x_shape), 5, Rel.LE, "input_x rank", self.name)
         return ([self.count, len(x_shape)], [self.count])
 
-    def infer_dtype(self, x_dtype):
+    def infer_dtype(self, x_dtype, u_dtype=None):
         Validator.check_tensor_dtype_valid('x', x_dtype, [mstype.bool_], self.name)
         return (mstype.int32, mstype.bool_)
 
@@ -485,6 +527,12 @@ class RandomCategorical(PrimitiveWithInfer):
          [0 2 1 3 4 3 0 3]
          [0 2 1 3 4 2 0 2]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('logits', dtype=sig.sig_dtype.T),
+        sig.make_sig('num_samples', dtype=sig.sig_dtype.T1),
+        sig.make_sig('seed', dtype=sig.sig_dtype.T2),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T3)
+    )
 
     @prim_attr_register
     def __init__(self, dtype=mstype.int64):
@@ -493,10 +541,11 @@ class RandomCategorical(PrimitiveWithInfer):
 
         valid_values = (mstype.int32, mstype.int16, mstype.int64)
         Validator.check_type_name("dtype", dtype, valid_values, self.name)
-        self.init_prim_io_names(inputs=['logits', 'num_samples', 'seed'],
+        self.init_prim_io_names(inputs=['logits', 'num_samples', 'seed', 'u'],
                                 outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
 
-    def __infer__(self, logits, num_samples, seed):
+    def __infer__(self, logits, num_samples, seed, u=None):
         logits_dtype = logits['dtype']
         valid_dtypes = (mstype.float32, mstype.float16, mstype.float64)
         Validator.check_tensor_dtype_valid('logits', logits_dtype, valid_dtypes, self.name)
