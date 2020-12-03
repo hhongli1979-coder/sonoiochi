@@ -115,8 +115,8 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   AnfNodePtr BuildPossibleValueNode(const AnfNodePtr &origin_node, const AbstractBasePtr &ival,
                                     const AttrValueMapPtr &attrs);
   // Build a replacable node for iconf->node; it may be a replicated forwared CNode in static analysis or just a
-  // replicated node.
-  AnfNodePtr BuildReplacedNode(const AnfNodeConfigPtr &conf);
+  // replicated node. First of returned pair is the origin node or the forwared cnode, second is the replaced node.
+  std::pair<AnfNodePtr, AnfNodePtr> BuildReplacedNode(const AnfNodeConfigPtr &conf);
   // Build a specialized node from given argvals;
   AnfNodePtr BuildSpecializedNode(const AnfNodePtr &node, const AbstractBasePtr &abs,
                                   const AbstractBasePtrList &argvals);
