@@ -21,6 +21,9 @@
 #include "src/ops/ops_register.h"
 #endif
 
+using mindspore::schema::Format_NCHW;
+using mindspore::schema::Format_NHWC;
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -65,6 +68,11 @@ Registry UpsampleRegistry(schema::PrimitiveType_Upsample, UpsampleCreator);
 int Upsample::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) {
   auto input_tensor = inputs_.at(0);
   MS_ASSERT(input_tensor);
+  if (input_tensor->format() != Format_NHWC && input_tensor->format() != Format_NCHW) {
+    MS_LOG(ERROR) << "Upsample support tensor format NHWC and HCHW";
+    return RET_ERROR;
+  }
+
   auto input_shape = input_tensor->shape();
   if (input_shape.size() != 4) {
     MS_LOG(ERROR) << "Upsample InferShape input tensor rank should be 4";
@@ -83,13 +91,23 @@ int Upsample::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::
     return RET_INFER_INVALID;
   }
 
-  std::vector<int> out_shape = input_shape;  // n, h, w, c; n, c not changed, h = floor(input_h * scale_h).
-  int new_height = static_cast<int>(floor(input_shape.at(1) * scale[1]));
+  int old_height = input_tensor->Height();
+  int old_width = input_tensor->Width();
+  float h_scale = input_tensor->format() == Format_NHWC ? scale[1] : scale[2];  // nhwc or nchw
+  float w_scale = input_tensor->format() == Format_NHWC ? scale[2] : scale[3];
+  int new_height = static_cast<int>(floor(old_height * h_scale));
   MS_ASSERT(new_height > 0);
-  int new_width = static_cast<int>(floor(input_shape.at(2) * scale[2]));
+  int new_width = static_cast<int>(floor(old_width * w_scale));
   MS_ASSERT(new_width > 0);
-  out_shape.at(1) = new_height;
-  out_shape.at(2) = new_width;
+
+  std::vector<int> out_shape = input_shape;  // n, c not changed
+  if (input_tensor->format() == Format_NHWC) {
+    out_shape[1] = new_height;
+    out_shape[2] = new_width;
+  } else {  // nchw
+    out_shape[2] = new_height;
+    out_shape[3] = new_width;
+  }
 
   auto out_tensor = outputs_.at(0);
   MS_ASSERT(out_tensor);
