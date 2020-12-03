@@ -33,9 +33,9 @@ class SomasSolverCore {
  public:
   /// Interface Function: receive parameters, creates the model to solve and then save the result
   SomasSolverCore(const std::unordered_map<size_t, SomasSolverTensorDescPtr> &tensors,
-                  const std::vector<DyBitSet> &constraints)
+                  std::vector<DyBitSet> *constraints)
       : tensors_(tensors),
-        constraints_(constraints),
+        constraints_(*constraints),
         upperbound_(SIZE_MAX),
         timing_(0),
         lifelongmemory_(0),

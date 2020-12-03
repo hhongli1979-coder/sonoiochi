@@ -27,7 +27,7 @@ namespace mindspore {
 namespace somas {
 Status SomasSolverPre::Solving(const session::KernelGraph *graph,
                                std::unordered_map<size_t, SomasSolverTensorDescPtr> *ptensors,
-                               const std::vector<DyBitSet> &pConstraints, const vector<vector<size_t>> &continuous_v,
+                               std::vector<DyBitSet> *pConstraints, const vector<vector<size_t>> &continuous_v,
                                bool bVerifySolution, bool ball, SortingType sorting, FittingType fitting,
                                AlgorithmType algorithm) {
   Status retval = SUCCESS;
@@ -94,7 +94,7 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph,
     MS_EXCEPTION_IF_NULL(context_ptr);
     bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
     if (save_graphs) {
-      LogBitset(graph, tensors, pConstraints, continuous_v);
+      Log(graph, tensors, pConstraints, continuous_v);
     }
   } catch (const std::exception &e) {
     MS_LOG(EXCEPTION) << "SomasSolver::Solving FAILED: " << e.what();
@@ -105,7 +105,7 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph,
 
 void SomasSolverPre::Log(const session::KernelGraph *graph,
                          const unordered_map<size_t, SomasSolverTensorDescPtr> &tensors,
-                         const std::vector<DyBitSet> &pConstraints, const vector<vector<size_t>> &continuous_v) {
+                         std::vector<DyBitSet> *pConstraints, const vector<vector<size_t>> &continuous_v) {
   MS_LOG(INFO) << "SomasSolver::Log Writing somas-input.txt..";
 
   auto context_ptr = MsContext::GetInstance();
@@ -144,7 +144,7 @@ void SomasSolverPre::Log(const session::KernelGraph *graph,
     for (auto &t2 : tensors) {
       size_t idx1 = t1.first;
       size_t idx2 = t2.first;
-      if ((idx1 != idx2) && pConstraints[idx1].GetBool(idx2) == false) {
+      if ((idx1 != idx2) && (*pConstraints)[idx1].GetBool(idx2) == false) {
         ofs_1 << "C " << idx1 << " " << idx2 << std::endl;
       }
     }

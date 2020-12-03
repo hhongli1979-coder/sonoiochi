@@ -143,8 +143,8 @@ class FootPrint : public std::enable_shared_from_this<FootPrint> {
   void Destroy();
   const size_t getOffset() { return m_offset_; }
   void setOffset(const size_t &offset) { m_offset_ = offset; }
-  bool findOffset(const std::vector<DyBitSet> &constraints, const BlockTensor &block, size_t *offset);
-  void ConstrainedBLocks(const std::vector<DyBitSet> &constraints, const BlockTensor &b1, const BlockTensor &b2,
+  bool findOffset(std::vector<DyBitSet> *constraints, const BlockTensor &block, size_t *offset);
+  void ConstrainedBLocks(std::vector<DyBitSet> *constraints, const BlockTensor &b1, const BlockTensor &b2,
                          vector<Interval> *oInterval_l);
   void Merge(vector<Interval> *l_interval, stack<Interval> *l_merged);
   bool findFirst(stack<Interval> *merged, const BlockTensor &block, size_t *offset);
@@ -167,7 +167,7 @@ class FastHeuristic {
   void setAlignment(const size_t &a) { m_alignment_ = a; }
   void Destroy();
   bool Eval(vector<BlockTensor> *block_tensors_v, std::shared_ptr<FootPrint> foot_print,
-            const std::vector<DyBitSet> &pConstraints);
+            std::vector<DyBitSet> *pConstraints);
 
  private:
   size_t m_alignment_;

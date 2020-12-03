@@ -565,7 +565,7 @@ void Somas::PreprocessingConflicts() {
     }
   }
 }
-
+/*
 static bool LifetimeOverlap(lifetime_t lifetime1, lifetime_t lifetime2) {
   size_t start1 = std::min(lifetime1.start_, lifetime1.end_);
   size_t end1 = std::max(lifetime1.start_, lifetime1.end_);
@@ -613,7 +613,7 @@ static bool ValidSubset(std::set<SomasStreamPtr> destStreams, std::set<SomasStre
   }
   return true;
 }
-
+*/
 void Somas::ComputeConflictPairs() {
   if (tensors_list_.empty()) {
     MS_LOG(INFO) << "No Tensor for Conflict computing";
@@ -1010,7 +1010,7 @@ bool Somas::Assign(const session::KernelGraph *graph) {
   }
 
   somas_solver_ = std::make_shared<SomasSolverPre>();
-  auto status = somas_solver_->Solving(graph, &solver_tensor_desc_list_, tensor_relation,
+  auto status = somas_solver_->Solving(graph, &solver_tensor_desc_list_, &tensor_relation,
                                        contiguous_tensors_list_removed_ref, false);
   MS_LOG(INFO) << "End Solving";
   if (status != SUCCESS) {
