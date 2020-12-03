@@ -598,9 +598,9 @@ def get_bprop_fused_batch_norm(self):
     return bprop
 
 
-@bprop_getters.register(P.FusedBatchNormEx)
+@bprop_getters.register(P.FusedBatchNorm)
 def get_bprop_fused_batch_norm_ex(self):
-    """Grad definition for `FusedBatchNormEx` operation."""
+    """Grad definition for `FusedBatchNorm` operation."""
     input_grad = G.FusedBatchNormGradEx(self.epsilon, self.momentum, self.format)
 
     def bprop(x, scale, b, mean, variance, out, dout):

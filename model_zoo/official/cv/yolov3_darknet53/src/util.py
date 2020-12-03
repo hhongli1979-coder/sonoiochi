@@ -62,8 +62,8 @@ def load_backbone(net, ckpt_path, args):
     find_param = []
     not_found_param = []
     net.init_parameters_data()
-    for name, cell in net.cells_and_names():
-        if name.startswith(yolo_backbone_prefix):
+        for name, cell in net.cells_and_names():
+                       if name.startswith(yolo_backbone_prefix):
             name = name.replace(yolo_backbone_prefix, darknet_backbone_prefix)
             if isinstance(cell, (nn.Conv2d, nn.Dense)):
                 darknet_weight = '{}.weight'.format(name)
@@ -109,6 +109,7 @@ def load_backbone(net, ckpt_path, args):
     args.logger.info('================not_found_param {}========='.format(len(not_found_param)))
     args.logger.info(not_found_param)
     args.logger.info('=====load {} successfully ====='.format(ckpt_path))
+
 
     return net
 

@@ -114,7 +114,7 @@ class FusedBatchNormGpuKernel : public GpuKernel {
     epsilon_ = GetAttr<float>(kernel_node, "epsilon");
     // P.FusedBatchNorm is used for training; P.BatchNorm is used for inference
     auto node_name = AnfAlgo::GetCNodeName(kernel_node);
-    if (node_name == "FusedBatchNorm") {
+    if (format_attr != kOpFormat_NCHW && format_attr != kOpFormat_HWCN) {
       is_train_ = true;
       exp_avg_factor_ = GetAttr<float>(kernel_node, "momentum");
     }
