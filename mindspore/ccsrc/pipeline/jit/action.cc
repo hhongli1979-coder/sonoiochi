@@ -90,6 +90,48 @@ FuncGraphPtr ProgramSpecialize(const ResourcePtr &res, const FuncGraphPtr &func_
   return result;
 }
 
+static void AutoMonadGrad(const ResourcePtr &res, const FuncGraphPtr &top_func_graph) {
+#ifdef ENABLE_PROFILE
+  double t4 = GetTime();
+#endif
+  // AutoMonad for bprop network, only Monad for func graphs which back propogators have side effects.
+  bool need_auto_monad = false;
+  top_func_graph->EraseUnusedNodeInOrder();
+  for (auto &fg : top_func_graph->func_graphs_used_total()) {
+    if (fg->has_flag(mindspore::kBackPropAutoMonad)) {
+      for (auto &used_fg : fg->func_graphs_used_total()) {
+        used_fg->set_flag(mindspore::kBackPropAutoMonad, true);
+      }
+      need_auto_monad = true;
+      MS_LOG(DEBUG) << "AutoMonad Grad for func graph: " << fg->ToString();
+    }
+    fg->EraseUnusedNodeInOrder();
+  }
+  if (need_auto_monad) {
+    for (auto &fg : top_func_graph->func_graphs_used_total()) {
+      if (!fg->has_flag(mindspore::kBackPropAutoMonad)) {
+        fg->ClearOrderList();
+        fg->ClearIsolateNodes();
+      }
+    }
+    (void)AutoMonad(top_func_graph);
+    // After auto monad, Order List and Isolate nodes in graph and manager will be cleared.
+  } else {
+    top_func_graph->ClearOrderList();
+    top_func_graph->ClearIsolateNodes();
+    for (auto &fg : top_func_graph->func_graphs_used_total()) {
+      fg->ClearOrderList();
+      fg->ClearIsolateNodes();
+    }
+    MS_EXCEPTION_IF_NULL(res->manager());
+    res->manager()->ClearIsolateNodes();
+  }
+#ifdef ENABLE_PROFILE
+  double t5 = GetTime();
+  MsProfile::StatTime("renormalize.automonad", t5 - t4);
+#endif
+}
+
 FuncGraphPtr Renormalize(const ResourcePtr &res, const FuncGraphPtr &func_graph,
                          const abstract::AbstractBasePtrList &args_spec) {
   MS_LOG(DEBUG) << "Renormalize start";
@@ -107,20 +149,12 @@ FuncGraphPtr Renormalize(const ResourcePtr &res, const FuncGraphPtr &func_graph,
   MsProfile::StatTime("renormalize.infer", t2 - t1);
   MsProfile::StatTime("renormalize.specialize", t3 - t2);
 #endif
+
   MS_LOG(DEBUG) << "Renormalize end";
 
-  // Remove isolate/order nodes;
-  MS_EXCEPTION_IF_NULL(ret);
-  ret->ClearOrderList();
-  ret->ClearIsolateNodes();
-  for (auto fg : ret->func_graphs_used_total()) {
-    if (fg) {
-      fg->ClearOrderList();
-      fg->ClearIsolateNodes();
-    }
-  }
-  MS_EXCEPTION_IF_NULL(ret->manager());
-  res->manager()->ClearIsolateNodes();
+  MS_LOG(DEBUG) << "AutoMonad start";
+  AutoMonadGrad(res, ret);
+  MS_LOG(DEBUG) << "AutoMonad end";
 
   return ret;
 }

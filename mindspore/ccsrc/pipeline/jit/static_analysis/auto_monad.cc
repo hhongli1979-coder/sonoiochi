@@ -1174,7 +1174,8 @@ bool AutoMonad(const FuncGraphPtr &func_graph) {
   AutoMonadConverter::Handle(func_graph, true);
   // Convert used sub-graphs.
   for (auto &fg : func_graph->func_graphs_used_total()) {
-    AutoMonadConverter::Handle(fg, false);
+    auto top_flag = fg->has_flag(mindspore::kBackPropEntry);
+    AutoMonadConverter::Handle(fg, top_flag);
   }
 
   // Clear isolate nodes after auto-monad finished.
