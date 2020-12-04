@@ -23,11 +23,13 @@
 #include "include/api/status.h"
 #include "include/api/types.h"
 #include "include/api/model.h"
+#include "include/api/graph.h"
 
 namespace mindspore {
 namespace api {
 class MS_API Serialization {
  public:
+  static Graph LoadModel(const std::string &file, ModelType model_type);
   static Status LoadCheckPoint(const std::string &ckpt_file, std::map<std::string, Buffer> *parameters);
   static Status SetParameters(const std::map<std::string, Buffer> &parameters, Model *model);
   static Status ExportModel(const Model &model, ModelType model_type, Buffer *model_data);
