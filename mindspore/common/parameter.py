@@ -155,6 +155,10 @@ class Parameter(MetaTensor_):
             MetaTensor_.__init__(self, mstype.int64, ())
         elif isinstance(default_input, float):
             MetaTensor_.__init__(self, mstype.float32, ())
+        else:
+            raise TypeError(f"Parameter input must be [`MetaTensor`, `Tensor`, `Number`]."
+                            f"But with type {type(default_input)}.")
+
 
     @staticmethod
     def _get_base_class(input_class):
