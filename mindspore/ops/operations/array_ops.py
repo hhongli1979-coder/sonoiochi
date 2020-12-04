@@ -1804,7 +1804,7 @@ class Tile(PrimitiveWithInfer):
                 'value': value}
 
 
-class UnsortedSegmentSum(PrimitiveWithInfer):
+class UnsortedSegmentSum(PrimitiveWithCheck):
     r"""
     Computes the sum of a tensor along segments.
 
@@ -1845,7 +1845,7 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x', 'segment_ids', 'num_segments'], outputs=['y'])
         self.add_prim_attr("dynamic_shape_depends", [2])
 
-    def __infer__(self, x, segment_ids, num_segments):
+    def __check__(self, x, segment_ids, num_segments):
         x_type = x['dtype']
         x_shp = x['shape']
         validator.check_subclass("input_x", x_type, mstype.tensor, self.name)
@@ -1867,31 +1867,84 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         num_segments_v = num_segments['value']
         num_segments_type = num_segments['dtype']
         validator.check_subclass("num_segments", num_segments_type, [mstype.tensor, mstype.number], self.name)
-        if isinstance(num_segments_type, type(mstype.tensor)):
-            validator.check_tensor_dtype_valid("num_segments", num_segments_type, [mstype.int32, mstype.int64],
-                                               self.name)
-            shp = [-1]
-        else:
-            validator.check_value_type('num_segments', num_segments_v, [int], self.name)
-            validator.check_positive_int(num_segments_v, "num_segments", self.name)
-            shp = [num_segments_v]
+        # if isinstance(num_segments_type, type(mstype.tensor)):
+        #     validator.check_tensor_dtype_valid("num_segments", num_segments_type, [mstype.int32, mstype.int64],
+        #                                        self.name)
+        #     shp = [-1]
+        # else:
+        #     validator.check_value_type('num_segments', num_segments_v, [int], self.name)
+        #     validator.check_positive_int(num_segments_v, "num_segments", self.name)
+        #     shp = [num_segments_v]
 
-        shp += x_shp[segment_ids_shp_len:]
-        if 'max_shape' in x:
-            output_incoming = x['max_shape']
-            output_max_shape = [num_segments_v]
-            output_max_shape += output_incoming[segment_ids_shp_len:]
-        else:
-            output_max_shape = x_shp
-        out = {'shape': shp,
-               'max_shape': output_max_shape,
-               'min_shape': [1] * segment_ids_shp_len + x_shp[segment_ids_shp_len:],
-               'dtype': mstype.tensor_type(x_type.element_type()),
-               'value': None}
-        return out
+        # shp += x_shp[segment_ids_shp_len:]
+        # if 'max_shape' in x:
+        #     output_incoming = x['max_shape']
+        #     output_max_shape = [num_segments_v]
+        #     output_max_shape += output_incoming[segment_ids_shp_len:]
+        # else:
+        #     output_max_shape = x_shp
+        # out = {'shape': shp,
+        #        'max_shape': output_max_shape,
+        #        'min_shape': [1] * segment_ids_shp_len + x_shp[segment_ids_shp_len:],
+        #        'dtype': mstype.tensor_type(x_type.element_type()),
+        #        'value': None}
+        # return out
 
 
-class UnsortedSegmentMin(PrimitiveWithCheck):
+# class UnsortedSegmentMin(PrimitiveWithCheck):
+#     """
+#     Computes the minimum of a tensor along segments.
+
+#     Inputs:
+#         - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
+#           The data type must be float16, float32 or int32.
+#         - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be >= 0.
+#           The data type must be int32.
+#         - **num_segments** (int) - The value spcifies the number of distinct `segment_ids`.
+
+#     Note:
+#         If the segment_id i is absent in the segment_ids, then output[i] will be filled with
+#         the maximum value of the input_x's type.
+
+#     Outputs:
+#         Tensor, set the number of `num_segments` as `N`, the shape is :math:`(N, x_2, ..., x_R)`.
+
+#     Supported Platforms:
+#         ``Ascend``
+
+#     Examples:
+#         >>> input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
+#         >>> segment_ids = Tensor(np.array([0, 1, 1]).astype(np.int32))
+#         >>> num_segments = 2
+#         >>> unsorted_segment_min = ops.UnsortedSegmentMin()
+#         >>> output = unsorted_segment_min(input_x, segment_ids, num_segments)
+#         >>> print(output)
+#         [[1. 2. 3.]
+#          [4. 2. 1.]]
+#     """
+
+#     @prim_attr_register
+#     def __init__(self):
+#         """Initialize UnsortedSegmentMin"""
+#         self.init_prim_io_names(inputs=['x', 'segment_ids', 'num_segments'], outputs=['y'])
+#         self.add_prim_attr("dynamic_shape_depends", [2])
+
+#     def __check__(self, x, segment_ids, num_segments):
+#         segment_ids_shape = segment_ids['shape']
+#         valid_type = [mstype.float16, mstype.float32, mstype.int32]
+#         validator.check_tensor_dtype_valid("x", x['dtype'], valid_type, self.name)
+#         validator.check_tensor_dtype_valid("segment_ids", segment_ids['dtype'], [mstype.int32], self.name)
+#         validator.check_equal_int(len(segment_ids_shape), 1, "rank of segment_ids_shape", self.name)
+#         num_segments_type = num_segments['dtype']
+#         validator.check_subclass("num_segments", num_segments_type, [mstype.tensor, mstype.number], self.name)
+#         if isinstance(num_segments_type, type(mstype.tensor)):
+#             validator.check_tensor_dtype_valid("num_segments", num_segments_type, [mstype.int32, mstype.int64],
+#                                                self.name)
+#         else:
+#             validator.check_value_type('num_segments', num_segments['value'], [int], self.name)
+
+
+class UnsortedSegmentMin(PrimitiveWithInfer):
     """
     Computes the minimum of a tensor along segments.
 
@@ -1929,19 +1982,47 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['x', 'segment_ids', 'num_segments'], outputs=['y'])
         self.add_prim_attr("dynamic_shape_depends", [2])
 
-    def __check__(self, x, segment_ids, num_segments):
+    def __infer__(self, x, segment_ids, num_segments):
+        
+        x_type = x['dtype']
+        x_shape = x['shape']
         segment_ids_shape = segment_ids['shape']
         valid_type = [mstype.float16, mstype.float32, mstype.int32]
         validator.check_tensor_dtype_valid("x", x['dtype'], valid_type, self.name)
         validator.check_tensor_dtype_valid("segment_ids", segment_ids['dtype'], [mstype.int32], self.name)
         validator.check_equal_int(len(segment_ids_shape), 1, "rank of segment_ids_shape", self.name)
+        if (not -1 in x_shape and not -1 in segment_ids_shape):
+            # only validate when both shapes fully known
+            validator.check(f'first shape of input_x', x_shape[0],
+                            'length of segments_id', segment_ids_shape[0], Rel.EQ, self.name)
+        num_segments_v = num_segments['value']
         num_segments_type = num_segments['dtype']
-        validator.check_subclass("num_segments", num_segments_type, [mstype.tensor, mstype.number], self.name)
+
         if isinstance(num_segments_type, type(mstype.tensor)):
             validator.check_tensor_dtype_valid("num_segments", num_segments_type, [mstype.int32, mstype.int64],
                                                self.name)
+            out_shape = [-1]
         else:
-            validator.check_value_type('num_segments', num_segments['value'], [int], self.name)
+            validator.check_value_type('num_segments', num_segments_v, [int], self.name)
+            validator.check_positive_int(num_segments_v, "num_segments", self.name)
+            out_shape = [num_segments_v]
+
+        segment_ids_shape_len = len(segment_ids_shape)
+        out_shape = [num_segments_v]
+        out_shape += x_shape[segment_ids_shape_len:]
+
+        if 'max_shape' in x:
+            output_incoming = x['max_shape']
+            output_max_shape = [num_segments_v]
+            output_max_shape += output_incoming[segment_ids_shape_len:]
+        else:
+            output_max_shape = x_shape
+        out = {'shape': out_shape,
+               'max_shape': output_max_shape,
+               'min_shape': [1] * segment_ids_shape_len + x_shape[segment_ids_shape_len:],
+               'dtype': mstype.tensor_type(x_type.element_type()),
+               'value': None}
+        return out
 
 
 class UnsortedSegmentMax(PrimitiveWithCheck):
@@ -4040,7 +4121,6 @@ class BatchToSpaceND(PrimitiveWithInfer):
         out_shape[0] = out_shape[0] // block_shape_prod
         return out_shape
 
-
 class BroadcastTo(PrimitiveWithInfer):
     """
     Broadcasts input tensor to a given shape.
@@ -4075,19 +4155,32 @@ class BroadcastTo(PrimitiveWithInfer):
         validator.check_value_type("shape", shape, (tuple), self.name)
         validator.check("shape length", len(shape), "", 0, Rel.GT, self.name)
         for i in shape:
-            validator.check_positive_int(i, "shape element", self.name)
-        self.shape = shape
+            validator.check("shape element", i, "shape element min limit", -1, Rel.GE, self.name)
+        self.target_shape = shape
+        if -1 in self.target_shape:
+            self.dyn = True
+        else:
+            self.dyn = False
 
     def infer_shape(self, x_shape):
         validator.check("input_x shape length", len(x_shape), "target shape", len(self.shape), Rel.LE, self.name)
-
+        target_shape = list(self.shape)
+        outer_dim_offset = len(target_shape) - len(x_shape)
+        if self.dyn:
+            for i, v in enumerate(target_shape):
+                if v == -1:
+                    if i < outer_dim_offset:
+                        raise ValueError(f"At least one -1 in init shape are in incompatible locations"
+                                         f" with given input tensor, -1 index in init shape: {i}"
+                                         f" but -1s can only be in index {len(x_shape)} onwards for this input.")
+                    target_shape[i] = x_shape[i - outer_dim_offset]
         reversed_x_shape = tuple(reversed(x_shape))
-        reversed_target = tuple(reversed(self.shape))
+        reversed_target = tuple(reversed(target_shape))
         for i, v in enumerate(reversed_x_shape):
             if v not in (reversed_target[i], 1):
                 raise ValueError(f"Not supported shapes for broadcast, "
-                                 f"x_shape: {tuple(x_shape)}, target shape {self.shape}.")
-        return self.shape
+                                 f"x_shape: {tuple(x_shape)}, target shape {target_shape}.")
+        return target_shape
 
     def infer_dtype(self, x_dtype):
         validator.check_subclass("input_x", x_dtype, mstype.tensor, self.name)
