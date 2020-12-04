@@ -60,6 +60,7 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   // Map morphism in D category to K category.
   void MapMorphism();
   FuncGraphPtr k_graph();
+  FuncGraphPtr tape();
   // Construct user defined k object.
   FuncGraphPtr KUserDefined(const FuncGraphPtr &primal);
   // Register functor objects to form a global view.
