@@ -22,15 +22,11 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-std::vector<int> LayerNorm::GetNormalizedShape() const {
-  return this->primitive_->value.AsLayerNorm()->normalizedShape;
-}
+int LayerNorm::GetBeginAxis() const { return this->primitive_->value.AsLayerNorm()->beginAxis; }
 float LayerNorm::GetEpsilon() const { return this->primitive_->value.AsLayerNorm()->epsilon; }
 bool LayerNorm::GetElementwiseAffine() const { return this->primitive_->value.AsLayerNorm()->elementwiseAffine; }
 
-void LayerNorm::SetNormalizedShape(const std::vector<int> &normalizedShape) {
-  this->primitive_->value.AsLayerNorm()->normalizedShape = normalizedShape;
-}
+void LayerNorm::SetBeginAxis(const int &beginAxis) { this->primitive_->value.AsLayerNorm()->beginAxis = beginAxis; }
 void LayerNorm::SetEpsilon(float epsilon) { this->primitive_->value.AsLayerNorm()->epsilon = epsilon; }
 void LayerNorm::SetElementwiseAffine(bool elementwiseAffine) {
   this->primitive_->value.AsLayerNorm()->elementwiseAffine = elementwiseAffine;
@@ -46,21 +42,12 @@ int LayerNorm::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffe
     return RET_ERROR;
   }
 
-  std::vector<int32_t> normalizedShape;
-  if (attr->normalizedShape() != nullptr) {
-    for (int i = 0; i < static_cast<int>(attr->normalizedShape()->size()); i++) {
-      normalizedShape.push_back(attr->normalizedShape()->data()[i]);
-    }
-  }
-  auto val_offset = schema::CreateLayerNormDirect(*fbb, &normalizedShape, attr->epsilon(), attr->elementwiseAffine());
+  auto val_offset = schema::CreateLayerNorm(*fbb, attr->beginAxis(), attr->epsilon(), attr->elementwiseAffine());
   auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_LayerNorm, val_offset.o);
   fbb->Finish(prim_offset);
   return RET_OK;
 }
-std::vector<int> LayerNorm::GetNormalizedShape() const {
-  auto fb_vector = this->primitive_->value_as_LayerNorm()->normalizedShape();
-  return std::vector<int>(fb_vector->begin(), fb_vector->end());
-}
+int LayerNorm::GetBeginAxis() const { return this->primitive_->value_as_LayerNorm()->beginAxis(); }
 float LayerNorm::GetEpsilon() const { return this->primitive_->value_as_LayerNorm()->epsilon(); }
 bool LayerNorm::GetElementwiseAffine() const { return this->primitive_->value_as_LayerNorm()->elementwiseAffine(); }
 PrimitiveC *LayerNormCreator(const schema::Primitive *primitive) {
@@ -90,17 +77,11 @@ int LayerNorm::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite:
     return RET_INPUT_TENSOR_ERROR;
   }
   auto input_shape = input->shape();
-  auto normalized_shape = GetNormalizedShape();
-  if (normalized_shape.size() > input_shape.size() || normalized_shape.size() == 0) {
-    MS_LOG(INFO) << "normalized_shape attr invalid";
+  auto begin_axis = GetBeginAxis();
+  int dims = input_shape.size();
+  if (begin_axis >= dims || begin_axis < -dims) {
+    MS_LOG(INFO) << "beginAxis attr invalid";
     return RET_PARAM_INVALID;
-  }
-  size_t first_index = input_shape.size() - normalized_shape.size();
-  for (size_t i = first_index; i < input_shape.size(); ++i) {
-    if (input_shape.at(i) != normalized_shape.at(i - first_index)) {
-      MS_LOG(INFO) << "normalized_shape attr invalid";
-      return RET_PARAM_INVALID;
-    }
   }
   if (!infer_flag()) {
     return RET_OK;

@@ -31,22 +31,7 @@ OpParameter *PopulateLayerNormParameter(const mindspore::lite::PrimitiveC *primi
   memset(layer_norm_parameter, 0, sizeof(LayerNormParameter));
   layer_norm_parameter->op_parameter_.type_ = primitive->Type();
   auto param = reinterpret_cast<mindspore::lite::LayerNorm *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  auto normalized_shape = param->GetNormalizedShape();
-  layer_norm_parameter->normalized_dims_ = normalized_shape.size();
-  if (normalized_shape.size() > SIZE_MAX / sizeof(int)) {
-    MS_LOG(ERROR) << "normalized_shape size too big";
-    free(layer_norm_parameter);
-    return nullptr;
-  }
-  layer_norm_parameter->normalized_shape_ = reinterpret_cast<int *>(malloc(normalized_shape.size() * sizeof(int)));
-  if (layer_norm_parameter->normalized_shape_ == nullptr) {
-    MS_LOG(ERROR) << "malloc layer_norm_parameter->normalized_shape_ failed.";
-    free(layer_norm_parameter);
-    return nullptr;
-  }
-  for (size_t i = 0; i < normalized_shape.size(); i++) {
-    layer_norm_parameter->normalized_shape_[i] = normalized_shape[i];
-  }
+  layer_norm_parameter->begin_axis_ = param->GetBeginAxis();
   layer_norm_parameter->epsilon_ = param->GetEpsilon();
   layer_norm_parameter->elementwise_affine_ = param->GetElementwiseAffine();
 
