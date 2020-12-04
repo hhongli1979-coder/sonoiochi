@@ -345,19 +345,84 @@ class SideEffectFinder {
     return info;
   }
 
+  // Trace effect info for SwitchLayer cnode.
+  EffectInfo TraceSwitchLayerEffectInfo(const CNodePtr &cnode) {
+    // Find branches from switch_layer cnode.
+    auto branches = GetSwitchLayerBranches(cnode);
+    // Merge effect info from all branches.
+    EffectInfo info = MergeEffectInfo(branches);
+    if (info.state == EffectInfo::kDetected) {
+      // Setup branches according the merged effect info.
+      SetupEffectBranches(info, branches);
+    }
+    return info;
+  }
+
+  // Gets branch graphs from a switch_layer cnode.
+  std::vector<FuncGraphPtr> GetSwitchLayerBranches(const CNodePtr &cnode) {
+    constexpr size_t func_tuple_index = 2;
+    if (cnode->size() <= func_tuple_index) {
+      MS_LOG(EXCEPTION) << "Invalid switch_layer: " << cnode->DebugString(2);
+    }
+    auto func_tuple = cnode->inputs().at(func_tuple_index);
+    return GetGraphsFromTuple(func_tuple);
+  }
+
+  // Get and trace graphs from a tuple of func node for switch_layer.
+  std::vector<FuncGraphPtr> GetGraphsFromTuple(const AnfNodePtr &func_tuple) {
+    // The func tuple maker.
+    if (IsPrimitiveCNode(func_tuple, prim::kPrimMakeTuple)) {
+      return GetGraphsFromMakeTuple(func_tuple->cast<CNodePtr>());
+    }
+    // Trace tuple from parameter.
+    auto para = dyn_cast<Parameter>(func_tuple);
+    if (para != nullptr) {
+      std::vector<FuncGraphPtr> graphs;
+      ForEachRealArguments(para,
+                           [this, &graphs](const AnfNodePtr &arg) { graphs = std::move(GetGraphsFromTuple(arg)); });
+      return graphs;
+    }
+    // Trace tuple returned from func graph call.
+    auto cnode = dyn_cast<CNode>(func_tuple);
+    auto func_graph = GetFuncGraph(cnode);
+    if (func_graph != nullptr) {
+      return GetGraphsFromTuple(func_graph->output());
+    }
+    MS_LOG(EXCEPTION) << "Invalid input for switch_layer: " << func_tuple->DebugString(2);
+  }
+
+  // Get graphs from a tuple of funcs make node for switch_layer.
+  std::vector<FuncGraphPtr> GetGraphsFromMakeTuple(const CNodePtr &make_tuple) {
+    auto &inputs = make_tuple->inputs();
+    if (inputs.size() <= 1) {
+      MS_LOG(EXCEPTION) << "Invalid make_tuple for switch_layer: " << make_tuple->DebugString(2);
+    }
+    std::vector<FuncGraphPtr> graphs;
+    graphs.reserve(inputs.size() - 1);
+    for (size_t i = 1; i < inputs.size(); ++i) {
+      auto func_graph = GetValueNode<FuncGraphPtr>(inputs.at(i));
+      if (func_graph == nullptr) {
+        MS_LOG(WARNING) << "Non-graph found in switch_layer input: " << make_tuple->DebugString(2) << " index=" << i;
+        continue;
+      }
+      graphs.push_back(func_graph);
+    }
+    return graphs;
+  }
+
   // Trace effect info from tuple_getitem cnode.
   EffectInfo TraceTupleGetItemEffectInfo(const CNodePtr &cnode, std::stack<int64_t> *tuple_indexes) {
     constexpr size_t tuple_input = 1;
     constexpr size_t index_input = 2;
     constexpr size_t cnode_size = 3;
     if (cnode->size() != cnode_size) {
-      MS_LOG(EXCEPTION) << "Invalid tuple_getitem: " << cnode->DebugString() << std::endl;
+      MS_LOG(EXCEPTION) << "Invalid tuple_getitem: " << cnode->DebugString();
     }
     // Get item index.
     auto &index_node = cnode->inputs().at(index_input);
     auto index_value = GetValueNode<Int64ImmPtr>(index_node);
     if (index_value == nullptr) {
-      MS_LOG(EXCEPTION) << "Tuple_getitem with non-const index " << cnode->DebugString() << std::endl;
+      MS_LOG(EXCEPTION) << "Tuple_getitem with non-const index " << cnode->DebugString();
     }
     int64_t index = index_value->value();
 
@@ -378,7 +443,7 @@ class SideEffectFinder {
       return TraceTupleCNodeEffectInfo(tuple_cnode, tuple_indexes);
     }
     // Should not reach here.
-    MS_LOG(EXCEPTION) << "Side effects untraceable: " << tuple_node->DebugString() << std::endl;
+    MS_LOG(EXCEPTION) << "Side effects untraceable: " << tuple_node->DebugString();
   }
 
   EffectInfo TraceTupleParaEffectInfo(const ParameterPtr &para, std::stack<int64_t> *tuple_indexes) {
@@ -431,11 +496,11 @@ class SideEffectFinder {
     //   %1 = J(primal)
     //   tuple = %1(args)
     if (cnode->size() > 0 && IsPrimitiveCNode(cnode->input(0), prim::kPrimJ)) {
-      MS_LOG(DEBUG) << "Tuple from J: " << cnode->DebugString(2) << std::endl;
+      MS_LOG(DEBUG) << "Tuple from J: " << cnode->DebugString(2);
       return {EffectInfo::kDetected, false, false, false};
     }
     // Rare case.
-    MS_LOG(WARNING) << "Tuple untraceable from: " << cnode->DebugString(2) << std::endl;
+    MS_LOG(WARNING) << "Tuple untraceable from: " << cnode->DebugString(2);
     return {EffectInfo::kDetected, false, false, false};
   }
 
@@ -456,7 +521,7 @@ class SideEffectFinder {
     }
   }
 
-  // Merge effect info for switch branch graphs.
+  // Merge effect info for switch or switch_layer branch graphs.
   EffectInfo MergeEffectInfo(const std::vector<FuncGraphPtr> &branches) {
     EffectInfo info = {EffectInfo::kDetected, false, false, false};
     for (auto &branch : branches) {
@@ -472,6 +537,11 @@ class SideEffectFinder {
     if (IsPrimitiveEquals(prim, prim::kPrimSwitch)) {
       // Special handling for Switch primitive.
       return TraceSwitchEffectInfo(cnode);
+    }
+
+    if (IsPrimitiveEquals(prim, prim::kPrimSwitchLayer)) {
+      // Special handling for SwitchLayer primitive.
+      return TraceSwitchLayerEffectInfo(cnode);
     }
 
     if (IsPrimitiveEquals(prim, prim::kPrimTupleGetItem)) {
@@ -545,7 +615,7 @@ class SideEffectFinder {
       }
     }
     // Something is wrong if we reached here.
-    MS_LOG(WARNING) << "EffectInfo untraceable: " << node->DebugString(2) << std::endl;
+    MS_LOG(WARNING) << "EffectInfo untraceable: " << node->DebugString(2);
     return {EffectInfo::kDetected, false, false, false};
   }
 
@@ -557,7 +627,7 @@ class SideEffectFinder {
       }
       ++index;
     }
-    MS_LOG(EXCEPTION) << "Parameter not found: " << (para ? para->DebugString() : "<null>") << std::endl;
+    MS_LOG(EXCEPTION) << "Parameter not found: " << (para ? para->DebugString() : "<null>");
   }
 
   // Trace effect info from function parameter.
@@ -580,7 +650,7 @@ class SideEffectFinder {
     // Search user cnodes of the func graph.
     auto &users = func_graph->func_graph_cnodes_index();
     if (users.empty()) {
-      MS_LOG(WARNING) << "Unused graph for parameter " << para->DebugString() << std::endl;
+      MS_LOG(WARNING) << "Unused graph for parameter " << para->DebugString();
     }
     for (auto &user : users) {
       auto use_index = user.first->second;
@@ -651,7 +721,7 @@ class SideEffectFinder {
       return TraceEffectInfo(func_para);
     }
 
-    MS_LOG(WARNING) << "Side effect undetectable: " << cnode->DebugString(2) << std::endl;
+    MS_LOG(WARNING) << "Side effect undetectable: " << cnode->DebugString(2);
     return {EffectInfo::kDetected, false, false, false};
   }
 
@@ -740,11 +810,11 @@ class SideEffectFinder {
     auto &node_users = manager->node_users();
     auto found = node_users.find(switch_node);
     if (found == node_users.end()) {
-      MS_LOG(WARNING) << "Caller not found for " << switch_node->DebugString() << std::endl;
+      MS_LOG(WARNING) << "Caller not found for " << switch_node->DebugString();
       return;
     }
     if (found->second.size() != 1) {
-      MS_LOG(WARNING) << "Wrong callers " << found->second.size() << " for " << switch_node->DebugString() << std::endl;
+      MS_LOG(WARNING) << "Wrong callers " << found->second.size() << " for " << switch_node->DebugString();
       return;
     }
     auto &user = *found->second.begin();
