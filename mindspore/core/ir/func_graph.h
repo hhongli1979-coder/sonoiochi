@@ -82,6 +82,10 @@ const char FUNC_GRAPH_FLAG_CORE[] = "core";
 const char FUNC_GRAPH_ATTR_GRAPH_KERNEL[] = "graph_kernel";
 const char FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER[] = "spec_param";
 
+extern const char kFuncGraphFlagUndetermined[];
+extern const char kBackPropEntry[];
+extern const char kBackPropAutoMonad[];
+
 namespace abstract {
 class AbstractKeywordArg;
 using AbstractKeywordArgPtr = std::shared_ptr<AbstractKeywordArg>;
@@ -142,8 +146,6 @@ class FuncGraphBase : public Value {
   ~FuncGraphBase() override = default;
   MS_DECLARE_PARENT(FuncGraphBase, Value);
 };
-
-extern const char kFuncGraphFlagUndetermined[];
 
 class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
  public:
