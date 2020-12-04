@@ -41,6 +41,7 @@ STATUS TFAssertParser::Parse(const tensorflow::NodeDef &tf_op,
     MS_LOG(ERROR) << "new attr failed";
     return RET_NULL_PTR;
   }
+
   tensorflow::AttrValue attr_value;
   if (!TensorFlowUtils::FindAttrValue(tf_op, "summarize", &attr_value)) {
     MS_LOG(ERROR) << "The keep_dims attr should be specified";
@@ -56,12 +57,14 @@ STATUS TFAssertParser::Parse(const tensorflow::NodeDef &tf_op,
     return RET_ERROR;
   }
 
-  *output_size = 1;
-  auto status = AddOpInput(tf_op, 0, inputs);
-  if (status != RET_OK) {
-    return status;
+  *output_size = 0;  // Assert not have output
+  for (int i = 0; i < tf_op.input_size(); ++i) {
+    auto status = AddOpInput(tf_op, i, inputs);
+    if (status != RET_OK) {
+      return status;
+    }
   }
-  return status;
+  return RET_OK;
 }
 TFNodeRegistrar g_tfAssertParser("Assert", new TFAssertParser());
 }  // namespace lite
