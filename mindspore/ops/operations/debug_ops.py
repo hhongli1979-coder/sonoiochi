@@ -261,6 +261,7 @@ class InsertGradientOf(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, f):
+        self.add_prim_attr('side_effect_backprop', True)
         self.f = f
 
     def infer_shape(self, x_shape):
