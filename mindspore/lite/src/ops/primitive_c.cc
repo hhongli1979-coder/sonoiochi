@@ -63,11 +63,9 @@
 #include "src/ops/reshape.h"
 #include "src/ops/scale.h"
 #include "src/ops/concat.h"
-#include "src/ops/nchw2nhwc.h"
 #include "src/ops/slice.h"
 #include "src/ops/squeeze.h"
 #include "src/ops/flatten.h"
-#include "src/ops/nhwc2nchw.h"
 #include "src/ops/stack.h"
 #include "src/ops/crop.h"
 #include "src/ops/addn.h"
@@ -723,10 +721,6 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) Concat(primitive);
     case schema::PrimitiveType_Fill:
       return new (std::nothrow) Fill(primitive);
-    case schema::PrimitiveType_Nhwc2Nchw:
-      return new (std::nothrow) Nhwc2Nchw(primitive);
-    case schema::PrimitiveType_Nchw2Nhwc:
-      return new (std::nothrow) Nchw2Nhwc(primitive);
     case schema::PrimitiveType_Transpose:
       return new (std::nothrow) Transpose(primitive);
     case schema::PrimitiveType_Slice:
