@@ -3167,16 +3167,20 @@ class NPUAllocFloatStatus(PrimitiveWithInfer):
         >>> print(output)
         [0. 0. 0. 0. 0. 0. 0. 0.]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('io', default=monad.IO, dtype=sig.sig_dtype.T),
+    )
 
     @prim_attr_register
     def __init__(self):
         """Initialize NPUAllocFloatStatus"""
-        self.add_prim_attr("_side_effect_flag", True)
+        self.add_prim_attr("side_effect_io", True)
+        self.init_prim_io_names(inputs=['io'], outputs=['output'])
 
-    def infer_shape(self):
+    def infer_shape(self, io):
         return [8]
 
-    def infer_dtype(self):
+    def infer_dtype(self, io):
         return mstype.float32
 
 
@@ -3208,19 +3212,24 @@ class NPUGetFloatStatus(PrimitiveWithInfer):
         >>> print(init)
         [1. 1. 1. 1. 1. 1. 1. 1.]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('x', dtype=sig.sig_dtype.T),
+        sig.make_sig('io', default=monad.IO, dtype=sig.sig_dtype.T1)
+    )
 
     @prim_attr_register
     def __init__(self):
         """Initialize NPUGetFloatStatus"""
-        self.add_prim_attr("_side_effect_flag", True)
+        self.add_prim_attr("side_effect_io", True)
+        self.init_prim_io_names(inputs=['x', 'io'], outputs=['output'])
 
-    def infer_shape(self, x_shape):
+    def infer_shape(self, x_shape, io):
         cls_name = self.name
         validator.check_equal_int(len(x_shape), 1, "len(x_shape)", cls_name)
         validator.check_equal_int(x_shape[0], 8, "x_shape[0]", cls_name)
         return [8]
 
-    def infer_dtype(self, x_dtype):
+    def infer_dtype(self, x_dtype, io):
         validator.check_tensor_dtype_valid('x', x_dtype, [mstype.float16, mstype.float32], self.name)
         return mstype.float32
 
@@ -3257,19 +3266,24 @@ class NPUClearFloatStatus(PrimitiveWithInfer):
         >>> print(init)
         [1. 1. 1. 1. 1. 1. 1. 1.]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('x', dtype=sig.sig_dtype.T),
+        sig.make_sig('io', default=monad.IO, dtype=sig.sig_dtype.T1)
+    )
 
     @prim_attr_register
     def __init__(self):
         """Initialize NPUClearFloatStatus"""
         self.add_prim_attr("_side_effect_flag", True)
+        self.init_prim_io_names(inputs=['x', 'io'], outputs=['output'])
 
-    def infer_shape(self, x_shape):
+    def infer_shape(self, x_shape, io):
         cls_name = self.name
         validator.check_equal_int(len(x_shape), 1, "len(x_shape)", cls_name)
         validator.check_equal_int(x_shape[0], 8, "x_shape[0]", cls_name)
         return [8]
 
-    def infer_dtype(self, x_dtype):
+    def infer_dtype(self, x_dtype, io):
         validator.check_tensor_dtype_valid('x', x_dtype, [mstype.float16, mstype.float32], self.name)
         return mstype.float32
 
