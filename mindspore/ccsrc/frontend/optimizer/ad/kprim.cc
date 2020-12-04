@@ -67,6 +67,11 @@ FuncGraphPtr KPrim::GetBprop(const PrimitivePtr &prim) {
     MS_LOG(ERROR) << "Fail to parse bprop function for " << prim->name() << ".";
     return nullptr;
   }
+  auto bprop_flag = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_BACKPROP);
+  if (bprop_flag) {
+    func_graph->set_flag(mindspore::kBackPropAutoMonad, true);
+  }
+
   return func_graph;
 }
 

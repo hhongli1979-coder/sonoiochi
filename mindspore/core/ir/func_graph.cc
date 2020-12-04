@@ -695,5 +695,8 @@ size_t NewFgSeenGeneration() {
 }
 
 const PrimitivePtr FuncGraphTransform::func_graph_prim_ = std::make_shared<Primitive>("FuncGraph");
+
 const char kFuncGraphFlagUndetermined[] = "Undeterminate";
+const char kBackPropEntry[] = "BackPropEntry";
+const char kBackPropAutoMonad[] = "BackPropAutoMonad";
 }  // namespace mindspore

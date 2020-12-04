@@ -168,11 +168,27 @@ void DFunctor::BackPropagateSwitchLayer(const CNodePtr &cnode_morph, const CNode
   }
 }
 
+static bool HasSideEffectBackProp(const CNodePtr &cnode) {
+  if (IsPrimitiveCNode(cnode)) {
+    const auto &prim = GetCNodePrimitive(cnode);
+    MS_EXCEPTION_IF_NULL(prim);
+    auto bprop_flag = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_BACKPROP);
+    return bprop_flag;
+  }
+  return false;
+}
+
 void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app, const AdjointPtr &node_adjoint) {
   auto bprop =
     k_graph_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), k_app, NewValueNode(static_cast<int64_t>(1))});
   // Call with delimited continuation dout.
-  auto bprop_app = tape_->NewCNode({bprop, node_adjoint->dout()});
+  CNodePtr bprop_app;
+  if (HasSideEffectBackProp(cnode_morph)) {
+    bprop_app = tape_->NewCNodeInOrder({bprop, node_adjoint->dout()});
+    tape_->set_flag(mindspore::kBackPropAutoMonad, true);
+  } else {
+    bprop_app = tape_->NewCNode({bprop, node_adjoint->dout()});
+  }
   node_adjoint->RegisterDoutUser(bprop_app, 1);
   // Special case for switch_layer
   if (IsPrimitiveCNode(cnode_morph, prim::kPrimSwitchLayer)) {
@@ -522,6 +538,9 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
       MS_LOG(EXCEPTION) << "User defined Cell bprop " << primal->ToString() << " in scope "
                         << primal->output()->scope()->name() << " does not support Parameter data type.";
     }
+    bprop_graph->set_flag(mindspore::kBackPropEntry, true);
+    bprop_graph->set_flag(mindspore::kBackPropAutoMonad, true);
+
     auto fg = g_k_prims.KUserDefinedCellBprop(bprop_graph);
     if (fg == nullptr) {
       MS_LOG(EXCEPTION) << "Failed to expand user defined Cell bprop " << primal->ToString() << " in scope "
@@ -748,7 +767,10 @@ void DFunctor::CallDoutHoleOnTape() {
     }
   }
 }
+
 FuncGraphPtr DFunctor::k_graph() { return k_graph_; }
+
+FuncGraphPtr DFunctor::tape() { return tape_; }
 
 void DFunctor::BroadCastStopFlag() {
   // As stop set expanding, all directly or indirectly stopped CNode will be cut off
