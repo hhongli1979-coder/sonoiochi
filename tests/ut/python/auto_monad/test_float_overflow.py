@@ -59,10 +59,9 @@ class NpuFloatNet(nn.Cell):
 
 
 def test_float_not_overflow():
-    input = Tensor(np.full((8, 5, 3, 1), 655, dtype=np.float16),
-                   dtype=mstype.float16)
+    input_data = Tensor(np.full((8, 5, 3, 1), 655, dtype=np.float16), dtype=mstype.float16)
     net = NpuFloatNet()
-    out = net(input)
+    out = net(input_data)
     # not overflow, we should got expected output.
     expect = Tensor(np.full((8, 5, 3, 1), 655 * 2,
                             dtype=np.float16), dtype=mstype.float16)
@@ -70,9 +69,8 @@ def test_float_not_overflow():
 
 
 def test_float_overflow():
-    input = Tensor(np.full((8, 5, 3, 1), 65504,
-                           dtype=np.float16), dtype=mstype.float16)
+    input_data = Tensor(np.full((8, 5, 3, 1), 65504, dtype=np.float16), dtype=mstype.float16)
     net = NpuFloatNet()
-    out = net(input)
+    out = net(input_data)
     # all zero if overflowed.
     assert np.all(out.asnumpy() == 0)

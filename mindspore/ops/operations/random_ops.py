@@ -550,15 +550,21 @@ class Multinomial(PrimitiveWithInfer):
         >>> print(output)
         [2 1]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('input', dtype=sig.sig_dtype.T),
+        sig.make_sig('num_sample', dtype=sig.sig_dtype.T1),
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T2)
+    )
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """init"""
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
-        self.init_prim_io_names(inputs=['input', 'num_sample'], outputs=['output'])
+        self.init_prim_io_names(inputs=['input', 'num_sample', 'u'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
 
-    def __infer__(self, inputs, num_samples):
+    def __infer__(self, inputs, num_samples, u=None):
         input_shape = inputs["shape"]
         if len(input_shape) != 1 and len(input_shape) != 2:
             raise ValueError("input dim must be 1 or 2")
