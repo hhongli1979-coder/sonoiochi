@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <sstream>
 #include <vector>
+#include <queue>
 #include <unordered_map>
 
 #include "base/core_ops.h"
@@ -205,6 +206,22 @@ bool HasAbstractMonad(const AnfNodePtr &node) {
   return (abs && abs->isa<abstract::AbstractMonad>());
 }
 
+bool HasAbstractUMonad(const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return false;
+  }
+  auto abs = node->abstract();
+  return (abs && abs->isa<abstract::AbstractUMonad>());
+}
+
+bool HasAbstractIOMonad(const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return false;
+  }
+  auto abs = node->abstract();
+  return (abs && abs->isa<abstract::AbstractIOMonad>());
+}
+
 bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr) {
   if (prim != nullptr) {
     auto flag = prim->GetAttr(attr);
@@ -219,6 +236,51 @@ EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim) {
   bool mem = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM);
   bool io = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO);
   return {EffectInfo::kDetected, mem, io, false};
+}
+
+MonadState GetMonadState(const AnfNodePtr &node, const AnfNodePtr &skip_input) {
+  if (node == nullptr) {
+    return {};
+  }
+  MonadState state;
+  size_t seen = NewSeenGeneration();
+  std::queue<AnfNodePtr> que;
+  que.push(node);
+  while (!que.empty()) {
+    auto n = que.front();
+    que.pop();
+
+    // check whether this node has been matched or should be skipped.
+    if (n == nullptr || n->seen_ == seen || n == skip_input) {
+      continue;
+    }
+    n->seen_ = seen;
+
+    // check whether this node has monad abstract.
+    if (state.u == nullptr && HasAbstractUMonad(n)) {
+      state.u = n;
+    } else if (state.io == nullptr && HasAbstractIOMonad(n)) {
+      state.io = n;
+    } else {
+      auto cnode = dyn_cast<CNode>(n);
+      if (cnode != nullptr) {
+        for (auto it = cnode->inputs().rbegin(); it != cnode->inputs().rend(); ++it) {
+          que.push(*it);
+        }
+      }
+      continue;
+    }
+
+    if (state.u != nullptr && state.io != nullptr) {
+      return state;
+    }
+  }
+  return state;
+}
+
+bool IsStateEquivalent(const MonadState &state1, const MonadState &state2) {
+  return (state1.u == nullptr || state2.u == nullptr || state1.u == state2.u) &&
+         (state1.io == nullptr || state2.io == nullptr || state1.io == state2.io);
 }
 
 size_t NewSeenGeneration() {
