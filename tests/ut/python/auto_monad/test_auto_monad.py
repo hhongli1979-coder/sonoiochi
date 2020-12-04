@@ -684,9 +684,9 @@ class Multi_Assign_Addn(Cell):
         self.para2 = Parameter(Tensor(3.0, dtype=ms.float32), name='para2')
 
     def construct(self, inputs):
-        p1 = self.assign(self.para1, inputs)
+        self.assign(self.para1, inputs)
         out = self.addn((inputs, self.para1, self.para2))
-        p2 = self.assign(self.para2, inputs)
+        self.assign(self.para2, inputs)
         out = self.addn((out, self.para1, self.para2))
         return out
 
@@ -709,8 +709,8 @@ class Multi_Assign_Print(Cell):
         self.para2 = Parameter(Tensor(3.0, dtype=ms.float32), name='para2')
 
     def construct(self, inputs):
-        p1 = self.assign(self.para1, inputs)
-        p2 = self.assign(self.para2, self.pow(inputs, Tensor([2.0], ms.float32)))
+        self.assign(self.para1, inputs)
+        self.assign(self.para2, self.pow(inputs, Tensor([2.0], ms.float32)))
         self.print(inputs)
         self.print(self.para1)
         self.print(self.para2)
@@ -726,7 +726,7 @@ def test_multi_assign_print():
     out = net(x)
     np.testing.assert_almost_equal(out.asnumpy(), expect.asnumpy())
     np.testing.assert_almost_equal(net.para1.data.asnumpy(), expect_para1.asnumpy())
-    np.testing.assert_almost_equal(net.para2.data.asnumpy(), expect_para1.asnumpy())
+    np.testing.assert_almost_equal(net.para2.data.asnumpy(), expect_para2.asnumpy())
 
 
 class Assign_While_If(Cell):
