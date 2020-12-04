@@ -466,11 +466,28 @@ bool IsPrimitiveEquals(const PrimitivePtr &prim1, const PrimitivePtr &prim2);
 // Check whether the given node has monad abstract.
 bool HasAbstractMonad(const AnfNodePtr &node);
 
+// Check whether the given node has U monad abstract.
+bool HasAbstractUMonad(const AnfNodePtr &node);
+
+// Check whether the given node has IO monad abstract.
+bool HasAbstractIOMonad(const AnfNodePtr &node);
+
 // Gets primitive attribute value as a bool flag.
 bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr);
 
 // Gets effect info from a primitive by its attributes.
 EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim);
+
+struct MonadState {
+  AnfNodePtr u{nullptr};
+  AnfNodePtr io{nullptr};
+};
+
+// Get Memory/IO monad state from node.
+MonadState GetMonadState(const AnfNodePtr &node, const AnfNodePtr &skip_input = nullptr);
+
+// Check if two state is equivalent.
+bool IsStateEquivalent(const MonadState &state1, const MonadState &state2);
 
 // used to check whether a ValueNode has some kind of value
 template <typename T>
