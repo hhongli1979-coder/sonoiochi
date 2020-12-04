@@ -312,8 +312,10 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         if not self.gpu_target:
             # init overflow buffer
             init = self.alloc_status()
-            # clear overflow buffer
-            self.clear_status(init)
+            # clear overflow buffer after loss caculated
+            init = F.depend(init, loss)
+            clear_status = self.clear_status(init)
+            loss = F.depend(loss, clear_status)
 
         scaling_sens = self.scale_sense
         scaling_sens_filled = C.ones_like(loss) * F.cast(scaling_sens, F.dtype(loss))
@@ -323,7 +325,10 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         grads = self.grad_reducer(grads)
         # get the overflow buffer
         if not self.gpu_target:
-            self.get_status(init)
+            # get overflow status after grads caculated
+            init = F.depend(init, grads)
+            get_status = self.get_status(init)
+            init = F.depend(init, get_status)
             # sum overflow buffer elements, 0:not overflow , >0:overflow
             flag_sum = self.reduce_sum(init, (0,))
         else:
@@ -342,7 +347,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
             overflow = self.loss_scaling_manager(self.scale_sense, cond)
         # if there is no overflow, do optimize
         if not overflow:
-            self.optimizer(grads)
+            loss = F.depend(loss, self.optimizer(grads))
         return loss, cond, scaling_sens
 
     def set_sense_scale(self, sens):
