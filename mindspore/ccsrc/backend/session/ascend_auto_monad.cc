@@ -39,6 +39,9 @@ using GraphArgPair = std::pair<KernelGraphPtr, std::vector<AnfNodePtr>>;
 // We start label id from 1, and use 0 to indicate label not set.
 constexpr uint32_t kNoLabel = 0;
 
+// Primitive attribute for argument link assign.
+const char LINK[] = "link";
+
 bool IsSaveGraph() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -246,7 +249,8 @@ class AscendAutoMonadConverter {
     // and then goto the return label if set.
     if (tail_call_node == nullptr) {
       if (output_parameter_) {
-        AssignAll(output_parameter_, kernel_graph_->output());
+        auto assign_output = AssignAll(output_parameter_, kernel_graph_->output());
+        monad_ = UpdateState(GetMonad(), assign_output);
       }
       if (return_label_ != kNoLabel) {
         (void)LabelGoto(return_label_);
@@ -286,7 +290,7 @@ class AscendAutoMonadConverter {
   // Convert call node:
   //     out = Call(graph, arg)
   // to:
-  //     r = Assign(graph.para, arg, c)
+  //     r = link_args(graph.para, arg, c)
   //     c = UpdateState(c, r)
   //     c = LabelGoto(c) : L1
   //
@@ -299,7 +303,10 @@ class AscendAutoMonadConverter {
     constexpr size_t call_arg_index = 2;
     auto &inputs = cnode->inputs();
     std::vector<AnfNodePtr> args(inputs.begin() + call_arg_index, inputs.end());
-    LinkArguments(args, graph);
+    auto linked_args = LinkArguments(args, graph);
+    if (linked_args != nullptr) {
+      monad_ = UpdateState(GetMonad(), linked_args);
+    }
 
     // Goto sub-graph label.
     uint32_t graph_label = GetOrCreateGraphLabel(graph);
@@ -323,28 +330,38 @@ class AscendAutoMonadConverter {
   //     branch2 = Partial(graph2, arg)
   //     out = Switch(cond, branch1, branch2)
   // to:
-  //     r = Assign(graph1.para, arg, c)
+  //     r = link_args(graph1, arg)
   //     c = UpdateState(c, r)
-  //     r = Assign(graph2.para, arg, c)
+  //     r = link_args(graph2, arg)
   //     c = UpdateState(c, r)
   //     c = LabelSwitch(cond, c) : L1, L2
   //     c = LabelSet(c) : <return label>
   //
   void HandleSwitch(const CNodePtr &cnode, bool is_tail_call) {
-    // Get both branches of the switch.
+    // Get both branches of the switch, true branch first.
     auto branches = GetSwitchBranches(cnode);
 
-    // Link arguments and generate labels for both branches
+    // Link arguments and generate labels for branches.
     std::vector<KernelGraphPtr> graphes;
     std::vector<uint32_t> labels;
+    graphes.reserve(branches.size());
+    labels.reserve(graphes.size());
     for (auto &[graph, args] : branches) {
       if (graph == nullptr) {
         MS_LOG(EXCEPTION) << "Invalid switch: " << cnode->DebugString();
       }
-      LinkArguments(args, graph);
+      auto linked_args = LinkArguments(args, graph);
+      if (linked_args != nullptr) {
+        monad_ = UpdateState(GetMonad(), linked_args);
+      }
       graphes.push_back(graph);
       labels.push_back(GetOrCreateGraphLabel(graph));
     }
+
+    // Since true/false branches is reversed in kernel LabelSwitch,
+    // We reverse graphes and labels to make false branch first.
+    std::reverse(graphes.begin(), graphes.end());
+    std::reverse(labels.begin(), labels.end());
 
     // Add LabelSwith node.
     auto switch_node = LabelSwitch(cnode->input(1), labels);
@@ -415,67 +432,100 @@ class AscendAutoMonadConverter {
   std::vector<GraphArgPair> GetSwitchBranches(const CNodePtr &cnode) {
     constexpr size_t true_index = 2;
     constexpr size_t false_index = 3;
-    // Note: true/flase branch is reversed in real kernel.
-    // in graph IR, true is the first branch;
-    // in real kernel, true is the second branch.
-    return {GetSwitchBranch(cnode, false_index), GetSwitchBranch(cnode, true_index)};
+    // True branch first, then false branch.
+    return {GetSwitchBranch(cnode, true_index), GetSwitchBranch(cnode, false_index)};
   }
 
   //
   // Link actual arguments to graph's formal arguments.
-  // convert:
-  //   r = Call(fg, arg, u)
-  // to:
-  //   r = Assign(para, arg, c)  # link regular argument by Assign and UpdateState.
-  //   c = UpdateState(c, r)
-  //   c = UpdateState(c, u)     # link monad argument by UpdateState.
-  //   c = LabelGoto(c) fg_label
-  //   r = output_param
+  // for multi-args:
+  //   r = Call(fg, arg1, arg2, u)
+  // linked arguments:
+  //   r1 = Assign(para1, arg1, c)
+  //   r2 = Assign(para2, arg2, c)
+  //   tuple = MakeTuple(r1, r2, u)
   //
-  void LinkArguments(const std::vector<AnfNodePtr> &args, const KernelGraphPtr &graph) {
+  // for single-arg:
+  //   r = Call(fg, arg)
+  // linked arguments:
+  //   r = Assign(para1, arg1, c)
+  //
+  // for empty-arg:
+  //   r = Call(fg)
+  // linked arguments return null.
+  //
+  AnfNodePtr LinkArguments(const std::vector<AnfNodePtr> &args, const KernelGraphPtr &graph) {
     auto &paras = graph->inputs();
     if (args.size() != paras.size()) {
       MS_LOG(EXCEPTION) << "Wrong arg number! " << graph->ToString() << " " << args.size() << " != " << paras.size();
     }
+    // If no argument, return null.
+    if (args.empty()) {
+      return nullptr;
+    }
+    // Single argument.
+    if (args.size() == 1) {
+      auto &value = args.front();
+      if (HasAbstractMonad(value)) {
+        // No assign for single monad argument, return it.
+        return value;
+      }
+      return Assign(paras.front(), value, true);
+    }
+    // Multi arguments.
+    AnfNodePtrList tuple_inputs;
+    tuple_inputs.reserve(args.size() + 1);
+    tuple_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
     for (size_t i = 0; i < args.size(); ++i) {
       auto &value = args.at(i);
       if (HasAbstractMonad(value)) {
-        // Use 'UpdateState' for monad arguments.
-        monad_ = UpdateState(GetMonad(), value);
+        // No assign for monad arguments.
+        tuple_inputs.emplace_back(value);
         continue;
       }
-      // Use 'Assign' (and 'UpdateState') for general arguments.
+      // Assign general arguments.
       auto &target = paras.at(i);
-      Assign(target, value);
+      tuple_inputs.emplace_back(Assign(target, value, true));
     }
+    return kernel_graph_->NewCNode(tuple_inputs);
   }
 
   // For some cnode, attributes may set to primitive instance, so we create a new prim instance for each cnode.
   AnfNodePtr NewPrimitive(const PrimitivePtr &prim) { return NewValueNode(std::make_shared<Primitive>(prim->name())); }
 
-  void Assign(const AnfNodePtr &target, const AnfNodePtr &source) {
-    auto monad = GetMonad();
-    auto assign = NewPrimitive(prim::kPrimAssign);
+  // Make a assign cnode.
+  CNodePtr Assign(const AnfNodePtr &target, const AnfNodePtr &source, bool is_link = false) {
+    auto monad = GetMonadValue();
+    auto assign_prim = std::make_shared<Primitive>(prim::kPrimAssign->name());
+    if (is_link) {
+      // Mark this assign is to link real argument to formal argument.
+      assign_prim->set_attr(LINK, prim::kValueOne);
+    }
+    auto assign = NewValueNode(assign_prim);
     auto cnode = kernel_graph_->NewCNode({assign, target, source, monad});
     cnode->set_abstract(target->abstract());
-    monad_ = UpdateState(monad, cnode);
+    return cnode;
   }
 
   // AissgnAll support tuple to tuple assign.
-  void AssignAll(const AnfNodePtr &target, const AnfNodePtr &source) {
-    if (AnfAlgo::CheckPrimitiveType(target, prim::kPrimMakeTuple)) {
-      std::vector<AnfNodePtr> targets = AnfAlgo::GetAllOutput(target, {prim::kPrimTupleGetItem});
-      std::vector<AnfNodePtr> sources = AnfAlgo::GetAllOutput(source, {prim::kPrimTupleGetItem});
-      if (targets.size() != sources.size()) {
-        MS_LOG(EXCEPTION) << "Target size " << targets.size() << " != source size " << sources.size();
-      }
-      for (size_t i = 0; i < targets.size(); ++i) {
-        // To support tuple-of-tuple, change Assign to AssignAll.
-        Assign(targets[i], sources[i]);
-      }
-    } else {
-      Assign(target, source);
+  AnfNodePtr AssignAll(const AnfNodePtr &target, const AnfNodePtr &source) {
+    if (!AnfAlgo::CheckPrimitiveType(target, prim::kPrimMakeTuple)) {
+      // Assign single value.
+      return Assign(target, source);
     }
+    // Assign tuple.
+    std::vector<AnfNodePtr> targets = AnfAlgo::GetAllOutput(target, {prim::kPrimTupleGetItem});
+    std::vector<AnfNodePtr> sources = AnfAlgo::GetAllOutput(source, {prim::kPrimTupleGetItem});
+    if (targets.size() != sources.size()) {
+      MS_LOG(EXCEPTION) << "Target size " << targets.size() << " != source size " << sources.size();
+    }
+    AnfNodePtrList tuple_inputs;
+    tuple_inputs.reserve(targets.size() + 1);
+    tuple_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+    for (size_t i = 0; i < targets.size(); ++i) {
+      tuple_inputs.emplace_back(Assign(targets[i], sources[i]));
+    }
+    return kernel_graph_->NewCNode(tuple_inputs);
   }
 
   AnfNodePtr UpdateState(const AnfNodePtr &state, const AnfNodePtr &input) {
@@ -522,11 +572,19 @@ class AscendAutoMonadConverter {
   // Gets the last monad node, we use a separated UMonad for control flow.
   AnfNodePtr &GetMonad() {
     if (monad_ == nullptr) {
-      // We should create monad value node by kernel graph,
-      // so that kernel_info is properly set for it.
-      monad_ = kernel_graph_->NewValueNode(kUMonad->ToAbstract(), kUMonad);
+      monad_ = GetMonadValue();
     }
     return monad_;
+  }
+
+  // Gets the monad const value node.
+  AnfNodePtr &GetMonadValue() {
+    if (monad_value_ == nullptr) {
+      // We should create monad value node by kernel graph,
+      // so that kernel_info is properly set for it.
+      monad_value_ = kernel_graph_->NewValueNode(kUMonad->ToAbstract(), kUMonad);
+    }
+    return monad_value_;
   }
 
   // Make a LabelGoto node.
@@ -592,8 +650,11 @@ class AscendAutoMonadConverter {
   AscendAutoMonadContext &context_;
   const KernelGraphPtr kernel_graph_;
 
-  // The control flow monad.
+  // The current control flow monad.
   AnfNodePtr monad_;
+
+  // The control flow monad const value node.
+  AnfNodePtr monad_value_;
 
   // Parameter to store the return value.
   AnfNodePtr output_parameter_;
@@ -601,6 +662,9 @@ class AscendAutoMonadConverter {
   // The return label id.
   uint32_t return_label_ = kNoLabel;
 };
+
+constexpr size_t kAssignTargetIndex = 1;
+constexpr size_t kAssignSourceIndex = 2;
 
 class ExecuteOrderGenerator {
  public:
@@ -678,91 +742,119 @@ class ExecuteOrderGenerator {
     graph_->set_execution_order(std::move(execution_order));
   }
 
-  // Erase redundant parameters and assign nodes
+  // Erase redundant parameters and assign nodes.
   void EraseParameter() {
-    std::set<CNodePtr> all_nodes;
-    std::vector<CNodePtr> exec_order = graph_->execution_order();
-    std::map<AnfNodePtr, int32_t> param_write_times;
-    auto &all_graphs = context_.visited_graphs();
-    for (auto &graph : all_graphs) {
-      auto out = graph->output();
-      MS_EXCEPTION_IF_NULL(out);
-      auto nodes = TopoSort(out);
-      for (auto &node : nodes) {
-        MS_EXCEPTION_IF_NULL(node);
-        auto cnode = node->cast<CNodePtr>();
-        if (cnode != nullptr) {
-          all_nodes.insert(cnode);
+    // Copy out exection order list.
+    auto exec_order = graph_->execution_order();
+
+    // Count parameter write times by check all assign nodes.
+    auto param_write_times = CountParameterAssigns(exec_order);
+
+    // Erase redundant assigns.
+    for (auto iter = exec_order.begin(); iter != exec_order.end();) {
+      auto &node = *iter;
+      // We only try to erase argument link assign nodes,
+      // other assign nodes are skipped.
+      if (IsLinkAssign(node)) {
+        auto &target = node->inputs().at(kAssignTargetIndex);
+        MS_EXCEPTION_IF_NULL(target);
+        auto para = param_write_times.find(target);
+        if (para != param_write_times.end() && para->second == 1) {
+          // If target only write once, replace target with source and erase assign node.
+          auto &source = node->inputs().at(kAssignSourceIndex);
+          auto kg = target->func_graph()->cast<KernelGraphPtr>();
+          MS_EXCEPTION_IF_NULL(kg);
+          kg->ReplaceNode(NOT_NULL(target), NOT_NULL(source));
+          iter = exec_order.erase(iter);
+          continue;
         }
       }
-      auto sub_graph_inputs = graph->inputs();
-      for (auto input : sub_graph_inputs) {
-        param_write_times[input]++;
-      }
+      // Go next node.
+      ++iter;
     }
-    constexpr size_t assign_target_index = 1;
-    constexpr size_t assign_source_index = 2;
-    for (auto &node : all_nodes) {
-      if (IsPrimitiveCNode(node, prim::kPrimAssign)) {
-        auto param = node->input(assign_target_index);
-        MS_EXCEPTION_IF_NULL(param);
-        if (param->isa<Parameter>()) {
-          param_write_times[param]++;
-        }
-      }
-    }
-    for (auto &node : all_nodes) {
-      if (IsPrimitiveCNode(node, prim::kPrimAssign)) {
-        auto param = node->input(assign_target_index);
-        MS_EXCEPTION_IF_NULL(param);
-        // assign(target, source)
-        // if target only write once, source should replace target, assign node should erase
-        if (param->isa<Parameter>() && param_write_times[param] == 1) {
-          auto source = node->input(assign_source_index);
-          graph_->ReplaceNode(NOT_NULL(param), NOT_NULL(source));
-          EraseNodeFromExecOrder(node, NOT_NULL(&exec_order));
-          param_write_times[param] = 0;
-        }
-      }
-    }
+    // Set new execution order with redundant assign removed.
     graph_->set_execution_order(std::move(exec_order));
+  }
+
+  // Count parameter write times by check all assign nodes.
+  std::map<AnfNodePtr, int> CountParameterAssigns(const std::vector<CNodePtr> &all_nodes) {
+    // Find all graph input parameters.
+    std::map<AnfNodePtr, int> param_write_times;
+    const auto &all_graphs = context_.visited_graphs();
+    for (const auto &graph : all_graphs) {
+      for (auto &input : graph->inputs()) {
+        if (input->isa<Parameter>()) {
+          param_write_times.emplace(input, 0);
+        }
+      }
+    }
+    // Search all nodes for parameter write assigns.
+    for (auto &node : all_nodes) {
+      if (!IsPrimitiveCNode(node, prim::kPrimAssign)) {
+        continue;
+      }
+      auto &target = node->inputs().at(kAssignTargetIndex);
+      MS_EXCEPTION_IF_NULL(target);
+      auto iter = param_write_times.find(target);
+      if (iter != param_write_times.end()) {
+        // Found a parameter writer, count it.
+        ++(iter->second);
+      }
+    }
+    return param_write_times;
+  }
+
+  // Check if a node is an assign for argument link.
+  bool IsLinkAssign(const AnfNodePtr &node) {
+    auto cnode = dyn_cast<CNode>(node);
+    if (cnode == nullptr) {
+      return false;
+    }
+    auto prim = GetValueNode<PrimitivePtr>(cnode->inputs().at(0));
+    if (!IsPrimitiveEquals(prim, prim::kPrimAssign)) {
+      return false;
+    }
+    return prim->GetAttr(LINK) == prim::kValueOne;
   }
 
   // Erase LabelGoto and LabelSet
   void EraseLabel() {
-    std::vector<CNodePtr> exec_order = graph_->execution_order();
-    std::set<CNodePtr> nodes{exec_order.begin(), exec_order.end()};
-    std::map<uint32_t, uint32_t> label_count;
-    for (auto &node : nodes) {
+    // Find used labels (as jump target).
+    std::set<uint32_t> label_used;
+    auto exec_order = graph_->execution_order();
+    for (auto iter = exec_order.begin(); iter != exec_order.end();) {
+      auto &node = *iter;
       if (IsPrimitiveCNode(node, prim::kPrimLabelSwitch)) {
-        auto label_switch_list = AnfAlgo::GetNodeAttr<std::vector<uint32_t>>(node, kAttrLabelSwitchList);
-        for (auto index : label_switch_list) {
-          label_count[index]++;
+        auto labels = AnfAlgo::GetNodeAttr<std::vector<uint32_t>>(node, kAttrLabelSwitchList);
+        for (auto label : labels) {
+          label_used.insert(label);
         }
       } else if (IsPrimitiveCNode(node, prim::kPrimLabelGoto)) {
-        auto labelgoto_index = AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrLabelIndex);
-        label_count[labelgoto_index]++;
-        auto iter = std::find(exec_order.begin(), exec_order.end(), node);
-        if (iter != exec_order.end() - 1) {
-          auto next_node = *(iter + 1);
-          // LabelGoto and LabelSet direct connection, erase LabelGoto
-          if (IsPrimitiveCNode(next_node, prim::kPrimLabelSet)) {
-            auto labelset_index = AnfAlgo::GetNodeAttr<uint32_t>(next_node, kAttrLabelIndex);
-            if (labelgoto_index == labelset_index) {
-              EraseNodeFromExecOrder(node, NOT_NULL(&exec_order));
-              label_count[labelset_index]--;
-            }
+        auto label = AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrLabelIndex);
+        auto next = std::next(iter);
+        if (next != exec_order.end() && IsPrimitiveCNode(*next, prim::kPrimLabelSet)) {
+          // The LabelGoto that jump to next node can be removed.
+          auto next_label = AnfAlgo::GetNodeAttr<uint32_t>(*next, kAttrLabelIndex);
+          if (next_label == label) {
+            iter = exec_order.erase(iter);
+            continue;
           }
         }
+        label_used.insert(label);
       }
+      ++iter;
     }
-    for (auto &node : nodes) {
+    // Erase unused LabelSet nodes.
+    for (auto iter = exec_order.begin(); iter != exec_order.end();) {
+      auto &node = *iter;
       if (IsPrimitiveCNode(node, prim::kPrimLabelSet)) {
-        auto labelset_index = AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrLabelIndex);
-        if (label_count[labelset_index] == 0) {
-          EraseNodeFromExecOrder(node, NOT_NULL(&exec_order));
+        auto label = AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrLabelIndex);
+        if (label_used.find(label) == label_used.end()) {
+          iter = exec_order.erase(iter);
+          continue;
         }
       }
+      ++iter;
     }
     graph_->set_execution_order(std::move(exec_order));
   }
