@@ -152,6 +152,8 @@ BuiltInTypeMap &GetMethodMap() {
                                          {"__add__", std::string("add")},                 // C.add
                                          {"__sub__", std::string("sub")},                 // C.sub
                                          {"__mul__", std::string("mul")},                 // C.mul
+                                         {"abs", std::string("abs_")},                    // C.abs_
+                                         {"mean", std::string("mean")},                   // C.mean
                                          {"__truediv__", std::string("truediv")},         // C.truediv
                                          {"__floordiv__", std::string("floordiv")},       // C.floordiv
                                          {"__mod__", std::string("mod")},                 // C.mod
@@ -167,6 +169,7 @@ BuiltInTypeMap &GetMethodMap() {
                                          {"__le__", std::string("le")},                   // C.le
                                          {"__ge__", std::string("ge")},                   // C.ge
                                          {"expand_as", std::string("expand_tensor_as")},  // C.expand_as
+                                         {"view", std::string("view")},                   // C.view
                                          {"__matmul__", prim::kPrimDot},                  // P.dot,
                                          {"__len__", prim::kPrimArrayLen},                // P.array_len,
                                          {"__getitem__", prim::kPrimArrayGetItem},        // P.array_getitem,

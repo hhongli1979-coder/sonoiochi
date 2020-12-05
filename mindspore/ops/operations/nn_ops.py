@@ -86,9 +86,12 @@ class Flatten(PrimitiveWithInfer):
         Tensor, the shape of the output tensor is :math:`(N, X)`, where :math:`X` is
         the product of the remaining dimension.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_tensor = Tensor(np.ones(shape=[1, 2, 3, 4]), mindspore.float32)
-        >>> flatten = P.Flatten()
+        >>> flatten = ops.Flatten()
         >>> output = flatten(input_tensor)
         >>> print(output.shape)
         (1, 24)
@@ -130,11 +133,15 @@ class Softmax(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the logits.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
-        >>> softmax = P.Softmax()
-        >>> softmax(input_x)
-        [0.01165623, 0.03168492, 0.08612854, 0.23412167, 0.6364086]
+        >>> softmax = ops.Softmax()
+        >>> output = softmax(input_x)
+        >>> print(output)
+        [0.01165623 0.03168492 0.08612854 0.23412167 0.6364086 ]
     """
 
     @prim_attr_register
@@ -167,7 +174,7 @@ class LogSoftmax(PrimitiveWithInfer):
     the Log Softmax function is shown as follows:
 
     .. math::
-        \text{output}(x_i) = \log \left(\frac{exp(x_i)} {\sum_{j = 0}^{N-1}\exp(x_j)}\right),
+        \text{output}(x_i) = \log \left(\frac{\exp(x_i)} {\sum_{j = 0}^{N-1}\exp(x_j)}\right),
 
     where :math:`N` is the length of the Tensor.
 
@@ -180,11 +187,15 @@ class LogSoftmax(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the logits.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
-        >>> log_softmax = P.LogSoftmax()
-        >>> log_softmax(input_x)
-        [-4.4519143, -3.4519143, -2.4519143, -1.4519144, -0.4519144]
+        >>> log_softmax = ops.LogSoftmax()
+        >>> output = log_softmax(input_x)
+        >>> print(output)
+        [-4.4519143 -3.4519143 -2.4519143 -1.4519144 -0.4519144]
     """
 
     @prim_attr_register
@@ -217,11 +228,15 @@ class Softplus(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
 
+    Supported Platforms:
+        ``Ascend``  ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
-        >>> softplus = P.Softplus()
-        >>> softplus(input_x)
-        [1.3132615, 2.126928, 3.0485873, 4.01815, 5.0067153]
+        >>> softplus = ops.Softplus()
+        >>> output = softplus(input_x)
+        >>> print(output)
+        [1.3132615 2.126928  3.0485873 4.01815   5.0067153]
     """
 
     @prim_attr_register
@@ -252,11 +267,15 @@ class Softsign(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.array([0, -1, 2, 30, -30]), mindspore.float32)
-        >>> softsign = P.Softsign()
-        >>> softsign(input_x)
-        [0. -0.5 0.6666667 0.9677419 -0.9677419]
+        >>> softsign = ops.Softsign()
+        >>> output = softsign(input_x)
+        >>> print(output)
+        [ 0.        -0.5         0.6666667  0.9677419 -0.9677419]
     """
 
     @prim_attr_register
@@ -272,9 +291,9 @@ class Softsign(PrimitiveWithInfer):
         return input_x
 
 
-class ReLU(PrimitiveWithInfer):
+class ReLU(PrimitiveWithCheck):
     r"""
-    Computes ReLU(Rectified Linear Unit) of input tensor element-wise.
+    Computes ReLU (Rectified Linear Unit) of input tensors element-wise.
 
     It returns :math:`\max(x,\  0)` element-wise.
 
@@ -284,11 +303,16 @@ class ReLU(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
-        >>> relu = P.ReLU()
-        >>> result = relu(input_x)
-        [[0, 4.0, 0.0], [2.0, 0.0, 9.0]]
+        >>> relu = ops.ReLU()
+        >>> output = relu(input_x)
+        >>> print(output)
+        [[0. 4. 0.]
+         [2. 0. 9.]]
     """
 
     @prim_attr_register
@@ -296,17 +320,16 @@ class ReLU(PrimitiveWithInfer):
         """Initialize ReLU"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
-    def infer_shape(self, input_x):
-        return input_x
+    def check_shape(self, input_x):
+        pass
 
-    def infer_dtype(self, input_x):
+    def check_dtype(self, input_x):
         validator.check_tensor_dtype_valid('input_x', input_x, mstype.number_type, self.name)
-        return input_x
 
 
 class ReLU6(PrimitiveWithInfer):
     r"""
-    Computes ReLU(Rectified Linear Unit) upper bounded by 6 of input tensor element-wise.
+    Computes ReLU (Rectified Linear Unit) upper bounded by 6 of input tensors element-wise.
 
     It returns :math:`\min(\max(0,x), 6)` element-wise.
 
@@ -316,10 +339,14 @@ class ReLU6(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
-        >>> relu6 = P.ReLU6()
+        >>> relu6 = ops.ReLU6()
         >>> result = relu6(input_x)
+        >>> print(result)
         [[0. 4. 0.]
          [2. 0. 6.]]
     """
@@ -339,7 +366,7 @@ class ReLU6(PrimitiveWithInfer):
 
 class ReLUV2(PrimitiveWithInfer):
     r"""
-    Computes ReLU(Rectified Linear Unit) of input tensor element-wise.
+    Computes ReLU (Rectified Linear Unit) of input tensors element-wise.
 
     It returns :math:`\max(x,\  0)` element-wise.
 
@@ -350,12 +377,23 @@ class ReLUV2(PrimitiveWithInfer):
         - **output** (Tensor) - Has the same type and shape as the `input_x`.
         - **mask** (Tensor) - A tensor whose data type must be uint8.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.array([[[[1, -2], [-3, 4]], [[-5, 6], [7, -8]]]]), mindspore.float32)
-        >>> relu_v2 = P.ReLUV2()
-        >>> output = relu_v2(input_x)
-        ([[[[1., 0.], [0., 4.]], [[0., 6.], [7., 0.]]]],
-         [[[[[1, 0], [2, 0]], [[2, 0], [1, 0]]]]])
+        >>> relu_v2 = ops.ReLUV2()
+        >>> output, mask= relu_v2(input_x)
+        >>> print(output)
+        [[[[1. 0.]
+           [0. 4.]]
+          [[0. 6.]
+           [7. 0.]]]]
+        >>> print(mask)
+        [[[[[1 0]
+            [2 0]]
+           [[2 0]
+            [1 0]]]]]
     """
 
     @prim_attr_register
@@ -396,7 +434,18 @@ class ReLUV2(PrimitiveWithInfer):
 
 class Elu(PrimitiveWithInfer):
     r"""
-    Computes exponential linear: `alpha * (exp(x) - 1)` if x < 0, `x` otherwise.
+    Computes exponential linear:
+
+    if x < 0:
+
+    .. math::
+        \text{x} = \alpha * (\exp(\text{x}) - 1)
+
+    if x >= 0:
+
+    .. math::
+        \text{x} = \text{x}
+
     The data type of input tensor must be float.
 
     Args:
@@ -409,12 +458,16 @@ class Elu(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape and data type as `input_x`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
-        >>> elu = P.Elu()
-        >>> result = elu(input_x)
-        Tensor([[-0.632  4.0   -0.999]
-                [2.0    -0.993  9.0  ]], shape=(2, 3), dtype=mindspore.float32)
+        >>> elu = ops.Elu()
+        >>> output = elu(input_x)
+        >>> print(output)
+        [[-0.63212055  4.         -0.99966455]
+         [ 2.         -0.99326205  9.        ]]
     """
 
     @prim_attr_register
@@ -450,10 +503,15 @@ class HSwish(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the `input_data`.
 
+    Supported Platforms:
+        ``GPU``
+
     Examples:
-        >>> hswish = P.HSwish()
+        >>> hswish = ops.HSwish()
         >>> input_x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
         >>> result = hswish(input_x)
+        >>> print(result)
+        [-0.3333  -0.3333  0  1.666  0.6665]
     """
 
     @prim_attr_register
@@ -475,7 +533,7 @@ class Sigmoid(PrimitiveWithInfer):
     Computes Sigmoid of input element-wise. The Sigmoid function is defined as:
 
     .. math::
-        \text{sigmoid}(x_i) = \frac{1}{1 + exp(-x_i)},
+        \text{sigmoid}(x_i) = \frac{1}{1 + \exp(-x_i)},
 
     where :math:`x_i` is the element of the input.
 
@@ -485,11 +543,15 @@ class Sigmoid(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the input_x.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
-        >>> sigmoid = P.Sigmoid()
-        >>> sigmoid(input_x)
-        [0.73105866, 0.880797, 0.9525742, 0.98201376, 0.9933071]
+        >>> sigmoid = ops.Sigmoid()
+        >>> output = sigmoid(input_x)
+        >>> print(output)
+        [0.7310586  0.880797   0.95257413 0.98201376 0.9933072 ]
     """
 
     @prim_attr_register
@@ -523,10 +585,15 @@ class HSigmoid(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the `input_data`.
 
+    Supported Platforms:
+        ``GPU``
+
     Examples:
-        >>> hsigmoid = P.HSigmoid()
+        >>> hsigmoid = ops.HSigmoid()
         >>> input_x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
         >>> result = hsigmoid(input_x)
+        >>> print(result)
+        [0.3333  0.1666  0.5  0.833  0.6665]
     """
 
     @prim_attr_register
@@ -558,11 +625,15 @@ class Tanh(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the input_x.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
-        >>> tanh = P.Tanh()
-        >>> tanh(input_x)
-        [0.7615941, 0.9640276, 0.9950548, 0.9993293, 0.99990916]
+        >>> tanh = ops.Tanh()
+        >>> output = tanh(input_x)
+        >>> print(output)
+        [0.7615941 0.9640276 0.9950547 0.9993293 0.9999092]
     """
 
     @prim_attr_register
@@ -579,7 +650,7 @@ class Tanh(PrimitiveWithInfer):
 
 class FusedBatchNorm(Primitive):
     r"""
-    FusedBatchNorm is a BatchNorm that moving mean and moving variance will be computed instead of being loaded.
+    FusedBatchNorm is a BatchNorm. Moving mean and moving variance will be computed instead of being loaded.
 
     Batch Normalization is widely used in convolutional networks. This operation applies
     Batch Normalization over input to avoid internal covariate shift as described in the
@@ -616,17 +687,20 @@ class FusedBatchNorm(Primitive):
         - **updated_moving_mean** (Tensor) - Tensor of shape :math:`(C,)`.
         - **updated_moving_variance** (Tensor) - Tensor of shape :math:`(C,)`.
 
+    Supported Platforms:
+        ``CPU``
+
     Examples:
         >>> import mindspore
         >>> import mindspore.nn as nn
         >>> import numpy as np
         >>> from mindspore import Parameter
         >>> from mindspore import Tensor
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class FusedBatchNormNet(nn.Cell):
         >>>     def __init__(self):
         >>>         super(FusedBatchNormNet, self).__init__()
-        >>>         self.fused_batch_norm = P.FusedBatchNorm()
+        >>>         self.fused_batch_norm = ops.FusedBatchNorm()
         >>>         self.scale = Parameter(Tensor(np.ones([64]), mindspore.float32), name="scale")
         >>>         self.bias = Parameter(Tensor(np.ones([64]), mindspore.float32), name="bias")
         >>>         self.mean = Parameter(Tensor(np.ones([64]), mindspore.float32), name="mean")
@@ -639,7 +713,8 @@ class FusedBatchNorm(Primitive):
         >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
         >>> net = FusedBatchNormNet()
         >>> output = net(input_x)
-        >>> output[0].shape
+        >>> result = output[0].shape
+        >>> print(result)
         (128, 64, 32, 64)
     """
     __mindspore_signature__ = (
@@ -709,17 +784,20 @@ class FusedBatchNormEx(PrimitiveWithInfer):
           data type: float32.
         - **reserve** (Tensor) - reserve space, Tensor of shape :math:`(C,)`, data type: float32.
 
+    Supported Platforms:
+        ``GPU``
+
     Examples:
         >>> import mindspore
         >>> import mindspore.nn as nn
         >>> import numpy as np
         >>> from mindspore import Parameter
         >>> from mindspore import Tensor
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class FusedBatchNormExNet(nn.Cell):
         >>>     def __init__(self):
         >>>         super(FusedBatchNormExNet, self).__init__()
-        >>>         self.fused_batch_norm_ex = P.FusedBatchNormEx()
+        >>>         self.fused_batch_norm_ex = ops.FusedBatchNormEx()
         >>>         self.scale = Parameter(Tensor(np.ones([64]), mindspore.float32), name="scale")
         >>>         self.bias = Parameter(Tensor(np.ones([64]), mindspore.float32), name="bias")
         >>>         self.mean = Parameter(Tensor(np.ones([64]), mindspore.float32), name="mean")
@@ -732,7 +810,8 @@ class FusedBatchNormEx(PrimitiveWithInfer):
         >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
         >>> net = FusedBatchNormExNet()
         >>> output = net(input_x)
-        >>> output[0].shape
+        >>> result = output[0].shape
+        >>> print(result)
         (128, 64, 32, 64)
     """
     __mindspore_signature__ = (
@@ -779,7 +858,7 @@ class FusedBatchNormEx(PrimitiveWithInfer):
 
 class BNTrainingReduce(PrimitiveWithInfer):
     """
-    For BatchNorm operator, this operator update the moving averages for training and is used in conjunction with
+    For the BatchNorm operation this operator update the moving averages for training and is used in conjunction with
     BNTrainingUpdate.
 
     Inputs:
@@ -789,9 +868,12 @@ class BNTrainingReduce(PrimitiveWithInfer):
         - **sum** (Tensor) - A 1-D Tensor with float32 data type. Tensor of shape :math:`(C,)`.
         - **square_sum** (Tensor) - A 1-D Tensor with float32 data type. Tensor of shape :math:`(C,)`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.ones([128, 3, 32, 3]), mindspore.float32)
-        >>> bn_training_reduce = P.BNTrainingReduce()
+        >>> bn_training_reduce = ops.BNTrainingReduce()
         >>> output = bn_training_reduce(input_x)
         >>> print(output)
         ([1.22880000e+04, 1.22880000e+04, 1.22880000e+04],
@@ -813,7 +895,7 @@ class BNTrainingReduce(PrimitiveWithInfer):
 
 class BNTrainingUpdate(PrimitiveWithInfer):
     """
-    For BatchNorm operator, this operator update the moving averages for training and is used in conjunction with
+    For the BatchNorm operation, this operator update the moving averages for training and is used in conjunction with
     BNTrainingReduce.
 
     Args:
@@ -846,6 +928,9 @@ class BNTrainingUpdate(PrimitiveWithInfer):
         - **batch_variance** (Tensor) - Tensor for the mean of `variance`, with float32 data type.
           Has the same shape as `variance`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.ones([1, 2, 2, 2]), mindspore.float32)
         >>> sum = Tensor(np.ones([2]), mindspore.float32)
@@ -854,7 +939,7 @@ class BNTrainingUpdate(PrimitiveWithInfer):
         >>> offset = Tensor(np.ones([2]), mindspore.float32)
         >>> mean = Tensor(np.ones([2]), mindspore.float32)
         >>> variance = Tensor(np.ones([2]), mindspore.float32)
-        >>> bn_training_update = P.BNTrainingUpdate()
+        >>> bn_training_update = ops.BNTrainingUpdate()
         >>> output = bn_training_update(input_x, sum, square_sum, scale, offset, mean, variance)
         >>> print(output)
         ([[[[2.73200464e+00, 2.73200464e+00],
@@ -946,13 +1031,16 @@ class BatchNorm(PrimitiveWithInfer):
         - **reserve_space_1** (Tensor) - Tensor of shape :math:`(C,)`.
         - **reserve_space_2** (Tensor) - Tensor of shape :math:`(C,)`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_x = Tensor(np.ones([2, 2]), mindspore.float32)
         >>> scale = Tensor(np.ones([2]), mindspore.float32)
         >>> bias = Tensor(np.ones([2]), mindspore.float32)
         >>> mean = Tensor(np.ones([2]), mindspore.float32)
         >>> variance = Tensor(np.ones([2]), mindspore.float32)
-        >>> batch_norm = P.BatchNorm()
+        >>> batch_norm = ops.BatchNorm()
         >>> output = batch_norm(input_x, scale, bias, mean, variance)
         >>> print(output)
         ([[1.0, 1.0],
@@ -1052,10 +1140,13 @@ class Conv2D(PrimitiveWithInfer):
     Outputs:
         Tensor, the value that applied 2D convolution. The shape is :math:`(N, C_{out}, H_{out}, W_{out})`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
         >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
-        >>> conv2d = P.Conv2D(out_channel=32, kernel_size=3)
+        >>> conv2d = ops.Conv2D(out_channel=32, kernel_size=3)
         >>> output = conv2d(input, weight)
         >>> print(output.shape)
         (10, 32, 30, 30)
@@ -1197,10 +1288,13 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
     Outputs:
         Tensor of shape :math:`(N, C_{in} * \text{channel_multiplier}, H_{out}, W_{out})`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
         >>> weight = Tensor(np.ones([1, 32, 3, 3]), mindspore.float32)
-        >>> depthwise_conv2d = P.DepthwiseConv2dNative(channel_multiplier = 3, kernel_size = (3, 3))
+        >>> depthwise_conv2d = ops.DepthwiseConv2dNative(channel_multiplier = 3, kernel_size = (3, 3))
         >>> output = depthwise_conv2d(input, weight)
         >>> print(output.shape)
         (10, 96, 30, 30)
@@ -1408,9 +1502,12 @@ class MaxPool(_Pool):
     Outputs:
         Tensor, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_tensor = Tensor(np.arange(1 * 3 * 3 * 4).reshape((1, 3, 3, 4)), mindspore.float32)
-        >>> maxpool_op = P.MaxPool(padding="VALID", ksize=2, strides=1)
+        >>> maxpool_op = ops.MaxPool(padding="VALID", ksize=2, strides=1)
         >>> output_tensor = maxpool_op(input_tensor)
     """
 
@@ -1421,7 +1518,7 @@ class MaxPool(_Pool):
 
 class MaxPoolWithArgmax(_Pool):
     r"""
-    Perform max pooling on the input Tensor and return both max values and indices.
+    Performs max pooling on the input Tensor and returns both max values and indices.
 
     Typically the input is of shape :math:`(N_{in}, C_{in}, H_{in}, W_{in})`, MaxPool outputs
     regional maximum in the :math:`(H_{in}, W_{in})`-dimension. Given kernel size
@@ -1460,9 +1557,12 @@ class MaxPoolWithArgmax(_Pool):
         - **output** (Tensor) -  Maxpooling result, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
         - **mask** (Tensor) -  Max values' index represented by the mask.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> input_tensor = Tensor(np.arange(1 * 3 * 3 * 4).reshape((1, 3, 3, 4)), mindspore.float32)
-        >>> maxpool_arg_op = P.MaxPoolWithArgmax(padding="VALID", ksize=2, strides=1)
+        >>> maxpool_arg_op = ops.MaxPoolWithArgmax(padding="VALID", ksize=2, strides=1)
         >>> output_tensor, argmax = maxpool_arg_op(input_tensor)
     """
 
@@ -1540,30 +1640,34 @@ class AvgPool(_Pool):
     Outputs:
         Tensor, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> import mindspore
         >>> import mindspore.nn as nn
         >>> import numpy as np
         >>> from mindspore import Tensor
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.avgpool_op = P.AvgPool(padding="VALID", ksize=2, strides=1)
-        >>>
-        >>>     def construct(self, x):
-        >>>         result = self.avgpool_op(x)
-        >>>         return result
-        >>>
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.avgpool_op = ops.AvgPool(padding="VALID", ksize=2, strides=1)
+        ...
+        ...     def construct(self, x):
+        ...         result = self.avgpool_op(x)
+        ...         return result
+        ...
         >>> input_x = Tensor(np.arange(1 * 3 * 3 * 4).reshape(1, 3, 3, 4), mindspore.float32)
         >>> net = Net()
-        >>> result = net(input_x)
+        >>> output = net(input_x)
+        >>> print(output)
         [[[[ 2.5   3.5   4.5]
            [ 6.5   7.5   8.5]]
-          [[ 14.5  15.5  16.5]
-           [ 18.5  19.5  20.5]]
-          [[ 26.5  27.5  28.5]
-           [ 30.5  31.5  32.5]]]]
+          [[14.5  15.5  16.5]
+           [18.5  19.5  20.5]]
+          [[26.5  27.5  28.5]
+           [30.5  31.5  32.5]]]]
     """
 
     @prim_attr_register
@@ -1608,11 +1712,14 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
     Outputs:
         Tensor, the gradients w.r.t the input of convolution. It has the same shape as the input.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> dout = Tensor(np.ones([10, 32, 30, 30]), mindspore.float32)
         >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
         >>> x = Tensor(np.ones([10, 32, 32, 32]))
-        >>> conv2d_backprop_input = P.Conv2DBackpropInput(out_channel=32, kernel_size=3)
+        >>> conv2d_backprop_input = ops.Conv2DBackpropInput(out_channel=32, kernel_size=3)
         >>> output = conv2d_backprop_input(dout, weight, F.shape(x))
         >>> print(output.shape)
         (10, 32, 32, 32)
@@ -1726,10 +1833,13 @@ class BiasAdd(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same shape and type as `input_x`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> input_x = Tensor(np.arange(6).reshape((2, 3)), mindspore.float32)
         >>> bias = Tensor(np.random.random(3).reshape((3,)), mindspore.float32)
-        >>> bias_add = P.BiasAdd()
+        >>> bias_add = ops.BiasAdd()
         >>> output = bias_add(input_x, bias)
         >>> print(output)
         [[0.4662124 1.2493685 2.3611782]
@@ -1775,11 +1885,15 @@ class TopK(PrimitiveWithInfer):
         - **values** (Tensor) - The `k` largest elements in each slice of the last dimensional.
         - **indices** (Tensor) - The indices of values within the last dimension of input.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
-        >>> topk = P.TopK(sorted=True)
+        >>> topk = ops.TopK(sorted=True)
         >>> input_x = Tensor([1, 2, 3, 4, 5], mindspore.float16)
         >>> k = 3
         >>> values, indices = topk(input_x, k)
+        >>> print((values, indices))
         ([5.0, 4.0, 3.0], [4, 3, 2])
     """
 
@@ -1811,7 +1925,7 @@ class SoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
         Sets input logits as `X`, input label as `Y`, output as `loss`. Then,
 
         .. math::
-            p_{ij} = softmax(X_{ij}) = \frac{exp(x_i)}{\sum_{j = 0}^{N-1}\exp(x_j)}
+            p_{ij} = softmax(X_{ij}) = \frac{\exp(x_i)}{\sum_{j = 0}^{N-1}\exp(x_j)}
 
         .. math::
             loss_{ij} = -\sum_j{Y_{ij} * ln(p_{ij})}
@@ -1823,13 +1937,19 @@ class SoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
     Outputs:
         Tuple of 2 tensors, the `loss` shape is `(N,)`, and the `dlogits` with the same shape as `logits`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> logits = Tensor([[2, 4, 1, 4, 5], [2, 1, 2, 4, 3]], mindspore.float32)
         >>> labels = Tensor([[0, 0, 0, 0, 1], [0, 0, 0, 1, 0]], mindspore.float32)
-        >>> softmax_cross = P.SoftmaxCrossEntropyWithLogits()
-        >>> loss, backprop = softmax_cross(logits, labels)
-        ([0.5899297, 0.52374405], [[0.02760027, 0.20393994, 0.01015357, 0.20393994, -0.44563377],
-        [0.08015892, 0.02948882, 0.08015892, -0.4077012, 0.21789455]])
+        >>> softmax_cross = ops.SoftmaxCrossEntropyWithLogits()
+        >>> loss, dlogits = softmax_cross(logits, labels)
+        >>> print(loss)
+        [0.5899297  0.52374405]
+        >>> print(dlogits)
+        [[ 0.02760027  0.20393994  0.01015357  0.20393994 -0.44563377]
+         [ 0.08015892  0.02948882  0.08015892 -0.4077012   0.21789455]]
     """
 
     @prim_attr_register
@@ -1856,7 +1976,7 @@ class SparseSoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
         Sets input logits as `X`, input label as `Y`, output as `loss`. Then,
 
         .. math::
-            p_{ij} = softmax(X_{ij}) = \frac{exp(x_i)}{\sum_{j = 0}^{N-1}\exp(x_j)}
+            p_{ij} = softmax(X_{ij}) = \frac{\exp(x_i)}{\sum_{j = 0}^{N-1}\exp(x_j)}
 
         .. math::
             loss_{ij} = \begin{cases} -ln(p_{ij}), &j = y_i \cr -ln(1 - p_{ij}), & j \neq y_i \end{cases}
@@ -1875,6 +1995,9 @@ class SparseSoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
     Outputs:
         Tensor, if `is_grad` is False, the output tensor is the value of loss which is a scalar tensor;
         if `is_grad` is True, the output tensor is the gradient of input with the same shape as `logits`.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
 
     Examples:
         Please refer to the usage in nn.SoftmaxCrossEntropyWithLogits source code.
@@ -1932,6 +2055,9 @@ class ApplyMomentum(PrimitiveWithInfer):
 
     Outputs:
         Tensor, parameters to be updated.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         Please refer to the usage in nn.ApplyMomentum.
@@ -1994,13 +2120,16 @@ class SmoothL1Loss(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as `prediction`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
-        >>> loss = P.SmoothL1Loss()
+        >>> loss = ops.SmoothL1Loss()
         >>> input_data = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> target_data = Tensor(np.array([1, 2, 2]), mindspore.float32)
         >>> output = loss(input_data, target_data)
         >>> print(output)
-        [0, 0, 0.5]
+        [0.  0.  0.5]
     """
 
     @prim_attr_register
@@ -2027,9 +2156,7 @@ class L2Loss(PrimitiveWithInfer):
     Set `input_x` as x and output as loss.
 
     .. math::
-        loss = sum(x ** 2) / nelement(x)
-
-    :math:`nelement(x)` represents the number of `input_x`.
+        loss = sum(x ** 2) / 2
 
     Inputs:
         - **input_x** (Tensor) - A input Tensor. Data type must be float16 or float32.
@@ -2037,9 +2164,12 @@ class L2Loss(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same dtype as `input_x`. The output tensor is the value of loss which is a scalar tensor.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float16)
-        >>> l2_loss = P.L2Loss()
+        >>> l2_loss = ops.L2Loss()
         >>> output = l2_loss(input_x)
         >>> print(output)
         7.0
@@ -2074,9 +2204,12 @@ class DataFormatDimMap(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same type as the `input_x`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> x = Tensor([0, 1, 2, 3], mindspore.int32)
-        >>> dfdm = P.DataFormatDimMap()
+        >>> dfdm = ops.DataFormatDimMap()
         >>> output = dfdm(x)
         >>> print(output)
         [0 3 1 2]
@@ -2115,6 +2248,9 @@ class RNNTLoss(PrimitiveWithInfer):
         - **costs** (Tensor[int32]) - Tensor of shape :math:`(B,)`.
         - **grads** (Tensor[int32]) - Has the same shape as `acts`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> B, T, U, V = 1, 2, 3, 5
         >>> blank = 0
@@ -2122,8 +2258,17 @@ class RNNTLoss(PrimitiveWithInfer):
         >>> labels = np.array([[1, 2]]).astype(np.int32)
         >>> input_length = np.array([T] * B).astype(np.int32)
         >>> label_length = np.array([len(l) for l in labels]).astype(np.int32)
-        >>> rnnt_loss = P.RNNTLoss(blank_label=blank)
+        >>> rnnt_loss = ops.RNNTLoss(blank_label=0)
         >>> costs, grads = rnnt_loss(Tensor(acts), Tensor(labels), Tensor(input_length), Tensor(label_length))
+        >>> print(costs)
+        [-3.5036912]
+        >>> print(grads)
+        [[[[-0.35275543 -0.64724463 0.          0.          0.         ]
+           [-0.19174816 0.          -0.45549652 0.          0.         ]
+           [-0.45549664 0.          0.          0.          0.         ]]
+          [[0.          -0.35275543 0.          0.          0.         ]
+           [0.          0.          -0.5445037  0.          0.         ]
+           [-1.00000002 0.          0.          0.          0.         ]]]]
     """
 
     @prim_attr_register
@@ -2155,7 +2300,7 @@ class RNNTLoss(PrimitiveWithInfer):
 
 class SGD(PrimitiveWithCheck):
     """
-    Computes stochastic gradient descent (optionally with momentum).
+    Computes the stochastic gradient descent. Momentum is optional.
 
     Nesterov momentum is based on the formula from On the importance of
     initialization and momentum in deep learning.
@@ -2181,8 +2326,11 @@ class SGD(PrimitiveWithCheck):
     Outputs:
         Tensor, parameters to be updated.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
-        >>> sgd = P.SGD()
+        >>> sgd = ops.SGD()
         >>> parameters = Tensor(np.array([2, -0.5, 1.7, 4]), mindspore.float32)
         >>> gradient = Tensor(np.array([1, -1, 0.5, 2]), mindspore.float32)
         >>> learning_rate = Tensor(0.01, mindspore.float32)
@@ -2260,8 +2408,11 @@ class ApplyRMSProp(PrimitiveWithInfer):
     Outputs:
         Tensor, parameters to be update.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
-        >>> apply_rms = P.ApplyRMSProp()
+        >>> apply_rms = ops.ApplyRMSProp()
         >>> input_x = Tensor(1., mindspore.float32)
         >>> mean_square = Tensor(2., mindspore.float32)
         >>> moment = Tensor(1., mindspore.float32)
@@ -2272,7 +2423,8 @@ class ApplyRMSProp(PrimitiveWithInfer):
         >>> epsilon = 0.001
         >>> output = apply_rms(input_x, mean_square, moment, learning_rate, grad, decay, momentum, epsilon)
         >>> print(output)
-        (-2.9977674, 0.80999994, 1.9987665)
+        (Tensor(shape=[], dtype=Float32, value= 0.100112), Tensor(shape=[], dtype=Float32, value= 4),
+        Tensor(shape=[], dtype=Float32, value= 0.899888))
     """
 
     @prim_attr_register
@@ -2358,26 +2510,32 @@ class ApplyCenteredRMSProp(PrimitiveWithInfer):
     Outputs:
         Tensor, parameters to be update.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
-        >>> centered_rms_prop = P.ApplyCenteredRMSProp()
-        >>> input_x = Tensor(np.arange(-6, 6).astype(np.float32).reshape(2, 3, 2), mindspore.float32)
-        >>> mean_grad = Tensor(np.arange(12).astype(np.float32).reshape(2, 3, 2), mindspore.float32)
-        >>> mean_square = Tensor(np.arange(-8, 4).astype(np.float32).reshape(2, 3, 2), mindspore.float32)
-        >>> moment = Tensor(np.arange(12).astype(np.float32).reshape(2, 3, 2), mindspore.float32)
-        >>> grad = Tensor(np.arange(12).astype(np.float32).reshape(2, 3, 2), mindspore.float32)
+        >>> centered_rms_prop = ops.ApplyCenteredRMSProp()
+        >>> input_x = Tensor(np.arange(-2, 2).astype(np.float32).reshape(2, 2), mindspore.float32)
+        >>> mean_grad = Tensor(np.arange(4).astype(np.float32).reshape(2, 2), mindspore.float32)
+        >>> mean_square = Tensor(np.arange(-3, 1).astype(np.float32).reshape(2, 2), mindspore.float32)
+        >>> moment = Tensor(np.arange(4).astype(np.float32).reshape(2, 2), mindspore.float32)
+        >>> grad = Tensor(np.arange(4).astype(np.float32).reshape(2, 2), mindspore.float32)
         >>> learning_rate = Tensor(0.9, mindspore.float32)
         >>> decay = 0.0
         >>> momentum = 1e-10
         >>> epsilon = 0.05
         >>> output = centered_rms_prop(input_x, mean_grad, mean_square, moment, grad,
-        >>>                            learning_rate, decay, momentum, epsilon)
+        ...                            learning_rate, decay, momentum, epsilon)
         >>> print(output)
-        [[[ -6.        -9.024922]
-          [-12.049845 -15.074766]
-          [-18.09969  -21.124613]]
-         [[-24.149532 -27.174456]
-          [-30.199379 -33.2243  ]
-          [-36.249226 -39.274143]]]
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[-2.00000000e+00, -5.02492237e+00],
+         [-8.04984474e+00, -1.10747662e+01]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 0.00000000e+00,  1.00000000e+00],
+         [ 2.00000000e+00,  3.00000000e+00]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 0.00000000e+00,  1.00000000e+00],
+         [ 4.00000000e+00,  9.00000000e+00]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 0.00000000e+00,  4.02492237e+00],
+         [ 8.04984474e+00,  1.20747662e+01]]))
     """
 
     @prim_attr_register
@@ -2446,15 +2604,24 @@ class LayerNorm(Primitive):
         - **mean** (Tensor) - Tensor of shape :math:`(C,)`.
         - **variance** (Tensor) - Tensor of shape :math:`(C,)`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_x = Tensor(np.array([[1, 2, 3], [1, 2, 3]]), mindspore.float32)
         >>> gamma = Tensor(np.ones([3]), mindspore.float32)
         >>> beta = Tensor(np.ones([3]), mindspore.float32)
-        >>> layer_norm = P.LayerNorm()
-        >>> output = layer_norm(input_x, gamma, beta)
+        >>> layer_norm = ops.LayerNorm()
+        >>> output, mean, variance = layer_norm(input_x, gamma, beta)
         >>> print(output)
-        ([[-0.22474492, 1., 2.2247488], [-0.22474492, 1., 2.2247488]],
-         [[2.], [2.]], [[0.6666667], [0.6666667]])
+        [[-0.2247448  1.         2.2247448]
+         [-0.2247448  1.         2.2247448]]
+        >>> print(mean)
+        [[2.]
+         [2.]]
+        >>> print(variance)
+        [[0.6666667]
+         [0.6666667]])
     """
 
     @prim_attr_register
@@ -2485,8 +2652,11 @@ class L2Normalize(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the input.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
-        >>> l2_normalize = P.L2Normalize()
+        >>> l2_normalize = ops.L2Normalize()
         >>> input_x = Tensor(np.random.randint(-256, 256, (2, 3, 4)), mindspore.float32)
         >>> output = l2_normalize(input_x)
         >>> print(output)
@@ -2529,13 +2699,16 @@ class DropoutGenMask(Primitive):
     Outputs:
         Tensor, the value of generated mask for input shape.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
-        >>> dropout_gen_mask = P.DropoutGenMask()
+        >>> dropout_gen_mask = ops.DropoutGenMask()
         >>> shape = (2, 4, 5)
         >>> keep_prob = Tensor(0.5, mindspore.float32)
         >>> output = dropout_gen_mask(shape, keep_prob)
         >>> print(output)
-        [249, 11, 134, 133, 143, 246, 89, 52, 169, 15, 94, 63, 146, 103, 7, 101]
+        [249  11 134 133 143 246  89  52 169  15  94  63 146 103   7 101]
     """
 
     @prim_attr_register
@@ -2564,19 +2737,22 @@ class DropoutDoMask(PrimitiveWithInfer):
     Outputs:
         Tensor, the value that applied dropout on.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> x = Tensor(np.ones([2, 2, 3]), mindspore.float32)
         >>> shape = (2, 2, 3)
         >>> keep_prob = Tensor(0.5, mindspore.float32)
-        >>> dropout_gen_mask = P.DropoutGenMask()
-        >>> dropout_do_mask = P.DropoutDoMask()
+        >>> dropout_gen_mask = ops.DropoutGenMask()
+        >>> dropout_do_mask = ops.DropoutDoMask()
         >>> mask = dropout_gen_mask(shape, keep_prob)
         >>> output = dropout_do_mask(x, mask, keep_prob)
-        >>> assert output.shape == (2, 2, 3)
-        [[[2.0, 0.0, 0.0],
-          [0.0, 0.0, 0.0]],
-         [[0.0, 0.0, 0.0],
-          [2.0, 2.0, 2.0]]]
+        >>> print(output)
+        [[[2. 0. 0.]
+          [2. 0. 0.]]
+         [[0. 2. 2.]
+          [2. 0. 2.]]]
     """
 
     @prim_attr_register
@@ -2616,7 +2792,7 @@ class DropoutDoMask(PrimitiveWithInfer):
 
 class ResizeBilinear(PrimitiveWithInfer):
     r"""
-    Resizes the image to certain size using bilinear interpolation.
+    Resizes an image to a certain size using the bilinear interpolation.
 
     The resizing only affects the lower two dimensions which represent the height and width. The input images
     can be represented by different data types, but the data types of output images are always float32.
@@ -2635,9 +2811,12 @@ class ResizeBilinear(PrimitiveWithInfer):
     Outputs:
         Tensor, resized image. 4-D with shape [batch, channels, new_height, new_width] in `float32`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> tensor = Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mindspore.float32)
-        >>> resize_bilinear = P.ResizeBilinear((5, 5))
+        >>> resize_bilinear = ops.ResizeBilinear((5, 5))
         >>> output = resize_bilinear(tensor)
         >>> print(output)
         [[[[1. 2. 3. 4. 5.]
@@ -2691,13 +2870,18 @@ class OneHot(PrimitiveWithInfer):
     Outputs:
         Tensor, one-hot tensor. Tensor of shape :math:`(X_0, \ldots, X_{axis}, \text{depth} ,X_{axis+1}, \ldots, X_n)`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> indices = Tensor(np.array([0, 1, 2]), mindspore.int32)
         >>> depth, on_value, off_value = 3, Tensor(1.0, mindspore.float32), Tensor(0.0, mindspore.float32)
-        >>> onehot = P.OneHot()
+        >>> onehot = ops.OneHot()
         >>> output = onehot(indices, depth, on_value, off_value)
         >>> print(output)
-        [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+        [[1. 0. 0.]
+         [0. 1. 0.]
+         [0. 0. 1.]]
     """
 
     @prim_attr_register
@@ -2746,15 +2930,62 @@ class Gelu(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as input.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> tensor = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
-        >>> gelu = P.Gelu()
+        >>> gelu = ops.Gelu()
         >>> result = gelu(tensor)
+        >>> print(result)
+        [0.841192  1.9545976  2.9963627]
     """
 
     @prim_attr_register
     def __init__(self):
         """Initialize GeLU"""
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+
+    def infer_shape(self, input_x):
+        return input_x
+
+    def infer_dtype(self, input_x):
+        validator.check_tensor_dtype_valid("input_x", input_x, (mstype.float16, mstype.float32), self.name)
+        return input_x
+
+
+class FastGelu(PrimitiveWithInfer):
+    r"""
+    fast Gaussian Error Linear Units activation function.
+
+    FastGelu is defined as follows:
+
+    .. math::
+        \text{output} = \frac {x} {1 + \exp(-1.702 * \left| x \right|)} * \exp(0.851 * (x - \left| x \right|))`,
+
+    where :math:`x` is the element of the input.
+
+    Inputs:
+        - **input_x** (Tensor) - Input to compute the FastGelu with data type of float16 or float32.
+
+    Outputs:
+        Tensor, with the same type and shape as input.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> tensor = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> fast_gelu = P.FastGelu()
+        >>> output = fast_gelu(tensor)
+        >>> print(output)
+        [[-1.5420423e-01  3.9955849e+00 -9.7664278e-06]
+         [ 1.9356585e+00 -1.0070159e-03  8.9999981e+00]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """init FastGeLU"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
     def infer_shape(self, input_x):
@@ -2787,8 +3018,11 @@ class GetNext(PrimitiveWithInfer):
         tuple[Tensor], the output of Dataset. The shape is described in `shapes`
         and the type is described is `types`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
-        >>> get_next = P.GetNext([mindspore.float32, mindspore.int32], [[32, 1, 28, 28], [10]], 2, 'shared_name')
+        >>> get_next = ops.GetNext([mindspore.float32, mindspore.int32], [[32, 1, 28, 28], [10]], 2, 'shared_name')
         >>> feature, label = get_next()
     """
 
@@ -2832,16 +3066,19 @@ class PReLU(PrimitiveWithInfer):
 
     For detailed information, please refer to `nn.PReLU`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> import mindspore
         >>> import mindspore.nn as nn
         >>> import numpy as np
         >>> from mindspore import Tensor
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class Net(nn.Cell):
         >>>     def __init__(self):
         >>>         super(Net, self).__init__()
-        >>>         self.prelu = P.PReLU()
+        >>>         self.prelu = ops.PReLU()
         >>>     def construct(self, input_x, weight):
         >>>         result = self.prelu(input_x, weight)
         >>>         return result
@@ -2849,13 +3086,14 @@ class PReLU(PrimitiveWithInfer):
         >>> input_x = Tensor(np.random.randint(-3, 3, (2, 3, 2)), mindspore.float32)
         >>> weight = Tensor(np.array([0.1, 0.6, -0.3]), mindspore.float32)
         >>> net = Net()
-        >>> result = net(input_x, weight)
-        [[[-0.1, 1.0],
-          [0.0, 2.0],
-          [0.0, 0.0]],
-         [[-0.2, -0.1],
-          [2.0, -1.8000001],
-          [0.6, 0.6]]]
+        >>> output = net(input_x, weight)
+        >>> print(output)
+        [[[-0.2        -0.1       ]
+          [-1.8000001  -0.6       ]
+          [ 0.90000004  1.        ]]
+         [[-0.3        -0.1       ]
+          [-1.8000001   2.        ]
+          [ 0.90000004  0.90000004]]]
     """
 
     @prim_attr_register
@@ -2888,9 +3126,41 @@ class PReLU(PrimitiveWithInfer):
 
 class LSTM(PrimitiveWithInfer):
     """
-    Performs the long short term memory(LSTM) on the input.
+    Performs the Long Short-Term Memory (LSTM) on the input.
 
     For detailed information, please refer to `nn.LSTM`.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_size = 10
+        >>> hidden_size = 2
+        >>> num_layers = 1
+        >>> seq_len = 5
+        >>> batch_size = 2
+        >>>
+        >>> net = P.LSTM(input_size, hidden_size, num_layers, True, False, 0.0)
+        >>> input = Tensor(np.ones([seq_len, batch_size, input_size]).astype(np.float32))
+        >>> h0 = Tensor(np.ones([num_layers, batch_size, hidden_size]).astype(np.float32))
+        >>> c0 = Tensor(np.ones([num_layers, batch_size, hidden_size]).astype(np.float32))
+        >>> w = Tensor(np.ones([112, 1, 1]).astype(np.float32))
+        >>> output, hn, cn, _, _ = net(input, h0, c0, w)
+        >>> print(output)
+        [[[0.9640267  0.9640267 ]
+          [0.9640267  0.9640267 ]]
+
+         [[0.9950539  0.9950539 ]
+          [0.9950539  0.9950539 ]]
+
+         [[0.99932843 0.99932843]
+          [0.99932843 0.99932843]]
+
+         [[0.9999084  0.9999084 ]
+          [0.9999084  0.9999084 ]]
+
+         [[0.9999869  0.9999869 ]
+          [0.9999869  0.9999869 ]]]
     """
 
     @prim_attr_register
@@ -2986,14 +3256,17 @@ class SigmoidCrossEntropyWithLogits(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same shape and type as input `logits`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> logits = Tensor(np.array([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]]).astype(np.float32))
         >>> labels = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]).astype(np.float32))
-        >>> sigmoid = P.SigmoidCrossEntropyWithLogits()
+        >>> sigmoid = ops.SigmoidCrossEntropyWithLogits()
         >>> output = sigmoid(logits, labels)
         >>> print(output)
-        [[0.6113 0.5034 0.263 ]
-         [0.5845 0.553 -0.4365]]
+        [[0.6111007   0.5032824   0.26318604]
+         [0.58439666  0.5530153  -0.4368139 ]]
     """
 
     @prim_attr_register
@@ -3013,7 +3286,7 @@ class SigmoidCrossEntropyWithLogits(PrimitiveWithInfer):
 
 class Pad(PrimitiveWithInfer):
     """
-    Pads input tensor according to the paddings.
+    Pads the input tensor according to the paddings.
 
     Args:
         paddings (tuple): The shape of parameter `paddings` is (N, 2). N is the rank of input data. All elements of
@@ -3027,15 +3300,19 @@ class Pad(PrimitiveWithInfer):
     Outputs:
         Tensor, the tensor after padding.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_tensor = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
-        >>> pad_op = P.Pad(((1, 2), (2, 1)))
-        >>> output_tensor = pad_op(input_tensor)
-        >>> assert output_tensor == Tensor(np.array([[ 0. ,  0. ,  0. ,  0. ,  0. ,  0. ],
-        >>>                                          [ 0. ,  0. , -0.1,  0.3,  3.6,  0. ],
-        >>>                                          [ 0. ,  0. ,  0.4,  0.5, -3.2,  0. ],
-        >>>                                          [ 0. ,  0. ,  0. ,  0. ,  0. ,  0. ],
-        >>>                                          [ 0. ,  0. ,  0. ,  0. ,  0. ,  0. ]]), mindspore.float32)
+        >>> pad_op = ops.Pad(((1, 2), (2, 1)))
+        >>> output = pad_op(input_tensor)
+        >>> print(output)
+        [[ 0.   0.   0.   0.   0.   0. ],
+         [ 0.   0.  -0.1  0.3  3.6  0. ],
+         [ 0.   0.   0.4  0.5 -3.2  0. ],
+         [ 0.   0.   0.   0.   0.   0. ],
+         [ 0.   0.   0.   0.   0.   0. ]]
     """
 
     @prim_attr_register
@@ -3091,25 +3368,30 @@ class MirrorPad(PrimitiveWithInfer):
           is [[1,2,3],[4,5,6],[7,8,9]] and `paddings` is [[1,1],[2,2]], then the Outputs is
           [[2,1,1,2,3,3,2],[2,1,1,2,3,3,2],[5,4,4,5,6,6,5],[8,7,7,8,9,9,8],[8,7,7,8,9,9,8]].
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> from mindspore import Tensor
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> import mindspore.nn as nn
         >>> import numpy as np
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.pad = P.MirrorPad(mode="REFLECT")
-        >>>     def construct(self, x, paddings):
-        >>>         return self.pad(x, paddings)
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.pad = ops.MirrorPad(mode="REFLECT")
+        ...     def construct(self, x, paddings):
+        ...         return self.pad(x, paddings)
+        ...
         >>> x = np.random.random(size=(2, 3)).astype(np.float32)
         >>> paddings = Tensor([[1,1],[2,2]])
         >>> pad = Net()
-        >>> ms_output = pad(Tensor(x), paddings)
-        [[0.5525309 0.49183875 0.99110144 0.49183875 0.5525309 0.49183875 0.99110144]
-         [0.31417271 0.96308136 0.934709 0.96308136 0.31417271 0.96308136 0.934709  ]
-         [0.5525309 0.49183875 0.99110144 0.49183875 0.5525309 0.49183875 0.99110144]
-         [0.31417271 0.96308136 0.934709 0.96308136 0.31417271 0.96308136 0.934709  ]]
+        >>> output = pad(Tensor(x), paddings)
+        >>> print(output)
+        [[0.5525309  0.49183875 0.99110144 0.49183875 0.5525309  0.49183875 0.99110144]
+         [0.31417271 0.96308136 0.934709   0.96308136 0.31417271 0.96308136 0.934709  ]
+         [0.5525309  0.49183875 0.99110144 0.49183875 0.5525309  0.49183875 0.99110144]
+         [0.31417271 0.96308136 0.934709   0.96308136 0.31417271 0.96308136 0.934709  ]]
     """
 
     @prim_attr_register
@@ -3144,7 +3426,7 @@ class MirrorPad(PrimitiveWithInfer):
 
 class ROIAlign(PrimitiveWithInfer):
     """
-    Computes Region of Interest (RoI) Align operator.
+    Computes the Region of Interest (RoI) Align operator.
 
     The operator computes the value of each sampling point by bilinear interpolation from the nearby grid points on the
     feature map. No quantization is performed on any coordinates involved in the RoI, its bins, or the sampling
@@ -3171,13 +3453,17 @@ class ROIAlign(PrimitiveWithInfer):
     Outputs:
         Tensor, the shape is `(rois_n, C, pooled_height, pooled_width)`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> input_tensor = Tensor(np.array([[[[1., 2.], [3., 4.]]]]), mindspore.float32)
         >>> rois = Tensor(np.array([[0, 0.2, 0.3, 0.2, 0.3]]), mindspore.float32)
-        >>> roi_align = P.ROIAlign(2, 2, 0.5, 2)
-        >>> output_tensor = roi_align(input_tensor, rois)
-        [[[[1.77499998e+00, 2.02500010e+00],
-           [2.27500010e+00, 2.52500010e+00]]]]
+        >>> roi_align = ops.ROIAlign(2, 2, 0.5, 2)
+        >>> output = roi_align(input_tensor, rois)
+        >>> print(output)
+        [[[[1.775 2.025]
+           [2.275 2.525]]]]
     """
 
     @prim_attr_register
@@ -3208,7 +3494,7 @@ class ROIAlign(PrimitiveWithInfer):
 
 class Adam(PrimitiveWithInfer):
     r"""
-    Updates gradients by Adaptive Moment Estimation (Adam) algorithm.
+    Updates gradients by the Adaptive Moment Estimation (Adam) algorithm.
 
     The Adam algorithm is proposed in `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_.
 
@@ -3256,25 +3542,38 @@ class Adam(PrimitiveWithInfer):
         - **m** (Tensor) - The same shape and data type as `m`.
         - **v** (Tensor) - The same shape and data type as `v`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.apply_adam = P.Adam()
-        >>>         self.var = Parameter(Tensor(np.ones([3, 3, 3]).astype(np.float32)), name="var")
-        >>>         self.m = Parameter(Tensor(np.ones([3, 3, 3]).astype(np.float32)), name="m")
-        >>>         self.v = Parameter(Tensor(np.ones([3, 3, 3]).astype(np.float32)), name="v")
-        >>>     def construct(self, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad):
-        >>>         out = self.apply_adam(self.var, self.m, self.v, beta1_power, beta2_power, lr, beta1, beta2,
-        >>>                               epsilon, grad)
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.apply_adam = ops.Adam()
+        ...         self.var = Parameter(Tensor(np.ones([2, 2]).astype(np.float32)), name="var")
+        ...         self.m = Parameter(Tensor(np.ones([2, 2]).astype(np.float32)), name="m")
+        ...         self.v = Parameter(Tensor(np.ones([2, 2]).astype(np.float32)), name="v")
+        ...     def construct(self, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad):
+        ...         out = self.apply_adam(self.var, self.m, self.v, beta1_power, beta2_power, lr, beta1, beta2,
+        ...                               epsilon, grad)
+        ...
         >>>         return out
         >>> net = Net()
-        >>> gradient = Tensor(np.random.rand(3, 3, 3).astype(np.float32))
+        >>> gradient = Tensor(np.random.rand(2, 2).astype(np.float32))
         >>> result = net(0.9, 0.999, 0.001, 0.9, 0.999, 1e-8, gradient)
+        >>> output = net(0.9, 0.999, 0.001, 0.9, 0.999, 1e-8, gradient)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[[ 9.99458194e-01,  9.99398530e-01],
+          [ 9.99404728e-01,  9.99371529e-01]]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[[ 8.17151368e-01,  9.41661000e-01],
+          [ 9.28607702e-01,  9.98143375e-01]]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[[ 9.98003900e-01,  9.98960912e-01],
+          [ 9.98780012e-01,  9.99961138e-01]]]))
     """
 
     @prim_attr_register
@@ -3300,9 +3599,113 @@ class Adam(PrimitiveWithInfer):
         return var_dtype, m_dtype, v_dtype
 
 
+class AdamNoUpdateParam(PrimitiveWithInfer):
+    r"""
+    Updates gradients by Adaptive Moment Estimation (Adam) algorithm. This operator do not update the parameter, but
+    calculate the value that should be added to the parameter instead.
+
+    The Adam algorithm is proposed in `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_.
+
+    The updating formulas are as follows,
+
+    .. math::
+        \begin{array}{ll} \\
+            m = \beta_1 * m + (1 - \beta_1) * g \\
+            v = \beta_2 * v + (1 - \beta_2) * g * g \\
+            l = \alpha * \frac{\sqrt{1-\beta_2^t}}{1-\beta_1^t} \\
+            \Delta{w} = - l * \frac{m}{\sqrt{v} + \epsilon}
+        \end{array}
+
+    :math:`m` represents the 1st moment vector, :math:`v` represents the 2nd moment vector, :math:`g` represents
+    `gradient`, :math:`l` represents scaling factor `lr`, :math:`\beta_1, \beta_2` represent `beta1` and `beta2`,
+    :math:`t` represents updating step while :math:`beta_1^t` and :math:`beta_2^t` represent `beta1_power` and
+    `beta2_power`, :math:`\alpha` represents `learning_rate`, :math:`w` represents the parameter to be updated,
+    :math:`\epsilon`represents `epsilon`.
+
+    Args:
+        use_locking (bool): Whether to enable a lock to protect variable tensors from being updated.
+            If true, updates of the var, m, and v tensors will be protected by a lock.
+            If false, the result is unpredictable. Default: False.
+        use_nesterov (bool): Whether to use Nesterov Accelerated Gradient (NAG) algorithm to update the gradients.
+            If true, update the gradients using NAG.
+            If false, update the gradients without using NAG. Default: False.
+
+    Inputs:
+        - **m** (Tensor) - The 1st moment vector in the updating formula. The data type must be float32.
+        - **v** (Tensor) - the 2nd moment vector in the updating formula. The shape must be the same as `m`.
+          The data type must be float32.
+        - **beta1_power** (Tensor) - :math:`beta_1^t` in the updating formula. The data type must be float32.
+        - **beta2_power** (Tensor) - :math:`beta_2^t` in the updating formula. The data type must be float32.
+        - **lr** (Tensor) - :math:`l` in the updating formula. The data type must be float32.
+        - **beta1** (Tensor) - The exponential decay rate for the 1st moment estimations. The data type must be float32.
+        - **beta2** (Tensor) - The exponential decay rate for the 2nd moment estimations. The data type must be float32.
+        - **epsilon** (Tensor) - Term added to the denominator to improve numerical stability. The data type must be
+          float32.
+        - **gradient** (Tensor) - Gradient, the shape must be the same as `m`, the data type must be float32.
+
+    Outputs:
+        Tensor, whose shape and data type are the same with `gradient`, is a value that should be added to the
+        parameter to be updated.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore as ms
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor, Parameter
+        >>> from mindspore.ops import operations as ops
+        >>>
+        >>> class Net(nn.Cell):
+        >>>     def __init__(self):
+        >>>         super(Net, self).__init__()
+        >>>         self.adam = ops.AdamNoUpdateParam()
+        >>>         self.m = Parameter(Tensor(np.array([[0.1, 0.1, 0.1], [0.2, 0.2, 0.2]]).astype(np.float32)),
+        >>>                            name="m")
+        >>>         self.v = Parameter(Tensor(np.array([[0.1, 0.1, 0.1], [0.2, 0.2, 0.2]]).astype(np.float32)),
+        >>>                            name="v")
+        >>>     def construct(self, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad):
+        >>>         out = self.adam(self.m, self.v, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad)
+        >>>         return out
+        >>> net = Net()
+        >>> beta1_power = Tensor(0.9, ms.float32)
+        >>> beta2_power = Tensor(0.999, ms.float32)
+        >>> lr = Tensor(0.001, ms.float32)
+        >>> beta1 = Tensor(0.9, ms.float32)
+        >>> beta2 = Tensor(0.999, ms.float32)
+        >>> epsilon = Tensor(1e-8, ms.float32)
+        >>> gradient = Tensor(np.array([[0.1, 0.1, 0.1], [0.1, 0.1, 0.1]]).astype(np.float32))
+        >>>
+        >>> result = net(beta1_power, beta2_power, lr, beta1, beta2, epsilon, gradient)
+        >>> print(result)
+        [[-0.00010004 -0.00010004 -0.00010004]
+        [-0.00013441 -0.00013441 -0.00013441]]
+
+    """
+    @prim_attr_register
+    def __init__(self, use_locking=False, use_nesterov=False):
+        validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        validator.check_value_type("use_nesterov", use_nesterov, [bool], self.name)
+
+    def infer_shape(self, m_shape, v_shape, beta1_power_shape, beta2_power_shape, lr_shape,
+                    beta1_shape, beta2_shape, epsilon_shape, grad_shape):
+        validator.check("grad_shape", grad_shape, "m_shape", m_shape, Rel.EQ, self.name)
+        validator.check("grad_shape", grad_shape, "v_shape", v_shape, Rel.EQ, self.name)
+        return grad_shape
+
+    def infer_dtype(self, m_dtype, v_dtype, beta1_power_dtype, beta2_power_dtype, lr_dtype,
+                    beta1_dtype, beta2_dtype, epsilon_dtype, grad_dtype):
+        args = {"m": m_dtype, "v": v_dtype, "grad": grad_dtype,
+                "beta1_power": beta1_power_dtype, "beta2_power": beta2_power_dtype, 'lr': lr_dtype,
+                "beta1": beta1_dtype, "beta2": beta2_dtype, "epsilon": epsilon_dtype}
+        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float32], self.name)
+        return grad_dtype
+
+
 class FusedSparseAdam(PrimitiveWithInfer):
     r"""
-    Merges the duplicate value of the gradient and then updates parameters by Adaptive Moment Estimation (Adam)
+    Merges the duplicate value of the gradient and then updates parameters by the Adaptive Moment Estimation (Adam)
     algorithm. This operator is used when the gradient is sparse.
 
     The Adam algorithm is proposed in `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_.
@@ -3358,23 +3761,27 @@ class FusedSparseAdam(PrimitiveWithInfer):
         - **m** (Tensor) - A Tensor with shape (1,).
         - **v** (Tensor) - A Tensor with shape (1,).
 
+    Supported Platforms:
+        ``CPU``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> import mindspore.common.dtype as mstype
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.sparse_apply_adam = P.FusedSparseAdam()
-        >>>         self.var = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="var")
-        >>>         self.m = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="m")
-        >>>         self.v = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="v")
-        >>>     def construct(self, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad, indices):
-        >>>         out = self.sparse_apply_adam(self.var, self.m, self.v, beta1_power, beta2_power, lr, beta1, beta2,
-        >>>                                      epsilon, grad, indices)
-        >>>         return out
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.sparse_apply_adam = ops.FusedSparseAdam()
+        ...         self.var = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="var")
+        ...         self.m = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="m")
+        ...         self.v = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="v")
+        ...     def construct(self, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad, indices):
+        ...         out = self.sparse_apply_adam(self.var, self.m, self.v, beta1_power, beta2_power, lr, beta1, beta2,
+        ...                                      epsilon, grad, indices)
+        ...         return out
+        ...
         >>> net = Net()
         >>> beta1_power = Tensor(0.9, mstype.float32)
         >>> beta2_power = Tensor(0.999, mstype.float32)
@@ -3384,7 +3791,8 @@ class FusedSparseAdam(PrimitiveWithInfer):
         >>> epsilon = Tensor(1e-8, mstype.float32)
         >>> gradient = Tensor(np.random.rand(2, 1, 2), mstype.float32)
         >>> indices = Tensor([0, 1], mstype.int32)
-        >>> result = net(beta1_power, beta2_power, lr, beta1, beta2, epsilon, gradient, indices)
+        >>> output = net(beta1_power, beta2_power, lr, beta1, beta2, epsilon, gradient, indices)
+        >>> print(output)
     """
     __mindspore_signature__ = (
         sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
@@ -3434,7 +3842,7 @@ class FusedSparseAdam(PrimitiveWithInfer):
 
 class FusedSparseLazyAdam(PrimitiveWithInfer):
     r"""
-    Merges the duplicate value of the gradient and then updates parameters by Adaptive Moment Estimation (Adam)
+    Merges the duplicate value of the gradient and then updates parameters by the Adaptive Moment Estimation (LazyAdam)
     algorithm. This operator is used when the gradient is sparse. The behavior is not equivalent to the
     original Adam algorithm, as only the current indices parameters will be updated.
 
@@ -3491,23 +3899,27 @@ class FusedSparseLazyAdam(PrimitiveWithInfer):
         - **m** (Tensor) - A Tensor with shape (1,).
         - **v** (Tensor) - A Tensor with shape (1,).
 
+    Supported Platforms:
+        ``CPU``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> import mindspore.common.dtype as mstype
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.sparse_apply_lazyadam = P.FusedSparseLazyAdam()
-        >>>         self.var = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="var")
-        >>>         self.m = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="m")
-        >>>         self.v = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="v")
-        >>>     def construct(self, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad, indices):
-        >>>         out = self.sparse_apply_lazyadam(self.var, self.m, self.v, beta1_power, beta2_power, lr, beta1,
-        >>>                                          beta2, epsilon, grad, indices)
-        >>>         return out
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.sparse_apply_lazyadam = ops.FusedSparseLazyAdam()
+        ...         self.var = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="var")
+        ...         self.m = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="m")
+        ...         self.v = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="v")
+        ...     def construct(self, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad, indices):
+        ...         out = self.sparse_apply_lazyadam(self.var, self.m, self.v, beta1_power, beta2_power, lr, beta1,
+        ...                                          beta2, epsilon, grad, indices)
+        ...         return out
+        ...
         >>> net = Net()
         >>> beta1_power = Tensor(0.9, mstype.float32)
         >>> beta2_power = Tensor(0.999, mstype.float32)
@@ -3517,7 +3929,8 @@ class FusedSparseLazyAdam(PrimitiveWithInfer):
         >>> epsilon = Tensor(1e-8, mstype.float32)
         >>> gradient = Tensor(np.random.rand(2, 1, 2), mstype.float32)
         >>> indices = Tensor([0, 1], mstype.int32)
-        >>> result = net(beta1_power, beta2_power, lr, beta1, beta2, epsilon, gradient, indices)
+        >>> output = net(beta1_power, beta2_power, lr, beta1, beta2, epsilon, gradient, indices)
+        >>> print(output)
     """
     __mindspore_signature__ = (
         sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
@@ -3598,29 +4011,33 @@ class FusedSparseFtrl(PrimitiveWithInfer):
         - **accum** (Tensor) - A Tensor with shape (1,).
         - **linear** (Tensor) - A Tensor with shape (1,).
 
+    Supported Platforms:
+        ``CPU``
+
     Examples:
         >>> import mindspore
         >>> import mindspore.nn as nn
         >>> import numpy as np
         >>> from mindspore import Parameter
         >>> from mindspore import Tensor
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class SparseApplyFtrlNet(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(SparseApplyFtrlNet, self).__init__()
-        >>>         self.sparse_apply_ftrl = P.FusedSparseFtrl(lr=0.01, l1=0.0, l2=0.0, lr_power=-0.5)
-        >>>         self.var = Parameter(Tensor(np.random.rand(3, 1, 2).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.random.rand(3, 1, 2).astype(np.float32)), name="accum")
-        >>>         self.linear = Parameter(Tensor(np.random.rand(3, 1, 2).astype(np.float32)), name="linear")
-        >>>
-        >>>     def construct(self, grad, indices):
-        >>>         out = self.sparse_apply_ftrl(self.var, self.accum, self.linear, grad, indices)
-        >>>         return out
-        >>>
+        ...     def __init__(self):
+        ...         super(SparseApplyFtrlNet, self).__init__()
+        ...         self.sparse_apply_ftrl = ops.FusedSparseFtrl(lr=0.01, l1=0.0, l2=0.0, lr_power=-0.5)
+        ...         self.var = Parameter(Tensor(np.random.rand(3, 1, 2).astype(np.float32)), name="var")
+        ...         self.accum = Parameter(Tensor(np.random.rand(3, 1, 2).astype(np.float32)), name="accum")
+        ...         self.linear = Parameter(Tensor(np.random.rand(3, 1, 2).astype(np.float32)), name="linear")
+        ...
+        ...     def construct(self, grad, indices):
+        ...         out = self.sparse_apply_ftrl(self.var, self.accum, self.linear, grad, indices)
+        ...         return out
+        ...
         >>> net = SparseApplyFtrlNet()
         >>> grad = Tensor(np.random.rand(2, 1, 2).astype(np.float32))
         >>> indices = Tensor(np.array([0, 1]).astype(np.int32))
         >>> output = net(grad, indices)
+        >>> print(output)
     """
     __mindspore_signature__ = (
         sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
@@ -3698,28 +4115,33 @@ class FusedSparseProximalAdagrad(PrimitiveWithInfer):
         - **var** (Tensor) - A Tensor with shape (1,).
         - **accum** (Tensor) - A Tensor with shape (1,).
 
+    Supported Platforms:
+        ``CPU``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.sparse_apply_proximal_adagrad = P.FusedSparseProximalAdagrad()
-        >>>         self.var = Parameter(Tensor(np.random.rand(3, 1, 2).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.random.rand(3, 1, 2).astype(np.float32)), name="accum")
-        >>>         self.lr = Tensor(0.01, mstype.float32)
-        >>>         self.l1 = Tensor(0.0, mstype.float32)
-        >>>         self.l2 = Tensor(0.0, mstype.float32)
-        >>>     def construct(self, grad, indices):
-        >>>         out = self.sparse_apply_proximal_adagrad(self.var, self.accum, self.lr, self.l1,
-        >>>                                                  self.l2, grad, indices)
-        >>>         return out
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.sparse_apply_proximal_adagrad = ops.FusedSparseProximalAdagrad()
+        ...         self.var = Parameter(Tensor(np.random.rand(3, 1, 2).astype(np.float32)), name="var")
+        ...         self.accum = Parameter(Tensor(np.random.rand(3, 1, 2).astype(np.float32)), name="accum")
+        ...         self.lr = Tensor(0.01, mstype.float32)
+        ...         self.l1 = Tensor(0.0, mstype.float32)
+        ...         self.l2 = Tensor(0.0, mstype.float32)
+        ...     def construct(self, grad, indices):
+        ...         out = self.sparse_apply_proximal_adagrad(self.var, self.accum, self.lr, self.l1,
+        ...                                                  self.l2, grad, indices)
+        ...         return out
+        ...
         >>> net = Net()
         >>> grad = Tensor(np.random.rand(2, 1, 2).astype(np.float32))
         >>> indices = Tensor(np.array([0, 1]).astype(np.int32))
         >>> output = net(grad, indices)
+        >>> print(output)
     """
     __mindspore_signature__ = (
         sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
@@ -3786,24 +4208,29 @@ class KLDivLoss(PrimitiveWithInfer):
         Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `input_x`.
         Otherwise it is a scalar.
 
+    Supported Platforms:
+        ``GPU``
+
     Examples:
         >>> import mindspore
         >>> import mindspore.nn as nn
         >>> import numpy as np
         >>> from mindspore import Tensor
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.kldiv_loss = P.KLDivLoss()
-        >>>     def construct(self, x, y):
-        >>>         result = self.kldiv_loss(x, y)
-        >>>         return result
-        >>>
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.kldiv_loss = ops.KLDivLoss()
+        ...     def construct(self, x, y):
+        ...         result = self.kldiv_loss(x, y)
+        ...         return result
+        ...
         >>> net = Net()
         >>> input_x = Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32)
         >>> input_y = Tensor(np.array([0., 1., 0.]), mindspore.float32)
-        >>> result = net(input_x, input_y)
+        >>> output = net(input_x, input_y)
+        >>> print(output)
+        -0.23333333
     """
 
     @prim_attr_register
@@ -3860,25 +4287,29 @@ class BinaryCrossEntropy(PrimitiveWithInfer):
         Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `input_x`.
         Otherwise, the output is a scalar.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> import mindspore
         >>> import mindspore.nn as nn
         >>> import numpy as np
         >>> from mindspore import Tensor
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.binary_cross_entropy = P.BinaryCrossEntropy()
-        >>>     def construct(self, x, y, weight):
-        >>>         result = self.binary_cross_entropy(x, y, weight)
-        >>>         return result
-        >>>
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.binary_cross_entropy = ops.BinaryCrossEntropy()
+        ...     def construct(self, x, y, weight):
+        ...         result = self.binary_cross_entropy(x, y, weight)
+        ...         return result
+        ...
         >>> net = Net()
         >>> input_x = Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32)
         >>> input_y = Tensor(np.array([0., 1., 0.]), mindspore.float32)
         >>> weight = Tensor(np.array([1, 2, 2]), mindspore.float32)
-        >>> result = net(input_x, input_y, weight)
+        >>> output = net(input_x, input_y, weight)
+        >>> print(output)
         0.38240486
     """
 
@@ -3957,30 +4388,42 @@ class ApplyAdaMax(PrimitiveWithInfer):
         - **m** (Tensor) - The same shape and data type as `m`.
         - **v** (Tensor) - The same shape and data type as `v`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> import mindspore.common.dtype as mstype
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.apply_ada_max = P.ApplyAdaMax()
-        >>>         self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
-        >>>         self.m = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="m")
-        >>>         self.v = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="v")
-        >>>     def construct(self, beta1_power, lr, beta1, beta2, epsilon, grad):
-        >>>         out = self.apply_ada_max(self.var, self.m, self.v, beta1_power, lr, beta1, beta2, epsilon, grad)
-        >>>         return out
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.apply_ada_max = ops.ApplyAdaMax()
+        ...         self.var = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="var")
+        ...         self.m = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="m")
+        ...         self.v = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="v")
+        ...     def construct(self, beta1_power, lr, beta1, beta2, epsilon, grad):
+        ...         out = self.apply_ada_max(self.var, self.m, self.v, beta1_power, lr, beta1, beta2, epsilon, grad)
+        ...         return out
+        ...
         >>> net = Net()
         >>> beta1_power =Tensor(0.9, mstype.float32)
         >>> lr = Tensor(0.001, mstype.float32)
         >>> beta1 = Tensor(0.9, mstype.float32)
         >>> beta2 = Tensor(0.99, mstype.float32)
         >>> epsilon = Tensor(1e-10, mstype.float32)
-        >>> grad = Tensor(np.random.rand(3, 3).astype(np.float32))
-        >>> result = net(beta1_power, lr, beta1, beta2, epsilon, grad)
+        >>> grad = Tensor(np.random.rand(2, 2).astype(np.float32))
+        >>> output = net(beta1_power, lr, beta1, beta2, epsilon, grad)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 6.46618605e-01,  6.48276925e-01],
+         [ 7.72792041e-01,  8.58803272e-01]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 6.23247683e-01,  6.30929232e-01],
+         [ 9.17923033e-01,  8.98910999e-01]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 3.03175300e-01,  5.75195193e-01],
+         [ 9.43458021e-01,  8.41971099e-01]]))
     """
 
     __mindspore_signature__ = (
@@ -4077,28 +4520,40 @@ class ApplyAdadelta(PrimitiveWithInfer):
         - **accum** (Tensor) - The same shape and data type as `accum`.
         - **accum_update** (Tensor) - The same shape and data type as `accum_update`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> import mindspore.common.dtype as mstype
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.apply_adadelta = P.ApplyAdadelta()
-        >>>         self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
-        >>>         self.accum_update = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum_update")
-        >>>     def construct(self, lr, rho, epsilon, grad):
-        >>>         out = self.apply_adadelta(self.var, self.accum, self.accum_update, lr, rho, epsilon, grad)
-        >>>         return out
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.apply_adadelta = ops.ApplyAdadelta()
+        ...         self.var = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="var")
+        ...         self.accum = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="accum")
+        ...         self.accum_update = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="accum_update")
+        ...     def construct(self, lr, rho, epsilon, grad):
+        ...         out = self.apply_adadelta(self.var, self.accum, self.accum_update, lr, rho, epsilon, grad)
+        ...         return out
+        ...
         >>> net = Net()
         >>> lr = Tensor(0.001, mstype.float32)
         >>> rho = Tensor(0.0, mstype.float32)
         >>> epsilon = Tensor(1e-6, mstype.float32)
-        >>> grad = Tensor(np.random.rand(3, 3).astype(np.float32))
-        >>> result = net(lr, rho, epsilon, grad)
+        >>> grad = Tensor(np.random.rand(1, 2).astype(np.float32))
+        >>> output = net(lr, rho, epsilon, grad)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 7.60124624e-01,  9.54110503e-01],
+         [ 7.25456238e-01,  4.98913884e-01]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 1.00194868e-02,  5.50848258e-01],
+         [ 9.95293319e-01,  1.97404027e-02]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 4.17240560e-01,  8.39873433e-01],
+         [ 4.95992631e-01,  9.19294059e-01]]))
     """
 
     __mindspore_signature__ = (
@@ -4177,25 +4632,35 @@ class ApplyAdagrad(PrimitiveWithInfer):
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `accum`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> import mindspore.common.dtype as mstype
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.apply_adagrad = P.ApplyAdagrad()
-        >>>         self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
-        >>>     def construct(self, lr, grad):
-        >>>         out = self.apply_adagrad(self.var, self.accum, lr, grad)
-        >>>         return out
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.apply_adagrad = ops.ApplyAdagrad()
+        ...         self.var = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="var")
+        ...         self.accum = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="accum")
+        ...     def construct(self, lr, grad):
+        ...         out = self.apply_adagrad(self.var, self.accum, lr, grad)
+        ...         return out
+        ...
         >>> net = Net()
         >>> lr = Tensor(0.001, mstype.float32)
-        >>> grad = Tensor(np.random.rand(3, 3).astype(np.float32))
-        >>> result = net(lr, grad)
+        >>> grad = Tensor(np.random.rand(2, 2).astype(np.float32))
+        >>> output = net(lr, grad)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 7.12832332e-01,  3.10275197e-01],
+         [ 9.02635300e-01,  3.90718848e-01]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 8.68964046e-02,  3.21274072e-01],
+         [ 1.19302607e+00,  9.59712446e-01]]))
     """
 
     __mindspore_signature__ = (
@@ -4260,25 +4725,35 @@ class ApplyAdagradV2(PrimitiveWithInfer):
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `m`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> import mindspore.common.dtype as mstype
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.apply_adagrad_v2 = P.ApplyAdagradV2(epsilon=1e-6)
-        >>>         self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
-        >>>     def construct(self, lr, grad):
-        >>>         out = self.apply_adagrad_v2(self.var, self.accum, lr, grad)
-        >>>         return out
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.apply_adagrad_v2 = ops.ApplyAdagradV2(epsilon=1e-6)
+        ...         self.var = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="var")
+        ...         self.accum = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="accum")
+        ...     def construct(self, lr, grad):
+        ...         out = self.apply_adagrad_v2(self.var, self.accum, lr, grad)
+        ...         return out
+        ...
         >>> net = Net()
         >>> lr = Tensor(0.001, mstype.float32)
-        >>> grad = Tensor(np.random.rand(3, 3).astype(np.float32))
-        >>> result = net(lr, grad)
+        >>> grad = Tensor(np.random.rand(2, 2).astype(np.float32))
+        >>> output = net(lr, grad)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 6.75180078e-01,  5.12131870e-01],
+         [ 9.32922423e-01,  6.53732181e-01]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 8.45080376e-01,  4.80091214e-01],
+         [ 1.68451762e+00,  1.03823669e+00]]))
     """
 
     __mindspore_signature__ = (
@@ -4344,26 +4819,33 @@ class SparseApplyAdagrad(PrimitiveWithInfer):
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `accum`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> import mindspore.common.dtype as mstype
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.sparse_apply_adagrad = P.SparseApplyAdagrad(lr=1e-8)
-        >>>         self.var = Parameter(Tensor(np.ones([1, 1, 1]).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.ones([1, 1, 1]).astype(np.float32)), name="accum")
-        >>>     def construct(self, grad, indices):
-        >>>         out = self.sparse_apply_adagrad(self.var, self.accum, grad, indices)
-        >>>         return out
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.sparse_apply_adagrad = ops.SparseApplyAdagrad(lr=1e-8)
+        ...         self.var = Parameter(Tensor(np.ones([1, 1, 1]).astype(np.float32)), name="var")
+        ...         self.accum = Parameter(Tensor(np.ones([1, 1, 1]).astype(np.float32)), name="accum")
+        ...     def construct(self, grad, indices):
+        ...         out = self.sparse_apply_adagrad(self.var, self.accum, grad, indices)
+        ...         return out
+        ...
         >>> net = Net()
         >>> grad = Tensor(np.random.rand(1, 1, 1).astype(np.float32))
         >>> indices = Tensor([0], mstype.int32)
-        >>> result = net(grad, indices)
-        ([[[1.0]]], [[[1.0]]])
+        >>> output = net(grad, indices)
+        >>> print(output)
+        (Tensor(shape=[1, 1, 1], dtype=Float32, value=
+        [[[1.00000000e+00]]]), Tensor(shape=[1, 1, 1], dtype=Float32, value=
+        [[[1.00000000e+00]]]))
     """
 
     __mindspore_signature__ = (
@@ -4398,7 +4880,7 @@ class SparseApplyAdagrad(PrimitiveWithInfer):
 
 class SparseApplyAdagradV2(PrimitiveWithInfer):
     r"""
-    Updates relevant entries according to the adagrad scheme.
+    Updates relevant entries according to the adagrad scheme, one more epsilon attribute than SparseApplyAdagrad.
 
     .. math::
             accum += grad * grad
@@ -4432,27 +4914,34 @@ class SparseApplyAdagradV2(PrimitiveWithInfer):
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `accum`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> import mindspore.common.dtype as mstype
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.sparse_apply_adagrad_v2 = P.SparseApplyAdagradV2(lr=1e-8, epsilon=1e-6)
-        >>>         self.var = Parameter(Tensor(np.ones([1, 1, 1]).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.ones([1, 1, 1]).astype(np.float32)), name="accum")
-        >>>
-        >>>     def construct(self, grad, indices):
-        >>>         out = self.sparse_apply_adagrad_v2(self.var, self.accum, grad, indices)
-        >>>         return out
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.sparse_apply_adagrad_v2 = ops.SparseApplyAdagradV2(lr=1e-8, epsilon=1e-6)
+        ...         self.var = Parameter(Tensor(np.ones([1, 1, 1]).astype(np.float32)), name="var")
+        ...         self.accum = Parameter(Tensor(np.ones([1, 1, 1]).astype(np.float32)), name="accum")
+        ...
+        ...     def construct(self, grad, indices):
+        ...         out = self.sparse_apply_adagrad_v2(self.var, self.accum, grad, indices)
+        ...         return out
+        ...
         >>> net = Net()
         >>> grad = Tensor(np.random.rand(1, 1, 1).astype(np.float32))
         >>> indices = Tensor([0], mstype.int32)
-        >>> result = net(grad, indices)
-        ([[[1.0]]], [[[1.67194188]]])
+        >>> output = net(grad, indices)
+        >>> print(output)
+        (Tensor(shape=[1, 1, 1], dtype=Float32, value=
+        [[[1.00000000e+00]]]), Tensor(shape=[1, 1, 1], dtype=Float32, value=
+        [[[1.13986731e+00]]]))
     """
 
     __mindspore_signature__ = (
@@ -4523,26 +5012,36 @@ class ApplyProximalAdagrad(PrimitiveWithInfer):
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `accum`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.apply_proximal_adagrad = P.ApplyProximalAdagrad()
-        >>>         self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
-        >>>         self.lr = 0.01
-        >>>         self.l1 = 0.0
-        >>>         self.l2 = 0.0
-        >>>     def construct(self, grad):
-        >>>         out = self.apply_proximal_adagrad(self.var, self.accum, self.lr, self.l1, self.l2, grad)
-        >>>         return out
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.apply_proximal_adagrad = ops.ApplyProximalAdagrad()
+        ...         self.var = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="var")
+        ...         self.accum = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="accum")
+        ...         self.lr = 0.01
+        ...         self.l1 = 0.0
+        ...         self.l2 = 0.0
+        ...     def construct(self, grad):
+        ...         out = self.apply_proximal_adagrad(self.var, self.accum, self.lr, self.l1, self.l2, grad)
+        ...         return out
+        ...
         >>> net = Net()
-        >>> grad = Tensor(np.random.rand(3, 3).astype(np.float32))
+        >>> grad = Tensor(np.random.rand(2, 2).astype(np.float32))
         >>> output = net(grad)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 3.79054576e-01,  5.28407156e-01],
+         [ 2.39551291e-01,  7.34573752e-02]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 8.96461844e-01,  1.47237992e+00],
+         [ 8.52952123e-01,  1.22406030e+00]]))
     """
 
     __mindspore_signature__ = (
@@ -4627,30 +5126,36 @@ class SparseApplyProximalAdagrad(PrimitiveWithCheck):
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `accum`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.sparse_apply_proximal_adagrad = P.SparseApplyProximalAdagrad()
-        >>>         self.var = Parameter(Tensor(np.random.rand(1, 3).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.random.rand(1, 3).astype(np.float32)), name="accum")
-        >>>         self.lr = 0.01
-        >>>         self.l1 = 0.0
-        >>>         self.l2 = 0.0
-        >>>     def construct(self, grad, indices):
-        >>>         out = self.sparse_apply_proximal_adagrad(self.var, self.accum, self.lr, self.l1,
-                                                             self.l2, grad, indices)
-        >>>         return out
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.sparse_apply_proximal_adagrad = ops.SparseApplyProximalAdagrad()
+        ...         self.var = Parameter(Tensor(np.random.rand(1, 2).astype(np.float32)), name="var")
+        ...         self.accum = Parameter(Tensor(np.random.rand(1, 2).astype(np.float32)), name="accum")
+        ...         self.lr = 0.01
+        ...         self.l1 = 0.0
+        ...         self.l2 = 0.0
+        ...     def construct(self, grad, indices):
+        ...         out = self.sparse_apply_proximal_adagrad(self.var, self.accum, self.lr, self.l1,
+        ...                                                  self.l2, grad, indices)
+        ...         return out
+        ...
         >>> net = Net()
-        >>> grad = Tensor(np.random.rand(1, 3).astype(np.float32))
+        >>> grad = Tensor(np.random.rand(1, 2).astype(np.float32))
         >>> indices = Tensor(np.ones((1,), np.int32))
         >>> output = net(grad, indices)
-        ([[6.94971561e-01, 5.24479389e-01, 5.52502394e-01]],
-         [[1.69961065e-01, 9.21632349e-01, 7.83344746e-01]])
+        >>> print(output)
+        Tensor(shape=[1, 2], dtype=Float32, value=
+        [[ 7.74297953e-01,  7.12414503e-01]]), Tensor(shape=[1, 2], dtype=Float32, value=
+        [[ 6.14362955e-01,  6.38007671e-02]]))
     """
 
     __mindspore_signature__ = (
@@ -4720,27 +5225,37 @@ class ApplyAddSign(PrimitiveWithInfer):
         - **var** (Tensor) - The same shape and data type as `var`.
         - **m** (Tensor) - The same shape and data type as `m`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.apply_add_sign = P.ApplyAddSign()
-        >>>         self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
-        >>>         self.m = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="m")
-        >>>         self.lr = 0.001
-        >>>         self.alpha = 1.0
-        >>>         self.sign_decay = 0.99
-        >>>         self.beta = 0.9
-        >>>     def construct(self, grad):
-        >>>         out = self.apply_add_sign(self.var, self.m, self.lr, self.alpha, self.sign_decay, self.beta, grad)
-        >>>         return out
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.apply_add_sign = ops.ApplyAddSign()
+        ...         self.var = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="var")
+        ...         self.m = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="m")
+        ...         self.lr = 0.001
+        ...         self.alpha = 1.0
+        ...         self.sign_decay = 0.99
+        ...         self.beta = 0.9
+        ...     def construct(self, grad):
+        ...         out = self.apply_add_sign(self.var, self.m, self.lr, self.alpha, self.sign_decay, self.beta, grad)
+        ...         return out
+        ...
         >>> net = Net()
-        >>> grad = Tensor(np.random.rand(3, 3).astype(np.float32))
+        >>> grad = Tensor(np.random.rand(2, 2).astype(np.float32))
         >>> output = net(grad)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 5.37551343e-01,  3.78310502e-01],
+         [ 7.81984031e-01,  5.19252002e-01]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 8.28343272e-01,  8.14828694e-01],
+         [ 3.79919171e-01,  2.55756438e-01]]))
     """
 
     __mindspore_signature__ = (
@@ -4828,28 +5343,38 @@ class ApplyPowerSign(PrimitiveWithInfer):
         - **var** (Tensor) - The same shape and data type as `var`.
         - **m** (Tensor) - The same shape and data type as `m`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.apply_power_sign = P.ApplyPowerSign()
-        >>>         self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
-        >>>         self.m = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="m")
-        >>>         self.lr = 0.001
-        >>>         self.logbase = np.e
-        >>>         self.sign_decay = 0.99
-        >>>         self.beta = 0.9
-        >>>     def construct(self, grad):
-        >>>         out = self.apply_power_sign(self.var, self.m, self.lr, self.logbase,
-        >>>                                        self.sign_decay, self.beta, grad)
-        >>>         return out
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.apply_power_sign = ops.ApplyPowerSign()
+        ...         self.var = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="var")
+        ...         self.m = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="m")
+        ...         self.lr = 0.001
+        ...         self.logbase = np.e
+        ...         self.sign_decay = 0.99
+        ...         self.beta = 0.9
+        ...     def construct(self, grad):
+        ...         out = self.apply_power_sign(self.var, self.m, self.lr, self.logbase,
+        ...                                        self.sign_decay, self.beta, grad)
+        ...         return out
+        ...
         >>> net = Net()
-        >>> grad = Tensor(np.random.rand(3, 3).astype(np.float32))
+        >>> grad = Tensor(np.random.rand(2, 2).astype(np.float32))
         >>> output = net(grad)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 5.01964271e-01,  8.59248936e-01],
+         [ 5.14324069e-01,  2.50274092e-01]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 5.16151905e-01,  7.50251293e-01],
+         [ 4.36047137e-01,  1.26427144e-01]]))
     """
 
     __mindspore_signature__ = (
@@ -4900,7 +5425,7 @@ class ApplyPowerSign(PrimitiveWithInfer):
 
 class ApplyGradientDescent(PrimitiveWithInfer):
     r"""
-    Updates relevant entries according to the following formula.
+    Updates relevant entries according to the following.
 
     .. math::
         var = var - \alpha * \delta
@@ -4918,23 +5443,30 @@ class ApplyGradientDescent(PrimitiveWithInfer):
     Outputs:
         Tensor, represents the updated `var`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.apply_gradient_descent = P.ApplyGradientDescent()
-        >>>         self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
-        >>>         self.alpha = 0.001
-        >>>     def construct(self, delta):
-        >>>         out = self.apply_gradient_descent(self.var, self.alpha, delta)
-        >>>         return out
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.apply_gradient_descent = ops.ApplyGradientDescent()
+        ...         self.var = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="var")
+        ...         self.alpha = 0.001
+        ...     def construct(self, delta):
+        ...         out = self.apply_gradient_descent(self.var, self.alpha, delta)
+        ...         return out
+        ...
         >>> net = Net()
-        >>> delta = Tensor(np.random.rand(3, 3).astype(np.float32))
+        >>> delta = Tensor(np.random.rand(2, 2).astype(np.float32))
         >>> output = net(delta)
+        >>> print(output)
+        [[0.54876804 0.38894778]
+         [0.5847089  0.09858753]]
     """
 
     __mindspore_signature__ = (
@@ -4989,25 +5521,32 @@ class ApplyProximalGradientDescent(PrimitiveWithInfer):
     Outputs:
         Tensor, represents the updated `var`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.apply_proximal_gradient_descent = P.ApplyProximalGradientDescent()
-        >>>         self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
-        >>>         self.alpha = 0.001
-        >>>         self.l1 = 0.0
-        >>>         self.l2 = 0.0
-        >>>     def construct(self, delta):
-        >>>         out = self.apply_proximal_gradient_descent(self.var, self.alpha, self.l1, self.l2, delta)
-        >>>         return out
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.apply_proximal_gradient_descent = ops.ApplyProximalGradientDescent()
+        ...         self.var = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="var")
+        ...         self.alpha = 0.001
+        ...         self.l1 = 0.0
+        ...         self.l2 = 0.0
+        ...     def construct(self, delta):
+        ...         out = self.apply_proximal_gradient_descent(self.var, self.alpha, self.l1, self.l2, delta)
+        ...         return out
+        ...
         >>> net = Net()
-        >>> delta = Tensor(np.random.rand(3, 3).astype(np.float32))
+        >>> delta = Tensor(np.random.rand(2, 2).astype(np.float32))
         >>> output = net(delta)
+        >>> print(output)
+        [[0.38671502 0.087947  ]
+         [0.07595529 0.44336063]]
     """
 
     __mindspore_signature__ = (
@@ -5050,7 +5589,7 @@ class ApplyProximalGradientDescent(PrimitiveWithInfer):
 
 class LARSUpdate(PrimitiveWithInfer):
     """
-    Conducts lars (layer-wise adaptive rate scaling) update on the sum of squares of gradient.
+    Conducts LARS (layer-wise adaptive rate scaling) update on the sum of squares of gradient.
 
     Args:
         epsilon (float): Term added to the denominator to improve numerical stability. Default: 1e-05.
@@ -5068,26 +5607,32 @@ class LARSUpdate(PrimitiveWithInfer):
     Outputs:
         Tensor, represents the new gradient.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> from mindspore import Tensor
-        >>> from mindspore.ops import operations as P
-        >>> from mindspore.ops import functional as F
+        >>> from mindspore.ops import operations as ops
         >>> import mindspore.nn as nn
         >>> import numpy as np
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.lars = P.LARSUpdate()
-        >>>         self.reduce = P.ReduceSum()
-        >>>     def construct(self, weight, gradient):
-        >>>         w_square_sum = self.reduce(F.square(weight))
-        >>>         grad_square_sum = self.reduce(F.square(gradient))
-        >>>         grad_t = self.lars(weight, gradient, w_square_sum, grad_square_sum, 0.0, 1.0)
-        >>>         return grad_t
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.lars = ops.LARSUpdate()
+        ...         self.reduce = ops.ReduceSum()
+        ...     def construct(self, weight, gradient):
+        ...         w_square_sum = self.reduce(ops.square(weight))
+        ...         grad_square_sum = self.reduce(ops.square(gradient))
+        ...         grad_t = self.lars(weight, gradient, w_square_sum, grad_square_sum, 0.0, 1.0)
+        ...         return grad_t
+        ...
         >>> weight = np.random.random(size=(2, 3)).astype(np.float32)
         >>> gradient = np.random.random(size=(2, 3)).astype(np.float32)
         >>> net = Net()
-        >>> ms_output = net(Tensor(weight), Tensor(gradient))
+        >>> output = net(Tensor(weight), Tensor(gradient))
+        >>> print(output)
+        [[1.0630977e-03 1.0647357e-03 1.0038106e-03]
+         [2.9038603e-04 5.9235965e-05 6.8709702e-04]]
     """
 
     @prim_attr_register
@@ -5151,36 +5696,44 @@ class ApplyFtrl(PrimitiveWithInfer):
     Outputs:
         Tensor, represents the updated `var`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> import mindspore
         >>> import mindspore.nn as nn
         >>> import numpy as np
         >>> from mindspore import Parameter
         >>> from mindspore import Tensor
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class ApplyFtrlNet(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(ApplyFtrlNet, self).__init__()
-        >>>         self.apply_ftrl = P.ApplyFtrl()
-        >>>         self.lr = 0.001
-        >>>         self.l1 = 0.0
-        >>>         self.l2 = 0.0
-        >>>         self.lr_power = -0.5
-        >>>         self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
-        >>>         self.linear = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="linear")
-        >>>
-        >>>     def construct(self, grad):
-        >>>         out = self.apply_ftrl(self.var, self.accum, self.linear, grad, self.lr, self.l1, self.l2,
-        >>>                               self.lr_power)
-        >>>         return out
-        >>>
+        ...     def __init__(self):
+        ...         super(ApplyFtrlNet, self).__init__()
+        ...         self.apply_ftrl = ops.ApplyFtrl()
+        ...         self.lr = 0.001
+        ...         self.l1 = 0.0
+        ...         self.l2 = 0.0
+        ...         self.lr_power = -0.5
+        ...         self.var = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="var")
+        ...         self.accum = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="accum")
+        ...         self.linear = Parameter(Tensor(np.random.rand(2, 2).astype(np.float32)), name="linear")
+        ...
+        ...     def construct(self, grad):
+        ...         out = self.apply_ftrl(self.var, self.accum, self.linear, grad, self.lr, self.l1, self.l2,
+        ...                               self.lr_power)
+        ...         return out
+        ...
         >>> net = ApplyFtrlNet()
-        >>> input_x = Tensor(np.random.randint(-4, 4, (3, 3)), mindspore.float32)
-        >>> result = net(input_x)
-        [[0.67455846   0.14630564   0.160499  ]
-         [0.16329421   0.00415689   0.05202988]
-         [0.18672481   0.17418946   0.36420345]]
+        >>> input_x = Tensor(np.random.randint(-4, 4, (2, 2)), mindspore.float32)
+        >>> output = net(input_x)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 1.51306406e-01,  4.06460911e-02],
+         [ 5.40895802e-01,  1.35308430e-01]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 1.62730598e+01,  4.53126240e+00],
+         [ 4.10181570e+01,  4.67408800e+00]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[-6.10368164e+02, -8.65223694e+01],
+         [-1.09547302e+03, -2.92531921e+02]]))
     """
 
     @prim_attr_register
@@ -5242,30 +5795,37 @@ class SparseApplyFtrl(PrimitiveWithCheck):
         - **accum** (Tensor) - Tensor, has the same shape and data type as `accum`.
         - **linear** (Tensor) - Tensor, has the same shape and data type as `linear`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> import mindspore
         >>> import mindspore.nn as nn
         >>> import numpy as np
         >>> from mindspore import Parameter
         >>> from mindspore import Tensor
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class SparseApplyFtrlNet(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(SparseApplyFtrlNet, self).__init__()
-        >>>         self.sparse_apply_ftrl = P.SparseApplyFtrl(lr=0.01, l1=0.0, l2=0.0, lr_power=-0.5)
-        >>>         self.var = Parameter(Tensor(np.random.rand(1, 1).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.random.rand(1, 1).astype(np.float32)), name="accum")
-        >>>         self.linear = Parameter(Tensor(np.random.rand(1, 1).astype(np.float32)), name="linear")
-        >>>
-        >>>     def construct(self, grad, indices):
-        >>>         out = self.sparse_apply_ftrl(self.var, self.accum, self.linear, grad, indices)
-        >>>         return out
-        >>>
+        ...     def __init__(self):
+        ...         super(SparseApplyFtrlNet, self).__init__()
+        ...         self.sparse_apply_ftrl = ops.SparseApplyFtrl(lr=0.01, l1=0.0, l2=0.0, lr_power=-0.5)
+        ...         self.var = Parameter(Tensor(np.random.rand(1, 1).astype(np.float32)), name="var")
+        ...         self.accum = Parameter(Tensor(np.random.rand(1, 1).astype(np.float32)), name="accum")
+        ...         self.linear = Parameter(Tensor(np.random.rand(1, 1).astype(np.float32)), name="linear")
+        ...
+        ...     def construct(self, grad, indices):
+        ...         out = self.sparse_apply_ftrl(self.var, self.accum, self.linear, grad, indices)
+        ...         return out
+        ...
         >>> net = SparseApplyFtrlNet()
         >>> grad = Tensor(np.random.rand(1, 1).astype(np.float32))
         >>> indices = Tensor(np.ones([1]), mindspore.int32)
         >>> output = net(grad, indices)
-        ([[1.02914639e-01]], [[7.60280550e-01]], [[7.64630079e-01]])
+        >>> print(output)
+        (Tensor(shape=[1, 1], dtype=Float32, value=
+        [[1.21931173e-01]]), Tensor(shape=[1, 1], dtype=Float32, value=
+        [[3.54384869e-01]]), Tensor(shape=[1, 1], dtype=Float32, value=
+        [[2.99625486e-01]]))
     """
 
     __mindspore_signature__ = (
@@ -5307,7 +5867,8 @@ class SparseApplyFtrl(PrimitiveWithCheck):
 
 class SparseApplyFtrlV2(PrimitiveWithInfer):
     """
-    Updates relevant entries according to the FTRL-proximal scheme.
+    Updates relevant entries according to the FTRL-proximal scheme. This class has one more attribute, named
+    l2_shrinkage, than class SparseApplyFtrl.
 
     All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
@@ -5339,33 +5900,38 @@ class SparseApplyFtrlV2(PrimitiveWithInfer):
         - **accum** (Tensor) - Tensor, has the same shape and data type as `accum`.
         - **linear** (Tensor) - Tensor, has the same shape and data type as `linear`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> import mindspore
         >>> import mindspore.nn as nn
         >>> import numpy as np
         >>> from mindspore import Parameter
         >>> from mindspore import Tensor
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> class SparseApplyFtrlV2Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(SparseApplyFtrlV2Net, self).__init__()
-        >>>         self.sparse_apply_ftrl_v2 = P.SparseApplyFtrlV2(lr=0.01, l1=0.0, l2=0.0,
-                                                                    l2_shrinkage=0.0, lr_power=-0.5)
-        >>>         self.var = Parameter(Tensor(np.random.rand(1, 3).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.random.rand(1, 3).astype(np.float32)), name="accum")
-        >>>         self.linear = Parameter(Tensor(np.random.rand(1, 3).astype(np.float32)), name="linear")
-        >>>
-        >>>     def construct(self, grad, indices):
-        >>>         out = self.sparse_apply_ftrl_v2(self.var, self.accum, self.linear, grad, indices)
-        >>>         return out
-        >>>
+        ...     def __init__(self):
+        ...         super(SparseApplyFtrlV2Net, self).__init__()
+        ...         self.sparse_apply_ftrl_v2 = ops.SparseApplyFtrlV2(lr=0.01, l1=0.0, l2=0.0,
+        ...                                                         l2_shrinkage=0.0, lr_power=-0.5)
+        ...         self.var = Parameter(Tensor(np.random.rand(1, 2).astype(np.float32)), name="var")
+        ...         self.accum = Parameter(Tensor(np.random.rand(1, 2).astype(np.float32)), name="accum")
+        ...         self.linear = Parameter(Tensor(np.random.rand(1, 2).astype(np.float32)), name="linear")
+        ...
+        ...     def construct(self, grad, indices):
+        ...         out = self.sparse_apply_ftrl_v2(self.var, self.accum, self.linear, grad, indices)
+        ...         return out
+        ...
         >>> net = SparseApplyFtrlV2Net()
-        >>> grad = Tensor(np.random.rand(1, 3).astype(np.float32))
+        >>> grad = Tensor(np.random.rand(1, 2).astype(np.float32))
         >>> indices = Tensor(np.ones([1]), mindspore.int32)
         >>> output = net(grad, indices)
-        ([[3.98493223e-02, 4.38684933e-02, 8.25387388e-02]],
-         [[6.40987396e-01, 7.19417334e-01, 1.52606890e-01]],
-         [[7.43463933e-01, 2.92334408e-01, 6.81572020e-01]])
+        >>> print(output)
+        Tensor(shape=[1, 2], dtype=Float32, value=
+        [[ 8.69189978e-01,  7.50899851e-01]]), Tensor(shape=[1, 2], dtype=Float32, value=
+        [[ 2.51525849e-01,  2.19218452e-02]]), Tensor(shape=[1, 2], dtype=Float32, value=
+        [[ 1.70145389e-02,  7.74444342e-01]]))
     """
 
     __mindspore_signature__ = (
@@ -5412,7 +5978,7 @@ class Dropout(PrimitiveWithInfer):
 
     Args:
         keep_prob (float): The keep rate, between 0 and 1, e.g. keep_prob = 0.9,
-          means dropping out 10% of input units.
+            means dropping out 10% of input units.
 
     Inputs:
         - **input** (Tensor) - The input tensor.
@@ -5422,13 +5988,13 @@ class Dropout(PrimitiveWithInfer):
         - **mask** (Tensor) - with the same shape as the input tensor.
 
     Examples:
-        >>> dropout = P.Dropout(keep_prob=0.5)
+        >>> dropout = ops.Dropout(keep_prob=0.5)
         >>> x = Tensor((20, 16, 50, 50), mindspore.float32)
         >>> output, mask = dropout(x)
         >>> print(output)
-        [ 0.	32.	0.	0.]
+        [0. 32. 0. 0.]
         >>> print(mask)
-        [0.	1.	0.	0.]
+        [0. 1. 0. 0.]
     """
 
     @prim_attr_register
@@ -5476,12 +6042,15 @@ class CTCLoss(PrimitiveWithInfer):
           the same type with `inputs`.
         - **gradient** (Tensor) - The gradient of `loss`, has the same type and shape with `inputs`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> inputs = Tensor(np.random.random((2, 2, 3)), mindspore.float32)
         >>> labels_indices = Tensor(np.array([[0, 0], [1, 0]]), mindspore.int64)
         >>> labels_values = Tensor(np.array([2, 2]), mindspore.int32)
         >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
-        >>> ctc_loss = P.CTCLoss()
+        >>> ctc_loss = ops.CTCLoss()
         >>> loss, gradient = ctc_loss(inputs, labels_indices, labels_values, sequence_length)
         >>> print(loss)
         [0.69121575	0.5381993 ]
@@ -5555,21 +6124,22 @@ class CTCGreedyDecoder(PrimitiveWithInfer):
           containing sequence log-probability, has the same type as `inputs`.
 
     Examples:
-        >>>    class CTCGreedyDecoderNet(nn.Cell):
-        >>>        def __init__(self):
-        >>>            super(CTCGreedyDecoderNet, self).__init__()
-        >>>            self.ctc_greedy_decoder = P.CTCGreedyDecoder()
-        >>>            self.assert_op = P.Assert(300)
-        >>>
-        >>>        def construct(self, inputs, sequence_length):
-        >>>            out = self.ctc_greedy_decoder(inputs,sequence_length)
-        >>>            self.assert_op(True, (out[0], out[1], out[2], out[3]))
-        >>>            return out[2]
-        >>>
+        >>>class CTCGreedyDecoderNet(nn.Cell):
+        ...    def __init__(self):
+        ...        super(CTCGreedyDecoderNet, self).__init__()
+        ...        self.ctc_greedy_decoder = P.CTCGreedyDecoder()
+        ...        self.assert_op = ops.Assert(300)
+        ...
+        ...    def construct(self, inputs, sequence_length):
+        ...        out = self.ctc_greedy_decoder(inputs,sequence_length)
+        ...        self.assert_op(True, (out[0], out[1], out[2], out[3]))
+        ...        return out[2]
+        ...
         >>> inputs = Tensor(np.random.random((2, 2, 3)), mindspore.float32)
         >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
         >>> net = CTCGreedyDecoderNet()
         >>> output = net(inputs, sequence_length)
+        >>> print(output)
     """
 
     @prim_attr_register
@@ -5652,22 +6222,26 @@ class BasicLSTMCell(PrimitiveWithInfer):
         - **tanhct** (Tensor) - Forward :math:`tanh c_t` cache at moment `t`.
           Tensor of shape (`batch_size`, `hidden_size`), has the same type with input `c`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> x = Tensor(np.random.rand(1, 32).astype(np.float16))
         >>> h = Tensor(np.random.rand(1, 2).astype(np.float16))
         >>> c = Tensor(np.random.rand(1, 2).astype(np.float16))
         >>> w = Tensor(np.random.rand(34, 8).astype(np.float16))
         >>> b = Tensor(np.random.rand(8, ).astype(np.float16))
-        >>> lstm = P.BasicLSTMCell(keep_prob=1.0, forget_bias=1.0, state_is_tuple=True, activation='tanh')
+        >>> lstm = ops.BasicLSTMCell(keep_prob=1.0, forget_bias=1.0, state_is_tuple=True, activation='tanh')
         >>> output = lstm(x, h, c, w, b)
         >>> print(output)
-        ([[9.5459e-01, 9.2725e-01]],
-         [[1.0000e+00, 1.0000e+00]],
-         [[1.0000e+00, 1.0000e+00]],
-         [[1.0000e+00, 1.0000e+00]],
-         [[9.9951e-01, 1.0000e+00]],
-         [[9.5459e-01, 9.2773e-01]],
-         [[0.0000e+00, 0.0000e+00]])
+        (Tensor(shape=[1, 2], dtype=Float16, value=
+        ([[9.5312e-01, 9.5215e-01]]), Tensor(shape=[1, 2], dtype=Float16, value=
+         [[1.0000e+00, 1.0000e+00]]), Tensor(shape=[1, 2], dtype=Float16, value=
+         [[1.0000e+00, 1.0000e+00]]), Tensor(shape=[1, 2], dtype=Float16, value=
+         [[1.0000e+00, 1.0000e+00]]), Tensor(shape=[1, 2], dtype=Float16, value=
+         [[1.0000e+00, 1.0000e+00]]), Tensor(shape=[1, 2], dtype=Float16, value=
+         [[9.5312e-01, 9.5215e-01]]), Tensor(shape=[1, 2], dtype=Float16, value=
+         [[0.0000e+00, 0.0000e+00]]))
     """
 
     @prim_attr_register
@@ -5770,13 +6344,13 @@ class DynamicRNN(PrimitiveWithInfer):
         >>> import numpy as np
         >>> from mindspore import Parameter
         >>> from mindspore import Tensor
-        >>> from mindspore.ops import operations as P
+        >>> from mindspore.ops import operations as ops
         >>> import mindspore.context as context
         >>> context.set_context(mode=context.GRAPH_MODE)
         >>> class DynamicRNNNet(nn.Cell):
         >>>     def __init__(self):
         >>>         super(DynamicRNNNet, self).__init__()
-        >>>         self.dynamic_rnn = P.DynamicRNN()
+        >>>         self.dynamic_rnn = ops.DynamicRNN()
         >>>
         >>>     def construct(self, x, w, b, init_h, init_c):
         >>>         out = self.dynamic_rnn(x, w, b, None, init_h, init_c)
@@ -5856,7 +6430,7 @@ class DynamicRNN(PrimitiveWithInfer):
 
 class InTopK(PrimitiveWithInfer):
     r"""
-    Whether the targets are in the top `k` predictions.
+    Determines whether the targets are in the top `k` predictions.
 
     Args:
         k (int): Specifies the number of top elements to be used for computing precision.
@@ -5871,12 +6445,16 @@ class InTopK(PrimitiveWithInfer):
         Tensor has 1 dimension of type bool and the same shape with `x2`. For labeling sample `i` in `x2`,
         if the label in the first `k` predictions for sample `i` is in `x1`, then the value is True, otherwise False.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> x1 = Tensor(np.array([[1, 8, 5, 2, 7], [4, 9, 1, 3, 5]]), mindspore.float32)
         >>> x2 = Tensor(np.array([1, 3]), mindspore.int32)
-        >>> in_top_k = P.InTopK(3)
-        >>> result = in_top_k(x1, x2)
-        [True  False]
+        >>> in_top_k = ops.InTopK(3)
+        >>> output = in_top_k(x1, x2)
+        >>> print(output)
+        [ True  False]
     """
 
     @prim_attr_register
@@ -5915,10 +6493,14 @@ class LRN(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same shape and data type as the input tensor.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> x = Tensor(np.random.rand(1, 2, 2, 2), mindspore.float32)
-        >>> lrn = P.LRN()
-        >>> lrn(x)
+        >>> lrn = ops.LRN()
+        >>> output = lrn(x)
+        >>> print(output)
         [[[[0.18990143 0.59475636]
            [0.6291904  0.1371534 ]]
           [[0.6258911  0.4964315 ]
@@ -5944,61 +6526,3 @@ class LRN(PrimitiveWithInfer):
     def infer_shape(self, x_shape):
         validator.check_int(len(x_shape), 4, Rel.EQ, "x_shape", self.name)
         return x_shape
-
-
-class UniformCandidateSampler(PrimitiveWithInfer):
-    r"""
-    Uniform candidate sampler.
-
-    This function samples a set of classes(sampled_candidates) from [0, range_max-1] based on uniform distribution.
-    If unique=True, candidates are drawn without replacement, else unique=False with replacement.
-
-    Args:
-        num_true (int): The number of target classes in each training example.
-        num_sampled (int): The number of classes to randomly sample. The sampled_candidates will have a shape
-            of num_sampled. If unique=True, num_sampled must be less than or equal to range_max.
-        unique (bool): Whether all sampled classes in a batch are unique.
-        range_max (int): The number of possible classes.
-        seed (int): Random seed, must be non-negative. Default: 0.
-        remove_accidental_hits (bool): Whether accidental hit is removed. Default: False.
-
-    Inputs:
-        true_classes (int): A tensor. The target classes with a tensor shape of (batch_size, num_true).
-
-    Outputs:
-        A tuple of 3 tensors.
-
-        sampled_candidates: (int): The sampled_candidates is independent of the true classes. Shape: (num_sampled, ).
-        true_expected_count: (float): The expected counts under the sampling distribution of each of true_classes.
-            Shape: (batch_size, num_true).
-        sampled_expected_count: (float): The expected counts under the sampling distribution of each of
-            sampled_candidates. Shape: (num_sampled, ).
-
-    Examples:
-        >>> sampler = P.UniformCandidateSampler(1, 3, False, 4)
-        >>> output1, output2, output3 = sampler(Tensor(np.array([[1],[3],[4],[6],[3]], dtype=np.int32)))
-        [1, 1, 3], [[0.75], [0.75], [0.75], [0.75], [0.75]], [0.75, 0.75, 0.75]
-    """
-
-    @prim_attr_register
-    def __init__(self, num_true, num_sampled, unique, range_max, seed=0, remove_accidental_hits=False):
-        """Initialize UniformCandidateSampler"""
-        validator.check_value_type("num_true", num_true, [int], self.name)
-        validator.check_value_type("num_sampled", num_sampled, [int], self.name)
-        validator.check_value_type("unique", unique, [bool], self.name)
-        validator.check_value_type("range_max", range_max, [int], self.name)
-        validator.check_value_type("seed", seed, [int], self.name)
-        validator.check_value_type("remove_accidental_hits", remove_accidental_hits, [bool], self.name)
-        validator.check("value of num_sampled", num_sampled, '', 0, Rel.GT, self.name)
-        self.num_true = num_true
-        if unique:
-            validator.check('value of num_sampled', num_sampled, "value of range_max", range_max, Rel.LE, self.name)
-        validator.check("value of seed", seed, '', 0, Rel.GE, self.name)
-        self.num_sampled = num_sampled
-
-    def infer_dtype(self, true_classes_type):
-        return (true_classes_type, mstype.float32, mstype.float32)
-
-    def infer_shape(self, true_classes_shape):
-        validator.check("true_class[1]", true_classes_shape[1], "num_true", self.num_true, Rel.EQ, self.name)
-        return ([self.num_sampled], true_classes_shape, [self.num_sampled])

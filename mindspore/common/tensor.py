@@ -51,7 +51,7 @@ class Tensor(Tensor_):
         >>> assert isinstance(t1, Tensor)
         >>> assert t1.shape == (1, 2, 3)
         >>> assert t1.dtype == mindspore.float32
-        >>>
+        ...
         >>> # initialize a tensor with a float scalar
         >>> t2 = Tensor(0.1)
         >>> assert isinstance(t2, Tensor)
@@ -290,6 +290,68 @@ class Tensor(Tensor_):
         if axis is None:
             axis = ()
         return tensor_operator_registry.get('any')(keep_dims)(self, axis)
+
+
+    def view(self, *shape):
+        """
+        Reshape the tensor according to the input shape.
+
+        Args:
+            shape (Union(list(int), *int)): Dimension of the output tensor.
+
+        Returns:
+            Tensor, has the same dimension as the input shape.
+        """
+        if not shape:
+            raise ValueError("The shape variable should not be empty")
+        if isinstance(shape[0], tuple):
+            if len(shape) != 1:
+                raise ValueError(f"Only one tuple is needed, but got {shape}")
+            shape = shape[0]
+        return tensor_operator_registry.get('reshape')()(self, shape)
+
+
+    def expand_as(self, x):
+        """
+        Expand the dimension of target tensor to the dimension of input tensor.
+
+        Args:
+            shape (Tensor): The input tensor. The shape of input tensor must obey
+            the broadcasting rule.
+
+        Returns:
+            Tensor, has the same dimension as input tensor.
+        """
+        return tensor_operator_registry.get('broadcast_to')(x.shape)(self)
+
+
+    def abs(self):
+        """
+        Return absolute value element-wisely.
+
+        Returns:
+            Tensor, has the same data type as x.
+        """
+        return tensor_operator_registry.get('abs')()(self)
+
+
+    def mean(self, axis=(), keep_dims=False):
+        """
+        Reduce a dimension of a tensor by averaging all elements in the dimension.
+
+        Args:
+            axis (Union[None, int, tuple(int)]): Dimensions of reduction,
+                when axis is None or empty tuple, reduce all dimensions.
+                Default: (), reduce all dimensions.
+            keep_dims (bool): Whether to keep the reduced dimensions.
+                Default : False, don't keep these reduced dimensions.
+
+        Returns:
+            Tensor, has the same data type as x.
+        """
+        if axis is None:
+            axis = ()
+        return tensor_operator_registry.get('mean')(keep_dims)(self, axis)
 
 
 class RowTensor:

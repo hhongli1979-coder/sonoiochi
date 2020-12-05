@@ -244,7 +244,8 @@ void ManifestOp::Print(std::ostream &out, bool show_all) const {
     // Call the super class for displaying any common detailed info
     ParallelOp::Print(out, show_all);
     // Then show any custom derived-internal stuff
-    out << "\nNumber of rows:" << num_rows_ << "\nManifest file: " << file_ << "\n\n";
+    out << "\nNumber of rows:" << num_rows_ << "\nManifest file: " << file_ << "\nDecode: " << (decode_ ? "yes" : "no")
+        << "\n\n";
   }
 }
 
@@ -469,8 +470,8 @@ Status ManifestOp::GetDatasetSize(int64_t *dataset_size) {
   RETURN_IF_NOT_OK(Builder().SetManifestFile(file_).SetClassIndex(class_index_).SetUsage(usage_).Build(&op));
   RETURN_IF_NOT_OK(op->ParseManifestFile());
   num_rows = static_cast<int64_t>(op->image_labelname_.size());
-  sample_size = sampler_->GetNumSamples();
-  *dataset_size = sample_size > 0 ? std::min(num_rows, sample_size) : num_rows;
+  sample_size = sampler_->CalculateNumSamples(num_rows);
+  *dataset_size = sample_size;
   dataset_size_ = *dataset_size;
   return Status::OK();
 }

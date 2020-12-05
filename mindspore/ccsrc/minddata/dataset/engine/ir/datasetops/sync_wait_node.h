@@ -31,11 +31,22 @@ namespace dataset {
 class SyncWaitNode : public DatasetNode {
  public:
   /// \brief Constructor
-  explicit SyncWaitNode(std::shared_ptr<DatasetNode> child, const std::string &condition_name, int32_t num_batch,
-                        py::function callback);
+  SyncWaitNode(std::shared_ptr<DatasetNode> child, const std::string &condition_name, py::function callback);
 
   /// \brief Destructor
   ~SyncWaitNode() = default;
+
+  /// \brief Node name getter
+  /// \return Name of the current node
+  std::string Name() const override { return kSyncWaitNode; }
+
+  /// \brief Print the description
+  /// \param out - The output stream to write output to
+  void Print(std::ostream &out) const override;
+
+  /// \brief Copy the node to a new object
+  /// \return A shared pointer to the new copy
+  std::shared_ptr<DatasetNode> Copy() override;
 
   /// \brief a base class override function to create the required runtime dataset op objects for this class
   /// \return The list of shared pointers to the newly created DatasetOps
@@ -47,7 +58,6 @@ class SyncWaitNode : public DatasetNode {
 
  private:
   std::string condition_name_;
-  int32_t num_batch_;
   py::function callback_;
 };
 

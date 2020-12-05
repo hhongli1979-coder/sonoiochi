@@ -20,8 +20,8 @@ from .. import operations as P
 from ...common.tensor import RowTensor
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations.comm_ops import (AllGather, _HostAllGather, AllReduce, _AlltoAll, Broadcast,
-                                   _GetTensorSlice, _MirrorOperator, ReduceOp,
-                                   ReduceScatter, _HostReduceScatter, _VirtualDiv)
+                                   _GetTensorSlice, _MirrorOperator, ReduceOp, Send, Receive,
+                                   ReduceScatter, _HostReduceScatter, _VirtualDiv, AllSwap)
 from .grad_base import bprop_getters
 
 
@@ -37,11 +37,18 @@ def get_bprop_all_reduce(self):
     equal = P.Equal()
     cast = P.Cast()
     mul = P.Mul()
+    div = P.RealDiv()
     dtype = P.DType()
 
     if self.op == ReduceOp.PROD:
-        raise RuntimeError("The bprop of ReduceOp.PROD is not supported yet.")
-    if self.op == ReduceOp.SUM:
+
+        def bprop(x, out, dout):
+            dy1 = mul(dout, out)
+            dy2 = all_reduce_grad(dy1)
+            dx = div(dy2, x)
+            return (dx,)
+
+    elif self.op == ReduceOp.SUM:
 
         def bprop(x, out, dout):
             if F.issubclass_(F.typeof(dout), mstype.tensor):
@@ -67,6 +74,33 @@ def get_bprop_all_reduce(self):
                 grad = mul(grad, z)
                 dx = RowTensor(indices, grad, dout.dense_shape)
             return (dx,)
+    return bprop
+
+
+@bprop_getters.register(Send)
+def get_bprop_send(self):
+    """Generate bprop for Send."""
+    shape = self.get_attr_dict()["shape"]
+    dtype = self.get_attr_dict()["dtype"]
+    send_grad = Receive(self.sr_tag, self.rank, shape, dtype, self.group)
+
+    def bprop(x, out, dout):
+        dx = send_grad()
+        return (dx,)
+    return bprop
+
+
+@bprop_getters.register(Receive)
+def get_bprop_receive(self):
+    """Generate bprop for Receive."""
+    receive_grad = Send(self.tag, self.rank, self.group)
+    depend = P.Depend()
+    cast = P.Cast()
+
+    def bprop(x, out, dout):
+        send_out = receive_grad(dout)
+        dx = depend(cast(zeros_like(x), F.dtype(x)), send_out)
+        return (dx,)
     return bprop
 
 
@@ -124,6 +158,21 @@ def get_bprop_reduce_scatter(self):
 
     def bprop(x, out, dout):
         dx = reduce_scatter_grad(dout)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(AllSwap)
+def get_bprop_allswap(self):
+    """Generate bprop for AllSwap."""
+    all_swap_grad = AllSwap(self.group)
+    if self.instance_name:
+        instance_name = "grad" + self.instance_name
+        all_to_all_grad.set_prim_instance_name(instance_name)
+
+    def bprop(x, send_size, recv_size, out, dout):
+        dx = all_swap_grad(dout, recv_size, send_size)
         return (dx,)
 
     return bprop

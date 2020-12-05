@@ -33,30 +33,28 @@ bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inpu
                     const mindspore::CallBackParam &call_param) {
   printf("%s\n", call_param.node_name.c_str());
   for (size_t i = 0; i < after_inputs.size(); i++) {
-     int num2p = (after_inputs.at(i)->ElementsNum());
-     printf("in%ld(%d): ", i, num2p);
-     if (num2p > 10) num2p =10;
-     if (after_inputs.at(i)->data_type() == mindspore::kNumberTypeInt32) {
-       auto d = reinterpret_cast<int*>(after_inputs.at(i)->MutableData());
-       for (int j=0; j < num2p; j++) printf("%d, ", d[j]);
-     } else {
-       auto d = reinterpret_cast<float*>(after_inputs.at(i)->MutableData());
-       for (int j=0; j < num2p; j++) printf("%f, ", d[j]);
-     }
-     printf("\n");
+    int num2p = (after_inputs.at(i)->ElementsNum());
+    printf("in%ld(%d): ", i, num2p);
+    if (num2p > 10) num2p = 10;
+    if (after_inputs.at(i)->data_type() == mindspore::kNumberTypeInt32) {
+      auto d = reinterpret_cast<int *>(after_inputs.at(i)->MutableData());
+      for (int j = 0; j < num2p; j++) printf("%d, ", d[j]);
+    } else {
+      auto d = reinterpret_cast<float *>(after_inputs.at(i)->MutableData());
+      for (int j = 0; j < num2p; j++) printf("%f, ", d[j]);
+    }
+    printf("\n");
   }
   for (size_t i = 0; i < after_outputs.size(); i++) {
-     auto d = reinterpret_cast<float*>(after_outputs.at(i)->MutableData());
-     int num2p = (after_outputs.at(i)->ElementsNum());
-     printf("ou%ld(%d): ", i, num2p);
-     if (num2p > 10) num2p =10;
-     for (int j=0; j < num2p; j++) printf("%f, ", d[j]);
-     printf("\n");
+    auto d = reinterpret_cast<float *>(after_outputs.at(i)->MutableData());
+    int num2p = (after_outputs.at(i)->ElementsNum());
+    printf("ou%ld(%d): ", i, num2p);
+    if (num2p > 10) num2p = 10;
+    for (int j = 0; j < num2p; j++) printf("%f, ", d[j]);
+    printf("\n");
   }
   return true;
 }
-
-
 
 class NetRunner {
  public:
@@ -272,7 +270,7 @@ int NetRunner::train() {
     float last_loss_acc = min_loss;
     for (int i = 0; i < epochs; i++) {
       FillData(inputs, ds.TrainData());
-      session->RunGraph(nullptr, verbose? after_callback : nullptr);
+      session->RunGraph(nullptr, verbose ? after_callback : nullptr);
       auto outputsv = SearchOutputsForSize(session, 1);  // Search for Loss which is a single value tensor
 
       if (outputsv != nullptr) {

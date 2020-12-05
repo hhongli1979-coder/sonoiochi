@@ -1,4 +1,4 @@
-while getopts "net:" opt; do
+while getopts "net:v" opt; do
     case ${opt} in
         n)
 	    no_compile=1
@@ -9,7 +9,9 @@ while getopts "net:" opt; do
         t)
         epoch_num="-t ${OPTARG}"
         ;;
-
+        v)
+	    valgrind="-v "
+            ;;
         ?)
             echo "unknown para"
             exit 1;;
@@ -38,9 +40,9 @@ fi
  cp output/mindspore-lite-1.0.0-converter-ubuntu-train.tar.gz  ${base}/trc/system_test/release/ubuntu_x86 || exit 1
  pushd ${base}/mindspore/lite/test
 ./run_net_train.sh -r ${base}/trc/system_test/release \
--m ${base}/trc/system_test/train_models \
+-m ${base}/trc/system_test \
  -i ${base}/trc/system_test/train_io \
- -d 66J0218B22000854 ${create_fb} ${epoch_num}
+ -d 66J0218B22000854 ${create_fb} ${epoch_num} ${valgrind}
  popd
  popd
 

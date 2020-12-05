@@ -32,7 +32,6 @@ static const char *DELIM_COLON = ":";
 static const char *DELIM_COMMA = ",";
 static const char *DELIM_SLASH = "/";
 
-
 int NetTrain::GenerateRandomData(size_t size, void *data) {
   MS_ASSERT(data != nullptr);
   char *casted_data = static_cast<char *>(data);
@@ -322,7 +321,6 @@ int NetTrain::RunExportedNet() {
 
   MS_LOG(INFO) << "start reading exported model file";
   std::cout << "start reading exported model file" << std::endl;
-
   auto context = std::make_shared<Context>();
   if (context == nullptr) {
     MS_LOG(ERROR) << "New context failed while running " << model_name.c_str();
@@ -393,7 +391,6 @@ int NetTrain::RunNetTrain() {
 
   MS_LOG(INFO) << "start reading model file";
   std::cout << "start reading model file" << std::endl;
-
   auto context = std::make_shared<Context>();
   if (context == nullptr) {
     MS_LOG(ERROR) << "New context failed while running " << model_name.c_str();
@@ -472,7 +469,7 @@ int NetTrain::RunNetTrain() {
 }
 
 void NetTrainFlags::InitInputDataList() {
-  char *saveptr1;
+  char *saveptr1 = nullptr;
   char *input_list = new char[this->in_data_file_.length() + 1];
   snprintf(input_list, this->in_data_file_.length() + 1, "%s", this->in_data_file_.c_str());
   char *cur_input;

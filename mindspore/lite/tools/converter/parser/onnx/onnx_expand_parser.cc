@@ -41,18 +41,17 @@ STATUS OnnxExpandParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
 
   std::vector<int> dst_shape;
   const auto &onnx_expand_power = onnx_node.input(1);
-  auto nodeIter =
+  auto node_iter =
     std::find_if(onnx_graph.node().begin(), onnx_graph.node().end(),
                  [onnx_expand_power](const onnx::NodeProto &proto) { return proto.output(0) == onnx_expand_power; });
-  if (nodeIter == onnx_graph.node().end()) {
+  if (node_iter == onnx_graph.node().end()) {
     MS_LOG(ERROR) << "can not find node: " << onnx_expand_power;
     return RET_ERROR;
   }
-  const int64_t *dataPtr = nullptr;
-  for (const auto &attrPower : nodeIter->attribute()) {
+  for (const auto &attrPower : node_iter->attribute()) {
     if (attrPower.name() == "value") {
       const auto &t = attrPower.t();
-      dataPtr = reinterpret_cast<const int64_t *>(t.raw_data().data());
+      auto *dataPtr = reinterpret_cast<const int64_t *>(t.raw_data().data());
       for (int i = 0; i < t.dims(0); ++i) {
         dst_shape.emplace_back(dataPtr[i]);
       }

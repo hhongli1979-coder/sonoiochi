@@ -20,7 +20,7 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/int8/add_int8.h"
 #include "src/runtime/runtime_api.h"
-#include "src/ops/populate/populate_register.h"
+#include "src/ops/populate/arithmetic_populate.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -41,10 +41,10 @@ int ArithmeticCPUKernel::Init() {
 
 int ArithmeticCPUKernel::PreProcess() {
   if (!InferShapeDone()) {
-    (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->SetInferFlag(true);
+    (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->set_infer_flag(true);
     auto ret = (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->InferShape(in_tensors_, out_tensors_);
     if (ret != 0) {
-      (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->SetInferFlag(false);
+      (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->set_infer_flag(false);
       MS_LOG(ERROR) << "InferShape fail!";
       return ret;
     }
@@ -82,27 +82,12 @@ int ArithmeticCPUKernel::ReSize() {
   arithmeticParameter_->in_elements_num0_ = in_tensors_[0]->ElementsNum();
   arithmeticParameter_->in_elements_num1_ = in_tensors_[1]->ElementsNum();
   arithmeticParameter_->out_elements_num_ = out_tensors_[0]->ElementsNum();
-  for (size_t i = 0; i < in_tensors_[0]->shape().size(); i++) {
-    if (arithmeticParameter_->in_shape0_[i] == -1) {
-      memcpy(arithmeticParameter_->in_shape0_, static_cast<void *>(in_tensors_[0]->shape().data()),
-             in_tensors_[0]->shape().size() * sizeof(int));
-      break;
-    }
-  }
-  for (size_t i = 0; i < in_tensors_[1]->shape().size(); i++) {
-    if (arithmeticParameter_->in_shape1_[i] == -1) {
-      memcpy(arithmeticParameter_->in_shape1_, static_cast<void *>(in_tensors_[1]->shape().data()),
-             in_tensors_[1]->shape().size() * sizeof(int));
-      break;
-    }
-  }
-  for (size_t i = 0; i < out_tensors_[0]->shape().size(); i++) {
-    if (arithmeticParameter_->out_shape_[i] == -1) {
-      memcpy(arithmeticParameter_->out_shape_, static_cast<void *>(out_tensors_[0]->shape().data()),
-             out_tensors_[0]->shape().size() * sizeof(int));
-      break;
-    }
-  }
+  memcpy(arithmeticParameter_->in_shape0_, reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape0().data(),
+         reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape0().size() * sizeof(int));
+  memcpy(arithmeticParameter_->in_shape1_, reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape1().data(),
+         reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape1().size() * sizeof(int));
+  memcpy(arithmeticParameter_->out_shape_, reinterpret_cast<const lite::Arithmetic *>(primitive_)->OutputShape().data(),
+         reinterpret_cast<const lite::Arithmetic *>(primitive_)->OutputShape().size() * sizeof(int));
 
   if (arithmeticParameter_->in_elements_num0_ == 1 || arithmeticParameter_->in_elements_num1_ == 1) {
     switch (arithmeticParameter_->op_parameter_.type_) {
@@ -175,6 +160,15 @@ int ArithmeticCPUKernel::ReSize() {
             break;
         }
         break;
+      case PrimitiveType_Equal:
+      case PrimitiveType_Less:
+      case PrimitiveType_Greater:
+      case PrimitiveType_NotEqual:
+      case PrimitiveType_LessEqual:
+      case PrimitiveType_GreaterEqual:
+        arithmetic_opt_run_ = nullptr;
+        arithmetic_opt_run_int_ = nullptr;
+        break;
       default:
         break;
     }
@@ -235,6 +229,9 @@ int ArithmeticCPUKernel::DoArithmetic(int task_id) {
   if (arithmeticParameter_->broadcasting_) {  // need broadcast
     stride = UP_DIV(outside_, thread_count_);
     int out_count = MSMIN(stride, outside_ - stride * task_id);
+    if (out_count <= 0) {
+      return RET_OK;
+    }
     int out_thread_stride = stride * task_id;
     if (data_type_ == kDataTypeFloat) {
       error_code = BroadcastRun(reinterpret_cast<float *>(in_tensors_[0]->data_c()),
@@ -354,6 +351,8 @@ REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Add, CpuArithmeticFp32KernelC
 REG_KERNEL(kCPU, kNumberTypeInt, PrimitiveType_Add, CpuArithmeticFp32KernelCreator)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Add, CpuArithmeticFp32KernelCreator)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Sub, CpuArithmeticFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeInt, PrimitiveType_Sub, CpuArithmeticFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Sub, CpuArithmeticFp32KernelCreator)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Div, CpuArithmeticFp32KernelCreator)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_RealDiv, CpuArithmeticFp32KernelCreator)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_LogicalAnd, CpuArithmeticFp32KernelCreator)

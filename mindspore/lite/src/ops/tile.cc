@@ -56,10 +56,10 @@ int Tile::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &input
       MS_LOG(INFO) << "Tile's attr dims is set to default";
       attr->dims = {1};
     } else {
-      attr->dims = GetValue<std::vector<int>>(prim.GetAttr("dims"));
+      attr->dims = CastToInt(prim.GetAttr("dims"));
     }
-    if (inputs.size() == kAnfPopulaterTwo) {
-      auto inputNode = inputs[kAnfPopulaterOne];
+    if (inputs.size() == kAnfPopulaterInputNumTwo) {
+      auto inputNode = inputs[kAnfPopulaterInputNumOne];
       MS_ASSERT(inputNode != nullptr);
       if (inputNode->isa<ValueNode>()) {
         auto valueNode = inputNode->cast<ValueNodePtr>();
@@ -70,12 +70,12 @@ int Tile::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &input
           auto valTuplPtr = dyn_cast<ValueTuple>(value);
           MS_ASSERT(valTuplPtr != nullptr);
           for (size_t i = 0; i < valTuplPtr->size(); i++) {
-            auto elem = dyn_cast<Int32Imm>((*valTuplPtr)[i]);
+            auto elem = (*valTuplPtr)[i];
             MS_ASSERT(elem != nullptr);
-            attr->multiples.emplace_back(elem->value());
+            attr->multiples.emplace_back(CastToInt(elem).front());
           }
         } else {
-          int multiple = GetValue<int>(value);
+          int multiple = CastToInt(value).front();
           attr->multiples = {multiple};
         }
       }
@@ -133,13 +133,15 @@ int Tile::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> output
   auto output = outputs_.front();
   MS_ASSERT(output != nullptr);
   output->set_data_type(input->data_type());
-  output->SetFormat(input->GetFormat());
-  if (!GetInferFlag()) {
+  output->set_format(input->format());
+  if (!infer_flag()) {
     return RET_OK;
   }
 
   std::vector<int> out_shape;
   std::vector<int> multiples = GetMultiples();
+
+#ifdef SUPPORT_TRAIN
   const size_t in_dims = input->shape().size();
   const size_t delta_dims = in_dims - multiples.size();
 
@@ -152,6 +154,18 @@ int Tile::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> output
     int tmp = input->shape()[i] * (multiples[i - delta_dims]);
     out_shape.push_back(tmp);
   }
+#else
+  std::vector<int> dims = GetDims();
+  const size_t in_dims = input->shape().size();
+
+  MS_ASSERT(multiples.size() == dims.size());
+  for (size_t i = 0; i < in_dims; ++i) {
+    out_shape.push_back(input->shape()[i]);
+  }
+  for (size_t i = 0; i < dims.size(); ++i) {
+    out_shape[dims[i]] = input->shape()[dims[i]] * (multiples[i]);
+  }
+#endif
   output->set_shape(out_shape);
   return RET_OK;
 }

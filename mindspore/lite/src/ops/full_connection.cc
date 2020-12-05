@@ -32,7 +32,7 @@ void FullConnection::SetHasBias(bool has_bias) { this->primitive_->value.AsFullC
 void FullConnection::SetAxis(int axis) { this->primitive_->value.AsFullConnection()->axis = axis; }
 void FullConnection::SetUseAxis(bool use_axis) { this->primitive_->value.AsFullConnection()->useAxis = use_axis; }
 void FullConnection::SetActivationType(int activationType) {
-  this->primitive_->value.AsFullConnection()->activationType = (schema::ActivationType)activationType;
+  this->primitive_->value.AsFullConnection()->activationType = static_cast<schema::ActivationType>(activationType);
 }
 #else
 int FullConnection::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
@@ -69,7 +69,7 @@ int FullConnection::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<
   MS_ASSERT(input1 != nullptr);
   auto output = outputs_.front();
   MS_ASSERT(output != nullptr);
-  if (!GetInferFlag()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   if ((GetHasBias() && inputs_.size() != kMultiNum) || (!GetHasBias() && inputs_.size() != kDoubleNum)) {
@@ -114,7 +114,7 @@ int FullConnection::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<
   }
   output->set_shape(out_shape);
   output->set_data_type(input0->data_type());
-  output->SetFormat(input0->GetFormat());
+  output->set_format(input0->format());
 
   return RET_OK;
 }

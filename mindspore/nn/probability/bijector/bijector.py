@@ -35,6 +35,9 @@ class Bijector(Cell):
         dtype (mindspore.dtype): The type of the distributions that the Bijector can operate on. Default: None.
         param (dict): The parameters used to initialize the Bijector. Default: None.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Note:
         `dtype` of bijector represents the type of the distributions that the bijector could operate on.
         When `dtype` is None, there is no enforcement on the type of input value except that the input value
@@ -164,6 +167,8 @@ class Bijector(Cell):
                 self.common_dtype = value_t.dtype
             elif value_t.dtype != self.common_dtype:
                 raise TypeError(f"{name} should have the same dtype as other arguments.")
+            # check if the parameters are casted into float-type tensors
+            validator.check_type_name(f"dtype of {name}", value_t.dtype, mstype.float_type, type(self).__name__)
         # check if the dtype of the input_parameter agrees with the bijector's dtype
         elif value_t.dtype != self.dtype:
             raise TypeError(f"{name} should have the same dtype as the bijector's dtype.")
@@ -175,6 +180,8 @@ class Bijector(Cell):
         """
         Calculate batch_shape based on parameters.
         """
+        if 'param_dict' not in self.parameters.keys():
+            return None
         param_dict = self.parameters['param_dict']
         broadcast_shape_tensor = None
         for value in param_dict.values():
@@ -191,6 +198,8 @@ class Bijector(Cell):
         """
         Check if the parameters used during initialization are scalars.
         """
+        if 'param_dict' not in self.parameters.keys():
+            return False
         param_dict = self.parameters['param_dict']
         for value in param_dict.values():
             if value is None:

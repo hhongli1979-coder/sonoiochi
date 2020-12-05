@@ -126,7 +126,14 @@ class Parameter(MetaTensor_):
         self.is_param_ps = False
         self._cast_type = None
         self.init_in_server = False
+        self._unique = False
         self.is_in_parallel = _is_in_parallel_mode()
+        if isinstance(default_input, (MetaTensor, Tensor)):
+            MetaTensor_.__init__(self, default_input.dtype, default_input.shape)
+        elif isinstance(default_input, int):
+            MetaTensor_.__init__(self, mstype.int64, ())
+        elif isinstance(default_input, float):
+            MetaTensor_.__init__(self, mstype.float32, ())
 
     @staticmethod
     def _get_base_class(input_class):
@@ -237,6 +244,15 @@ class Parameter(MetaTensor_):
     @sliced.setter
     def sliced(self, sliced_):
         self._sliced = sliced_
+
+    @property
+    def unique(self):
+        """whether the parameter is already unique or not."""
+        return self._unique
+
+    @unique.setter
+    def unique(self, unique_):
+        self._unique = unique_
 
     @property
     def is_init(self):

@@ -251,6 +251,7 @@ STATUS OnnxModelParser::ParseOnnxGivenFillNode(const onnx::NodeProto &onnx_node)
             quant_param->zeroPoint = static_cast<int32_t>(onnx_node_attr.i());
           }
         }
+        quant_param->inited = true;
         tensor->quantParams.emplace_back(std::move(quant_param));
       } else {
         MS_LOG(ERROR) << "unsupported data type " << tensor->dataType;
@@ -369,6 +370,7 @@ void OnnxModelParser::SetOpQuantParams(const onnx::GraphProto &onnx_graph, const
       MS_LOG(ERROR) << "new QuantParamT failed, node: " << dst_op->name;
       return;
     }
+    quant_param->inited = true;
     int argNum = 0;
     for (const auto &onnx_node_attr : node.attribute()) {
       if (onnx_node_attr.name() == "Y_scale") {
@@ -384,6 +386,7 @@ void OnnxModelParser::SetOpQuantParams(const onnx::GraphProto &onnx_graph, const
       quant_param->zeroPoint = 0;
       quant_param->min = FLT_MAX;
       quant_param->max = FLT_MAX;
+      quant_param->inited = false;
     }
     dst_tensor->quantParams.emplace_back(std::move(quant_param));
     if (argNum == 2) {
@@ -620,9 +623,9 @@ int OnnxModelParser::ParseGraph(schema::MetaGraphT *dst_graph, schema::SubGraphT
   return RET_OK;
 }
 
-schema::MetaGraphT *OnnxModelParser::ParseToFb(const std::string &modelFile, const std::string &weightFile,
-                                               const QuantType &quantType) {
-  int status = ValidateFileStr(modelFile, ".onnx");
+schema::MetaGraphT *OnnxModelParser::ParseToFb(const std::string &model_file, const std::string &weight_file,
+                                               const QuantType &quant_type) {
+  int status = ValidateFileStr(model_file, ".onnx");
   if (status != RET_OK) {
     MS_LOG(ERROR) << "INPUT ILLEGAL: modelFile must be *.onnx";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
@@ -630,9 +633,9 @@ schema::MetaGraphT *OnnxModelParser::ParseToFb(const std::string &modelFile, con
   }
 
   onnx::ModelProto onnx_model;
-  status = ReadProtoFromBinaryFile((const char *)modelFile.c_str(), &onnx_model);
+  status = ReadProtoFromBinaryFile((const char *)model_file.c_str(), &onnx_model);
   if (status != RET_OK) {
-    MS_LOG(ERROR) << "Read onnx model file failed, model path: " << modelFile;
+    MS_LOG(ERROR) << "Read onnx model file failed, model path: " << model_file;
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
@@ -642,13 +645,13 @@ schema::MetaGraphT *OnnxModelParser::ParseToFb(const std::string &modelFile, con
 
   auto dst_graph = std::make_unique<schema::MetaGraphT>();
   auto dst_sub_graph = std::make_unique<schema::SubGraphT>();
-  int ret = ParseGraph(dst_graph.get(), dst_sub_graph.get(), onnx_graph, quantType);
+  int ret = ParseGraph(dst_graph.get(), dst_sub_graph.get(), onnx_graph, quant_type);
   dst_graph->subGraph.push_back(std::move(dst_sub_graph));
   subGraphNum += 1;
   if (ret == RET_ERROR) {
     return nullptr;
   }
-  dst_graph->name = GetModelName(modelFile);
+  dst_graph->name = GetModelName(model_file);
 
   std::vector<uint32_t> input_temp_index;
   for (size_t i = 0; i < dst_graph->subGraph.front()->inputIndices.size(); i++) {

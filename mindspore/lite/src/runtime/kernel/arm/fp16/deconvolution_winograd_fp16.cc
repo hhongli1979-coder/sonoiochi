@@ -342,6 +342,7 @@ int DeConvWinogradFp16CPUKernel::InitDataParam() {
   auto fp16_bias_data = reinterpret_cast<float16_t *>(bias_data_);
   if (in_tensors_.size() == kInputSize2) {
     auto src_bias = reinterpret_cast<float *>(in_tensors_.at(kBiasIndex)->MutableData());
+    MS_ASSERT(src_bias);
     for (int i = 0; i < conv_param_->output_channel_; ++i) {
       fp16_bias_data[i] = (float16_t)src_bias[i];
     }
@@ -360,6 +361,16 @@ int DeConvWinogradFp16CPUKernel::ReSize() {
 }
 
 int DeConvWinogradFp16CPUKernel::Init() {
+  deconv_param_ = new (std::nothrow) DeConvParam();
+  if (deconv_param_ == nullptr) {
+    MS_LOG(ERROR) << "Memory allocation failed";
+    return RET_ERROR;
+  }
+  for (auto &wg : deconv_param_->a_buffer_) {
+    wg.buf_init_ = false;
+    wg.dest_buffer_ = nullptr;
+    wg.middle_buffer_ = nullptr;
+  }
   int error_code = InitComputeParam();
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "InitComputeParam error! ret: " << error_code;

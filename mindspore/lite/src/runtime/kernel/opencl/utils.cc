@@ -25,6 +25,11 @@
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::opencl::MemType;
+using mindspore::schema::ActivationType_LEAKY_RELU;
+using mindspore::schema::ActivationType_RELU;
+using mindspore::schema::ActivationType_RELU6;
+using mindspore::schema::ActivationType_SIGMOID;
+using mindspore::schema::ActivationType_TANH;
 
 namespace mindspore::lite {
 kernel::LiteKernel *GetOpenCLKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
@@ -39,6 +44,26 @@ kernel::LiteKernel *GetOpenCLKernel(const std::vector<Tensor *> &in_tensors, con
 }  // namespace mindspore::lite
 
 namespace mindspore::kernel {
+
+std::string GetActDefines() {
+  static std::string act_defines = "#define ActivationType_RELU " + std::to_string(ActivationType_RELU) +
+                                   "\n#define ActivationType_RELU6 " + std::to_string(ActivationType_RELU6) +
+                                   "\n#define ActivationType_LEAKY_RELU " + std::to_string(ActivationType_LEAKY_RELU) +
+                                   "\n#define ActivationType_TANH " + std::to_string(ActivationType_TANH) +
+                                   "\n#define ActivationType_SIGMOID " + std::to_string(ActivationType_SIGMOID) + "\n";
+  return act_defines;
+}
+
+int GetUpPow2(int n) {
+  int i = 0;
+  int j = 0;
+  while (n > 0) {
+    j += n & 1;
+    n = n >> 1;
+    i++;
+  }
+  return 1 << (i - (j == 1));
+}
 
 int GetMaxDivisor(int x, int divisor) {
   int i = divisor;
@@ -76,6 +101,7 @@ int GetMaxDivisorStrategy1(int x, int divisor) {
 }
 
 std::vector<size_t> GetCommonGlobalSize(const std::vector<size_t> &local, const std::vector<size_t> &global) {
+  MS_ASSERT(local.size() == global.size() && local.size() == 3);
   std::vector<size_t> result(3);
   for (int i = 0; i < 3; ++i) {
     result[i] = UP_ROUND(global[i], local[i]);
@@ -84,6 +110,7 @@ std::vector<size_t> GetCommonGlobalSize(const std::vector<size_t> &local, const 
 }
 
 std::vector<size_t> GetCommonLocalSize(const std::vector<size_t> &global, int max_size) {
+  MS_ASSERT(global.size() == 3);
   size_t local_z = GetMaxDivisorStrategy0(global[2], 8);
   if (local_z == 0) {
     MS_LOG(ERROR) << "Divide by zero";
@@ -228,6 +255,7 @@ std::string CLErrorCode(cl_int error_code) {
 }
 
 int WriteToBin(const std::string &file_path, void *data, size_t size) {
+  MS_ASSERT(data);
   std::ofstream out_file;
 
   out_file.open(file_path.c_str(), std::ios::binary);
@@ -245,11 +273,11 @@ int WriteToBin(const std::string &file_path, void *data, size_t size) {
 }
 
 void PrintTensor(const lite::Tensor *tensor, MemType mem_type, int n, const std::string &out_file) {
-  if (tensor->data_c() == nullptr) {
+  if (tensor == nullptr || tensor->data_c() == nullptr) {
     return;
   }
 
-  Image2DInfo img_info(tensor);
+  GpuTensorInfo img_info(tensor);
   auto size = mem_type == MemType::BUF ? img_info.OriginSize : img_info.Image2DSize;
   std::vector<char> data(size);
   auto runtime_wrapper = lite::opencl::OpenCLRuntimeWrapper();
@@ -289,11 +317,14 @@ void PrintTensor(const lite::Tensor *tensor, MemType mem_type, int n, const std:
   printf("\n");
 
   if (!out_file.empty()) {
-    WriteToBin(out_file, data.data(), data.size());
+    (void)WriteToBin(out_file, data.data(), data.size());
   }
 }
 
 void PrintKernelOutput(OpenCLKernel *kernel, int n, const std::string &out_file) {
+  if (kernel == nullptr) {
+    return;
+  }
   printf("%-30s", kernel->name().c_str());
   if (!kernel->out_tensors().empty()) {
     PrintTensor(kernel->out_tensors()[0], kernel->GetMemType(), n, out_file);

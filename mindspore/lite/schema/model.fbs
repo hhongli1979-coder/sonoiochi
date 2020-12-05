@@ -18,6 +18,11 @@ include "ops.fbs";
 
 namespace mindspore.schema;
 
+// This corresponds to the version.
+file_identifier "MSL1";
+// File extension of any written files.
+file_extension "ms";
+
 enum NodeType: int {
     ValueNode,  // const
     Parameter,  // var
@@ -49,6 +54,7 @@ table Tensor {
     data: [ubyte];
     quantParams: [QuantParam];
     quantClusters: [float];
+    name: string;
 }
 
 union PrimitiveType {
@@ -237,6 +243,16 @@ union PrimitiveType {
     DropoutGrad,
     MaximumGrad,
     MinimumGrad,
+    Switch,
+    Partial,
+    TensorListFromTensor,
+    TensorListStack,
+    TensorListGetItem,
+    TensorListSetItem,
+    TensorListReserve,
+    All,
+    Assert,
+    Adder,
     SparseSoftmaxCrossEntropy
 }
 

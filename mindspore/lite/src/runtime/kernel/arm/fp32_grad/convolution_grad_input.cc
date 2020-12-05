@@ -58,7 +58,7 @@ int ConvolutionGradInputCPUKernel::Init() {
 
   size_t mat_alloc = MatSizeTotal(chunk, n, k, 0);
 
-  SetWorkspaceSize((ws_size + mat_alloc) * sizeof(float));
+  set_workspace_size((ws_size + mat_alloc) * sizeof(float));
   return RET_OK;
 }
 
@@ -90,14 +90,14 @@ int ConvolutionGradInputCPUKernel::Execute(int task_id) {
   int m = out_h * out_w;
   int n = k_w * k_h * in_ch / groups;
   int k = out_ch / groups;
-  float *workspace = reinterpret_cast<float *>(GetWorkspace());
-  float *mat_workspace = workspace + ws_size;
+  float *workspace_temp = reinterpret_cast<float *>(workspace());
+  float *mat_workspace = workspace_temp + ws_size;
   memset(dx_addr, 0, sizeof(float) * batch * in_ch * in_h * in_w);
   for (i = 0; i < batch; ++i) {
     for (j = 0; j < groups; ++j) {
       GemmCb gcb;
       for (int ci = 0; ci < m; ci += chunk) {
-        float *mat_b;
+        float *mat_b = nullptr;
         if (ci == 0) {
           mat_b = w_addr + j * nweights / groups;
           gcb.ca = 0;
@@ -110,7 +110,7 @@ int ConvolutionGradInputCPUKernel::Execute(int task_id) {
         }
         int real_chunk = MSMIN(m - ci, chunk);
         float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
-        float *mat_c = workspace;
+        float *mat_c = workspace_temp;
         GemmMatmulPlus(0, 0, real_chunk, n, k, 1, mat_a, out_ch, mat_b, n, 0, mat_c, n, mat_workspace, &gcb);
         rolling_col2im_hwc(mat_c, dx_addr + (i * groups) * (in_ch / groups) * in_h * in_w + j * (in_ch / groups),
                            conv_param, real_chunk, ci);
@@ -122,6 +122,7 @@ int ConvolutionGradInputCPUKernel::Execute(int task_id) {
 }
 
 int ConvolutionGradInputRun(void *cdata, int task_id) {
+  MS_ASSERT(cdata != nullptr);
   auto convinput_kernel = reinterpret_cast<ConvolutionGradInputCPUKernel *>(cdata);
   auto error_code = convinput_kernel->Execute(task_id);
   if (error_code != RET_OK) {
@@ -157,7 +158,7 @@ kernel::LiteKernel *CpuConvGradInputFp32KernelCreator(const std::vector<lite::Te
   }
 
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     delete kernel;
@@ -168,5 +169,4 @@ kernel::LiteKernel *CpuConvGradInputFp32KernelCreator(const std::vector<lite::Te
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Conv2DGradInput, CpuConvGradInputFp32KernelCreator)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_GroupConv2DGradInput, CpuConvGradInputFp32KernelCreator)
-
 }  // namespace mindspore::kernel

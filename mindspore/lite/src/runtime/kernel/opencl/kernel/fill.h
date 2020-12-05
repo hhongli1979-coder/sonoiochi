@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_FILL_H_
 
 #include <vector>
-#include "mindspore/lite/nnacl/fp32/fill.h"
+#include "mindspore/lite/nnacl/fp32/fill_fp32.h"
 #include "mindspore/lite/nnacl/shape.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
 
@@ -32,16 +32,17 @@ class FillOpenCLKernel : public OpenCLKernel {
 
   ~FillOpenCLKernel() override = default;
 
-  int Init() override;
+  int Prepare() override;
+
+  int CheckSpecs() override;
+  void SetConstArgs() override;
+  void SetGlobalLocal() override;
 
   int Run() override;
 
  private:
   int RunFill();
   int RunShape();
-  cl::Kernel kernel_;
-
- private:
   float default_{0.0f};
 };
 

@@ -59,7 +59,7 @@ Status GetInput(const ValuePtr &input_value, std::vector<int64_t> *input) {
       int64_t value = element->cast<Int64ImmPtr>()->value();
       input->push_back(value);
     } else {
-      MS_LOG(ERROR) << "The value must be int32";
+      MS_LOG(ERROR) << "The value must be int64";
       return FAILED;
     }
   }

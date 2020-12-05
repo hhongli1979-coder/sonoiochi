@@ -33,6 +33,7 @@
 #endif
 #include "backend/optimizer/common/helper.h"
 #include "utils/ms_context.h"
+#include "debug/common.h"
 
 namespace mindspore {
 namespace somas {
@@ -273,16 +274,12 @@ void Somas::GetNextOutputProcess(const session::KernelGraph *graph) {
     if (iter != nodes_map_.end()) {
       auto getnext_output_tensors = iter->second->output_tensors_;
       for (auto &tensor : getnext_output_tensors) {
-        if (tensor->contiguous_) continue;
-        tensor->offset_ = total_size;
         total_size += tensor->GetAlignedSize();
         tensor->lifelong_value_ = kLifeLongGraphAll;
         tensor->type_ = kGetNextOutput;
       }
     }
   }
-
-  this->get_next_size_ = total_size;
 
   MS_LOG(INFO) << "Special Tensor total size: GetNext Output " << total_size;
 }
@@ -301,7 +298,7 @@ void Somas::IndependentNodeOutputProcess(const session::KernelGraph *graph) {
       auto semi_reuse_output_tensors = iter->second->output_tensors_;
       for (auto &tensor : semi_reuse_output_tensors) {
         total_size += tensor->GetAlignedSize();
-        tensor->aligned_size_ = 0;
+        tensor->lifelong_value_ = kLifeLongGraphAll;
       }
     }
   }
@@ -368,6 +365,7 @@ void Somas::RefNodeProcess(const session::KernelGraph *graph) {
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     if (kernel_mod == nullptr) {
       MS_LOG(WARNING) << "Kernel mode is NULL Of " << kernel->fullname_with_scope();
+      continue;
     }
     auto output_sizes = kernel_mod->GetOutputSizeList();
     size_t output_index = 0;
@@ -455,10 +453,8 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph *graph) {
 SomasTensorPtr Somas::CreateGapTensor(size_t gap_tensor_id) {
   // real size 512 and lifelong_
   const size_t gap_size = 512;
-  auto gap_tensor = std::make_shared<SomasTensor>(gap_tensor_id++, nullptr, nullptr, gap_size, kLifeLongGraphAll);
+  auto gap_tensor = std::make_shared<SomasTensor>(gap_tensor_id++, nullptr, nullptr, gap_size, kLifeLongNone);
   gap_tensor->type_ = kGap;
-  gap_tensor->lifetime_.start_ = 0;
-  gap_tensor->lifetime_.end_ = 0xffff;
   gap_tensor->aligned_size_ = gap_size;
   tensors_map_[gap_tensor->GetId()] = gap_tensor;
   tensors_list_.push_back(gap_tensor);
@@ -498,7 +494,6 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
     outputs.push_back(output_before_gap->GetId());
 
     for (const auto &output_tensor : node->output_tensors_) {
-      output_tensor->lifelong_value_ = kLifeLongGraphStart;
       comm_output_total_size_ += output_tensor->aligned_size_;
       output_tensor->contiguous_ = true;
       outputs.push_back(output_tensor->GetId());
@@ -609,7 +604,7 @@ static bool ValidSubset(std::set<SomasStreamPtr> destStreams, std::set<SomasStre
             tensor->GetSourceNode()->anc_stream_max_order_[stream->GetId()]) {
         return false;
       }
-    } else {  // stream == tensor->GetSourceStream()
+    } else {
       if (ancestorTensor->max_destination_id_[stream] >= tensor->lifetime_.start_) {
         return false;
       }
@@ -944,10 +939,48 @@ bool Somas::Assign(const session::KernelGraph *graph) {
     tensor1->num_constraints_ = count_constraints;
   }
 
-  // Solver info -- moved here because we set sizes to zero in ref node preprocessing (was before in GetSomasTensors())
+  // Preprocessing contiguous gaps
+  MS_LOG(INFO) << "Start Contiguous Gaps Preprocessing";
+  for (auto contiguous_list : contiguous_tensors_list_) {
+    if (contiguous_list.size() < 3) {
+      MS_LOG(ERROR) << "contiguous_list should has at least one input and two gap, now it is "
+                    << contiguous_list.size();
+    }
+    size_t front_gap_id = contiguous_list[0];
+    size_t back_gap_id = contiguous_list[contiguous_list.size() - 1];
+
+    SomasTensorPtr front_gap = tensors_map_[front_gap_id];
+    SomasTensorPtr back_gap = tensors_map_[back_gap_id];
+    MS_EXCEPTION_IF_NULL(front_gap);
+    MS_EXCEPTION_IF_NULL(back_gap);
+
+    // Update conflicts to conflicts of neighbour
+    size_t front_neighbour_id = contiguous_list[1];
+    size_t back_neighbour_id = contiguous_list[contiguous_list.size() - 2];
+    for (SomasTensorPtr tensor : tensors_list_) {
+      MS_EXCEPTION_IF_NULL(tensor);
+      (*cannot_reuse_)(tensor->GetId(), front_gap_id) = (*cannot_reuse_)(tensor->GetId(), front_neighbour_id);
+      (*cannot_reuse_)(front_gap_id, tensor->GetId()) = (*cannot_reuse_)(front_neighbour_id, tensor->GetId());
+      (*cannot_reuse_)(tensor->GetId(), back_gap_id) = (*cannot_reuse_)(tensor->GetId(), back_neighbour_id);
+      (*cannot_reuse_)(back_gap_id, tensor->GetId()) = (*cannot_reuse_)(back_neighbour_id, tensor->GetId());
+    }
+    SomasTensorPtr front_neighbour = tensors_map_[front_neighbour_id];
+    SomasTensorPtr back_neighbour = tensors_map_[back_neighbour_id];
+    MS_EXCEPTION_IF_NULL(front_neighbour);
+    MS_EXCEPTION_IF_NULL(back_neighbour);
+    front_gap->num_constraints_ = front_neighbour->num_constraints_;
+    front_gap->lifetime_.start_ = front_neighbour->lifetime_.end_;
+    front_gap->lifetime_.end_ = front_neighbour->lifetime_.end_;
+    back_gap->num_constraints_ = back_neighbour->num_constraints_;
+    back_gap->lifetime_.start_ = back_neighbour->lifetime_.end_;
+    back_gap->lifetime_.end_ = back_neighbour->lifetime_.end_;
+  }
+  MS_LOG(INFO) << "End Contiguous Gaps Preprocessing";
+
+  // Prepare solver info
   MS_LOG(INFO) << "Start Loop to create solver info";
   for (auto tensor : tensors_list_) {
-    if (tensor->GetSolverTensorDesc() != nullptr && tensor->type_ != kGetNextOutput) {
+    if (tensor->GetSolverTensorDesc() != nullptr) {
       SomasSolverTensorDescPtr pSolverTensor = tensor->GetSolverTensorDesc();
       solver_tensor_desc_list_.insert(
         std::pair<size_t, SomasSolverTensorDescPtr>(pSolverTensor->index_, pSolverTensor));
@@ -972,7 +1005,7 @@ bool Somas::Assign(const session::KernelGraph *graph) {
 
   // Update solver_tensor_desc offset to tensors list
   for (const auto &tensor : tensors_list_) {
-    tensor->SetOffset(get_next_size_);
+    tensor->SetOffset();
   }
 
   // Ref Node Postprocessing
@@ -995,7 +1028,7 @@ bool Somas::Assign(const session::KernelGraph *graph) {
   MS_LOG(INFO) << "\nEnd Solving Postprocessing for Ref Node";
 
   // Set mem_offset_ value by solver result
-  mem_offset_ = static_cast<size_t>(somas_solver_->GetMaxOffset()) + get_next_size_;
+  mem_offset_ = static_cast<size_t>(somas_solver_->GetMaxOffset());
 
   if (save_graphs_) {
     std::string mem_pool_file_path =
@@ -1023,23 +1056,17 @@ void Somas::DumpSomasBasicIR(const string filename) {
     MS_LOG(ERROR) << "File path " << filename << " is too long.";
     return;
   }
-  char real_path[PATH_MAX] = {0};
-#if defined(_WIN32) || defined(_WIN64)
-  if (_fullpath(real_path, filename.c_str(), PATH_MAX) == nullptr) {
-    MS_LOG(DEBUG) << "dir " << filename << " does not exit.";
+  auto real_path = Common::GetRealPath(filename);
+  if (!real_path.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed. path=" << filename;
+    return;
   }
-#else
-  if (realpath(filename.c_str(), real_path) == nullptr) {
-    MS_LOG(DEBUG) << "Dir " << filename << " does not exit.";
-  }
-#endif
 
-  std::string path_string = real_path;
-  ChangeFileMode(path_string, S_IRWXU);
-  std::ofstream ofs(real_path);
+  ChangeFileMode(real_path.value(), S_IRWXU);
+  std::ofstream ofs(real_path.value());
 
   if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open dump file '" << real_path << "' failed!";
+    MS_LOG(ERROR) << "Open dump file '" << real_path.value() << "' failed!";
     return;
   }
   ofs << "All Tensors:\n\n";
@@ -1115,23 +1142,18 @@ void Somas::DumpOfflineIR(const string filename) {
     MS_LOG(ERROR) << "File path " << filename << " is too long.";
     return;
   }
-  char real_path[PATH_MAX] = {0};
-#if defined(_WIN32) || defined(_WIN64)
-  if (_fullpath(real_path, filename.c_str(), PATH_MAX) == nullptr) {
-    MS_LOG(DEBUG) << "dir " << filename << " does not exit.";
-  }
-#else
-  if (realpath(filename.c_str(), real_path) == nullptr) {
-    MS_LOG(DEBUG) << "Dir " << filename << " does not exit.";
-  }
-#endif
 
-  std::string path_string = real_path;
-  ChangeFileMode(path_string, S_IRWXU);
-  std::ofstream ofs(real_path);
+  auto real_path = Common::GetRealPath(filename);
+  if (!real_path.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed. path=" << filename;
+    return;
+  }
+
+  ChangeFileMode(real_path.value(), S_IRWXU);
+  std::ofstream ofs(real_path.value());
 
   if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open dump file '" << real_path << "' failed!";
+    MS_LOG(ERROR) << "Open dump file '" << real_path.value() << "' failed!";
     return;
   }
 
@@ -1191,23 +1213,18 @@ void Somas::DumpSomasMemoryIR(const string filename) {
     MS_LOG(ERROR) << "File path " << filename << " is too long.";
     return;
   }
-  char real_path[PATH_MAX] = {0};
-#if defined(_WIN32) || defined(_WIN64)
-  if (_fullpath(real_path, filename.c_str(), PATH_MAX) == nullptr) {
-    MS_LOG(DEBUG) << "dir " << filename << " does not exit.";
-  }
-#else
-  if (realpath(filename.c_str(), real_path) == nullptr) {
-    MS_LOG(DEBUG) << "Dir " << filename << " does not exit.";
-  }
-#endif
 
-  std::string path_string = real_path;
-  ChangeFileMode(path_string, S_IRWXU);
-  std::ofstream ofs(real_path);
+  auto real_path = Common::GetRealPath(filename);
+  if (!real_path.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed. path=" << filename;
+    return;
+  }
+
+  ChangeFileMode(real_path.value(), S_IRWXU);
+  std::ofstream ofs(real_path.value());
 
   if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open dump file '" << real_path << "' failed!";
+    MS_LOG(ERROR) << "Open dump file '" << real_path.value() << "' failed!";
     return;
   }
 
@@ -1313,23 +1330,18 @@ void Somas::DumpSomasMemoryPoolInfoIR(const string filename) {
     MS_LOG(ERROR) << "File path " << filename << " is too long.";
     return;
   }
-  char real_path[PATH_MAX] = {0};
-#if defined(_WIN32) || defined(_WIN64)
-  if (_fullpath(real_path, filename.c_str(), PATH_MAX) == nullptr) {
-    MS_LOG(DEBUG) << "dir " << filename << " does not exit.";
-  }
-#else
-  if (realpath(filename.c_str(), real_path) == nullptr) {
-    MS_LOG(DEBUG) << "Dir " << filename << " does not exit.";
-  }
-#endif
 
-  std::string path_string = real_path;
-  ChangeFileMode(path_string, S_IRWXU);
-  std::ofstream ofs(real_path);
+  auto real_path = Common::GetRealPath(filename);
+  if (!real_path.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed. path=" << filename;
+    return;
+  }
+
+  ChangeFileMode(real_path.value(), S_IRWXU);
+  std::ofstream ofs(real_path.value());
 
   if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open dump file '" << real_path << "' failed!";
+    MS_LOG(ERROR) << "Open dump file '" << real_path.value() << "' failed!";
     return;
   }
 
@@ -1483,6 +1495,5 @@ uint8_t *Somas::GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const 
   }
   return ptr;
 }
-
 }  // namespace somas
 }  // namespace mindspore

@@ -210,7 +210,8 @@ void CocoOp::Print(std::ostream &out, bool show_all) const {
     // Call the super class for displaying any common detailed info
     ParallelOp::Print(out, show_all);
     // Then show any custom derived-internal stuff
-    out << "\nNumber of rows: " << num_rows_ << "\nCOCO Directory: " << image_folder_path_ << "\n\n";
+    out << "\nNumber of rows: " << num_rows_ << "\nCOCO Directory: " << image_folder_path_
+        << "\nDecode: " << (decode_ ? "yes" : "no") << "\n\n";
   }
 }
 
@@ -704,9 +705,11 @@ Status CocoOp::GetDatasetSize(int64_t *dataset_size) {
   }
   if (image_ids_.size() == 0) {
     RETURN_IF_NOT_OK(CountTotalRows(image_folder_path_, annotation_path_, task_type, &num_rows));
+  } else {
+    num_rows = image_ids_.size();
   }
-  sample_size = sampler_->GetNumSamples();
-  *dataset_size = sample_size != 0 ? std::min(num_rows, sample_size) : num_rows;
+  sample_size = sampler_->CalculateNumSamples(num_rows);
+  *dataset_size = sample_size;
   dataset_size_ = *dataset_size;
   return Status::OK();
 }

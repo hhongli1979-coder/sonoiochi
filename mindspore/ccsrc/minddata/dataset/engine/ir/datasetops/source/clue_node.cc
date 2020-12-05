@@ -32,7 +32,7 @@ namespace dataset {
 // Constructor for CLUENode
 CLUENode::CLUENode(const std::vector<std::string> clue_files, std::string task, std::string usage, int64_t num_samples,
                    ShuffleMode shuffle, int32_t num_shards, int32_t shard_id, std::shared_ptr<DatasetCache> cache)
-    : DatasetNode(std::move(cache)),
+    : NonMappableSourceNode(std::move(cache)),
       dataset_files_(clue_files),
       task_(task),
       usage_(usage),
@@ -40,6 +40,17 @@ CLUENode::CLUENode(const std::vector<std::string> clue_files, std::string task, 
       shuffle_(shuffle),
       num_shards_(num_shards),
       shard_id_(shard_id) {}
+
+std::shared_ptr<DatasetNode> CLUENode::Copy() {
+  auto node =
+    std::make_shared<CLUENode>(dataset_files_, task_, usage_, num_samples_, shuffle_, num_shards_, shard_id_, cache_);
+  return node;
+}
+
+void CLUENode::Print(std::ostream &out) const {
+  out << Name() + "(cache:" + ((cache_ != nullptr) ? "true" : "false") + ",..." +
+           ",num_shards:" + std::to_string(num_shards_) + ",shard_id:" + std::to_string(shard_id_) + ")";
+}
 
 Status CLUENode::ValidateParams() {
   RETURN_IF_NOT_OK(ValidateDatasetFilesParam("CLUENode", dataset_files_));
@@ -197,18 +208,23 @@ std::vector<std::shared_ptr<DatasetOp>> CLUENode::Build() {
   std::shared_ptr<ClueOp> clue_op = std::make_shared<ClueOp>(
     num_workers_, rows_per_buffer_, num_samples_, worker_connector_size_, ck_map, sorted_dataset_files,
     connector_que_size_, shuffle_files, num_shards_, shard_id_, std::move(sampler_->Build()));
-  RETURN_EMPTY_IF_ERROR(clue_op->Init());
+
+  build_status = clue_op->Init();  // remove me after changing return val of Build()
+  RETURN_EMPTY_IF_ERROR(build_status);
+
   if (cache_ == nullptr && shuffle_ == ShuffleMode::kGlobal) {
     // Inject ShuffleOp
     std::shared_ptr<DatasetOp> shuffle_op = nullptr;
     int64_t num_rows = 0;
 
     // First, get the number of rows in the dataset
-    RETURN_EMPTY_IF_ERROR(ClueOp::CountAllFileRows(sorted_dataset_files, &num_rows));
+    build_status = ClueOp::CountAllFileRows(sorted_dataset_files, &num_rows);
+    RETURN_EMPTY_IF_ERROR(build_status);  // remove me after changing return val of Build()
 
     // Add the shuffle op after this op
-    RETURN_EMPTY_IF_ERROR(AddShuffleOp(sorted_dataset_files.size(), num_shards_, num_rows, 0, connector_que_size_,
-                                       rows_per_buffer_, &shuffle_op));
+    build_status = AddShuffleOp(sorted_dataset_files.size(), num_shards_, num_rows, 0, connector_que_size_,
+                                rows_per_buffer_, &shuffle_op);
+    RETURN_EMPTY_IF_ERROR(build_status);  // remove me after changing return val of Build()
     node_ops.push_back(shuffle_op);
   }
   RETURN_EMPTY_IF_ERROR(AddCacheOp(&node_ops));

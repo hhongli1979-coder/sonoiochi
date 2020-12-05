@@ -55,9 +55,9 @@ TEST_F(TestSoftmaxCrossEntropyFp32, SoftmaxCrossEntropyFp32) {
 
   std::vector<lite::Tensor *> inputs = {&y_tensor, &l_tensor};
 
-  auto loss = new float[1];
+  auto loss = new float[6];
   ASSERT_NE(loss, nullptr);
-  std::vector<int> dim_dw({1});
+  std::vector<int> dim_dw({6, 1});
   lite::Tensor loss_tensor(TypeId::kNumberTypeFloat32, dim_dw);
   loss_tensor.set_data(loss);
   auto grad = new float[24];
@@ -75,7 +75,7 @@ TEST_F(TestSoftmaxCrossEntropyFp32, SoftmaxCrossEntropyFp32) {
   ASSERT_NE(creator, nullptr);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(sce_param), &context, desc, nullptr);
   ASSERT_NE(kernel_obj, nullptr);
-  mindspore::kernel::LiteKernel::AllocWorkspace(kernel_obj->GetWorkspaceSize());
+  mindspore::kernel::LiteKernel::AllocWorkspace(kernel_obj->workspace_size());
   kernel_obj->Run();
 
   printf("==================total loss=================\n");

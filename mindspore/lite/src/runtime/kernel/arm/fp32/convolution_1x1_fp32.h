@@ -25,10 +25,10 @@
 #include "nnacl/winograd_transform.h"
 #include "src/runtime/kernel/arm/base/convolution_base.h"
 #include "src/runtime/kernel/arm/base/layout_transform.h"
-#include "nnacl/fp32/conv.h"
-#include "nnacl/fp32/common_func.h"
+#include "nnacl/fp32/conv_fp32.h"
+#include "nnacl/fp32/common_func_fp32.h"
 #include "nnacl/matmul_parameter.h"
-#include "nnacl/fp32/matmul.h"
+#include "nnacl/fp32/matmul_fp32.h"
 
 namespace mindspore::kernel {
 class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
@@ -36,12 +36,7 @@ class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
   Convolution1x1CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                           const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                           const mindspore::lite::PrimitiveC *primitive)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {
-    matmul_param_ = new (std::nothrow) MatMulParameter();
-    if (matmul_param_ == nullptr) {
-      MS_LOG(ERROR) << "new MatMulParameter fail!";
-    }
-  }
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~Convolution1x1CPUKernel();
   int Init() override;
   int Run() override;

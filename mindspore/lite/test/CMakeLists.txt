@@ -83,7 +83,8 @@ if (SUPPORT_GPU)
     set(KERNEL_OP_SRC
             ${KERNEL_OP_SRC}
             ${GPU_KERNEL_OP_SRC}
-            ${LITE_DIR}/src/runtime/kernel/opencl/subgraph_opencl_kernel.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/opencl_subgraph.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/opencl_fusion.cc
             ${LITE_DIR}/src/runtime/kernel/opencl/utils.cc
             )
 endif()
@@ -119,7 +120,6 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/runtime/allocator.cc
         ${LITE_DIR}/src/runtime/runtime_api.cc
         ${LITE_DIR}/src/runtime/thread_pool.c
-        ${LITE_DIR}/src/runtime/workspace_pool.cc
         ${LITE_DIR}/src/runtime/parallel_executor.cc
         ${LITE_DIR}/src/tensor.cc
         ${LITE_DIR}/src/executor.cc
@@ -190,12 +190,19 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/fusion/layer_norm_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/batchmatmul_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/sigmoid_mul_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/conv_conv_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/conv_tuplegetitem_fusion.cc
             ${LITE_DIR}/tools/optimizer/graph/weight_format_transform_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/weight_format_hardcode_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/clip_convert_activation_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/group_depthwise_op_convert_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/tflite_inputs_order_exchange_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/update_conv2d_param_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/unused_cast_node_remove_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/unused_transpose_node_remove_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/identity_remove_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/infershape_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/slice_prepose_pass.cc
             )
 endif()
 ### train
@@ -283,7 +290,7 @@ add_executable(lite-test ${TEST_SRC})
 
 target_link_libraries(lite-test dl ${GTEST_LIBRARY})
 if (PLATFORM_ARM64)
-    target_link_libraries(lite-test mslite_internal nnacl_fp16_mid nnacl_optimize_mid)
+    target_link_libraries(lite-test nnacl_fp16_mid nnacl_optimize_mid)
 endif()
 
 if (PLATFORM_ARM)
@@ -303,6 +310,7 @@ if (ENABLE_CONVERTER)
             tflite_parser_mid
             caffe_parser_mid
             onnx_parser_mid
+            tf_parser_mid
             graph_pass_mid
             fusion_mid
             quantizer_mid

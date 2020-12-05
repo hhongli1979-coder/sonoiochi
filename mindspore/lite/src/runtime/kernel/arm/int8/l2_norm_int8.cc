@@ -30,10 +30,10 @@ int L2NormInt8CPUKernel::Init() {
   MS_ASSERT(input);
   MS_ASSERT(output);
 
-  quant_param_.in_.scale_ = input->GetQuantParams().front().scale;
-  quant_param_.in_.zp_ = input->GetQuantParams().front().zeroPoint;
-  quant_param_.out_.scale_ = output->GetQuantParams().front().scale;
-  quant_param_.out_.zp_ = output->GetQuantParams().front().zeroPoint;
+  quant_param_.in_.scale_ = input->quant_params().front().scale;
+  quant_param_.in_.zp_ = input->quant_params().front().zeroPoint;
+  quant_param_.out_.scale_ = output->quant_params().front().scale;
+  quant_param_.out_.zp_ = output->quant_params().front().zeroPoint;
   return ReSize();
 }
 
@@ -63,7 +63,10 @@ int L2NormInt8CPUKernel::DoExecute(int task_id) {
   int end = MSMIN(begin + stride, outer_size);
 
   int8_t *input_data = static_cast<int8_t *>(in_tensors().front()->MutableData());
+  MS_ASSERT(input_data);
   int8_t *output_data = static_cast<int8_t *>(out_tensors().front()->MutableData());
+  MS_ASSERT(output_data);
+  MS_ASSERT(l2_norm_param_);
   return L2NormalizationInt8(input_data, output_data, l2_norm_param_, &quant_param_, begin, end);
 }
 

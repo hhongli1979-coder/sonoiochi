@@ -22,7 +22,7 @@
 #include "src/ops/sparse_softmax_cross_entropy.h"
 #include "nnacl/fp32_grad/softmax_grad.h"
 #include "src/ops/activation_grad.h"
-#include "nnacl/fp32/activation.h"
+#include "nnacl/fp32/activation_fp32.h"
 #include "src/ops/conv2d_grad_filter.h"
 #include "src/ops/conv2d_grad_input.h"
 #include "src/ops/group_conv2d_grad_input.h"
@@ -491,7 +491,7 @@ void PopulateTrainParameters() {
   lite::Registry SoftmaxCrossEntropyParameterRegistry(schema::PrimitiveType_SoftmaxCrossEntropy,
                                                       PopulateSoftmaxCrossEntropyParameter);
   lite::Registry SparseSoftmaxCrossEntropyParameterRegistry(schema::PrimitiveType_SparseSoftmaxCrossEntropy,
-                                                      PopulateSparseSoftmaxCrossEntropyParameter);
+                                                            PopulateSparseSoftmaxCrossEntropyParameter);
   lite::Registry ActivationParameterRegistry(schema::PrimitiveType_ActivationGrad, PopulateActivationGradParameter);
   lite::Registry TupleGetItemParameterRegistry(schema::PrimitiveType_TupleGetItem, DefaultPopulateParameter);
   lite::Registry DependParameterRegistry(schema::PrimitiveType_Depend, DefaultPopulateParameter);

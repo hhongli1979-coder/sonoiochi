@@ -19,29 +19,29 @@
 
 #include <vector>
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "nnacl/fp32/slice.h"
+#include "nnacl/fp32/slice_fp32.h"
 
 namespace mindspore::kernel {
 
-class SliceOpenCLKernel : public OpenCLKernel {
+class StridedSliceOpenCLKernel : public OpenCLKernel {
  public:
-  SliceOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                    const std::vector<lite::Tensor *> &outputs)
+  StridedSliceOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                           const std::vector<lite::Tensor *> &outputs)
       : OpenCLKernel(parameter, inputs, outputs) {}
 
-  ~SliceOpenCLKernel() override = default;
-
-  int Prepare() override;
-  int Run() override;
+  ~StridedSliceOpenCLKernel() override = default;
 
   int CheckSpecs() override;
+
+  int Prepare() override;
   void SetConstArgs() override;
   void SetGlobalLocal() override;
+
+  int Run() override;
 
  private:
   int InitConstArgs();
 
-  cl::Kernel kernel_;
   cl_int4 input_shape_{};
   cl_int4 output_shape_{};
   cl_int2 io_slices_{};

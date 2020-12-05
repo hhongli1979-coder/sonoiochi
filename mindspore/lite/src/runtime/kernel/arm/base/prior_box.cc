@@ -44,8 +44,8 @@ int PriorBoxCPUKernel::Init() {
     MS_LOG(ERROR) << "Size of input tensors is wrong.";
     return RET_ERROR;
   }
-  if (in_tensors_.size() != kOutputNum) {
-    MS_LOG(ERROR) << "Size of input tensors is wrong.";
+  if (out_tensors_.size() != kOutputNum) {
+    MS_LOG(ERROR) << "Size of output tensors is wrong.";
     return RET_ERROR;
   }
 
@@ -79,11 +79,14 @@ int PriorBoxCPUKernel::GeneratePriorBox() {
     if (!exist) {
       different_aspect_ratios.emplace_back(ratio);
       if (prior_box_param_->flip) {
+        MS_ASSERT(fabs(ratio) > 1e-5);
         different_aspect_ratios.emplace_back(1.0f / ratio);
       }
     }
   }
 
+  MS_ASSERT(fmap_w);
+  MS_ASSERT(fmap_h);
   for (int i = 0; i < fmap_h; i++) {
     float cy = i + prior_box_param_->offset;
     for (int j = 0; j < fmap_w; j++) {
@@ -192,9 +195,9 @@ kernel::LiteKernel *CpuPriorBoxKernelCreator(const std::vector<lite::Tensor *> &
   }
   auto ret = kernel->Init();
   if (ret != RET_OK) {
-    delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << op_parameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(op_parameter->type_));
+    delete kernel;
     return nullptr;
   }
   return kernel;

@@ -48,7 +48,7 @@ int UnsortedSegmentSum::UnPackAttr(const Primitive &prim, const std::vector<AnfN
     std::unique_ptr<schema::UnsortedSegmentSumT> attr = std::make_unique<schema::UnsortedSegmentSumT>();
     if (inputs[2]->isa<ValueNode>()) {
       ValuePtr value = inputs[2]->cast<ValueNodePtr>()->value();
-      attr->numSegments = GetValue<int>(value);
+      attr->numSegments = CastToInt(value).front();
       this->primitive_->value.value = attr.release();
     }
   }
@@ -102,7 +102,7 @@ int UnsortedSegmentSum::InferShape(std::vector<Tensor *> inputs_, std::vector<Te
     output_shape.push_back(x_shape[index]);
   }
   out->set_shape(output_shape);
-  out->SetFormat(x->GetFormat());
+  out->set_format(x->format());
   out->set_data_type(x->data_type());
   return RET_OK;
 }

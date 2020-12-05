@@ -18,6 +18,8 @@
 #include <memory>
 #include <vector>
 #include <string>
+#include <map>
+#include <utility>
 #include <unordered_map>
 #include <unordered_set>
 #include "runtime/device/kernel_runtime.h"
@@ -52,12 +54,15 @@ class AscendKernelRuntime : public KernelRuntime {
   void ClearGlobalIdleMem() override;
   bool SyncStream() override;
   void SetContext() override;
+  void CreateContext() override;
 
  protected:
   DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                        TypeId type_id) override;
   bool NodeOutputDeviceAddressExist(const AnfNodePtr &node, size_t index) override;
   bool KernelMemNotReuse(const AnfNodePtr &node) override;
+
+  void KernelLaunchProfiling(const std::string &kernel_name) override;
 
  private:
   bool InitDevice();
@@ -75,6 +80,7 @@ class AscendKernelRuntime : public KernelRuntime {
   void LaunchDataDump(GraphId graph_id);
   static void DumpTaskExceptionInfo(const session::KernelGraph *graph);
   static void ExceptionCallback(rtExceptionInfo *exception_info);
+  void ReportProfilingData();
 
   rtContext_t rt_context_{nullptr};
   rtContext_t rt_context_hccl_{nullptr};
@@ -82,7 +88,8 @@ class AscendKernelRuntime : public KernelRuntime {
   unordered_map<GraphId, vector<std::shared_ptr<TaskInfo>>> task_map_;
   unordered_map<GraphId, std::shared_ptr<ge::model_runner::DavinciModel>> graph_model_map_;
   unordered_map<GraphId, std::shared_ptr<DataDumper>> graph_data_dumper_;
-  static std::vector<rtExceptionInfo> exception_infos_;
+  std::map<std::pair<uint32_t, uint32_t>, std::string> stream_id_task_id_op_name_map_;
+  static std::vector<rtExceptionInfo> exception_infoes_;
 };
 
 MS_REG_KERNEL_RUNTIME(kAscendDevice, AscendKernelRuntime);

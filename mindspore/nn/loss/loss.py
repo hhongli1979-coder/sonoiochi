@@ -91,11 +91,15 @@ class L1Loss(_Loss):
     Outputs:
         Tensor, loss float tensor.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> loss = nn.L1Loss()
         >>> input_data = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> target_data = Tensor(np.array([1, 2, 2]), mindspore.float32)
-        >>> loss(input_data, target_data)
+        >>> output = loss(input_data, target_data)
+        >>> print(output)
         0.33333334
     """
     def __init__(self, reduction='mean'):
@@ -132,11 +136,15 @@ class MSELoss(_Loss):
     Outputs:
         Tensor, weighted loss float tensor.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> loss = nn.MSELoss()
         >>> input_data = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> target_data = Tensor(np.array([1, 2, 2]), mindspore.float32)
-        >>> loss(input_data, target_data)
+        >>> output = loss(input_data, target_data)
+        >>> print(output)
         0.33333334
     """
     def construct(self, base, target):
@@ -178,11 +186,16 @@ class SmoothL1Loss(_Loss):
     Outputs:
         Tensor, loss float tensor.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> loss = nn.SmoothL1Loss()
         >>> input_data = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> target_data = Tensor(np.array([1, 2, 2]), mindspore.float32)
-        >>> loss(input_data, target_data)
+        >>> output = loss(input_data, target_data)
+        >>> print(output)
+        [0.  0.  0.5]
     """
     def __init__(self, beta=1.0):
         super(SmoothL1Loss, self).__init__()
@@ -230,12 +243,17 @@ class SoftmaxCrossEntropyWithLogits(_Loss):
         Tensor, a tensor of the same shape as logits with the component-wise
         logistic losses.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
         >>> logits = Tensor(np.random.randint(0, 9, [1, 10]), mindspore.float32)
         >>> labels_np = np.ones([1,]).astype(np.int32)
         >>> labels = Tensor(labels_np)
-        >>> loss(logits, labels)
+        >>> output = loss(logits, labels)
+        >>> print(output)
+        [5.6924148]
     """
     def __init__(self,
                  sparse=False,
@@ -272,24 +290,27 @@ class SampledSoftmaxLoss(_Loss):
         num_classes (int): The number of possible classes.
         num_true (int): The number of target classes per training example.
         sampled_values (Tuple):  Tuple of (`sampled_candidates`, `true_expected_count`,
-            `sampled_expected_count`) returned by a `*_candidate_sampler` function.
-            Default to None, `log_uniform_candidate_sampler` is applied.
+            `sampled_expected_count`) returned by a `*CandidateSampler` function.
+            Default to None, `UniformCandidateSampler` is applied.
         remove_accidental_hits (bool): Whether to remove "accidental hits"
             where a sampled class equals one of the target classes.  Default is True.
         seed (int): Random seed for candidate sampling. Default: 0
         reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
-            If "none", do not perform reduction. Default: "None".
+            If "none", do not perform reduction. Default: "none".
 
     Inputs:
         - **weights** (Tensor) - Tensor of shape (C, dim).
         - **bias** (Tensor) - Tensor of shape (C).  The class biases.
-        - **labels** (Tensor) - Tensor of shape (N, num_true), type `int64`. The
+        - **labels** (Tensor) - Tensor of shape (N, num_true), type `int64, int32`. The
             target classes.
         - **inputs** (Tensor) - Tensor of shape (N, dim).  The forward activations of
             the input network.
 
     Outputs:
         Tensor, a tensor of shape (N) with the per-example sampled softmax losses.
+
+    Supported Platforms:
+        ``GPU``
 
     Examples:
         >>> loss = nn.SampledSoftmaxLoss(num_sampled=4, num_classes=7, num_true=1)
@@ -298,14 +319,29 @@ class SampledSoftmaxLoss(_Loss):
         >>> labels = Tensor([0, 1, 2])
         >>> inputs = Tensor(np.random.randint(0, 9, [3, 10]), mindspore.float32)
         >>> output = loss(weights, biases, labels, inputs)
-        >>> print(output)  # output is ranndom
+        >>> print(output)
         [ 4.0181947 46.050743   7.0009117]
     """
 
     def __init__(self, num_sampled, num_classes, num_true=1,
                  sampled_values=None, remove_accidental_hits=True, seed=0,
                  reduction='none'):
-        super(SampledSoftmaxLoss, self).__init__()
+        super(SampledSoftmaxLoss, self).__init__(reduction)
+
+        if num_true < 1:
+            raise ValueError(f"num_true {num_true} is less than 1.")
+        if seed < 0:
+            raise ValueError(f"seed {seed} is less than 0.")
+        if num_sampled > num_classes:
+            raise ValueError(f"num_sampled {num_sampled} is great than num_classes {num_classes}.")
+        if num_true > num_classes:
+            raise ValueError(f"num_true {num_true} is great than num_classes {num_classes}.")
+        if sampled_values is not None:
+            if not isinstance(sampled_values, (list, tuple)):
+                raise TypeError(f"sampled_values {sampled_values} is not a list.")
+            if len(sampled_values) != 3:
+                raise ValueError(f"sampled_values size {len(sampled_values)} is not 3.")
+
         self.num_sampled = num_sampled
         self.num_classes = num_classes
         self.num_true = num_true
@@ -378,7 +414,7 @@ class SampledSoftmaxLoss(_Loss):
                 activations of the input network.
             num_true (int): The number of target classes per training example.
             sampled_values: a tuple of (`sampled_candidates`, `true_expected_count`,
-                `sampled_expected_count`) returned by a `UniformSampler` function.
+                `sampled_expected_count`) returned by a `UniformCandidateSampler` function.
             subtract_log_q: A `bool`.  whether to subtract the log expected count of
                 the labels in the sample to get the logits of the true labels.
                 Default is True.
@@ -490,12 +526,16 @@ class BCELoss(_Loss):
         Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `inputs`.
         Otherwise, the output is a scalar.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> weight = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 3.3, 2.2]]), mindspore.float32)
         >>> loss = nn.BCELoss(weight=weight, reduction='mean')
         >>> inputs = Tensor(np.array([[0.1, 0.2, 0.3], [0.5, 0.7, 0.9]]), mindspore.float32)
         >>> labels = Tensor(np.array([[0, 1, 0], [0, 0, 1]]), mindspore.float32)
-        >>> loss(inputs, labels)
+        >>> output = loss(inputs, labels)
+        >>> print(output)
         1.8952923
     """
 
@@ -548,13 +588,17 @@ class CosineEmbeddingLoss(_Loss):
         - **loss** (Tensor) - If `reduction` is "none", its shape is the same as `y`'s shape, otherwise a scalar value
           will be returned.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> x1 = Tensor(np.array([[0.3, 0.8], [0.4, 0.3]]), mindspore.float32)
         >>> x2 = Tensor(np.array([[0.4, 1.2], [-0.4, -0.9]]), mindspore.float32)
         >>> y = Tensor(np.array([1,-1]), mindspore.int32)
         >>> cosine_embedding_loss = nn.CosineEmbeddingLoss()
-        >>> cosine_embedding_loss(x1, x2, y)
-        [0.0003426671]
+        >>> output = cosine_embedding_loss(x1, x2, y)
+        >>> print(output)
+        [0.0003426075]
     """
     def __init__(self, margin=0.0, reduction="mean"):
         super(CosineEmbeddingLoss, self).__init__(reduction)

@@ -25,6 +25,40 @@ from ...ops.operations.comm_ops import _VirtualDataset
 from ..cell import Cell
 from .grad_reducer import DistributedGradReducer
 
+_get_datatype = C.MultitypeFuncGraph("_get_datatype")
+
+
+@_get_datatype.register("Tensor")
+def _tensors_get_datatype(param):
+    """
+    Acquire parameter datatype.
+
+    Args:
+        param (Tensor): The parameter before operation.
+
+    Returns:
+        mstype, the datatype of parameter.
+    """
+    return F.dtype(param)
+
+
+_cast_datatype = C.MultitypeFuncGraph("_cast_datatype")
+
+
+@_cast_datatype.register("TypeType", "Tensor")
+def _tensors_cast_datatype(datatype, param):
+    """
+    Cast gradient to datatype.
+
+    Args:
+        datatype (mstype): the destination datatype of parameter.
+        param (Tensor): The parameter before operation.
+
+    Returns:
+        Tensor, the parameter after operation.
+    """
+    return F.cast(param, datatype)
+
 
 class WithLossCell(Cell):
     r"""
@@ -43,6 +77,9 @@ class WithLossCell(Cell):
 
     Outputs:
         Tensor, a scalar tensor with shape :math:`()`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> net = Net()
@@ -100,6 +137,9 @@ class WithGradCell(Cell):
     Outputs:
         list, a list of Tensors with identical shapes as trainable weights.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> # For a defined network Net without loss function
         >>> net = Net()
@@ -153,6 +193,9 @@ class TrainOneStepCell(Cell):
     Outputs:
         Tensor, a scalar Tensor with shape :math:`()`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> net = Net()
         >>> loss_fn = nn.SoftmaxCrossEntropyWithLogits()
@@ -175,6 +218,7 @@ class TrainOneStepCell(Cell):
         >>> loss_net = MyWithLossCell(net, loss_fn)
         >>> train_net = nn.TrainOneStepCell(loss_net, optim)
     """
+
     def __init__(self, network, optimizer, sens=1.0):
         super(TrainOneStepCell, self).__init__(auto_prefix=False)
         self.network = network
@@ -213,6 +257,19 @@ class GetNextSingleOp(Cell):
         queue_name (str): Queue name to fetch the data.
 
     For detailed information, refer to `ops.operations.GetNext`.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> # Refer to dataset_helper.py for detail usage.
+        >>> data_set = get_dataset()
+        >>> dataset_shapes = data_set.output_shapes()
+        >>> np_types = data_set.output_types()
+        >>> dataset_types = convert_type(dataset_shapes, np_types)
+        >>> queue_name = data_set.__TRANSFER_DATASET__.queue_name
+        >>> getnext_op = GetNextSingleOp(dataset_types, dataset_shapes, queue_name)
+        >>> getnext_op()
     """
 
     def __init__(self, dataset_types, dataset_shapes, queue_name):
@@ -247,9 +304,9 @@ class _VirtualDatasetCell(Cell):
         self._backbone = backbone
         self._virtual_dataset = _VirtualDataset()
 
-    def construct(self, data, label):
-        data_, label_ = self._virtual_dataset(data, label)
-        return self._backbone(data_, label_)
+    def construct(self, *inputs):
+        output = self._virtual_dataset(*inputs)
+        return self._backbone(*output)
 
 
 class VirtualDatasetCellTriple(Cell):
@@ -301,6 +358,9 @@ class WithEvalCell(Cell):
         Tuple, containing a scalar loss Tensor, a network output Tensor of shape :math:`(N, \ldots)`
         and a label Tensor of shape :math:`(N, \ldots)`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> # For a defined network Net without loss function
         >>> net = Net()
@@ -313,7 +373,6 @@ class WithEvalCell(Cell):
         self._network = network
         self._loss_fn = loss_fn
         self.add_cast_fp32 = add_cast_fp32
-
 
     def construct(self, data, label):
         outputs = self._network(data)
@@ -336,6 +395,9 @@ class ParameterUpdate(Cell):
     Raises:
         KeyError: If parameter with the specified name does not exist.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> network = Net()
         >>> param = network.parameters_dict()['learning_rate']
@@ -354,3 +416,25 @@ class ParameterUpdate(Cell):
     def construct(self, x):
         F.assign(self._param, x)
         return x
+
+
+class _BroadCastCell(Cell):
+    """
+    Broadcast the parameters from device 0 to other devices.
+
+    Args:
+       params (list): The parameters of Net.
+    """
+
+    def __init__(self, params):
+        super(_BroadCastCell, self).__init__()
+        self.map_ = C.Map()
+        self.params = tuple(params)
+        self.broadcast = P.Broadcast(0)
+
+    def construct(self):
+        datatypes = self.map_(F.partial(_get_datatype), self.params)
+        params = self.map_(F.partial(_cast_datatype, mstype.float32), self.params)
+        params = self.broadcast(params)
+        new_params = self.map_(F.partial(_cast_datatype), datatypes, params)
+        return new_params

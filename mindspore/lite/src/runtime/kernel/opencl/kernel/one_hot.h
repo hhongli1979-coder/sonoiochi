@@ -21,7 +21,7 @@
 #include <string>
 #include "src/lite_kernel.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "nnacl/fp32/one_hot.h"
+#include "nnacl/fp32/one_hot_fp32.h"
 
 namespace mindspore::kernel {
 class OneHotOpenCLKernel : public OpenCLKernel {
@@ -39,13 +39,12 @@ class OneHotOpenCLKernel : public OpenCLKernel {
   void SetGlobalLocal() override;
 
  private:
-  cl::Kernel kernel_;
   int depth_{0};
   float on_value_{1.0f};
   float off_value_{0.0f};
   int axis_{0};
-  Image2DInfo in_shape_ = Image2DInfo(nullptr);
-  Image2DInfo out_shape_ = Image2DInfo(nullptr);
+  GpuTensorInfo in_shape_ = GpuTensorInfo(nullptr);
+  GpuTensorInfo out_shape_ = GpuTensorInfo(nullptr);
 };
 }  // namespace mindspore::kernel
 

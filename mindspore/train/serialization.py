@@ -130,7 +130,7 @@ def _exec_save(ckpt_file_name, data_list):
                         param_tensor = param_value.tensor
                         param_tensor.dims.extend(value[0])
                         param_tensor.tensor_type = value[1]
-                        param_tensor.tensor_content = param_slice.tostring()
+                        param_tensor.tensor_content = param_slice.tobytes()
 
                         f.write(checkpoint_list.SerializeToString())
 
@@ -378,7 +378,8 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
         logger.debug("%s", param_name)
 
     logger.info("Load parameter into net finish.")
-    logger.warning("{} parameters in the net are not loaded.".format(len(param_not_load)))
+    if param_not_load:
+        logger.warning("{} parameters in the net are not loaded.".format(len(param_not_load)))
     return param_not_load
 
 
@@ -520,6 +521,8 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     """
     logger.info("exporting model file:%s format:%s.", file_name, file_format)
     check_input_data(*inputs, data_class=Tensor)
+    if not isinstance(file_name, str):
+        raise ValueError("Args file_name {} must be string, please check it".format(file_name))
 
     net = _quant_export(net, *inputs, file_format=file_format, **kwargs)
     _export(net, file_name, file_format, *inputs)
@@ -548,11 +551,13 @@ def _export(net, file_name, file_format, *inputs):
     if file_format == 'AIR':
         phase_name = 'export.air'
         graph_id, _ = _executor.compile(net, *inputs, phase=phase_name)
+        file_name += ".air"
         _executor.export(file_name, graph_id)
     elif file_format == 'ONNX':  # file_format is 'ONNX'
         phase_name = 'export.onnx'
         graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
         onnx_stream = _executor._get_func_graph_proto(graph_id)
+        file_name += ".onnx"
         with open(file_name, 'wb') as f:
             os.chmod(file_name, stat.S_IWUSR | stat.S_IRUSR)
             f.write(onnx_stream)
@@ -560,6 +565,7 @@ def _export(net, file_name, file_format, *inputs):
         phase_name = 'export.mindir'
         graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
         onnx_stream = _executor._get_func_graph_proto(graph_id, 'mind_ir')
+        file_name += ".mindir"
         with open(file_name, 'wb') as f:
             os.chmod(file_name, stat.S_IWUSR | stat.S_IRUSR)
             f.write(onnx_stream)
@@ -720,7 +726,7 @@ def _merge_param_with_strategy(sliced_data, parameter_name, strategy, is_even):
 
         if field_size > 0:
             from mindspore.parallel._tensor import _reshape_param_data_with_weight
-            merged_tensor = _reshape_param_data_with_weight(all_gather_tensor, dev_mat, [field_size])
+            merged_tensor = _reshape_param_data_with_weight(all_gather_tensor, dev_mat, field_size)
 
         else:
             from mindspore.parallel._tensor import _reshape_param_data

@@ -35,24 +35,7 @@
 namespace mindspore {
 namespace opt {
 namespace {
-bool IsBasicOp(const AnfNodePtr &node, bool is_before_kernel_select) {
-#if ENABLE_D
-  std::vector<PrimitivePtr> fusible_basic_ops = {prim::kPrimTensorAdd, prim::kPrimMul, prim::kPrimSub,
-                                                 prim::kPrimExpandDims};
-  if (!is_before_kernel_select) {
-    fusible_basic_ops.push_back(prim::kPrimCast);
-  }
-#elif ENABLE_GPU
-  std::vector<PrimitivePtr> fusible_basic_ops = GetFusibleOpList();
-#else
-  std::vector<PrimitivePtr> fusible_basic_ops;
-#endif
-  return std::any_of(fusible_basic_ops.begin(), fusible_basic_ops.end(),
-                     [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
-}
-
-IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, const GraphKernelInfo &info,
-                                       const AnfNodePtr &node) {
+IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, const AnfNodePtr &node) {
   if (cur_node == node) {
     return FOLLOW;
   }
@@ -60,19 +43,17 @@ IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, const GraphKe
     return EXCLUDE;
   }
 
-  bool is_fusable = IsBasicOp(node, info.is_before_kernel_select);
+  bool is_fusable = IsBasicFuseOp(node);
   return is_fusable ? FOLLOW : EXCLUDE;
 }
 
-std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr &cnode, bool is_before_kernel_select) {
-  GraphKernelInfo info;
-  info.is_before_kernel_select = is_before_kernel_select;
-
+std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr &cnode,
+                                       const std::multimap<AnfNodePtr, std::pair<AnfNodePtr, AnfNodePtr>> &dep_pri) {
   // Search fusable nodes according input direction.
-  auto include_func_forward = std::bind(IncludeFusedBasicOpForward, cnode, info, std::placeholders::_1);
+  auto include_func_forward = std::bind(IncludeFusedBasicOpForward, cnode, std::placeholders::_1);
   auto used_nodes = DeepLinkedGraphSearch(cnode, include_func_forward);
   if (used_nodes.size() > 1) {
-    used_nodes = RemoveCircle(used_nodes, false);
+    used_nodes = RemoveCircle(used_nodes, dep_pri, false);
   }
   TopoSortForNodeList(&used_nodes);
   return used_nodes;
@@ -98,7 +79,8 @@ void SearchForDependNode(const AnfNodeSet &outputs_set, const AnfNodeIndexSet &u
 }
 
 bool FindControlDependOut(AnfNodePtrList *outputs, const AnfNodePtrList &vir_outputs, const FuncGraphManagerPtr &mng,
-                          std::unordered_map<AnfNodePtr, AnfNodePtr> *eqv) {
+                          std::unordered_map<AnfNodePtr, AnfNodePtr> *eqv,
+                          std::multimap<AnfNodePtr, std::pair<AnfNodePtr, AnfNodePtr>> *depend_prior) {
   AnfNodeSet outputs_set;
   for (auto out : *outputs) {
     outputs_set.insert(out);
@@ -132,6 +114,7 @@ bool FindControlDependOut(AnfNodePtrList *outputs, const AnfNodePtrList &vir_out
         auto new_control_depend = control_depend_node->func_graph()->NewCNode(new_control_depend_inputs);
         mng->Replace(control_depend_node, new_control_depend);
         has_erase_outs = true;
+        UpdateControlDependNode(depend_prior, control_depend_node, new_control_depend);
       }
     } else {
       it++;
@@ -140,7 +123,8 @@ bool FindControlDependOut(AnfNodePtrList *outputs, const AnfNodePtrList &vir_out
   return has_erase_outs;
 }
 
-void RemoveControlDependOut(const FuncGraphPtr &fg, AnfNodePtrList *outputs, const FuncGraphManagerPtr &mng) {
+void RemoveControlDependOut(const FuncGraphPtr &fg, AnfNodePtrList *outputs, const FuncGraphManagerPtr &mng,
+                            std::multimap<AnfNodePtr, std::pair<AnfNodePtr, AnfNodePtr>> *depend_prior) {
   AnfNodePtrList vir_outputs;
   std::unordered_map<AnfNodePtr, AnfNodePtr> eqv;
   auto fg_outputs = fg->output();
@@ -157,7 +141,7 @@ void RemoveControlDependOut(const FuncGraphPtr &fg, AnfNodePtrList *outputs, con
     MS_LOG(EXCEPTION) << "The size of virtual output of the fg is not the same with the real output";
   }
 
-  if (!FindControlDependOut(outputs, vir_outputs, mng, &eqv)) {
+  if (!FindControlDependOut(outputs, vir_outputs, mng, &eqv, depend_prior)) {
     return;
   }
 
@@ -176,9 +160,14 @@ void RemoveControlDependOut(const FuncGraphPtr &fg, AnfNodePtrList *outputs, con
 }
 
 bool FuseBasicOps(const FuncGraphPtr &kernel_graph, const std::vector<AnfNodePtr> &todos,
-                  std::unordered_set<AnfNodePtr> *fused_ops, bool is_before_kernel_select) {
+                  std::unordered_set<AnfNodePtr> *fused_ops) {
   bool changed = false;
   auto mng = kernel_graph->manager();
+
+  // depend_prior[depend] = pair(prior, controlDependNode)
+  std::multimap<AnfNodePtr, std::pair<AnfNodePtr, AnfNodePtr>> depend_prior;
+  InitDependPrior(todos, &depend_prior);
+
   for (auto iter = todos.cbegin(); iter != todos.cend(); ++iter) {
     auto node = (*iter)->cast<CNodePtr>();
     if (node == nullptr) {
@@ -187,12 +176,12 @@ bool FuseBasicOps(const FuncGraphPtr &kernel_graph, const std::vector<AnfNodePtr
     if (fused_ops->count(node)) {
       continue;
     }
-    bool is_basic_op = IsBasicOp(node, is_before_kernel_select);
+    bool is_basic_op = IsBasicFuseOp(node);
     if (!is_basic_op || !kernel_graph->nodes().contains(node)) {
       continue;
     }
 
-    auto fuse_nodes = FindFuseCNodes(node, is_before_kernel_select);
+    auto fuse_nodes = FindFuseCNodes(node, depend_prior);
     if (fuse_nodes.size() <= 1) {
       continue;
     }
@@ -202,13 +191,11 @@ bool FuseBasicOps(const FuncGraphPtr &kernel_graph, const std::vector<AnfNodePtr
     AnfNodePtrList inputs;
     AnfNodePtrList outputs;
     std::tie(fg, inputs, outputs) = compile::TransformSegmentToAnfGraph(fuse_nodes);
-    RemoveControlDependOut(fg, &outputs, mng);
+    RemoveControlDependOut(fg, &outputs, mng, &depend_prior);
     ConvertNonscalarTensorToParameter(fg, &inputs);
-    auto fuse_new_node = CreateNewFuseCNode(kernel_graph, fg, inputs, outputs, is_before_kernel_select);
-    if (!is_before_kernel_select) {
-      SetNewKernelInfo(fuse_new_node, fg, inputs, outputs, AnfAlgo::GetProcessor(fuse_nodes[0]));
-    }
-
+    auto fuse_new_node = CreateNewFuseCNode(kernel_graph, fg, inputs, outputs);
+    SetNewKernelInfo(fuse_new_node, fg, inputs, outputs, AnfAlgo::GetProcessor(fuse_nodes[0]));
+    ReplaceNewFuseCNodeForDependPrior(&depend_prior, fuse_new_node, outputs);
     ReplaceNewFuseCNode(kernel_graph, fuse_new_node, outputs);
 
     // Set graph kernel attr
@@ -224,7 +211,7 @@ bool FuseBasicOps(const FuncGraphPtr &kernel_graph, const std::vector<AnfNodePtr
 }
 }  // namespace
 
-bool FuseBasicOps(const FuncGraphPtr &kernel_graph, bool is_before_kernel_select) {
+bool FuseBasicOps(const FuncGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto mng = kernel_graph->manager();
   if (mng == nullptr) {
@@ -234,9 +221,9 @@ bool FuseBasicOps(const FuncGraphPtr &kernel_graph, bool is_before_kernel_select
   std::unordered_set<AnfNodePtr> fused_ops;
   auto todos = TopoSort(kernel_graph->get_return());
   std::reverse(todos.begin(), todos.end());
-  return FuseBasicOps(kernel_graph, todos, &fused_ops, is_before_kernel_select);
+  return FuseBasicOps(kernel_graph, todos, &fused_ops);
 }
 
-bool BasicOpsFusion::Run(const FuncGraphPtr &func_graph) { return FuseBasicOps(func_graph, false); }
+bool BasicOpsFusion::Run(const FuncGraphPtr &func_graph) { return FuseBasicOps(func_graph); }
 }  // namespace opt
 }  // namespace mindspore

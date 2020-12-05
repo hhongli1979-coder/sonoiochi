@@ -46,6 +46,7 @@ using GradOperationPtr = std::shared_ptr<prim::GradOperation>;
 
 struct PrimAbsInfo {
   abstract::AbstractBasePtr abs;
+  bool is_dynamic_shape = false;
   std::unordered_map<std::string, ValuePtr> attrs;
 };
 
@@ -81,14 +82,13 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   bool grad_flag() { return grad_flag_; }
   void set_grad_flag(bool flag) { grad_flag_ = flag; }
 
-  py::tuple RunOpInner(const py::args &args);
+  py::tuple RunOpInner(const OpExecInfoPtr &op_exec_info);
+  OpExecInfoPtr GenerateOpExecInfo(const py::args &args);
   void NewGraph(const py::object &cell, const py::args &args);
   py::object Run(const py::tuple &args, const py::object &phase);
   py::object CheckGraph(const py::object &cell, const py::args &args);
   void EndGraph(const py::object &cell, const py::object &out, const py::args &args);
   void GradNet(const GradOperationPtr &grad, const py::object &cell, const py::object &weights, const py::args &args);
-  void SaveOpForwardValue(const std::string &id, const ValuePtr &value,
-                          std::map<std::string, tensor::TensorPtr> *t_map);
 
   // Call by python
   void Clear(const std::string &flag = "");
@@ -100,6 +100,23 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
  private:
   PynativeExecutor() = default;
 
+  // check cell struct
+  bool IsDynamicCell(const py::object &cell);
+  std::string GetCellInfo(const py::object &cell);
+  void ParseInputArgs(const std::shared_ptr<parse::ParseAst> &ast, const py::object &fn_node);
+  bool ParseBodyContext(const std::shared_ptr<parse::ParseAst> &ast, const py::object &fn_node);
+  bool ParseIfWhileExprNode(const std::shared_ptr<parse::ParseAst> &ast, const py::object &node);
+  bool ParseAssignExprNode(const std::shared_ptr<parse::ParseAst> &ast, const py::object &node);
+  bool ParseForExprNode(const std::shared_ptr<parse::ParseAst> &ast, const py::object &node);
+  std::string ParseNodeName(const std::shared_ptr<parse::ParseAst> &ast, const py::object &node,
+                            parse::AstMainType type);
+
+  py::object DoParamMixPrecisionCast(bool *is_cast, const py::object obj, const std::string &op_name, size_t index);
+  py::object DoParamMixPrecisionCastTuple(bool *is_cast, const py::tuple tuple, const std::string &op_name,
+                                          size_t index);
+  py::object DoAutoCast(const py::object &arg, const TypeId &type_id, const std::string &op_name, size_t index);
+  void DoSignatrueCast(const PrimitivePyPtr &prim, const std::map<SignatureEnumDType, TypeId> &dst_type,
+                       const std::vector<SignatureEnumDType> &dtypes, const OpExecInfoPtr &op_exec_info);
   // run op
   AnfNodePtr GetInput(const py::object &obj, bool op_mask);
   MsBackendPolicy InitEnv(const OpExecInfoPtr &op_exec_info);
@@ -116,13 +133,15 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
 
   // replace for grad graph
   ValuePtr CleanTupleAddr(const ValueTuplePtr &tuple);
-  ValuePtr GetForwardValue(const OpExecInfoPtr &op_exec_info);
   void GenTupleMap(const ValueTuplePtr &tuple, std::map<std::string, tensor::TensorPtr> *t_map);
-  void SaveAllResult(const OpExecInfoPtr &op_exec_info, const CNodePtr &cnode, const py::tuple &out);
+  void SaveAllResult(const OpExecInfoPtr &op_exec_info, const AnfNodePtr &node, const py::object &out_real);
+  // Update the abstract and device address info of value node and tensors in bprop graph
+  void UpdateAbstractAndDeviceAddress(const OpExecInfoPtr &op_exec_info, const py::object &out_real);
+  void SaveTensorsInValueNode(const ResourcePtr &resource);
 
   // construct grad graph
-  void Pushp();
-  void Popp();
+  void PushCurrentGraphToStack();
+  void PopGraphStack();
   void NewGraphInner(const py::object &cell, const py::args &args);
   void MakeNewTopGraph(const string &cell_id, const py::args &args, const FuncGraphPtr &g);
   void EndGraphInner(const py::object &cell, const py::object &out, const py::args &args);
@@ -140,27 +159,24 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   abstract::AbstractBasePtrList GetArgsSpec(const py::args &args);
 
   // hold graph(forward and grad) info
-  void set_pyobj(FuncGraphPtr g, const std::string obj) { graph_info_map_[g].objects.push_back(obj); }
-  void set_node_map(const FuncGraphPtr &g, const py::object &node, const AnfNodePtr &cnode, bool is_param = false);
-  void set_node_map(const FuncGraphPtr &g, const std::string &obj, AnfNodePtr node) {
-    graph_info_map_[g].node_map[obj] = std::make_pair(node, std::vector<int64_t>{-1});
+  void SetPyObjInGraphInfoMap(FuncGraphPtr g, const std::string obj) { graph_info_map_[g].objects.push_back(obj); }
+  void SetTupleArgsToGraphInfoMap(const FuncGraphPtr &g, const py::object &args, const AnfNodePtr &node,
+                                  bool is_param = false);
+  void SetNodeMapInGraphInfoMap(FuncGraphPtr g, const std::string id, AnfNodePtr node, int64_t index = -1) {
+    graph_info_map_[g].node_map[id] = std::make_pair(node, std::vector<int64_t>{index});
   }
-  void set_node_map(const FuncGraphPtr &g, const std::string &obj, AnfNodePtr node, int index) {
-    graph_info_map_[g].node_map[obj] = std::make_pair(node, std::vector<int64_t>{index});
+  void SetNodeMapInGraphInfoMap(FuncGraphPtr g, const std::string id, AnfNodePtr node, std::vector<int64_t> index) {
+    graph_info_map_[g].node_map[id] = std::make_pair(node, index);
   }
-  void set_node_map(const FuncGraphPtr &g, const std::string &obj, AnfNodePtr node, std::vector<int64_t> index) {
-    graph_info_map_[g].node_map[obj] = std::make_pair(node, index);
-  }
-  void set_tuple_node_map(const FuncGraphPtr &g, const py::object &node, const AnfNodePtr &cnode,
-                          const std::vector<int64_t> &idx, bool is_param = false);
+  void SetTupleItemArgsToGraphInfoMap(const FuncGraphPtr &g, const py::object &id, const AnfNodePtr &node,
+                                      const std::vector<int64_t> &index_sequence, bool is_param = false);
 
   static std::shared_ptr<PynativeExecutor> executor_;
   static std::mutex instance_lock_;
   static int64_t graph_id_;
   bool grad_flag_{false};
-  bool first_grad_step_{false};
+  bool dynamic_cell_{false};
   bool grad_is_running{false};
-  bool dynamic_shape{false};
 
   // Used for construct grad graph
   FuncGraphPtr top_g_{nullptr};
@@ -168,11 +184,13 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   FuncGraphPtr df_builder_{nullptr};
   ResourcePtr resource_{nullptr};
   // Records forwrad graph, the bottom is top graph
-  std::stack<FuncGraphPtr> graph_context_;
+  std::stack<FuncGraphPtr> graph_stack_;
   std::unordered_set<std::string> top_graph_cells_;
 
   // record all info of a graph
   std::unordered_map<FuncGraphPtr, GraphInfo> graph_info_map_;
+  std::unordered_set<std::string> cell_input_args_;
+  std::unordered_map<std::string, bool> cell_dynamic_map_;
   std::unordered_map<std::string, ResourcePtr> cell_resource_map_;
   std::unordered_map<std::string, std::pair<FuncGraphPtr, bool>> cell_graph_map_;
   // key: cell_id, value: (send_id, weigths_id), cache for sens and weight change
@@ -181,11 +199,14 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   std::unordered_map<std::string, std::pair<FuncGraphPtr, FuncGraphPtr>> df_builder_map_;
 
   // used for runop and replace forward result of grad graph
-  std::unordered_map<std::string, ValuePtr> op_forward_map_;
-  std::unordered_map<std::string, size_t> op_id_map_;
+  std::unordered_map<std::string, size_t> op_index_map_;
   std::unordered_map<std::string, std::string> obj_to_forward_id_;
+  std::unordered_map<std::string, std::vector<std::string>> op_index_with_tensor_id_;
+  std::unordered_map<std::string, std::vector<tensor::TensorPtr>> tensor_id_with_tensor_;
   std::unordered_map<std::string, abstract::AbstractBasePtr> node_abs_map_;
   std::unordered_map<std::string, AbstractListMap> prim_abs_list_;
+  const inline static std::string kOpsFunctionModelName = "mindspore.ops.functional";
+  const inline static std::string kMSDtypeModelName = "mindspore.common.dtype";
 };
 
 using PynativeExecutorPtr = std::shared_ptr<PynativeExecutor>;

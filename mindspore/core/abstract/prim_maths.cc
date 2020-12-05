@@ -47,6 +47,19 @@ AbstractBasePtr InferImplSqrt(const AnalysisEnginePtr &, const PrimitivePtr &pri
   return inp->Clone()->Broaden();
 }
 
+AbstractBasePtr InferImplSqrtGrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                  const AbstractBasePtrList &args_spec_list) {
+  // Inputs: two tensors.
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 2);
+  auto out = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  auto dout = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
+  (void)CheckDtypeSame(op_name, out, dout);
+  (void)CheckShapeSame(op_name, out, dout);
+
+  return out->Broaden();
+}
+
 AbstractBasePtr InferImplTensorAdd(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const AbstractBasePtrList &args_spec_list) {
   // Inputs: two tensors.
@@ -80,24 +93,31 @@ AbstractBasePtr InferImplEqual(const AnalysisEnginePtr &, const PrimitivePtr &pr
                                const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();
   CheckArgsSize(op_name, args_spec_list, 2);
-  auto input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  MS_EXCEPTION_IF_NULL(input_x);
-  MS_EXCEPTION_IF_NULL(input_x->shape());
+  auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  MS_EXCEPTION_IF_NULL(x);
+  MS_EXCEPTION_IF_NULL(x->shape());
+  ShapeVector x_shape = x->shape()->shape();
+  ShapeVector x_shape_min = x->shape()->min_shape().empty() ? x_shape : x->shape()->min_shape();
+  ShapeVector x_shape_max = x->shape()->max_shape().empty() ? x_shape : x->shape()->max_shape();
 
-  auto input_y = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
-  MS_EXCEPTION_IF_NULL(input_y);
-  MS_EXCEPTION_IF_NULL(input_y->shape());
+  auto y = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
+  MS_EXCEPTION_IF_NULL(y);
+  MS_EXCEPTION_IF_NULL(y->shape());
+  ShapeVector y_shape = y->shape()->shape();
+  ShapeVector y_shape_min = y->shape()->min_shape().empty() ? y_shape : y->shape()->min_shape();
+  ShapeVector y_shape_max = y->shape()->max_shape().empty() ? y_shape : y->shape()->max_shape();
 
-  auto x_shape = input_x->shape()->shape();
-  auto y_shape = input_y->shape()->shape();
   auto out_shape = BroadcastShape(x_shape, y_shape);
   if (out_shape.empty()) {
     MS_LOG(EXCEPTION) << "BroadcastShape fail: " << args_spec_list[0]->ToString() << ","
                       << args_spec_list[1]->ToString();
   }
+  auto out_shape_min = BroadcastShape(x_shape_min, y_shape_min);
+  auto out_shape_max = BroadcastShape(x_shape_max, y_shape_max);
 
   auto output_type = std::make_shared<Bool>();
-  auto ret = std::make_shared<AbstractTensor>(output_type, out_shape);
+  auto ret =
+    std::make_shared<AbstractTensor>(output_type, std::make_shared<Shape>(out_shape, out_shape_min, out_shape_max));
   return ret;
 }
 
@@ -166,6 +186,48 @@ AbstractBasePtr InferImplSub(const AnalysisEnginePtr &engine_ptr, const Primitiv
 AbstractBasePtr InferImplDivNoNan(const AnalysisEnginePtr &engine_ptr, const PrimitivePtr &primitive,
                                   const AbstractBasePtrList &args_spec_list) {
   return InferImplBinaryBase(engine_ptr, primitive, args_spec_list);
+}
+
+AbstractBasePtr InferImplLinSpace(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                  const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 3);
+  auto start = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  MS_EXCEPTION_IF_NULL(start);
+  MS_EXCEPTION_IF_NULL(start->shape());
+  auto stop = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
+  MS_EXCEPTION_IF_NULL(stop);
+  MS_EXCEPTION_IF_NULL(stop->shape());
+  (void)CheckTensorDType(start, {kFloat32}, "Input 0 (start) for LinSpace should be %s");
+  (void)CheckTensorDType(stop, {kFloat32}, "Input 1 (stop) for LinSpace should be %s");
+  ShapeVector shape;
+  ShapeVector max_shape;
+  ShapeVector min_shape;
+  int64_t num_val = 0;
+  // 3rd input is a Tensor when LinSpace is a dynamic shape operator
+  if (args_spec_list[2]->isa<AbstractTensor>()) {
+    auto num = args_spec_list[2]->cast<AbstractTensorPtr>();
+    MS_EXCEPTION_IF_NULL(num);
+    auto num_value_ptr = num->BuildValue();
+    MS_EXCEPTION_IF_NULL(num_value_ptr);
+    auto num_tensor = num_value_ptr->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(num_tensor);
+    num_val = *static_cast<int64_t *>(num_tensor->data_c());
+  } else if (args_spec_list[2]->isa<AbstractScalar>()) {
+    auto num = args_spec_list[2]->cast<AbstractScalarPtr>();
+    num_val = GetValue<int64_t>(num->BuildValue());
+  } else {
+    MS_LOG(EXCEPTION) << "Invalid abstract type:" << args_spec_list[2]->type_name();
+  }
+  shape.emplace_back(num_val);
+  if (shape[0] < 0) {
+    MS_LOG(EXCEPTION) << "num must be >= 0 in LinSpace";
+  }
+  max_shape.emplace_back(num_val);
+  min_shape.emplace_back(num_val);
+  AbstractTensorPtr ret =
+    std::make_shared<AbstractTensor>(start->element(), std::make_shared<Shape>(shape, min_shape, max_shape));
+  return ret;
 }
 }  // namespace abstract
 }  // namespace mindspore

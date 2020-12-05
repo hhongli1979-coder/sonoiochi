@@ -110,11 +110,11 @@ int Pooling::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &in
       attr->padMode = schema::PadMode_NOTSET;
     }
 
-    auto kernel_size = GetValue<std::vector<int>>(prim.GetAttr("ksize"));
+    auto kernel_size = CastToInt(prim.GetAttr("ksize"));
     attr->windowH = kernel_size[2];
     attr->windowW = kernel_size[3];
 
-    auto stride = GetValue<std::vector<int>>(prim.GetAttr("strides"));
+    auto stride = CastToInt(prim.GetAttr("strides"));
     attr->strideH = stride[2];
     attr->strideW = stride[3];
     this->primitive_->value.value = attr;
@@ -179,8 +179,8 @@ int Pooling::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> out
   auto output = outputs_.front();
   MS_ASSERT(output != nullptr);
   output->set_data_type(input->data_type());
-  output->SetFormat(schema::Format::Format_NHWC);
-  if (!GetInferFlag()) {
+  output->set_format(schema::Format::Format_NHWC);
+  if (!infer_flag()) {
     return RET_OK;
   }
   int input_h = input->shape().at(1);

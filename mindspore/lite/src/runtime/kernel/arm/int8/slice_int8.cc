@@ -34,11 +34,11 @@ int SliceInt8CPUKernel::Init() {
   MS_ASSERT(input);
   MS_ASSERT(output);
 
-  auto in_quant_args = input->GetQuantParams();
+  auto in_quant_args = input->quant_params();
   param_->quant_arg_.in_args_.scale_ = in_quant_args.front().scale;
   param_->quant_arg_.in_args_.zp_ = in_quant_args.front().zeroPoint;
 
-  auto out_quant_args = output->GetQuantParams();
+  auto out_quant_args = output->quant_params();
   param_->quant_arg_.out_args_.scale_ = out_quant_args.front().scale;
   param_->quant_arg_.out_args_.zp_ = out_quant_args.front().zeroPoint;
 
@@ -52,7 +52,9 @@ int SliceInt8CPUKernel::Init() {
 
 int SliceInt8CPUKernel::DoSlice(int task_id) {
   const int8_t *input_data = reinterpret_cast<const int8_t *>(in_tensors_[0]->MutableData());
+  MS_ASSERT(input_data);
   int8_t *output_data = reinterpret_cast<int8_t *>(out_tensors_[0]->MutableData());
+  MS_ASSERT(output_data);
 
   auto ret = SliceInt8(input_data, output_data, param_, task_id);
   if (ret != RET_OK) {
@@ -72,8 +74,9 @@ int SliceInt8Run(void *cdata, int task_id) {
 
 int SliceInt8CPUKernel::Run() {
   const int8_t *input_data = reinterpret_cast<const int8_t *>(in_tensors_[0]->MutableData());
+  MS_ASSERT(input_data);
   int8_t *output_data = reinterpret_cast<int8_t *>(out_tensors_[0]->MutableData());
-
+  MS_ASSERT(output_data);
   mindspore::lite::STATUS ret = RET_ERROR;
   if (param_->size_[1] < param_->op_parameter_.thread_num_) {
     ret = SliceInt8NoParallel(input_data, output_data, param_);

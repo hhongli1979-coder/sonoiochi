@@ -15,6 +15,7 @@
  */
 #include "minddata/dataset/engine/datasetops/source/sampler/distributed_sampler.h"
 
+#include <algorithm>
 #include <limits>
 #include <memory>
 
@@ -54,7 +55,7 @@ Status DistributedSamplerRT::InitSampler() {
   if (offset_ != -1 || !even_dist_) {
     if (offset_ == -1) offset_ = 0;
     samples_per_buffer_ = (num_rows_ + offset_) / num_devices_;
-    int remainder = (num_rows_ + offset_) % num_devices_;
+    int64_t remainder = (num_rows_ + offset_) % num_devices_;
     if (device_id_ < remainder) samples_per_buffer_++;
     if (device_id_ < offset_) samples_per_buffer_--;
   } else {
@@ -62,7 +63,7 @@ Status DistributedSamplerRT::InitSampler() {
     samples_per_buffer_ = (num_rows_ + num_devices_ - 1) / num_devices_;  // equals to ceil(num_rows/num_devices)
   }
   samples_per_buffer_ = num_samples_ < samples_per_buffer_ ? num_samples_ : samples_per_buffer_;
-  if (shuffle_ == true) {
+  if (shuffle_) {
     shuffle_vec_.reserve(num_rows_);
     for (int64_t i = 0; i < num_rows_; i++) {
       shuffle_vec_.push_back(i);
@@ -158,6 +159,15 @@ Status DistributedSamplerRT::ResetSampler() {
   }
 
   return Status::OK();
+}
+
+int64_t DistributedSamplerRT::CalculateNumSamples(int64_t num_rows) {
+  int64_t childs = num_rows;
+  if (!child_.empty()) {
+    childs = child_[0]->CalculateNumSamples(num_rows);
+  }
+  int64_t num_samples = (num_samples_ > 0) ? std::min(childs, num_samples_) : childs;
+  return std::ceil(num_samples * 1.0 / num_devices_);
 }
 
 void DistributedSamplerRT::Print(std::ostream &out, bool show_all) const {

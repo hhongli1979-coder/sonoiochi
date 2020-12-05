@@ -18,40 +18,79 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "minddata/dataset/engine/datasetops/concat_op.h"
-
+#include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/status.h"
 namespace mindspore {
 namespace dataset {
 
 // Function to build ConcatOp
-ConcatNode::ConcatNode(const std::vector<std::shared_ptr<DatasetNode>> &datasets) { this->children = datasets; }
+ConcatNode::ConcatNode(const std::vector<std::shared_ptr<DatasetNode>> &datasets,
+                       const std::shared_ptr<SamplerObj> &sampler,
+                       const std::vector<std::pair<int, int>> &children_flag_and_nums,
+                       const std::vector<std::pair<int, int>> &children_start_end_index)
+    : sampler_(sampler),
+      children_flag_and_nums_(children_flag_and_nums),
+      children_start_end_index_(children_start_end_index) {
+  for (auto const &child : datasets) AddChild(child);
+}
+
+std::shared_ptr<DatasetNode> ConcatNode::Copy() {
+  // create an empty vector to copy a concat
+  auto node = std::make_shared<ConcatNode>(std::vector<std::shared_ptr<DatasetNode>>());
+  return node;
+}
+
+void ConcatNode::Print(std::ostream &out) const { out << Name(); }
 
 Status ConcatNode::ValidateParams() {
-  if (children.size() < 2) {
+  if (children_.size() < 2) {
     std::string err_msg = "ConcatNode: concatenated datasets are not specified.";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
 
-  if (find(children.begin(), children.end(), nullptr) != children.end()) {
+  if (find(children_.begin(), children_.end(), nullptr) != children_.end()) {
     std::string err_msg = "ConcatNode: concatenated datasets should not be null.";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
 
+  if ((children_flag_and_nums_.empty() && !children_start_end_index_.empty()) ||
+      (!children_flag_and_nums_.empty() && children_start_end_index_.empty())) {
+    std::string err_msg = "ConcatNode: children_flag_and_nums and children_start_end_index should be used together";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
   return Status::OK();
 }
 
 std::vector<std::shared_ptr<DatasetOp>> ConcatNode::Build() {
   // A vector containing shared pointer to the Dataset Ops that this object will create
   std::vector<std::shared_ptr<DatasetOp>> node_ops;
+  if (children_flag_and_nums_.empty() || children_start_end_index_.empty()) {
+    node_ops.push_back(std::make_shared<ConcatOp>(connector_que_size_));
+  } else {
+    node_ops.push_back(std::make_shared<ConcatOp>(connector_que_size_, sampler_->Build(), children_flag_and_nums_,
+                                                  children_start_end_index_));
+  }
 
-  node_ops.push_back(std::make_shared<ConcatOp>(connector_que_size_));
   return node_ops;
 }
 
+// Visitor accepting method for NodePass
+Status ConcatNode::Accept(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->Visit(shared_from_base<ConcatNode>(), modified);
+}
+
+// Visitor accepting method for NodePass
+Status ConcatNode::AcceptAfter(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->VisitAfter(shared_from_base<ConcatNode>(), modified);
+}
 }  // namespace dataset
 }  // namespace mindspore

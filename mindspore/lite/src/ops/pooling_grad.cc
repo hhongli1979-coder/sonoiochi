@@ -99,11 +99,11 @@ int PoolingGrad::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr>
       attr->padMode = schema::PadMode_NOTSET;
     }
 
-    auto kernel_size = GetValue<std::vector<int>>(prim.GetAttr("ksize"));
+    auto kernel_size = CastToInt(prim.GetAttr("ksize"));
     attr->windowH = kernel_size[2];
     attr->windowW = kernel_size[3];
 
-    auto stride = GetValue<std::vector<int>>(prim.GetAttr("strides"));
+    auto stride = CastToInt(prim.GetAttr("strides"));
     attr->strideH = stride[2];
     attr->strideW = stride[3];
     this->primitive_->value.value = attr;
@@ -198,12 +198,10 @@ int PoolingGrad::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *>
     }
   }
   auto grad_output = outputs_.at(0);
-  // todo: fmk type
   auto output_shape = input->shape();
   grad_output->set_shape(output_shape);
   grad_output->set_data_type(input->data_type());
-  // todo: temp fix
-  grad_output->SetFormat(input->GetFormat());
+  grad_output->set_format(input->format());
   return RET_OK;
 }
 }  // namespace lite

@@ -20,7 +20,7 @@
 #include <vector>
 
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "nnacl/fp32/pooling.h"
+#include "nnacl/fp32/pooling_fp32.h"
 
 namespace mindspore::kernel {
 
@@ -39,9 +39,6 @@ class PoolingOpenCLKernel : public OpenCLKernel {
 
  private:
   PoolingParameter *parameter_;
-  cl::Kernel kernel_;
-  std::vector<size_t> local_size_;
-  std::vector<size_t> global_size_;
 };
 
 }  // namespace mindspore::kernel

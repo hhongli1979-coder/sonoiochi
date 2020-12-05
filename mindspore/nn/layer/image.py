@@ -50,14 +50,19 @@ class ImageGradients(Cell):
         - **dy** (Tensor) - vertical image gradients, the same type and shape as input.
         - **dx** (Tensor) - horizontal image gradients, the same type and shape as input.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> net = nn.ImageGradients()
-        >>> image = Tensor(np.array([[[[1,2],[3,4]]]]), dtype=mstype.int32)
-        >>> net(image)
-        [[[[2,2]
-           [0,0]]]]
-        [[[[1,0]
-           [1,0]]]]
+        >>> image = Tensor(np.array([[[[1,2],[3,4]]]]), dtype=mindspore.int32)
+        >>> output = net(image)
+        >>> print(output)
+        (Tensor(shape=[1, 1, 2, 2], dtype=Int32, value=
+        [[[[2, 2],
+           [0, 0]]]]), Tensor(shape=[1, 1, 2, 2], dtype=Int32, value=
+        [[[[1, 0],
+           [1, 0]]]]))
     """
     def __init__(self):
         super(ImageGradients, self).__init__()
@@ -209,11 +214,15 @@ class SSIM(Cell):
     Outputs:
         Tensor, has the same dtype as img1. It is a 1-D tensor with shape N, where N is the batch num of img1.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> net = nn.SSIM()
         >>> img1 = Tensor(np.random.random((1,3,16,16)), mindspore.float32)
         >>> img2 = Tensor(np.random.random((1,3,16,16)), mindspore.float32)
-        >>> ssim = net(img1, img2)
+        >>> output = net(img1, img2)
+        >>> print(output)
         [0.12174469]
     """
     def __init__(self, max_val=1.0, filter_size=11, filter_sigma=1.5, k1=0.01, k2=0.03):
@@ -286,11 +295,17 @@ class MSSSIM(Cell):
     Outputs:
         Tensor, the value is in range [0, 1]. It is a 1-D tensor with shape N, where N is the batch num of img1.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> net = nn.MSSSIM(power_factors=(0.033, 0.033, 0.033))
-        >>> img1 = Tensor(np.random.random((1,3,128,128)))
-        >>> img2 = Tensor(np.random.random((1,3,128,128)))
-        >>> msssim = net(img1, img2)
+        >>> np.random.seed(0)
+        >>> img1 = Tensor(np.random.random((1, 3, 128, 128)))
+        >>> img2 = Tensor(np.random.random((1, 3, 128, 128)))
+        >>> output = net(img1, img2)
+        >>> print(output)
+        [0.20607519]
     """
     def __init__(self, max_val=1.0, power_factors=(0.0448, 0.2856, 0.3001, 0.2363, 0.1333), filter_size=11,
                  filter_sigma=1.5, k1=0.01, k2=0.03):
@@ -374,12 +389,16 @@ class PSNR(Cell):
     Outputs:
         Tensor, with dtype mindspore.float32. It is a 1-D tensor with shape N, where N is the batch num of img1.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> net = nn.PSNR()
         >>> img1 = Tensor(np.random.random((1,3,16,16)))
         >>> img2 = Tensor(np.random.random((1,3,16,16)))
-        >>> psnr = net(img1, img2)
-        [7.8297315]
+        >>> output = net(img1, img2)
+        >>> print(output)
+        [7.7229595]
     """
     def __init__(self, max_val=1.0):
         super(PSNR, self).__init__()
@@ -443,11 +462,14 @@ class CentralCrop(Cell):
     Outputs:
         Tensor, 3-D or 4-D float tensor, according to the input.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> net = nn.CentralCrop(central_fraction=0.5)
         >>> image = Tensor(np.random.random((4, 3, 4, 4)), mindspore.float32)
         >>> output = net(image)
-        >>> output.shape
+        >>> print(output.shape)
         (4, 3, 2, 2)
     """
 

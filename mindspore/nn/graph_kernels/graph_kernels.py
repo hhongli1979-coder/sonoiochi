@@ -365,6 +365,7 @@ class ReLU(GraphKernel):
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> relu = ReLU()
         >>> result = relu(input_x)
+        >>> print(result)
         [[0, 4.0, 0.0], [2.0, 0.0, 9.0]]
     """
     def __init__(self):
@@ -383,7 +384,7 @@ class SoftmaxCrossEntropyWithLogits(GraphKernel):
         Sets input logits as `X`, input label as `Y`, output as `loss`. Then,
 
         .. math::
-            p_{ij} = softmax(X_{ij}) = \frac{exp(x_i)}{\sum_{j = 0}^{N-1}\exp(x_j)}
+            p_{ij} = softmax(X_{ij}) = \frac{\exp(x_i)}{\sum_{j = 0}^{N-1}\exp(x_j)}
 
         .. math::
             loss_{ij} = -\sum_j{Y_{ij} * ln(p_{ij})}
@@ -666,7 +667,7 @@ class LogSoftmax(GraphKernel):
     the Log Softmax function is shown as follows:
 
     .. math::
-        \text{output}(x_i) = \log \left(\frac{exp(x_i)} {\sum_{j = 0}^{N-1}\exp(x_j)}\right),
+        \text{output}(x_i) = \log \left(\frac{\exp(x_i)} {\sum_{j = 0}^{N-1}\exp(x_j)}\right),
 
     where :math:`N` is the length of the Tensor.
 
@@ -674,7 +675,7 @@ class LogSoftmax(GraphKernel):
         axis (int): The axis to do the Log softmax operation. Default: -1.
 
     Inputs:
-        logits (Tensor): The input of Log Softmax.
+        - **logits** (Tensor) - The input of Log Softmax.
 
     Outputs:
         Tensor, with the same type and shape as the logits.
@@ -682,7 +683,8 @@ class LogSoftmax(GraphKernel):
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
         >>> log_softmax = LogSoftmax()
-        >>> log_softmax(input_x)
+        >>> result = log_softmax(input_x)
+        >>> print(result)
         [-4.4519143, -3.4519143, -2.4519143, -1.4519144, -0.4519144]
     """
 
@@ -739,7 +741,8 @@ class Tanh(GraphKernel):
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
         >>> tanh = Tanh()
-        >>> tanh(input_x)
+        >>> result = tanh(input_x)
+        >>> print(result)
         [0.7615941, 0.9640276, 0.9950548, 0.9993293, 0.99990916]
     """
     def __init__(self):

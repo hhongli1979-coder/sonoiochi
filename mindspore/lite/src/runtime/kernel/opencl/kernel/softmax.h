@@ -20,7 +20,7 @@
 #include <vector>
 
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "nnacl/fp32/softmax.h"
+#include "nnacl/fp32/softmax_fp32.h"
 
 namespace mindspore::kernel {
 
@@ -38,6 +38,7 @@ class SoftmaxOpenCLKernel : public OpenCLKernel {
   int CheckSpecs() override;
   void SetConstArgs() override;
   void SetGlobalLocal() override;
+  int Tune() override;
 
  private:
   int InitGlobalSize();
@@ -45,13 +46,12 @@ class SoftmaxOpenCLKernel : public OpenCLKernel {
   int SetWorkGroupSize();
   std::vector<float> GetMaskForLastChannel(int channels);
 
-  cl::Kernel kernel_;
   SoftmaxParameter *parameter_;
   bool onexone_flag_{false};
   std::vector<size_t> local_size_;
   std::vector<size_t> global_size_;
   int axis_{0};
-  Image2DInfo out_shape = Image2DInfo(nullptr);
+  GpuTensorInfo out_shape = GpuTensorInfo(nullptr);
 };
 
 }  // namespace mindspore::kernel

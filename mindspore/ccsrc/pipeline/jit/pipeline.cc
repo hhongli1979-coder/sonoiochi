@@ -45,8 +45,10 @@
 #include "debug/draw.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/py_pass_manager.h"
+#include "load_mindir/load_model.h"
 #include "pybind_api/pybind_patch.h"
 #include "utils/shape_utils.h"
+#include "utils/info.h"
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "ps/common.h"
 #include "ps/util.h"
@@ -102,6 +104,16 @@ void CheckArgIsTensor(const ValuePtr &arg, std::size_t idx) {
 }
 }  // namespace
 
+py::bytes ExecutorPy::ConvertFuncGraphToMindIR(const FuncGraphPtr &fg_ptr) {
+  std::string proto_str = GetBinaryProtoString(fg_ptr);
+  if (proto_str.empty()) {
+    MS_LOG(EXCEPTION) << "Graph proto is empty.";
+  }
+  return proto_str;
+}
+
+FuncGraphPtr LoadMindIR(const std::string &file_name) { return mindspore::RunLoadMindIR(file_name); }
+
 py::tuple GenerateKey(const std::string &name, const std::unordered_map<std::string, py::object> &defaults) {
   MS_LOG(DEBUG) << "GenerateKey args size:" << defaults.size();
   abstract::AbstractBasePtrList args_spec;
@@ -114,7 +126,8 @@ py::tuple GenerateKey(const std::string &name, const std::unordered_map<std::str
     if (!parse::ConvertData(arg.second, &converted)) {
       MS_LOG(EXCEPTION) << "GenerateKey convert arg failed";
     }
-    args_spec.push_back(abstract::FromValue(converted, true));
+    bool broaden = converted->isa<Tensor>() || converted->isa<MetaTensor>();
+    args_spec.push_back(abstract::FromValue(converted, broaden));
   }
   if (g_args_cache.count(args_spec) == 0) {
     static int64_t key = 0;
@@ -661,10 +674,14 @@ void Pipeline::Run() {
         if (func_graph != nullptr && func_graph->manager() != nullptr) {
           auto manager = func_graph->manager();
           size_t graph_nums = manager->func_graphs().size();
+          int64_t sinksize = ConfigManager::GetInstance().iter_num();
           if (graph_nums == 1) {
-            resource_->set_gpu_loopsink_flag(true);
-            MS_LOG(INFO) << "Change gpu_loopsink_flag_ to true.";
+            resource_->set_gpu_loopsink(true, sinksize);
+          } else {
+            resource_->set_gpu_loopsink(false, sinksize);
           }
+          MS_LOG(INFO) << "Change gpu_loopsink_flag_ to " << resource_->gpu_loopsink_flag() << ", set loopsink size to "
+                       << sinksize;
         }
       }
       if (!result) {
@@ -834,7 +851,7 @@ py::object ExecutorPy::Run(const py::tuple &args, const py::object &phase) {
   }
   // Set loopsink size for each phase.
   bool is_loopsink = info_[phase_s]->resource->gpu_loopsink_flag();
-  int64_t sinksize = ConfigManager::GetInstance().iter_num();
+  int64_t sinksize = info_[phase_s]->resource->gpu_loopsink_size();
   ConfigManager::GetInstance().set_gpu_loopsink_size(is_loopsink ? sinksize : 1);
   // If target is not gpu or is loopsink, keep vmloop 1.
   bool g = (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);

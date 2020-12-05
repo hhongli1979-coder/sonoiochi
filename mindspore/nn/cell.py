@@ -30,7 +30,7 @@ from ..ops.primitive import Primitive
 from ..ops.operations import HookBackward
 from ..ops.functional import cast
 from ..parallel._tensor import _load_tensor_by_layout
-from ..common.tensor import Tensor
+from ..common.tensor import Tensor, MetaTensor
 
 
 class Cell(Cell_):
@@ -51,14 +51,17 @@ class Cell(Cell_):
     Args:
         auto_prefix (bool): Recursively generate namespaces. Default: True.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
-        >>> class MyCell(Cell):
-        >>>    def __init__(self):
-        >>>        super(MyCell, self).__init__()
-        >>>        self.relu = P.ReLU()
-        >>>
-        >>>    def construct(self, x):
-        >>>        return self.relu(x)
+        >>> class MyCell(nn.Cell):
+        ...    def __init__(self):
+        ...        super(MyCell, self).__init__()
+        ...        self.relu = P.ReLU()
+        ...
+        ...    def construct(self, x):
+        ...        return self.relu(x)
     """
     IGNORE_LIST = ['_scope', '_cell_init_args', '_auto_prefix', '_cells', '_params', '_construct_inputs_names',
                    '_construct_inputs_num', '_create_time', '_mindspore_flags', '_parallel_inputs_run',
@@ -101,6 +104,7 @@ class Cell(Cell_):
         self._already_run = False
         self.cell_type = None
         self._auto_parallel_compile_and_run = False
+        self._support_non_tensor_inputs = False
 
     @property
     def already_run(self):
@@ -115,6 +119,23 @@ class Cell(Cell_):
         Cell_.__setstate__(self, base)
         self.__dict__ = dict_
         self._attr_synced = False
+
+    @property
+    def support_non_tensor_inputs(self):
+        """
+        Whether support non tensor inputs in cell `construct` method.
+        This property only used in forward net, is not supported in grad net.
+        """
+        return self._support_non_tensor_inputs
+
+    @support_non_tensor_inputs.setter
+    def support_non_tensor_inputs(self, value):
+        """
+        Set attr 'support_non_tensor_inputs'.
+        """
+        if not isinstance(value, bool):
+            raise ValueError("When set 'support_non_tensor_inputs' for cell, the value should be bool.")
+        self._support_non_tensor_inputs = value
 
     @property
     def _cell_tag(self):
@@ -244,7 +265,7 @@ class Cell(Cell_):
         raise AttributeError("'{}' object has no attribute '{}'.".format(type(self).__name__, name))
 
     def __del__(self):
-        if context.get_context("mode") == context.PYNATIVE_MODE:
+        if context.get_context is not None and context.get_context("mode") == context.PYNATIVE_MODE:
             _pynative_exec.clear(str(id(self)))
         if hasattr(self, "_create_time"):
             _executor.del_net_res(str(self._create_time))
@@ -263,11 +284,14 @@ class Cell(Cell_):
         self._attr_synced = False
 
     def _cast_mixed_precision_inputs(self, inputs, dst_type):
+        """Cast input for mixed precision"""
         res = list()
         for item in inputs:
             if isinstance(item, tuple):
                 res.append(self._cast_mixed_precision_inputs(item, dst_type))
-            elif item.dtype in {mstype.float16, mstype.float32}:
+            elif isinstance(item, float):
+                res.append(cast(item, dst_type))
+            elif hasattr(item, "dtype") and item.dtype in {mstype.float16, mstype.float32, mstype.float64}:
                 res.append(cast(item, dst_type))
             else:
                 res.append(item)
@@ -395,6 +419,8 @@ class Cell(Cell_):
             if self._auto_prefix:
                 value.update_parameters_name(name + '.')
             cells[name] = value
+            if hasattr(self, '_cell_init_args'):
+                self.cell_init_args += str({name: value})
         elif params and name in params:
             if isinstance(value, Tensor) and self._params[name] is not None:
                 self._params[name].set_data(value)
@@ -545,14 +571,19 @@ class Cell(Cell_):
         self._auto_parallel_compile_and_run = True
         self.compile(*inputs)
 
+        new_inputs = []
+        for i in inputs:
+            if isinstance(i, (Tensor, MetaTensor)):
+                new_inputs.append(i)
+
         if self._auto_parallel_mode:
-            if inputs and isinstance(inputs[0], Tensor) and inputs[0].virtual_flag:
+            if new_inputs and isinstance(new_inputs[0], Tensor) and inputs[0].virtual_flag:
                 # get parallel inputs in sink mode, parallel inputs set in _executor.compile
                 parallel_inputs_run = self._parallel_inputs_run
             else:
-                parallel_inputs_run = inputs
+                parallel_inputs_run = new_inputs
             return _executor(self, *parallel_inputs_run, phase=self.phase)
-        return _executor(self, *inputs, phase=self.phase)
+        return _executor(self, *new_inputs, phase=self.phase)
 
     def auto_parallel_compile_and_run(self):
         return self._auto_parallel_compile_and_run
@@ -768,8 +799,9 @@ class Cell(Cell_):
 
         Examples:
             >>> net = Net()
+            >>> parameters = []
             >>> for item in net.get_parameters():
-            >>>     print(item)
+            ...     parameters.append(item)
         """
         for _, param in self.parameters_and_names(expand=expand):
             yield param
@@ -797,8 +829,8 @@ class Cell(Cell_):
             >>> n = Net()
             >>> names = []
             >>> for m in n.parameters_and_names():
-            >>>     if m[0]:
-            >>>         names.append(m[0])
+            ...     if m[0]:
+            ...         names.append(m[0])
         """
         cells = []
         if expand:
@@ -834,8 +866,8 @@ class Cell(Cell_):
             >>> n = Net()
             >>> names = []
             >>> for m in n.cells_and_names():
-            >>>     if m[0]:
-            >>>         names.append(m[0])
+            ...     if m[0]:
+            ...         names.append(m[0])
         """
         t_cells = cells if cells else set()
         if self in t_cells:
@@ -1008,7 +1040,7 @@ class Cell(Cell_):
             fn must be defined as the following code. `cell_name` is the name of registered cell.
             `grad_input` is gradient passed to the cell. `grad_output` is the gradient computed and passed to the
             next cell or primitve, which may be modified and returned.
-            >>> hook_fn(cell_name, grad_input, grad_output) -> Tensor or None
+            hook_fn(cell_name, grad_input, grad_output) -> Tensor or None.
 
         Args:
             fn (function): Specifies the hook function with grad as input.
@@ -1043,13 +1075,13 @@ class GraphKernel(Cell):
     enable_graph_kernel in context is set to True.
 
     Examples:
-        >>> class Relu(GraphKernel):
-        >>>    def __init__(self):
-        >>>        super(Relu, self).__init__()
-        >>>        self.max = P.Maximum()
-        >>>
-        >>>    def construct(self, x):
-        >>>        return self.max(P.Fill()(P.DType()(x), P.Shape()(x), 0.0), x)
+        >>> class Relu(nn.GraphKernel):
+        ...    def __init__(self):
+        ...        super(Relu, self).__init__()
+        ...        self.max = P.Maximum()
+        ...
+        ...    def construct(self, x):
+        ...        return self.max(P.Fill()(P.DType()(x), P.Shape()(x), 0.0), x)
     """
 
     def __init__(self, auto_prefix=True, pips=None):

@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_SRC_SCHEDULER_H_
 
 #include <vector>
+#include <map>
 #include "src/sub_graph_kernel.h"
 #include "src/inner_context.h"
 #include "include/model.h"
@@ -37,7 +38,7 @@ class Scheduler {
   kernel::LiteKernel *ScheduleNode(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                                    const mindspore::lite::PrimitiveC *primitive, const Model::Node *cnode);
 
-  int BuildKernels(const lite::Model *model, std::vector<Tensor *> *tensors,
+  int BuildKernels(const lite::Model *model, const std::vector<Tensor *> *tensors,
                    std::vector<kernel::LiteKernel *> *kernels);
 
   static int InferShape(const lite::Model *model, std::vector<Tensor *> *tensors);
@@ -47,11 +48,14 @@ class Scheduler {
   kernel::SubGraphKernel *CreateSubGraphKernel(const std::vector<kernel::LiteKernel *> &kernels,
                                                kernel::SubGraphType type);
 
+  std::vector<kernel::LiteKernel *> FindAllSubGraphKernels(
+    kernel::LiteKernel *head_kernel, std::map<const kernel::LiteKernel *, bool> *sinked_kernel_map);
+
   static TypeId GetFirstFp32Fp16OrInt8Type(const std::vector<Tensor *> &in_tensors);
 
   static void SetKernelTensorDataType(kernel::LiteKernel *kernel);
 
-  static kernel::SubGraphType GetKernelSubGraphType(kernel::LiteKernel *kernel);
+  static kernel::SubGraphType GetKernelSubGraphType(const kernel::LiteKernel *kernel);
 
  protected:
   InnerContext *context_ = nullptr;

@@ -53,7 +53,7 @@ int ExpandDims::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> 
     // use axis instead of dim
     if (inputs[1]->isa<ValueNode>()) {
       auto axis_tensor = inputs[1]->cast<ValueNodePtr>();
-      int axis = GetValue<int>(axis_tensor->value());
+      int axis = CastToInt(axis_tensor->value()).front();
       attr->dim = axis;
     } else {
       MS_LOG(ERROR) << "input axis is not value node.";
@@ -101,8 +101,8 @@ int ExpandDims::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> 
     MS_LOG(ERROR) << "output size is invalid";
   }
   output->set_data_type(input->data_type());
-  output->SetFormat(input->GetFormat());
-  if (!GetInferFlag()) {
+  output->set_format(input->format());
+  if (!infer_flag()) {
     return RET_OK;
   }
   int dim = GetDim();

@@ -154,25 +154,26 @@ int ConvolutionFP16CPUKernel::Run() {
   auto ret = ConvolutionBaseFP16CPUKernel::GetExecuteTensor();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Get Execute tensor failed.";
+    ConvolutionBaseFP16CPUKernel::FreeTmpBuffer();
     return ret;
   }
 
   ret = InitTmpBuffer();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init tmp buffer failed.";
-    return RET_ERROR;
-  }
-
-  int error_code = ParallelLaunch(this->context_->thread_pool_, ConvolutionFp16Impl, this, thread_count_);
-  if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "conv fp16 error error_code[" << error_code << "]";
+    ConvolutionBaseFP16CPUKernel::FreeTmpBuffer();
     FreeTmpBuffer();
     return RET_ERROR;
   }
-  FreeTmpBuffer();
+
+  ret = ParallelLaunch(this->context_->thread_pool_, ConvolutionFp16Impl, this, thread_count_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "conv fp16 error ret[" << ret << "]";
+  }
   ConvolutionBaseFP16CPUKernel::IfCastOutput();
   ConvolutionBaseFP16CPUKernel::FreeTmpBuffer();
-  return RET_OK;
+  FreeTmpBuffer();
+  return ret;
 }
 
 ConvParameter *CreateNewConvParameterFp16(ConvParameter *parameter) {
@@ -296,7 +297,7 @@ lite::Tensor *CreateOutputTensor(std::vector<int> out_shape, const std::vector<l
     return nullptr;
   }
   out_tensor->set_data_type(outputs.at(index)->data_type());
-  out_tensor->SetFormat(outputs.at(index)->GetFormat());
+  out_tensor->set_format(outputs.at(index)->format());
   if (infered_flag) {
     out_tensor->set_shape(out_shape);
     auto ret = out_tensor->MallocData();
@@ -316,7 +317,7 @@ kernel::LiteKernel *CpuGroupConvFp16KernelCreator(const std::vector<lite::Tensor
   int out_unit;
   bool has_bias = inputs.size() == 3;
   bool use_winograd = false;
-  bool infered_flag = (primitive != nullptr && primitive->GetInferFlag());
+  bool infered_flag = (primitive != nullptr && primitive->infer_flag());
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
 
   // update new shape info for each sub kernel
@@ -354,7 +355,6 @@ kernel::LiteKernel *CpuGroupConvFp16KernelCreator(const std::vector<lite::Tensor
       MS_LOG(ERROR) << "Get new conv parameter failed.";
       return nullptr;
     }
-
     // create new input for each group
     auto in_tensor = CreateInputTensor(inputs.front()->data_type(), in_shape, infered_flag);
     if (in_tensor == nullptr) {
@@ -418,8 +418,8 @@ kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> &
   auto *weight_tensor = inputs.at(kWeightIndex);
   auto *restore_data = weight_tensor->data_c();
   auto restore_type = weight_tensor->data_type();
-  bool dequant_flag = !weight_tensor->GetQuantParams().empty() && weight_tensor->GetQuantParams().front().inited &&
-                      restore_data != nullptr;
+  bool dequant_flag =
+    !weight_tensor->quant_params().empty() && weight_tensor->quant_params().front().inited && restore_data != nullptr;
   if (dequant_flag) {
     auto *dequant_weight = kernel::DequantUtil::DequantWeight(weight_tensor);
     if (dequant_weight == nullptr) {
@@ -434,7 +434,7 @@ kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> &
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   bool use_winograd = false;
   int out_unit;
-  if (primitive != nullptr && primitive->GetInferFlag()) {
+  if (primitive != nullptr && primitive->infer_flag()) {
     conv_param->input_h_ = inputs.front()->Height();
     conv_param->input_w_ = inputs.front()->Width();
     conv_param->input_channel_ = inputs.front()->Channel();
@@ -464,7 +464,6 @@ kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> &
   }
   auto ret = kernel->Init();
   if (ret != RET_OK) {
-    delete kernel;
     MS_LOG(INFO) << "Init fp16 kernel failed, name: " << opParameter->name_
                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     if (dequant_flag) {
@@ -472,6 +471,7 @@ kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> &
       weight_tensor->set_data(restore_data);
       weight_tensor->set_data_type(restore_type);
     }
+    delete kernel;
     return nullptr;
   }
   if (dequant_flag) {

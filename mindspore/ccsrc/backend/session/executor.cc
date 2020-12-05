@@ -16,8 +16,9 @@
 #include "backend/session/executor.h"
 #include <algorithm>
 #include <exception>
-#include "runtime/device/kernel_runtime_manager.h"
+
 #include "backend/session/executor_manager.h"
+#include "runtime/device/kernel_runtime_manager.h"
 #include "utils/comm_manager.h"
 #include "utils/scoped_long_running.h"
 
@@ -106,8 +107,14 @@ void BuildGraphTask::Run() {
 void RunGraphTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
   try {
+    MS_LOG(INFO) << "Start run graph " << graph_id_;
+    auto graph = session_->GetGraph(graph_id_);
+    MS_EXCEPTION_IF_NULL(graph);
+    graph->ResetGraphRunningStatus();
     session_->RunGraphImpl(graph_id_, input_tensors_, &outputs_);
+    graph->OnRunGraphFinished();
     UpdateOutputTensors(&outputs_, tensor_to_node_);
+    MS_LOG(INFO) << "End run graph " << graph_id_;
   } catch (const std::exception &e) {
     MsException::GetInstance().SetException();
   }
@@ -126,6 +133,11 @@ void BuildOpTask::Run() {
 void RunOpTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
   session_->RunOpImpl(*op_run_info_, graph_info_, input_tensors_, &outputs_);
+}
+
+void RunOpsInGraphTask::Run() {
+  MS_EXCEPTION_IF_NULL(session_);
+  session_->RunOpsInGraphImpl(graph_id_, input_tensors_, &outputs_);
 }
 
 void CreateCommGroupTask::Run() { result_ = CommManager::GetInstance().CreateGroupSync(group_name_, ranks_); }
@@ -205,6 +217,7 @@ void Executor::OnRunGraphFinished() {
   if (new_ready_tasks.size() > 0) {
     task_cond_var_.notify_all();
   }
+  reenter_cond_var_.notify_all();
 }
 
 bool Executor::IsTaskReady(const std::shared_ptr<RunGraphTask> &task) {
@@ -214,6 +227,12 @@ bool Executor::IsTaskReady(const std::shared_ptr<RunGraphTask> &task) {
     if (input->NeedWait()) {
       return false;
     }
+  }
+  auto session = task->session_;
+  MS_EXCEPTION_IF_NULL(session);
+  auto graph = session->GetGraph(task->graph_id_);
+  if (graph != nullptr) {
+    return graph->IsPreGraphFinished();
   }
   return true;
 }
@@ -300,6 +319,14 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
     SyncRunTask(task);
     return;
   }
+  auto graph = session->GetGraph(task->graph_id_);
+  if (graph != nullptr) {
+    if (!graph->IsPostGraphFinished()) {
+      mindspore::ScopedLongRunning long_running;
+      std::unique_lock<std::mutex> lock(reenter_mutex_);
+      reenter_cond_var_.wait(lock, [graph] { return graph->IsPostGraphFinished(); });
+    }
+  }
 
   bool ready = IsTaskReady(task);
   if (!ready) {
@@ -336,6 +363,18 @@ void Executor::RunOp(const SessionPtr &session, OpRunInfo *op_run_info, const Gr
       tensor->Wait();
     }
   }
+  SyncRunTask(task);
+  *outputs = task->outputs_;
+}
+
+void Executor::RunOpsInGraph(const SessionPtr &session, const GraphId &graph_id,
+                             const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
+  MS_EXCEPTION_IF_NULL(session);
+  MS_EXCEPTION_IF_NULL(outputs);
+  auto task = std::make_shared<RunOpsInGraphTask>();
+  task->session_ = session;
+  task->graph_id_ = graph_id;
+  task->input_tensors_ = inputs;
   SyncRunTask(task);
   *outputs = task->outputs_;
 }

@@ -496,7 +496,7 @@ class DropoutGrad(PrimitiveWithInfer):
         Tensor, the value of generated mask for input shape.
 
     Examples:
-        >>> dropout_grad = P.DropoutGrad(keep_prob=0.5)
+        >>> dropout_grad = ops.DropoutGrad(keep_prob=0.5)
         >>> in = Tensor((20, 16, 50, 50))
         >>> out = dropout_grad(in)
     """
@@ -634,6 +634,24 @@ class GeluGrad(PrimitiveWithInfer):
                           valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
                   ("y_backprop", "x", "y"),
                   (y_backprop_dtype, x_dtype, y_dtype)))
+        return x_dtype
+
+
+class FastGeluGrad(PrimitiveWithInfer):
+    """Gradients of FastGelu operation."""
+
+    @prim_attr_register
+    def __init__(self):
+        """init FastGeluGrad"""
+
+    def infer_shape(self, y_backprop_shape, x_shape):
+        return x_shape
+
+    def infer_dtype(self, y_backprop_dtype, x_dtype):
+        tuple(map(partial(validator.check_tensor_dtype_valid,
+                          valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
+                  ("y_backprop", "x"),
+                  (y_backprop_dtype, x_dtype)))
         return x_dtype
 
 
@@ -1157,7 +1175,7 @@ class DynamicGRUV2Grad(PrimitiveWithInfer):
         reset_after (bool): An bool identifying whether to apply reset gate after matrix multiplication. Default: True.
 
     Inputs:
-        - **x** (Tensor) - Current words. Tensor of shape :math:`({num_step, batch_size, input_size)`.
+        - **x** (Tensor) - Current words. Tensor of shape :math:`(num_step, batch_size, input_size)`.
           The data type must be float16 or float32.
         - **weight_input** (Tensor) - Weight. Tensor of shape :math:`(input_size, 3 x hidden_size)`.
           The data type must be float16 or float32.
@@ -1168,17 +1186,17 @@ class DynamicGRUV2Grad(PrimitiveWithInfer):
           if num_proj == 0 `(num_step, batch_size, hidden_size)`.
           The data type must be float16 or float32.
         - **init_h** (Tensor) - Hidden state of initial time.
-          Tensor of shape :math:`(batch_size, hidden_size)`, or None.
+          Tensor of shape :math:`(batch_size, hidden_size)`.
           The data type must be float16 or float32.
-        - **h** (Tensor) - A Tensor of shape :math:`({num_step, batch_size, hidden_size)`.
+        - **h** (Tensor) - A Tensor of shape :math:`(num_step, batch_size, hidden_size)`.
           The data type must be float16 or float32.
         - **dy** (Tensor) - Gradient of `y`, has the same shape and data type as `y`.
-        - **dh** (Tensor) - Gradient of `h`, has the same shape and data type as `h`.
-        - **update** (Tensor) - A Tensor of shape :math:`({num_step, batch_size, hidden_size)`.
+        - **dh** (Tensor) - Gradient of `h`, has the same shape and data type as `init_h`.
+        - **update** (Tensor) - A Tensor of shape :math:`(num_step, batch_size, hidden_size)`.
           The data type must be float16 or float32.
-        - **reset** (Tensor) - A Tensor of shape :math:`({num_step, batch_size, hidden_size)`.
+        - **reset** (Tensor) - A Tensor of shape :math:`(num_step, batch_size, hidden_size)`.
           The data type must be float16 or float32.
-        - **new** (Tensor) - A Tensor of shape :math:`({num_step, batch_size, hidden_size)`.
+        - **new** (Tensor) - A Tensor of shape :math:`(num_step, batch_size, hidden_size)`.
           The data type must be float16 or float32.
         - **hidden_new** (Tensor) - A Tensor of shape :math:`(num_step, batch_size, hidden_size)`.
           The data type must be float16 or float32.
@@ -1210,7 +1228,7 @@ class DynamicGRUV2Grad(PrimitiveWithInfer):
                  num_proj=0,
                  time_major=True,
                  bias_type="double_bias",
-                 gate_order="zrh",
+                 gate_order="rzh",
                  reset_after=True):
         self.cell_depth = validator.check_value_type("cell_depth", cell_depth, [int], self.name)
         self.keep_prob = validator.check_value_type("keep_prob", keep_prob, [float], self.name)
@@ -1266,12 +1284,13 @@ class DynamicGRUV2Grad(PrimitiveWithInfer):
     def infer_dtype(self, x_dtype, winput_dtype, whidden_dtype, y_dtype, init_h_dtype, h_dtype,
                     dy_dtype, dh_dtype, update_dtype, reset_dtype, new_dtype, hnew_dtype, seq_dtype, mask_dtype):
         valid_types = (mstype.float16, mstype.float32)
-        args = {"y_dtype": y_dtype, "init_h_dtype": init_h_dtype, "h_dtype": h_dtype,
-                "dy_dtype": dy_dtype, "dh_dtype": dh_dtype, "update_dtype": update_dtype,
-                "reset_dtype": reset_dtype, "new_dtype": new_dtype, "hnew_dtype": hnew_dtype}
+        args = {"y_dtype": y_dtype, "h_dtype": h_dtype, "dy_dtype": dy_dtype,
+                "dh_dtype": dh_dtype, "update_dtype": update_dtype, "reset_dtype": reset_dtype,
+                "new_dtype": new_dtype, "hnew_dtype": hnew_dtype}
         validator.check_tensor_dtype_valid("x_dtype", x_dtype, valid_types, self.name)
         validator.check_tensor_dtype_valid("winput_dtype", winput_dtype, valid_types, self.name)
         validator.check_tensor_dtype_valid("whidden_dtype", whidden_dtype, valid_types, self.name)
+        validator.check_tensor_dtype_valid("init_h_dtype", init_h_dtype, valid_types, self.name)
         validator.check_tensors_dtypes_same_and_valid(args, valid_types, self.name)
         if seq_dtype is not None:
             validator.check_tensor_dtype_valid("seq_dtype", seq_dtype, valid_types, self.name)
@@ -1384,14 +1403,15 @@ class GatherDGrad(PrimitiveWithInfer):
     """Performs grad of GatherD operation."""
 
     @prim_attr_register
-    def __init__(self, dim=0):
+    def __init__(self, dim=0, shape=None):
         """Initialize GatherDGrad"""
         validator.check_is_int(dim, int)
         self.add_prim_attr("dim", dim)
+        self.out_shape = shape
         self.init_prim_io_names(inputs=['index', 'grad'], outputs=['output'])
 
     def infer_shape(self, index_shape, grad_shape):
-        return grad_shape
+        return self.out_shape
 
     def infer_dtype(self, index_dtype, grad_dtype):
         return grad_dtype
@@ -1560,7 +1580,7 @@ class SmoothL1LossGrad(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, beta=1.0):
-        pass
+        self.add_prim_attr('sigma', beta)
 
     def infer_shape(self, prediction, target, dloss):
         validator.check('prediction shape', prediction, 'target shape', target, Rel.EQ, self.name)
@@ -1911,24 +1931,3 @@ class LRNGrad(PrimitiveWithInfer):
 
     def infer_shape(self, grads, x, y):
         return x
-
-
-class RepeatElementsGrad(PrimitiveWithInfer):
-    """Gradients of RepeatElements operation."""
-
-    @prim_attr_register
-    def __init__(self, rep, axis=0):
-        self.init_prim_io_names(inputs=['dy'], outputs=['dx'])
-        validator.check_value_type("rep", rep, [int], self.name)
-        validator.check_value_type("axis", axis, [int], self.name)
-        self.rep = rep
-        self.axis = axis
-
-    def infer_dtype(self, dy_type):
-        validator.check_type_name("dy_type", dy_type, [mstype.float16, mstype.float32, mstype.int32], self.name)
-        return dy_type
-
-    def infer_shape(self, dy_shape):
-        dx_shape = dy_shape
-        dx_shape[self.axis] = dy_shape[self.axis] // self.rep
-        return dx_shape
