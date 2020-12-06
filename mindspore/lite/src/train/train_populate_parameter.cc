@@ -47,6 +47,7 @@
 #include "src/ops/smooth_l1_loss.h"
 #include "src/ops/smooth_l1_loss_grad.h"
 #include "nnacl/fp32_grad/smooth_l1_loss.h"
+#include "src/ops/arithmetic_grad.h"
 namespace mindspore::kernel {
 
 OpParameter *DefaultPopulateParameter(const mindspore::lite::PrimitiveC *primitive) {
@@ -513,14 +514,14 @@ OpParameter *PopulateArithmeticGradParameter(const mindspore::lite::PrimitiveC *
   }
   memset(arithmetic_param, 0, sizeof(ArithmeticParameter));
   arithmetic_param->op_parameter_.type_ = primitive->Type();
-  arithmetic_param->broadcasting_ = ((lite::Arithmetic *)primitive)->Broadcasting();
-  arithmetic_param->ndim_ = ((lite::Arithmetic *)primitive)->NDims();
+  arithmetic_param->broadcasting_ = ((lite::ArithmeticGrad *)primitive)->Broadcasting();
+  arithmetic_param->ndim_ = ((lite::ArithmeticGrad *)primitive)->NDims();
 
-  auto tmp_shape = ((lite::Arithmetic *)primitive)->InShape0();
+  auto tmp_shape = ((lite::ArithmeticGrad *)primitive)->x1Shape();
   memcpy(arithmetic_param->in_shape0_, static_cast<void *>(tmp_shape.data()), tmp_shape.size() * sizeof(int));
-  tmp_shape = ((lite::Arithmetic *)primitive)->InShape1();
+  tmp_shape = ((lite::ArithmeticGrad *)primitive)->x2Shape();
   memcpy(arithmetic_param->in_shape1_, static_cast<void *>(tmp_shape.data()), tmp_shape.size() * sizeof(int));
-  tmp_shape = ((lite::Arithmetic *)primitive)->OutputShape();
+  tmp_shape = ((lite::ArithmeticGrad *)primitive)->dyShape();
   memcpy(arithmetic_param->out_shape_, static_cast<void *>(tmp_shape.data()), tmp_shape.size() * sizeof(int));
   return reinterpret_cast<OpParameter *>(arithmetic_param);
 }
