@@ -19,7 +19,7 @@ from mindspore.common.parameter import ParameterTuple
 
 def TrainWrap(net, loss_fn=None, optimizer=None, weights=None):
   if loss_fn == None:
-    loss_fn = nn.SoftmaxCrossEntropyWithLogits()
+    loss_fn = nn.SoftmaxCrossEntropyWithLogits(reduction='mean')
   loss_net = nn.WithLossCell(net, loss_fn)
   loss_net.set_train()
   if weights == None:
