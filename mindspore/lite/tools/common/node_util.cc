@@ -140,7 +140,7 @@ static const std::vector<schema::PrimitiveType> needInsertOpList = {
 #ifdef SUPPORT_TRAIN
   schema::PrimitiveType_Eltwise,      schema::PrimitiveType_Activation,
   schema::PrimitiveType_Concat,       schema::PrimitiveType_Power,
-  schema::PrimitiveType_StridedSlice, schema::PrimitiveType_Add,
+  schema::PrimitiveType_StridedSlice,
   schema::PrimitiveType_Split,        schema::PrimitiveType_Slice,
   schema::PrimitiveType_Crop
 #else
