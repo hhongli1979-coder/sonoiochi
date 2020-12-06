@@ -31,7 +31,7 @@ In this example we use the MNIST dataset of handwritten digits as published in [
 
 - The dataset directory structure is as follows:
 
-```python
+```text
 mnist/
 ├── test
 │   ├── t10k-images-idx3-ubyte

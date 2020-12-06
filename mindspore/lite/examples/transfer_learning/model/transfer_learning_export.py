@@ -15,51 +15,48 @@
 """transfer_learning_export."""
 
 import mindspore as M
+from mindspore.train.serialization import load_checkpoint
+from mindspore.common.parameter import ParameterTuple
+from mindspore.train.serialization import export
+from effnet import effnet
+import numpy as np
+from train_utils import TrainWrap
+
 
 class TransferNet(M.nn.Cell):
-  def __init__(self, backbone, head):
-    super(TransferNet, self).__init__()
-    #e = effnet(num_classes=1000)
-    #load_checkpoint("efficient_net_b0.ckpt", e)
-    #self.backbone = e
-    #classifier = M.nn.Dense(1000, num_of_classes)
-    #classifier.weight.set_data(M.Tensor(np.random.normal(0, 0.1, classifier.weight.data.shape).astype("float32")))
-    #classifier.bias.set_data(M.Tensor(np.zeros(classifier.bias.data.shape, dtype="float32")))
-    #self.classifier = classifier
-    self.backbone = backbone
-    self.head = head
-  def construct(self, x):
-    x = self.backbone(x)
-    x = self.head(x)
-    return x
+    def __init__(self, backbone, head):
+        super().__init__(TransferNet)
+        self.backbone = backbone
+        self.head = head
 
-from effnet import effnet
-from mindspore.train.serialization import load_checkpoint
-import numpy as np
-backbone = effnet(num_classes=1000)
-load_checkpoint("efficient_net_b0.ckpt", backbone)
-head = M.nn.Dense(1000, 10)
-head.weight.set_data(M.Tensor(np.random.normal(0, 0.1, head.weight.data.shape).astype("float32")))
-head.bias.set_data(M.Tensor(np.zeros(head.bias.data.shape, dtype="float32")))
+    def construct(self, x):
+        x = self.backbone(x)
+        x = self.head(x)
+        return x
 
 
-n = TransferNet(backbone, head)
+BACKBONE = effnet(num_classes=1000)
+load_checkpoint("efficient_net_b0.ckpt", BACKBONE)
+HEAD = M.nn.Dense(1000, 10)
+HEAD.weight.set_data(M.Tensor(np.random.normal(
+    0, 0.1, HEAD.weight.data.shape).astype("float32")))
+HEAD.bias.set_data(M.Tensor(np.zeros(HEAD.bias.data.shape, dtype="float32")))
 
-from mindspore.common.parameter import ParameterTuple
+n = TransferNet(BACKBONE, HEAD)
+
 trainable_weights_list = []
 trainable_weights_list.extend(n.head.trainable_params())
 trainable_weights = ParameterTuple(trainable_weights_list)
 
-M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
-batch_size = 32
-x=M.Tensor(np.ones((batch_size,3,224,224)), M.float32)
-label = M.Tensor(np.zeros([batch_size, 10]).astype(np.float32))
+M.context.set_context(mode=M.context.PYNATIVE_MODE,
+                      device_target="GPU", save_graphs=False)
+BATCH_SIZE = 32
+X = M.Tensor(np.ones((BATCH_SIZE, 3, 224, 224)), M.float32)
+label = M.Tensor(np.zeros([BATCH_SIZE, 10]).astype(np.float32))
 
-from train_utils import TrainWrap
-from mindspore.train.serialization import export
-sgd=M.nn.SGD(trainable_weights, learning_rate=0.0015, momentum=0.9, dampening=0.01, weight_decay=0.0, nesterov=False, loss_scale=1.0)
+sgd = M.nn.SGD(trainable_weights, learning_rate=0.0015, momentum=0.9,
+               dampening=0.01, weight_decay=0.0, nesterov=False, loss_scale=1.0)
 net = TrainWrap(n, optimizer=sgd, weights=trainable_weights)
-export(net, x, label, file_name="transfer_learning_tod.mindir", file_format='MINDIR')
+export(net, X, label, file_name="transfer_learning_tod.mindir", file_format='MINDIR')
 
 print("Exported")
-

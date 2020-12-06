@@ -14,8 +14,6 @@
 # ============================================================================
 """lenet_export."""
 
-import sys
-sys.path.append('../../../../../model_zoo/official/cv/lenet/src/')
 from mindspore import context, Tensor
 import mindspore.common.dtype as mstype
 from mindspore.train.serialization import export
@@ -28,9 +26,9 @@ n = LeNet5()
 n.set_train()
 context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", save_graphs=False)
 
-batch_size = 32
-x = Tensor(np.ones((batch_size, 1, 32, 32)), mstype.float32)
-label = Tensor(np.zeros([batch_size, 10]).astype(np.float32))
+BATCH_SIZE = 32
+x = Tensor(np.ones((BATCH_SIZE, 1, 32, 32)), mstype.float32)
+label = Tensor(np.zeros([BATCH_SIZE, 10]).astype(np.float32))
 net = TrainWrap(n)
 export(net, x, label, file_name="lenet_tod.mindir", file_format='MINDIR')
 
