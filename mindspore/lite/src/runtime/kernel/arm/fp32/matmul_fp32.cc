@@ -58,16 +58,19 @@ void MatmulCPUKernel::FreeTmpBuffer() {
 }
 
 int MatmulCPUKernel::MallocMatrixABuffer() {
-  auto a_shape = in_tensors_[0]->shape();
+  auto a_shape = in_tensors_.at(0)->shape();
   int batch = 1;
+  MS_ASSERT(a_shape.size() >= 2);
   for (size_t i = 0; i < a_shape.size() - 2; ++i) {
     batch *= a_shape[i];
   }
   params_->batch = batch;
   params_->row_ = params_->a_transpose_ ? a_shape[a_shape.size() - 1] : a_shape[a_shape.size() - 2];
-#ifdef ENABLE_ARM64
+#ifdef ENABLE_ARM
   if (params_->a_init_shape_ && params_->row_ == 1) {
     is_vector_a_ = true;
+  } else {
+    is_vector_a_ = false;
   }
 #endif
   params_->deep_ = params_->a_transpose_ ? a_shape[a_shape.size() - 2] : a_shape[a_shape.size() - 1];
@@ -75,18 +78,10 @@ int MatmulCPUKernel::MallocMatrixABuffer() {
   params_->row_12_ = UP_ROUND(params_->row_, C12NUM);
 
 #if defined(ENABLE_ARM32) || defined(ENABLE_X86_64_SSE)
-  if (params_->a_const_) {
-    a_pack_ptr_ = reinterpret_cast<float *>(malloc(params_->batch * params_->row_4_ * params_->deep_ * sizeof(float)));
-  } else {
-    a_pack_ptr_ = reinterpret_cast<float *>(
-      context_->allocator->Malloc(params_->batch * params_->row_4_ * params_->deep_ * sizeof(float)));
-  }
-  if (a_pack_ptr_ == nullptr) {
-    FreeTmpBuffer();
-    return RET_MEMORY_FAILED;
-  }
+  int row_tmp = is_vector_a_ ? 1 : params_->row_4_;
 #else
   int row_tmp = is_vector_a_ ? 1 : params_->row_12_;
+#endif
   if (params_->a_const_) {
     a_pack_ptr_ = reinterpret_cast<float *>(malloc(params_->batch * row_tmp * params_->deep_ * sizeof(float)));
   } else {
@@ -97,16 +92,17 @@ int MatmulCPUKernel::MallocMatrixABuffer() {
     FreeTmpBuffer();
     return RET_MEMORY_FAILED;
   }
-#endif
+
   return RET_OK;
 }
 
 int MatmulCPUKernel::MallocMatrixBBuffer() {
-  auto b_shape = in_tensors_[1]->shape();
+  auto b_shape = in_tensors_.at(1)->shape();
   if (b_shape.empty()) {
     return RET_OK;
   }
   int batch = 1;
+  MS_ASSERT(b_shape.size() >= 2);
   for (size_t i = 0; i < b_shape.size() - 2; ++i) {
     batch *= b_shape[i];
   }
@@ -133,11 +129,11 @@ int MatmulCPUKernel::MallocMatrixBBuffer() {
 }
 
 int MatmulCPUKernel::InitBias() {
-  auto b_shape = in_tensors_[1]->shape();
-  auto c_shape = out_tensors_[0]->shape();
+  auto b_shape = in_tensors_.at(1)->shape();
+  auto c_shape = out_tensors_.at(0)->shape();
   params_->col_ = params_->b_const_
-                    ? (params_->b_transpose_ ? b_shape[b_shape.size() - 2] : b_shape[b_shape.size() - 1])
-                    : (c_shape[c_shape.size() - 1]);
+                    ? (params_->b_transpose_ ? b_shape.at(b_shape.size() - 2) : b_shape.at(b_shape.size() - 1))
+                    : (c_shape.at(c_shape.size() - 1));
   params_->col_8_ = UP_ROUND(params_->col_, 8);
   auto col_tmp = is_vector_a_ ? params_->col_ : params_->col_8_;
   if (bias_ptr_ == nullptr) {
@@ -221,15 +217,15 @@ void MatmulCPUKernel::InitMatrixB(const float *src_ptr, float *dst_ptr) {
 }
 
 int MatmulCPUKernel::Init() {
-  params_->a_const_ = (in_tensors_[0]->data_c() != nullptr);
-  params_->b_const_ = (in_tensors_[1]->data_c() != nullptr);
+  params_->a_const_ = (in_tensors_.at(0)->data_c() != nullptr);
+  params_->b_const_ = (in_tensors_.at(1)->data_c() != nullptr);
   if (params_->a_const_) {
     auto ret = MallocMatrixABuffer();
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Matmul fp32 malloc matrix Ａ buffer failed";
       return RET_ERROR;
     }
-    InitMatrixA(reinterpret_cast<float *>(in_tensors_[0]->data_c()), a_pack_ptr_);
+    InitMatrixA(reinterpret_cast<float *>(in_tensors_.at(0)->data_c()), a_pack_ptr_);
     a_ptr_ = a_pack_ptr_;
   }
   if (params_->b_const_) {
@@ -238,7 +234,7 @@ int MatmulCPUKernel::Init() {
       MS_LOG(ERROR) << "Matmul fp32 malloc matrix B buffer failed";
       return RET_ERROR;
     }
-    InitMatrixB(reinterpret_cast<float *>(in_tensors_[1]->data_c()), b_pack_ptr_);
+    InitMatrixB(reinterpret_cast<float *>(in_tensors_.at(1)->data_c()), b_pack_ptr_);
     b_ptr_ = b_pack_ptr_;
     // init bias
     ret = InitBias();
@@ -261,7 +257,6 @@ int MatmulCPUKernel::RunImpl(int task_id) {
   MS_ASSERT(cur_a_ptr_);
   MS_ASSERT(b);
   MS_ASSERT(c);
-  MS_ASSERT(bias);
   if (is_vector_a_) {
     MatVecMul(cur_a_ptr_, b, c, bias, ActType_No, params_->deep_, cur_oc);
   } else {
@@ -281,9 +276,9 @@ int MatmulFloatRun(void *cdata, int task_id) {
 }
 
 int MatmulCPUKernel::Run() {
-  auto a_src = reinterpret_cast<float *>(in_tensors_[0]->data_c());
-  auto b_src = reinterpret_cast<float *>(in_tensors_[1]->data_c());
-  auto c_src = reinterpret_cast<float *>(out_tensors_[0]->data_c());
+  auto a_src = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
+  auto b_src = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
+  auto c_src = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
 
   if (!params_->a_const_ || IsTrain()) {
     if (a_pack_ptr_ != nullptr) {
@@ -356,8 +351,8 @@ int MatmulCPUKernel::Run() {
 
 int MatmulCPUKernel::Eval() {
   // Copy weights after training
-  auto a_src = reinterpret_cast<float *>(in_tensors_[0]->data_c());
-  auto b_src = reinterpret_cast<float *>(in_tensors_[1]->data_c());
+  auto a_src = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
+  auto b_src = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
   LiteKernel::Eval();
   if (params_->a_const_) {
     if (a_pack_ptr_ == nullptr) {

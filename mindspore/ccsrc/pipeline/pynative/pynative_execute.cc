@@ -280,6 +280,19 @@ std::string GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info,
   const auto &attr_map = op_prim->evaluate_added_attrs();
   (void)std::for_each(attr_map.begin(), attr_map.end(),
                       [&](const auto &element) { (void)graph_info.append(element.second->ToString() + "_"); });
+
+  // Add output information(shape, type id) of the operator to graph_info to solve the problem of cache missing
+  // caused by operators like DropoutGenMask whose output is related to values of input when input shapes are
+  // the same but values are different
+  auto abstr = op_exec_info->abstract;
+  MS_EXCEPTION_IF_NULL(abstr);
+  auto build_shape = abstr->BuildShape();
+  MS_EXCEPTION_IF_NULL(build_shape);
+  (void)graph_info.append(build_shape->ToString() + "_");
+  auto build_type = abstr->BuildType();
+  MS_EXCEPTION_IF_NULL(build_type);
+  (void)graph_info.append(std::to_string(build_type->type_id()) + "_");
+
   return graph_info;
 }
 
@@ -313,6 +326,18 @@ py::object RunOpInVM(const OpExecInfoPtr &op_exec_info, PynativeStatusCode *stat
     *status = PYNATIVE_OP_NOT_IMPLEMENTED_ERR;
     py::tuple err_ret(0);
     return std::move(err_ret);
+  }
+  if (op_exec_info->op_name == "stop_gradient" && py::isinstance<tensor::Tensor>(result)) {
+    py::tuple tuple_result(1);
+    auto tensor = py::cast<tensor::TensorPtr>(result);
+    MS_EXCEPTION_IF_NULL(tensor);
+    auto new_tensor = std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape(), tensor->data_ptr());
+    new_tensor->set_device_address(tensor->device_address());
+    new_tensor->set_sync_status(tensor->sync_status());
+    tuple_result[0] = new_tensor;
+    *status = PYNATIVE_SUCCESS;
+    MS_LOG(INFO) << "RunOpInVM end";
+    return std::move(tuple_result);
   }
 
   // execute op
@@ -469,21 +494,6 @@ void ConstructInputTensor(const OpExecInfoPtr &op_run_info, std::vector<int64_t>
     tensors_mask->insert(tensors_mask->end(), new_mask.begin(), new_mask.end());
   }
   op_prim->EndRecordAddAttr();
-}
-
-void EraseValueNodeTensor(const std::vector<int64_t> &tensors_mask, std::vector<tensor::TensorPtr> *input_tensors) {
-  MS_EXCEPTION_IF_NULL(input_tensors);
-  if (input_tensors->size() != tensors_mask.size()) {
-    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors->size() << " should be equal to tensors mask size "
-                      << tensors_mask.size();
-  }
-  std::vector<tensor::TensorPtr> new_input_tensors;
-  for (size_t index = 0; index < tensors_mask.size(); ++index) {
-    if (tensors_mask[index] != kValueNodeTensorMask) {
-      new_input_tensors.emplace_back(input_tensors->at(index));
-    }
-  }
-  *input_tensors = new_input_tensors;
 }
 
 BaseRef TransformBaseRefListToTuple(const BaseRef &base_ref) {
@@ -1009,6 +1019,8 @@ void PynativeExecutor::UpdateAbstractAndDeviceAddress(const OpExecInfoPtr &op_ex
     });
     return;
   }
+  auto ms_context = MsContext::GetInstance();
+  auto target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   const auto &tensor_id_list = op_index_with_tensor_id_[op_index];
   for (size_t i = 0; i < tensor_id_list.size(); ++i) {
     auto tensor_id = tensor_id_list[i];
@@ -1018,7 +1030,20 @@ void PynativeExecutor::UpdateAbstractAndDeviceAddress(const OpExecInfoPtr &op_ex
       std::for_each(tensors_in_value_node.begin(), tensors_in_value_node.end(), [&](tensor::TensorPtr &tensor) {
         tensor->set_shape(new_tensor->shape());
         tensor->set_data_type(new_tensor->data_type());
-        tensor->set_device_address(new_tensor->device_address());
+        if (target != kCPUDevice) {
+          tensor->set_device_address(new_tensor->device_address());
+        } else {
+          auto old_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+          auto new_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(new_tensor->device_address());
+          auto old_ptr = old_device_address->GetMutablePtr();
+          auto new_ptr = new_device_address->GetPtr();
+          MS_EXCEPTION_IF_NULL(old_ptr);
+          MS_EXCEPTION_IF_NULL(new_ptr);
+          auto ret = memcpy_s(old_ptr, old_device_address->GetSize(), new_ptr, new_device_address->GetSize());
+          if (ret != EOK) {
+            MS_LOG(EXCEPTION) << "Memory copy failed. ret: " << ret;
+          }
+        }
       });
     }
   }
@@ -1279,12 +1304,9 @@ py::object PynativeExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynati
   MS_LOG(INFO) << "Start run op [" << op_exec_info->op_name << "] with backend policy ms";
   auto ms_context = MsContext::GetInstance();
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
-  std::string device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target != kAscendDevice && device_target != kGPUDevice) {
-    MS_EXCEPTION(ArgumentError) << "Device target [" << device_target << "] is not supported in Pynative mode";
-  }
 
   if (session == nullptr) {
+    std::string device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
     session = session::SessionFactory::Get().Create(device_target);
     MS_EXCEPTION_IF_NULL(session);
     session->Init(ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
@@ -1302,10 +1324,8 @@ py::object PynativeExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynati
                                     op_exec_info->is_mixed_precision_cast,
                                     op_exec_info->next_op_name,
                                     op_exec_info->next_input_index};
-  session->BuildOp(&op_run_info, graph_info, input_tensors, tensors_mask);
-  EraseValueNodeTensor(tensors_mask, &input_tensors);
   VectorRef outputs;
-  session->RunOp(&op_run_info, graph_info, input_tensors, &outputs);
+  session->RunOp(&op_run_info, graph_info, &input_tensors, &outputs, tensors_mask);
   auto result = BaseRefToPyData(outputs);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   *status = PYNATIVE_SUCCESS;

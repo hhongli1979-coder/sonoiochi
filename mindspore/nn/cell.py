@@ -20,6 +20,7 @@ import os
 from collections import OrderedDict
 import numpy
 from mindspore import log as logger
+from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
 from .. import context
 from ..common import dtype as mstype
 from ..common.api import _executor, _pynative_exec
@@ -86,6 +87,7 @@ class Cell(Cell_):
         self._phase = 'train'
         self._parameter_layout_dict = {}
         self._create_time = int(time.time() * 1e9)
+        self.phase_prefix = ""
         init_backend()
 
         # call gc to release GE session resources used by non-used cell objects
@@ -236,7 +238,7 @@ class Cell(Cell_):
 
     def get_func_graph_proto(self):
         """Return graph binary proto."""
-        return _executor._get_func_graph_proto(self.phase + "." + str(self.create_time), "anf_ir", True)
+        return _executor._get_func_graph_proto(self, self.phase + "." + str(self.create_time), "anf_ir", True)
 
     def __getattr__(self, name):
         if '_params' in self.__dict__:
@@ -619,6 +621,8 @@ class Cell(Cell_):
             raise KeyError("Duplicated parameter name '{}'.".format(param_name))
         if not isinstance(param, Parameter) and param is not None:
             raise TypeError("The type of parameter should be 'Parameter' if not None.")
+        if isinstance(param, Parameter) and param.name == PARAMETER_NAME_DEFAULT:
+            param.name = param_name
         self._params[param_name] = param
 
     def cast_param(self, param):
@@ -1060,7 +1064,7 @@ class Cell(Cell_):
         Args:
             recurse (bool): Whether sets the trainable parameters of subcells. Default: True.
             init_in_server (bool): Whether trainable parameters updated by parameter server are
-            initialized on server. Default: False.
+                initialized on server. Default: False.
         """
         params = self.trainable_params(recurse)
         for param in params:

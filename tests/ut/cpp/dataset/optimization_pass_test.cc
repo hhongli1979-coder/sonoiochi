@@ -35,7 +35,8 @@ class MindDataTestOptimizationPass : public UT::DatasetOpTesting {
 
   // this recursive function helps build a ExecutionTree from a IR node, it is copied from TreeAdapter
   Status DFSBuild(std::shared_ptr<DatasetNode> ir, std::shared_ptr<DatasetOp> *op, ExecutionTree *tree) {
-    std::vector<std::shared_ptr<DatasetOp>> ops = ir->Build();
+    std::vector<std::shared_ptr<DatasetOp>> ops;
+    RETURN_IF_NOT_OK(ir->Build(&ops));
     CHECK_FAIL_RETURN_UNEXPECTED(!ops.empty() && tree != nullptr && op != nullptr, "Fail To Build Tree.");
     (*op) = ops.front();
     RETURN_IF_NOT_OK(tree->AssociateNode(*op));
@@ -82,7 +83,7 @@ TEST_F(MindDataTestOptimizationPass, MindDataTestOutputShapeAndTypePass) {
   };
 
   exe_tree->SetPrePassOverride(pass);
-  ASSERT_OK(exe_tree->PrepareTreePreAction());
+  ASSERT_OK(exe_tree->PreAction());
   std::stringstream ss;
 
   // print the tree in std::string as a way to verify that nodes are indeed removed
@@ -95,9 +96,9 @@ TEST_F(MindDataTestOptimizationPass, MindDataTestOutputShapeAndTypePass) {
   //        +- ( 4) <RandomDataOp>: [workers: 4] [total rows: 44]
   //
 
-  // verify that Shuffle and RepeatOp are removed, but Batch and ProjectOp are not
-  EXPECT_EQ(ss_str.find("ShuffleOp"), ss_str.npos);
-  EXPECT_EQ(ss_str.find("RepeatOp"), ss_str.npos);
+  // verify that no ops are removed, but Batch and ProjectOp are not
+  EXPECT_NE(ss_str.find("ShuffleOp"), ss_str.npos);
+  EXPECT_NE(ss_str.find("RepeatOp"), ss_str.npos);
   EXPECT_NE(ss_str.find("ProjectOp"), ss_str.npos);
   EXPECT_NE(ss_str.find("BatchOp"), ss_str.npos);
 }
@@ -123,14 +124,14 @@ TEST_F(MindDataTestOptimizationPass, MindDataTestDatasetSizePass) {
   };
 
   exe_tree->SetPrePassOverride(pass);
-  ASSERT_OK(exe_tree->PrepareTreePreAction());
+  ASSERT_OK(exe_tree->PreAction());
   std::stringstream ss;
   // print the tree in std::string as a way to verify that nodes are indeed removed
   exe_tree->Print(ss);
   std::string ss_str = ss.str();
 
-  // verify that Shuffle and RepeatOp are removed, but Batch and ProjectOp are not
-  EXPECT_EQ(ss_str.find("ShuffleOp"), ss_str.npos);
+  // verify that no ops are removed, but Batch and ProjectOp are not
+  EXPECT_NE(ss_str.find("ShuffleOp"), ss_str.npos);
   EXPECT_NE(ss_str.find("RepeatOp"), ss_str.npos);
   EXPECT_NE(ss_str.find("ProjectOp"), ss_str.npos);
   EXPECT_NE(ss_str.find("BatchOp"), ss_str.npos);

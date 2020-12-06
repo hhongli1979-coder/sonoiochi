@@ -29,7 +29,10 @@ namespace dataset {
 class EpochCtrlNode : public DatasetNode {
  public:
   /// \brief Constructor
-  explicit EpochCtrlNode(std::shared_ptr<DatasetNode> child, int32_t num_epochs);
+  explicit EpochCtrlNode(int32_t num_epochs) : num_epochs_(num_epochs) {}
+
+  /// \brief Constructor
+  EpochCtrlNode(std::shared_ptr<DatasetNode> child, int32_t num_epochs);
 
   /// \brief Destructor
   ~EpochCtrlNode() = default;
@@ -47,8 +50,9 @@ class EpochCtrlNode : public DatasetNode {
   std::shared_ptr<DatasetNode> Copy() override;
 
   /// \brief a base class override function to create the required runtime dataset op objects for this class
-  /// \return shared pointer to the list of newly created DatasetOps
-  std::vector<std::shared_ptr<DatasetOp>> Build() override;
+  /// \param node_ops - A vector containing shared pointer to the Dataset Ops that this object will create
+  /// \return Status Status::OK() if build successfully
+  Status Build(std::vector<std::shared_ptr<DatasetOp>> *node_ops) override;
 
   /// \brief Parameters validation
   /// \return Status Status::OK() if all the parameters are valid

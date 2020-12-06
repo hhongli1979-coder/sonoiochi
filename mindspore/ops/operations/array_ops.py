@@ -73,13 +73,23 @@ class _ScatterOp_Dynamic(PrimitiveWithCheck):
     """
     Defines Scatter operators with dynamic shape
     """
+    __mindspore_signature__ = (
+        sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
 
     def _check_scatter_shape(self, x_shape, indices_shape, updates_shape, prim_name):
-        if np.all(np.array(x_shape) != -1):
-            if indices_shape != [-1] and updates_shape and updates_shape != indices_shape + x_shape[1:]:
-                raise ValueError(f"For '{prim_name}', "
-                                 f"updates_shape = indices_shape + x_shape[1:], but got x_shape: {x_shape}, "
-                                 f"indices_shape: {indices_shape}, updates_shape: {updates_shape}.")
+        # x_shape cannot be dynamic
+        if np.any(np.array(x_shape) == -1):
+            raise ValueError(f"x does not support dynamic shape")
+        # support indices and updates dynamic
+        if np.any(np.array(indices_shape) == -1) or np.any(np.array(updates_shape) == -1):
+            pass
+        elif indices_shape != [-1] and updates_shape and updates_shape != indices_shape + x_shape[1:]:
+            raise ValueError(f"For '{prim_name}', "
+                             f"updates_shape = indices_shape + x_shape[1:], but got x_shape: {x_shape}, "
+                             f"indices_shape: {indices_shape}, updates_shape: {updates_shape}.")
 
     @prim_attr_register
     def __init__(self, use_locking=False):
@@ -797,7 +807,7 @@ class GatherV2(PrimitiveWithCheck):
     def __check__(self, params, indices, axis):
         validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
         validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
-        validator.check_subclass("axis", axis['dtype'], [mstype.tensor, mstype.int_], self.name)
+        validator.check_subclass("axis", axis['dtype'], [mstype.int_], self.name)
 
 
 class SparseGatherV2(GatherV2):
@@ -823,6 +833,10 @@ class SparseGatherV2(GatherV2):
         >>> input_indices = Tensor(np.array([1, 2]), mindspore.int32)
         >>> axis = 1
         >>> out = ops.SparseGatherV2()(input_params, input_indices, axis)
+        >>> print(out)
+        [[2. 7.]
+         [4. 54.]
+         [2. 55.]]
     """
 
 
@@ -1151,8 +1165,8 @@ class Ones(PrimitiveWithInfer):
         >>> ones = ops.Ones()
         >>> output = ones((2, 2), mindspore.float32)
         >>> print(output)
-        [[1.0, 1.0],
-         [1.0, 1.0]]
+        [[1. 1.]
+         [1. 1.]]
     """
 
     @prim_attr_register
@@ -1204,8 +1218,8 @@ class Zeros(PrimitiveWithInfer):
         >>> zeros = ops.Zeros()
         >>> output = zeros((2, 2), mindspore.float32)
         >>> print(output)
-        [[0.0, 0.0],
-         [0.0, 0.0]]
+        [[0. 0.]
+         [0. 0.]]
 
     """
 
@@ -1632,6 +1646,8 @@ class ArgMaxWithValue(PrimitiveWithInfer):
     Examples:
         >>> input_x = Tensor(np.random.rand(5), mindspore.float32)
         >>> index, output = ops.ArgMaxWithValue()(input_x)
+        >>> print(index, output)
+        2 0.87173676
     """
 
     @prim_attr_register
@@ -1850,8 +1866,10 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         validator.check_positive_int(segment_ids_shp_len, "rank of segment_ids", self.name)
         validator.check(f'rank of input_x', len(x_shp),
                         'rank of segments_id', len(segment_ids_shp), Rel.GE, self.name)
-        for i, value in enumerate(segment_ids_shp):
-            validator.check("ids[%d]" % i, value, 'input[%d]' % i, x_shp[i], Rel.EQ, self.name)
+        if (not -1 in x_shp and not -1 in segment_ids_shp):
+            # only validate when both shapes fully known
+            for i, value in enumerate(segment_ids_shp):
+                validator.check("ids[%d]" % i, value, 'input[%d]' % i, x_shp[i], Rel.EQ, self.name)
         num_segments_v = num_segments['value']
         num_segments_type = num_segments['dtype']
         validator.check_subclass("num_segments", num_segments_type, [mstype.tensor, mstype.number], self.name)
@@ -1915,6 +1933,7 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
     def __init__(self):
         """Initialize UnsortedSegmentMin"""
         self.init_prim_io_names(inputs=['x', 'segment_ids', 'num_segments'], outputs=['y'])
+        self.add_prim_attr("dynamic_shape_depends", [2])
 
     def __check__(self, x, segment_ids, num_segments):
         segment_ids_shape = segment_ids['shape']
@@ -1925,7 +1944,7 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
         num_segments_type = num_segments['dtype']
         validator.check_subclass("num_segments", num_segments_type, [mstype.tensor, mstype.number], self.name)
         if isinstance(num_segments_type, type(mstype.tensor)):
-            validator.check_tensor_dtype_valid("num_segments", num_segments_type, [mstype.int64],
+            validator.check_tensor_dtype_valid("num_segments", num_segments_type, [mstype.int32, mstype.int64],
                                                self.name)
         else:
             validator.check_value_type('num_segments', num_segments['value'], [int], self.name)
@@ -1978,7 +1997,7 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
         num_segments_type = num_segments['dtype']
         validator.check_subclass("num_segments", num_segments_type, [mstype.tensor, mstype.number], self.name)
         if isinstance(num_segments_type, type(mstype.tensor)):
-            validator.check_tensor_dtype_valid("num_segments", num_segments_type, [mstype.int64],
+            validator.check_tensor_dtype_valid("num_segments", num_segments_type, [mstype.int32, mstype.int64],
                                                self.name)
         else:
             validator.check_value_type('num_segments', num_segments['value'], [int], self.name)
@@ -2483,7 +2502,7 @@ class Select(PrimitiveWithInfer):
         Tensor, has the same shape as `input_x`. The shape is :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> select = ops.Select()
@@ -2608,6 +2627,7 @@ class StridedSlice(PrimitiveWithInfer):
     Outputs:
         Tensor.
         The output is explained by following example.
+
             - In the 0th dimension, begin is 1, end is 2, and strides is 1,
               because :math:`1+1=2\geq2`, the interval is :math:`[1,2)`.
               Thus, return the element with :math:`index = 1` in 0th dimension, i.e., [[3, 3, 3], [4, 4, 4]].
@@ -2622,7 +2642,7 @@ class StridedSlice(PrimitiveWithInfer):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
-    Examples
+    Examples:
         >>> input_x = Tensor([[[1, 1, 1], [2, 2, 2]], [[3, 3, 3], [4, 4, 4]],
         ...                   [[5, 5, 5], [6, 6, 6]]], mindspore.float32)
         >>> slice = ops.StridedSlice()
@@ -3109,7 +3129,7 @@ class ScatterUpdate(_ScatterOp_Dynamic):
         Tensor, has the same shape and type as `input_x`.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> np_x = np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]])
@@ -3345,7 +3365,8 @@ class ScatterSub(_ScatterOp):
         >>> scatter_sub = ops.ScatterSub()
         >>> output = scatter_sub(input_x, indices, updates)
         >>> print(output)
-        [[-1.0, -1.0, -1.0], [-1.0, -1.0, -1.0]]
+        [[-1. -1. -1.]
+         [-1. -1. -1.]]
     """
 
 
@@ -4100,14 +4121,14 @@ class Meshgrid(PrimitiveWithInfer):
         Tensors, A Tuple of N N-D Tensor objects.
 
     Examples:
-        >>> x = np.array([1, 2, 3, 4]).astype(np.int32)
-        >>> y = np.array([5, 6, 7]).astype(np.int32)
-        >>> z = np.array([8, 9, 0, 1, 2]).astype(np.int32)
+        >>> x = Tensor(np.array([1, 2, 3, 4]).astype(np.int32))
+        >>> y = Tensor(np.array([5, 6, 7]).astype(np.int32))
+        >>> z = Tensor(np.array([8, 9, 0, 1, 2]).astype(np.int32))
         >>> inputs = (x, y, z)
         >>> meshgrid = ops.Meshgrid(indexing="xy")
         >>> output = meshgrid(inputs)
         >>> print(output)
-        (Tensor(shape=[3, 4, 6], dtype=UInt32, value=
+        (Tensor(shape=[3, 4, 6], dtype=Int32, value=
          [[[1, 1, 1, 1, 1],
           [2, 2, 2, 2, 2],
           [3, 3, 3, 3, 3],
@@ -4120,7 +4141,7 @@ class Meshgrid(PrimitiveWithInfer):
           [2, 2, 2, 2, 2],
           [3, 3, 3, 3, 3],
           [4, 4, 4, 4, 4]]]),
-         Tensor(shape=[3, 4, 6], dtype=UInt32, value=
+         Tensor(shape=[3, 4, 6], dtype=Int32, value=
          [[[5, 5, 5, 5, 5],
           [5, 5, 5, 5, 5],
           [5, 5, 5, 5, 5],
@@ -4133,7 +4154,7 @@ class Meshgrid(PrimitiveWithInfer):
           [7, 7, 7, 7, 7],
           [7, 7, 7, 7, 7],
           [7, 7, 7, 7, 7]]]),
-         Tensor(shape=[3, 4, 6], dtype=UInt32, value=
+         Tensor(shape=[3, 4, 6], dtype=Int32, value=
          [[[8, 9, 0, 1, 2],
           [8, 9, 0, 1, 2],
           [8, 9, 0, 1, 2],
@@ -4607,6 +4628,8 @@ class Identity(PrimitiveWithInfer):
         """Initialize identity"""
 
     def __infer__(self, x):
+        validator.check_subclass("x", x['dtype'], mstype.tensor, self.name)
+        validator.check_tensor_dtype_valid('x', x['dtype'], mstype.number_type + (mstype.bool_,), self.name)
         out = {'shape': x['shape'],
                'dtype': x['dtype'],
                'value': None}

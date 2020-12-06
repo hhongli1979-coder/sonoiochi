@@ -23,13 +23,16 @@
 #include "nnacl/op_base.h"
 
 typedef struct OneHotParameter {
+  // Primitive parameter
   OpParameter op_parameter_;
   int axis_;
+  // other parameter
   int depth_;
   float on_value_;
   float off_value_;
   int outer_size_;
   int inner_size_;
+  bool support_neg_index_;  // if true, support neg index in indices tensor; if false, set off_value on neg index.
 } OneHotParameter;
 
 #ifdef __cplusplus

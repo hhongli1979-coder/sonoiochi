@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "minddata/dataset/engine/datasetops/batch_op.h"
+#include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/status.h"
 namespace mindspore {
 namespace dataset {
@@ -91,28 +92,64 @@ Status BatchNode::ValidateParams() {
   return Status::OK();
 }
 
-std::vector<std::shared_ptr<DatasetOp>> BatchNode::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
+Status BatchNode::Build(std::vector<std::shared_ptr<DatasetOp>> *node_ops) {
 #ifdef ENABLE_PYTHON
   // if col_order_ isn't empty, then a project node needs to be attached after batch node. (same as map)
-  // this means project_node needs to be the parent of batch_node. this means node_ops = [project_node, batch_node]
+  // this means project_node needs to be the parent of batch_node. this means *node_ops = [project_node, batch_node]
   if (!col_order_.empty()) {
     auto project_op = std::make_shared<ProjectOp>(col_order_);
-    node_ops.push_back(project_op);
+    node_ops->push_back(project_op);
   }
 
-  node_ops.push_back(std::make_shared<BatchOp>(batch_size_, drop_remainder_, pad_, connector_que_size_, num_workers_,
-                                               in_col_names_, out_col_names_, batch_size_func_, batch_map_func_,
-                                               pad_map_));
+  node_ops->push_back(std::make_shared<BatchOp>(batch_size_, drop_remainder_, pad_, connector_que_size_, num_workers_,
+                                                in_col_names_, out_col_names_, batch_size_func_, batch_map_func_,
+                                                pad_map_));
 #else
-  node_ops.push_back(std::make_shared<BatchOp>(batch_size_, drop_remainder_, pad_, connector_que_size_, num_workers_,
-                                               in_col_names_, pad_map_));
+  node_ops->push_back(std::make_shared<BatchOp>(batch_size_, drop_remainder_, pad_, connector_que_size_, num_workers_,
+                                                in_col_names_, pad_map_));
 #endif
 
-  return node_ops;
+  return Status::OK();
 }
 
+// Get Dataset size
+Status BatchNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size_getter, bool estimate,
+                                 int64_t *dataset_size) {
+  if (dataset_size_ > 0) {
+    *dataset_size = dataset_size_;
+    return Status::OK();
+  }
+#ifdef ENABLE_PYTHON
+  if (batch_size_func_) {
+    RETURN_IF_NOT_OK(size_getter->DryRun(shared_from_this(), dataset_size));
+    dataset_size_ = *dataset_size;
+    return Status::OK();
+  }
+#endif
+  int64_t num_rows;
+  RETURN_IF_NOT_OK(children_[0]->GetDatasetSize(size_getter, estimate, &num_rows));
+  if (num_rows > 0 && batch_size_ > 0) {
+    if (drop_remainder_) {
+      num_rows = static_cast<int64_t>(floor(num_rows / (1.0 * batch_size_)));
+    } else {
+      num_rows = static_cast<int64_t>(ceil(num_rows / (1.0 * batch_size_)));
+    }
+  }
+  *dataset_size = num_rows;
+  dataset_size_ = num_rows;
+  return Status::OK();
+}
+
+// Visitor accepting method for IRNodePass
+Status BatchNode::Accept(IRNodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->Visit(shared_from_base<BatchNode>(), modified);
+}
+
+// Visitor accepting method for IRNodePass
+Status BatchNode::AcceptAfter(IRNodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->VisitAfter(shared_from_base<BatchNode>(), modified);
+}
 }  // namespace dataset
 }  // namespace mindspore

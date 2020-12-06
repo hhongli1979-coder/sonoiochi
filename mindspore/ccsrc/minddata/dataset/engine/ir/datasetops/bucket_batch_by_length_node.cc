@@ -46,25 +46,51 @@ BucketBatchByLengthNode::BucketBatchByLengthNode(
 
 std::shared_ptr<DatasetNode> BucketBatchByLengthNode::Copy() {
   auto node = std::make_shared<BucketBatchByLengthNode>(nullptr, column_names_, bucket_boundaries_, bucket_batch_sizes_,
-                                                        element_length_function_, pad_info_, pad_to_bucket_boundary_);
+                                                        element_length_function_, pad_info_, pad_to_bucket_boundary_,
+                                                        drop_remainder_);
   return node;
 }
 
 void BucketBatchByLengthNode::Print(std::ostream &out) const {
-  out << Name() + "(columns:" + PrintColumns(column_names_) + ",...)";
+  out << Name() + "(columns:" + PrintColumns(column_names_);
+  int i = 0;
+  for (auto it : bucket_boundaries_) {
+    if (i == 0) {
+      out << ",bucket_boundaries:{";
+    }
+    out << it;
+    if (i < bucket_boundaries_.size() - 1) {
+      out << ",";
+    } else {
+      out << "}";
+    }
+    i++;
+  }
+  i = 0;
+  for (auto it : bucket_batch_sizes_) {
+    if (i == 0) {
+      out << ",bucket_batch_sizes:{";
+    }
+    out << it;
+    if (i < bucket_batch_sizes_.size() - 1) {
+      out << ",";
+    } else {
+      out << "}";
+    }
+    i++;
+  }
+  out << ")";
 }
 
-std::vector<std::shared_ptr<DatasetOp>> BucketBatchByLengthNode::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
+Status BucketBatchByLengthNode::Build(std::vector<std::shared_ptr<DatasetOp>> *node_ops) {
   bucket_boundaries_.insert(bucket_boundaries_.begin(), 0);
-  node_ops.push_back(std::make_shared<BucketBatchByLengthOp>(
+  node_ops->push_back(std::make_shared<BucketBatchByLengthOp>(
     column_names_, bucket_boundaries_, bucket_batch_sizes_, element_length_function_, pad_info_,
     pad_to_bucket_boundary_, drop_remainder_, connector_que_size_));
   if (bucket_boundaries_[0] == 0) {
     bucket_boundaries_.erase(bucket_boundaries_.begin());
   }
-  return node_ops;
+  return Status::OK();
 }
 
 Status BucketBatchByLengthNode::ValidateParams() {
@@ -127,6 +153,5 @@ Status BucketBatchByLengthNode::ValidateParams() {
 
   return Status::OK();
 }
-
 }  // namespace dataset
 }  // namespace mindspore

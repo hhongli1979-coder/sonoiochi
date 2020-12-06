@@ -51,8 +51,8 @@ def normal(shape, mean, stddev, seed=None):
         >>> stddev = Tensor(1.0, mstype.float32)
         >>> output = C.normal(shape, mean, stddev, seed=5)
         >>> print(output)
-        [[1.0996436 0.44371283 0.11127508 -0.48055804]
-         [0.31989878 -1.0644426 1.5076542 1.2290289  ]]
+        [[ 1.0996436   0.44371283 0.11127508 -0.48055804]
+         [ 0.31989878 -1.0644426  1.5076542   1.2290289 ]]
     """
     mean_dtype = F.dtype(mean)
     stddev_dtype = F.dtype(stddev)
@@ -128,13 +128,13 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
         The dtype is designated as the input `dtype`.
 
     Examples:
-        >>> For discrete uniform distribution, only one number is allowed for both minval and maxval:
+        >>> # For discrete uniform distribution, only one number is allowed for both minval and maxval:
         >>> shape = (4, 2)
         >>> minval = Tensor(1, mstype.int32)
         >>> maxval = Tensor(2, mstype.int32)
         >>> output = C.uniform(shape, minval, maxval, seed=5, dtype=mstype.int32)
         >>>
-        >>> For continuous uniform distribution, minval and maxval can be multi-dimentional:
+        >>> # For continuous uniform distribution, minval and maxval can be multi-dimentional:
         >>> shape = (4, 2)
         >>> minval = Tensor([1.0, 2.0], mstype.float32)
         >>> maxval = Tensor([4.0, 5.0], mstype.float32)

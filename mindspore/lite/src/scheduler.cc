@@ -111,6 +111,13 @@ int Scheduler::InferShape(const lite::Model *model, std::vector<Tensor *> *tenso
       MS_LOG(ERROR) << "Op " << node->name_ << " should exist in model!";
       return RET_ERROR;
     }
+    bool infer_valid = std::all_of(inputs.begin(), inputs.end(), [](const Tensor *tensor) {
+      auto shape = tensor->shape();
+      return std::all_of(shape.begin(), shape.end(), [](const int dim) { return dim != -1; });
+    });
+    if (!infer_valid) {
+      infer_shape_interrupt = true;
+    }
     primitive->set_infer_flag(!infer_shape_interrupt);
     auto ret = primitive->InferShape(inputs, outputs);
     if (ret == RET_INFER_INVALID) {
@@ -123,6 +130,13 @@ int Scheduler::InferShape(const lite::Model *model, std::vector<Tensor *> *tenso
       MS_LOG(ERROR) << "InferShape failed, name: " << node->name_ << ", type: "
                     << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(primitive->Type()));
       return RET_INFER_ERR;
+    } else {
+      for (auto &output : outputs) {
+        if (output->ElementsNum() >= MAX_MALLOC_SIZE / static_cast<int>(sizeof(int64_t))) {
+          MS_LOG(ERROR) << "The size of output tensor is too big";
+          return RET_ERROR;
+        }
+      }
     }
   }
 

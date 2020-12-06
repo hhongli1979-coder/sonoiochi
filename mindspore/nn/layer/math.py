@@ -25,7 +25,18 @@ from ...common import dtype as mstype
 from ..._checkparam import Validator as validator
 
 
-__all__ = ['ReduceLogSumExp', 'Range', 'LinSpace', 'LGamma', 'DiGamma', 'IGamma', 'LBeta', 'MatMul', 'Moments']
+__all__ = ['ReduceLogSumExp',
+           'Range',
+           'LinSpace',
+           'LGamma',
+           'DiGamma',
+           'IGamma',
+           'LBeta',
+           'MatMul',
+           'Moments',
+           'MatInverse',
+           'MatDet',
+           ]
 
 
 @constexpr
@@ -48,10 +59,10 @@ class ReduceLogSumExp(Cell):
             Default : False.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor. With float16 or float32 data type.
+        - **x** (Tensor) - The input tensor. With float16 or float32 data type.
 
     Outputs:
-        Tensor, has the same dtype as the `input_x`.
+        Tensor, has the same dtype as the `x`.
 
         - If axis is (), and keep_dims is False,
           the output is a 0-D tensor representing the sum of all elements in the input tensor.
@@ -80,8 +91,8 @@ class ReduceLogSumExp(Cell):
         self.sum = P.ReduceSum(keep_dims)
         self.log = P.Log()
 
-    def construct(self, input_x):
-        exp = self.exp(input_x)
+    def construct(self, x):
+        exp = self.exp(x)
         sumexp = self.sum(exp, self.axis)
         logsumexp = self.log(sumexp)
         return logsumexp
@@ -231,13 +242,10 @@ class LGamma(Cell):
         ``Ascend`` ``GPU``
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor. Only float16, float32 are supported.
+        - **x** (Tensor) - The input tensor. Only float16, float32 are supported.
 
     Outputs:
-        Tensor, has the same shape and dtype as the `input_x`.
-
-    Supported Platforms:
-        ``Ascend``
+        Tensor, has the same shape and dtype as the `x`.
 
     Examples:
         >>> input_x = Tensor(np.array([2, 3, 4]).astype(np.float32))
@@ -287,14 +295,14 @@ class LGamma(Cell):
         self.sin = P.Sin()
         self.isfinite = P.IsFinite()
 
-    def construct(self, input_x):
-        input_dtype = self.dtype(input_x)
+    def construct(self, x):
+        input_dtype = self.dtype(x)
         _check_input_dtype("input", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
-        infinity = self.fill(input_dtype, self.shape(input_x), self.inf)
+        infinity = self.fill(input_dtype, self.shape(x), self.inf)
 
-        need_to_reflect = self.less(input_x, 0.5)
-        neg_input = -input_x
-        z = self.select(need_to_reflect, neg_input, input_x - 1)
+        need_to_reflect = self.less(x, 0.5)
+        neg_input = -x
+        z = self.select(need_to_reflect, neg_input, x - 1)
 
         @constexpr
         def _calculate_x(z, k_base_lanczos_coeff, k_lanczos_coefficients):
@@ -310,12 +318,9 @@ class LGamma(Cell):
 
         log_y = self.log(x) + (z + self.one_half - t / log_t) * log_t + self.log_sqrt_two_pi
 
-        abs_input = self.abs(input_x)
+        abs_input = self.abs(x)
         abs_frac_input = abs_input - self.floor(abs_input)
-        input_x = self.select(self.lessequal(input_x, 0.0),
-                              self.select(self.equal(abs_frac_input, 0.0),
-                                          infinity, input_x),
-                              input_x)
+        x = self.select(self.lessequal(x, 0.0), self.select(self.equal(abs_frac_input, 0.0), infinity, x), x)
         reduced_frac_input = self.select(self.greater(abs_frac_input, 0.5),
                                          1 - abs_frac_input, abs_frac_input)
         reflection_denom = self.log(self.sin(self.pi * reduced_frac_input))
@@ -326,7 +331,7 @@ class LGamma(Cell):
 
         result = self.select(need_to_reflect, reflection, log_y)
 
-        return self.select(self.isfinite(input_x), result, infinity)
+        return self.select(self.isfinite(x), result, infinity)
 
 
 class DiGamma(Cell):
@@ -353,10 +358,10 @@ class DiGamma(Cell):
         ``Ascend`` ``GPU``
 
     Inputs:
-        - **input_x** (Tensor[Number]) - The input tensor. Only float16, float32 are supported.
+        - **x** (Tensor[Number]) - The input tensor. Only float16, float32 are supported.
 
     Outputs:
-        Tensor, has the same shape and dtype as the `input_x`.
+        Tensor, has the same shape and dtype as the `x`.
 
     Examples:
         >>> input_x = Tensor(np.array([2, 3, 4]).astype(np.float32))
@@ -397,12 +402,12 @@ class DiGamma(Cell):
         self.cos = P.Cos()
         self.logicaland = P.LogicalAnd()
 
-    def construct(self, input_x):
-        input_dtype = self.dtype(input_x)
-        _check_input_dtype("input x", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
-        need_to_reflect = self.less(input_x, 0.5)
-        neg_input = -input_x
-        z = self.select(need_to_reflect, neg_input, input_x - 1)
+    def construct(self, x):
+        input_dtype = self.dtype(x)
+        _check_input_dtype("input_x", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        need_to_reflect = self.less(x, 0.5)
+        neg_input = -x
+        z = self.select(need_to_reflect, neg_input, x - 1)
 
         @constexpr
         def _calculate_num_denom(z, k_base_lanczos_coeff, k_lanczos_coefficients):
@@ -419,16 +424,15 @@ class DiGamma(Cell):
 
         y = log_t + num / denom - self.k_lanczos_gamma / t
 
-        reduced_input = input_x + self.abs(self.floor(input_x + 0.5))
+        reduced_input = x + self.abs(self.floor(x + 0.5))
         reflection = y - self.pi * self.cos(self.pi * reduced_input) / self.sin(self.pi * reduced_input)
         real_result = self.select(need_to_reflect, reflection, y)
-        nan = self.fill(self.dtype(input_x), self.shape(input_x), np.nan)
+        nan = self.fill(self.dtype(x), self.shape(x), np.nan)
 
-        return self.select(self.logicaland(self.less(input_x, 0), self.equal(input_x, self.floor(input_x))),
+        return self.select(self.logicaland(self.less(x, 0), self.equal(x, self.floor(x))),
                            nan, real_result)
 
 
-eps_fp16 = Tensor(np.finfo(np.float16).eps, mstype.float16)
 eps_fp32 = Tensor(np.finfo(np.float32).eps, mstype.float32)
 
 def _while_helper_func(cond, body, vals):
@@ -447,10 +451,8 @@ def _IgammaSeries(ax, x, a, enabled):
     dtype = P.DType()
     select = P.Select()
 
-    if dtype(ax) == mstype.float16:
-        epsilon = eps_fp16
-    else:
-        epsilon = eps_fp32
+    # If more data types are supported, this epsilon need to be selected.
+    epsilon = eps_fp32
 
     def cond(vals):
         enabled = vals[0]
@@ -499,10 +501,8 @@ def _IgammacContinuedFraction(ax, x, a, enabled):
     dtype = P.DType()
     select = P.Select()
 
-    if dtype(ax) == mstype.float16:
-        epsilon = eps_fp16
-    else:
-        epsilon = eps_fp32
+    # If more data types are supported, this epsilon need to be selected.
+    epsilon = eps_fp32
 
     def cond(vals):
         enabled = vals[0]
@@ -619,9 +619,9 @@ class IGamma(Cell):
         ``Ascend``
 
     Inputs:
-        - **a** (Tensor) - The input tensor. With float16 or float32 data type. `a` should have
+        - **a** (Tensor) - The input tensor. With float32 data type. `a` should have
           the same dtype with `x`.
-        - **x** (Tensor) - The input tensor. With float16 or float32 data type. `x` should have
+        - **x** (Tensor) - The input tensor. With float32 data type. `x` should have
           the same dtype with `a`.
 
     Outputs:
@@ -639,7 +639,7 @@ class IGamma(Cell):
     def __init__(self):
         super(IGamma, self).__init__()
         # const numbers
-        self.log_maxfloat16 = Tensor(np.log(np.finfo(np.float16).max), mstype.float16)
+        # If more data types are supported, this float max value need to be selected.
         self.log_maxfloat32 = Tensor(np.log(np.finfo(np.float32).max), mstype.float32)
 
         # operations
@@ -664,19 +664,18 @@ class IGamma(Cell):
     def construct(self, a, x):
         a_dtype = self.dtype(a)
         x_dtype = self.dtype(x)
-        _check_input_dtype("input_a", a_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        _check_input_dtype("input_a", a_dtype, [mstype.float32], self.cls_name)
         _check_input_dtype("input_x", x_dtype, a_dtype, self.cls_name)
         domain_error = self.logicalor(self.less(x, 0), self.less(a, 0))
         use_igammac = self.logicaland(self.greater(x, 1), self.greater(x, a))
         ax = a * self.log(x) - x - self.lgamma(a)
-        boradcastto = P.BroadcastTo(self.shape(ax))
-        a = boradcastto(a)
-        x = boradcastto(x)
+        para_shape = self.shape(ax)
+        broadcastto = P.BroadcastTo(para_shape)
+        if para_shape != ():
+            x = broadcastto(x)
+            a = broadcastto(a)
         x_is_zero = self.equal(x, 0)
-        if a_dtype == mstype.float16:
-            log_maxfloat = self.log_maxfloat16
-        else:
-            log_maxfloat = self.log_maxfloat32
+        log_maxfloat = self.log_maxfloat32
         underflow = self.less(ax, self.neg(log_maxfloat))
         ax = self.exp(ax)
         enabled = self.logicalnot(self.logicalor(self.logicalor(x_is_zero, domain_error), underflow))
@@ -744,9 +743,11 @@ class LBeta(Cell):
         _check_input_dtype("input_x", x_dtype, [mstype.float16, mstype.float32], self.cls_name)
         _check_input_dtype("input_y", y_dtype, x_dtype, self.cls_name)
         x_plus_y = x + y
-        boradcastto = P.BroadcastTo(self.shape(x_plus_y))
-        x = boradcastto(x)
-        y = boradcastto(y)
+        para_shape = self.shape(x_plus_y)
+        broadcastto = P.BroadcastTo(para_shape)
+        if para_shape != ():
+            x = broadcastto(x)
+            y = broadcastto(y)
         comp_less = self.less(x, y)
         x_min = self.select(comp_less, x, y)
         y_max = self.select(comp_less, y, x)
@@ -995,3 +996,77 @@ class Moments(Cell):
             variance = self.cast(variance, mstype.float16)
             return mean, variance
         return mean, variance
+
+
+class MatInverse(Cell):
+    """
+    Calculate the inverse of Positive-Definite Hermitian matrix using Cholesky decomposition.
+
+    Supported Platforms:
+        ``GPU``
+
+    Inputs:
+        - **a** (Tensor[Number]) - The input tensor. It must be a positive-definite matrix.
+          With float16 or float32 data type.
+
+    Outputs:
+        Tensor, has the same dtype as the `a`.
+
+    Examples:
+        >>> input_a = Tensor(np.array([[4, 12, -16], [12, 37, -43], [-16, -43, 98]]).astype(np.float32))
+        >>> op = nn.MatInverse()
+        >>> output = op(input_a)
+        >>> print(output)
+        [[49.36112  -13.555558  2.1111116]
+         [-13.555558  3.7777784  -0.5555557]
+         [2.1111116  -0.5555557  0.11111111]]
+    """
+    def __init__(self):
+        super(MatInverse, self).__init__()
+        self.dtype = P.DType()
+        self.choleskytrsm = P.CholeskyTrsm()
+        self.matmul = MatMul(transpose_x1=True)
+
+    def construct(self, a):
+        input_dtype = self.dtype(a)
+        _check_input_dtype("input_a", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        l_inverse = self.choleskytrsm(a)
+        a_inverse = self.matmul(l_inverse, l_inverse)
+        return a_inverse
+
+
+class MatDet(Cell):
+    """
+    Calculate the determinant of Positive-Definite Hermitian matrix using Cholesky decomposition.
+
+    Supported Platforms:
+        ``GPU``
+
+    Inputs:
+        - **a** (Tensor[Number]) - The input tensor. It must be a positive-definite matrix.
+          With float16 or float32 data type.
+
+    Outputs:
+        Tensor, has the same dtype as the `a`.
+
+    Examples:
+        >>> input_a = Tensor(np.array([[4, 12, -16], [12, 37, -43], [-16, -43, 98]]).astype(np.float32))
+        >>> op = nn.MatDet()
+        >>> output = op(input_a)
+        >>> print(output)
+        35.999996
+    """
+    def __init__(self):
+        super(MatDet, self).__init__()
+        self.dtype = P.DType()
+        self.cholesky = P.Cholesky()
+        self.det_triangle = P.DetTriangle()
+        self.square = P.Square()
+
+    def construct(self, a):
+        input_dtype = self.dtype(a)
+        _check_input_dtype("input_a", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        l = self.cholesky(a)
+        l_det = self.det_triangle(l)
+        a_det = self.square(l_det)
+        return a_det

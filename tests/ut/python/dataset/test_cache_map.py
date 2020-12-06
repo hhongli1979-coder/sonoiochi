@@ -237,7 +237,7 @@ def test_cache_map_failure1():
         num_iter = 0
         for _ in ds1.create_dict_iterator(num_epochs=1):
             num_iter += 1
-    assert "Nested cache operations is not supported!" in str(e.value)
+    assert "Nested cache operations" in str(e.value)
 
     assert num_iter == 0
     logger.info('test_cache_failure1 Ended.\n')
@@ -279,7 +279,7 @@ def test_cache_map_failure2():
         num_iter = 0
         for _ in dsz.create_dict_iterator():
             num_iter += 1
-    assert "ZipOp is currently not supported as a descendant operator under a cache" in str(e.value)
+    assert "ZipNode is not supported as a descendant operator under a cache" in str(e.value)
 
     assert num_iter == 0
     logger.info('test_cache_failure2 Ended.\n')
@@ -319,7 +319,7 @@ def test_cache_map_failure3():
         num_iter = 0
         for _ in ds1.create_dict_iterator():
             num_iter += 1
-    assert "Unexpected error. Expect positive row id: -1" in str(e.value)
+    assert "BatchNode is not supported as a descendant operator under a cache" in str(e.value)
 
     assert num_iter == 0
     logger.info('test_cache_failure3 Ended.\n')
@@ -361,7 +361,7 @@ def test_cache_map_failure4():
         num_iter = 0
         for _ in ds1.create_dict_iterator():
             num_iter += 1
-    assert "FilterOp is currently not supported as a descendant operator under a cache" in str(e.value)
+    assert "FilterNode is not supported as a descendant operator under a cache" in str(e.value)
 
     assert num_iter == 0
     logger.info('test_cache_failure4 Ended.\n')
@@ -402,7 +402,7 @@ def test_cache_map_failure5():
         num_iter = 0
         for _ in data.create_dict_iterator():
             num_iter += 1
-    assert "MapOp with non-deterministic TensorOps is currently not supported as a descendant of cache" in str(e.value)
+    assert "MapOp with non-deterministic TensorOps is currently not supported as a descendant" in str(e.value)
 
     assert num_iter == 0
     logger.info('test_cache_failure5 Ended.\n')
@@ -522,7 +522,7 @@ def test_cache_map_failure8():
         num_iter = 0
         for _ in ds1.create_dict_iterator(num_epochs=1):
             num_iter += 1
-    assert "Repeat is not supported as a descendant operator under a mappable cache" in str(e.value)
+    assert "A cache over a RepeatNode of a mappable dataset is not supported" in str(e.value)
 
     assert num_iter == 0
     logger.info('test_cache_failure8 Ended.\n')
@@ -564,7 +564,7 @@ def test_cache_map_failure9():
         num_iter = 0
         for _ in ds1.create_dict_iterator():
             num_iter += 1
-    assert "TakeOp/SplitOp is currently not supported as a descendant operator under a cache" in str(e.value)
+    assert "TakeNode (possibly from Split) is not supported as a descendant operator under a cache" in str(e.value)
 
     assert num_iter == 0
     logger.info('test_cache_failure9 Ended.\n')
@@ -606,7 +606,7 @@ def test_cache_map_failure10():
         num_iter = 0
         for _ in ds1.create_dict_iterator():
             num_iter += 1
-    assert "SkipOp is currently not supported as a descendant operator under a cache" in str(e.value)
+    assert "SkipNode is not supported as a descendant operator under a cache" in str(e.value)
 
     assert num_iter == 0
     logger.info('test_cache_failure10 Ended.\n')
@@ -655,13 +655,13 @@ def test_cache_map_split1():
         num_iter = 0
         for _ in ds1.create_dict_iterator():
             num_iter += 1
-    assert "TakeOp/SplitOp is currently not supported as a descendant operator under a cache" in str(e.value)
+    assert "TakeNode (possibly from Split) is not supported as a descendant operator under a cache" in str(e.value)
 
     with pytest.raises(RuntimeError) as e:
         num_iter = 0
         for _ in ds2.create_dict_iterator():
             num_iter += 1
-    assert "TakeOp/SplitOp is currently not supported as a descendant operator under a cache" in str(e.value)
+    assert "TakeNode (possibly from Split) is not supported as a descendant operator under a cache" in str(e.value)
     logger.info('test_cache_split1 Ended.\n')
 
 
@@ -754,11 +754,11 @@ def test_cache_map_parameter_check():
 
     with pytest.raises(RuntimeError) as err:
         ds.DatasetCache(session_id=1, size=0, spilling=True, hostname="illegal")
-    assert "Unexpected error. now cache client has to be on the same host with cache server" in str(err.value)
+    assert "now cache client has to be on the same host with cache server" in str(err.value)
 
     with pytest.raises(RuntimeError) as err:
         ds.DatasetCache(session_id=1, size=0, spilling=True, hostname="127.0.0.2")
-    assert "Unexpected error. now cache client has to be on the same host with cache server" in str(err.value)
+    assert "now cache client has to be on the same host with cache server" in str(err.value)
 
     with pytest.raises(TypeError) as info:
         ds.DatasetCache(session_id=1, size=0, spilling=True, port="illegal")
@@ -1818,6 +1818,39 @@ def test_cache_map_cifar2():
     assert epoch_count == num_epoch
 
     logger.info("test_cache_map_cifar2 Ended.\n")
+
+
+@pytest.mark.skipif(os.environ.get('RUN_CACHE_TEST') != 'TRUE', reason="Require to bring up cache server")
+def test_cache_map_cifar3():
+    """
+    Test mappable cifar10 leaf with the cache op later in the tree above the map(resize)
+    In this case, we set a extra-small size for cache (size=1) and there are 10000 rows in the dataset.
+
+       cache
+         |
+      Cifar10
+    """
+
+    logger.info("Test cache map cifar3")
+    if "SESSION_ID" in os.environ:
+        session_id = int(os.environ['SESSION_ID'])
+    else:
+        raise RuntimeError("Testcase requires SESSION_ID environment variable")
+
+    some_cache = ds.DatasetCache(session_id=session_id, size=1, spilling=False)
+
+    ds1 = ds.Cifar10Dataset(CIFAR10_DATA_DIR, cache=some_cache)
+
+    num_epoch = 2
+    iter1 = ds1.create_dict_iterator(num_epochs=num_epoch)
+
+    epoch_count = 0
+    for _ in range(num_epoch):
+        assert sum([1 for _ in iter1]) == 10000
+        epoch_count += 1
+    assert epoch_count == num_epoch
+
+    logger.info("test_cache_map_cifar3 Ended.\n")
 
 
 @pytest.mark.skipif(os.environ.get('RUN_CACHE_TEST') != 'TRUE', reason="Require to bring up cache server")

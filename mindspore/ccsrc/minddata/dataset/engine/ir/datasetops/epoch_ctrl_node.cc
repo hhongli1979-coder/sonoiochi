@@ -32,19 +32,18 @@ EpochCtrlNode::EpochCtrlNode(std::shared_ptr<DatasetNode> child, int32_t num_epo
   // The root node's parent must set to null pointer.
   this->AddChild(child);
 }
+
 std::shared_ptr<DatasetNode> EpochCtrlNode::Copy() {
-  auto node = std::make_shared<EpochCtrlNode>(nullptr, this->num_epochs_);
+  auto node = std::make_shared<EpochCtrlNode>(num_epochs_);
   return node;
 }
 
 void EpochCtrlNode::Print(std::ostream &out) const { out << Name() + "(epoch:" + std::to_string(num_epochs_) + ")"; }
 
 // Function to build the EpochCtrlOp
-std::vector<std::shared_ptr<DatasetOp>> EpochCtrlNode::Build() {
-  // A dummy vector
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-  node_ops.push_back(std::make_shared<EpochCtrlOp>(num_epochs_));
-  return node_ops;
+Status EpochCtrlNode::Build(std::vector<std::shared_ptr<DatasetOp>> *node_ops) {
+  node_ops->push_back(std::make_shared<EpochCtrlOp>(num_epochs_));
+  return Status::OK();
 }
 
 // Function to validate the parameters for EpochCtrlNode

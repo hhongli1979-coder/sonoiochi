@@ -102,7 +102,7 @@ int SparseSoftmaxCrossEntropy::InferShape(std::vector<Tensor *> inputs, std::vec
   auto *out = outputs.front();
   MS_ASSERT(out != nullptr);
 
-  if (GetIsGrad()) {
+  if (GetIsGrad() != 0) {
     out->set_shape(in0->shape());
     out->set_data_type(in0->data_type());
     out->set_format(in0->format());
