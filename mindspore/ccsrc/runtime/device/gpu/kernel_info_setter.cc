@@ -350,7 +350,7 @@ void FormatTransformChecker::CheckSupportFormatTransform(const std::shared_ptr<s
     if (kernel_name == prim::kPrimConv2D->name()) {
       conv_cnt++;
     }
-    if (kernel_name == prim::kPrimFusedBatchNormEx->name()) {
+    if (kernel_name == prim::kPrimFusedBatchNorm->name()) {
       bn_cnt++;
     }
   }
