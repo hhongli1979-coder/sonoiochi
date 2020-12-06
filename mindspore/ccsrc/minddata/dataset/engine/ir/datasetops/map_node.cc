@@ -42,20 +42,19 @@ MapNode::MapNode(std::shared_ptr<DatasetNode> child, std::vector<std::shared_ptr
 }
 
 std::shared_ptr<DatasetNode> MapNode::Copy() {
-  auto node = std::make_shared<MapNode>(nullptr, operations_, input_columns_, output_columns_, project_columns_, cache_,
+  std::vector<std::shared_ptr<TensorOperation>> operations = operations_;
+  auto node = std::make_shared<MapNode>(nullptr, operations, input_columns_, output_columns_, project_columns_, cache_,
                                         callbacks_);
   return node;
 }
 
 void MapNode::Print(std::ostream &out) const {
   out << Name() + "(<ops>" + ",input:" + PrintColumns(input_columns_) + ",output:" + PrintColumns(output_columns_) +
-           ",<project_cols>" + ",...)";
+           ",<project_cols>" + ",num_tensor_ops:"
+      << operations_.size() << ",...)";
 }
 
-std::vector<std::shared_ptr<DatasetOp>> MapNode::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
+Status MapNode::Build(std::vector<std::shared_ptr<DatasetOp>> *node_ops) {
   std::vector<std::shared_ptr<TensorOp>> tensor_ops;
 
   // Build tensorOp from tensorOperation vector
@@ -74,13 +73,12 @@ std::vector<std::shared_ptr<DatasetOp>> MapNode::Build() {
 
   if (!project_columns_.empty()) {
     auto project_op = std::make_shared<ProjectOp>(project_columns_);
-    node_ops.push_back(project_op);
+    node_ops->push_back(project_op);
   }
-  build_status = AddCacheOp(&node_ops);  // remove me after changing return val of Build()
-  RETURN_EMPTY_IF_ERROR(build_status);
+  RETURN_IF_NOT_OK(AddCacheOp(node_ops));
 
-  node_ops.push_back(map_op);
-  return node_ops;
+  node_ops->push_back(map_op);
+  return Status::OK();
 }
 
 Status MapNode::ValidateParams() {
@@ -105,14 +103,14 @@ Status MapNode::ValidateParams() {
   return Status::OK();
 }
 
-// Visitor accepting method for NodePass
-Status MapNode::Accept(NodePass *p, bool *modified) {
+// Visitor accepting method for IRNodePass
+Status MapNode::Accept(IRNodePass *p, bool *modified) {
   // Downcast shared pointer then call visitor
   return p->Visit(shared_from_base<MapNode>(), modified);
 }
 
-// Visitor accepting method for NodePass
-Status MapNode::AcceptAfter(NodePass *p, bool *modified) {
+// Visitor accepting method for IRNodePass
+Status MapNode::AcceptAfter(IRNodePass *p, bool *modified) {
   // Downcast shared pointer then call visitor
   return p->VisitAfter(shared_from_base<MapNode>(), modified);
 }

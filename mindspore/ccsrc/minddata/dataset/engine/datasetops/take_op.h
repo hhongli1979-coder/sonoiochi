@@ -75,7 +75,7 @@ class TakeOp : public PipelineOp {
 
   // All dataset ops operate by launching a thread (see ExecutionTree). This class functor will
   // provide the master loop that drives the logic for performing the work
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status operator()() override;
 
   // Base-class override for NodePass visitor acceptor.
@@ -93,11 +93,6 @@ class TakeOp : public PipelineOp {
   // Op name getter
   // @return Name of the current Op
   std::string Name() const override { return kTakeOp; }
-
-  /// \brief Base-class override for GetDatasetSize
-  /// \param[out] dataset_size the size of the dataset
-  /// \return Status of the function
-  Status GetDatasetSize(int64_t *dataset_size) override;
 
  private:
   int32_t max_takes_;   // The number of takes that the user requested

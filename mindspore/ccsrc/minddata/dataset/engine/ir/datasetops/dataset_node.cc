@@ -60,7 +60,7 @@ Status AddShuffleOp(int64_t num_files, int64_t num_devices, int64_t num_rows, in
                     int32_t connector_que_size, int32_t rows_per_buffer, std::shared_ptr<DatasetOp> *shuffle_op) {
   std::shared_ptr<ShuffleOp> new_shuffle_op = nullptr;
   int64_t shuffle_size = 0;
-  RETURN_EMPTY_IF_ERROR(ComputeShuffleSize(num_files, num_devices, num_rows, total_rows, &shuffle_size));
+  RETURN_IF_NOT_OK(ComputeShuffleSize(num_files, num_devices, num_rows, total_rows, &shuffle_size));
   MS_LOG(INFO) << "Dataset::AddShuffleOp - num_rows: " << num_rows << ", shuffle_size: " << shuffle_size;
   // Add the shuffle op
   *shuffle_op = std::make_shared<ShuffleOp>(shuffle_size, GetSeed(), connector_que_size, true, rows_per_buffer);
@@ -233,7 +233,7 @@ std::shared_ptr<DatasetNode> DatasetNode::SetNumWorkers(int32_t num_workers) {
   return shared_from_this();
 }
 
-DatasetNode::DatasetNode() : cache_(nullptr), parent_(nullptr), children_({}) {
+DatasetNode::DatasetNode() : cache_(nullptr), parent_({}), children_({}) {
   // Fetch some default value from config manager
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   num_workers_ = cfg->num_parallel_workers();
@@ -242,9 +242,27 @@ DatasetNode::DatasetNode() : cache_(nullptr), parent_(nullptr), children_({}) {
   worker_connector_size_ = cfg->worker_connector_size();
 }
 
+const bool DatasetNode::IsTree() const {
+  bool is_tree = true;
+  if (this->parent_.size() > 1) {
+    MS_LOG(WARNING) << Name() << " has more than one parent.";
+    return false;
+  }
+  for (const auto &child : children_) {
+    is_tree = child->IsTree();
+    if (!is_tree) {
+      MS_LOG(WARNING) << Name() << " has more than one parent.";
+      break;
+    }
+  }
+  return is_tree;
+}
+
 // this function will preform a deep copy of current node (and its descendants), the parent* pointer will not be copied
 std::shared_ptr<DatasetNode> DatasetNode::DeepCopy() {
   std::shared_ptr<DatasetNode> new_node = this->Copy();
+  // temporary fix to set the num_workers to the new node.
+  new_node->SetNumWorkers(this->num_workers_);
   for (const auto &child : children_) {
     new_node->AddChild(child->DeepCopy());
   }
@@ -291,45 +309,67 @@ void DatasetNode::PrintNode(std::ostream &out, int *level) const {
   }
 }
 
-// Add a node as a child, node's parent needs to be nullptr
+// Add a node as a child, node's parent needs to be empty
 // this function will allow child to be a nullptr, in which case it will simply skip
 void DatasetNode::AddChild(std::shared_ptr<DatasetNode> child) {
-  if (child != nullptr && child->parent_ == nullptr) {
+  if (child != nullptr && child->parent_.empty()) {
     children_.push_back(child);
-    child->parent_ = this;
+    child->parent_.push_back(this);
   } else if (child != nullptr) {
-    MS_LOG(WARNING) << "DatasetNode::AddChild() Fail" + child->Name() + "'s parent isn't a nullptr.";
+    MS_LOG(WARNING) << "Adding " + child->Name() + " to " + Name() + " but it already has a parent";
+    children_.push_back(child);
+    child->parent_.push_back(this);
   }
+}
+
+// Insert a node as a child of this node. This node's children becomes the children of the inserted node.
+Status DatasetNode::InsertBelow(std::shared_ptr<DatasetNode> node) {
+  CHECK_FAIL_RETURN_UNEXPECTED(node != nullptr, "Inserted node must not be a null pointer.");
+  CHECK_FAIL_RETURN_UNEXPECTED(node->children_.empty(), "Inserted node must not have any children.");
+  CHECK_FAIL_RETURN_UNEXPECTED(node->parent_.empty(), "Inserted node must not have a parent.");
+
+  for (auto child : children_) {
+    node->children_.push_back(child);
+    child->parent_.clear();
+    child->parent_.push_back(node.get());
+  }
+  // Then establish the new parent-child relationship with the new parent.
+  children_.clear();
+  children_.push_back(node);
+  node->parent_.clear();
+  node->parent_.push_back(this);
+  return Status::OK();
 }
 
 // Remove this node from its parent. Add the child of this node to its parent.
 // for now, this remove is limited to node with a single child or no child
 Status DatasetNode::Remove() {
-  CHECK_FAIL_RETURN_UNEXPECTED(parent_ != nullptr, "Cannot remove root or a node without parent.");
+  CHECK_FAIL_RETURN_UNEXPECTED(parent_.size() != 0, "Cannot remove root or a node without parent.");
   CHECK_FAIL_RETURN_UNEXPECTED(children_.size() < 2, "Cannot remove node with more than 1 child.");
   if (children_.empty()) {  // I am a leaf node, remove me from my parent's children list
-    parent_->children_.erase(std::remove(parent_->children_.begin(), parent_->children_.end(), shared_from_this()),
-                             parent_->children_.end());  // removal using "erase remove idiom"
-  } else {  // replace my position in my parent's children list with my single child
-    auto itr = std::find(parent_->children_.begin(), parent_->children_.end(), shared_from_this());
-    CHECK_FAIL_RETURN_UNEXPECTED(itr != parent_->children_.end(), "I am not in my parent's children list.");
+    parent_[0]->children_.erase(
+      std::remove(parent_[0]->children_.begin(), parent_[0]->children_.end(), shared_from_this()),
+      parent_[0]->children_.end());  // removal using "erase remove idiom"
+  } else {                           // replace my position in my parent's children list with my single child
+    auto itr = std::find(parent_[0]->children_.begin(), parent_[0]->children_.end(), shared_from_this());
+    CHECK_FAIL_RETURN_UNEXPECTED(itr != parent_[0]->children_.end(), "I am not in my parent's children list.");
     children_[0]->parent_ = parent_;  // set my single child's parent ptr to my parent
     *itr = std::move(children_[0]);   // replace me in my parent's children list with my single child
     children_.clear();                //  release my single child from my children list
   }
-  parent_ = nullptr;
+  parent_[0] = nullptr;
   return Status::OK();
 }
 
 // In DFS tree traversal, each node is visited twice. Accept is called on the first visit.
-Status DatasetNode::Accept(NodePass *p, bool *modified) {
+Status DatasetNode::Accept(IRNodePass *p, bool *modified) {
   // This method will only be called if its derived class does not implement one.
   return p->Visit(shared_from_this(), modified);
 }
 
 // In DFS tree traversal, each node is visited twice. AcceptAfter is called on the second visit
 // after all child nodes are visited.
-Status DatasetNode::AcceptAfter(NodePass *p, bool *modified) {
+Status DatasetNode::AcceptAfter(IRNodePass *p, bool *modified) {
   // This method will only be called if its derived class does not implement one.
   return p->VisitAfter(shared_from_this(), modified);
 }
@@ -342,16 +382,29 @@ Status DatasetNode::GetShardId(int32_t *shard_id) {
     RETURN_STATUS_SYNTAX_ERROR("Get Shard Id failed at source node: " + Name() + "\n");
   }
 }
-// Visitor accepting method for NodePass
-Status SourceNode::Accept(NodePass *p, bool *modified) {
-  // Downcast shared pointer then call visitor
-  return p->Visit(shared_from_base<SourceNode>(), modified);
-}
 
-// Visitor accepting method for NodePass
-Status SourceNode::AcceptAfter(NodePass *p, bool *modified) {
-  // Downcast shared pointer then call visitor
-  return p->VisitAfter(shared_from_base<SourceNode>(), modified);
+// Gets the dataset size
+Status DatasetNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size_getter, bool estimate,
+                                   int64_t *dataset_size) {
+  if (dataset_size_ > 0) {
+    *dataset_size = dataset_size_;
+    return Status::OK();
+  }
+  if (!IsSizeDefined()) {
+    RETURN_IF_NOT_OK(size_getter->DryRun(shared_from_this(), dataset_size));
+    dataset_size_ = *dataset_size;
+    return Status::OK();
+  }
+  if (children_.size() == 1) {
+    return children_[0]->GetDatasetSize(size_getter, estimate, dataset_size);
+  } else if (children_.size() > 1) {
+    // It is okay for dataset to have more than 1 child, GetDatasetSize shouldn't fail in this case.
+    // This is done mostly for cache, which injects cache lookup/merge operators. Cache path will
+    // always be in front of the child_ structure, so we get the dataset size from the last child.
+    return children_[children_.size() - 1]->GetDatasetSize(size_getter, estimate, dataset_size);
+  } else {
+    RETURN_STATUS_UNEXPECTED("Trying to get dataset size from leaf node, missing override");
+  }
 }
 }  // namespace dataset
 }  // namespace mindspore

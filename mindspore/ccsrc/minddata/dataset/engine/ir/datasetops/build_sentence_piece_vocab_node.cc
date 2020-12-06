@@ -54,15 +54,12 @@ void BuildSentenceVocabNode::Print(std::ostream &out) const {
 }
 
 // Function to build BuildSentenceVocabNode
-std::vector<std::shared_ptr<DatasetOp>> BuildSentenceVocabNode::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
+Status BuildSentenceVocabNode::Build(std::vector<std::shared_ptr<DatasetOp>> *node_ops) {
   std::shared_ptr<BuildSentencePieceVocabOp> build_sentence_piece_vocab_op;
   build_sentence_piece_vocab_op = std::make_shared<BuildSentencePieceVocabOp>(
     vocab_, col_names_, vocab_size_, character_coverage_, model_type_, params_, connector_que_size_);
-  node_ops.push_back(build_sentence_piece_vocab_op);
-  return node_ops;
+  node_ops->push_back(build_sentence_piece_vocab_op);
+  return Status::OK();
 }
 
 Status BuildSentenceVocabNode::ValidateParams() {
@@ -93,14 +90,14 @@ Status BuildSentenceVocabNode::ValidateParams() {
   return Status::OK();
 }
 
-// Visitor accepting method for NodePass
-Status BuildSentenceVocabNode::Accept(NodePass *p, bool *modified) {
+// Visitor accepting method for IRNodePass
+Status BuildSentenceVocabNode::Accept(IRNodePass *p, bool *modified) {
   // Downcast shared pointer then call visitor
   return p->Visit(shared_from_base<BuildSentenceVocabNode>(), modified);
 }
 
-// Visitor accepting method for NodePass
-Status BuildSentenceVocabNode::AcceptAfter(NodePass *p, bool *modified) {
+// Visitor accepting method for IRNodePass
+Status BuildSentenceVocabNode::AcceptAfter(IRNodePass *p, bool *modified) {
   // Downcast shared pointer then call visitor
   return p->VisitAfter(shared_from_base<BuildSentenceVocabNode>(), modified);
 }

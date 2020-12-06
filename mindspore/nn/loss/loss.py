@@ -221,7 +221,8 @@ class SoftmaxCrossEntropyWithLogits(_Loss):
 
     .. math::
         \ell(x_i, t_i) = - \log\left(\frac{\exp(x_{t_i})}{\sum_j \exp(x_j)}\right)
-        =  -x_{t_i} + \log\left(\sum_j \exp(x_j)\right),
+        =  -x_{t_i} + \log\left(\sum_j \exp(x_j)\right)
+
     where :math:`x_i` is a 1D score Tensor, :math:`t_i` is a scalar.
 
     Note:
@@ -598,7 +599,7 @@ class CosineEmbeddingLoss(_Loss):
         >>> cosine_embedding_loss = nn.CosineEmbeddingLoss()
         >>> output = cosine_embedding_loss(x1, x2, y)
         >>> print(output)
-        [0.0003426075]
+        0.0003426075
     """
     def __init__(self, margin=0.0, reduction="mean"):
         super(CosineEmbeddingLoss, self).__init__(reduction)

@@ -64,7 +64,10 @@ int GatherNdInt8CPUKernel::ReSize() {
   for (int i = 0; i < indices_rank - 1; ++i) {
     count_ *= indices_shape[i];
   }
-
+  if (count_ >= std::numeric_limits<int>::max() / static_cast<int>(sizeof(int))) {
+    MS_LOG(ERROR) << "count_ is invalid, count_: " << count_;
+    return RET_ERROR;
+  }
   in_offset_ = reinterpret_cast<int *>(malloc(count_ * sizeof(int)));
   if (in_offset_ == nullptr) {
     MS_LOG(ERROR) << "GatherNdInt8 Malloc in_offset_ error!";
@@ -77,11 +80,11 @@ int GatherNdInt8CPUKernel::ReSize() {
 
   auto in_shape = in_tensors_.front()->shape();
   int in_rank = in_shape.size();
-  int idx_lastshape = indices_shape[indices_rank - 1];
+  int idx_lastshape = indices_shape.at(indices_rank - 1);
   auto indices_ptr = reinterpret_cast<int8_t *>(indices_tensor->MutableData());
   area_ = 1;
   for (int i = idx_lastshape; i < in_rank; ++i) {
-    area_ *= in_shape[i];
+    area_ *= in_shape.at(i);
   }
   std::vector<int> in_stride(in_rank);
   in_stride[in_rank - 1] = 1;

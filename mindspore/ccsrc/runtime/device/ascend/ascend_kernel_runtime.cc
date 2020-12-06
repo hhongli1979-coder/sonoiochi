@@ -22,8 +22,6 @@
 #include <exception>
 #include <algorithm>
 #include <thread>
-#include <stack>
-#include "abstract/primitive_infer_map.h"
 #include "debug/data_dump/e2e_dump_util.h"
 #include "runtime/device/ascend/ascend_device_address.h"
 #include "runtime/device/cpu/mpi/mpi_interface.h"
@@ -41,7 +39,6 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/ascend/profiling/profiling_utils.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
-#include "backend/optimizer/common/helper.h"
 #include "runtime/device/ascend/ascend_memory_manager.h"
 #include "debug/tensor_load.h"
 #include "debug/data_dump/dump_json_parser.h"
@@ -54,22 +51,16 @@
 #include "runtime/device/ascend/executor/tiling/op_tiling_calculater.h"
 #include "runtime/device/executor/executor_callback.h"
 #include "runtime/device/ascend/executor/hccl_dynamic_kernel.h"
-#include "profiler/device/ascend/ascend_profiling.h"
-#include "profiler/device/ascend/profiling_context.h"
-#include "profiler/device/ascend/rt_callback_manager.h"
 #include "utils/config_manager.h"
 #include "runtime/device/ascend/profiling/reporter/op_name_task_stream_reporter.h"
 #include "runtime/hccl_adapter/hccl_adapter.h"
+#include "backend/kernel_compiler/hccl/hccl_context.h"
 
 using ge::model_runner::ModelRunner;
 using mindspore::device::ascend::ProfilingManager;
 using mindspore::device::ascend::ProfilingUtils;
 using mindspore::device::ascend::tasksink::TaskGenerator;
 using mindspore::kernel::tbe::TbeUtils;
-using mindspore::profiler::ascend::AscendProfiler;
-using mindspore::profiler::ascend::CallbackManager;
-using mindspore::profiler::ascend::GetTid;
-using mindspore::profiler::ascend::kCallback;
 using std::vector;
 
 constexpr uint32_t kTupleTaskId = 0;
@@ -112,34 +103,6 @@ std::string GetRankId() {
     MS_LOG(ERROR) << "Get hccl rankid failed, please set env RANK_ID";
   }
   return rank_id_str;
-}
-
-void InferShapeForNopNode(AnfNodePtr *input_node) {
-  MS_EXCEPTION_IF_NULL(*input_node);
-  if (!opt::IsNopNode(*input_node)) {
-    MS_LOG(INFO) << "Input node is not a nop node, no need infer.";
-    return;
-  }
-  MS_LOG(INFO) << "Infer shape for nop node.";
-  std::stack<AnfNodePtr> nop_road;
-  nop_road.push(*input_node);
-
-  while (true) {
-    auto input_node_with_idx = AnfAlgo::GetPrevNodeOutput(*input_node, 0);
-    auto in_node = input_node_with_idx.first;
-    MS_EXCEPTION_IF_NULL(in_node);
-    if (opt::IsNopNode(in_node)) {
-      nop_road.push(in_node);
-      *input_node = in_node;
-    } else {
-      break;
-    }
-  }
-  while (!nop_road.empty()) {
-    auto nop_node = nop_road.top();
-    AnfAlgo::InferShape(nop_node->cast<CNodePtr>());
-    nop_road.pop();
-  }
 }
 }  // namespace
 
@@ -291,6 +254,7 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
     mem_manager_->FreeDeviceMemory();
   }
 
+  (void)DestroySingleOpHccl();
   (void)DestroyHccl();
   (void)ResetDevice();
   (void)ProfilingManager::GetInstance().StopProfiling();
@@ -648,11 +612,6 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph *grap
     return false;
   }
 
-  // Profiling Init
-  auto &async_profiler = AscendProfiler::GetInstance();
-  auto &rt_callback = CallbackManager::GetInstance(stream_);
-  rt_callback.Init();
-
   auto dynamic_kernels = iter->second;
   for (const auto &dynamic_kernel : dynamic_kernels) {
     if (dynamic_kernel->have_depends() || dynamic_kernel->GetKernelType() == KernelType::HCCL_KERNEL) {
@@ -664,28 +623,11 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph *grap
     }
 
     if (dynamic_kernel->is_dynamic_shape()) {
-      auto kernel_node = dynamic_kernel->kernel_node();
-      MS_EXCEPTION_IF_NULL(kernel_node);
-      auto input_size = AnfAlgo::GetInputTensorNum(kernel_node);
-      for (size_t i = 0; i < input_size; i++) {
-        auto input_node_with_index = AnfAlgo::GetPrevNodeOutput(kernel_node, i);
-        auto input_node = input_node_with_index.first;
-        MS_EXCEPTION_IF_NULL(input_node);
-        InferShapeForNopNode(&input_node);
-      }
       dynamic_kernel->InferShape();
       dynamic_kernel->UpdateArgs();
     }
 
-    // Enable profiling trace point start
-    rt_callback.RegisterCallback(
-      [&]() { RECORD_CALLBACK_EVENT(&async_profiler, dynamic_kernel->GetKernelName().c_str(), "[Callback] start"); });
-
     dynamic_kernel->Execute();
-
-    // Enable profiling trace point end
-    rt_callback.RegisterCallback(
-      [&]() { RECORD_CALLBACK_EVENT(&async_profiler, dynamic_kernel->GetKernelName().c_str(), "[Callback] end"); });
     dynamic_kernel->PostExecute();
   }
 
@@ -694,9 +636,6 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph *grap
     return false;
   }
 
-  rt_callback.Destroy();
-  async_profiler.Dump(std::cout);
-  async_profiler.Reset();
   return true;
 }
 
@@ -847,12 +786,27 @@ bool AscendKernelRuntime::HcclInit() {
     MS_LOG(ERROR) << "Hcom init failed.";
     return false;
   }
+  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    MS_LOG(INFO) << "PyNative hccl init";
+    return kernel::HcclContext::GetInstance().InitHccl();
+  }
+  return true;
+}
+
+bool AscendKernelRuntime::DestroySingleOpHccl() {
+  if (!kernel::HcclContext::GetInstance().Finalize()) {
+    MS_LOG(ERROR) << "Hccl finalize failed";
+    return false;
+  }
   return true;
 }
 
 bool AscendKernelRuntime::DestroyHccl() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    return true;
+  }
   if (!NeedDestroyHccl()) {
     MS_LOG(INFO) << "Hccl is not enable, no need to close.";
     return true;
@@ -861,13 +815,11 @@ bool AscendKernelRuntime::DestroyHccl() {
   if (!HcclExecutorManager::GetInstance().Finalize()) {
     MS_LOG(ERROR) << "Dynamic Shape Hccl Finalize Failed";
   }
-
   bool res = hccl::FinalizeHccl();
   if (!res) {
     MS_LOG(ERROR) << "Hccl destroy failed";
     return false;
   }
-
   MS_LOG(INFO) << "Hccl destroy successful.";
   context_ptr->set_param<bool>(MS_CTX_ENABLE_HCCL, false);
   return true;

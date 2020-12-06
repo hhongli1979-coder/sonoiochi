@@ -39,9 +39,11 @@ std::shared_ptr<DatasetNode> RootNode::Copy() {
 
 void RootNode::Print(std::ostream &out) const { out << Name(); }
 
-std::vector<std::shared_ptr<DatasetOp>> RootNode::Build() {
+Status RootNode::Build(std::vector<std::shared_ptr<DatasetOp>> *node_ops) {
   // root node doesn't build a runtime Op. this function should return Status::Error when called.
-  return {};
+  std::string err_msg = "Root node doesn't build a runtime Op";
+  MS_LOG(ERROR) << err_msg;
+  RETURN_STATUS_UNEXPECTED(err_msg);
 }
 
 // Function to validate the parameters for RootNode
@@ -52,7 +54,7 @@ Status RootNode::ValidateParams() {
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
-  if (parent_ != nullptr) {
+  if (parent_.size() != 0) {
     std::string err_msg = "Internal error: root node should not have a parent";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_SYNTAX_ERROR(err_msg);
@@ -70,14 +72,14 @@ Status RootNode::ValidateParams() {
   return Status::OK();
 }
 
-// Visitor accepting method for NodePass
-Status RootNode::Accept(NodePass *p, bool *modified) {
+// Visitor accepting method for IRNodePass
+Status RootNode::Accept(IRNodePass *p, bool *modified) {
   // Downcast shared pointer then call visitor
   return p->Visit(shared_from_base<RootNode>(), modified);
 }
 
-// Visitor accepting method for NodePass
-Status RootNode::AcceptAfter(NodePass *p, bool *modified) {
+// Visitor accepting method for IRNodePass
+Status RootNode::AcceptAfter(IRNodePass *p, bool *modified) {
   // Downcast shared pointer then call visitor
   return p->VisitAfter(shared_from_base<RootNode>(), modified);
 }

@@ -53,8 +53,9 @@ class GeneratorNode : public MappableSourceNode {
   std::shared_ptr<DatasetNode> Copy() override;
 
   /// \brief a base class override function to create the required runtime dataset op objects for this class
-  /// \return The list of shared pointers to the newly created DatasetOps
-  std::vector<std::shared_ptr<DatasetOp>> Build() override;
+  /// \param node_ops - A vector containing shared pointer to the Dataset Ops that this object will create
+  /// \return Status Status::OK() if build successfully
+  Status Build(std::vector<std::shared_ptr<DatasetOp>> *node_ops) override;
 
   /// \brief Parameters validation
   /// \return Status Status::OK() if all the parameters are valid
@@ -63,6 +64,13 @@ class GeneratorNode : public MappableSourceNode {
   /// \brief Get the shard id of node, is always 0 because generator_node doesn't support sharding
   /// \return Status Status::OK() if get shard id successfully
   Status GetShardId(int32_t *shard_id) override;
+
+  /// \brief Setter for DatasetSize in GeneratorNode
+  /// \param[in] sz dataset size to set
+  /// \return void
+  void SetGeneratorDatasetSize(int64_t sz) { dataset_size_ = sz; }
+
+  bool IsSizeDefined() override { return false; }
 
  private:
   py::function generator_function_;

@@ -415,6 +415,35 @@ TEST_F(MindDataTestPipeline, TestConcatFail4) {
   EXPECT_EQ(iter, nullptr);
 }
 
+TEST_F(MindDataTestPipeline, TestConcatFail5) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestConcatFail5.";
+  // This case is expected to fail because the dataset concat itself which causes ProjectNode has two parent nodes
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds1 = ImageFolder(folder_path, true, RandomSampler(false, 10));
+  EXPECT_NE(ds1, nullptr);
+
+  std::shared_ptr<Dataset> ds2 = ImageFolder(folder_path, true, RandomSampler(false, 10));
+  EXPECT_NE(ds2, nullptr);
+
+  // Create a Project operation on ds
+  ds1 = ds1->Project({"image"});
+  EXPECT_NE(ds1, nullptr);
+  ds2 = ds2->Project({"image"});
+  EXPECT_NE(ds2, nullptr);
+
+  // Create a Concat operation on the ds
+  // Input dataset is the dataset itself
+  ds1 = ds1 + ds1 + ds2;
+  EXPECT_NE(ds1, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds1->CreateIterator();
+  // Expect failure: The data pipeline is not a tree
+  EXPECT_EQ(iter, nullptr);
+}
+
 TEST_F(MindDataTestPipeline, TestConcatSuccess) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestConcatSuccess.";
 
@@ -1277,6 +1306,51 @@ TEST_F(MindDataTestPipeline, TestSkipDataset) {
 
   // Expect 10-3=7 rows
   EXPECT_EQ(i, 7);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestSkipTakeRepeat) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSkipTakeRepeat.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, RandomSampler(false, 6));
+
+  // Create a Skip operation on ds
+  int32_t count = 0;
+  ds = ds->Skip(count);
+
+  // Create a Project operation on ds
+  std::vector<std::string> column_project = {"image"};
+  ds = ds->Project(column_project);
+
+  // Add a Take(-1)
+  ds = ds->Take(-1);
+
+  // Add a Repeat(1)
+  ds = ds->Repeat(1);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+
+  // iterate over the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    iter->GetNextRow(&row);
+  }
+  MS_LOG(INFO) << "Number of rows: " << i;
+
+  // Expect 6 rows
+  EXPECT_EQ(i, 6);
 
   // Manually terminate the pipeline
   iter->Stop();

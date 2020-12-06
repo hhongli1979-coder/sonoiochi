@@ -320,7 +320,16 @@ class _Reduce(PrimitiveWithInfer):
                 value = np_reduce_func(value, axis_v, keepdims=self.keep_dims)
                 value = np.array(value)
                 value = Tensor(value)
+        if 'max_shape' and 'min_shape' in input_x:
+            output_max_shape = _infer_shape_reduce(input_x['max_shape'], axis_v, self.keep_dims, self.name)
+            output_min_shape = _infer_shape_reduce(input_x['min_shape'], axis_v, self.keep_dims, self.name)
+        else:
+            output_max_shape = input_shp
+            output_min_shape = input_shp
+
         return {'shape': input_shp,
+                'min_shape': output_min_shape,
+                'max_shape': output_max_shape,
                 'dtype': input_x['dtype'],
                 'value': value}
 
@@ -568,7 +577,7 @@ class ReduceMin(_Reduce):
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
@@ -613,7 +622,7 @@ class ReduceProd(_Reduce):
         >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
         >>> op = ops.ReduceProd(keep_dims=True)
         >>> output = op(input_x, 1)
-        >>> reuslt = output.shape
+        >>> result = output.shape
         >>> print(result)
         (3, 1, 5, 6)
     """
@@ -1376,8 +1385,8 @@ class Rsqrt(PrimitiveWithInfer):
         >>> rsqrt = ops.Rsqrt()
         >>> output = rsqrt(input_tensor)
         >>> print(output)
-        [[0.5      0.5     ]
-         [0.333334 0.333334]]
+        [[0.5        0.5       ]
+         [0.33333334 0.33333334]]
     """
 
     @prim_attr_register
@@ -1677,7 +1686,7 @@ class Log(PrimitiveWithInfer):
         >>> log = ops.Log()
         >>> output = log(input_x)
         >>> print(output)
-        [0.        0.6931472 1.38629444]
+        [0.        0.6931472 1.3862944]
     """
 
     @prim_attr_register
@@ -2513,8 +2522,9 @@ class Equal(_LogicBinaryOp):
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> equal = ops.Equal()
-        >>> equal(input_x, 2.0)
-        [False, True, False]
+        >>> output = equal(input_x, 2.0)
+        >>> print(output)
+        Tensor(shape=[3], dtype=Bool, value= [False, True, False])
         >>>
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
         >>> input_y = Tensor(np.array([1, 2, 4]), mindspore.int32)
@@ -2961,7 +2971,7 @@ class IsNan(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        return mstype.bool_
+        return mstype.tensor_type(mstype.bool_)
 
 
 class IsInf(PrimitiveWithInfer):
@@ -2992,7 +3002,7 @@ class IsInf(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        return mstype.bool_
+        return mstype.tensor_type(mstype.bool_)
 
 
 class IsFinite(PrimitiveWithInfer):
@@ -3026,7 +3036,7 @@ class IsFinite(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype):
         validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type + (mstype.bool_,), self.name)
-        return mstype.bool_
+        return mstype.tensor_type(mstype.bool_)
 
 
 class FloatStatus(PrimitiveWithInfer):

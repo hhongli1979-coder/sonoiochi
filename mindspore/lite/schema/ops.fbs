@@ -660,7 +660,7 @@ table NetOutput {
 }
 
 table MatMul {
-    broadcast : bool = false;
+    broadcast : bool = false;  // DEPRECATED
     transposeA : bool = false;
     transposeB : bool = false;
 }
@@ -1202,4 +1202,20 @@ table All {
 
 table Assert {
     summarize : int;
+}
+
+table SmoothL1Loss {
+    beta : float;
+}
+
+table SmoothL1LossGrad {
+    beta : float;
+}
+
+table SigmoidCrossEntropyWithLogits {
+    beta : float;
+}
+
+table SigmoidCrossEntropyWithLogitsGrad {
+    beta : float;
 }

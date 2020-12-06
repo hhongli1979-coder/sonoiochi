@@ -164,7 +164,10 @@ AbstractBasePtr InferImplUnique(const AnalysisEnginePtr &, const PrimitivePtr &p
   }
   ShapeVector ids_shape = {Shape::SHP_ANY};
   ShapeVector min_shape = {1};
-  ShapeVector max_shape = shape->shape();
+  ShapeVector max_shape = shape->max_shape();
+  if (max_shape.empty()) {
+    max_shape = shape->shape();
+  }
   auto ids =
     std::make_shared<AbstractTensor>(input->element(), std::make_shared<Shape>(ids_shape, min_shape, max_shape));
   // Currently we choose the same data type as input for the idx.
@@ -174,7 +177,17 @@ AbstractBasePtr InferImplUnique(const AnalysisEnginePtr &, const PrimitivePtr &p
   if (input->element()->GetTypeTrack()->type_id() == TypeId::kNumberTypeInt64) {
     ids_idx_type = kInt64;
   }
-  auto ids_idx = std::make_shared<AbstractTensor>(ids_idx_type, shape->shape());
+  ShapeVector idx_shape = shape->shape();
+  ShapeVector idx_min_shape = shape->min_shape();
+  if (idx_min_shape.empty()) {
+    idx_min_shape = shape->shape();
+  }
+  ShapeVector idx_max_shape = shape->max_shape();
+  if (idx_max_shape.empty()) {
+    idx_max_shape = shape->shape();
+  }
+  auto ids_idx = std::make_shared<AbstractTensor>(ids_idx_type, idx_shape);
+  ids_idx->set_shape(std::make_shared<Shape>(idx_shape, idx_min_shape, idx_max_shape));
   // outputs: ids, ids_idx
   AbstractBasePtrList elements = {ids, ids_idx};
   return std::make_shared<AbstractTuple>(elements);
@@ -216,7 +229,7 @@ AbstractBasePtr InferImplUnsortedSegmentSum(const AnalysisEnginePtr &, const Pri
   // check if dynamic shape
   bool x_is_dyn = (!x->shape()->min_shape().empty() && !x->shape()->max_shape().empty());
   bool ids_is_dyn = (!segment_ids->shape()->min_shape().empty() && !segment_ids->shape()->max_shape().empty());
-  bool op_is_dynamic = x_is_dyn && ids_is_dyn;
+  bool op_is_dynamic = x_is_dyn || ids_is_dyn;
   auto x_shape = x->shape()->shape();
   ShapeVector shape;
   int64_t num_segments_value = 0;
@@ -227,10 +240,18 @@ AbstractBasePtr InferImplUnsortedSegmentSum(const AnalysisEnginePtr &, const Pri
     MS_EXCEPTION_IF_NULL(num_segments_value_ptr);
     auto num_segments_tensor = num_segments_value_ptr->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(num_segments_tensor);
-    num_segments_value = *static_cast<int64_t *>(num_segments_tensor->data_c());
+    if (num_segments->element()->GetTypeTrack()->type_id() == TypeId::kNumberTypeInt64) {
+      num_segments_value = *static_cast<int64_t *>(num_segments_tensor->data_c());
+    } else {
+      num_segments_value = *static_cast<int32_t *>(num_segments_tensor->data_c());
+    }
   } else if (args_spec_list[2]->isa<AbstractScalar>()) {  // num_segments is Scalar
     auto num_segments = CheckArg<AbstractScalar>(op_name, args_spec_list, 2);
-    num_segments_value = GetValue<int64_t>(num_segments->BuildValue());
+    if (num_segments->GetTypeTrack()->type_id() == TypeId::kNumberTypeInt64) {
+      num_segments_value = GetValue<int64_t>(num_segments->BuildValue());
+    } else {
+      num_segments_value = GetValue<int32_t>(num_segments->BuildValue());
+    }
   } else {
     MS_LOG(EXCEPTION) << "num_segments incorrect type in UnsortedSegmentSum";
   }
@@ -289,7 +310,7 @@ AbstractBasePtr InferImplUnsortedSegmentMax(const AnalysisEnginePtr &, const Pri
   // check if dynamic shape
   bool x_is_dyn = (!x->shape()->min_shape().empty() && !x->shape()->max_shape().empty());
   bool ids_is_dyn = (!segment_ids->shape()->min_shape().empty() && !segment_ids->shape()->max_shape().empty());
-  bool op_is_dynamic = x_is_dyn && ids_is_dyn;
+  bool op_is_dynamic = x_is_dyn || ids_is_dyn;
   auto x_shape = x->shape()->shape();
   ShapeVector shape;
   int64_t num_segments_value = 0;
@@ -300,10 +321,19 @@ AbstractBasePtr InferImplUnsortedSegmentMax(const AnalysisEnginePtr &, const Pri
     MS_EXCEPTION_IF_NULL(num_segments_value_ptr);
     auto num_segments_tensor = num_segments_value_ptr->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(num_segments_tensor);
-    num_segments_value = *static_cast<int64_t *>(num_segments_tensor->data_c());
+    if (num_segments->element()->GetTypeTrack()->type_id() == TypeId::kNumberTypeInt64) {
+      num_segments_value = *static_cast<int64_t *>(num_segments_tensor->data_c());
+    } else {
+      num_segments_value = *static_cast<int32_t *>(num_segments_tensor->data_c());
+    }
+    // num_segments_value = *static_cast<int64_t *>(num_segments_tensor->data_c());
   } else if (args_spec_list[2]->isa<AbstractScalar>()) {  // num_segments is Scalar
     auto num_segments = CheckArg<AbstractScalar>(op_name, args_spec_list, 2);
-    num_segments_value = GetValue<int64_t>(num_segments->BuildValue());
+    if (num_segments->GetTypeTrack()->type_id() == TypeId::kNumberTypeInt64) {
+      num_segments_value = GetValue<int64_t>(num_segments->BuildValue());
+    } else {
+      num_segments_value = GetValue<int32_t>(num_segments->BuildValue());
+    }
   } else {
     MS_LOG(EXCEPTION) << "num_segments incorrect type in UnsortedSegmentMax";
   }
@@ -357,7 +387,7 @@ AbstractBasePtr InferImplUnsortedSegmentMin(const AnalysisEnginePtr &, const Pri
   // check if dynamic shape
   bool x_is_dyn = (!x->shape()->min_shape().empty() && !x->shape()->max_shape().empty());
   bool ids_is_dyn = (!segment_ids->shape()->min_shape().empty() && !segment_ids->shape()->max_shape().empty());
-  bool op_is_dynamic = x_is_dyn && ids_is_dyn;
+  bool op_is_dynamic = x_is_dyn || ids_is_dyn;
   auto x_shape = x->shape()->shape();
   ShapeVector shape;
   int64_t num_segments_value = 0;
@@ -368,10 +398,18 @@ AbstractBasePtr InferImplUnsortedSegmentMin(const AnalysisEnginePtr &, const Pri
     MS_EXCEPTION_IF_NULL(num_segments_value_ptr);
     auto num_segments_tensor = num_segments_value_ptr->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(num_segments_tensor);
-    num_segments_value = *static_cast<int64_t *>(num_segments_tensor->data_c());
+    if (num_segments->element()->GetTypeTrack()->type_id() == TypeId::kNumberTypeInt64) {
+      num_segments_value = *static_cast<int64_t *>(num_segments_tensor->data_c());
+    } else {
+      num_segments_value = *static_cast<int32_t *>(num_segments_tensor->data_c());
+    }
   } else if (args_spec_list[2]->isa<AbstractScalar>()) {  // num_segments is Scalar
     auto num_segments = CheckArg<AbstractScalar>(op_name, args_spec_list, 2);
-    num_segments_value = GetValue<int64_t>(num_segments->BuildValue());
+    if (num_segments->GetTypeTrack()->type_id() == TypeId::kNumberTypeInt64) {
+      num_segments_value = GetValue<int64_t>(num_segments->BuildValue());
+    } else {
+      num_segments_value = GetValue<int32_t>(num_segments->BuildValue());
+    }
   } else {
     MS_LOG(EXCEPTION) << "num_segments incorrect type in UnsortedSegmentMin";
   }
@@ -528,6 +566,34 @@ AbstractBasePtr InferImplUpdateCache(const AnalysisEnginePtr &, const PrimitiveP
 
   AbstractTensorPtr ret = std::make_shared<AbstractTensor>(input_x->element(), std::make_shared<Shape>(shape));
   return ret;
+}
+
+AbstractBasePtr InferImplSubAndFilter(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                      const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  auto input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  auto input_x_shp = input_x->shape();
+  MS_EXCEPTION_IF_NULL(input_x);
+  MS_EXCEPTION_IF_NULL(input_x_shp);
+
+  ShapeVector shape;
+  ShapeVector min_shape;
+  ShapeVector max_shape;
+  if (!input_x_shp->max_shape().empty()) {
+    max_shape = input_x_shp->max_shape();
+  } else {
+    max_shape = input_x_shp->shape();
+  }
+  for (size_t i = 0; i < max_shape.size(); i++) {
+    shape.emplace_back(Shape::SHP_ANY);
+    min_shape.emplace_back(1);
+  }
+  auto filter_res =
+    std::make_shared<AbstractTensor>(input_x->element(), std::make_shared<Shape>(shape, min_shape, max_shape));
+  auto filter_idx =
+    std::make_shared<AbstractTensor>(input_x->element(), std::make_shared<Shape>(shape, min_shape, max_shape));
+  AbstractBasePtrList elements = {filter_res, filter_idx};
+  return std::make_shared<AbstractTuple>(elements);
 }
 
 AbstractBasePtr InferImplDiv(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -795,6 +861,14 @@ AbstractBasePtr InferImplReshape(const AnalysisEnginePtr &, const PrimitivePtr &
   AbstractTensorPtr ret =
     std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(shape, min_shape, max_shape));
   return ret;
+}
+
+AbstractBasePtr InferImplMapUniform(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                    const AbstractBasePtrList &args_spec_list) {
+  // Inputs: one tensor.
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 3);
+  return args_spec_list[0]->Broaden();
 }
 
 AbstractBasePtr InferImplSplit(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

@@ -54,12 +54,13 @@ MindDataNode::MindDataNode(const std::string &dataset_file, const std::vector<st
 
 std::shared_ptr<DatasetNode> MindDataNode::Copy() {
   std::shared_ptr<MindDataNode> node;
-  std::shared_ptr<SamplerObj> sampler = sampler_ == nullptr ? nullptr : sampler_->Copy();
+  std::shared_ptr<SamplerObj> sampler = (sampler_ == nullptr) ? nullptr : sampler_->Copy();
   if (dataset_files_.empty()) {
     node = std::make_shared<MindDataNode>(dataset_file_, columns_list_, sampler, padded_sample_, num_padded_);
   } else {
     node = std::make_shared<MindDataNode>(dataset_files_, columns_list_, sampler, padded_sample_, num_padded_);
   }
+  node->SetSampleBytes(&sample_bytes_);
   return node;
 }
 
@@ -148,13 +149,8 @@ Status MindDataNode::BuildMindDatasetSamplerChain(const std::shared_ptr<SamplerO
 // Helper function to set sample_bytes from py::byte type
 void MindDataNode::SetSampleBytes(std::map<std::string, std::string> *sample_bytes) { sample_bytes_ = *sample_bytes; }
 
-std::vector<std::shared_ptr<DatasetOp>> MindDataNode::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
-  std::vector<std::shared_ptr<ShardOperator>> operators_;
-  build_status = BuildMindDatasetSamplerChain(sampler_, &operators_, num_padded_);
-  RETURN_EMPTY_IF_ERROR(build_status);  // remove me after changing return val of Build()
+Status MindDataNode::Build(std::vector<std::shared_ptr<DatasetOp>> *node_ops) {
+  RETURN_IF_NOT_OK(BuildMindDatasetSamplerChain(sampler_, &operators_, num_padded_));
 
   std::shared_ptr<MindRecordOp> mindrecord_op;
   // If pass a string to MindData(), it will be treated as a pattern to search for matched files,
@@ -170,17 +166,39 @@ std::vector<std::shared_ptr<DatasetOp>> MindDataNode::Build() {
                                                    padded_sample_, sample_bytes_);
   }
 
-  build_status = mindrecord_op->Init();  // remove me after changing return val of Build()
-  RETURN_EMPTY_IF_ERROR(build_status);
-  node_ops.push_back(mindrecord_op);
+  RETURN_IF_NOT_OK(mindrecord_op->Init());
+  node_ops->push_back(mindrecord_op);
 
-  return node_ops;
+  return Status::OK();
 }
 
 // Get the shard id of node
 Status MindDataNode::GetShardId(int32_t *shard_id) {
   *shard_id = sampler_->ShardId();
 
+  return Status::OK();
+}
+
+// Get Dataset size
+Status MindDataNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size_getter, bool estimate,
+                                    int64_t *dataset_size) {
+  if (dataset_size_ > 0) {
+    *dataset_size = dataset_size_;
+    return Status::OK();
+  }
+  int64_t num_rows;
+  std::vector<std::shared_ptr<ShardOperator>> operators;
+  RETURN_IF_NOT_OK(BuildMindDatasetSamplerChain(sampler_, &operators, num_padded_));
+
+  if (search_for_pattern_) {
+    dataset_files_ = {dataset_file_};
+  }
+
+  // The last operator is parent sampler
+  std::shared_ptr<ShardOperator> op = operators.back();
+  RETURN_IF_NOT_OK(MindRecordOp::CountTotalRows(dataset_files_, search_for_pattern_, op, &num_rows, num_padded_));
+  *dataset_size = num_rows;
+  dataset_size_ = *dataset_size;
   return Status::OK();
 }
 

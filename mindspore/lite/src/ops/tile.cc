@@ -135,7 +135,7 @@ int Tile::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> output
   output->set_data_type(input->data_type());
   output->set_format(input->format());
   if (!infer_flag()) {
-    return RET_OK;
+    return RET_INFER_INVALID;
   }
 
   std::vector<int> out_shape;
@@ -147,11 +147,11 @@ int Tile::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> output
 
   size_t i = 0;
   for (; i < delta_dims; ++i) {
-    int tmp = input->shape()[i];
+    int tmp = input->shape().at(i);
     out_shape.push_back(tmp);
   }
   for (; i < in_dims; ++i) {
-    int tmp = input->shape()[i] * (multiples[i - delta_dims]);
+    int tmp = input->shape().at(i) * (multiples[i - delta_dims]);
     out_shape.push_back(tmp);
   }
 #else
@@ -160,10 +160,14 @@ int Tile::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> output
 
   MS_ASSERT(multiples.size() == dims.size());
   for (size_t i = 0; i < in_dims; ++i) {
-    out_shape.push_back(input->shape()[i]);
+    out_shape.push_back(input->shape().at(i));
   }
   for (size_t i = 0; i < dims.size(); ++i) {
-    out_shape[dims[i]] = input->shape()[dims[i]] * (multiples[i]);
+    if (multiples.at(i) > std::numeric_limits<int>::max() / input->shape().at(dims.at(i))) {
+      MS_LOG(ERROR) << "The value of multiples[" << i << "] is too big";
+      return RET_ERROR;
+    }
+    out_shape.at(dims.at(i)) = input->shape().at(dims.at(i)) * (multiples.at(i));
   }
 #endif
   output->set_shape(out_shape);

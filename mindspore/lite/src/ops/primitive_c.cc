@@ -177,6 +177,10 @@
 #include "src/ops/assign_add.h"
 #include "src/ops/binary_cross_entropy.h"
 #include "src/ops/binary_cross_entropy_grad.h"
+#include "src/ops/smooth_l1_loss.h"
+#include "src/ops/smooth_l1_loss_grad.h"
+#include "src/ops/sigmoid_cross_entropy_with_logits.h"
+#include "src/ops/sigmoid_cross_entropy_with_logits_grad.h"
 #endif
 #endif
 namespace mindspore {
@@ -332,7 +336,7 @@ void PrimitiveC::GetAttrDataFromInput(const AnfNodePtr &inputNode, std::vector<i
       auto tuple = val->cast<ValueTuplePtr>();
       MS_ASSERT(tuple != nullptr);
       for (size_t i = 0; i < tuple->size(); i++) {
-        auto elem = tuple->value()[i];
+        auto elem = tuple->value().at(i);
         MS_ASSERT(elem != nullptr);
         data->emplace_back(CastToInt(elem).front());
       }
@@ -350,7 +354,7 @@ void PrimitiveC::set_input_quant_params(const std::vector<std::vector<schema::Qu
 
 void PrimitiveC::set_input_quant_param(const size_t &index, const std::vector<schema::QuantParamT> &input_quant_param) {
   MS_ASSERT(index < this->input_quant_param_.size());
-  this->input_quant_param_[index] = input_quant_param;
+  this->input_quant_param_.at(index) = input_quant_param;
 }
 
 void PrimitiveC::set_output_quant_params(const std::vector<std::vector<schema::QuantParamT>> &output_quant_param) {
@@ -360,7 +364,7 @@ void PrimitiveC::set_output_quant_params(const std::vector<std::vector<schema::Q
 void PrimitiveC::set_output_quant_param(const size_t &index,
                                         const std::vector<schema::QuantParamT> &output_quant_param) {
   MS_ASSERT(index < this->output_quant_param_.size());
-  this->output_quant_param_[index] = output_quant_param;
+  this->output_quant_param_.at(index) = output_quant_param;
 }
 
 bool PrimitiveC::IsInputQuantParamsInited() {
@@ -626,6 +630,14 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<BinaryCrossEntropy>(prim, inputs, quantType);
   } else if (op_type == "BinaryCrossEntropyGrad") {
     return NewPrimitiveC<BinaryCrossEntropyGrad>(prim, inputs, quantType);
+  } else if (op_type == "SmoothL1Loss") {
+    return NewPrimitiveC<SmoothL1Loss>(prim, inputs, quantType);
+  } else if (op_type == "SmoothL1LossGrad") {
+    return NewPrimitiveC<SmoothL1LossGrad>(prim, inputs, quantType);
+  } else if (op_type == "SigmoidCrossEntropyWithLogits") {
+    return NewPrimitiveC<SigmoidCrossEntropyWithLogits>(prim, inputs, quantType);
+  } else if (op_type == "SigmoidCrossEntropyWithLogitsGrad") {
+    return NewPrimitiveC<SigmoidCrossEntropyWithLogitsGrad>(prim, inputs, quantType);
 #else
   } else if (op_type == "Conv2DBackpropInput") {
     return NewPrimitiveC<DeConv2D>(prim, inputs, quantType);
@@ -955,6 +967,14 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) MaximumGrad(primitive);
     case schema::PrimitiveType_MinimumGrad:
       return new (std::nothrow) MinimumGrad(primitive);
+    case schema::PrimitiveType_SmoothL1Loss:
+      return new (std::nothrow) SmoothL1Loss(primitive);
+    case schema::PrimitiveType_SmoothL1LossGrad:
+      return new (std::nothrow) SmoothL1LossGrad(primitive);
+    case schema::PrimitiveType_SigmoidCrossEntropyWithLogits:
+      return new (std::nothrow) SigmoidCrossEntropyWithLogits(primitive);
+    case schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad:
+      return new (std::nothrow) SigmoidCrossEntropyWithLogitsGrad(primitive);
 #endif
     default:
       MS_LOG(ERROR) << "Unsupported primitive type in Create : " << schema::EnumNamePrimitiveType(op_type);

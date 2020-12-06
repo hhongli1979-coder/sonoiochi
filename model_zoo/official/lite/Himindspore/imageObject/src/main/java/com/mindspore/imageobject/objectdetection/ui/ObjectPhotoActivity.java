@@ -28,6 +28,7 @@ import android.util.Log;
 import android.util.Pair;
 import android.view.View;
 import android.widget.ImageView;
+import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -87,11 +88,10 @@ public class ObjectPhotoActivity extends AppCompatActivity {
         super.onActivityResult(requestCode, resultCode, data);
 
         if (RC_CHOOSE_PHOTO == requestCode && null != data && null != data.getData()) {
-            if (data != null) {
                 this.imageUri = data.getData();
                 showOriginImage();
-            }
         } else {
+            Toast.makeText(this, R.string.image_invalid, Toast.LENGTH_LONG).show();
             finish();
         }
     }
@@ -107,9 +107,10 @@ public class ObjectPhotoActivity extends AppCompatActivity {
         if (originBitmap != null) {
             initMindspore(originBitmap);
             preview.setImageBitmap(originBitmap);
+        } else {
+            Toast.makeText(this, R.string.image_invalid, Toast.LENGTH_LONG).show();
         }
     }
-
 
     private void initMindspore(Bitmap bitmap) {
         try {
@@ -118,9 +119,7 @@ public class ObjectPhotoActivity extends AppCompatActivity {
             Log.e(TAG, Log.getStackTraceString(e));
             e.printStackTrace();
         }
-        // 加载模型
         boolean ret = trackingMobile.loadModelFromBuf(getAssets());
-
         if (!ret) {
             Log.e(TAG, "Load model error.");
             return;
@@ -137,6 +136,8 @@ public class ObjectPhotoActivity extends AppCompatActivity {
 
         if (recognitionObjectBeanList != null && recognitionObjectBeanList.size() > 0) {
             drawRect(bitmap);
+        } else {
+            Toast.makeText(this, R.string.train_invalid, Toast.LENGTH_LONG).show();
         }
     }
 
@@ -204,7 +205,7 @@ public class ObjectPhotoActivity extends AppCompatActivity {
         Integer maxHeight = this.getMaxHeightOfImage();
         targetWidth = this.isLandScape ? maxHeight : maxWidth;
         targetHeight = this.isLandScape ? maxWidth : maxHeight;
-        Log.i(ObjectPhotoActivity.TAG, "height:" + targetHeight + ",width:" + targetWidth);
+        Log.i(TAG, "height:" + targetHeight + ",width:" + targetWidth);
         return new Pair<>(targetWidth, targetHeight);
     }
 }

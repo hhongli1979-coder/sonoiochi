@@ -68,8 +68,8 @@ int Resize::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
       return RET_ERROR;
     }
     std::vector<int> targetSize = CastToInt(prim.GetAttr("size"));
-    attr->newHeight = targetSize[0];
-    attr->newWidth = targetSize[1];
+    attr->newHeight = targetSize.at(0);
+    attr->newWidth = targetSize.at(1);
     attr->alignCorners = GetValue<bool>(prim.GetAttr("align_corners"));
 
     this->primitive_->value.value = attr;
@@ -131,7 +131,7 @@ int Resize::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Te
   output->set_data_type(input->data_type());
   output->set_format(input->format());
   if (!infer_flag()) {
-    return RET_OK;
+    return RET_INFER_INVALID;
   }
 
   std::vector<int> output_shape;
