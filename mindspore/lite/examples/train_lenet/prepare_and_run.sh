@@ -4,6 +4,8 @@ display_usage() {
 	echo -e "\nUsage: prepare_and_run.sh dataset_path [mindspore_docker] [release.tar.gz]\n"
 	}
 
+TARGET="arm64"
+
 if [ -n "$1" ]; then
   MNIST_DATA_PATH=$1
 else
