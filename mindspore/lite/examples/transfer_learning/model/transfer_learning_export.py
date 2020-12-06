@@ -54,7 +54,7 @@ BATCH_SIZE = 32
 X = M.Tensor(np.ones((BATCH_SIZE, 3, 224, 224)), M.float32)
 label = M.Tensor(np.zeros([BATCH_SIZE, 10]).astype(np.float32))
 
-sgd = M.nn.SGD(trainable_weights, learning_rate=0.0015, momentum=0.9,
+sgd = M.nn.SGD(trainable_weights, learning_rate=0.01, momentum=0.9,
                dampening=0.01, weight_decay=0.0, nesterov=False, loss_scale=1.0)
 net = TrainWrap(n, optimizer=sgd, weights=trainable_weights)
 export(net, X, label, file_name="transfer_learning_tod.mindir", file_format='MINDIR')
