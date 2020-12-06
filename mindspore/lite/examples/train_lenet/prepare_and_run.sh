@@ -38,7 +38,7 @@ fi
 cd model/
 rm -f *.ms
 ./prepare_model.sh $DOCKER 
-cd -
+cd ../
 
 # Copy the .ms model to the package folder
 rm -rf package
@@ -50,9 +50,10 @@ cp scripts/train.sh package/
 cp scripts/eval.sh package/
 
 # Copy the shared MindSpore ToD library
-tar -xzvf ${TARBALL} --wildcards --no-anchored libmindspore-lite.so
-tar -xzvf ${TARBALL} --wildcards --no-anchored include
+tar -xzf ${TARBALL} --wildcards --no-anchored libmindspore-lite.so
+tar -xzf ${TARBALL} --wildcards --no-anchored include
 mv mindspore-*/lib package/
+rm -rf msl
 mkdir msl
 mv mindspore-*/* msl/
 rm -rf mindspore-*
