@@ -26,29 +26,29 @@
 
 #pragma pack(push, 1)
 
-typedef struct {             // Total: 54 bytes
-  uint16_t  type;             // Magic identifier: 0x4d42
-  uint32_t  size;
-  uint16_t  reserved1;
-  uint16_t  reserved2;
-  uint32_t  offset;
-  uint32_t  dib_header_size;
-  int32_t   width;
-  int32_t   height;
-  uint16_t  channels;
-  uint16_t  bits_per_pixel;
-  uint32_t  compression;
-  uint32_t  image_size_bytes;
-  int32_t   x_resolution_ppm;
-  int32_t   y_resolution_ppm;
-  uint32_t  num_colors;
-  uint32_t  important_colors;
+typedef struct {  // Total: 54 bytes
+  uint16_t type;  // Magic identifier: 0x4d42
+  uint32_t size;
+  uint16_t reserved1;
+  uint16_t reserved2;
+  uint32_t offset;
+  uint32_t dib_header_size;
+  int32_t width;
+  int32_t height;
+  uint16_t channels;
+  uint16_t bits_per_pixel;
+  uint32_t compression;
+  uint32_t image_size_bytes;
+  int32_t x_resolution_ppm;
+  int32_t y_resolution_ppm;
+  uint32_t num_colors;
+  uint32_t important_colors;
 } bmp_header;
 
 #pragma pack(pop)
 
-float CH_MEAN[3] = { 0.485, 0.456, 0.406 };
-float CH_STD[3] = { 0.229, 0.224, 0.225 };
+float CH_MEAN[3] = {0.485, 0.456, 0.406};
+float CH_STD[3] = {0.229, 0.224, 0.225};
 
 using LabelId = std::map<std::string, int>;
 
@@ -62,8 +62,8 @@ static char *ReadBitmapFile(const std::string &filename, size_t *size) {
     return nullptr;
   }
 
-  ifs.read(reinterpret_cast<char*>(&bitmap_header), sizeof(bmp_header));
-  if (bitmap_header.type !=0x4D42) {
+  ifs.read(reinterpret_cast<char *>(&bitmap_header), sizeof(bmp_header));
+  if (bitmap_header.type != 0x4D42) {
     std::cerr << "file: " << filename << " magic number does not match BMP";
     ifs.close();
     return NULL;
@@ -71,42 +71,45 @@ static char *ReadBitmapFile(const std::string &filename, size_t *size) {
 
   ifs.seekg(bitmap_header.offset, std::ios::beg);
 
-  unsigned char* bmp_image = reinterpret_cast<unsigned char*>(malloc(bitmap_header.image_size_bytes));
+  unsigned char *bmp_image = reinterpret_cast<unsigned char *>(malloc(bitmap_header.image_size_bytes));
   if (!bmp_image) {
     ifs.close();
     return NULL;
   }
 
-  ifs.read(reinterpret_cast<char*>(bmp_image), bitmap_header.image_size_bytes);
+  ifs.read(reinterpret_cast<char *>(bmp_image), bitmap_header.image_size_bytes);
 
   size_t buffer_size = bitmap_header.width * bitmap_header.height * 3;
-  float* hwc_bin_image = new (std::nothrow) float[buffer_size];
+  float *hwc_bin_image = new (std::nothrow) float[buffer_size];
 
   // swap the R and B values to get RGB (bitmap is BGR)
   // swap columns (in BMP, first pixel is lower left one...)
   const size_t channels = 3;
-  const size_t hStride = channels*bitmap_header.width;
+  const size_t hStride = channels * bitmap_header.width;
   const size_t height = bitmap_header.height;
 
   for (int h = 0; h < bitmap_header.height; h++) {
     for (int w = 0; w < bitmap_header.width; w++) {
-      hwc_bin_image[h*hStride + w*channels + 0] =
-         (((static_cast<float>(bmp_image[(height-h-1)*hStride + w*channels + 2])) / 255.0) - CH_MEAN[0])/CH_STD[0];
-      hwc_bin_image[h*hStride + w*channels + 1] =
-         (((static_cast<float>(bmp_image[(height-h-1)*hStride + w*channels + 1])) / 255.0) - CH_MEAN[1])/CH_STD[1];
-      hwc_bin_image[h*hStride + w*channels + 2] =
-         (((static_cast<float>(bmp_image[(height-h-1)*hStride + w*channels + 0])) / 255.0) - CH_MEAN[2])/CH_STD[2];
+      hwc_bin_image[h * hStride + w * channels + 0] =
+        (((static_cast<float>(bmp_image[(height - h - 1) * hStride + w * channels + 2])) / 255.0) - CH_MEAN[0]) /
+        CH_STD[0];
+      hwc_bin_image[h * hStride + w * channels + 1] =
+        (((static_cast<float>(bmp_image[(height - h - 1) * hStride + w * channels + 1])) / 255.0) - CH_MEAN[1]) /
+        CH_STD[1];
+      hwc_bin_image[h * hStride + w * channels + 2] =
+        (((static_cast<float>(bmp_image[(height - h - 1) * hStride + w * channels + 0])) / 255.0) - CH_MEAN[2]) /
+        CH_STD[2];
     }
   }
 
-  *size = buffer_size*sizeof(float);
+  *size = buffer_size * sizeof(float);
   free(bmp_image);
   ifs.close();
-  char* ret_buf = reinterpret_cast<char*>(hwc_bin_image);
+  char *ret_buf = reinterpret_cast<char *>(hwc_bin_image);
   return ret_buf;
 }
 
-char* ReadFile(const std::string &file, size_t *size) {
+char *ReadFile(const std::string &file, size_t *size) {
   assert(size != nullptr);
   std::string realPath(file);
   std::ifstream ifs(realPath);
@@ -147,7 +150,7 @@ DataSet::~DataSet() {
   }
 }
 
-int DataSet::Init(const std::string &data_base_directory, database_type type ) {
+int DataSet::Init(const std::string &data_base_directory, database_type type) {
   InitializeBMPFoldersDatabase(data_base_directory);
   return 0;
 }
@@ -164,11 +167,11 @@ void DataSet::InitializeBMPFoldersDatabase(std::string dpath) {
     char *data = ReadBitmapFile(file_name, &file_size);
     DataLabelTuple data_entry = std::make_tuple(data, label);
     if ((expected_data_size_ == 0) || (file_size == expected_data_size_)) {
-      if (running_index %ratio == 0) {
+      if (running_index % ratio == 0) {
         val_data_.push_back(data_entry);
-      } else if (running_index %ratio == 1) {
+      } else if (running_index % ratio == 1) {
         test_data_.push_back(data_entry);
-      } else  {
+      } else {
         train_data_.push_back(data_entry);
       }
       running_index++;
@@ -180,7 +183,7 @@ std::vector<FileTuple> DataSet::ReadDir(const std::string dpath) {
   std::vector<FileTuple> vec;
   struct dirent *entry = nullptr;
   num_of_classes_ = 10;
-  for (int class_id =0; class_id < num_of_classes_; class_id++) {
+  for (int class_id = 0; class_id < num_of_classes_; class_id++) {
     std::string dirname = dpath + "/" + std::to_string(class_id);
     DIR *dp = opendir(dirname.c_str());
     if (dp != nullptr) {
@@ -195,4 +198,3 @@ std::vector<FileTuple> DataSet::ReadDir(const std::string dpath) {
   }
   return vec;
 }
-

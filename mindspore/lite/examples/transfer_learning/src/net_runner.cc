@@ -29,34 +29,32 @@ bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inpu
                     const mindspore::CallBackParam &call_param) {
   printf("%s\n", call_param.node_name.c_str());
   for (size_t i = 0; i < after_inputs.size(); i++) {
-     int num2p = (after_inputs.at(i)->ElementsNum());
-     printf("in%ld(%d): ", i, num2p);
-     if (num2p > 10) num2p =10;
-     if (after_inputs.at(i)->data_type() == mindspore::kNumberTypeInt32) {
-       auto d = reinterpret_cast<int*>(after_inputs.at(i)->MutableData());
-       for (int j=0; j < num2p; j++) printf("%d, ", d[j]);
-     } else {
-       auto d = reinterpret_cast<float*>(after_inputs.at(i)->MutableData());
-       for (int j=0; j < num2p; j++) printf("%f, ", d[j]);
-     }
-     printf("\n");
+    int num2p = (after_inputs.at(i)->ElementsNum());
+    printf("in%ld(%d): ", i, num2p);
+    if (num2p > 10) num2p = 10;
+    if (after_inputs.at(i)->data_type() == mindspore::kNumberTypeInt32) {
+      auto d = reinterpret_cast<int *>(after_inputs.at(i)->MutableData());
+      for (int j = 0; j < num2p; j++) printf("%d, ", d[j]);
+    } else {
+      auto d = reinterpret_cast<float *>(after_inputs.at(i)->MutableData());
+      for (int j = 0; j < num2p; j++) printf("%f, ", d[j]);
+    }
+    printf("\n");
   }
   for (size_t i = 0; i < after_outputs.size(); i++) {
-     auto d = reinterpret_cast<float*>(after_outputs.at(i)->MutableData());
-     int num2p = (after_outputs.at(i)->ElementsNum());
-     printf("ou%ld(%d): ", i, num2p);
-     if (num2p > 10) num2p =10;
-     for (int j=0; j < num2p; j++) printf("%f, ", d[j]);
-     printf("\n");
+    auto d = reinterpret_cast<float *>(after_outputs.at(i)->MutableData());
+    int num2p = (after_outputs.at(i)->ElementsNum());
+    printf("ou%ld(%d): ", i, num2p);
+    if (num2p > 10) num2p = 10;
+    for (int j = 0; j < num2p; j++) printf("%f, ", d[j]);
+    printf("\n");
   }
   return true;
 }
 
-
 NetRunner::~NetRunner() {
   if (session_ != nullptr) delete session_;
 }
-
 
 void NetRunner::InitAndFigureInputs() {
   mindspore::lite::Context context;
@@ -143,15 +141,13 @@ float NetRunner::CalculateAccuracy(const std::vector<DataLabelTuple> &dataset) c
   return accuracy;
 }
 
-
 int NetRunner::InitDB() {
-  if (data_size_ != 0)
-    ds_.set_expected_data_size(data_size_);
+  if (data_size_ != 0) ds_.set_expected_data_size(data_size_);
   int ret = ds_.Init(data_dir_, DS_OTHER);
   num_of_classes_ = ds_.num_of_classes();
   if (verbose_) {
-    std::cout << "dataset train/test/val size is:" << ds_.train_data().size() << "/" << ds_.test_data().size()
-              << "/" << ds_.val_data().size() << std::endl;
+    std::cout << "dataset train/test/val size is:" << ds_.train_data().size() << "/" << ds_.test_data().size() << "/"
+              << ds_.val_data().size() << std::endl;
   }
 
   if (ds_.test_data().size() == 0) {
@@ -168,8 +164,6 @@ float NetRunner::GetLoss() const {
   auto loss = reinterpret_cast<float *>(outputsv->MutableData());
   return loss[0];
 }
-
-
 
 int NetRunner::TrainLoop() {
   session_->Train();
@@ -246,7 +240,6 @@ bool NetRunner::ReadArgs(int argc, char *argv[]) {
   }
   return true;
 }
-
 
 int main(int argc, char **argv) {
   NetRunner nr;

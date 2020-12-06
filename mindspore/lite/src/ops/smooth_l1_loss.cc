@@ -88,13 +88,12 @@ int SmoothL1Loss::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lit
     MS_LOG(ERROR) << "error input data size!";
     return RET_ERROR;
   }
-  
+
   auto *out = outputs.front();
   MS_ASSERT(out != nullptr);
   out->set_data_type(inputs[0]->data_type());
   out->set_format(inputs[0]->format());
   out->set_shape(inputs[0]->shape());
-  
 
   return RET_OK;
 }

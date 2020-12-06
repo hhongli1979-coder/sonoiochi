@@ -21,15 +21,10 @@
 #include <string>
 #include <vector>
 
-
 using DataLabelTuple = std::tuple<char *, int>;
 using FileTuple = std::tuple<int, std::string>;
 
-enum database_type {
-  DS_CIFAR10_BINARY = 0,
-  DS_MNIST_BINARY,
-  DS_OTHER
-};
+enum database_type { DS_CIFAR10_BINARY = 0, DS_MNIST_BINARY, DS_OTHER };
 
 char *ReadFile(const std::string &file, size_t *size);  // utility function
 
@@ -40,17 +35,16 @@ class DataSet {
 
   int Init(const std::string &data_base_directory, database_type type = DS_OTHER);
 
-  const std::vector<DataLabelTuple>& train_data() const { return train_data_; }
-  const std::vector<DataLabelTuple>& test_data() const { return test_data_; }
-  const std::vector<DataLabelTuple>& val_data() const { return val_data_; }
+  const std::vector<DataLabelTuple> &train_data() const { return train_data_; }
+  const std::vector<DataLabelTuple> &test_data() const { return test_data_; }
+  const std::vector<DataLabelTuple> &val_data() const { return val_data_; }
   unsigned int num_of_classes() { return num_of_classes_; }
-  void  set_expected_data_size(unsigned int expected_data_size) { expected_data_size_ = expected_data_size; }
+  void set_expected_data_size(unsigned int expected_data_size) { expected_data_size_ = expected_data_size; }
   unsigned int expected_data_size() { return expected_data_size_; }
 
  private:
   std::vector<FileTuple> ReadDir(const std::string dpath);
   void InitializeBMPFoldersDatabase(std::string dpath);
-
 
   std::vector<DataLabelTuple> train_data_;
   std::vector<DataLabelTuple> test_data_;
