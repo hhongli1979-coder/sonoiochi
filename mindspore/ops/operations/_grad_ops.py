@@ -560,7 +560,7 @@ class FusedBatchNormGradCPU(PrimitiveWithInfer):
 
 
 class FusedBatchNormGradEx(PrimitiveWithInfer):
-    """Gradients of FusedBatchNormEx operation."""
+    """Gradients of FusedBatchNorm operation."""
 
     @prim_attr_register
     def __init__(self, epsilon=0.0, momentum=0.1, data_format="NCHW"):

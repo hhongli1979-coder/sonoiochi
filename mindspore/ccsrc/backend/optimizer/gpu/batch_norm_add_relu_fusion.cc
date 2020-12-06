@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace opt {
 const BaseRef BatchNormAddReluFusion::DefinePattern() const {
-  VectorRef batch_norm_ex = VectorRef({prim::kPrimFusedBatchNormEx, x_, scale_, bias_, mean_, var_});
+  VectorRef batch_norm_ex = VectorRef({prim::kPrimFusedBatchNorm, x_, scale_, bias_, mean_, var_});
   VectorRef tuple_get_item = VectorRef({prim::kPrimTupleGetItem, batch_norm_ex, index_});
   VectorRef tensor_add = VectorRef({prim::kPrimTensorAdd, tuple_get_item, z_});
   VectorRef relu = VectorRef({prim::kPrimRelu, tensor_add});

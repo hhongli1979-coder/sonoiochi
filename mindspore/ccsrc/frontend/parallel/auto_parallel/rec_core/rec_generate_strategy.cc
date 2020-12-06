@@ -431,8 +431,8 @@ Strategys MakeDataParallelStrategy(const std::shared_ptr<Graph> &graph,
       // Experimental support for 3D data (input_size == 3).
       if (input_size >= 1 && input_size <= 4) {
         if (dim == 0) {
-          // Currently GPU version does not support partitioning ‘FusedBatchNormEx’ in its param tensors.
-          if (ops[iter_ops]->type() == "FusedBatchNormEx" && iter_op_inputs != 0) {
+          // Currently GPU version does not support partitioning ‘FusedBatchNorm’ in its param tensors.
+          if (ops[iter_ops]->type() == "FusedBatchNorm" && iter_op_inputs != 0) {
             s.push_back(1);
           } else {
             s.push_back(std::min(max_device_num, target_tensor_batch));
@@ -492,7 +492,7 @@ Strategys PrepareStrategy(const std::shared_ptr<Graph> &graph, const std::vector
   } else if ((type == SOFTMAX) || (type == LAYER_NORM)) {
     return PrepareAxisRelatedStrategy(graph, ops, iter_graph, iter_ops);
   } else if ((type == SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS) || (type == "_VirtualDataset") ||
-             (type == "FusedBatchNormEx") || (type == "Dropout") || (type == BATCH_MATMUL)) {
+             (type == "FusedBatchNorm") || (type == "Dropout") || (type == BATCH_MATMUL)) {
     return MakeDataParallelStrategy(graph, ops, iter_graph, iter_ops);
   } else {
     return MakeRecSearchStrategy(graph, ops, iter_graph, iter_ops);
