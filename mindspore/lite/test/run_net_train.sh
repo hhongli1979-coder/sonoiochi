@@ -349,7 +349,7 @@ adb_cmd_arm64_file=${logs_path}/adb_arm64_cmd.txt
 adb_cmd_arm64_run_file=${logs_path}/adb_arm64_cmd_run.txt
 
 run_arm32_log_file=${logs_path}/run_arm32_log.txt
-echo 'run arm32 logs: ' > ${run_arm64_log_file}
+echo 'run arm32 logs: ' > ${run_arm32_log_file}
 adb_push_arm32_log_file=${logs_path}/adb_push_arm32_log.txt
 adb_cmd_arm32_file=${logs_path}/adb_arm32_cmd.txt
 adb_cmd_arm32_run_file=${logs_path}/adb_arm32_cmd_run.txt
