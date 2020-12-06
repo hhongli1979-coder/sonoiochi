@@ -47,8 +47,9 @@ if [ "$PLACES_DATA_PATH" == "" ]; then
 fi
 
 if [ "$TARBALL" == "" ]; then
-  if [ -f ../../../../output/mindspore-lite-*-runtime-${TARGET}-cpu-train.tar.gz ]; then
-    TARBALL="../../../../output/mindspore-lite-*-runtime-${TARGET}-cpu-train.tar.gz"
+  file=$(ls ../../../../output/mindspore-lite-*-runtime-${TARGET}-cpu-train.tar.gz)
+  if [ -f ${file} ]; then
+    TARBALL=${file}
   else
     echo "release.tar.gz was not found"
     display_usage
@@ -57,7 +58,7 @@ if [ "$TARBALL" == "" ]; then
 fi
 
 # Prepare the model
-cd model/
+cd model/ || exit 1
 rm -f *.ms
 ./prepare_model.sh $DOCKER 
 cd ../
@@ -108,7 +109,7 @@ if [ "${TARGET}" == "arm64" ]; then
   adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval.sh"
   echo
 else
-  cd ${PACKAGE} 
+  cd ${PACKAGE} || exit 1
   echo "Evaluating Untrained Model"
   ./eval_untrained.sh
 
@@ -117,6 +118,6 @@ else
   
   echo "\nLoad trained model and evaluate accuracy"
   ./eval.sh
-  cd -
+  cd ..  
 fi
 

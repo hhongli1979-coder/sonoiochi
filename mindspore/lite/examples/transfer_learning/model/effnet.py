@@ -123,8 +123,7 @@ def conv_3x3_bn(inp, oup, stride):
         nn.Conv2d(in_channels=inp, out_channels=oup, kernel_size=3, stride=stride,
                   padding=1, weight_init=weight, has_bias=False, pad_mode='pad'),
         nn.BatchNorm2d(oup, eps=0.001),  # , momentum=0.1),
-        nn.HSwish()]
-    )
+        nn.HSwish()])
 
 def conv_1x1_bn(inp, oup):
     weight = weight_variable()
@@ -132,8 +131,7 @@ def conv_1x1_bn(inp, oup):
         nn.Conv2d(in_channels=inp, out_channels=oup, kernel_size=1,
                   stride=1, padding=0, weight_init=weight, has_bias=False),
         nn.BatchNorm2d(oup, eps=0.001),
-        nn.HSwish()]
-    )
+        nn.HSwish()])
 
 class InvertedResidual(nn.Cell):
     """
@@ -146,15 +144,15 @@ class InvertedResidual(nn.Cell):
         self.has_residual = (in_chs == out_chs and stride == 1)
         self.drop_connect_rate = 0
         self.conv_pw = nn.Conv2d(
-            in_channels=in_chs, out_channels=mid_chs, kernel_size=1, stride=1,  has_bias=False)
+            in_channels=in_chs, out_channels=mid_chs, kernel_size=1, stride=1, has_bias=False)
         self.bn1 = nn.BatchNorm2d(mid_chs, eps=0.001)  # ,momentum=0.1)
         self.act1 = Swish()
         if stride > 1:
             self.conv_dw = nn.Conv2d(in_channels=mid_chs, out_channels=mid_chs, kernel_size=kernel_size,
-                                     stride=stride,  padding=padding, has_bias=False, group=mid_chs, pad_mode='same')
+                                     stride=stride, padding=padding, has_bias=False, group=mid_chs, pad_mode='same')
         else:
             self.conv_dw = nn.Conv2d(in_channels=mid_chs, out_channels=mid_chs, kernel_size=kernel_size,
-                                     stride=stride,  padding=padding, has_bias=False, group=mid_chs, pad_mode='pad')
+                                     stride=stride, padding=padding, has_bias=False, group=mid_chs, pad_mode='pad')
         self.bn2 = nn.BatchNorm2d(mid_chs, eps=0.001)  # ,momentum=0.1)
         self.act2 = Swish()
 
@@ -166,7 +164,7 @@ class InvertedResidual(nn.Cell):
 
         # Point-wise linear projection
         self.conv_pwl = nn.Conv2d(
-            in_channels=mid_chs, out_channels=out_chs, kernel_size=1, stride=1,  has_bias=False)
+            in_channels=mid_chs, out_channels=out_chs, kernel_size=1, stride=1, has_bias=False)
         self.bn3 = nn.BatchNorm2d(out_chs, eps=0.001)  # ,momentum=0.1)
 
     def construct(self, x):
@@ -209,7 +207,7 @@ class EfficientNet(nn.Cell):
         self.num_features_ = 1280
 
         self.conv_stem = nn.Conv2d(
-            in_channels=3, out_channels=stem_size, kernel_size=3, stride=2,  has_bias=False)
+            in_channels=3, out_channels=stem_size, kernel_size=3, stride=2, has_bias=False)
 
         self.bn1 = nn.BatchNorm2d(stem_size, eps=0.001)  # momentum=0.1)
         self.act1 = Swish()
@@ -228,7 +226,7 @@ class EfficientNet(nn.Cell):
                                          80, 80, 3, 1, 1, 6, se_ratio=24),
                                      InvertedResidual(80, 80, 3, 1, 1, 6, se_ratio=24)]),
 
-                  nn.SequentialCell([InvertedResidual(80,  112, 5, 1, 2, 6, se_ratio=24),
+                  nn.SequentialCell([InvertedResidual(80, 112, 5, 1, 2, 6, se_ratio=24),
                                      InvertedResidual(
                                          112, 112, 5, 1, 2, 6, se_ratio=24),
                                      InvertedResidual(112, 112, 5, 1, 2, 6, se_ratio=24)]),
@@ -303,17 +301,17 @@ def effnet(**kwargs):
     """
     cfgs = [
         # k, t, c, SE, HS, s
-        [3,    1,  16, 1, 0, 2],
-        [3,  4.5,  24, 0, 0, 2],
-        [3, 3.67,  24, 0, 0, 1],
-        [5,    4,  40, 1, 1, 2],
-        [5,    6,  40, 1, 1, 1],
-        [5,    6,  40, 1, 1, 1],
-        [5,    3,  48, 1, 1, 1],
-        [5,    3,  48, 1, 1, 1],
-        [5,    6,  96, 1, 1, 2],
-        [5,    6,  96, 1, 1, 1],
-        [5,    6,  96, 1, 1, 1],
+        [3, 1, 16, 1, 0, 2],
+        [3, 4.5, 24, 0, 0, 2],
+        [3, 3.67, 24, 0, 0, 1],
+        [5, 4, 40, 1, 1, 2],
+        [5, 6, 40, 1, 1, 1],
+        [5, 6, 40, 1, 1, 1],
+        [5, 3, 48, 1, 1, 1],
+        [5, 3, 48, 1, 1, 1],
+        [5, 6, 96, 1, 1, 2],
+        [5, 6, 96, 1, 1, 1],
+        [5, 6, 96, 1, 1, 1],
     ]
 
     return EfficientNet(cfgs, **kwargs)

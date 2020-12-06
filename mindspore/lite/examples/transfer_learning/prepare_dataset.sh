@@ -1,3 +1,5 @@
+#!/bin/bash
+
 echo "=======Preparing Dataset======="
 [ -d "dataset" ] && echo "dataset was already created" && exit
 echo "Preparing dataset" 

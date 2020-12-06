@@ -15,6 +15,7 @@
 """transfer_learning_export."""
 
 import mindspore as M
+from mindspore.nn import Cell
 from mindspore.train.serialization import load_checkpoint
 from mindspore.common.parameter import ParameterTuple
 from mindspore.train.serialization import export
@@ -23,7 +24,7 @@ import numpy as np
 from train_utils import TrainWrap
 
 
-class TransferNet(M.nn.Cell):
+class TransferNet(Cell):
     def __init__(self, backbone, head):
         super().__init__(TransferNet)
         self.backbone = backbone

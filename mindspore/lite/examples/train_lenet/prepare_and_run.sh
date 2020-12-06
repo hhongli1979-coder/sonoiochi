@@ -24,8 +24,9 @@ fi
 if [ -n "$3" ]; then
   TARBALL=$3
 else 
-  if [ -f ../../../../output/mindspore-lite-*-runtime-arm64-cpu-train.tar.gz ]; then
-    TARBALL="../../../../output/mindspore-lite-*-runtime-arm64-cpu-train.tar.gz"
+  file=$(ls ../../../../output/mindspore-lite-*-runtime-${TARGET}-cpu-train.tar.gz)
+  if [ -f ${file} ]; then
+    TARBALL=${file}
   else
     echo "release.tar.gz was not found"
     display_usage
@@ -35,7 +36,7 @@ fi
 
 
 # Prepare the model
-cd model/
+cd model/ || exit 1
 rm -f *.ms
 ./prepare_model.sh $DOCKER 
 cd ../
@@ -70,11 +71,12 @@ mv bin package/
 # Push the folder to the device
 adb push package /data/local/tmp/
 
-echo "Training on Device"
-adb shell < scripts/run_train.sh
+echo "========Training on Device====="
+adb shell "cd /data/local/tmp/package && /system/bin/sh train.sh"
 
 echo
-echo "Load trained model and evaluate accuracy"
-adb shell < scripts/run_eval.sh
+echo "===Evaluating trained Model====="
+adb shell "cd /data/local/tmp/package && /system/bin/sh eval.sh"
 echo
+
 
