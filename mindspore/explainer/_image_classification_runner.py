@@ -64,7 +64,10 @@ class ImageClassificationRunner:
             should provides [images], [images, labels] or [images, labels, bboxes] as columns. The label list must
             share the exact same length and order of the network outputs.
         network (Cell): The network(with logit outputs) to be explained.
-        activation_fn (Cell): The activation function for converting network's output to probabilities.
+        activation_fn (Cell): The activation layer that transforms logits to prediction probabilities. For
+            single label classification tasks, `nn.Softmax` is usually applied. As for multi-label classification tasks,
+            `nn.Sigmoid` is usually be applied. Users can also pass their own customized `activation_fn` as long as
+            when combining this function with network, the final output is the probability of the input.
 
     Examples:
         >>> from mindspore.explainer import ImageClassificationRunner
@@ -496,7 +499,7 @@ class ImageClassificationRunner:
                 if explainer.__class__ in explainer_classes:
                     raise ValueError(f"Repeated {explainer.__class__.__name__} explainer! "
                                      "Please make sure all explainers' class is distinct.")
-                if explainer.model != self._network:
+                if explainer.network != self._network:
                     raise ValueError(f"The network of {explainer.__class__.__name__} explainer is different "
                                      "instance from network of runner. Please make sure they are the same "
                                      "instance.")
