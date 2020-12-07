@@ -40,12 +40,22 @@ STATUS OnnxPadParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Node
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "pads") {
+      int nchw_pad[8] = {0};
       const int size = onnx_node_attr.ints_size();
       attr->paddings.resize(size);
       for (int i = 0; i < size / 2; ++i) {
-        attr->paddings[i * 2] = static_cast<int32_t>(onnx_node_attr.ints(i));
-        attr->paddings[i * 2 + 1] = static_cast<int32_t>(onnx_node_attr.ints(i + size / 2));
+        nchw_pad[i * 2] = static_cast<int32_t>(onnx_node_attr.ints(i));
+        nchw_pad[i * 2 + 1] = static_cast<int32_t>(onnx_node_attr.ints(i + size / 2));
       }
+      attr->paddings[0] = nchw_pad[0];
+      attr->paddings[1] = nchw_pad[1];
+      attr->paddings[2] = nchw_pad[4];
+      attr->paddings[3] = nchw_pad[5];
+      attr->paddings[4] = nchw_pad[6];
+      attr->paddings[5] = nchw_pad[7];
+      attr->paddings[6] = nchw_pad[2];
+      attr->paddings[7] = nchw_pad[3];
+
     } else if (attribute_name == "mode") {
       const auto &mode = onnx_node_attr.s();
       if (mode == "constant") {
