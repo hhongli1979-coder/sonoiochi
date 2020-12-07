@@ -1667,7 +1667,7 @@ class ArgMaxWithValue(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype):
         validator.check_subclass("input_x", x_dtype, mstype.tensor, self.name)
-        return mstype.tensor_type(mstype.int32), x_dtype
+        return mstype.tensor_type(mstype.int64), x_dtype
 
 
 class ArgMinWithValue(PrimitiveWithInfer):

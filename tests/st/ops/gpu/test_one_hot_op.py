@@ -47,7 +47,25 @@ class NetOneHot(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_one_hot():
+def test_one_hot_int64():
+    one_hot = NetOneHot()
+    indices1 = Tensor(np.array([[0, 1], [4, 5], [2, 6]]).astype(np.int64))
+    indices2 = Tensor(np.array([1, 2, 3]).astype(np.int32))
+    indices3 = Tensor(np.array([[0, 1], [1, 0]]).astype(np.int32))
+    indices4 = Tensor(np.array([[0, 1], [4, 5], [2, 6]]).astype(np.int32))
+    output = one_hot(indices1, indices2, indices3, indices4)
+    expect_0 = np.array([
+        [[2., 3., 3., 3., 3., 3.], [3., 2., 3., 3., 3., 3.]],
+        [[3., 3., 3., 3., 2., 3.], [3., 3., 3., 3., 3., 2.]],
+        [[3., 3., 2., 3., 3., 3.], [3., 3., 3., 3., 3., 3.]]
+    ]).astype(np.float32)
+    assert (output[0].asnumpy() == expect_0).all()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_one_hot_int32():
     one_hot = NetOneHot()
     indices1 = Tensor(np.array([[0, 1], [4, 5], [2, 6]]).astype(np.int32))
     indices2 = Tensor(np.array([1, 2, 3]).astype(np.int32))

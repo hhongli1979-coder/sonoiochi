@@ -15,41 +15,121 @@
  */
 
 #include "argmaxwithvalue_impl.cuh"
+#include <algorithm>
+#include <limits>
 #include "runtime/device/gpu/cuda_common.h"
 #include "include/cuda_fp16.h"
+
+const int kWarpSize = 32;
+const int kWarpGroup = 4;
+const int kBlockSize = 512;
+const int kGroupSize = kWarpGroup * kWarpSize;
+const int kNumWarps = kBlockSize / kWarpSize;
+
+template <typename T>
+struct Cmp {
+  __device__ static inline bool lt(T a, T b) { return a < b; }
+  __device__ static inline bool gt(T a, T b) { return a > b; }
+};
+
+template <typename T>
+inline __device__ void ConditionAssign(bool is_assign, T *x, const T &y) {
+  (*x) = is_assign ? y : (*x);
+}
+
 template <typename T, typename S>
-__global__ void ArgmaxWithValue(const T *input, const size_t bound, size_t outerSize,
-                                size_t innerSize, S *index, T *output) {
-  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < outerSize * innerSize;
-       pos += gridDim.x * blockDim.x) {
-    size_t x = pos / innerSize % outerSize;
-    size_t y = pos % innerSize;
-    S idx = 0;
-    size_t InputOffset = x * bound * innerSize + 0 * innerSize + y;
-    T maxData = input[InputOffset];
-    for (size_t i = 0; i < bound; i++) {
-      InputOffset = x * bound * innerSize + i * innerSize + y;
-      auto inputData = input[InputOffset];
-      idx = inputData > maxData ? i : idx;
-      maxData = inputData > maxData ? inputData : maxData;
+__global__ void Warp4ArgMax(size_t outer_size, size_t bound, size_t inner_size, const T *input, T *output,
+                            S *output_index) {
+  __shared__ T shared_K[kNumWarps];
+  __shared__ S shared_V[kNumWarps];
+  const T init_K = static_cast<T>(-9999);
+  const S init_V = static_cast<S>(-1);
+
+  for (size_t t_idx = blockIdx.x * blockDim.x + threadIdx.x; t_idx < kGroupSize * outer_size * inner_size;
+       t_idx += blockDim.x * gridDim.x) {
+    int outer_id = t_idx / kGroupSize / inner_size;
+    int inner_id = t_idx / kGroupSize % inner_size;
+
+    int groupId = threadIdx.x / kGroupSize;
+    int tgId = threadIdx.x % kGroupSize;
+    int warpId = threadIdx.x / kWarpSize;
+    int laneId = threadIdx.x % kWarpSize;
+
+    T threadK = init_K;
+    S threadV = init_V;
+
+    if (laneId == 0) {
+      shared_K[warpId] = init_K;
+      shared_V[warpId] = init_V;
     }
-    output[pos] = maxData;
-    index[pos] = idx;
+    __syncthreads();
+
+    for (int i = tgId; i < bound; i += kGroupSize) {
+      T other_K = input[outer_id * bound * inner_size + i * inner_size + inner_id];
+      S other_V = i;
+      bool is_bigger = Cmp<T>::lt(threadK, other_K);
+      ConditionAssign(is_bigger, &threadK, other_K);
+      ConditionAssign(is_bigger, &threadV, other_V);
+    }
+    __syncwarp();
+
+    for (int offset = kWarpSize / 2; offset > 0; offset /= 2) {
+      T other_K = __shfl_down_sync(0xffffffff, threadK, offset);
+      S other_V = __shfl_down_sync(0xffffffff, threadV, offset);
+
+      bool is_bigger = Cmp<T>::lt(threadK, other_K);
+      ConditionAssign(is_bigger, &threadK, other_K);
+      ConditionAssign(is_bigger, &threadV, other_V);
+    }
+
+    __syncwarp();
+
+    if (laneId == 0) {
+      shared_K[warpId] = threadK;
+      shared_V[warpId] = threadV;
+    }
+    __syncthreads();
+
+    if (tgId < 2) {
+      bool is_bigger = Cmp<T>::lt(shared_K[(groupId * kWarpGroup) + tgId], shared_K[(groupId * kWarpGroup) + tgId + 2]);
+      ConditionAssign(is_bigger, (shared_K + (groupId * kWarpGroup) + tgId),
+                      (shared_K[(groupId * kWarpGroup) + tgId + 2]));
+      ConditionAssign(is_bigger, (shared_V + (groupId * kWarpGroup) + tgId),
+                      (shared_V[(groupId * kWarpGroup) + tgId + 2]));
+    }
+    __syncwarp();
+
+    if (tgId == 0) {
+      bool is_bigger = Cmp<T>::lt(shared_K[(groupId * kWarpGroup) + tgId], shared_K[(groupId * kWarpGroup) + tgId + 1]);
+      ConditionAssign(is_bigger, (shared_K + (groupId * kWarpGroup) + tgId),
+                      (shared_K[(groupId * kWarpGroup) + tgId + 1]));
+      ConditionAssign(is_bigger, (shared_V + (groupId * kWarpGroup) + tgId),
+                      (shared_V[(groupId * kWarpGroup) + tgId + 1]));
+
+      // The first thread of each group write output
+      output[outer_id * inner_size + inner_id] = shared_K[groupId * kWarpGroup];
+      output_index[outer_id * inner_size + inner_id] = shared_V[groupId * kWarpGroup];
+    }
+    __syncthreads();
   }
-  return;
 }
 
 template <typename T, typename S>
-void CalArgmaxWithValue(const T *input, const size_t bound_, const size_t outerSize_, const size_t innerSize_,
-                        S *index, T *output, cudaStream_t cuda_stream) {
-  ArgmaxWithValue<<<GET_BLOCKS(outerSize_), GET_THREADS, 0, cuda_stream>>>(input, bound_, outerSize_, innerSize_,
-                                                                           index, output);
+void ArgmaxWithValue(size_t outer_size, size_t bound, size_t inner_size, const T *input, T *output, S *output_index,
+                     cudaStream_t stream) {
+  int block_num_limit = outer_size * inner_size * kGroupSize;
+  Warp4ArgMax<T, S><<<GET_BLOCKS(block_num_limit), kBlockSize, 0, stream>>>(outer_size, bound, inner_size, input,
+                                                                            output, output_index);
+}
+
+template <typename T, typename S>
+void CalArgmaxWithValue(const T *input, const size_t bound, const size_t outerSize, const size_t innerSize, S *index,
+                        T *output, cudaStream_t cuda_stream) {
+  ArgmaxWithValue(outerSize, bound, innerSize, input, output, index, cuda_stream);
   return;
 }
 
-template void CalArgmaxWithValue<float, int>(const float *input, const size_t bound_, const size_t outerSize_,
-                                             const size_t innerSize_, int *index, float *output,
-                                             cudaStream_t cuda_stream);
-template void CalArgmaxWithValue<half, int>(const half *input, const size_t bound_, const size_t outerSize_,
-                                            const size_t innerSize_, int *index, half *output,
-                                            cudaStream_t cuda_stream);
+template void CalArgmaxWithValue(const float *input, const size_t bound_, const size_t outerSize_,
+                                 const size_t innerSize_, int64_t *index, float *output, cudaStream_t cuda_stream);
+template void CalArgmaxWithValue(const half *input, const size_t bound_, const size_t outerSize_,
+                                 const size_t innerSize_, int64_t *index, half *output, cudaStream_t cuda_stream);
