@@ -31,8 +31,7 @@ class CaffeModelParser : public ModelParser {
 
   ~CaffeModelParser() override;
 
-  FuncGraphPtr Parse(const std::string &model_file, const std::string &weight_file,
-                     const QuantType &quant_type) override;
+  FuncGraphPtr Parse(const converter::Flags *config) override;
 
   MetaGraphT *ParseToFb(const std::string &model_file, const std::string &weight_file,
                         const QuantType &quant_type) override;

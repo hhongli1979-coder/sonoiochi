@@ -29,8 +29,13 @@ CaffeModelParser::CaffeModelParser() = default;
 
 CaffeModelParser::~CaffeModelParser() = default;
 
-FuncGraphPtr CaffeModelParser::Parse(const std::string &model_file, const std::string &weight_file,
-                                     const QuantType &quant_type) {
+FuncGraphPtr CaffeModelParser::Parse(const converter::Flags *config) {
+  if (config == nullptr) {
+    MS_LOG(ERROR) << "config is nullptr.";
+    return nullptr;
+  }
+  auto model_file = config->modelFile;
+  auto weight_file = config->weightFile;
   STATUS status = InitOriginModel(model_file, weight_file);
   if (status != RET_OK) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);

@@ -34,6 +34,7 @@ class AnfTransform {
   FuncGraphPtr Transform(const FuncGraphPtr &old_graph, const converter::Flags *config = nullptr);
 
  private:
+  FuncGraphPtr TransformSingleFuncGraph(const FuncGraphPtr &old_graph, const converter::Flags *config = nullptr);
   std::unique_ptr<quant::Quantizer> mQuantizer = nullptr;
 };
 }  // namespace lite

@@ -37,6 +37,7 @@
 #include "tools/converter/legacy_optimizer/graph/tensor_name_pass.h"
 #include "tools/converter/legacy_optimizer/graph/infer_quant_param_pass.h"
 #include "tools/converter/legacy_optimizer/graph/set_unused_quant_param_to_default_pass.h"
+#include "tools/converter/legacy_optimizer/graph/switch_pass.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -201,6 +202,18 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       return status;
     }
   }
+
+  // switch pass
+  {
+    Optimizer nameOptimizer;
+    nameOptimizer.AddPass(new (std::nothrow) SwitchPass());
+    status = nameOptimizer.Run(graphDefT);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run switch graphPasses Failed";
+      return status;
+    }
+  }
+
   return RET_OK;
 }
 }  // namespace mindspore::lite
