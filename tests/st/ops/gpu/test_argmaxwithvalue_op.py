@@ -38,18 +38,22 @@ class NetArgmaxWithValue(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_argmaxwithvalue():
+def test_argmaxwithvalue_float16():
     x = Tensor(np.array([[1., 20., 5.],
                          [67., 8., 9.],
                          [130., 24., 15.],
-                         [0.3, -0.4, -15.]]).astype(np.float32))
-    expect1 = np.array([2, 2, 2]).astype(np.float32)
-    expect2 = np.array([1, 0, 0, 0]).astype(np.float32)
-    expect11 = np.array([130, 24, 15]).astype(np.float32)
-    expect22 = np.array([20, 67, 130, 0.3]).astype(np.float32)
+                         [0.3, -0.4, -15.]]).astype(np.float16))
+    expect1 = np.array([2, 2, 2]).astype(np.int64)
+    expect2 = np.array([1, 0, 0, 0]).astype(np.int64)
+    expect11 = np.array([130, 24, 15]).astype(np.float16)
+    expect22 = np.array([20, 67, 130, 0.3]).astype(np.float16)
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
     argmax = NetArgmaxWithValue()
     output = argmax(x)
+    type1 = output[0][0].asnumpy().dtype
+    assert type1 == 'int64'
+    type2 = output[1][0].asnumpy().dtype
+    assert type2 == 'int64'
     assert (output[0][0].asnumpy() == expect1).all()
     assert (output[0][1].asnumpy() == expect11).all()
     assert (output[1][0].asnumpy() == expect2).all()
@@ -60,6 +64,51 @@ def test_argmaxwithvalue():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     argmax = NetArgmaxWithValue()
     output = argmax(x)
+    type1 = output[0][0].asnumpy().dtype
+    assert type1 == 'int64'
+    type2 = output[1][0].asnumpy().dtype
+    assert type2 == 'int64'
+    assert (output[0][0].asnumpy() == expect1).all()
+    assert (output[0][1].asnumpy() == expect11).all()
+    assert (output[1][0].asnumpy() == expect2).all()
+    assert (output[1][1].asnumpy() == expect22).all()
+    assert (output[2][0].asnumpy() == expect1).all()
+    assert (output[2][1].asnumpy() == expect11).all()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_argmaxwithvalue_float32():
+    x = Tensor(np.array([[1., 20., 5.],
+                         [67., 8., 9.],
+                         [130., 24., 15.],
+                         [0.3, -0.4, -15.]]).astype(np.float32))
+    expect1 = np.array([2, 2, 2]).astype(np.int64)
+    expect2 = np.array([1, 0, 0, 0]).astype(np.int64)
+    expect11 = np.array([130, 24, 15]).astype(np.float32)
+    expect22 = np.array([20, 67, 130, 0.3]).astype(np.float32)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
+    argmax = NetArgmaxWithValue()
+    output = argmax(x)
+    type1 = output[0][0].asnumpy().dtype
+    assert type1 == 'int64'
+    type2 = output[1][0].asnumpy().dtype
+    assert type2 == 'int64'
+    assert (output[0][0].asnumpy() == expect1).all()
+    assert (output[0][1].asnumpy() == expect11).all()
+    assert (output[1][0].asnumpy() == expect2).all()
+    assert (output[1][1].asnumpy() == expect22).all()
+    assert (output[2][0].asnumpy() == expect1).all()
+    assert (output[2][1].asnumpy() == expect11).all()
+
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    argmax = NetArgmaxWithValue()
+    output = argmax(x)
+    type1 = output[0][0].asnumpy().dtype
+    assert type1 == 'int64'
+    type2 = output[1][0].asnumpy().dtype
+    assert type2 == 'int64'
     assert (output[0][0].asnumpy() == expect1).all()
     assert (output[0][1].asnumpy() == expect11).all()
     assert (output[1][0].asnumpy() == expect2).all()

@@ -20,11 +20,11 @@ namespace mindspore {
 namespace kernel {
 MS_REG_GPU_KERNEL_TWO(
   ArgMaxWithValue,
-  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
-  ArgmaxWithValueGpuKernel, float, int)
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
+  ArgmaxWithValueGpuKernel, float, int64_t)
 MS_REG_GPU_KERNEL_TWO(
   ArgMaxWithValue,
-  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
-  ArgmaxWithValueGpuKernel, half, int)
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
+  ArgmaxWithValueGpuKernel, half, int64_t)
 }  // namespace kernel
 }  // namespace mindspore
