@@ -21,11 +21,11 @@
 #include "runtime/device/gpu/cuda_common.h"
 
 template <typename T, typename S>
-void TopK(const int &outer, const int &inner, const T *input_addr, const S *k, T *output, S *indices, T *data_buff,
-          S *index_buff, cudaStream_t stream);
+void TopK(const int &outer, const int &inner, const T *input_addr, const S *k, T *output, int64_t *indices,
+          T *data_buff, int64_t *index_buff, cudaStream_t stream);
 
-template <typename T, typename S>
-void BitonicSortByKey(const int &outer, const int &inner, T *input, S *indices, T *data_buff, S *index_buff,
+template <typename T>
+void BitonicSortByKey(const int &outer, const int &inner, T *input, int64_t *indices, T *data_buff, int64_t *index_buff,
                       cudaStream_t stream);
 int RoundUpPower2(int v);
 
