@@ -197,7 +197,7 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
         new_node_inputs.push_back(para_after_cast);
       }
       (void)new_node_inputs.insert(new_node_inputs.end(), fvs.begin(), fvs.end());
-      AnfNodePtr out = g->NewCNode(new_node_inputs);
+      AnfNodePtr out = g->NewCNodeBefore(g->get_return(), new_node_inputs);
       g->set_output(out);
       MS_LOG(DEBUG) << "Combine graph newout:" << out->DebugString(4);
     }
