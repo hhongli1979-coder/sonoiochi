@@ -1914,7 +1914,7 @@ class TopK(PrimitiveWithInfer):
         ndim = len(x_shape) - 1
         x_shape[ndim] = k_v
         return {'shape': (x_shape, x_shape),
-                'dtype': (x_dtype, mstype.int32),
+                'dtype': (x_dtype, mstype.int64),
                 'value': None}
 
 

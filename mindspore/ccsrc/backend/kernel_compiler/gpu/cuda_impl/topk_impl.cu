@@ -38,11 +38,11 @@ __inline__ __device__ void Swap(T *lhs, T *rhs) {
 
 template <typename T, typename S>
 __global__ void TopkKernel(const int outer, const int inner, const int ceil_power2, const T *input, const S *k,
-                           T *output, S *indices, T *data_buff, S *index_buff) {
+                           T *output, int64_t *indices, T *data_buff, int64_t *index_buff) {
   // default: sort with share memory
   extern __shared__ T share_mem[];
   T *data_arr = share_mem;
-  S *index_arr = reinterpret_cast<S *>(data_arr + ceil_power2);
+  int64_t *index_arr = reinterpret_cast<int64_t *>(data_arr + ceil_power2);
   // sort with RAM
   if (data_buff != nullptr && index_buff != nullptr) {
     data_arr = data_buff + blockIdx.x * ceil_power2;
@@ -84,22 +84,22 @@ __global__ void TopkKernel(const int outer, const int inner, const int ceil_powe
 }
 
 template <typename T, typename S>
-void TopK(const int &outer, const int &inner, const T *input, const S *k, T *output, S *indices, T *data_buff,
-          S *index_buff, cudaStream_t stream) {
+void TopK(const int &outer, const int &inner, const T *input, const S *k, T *output, int64_t *indices, T *data_buff,
+          int64_t *index_buff, cudaStream_t stream) {
   int ceil_power2 = RoundUpPower2(inner);
-  int share_mem = (data_buff == nullptr) ? ceil_power2 * (sizeof(T) + sizeof(S)) : 0;
+  int share_mem = (data_buff == nullptr) ? ceil_power2 * (sizeof(T) + sizeof(int64_t)) : 0;
   int thread = std::min(ceil_power2, GET_THREADS);
   TopkKernel<<<outer, thread, share_mem, stream>>>(outer, inner, ceil_power2, input, k, output, indices, data_buff,
                                                    index_buff);
 }
 
-template <typename T, typename S>
+template <typename T>
 __global__ void BitonicSortByKeyKernel(const int outer, const int inner, const int ceil_power2, T *input,
-                                       S *indices, T *data_buff, S *index_buff) {
+                                       int64_t *indices, T *data_buff, int64_t *index_buff) {
   // default: sort with share memory
   extern __shared__ T share_mem[];
   T *data_arr = share_mem;
-  S *index_arr = reinterpret_cast<S *>(data_arr + ceil_power2);
+  int64_t *index_arr = reinterpret_cast<int64_t *>(data_arr + ceil_power2);
   // sort with RAM
   if (data_buff != nullptr && index_buff != nullptr) {
     data_arr = data_buff + blockIdx.x * ceil_power2;
@@ -108,7 +108,7 @@ __global__ void BitonicSortByKeyKernel(const int outer, const int inner, const i
 
   for (int i = threadIdx.x; i < ceil_power2; i += blockDim.x) {
     data_arr[i] = (i < inner) ? input[blockIdx.x * inner + i] : std::numeric_limits<T>::max();
-    index_arr[i] = (i < inner) ? indices[blockIdx.x * inner + i] : std::numeric_limits<S>::max();;
+    index_arr[i] = (i < inner) ? indices[blockIdx.x * inner + i] : std::numeric_limits<int64_t>::max();
   }
   __syncthreads();
 
@@ -140,11 +140,11 @@ __global__ void BitonicSortByKeyKernel(const int outer, const int inner, const i
   }
 }
 
-template <typename T, typename S>
-void BitonicSortByKey(const int &outer, const int &inner, T *input, S *indices, T *data_buff, S *index_buff,
+template <typename T>
+void BitonicSortByKey(const int &outer, const int &inner, T *input, int64_t *indices, T *data_buff, int64_t *index_buff,
                       cudaStream_t stream) {
   int ceil_power2 = RoundUpPower2(inner);
-  size_t share_mem = ceil_power2 * (sizeof(T) + sizeof(S));
+  size_t share_mem = ceil_power2 * (sizeof(T) + sizeof(int64_t));
   if (share_mem > SHARED_MEM_PER_BLOCK) {
     share_mem = 0;
   } else {
@@ -157,6 +157,6 @@ void BitonicSortByKey(const int &outer, const int &inner, T *input, S *indices, 
 }
 
 template void TopK(const int &outer, const int &inner, const float *input_addr, const int *k, float *output,
-                   int *indices, float *data_buff, int *index_buff, cudaStream_t stream);
-template void BitonicSortByKey(const int &outer, const int &inner, float *input, int *indices, float *data_buff,
-                               int *index_buff, cudaStream_t stream);
+                   int64_t *indices, float *data_buff, int64_t *index_buff, cudaStream_t stream);
+template void BitonicSortByKey(const int &outer, const int &inner, float *input, int64_t *indices, float *data_buff,
+                               int64_t *index_buff, cudaStream_t stream);

@@ -32,6 +32,7 @@ def test_topk():
     ms_output = P.TopK(True)(Tensor(x_np), k)
     np_output = np.sort(x_np, axis=-1)[..., ::-1][..., 0:k]
     assert np.allclose(ms_output[0].asnumpy(), np_output)
+    assert ms_output[1].asnumpy().dtype == np.int64
 
     x_np = np.random.rand(3, 4).astype(np.float32)
     k = 4

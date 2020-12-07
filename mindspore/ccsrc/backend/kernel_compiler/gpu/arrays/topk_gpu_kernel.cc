@@ -23,7 +23,7 @@ MS_REG_GPU_KERNEL_TWO(TopK,
                         .AddInputAttr(kNumberTypeFloat32)
                         .AddInputAttr(kNumberTypeInt32)
                         .AddOutputAttr(kNumberTypeFloat32)
-                        .AddOutputAttr(kNumberTypeInt32),
+                        .AddOutputAttr(kNumberTypeInt64),
                       TopKGpuKernel, float, int)
 }
 }  // namespace mindspore

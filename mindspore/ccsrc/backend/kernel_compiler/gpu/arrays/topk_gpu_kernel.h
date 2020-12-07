@@ -39,12 +39,12 @@ class TopKGpuKernel : public GpuKernel {
     T *input_addr = GetDeviceAddress<T>(inputs, 0);
     S *k = GetDeviceAddress<S>(inputs, 1);
     T *output_addr = GetDeviceAddress<T>(outputs, 0);
-    S *indices = GetDeviceAddress<S>(outputs, 1);
+    int64_t *indices = GetDeviceAddress<int64_t>(outputs, 1);
     T *data_buff = nullptr;
-    S *index_buff = nullptr;
+    int64_t *index_buff = nullptr;
     if (use_share_mem_ == false) {
       data_buff = GetDeviceAddress<T>(workspaces, 0);
-      index_buff = GetDeviceAddress<S>(workspaces, 1);
+      index_buff = GetDeviceAddress<int64_t>(workspaces, 1);
     }
 
     TopK(outer_size_, inner_size_, input_addr, k, output_addr, indices, data_buff, index_buff,
@@ -69,7 +69,7 @@ class TopKGpuKernel : public GpuKernel {
     sorted_ = GetAttr<bool>(kernel_node, "sorted");
 
     ceil_power2_ = RoundUpPower2(inner_size_);
-    size_t buffer_size = ceil_power2_ * (sizeof(T) + sizeof(S));
+    size_t buffer_size = ceil_power2_ * (sizeof(T) + sizeof(int64_t));
     if (buffer_size > SHARED_MEM_PER_BLOCK) {
       use_share_mem_ = false;
       MS_LOG(INFO) << "CUDA share memory not enough, sort with RAM";
@@ -84,10 +84,10 @@ class TopKGpuKernel : public GpuKernel {
     input_size_list_.push_back(outer_size_ * inner_size_ * sizeof(T));
     input_size_list_.push_back(sizeof(S));
     output_size_list_.push_back(outer_size_ * k_ * sizeof(T));
-    output_size_list_.push_back(outer_size_ * k_ * sizeof(S));
+    output_size_list_.push_back(outer_size_ * k_ * sizeof(int64_t));
     if (use_share_mem_ == false) {
       workspace_size_list_.push_back(outer_size_ * ceil_power2_ * sizeof(T));
-      workspace_size_list_.push_back(outer_size_ * ceil_power2_ * sizeof(S));
+      workspace_size_list_.push_back(outer_size_ * ceil_power2_ * sizeof(int64_t));
     }
   }
 
