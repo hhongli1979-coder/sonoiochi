@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <vector>
 #include <utility>
+#include "mindspore/core/ir/anf.h"
 #include "src/tensor.h"
 
 namespace mindspore {

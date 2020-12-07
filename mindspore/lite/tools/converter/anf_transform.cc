@@ -41,6 +41,7 @@
 #include "tools/optimizer/graph/unused_transpose_node_remove_pass.h"
 #include "tools/optimizer/graph/infershape_pass.h"
 #include "tools/optimizer/graph/slice_prepose_pass.h"
+#include "tools/optimizer/graph/while_pass.h"
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
@@ -51,10 +52,10 @@ AnfTransform::AnfTransform() = default;
 
 AnfTransform::~AnfTransform() = default;
 
-FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const converter::Flags *config) {
+FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   MS_ASSERT(nullptr != old_graph);
   if (config == nullptr) {
-    MS_LOG(ERROR) << "config shoud be specified";
+    MS_LOG(ERROR) << "config should be specified";
     return nullptr;
   }
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
@@ -62,7 +63,6 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
   auto graph_pm = std::make_shared<opt::PassManager>("anf graph pass manager", true);
   auto convert_pm = std::make_shared<opt::PassManager>("anf graph convert pass manager", true);
 
-  // mindir pre adjustment
   if (config->fmk == converter::FmkType_MS) {
     auto mindir_adjust_pass = std::make_shared<opt::MindirAdjustPass>();
     mindir_adjust_pass->SetFmkType(config->fmk);
@@ -74,7 +74,12 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
     }
   }
 
-  // for now - trainning is not supporting fuse operations
+  if (config->fmk == lite::converter::FmkType_TFLITE || config->fmk == lite::converter::FmkType_TF) {
+    auto while_pass = std::make_shared<opt::WhilePass>();
+    graph_pm->AddPass(while_pass);
+  }
+
+  // for now - training is not supporting fuse operations
   if (!config->trainModel) {
     // remove quantdtype when awaretraining
     fusion_pm->AddPass(std::make_shared<opt::RemoveIdentityOpPass>());
@@ -180,7 +185,23 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
       return nullptr;
     }
   }
+  return new_graph;
+}
 
+FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const converter::Flags *config) {
+  // todo
+  if (old_graph->has_attr("HasTransformed") && old_graph->has_flag("HasTransformed")) {
+    old_graph->set_flag("HasTransformed", false);
+    return old_graph;
+  }
+  static int i = 0;
+  MS_LOG(WARNING) << "anf transform " << i++ << " times.";
+  auto new_graph = TransformSingleFuncGraph(old_graph, config);
+  if (new_graph == nullptr) {
+    MS_LOG(ERROR) << "TransformSingleFuncGraph failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+    return nullptr;
+  }
   return new_graph;
 }
 }  // namespace mindspore::lite
