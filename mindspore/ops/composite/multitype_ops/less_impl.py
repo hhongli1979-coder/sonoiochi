@@ -14,8 +14,10 @@
 # ============================================================================
 
 """Implementation for internal polymorphism `less` operations."""
-from mindspore.ops.composite import base
-from mindspore.ops import functional as F
+
+from . import _constexpr_utils as const_utils
+from ... import functional as F
+from ...composite import base
 
 # less is a metafuncgraph object which will determine if two objects are less according to input type
 # using ".register" decorator
@@ -23,31 +25,32 @@ less = base.MultitypeFuncGraph("less", True)
 
 
 @less.register("Number", "Number")
-def _less_scala(x, y):
+def _number_less_number(x, y):
     """
     Determine whether two numbers are less.
 
     Args:
-       x(Number): Number.
-       y(Number): Number.
+       x(Number): The first number.
+       y(Number): The second number.
 
     Returns:
-       bool, if x < y return true, x >= y return false.
+       bool, equal to x < y.
    """
-    return F.scalar_lt(x, y)
+    return const_utils.scalar_less(x, y)
+
 
 @less.register("Tensor", "Number")
 @less.register("Number", "Tensor")
 @less.register("Tensor", "Tensor")
-def _less_tensor(x, y):
+def _tensor_less(x, y):
     """
-    Determine whether two tensor are less by element.
+    Determine whether two tensor are less by element wise.
 
     Args:
-       x(Tensor): Tensor.
-       y(Tensor): Tensor.
+       x(Tensor, Number): The first input.
+       y(Tensor, Number): The second input.
 
     Returns:
-       Tensor, return value of  x and y by operation P.Less()
+       Tensor, the dtype is bool.
    """
     return F.tensor_lt(x, y)

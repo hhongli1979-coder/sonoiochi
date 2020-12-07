@@ -21,7 +21,7 @@ from .._c_expression import Tensor as Tensor_
 from .._c_expression import MetaTensor as MetaTensor_
 from .._checkparam import Validator as validator
 from . import dtype as mstype
-from ._register_for_tensor import tensor_operator_registry
+from .register_for_tensor import tensor_operator_registry
 
 __all__ = ['Tensor', 'MetaTensor', 'RowTensor', 'SparseTensor']
 np_types = (np.int8, np.int16, np.int32, np.int64,

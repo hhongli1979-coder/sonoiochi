@@ -15,9 +15,9 @@
 
 """Implementation for internal polymorphism `floordiv` operations."""
 
-from ...composite import base
+from . import _constexpr_utils as const_utils
 from ... import functional as F
-
+from ...composite import base
 
 floordiv = base.MultitypeFuncGraph("floordiv", True)
 """
@@ -27,24 +27,32 @@ using ".register" decorator.
 
 
 @floordiv.register("Number", "Number")
-def _floordiv_scalar(x, y):
-    """Returns x // y where x and y are all scalars."""
-    return F.scalar_floordiv(x, y)
+def _number_floordiv_number(x, y):
+    """
+    Two numbers floordiv.
 
+    Args:
+        x (Number): The first number.
+        y (Number): The second number.
 
-@floordiv.register("Tensor", "Tensor")
-def _floordiv_tensor(x, y):
-    """Returns x // y where x and y are all tensors."""
-    return F.tensor_floordiv(x, y)
+    Returns:
+        Number, equal to x // y.
+    """
+    return const_utils.scalar_floordiv(x, y)
 
 
 @floordiv.register("Tensor", "Number")
-def _tensor_floordiv_scalar(x, y):
-    """Returns x // y where x is a tensor and y is a scalar. x and y should have same dtype."""
-    return F.tensor_floordiv(x, y)
-
-
 @floordiv.register("Number", "Tensor")
-def _scalar_floordiv_tensor(x, y):
-    """Returns x // y where x is a scalar and y is a tensor. x and y should have same dtype."""
+@floordiv.register("Tensor", "Tensor")
+def _tensor_floordiv(x, y):
+    """
+    Two tensors floordiv by element wise.
+
+    Args:
+        x (Tensor, Number): The first input.
+        y (Tensor, Number): The second input.
+
+    Returns:
+        Tensor, has the same dtype as x.
+    """
     return F.tensor_floordiv(x, y)

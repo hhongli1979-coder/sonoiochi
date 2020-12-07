@@ -15,9 +15,9 @@
 
 """Implementation for internal polymorphism `div` operations."""
 
-from ...composite import base
+from . import _constexpr_utils as const_utils
 from ... import functional as F
-
+from ...composite import base
 
 div = base.MultitypeFuncGraph("div", True)
 """
@@ -27,58 +27,30 @@ using ".register" decorator
 
 
 @div.register("Number", "Number")
-def _div_scalar(x, y):
+def _scalar_div_scalar(x, y):
     """
     Two numbers divide.
 
     Args:
-       x (Number): x
-       y (NUmber): y
+       x (Number): The first number.
+       y (Number): The second number.
 
     Returns:
-       Number, equal to x / y, the type is same as x.
+       Number, equal to x / y
     """
-    return F.scalar_div(x, y)
-
-
-@div.register("Tensor", "Tensor")
-def _div_tensor(x, y):
-    """
-    Two tensors divide by element.
-
-    Args:
-        x (Tensor): The first input tensor.
-        y (Tensor): The second input tensor.
-
-    Returns:
-        Tensor, has the same dtype as x.
-    """
-    return F.tensor_div(x, y)
+    return const_utils.scalar_div(x, y)
 
 
 @div.register("Number", "Tensor")
-def _scalar_div_tensor(x, y):
-    """
-    Number divided by tensor.
-
-    Args:
-        x (Number): x
-        y (Tensor): The dtype is same as x.
-
-    Returns:
-        Tensor, has the same dtype as x.
-    """
-    return F.tensor_div(x, y)
-
-
 @div.register("Tensor", "Number")
-def _tensor_div_scalar(x, y):
+@div.register("Tensor", "Tensor")
+def _tensor_div(x, y):
     """
-    Tensor divided by number.
+    Two tensors divide by element wise.
 
     Args:
-        x (Tensor): x
-        y (Number): The dtype is same as x.
+        x (Tensor, Number): The first input.
+        y (Tensor, Number): The second input.
 
     Returns:
         Tensor, has the same dtype as x.

@@ -14,8 +14,10 @@
 # ============================================================================
 
 """Implementation for internal polymorphism `logical or` operations."""
-from mindspore.ops.composite import base
-from mindspore.ops import functional as F
+
+from . import _constexpr_utils as const_utils
+from ... import functional as F
+from ...composite import base
 
 # logical_or is a metagraph object which will generate function according to input type
 # using ".register" decorator
@@ -28,25 +30,27 @@ def _logical_or_scala(x, y):
     Return logical or operation result of x and y.
 
     Args:
-       x(Number): Number.
-       y(Number): Number.
+       x(Number): The first number.
+       y(Number): The second number.
 
     Returns:
-       bool, Return logical or operation result of x and y.
+       bool, equal to 'x or y'.
    """
-    return F.bool_or(x.__bool__(), y.__bool__())
+    return const_utils.scalar_or(x, y)
 
 
+@logical_or.register("Tensor", "Number")
+@logical_or.register("Number", "Tensor")
 @logical_or.register("Tensor", "Tensor")
 def _logical_or_tensor(x, y):
     """
-    Return logical operation or result of x and y.
+    Two tensors logical or by element wise.
 
     Args:
-       x(Tensor): Tensor.
-       y(Tensor): Tensor.
+       x(Tensor, Number): The first input whose dtype is bool.
+       y(Tensor, Number): The second input whose dtype is bool.
 
     Returns:
-       Tensor, Return logical operation or result of x and y.
+       Tensor, the dtype is bool.
    """
     return F.logical_or(x, y)

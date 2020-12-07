@@ -15,13 +15,12 @@
 
 """Implementation for internal polymorphism `add` operations."""
 
-from ...composite import base
+from . import _constexpr_utils as const_utils
 from ... import functional as F
-
+from ...composite import base
 
 add = base.MultitypeFuncGraph('add', True)
 """`add` is a metafuncgraph object which will add two objects according to input type using ".register" decorator."""
-
 
 _add_backward = base.MultitypeFuncGraph('add_backward')
 """
@@ -54,74 +53,33 @@ _tuple_add = _TupleAdd('tuple_add')
 
 
 @add.register("Number", "Number")
+@add.register("String", "String")
 @_add_backward.register("Number", "Number")
 def _scalar_add_scalar(x, y):
     """
-    Returns the sum of two numbers.
+    Two numbers add.
 
     Args:
-        x (Number): x
-        y (Number): y
+        x (Number, String): x
+        y (Number, String): y
 
     Returns:
-        Number, equal to x + y, has the same type as x.
+        Number, equal to x + y.
     """
-    return F.scalar_add(x, y)
-
-
-@add.register("String", "String")
-def _string_concat_string(x, y):
-    """
-    Concatenate the string y to the string x.
-
-    Args:
-        x (str): The first input string.
-        y (str): the second input string.
-
-    Returns:
-        str, concatenate the y to the x.
-    """
-    return F.string_concat(x, y)
+    return const_utils.scalar_add(x, y)
 
 
 @add.register("Number", "Tensor")
-def _scalar_add_tensor(x, y):
-    """
-    Number is added to tensor.
-
-    Args:
-        x (Number): x
-        y (Tensor): The dtype is same as x.
-
-    Returns:
-        Tensor, has the same dtype as x.
-    """
-    return F.tensor_add(x, y)
-
-
 @add.register("Tensor", "Number")
-def _tensor_add_scalar(x, y):
-    """
-    Tensor is added to number.
-
-    Args:
-        x (Tensor): x
-        y (Number): The dtype is same as x.
-
-    Returns:
-        Tensor, has the same dtype as x.
-    """
-    return F.tensor_add(x, y)
-
-
 @add.register("Tensor", "Tensor")
-def _tensor_add_tensor(x, y):
+@_add_backward.register("Tensor", "Tensor")
+def _tensor_add(x, y):
     """
-    Returns x + y element-wise.
+    Two tensors add by element wise.
 
     Args:
-        x (Tensor): x
-        y (Tensor): The dtype is same as x.
+        x (Tensor, Number): x
+        y (Tensor, Number): The dtype is same as x.
 
     Returns:
         Tensor, has the same dtype as x.
@@ -150,28 +108,13 @@ def _add_tuple(x, y):
     Adds two tuples.
 
     Args:
-        x (tuple): x
-        y (tuple): y
+        x (Tuple): The first tuple.
+        y (Tuple): The second tuple.
 
     Returns:
         Tuple, consists of elements of x and elements of y.
     """
     return _tuple_add(x, y)
-
-
-@_add_backward.register("Tensor", "Tensor")
-def _add_addn(x, y):
-    """
-   Adds two tensors by element.
-
-   Args:
-       x (Tensor): x
-       y (Tensor): The dtype is same as x.
-
-   Returns:
-       Tensor, the dtype is same as x.
-   """
-    return F.addn((x, y))
 
 
 hyper_add = base.HyperMap(_add_backward)

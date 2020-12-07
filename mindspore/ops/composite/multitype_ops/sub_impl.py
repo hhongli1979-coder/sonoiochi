@@ -15,9 +15,9 @@
 
 """Implementation for internal polymorphism `sub` operations."""
 
-from ...composite import base
+from . import _constexpr_utils as const_utils
 from ... import functional as F
-
+from ...composite import base
 
 sub = base.MultitypeFuncGraph("sub", True)
 """
@@ -27,24 +27,32 @@ using ".register" decorator.
 
 
 @sub.register("Number", "Number")
-def _sub_scalar(x, y):
-    """Returns x - y where x and y are all scalars."""
-    return F.scalar_sub(x, y)
+def _number_sub_number(x, y):
+    """
+    Two numbers sub.
 
+    Args:
+       x (Number): The first number.
+       y (Number): The second number.
 
-@sub.register("Tensor", "Tensor")
-def _sub_tensor(x, y):
-    """Returns x - y where x and y are all tensors."""
-    return F.tensor_sub(x, y)
-
-
-@sub.register("Number", "Tensor")
-def _scalar_sub_tensor(x, y):
-    """Returns x - y where x is a scalar and y is a tensor. x and y should have same dtype."""
-    return F.tensor_sub(x, y)
+    Returns:
+       Number, equal to x - y
+    """
+    return const_utils.scalar_sub(x, y)
 
 
 @sub.register("Tensor", "Number")
-def _tensor_sub_scalar(x, y):
-    """Returns x - y where x is a tensor and y is a scalar. x and y should have same dtype."""
+@sub.register("Number", "Tensor")
+@sub.register("Tensor", "Tensor")
+def _tensor_sub(x, y):
+    """"
+    Two tensors sub by element wise.
+
+    Args:
+        x (Tensor, Number): The first input.
+        y (Tensor, Number): The second input.
+
+    Returns:
+        Tensor, has the same dtype as x
+    """
     return F.tensor_sub(x, y)

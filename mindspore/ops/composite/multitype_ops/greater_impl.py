@@ -14,8 +14,10 @@
 # ============================================================================
 
 """Implementation for internal polymorphism `greater` operations."""
-from mindspore.ops.composite import base
-from mindspore.ops import functional as F
+
+from . import _constexpr_utils as const_utils
+from ... import functional as F
+from ...composite import base
 
 # greater is a metafuncgraph object which will determine if two objects are greater according to input type
 # using ".register" decorator
@@ -23,31 +25,32 @@ greater = base.MultitypeFuncGraph("greater", True)
 
 
 @greater.register("Number", "Number")
-def _greater_scalar(x, y):
+def _number_greater_number(x, y):
     """
     Determine whether two numbers are greater.
 
     Args:
-       x(Number): Number.
-       y(Number): Number.
+       x(Number): The first number.
+       y(Number): The second number.
 
     Returns:
-       bool, if x > y return true, x <= y return false.
+       bool, equal to x > y.
    """
-    return F.scalar_gt(x, y)
+    return const_utils.scalar_greater(x, y)
+
 
 @greater.register("Tensor", "Number")
 @greater.register("Number", "Tensor")
 @greater.register("Tensor", "Tensor")
-def _greater_tensor(x, y):
+def _tensor_greater(x, y):
     """
-    Determine whether two tensor are greater by element.
+    Determine whether two tensor are greater by element wise.
 
     Args:
-       x(Tensor): Tensor.
-       y(Tensor): Tensor.
+       x(Tensor, Number): The first input.
+       y(Tensor, Number): The second input.
 
     Returns:
-       tensor, return operation of x and y by P.Greater.
+       Tensor, the dtype is bool.
    """
     return F.tensor_gt(x, y)

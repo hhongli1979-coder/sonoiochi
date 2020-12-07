@@ -18,7 +18,6 @@ from . import _compile_utils as compile_utils
 from .. import base
 from ... import functional as F
 
-
 getitem = base.MultitypeFuncGraph('getitem', True)
 """
 getitem is a metafuncgraph object which will get item from an object according to input type

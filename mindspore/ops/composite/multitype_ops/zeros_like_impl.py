@@ -15,9 +15,8 @@
 
 """Implementation for internal polymorphism `zeros_like_leaf` operations."""
 
-from ...composite import base
 from ... import functional as F
-
+from ...composite import base
 
 zeros_like_leaf = base.MultitypeFuncGraph('zeros_like_leaf', True)
 """
@@ -31,10 +30,12 @@ def _zeros_like_scala(x):
     """Returns 0 which has the same dtype as x where x is a scalar."""
     return 0
 
+
 @zeros_like_leaf.register("Bool")
 def _zeros_like_bool(x):
     """Returns False if x is a bool."""
     return False
+
 
 newenv = base.EnvInstance_()
 

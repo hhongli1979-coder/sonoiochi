@@ -15,9 +15,9 @@
 
 """Implementation for internal polymorphism `mul` operations."""
 
-from ...composite import base
+from . import _constexpr_utils as const_utils
 from ... import functional as F
-
+from ...composite import base
 
 mul = base.MultitypeFuncGraph("mul", True)
 """
@@ -27,44 +27,33 @@ using ".register" decorator.
 
 
 @mul.register("Number", "Number")
-def _mul_scalar(x, y):
+@mul.register("String", "Number")
+def _number_mul_number(x, y):
     """
-    Returns x * y where x and y are all scalars.
+    Two numbers mul.
 
-    Outputs:
-       Number, equal to x * y, the type is same as x.
-   """
-    return F.scalar_mul(x, y)
+    Args:
+        x (Number, String): The first input.
+        y (Number): The second input.
 
-
-@mul.register("Tensor", "Tensor")
-def _mul_tensor(x, y):
+    Returns:
+        Number, equal to x * y.
     """
-    Returns x * y by element-wise where x and y are all tensors.
-
-    Outputs:
-        Tensor, has the same dtype as x.
-    """
-    return F.tensor_mul(x, y)
-
-
-@mul.register("Number", "Tensor")
-def _scalar_mul_tensor(x, y):
-    """
-    Returns x * y where x is a scalar and y is a tensor. x and y have same dtype.
-
-    Outputs:
-       Tensor, has the same dtype as x.
-    """
-    return F.tensor_mul(x, y)
+    return const_utils.scalar_mul(x, y)
 
 
 @mul.register("Tensor", "Number")
-def _tensor_mul_scalar(x, y):
+@mul.register("Number", "Tensor")
+@mul.register("Tensor", "Tensor")
+def _tensor_mul(x, y):
     """
-    Returns x * y where x is a tensor and y is a scalar. x and y hava same dtype.
+    Two tensors add by element wise.
 
-    Outputs:
+    Args:
+        x (Tensor, Number): The first input.
+        y (Tensor, Number): The second input.
+
+    Returns:
         Tensor, has the same dtype as x.
     """
     return F.tensor_mul(x, y)

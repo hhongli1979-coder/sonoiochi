@@ -88,7 +88,7 @@ std::string AbstractBase::ToString() const {
   return buffer.str();
 }
 
-AbstractBasePtr AbstractScalar::Broaden(uint8_t config) const { return AbstractBase::Broaden(config); }
+AbstractBasePtr AbstractScalar::Broaden(uint8_t config) const { return Clone(); }
 
 AbstractBasePtr AbstractScalar::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
@@ -233,11 +233,11 @@ AbstractBasePtrList AbstractSequeue::ElementsClone() const {
 
 AbstractBasePtrList AbstractSequeue::ElementsBroaden(uint8_t config) const {
   AbstractBasePtrList ele_list;
-  for (const auto &ele : elements_) {
-    MS_EXCEPTION_IF_NULL(ele);
-    AbstractBasePtr broadend = ele->Broaden(config);
-    ele_list.push_back(broadend);
-  }
+  (void)std::transform(elements_.begin(), elements_.end(), std::back_inserter(ele_list),
+                       [config](const AbstractBasePtr &ele) {
+                         MS_EXCEPTION_IF_NULL(ele);
+                         return ele->Broaden(config);
+                       });
   return ele_list;
 }
 

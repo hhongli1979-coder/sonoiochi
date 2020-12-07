@@ -201,7 +201,6 @@ class Parameter(MetaTensor_):
                                1. set_ps_context(enable_ps=True) \
                                2. export MS_ROLE environment variable.")
 
-
     @property
     def inited_param(self):
         """
@@ -211,7 +210,6 @@ class Parameter(MetaTensor_):
         `init_data` the initialized Parameter with data will be recorded here.
         """
         return self._inited_param
-
 
     @property
     def name(self):
@@ -349,6 +347,7 @@ class Parameter(MetaTensor_):
         Returns:
             Parameter, the parameter after set data.
         """
+
         def raise_type_error(incoming):
             raise TypeError(f"Incoming Parameter dtype can not be converted to current dtype implicitly. "
                             f"Current dtype is {self.dtype}, and incoming is {incoming}. "
@@ -461,6 +460,7 @@ class ParameterTuple(tuple):
     Note:
         It is used to store the parameters of the network into the parameter tuple collection.
     """
+
     def __new__(cls, iterable):
         """Create instance object of ParameterTuple."""
         data = tuple(iterable)

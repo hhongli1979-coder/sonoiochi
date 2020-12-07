@@ -15,9 +15,9 @@
 
 """Implementation for internal polymorphism `pow` operations."""
 
-from ...composite import base
+from . import _constexpr_utils as const_utils
 from ... import functional as F
-
+from ...composite import base
 
 pow_ = base.MultitypeFuncGraph("pow", True)
 """
@@ -27,24 +27,32 @@ using ".register" decorator.
 
 
 @pow_.register("Number", "Number")
-def _pow_scalar(x, y):
-    """Returns x ** y where x and y are all scalars."""
-    return F.scalar_pow(x, y)
+def _number_pow_number(x, y):
+    """
+    Two numbers pow.
 
+    Args:
+       x (Number): The first number.
+       y (Number): The second number.
 
-@pow_.register("Tensor", "Tensor")
-def _pow_tensor(x, y):
-    """Returns x ** y where x and y are all tensors and have save dtype."""
-    return F.tensor_pow(x, y)
+    Returns:
+       Number, equal to x ** y
+    """
+    return const_utils.scalar_pow(x, y)
 
 
 @pow_.register("Tensor", "Number")
-def _tensor_pow_scalar(x, y):
-    """Returns x ** y where x is a tensor and y is a scalar. x and y should have same dtype."""
-    return F.tensor_pow(x, y)
-
-
 @pow_.register("Number", "Tensor")
-def _scalar_pow_tensor(x, y):
-    """Returns x ** y where x is a scalar and y is a tensor. x and y should have same dtype."""
+@pow_.register("Tensor", "Tensor")
+def _tensor_pow(x, y):
+    """
+    Two tensors pow by element wise.
+
+    Args:
+        x (Tensor, Number): The first input.
+        y (Tensor, Number): The second input.
+
+    Returns:
+        Tensor, has the same dtype as x
+    """
     return F.tensor_pow(x, y)

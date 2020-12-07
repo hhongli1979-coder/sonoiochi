@@ -15,9 +15,9 @@
 
 """Implementation for internal polymorphism `mod` operations."""
 
-from ...composite import base
+from . import _constexpr_utils as const_utils
 from ... import functional as F
-
+from ...composite import base
 
 mod = base.MultitypeFuncGraph("mod", True)
 """
@@ -27,24 +27,32 @@ using ".register" decorator.
 
 
 @mod.register("Number", "Number")
-def _mod_scalar(x, y):
-    """Returns x % y where x and y are all scalars."""
-    return F.scalar_mod(x, y)
+def _number_mod_number(x, y):
+    """
+    Two numbers mod.
+
+    Args:
+       x(Number): The first number.
+       x(Number): The second number.
+
+    Returns:
+       bool, equal to 'x % y'.
+   """
+    return const_utils.scalar_mod(x, y)
 
 
 @mod.register("Tensor", "Tensor")
-def _mod_tensor(x, y):
-    """Returns x % y where x and y are all tensors."""
-    return F.tensor_mod(x, y)
-
-
 @mod.register("Tensor", "Number")
-def _tensor_mod_scalar(x, y):
-    """Returns x % y where x is a tensor and y is a scalar. x and y should have same dtype."""
-    return F.tensor_mod(x, y)
-
-
 @mod.register("Number", "Tensor")
-def _scalar_mod_tensor(x, y):
-    """Returns x % y where x is a scalar and y is a tensor. x and y should have same dtype."""
+def _tensor_mod(x, y):
+    """
+    Two tensors mod by element wise.
+
+    Args:
+        x (Tensor, Number): The first input.
+        y (Tensor, Number): The second input.
+
+    Returns:
+        Tensor, has the same dtype as x.
+    """
     return F.tensor_mod(x, y)

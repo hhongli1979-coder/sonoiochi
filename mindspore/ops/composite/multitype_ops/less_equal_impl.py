@@ -14,8 +14,10 @@
 # ============================================================================
 
 """Implementation for internal polymorphism `less_equal` operations."""
-from mindspore.ops.composite import base
-from mindspore.ops import functional as F
+
+from . import _constexpr_utils as const_utils
+from ... import functional as F
+from ...composite import base
 
 # less_equal is a metagraph object which will determine if two objects are less_equal according to input type
 # using ".register" decorator
@@ -23,31 +25,32 @@ less_equal = base.MultitypeFuncGraph("less_equal", True)
 
 
 @less_equal.register("Number", "Number")
-def _less_equal_scala(x, y):
+def _number_less_equal_number(x, y):
     """
     Determine whether x is less equal than y.
 
     Args:
-       x(Number): Number.
-       y(Number): Number.
+       x(Number): The first number.
+       y(Number): The second number.
 
     Returns:
-       bool, if x <= y return true, x > y return false.
+       bool, equal to x <= y.
    """
-    return F.scalar_le(x, y)
+    return const_utils.scalar_less_equal(x, y)
+
 
 @less_equal.register("Tensor", "Number")
 @less_equal.register("Number", "Tensor")
 @less_equal.register("Tensor", "Tensor")
-def _less_equal_tensor(x, y):
+def _tensor_less_equal(x, y):
     """
-    Determine  whether tensor x is less equal than tensor y elementwise.
+    Determine whether tensor x is less equal than tensor y element wise.
 
     Args:
-       x(Tensor): Tensor.
-       y(Tensor): Tensor.
+       x(Tensor, Number): The first input.
+       y(Tensor, Number): The second input.
 
     Returns:
-       Tensor, return value by operator P.LessEqual.
+       Tensor, the dtype is bool.
    """
-    return  F.tensor_le(x, y)
+    return F.tensor_le(x, y)
