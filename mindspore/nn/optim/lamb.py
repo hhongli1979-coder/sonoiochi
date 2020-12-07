@@ -169,7 +169,7 @@ def _update_run_op_graph_kernel(beta1, beta2, eps, global_step, lr, weight_decay
     tens = op_fill(op_dtype(w_norm), op_shape(w_norm), 10.0)
 
     next_param = G.LambUpdateWithLR()(g_norm, w_norm, g_norm_hat, lr, update, param, zeros, ones, tens)
-    next_v = F.control_depend(add3, next_param)
+    next_v = F.depend(add3, next_param)
     return next_v
 
 
@@ -317,9 +317,9 @@ class Lamb(Optimizer):
                                               self.decay_flags, self.optim_filter)
 
         if self.use_parallel:
-            self.broadcast_params(optim_result)
+            optim_result = F.depend(optim_result, self.broadcast_params(optim_result))
 
         if not self.dynamic_lr:
-            F.control_depend(lr, self.assignadd(self.global_step, 1))
+            optim_result = F.depend(optim_result, self.assignadd(self.global_step, 1))
 
         return optim_result
