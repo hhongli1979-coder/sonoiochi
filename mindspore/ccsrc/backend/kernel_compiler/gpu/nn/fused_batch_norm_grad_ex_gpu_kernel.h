@@ -28,9 +28,9 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class FusedBatchNormGradExGpuKernel : public GpuKernel {
+class FusedBatchNormGradGpuKernel : public GpuKernel {
  public:
-  FusedBatchNormGradExGpuKernel()
+  FusedBatchNormGradGpuKernel()
       : x_size_(0),
         para_size_(0),
         workspace_size_(0),
@@ -49,7 +49,7 @@ class FusedBatchNormGradExGpuKernel : public GpuKernel {
         handle_(nullptr),
         cudnn_data_type_(CUDNN_DATA_FLOAT),
         beta_data_diff_(0) {}
-  ~FusedBatchNormGradExGpuKernel() override { DestroyResource(); }
+  ~FusedBatchNormGradGpuKernel() override { DestroyResource(); }
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
   const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
@@ -106,11 +106,11 @@ class FusedBatchNormGradExGpuKernel : public GpuKernel {
     kernel_node_ = kernel_node;
     MS_EXCEPTION_IF_NULL(kernel_node);
     std::string kernel_name = AnfAlgo::GetCNodeName(kernel_node);
-    if (kernel_name == kFusedBatchNormGradEx) {
+    if (kernel_name == kFusedBatchNormGrad) {
       bn_ops_ = CUDNN_BATCHNORM_OPS_BN;
-    } else if (kernel_name == kFusedBatchNormGradExWithActivation) {
+    } else if (kernel_name == kFusedBatchNormGradWithActivation) {
       bn_ops_ = CUDNN_BATCHNORM_OPS_BN_ACTIVATION;
-    } else if (kernel_name == kFusedBatchNormGradExWithAddAndActivation) {
+    } else if (kernel_name == kFusedBatchNormGradWithAddAndActivation) {
       bn_ops_ = CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION;
     } else {
       MS_LOG(EXCEPTION) << "Invalid kernel name: " << kernel_name;
@@ -134,11 +134,11 @@ class FusedBatchNormGradExGpuKernel : public GpuKernel {
 
     auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     if (shape.size() != 4) {
-      MS_LOG(EXCEPTION) << "tensor shape is " << shape.size() << ", FusedBatchNormGradExGpuKernel should be 4";
+      MS_LOG(EXCEPTION) << "tensor shape is " << shape.size() << ", FusedBatchNormGradGpuKernel should be 4";
     }
     is_null_input_ = CHECK_NULL_INPUT(shape);
     if (is_null_input_) {
-      MS_LOG(WARNING) << "FusedBatchNormGradExGpuKernel input is null";
+      MS_LOG(WARNING) << "FusedBatchNormGradGpuKernel input is null";
       InitSizeLists();
       return true;
     }
