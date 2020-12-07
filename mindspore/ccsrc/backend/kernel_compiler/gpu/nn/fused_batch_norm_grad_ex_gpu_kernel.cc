@@ -18,7 +18,7 @@
 
 namespace mindspore {
 namespace kernel {
-MS_REG_GPU_KERNEL_ONE(FusedBatchNormGradEx,
+MS_REG_GPU_KERNEL_ONE(FusedBatchNormGrad,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeFloat32)    // dy
                         .AddInputAttr(kNumberTypeFloat32)    // x
@@ -29,8 +29,8 @@ MS_REG_GPU_KERNEL_ONE(FusedBatchNormGradEx,
                         .AddOutputAttr(kNumberTypeFloat32)   // dx
                         .AddOutputAttr(kNumberTypeFloat32)   // dscale
                         .AddOutputAttr(kNumberTypeFloat32),  // dbias
-                      FusedBatchNormGradExGpuKernel, float)
-MS_REG_GPU_KERNEL_ONE(FusedBatchNormGradEx,
+                      FusedBatchNormGradGpuKernel, float)
+MS_REG_GPU_KERNEL_ONE(FusedBatchNormGrad,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeFloat16)    // dy
                         .AddInputAttr(kNumberTypeFloat16)    // x
@@ -41,9 +41,9 @@ MS_REG_GPU_KERNEL_ONE(FusedBatchNormGradEx,
                         .AddOutputAttr(kNumberTypeFloat16)   // dx
                         .AddOutputAttr(kNumberTypeFloat32)   // dscale
                         .AddOutputAttr(kNumberTypeFloat32),  // dbias
-                      FusedBatchNormGradExGpuKernel, half)
+                      FusedBatchNormGradGpuKernel, half)
 
-MS_REG_GPU_KERNEL_ONE(FusedBatchNormGradExWithActivation,
+MS_REG_GPU_KERNEL_ONE(FusedBatchNormGradWithActivation,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeFloat32)    // dy
                         .AddInputAttr(kNumberTypeFloat32)    // x
@@ -56,8 +56,8 @@ MS_REG_GPU_KERNEL_ONE(FusedBatchNormGradExWithActivation,
                         .AddOutputAttr(kNumberTypeFloat32)   // dx
                         .AddOutputAttr(kNumberTypeFloat32)   // dscale
                         .AddOutputAttr(kNumberTypeFloat32),  // dbias
-                      FusedBatchNormGradExGpuKernel, float)
-MS_REG_GPU_KERNEL_ONE(FusedBatchNormGradExWithActivation,
+                      FusedBatchNormGradGpuKernel, float)
+MS_REG_GPU_KERNEL_ONE(FusedBatchNormGradWithActivation,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeFloat16)    // dy
                         .AddInputAttr(kNumberTypeFloat16)    // x
@@ -70,9 +70,9 @@ MS_REG_GPU_KERNEL_ONE(FusedBatchNormGradExWithActivation,
                         .AddOutputAttr(kNumberTypeFloat16)   // dx
                         .AddOutputAttr(kNumberTypeFloat32)   // dscale
                         .AddOutputAttr(kNumberTypeFloat32),  // dbias
-                      FusedBatchNormGradExGpuKernel, half)
+                      FusedBatchNormGradGpuKernel, half)
 
-MS_REG_GPU_KERNEL_ONE(FusedBatchNormGradExWithAddAndActivation,
+MS_REG_GPU_KERNEL_ONE(FusedBatchNormGradWithAddAndActivation,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeFloat32)    // dy
                         .AddInputAttr(kNumberTypeFloat32)    // x
@@ -86,8 +86,8 @@ MS_REG_GPU_KERNEL_ONE(FusedBatchNormGradExWithAddAndActivation,
                         .AddOutputAttr(kNumberTypeFloat32)   // dscale
                         .AddOutputAttr(kNumberTypeFloat32)   // dbias
                         .AddOutputAttr(kNumberTypeFloat32),  // dz
-                      FusedBatchNormGradExGpuKernel, float)
-MS_REG_GPU_KERNEL_ONE(FusedBatchNormGradExWithAddAndActivation,
+                      FusedBatchNormGradGpuKernel, float)
+MS_REG_GPU_KERNEL_ONE(FusedBatchNormGradWithAddAndActivation,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeFloat16)    // dy
                         .AddInputAttr(kNumberTypeFloat16)    // x
@@ -101,6 +101,6 @@ MS_REG_GPU_KERNEL_ONE(FusedBatchNormGradExWithAddAndActivation,
                         .AddOutputAttr(kNumberTypeFloat32)   // dscale
                         .AddOutputAttr(kNumberTypeFloat32)   // dbias
                         .AddOutputAttr(kNumberTypeFloat16),  // dz
-                      FusedBatchNormGradExGpuKernel, half)
+                      FusedBatchNormGradGpuKernel, half)
 }  // namespace kernel
 }  // namespace mindspore

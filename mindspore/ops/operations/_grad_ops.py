@@ -666,18 +666,6 @@ class FlattenGrad(PrimitiveWithInfer):
         return out
 
 
-class FusedBatchNormGrad(Primitive):
-    """Gradients of FusedBatchNorm operation."""
-
-    @prim_attr_register
-    def __init__(self, epsilon=0.0, momentum=0.1):
-        self.init_prim_io_names(inputs=['dy', 'x', 'scale', 'save_mean', 'save_inv_variance'],
-                                outputs=['dx', 'bn_scale', 'bn_bias'])
-
-    def __call__(self, dy, x, scale, save_mean, save_inv_variance):
-        raise NotImplementedError
-
-
 class FusedBatchNormGradCPU(PrimitiveWithInfer):
     """Gradients of FusedBatchNorm operation for CPU."""
 
@@ -694,16 +682,19 @@ class FusedBatchNormGradCPU(PrimitiveWithInfer):
         return (x_type, scale_type, bias_type)
 
 
-class FusedBatchNormGradEx(PrimitiveWithInfer):
-    """Gradients of FusedBatchNormEx operation."""
+class FusedBatchNormGrad(Primitive):
+    """Gradients of FusedBatchNorm operation."""
 
     @prim_attr_register
     def __init__(self, epsilon=0.0, momentum=0.1, data_format="NCHW"):
         self.init_prim_io_names(inputs=['dy', 'x', 'scale', 'save_mean', 'save_inv_variance', 'reserve'],
                                 outputs=['dx', 'bn_scale', 'bn_bias'])
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
-        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC', 'None'], 'format', self.name)
+        self.target = context.get_context("device_target")
+        if self.target == "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
+        if self.target != "GPU":
+            self.format = "None"
         self.add_prim_attr('data_format', self.format)
 
     def infer_shape(self, y_backprop_shape, x_shape, scale_shape, save_mean_shape, save_variance_shape, reserve_shape):
@@ -711,6 +702,9 @@ class FusedBatchNormGradEx(PrimitiveWithInfer):
 
     def infer_dtype(self, y_backprop_type, x_type, scale_type, save_mean_type, save_variance_type, reserve_type):
         return (x_type, scale_type, scale_type)
+
+    def __call__(self, dy, x, scale, save_mean, save_inv_variance):
+        raise NotImplementedError
 
 
 class UniqueGrad(Primitive):

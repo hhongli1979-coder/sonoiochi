@@ -43,7 +43,7 @@ struct AnfNodeIndex {
 
 // opname, output idx
 std::map<string, uint32_t> kInplaceOpNames = {{kConv2DBackpropInputOpName, 0},
-                                              {kFusedBatchNormGradExWithAddAndActivation, 3}};
+                                              {kFusedBatchNormGradWithAddAndActivation, 3}};
 
 std::set<string> kSkipOpNames = {
   kTensorAddOpName,
@@ -51,7 +51,7 @@ std::set<string> kSkipOpNames = {
 
 // opname, input idx
 std::map<string, uint32_t> kAggregatesOpNames = {
-  {kConv2DBackpropInputOpName, 0}, {kmaxPoolGradOpName, 2}, {kFusedBatchNormGradExWithAddAndActivation, 0}};
+  {kConv2DBackpropInputOpName, 0}, {kmaxPoolGradOpName, 2}, {kFusedBatchNormGradWithAddAndActivation, 0}};
 
 template <typename T>
 void SetPrimAttr(AnfNodePtr inplace_node, const string &key, const T &value) {

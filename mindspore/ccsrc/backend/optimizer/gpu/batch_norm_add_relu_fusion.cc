@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace opt {
 const BaseRef BatchNormAddReluFusion::DefinePattern() const {
-  VectorRef batch_norm_ex = VectorRef({prim::kPrimFusedBatchNormEx, x_, scale_, bias_, mean_, var_});
+  VectorRef batch_norm_ex = VectorRef({prim::kPrimFusedBatchNorm, x_, scale_, bias_, mean_, var_});
   VectorRef tuple_get_item = VectorRef({prim::kPrimTupleGetItem, batch_norm_ex, index_});
   VectorRef tensor_add = VectorRef({prim::kPrimTensorAdd, tuple_get_item, z_});
   VectorRef relu = VectorRef({prim::kPrimRelu, tensor_add});
@@ -71,7 +71,7 @@ const AnfNodePtr BatchNormAddReluFusion::Process(const FuncGraphPtr &graph, cons
   MS_EXCEPTION_IF_NULL(var);
   MS_EXCEPTION_IF_NULL(z);
 
-  auto prim = std::make_shared<Primitive>(kFusedBatchNormExWithAddAndActivation);
+  auto prim = std::make_shared<Primitive>(kFusedBatchNormWithAddAndActivation);
   MS_EXCEPTION_IF_NULL(prim);
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim), x, scale, bias, mean, var, z};
   auto fused_batch_norm_with_add_relu = graph->NewCNode(inputs);

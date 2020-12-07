@@ -52,7 +52,7 @@ def test_two_matmul_batchnorm_ex():
         def __init__(self, strategy1, strategy2):
             super().__init__()
             self.matmul1 = P.MatMul().shard(strategy1)
-            self.norm = P.FusedBatchNormEx()
+            self.norm = P.FusedBatchNorm()
             self.gamma = Parameter(Tensor(np.ones([64]), dtype=ms.float32), name="gamma")
             self.beta = Parameter(Tensor(np.ones([64]), dtype=ms.float32), name="beta")
             self.mean = Parameter(Tensor(np.ones([64]), dtype=ms.float32), name="mean")
