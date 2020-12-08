@@ -239,7 +239,7 @@ std::vector<size_t> ExtractInputTypeLengthByNode(const CNodePtr &node) {
         MS_LOG(EXCEPTION) << "Find parameter by ref key node failed";
       }
       inputs_type_len.push_back(GetInputsTypeLen(parameters[0]));
-    } else if ((input->isa<CNode>() && !HasAbstractMonad(input)) ||  input->isa<Parameter>() ||
+    } else if ((input->isa<CNode>() && !HasAbstractMonad(input)) || input->isa<Parameter>() ||
                IsValueNode<tensor::Tensor>(input)) {
       // extract input shape from parameter and apply node
       inputs_type_len.push_back(GetInputsTypeLen(input));

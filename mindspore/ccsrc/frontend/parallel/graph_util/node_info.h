@@ -32,13 +32,13 @@ std::string ParameterName(const AnfNodePtr &node_ptr);
 
 bool ParameterRequireGrad(const AnfNodePtr &node_ptr);
 
-size_t GetLengthOfDataType(const TypePtr &type);
+// size_t GetLengthOfDataType(const TypePtr &type);
 
-std::vector<bool> ExtractInputParameterByNode(const CNodePtr &node);
+// std::vector<bool> ExtractInputParameterByNode(const CNodePtr &node);
 
-std::vector<size_t> ExtractInputTypeLengthByNode(const CNodePtr &node);
+// std::vector<size_t> ExtractInputTypeLengthByNode(const CNodePtr &node);
 
-std::vector<TypePtr> ExtractOutputTypeByNode(const CNodePtr &node);
+// std::vector<TypePtr> ExtractOutputTypeByNode(const CNodePtr &node);
 
 std::vector<AnfNodePtr> FindParameterByRefKeyNode(const AnfNodePtr &node, const FuncGraphPtr &func_graph);
 
