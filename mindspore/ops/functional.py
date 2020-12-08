@@ -82,7 +82,7 @@ pack = P.Pack()
 partial = P.Partial()
 # depend: mount a node to another node
 depend = P.Depend()
-identity = P.identity()
+identity = P.Identity()
 
 tuple_setitem = Primitive('tuple_setitem')
 tuple_getitem = Primitive('tuple_getitem')
