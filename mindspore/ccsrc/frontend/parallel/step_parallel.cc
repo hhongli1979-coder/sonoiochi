@@ -488,7 +488,7 @@ void StepRedistribution(const CNodePtr &node, const OperatorInfoPtr &distribute_
       MS_EXCEPTION_IF_NULL(prim_anf_node);
       PrimitivePtr node_prim = prim_anf_node->value()->cast<PrimitivePtr>();
       MS_EXCEPTION_IF_NULL(node_prim);
-      if (node_prim->name() == DEPEND && node_pair.second != 1) {
+      if ((node_prim->name() == DEPEND && node_pair.second != 1) || node_prim->name() == UPDATESTATE) {
         continue;
       }
       if (IsParallelCareNode(use_cnode) && use_cnode->has_user_data<OperatorInfo>()) {
@@ -950,7 +950,11 @@ void InsertMirrorOps(const MirrorOps &mirror_ops, const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphManagerPtr manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-
+  for (auto input : node->inputs()) {
+    if (input->isa<CNode>() && HasAbstractMonad(input)) {
+      node_size--;
+    }
+  }
   if ((node->inputs().size() == 2) && (IsValueNode<ValueSequeue>(node->input(1)))) {
     MS_LOG(INFO) << "Input is ValueList, skip it.";
     return;
@@ -1248,7 +1252,8 @@ std::vector<Shapes> ExtractShape(const CNodePtr &node) {
       std::pair<AnfNodePtr, int64_t> node_pair = std::make_pair(node, SizeToLong(i));
       g_RefMap[parameters[0]] = node_pair;
       input_shapes = GetRefKeyNodeShape(input, func_graph);
-    } else if (IsValueNode<Tensor>(input) || input->isa<CNode>() || input->isa<Parameter>() ||
+    } else if ((input->isa<CNode>() && !HasAbstractMonad(input)) ||
+               IsValueNode<Tensor>(input) || input->isa<Parameter>() ||
                ((IsValueNode<ValueList>(input) || IsValueNode<ValueTuple>(input)) && (inputs_size == 2))) {
       input_shapes = GetNodeShape(input);
     } else {
