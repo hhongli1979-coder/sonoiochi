@@ -1921,6 +1921,8 @@ class BatchDataset(Dataset):
         new_op.python_multiprocessing = copy.deepcopy(self.python_multiprocessing, memodict)
         new_op.hook = copy.deepcopy(self.hook, memodict)
         new_op.pad_info = copy.deepcopy(self.pad_info, memodict)
+        if hasattr(self, "__total_batch__"):
+            new_op.__total_batch__ = self.__total_batch__
         return new_op
 
     # Iterator bootstrap will be called on iterator construction.
@@ -1939,6 +1941,7 @@ class BatchDataset(Dataset):
             idx = 0
             # Wrap per_batch_map into _PythonCallable
             self.per_batch_map = _PythonCallable(self.per_batch_map, idx, self.process_pool)
+            self.hook = _ExceptHookHandler()
 
     def __del__(self):
         if hasattr(self, 'process_pool') and self.process_pool is not None:
@@ -2205,15 +2208,12 @@ class _PythonCallable:
 
 
 class _ExceptHookHandler:
-    def __init__(self, pool):
-        self.__pool = pool
+    def __init__(self):
         sys.excepthook = self.__handler_exception
 
     def __handler_exception(self, type, value, tb):
         logger.error("Uncaught exception: ", exc_info=(type, value, tb))
-        if self.__pool is not None:
-            _set_iterator_cleanup()
-            self.__pool.terminate()
+        _set_iterator_cleanup()
 
 
 class MapDataset(Dataset):
@@ -2266,13 +2266,13 @@ class MapDataset(Dataset):
                 if start_ind != end_ind:
                     new_ops.append(py_transforms.Compose(operations[start_ind:end_ind]))
                 operations = new_ops
-        self.operations = operations
+        self.operations = replace_none(operations, [])
         if input_columns is not None and not isinstance(input_columns, list):
             input_columns = [input_columns]
         self.input_columns = replace_none(input_columns, [])
         if output_columns is not None and not isinstance(output_columns, list):
             output_columns = [output_columns]
-        self.output_columns = replace_none(output_columns, input_columns)
+        self.output_columns = replace_none(output_columns, self.input_columns)
         self.cache = cache
         self.column_order = column_order
 
@@ -2350,7 +2350,8 @@ class MapDataset(Dataset):
 
             # Pass #1, look for Python callables and build list
             for op in self.operations:
-                if callable(op):
+                # our c transforms is now callable and should not be run in python multithreading
+                if callable(op) and str(op).find("c_transform") < 0:
                     callable_list.append(op)
 
             if callable_list:
@@ -2362,7 +2363,8 @@ class MapDataset(Dataset):
                 # Pass #2
                 idx = 0
                 for op in self.operations:
-                    if callable(op):
+                    # our c transforms is now callable and should not be run in python multithreading
+                    if callable(op) and str(op).find("c_transform") < 0:
                         # Wrap Python callable into _PythonCallable
                         iter_specific_operations.append(_PythonCallable(op, idx, self.process_pool))
                         idx += 1
@@ -2370,6 +2372,7 @@ class MapDataset(Dataset):
                         # CPP ops remain the same
                         iter_specific_operations.append(op)
                 self.operations = iter_specific_operations
+                self.hook = _ExceptHookHandler()
 
     def __del__(self):
         if hasattr(self, 'process_pool') and self.process_pool is not None:
@@ -3022,8 +3025,9 @@ class ImageFolderDataset(MappableDataset):
             cc = self.cache.cache_client
         else:
             cc = None
+        class_indexing = replace_none(self.class_indexing, {})
         return cde.ImageFolderNode(self.dataset_dir, self.decode, self.sampler, self.extensions,
-                                   self.class_indexing, cc).SetNumWorkers(self.num_parallel_workers)
+                                   class_indexing, cc).SetNumWorkers(self.num_parallel_workers)
 
     def get_args(self):
         args = super().get_args()
@@ -4040,7 +4044,8 @@ class ManifestDataset(MappableDataset):
             cc = self.cache.cache_client
         else:
             cc = None
-        return cde.ManifestNode(self.dataset_file, self.usage, self.sampler, self.class_indexing,
+        class_indexing = replace_none(self.class_indexing, {})
+        return cde.ManifestNode(self.dataset_file, self.usage, self.sampler, class_indexing,
                                 self.decode, cc).SetNumWorkers(self.num_parallel_workers)
 
     @check_manifestdataset
@@ -4698,7 +4703,8 @@ class VOCDataset(MappableDataset):
             cc = self.cache.cache_client
         else:
             cc = None
-        return cde.VOCNode(self.dataset_dir, self.task, self.usage, self.class_indexing, self.decode,
+        class_indexing = replace_none(self.class_indexing, {})
+        return cde.VOCNode(self.dataset_dir, self.task, self.usage, class_indexing, self.decode,
                            self.sampler, cc).SetNumWorkers(self.num_parallel_workers)
 
     @check_vocdataset

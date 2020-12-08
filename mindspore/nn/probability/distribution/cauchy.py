@@ -28,8 +28,8 @@ class Cauchy(Distribution):
     Cauchy distribution.
 
     Args:
-        loc (int, float, list, numpy.ndarray, Tensor, Parameter): The location of the Cauchy distribution.
-        scale (int, float, list, numpy.ndarray, Tensor, Parameter): The scale of the Cauchy distribution.
+        loc (int, float, list, numpy.ndarray, Tensor): The location of the Cauchy distribution.
+        scale (int, float, list, numpy.ndarray, Tensor): The scale of the Cauchy distribution.
         seed (int): The seed used in sampling. The global seed is used if it is None. Default: None.
         dtype (mindspore.dtype): The type of the event samples. Default: mstype.float32.
         name (str): The name of the distribution. Default: 'Cauchy'.
@@ -70,7 +70,7 @@ class Cauchy(Distribution):
         >>> # by replacing 'prob' by the name of the function
         >>> ans = cauchy1.prob(value)
         >>> print(ans)
-        [0.06366198 0.07489645 0.07957747]
+        [0.06366198 0.07489645 0.07957748]
         >>> # Evaluate with respect to distribution b.
         >>> ans = cauchy1.prob(value, loc_b, scale_b)
         >>> print(ans)
@@ -168,6 +168,8 @@ class Cauchy(Distribution):
         self.tan = P.Tan()
         self.uniform = C.uniform
 
+        self.entropy_const = np.log(4 * np.pi)
+
 
     def extend_repr(self):
         if self.is_scalar_batch:
@@ -228,7 +230,7 @@ class Cauchy(Distribution):
             H(X) = \log(4 * \Pi * scale)
         """
         loc, scale = self._check_param_type(loc, scale)
-        return self.log(4 * np.pi * scale)
+        return self.log(scale) + self.entropy_const
 
     def _log_prob(self, value, loc=None, scale=None):
         r"""

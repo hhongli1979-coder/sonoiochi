@@ -27,7 +27,6 @@ from ..._checkparam import Validator as validator
 
 __all__ = ['ReduceLogSumExp',
            'Range',
-           'LinSpace',
            'LGamma',
            'DiGamma',
            'IGamma',
@@ -157,57 +156,6 @@ class Range(Cell):
         return range_out
 
 
-class LinSpace(Cell):
-    r"""
-    Generates values in an interval.
-
-    Args:
-        start (Union[int, float]): The start of interval. With shape of 0-D.
-        stop (Union[int, float]): The end of interval. With shape of 0-D.
-        num (int): ticks number in the interval, the ticks include start and stop value. With shape of 0-D.
-
-    Outputs:
-        Tensor, With type same as `start`. The shape is 1-D with length of `num`.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> linspace = nn.LinSpace(1, 10, 5)
-        >>> output = linspace()
-        >>> print(output)
-        [ 1.    3.25  5.5   7.75 10.  ]
-    """
-
-    def __init__(self, start, stop, num):
-        super(LinSpace, self).__init__()
-        validator.check_value_type("start", start, [int, float], self.cls_name)
-        validator.check_value_type("stop", stop, [int, float], self.cls_name)
-        validator.check_value_type("num", num, [int], self.cls_name)
-        validator.check_positive_int(num, "num", self.cls_name)
-
-        self.is_single = bool(num == 1)
-        self.lin_space = P.LinSpace()
-        self.start = Tensor(start, mstype.float32)
-        self.stop = Tensor(stop, mstype.float32)
-        self.num = num
-        self.start_array = Tensor([start], mstype.float32)
-
-    def construct(self):
-        if self.is_single:
-            return self.start_array
-
-        lin_space_out = self.lin_space(self.start, self.stop, self.num)
-        return lin_space_out
-
-@constexpr
-def check_tensors_dtype_same(data_dtype, value_dtype, op_name):
-    """Check tensors data type same."""
-    if data_dtype in value_dtype:
-        return True
-    raise TypeError(f"For '{op_name}', the value data type '{value_dtype}' "
-                    f"is not consistent with assigned tensor data type {data_dtype}.")
-
 class LGamma(Cell):
     r"""
     Calculate LGamma using Lanczos' approximation refering to "A Precision Approximationof the Gamma Function".
@@ -297,7 +245,7 @@ class LGamma(Cell):
 
     def construct(self, x):
         input_dtype = self.dtype(x)
-        _check_input_dtype("input", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        _check_input_dtype("x", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
         infinity = self.fill(input_dtype, self.shape(x), self.inf)
 
         need_to_reflect = self.less(x, 0.5)
@@ -404,7 +352,7 @@ class DiGamma(Cell):
 
     def construct(self, x):
         input_dtype = self.dtype(x)
-        _check_input_dtype("input_x", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        _check_input_dtype("x", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
         need_to_reflect = self.less(x, 0.5)
         neg_input = -x
         z = self.select(need_to_reflect, neg_input, x - 1)
@@ -664,8 +612,8 @@ class IGamma(Cell):
     def construct(self, a, x):
         a_dtype = self.dtype(a)
         x_dtype = self.dtype(x)
-        _check_input_dtype("input_a", a_dtype, [mstype.float32], self.cls_name)
-        _check_input_dtype("input_x", x_dtype, a_dtype, self.cls_name)
+        _check_input_dtype("a", a_dtype, [mstype.float32], self.cls_name)
+        _check_input_dtype("x", x_dtype, a_dtype, self.cls_name)
         domain_error = self.logicalor(self.less(x, 0), self.less(a, 0))
         use_igammac = self.logicaland(self.greater(x, 1), self.greater(x, a))
         ax = a * self.log(x) - x - self.lgamma(a)
@@ -712,7 +660,7 @@ class LBeta(Cell):
         >>> input_x = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
         >>> input_y = Tensor(np.array([2.0, 3.0, 14.0, 15.0]).astype(np.float32))
         >>> lbeta = nn.LBeta()
-        >>> output = lbeta(input_a, input_x)
+        >>> output = lbeta(input_y, input_x)
         >>> print (output)
         [-1.7917596  -4.094345  -12.000229  -14.754799]
     """
@@ -740,8 +688,8 @@ class LBeta(Cell):
     def construct(self, x, y):
         x_dtype = self.dtype(x)
         y_dtype = self.dtype(y)
-        _check_input_dtype("input_x", x_dtype, [mstype.float16, mstype.float32], self.cls_name)
-        _check_input_dtype("input_y", y_dtype, x_dtype, self.cls_name)
+        _check_input_dtype("x", x_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        _check_input_dtype("y", y_dtype, x_dtype, self.cls_name)
         x_plus_y = x + y
         para_shape = self.shape(x_plus_y)
         broadcastto = P.BroadcastTo(para_shape)

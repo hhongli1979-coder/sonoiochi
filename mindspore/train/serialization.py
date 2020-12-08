@@ -108,7 +108,7 @@ def _update_param(param, new_param):
 
 
 def _exec_save(ckpt_file_name, data_list):
-    """Execute save checkpoint into file process."""
+    """Execute the process of saving checkpoint into file."""
 
     try:
         with _ckpt_mutex:
@@ -163,7 +163,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
     integrated_save = Validator.check_bool(integrated_save)
     async_save = Validator.check_bool(async_save)
 
-    logger.info("Execute save checkpoint process.")
+    logger.info("Execute the process of saving checkpoint.")
 
     if isinstance(save_obj, nn.Cell):
         save_obj.init_parameters_data()
@@ -177,8 +177,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
 
             # in automatic model parallel scenario, some parameters were spliteds to all the devices,
             # which should be combined before saving
-            if integrated_save and key in save_obj.parameter_layout_dict:
-                param_data = _get_merged_param_data(save_obj, key, param_data)
+            if key in save_obj.parameter_layout_dict:
+                param_data = _get_merged_param_data(save_obj, key, param_data, integrated_save)
 
             each_param["data"] = param_data
             param_list.append(each_param)
@@ -209,7 +209,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
     else:
         _exec_save(ckpt_file_name, data_list)
 
-    logger.info("Save checkpoint process finish.")
+    logger.info("Saving checkpoint process finished.")
 
 
 def _check_param_prefix(filter_prefix, param_name):
@@ -240,7 +240,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
         ValueError: Checkpoint file is incorrect.
 
     Examples:
-        >>> ckpt_file_name = "./checkpoint/LeNet5-2_1875.ckpt"
+        >>> ckpt_file_name = "./checkpoint/LeNet5-1_32.ckpt"
         >>> param_dict = load_checkpoint(ckpt_file_name, filter_prefix="conv1")
     """
     if not isinstance(ckpt_file_name, str):
@@ -268,7 +268,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                 raise TypeError(f"The type of filter_prefix must be str, list[str] or tuple[str], "
                                 f"but got {str(type(prefix))} at index {index}.")
 
-    logger.info("Execute load checkpoint process.")
+    logger.info("Execute the process of loading checkpoint.")
     checkpoint_list = Checkpoint()
 
     try:
@@ -312,7 +312,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                     param_value = param_data.reshape(param_dim)
                     parameter_dict[element.tag] = Parameter(Tensor(param_value, ms_type), name=element.tag)
 
-        logger.info("Load checkpoint process finish.")
+        logger.info("Loading checkpoint process finished.")
 
     except BaseException as e:
         logger.error("Failed to load the checkpoint file `%s`.", ckpt_file_name)
@@ -341,8 +341,9 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
         TypeError: Argument is not a Cell, or parameter_dict is not a Parameter dictionary.
 
     Examples:
-        >>> net = LeNet5()
-        >>> param_dict = load_checkpoint("LeNet5-2_1875.ckpt")
+        >>> net = Net()
+        >>> ckpt_file_name = "./checkpoint/LeNet5-1_32.ckpt"
+        >>> param_dict = load_checkpoint(ckpt_file_name, filter_prefix="conv1")
         >>> load_param_into_net(net, param_dict)
     """
     if not isinstance(net, nn.Cell):
@@ -356,7 +357,7 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
         raise TypeError(msg)
 
     strict_load = Validator.check_bool(strict_load)
-    logger.info("Execute load parameter into net process.")
+    logger.info("Execute the process of loading parameter into net.")
     net.init_parameters_data()
     param_not_load = []
     for _, param in net.parameters_and_names():
@@ -377,7 +378,7 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
     for param_name in param_not_load:
         logger.debug("%s", param_name)
 
-    logger.info("Load parameter into net finish.")
+    logger.info("Loading parameter into net finished.")
     if param_not_load:
         logger.warning("{} parameters in the net are not loaded.".format(len(param_not_load)))
     return param_not_load
@@ -416,7 +417,7 @@ def _save_graph(network, file_name):
         network (Cell): Obtain a pipeline through network for saving graph.
         file_name (str): Graph file name into which the graph will be saved.
     """
-    logger.info("Execute save the graph process.")
+    logger.info("Execute the process of saving graph.")
 
     graph_proto = network.get_func_graph_proto()
     if graph_proto:
@@ -425,18 +426,20 @@ def _save_graph(network, file_name):
         os.chmod(file_name, stat.S_IRUSR)
 
 
-def _get_merged_param_data(net, param_name, param_data):
+def _get_merged_param_data(net, param_name, param_data, integrated_save):
     """
     Gets the merged data(tensor) from tensor slice, by device arrangement and tensor map.
 
     Args:
         net (Cell): MindSpore network.
-        param_name(str): The parameter name, which to be combined.
-        param_data(Tensor):The parameter data on the local device,
-                           It was a slice of the whole parameter data.
+        param_name (str): The parameter name, which to be combined.
+        param_data (Tensor): The parameter data on the local device, which was a slice of the whole parameter data.
+        integrated_save (bool): Whether to integrated save in automatic model parallel scene.
     Returns:
         Tensor, the combined tensor which with the whole data value.
     """
+    from mindspore.parallel._cell_wrapper import get_allgather_cell
+    from mindspore.parallel._tensor import _reshape_param_data, _reshape_param_data_with_weight
     layout = net.parameter_layout_dict[param_name]
     if len(layout) < 6:
         logger.info("layout dict does not contain the key %s", param_name)
@@ -447,24 +450,26 @@ def _get_merged_param_data(net, param_name, param_data):
     field_size = layout[3]
     uniform_split = layout[4]
     opt_shard_group = layout[5]
-    if uniform_split == 0:
-        raise RuntimeError("Save checkpoint only support uniform split tensor now.")
 
-    from mindspore.parallel._cell_wrapper import get_allgather_cell
-    from mindspore.parallel._tensor import _reshape_param_data, _reshape_param_data_with_weight
-    # while any dim is not equal to -1, means param is split and needs to be merged
-    # pipeline parallel need to be supported here later
-    for dim in tensor_map:
-        if dim != -1:
-            if opt_shard_group:
-                allgather_net = get_allgather_cell(opt_shard_group, True)
-            else:
-                allgather_net = get_allgather_cell(opt_shard_group, False)
+    if integrated_save:
+        if uniform_split == 0:
+            raise RuntimeError("Integrated save checkpoint only support uniform split tensor now.")
+        # while any dim is not equal to -1, means param is split and needs to be merged
+        # pipeline parallel need to be supported here later
+        for dim in tensor_map:
+            if dim != -1:
+                if opt_shard_group:
+                    allgather_net = get_allgather_cell(opt_shard_group, True)
+                else:
+                    allgather_net = get_allgather_cell(opt_shard_group, False)
+                param_data = allgather_net(param_data)
+                if field_size:
+                    return _reshape_param_data_with_weight(param_data, dev_mat, field_size)
+                return _reshape_param_data(param_data, dev_mat, tensor_map)
+        if opt_shard_group:
+            allgather_net = get_allgather_cell(opt_shard_group, False)
             param_data = allgather_net(param_data)
-            if field_size:
-                return _reshape_param_data_with_weight(param_data, dev_mat, field_size)
-            return _reshape_param_data(param_data, dev_mat, tensor_map)
-    if opt_shard_group:
+    elif opt_shard_group:
         allgather_net = get_allgather_cell(opt_shard_group, False)
         param_data = allgather_net(param_data)
     return param_data
@@ -783,9 +788,6 @@ def build_searched_strategy(strategy_filename):
         ValueError: Strategy file is incorrect.
         TypeError: Strategy_filename is not str.
 
-    Examples:
-        >>> strategy_filename = "./strategy_train.ckpt"
-        >>> strategy = build_searched_strategy(strategy_filename)
     """
     if not isinstance(strategy_filename, str):
         raise TypeError(f"The strategy_filename should be str, but got {type(strategy_filename)}.")
@@ -836,17 +838,16 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
         KeyError: The parameter name is not in keys of strategy.
 
     Examples:
-        >>> strategy = build_searched_strategy("./strategy_train.ckpt")
         >>> sliced_parameters = [
-        >>>                      Parameter(Tensor(np.array([0.00023915, 0.00013939, -0.00098059])),
-        >>>                                "network.embedding_table"),
-        >>>                      Parameter(Tensor(np.array([0.00015815, 0.00015458, -0.00012125])),
-        >>>                                "network.embedding_table"),
-        >>>                      Parameter(Tensor(np.array([0.00042165, 0.00029692, -0.00007941])),
-        >>>                                "network.embedding_table"),
-        >>>                      Parameter(Tensor(np.array([0.00084451, 0.00089960, -0.00010431])),
-        >>>                                "network.embedding_table")]
-        >>> merged_parameter = merge_sliced_parameter(sliced_parameters, strategy)
+        ...                      Parameter(Tensor(np.array([0.00023915, 0.00013939, -0.00098059])),
+        ...                                "network.embedding_table"),
+        ...                      Parameter(Tensor(np.array([0.00015815, 0.00015458, -0.00012125])),
+        ...                                "network.embedding_table"),
+        ...                      Parameter(Tensor(np.array([0.00042165, 0.00029692, -0.00007941])),
+        ...                                "network.embedding_table"),
+        ...                      Parameter(Tensor(np.array([0.00084451, 0.00089960, -0.00010431])),
+        ...                                "network.embedding_table")]
+        >>> merged_parameter = merge_sliced_parameter(sliced_parameters)
     """
     if not isinstance(sliced_parameters, list):
         raise TypeError(f"The sliced_parameters should be list, but got {type(sliced_parameters)}.")

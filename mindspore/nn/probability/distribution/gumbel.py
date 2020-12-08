@@ -29,8 +29,8 @@ class Gumbel(TransformedDistribution):
     Gumbel distribution.
 
     Args:
-        loc (int, float, list, numpy.ndarray, Tensor, Parameter): The location of Gumbel distribution.
-        scale (int, float, list, numpy.ndarray, Tensor, Parameter): The scale of Gumbel distribution.
+        loc (int, float, list, numpy.ndarray, Tensor): The location of Gumbel distribution.
+        scale (int, float, list, numpy.ndarray, Tensor): The scale of Gumbel distribution.
         seed (int): the seed used in sampling. The global seed is used if it is None. Default: None.
         dtype (mindspore.dtype): type of the distribution. Default: mstype.float32.
         name (str): the name of the distribution. Default: 'Gumbel'.
@@ -64,7 +64,7 @@ class Gumbel(TransformedDistribution):
         >>> value = Tensor([1.0, 2.0, 3.0], dtype=mindspore.float32)
         >>> ans = gumbel.prob(value)
         >>> print(ans)
-        [0.07926048 0.08889321 0.09196986]
+        [0.07926048 0.08889319 0.09196986]
         >>> # Functions `mean`, `mode`, sd`, `var`, and `entropy` do not take in any argument.
         >>> ans = gumbel.mean()
         >>> print(ans)

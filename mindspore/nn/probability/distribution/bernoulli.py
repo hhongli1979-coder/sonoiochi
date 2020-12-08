@@ -27,7 +27,7 @@ class Bernoulli(Distribution):
     Bernoulli Distribution.
 
     Args:
-        probs (float, list, numpy.ndarray, Tensor, Parameter): The probability of that the outcome is 1.
+        probs (float, list, numpy.ndarray, Tensor): The probability of that the outcome is 1.
         seed (int): The seed used in sampling. The global seed is used if it is None. Default: None.
         dtype (mindspore.dtype): The type of the event samples. Default: mstype.int32.
         name (str): The name of the distribution. Default: 'Bernoulli'.
@@ -69,7 +69,7 @@ class Bernoulli(Distribution):
         >>> # Evaluate `prob` with respect to distribution b.
         >>> ans = b1.prob(value, probs_b)
         >>> print(ans)
-        [0.2 0.5 0.4]
+        [0.2 0.7 0.4]
         >>> # `probs` must be passed in during function calls.
         >>> ans = b2.prob(value, probs_a)
         >>> print(ans)
