@@ -89,6 +89,23 @@ bool CleanAfterOptAPass(const ResourcePtr &res) {
   return true;
 }
 
+bool CConv(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
+  MS_EXCEPTION_IF_NULL(root);
+  MS_EXCEPTION_IF_NULL(optimizer);
+  // Assume no change to graph.
+  bool changes = false;
+  // Only run once.
+  static bool cconv_finish = false;
+  if (cconv_finish) {
+    return changes;
+  }
+  cconv_finish = true;
+  FuncGraphPtr new_fg = PartialLiftingClone(root);
+  auto resource = std::dynamic_pointer_cast<pipeline::Resource>(optimizer->resource());
+  resource->set_func_graph(new_fg);
+  return changes;
+}
+
 namespace {
 OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig a_1 = opt::OptPassConfig({
@@ -163,6 +180,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"parallel", opt::OptPassConfig(parallel::StepParallel)},
                          {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
                          {"virtual_dataset", virtual_dataset},
+                         {"cconv", opt::OptPassConfig(CConv)},
                          {"grad", grad},
                          {"resolve", resolve_pass},
                          {"a_after_grad", a_after_grad},

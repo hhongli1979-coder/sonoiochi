@@ -34,7 +34,7 @@ namespace mindspore {
 class Cloner;
 using ClonerPtr = std::shared_ptr<Cloner>;
 
-enum CloneType { kBasic = 0, kInline = 1, kLifting = 2, kDropping = 3 };
+enum CloneType { kBasic = 0, kInline = 1, kLifting = 2, kPartialLifting = 3, kDropping = 4 };
 
 struct CloneInfo {
   FuncGraphPtr origin;
@@ -121,6 +121,8 @@ class Cloner {
 
 AnfNodePtr InlineClone(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph,
                        const AnfNodePtrList &func_graph_args, const ScopePtr &scope = nullptr);
+
+FuncGraphPtr PartialLiftingClone(const FuncGraphPtr &func_graph);
 
 FuncGraphPtr LiftingClone(const FuncGraphPtr &func_graph);
 

@@ -412,8 +412,11 @@ void Cloner::LiftParameters(const FuncGraphPtr &func_graph_user, const FuncGraph
   if (lift_params.empty()) {
     return;
   }
-  for (auto &cnode : func_graph_user->func_graph_cnodes_index()) {
-    LiftParameters(cnode.first->first->func_graph(), func_graph_user, lift_params);
+  for (auto &cnode_index : func_graph_user->func_graph_cnodes_index()) {
+    if (type_ == kPartialLifting && cnode_index.second != 0) {
+      continue;
+    }
+    LiftParameters(cnode_index.first->first->func_graph(), func_graph_user, lift_params);
   }
 }
 
@@ -423,11 +426,15 @@ void Cloner::Lift() {
   for (auto r_iter = sorted.rbegin(); r_iter != sorted.rend(); ++r_iter) {
     auto func_graph = *r_iter;
     auto iter = repl_func_graph_params_.find(func_graph);
-    if (iter != repl_func_graph_params_.end()) {
-      auto &params = iter->second;
-      for (auto &cnode : func_graph->func_graph_cnodes_index()) {
-        LiftParameters(cnode.first->first->func_graph(), func_graph, params);
+    if (iter == repl_func_graph_params_.end()) {
+      continue;
+    }
+    auto &params = iter->second;
+    for (auto &cnode_index : func_graph->func_graph_cnodes_index()) {
+      if (type_ == kPartialLifting && cnode_index.second != 0) {
+        continue;
       }
+      LiftParameters(cnode_index.first->first->func_graph(), func_graph, params);
     }
   }
 }
@@ -436,9 +443,26 @@ void Cloner::LiftParameters() {
   MS_EXCEPTION_IF_NULL(manager_);
   transaction_ = manager_->Transact();
   const FuncGraphSet &func_graphs = manager_->func_graphs();
+
   for (auto &func_graph : func_graphs) {
+    if (type_ == kPartialLifting) {
+      bool ignore = false;
+      for (auto &cnode_index : func_graph->func_graph_cnodes_index()) {
+        auto user_node = cnode_index.first->first;
+        // MS_LOG(ERROR) << "user_node: " << user_node->DebugString(2);
+        if (cnode_index.second != 0) {
+          ignore = true;
+          // MS_LOG(ERROR) << "ignore user_node: " << user_node->DebugString(2);
+          break;
+        }
+      }
+      if (ignore) {
+        continue;
+      }
+    }
     GenParameters(func_graph);
   }
+
   Lift();
   for (auto &func_graph : func_graphs) {
     SetEdges(func_graph);
@@ -606,6 +630,13 @@ AnfNodePtr InlineClone(const FuncGraphPtr &func_graph, const FuncGraphPtr &targe
   }
   cloner.AddClone(func_graph, target_func_graph, func_graph_args, kInline);
   return cloner[func_graph->output()];
+}
+
+FuncGraphPtr PartialLiftingClone(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  Cloner cloner({}, false);
+  cloner.AddClone(func_graph, nullptr, {}, kPartialLifting);
+  return cloner[func_graph];
 }
 
 FuncGraphPtr LiftingClone(const FuncGraphPtr &func_graph) {
