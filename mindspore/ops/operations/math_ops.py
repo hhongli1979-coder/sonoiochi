@@ -1876,7 +1876,7 @@ class Maximum(_MathBinaryOp):
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1.0, 5.0, 3.0]), mindspore.float32)
@@ -3016,7 +3016,7 @@ class IsFinite(PrimitiveWithInfer):
         Tensor, has the same shape of input, and the dtype is bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> is_finite = ops.IsFinite()
@@ -3216,7 +3216,7 @@ class Cos(PrimitiveWithInfer):
         >>> input_x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
         >>> output = cos(input_x)
         >>> print(output)
-        [0.971338	0.67487574	0.95233357	0.9959527 ]
+        [0.971338 0.67487574 0.95233357 0.9959527 ]
     """
 
     @prim_attr_register

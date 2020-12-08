@@ -48,6 +48,7 @@ class AscendSession : public SessionBasic {
   void Init(uint32_t device_id) override;
   // get graph id of final graph
   GraphId GetFinalRunGraph() const override { return final_graph_id_; }
+  void SyncStream() override;
 
  protected:
   GraphId CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) override;
@@ -59,9 +60,8 @@ class AscendSession : public SessionBasic {
   void BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
                    const std::vector<tensor::TensorPtr> &input_tensors,
                    const std::vector<int64_t> &tensors_mask) override;
-  void RunOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
-                 std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
-                 const std::vector<int64_t> &tensors_mask) override;
+  void RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
+                 VectorRef *outputs, const std::vector<int64_t> &tensors_mask) override;
   void RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
                          VectorRef *outputs) override;
 

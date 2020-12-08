@@ -28,7 +28,7 @@ class Exponential(Distribution):
     Example class: Exponential Distribution.
 
     Args:
-        rate (float, list, numpy.ndarray, Tensor, Parameter): The inverse scale.
+        rate (float, list, numpy.ndarray, Tensor): The inverse scale.
         seed (int): The seed used in sampling. The global seed is used if it is None. Default: None.
         dtype (mindspore.dtype): The type of the event samples. Default: mstype.float32.
         name (str): The name of the distribution. Default: 'Exponential'.
@@ -71,7 +71,7 @@ class Exponential(Distribution):
         >>> # Evaluate with respect to distribution b.
         >>> ans = e1.prob(value, rate_b)
         >>> print(ans)
-        [0.16374613 0.18393973 0.12047768]
+        [0.16374615 0.18393973 0.12047768]
         >>> # `rate` must be passed in during function calls.
         >>> ans = e2.prob(value, rate_a)
         >>> print(ans)

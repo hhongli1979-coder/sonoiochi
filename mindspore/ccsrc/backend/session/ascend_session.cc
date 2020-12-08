@@ -128,7 +128,7 @@ void InsertMakeTupleForOutput(NotNull<KernelGraphPtr> root_graph) {
 BaseRef CreateNodeOutputPlaceholder(const session::KernelWithIndex &node_output_pair, const KernelGraphPtr &graph,
                                     const std::vector<tensor::TensorPtr> &input_tensors,
                                     const std::vector<size_t> &indexes,
-                                    std::map<KernelWithIndex, std::vector<size_t>> *output_indexes) {
+                                    std::map<KernelWithIndex, std::vector<std::vector<size_t>>> *output_indexes) {
   auto &node = node_output_pair.first;
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(graph);
@@ -152,7 +152,7 @@ BaseRef CreateNodeOutputPlaceholder(const session::KernelWithIndex &node_output_
     }
     MS_LOG(EXCEPTION) << "Parameter: " << node->DebugString() << " has no output addr";
   }
-  (*output_indexes)[node_output_pair] = indexes;
+  (*output_indexes)[node_output_pair].emplace_back(indexes);
   BaseRef output_placeholder = std::make_shared<BaseRef>();
   return output_placeholder;
 }
@@ -160,7 +160,7 @@ BaseRef CreateNodeOutputPlaceholder(const session::KernelWithIndex &node_output_
 BaseRef CreateNodeOutputPlaceholder(const AnfNodePtr &anf, const KernelGraphPtr &graph,
                                     const std::vector<tensor::TensorPtr> &input_tensors,
                                     const std::vector<size_t> &indexes,
-                                    std::map<KernelWithIndex, std::vector<size_t>> *output_indexes) {
+                                    std::map<KernelWithIndex, std::vector<std::vector<size_t>>> *output_indexes) {
   MS_EXCEPTION_IF_NULL(anf);
   MS_EXCEPTION_IF_NULL(output_indexes);
   MS_LOG(INFO) << "Create placeholder for output[" << anf->DebugString() << "]";
@@ -189,7 +189,8 @@ BaseRef CreateNodeOutputPlaceholder(const AnfNodePtr &anf, const KernelGraphPtr 
 }
 
 void CreateOutputPlaceholder(const KernelGraphPtr &kernel_graph, const std::vector<tensor::TensorPtr> &input_tensors,
-                             VectorRef *outputs, std::map<KernelWithIndex, std::vector<size_t>> *output_indexes) {
+                             VectorRef *outputs,
+                             std::map<KernelWithIndex, std::vector<std::vector<size_t>>> *output_indexes) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(output_indexes);
@@ -333,7 +334,7 @@ void HandleOpInputs(const std::set<KernelWithIndex> &input_kernel, std::map<Kern
 }
 
 void HandleOpOutputs(const AnfNodePtr &kernel, const VectorRef &op_outputs,
-                     const std::map<KernelWithIndex, std::vector<size_t>> &output_indexes,
+                     const std::map<KernelWithIndex, std::vector<std::vector<size_t>>> &output_indexes,
                      const std::map<KernelWithIndex, size_t> &ref_count,
                      std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map, VectorRef *outputs) {
   auto output_tensors = TransformVectorRefToMultiTensor(op_outputs);
@@ -350,19 +351,25 @@ void HandleOpOutputs(const AnfNodePtr &kernel, const VectorRef &op_outputs,
     if (iter == output_indexes.end()) {
       continue;
     }
-    const std::vector<size_t> &ref_indexes = iter->second;
-    size_t n = 0;
-    const VectorRef *cur_vector_ref = outputs;
-    while (n != ref_indexes.size() - 1) {
-      size_t index = ref_indexes.at(n++);
-      const BaseRef &base_ref = (*cur_vector_ref)[index];
-      if (!utils::isa<VectorRef>(base_ref)) {
-        MS_LOG(EXCEPTION) << "Get none VectorRef by ref index, indexes: " << ref_indexes << "cur n: " << n - 1;
+    const std::vector<std::vector<size_t>> &multiple_ref_indexes = iter->second;
+    for (const auto &ref_indexes : multiple_ref_indexes) {
+      size_t n = 0;
+      const VectorRef *cur_vector_ref = outputs;
+      for (; n < ref_indexes.size() - 1; n += 1) {
+        size_t index = ref_indexes.at(n);
+        if (index >= cur_vector_ref->size()) {
+          MS_LOG(EXCEPTION) << "Get invalid output ref index: " << index << ", size of vertor ref is "
+                            << cur_vector_ref->size();
+        }
+        const BaseRef &base_ref = (*cur_vector_ref)[index];
+        if (!utils::isa<VectorRef>(base_ref)) {
+          MS_LOG(EXCEPTION) << "Get none VectorRef by ref index, index: " << index << "cur n: " << n;
+        }
+        cur_vector_ref = &utils::cast<VectorRef>(base_ref);
       }
-      cur_vector_ref = &utils::cast<VectorRef>(base_ref);
+      BaseRef &tensor_ref = (*const_cast<VectorRef *>(cur_vector_ref))[ref_indexes.at(n)];
+      tensor_ref = output_tensor;
     }
-    BaseRef &tensor_ref = (*const_cast<VectorRef *>(cur_vector_ref))[ref_indexes.at(n)];
-    tensor_ref = output_tensor;
   }
 }
 
@@ -693,20 +700,21 @@ void AscendSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &g
   MS_LOG(INFO) << "Build op " << op_run_info.op_name << " finish !";
 }
 
-void AscendSession::RunOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
                               std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
                               const std::vector<int64_t> &tensors_mask) {
   MS_EXCEPTION_IF_NULL(input_tensors);
-  BuildOpImpl(op_run_info, graph_info, *input_tensors, tensors_mask);
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask);
   EraseValueNodeTensor(tensors_mask, input_tensors);
-
+  // Run op
   auto graph = run_op_graphs_[graph_info];
   MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "Run op " << op_run_info.op_name << " start!";
+  MS_LOG(INFO) << "Run op " << op_run_info->op_name << " start!";
   // malloc mem
   RunOpMemoryAlloc(*input_tensors, graph.get());
   // Build dynamic kernel
-  if (op_run_info.is_dynamic_shape) {
+  if (op_run_info->is_dynamic_shape) {
     BuildDynamicKernel(graph);
   }
   // load input data to device
@@ -715,8 +723,12 @@ void AscendSession::RunOpImpl(const OpRunInfo &op_run_info, const GraphInfo &gra
   Execute(graph, false);
   // get output
   UpdateOutputs(graph, outputs, *input_tensors);
+  // update output abstract of dynamic op to op_run_info
+  if (op_run_info->is_dynamic_shape) {
+    UpdateOutputAbstract(graph, op_run_info);
+  }
   RunOpMemoryClear(graph.get());
-  MS_LOG(INFO) << "Run op " << op_run_info.op_name << " finish!";
+  MS_LOG(INFO) << "Run op " << op_run_info->op_name << " finish!";
 }
 
 void AscendSession::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
@@ -725,7 +737,7 @@ void AscendSession::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector
   auto kernel_graph = GetGraph(graph_id);
   std::map<AnfNodePtr, size_t> parameter_index;
   GetParameterIndex(kernel_graph.get(), inputs, &parameter_index);
-  std::map<KernelWithIndex, std::vector<size_t>> output_indexes;
+  std::map<KernelWithIndex, std::vector<std::vector<size_t>>> output_indexes;
   CreateOutputPlaceholder(kernel_graph, inputs, outputs, &output_indexes);
   std::map<KernelWithIndex, size_t> cnode_ref;
   GetRefCount(kernel_graph.get(), &cnode_ref);
@@ -743,7 +755,7 @@ void AscendSession::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector
 
     // Build and run current single op
     VectorRef op_outputs;
-    RunOpImpl(run_info, graph_info, &input_tensor_info.input_tensors, &op_outputs,
+    RunOpImpl(graph_info, &run_info, &input_tensor_info.input_tensors, &op_outputs,
               input_tensor_info.input_tensors_mask);
 
     // Handle inputs and outputs of current op
@@ -759,6 +771,8 @@ void AscendSession::SelectKernel(const KernelGraph &kernel_graph) const {
   size_t reduce_precision_count = 0;
   for (const auto &cnode : kernel_graph.execution_order()) {
     auto status = device::ascend::SelectKernelInfo(cnode);
+    AnfAlgo::EraseNodeAttr(kAttrPynativeNextOpName, cnode);
+    AnfAlgo::EraseNodeAttr(kAttrPynativeNextIndex, cnode);
     if (status == device::ascend::kStatusRaisePrecision) {
       raise_precision_count++;
     } else if (status == device::ascend::kStatusReducePrecision) {
@@ -993,16 +1007,12 @@ void AscendSession::LoadTensor(const std::shared_ptr<KernelGraph> &kernel_graph)
   if (debugger_->DebuggerBackendEnabled()) {
     auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
     MS_EXCEPTION_IF_NULL(runtime_instance);
-    DebugServices *debug_services = debugger_->debug_services();
-    MS_EXCEPTION_IF_NULL(debug_services);
-    TensorLoader *tensor_loader = debug_services->tensor_loader();
-    MS_EXCEPTION_IF_NULL(tensor_loader);
     // TensorData will be freed up here
-    tensor_loader->EmptyTensor();
-    uint32_t iter_num = tensor_loader->GetIterNum();
-    tensor_loader->set_iter_num(++iter_num);
+    debugger_->EmptyTensor();
+    uint32_t iter_num = debugger_->GetTensorLoaderIterNum();
+    debugger_->SetTensorLoaderIterNum(++iter_num);
     (void)runtime_instance->LoadData(kernel_graph.get());
-    tensor_loader->EmptyPrevTensor();
+    debugger_->EmptyPrevTensor();
   }
 #endif
   MS_LOG(INFO) << "Finish!";
@@ -1374,6 +1384,15 @@ void AscendSession::UpdateRefOutputMap(NotNull<KernelGraphPtr> graph,
 GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph, const vector<tensor::TensorPtr> &inputs) {
   RunInfer(func_graph, inputs);
   return CompileGraphImpl(func_graph);
+}
+
+void AscendSession::SyncStream() {
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  auto ret = runtime_instance->SyncStream();
+  if (!ret) {
+    MS_LOG(ERROR) << "Sync stream error!";
+  }
 }
 }  // namespace session
 }  // namespace mindspore
