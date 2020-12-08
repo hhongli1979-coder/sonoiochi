@@ -57,7 +57,7 @@ places
 
 After installing all the above mentioned, the script in the home directory could be run with the following arguments:
 
-```python
+```bash
 sh ./prepare_and_run.sh -D DATASET_PATH [-d MINDSPORE_DOCKER] [-r RELEASE.tar.gz] [-t arm64|x86]
 ```
 

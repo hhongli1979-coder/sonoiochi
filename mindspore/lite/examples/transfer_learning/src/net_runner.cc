@@ -35,12 +35,12 @@ bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inpu
     if (after_inputs.at(i)->data_type() == mindspore::kNumberTypeInt32) {
       auto d = reinterpret_cast<int *>(after_inputs.at(i)->MutableData());
       for (int j = 0; j < num2p; j++) {
-	std::cout << d[j] << ", "; 
+        std::cout << d[j] << ", ";
       }
     } else {
       auto d = reinterpret_cast<float *>(after_inputs.at(i)->MutableData());
       for (int j = 0; j < num2p; j++) {
-	std::cout << d[j] << ", "; 
+        std::cout << d[j] << ", ";
       }
     }
     std::cout << std::endl;
@@ -51,7 +51,7 @@ bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inpu
     std::cout << "ou" << i << "(" << num2p << "): ";
     if (num2p > 10) num2p = 10;
     for (int j = 0; j < num2p; j++) {
-      std::cout << d[j] << ", "; 
+      std::cout << d[j] << ", ";
     }
     std::cout << std::endl;
   }
