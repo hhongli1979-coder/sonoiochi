@@ -52,6 +52,7 @@ class PrimitivePy : public Primitive {
   py::dict GetAttrDict();
   void set_hook(const py::function &hook) { hook_ = hook; }
   py::function hook() const { return hook_; }
+  double init_time() const { return init_time_; }
   BaseRef RunHookFunction(const VectorRef &args) const override;
   BaseRef RunComputeFunction(const VectorRef &args) const override;
   py::object RunPyComputeFunction(const py::tuple &py_args) const;
@@ -73,6 +74,7 @@ class PrimitivePy : public Primitive {
   void CheckHookConsistency(const py::object &grad_out, const py::object &expected_grad_out) const;
   py::object python_obj_;
   py::function hook_;
+  double init_time_{0};
   std::vector<Signature> signatures_;
   static std::map<std::string, py::object> hook_grad_;
 };

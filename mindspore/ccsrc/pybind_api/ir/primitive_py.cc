@@ -54,6 +54,7 @@ std::map<std::string, py::object> PrimitivePy::hook_grad_;
 PrimitivePy::PrimitivePy(const py::str &name, const py::object &python_obj)
     : Primitive(name, false), python_obj_(python_obj), signatures_() {
   pipeline::Resource::RecordPrimitivePy(this);
+  init_time_ = GetTime();
 }
 PrimitivePy::~PrimitivePy() { pipeline::Resource::ErasePrimitivePy(this); }
 void PrimitivePy::SetPyObj(const py::object &obj) { python_obj_ = obj; }

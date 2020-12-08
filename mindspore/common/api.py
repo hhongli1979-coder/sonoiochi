@@ -320,6 +320,12 @@ class _PynativeExecutor:
     def set_grad_flag(self, flag):
         self._executor.set_grad_flag(flag)
 
+    def record_cell_info(self, obj):
+        self._executor.record_cell_info(obj)
+
+    def clear_temp_obj(self):
+        self._executor.clear_temp_obj()
+
     def __call__(self, obj, *args, **kwargs):
         args = args + tuple(kwargs.values())
         return self._executor(obj, args, "")

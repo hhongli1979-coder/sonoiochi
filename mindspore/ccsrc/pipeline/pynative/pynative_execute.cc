@@ -523,6 +523,11 @@ PynativeExecutor::~PynativeExecutor() {
   ClearRes();
 }
 
+void PynativeExecutor::RecordCellInfo(const py::object &cell) {
+  auto cell_running_time = GetTime();
+  cell_with_running_time_.push(std::make_pair(cell, cell_running_time));
+}
+
 py::tuple RunOp(const py::args &args) {
   auto executor = PynativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(executor);
@@ -637,6 +642,13 @@ OpExecInfoPtr PynativeExecutor::GenerateOpExecInfo(const py::args &args) {
   op_exec_info->py_primitive = prim;
   op_exec_info->op_attrs = py::getattr(args[PY_PRIM], "attrs");
   op_exec_info->op_inputs = args[PY_INPUTS];
+  // save temporary primitive object in current cell
+  if (!cell_with_running_time_.empty()) {
+    const auto &record = cell_with_running_time_.top();
+    if (prim->init_time() > record.second) {
+      cell_temp_primitive_obj_.emplace_back(prim);
+    }
+  }
   return op_exec_info;
 }
 
@@ -1653,9 +1665,9 @@ bool PynativeExecutor::IsDynamicCell(const py::object &cell) {
 }
 
 void PynativeExecutor::NewGraphInner(const py::object &cell, const py::args &args) {
+  // check whether cell needed to construct grad graph
   auto cell_id = GetCellId(cell, args);
   MS_LOG(DEBUG) << "NewGraphInner start " << args.size() << " " << cell_id;
-  // check whether cell needed to construct grad graph
   if (!dynamic_cell_ && graph_stack_.empty() && CheckCellGraph(cell_id)) {
     if (top_cell_list_.empty()) {
       MS_LOG(EXCEPTION) << "Top cell list is empty";
@@ -1765,6 +1777,7 @@ void PynativeExecutor::EndGraphInner(const py::object &cell, const py::object &o
     MS_LOG(INFO) << "Endgraph already compiled";
     return;
   }
+  cell_build_grad_ = true;
   auto out_id = GetId(out);
   // x =op1, y =op2, return (x, y)
   if (graph_info_map_.at(curr_g_).second.node_map.find(out_id) == graph_info_map_.at(curr_g_).second.node_map.end()) {
@@ -2329,6 +2342,32 @@ void MapClear(T *map, const std::string &flag) {
   }
 }
 
+void PynativeExecutor::ClearTempPrimitiveObj() {
+  if (cell_with_running_time_.empty()) {
+    MS_LOG(DEBUG) << "The cell with running time stack is empty!";
+    cell_build_grad_ = false;
+    return;
+  }
+  // Clear temporary primitive object when top cell run finished
+  if (cell_with_running_time_.size() > 1) {
+    cell_with_running_time_.pop();
+    return;
+  }
+  if (cell_build_grad_) {
+    MS_LOG(DEBUG) << "Do not need to clear temporary primitive object because this cell needed to construct grad graph";
+    cell_with_running_time_.pop();
+    cell_build_grad_ = false;
+    return;
+  }
+  // Clear temporary primitive object
+  for (auto &prim : cell_temp_primitive_obj_) {
+    prim->SetPyObj(py::none());
+  }
+  cell_temp_primitive_obj_.clear();
+  cell_with_running_time_.pop();
+  node_abs_map_.clear();
+}
+
 void PynativeExecutor::Clear(const std::string &cell_id) {
   if (cell_id.empty()) {
     Clean();
@@ -2414,10 +2453,13 @@ REGISTER_PYBIND_DEFINE(PynativeExecutor_, ([](const py::module *m) {
                            .def("end_graph", &PynativeExecutor::EndGraph, "pynative end a graph.")
                            .def("check_graph", &PynativeExecutor::CheckGraph, "pynative check a grad graph.")
                            .def("grad_net", &PynativeExecutor::GradNet, "pynative grad graph.")
+                           .def("clear_temp_obj", &PynativeExecutor::ClearTempPrimitiveObj,
+                                "pynative clear cell temp obj.")
                            .def("clear", &PynativeExecutor::Clear, "pynative clear status.")
                            .def("sync", &PynativeExecutor::Sync, "pynative sync stream.")
                            .def("__call__", &PynativeExecutor::Run, "pynative executor run grad graph.")
                            .def("set_grad_flag", &PynativeExecutor::set_grad_flag, py::arg("flag") = py::bool_(false),
-                                "Executor set grad flag.");
+                                "Executor set grad flag.")
+                           .def("record_cell_info", &PynativeExecutor::RecordCellInfo, "Executor record cell info.");
                        }));
 }  // namespace mindspore::pynative
