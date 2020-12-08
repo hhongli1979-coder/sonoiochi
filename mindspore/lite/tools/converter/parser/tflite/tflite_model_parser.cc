@@ -24,6 +24,32 @@
 
 namespace mindspore::lite {
 
+FuncGraphPtr TfliteModelParser::ConvertSubGraph(int sub_graph_index) {
+  func_graph_ = std::make_shared<FuncGraph>();
+
+  auto status = ConvertGraphInputs(sub_graph_index);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Convert graph inputs failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
+
+  status = ConvertOps(sub_graph_index);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Convert ops failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
+
+  status = ConvertGraphOutputs(sub_graph_index);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Convert graph outputs failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
+  return func_graph_;
+}
+
 std::unique_ptr<tflite::ModelT> TfliteModelParser::ReadTfliteModel(const char *model_path) {
   size_t size = 0;
   tflite_model_buf_ = ReadFile(model_path, &size);
@@ -49,38 +75,44 @@ FuncGraphPtr TfliteModelParser::Parse(const std::string &model_file, const std::
     return nullptr;
   }
 
-  if (tflite_model_->subgraphs.size() != 1) {
+  if (tflite_model_->subgraphs.empty()) {
     MS_LOG(ERROR) << "read tflite model subgraphs failed";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_GRAPH_FILE_ERR);
     return nullptr;
   }
-  func_graph_ = std::make_shared<FuncGraph>();
-
-  auto status = ConvertGraphInputs();
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Convert graph inputs failed.";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-    return nullptr;
+  for (size_t i = 0; i < tflite_model_->subgraphs.size(); i++) {
+    auto func_graph = ConvertSubGraph(i);
+    func_graphs_.push_back(func_graph);
   }
-
-  status = ConvertOps();
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Convert ops failed.";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-    return nullptr;
-  }
-
-  status = ConvertGraphOutputs();
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Convert graph outputs failed.";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-    return nullptr;
-  }
-  return func_graph_;
+  PostProcessWhile();
+  return func_graphs_[0];
 }
 
-STATUS TfliteModelParser::ConvertOps() {
-  const auto &tflite_subgraph = tflite_model_->subgraphs.front();
+STATUS TfliteModelParser::PostProcessWhile() {
+  for (auto &cnode : while_nodes_) {
+    auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
+    auto cond_sub_graph_index = primitive_c->primitiveT()->value.AsWhile()->condSubgraphIndex;
+    auto body_sub_graph_index = primitive_c->primitiveT()->value.AsWhile()->bodySubgraphIndex;
+    MS_ASSERT(cond_sub_graph_index < func_graphs.size());
+    MS_ASSERT(body_sub_graph_index < func_graphs.size());
+    auto cond_value_node = std::make_shared<ValueNode>(func_graphs_[cond_sub_graph_index]);
+    auto body_value_node = std::make_shared<ValueNode>(func_graphs_[body_sub_graph_index]);
+    std::vector<AnfNodePtr> new_inputs = {cond_value_node, body_value_node};
+    new_inputs.insert(new_inputs.end(), cnode->inputs().begin(), cnode->inputs().end());
+    cnode->set_inputs(new_inputs);
+  }
+  if (fg_mng_ == nullptr) {
+    fg_mng_ = Manage(func_graphs_[0]);
+    func_graphs_[0]->set_manager(fg_mng_);
+  }
+  for (size_t i = 1; i < func_graphs_.size(); i++) {
+    func_graphs_[i]->set_manager(fg_mng_);
+  }
+  return RET_OK;
+}
+
+STATUS TfliteModelParser::ConvertOps(int sub_graph_index) {
+  const auto &tflite_subgraph = tflite_model_->subgraphs[sub_graph_index];
   NoSupportOp::GetInstance()->SetFmkType("TFLITE");
   STATUS status = RET_OK;
   int op_idx = 0;
@@ -106,8 +138,7 @@ STATUS TfliteModelParser::ConvertOps() {
       MS_LOG(ERROR) << "parse node " << op_name << " parser failed";
       continue;
     }
-
-    status = ConvertOpQuantParams(op.get(), primitiveC);
+    status = ConvertOpQuantParams(op.get(), primitiveC, sub_graph_index);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "convert " << op_name << " quant param failed.";
       return status;
@@ -141,11 +172,14 @@ STATUS TfliteModelParser::ConvertOps() {
     new_cnode->set_fullname_with_scope(op_name);
 
     // parse outputs
-    status = ConvertOutputTensor(op.get(), new_cnode);
+    status = ConvertOutputTensor(op.get(), new_cnode, sub_graph_index);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Convert output tensors for " << new_cnode->fullname_with_scope() << " failed.";
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
       return status;
+    }
+    if (primitiveC->Type() == schema::PrimitiveType_While) {
+      while_nodes_.push_back(new_cnode);
     }
   }
   return status;
@@ -195,7 +229,8 @@ STATUS TfliteModelParser::SetTensorQuantParam(const tflite::TensorT *tflite_tens
   return RET_OK;
 }
 
-STATUS TfliteModelParser::ConvertOpQuantParams(const tflite::OperatorT *op, lite::PrimitiveC *primitive_c) {
+STATUS TfliteModelParser::ConvertOpQuantParams(const tflite::OperatorT *op, lite::PrimitiveC *primitive_c,
+                                               int sub_graph_index) {
   if (op == nullptr) {
     MS_LOG(ERROR) << "tflite op is null, get quant params failed.";
     return RET_NULL_PTR;
@@ -205,7 +240,7 @@ STATUS TfliteModelParser::ConvertOpQuantParams(const tflite::OperatorT *op, lite
     MS_LOG(ERROR) << "primitive_c is null, get quant params failed.";
     return RET_NULL_PTR;
   }
-  const auto &tflite_subgraph = tflite_model_->subgraphs.front();
+  const auto &tflite_subgraph = tflite_model_->subgraphs[sub_graph_index];
   for (auto input_idx : op->inputs) {
     if (input_idx < 0) {
       input_idx += tflite_subgraph->tensors.size();
@@ -235,8 +270,8 @@ STATUS TfliteModelParser::ConvertOpQuantParams(const tflite::OperatorT *op, lite
   return RET_OK;
 }
 
-STATUS TfliteModelParser::ConvertGraphInputs() {
-  const auto &tflite_subgraph = tflite_model_->subgraphs.front();
+STATUS TfliteModelParser::ConvertGraphInputs(int sub_graph_index) {
+  const auto &tflite_subgraph = tflite_model_->subgraphs[sub_graph_index];
   for (auto tflite_graph_input : tflite_subgraph->inputs) {
     if (tflite_graph_input < 0) {
       tflite_graph_input = tflite_graph_input + tflite_subgraph->tensors.size();
@@ -254,8 +289,8 @@ STATUS TfliteModelParser::ConvertGraphInputs() {
   }
   return RET_OK;
 }
-STATUS TfliteModelParser::ConvertGraphOutputs() {
-  const auto &tflite_subgraph = tflite_model_->subgraphs.front();
+STATUS TfliteModelParser::ConvertGraphOutputs(int sub_graph_index) {
+  const auto &tflite_subgraph = tflite_model_->subgraphs[sub_graph_index];
   if (tflite_subgraph->outputs.size() > 1) {
     std::vector<AnfNodePtr> make_tuple_inputs;
     auto make_tuple_prim_ptr = GetMakeTuplePrim();
@@ -352,7 +387,8 @@ STATUS TfliteModelParser::ConvertConstTensor(const tflite::TensorT *tensor, Para
   return RET_OK;
 }
 
-STATUS TfliteModelParser::ConvertOutputTensor(const tflite::OperatorT *op, const CNodePtr &dst_cnode) {
+STATUS TfliteModelParser::ConvertOutputTensor(const tflite::OperatorT *op, const CNodePtr &dst_cnode,
+                                              int sub_graph_index) {
   if (op == nullptr) {
     MS_LOG(ERROR) << "op is null, get output tensor failed.";
     return RET_NULL_PTR;
@@ -363,7 +399,7 @@ STATUS TfliteModelParser::ConvertOutputTensor(const tflite::OperatorT *op, const
     return RET_NULL_PTR;
   }
 
-  const auto &tflite_subgraph = tflite_model_->subgraphs.front();
+  const auto &tflite_subgraph = tflite_model_->subgraphs[sub_graph_index];
   if (op->outputs.size() == 1) {
     int output_idx =
       op->outputs.front() < 0 ? tflite_subgraph->tensors.size() + op->outputs.front() : op->outputs.front();
