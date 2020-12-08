@@ -69,7 +69,10 @@ enum OperateType {
   ABSGRAD,
   TANHGRAD,
   SQRTGRAD,
-  SIGMOIDGRAD
+  SIGMOIDGRAD,
+  SIGN,
+  EQUAL,
+  NOTEQUAL,
 };
 
 class CPUKernel : public kernel::KernelMod {
