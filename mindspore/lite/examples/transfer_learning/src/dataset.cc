@@ -87,7 +87,6 @@ static char *ReadBitmapFile(const std::string &filename, size_t *size) {
     return nullptr;
   }
 
-
   // swap the R and B values to get RGB (bitmap is BGR)
   // swap columns (in BMP, first pixel is lower left one...)
   const size_t channels = 3;

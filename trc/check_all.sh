@@ -1,3 +1,5 @@
+export ANDROID_NDK=/opt/tools/android-ndk-r21d
+PATH=$PATH:/opt/tools/platform-tools
 while getopts "net:v" opt; do
     case ${opt} in
         n)
