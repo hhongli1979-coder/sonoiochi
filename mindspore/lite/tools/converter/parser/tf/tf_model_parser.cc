@@ -217,8 +217,13 @@ STATUS TFModelParser::ConvertGraphInputsAndConsts(
   return RET_OK;
 }
 FuncGraphPtr paserTfFuction() { return nullptr; }
-FuncGraphPtr TFModelParser::Parse(const std::string &modelFile, const std::string &weightFile,
-                                  const QuantType &quantType) {
+FuncGraphPtr TFModelParser::Parse(const converter::Flags *config) {
+  if (config == nullptr) {
+    MS_LOG(ERROR) << "config is nullptr.";
+    return nullptr;
+  }
+  auto modelFile = config->modelFile;
+  auto quantType = config->quantType;
   auto status = ValidateFileStr(modelFile, ".pb");
   if (status != RET_OK) {
     MS_LOG(ERROR) << "INPUT ILLEGAL: modelFile must be *.pb";
@@ -399,8 +404,8 @@ STATUS TFModelParser::WhileNodePostProcess(const std::map<CNodePtr, FuncGraphPtr
     auto cond_value_node = NewValueNode(cond_sub_graph);
     auto body_value_node = NewValueNode(body_sub_graph);
     auto new_while_inputs = while_node->cast<CNodePtr>()->inputs();
-    new_while_inputs[0] = cond_value_node;
-    new_while_inputs.insert(new_while_inputs.begin() + 1, body_value_node);
+    new_while_inputs.insert(new_while_inputs.begin() + 1, cond_value_node);
+    new_while_inputs.insert(new_while_inputs.begin() + 2, body_value_node);
     auto new_while_node = anf_root_graph_->NewCNode(new_while_inputs);
     new_while_node->set_abstract(while_node->abstract());
     root_func_manager->Replace(while_node, new_while_node);

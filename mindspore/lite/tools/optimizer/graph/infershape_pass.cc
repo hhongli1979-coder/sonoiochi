@@ -126,13 +126,13 @@ STATUS InferShapePass::GetCNodeInputTensors(const CNodePtr &cnode, std::vector<l
     }
 
     if (utils::isa<ValueNodePtr>(cnode->input(i))) {
-      MS_LOG(ERROR) << "input is value node";
+      MS_LOG(WARNING) << cnode->fullname_with_scope() << "'s input[" << i << "] is value node";
       continue;
     }
 
     AbstractBasePtr abstract = GetCNodeInputAbstract(cnode, i);
     if (abstract == nullptr) {
-      MS_LOG(ERROR) << "Abstract of CNode is nullptr";
+      MS_LOG(ERROR) << "Abstract of CNode: " << cnode->fullname_with_scope() << " is nullptr";
       return RET_ERROR;
     }
     if (!utils::isa<abstract::AbstractTensorPtr>(abstract)) {
@@ -178,7 +178,7 @@ STATUS InferShapePass::GetCNodeOutputTensors(const CNodePtr &cnode, std::vector<
   MS_ASSERT(output_tensors != nullptr);
   auto abstract = cnode->abstract();
   if (abstract == nullptr) {
-    MS_LOG(ERROR) << "abstract is nullptr";
+    MS_LOG(ERROR) << "node " << cnode->fullname_with_scope() << " abstract is nullptr";
     return RET_ERROR;
   }
   size_t num_outputs = 1;
@@ -249,7 +249,7 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
     auto cnode = node->cast<CNodePtr>();
     auto origin_primc = GetValueNode<std::shared_ptr<lite::PrimitiveC>>(cnode->input(0));
     if (origin_primc == nullptr) {
-      MS_LOG(ERROR) << "origin_primc is nullptr";
+      MS_LOG(ERROR) << "node " << node->fullname_with_scope() << "'s origin_primc is nullptr";
       return false;
     }
     auto origin_primt = origin_primc->primitiveT();

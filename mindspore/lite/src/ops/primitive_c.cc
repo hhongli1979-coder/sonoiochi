@@ -148,6 +148,9 @@
 #include "src/ops/while.h"
 #include "src/ops/oneslike.h"
 #include "src/ops/unsorted_segment_sum.h"
+#include "src/ops/switch.h"
+#include "src/ops/partial.h"
+#include "src/ops/merge.h"
 
 #ifdef SUPPORT_TRAIN
 #include "src/ops/neg_grad.h"
@@ -575,6 +578,13 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Floor>(prim, inputs, quantType);
   } else if (op_type == "Minimum") {
     return NewPrimitiveC<Minimum>(prim, inputs, quantType);
+  } else if (op_type == "Switch") {
+    return NewPrimitiveC<Switch>(prim, inputs, quantType);
+  } else if (op_type == "Partial") {
+    return NewPrimitiveC<Partial>(prim, inputs, quantType);
+  } else if (op_type == "Merge") {
+    return NewPrimitiveC<Merge>(prim, inputs, quantType);
+
 #ifdef SUPPORT_TRAIN
   } else if (op_type == "SoftmaxCrossEntropyWithLogits") {
     return NewPrimitiveC<SoftmaxCrossEntropy>(prim, inputs, quantType);
@@ -888,6 +898,12 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) Quant(primitive);
     case schema::PrimitiveType_OnnxInt8Dequantize:
       return new (std::nothrow) Dequant(primitive);
+    case schema::PrimitiveType_Switch:
+      return new (std::nothrow) Switch(primitive);
+    case schema::PrimitiveType_Partial:
+      return new (std::nothrow) Partial(primitive);
+    case schema::PrimitiveType_Merge:
+      return new (std::nothrow) Merge(primitive);
 
 #ifdef SUPPORT_TRAIN
     case schema::PrimitiveType_ActivationGrad:

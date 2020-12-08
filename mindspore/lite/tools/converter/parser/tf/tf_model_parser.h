@@ -36,7 +36,7 @@ class TFModelParser : public ModelParser {
   TFModelParser() = default;
   ~TFModelParser() = default;
 
-  FuncGraphPtr Parse(const std::string &modelFile, const std::string &weightFile, const QuantType &quantType);
+  FuncGraphPtr Parse(const converter::Flags *config) override;
 
  protected:
   schema::MetaGraphT *ParseToFb(const std::string &modelFile, const std::string &weightFile,

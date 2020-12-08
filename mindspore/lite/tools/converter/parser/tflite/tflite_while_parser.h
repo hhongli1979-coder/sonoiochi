@@ -22,6 +22,7 @@
 #include <map>
 #include "tools/converter/parser/tflite/tflite_node_parser.h"
 #include "tools/converter/parser/tflite/tflite_node_parser_registry.h"
+#include "tools/converter/anf_transform.h"
 
 namespace mindspore {
 namespace lite {
@@ -31,6 +32,12 @@ class TfliteWhileParser : public TfliteNodeParser {
 
   PrimitiveC *ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                  const std::unique_ptr<tflite::ModelT> &tflite_model) override;
+
+  STATUS ParseOpSubGraph(const converter::Flags *config, const int sub_graph_size,
+                         std::vector<AnfNodePtr> &op_inputs) override;
+
+ private:
+  std::vector<int> sub_graph_index_;
 };
 }  // namespace lite
 }  // namespace mindspore

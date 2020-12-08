@@ -32,8 +32,14 @@ class ModelParser {
 
   virtual ~ModelParser() = default;
 
-  virtual FuncGraphPtr Parse(const std::string &model_file, const std::string &weight_file,
-                             const QuantType &quant_type) {
+  virtual FuncGraphPtr Parse(const converter::Flags *config) {
+    if (config == nullptr) {
+      MS_LOG(ERROR) << "config is nullptr";
+      return nullptr;
+    }
+    auto model_file = config->modelFile;
+    auto weight_file = config->weightFile;
+    auto quant_type = config->quantType;
     auto *meta_graph = ParseToFb(model_file, weight_file, quant_type);
     if (meta_graph == nullptr) {
       MS_LOG(ERROR) << "parse model to fb failed";
