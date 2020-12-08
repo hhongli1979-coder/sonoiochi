@@ -705,12 +705,13 @@ class Multi_Assign_Print(Cell):
         self.pow = op.Pow()
         self.print = op.Print()
         self.assign = op.Assign()
+        self.exponent = Tensor([2.0], ms.float32)
         self.para1 = Parameter(Tensor(1.0, dtype=ms.float32), name='para1')
         self.para2 = Parameter(Tensor(3.0, dtype=ms.float32), name='para2')
 
     def construct(self, inputs):
         self.assign(self.para1, inputs)
-        self.assign(self.para2, self.pow(inputs, Tensor([2.0], ms.float32)))
+        self.assign(self.para2, self.pow(inputs, self.exponent))
         self.print(inputs)
         self.print(self.para1)
         self.print(self.para2)
@@ -721,7 +722,7 @@ def test_multi_assign_print():
     x = Tensor(9.0, dtype=ms.float32)
     expect = Tensor(9.0, dtype=ms.float32)
     expect_para1 = Tensor(9.0, dtype=ms.float32)
-    expect_para2 = Tensor(18.0, dtype=ms.float32)
+    expect_para2 = Tensor(81.00001, dtype=ms.float32)
     net = Multi_Assign_Print()
     out = net(x)
     np.testing.assert_almost_equal(out.asnumpy(), expect.asnumpy())
