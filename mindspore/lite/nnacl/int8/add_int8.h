@@ -17,7 +17,19 @@
 #ifndef MINDSPORE_LITE_NNACL_ADD_INT8_H_
 #define MINDSPORE_LITE_NNACL_ADD_INT8_H_
 
+#ifdef ENABLE_AVX
+#include <x86intrin.h>
+#endif
 #include "nnacl/op_base.h"
+
+#ifdef ENABLE_AVX
+#ifdef __GNUC__
+#if __GNUC__ < 8
+#define _mm256_set_m128i(xmm1, xmm2) _mm256_insertf128_si256(_mm256_castsi128_si256(xmm2), (xmm1), 1)
+#define _mm256_setr_m128f(xmm1, xmm2) _mm256_Set_m128i((xmm2), (xmm1))
+#endif
+#endif
+#endif
 
 typedef struct AddQuantQrgs {
   int32_t zp_;
