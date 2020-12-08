@@ -781,8 +781,8 @@ def get_bprop_scatter_nd_update(self):
     """Generate bprop for ScatterNdUpdate"""
     op = P.GatherNd()
 
-    def bprop(x, indices, update, out, dout):
-        return dout, zeros_like(indices), op(dout, indices)
+    def bprop(x, indices, update, u, out, dout):
+        return dout, zeros_like(indices), op(dout, indices), zeros_like(u)
 
     return bprop
 
