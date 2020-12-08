@@ -66,7 +66,7 @@ static char *ReadBitmapFile(const std::string &filename, size_t *size) {
   if (bitmap_header.type != 0x4D42) {
     std::cerr << "file: " << filename << " magic number does not match BMP";
     ifs.close();
-    return NULL;
+    return nullptr;
   }
 
   ifs.seekg(bitmap_header.offset, std::ios::beg);
@@ -74,13 +74,19 @@ static char *ReadBitmapFile(const std::string &filename, size_t *size) {
   unsigned char *bmp_image = reinterpret_cast<unsigned char *>(malloc(bitmap_header.image_size_bytes));
   if (!bmp_image) {
     ifs.close();
-    return NULL;
+    return nullptr;
   }
 
   ifs.read(reinterpret_cast<char *>(bmp_image), bitmap_header.image_size_bytes);
 
   size_t buffer_size = bitmap_header.width * bitmap_header.height * 3;
   float *hwc_bin_image = new (std::nothrow) float[buffer_size];
+  if (!hwc_bin_image) {
+    free(bmp_image);
+    ifs.close();
+    return nullptr;
+  }
+
 
   // swap the R and B values to get RGB (bitmap is BGR)
   // swap columns (in BMP, first pixel is lower left one...)
@@ -145,6 +151,10 @@ DataSet::~DataSet() {
     delete[] ptr;
   }
   for (auto itr = test_data_.begin(); itr != test_data_.end(); ++itr) {
+    auto ptr = std::get<0>(*itr);
+    delete[] ptr;
+  }
+  for (auto itr = val_data_.begin(); itr != val_data_.end(); ++itr) {
     auto ptr = std::get<0>(*itr);
     delete[] ptr;
   }

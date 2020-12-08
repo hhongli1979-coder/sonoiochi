@@ -1,19 +1,8 @@
 #!/bin/bash
 
-CONVERTER="../../../build/tools/converter/converter_lite"
-if [ ! -f "$CONVERTER" ]; then
-  if ! command -v converter_lite &> /dev/null
-  then
-    echo "converter_lite could not be found in MindSpore build directory nor in system path"
-    exit 1
-  else
-    CONVERTER=converter_lite
-  fi
-fi
-
 if [ ! -f "efficient_net_b0.ckpt" ]; then
   echo "Pretrained model weights are missing, downloading efficient_net_b0.ckpt"
-  wget https://download.mindspore.cn/model_zoo/official/lite/efficient_net/efficient_net_b0.ckptAZ
+  wget https://download.mindspore.cn/model_zoo/official/lite/efficient_net/efficient_net_b0.ckpt
 fi
 
 echo "============Exporting=========="
@@ -25,9 +14,21 @@ else
   python transfer_learning_export.py
 fi
 
+CONVERTER="../../../build/tools/converter/converter_lite"
+if [ ! -f "$CONVERTER" ]; then
+  if ! command -v converter_lite &> /dev/null
+  then
+    tar -xzf ../../../../../output/mindspore-lite-*-converter-ubuntu-train.tar.gz --strip-components 2 --wildcards --no-anchored converter_lite libmindspore_gvar.so
+    if [ -f ./converter_lite ]; then
+      CONVERTER=./converter_lite
+    else
+      echo "converter_lite could not be found in MindSpore build directory nor in system path"
+      exit 1
+    fi
+  else
+    CONVERTER=converter_lite
+  fi
+fi
 
 echo "============Converting========="
-$CONVERTER --fmk=MINDIR --trainModel=true --modelFile=transfer_learning_tod.mindir --outputFile=transfer_learning_tod
-
-~/Work/mindspore/trc/readfb transfer_learning_tod.ms > transfer_learning_tod.ms.readfb
-
+LD_LIBRARY_PATH=./ $CONVERTER --fmk=MINDIR --trainModel=true --modelFile=transfer_learning_tod.mindir --outputFile=transfer_learning_tod

@@ -27,27 +27,33 @@ static unsigned int seed = time(NULL);
 bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
                     const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
                     const mindspore::CallBackParam &call_param) {
-  printf("%s\n", call_param.node_name.c_str());
+  std::cout << call_param.node_name << std::endl;
   for (size_t i = 0; i < after_inputs.size(); i++) {
     int num2p = (after_inputs.at(i)->ElementsNum());
-    printf("in%zu(%d): ", i, num2p);
+    std::cout << "in" << i << "(" << num2p << "): ";
     if (num2p > 10) num2p = 10;
     if (after_inputs.at(i)->data_type() == mindspore::kNumberTypeInt32) {
       auto d = reinterpret_cast<int *>(after_inputs.at(i)->MutableData());
-      for (int j = 0; j < num2p; j++) printf("%d, ", d[j]);
+      for (int j = 0; j < num2p; j++) {
+	std::cout << d[j] << ", "; 
+      }
     } else {
       auto d = reinterpret_cast<float *>(after_inputs.at(i)->MutableData());
-      for (int j = 0; j < num2p; j++) printf("%f, ", d[j]);
+      for (int j = 0; j < num2p; j++) {
+	std::cout << d[j] << ", "; 
+      }
     }
-    printf("\n");
+    std::cout << std::endl;
   }
   for (size_t i = 0; i < after_outputs.size(); i++) {
     auto d = reinterpret_cast<float *>(after_outputs.at(i)->MutableData());
     int num2p = (after_outputs.at(i)->ElementsNum());
-    printf("ou%zu(%d): ", i, num2p);
+    std::cout << "ou" << i << "(" << num2p << "): ";
     if (num2p > 10) num2p = 10;
-    for (int j = 0; j < num2p; j++) printf("%f, ", d[j]);
-    printf("\n");
+    for (int j = 0; j < num2p; j++) {
+      std::cout << d[j] << ", "; 
+    }
+    std::cout << std::endl;
   }
   return true;
 }
