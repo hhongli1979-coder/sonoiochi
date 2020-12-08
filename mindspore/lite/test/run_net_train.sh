@@ -367,11 +367,11 @@ Run_x86 &
 Run_x86_PID=$!
 sleep 1
 
+
 # wait ${Run_x86_PID}
 cat ${run_net_train_result_file}
 wait ${Run_x86_PID}
 Run_x86_status=$?
-# exit 0
 
 # Run on arm64
 echo "start Run arm64 ..."
