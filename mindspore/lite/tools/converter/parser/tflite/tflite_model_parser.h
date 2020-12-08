@@ -20,6 +20,7 @@
 #include <unordered_map>
 #include <memory>
 #include <vector>
+#include <utility>
 #include "tools/converter/model_parser.h"
 #include "tools/converter/parser/tflite/tflite_node_parser_registry.h"
 #include "tools/common/tensor_util.h"
@@ -29,26 +30,28 @@ class TfliteModelParser : public ModelParser {
  public:
   TfliteModelParser() = default;
 
+  void SetFuncGraph(const std::shared_ptr<FuncGraph> &func) { func_graph_ = func; }
+
   ~TfliteModelParser() override = default;
 
-  FuncGraphPtr Parse(const std::string &model_file, const std::string &weight_file,
-                     const QuantType &quant_type) override;
+  FuncGraphPtr Parse(const converter::Flags *config) override;
   MetaGraphT *ParseToFb(const std::string &model_file, const std::string &weight_file,
                         const QuantType &quant_type) override;
+
+  void SetModel(std::unique_ptr<tflite::ModelT> model) { tflite_model_ = std::move(model); }
+  STATUS ConvertConstTensor(const tflite::TensorT *tensor, Parameter *parameter, int sub_graph_index);
+  STATUS ConvertOutputTensor(const tflite::OperatorT *op, const CNodePtr &dst_cnode, int sub_graph_index);
+  STATUS ConvertOpQuantParams(const tflite::OperatorT *op, lite::PrimitiveC *primitiveC, int sub_graph_index);
+  STATUS ConvertOps(const converter::Flags *config, int sub_graph_index = 0);
+  STATUS ConvertGraphInputs(int sub_graph_index = 0);
+  STATUS ConvertGraphOutputs(int sub_graph_index = 0);
+  std::unique_ptr<tflite::ModelT> ReadTfliteModel(const char *model_path);
 
  private:
   std::unordered_map<int, AnfNodePtr> nodes_;
   std::unique_ptr<tflite::ModelT> tflite_model_;
   FuncGraphPtr func_graph_;
   char *tflite_model_buf_ = nullptr;
-  std::unique_ptr<tflite::ModelT> ReadTfliteModel(const char *model_path);
-  STATUS ConvertConstTensor(const tflite::TensorT *tensor, Parameter *parameter);
-  STATUS ConvertOutputTensor(const tflite::OperatorT *op, const CNodePtr &dst_cnode);
-  STATUS ConvertOpQuantParams(const tflite::OperatorT *op, lite::PrimitiveC *primitive_c);
-  STATUS ConvertOps();
-  STATUS ConvertGraphInputs();
-  STATUS ConvertGraphOutputs();
-  STATUS SetTensorQuantParam(const tflite::TensorT *tflite_tensor, std::vector<QuantParamT> *quant_params);
 };
 }  // namespace mindspore::lite
 #endif  // LITE_TFLITE_MODEL_PARSER_H

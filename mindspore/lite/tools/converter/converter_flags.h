@@ -21,6 +21,7 @@
 #include "tools/common/flag_parser.h"
 #include "ir/dtype/type_id.h"
 #include "schema/inner/model_generated.h"
+#include "ir/manager.h"
 
 namespace mindspore {
 namespace lite {
@@ -65,6 +66,7 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string quantWeightChannel;
   std::string trainModelIn;
   bool trainModel = false;
+  FuncGraphManagerPtr manager;
 };
 }  // namespace converter
 }  // namespace lite

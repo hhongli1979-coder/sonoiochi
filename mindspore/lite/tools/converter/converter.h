@@ -26,6 +26,7 @@
 #include "tools/converter/converter_flags.h"
 #include "tools/converter/anf_transform.h"
 #include "tools/converter/converter_context.h"
+#include "ir/manager.h"
 
 namespace mindspore {
 namespace lite {
@@ -40,6 +41,7 @@ class Converter {
   AnfImporter *modelImporter = nullptr;
   GraphDefTransform *transform = nullptr;
   AnfTransform *anfTransform = nullptr;
+  FuncGraphManagerPtr manager = nullptr;
 };
 
 int RunConverter(int argc, const char **argv);

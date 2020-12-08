@@ -69,10 +69,14 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
     graph = modelImporter->GetResult();
   } else {
     MS_ASSERT(nullptr != modelParser);
-    const std::string modelFile = flag->modelFile;
-    const std::string weightFile = flag->weightFile;
-    graph = modelParser->Parse(modelFile, weightFile, flag->quantType);
+    graph = modelParser->Parse(flag);
   }
+
+  if (flag->manager == nullptr) {
+    const_cast<converter::Flags *>(flag)->manager = Manage(graph, true);
+  }
+  graph->set_manager(flag->manager);
+
   if (graph == nullptr) {
     MS_LOG(ERROR) << "Parser/Import model return nullptr";
     return nullptr;
