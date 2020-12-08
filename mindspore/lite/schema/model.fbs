@@ -257,7 +257,8 @@ union PrimitiveType {
     SmoothL1Loss,
     SmoothL1LossGrad,
     SigmoidCrossEntropyWithLogits,
-    SigmoidCrossEntropyWithLogitsGrad
+    SigmoidCrossEntropyWithLogitsGrad,
+    Reciprocal
 }
 
 enum QuantType: int {

@@ -164,7 +164,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
     integrated_save = Validator.check_bool(integrated_save)
     async_save = Validator.check_bool(async_save)
 
-    logger.info("Execute the process of saving checkpoint.")
+    logger.info("Execute the process of saving checkpoint files.")
 
     if isinstance(save_obj, nn.Cell):
         save_obj.init_parameters_data()
@@ -210,7 +210,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
     else:
         _exec_save(ckpt_file_name, data_list)
 
-    logger.info("Saving checkpoint process finished.")
+    logger.info("Saving checkpoint process is finished.")
 
 
 def _check_param_prefix(filter_prefix, param_name):
@@ -269,7 +269,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                 raise TypeError(f"The type of filter_prefix must be str, list[str] or tuple[str], "
                                 f"but got {str(type(prefix))} at index {index}.")
 
-    logger.info("Execute the process of loading checkpoint.")
+    logger.info("Execute the process of loading checkpoint files.")
     checkpoint_list = Checkpoint()
 
     try:
@@ -313,7 +313,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                     param_value = param_data.reshape(param_dim)
                     parameter_dict[element.tag] = Parameter(Tensor(param_value, ms_type), name=element.tag)
 
-        logger.info("Loading checkpoint process finished.")
+        logger.info("Loading checkpoint files process is finished.")
 
     except BaseException as e:
         logger.error("Failed to load the checkpoint file `%s`.", ckpt_file_name)
@@ -358,7 +358,7 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
         raise TypeError(msg)
 
     strict_load = Validator.check_bool(strict_load)
-    logger.info("Execute the process of loading parameter into net.")
+    logger.info("Execute the process of loading parameters into net.")
     net.init_parameters_data()
     param_not_load = []
     for _, param in net.parameters_and_names():
@@ -379,7 +379,7 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
     for param_name in param_not_load:
         logger.debug("%s", param_name)
 
-    logger.info("Loading parameter into net finished.")
+    logger.info("Loading parameters into net is finished.")
     if param_not_load:
         logger.warning("{} parameters in the net are not loaded.".format(len(param_not_load)))
     return param_not_load
@@ -530,6 +530,7 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     if not isinstance(file_name, str):
         raise ValueError("Args file_name {} must be string, please check it".format(file_name))
 
+    Validator.check_file_name_by_regular(file_name)
     net = _quant_export(net, *inputs, file_format=file_format, **kwargs)
     _export(net, file_name, file_format, *inputs)
 
@@ -552,14 +553,14 @@ def _export(net, file_name, file_format, *inputs):
     is_dump_onnx_in_training = net.training and file_format == 'ONNX'
     if is_dump_onnx_in_training:
         net.set_train(mode=False)
-    # export model
+
     net.init_parameters_data()
     if file_format == 'AIR':
         phase_name = 'export.air'
         graph_id, _ = _executor.compile(net, *inputs, phase=phase_name)
         file_name += ".air"
         _executor.export(file_name, graph_id)
-    elif file_format == 'ONNX':  # file_format is 'ONNX'
+    elif file_format == 'ONNX':
         phase_name = 'export.onnx'
         graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
         onnx_stream = _executor._get_func_graph_proto(net, graph_id)
@@ -567,7 +568,7 @@ def _export(net, file_name, file_format, *inputs):
         with open(file_name, 'wb') as f:
             os.chmod(file_name, stat.S_IWUSR | stat.S_IRUSR)
             f.write(onnx_stream)
-    elif file_format == 'MINDIR':  # file_format is 'MINDIR'
+    elif file_format == 'MINDIR':
         phase_name = 'export.mindir'
         graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
         onnx_stream = _executor._get_func_graph_proto(net, graph_id, 'mind_ir')
@@ -575,7 +576,7 @@ def _export(net, file_name, file_format, *inputs):
         with open(file_name, 'wb') as f:
             os.chmod(file_name, stat.S_IWUSR | stat.S_IRUSR)
             f.write(onnx_stream)
-    # restore network training mode
+
     if is_dump_onnx_in_training:
         net.set_train(mode=True)
 
