@@ -21,12 +21,17 @@
 
 namespace mindspore::lite {
 STATUS TensorNamePass::Run(schema::MetaGraphT *graph) {
-  MS_ASSERT(graph != nullptr);
+  if (graph == nullptr) {
+    MS_LOG(ERROR) << " graph is nullptr";
+    return RET_NULL_PTR;
+  }
 
   for (int i = 0; i < static_cast<int>(graph->inputIndex.size()); i++) {
     auto tensor_id = graph->inputIndex.at(i);
     auto &tensor = graph->allTensors.at(tensor_id);
-    tensor->name = "graph_input-" + std::to_string(i);
+    if (tensor->name.empty()) {
+      tensor->name = "graph_input-" + std::to_string(i);
+    }
   }
 
   for (auto &node : graph->nodes) {
@@ -71,6 +76,13 @@ STATUS TensorNamePass::Run(schema::MetaGraphT *graph) {
         }
       }
     }
+
+    //  for (int i = 0; i < static_cast<int>(graph->allTensors.size()); i++) {
+    //    auto tensor_id = graph->inputIndex.at(i);
+    //    auto &tensor = graph->allTensors.at(tensor_id);
+    //    if (tensor->name.empty()) {
+    //      tensor->name = "const-" + std::to_string(i);
+    //    }
   }
   return RET_OK;
 }
