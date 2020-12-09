@@ -36,7 +36,7 @@ int OpenCLExecutor::RunOrTune(std::vector<Tensor *> &inputs, std::vector<Tensor 
   if (is_tune) {
     opencl_runtime_ins->SetProfiling(true);
   }
-  kernel::LiteKernelUtil::InitTensorRefCount(kernels);
+  kernel::LiteKernelUtil::InitTensorInitRefCount(kernels);
   for (auto *kernel : kernels) {
     MS_ASSERT(kernel);
     CallBackParam callbackParam;
