@@ -33,7 +33,7 @@ from src.lr_generator import get_lr
 from src.Xception import xception
 from src.config import config
 from src.dataset import create_dataset
-from src.CrossEntropySmooth import CrossEntropySmooth
+from src.loss import CrossEntropySmooth
 
 set_seed(1)
 
@@ -65,8 +65,8 @@ class Monitor(Callback):
 
         epoch_mseconds = (time.time() - self.epoch_time) * 1000
         per_step_mseconds = epoch_mseconds / cb_params.batch_num
-        print("epoch time: {:5.3f}, per step time: {:5.3f}, avg loss: {:5.3f}".format(epoch_mseconds, 
-              per_step_mseconds, np.mean(self.losses)))
+        print("epoch time: {:5.3f}, per step time: {:5.3f}, avg loss: {:5.3f}".format(epoch_mseconds,
+            per_step_mseconds, np.mean(self.losses)))
 
     def step_begin(self, run_context):
         self.step_time = time.time()
@@ -85,7 +85,7 @@ class Monitor(Callback):
         cur_step_in_epoch = (cb_params.cur_step_num - 1) % cb_params.batch_num
 
         print("epoch: [{:3d}/{:3d}], step:[{:5d}/{:5d}], loss:[{:5.3f}/{:5.3f}], time:[{:5.3f}], lr:[{:5.3f}]".format(
-            cb_params.cur_epoch_num - 1 + config.finish_epoch, cb_params.epoch_num + config.finish_epoch, 
+            cb_params.cur_epoch_num - 1 + config.finish_epoch, cb_params.epoch_num + config.finish_epoch,
             cur_step_in_epoch, cb_params.batch_num, step_loss,
             np.mean(self.losses), step_mseconds, self.lr_init[cb_params.cur_step_num - 1]))
 
@@ -125,7 +125,7 @@ if __name__ == '__main__':
         loss = CrossEntropySmooth(smooth_factor=config.label_smooth_factor, num_classes=config.class_num)
 
         # define dataset
-        dataset = create_dataset(args_opt.dataset_path, do_train=True, batch_size=config.batch_size, 
+        dataset = create_dataset(args_opt.dataset_path, do_train=True, batch_size=config.batch_size,
                                  device_num=group_size, rank=rank)
         step_size = dataset.get_dataset_size()
 
@@ -148,14 +148,14 @@ if __name__ == '__main__':
         opt = Momentum(net.trainable_params(), lr, config.momentum, config.weight_decay, config.loss_scale)
 
         # define model
-        model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics={'acc'}, 
+        model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics={'acc'},
                       amp_level='O3', keep_batchnorm_fp32=True)
 
         # define callbacks
         cb = [Monitor(lr_init=lr.asnumpy())]
         if config.save_checkpoint:
             save_ckpt_path = os.path.join(config.save_checkpoint_path, 'model_' + str(rank) + '/')
-            config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_epochs * step_size, 
+            config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_epochs * step_size,
                                          keep_checkpoint_max=config.keep_checkpoint_max)
             ckpt_cb = ModelCheckpoint(f"Xception-rank{rank}", directory=save_ckpt_path, config=config_ck)
 
