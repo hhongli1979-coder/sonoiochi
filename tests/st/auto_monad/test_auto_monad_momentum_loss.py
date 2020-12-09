@@ -12,8 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import pytest
 import numpy as np
-import mindspore.ops.operations as op
+import mindspore.ops.operations as P
 from mindspore.common.parameter import Parameter
 from mindspore import context
 from mindspore import Tensor
@@ -32,8 +33,8 @@ class Net(Cell):
         super(Net, self).__init__()
         self.weight = Parameter(Tensor(np.ones([out_features, in_features]).astype(np.float32)), name="weight")
         self.bias = Parameter(Tensor(np.ones([out_features]).astype(np.float32)), name="bias")
-        self.matmul = op.MatMul()
-        self.add = op.TensorAdd()
+        self.matmul = P.MatMul()
+        self.add = P.TensorAdd()
 
     def construct(self, input_):
         output = self.add(self.matmul(input_, self.weight), self.bias)
@@ -41,7 +42,7 @@ class Net(Cell):
 
 
 def get_axis(x):
-    shape_op = op.Shape()
+    shape_op = P.Shape()
     shape = shape_op(x)
     length = F.tuple_len(shape)
     perm = F.make_range(0, length)
@@ -51,15 +52,19 @@ def get_axis(x):
 class MSELoss(Cell):
     def __init__(self):
         super(MSELoss, self).__init__()
-        self.reduce_sum = op.ReduceSum()
-        self.square = op.Square()
-        self.reduce_mean = op.ReduceMean()
+        self.reduce_sum = P.ReduceSum()
+        self.square = P.Square()
+        self.reduce_mean = P.ReduceMean()
 
     def construct(self, data, label):
         diff = data - label
         return self.reduce_mean(self.square(diff), get_axis(diff))
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_momentum_loss():
     inputs = Tensor(np.ones([15, 1]).astype(np.float32))
     label = Tensor(np.zeros([15, 1]).astype(np.float32))

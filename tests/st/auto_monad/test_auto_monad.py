@@ -16,7 +16,7 @@ import time
 import pytest
 import numpy as np
 import mindspore as ms
-import mindspore.ops.operations as op
+import mindspore.ops.operations as P
 from mindspore.nn import Cell
 from mindspore import context, Tensor
 from mindspore.common.parameter import Parameter
@@ -26,17 +26,21 @@ from capture import Capture, capture, check_output
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
-class Print(Cell):
-    def __init__(self):
-        super().__init__()
-        self.print = op.Print()
 
-    def construct(self, x, y):
-        self.print("input_x:", x, "input_y:", y)
-        return x
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_print():
+    class Print(Cell):
+        def __init__(self):
+            super().__init__()
+            self.print = P.Print()
+
+        def construct(self, x, y):
+            self.print("input_x:", x, "input_y:", y)
+            return x
+
     cap = Capture()
     with capture(cap):
         input_x = Tensor(3, dtype=ms.int32)
@@ -50,19 +54,22 @@ def test_print():
     check_output(cap.output, patterns)
 
 
-class Print_Add(Cell):
-    def __init__(self):
-        super().__init__()
-        self.print = op.Print()
-        self.add = op.TensorAdd()
-
-    def construct(self, x, y):
-        x = self.add(x, y)
-        self.print("input_x:", x, "input_y:", y)
-        return x
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_print_add():
+    class Print_Add(Cell):
+        def __init__(self):
+            super().__init__()
+            self.print = P.Print()
+            self.add = P.TensorAdd()
+
+        def construct(self, x, y):
+            x = self.add(x, y)
+            self.print("input_x:", x, "input_y:", y)
+            return x
+    
     cap = Capture()
     with capture(cap):
         input_x = Tensor(3, dtype=ms.int32)
@@ -78,21 +85,23 @@ def test_print_add():
     check_output(cap.output, patterns)
 
 
-class Print_Assign(Cell):
-    def __init__(self):
-        super().__init__()
-        self.print = op.Print()
-        self.assign = op.Assign()
-        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
-
-    def construct(self, x):
-        self.print("before:", self.para)
-        self.para = x
-        self.print("after:", self.para)
-        return self.para
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_print_assign():
+    class Print_Assign(Cell):
+        def __init__(self):
+            super().__init__()
+            self.print = P.Print()
+            self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+        def construct(self, x):
+            self.print("before:", self.para)
+            self.para = x
+            self.print("after:", self.para)
+            return self.para
+
     cap = Capture()
     with capture(cap):
         input_x = Tensor(3, dtype=ms.int32)
@@ -107,23 +116,25 @@ def test_print_assign():
     check_output(cap.output, patterns)
 
 
-class Print_Assign_Add(Cell):
-    def __init__(self):
-        super().__init__()
-        self.print = op.Print()
-        self.add = op.TensorAdd()
-        self.assign = op.Assign()
-        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
-
-    def construct(self, x, y):
-        self.print("before:", self.para)
-        self.para = x
-        self.print("after:", self.para)
-        x = self.add(self.para, y)
-        return x
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_print_assign_add():
+    class Print_Assign_Add(Cell):
+        def __init__(self):
+            super().__init__()
+            self.print = P.Print()
+            self.add = P.TensorAdd()
+            self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+        def construct(self, x, y):
+            self.print("before:", self.para)
+            self.para = x
+            self.print("after:", self.para)
+            x = self.add(self.para, y)
+            return x
+
     cap = Capture()
     with capture(cap):
         input_x = Tensor(3, dtype=ms.int32)
@@ -139,21 +150,23 @@ def test_print_assign_add():
     check_output(cap.output, patterns)
 
 
-# issue I1Q4ND
-class Print_While(Cell):
-    def __init__(self):
-        super().__init__()
-        self.print = op.Print()
-
-    def construct(self, x, y):
-        self.print("input_x before:", x, "input_y before:", y)
-        while x < y:
-            self.print("input_x after:", x, "input_y after:", y)
-            x = x + 1
-        return x
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_print_while():
+    class Print_While(Cell):
+        def __init__(self):
+            super().__init__()
+            self.print = P.Print()
+
+        def construct(self, x, y):
+            self.print("input_x before:", x, "input_y before:", y)
+            while x < y:
+                self.print("input_x after:", x, "input_y after:", y)
+                x = x + 1
+            return x
+
     cap = Capture()
     with capture(cap):
         input_x = Tensor(1, dtype=ms.int32)
@@ -175,20 +188,23 @@ def test_print_while():
     check_output(cap.output, patterns)
 
 
-class Print_If(Cell):
-    def __init__(self):
-        super().__init__()
-        self.print = op.Print()
-
-    def construct(self, x, y):
-        self.print("input_x before:", x, "input_y before:", y)
-        if x < y:
-            self.print("input_x after:", x, "input_y after:", y)
-            x = x + 1
-        return x
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_print_if():
+    class Print_If(Cell):
+        def __init__(self):
+            super().__init__()
+            self.print = P.Print()
+
+        def construct(self, x, y):
+            self.print("input_x before:", x, "input_y before:", y)
+            if x < y:
+                self.print("input_x after:", x, "input_y after:", y)
+                x = x + 1
+            return x
+
     cap = Capture()
     with capture(cap):
         input_x = Tensor(3, dtype=ms.int32)
@@ -206,23 +222,25 @@ def test_print_if():
     check_output(cap.output, patterns)
 
 
-class Print_Assign_While(Cell):
-    def __init__(self):
-        super().__init__()
-        self.print = op.Print()
-        self.assign = op.Assign()
-        self.para = Parameter(Tensor(0, dtype=ms.int32), name='para')
-
-    def construct(self, x, y):
-        self.print("input_x before:", x, "input_y before:", y, "para before:", self.para)
-        while x < y:
-            self.para = x
-            x = self.para + 1
-            self.print("input_x after:", x, "input_y after:", y, "para after:", self.para)
-        return x
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_print_assign_while():
+    class Print_Assign_While(Cell):
+        def __init__(self):
+            super().__init__()
+            self.print = P.Print()
+            self.para = Parameter(Tensor(0, dtype=ms.int32), name='para')
+
+        def construct(self, x, y):
+            self.print("input_x before:", x, "input_y before:", y, "para before:", self.para)
+            while x < y:
+                self.para = x
+                x = self.para + 1
+                self.print("input_x after:", x, "input_y after:", y, "para after:", self.para)
+            return x
+
     cap = Capture()
     with capture(cap):
         input_x = Tensor(1, dtype=ms.int32)
@@ -249,23 +267,25 @@ def test_print_assign_while():
     check_output(cap.output, patterns)
 
 
-class Print_Assign_If(Cell):
-    def __init__(self):
-        super().__init__()
-        self.print = op.Print()
-        self.assign = op.Assign()
-        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
-
-    def construct(self, x, y):
-        self.print("input_x before:", x, "input_y before:", y, "para before:", self.para)
-        self.para = x
-        if x < y:
-            x = self.para + 1
-            self.print("input_x after:", x, "input_y after:", y, "para after:", self.para)
-        return x
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_print_assign_if():
+    class Print_Assign_If(Cell):
+        def __init__(self):
+            super().__init__()
+            self.print = P.Print()
+            self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+        def construct(self, x, y):
+            self.print("input_x before:", x, "input_y before:", y, "para before:", self.para)
+            self.para = x
+            if x < y:
+                x = self.para + 1
+                self.print("input_x after:", x, "input_y after:", y, "para after:", self.para)
+            return x
+
     cap = Capture()
     with capture(cap):
         input_x = Tensor(3, dtype=ms.int32)
@@ -286,18 +306,20 @@ def test_print_assign_if():
     check_output(cap.output, patterns)
 
 
-class Assign(Cell):
-    def __init__(self):
-        super().__init__()
-        self.assign = op.Assign()
-        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
-
-    def construct(self, value):
-        self.para = value
-        return self.para
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_assign():
+    class Assign(Cell):
+        def __init__(self):
+            super().__init__()
+            self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+        def construct(self, value):
+            self.para = value
+            return self.para
+
     input_x = Tensor(3, dtype=ms.int32)
     expect = Tensor(3, dtype=ms.int32)
     net = Assign()
@@ -305,50 +327,47 @@ def test_assign():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-# issue I1SIZ8
-class Assign_Implicit(Cell):
-    def __init__(self):
-        super(Assign_Implicit, self).__init__()
-        self.assign = op.Assign()
-        self.b = Parameter(initializer(1, [5], ms.float32), name="global_step")
-
-    def construct(self, w):
-        self.b = w
-        return self.b
-
-
-# implicit_dtype_cast_equal_by_operator_assignop
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_assign_implicit():
+    class Assign_Implicit(Cell):
+        def __init__(self):
+            super(Assign_Implicit, self).__init__()
+            self.b = Parameter(initializer(1, [5], ms.float32), name="global_step")
+
+        def construct(self, w):
+            self.b = w
+            return self.b
+
     input_data = Tensor(np.ones([5]).astype(np.int32))
-    expect = Tensor(np.ones([5]).astype(np.int32))
     net = Assign_Implicit()
     out = net(input_data)
     assert out.dtype == ms.float32
-    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-class Assign_WAR(Cell):
-    def __init__(self):
-        super(Assign_WAR, self).__init__()
-        self.assign = op.Assign()
-        self.sub = op.Sub()
-        self.add = op.TensorAdd()
-        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
-        self.weight = Parameter(Tensor(5, dtype=ms.int32), name='weight')
-
-    def construct(self, x, y):
-        # WAR(write after read)
-        # without auto_monad, execute order is wrong: TensorAdd - Assign - Sub - Assign,
-        # so the out is:
-        #     self.para = x + y = 3 + 4 = 7
-        #     out = self.para - self.weight = 7 - 5 = 2
-        # the true out is: out = self.para - self.weight = y - self.weight = 4 - 5 = -1
-        self.para = self.add(y, x)
-        self.assign(self.para, y)
-        return self.sub(self.para, self.weight)
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_assign_write_after_read():
+    class Assign_WAR(Cell):
+        def __init__(self):
+            super(Assign_WAR, self).__init__()
+            self.assign = P.Assign()
+            self.sub = P.Sub()
+            self.add = P.TensorAdd()
+            self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+            self.weight = Parameter(Tensor(5, dtype=ms.int32), name='weight')
+
+        def construct(self, x, y):
+            # without auto_monad, execute order is wrong: TensorAdd - Assign - Sub - Assign
+            # expected execute order: TensorAdd - Assign - Assign - Sub
+            self.para = self.add(y, x)
+            self.assign(self.para, y)
+            return self.sub(self.para, self.weight)
+        
     input_x = Tensor(3, dtype=ms.int32)
     input_y = Tensor(4, dtype=ms.int32)
     expect = Tensor(-1, dtype=ms.int32)
@@ -357,30 +376,27 @@ def test_assign_write_after_read():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-class Assign_RAW(Cell):
-    def __init__(self):
-        super(Assign_RAW, self).__init__()
-        self.assign_add = op.AssignAdd()
-        self.greater = op.Greater()
-        self.add = op.TensorAdd()
-        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
-
-    def construct(self, x, y):
-        # RAW(read after write)
-        # without auto_monad, execute order is wrong: TensorAdd - Assign - Greater - AssignAdd,
-        # so the out is:
-        #     self.para = x + y = 3 + 4 = 7
-        #     self.para = self.para + x = 7 + 3 = 10
-        # the true out is:
-        #     self.para = self.para + x = 1 + 3 = 4
-        #     self.para = x + y = 3 + 4 = 7
-        self.greater(x, y)
-        self.assign_add(self.para, x)
-        self.para = self.add(x, y)
-        return self.para
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_assign_read_after_write():
+    class Assign_RAW(Cell):
+        def __init__(self):
+            super(Assign_RAW, self).__init__()
+            self.assign_add = P.AssignAdd()
+            self.greater = P.Greater()
+            self.add = P.TensorAdd()
+            self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+        def construct(self, x, y):
+            # without auto_monad, execute order is wrong: TensorAdd - Assign - Greater - AssignAdd
+            # expected execute order: AssignAdd - TensorAdd - Assign
+            self.greater(x, y)
+            self.assign_add(self.para, x)
+            self.para = self.add(x, y)
+            return self.para
+
     input_x = Tensor(3, dtype=ms.int32)
     input_y = Tensor(4, dtype=ms.int32)
     expect = Tensor(7, dtype=ms.int32)
@@ -389,21 +405,23 @@ def test_assign_read_after_write():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-class Assign_If(Cell):
-    def __init__(self):
-        super().__init__()
-        self.assign = op.Assign()
-        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
-
-    def construct(self, x, y):
-        if x < y:
-            self.para = x
-        else:
-            self.para = y
-        return self.para
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_assign_if():
+    class Assign_If(Cell):
+        def __init__(self):
+            super().__init__()
+            self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+        def construct(self, x, y):
+            if x < y:
+                self.para = x
+            else:
+                self.para = y
+            return self.para
+
     input_x = Tensor(3, dtype=ms.int32)
     input_y = Tensor(4, dtype=ms.int32)
     expect = Tensor(3, dtype=ms.int32)
@@ -412,21 +430,24 @@ def test_assign_if():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-class If(Cell):
-    def __init__(self):
-        super().__init__()
-        self.add = op.TensorAdd()
-        self.sub = op.Sub()
-
-    def construct(self, x, y):
-        if x > y:
-            x = self.sub(x, y)
-        else:
-            x = self.add(x, y)
-        return x
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_if():
+    class If(Cell):
+        def __init__(self):
+            super().__init__()
+            self.add = P.TensorAdd()
+            self.sub = P.Sub()
+
+        def construct(self, x, y):
+            if x > y:
+                x = self.sub(x, y)
+            else:
+                x = self.add(x, y)
+            return x
+
     input_x = Tensor(3, dtype=ms.int32)
     input_y = Tensor(4, dtype=ms.int32)
     expect = Tensor(7, dtype=ms.int32)
@@ -435,16 +456,19 @@ def test_if():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-class While(Cell):
-    def construct(self, x, y):
-        y = y + 4
-        while x < y:
-            x = x + 1
-        x = x + 3
-        return x
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_while():
+    class While(Cell):
+        def construct(self, x, y):
+            y = y + 4
+            while x < y:
+                x = x + 1
+            x = x + 3
+            return x
+
     input_x = Tensor(2, dtype=ms.int32)
     input_y = Tensor(14, dtype=ms.int32)
     expect = Tensor(21, dtype=ms.int32)
@@ -453,22 +477,24 @@ def test_while():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-class Assign_While(Cell):
-    def __init__(self):
-        super().__init__()
-        self.assign = op.Assign()
-        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
-
-    def construct(self, x, y):
-        y = y + 4
-        while x < y:
-            x = x + 1
-            self.para = x
-        self.para = x - 1
-        return self.para
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_assign_while():
+    class Assign_While(Cell):
+        def __init__(self):
+            super().__init__()
+            self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+        def construct(self, x, y):
+            y = y + 4
+            while x < y:
+                x = x + 1
+                self.para = x
+            self.para = x - 1
+            return self.para
+
     input_x = Tensor(2, dtype=ms.int32)
     input_y = Tensor(14, dtype=ms.int32)
     expect = Tensor(17, dtype=ms.int32)
@@ -477,15 +503,18 @@ def test_assign_while():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-class For(Cell):
-    def construct(self, x, y):
-        y = x + y
-        for _ in range(20):
-            y = y + 1
-        return y
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_for():
+    class For(Cell):
+        def construct(self, x, y):
+            y = x + y
+            for _ in range(20):
+                y = y + 1
+            return y
+
     input_x = Tensor(2, dtype=ms.int32)
     input_y = Tensor(4, dtype=ms.int32)
     expect = Tensor(26, dtype=ms.int32)
@@ -494,21 +523,24 @@ def test_for():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-class Print_For(Cell):
-    def __init__(self):
-        super().__init__()
-        self.print = op.Print()
-
-    def construct(self, x, y):
-        y = x + y
-        self.print("input_x before:", x, "input_y before:", y)
-        for _ in range(3):
-            y = y + 1
-            self.print("input_x after:", x, "input_y after:", y)
-        return y
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_print_for():
+    class Print_For(Cell):
+        def __init__(self):
+            super().__init__()
+            self.print = P.Print()
+
+        def construct(self, x, y):
+            y = x + y
+            self.print("input_x before:", x, "input_y before:", y)
+            for _ in range(3):
+                y = y + 1
+                self.print("input_x after:", x, "input_y after:", y)
+            return y
+
     cap = Capture()
     with capture(cap):
         input_x = Tensor(2, dtype=ms.int32)
@@ -531,23 +563,26 @@ def test_print_for():
     check_output(cap.output, patterns)
 
 
-class Print_Assign_For(Cell):
-    def __init__(self):
-        super().__init__()
-        self.print = op.Print()
-        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
-
-    def construct(self, x, y):
-        y = x + y
-        self.print("input_x before:", x, "input_y before:", y, "para before:", self.para)
-        for _ in range(3):
-            y = y + 1
-            self.para = x + y
-            self.print("input_x after:", x, "input_y after:", y, "para after:", self.para)
-        return y
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_print_assign_for():
+    class Print_Assign_For(Cell):
+        def __init__(self):
+            super().__init__()
+            self.print = P.Print()
+            self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+        def construct(self, x, y):
+            y = x + y
+            self.print("input_x before:", x, "input_y before:", y, "para before:", self.para)
+            for _ in range(3):
+                y = y + 1
+                self.para = x + y
+                self.print("input_x after:", x, "input_y after:", y, "para after:", self.para)
+            return y
+    
     cap = Capture()
     with capture(cap):
         input_x = Tensor(2, dtype=ms.int32)
@@ -574,21 +609,23 @@ def test_print_assign_for():
     check_output(cap.output, patterns)
 
 
-class Assign_For(Cell):
-    def __init__(self):
-        super().__init__()
-        self.assign = op.Assign()
-        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
-
-    def construct(self, x, y):
-        y = y + 4
-        for _ in range(5):
-            x = x + y
-            self.para = x
-        return self.para
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_assign_for():
+    class Assign_For(Cell):
+        def __init__(self):
+            super().__init__()
+            self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+        def construct(self, x, y):
+            y = y + 4
+            for _ in range(5):
+                x = x + y
+                self.para = x
+            return self.para
+
     input_x = Tensor(2, dtype=ms.int32)
     input_y = Tensor(3, dtype=ms.int32)
     expect = Tensor(37, dtype=ms.int32)
@@ -602,18 +639,23 @@ def _check_shape(shape):
     if len(shape) != 1:
         raise ValueError(f"Invalid shape {shape}")
 
-class ConstexprCheck(Cell):
-    def __init__(self):
-        super(ConstexprCheck, self).__init__()
-        self.shape = op.Shape()
 
-    def construct(self, x, y):
-        s = self.shape(x)
-        _check_shape(s)
-        x = x + y
-        return x
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_constexpr_check():
+    class ConstexprCheck(Cell):
+        def __init__(self):
+            super(ConstexprCheck, self).__init__()
+            self.shape = P.Shape()
+
+        def construct(self, x, y):
+            s = self.shape(x)
+            _check_shape(s)
+            x = x + y
+            return x
+
     x = Tensor([2], dtype=ms.int32)
     y = Tensor([3], dtype=ms.int32)
     expect = Tensor(5, dtype=ms.int32)
@@ -627,21 +669,25 @@ def test_constexpr_check():
         out = net(wrong_x, y)
         print(out)
 
-class If_Lambda(Cell):
-    def __init__(self):
-        super().__init__()
-        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
 
-    def construct(self, x, y):
-        out = x
-        if x < y:
-            x2 = (lambda a: a + a)
-            out = x2(self.para)
-            out = out + y
-        return out
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_if_lambda():
+    class If_Lambda(Cell):
+        def __init__(self):
+            super().__init__()
+            self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+        def construct(self, x, y):
+            out = x
+            if x < y:
+                x2 = (lambda a: a + a)
+                out = x2(self.para)
+                out = out + y
+            return out
+
     input_x = Tensor(2, dtype=ms.int32)
     input_y = Tensor(3, dtype=ms.int32)
     expect = Tensor(5, dtype=ms.int32)
@@ -650,22 +696,25 @@ def test_if_lambda():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-class Multi_Assign(Cell):
-    def __init__(self):
-        super().__init__()
-        self.assign = op.Assign()
-        self.para1 = Parameter(Tensor(1, dtype=ms.int32), name='para1')
-        self.para2 = Parameter(Tensor(2, dtype=ms.int32), name='para2')
-        self.para3 = Parameter(Tensor(3, dtype=ms.int32), name='para3')
-
-    def construct(self, x, y, z):
-        a = self.assign(self.para1, x)
-        a = self.assign(self.para2, y)
-        a = self.assign(self.para3, z)
-        return self.para1 + self.para2 + a
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_multi_assign():
+    class Multi_Assign(Cell):
+        def __init__(self):
+            super().__init__()
+            self.assign = P.Assign()
+            self.para1 = Parameter(Tensor(1, dtype=ms.int32), name='para1')
+            self.para2 = Parameter(Tensor(2, dtype=ms.int32), name='para2')
+            self.para3 = Parameter(Tensor(3, dtype=ms.int32), name='para3')
+
+        def construct(self, x, y, z):
+            a = self.assign(self.para1, x)
+            a = self.assign(self.para2, y)
+            a = self.assign(self.para3, z)
+            return self.para1 + self.para2 + a
+
     x = Tensor(4, dtype=ms.int32)
     y = Tensor(5, dtype=ms.int32)
     z = Tensor(6, dtype=ms.int32)
@@ -675,23 +724,26 @@ def test_multi_assign():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
-class Multi_Assign_Addn(Cell):
-    def __init__(self):
-        super().__init__()
-        self.addn = op.AddN()
-        self.assign = op.Assign()
-        self.para1 = Parameter(Tensor(1.0, dtype=ms.float32), name='para1')
-        self.para2 = Parameter(Tensor(3.0, dtype=ms.float32), name='para2')
-
-    def construct(self, inputs):
-        self.assign(self.para1, inputs)
-        out = self.addn((inputs, self.para1, self.para2))
-        self.assign(self.para2, inputs)
-        out = self.addn((out, self.para1, self.para2))
-        return out
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_multi_assign_addn():
+    class Multi_Assign_Addn(Cell):
+        def __init__(self):
+            super().__init__()
+            self.addn = P.AddN()
+            self.assign = P.Assign()
+            self.para1 = Parameter(Tensor(1.0, dtype=ms.float32), name='para1')
+            self.para2 = Parameter(Tensor(3.0, dtype=ms.float32), name='para2')
+
+        def construct(self, inputs):
+            self.assign(self.para1, inputs)
+            out = self.addn((inputs, self.para1, self.para2))
+            self.assign(self.para2, inputs)
+            out = self.addn((out, self.para1, self.para2))
+            return out
+
     x = Tensor(9.0, dtype=ms.float32)
     expect = Tensor(39.0, dtype=ms.float32)
     net = Multi_Assign_Addn()
@@ -699,26 +751,29 @@ def test_multi_assign_addn():
     np.testing.assert_almost_equal(out.asnumpy(), expect.asnumpy())
 
 
-class Multi_Assign_Print(Cell):
-    def __init__(self):
-        super().__init__()
-        self.pow = op.Pow()
-        self.print = op.Print()
-        self.assign = op.Assign()
-        self.exponent = Tensor([2.0], ms.float32)
-        self.para1 = Parameter(Tensor(1.0, dtype=ms.float32), name='para1')
-        self.para2 = Parameter(Tensor(3.0, dtype=ms.float32), name='para2')
-
-    def construct(self, inputs):
-        self.assign(self.para1, inputs)
-        self.assign(self.para2, self.pow(inputs, self.exponent))
-        self.print(inputs)
-        self.print(self.para1)
-        self.print(self.para2)
-        return inputs
-
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_multi_assign_print():
+    class Multi_Assign_Print(Cell):
+        def __init__(self):
+            super().__init__()
+            self.pow = P.Pow()
+            self.print = P.Print()
+            self.assign = P.Assign()
+            self.exponent = Tensor([2.0], ms.float32)
+            self.para1 = Parameter(Tensor(1.0, dtype=ms.float32), name='para1')
+            self.para2 = Parameter(Tensor(3.0, dtype=ms.float32), name='para2')
+
+        def construct(self, inputs):
+            self.assign(self.para1, inputs)
+            self.assign(self.para2, self.pow(inputs, self.exponent))
+            self.print(inputs)
+            self.print(self.para1)
+            self.print(self.para2)
+            return inputs
+
     x = Tensor(9.0, dtype=ms.float32)
     expect = Tensor(9.0, dtype=ms.float32)
     expect_para1 = Tensor(9.0, dtype=ms.float32)
@@ -730,27 +785,27 @@ def test_multi_assign_print():
     np.testing.assert_almost_equal(net.para2.data.asnumpy(), expect_para2.asnumpy())
 
 
-class Assign_While_If(Cell):
-    def __init__(self):
-        super().__init__()
-        self.mul = op.Mul()
-        self.addn = op.AddN()
-        self.assign = op.Assign()
-        self.assign_sub = op.AssignSub()
-        self.para = Parameter(Tensor(1.0, dtype=ms.float32), name='para')
-
-    def construct(self, x, y, z, w):
-        self.assign(self.para, x)
-        if self.para > y:
-            self.assign(self.para, y)
-            x = self.mul(x, x)
-        while self.para > z:
-            x = self.addn((x, self.para))
-            self.assign_sub(self.para, w)
-        return x
-
-
+@pytest.mark.skip(reason="Not Supported Now")
 def test_assign_while_if():
+    class Assign_While_If(Cell):
+        def __init__(self):
+            super().__init__()
+            self.mul = P.Mul()
+            self.addn = P.AddN()
+            self.assign = P.Assign()
+            self.assign_sub = P.AssignSub()
+            self.para = Parameter(Tensor(1.0, dtype=ms.float32), name='para')
+
+        def construct(self, x, y, z, w):
+            self.assign(self.para, x)
+            if self.para > y:
+                self.assign(self.para, y)
+                x = self.mul(x, x)
+            while self.para > z:
+                x = self.addn((x, self.para))
+                self.assign_sub(self.para, w)
+            return x
+
     x = Tensor(99.0, dtype=ms.float32)
     y = Tensor(44.0, dtype=ms.float32)
     z = Tensor(11.0, dtype=ms.float32)
@@ -761,6 +816,10 @@ def test_assign_while_if():
     np.testing.assert_almost_equal(out.asnumpy(), expect.asnumpy())
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_isolate_call():
     class Net(Cell):
         def __init__(self):
@@ -789,6 +848,10 @@ def test_isolate_call():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_assign_return_true():
     class Net(Cell):
         def __init__(self):
@@ -819,6 +882,10 @@ def test_assign_return_true():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_unpack_call():
     class SetPara(Cell):
         def __init__(self, para):
@@ -852,6 +919,10 @@ def test_unpack_call():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_tuple_of_tuple():
     class SetPara(Cell):
         def __init__(self, para):

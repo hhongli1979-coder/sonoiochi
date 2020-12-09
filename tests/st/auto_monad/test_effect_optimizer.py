@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import pytest
 import numpy as np
 import mindspore.nn as nn
 from mindspore import context, Tensor
@@ -35,6 +36,10 @@ class AdamNet(nn.Cell):
         return self.var, self.m, self.v
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_apply_adam():
     var = Tensor(np.ones([3, 3, 3]).astype(np.float32))
     m = Tensor(np.ones([3, 3, 3]).astype(np.float32))
@@ -66,6 +71,10 @@ class ApplyAdaMaxNet(nn.Cell):
         return self.var, self.m, self.v
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_apply_ada_max():
     var = Tensor(np.random.rand(3, 3).astype(np.float32))
     m = Tensor(np.random.rand(3, 3).astype(np.float32))
@@ -96,6 +105,10 @@ class ApplyAdadeltaNet(nn.Cell):
         return self.var, self.accum, self.accum_update
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_apply_adadelta():
     var = Tensor(np.random.rand(3, 3).astype(np.float32))
     accum = Tensor(np.random.rand(3, 3).astype(np.float32))
@@ -123,6 +136,10 @@ class ApplyAdagrad(nn.Cell):
         return self.var, self.accum
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_apply_adagrad():
     var = Tensor(np.random.rand(3, 3).astype(np.float32))
     accum = Tensor(np.random.rand(3, 3).astype(np.float32))
@@ -147,6 +164,10 @@ class ApplyAdagradV2Net(nn.Cell):
         return self.var, self.accum
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_apply_adagrad_v2():
     var = Tensor(np.random.rand(3, 3).astype(np.float32))
     accum = Tensor(np.random.rand(3, 3).astype(np.float32))
@@ -171,6 +192,10 @@ class ApplyAddSignNet(nn.Cell):
         return self.var, self.m
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_apply_add_sign():
     var = Tensor(np.random.rand(3, 3).astype(np.float32))
     m = Tensor(np.random.rand(3, 3).astype(np.float32))
@@ -198,6 +223,10 @@ class ApplyCenteredRMSPropNet(nn.Cell):
         return self.var
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_apply_centered_rms_prop():
     var = Tensor(np.arange(-6, 6).astype(np.float32).reshape(2, 3, 2), mstype.float32)
     net = ApplyCenteredRMSPropNet(var)
@@ -224,6 +253,10 @@ class ApplyFtrlNet(nn.Cell):
         return self.var, self.accum, self.linear
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_apply_ftrl():
     var = Tensor(np.random.rand(3, 3).astype(np.float32))
     accum = Tensor(np.random.rand(3, 3).astype(np.float32))
@@ -251,6 +284,10 @@ class ApplyGradientDescentNet(nn.Cell):
         return self.var
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_apply_gradient_descent():
     var = Tensor(np.random.rand(3, 3).astype(np.float32))
     net = ApplyGradientDescentNet(var)
@@ -273,6 +310,10 @@ class ApplyMomentumNet(nn.Cell):
         return self.var, self.accum
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_apply_momentum():
     var = Tensor(np.random.normal(size=(2, 3, 3, 4)).astype(np.float32))
     accum = Tensor(np.random.normal(size=(2, 3, 3, 4)).astype(np.float32))
@@ -298,6 +339,10 @@ class ApplyPowerSignNet(nn.Cell):
         return self.var, self.m
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_apply_power_sign():
     var = Tensor(np.random.rand(3, 3).astype(np.float32))
     m = Tensor(np.random.rand(3, 3).astype(np.float32))
@@ -325,6 +370,10 @@ class ApplyProximalAdagradNet(nn.Cell):
         return self.var, self.accum
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_apply_proximal_adagrad():
     var = Tensor(np.random.rand(3, 3).astype(np.float32))
     accum = Tensor(np.random.rand(3, 3).astype(np.float32))
@@ -350,6 +399,10 @@ class ApplyProximalGradientDescentNet(nn.Cell):
         return self.var
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_apply_proximal_gradient_descent():
     var = Tensor(np.random.rand(3, 3).astype(np.float32))
     net = ApplyProximalGradientDescentNet(var)
@@ -373,6 +426,10 @@ class ApplyRMSPropNet(nn.Cell):
         return self.var
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_apply_rms_prop():
     var = Tensor(1., mstype.float32)
     net = ApplyRMSPropNet(var)
@@ -399,6 +456,10 @@ class FusedSparseAdamNet(nn.Cell):
         return self.var, self.m, self.v
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_fused_sparse_adam():
     var = Tensor(np.ones([3, 1, 2]).astype(np.float32))
     m = Tensor(np.ones([3, 1, 2]).astype(np.float32))
@@ -431,6 +492,10 @@ class FusedSparseFtrlNet(nn.Cell):
         return self.var, self.accum, self.linear
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_fused_sparse_ftrl():
     var = Tensor(np.random.rand(3, 1, 2).astype(np.float32))
     accum = Tensor(np.random.rand(3, 1, 2).astype(np.float32))
@@ -458,6 +523,10 @@ class FusedSparseLazyAdamNet(nn.Cell):
         return self.var, self.m, self.v
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_fused_sparse_lazyadam():
     var = Tensor(np.ones([3, 1, 2]).astype(np.float32))
     m = Tensor(np.ones([3, 1, 2]).astype(np.float32))
@@ -489,6 +558,10 @@ class FusedSparseProximalAdagradNet(nn.Cell):
         return self.var, self.accum
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_fused_sparse_proximal_adagrad():
     var = Tensor(np.random.rand(3, 1, 2).astype(np.float32))
     accum = Tensor(np.random.rand(3, 1, 2).astype(np.float32))
@@ -516,6 +589,10 @@ class SparseApplyAdagradNet(nn.Cell):
         return self.var, self.accum
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_sparse_apply_adagrad():
     var = Tensor(np.random.rand(3, 3).astype(np.float32))
     accum = Tensor(np.random.rand(3, 3).astype(np.float32))
@@ -540,6 +617,10 @@ class SparseApplyAdagradV2Net(nn.Cell):
         return self.var, self.accum
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_sparse_apply_adagrad_v2():
     var = Tensor(np.random.rand(3, 3).astype(np.float32))
     accum = Tensor(np.random.rand(3, 3).astype(np.float32))
@@ -565,6 +646,10 @@ class SparseApplyFtrlNet(nn.Cell):
         return self.var, self.accum, self.linear
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_sparse_apply_ftrl():
     var = Tensor(np.random.rand(3, 3).astype(np.float32))
     accum = Tensor(np.random.rand(3, 3).astype(np.float32))
@@ -591,6 +676,10 @@ class SparseApplyFtrlV2Net(nn.Cell):
         return self.var, self.accum, self.linear
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_sparse_apply_ftrl_v2():
     var = Tensor(np.random.rand(3, 3).astype(np.float32))
     accum = Tensor(np.random.rand(3, 3).astype(np.float32))
@@ -616,6 +705,10 @@ class SparseApplyProximalAdagradNet(nn.Cell):
         return self.var, self.accum
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_sparse_apply_proximal_adagrad():
     var = Tensor(np.random.rand(3, 3).astype(np.float32))
     accum = Tensor(np.random.rand(3, 3).astype(np.float32))
@@ -642,6 +735,10 @@ class SGDNet(nn.Cell):
         return self.var
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_sgd():
     var = Tensor(np.array([2, -0.5, 1.7, 4]), mstype.float32)
     net = SGDNet(var)
