@@ -42,10 +42,10 @@ The overall network architecture of Xception is show below:
 Dataset used can refer to paper.
 
 - Dataset size: 125G, 1250k colorful images in 1000 classes
-  	- Train: 120G, 1200k images
-  	- Test: 5G, 50k images
+    - Train: 120G, 1200k images
+    - Test: 5G, 50k images
 - Data format: RGB images.
-  	- Note: Data will be processed in src/dataset.py
+    - Note: Data will be processed in src/dataset.py
 
 # [Features](#contents)
 
@@ -58,7 +58,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend）
-    - Prepare hardware environment with Ascend. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources. 
+    - Prepare hardware environment with Ascend. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -71,12 +71,12 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 
 ```shell
 .
-└─Xception    
+└─Xception 
   ├─README.md
-  ├─scripts      
-  	├─run_standalone_train.sh         # launch standalone training with ascend platform(1p)
-  	├─run_distribute_train.sh         # launch distributed training with ascend platform(8p)
-  	└─run_eval.sh                     # launch evaluating with ascend platform
+  ├─scripts
+    ├─run_standalone_train.sh         # launch standalone training with ascend platform(1p)
+    ├─run_distribute_train.sh         # launch distributed training with ascend platform(8p)
+    └─run_eval.sh                     # launch evaluating with ascend platform
   ├─src
     ├─config.py                       # parameter configuration
     ├─dataset.py                      # data preprocessing
@@ -85,13 +85,13 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
     └─lr_generator.py                 # learning rate generator
   ├─train.py                          # train net
   └─eval.py                           # eval net
-  
+
 ```
 
 ## [Script Parameters](#contents)
 
 ```python
-Major parameters in train.py and config.py are:   
+Major parameters in train.py and config.py are:
 'num_classes': 1000                # dataset class numbers
 'batch_size': 128                  # input batchsize
 'loss_scale': 1024                 # loss scale
@@ -128,17 +128,15 @@ sh scripts/run_standalone_train.sh DEVICE_ID DATA_PATH
 ```
 
 > Notes:
-    RANK_TABLE_FILE can refer to [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/distributed_training_ascend.html)  , and the device_ip can be got as [Link](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools).
-
+    RANK_TABLE_FILE can refer to [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/distributed_training_ascend.html), and the device_ip can be got as [Link](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools).
 > This is processor cores binding operation regarding the `device_num` and total processor numbers. If you are not expect to do it, remove the operations `taskset` in `scripts/run_distribute_train.sh`
-
 
 ### Launch
 
 ``` shell
 # training example
   python:
-      Ascend: 
+      Ascend:
       python train.py --device_target Ascend --dataset_path /dataset/train
 
   shell:
@@ -175,7 +173,7 @@ sh scripts/run_eval.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
 ```shell
 # eval example
   python:
-      Ascend: python eval.py --device_target Ascend --checkpoint_path PATH_CHECKPOINT --dataset_path DATA_DIR 
+      Ascend: python eval.py --device_target Ascend --checkpoint_path PATH_CHECKPOINT --dataset_path DATA_DIR
 
   shell:
       Ascend: sh scripts/run_eval.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
@@ -188,7 +186,7 @@ sh scripts/run_eval.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
 Evaluation result will be stored in the example path, you can find result like the followings in `eval.log`.
 
 ```shell
-result: {'Loss': 1.7797744848789312, 'Top_1_Acc': 0.7985777243589743, 'Top_5_Acc': 0.9485777243589744} 
+result: {'Loss': 1.7797744848789312, 'Top_1_Acc': 0.7985777243589743, 'Top_5_Acc': 0.9485777243589744}
 ```
 
 # [Model description](#contents)
