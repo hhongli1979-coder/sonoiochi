@@ -58,7 +58,7 @@ if (APPLE)
             vision.cc
             )
 else()
-    if (ENABLE_D OR ENABLE_ACL)
+    if (ENABLE_ACL)
         add_library(cpp-API OBJECT
                 config.cc
                 datasets.cc
