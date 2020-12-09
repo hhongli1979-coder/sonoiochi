@@ -12,9 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import pytest
 import numpy as np
 import mindspore as ms
-import mindspore.ops.operations as op
+import mindspore.ops.operations as P
 from mindspore.nn import Cell
 from mindspore import context, Tensor
 from mindspore.common.parameter import Parameter
@@ -99,6 +100,10 @@ class ControlGraphSupportNotEqual(Cell):
         return out, out2, out3
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_ctrl_if_while_graph_support_not_equal_true():
     x = np.array(0).astype(np.float32)
     y = np.array(3).astype(np.float32)
@@ -115,6 +120,10 @@ def test_ctrl_if_while_graph_support_not_equal_true():
     allclose_nparray(out3, out_me[2].asnumpy(), 0.0001, 0.0001)
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_ctrl_if_while_graph_support_not_equal_false():
     x = np.array(0).astype(np.float32)
     y = np.array(0).astype(np.float32)
@@ -154,6 +163,10 @@ class ControlBprop(Cell):
         return x*2, y*3, z, input_data*5.1
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_ctrl_if_while_bprop_true():
     x = np.array(0).astype(np.float32)
     y = np.array(3).astype(np.float32)
@@ -172,7 +185,7 @@ def test_ctrl_if_while_bprop_true():
 class TwoInput(Cell):
     def __init__(self):
         super().__init__()
-        self.op = op.Mul()
+        self.op = P.Mul()
 
     def construct(self, x, y):
         x = self.op(x, y)
@@ -185,7 +198,6 @@ class InlineBpropTwoInput1(Cell):
         self.f = TwoInput()
         self.f.set_grad()
         self.grad = GradOfAllInputs(self.f, sens_param=False)
-        self.print = op.Print()
 
     def construct(self, x, y):
         if x > y:
@@ -202,6 +214,10 @@ class InlineBpropTwoInput1(Cell):
         return grads[0]*2, grads[1]*2
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_ctrl_if_while_bprop_inlinebprop_twoinput():
     net = InlineBpropTwoInput1()
     input1 = Tensor(np.array(2).astype(np.float32))
@@ -216,8 +232,8 @@ def test_ctrl_if_while_bprop_inlinebprop_twoinput():
 class ControlOneIfOneParaOneAddn(Cell):
     def __init__(self, input_shape):
         super().__init__()
-        self.addn = op.AddN()
-        self.assign = op.Assign()
+        self.addn = P.AddN()
+        self.assign = P.Assign()
         self.inputdata = Parameter(initializer(1, input_shape, ms.float32), name="global_step")
 
     def construct(self, x, y, input_data):
@@ -230,6 +246,10 @@ class ControlOneIfOneParaOneAddn(Cell):
         return out
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_ctrl_if_para_addn_true():
     x = Tensor(1, ms.float32)
     y = Tensor(0, ms.float32)
