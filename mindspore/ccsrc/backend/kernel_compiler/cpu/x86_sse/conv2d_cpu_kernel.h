@@ -16,11 +16,11 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_CONV2D_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_CONV2D_CPU_KERNEL_H_
 
-#ifdef ENABLE_X86_64_SSE
+#ifndef ENABLE_X86_64_SSE
 #include <vector>
 #include <memory>
-#include "backend/kernel_compiler/cpu/x86_sse/conv2d_cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/nnacl/conv_fp32.h"
+#include "backend/kernel_compiler/cpu/mkldnn/mkl_cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {

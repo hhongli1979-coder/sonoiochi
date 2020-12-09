@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifdef ENABLE_X86_64_SSE
+#ifndef ENABLE_X86_64_SSE
 
 #include "backend/kernel_compiler/cpu/x86_sse/conv2d_cpu_kernel.h"
 #include <string>
@@ -73,7 +73,8 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     MS_LOG(EXCEPTION) << "get padding failed";
   }
 
-  thread_count_ = Context::GetThreadCount();
+  auto ctx = session::Context::GetThreadPoolPtr();
+  thread_count_ = ctx->GetThreadCount();
   conv_param_ = reinterpret_cast<ConvParameter *>(malloc(sizeof(ConvParameter)));
   conv_param_->kernel_h_ = weight_shape[2];
   conv_param_->kernel_w_ = weight_shape[3];
@@ -97,8 +98,8 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   conv_param_->output_h_ = dst_shape[2];
   conv_param_->output_w_ = dst_shape[3];
   conv_param_->output_channel_ = dst_shape[1];
-  conv_param_->thread_num_ = Context::GetThreadCount();
-  conv_param_->op_parameter_.thread_num_ = Context::GetThreadCount();
+  conv_param_->thread_num_ = ctx->GetThreadCount();
+  conv_param_->op_parameter_.thread_num_ = ctx->GetThreadCount();
 
   /*bias_data_ = reinterpret_cast<float *>(malloc(oc_block_num * sizeof(float)));
   if (bias_data_ == nullptr) {
@@ -188,7 +189,8 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   }
 
   //
-  auto ret = ParallelLaunch(Context::GetThreadPoolPtr(), ConvolutionRun, this, thread_count_);
+  auto ctx = session::Context::GetThreadPoolPtr();
+  auto ret = ParallelLaunch(ctx->GetThreadPoolPtr(), ConvolutionRun, this, thread_count_);
   FreeTmpBuffer();
   if (ret != 0) {
     MS_LOG(ERROR) <<"conv error error_code["<<ret<<"]";
