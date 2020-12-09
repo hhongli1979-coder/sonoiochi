@@ -29,9 +29,9 @@ function Run_Export(){
 function Run_Converter() {
     # Unzip x86 runtime and convertor
     cd ${x86_path} || exit 1
-    tar -zxf mindspore-lite-${version}-runtime-x86-${process_unit_x86}-train.tar.gz || exit 1
+    tar -zxf mindspore-lite-${version}-runtime-linux_x64-train.tar.gz || exit 1
 
-    tar -zxf mindspore-lite-${version}-converter-ubuntu-train.tar.gz || exit 1
+    tar -zxf mindspore-lite-${version}-converter-linux_x64-train.tar.gz || exit 1
     cd ${x86_path}/mindspore-lite-${version}-converter-ubuntu-train || exit 1
     cp converter/converter_lite ./ || exit 1
     
@@ -119,7 +119,7 @@ function Run_arm() {
 
     # Unzip
     cd ${arm_path} || exit 1
-    tar -zxf mindspore-lite-${version_arm}-runtime-${arm_type}-${process_unit}-train.tar.gz || exit 1
+    tar -zxf mindspore-lite-${version_arm}-runtime-*-train.tar.gz || exit 1
 
     # If build with minddata, copy the minddata related libs
     cd ${net_train_test_path} || exit 1
@@ -260,21 +260,21 @@ then
 fi
 
 arm64_path=${release_path}/android_aarch64
-file=$(ls ${arm64_path}/*runtime-arm64*train.tar.gz)
+file=$(ls ${arm64_path}/*runtime-linux_aarch64*train.tar.gz)
 file_name="${file##*/}"
 IFS="-" read -r -a file_name_array <<< "$file_name"
 version_arm64=${file_name_array[2]}
 process_unit_arm64=${file_name_array[5]}
 
 arm32_path=${release_path}/android_aarch32
-file=$(ls ${arm32_path}/*runtime-arm32*train.tar.gz)
+file=$(ls ${arm32_path}/*runtime-linux_aarch32*train.tar.gz)
 file_name="${file##*/}"
 IFS="-" read -r -a file_name_array <<< "$file_name"
 version_arm32=${file_name_array[2]}
 process_unit_arm32=${file_name_array[5]}
 
 x86_path=${release_path}/ubuntu_x86
-file=$(ls ${x86_path}/*runtime-x86*train.tar.gz)
+file=$(ls ${x86_path}/*runtime-win_x64*train.tar.gz)
 file_name="${file##*/}"
 IFS="-" read -r -a file_name_array <<< "$file_name"
 version=${file_name_array[2]}
