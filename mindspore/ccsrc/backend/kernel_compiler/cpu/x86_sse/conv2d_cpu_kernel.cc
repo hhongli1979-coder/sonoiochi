@@ -189,7 +189,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   }
 
   //
-  auto ctx = session::Context::GetThreadPoolPtr();
+  auto ctx = session::Context::GetInstance();
   auto ret = ParallelLaunch(ctx->GetThreadPoolPtr(), ConvolutionRun, this, thread_count_);
   FreeTmpBuffer();
   if (ret != 0) {
