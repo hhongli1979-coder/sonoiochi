@@ -4,7 +4,8 @@ file(GLOB_RECURSE KERNEL_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 	"common_utils.cc"
 	"oplib/*.cc"
 )
-
+add_compile_options(-fPIC)
+add_compile_options(-mavx)
 if (CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-delete-non-abstract-non-virtual-dtor")
 endif ()
@@ -29,7 +30,7 @@ endif ()
 
 if (ENABLE_CPU)
     file(GLOB_RECURSE CPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-        "cpu/*.cc"
+        "cpu/*.cc" "cpu/*.c"
     )
 
     if (NOT ENABLE_MPI)
