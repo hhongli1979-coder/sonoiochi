@@ -53,8 +53,8 @@ if __name__ == '__main__':
     loss = CrossEntropySmooth(smooth_factor=config.label_smooth_factor, num_classes=config.class_num)
 
     # define model
-    eval_metrics = {'Loss': nn.Loss(), 
-                    'Top_1_Acc': nn.Top1CategoricalAccuracy(), 
+    eval_metrics = {'Loss': nn.Loss(),
+                    'Top_1_Acc': nn.Top1CategoricalAccuracy(),
                     'Top_5_Acc': nn.Top5CategoricalAccuracy()}
     model = Model(net, loss_fn=loss, metrics=eval_metrics)
 
