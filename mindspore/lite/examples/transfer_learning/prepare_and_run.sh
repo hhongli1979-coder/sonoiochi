@@ -1,6 +1,6 @@
 #!/bin/bash
 
-display_usage() 
+display_usage()
 {
   echo -e "\nUsage: prepare_and_run.sh -D dataset_path [-d mindspore_docker] [-r release.tar.gz] [-t arm64|x86]\n"
 }
@@ -23,7 +23,7 @@ checkopts()
       t)
         if [ "$OPTARG" == "arm64" ] || [ "$OPTARG" == "x86" ]; then
           TARGET=$OPTARG
-        else 
+        else
           echo "No such target " $OPTARG
           display_usage
           exit 1
@@ -60,7 +60,7 @@ fi
 # Prepare the model
 cd model/ || exit 1
 rm -f *.ms
-./prepare_model.sh $DOCKER 
+./prepare_model.sh $DOCKER || exit 1
 cd ../
 
 # Copy the .ms model to the package folder
@@ -75,11 +75,11 @@ cp model/*.ms ${PACKAGE}/model
 cp scripts/*.sh ${PACKAGE}/
 
 # Copy the shared MindSpore ToD library
-rm -rf msl
 tar -xzf ${TARBALL} --wildcards --no-anchored libmindspore-lite.so
 tar -xzf ${TARBALL} --wildcards --no-anchored include
 mv mindspore-*/lib ${PACKAGE}/
-mkdir -p msl
+rm -rf msl
+mkdir msl
 mv mindspore-*/* msl/
 rm -rf mindspore-*
 
@@ -88,13 +88,12 @@ rm -rf mindspore-*
 cp -r dataset ${PACKAGE}
 
 echo "==========Compiling============"
-# Compile program
 make TARGET=${TARGET}
  
 # Copy the executable to the package
-mv bin ${PACKAGE}/
+mv bin ${PACKAGE}/ || exit 1
 
-if [ "${TARGET}" == "arm64" ]; then 
+if [ "${TARGET}" == "arm64" ]; then
   echo "=======Pushing to device======="
   adb push ${PACKAGE} /data/local/tmp/
 
@@ -110,14 +109,14 @@ if [ "${TARGET}" == "arm64" ]; then
   echo
 else
   cd ${PACKAGE} || exit 1
-  echo "Evaluating Untrained Model"
+  echo "==Evaluating Untrained Model==="
   ./eval_untrained.sh
 
-  echo "\nTraining Locally"
+  echo "======Training Locally========="
   ./train.sh
-  
-  echo "\nLoad trained model and evaluate accuracy"
+
+  echo "===Evaluating trained Model====="
   ./eval.sh
-  cd ..  
+  cd ..
 fi
 

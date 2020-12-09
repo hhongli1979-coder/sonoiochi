@@ -1219,3 +1219,6 @@ table SigmoidCrossEntropyWithLogits {
 table SigmoidCrossEntropyWithLogitsGrad {
     beta : float;
 }
+
+table Reciprocal {
+}

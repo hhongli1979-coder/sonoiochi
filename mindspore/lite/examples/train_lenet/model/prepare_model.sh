@@ -14,8 +14,13 @@ CONVERTER="../../../build/tools/converter/converter_lite"
 if [ ! -f "$CONVERTER" ]; then
   if ! command -v converter_lite &> /dev/null
   then
-    echo "converter_lite could not be found in MindSpore build directory nor in system path"
-    exit
+    tar -xzf ../../../../../output/mindspore-lite-*-converter-ubuntu-train.tar.gz --strip-components 2 --wildcards --no-anchored converter_lite libmindspore_gvar.so
+    if [ -f ./converter_lite ]; then
+      CONVERTER=./converter_lite
+    else
+      echo "converter_lite could not be found in MindSpore build directory nor in system path"
+      exit 1
+    fi
   else
     CONVERTER=converter_lite
   fi
@@ -23,5 +28,5 @@ fi
 
 
 echo "============Converting========="
-$CONVERTER --fmk=MINDIR --trainModel=true --modelFile=lenet_tod.mindir --outputFile=lenet_tod
+LD_LIBRARY_PATH=./ $CONVERTER --fmk=MINDIR --trainModel=true --modelFile=lenet_tod.mindir --outputFile=lenet_tod
 

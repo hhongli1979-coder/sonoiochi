@@ -49,7 +49,14 @@ def bn(num_of_features):
 
     return nn.BatchNorm2d(num_of_features)
 
-
+from mindspore.ops.composite import clip_by_value
+def clip(x):
+    x = P.Cast()(x, M.float32)
+    y = x + 3.0
+    y = clip_by_value(y, 0.0, 6.0)
+    #y = relu6(y)
+    y = y / 6.0
+    return x * y
 
 class LeNet5WithBN(nn.Cell):
     """
@@ -62,6 +69,7 @@ class LeNet5WithBN(nn.Cell):
         self.batch_size = 2
         self.conv1 = conv(1, 6, 5)
         self.bn1 = bn(6)
+        self.clip = clip
         # self.conv2 = conv(6, 16, 5)
         # self.bn2 = bn(16)
         # self.fc1 = fc_with_initialize(16 * 5 * 5, 120)
@@ -74,8 +82,11 @@ class LeNet5WithBN(nn.Cell):
 
     # use the preceding operators to construct networks
     def construct(self, x):        
-        x = self.conv1(x)        
-        x = self.relu(x)        
+        x = self.conv1(x)
+        y = x + 3
+        x = y * x
+        x = x + y       
+        x = self.clip(x)        
         x = self.bn1(x)
         x = self.reshape(x, (self.batch_size, -1))
         x = self.fc4(x)
@@ -120,7 +131,7 @@ label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
 loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False)
 #optimizer = M.nn.Momentum(n.trainable_params(), 0.01, 0.9, use_nesterov=False)
 #optimizer = M.nn.SGD(n.trainable_params(), learning_rate=0.01, momentum=0.9, dampening=0.1, weight_decay=0.0, nesterov=False, loss_scale=1.0)
-optimizer = M.nn.Adam(n.trainable_params(), learning_rate=1e-2, beta1=0.5, beta2=0.7, eps=1e-2, use_locking=True, use_nesterov=False, weight_decay=0.0, loss_scale=0.3)
+optimizer = M.nn.Adam(n.trainable_params(), learning_rate=1e-2, beta1=0.5, beta2=0.7, eps=1e-2, use_locking=True, use_nesterov=False, weight_decay=0.1, loss_scale=0.3)
 net = TrainWrap(n, loss_fn, optimizer)
 
 
@@ -128,4 +139,4 @@ export(net, x, label, file_name="lenet_train.mindir", file_format='MINDIR')
 
 saveInOut("../train_io/lenet", x, label, n, net, sparse=False, epoch=epoch_num)
 createCalibOutputFile("../train_io/lenet", x, n, "31", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
-#23
+#38
