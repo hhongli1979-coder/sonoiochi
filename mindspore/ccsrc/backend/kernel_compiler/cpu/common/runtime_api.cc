@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "backend/session/runtime_api.h"
+#include "backend/kernel_compiler/cpu/common/runtime_api.h"
 #include <mutex>
-#include "backend/session/log_adapter.h"
+#include "utils/log_adapter.h"
 
 static std::mutex gWorkspaceMutex;
 #ifdef __cplusplus
