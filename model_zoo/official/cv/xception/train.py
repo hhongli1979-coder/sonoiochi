@@ -66,7 +66,8 @@ class Monitor(Callback):
         epoch_mseconds = (time.time() - self.epoch_time) * 1000
         per_step_mseconds = epoch_mseconds / cb_params.batch_num
         print("epoch time: {:5.3f}, per step time: {:5.3f}, avg loss: {:5.3f}".format(epoch_mseconds,
-            per_step_mseconds, np.mean(self.losses)))
+                                                                                      per_step_mseconds,
+                                                                                      np.mean(self.losses)))
 
     def step_begin(self, run_context):
         self.step_time = time.time()
