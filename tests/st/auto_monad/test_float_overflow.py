@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import pytest
 import numpy as np
 import mindspore.nn as nn
 import mindspore.ops.operations as P
@@ -58,6 +59,10 @@ class NpuFloatNet(nn.Cell):
         return out
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_float_not_overflow():
     input_data = Tensor(np.full((8, 5, 3, 1), 655, dtype=np.float16), dtype=mstype.float16)
     net = NpuFloatNet()
@@ -68,6 +73,10 @@ def test_float_not_overflow():
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_float_overflow():
     input_data = Tensor(np.full((8, 5, 3, 1), 65504, dtype=np.float16), dtype=mstype.float16)
     net = NpuFloatNet()
