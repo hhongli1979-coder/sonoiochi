@@ -25,8 +25,8 @@
 #include "ir/tensor.h"
 #include "pipeline/jit/resource_base.h"
 #include "utils/ms_context.h"
-#include "backend/kernel_compiler/cpu/common/thread_pool.h"
-#include "backend/kernel_compiler/cpu/common/runtime_api.h"
+#include "backend/kernel_compiler/thread_pool.h"
+#include "backend/kernel_compiler/runtime_api.h"
 
 namespace mindspore {
 namespace session {
