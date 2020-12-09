@@ -38,7 +38,7 @@ def create_dataset(dataset_path, do_train, batch_size=16, device_num=1, rank=0):
         ds = de.ImageFolderDataset(dataset_path, num_parallel_workers=8, shuffle=True)
     else:
         ds = de.ImageFolderDataset(dataset_path, num_parallel_workers=8, shuffle=True,
-                                     num_shards=device_num, shard_id=rank)
+                                   num_shards=device_num, shard_id=rank)
     # define map operations
     if do_train:
         trans = [
