@@ -21,8 +21,8 @@
 #include <string>
 #include <vector>
 
-#include "include/api/status.h"
-#include "include/api/types.h"
+#include "status.h"
+#include "types.h"
 #include "minddata/dataset/include/transforms.h"
 #include "minddata/dataset/include/vision.h"
 
