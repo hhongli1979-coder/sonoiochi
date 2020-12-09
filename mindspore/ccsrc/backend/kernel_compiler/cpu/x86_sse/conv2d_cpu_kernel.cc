@@ -63,7 +63,7 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     MS_LOG(EXCEPTION) << "conv2d dilation only support 1 in N axis and C axis!";
   }
   int stride = stride_ori[2];
-  int dilation = dilation_ori[2];
+//  int dilation = dilation_ori[2];
 
   std::vector<int> int_padding_l;
   std::vector<int> int_padding_r;
@@ -73,7 +73,7 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     MS_LOG(EXCEPTION) << "get padding failed";
   }
 
-  auto ctx = session::Context::GetThreadPoolPtr();
+  auto ctx = session::Context::GetInstance();
   thread_count_ = ctx->GetThreadCount();
   conv_param_ = reinterpret_cast<ConvParameter *>(malloc(sizeof(ConvParameter)));
   conv_param_->kernel_h_ = weight_shape[2];
@@ -134,7 +134,7 @@ int ConvolutionRun(void *cdata, int task_id) {
   return 0;
 }
 
-bool Conv2dCPUKernel::FreeTmpBuffer() {
+void Conv2dCPUKernel::FreeTmpBuffer() {
   if (packed_input_ != nullptr) {
     free(packed_input_);
     packed_input_ = nullptr;

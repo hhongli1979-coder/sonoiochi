@@ -20,6 +20,7 @@
 #include <vector>
 #include <memory>
 #include "backend/kernel_compiler/cpu/nnacl/conv_fp32.h"
+#include "backend/kernel_compiler/cpu/nnacl/matmul_fp32.h"
 #include "backend/kernel_compiler/cpu/mkldnn/mkl_cpu_kernel.h"
 
 namespace mindspore {
@@ -37,7 +38,7 @@ class Conv2dCPUKernel : public MKLCPUKernel {
   int RunImpl(int task_id);
 
  private:
-  bool FreeTmpBuffer();
+  void FreeTmpBuffer();
 
  private:
   ConvParameter *conv_param_ = nullptr;
