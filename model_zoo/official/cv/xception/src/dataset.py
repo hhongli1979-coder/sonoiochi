@@ -15,8 +15,6 @@
 """
 Data operations, will be used in train.py and eval.py
 """
-import numpy as np
-import os
 import mindspore.common.dtype as mstype
 import mindspore.dataset.engine as de
 import mindspore.dataset.transforms.c_transforms as C2
