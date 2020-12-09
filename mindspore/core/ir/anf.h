@@ -29,6 +29,7 @@
 
 #include "base/base.h"
 #include "base/user_data.h"
+#include "base/effect_info.h"
 #include "ir/kernel_info_dev.h"
 #include "ir/scope.h"
 #include "utils/info.h"
@@ -219,7 +220,7 @@ class AnfNode : public Base {
 // stop_gradient_: a flag used to stop gradient.
 // Using stop_gradient() to get this flag, mainly used in ad.
 // Using set_stop_gradient() to set this flag.
-class CNode : public AnfNode {
+class CNode : public AnfNode, public EffectInfoHolder {
  public:
   CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph);
   CNode(const std::vector<AnfNodePtr> &inputs, const VarPtr &func_graph_as_var)
@@ -322,10 +323,10 @@ class Parameter : public ANode {
     return shared_from_this() == other.shared_from_this();
   }
 
-  void set_used_by_real_kernel() { is_real_kernel_used_ = false; }
+  void set_used_by_real_kernel(bool used) { is_real_kernel_used_ = used; }
   bool is_used_by_real_kernel() { return is_real_kernel_used_; }
 
-  void set_used_by_dynamic_kernel() { is_used_by_dynamic_kernel_ = true; }
+  void set_used_by_dynamic_kernel(bool used) { is_used_by_dynamic_kernel_ = used; }
   bool is_used_by_dynamic_kernel() { return is_used_by_dynamic_kernel_; }
 
  private:
@@ -443,6 +444,9 @@ static S GetValue(const ValuePtr &value) {
 
 std::string GetCNodeFuncName(CNodePtr cnode);
 
+// used to get FuncGraphPtr from a cnode first input
+FuncGraphPtr GetCNodeFuncGraph(const AnfNodePtr &node);
+
 // used to check whether an AnfNode is a cnode with a kind of Primitive as first input
 bool IsPrimitiveCNode(const AnfNodePtr &node, const PrimitivePtr &value = nullptr);
 
@@ -451,6 +455,35 @@ PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node);
 
 // used to check whether an AnfNode is a valuenode having some Primitive value
 bool IsPrimitive(const AnfNodePtr &node, const PrimitivePtr &value);
+
+// Check whether two primitives are same.
+bool IsPrimitiveEquals(const PrimitivePtr &prim1, const PrimitivePtr &prim2);
+
+// Check whether the given node has monad abstract.
+bool HasAbstractMonad(const AnfNodePtr &node);
+
+// Check whether the given node has U monad abstract.
+bool HasAbstractUMonad(const AnfNodePtr &node);
+
+// Check whether the given node has IO monad abstract.
+bool HasAbstractIOMonad(const AnfNodePtr &node);
+
+// Gets primitive attribute value as a bool flag.
+bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr);
+
+// Gets effect info from a primitive by its attributes.
+EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim);
+
+struct MonadState {
+  AnfNodePtr u{nullptr};
+  AnfNodePtr io{nullptr};
+};
+
+// Get Memory/IO monad state from node.
+MonadState GetMonadState(const AnfNodePtr &node, const AnfNodePtr &skip_input = nullptr);
+
+// Check if two state is equivalent.
+bool IsStateEquivalent(const MonadState &state1, const MonadState &state2);
 
 // used to check whether a ValueNode has some kind of value
 template <typename T>

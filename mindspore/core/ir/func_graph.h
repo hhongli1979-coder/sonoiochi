@@ -19,6 +19,7 @@
 #ifndef MINDSPORE_CORE_IR_FUNC_GRAPH_H_
 #define MINDSPORE_CORE_IR_FUNC_GRAPH_H_
 
+#include <set>
 #include <map>
 #include <string>
 #include <vector>
@@ -33,6 +34,7 @@
 #include "utils/ordered_set.h"
 #include "utils/ordered_map.h"
 #include "base/base_ref.h"
+#include "base/effect_info.h"
 #include "ir/func_graph_cloner.h"
 #include "abstract/abstract_value.h"
 
@@ -143,7 +145,7 @@ class FuncGraphBase : public Value {
 
 extern const char kFuncGraphFlagUndetermined[];
 
-class FuncGraph : public FuncGraphBase {
+class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
  public:
   FuncGraph();
   using Drawer = std::function<void(const std::string &, const FuncGraphPtr &)>;
@@ -169,10 +171,14 @@ class FuncGraph : public FuncGraphBase {
 
   // create a cnode with given inputs, bound to this graph
   virtual CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs = std::vector<AnfNodePtr>());
-
-  // create a cnode with given inputs, bound to this graph, and set to specific scope
-  CNodePtr NewCNodeWithScope(const std::vector<AnfNodePtr> &inputs, const ScopePtr &scope);
   virtual CNodePtr NewCNode(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &prim_inputs);
+
+  // create a cnode with given inputs, bound to this graph and push back to order list.
+  CNodePtr NewCNodeInOrder(const std::vector<AnfNodePtr> &inputs = std::vector<AnfNodePtr>());
+  CNodePtr NewCNodeInOrder(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &prim_inputs);
+
+  // create a cnode with given inputs, put it to order list before the position node.
+  CNodePtr NewCNodeBefore(const AnfNodePtr &position, const std::vector<AnfNodePtr> &inputs);
 
   virtual ParameterPtr add_weight(const tensor::MetaTensorPtr &meta_tensor);
   // Functions for handling variable argument, keyword-only arguments and variable keyword argument
@@ -330,8 +336,8 @@ class FuncGraph : public FuncGraphBase {
                             const std::vector<AnfNodePtr> &specialized_parameter_list,
                             std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes);
 
-  const std::vector<AnfNodePtr> &paramter_obj_nodes() const { return paramter_obj_nodes_; }
-  void add_parameter_obj_node(const AnfNodePtr &p);
+  const std::vector<AnfNodePtr> &used_global_parameters() const { return used_global_parameters_; }
+  void add_used_global_parameters(const AnfNodePtr &p) { used_global_parameters_.push_back(p); }
 
   std::unordered_map<std::string, ValuePtr> attrs_;
   std::vector<BaseShapePtr> joined_shapes_;
@@ -343,11 +349,26 @@ class FuncGraph : public FuncGraphBase {
   std::list<CNodePtr> GetOrderedCnodes();
   void EraseUnusedNodeInOrder(const AnfNodePtr &n);
   void EraseUnusedNodeInOrder();
-  void CheckOrder();
   void DumpCNodeList();
-  void ReleaseFullOrderToEffectOrder();
-  void SetEffectDepends(const std::vector<AnfNodePtr> &depend_inputs);
-  bool HasEffect(const CNodePtr &cnode);
+  const std::list<CNodePtr> &order_list() const { return order_; }
+
+  // Add a cnode at the end of order list.
+  void AppendOrderList(const CNodePtr &cnode) { order_.push_back(cnode); }
+
+  // Maintain cnode order list when a cnode is replaced by a new one.
+  void ReplaceInOrder(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
+
+  // Clear cnode order list.
+  void ClearOrderList() { order_.clear(); }
+
+  // Gets nodes that not related to output, e.g. side-effect calls.
+  const std::set<AnfNodePtr> &isolate_nodes() const { return isolate_nodes_; }
+
+  // Add an isolate node.
+  void AddIsolateNode(const AnfNodePtr &node) { isolate_nodes_.insert(node); }
+
+  // Clear isolate nodes.
+  void ClearIsolateNodes() { isolate_nodes_.clear(); }
 
   bool stub() const { return stub_; }
   void set_stub(bool stub) { stub_ = stub; }
@@ -357,6 +378,10 @@ class FuncGraph : public FuncGraphBase {
   bool ContainMultiTarget() const;
   int64_t stage() { return stage_; }
   void set_stage(int64_t stage) { stage_ = stage; }
+
+ protected:
+  // Replace an isolate node.
+  void ReplaceIsolateNode(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
 
  private:
   // graph is manipulated by manager and others
@@ -382,7 +407,12 @@ class FuncGraph : public FuncGraphBase {
 
   // parameters of this function
   std::vector<AnfNodePtr> parameters_;
-  std::vector<AnfNodePtr> paramter_obj_nodes_;
+
+  // global parameters used by this function.
+  std::vector<AnfNodePtr> used_global_parameters_;
+
+  // isolate nodes, i.e. nodes that not related to output.
+  std::set<AnfNodePtr> isolate_nodes_;
 
   // whether there is a *args and **kwargs, and count kwonlyargs'number
   bool has_vararg_;
