@@ -16,7 +16,7 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include "backend/kernel_compiler/cpu/naccl/pack.h"
+#include "backend/kernel_compiler/cpu/nnacl/pack.h"
 
 void Im2ColPackUnitFp32(const float *input_data, const ConvParameter *conv_param, float *packed_input, int real_cal_num,
                         int block_index) {
