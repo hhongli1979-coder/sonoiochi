@@ -23,7 +23,8 @@ class SeparableConv2d(nn.Cell):
         super(SeparableConv2d, self).__init__()
         self.conv1 = nn.Conv2d(in_channels, in_channels, kernel_size, stride, group=in_channels, pad_mode='pad',
                                padding=padding, weight_init=weight_init)
-        self.pointwise = nn.Conv2d(in_channels, out_channels, kernel_size=1, stride=1, pad_mode='valid', weight_init=weight_init)
+        self.pointwise = nn.Conv2d(in_channels, out_channels, kernel_size=1, stride=1, pad_mode='valid', 
+                               weight_init=weight_init)
 
     def construct(self, x):
         x = self.conv1(x)
@@ -36,7 +37,8 @@ class Block(nn.Cell):
         super(Block, self).__init__()
 
         if out_filters != in_filters or strides != 1:
-            self.skip = nn.Conv2d(in_filters, out_filters, 1, stride=strides, pad_mode='valid', has_bias=False, weight_init=weight_init)
+            self.skip = nn.Conv2d(in_filters, out_filters, 1, stride=strides, pad_mode='valid', has_bias=False, 
+                                  weight_init=weight_init)
             self.skipbn = nn.BatchNorm2d(out_filters, momentum=0.9)
         else:
             self.skip = None
@@ -50,7 +52,7 @@ class Block(nn.Cell):
             rep.append(nn.BatchNorm2d(out_filters, momentum=0.9))
             filters = out_filters
 
-        for i in range(reps - 1):
+        for _ in range(reps - 1):
             rep.append(nn.ReLU())
             rep.append(SeparableConv2d(filters, filters, kernel_size=3, stride=1, padding=1))
             rep.append(nn.BatchNorm2d(filters, momentum=0.9))
@@ -162,7 +164,7 @@ class Xception(nn.Cell):
         x = self.relu(x)
         x = self.avg_pool(x)
         x = self.dropout(x)
-        
+
         x = reshape(x, (shape(x)[0], -1))
         x = self.fc(x)
 
