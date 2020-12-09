@@ -49,7 +49,7 @@ def test_print():
         net(input_x, input_y)
         time.sleep(0.1)
 
-    patterns = {'input_x:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
+    patterns = {'input_x:\nTensor(shape=[1], dtype=Int32, value=3)\n'
                 'input_y:\nTensor(shape=[1], dtype=Int32, value=4)'}
     check_output(cap.output, patterns)
 
@@ -69,7 +69,7 @@ def test_print_add():
             x = self.add(x, y)
             self.print("input_x:", x, "input_y:", y)
             return x
-    
+
     cap = Capture()
     with capture(cap):
         input_x = Tensor(3, dtype=ms.int32)
@@ -80,7 +80,7 @@ def test_print_add():
         time.sleep(0.1)
         np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
-    patterns = {'input_x:\nTensor(shape=[1], dtype=Int32, value=7)\n' \
+    patterns = {'input_x:\nTensor(shape=[1], dtype=Int32, value=7)\n'
                 'input_y:\nTensor(shape=[1], dtype=Int32, value=4)'}
     check_output(cap.output, patterns)
 
@@ -177,13 +177,13 @@ def test_print_while():
         time.sleep(0.1)
         np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
-    patterns = {'input_x before:\nTensor(shape=[1], dtype=Int32, value=1)\n' \
+    patterns = {'input_x before:\nTensor(shape=[1], dtype=Int32, value=1)\n'
                 'input_y before:\nTensor(shape=[1], dtype=Int32, value=4)',
-                'input_x after:\nTensor(shape=[1], dtype=Int32, value=1)\n' \
+                'input_x after:\nTensor(shape=[1], dtype=Int32, value=1)\n'
                 'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)',
-                'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
+                'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n'
                 'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)',
-                'input_x after:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
+                'input_x after:\nTensor(shape=[1], dtype=Int32, value=3)\n'
                 'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)'}
     check_output(cap.output, patterns)
 
@@ -215,9 +215,9 @@ def test_print_if():
         time.sleep(0.1)
         np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
-    patterns = {'input_x before:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
+    patterns = {'input_x before:\nTensor(shape=[1], dtype=Int32, value=3)\n'
                 'input_y before:\nTensor(shape=[1], dtype=Int32, value=4)',
-                'input_x after:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
+                'input_x after:\nTensor(shape=[1], dtype=Int32, value=3)\n'
                 'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)'}
     check_output(cap.output, patterns)
 
@@ -234,11 +234,13 @@ def test_print_assign_while():
             self.para = Parameter(Tensor(0, dtype=ms.int32), name='para')
 
         def construct(self, x, y):
-            self.print("input_x before:", x, "input_y before:", y, "para before:", self.para)
+            self.print("input_x before:", x, "input_y before:",
+                       y, "para before:", self.para)
             while x < y:
                 self.para = x
                 x = self.para + 1
-                self.print("input_x after:", x, "input_y after:", y, "para after:", self.para)
+                self.print("input_x after:", x, "input_y after:",
+                           y, "para after:", self.para)
             return x
 
     cap = Capture()
@@ -252,17 +254,17 @@ def test_print_assign_while():
         np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
     patterns = {
-        'input_x before:\nTensor(shape=[1], dtype=Int32, value=1)\n' \
-        'input_y before:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
+        'input_x before:\nTensor(shape=[1], dtype=Int32, value=1)\n'
+        'input_y before:\nTensor(shape=[1], dtype=Int32, value=4)\n'
         'para before:\nTensor(shape=[1], dtype=Int32, value=0)',
-        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
-        'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n'
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)\n'
         'para after:\nTensor(shape=[1], dtype=Int32, value=1)',
-        'input_x after:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
-        'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=3)\n'
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)\n'
         'para after:\nTensor(shape=[1], dtype=Int32, value=2)',
-        'input_x after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
-        'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=4)\n'
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)\n'
         'para after:\nTensor(shape=[1], dtype=Int32, value=3)'}
     check_output(cap.output, patterns)
 
@@ -279,11 +281,13 @@ def test_print_assign_if():
             self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
 
         def construct(self, x, y):
-            self.print("input_x before:", x, "input_y before:", y, "para before:", self.para)
+            self.print("input_x before:", x, "input_y before:",
+                       y, "para before:", self.para)
             self.para = x
             if x < y:
                 x = self.para + 1
-                self.print("input_x after:", x, "input_y after:", y, "para after:", self.para)
+                self.print("input_x after:", x, "input_y after:",
+                           y, "para after:", self.para)
             return x
 
     cap = Capture()
@@ -297,11 +301,11 @@ def test_print_assign_if():
         np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
     patterns = {
-        'input_x before:\nTensor(shape=[1], dtype=Int32, value=3)\n' \
-        'input_y before:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
+        'input_x before:\nTensor(shape=[1], dtype=Int32, value=3)\n'
+        'input_y before:\nTensor(shape=[1], dtype=Int32, value=4)\n'
         'para before:\nTensor(shape=[1], dtype=Int32, value=1)',
-        'input_x after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
-        'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)\n' \
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=4)\n'
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=4)\n'
         'para after:\nTensor(shape=[1], dtype=Int32, value=3)'}
     check_output(cap.output, patterns)
 
@@ -335,7 +339,8 @@ def test_assign_implicit():
     class Assign_Implicit(Cell):
         def __init__(self):
             super(Assign_Implicit, self).__init__()
-            self.b = Parameter(initializer(1, [5], ms.float32), name="global_step")
+            self.b = Parameter(initializer(
+                1, [5], ms.float32), name="global_step")
 
         def construct(self, w):
             self.b = w
@@ -367,7 +372,7 @@ def test_assign_write_after_read():
             self.para = self.add(y, x)
             self.assign(self.para, y)
             return self.sub(self.para, self.weight)
-        
+
     input_x = Tensor(3, dtype=ms.int32)
     input_y = Tensor(4, dtype=ms.int32)
     expect = Tensor(-1, dtype=ms.int32)
@@ -552,13 +557,13 @@ def test_print_for():
         np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
     patterns = {
-        'input_x before:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
+        'input_x before:\nTensor(shape=[1], dtype=Int32, value=2)\n'
         'input_y before:\nTensor(shape=[1], dtype=Int32, value=6)',
-        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n'
         'input_y after:\nTensor(shape=[1], dtype=Int32, value=7)',
-        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n'
         'input_y after:\nTensor(shape=[1], dtype=Int32, value=8)',
-        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n'
         'input_y after:\nTensor(shape=[1], dtype=Int32, value=9)'}
     check_output(cap.output, patterns)
 
@@ -576,13 +581,15 @@ def test_print_assign_for():
 
         def construct(self, x, y):
             y = x + y
-            self.print("input_x before:", x, "input_y before:", y, "para before:", self.para)
+            self.print("input_x before:", x, "input_y before:",
+                       y, "para before:", self.para)
             for _ in range(3):
                 y = y + 1
                 self.para = x + y
-                self.print("input_x after:", x, "input_y after:", y, "para after:", self.para)
+                self.print("input_x after:", x, "input_y after:",
+                           y, "para after:", self.para)
             return y
-    
+
     cap = Capture()
     with capture(cap):
         input_x = Tensor(2, dtype=ms.int32)
@@ -594,17 +601,17 @@ def test_print_assign_for():
         np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
     patterns = {
-        'input_x before:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
-        'input_y before:\nTensor(shape=[1], dtype=Int32, value=6)\n' \
+        'input_x before:\nTensor(shape=[1], dtype=Int32, value=2)\n'
+        'input_y before:\nTensor(shape=[1], dtype=Int32, value=6)\n'
         'para before:\nTensor(shape=[1], dtype=Int32, value=1)',
-        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
-        'input_y after:\nTensor(shape=[1], dtype=Int32, value=7)\n' \
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n'
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=7)\n'
         'para after:\nTensor(shape=[1], dtype=Int32, value=9)',
-        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
-        'input_y after:\nTensor(shape=[1], dtype=Int32, value=8)\n' \
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n'
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=8)\n'
         'para after:\nTensor(shape=[1], dtype=Int32, value=10)',
-        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n' \
-        'input_y after:\nTensor(shape=[1], dtype=Int32, value=9)\n' \
+        'input_x after:\nTensor(shape=[1], dtype=Int32, value=2)\n'
+        'input_y after:\nTensor(shape=[1], dtype=Int32, value=9)\n'
         'para after:\nTensor(shape=[1], dtype=Int32, value=11)'}
     check_output(cap.output, patterns)
 
@@ -781,8 +788,10 @@ def test_multi_assign_print():
     net = Multi_Assign_Print()
     out = net(x)
     np.testing.assert_almost_equal(out.asnumpy(), expect.asnumpy())
-    np.testing.assert_almost_equal(net.para1.data.asnumpy(), expect_para1.asnumpy())
-    np.testing.assert_almost_equal(net.para2.data.asnumpy(), expect_para2.asnumpy())
+    np.testing.assert_almost_equal(
+        net.para1.data.asnumpy(), expect_para1.asnumpy())
+    np.testing.assert_almost_equal(
+        net.para2.data.asnumpy(), expect_para2.asnumpy())
 
 
 @pytest.mark.skip(reason="Not Supported Now")
