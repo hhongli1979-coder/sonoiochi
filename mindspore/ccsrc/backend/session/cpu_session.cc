@@ -182,12 +182,6 @@ void CPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
   runtime_.CreateOutputTensors(kernel_graph.get(), *input_tensors, outputs, &tensor_to_node);
   runtime_.BindInputOutput(kernel_graph.get(), *input_tensors, outputs);
 
-  MS_LOG(INFO) << "Run Op start";
-  auto execution_order = kernel_graph->execution_order();
-  Reorder(&execution_order);
-
-  kernel_graph->set_execution_order(execution_order);
-
   bool ret = runtime_.Run(kernel_graph.get(), false);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Run Op failed";
