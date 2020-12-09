@@ -47,11 +47,9 @@ void ConvFp32(const float *input_data, float *packed_input, const float *packed_
 
       int out_offset = thread_id * cal_num * out_channel + out_batch_offset;
       float *gemm_output = output_data + out_offset;
-#if defined(ENABLE_ARM32) || defined(ENABLE_X86_64_SSE)
+
       RowMajor2Col4Major(gemm_input, col_major_gemm_input, cal_num, deep);
-#else
-      RowMajor2Col12Major(gemm_input, col_major_gemm_input, cal_num, deep);
-#endif
+
       MatMulOpt(col_major_gemm_input, packed_weight, gemm_output, bias_data, conv_param->act_type_, deep, real_cal_num,
                 out_channel, out_channel, OutType_Nhwc);
     }
