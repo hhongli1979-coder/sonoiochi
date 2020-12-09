@@ -19,12 +19,12 @@ from mindspore.train.model import Model
 from mindspore.common import set_seed
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
-set_seed(1)
-
 from src.Xception import xception
 from src.config import config as config
-from src.dataset import create_dataset as create_dataset
-from src.CrossEntropySmooth import CrossEntropySmooth
+from src.dataset import create_dataset
+from src.loss import CrossEntropySmooth
+
+set_seed(1)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Image classification')
@@ -33,7 +33,7 @@ if __name__ == '__main__':
     parser.add_argument('--checkpoint_path', type=str, default=None, help='Checkpoint file path')
     parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path')
     args_opt = parser.parse_args()
-    
+
     context.set_context(device_id=args_opt.device_id)
     context.set_context(mode=context.GRAPH_MODE, device_target='Ascend', save_graphs=False)
 
@@ -43,7 +43,7 @@ if __name__ == '__main__':
 
     # define net
     net = xception(class_num=config.class_num)
-    
+
     # load checkpoint
     param_dict = load_checkpoint(args_opt.checkpoint_path)
     load_param_into_net(net, param_dict)
@@ -53,11 +53,9 @@ if __name__ == '__main__':
     loss = CrossEntropySmooth(smooth_factor=config.label_smooth_factor, num_classes=config.class_num)
 
     # define model
-    eval_metrics={'Loss':nn.Loss(),'Top_1_Acc':nn.Top1CategoricalAccuracy(),'Top_5_Acc':nn.Top5CategoricalAccuracy()}
+    eval_metrics={'Loss': nn.Loss(), 'Top_1_Acc': nn.Top1CategoricalAccuracy(), 'Top_5_Acc': nn.Top5CategoricalAccuracy()}
     model = Model(net, loss_fn=loss, metrics=eval_metrics)
 
     # eval model
     res = model.eval(dataset, dataset_sink_mode=False)
     print("result:", res, "ckpt=", args_opt.checkpoint_path)
-
-    
