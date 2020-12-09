@@ -520,6 +520,49 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormat(const ShapeVector &sh
   return sync_ok;
 }
 
+bool AscendDeviceAddress::AsyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type,
+                                            const void *host_ptr) const {
+  MS_LOG(INFO) << "SyncHostToDevice, Device(format:" << format_ << ", type_id:" << TypeIdLabel(type_id_)
+               << ", size:" << size_ << "), Host(type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
+  bool sync_ok = false;
+  std::vector<size_t> host_shape;
+  (void)std::transform(shape.begin(), shape.end(), std::back_inserter(host_shape), LongToSize);
+  if (host_shape.empty()) {
+    host_shape.emplace_back(1);
+  }
+  if (format_ == kOpFormat_NCHW || format_ == kOpFormat_DEFAULT || format_ == kOpFormat_NDHWC) {
+    if (type_id_ == type) {
+      SyncMemory(ptr_, host_ptr, size_, RT_MEMCPY_HOST_TO_DEVICE);
+      sync_ok = true;
+    } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat64) {
+      sync_ok = Float64ToFloatAndSyncHostToDevice(ptr_, size_, host_ptr, size);
+    } else {
+      auto shape_size = abstract::ShapeSize(host_shape);
+      const trans::TypeIdArgs type_args{host_ptr, shape_size, type, type_id_, size};
+      auto host_tmp = std::vector<uint8_t>(size_);
+      sync_ok = trans::TransDataType(type_args, host_tmp.data());
+      if (!sync_ok) {
+        MS_LOG(ERROR) << "Trans data type failed.";
+        return false;
+      }
+      SyncMemory(ptr_, host_tmp.data(), size_, RT_MEMCPY_HOST_TO_DEVICE);
+    }
+  } else {
+    auto iter = kOpNeedTransFormat.find(format_);
+    if (iter != kOpNeedTransFormat.end()) {
+      sync_ok = ConvertFormatAndSyncHostToDevice(shape, size, type, host_ptr);
+    } else {
+      MS_LOG(INFO) << "Can not find format transfer for :" << format_;
+    }
+  }
+  if (!sync_ok) {
+    MS_LOG(ERROR) << "Not support to trans, dev_format:" << format_ << ", dev_type:" << TypeIdLabel(type_id_)
+                  << ", host_type:" << TypeIdLabel(type);
+    return false;
+  }
+  return sync_ok;
+}
+
 bool AscendDeviceAddress::SyncHostToDevice(const ShapeVector &shape, size_t size, mindspore::TypeId type,
                                            const void *host_ptr) const {
   MS_LOG(INFO) << "SyncHostToDevice, Device(format:" << format_ << ", type_id:" << TypeIdLabel(type_id_)
@@ -667,6 +710,15 @@ bool AscendDeviceAddress::DumpMemToFile(bool trans_flag, const std::string &file
   }
 
   return ret;
+}
+bool AscendDeviceAddress::DeviceAddressAllocate() const {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+
+  return true;
 }
 
 #ifdef ENABLE_DEBUGGER

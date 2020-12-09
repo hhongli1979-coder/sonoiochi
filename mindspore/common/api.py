@@ -330,6 +330,9 @@ class _PynativeExecutor:
         args = args + tuple(kwargs.values())
         return self._executor(obj, args, "")
 
+    def tensor_to_device(self, obj):
+        return self._executor.tensor_to_device(obj)
+
 
 class _Executor:
     """

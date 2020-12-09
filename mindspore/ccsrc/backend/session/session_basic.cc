@@ -1079,8 +1079,9 @@ bool TensorNeedSync(const AnfNodePtr &parameter, const tensor::TensorPtr &tensor
   }
   auto tensor_address = tensor->device_address();
   if (tensor_address != device_address) {
-    tensor->data_sync(false);
-    return true;
+    AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<DeviceAddress>(tensor_address), 0, parameter.get());
+    tensor->set_sync_status(kNoNeedSync);
+    return false;
   }
   return false;
 }

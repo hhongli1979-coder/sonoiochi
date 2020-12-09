@@ -18,6 +18,7 @@ from abc import abstractmethod
 import os
 import signal
 import weakref
+import queue
 import numpy as np
 
 from mindspore.common.tensor import Tensor
@@ -82,6 +83,7 @@ class Iterator:
         if not output_numpy:
             self._transform_tensor = lambda t: Tensor(t.as_array())
         self._index = 0
+        self.queue = queue.Queue(1)
 
         # todo remove next when ContextManager is done
         ITERATORS_LIST.append(weakref.ref(self))
@@ -90,6 +92,11 @@ class Iterator:
 
     def __iter__(self):
         return self
+
+    def prepare_next(self, tensor_to_device):
+        item = [self._transform_tensor(t) for t in self._iterator.GetNextAsList()]
+        tensor_to_device(item)
+        self.queue.put(item)
 
     def stop(self):
         """
@@ -173,7 +180,6 @@ class DictIterator(Iterator):
                 os.kill(os.getpid(), signal.SIGKILL)
             raise err
 
-
 class TupleIterator(Iterator):
     """
     The derived class of Iterator with list type.
@@ -194,8 +200,11 @@ class TupleIterator(Iterator):
         Returns:
             List, the next record in the dataset.
         """
+        if self.queue.empty():
+            item = [self._transform_tensor(t) for t in self._iterator.GetNextAsList()]
+            self.queue.put(item)
 
-        return [self._transform_tensor(t) for t in self._iterator.GetNextAsList()]
+        return self.queue.get()
 
 
 class DummyIterator:

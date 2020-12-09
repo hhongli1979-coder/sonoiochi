@@ -54,6 +54,7 @@
 #include "pipeline/jit/resource.h"
 #include "pipeline/jit/pipeline.h"
 #include "pipeline/jit/pass.h"
+#include "runtime/device/kernel_runtime_manager.h"
 
 #ifdef ENABLE_GE
 #include "pipeline/pynative/pynative_execute_ge.h"
@@ -2609,6 +2610,37 @@ void PynativeExecutor::Sync() {
   session->SyncStream();
 }
 
+void PynativeExecutor::PyTensorToDevice(const py::object &object) {
+  PynativeExecutorTry(this, &PynativeExecutor::PyTensorToDeviceInner, object);
+}
+
+void PynativeExecutor::PyTensorToDeviceInner(const py::object &object) {
+  MS_LOG(ERROR) << "Start";
+  if (!py::isinstance<tensor::Tensor>(object)) {
+    MS_LOG(EXCEPTION) << "py_object is not a tensor";
+  }
+  MS_LOG(INFO) << "------get tensor------";
+  tensor::TensorPtr tensor_ptr = py::cast<tensor::TensorPtr>(object);
+  MS_EXCEPTION_IF_NULL(tensor_ptr);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  runtime_instance->Init();
+  auto device_address =
+    runtime_instance->CreateDeviceAddress(nullptr, tensor_ptr->Size(), kOpFormat_NCHW, tensor_ptr->data_type());
+  MS_LOG(INFO) << "------create device address------";
+  tensor_ptr->set_device_address(device_address);
+  runtime_instance->MallocMem(device::kStaticMem, tensor_ptr->Size(), device_address);
+  MS_LOG(INFO) << "------malloc mem------";
+  if (!device_address->AsyncHostToDevice(tensor_ptr->shape(), LongToSize(tensor_ptr->Size()), tensor_ptr->data_type(),
+                                         tensor_ptr->data_c())) {
+    MS_LOG(EXCEPTION) << "Sync data to device failed";
+  }
+  MS_LOG(ERROR) << "End";
+}
+
 REGISTER_PYBIND_DEFINE(PynativeExecutor_, ([](const py::module *m) {
                          (void)py::class_<PynativeExecutor, std::shared_ptr<PynativeExecutor>>(*m, "PynativeExecutor_")
                            .def_static("get_instance", &PynativeExecutor::GetInstance, "PynativeExecutor get_instance.")
@@ -2620,6 +2652,7 @@ REGISTER_PYBIND_DEFINE(PynativeExecutor_, ([](const py::module *m) {
                            .def("sync", &PynativeExecutor::Sync, "pynative sync stream.")
                            .def("__call__", &PynativeExecutor::Run, "pynative executor run grad graph.")
                            .def("set_grad_flag", &PynativeExecutor::set_grad_flag, py::arg("flag") = py::bool_(false),
-                                "Executor set grad flag.");
+                                "Executor set grad flag.")
+                           .def("tensor_to_device", &PynativeExecutor::PyTensorToDevice, "Copy tensor data to device");
                        }));
 }  // namespace mindspore::pynative

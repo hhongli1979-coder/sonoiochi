@@ -53,6 +53,13 @@ class _StepSync(Callback):
         _pynative_exec.sync()
 
 
+def tensor_to_device(elements):
+    if isinstance(elements, Tensor):
+        _pynative_exec.tensor_to_device(elements)
+    else:
+        for element in elements:
+            _pynative_exec.tensor_to_device(element)
+
 class Model:
     """
     High-Level API for Training or Testing.
@@ -499,7 +506,7 @@ class Model:
             cb_params.cur_epoch_num = i + 1
 
             list_callback.epoch_begin(run_context)
-
+            dataset_helper.prepare_next(tensor_to_device)
             for next_element in dataset_helper:
                 len_element = len(next_element)
                 next_element = _transfer_tensor_to_tuple(next_element)
@@ -517,6 +524,7 @@ class Model:
                     overflow = np.all(overflow.asnumpy())
                     self._loss_scale_manager.update_loss_scale(overflow)
 
+                dataset_helper.prepare_next(tensor_to_device)
                 list_callback.step_end(run_context)
                 if _is_role_pserver():
                     os._exit(0)
