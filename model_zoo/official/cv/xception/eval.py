@@ -20,7 +20,7 @@ from mindspore.common import set_seed
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
 from src.Xception import xception
-from src.config import config as config
+from src.config import config
 from src.dataset import create_dataset
 from src.loss import CrossEntropySmooth
 
@@ -53,7 +53,9 @@ if __name__ == '__main__':
     loss = CrossEntropySmooth(smooth_factor=config.label_smooth_factor, num_classes=config.class_num)
 
     # define model
-    eval_metrics={'Loss': nn.Loss(), 'Top_1_Acc': nn.Top1CategoricalAccuracy(), 'Top_5_Acc': nn.Top5CategoricalAccuracy()}
+    eval_metrics = {'Loss': nn.Loss(), 
+                    'Top_1_Acc': nn.Top1CategoricalAccuracy(), 
+                    'Top_5_Acc': nn.Top5CategoricalAccuracy()}
     model = Model(net, loss_fn=loss, metrics=eval_metrics)
 
     # eval model
