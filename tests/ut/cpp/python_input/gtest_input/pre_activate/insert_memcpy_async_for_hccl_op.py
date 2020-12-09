@@ -114,7 +114,7 @@ def test_insert_memcpy_async_for_hccl_op_cond4(tag):
         x = relu(a)
         y1 = memcpy_async(b)
         y2 = all_reduce(y1)
-        res = depend(x, make_tuple(y1, y2))
+        res = depend(x, y2)
         return make_tuple(res)
 
     return fns[tag]
@@ -136,7 +136,9 @@ def test_insert_memcpy_async_for_hccl_op_cond5(tag):
         m1 = memcpy_async(b)
         m2 = memcpy_async(c)
         y = broadcast(m1, m2)
-        res = depend(x, make_tuple(m1, m2, y))
+        y0 = tuple_getitem(y, 0)
+        y1 = tuple_getitem(y, 1)
+        res = depend(x, make_tuple(y0, y1))
         return make_tuple(res)
 
     return fns[tag]
