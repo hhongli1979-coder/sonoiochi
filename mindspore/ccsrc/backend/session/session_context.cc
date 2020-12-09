@@ -18,7 +18,15 @@ namespace mindspore {
 namespace session {
 std::shared_ptr<Context> Context::GetInstance() {
   static std::shared_ptr<Context> context_singleton = std::make_shared<Context>();
+  if(context_singleton->GetThreadPoolPtr() == nullptr) {
+    context_singleton->InitThreadPool();
+  }
   return context_singleton;
+}
+void Context::InitThreadPool() {
+  if(thread_pool_ == nullptr) {
+    thread_pool_ = CreateLiteThreadPool(thread_count_, 1);
+  }
 }
 }  // namespace session
 }  // namespace mindspore
