@@ -27,12 +27,7 @@ TrainModel *TrainModel::Import(const char *model_buf, size_t size) {
     MS_LOG(ERROR) << "The model buf is nullptr";
     return nullptr;
   }
-  flatbuffers::Verifier verify((const uint8_t *)model_buf, size);
-  bool res = mindspore::schema::VerifyMetaGraphBuffer(verify);
-  if (!res) {
-    MS_LOG(ERROR) << "The model buffer is invalid";
-    return nullptr;
-  }
+  flatbuffers::Verifier verify((const uint8_t *)model_buf, size)
   int schema_version = VersionVerify(&verify);
   if (schema_version == -1) {
     MS_LOG(ERROR) << "The model buffer is invalid, cannot get schema version";
