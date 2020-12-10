@@ -358,7 +358,7 @@ class FuncGraphManager : public std::enable_shared_from_this<FuncGraphManager> {
   void ReplaceIsolateNode(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
 
   // Clear all isolate nodes.
-  void ClearIsolateNodes() { isolate_nodes_.clear(); }
+  void ClearIsolateNodes();
 
   // Static Analysis
   NodeUsersMap node_users_;
