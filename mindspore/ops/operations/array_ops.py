@@ -4575,6 +4575,28 @@ class EmbeddingLookup(PrimitiveWithInfer):
                'min_shape': out_min_shape}
         return out
 
+class RdmaEmbeddingLookup(PrimitiveWithInfer):
+    @prim_attr_register
+    def __init__(self, rank_id):
+        """Initialize index_select"""
+        self.__setattr_flag__ = True
+        self.init_prim_io_names(inputs=['params', 'indices', 'offset'],
+                                outputs=['output'])
+        validator.check_value_type("rank_id", rank_id, [int], self.name)
+        self.rank_id = rank_id
+
+    def __infer__(self, params, indices, offset):
+        validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
+        validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
+        validator.check_subclass("offset", offset['dtype'], mstype.int_, self.name)
+        params_shp = params['shape']
+        if len(params_shp) != 2:
+            raise ValueError("The dimension of 'params' in EmbeddingLookup must be 2, but got %d." % len(params_shp))
+        out_shape = indices['shape'] + params_shp[1:]
+        out = {'shape': out_shape,
+               'dtype': params['dtype'],
+               'value': None}
+        return out
 
 class GatherD(PrimitiveWithInfer):
     """

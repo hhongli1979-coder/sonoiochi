@@ -1210,14 +1210,22 @@ void KernelGraph::RemoveNodeFromGraph(const AnfNodePtr &node) {
 }
 
 void KernelGraph::UpdateGraphDynamicAttr() {
+  is_dynamic_shape_ = false;
+  is_rdma_ = false;
   for (const auto &cnode : execution_order_) {
     if (AnfAlgo::IsDynamicShape(cnode)) {
       MS_LOG(INFO) << "Update Graph Dynamic Attr";
       is_dynamic_shape_ = true;
-      return;
+      break;
     }
   }
-  is_dynamic_shape_ = false;
+  for (const auto &cnode : execution_order_) {
+    if (AnfAlgo::IsRdmaOp(cnode)) {
+      MS_LOG(INFO) << "Update Graph Dynamic Rdma Attr";
+      is_rdma_ = true;
+      break;
+    }  // IsRdmaOp
+  }
 }
 
 void KernelGraph::SetInputNodes() {

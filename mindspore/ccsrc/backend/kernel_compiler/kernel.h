@@ -34,6 +34,7 @@ enum KernelType : int {
   AICPU_KERNEL,
   RT_KERNEL,
   HCCL_KERNEL,
+  RDMA_KERNEL,
   TBE_KERNEL,
   HOST_KERNEL
 };

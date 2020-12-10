@@ -339,7 +339,9 @@ bool AscendKernelRuntime::Load(session::KernelGraph *graph, bool is_task_sink) {
   if (!is_task_sink) {
     return true;
   }
-
+  if (graph->is_rdma()) {
+    return true;
+  }
   // Bind hccl context to current thread
   if (graph->is_dynamic_shape()) {
     if (rt_context_hccl_ != nullptr) {
@@ -585,7 +587,7 @@ bool AscendKernelRuntime::Run(session::KernelGraph *graph, bool is_task_sink) {
   struct timeval start_time, end_time;
   (void)gettimeofday(&start_time, nullptr);
 #endif
-  if (is_task_sink) {
+  if (is_task_sink && !graph->is_rdma()) {
     ret = RunTask(graph);
   } else {
     ret = LaunchKernel(graph);
