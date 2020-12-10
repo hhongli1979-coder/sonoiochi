@@ -95,13 +95,13 @@ IF NOT %errorlevel% == 0 (
 call :run_eof 0
 
 :run_clean
-    IF EXIST "%BUILD_PATH%" (
-        rd /s /q "build"
-    )
-    IF EXIST "%BASE_PATH%/output" (
-        cd %BASE_PATH%/output
-        rd /s /q _CPack_Packages
-    )
+    ::IF EXIST "%BUILD_PATH%" (
+      ::  rd /s /q "build"
+    ::)
+    ::IF EXIST "%BASE_PATH%/output" (
+      ::  cd %BASE_PATH%/output
+       :: rd /s /q _CPack_Packages
+    ::)
 
 :run_eof
     cd %BASE_PATH%
