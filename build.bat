@@ -15,6 +15,16 @@
 @echo off
 @title mindspore_build
 
+SET BASE_PATH=%CD%
+SET BUILD_PATH=%BASE_PATH%/build
+
+SET threads=6
+SET X86_64_SIMD=off
+
+set VERSION_MAJOR=''
+set VERSION_MINOR=''
+set ERSION_REVISION=''
+
 find "const int ms_version_major =" mindspore\lite\include\version.h > version.txt
 for /f "delims=\= tokens=2" %%a in ('findstr "const int ms_version_major = " version.txt') do (set x=%%a)
 set VERSION_MAJOR=%x:~1,1%
@@ -27,9 +37,6 @@ set VERSION_REVISION=%z:~1,1%
 del version.txt
 
 echo "======Start building MindSpore Lite %VERSION_MAJOR%.%VERSION_MINOR%.%VERSION_REVISION%======"
-
-SET threads=6
-SET X86_64_SIMD=off
 
 ECHO %2%|FINDSTR "^[0-9][0-9]*$"
 IF %errorlevel% == 0 (
@@ -46,7 +53,7 @@ IF %errorlevel% == 0 (
             SET X86_64_SIMD=avx512
         ) ELSE (
             echo "MindSpore_lite the second parameter must in [avx, avx512, sse, off], but now is [%2%]"
-            call :run_fail
+            call :run_eof 1
         )
         IF NOT "%3%" == "" (
             SET threads=%3%
@@ -54,8 +61,6 @@ IF %errorlevel% == 0 (
     )
 )
 
-SET BASE_PATH=%CD%
-SET BUILD_PATH=%BASE_PATH%/build
 IF NOT EXIST "%BUILD_PATH%" (
     md "build"
 )
@@ -78,26 +83,28 @@ IF "%1%" == "lite" (
 )
 IF NOT %errorlevel% == 0 (
     echo "cmake fail."
-    call :run_fail
+    call :run_eof 1
 )
 
 cmake --build . --target package -- -j%threads%
 IF NOT %errorlevel% == 0 (
     echo "build fail."
-    call :run_fail
+    call :run_eof 1
 )
 
-IF EXIST "%BASE_PATH%/output" (
-    cd %BASE_PATH%/output
-    rd /s /q _CPack_Packages
-)
+call :run_eof 0
 
-goto run_eof
-
-:run_fail
-    cd %BASE_PATH%
-    set errorlevel=1
-    EXIT /b %errorlevel%
+:run_clean
+    IF EXIST "%BUILD_PATH%" (
+        rd /s /q "build"
+    )
+    IF EXIST "%BASE_PATH%/output" (
+        cd %BASE_PATH%/output
+        rd /s /q _CPack_Packages
+    )
 
 :run_eof
     cd %BASE_PATH%
+    call :run_clean
+    set errorlevel=%1%
+    EXIT /b %errorlevel%
