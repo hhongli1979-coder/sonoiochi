@@ -303,9 +303,9 @@ class SampledSoftmaxLoss(_Loss):
         - **weights** (Tensor) - Tensor of shape (C, dim).
         - **bias** (Tensor) - Tensor of shape (C).  The class biases.
         - **labels** (Tensor) - Tensor of shape (N, num_true), type `int64, int32`. The
-            target classes.
-        - **inputs** (Tensor) - Tensor of shape (N, dim).  The forward activations of
-            the input network.
+          target classes.
+        - **inputs** (Tensor) - Tensor of shape (N, dim). The forward activations of
+          the input network.
 
     Outputs:
         Tensor, a tensor of shape (N) with the per-example sampled softmax losses.
@@ -431,8 +431,8 @@ class SampledSoftmaxLoss(_Loss):
 
         # Sample the negative labels.
         #   sampled shape: [num_sampled] tensor
-        #   true_expected_count shape = [batch_size, 1] tensor
-        #   sampled_expected_count shape = [num_sampled] tensor
+        #   true_expected_count shape is [batch_size, 1] tensor
+        #   sampled_expected_count shape is [num_sampled] tensor
         if sampled_values is None:
             sampled_values = self.sampler(labels)
 

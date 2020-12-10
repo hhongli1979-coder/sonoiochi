@@ -131,7 +131,7 @@ def check_number(arg_value, value, rel, arg_type=int, arg_name=None, prim_name=N
     """
     Check argument integer.
 
-    Usage:
+    Example:
     - number = check_int(number, 0, Rel.GE, "number", None) # number >= 0
     """
     rel_fn = Rel.get_fns(rel)
@@ -421,6 +421,16 @@ class Validator:
         if reg is None:
             # Named string regular expression
             reg = r"^\w+[0-9a-zA-Z\_\.]*$"
+        if re.match(reg, target, flag) is None:
+            prim_name = f'in `{prim_name}`' if prim_name else ""
+            raise ValueError("'{}' {} is illegal, it should be match regular'{}' by flags'{}'".format(
+                target, prim_name, reg, flag))
+        return True
+
+    @staticmethod
+    def check_file_name_by_regular(target, reg=None, flag=re.ASCII, prim_name=None):
+        if reg is None:
+            reg = r"^[0-9a-zA-Z\_\.\/\\]*$"
         if re.match(reg, target, flag) is None:
             prim_name = f'in `{prim_name}`' if prim_name else ""
             raise ValueError("'{}' {} is illegal, it should be match regular'{}' by flags'{}'".format(

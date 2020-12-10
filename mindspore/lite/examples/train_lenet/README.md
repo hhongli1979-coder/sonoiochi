@@ -21,7 +21,7 @@ LeNet is a very simple network which is composed of only 5 layers, 2 of which ar
 
 # Dataset
 
-In this example we use the MNIST dataset of handwritten digits as published in [THE MNIST DATABASE](<http://yann.lecun.com/exdb/mnist/>)
+In this example we use the MNIST dataset of handwritten digits as published in [THE MNIST DATABASE](http://yann.lecun.com/exdb/mnist/)
 
 - Dataset size：52.4M，60,000 28*28 in 10 classes
     - Test：10,000 images
