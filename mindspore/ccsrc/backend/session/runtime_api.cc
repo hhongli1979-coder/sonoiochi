@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "backend/kernel_compiler/runtime_api.h"
+#include "backend/session/runtime_api.h"
 #include <mutex>
 #include "utils/log_adapter.h"
 

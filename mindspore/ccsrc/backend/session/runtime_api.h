@@ -31,7 +31,7 @@
 
 #ifdef __cplusplus
 extern "C" {
-#include "backend/kernel_compiler/thread_pool.h"
+#include "backend/session/cthread_pool.h"
 struct ThreadPool;
 #endif
 INTERNAL_API_DLL ThreadPool *CreateLiteThreadPool(int thread_num, int mode);

@@ -63,7 +63,7 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     MS_LOG(EXCEPTION) << "conv2d dilation only support 1 in N axis and C axis!";
   }
   int stride = stride_ori[2];
-//  int dilation = dilation_ori[2];
+  //  int dilation = dilation_ori[2];
 
   std::vector<int> int_padding_l;
   std::vector<int> int_padding_r;
@@ -171,11 +171,13 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     return -1;
   }
   memset(packed_weight_, 0, pack_weight_size * sizeof(float));
-  RowMajor2Col8Major(origin_weight, packed_weight_, conv_param_->output_channel_, conv_param_->input_channel_ * kernel_plane);
+  RowMajor2Col8Major(origin_weight, packed_weight_, conv_param_->output_channel_,
+                     conv_param_->input_channel_ * kernel_plane);
 
   // init temp buffer
   // int in_channel = conv_param_->input_channel_;
-  int unit_size = conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * C12NUM * thread_count_;
+  int unit_size =
+    conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * C12NUM * thread_count_;
   packed_input_ = reinterpret_cast<float *>(malloc(unit_size * sizeof(float)));
   if (packed_input_ == nullptr) {
     MS_LOG(ERROR) << "malloc packed input failed.";
@@ -183,7 +185,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   }
 
   col_major_input_ = reinterpret_cast<float *>(malloc(unit_size * sizeof(float)));
-  if(col_major_input_ == nullptr) {
+  if (col_major_input_ == nullptr) {
     MS_LOG(ERROR) << "malloc col_major_input_ failed.";
     return false;
   }
@@ -193,7 +195,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   auto ret = ParallelLaunch(ctx->GetThreadPoolPtr(), ConvolutionRun, this, thread_count_);
   FreeTmpBuffer();
   if (ret != 0) {
-    MS_LOG(ERROR) <<"conv error error_code["<<ret<<"]";
+    MS_LOG(ERROR) << "conv error error_code[" << ret << "]";
     return false;
   }
   return true;
