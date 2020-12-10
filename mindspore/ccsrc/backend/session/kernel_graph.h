@@ -38,7 +38,13 @@ namespace session {
 using AnfWithOutIndex = std::pair<AnfNodePtr, size_t>;
 class KernelGraph : public FuncGraph {
  public:
-  KernelGraph() : graph_id_(0), start_label_(nullptr), end_goto_(nullptr), current_epoch_(0), is_dynamic_shape_(false) {
+  KernelGraph()
+      : graph_id_(0),
+        start_label_(nullptr),
+        end_goto_(nullptr),
+        current_epoch_(0),
+        is_dynamic_shape_(false),
+        is_rdma_(false) {
     inputs_ = std::make_shared<std::vector<AnfNodePtr>>();
     execution_order_ = {};
     executable_ = true;
@@ -87,6 +93,7 @@ class KernelGraph : public FuncGraph {
     first_step_ = graph.first_step_;
     has_optimizer_ = graph.has_optimizer_;
     is_dynamic_shape_ = graph.is_dynamic_shape_;
+    is_rdma_ = graph.is_rdma_;
   }
 
   ~KernelGraph() override;
@@ -223,6 +230,7 @@ class KernelGraph : public FuncGraph {
 
   void UpdateGraphDynamicAttr();
   bool is_dynamic_shape() const { return is_dynamic_shape_; }
+  bool is_rdma() const { return is_rdma_; }
   void SetOptimizerFlag();
   void SetInputNodes();
   const std::vector<AnfNodePtr> &input_nodes() const { return input_nodes_; }
@@ -352,6 +360,7 @@ class KernelGraph : public FuncGraph {
   bool first_step_{true};
   bool has_optimizer_{false};
   bool is_dynamic_shape_{false};
+  bool is_rdma_{false};
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;

@@ -19,6 +19,7 @@ import mindspore.nn as nn
 import mindspore.common.dtype as mstype
 from mindspore import Tensor
 from mindspore.ops import operations as P
+from mindspore.communication.management import get_rank
 
 context.set_context(mode=context.GRAPH_MODE,
                     device_target="Ascend")
@@ -41,3 +42,23 @@ def test_embedding_lookup_sparse():
     embedding = Net(offset)
     out = embedding(params, indices)
     assert(out.asnumpy() == [[[10, 11], [0, 0]], [[0, 0], [10, 11]]]).all()
+
+class RdmaNet(nn.Cell):
+    def __init__(self, offset):
+        super(RdmaNet, self).__init__()
+        self.embedding = P.RdmaEmbeddingLookup(get_rank())
+        self.offset = offset
+
+    def construct(self, param, index):
+        return self.embedding(param, index, self.offset)
+
+
+def test_Rdmaembedding_lookup():
+    params = Tensor(np.array([[8, 9], [10, 11], [12, 13], [14, 15]]), mstype.int32)
+    indices = Tensor(np.array([[5, 2], [8, 5]]), mstype.int32)
+    offset = 4
+    embedding = RdmaNet(offset)
+    out = embedding(params, indices)
+    print(out)
+
+test_Rdmaembedding_lookup()

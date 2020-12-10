@@ -29,6 +29,7 @@
 #include "backend/kernel_compiler/aicpu/aicpu_kernel_build.h"
 #include "backend/kernel_compiler/host/host_kernel_build.h"
 #include "backend/kernel_compiler/hccl/hccl_kernel_build.h"
+#include "backend/kernel_compiler/rdma/rdma_kernel_build.h"
 #include "backend/kernel_compiler/rts/rt_kernel_build.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
 #include "backend/kernel_compiler/common_utils.h"
@@ -58,6 +59,10 @@ static kernel::KernelModPtr SerialCompileImpl(const AnfNodePtr &anf_node) {
     }
     case KernelType::HCCL_KERNEL: {
       kernel_mod_ptr = kernel::HcclOpBuild(anf_node);
+      break;
+    }
+    case KernelType::RDMA_KERNEL:{
+      kernel_mod_ptr = kernel::RdmaOpBuild(anf_node);
       break;
     }
     default: {

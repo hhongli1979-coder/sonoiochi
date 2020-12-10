@@ -256,6 +256,18 @@ std::string AnfRuntimeAlgorithm::GetCNodeName(const AnfNodePtr &node) {
   MS_LOG(EXCEPTION) << "Unknown anf node type " << node->DebugString() << " trace: " << trace::DumpSourceLines(node);
 }
 
+bool AnfRuntimeAlgorithm::IsRdmaOp(const AnfNodePtr &node){
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto kernel_name = AnfAlgo::GetCNodeName(node);
+  if (kernel_name == kRdmaEmbeddingLookUpOpName) {
+    return true;
+  }
+  return false;
+}
+
 std::string AnfRuntimeAlgorithm::GetNodeDebugString(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   return node->DebugString();

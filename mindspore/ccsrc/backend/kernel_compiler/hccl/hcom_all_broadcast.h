@@ -38,5 +38,4 @@ class HcomAllBroadCastKernel : public HcclKernel {
 MS_HCCL_REG_KERNEL(Broadcast, HcomAllBroadCastKernel);
 }  // namespace kernel
 }  // namespace mindspore
-
 #endif

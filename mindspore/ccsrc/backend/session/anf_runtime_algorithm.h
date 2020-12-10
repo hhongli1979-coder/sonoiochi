@@ -64,6 +64,8 @@ class AnfRuntimeAlgorithm {
   static FuncGraphPtr GetCNodeFuncGraphPtr(const AnfNodePtr &node);
   // get kernel_name of anf node
   static std::string GetCNodeName(const AnfNodePtr &node);
+  // check whether anf node is a rdma node
+  static bool IsRdmaOp(const AnfNodePtr &node);
   // get detail info of anf node
   static std::string GetNodeDebugString(const AnfNodePtr &node);
   // get attr of anf node
