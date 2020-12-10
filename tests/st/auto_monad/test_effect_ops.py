@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import os
+import tempfile
 import pytest
 import numpy as np
 import mindspore.nn as nn
@@ -19,6 +21,8 @@ import mindspore.ops.operations as P
 from mindspore import context, Tensor
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
+from mindspore.train.summary.summary_record import SummaryRecord
+from tests.summary_utils import SummaryReader
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
@@ -319,3 +323,50 @@ def test_scatter_nd_update():
     net = ScatterNdUpdateNet(input_x)
     out = net(indices, updates)
     np.testing.assert_almost_equal(out.asnumpy(), expect.asnumpy())
+
+
+class SummaryNet(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.scalar_summary = P.ScalarSummary()
+        self.image_summary = P.ImageSummary()
+        self.tensor_summary = P.TensorSummary()
+        self.histogram_summary = P.HistogramSummary()
+
+    def construct(self, image_tensor):
+        self.image_summary("image", image_tensor)
+        self.tensor_summary("tensor", image_tensor)
+        self.histogram_summary("histogram", image_tensor)
+        scalar = image_tensor[0][0][0][0]
+        self.scalar_summary("scalar", scalar)
+        return scalar
+
+
+def train_summary_record(test_writer, steps):
+    """Train and record summary."""
+    net = SummaryNet()
+    out_me_dict = {}
+    for i in range(0, steps):
+        image_tensor = Tensor(np.array([[[[i]]]]).astype(np.float32))
+        out_put = net(image_tensor)
+        test_writer.record(i)
+        out_me_dict[i] = out_put.asnumpy()
+    return out_me_dict
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
+def test_summary():
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        steps = 2
+        with SummaryRecord(tmp_dir) as test_writer:
+            train_summary_record(test_writer, steps=steps)
+
+            file_name = os.path.realpath(test_writer.full_file_name)
+        with SummaryReader(file_name) as summary_writer:
+            for _ in range(steps):
+                event = summary_writer.read_event()
+                tags = set(value.tag for value in event.summary.value)
+                assert tags == {'tensor', 'histogram', 'scalar', 'image'}
