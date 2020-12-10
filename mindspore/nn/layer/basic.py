@@ -29,13 +29,12 @@ from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.common.parameter import Parameter
 from mindspore._extends import cell_attr_register
 from mindspore._checkparam import Rel, Validator
-from mindspore.common.api import ms_function
 from mindspore import context
 from ..cell import Cell
 from .activation import get_activation
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold',
-           'Tril', 'Triu', 'Interpolate', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer']
+           'Tril', 'Triu', 'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer']
 
 
 class L1Regularizer(Cell):
@@ -87,6 +86,7 @@ class L1Regularizer(Cell):
         const_utils.check_valid_type(weights.dtype, mstype.number_type, 'weights')
         l1_regularization = self.scale * self.reduce_sum(self.abs(weights))
         return l1_regularization
+
 
 class Dropout(Cell):
     r"""
@@ -210,12 +210,14 @@ class Flatten(Cell):
     def construct(self, x):
         return F.reshape(x, (F.shape(x)[0], -1))
 
+
 @constexpr
 def get_broadcast_weight_bias_shape(x_shape, out_channel, in_channel):
     """get broadcast_weight_bias shape"""
     broad_weight_shape = x_shape[:-2] + (out_channel, in_channel)
     broad_bias_shape = x_shape[:-1] + (out_channel,)
     return broad_weight_shape, broad_bias_shape
+
 
 class Dense(Cell):
     r"""
@@ -262,6 +264,7 @@ class Dense(Cell):
         [[ 2.5246444   2.2738023   0.5711005  -3.9399147 ]
          [ 1.0739875   4.0155234   0.94188046 -5.459526  ]]
     """
+
     @cell_attr_register(attrs=['has_bias', 'activation', 'in_channels', 'out_channels'])
     def __init__(self,
                  in_channels,
@@ -323,7 +326,6 @@ class Dense(Cell):
             x = self.activation(x)
         return x
 
-
     def extend_repr(self):
         s = 'input_channels={}, output_channels={}'.format(self.in_channels, self.out_channels)
         if self.has_bias:
@@ -339,10 +341,12 @@ def _is_equal_one(x):
         return False
     return bool(x.asnumpy().mean() == 1.0)
 
+
 @constexpr
 def _dtype_check(x_dtype):
     if x_dtype not in [mstype.float32, mstype.float16]:
-        raise  TypeError("The input type must be float32 or float16.")
+        raise TypeError("The input type must be float32 or float16.")
+
 
 @constexpr
 def _is_float_dtype(dtype):
@@ -408,9 +412,7 @@ class ClipByNorm(Cell):
         self.expand_dims = P.ExpandDims()
         self.dtype = P.DType()
 
-    @ms_function
     def construct(self, x, clip_norm):
-        """add ms_function decorator for pynative mode"""
         mul_x = F.square(x)
         l2sum = self.cast(self.reduce_sum(mul_x, self.axis), mstype.float32)
         cond = self.greater_(l2sum, 0)
@@ -539,7 +541,6 @@ class OneHot(Cell):
         return self.onehot(indices, self.depth, F.cast(self.on_value, self.dtype), F.cast(self.off_value, self.dtype))
 
 
-
 class Pad(Cell):
     """
     Pads the input tensor according to the paddings and mode.
@@ -620,7 +621,7 @@ class Pad(Cell):
 
 
 @constexpr
-def interpolate(shape, size, scale, align_corners):
+def bilinear(shape, size, scale, align_corners):
     """Check input and calculate shape"""
     if not isinstance(align_corners, bool):
         raise TypeError("align_corners should be type boolean")
@@ -631,19 +632,18 @@ def interpolate(shape, size, scale, align_corners):
     if size is not None:
         if not isinstance(size, (tuple, list)):
             raise ValueError("size must be tuple or list")
-        Validator.check_int(len(size), 2, Rel.EQ, "size", "interpolate")
-        Validator.check_int(size[0], 1, Rel.GE, "size[0]", "interpolate")
-        Validator.check_int(size[1], 1, Rel.GE, "size[1]", "interpolate")
+        Validator.check_int(len(size), 2, Rel.EQ, "size", "bilinear")
+        Validator.check_int(size[0], 1, Rel.GE, "size[0]", "bilinear")
+        Validator.check_int(size[1], 1, Rel.GE, "size[1]", "bilinear")
         return size
-    Validator.check_int(scale, 1, Rel.GE, "scale factor", "interpolate")
+    Validator.check_int(scale, 1, Rel.GE, "scale factor", "bilinear")
     ret = (scale * shape[2], scale * shape[3])
     return ret
 
 
-class Interpolate(Cell):
+class ResizeBilinear(Cell):
     r"""
-    Samples the input tensor to the given size or scale_factor. Now, only support
-    bilinear interpolation.
+    Samples the input tensor to the given size or scale_factor by using bilinear interpolate.
 
     Inputs:
         - **x** (Tensor) - Tensor to be resized. Input tensor must be a 4-D tensor with shape:
@@ -667,16 +667,17 @@ class Interpolate(Cell):
 
     Examples:
         >>> tensor = Tensor([[[[1, 2, 3, 4], [5, 6, 7, 8]]]], mindspore.float32)
-        >>> interpolate = nn.Interpolate()
-        >>> result = interpolate(tensor, size=(5,5))
+        >>> resize_bilinear = nn.ResizeBilinear()
+        >>> result = resize_bilinear(tensor, size=(5,5))
         >>> print(result.shape)
         (1, 1, 5, 5)
     """
+
     def __init__(self):
-        super(Interpolate, self).__init__()
+        super(ResizeBilinear, self).__init__()
 
     def construct(self, x, size=None, scale_factor=None, align_corners=False):
-        shape = interpolate(x.shape, size, scale_factor, align_corners)
+        shape = bilinear(x.shape, size, scale_factor, align_corners)
         resize_bilinear = P.ResizeBilinear(shape, align_corners)
         return resize_bilinear(x)
 
@@ -767,6 +768,7 @@ class Tril(Cell):
         [[1   0]
          [3   4]]
     """
+
     def __init__(self):
         super(Tril, self).__init__()
         self.dtype = P.DType()
@@ -809,6 +811,7 @@ class Triu(Cell):
         [[1 2]
          [0 4]]
     """
+
     def __init__(self):
         super(Triu, self).__init__()
         self.dtype = P.DType()
@@ -859,6 +862,7 @@ class MatrixDiag(Cell):
         [[ 1.  0.]
          [ 0. -1.]]
     """
+
     def __init__(self):
         super(MatrixDiag, self).__init__()
         self.matrix_diag = inner.MatrixDiag()
@@ -895,6 +899,7 @@ class MatrixDiagPart(Cell):
          [-1.  1.]
          [-1.  1.]]
     """
+
     def __init__(self):
         super(MatrixDiagPart, self).__init__()
         self.matrix_diag_part = inner.MatrixDiagPart()
@@ -936,6 +941,7 @@ class MatrixSetDiag(Cell):
          [[-1.  0.]
           [ 0.  1.]]]
     """
+
     def __init__(self):
         super(MatrixSetDiag, self).__init__()
         self.matrix_set_diag = inner.MatrixSetDiag()

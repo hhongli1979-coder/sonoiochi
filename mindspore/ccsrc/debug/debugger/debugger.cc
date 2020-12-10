@@ -69,7 +69,6 @@ Debugger::Debugger()
       is_dataset_graph_(false),
       partial_memory_(false),
       last_overflow_bin_(0),
-      overflow_bin_path_(""),
       initial_suspend_(true),
       not_dataset_graph_sum_(0),
       version_("") {
@@ -161,41 +160,43 @@ void Debugger::EnableDebugger() {
       }
       MS_LOG(INFO) << "Environment variable MS_DEBUGGER_PORT doesn't exist. Using default debugger port: 50051";
     }
-
-#ifdef ENABLE_D
-    // set operation overflow info
-    overflow_bin_path_ = DumpJsonParser::GetInstance().GetOpOverflowBinPath(graph_ptr_->graph_id(), device_id_);
-    // new overflow dump files will have a timestamp greater than last_overflow_bin_
-    last_overflow_bin_ = 0;
-    DIR *d;
-    d = opendir(overflow_bin_path_.c_str());
-    if (d != nullptr) {
-      struct dirent *dir;
-      while ((dir = readdir(d)) != NULL) {
-        if (dir->d_type == DT_REG) {
-          std::string file_path = overflow_bin_path_;
-          file_path.append(dir->d_name);
-          std::size_t found = file_path.find_last_of(".");
-          if (found == std::string::npos) {
-            continue;
-          }
-          std::string overflow_time = file_path.substr(found + 1);
-          if (stod(overflow_time) <= last_overflow_bin_) {
-            MS_LOG(INFO) << "Old op overflow bin folder" << file_path;
-            continue;
-          }
-          last_overflow_bin_ = stod(overflow_time);
-        }
-      }
-      MS_LOG(INFO) << "last op overflow bin folder" << last_overflow_bin_;
-      closedir(d);
-    }
-#endif
-
     // initialize grpc client
     grpc_client_ = std::make_unique<GrpcClient>(host, port);
   }
   debug_services_ = std::make_unique<DebugServices>();
+}
+
+void Debugger::SetOpOverflowBinPath(uint32_t graph_id) {
+#ifdef ENABLE_D
+  // set operation overflow info
+  overflow_bin_path_.insert(std::pair<uint32_t, std::string>(
+    graph_id, DumpJsonParser::GetInstance().GetOpOverflowBinPath(graph_id, device_id_)));
+  // new overflow dump files will have a timestamp greater than last_overflow_bin_
+  auto overflow_bin_path = overflow_bin_path_.find(graph_id)->second;
+  DIR *d;
+  d = opendir(overflow_bin_path.c_str());
+  if (d != nullptr) {
+    struct dirent *dir;
+    while ((dir = readdir(d)) != NULL) {
+      if (dir->d_type == DT_REG) {
+        std::string file_path = overflow_bin_path;
+        file_path.append(dir->d_name);
+        std::size_t found = file_path.find_last_of(".");
+        if (found == std::string::npos) {
+          continue;
+        }
+        std::string overflow_time = file_path.substr(found + 1);
+        if (stod(overflow_time) <= last_overflow_bin_) {
+          MS_LOG(INFO) << "Old op overflow bin folder" << file_path;
+          continue;
+        }
+        last_overflow_bin_ = stod(overflow_time);
+      }
+    }
+    MS_LOG(INFO) << "last op overflow bin folder" << last_overflow_bin_;
+    closedir(d);
+  }
+#endif
 }
 
 void Debugger::CheckDatasetSinkMode() {
@@ -256,7 +257,7 @@ void Debugger::Reset() {
   grpc_client_ = nullptr;
   debug_services_ = nullptr;
   last_overflow_bin_ = 0;
-  overflow_bin_path_ = "";
+  overflow_bin_path_.clear();
   stream_task_to_opname_.clear();
 }
 
@@ -313,20 +314,16 @@ void Debugger::PostExecute() {
   }
   if (debugger_->DebuggerBackendEnabled()) {
     // analyze tensor data and send the watchpoints been hit
-    if (run_level_ == "node") {
-      MS_LOG(INFO) << "Debugger is in node level mode ";
-      return;
-    }
     if (debugger_enabled_ && !is_dataset_graph_) {
       if (device_target_ != kGPUDevice) {
         num_step_++;
-        MS_LOG(INFO) << "Debugger suspend at end of step; number of steps executed: " << num_step_;
-        SendWatchpoints(CheckWatchpoints());
-        CommandLoop();
-      } else {
-        CommandLoop();
       }
+      MS_LOG(INFO) << "Debugger suspend at end of step; number of steps executed: " << num_step_;
+      SendWatchpoints(CheckWatchpoints());
+      CommandLoop();
     }
+    // Only keep parameters in the current map
+    debug_services_->ResetLoadedTensors();
   }
 }
 
@@ -394,6 +391,9 @@ void Debugger::LoadGraphs(const KernelGraphPtr &graph_ptr) {
       // add new graph proto to graph_proto_list_
       graph_proto_list_.push_back(graph_proto);
       graph_ptr_list_.push_back(graph_ptr);
+#ifdef ENABLE_D
+      SetOpOverflowBinPath(graph_ptr->graph_id());
+#endif
       not_dataset_graph_sum_++;
     }
     // reset is_dataset_graph to be false
@@ -596,7 +596,7 @@ void Debugger::CommandLoop() {
         MS_LOG(INFO) << "RunCMD";
         if (GetRunLevel(reply) == "recheck") {
           MS_LOG(INFO) << "rechecking all watchpoints";
-          SendWatchpoints(CheckWatchpoints());
+          SendWatchpoints(CheckWatchpoints("", nullptr, true));
         } else {
           // no longer the initial suspension.
           initial_suspend_ = false;
@@ -705,9 +705,6 @@ void Debugger::SetWatchpoint(const ProtoVector<WatchNode> &nodes, const WatchCon
       return DebugServices::parameter_t{parameter.name(), parameter.disabled(), parameter.value(), parameter.hit()};
     });
   debug_services_->AddWatchpoint(id, condition.condition(), condition.value(), check_node_list, parameter_list);
-  if (initial_suspend_ &&
-      static_cast<DebugServices::CONDITION_TYPE>(condition.condition()) == DebugServices::CONDITION_TYPE::INIT)
-    SendWatchpoints(CheckWatchpoints());
 }
 
 void Debugger::RemoveWatchpoint(const int32_t id) { debug_services_->RemoveWatchpoint(id); }
@@ -780,7 +777,8 @@ void Debugger::Exit() {
   }
 }
 
-std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode, const CNodePtr &kernel) {
+std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode, const CNodePtr &kernel,
+                                                    bool recheck) {
   std::vector<std::string> name;
   std::vector<std::string> slot;
   std::vector<int> condition;
@@ -795,11 +793,10 @@ std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode
   if (watchnode.empty()) {
     tensor_list = debug_services_->GetTensor();
   } else {
-    tensor_list = debug_services_->GetNodeTensorMap(watchnode);
-    debug_services_->AddWeightsBiasInputs(&tensor_list, kernel);
+    tensor_list = debug_services_->GetNodeTensor(kernel);
   }
   debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes, overflow_ops,
-                                    tensor_list, initial_suspend_);
+                                    tensor_list, initial_suspend_, watchnode.empty(), recheck);
   std::list<WatchpointHit> hits;
   for (unsigned int i = 0; i < name.size(); i++) {
     WatchpointHit hit;
@@ -998,54 +995,57 @@ uint64_t BytestoInt64(const std::vector<char> &buffer) {
 std::vector<std::string> Debugger::CheckOpOverflow() {
   std::vector<double> bin_list;
   std::vector<std::string> op_names;
-  DIR *d;
-  struct dirent *dir = nullptr;
-  d = opendir(overflow_bin_path_.c_str());
-  if (d != nullptr) {
-    while ((dir = readdir(d)) != NULL) {
-      if (dir->d_type == DT_REG) {
-        std::string file_path = overflow_bin_path_;
-        file_path.append(dir->d_name);
-        std::string file_name = dir->d_name;
-        std::size_t found = file_name.find_last_of(".");
-        if (found == std::string::npos) {
-          continue;
+  for (const auto &[graph_id, overflow_bin_path] : overflow_bin_path_) {
+    DIR *d;
+    d = opendir(overflow_bin_path.c_str());
+    MS_LOG(INFO) << "processing bin file path " << overflow_bin_path << ", graph id " << graph_id;
+    if (d != nullptr) {
+      struct dirent *dir = nullptr;
+      while ((dir = readdir(d)) != NULL) {
+        if (dir->d_type == DT_REG) {
+          std::string file_path = overflow_bin_path;
+          file_path.append(dir->d_name);
+          std::string file_name = dir->d_name;
+          std::size_t found = file_name.find_last_of(".");
+          if (found == std::string::npos) {
+            continue;
+          }
+          std::string overflow_time = file_name.substr(found + 1);
+          if (stod(overflow_time) <= last_overflow_bin_) {
+            MS_LOG(INFO) << "File already processed " << file_name;
+            continue;
+          }
+          bin_list.push_back(stod(overflow_time));
+          std::fstream infile;
+          infile.open(file_path.c_str(), std::ios::binary | std::ios::in);
+          if (!infile.is_open()) {
+            MS_LOG(ERROR) << "Failed to open overflow bin file " << file_name;
+            continue;
+          }
+          infile.seekg(313, std::ios::beg);
+          std::vector<char> buffer;
+          buffer.resize(BUF_SIZ);
+          infile.read(buffer.data(), BUF_SIZ);
+          uint64_t stream_id = BytestoInt64(std::vector<char>(buffer.begin() + 8, buffer.end()));
+          uint64_t task_id = BytestoInt64(std::vector<char>(buffer.begin() + 16, buffer.end()));
+          MS_LOG(INFO) << "Overflow stream_id " << stream_id << ", task_id " << task_id << ".";
+          auto op = debugger_->stream_task_to_opname_.find(std::make_pair(stream_id, task_id));
+          if (op != debugger_->stream_task_to_opname_.end()) {
+            MS_LOG(ERROR) << "Overflow detected on node " << op->second << std::endl;
+            op_names.push_back(op->second);
+          } else {
+            MS_LOG(INFO) << "No overflow is detected " << std::endl;
+          }
+          infile.close();
         }
-        std::string overflow_time = file_name.substr(found + 1);
-        if (stod(overflow_time) <= last_overflow_bin_) {
-          MS_LOG(INFO) << "File already processed " << file_name;
-          continue;
-        }
-        bin_list.push_back(stod(overflow_time));
-        std::fstream infile;
-        infile.open(file_path.c_str(), std::ios::binary | std::ios::in);
-        if (!infile.is_open()) {
-          MS_LOG(ERROR) << "Failed to open overflow bin file " << file_name;
-          continue;
-        }
-        infile.seekg(313, std::ios::beg);
-        std::vector<char> buffer;
-        buffer.resize(BUF_SIZ);
-        infile.read(buffer.data(), BUF_SIZ);
-        uint64_t stream_id = BytestoInt64(std::vector<char>(buffer.begin() + 8, buffer.end()));
-        uint64_t task_id = BytestoInt64(std::vector<char>(buffer.begin() + 16, buffer.end()));
-        MS_LOG(INFO) << "Overflow stream_id " << stream_id << ", task_id " << task_id << ".";
-        auto op = debugger_->stream_task_to_opname_.find(std::make_pair(stream_id, task_id));
-        if (op != debugger_->stream_task_to_opname_.end()) {
-          MS_LOG(ERROR) << "Overflow detected on node " << op->second << std::endl;
-          op_names.push_back(op->second);
-        } else {
-          MS_LOG(INFO) << "No overflow is detected " << std::endl;
-        }
-        infile.close();
       }
+    } else {
+      MS_LOG(INFO) << "OverFlow bin directory does not exist!";
     }
-  } else {
-    MS_LOG(INFO) << "OverFlow bin directory does not exist!";
+    closedir(d);
   }
-  closedir(d);
 
-  if (op_names.size()) {
+  if (!op_names.empty()) {
     MS_LOG(ERROR) << "These operation overflows are detected " << op_names;
   }
 
@@ -1091,12 +1091,6 @@ void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output
   if (!anf_node->isa<Parameter>() && !anf_node->isa<ValueNode>()) {
     return;
   }
-  bool keep_prev;
-  if (anf_node->isa<Parameter>()) {
-    keep_prev = true;
-  } else {
-    keep_prev = false;
-  }
   // for parameters and value nodes, set its execution order to be 0;
   int exec_order = 0;
   std::string node_name = anf_node->fullname_with_scope();
@@ -1114,6 +1108,13 @@ void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output
   auto shape = AnfAlgo::GetOutputDeviceShape(anf_node, output_index);
   (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
                        [](size_t inner_item) { return SizeToInt(inner_item); });
+  bool keep_prev;
+  if (anf_node->isa<Parameter>()) {
+    keep_prev = true;
+    debug_services_->MoveTensorCurrentToPrev(tensor_name);
+  } else {
+    keep_prev = false;
+  }
   bool ret = addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, 0, keep_prev);
   if (!ret) {
     MS_LOG(ERROR) << "LoadMemToHost:"
@@ -1123,9 +1124,6 @@ void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output
 
 void Debugger::LoadParametersAndConst() {
   if (!(debugger_enabled_ || CheckDebuggerDumpEnabled())) return;
-  if (!(num_step_ == 0 || device_target_ == kAscendDevice ||
-        (device_target_ == kGPUDevice && device::KernelRuntime::DumpDataEnabledIteration())))
-    return;
   MS_EXCEPTION_IF_NULL(graph_ptr_);
   // load parameters
   MS_LOG(INFO) << "Start to load Parameters!";
@@ -1198,6 +1196,9 @@ void Debugger::UpdateStepNum(const session::KernelGraph *graph) {
 void Debugger::ClearCurrentData() {
   if (device_target_ == kGPUDevice && (debugger_enabled_ || device::KernelRuntime::DumpDataEnabledIteration()))
     debug_services_->EmptyCurrentTensor();
+}
+bool Debugger::TensorExistsInCurrent(std::string tensor_name) {
+  return debug_services_->TensorExistsInCurrent(tensor_name);
 }
 
 }  // namespace mindspore

@@ -14,26 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_TENSOR_PARSER_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_TENSOR_PARSER_H
+#ifndef MINDSPORE_CORE_UTILS_PARALLEL_NODE_CHECK_H_
+#define MINDSPORE_CORE_UTILS_PARALLEL_NODE_CHECK_H_
 
-#include "tools/common/tensor_util.h"
+#include "ir/primitive.h"
 
 namespace mindspore {
-namespace lite {
-class OnnxTensorParser {
- public:
-  ~OnnxTensorParser() = default;
-  static OnnxTensorParser *GetInstance() {
-    static OnnxTensorParser onnxTensorParser;
-    return &onnxTensorParser;
-  }
-  TensorCache *GetTensorCache() { return &tensor_cache_; }
-
- private:
-  OnnxTensorParser() = default;
-  TensorCache tensor_cache_;
-};
-}  // namespace lite
+bool IsInParallelBlackList(const PrimitivePtr &);
+bool IsParallelCareCNode(const CNodePtr &);
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_TESNOR_PARSER_H
+#endif  // MINDSPORE_CORE_UTILS_PARALLEL_NODE_CHECK_H_

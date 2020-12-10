@@ -64,7 +64,10 @@ class ImageClassificationRunner:
             should provides [images], [images, labels] or [images, labels, bboxes] as columns. The label list must
             share the exact same length and order of the network outputs.
         network (Cell): The network(with logit outputs) to be explained.
-        activation_fn (Cell): The activation function for converting network's output to probabilities.
+        activation_fn (Cell): The activation layer that transforms logits to prediction probabilities. For
+            single label classification tasks, `nn.Softmax` is usually applied. As for multi-label classification tasks,
+            `nn.Sigmoid` is usually be applied. Users can also pass their own customized `activation_fn` as long as
+            when combining this function with network, the final output is the probability of the input.
 
     Examples:
         >>> from mindspore.explainer import ImageClassificationRunner
@@ -74,16 +77,16 @@ class ImageClassificationRunner:
         >>> from mindspore.train.serialization import load_checkpoint, load_param_into_net
         >>> # Prepare the dataset for explaining and evaluation, e.g., Cifar10
         >>> dataset = get_dataset('/path/to/Cifar10_dataset')
-        >>> labels = ['airplane', 'automobile', 'bird', 'cat', 'deer', 'dog', 'frog', 'horse', 'ship', 'turck']
+        >>> labels = ['airplane', 'automobile', 'bird', 'cat', 'deer', 'dog', 'frog', 'horse', 'ship', 'truck']
         >>> # load checkpoint to a network, e.g. checkpoint of resnet50 trained on Cifar10
         >>> param_dict = load_checkpoint("checkpoint.ckpt")
-        >>> net = resnet50(len(classes))
+        >>> net = resnet50(len(labels))
         >>> activation_fn = Softmax()
         >>> load_param_into_net(net, param_dict)
         >>> gbp = GuidedBackprop(net)
         >>> gradient = Gradient(net)
         >>> explainers = [gbp, gradient]
-        >>> faithfulness = Faithfulness(len(labels), "NaiveFaithfulness", activation_fn)
+        >>> faithfulness = Faithfulness(len(labels), activation_fn, "NaiveFaithfulness")
         >>> benchmarkers = [faithfulness]
         >>> runner = ImageClassificationRunner("./summary_dir", (dataset, labels), net, activation_fn)
         >>> runner.register_saliency(explainers=explainers, benchmarkers=benchmarkers)
@@ -302,6 +305,8 @@ class ImageClassificationRunner:
                 ds.config.set_seed(self._DATASET_SEED)
                 for idx, next_element in enumerate(self._dataset):
                     now = time()
+                    self._spaced_print("Start running {}-th explanation data for {}......".format(
+                        idx, exp.__class__.__name__), end='')
                     self._run_exp_step(next_element, exp, sample_id_labels, summary)
                     self._spaced_print("Finish writing {}-th explanation data for {}. Time elapsed: "
                                        "{:.3f} s".format(idx, exp.__class__.__name__, time() - now), end='')
@@ -320,12 +325,17 @@ class ImageClassificationRunner:
                 ds.config.set_seed(self._DATASET_SEED)
                 for idx, next_element in enumerate(self._dataset):
                     now = time()
+                    self._spaced_print("Start running {}-th explanation data for {}......".format(
+                        idx, exp.__class__.__name__), end='')
                     saliency_dict_lst = self._run_exp_step(next_element, exp, sample_id_labels, summary)
                     self._spaced_print(
                         "Finish writing {}-th batch explanation data for {}. Time elapsed: {:.3f} s".format(
                             idx, exp.__class__.__name__, time() - now), end='')
                     for bench in self._benchmarkers:
                         now = time()
+                        self._spaced_print(
+                            "Start running {}-th batch {} data for {}......".format(
+                                idx, bench.__class__.__name__, exp.__class__.__name__), end='')
                         self._run_exp_benchmark_step(next_element, exp, bench, saliency_dict_lst)
                         self._spaced_print(
                             "Finish running {}-th batch {} data for {}. Time elapsed: {:.3f} s".format(
@@ -408,29 +418,24 @@ class ImageClassificationRunner:
         inputs, labels, _ = self._unpack_next_element(next_element)
         for idx, inp in enumerate(inputs):
             inp = _EXPAND_DIMS(inp, 0)
-            saliency_dict = saliency_dict_lst[idx]
-            for label, saliency in saliency_dict.items():
-                if isinstance(benchmarker, Localization):
-                    _, _, bboxes = self._unpack_next_element(next_element, True)
-                    if label in labels[idx]:
-                        res = benchmarker.evaluate(explainer, inp, targets=label, mask=bboxes[idx][label],
-                                                   saliency=saliency)
-                        if np.any(res == np.nan):
-                            res = np.zeros_like(res)
+            if isinstance(benchmarker, LabelAgnosticMetric):
+                res = benchmarker.evaluate(explainer, inp)
+                benchmarker.aggregate(res)
+            else:
+                saliency_dict = saliency_dict_lst[idx]
+                for label, saliency in saliency_dict.items():
+                    if isinstance(benchmarker, Localization):
+                        _, _, bboxes = self._unpack_next_element(next_element, True)
+                        if label in labels[idx]:
+                            res = benchmarker.evaluate(explainer, inp, targets=label, mask=bboxes[idx][label],
+                                                       saliency=saliency)
+                            benchmarker.aggregate(res, label)
+                    elif isinstance(benchmarker, LabelSensitiveMetric):
+                        res = benchmarker.evaluate(explainer, inp, targets=label, saliency=saliency)
                         benchmarker.aggregate(res, label)
-                elif isinstance(benchmarker, LabelSensitiveMetric):
-                    res = benchmarker.evaluate(explainer, inp, targets=label, saliency=saliency)
-                    if np.any(res == np.nan):
-                        res = np.zeros_like(res)
-                    benchmarker.aggregate(res, label)
-                elif isinstance(benchmarker, LabelAgnosticMetric):
-                    res = benchmarker.evaluate(explainer, inp)
-                    if np.any(res == np.nan):
-                        res = np.zeros_like(res)
-                    benchmarker.aggregate(res)
-                else:
-                    raise TypeError('Benchmarker must be one of LabelSensitiveMetric or LabelAgnosticMetric, but'
-                                    'receive {}'.format(type(benchmarker)))
+                    else:
+                        raise TypeError('Benchmarker must be one of LabelSensitiveMetric or LabelAgnosticMetric, but'
+                                        'receive {}'.format(type(benchmarker)))
 
     def _verify_data(self):
         """Verify dataset and labels."""
@@ -496,7 +501,7 @@ class ImageClassificationRunner:
                 if explainer.__class__ in explainer_classes:
                     raise ValueError(f"Repeated {explainer.__class__.__name__} explainer! "
                                      "Please make sure all explainers' class is distinct.")
-                if explainer.model != self._network:
+                if explainer.network is not self._network:
                     raise ValueError(f"The network of {explainer.__class__.__name__} explainer is different "
                                      "instance from network of runner. Please make sure they are the same "
                                      "instance.")
@@ -717,4 +722,5 @@ class ImageClassificationRunner:
     @classmethod
     def _spaced_print(cls, message, *args, **kwargs):
         """Spaced message printing."""
-        print(cls._SPACER.format(message), *args, **kwargs)
+        # workaround to print logs starting new line in case line width mismatch.
+        print(cls._SPACER.format(message))

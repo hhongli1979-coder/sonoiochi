@@ -18,6 +18,7 @@
 #include <thread>
 #include <memory>
 #include "runtime/device/cpu/cpu_device_address.h"
+#include "ir/tensor.h"
 
 namespace mindspore {
 bool InitRandomNormal(float mean, float stddev, std::vector<int64_t> out_shape, int64_t seed, int64_t seed2,
