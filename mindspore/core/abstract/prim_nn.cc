@@ -108,7 +108,8 @@ AbstractBasePtr InferImplPoolingGrad(const AnalysisEnginePtr &, const PrimitiveP
   return ret;
 }
 
-void FusedBatchNormCheckDim(const PrimitivePtr &primitive, const AbstractBasePtrList &args_spec_list, const size_t args_required_size) {
+void FusedBatchNormCheckDim(const PrimitivePtr &primitive, const AbstractBasePtrList &args_spec_list,
+                            const size_t args_required_size) {
   // check dimension, x > 1, others equal 1
   const std::string op_name = primitive->name();
   for (std::size_t i = 0; i < args_required_size; ++i) {
