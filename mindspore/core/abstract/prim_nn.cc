@@ -108,10 +108,10 @@ AbstractBasePtr InferImplPoolingGrad(const AnalysisEnginePtr &, const PrimitiveP
   return ret;
 }
 
-void FusedBatchNormCheckDim(const PrimitivePtr &primitive, const AbstractBasePtrList &args_spec_list) {
+void FusedBatchNormCheckDim(const PrimitivePtr &primitive, const AbstractBasePtrList &args_spec_list, const size_t args_required_size) {
   // check dimension, x > 1, others equal 1
   const std::string op_name = primitive->name();
-  for (std::size_t i = 0; i < args_spec_list.size(); ++i) {
+  for (std::size_t i = 0; i < args_required_size; ++i) {
     AbstractTensorPtr arg = CheckArg<AbstractTensor>(op_name, args_spec_list, i);
     ShapePtr arg_shape = dyn_cast<Shape>(arg->GetShapeTrack());
     if (arg_shape == nullptr) {
@@ -138,11 +138,12 @@ AbstractBasePtr InferImplFusedBatchNorm(const AnalysisEnginePtr &, const Primiti
                                         const AbstractBasePtrList &args_spec_list) {
   // Inputs: five tensors(x, gamma, beta, mean, variance).
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 5);
+  const int args_required_size = 5;
+  CheckRequiredArgsSize(op_name, args_spec_list, args_required_size);
   MS_EXCEPTION_IF_NULL(args_spec_list[0]);
   MS_LOG(DEBUG) << "InferImplFusedBatchNorm args0:" << args_spec_list[0]->ToString()
                 << ", arg1:" << args_spec_list[1]->ToString();
-  FusedBatchNormCheckDim(primitive, args_spec_list);
+  FusedBatchNormCheckDim(primitive, args_spec_list, args_required_size);
 
   auto input = args_spec_list[0];
   auto input_shape = dyn_cast<Shape>(input->GetShapeTrack());
@@ -152,7 +153,7 @@ AbstractBasePtr InferImplFusedBatchNorm(const AnalysisEnginePtr &, const Primiti
     MS_LOG(EXCEPTION) << "Input shape size should >= 2.";
   }
 
-  for (size_t i = 1; i < args_spec_list.size(); ++i) {
+  for (size_t i = 1; i < args_required_size; ++i) {
     auto arg_shape = dyn_cast<Shape>(args_spec_list[i]->GetShapeTrack());
     MS_EXCEPTION_IF_NULL(arg_shape);
     const auto &arg_shape_list = arg_shape->shape();
@@ -170,7 +171,7 @@ AbstractBasePtr InferImplFusedBatchNorm(const AnalysisEnginePtr &, const Primiti
   (void)CheckTensorDType(input_tensor, {kFloat16, kFloat32}, "param 0 of FusedBatchNorm should be %s");
 
   AbstractTensorPtrList tensorPtrList = std::vector<AbstractTensorPtr>();
-  for (size_t i = 1; i < args_spec_list.size(); ++i) {
+  for (size_t i = 1; i < args_required_size; ++i) {
     auto param = CheckArg<AbstractTensor>(op_name, args_spec_list, i);
     tensorPtrList.push_back(param);
   }
