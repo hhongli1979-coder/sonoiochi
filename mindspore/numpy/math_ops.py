@@ -22,7 +22,7 @@ from .utils import _infer_out_shape, _is_scalar, _check_axis_valid, _get_device_
 
 def mean(a, axis=None, keepdims=False):
     """
-    Compute the arithmetic mean along the specified axis.
+    Computes the arithmetic mean along the specified axis.
 
     Returns the average of the array elements. The average is taken
     over the flattened array by default, otherwise over the specified
@@ -56,6 +56,7 @@ def mean(a, axis=None, keepdims=False):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> a = np.arange(6, dtype='float32')
         >>> output = np.mean(a, 0)
         >>> print(output)
@@ -103,6 +104,7 @@ def inner(a, b):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> a = np.ones((5, 3))
         >>> b = np.ones((2, 7, 3))
         >>> output = np.inner(a, b)
