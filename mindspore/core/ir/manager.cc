@@ -654,6 +654,16 @@ void FuncGraphManager::ReplaceIsolateNode(const AnfNodePtr &old_node, const AnfN
   isolate_nodes_.insert(new_node);
 }
 
+void FuncGraphManager::ClearIsolateNodes() {
+  // If FuncGraph A has IsolateNode which input is FuncGraph B, B had been add to FuncGraph A's valuenode
+  // by AddFuncGraph api, so if that isolate node is totoaly unused after AutoMonad, FuncGraph B should
+  // be removed from FuncGraph A's valuenode, otherwise it will confuse FVTotalComputer.
+  std::vector<AnfNodePtr> isolate_nodes_vec(isolate_nodes_.cbegin(), isolate_nodes_.cend());
+  auto drop_func_graphs = MaybeDropNodes(isolate_nodes_vec);
+  MaybeDropFuncGraphs(*drop_func_graphs);
+  isolate_nodes_.clear();
+}
+
 void FuncGraphTransaction::SetParameters(FuncGraphPtr fg, const std::vector<AnfNodePtr> &params) {
   changes_.emplace_back(Change::kTxSetParams, ArgsOfSetParams{fg, params});
 }
