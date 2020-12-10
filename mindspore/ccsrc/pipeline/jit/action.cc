@@ -108,6 +108,20 @@ FuncGraphPtr Renormalize(const ResourcePtr &res, const FuncGraphPtr &func_graph,
   MsProfile::StatTime("renormalize.specialize", t3 - t2);
 #endif
   MS_LOG(DEBUG) << "Renormalize end";
+
+  // Remove isolate/order nodes;
+  MS_EXCEPTION_IF_NULL(ret);
+  ret->ClearOrderList();
+  ret->ClearIsolateNodes();
+  for (auto fg : ret->func_graphs_used_total()) {
+    if (fg) {
+      fg->ClearOrderList();
+      fg->ClearIsolateNodes();
+    }
+  }
+  MS_EXCEPTION_IF_NULL(ret->manager());
+  res->manager()->ClearIsolateNodes();
+
   return ret;
 }
 
