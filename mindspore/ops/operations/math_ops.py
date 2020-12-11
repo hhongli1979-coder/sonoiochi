@@ -3636,49 +3636,6 @@ class Atan2(_MathBinaryOp):
     """
 
 
-class SquareSumAll(PrimitiveWithInfer):
-    """
-    Returns the square sum of a tensor element-wise
-
-    Inputs:
-        - **input_x1** (Tensor) - The input tensor. The data type must be float16 or float32.
-        - **input_x2** (Tensor) - The input tensor has the same type and shape as the `input_x1`.
-
-    Note:
-        SquareSumAll only supports float16 and float32 data type.
-
-    Outputs:
-        - **output_y1** (Tensor) - The same type as the `input_x1`.
-        - **output_y2** (Tensor) - The same type as the `input_x1`.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> input_x1 = Tensor(np.array([0, 0, 2, 0]), mindspore.float32)
-        >>> input_x2 = Tensor(np.array([0, 0, 2, 4]), mindspore.float32)
-        >>> square_sum_all = ops.SquareSumAll()
-        >>> output = square_sum_all(input_x1, input_x2)
-        >>> print(output)
-        (Tensor(shape=[], dtype=Float32, value= 4),
-         Tensor(shape=[], dtype=Float32, value= 20))
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize SquareSumAll"""
-
-    def infer_shape(self, x_shape, y_shape):
-        validator.check("x1_shape", x_shape, "x2_shape", y_shape, Rel.EQ, self.name)
-        return [], []
-
-    def infer_dtype(self, x_type, y_type):
-        valid_types = (mstype.float16, mstype.float32)
-        validator.check_tensor_dtype_valid('x1_type', x_type, valid_types, self.name)
-        validator.check_tensor_dtype_valid('x2_type', y_type, valid_types, self.name)
-        return x_type, y_type
-
-
 class BitwiseAnd(_BitwiseBinaryOp):
     """
     Returns bitwise `and` of two tensors element-wise.

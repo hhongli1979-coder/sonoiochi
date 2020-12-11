@@ -26,6 +26,7 @@ from ..._checkparam import Validator as validator
 
 
 __all__ = ['ReduceLogSumExp',
+           'SquareSumAll',
            'Range',
            'LGamma',
            'DiGamma',
@@ -37,6 +38,9 @@ __all__ = ['ReduceLogSumExp',
            'MatDet',
            ]
 
+@constexpr
+def _check_shape_same(x, x_shape, y, y_shape, name):
+    validator.check(x, x_shape, y, y_shape, prim_name=name)
 
 @constexpr
 def _check_input_dtype(param_name, input_dtype, allow_dtypes, cls_name):
@@ -95,6 +99,58 @@ class ReduceLogSumExp(Cell):
         sumexp = self.sum(exp, self.axis)
         logsumexp = self.log(sumexp)
         return logsumexp
+
+
+
+class SquareSumAll(Cell):
+    r"""
+    Returns the square sum of a tensor element-wise
+
+    Inputs:
+        - **input_x1** (Tensor) - The input tensor. The data type must be float16 or float32.
+        - **input_x2** (Tensor) - The input tensor has the same type and shape as the `input_x1`.
+
+    Note:
+        SquareSumAll only supports float16 and float32 data type.
+
+    Outputs:
+        - **output_y1** (Tensor) - The same type as the `input_x1`.
+        - **output_y2** (Tensor) - The same type as the `input_x1`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x1 = Tensor(np.array([0, 0, 2, 0]), mindspore.float32)
+        >>> input_x2 = Tensor(np.array([0, 0, 2, 4]), mindspore.float32)
+        >>> square_sum_all = nn.SquareSumAll()
+        >>> output = square_sum_all(input_x1, input_x2)
+        >>> print(output)
+        (Tensor(shape=[], dtype=Float32, value= 4),
+         Tensor(shape=[], dtype=Float32, value= 20))
+    """
+
+    def __init__(self):
+        super(SquareSumAll, self).__init__()
+        self.dtype = P.DType()
+        self.dshape = P.Shape()
+        self.square = P.Square()
+        self.reduce_sum = P.ReduceSum(keep_dims=False)
+
+    def construct(self, input_x1, input_x2):
+        x1_dtype = self.dtype(input_x1)
+        x2_dtype = self.dtype(input_x2)
+        _check_input_dtype("input_x1", x1_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        _check_input_dtype("input_x2", x2_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        x1_shape = self.dshape(input_x1)
+        x2_shape = self.dshape(input_x2)
+        _check_shape_same("x1_shape", x1_shape, "x2_shape", x2_shape, self.cls_name)
+
+        x1 = self.square(input_x1)
+        output_y1 = self.reduce_sum(x1, ())
+        x2 = self.square(input_x2)
+        output_y2 = self.reduce_sum(x2, ())
+        return output_y1, output_y2
 
 
 class Range(Cell):
