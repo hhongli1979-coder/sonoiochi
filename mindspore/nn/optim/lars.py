@@ -19,6 +19,7 @@ from mindspore.ops import functional as F
 from mindspore._checkparam import Validator as validator
 from mindspore.common import Tensor, Parameter, dtype as mstype
 from .optimizer import _grad_scale, Optimizer
+from ..layer.math import SquareSumAll
 
 _lars_opt = C.MultitypeFuncGraph("lars_opt")
 
@@ -27,7 +28,7 @@ _lars_opt = C.MultitypeFuncGraph("lars_opt")
 def _tensor_run_opt(lars, learning_rate, weight_decay, gradient, weight, decay_flag, lars_flag):
     """Apply lars optimizer to the weight parameter."""
     if lars_flag:
-        op_reduce_sum = P.SquareSumAll()
+        op_reduce_sum = SquareSumAll()
         w_square_sum, grad_square_sum = op_reduce_sum(weight, gradient)
         if decay_flag:
             grad_t = lars(weight, gradient, w_square_sum, grad_square_sum, weight_decay, learning_rate)
