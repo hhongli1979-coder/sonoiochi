@@ -38,7 +38,7 @@
 #include "backend/optimizer/ascend/mindir/sparse_softmax_cross_entropy_with_logits_unify_mindir.h"
 #include "backend/optimizer/ascend/mindir/maxpool_with_argmax_unify_mindir.h"
 #include "backend/optimizer/ascend/mindir/maxpool_grad_with_argmax_unify_mindir.h"
-#include "backend/optimizer/ascend/mindir/grad_sparse_softmax_cross_entropy_with_logits_unify_mindir.h"
+//#include "backend/optimizer/ascend/mindir/grad_sparse_softmax_cross_entropy_with_logits_unify_mindir.h"
 #include "backend/optimizer/ascend/mindir/conv2d_unify_mindir.h"
 #include "backend/optimizer/ascend/mindir/conv2d_backprop_input_unify_mindir.h"
 #include "backend/optimizer/ascend/mindir/conv2d_backprop_filter_unify_mindir.h"
