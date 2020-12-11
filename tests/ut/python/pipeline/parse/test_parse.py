@@ -37,8 +37,8 @@ from ...ut_filter import non_graph_engine
 # pylint: disable=W0613,W0612
 # W0613: unused-argument
 
-@pytest.fixture
-def enable_check_bprop():
+@pytest.fixture(name='enable_check_bprop')
+def fixture_enable_check_bprop():
     context.set_context(check_bprop=True)
     yield
     context.set_context(check_bprop=False)
