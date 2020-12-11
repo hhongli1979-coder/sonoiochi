@@ -33,13 +33,12 @@
 
 cfg_unet = {
     'lr': 0.0001,
-    'epochs': 10,
+    'epochs': 100,
     'distribute_epochs': 1600,
-    'batchsize': 2,
+    'batchsize': 12,
     'cross_valid_ind': 1,
     'num_classes': 2,
     'num_channels': 1,
-
     'keep_checkpoint_max': 10,
     'weight_decay': 0.0005,
     'loss_scale': 1024.0,
