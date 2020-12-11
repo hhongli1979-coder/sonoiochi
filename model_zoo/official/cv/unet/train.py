@@ -25,6 +25,7 @@ from mindspore.communication.management import init, get_group_size
 from mindspore.train.callback import CheckpointConfig, ModelCheckpoint
 from mindspore.context import ParallelMode
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
+from mindspore.train.callback import TimeMonitor, LossMonitor
 
 from src.unet import UNet
 from src.data_loader import create_dataset
