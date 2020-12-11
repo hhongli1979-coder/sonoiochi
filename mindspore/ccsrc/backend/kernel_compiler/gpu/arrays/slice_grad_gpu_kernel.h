@@ -39,8 +39,9 @@ class SliceGradGpuKernel : public GpuKernel {
     T *dy = GetDeviceAddress<T>(inputs, 0);
     T *dx = GetDeviceAddress<T>(outputs, 0);
     FillDeviceArray(outputs[0]->size / sizeof(T), dx, 0.f, reinterpret_cast<cudaStream_t>(stream_ptr));
-    CalSliceGrad(output_size_ / sizeof(T), dy, input_shape_, begin_, size_, dx,
-                 reinterpret_cast<cudaStream_t>(stream_ptr));
+    CalSlice4DGrad(begin_[0], begin_[1], begin_[2], begin_[3], size_[0], size_[1], size_[2], size_[3], input_shape_[0],
+                   input_shape_[1], input_shape_[2], input_shape_[3], dy, dx,
+                   reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
 

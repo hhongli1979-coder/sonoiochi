@@ -32,12 +32,11 @@ from src.loss import CrossEntropyWithLogits
 from src.utils import StepLossTimeMonitor
 from src.config import cfg_unet
 
-device_id = int(os.getenv('DEVICE_ID'))
-context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False, device_id=device_id)
 
 mindspore.set_seed(1)
 
-def train_net(data_dir,
+def train_net(device_target,
+              data_dir,
               cross_valid_ind=1,
               epochs=400,
               batch_size=16,
@@ -53,6 +52,7 @@ def train_net(data_dir,
         context.set_auto_parallel_context(parallel_mode=parallel_mode,
                                           device_num=group_size,
                                           gradients_mean=False)
+        ckpt_save_dir =  config.save_checkpoint_path + "ckpt_" + str(get_rank()) + "/"   
     net = UNet(n_channels=cfg['num_channels'], n_classes=cfg['num_classes'])
 
     if cfg['resume']:
@@ -60,25 +60,33 @@ def train_net(data_dir,
         load_param_into_net(net, param_dict)
 
     criterion = CrossEntropyWithLogits()
-    train_dataset, _ = create_dataset(data_dir, epochs, batch_size, True, cross_valid_ind, run_distribute)
+    repeat_num = epochs
+    if device_target == "GPU":
+        repeat_num = 1
+    train_dataset, _ = create_dataset(data_dir, repeat_num, batch_size, True, cross_valid_ind, run_distribute)
     train_data_size = train_dataset.get_dataset_size()
     print("dataset length is:", train_data_size)
-    ckpt_config = CheckpointConfig(save_checkpoint_steps=train_data_size,
+    ckpt_config = CheckpointConfig(save_checkpoint_steps=train_data_size*10,
                                    keep_checkpoint_max=cfg['keep_checkpoint_max'])
+
     ckpoint_cb = ModelCheckpoint(prefix='ckpt_unet_medical_adam',
-                                 directory='./ckpt_{}/'.format(device_id),
+                                 directory=ckpt_save_dir,
                                  config=ckpt_config)
 
     optimizer = nn.Adam(params=net.trainable_params(), learning_rate=lr, weight_decay=cfg['weight_decay'],
                         loss_scale=cfg['loss_scale'])
+    if device_target == "GPU":
+        optimizer = nn.AdamWeightDecay(params=net.trainable_params(), learning_rate=lr)
 
     loss_scale_manager = mindspore.train.loss_scale_manager.FixedLossScaleManager(cfg['FixedLossScaleManager'], False)
 
     model = Model(net, loss_fn=criterion, loss_scale_manager=loss_scale_manager, optimizer=optimizer, amp_level="O3")
 
     print("============== Starting Training ==============")
-    model.train(1, train_dataset, callbacks=[StepLossTimeMonitor(batch_size=batch_size), ckpoint_cb],
-                dataset_sink_mode=False)
+    # model.train(1, train_dataset, callbacks=[StepLossTimeMonitor(batch_size=batch_size), ckpoint_cb],
+    #             dataset_sink_mode=False)
+    model.train(epochs, train_dataset, callbacks=[TimeMonitor(data_size=train_data_size), ckpoint_cb, LossMonitor()],
+                dataset_sink_mode=True)
     print("============== End Training ==============")
 
 
@@ -87,6 +95,8 @@ def train_net(data_dir,
 def get_args():
     parser = argparse.ArgumentParser(description='Train the UNet on images and target masks',
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+    parser.add_argument('--device_target', type=str, default="GPU", choices=['Ascend', 'GPU'],
+                         help='device where the code will be implemented (default: Ascend)')
     parser.add_argument('-d', '--data_url', dest='data_url', type=str, default='data/',
                         help='data directory')
     parser.add_argument('-t', '--run_distribute', type=ast.literal_eval,
@@ -99,9 +109,14 @@ if __name__ == '__main__':
     logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
     args = get_args()
     print("Training setting:", args)
+    context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, save_graphs=False)
+    if args.device_target == "Ascend":
+        device_id = int(os.getenv('DEVICE_ID'))
+        ontext.set_context(device_id=device_id)
 
     epoch_size = cfg_unet['epochs'] if not args.run_distribute else cfg_unet['distribute_epochs']
-    train_net(data_dir=args.data_url,
+    train_net(device_target=args.device_target,
+              data_dir=args.data_url,
               cross_valid_ind=cfg_unet['cross_valid_ind'],
               epochs=epoch_size,
               batch_size=cfg_unet['batchsize'],
