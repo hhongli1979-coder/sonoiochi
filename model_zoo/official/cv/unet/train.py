@@ -44,7 +44,7 @@ def train_net(device_target,
               run_distribute=False,
               cfg=None):
 
-
+    ckpt_save_dir = cfg['save_checkpoint_path']
     if run_distribute:
         init()
         group_size = get_group_size()
