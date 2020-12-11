@@ -67,7 +67,7 @@ def train_net(device_target,
     train_dataset, _ = create_dataset(data_dir, repeat_num, batch_size, True, cross_valid_ind, run_distribute)
     train_data_size = train_dataset.get_dataset_size()
     print("dataset length is:", train_data_size)
-    ckpt_config = CheckpointConfig(save_checkpoint_steps=train_data_size*10,
+    ckpt_config = CheckpointConfig(save_checkpoint_steps=train_data_size*100,
                                    keep_checkpoint_max=cfg['keep_checkpoint_max'])
 
     ckpoint_cb = ModelCheckpoint(prefix='ckpt_unet_medical_adam',
@@ -76,8 +76,8 @@ def train_net(device_target,
 
     optimizer = nn.Adam(params=net.trainable_params(), learning_rate=lr, weight_decay=cfg['weight_decay'],
                         loss_scale=cfg['loss_scale'])
-    if device_target == "GPU":
-        optimizer = nn.AdamWeightDecay(params=net.trainable_params(), learning_rate=lr)
+    # if device_target == "GPU":
+    #     optimizer = nn.AdamWeightDecay(params=net.trainable_params(), learning_rate=lr)
 
     loss_scale_manager = mindspore.train.loss_scale_manager.FixedLossScaleManager(cfg['FixedLossScaleManager'], False)
 

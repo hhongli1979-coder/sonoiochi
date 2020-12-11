@@ -33,9 +33,9 @@
 
 cfg_unet = {
     'lr': 0.0001,
-    'epochs': 100,
+    'epochs': 1,
     'distribute_epochs': 1600,
-    'batchsize': 12,
+    'batchsize': 2,
     'cross_valid_ind': 1,
     'num_classes': 2,
     'num_channels': 1,
