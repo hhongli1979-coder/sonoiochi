@@ -15,6 +15,8 @@
  */
 
 #include <vector>
+#include <string>
+#include <algorithm>
 #include "backend/optimizer/ascend/mindir/sparse_softmax_cross_entropy_with_logits_unify_mindir.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/optimizer/common/helper.h"
