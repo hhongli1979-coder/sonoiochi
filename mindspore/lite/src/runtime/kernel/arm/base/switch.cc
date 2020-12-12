@@ -53,13 +53,13 @@ int SwitchCPUKernel::ReSize() { return RET_ERROR; }
 // output: true-data*n, false-data*n
 int SwitchCPUKernel::Run() {
   MS_ASSERT(in_tensors_.size() >= 2);
-  MS_ASSERT(out_tensors_.size() == 2 * in_tensors_.size());
   auto bool_tensor = in_tensors_.front();
   MS_ASSERT(bool_tensor != nullptr);
   MS_ASSERT(bool_tensor->data_type() == kNumberTypeBool);
   MS_ASSERT(bool_tensor->shape().size() == 1);
   MS_ASSERT(bool_tensor->shape().front() == 1);
   auto active = static_cast<bool *>(bool_tensor->data_c());
+  MS_LOG(ERROR) << "switch bool result: " << *active;
   if (active == nullptr) {
     MS_LOG(ERROR) << "data of bool tensor is nullptr";
     return lite::RET_NULL_PTR;
@@ -78,6 +78,7 @@ int SwitchCPUKernel::Run() {
       MS_LOG(ERROR) << "input tensor or output tensor have not been malloced";
       return lite::RET_NULL_PTR;
     }
+    MS_LOG(ERROR) << "switch input result: " << input[0];
     memcpy(output, input, in_tensor->Size());
   }
   return RET_OK;
