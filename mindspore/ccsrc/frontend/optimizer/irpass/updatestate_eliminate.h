@@ -33,7 +33,7 @@ namespace irpass {
 // if the partial only be UpdateState's input, the partial should be eliminate in inline pass without Auto_monad.
 // so need eliminate the updatestate. (the updatestate should be replaced by monad)
 class UpdatestateEliminater : public AnfVisitor {
-public:
+ public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     if (!IsPrimitiveCNode(node, prim::kPrimUpdateState) || node->func_graph() == nullptr) {
       return nullptr;
