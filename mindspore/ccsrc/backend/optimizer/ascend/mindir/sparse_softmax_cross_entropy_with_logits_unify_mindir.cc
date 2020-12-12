@@ -50,13 +50,14 @@ CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_
   MS_EXCEPTION_IF_NULL(sparse_softmax_node);
 
   std::vector<size_t> logits_shape = AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 0);
-
-  if (logits_shape.size() - 1 < 0) {
+  int64_t depth;
+  if (logits_shape.size() >= 1) {
+    size_t index = logits_shape.size() - 1;
+    depth = logits_shape[index];
+  } else {
     MS_LOG(EXCEPTION) << "logits's shape of sparse_softmax_cross_entropy_with_logits is empty.";
   }
-  size_t index = logits_shape.size() - 1;
 
-  int64_t depth = logits_shape[index];
   auto value_on = std::make_shared<tensor::Tensor>(1.0, kFloat32);
   auto value_on_node = CreateValueNode(value_on, kNumberTypeFloat32);
   MS_EXCEPTION_IF_NULL(value_on_node);
