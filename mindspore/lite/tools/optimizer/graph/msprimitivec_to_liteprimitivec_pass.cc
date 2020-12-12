@@ -77,7 +77,7 @@ bool MsprimitivecToLiteprimitivecPass::Run(const FuncGraphPtr &func_graph) {
       attr->activationType = schema::ActivationType_RELU6;
       attr->hasBias = true;
 
-      attr->channelOut = ms_conv2d_primitive->get_out_channel();
+      attr->channelOut = ms_conv2d_primitive->get_output_channel();
       attr->padUp = ms_conv2d_primitive->get_pad().at(0);
       attr->padDown = ms_conv2d_primitive->get_pad().at(1);
       attr->padLeft = ms_conv2d_primitive->get_pad().at(2);
