@@ -50,10 +50,11 @@ CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_
   MS_EXCEPTION_IF_NULL(sparse_softmax_node);
 
   std::vector<size_t> logits_shape = AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 0);
-  int index = logits_shape.size() - 1;
-  if (index < 0) {
+
+  if (logits_shape.size() - 1 < 0) {
     MS_LOG(EXCEPTION) << "logits's shape of sparse_softmax_cross_entropy_with_logits is empty.";
   }
+  size_t index = logits_shape.size() - 1;
 
   int64_t depth = logits_shape[index];
   auto value_on = std::make_shared<tensor::Tensor>(1.0, kFloat32);
@@ -113,11 +114,13 @@ CNodePtr CreateSoftmaxCrossEntropyWithLogits(const FuncGraphPtr &graph, const CN
   softmax_node->set_scope(sparse_softmax_node->scope());
 
   std::vector<size_t> labels_shape = AnfAlgo::GetOutputInferShape(one_hot_node, 0);
-  if (labels_shape.size() < 1) {
+  std::vector<size_t> loss_shape;
+  if (labels_shape.size() > 0) {
+    loss_shape.emplace_back(labels_shape[0]);
+  } else {
     MS_LOG(EXCEPTION) << "one_hot output's shape is empty.";
   }
-  std::vector<size_t> loss_shape;
-  loss_shape.emplace_back(labels_shape[0]);
+
   auto shapes = {loss_shape, AnfAlgo::GetOutputInferShape(one_hot_node, 0)};
   auto data_types = AnfAlgo::GetOutputInferDataType(one_hot_node, 0);
   auto types = {data_types, data_types};
@@ -140,11 +143,13 @@ CNodePtr CreateSoftmaxCrossEntropyWithLogits(const FuncGraphPtr &graph, const CN
   softmax_node->set_scope(sparse_softmax_node->scope());
 
   std::vector<size_t> labels_shape = AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 0);
-  if (labels_shape.size() < 1) {
+  std::vector<size_t> loss_shape;
+  if (labels_shape.size() > 0) {
+    loss_shape.emplace_back(labels_shape[0]);
+  } else {
     MS_LOG(EXCEPTION) << "sparse_softmat_cross_entropy_with_logits output's shape is empty.";
   }
-  std::vector<size_t> loss_shape;
-  loss_shape.emplace_back(labels_shape[0]);
+
   auto shapes = {loss_shape, labels_shape};
   auto data_types = AnfAlgo::GetPrevNodeOutputInferDataType(sparse_softmax_node, 0);
   auto types = {data_types, data_types};
