@@ -153,6 +153,13 @@ class OrderedSet {
     MS_LOG(EXCEPTION) << "back() on empty OrderedSet";
   }
 
+  T front() {
+    if (ordered_data_.size() != 0) {
+      return ordered_data_.front();
+    }
+    MS_LOG(EXCEPTION) << "front() on empty OrderedSet";
+  }
+
   // Return true if there are no common elements
   bool is_disjoint(const OrderedSet &other) {
     for (auto &item : other.ordered_data_) {
