@@ -50,7 +50,7 @@ CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_
   MS_EXCEPTION_IF_NULL(sparse_softmax_node);
 
   std::vector<size_t> logits_shape = AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 0);
-  if (logits_shape.empty()) {
+  if (logits_shape.size() < 1) {
     MS_LOG(EXCEPTION) << "logits's shape of sparse_softmax_cross_entropy_with_logits is empty.";
   }
 
@@ -112,7 +112,7 @@ CNodePtr CreateSoftmaxCrossEntropyWithLogits(const FuncGraphPtr &graph, const CN
   softmax_node->set_scope(sparse_softmax_node->scope());
 
   std::vector<size_t> labels_shape = AnfAlgo::GetOutputInferShape(one_hot_node, 0);
-  if (labels_shape.empty()) {
+  if (labels_shape.size() < 1) {
     MS_LOG(EXCEPTION) << "one_hot output's shape is empty.";
   }
   std::vector<size_t> loss_shape(labels_shape.begin(), labels_shape.begin() + 1);
@@ -138,7 +138,7 @@ CNodePtr CreateSoftmaxCrossEntropyWithLogits(const FuncGraphPtr &graph, const CN
   softmax_node->set_scope(sparse_softmax_node->scope());
 
   std::vector<size_t> labels_shape = AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 0);
-  if (labels_shape.empty()) {
+  if (labels_shape.size() < 1) {
     MS_LOG(EXCEPTION) << "sparse_softmat_cross_entropy_with_logits output's shape is empty.";
   }
   std::vector<size_t> loss_shape(labels_shape.begin(), labels_shape.begin() + 1);
