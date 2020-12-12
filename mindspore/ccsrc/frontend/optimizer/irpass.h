@@ -90,6 +90,9 @@ class OptimizeIRPassLib {
   SubstitutionPtr replace_applicator_;
   SubstitutionPtr specialize_transform_;
 
+  // UpdateState eliminate
+  SubstitutionPtr updatestate_eliminater_;
+
   // Incorporation
   SubstitutionPtr incorporate_getitem_set_;
   SubstitutionPtr incorporate_getitem_from_param_;
