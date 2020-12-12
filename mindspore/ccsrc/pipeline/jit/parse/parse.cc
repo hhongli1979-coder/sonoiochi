@@ -1653,6 +1653,32 @@ AnfNodePtr FindPhis(const std::unordered_map<ParameterPtr, AnfNodePtr> &removabl
   return FindPhis(removable_phis, iter->second);
 }
 
+static void MoveToOrderList(const FuncGraphManagerPtr &mgr, const AnfNodePtr &phi, const AnfNodePtr &node) {
+  auto cnode = dyn_cast<CNode>(node);
+  if (cnode == nullptr) {
+    return;
+  }
+  bool used = mgr->node_users().find(node) != mgr->node_users().end();
+  if (used) {
+    // Do not move used cnode.
+    return;
+  }
+  // All inputs should be Parameter.
+  for (size_t i = 1; i < cnode->size(); ++i) {
+    auto &input = cnode->inputs().at(i);
+    if (!input->isa<Parameter>()) {
+      return;
+    }
+  }
+  // Move cnode from original graph to current graph,
+  // and put it at the front of order list.
+  auto fg = phi->func_graph();
+  cnode->func_graph()->DropNode(cnode);
+  cnode->set_func_graph(fg);
+  cnode->set_scope(phi->scope());
+  fg->PrependOrderList(cnode);
+}
+
 void Parser::RemoveUnnecessaryPhis() {
   // merge all removable phis to one map;
   std::unordered_map<ParameterPtr, AnfNodePtr> removable_phis;
@@ -1674,6 +1700,11 @@ void Parser::RemoveUnnecessaryPhis() {
     auto phi = phis[LongToSize(idx)];
     auto new_node = FindPhis(removable_phis, phi);
     MS_LOG(DEBUG) << "phi " << phi->DebugString() << " to " << new_node->DebugString();
+    if (new_node->isa<CNode>() && (phi->func_graph() != new_node->func_graph())) {
+      // When phi parameter replaced by cnode from other graph,
+      // we should move the cnode to order list.
+      MoveToOrderList(mng, phi, new_node);
+    }
     mng->Replace(phi, new_node);
   }
   // remove the parameter
