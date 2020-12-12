@@ -256,7 +256,7 @@ class Tensor(Tensor_):
 
     def asnumpy(self):
         """Convert tensor to numpy array."""
-        return Tensor_.asnumpy(self)
+        return Tensor_.asnumpy(self).copy()
 
     def all(self, axis=(), keep_dims=False):
         """
