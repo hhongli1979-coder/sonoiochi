@@ -8,7 +8,6 @@ CFLAGS = -g
 CFLAGS += -I ../mindspore/lite  \
 -I ../third_party/protobuf/src -I ../mindspore/lite/build/_deps/protobuf-src/src/
 
-#LDFLAGS += ../build/mindspore/_deps/protobuf-src/_build/libprotobuf.a
 LDFLAGS += ../mindspore/lite/build/_deps/protobuf-src/_build/libprotobuf.a
 
 all:$(APP)
