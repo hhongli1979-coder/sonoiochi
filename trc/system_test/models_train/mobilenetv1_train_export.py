@@ -4,9 +4,32 @@ import numpy as np
 import mindspore as M
 import mindspore.nn as nn
 from mindspore.ops import operations as P
-from mindspore.train.serialization import export
+from mindspore.train.serialization import export, save_checkpoint, load_checkpoint
 from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap
 from mindspore import Tensor
+
+
+
+class GlobalAvgPooling(nn.Cell):
+    """
+    Global avg pooling definition.
+
+    Args:
+
+    Returns:
+        Tensor, output tensor.
+
+    Examples:
+        >>> GlobalAvgPooling()
+    """
+
+    def __init__(self):
+        super(GlobalAvgPooling, self).__init__()
+        self.mean = P.ReduceMean(keep_dims=False)
+
+    def construct(self, x):
+        x = self.mean(x, (2, 3))
+        return x
 
 
 class ConvBNReLU(nn.Cell):
@@ -15,7 +38,7 @@ class ConvBNReLU(nn.Cell):
         conv2d = nn.Conv2d(in_channels=inp, out_channels=oup, kernel_size=3, stride=stride, pad_mode='pad', padding=1, has_bias=False)
         bn =  nn.BatchNorm2d(num_features=oup)
         act =   nn.LeakyReLU()
-        #act =   nn.ReLU()   
+        act =   nn.ReLU6()   
         layers = [conv2d, bn, act]
         self.features = nn.SequentialCell(layers)
 
@@ -30,11 +53,11 @@ class DwBNReLU(nn.Cell):
         conv = nn.Conv2d(in_channels=inp, out_channels=inp, kernel_size=3, stride=stride, pad_mode='pad', padding=1, group=inp, has_bias=False)
         bn =  nn.BatchNorm2d(num_features=inp)
         act =   nn.LeakyReLU()
-        #act =   nn.ReLU()          
+        act =   nn.ReLU6()          
         conv2 = nn.Conv2d(in_channels=inp, out_channels=oup, kernel_size=1, stride=1, pad_mode='pad', padding=0, has_bias=False)
         bn2   =     nn.BatchNorm2d(num_features=oup)
         act2 =        nn.LeakyReLU()
-        #act2 =   nn.ReLU()        
+        act2 =   nn.ReLU6()        
         layers = [conv, bn, act, conv2, bn2, act2]
         self.features = nn.SequentialCell(layers)
 
@@ -61,8 +84,9 @@ class MobileNet(nn.Cell):
             DwBNReLU(512, 512, 1),
             DwBNReLU(512, 1024, 2),
             DwBNReLU(1024, 1024, 1),
-            nn.AvgPool2d(kernel_size=7)
+            #GlobalAvgPooling() 
         )
+        self.ave = nn.AvgPool2d(kernel_size=7)
         self.fc = nn.Dense(1024, 10)
         #self.fc = nn.DenseBnAct(1024, 10, has_bias=True, has_bn=True)
         
@@ -93,6 +117,7 @@ class MobileNet(nn.Cell):
 
     def construct(self, x):
         x = self.model(x)
+        x=self.ave(x)
         x = P.Reshape()(x, (-1, 1024))
         x = self.fc(x)
         return x
@@ -103,9 +128,9 @@ n = MobileNet()
 
 
 x=M.Tensor(np.random.randn(2,3,224,224), M.float32)
-# label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
+label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
 #x=M.Tensor(np.random.normal(0., 1., (2,3,224,224)), M.float32)
-label=M.Tensor(np.random.normal(0., 1., (2, 10)), M.float32)
+#label=M.Tensor(np.random.normal(0., 1., (2, 10)), M.float32)
 
 # get epoch number
 epoch_num = 1
@@ -119,9 +144,27 @@ optimizer = M.nn.SGD(n.trainable_params(), learning_rate=1e-2, momentum=0.9, dam
 #optimizer = M.nn.Adam(n.trainable_params(), learning_rate=1e-2, beta1=0.5, beta2=0.7, eps=1e-2, use_locking=True, use_nesterov=False, weight_decay=0.0, loss_scale=0.3)
 net = TrainWrap(n, loss_fn, optimizer)
 
+
 export(net, x, label, file_name="mobilenetv1_train.mindir", file_format='MINDIR')
+# save_checkpoint(net, "MBv1.ckpt")
+# load_checkpoint("MBv1.ckpt", net)
+
+
+def myPrint(name, grad_input, grad_output):
+    for i, grad in enumerate(grad_input):
+        print("layer {} in{} shape {} val{}".format(name, i, grad.shape, grad.asnumpy()[..., 0]))
+    for i, grad in enumerate(grad_output):
+        print("layer {} out{} shape {} val{}".format(name, i, grad.shape, grad.asnumpy()[..., 0]))
+
+
+for _, cell in net.network._backbone.cells_and_names():
+    if isinstance(cell, nn.AvgPool2d):
+        cell.register_backward_hook(myPrint)
 
 saveInOut("../train_io/mobilenetv1", x, label, n, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/mobilenetv1", x, n, "411", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
-#LEAKY 411
-#relu 357
+createCalibOutputFile("../train_io/mobilenetv1", x, n, "357", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
+#LEAKY 410
+
+
+#relu 357(avg) \\ 356(GAP) \\
+
