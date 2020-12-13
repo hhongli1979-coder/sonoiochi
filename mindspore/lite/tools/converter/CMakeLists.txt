@@ -58,6 +58,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/graph/infershape_pass.cc
         ../optimizer/graph/slice_prepose_pass.cc
         ../optimizer/graph/mindir_adjust_pass.cc
+        ../optimizer/graph/onnx_inputs_adjust_pass.cc
         )
 
 add_subdirectory(../anf_importer anf_importer)
@@ -141,7 +142,6 @@ add_executable(converter_lite
         ${KERNEL_SRC}
         ${LITE_SRC}
         )
-add_dependencies(converter_lite tflite_fbs_src)
 add_dependencies(converter_lite fbs_src)
 add_dependencies(converter_lite fbs_inner_src)
 

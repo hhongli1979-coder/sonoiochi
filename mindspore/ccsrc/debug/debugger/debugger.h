@@ -145,6 +145,8 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   std::list<KernelGraphPtr> GetGraphPtrList() { return graph_ptr_list_; }
 
+  bool TensorExistsInCurrent(std::string tensor_name);
+
  private:
   // private constructor for singleton
   Debugger();
@@ -153,6 +155,8 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // instantiate class members
   // read env variable for grpc client
   void EnableDebugger();
+
+  void SetOpOverflowBinPath(uint32_t graph_id);
 
   // check if dump using debugger backend is enabled
   bool CheckDebuggerDumpEnabled();
@@ -197,7 +201,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // analyze tensors and check watchpoint conditions
   // return names of tensors and what condition they hit
   std::list<WatchpointHit> CheckWatchpoints(const std::string &watchnode = std::string(),
-                                            const CNodePtr &kernel = NULL);
+                                            const CNodePtr &kernel = nullptr, bool recheck = false);
 
   // send watchpoints that hit
   void SendWatchpoints(const std::list<WatchpointHit> &points);
@@ -230,7 +234,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   std::mutex access_lock_;
   std::map<std::pair<uint32_t, uint32_t>, std::string> stream_task_to_opname_;
   double last_overflow_bin_;
-  std::string overflow_bin_path_;
+  std::map<uint32_t, std::string> overflow_bin_path_;
   // flag to keep track of the very first suspension of debugger
   bool initial_suspend_;
   std::list<GraphProto> graph_proto_list_;

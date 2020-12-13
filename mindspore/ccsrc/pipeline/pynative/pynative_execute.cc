@@ -382,7 +382,7 @@ void ConvertPyObjectToTensor(const py::object &input_object, const PrimitivePtr 
     tensor_ptr = std::make_shared<tensor::Tensor>(input_value, kFloat32);
     *tensor_mask = kValueNodeTensorMask;
   } else if (py::isinstance<py::int_>(input_object)) {
-    tensor_ptr = std::make_shared<tensor::Tensor>(py::cast<py::int_>(input_object), kInt64);
+    tensor_ptr = std::make_shared<tensor::Tensor>(py::cast<int64_t>(input_object), kInt64);
     *tensor_mask = kValueNodeTensorMask;
   } else if (py::isinstance<py::array>(input_object)) {
     tensor_ptr = TensorPy::MakeTensor(py::cast<py::array>(input_object), nullptr);
@@ -1039,6 +1039,18 @@ void PynativeExecutor::SaveTensorsInValueNode(const ResourcePtr &resource) {
   }
 }
 
+void PynativeExecutor::CleanTensorsInValueNode() {
+  // Only need clean in ms backend policy and session should not be nullptr in ms backend.
+  if (session == nullptr) {
+    return;
+  }
+  auto useless_tensors = std::make_shared<std::vector<tensor::TensorPtr>>();
+  for (const auto &id_tensor_pair : tensor_id_with_tensor_) {
+    std::copy(id_tensor_pair.second.begin(), id_tensor_pair.second.end(), std::back_inserter(*useless_tensors));
+  }
+  session->CleanUselessTensors(useless_tensors);
+}
+
 AnfNodePtr PynativeExecutor::GetObjNode(const py::object &obj, const std::string &obj_id) {
   auto &out = graph_info_map_[curr_g_].node_map[obj_id];
   if (out.second.size() == 1 && out.second[0] == -1) {
@@ -1337,6 +1349,15 @@ py::object PynativeExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynati
   ConstructInputTensor(op_exec_info, &tensors_mask, &input_tensors);
   // get graph info for checking it whether existing in the cache
   std::string graph_info = GetSingleOpGraphInfo(op_exec_info, input_tensors);
+#if defined(__APPLE__)
+  session::OpRunInfo op_run_info = {op_exec_info->op_name,
+                                    op_exec_info->py_primitive,
+                                    op_exec_info->abstract,
+                                    op_exec_info->is_dynamic_shape,
+                                    op_exec_info->is_mixed_precision_cast,
+                                    op_exec_info->next_op_name,
+                                    static_cast<int>(op_exec_info->next_input_index)};
+#else
   session::OpRunInfo op_run_info = {op_exec_info->op_name,
                                     op_exec_info->py_primitive,
                                     op_exec_info->abstract,
@@ -1344,6 +1365,7 @@ py::object PynativeExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynati
                                     op_exec_info->is_mixed_precision_cast,
                                     op_exec_info->next_op_name,
                                     op_exec_info->next_input_index};
+#endif
   VectorRef outputs;
   session->RunOp(&op_run_info, graph_info, &input_tensors, &outputs, tensors_mask);
   if (op_exec_info->is_dynamic_shape) {
@@ -1374,12 +1396,14 @@ std::string PynativeExecutor::GetCellId(const py::object &cell, const py::args &
     std::string arg_id = GetId(args[i]);
     auto it = node_abs_map_.find(arg_id);
     if (it != node_abs_map_.end()) {
-      cell_id += it->second->ToString();
+      cell_id += "_" + it->second->BuildShape()->ToString();
+      cell_id += "_" + it->second->BuildType()->ToString();
     } else {
       auto abs = PyAttrValue(args[i])->ToAbstract();
       auto config = abstract::AbstractBase::kBroadenTensorOnly;
       abs = abs->Broaden(config);
-      cell_id += abs->ToString();
+      cell_id += "_" + abs->BuildShape()->ToString();
+      cell_id += "_" + abs->BuildType()->ToString();
       node_abs_map_[arg_id] = abs;
     }
   }
@@ -2027,6 +2051,7 @@ py::object PynativeExecutor::Run(const py::tuple &args, const py::object &phase)
   MS_LOG(DEBUG) << "Eval run " << backend;
   grad_is_running = true;
   BaseRef value = (*run)(arg_list);
+  CleanTensorsInValueNode();
   grad_is_running = false;
   MS_LOG(DEBUG) << "Run end " << value.ToString();
   return BaseRefToPyData(value);
