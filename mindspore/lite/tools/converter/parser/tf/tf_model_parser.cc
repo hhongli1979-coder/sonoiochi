@@ -69,10 +69,10 @@ STATUS TFModelParser::ConvertConstVariant(const tensorflow::TensorProto &tensor_
     MS_LOG(ERROR) << "Only TensorList type is supported now";
     return RET_NOT_SUPPORT;
   }
-  if (variant.tensors_size() > 0) {
-    MS_LOG(ERROR) << "Only empty tensorlist is supported now";
-    return RET_NOT_SUPPORT;
-  }
+//  if (variant.tensors_size() > 0) {
+//    MS_LOG(ERROR) << "Only empty tensorlist is supported now";
+//    return RET_NOT_SUPPORT;
+//  }
   auto descriptor = variant.GetMetadata().descriptor;
   auto reflection = variant.GetMetadata().reflection;
   if (descriptor == nullptr || reflection == nullptr) {
@@ -113,24 +113,41 @@ STATUS TFModelParser::ConvertConstVariant(const tensorflow::TensorProto &tensor_
   element_shape_proto.ParseFromString(element_shape_str);
   auto dim_size = element_shape_proto.dim_size();
   // we encode element_dtype,shape.size,shape[i]... into data
-  auto tensor_data = new (std::nothrow) int[dim_size + 2];
-  if (tensor_data == nullptr) {
-    MS_LOG(ERROR) << "tensor_data is nullptr";
-    return RET_ERROR;
-  }
-  tensor_data[0] = TensorFlowUtils::GetTFDataType(tensorflow::DataType(element_dtype));
-  tensor_data[1] = element_shape_proto.dim_size();
+  std::vector<int> tensor_list_data(dim_size + 2);
+  tensor_list_data[0] = TensorFlowUtils::GetTFDataType(tensorflow::DataType(element_dtype));
+  tensor_list_data[1] = element_shape_proto.dim_size();
   for (int i = 0; i < dim_size; ++i) {
     auto dim = element_shape_proto.dim(i).size();
     if (dim > static_cast<int64_t>(INT32_MAX) || dim < static_cast<int64_t>(INT32_MIN)) {
       MS_LOG(ERROR) << "int64 data " << dim << " too big to fit into int32";
-      delete[] tensor_data;
       return RET_ERROR;
     } else {
-      tensor_data[i + 2] = static_cast<int>(dim);
+      tensor_list_data[i + 2] = static_cast<int>(dim);
     }
   }
-  param_value->SetTensorData(tensor_data, (dim_size + 2) * sizeof(int));
+  // parse tensors
+  tensor_list_data.emplace_back(variant.tensors_size());
+  for (const auto& tensor : variant.tensors()) {
+    std::vector<int> single_tensor_data;
+    const tensorflow::TensorShapeProto &tensor_shape = tensor.tensor_shape();
+    single_tensor_data.emplace_back(tensor_shape.dim_size());
+    for (int i = 0; i < tensor_shape.dim_size(); i++) {
+      single_tensor_data.emplace_back(tensor_shape.dim(i).size());
+    }
+    tensor_list_data.insert(tensor_list_data.end(), single_tensor_data.begin(), single_tensor_data.end());
+  }
+
+  auto tensor_data_ptr = new (std::nothrow) int[tensor_list_data.size()];
+  if (tensor_data_ptr == nullptr) {
+    MS_LOG(ERROR) << "tensor_data is nullptr";
+    return RET_ERROR;
+  }
+  auto ret = ::memcpy_s(tensor_data_ptr, tensor_list_data.size() * sizeof(int), tensor_list_data.data(), tensor_list_data.size() * sizeof(int));
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "memcpy_s failed";
+    return RET_ERROR;
+  }
+  param_value->SetTensorData(tensor_data_ptr, tensor_list_data.size() * sizeof(int));
   return RET_OK;
 }
 
@@ -359,9 +376,8 @@ STATUS TFModelParser::ConvertSubgraph() {
     auto input_arg_size = tf_sub_signature.input_arg_size();
 
     auto &sub_graph_name = tf_sub_signature.name();
-    if (!function_while_map.count(sub_graph_name)) {
-      MS_LOG(ERROR) << "function map not contains sub graph name." << sub_graph_name;
-      return RET_ERROR;
+    if (!function_while_map_.count(sub_graph_name)) {
+      continue;
     }
     auto while_cnode = function_while_map[sub_graph_name]->cast<CNodePtr>();
     if (while_cnode == nullptr || static_cast<int>(while_cnode->inputs().size()) != input_arg_size + 1) {
@@ -556,7 +572,7 @@ STATUS TFModelParser::ConvertOps(const tensorflow::NodeDef &node_def,
   auto node_parser = TFNodeParserRegistry::GetInstance()->GetNodeParser(op_type);
   if (node_parser == nullptr) {
     NoSupportOp::GetInstance()->InsertOp(op_type);
-    MS_LOG(ERROR) << "cannot find node parser:" << op_type;
+    MS_LOG(ERROR) << "cannot find node parser: " << node_def.name() << " in " << func_graph_ptr->get_attr("graph_name")->ToString();
     return RET_NOT_FIND_OP;
   }
   PrimitiveC *primitiveC = nullptr;
@@ -564,7 +580,7 @@ STATUS TFModelParser::ConvertOps(const tensorflow::NodeDef &node_def,
   std::vector<std::string> input_names;
   status = node_parser->Parse(node_def, tf_node_map, &primitiveC, &input_names, &output_size);
   if (status != RET_OK) {
-    MS_LOG(ERROR) << "node " << op_type << " parser failed";
+    MS_LOG(ERROR) << "node " << node_def.name() << " parser failed in " << func_graph_ptr->get_attr("graph_name")->ToString();
     return RET_ERROR;
   }
   auto value_node = NewValueNode(std::shared_ptr<PrimitiveC>(primitiveC));

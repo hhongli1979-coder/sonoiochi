@@ -114,6 +114,8 @@ class TensorList : public Tensor {
 
   STATUS Decode(const int *data);
 
+  int *Encode();
+
  protected:
   // The following functions must be masked.
   void set_data(void *data) override { return; }

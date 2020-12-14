@@ -250,7 +250,48 @@ STATUS TensorList::Decode(const int *data) {
   for (int j = 0; j < data[1]; ++j) {
     element_shape_.push_back(data[2 + j]);
   }
+  int tensors_num = data[2 + data[1]];
+  tensors_.resize(tensors_num);
+  int tensor_index = 2 + data[1] + 1;
+  for (int i = 0; i < tensors_num; i++) {
+    int tensor_dims_size = data[tensor_index++];
+    std::vector<int> shape(tensor_dims_size);
+    for (int j = 0; j < tensor_dims_size; j++) {
+      shape[j] = data[tensor_index++];
+    }
+    tensors_[i] = new Tensor(tensors_data_type_, shape);
+  }
   return RET_OK;
+}
+
+int *TensorList::Encode() {
+  std::vector<int> tensor_list_data(element_shape_.size() + 2);
+  tensor_list_data[0] = tensors_data_type_;
+  tensor_list_data[1] = element_shape_.size();
+  for (int i = 0; i < element_shape_.size(); i++) {
+    tensor_list_data[i + 2] = element_shape_[i];
+  }
+  tensor_list_data.emplace_back(tensors_.size());
+  for (const auto &tensor : tensors_) {
+    std::vector<int> single_tensor_data;
+    single_tensor_data.emplace_back(tensor->shape().size());
+    for (const auto &dim : tensor->shape()) {
+      single_tensor_data.emplace_back(dim);
+    }
+    tensor_list_data.insert(tensor_list_data.end(), single_tensor_data.begin(), single_tensor_data.end());
+  }
+  auto tensor_data_ptr = new (std::nothrow) int[tensor_list_data.size()];
+  if (tensor_data_ptr == nullptr) {
+    MS_LOG(ERROR) << "tensor_data is nullptr";
+    return nullptr;
+  }
+  auto ret = ::memcpy_s(tensor_data_ptr, tensor_list_data.size() * sizeof(int), tensor_list_data.data(),
+                        tensor_list_data.size() * sizeof(int));
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "memcpy_s failed";
+    return nullptr;
+  }
+  return tensor_data_ptr;
 }
 }  // namespace lite
 }  // namespace mindspore

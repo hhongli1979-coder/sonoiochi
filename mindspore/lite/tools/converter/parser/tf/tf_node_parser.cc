@@ -37,10 +37,10 @@ const NodeDef *TFNodeParser::GetConstInputNode(const std::map<string, const tens
     return nullptr;
   }
   auto node = tf_node_map.at(flatten_input_name);
-  if (node->op() != "Const") {
-    MS_LOG(ERROR) << "Attr node is not Const";
-    return nullptr;
-  }
+//  if (node->op() != "Const") {
+//    MS_LOG(ERROR) << "Attr node is not Const";
+//    return nullptr;
+//  }
   return node;
 }
 }  // namespace lite

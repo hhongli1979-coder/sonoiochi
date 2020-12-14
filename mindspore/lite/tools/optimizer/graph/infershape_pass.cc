@@ -264,6 +264,101 @@ STATUS InferShapePass::SetCNodeAbstract(const std::vector<lite::Tensor *> &outpu
   return RET_OK;
 }
 
+int InferShapePass::StrIsContain(const std::vector<std::string> &total, const std::string &aim) {
+  for (size_t i = 0; i < total.size(); i++) {
+    if (aim.find(total[i]) != std::string::npos) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+STATUS InferShapePass::SetSubGraphInputsAbstract(const CNodePtr &cnode, const FuncGraphPtr &func_graph) {
+  // hard code construct input parameter name
+  std::vector<std::string> inputs_names{};
+  for (size_t i = 1; i < cnode->inputs().size(); i++) {
+    inputs_names.emplace_back("_input_" + std::to_string(i - 1) + "_parameter");
+  }
+  // copy cnode input to func_graph input
+  auto node_list = TopoSort(func_graph->get_return());
+  for (auto &node : node_list) {
+    if (utils::isa<ParameterPtr>(node)) {
+      auto pos = StrIsContain(inputs_names, node->fullname_with_scope());
+      if (pos != -1) {
+        auto pnode = utils::cast<ParameterPtr>(node);
+        auto input_pnode = utils::cast<ParameterPtr>(cnode->input(pos + 1));
+        MS_ASSERT(pnode != nullptr);
+        pnode->set_abstract(input_pnode->abstract());
+        //how to fix it
+//        if (input_pnode->has_default()) {
+//          pnode->set_default_param(input_pnode->default_param());
+//          copyed_para_pnodes.push_back(pnode);
+//        }
+      }
+    }
+  }
+  return RET_OK;
+}
+
+STATUS InferShapePass::PartialCNodeInferShape(const CNodePtr &cnode) {
+  MS_ASSERT(cnode != nullptr);
+  auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
+  MS_ASSERT(sub_func_graph != nullptr);
+
+  if (sub_func_graph->has_flag("HasInferShaped")) {
+    MS_LOG(INFO) << "node : " << cnode->fullname_with_scope() << " 's func_graph has been infershaped.";
+    return RET_OK;
+  }
+
+  int ret = SetSubGraphInputsAbstract(cnode, sub_func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "set partial node inputs abstracts to sub_func_graph failed.";
+    return ret;
+  }
+
+  // infershape
+  bool is_ok = this->Run(sub_func_graph);
+  if (!is_ok) {
+    MS_LOG(ERROR) << "InferShape pass failed.";
+    return RET_ERROR;
+  }
+  sub_func_graph->set_flag("HasInferShaped", true);
+
+  // set partial node output
+  cnode->set_abstract(sub_func_graph->output()->abstract());
+
+  // todo erase default parameter of pnode
+//  for (auto &pnode : copyed_para_pnodes) {
+//    pnode->
+//  }
+  return RET_OK;
+}
+
+STATUS InferShapePass::SwitchCNodeInferShape(const CNodePtr &switch_cnode) {
+  if (utils::isa<ParameterPtr >(switch_cnode->input(2))) {
+    switch_cnode->set_abstract(switch_cnode->input(2)->abstract());
+    return RET_OK;
+  }
+  // treat while as switch
+  auto body_partial_cnode = switch_cnode->input(2)->cast<CNodePtr>();
+  MS_ASSERT(body_partial_cnode != nullptr);
+  auto body_vnode = body_partial_cnode->input(0)->cast<ValueNodePtr>();
+  MS_ASSERT(body_vnode != nullptr);
+  auto body_fg = GetValueNode<FuncGraphPtr>(body_vnode);
+  MS_ASSERT(body_fg != nullptr);
+  AbstractBasePtrList abstract_list;
+  auto body_fg_output_cnode = utils::cast<CNodePtr>(body_fg->output());
+  for (auto &cnode : body_fg_output_cnode->inputs()) {
+    if (!utils::isa<CNodePtr>(cnode) && !utils::isa<ParameterPtr>(cnode)) {
+      continue;
+    }
+    abstract_list.push_back(cnode->abstract());
+  }
+
+  switch_cnode->set_abstract(std::make_shared<abstract::AbstractTuple>(abstract_list));
+  return RET_OK;
+}
+
 bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
   if (fmk_type != lite::converter::FmkType_TF && fmk_type != lite::converter::FmkType_TFLITE) {
     MS_LOG(INFO) << "The framework type of model should be tf/tflite.";
