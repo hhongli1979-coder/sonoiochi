@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_softmax_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/softmax.h"
 
 namespace mindspore::lite {
 
@@ -33,6 +34,17 @@ PrimitiveC *TfliteSoftmaxParser::ParseLitePrimitive(const std::unique_ptr<tflite
   primitive->value.type = schema::PrimitiveType_SoftMax;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteSoftmaxParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new (std::nothrow) SoftMax();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new SoftMax failed";
+    return nullptr;
+  }
+  primitive_c->set_axis({-1});
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteSoftmaxParser(tflite::BuiltinOperator_SOFTMAX, new TfliteSoftmaxParser());

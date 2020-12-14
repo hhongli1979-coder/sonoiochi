@@ -16,9 +16,9 @@
 
 #include "tools/converter/parser/caffe/caffe_softmax_parser.h"
 #include <memory>
+#include "c_ops/softmax.h"
 
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
 PrimitiveC *CaffeSoftmaxParser::ParseLitePrimitive(const caffe::LayerParameter &proto,
                                                    const caffe::LayerParameter &weight) {
   std::unique_ptr<schema::SoftMaxT> attr = std::make_unique<schema::SoftMaxT>();
@@ -41,6 +41,23 @@ PrimitiveC *CaffeSoftmaxParser::ParseLitePrimitive(const caffe::LayerParameter &
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *CaffeSoftmaxParser::Parse(const caffe::LayerParameter &proto,
+                                                 const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) SoftMax();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Reshape failed";
+    return nullptr;
+  }
+  if (proto.has_softmax_param() && proto.softmax_param().has_axis()) {
+    if (proto.softmax_param().axis() == -1) {
+      MS_LOG(DEBUG) << "axis with -1 may lead to calculation errors when input less than 4 dims.";
+    }
+    primitive_c->set_axis({proto.softmax_param().axis()});
+  } else {
+    primitive_c->set_axis({1});
+  }
+  return primitive_c;
+}
+
 CaffeNodeRegistrar g_caffeSoftmaxParser("Softmax", new CaffeSoftmaxParser());
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite

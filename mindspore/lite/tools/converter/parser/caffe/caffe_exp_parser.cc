@@ -17,9 +17,9 @@
 #include "tools/converter/parser/caffe/caffe_exp_parser.h"
 #include <memory>
 #include <vector>
+#include "c_ops/exp.h"
 
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
 PrimitiveC *CaffeExpParser::ParseLitePrimitive(const caffe::LayerParameter &proto,
                                                const caffe::LayerParameter &weight) {
   std::unique_ptr<schema::ExpT> attr = std::make_unique<schema::ExpT>();
@@ -50,6 +50,14 @@ PrimitiveC *CaffeExpParser::ParseLitePrimitive(const caffe::LayerParameter &prot
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *CaffeExpParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) Exp();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Exp failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
 CaffeNodeRegistrar g_caffeExpParser("Exp", new CaffeExpParser());
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite

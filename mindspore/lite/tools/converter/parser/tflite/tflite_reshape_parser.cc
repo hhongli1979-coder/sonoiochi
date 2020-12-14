@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_reshape_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/reshape.h"
 
 namespace mindspore::lite {
 lite::PrimitiveC *TfliteReshapeParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
@@ -62,6 +63,16 @@ lite::PrimitiveC *TfliteReshapeParser::ParseLitePrimitive(const std::unique_ptr<
   primitive->value.type = schema::PrimitiveType_Reshape;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteReshapeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
+                                                  const std::unique_ptr<tflite::ModelT> &tfliteModel) {
+  auto primitive_c = new (std::nothrow) Reshape();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Reshape failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteReshapeParser(tflite::BuiltinOperator_RESHAPE, new TfliteReshapeParser());

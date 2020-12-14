@@ -16,10 +16,9 @@
 
 #include "tools/converter/parser/caffe/caffe_pooling_parser.h"
 #include <memory>
+#include "c_ops/avg_pool.h"
 
-namespace mindspore {
-namespace lite {
-
+namespace mindspore::lite {
 STATUS CaffePoolingParser::ParsePads(const caffe::PoolingParameter &poolingParam, schema::PoolingT *attr) {
   if (poolingParam.has_pad_h() && poolingParam.has_pad_w()) {
     if (poolingParam.has_pad()) {
@@ -145,6 +144,131 @@ PrimitiveC *CaffePoolingParser::ParseLitePrimitive(const caffe::LayerParameter &
   return PrimitiveC::Create(primitive.release());
 }
 
+STATUS CaffePoolingParser::ParsePads(const caffe::PoolingParameter &poolingParam, std::vector<int64_t> *pad) {
+  if (poolingParam.has_pad_h() && poolingParam.has_pad_w()) {
+    if (poolingParam.has_pad()) {
+      MS_LOG(ERROR) << "Either pad or pad_h/w should be specified; not both";
+      return RET_ERROR;
+    }
+    (*pad)[0] = poolingParam.pad_h();
+    (*pad)[1] = poolingParam.pad_h();
+    (*pad)[2] = poolingParam.pad_w();
+    (*pad)[3] = poolingParam.pad_w();
+  } else {
+    (*pad)[0] = poolingParam.pad();
+    (*pad)[1] = poolingParam.pad();
+    (*pad)[2] = poolingParam.pad();
+    (*pad)[3] = poolingParam.pad();
+  }
+  return RET_OK;
+}
+
+STATUS CaffePoolingParser::ParseStrides(const caffe::PoolingParameter &poolingParam, std::vector<int64_t> *strides) {
+  if (poolingParam.has_stride_h() && poolingParam.has_stride_w()) {
+    if (poolingParam.has_stride()) {
+      MS_LOG(ERROR) << "Either stride or stride_h/w should be specified; not both";
+      return RET_ERROR;
+    }
+    (*strides)[0] = poolingParam.stride_h();
+    (*strides)[1] = poolingParam.stride_w();
+  } else {
+    (*strides)[0] = poolingParam.stride();
+    (*strides)[1] = poolingParam.stride();
+  }
+  return RET_OK;
+}
+
+STATUS CaffePoolingParser::ParseWindows(const caffe::PoolingParameter &poolingParam, std::vector<int64_t> *windows) {
+  if (poolingParam.has_global_pooling() && poolingParam.global_pooling()) {
+    if (poolingParam.has_kernel_size() || poolingParam.has_kernel_h() || poolingParam.has_kernel_w()) {
+      MS_LOG(ERROR) << "With Global_pooling: true Filter size cannot specified";
+      return RET_ERROR;
+    }
+    (*windows)[0] = 0;
+    (*windows)[1] = 0;
+  } else {
+    if (poolingParam.has_kernel_size() == (poolingParam.has_kernel_h() || poolingParam.has_kernel_w())) {
+      MS_LOG(ERROR) << "Filter size is kernel_size OR kernel_h and kernel_w; not both";
+      return RET_ERROR;
+    }
+    if (!poolingParam.has_kernel_size() && !(poolingParam.has_kernel_h() && poolingParam.has_kernel_w())) {
+      MS_LOG(ERROR) << "For non-square filters both kernel_h and kernel_w are required.";
+      return RET_ERROR;
+    }
+
+    if (poolingParam.has_kernel_h() && poolingParam.has_kernel_w()) {
+      (*windows)[0] = poolingParam.kernel_h();
+      (*windows)[1] = poolingParam.kernel_w();
+    } else {
+      (*windows)[0] = poolingParam.kernel_size();
+      (*windows)[1] = poolingParam.kernel_size();
+    }
+  }
+  return RET_OK;
+}
+
+STATUS CaffePoolingParser::ParseRoundMode(const caffe::PoolingParameter &poolingParam, int64_t *mode) {
+  if (poolingParam.has_round_mode()) {
+    if (poolingParam.round_mode() == caffe::PoolingParameter_RoundMode_FLOOR) {
+      *mode = 0;
+    } else if (poolingParam.round_mode() == caffe::PoolingParameter_RoundMode_CEIL) {
+      *mode = 1;
+    }
+  }
+  return RET_OK;
+}
+
+mindspore::PrimitiveC *CaffePoolingParser::Parse(const caffe::LayerParameter &proto,
+                                                 const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) AvgPool();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new AvgPool failed";
+    return nullptr;
+  }
+
+  const caffe::PoolingParameter &poolingParam = proto.pooling_param();
+  if (poolingParam.pool() == caffe::PoolingParameter::MAX) {
+    return nullptr;
+  }
+  // else if (poolingParam.pool() == caffe::PoolingParameter::AVE) {}
+
+  primitive_c->set_format(NCHW);
+  primitive_c->set_padding("caffe");
+
+  // parse pad params
+  std::vector<int64_t> pad(4, 0);
+  if (ParsePads(poolingParam, &pad) != RET_OK) {
+    MS_LOG(ERROR) << "ParsePads for " << proto.name().c_str() << " failed";
+    return nullptr;
+  }
+  primitive_c->set_pad(pad);
+
+  // parse strides params
+  std::vector<int64_t> strides(2, 0);
+  if (ParseStrides(poolingParam, &strides) != RET_OK) {
+    MS_LOG(ERROR) << "ParseStrides for " << proto.name().c_str() << " failed";
+    return nullptr;
+  }
+  primitive_c->set_strides(strides);
+
+  // parse kernel params
+  std::vector<int64_t> windows(2, 0);
+  if (ParseWindows(poolingParam, &windows) != RET_OK) {
+    MS_LOG(ERROR) << "ParseWindows for " << proto.name().c_str() << " failed";
+    return nullptr;
+  }
+  primitive_c->set_kernel_size(windows);
+
+  // parse round mode
+  int64_t round_mode = 1;
+  if (ParseRoundMode(poolingParam, &round_mode) != RET_OK) {
+    MS_LOG(ERROR) << "ParseroundMode for " << proto.name().c_str() << " failed";
+    return nullptr;
+  }
+  primitive_c->set_round_mode(round_mode);
+
+  return primitive_c;
+}
+
 CaffeNodeRegistrar g_caffePoolingParser("Pooling", new CaffePoolingParser());
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite

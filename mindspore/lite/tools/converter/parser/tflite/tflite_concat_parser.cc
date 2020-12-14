@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_concat_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/concat.h"
 
 namespace mindspore::lite {
 PrimitiveC *TfliteConcatParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
@@ -37,6 +38,27 @@ PrimitiveC *TfliteConcatParser::ParseLitePrimitive(const std::unique_ptr<tflite:
   primitive->value.type = schema::PrimitiveType_Concat;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteConcatParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+
+  auto primitive_c = new (std::nothrow) Concat();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Concat failed";
+    return nullptr;
+  }
+
+  // parse axis
+  const auto &tflite_attr = tflite_op->builtin_options.AsConcatenationOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op concat attr failed";
+    return nullptr;
+  }
+  primitive_c->set_axis(tflite_attr->axis);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteConcatParser(tflite::BuiltinOperator_CONCATENATION, new TfliteConcatParser());

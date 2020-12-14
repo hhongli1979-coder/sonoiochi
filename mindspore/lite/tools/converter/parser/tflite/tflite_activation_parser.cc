@@ -17,10 +17,8 @@
 #include "tools/converter/parser/tflite/tflite_activation_parser.h"
 #include <memory>
 #include <vector>
-#include <string>
-#include "src/ops/activation.h"
-#include "src/ops/primitive_c.h"
 #include "tools/converter/parser/tflite/tflite_util.h"
+#include "c_ops/relu6.h"
 
 namespace mindspore::lite {
 lite::PrimitiveC *TfliteActivationParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
@@ -50,6 +48,28 @@ lite::PrimitiveC *TfliteActivationParser::ParseLitePrimitive(const std::unique_p
   primitive->value.type = schema::PrimitiveType_Activation;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteActivationParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                     const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  const auto &opcode = tflite_model->operator_codes.at(tflite_op->opcode_index);
+  if (opcode == nullptr) {
+    MS_LOG(ERROR) << "opcode is nullptr";
+    return nullptr;
+  }
+  const auto tflite_op_type = opcode->builtin_code;
+  if (tflite_op_type == tflite::BuiltinOperator_RELU6) {
+    auto primitive_c = new (std::nothrow) Relu6();
+    if (primitive_c == nullptr) {
+      MS_LOG(ERROR) << "new Relu6 failed";
+      return nullptr;
+    }
+    return primitive_c;
+  }
+  return nullptr;
 }
 
 TfliteNodeRegister g_TfliteReluParser(tflite::BuiltinOperator_RELU, new TfliteActivationParser());

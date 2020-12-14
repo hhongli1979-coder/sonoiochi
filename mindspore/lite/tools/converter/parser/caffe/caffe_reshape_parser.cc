@@ -16,9 +16,9 @@
 
 #include "tools/converter/parser/caffe/caffe_reshape_parser.h"
 #include <memory>
+#include "c_ops/reshape.h"
 
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
 PrimitiveC *CaffeReshapeParser::ParseLitePrimitive(const caffe::LayerParameter &proto,
                                                    const caffe::LayerParameter &weight) {
   std::unique_ptr<schema::ReshapeT> attr = std::make_unique<schema::ReshapeT>();
@@ -45,6 +45,15 @@ PrimitiveC *CaffeReshapeParser::ParseLitePrimitive(const caffe::LayerParameter &
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *CaffeReshapeParser::Parse(const caffe::LayerParameter &proto,
+                                                 const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) Reshape();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Reshape failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
 CaffeNodeRegistrar g_caffeReshapeParser("Reshape", new CaffeReshapeParser());
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite

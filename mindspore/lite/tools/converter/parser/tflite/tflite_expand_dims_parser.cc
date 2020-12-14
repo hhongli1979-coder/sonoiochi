@@ -17,9 +17,9 @@
 #include "tools/converter/parser/tflite/tflite_expand_dims_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/expand_dims.h"
 
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
 PrimitiveC *TfliteExpandDimsParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto &tflite_subgraph = tflite_model->subgraphs.front();
@@ -44,6 +44,16 @@ PrimitiveC *TfliteExpandDimsParser::ParseLitePrimitive(const std::unique_ptr<tfl
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
 }
+
+mindspore::PrimitiveC *TfliteExpandDimsParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                     const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new (std::nothrow) ExpandDims();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ExpandDims failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
 TfliteNodeRegister g_tfliteExpandDimsParser(tflite::BuiltinOperator_EXPAND_DIMS, new TfliteExpandDimsParser());
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite

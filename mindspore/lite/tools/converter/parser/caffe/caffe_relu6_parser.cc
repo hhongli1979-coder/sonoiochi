@@ -16,9 +16,9 @@
 
 #include "tools/converter/parser/caffe/caffe_relu6_parser.h"
 #include <memory>
+#include "c_ops/relu6.h"
 
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
 PrimitiveC *CaffeRelu6Parser::ParseLitePrimitive(const caffe::LayerParameter &proto,
                                                  const caffe::LayerParameter &weight) {
   std::unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
@@ -41,6 +41,15 @@ PrimitiveC *CaffeRelu6Parser::ParseLitePrimitive(const caffe::LayerParameter &pr
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *CaffeRelu6Parser::Parse(const caffe::LayerParameter &proto,
+                                               const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) Relu6();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Relu6 failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
 CaffeNodeRegistrar g_caffeRelu6Parser("ReLU6", new CaffeRelu6Parser());
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite

@@ -37,7 +37,8 @@ class CaffeNodeParser {
   virtual ~CaffeNodeParser() {}
 
   virtual lite::PrimitiveC *ParseLitePrimitive(const caffe::LayerParameter &proto,
-                                               const caffe::LayerParameter &weight) {
+                                               const caffe::LayerParameter &weight) = 0;
+  virtual mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
     return nullptr;
   }
 

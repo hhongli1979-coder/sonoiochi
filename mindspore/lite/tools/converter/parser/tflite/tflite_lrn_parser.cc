@@ -17,9 +17,9 @@
 #include "tools/converter/parser/tflite/tflite_lrn_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/local_response_normalization.h"
 
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
 PrimitiveC *TfliteLRNParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto primitive = std::make_unique<schema::PrimitiveT>();
@@ -49,6 +49,27 @@ PrimitiveC *TfliteLRNParser::ParseLitePrimitive(const std::unique_ptr<tflite::Op
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *TfliteLRNParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+
+  auto primitive_c = new (std::nothrow) LocalResponseNormalization();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ArgMin failed";
+    return nullptr;
+  }
+
+  const auto &tflite_attr = tflite_op->builtin_options.AsLocalResponseNormalizationOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op LRN attr failed";
+    return nullptr;
+  }
+  primitive_c->set_depth_radius(tflite_attr->radius);
+  primitive_c->set_alpha(tflite_attr->alpha);
+  primitive_c->set_beta(tflite_attr->beta);
+  primitive_c->set_bias(tflite_attr->bias);
+  return primitive_c;
+}
+
 TfliteNodeRegister g_tfliteLRNParser(tflite::BuiltinOperator_LOCAL_RESPONSE_NORMALIZATION, new TfliteLRNParser());
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite
