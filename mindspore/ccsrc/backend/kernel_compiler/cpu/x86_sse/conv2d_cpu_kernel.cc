@@ -172,8 +172,8 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   memset(bias_data_, 0, oc_block_num * sizeof(float));
 
   if (inputs.size() == kInputSize2) {
-    auto ori_bias = reinterpret_cast<float *>(inputs[2]->data_c());
-    memcpy(bias_data_, ori_bias, out_channel * sizeof(float));
+    auto ori_bias = reinterpret_cast<float *>(inputs[2]->addr);
+    memcpy(bias_data_, ori_bias, conv_param_->output_channel_ * sizeof(float));
   } else {
     MS_ASSERT(in_tensors_.size() == kInputSize1);
   }
