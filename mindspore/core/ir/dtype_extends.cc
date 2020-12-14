@@ -396,6 +396,8 @@ TypePtr StringToType(const std::string &type_name) {
     type = std::make_shared<TypeType>();
   } else if (type_name == "UMonad") {
     type = kUMonadType;
+  } else if (type_name == "IOMonad") {
+    type = kIOMonadType;
   } else {
     // - unsupported to convert
     // Class
