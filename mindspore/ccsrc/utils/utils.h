@@ -225,6 +225,9 @@ constexpr auto kSelectOpName = "Select";
 constexpr auto kReduceSumOpName = "ReduceSum";
 constexpr auto kReduceMinOpName = "ReduceMin";
 constexpr auto kReduceMaxOpName = "ReduceMax";
+constexpr auto kReduceMeanOpName = "ReduceMean";
+constexpr auto kReduceAnyOpName = "ReduceAny";
+constexpr auto kReduceAllOpName = "ReduceAll";
 constexpr auto kFusedWeightScaleApplyMomentum = "FusedWeightScaleApplyMomentum";
 constexpr auto kFusedScaleApplyMomentum = "FusedScaleApplyMomentum";
 constexpr auto kBasicLSTMCellWeightGradOpName = "BasicLSTMCellWeightGrad";
@@ -245,6 +248,8 @@ constexpr auto kBasicLSTMCellCStateGradOpName = "BasicLSTMCellCStateGrad";
 constexpr auto kBasicLSTMCellCStateGradV2OpName = "BasicLSTMCellCStateGradV2";
 constexpr auto kMatMulV2OpName = "MatMulV2";
 constexpr auto kBroadcastToOpName = "BroadcastTo";
+constexpr auto kFusedAddReluV2Name = "FusedAddReluV2";
+constexpr auto kFusedAddReluGradV2Name = "FusedAddReluGradV2";
 
 // Hcom Op Type
 constexpr auto kHcomOpTypeAllReduce = "HcomAllReduce";

@@ -41,7 +41,6 @@ file(GLOB KERNEL_OP_TRAIN_SRC
 if (SUPPORT_TRAIN)
         list(APPEND KERNEL_OP_SRC ${KERNEL_OP_TRAIN_SRC})
 endif()
-
 if (PLATFORM_ARM64)
     # assembly
     file(GLOB TEST_ASSEMBLY_SRC ${LITE_DIR}/nnacl/assembly/arm64/*.s
@@ -75,6 +74,16 @@ if ("${X86_64_SIMD}" STREQUAL "sse")
             )
 endif()
 
+if ("${X86_64_SIMD}" STREQUAL "avx")
+    file(GLOB TEST_ASSEMBLY_SRC ${LITE_DIR}/nnacl/x86_64_sse/*.c
+             ${LITE_DIR}/nnacl/assembly/avx/*.S)
+    set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
+    set(KERNEL_OP_SRC
+            ${KERNEL_OP_SRC}
+            ${TEST_ASSEMBLY_SRC}
+            )
+endif()
+
 ### gpu kernel
 if (SUPPORT_GPU)
     file(GLOB GPU_KERNEL_OP_SRC
@@ -83,6 +92,7 @@ if (SUPPORT_GPU)
     set(KERNEL_OP_SRC
             ${KERNEL_OP_SRC}
             ${GPU_KERNEL_OP_SRC}
+            ${LITE_DIR}/src/runtime/kernel/opencl/opencl_kernel.cc
             ${LITE_DIR}/src/runtime/kernel/opencl/opencl_subgraph.cc
             ${LITE_DIR}/src/runtime/kernel/opencl/opencl_fusion.cc
             ${LITE_DIR}/src/runtime/kernel/opencl/utils.cc
@@ -205,6 +215,7 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/graph/infershape_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/slice_prepose_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/mindir_adjust_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/onnx_inputs_adjust_pass.cc
             )
 endif()
 ### train
@@ -250,6 +261,8 @@ if (ENABLE_CONVERTER)
     set(TEST_SRC
             ${TEST_SRC}
             ${TEST_DIR}/st/converter_test.cc
+            ${TEST_DIR}/st/control_flow_test.cc
+            ${TEST_DIR}/st/sub_graph_test.cc
             ${TEST_DIR}/ut/tools/optimizer/fusion/conv_biasadd_fusion_test.cc
             ${TEST_DIR}/ut/tools/optimizer/fusion/conv_bn_fusion_test.cc
             ${TEST_DIR}/ut/tools/optimizer/fusion/conv_scale_fusion_test.cc
@@ -289,7 +302,7 @@ endif ()
 
 
 add_executable(lite-test ${TEST_SRC})
-
+add_dependencies(lite-test fbs_src)
 target_link_libraries(lite-test dl ${GTEST_LIBRARY})
 if (PLATFORM_ARM64)
     target_link_libraries(lite-test nnacl_fp16_mid nnacl_optimize_mid)
@@ -305,7 +318,12 @@ endif()
 	    #minddata-lite
 	    #           )
 	    #endif()
+if (SUPPORT_NPU)
+    include_directories(${DDK_PATH})
+    target_link_libraries(lite-test npu_kernel_mid)
+endif ()
 if (ENABLE_CONVERTER)
+    add_dependencies(lite-test fbs_inner_src)
     target_link_libraries(lite-test
             anf_importer_mid
             anf_exporter_mid

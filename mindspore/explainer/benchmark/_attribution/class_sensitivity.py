@@ -16,6 +16,7 @@
 
 import numpy as np
 
+from mindspore.explainer.explanation import RISE
 from .metric import LabelAgnosticMetric
 from ... import _operators as ops
 from ..._utils import calc_correlation
@@ -60,13 +61,18 @@ class ClassSensitivity(LabelAgnosticMetric):
         """
         self._check_evaluate_param(explainer, inputs)
 
-        outputs = explainer.model(inputs)
+        outputs = explainer.network(inputs)
 
         max_confidence_label = ops.argmax(outputs)
         min_confidence_label = ops.argmin(outputs)
-
-        max_confidence_saliency = explainer(inputs, max_confidence_label).asnumpy()
-        min_confidence_saliency = explainer(inputs, min_confidence_label).asnumpy()
+        if isinstance(explainer, RISE):
+            labels = ops.stack([max_confidence_label, min_confidence_label], axis=1)
+            full_saliency = explainer(inputs, labels)
+            max_confidence_saliency = full_saliency[:, max_confidence_label].asnumpy()
+            min_confidence_saliency = full_saliency[:, min_confidence_label].asnumpy()
+        else:
+            max_confidence_saliency = explainer(inputs, max_confidence_label).asnumpy()
+            min_confidence_saliency = explainer(inputs, min_confidence_label).asnumpy()
 
         correlations = []
         for i in range(inputs.shape[0]):

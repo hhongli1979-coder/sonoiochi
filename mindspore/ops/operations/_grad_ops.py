@@ -335,9 +335,9 @@ class Conv3DBackpropFilter(PrimitiveWithInfer):
     def __init__(self,
                  out_channel,
                  kernel_size,
+                 mode=1,
                  pad_mode="valid",
                  pad=0,
-                 mode=1,
                  stride=(1, 1, 1, 1, 1),
                  dilation=(1, 1, 1, 1, 1),
                  group=1,
@@ -366,6 +366,7 @@ class Conv3DBackpropFilter(PrimitiveWithInfer):
         self.add_prim_attr('pad_mode', self.pad_mode)
 
         self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
+        self.add_prim_attr('mode', self.mode)
         self.group = validator.check_positive_int(group, 'group', self.name)
         self.add_prim_attr('groups', self.group)
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
@@ -950,9 +951,6 @@ class MaximumGrad(Primitive):
     def __init__(self, grad_x=True, grad_y=True):
         """Initialize MaximumGrad"""
 
-    def __call__(self, x, y, dout):
-        raise NotImplementedError
-
 
 class MaxPoolGradWithArgmax(_PoolGrad):
     """Computes the gradients of MaxPoolWithArgmax."""
@@ -1085,6 +1083,33 @@ class LayerNormGrad(Primitive):
 
     def __call__(self, x, dy, variance, mean, gamma):
         raise NotImplementedError
+
+
+class LayerNormGradGrad(PrimitiveWithInfer):
+    """
+    Gets the gradient of LayerNormGrad operation.
+
+    Args:
+        begin_norm_axis (int): The begin axis for the input to apply layernorm. Default: 1.
+        begin_params_axis (int): The begin axis for the parameter input to apply layernorm. Default: 1.
+
+    Returns:
+        tuple[int], tuple of 3 values (the gradients of layernormgrad input, dy, gamma).
+    """
+
+    @prim_attr_register
+    def __init__(self, begin_norm_axis=1, begin_params_axis=1):
+        """init"""
+        self.begin_norm_axis = validator.check_value_type('begin_norm_axis', begin_norm_axis, [int], self.name)
+        self.begin_params_axis = validator.check_value_type('begin_params_axis', begin_params_axis, [int], self.name)
+
+    def __call__(self, x, dy, variance, mean, gamma, grad_dx, grad_dg, grad_db):
+        raise NotImplementedError
+    def infer_shape(self, x, dy, variance, mean, gamma, grad_dx, grad_dg, grad_db):
+        return x, dy, gamma
+
+    def infer_dtype(self, x, dy, variance, mean, gamma, grad_dx, grad_dg, grad_db):
+        return x, dy, gamma
 
 
 class LogSoftmaxGrad(PrimitiveWithInfer):

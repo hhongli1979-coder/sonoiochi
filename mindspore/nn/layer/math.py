@@ -253,18 +253,18 @@ class LGamma(Cell):
         z = self.select(need_to_reflect, neg_input, x - 1)
 
         @constexpr
-        def _calculate_x(z, k_base_lanczos_coeff, k_lanczos_coefficients):
-            x = k_base_lanczos_coeff
+        def _calculate_reflected_x(z, k_base_lanczos_coeff, k_lanczos_coefficients):
+            reflex_x = k_base_lanczos_coeff
             for i in range(8):
                 product_ = k_lanczos_coefficients[i] / (z + i + 1)
-                x = product_ + x
-            return  x
-        x = _calculate_x(z, self.k_base_lanczos_coeff, self.k_lanczos_coefficients)
+                reflex_x = product_ + reflex_x
+            return  reflex_x
+        reflex_x = _calculate_reflected_x(z, self.k_base_lanczos_coeff, self.k_lanczos_coefficients)
 
         t = z + self.lanczos_gamma_plus_one_half
         log_t = self.log1p(z / self.lanczos_gamma_plus_one_half) + self.log_lanczos_gamma_plus_one_half
 
-        log_y = self.log(x) + (z + self.one_half - t / log_t) * log_t + self.log_sqrt_two_pi
+        log_y = self.log(reflex_x) + (z + self.one_half - t / log_t) * log_t + self.log_sqrt_two_pi
 
         abs_input = self.abs(x)
         abs_frac_input = abs_input - self.floor(abs_input)
@@ -684,6 +684,7 @@ class LBeta(Cell):
         self.shape = P.Shape()
         self.dtype = P.DType()
         self.lgamma = LGamma()
+        self.const = P.ScalarToTensor()
 
     def construct(self, x, y):
         x_dtype = self.dtype(x)
@@ -714,9 +715,9 @@ class LBeta(Cell):
         log_gamma_correction_x_y = _log_gamma_correction(x_plus_y, self.minimax_coeff)
 
         # Two large arguments case: y >= x >= 8.
-        log_beta_two_large = 0.5 * self.log_2pi - 0.5 * self.log(y_max) \
-                        + log_gamma_correction_x + log_gamma_correction_y - log_gamma_correction_x_y \
-                        + (x_min - 0.5) * self.log(x_min / (x_min + y_max)) - y_max * self.log1p(x_min / y_max)
+        log_beta_two_large = self.const(0.5 * self.log_2pi, x_dtype) - 0.5 * self.log(y_max) \
+                             + log_gamma_correction_x + log_gamma_correction_y - log_gamma_correction_x_y \
+                             + (x_min - 0.5) * self.log(x_min / (x_min + y_max)) - y_max * self.log1p(x_min / y_max)
 
         cancelled_stirling = -1 * (x_min + y_max - 0.5) * self.log1p(x_min / y_max) - x_min * self.log(y_max) + x_min
         correction = log_gamma_correction_y - log_gamma_correction_x_y
