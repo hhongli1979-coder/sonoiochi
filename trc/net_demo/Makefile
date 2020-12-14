@@ -22,17 +22,10 @@ CFLAGS := -g -Ofast -std=c++17  \
 ifeq ($(TARGET),rpi4)
 CXX := aarch64-linux-gnu-g++-10
 LD :=  aarch64-linux-gnu-ld
-#LDFLAGS = $(BASE_DIR)/mindspore/lite/build//src/libmindspore-lite.a -pthread
 LDFLAGS := -L$(MSDIR) -l$(MSLIB) -ldl -pthread -Wl,-rpath,$(MSDIR)/
 else
 LDFLAGS := -L$(MSDIR) -l$(MSLIB) -lpthread -Wl,-rpath,$(MSDIR)
 endif  
-
-
-  
-
-#LDFLAGS += ../build/mindspore/_deps/protobuf-src/_build/libprotobuf.a
-#LDFLAGS += ../third_party/protobuf/src/.libs/libprotobuf.a
 
 all:$(APP)
 
