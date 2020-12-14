@@ -1655,7 +1655,7 @@ AnfNodePtr FindPhis(const std::unordered_map<ParameterPtr, AnfNodePtr> &removabl
 
 static void MoveToOrderList(const FuncGraphManagerPtr &mgr, const AnfNodePtr &phi, const AnfNodePtr &node) {
   auto cnode = dyn_cast<CNode>(node);
-  if (cnode == nullptr) {
+  if (cnode == nullptr || cnode->size() <= 1) {
     return;
   }
   bool used = mgr->node_users().find(node) != mgr->node_users().end();
@@ -1663,20 +1663,27 @@ static void MoveToOrderList(const FuncGraphManagerPtr &mgr, const AnfNodePtr &ph
     // Do not move used cnode.
     return;
   }
-  // All inputs should be Parameter.
+  // CNode should apply a cnode output.
+  //   %1 = resolve(...)
+  //   %2 = %1(args)
+  if (!cnode->inputs().at(0)->isa<CNode>()) {
+    return;
+  }
+  // All arguments should be external Parameter.
+  auto cnode_fg = cnode->func_graph();
   for (size_t i = 1; i < cnode->size(); ++i) {
     auto &input = cnode->inputs().at(i);
-    if (!input->isa<Parameter>()) {
+    if (!input->isa<Parameter>() || input->func_graph() == cnode_fg) {
       return;
     }
   }
-  // Move cnode from original graph to current graph,
+  // Move cnode from its graph to phi's graph,
   // and put it at the front of order list.
-  auto fg = phi->func_graph();
-  cnode->func_graph()->DropNode(cnode);
-  cnode->set_func_graph(fg);
+  auto phi_fg = phi->func_graph();
+  cnode_fg->DropNode(cnode);
+  cnode->set_func_graph(phi_fg);
   cnode->set_scope(phi->scope());
-  fg->PrependOrderList(cnode);
+  phi_fg->PrependOrderList(cnode);
 }
 
 void Parser::RemoveUnnecessaryPhis() {
@@ -1702,7 +1709,7 @@ void Parser::RemoveUnnecessaryPhis() {
     MS_LOG(DEBUG) << "phi " << phi->DebugString() << " to " << new_node->DebugString();
     if (new_node->isa<CNode>() && (phi->func_graph() != new_node->func_graph())) {
       // When phi parameter replaced by cnode from other graph,
-      // we should move the cnode to order list.
+      // we should move some of such cnodes to order list.
       MoveToOrderList(mng, phi, new_node);
     }
     mng->Replace(phi, new_node);
