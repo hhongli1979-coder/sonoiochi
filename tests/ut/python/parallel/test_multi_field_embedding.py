@@ -52,7 +52,7 @@ class Net(nn.Cell):
         super().__init__()
         self.embedding = nn.MultiFieldEmbeddingLookup(vocab_size=32, embedding_size=64, target=target,
                                                       field_size=field_size, slice_mode=slice_mode, operator=operator)
-        self.reshape = P.Reshape().shard(((8, 1, 1),))
+        self.reshape = P.Reshape()
         self.batch_size = shape[0]
 
     def construct(self, x, y, z):
