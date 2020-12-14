@@ -261,11 +261,3 @@ result: [[2. 2. 2. 2.]
 
 
 
-notes:
-
-- primitive operator: https://www.ibm.com/support/knowledgecenter/SSCRJU_4.2.0/com.ibm.streams.ref.doc/doc/primitiveoperators.html
-
-- differences of restraint, constraint and restriction:
-  - restraint: Restraint holds something physically in place or prevents it from moving. A car seat belt is a restraint. The harnesses worn on thrill rides are restraints. Police handcuffs are restraints.
-  - A constraint prevents something from happening. He would have liked to travel overseas but his budget was a constraint. When I worked in China it was a constraint that I could not speak the language. A constraint may just be a limitation that is naturally occurring (for example, because of the time constraints, I can’t run to the office 6 miles away and be at my meeting in 5 minutes)
-  - “restriction” is a limitation imposed by a person or group (for example, a law is a restriction on what people can do)
