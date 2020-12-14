@@ -31,4 +31,4 @@ class OptimizerKernel : public LiteKernel {
 };
 
 }  // namespace mindspore::kernel
-#endif  // MINDSPORE_LITE_SRC_TRAIN_LOSS_KERNEL_H_
+#endif  // MINDSPORE_LITE_SRC_TRAIN_OPTIMIZER_KERNEL_H_

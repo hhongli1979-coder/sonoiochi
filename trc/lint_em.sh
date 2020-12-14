@@ -9,7 +9,7 @@ cpplint --linelength=120 --extensions=h,cc --filter=-build/header_guards,-build/
 cpplint --linelength=120 --extensions=h,cc --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/mindspore/lite/tools/net_train/*
 cpplint --linelength=120 --extensions=h,cpp --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/trc/utils/*
 cpplint --linelength=120 --extensions=h,cc --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/mindspore/lite/examples/*/src/*
-cpplint --linelength=120 --extensions=h,cc --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/mindspore/lite/java/java/app/src/main/native/runtime/train_session.cc
+cpplint --linelength=120 --extensions=h,cpp --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/mindspore/lite/java/java/app/src/main/native/runtime/train_session.cpp
 popd
 mdl -s markdownlint_mindspore.rb  ${MYDIR}/mindspore/lite/examples/*/*.md
 pylint --rcfile=pylintrc ${MYDIR}/mindspore/lite/examples/*/model/*.py
