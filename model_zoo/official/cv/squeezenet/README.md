@@ -6,23 +6,22 @@
 - [Features](#features)
     - [Mixed Precision](#mixed-precision)
 - [Environment Requirements](#environment-requirements)
-- [Quick Start](#quick-start)    
+- [Quick Start](#quick-start)
 - [Script Description](#script-description)
     - [Script and Sample Code](#script-and-sample-code)
     - [Script Parameters](#script-parameters)
     - [Training Process](#training-process)
     - [Evaluation Process](#evaluation-process)
 - [Model Description](#model-description)
-    - [Performance](#performance)  
+    - [Performance](#performance)
         - [Evaluation Performance](#evaluation-performance)
         - [Inference Performance](#inference-performance)
     - [How to use](#how-to-use)
-        - [Inference](#inference) 
+        - [Inference](#inference)
         - [Continue Training on the Pretrained Model](#continue-training-on-the-pretrained-model)
        - [Transfer Learning](#transfer-learning)
 - [Description of Random Situation](#description-of-random-situation)
 - [ModelZoo Homepage](#modelzoo-homepage)
-
 
 # [SqueezeNet Description](#contents)
 
@@ -32,57 +31,52 @@ These are examples of training SqueezeNet/SqueezeNet_Residual with CIFAR-10/Imag
 
 [Paper](https://arxiv.org/abs/1602.07360):  Forrest N. Iandola and Song Han and Matthew W. Moskewicz and Khalid Ashraf and William J. Dally and Kurt Keutzer. "SqueezeNet: AlexNet-level accuracy with 50x fewer parameters and <0.5MB model size"
 
-
 # [Model Architecture](#contents)
 
 SqueezeNet is composed of fire modules. A fire module mainly includes two layers of convolution operations: one is the squeeze layer using a **1x1 convolution** kernel; the other is an expand layer using a mixture of **1x1** and **3x3 convolution** kernels.
 
 # [Dataset](#contents)
 
-Dataset used: [CIFAR-10](<http://www.cs.toronto.edu/~kriz/cifar.html>) 
+Dataset used: [CIFAR-10](<http://www.cs.toronto.edu/~kriz/cifar.html>)
 
 - Dataset size：175M，60,000 32*32 colorful images in 10 classes
-  - Train：146M，50,000 images  
-  - Test：29M，10,000 images 
+    - Train：146M，50,000 images
+    - Test：29M，10,000 images
 - Data format：binary files
-  - Note：Data will be processed in src/dataset.py
+    - Note：Data will be processed in src/dataset.py
 
 Dataset used: [ImageNet2012](http://www.image-net.org/)
 
 - Dataset size: 125G, 1250k colorful images in 1000 classes
-	- Train: 120G, 1200k images
-	- Test: 5G, 50k images
+    - Train: 120G, 1200k images
+    - Test: 5G, 50k images
 - Data format: RGB images.
-	- Note: Data will be processed in src/dataset.py 
+    - Note: Data will be processed in src/dataset.py
 
 # [Features](#contents)
 
 ## Mixed Precision
 
-The [mixed precision](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware. 
+The [mixed precision](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
 For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
-
-
 
 # [Environment Requirements](#contents)
 
-- Hardware（Ascend/GPU）
-  - Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources. 
+- Hardware（Ascend）
+    - Prepare hardware environment with Ascend processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources. Squeezenet training on GPU performs badly now, and it is still in research. See [squeezenet in research](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/cv/squeezenet) to get up-to-date details.
 - Framework
-  - [MindSpore](https://www.mindspore.cn/install/en)
+    - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
-
-
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 # [Quick Start](#contents)
 
-After installing MindSpore via the official website, you can start training and evaluation as follows: 
+After installing MindSpore via the official website, you can start training and evaluation as follows:
 
 - runing on Ascend
 
-  ```
+  ```bash
   # distributed training
   Usage: sh scripts/run_distribute_train.sh [squeezenet|squeezenet_residual] [cifar10|imagenet] [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)
 
@@ -93,36 +87,18 @@ After installing MindSpore via the official website, you can start training and 
   Usage: sh scripts/run_eval.sh [squeezenet|squeezenet_residual] [cifar10|imagenet] [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
   ```
 
-- running on GPU
-
-  ```
-  # distributed training example
-  sh scripts/run_distribute_train_gpu.sh [squeezenet|squeezenet_residual] [cifar10|imagenet] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)
-
-  # standalone training example
-  sh scripts/run_standalone_train_gpu.sh [squeezenet|squeezenet_residual] [cifar10|imagenet] [DEVICE_ID] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)
-
-  # run evaluation example
-  sh scripts/run_eval_gpu.sh [squeezenet|squeezenet_residual] [cifar10|imagenet] [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
-  ```
-
-
-
 # [Script Description](#contents)
 
 ## [Script and Sample Code](#contents)
 
-```
+```shell
 .
 └── squeezenet
   ├── README.md
   ├── scripts
     ├── run_distribute_train.sh            # launch ascend distributed training(8 pcs)
     ├── run_standalone_train.sh            # launch ascend standalone training(1 pcs)
-    ├── run_distribute_train_gpu.sh        # launch gpu distributed training(8 pcs)
-    ├── run_standalone_train_gpu.sh        # launch gpu standalone training(1 pcs)
     ├── run_eval.sh                        # launch ascend evaluation
-    └── run_eval_gpu.sh                    # launch gpu evaluation
   ├── src
     ├── config.py                          # parameter configuration
     ├── dataset.py                         # data preprocessing
@@ -145,8 +121,8 @@ Parameters for both training and evaluation can be set in config.py
   "batch_size": 32,                 # batch size of input tensor
   "loss_scale": 1024,               # loss scale
   "momentum": 0.9,                  # momentum
-  "weight_decay": 1e-4,             # weight decay 
-  "epoch_size": 120,                # only valid for taining, which is always 1 for inference 
+  "weight_decay": 1e-4,             # weight decay
+  "epoch_size": 120,                # only valid for taining, which is always 1 for inference
   "pretrain_epoch_size": 0,         # epoch size that model has been trained before loading pretrained checkpoint, actual training epoch size is equal to epoch_size minus pretrain_epoch_size
   "save_checkpoint": True,          # whether save checkpoint or not
   "save_checkpoint_epochs": 1,      # the epoch interval between two checkpoints. By default, the last checkpoint will be saved after the last step
@@ -166,8 +142,8 @@ Parameters for both training and evaluation can be set in config.py
   "batch_size": 32,                 # batch size of input tensor
   "loss_scale": 1024,               # loss scale
   "momentum": 0.9,                  # momentum
-  "weight_decay": 7e-5,             # weight decay 
-  "epoch_size": 200,                # only valid for taining, which is always 1 for inference 
+  "weight_decay": 7e-5,             # weight decay
+  "epoch_size": 200,                # only valid for taining, which is always 1 for inference
   "pretrain_epoch_size": 0,         # epoch size that model has been trained before loading pretrained checkpoint, actual training epoch size is equal to epoch_size minus pretrain_epoch_size
   "save_checkpoint": True,          # whether save checkpoint or not
   "save_checkpoint_epochs": 1,      # the epoch interval between two checkpoints. By default, the last checkpoint will be saved after the last step
@@ -189,8 +165,8 @@ Parameters for both training and evaluation can be set in config.py
   "batch_size": 32,                 # batch size of input tensor
   "loss_scale": 1024,               # loss scale
   "momentum": 0.9,                  # momentum
-  "weight_decay": 1e-4,             # weight decay 
-  "epoch_size": 150,                # only valid for taining, which is always 1 for inference 
+  "weight_decay": 1e-4,             # weight decay
+  "epoch_size": 150,                # only valid for taining, which is always 1 for inference
   "pretrain_epoch_size": 0,         # epoch size that model has been trained before loading pretrained checkpoint, actual training epoch size is equal to epoch_size minus pretrain_epoch_size
   "save_checkpoint": True,          # whether save checkpoint or not
   "save_checkpoint_epochs": 1,      # the epoch interval between two checkpoints. By default, the last checkpoint will be saved after the last step
@@ -210,8 +186,8 @@ Parameters for both training and evaluation can be set in config.py
   "batch_size": 32,                 # batch size of input tensor
   "loss_scale": 1024,               # loss scale
   "momentum": 0.9,                  # momentum
-  "weight_decay": 7e-5,             # weight decay 
-  "epoch_size": 300,                # only valid for taining, which is always 1 for inference 
+  "weight_decay": 7e-5,             # weight decay
+  "epoch_size": 300,                # only valid for taining, which is always 1 for inference
   "pretrain_epoch_size": 0,         # epoch size that model has been trained before loading pretrained checkpoint, actual training epoch size is equal to epoch_size minus pretrain_epoch_size
   "save_checkpoint": True,          # whether save checkpoint or not
   "save_checkpoint_epochs": 1,      # the epoch interval between two checkpoints. By default, the last checkpoint will be saved after the last step
@@ -231,9 +207,10 @@ For more configuration details, please refer the script `config.py`.
 ## [Training Process](#contents)
 
 ### Usage
+
 #### Running on Ascend
 
-  ```
+  ```shell
   # distributed training
   Usage: sh scripts/run_distribute_train.sh [squeezenet|squeezenet_residual] [cifar10|imagenet] [RANK_TABLE_FILE] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)
 
@@ -247,21 +224,11 @@ Please follow the instructions in the link [hccl_tools](https://gitee.com/mindsp
 
 Training result will be stored in the example path, whose folder name begins with "train" or "train_parallel". Under this, you can find checkpoint file together with result like the followings in log.
 
-#### Running on GPU
-
-```
-# distributed training example
-sh scripts/run_distribute_train_gpu.sh [squeezenet|squeezenet_residual] [cifar10|imagenet] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)
-
-# standalone training example
-sh scripts/run_standalone_train_gpu.sh [squeezenet|squeezenet_residual] [cifar10|imagenet] [DEVICE_ID] [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)
-```
-
 ### Result
 
 - Training SqueezeNet with CIFAR-10 dataset
 
-```
+```shell
 # standalone training result
 epoch: 1 step 1562, loss is 1.7103254795074463
 epoch: 2 step 1562, loss is 2.06101131439209
@@ -273,7 +240,7 @@ epoch: 5 step 1562, loss is 1.2140142917633057
 
 - Training SqueezeNet with ImageNet dataset
 
-```
+```shell
 # distribute training result(8 pcs)
 epoch: 1 step 5004, loss is 5.716324329376221
 epoch: 2 step 5004, loss is 5.350603103637695
@@ -285,7 +252,7 @@ epoch: 5 step 5004, loss is 4.136358261108398
 
 - Training SqueezeNet_Residual with CIFAR-10 dataset
 
-```
+```shell
 # standalone training result
 epoch: 1 step 1562, loss is 2.298271656036377
 epoch: 2 step 1562, loss is 2.2728664875030518
@@ -294,9 +261,10 @@ epoch: 4 step 1562, loss is 1.7553865909576416
 epoch: 5 step 1562, loss is 1.3370063304901123
 ...
 ```
+
 - Training SqueezeNet_Residual with ImageNet dataset
 
-```
+```shell
 # distribute training result(8 pcs)
 epoch: 1 step 5004, loss is 6.802495002746582
 epoch: 2 step 5004, loss is 6.386072158813477
@@ -311,22 +279,18 @@ epoch: 5 step 5004, loss is 4.888848304748535
 ### Usage
 
 #### Running on Ascend
-```
+
+```shell
 # evaluation
 Usage: sh scripts/run_eval.sh [squeezenet|squeezenet_residual] [cifar10|imagenet] [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
 ```
 
-```
+```shell
 # evaluation example
 sh scripts/run_eval.sh squeezenet cifar10 0 ~/cifar-10-verify-bin train/squeezenet_cifar10-120_1562.ckpt
 ```
 
 checkpoint can be produced in training process.
-
-#### Running on GPU
-```
-sh scripts/run_eval_gpu.sh [squeezenet|squeezenet_residual] [cifar10|imagenet] [DEVICE_ID] [DATASET_PATH] [CHECKPOINT_PATH]
-```
 
 ### Result
 
@@ -334,36 +298,36 @@ Evaluation result will be stored in the example path, whose folder name is "eval
 
 - Evaluating SqueezeNet with CIFAR-10 dataset
 
-```
+```shell
 result: {'top_1_accuracy': 0.8896233974358975, 'top_5_accuracy': 0.9965945512820513}
 ```
 
 - Evaluating SqueezeNet with ImageNet dataset
 
-```
+```shell
 result: {'top_1_accuracy': 0.5851472471190781, 'top_5_accuracy': 0.8105393725992317}
 ```
 
 - Evaluating SqueezeNet_Residual with CIFAR-10 dataset
 
-```
+```shell
 result: {'top_1_accuracy': 0.9077524038461539, 'top_5_accuracy': 0.9969951923076923}
 ```
 
 - Evaluating SqueezeNet_Residual with ImageNet dataset
 
-```
+```shell
 result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.826324423815621}
 ```
- 
-
 
 # [Model Description](#contents)
+
 ## [Performance](#contents)
 
-### Evaluation Performance 
+### Evaluation Performance
 
 #### SqueezeNet on CIFAR-10
+
 | Parameters                 | Ascend                                                      |
 | -------------------------- | ----------------------------------------------------------- |
 | Model Version              | SqueezeNet                                                  |
@@ -383,6 +347,7 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 | Scripts                    | [squeezenet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/squeezenet) |
 
 #### SqueezeNet on ImageNet
+
 | Parameters                 | Ascend                                                      |
 | -------------------------- | ----------------------------------------------------------- |
 | Model Version              | SqueezeNet                                                  |
@@ -402,6 +367,7 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 | Scripts                    | [squeezenet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/squeezenet) |
 
 #### SqueezeNet_Residual on CIFAR-10
+
 | Parameters                 | Ascend                                                      |
 | -------------------------- | ----------------------------------------------------------- |
 | Model Version              | SqueezeNet_Residual                                         |
@@ -421,6 +387,7 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 | Scripts                    | [squeezenet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/squeezenet) |
 
 #### SqueezeNet_Residual on ImageNet
+
 | Parameters                 | Ascend                                                      |
 | -------------------------- | ----------------------------------------------------------- |
 | Model Version              | SqueezeNet_Residual                                         |
@@ -439,11 +406,10 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 | Checkpoint for Fine tuning | 15.3M (.ckpt file)                                          |
 | Scripts                    | [squeezenet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/squeezenet) |
 
-
-
 ### Inference Performance
 
 #### SqueezeNet on CIFAR-10
+
 | Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
 | Model Version       | SqueezeNet                  |
@@ -456,6 +422,7 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 | Accuracy            | 1pc: 89.0%;  8pcs: 84.4%    |
 
 #### SqueezeNet on ImageNet
+
 | Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
 | Model Version       | SqueezeNet                  |
@@ -468,6 +435,7 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 | Accuracy            | 8pcs: 58.5%(TOP1), 81.1%(TOP5)       |
 
 #### SqueezeNet_Residual on CIFAR-10
+
 | Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
 | Model Version       | SqueezeNet_Residual         |
@@ -480,6 +448,7 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 | Accuracy            | 1pc: 90.8%;  8pcs: 87.4%    |
 
 #### SqueezeNet_Residual on ImageNet
+
 | Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
 | Model Version       | SqueezeNet_Residual         |
@@ -492,19 +461,20 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 | Accuracy            | 8pcs: 60.9%(TOP1), 82.6%(TOP5)       |
 
 ## [How to use](#contents)
+
 ### Inference
 
 If you need to use the trained model to perform inference on multiple hardware platforms, such as GPU, Ascend 910 or Ascend 310, you can refer to this [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/migrate_3rd_scripts.html). Following the steps below, this is a simple example:
 
 - Running on Ascend
 
-  ```
+  ```py
   # Set context
   device_id = int(os.getenv('DEVICE_ID'))
   context.set_context(mode=context.GRAPH_MODE,
                       device_target='Ascend',
                       device_id=device_id)
-  
+
   # Load unseen dataset for inference
   dataset = create_dataset(dataset_path=args_opt.dataset_path,
                            do_train=False,
@@ -522,49 +492,17 @@ If you need to use the trained model to perform inference on multiple hardware p
   param_dict = load_checkpoint(args_opt.checkpoint_path)
   load_param_into_net(net, param_dict)
   net.set_train(False)
-  
+
   # Make predictions on the unseen dataset
   acc = model.eval(dataset)
   print("accuracy: ", acc)
   ```
 
-- Running on GPU:
-
-  ```
-  # Set context
-  device_id = int(os.getenv('DEVICE_ID'))
-  context.set_context(mode=context.GRAPH_MODE,
-                      device_target='GPU',
-                      device_id=device_id)
-  
-  # Load unseen dataset for inference
-  dataset = create_dataset(dataset_path=args_opt.dataset_path,
-                           do_train=False,
-                           batch_size=config.batch_size,
-                           target='GPU')
-
-  # Define model
-  net = squeezenet(num_classes=config.class_num)
-  loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
-  model = Model(net,
-                loss_fn=loss,
-                metrics={'top_1_accuracy', 'top_5_accuracy'})
-
-  # Load pre-trained model
-  param_dict = load_checkpoint(args_opt.checkpoint_path)
-  load_param_into_net(net, param_dict)
-  net.set_train(False)
-  
-  # Make predictions on the unseen dataset
-  acc = model.eval(dataset)
-  print("accuracy: ", acc)
-  ```
-
-### Continue Training on the Pretrained Model 
+### Continue Training on the Pretrained Model
 
 - running on Ascend
 
-  ```
+  ```py
   # Load dataset
   dataset = create_dataset(dataset_path=args_opt.dataset_path,
                            do_train=True,
@@ -572,7 +510,7 @@ If you need to use the trained model to perform inference on multiple hardware p
                            batch_size=config.batch_size,
                            target='Ascend')
   step_size = dataset.get_dataset_size()
-  
+
   # define net
   net = squeezenet(num_classes=config.class_num)
 
@@ -592,7 +530,7 @@ If you need to use the trained model to perform inference on multiple hardware p
               lr_decay_mode=config.lr_decay_mode)
   lr = Tensor(lr)
   loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
-  loss_scale = FixedLossScaleManager(config.loss_scale, 
+  loss_scale = FixedLossScaleManager(config.loss_scale,
                                      drop_overflow_update=False)
   opt = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()),
                  lr,
@@ -608,7 +546,7 @@ If you need to use the trained model to perform inference on multiple hardware p
                 amp_level="O2",
                 keep_batchnorm_fp32=False)
 
-  # Set callbacks 
+  # Set callbacks
   config_ck = CheckpointConfig(
       save_checkpoint_steps=config.save_checkpoint_epochs * step_size,
       keep_checkpoint_max=config.keep_checkpoint_max)
@@ -617,60 +555,7 @@ If you need to use the trained model to perform inference on multiple hardware p
                             directory=ckpt_save_dir,
                             config=config_ck)
   loss_cb = LossMonitor()
-  
-  # Start training
-  model.train(config.epoch_size - config.pretrain_epoch_size, dataset,
-              callbacks=[time_cb, ckpt_cb, loss_cb])
-  print("train success")
-  ```
 
-- running on GPU
-
-  ```
-  # Load dataset
-  dataset = create_dataset(dataset_path=args_opt.dataset_path,
-                           do_train=True,
-                           repeat_num=1,
-                           batch_size=config.batch_size,
-                           target='Ascend')
-  step_size = dataset.get_dataset_size()
-  
-  # define net
-  net = squeezenet(num_classes=config.class_num)
-
-  # load checkpoint
-  if args_opt.pre_trained:
-      param_dict = load_checkpoint(args_opt.pre_trained)
-      load_param_into_net(net, param_dict)
-
-  # init lr
-  lr = get_lr(lr_init=config.lr_init,
-              lr_end=config.lr_end,
-              lr_max=config.lr_max,
-              total_epochs=config.epoch_size,
-              warmup_epochs=config.warmup_epochs,
-              pretrain_epochs=config.pretrain_epoch_size,
-              steps_per_epoch=step_size,
-              lr_decay_mode=config.lr_decay_mode)
-  lr = Tensor(lr)
-  loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
-  opt = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()),
-                 lr,
-                 config.momentum,
-                 config.weight_decay,
-                 use_nesterov=True)
-  model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'})
-
-  # Set callbacks 
-  config_ck = CheckpointConfig(
-      save_checkpoint_steps=config.save_checkpoint_epochs * step_size,
-      keep_checkpoint_max=config.keep_checkpoint_max)
-  time_cb = TimeMonitor(data_size=step_size)
-  ckpt_cb = ModelCheckpoint(prefix=args_opt.net + '_' + args_opt.dataset,
-                            directory=ckpt_save_dir,
-                            config=config_ck)
-  loss_cb = LossMonitor()
-  
   # Start training
   model.train(config.epoch_size - config.pretrain_epoch_size, dataset,
               callbacks=[time_cb, ckpt_cb, loss_cb])
@@ -678,13 +563,13 @@ If you need to use the trained model to perform inference on multiple hardware p
   ```
 
 ### Transfer Learning
-To be added.
 
+To be added.
 
 # [Description of Random Situation](#contents)
 
-In dataset.py, we set the seed inside “create_dataset" function. We also use random seed in train.py. 
+In dataset.py, we set the seed inside “create_dataset" function. We also use random seed in train.py.
 
+# [ModelZoo Homepage](#contents)
 
-# [ModelZoo Homepage](#contents)  
- Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo).  
+ Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo).
