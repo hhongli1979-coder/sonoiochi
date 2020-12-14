@@ -16,9 +16,9 @@
 #include "tools/converter/parser/tflite/tflite_dequantize_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/cast.h"
 
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
 PrimitiveC *TfliteDequantizeParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto &tflite_subgraph = tflite_model->subgraphs.front();
@@ -58,6 +58,15 @@ PrimitiveC *TfliteDequantizeParser::ParseLitePrimitive(const std::unique_ptr<tfl
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *TfliteDequantizeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                     const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new (std::nothrow) Cast();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Cast failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
 TfliteNodeRegister g_tfliteDequantizeParser(tflite::BuiltinOperator_DEQUANTIZE, new TfliteDequantizeParser());
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite

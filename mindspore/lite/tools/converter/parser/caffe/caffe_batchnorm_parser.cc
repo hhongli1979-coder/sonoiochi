@@ -18,11 +18,9 @@
 #include <cmath>
 #include <memory>
 #include "tools/common/tensor_util.h"
+#include "c_ops/batch_norm.h"
 
-namespace mindspore {
-namespace lite {
-using STATUS = int;
-
+namespace mindspore::lite {
 PrimitiveC *CaffeBatchNormParser::ParseLitePrimitive(const caffe::LayerParameter &proto,
                                                      const caffe::LayerParameter &weight) {
   std::unique_ptr<schema::BatchNormT> attr = std::make_unique<schema::BatchNormT>();
@@ -60,6 +58,37 @@ PrimitiveC *CaffeBatchNormParser::ParseLitePrimitive(const caffe::LayerParameter
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *CaffeBatchNormParser::Parse(const caffe::LayerParameter &proto,
+                                                   const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) BatchNorm();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new BatchNorm failed";
+    return nullptr;
+  }
+
+  const caffe::BatchNormParameter &batchNormParam = proto.batch_norm_param();
+  if (proto.bottom_size() != 1) {
+    MS_LOG(ERROR) << "Layer " << proto.name().c_str() << "bottom numbers is error, it must be 1, but is "
+                  << proto.bottom_size();
+    return nullptr;
+  }
+  if (proto.top_size() != 1) {
+    MS_LOG(ERROR) << "Layer " << proto.name().c_str() << "top numbers is error, it must be 1, but is "
+                  << proto.top_size();
+    return nullptr;
+  }
+
+  float epsilon = 1e-5;
+  if (batchNormParam.has_eps() && std::fabs(1e-5 - batchNormParam.eps()) >= 1e-9) {
+    epsilon = batchNormParam.eps();
+  }
+  primitive_c->set_epsilon(epsilon);
+
+  //  primitive_c->set_is_training(bool is_training);
+  //  primitive_c->set_format(const Format &format);
+
+  return primitive_c;
+}
+
 CaffeNodeRegistrar g_caffeBatchNormParser("BatchNorm", new CaffeBatchNormParser());
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite

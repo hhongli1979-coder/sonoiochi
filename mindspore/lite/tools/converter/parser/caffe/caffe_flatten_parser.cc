@@ -16,9 +16,9 @@
 
 #include "tools/converter/parser/caffe/caffe_flatten_parser.h"
 #include <memory>
+#include "c_ops/flatten.h"
 
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
 PrimitiveC *CaffeFlattenParser::ParseLitePrimitive(const caffe::LayerParameter &proto,
                                                    const caffe::LayerParameter &weight) {
   std::unique_ptr<schema::FlattenT> attr = std::make_unique<schema::FlattenT>();
@@ -32,6 +32,15 @@ PrimitiveC *CaffeFlattenParser::ParseLitePrimitive(const caffe::LayerParameter &
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *CaffeFlattenParser::Parse(const caffe::LayerParameter &proto,
+                                                 const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) Flatten();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Flatten failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
 CaffeNodeRegistrar g_CaffeFlattenParser("Flatten", new CaffeFlattenParser());
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite

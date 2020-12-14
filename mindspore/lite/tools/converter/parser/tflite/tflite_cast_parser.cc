@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_cast_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/cast.h"
 
 namespace mindspore::lite {
 PrimitiveC *TfliteCastParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
@@ -44,6 +45,16 @@ PrimitiveC *TfliteCastParser::ParseLitePrimitive(const std::unique_ptr<tflite::O
   primitive->value.type = schema::PrimitiveType_Cast;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteCastParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new (std::nothrow) Cast();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Cast failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteCastParser(tflite::BuiltinOperator_CAST, new TfliteCastParser());

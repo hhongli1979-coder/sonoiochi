@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_depthwise_conv_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/depthwise_conv2d.h"
 
 namespace mindspore::lite {
 lite::PrimitiveC *TfliteDepthwiseConv2DParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
@@ -83,6 +84,68 @@ lite::PrimitiveC *TfliteDepthwiseConv2DParser::ParseLitePrimitive(const std::uni
   primitive->value.type = schema::PrimitiveType_DepthwiseConv2D;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) DepthWiseConv2D();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new DepthWiseConv2D failed";
+    return nullptr;
+  }
+
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  const auto &tflite_attr = tflite_op->builtin_options.AsDepthwiseConv2DOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op de attr failed";
+    return nullptr;
+  }
+
+  primitive_c->set_group(1);
+  primitive_c->set_format(NHWC);
+  primitive_c->set_stride({tflite_attr->stride_h, tflite_attr->stride_w});
+  primitive_c->set_dilation({tflite_attr->dilation_h_factor, tflite_attr->dilation_w_factor});
+  primitive_c->set_pad_mode(GetPadModeStr(tflite_attr->padding));
+
+  // get the weight tensor
+  const auto &weight_tensor = tflite_subgraph->tensors.at(tflite_op->inputs[1]);
+  if (weight_tensor == nullptr) {
+    MS_LOG(ERROR) << "the weight tensor is null";
+    return nullptr;
+  }
+  auto weight_shape = weight_tensor->shape;
+  primitive_c->set_kernel_size({weight_shape[1], weight_shape[2]});
+
+  // get the pa tensor
+  const auto &data_tensor = tflite_subgraph->tensors.at(tflite_op->inputs[0]);
+  if (data_tensor == nullptr) {
+    MS_LOG(ERROR) << "data_tensor is nullptr";
+    return nullptr;
+  }
+  auto data_shape = data_tensor->shape;
+  primitive_c->set_out_channel(data_shape[3] * tflite_attr->depth_multiplier);
+
+  // calculate pad params
+  std::vector<int64_t> params;
+  int status = getPaddingParam(data_tensor, GetPadMode(tflite_attr->padding), tflite_attr->stride_h,
+                               tflite_attr->stride_w, weight_shape[1], weight_shape[2], &params);
+  if (status != RET_OK && status != RET_NO_CHANGE) {
+    MS_LOG(ERROR) << "get padding params failed";
+    return nullptr;
+  } else if (status == RET_OK) {
+    primitive_c->set_pad(params);
+  }
+
+  // primitive_c->set_pads(const std::vector<int64_t> &pad_list);
+  // primitive_c->set_mode(int64_t mode);
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteDepthwiseConv2DParser(tflite::BuiltinOperator_DEPTHWISE_CONV_2D,

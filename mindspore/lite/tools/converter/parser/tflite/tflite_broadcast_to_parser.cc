@@ -18,6 +18,7 @@
 #include "tools/converter/parser/tflite/tflite_broadcast_to_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/broadcast_to.h"
 
 namespace mindspore::lite {
 PrimitiveC *TfliteBroadcastToParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
@@ -41,6 +42,32 @@ PrimitiveC *TfliteBroadcastToParser::ParseLitePrimitive(const std::unique_ptr<tf
   primitive->value.type = schema::PrimitiveType_BroadcastTo;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteBroadcastToParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                      const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) BroadcastTo();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new BroadcastTo failed";
+    return nullptr;
+  }
+
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  std::vector<int64_t> dst_shape;
+  if (GetTfliteData(tflite_op->inputs[1], tflite_subgraph->tensors, tflite_model->buffers, dst_shape)) {
+    MS_LOG(ERROR) << "get broadCastTo -> dst_shape failed";
+    return nullptr;
+  }
+  primitive_c->set_shape(dst_shape);
+
+  return primitive_c;
 }
 
 }  // namespace mindspore::lite

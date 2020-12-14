@@ -17,9 +17,9 @@
 #include "tools/converter/parser/tflite/tflite_gather_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/gather.h"
 
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
 PrimitiveC *TfliteGatherParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto primitive = std::make_unique<schema::PrimitiveT>();
@@ -47,6 +47,15 @@ PrimitiveC *TfliteGatherParser::ParseLitePrimitive(const std::unique_ptr<tflite:
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *TfliteGatherParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new (std::nothrow) Gather();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Gather failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
 TfliteNodeRegister g_tfliteGatherParser(tflite::BuiltinOperator_GATHER, new TfliteGatherParser());
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite

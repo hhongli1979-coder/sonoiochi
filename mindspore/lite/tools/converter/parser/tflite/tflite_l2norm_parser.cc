@@ -18,9 +18,9 @@
 #include "tools/converter/parser/tflite/tflite_l2norm_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/l2_normalize.h"
 
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
 PrimitiveC *TfliteL2NormParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
   std::unique_ptr<schema::L2NormT> attr = std::make_unique<schema::L2NormT>();
@@ -43,6 +43,17 @@ PrimitiveC *TfliteL2NormParser::ParseLitePrimitive(const std::unique_ptr<tflite:
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *TfliteL2NormParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new (std::nothrow) L2Normalize();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ArgMin failed";
+    return nullptr;
+  }
+  primitive_c->set_axis(-1);
+  primitive_c->set_epsilon(1e-6f);
+  return primitive_c;
+}
+
 TfliteNodeRegister g_tfliteL2NormParser(tflite::BuiltinOperator_L2_NORMALIZATION, new TfliteL2NormParser());
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite

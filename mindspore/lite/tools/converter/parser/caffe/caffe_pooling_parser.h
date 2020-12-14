@@ -21,8 +21,7 @@
 #include "tools/converter/parser/caffe/caffe_node_parser.h"
 #include "tools/converter/parser/caffe/caffe_node_parser_registry.h"
 
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
 class CaffePoolingParser : public CaffeNodeParser {
  public:
   CaffePoolingParser() : CaffeNodeParser("pooling") {}
@@ -37,8 +36,14 @@ class CaffePoolingParser : public CaffeNodeParser {
   static STATUS ParseWindows(const caffe::PoolingParameter &poolingParam, schema::PoolingT *attr);
 
   static STATUS ParsePoolingMode(const caffe::PoolingParameter &poolingParam, schema::PoolingT *attr);
+
+  static STATUS ParsePads(const caffe::PoolingParameter &poolingParam, std::vector<int64_t> *pad);
+
+  mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
+  static STATUS ParseStrides(const caffe::PoolingParameter &poolingParam, std::vector<int64_t> *strides);
+  static STATUS ParseWindows(const caffe::PoolingParameter &poolingParam, std::vector<int64_t> *windows);
+  static STATUS ParseRoundMode(const caffe::PoolingParameter &poolingParam, int64_t *mode);
 };
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CAFFE_CAFFE_POOLING_PARSER_H_

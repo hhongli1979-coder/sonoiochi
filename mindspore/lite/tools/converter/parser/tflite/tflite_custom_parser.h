@@ -64,6 +64,35 @@ class TfliteCustomParser : public TfliteNodeParser {
 
   static STATUS BatchMatMul(const std::vector<uint8_t> &custom_attr, schema::CNodeT *op,
                             const std::unique_ptr<tflite::OperatorT> &tflite_op);
+
+  mindspore::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                               const std::unique_ptr<tflite::ModelT> &tflite_model) override;
+
+  static mindspore::PrimitiveC *DetectPostProcess(const std::vector<uint8_t> &custom_attr,
+                                                  const std::unique_ptr<tflite::OperatorT> &tflite_op);
+
+  static mindspore::PrimitiveC *AudioSpectrogram(const std::vector<uint8_t> &custom_attr);
+
+  static mindspore::PrimitiveC *Mfcc(const std::vector<uint8_t> &custom_attr);
+
+  static mindspore::PrimitiveC *Predict(const std::vector<uint8_t> &custom_attr);
+
+  static mindspore::PrimitiveC *Normalize();
+
+  static mindspore::PrimitiveC *ExtractFeatures();
+
+  mindspore::PrimitiveC *Rfft(const std::vector<uint8_t> &custom_attr,
+                              const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                              const std::unique_ptr<tflite::ModelT> &tflite_model,
+                              const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph);
+
+  static mindspore::PrimitiveC *FftReal();
+
+  static mindspore::PrimitiveC *FftImag();
+
+  static mindspore::PrimitiveC *Identity();
+
+  static mindspore::PrimitiveC *BatchMatMul();
 };
 }  // namespace mindspore::lite
 

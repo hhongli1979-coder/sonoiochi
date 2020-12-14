@@ -27,8 +27,9 @@
 #include "src/common/log_adapter.h"
 #include "schema/inner/model_generated.h"
 #include "ir/dtype/type_id.h"
-namespace mindspore {
-namespace lite {
+#include "c_ops/primitive_c.h"
+
+namespace mindspore::lite {
 class OnnxNodeParser {
  public:
   explicit OnnxNodeParser(std::string nodeName) : name(std::move(nodeName)) {}
@@ -38,7 +39,9 @@ class OnnxNodeParser {
   virtual lite::PrimitiveC *ParseLitePrimitive(const onnx::GraphProto &onnx_graph,
                                                const onnx::NodeProto &onnx_node) = 0;
 
-  static STATUS GetTensorDataFromOnnx(const onnx::TensorProto &onnx_tensor, std::vector<float> *value, int *type);
+  virtual mindspore::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+    return nullptr;
+  }
 
   static STATUS set_opset_version(int version) {
     opset_version_ = version;
@@ -56,6 +59,5 @@ class OnnxNodeParser {
  private:
   static int opset_version_;
 };
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_NODE_PARSER_H

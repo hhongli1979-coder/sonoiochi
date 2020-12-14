@@ -19,9 +19,12 @@
 #include <memory>
 #include <vector>
 #include "flatbuffers/flexbuffers.h"
+#include "c_ops/custom_predict.h"
+#include "c_ops/custom_normalize.h"
+#include "c_ops/identity.h"
+#include "c_ops/audio_spectrogram.h"
 
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
 STATUS TfliteCustomParser::DetectPostProcess(const std::vector<uint8_t> &custom_attr, schema::CNodeT *op,
                                              const std::unique_ptr<tflite::OperatorT> &tflite_op) {
   std::unique_ptr<schema::DetectionPostProcessT> attr = std::make_unique<schema::DetectionPostProcessT>();
@@ -249,6 +252,159 @@ PrimitiveC *TfliteCustomParser::ParseLitePrimitive(const std::unique_ptr<tflite:
   return PrimitiveC::Create(primitive);
 }
 
+mindspore::PrimitiveC *TfliteCustomParser::DetectPostProcess(const std::vector<uint8_t> &custom_attr,
+                                                             const std::unique_ptr<tflite::OperatorT> &tflite_op) {
+  //  auto attr_map = flexbuffers::GetRoot(custom_attr).AsMap();
+  //  attr->format = schema::Format::Format_NHWC;
+  //  attr->inputSize = tflite_op->inputs.size();
+  //  attr->hScale = attr_map["h_scale"].AsFloat();
+  //  attr->wScale = attr_map["w_scale"].AsFloat();
+  //  attr->xScale = attr_map["x_scale"].AsFloat();
+  //  attr->yScale = attr_map["y_scale"].AsFloat();
+  //  attr->NmsIouThreshold = attr_map["nms_iou_threshold"].AsFloat();
+  //  attr->NmsScoreThreshold = attr_map["nms_score_threshold"].AsFloat();
+  //  attr->MaxDetections = attr_map["max_detections"].AsInt32();
+  //  if (attr_map["detections_per_class"].IsNull()) {
+  //    attr->DetectionsPerClass = 100;
+  //  } else {
+  //    attr->DetectionsPerClass = attr_map["detections_per_class"].AsInt32();
+  //  }
+  //  attr->MaxClassesPerDetection = attr_map["max_classes_per_detection"].AsInt32();
+  //  attr->NumClasses = attr_map["num_classes"].AsInt32();
+  //  if (attr_map["use_regular_nms"].IsNull()) {
+  //    attr->UseRegularNms = false;
+  //  } else {
+  //    attr->UseRegularNms = attr_map["use_regular_nms"].AsBool();
+  //  }
+  //  if (attr_map["_output_quantized"].IsNull()) {
+  //    attr->OutQuantized = false;
+  //  } else {
+  //    attr->OutQuantized = attr_map["_output_quantized"].AsBool();
+  //  }
+  return nullptr;
+}
+
+mindspore::PrimitiveC *TfliteCustomParser::AudioSpectrogram(const std::vector<uint8_t> &custom_attr) {
+  auto primitive_c = new (std::nothrow) mindspore::AudioSpectrogram();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new CustomNormalize failed";
+    return nullptr;
+  }
+
+  auto attr_map = flexbuffers::GetRoot(custom_attr).AsMap();
+  primitive_c->set_window_size(attr_map["window_size"].AsInt64());
+  primitive_c->set_stride(attr_map["stride"].AsInt64());
+  primitive_c->set_mag_square(attr_map["magnitude_squared"].AsBool());
+  return nullptr;
+}
+
+mindspore::PrimitiveC *TfliteCustomParser::Mfcc(const std::vector<uint8_t> &custom_attr) {
+  //  auto attr_map = flexbuffers::GetRoot(custom_attr).AsMap();
+  //  attr->freqUpperLimit = attr_map["upper_frequency_limit"].AsInt64();
+  //  attr->freqLowerLimit = attr_map["lower_frequency_limit"].AsInt64();
+  //  attr->filterBankChannelNum = attr_map["filterbank_channel_count"].AsInt64();
+  //  attr->dctCoeffNum = attr_map["dct_coefficient_count"].AsInt64();
+  return nullptr;
+}
+
+mindspore::PrimitiveC *TfliteCustomParser::Predict(const std::vector<uint8_t> &custom_attr) {
+  auto primitive_c = new (std::nothrow) CustomPredict();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new CustomPredict failed";
+    return nullptr;
+  }
+  primitive_c->set_outputNum(reinterpret_cast<const int *>(custom_attr.data())[0]);
+  primitive_c->set_weight_threshold(reinterpret_cast<const float *>(custom_attr.data())[1]);
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *TfliteCustomParser::Normalize() {
+  auto primitive_c = new (std::nothrow) CustomNormalize();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new CustomNormalize failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *TfliteCustomParser::ExtractFeatures() { return nullptr; }
+
+mindspore::PrimitiveC *TfliteCustomParser::Rfft(const std::vector<uint8_t> &custom_attr,
+                                                const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                const std::unique_ptr<tflite::ModelT> &tflite_model,
+                                                const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_subgraph != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  std::vector<int> fft_length;
+  if (GetTfliteData(tflite_op->inputs[1], tflite_subgraph->tensors, tflite_model->buffers, fft_length)) {
+    MS_LOG(ERROR) << "rfft -> fftLength get failed";
+    return nullptr;
+  }
+  //  attr->fftLength = fft_length[0];
+  return nullptr;
+}
+
+mindspore::PrimitiveC *TfliteCustomParser::FftReal() { return nullptr; }
+
+mindspore::PrimitiveC *TfliteCustomParser::FftImag() { return nullptr; }
+
+mindspore::PrimitiveC *TfliteCustomParser::Identity() {
+  auto primitive_c = new (std::nothrow) mindspore::Identity();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Identity failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *TfliteCustomParser::BatchMatMul() {
+  //  attr->transposeA = false;
+  //  attr->transposeB = false;
+  return nullptr;
+}
+
+mindspore::PrimitiveC *TfliteCustomParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  const auto &custom_attr = tflite_op->custom_options;
+  const auto &opnode = tflite_model->operator_codes.at(tflite_op->opcode_index);
+  if (opnode == nullptr) {
+    MS_LOG(ERROR) << "opnode is null";
+    return nullptr;
+  }
+  const auto &custom_type = opnode->custom_code;
+  if (custom_type == "TFLite_Detection_PostProcess") {
+    return DetectPostProcess(custom_attr, tflite_op);
+  } else if (custom_type == "Predict") {
+    return Predict(custom_attr);
+  } else if (custom_type == "Normalize") {
+    return Normalize();
+  } else if (custom_type == "ExtractFeatures") {
+    return ExtractFeatures();
+  } else if (custom_type == "AudioSpectrogram") {
+    return AudioSpectrogram(custom_attr);
+  } else if (custom_type == "Mfcc") {
+    return Mfcc(custom_attr);
+  } else if (custom_type == "FlexRFFT") {
+    auto &tflite_subgraph = tflite_model->subgraphs.front();
+    if (tflite_subgraph == nullptr) {
+      MS_LOG(ERROR) << "tflite_subgraph failed";
+      return nullptr;
+    }
+    return Rfft(custom_attr, tflite_op, tflite_model, tflite_subgraph);
+  } else if (custom_type == "FlexReal") {
+    return FftReal();
+  } else if (custom_type == "FlexImag") {
+    return FftImag();
+  } else {
+    MS_LOG(ERROR) << "the custom op hasn't been supported now";
+    return nullptr;
+  }
+}
+
 TfliteNodeRegister g_tfliteCustomParser(tflite::BuiltinOperator_CUSTOM, new TfliteCustomParser());
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite

@@ -17,7 +17,23 @@
 #include "tools/converter/parser/tflite/tflite_arithmetic_parser.h"
 #include <vector>
 #include <memory>
-#include <string>
+#include "c_ops/abs.h"
+#include "c_ops/cos.h"
+#include "c_ops/add.h"
+#include "c_ops/div.h"
+#include "c_ops/floor.h"
+#include "c_ops/floor_div.h"
+#include "c_ops/floor_mod.h"
+#include "c_ops/exp.h"
+#include "c_ops/ceil.h"
+#include "c_ops/log.h"
+#include "c_ops/equal.h"
+#include "c_ops/greater.h"
+#include "c_ops/greater_equal.h"
+#include "c_ops/less.h"
+#include "c_ops/less_equal.h"
+
+// todo: others
 
 namespace mindspore::lite {
 PrimitiveC *TfliteDoubleInputOpParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
@@ -328,6 +344,181 @@ PrimitiveC *TfliteCompareOpParser::ParseLitePrimitive(const std::unique_ptr<tfli
     primitive->value.value = attr.release();
   }
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteDoubleInputOpParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+  auto &opcode = tflite_model->operator_codes.at(tflite_op->opcode_index);
+  if (opcode == nullptr) {
+    MS_LOG(ERROR) << "opcode is nullptr";
+    return nullptr;
+  }
+  auto tflite_op_type = opcode->builtin_code;
+  switch (tflite_op_type) {
+    case tflite::BuiltinOperator_ADD: {
+      auto primitive_c = new (std::nothrow) Add();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Add failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_DIV: {
+      auto primitive_c = new (std::nothrow) Div();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Div failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_FLOOR_DIV: {
+      auto primitive_c = new (std::nothrow) FloorDiv();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new FloorDiv failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_FLOOR_MOD: {
+      auto primitive_c = new (std::nothrow) FloorMod();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new FloorMod failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    default: {
+      MS_LOG(ERROR) << "error type";
+      return nullptr;
+    }
+  }
+}
+
+mindspore::PrimitiveC *TfliteSingleInputOpParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+  auto &opcode = tflite_model->operator_codes.at(tflite_op->opcode_index);
+  if (opcode == nullptr) {
+    MS_LOG(ERROR) << "opcode is nullptr";
+    return nullptr;
+  }
+  auto tflite_op_type = opcode->builtin_code;
+  switch (tflite_op_type) {
+    case tflite::BuiltinOperator_ABS: {
+      auto primitive_c = new (std::nothrow) Abs();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Abs failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_COS: {
+      auto primitive_c = new (std::nothrow) Cos();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Cos failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_FLOOR: {
+      auto primitive_c = new (std::nothrow) Floor();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Floor failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_EXP: {
+      auto primitive_c = new (std::nothrow) Exp();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Exp failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_CEIL: {
+      auto primitive_c = new (std::nothrow) Ceil();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Ceil failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_LOG: {
+      auto primitive_c = new (std::nothrow) Log();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Log failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    default: {
+      MS_LOG(ERROR) << "error type";
+      return nullptr;
+    }
+  }
+}
+
+mindspore::PrimitiveC *TfliteCompareOpParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  const auto &opcode = tflite_model->operator_codes.at(tflite_op->opcode_index);
+  if (opcode == nullptr) {
+    MS_LOG(ERROR) << "opcode is nullptr";
+    return nullptr;
+  }
+  const auto tflite_op_type = opcode->builtin_code;
+  switch (tflite_op_type) {
+    case tflite::BuiltinOperator_EQUAL: {
+      auto primitive_c = new (std::nothrow) Equal();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Equal failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_GREATER: {
+      auto primitive_c = new (std::nothrow) Greater();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Greater failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_GREATER_EQUAL: {
+      auto primitive_c = new (std::nothrow) GreaterEqual();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new GreaterEqual failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_LESS: {
+      auto primitive_c = new (std::nothrow) Less();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Less failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_LESS_EQUAL: {
+      auto primitive_c = new (std::nothrow) LessEqual();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new LessEqual failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    default: {
+      MS_LOG(ERROR) << "error type";
+      return nullptr;
+    }
+  }
 }
 
 TfliteNodeRegister g_tfliteAddParser(tflite::BuiltinOperator_ADD, new TfliteDoubleInputOpParser());

@@ -17,9 +17,10 @@
 #include "tools/converter/parser/tflite/tflite_squeeze_parser.h"
 #include <vector>
 #include <memory>
+#include <algorithm>
+#include "c_ops/squeeze.h"
 
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
 PrimitiveC *TfliteSqueezeParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                     const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto primitive = std::make_unique<schema::PrimitiveT>();
@@ -46,6 +47,29 @@ PrimitiveC *TfliteSqueezeParser::ParseLitePrimitive(const std::unique_ptr<tflite
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *TfliteSqueezeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+
+  auto primitive_c = new (std::nothrow) Squeeze();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Squeeze failed";
+    return nullptr;
+  }
+
+  const auto &tflite_attr = tflite_op->builtin_options.AsSqueezeOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op squeeze attr failed";
+    return nullptr;
+  }
+
+  std::vector<int64_t> dims_vector;
+  (void)std::transform(tflite_attr->squeeze_dims.begin(), tflite_attr->squeeze_dims.end(),
+                       std::back_inserter(dims_vector),
+                       [](const int32_t &value) { return static_cast<int64_t>(value); });
+  primitive_c->set_axis(dims_vector);
+  return primitive_c;
+}
+
 TfliteNodeRegister g_tfliteSqueezeParser(tflite::BuiltinOperator_SQUEEZE, new TfliteSqueezeParser());
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite
