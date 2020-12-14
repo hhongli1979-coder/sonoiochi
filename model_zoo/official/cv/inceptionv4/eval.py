@@ -26,18 +26,13 @@ from src.dataset import create_dataset
 from src.inceptionv4 import Inceptionv4
 from src.config import config_ascend as config
 
-def parse_args():
-    '''parse_args'''
-    parser = argparse.ArgumentParser(description='image classification evaluation')
-    parser.add_argument('--platform', type=str, default='Ascend', choices=('Ascend', 'GPU'), help='run platform')
-    parser.add_argument('--dataset_path', type=str, default='', help='Dataset path')
-    parser.add_argument('--checkpoint_path', type=str, default='', help='checkpoint of inceptionV4')
-    args_opt = parser.parse_args()
-    return args_opt
+parser = argparse.ArgumentParser(description='image classification evaluation')
+parser.add_argument('--platform', type=str, default='Ascend', choices=('Ascend', 'GPU'), help='run platform')
+parser.add_argument('--dataset_path', type=str, default='', help='Dataset path')
+parser.add_argument('--checkpoint_path', type=str, default='', help='checkpoint of inceptionV4')
+args = parser.parse_args()
 
 if __name__ == '__main__':
-    args = parse_args()
-
     if args.platform == 'Ascend':
         device_id = int(os.getenv('DEVICE_ID'))
         context.set_context(device_id=device_id)

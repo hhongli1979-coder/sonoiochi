@@ -27,6 +27,10 @@ from src.config import config
 devid = int(os.getenv('DEVICE_ID'))
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False, device_id=devid)
 
+parser = argparse.ArgumentParser(description='Convert ckpt to air')
+parser.add_argument('--model_path', type=str, default='', help='pretrained model to load')
+parser.add_argument('--batch_size', type=int, default=8, help='batch size')
+args_opt = parser.parse_args()
 
 def main(args):
     network = get_resnet18(args)
@@ -53,23 +57,11 @@ def main(args):
            file_format='AIR')
     print('-----------------------export model success-----------------------')
 
-def parse_args():
-    """parse_args"""
-    parser = argparse.ArgumentParser(description='Convert ckpt to air')
-    parser.add_argument('--model_path', type=str, default='', help='pretrained model to load')
-    parser.add_argument('--batch_size', type=int, default=8, help='batch size')
-
-    args_opt = parser.parse_args()
-    return args_opt
-
 if __name__ == "__main__":
-    args_1 = parse_args()
-
-    args_1.dst_h = config.dst_h
-    args_1.dst_w = config.dst_w
-    args_1.attri_num = config.attri_num
-    args_1.classes = config.classes
-    args_1.flat_dim = config.flat_dim
-    args_1.fc_dim = config.fc_dim
-
-    main(args_1)
+    args_opt.dst_h = config.dst_h
+    args_opt.dst_w = config.dst_w
+    args_opt.attri_num = config.attri_num
+    args_opt.classes = config.classes
+    args_opt.flat_dim = config.flat_dim
+    args_opt.fc_dim = config.fc_dim
+    main(args_opt)

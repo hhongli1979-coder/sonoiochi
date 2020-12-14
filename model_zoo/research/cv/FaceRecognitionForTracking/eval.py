@@ -32,6 +32,10 @@ warnings.filterwarnings('ignore')
 devid = int(os.getenv('DEVICE_ID'))
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True, device_id=devid)
 
+parser = argparse.ArgumentParser(description='reid test')
+parser.add_argument('--pretrained', type=str, default='', help='pretrained model to load')
+parser.add_argument('--eval_dir', type=str, default='', help='eval image dir, e.g. /home/test')
+args_opt = parser.parse_args()
 
 def inclass_likehood(ims_info, types='cos'):
     '''Inclass likehood.'''
@@ -175,11 +179,5 @@ def main(args):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description='reid test')
-    parser.add_argument('--pretrained', type=str, default='', help='pretrained model to load')
-    parser.add_argument('--eval_dir', type=str, default='', help='eval image dir, e.g. /home/test')
-
-    arg = parser.parse_args()
-    print(arg)
-
-    main(arg)
+    print(args_opt)
+    main(args_opt)

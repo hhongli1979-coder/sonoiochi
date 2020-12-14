@@ -32,6 +32,10 @@ warnings.filterwarnings('ignore')
 devid = int(os.getenv('DEVICE_ID'))
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False, device_id=devid)
 
+parser = argparse.ArgumentParser(description='Face Quality Assessment')
+parser.add_argument('--eval_dir', type=str, default='', help='eval image dir, e.g. /home/test')
+parser.add_argument('--pretrained', type=str, default='', help='pretrained model to load')
+args_opt = parser.parse_args()
 
 def softmax(x):
     """Compute softmax values for each sets of scores in x."""
@@ -207,10 +211,4 @@ def test_trains(args):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description='Face Quality Assessment')
-    parser.add_argument('--eval_dir', type=str, default='', help='eval image dir, e.g. /home/test')
-    parser.add_argument('--pretrained', type=str, default='', help='pretrained model to load')
-
-    arg = parser.parse_args()
-
-    test_trains(arg)
+    test_trains(args_opt)

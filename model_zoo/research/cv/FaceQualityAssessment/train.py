@@ -42,6 +42,12 @@ devid = int(os.getenv('DEVICE_ID'))
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False, device_id=devid)
 mindspore.common.seed.set_seed(1)
 
+parser = argparse.ArgumentParser(description='Face Quality Assessment')
+parser.add_argument('--is_distributed', type=int, default=0, help='if multi device')
+parser.add_argument('--train_label_file', type=str, default='', help='image label list file, e.g. /home/label.txt')
+parser.add_argument('--pretrained', type=str, default='', help='pretrained model to load')
+args_opt = parser.parse_args()
+
 def main(args):
 
     if args.is_distributed == 0:
@@ -177,11 +183,4 @@ def main(args):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description='Face Quality Assessment')
-    parser.add_argument('--is_distributed', type=int, default=0, help='if multi device')
-    parser.add_argument('--train_label_file', type=str, default='', help='image label list file, e.g. /home/label.txt')
-    parser.add_argument('--pretrained', type=str, default='', help='pretrained model to load')
-
-    arg = parser.parse_args()
-
-    main(arg)
+    main(args_opt)

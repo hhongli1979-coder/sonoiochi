@@ -44,15 +44,13 @@ context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs
 random.seed(1)
 np.random.seed(1)
 
+parser = argparse.ArgumentParser(description='Cifar10 classification')
+parser.add_argument('--is_distributed', type=int, default=0, help='if multi device')
+parser.add_argument('--data_dir', type=str, default='', help='image label list file, e.g. /home/label.txt')
+parser.add_argument('--pretrained', type=str, default='', help='pretrained model to load')
+args = parser.parse_args()
 
 def main():
-    parser = argparse.ArgumentParser(description='Cifar10 classification')
-    parser.add_argument('--is_distributed', type=int, default=0, help='if multi device')
-    parser.add_argument('--data_dir', type=str, default='', help='image label list file, e.g. /home/label.txt')
-    parser.add_argument('--pretrained', type=str, default='', help='pretrained model to load')
-
-    args = parser.parse_args()
-
     if args.is_distributed == 0:
         cfg = reid_1p_cfg
     else:
