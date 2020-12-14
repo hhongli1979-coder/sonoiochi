@@ -29,13 +29,13 @@ class ApplyMomentum : public PrimitiveC {
   }
   ~ApplyMomentum() = default;
   MS_DECLARE_PARENT(ApplyMomentum, PrimitiveC);
-  void Init(bool use_nesterov, bool use_locking, float gradient_scale);
-  void set_use_nesterov(bool use_nesterov);
-  void set_use_locking(bool use_locking);
+  void Init(const bool &use_nesterov = false, const bool &use_locking = false, float gradient_scale = 1.0);
+  void set_use_nesterov(const bool &use_nesterov);
+  void set_use_locking(const bool &use_locking);
   void set_gradient_scale(float gradient_scale);
   bool get_use_nesterov() const;
   bool get_use_locking() const;
-  float get_gradient_scale();
+  float get_gradient_scale() const;
 };
 }  // namespace mindspore
 

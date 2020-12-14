@@ -32,13 +32,13 @@ class DepthWiseConv2D : public PrimitiveC {
   ~DepthWiseConv2D() = default;
   MS_DECLARE_PARENT(DepthWiseConv2D, PrimitiveC);
   void Init(int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode = 1,
-            const std::string &pad_mode = "valid", const std::vector<int64_t> &pad = {0, 0, 0, 0},
+            const PadMode &pad_mode = VALID, const std::vector<int64_t> &pad = {0, 0, 0, 0},
             const std::vector<int64_t> &stride = {1, 1, 1, 1}, const std::vector<int64_t> &dilation = {1, 1, 1, 1},
             int64_t group = 1);
   std::vector<int64_t> get_kernel_size() const;
   std::vector<int64_t> get_stride() const;
   std::vector<int64_t> get_dilation() const;
-  std::string get_pad_mode() const;
+  PadMode get_pad_mode() const;
   std::vector<int64_t> get_pad() const;
   std::vector<int64_t> get_pads() const;
   int64_t get_mode() const;
@@ -47,7 +47,7 @@ class DepthWiseConv2D : public PrimitiveC {
   void set_kernel_size(const std::vector<int64_t> &kernel_size);
   void set_stride(const std::vector<int64_t> &stride);
   void set_dilation(const std::vector<int64_t> &dilation);
-  void set_pad_mode(const std::string &pad_mode);
+  void set_pad_mode(const PadMode &pad_mode);
   void set_pad(const std::vector<int64_t> &pad);
   void set_mode(int64_t mode);
   void set_group(int64_t group);

@@ -17,6 +17,9 @@
 #include "utils/check_convert_utils.h"
 #include <utility>
 #include "abstract/abstract_value.h"
+#include <vector>
+#include <algorithm>
+#include <typeinfo>
 
 namespace mindspore {
 namespace {
@@ -139,8 +142,34 @@ int CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int arg_valu
   MS_EXCEPTION(ValueError) << buffer.str();
 }
 
-void CheckAndConvertUtils::CheckInRange(const std::string &arg_name, int arg_value, CompareRange compare_operator,
-                                        const std::pair<int, int> &range, const std::string &prim_name) {
+template <typename T>
+T CheckAndConvertUtils::CheckValue(const std::string &arg_name, T arg_value, CompareEnum compare_operator,
+                                   T match_value, const std::string &prim_name) {
+  auto iter = kCompareMap.find(compare_operator);
+  if (iter == kCompareMap.end()) {
+    MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
+  }
+  if (iter->second(arg_value, match_value)) {
+    return arg_value;
+  }
+  std::ostringstream buffer;
+  if (prim_name.empty()) {
+    buffer << "The ";
+  } else {
+    buffer << "For " << prim_name << " the ";
+  }
+  buffer << arg_name << " must ";
+  auto iter_to_string = kCompareToString.find(compare_operator);
+  if (iter_to_string == kCompareToString.end()) {
+    MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare string map";
+  }
+  buffer << iter_to_string->second << match_value << " , but got " << arg_value;
+  MS_EXCEPTION(ValueError) << buffer.str();
+}
+
+template <typename T>
+void CheckAndConvertUtils::CheckInRange(const std::string &arg_name, T arg_value, CompareRange compare_operator,
+                                        const std::pair<T, T> &range, const std::string &prim_name) {
   auto iter = kCompareRangeMap.find(compare_operator);
   if (iter == kCompareRangeMap.end()) {
     MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
@@ -204,8 +233,9 @@ void CheckAndConvertUtils::Check(const string &arg_name, int arg_value, CompareE
   MS_EXCEPTION(exception_type) << buffer.str() << arg_name << " should be " << iter_to_string->second << value
                                << " but got " << arg_value;
 }
-void CheckAndConvertUtils::Check(const string &arg_name, const std::vector<int64_t> &arg_value,
-                                 CompareEnum compare_type, const string &value_name, const std::vector<int64_t> &value,
+template <typename T>
+void CheckAndConvertUtils::Check(const string &arg_name, const std::vector<T> &arg_value,
+                                 CompareEnum compare_type, const string &value_name, const std::vector<T> &value,
                                  const string &prim_name, ExceptionType exception_type) {
   if (compare_type != kEqual) {
     auto iter = kCompareToString.find(compare_type);

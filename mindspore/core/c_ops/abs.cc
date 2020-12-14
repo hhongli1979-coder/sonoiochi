@@ -13,7 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "c_ops/abs.h"
+
 namespace mindspore {
 REGISTER_PRIMITIVE_C(kNameAbs, Abs);
 }  // namespace mindspore

@@ -1,0 +1,44 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#ifndef MINDSPORE_CORE_C_OPS_Mfcc_H_
+#define MINDSPORE_CORE_C_OPS_Mfcc_H_
+
+#include "c_ops/primitive_c.h"
+#include "abstract/abstract_value.h"
+#include "utils/check_convert_utils.h"
+
+namespace mindspore {
+constexpr auto kNameMfcc = "Mfcc";
+class Mfcc : public PrimitiveC {
+ public:
+  Mfcc() : PrimitiveC(kNameMfcc) {}
+  ~Mfcc() = default;
+  MS_DECLARE_PARENT(Mfcc, PrimitiveC);
+  void Init(float freq_upper_limit, float freq_lower_limit, int64_t filter_bank_channel_num, int64_t dct_coeff_num);
+  void set_freq_upper_limit(float freq_upper_limit);
+  void set_freq_lower_limit(float freq_lower_limit);
+  void set_filter_bank_channel_num(int64_t filter_bank_channel_num);
+  void set_dct_coeff_num(int64_t dct_coeff_num);
+  float get_freq_upper_limit() const;
+  float get_freq_lower_limit() const;
+  int64_t get_filter_bank_channel_num() const;
+  int64_t get_dct_coeff_num() const;
+};
+
+using PrimMfccPtr = std::shared_ptr<Mfcc>;
+}  // namespace mindspore
+
+#endif  // MINDSPORE_CORE_C_OPS_Mfcc_H_

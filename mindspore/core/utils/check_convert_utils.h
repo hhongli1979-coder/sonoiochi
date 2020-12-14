@@ -21,12 +21,13 @@
 #include <map>
 #include <set>
 #include <utility>
+#include <typeinfo>
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/dtype/type_id.h"
 #include "utils/log_adapter.h"
 namespace mindspore {
-enum CompareEnum : int {
+enum CompareEnum : int64_t {
   kEqual = 1,         // ==
   kNotEqual = 2,      // !=
   kLessThan = 3,      // <
@@ -41,7 +42,6 @@ enum CompareRange {
   kIncludeRight = 3,    // (a,b]
   kIncludeBoth = 4,     // [a,b]
 };
-
 enum ActivationType : int64_t {
   NO_ACTIVATION = 0,
   RELU = 1,
@@ -83,6 +83,22 @@ enum Format : int64_t {
 };
 enum EltwiseMode : int64_t { PROD = 0, SUM = 1, MAXIMUM = 2, ELTWISEMODE_UNKNOW = 3 };
 
+enum Reduction : int64_t { MEAN = 0, REDUCTION_SUM = 1, NONE = 2 };
+
+enum PadMode : int64_t { VALID = 0, SAME = 1, PAD = 2 };
+
+enum RoundMode : int64_t {
+  FLOOR = 0,
+  CEIL = 1,
+};
+
+enum PoolMode : int64_t {
+  MAX_POOLING = 0,
+  MEAN_POOLING = 1,
+};
+
+enum LshProjectionType : int64_t { UNKNOWN = 0, SPARSE = 1, DENSE = 2 };
+
 class CheckAndConvertUtils {
  public:
   static std::vector<int64_t> CheckPositiveVector(const std::string &arg_name, const std::vector<int64_t> &arg_value,
@@ -90,16 +106,24 @@ class CheckAndConvertUtils {
                                                   bool ret_four = false);
   static std::string CheckString(const std::string &arg_name, const std::string &arg_value,
                                  const std::set<std::string> &check_list, const std::string &prim_name);
+
+  // TODO replace CheckInteger with CheckValue
   static int CheckInteger(const std::string &arg_name, int arg_value, CompareEnum compare_operator, int match_value,
                           const std::string &prim_name);
-  static void CheckInRange(const std::string &arg_name, int arg_value, CompareRange compare_operator,
-                           const std::pair<int, int> &range, const std::string &prim_name);
+  template <typename T>
+  static T CheckValue(const std::string &arg_name, T arg_value, CompareEnum compare_operator, T match_value,
+                      const std::string &prim_name);
+  template <typename T>
+  static void CheckInRange(const std::string &arg_name, T arg_value, CompareRange compare_operator,
+                           const std::pair<T, T> &range, const std::string &prim_name);
+
   static std::vector<int64_t> ConvertShapePtrToShape(const std::string &arg_name, const BaseShapePtr &shape,
                                                      const std::string &prim_name);
   static void Check(const std::string &arg_name, int arg_value, CompareEnum compare_type, const std::string &value_name,
                     int value, const std::string &prim_name = "", ExceptionType exception_type = ValueError);
-  static void Check(const std::string &arg_name, const std::vector<int64_t> &arg_value, CompareEnum compare_type,
-                    const std::string &value_name, const std::vector<int64_t> &value, const std::string &prim_name = "",
+  template <typename T>
+  static void Check(const std::string &arg_name, const std::vector<T> &arg_value, CompareEnum compare_type,
+                    const std::string &value_name, const std::vector<T> &value, const std::string &prim_name = "",
                     ExceptionType exception_type = ValueError);
   static TypeId CheckTensorTypeSame(const std::map<std::string, TypePtr> &types, const std::set<TypeId> &check_list,
                                     const std::string &prim_name);
