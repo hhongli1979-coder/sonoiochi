@@ -73,6 +73,10 @@ CacheAdminArgHandler::CacheAdminArgHandler()
   arg_map_["-r"] = ArgValue::kArgMemoryCapRatio;
   arg_map_["--memory_cap_ratio"] = ArgValue::kArgMemoryCapRatio;
   arg_map_["--list_sessions"] = ArgValue::kArgListSessions;
+
+  //================== list configs ==============================
+  arg_map_["--list_configs"] = ArgValue::kArgListConfigs;
+
   // Initialize argument tracker with false values
   for (int16_t i = 0; i < static_cast<int16_t>(ArgValue::kArgNumArgs); ++i) {
     ArgValue currAV = static_cast<ArgValue>(i);
@@ -280,6 +284,14 @@ Status CacheAdminArgHandler::ParseArgStream(std::stringstream *arg_stream) {
         RETURN_IF_NOT_OK(AssignArg(tok, static_cast<std::string *>(nullptr), arg_stream, CommandId::kCmdListSessions));
         break;
       }
+
+      //======================== list_configs =================================
+      case ArgValue::kArgListConfigs: {
+        RETURN_IF_NOT_OK(AssignArg(tok, static_cast<std::string *>(nullptr), arg_stream, CommandId::kCmdListConfigs));
+        break;
+      }
+
+
       default: {
         // Save space delimited trailing arguments
         trailing_args_ += (" " + tok);
@@ -420,6 +432,23 @@ Status CacheAdminArgHandler::RunCommand() {
       }
       break;
     }
+
+    //=================== list configs ============================
+    case CommandId::kCmdListConfigs: {
+      CacheClientGreeter comm(hostname_, port_, 1);
+      RETURN_IF_NOT_OK(comm.ServiceStart());
+      auto rq = std::make_shared<ListConfigsRequest>();
+      std::cout << "Configurations of cache_server:" << std::endl;
+      std::cout << std::endl;
+      std::cout << "hostname:          " << hostname_ << std::endl;
+      std::cout << "port:              " << port_ << std::endl;
+      std::cout << "workers:           " << num_workers_ << std::endl;
+      std::cout << "spilldir:          " << spill_dir_ << std::endl;
+      std::cout << "loglevel:          " << log_level_ << std::endl;
+      break;
+    }
+
+
     default: {
       RETURN_STATUS_UNEXPECTED("Invalid cache admin command id.");
       break;
@@ -542,6 +571,7 @@ void CacheAdminArgHandler::Help() {
   std::cerr << "            [--destroy_session  | -d] <session id>\n";
   std::cerr << "            [--generate_session | -g]\n";
   std::cerr << "            [--list_sessions]\n";
+  std::cerr << "            [--list_configs]\n"
   std::cerr << "            [--help]" << std::endl;
   // Do not expose these option to the user via help or documentation, but the options do exist to aid with
   // development and tuning.
