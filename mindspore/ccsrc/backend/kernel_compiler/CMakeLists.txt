@@ -1,3 +1,4 @@
+add_compile_options(-fPIC)
 file(GLOB_RECURSE KERNEL_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 	"kernel_build_info.cc"
 	"kash/*.cc"
