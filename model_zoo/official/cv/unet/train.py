@@ -76,8 +76,6 @@ def train_net(device_target,
 
     optimizer = nn.Adam(params=net.trainable_params(), learning_rate=lr, weight_decay=cfg['weight_decay'],
                         loss_scale=cfg['loss_scale'])
-    # if device_target == "GPU":
-    #     optimizer = nn.AdamWeightDecay(params=net.trainable_params(), learning_rate=lr)
 
     loss_scale_manager = mindspore.train.loss_scale_manager.FixedLossScaleManager(cfg['FixedLossScaleManager'], False)
 
