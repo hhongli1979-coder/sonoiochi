@@ -25,11 +25,11 @@ void ConvFp32(const float *input_data, float *packed_input, const float *packed_
   int out_channel = conv_param->output_channel_;
   int deep = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_;
   int output_count = conv_param->output_h_ * conv_param->output_w_;
-#if defined(ENABLE_ARM32) || defined(ENABLE_X86_64_SSE)
+//#if defined(ENABLE_ARM32) || defined(ENABLE_X86_64_SSE)
   const int cal_num = C4NUM;
-#else
-  const int cal_num = C12NUM;
-#endif
+//#else
+//  const int cal_num = C12NUM;
+//#endif
   int output_tile_count = UP_DIV(output_count, cal_num);
 
   for (int b = 0; b < conv_param->input_batch_; b++) {

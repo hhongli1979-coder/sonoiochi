@@ -75,122 +75,122 @@ void RowMajor2Col12Major(const float *src_ptr, float *dst_ptr, size_t row, size_
       float *dst_c = dst_r + ci * C12NUM;
 
       /* 12x4 row-major to col-major */
-#ifdef ENABLE_ARM64
-      size_t stride = col * sizeof(float);
-      asm volatile(
-        "mov x10, %[src_c]\n"
-        "mov x11, %[dst_c]\n"
-
-        "ld1 {v0.4s}, [x10], %[stride]\n"
-        "ld1 {v1.4s}, [x10], %[stride]\n"
-        "ld1 {v2.4s}, [x10], %[stride]\n"
-        "ld1 {v3.4s}, [x10], %[stride]\n"
-
-        "ld1 {v4.4s}, [x10], %[stride]\n"
-        "ld1 {v5.4s}, [x10], %[stride]\n"
-        "ld1 {v6.4s}, [x10], %[stride]\n"
-        "ld1 {v7.4s}, [x10], %[stride]\n"
-
-        "zip1 v12.4s, v0.4s, v1.4s\n"
-        "zip2 v13.4s, v0.4s, v1.4s\n"
-        "zip1 v14.4s, v2.4s, v3.4s\n"
-        "zip2 v15.4s, v2.4s, v3.4s\n"
-
-        "ld1 {v8.4s}, [x10], %[stride]\n"
-        "ld1 {v9.4s}, [x10], %[stride]\n"
-        "ld1 {v10.4s}, [x10], %[stride]\n"
-        "ld1 {v11.4s}, [x10], %[stride]\n"
-
-        "zip1 v16.4s, v4.4s, v5.4s\n"
-        "zip2 v17.4s, v4.4s, v5.4s\n"
-        "zip1 v18.4s, v6.4s, v7.4s\n"
-        "zip2 v19.4s, v6.4s, v7.4s\n"
-
-        "trn1 v20.2d, v12.2d, v14.2d\n"
-        "trn2 v23.2d, v12.2d, v14.2d\n"
-        "trn1 v26.2d, v13.2d, v15.2d\n"
-        "trn2 v29.2d, v13.2d, v15.2d\n"
-
-        "trn1 v21.2d, v16.2d, v18.2d\n"
-        "trn2 v24.2d, v16.2d, v18.2d\n"
-        "trn1 v27.2d, v17.2d, v19.2d\n"
-        "trn2 v30.2d, v17.2d, v19.2d\n"
-
-        "zip1 v12.4s, v8.4s, v9.4s\n"
-        "zip2 v13.4s, v8.4s, v9.4s\n"
-        "zip1 v14.4s, v10.4s, v11.4s\n"
-        "zip2 v15.4s, v10.4s, v11.4s\n"
-
-        "trn1 v22.2d, v12.2d, v14.2d\n"
-        "trn2 v25.2d, v12.2d, v14.2d\n"
-        "trn1 v28.2d, v13.2d, v15.2d\n"
-        "trn2 v31.2d, v13.2d, v15.2d\n"
-
-        "st1 {v20.4s, v21.4s, v22.4s, v23.4s}, [x11], #64\n"
-        "st1 {v24.4s, v25.4s, v26.4s, v27.4s}, [x11], #64\n"
-        "st1 {v28.4s, v29.4s, v30.4s, v31.4s}, [x11], #64\n"
-
-        :
-        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
-        : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14",
-          "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29",
-          "v30", "v31");
-#elif ENABLE_ARM32
-      size_t stride = col * sizeof(float);
-      asm volatile(
-        "mov r10, %[src_c]\n"
-        "mov r12, %[dst_c]\n"
-
-        "vld1.32 {q0}, [r10], %[stride]\n"
-        "vld1.32 {q3}, [r10], %[stride]\n"
-        "vld1.32 {q10}, [r10], %[stride]\n"
-        "vld1.32 {q13}, [r10], %[stride]\n"
-
-        "vtrn.32 d0, d6\n"
-        "vtrn.32 d1, d7\n"
-        "vtrn.32 d20, d26\n"
-        "vtrn.32 d21, d27\n"
-
-        "vld1.32 {q1}, [r10], %[stride]\n"
-        "vld1.32 {q8}, [r10], %[stride]\n"
-        "vld1.32 {q11}, [r10], %[stride]\n"
-        "vld1.32 {q14}, [r10], %[stride]\n"
-
-        "vswp d1, d20\n"
-        "vswp d7, d26\n"
-
-        "vld1.32 {q2}, [r10], %[stride]\n"
-        "vld1.32 {q9}, [r10], %[stride]\n"
-        "vld1.32 {q12}, [r10], %[stride]\n"
-        "vld1.32 {q15}, [r10], %[stride]\n"
-
-        "vtrn.32 d2, d16\n"
-        "vtrn.32 d3, d17\n"
-        "vtrn.32 d22, d28\n"
-        "vtrn.32 d23, d29\n"
-
-        "vswp d3, d22\n"
-        "vswp d17, d28\n"
-
-        "vtrn.32 d4, d18\n"
-        "vtrn.32 d5, d19\n"
-        "vtrn.32 d24, d30\n"
-        "vtrn.32 d25, d31\n"
-
-        "vswp d5, d24\n"
-        "vswp d19, d30\n"
-
-        "vst1.32 {q0, q1}, [r12]!\n"
-        "vst1.32 {q2, q3}, [r12]!\n"
-        "vst1.32 {q8, q9}, [r12]!\n"
-        "vst1.32 {q10, q11}, [r12]!\n"
-        "vst1.32 {q12, q13}, [r12]!\n"
-        "vst1.32 {q14, q15}, [r12]!\n"
-
-        :
-        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
-        : "r10", "r12", "q0", "q1", "q2", "q3", "q8", "q9", "q10", "q11", "q12", "q13", "q14", "q15");
-#elif ENABLE_X86_64_SSE
+//#ifdef ENABLE_ARM64
+//      size_t stride = col * sizeof(float);
+//      asm volatile(
+//        "mov x10, %[src_c]\n"
+//        "mov x11, %[dst_c]\n"
+//
+//        "ld1 {v0.4s}, [x10], %[stride]\n"
+//        "ld1 {v1.4s}, [x10], %[stride]\n"
+//        "ld1 {v2.4s}, [x10], %[stride]\n"
+//        "ld1 {v3.4s}, [x10], %[stride]\n"
+//
+//        "ld1 {v4.4s}, [x10], %[stride]\n"
+//        "ld1 {v5.4s}, [x10], %[stride]\n"
+//        "ld1 {v6.4s}, [x10], %[stride]\n"
+//        "ld1 {v7.4s}, [x10], %[stride]\n"
+//
+//        "zip1 v12.4s, v0.4s, v1.4s\n"
+//        "zip2 v13.4s, v0.4s, v1.4s\n"
+//        "zip1 v14.4s, v2.4s, v3.4s\n"
+//        "zip2 v15.4s, v2.4s, v3.4s\n"
+//
+//        "ld1 {v8.4s}, [x10], %[stride]\n"
+//        "ld1 {v9.4s}, [x10], %[stride]\n"
+//        "ld1 {v10.4s}, [x10], %[stride]\n"
+//        "ld1 {v11.4s}, [x10], %[stride]\n"
+//
+//        "zip1 v16.4s, v4.4s, v5.4s\n"
+//        "zip2 v17.4s, v4.4s, v5.4s\n"
+//        "zip1 v18.4s, v6.4s, v7.4s\n"
+//        "zip2 v19.4s, v6.4s, v7.4s\n"
+//
+//        "trn1 v20.2d, v12.2d, v14.2d\n"
+//        "trn2 v23.2d, v12.2d, v14.2d\n"
+//        "trn1 v26.2d, v13.2d, v15.2d\n"
+//        "trn2 v29.2d, v13.2d, v15.2d\n"
+//
+//        "trn1 v21.2d, v16.2d, v18.2d\n"
+//        "trn2 v24.2d, v16.2d, v18.2d\n"
+//        "trn1 v27.2d, v17.2d, v19.2d\n"
+//        "trn2 v30.2d, v17.2d, v19.2d\n"
+//
+//        "zip1 v12.4s, v8.4s, v9.4s\n"
+//        "zip2 v13.4s, v8.4s, v9.4s\n"
+//        "zip1 v14.4s, v10.4s, v11.4s\n"
+//        "zip2 v15.4s, v10.4s, v11.4s\n"
+//
+//        "trn1 v22.2d, v12.2d, v14.2d\n"
+//        "trn2 v25.2d, v12.2d, v14.2d\n"
+//        "trn1 v28.2d, v13.2d, v15.2d\n"
+//        "trn2 v31.2d, v13.2d, v15.2d\n"
+//
+//        "st1 {v20.4s, v21.4s, v22.4s, v23.4s}, [x11], #64\n"
+//        "st1 {v24.4s, v25.4s, v26.4s, v27.4s}, [x11], #64\n"
+//        "st1 {v28.4s, v29.4s, v30.4s, v31.4s}, [x11], #64\n"
+//
+//        :
+//        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
+//        : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14",
+//          "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29",
+//          "v30", "v31");
+//#elif ENABLE_ARM32
+//      size_t stride = col * sizeof(float);
+//      asm volatile(
+//        "mov r10, %[src_c]\n"
+//        "mov r12, %[dst_c]\n"
+//
+//        "vld1.32 {q0}, [r10], %[stride]\n"
+//        "vld1.32 {q3}, [r10], %[stride]\n"
+//        "vld1.32 {q10}, [r10], %[stride]\n"
+//        "vld1.32 {q13}, [r10], %[stride]\n"
+//
+//        "vtrn.32 d0, d6\n"
+//        "vtrn.32 d1, d7\n"
+//        "vtrn.32 d20, d26\n"
+//        "vtrn.32 d21, d27\n"
+//
+//        "vld1.32 {q1}, [r10], %[stride]\n"
+//        "vld1.32 {q8}, [r10], %[stride]\n"
+//        "vld1.32 {q11}, [r10], %[stride]\n"
+//        "vld1.32 {q14}, [r10], %[stride]\n"
+//
+//        "vswp d1, d20\n"
+//        "vswp d7, d26\n"
+//
+//        "vld1.32 {q2}, [r10], %[stride]\n"
+//        "vld1.32 {q9}, [r10], %[stride]\n"
+//        "vld1.32 {q12}, [r10], %[stride]\n"
+//        "vld1.32 {q15}, [r10], %[stride]\n"
+//
+//        "vtrn.32 d2, d16\n"
+//        "vtrn.32 d3, d17\n"
+//        "vtrn.32 d22, d28\n"
+//        "vtrn.32 d23, d29\n"
+//
+//        "vswp d3, d22\n"
+//        "vswp d17, d28\n"
+//
+//        "vtrn.32 d4, d18\n"
+//        "vtrn.32 d5, d19\n"
+//        "vtrn.32 d24, d30\n"
+//        "vtrn.32 d25, d31\n"
+//
+//        "vswp d5, d24\n"
+//        "vswp d19, d30\n"
+//
+//        "vst1.32 {q0, q1}, [r12]!\n"
+//        "vst1.32 {q2, q3}, [r12]!\n"
+//        "vst1.32 {q8, q9}, [r12]!\n"
+//        "vst1.32 {q10, q11}, [r12]!\n"
+//        "vst1.32 {q12, q13}, [r12]!\n"
+//        "vst1.32 {q14, q15}, [r12]!\n"
+//
+//        :
+//        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
+//        : "r10", "r12", "q0", "q1", "q2", "q3", "q8", "q9", "q10", "q11", "q12", "q13", "q14", "q15");
+//#elif ENABLE_X86_64_SSE
       __m128 src1 = _mm_loadu_ps(src_c);
       __m128 src2 = _mm_loadu_ps(src_c + col);
       __m128 src3 = _mm_loadu_ps(src_c + 2 * col);
@@ -246,13 +246,13 @@ void RowMajor2Col12Major(const float *src_ptr, float *dst_ptr, size_t row, size_
       _mm_storeu_ps(dst_c + 36, dst9);
       _mm_storeu_ps(dst_c + 40, dst10);
       _mm_storeu_ps(dst_c + 44, dst11);
-#else
-      for (int tr = 0; tr < C12NUM; tr++) {
-        for (int tc = 0; tc < C4NUM; tc++) {
-          dst_c[tc * C12NUM + tr] = src_c[tr * col + tc];
-        }
-      }
-#endif
+//#else
+//      for (int tr = 0; tr < C12NUM; tr++) {
+//        for (int tc = 0; tc < C4NUM; tc++) {
+//          dst_c[tc * C12NUM + tr] = src_c[tr * col + tc];
+//        }
+//      }
+//#endif
     }
     for (; ci < col; ci++) {
       const float *src_c = src_r + ci;
@@ -284,13 +284,13 @@ void RowMajor2Col12Major(const float *src_ptr, float *dst_ptr, size_t row, size_
 
 void RowMajor2Col8Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col) {
   size_t row8 = row / C8NUM * C8NUM;
-#ifdef ENABLE_ARM64
-  size_t col_skip = col / C8NUM * C8NUM;
-  int skip_size = C8NUM;
-#else
+//#ifdef ENABLE_ARM64
+//  size_t col_skip = col / C8NUM * C8NUM;
+//  int skip_size = C8NUM;
+//#else
   size_t col_skip = col / C4NUM * C4NUM;
   int skip_size = C4NUM;
-#endif
+//#endif
   const float *src_r = src_ptr;
   float *dst_r = dst_ptr;
 
@@ -301,127 +301,127 @@ void RowMajor2Col8Major(const float *src_ptr, float *dst_ptr, size_t row, size_t
       const float *src_c = src_r + ci;
       float *dst_c = dst_r + ci * C8NUM;
 
-#ifdef ENABLE_ARM64
-      /* 8x8 row-major to col-major */
-      size_t stride = col * sizeof(float);
-      asm volatile(
-        "mov x10, %[src_c]\n"
-        "mov x11, %[dst_c]\n"
-
-        "ld1 {v0.4s, v1.4s}, [x10], %[stride]\n"
-        "ld1 {v2.4s, v3.4s}, [x10], %[stride]\n"
-        "ld1 {v4.4s, v5.4s}, [x10], %[stride]\n"
-        "ld1 {v6.4s, v7.4s}, [x10], %[stride]\n"
-
-        "zip1 v8.4s, v0.4s, v2.4s\n"
-        "zip2 v9.4s, v0.4s, v2.4s\n"
-        "zip1 v10.4s, v4.4s, v6.4s\n"
-        "zip2 v11.4s, v4.4s, v6.4s\n"
-
-        "ld1 {v16.4s, v17.4s}, [x10], %[stride]\n"
-        "ld1 {v18.4s, v19.4s}, [x10], %[stride]\n"
-        "ld1 {v20.4s, v21.4s}, [x10], %[stride]\n"
-        "ld1 {v22.4s, v23.4s}, [x10], %[stride]\n"
-
-        "zip1 v12.4s, v1.4s, v3.4s\n"
-        "zip2 v13.4s, v1.4s, v3.4s\n"
-        "zip1 v14.4s, v5.4s, v7.4s\n"
-        "zip2 v15.4s, v5.4s, v7.4s\n"
-
-        "trn1 v0.2d, v8.2d, v10.2d\n"
-        "trn2 v1.2d, v8.2d, v10.2d\n"
-        "trn1 v2.2d, v9.2d, v11.2d\n"
-        "trn2 v3.2d, v9.2d, v11.2d\n"
-
-        "zip1 v24.4s, v16.4s, v18.4s\n"
-        "zip2 v25.4s, v16.4s, v18.4s\n"
-        "zip1 v26.4s, v20.4s, v22.4s\n"
-        "zip2 v27.4s, v20.4s, v22.4s\n"
-
-        "trn1 v4.2d, v12.2d, v14.2d\n"
-        "trn2 v5.2d, v12.2d, v14.2d\n"
-        "trn1 v6.2d, v13.2d, v15.2d\n"
-        "trn2 v7.2d, v13.2d, v15.2d\n"
-
-        "zip1 v28.4s, v17.4s, v19.4s\n"
-        "zip2 v29.4s, v17.4s, v19.4s\n"
-        "zip1 v30.4s, v21.4s, v23.4s\n"
-        "zip2 v31.4s, v21.4s, v23.4s\n"
-
-        "trn1 v16.2d, v24.2d, v26.2d\n"
-        "trn2 v17.2d, v24.2d, v26.2d\n"
-        "trn1 v18.2d, v25.2d, v27.2d\n"
-        "trn2 v19.2d, v25.2d, v27.2d\n"
-
-        "trn1 v20.2d, v28.2d, v30.2d\n"
-        "trn2 v21.2d, v28.2d, v30.2d\n"
-        "trn1 v22.2d, v29.2d, v31.2d\n"
-        "trn2 v23.2d, v29.2d, v31.2d\n"
-
-        "st1 {v0.4s}, [x11], #16\n"
-        "st1 {v16.4s}, [x11], #16\n"
-        "st1 {v1.4s}, [x11], #16\n"
-        "st1 {v17.4s}, [x11], #16\n"
-        "st1 {v2.4s}, [x11], #16\n"
-        "st1 {v18.4s}, [x11], #16\n"
-        "st1 {v3.4s}, [x11], #16\n"
-        "st1 {v19.4s}, [x11], #16\n"
-        "st1 {v4.4s}, [x11], #16\n"
-        "st1 {v20.4s}, [x11], #16\n"
-        "st1 {v5.4s}, [x11], #16\n"
-        "st1 {v21.4s}, [x11], #16\n"
-        "st1 {v6.4s}, [x11], #16\n"
-        "st1 {v22.4s}, [x11], #16\n"
-        "st1 {v7.4s}, [x11], #16\n"
-        "st1 {v23.4s}, [x11], #16\n"
-
-        :
-        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
-        : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14",
-          "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29",
-          "v30", "v31");
-#elif ENABLE_ARM32
-      /* 8x4 row-major to col-major */
-      size_t stride = col * sizeof(float);
-      asm volatile(
-        "mov r10, %[src_c]\n"
-        "mov r11, %[dst_c]\n"
-
-        "vld1.32 {q0}, [r10], %[stride]\n"
-        "vld1.32 {q2}, [r10], %[stride]\n"
-        "vld1.32 {q4}, [r10], %[stride]\n"
-        "vld1.32 {q6}, [r10], %[stride]\n"
-
-        "vtrn.32 d0, d4\n"
-        "vtrn.32 d1, d5\n"
-        "vtrn.32 d8, d12\n"
-        "vtrn.32 d9, d13\n"
-
-        "vld1.32 {q1}, [r10], %[stride]\n"
-        "vld1.32 {q3}, [r10], %[stride]\n"
-        "vld1.32 {q5}, [r10], %[stride]\n"
-        "vld1.32 {q7}, [r10], %[stride]\n"
-
-        "vswp d1, d8\n"
-        "vswp d5, d12\n"
-
-        "vtrn.32 d2, d6\n"
-        "vtrn.32 d3, d7\n"
-        "vtrn.32 d10, d14\n"
-        "vtrn.32 d11, d15\n"
-
-        "vswp d3, d10\n"
-        "vswp d7, d14\n"
-
-        "vst1.32 {q0, q1}, [r11]!\n"
-        "vst1.32 {q2, q3}, [r11]!\n"
-        "vst1.32 {q4, q5}, [r11]!\n"
-        "vst1.32 {q6, q7}, [r11]!\n"
-
-        :
-        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
-        : "r10", "r11", "q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7");
-#elif ENABLE_X86_64_SSE
+//#ifdef ENABLE_ARM64
+//      /* 8x8 row-major to col-major */
+//      size_t stride = col * sizeof(float);
+//      asm volatile(
+//        "mov x10, %[src_c]\n"
+//        "mov x11, %[dst_c]\n"
+//
+//        "ld1 {v0.4s, v1.4s}, [x10], %[stride]\n"
+//        "ld1 {v2.4s, v3.4s}, [x10], %[stride]\n"
+//        "ld1 {v4.4s, v5.4s}, [x10], %[stride]\n"
+//        "ld1 {v6.4s, v7.4s}, [x10], %[stride]\n"
+//
+//        "zip1 v8.4s, v0.4s, v2.4s\n"
+//        "zip2 v9.4s, v0.4s, v2.4s\n"
+//        "zip1 v10.4s, v4.4s, v6.4s\n"
+//        "zip2 v11.4s, v4.4s, v6.4s\n"
+//
+//        "ld1 {v16.4s, v17.4s}, [x10], %[stride]\n"
+//        "ld1 {v18.4s, v19.4s}, [x10], %[stride]\n"
+//        "ld1 {v20.4s, v21.4s}, [x10], %[stride]\n"
+//        "ld1 {v22.4s, v23.4s}, [x10], %[stride]\n"
+//
+//        "zip1 v12.4s, v1.4s, v3.4s\n"
+//        "zip2 v13.4s, v1.4s, v3.4s\n"
+//        "zip1 v14.4s, v5.4s, v7.4s\n"
+//        "zip2 v15.4s, v5.4s, v7.4s\n"
+//
+//        "trn1 v0.2d, v8.2d, v10.2d\n"
+//        "trn2 v1.2d, v8.2d, v10.2d\n"
+//        "trn1 v2.2d, v9.2d, v11.2d\n"
+//        "trn2 v3.2d, v9.2d, v11.2d\n"
+//
+//        "zip1 v24.4s, v16.4s, v18.4s\n"
+//        "zip2 v25.4s, v16.4s, v18.4s\n"
+//        "zip1 v26.4s, v20.4s, v22.4s\n"
+//        "zip2 v27.4s, v20.4s, v22.4s\n"
+//
+//        "trn1 v4.2d, v12.2d, v14.2d\n"
+//        "trn2 v5.2d, v12.2d, v14.2d\n"
+//        "trn1 v6.2d, v13.2d, v15.2d\n"
+//        "trn2 v7.2d, v13.2d, v15.2d\n"
+//
+//        "zip1 v28.4s, v17.4s, v19.4s\n"
+//        "zip2 v29.4s, v17.4s, v19.4s\n"
+//        "zip1 v30.4s, v21.4s, v23.4s\n"
+//        "zip2 v31.4s, v21.4s, v23.4s\n"
+//
+//        "trn1 v16.2d, v24.2d, v26.2d\n"
+//        "trn2 v17.2d, v24.2d, v26.2d\n"
+//        "trn1 v18.2d, v25.2d, v27.2d\n"
+//        "trn2 v19.2d, v25.2d, v27.2d\n"
+//
+//        "trn1 v20.2d, v28.2d, v30.2d\n"
+//        "trn2 v21.2d, v28.2d, v30.2d\n"
+//        "trn1 v22.2d, v29.2d, v31.2d\n"
+//        "trn2 v23.2d, v29.2d, v31.2d\n"
+//
+//        "st1 {v0.4s}, [x11], #16\n"
+//        "st1 {v16.4s}, [x11], #16\n"
+//        "st1 {v1.4s}, [x11], #16\n"
+//        "st1 {v17.4s}, [x11], #16\n"
+//        "st1 {v2.4s}, [x11], #16\n"
+//        "st1 {v18.4s}, [x11], #16\n"
+//        "st1 {v3.4s}, [x11], #16\n"
+//        "st1 {v19.4s}, [x11], #16\n"
+//        "st1 {v4.4s}, [x11], #16\n"
+//        "st1 {v20.4s}, [x11], #16\n"
+//        "st1 {v5.4s}, [x11], #16\n"
+//        "st1 {v21.4s}, [x11], #16\n"
+//        "st1 {v6.4s}, [x11], #16\n"
+//        "st1 {v22.4s}, [x11], #16\n"
+//        "st1 {v7.4s}, [x11], #16\n"
+//        "st1 {v23.4s}, [x11], #16\n"
+//
+//        :
+//        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
+//        : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14",
+//          "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29",
+//          "v30", "v31");
+//#elif ENABLE_ARM32
+//      /* 8x4 row-major to col-major */
+//      size_t stride = col * sizeof(float);
+//      asm volatile(
+//        "mov r10, %[src_c]\n"
+//        "mov r11, %[dst_c]\n"
+//
+//        "vld1.32 {q0}, [r10], %[stride]\n"
+//        "vld1.32 {q2}, [r10], %[stride]\n"
+//        "vld1.32 {q4}, [r10], %[stride]\n"
+//        "vld1.32 {q6}, [r10], %[stride]\n"
+//
+//        "vtrn.32 d0, d4\n"
+//        "vtrn.32 d1, d5\n"
+//        "vtrn.32 d8, d12\n"
+//        "vtrn.32 d9, d13\n"
+//
+//        "vld1.32 {q1}, [r10], %[stride]\n"
+//        "vld1.32 {q3}, [r10], %[stride]\n"
+//        "vld1.32 {q5}, [r10], %[stride]\n"
+//        "vld1.32 {q7}, [r10], %[stride]\n"
+//
+//        "vswp d1, d8\n"
+//        "vswp d5, d12\n"
+//
+//        "vtrn.32 d2, d6\n"
+//        "vtrn.32 d3, d7\n"
+//        "vtrn.32 d10, d14\n"
+//        "vtrn.32 d11, d15\n"
+//
+//        "vswp d3, d10\n"
+//        "vswp d7, d14\n"
+//
+//        "vst1.32 {q0, q1}, [r11]!\n"
+//        "vst1.32 {q2, q3}, [r11]!\n"
+//        "vst1.32 {q4, q5}, [r11]!\n"
+//        "vst1.32 {q6, q7}, [r11]!\n"
+//
+//        :
+//        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
+//        : "r10", "r11", "q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7");
+//#elif ENABLE_X86_64_SSE
       /* 8x4 row-major to col-major */
       __m128 src1 = _mm_loadu_ps(src_c);
       __m128 src2 = _mm_loadu_ps(src_c + col);
@@ -450,13 +450,13 @@ void RowMajor2Col8Major(const float *src_ptr, float *dst_ptr, size_t row, size_t
       _mm_storeu_ps(dst_c + 12, _mm_movehl_ps(src78L, src56L));
       _mm_storeu_ps(dst_c + 20, _mm_movelh_ps(src56H, src78H));
       _mm_storeu_ps(dst_c + 28, _mm_movehl_ps(src78H, src56H));
-#else
-      for (int tr = 0; tr < 8; tr++) {
-        for (int tc = 0; tc < 4; tc++) {
-          dst_c[tc * 8 + tr] = src_c[tr * col + tc];
-        }
-      }
-#endif
+//#else
+//      for (int tr = 0; tr < 8; tr++) {
+//        for (int tc = 0; tc < 4; tc++) {
+//          dst_c[tc * 8 + tr] = src_c[tr * col + tc];
+//        }
+//      }
+//#endif
     }
     for (; ci < col; ci++) {
       const float *src_c = src_r + ci;
@@ -492,34 +492,34 @@ void RowMajor2Col4Major(const float *src_ptr, float *dst_ptr, size_t row, size_t
       float *dst_c = dst_r + ci * C4NUM;
 
       /* 4x4 row-major to col-major */
-#ifdef ENABLE_ARM32
-      size_t stride = col * 4;
-      asm volatile(
-        "mov r10, %[src_c]\n"
-        "mov r12, %[dst_c]\n"
-
-        "vld1.32 {q0}, [r10], %[stride]\n"
-        "vld1.32 {q1}, [r10], %[stride]\n"
-        "vld1.32 {q2}, [r10], %[stride]\n"
-        "vld1.32 {q3}, [r10], %[stride]\n"
-
-        "vtrn.32 d0, d2\n"
-        "vtrn.32 d1, d3\n"
-        "vtrn.32 d4, d6\n"
-        "vtrn.32 d5, d7\n"
-
-        "vswp d1, d4\n"
-        "vswp d3, d6\n"
-
-        "vst1.32 {q0}, [r12]!\n"
-        "vst1.32 {q1}, [r12]!\n"
-        "vst1.32 {q2}, [r12]!\n"
-        "vst1.32 {q3}, [r12]!\n"
-
-        :
-        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
-        : "r10", "r12", "q0", "q1", "q2", "q3");
-#elif ENABLE_X86_64_SSE
+//#ifdef ENABLE_ARM32
+//      size_t stride = col * 4;
+//      asm volatile(
+//        "mov r10, %[src_c]\n"
+//        "mov r12, %[dst_c]\n"
+//
+//        "vld1.32 {q0}, [r10], %[stride]\n"
+//        "vld1.32 {q1}, [r10], %[stride]\n"
+//        "vld1.32 {q2}, [r10], %[stride]\n"
+//        "vld1.32 {q3}, [r10], %[stride]\n"
+//
+//        "vtrn.32 d0, d2\n"
+//        "vtrn.32 d1, d3\n"
+//        "vtrn.32 d4, d6\n"
+//        "vtrn.32 d5, d7\n"
+//
+//        "vswp d1, d4\n"
+//        "vswp d3, d6\n"
+//
+//        "vst1.32 {q0}, [r12]!\n"
+//        "vst1.32 {q1}, [r12]!\n"
+//        "vst1.32 {q2}, [r12]!\n"
+//        "vst1.32 {q3}, [r12]!\n"
+//
+//        :
+//        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
+//        : "r10", "r12", "q0", "q1", "q2", "q3");
+//#elif ENABLE_X86_64_SSE
       __m128 src1 = _mm_loadu_ps(src_c);
       __m128 src2 = _mm_loadu_ps(src_c + col);
       __m128 src3 = _mm_loadu_ps(src_c + 2 * col);
@@ -539,13 +539,13 @@ void RowMajor2Col4Major(const float *src_ptr, float *dst_ptr, size_t row, size_t
       _mm_storeu_ps(dst_c + 4, dst1);
       _mm_storeu_ps(dst_c + 8, dst2);
       _mm_storeu_ps(dst_c + 12, dst3);
-#else
-      for (int tr = 0; tr < C4NUM; tr++) {
-        for (int tc = 0; tc < C4NUM; tc++) {
-          dst_c[tc * C4NUM + tr] = src_c[tr * col + tc];
-        }
-      }
-#endif
+//#else
+//      for (int tr = 0; tr < C4NUM; tr++) {
+//        for (int tc = 0; tc < C4NUM; tc++) {
+//          dst_c[tc * C4NUM + tr] = src_c[tr * col + tc];
+//        }
+//      }
+//#endif
     }
     for (; ci < col; ci++) {
       const float *src_c = src_r + ci;
@@ -658,66 +658,670 @@ void MatMul4x8(const float *a, const float *b, float *dst, const float *bias, Ac
 
 void MatMulOpt(const float *a, const float *b, float *c, const float *bias, ActType act_type, int deep, int row,
                int col, size_t stride, int out_type) {
-#ifdef ENABLE_ARM64
-  if (out_type == OutType_C8) {
-    MatmulFloatNeon64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
-  } else {
-    MatmulFloatNeon64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
-  }
-#elif ENABLE_ARM32
-  if (out_type == OutType_C8) {
-    MatmulFloatNeon32(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
-  } else {
-    MatmulFloatNeon32Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
-  }
-#elif ENABLE_X86_64_SSE
+//#ifdef ENABLE_ARM64
+//  if (out_type == OutType_C8) {
+//    MatmulFloatNeon64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
+//  } else {
+//    MatmulFloatNeon64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
+//  }
+//#elif ENABLE_ARM32
+//  if (out_type == OutType_C8) {
+//    MatmulFloatNeon32(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
+//  } else {
+//    MatmulFloatNeon32Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
+//  }
+//#elif ENABLE_X86_64_SSE
   if (out_type == OutType_C8) {
     MatmulFloatSse64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
   } else {
     MatmulFloatSse64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
   }
-#else
-  MatMul12x8(a, b, c, bias, act_type, deep, row, col, stride, out_type);
-#endif
+//#else
+//  MatMul12x8(a, b, c, bias, act_type, deep, row, col, stride, out_type);
+//#endif
 }
 
-void MatVecMul(const float *a, const float *b, float *c, const float *bias, ActType act_type, int depth, int col) {
-#ifdef ENABLE_ARM
-  MatVecMulFp32(a, b, c, bias, (int)act_type, depth, col);
-#endif
-}
-
-#ifdef ENABLE_NNACL_INFER_SHAPE
-static void SwapDims(int *dims, int index1, int index2) {
-  int tmp = dims[index1];
-  dims[index1] = dims[index2];
-  dims[index2] = tmp;
-}
-
-int MatMulInferShape(int **in_shape, int in_num, size_t *dim_size, int *out_shape, int *in_format, int *out_format,
-                     int *in_datatype, int *out_datatype, OpParameter *param) {
-  *out_datatype = in_datatype[0];
-  *out_format = in_format[0];
-  if (dim_size[0] < 2 || dim_size[1] < 2) {
-    return NNACL_PARAM_INVALID;
-  }
-
-  for (int i = 0; i < dim_size[0] - 2; ++i) {
-    if (in_shape[0][i] != in_shape[1][i]) {
-      return NNACL_PARAM_INVALID;
+void MatmulFloatSse64Opt(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
+                         int col, int stride, int write_mode) {
+  int C8Steps = row * C8NUM;
+  int WinoSteps1 = stride * col;
+  int WinoSteps2 = stride * C8NUM;
+  for (int r = row; r > 0; r -= C4NUM) {
+    const float *srcb_d = b;
+    const float *bias_d = bias;
+    float *dst = NULL;
+    for (int cc = col; cc > 0; cc -= C8NUM) {
+      if (write_mode != 0) {  // writec8
+        dst = c;
+      }
+      const float *srca_d = a;
+      __m128 dst1 = _mm_setzero_ps();
+      __m128 dst2 = _mm_setzero_ps();
+      __m128 dst3 = _mm_setzero_ps();
+      __m128 dst4 = _mm_setzero_ps();
+      __m128 dst5 = _mm_setzero_ps();
+      __m128 dst6 = _mm_setzero_ps();
+      __m128 dst7 = _mm_setzero_ps();
+      __m128 dst8 = _mm_setzero_ps();
+      for (int d = depth; d > 0; --d) {
+        __m128 b1 = _mm_loadu_ps(srcb_d);
+        __m128 b2 = _mm_loadu_ps(srcb_d + 4);
+        __m128 a1 = _mm_load_ps1(srca_d);
+        __m128 a2 = _mm_load_ps1(srca_d + 1);
+        __m128 tmp1 = _mm_mul_ps(b1, a1);
+        __m128 tmp2 = _mm_mul_ps(b2, a1);
+        __m128 tmp3 = _mm_mul_ps(b1, a2);
+        __m128 tmp4 = _mm_mul_ps(b2, a2);
+        a1 = _mm_load_ps1(srca_d + 2);
+        dst1 = _mm_add_ps(dst1, tmp1);
+        dst2 = _mm_add_ps(dst2, tmp2);
+        a2 = _mm_load_ps1(srca_d + 3);
+        dst3 = _mm_add_ps(dst3, tmp3);
+        dst4 = _mm_add_ps(dst4, tmp4);
+        tmp1 = _mm_mul_ps(b1, a1);
+        tmp2 = _mm_mul_ps(b2, a1);
+        tmp3 = _mm_mul_ps(b1, a2);
+        tmp4 = _mm_mul_ps(b2, a2);
+        dst5 = _mm_add_ps(dst5, tmp1);
+        dst6 = _mm_add_ps(dst6, tmp2);
+        dst7 = _mm_add_ps(dst7, tmp3);
+        dst8 = _mm_add_ps(dst8, tmp4);
+        srcb_d += C8NUM;
+        srca_d += C4NUM;
+      }
+      if (bias != NULL) {
+        __m128 bias1 = _mm_loadu_ps(bias_d);
+        __m128 bias2 = _mm_loadu_ps(bias_d + C4NUM);
+        dst1 = _mm_add_ps(dst1, bias1);
+        dst2 = _mm_add_ps(dst2, bias2);
+        dst3 = _mm_add_ps(dst3, bias1);
+        dst4 = _mm_add_ps(dst4, bias2);
+        dst5 = _mm_add_ps(dst5, bias1);
+        dst6 = _mm_add_ps(dst6, bias2);
+        dst7 = _mm_add_ps(dst7, bias1);
+        dst8 = _mm_add_ps(dst8, bias2);
+        bias_d += C8NUM;
+      }
+      if (act_type == 3) {
+        __m128 relu6 = _mm_set_ps(6.0, 6.0, 6.0, 6.0);
+        dst1 = _mm_min_ps(dst1, relu6);
+        dst2 = _mm_min_ps(dst2, relu6);
+        dst3 = _mm_min_ps(dst3, relu6);
+        dst4 = _mm_min_ps(dst4, relu6);
+        dst5 = _mm_min_ps(dst5, relu6);
+        dst6 = _mm_min_ps(dst6, relu6);
+        dst7 = _mm_min_ps(dst7, relu6);
+        dst8 = _mm_min_ps(dst8, relu6);
+      }
+      if (act_type == 1 || act_type == 3) {
+        __m128 zero = _mm_setzero_ps();
+        dst1 = _mm_max_ps(dst1, zero);
+        dst2 = _mm_max_ps(dst2, zero);
+        dst3 = _mm_max_ps(dst3, zero);
+        dst4 = _mm_max_ps(dst4, zero);
+        dst5 = _mm_max_ps(dst5, zero);
+        dst6 = _mm_max_ps(dst6, zero);
+        dst7 = _mm_max_ps(dst7, zero);
+        dst8 = _mm_max_ps(dst8, zero);
+      }
+      if (write_mode == 2) {  // WriteWino
+        c = dst + WinoSteps2;
+        _mm_storeu_ps(dst, dst1);
+        _mm_storeu_ps(dst + 4, dst2);
+        dst += WinoSteps1;
+        _mm_storeu_ps(dst, dst3);
+        _mm_storeu_ps(dst + 4, dst4);
+        dst += WinoSteps1;
+        _mm_storeu_ps(dst, dst5);
+        _mm_storeu_ps(dst + 4, dst6);
+        dst += WinoSteps1;
+        _mm_storeu_ps(dst, dst7);
+        _mm_storeu_ps(dst + 4, dst8);
+      } else if (write_mode == 0) {  // WriteC8
+        _mm_storeu_ps(c, dst1);
+        _mm_storeu_ps(c + 4, dst2);
+        _mm_storeu_ps(c + 8, dst3);
+        _mm_storeu_ps(c + 12, dst4);
+        _mm_storeu_ps(c + 16, dst5);
+        _mm_storeu_ps(c + 20, dst6);
+        _mm_storeu_ps(c + 24, dst7);
+        _mm_storeu_ps(c + 28, dst8);
+        c += C8Steps;
+      } else {
+        switch (cc) {
+          case 1:  // write1
+            c = dst + 1;
+            _mm_store_ss(dst, dst1);
+            if (r > 1) {
+              dst += stride;
+              _mm_store_ss(dst, dst3);
+            }
+            if (r > 2) {
+              dst += stride;
+              _mm_store_ss(dst, dst5);
+            }
+            if (r > 3) {
+              dst += stride;
+              _mm_store_ss(dst, dst7);
+              dst += stride;
+              dst += 1;
+            }
+            break;
+          case 2:  // write2
+            c = dst + 2;
+            _mm_store_ss(dst, dst1);
+            dst1 = _mm_shuffle_ps(dst1, dst1, _MM_SHUFFLE(0, 3, 2, 1));
+            _mm_store_ss(dst + 1, dst1);
+            if (r > 1) {
+              dst += stride;
+              _mm_store_ss(dst, dst3);
+              dst3 = _mm_shuffle_ps(dst3, dst3, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 1, dst3);
+            }
+            if (r > 2) {
+              dst += stride;
+              _mm_store_ss(dst, dst5);
+              dst5 = _mm_shuffle_ps(dst5, dst5, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 1, dst5);
+            }
+            if (r > 3) {
+              dst += stride;
+              _mm_store_ss(dst, dst7);
+              dst7 = _mm_shuffle_ps(dst7, dst7, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 1, dst7);
+              dst += stride;
+              dst += 2;
+            }
+            break;
+          case 3:  // write3
+            c = dst + 3;
+            _mm_store_ss(dst, dst1);
+            dst1 = _mm_shuffle_ps(dst1, dst1, _MM_SHUFFLE(0, 3, 2, 1));
+            _mm_store_ss(dst + 1, dst1);
+            dst1 = _mm_shuffle_ps(dst1, dst1, _MM_SHUFFLE(0, 3, 2, 1));
+            _mm_store_ss(dst + 2, dst1);
+            if (r > 1) {
+              dst += stride;
+              _mm_store_ss(dst, dst3);
+              dst3 = _mm_shuffle_ps(dst3, dst3, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 1, dst3);
+              dst3 = _mm_shuffle_ps(dst3, dst3, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 2, dst3);
+            }
+            if (r > 2) {
+              dst += stride;
+              _mm_store_ss(dst, dst5);
+              dst5 = _mm_shuffle_ps(dst5, dst5, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 1, dst5);
+              dst5 = _mm_shuffle_ps(dst5, dst5, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 2, dst5);
+            }
+            if (r > 3) {
+              dst += stride;
+              _mm_store_ss(dst, dst7);
+              dst7 = _mm_shuffle_ps(dst7, dst7, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 1, dst7);
+              dst7 = _mm_shuffle_ps(dst7, dst7, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 2, dst7);
+              dst += stride;
+              dst += 3;
+            }
+            break;
+          case 4:  // write4
+            c = dst + 4;
+            _mm_storeu_ps(dst, dst1);
+            if (r > 1) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst3);
+            }
+            if (r > 2) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst5);
+            }
+            if (r > 3) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst7);
+              dst += stride;
+              dst += 4;
+            }
+            break;
+          case 5:  // write5
+            c = dst + 5;
+            _mm_storeu_ps(dst, dst1);
+            _mm_store_ss(dst + 4, dst2);
+            if (r > 1) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst3);
+              _mm_store_ss(dst + 4, dst4);
+            }
+            if (r > 2) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst5);
+              _mm_store_ss(dst + 4, dst6);
+            }
+            if (r > 3) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst7);
+              _mm_store_ss(dst + 4, dst8);
+              dst += stride;
+              dst += 5;
+            }
+            break;
+          case 6:  // write6
+            c = dst + 6;
+            _mm_storeu_ps(dst, dst1);
+            _mm_store_ss(dst + 4, dst2);
+            dst2 = _mm_shuffle_ps(dst2, dst2, _MM_SHUFFLE(0, 3, 2, 1));
+            _mm_store_ss(dst + 5, dst2);
+            if (r > 1) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst3);
+              _mm_store_ss(dst + 4, dst4);
+              dst4 = _mm_shuffle_ps(dst4, dst4, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 5, dst4);
+            }
+            if (r > 2) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst5);
+              _mm_store_ss(dst + 4, dst6);
+              dst6 = _mm_shuffle_ps(dst6, dst6, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 5, dst6);
+            }
+            if (r > 3) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst7);
+              _mm_store_ss(dst + 4, dst8);
+              dst8 = _mm_shuffle_ps(dst8, dst8, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 5, dst8);
+              dst += stride;
+              dst += 6;
+            }
+            break;
+          case 7:  // write7
+            c = dst + 7;
+            _mm_storeu_ps(dst, dst1);
+            _mm_store_ss(dst + 4, dst2);
+            dst2 = _mm_shuffle_ps(dst2, dst2, _MM_SHUFFLE(0, 3, 2, 1));
+            _mm_store_ss(dst + 5, dst2);
+            dst2 = _mm_shuffle_ps(dst2, dst2, _MM_SHUFFLE(0, 3, 2, 1));
+            _mm_store_ss(dst + 6, dst2);
+            if (r > 1) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst3);
+              _mm_store_ss(dst + 4, dst4);
+              dst4 = _mm_shuffle_ps(dst4, dst4, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 5, dst4);
+              dst4 = _mm_shuffle_ps(dst4, dst4, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 6, dst4);
+            }
+            if (r > 2) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst5);
+              _mm_store_ss(dst + 4, dst6);
+              dst6 = _mm_shuffle_ps(dst6, dst6, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 5, dst6);
+              dst6 = _mm_shuffle_ps(dst6, dst6, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 6, dst6);
+            }
+            if (r > 3) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst7);
+              _mm_store_ss(dst + 4, dst8);
+              dst8 = _mm_shuffle_ps(dst8, dst8, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 5, dst8);
+              dst8 = _mm_shuffle_ps(dst8, dst8, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 6, dst8);
+              dst += stride;
+              dst += 7;
+            }
+            break;
+          default:  // write8
+            c = dst + C8NUM;
+            _mm_storeu_ps(dst, dst1);
+            _mm_storeu_ps(dst + 4, dst2);
+            if (r > 1) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst3);
+              _mm_storeu_ps(dst + 4, dst4);
+            }
+            if (r > 2) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst5);
+              _mm_storeu_ps(dst + 4, dst6);
+            }
+            if (r > 3) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst7);
+              _mm_storeu_ps(dst + 4, dst8);
+              dst += stride;
+              dst += C8NUM;
+            }
+            break;
+        }
+      }
+      if (cc <= C8NUM) {  // write end
+        break;
+      }
+    }  // col end
+    a += C4NUM * depth;
+    switch (write_mode) {
+      case 0:  // C8DstStep
+        c += 32;
+        break;
+      case 2:
+        c = dst + WinoSteps2;
+        break;
+      default:
+        c = dst - col;
+        break;
+    }
+    if (r <= C4NUM) {
+      break;
     }
   }
-  MatMulParameter *matmul_param = (MatMulParameter *)param;
-  if (matmul_param->a_transpose_) {
-    SwapDims(in_shape[0], dim_size[0] - 1, dim_size[0] - 2);
-  }
-  if (matmul_param->b_transpose_) {
-    SwapDims(in_shape[1], dim_size[1] - 1, dim_size[1] - 2);
-  }
-  for (int i = 0; i < dim_size[0] - 1; ++i) {
-    out_shape[i] = in_shape[0][i];
-  }
-  out_shape[dim_size[0] - 1] = in_shape[1][dim_size[1] - 1];
-  return NNACL_OK;
 }
-#endif
+
+void MatmulFloatSse64(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
+                      int col, int stride, size_t writeNhwc, size_t WriteWino) {
+  size_t DstWinoSteps = stride * C8NUM;
+  size_t WriteWinoSteps = stride * col;
+  for (int col_tmp = col; col_tmp > 0; col_tmp -= C8NUM) {
+    const float *srca_d = a;
+    float *dst = c;
+    for (int r = row; r > 0; r -= C4NUM) {
+      const float *srcb_d = b;
+      __m128 dst1 = _mm_setzero_ps();
+      __m128 dst2 = _mm_setzero_ps();
+      __m128 dst3 = _mm_setzero_ps();
+      __m128 dst4 = _mm_setzero_ps();
+      __m128 dst5 = _mm_setzero_ps();
+      __m128 dst6 = _mm_setzero_ps();
+      __m128 dst7 = _mm_setzero_ps();
+      __m128 dst8 = _mm_setzero_ps();
+      for (int d = 0; d < depth; d++) {
+        __m128 b1 = _mm_loadu_ps(srcb_d);
+        __m128 b2 = _mm_loadu_ps(srcb_d + 4);
+        __m128 a1 = _mm_load_ps1(srca_d);
+        __m128 a2 = _mm_load_ps1(srca_d + 1);
+        __m128 tmp1 = _mm_mul_ps(b1, a1);
+        __m128 tmp2 = _mm_mul_ps(b2, a1);
+        __m128 tmp3 = _mm_mul_ps(b1, a2);
+        __m128 tmp4 = _mm_mul_ps(b2, a2);
+        a1 = _mm_load_ps1(srca_d + 2);
+        dst1 = _mm_add_ps(dst1, tmp1);
+        dst2 = _mm_add_ps(dst2, tmp2);
+        a2 = _mm_load_ps1(srca_d + 3);
+        dst3 = _mm_add_ps(dst3, tmp3);
+        dst4 = _mm_add_ps(dst4, tmp4);
+        tmp1 = _mm_mul_ps(b1, a1);
+        tmp2 = _mm_mul_ps(b2, a1);
+        tmp3 = _mm_mul_ps(b1, a2);
+        tmp4 = _mm_mul_ps(b2, a2);
+        dst5 = _mm_add_ps(dst5, tmp1);
+        dst6 = _mm_add_ps(dst6, tmp2);
+        dst7 = _mm_add_ps(dst7, tmp3);
+        dst8 = _mm_add_ps(dst8, tmp4);
+        srcb_d += C8NUM;
+        srca_d += C4NUM;
+      }
+      if (bias != NULL) {
+        __m128 bias1 = _mm_loadu_ps(bias);
+        __m128 bias2 = _mm_loadu_ps(bias + C4NUM);
+        dst1 = _mm_add_ps(dst1, bias1);
+        dst2 = _mm_add_ps(dst2, bias2);
+        dst3 = _mm_add_ps(dst3, bias1);
+        dst4 = _mm_add_ps(dst4, bias2);
+        dst5 = _mm_add_ps(dst5, bias1);
+        dst6 = _mm_add_ps(dst6, bias2);
+        dst7 = _mm_add_ps(dst7, bias1);
+        dst8 = _mm_add_ps(dst8, bias2);
+      }
+      if (act_type == 3) {
+        __m128 relu6 = _mm_set_ps(6.0, 6.0, 6.0, 6.0);
+        dst1 = _mm_min_ps(dst1, relu6);
+        dst2 = _mm_min_ps(dst2, relu6);
+        dst3 = _mm_min_ps(dst3, relu6);
+        dst4 = _mm_min_ps(dst4, relu6);
+        dst5 = _mm_min_ps(dst5, relu6);
+        dst6 = _mm_min_ps(dst6, relu6);
+        dst7 = _mm_min_ps(dst7, relu6);
+        dst8 = _mm_min_ps(dst8, relu6);
+      }
+      if (act_type == 1 || act_type == 3) {
+        __m128 zero = _mm_setzero_ps();
+        dst1 = _mm_max_ps(dst1, zero);
+        dst2 = _mm_max_ps(dst2, zero);
+        dst3 = _mm_max_ps(dst3, zero);
+        dst4 = _mm_max_ps(dst4, zero);
+        dst5 = _mm_max_ps(dst5, zero);
+        dst6 = _mm_max_ps(dst6, zero);
+        dst7 = _mm_max_ps(dst7, zero);
+        dst8 = _mm_max_ps(dst8, zero);
+      }
+      if (WriteWino != 0) {  // WriteWino
+        _mm_storeu_ps(dst, dst1);
+        _mm_storeu_ps(dst + 4, dst2);
+        dst += WriteWinoSteps;
+        _mm_storeu_ps(dst, dst3);
+        _mm_storeu_ps(dst + 4, dst4);
+        dst += WriteWinoSteps;
+        _mm_storeu_ps(dst, dst5);
+        _mm_storeu_ps(dst + 4, dst6);
+        dst += WriteWinoSteps;
+        _mm_storeu_ps(dst, dst7);
+        _mm_storeu_ps(dst + 4, dst8);
+        dst += WriteWinoSteps;
+      } else if (writeNhwc == 0) {  // WriteC8
+        _mm_storeu_ps(dst, dst1);
+        _mm_storeu_ps(dst + 4, dst2);
+        _mm_storeu_ps(dst + 8, dst3);
+        _mm_storeu_ps(dst + 12, dst4);
+        _mm_storeu_ps(dst + 16, dst5);
+        _mm_storeu_ps(dst + 20, dst6);
+        _mm_storeu_ps(dst + 24, dst7);
+        _mm_storeu_ps(dst + 28, dst8);
+        dst += 32;
+        c = dst;
+      } else {
+        switch (col) {
+          case 1:  // write1
+            _mm_store_ss(dst, dst1);
+            if (r > 1) {
+              dst += stride;
+              _mm_store_ss(dst, dst3);
+            }
+            if (r > 2) {
+              dst += stride;
+              _mm_store_ss(dst, dst5);
+            }
+            if (r > 3) {
+              dst += stride;
+              _mm_store_ss(dst, dst7);
+              dst += stride;
+            }
+          case 2:  // write2
+            _mm_store_ss(dst, dst1);
+            dst1 = _mm_shuffle_ps(dst1, dst1, _MM_SHUFFLE(0, 3, 2, 1));
+            _mm_store_ss(dst, dst1);
+            if (r > 1) {
+              dst += stride;
+              _mm_store_ss(dst, dst3);
+              dst3 = _mm_shuffle_ps(dst3, dst3, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst, dst3);
+            }
+            if (r > 2) {
+              dst += stride;
+              _mm_store_ss(dst, dst5);
+              dst5 = _mm_shuffle_ps(dst5, dst5, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst, dst5);
+            }
+            if (r > 3) {
+              dst += stride;
+              _mm_store_ss(dst, dst7);
+              dst7 = _mm_shuffle_ps(dst7, dst7, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst, dst7);
+            }
+          case 3:  // write3
+            _mm_store_ss(dst, dst1);
+            dst1 = _mm_shuffle_ps(dst1, dst1, _MM_SHUFFLE(0, 3, 2, 1));
+            _mm_store_ss(dst + 1, dst1);
+            dst1 = _mm_shuffle_ps(dst1 + 2, dst1, _MM_SHUFFLE(0, 3, 2, 1));
+            _mm_store_ss(dst, dst1);
+            if (r > 1) {
+              dst += stride;
+              _mm_store_ss(dst, dst3);
+              dst3 = _mm_shuffle_ps(dst3, dst3, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 1, dst3);
+              dst3 = _mm_shuffle_ps(dst3, dst3, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 2, dst3);
+            }
+            if (r > 2) {
+              dst += stride;
+              _mm_store_ss(dst, dst5);
+              dst5 = _mm_shuffle_ps(dst5, dst5, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 1, dst5);
+              dst5 = _mm_shuffle_ps(dst5, dst5, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 2, dst5);
+            }
+            if (r > 3) {
+              dst += stride;
+              _mm_store_ss(dst, dst7);
+              dst7 = _mm_shuffle_ps(dst7, dst7, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 1, dst7);
+              dst7 = _mm_shuffle_ps(dst7, dst7, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 2, dst7);
+              dst += stride;
+            }
+          case 4:  // write4
+            _mm_storeu_ps(dst, dst1);
+            if (r > 1) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst3);
+            }
+            if (r > 2) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst5);
+            }
+            if (r > 3) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst7);
+              dst += stride;
+            }
+          case 5:  // // write5
+            _mm_storeu_ps(dst, dst1);
+            _mm_store_ss(dst + 4, dst2);
+            if (r > 1) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst3);
+              _mm_store_ss(dst + 4, dst4);
+            }
+            if (r > 2) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst5);
+              _mm_store_ss(dst + 4, dst6);
+            }
+            if (r > 3) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst7);
+              _mm_store_ss(dst + 4, dst8);
+              dst += stride;
+            }
+          case 6:  // write6
+            _mm_storeu_ps(dst, dst1);
+            _mm_store_ss(dst + 4, dst2);
+            dst2 = _mm_shuffle_ps(dst2, dst2, _MM_SHUFFLE(0, 3, 2, 1));
+            _mm_store_ss(dst + 5, dst2);
+            if (r > 1) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst3);
+              _mm_store_ss(dst + 4, dst4);
+              dst4 = _mm_shuffle_ps(dst4, dst4, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 5, dst4);
+            }
+            if (r > 2) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst5);
+              _mm_store_ss(dst + 4, dst6);
+              dst6 = _mm_shuffle_ps(dst6, dst6, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 5, dst6);
+            }
+            if (r > 3) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst7);
+              _mm_store_ss(dst + 4, dst8);
+              dst8 = _mm_shuffle_ps(dst8, dst8, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 5, dst8);
+              dst += stride;
+            }
+          case 7:  // write7
+            _mm_storeu_ps(dst, dst1);
+            _mm_store_ss(dst + 4, dst2);
+            dst2 = _mm_shuffle_ps(dst2, dst2, _MM_SHUFFLE(0, 3, 2, 1));
+            _mm_store_ss(dst + 5, dst2);
+            dst2 = _mm_shuffle_ps(dst2, dst2, _MM_SHUFFLE(0, 3, 2, 1));
+            _mm_store_ss(dst + 6, dst2);
+            if (r > 1) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst3);
+              _mm_store_ss(dst + 4, dst4);
+              dst4 = _mm_shuffle_ps(dst4, dst4, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 5, dst4);
+              dst4 = _mm_shuffle_ps(dst4, dst4, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 6, dst4);
+            }
+            if (r > 2) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst5);
+              _mm_store_ss(dst + 4, dst6);
+              dst6 = _mm_shuffle_ps(dst6, dst6, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 5, dst6);
+              dst6 = _mm_shuffle_ps(dst6, dst6, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 6, dst6);
+            }
+            if (r > 3) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst7);
+              _mm_store_ss(dst + 4, dst8);
+              dst8 = _mm_shuffle_ps(dst8, dst8, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 5, dst8);
+              dst8 = _mm_shuffle_ps(dst8, dst8, _MM_SHUFFLE(0, 3, 2, 1));
+              _mm_store_ss(dst + 6, dst8);
+              dst += stride;
+            }
+          default:  // write8
+            _mm_storeu_ps(dst, dst1);
+            _mm_storeu_ps(dst + 4, dst2);
+            if (r > 1) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst3);
+              _mm_storeu_ps(dst + 4, dst4);
+            }
+            if (r > 2) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst5);
+              _mm_storeu_ps(dst + 4, dst6);
+            }
+            if (r > 3) {
+              dst += stride;
+              _mm_storeu_ps(dst, dst7);
+              _mm_storeu_ps(dst + 4, dst8);
+              dst += stride;
+            }
+        }
+      }
+      if (r <= C4NUM) {  // WriteEnd
+        break;
+      }
+    }
+    b += depth * C8NUM;
+    bias += (bias != NULL) ? C8NUM : 0;
+    if (WriteWino != 0) {
+      c += DstWinoSteps;
+    } else if (writeNhwc != 0) {
+      c += C8NUM;
+    }
+    if (col_tmp <= C8NUM) {
+      break;
+    }
+  }
+}
