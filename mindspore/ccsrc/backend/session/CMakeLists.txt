@@ -6,6 +6,8 @@ file(GLOB_RECURSE _SESSION_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "executor.cc"
     "executor_manager.cc"
     "anf_runtime_algorithm.cc"
+    "session_context.cc"
+    "runtime_api.cc"
 )
 
 if (CMAKE_SYSTEM_NAME MATCHES "Darwin")

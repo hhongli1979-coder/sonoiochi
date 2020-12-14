@@ -26,7 +26,7 @@
 #include "pipeline/jit/resource_base.h"
 #include "utils/ms_context.h"
 #include "backend/session/runtime_api.h"
-#include "backend/session/cthread_pool.h"
+#include "backend/session/thread_pool.h"
 namespace mindspore {
 namespace session {
 const char kInputCtrlTensors[] = "input_ctrl_tensors";

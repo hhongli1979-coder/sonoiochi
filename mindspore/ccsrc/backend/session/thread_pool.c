@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "backend/session/cthread_pool.h"
+#include "backend/session/thread_pool.h"
 #define _GNU_SOURCE
 #include <pthread.h>
 #include <stdatomic.h>
