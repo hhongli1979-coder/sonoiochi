@@ -20,14 +20,12 @@ import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.util.Log;
 
-import com.mindspore.imageobject.track.TrackListener;
-
 import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
 
-public class ObjectTrackingMobile implements TrackListener {
+public class ObjectTrackingMobile  {
     private final static String TAG = "ObjectTrackingMobile";
 
     static {
