@@ -48,7 +48,7 @@ namespace abstract {
 using mindspore::parse::PyObjectWrapper;
 
 std::unordered_set<std::string> prims_to_skip_undetermined_infer{prim::kMakeTuple, "make_list", "switch", "env_setitem",
-                                                                 "env_getitem"};
+                                                                 "env_getitem", "Load", "UpdateState"};
 
 EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                         AnfNodeConfigPtr out_conf) {
