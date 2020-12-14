@@ -29,6 +29,7 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   std::vector<size_t> src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   std::vector<size_t> weight_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
   std::vector<size_t> dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+
   if (src_shape.size() != 4 || weight_shape.size() != 4) {
     MS_LOG(EXCEPTION) << "conv2d only support nchw input!";
   }
@@ -63,7 +64,7 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     MS_LOG(EXCEPTION) << "conv2d dilation only support 1 in N axis and C axis!";
   }
   int stride = stride_ori[2];
-  //  int dilation = dilation_ori[2];
+  int dilation = dilation_ori[2];
 
   std::vector<int> int_padding_l;
   std::vector<int> int_padding_r;
@@ -75,45 +76,34 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 
   auto ctx = session::Context::GetInstance();
   thread_count_ = ctx->GetThreadCount();
+  MS_LOG(INFO) << "thread count:"<<thread_count_;
   conv_param_ = reinterpret_cast<ConvParameter *>(malloc(sizeof(ConvParameter)));
   conv_param_->kernel_h_ = weight_shape[2];
   conv_param_->kernel_w_ = weight_shape[3];
-  /*conv_param_->stride_h_;
-  conv_param_->stride_w_;
-  conv_param_->dilation_h_;
-  conv_param_->dilation_w_;
-  conv_param_->pad_u_;
-  conv_param_->pad_d_;
-  conv_param_->pad_l_;
-  conv_param_->pad_r_;
-  conv_param_->group_;
-  conv_param_->tile_num_;
-  conv_param_->input_unit_;
-  conv_param_->output_unit_;*/
+
+  conv_param_->stride_h_ = stride;
+  conv_param_->stride_w_ = stride;
+  conv_param_->dilation_h_ = dilation;
+  conv_param_->dilation_w_ = dilation;
+  conv_param_->pad_u_ = int_padding_l[0];
+  conv_param_->pad_d_ = int_padding_l[1];
+  conv_param_->pad_l_ = int_padding_r[0];
+  conv_param_->pad_r_ = int_padding_r[1];
+//  conv_param_->group_;
+//  conv_param_->tile_num_;
+//  conv_param_->input_unit_;
+//  conv_param_->output_unit_;
   conv_param_->input_batch_ = src_shape[0];
   conv_param_->input_h_ = src_shape[2];
   conv_param_->input_w_ = src_shape[3];
   conv_param_->input_channel_ = src_shape[1];
+
   conv_param_->output_batch_ = dst_shape[0];
   conv_param_->output_h_ = dst_shape[2];
   conv_param_->output_w_ = dst_shape[3];
   conv_param_->output_channel_ = dst_shape[1];
   conv_param_->thread_num_ = ctx->GetThreadCount();
   conv_param_->op_parameter_.thread_num_ = ctx->GetThreadCount();
-
-  /*bias_data_ = reinterpret_cast<float *>(malloc(oc_block_num * sizeof(float)));
-  if (bias_data_ == nullptr) {
-    MS_LOG(ERROR) << "malloc bias failed.";
-    return -1;
-  }
-  memset(bias_data_, 0, oc_block_num * sizeof(float));
-
-  if (inputs.size() == kInputSize2) {
-    auto ori_bias = reinterpret_cast<float *>(inputs[2]->data_c());
-    memcpy(bias_data_, ori_bias, out_channel * sizeof(float));
-  } else {
-    MS_ASSERT(in_tensors_.size() == kInputSize1);
-  }*/
 }
 
 int Conv2dCPUKernel::RunImpl(int task_id) {
@@ -168,14 +158,27 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
   if (packed_weight_ == nullptr) {
     MS_LOG(ERROR) << "malloc packed weight failed.";
-    return -1;
+    return false;
   }
   memset(packed_weight_, 0, pack_weight_size * sizeof(float));
   RowMajor2Col8Major(origin_weight, packed_weight_, conv_param_->output_channel_,
                      conv_param_->input_channel_ * kernel_plane);
 
-  // init temp buffer
-  // int in_channel = conv_param_->input_channel_;
+  bias_data_ = reinterpret_cast<float *>(malloc(oc_block_num * sizeof(float)));
+  if (bias_data_ == nullptr) {
+    MS_LOG(ERROR) << "malloc bias failed.";
+    return -1;
+  }
+  memset(bias_data_, 0, oc_block_num * sizeof(float));
+
+  if (inputs.size() == kInputSize2) {
+    auto ori_bias = reinterpret_cast<float *>(inputs[2]->data_c());
+    memcpy(bias_data_, ori_bias, out_channel * sizeof(float));
+  } else {
+    MS_ASSERT(in_tensors_.size() == kInputSize1);
+  }
+
+  // init temp buffer int in_channel = conv_param_->input_channel_;
   int unit_size =
     conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * C12NUM * thread_count_;
   packed_input_ = reinterpret_cast<float *>(malloc(unit_size * sizeof(float)));
