@@ -1,0 +1,5 @@
+首先要准备ImageNet格式的数据集，必须按照ImageNet官方的目录结构（即有train和val两个目录，里面分别是1000个分类的文件夹，每个文件夹中是对应类别的图片）
+
+scripts目录中有两个shell脚本，分别是RESNET_CBAM和RESNET_BAM的训练启动脚本，把里面的--data参数修改为数据集的实际存储目录即可（train和val的父目录）
+
+注意：经过测试，本模型训练脚本，在modelarts的mindspore1.0.0环境下，是能够完全正常运行的，但由于mindspore版本和训练环境的原因，在本次活动提供的依瞳人工智能平台环境中mindspore1.0.1环境上，O3混合精度训练无法启动，会出现Response Empty的错误，需要使用O0不混合训练，且经过尝试O0训练也有较小的概率会出错，提示DeviceProcessError rtMemcy failed的错误，总共尝试了5次，出现了一次这种错误(混合精度模式可以用训练脚本中的--amp_level参数来控制)
