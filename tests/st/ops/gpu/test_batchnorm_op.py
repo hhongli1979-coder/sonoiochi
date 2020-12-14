@@ -18,7 +18,7 @@ import pytest
 
 import mindspore.context as context
 from mindspore.common.tensor import Tensor
-from mindspore.nn import BatchNorm2d
+from mindspore.nn import FusedBatchNorm2d
 from mindspore.nn import Cell
 from mindspore.ops import composite as C
 
@@ -26,9 +26,9 @@ from mindspore.ops import composite as C
 class Batchnorm_Net(Cell):
     def __init__(self, c, weight, bias, moving_mean, moving_var_init, use_batch_statistics=None):
         super(Batchnorm_Net, self).__init__()
-        self.bn = BatchNorm2d(c, eps=0.00001, momentum=0.1, beta_init=bias, gamma_init=weight,
-                              moving_mean_init=moving_mean, moving_var_init=moving_var_init,
-                              use_batch_statistics=use_batch_statistics)
+        self.bn = FusedBatchNorm2d(c, eps=0.00001, momentum=0.1, beta_init=bias, gamma_init=weight,
+                                   moving_mean_init=moving_mean, moving_var_init=moving_var_init,
+                                   use_batch_statistics=use_batch_statistics)
 
     def construct(self, input_data):
         x = self.bn(input_data)

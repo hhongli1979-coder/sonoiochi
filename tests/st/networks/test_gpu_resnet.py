@@ -29,7 +29,7 @@ from mindspore.nn import TrainOneStepCell, WithLossCell
 from mindspore.nn.cell import Cell
 from mindspore.nn.layer.basic import Flatten
 from mindspore.nn.layer.conv import Conv2d
-from mindspore.nn.layer.normalization import BatchNorm2d
+from mindspore.nn.layer.normalization import FusedBatchNorm2d
 from mindspore.nn.layer.pooling import MaxPool2d
 from mindspore.nn.optim import Momentum
 from mindspore.ops import operations as P
@@ -88,8 +88,8 @@ def bn_with_initialize(out_channels):
     var = weight_variable_1(shape)
     beta = weight_variable_0(shape)
     gamma = weight_variable_1(shape)
-    bn = BatchNorm2d(out_channels, momentum=0.1, eps=0.0001, gamma_init=gamma,
-                     beta_init=beta, moving_mean_init=mean, moving_var_init=var)
+    bn = FusedBatchNorm2d(out_channels, momentum=0.1, eps=0.0001, gamma_init=gamma,
+                          beta_init=beta, moving_mean_init=mean, moving_var_init=var)
     return bn
 
 
@@ -99,8 +99,8 @@ def bn_with_initialize_last(out_channels):
     var = weight_variable_1(shape)
     beta = weight_variable_0(shape)
     gamma = weight_variable_0(shape)
-    bn = BatchNorm2d(out_channels, momentum=0.1, eps=0.0001, gamma_init=gamma,
-                     beta_init=beta, moving_mean_init=mean, moving_var_init=var)
+    bn = FusedBatchNorm2d(out_channels, momentum=0.1, eps=0.0001, gamma_init=gamma,
+                          beta_init=beta, moving_mean_init=mean, moving_var_init=var)
     return bn
 
 

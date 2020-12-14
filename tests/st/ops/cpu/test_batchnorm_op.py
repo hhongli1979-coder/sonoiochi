@@ -18,16 +18,16 @@ import pytest
 
 import mindspore.context as context
 from mindspore.common.tensor import Tensor
-from mindspore.nn import BatchNorm2d
+from mindspore.nn import FusedBatchNorm2d
 from mindspore.nn import Cell
 from mindspore.ops import composite as C
 
 
-class Batchnorm_Net(Cell):
+class FusedBatchnorm_Net(Cell):
     def __init__(self, c, weight, bias, moving_mean, moving_var_init):
-        super(Batchnorm_Net, self).__init__()
-        self.bn = BatchNorm2d(c, eps=0.00001, momentum=0.1, beta_init=bias, gamma_init=weight,
-                              moving_mean_init=moving_mean, moving_var_init=moving_var_init)
+        super(FusedBatchnorm_Net, self).__init__()
+        self.bn = FusedBatchNorm2d(c, eps=0.00001, momentum=0.1, beta_init=bias, gamma_init=weight,
+                                   moving_mean_init=moving_mean, moving_var_init=moving_var_init)
 
     def construct(self, input_data):
         x = self.bn(input_data)
@@ -69,7 +69,7 @@ def test_train_forward():
     error = np.ones(shape=[1, 2, 4, 4]) * 1.0e-4
 
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    bn_net = Batchnorm_Net(2, Tensor(weight), Tensor(bias), Tensor(moving_mean), Tensor(moving_var_init))
+    bn_net = FusedBatchnorm_Net(2, Tensor(weight), Tensor(bias), Tensor(moving_mean), Tensor(moving_var_init))
     bn_net.set_train()
     output = bn_net(Tensor(x))
     diff = output.asnumpy() - expect_output
@@ -77,7 +77,7 @@ def test_train_forward():
     assert np.all(-diff < error)
 
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    bn_net = Batchnorm_Net(2, Tensor(weight), Tensor(bias), Tensor(moving_mean), Tensor(moving_var_init))
+    bn_net = FusedBatchnorm_Net(2, Tensor(weight), Tensor(bias), Tensor(moving_mean), Tensor(moving_var_init))
     bn_net.set_train(False)
     output = bn_net(Tensor(x))
 
@@ -109,7 +109,7 @@ def test_train_backward():
     error = np.ones(shape=[1, 2, 4, 4]) * 1.0e-6
 
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    bn_net = Batchnorm_Net(2, weight, bias, moving_mean, moving_var_init)
+    bn_net = FusedBatchnorm_Net(2, weight, bias, moving_mean, moving_var_init)
     bn_net.set_train()
     bn_grad = Grad(bn_net)
     output = bn_grad(Tensor(x), Tensor(grad))

@@ -78,8 +78,8 @@ def bn_with_initialize(out_channels):
     mean = weight_variable_0(shape)
     var = weight_variable_1(shape)
     beta = weight_variable_0(shape)
-    bn = nn.BatchNorm2d(out_channels, momentum=0.99, eps=0.00001, gamma_init='Uniform',
-                        beta_init=beta, moving_mean_init=mean, moving_var_init=var)
+    bn = nn.FusedBatchNorm2d(out_channels, momentum=0.99, eps=0.00001, gamma_init='Uniform',
+                             beta_init=beta, moving_mean_init=mean, moving_var_init=var)
     return bn
 
 
@@ -88,8 +88,8 @@ def bn_with_initialize_last(out_channels):
     mean = weight_variable_0(shape)
     var = weight_variable_1(shape)
     beta = weight_variable_0(shape)
-    bn = nn.BatchNorm2d(out_channels, momentum=0.99, eps=0.00001, gamma_init='Uniform',
-                        beta_init=beta, moving_mean_init=mean, moving_var_init=var)
+    bn = nn.FusedBatchNorm2d(out_channels, momentum=0.99, eps=0.00001, gamma_init='Uniform',
+                             beta_init=beta, moving_mean_init=mean, moving_var_init=var)
     return bn
 
 

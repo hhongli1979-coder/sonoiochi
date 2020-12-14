@@ -27,16 +27,28 @@ class Net(nn.Cell):
     def __init__(self, in_c, out_c):
         super().__init__()
         self.relu = nn.ReLU()
-        self.bn1 = nn.BatchNorm2d(num_features=in_c,
-                                  gamma_init='ones',
-                                  beta_init='zeros',
-                                  moving_mean_init='zeros',
-                                  moving_var_init='ones')
-        self.bn2 = nn.BatchNorm2d(num_features=out_c,
-                                  gamma_init='ones',
-                                  beta_init='zeros',
-                                  moving_mean_init='zeros',
-                                  moving_var_init='ones')
+        if context.get_context("device_target") == "Ascend":
+            self.bn1 = nn.BatchNorm2d(num_features=in_c,
+                                      gamma_init='ones',
+                                      beta_init='zeros',
+                                      moving_mean_init='zeros',
+                                      moving_var_init='ones')
+            self.bn2 = nn.BatchNorm2d(num_features=out_c,
+                                      gamma_init='ones',
+                                      beta_init='zeros',
+                                      moving_mean_init='zeros',
+                                      moving_var_init='ones')
+        else:
+            self.bn1 = nn.FusedBatchNorm2d(num_features=in_c,
+                                           gamma_init='ones',
+                                           beta_init='zeros',
+                                           moving_mean_init='zeros',
+                                           moving_var_init='ones')
+            self.bn2 = nn.FusedBatchNorm2d(num_features=out_c,
+                                           gamma_init='ones',
+                                           beta_init='zeros',
+                                           moving_mean_init='zeros',
+                                           moving_var_init='ones')
         self.conv = nn.Conv2d(in_channels=in_c,
                               out_channels=out_c,
                               kernel_size=3,
