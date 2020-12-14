@@ -31,14 +31,16 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_BNGrad;
 
 namespace mindspore::kernel {
-int BNGradCPUKernel::Init() {
+int BNGradCPUKernel::ReSize() {
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
   set_workspace_size(2 * channels * sizeof(float));
   return RET_OK;
 }
 
-int BNGradCPUKernel::ReSize() { return RET_OK; }
+int BNGradCPUKernel::Init() {
+  return ReSize();
+}
 
 int BNGradCPUKernel::Execute(int task_id) {
   auto bn_param = reinterpret_cast<BNGradParameter *>(op_parameter_);

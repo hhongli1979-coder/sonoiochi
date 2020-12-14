@@ -30,7 +30,7 @@ using mindspore::schema::PrimitiveType_Conv2DGradInput;
 using mindspore::schema::PrimitiveType_GroupConv2DGradInput;
 
 namespace mindspore::kernel {
-int ConvolutionGradInputCPUKernel::Init() {
+int ConvolutionGradInputCPUKernel::ReSize() {
   auto *dy_tensor = in_tensors_.at(kInputIndex);
   MS_ASSERT(dy_tensor != nullptr);
   auto *weight_tensor = in_tensors_.at(kWeightIndex);
@@ -62,7 +62,9 @@ int ConvolutionGradInputCPUKernel::Init() {
   return RET_OK;
 }
 
-int ConvolutionGradInputCPUKernel::ReSize() { return RET_OK; }
+int ConvolutionGradInputCPUKernel::Init() {
+  return ReSize();
+}
 
 int ConvolutionGradInputCPUKernel::Execute(int task_id) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);

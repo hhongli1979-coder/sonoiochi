@@ -26,7 +26,7 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-int ConvolutionTrainCPUKernel::Init() {
+int ConvolutionTrainCPUKernel::ReSize() {
   if (in_tensors_.size() < 2) {
     MS_LOG(ERROR) << "Convolution should have at least two inputs";
     return RET_ERROR;
@@ -60,7 +60,9 @@ int ConvolutionTrainCPUKernel::Init() {
   return RET_OK;
 }
 
-int ConvolutionTrainCPUKernel::ReSize() { return RET_OK; }
+int ConvolutionTrainCPUKernel::Init() {
+  return ReSize();
+}
 
 int ConvolutionTrainCPUKernel::Execute(int task_id) {
   auto conv_param_ = reinterpret_cast<ConvParameter *>(op_parameter_);
