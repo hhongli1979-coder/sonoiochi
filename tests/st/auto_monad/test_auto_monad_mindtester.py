@@ -61,6 +61,15 @@ class GradOfAllInputs(_Grad):
                          network=network, real_inputs_count=real_inputs_count)
 
 
+class GradOfAllInputsAndParams(_Grad):
+    '''
+    get grads of all inputs and params
+    '''
+    def __init__(self, network, sens_param=True, real_inputs_count=None):
+        super().__init__(grad=GradOperation(get_all=True, get_by_list=True, sens_param=sens_param),
+                         network=network, wrt_params=True, real_inputs_count=real_inputs_count)
+
+
 def _count_unequal_element(data_expected, data_me, rtol, atol):
     assert data_expected.shape == data_me.shape
     total_count = len(data_expected.flatten())
@@ -258,3 +267,109 @@ def test_ctrl_if_para_addn_true():
     net = ControlOneIfOneParaOneAddn(input_shape)
     out = net(x, y, Tensor(input_data))
     allclose_nparray(input_data[0], out.asnumpy()[0], 0.0001, 0.0001)
+
+
+class AddnCell(Cell):
+    def __init__(self):
+        super().__init__()
+        self.addn = P.AddN()
+    
+    def construct(self, x):
+        x = self.addn((x, x))
+        return x
+
+
+class SideEffectMemoryCellAddnNet(Cell):
+    def __init__(self):
+        super().__init__()
+        self.para = Parameter(Tensor([1.0], ms.float32), name="para")
+        self.assign = P.Assign()
+        self.addn = P.AddN()
+        self.addn1 = AddnCell()
+
+    def construct(self, x):
+        x = self.addn1(x)
+        self.assign(self.para, x)
+        out = self.addn((self.para, x))
+        return out
+
+    def grad_mindspore_impl(self, params, grad_ys):
+        grad_net = GradOfAllInputsAndParams(self)
+        grad_net.set_train()
+        grad_out = grad_net(params, grad_ys)
+        return grad_out
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
+def test_grad_memory_addn():
+    net = SideEffectMemoryCellAddnNet()
+    grad_ys = Tensor([18.0], ms.float32)
+    inputs = Tensor([9.0], ms.float32)
+    net.grad_mindspore_impl(inputs, grad_ys)
+
+
+class SideEffectIOCellAddnNet(Cell):
+    def __init__(self):
+        super().__init__()
+        self.para1 = Parameter(Tensor([1.0], ms.float32), name="para1")
+        self.para2 = Parameter(Tensor([3.0], ms.float32), name="para2")
+        self.print = P.Print()
+        self.addn = AddnCell()
+
+    def construct(self, x):
+        self.print("para1:", self.para1)
+        self.print("para2:", self.para2)
+        x = self.addn(x)
+        return x
+    
+    def grad_mindspore_impl(self, params, grad_ys):
+        grad_net = GradOfAllInputsAndParams(self)
+        grad_net.set_train()
+        grad_out = grad_net(params, grad_ys)
+        return grad_out
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
+def test_grad_io_addn():
+    net = SideEffectIOCellAddnNet()
+    grad_ys = Tensor([18.0], ms.float32)
+    inputs = Tensor([9.0], ms.float32)
+    net.grad_mindspore_impl(inputs, grad_ys)
+
+
+class SideEffectReturnParameterNet(Cell):
+    def __init__(self):
+        super().__init__()
+        self.para = Parameter(Tensor([1.0], ms.float32), name="para")
+        self.assign = P.Assign()
+        self.addn = P.AddN()
+        self.relu = P.ReLU()
+
+    def construct(self, inputs):
+        p1 = self.assign(self.para, inputs)
+        out = self.addn((inputs, inputs, inputs))
+        out = self.relu(out)
+        return p1
+    
+    def grad_mindspore_impl(self, params, grad_ys):
+        grad_net = GradOfAllInputsAndParams(self)
+        grad_net.set_train()
+        grad_out = grad_net(params, grad_ys)
+        return grad_out
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
+def test_grad_read_dependency_return_parameter():
+    net = SideEffectReturnParameterNet()
+    grad_ys = Tensor([18.0], ms.float32)
+    inputs = Tensor([9.0], ms.float32)
+    net.grad_mindspore_impl(inputs, grad_ys)
