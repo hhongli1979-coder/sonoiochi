@@ -1,0 +1,55 @@
+@startuml
+
+skinparam roundcorner 10
+skinparam SequenceBoxFontName Arial
+skinparam ParticipantFontName  Arial
+
+hide unlinked
+
+skinparam sequence {
+  ArrowFontName Arial
+  GroupFontName Arial
+  GroupHeaderFontName Arial
+}
+
+
+participant User order 10         #e0ffff
+participant DataLoader order 20   #e0ffff
+box "              MindSpore ToD              "
+participant TrainSession order 30  #ff0000
+participant TrainModel order 40 #ff0000
+end box
+participant OS order 50 #e0ffff
+
+
+User -> TrainSession : CreateSession("model.ms")
+TrainSession -> OS : Read（model.ms)
+TrainSession -> TrainSession : CompileTrainGraph()
+User -> DataLoader: InitDB()
+DataLoader -> OS : ReadDB()
+User -> TrainSession : Train() // Set to Train Mode
+loop epochs
+loop batch
+  User -> DataLoader : GetTrainData()
+end
+User -> TrainSession : FillDataInInputTensor(train_tensors, train_labels)
+User -> TrainSession : RunGraph()
+User -> TrainSession : GetLoss()
+User -> TrainSession : SaveToFile("train.ckpt")
+TrainSession -> OS : SaveFile("train.ckpt") 
+end
+User -> TrainSession : Eval() // Set to Eval Mode
+
+loop test data
+loop batch
+  User -> DataLoader : GetTestData()
+end
+User -> TrainSession : FillDataInInputTensor(test_tensors)
+User -> TrainSession : RunGraph()
+User -> TrainSession : GetPredictedOutput()
+User -> User : Compare(predicted, test_labels)
+end
+User -> TrainSession : SaveToFile("trained_model.ms")
+TrainSession -> OS : SaveFile("trained_model.ms")
+
+@enduml
