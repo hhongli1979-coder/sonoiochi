@@ -74,7 +74,9 @@ class CacheAdminArgHandler {
     kArgLogLevel = 11,
     kArgMemoryCapRatio = 12,
     kArgListSessions = 13,
-    kArgNumArgs = 14  // Must be the last position to provide a count
+    //=================== modified ======================
+    kArgListConfigs = 14,
+    kArgNumArgs = 15  // Must be the last position to provide a count
   };
 
   Status StartServer(CommandId command_id);
