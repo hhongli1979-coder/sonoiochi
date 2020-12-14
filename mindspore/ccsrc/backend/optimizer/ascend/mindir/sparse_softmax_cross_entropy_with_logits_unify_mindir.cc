@@ -341,7 +341,7 @@ CNodePtr CreateMul(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_nod
   ShapeVector tensor_shape;
   tensor_shape.emplace_back(softmax_output_shape[0]);
   tensor_shape.emplace_back(1);
-  std::vector<float> tensor_value(softmax_output_shape[0], 1 / softmax_output_shape[0]);
+  std::vector<float> tensor_value(softmax_output_shape[0], 1.0 / softmax_output_shape[0]);
   auto buf_size = sizeof(float) * tensor_value.size();
   auto tensor_y = std::make_shared<tensor::Tensor>(kNumberTypeFloat32, tensor_shape, tensor_value.data(), buf_size);
   auto y_node = CreateValueNode(tensor_y, kNumberTypeFloat32);
