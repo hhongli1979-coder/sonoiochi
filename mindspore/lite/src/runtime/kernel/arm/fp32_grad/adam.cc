@@ -93,6 +93,12 @@ int AdamCPUKernel::Run() {
   return RET_OK;
 }
 
+int AdamCPUKernel::SetLearningRate(float lr) {
+  auto learning_rate_tensor = reinterpret_cast<float *>(in_tensors_[5]->MutableData());
+  learning_rate_tensor[0] = lr;
+  return RET_OK;
+}
+
 int AdamCPUKernel::Init() { return RET_OK; }
 
 kernel::LiteKernel *CpuAdamFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,

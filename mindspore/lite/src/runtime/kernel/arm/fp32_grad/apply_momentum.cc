@@ -75,6 +75,12 @@ int ApplyMomentumCPUKernel::Run() {
 
 int ApplyMomentumCPUKernel::Init() { return RET_OK; }
 
+int ApplyMomentumCPUKernel::SetLearningRate(float lr) {
+  auto learning_rate_tensor = reinterpret_cast<float *>(in_tensors_[2]->MutableData());
+  learning_rate_tensor[0] = lr;
+  return RET_OK;
+}
+
 kernel::LiteKernel *CpuApplyMomentumFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                       const std::vector<lite::Tensor *> &outputs,
                                                       OpParameter *opParameter, const lite::InnerContext *ctx,

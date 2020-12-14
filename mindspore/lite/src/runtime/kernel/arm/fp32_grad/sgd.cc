@@ -115,6 +115,13 @@ int SgdCPUKernel::Init() {
   return RET_OK;
 }
 
+int SgdCPUKernel::SetLearningRate(float lr) {
+  auto learning_rate_tensor = reinterpret_cast<float *>(in_tensors_[2]->MutableData());
+  learning_rate_tensor[0] = lr;
+  return RET_OK;
+}
+
+
 kernel::LiteKernel *CpuSgdFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                             const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
                                             const lite::InnerContext *ctx, const kernel::KernelKey &desc,
