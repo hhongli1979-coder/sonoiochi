@@ -37,6 +37,9 @@
 #include "tools/converter/legacy_optimizer/graph/tensor_name_pass.h"
 #include "tools/converter/legacy_optimizer/graph/infer_quant_param_pass.h"
 #include "tools/converter/legacy_optimizer/graph/set_unused_quant_param_to_default_pass.h"
+#include "tools/converter/legacy_optimizer/graph/switch_pass.h"
+#include "tools/converter/legacy_optimizer/graph/subgraph_node_pass.h"
+#include "tools/converter/legacy_optimizer/graph/subgraph_tensor_pass.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -70,6 +73,12 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       MS_LOG(ERROR) << "Run topologicalOptimizer graphPasses Failed";
       return status;
     }
+  }
+
+  // init old node indecies
+  std::vector<schema::CNodeT *> old_nodes{};
+  for (auto &node : graphDefT->nodes) {
+    old_nodes.push_back(node.get());
   }
 
   // generate and infer quant parameters
@@ -180,6 +189,17 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     }
   }
 
+  // update subgraph nodes
+  {
+    Optimizer subgraphNodeOptimizer;
+    subgraphNodeOptimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
+    status = subgraphNodeOptimizer.Run(graphDefT);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Run subgraphNodeOptimizer Failed";
+      return status;
+    }
+  }
+
   // tensor name
   {
     Optimizer nameOptimizer;
@@ -188,6 +208,28 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     status = nameOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
       MS_LOG(ERROR) << "Run nameOptimizer graphPasses Failed";
+      return status;
+    }
+  }
+
+  // switch pass
+  {
+    Optimizer switchOptimizer;
+    switchOptimizer.AddPass(new (std::nothrow) SwitchPass());
+    status = switchOptimizer.Run(graphDefT);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run switch graphPasses Failed";
+      return status;
+    }
+  }
+
+  // subgraph tensor pass
+  {
+    Optimizer subgraphTensorOptimizer;
+    subgraphTensorOptimizer.AddPass(new (std::nothrow) SubgraphTensorPass());
+    status = subgraphTensorOptimizer.Run(graphDefT);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run subgraph tensor pass Failed";
       return status;
     }
   }
@@ -202,6 +244,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       return status;
     }
   }
+
   return RET_OK;
 }
 }  // namespace mindspore::lite
