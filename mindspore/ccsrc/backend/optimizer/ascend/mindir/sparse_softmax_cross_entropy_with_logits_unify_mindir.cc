@@ -350,8 +350,13 @@ CNodePtr CreateMul(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_nod
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   kernel_graph->AddValueNodeToGraph(y_node);
 
-  std::vector<AnfNodePtr> mul_input = {NewValueNode(std::make_shared<Primitive>(kMulOpName)), softmax_output_node,
-                                       y_node};
+  auto mul_primitive = std::make_shared<Primitive>(kMulOpName);
+  std::vector<std::string> input_names = {"x", "y"};
+  std::vector<std::string> output_names = {"output"};
+  mul_primitive->set_attr(kAttrInputNames, MakeValue(input_names));
+  mul_primitive->set_attr(kAttrOutputNames, MakeValue(output_names));
+
+  std::vector<AnfNodePtr> mul_input = {NewValueNode(mul_primitive), softmax_output_node, y_node};
   auto mul_node = graph->NewCNode(mul_input);
   MS_EXCEPTION_IF_NULL(mul_node);
 
