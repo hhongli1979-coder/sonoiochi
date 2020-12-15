@@ -925,7 +925,7 @@ int MatMulInferShape(int **in_shape, int in_num, size_t *dim_size, int *out_shap
 }
 #endif
 
-#ifdef ENABLE_SSE
+//#ifdef ENABLE_SSE
 void MatmulFloatSse64Opt(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
                          int col, int stride, int write_mode) {
   int C8Steps = row * C8NUM;
@@ -1570,4 +1570,4 @@ void MatmulFloatSse64(const float *a, const float *b, float *c, const float *bia
     }
   }
 }
-#endif
+//#endif
