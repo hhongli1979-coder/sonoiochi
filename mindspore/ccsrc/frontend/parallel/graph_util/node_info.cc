@@ -48,6 +48,13 @@ bool ParameterRequireGrad(const AnfNodePtr &node_ptr) {
   return param_value->requires_grad();
 }
 
+AnfNodePtr GetRealInput(const AnfNodePtr &input) {
+  if (IsPrimitiveCNode(input, prim::kPrimLoad)) {
+    return input->cast<CNodePtr>()->input(1);
+  }
+  return input;
+}
+
 // Given the node, return whether each input is a parameter or a output of a operator.
 // The returned boolean vector should be the same order of the inputs, thus its implementation
 // is closely consistent with ExtractShape() in step_parallel.cc
@@ -70,7 +77,7 @@ std::vector<bool> ExtractInputParameterByNode(const CNodePtr &node) {
     node_inputs = node_inputs[1]->cast<CNodePtr>()->inputs();
   }
   for (size_t i = 1; i < node_inputs.size(); ++i) {
-    auto input = node_inputs[i];
+    auto input = GetRealInput(node_inputs[i]);
 
     if (input->isa<Parameter>()) {
       auto input_parameter = input->cast<ParameterPtr>();
