@@ -19,6 +19,7 @@
 #include <queue>
 #include <string>
 #include <vector>
+#include "src/tensorlist.h"
 #include "src/ops/partial.h"
 #include "include/errorcode.h"
 #include "src/common/graph_util.h"
@@ -67,8 +68,6 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
     MS_LOG(ERROR) << "ConstructSubGraphs failed.";
     return ret;
   }
-  FindAllInoutKernels(*dst_kernels);
-  kernel::LiteKernelUtil::InitTensorInitRefCount(*dst_kernels);
   MS_LOG(DEBUG) << "schedule kernels success.";
   return RET_OK;
 }
@@ -427,6 +426,10 @@ TypeId Scheduler::GetFirstFp32Fp16OrInt8Type(const std::vector<Tensor *> &in_ten
     auto dtype = tensor->data_type();
     if (dtype == kObjectTypeString) {
       return kNumberTypeFloat32;
+    }
+    if (dtype == kObjectTypeTensorType) {
+      auto tensor_list = reinterpret_cast<TensorList *>(tensor);
+      return tensor_list->tensors_data_type();
     }
     if (dtype == kNumberTypeFloat32 || dtype == kNumberTypeFloat16 || dtype == kNumberTypeInt8 ||
         dtype == kNumberTypeInt32 || dtype == kNumberTypeBool) {

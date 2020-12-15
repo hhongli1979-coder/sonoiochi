@@ -749,14 +749,14 @@ class Unique(Primitive):
         >>>
         >>> # note that for GPU, this operator must be wrapped inside a model, and executed in graph mode.
         >>> class UniqueNet(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(UniqueNet, self).__init__()
-        >>>         self.unique_op = P.Unique()
-        >>>
-        >>>     def construct(self, x):
-        >>>         output, indices = self.unique_op(x)
-        >>>         return output, indices
-        >>>
+        ...     def __init__(self):
+        ...         super(UniqueNet, self).__init__()
+        ...         self.unique_op = P.Unique()
+        ...
+        ...     def construct(self, x):
+        ...         output, indices = self.unique_op(x)
+        ...         return output, indices
+        ...
         >>> x = Tensor(np.array([1, 2, 5, 2]), mindspore.int32)
         >>> context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
         >>> net = UniqueNet()
@@ -1644,10 +1644,10 @@ class ArgMaxWithValue(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> input_x = Tensor(np.random.rand(5), mindspore.float32)
+        >>> input_x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
         >>> index, output = ops.ArgMaxWithValue()(input_x)
         >>> print(index, output)
-        2 0.87173676
+        3 0.7
     """
 
     @prim_attr_register
@@ -1701,10 +1701,10 @@ class ArgMinWithValue(PrimitiveWithInfer):
         ``Ascend``
 
     Examples:
-        >>> input_x = Tensor(np.random.rand(5), mindspore.float32)
+        >>> input_x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
         >>> output = ops.ArgMinWithValue()(input_x)
         >>> print(output)
-        (Tensor(shape=[], dtype=Int32, value= 2), Tensor(shape=[], dtype=Float32, value= 0.0595638))
+        (Tensor(shape=[], dtype=Int32, value= 0), Tensor(shape=[], dtype=Float32, value= 0.0))
     """
 
     @prim_attr_register
@@ -1888,7 +1888,7 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
             output_min_shape = list(num_segments['min_value'])
         else:
             if isinstance(num_segments_type, type(mstype.tensor)):
-                raise ValueError("In dynamic shape scene, the num_segments should contains max_value and min_value")
+                raise ValueError("Num_segments only support int type when it is not a dynamic value")
             output_max_shape = [num_segments_v]
             output_min_shape = [num_segments_v]
         if 'max_shape' in x and 'min_shape' in x:
@@ -2001,7 +2001,8 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
         segment_ids_shape = segment_ids['shape']
         valid_type = [mstype.float16, mstype.float32, mstype.int32]
         validator.check_tensor_dtype_valid("x", x['dtype'], valid_type, self.name)
-        validator.check_tensors_dtypes_same_and_valid({"segment_ids": segment_ids['dtype']}, [mstype.int32], self.name)
+        validator.check_tensors_dtypes_same_and_valid({"segment_ids": segment_ids['dtype']},
+                                                      [mstype.int32, mstype.int64], self.name)
         validator.check_equal_int(len(segment_ids_shape), 1, "rank of segment_ids_shape", self.name)
         num_segments_type = num_segments['dtype']
         validator.check_subclass("num_segments", num_segments_type, [mstype.tensor, mstype.number], self.name)
@@ -3629,7 +3630,7 @@ class SpaceToDepth(PrimitiveWithInfer):
         >>> block_size = 2
         >>> space_to_depth = ops.SpaceToDepth(block_size)
         >>> output = space_to_depth(x)
-        >>> print(output)
+        >>> print(output.shape)
         (1, 12, 1, 1)
     """
 
@@ -4584,7 +4585,7 @@ class GatherD(PrimitiveWithInfer):
         - **x** (Tensor) - The source tensor.
         - **dim** (int) - The axis along which to index. It must be int32. Only constant value is allowed.
         - **index** (Tensor) - The indices of elements to gather. It can be one of the following data types:
-          int32, int64.
+          int32, int64. The value range of each index element is [-x_rank[dim], x_rank[dim]).
 
     Outputs:
         Tensor, the shape of tensor is :math:`(z_1, z_2, ..., z_N)`.

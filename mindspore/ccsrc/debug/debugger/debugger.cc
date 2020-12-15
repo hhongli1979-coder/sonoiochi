@@ -289,6 +289,12 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr, uint32_t graph_sum) {
       if (debugger_enabled_) {
         if (graph_proto_list_.size()) {
           // only send compiled graphs once.
+          auto dbg_graph_ptr = graph_ptr_;
+          // use current graph ptr to load parameters
+          graph_ptr_ = graph_ptr;
+          LoadParametersAndConst();
+          // revert graph ptr to original value
+          graph_ptr_ = dbg_graph_ptr;
           SendMultiGraphsAndSuspend(graph_proto_list_, graph_sum);
           graph_proto_list_.clear();
         } else if (graph_id == rungraph_id_list_.front() && device_target_ == kGPUDevice) {
@@ -763,18 +769,8 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
 
 void Debugger::Exit() {
   // clear resource before exit
-  // For node level, debugger has to exit itself because main thread can only exit in step bundary;
-  // For step level, debugger will notify main thread to exit;
-  if (run_level_ == "node") {
-    pipeline::ClearResAtexit();
-    exit(1);
-  } else if (run_level_ == "step" || device_target_ == kAscendDevice) {
-    // Notify main thread to terminate
-    pipeline::ExecutorPy::DebugTerminate(true);
-  } else {
-    pipeline::ClearResAtexit();
-    exit(1);
-  }
+  // debugger will notify main thread to exit because main thread can only exit at step boundary
+  pipeline::ExecutorPy::DebugTerminate(true);
 }
 
 std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode, const CNodePtr &kernel,
@@ -1055,7 +1051,15 @@ std::vector<std::string> Debugger::CheckOpOverflow() {
     }
   }
 
-  return op_names;
+  auto iter_op_names = overflow_ops_.find(num_step_);
+  if (iter_op_names == overflow_ops_.end()) {
+    overflow_ops_.insert(std::pair<uint32_t, std::vector<std::string>>(num_step_, op_names));
+
+    return op_names;
+  }
+  iter_op_names->second.insert(std::end(iter_op_names->second), std::begin(op_names), std::end(op_names));
+
+  return iter_op_names->second;
 }
 
 void Debugger::SetTrainingDone(bool training_done) { training_done_ = training_done; }
