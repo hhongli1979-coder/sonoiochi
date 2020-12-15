@@ -124,6 +124,9 @@ class OptimizeIRPassLib {
   // RowTensor Eliminate
   SubstitutionPtr row_tensor_eliminate_;
 
+  // RowTensorAddZerosLike Eliminate
+  SubstitutionPtr row_tensor_add_zeros_like_;
+
   // SparseTensor Eliminate
   SubstitutionPtr sparse_tensor_eliminate_;
 
