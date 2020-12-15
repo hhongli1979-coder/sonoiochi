@@ -19,6 +19,7 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/strided_slice.h"
 
 namespace mindspore {
 namespace lite {
@@ -154,6 +155,57 @@ STATUS TFStrideSliceParser::Parse(const tensorflow::NodeDef &tf_op,
   auto status = AddOpInput(tf_op, 0, inputs);
   return status;
 }
+
+mindspore::PrimitiveC *TFStrideSliceParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                                    const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                                    PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                                    int *output_size) {
+  auto primitive_c = new (std::nothrow) mindspore::StridedSlice;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new StridedSlice failed";
+    return nullptr;
+  }
+
+  tensorflow::AttrValue attr_value;
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "begin_mask", &attr_value)) {
+    MS_LOG(ERROR) << "The begin_mask attr should be specified";
+    return nullptr;
+  }
+  primitive_c->set_begin_mask(attr_value.i());
+
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "end_mask", &attr_value)) {
+    MS_LOG(ERROR) << "The end_mask attr should be specified";
+    return nullptr;
+  }
+  primitive_c->set_end_mask(attr_value.i());
+
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "ellipsis_mask", &attr_value)) {
+    MS_LOG(ERROR) << "The ellipsis_mask attr should be specified";
+    return nullptr;
+  }
+  primitive_c->set_ellipsis_mask(attr_value.i());
+
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "new_axis_mask", &attr_value)) {
+    MS_LOG(ERROR) << "The new_axis_mask attr should be specified";
+    return nullptr;
+  }
+  primitive_c->set_new_axis_mask(attr_value.i());
+
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "shrink_axis_mask", &attr_value)) {
+    MS_LOG(ERROR) << "The shrink_axis_mask attr should be specified";
+    return nullptr;
+  }
+  primitive_c->set_shrink_axis_mask(attr_value.i());
+
+  *output_size = 1;
+  if (AddOpInput(tf_op, 0, inputs) != RET_OK) {
+    MS_LOG(ERROR) << "add op input failed";
+    return nullptr;
+  }
+
+  return primitive_c;
+}
+
 TFNodeRegistrar g_tfStrideSliceParser("StridedSlice", new TFStrideSliceParser());
 }  // namespace lite
 }  // namespace mindspore

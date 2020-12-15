@@ -19,6 +19,7 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/reverse_sequence.h"
 
 namespace mindspore {
 namespace lite {
@@ -65,6 +66,37 @@ STATUS TFReverseSequenceParser::Parse(const tensorflow::NodeDef &tf_op,
   *output_size = 1;
   return AddOpInput(tf_op, 0, inputs);
 }
+
+mindspore::PrimitiveC *TFReverseSequenceParser::ParseMS(
+  const tensorflow::NodeDef &tf_op, const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+  PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) {
+  auto primitive_c = new (std::nothrow) mindspore::ReverseSequence;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ReverseSequence failed";
+    return nullptr;
+  }
+
+  tensorflow::AttrValue attr_value;
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "batch_dim", &attr_value)) {
+    MS_LOG(ERROR) << "The batch_dim attr should be specified";
+    return nullptr;
+  }
+  primitive_c->set_batch_dim(attr_value.i());
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "seq_dim", &attr_value)) {
+    MS_LOG(ERROR) << "The seq_dim attr should be specified";
+    return nullptr;
+  }
+  primitive_c->set_seq_dim(attr_value.i());
+
+  *output_size = 1;
+  if (AddOpInput(tf_op, 0, inputs) != RET_OK) {
+    MS_LOG(ERROR) << "add op input failed";
+    return nullptr;
+  }
+
+  return primitive_c;
+}
+
 TFNodeRegistrar g_tfReverseSequenceParser("ReverseSequence", new TFReverseSequenceParser());
 }  // namespace lite
 }  // namespace mindspore

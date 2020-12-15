@@ -19,6 +19,7 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/reduce.h"
 
 namespace mindspore {
 namespace lite {
@@ -103,6 +104,37 @@ STATUS TFReduceParser::Parse(const tensorflow::NodeDef &tf_op,
   auto status = AddOpInput(tf_op, 0, inputs);
   return status;
 }
+
+mindspore::PrimitiveC *TFReduceParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                               const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                               PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                               int *output_size) {
+  auto primitive_c = new (std::nothrow) mindspore::Reduce;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Reduce failed";
+    return nullptr;
+  }
+
+  tensorflow::AttrValue attr_value;
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "keep_dims", &attr_value)) {
+    MS_LOG(ERROR) << "The keep_dims attr should be specified";
+    return nullptr;
+  }
+  if (attr_value.value_case() != tensorflow::AttrValue::kB) {
+    MS_LOG(ERROR) << "the keep_dims attr of reduce should be bool type";
+    return nullptr;
+  }
+  primitive_c->set_keep_dims(attr_value.b());
+
+  *output_size = 1;
+  if (AddOpInput(tf_op, 0, inputs) != RET_OK) {
+    MS_LOG(ERROR) << "add op input failed";
+    return nullptr;
+  }
+
+  return primitive_c;
+}
+
 TFNodeRegistrar g_tfSumParser("Sum", new TFReduceParser());
 TFNodeRegistrar g_tfMaxParser("Max", new TFReduceParser());
 TFNodeRegistrar g_tfMinParser("Min", new TFReduceParser());

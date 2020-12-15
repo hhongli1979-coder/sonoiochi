@@ -66,6 +66,14 @@ STATUS TFAssertParser::Parse(const tensorflow::NodeDef &tf_op,
   }
   return RET_OK;
 }
+
+mindspore::PrimitiveC *TFAssertParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                               const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                               PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                               int *output_size) {
+  return nullptr;
+}
+
 TFNodeRegistrar g_tfAssertParser("Assert", new TFAssertParser());
 }  // namespace lite
 }  // namespace mindspore

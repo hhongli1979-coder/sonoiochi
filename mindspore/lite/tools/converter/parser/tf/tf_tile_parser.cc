@@ -19,6 +19,7 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/tile.h"
 
 namespace mindspore {
 namespace lite {
@@ -79,6 +80,26 @@ STATUS TFTileParser::Parse(const tensorflow::NodeDef &tf_op,
   auto status = AddOpInput(tf_op, 0, inputs);
   return status;
 }
+
+mindspore::PrimitiveC *TFTileParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                             const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                             PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                             int *output_size) {
+  auto primitive_c = new (std::nothrow) mindspore::Tile;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Tile failed";
+    return nullptr;
+  }
+
+  *output_size = 1;
+  if (AddOpInput(tf_op, 0, inputs) != RET_OK) {
+    MS_LOG(ERROR) << "add op input failed";
+    return nullptr;
+  }
+
+  return primitive_c;
+}
+
 TFNodeRegistrar g_tfTileParser("Tile", new TFTileParser());
 }  // namespace lite
 }  // namespace mindspore
