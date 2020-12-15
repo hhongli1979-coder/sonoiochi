@@ -67,6 +67,8 @@ class PipelineTransformer {
   bool IsStageNode(const CNodePtr &node);
   AnfNodePtr FindPipelineCareNode(const AnfNodePtr &node);
   std::pair<OperatorInfoPtr, TensorInfoPtr> GetOpInfo(const AnfNodePtr &node);
+  AnfNodePtr HandleMonadDepend(const AnfNodePtr &node);
+  CNodePtr HandleMonadLoad(const AnfNodePtr &node);
   std::pair<OperatorInfoPtr, TensorInfoPtr> GetParameterPair(const AnfNodePtr &node);
   OperatorInfoPtr CreateOpInfo(const CNodePtr &cnode);
   bool IsPipelineCareNode(const CNodePtr &cnode);
