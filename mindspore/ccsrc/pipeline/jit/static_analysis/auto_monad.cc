@@ -802,6 +802,12 @@ class SideEffectFinder {
         MS_LOG(EXCEPTION) << "Side effect is undectable: " << cnode->DebugString();
       }
     }
+    // graph which need PipelineSplit doesn't have effect.
+    if (func_graph->stage() != -1) {
+      info.memory = false;
+      info.load = false;
+      info.io = false;
+    }
     return info;
   }
 
@@ -1175,6 +1181,9 @@ bool AutoMonad(const FuncGraphPtr &func_graph) {
   // Convert used sub-graphs.
   for (auto &fg : func_graph->func_graphs_used_total()) {
     auto top_flag = fg->has_flag(mindspore::kBackPropEntry);
+    if (fg->stage() != -1) {
+      top_flag = true;
+    }
     AutoMonadConverter::Handle(fg, top_flag);
   }
 
