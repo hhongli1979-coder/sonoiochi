@@ -544,7 +544,7 @@ void GemmMatmulPlus(int ta, int tb, int M, int N, int K, float alpha, const floa
     }
   }
   if (incremental) output = fworkspace;
-  MatMulOpt(mat_a_input, mat_b_input, output, gcb->bias, gcb->atype, K, M, N, ldc, OutType_Nhwc);
+  MatMulOpt(mat_a_input, mat_b_input, output, gcb->bias, gcb->atype, K, M, N, ldc, OutType_Nhwc, false);
   if (incremental) addv(output, mat_c, beta, M, N, ldc);
   gcb->mat_a = mat_a_input;
   gcb->mat_b = mat_b_input;
