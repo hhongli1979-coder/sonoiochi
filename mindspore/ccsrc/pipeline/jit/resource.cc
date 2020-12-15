@@ -180,6 +180,10 @@ BuiltInTypeMap &GetMethodMap() {
                                          {"transpose", std::string("transpose")},         // P.transpose
                                          {"__bool__", std::string("tensor_bool")},        // C.tensor_bool
                                        }},
+                                      {kObjectTypeRowTensorType,
+                                       {
+                                         {"__add__", prim::kPrimRowTensorAdd},     // P.row_tensor_add
+                                       }},
                                       {kObjectTypeJTagged, {}},
                                       {kObjectTypeSymbolicKeyType, {}},
                                       {kObjectTypeEnvType, {}}};
