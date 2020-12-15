@@ -21,10 +21,11 @@
 #include <arm_neon.h>
 #endif
 #include "backend/kernel_compiler/cpu/nnacl/pack.h"
-#include "backend/kernel_compiler/cpu/common/op_base.h"
-#include "backend/kernel_compiler/cpu/common/common_func.h"
-#include "backend/kernel_compiler/cpu/common/conv_parameter.h"
+#include "backend/kernel_compiler/cpu/nnacl/op_base.h"
+#include "backend/kernel_compiler/cpu/nnacl/common_func.h"
+#include "backend/kernel_compiler/cpu/nnacl/conv_parameter.h"
 
+typedef float *TmpBufferAddress;
 
 #ifdef __cplusplus
 extern "C" {
@@ -34,6 +35,10 @@ extern "C" {
 void ConvFp32(const float *input_data, float *packed_input, const float *packed_weight, const float *bias_data,
               float *col_major_input, float *output_data, int task_id, const ConvParameter *conv_param);
 
+// fp32 convolution winograd
+//void ConvWinogardFp32(const float *input_data, const float *trans_weight, const float *bias_data, float *output_data,
+//                      TmpBufferAddress *buffer_list, int task_id, const ConvParameter *conv_param,
+//                      InputTransFunc in_func, OutputTransFunc out_func);
 #ifdef __cplusplus
 }
 #endif
