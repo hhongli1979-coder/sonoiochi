@@ -541,7 +541,7 @@ void RowMajor2Col8Major(const float *src_ptr, float *dst_ptr, size_t row, size_t
 //  return;
 //}
 
-void RowMajor2Col16Major(float *src_ptr, float *dst_ptr, size_t row, size_t col) {
+void RowMajor2Col16Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col) {
   size_t row_up_4 = (row + C4NUM - 1)/ C4NUM;
   size_t row16 = row / C16NUM * C16NUM;
   size_t col8 = col / C8NUM * C8NUM;
