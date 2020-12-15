@@ -28,7 +28,7 @@ void ConvFp32(const float *input_data, float *packed_input, const float *packed_
   int output_count = conv_param->output_h_ * conv_param->output_w_;
 #ifdef ENABLE_AVX
   const int cal_num = C6NUM;
-#elif defined(ENABLE_ARM32) || defined(ENABLE_SSE)
+#elif defined(ENABLE_SSE)
   const int cal_num = C4NUM;
 #else
   const int cal_num = C12NUM;
@@ -52,13 +52,13 @@ void ConvFp32(const float *input_data, float *packed_input, const float *packed_
       float *gemm_output = output_data + out_offset;
 #ifdef ENABLE_AVX
       RowMajor2Col6Major(gemm_input, col_major_gemm_input, cal_num, deep);
-#elif defined(ENABLE_ARM32) || defined(ENABLE_SSE)
+#elif defined(ENABLE_SSE)
       RowMajor2Col4Major(gemm_input, col_major_gemm_input, cal_num, deep);
 #else
       RowMajor2Col12Major(gemm_input, col_major_gemm_input, cal_num, deep);
 #endif
       MatMulOpt(col_major_gemm_input, packed_weight, gemm_output, bias_data, conv_param->act_type_, deep, real_cal_num,
-                out_channel, out_channel, OutType_Nhwc);
+                out_channel, out_channel, OutType_Nhwc, true);
     }
   }
 }
@@ -107,7 +107,7 @@ void ConvWinogardFp32(const float *input_data, const float *trans_weight, const 
         RowMajor2Col12Major(src_ptr + i * C12NUM * in_channel, tmp_col_ptr, C12NUM, in_channel);
 #endif
         MatMulOpt(tmp_col_ptr, trans_weight + i * in_channel * oc8 * C8NUM, dst_ptr + i * C8NUM, NULL, 0, in_channel,
-                  cal_num, oc8 * C8NUM, input_unit_square, 2);
+                  cal_num, oc8 * C8NUM, input_unit_square, 2, true);
       }
 
       // step 4 : output transform

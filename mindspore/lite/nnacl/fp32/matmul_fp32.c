@@ -848,7 +848,7 @@ void MatMul4x8(const float *a, const float *b, float *dst, const float *bias, Ac
 }
 
 void MatMulOpt(const float *a, const float *b, float *c, const float *bias, ActType act_type, int deep, int row,
-               int col, size_t stride, int out_type) {
+               int col, size_t stride, int out_type, bool opt_armv7) {
 #ifdef ENABLE_ARM64
   if (out_type == OutType_C8) {
     MatmulFloatNeon64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
@@ -858,6 +858,12 @@ void MatMulOpt(const float *a, const float *b, float *c, const float *bias, ActT
 #elif ENABLE_ARM32
   if (out_type == OutType_C8) {
     MatmulFloatNeon32(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
+  } else if (out_type == OutType_Nhwc) {
+    if (opt_armv7) {
+      MatmulFloatNeon32Opt12x4(a, b, c, bias, (int)act_type, deep, row, col, stride, 1);
+    } else {
+      MatmulFloatNeon32Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, 1);
+    }
   } else {
     MatmulFloatNeon32Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
   }
