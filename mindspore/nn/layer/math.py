@@ -21,7 +21,7 @@ from mindspore.common.tensor import Tensor
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import functional as F
 from ..cell import Cell
-from ...common import dtype as mstype
+from ...common import dtype as mstype, decorators as D
 from ..._checkparam import Validator as validator
 
 
@@ -121,8 +121,68 @@ class Range(Cell):
         [1 3 5 7]
     """
 
+    @D.deprecated("1.1", "use nn.Arange instead.")
     def __init__(self, start, limit=None, delta=1):
         super(Range, self).__init__()
+        validator.check_value_type("start", start, [int, float], self.cls_name)
+        validator.check_value_type("delta", delta, [int, float], self.cls_name)
+        if delta == 0:
+            raise ValueError("The input of `delta` can not be equal to zero.")
+        if limit is not None:
+            validator.check_value_type("limit", limit, [int, float], self.cls_name)
+            if isinstance(start, int) and isinstance(limit, int) and isinstance(delta, int):
+                self.dtype = mstype.int32
+            else:
+                self.dtype = mstype.float32
+        else:
+            if isinstance(start, int) and isinstance(delta, int):
+                self.dtype = mstype.int32
+            else:
+                self.dtype = mstype.float32
+        if isinstance(start, int):
+            start = float(start)
+        if isinstance(limit, int):
+            limit = float(limit)
+        if isinstance(delta, int):
+            delta = float(delta)
+        self.range_x = inner.Range(start, limit, delta)
+        if limit is None:
+            length_input = math.ceil(start / delta)
+        else:
+            length_input = math.ceil((limit - start) / delta)
+        self.input_tensor = Tensor(list(range(length_input)), self.dtype)
+
+    def construct(self):
+        range_out = self.range_x(self.input_tensor)
+        return range_out
+
+
+class Arange(Cell):
+    r"""
+    Creates a sequence of numbers.
+
+    Args:
+        start (Union[int, float]): If `limit` is `None`, the value acts as limit in the range and first entry
+            defaults to `0`. Otherwise, it acts as first entry in the range.
+        limit (Union[int, float]): Acts as upper limit of sequence. If `None`, defaults to the value of `start`
+            while set the first entry of the range to `0`. It can not be equal to `start`.
+        delta (Union[int, float]): Increment of the range. It can not be equal to zero. Default: 1.
+
+    Outputs:
+        Tensor, the dtype is int if the dtype of `start`, `limit` and `delta` all are int. Otherwise, dtype is float.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> net = nn.Arange(1, 8, 2)
+        >>> output = net()
+        >>> print(output)
+        [1 3 5 7]
+    """
+
+    def __init__(self, start, limit=None, delta=1):
+        super(Arange, self).__init__()
         validator.check_value_type("start", start, [int, float], self.cls_name)
         validator.check_value_type("delta", delta, [int, float], self.cls_name)
         if delta == 0:

@@ -17,7 +17,7 @@
 import functools
 from .. import signature as sig
 from ..._checkparam import Validator as validator, Rel
-from ...common import dtype as mstype
+from ...common import dtype as mstype, decorators as D
 from ..primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
 
 
@@ -654,6 +654,7 @@ class identity(Primitive):
         The same as input.
     """
 
+    @D.deprecated("1.1", "use P.Identity instead.")
     @prim_attr_register
     def __init__(self):
         pass
