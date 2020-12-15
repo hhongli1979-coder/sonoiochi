@@ -25,18 +25,13 @@ from mindspore.train.serialization import load_checkpoint, load_param_into_net, 
 from src.config import config_ascend as config
 from src.inceptionv4 import Inceptionv4
 
-def parse_args():
-    '''parse_args'''
-    parser = argparse.ArgumentParser(description='checkpoint export')
-    parser.add_argument('--model_name', type=str, default='inceptionV4.air', help='convert model name of inceptionv4')
-    parser.add_argument('--format', type=str, default='AIR', help='convert model name of inceptionv4')
-    parser.add_argument('--checkpoint', type=str, default='', help='checkpoint of inceptionv4')
-    _args_opt = parser.parse_args()
-    return _args_opt
+parser = argparse.ArgumentParser(description='checkpoint export')
+parser.add_argument('--model_name', type=str, default='inceptionV4.air', help='convert model name of inceptionv4')
+parser.add_argument('--format', type=str, default='AIR', help='convert model name of inceptionv4')
+parser.add_argument('--checkpoint', type=str, default='', help='checkpoint of inceptionv4')
+args_opt = parser.parse_args()
 
 if __name__ == '__main__':
-
-    args_opt = parse_args()
 
     net = Inceptionv4(classes=config.num_classes)
     param_dict = load_checkpoint(args_opt.checkpoint)

@@ -40,6 +40,12 @@ from src.config import config
 devid = int(os.getenv('DEVICE_ID'))
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False, device_id=devid)
 
+parser = argparse.ArgumentParser('Face Attributes')
+parser.add_argument('--mindrecord_path', type=str, default='', help='dataset path, e.g. /home/data.mindrecord')
+parser.add_argument('--pretrained', type=str, default='', help='pretrained model to load')
+parser.add_argument('--local_rank', type=int, default=0, help='current rank to support distributed')
+parser.add_argument('--world_size', type=int, default=8, help='current process number to support distributed')
+args, _ = parser.parse_known_args()
 
 class BuildTrainNetwork(nn.Cell):
     '''Build train network.'''
@@ -55,24 +61,8 @@ class BuildTrainNetwork(nn.Cell):
         return loss
 
 
-def parse_args():
-    '''Argument for Face Attributes.'''
-    parser = argparse.ArgumentParser('Face Attributes')
-
-    parser.add_argument('--mindrecord_path', type=str, default='', help='dataset path, e.g. /home/data.mindrecord')
-    parser.add_argument('--pretrained', type=str, default='', help='pretrained model to load')
-    parser.add_argument('--local_rank', type=int, default=0, help='current rank to support distributed')
-    parser.add_argument('--world_size', type=int, default=8, help='current process number to support distributed')
-
-    args, _ = parser.parse_known_args()
-
-    return args
-
-
 def train():
     '''train function.'''
-    # logger
-    args = parse_args()
 
     # init distributed
     if args.world_size != 1:

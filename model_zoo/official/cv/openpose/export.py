@@ -19,7 +19,6 @@ import numpy as np
 from mindspore import Tensor
 from mindspore import context
 from mindspore.train.serialization import load_checkpoint, load_param_into_net, export
-
 from src.openposenet import OpenPoseNet
 
 parser = argparse.ArgumentParser(description='checkpoint export')

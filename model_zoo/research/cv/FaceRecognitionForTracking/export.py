@@ -26,6 +26,10 @@ from src.reid_for_export import SphereNet
 devid = int(os.getenv('DEVICE_ID'))
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True, device_id=devid)
 
+parser = argparse.ArgumentParser(description='Convert ckpt to air')
+parser.add_argument('--pretrained', type=str, default='', help='pretrained model to load')
+parser.add_argument('--batch_size', type=int, default=8, help='batch size')
+args_opt = parser.parse_args()
 
 def main(args):
     network = SphereNet(num_layers=12, feature_dim=128, shape=(96, 64))
@@ -57,11 +61,4 @@ def main(args):
 
 
 if __name__ == "__main__":
-
-    parser = argparse.ArgumentParser(description='Convert ckpt to air')
-    parser.add_argument('--pretrained', type=str, default='', help='pretrained model to load')
-    parser.add_argument('--batch_size', type=int, default=8, help='batch size')
-
-    arg = parser.parse_args()
-
-    main(arg)
+    main(args_opt)

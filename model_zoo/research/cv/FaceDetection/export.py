@@ -27,6 +27,10 @@ from src.config import config
 devid = int(os.getenv('DEVICE_ID'))
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False, device_id=devid)
 
+parser = argparse.ArgumentParser(description='Convert ckpt to air')
+parser.add_argument('--pretrained', type=str, default='', help='pretrained model to load')
+parser.add_argument('--batch_size', type=int, default=8, help='batch size')
+args_opt = parser.parse_args()
 
 def save_air(args):
     '''save air'''
@@ -62,9 +66,4 @@ def save_air(args):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description='Convert ckpt to air')
-    parser.add_argument('--pretrained', type=str, default='', help='pretrained model to load')
-    parser.add_argument('--batch_size', type=int, default=8, help='batch size')
-
-    arg = parser.parse_args()
-    save_air(arg)
+    save_air(args_opt)

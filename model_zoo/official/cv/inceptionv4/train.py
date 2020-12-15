@@ -39,6 +39,12 @@ from src.config import config_ascend as config
 os.environ['PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION'] = 'python'
 set_seed(1)
 
+arg_parser = argparse.ArgumentParser(description='InceptionV4 image classification training')
+arg_parser.add_argument('--dataset_path', type=str, default='', help='Dataset path')
+arg_parser.add_argument('--device_id', type=int, default=0, help='device id')
+arg_parser.add_argument('--resume', type=str, default='', help='resume training with existed checkpoint')
+args = arg_parser.parse_args()
+
 def generate_cosine_lr(steps_per_epoch, total_epochs,
                        lr_init=config.lr_init,
                        lr_end=config.lr_end,
@@ -151,17 +157,7 @@ def inception_v4_train():
     # train model
     model.train(config.epoch_size, train_dataset, callbacks=callbacks, dataset_sink_mode=True)
 
-def parse_args():
-    '''parse_args'''
-    arg_parser = argparse.ArgumentParser(description='InceptionV4 image classification training')
-    arg_parser.add_argument('--dataset_path', type=str, default='', help='Dataset path')
-    arg_parser.add_argument('--device_id', type=int, default=0, help='device id')
-    arg_parser.add_argument('--resume', type=str, default='', help='resume training with existed checkpoint')
-    args_opt = arg_parser.parse_args()
-    return args_opt
-
 
 if __name__ == '__main__':
-    args = parse_args()
     inception_v4_train()
     print('Inceptionv4 training success!')

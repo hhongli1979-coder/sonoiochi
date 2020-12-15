@@ -29,6 +29,10 @@ from src.FaceAttribute.resnet18 import get_resnet18
 devid = int(os.getenv('DEVICE_ID'))
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False, device_id=devid)
 
+parser = argparse.ArgumentParser(description='face attributes eval')
+parser.add_argument('--model_path', type=str, default='', help='pretrained model to load')
+parser.add_argument('--mindrecord_path', type=str, default='', help='dataset path, e.g. /home/data.mindrecord')
+args_opt = parser.parse_args()
 
 def softmax(x, axis=0):
     return np.exp(x) / np.sum(np.exp(x), axis=axis)
@@ -165,25 +169,13 @@ def main(args):
         ft.write('mask recall: {}\n'.format(mask_recall))
         ft.write('mask f1: {}\n'.format(mask_f1))
 
-def parse_args():
-    """parse_args"""
-    parser = argparse.ArgumentParser(description='face attributes eval')
-    parser.add_argument('--model_path', type=str, default='', help='pretrained model to load')
-    parser.add_argument('--mindrecord_path', type=str, default='', help='dataset path, e.g. /home/data.mindrecord')
-
-    args_opt = parser.parse_args()
-    return args_opt
-
-
 if __name__ == '__main__':
-    args_1 = parse_args()
+    args_opt.dst_h = config.dst_h
+    args_opt.dst_w = config.dst_w
+    args_opt.attri_num = config.attri_num
+    args_opt.classes = config.classes
+    args_opt.flat_dim = config.flat_dim
+    args_opt.fc_dim = config.fc_dim
+    args_opt.workers = config.workers
 
-    args_1.dst_h = config.dst_h
-    args_1.dst_w = config.dst_w
-    args_1.attri_num = config.attri_num
-    args_1.classes = config.classes
-    args_1.flat_dim = config.flat_dim
-    args_1.fc_dim = config.fc_dim
-    args_1.workers = config.workers
-
-    main(args_1)
+    main(args_opt)

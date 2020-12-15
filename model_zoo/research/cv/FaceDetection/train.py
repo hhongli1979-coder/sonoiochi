@@ -46,20 +46,12 @@ from src.config import config
 devid = int(os.getenv('DEVICE_ID'))
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False, device_id=devid)
 
-
-def parse_args():
-    '''parse_args'''
-    parser = argparse.ArgumentParser('Yolov3 Face Detection')
-
-    parser.add_argument('--mindrecord_path', type=str, default='', help='dataset path, e.g. /home/data.mindrecord')
-    parser.add_argument('--pretrained', type=str, default='', help='pretrained model to load')
-    parser.add_argument('--local_rank', type=int, default=0, help='current rank to support distributed')
-    parser.add_argument('--world_size', type=int, default=8, help='current process number to support distributed')
-
-    args, _ = parser.parse_known_args()
-
-    return args
-
+parser = argparse.ArgumentParser('Yolov3 Face Detection')
+parser.add_argument('--mindrecord_path', type=str, default='', help='dataset path, e.g. /home/data.mindrecord')
+parser.add_argument('--pretrained', type=str, default='', help='pretrained model to load')
+parser.add_argument('--local_rank', type=int, default=0, help='current rank to support distributed')
+parser.add_argument('--world_size', type=int, default=8, help='current process number to support distributed')
+args_opt, _ = parser.parse_known_args()
 
 def train(args):
     '''train'''
@@ -313,5 +305,4 @@ def train(args):
 
 
 if __name__ == "__main__":
-    arg = parse_args()
-    train(arg)
+    train(args_opt)
