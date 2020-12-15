@@ -78,7 +78,7 @@ class Iterator:
 
         self._transform_tensor = lambda t: t.as_array()
         if not output_numpy:
-            self._transform_tensor = lambda t: Tensor(t.as_array())
+            self._transform_tensor = lambda t: Tensor.from_numpy(t.as_array())
         self._index = 0
 
         # todo remove next when ContextManager is done

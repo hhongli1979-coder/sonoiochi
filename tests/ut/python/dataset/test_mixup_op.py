@@ -44,7 +44,7 @@ def test_mixup_batch_success1(plot=False):
     images_original = None
     for idx, (image, _) in enumerate(ds_original):
         if idx == 0:
-            images_original = image.asnumpy()
+            images_original = image.asnumpy().copy()
         else:
             images_original = np.append(images_original, image.asnumpy(), axis=0)
 
@@ -60,7 +60,7 @@ def test_mixup_batch_success1(plot=False):
     images_mixup = None
     for idx, (image, _) in enumerate(data1):
         if idx == 0:
-            images_mixup = image.asnumpy()
+            images_mixup = image.asnumpy().copy()
         else:
             images_mixup = np.append(images_mixup, image.asnumpy(), axis=0)
     if plot:
@@ -88,7 +88,7 @@ def test_mixup_batch_success2(plot=False):
     images_original = None
     for idx, (image, _) in enumerate(ds_original):
         if idx == 0:
-            images_original = image.asnumpy()
+            images_original = image.asnumpy().copy()
         else:
             images_original = np.append(images_original, image.asnumpy(), axis=0)
 
@@ -108,7 +108,7 @@ def test_mixup_batch_success2(plot=False):
     images_mixup = None
     for idx, (image, _) in enumerate(data1):
         if idx == 0:
-            images_mixup = image.asnumpy()
+            images_mixup = image.asnumpy().copy()
         else:
             images_mixup = np.append(images_mixup, image.asnumpy(), axis=0)
     if plot:
@@ -135,7 +135,7 @@ def test_mixup_batch_success3(plot=False):
     images_original = None
     for idx, (image, _) in enumerate(ds_original):
         if idx == 0:
-            images_original = image.asnumpy()
+            images_original = image.asnumpy().copy()
         else:
             images_original = np.append(images_original, image.asnumpy(), axis=0)
 
@@ -151,7 +151,7 @@ def test_mixup_batch_success3(plot=False):
     images_mixup = np.array([])
     for idx, (image, _) in enumerate(data1):
         if idx == 0:
-            images_mixup = image.asnumpy()
+            images_mixup = image.asnumpy().copy()
         else:
             images_mixup = np.append(images_mixup, image.asnumpy(), axis=0)
     if plot:
@@ -180,7 +180,7 @@ def test_mixup_batch_success4(plot=False):
     images_original = None
     for idx, (image, _) in enumerate(ds_original):
         if idx == 0:
-            images_original = image.asnumpy()
+            images_original = image.asnumpy().copy()
         else:
             images_original = np.append(images_original, image.asnumpy(), axis=0)
 
@@ -200,7 +200,7 @@ def test_mixup_batch_success4(plot=False):
     images_mixup = np.array([])
     for idx, (image, _) in enumerate(data1):
         if idx == 0:
-            images_mixup = image.asnumpy()
+            images_mixup = image.asnumpy().copy()
         else:
             images_mixup = np.append(images_mixup, image.asnumpy(), axis=0)
     if plot:
@@ -252,7 +252,7 @@ def test_mixup_batch_fail1():
     images_original = np.array([])
     for idx, (image, _) in enumerate(ds_original):
         if idx == 0:
-            images_original = image.asnumpy()
+            images_original = image.asnumpy().copy()
         else:
             images_original = np.append(images_original, image.asnumpy(), axis=0)
 
@@ -266,7 +266,7 @@ def test_mixup_batch_fail1():
         data1 = data1.map(operations=mixup_batch_op, input_columns=["image", "label"])
         for idx, (image, _) in enumerate(data1):
             if idx == 0:
-                images_mixup = image.asnumpy()
+                images_mixup = image.asnumpy().copy()
             else:
                 images_mixup = np.append(images_mixup, image.asnumpy(), axis=0)
         error_message = "You must make sure images are HWC or CHW and batched"
@@ -287,7 +287,7 @@ def test_mixup_batch_fail2():
     images_original = np.array([])
     for idx, (image, _) in enumerate(ds_original):
         if idx == 0:
-            images_original = image.asnumpy()
+            images_original = image.asnumpy().copy()
         else:
             images_original = np.append(images_original, image.asnumpy(), axis=0)
 
@@ -315,7 +315,7 @@ def test_mixup_batch_fail3():
     images_original = None
     for idx, (image, _) in enumerate(ds_original):
         if idx == 0:
-            images_original = image.asnumpy()
+            images_original = image.asnumpy().copy()
         else:
             images_original = np.append(images_original, image.asnumpy(), axis=0)
 
@@ -332,7 +332,7 @@ def test_mixup_batch_fail3():
         images_mixup = np.array([])
         for idx, (image, _) in enumerate(data1):
             if idx == 0:
-                images_mixup = image.asnumpy()
+                images_mixup = image.asnumpy().copy()
             else:
                 images_mixup = np.append(images_mixup, image.asnumpy(), axis=0)
     error_message = "Both images and labels columns are required"
@@ -353,7 +353,7 @@ def test_mixup_batch_fail4():
     images_original = np.array([])
     for idx, (image, _) in enumerate(ds_original):
         if idx == 0:
-            images_original = image.asnumpy()
+            images_original = image.asnumpy().copy()
         else:
             images_original = np.append(images_original, image.asnumpy(), axis=0)
 
@@ -382,7 +382,7 @@ def test_mixup_batch_fail5():
     images_original = np.array([])
     for idx, (image, _) in enumerate(ds_original):
         if idx == 0:
-            images_original = image.asnumpy()
+            images_original = image.asnumpy().copy()
         else:
             images_original = np.append(images_original, image.asnumpy(), axis=0)
 
@@ -397,7 +397,7 @@ def test_mixup_batch_fail5():
         images_mixup = np.array([])
         for idx, (image, _) in enumerate(data1):
             if idx == 0:
-                images_mixup = image.asnumpy()
+                images_mixup = image.asnumpy().copy()
             else:
                 images_mixup = np.append(images_mixup, image.asnumpy(), axis=0)
     error_message = "MixUpBatch: Wrong labels shape. The second column (labels) must have a shape of NC or NLC"
