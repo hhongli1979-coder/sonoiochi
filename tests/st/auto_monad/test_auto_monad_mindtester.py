@@ -56,6 +56,7 @@ class GradOfAllInputs(_Grad):
     '''
     get grads of all inputs
     '''
+
     def __init__(self, network, sens_param=True, real_inputs_count=None):
         super().__init__(grad=GradOperation(get_all=True, sens_param=sens_param),
                          network=network, real_inputs_count=real_inputs_count)
@@ -65,6 +66,7 @@ class GradOfAllInputsAndParams(_Grad):
     '''
     get grads of all inputs and params
     '''
+
     def __init__(self, network, sens_param=True, real_inputs_count=None):
         super().__init__(grad=GradOperation(get_all=True, get_by_list=True, sens_param=sens_param),
                          network=network, wrt_params=True, real_inputs_count=real_inputs_count)
@@ -78,12 +80,13 @@ def _count_unequal_element(data_expected, data_me, rtol, atol):
     loss_count = np.count_nonzero(greater)
     assert (loss_count/total_count) < rtol, \
         "\ndata_expected_std:{0}\ndata_me_error:{1}\nloss:{2}".\
-            format(data_expected[greater], data_me[greater], error[greater])
+        format(data_expected[greater], data_me[greater], error[greater])
 
 
 def allclose_nparray(data_expected, data_me, rtol, atol, equal_nan=True):
     if np.any(np.isnan(data_expected)):
-        assert np.allclose(data_expected, data_me, rtol, atol, equal_nan=equal_nan)
+        assert np.allclose(data_expected, data_me, rtol,
+                           atol, equal_nan=equal_nan)
     elif not np.allclose(data_expected, data_me, rtol, atol, equal_nan=equal_nan):
         _count_unequal_element(data_expected, data_me, rtol, atol)
     else:
@@ -243,7 +246,8 @@ class ControlOneIfOneParaOneAddn(Cell):
         super().__init__()
         self.addn = P.AddN()
         self.assign = P.Assign()
-        self.inputdata = Parameter(initializer(1, input_shape, ms.float32), name="global_step")
+        self.inputdata = Parameter(initializer(
+            1, input_shape, ms.float32), name="global_step")
 
     def construct(self, x, y, input_data):
         if x > y:
@@ -273,7 +277,7 @@ class AddnCell(Cell):
     def __init__(self):
         super().__init__()
         self.addn = P.AddN()
-    
+
     def construct(self, x):
         x = self.addn((x, x))
         return x
@@ -324,7 +328,7 @@ class SideEffectIOCellAddnNet(Cell):
         self.print("para2:", self.para2)
         x = self.addn(x)
         return x
-    
+
     def grad_mindspore_impl(self, params, grad_ys):
         grad_net = GradOfAllInputsAndParams(self)
         grad_net.set_train()
@@ -356,7 +360,7 @@ class SideEffectReturnParameterNet(Cell):
         out = self.addn((inputs, inputs, inputs))
         out = self.relu(out)
         return p1
-    
+
     def grad_mindspore_impl(self, params, grad_ys):
         grad_net = GradOfAllInputsAndParams(self)
         grad_net.set_train()
