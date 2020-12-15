@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/fusion/arg_min_top_k_max_value_fusion.h"
+#include "c_ops/fusion/arg_min.h"
 
 namespace mindspore {
 void ArgMinFusion::Init(bool keep_dims, bool out_max_value, int64_t top_k, int64_t axis) {

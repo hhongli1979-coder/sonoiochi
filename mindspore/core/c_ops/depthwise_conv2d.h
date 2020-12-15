@@ -35,15 +35,6 @@ class DepthWiseConv2D : public PrimitiveC {
             const PadMode &pad_mode = VALID, const std::vector<int64_t> &pad = {0, 0, 0, 0},
             const std::vector<int64_t> &stride = {1, 1, 1, 1}, const std::vector<int64_t> &dilation = {1, 1, 1, 1},
             int64_t group = 1);
-  std::vector<int64_t> get_kernel_size() const;
-  std::vector<int64_t> get_stride() const;
-  std::vector<int64_t> get_dilation() const;
-  PadMode get_pad_mode() const;
-  std::vector<int64_t> get_pad() const;
-  std::vector<int64_t> get_pads() const;
-  int64_t get_mode() const;
-  int64_t get_group() const;
-  int64_t get_out_channel() const;
   void set_kernel_size(const std::vector<int64_t> &kernel_size);
   void set_stride(const std::vector<int64_t> &stride);
   void set_dilation(const std::vector<int64_t> &dilation);
@@ -54,6 +45,15 @@ class DepthWiseConv2D : public PrimitiveC {
   void set_out_channel(int64_t out_channel);
   void set_pads(const std::vector<int64_t> &pad_list);
   void set_format(const Format &format);
+  std::vector<int64_t> get_kernel_size() const;
+  std::vector<int64_t> get_stride() const;
+  std::vector<int64_t> get_dilation() const;
+  PadMode get_pad_mode() const;
+  std::vector<int64_t> get_pad() const;
+  std::vector<int64_t> get_pads() const;
+  int64_t get_mode() const;
+  int64_t get_group() const;
+  int64_t get_out_channel() const;
   Format get_format() const;
 };
 AbstractBasePtr DepthWiseConv2DInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

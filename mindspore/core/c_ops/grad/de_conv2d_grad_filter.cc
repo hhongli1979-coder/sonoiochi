@@ -19,10 +19,10 @@
 
 namespace mindspore {
 void DeConv2DGradFilter::Init(const int64_t &in_channel, const int64_t &out_channel,
-                                    const std::vector<int64_t> &kernel_size, const PadMode &pad_mode,
-                                    const std::vector<int64_t> &pad_list, const std::vector<int64_t> &stride,
-                                    const std::vector<int64_t> &dilation, const int64_t &group, const Format &format,
-                                    const ActivationType activation_type, bool has_bias) {
+                              const std::vector<int64_t> &kernel_size, const PadMode &pad_mode,
+                              const std::vector<int64_t> &pad_list, const std::vector<int64_t> &stride,
+                              const std::vector<int64_t> &dilation, const int64_t &group, const Format &format,
+                              const ActivationType activation_type, bool has_bias) {
   set_in_channel(in_channel);
   set_out_channel(out_channel);
   set_kernel_size(kernel_size);
@@ -36,9 +36,7 @@ void DeConv2DGradFilter::Init(const int64_t &in_channel, const int64_t &out_chan
   set_has_bias(has_bias);
 }
 
-void DeConv2DGradFilter::set_in_channel(const int64_t &in_channel) {
-  this->AddAttr(kInChannel, MakeValue(in_channel));
-}
+void DeConv2DGradFilter::set_in_channel(const int64_t &in_channel) { this->AddAttr(kInChannel, MakeValue(in_channel)); }
 
 int64_t DeConv2DGradFilter::get_in_channel() const {
   auto value_ptr = GetAttr(kInChannel);
@@ -82,9 +80,7 @@ std::vector<int64_t> DeConv2DGradFilter::get_pad_list() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
-void DeConv2DGradFilter::set_stride(const std::vector<int64_t> &stride) {
-  this->AddAttr(kStride, MakeValue(stride));
-}
+void DeConv2DGradFilter::set_stride(const std::vector<int64_t> &stride) { this->AddAttr(kStride, MakeValue(stride)); }
 
 std::vector<int64_t> DeConv2DGradFilter::get_stride() const {
   auto value_ptr = GetAttr(kStride);

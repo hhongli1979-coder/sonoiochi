@@ -28,8 +28,8 @@ class Crop : public PrimitiveC {
   Crop() : PrimitiveC(kNameCrop) {}
   ~Crop() = default;
   MS_DECLARE_PARENT(Crop, PrimitiveC);
-  void Init(const int64_t &axis, const std::vector<int64_t> &offsets);
-  void set_axis(const int64_t &axis);
+  void Init(int64_t axis, const std::vector<int64_t> &offsets);
+  void set_axis(int64_t axis);
   void set_offsets(const std::vector<int64_t> &offsets);
   int64_t get_axis() const;
   std::vector<int64_t> get_offsets() const;

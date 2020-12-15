@@ -17,13 +17,13 @@
 #include "c_ops/elu.h"
 
 namespace mindspore {
-void Elu::Init(float alpha) { set_alpha(alpha); }
+void Elu::Init(const float alpha) { this->set_alpha(alpha); }
 
-void Elu::set_alpha(float alpha) {
+void Elu::set_alpha(const float alpha) {
   AddAttr(kAlpha, MakeValue(CheckAndConvertUtils::CheckValue(kAlpha, alpha, kEqual, (float)1.0, name())));
 }
 
-float Elu::get_alpha() {
+float Elu::get_alpha() const {
   auto value_ptr = this->GetAttr(kAlpha);
   return GetValue<float>(value_ptr);
 }

@@ -29,9 +29,9 @@ class Elu : public PrimitiveC {
   Elu() : PrimitiveC(kNameElu) {}
   ~Elu() = default;
   MS_DECLARE_PARENT(Elu, PrimitiveC);
-  void Init(float alpha = 0.0);
-  void set_alpha(float alpha = 1.0);
-  float get_alpha();
+  void Init(const float alpha = 0.0);
+  void set_alpha(const float alpha);
+  float get_alpha() const;
 };
 AbstractBasePtr EluInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args);

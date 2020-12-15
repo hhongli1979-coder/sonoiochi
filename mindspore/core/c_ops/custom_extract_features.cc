@@ -19,4 +19,6 @@
 #include "abstract/primitive_infer_map.h"
 #include "c_ops/op_utils.h"
 
-namespace mindspore {}  // namespace mindspore
+namespace mindspore {
+REGISTER_PRIMITIVE_C(kNameCustomExtractFeatures, CustomExtractFeatures);
+}  // namespace mindspore

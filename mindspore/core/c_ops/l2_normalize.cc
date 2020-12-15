@@ -17,21 +17,21 @@
 #include "c_ops/l2_normalize.h"
 
 namespace mindspore {
-void L2Normalize::Init(int64_t axis, float epsilon) {
+void L2Normalize::Init(int64_t axis, const float &epsilon) {
   this->set_axis(axis);
   this->set_epsilon(epsilon);
 }
 
 void L2Normalize::set_axis(int64_t axis) { AddAttr(kAxis, MakeValue(axis)); }
 
-void L2Normalize::set_epsilon(float epsilon) { AddAttr(kEpsilon, MakeValue(epsilon)); }
+void L2Normalize::set_epsilon(const float &epsilon) { AddAttr(kEpsilon, MakeValue(epsilon)); }
 
-int64_t L2Normalize::get_axis() {
+int64_t L2Normalize::get_axis() const {
   auto value_ptr = GetAttr(kAxis);
   return GetValue<int64_t>(value_ptr);
 }
 
-float L2Normalize::get_epsilon() {
+float L2Normalize::get_epsilon() const {
   auto value_ptr = GetAttr(kEpsilon);
   return GetValue<float>(value_ptr);
 }

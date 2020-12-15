@@ -29,7 +29,7 @@ void Broadcast::set_group(const std::string &group) {
   CheckAndConvertUtils::CheckString(kGroup, group, {"hccl_world_group", "hccl_world_group"}, this->name());
   this->AddAttr(kGroup, MakeValue(group));
 }
-int64_t Broadcast::get_root_rank() {
+int64_t Broadcast::get_root_rank() const {
   auto value_ptr = this->GetAttr(kRootRank);
   return GetValue<float>(value_ptr);
 }

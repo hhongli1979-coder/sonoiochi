@@ -32,8 +32,8 @@ class ControlDepend : public PrimitiveC {
   ~ControlDepend() = default;
   MS_DECLARE_PARENT(ControlDepend, PrimitiveC);
   void Init(int64_t depend_mode);
-  void set_depend_mode(int64_t depend_mode);
-  int64_t get_depend_mode();
+  void set_depend_mode(int64_t depend_mode = 0);
+  int64_t get_depend_mode() const;
 };
 AbstractBasePtr ControlDependInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args);

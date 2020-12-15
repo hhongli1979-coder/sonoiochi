@@ -32,7 +32,7 @@ class Broadcast : public PrimitiveC {
   void Init(int64_t root_rank, const std::string &group = "hccl_world_group");
   void set_root_rank(int64_t root_rank);
   void set_group(const std::string &group);
-  int64_t get_root_rank();
+  int64_t get_root_rank() const;
   std::string get_group() const;
 };
 }  // namespace mindspore
