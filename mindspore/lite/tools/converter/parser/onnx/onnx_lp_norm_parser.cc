@@ -16,8 +16,10 @@
 
 #include "tools/converter/parser/onnx/onnx_lp_norm_parser.h"
 #include <memory>
+#include "c_ops/lp_normalization.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
 lite::PrimitiveC *OnnxLpNormParser::ParseLitePrimitive(const onnx::GraphProto &onnx_graph,
                                                        const onnx::NodeProto &onnx_node) {
   MS_LOG(DEBUG) << "onnx LpNormParser";
@@ -45,5 +47,25 @@ lite::PrimitiveC *OnnxLpNormParser::ParseLitePrimitive(const onnx::GraphProto &o
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *OnnxLpNormParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::LpNormalization;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new LpNormalization failed";
+    return nullptr;
+  }
+
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "axis") {
+      primitive_c->set_axis(onnx_node_attr.i());
+    } else if (attribute_name == "p") {
+      primitive_c->set_p(onnx_node_attr.i());
+    }
+  }
+
+  return primitive_c;
+}
+
 OnnxNodeRegistrar g_onnxLpNormParser("LpNormalization", new OnnxLpNormParser());
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

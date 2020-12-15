@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_upsample_parser.h"
 #include <memory>
+#include "c_ops/resize_bilinear.h"
 
 namespace mindspore {
 namespace lite {
@@ -47,6 +48,33 @@ lite::PrimitiveC *OnnxUpsampleParser::ParseLitePrimitive(const onnx::GraphProto 
   primitive->value.type = schema::PrimitiveType_Resize;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxUpsampleParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  bool align_corners = false;
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "mode") {
+      if (onnx_node_attr.s() != "linear") {
+        MS_LOG(ERROR) << "nearest is not supported now.";
+        return nullptr;
+      }
+    }
+
+    if (attribute_name == "coordinate_transformation_mode") {
+      if (onnx_node_attr.s() == "align_corners") {
+        align_corners = true;
+      }
+    }
+  }
+
+  auto primitive_c = new (std::nothrow) mindspore::ResizeBilinear;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ResizeBilinear failed";
+    return nullptr;
+  }
+  primitive_c->set_align_corners(align_corners);
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxUpsampleParser("Upsample", new OnnxUpsampleParser());

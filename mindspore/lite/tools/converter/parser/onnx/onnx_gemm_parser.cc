@@ -17,6 +17,7 @@
 #include "tools/converter/parser/onnx/onnx_gemm_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/make_tuple.h"
 
 namespace mindspore {
 namespace lite {
@@ -48,6 +49,15 @@ lite::PrimitiveC *OnnxGemmParser::ParseLitePrimitive(const onnx::GraphProto &onn
   primitve_c->set_attr("MatMul", std::shared_ptr<lite::PrimitiveC>(matmul_primitive));
   primitve_c->set_attr("BiasAdd", std::shared_ptr<lite::PrimitiveC>(bias_add_primitive));
   return primitve_c;
+}
+
+mindspore::PrimitiveC *OnnxGemmParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::MakeTuple;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new MakeTuple failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxGemmParser("Gemm", new OnnxGemmParser());

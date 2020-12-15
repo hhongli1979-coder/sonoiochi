@@ -16,8 +16,11 @@
 
 #include "tools/converter/parser/onnx/onnx_lrn_parser.h"
 #include <memory>
+#include "c_ops/lrn.h"
+#include "c_ops/local_response_normalization.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
 lite::PrimitiveC *OnnxLrnParser::ParseLitePrimitive(const onnx::GraphProto &onnx_graph,
                                                     const onnx::NodeProto &onnx_node) {
   MS_LOG(DEBUG) << "onnx LrnParser";
@@ -58,6 +61,40 @@ lite::PrimitiveC *OnnxLrnParser::ParseLitePrimitive(const onnx::GraphProto &onnx
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *OnnxLrnParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::LocalResponseNormalization;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new LocalResponseNormalization failed";
+    return nullptr;
+  }
+
+  int64_t size = 0;
+  float alpha = 0;
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "alpha") {
+      alpha = onnx_node_attr.f();
+    } else if (attribute_name == "beta") {
+      primitive_c->set_beta(onnx_node_attr.f());
+    } else if (attribute_name == "bias") {
+      primitive_c->set_bias(onnx_node_attr.f());
+    } else if (attribute_name == "size") {
+      size = static_cast<int32_t>(onnx_node_attr.i());
+      primitive_c->set_depth_radius(size / 2);
+    }
+  }
+
+  if (size == 0) {
+    MS_LOG(ERROR) << "Divide-by-zero error.";
+    return nullptr;
+  }
+  alpha /= size;
+  primitive_c->set_alpha(alpha);
+
+  return primitive_c;
+}
+
 OnnxNodeRegistrar g_onnxLrnxParser("Lrn", new OnnxLrnParser());
 OnnxNodeRegistrar g_onnxLRNxParser("LRN", new OnnxLrnParser());
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

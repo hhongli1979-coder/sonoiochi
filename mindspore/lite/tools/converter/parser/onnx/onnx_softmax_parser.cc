@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_softmax_parser.h"
 #include <memory>
+#include "c_ops/softmax.h"
 
 namespace mindspore {
 namespace lite {
@@ -51,6 +52,33 @@ lite::PrimitiveC *OnnxSoftMaxParser::ParseLitePrimitive(const onnx::GraphProto &
   primitive->value.type = schema::PrimitiveType_SoftMax;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxSoftMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::SoftMax;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new SoftMax failed";
+    return nullptr;
+  }
+
+  int64_t axis;
+  bool axis_is_def = true;
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "axis") {
+      axis = static_cast<int64_t>(onnx_node_attr.i());
+      axis_is_def = false;
+    }
+  }
+  if (axis_is_def) {
+    if (OnnxNodeParser::opset_version() >= 13) {
+      axis = -1;
+    } else {
+      axis = 1;
+    }
+  }
+  primitive_c->set_axis({axis});
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxSoftMaxParser("Softmax", new OnnxSoftMaxParser());

@@ -18,6 +18,8 @@
 #include <memory>
 #include <vector>
 #include "securec/include/securec.h"
+#include "c_ops/leaky_relu.h"
+#include "c_ops/prelu.h"
 
 namespace mindspore {
 namespace lite {
@@ -103,6 +105,33 @@ lite::PrimitiveC *OnnxPReluParser::ParseLitePrimitive(const onnx::GraphProto &on
   primitive->value.type = schema::PrimitiveType_PReLU;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxLeakyReluParser::Parse(const onnx::GraphProto &onnx_graph,
+                                                  const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::LeakyRelu;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new LeakyRelu failed";
+    return nullptr;
+  }
+
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "alpha") {
+      primitive_c->set_negativeSlope(onnx_node_attr.f());
+    }
+  }
+
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxPReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::PReLU;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new PReLU failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxReluParser("Relu", new OnnxReluParser());

@@ -59,6 +59,30 @@ lite::PrimitiveC *OnnxPadParser::ParseLitePrimitive(const onnx::GraphProto &onnx
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *OnnxPadParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Pad;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Pad failed";
+    return nullptr;
+  }
+
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "pads") {
+      const int size = onnx_node_attr.ints_size();
+
+      std::vector<int64_t> paddings(size, 0);
+      for (int i = 0; i < size / 2; ++i) {
+        paddings[i * 2] = static_cast<int32_t>(onnx_node_attr.ints(i));
+        paddings[i * 2 + 1] = static_cast<int32_t>(onnx_node_attr.ints(i + size / 2));
+      }
+    }
+  }
+  primitive_c->set_paddings();
+
+  return primitive_c;
+}
+
 OnnxNodeRegistrar g_onnxPadParser("Pad", new OnnxPadParser());
 }  // namespace lite
 }  // namespace mindspore

@@ -16,6 +16,8 @@
 
 #include "tools/converter/parser/onnx/onnx_squeeze_parser.h"
 #include <memory>
+#include <vector>
+#include "c_ops/squeeze.h"
 
 namespace mindspore {
 namespace lite {
@@ -45,6 +47,26 @@ lite::PrimitiveC *OnnxSqueezeParser::ParseLitePrimitive(const onnx::GraphProto &
   primitive->value.type = schema::PrimitiveType_Squeeze;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxSqueezeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Squeeze;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Squeeze failed";
+    return nullptr;
+  }
+
+  std::vector<int64_t> axis;
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "axes") {
+      for (int i = 0; i < onnx_node_attr.ints().size(); ++i) {
+        axis.emplace_back(onnx_node_attr.ints(i));
+      }
+    }
+  }
+  primitive_c->set_axis(axis);
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxSqueezeParser("Squeeze", new OnnxSqueezeParser());

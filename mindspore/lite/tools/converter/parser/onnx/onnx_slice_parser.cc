@@ -20,6 +20,7 @@
 #include <numeric>
 #include <vector>
 #include <string>
+#include "c_ops/strided_slice.h"
 
 namespace mindspore {
 namespace lite {
@@ -87,6 +88,15 @@ lite::PrimitiveC *OnnxSliceParser::ParseLitePrimitive(const onnx::GraphProto &on
   primitive_c->set_attr("ends", MakeValue<std::vector<int>>(ends));
   primitive_c->set_attr("axes", MakeValue<std::vector<int>>(axes));
   primitive_c->set_attr("steps", MakeValue<std::vector<int>>(steps));
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxSliceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::StridedSlice;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new StridedSlice failed";
+    return nullptr;
+  }
   return primitive_c;
 }
 

@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_matmul_parser.h"
 #include <memory>
+#include "c_ops/mat_mul.h"
 
 namespace mindspore {
 namespace lite {
@@ -55,6 +56,35 @@ lite::PrimitiveC *OnnxMatmulParser::ParseLitePrimitive(const onnx::GraphProto &o
   primitive->value.type = schema::PrimitiveType_MatMul;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::MatMul;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new MatMul failed";
+    return nullptr;
+  }
+
+  float alpha = 1.0f;
+  float beta = 1.0f;
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "transA") {
+      primitive_c->set_transpose_a(static_cast<bool>(onnx_node_attr.i()));
+    } else if (attribute_name == "transB") {
+      primitive_c->set_transpose_b(static_cast<bool>(onnx_node_attr.i()));
+    } else if (attribute_name == "alpha") {
+      alpha = onnx_node_attr.f();
+    } else if (attribute_name == "beta") {
+      beta = onnx_node_attr.f();
+    }
+  }
+  if (alpha != 1 || beta != 1) {
+    MS_LOG(ERROR) << "not support alpha * A * B + beta * C";
+    return nullptr;
+  }
+
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxMatmulParser("MatMul", new OnnxMatmulParser());

@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_biasadd_parser.h"
 #include <memory>
+#include "c_ops/bias_add.h"
 
 namespace mindspore {
 namespace lite {
@@ -38,6 +39,15 @@ lite::PrimitiveC *OnnxBiasAddParser::ParseLitePrimitive(const onnx::GraphProto &
   primitive->value.type = schema::PrimitiveType_BiasAdd;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxBiasAddParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::BiasAdd;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new BiasAdd failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxBiasAddParser("BiasAdd", new OnnxBiasAddParser());

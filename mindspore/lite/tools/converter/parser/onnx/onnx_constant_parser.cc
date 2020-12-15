@@ -85,6 +85,10 @@ lite::PrimitiveC *OnnxConstantParser::ParseLitePrimitive(const onnx::GraphProto 
   return primitive_c;
 }
 
+mindspore::PrimitiveC *OnnxConstantParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  return nullptr;
+}
+
 OnnxNodeRegistrar g_onnxConstantParser("Constant", new OnnxConstantParser());
 }  // namespace lite
 }  // namespace mindspore

@@ -17,6 +17,7 @@
 #include "tools/converter/parser/onnx/onnx_tile_parser.h"
 #include <memory>
 #include <vector>
+#include "c_ops/tile.h"
 
 namespace mindspore {
 namespace lite {
@@ -36,6 +37,15 @@ lite::PrimitiveC *OnnxTileParser::ParseLitePrimitive(const onnx::GraphProto &onn
   primitive->value.type = schema::PrimitiveType_Tile;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxTileParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Tile;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Tile failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxTileParser("Tile", new OnnxTileParser());

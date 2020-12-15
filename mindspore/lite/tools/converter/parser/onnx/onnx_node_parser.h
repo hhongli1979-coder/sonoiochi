@@ -27,6 +27,8 @@
 #include "src/common/log_adapter.h"
 #include "schema/inner/model_generated.h"
 #include "ir/dtype/type_id.h"
+#include "c_ops/primitive_c.h"
+
 namespace mindspore {
 namespace lite {
 class OnnxNodeParser {
@@ -38,7 +40,9 @@ class OnnxNodeParser {
   virtual lite::PrimitiveC *ParseLitePrimitive(const onnx::GraphProto &onnx_graph,
                                                const onnx::NodeProto &onnx_node) = 0;
 
-  static STATUS GetTensorDataFromOnnx(const onnx::TensorProto &onnx_tensor, std::vector<float> *value, int *type);
+  virtual mindspore::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+    return nullptr;
+  }
 
   static STATUS set_opset_version(int version) {
     opset_version_ = version;
@@ -48,6 +52,10 @@ class OnnxNodeParser {
 
  protected:
   static schema::PadMode GetOnnxPadMode(const onnx::AttributeProto &onnx_node_attr);
+
+  static STATUS GetPadMode(const onnx::AttributeProto &onnx_node_attr, std::string *mode);
+
+  STATUS GetTensorDataFromOnnx(const onnx::TensorProto &onnx_tensor, std::vector<float> *value, int *type);
 
   static void Split(const std::string &src_str, std::vector<std::string> *dst_str, const std::string &chr);
 

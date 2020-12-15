@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_gather_parser.h"
 #include <memory>
+#include "c_ops/gather.h"
 
 namespace mindspore {
 namespace lite {
@@ -43,6 +44,15 @@ lite::PrimitiveC *OnnxGatherParser::ParseLitePrimitive(const onnx::GraphProto &o
   primitive->value.type = schema::PrimitiveType_Gather;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxGatherParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Gather;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Gather failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxGatherParser("Gather", new OnnxGatherParser());

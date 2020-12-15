@@ -17,6 +17,7 @@
 #include "tools/converter/parser/onnx/onnx_identity_parser.h"
 #include <memory>
 #include <vector>
+#include "c_ops/identity.h"
 
 namespace mindspore {
 namespace lite {
@@ -39,6 +40,14 @@ lite::PrimitiveC *OnnxIdentityParser::ParseLitePrimitive(const onnx::GraphProto 
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *OnnxIdentityParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Identity;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Identity failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
 OnnxNodeRegistrar g_onnxIdentityParser("Identity", new OnnxIdentityParser());
 }  // namespace lite
 }  // namespace mindspore

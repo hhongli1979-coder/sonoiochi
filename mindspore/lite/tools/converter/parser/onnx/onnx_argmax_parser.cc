@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_argmax_parser.h"
 #include <memory>
+#include "c_ops/fusion/arg_max_fusion.h"
 
 namespace mindspore {
 namespace lite {
@@ -45,6 +46,25 @@ lite::PrimitiveC *OnnxArgMaxParser::ParseLitePrimitive(const onnx::GraphProto &o
   primitive->value.type = schema::PrimitiveType_ArgMax;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxArgMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::ArgMaxFusion;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ArgMax failed";
+    return nullptr;
+  }
+
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "axis") {
+      primitive_c->set_axis(onnx_node_attr.i());
+    } else if (attribute_name == "keepdims") {
+      primitive_c->set_keep_dims(static_cast<bool>(onnx_node_attr.i()));
+    }
+  }
+
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxArgMaxParser("ArgMax", new OnnxArgMaxParser());
