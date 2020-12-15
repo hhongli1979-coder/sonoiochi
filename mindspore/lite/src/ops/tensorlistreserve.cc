@@ -99,27 +99,34 @@ int TensorListReserve::InferShape(std::vector<lite::Tensor *> inputs_, std::vect
   auto input0 = inputs_.front();
   MS_ASSERT(input0 != nullptr);
   auto ele_shape_type = input0->data_type();
-  if (ele_shape_type != kNumberTypeInt) {
-    MS_LOG(ERROR) << "ele_shape_tensor.data_type():" << ele_shape_type
-                  << " must be \"kNumberTypeInt\":" << kNumberTypeInt;
+  if (ele_shape_type != kNumberTypeInt && ele_shape_type != kNumberTypeInt32) {
+    MS_LOG(ERROR) << "ele_shape_tensor.data_type():" << ele_shape_type << " is not int";
     return RET_ERROR;
+  }
+  if (input0->data_c() == nullptr) {
+    MS_LOG(ERROR) << "input0->data_c() is nullptr";
+    return RET_NULL_PTR;
   }
   auto ele_shape_ptr = reinterpret_cast<int *>(input0->data_c());
 
   auto input1 = inputs_[1];
   MS_ASSERT(input1 != nullptr);
   auto num_ele_type = input1->data_type();
-  if (num_ele_type != kNumberTypeInt) {
-    MS_LOG(ERROR) << "num_ele_tensor.data_type():" << num_ele_type << " must be \"kNumberTypeInt\":" << kNumberTypeInt;
+  if (num_ele_type != kNumberTypeInt && ele_shape_type != kNumberTypeInt32) {
+    MS_LOG(ERROR) << "num_ele_tensor.data_type():" << num_ele_type << " is not int";
     return RET_ERROR;
   }
   if (input1->ElementsNum() != 1) {
     MS_LOG(ERROR) << "input1->ElementsNum() must be equal to 1";
     return RET_ERROR;
   }
+  if (input1->data_c() == nullptr) {
+    MS_LOG(ERROR) << "input1->data_c() is nullptr";
+    return RET_NULL_PTR;
+  }
   int num_elements = reinterpret_cast<int *>(input1->data_c())[0];
-
   auto output = reinterpret_cast<TensorList *>(outputs_[0]);
+  MS_ASSERT(output != nullptr);
   output->set_data_type(kObjectTypeTensorType);
   std::vector<std::vector<int> > tmp_shape(num_elements, std::vector<int>());
   output->set_element_shape(std::vector<int>(ele_shape_ptr, ele_shape_ptr + input0->ElementsNum()));

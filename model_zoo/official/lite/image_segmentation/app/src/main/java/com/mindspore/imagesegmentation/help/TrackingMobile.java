@@ -37,7 +37,7 @@ import java.util.Map;
 public class TrackingMobile {
     private static final String TAG = "TrackingMobile";
 
-    private static final String IMAGESEGMENTATIONMODEL = "mobile_segment.ms";
+    private static final String IMAGESEGMENTATIONMODEL = "segment_model.ms";
     private static final int imageSize = 257;
     public static final int NUM_CLASSES = 21;
     private static final float IMAGE_MEAN = 127.5F;
@@ -107,8 +107,8 @@ public class TrackingMobile {
         float resource_height = bitmap.getHeight();
         float resource_weight = bitmap.getWidth();
 
-        Bitmap scaledBitmap = ImageUtils.scaleBitmapAndKeepRatio(bitmap, imageSize, imageSize);
-        ByteBuffer contentArray = ImageUtils.bitmapToByteBuffer(scaledBitmap, imageSize, imageSize, IMAGE_MEAN, IMAGE_STD);
+        Bitmap scaledBitmap = BitmapUtils.scaleBitmapAndKeepRatio(bitmap, imageSize, imageSize);
+        ByteBuffer contentArray = BitmapUtils.bitmapToByteBuffer(scaledBitmap, imageSize, imageSize, IMAGE_MEAN, IMAGE_STD);
 
         MSTensor inTensor = inputs.get(0);
         //    int byteLen = (int) inTensor.size();
@@ -130,17 +130,31 @@ public class TrackingMobile {
                 return null;
             }
             float[] results = output.getFloatData();
+            float[] result = new float[output.elementsNum()];
 
-            ByteBuffer bytebuffer_results = floatArrayToByteArray(results);
+            int batch = output.getShape()[0];
+            int channel = output.getShape()[1];
+            int weight = output.getShape()[2];
+            int hight = output.getShape()[3];
+            int plane = weight * hight;
+
+            for (int n = 0; n < batch; n++) {
+                for (int c = 0; c < channel; c++) {
+                    for (int hw = 0; hw < plane; hw++) {
+                        result[n * channel * plane + hw * channel + c] = results[n * channel * plane + c * plane + hw];
+                    }
+                }
+            }
+            ByteBuffer bytebuffer_results = floatArrayToByteArray(result);
 
             convertBytebufferMaskToBitmap(
                     bytebuffer_results, imageSize, imageSize, scaledBitmap,
                     segmentColors
             );
             //scaledBitmap resize成resource_height，resource_weight
-            scaledBitmap = ImageUtils.scaleBitmapAndKeepRatio(scaledBitmap, (int) resource_height, (int) resource_weight);
-            resultBitmap = ImageUtils.scaleBitmapAndKeepRatio(resultBitmap, (int) resource_height, (int) resource_weight);
-            maskBitmap = ImageUtils.scaleBitmapAndKeepRatio(maskBitmap, (int) resource_height, (int) resource_weight);
+            scaledBitmap = BitmapUtils.scaleBitmapAndKeepRatio(scaledBitmap, (int) resource_height, (int) resource_weight);
+            resultBitmap = BitmapUtils.scaleBitmapAndKeepRatio(resultBitmap, (int) resource_height, (int) resource_weight);
+            maskBitmap = BitmapUtils.scaleBitmapAndKeepRatio(maskBitmap, (int) resource_height, (int) resource_weight);
         }
         return new ModelTrackingResult(resultBitmap, scaledBitmap, maskBitmap, this.formatExecutionLog(), itemsFound);
     }
@@ -158,7 +172,7 @@ public class TrackingMobile {
         maskBitmap = Bitmap.createBitmap(imageWidth, imageHeight, conf);
         resultBitmap = Bitmap.createBitmap(imageWidth, imageHeight, conf);
         Bitmap scaledBackgroundImage =
-                ImageUtils.scaleBitmapAndKeepRatio(backgroundImage, imageWidth, imageHeight);
+                BitmapUtils.scaleBitmapAndKeepRatio(backgroundImage, imageWidth, imageHeight);
         int[][] mSegmentBits = new int[imageWidth][imageHeight];
         inputBuffer.rewind();
         for (int y = 0; y < imageHeight; y++) {

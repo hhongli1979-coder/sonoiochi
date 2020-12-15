@@ -116,15 +116,6 @@ Status MsGraphImpl::FinalizeEnv() {
   MS_LOG_INFO << "Start finalize env";
   session::ExecutorManager::Instance().Clear();
   device::KernelRuntimeManager::Instance().ClearRuntimeResource();
-  auto ms_context = MsContext::GetInstance();
-  if (ms_context == nullptr) {
-    MS_LOG(ERROR) << "Get Context failed!";
-    return FAILED;
-  }
-  if (!context::CloseTsd(ms_context)) {
-    MS_LOG(ERROR) << "CloseTsd failed!";
-    return FAILED;
-  }
 
   init_flag_ = false;
   MS_LOG(INFO) << "End finalize env";
@@ -220,7 +211,7 @@ Status MsGraphImpl::GetInputsInfo(std::vector<std::string> *names, std::vector<s
     PushbackIfNotNull(names, input_names_[i]);
     PushbackIfNotNull(shapes, tensor->shape());
     PushbackIfNotNull(data_types, TransTypeId2InferDataType(tensor->data_type()));
-    PushbackIfNotNull(mem_sizes, tensor->DataSize());
+    PushbackIfNotNull(mem_sizes, tensor->Size());
   }
   return SUCCESS;
 }
@@ -244,7 +235,7 @@ Status MsGraphImpl::GetOutputsInfo(std::vector<std::string> *names, std::vector<
     PushbackIfNotNull(names, output_names_[i]);
     PushbackIfNotNull(shapes, tensor->shape());
     PushbackIfNotNull(data_types, TransTypeId2InferDataType(tensor->data_type()));
-    PushbackIfNotNull(mem_sizes, tensor->DataSize());
+    PushbackIfNotNull(mem_sizes, tensor->Size());
   }
 
   return SUCCESS;

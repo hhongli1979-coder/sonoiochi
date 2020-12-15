@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/agent/npu/subgraph_npu_kernel.h"
+#include <set>
 #include "include/errorcode.h"
 #include "src/runtime/agent/npu/npu_executor.h"
 #include "include/graph/operator.h"
@@ -22,13 +23,9 @@
 #include "src/tensor.h"
 #include "include/graph/model.h"
 #include "include/hiai_ir_build.h"
-#include "include/HiAiModelManagerService.h"
 #include "include/HiAiModelManagerType.h"
 #include "include/context.h"
 #include "include/version.h"
-#include "include/graph/op/array_defs.h"
-#include "src/common/file_utils.h"
-#include "src/common/common.h"
 #include "src/common/utils.h"
 #include "src/runtime/agent/npu/npu_converter_utils.h"
 #include "mindspore/lite/src/runtime/kernel/npu/npu_kernel.h"
@@ -56,7 +53,7 @@ domi::ModelBufferData *SubGraphNpuKernel::BuildIRModel() {
   domi::HiaiIrBuild ir_build;
   auto om_model_buff = new (std::nothrow) domi::ModelBufferData;
   if (om_model_buff == nullptr) {
-    MS_LOG(ERROR) << "om model buffer is nullptr.";
+    MS_LOG(ERROR) << "OM model buffer is nullptr.";
     return nullptr;
   }
   if (!ir_build.CreateModelBuff(model, *om_model_buff)) {
@@ -76,6 +73,9 @@ domi::ModelBufferData *SubGraphNpuKernel::BuildIRModel() {
 int SubGraphNpuKernel::Run() { return this->executor_->Run(in_tensors_, out_tensors_, nodes_, nullptr); }
 
 int SubGraphNpuKernel::BuildNPUInputOp() {
+  std::set<schema::PrimitiveType> trans_nodes = {schema::PrimitiveType_Conv2D, schema::PrimitiveType_DeConv2D,
+                                                 schema::PrimitiveType_DepthwiseConv2D,
+                                                 schema::PrimitiveType_DeDepthwiseConv2D};
   int count = 0;
   subgraph_input_op_.clear();
   for (auto node : this->nodes_) {
@@ -83,9 +83,16 @@ int SubGraphNpuKernel::BuildNPUInputOp() {
     for (auto in_tensor : node->in_tensors()) {
       if (IsSubGraphInputTensor(in_tensor)) {
         auto tensor_name = node->name() + "_" + std::to_string(count++);
+        auto shape = in_tensor->shape();
+        if (trans_nodes.find(node->Type()) != trans_nodes.end()) {
+          in_tensor->set_shape({shape[0], shape[3], shape[1], shape[2]});
+        }
         auto data = mindspore::lite::ConverterToNPUData(in_tensor, tensor_name);
         subgraph_input_op_.push_back(*data);
         node_input_op.push_back(data);
+        if (trans_nodes.find(node->Type()) != trans_nodes.end()) {
+          in_tensor->set_shape(shape);
+        }
         continue;
       }
 
@@ -129,7 +136,11 @@ int SubGraphNpuKernel::BuildNPUInputOp() {
       }
     }
     // set input to NPU
-    reinterpret_cast<NPUKernel *>(node)->SetNPUInputs(node->in_tensors(), node->out_tensors(), node_input_op);
+    int ret = reinterpret_cast<NPUKernel *>(node)->SetNPUInputs(node->in_tensors(), node->out_tensors(), node_input_op);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << node->name() << " set npu inputs failed.";
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }
@@ -146,6 +157,7 @@ std::vector<ge::Operator> SubGraphNpuKernel::GetNPUNodes(const vector<kernel::Li
 }
 
 int SubGraphNpuKernel::BuildNPUOutputOp() {
+  subgraph_output_op_.clear();
   subgraph_output_op_ = GetNPUNodes(out_nodes_);
   if (subgraph_output_op_.empty()) {
     MS_LOG(ERROR) << "NPU subgraph output op is empty.";
@@ -154,9 +166,8 @@ int SubGraphNpuKernel::BuildNPUOutputOp() {
   return RET_OK;
 }
 
-void SubGraphNpuKernel::SetIndex(int index) { this->index_ = index; }
+std::string SubGraphNpuKernel::GetOMModelName() { return this->name_ + ".om"; }
 
-std::string SubGraphNpuKernel::GetOMModelName() { return this->name_ + std::to_string(index_) + ".om"; }
 int SubGraphNpuKernel::Init() {
   model_buffer_data_ = BuildIRModel();
   if (model_buffer_data_ == nullptr) {
@@ -183,5 +194,4 @@ int SubGraphNpuKernel::Prepare() {
   }
   return RET_OK;
 }
-
 }  // namespace mindspore::kernel

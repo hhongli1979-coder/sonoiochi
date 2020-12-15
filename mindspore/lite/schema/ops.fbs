@@ -781,7 +781,7 @@ table Reduce {
 
 table Transpose {
     perm: [int];
-    conjugate: bool = false;
+    conjugate: bool = false;  // DEPRECATED
 }
 
 table Squeeze {
@@ -940,7 +940,7 @@ table Unique {
 }
 
 table Unstack {
-    num: int;
+    num: int;   // deprecated
     axis: int;
 }
 
@@ -1194,6 +1194,7 @@ table TensorListSetItem {
 
 table TensorListReserve {
     elementDType : int;
+    shapeType : int;
 }
 
 table All {
@@ -1221,4 +1222,7 @@ table SigmoidCrossEntropyWithLogitsGrad {
 }
 
 table Reciprocal {
+}
+
+table Merge {
 }

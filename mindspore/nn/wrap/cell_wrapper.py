@@ -87,10 +87,10 @@ class WithLossCell(Cell):
         >>> net_with_criterion = nn.WithLossCell(net, loss_fn)
         >>>
         >>> batch_size = 2
-        >>> data = Tensor(np.ones([batch_size, 3, 64, 64]).astype(np.float32) * 0.01)
-        >>> label = Tensor(np.ones([batch_size, 1, 1, 1]).astype(np.int32))
+        >>> data = Tensor(np.ones([batch_size, 1, 32, 32]).astype(np.float32) * 0.01)
+        >>> label = Tensor(np.ones([batch_size, 10]).astype(np.float32))
         >>>
-        >>> net_with_criterion(data, label)
+        >>> output_data = net_with_criterion(data, label)
     """
 
     def __init__(self, backbone, loss_fn):
@@ -205,20 +205,20 @@ class TrainOneStepCell(Cell):
         >>> train_net = nn.TrainOneStepCell(loss_net, optim)
         >>>
         >>> #2) Using user-defined WithLossCell
-        >>> class MyWithLossCell(nn.cell):
-        >>>    def __init__(self, backbone, loss_fn):
-        >>>        super(MyWithLossCell, self).__init__(auto_prefix=False)
-        >>>        self._backbone = backbone
-        >>>        self._loss_fn = loss_fn
-        >>>
-        >>>    def construct(self, x, y, label):
-        >>>        out = self._backbone(x, y)
-        >>>        return self._loss_fn(out, label)
-        >>>
-        >>>    @property
-        >>>    def backbone_network(self):
-        >>>        return self._backbone
-        >>>
+        >>> class MyWithLossCell(Cell):
+        ...    def __init__(self, backbone, loss_fn):
+        ...        super(MyWithLossCell, self).__init__(auto_prefix=False)
+        ...        self._backbone = backbone
+        ...        self._loss_fn = loss_fn
+        ...
+        ...    def construct(self, x, y, label):
+        ...        out = self._backbone(x, y)
+        ...        return self._loss_fn(out, label)
+        ...
+        ...    @property
+        ...    def backbone_network(self):
+        ...        return self._backbone
+        ...
         >>> loss_net = MyWithLossCell(net, loss_fn)
         >>> train_net = nn.TrainOneStepCell(loss_net, optim)
     """
@@ -263,17 +263,20 @@ class GetNextSingleOp(Cell):
     For detailed information, refer to `ops.operations.GetNext`.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU``
 
     Examples:
-        >>> # Refer to dataset_helper.py for detail usage.
-        >>> data_set = get_dataset()
-        >>> dataset_shapes = data_set.output_shapes()
-        >>> np_types = data_set.output_types()
-        >>> dataset_types = convert_type(dataset_shapes, np_types)
-        >>> queue_name = data_set.__TRANSFER_DATASET__.queue_name
-        >>> getnext_op = GetNextSingleOp(dataset_types, dataset_shapes, queue_name)
-        >>> getnext_op()
+        >>> train_dataset = create_custom_dataset()
+        >>> dataset_helper = mindspore.DatasetHelper(train_dataset, dataset_sink_mode=True)
+        >>> dataset = dataset_helper.iter.dataset
+        >>> dataset_types, dataset_shapes = dataset_helper.types_shapes()
+        >>> queue_name = dataset.__transfer_dataset__.queue_name
+        >>> get_next_single_op_net = nn.GetNextSingleOp(dataset_types, dataset_shapes, queue_name)
+        >>> data, label = get_next_single_op_net()
+        >>> relu = P.ReLU()
+        >>> result = relu(data).asnumpy()
+        >>> print(result.shape)
+        >>> (32, 1, 32, 32)
     """
 
     def __init__(self, dataset_types, dataset_shapes, queue_name):
@@ -407,8 +410,8 @@ class ParameterUpdate(Cell):
         >>> param = network.parameters_dict()['weight']
         >>> update = nn.ParameterUpdate(param)
         >>> update.phase = "update_param"
-        >>> weight = Tensor(0.001, mindspore.float32)
-        >>> update(weight)
+        >>> weight = Tensor(np.arrange(12).reshape((4, 3)), mindspore.float32)
+        >>> network_updata = update(weight)
     """
 
     def __init__(self, param):

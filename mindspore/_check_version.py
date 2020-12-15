@@ -122,7 +122,7 @@ class AscendEnvChecker(EnvChecker):
     """ascend environment check"""
 
     def __init__(self):
-        self.version = ["1.76.T20.0.B200"]
+        self.version = ["1.76.T21.0.B210"]
         atlas_nnae_version = "/usr/local/Ascend/nnae/latest/fwkacllib/version.info"
         atlas_toolkit_version = "/usr/local/Ascend/ascend-toolkit/latest/fwkacllib/version.info"
         hisi_fwk_version = "/usr/local/Ascend/fwkacllib/version.info"
@@ -186,19 +186,27 @@ class AscendEnvChecker(EnvChecker):
 
         v = self._read_version(self.fwk_version)
         if v not in self.version:
+            v_list = str([x for x in self.version])
             logger.warning(f"MindSpore version {__version__} and Ascend 910 AI software package version {v} does not "
-                           "match, reference to the match info on: https://www.mindspore.cn/install")
+                           f"match, the version of software package expect one of {v_list}, "
+                           "please reference to the match info on: https://www.mindspore.cn/install")
 
     def check_deps_version(self):
-        # in order to update the change of 'LD_LIBRARY_PATH' env, run a sub process
+        """
+            te, topi, hccl wheel package version check
+            in order to update the change of 'LD_LIBRARY_PATH' env, run a sub process
+        """
         input_args = ["--mindspore_version=" + __version__]
         for v in self.version:
             input_args.append("--supported_version=" + v)
         deps_version_checker = os.path.join(os.path.split(os.path.realpath(__file__))[0], "_check_deps_version.py")
         call_cmd = [sys.executable, deps_version_checker] + input_args
-        process = subprocess.run(call_cmd, timeout=300, text=True, capture_output=True, check=False)
-        if process.stdout.strip() != "":
-            logger.warning(process.stdout.strip())
+        try:
+            process = subprocess.run(call_cmd, timeout=3, text=True, capture_output=True, check=False)
+            if process.stdout.strip() != "":
+                logger.warning(process.stdout.strip())
+        except subprocess.TimeoutExpired:
+            logger.warning("Package te, topi, hccl version check timed out, skip.")
 
     def set_env(self):
         if not self.tbe_path:

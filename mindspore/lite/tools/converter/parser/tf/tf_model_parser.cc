@@ -17,7 +17,6 @@
 
 #include "tools/converter/parser/tf/tf_model_parser.h"
 #include <functional>
-#include <regex>
 #include <set>
 #include "src/common/log_adapter.h"
 #include "src/common/utils.h"
@@ -29,20 +28,7 @@
 namespace mindspore {
 namespace lite {
 namespace {
-// subgraph node input may be a:output:0/a:z:0
-std::string GetFlattenNodeName(std::string input_name) {
-  std::regex re("\\:+");
-  std::vector<std::string> input_splits(std::sregex_token_iterator(input_name.begin(), input_name.end(), re, -1),
-                                        std::sregex_token_iterator());
-  if (input_splits.size() == 3) {
-    if (input_splits[2] == "0") {
-      input_name = input_splits[0];
-    } else {
-      input_name = input_splits[0] + input_splits[2];  // multi output node
-    }
-  }
-  return input_name;
-}
+
 AnfNodePtr GetAnfNode(const std::string &name, const std::unordered_map<std::string, AnfNodePtr> &anf_node_map) {
   AnfNodePtr ret = nullptr;
   if (anf_node_map.find(name) != anf_node_map.end()) {
@@ -60,14 +46,93 @@ std::string GetOriginInputName(const tensorflow::NodeDef &node,
   }
   auto tmp_node = &node;
   while (tmp_node->op() == "Identity" || tmp_node->op() == "StopGradient") {
-    if (tf_graph_nodes.find(tmp_node->input(0)) == tf_graph_nodes.end()) {
-      return tmp_node->input(0);
+    auto flatten_input_name = TensorFlowUtils::GetFlattenNodeName(tmp_node->input(0));
+    if (tf_graph_nodes.find(flatten_input_name) == tf_graph_nodes.end()) {
+      return flatten_input_name;
     }
-    tmp_node = tf_graph_nodes.at(tmp_node->input(0));
+    tmp_node = tf_graph_nodes.at(flatten_input_name);
   }
   return tmp_node->name();
 }
 }  // namespace
+
+STATUS TFModelParser::ConvertConstVariant(const tensorflow::TensorProto &tensor_proto,
+                                          const ParamValueLitePtr &param_value) {
+  MS_ASSERT(param_value != nullptr);
+  auto variant_size = tensor_proto.variant_val_size();
+  if (variant_size != 1) {
+    MS_LOG(ERROR) << "only support variant_val_size == 1 now";
+    return RET_ERROR;
+  }
+  auto &variant = tensor_proto.variant_val(0);
+  if (variant.type_name() != "tensorflow::TensorList") {
+    MS_LOG(ERROR) << "Only TensorList type is supported now";
+    return RET_NOT_SUPPORT;
+  }
+  if (variant.tensors_size() > 0) {
+    MS_LOG(ERROR) << "Only empty tensorlist is supported now";
+    return RET_NOT_SUPPORT;
+  }
+  auto descriptor = variant.GetMetadata().descriptor;
+  auto reflection = variant.GetMetadata().reflection;
+  if (descriptor == nullptr || reflection == nullptr) {
+    MS_LOG(ERROR) << "descriptor or reflection is nullptr";
+    return RET_ERROR;
+  }
+  auto field_descriptor = descriptor->field(1);
+  if (field_descriptor == nullptr) {
+    MS_LOG(ERROR) << "field_descriptor is nullptr";
+    return RET_ERROR;
+  }
+  auto type = field_descriptor->type();
+  if (type != google::protobuf::FieldDescriptor::TYPE_BYTES) {
+    MS_LOG(ERROR) << "metadata type is not TYPE_BYTES";
+    return RET_ERROR;
+  }
+  auto str = reflection->GetString(variant, field_descriptor);
+  std::string_view str_view(str);
+  uint64_t scratch;
+  if (!TensorFlowUtils::DecodeInt64(&str_view, &scratch)) {
+    return RET_ERROR;
+  }
+  size_t num_invalid_tensors = static_cast<size_t>(scratch);
+  for (size_t i = 0; i < num_invalid_tensors; ++i) {
+    if (!TensorFlowUtils::DecodeInt64(&str_view, &scratch)) {
+      return RET_ERROR;
+    }
+  }
+  if (!TensorFlowUtils::DecodeInt64(&str_view, &scratch)) {
+    return RET_ERROR;
+  }
+  size_t element_dtype = static_cast<size_t>(scratch);
+  if (!TensorFlowUtils::DecodeInt64(&str_view, &scratch)) {
+    return RET_ERROR;
+  }
+  std::string element_shape_str = std::string(str_view.data(), str_view.size());
+  tensorflow::TensorShapeProto element_shape_proto;
+  element_shape_proto.ParseFromString(element_shape_str);
+  auto dim_size = element_shape_proto.dim_size();
+  // we encode element_dtype,shape.size,shape[i]... into data
+  auto tensor_data = new (std::nothrow) int[dim_size + 2];
+  if (tensor_data == nullptr) {
+    MS_LOG(ERROR) << "tensor_data is nullptr";
+    return RET_ERROR;
+  }
+  tensor_data[0] = TensorFlowUtils::GetTFDataType(tensorflow::DataType(element_dtype));
+  tensor_data[1] = element_shape_proto.dim_size();
+  for (int i = 0; i < dim_size; ++i) {
+    auto dim = element_shape_proto.dim(i).size();
+    if (dim > static_cast<int64_t>(INT32_MAX) || dim < static_cast<int64_t>(INT32_MIN)) {
+      MS_LOG(ERROR) << "int64 data " << dim << " too big to fit into int32";
+      delete[] tensor_data;
+      return RET_ERROR;
+    } else {
+      tensor_data[i + 2] = static_cast<int>(dim);
+    }
+  }
+  param_value->SetTensorData(tensor_data, (dim_size + 2) * sizeof(int));
+  return RET_OK;
+}
 
 STATUS TFModelParser::ConvertConstTensor(const tensorflow::AttrValue &attr_value, const TypeId &type,
                                          const ParameterPtr &parameter, std::vector<int64_t> *shape_vector) {
@@ -107,7 +172,7 @@ STATUS TFModelParser::ConvertConstTensor(const tensorflow::AttrValue &attr_value
     }
     tensor_size = shape_size * sizeof(float);
     param_value->SetTensorData(tensor_data, tensor_size);
-  } else if (type == kNumberTypeInt32) {
+  } else if (type == kNumberTypeInt32 || type == kNumberTypeInt) {
     auto tensor_data = new (std::nothrow) int[shape_size];
     if (tensor_proto.int_val_size() == 1) {
       int value = tensor_proto.int_val(0);
@@ -136,6 +201,11 @@ STATUS TFModelParser::ConvertConstTensor(const tensorflow::AttrValue &attr_value
     }
     tensor_size = shape_size * sizeof(int);
     param_value->SetTensorData(tensor_data, tensor_size);
+  } else if (type == kObjectTypeTensorType) {
+    auto status = ConvertConstVariant(tensor_proto, param_value);
+    if (status != RET_OK) {
+      return status;
+    }
   } else {
     MS_LOG(ERROR) << "Unsupport dataType: " << type;
     return RET_ERROR;
@@ -146,6 +216,7 @@ STATUS TFModelParser::ConvertConstTensor(const tensorflow::AttrValue &attr_value
   param_value->set_tensor_type(type);
   param_value->set_format(schema::Format::Format_NHWC);
   parameter->set_default_param(param_value);
+  parameter->set_name("const_" + std::to_string(anf_root_node_map.size()) + "_parameter");
   return RET_OK;
 }
 
@@ -177,7 +248,8 @@ STATUS TFModelParser::ConvertParameter(const tensorflow::NodeDef &node, const Pa
       return status;
     }
   } else {
-    graph_input_names_.emplace_back(node.name());  // only root graph need set graph input names
+    parameter->set_name("placeholder_" + std::to_string(anf_root_node_map.size()));
+    graph_input_names.emplace_back(parameter->name());  // only root graph need set graph input names
   }
 
   auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector);
@@ -185,12 +257,9 @@ STATUS TFModelParser::ConvertParameter(const tensorflow::NodeDef &node, const Pa
     MS_LOG(ERROR) << "abstract_tensor is nullptr";
     return RET_ERROR;
   }
-  parameter->set_name(node.name());
   parameter->set_abstract(abstract_tensor);
 
-  (*anf_node_map)[node.name()] = parameter;
   (*anf_node_map)[node.name() + ":0"] = parameter;
-
   return RET_OK;
 }
 
@@ -225,47 +294,42 @@ FuncGraphPtr TFModelParser::Parse(const std::string &modelFile, const std::strin
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
-  tf_root_graph_ = std::make_unique<tensorflow::GraphDef>();
-  if (tf_root_graph_ == nullptr) {
-    MS_LOG(ERROR) << "tf_root_graph_ is nullptr";
+  tf_root_graph = std::make_unique<tensorflow::GraphDef>();
+  if (tf_root_graph == nullptr) {
+    MS_LOG(ERROR) << "tf_root_graph is nullptr";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
     return nullptr;
   }
-  status = ReadProtoFromBinaryFile((const char *)modelFile.c_str(), tf_root_graph_.get());
+  status = ReadProtoFromBinaryFile((const char *)modelFile.c_str(), tf_root_graph.get());
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Open modelFile for TF converter failed!";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
     return nullptr;
   }
-  anf_root_graph_ = std::make_shared<FuncGraph>();
-  if (anf_root_graph_ == nullptr) {
+  anf_root_graph = std::make_shared<FuncGraph>();
+  if (anf_root_graph == nullptr) {
     MS_LOG(ERROR) << "funGraphPtr is nullptr";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
     return nullptr;
   }
 
-  for (int i = 0; i < tf_root_graph_->node_size(); i++) {
-    auto &node_def = tf_root_graph_->node(i);
-    tf_root_graph_nodes_[node_def.name()] = &node_def;
+  for (int i = 0; i < tf_root_graph->node_size(); i++) {
+    auto &node_def = tf_root_graph->node(i);
+    tf_root_graph_nodes[node_def.name()] = &node_def;
   }
 
-  status = ConvertGraphInputsAndConsts(tf_root_graph_nodes_, anf_root_graph_, &anf_root_node_map_);
+  status = ConvertGraphInputsAndConsts(tf_root_graph_nodes, anf_root_graph, &anf_root_node_map);
   if (status != RET_OK) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
-  bool success_flag = true;
-  for (int i = 0; i < tf_root_graph_->node_size(); i++) {
-    auto &node_def = tf_root_graph_->node(i);
-    status = ConvertOps(node_def, tf_root_graph_nodes_, anf_root_graph_, &anf_root_node_map_);
-    if (status != RET_OK) {
-      success_flag = false;
+  for (int i = 0; i < tf_root_graph->node_size(); i++) {
+    auto &node_def = tf_root_graph->node(i);
+    if (ConvertOps(node_def, tf_root_graph_nodes, anf_root_graph, &anf_root_node_map) != RET_OK) {
+      MS_LOG(ERROR) << "Convert ops failed.";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+      return nullptr;
     }
-  }
-  if (!success_flag) {
-    MS_LOG(ERROR) << "Convert ops failed.";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-    return nullptr;
   }
   status = ConvertRootGraphOutputs();
   if (status != RET_OK) {
@@ -281,25 +345,25 @@ FuncGraphPtr TFModelParser::Parse(const std::string &modelFile, const std::strin
     return nullptr;
   }
 
-  return anf_root_graph_;
+  return anf_root_graph;
 }
 STATUS TFModelParser::ConvertSubgraph() {
-  auto graph_def_liarary = tf_root_graph_->library();
+  auto graph_def_liarary = tf_root_graph->library();
   auto subgraph_size = graph_def_liarary.function_size();
   std::map<CNodePtr, FuncGraphPtr> while_cond_map;
   std::map<CNodePtr, FuncGraphPtr> while_body_map;
-  std::vector<ParameterPtr> sub_graph_inputs;
   for (int i = 0; i < subgraph_size; i++) {
+    std::vector<ParameterPtr> sub_graph_inputs;
     auto &tf_sub_fuction = graph_def_liarary.function(i);
     auto &tf_sub_signature = tf_sub_fuction.signature();
     auto input_arg_size = tf_sub_signature.input_arg_size();
 
     auto &sub_graph_name = tf_sub_signature.name();
-    if (!function_while_map_.count(sub_graph_name)) {
+    if (!function_while_map.count(sub_graph_name)) {
       MS_LOG(ERROR) << "function map not contains sub graph name." << sub_graph_name;
       return RET_ERROR;
     }
-    auto while_cnode = function_while_map_[sub_graph_name]->cast<CNodePtr>();
+    auto while_cnode = function_while_map[sub_graph_name]->cast<CNodePtr>();
     if (while_cnode == nullptr || static_cast<int>(while_cnode->inputs().size()) != input_arg_size + 1) {
       MS_LOG(ERROR) << "while cnode  not equal input arg size";
       return RET_ERROR;
@@ -340,9 +404,16 @@ STATUS TFModelParser::ConvertSubgraph() {
     // convert subgraph outputs
     std::vector<AnfNodePtr> sub_output_nodes;
     auto &subgraph_ret = tf_sub_fuction.ret();
-    for (auto &t : subgraph_ret) {
-      MS_LOG(INFO) << "subret " << t.first << " " << t.second;
-      auto tf_output_name = GetFlattenNodeName(t.second);
+    auto &output_args = tf_sub_signature.output_arg();
+    for (auto &output_arg : output_args) {
+      auto &signature_name = output_arg.name();
+      if (subgraph_ret.find(signature_name) == subgraph_ret.end()) {
+        MS_LOG(ERROR) << "can't find signature_name: " << signature_name;
+        return RET_ERROR;
+      }
+      auto t = subgraph_ret.find(signature_name);
+      MS_LOG(INFO) << "subret " << t->first << " " << t->second;
+      auto tf_output_name = TensorFlowUtils::GetFlattenNodeName(t->second);
       AnfNodePtr anf_node = nullptr;
       if (tf_sub_node_map.find(tf_output_name) == tf_sub_node_map.end()) {
         anf_node = GetAnfNode(tf_output_name, anf_sub_node_map);
@@ -370,7 +441,7 @@ STATUS TFModelParser::ConvertSubgraph() {
     }
     // hardcode subgraph inputs name
     for (size_t j = 0; j < sub_graph_inputs.size(); j++) {
-      sub_graph_inputs[j]->set_name("graph" + std::to_string(i) + "_input_" + std::to_string(j) + "parameter");
+      sub_graph_inputs[j]->set_name("graph_input_" + std::to_string(j) + "parameter");
     }
     MS_LOG(INFO) << "parse subgraph end:" << sub_graph_name;
   }
@@ -387,9 +458,9 @@ STATUS TFModelParser::WhileNodePostProcess(const std::map<CNodePtr, FuncGraphPtr
     MS_LOG(ERROR) << "while cond body size error";
     return RET_ERROR;
   }
-  std::vector<FuncGraphPtr> roots = {anf_root_graph_};
+  std::vector<FuncGraphPtr> roots = {anf_root_graph};
   auto root_func_manager = std::make_shared<FuncGraphManager>(roots);
-  anf_root_graph_->set_manager(root_func_manager);
+  anf_root_graph->set_manager(root_func_manager);
   for (auto &kv : while_cond_map) {
     auto while_node = kv.first;
     auto &cond_sub_graph = kv.second;
@@ -398,12 +469,9 @@ STATUS TFModelParser::WhileNodePostProcess(const std::map<CNodePtr, FuncGraphPtr
     body_sub_graph->set_manager(root_func_manager);
     auto cond_value_node = NewValueNode(cond_sub_graph);
     auto body_value_node = NewValueNode(body_sub_graph);
-    auto new_while_inputs = while_node->cast<CNodePtr>()->inputs();
-    new_while_inputs[0] = cond_value_node;
-    new_while_inputs.insert(new_while_inputs.begin() + 1, body_value_node);
-    auto new_while_node = anf_root_graph_->NewCNode(new_while_inputs);
-    new_while_node->set_abstract(while_node->abstract());
-    root_func_manager->Replace(while_node, new_while_node);
+    auto inputs = while_node->inputs();
+    inputs.insert(inputs.begin() + 1, {cond_value_node, body_value_node});
+    while_node->set_inputs(inputs);
   }
   return RET_OK;
 }
@@ -424,7 +492,7 @@ STATUS TFModelParser::ConvertInputNodes(const tensorflow::NodeDef &node_def,
   for (size_t j = 0; j < input_names.size(); j++) {
     std::string input_name = input_names[j];  // input may be produced by multi-outputs node
     // subgraph input name x:output:index,need flatten
-    auto flatten_input_name = GetFlattenNodeName(input_name);
+    auto flatten_input_name = TensorFlowUtils::GetFlattenNodeName(input_name);
     if (tf_node_map.find(flatten_input_name) != tf_node_map.end()) {
       auto input_node = tf_node_map.at(flatten_input_name);
       flatten_input_name = GetOriginInputName(*input_node, tf_node_map);
@@ -448,7 +516,7 @@ STATUS TFModelParser::ConvertOutputTensor(const tensorflow::NodeDef &op, const C
   if (output_size == 1) {
     std::vector<int64_t> shape_vector;
     anf_node->set_abstract(std::make_shared<abstract::AbstractTensor>(kFloat32, shape_vector));
-    anf_node_map->insert(std::pair(op.name(), anf_node));
+    anf_node_map->insert(std::pair(op.name() + ":0", anf_node));
   } else {
     AbstractBasePtrList abstractList;
     for (int output_idx = 0; output_idx < output_size; output_idx++) {
@@ -512,17 +580,17 @@ STATUS TFModelParser::ConvertOps(const tensorflow::NodeDef &node_def,
   // control_depends are not processed currently
   auto anf_node = func_graph_ptr->NewCNode(inputs);
   anf_node->set_fullname_with_scope(node_def.name());
-  if (op_type == "StatelessWhile" || op_type == "while") {
+  if (op_type == "StatelessWhile" || op_type == "While") {
     MS_LOG(INFO) << "find while node:" << node_def.name();
     tensorflow::AttrValue attr_value;
     if (TensorFlowUtils::FindAttrValue(node_def, "body", &attr_value)) {
       auto body_name = attr_value.func().name();
-      function_while_map_[body_name] = anf_node;
+      function_while_map[body_name] = anf_node;
       MS_LOG(DEBUG) << "parse body name:" << body_name;
     }
     if (TensorFlowUtils::FindAttrValue(node_def, "cond", &attr_value)) {
       auto cond_name = attr_value.func().name();
-      function_while_map_[cond_name] = anf_node;
+      function_while_map[cond_name] = anf_node;
       MS_LOG(DEBUG) << "parse cond name:" << cond_name;
     }
   }
@@ -538,28 +606,31 @@ STATUS TFModelParser::ConvertOps(const tensorflow::NodeDef &node_def,
 
 STATUS TFModelParser::ConvertRootGraphOutputs() {
   // because output of intermediate node in anf graph may also be output tensors, we search output tensors in
-  // tf_root_graph_nodes_ but not anf_root_node_map_
+  // tf_root_graph_nodes but not anf_root_node_map
   std::set<std::string> all_node_inputs;
   std::vector<AnfNodePtr> output_nodes;
-  for (auto &pair : tf_root_graph_nodes_) {
+  for (auto &pair : tf_root_graph_nodes) {
     for (int i = 0; i < pair.second->input_size(); ++i) {
-      all_node_inputs.insert(pair.second->input(i));
+      all_node_inputs.insert(TensorFlowUtils::GetNodeName(pair.second->input(i)));
     }
   }
-  for (auto &pair : tf_root_graph_nodes_) {
+  for (auto &pair : tf_root_graph_nodes) {
+    if (pair.second->op() == "Assert") {
+      continue;
+    }
     auto it = all_node_inputs.find(pair.first);
     if (it == all_node_inputs.end() && pair.second->input_size() > 0) {  // output node not constraint to Identity
-      auto origin_name = GetOriginInputName(*(pair.second), tf_root_graph_nodes_);
-      auto anf_node = GetAnfNode(origin_name, anf_root_node_map_);
+      auto origin_name = GetOriginInputName(*(pair.second), tf_root_graph_nodes);
+      auto anf_node = GetAnfNode(origin_name, anf_root_node_map);
       if (anf_node == nullptr) {
         MS_LOG(ERROR) << "can't find anf node";
         return RET_ERROR;
       }
       output_nodes.push_back(anf_node);
-      graph_output_names_.push_back(anf_node->fullname_with_scope());
+      graph_output_names.push_back(anf_node->fullname_with_scope());
     }
   }
-  auto status = MakeAnfGraphOutputs(&output_nodes, anf_root_graph_);
+  auto status = MakeAnfGraphOutputs(&output_nodes, anf_root_graph);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "make anf graph outputs node error";
     return status;

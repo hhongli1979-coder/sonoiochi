@@ -27,15 +27,22 @@ int ReshapeNPUKernel::IsSupport(const std::vector<lite::Tensor *> &inputs, const
                                 OpParameter *opParameter) {
   return RET_OK;
 }
-void ReshapeNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &inputs,
-                                    const std::vector<lite::Tensor *> &outputs,
-                                    const std::vector<ge::Operator *> &npu_inputs) {
-  op_ = new hiai::op::Reshape(name_);
 
+int ReshapeNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &inputs,
+                                   const std::vector<lite::Tensor *> &outputs,
+                                   const std::vector<ge::Operator *> &npu_inputs) {
+  op_ = new (std::nothrow) hiai::op::Reshape(name_);
+  if (op_ == nullptr) {
+    MS_LOG(ERROR) << name_ << " op is nullptr";
+    return RET_ERROR;
+  }
   op_->set_input_x(*npu_inputs[0]);
   op_->set_input_shape(*npu_inputs[1]);
+  return RET_OK;
 }
+
 ge::Operator *mindspore::kernel::ReshapeNPUKernel::GetNPUOp() { return this->op_; }
+
 ReshapeNPUKernel::~ReshapeNPUKernel() {
   if (op_ != nullptr) {
     delete op_;

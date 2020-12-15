@@ -203,7 +203,7 @@ int Benchmark::ReadTensorData(std::ifstream &in_file_stream, const std::string &
   }
   auto *check_tensor = new (std::nothrow) CheckTensor(dims, data, strings_data);
   if (check_tensor == nullptr) {
-    MS_LOG(ERROR) << "Now CheckTensor failed, tensor name: " << tensor_name;
+    MS_LOG(ERROR) << "New CheckTensor failed, tensor name: " << tensor_name;
     return RET_ERROR;
   }
   this->benchmark_data_.insert(std::make_pair(tensor_name, check_tensor));
@@ -443,6 +443,8 @@ int Benchmark::PrintInputData() {
         std::cout << static_cast<const uint8_t *>(in_data)[j] << " ";
       } else if (tensor_data_type == TypeId::kNumberTypeInt32) {
         std::cout << static_cast<const int32_t *>(in_data)[j] << " ";
+      } else if (tensor_data_type == TypeId::kNumberTypeInt64) {
+        std::cout << static_cast<const int64_t *>(in_data)[j] << " ";
       } else {
         MS_LOG(ERROR) << "Datatype: " << tensor_data_type << " is not supported.";
         return RET_ERROR;

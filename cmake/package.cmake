@@ -194,7 +194,15 @@ if (ENABLE_GPU)
     )
 endif ()
 
-if (ENABLE_SERVING OR ENABLE_TESTCASES)
+if (ENABLE_CPU AND (ENABLE_D OR ENABLE_GPU))
+    install(
+        TARGETS ps_cache
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore
+    )
+endif()
+
+if (ENABLE_TESTCASES)
     file(GLOB_RECURSE LIBEVENT_LIB_LIST
             ${libevent_LIBPATH}/libevent*
             ${libevent_LIBPATH}/libevent_pthreads*
@@ -211,7 +219,7 @@ if (NOT ENABLE_GE)
         set(ASCEND_DRIVER_PATH ${ASCEND_PATH}/driver/lib64/common)
 
         install(
-            FILES ${CMAKE_SOURCE_DIR}/build/graphengine/libc_sec.so
+            FILES ${CMAKE_SOURCE_DIR}/build/graphengine/c_sec/lib/libc_sec.so
             DESTINATION ${INSTALL_LIB_DIR}
             COMPONENT mindspore
         )
@@ -224,9 +232,9 @@ if (NOT ENABLE_GE)
             )
             install(
                 FILES
-                    ${CMAKE_BINARY_DIR}/graphengine/src/common/graph/libgraph.so
-                    ${CMAKE_BINARY_DIR}/graphengine/src/ge/common/libge_common.so
-                    ${CMAKE_BINARY_DIR}/graphengine/src/ge/ge_runtime/libge_runtime.so
+                    ${CMAKE_BINARY_DIR}/graphengine/metadef/graph/libgraph.so
+                    ${CMAKE_BINARY_DIR}/graphengine/ge/common/libge_common.so
+                    ${CMAKE_BINARY_DIR}/graphengine/ge/ge_runtime/libge_runtime.so
                 DESTINATION ${INSTALL_LIB_DIR}
                 COMPONENT mindspore
             )
@@ -234,8 +242,8 @@ if (NOT ENABLE_GE)
     elseif (ENABLE_TESTCASES)
         install(
             FILES
-                ${CMAKE_BINARY_DIR}/graphengine/src/common/graph/libgraph.so
-                ${CMAKE_SOURCE_DIR}/build/graphengine/libc_sec.so
+                ${CMAKE_BINARY_DIR}/graphengine/metadef/graph/libgraph.so
+                ${CMAKE_SOURCE_DIR}/build/graphengine/c_sec/lib/libc_sec.so
                 ${LIBEVENT_LIB_LIST}
             DESTINATION ${INSTALL_LIB_DIR}
             COMPONENT mindspore
@@ -309,6 +317,18 @@ install(
     COMPONENT mindspore
 )
 
+## Public header files for minddata
+install(
+    FILES ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/constants.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/status.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/transforms.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/vision.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/vision_lite.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/minddata_eager.h
+    DESTINATION ${INSTALL_BASE_DIR}/include/minddata/dataset/include
+    COMPONENT mindspore
+)
+
 ## config files
 install(
     FILES ${CMAKE_SOURCE_DIR}/config/op_info.config
@@ -316,29 +336,3 @@ install(
     COMPONENT mindspore
 )
 
-if (ENABLE_SERVING)
-    install(
-        TARGETS ms_serving
-        DESTINATION ${INSTALL_BASE_DIR}
-        COMPONENT mindspore
-    )
-
-    install(
-        FILES ${CMAKE_SOURCE_DIR}/build/mindspore/serving/ms_service_pb2.py
-              ${CMAKE_SOURCE_DIR}/build/mindspore/serving/ms_service_pb2_grpc.py
-        DESTINATION ${INSTALL_PY_DIR}
-        COMPONENT mindspore
-    )
-
-    install(
-        TARGETS inference
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
-
-    install(
-        FILES ${LIBEVENT_LIB_LIST}
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
-endif ()

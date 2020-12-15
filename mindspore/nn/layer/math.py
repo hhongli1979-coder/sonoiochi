@@ -99,7 +99,7 @@ class ReduceLogSumExp(Cell):
 
 class Range(Cell):
     r"""
-    Creates a sequence of numbers.
+    Creates a sequence of numbers in range [start, limit) with step size delta.
 
     Args:
         start (Union[int, float]): If `limit` is `None`, the value acts as limit in the range and first entry
@@ -162,11 +162,11 @@ class LGamma(Cell):
     The algorithm is:
 
     .. math::
-        lgamma(z + 1) = \frac{(\log(2) + \log(pi))}{2} + (z + 1/2) * log(t(z)) - t(z) + A(z)
-
-        t(z) = z + kLanczosGamma + 1/2
-
-        A(z) = kBaseLanczosCoeff + \sum_{k=1}^n \frac{kLanczosCoefficients[i]}{z + k}
+        \begin{array}{ll} \\
+            lgamma(z + 1) = \frac{(\log(2) + \log(pi))}{2} + (z + 1/2) * log(t(z)) - t(z) + A(z) \\
+            t(z) = z + kLanczosGamma + 1/2 \\
+            A(z) = kBaseLanczosCoeff + \sum_{k=1}^n \frac{kLanczosCoefficients[i]}{z + k}
+        \end{array}
 
     However, if the input is less than 0.5 use Euler's reflection formula:
 
@@ -315,6 +315,7 @@ class DiGamma(Cell):
         >>> input_x = Tensor(np.array([2, 3, 4]).astype(np.float32))
         >>> op = nn.DiGamma()
         >>> output = op(input_x)
+        >>> print(output)
         [0.42278463  0.92278427 1.2561178]
     """
 
@@ -661,7 +662,7 @@ class LBeta(Cell):
         >>> input_y = Tensor(np.array([2.0, 3.0, 14.0, 15.0]).astype(np.float32))
         >>> lbeta = nn.LBeta()
         >>> output = lbeta(input_y, input_x)
-        >>> print (output)
+        >>> print(output)
         [-1.7917596  -4.094345  -12.000229  -14.754799]
     """
 

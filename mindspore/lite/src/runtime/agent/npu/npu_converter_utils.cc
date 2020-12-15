@@ -31,6 +31,7 @@ ge::Format ConverterToNPUFormat(schema::Format format) {
       ge_format = ge::FORMAT_NCHW;
       break;
     case schema::Format_NHWC:
+    case schema::Format_KHWC:
       ge_format = ge::FORMAT_NHWC;
       break;
     default:
@@ -79,7 +80,7 @@ hiai::op::Data *ConverterToNPUData(Tensor *src, const std::string &name) {
     MS_LOG(ERROR) << "new data failed.";
     return data;
   }
-  ge::TensorDesc tensor_desc(ConverterToNPUShape(src->shape()), ConverterToNPUFormat(src->format()),
+  ge::TensorDesc tensor_desc(ConverterToNPUShape(src->shape()), ge::FORMAT_NCHW,
                              ConverterToNPUDataType(src->data_type()));
   data->update_input_desc_x(tensor_desc);
   return data;
@@ -91,7 +92,7 @@ std::shared_ptr<ge::Tensor> ConverterToNPUTensor(Tensor *src) {
     MS_LOG(ERROR) << "new ge_tensor failed.";
     return ge_tensor;
   }
-  ge::TensorDesc tensor_desc(ConverterToNPUShape(src->shape()), ConverterToNPUFormat(src->format()),
+  ge::TensorDesc tensor_desc(ConverterToNPUShape(src->shape()), ge::FORMAT_NCHW,
                              ConverterToNPUDataType(src->data_type()));
 
   ge_tensor->SetTensorDesc(tensor_desc);
@@ -156,5 +157,23 @@ int ConverterToNPUActMode(schema::ActivationType type) {
       MS_LOG(ERROR) << "Unsupport activation type to NPU." << type;
       return -1;
   }
+}
+// mode  : Either 0 (product), 1 (sum), 2 (max), 3 (mean). Defaults to 1 (sum).
+int ConverterToNPUEltwiseMode(schema::EltwiseMode mode) {
+  int mode_num = 1;
+  switch (mode) {
+    case schema::EltwiseMode_PROD:
+      mode_num = 0;
+      break;
+    case schema::EltwiseMode_SUM:
+      mode_num = 1;
+      break;
+    case schema::EltwiseMode_MAXIMUM:
+      mode_num = 2;
+      break;
+    default:
+      MS_LOG(ERROR) << "Unsupport Eltwise mode.";
+  }
+  return mode_num;
 }
 }  // namespace mindspore::lite

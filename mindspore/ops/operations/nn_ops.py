@@ -1574,32 +1574,12 @@ class MaxPoolWithArgmax(_Pool):
 
     def infer_shape(self, x_shape):
         out_shape = _Pool.infer_shape(self, x_shape)
-        _, _, out_h, out_w = out_shape
-        _, kernel_h, kernel_w, _ = self.ksize
-
-        argmax_shape = []
-        if self.is_tbe:
-            for i in range(4):
-                if i == 2:
-                    dim = kernel_h * kernel_w
-                    argmax_shape.append(dim)
-                elif i == 3:
-                    dim = math.ceil(out_h * out_w / 16) + 1
-                    argmax_shape.append(dim)
-                else:
-                    argmax_shape.append(x_shape[i])
-        else:
-            argmax_shape = out_shape
-
-        return out_shape, argmax_shape
+        return out_shape, out_shape
 
     def infer_dtype(self, x_dtype):
-        out_dtype = x_dtype
         validator.check_tensor_dtype_valid("x", x_dtype, (mstype.float16, mstype.float32), self.name)
-        argmax_dtype = mstype.uint16
-        if self.is_gpu:
-            argmax_dtype = mstype.int32
-        return out_dtype, argmax_dtype
+        argmax_dtype = mstype.int32
+        return x_dtype, argmax_dtype
 
 
 class AvgPool(_Pool):
@@ -3017,14 +2997,23 @@ class GetNext(PrimitiveWithInfer):
 
     Outputs:
         tuple[Tensor], the output of Dataset. The shape is described in `shapes`
-        and the type is described is `types`.
+        and the type is described in `types`.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> get_next = ops.GetNext([mindspore.float32, mindspore.int32], [[32, 1, 28, 28], [10]], 2, 'shared_name')
-        >>> feature, label = get_next()
+        >>> train_dataset = create_custom_dataset()
+        >>> dataset_helper = mindspore.DatasetHelper(train_dataset, dataset_sink_mode=True)
+        >>> dataset = dataset_helper.iter.dataset
+        >>> dataset_types, dataset_shapes = dataset_helper.types_shapes()
+        >>> queue_name = dataset.__transfer_dataset__.queue_name
+        >>> get_next = P.GetNext(dataset_types, dataset_shapes, len(dataset_types), queue_name)
+        >>> data, label = get_next()
+        >>> relu = P.ReLU()
+        >>> result = relu(data).asnumpy()
+        >>> print(result.shape)
+        >>> (32, 1, 32, 32)
     """
 
     @prim_attr_register
@@ -3150,16 +3139,12 @@ class LSTM(PrimitiveWithInfer):
         >>> print(output)
         [[[0.9640267  0.9640267 ]
           [0.9640267  0.9640267 ]]
-
          [[0.9950539  0.9950539 ]
           [0.9950539  0.9950539 ]]
-
          [[0.99932843 0.99932843]
           [0.99932843 0.99932843]]
-
          [[0.9999084  0.9999084 ]
           [0.9999084  0.9999084 ]]
-
          [[0.9999869  0.9999869 ]
           [0.9999869  0.9999869 ]]]
     """
@@ -5688,8 +5673,8 @@ class LARSUpdate(PrimitiveWithInfer):
         ...         self.lars = ops.LARSUpdate()
         ...         self.reduce = ops.ReduceSum()
         ...     def construct(self, weight, gradient):
-        ...         w_square_sum = self.reduce(ops.square(weight))
-        ...         grad_square_sum = self.reduce(ops.square(gradient))
+        ...         w_square_sum = self.reduce(ops.Square(weight))
+        ...         grad_square_sum = self.reduce(ops.Square(gradient))
         ...         grad_t = self.lars(weight, gradient, w_square_sum, grad_square_sum, 0.0, 1.0)
         ...         return grad_t
         ...
@@ -6065,7 +6050,9 @@ class Dropout(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, keep_prob=0.5):
+    def __init__(self, keep_prob=0.5, Seed0=0, Seed1=0):
+        self.seed0 = validator.check_value_type("Seed0", Seed0, [int], self.name)
+        self.seed1 = validator.check_value_type("Seed1", Seed1, [int], self.name)
         self.keep_prob = validator.check_float_range(keep_prob, 0, 1, Rel.INC_RIGHT, "keep_prob", self.name)
 
     def infer_shape(self, x_shape):
@@ -6768,8 +6755,8 @@ class Conv3D(PrimitiveWithInfer):
 
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
-        - **weight** (Tensor) - Set size of kernel is :math:`(D_1, K_2, K_3)`, then the shape is
-          :math:`(C_{out}, C_{in}, D_{in}, K_1, K_2)`.
+        - **weight** (Tensor) - Set size of kernel is :math:`(D_in, K_h, K_w)`, then the shape is
+          :math:`(C_{out}, C_{in}, D_{in}, K_h, K_w)`.
 
     Outputs:
         Tensor, the value that applied 3D convolution. The shape is :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
@@ -6819,9 +6806,10 @@ class Conv3D(PrimitiveWithInfer):
                 validator.check_non_negative_int(item, 'pad item', self.name)
 
         self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
+        self.add_prim_attr('mode', self.mode)
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
         self.add_prim_attr('data_format', self.format)
-        self.add_prim_attr('io_format', "NCDHW")
+        self.add_prim_attr('io_format', self.format)
         self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
         self.group = validator.check_positive_int(group, 'group', self.name)
         self.add_prim_attr('groups', self.group)
@@ -6916,8 +6904,8 @@ class Conv3DBackpropInput(PrimitiveWithInfer):
         data_format (str): The optional value for data format. Currently only support 'NCDHW'.
 
     Inputs:
-        - **weight** (Tensor) - Set size of kernel is :math:`(K_1, K_2, K_3)`, then the shape is
-          :math:`(C_{out}, C_{in}, D_{in}, K_1, K_2)`.
+        - **weight** (Tensor) - Set size of kernel is :math:`(D_in, K_h, K_w)`, then the shape is
+          :math:`(C_{out}, C_{in}, D_{in}, K_h, K_w)`.
         - **dout** (Tensor) - the gradients w.r.t the output of the convolution. The shape conforms to the default
           data_format :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
         - **input_size** (Tensor) - A tuple describes the shape of the input which conforms to the format
@@ -6943,9 +6931,9 @@ class Conv3DBackpropInput(PrimitiveWithInfer):
     def __init__(self,
                  out_channel,
                  kernel_size,
+                 mode=1,
                  pad_mode="valid",
                  pad=0,
-                 mode=1,
                  stride=1,
                  dilation=1,
                  group=1,
@@ -6973,11 +6961,12 @@ class Conv3DBackpropInput(PrimitiveWithInfer):
         self.add_prim_attr('pad_mode', self.pad_mode)
 
         self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
+        self.add_prim_attr('mode', self.mode)
         self.group = validator.check_positive_int(group, 'group', self.name)
         self.add_prim_attr('groups', self.group)
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
         self.add_prim_attr('data_format', self.format)
-        self.add_prim_attr('io_format', "NCDHW")
+        self.add_prim_attr('io_format', self.format)
 
     def __infer__(self, w, doutput, x_size):
         x_size_v = x_size['value']
@@ -7024,5 +7013,129 @@ class Conv3DBackpropInput(PrimitiveWithInfer):
             'value': None,
             'shape': x_size_v,
             'dtype': doutput['dtype'],
+        }
+        return out
+
+
+class Conv3DTranspose(PrimitiveWithInfer):
+    """
+    Computes the gradients of convolution 3D with respect to the input.
+
+    Args:
+        in_channel (int): The channel of the input x.
+        out_channel (int): The channel of the weight x.
+        kernel_size (Union[int, tuple[int]]): The kernel size of the 3D convolution.
+        mode (int): Modes for different convolutions. Not currently used.
+        pad (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
+             head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four integers,
+             the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2], pad[3], pad[4]
+             and pad[5] correspondingly.
+        stride (Union(int, tuple[int])): The stride to be applied to the convolution filter. Default: 1.
+        dilation (Union(int, tuple[int])): Specifies the space to use between kernel elements. Default: 1.
+        group (int): Splits input into groups. Default: 1.
+        output_padding (Union(int, tuple[int])): Add extra size to each dimension of the output. Default: 0.
+        data_format (str): The optional value for data format. Currently only support 'NCDHW'.
+
+    Inputs:
+        - **dout** (Tensor) - the gradients w.r.t the output of the convolution. The shape conforms to the default
+          data_format :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
+        - **weight** (Tensor) - Set size of kernel is :math:`(D_in, K_h, K_w)`, then the shape is
+          :math:`(C_{out}, C_{in}, D_{in}, K_h, K_w)`.
+        - **input_size** (Tensor) - A tuple describes the shape of the input which conforms to the format
+          :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
+
+    Outputs:
+        Tensor, the gradients w.r.t the input of convolution 3D. It has the same shape as the input.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input_x = Tensor(np.ones([32, 16, 10, 32, 32]), mindspore.float32)
+        >>> weight = Tensor(np.ones([16, 3, 4, 6, 2]), mindspore.float32)
+        >>> conv3d_transpose = P.Conv3DTranspose(in_channel=16, out_channel=3, kernel_size=(4, 6, 2))
+        >>> output = conv3d_transpose(input_x, weight)
+        >>> print(output.shape)
+        (32, 3, 13, 37, 33)
+    """
+
+    @prim_attr_register
+    def __init__(self,
+                 in_channel,
+                 out_channel,
+                 kernel_size,
+                 mode=1,
+                 pad=0,
+                 stride=1,
+                 dilation=1,
+                 group=1,
+                 output_padding=0,
+                 data_format="NCDHW"):
+        """Initialize Conv3DTranspose"""
+        self.init_prim_io_names(inputs=['x', 'filter'], outputs=['output'])
+        self.in_channel = validator.check_positive_int(in_channel, 'in_channel', self.name)
+        self.add_prim_attr('in_channel', self.in_channel)
+        self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
+        self.add_prim_attr('out_channel', self.out_channel)
+        self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.stride = _check_3d_int_or_tuple('stride', stride, self.name, allow_five=True, ret_five=True)
+        self.add_prim_attr('strides', self.stride)
+        self.dilation = _check_3d_int_or_tuple('dilation', dilation, self.name, allow_five=True, ret_five=True)
+        self.add_prim_attr('dilations', self.dilation)
+        validator.check_value_type('pad', pad, (int, tuple), self.name)
+        if isinstance(pad, int):
+            pad = (pad,) * 6
+        validator.check_equal_int(len(pad), 6, 'pad size', self.name)
+        self.pad_list = pad
+        for item in self.pad_list:
+            validator.check_non_negative_int(item, 'pad item', self.name)
+        self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
+        self.add_prim_attr('mode', self.mode)
+        self.group = validator.check_positive_int(group, 'group', self.name)
+        self.add_prim_attr('groups', self.group)
+        self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
+        self.add_prim_attr('data_format', self.format)
+        self.add_prim_attr('io_format', self.format)
+
+        self.output_padding = _check_3d_int_or_tuple('output_padding', output_padding, self.name,
+                                                     allow_five=True, ret_five=True, greater_zero=False)
+        if self.output_padding[2] < 0 or (self.output_padding[2] >= self.dilation[2]
+                                          and self.output_padding[2] >= self.stride[2]):
+            raise ValueError("In op, the value of [output_padding D] should be [[0, max(stride D,dilation D))], "
+                             "but it is  {}.".format(self.output_padding[2]))
+        if self.output_padding[3] < 0 or (self.output_padding[3] >= self.dilation[3]
+                                          and self.output_padding[3] >= self.stride[3]):
+            raise ValueError("In op, the value of [output_padding H] should be [[0, max(stride H,dilation H))], "
+                             "but it is  {}.".format(self.output_padding[3]))
+        if self.output_padding[4] < 0 or (self.output_padding[4] >= self.dilation[4]
+                                          and self.output_padding[4] >= self.stride[4]):
+            raise ValueError("In op, the value of [output_padding W] should be [[0, max(stride W,dilation W))], "
+                             "but it is  {}.".format(self.output_padding[4]))
+        self.add_prim_attr('output_padding', self.output_padding)
+
+    def __infer__(self, x, w, b=None):
+        args = {'x': x['dtype'], 'w': w['dtype']}
+        if b is not None:
+            raise ValueError("Bias currently only support None.")
+        valid_dtypes = [mstype.float16, mstype.float32]
+        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
+        validator.check("filter's batch", w['shape'][0], "input x's channel", x['shape'][1], Rel.EQ, self.name)
+        # infer shape
+        x_shape = x['shape']
+        w_shape = w['shape']
+        self.add_prim_attr('pads', self.pad_list)
+        pad_head, pad_tail, pad_top, pad_bottom, pad_left, pad_right = self.pad_list
+        d_out = (x_shape[2] - 1) * self.stride[2] - (pad_head + pad_tail) + self.dilation[2] * \
+                (self.kernel_size[0] - 1) + self.output_padding[2] + 1
+        h_out = (x_shape[3] - 1) * self.stride[3] - (pad_top + pad_bottom) + self.dilation[3] * \
+                (self.kernel_size[1] - 1) + self.output_padding[3] + 1
+        w_out = (x_shape[4] - 1) * self.stride[4] - (pad_left + pad_right) + self.dilation[4] * \
+                (self.kernel_size[2] - 1) + self.output_padding[4] + 1
+        output_shape = (x_shape[0], w_shape[1], d_out, h_out, w_out)
+        self.add_prim_attr('input_size', output_shape)
+        out = {
+            'value': None,
+            'shape': output_shape,
+            'dtype': x['dtype'],
         }
         return out
