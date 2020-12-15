@@ -21,9 +21,9 @@
 #include <arm_neon.h>
 #endif
 #include "backend/kernel_compiler/cpu/nnacl/pack.h"
-#include "backend/kernel_compiler/cpu/nnacl/op_base.h"
-#include "backend/kernel_compiler/cpu/nnacl/common_func.h"
-#include "backend/kernel_compiler/cpu/nnacl/conv_parameter.h"
+#include "backend/kernel_compiler/cpu/common/op_base.h"
+#include "backend/kernel_compiler/cpu/common/common_func.h"
+#include "backend/kernel_compiler/cpu/common/conv_parameter.h"
 
 typedef float *TmpBufferAddress;
 

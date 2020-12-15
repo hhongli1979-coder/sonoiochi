@@ -1,4 +1,15 @@
 add_compile_options(-fPIC)
+
+if ("${X86_64_SIMD}" STREQUAL "sse")
+    add_compile_definitions(ENABLE_SSE)
+endif ()
+if ("${X86_64_SIMD}" STREQUAL "avx")
+    add_compile_definitions(ENABLE_SSE)
+    add_compile_definitions(ENABLE_AVX)
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mavx -mfma")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mavx -mfma")
+endif ()
+
 file(GLOB_RECURSE KERNEL_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 	"kernel_build_info.cc"
 	"kash/*.cc"
