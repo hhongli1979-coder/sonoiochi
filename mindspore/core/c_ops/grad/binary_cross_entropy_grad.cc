@@ -17,15 +17,15 @@
 #include "c_ops/grad/binary_cross_entropy_grad.h"
 
 namespace mindspore {
-void BinaryCrossEntropyGrad::Init(const std::string &reduction) { set_reduction(reduction); }
+void BinaryCrossEntropyGrad::Init(const Reduction &reduction) { set_reduction(reduction); }
 
-void BinaryCrossEntropyGrad::set_reduction(const std::string &reduction) {
-  CheckAndConvertUtils::CheckString(kReduction, reduction, {"none", "mean", "sum"}, name());
-  this->AddAttr(kReduction, MakeValue(reduction));
+void BinaryCrossEntropyGrad::set_reduction(const Reduction &reduction) {
+  int64_t swi = reduction;
+  this->AddAttr(kReduction, MakeValue(swi));
 }
-std::string BinaryCrossEntropyGrad::get_reduction() const {
+Reduction BinaryCrossEntropyGrad::get_reduction() const {
   auto value_ptr = GetAttr(kReduction);
-  return GetValue<std::string>(value_ptr);
+  return Reduction(GetValue<int64_t>(value_ptr));
 }
 REGISTER_PRIMITIVE_C(kNameBinaryCrossEntropyGrad, BinaryCrossEntropyGrad);
 }  // namespace mindspore

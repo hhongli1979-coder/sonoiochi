@@ -14,19 +14,19 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_DECONV2DGRADFILTERFUSION_H_
-#define MINDSPORE_CORE_C_OPS_DECONV2DGRADFILTERFUSION_H_
+#ifndef MINDSPORE_CORE_C_OPS_DECONV2DGRADFILTER_H_
+#define MINDSPORE_CORE_C_OPS_DECONV2DGRADFILTER_H_
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-constexpr auto kNameDeConv2DGradFilterFusion = "DeConv2DGradFilterFusion";
-class DeConv2DGradFilterFusion : public PrimitiveC {
+constexpr auto kNameDeConv2DGradFilter = "DeConv2DGradFilter";
+class DeConv2DGradFilter : public PrimitiveC {
  public:
-  DeConv2DGradFilterFusion() : PrimitiveC(kNameDeConv2DGradFilterFusion) {}
-  ~DeConv2DGradFilterFusion() = default;
-  MS_DECLARE_PARENT(DeConv2DGradFilterFusion, PrimitiveC);
+  DeConv2DGradFilter() : PrimitiveC(kNameDeConv2DGradFilter) {}
+  ~DeConv2DGradFilter() = default;
+  MS_DECLARE_PARENT(DeConv2DGradFilter, PrimitiveC);
   void Init(const int64_t &in_channel, const int64_t &out_channel, const std::vector<int64_t> &kernel_size,
             const PadMode &pad_mode, const std::vector<int64_t> &pad_list, const std::vector<int64_t> &stride,
             const std::vector<int64_t> &dilation, const int64_t &group, const Format &format = NCHW,
@@ -60,4 +60,4 @@ class DeConv2DGradFilterFusion : public PrimitiveC {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_DECONV2DGRADFILTERFUSION_H_
+#endif  // MINDSPORE_CORE_C_OPS_DECONV2DGRADFILTER_H_
