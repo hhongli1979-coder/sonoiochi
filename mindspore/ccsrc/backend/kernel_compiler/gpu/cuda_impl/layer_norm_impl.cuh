@@ -22,6 +22,13 @@
 template <typename T>
 struct DynamicSharedMem;
 template<>
+struct DynamicSharedMem<double> {
+  __device__ double *addr() {
+    extern __shared__ double addr_double[];
+    return addr_double;
+  }
+};
+template<>
 struct DynamicSharedMem<float> {
     __device__ float *addr() {
         extern __shared__ float addr_float[];
