@@ -18,6 +18,7 @@
 #include "tools/converter/parser/tflite/tflite_sparse_to_dense_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/space_to_dense.h"
 
 namespace mindspore {
 namespace lite {
@@ -38,6 +39,16 @@ PrimitiveC *TfliteSparseToDenseParser::ParseLitePrimitive(const std::unique_ptr<
   primitive->value.type = schema::PrimitiveType_SparseToDense;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteSparseToDenseParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new (std::nothrow) mindspore::SparseToDense();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new SparseToDense failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteSparseToDenseParser(tflite::BuiltinOperator_SPARSE_TO_DENSE,

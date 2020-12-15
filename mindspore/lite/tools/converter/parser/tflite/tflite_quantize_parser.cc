@@ -16,6 +16,8 @@
 #include "tools/converter/parser/tflite/tflite_quantize_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/cast.h"
+#include "c_ops/quantd_type_cast.h"
 
 namespace mindspore {
 namespace lite {
@@ -61,6 +63,49 @@ PrimitiveC *TfliteQuantizeParser::ParseLitePrimitive(const std::unique_ptr<tflit
     primitive->value.value = attr.release();
   }
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteQuantizeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                   const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is null";
+    return nullptr;
+  }
+
+  const auto &in_tensor = tflite_subgraph->tensors[tflite_op->inputs[0]];
+  if (in_tensor == nullptr) {
+    MS_LOG(ERROR) << "input tensor is null";
+    return nullptr;
+  }
+  const auto &out_tensor = tflite_subgraph->tensors[tflite_op->outputs[0]];
+  if (out_tensor == nullptr) {
+    MS_LOG(ERROR) << "output tensor is null";
+    return nullptr;
+  }
+
+  auto in_tensor_type = GetTfliteDataType(in_tensor->type);
+  auto out_tensor_type = GetTfliteDataType(out_tensor->type);
+  if (out_tensor_type == kNumberTypeInt8 || out_tensor_type == kNumberTypeUInt8) {
+    auto primitive_c = new (std::nothrow) mindspore::QuantDTypeCast();
+    if (primitive_c == nullptr) {
+      MS_LOG(ERROR) << "new QuantDTypeCast failed";
+      return nullptr;
+    }
+    primitive_c->set_src_t(in_tensor_type);
+    primitive_c->set_dst_t(out_tensor_type);
+    return primitive_c;
+  } else {
+    auto primitive_c = new (std::nothrow) mindspore::Cast();
+    if (primitive_c == nullptr) {
+      MS_LOG(ERROR) << "new Cast failed";
+      return nullptr;
+    }
+    return primitive_c;
+  }
 }
 
 TfliteNodeRegister g_tfliteQuantizeParser(tflite::BuiltinOperator_QUANTIZE, new TfliteQuantizeParser());

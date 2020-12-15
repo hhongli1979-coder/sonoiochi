@@ -18,6 +18,7 @@
 #include "tools/converter/parser/tflite/tflite_space_to_batch_nd_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/space_to_batch"
 
 namespace mindspore {
 namespace lite {
@@ -48,6 +49,37 @@ PrimitiveC *TfliteSpaceToBatchNDParser::ParseLitePrimitive(const std::unique_ptr
   primitive->value.type = schema::PrimitiveType_SpaceToBatchND;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteSpaceToBatchNDParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::SpaceToBatch();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new SpaceToBatch failed";
+    return nullptr;
+  }
+
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  std::vector<int64_t> blockShape;
+  if (GetTfliteData(tflite_op->inputs.at(1), tflite_subgraph->tensors, tflite_model->buffers, blockShape)) {
+    MS_LOG(ERROR) << "get spaceToBatchND -> blockShape failed";
+    return nullptr;
+  }
+  primitive_c->set_block_size(blockShape.front());
+  std::vector<std::vetor<int64_t>> paddings;
+  if (GetTfliteData(tflite_op->inputs.at(2), tflite_subgraph->tensors, tflite_model->buffers, paddings)) {
+    MS_LOG(ERROR) << "get spaceToBatchND -> paddings failed";
+    return nullptr;
+  }
+  primitive_c->set_padding(paddings);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteSpaceToBatchNDParser(tflite::BuiltinOperator_SPACE_TO_BATCH_ND,

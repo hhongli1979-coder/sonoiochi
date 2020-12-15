@@ -18,6 +18,7 @@
 #include "tools/converter/parser/tflite/tflite_while_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/while.h"
 
 namespace mindspore {
 namespace lite {
@@ -47,6 +48,28 @@ PrimitiveC *TfliteWhileParser::ParseLitePrimitive(const std::unique_ptr<tflite::
   primitive->value.type = schema::PrimitiveType_While;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteWhileParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::While();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new While failed";
+    return nullptr;
+  }
+  const auto &tflite_attr = tflite_op->builtin_options.AsWhileOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op while attr failed";
+    return nullptr;
+  }
+
+  primitive_c->set_cond_subgraph_index(tflite_attr->cond_subgraph_index);
+  primitive_c->set_body_subgraph_index(tflite_attr->body_subgraph_index);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteWhileParser(tflite::BuiltinOperator_WHILE, new TfliteWhileParser());

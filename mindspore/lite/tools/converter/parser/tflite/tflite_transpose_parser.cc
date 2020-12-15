@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_transpose_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/transpose.h"
 
 namespace mindspore {
 namespace lite {
@@ -43,6 +44,16 @@ PrimitiveC *TfliteTransposeParser::ParseLitePrimitive(const std::unique_ptr<tfli
   primitive->value.type = schema::PrimitiveType_Transpose;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteTransposeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new (std::nothrow) mindspore::Transpose();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Transpose failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteTransposeParser(tflite::BuiltinOperator_TRANSPOSE, new TfliteTransposeParser());

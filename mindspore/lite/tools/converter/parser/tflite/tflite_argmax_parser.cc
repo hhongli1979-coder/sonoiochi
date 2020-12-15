@@ -18,6 +18,7 @@
 #include <memory>
 #include <vector>
 #include <map>
+#include "c_ops/arg_max.h"
 
 namespace mindspore::lite {
 PrimitiveC *TfliteArgmaxParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
@@ -52,6 +53,44 @@ PrimitiveC *TfliteArgmaxParser::ParseLitePrimitive(const std::unique_ptr<tflite:
   primitive->value.type = schema::PrimitiveType_ArgMax;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteArgmaxParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::ArgMax();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ArgMax failed";
+    return nullptr;
+  }
+
+  // get axis attr
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  const auto &axis_tensor = tflite_subgraph->tensors.at(tflite_op->inputs[1]);
+  if (axis_tensor == nullptr) {
+    MS_LOG(ERROR) << "axis_tensor is nullptr";
+    return nullptr;
+  }
+  const auto &buf_data = tflite_model->buffers.at(axis_tensor->buffer);
+  if (buf_data == nullptr) {
+    MS_LOG(ERROR) << "the buf data is null";
+    return nullptr;
+  }
+  auto data_ptr = buf_data->data.data();
+  if (data_ptr == nullptr) {
+    MS_LOG(ERROR) << "the data is null";
+    return nullptr;
+  }
+  primitive_c->set_axis(*data_ptr);
+  primitive_c->set_keep_dims(false);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteArgmaxParser(tflite::BuiltinOperator_ARG_MAX, new TfliteArgmaxParser());

@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <map>
+#include "c_ops/batch_to_space.h"
 
 namespace mindspore::lite {
 PrimitiveC *TfliteBatchToSpaceParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
@@ -44,6 +45,34 @@ PrimitiveC *TfliteBatchToSpaceParser::ParseLitePrimitive(const std::unique_ptr<t
   primitive->value.type = schema::PrimitiveType_BatchToSpace;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteBatchToSpaceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                       const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::BatchToSpace();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new BatchToSpace failed";
+    return nullptr;
+  }
+
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  std::vector<int64_t> blockShape;
+  if (GetTfliteData(tflite_op->inputs[1], tflite_subgraph->tensors, tflite_model->buffers, blockShape)) {
+    MS_LOG(ERROR) << "get batchToSpace -> blockShape failed";
+    return nullptr;
+  }
+  primitive_c->set_block_size(blockShape.at(0));  // todo
+  std::vector<int64_t> crops;
+  if (GetTfliteData(tflite_op->inputs[2], tflite_subgraph->tensors, tflite_model->buffers, crops)) {
+    MS_LOG(ERROR) << "get batchToSpace -> crops failed";
+    return nullptr;
+  }
+  primitive_c->set_crops(crops);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteBatchToSpaceNDParser(tflite::BuiltinOperator_BATCH_TO_SPACE_ND,

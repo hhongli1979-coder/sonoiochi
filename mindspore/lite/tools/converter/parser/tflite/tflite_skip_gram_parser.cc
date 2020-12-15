@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_skip_gram_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/skip_gram.h"
 
 namespace mindspore {
 namespace lite {
@@ -46,6 +47,28 @@ PrimitiveC *TfliteSkipGramParser::ParseLitePrimitive(const std::unique_ptr<tflit
   primitive->value.type = schema::PrimitiveType_SkipGram;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteSkipGramParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                   const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::SkipGram();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new SkipGram failed";
+    return nullptr;
+  }
+
+  const auto &tflite_attr = tflite_op->builtin_options.AsSkipGramOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op attr failed";
+    return nullptr;
+  }
+  primitive_c->set_include_all_grams(tflite_attr->include_all_ngrams);
+  primitive_c->set_max_skip_size(tflite_attr->max_skip_size);
+  primitive_c->set_ngram_size(tflite_attr->ngram_size);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteSkiGramParser(tflite::BuiltinOperator_SKIP_GRAM, new TfliteSkipGramParser());

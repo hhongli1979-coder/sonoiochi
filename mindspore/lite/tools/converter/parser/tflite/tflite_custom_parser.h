@@ -23,7 +23,8 @@
 #include "tools/converter/parser/tflite/tflite_node_parser.h"
 #include "tools/converter/parser/tflite/tflite_node_parser_registry.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
 class TfliteCustomParser : public TfliteNodeParser {
  public:
   TfliteCustomParser() : TfliteNodeParser("Custom") {}
@@ -64,7 +65,34 @@ class TfliteCustomParser : public TfliteNodeParser {
 
   static STATUS BatchMatMul(const std::vector<uint8_t> &custom_attr, schema::CNodeT *op,
                             const std::unique_ptr<tflite::OperatorT> &tflite_op);
+
+  mindspore::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                               const std::unique_ptr<tflite::ModelT> &tflite_model) override;
+
+  static mindspore::PrimitiveC *DetectPostProcess(const std::vector<uint8_t> &custom_attr,
+                                                  const std::unique_ptr<tflite::OperatorT> &tflite_op);
+
+  static mindspore::PrimitiveC *AudioSpectrogram(const std::vector<uint8_t> &custom_attr);
+
+  static mindspore::PrimitiveC *Mfcc(const std::vector<uint8_t> &custom_attr);
+
+  static mindspore::PrimitiveC *Predict(const std::vector<uint8_t> &custom_attr);
+
+  static mindspore::PrimitiveC *Normalize();
+
+  static mindspore::PrimitiveC *ExtractFeatures();
+
+  mindspore::PrimitiveC *Rfft(const std::vector<uint8_t> &custom_attr,
+                              const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                              const std::unique_ptr<tflite::ModelT> &tflite_model);
+
+  static mindspore::PrimitiveC *FftReal();
+
+  static mindspore::PrimitiveC *FftImag();
+
+  static mindspore::PrimitiveC *Identity();
 };
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_CUSTOM_PARSER_H

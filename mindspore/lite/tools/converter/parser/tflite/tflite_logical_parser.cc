@@ -17,7 +17,9 @@
 #include "tools/converter/parser/tflite/tflite_logical_parser.h"
 #include <vector>
 #include <memory>
-#include <string>
+#include "c_ops/logical_and.h"
+#include "c_ops/logical_not.h"
+#include "c_ops/logical_or.h"
 
 namespace mindspore {
 namespace lite {
@@ -58,6 +60,49 @@ PrimitiveC *TfliteLogicalParser::ParseLitePrimitive(const std::unique_ptr<tflite
     primitive->value.value = attr.release();
   }
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteLogicalParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  const auto &opcode = tflite_model->operator_codes.at(tflite_op->opcode_index);
+  if (opcode == nullptr) {
+    MS_LOG(ERROR) << "opcode is nullptr";
+    return nullptr;
+  }
+  const auto tflite_op_type = opcode->builtin_code;
+  switch (tflite_op_type) {
+    case tflite::BuiltinOperator_LOGICAL_AND: {
+      auto primitive_c = new (std::nothrow) mindspore::LogicalAnd();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new LogicalAnd failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_LOGICAL_NOT: {
+      auto primitive_c = new (std::nothrow) mindspore::LogicalNot();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new LogicalNot failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_LOGICAL_OR: {
+      auto primitive_c = new (std::nothrow) mindspore::LogicalOr();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new LogicalOr failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    default: {
+      MS_LOG(ERROR) << "error type";
+      return nullptr;
+    }
+  }
 }
 
 TfliteNodeRegister g_tfliteLogicalAndParser(tflite::BuiltinOperator_LOGICAL_AND, new TfliteLogicalParser());

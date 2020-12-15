@@ -17,8 +17,10 @@
 #include "tools/converter/parser/tflite/tflite_conv_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/conv2d.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
 lite::PrimitiveC *TfliteConvParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
   const auto &tflite_subgraph = tflite_model->subgraphs.front();
@@ -77,5 +79,60 @@ lite::PrimitiveC *TfliteConvParser::ParseLitePrimitive(const std::unique_ptr<tfl
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::Conv2D();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Conv2D failed";
+    return nullptr;
+  }
+
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  const auto &tflite_attr = tflite_op->builtin_options.AsConv2DOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op: conv attr failed";
+    return nullptr;
+  }
+  primitive_c->set_group(1);
+  primitive_c->set_format(mindspore::Format_NHWC);
+  primitive_c->set_stride({tflite_attr->stride_h, tflite_attr->stride_w});
+  primitive_c->set_dilation({tflite_attr->dilation_h_factor, tflite_attr->dilation_w_factor});
+
+  // get padMode
+  auto padMode = GetPadModeMS(tflite_attr->padding);
+  primitive_c->set_pad_mode(padMode);
+
+  // get the conv op weight tensor
+  const auto &weight_tensor = tflite_subgraph->tensors.at(tflite_op->inputs[1]);
+  if (weight_tensor == nullptr) {
+    MS_LOG(ERROR) << "the weight tensor is null";
+    return nullptr;
+  }
+  auto weight_shape = weight_tensor->shape;
+  primitive_c->set_out_channel(weight_shape[0]);
+  primitive_c->set_kernel_size({weight_shape[1], weight_shape[2]});
+
+  const auto &dataTensor = tflite_subgraph->tensors.at(tflite_op->inputs[0]);
+  std::vector<int64_t> params;
+  int status = getPaddingParam(dataTensor, GetPadMode(tflite_attr->padding), tflite_attr->stride_h,
+                               tflite_attr->stride_w, weight_shape[1], weight_shape[2], &params);
+  if (status != RET_OK && status != RET_NO_CHANGE) {
+    MS_LOG(ERROR) << "get padding params failed";
+    return nullptr;
+  } else if (status == RET_OK) {
+    primitive_c->set_pad(params);
+  }
+
+  return primitive_c;
+}
+
 TfliteNodeRegister g_tfliteConv2DParser(tflite::BuiltinOperator_CONV_2D, new TfliteConvParser());
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

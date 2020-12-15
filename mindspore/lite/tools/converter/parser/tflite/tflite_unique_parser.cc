@@ -18,6 +18,7 @@
 #include "tools/converter/parser/tflite/tflite_unique_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/unique.h"
 
 namespace mindspore {
 namespace lite {
@@ -45,6 +46,16 @@ PrimitiveC *TfliteUniqueParser::ParseLitePrimitive(const std::unique_ptr<tflite:
   primitive->value.type = schema::PrimitiveType_Unique;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteUniqueParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new (std::nothrow) mindspore::Unique();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Unique failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteUniqueParser(tflite::BuiltinOperator_UNIQUE, new TfliteUniqueParser());

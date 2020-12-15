@@ -19,6 +19,7 @@
 #include <vector>
 #include <memory>
 #include <map>
+#include "c_ops/topk.h"
 
 namespace mindspore {
 namespace lite {
@@ -48,6 +49,19 @@ PrimitiveC *TfliteTopKV2Parser::ParseLitePrimitive(const std::unique_ptr<tflite:
   primitive->value.type = schema::PrimitiveType_TopK;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteTopKV2Parser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new (std::nothrow) mindspore::TopK();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new TopK failed";
+    return nullptr;
+  }
+
+  primitive_c->set_sorted(true);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteTopKV2Parser(tflite::BuiltinOperator_TOPK_V2, new TfliteTopKV2Parser());

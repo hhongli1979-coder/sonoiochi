@@ -23,7 +23,8 @@
 #include "tools/converter/parser/tflite/tflite_node_parser.h"
 #include "tools/converter/parser/tflite/tflite_node_parser_registry.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
 class TflitePoolingParser : public TfliteNodeParser {
  public:
   TflitePoolingParser() : TfliteNodeParser("node_name") {}
@@ -31,6 +32,23 @@ class TflitePoolingParser : public TfliteNodeParser {
   lite::PrimitiveC *ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                        const std::unique_ptr<tflite::ModelT> &tflite_model) override;
 };
-}  // namespace mindspore::lite
+
+class TfliteMaxPoolParser : public TfliteNodeParser {
+ public:
+  TfliteMaxPoolParser() : TfliteNodeParser("max_pool") {}
+
+  mindspore::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                               const std::unique_ptr<tflite::ModelT> &tflite_model) override;
+};
+
+class TfliteAvgPoolParser : public TfliteNodeParser {
+ public:
+  TfliteAvgPoolParser() : TfliteNodeParser("avg_pool") {}
+
+  mindspore::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                               const std::unique_ptr<tflite::ModelT> &tflite_model) override;
+};
+}  // namespace lite
+}  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_POOLING_PARSER_H

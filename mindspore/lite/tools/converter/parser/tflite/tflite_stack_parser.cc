@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_stack_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/stack.h"
 
 namespace mindspore {
 namespace lite {
@@ -48,6 +49,43 @@ PrimitiveC *TfliteStackParser::ParseLitePrimitive(const std::unique_ptr<tflite::
   primitive->value.type = schema::PrimitiveType_Stack;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteStackParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::Stack();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Stack failed";
+    return nullptr;
+  }
+
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+
+  const auto &tflite_attr = tflite_op->builtin_options.AsPackOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op stack attr failed";
+    return nullptr;
+  }
+  primitive_c->set_axis({tflite_attr->axis});
+  primitive_c->set_n(tflite_attr->values_count);
+
+  std::vector<int64_t> isScale;
+  auto &tensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(0));
+  if (tensor == nullptr) {
+    MS_LOG(ERROR) << "tensor is null";
+    return nullptr;
+  }
+  isScale.assign(tensor->shape.begin(), tensor->shape.end());
+  primitive_c->set_is_scale(isScale);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteStackParser(tflite::BuiltinOperator_PACK, new TfliteStackParser());

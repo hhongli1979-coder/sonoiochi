@@ -18,6 +18,7 @@
 #include "tools/converter/parser/tflite/tflite_unstack_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/unpack.h"
 
 namespace mindspore {
 namespace lite {
@@ -45,6 +46,26 @@ PrimitiveC *TfliteUnstackParser::ParseLitePrimitive(const std::unique_ptr<tflite
   primitive->value.type = schema::PrimitiveType_Unstack;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteUnstackParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::Unpack();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Unpack failed";
+    return nullptr;
+  }
+  const auto &tflite_attr = tflite_op->builtin_options.AsUnpackOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op Unpack attr failed";
+    return nullptr;
+  }
+  primitive_c->set_axis(tflite_attr->axis);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteUnstackParser(tflite::BuiltinOperator_UNPACK, new TfliteUnstackParser());

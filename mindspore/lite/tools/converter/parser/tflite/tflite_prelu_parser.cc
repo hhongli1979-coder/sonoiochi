@@ -18,6 +18,7 @@
 #include "tools/converter/parser/tflite/tflite_prelu_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/prelu.h"
 
 namespace mindspore {
 namespace lite {
@@ -38,6 +39,16 @@ PrimitiveC *TflitePReLUParser::ParseLitePrimitive(const std::unique_ptr<tflite::
   primitive->value.type = schema::PrimitiveType_PReLU;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TflitePReLUParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new (std::nothrow) mindspore::PReLU();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new PReLU failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tflitePReLUParser(tflite::BuiltinOperator_PRELU, new TflitePReLUParser());

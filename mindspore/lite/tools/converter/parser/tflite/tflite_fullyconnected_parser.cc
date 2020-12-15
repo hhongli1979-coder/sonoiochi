@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_fullyconnected_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/fusion/full_connection.h"
 
 namespace mindspore {
 namespace lite {
@@ -50,6 +51,31 @@ PrimitiveC *TfliteFullyConnectedParser::ParseLitePrimitive(const std::unique_ptr
   primitive->value.type = schema::PrimitiveType_FullConnection;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteFullyConnectedParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::FullConnection();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new FullConnection failed";
+    return nullptr;
+  }
+
+  const auto &tflite_attr = tflite_op->builtin_options.AsFullyConnectedOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op fully connect attr failed";
+    return nullptr;
+  }
+  primitive_c->set_activation_type(GetActivationFunctionTypeMS(tflite_attr->fused_activation_function));
+
+  bool hasBias = tflite_op->inputs.size() > 2 && tflite_op->inputs[2] != -1;
+  primitive_c->set_has_bias(hasBias);
+  primitive_c->set_axis(1);
+  primitive_c->set_use_axis(false);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteFullyConnectedParser(tflite::BuiltinOperator_FULLY_CONNECTED,

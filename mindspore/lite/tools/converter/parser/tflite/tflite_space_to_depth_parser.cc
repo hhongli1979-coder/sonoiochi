@@ -18,6 +18,7 @@
 #include "tools/converter/parser/tflite/tflite_space_to_depth_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/space_to_depth.h"
 
 namespace mindspore {
 namespace lite {
@@ -46,6 +47,27 @@ PrimitiveC *TfliteSpaceToDepthParser::ParseLitePrimitive(const std::unique_ptr<t
   primitive->value.type = schema::PrimitiveType_SpaceToDepth;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteSpaceToDepthParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                       const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::SpaceToDepth();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new SpaceToDepth failed";
+    return nullptr;
+  }
+
+  const auto &tflite_attr = tflite_op->builtin_options.AsSpaceToDepthOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op space to depth attr failed";
+    return nullptr;
+  }
+  primitive_c->set_block_size(tflite_attr->block_size);
+  primitive_c->set_format(mindspore::Format_NHWC);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteSpaceToDepthParser(tflite::BuiltinOperator_SPACE_TO_DEPTH, new TfliteSpaceToDepthParser());

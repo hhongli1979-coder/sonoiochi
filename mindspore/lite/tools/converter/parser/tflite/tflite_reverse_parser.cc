@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_reverse_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/reverse_v2.h"
 
 namespace mindspore {
 namespace lite {
@@ -43,6 +44,33 @@ PrimitiveC *TfliteReverseParser::ParseLitePrimitive(const std::unique_ptr<tflite
   primitive->value.type = schema::PrimitiveType_Reverse;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteReverseParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::ReverseV2();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ReverseV2 failed";
+    return nullptr;
+  }
+
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+
+  std::vector<int64_t> axis;
+  if (GetTfliteData(tflite_op->inputs.at(1), tflite_subgraph->tensors, tflite_model->buffers, axis)) {
+    MS_LOG(ERROR) << "get reverse -> axis failed";
+    return nullptr;
+  }
+  primitive_c->set_axis(axis);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteReverseParser(tflite::BuiltinOperator_REVERSE_V2, new TfliteReverseParser());

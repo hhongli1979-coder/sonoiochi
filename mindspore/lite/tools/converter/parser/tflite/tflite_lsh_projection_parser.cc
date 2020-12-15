@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_lsh_projection_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/lsh_projection.h"
 
 namespace mindspore {
 namespace lite {
@@ -48,6 +49,35 @@ PrimitiveC *TfliteLshProjectionParser::ParseLitePrimitive(const std::unique_ptr<
   primitive->value.type = schema::PrimitiveType_LshProjection;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteLshProjectionParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::LshProjection();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ArgMin failed";
+    return nullptr;
+  }
+
+  const auto &tflite_attr = tflite_op->builtin_options.AsLSHProjectionOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op LshProjection attr failed";
+    return nullptr;
+  }
+  switch (tflite_attr->type) {
+    case tflite::LSHProjectionType_SPARSE:
+      primitive_c->set_type(mindspore::LshProjectionType_SPARSE);
+      break;
+    case tflite::LSHProjectionType_DENSE:
+      primitive_c->set_type(mindspore::LshProjectionType_DENSE);
+      break;
+    default:
+      primitive_c->set_type(mindspore::LshProjectionType_UNKNOWN);
+  }
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteLshProjectionParser(tflite::BuiltinOperator_LSH_PROJECTION, new TfliteLshProjectionParser());

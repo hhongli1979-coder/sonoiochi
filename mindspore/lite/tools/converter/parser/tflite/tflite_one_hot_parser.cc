@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_one_hot_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/one_hot.h"
 
 namespace mindspore {
 namespace lite {
@@ -51,6 +52,26 @@ PrimitiveC *TfliteOneHotParser::ParseLitePrimitive(const std::unique_ptr<tflite:
   primitive->value.type = schema::PrimitiveType_OneHot;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteOneHotParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::OneHot();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new OneHot failed";
+    return nullptr;
+  }
+
+  const auto &tflite_attr = tflite_op->builtin_options.AsOneHotOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op onehot attr failed";
+    return nullptr;
+  }
+  primitive_c->set_axis(tflite_attr->axis);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteOneHotParser(tflite::BuiltinOperator_ONE_HOT, new TfliteOneHotParser());
