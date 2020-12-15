@@ -202,7 +202,7 @@ if (ENABLE_CPU AND (ENABLE_D OR ENABLE_GPU))
     )
 endif()
 
-if (ENABLE_SERVING OR ENABLE_TESTCASES)
+if (ENABLE_TESTCASES)
     file(GLOB_RECURSE LIBEVENT_LIB_LIST
             ${libevent_LIBPATH}/libevent*
             ${libevent_LIBPATH}/libevent_pthreads*
@@ -317,6 +317,18 @@ install(
     COMPONENT mindspore
 )
 
+## Public header files for minddata
+install(
+    FILES ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/constants.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/status.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/transforms.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/vision.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/vision_lite.h
+          ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/minddata_eager.h
+    DESTINATION ${INSTALL_BASE_DIR}/include/minddata/dataset/include
+    COMPONENT mindspore
+)
+
 ## config files
 install(
     FILES ${CMAKE_SOURCE_DIR}/config/op_info.config
@@ -324,29 +336,3 @@ install(
     COMPONENT mindspore
 )
 
-if (ENABLE_SERVING)
-    install(
-        TARGETS ms_serving
-        DESTINATION ${INSTALL_BASE_DIR}
-        COMPONENT mindspore
-    )
-
-    install(
-        FILES ${CMAKE_SOURCE_DIR}/build/mindspore/serving/ms_service_pb2.py
-              ${CMAKE_SOURCE_DIR}/build/mindspore/serving/ms_service_pb2_grpc.py
-        DESTINATION ${INSTALL_PY_DIR}
-        COMPONENT mindspore
-    )
-
-    install(
-        TARGETS inference
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
-
-    install(
-        FILES ${LIBEVENT_LIB_LIST}
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
-endif ()

@@ -204,7 +204,7 @@ int TensorList::CheckTensorListParam() {
 
 Tensor *TensorList::GetTensorIndex(int index) {
   // return tensor[index] ptr. With this function, you can modify tensors_[index] at will.
-  if (index < 0 || index > (this->ElementsNum() - 1)) {
+  if (index < 0 || index >= static_cast<int>(tensors_.size())) {
     MS_LOG(ERROR) << "index:" << index << " must in [0, " << this->ElementsNum() - 1 << "]!";
     return nullptr;
   }
@@ -228,9 +228,8 @@ bool TensorList::IsCompatibleShape(const Tensor *src) {
   if (static_cast<size_t>(src->ElementsNum()) != this->element_shape_.size()) {
     return false;
   }
-  if (src->data_type() != kNumberTypeInt) {
-    MS_LOG(ERROR) << "src tensor data_type:" << src->data_type()
-                  << " must be equal to \"kNumberTypeInt\":" << kNumberTypeInt;
+  if (src->data_type() != kNumberTypeInt && src->data_type() != kNumberTypeInt32) {
+    MS_LOG(ERROR) << "src tensor data_type:" << src->data_type() << " is not int";
     return false;
   }
   auto src_ptr = reinterpret_cast<int *>(src->data_c());
@@ -240,6 +239,18 @@ bool TensorList::IsCompatibleShape(const Tensor *src) {
     }
   }
   return true;
+}
+
+STATUS TensorList::Decode(const int *data) {
+  if (data == nullptr) {
+    MS_LOG(ERROR) << "data is nullptr";
+    return RET_ERROR;
+  }
+  tensors_data_type_ = TypeId(data[0]);
+  for (int j = 0; j < data[1]; ++j) {
+    element_shape_.push_back(data[2 + j]);
+  }
+  return RET_OK;
 }
 }  // namespace lite
 }  // namespace mindspore
