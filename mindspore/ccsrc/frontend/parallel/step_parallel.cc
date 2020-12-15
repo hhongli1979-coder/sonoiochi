@@ -672,7 +672,7 @@ void ReplaceOneOp(const Operator &replace_op, const CNodePtr &node) {
   std::string instance_name = CreateInstanceName(node, 0);
   std::vector<AnfNodePtr> replace_input;
   replace_input = ReplaceOpInput(replace_op, instance_name, node);
-  if (node->inputs().size == DROPOUT_DO_MASK_CNODE_INPUT_SIZE) {
+  if (node->inputs().size() == DROPOUT_DO_MASK_CNODE_INPUT_SIZE) {
     replace_input.push_back(node->input(3));
   }
   CNodePtr replace_node = func_graph->NewCNode(replace_input);
