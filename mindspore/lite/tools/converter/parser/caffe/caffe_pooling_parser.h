@@ -37,6 +37,16 @@ class CaffePoolingParser : public CaffeNodeParser {
   static STATUS ParseWindows(const caffe::PoolingParameter &poolingParam, schema::PoolingT *attr);
 
   static STATUS ParsePoolingMode(const caffe::PoolingParameter &poolingParam, schema::PoolingT *attr);
+
+  mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
+
+  static STATUS ParsePads(const caffe::PoolingParameter &poolingParam, std::vector<int64_t> *pad);
+
+  static STATUS ParseStrides(const caffe::PoolingParameter &poolingParam, std::vector<int64_t> *strides);
+
+  static STATUS ParseWindows(const caffe::PoolingParameter &poolingParam, std::vector<int64_t> *windows);
+
+  mindspore::Format ParseRoundMode(const caffe::PoolingParameter &poolingParam);
 };
 }  // namespace lite
 }  // namespace mindspore

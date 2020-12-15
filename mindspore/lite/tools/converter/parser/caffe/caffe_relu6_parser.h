@@ -28,6 +28,7 @@ class CaffeRelu6Parser : public CaffeNodeParser {
   ~CaffeRelu6Parser() override = default;
 
   PrimitiveC *ParseLitePrimitive(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
+  mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
 };
 }  // namespace lite
 }  // namespace mindspore

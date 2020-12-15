@@ -18,6 +18,7 @@
 #include <cmath>
 #include <memory>
 #include "tools/common/tensor_util.h"
+#include "c_ops/batch_norm.h"
 
 namespace mindspore {
 namespace lite {
@@ -58,6 +59,38 @@ PrimitiveC *CaffeBatchNormParser::ParseLitePrimitive(const caffe::LayerParameter
   primitive->value.type = schema::PrimitiveType_BatchNorm;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *CaffeBatchNormParser::Parse(const caffe::LayerParameter &proto,
+                                                   const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::BatchNorm();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new BatchNorm failed";
+    return nullptr;
+  }
+
+  const caffe::BatchNormParameter &batchNormParam = proto.batch_norm_param();
+  if (proto.bottom_size() != 1) {
+    MS_LOG(ERROR) << "Layer " << proto.name().c_str() << "bottom numbers is error, it must be 1, but is "
+                  << proto.bottom_size();
+    return nullptr;
+  }
+  if (proto.top_size() != 1) {
+    MS_LOG(ERROR) << "Layer " << proto.name().c_str() << "top numbers is error, it must be 1, but is "
+                  << proto.top_size();
+    return nullptr;
+  }
+
+  float epsilon = 1e-5;
+  if (batchNormParam.has_eps() && std::fabs(1e-5 - batchNormParam.eps()) >= 1e-9) {
+    epsilon = batchNormParam.eps();
+  }
+  primitive_c->set_epsilon(epsilon);
+
+  primitive_c->set_is_training(false);
+  primitive_c->set_format(mindspore::NCHW);
+
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffeBatchNormParser("BatchNorm", new CaffeBatchNormParser());

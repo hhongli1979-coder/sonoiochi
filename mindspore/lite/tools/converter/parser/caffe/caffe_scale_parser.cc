@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/caffe/caffe_scale_parser.h"
 #include <memory>
+#include "c_ops/scale.h"
 
 namespace mindspore {
 namespace lite {
@@ -60,6 +61,27 @@ STATUS CaffeScaleParser::GetAxisIndex(const int32_t &axis, uint32_t *axis_index)
 
   *axis_index = (axis + 4) % 4;
   return RET_OK;
+}
+
+mindspore::PrimitiveC *CaffeScaleParser::Parse(const caffe::LayerParameter &proto,
+                                               const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::Scale();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Scale failed";
+    return nullptr;
+  }
+
+  const caffe::ScaleParameter &scaleParam = weight.scale_param();
+  if (scaleParam.has_axis()) {
+    uint32_t axis_index = 1;
+    if (GetAxisIndex(scaleParam.axis(), &axis_index)) {
+      MS_LOG(ERROR) << "scale get axis failed for layer " << weight.name().c_str();
+      return nullptr;
+    }
+  }
+  primitive_c->set_axis(1);
+
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffeScaleParser("Scale", new CaffeScaleParser());

@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/caffe/caffe_permute_parser.h"
 #include <memory>
+#include "c_ops/transpose.h"
 
 namespace mindspore {
 namespace lite {
@@ -37,6 +38,16 @@ PrimitiveC *CaffePermuteParser::ParseLitePrimitive(const caffe::LayerParameter &
   primitive->value.type = schema::PrimitiveType_Transpose;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *CaffePermuteParser::Parse(const caffe::LayerParameter &proto,
+                                                 const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::Transpose();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Transpose failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffePermuteParser("Permute", new CaffePermuteParser());

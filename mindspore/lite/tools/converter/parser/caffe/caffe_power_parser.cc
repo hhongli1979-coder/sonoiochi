@@ -17,6 +17,7 @@
 #include "tools/converter/parser/caffe/caffe_power_parser.h"
 #include <memory>
 #include <vector>
+#include "c_ops/power.h"
 
 namespace mindspore {
 namespace lite {
@@ -43,6 +44,36 @@ PrimitiveC *CaffePowerParser::ParseLitePrimitive(const caffe::LayerParameter &pr
   primitive->value.type = schema::PrimitiveType_Power;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *CaffePowerParser::Parse(const caffe::LayerParameter &proto,
+                                               const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::Power();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Power failed";
+    return nullptr;
+  }
+
+  const caffe::PowerParameter &powerParam = proto.power_param();
+  float power = 1.0;
+  float scale = 1.0;
+  float shift = 0.0;
+  if (proto.has_power_param()) {
+    if (powerParam.has_power()) {
+      power = powerParam.power();
+    }
+    if (powerParam.has_scale()) {
+      power = powerParam.scale();
+    }
+    if (powerParam.has_shift()) {
+      power = powerParam.shift();
+    }
+  }
+  primitive_c->set_power(power);
+  primitive_c->set_scale(scale);
+  primitive_c->set_shift(shift);
+
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffePowerParser("Power", new CaffePowerParser());

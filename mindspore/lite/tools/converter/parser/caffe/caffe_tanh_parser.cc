@@ -34,6 +34,10 @@ PrimitiveC *CaffeTanhParser::ParseLitePrimitive(const caffe::LayerParameter &pro
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *CaffeTanhParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  return nullptr;
+}
+
 CaffeNodeRegistrar g_caffeTanhParser("TanH", new CaffeTanhParser());
 }  // namespace lite
 }  // namespace mindspore

@@ -41,6 +41,10 @@ PrimitiveC *CaffeReluParser::ParseLitePrimitive(const caffe::LayerParameter &pro
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *CaffeReluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  return nullptr;
+}
+
 CaffeNodeRegistrar g_caffeReluParser("ReLU", new CaffeReluParser());
 }  // namespace lite
 }  // namespace mindspore
