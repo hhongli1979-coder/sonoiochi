@@ -1572,7 +1572,7 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const OpRunInf
   graph_sum_++;
   std::vector<AnfNodePtr> inputs;
   // set input[0]
-  PrimitivePtr op_prim = op_run_info.primitive;
+  PrimitivePtr op_prim = std::make_shared<Primitive>(*op_run_info.primitive);
   MS_EXCEPTION_IF_NULL(op_prim);
   inputs.push_back(std::make_shared<ValueNode>(op_prim));
   // set input parameter
@@ -1612,6 +1612,7 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const OpRunInf
   CreateOutputNode(cnode, graph);
   graph->SetInputNodes();
   UnifyMindIR(graph);
+  opt::BackendCommonOptimization(graph);
   return graph;
 }
 
