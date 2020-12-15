@@ -17,12 +17,12 @@
 #include "c_ops/leaky_relu.h"
 
 namespace mindspore {
-void LeakyRelu::Init(const float &negative_slope) { this->set_negativeSlope(negative_slope); }
+void LeakyRelu::Init(const float &negative_slope) { this->set_negative_slope(negative_slope); }
 
-void LeakyRelu::set_negativeSlope(const float &negative_slope) {
+void LeakyRelu::set_negative_slope(const float &negative_slope) {
   this->AddAttr(kNegativeSlope, MakeValue(negative_slope));
 }
-float LeakyRelu::get_negativeSlope() const { return GetValue<float>(GetAttr(kNegativeSlope)); }
+float LeakyRelu::get_negative_slope() const { return GetValue<float>(GetAttr(kNegativeSlope)); }
 
 REGISTER_PRIMITIVE_C(kNameLeakyRelu, LeakyRelu);
 }  // namespace mindspore
