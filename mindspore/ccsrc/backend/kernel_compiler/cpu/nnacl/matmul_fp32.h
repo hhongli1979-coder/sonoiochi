@@ -23,7 +23,7 @@
 #include "backend/kernel_compiler/cpu/common/matmul_parameter.h"
 #include "backend/kernel_compiler/cpu/common/op_base.h"
 #include <nmmintrin.h>
-
+#include <immintrin.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
