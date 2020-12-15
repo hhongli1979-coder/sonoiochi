@@ -166,7 +166,7 @@ KernelWithIndex AnfRuntimeAlgorithm::VisitKernel(const AnfNodePtr &anf_node, siz
       auto item_idx = GetValue<int64_t>(value_node->value());
       return VisitKernel(cnode->input(kRealInputNodeIndexInTupleGetItem), LongToSize(item_idx));
     } else if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimUpdateState)) {
-      return VisitKernel(cnode->input(kDependAttachNodeIndex), 0);
+      return VisitKernel(cnode->input(kUpdateStateRealInput), 0);
     } else if (IsOneOfPrimitive(input0, follow_first_input_prims)) {
       return VisitKernel(cnode->input(kRealInputIndexInDepend), 0);
     } else {
@@ -209,7 +209,7 @@ KernelWithIndex AnfRuntimeAlgorithm::VisitKernelWithReturnType(const AnfNodePtr 
     return item_with_index_tmp;
   }
   if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimUpdateState)) {
-    return VisitKernelWithReturnType(cnode->input(kDependAttachNodeIndex), index, visit_nop_node, return_types);
+    return VisitKernelWithReturnType(cnode->input(kUpdateStateRealInput), index, visit_nop_node, return_types);
   }
   if (IsOneOfPrimitiveCNode(cnode, follow_first_input_prims)) {
     return VisitKernelWithReturnType(cnode->input(kRealInputIndexInDepend), index, visit_nop_node, return_types);
