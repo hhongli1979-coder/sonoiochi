@@ -41,30 +41,30 @@ void RowMajor2Col6Major(const float *src_ptr, float *dst_ptr, size_t row, size_t
 void RowMajor2Col8Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col);
 void RowMajor2Col12Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col);
 void RowMajor2Col16Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col);
-#ifdef ENABLE_ARM
-void MatVecMulFp32(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int col);
-#endif
-#ifdef ENABLE_ARM64
-void MatmulFloatNeon64(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
-                       int col, size_t stride, size_t writeNhwc, size_t WriteWino);
-void MatmulFloatNeon64Opt(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
-                          int col, size_t stride, size_t write_mode);
-#elif ENABLE_ARM32
-void MatmulFloatNeon32(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
-                       int col, int stride, size_t writeNhwc, size_t WriteWino);
-void MatmulFloatNeon32Opt(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
-                          int col, int stride, int write_mode);
-#elif ENABLE_SSE
-#include <x86intrin.h>
+//#ifdef ENABLE_ARM
+//void MatVecMulFp32(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int col);
+//#endif
+//#ifdef ENABLE_ARM64
+//void MatmulFloatNeon64(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
+//                       int col, size_t stride, size_t writeNhwc, size_t WriteWino);
+//void MatmulFloatNeon64Opt(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
+//                          int col, size_t stride, size_t write_mode);
+//#elif ENABLE_ARM32
+//void MatmulFloatNeon32(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
+//                       int col, int stride, size_t writeNhwc, size_t WriteWino);
+//void MatmulFloatNeon32Opt(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
+//                          int col, int stride, int write_mode);
+//#elif ENABLE_SSE
+//#include <x86intrin.h>
 void MatmulFloatSse64(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
                       int col, int stride, size_t writeNhwc, size_t WriteWino);
 void MatmulFloatSse64Opt(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
                          int col, int stride, int write_mode);
-#ifdef ENABLE_AVX
+//#ifdef ENABLE_AVX
 void MatmulFloatAvxOpt(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
                        int col, int stride, int write_mode);
-#endif
-#endif
+//#endif
+//#endif
 
 #ifdef ENABLE_NNACL_INFER_SHAPE
 int MatMulInferShape(int **in_shape, int in_num, size_t *dim_size, int *out_shape, int *in_format, int *out_format,

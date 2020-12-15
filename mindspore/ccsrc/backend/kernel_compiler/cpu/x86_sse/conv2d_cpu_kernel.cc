@@ -150,11 +150,11 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   dst_ptr = reinterpret_cast<float *>(outputs[0]->addr);
 
   int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
-#ifdef ENABLE_AVX
+//#ifdef ENABLE_AVX
   const int oc_block = C16NUM;
-#else
-  const int oc_block = C8NUM;
-#endif
+//#else
+//  const int oc_block = C8NUM;
+//#endif
   int oc_block_num = UP_DIV(conv_param_->output_channel_, C8NUM);
   int pack_weight_size = oc_block_num * oc_block * conv_param_->input_channel_ * kernel_plane;
 
@@ -165,13 +165,13 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     return false;
   }
   memset(packed_weight_, 0, pack_weight_size * sizeof(float));
-#ifdef ENABLE_AVX
+//#ifdef ENABLE_AVX
   RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
                      conv_param_->input_channel_ * kernel_plane);
-#else
-  RowMajor2Col8Major(origin_weight, packed_weight_, conv_param_->output_channel_,
-                     conv_param_->input_channel_ * kernel_plane);
-#endif
+//#else
+//  RowMajor2Col8Major(origin_weight, packed_weight_, conv_param_->output_channel_,
+//                     conv_param_->input_channel_ * kernel_plane);
+//#endif
 
   bias_data_ = reinterpret_cast<float *>(malloc(oc_block_num * sizeof(float)));
   if (bias_data_ == nullptr) {
@@ -188,16 +188,16 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   }
 
   // init temp buffer int in_channel = conv_param_->input_channel_;
-#ifdef ENABLE_AVX
+//#ifdef ENABLE_AVX
   int unit_size =
     conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * C6NUM * thread_count_;
-#elif ENABLE_SSE
-  int unit_size =
-    conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * C4NUM * thread_count_;
-#else
-  int unit_size =
-    conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * C12NUM * thread_count_;
-#endif
+//#elif ENABLE_SSE
+//  int unit_size =
+//    conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * C4NUM * thread_count_;
+//#else
+//  int unit_size =
+//    conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * C12NUM * thread_count_;
+//#endif
   packed_input_ = reinterpret_cast<float *>(malloc(unit_size * sizeof(float)));
   if (packed_input_ == nullptr) {
     MS_LOG(ERROR) << "malloc packed input failed.";

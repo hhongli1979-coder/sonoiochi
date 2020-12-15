@@ -849,19 +849,19 @@ void MatMul4x8(const float *a, const float *b, float *dst, const float *bias, Ac
 
 void MatMulOpt(const float *a, const float *b, float *c, const float *bias, ActType act_type, int deep, int row,
                int col, size_t stride, int out_type) {
-#ifdef ENABLE_ARM64
-  if (out_type == OutType_C8) {
-    MatmulFloatNeon64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
-  } else {
-    MatmulFloatNeon64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
-  }
-#elif ENABLE_ARM32
-  if (out_type == OutType_C8) {
-    MatmulFloatNeon32(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
-  } else {
-    MatmulFloatNeon32Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
-  }
-#elif ENABLE_AVX
+//#ifdef ENABLE_ARM64
+//  if (out_type == OutType_C8) {
+//    MatmulFloatNeon64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
+//  } else {
+//    MatmulFloatNeon64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
+//  }
+//#elif ENABLE_ARM32
+//  if (out_type == OutType_C8) {
+//    MatmulFloatNeon32(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
+//  } else {
+//    MatmulFloatNeon32Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
+//  }
+//#elif ENABLE_AVX
   if (out_type == OutType_Nhwc) {
 #ifdef WIN32
     MatMul6x16(a, b, c, bias, act_type, deep, row, col, stride, out_type);
@@ -873,15 +873,15 @@ void MatMulOpt(const float *a, const float *b, float *c, const float *bias, ActT
   } else {
     MatmulFloatSse64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
   }
-#elif ENABLE_SSE
-  if (out_type == OutType_C8) {
-    MatmulFloatSse64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
-  } else {
-    MatmulFloatSse64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
-  }
-#else
-  MatMul12x8(a, b, c, bias, act_type, deep, row, col, stride, out_type);
-#endif
+//#elif ENABLE_SSE
+//  if (out_type == OutType_C8) {
+//    MatmulFloatSse64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
+//  } else {
+//    MatmulFloatSse64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
+//  }
+//#else
+//  MatMul12x8(a, b, c, bias, act_type, deep, row, col, stride, out_type);
+//#endif
 }
 
 void MatVecMul(const float *a, const float *b, float *c, const float *bias, ActType act_type, int depth, int col) {
