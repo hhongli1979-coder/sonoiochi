@@ -190,6 +190,10 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
     std::make_shared<RowTensorEliminater>(), "row_tensor_eliminate",
     {prim::kPrimRowTensorGetIndices, prim::kPrimRowTensorGetValues, prim::kPrimRowTensorGetDenseShape});
 
+  // RowTensorAddZerosLike Eliminate
+  row_tensor_add_zeros_like_ = MakeSubstitution(
+    std::make_shared<RowTensorAddZerosLike>(), "row_tensor_add_zeros_like", prim::kPrimRowTensorAdd);
+
   // SparseTensor Eliminate
   sparse_tensor_eliminate_ = MakeSubstitution(
     std::make_shared<SparseTensorEliminater>(), "sparse_tensor_eliminate",
