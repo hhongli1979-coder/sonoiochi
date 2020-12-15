@@ -61,6 +61,7 @@ static void RowMajor2Row4MajorStride(const float *src_ptr, float *dst_ptr, int r
 }
 #endif
 
+#ifndef ENABLE_ARM32
 static void RowMajor2Row8MajorStride(const float *src_ptr, float *dst_ptr, int row, int col, int lead) {
   for (int r = 0; r < row; r++) {
     const float *src = src_ptr + r * lead;
@@ -72,8 +73,8 @@ static void RowMajor2Row8MajorStride(const float *src_ptr, float *dst_ptr, int r
   }
   return;
 }
+#endif
 
-#ifndef ENABLE_ARM32
 static void RowMajor2Row12MajorStride(const float *src_ptr, float *dst_ptr, int row, int col, int lead) {
   for (int r = 0; r < row; r++) {
     const float *src = src_ptr + r * lead;
@@ -251,8 +252,8 @@ static void RowMajor2Col12MajorStride(const float *src_ptr, float *dst_ptr, size
   }
   return;
 }
-#endif
 
+#ifndef ENABLE_ARM32
 static void RowMajor2Col8MajorStride(const float *src_ptr, float *dst_ptr, size_t row, size_t col, int lead) {
   size_t row8 = row / C8NUM * C8NUM;
 #ifdef ENABLE_ARM64
@@ -419,6 +420,8 @@ static void RowMajor2Col8MajorStride(const float *src_ptr, float *dst_ptr, size_
   }
   return;
 }
+#endif
+
 #ifdef ENABLE_ARM32
 static void RowMajor2Col4MajorStride(const float *src_ptr, float *dst_ptr, size_t row, size_t col, int lead) {
   size_t row8 = row / C4NUM * C4NUM;
@@ -502,28 +505,13 @@ void GemmMatmul(int ta, int tb, int M, int N, int K, float alpha, const float *m
 
 void GemmMatmulPlus(int ta, int tb, int M, int N, int K, float alpha, const float *mat_a, int lda, const float *mat_b,
                     int ldb, float beta, float *mat_c, int ldc, float *workspace, GemmCb *gcb) {
-#ifdef ENABLE_ARM32
-  const int num = C4NUM;
-#else
   const int num = C12NUM;
-#endif
   float *output = mat_c;
   float *fworkspace = workspace;
   int incremental = (beta < 0.f) || (beta > 0.f);
   float *mat_a_input = (float *)mat_a;
   float *mat_b_input = (float *)mat_b;
 
-#ifdef ENABLE_ARM32
-  if (!gcb->ca) {
-    mat_a_input = fworkspace;
-    fworkspace += MatSize(M, K, num);
-    if (ta) {
-      RowMajor2Row4MajorStride(mat_a, mat_a_input, K, M, lda);
-    } else {
-      RowMajor2Col4MajorStride(mat_a, mat_a_input, M, K, lda);
-    }
-  }
-#else
   if (!gcb->ca) {
     mat_a_input = fworkspace;
     fworkspace += MatSize(M, K, num);
@@ -533,7 +521,17 @@ void GemmMatmulPlus(int ta, int tb, int M, int N, int K, float alpha, const floa
       RowMajor2Col12MajorStride(mat_a, mat_a_input, M, K, lda);
     }
   }
-#endif
+#ifdef ENABLE_ARM32
+  if (!gcb->cb) {
+    mat_b_input = fworkspace;
+    fworkspace += MatSize(N, K, C4NUM);
+    if (tb) {
+      RowMajor2Col4MajorStride(mat_b, mat_b_input, N, K, ldb);
+    } else {
+      RowMajor2Row4MajorStride(mat_b, mat_b_input, K, N, ldb);
+    }
+  }
+#else
   if (!gcb->cb) {
     mat_b_input = fworkspace;
     fworkspace += MatSize(N, K, C8NUM);
@@ -543,6 +541,7 @@ void GemmMatmulPlus(int ta, int tb, int M, int N, int K, float alpha, const floa
       RowMajor2Row8MajorStride(mat_b, mat_b_input, K, N, ldb);
     }
   }
+#endif
   if (incremental) output = fworkspace;
   MatMulOpt(mat_a_input, mat_b_input, output, gcb->bias, gcb->atype, K, M, N, ldc, OutType_Nhwc);
   if (incremental) addv(output, mat_c, beta, M, N, ldc);
