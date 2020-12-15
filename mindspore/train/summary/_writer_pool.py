@@ -120,10 +120,13 @@ class WriterPool(ctx.Process):
         for writer in self._writers[:]:
             try:
                 writer.write(plugin, data)
-            except RuntimeError as e:
-                logger.warning(e.args[0])
+            except RuntimeError as exc:
+                logger.warning(exc.args[0])
                 self._writers.remove(writer)
                 writer.close()
+            except OSError as exc:
+                logger.error(str(exc))
+                raise
 
     def _flush(self):
         """Flush the writers in the subprocess."""

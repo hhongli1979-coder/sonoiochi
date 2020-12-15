@@ -53,7 +53,7 @@ class BaseWriter:
         metadata_length = 8 + 4 + 4
         required_length = len(data) + metadata_length
         if self.writer and disk_usage(self._filepath).free < required_length * FREE_DISK_SPACE_TIMES:
-            raise RuntimeError(f"The disk space may be soon exhausted by the '{self._filepath}'.")
+            raise OSError(f"The disk space may be soon exhausted by the '{self._filepath}'.")
         if self._max_file_size is None:
             self.writer.Write(data)
         elif self._max_file_size >= required_length:
