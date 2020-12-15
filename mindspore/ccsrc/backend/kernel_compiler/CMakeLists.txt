@@ -44,8 +44,9 @@ if (ENABLE_CPU)
         "cpu/*.cc" "cpu/*.c"
     )
     file(GLOB_RECURSE CPU_ASSEMBLY_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-            "cpu/assembly/*.S"
+            "cpu/*.S"
             )
+    set_property(SOURCE ${CPU_ASSEMBLY_LIST} PROPERTY LANGUAGE C)
     if (NOT ENABLE_MPI)
         list(REMOVE_ITEM CPU_SRC_LIST "cpu/allgather_cpu_kernel.cc")
         list(REMOVE_ITEM CPU_SRC_LIST "cpu/reduce_scatter_cpu_kernel.cc")
@@ -88,6 +89,6 @@ if (ENABLE_GPU)
 	# add_library(_mindspore_kernel_cuda_obj OBJECT ${CUDA_SRC_LIST})
 endif()
 
-set_property(SOURCE ${KERNEL_SRC_LIST} ${CPU_SRC_LIST} ${GPU_SRC_LIST} ${D_SRC_LIST}
+set_property(SOURCE ${KERNEL_SRC_LIST} ${CPU_SRC_LIST} ${GPU_SRC_LIST} ${D_SRC_LIST} ${CPU_ASSEMBLY_LIST}
     PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_KERNEL)
 add_library(_mindspore_backend_kernel_compiler_obj OBJECT ${KERNEL_SRC_LIST} ${CPU_SRC_LIST} ${GPU_SRC_LIST} ${D_SRC_LIST} ${CPU_ASSEMBLY_LIST})
