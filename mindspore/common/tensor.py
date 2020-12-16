@@ -86,6 +86,7 @@ class Tensor(Tensor_):
         else:
             Tensor_.__init__(self, input_data, dtype)
         self._virtual_flag = False
+        self.size = self.size()
 
     def __repr__(self):
         Tensor_.data_sync(self, False)
