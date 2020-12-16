@@ -149,6 +149,23 @@ class ConvertSwitchReplacement : public OptimizerCaller {
     return nullptr;
   }
 };
+
+// {prim::kPrimSwitch, {prim::kPrimDepend, ValueNode, X}, G1, G2} ->
+// {prim::kPrimDepend, {prim::kPrimSwitch, ValueNode, G1, G2}, X}
+class ExchangeSwitchDependValue : public OptimizerCaller {
+ public:
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    if (!node->isa<CNode>() || node->func_graph() == nullptr) {
+      return nullptr;
+    }
+
+    PatternNode<AnfNodePtr> cond, true_br, false_br, v, x;
+    MATCH_REPLACE_IF(node, PPrimitive(prim::kPrimSwitch, PPrimitive(prim::kPrimDepend, v, x), true_br, false_br),
+                     PPrimitive(prim::kPrimDepend, PPrimitive(prim::kPrimSwitch, v, true_br, false_br), x),
+                     IsVNode(v.GetNode(node)));
+    return nullptr;
+  }
+};
 }  // namespace irpass
 }  // namespace opt
 }  // namespace mindspore

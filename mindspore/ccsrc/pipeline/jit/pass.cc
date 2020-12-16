@@ -89,6 +89,8 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig a_1 = opt::OptPassConfig({
     irpass.switch_layer_defer_inline_,
     irpass.switch_simplify_,
+    irpass.exchange_switch_depend_value_,
+    irpass.float_depend_g_call_,
 
     // Safe inlining
     irpass.inline_,
