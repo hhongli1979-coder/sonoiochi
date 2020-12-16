@@ -1083,26 +1083,24 @@ class AutoMonadConverter {
   }
 
   void InsertStateDepend(const AnfNodePtr &state) {
-    auto return_value = GetReturnValueNode();
-    AnfNodePtr dependancy = state;
-
-    // Insert a StopGradient node for dependancy.
+    // Insert a StopGradient node before Depend,
+    // since monad state never contribute to gradient.
     auto stop_grad = NewValueNode(prim::kPrimStopGradient);
     auto stop_grad_cnode = func_graph_->NewCNode({stop_grad, state});
     stop_grad_cnode->set_abstract(state->abstract());
-    dependancy = stop_grad_cnode;
 
     // Insert Depend node and set it as output.
     auto depend = NewValueNode(prim::kPrimDepend);
-    auto depend_cnode = func_graph_->NewCNode({depend, return_value, dependancy});
-    depend_cnode->set_abstract(return_value->abstract());
+    auto output = GetGraphOutput();
+    auto depend_cnode = func_graph_->NewCNode({depend, output, stop_grad_cnode});
+    depend_cnode->set_abstract(output->abstract());
     func_graph_->set_output(depend_cnode);
   }
 
-  AnfNodePtr GetReturnValueNode() {
-    auto return_node = func_graph_->get_return();
-    if (return_node && return_node->inputs().size() > 1) {
-      return return_node->input(1);
+  AnfNodePtr GetGraphOutput() {
+    auto output = func_graph_->output();
+    if (output != nullptr) {
+      return output;
     }
     return NewValueNode(kNone);
   }
