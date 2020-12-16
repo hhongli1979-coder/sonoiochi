@@ -83,7 +83,7 @@ mv mindspore-*/* msl/
 rm -rf mindspore-*
 
 # Convert the dataset into the package
-./prepare_dataset.sh ${PLACES_DATA_PATH}
+./prepare_dataset.sh ${PLACES_DATA_PATH} || exit 1
 cp -r dataset ${PACKAGE}
 
 echo "==========Compiling============"
