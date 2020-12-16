@@ -232,21 +232,21 @@ def ms_function(fn=None, obj=None, input_signature=None):
         equal to the case when `fn` is not None.
 
     Examples:
-        >>> from mindspore.ops import  functional as F
+        >>> from mindspore.ops import functional as F
         ...
         >>> def tensor_add(x, y):
-        ...     z = F.tensor_add(x, y)
+        ...     z = x + y
         ...     return z
         ...
         >>> @ms_function
         ... def tensor_add_with_dec(x, y):
-        ...     z = F.tensor_add(x, y)
+        ...     z = x + y
         ...     return z
         ...
         >>> @ms_function(input_signature=(MetaTensor(mindspore.float32, (1, 1, 3, 3)),
         ...                               MetaTensor(mindspore.float32, (1, 1, 3, 3))))
         ... def tensor_add_with_sig(x, y):
-        ...     z = F.tensor_add(x, y)
+        ...     z = x + y
         ...     return z
         ...
         >>> x = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
@@ -421,6 +421,7 @@ class _Executor:
             Bool, if the graph has been compiled before, return False, else return True.
         """
         from mindspore import nn
+        from mindspore.ops.composite import GradOperation
 
         class InputsToAttrCell(nn.Cell):
             """The cell that converts non-tensor inputs to attr."""
@@ -457,17 +458,21 @@ class _Executor:
                 logger.debug("%r graph has existed.", phase)
                 return phase, False
 
-            if getattr(obj, "support_non_tensor_inputs", None):
-                attrs = {}
-                inputs = []
-                for key, value in dic.items():
-                    if not isinstance(value, (Tensor, MetaTensor)):
-                        attrs[key] = value
-                    else:
-                        inputs.append(value)
-                if attrs:
-                    inputs_to_attr_cell = InputsToAttrCell(obj, args_names, attrs)
-                    return self.compile(inputs_to_attr_cell, *inputs, phase=phase)
+        if getattr(obj, "support_non_tensor_inputs", None):
+            for i in obj.__dict__.values():
+                if isinstance(i, GradOperation):
+                    raise ValueError("Not support set 'support_non_tensor_inputs' to the 'True' for grad net, "
+                                     "only support forward net.")
+            attrs = {}
+            inputs = []
+            for key, value in dic.items():
+                if not isinstance(value, (Tensor, MetaTensor)):
+                    attrs[key] = value
+                else:
+                    inputs.append(value)
+            if attrs:
+                inputs_to_attr_cell = InputsToAttrCell(obj, args_names, attrs)
+                return self.compile(inputs_to_attr_cell, *inputs, phase=phase)
 
         obj.check_names()
         _check_full_batch()

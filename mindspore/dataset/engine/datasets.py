@@ -52,7 +52,7 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_generatordataset, check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat, \
     check_random_dataset, check_split, check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, \
     check_paddeddataset, check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send, replace_none
-from ..core.config import get_callback_timeout
+from ..core.config import get_callback_timeout, _init_device_info
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
 
 try:
@@ -141,11 +141,19 @@ class Dataset:
         self._sync = False
 
     def create_ir_tree(self):
+        """
+        Internal method to create an IR tree.
+
+        Returns:
+            ir_tree, The onject of the IR tree.
+            dataset, the root dataset of the IR tree.
+        """
         parent = self.parent
         self.parent = []
         dataset = copy.deepcopy(self)
         ir_tree = dataset.parse_tree()
         self.parent = parent
+        _init_device_info()
         return ir_tree, dataset
 
     def parse_tree(self):
@@ -488,7 +496,8 @@ class Dataset:
                 parallel (default=None, the value from the configuration will be used).
             python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker processes. This
                 option could be beneficial if the Python operation is computational heavy (default=False).
-            cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+            cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+                (default=None which means no cache is used).
             callbacks: (DSCallback, list[DSCallback], optional): List of Dataset callbacks to be called (Default=None).
 
 
@@ -2241,7 +2250,8 @@ class MapDataset(Dataset):
             in parallel (default=None).
         python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker process. This
             option could be beneficial if the Python operation is computational heavy (default=False).
-        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None which means no cache is used).
         callbacks: (DSCallback, list[DSCallback], optional): List of Dataset callbacks to be called (Default=None)
 
         Raises:
@@ -2980,7 +2990,8 @@ class ImageFolderDataset(MappableDataset):
             into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None which means no cache is used).
 
     Raises:
         RuntimeError: If sampler and shuffle are specified at the same time.
@@ -3128,7 +3139,8 @@ class MnistDataset(MappableDataset):
             into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None which means no cache is used).
 
     Raises:
         RuntimeError: If sampler and shuffle are specified at the same time.
@@ -3829,7 +3841,8 @@ class TFRecordDataset(SourceDataset):
             argument can only be specified when num_shards is also specified.
         shard_equal_rows (bool, optional): Get equal rows for all shards(default=False). If shard_equal_rows
             is false, number of rows of each shard may be not equal.
-        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None which means no cache is used).
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -4019,7 +4032,8 @@ class ManifestDataset(MappableDataset):
             into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None which means no cache is used).
 
     Raises:
         RuntimeError: If sampler and shuffle are specified at the same time.
@@ -4182,7 +4196,8 @@ class Cifar10Dataset(MappableDataset):
             into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None which means no cache is used).
 
     Raises:
         RuntimeError: If sampler and shuffle are specified at the same time.
@@ -4322,7 +4337,8 @@ class Cifar100Dataset(MappableDataset):
             into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None which means no cache is used).
 
     Raises:
         RuntimeError: If sampler and shuffle are specified at the same time.
@@ -4403,7 +4419,8 @@ class RandomDataset(SourceDataset):
         num_samples (int): number of samples to draw from the total. (default=None, which means all rows)
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None which means no cache is used).
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset
             (default=None, expected order behavior shown in the table).
         num_shards (int, optional): Number of shards that the dataset will be divided
@@ -4666,7 +4683,8 @@ class VOCDataset(MappableDataset):
             into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None which means no cache is used).
 
     Raises:
         RuntimeError: If xml of Annotations is an invalid format.
@@ -4861,7 +4879,8 @@ class CocoDataset(MappableDataset):
             into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None which means no cache is used).
 
     Raises:
         RuntimeError: If sampler and shuffle are specified at the same time.
@@ -5013,7 +5032,8 @@ class CelebADataset(MappableDataset):
             into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None which means no cache is used).
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -5125,7 +5145,8 @@ class CLUEDataset(SourceDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None which means no cache is used).
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -5358,7 +5379,8 @@ class CSVDataset(SourceDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None which means no cache is used).
 
 
     Examples:
@@ -5469,7 +5491,8 @@ class TextFileDataset(SourceDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None which means no cache is used).
 
     Examples:
         >>> import mindspore.dataset as ds

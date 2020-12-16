@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/agent/npu/subgraph_npu_kernel.h"
+#include <set>
 #include "include/errorcode.h"
 #include "src/runtime/agent/npu/npu_executor.h"
 #include "include/graph/operator.h"
@@ -32,6 +33,10 @@
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
+
+std::set<schema::PrimitiveType> trans_nodes = {schema::PrimitiveType_Conv2D, schema::PrimitiveType_DeConv2D,
+                                               schema::PrimitiveType_DepthwiseConv2D,
+                                               schema::PrimitiveType_DeDepthwiseConv2D, schema::PrimitiveType_Resize};
 
 domi::ModelBufferData *SubGraphNpuKernel::BuildIRModel() {
   ge::Graph graph("NPUGraph");
@@ -69,7 +74,10 @@ domi::ModelBufferData *SubGraphNpuKernel::BuildIRModel() {
   return om_model_buff;
 }
 
-int SubGraphNpuKernel::Run() { return this->executor_->Run(in_tensors_, out_tensors_, nodes_, nullptr); }
+int SubGraphNpuKernel::Run() {
+  return reinterpret_cast<lite::NPUExecutor *>(this->executor_)
+    ->Run(in_tensors_, out_tensors_, nodes_, inputs_nhwc2nchw_, outputs_nchw2nhwc_);
+}
 
 int SubGraphNpuKernel::BuildNPUInputOp() {
   int count = 0;
@@ -79,7 +87,22 @@ int SubGraphNpuKernel::BuildNPUInputOp() {
     for (auto in_tensor : node->in_tensors()) {
       if (IsSubGraphInputTensor(in_tensor)) {
         auto tensor_name = node->name() + "_" + std::to_string(count++);
-        auto data = mindspore::lite::ConverterToNPUData(in_tensor, tensor_name);
+        hiai::op::Data *data;
+        if (trans_nodes.find(node->Type()) != trans_nodes.end()) {
+          auto shape = in_tensor->shape();
+          data = new (std::nothrow) hiai::op::Data(tensor_name);
+          if (data == nullptr) {
+            MS_LOG(ERROR) << "New data failed.";
+            return RET_ERROR;
+          }
+          ge::TensorDesc tensor_desc(lite::ConverterToNPUShape({shape[0], shape[3], shape[1], shape[2]}),
+                                     ge::FORMAT_NCHW, lite::ConverterToNPUDataType(in_tensor->data_type()));
+          data->update_input_desc_x(tensor_desc);
+          inputs_nhwc2nchw_.push_back(true);
+        } else {
+          data = mindspore::lite::ConverterToNPUData(in_tensor, tensor_name);
+          inputs_nhwc2nchw_.push_back(false);
+        }
         subgraph_input_op_.push_back(*data);
         node_input_op.push_back(data);
         continue;
@@ -109,13 +132,11 @@ int SubGraphNpuKernel::BuildNPUInputOp() {
 
       // weight tensor
       if (is_weight_tensor) {
-        if (!(node->Type() == schema::PrimitiveType_Conv2D || node->Type() == schema::PrimitiveType_DeConv2D ||
-              node->Type() == schema::PrimitiveType_DepthwiseConv2D ||
-              node->Type() == schema::PrimitiveType_DeDepthwiseConv2D)) {
+        if (trans_nodes.find(node->Type()) == trans_nodes.end()) {
           auto name = node->name() + "_" + std::to_string(count++);
           auto weight_const = new (std::nothrow) hiai::op::Const(node->name() + "_" + std::to_string(count++));
           if (weight_const == nullptr) {
-            MS_LOG(ERROR) << "new weight const failed.";
+            MS_LOG(ERROR) << "New weight const failed.";
             return RET_ERROR;
           }
           auto weight_tensor = mindspore::lite::ConverterToNPUTensor(in_tensor);
@@ -141,6 +162,11 @@ std::vector<ge::Operator> SubGraphNpuKernel::GetNPUNodes(const vector<kernel::Li
   ops.reserve(nodes.size());
   for (int i = 0; i < nodes.size(); i++) {
     ops.push_back(*reinterpret_cast<NPUKernel *>(nodes[i])->GetNPUOp());
+    if (trans_nodes.find(schema::PrimitiveType(nodes[i]->GetPrimitive()->Type())) != trans_nodes.end()) {
+      outputs_nchw2nhwc_.push_back(true);
+    } else {
+      outputs_nchw2nhwc_.push_back(false);
+    }
   }
   return ops;
 }
@@ -183,5 +209,4 @@ int SubGraphNpuKernel::Prepare() {
   }
   return RET_OK;
 }
-
 }  // namespace mindspore::kernel

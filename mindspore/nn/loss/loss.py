@@ -267,7 +267,6 @@ class SoftmaxCrossEntropyWithLogits(_Loss):
         self.on_value = Tensor(1.0, mstype.float32)
         self.off_value = Tensor(0., mstype.float32)
         self.is_cpugpu = context.get_context('device_target') in ["CPU", "GPU"]
-
         if self.is_cpugpu:
             self.sparse_softmax_cross_entropy = P.SparseSoftmaxCrossEntropyWithLogits()
 
