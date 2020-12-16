@@ -14,18 +14,8 @@
  * limitations under the License.
  */
 
-#include "c_ops/binary_cross_entropy_grad.h"
+#include "c_ops/grad/flatten_grad.h"
 
 namespace mindspore {
-void BinaryCrossEntropyGrad::Init(const std::string &reduction) { set_reduction(reduction); }
-
-void BinaryCrossEntropyGrad::set_reduction(const std::string &reduction) {
-  CheckAndConvertUtils::CheckString(kReduction, reduction, {"none", "mean", "sum"}, name());
-  this->AddAttr(kReduction, MakeValue(reduction));
+REGISTER_PRIMITIVE_C(kNameFlattenGrad, FlattenGrad);
 }
-std::string BinaryCrossEntropyGrad::get_reduction() const {
-  auto value_ptr = GetAttr(kReduction);
-  return GetValue<std::string>(value_ptr);
-}
-REGISTER_PRIMITIVE_C(kNameBinaryCrossEntropyGrad, BinaryCrossEntropyGrad);
-}  // namespace mindspore

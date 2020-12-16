@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CORE_C_OPS_BINARY_CROSS_ENTROPY_GRAD_H_
 #define MINDSPORE_CORE_C_OPS_BINARY_CROSS_ENTROPY_GRAD_H_
 #include <vector>
-#include <string>
 #include <memory>
 
 #include "c_ops/primitive_c.h"
@@ -32,9 +31,9 @@ class BinaryCrossEntropyGrad : public PrimitiveC {
   BinaryCrossEntropyGrad() : PrimitiveC(kNameBinaryCrossEntropyGrad) {}
   ~BinaryCrossEntropyGrad() = default;
   MS_DECLARE_PARENT(BinaryCrossEntropyGrad, PrimitiveC);
-  void Init(const std::string &reduction = "mean");
-  void set_reduction(const std::string &reduction);
-  std::string get_reduction() const;
+  void Init(const Reduction &reduction = MEAN);
+  void set_reduction(const Reduction &reduction);
+  Reduction get_reduction() const;
 };
 AbstractBasePtr BinaryCrossEntropyGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args);

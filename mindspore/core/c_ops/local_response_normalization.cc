@@ -25,6 +25,14 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+void LocalResponseNormalization::Init(const int64_t &depth_radius, const float &bias, const float &alpha,
+                                      const float &beta) {
+  this->set_depth_radius(depth_radius);
+  this->set_bias(bias);
+  this->set_alpha(alpha);
+  this->set_beta(beta);
+}
+
 void LocalResponseNormalization::set_depth_radius(const int64_t &depth_radius) {
   this->AddAttr(kDepthRadius, MakeValue(depth_radius));
 }
@@ -53,13 +61,6 @@ void LocalResponseNormalization::set_beta(const float &beta) { this->AddAttr(kBe
 float LocalResponseNormalization::get_beta() const {
   auto value_ptr = GetAttr(kBeta);
   return GetValue<float>(value_ptr);
-}
-void LocalResponseNormalization::Init(const int64_t &depth_radius, const float &bias, const float &alpha,
-                                      const float &beta) {
-  this->set_depth_radius(depth_radius);
-  this->set_bias(bias);
-  this->set_alpha(alpha);
-  this->set_beta(beta);
 }
 REGISTER_PRIMITIVE_C(kNameLocalResponseNormalization, LocalResponseNormalization);
 }  // namespace mindspore

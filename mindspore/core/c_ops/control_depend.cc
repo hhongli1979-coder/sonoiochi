@@ -24,7 +24,7 @@ void ControlDepend::set_depend_mode(int64_t depend_mode) {
   AddAttr(kDependMode, MakeValue(depend_mode));
 }
 
-int64_t ControlDepend::get_depend_mode() {
+int64_t ControlDepend::get_depend_mode() const {
   auto value_ptr = GetAttr(kDependMode);
   return GetValue<int64_t>(value_ptr);
 }

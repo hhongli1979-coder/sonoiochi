@@ -26,7 +26,7 @@
 #include "ir/dtype/type_id.h"
 #include "utils/log_adapter.h"
 namespace mindspore {
-enum CompareEnum : int {
+enum CompareEnum : int64_t {
   kEqual = 1,         // ==
   kNotEqual = 2,      // !=
   kLessThan = 3,      // <
@@ -41,7 +41,6 @@ enum CompareRange {
   kIncludeRight = 3,    // (a,b]
   kIncludeBoth = 4,     // [a,b]
 };
-
 enum ActivationType : int64_t {
   NO_ACTIVATION = 0,
   RELU = 1,
@@ -82,6 +81,22 @@ enum Format : int64_t {
   NUM_OF_FORMAT = 14
 };
 enum EltwiseMode : int64_t { PROD = 0, SUM = 1, MAXIMUM = 2, ELTWISEMODE_UNKNOW = 3 };
+
+enum Reduction : int64_t { MEAN = 0, REDUCTION_SUM = 1, NONE = 2 };
+
+enum PadMode : int64_t { VALID = 0, SAME = 1, PAD = 2 };
+
+enum RoundMode : int64_t {
+  FLOOR = 0,
+  CEIL = 1,
+};
+
+enum PoolMode : int64_t {
+  MAX_POOLING = 0,
+  MEAN_POOLING = 1,
+};
+
+enum LshProjectionType : int64_t { UNKNOWN = 0, SPARSE = 1, DENSE = 2 };
 
 class CheckAndConvertUtils {
  public:

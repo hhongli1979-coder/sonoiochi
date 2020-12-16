@@ -19,6 +19,11 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+void Adam::Init(const bool &use_locking, const bool &use_nesteroy) {
+  this->set_use_locking(use_locking);
+  this->set_use_nesteroy(use_nesteroy);
+}
+
 void Adam::set_use_locking(const bool &use_locking) { this->AddAttr(kUseLocking, MakeValue(use_locking)); }
 
 bool Adam::get_use_locking() const {
@@ -31,10 +36,6 @@ void Adam::set_use_nesteroy(const bool &use_nesteroy) { this->AddAttr(kUseNester
 bool Adam::get_use_nesteroy() const {
   auto value_ptr = GetAttr(kUseNesteroy);
   return GetValue<bool>(value_ptr);
-}
-void Adam::Init(const bool &use_locking, const bool &use_nesteroy) {
-  this->set_use_locking(use_locking);
-  this->set_use_nesteroy(use_nesteroy);
 }
 REGISTER_PRIMITIVE_C(kNameAdam, Adam);
 }  // namespace mindspore

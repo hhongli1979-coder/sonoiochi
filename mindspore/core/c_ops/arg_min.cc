@@ -17,22 +17,22 @@
 #include "c_ops/arg_min.h"
 
 namespace mindspore {
-void ArgMin::Init(bool keep_dims, int64_t axis) {
-  set_axis(axis);
+void ArgMin::Init(const bool &keep_dims, int64_t axis) {
   set_keep_dims(keep_dims);
+  set_axis(axis);
 }
-
+void ArgMin::set_keep_dims(const bool &keep_dims) { this->AddAttr(kOutputType, MakeValue(keep_dims)); }
 void ArgMin::set_axis(int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
-void ArgMin::set_keep_dims(bool keep_dims) { this->AddAttr(kOutputType, MakeValue(keep_dims)); }
+
+bool ArgMin::get_keep_dims() {
+  auto value_ptr = GetAttr(kKeepDims);
+  return GetValue<bool>(value_ptr);
+}
 
 int64_t ArgMin::get_axis() {
   auto value_ptr = GetAttr(kAxis);
   return GetValue<int64_t>(value_ptr);
 }
 
-bool ArgMin::get_keep_dims() {
-  auto value_ptr = GetAttr(kKeepDims);
-  return GetValue<bool>(value_ptr);
-}
 REGISTER_PRIMITIVE_C(kNameArgMin, ArgMin);
 }  // namespace mindspore

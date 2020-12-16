@@ -25,13 +25,12 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+void BiasGrad::Init(const std::vector<int64_t> &axis) { this->set_axis(axis); }
 void BiasGrad::set_axis(const std::vector<int64_t> &axis) { this->AddAttr(kAxis, MakeValue(axis)); }
 
 std::vector<int64_t> BiasGrad::get_axis() const {
   auto value_ptr = GetAttr(kAxis);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
-
-void BiasGrad::Init(const std::vector<int64_t> &axis) { this->set_axis(axis); }
 REGISTER_PRIMITIVE_C(kNameBiasGrad, BiasGrad);
 }  // namespace mindspore

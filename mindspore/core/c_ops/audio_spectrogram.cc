@@ -26,15 +26,13 @@
 
 namespace mindspore {
 
-void AudioSpectrogram::set_window_size(const int64_t &window_size) {
-  this->AddAttr(kWindowSize, MakeValue(window_size));
-}
+void AudioSpectrogram::set_window_size(int64_t window_size) { this->AddAttr(kWindowSize, MakeValue(window_size)); }
 int64_t AudioSpectrogram::get_window_size() const {
   auto value_ptr = GetAttr(kWindowSize);
   return GetValue<int64_t>(value_ptr);
 }
 
-void AudioSpectrogram::set_stride(const int64_t &stride) { this->AddAttr(kStride, MakeValue(stride)); }
+void AudioSpectrogram::set_stride(int64_t stride) { this->AddAttr(kStride, MakeValue(stride)); }
 int64_t AudioSpectrogram::get_stride() const {
   auto value_ptr = GetAttr(kStride);
   return GetValue<int64_t>(value_ptr);
@@ -45,7 +43,7 @@ bool AudioSpectrogram::get_mag_square() const {
   auto value_ptr = GetAttr(kMagSquare);
   return GetValue<bool>(value_ptr);
 }
-void AudioSpectrogram::Init(const int64_t &window_size, const int64_t &stride, const bool &mag_square) {
+void AudioSpectrogram::Init(int64_t window_size, int64_t stride, const bool &mag_square) {
   this->set_window_size(window_size);
   this->set_stride(stride);
   this->set_mag_square(mag_square);

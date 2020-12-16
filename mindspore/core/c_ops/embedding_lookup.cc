@@ -20,6 +20,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+void EmbeddingLookup::Init(const bool &setattr_flag) { this->set_setattr_flag(setattr_flag); }
 
 void EmbeddingLookup::set_setattr_flag(const bool &setattr_flag) {
   this->AddAttr(kSetattrFlag, MakeValue(setattr_flag));

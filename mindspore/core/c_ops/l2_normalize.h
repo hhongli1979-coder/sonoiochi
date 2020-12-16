@@ -31,11 +31,11 @@ class L2Normalize : public PrimitiveC {
   L2Normalize() : PrimitiveC(kNameL2Normalize) {}
   ~L2Normalize() = default;
   MS_DECLARE_PARENT(L2Normalize, PrimitiveC);
-  void Init(int64_t axis = 0, float epsilon = 1e-4);
+  void Init(int64_t axis = 0, const float &epsilon = 1e-4);
   void set_axis(int64_t axis);
-  void set_epsilon(float epsilon);
-  int64_t get_axis();
-  float get_epsilon();
+  void set_epsilon(const float &epsilon);
+  int64_t get_axis() const;
+  float get_epsilon() const;
 };
 AbstractBasePtr L2NormalizeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args);
