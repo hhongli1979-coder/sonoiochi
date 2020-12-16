@@ -986,8 +986,9 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
     while (pred->isa<CNode>() && GetCNodeTargetFuncName(pred->cast<CNodePtr>()) == "Depend") {
       pred = pred->cast<CNodePtr>()->input(1);
     }
-    // skip the None input
-    if (IsValueNode<None>(pred)) {
+    // skip input of the None, Load, UpdateState
+    if (IsValueNode<None>(pred) || IsPrimitiveCNode(pred, prim::kPrimLoad) ||
+        IsPrimitiveCNode(pred, prim::kPrimUpdateState)) {
       continue;
     }
     // transform "Const" op to "Variable" op when the next node is "Assign" op.
@@ -1123,8 +1124,9 @@ OperatorPtr DfGraphConvertor::Convert(const AnfNodePtr node) {
     return op_cache_[node.get()];
   }
 
-  // do not convert primitive node
-  if (IsValueNode<Primitive>(node)) {
+  // do not convert primitive node, Load, UpdateState
+  if (IsValueNode<Primitive>(node) || IsPrimitiveCNode(node, prim::kPrimLoad) ||
+      IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
     return nullptr;
   }
 
