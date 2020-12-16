@@ -162,8 +162,8 @@ AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &
   std::vector<AnfNodePtr> extra_args;
   // caller had checked size() - 2 is greater than 0.
   auto bprop_fg_param_size = bprop_fg->parameters().size() - 2;
-  auto current_primal_fg_param_size = current_primal_fg->parameters().size();
-  if (current_primal_fg != nullptr && bprop_fg_param_size < current_primal_fg_param_size) {
+  if (current_primal_fg != nullptr && bprop_fg_param_size < current_primal_fg->parameters().size()) {
+    auto current_primal_fg_param_size = current_primal_fg->parameters().size();
     MS_LOG(DEBUG) << "Current Primal FuncGraph may have extra parameters(U or IO monad) which bprop don't define, so "
                      "Insert it. Extra parameters size: "
                   << current_primal_fg_param_size - bprop_fg_param_size;
