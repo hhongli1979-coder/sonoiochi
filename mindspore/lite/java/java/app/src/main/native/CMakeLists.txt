@@ -40,14 +40,24 @@ include_directories(${LITE_DIR}/build) ## flatbuffers
 
 link_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/${ANDROID_ABI}/)
 
-add_library(mindspore-lite-jni SHARED
-        ${CMAKE_CURRENT_SOURCE_DIR}/common/jni_utils.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/model.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/version.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/ms_config.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/ms_tensor.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/lite_session.cpp
-        )
+set(JNI_SRC
+    ${CMAKE_CURRENT_SOURCE_DIR}/common/jni_utils.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/model.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/version.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/ms_config.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/ms_tensor.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/lite_session.cpp
+   )
+
+if (SUPPORT_TRAIN)
+    set(JNI_SRC
+        ${JNI_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/train_session.cpp
+       )
+endif ()
+
+add_library(mindspore-lite-jni SHARED ${JNI_SRC})
+
 
 find_library(log-lib log)
 

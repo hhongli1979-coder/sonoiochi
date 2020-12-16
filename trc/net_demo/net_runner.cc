@@ -265,12 +265,29 @@ int NetRunner::train() {
 
   if (epochs > 0) {
     session->Train();
+#if TEST_LEARNING_RATE
+    session->SetLearningRate(0.0010);
+#endif
     float min_loss = 2.;
     float max_acc = 0.;
     float last_loss_acc = min_loss;
     for (int i = 0; i < epochs; i++) {
       FillData(inputs, ds.TrainData());
       session->RunGraph(nullptr, verbose ? after_callback : nullptr);
+#if TEST_RESIZE
+      if (i == 2) {
+        std::vector<std::vector<int>> new_dims;
+        for (auto inTensor : inputs) {
+          auto dim = inTensor->shape();
+          dim.at(0) = static_cast<int>(batch_size/2);
+          new_dims.push_back(dim);
+        }
+        std::cout << "Changing batch size to " << batch_size/2 << std::endl;
+        session->Resize(inputs, new_dims);
+        batch_size = batch_size/2;
+      }
+#endif
+
       auto outputsv = SearchOutputsForSize(session, 1);  // Search for Loss which is a single value tensor
 
       if (outputsv != nullptr) {
@@ -279,9 +296,9 @@ int NetRunner::train() {
           session->SaveToFile(fb_name.substr(0, fb_name.find_last_of('.')) + "_trained_" + std::to_string(i + 1) +
                               ".ms");
         }
-        // if (i%10 == 9)
-        printf("%d: Loss is %f [min=%f] max_acc=%f\n", i + 1, loss[0], (min_loss > loss[0]) ? loss[0] : min_loss,
-               max_acc);
+        if ((i+1)%100 == 0)
+          printf("%d: Loss is %f [min=%f] max_acc=%f\n", i + 1, loss[0],
+                 (min_loss > loss[0]) ? loss[0] : min_loss, max_acc);
         if (min_loss > loss[0]) {
           min_loss = loss[0];
           if ((i > 9 * epochs / 10) || (last_loss_acc / min_loss >= 10)) {  // each time accuracy is increased by 5

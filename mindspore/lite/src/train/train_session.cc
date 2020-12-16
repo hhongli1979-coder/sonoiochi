@@ -26,6 +26,7 @@
 #include "src/common/utils.h"
 #include "src/tensor.h"
 #include "src/train/loss_kernel.h"
+#include "src/train/optimizer_kernel.h"
 #include "src/sub_graph_kernel.h"
 #include "src/train/train_populate_parameter.h"
 #include "src/runtime/runtime_api.h"
@@ -300,6 +301,20 @@ void TrainSession::CompileOptimizedKernels() {
       }
     }
   }
+}
+
+int TrainSession::SetLearningRate(float learning_rate) {
+  for (auto kernel : this->train_kernels_) {
+    if (IsOptimizer(kernel)) {
+      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      auto ret = optimizer->SetLearningRate(learning_rate);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << kernel->name() << " failed to set learning rate";
+        return RET_ERROR;
+      }
+    }
+  }
+  return RET_OK;
 }
 
 bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
