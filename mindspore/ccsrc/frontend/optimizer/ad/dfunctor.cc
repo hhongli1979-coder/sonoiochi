@@ -541,7 +541,7 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
     bprop_graph->set_flag(mindspore::kBackPropEntry, true);
     bprop_graph->set_flag(mindspore::kBackPropAutoMonad, true);
 
-    auto fg = g_k_prims.KUserDefinedCellBprop(bprop_graph);
+    auto fg = g_k_prims.KUserDefinedCellBprop(bprop_graph, primal);
     if (fg == nullptr) {
       MS_LOG(EXCEPTION) << "Failed to expand user defined Cell bprop " << primal->ToString() << " in scope "
                         << primal->output()->scope()->name() << ".";
