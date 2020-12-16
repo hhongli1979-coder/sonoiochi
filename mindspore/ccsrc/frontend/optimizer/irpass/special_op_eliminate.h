@@ -458,6 +458,35 @@ class AllReduceConstElim : public OptimizerCaller {
     return nullptr;
   }
 };
+
+// This pattern introduced by Depend(CollectCNodeWithIsolateNodes) in program_specialize.cc
+// {{prim::kPrimDepend, X, Y}, Xs}->{prim::kPrimDepend, {X, Xs}, Y}
+class FloatDependGCall : public AnfVisitor {
+ public:
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    if (!node->isa<CNode>() || node->func_graph() == nullptr) {
+      return nullptr;
+    }
+
+    auto &inputs = node->cast<CNodePtr>()->inputs();
+    // as IsCNodeDup had checked the size of inputs must be greater or equal than 1, so no check here.
+    if (IsPrimitiveCNode(inputs[0], prim::kPrimDepend)) {
+      auto &depend_inputs = inputs[0]->cast<CNodePtr>()->inputs();
+      if (depend_inputs.size() != 3) {
+        return nullptr;
+      }
+      // put {Y, Xs} to new_inputs;
+      std::vector<AnfNodePtr> new_inputs({depend_inputs[1]});
+      new_inputs.insert(new_inputs.end(), inputs.cbegin() + 1, inputs.cend());
+      TraceGuard guard(std::make_shared<TraceCopy>(node->debug_info()));
+      auto new_call_node = node->func_graph()->NewCNode(new_inputs);
+      auto new_node = node->func_graph()->NewCNode({depend_inputs[0], new_call_node, depend_inputs[2]});
+      return new_node;
+    }
+    return nullptr;
+  }
+};
+
 }  // namespace irpass
 }  // namespace opt
 }  // namespace mindspore

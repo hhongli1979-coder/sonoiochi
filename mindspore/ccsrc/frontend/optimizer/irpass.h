@@ -37,7 +37,7 @@ class OptimizeIRPassLib {
   SubstitutionPtr special_op_eliminate_;
   SubstitutionPtr zero_like_fill_zero_;
   SubstitutionPtr adjust_all_reduce_mul_add_;
-
+  SubstitutionPtr float_depend_g_call_;
   //  ops eliminate
   SubstitutionPtr item_tuple_or_list_eliminate_;
   SubstitutionPtr tile_eliminate_;
@@ -72,6 +72,7 @@ class OptimizeIRPassLib {
   SubstitutionPtr float_tuple_getitem_switch_;
   SubstitutionPtr float_env_getitem_switch_;
   SubstitutionPtr convert_switch_replacement_;
+  SubstitutionPtr exchange_switch_depend_value_;
 
   // AddN
   SubstitutionPtr merge_addn_;
