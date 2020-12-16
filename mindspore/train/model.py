@@ -713,9 +713,157 @@ class Model:
             if dataset_sink_mode:
                 return self._eval_dataset_sink_process(valid_dataset, list_callback, cb_params)
             return self._eval_process(valid_dataset, list_callback, cb_params)
+    
+    def _fit_dataset_sink_process(self, epoch, train_dataset, valid_dataset, validation_per_epoch ,
+                                  list_callback=None, cb_params=None, sink_size=-1):
+        if sink_size == -1:
+            epoch_num = epoch
+        else:
+            epoch_num = math.ceil(epoch * sink_size / train_dataset.get_dataset_size())
+            train_dataset.__total_batch__ = epoch * sink_size
+
+        cb_params.cur_step_num = 0
+
+        run_context = RunContext(cb_params)
+        list_callback.begin(run_context)
+        is_graph = (context.get_context("mode") == context.GRAPH_MODE)
+        # used to stop training for early stop, such as stopAtTIme or stopATStep
+        should_stop = False
+        dataset_helper = None
+        for i in range(epoch):
+            cb_params.cur_epoch_num = i + 1
+            list_callback.epoch_begin(run_context)
+            dataset_helper, train_network = self._exec_preprocess(self._train_network,
+                                                                  is_train=True,
+                                                                  phase='train',
+                                                                  dataset=train_dataset,
+                                                                  dataset_sink_mode=True,
+                                                                  sink_size=sink_size,
+                                                                  epoch_num=epoch_num,
+                                                                  dataset_helper=dataset_helper)
+
+            self._train_network = train_network
+            cb_params.train_network = self._train_network
+
+            # for data sink dataset_helper only iter once, other wise iter epoch_size times.
+            for inputs in dataset_helper:
+                cb_params.train_dataset_element = inputs
+                list_callback.step_begin(run_context)
+                outputs = self._train_network(*inputs)
+                if is_graph:
+                    cb_params.cur_step_num += dataset_helper.sink_size()
+                else:
+                    cb_params.cur_step_num += 1
+                cb_params.net_outputs = outputs
+                list_callback.step_end(run_context)
+
+            dataset_helper.continue_send()
+            list_callback.epoch_end(run_context)
+            should_stop = should_stop or run_context.get_stop_requested()
+            if should_stop:
+                break
+            if epoch / validation_per_epoch == 0:
+                eval(self, valid_dataset, callbacks=None, dataset_sink_mode=True)
+        dataset_helper.stop_send()
+
+        list_callback.end(run_context)
+
+    def _fit_process(self, epoch, train_dataset, valid_dataset,validation_per_epoch,list_callback=None, cb_params=None):
+        dataset_helper, _ = self._exec_preprocess(self._train_network,
+                                                  is_train=True,
+                                                  phase='train',
+                                                  dataset=train_dataset,
+                                                  dataset_sink_mode=False,
+                                                  epoch_num=epoch)
+        cb_params.cur_step_num = 0
+        run_context = RunContext(cb_params)
+        list_callback.begin(run_context)
+        # used to stop training for early stop, such as stopAtTIme or stopATStep
+        should_stop = False
+
+        for i in range(epoch):
+            cb_params.cur_epoch_num = i + 1
+
+            list_callback.epoch_begin(run_context)
+
+            for next_element in dataset_helper:
+                len_element = len(next_element)
+                next_element = _transfer_tensor_to_tuple(next_element)
+                if self._loss_fn and len_element != 2:
+                    raise ValueError("when loss_fn is not None, train_dataset should "
+                                     "return two elements, but got {}".format(len_element))
+                cb_params.cur_step_num += 1
+
+                cb_params.train_dataset_element = next_element
+                list_callback.step_begin(run_context)
+                outputs = self._train_network(*next_element)
+                cb_params.net_outputs = outputs
+                if self._loss_scale_manager and self._loss_scale_manager.get_drop_overflow_update():
+                    _, overflow, _ = outputs
+                    overflow = np.all(overflow.asnumpy())
+                    self._loss_scale_manager.update_loss_scale(overflow)
+
+                list_callback.step_end(run_context)
+                if _is_role_pserver():
+                    os._exit(0)
+                should_stop = should_stop or run_context.get_stop_requested()
+                if should_stop:
+                    break
+
+            train_dataset.reset()
+
+            list_callback.epoch_end(run_context)
+            should_stop = should_stop or run_context.get_stop_requested()
+            if should_stop:
+                break
+            if epoch / validation_per_epoch == 0:
+                eval(self, valid_dataset, callbacks=None, dataset_sink_mode=True)
+
+        list_callback.end(run_context)
+    
+    def fit(self, epoch,train_dataset,valid_dataset,validation_per_epoch,callbacks=None,dataset_sink_mode=True,
+                  valid_dataset_sink_mode=True,sink_size=-1,valid_dataset_sink_size=-1,**kwargs):
+        epoch = Validator.check_positive_int(epoch)
+        if self._parameter_broadcast:
+            self._train_network.set_broadcast_flag()
+
+        cb_params = _InternalCallbackParam()
+        cb_params.train_network = self._train_network
+        cb_params.epoch_num = epoch
+        if dataset_sink_mode and sink_size > 0:
+            cb_params.batch_num = sink_size
+        else:
+            cb_params.batch_num = train_dataset.get_dataset_size()
+        cb_params.mode = "train"
+        cb_params.loss_fn = self._loss_fn
+        cb_params.optimizer = self._optimizer
+        cb_params.parallel_mode = self._parallel_mode
+        cb_params.device_number = self._device_number
+        cb_params.train_dataset = train_dataset
+        cb_params.list_callback = self._transform_callbacks(callbacks)
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            cb_params.list_callback.insert(0, _StepSync())
+            callbacks = cb_params.list_callback
+        cb_params.train_dataset_element = None
+        cb_params.network = self._network
+        if _is_role_pserver() or _is_role_sched():
+            epoch = 1
+
+        # build callback list
+        with _CallbackManager(callbacks) as list_callback:
+            if not dataset_sink_mode:
+                self._fit_process(epoch, train_dataset, valid_dataset, validation_per_epoch, list_callback, cb_params)
+            elif context.get_context("device_target") == "CPU":
+                logger.warning("The CPU cannot support dataset sink mode currently."
+                               "So the training process will be performed with dataset not sink.")
+                self._fit_process(epoch, train_dataset, valid_dataset, validation_per_epoch, list_callback, cb_params)
+            else:
+                self._fit_dataset_sink_process(epoch, train_dataset, valid_dataset, validation_per_epoch, list_callback, cb_params, sink_size)
+        pass
+    
 
     def predict(self, *predict_data):
-        """
+        """f
         Generate output predictions for the input samples.
 
         Data could be a single tensor, a list of tensor, or a tuple of tensor.
