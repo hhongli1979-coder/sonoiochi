@@ -1074,24 +1074,24 @@ class AutoMonadConverter {
     if (u_) {
       // Insert Depend node for UMonad,
       // Gradient is required for memory side effects.
-      InsertStateDepend(u_, true);
+      InsertStateDepend(u_);
     }
     if (io_) {
       // No gradient required for IO operations.
-      InsertStateDepend(io_, false);
+      InsertStateDepend(io_);
     }
   }
 
-  void InsertStateDepend(const AnfNodePtr &state, bool require_grad) {
+  void InsertStateDepend(const AnfNodePtr &state) {
     auto return_value = GetReturnValueNode();
     AnfNodePtr dependancy = state;
-    if (!require_grad) {
-      // Insert a StopGradient node if no gradient required.
-      auto stop_grad = NewValueNode(prim::kPrimStopGradient);
-      auto stop_grad_cnode = func_graph_->NewCNode({stop_grad, state});
-      stop_grad_cnode->set_abstract(state->abstract());
-      dependancy = stop_grad_cnode;
-    }
+
+    // Insert a StopGradient node for dependancy.
+    auto stop_grad = NewValueNode(prim::kPrimStopGradient);
+    auto stop_grad_cnode = func_graph_->NewCNode({stop_grad, state});
+    stop_grad_cnode->set_abstract(state->abstract());
+    dependancy = stop_grad_cnode;
+
     // Insert Depend node and set it as output.
     auto depend = NewValueNode(prim::kPrimDepend);
     auto depend_cnode = func_graph_->NewCNode({depend, return_value, dependancy});
