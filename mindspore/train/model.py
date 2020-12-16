@@ -863,7 +863,7 @@ class Model:
     
 
     def predict(self, *predict_data):
-        """f
+        """
         Generate output predictions for the input samples.
 
         Data could be a single tensor, a list of tensor, or a tuple of tensor.
