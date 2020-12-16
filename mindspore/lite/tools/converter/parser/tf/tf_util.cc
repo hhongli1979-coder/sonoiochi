@@ -18,6 +18,8 @@
 #include <string>
 #include <vector>
 #include <string_view>
+#include <vector>
+#include <regex>
 #include <unordered_map>
 #include <regex>
 #include "src/common/log_adapter.h"
