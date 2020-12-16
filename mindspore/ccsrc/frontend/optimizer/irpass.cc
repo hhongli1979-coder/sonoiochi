@@ -146,7 +146,7 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
 
   // UpdateState eliminate
   updatestate_eliminater_ =
-    MakeSubstitution(std::make_shared<UpdatestateEliminater>(), "updatestate_eliminater", prim::kPrimUpdateState);
+    MakeSubstitution(std::make_shared<UpdatestateEliminater>(), "updatestate_eliminater", IsCNode);
 
   // Incorporation
   incorporate_getitem_set_ =
