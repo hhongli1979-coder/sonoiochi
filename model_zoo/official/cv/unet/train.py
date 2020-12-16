@@ -21,7 +21,7 @@ import ast
 import mindspore
 import mindspore.nn as nn
 from mindspore import Model, context
-from mindspore.communication.management import init, get_group_size
+from mindspore.communication.management import init, get_group_size, get_rank
 from mindspore.train.callback import CheckpointConfig, ModelCheckpoint
 from mindspore.context import ParallelMode
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
@@ -53,7 +53,7 @@ def train_net(device_target,
         context.set_auto_parallel_context(parallel_mode=parallel_mode,
                                           device_num=group_size,
                                           gradients_mean=False)
-        ckpt_save_dir =  config.save_checkpoint_path + "ckpt_" + str(get_rank()) + "/"   
+        ckpt_save_dir =  ckpt_save_dir + "ckpt_" + str(get_rank()) + "/"   
     net = UNet(n_channels=cfg['num_channels'], n_classes=cfg['num_classes'])
 
     if cfg['resume']:
