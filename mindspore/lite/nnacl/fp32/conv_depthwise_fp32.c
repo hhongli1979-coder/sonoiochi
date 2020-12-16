@@ -21,11 +21,11 @@
 #include <arm_neon.h>
 #endif
 
-#ifndef ENABLE_ARM
-void ConvDwFp32Row(float *output_ptr, const float *input_ptr, const float *weight_ptr, int num_pixels,
-                   int output_channel, int input_step) {
-  for (int i = 0; i < num_pixels; i++) {
-    for (int c = 0; c < output_channel; c++) {
+#if !defined(ENABLE_ARM) && !defined(ENABLE_SSE)
+void ConvDwFp32Row(float *output_ptr, const float *input_ptr, const float *weight_ptr, size_t num_pixels,
+                   size_t output_channel, size_t input_step) {
+  for (size_t i = 0; i < num_pixels; i++) {
+    for (size_t c = 0; c < output_channel; c++) {
       *output_ptr++ += weight_ptr[c] * input_ptr[c];
     }
     input_ptr += input_step;
