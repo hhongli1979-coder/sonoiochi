@@ -260,7 +260,8 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
     for (size_t i = 0; i < old_inputs.size(); ++i) {
       auto node_input = old_inputs[i];
       AnfNodeConfigPtr iconf = MakeConfig(node_input);
-      AbstractBasePtr ival = GetEvaluatedValueWrap(iconf);
+      auto eval_result = iconf->GetEvaluatedValue();
+      AbstractBasePtr ival = eval_result->abstract();
       // First try to check if node_input can be replaced by a ValueNode. If cannot, then try to check if
       // can be replaced by another CNode from anfnode_config_map, otherwise use the replicated node.
       AnfNodePtr replace_node = BuildPossibleValueNode(iconf->node(), ival, attrs);
@@ -270,8 +271,19 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
         replace_node->set_abstract(ival);
         MS_LOG(DEBUG) << "Set replaced: " << replace_node->ToString() << ", to abstract: " << ival->ToString();
       } else {
-        MS_LOG(DEBUG) << "Build possible value node for node: " << node_input->DebugString()
-                      << ", ival: " << ival->ToString() << ", replace_node: " << replace_node->ToString();
+        if (node_input->isa<CNode>() && eval_result->HasIsolateNodesPropagationFlag()) {
+          auto inp_c_node = node_input->cast<CNodePtr>();
+          auto collected = CollectCNodeWithIsolateNodes(replace_node, inp_c_node, ival, c_new->func_graph());
+          auto depend_ops = BuildValueNode(prim::kPrimDepend, FromValueInside(prim::kPrimDepend));
+          AnfNodePtr new_cnode = specialized_func_graph_->NewCNode({depend_ops, replace_node, collected});
+          new_cnode->set_abstract(ival);
+          replace_node = new_cnode;
+          MS_LOG(DEBUG) << "Build possible depend node for node: " << node_input->DebugString()
+                        << ", ival: " << ival->ToString() << ", replace_node: " << replace_node->DebugString();
+        } else {
+          MS_LOG(DEBUG) << "Build possible value node for node: " << node_input->DebugString()
+                        << ", ival: " << ival->ToString() << ", replace_node: " << replace_node->DebugString();
+        }
       }
       if (new_inputs[i] != replace_node) {
         new_inputs[i] = replace_node;
@@ -280,6 +292,74 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
     }
     c_new->set_inputs(new_inputs);
   }
+}
+
+AnfNodePtr FuncGraphSpecializer::CollectCNodeWithIsolateNodes(const AnfNodePtr &const_node, const CNodePtr &c_node,
+                                                              const AbstractBasePtr &c_node_abstract,
+                                                              const FuncGraphPtr &new_fg) {
+  auto c_node_inputs = c_node->inputs();
+  auto inp0 = c_node_inputs[0];
+  auto inp0_conf = MakeConfig(inp0);
+  auto inp0_eval_result = inp0_conf->GetEvaluatedValue();
+
+  if (inp0_eval_result->HasIsolateNodesPropagationFlag()) {
+    auto c_node_conf = MakeConfig(c_node);
+    auto replace_node = BuildReplacedNode(c_node_conf).second;
+    MS_EXCEPTION_IF_NULL(replace_node);
+    replace_node->set_abstract(inp0_eval_result->abstract());
+    MS_LOG(DEBUG) << "Build possible depend node for node: " << c_node->DebugString()
+                  << ", depend node: " << replace_node->DebugString();
+    return replace_node;
+  }
+
+  // Search inputs from 1 to find CNodeWithIsolateNode if that input is CNode and can Built PossibleValueNode.
+  std::vector<AnfNodePtr> collected_nodes;
+  for (std::size_t i = 1; i < c_node_inputs.size(); ++i) {
+    auto inp_i = c_node_inputs[i];
+    if (inp_i->isa<CNode>()) {
+      auto inp_i_conf = MakeConfig(inp_i);
+      auto inp_i_eval_result = inp_i_conf->GetEvaluatedValue();
+      auto inp_i_abstract = inp_i_eval_result->abstract();
+      if (inp_i_eval_result->HasIsolateNodesPropagationFlag()) {
+        static auto attrs = std::make_shared<AttrValueMap>();
+        AnfNodePtr replace_node = BuildPossibleValueNode(inp_i, inp_i_abstract, attrs);
+        if (replace_node == nullptr) {
+          replace_node = BuildReplacedNode(inp_i_conf).second;
+          MS_EXCEPTION_IF_NULL(replace_node);
+          replace_node->set_abstract(inp_i_abstract);
+          MS_LOG(DEBUG) << "Set replaced: " << replace_node->DebugString() << ", to replace: " << c_node->DebugString();
+        } else {
+          auto inp_i_c_node = inp_i->cast<CNodePtr>();
+          AnfNodePtr new_node = GetReplicatedNode(inp_i_c_node);
+          auto collected =
+            CollectCNodeWithIsolateNodes(replace_node, inp_i_c_node, inp_i_abstract, new_node->func_graph());
+          replace_node = collected;
+        }
+        collected_nodes.push_back(replace_node);
+      }
+    }
+  }
+  // Build depend node;
+  if (collected_nodes.empty()) {
+    MS_LOG_EXCEPTION << "cannot find where IsolateNodes from";
+  }
+  if (collected_nodes.size() == 1) {
+    auto new_cnode = collected_nodes[0];
+    MS_LOG(DEBUG) << "Build possible depend node for node: " << c_node->DebugString()
+                  << ", depend node: " << new_cnode->DebugString();
+    return new_cnode;
+  }
+  AbstractBasePtrList tuple_abstract;
+  std::transform(collected_nodes.cbegin(), collected_nodes.cend(), std::back_inserter(tuple_abstract),
+                 [](const auto &collected_node) { return collected_node->abstract(); });
+  auto make_tuple_ops = BuildValueNode(prim::kPrimMakeTuple, FromValueInside(prim::kPrimMakeTuple));
+  collected_nodes.insert(collected_nodes.begin(), make_tuple_ops);
+  AnfNodePtr new_cnode = new_fg->NewCNode(collected_nodes);
+  new_cnode->set_abstract(std::make_shared<AbstractTuple>(tuple_abstract));
+  MS_LOG(DEBUG) << "Build possible depend node for node: " << c_node->DebugString()
+                << ", depend node: " << new_cnode->DebugString(2);
+
+  return new_cnode;
 }
 
 void FuncGraphSpecializer::ProcessIsolateNodes() {
@@ -463,7 +543,7 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedParameterNode(const CNodePtr &n
       MS_LOG(EXCEPTION) << "Size of cnode: " << cnode->DebugString()
                         << " is not equal to 2 added to size of args: " << mindspore::ToString(partial_closure->args());
     }
-    auto attrs = std::make_shared<AttrValueMap>();
+    static auto attrs = std::make_shared<AttrValueMap>();
     for (size_t i = 0; i < partial_closure->args().size(); i++) {
       auto old_node = cnode->input(i + 2);
       auto possibile_value_node = BuildPossibleValueNode(old_node, partial_closure->args()[i], attrs);
@@ -676,6 +756,9 @@ static PrimitivePtr BuildPrimtiveValueWithAttributes(const PrimitivePtr &prim, c
   auto &prim_attrs = prim->attrs();
   bool is_attr_same = true;
   for (auto &item : *attrs) {
+    if (IsNotPrimitiveAttr(item.first)) {
+      continue;
+    }
     auto itr = prim_attrs.find(item.first);
     if (itr != prim_attrs.end()) {
       if (!(*(itr->second) == *(item.second))) {

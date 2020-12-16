@@ -5,6 +5,7 @@ import mindspore.ops.composite as C
 from mindspore import context
 import mindspore.nn as nn
 from mindspore.ops import operations as P
+from mindspore.ops import functional as F
 from mindspore import Tensor
 from mindspore.common.parameter import Parameter, ParameterTuple
 
@@ -142,4 +143,29 @@ def test_print_user_defined_grad():
     net = GradNet(print_net)
     x = Tensor(np.array([2.0], np.float32))
     y = Tensor(np.array([3.0], np.float32))
+    print(net(x, y))
+
+
+# shoul compile success and Print in presented in the final function graph.
+def test_unused_var():
+    class UnusedVar(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.print = P.Print()
+
+        def construct(self, x, y):
+            shape1 = self.get_shape(x)
+            out = x
+            for i in range(shape1):
+                out = out + y
+            return out
+
+        def get_shape(self, x):
+            self.print(x)
+            _, c, _, _ = F.shape(x)
+            return c
+
+    net = UnusedVar()
+    x = Tensor(np.ones(shape=[3, 2, 1, 2]), ms.float32)
+    y = Tensor(np.ones(shape=[3, 2, 1, 2]), ms.float32)
     print(net(x, y))

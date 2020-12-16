@@ -45,6 +45,15 @@ namespace abstract {
 using AttrValueMap = std::unordered_map<std::string, ValuePtr>;
 using AttrValueMapPtr = std::shared_ptr<AttrValueMap>;
 
+inline const std::string kIsolateNodesFlag = "isolate_nodes";
+
+inline bool IsNotPrimitiveAttr(const std::string &attr_name) {
+  if (attr_name == kIsolateNodesFlag) {
+    return true;
+  }
+  return false;
+}
+
 // the class to save evaluated result: abstract value and modified attribute
 class EvalResult : public Base {
  public:
@@ -53,13 +62,29 @@ class EvalResult : public Base {
   MS_DECLARE_PARENT(EvalResult, Base);
   AbstractBasePtr abstract() { return abstract_; }
   AttrValueMapPtr attribute() { return attribute_; }
+  // The related AbstractBase is evaluated from FuncGraph which has isolate nodes.
+  // This flag is propagated to all user node.
+  // When a node A can be specialized to a ValueNode, we should check if that node A has this flag,
+  // if it has, then the original FuncGraph call should be depended, so it's side effect will not
+  // be lost.
+  bool HasIsolateNodesPropagationFlag() const {
+    if (attribute_ == nullptr) {
+      return false;
+    }
+    auto iter = attribute_->find(kIsolateNodesFlag);
+    if (iter != attribute_->end()) {
+      return GetValue<bool>(iter->second);
+    }
+    return false;
+  }
+  void SetIsolateNodesPropagationFlag() const { attribute_->emplace(kIsolateNodesFlag, MakeValue(true)); }
 
  private:
   AbstractBasePtr abstract_;
   AttrValueMapPtr attribute_;
 };
-
 using EvalResultPtr = std::shared_ptr<EvalResult>;
+
 // Superclass for AnfNodeConfig and VirtualConfig.
 class Config : public Base {
  public:

@@ -91,12 +91,6 @@ std::size_t AnfNodeConfigHasher::operator()(const AnfNodeConfigPtr conf) const {
   if (!conf->context()->IsDummyContext()) {
     hash_value = hash_combine(hash_value, std::hash<AnalysisContext *>{}(conf->context().get()));
   }
-  if (conf->context() != nullptr && conf->context()->func_graph() != nullptr) {
-    MS_LOG(DEBUG) << "NodeConfigHasher Node: " << conf->node()->DebugString()
-                  << ", Graph: " << conf->context()->func_graph()->ToString() << " ### , hash value: " << hash_value;
-  } else {
-    MS_LOG(DEBUG) << "NodeConfigHasher Node: " << conf->node()->DebugString() << " ### , hash value: " << hash_value;
-  }
   return hash_value;
 }
 
@@ -147,7 +141,7 @@ EvalResultPtr AnalysisEngine::GetEvaluatedValue(const AnfNodeConfigPtr &conf) {
   auto value = cache_.GetValue(conf);
   if (value != nullptr) {
     MS_LOG(DEBUG) << "Evaluate cache hit for NodeConfig: " << conf->ToString() << ", Value: " << value->abstract().get()
-                  << ", " << value->abstract()->ToString();
+                  << ", " << value->abstract()->ToString() << ", flag: " << value->HasIsolateNodesPropagationFlag();
     return value;
   }
 
@@ -156,6 +150,9 @@ EvalResultPtr AnalysisEngine::GetEvaluatedValue(const AnfNodeConfigPtr &conf) {
   if (value == nullptr) {
     MS_LOG(EXCEPTION) << "Evaluate for NodeConfig " << conf->ToString() << " get nullptr";
   }
+  MS_LOG(DEBUG) << "Evaluate node on demond for NodeConfig: " << conf->ToString()
+                << ", Value: " << value->abstract().get() << ", " << value->abstract()->ToString()
+                << ", flag: " << value->HasIsolateNodesPropagationFlag();
   cache_.set_value(conf, value);
   return value;
 }
@@ -180,7 +177,14 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
     eval_result = std::make_shared<EvalResult>(node->abstract(), std::make_shared<AttrValueMap>());
   } else if (node->isa<ValueNode>()) {
     auto value_node = node->cast<ValueNodePtr>();
-    eval_result = std::make_shared<EvalResult>(EvalValueNode(value_node, conf), nullptr);
+    auto abstract = EvalValueNode(value_node, conf);
+    eval_result = std::make_shared<EvalResult>(abstract, std::make_shared<AttrValueMap>());
+    if (abstract->isa<FuncGraphAbstractClosure>()) {
+      auto func_graph_abstract = abstract->cast<FuncGraphAbstractClosurePtr>();
+      if (!func_graph_abstract->func_graph()->isolate_nodes().empty()) {
+        eval_result->SetIsolateNodesPropagationFlag();
+      }
+    }
   } else if (node->isa<CNode>()) {
     // CheckNoStackInSameFuncGraph(conf);
     auto cnode = node->cast<CNodePtr>();
@@ -200,7 +204,8 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
                       << " NodeInfo: " << trace::GetDebugInfo(node->debug_info());
   }
 #endif
-  MS_LOG(DEBUG) << "End Eval NodeConfig " << conf->ToString() << ", res: " << eval_result->abstract()->ToString();
+  MS_LOG(DEBUG) << "End Eval NodeConfig " << conf->ToString() << ", res: " << eval_result->abstract()->ToString()
+                << ", flag: " << eval_result->HasIsolateNodesPropagationFlag();
   return eval_result;
 }
 
@@ -252,6 +257,21 @@ AbstractBasePtr AnalysisEngine::EvalValueNode(const ValueNodePtr &value_node, co
   return out;
 }
 
+static bool CheckIsolateNodes(const EvalResultPtr &abs_func_eval_result, const ConfigPtrList &conf_list) {
+  if (abs_func_eval_result->HasIsolateNodesPropagationFlag()) {
+    MS_LOG(DEBUG) << "Propagate isolate nodes from: " << abs_func_eval_result->abstract()->ToString();
+    return true;
+  }
+  bool flag = std::any_of(conf_list.cbegin(), conf_list.cend(), [](const ConfigPtr &conf) {
+    auto eval_result = conf->GetEvaluatedValue();
+    MS_LOG(DEBUG) << "Propagate isolate nodes flag: " << eval_result->abstract()->ToString()
+                  << ", flag: " << eval_result->HasIsolateNodesPropagationFlag();
+    return eval_result->HasIsolateNodesPropagationFlag();
+  });
+
+  return flag;
+}
+
 EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
   MS_EXCEPTION_IF_NULL(cnode);
@@ -267,7 +287,8 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
   AnfNodeConfigPtr func_conf = MakeConfig(func_node, context);
   MS_EXCEPTION_IF_NULL(func_conf);
   // Keep it in a local variable, otherwise smart pointer will free it.
-  AbstractBasePtr maybe_func = func_conf->GetEvaluatedValue()->abstract();
+  auto maybe_func_eval_result = func_conf->GetEvaluatedValue();
+  AbstractBasePtr maybe_func = maybe_func_eval_result->abstract();
   if (maybe_func == nullptr) {
     MS_LOG(EXCEPTION) << "func_conf.GetEvaluatedValue() return null, func_conf: " << func_conf->ToString()
                       << " NodeInfo: " << trace::GetDebugInfo(cnode->debug_info());
@@ -299,11 +320,12 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
   func->Visit(build_evaluator);
 
   auto eval_result = ExecuteEvaluators(infs, conf, args_conf_list);
-  // If a CNode with FuncGraph which has side effect, then don't Eval that CNode to a constant abstract value,
-  // otherwise that FuncGraph may not be specialized, so side effect is lost.
-  auto fg = GetCNodeFuncGraph(cnode);
-  if (fg != nullptr && !fg->isolate_nodes().empty()) {
-    eval_result = std::make_shared<EvalResult>(eval_result->abstract()->Broaden(), eval_result->attribute());
+  auto isolate_nodes_flag = CheckIsolateNodes(maybe_func_eval_result, args_conf_list);
+  if (isolate_nodes_flag) {
+    eval_result->SetIsolateNodesPropagationFlag();
+    MS_LOG(DEBUG) << "Set IsolateNodesPropagatinFlag to: " << isolate_nodes_flag
+                  << " for abstract: " << eval_result->abstract().get() << ", " << eval_result->abstract()->ToString()
+                  << ", node: " << cnode->DebugString();
   }
   return eval_result;
 }
