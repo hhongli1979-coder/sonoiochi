@@ -38,36 +38,42 @@ int SgdCPUKernel::Execute(int task_id) {
   float learning_rate = reinterpret_cast<float *>(in_tensors_.at(2)->MutableData())[0];
   auto gradient = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
   float moment = reinterpret_cast<float *>(in_tensors_.at(4)->MutableData())[0];
-  size_t elem_num = in_tensors_.at(0)->ElementsNum();
   auto stat = reinterpret_cast<float *>(in_tensors_.at(5)->MutableData());
+  size_t length = in_tensors_.at(0)->ElementsNum();
 
-  if (stat[0] > 0) {
-    stat[0] = 0;
-    memcpy(accumulate, gradient, elem_num * sizeof(float));
+  int stride = UP_DIV(length, thread_count_);
+  int count = MSMIN(stride, length - stride * task_id);
+
+  size_t start = stride * task_id;
+  size_t end = start + count;
+
+  if (stat[task_id] > 0) {
+    stat[task_id] = 0;//Haim Please approve this
+    memcpy(&(accumulate[start]), &(gradient[start]), count * sizeof(float));
     if (sgd_param_->use_nesterov_) {
-      for (size_t i = 0; i < elem_num; ++i) {
+      for (size_t i = start; i < end; ++i) {
         weight[i] -= (accumulate[i] * moment + gradient[i]) * learning_rate;
       }
     } else {
-      for (size_t i = 0; i < elem_num; ++i) {
+      for (size_t i = start; i < end; ++i) {
         weight[i] -= accumulate[i] * learning_rate;
       }
     }
   } else {
     if (moment > 0.f) {
       if (sgd_param_->use_nesterov_) {
-        for (size_t i = 0; i < elem_num; ++i) {
+        for (size_t i = start; i < end; ++i) {
           accumulate[i] = accumulate[i] * moment + gradient[i] * (1.f - sgd_param_->dampening_);
           weight[i] -= (accumulate[i] * moment + gradient[i]) * learning_rate;
         }
       } else {
-        for (size_t i = 0; i < elem_num; ++i) {
+        for (size_t i = start; i < end; ++i) {
           accumulate[i] = accumulate[i] * moment + gradient[i] * (1.f - sgd_param_->dampening_);
           weight[i] -= accumulate[i] * learning_rate;
         }
       }
     } else {
-      for (size_t i = 0; i < elem_num; ++i) {
+      for (size_t i = start; i < end; ++i) {
         weight[i] -= gradient[i] * learning_rate;
       }
     }
@@ -86,7 +92,7 @@ int SgdRun(void *cdata, int task_id) {
 }
 
 int SgdCPUKernel::Run() {
-  int error_code = ParallelLaunch(this->context_->thread_pool_, SgdRun, this, 1);
+  int error_code = ParallelLaunch(this->context_->thread_pool_, SgdRun, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "SGD function error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -116,7 +122,7 @@ int SgdCPUKernel::Init() {
 }
 
 int SgdCPUKernel::SetLearningRate(float lr) {
-  auto learning_rate_tensor = reinterpret_cast<float *>(in_tensors_[2]->MutableData());
+  auto learning_rate_tensor = reinterpret_cast<float *>(in_tensors_.at(2)->MutableData());
   learning_rate_tensor[0] = lr;
   return RET_OK;
 }
