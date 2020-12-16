@@ -26,41 +26,14 @@
 #include "frontend/optimizer/anf_visitor.h"
 #include "frontend/operator/ops.h"
 
-namespace mindspore {
-namespace opt {
-namespace irpass {
-// {prim::kPrimUpdateState, monad, partial} -> monad
-// if the partial only be UpdateState's input, the partial should be eliminate in inline pass without Auto_monad.
-// so need eliminate the updatestate. (the updatestate should be replaced by monad)
+namespace mindspore::opt::irpass {
+//
+// UpdatestateEliminater eliminates redundant UpdateState related nodes.
+//
 class UpdatestateEliminater : public AnfVisitor {
  public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    if (!IsPrimitiveCNode(node, prim::kPrimUpdateState) || node->func_graph() == nullptr) {
-      return nullptr;
-    }
-    constexpr auto kFirstDataInputIndex = 1;
-    constexpr auto kSecondDataInputIndex = 2;
-    auto update_state_node = node->cast<CNodePtr>();
-    auto partial_node = update_state_node->input(kSecondDataInputIndex);
-    if (IsPrimitiveCNode(partial_node, prim::kPrimPartial) && OnlyUpdatestateUse(update_state_node, partial_node)) {
-      return update_state_node->input(kFirstDataInputIndex);
-    }
-    return nullptr;
-  }
-
-  bool OnlyUpdatestateUse(const CNodePtr &update_state_node, const AnfNodePtr &partial_node) {
-    auto fg = update_state_node->func_graph();
-    auto mng = fg->manager();
-    auto &node_users = mng->node_users();
-    auto iter = node_users.find(partial_node);
-    if (iter == node_users.end()) {
-      return false;
-    }
-    auto &partial_users = iter->second;
-    return (partial_users.size() == 1) && (partial_users.front().first == update_state_node);
-  }
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 };
-}  // namespace irpass
-}  // namespace opt
-}  // namespace mindspore
+}  // namespace mindspore::opt::irpass
+
 #endif  // MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_UPDATESTATE_ELIMINATE_H_
