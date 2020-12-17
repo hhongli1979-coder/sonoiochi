@@ -26,7 +26,7 @@ loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False)
 optimizer = M.nn.Adam(network.trainable_params(), learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False, use_nesterov=False, weight_decay=0.0, loss_scale=1.0)
 net = TrainWrap(network, loss_fn, optimizer)
 
-export(net, x, label, file_name="mini_alexnet_train.mindir", file_format='MINDIR')
+export(net, x, label, file_name="mini_alexnet_train", file_format='MINDIR')
 
 saveInOut("../train_io/mini_alexnet", x, label, network, net, epoch=epoch_num)
 createCalibOutputFile("../train_io/mini_alexnet", x, network, "39", 2, 2, number_of_classes, 1, 1)  # output size = batch*num_of_classes

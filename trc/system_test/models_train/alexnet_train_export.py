@@ -30,7 +30,7 @@ loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=True)
 optimizer = M.nn.SGD(self.weights, learning_rate=0.01, momentum=0.9, dampening=0.0, weight_decay=0.0, nesterov=True, loss_scale=1.0)
 net = TrainWrap(network, loss_fn, optimizer)
 
-export(net, x, label, file_name="alexnet_train.mindir", file_format='MINDIR')
+export(net, x, label, file_name="alexnet_train", file_format='MINDIR')
 
 saveInOut("../train_io/alexnet", x, label, network, net, epoch=epoch_num)
 createCalibOutputFile("../train_io/alexnet", x, network, "47", 2, 2, number_of_classes, 1, 1)  # output size = batch*num_of_classes

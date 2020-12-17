@@ -32,7 +32,7 @@ optimizer = M.nn.Adam(n.trainable_params(), learning_rate=1e-2, beta1=0.5, beta2
 
 net = TrainWrap(n, loss_fn, optimizer)
 
-export(net, x, label, file_name="mobilenetv3_train.mindir", file_format='MINDIR')
+export(net, x, label, file_name="mobilenetv3_train", file_format='MINDIR')
 
 saveInOut("../train_io/mobilenetv3", x, label, n, net, epoch=epoch_num)
 createCalibOutputFile("../train_io/mobilenetv3", x, n, "562", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes

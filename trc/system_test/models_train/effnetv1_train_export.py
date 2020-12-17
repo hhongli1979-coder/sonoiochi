@@ -29,7 +29,7 @@ loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False)
 optimizer = M.nn.SGD(n.trainable_params(), learning_rate=0.01, momentum=0.9, dampening=0.0, weight_decay=0.0, nesterov=True, loss_scale=1.0)
 net = TrainWrap(n, loss_fn, optimizer)
 
-export(net, x, label, file_name="effnetv1_train.mindir", file_format='MINDIR')
+export(net, x, label, file_name="effnetv1_train", file_format='MINDIR')
 
 saveInOut("../train_io/effnetv1", x, label, n, net, epoch=epoch_num)
 createCalibOutputFile("../train_io/effnetv1", x, n, "1284", 2, 2, 1000, 1, 1)  # output size = batch*num_of_classes

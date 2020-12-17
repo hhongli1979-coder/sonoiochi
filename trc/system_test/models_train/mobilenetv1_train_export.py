@@ -151,7 +151,7 @@ optimizer = M.nn.SGD(n.trainable_params(), learning_rate=1e-2, momentum=0.9, dam
 net = TrainWrap(n, loss_fn, optimizer)
 
 
-export(net, x, label, file_name="mobilenetv1_train.mindir", file_format='MINDIR')
+export(net, x, label, file_name="mobilenetv1_train", file_format='MINDIR')
 # save_checkpoint(net, "MBv1.ckpt")
 # load_checkpoint("MBv1.ckpt", net)
 
