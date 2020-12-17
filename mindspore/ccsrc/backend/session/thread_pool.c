@@ -43,7 +43,7 @@
 #define RET_TP_ERROR (1)
 #define RET_TP_SYSTEM_ERROR (-1)
 
-#define MAX_THREAD_NUM (8)
+#define MAX_THREAD_NUM (32)
 #define DEFAULT_SPIN_COUNT (30000)
 
 typedef struct {
