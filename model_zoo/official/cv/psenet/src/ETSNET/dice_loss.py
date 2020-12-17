@@ -18,7 +18,7 @@ import mindspore.ops.operations as P
 import mindspore.common.dtype as mstype
 from mindspore import Tensor
 from mindspore.nn.loss.loss import _Loss
-from src.config import config
+from ..config import config
 import math
 import numpy as np
 
@@ -55,7 +55,7 @@ class DiceLoss(_Loss):
         self.zeros_like = P.ZerosLike()
         self.add = P.TensorAdd()
         self.gather = P.GatherV2()
-        self.losss = config.LOSS
+        self.loss = config.LOSS
 
     def ohem_batch(self, scores, gt_texts, training_masks):
         '''
@@ -219,16 +219,14 @@ class DiceLoss(_Loss):
         :param training_masks:[N * H * W]
         :return:
         '''
-        loss_text = []
-        print(self.losss)
         texts = self.slice(model_predict, (0, 0, 0, 0), (self.batch_size, 1, 640, 640))
         texts = self.reshape(texts, (self.batch_size, 640, 640))
         selected_masks_text = self.ohem_batch(texts, gt_texts, training_masks)
-        if self.losss == 'dice_loss':
+        if self.loss == 'dice_loss':
             loss_text = self.dice_loss(texts, gt_texts, selected_masks_text)
-        elif self.losss == 'tversky_loss':
+        elif self.loss == 'tversky_loss':
             loss_text = self.tversky_loss(texts, gt_texts, selected_masks_text)
-        elif self.losss == 'lovasz_loss':
+        elif self.loss == 'lovasz_loss':
             loss_text = self.lovasz_loss(texts, gt_texts, selected_masks_text)
         else:
             loss_text = self.dice_loss(texts, gt_texts, selected_masks_text)

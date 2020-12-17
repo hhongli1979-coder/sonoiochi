@@ -134,7 +134,7 @@ Major parameters in config.py are:
 
 "TRAIN_MIN_SCALE": 0.5
 
-'LOSSS' : 'dice_loss' # one lose can be selected from: dice_loss, tversky_loss, lovasz_loss
+"LOSS" : 'dice_loss' # one lose can be selected from: dice_loss, tversky_loss, lovasz_loss
 
 ```
 
