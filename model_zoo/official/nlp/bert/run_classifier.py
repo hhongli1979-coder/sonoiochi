@@ -159,6 +159,8 @@ def run_classifier():
                         help="Data path, it is better to use absolute path")
     parser.add_argument("--eval_data_file_path", type=str, default="",
                         help="Data path, it is better to use absolute path")
+    parser.add_argument("--data_file_format", type=str, default="mindrecord", choices=["mindrecord", "tfrecord"],
+                        help="Data file format")
     parser.add_argument("--schema_file_path", type=str, default="",
                         help="Schema path, it is better to use absolute path")
     args_opt = parser.parse_args()
@@ -194,7 +196,8 @@ def run_classifier():
                                            assessment_method=assessment_method,
                                            data_file_path=args_opt.train_data_file_path,
                                            schema_file_path=args_opt.schema_file_path,
-                                           do_shuffle=(args_opt.train_data_shuffle.lower() == "true"))
+                                           do_shuffle=(args_opt.train_data_shuffle.lower() == "true"),
+                                           data_file_format=args_opt.data_file_format)
         do_train(ds, netwithloss, load_pretrain_checkpoint_path, save_finetune_checkpoint_path, epoch_num)
 
         if args_opt.do_eval.lower() == "true":
@@ -210,7 +213,8 @@ def run_classifier():
                                            assessment_method=assessment_method,
                                            data_file_path=args_opt.eval_data_file_path,
                                            schema_file_path=args_opt.schema_file_path,
-                                           do_shuffle=(args_opt.eval_data_shuffle.lower() == "true"))
+                                           do_shuffle=(args_opt.eval_data_shuffle.lower() == "true"),
+                                           data_file_format=args_opt.data_file_format)
         do_eval(ds, BertCLS, args_opt.num_class, assessment_method, load_finetune_checkpoint_path)
 
 if __name__ == "__main__":

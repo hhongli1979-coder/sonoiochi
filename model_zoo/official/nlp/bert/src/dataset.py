@@ -52,12 +52,17 @@ def create_bert_dataset(device_num=1, rank=0, do_shuffle="true", data_dir=None, 
     return ds
 
 
-def create_ner_dataset(batch_size=1, repeat_count=1, assessment_method="accuracy",
-                       data_file_path=None, schema_file_path=None, do_shuffle=True):
+def create_ner_dataset(batch_size=1, repeat_count=1, assessment_method="accuracy", data_file_path=None,
+                       dataset_format="mindrecord", schema_file_path=None, do_shuffle=True):
     """create finetune or evaluation dataset"""
     type_cast_op = C.TypeCast(mstype.int32)
-    ds = de.TFRecordDataset([data_file_path], schema_file_path if schema_file_path != "" else None,
+    if dataset_format == "mindrecord":
+        ds = de.MindDataset([data_file_path],
                             columns_list=["input_ids", "input_mask", "segment_ids", "label_ids"], shuffle=do_shuffle)
+    else:
+        ds = de.TFRecordDataset([data_file_path], schema_file_path if schema_file_path != "" else None,
+                                columns_list=["input_ids", "input_mask", "segment_ids", "label_ids"],
+                                shuffle=do_shuffle)
     if assessment_method == "Spearman_correlation":
         type_cast_op_float = C.TypeCast(mstype.float32)
         ds = ds.map(operations=type_cast_op_float, input_columns="label_ids")
@@ -68,16 +73,23 @@ def create_ner_dataset(batch_size=1, repeat_count=1, assessment_method="accuracy
     ds = ds.map(operations=type_cast_op, input_columns="input_ids")
     ds = ds.repeat(repeat_count)
     # apply batch operations
-    ds = ds.batch(batch_size, drop_remainder=True)
+    if dataset_format != "mindrecord":
+        ds = ds.batch(batch_size, drop_remainder=True)
     return ds
 
 
-def create_classification_dataset(batch_size=1, repeat_count=1, assessment_method="accuracy",
-                                  data_file_path=None, schema_file_path=None, do_shuffle=True):
+def create_classification_dataset(batch_size=1, repeat_count=1, assessment_method="accuracy", data_file_path=None,
+                                  schema_file_path=None, do_shuffle=True, data_file_format="mindrecord"):
     """create finetune or evaluation dataset"""
     type_cast_op = C.TypeCast(mstype.int32)
-    ds = de.TFRecordDataset([data_file_path], schema_file_path if schema_file_path != "" else None,
-                            columns_list=["input_ids", "input_mask", "segment_ids", "label_ids"], shuffle=do_shuffle)
+    if data_file_format == "mindrecord":
+        ds = de.MindDataset([data_file_path],
+                            columns_list=["input_ids", "input_mask", "segment_ids", "label_ids"],
+                            shuffle=do_shuffle)
+    else:
+        ds = de.TFRecordDataset([data_file_path], schema_file_path if schema_file_path != "" else None,
+                                columns_list=["input_ids", "input_mask", "segment_ids", "label_ids"],
+                                shuffle=do_shuffle)
     if assessment_method == "Spearman_correlation":
         type_cast_op_float = C.TypeCast(mstype.float32)
         ds = ds.map(operations=type_cast_op_float, input_columns="label_ids")
@@ -88,7 +100,8 @@ def create_classification_dataset(batch_size=1, repeat_count=1, assessment_metho
     ds = ds.map(operations=type_cast_op, input_columns="input_ids")
     ds = ds.repeat(repeat_count)
     # apply batch operations
-    ds = ds.batch(batch_size, drop_remainder=True)
+    if data_file_format == "tfrecord":
+        ds = ds.batch(batch_size, drop_remainder=True)
     return ds
 
 
