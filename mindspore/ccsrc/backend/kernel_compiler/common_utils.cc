@@ -749,6 +749,13 @@ void GetGraphRealOutput(const FuncGraphPtr &func_graph, std::vector<std::pair<An
       node_list->push_back(in_with_idx);
     }
     return;
+  } else if (IsPrimitiveCNode(output, prim::kPrimDepend)) {
+    auto output_cnode = output->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(output_cnode);
+    auto &inputs = output_cnode->inputs();
+    auto in_with_idx = AnfAlgo::VisitKernel(inputs[1], 0);
+    node_list->push_back(in_with_idx);
+    return;
   }
   MS_EXCEPTION(ArgumentError) << "Unknown  output type: " << output->DebugString(2)
                               << " of graph: " << func_graph->ToString();
