@@ -221,11 +221,17 @@ bool Debugger::CheckDebuggerDumpEnabled() {
 
 bool Debugger::CheckDebuggerEnabled() {
   // get env variables to configure debugger
-  const char *env_enable_str = std::getenv("ENABLE_MS_DEBUGGER");
-  if (env_enable_str != nullptr) {
-    if (std::strcmp(env_enable_str, "1") == 0) {
+  const char *env_enable_char = std::getenv("ENABLE_MS_DEBUGGER");
+  if (env_enable_char != nullptr) {
+    std::string env_enable_str = env_enable_char;
+    (void)std::transform(env_enable_str.begin(), env_enable_str.end(), env_enable_str.begin(), ::tolower);
+    if (env_enable_str == "1" || env_enable_str == "true") {
       return true;
+    } else if (env_enable_str == "0" || env_enable_str == "false") {
+      return false;
     }
+    MS_LOG(WARNING) << "Environment variable ENABLE_MS_DEBUGGER should be set as True/False/1/0, "
+                       "but get: " << env_enable_str;
   }
   return false;
 }
