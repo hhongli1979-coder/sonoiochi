@@ -253,7 +253,6 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   if (mem_manager_ != nullptr) {
     mem_manager_->FreeDeviceMemory();
   }
-  maximum.h
   (void)DestroySingleOpHccl();
   (void)DestroyHccl();
   (void)ResetDevice();
