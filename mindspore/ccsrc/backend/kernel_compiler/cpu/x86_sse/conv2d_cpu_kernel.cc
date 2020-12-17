@@ -24,6 +24,10 @@
 
 namespace mindspore {
 namespace kernel {
+
+Conv2dCPUKernel::~Conv2dCPUKernel() {
+  FreeTmpBuffer();
+}
 void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   std::vector<size_t> src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
@@ -111,6 +115,52 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   conv_param_->output_channel_ = dst_shape[1];
   conv_param_->thread_num_ = ctx->GetThreadCount();
   conv_param_->op_parameter_.thread_num_ = ctx->GetThreadCount();
+
+  int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
+//#ifdef ENABLE_AVX
+  const int oc_block = C16NUM;
+//#else
+//  const int oc_block = C8NUM;
+//#endif
+  int oc_block_num = UP_DIV(conv_param_->output_channel_, C8NUM);
+  int pack_weight_size = oc_block_num * oc_block * conv_param_->input_channel_ * kernel_plane;
+
+  packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
+  if (packed_weight_ == nullptr) {
+    MS_LOG(ERROR) << "malloc packed weight failed.";
+    return false;
+  }
+  memset(packed_weight_, 0, pack_weight_size * sizeof(float));
+
+  bias_data_ = reinterpret_cast<float *>(malloc(oc_block_num * sizeof(float)));
+  if (bias_data_ == nullptr) {
+    MS_LOG(ERROR) << "malloc bias failed.";
+    return -1;
+  }
+  memset(bias_data_, 0, oc_block_num * sizeof(float));
+
+  // init temp buffer int in_channel = conv_param_->input_channel_;
+//#ifdef ENABLE_AVX
+  int unit_size =
+    conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * C6NUM * thread_count_;
+//#elif ENABLE_SSE
+//  int unit_size =
+//    conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * C4NUM * thread_count_;
+//#else
+//  int unit_size =
+//    conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * C12NUM * thread_count_;
+//#endif
+  packed_input_ = reinterpret_cast<float *>(malloc(unit_size * sizeof(float)));
+  if (packed_input_ == nullptr) {
+    MS_LOG(ERROR) << "malloc packed input failed.";
+    return false;
+  }
+
+  col_major_input_ = reinterpret_cast<float *>(malloc(unit_size * sizeof(float)));
+  if (col_major_input_ == nullptr) {
+    MS_LOG(ERROR) << "malloc col_major_input_ failed.";
+    return false;
+  }
 }
 
 int Conv2dCPUKernel::RunImpl(int task_id) {
@@ -153,25 +203,10 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     MS_LOG(EXCEPTION) << "error input output size!";
   }
   src_ptr = reinterpret_cast<float *>(inputs[0]->addr);
-  kernel_ptr = reinterpret_cast<float *>(inputs[1]->addr);
+  auto origin_weight = reinterpret_cast<float *>(inputs[1]->addr);
   dst_ptr = reinterpret_cast<float *>(outputs[0]->addr);
 
   int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
-//#ifdef ENABLE_AVX
-  const int oc_block = C16NUM;
-//#else
-//  const int oc_block = C8NUM;
-//#endif
-  int oc_block_num = UP_DIV(conv_param_->output_channel_, C8NUM);
-  int pack_weight_size = oc_block_num * oc_block * conv_param_->input_channel_ * kernel_plane;
-
-  auto origin_weight = kernel_ptr;
-  packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
-  if (packed_weight_ == nullptr) {
-    MS_LOG(ERROR) << "malloc packed weight failed.";
-    return false;
-  }
-  memset(packed_weight_, 0, pack_weight_size * sizeof(float));
 //#ifdef ENABLE_AVX
   RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
                      conv_param_->input_channel_ * kernel_plane);
@@ -180,13 +215,6 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
 //                     conv_param_->input_channel_ * kernel_plane);
 //#endif
 
-  bias_data_ = reinterpret_cast<float *>(malloc(oc_block_num * sizeof(float)));
-  if (bias_data_ == nullptr) {
-    MS_LOG(ERROR) << "malloc bias failed.";
-    return -1;
-  }
-  memset(bias_data_, 0, oc_block_num * sizeof(float));
-
   if (inputs.size() == kInputSize2) {
     auto ori_bias = reinterpret_cast<float *>(inputs[2]->addr);
     memcpy(bias_data_, ori_bias, conv_param_->output_channel_ * sizeof(float));
@@ -194,33 +222,10 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     MS_ASSERT(in_tensors_.size() == kInputSize1);
   }
 
-  // init temp buffer int in_channel = conv_param_->input_channel_;
-//#ifdef ENABLE_AVX
-  int unit_size =
-    conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * C6NUM * thread_count_;
-//#elif ENABLE_SSE
-//  int unit_size =
-//    conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * C4NUM * thread_count_;
-//#else
-//  int unit_size =
-//    conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * C12NUM * thread_count_;
-//#endif
-  packed_input_ = reinterpret_cast<float *>(malloc(unit_size * sizeof(float)));
-  if (packed_input_ == nullptr) {
-    MS_LOG(ERROR) << "malloc packed input failed.";
-    return false;
-  }
-
-  col_major_input_ = reinterpret_cast<float *>(malloc(unit_size * sizeof(float)));
-  if (col_major_input_ == nullptr) {
-    MS_LOG(ERROR) << "malloc col_major_input_ failed.";
-    return false;
-  }
-
   //
   auto ctx = session::Context::GetInstance();
   auto ret = ParallelLaunch(ctx->GetThreadPoolPtr(), ConvolutionRun, this, thread_count_);
-  FreeTmpBuffer();
+  //FreeTmpBuffer();
   if (ret != 0) {
     MS_LOG(ERROR) << "conv error error_code[" << ret << "]";
     return false;

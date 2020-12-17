@@ -29,7 +29,7 @@ namespace kernel {
 class Conv2dCPUKernel : public MKLCPUKernel {
  public:
   Conv2dCPUKernel() = default;
-  ~Conv2dCPUKernel() override = default;
+  ~Conv2dCPUKernel() override;
 
   void InitKernel(const CNodePtr &kernel_node) override;
 
