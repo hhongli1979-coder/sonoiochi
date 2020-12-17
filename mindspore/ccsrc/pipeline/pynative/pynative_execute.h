@@ -80,6 +80,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   bool need_replace_forward() const { return need_replace_forward_; }
   bool grad_flag() const { return grad_flag_; }
   void set_grad_flag(bool flag) { grad_flag_ = flag; }
+  void RecordCellInfo(const py::object &cell);
 
   py::tuple RunOpInner(const OpExecInfoPtr &op_exec_info);
   OpExecInfoPtr GenerateOpExecInfo(const py::args &args);
@@ -89,6 +90,8 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   void EndGraph(const py::object &cell, const py::object &out, const py::args &args);
   void GradNet(const GradOperationPtr &grad, const py::object &cell, const py::object &weights, const py::args &args);
 
+  // Clear temporary primitive object
+  void ClearTempPrimitiveObj();
   // Call by python
   void Clear(const std::string &flag = "");
   void Clean();
@@ -206,6 +209,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   static int64_t graph_id_;
   int64_t grad_order_{0};
   bool grad_flag_{false};
+  bool cell_build_grad_{false};
   bool dynamic_cell_{false};
   bool grad_is_running_{false};
   bool need_replace_forward_{true};
@@ -218,6 +222,8 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   std::unordered_set<std::string> cell_input_args_;
   std::unordered_map<std::string, bool> cell_dynamic_map_;
   // Record all info for all cells
+  std::vector<PrimitivePyPtr> cell_temp_primitive_obj_;
+  std::stack<std::pair<py::object, double>> cell_with_running_time_;
   std::unordered_map<FuncGraphPtr, std::pair<std::string, GraphInfo>> graph_info_map_;
   // key: cell_id, value: (send_id, weighs_id), cache for sens and weight change
   std::unordered_map<std::string, std::pair<std::string, std::string>> cell_sw_map_;

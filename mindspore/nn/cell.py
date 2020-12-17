@@ -331,6 +331,7 @@ class Cell(Cell_):
         for item in inputs:
             if isinstance(item, numpy.ndarray):
                 raise TypeError("cell inputs should not be numpy array.")
+        _pynative_exec.record_cell_info(self)
         origin_grad = []
         if self.requires_grad is True:
             _pynative_exec.set_grad_flag(True)
@@ -359,6 +360,7 @@ class Cell(Cell_):
             for i, cell in enumerate(self.cells()):
                 cell.set_grad(origin_grad[i])
             self._already_run = True
+        _pynative_exec.clear_temp_obj()
         return output
 
     def _add_attr(self, name, value):
