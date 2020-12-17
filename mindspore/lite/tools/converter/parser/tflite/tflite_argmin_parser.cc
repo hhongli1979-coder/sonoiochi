@@ -18,6 +18,7 @@
 #include <memory>
 #include <vector>
 #include <map>
+#include "c_ops/arg_min.h"
 
 namespace mindspore::lite {
 PrimitiveC *TfliteArgminParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
@@ -52,6 +53,28 @@ PrimitiveC *TfliteArgminParser::ParseLitePrimitive(const std::unique_ptr<tflite:
   primitive->value.type = schema::PrimitiveType_ArgMin;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+mindspore::PrimitiveC *TfliteArgminParser::ParseMsPrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new ArgMin();
+
+  // get axis attr
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  auto axis_idx = tflite_op->inputs[1];
+  auto buffer_idx = tflite_subgraph->tensors[axis_idx]->buffer;
+  auto &buf_data = tflite_model->buffers[buffer_idx];
+  if (buf_data == nullptr) {
+    MS_LOG(ERROR) << "the buf data is null";
+    return nullptr;
+  }
+  auto data_ptr = buf_data->data.data();
+  if (data_ptr == nullptr) {
+    MS_LOG(ERROR) << "the data is null";
+    return nullptr;
+  }
+  primitive_c->set_axis(*(static_cast<int32_t *>(static_cast<void *>(data_ptr))));
+  primitive_c->set_keep_dims(false);
+  return TfliteNodeParser::ParseMsPrimitive(tflite_op, tflite_model);
 }
 
 TfliteNodeRegister g_tfliteArgminParser(tflite::BuiltinOperator_ARG_MIN, new TfliteArgminParser());

@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_expand_dims_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/expand_dims.h"
 
 namespace mindspore {
 namespace lite {
@@ -43,6 +44,10 @@ PrimitiveC *TfliteExpandDimsParser::ParseLitePrimitive(const std::unique_ptr<tfl
   primitive->value.type = schema::PrimitiveType_ExpandDims;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+mindspore::PrimitiveC *TfliteExpandDimsParser::ParseMsPrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  return new ExpandDims();
 }
 TfliteNodeRegister g_tfliteExpandDimsParser(tflite::BuiltinOperator_EXPAND_DIMS, new TfliteExpandDimsParser());
 }  // namespace lite

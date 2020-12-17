@@ -30,7 +30,13 @@ class TfliteBroadcastToParser : public TfliteNodeParser {
 
   PrimitiveC *ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                  const std::unique_ptr<tflite::ModelT> &tflite_model) override;
+  mindspore::PrimitiveC *ParseMsPrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) override;
 };
+mindspore::PrimitiveC *TfliteBroadcastToParser::ParseMsPrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  return TfliteNodeParser::ParseMsPrimitive(tflite_op, tflite_model);
+}
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_BROADCAST_TO_PARSER_H

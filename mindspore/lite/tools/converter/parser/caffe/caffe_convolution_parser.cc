@@ -16,6 +16,8 @@
 
 #include "tools/converter/parser/caffe/caffe_convolution_parser.h"
 #include <memory>
+#include "c_ops/conv2d.h"
+#include "c_ops/depthwise_conv2d.h"
 
 namespace mindspore {
 namespace lite {
@@ -130,6 +132,60 @@ PrimitiveC *CaffeConvolutionParser::ParseLitePrimitive(const caffe::LayerParamet
   }
 
   return PrimitiveC::Create(primitive.release());
+}
+mindspore::PrimitiveC *CaffeConvolutionParser::ParseMsPrimitive(const caffe::LayerParameter &proto,
+                                                                const caffe::LayerParameter &weight) {
+  auto primitive_c = new Conv2D();
+
+  // parse pad
+  std::vector<int64_t> pad(4, 0);
+  const caffe::ConvolutionParameter &convParam = proto.convolution_param();
+  auto status = CaffeConvBaseParser::ParsePads(convParam, &pad);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "ParsePads for " << proto.name().c_str() << " failed";
+    return nullptr;
+  }
+  primitive_c->set_pad(pad);
+
+  // parse stride
+  std::vector<int64_t> stride(2, 0);
+  status = CaffeConvBaseParser::ParseStrides(convParam, &stride);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "ParseStrides for " << proto.name().c_str() << " failed";
+    return nullptr;
+  }
+  primitive_c->set_stride(stride);
+
+  // parse dilation
+  std::vector<int64_t> dilation(2, 0);
+  status = CaffeConvBaseParser::ParseDilations(convParam, &dilation);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "ParseDilations for " << proto.name().c_str() << " failed";
+    return nullptr;
+  }
+  primitive_c->set_dilation(dilation);
+
+  // parse kernel
+  std::vector<int64_t> kernel(2, 0);
+  status = CaffeConvBaseParser::ParseKernels(convParam, &kernel);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "ParseKernels for " << proto.name().c_str() << " failed";
+    return nullptr;
+  }
+  primitive_c->set_kernel_size(kernel);
+  primitive_c->set_group(CaffeConvBaseParser::ParseGroup(convParam, proto.type()));
+  CaffeConvBaseParser::ParseGroup(convParam, proto.type());
+
+  int channel_out = 0;
+  auto ret = CaffeConvBaseParser::ParseChannelOut(convParam, &channel_out);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "conv channel out failed";
+    return nullptr;
+  }
+  primitive_c->set_out_channel(channel_out);
+  primitive_c->set_pad_mode("caffe");
+
+  return CaffeNodeParser::ParseMsPrimitive(proto, weight);
 }
 
 CaffeNodeRegistrar g_caffeConvolutionParser("Convolution", new CaffeConvolutionParser());

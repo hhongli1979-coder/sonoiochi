@@ -30,6 +30,9 @@ class CaffePoolingParser : public CaffeNodeParser {
 
   PrimitiveC *ParseLitePrimitive(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
 
+  mindspore::PrimitiveC *ParseMsPrimitive(const caffe::LayerParameter &proto,
+                                          const caffe::LayerParameter &weight) override;
+
   static STATUS ParsePads(const caffe::PoolingParameter &poolingParam, schema::PoolingT *attr);
 
   static STATUS ParseStrides(const caffe::PoolingParameter &poolingParam, schema::PoolingT *attr);

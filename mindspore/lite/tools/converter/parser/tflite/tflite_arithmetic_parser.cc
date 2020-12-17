@@ -18,6 +18,11 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include "c_ops/abs.h"
+#include "c_ops/cos.h"
+#include "c_ops/add.h"
+#include "c_ops/div.h"
+#include "c_ops/floor.h"
 
 namespace mindspore::lite {
 PrimitiveC *TfliteDoubleInputOpParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
@@ -147,6 +152,16 @@ PrimitiveC *TfliteDoubleInputOpParser::ParseLitePrimitive(const std::unique_ptr<
   }
   return PrimitiveC::Create(primitive.release());
 }
+mindspore::PrimitiveC *TfliteDoubleInputOpParser::ParseMsPrimitive(
+  const std::unique_ptr<tflite::OperatorT> &tflite_op, const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto tflite_op_type = (tflite_model->operator_codes[tflite_op->opcode_index])->builtin_code;
+  if (tflite_op_type == tflite::BuiltinOperator_ADD) {
+    return new Add();
+  } else if (tflite_op_type == tflite::BuiltinOperator_DIV) {
+    return new Div();
+  }
+  return nullptr;
+}
 
 PrimitiveC *TfliteSingleInputOpParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
@@ -265,6 +280,18 @@ PrimitiveC *TfliteSingleInputOpParser::ParseLitePrimitive(const std::unique_ptr<
     primitive->value.value = attr.release();
   }
   return PrimitiveC::Create(primitive.release());
+}
+mindspore::PrimitiveC *TfliteSingleInputOpParser::ParseMsPrimitive(
+  const std::unique_ptr<tflite::OperatorT> &tflite_op, const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto tflite_op_type = (tflite_model->operator_codes[tflite_op->opcode_index])->builtin_code;
+  if (tflite_op_type == tflite::BuiltinOperator_ABS) {
+    return new Abs();
+  } else if (tflite_op_type == tflite::BuiltinOperator_COS) {
+    return new Cos();
+  } else if (tflite_op_type == tflite::BuiltinOperator_FLOOR) {
+    return new Floor();
+  }
+  return nullptr;
 }
 
 PrimitiveC *TfliteCompareOpParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,

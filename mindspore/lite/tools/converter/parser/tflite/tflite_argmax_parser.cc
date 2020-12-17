@@ -53,6 +53,10 @@ PrimitiveC *TfliteArgmaxParser::ParseLitePrimitive(const std::unique_ptr<tflite:
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
 }
+mindspore::PrimitiveC *TfliteArgmaxParser::ParseMsPrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  return TfliteNodeParser::ParseMsPrimitive(tflite_op, tflite_model);
+}
 
 TfliteNodeRegister g_tfliteArgmaxParser(tflite::BuiltinOperator_ARG_MAX, new TfliteArgmaxParser());
 }  // namespace mindspore::lite

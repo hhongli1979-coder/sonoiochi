@@ -144,6 +144,10 @@ PrimitiveC *CaffePoolingParser::ParseLitePrimitive(const caffe::LayerParameter &
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
 }
+mindspore::PrimitiveC *CaffePoolingParser::ParseMsPrimitive(const caffe::LayerParameter &proto,
+                                                            const caffe::LayerParameter &weight) {
+  return CaffeNodeParser::ParseMsPrimitive(proto, weight);
+}
 
 CaffeNodeRegistrar g_caffePoolingParser("Pooling", new CaffePoolingParser());
 }  // namespace lite

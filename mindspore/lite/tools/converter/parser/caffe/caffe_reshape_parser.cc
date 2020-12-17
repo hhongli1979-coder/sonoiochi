@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/caffe/caffe_reshape_parser.h"
 #include <memory>
+#include "c_ops/reshape.h"
 
 namespace mindspore {
 namespace lite {
@@ -43,6 +44,10 @@ PrimitiveC *CaffeReshapeParser::ParseLitePrimitive(const caffe::LayerParameter &
   primitive->value.type = schema::PrimitiveType_Reshape;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+mindspore::PrimitiveC *CaffeReshapeParser::ParseMsPrimitive(const caffe::LayerParameter &proto,
+                                                            const caffe::LayerParameter &weight) {
+  return new Reshape();
 }
 
 CaffeNodeRegistrar g_caffeReshapeParser("Reshape", new CaffeReshapeParser());

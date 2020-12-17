@@ -31,6 +31,9 @@ class CaffeConvolutionParser : public CaffeNodeParser {
 
   PrimitiveC *ParseLitePrimitive(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
 
+  mindspore::PrimitiveC *ParseMsPrimitive(const caffe::LayerParameter &proto,
+                                          const caffe::LayerParameter &weight) override;
+
  private:
   static STATUS ParseGroupConvolution(schema::PrimitiveT *primitiveT, schema::Conv2DT *attr);
 };

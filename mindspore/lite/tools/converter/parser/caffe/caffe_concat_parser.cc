@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/caffe/caffe_concat_parser.h"
 #include <memory>
+#include "c_ops/concat.h"
 
 namespace mindspore {
 namespace lite {
@@ -55,6 +56,33 @@ PrimitiveC *CaffeConcatParser::ParseLitePrimitive(const caffe::LayerParameter &p
   primitive->value.type = schema::PrimitiveType_Concat;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+mindspore::PrimitiveC *CaffeConcatParser::ParseMsPrimitive(const caffe::LayerParameter &proto,
+                                                           const caffe::LayerParameter &weight) {
+  auto primitive_c = new Concat();
+  const caffe::ConcatParameter &concatParam = proto.concat_param();
+  if (concatParam.has_axis() && concatParam.has_concat_dim()) {
+    MS_LOG(ERROR) << "Concat param in caffe have concat_dim and axis simultaneously, return fail";
+    return nullptr;
+  }
+
+  if (concatParam.has_concat_dim()) {
+    MS_LOG(DEBUG) << "Concat dim , set axis: " << concatParam.concat_dim();
+    auto concat_dim_value = (int32_t)concatParam.concat_dim();
+    if (concat_dim_value < 0) {
+      MS_LOG(ERROR) << "concat_dim value in model is smaller than 0:" << concat_dim_value;
+      return nullptr;
+    }
+    primitive_c->set_axis(concat_dim_value);
+  } else if (concatParam.has_axis()) {
+    MS_LOG(DEBUG) << "set axis: " << concatParam.axis();
+    auto tmpInt = (int32_t)concatParam.axis();
+    primitive_c->set_axis(tmpInt);
+  } else {
+    MS_LOG(DEBUG) << "by default, set axis = 1";
+    primitive_c->set_axis(1);
+  }
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffeConcatParser("Concat", new CaffeConcatParser());
