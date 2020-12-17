@@ -43,7 +43,7 @@ AnfNodePtr GetReplaceNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node
   if (!IsNotRealUsedByOthers(func_graph, cnode)) {
     return nullptr;
   }
-  CheckCNodeInputSize(cnode, kSingleInputIndex + 1);
+  CheckCNodeInputSize(cnode, kSingleInputIndex);
   return cnode->input(kSingleInputIndex);
 }
 

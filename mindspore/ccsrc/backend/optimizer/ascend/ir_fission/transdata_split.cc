@@ -33,7 +33,7 @@ bool TransDataSplit::Run(const FuncGraphPtr &func_graph) {
   std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
     if (node != nullptr && node->isa<CNode>() && AnfAlgo::GetCNodeName(node) == kTransDataOpName) {
-      CheckCNodeInputSize(node->cast<CNodePtr>(), kBackendTransDataInputNum);
+      CheckCNodeInputSize(node->cast<CNodePtr>(), kTransOpInputTensorNum);
       if (IsFormatInvaild(node)) {
         TraceGuard guard(std::make_shared<TraceOpt>(node->debug_info()));
         changed = DoSplit(func_graph, node);
