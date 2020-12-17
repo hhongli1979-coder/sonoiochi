@@ -31,13 +31,15 @@ typedef struct LstmParameter {
   int input_step_;
   int output_step_;
   bool bidirectional_;
+  float smooth_;
 } LstmParameter;
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 void Lstm(float *output, const float *input, const float *weight_i, const float *weight_h, const float *bias,
-          float *hidden_state, float *cell_state, float *gate_buffer, const LstmParameter *lstm_parm);
+          float *hidden_state, float *cell_state, float *gate_buffer, float *state_buffer,
+          const LstmParameter *lstm_parm);
 #ifdef __cplusplus
 }
 #endif

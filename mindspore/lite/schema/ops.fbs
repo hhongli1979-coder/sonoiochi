@@ -1002,6 +1002,10 @@ table OneHot {
 
 table Lstm{
     bidirection: bool = false;
+    // smooth factor for hidden/cell state calculation:
+    // output_hidden = old_hidden * smooth + new_hidden * (1 - smooth)
+    // output_cell = old_cell * smooth + new_cell * (1 - smooth)
+    smooth: float = 0.0;
 }
 
 table PriorBox {

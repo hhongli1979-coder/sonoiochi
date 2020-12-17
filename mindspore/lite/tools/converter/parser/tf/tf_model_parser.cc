@@ -225,7 +225,7 @@ STATUS TFModelParser::ConvertConstTensor(const tensorflow::AttrValue &attr_value
     }
   } else {
     MS_LOG(ERROR) << "Unsupport dataType: " << type;
-    return RET_ERROR;
+    // return RET_ERROR;
   }
 
   std::vector<int> param_shape(shape_vector->begin(), shape_vector->end());
@@ -376,7 +376,7 @@ STATUS TFModelParser::ConvertSubgraph() {
     auto input_arg_size = tf_sub_signature.input_arg_size();
 
     auto &sub_graph_name = tf_sub_signature.name();
-    if (!function_while_map_.count(sub_graph_name)) {
+    if (!function_while_map.count(sub_graph_name)) {
       continue;
     }
     auto while_cnode = function_while_map[sub_graph_name]->cast<CNodePtr>();
@@ -534,24 +534,30 @@ STATUS TFModelParser::ConvertOutputTensor(const tensorflow::NodeDef &op, const C
     anf_node->set_abstract(std::make_shared<abstract::AbstractTensor>(kFloat32, shape_vector));
     anf_node_map->insert(std::pair(op.name() + ":0", anf_node));
   } else {
-    AbstractBasePtrList abstractList;
+    AbstractBasePtrList abstract_list;
     for (int output_idx = 0; output_idx < output_size; output_idx++) {
       std::vector<int64_t> shape_vector;
-      abstractList.emplace_back(std::make_shared<abstract::AbstractTensor>(kFloat32, shape_vector));
-      auto tupleGetItemPrimPtr = GetTupleGetItemPrim();
-      if (tupleGetItemPrimPtr == nullptr) {
+      auto abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shape_vector);
+      if (abstract == nullptr) {
+        MS_LOG(ERROR) << "abstract is nullptr";
+        return RET_NULL_PTR;
+      }
+      abstract_list.emplace_back(abstract);
+      auto tuple_get_item_prim_ptr = GetTupleGetItemPrim();
+      if (tuple_get_item_prim_ptr == nullptr) {
         MS_LOG(ERROR) << "GetTupleGetItemPrim return nullptr";
         return RET_NULL_PTR;
       }
-      auto tupleGetItemPrim = NewValueNode(tupleGetItemPrimPtr);
-      auto getItemValue = NewValueNode(MakeValue<int>(output_idx));
-      std::vector<AnfNodePtr> inputs{tupleGetItemPrim, anf_node, getItemValue};
-      CNodePtr getItemCNode = anf_graph->NewCNode(inputs);
+      auto tuple_get_item_prim = NewValueNode(tuple_get_item_prim_ptr);
+      auto get_item_value = NewValueNode(MakeValue<int>(output_idx));
+      std::vector<AnfNodePtr> inputs{tuple_get_item_prim, anf_node, get_item_value};
+      CNodePtr get_item_cnode = anf_graph->NewCNode(inputs);
       std::string output_item_name = anf_node->fullname_with_scope() + "_getitem_" + std::to_string(output_idx);
-      getItemCNode->set_fullname_with_scope(output_item_name);
-      anf_node_map->insert(std::pair(op.name() + ":" + std::to_string(output_idx), getItemCNode));
+      get_item_cnode->set_fullname_with_scope(output_item_name);
+      get_item_cnode->set_abstract(abstract->Clone());
+      anf_node_map->insert(std::pair(op.name() + ":" + std::to_string(output_idx), get_item_cnode));
     }
-    anf_node->set_abstract(std::make_shared<abstract::AbstractTuple>(abstractList));
+    anf_node->set_abstract(std::make_shared<abstract::AbstractTuple>(abstract_list));
   }
   return RET_OK;
 }
