@@ -47,8 +47,8 @@ def lr_step():
 
 
 if __name__ == '__main__':
-    context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')  # GPU / Ascend  PYNATIVE_MODE / GRAPH_MODE
-    sink_mode = True
+    context.set_context(mode=context.PYNATIVE_MODE, device_target='Ascend')  # GPU / Ascend  PYNATIVE_MODE / GRAPH_MODE
+    sink_mode = False
 
     # define the loss function
     net_loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
