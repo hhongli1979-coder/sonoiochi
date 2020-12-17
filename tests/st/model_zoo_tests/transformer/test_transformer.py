@@ -52,7 +52,6 @@ def get_config(version='base', batch_size=1):
             max_position_embeddings=128,
             initializer_range=0.02,
             label_smoothing=0.1,
-            input_mask_from_dataset=True,
             dtype=mstype.float32,
             compute_type=mstype.float16)
     elif version == 'base':
@@ -70,7 +69,6 @@ def get_config(version='base', batch_size=1):
             max_position_embeddings=128,
             initializer_range=0.02,
             label_smoothing=0.1,
-            input_mask_from_dataset=True,
             dtype=mstype.float32,
             compute_type=mstype.float16)
     else:
@@ -166,10 +164,10 @@ def test_transformer():
 
     # assertion occurs while the loss value, overflow state or loss_scale value is wrong
     loss_value = np.array(callback.loss_list)
-    assert np.allclose(loss_value[0], 11.241624, 0, 0.000005)
+    assert np.allclose(loss_value[0], 11.241604, 0, 0.000005)
 
-    expect_loss_value = [11.241624, 11.243232, 11.217465, 11.204196, 11.2138195,
-                         11.215386, 11.19053, 11.150403, 11.191858, 11.160057]
+    expect_loss_value = [11.241604, 11.243231, 11.217458, 11.204156, 11.213805,
+                         11.215374, 11.19065, 11.150393, 11.191824, 11.160044]
     print("loss value: {}".format(loss_value))
     assert np.allclose(loss_value[0:10], expect_loss_value, 0, 0.0005)
 

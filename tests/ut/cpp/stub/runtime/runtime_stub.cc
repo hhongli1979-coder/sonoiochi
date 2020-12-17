@@ -21,6 +21,7 @@
 #include "runtime/mem.h"
 #include "runtime/rt_model.h"
 #include "runtime/stream.h"
+#include "toolchain/adx_datadump_server.h"
 
 rtError_t rtEventSynchronize(rtEvent_t event) { return RT_ERROR_NONE; }
 
@@ -35,6 +36,8 @@ rtError_t rtMemset(void *devPtr, uint64_t destMax, uint32_t value, uint64_t coun
 rtError_t rtGetDeviceCount(int32_t *count) { return RT_ERROR_NONE; }
 
 rtError_t rtSetDevice(int32_t device) { return RT_ERROR_NONE; }
+
+rtError_t rtDeviceReset(int32_t device) { return RT_ERROR_NONE; }
 
 rtError_t rtCtxCreate(rtContext_t *ctx, uint32_t flags, int32_t device) { return RT_ERROR_NONE; }
 
@@ -141,3 +144,11 @@ rtError_t rtSetTaskGenCallback(rtTaskGenCallback callback) { return RT_ERROR_NON
 RTS_API rtError_t rtProfilerStart(uint64_t profConfig, int32_t numsDev, uint32_t* deviceList) { return RT_ERROR_NONE; }
 
 RTS_API rtError_t rtProfilerStop(uint64_t profConfig, int32_t numsDev, uint32_t* deviceList) { return RT_ERROR_NONE; }
+
+int AdxDataDumpServerInit() { return 0; }
+
+int AdxDataDumpServerUnInit() { return 0; }
+
+RTS_API rtError_t rtGetTaskIdAndStreamID(uint32_t *taskid, uint32_t *streamid) { return RT_ERROR_NONE; }
+
+RTS_API rtError_t rtSetTaskFailCallback(rtTaskFailCallback callback) {return RT_ERROR_NONE; }

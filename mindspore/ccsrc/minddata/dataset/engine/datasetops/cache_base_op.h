@@ -24,10 +24,8 @@
 #include <vector>
 #include "minddata/dataset/engine/connector.h"
 #include "minddata/dataset/engine/cache/cache_client.h"
-#include "minddata/dataset/engine/cache/cache_service.h"
 #include "minddata/dataset/engine/datasetops/parallel_op.h"
 #include "minddata/dataset/engine/datasetops/repeat_op.h"
-#include "minddata/dataset/engine/datasetops/source/io_block.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sampler.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
 #include "minddata/dataset/util/queue.h"
@@ -48,14 +46,14 @@ class CacheBase : public ParallelOp {
   /// \param cache_client CacheClient for communication to the CacheServer
   /// \param sampler Sampler which is mandatory
   CacheBase(int32_t num_workers, int32_t op_connector_size, int32_t rows_per_buf,
-            std::shared_ptr<CacheClient> cache_client, std::shared_ptr<Sampler> sampler);
+            std::shared_ptr<CacheClient> cache_client, std::shared_ptr<SamplerRT> sampler);
   /// \brief Destructor
   ~CacheBase();
 
   /// \brief Overrides base class reset method.  When an operator does a reset, it cleans up any state
   /// info from it's previous execution and then initializes itself so that it can be executed
   /// again.
-  /// \return Status - The error code return
+  /// \return Status The status code returned
   Status Reset() override;
 
   /// \brief A print method typically used for debugging
@@ -89,7 +87,6 @@ class CacheBase : public ParallelOp {
   int64_t row_cnt_;
   std::atomic<int64_t> num_cache_miss_;
   std::shared_ptr<CacheClient> cache_client_;
-  WaitPost epoch_sync_;
   int32_t rows_per_buffer_;
   std::unique_ptr<Connector<std::vector<row_id_type>>> keys_miss_;
 
@@ -110,7 +107,6 @@ class CacheBase : public ParallelOp {
  private:
   constexpr static int32_t connector_capacity_ = 1024;
   int32_t prefetch_size_;
-  QueueList<std::unique_ptr<IOBlock>> io_block_queues_;
   int32_t num_prefetchers_;
   QueueList<std::unique_ptr<IOBlock>> prefetch_queues_;
   QueueMap<row_id_type, TensorRow> prefetch_;

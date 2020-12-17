@@ -17,9 +17,10 @@
 #include "src/runtime/kernel/arm/fp32_grad/pooling_grad.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "nnacl/fp32/pooling.h"
+#include "nnacl/fp32/pooling_fp32.h"
 #include "nnacl/fp32_grad/pooling_grad.h"
 #include "include/errorcode.h"
+#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -35,9 +36,9 @@ int PoolingGradCPUKernel::Init() {
   auto out_shape = in_tensors_.at(1)->shape();
 
   if (pool_param->pool_mode_ == PoolMode_AvgPool) {
-    in_shape = in_tensors_.at(1)->shape();
-    out_shape = in_tensors_.at(0)->shape();
+    out_shape = in_tensors_.at(2)->shape();
   }
+
   int input_h = in_shape.at(1);
   int input_w = in_shape.at(2);
 
@@ -60,12 +61,7 @@ int PoolingGradCPUKernel::Init() {
 
 int PoolingGradCPUKernel::ReSize() { return RET_OK; }
 
-int PoolingGradCPUKernel::Run() {
-  auto prepare_ret = Prepare();
-  if (prepare_ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
-    return prepare_ret;
-  }
+int PoolingGradCPUKernel::Execute(int task_id) {
   PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *>(op_parameter_);
   auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
@@ -73,9 +69,30 @@ int PoolingGradCPUKernel::Run() {
   if (pool_param->pool_mode_ == PoolMode_MaxPool) {
     auto dx_ptr = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
     auto dy_ptr = reinterpret_cast<float *>(in_tensors_.at(2)->MutableData());
-    MaxPoolingGrad(input_ptr, dx_ptr, dy_ptr, output_ptr, pool_param);
+    MaxPoolingGrad(input_ptr, dx_ptr, dy_ptr, output_ptr, pool_param, task_id);
   } else {
-    AvgPoolingGrad(input_ptr, output_ptr, pool_param);
+    input_ptr = reinterpret_cast<float *>(in_tensors_.at(2)->MutableData());
+    AvgPoolingGrad(input_ptr, output_ptr, pool_param, task_id);
+  }
+  return RET_OK;
+}
+
+int PoolingGradImpl(void *cdata, int task_id) {
+  MS_ASSERT(cdata != nullptr);
+  auto pooling = reinterpret_cast<PoolingGradCPUKernel *>(cdata);
+  auto error_code = pooling->Execute(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "Pooling Run error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int PoolingGradCPUKernel::Run() {
+  int error_code = ParallelLaunch(this->context_->thread_pool_, PoolingGradImpl, this, 1);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "pooling error error_code[" << error_code << "]";
+    return RET_ERROR;
   }
   return RET_OK;
 }
@@ -91,6 +108,7 @@ kernel::LiteKernel *CpuPoolingGradFp32KernelCreator(const std::vector<lite::Tens
   auto *kernel = new (std::nothrow) PoolingGradCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new PoolingGradCPUKernel fail!";
+    free(opParameter);
     return nullptr;
   }
 

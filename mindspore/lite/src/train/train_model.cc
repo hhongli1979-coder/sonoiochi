@@ -14,15 +14,13 @@
  * limitations under the License.
  */
 #include "src/ops/primitive_c.h"
-#include "include/train_model.h"
+#include "src/train/train_model.h"
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
 #include "src/common/graph_util.h"
+#include "src/model_common.h"
 
 namespace mindspore::lite {
-
-bool ConvertNodes(const schema::MetaGraph *meta_graph, Model *model);
-bool ConvertTensors(const schema::MetaGraph *meta_graph, Model *model);
 
 TrainModel *TrainModel::Import(const char *model_buf, size_t size) {
   if (model_buf == nullptr) {
@@ -30,8 +28,9 @@ TrainModel *TrainModel::Import(const char *model_buf, size_t size) {
     return nullptr;
   }
   flatbuffers::Verifier verify((const uint8_t *)model_buf, size);
-  if (!schema::VerifyMetaGraphBuffer(verify)) {
-    MS_LOG(ERROR) << "The buffer is invalid and fail to create graph.";
+  int schema_version = VersionVerify(&verify);
+  if (schema_version == -1) {
+    MS_LOG(ERROR) << "The model buffer is invalid, cannot get schema version";
     return nullptr;
   }
   TrainModel *model = new (std::nothrow) TrainModel();
@@ -41,39 +40,25 @@ TrainModel *TrainModel::Import(const char *model_buf, size_t size) {
   }
   model->buf = reinterpret_cast<char *>(malloc(size));
   if (model->buf == nullptr) {
-    MS_LOG(ERROR) << "new inner model buf fail!";
+    delete model;
+    MS_LOG(ERROR) << "malloc inner model buf fail!";
     return nullptr;
   }
   memcpy(model->buf, model_buf, size);
   model->buf_size_ = size;
-  auto meta_graph = schema::GetMetaGraph(model->buf);
+  const void *meta_graph = GetMetaGraphByVerison(model->buf, schema_version);
   if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "meta_graph is nullptr!";
+    free(model->buf);
+    delete (model);
     return nullptr;
   }
 
-  if (meta_graph->name() != nullptr) {
-    model->name_ = meta_graph->name()->c_str();
-  }
-  if (meta_graph->version() != nullptr) {
-    model->version_ = meta_graph->version()->c_str();
-  }
-  auto in_count = meta_graph->inputIndex()->size();
-  for (uint32_t i = 0; i < in_count; ++i) {
-    model->input_indices_.push_back(size_t(meta_graph->inputIndex()->GetAs<uint32_t>(i)));
-  }
-
-  auto out_count = meta_graph->outputIndex()->size();
-  for (uint32_t i = 0; i < out_count; ++i) {
-    model->output_indices_.push_back(size_t(meta_graph->outputIndex()->GetAs<uint32_t>(i)));
-  }
-  if (!ConvertNodes(meta_graph, model)) {
-    delete model;
-    return nullptr;
-  }
-
-  if (!ConvertTensors(meta_graph, model)) {
-    delete model;
+  int status = GenerateModelByVersion(meta_graph, model, schema_version);
+  if (status != RET_OK) {
+    free(model->buf);
+    delete (model);
+    MS_LOG(ERROR) << "fail to generate model";
     return nullptr;
   }
   return model;
@@ -90,17 +75,16 @@ char *TrainModel::ExportBuf(char *buffer, size_t *len) const {
     MS_LOG(ERROR) << "Model::Export is only available for Train Session";
     return nullptr;
   }
-
   if (*len < buf_size_ && buffer != nullptr) {
     MS_LOG(ERROR) << "Buffer is too small, Export Failed";
     return nullptr;
   }
   if (buffer == nullptr) {
     buffer = reinterpret_cast<char *>(malloc(buf_size_));
-  }
-  if (buffer == nullptr) {
-    MS_LOG(ERROR) << "allocated model buf fail!";
-    return nullptr;
+    if (buffer == nullptr) {
+      MS_LOG(ERROR) << "allocated model buf fail!";
+      return nullptr;
+    }
   }
 
   memcpy(buffer, buf, buf_size_);

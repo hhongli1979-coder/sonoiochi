@@ -13,47 +13,43 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <algorithm>
 #include "backend/kernel_compiler/cpu/slice_cpu_kernel.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+constexpr int MAX_DIMS = 8;
 void SliceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   CheckParam(kernel_node);
   input_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  output_shape_ = AnfAlgo::GetOutputInferShape(kernel_node, 0);
-  begin_ = AnfAlgo::GetNodeAttr<std::vector<int>>(kernel_node, BEGIN);
+  std::vector<int64_t> begin_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, BEGIN);
+  (void)std::transform(begin_me.begin(), begin_me.end(), std::back_inserter(begin_),
+                       [](const int64_t &value) { return static_cast<int>(value); });
   auto prim = AnfAlgo::GetCNodePrimitive(kernel_node);
   MS_EXCEPTION_IF_NULL(prim);
   auto strides = prim->GetAttr(STRIDES);
   if (strides != nullptr) {
-    strides_ = AnfAlgo::GetNodeAttr<std::vector<int>>(kernel_node, STRIDES);
-    end_ = AnfAlgo::GetNodeAttr<std::vector<int>>(kernel_node, END);
+    std::vector<int64_t> strides_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, STRIDES);
+    std::vector<int64_t> end_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, END);
+    (void)std::transform(strides_me.begin(), strides_me.end(), std::back_inserter(strides_),
+                         [](const int64_t &value) { return static_cast<int>(value); });
+    (void)std::transform(end_me.begin(), end_me.end(), std::back_inserter(end_),
+                         [](const int64_t &value) { return static_cast<int>(value); });
     TransArg();
-    for (size_t i = 0; i < begin_.size(); i++) {
-      while (begin_[i] < 0) {
-        begin_[i] = begin_[i] + input_shape_[i];
-      }
-      if (begin_[i] > SizeToInt(input_shape_[i])) {
-        begin_[i] = input_shape_[i];
-      }
-    }
+    ClipBegin();
   } else {
-    auto sizes = AnfAlgo::GetNodeAttr<std::vector<int>>(kernel_node, SIZE);
+    std::vector<int> sizes;
+    std::vector<int64_t> sizes_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, SIZE);
+    (void)std::transform(sizes_me.begin(), sizes_me.end(), std::back_inserter(sizes),
+                         [](const int64_t &value) { return static_cast<int>(value); });
     if (sizes.size() != input_shape_.size() || begin_.size() != input_shape_.size()) {
       MS_LOG(EXCEPTION) << "begin|size|input size must be equal";
     }
-    for (size_t i = 0; i < begin_.size(); i++) {
-      while (begin_[i] < 0) {
-        begin_[i] = begin_[i] + input_shape_[i];
-      }
-      if (begin_[i] > SizeToInt(input_shape_[i])) {
-        begin_[i] = input_shape_[i];
-      }
-    }
+    ClipBegin();
     for (size_t i = 0; i < sizes.size(); ++i) {
       while (sizes[i] < 0) {
-        sizes[i] = sizes[i] + input_shape_[i];
+        sizes[i] = sizes[i] + SizeToInt(input_shape_[i]);
       }
       strides_.emplace_back(1);
       end_.emplace_back(begin_[i] + sizes[i]);
@@ -63,14 +59,18 @@ void SliceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   CPUKernelUtils::GetElementNumEveryDim(input_shape_, &input_element_num_);
   CPUKernelUtils::GetElementNumEveryDim(output_shape_, &output_element_num_);
 }
-
-void SliceCPUKernel::ExpandAllMemberDims() {
-  auto output_len = output_shape_.size();
-  if (output_len < 4) {
-    for (size_t i = 0; i < 4 - output_len; ++i) {
-      output_shape_.push_back(1);
+void SliceCPUKernel::ClipBegin() {
+  for (size_t i = 0; i < begin_.size(); i++) {
+    if (begin_[i] < 0) {
+      auto k = begin_[i] + SizeToInt(input_shape_[i]);
+      begin_[i] = k < 0 ? 0 : k;
+    }
+    if (begin_[i] > SizeToInt(input_shape_[i])) {
+      begin_[i] = SizeToInt(input_shape_[i]);
     }
   }
+}
+void SliceCPUKernel::ExpandAllMemberDims() {
   auto input_len = input_shape_.size();
   if (input_len < 4) {
     for (size_t i = 0; i < 4 - input_len; ++i) {
@@ -80,6 +80,15 @@ void SliceCPUKernel::ExpandAllMemberDims() {
       end_.insert(end_.begin(), 1);
     }
   }
+  for (size_t i = 0; i < 4; ++i) {
+    if (SignOfStride(i)) {
+      int ax = (end_[i] - begin_[i]) * SignOfStride(i);
+      if (ax < 0) {
+        ax = 0;
+      }
+      output_shape_.push_back(IntToSize(ax));
+    }
+  }
 }
 
 bool SliceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -87,7 +96,6 @@ bool SliceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                             const std::vector<kernel::AddressPtr> &outputs) {
   auto input_addr = reinterpret_cast<float *>(inputs[0]->addr);
   auto output_addr = reinterpret_cast<float *>(outputs[0]->addr);
-
   bool can_copy_memory[3] = {CanCopyMemoryOnAxis(0), CanCopyMemoryOnAxis(1), CanCopyMemoryOnAxis(2)};
   int signstride[4] = {SignOfStride(0), SignOfStride(1), SignOfStride(2), SignOfStride(3)};
   size_t in_start_offset[3] = {begin_[0] * input_element_num_[0], begin_[1] * input_element_num_[1],
@@ -177,13 +185,13 @@ void SliceCPUKernel::TransArg() {
       MS_LOG(EXCEPTION) << "slice stride cannot be zero";
     }
     if (end_[i] == 0 && begin_[i] < 0) {
-      end_[i] = end_[i] + input_shape_[i];
+      end_[i] = end_[i] + SizeToInt(input_shape_[i]);
     }
-    while (end_[i] < 0) {
-      end_[i] = end_[i] + input_shape_[i];
+    if (end_[i] < 0) {
+      end_[i] = end_[i] + SizeToInt(input_shape_[i]) < 0 ? 0 : end_[i] + SizeToInt(input_shape_[i]);
     }
     if (end_[i] > SizeToInt(input_shape_[i])) {
-      end_[i] = input_shape_[i];
+      end_[i] = SizeToInt(input_shape_[i]);
     }
   }
 }
@@ -198,7 +206,7 @@ void SliceCPUKernel::CheckParam(const CNodePtr &kernel_node) const {
     MS_LOG(EXCEPTION) << "Output number is " << output_num << ", but SliceCPUKernel needs 1 output.";
   }
   auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  if (input_shape.size() > 4) {
+  if (input_shape.size() > MAX_DIMS) {
     MS_LOG(EXCEPTION) << "Input dims is " << input_shape.size() << ", but SliceCPUKernel olny support 4d or lower.";
   }
   if (input_shape.size() == 0) {

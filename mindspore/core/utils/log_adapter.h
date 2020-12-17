@@ -112,7 +112,7 @@ enum SubModuleId : int {
   SM_KERNEL,       // kernel
   SM_MD,           // MindData
   SM_ME,           // MindExpression
-  SM_ONNX,         // ONNX
+  SM_EXPRESS,      // EXPRESS_IR
   SM_OPTIMIZER,    // optimzer
   SM_PARALLEL,     // parallel
   SM_PARSER,       // parser
@@ -125,6 +125,7 @@ enum SubModuleId : int {
   SM_PROFILER,     // profiler
   SM_PS,           // Parameter Server
   SM_LITE,         // LITE
+  SM_HCCL_ADPT,    // Hccl Adapter
   NUM_SUBMODUES    // number of submodules
 };
 

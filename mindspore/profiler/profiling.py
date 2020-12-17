@@ -14,11 +14,12 @@
 # ============================================================================
 """Profiling api file."""
 import os
+import stat
 import time
 from enum import Enum
 
 from mindspore import log as logger, context
-from mindspore.communication.management import release, init, get_rank
+from mindspore.communication.management import release, get_rank
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException, \
     ProfilerIOException, ProfilerException
 from mindspore.profiler.common.util import get_file_names, fwrite_format
@@ -33,7 +34,7 @@ from mindspore.profiler.parser.minddata_parser import MinddataParser
 from mindspore.profiler.parser.minddata_pipeline_parser import \
     MinddataPipelineParser
 from mindspore.profiler.parser.optime_parser import OPComputeTimeParser
-from mindspore.profiler.parser.step_trace_parser import StepTraceParser
+from mindspore.profiler.parser.step_trace_parser import GpuStepTraceParser, AscendStepTraceParser
 from mindspore.nn.cell import Cell
 
 PROFILING_LOG_BASE_PATH = "/var/log/npu/profiling"
@@ -84,17 +85,22 @@ class Profiler:
         self._output_path = os.path.join(self._output_path, "profiler")
         if not os.path.exists(self._output_path):
             os.makedirs(self._output_path, exist_ok=True)
+            os.chmod(self._output_path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
         else:
             logger.warning("The target dir already exists. "
                            "There may be some old profiling data, and they will be rewrote in the end.")
+
+        os.environ['PROFILING_MODE'] = 'true'
+        os.environ['MINDDATA_PROFILING_DIR'] = self._output_path
 
         if self._device_target and self._device_target == "GPU":
             from mindspore._c_expression import GPUProfiler
             self._gpu_profiler = GPUProfiler.get_instance()
             self._gpu_profiler.init(self._output_path)
             self._gpu_profiler.step_profiling_enable(True)
-            init()
-            self._dev_id = get_rank()
+            if context.get_auto_parallel_context('device_num') > 1:
+                self._dev_id = get_rank()
+            os.environ['DEVICE_ID'] = str(self._dev_id)
 
             if kwargs:
                 logger.warning("Params not be supported yet on GPU.")
@@ -106,8 +112,6 @@ class Profiler:
             if kwargs:
                 logger.warning("There are invalid params which don't work.")
 
-            os.environ['PROFILING_MODE'] = 'true'
-            os.environ['MINDDATA_PROFILING_DIR'] = self._output_path
             os.environ['DEVICE_ID'] = self._dev_id
             os.environ['AICPU_PROFILING_MODE'] = 'true'
 
@@ -142,8 +146,28 @@ class Profiler:
             >>> profiler.analyse()
         """
         if self._device_target and self._device_target == "GPU":
+            if context.get_auto_parallel_context('device_num') > 1 and self._dev_id != get_rank():
+                self._dev_id = get_rank()
+                logger.error('Please check the Profiler object initialized after set_auto_parallel_context() '
+                             'and init(). Profiler should be initialized after these code. ')
             self._gpu_profiler.stop()
-            self._generate_timeline()
+            timeline_generator = self._generate_timeline()
+
+            # parse minddata pipeline operator and queue for GPU
+            try:
+                pipeline_parser = MinddataPipelineParser(self._output_path, self._dev_id, self._output_path)
+                pipeline_parser.parse()
+            except ProfilerException as err:
+                logger.warning(err.message)
+
+            # analyse step trace info
+            try:
+                self._analyse_step_trace(is_training_mode_flag=timeline_generator.check_op_name('Gradients'))
+            except ProfilerException as err:
+                logger.warning(err.message)
+
+            os.environ['PROFILING_MODE'] = str("false")
+
         elif self._device_target and self._device_target == "Ascend":
             release()
 
@@ -215,13 +239,14 @@ class Profiler:
             os.environ['PROFILING_MODE'] = str("false")
             context.set_context(enable_profiling=False)
 
-    def _analyse_step_trace(self, source_path, framework_parser):
+    def _analyse_step_trace(self, source_path=None, framework_parser=None, is_training_mode_flag=True):
         """
         Analyse step trace data and save the result.
 
         Args:
             source_path (str): The directory that contains the step trace original data.
             framework_parser (FrameworkParser): The framework parse instance.
+            is_training_mode_flag (bool): Whether in training mode or not.
         """
         logger.info("Begin to parse step trace.")
         # construct output path
@@ -235,18 +260,33 @@ class Profiler:
         )
         step_trace_intermediate_file_path = validate_and_normalize_path(step_trace_intermediate_file_path)
         point_info_file_path = validate_and_normalize_path(point_info_file_path)
-        # whether keep the first step
-        skip_first_step_flag = framework_parser.check_op_name(INIT_OP_NAME)
-        point_info = framework_parser.point_info
-        # parser the step trace files and save the result to disk
-        source_path = validate_and_normalize_path(source_path)
-        parser = StepTraceParser(input_dir=source_path,
-                                 output_file_path=step_trace_intermediate_file_path,
-                                 job_id=self._job_id_env,
-                                 skip_first_step=skip_first_step_flag)
-        parser.update_tag_op_type_map(point_info)
-        parser.parse_and_save()
-        point_info = parser.record_point_info(point_info, point_info_file_path)
+
+        if self._device_target and self._device_target == 'GPU':
+            input_file_path = os.path.join(
+                self._output_path,
+                f'step_trace_profiling_{self._dev_id}.txt'
+            )
+            parser = GpuStepTraceParser(input_dir=input_file_path,
+                                        output_file_path=step_trace_intermediate_file_path,
+                                        is_training_mode=is_training_mode_flag)
+            parser.parse_and_save()
+            point_info = parser.record_point_info(input_file_path, point_info_file_path)
+        else:
+            # whether keep the first step
+            skip_first_step_flag = framework_parser.check_op_name(INIT_OP_NAME)
+            point_info = framework_parser.point_info
+            # recognize inference or traning mode
+            is_traning_mode_flag = framework_parser.check_op_name("Gradients")
+            # parser the step trace files and save the result to disk
+            source_path = validate_and_normalize_path(source_path)
+            parser = AscendStepTraceParser(input_dir=source_path,
+                                           output_file_path=step_trace_intermediate_file_path,
+                                           job_id=self._job_id_env,
+                                           skip_first_step=skip_first_step_flag,
+                                           is_training_mode=is_traning_mode_flag)
+            parser.update_tag_op_type_map(point_info)
+            parser.parse_and_save()
+            point_info = parser.record_point_info(point_info, point_info_file_path)
         # print parser result
         parser.show()
         logger.info("Finish saving the intermediate result: %s", step_trace_intermediate_file_path)
@@ -297,6 +337,7 @@ class Profiler:
             timeline_generator.init_timeline()
             timeline_generator.write_timeline(size_limit)
             timeline_generator.write_timeline_summary()
+            return timeline_generator
         except (ProfilerIOException, ProfilerFileNotFoundException, RuntimeError) as err:
             logger.warning('Fail to write timeline data: %s', err)
             raise RuntimeError('Fail to write timeline data.')

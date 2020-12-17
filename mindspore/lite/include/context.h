@@ -20,18 +20,14 @@
 #include <string>
 #include <memory>
 #include "include/ms_tensor.h"
+#include "include/lite_utils.h"
 
 namespace mindspore::lite {
-/// \brief Allocator defined a memory pool for malloc memory and free memory dynamically.
-///
-/// \note List public class and interface for reference.
-class Allocator;
-
 /// \brief CpuBindMode defined for holding bind cpu strategy argument.
 typedef enum {
-  MID_CPU = -1,   /**< bind middle cpu first */
+  NO_BIND = 0,    /**< no bind */
   HIGHER_CPU = 1, /**< bind higher cpu first */
-  NO_BIND = 0     /**< no bind */
+  MID_CPU = 2     /**< bind middle cpu first */
 } CpuBindMode;
 
 /// \brief DeviceType defined for holding user's preferred backend.
@@ -41,13 +37,41 @@ typedef enum {
   DT_NPU  /**< NPU device type, not supported yet */
 } DeviceType;
 
+/// \brief CpuDeviceInfo defined for CPU's configuration information.
+typedef struct {
+  bool enable_float16_ = false; /**< prior enable float16 inference */
+  CpuBindMode cpu_bind_mode_ = MID_CPU;
+} CpuDeviceInfo;
+
+/// \brief GpuDeviceInfo defined for GPU's configuration information.
+typedef struct {
+  bool enable_float16_ = false; /**< prior enable float16 inference */
+} GpuDeviceInfo;
+
+/// \brief NpuDeviceInfo defined for NPU's configuration information.
+typedef struct {
+  int frequency_ = 3; /**< npu frequency inference */
+} NpuDeviceInfo;
+
+/// \brief DeviceInfo defined for backend's configuration information.
+union DeviceInfo {
+  CpuDeviceInfo cpu_device_info_;
+  GpuDeviceInfo gpu_device_info_;
+  NpuDeviceInfo npu_device_info_;
+};
+
+/// \brief DeviceContext defined for holding backend's configuration information.
+struct DeviceContext {
+  DeviceType device_type_ = DT_CPU;
+  DeviceInfo device_info_;
+};
+
 /// \brief Context defined for holding environment variables during runtime.
 struct Context {
-  bool float16_priority = false; /**< prior enable float16 inference */
-  DeviceType device_type_ = DT_CPU;
+  std::string vendor_name_;
   int thread_num_ = 2; /**< thread number config for thread pool */
-  std::shared_ptr<Allocator> allocator = nullptr;
-  CpuBindMode cpu_bind_mode_ = MID_CPU;
+  AllocatorPtr allocator = nullptr;
+  DeviceContextVector device_list_ = {{DT_CPU, {false, MID_CPU}}};
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_INCLUDE_CONTEXT_H_

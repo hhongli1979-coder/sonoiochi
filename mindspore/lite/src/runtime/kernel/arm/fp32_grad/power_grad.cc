@@ -18,7 +18,8 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "nnacl/fp32/arithmetic.h"
+#include "nnacl/fp32/arithmetic_fp32.h"
+#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -26,11 +27,21 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_PowerGrad;
 
 namespace mindspore::kernel {
-int PowerGradCPUKernel::Init() { return RET_OK; }
+int PowerGradCPUKernel::Init() {
+  if (in_tensors_.size() != 2) {
+    MS_LOG(ERROR) << "Power Grad Filter should have 2 inputs";
+    return RET_ERROR;
+  }
+  if (out_tensors_.size() != 1) {
+    MS_LOG(ERROR) << "Power Grad Filter should have one output";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
 
 int PowerGradCPUKernel::ReSize() { return RET_OK; }
 
-int PowerGradCPUKernel::Run() {
+int PowerGradCPUKernel::Execute(int task_id) {
   auto dy_addr = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto x_addr = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
   auto dx_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
@@ -47,6 +58,25 @@ int PowerGradCPUKernel::Run() {
   return RET_OK;
 }
 
+int PowerGradRun(void *cdata, int task_id) {
+  auto power_kernel = reinterpret_cast<PowerGradCPUKernel *>(cdata);
+  auto error_code = power_kernel->Execute(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "power grad error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int PowerGradCPUKernel::Run() {
+  int error_code = ParallelLaunch(this->context_->thread_pool_, PowerGradRun, this, 1);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "power grad function error error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 kernel::LiteKernel *CpuPowerGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                   const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
                                                   const lite::InnerContext *ctx, const kernel::KernelKey &desc,
@@ -56,6 +86,7 @@ kernel::LiteKernel *CpuPowerGradFp32KernelCreator(const std::vector<lite::Tensor
   auto *kernel = new (std::nothrow) PowerGradCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new PowerGradCPUKernel fail!";
+    free(opParameter);
     return nullptr;
   }
 

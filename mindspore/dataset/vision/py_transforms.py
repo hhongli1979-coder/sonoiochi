@@ -28,13 +28,14 @@ from PIL import Image
 from . import py_transforms_util as util
 from .c_transforms import parse_padding
 from .validators import check_prob, check_crop, check_resize_interpolation, check_random_resize_crop, \
-    check_normalize_py, check_random_crop, check_random_color_adjust, check_random_rotation, \
+    check_normalize_py, check_normalizepad_py, check_random_crop, check_random_color_adjust, check_random_rotation, \
     check_ten_crop, check_num_channels, check_pad, \
     check_random_perspective, check_random_erasing, check_cutout, check_linear_transform, check_random_affine, \
     check_mix_up, check_positive_degrees, check_uniform_augment_py, check_auto_contrast
 from .utils import Inter, Border
 
 DE_PY_INTER_MODE = {Inter.NEAREST: Image.NEAREST,
+                    Inter.ANTIALIAS: Image.ANTIALIAS,
                     Inter.LINEAR: Image.LINEAR,
                     Inter.CUBIC: Image.CUBIC}
 
@@ -198,7 +199,7 @@ class Normalize:
 
     Args:
         mean (sequence): List or tuple of mean values for each channel, with respect to channel order.
-            The mean values must be in the range (0.0, 1.0].
+            The mean values must be in the range [0.0, 1.0].
         std (sequence): List or tuple of standard deviations for each channel, w.r.t. channel order.
             The standard deviation values must be in the range (0.0, 1.0].
 
@@ -228,6 +229,49 @@ class Normalize:
             img (numpy.ndarray), Normalized Image array.
         """
         return util.normalize(img, self.mean, self.std)
+
+
+class NormalizePad:
+    """
+    Normalize the input NumPy image array of shape (C, H, W) with the given mean and standard deviation
+        then pad an extra channel with value zero.
+
+    The values of the array need to be in the range (0.0, 1.0].
+
+    Args:
+        mean (sequence): List or tuple of mean values for each channel, with respect to channel order.
+            The mean values must be in the range (0.0, 1.0].
+        std (sequence): List or tuple of standard deviations for each channel, w.r.t. channel order.
+            The standard deviation values must be in the range (0.0, 1.0].
+        dtype (str): Set the output data type of image (default is "float32").
+
+    Examples:
+        >>> import mindspore.dataset.vision.py_transforms as py_vision
+        >>> from mindspore.dataset.transforms.py_transforms import Compose
+        >>>
+        >>> Compose([py_vision.Decode(),
+        >>>          py_vision.RandomHorizontalFlip(0.5),
+        >>>          py_vision.ToTensor(),
+        >>>          py_vision.NormalizePad((0.491, 0.482, 0.447), (0.247, 0.243, 0.262), "float32")])
+    """
+
+    @check_normalizepad_py
+    def __init__(self, mean, std, dtype="float32"):
+        self.mean = mean
+        self.std = std
+        self.dtype = dtype
+
+    def __call__(self, img):
+        """
+        Call method.
+
+        Args:
+            img (numpy.ndarray): Image array to be normalizepad.
+
+        Returns:
+            img (numpy.ndarray), NormalizePaded Image array.
+        """
+        return util.normalize(img, self.mean, self.std, pad_channel=True, dtype=self.dtype)
 
 
 class RandomCrop:
@@ -374,11 +418,13 @@ class Resize:
             the same image aspect ratio.
             If size is a sequence of length 2, it should be (height, width).
         interpolation (Inter mode, optional): Image interpolation mode (default=Inter.BILINEAR).
-            It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
-
-            - Inter.BILINEAR, means the interpolation method is bilinear interpolation.
+            It can be any of [Inter.NEAREST, Inter.ANTIALIAS, Inter.BILINEAR, Inter.BICUBIC].
 
             - Inter.NEAREST, means the interpolation method is nearest-neighbor interpolation.
+
+            - Inter.ANTIALIAS, means the interpolation method is antialias interpolation.
+
+            - Inter.BILINEAR, means the interpolation method is bilinear interpolation.
 
             - Inter.BICUBIC, means the interpolation method is bicubic interpolation.
 
@@ -421,11 +467,13 @@ class RandomResizedCrop:
             to be cropped (default=(0.08, 1.0)).
         ratio (tuple, optional): Range (min, max) of aspect ratio to be cropped (default=(3. / 4., 4. / 3.)).
         interpolation (Inter mode, optional): Image interpolation mode (default=Inter.BILINEAR).
-            It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
-
-            - Inter.BILINEAR, means the interpolation method is bilinear interpolation.
+            It can be any of [Inter.NEAREST, Inter.ANTIALIAS, Inter.BILINEAR, Inter.BICUBIC].
 
             - Inter.NEAREST, means the interpolation method is nearest-neighbor interpolation.
+
+            - Inter.ANTIALIAS, means the interpolation method is antialias interpolation.
+
+            - Inter.BILINEAR, means the interpolation method is bilinear interpolation.
 
             - Inter.BICUBIC, means the interpolation method is bicubic interpolation.
 
@@ -559,11 +607,13 @@ class RandomRotation:
             If degrees is a sequence, it should be (min, max).
         resample (Inter mode, optional): An optional resampling filter (default=Inter.NEAREST).
             If omitted, or if the image has mode "1" or "P", it is set to be Inter.NEAREST.
-            It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
-
-            - Inter.BILINEAR, means the resampling method is bilinear interpolation.
+            It can be any of [Inter.NEAREST, Inter.ANTIALIAS, Inter.BILINEAR, Inter.BICUBIC].
 
             - Inter.NEAREST, means the resampling method is nearest-neighbor interpolation.
+
+            - Inter.ANTIALIAS, means the resampling method is antialias interpolation.
+
+            - Inter.BILINEAR, means the resampling method is bilinear interpolation.
 
             - Inter.BICUBIC, means the resampling method is bicubic interpolation.
 
@@ -776,8 +826,9 @@ class Pad:
             with the first value and the right and bottom with the second value.
             If 4 values are provided as a list or tuple,
             pad the left, top, right and bottom respectively.
-        fill_value (Union[int, tuple], optional): Filling value for the pixel intensity
-            of the borders if the padding_mode is Border.CONSTANT (Default=0).
+        fill_value (Union[int, tuple], optional): The pixel intensity of the borders, only valid for
+            padding_mode Border.CONSTANT (default=0).
+            If it is an integer, it is used for all RGB channels.
             If it is a 3-tuple, it is used to fill R, G, B channels respectively.
         padding_mode (Border mode, optional): The method of padding (default=Border.CONSTANT).
             It can be any of [Border.CONSTANT, Border.EDGE, Border.REFLECT, Border.SYMMETRIC].
@@ -964,7 +1015,7 @@ class Cutout:
             np_img (numpy.ndarray), NumPy image array with square patches cut out.
         """
         if not isinstance(np_img, np.ndarray):
-            raise TypeError('img should be NumPy array. Got {}'.format(type(np_img)))
+            raise TypeError("img should be NumPy array. Got {}.".format(type(np_img)))
         _, image_h, image_w = np_img.shape
         scale = (self.length * self.length) / (image_h * image_w)
         bounded = False

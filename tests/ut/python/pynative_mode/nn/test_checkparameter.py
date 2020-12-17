@@ -15,8 +15,7 @@
 """ test_checkparameter """
 import pytest
 
-from mindspore._checkparam import check_int, check_int_positive, \
-    check_bool, check_input_format, _expand_tuple
+from mindspore._checkparam import Validator, check_input_format, _expand_tuple
 
 once = _expand_tuple(1)
 twice = _expand_tuple(2)
@@ -27,12 +26,12 @@ assert kernel_size1 == (5, 5)
 
 
 def test_check_int_1():
-    assert check_int(3) == 3
+    assert Validator.check_is_int(3) == 3
 
 
 def check_int_positive_1():
     with pytest.raises(ValueError):
-        check_int_positive(-1)
+        Validator.check_positive_int(-1)
 
 
 def test_NCHW1():
@@ -46,40 +45,40 @@ def test_NCHW3():
 
 def test_check_int_2():
     with pytest.raises(TypeError):
-        check_int(3.3)
+        Validator.check_is_int(3.3)
 
 
 def test_check_int_3():
     with pytest.raises(TypeError):
-        check_int("str")
+        Validator.check_is_int("str")
 
 
 def test_check_int_4():
     with pytest.raises(TypeError):
-        check_int(True)
+        Validator.check_is_int(True)
 
 
 def test_check_bool_1():
-    assert check_bool(True)
+    assert Validator.check_bool(True)
 
 
 def test_check_bool_2():
-    assert check_bool(False) is not True
+    assert Validator.check_bool(False) is not True
 
 
 def test_check_bool_3():
     with pytest.raises(TypeError):
-        check_bool("str")
+        Validator.check_bool("str")
 
 
 def test_check_bool_4():
     with pytest.raises(TypeError):
-        check_bool(1)
+        Validator.check_bool(1)
 
 
 def test_check_bool_5():
     with pytest.raises(TypeError):
-        check_bool(3.5)
+        Validator.check_bool(3.5)
 
 
 def test_twice_1():
