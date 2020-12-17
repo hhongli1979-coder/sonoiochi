@@ -9,7 +9,7 @@ Tutorials about this deep learning framework is on [Mindspore](https://www.minds
 
 - Train the model with **One line** (use **vim config.py** to modify hyper-parameters)
 
-'run_train.sh'
+`python train.py --data_url ../storage/TempImagenet/tiny_imagenet --train_url ./checkpoint`
 
 ## Screenshot of successful operation
 - Loss print
