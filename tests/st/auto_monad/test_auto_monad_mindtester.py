@@ -12,8 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-import pytest
 import os
+import pytest
 import numpy as np
 import mindspore as ms
 import mindspore.ops.operations as P
@@ -383,7 +383,8 @@ def test_grad_read_dependency_return_parameter():
 class SideEffectAssignAddnReluReturnParNet(Cell):
     def __init__(self):
         super().__init__()
-        self.parameter1 = Parameter(Tensor([1.0], ms.float32), name="parameter1")
+        self.parameter1 = Parameter(
+            Tensor([1.0], ms.float32), name="parameter1")
         self.assign = P.Assign()
         self.addN = P.AddN()
         self.relu = P.ReLU()
@@ -394,7 +395,7 @@ class SideEffectAssignAddnReluReturnParNet(Cell):
         out = self.relu(out)
         return p1
 
-    def grad_mindspore_impl(self,params,grad_ys):
+    def grad_mindspore_impl(self, params, grad_ys):
         grad_net = GradOfAllInputsAndParams(self)
         grad_net.set_train()
         grad_out = grad_net(params, grad_ys)
@@ -418,24 +419,26 @@ def test_side_effect_grad_read_dependency_assign_addn_relu_return_parameter():
 class SideEffectPrintInHighOrdeAddnNet(Cell):
     def __init__(self):
         super().__init__()
-        self.parameter1 = Parameter(Tensor([1.0], ms.float32), name="parameter1")
-        self.parameter2 = Parameter(Tensor([3.0], ms.float32), name="parameter2")
+        self.parameter1 = Parameter(
+            Tensor([1.0], ms.float32), name="parameter1")
+        self.parameter2 = Parameter(
+            Tensor([3.0], ms.float32), name="parameter2")
         self.assign = P.Assign()
         self.addn = P.AddN()
         self.mul = P.Mul()
         self.print = P.Print()
 
-    def construct(self,x):
+    def construct(self, x):
         self.high_order_func()
         out = self.addn((self.parameter1, x, self.parameter2))
         return out
 
     def high_order_func(self):
-        self.print("parameter1: ",self.parameter1)
-        self.print("parameter2: ",self.parameter2)
+        self.print("parameter1: ", self.parameter1)
+        self.print("parameter2: ", self.parameter2)
         return None
 
-    def grad_mindspore_impl(self,params,grad_ys):
+    def grad_mindspore_impl(self, params, grad_ys):
         grad_net = GradOfAllInputsAndParams(self)
         grad_net.set_train()
         grad_out = grad_net(params, grad_ys)
@@ -459,15 +462,17 @@ class SideEffectMatmulAssignBiasaddNet1(Cell):
     def __init__(self):
         super().__init__()
         np.random.seed(5)
-        inputs = np.random.randn(5,5)
-        self.parameter1 = Parameter(Tensor(inputs, ms.float32), name="parameter1")
+        inputs = np.random.randn(5, 5)
+        self.parameter1 = Parameter(
+            Tensor(inputs, ms.float32), name="parameter1")
         biasadd = np.random.randn(5)
-        self.parameter2 = Parameter(Tensor(biasadd, ms.float32), name="biasadd")
+        self.parameter2 = Parameter(
+            Tensor(biasadd, ms.float32), name="biasadd")
         self.assign = P.Assign()
-        self.matmul =  P.MatMul()
+        self.matmul = P.MatMul()
         self.biasadd = P.BiasAdd()
 
-    def construct(self,x):
+    def construct(self, x):
         self.assign(self.parameter1, x)
         x = self.matmul(x, self.parameter1)
         self.assign(self.parameter1, x)
@@ -485,7 +490,7 @@ class SideEffectMatmulAssignBiasaddNet1(Cell):
 @pytest.mark.skip(reason="Not Supported Now")
 def test_side_effect_matmul_assign_biasadd_net1():
     net = SideEffectMatmulAssignBiasaddNet1()
-    inputs = np.random.randn(5,5)
+    inputs = np.random.randn(5, 5)
     out1 = net(Tensor(inputs, ms.float32))
     net = SideEffectMatmulAssignBiasaddNet1()
     context.set_context(mode=context.PYNATIVE_MODE)

@@ -40,7 +40,8 @@ const AnfNodePtr RemoveReshapePair::Process(const FuncGraphPtr &func_graph, cons
   if (IsUsedByOthers(func_graph, out_reshape)) {
     return nullptr;
   }
-  auto in_reshape = CheckAnfNodeIfCNodeAndInputSize(AnfAlgo::GetInputNode(out_reshape, 0), kBackendReshapeInputTensorNum);
+  auto in_reshape =
+    CheckAnfNodeIfCNodeAndInputSize(AnfAlgo::GetInputNode(out_reshape, 0), kBackendReshapeInputTensorNum);
   MS_EXCEPTION_IF_NULL(in_reshape);
   if (IsUsedByOthers(func_graph, in_reshape)) {
     return nullptr;
