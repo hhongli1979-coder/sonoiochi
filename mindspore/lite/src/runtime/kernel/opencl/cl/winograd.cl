@@ -2,6 +2,7 @@
 
 __constant sampler_t smp_zero = CLK_NORMALIZED_COORDS_FALSE | CLK_ADDRESS_CLAMP | CLK_FILTER_NEAREST;
 
+#define CI_TILE 4
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 
 constant FLT Bt[36] = {
@@ -59,9 +60,9 @@ __kernel void Winograd4x4To36(__read_only image2d_t input, __write_only image2d_
 #undef PAD
 }
 
-__kernel void WinogradConvolution(__read_only image2d_t input, __write_only image2d_t output, __global FLT16 *weight,
-                                  int4 input_shape,     // N 36 H/4*W/4 CI_SLICES
-                                  int4 output_shape) {  // N 36 H/4*W/4 CO_SLICES
+__kernel void WinogradConv2D(__read_only image2d_t input, __write_only image2d_t output, __global FLT16 *weight,
+                             int4 input_shape,     // N 36 H/4*W/4 CI_SLICES
+                             int4 output_shape) {  // N 36 H/4*W/4 CO_SLICES
 #define H 36
   int w = get_global_id(0) * 2;
   int h = get_global_id(1);
@@ -70,7 +71,6 @@ __kernel void WinogradConvolution(__read_only image2d_t input, __write_only imag
   int CI_SLICES = input_shape.w;
   int W = input_shape.z;
   int CO_SLICES = output_shape.w;
-
   if (h >= H || w >= W || co_slice >= CO_SLICES) {
     return;
   }
@@ -112,18 +112,82 @@ __kernel void WinogradConvolution(__read_only image2d_t input, __write_only imag
   }
 
   WRITE_IMAGE(output, (int2)(w + 0, (co_slice + 0) * H + h), out00);
-  if (w + 1 < W) {
-    WRITE_IMAGE(output, (int2)(w + 1, (co_slice + 0) * H + h), out01);
-  }
-
-  if (co_slice + 1 < CO_SLICES) {
-    WRITE_IMAGE(output, (int2)(w + 0, (co_slice + 1) * H + h), out10);
-    if (w + 1 < W) {
-      WRITE_IMAGE(output, (int2)(w + 1, (co_slice + 1) * H + h), out11);
-    }
-  }
+  WRITE_IMAGE(output, (int2)(w + 1, (co_slice + 0) * H + h), out01);
+  WRITE_IMAGE(output, (int2)(w + 0, (co_slice + 1) * H + h), out10);
+  WRITE_IMAGE(output, (int2)(w + 1, (co_slice + 1) * H + h), out11);
 #undef H
 }
+
+__kernel void WinogradConv2D_Img(__read_only image2d_t input, __write_only image2d_t output,
+                                 __read_only image2d_t weight,
+                                 int4 input_shape,     // N 36 H/4*W/4 CI_SLICES
+                                 int4 output_shape) {  // N 36 H/4*W/4 CO_SLICES
+#define H 36
+  int w = get_global_id(0) * 2;
+  int h = get_global_id(1);
+  int co_slice = get_global_id(2) * 2;
+
+  int CI_SLICES = input_shape.w;
+  int CI_ALIGN = CI_SLICES * CI_TILE;
+  int W = input_shape.z;
+  int CO_SLICES = output_shape.w;
+  if (h >= H || w >= W || co_slice >= CO_SLICES) {
+    return;
+  }
+
+  FLT4 out00 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+  FLT4 out01 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+  FLT4 out10 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+  FLT4 out11 = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);
+
+  int y_idx = h;
+  for (int ci_slice = 0; ci_slice < CI_SLICES; ci_slice++) {
+    FLT4 in0 = READ_IMAGE(input, smp_zero, (int2)(w + 0, y_idx));
+    FLT4 in1 = READ_IMAGE(input, smp_zero, (int2)(w + 1, y_idx));
+    y_idx += 36;
+
+    FLT4 filter_ci0_co0 = READ_IMAGE(weight, smp_zero, (int2)(h * CI_ALIGN + ci_slice * CI_TILE + 0, co_slice + 0));
+    FLT4 filter_ci1_co0 = READ_IMAGE(weight, smp_zero, (int2)(h * CI_ALIGN + ci_slice * CI_TILE + 1, co_slice + 0));
+    FLT4 filter_ci2_co0 = READ_IMAGE(weight, smp_zero, (int2)(h * CI_ALIGN + ci_slice * CI_TILE + 2, co_slice + 0));
+    FLT4 filter_ci3_co0 = READ_IMAGE(weight, smp_zero, (int2)(h * CI_ALIGN + ci_slice * CI_TILE + 3, co_slice + 0));
+    FLT4 filter_ci0_co1 = READ_IMAGE(weight, smp_zero, (int2)(h * CI_ALIGN + ci_slice * CI_TILE + 0, co_slice + 1));
+    FLT4 filter_ci1_co1 = READ_IMAGE(weight, smp_zero, (int2)(h * CI_ALIGN + ci_slice * CI_TILE + 1, co_slice + 1));
+    FLT4 filter_ci2_co1 = READ_IMAGE(weight, smp_zero, (int2)(h * CI_ALIGN + ci_slice * CI_TILE + 2, co_slice + 1));
+    FLT4 filter_ci3_co1 = READ_IMAGE(weight, smp_zero, (int2)(h * CI_ALIGN + ci_slice * CI_TILE + 3, co_slice + 1));
+
+    out00 += in0.x * filter_ci0_co0;
+    out00 += in0.y * filter_ci1_co0;
+    out00 += in0.z * filter_ci2_co0;
+    out00 += in0.w * filter_ci3_co0;
+
+    out01 += in1.x * filter_ci0_co0;
+    out01 += in1.y * filter_ci1_co0;
+    out01 += in1.z * filter_ci2_co0;
+    out01 += in1.w * filter_ci3_co0;
+
+    out10 += in0.x * filter_ci0_co1;
+    out10 += in0.y * filter_ci1_co1;
+    out10 += in0.z * filter_ci2_co1;
+    out10 += in0.w * filter_ci3_co1;
+
+    out11 += in1.x * filter_ci0_co1;
+    out11 += in1.y * filter_ci1_co1;
+    out11 += in1.z * filter_ci2_co1;
+    out11 += in1.w * filter_ci3_co1;
+  }
+
+  WRITE_IMAGE(output, (int2)(w + 0, (co_slice + 0) * H + h), out00);
+  WRITE_IMAGE(output, (int2)(w + 1, (co_slice + 0) * H + h), out01);
+  WRITE_IMAGE(output, (int2)(w + 0, (co_slice + 1) * H + h), out10);
+  WRITE_IMAGE(output, (int2)(w + 1, (co_slice + 1) * H + h), out11);
+#undef H
+}
+
+#define DO_LEAKY_RELU(data)                      \
+  data.x = data.x > 0 ? data.x : data.x * alpha; \
+  data.y = data.y > 0 ? data.y : data.y * alpha; \
+  data.z = data.z > 0 ? data.z : data.z * alpha; \
+  data.w = data.w > 0 ? data.w : data.w * alpha;
 
 constant FLT At[24] = {1.0000000000f, 1.0000000000f, 1.0000000000f,  1.0000000000f, 1.0000000000f,  0.0000000000f,
                        0.0000000000f, 0.7071067691f, -0.7071067691f, 1.4142135382f, -1.4142135382f, 0.0000000000f,
@@ -132,7 +196,7 @@ constant FLT At[24] = {1.0000000000f, 1.0000000000f, 1.0000000000f,  1.000000000
 
 __kernel void Winograd36To4x4(__read_only image2d_t input, __write_only image2d_t output, __global FLT4 *bias,
                               int4 input_shape,   // N 36 H/4*W/4 CO_SLICES
-                              int4 output_shape,  // N H W CO_SLICES
+                              int4 output_shape,  // N  H       W CO_SLICES
                               int act_type, float alpha) {
   int tile_xy = get_global_id(0);
   int row = get_global_id(1);
