@@ -220,32 +220,32 @@ train_io_path=""
 while getopts "r:m:d:i:e:vt:" opt; do
     case ${opt} in
         r)
-	    release_path=${OPTARG}
-            echo "release_path is ${OPTARG}"
+           release_path=${OPTARG}
+           echo "release_path is ${OPTARG}"
             ;;
         m)
 
-	    models_path=${OPTARG}"/models_train"
+            models_path=${OPTARG}"/models_train"
             echo "models_path is ${OPTARG}"
             ;;
         i)
-	    train_io_path=${OPTARG}
+            train_io_path=${OPTARG}
             echo "train_io_path is ${OPTARG}"
             ;;
         d)
-	    device_id=${OPTARG}
+           device_id=${OPTARG}
             echo "device_id is ${OPTARG}"
             ;;
         e)
-	    enable_export=${OPTARG}
+            enable_export=${OPTARG}
             echo "enable_export = ${OPTARG}"
             ;;          
         v)
-	    run_valgrind="valgrind --log-file=valgrind.log "
+            run_valgrind="valgrind --log-file=valgrind.log "
             echo "Run x86 with valgrind"
             ;;
         t)
-	    epoch_num=${OPTARG}
+            epoch_num=${OPTARG}
             echo "train epoch num is ${OPTARG}"
             ;;                          
         ?)
