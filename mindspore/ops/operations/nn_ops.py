@@ -2369,15 +2369,6 @@ class SGD(PrimitiveWithCheck):
         >>> print(output[0])
         (Tensor(shape=[4], dtype=Float32, value= [ 1.98989999e+00, -4.90300000e-01,  1.69520009e+00,  3.98009992e+00]),)
     """
-    __mindspore_signature__ = (
-        sig.make_sig('parameters', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('gradient', dtype=sig.sig_dtype.T),
-        sig.make_sig('learning_rate', dtype=sig.sig_dtype.T1),
-        sig.make_sig('accum', dtype=sig.sig_dtype.T),
-        sig.make_sig('momentum', dtype=sig.sig_dtype.T2),
-        sig.make_sig('stat', dtype=sig.sig_dtype.T3),
-        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T4)
-    )
 
     @prim_attr_register
     def __init__(self, dampening=0.0, weight_decay=0.0, nesterov=False):
@@ -2589,18 +2580,6 @@ class ApplyCenteredRMSProp(PrimitiveWithInfer):
         [[ 0.00000000e+00,  4.02492237e+00],
          [ 8.04984474e+00,  1.20747662e+01]]))
     """
-    __mindspore_signature__ = (
-        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('mean_gradient', dtype=sig.sig_dtype.T),
-        sig.make_sig('mean_square', dtype=sig.sig_dtype.T),
-        sig.make_sig('moment', dtype=sig.sig_dtype.T),
-        sig.make_sig('grad', dtype=sig.sig_dtype.T),
-        sig.make_sig('learning_rate', dtype=sig.sig_dtype.T1),
-        sig.make_sig('rho', dtype=sig.sig_dtype.T2),
-        sig.make_sig('momentum', dtype=sig.sig_dtype.T2),
-        sig.make_sig('epsilon', dtype=sig.sig_dtype.T2),
-        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T3)
-    )
 
     @prim_attr_register
     def __init__(self, use_locking=False):
