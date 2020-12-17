@@ -11,7 +11,7 @@ from config import imagenetCfg
 
 def GetImageNetDataset(data_path, training, repeat_num=1):
     """
-    create a train or eval imagenet2012 dataset for squeezeNet
+    create a train or eval imagenet2012 dataset
     """
 
     imageNet_ds = ds.ImageFolderDataset(data_path, num_parallel_workers=8, decode=True)
