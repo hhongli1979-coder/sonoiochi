@@ -127,7 +127,7 @@ Major parameters in train.py are:
 
 ```
 
-```python
+```
 Major parameters in config.py are:
 
 "BASE_LR": 1e-3

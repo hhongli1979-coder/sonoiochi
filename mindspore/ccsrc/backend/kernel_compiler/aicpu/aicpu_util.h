@@ -29,6 +29,7 @@ constexpr auto kInitData = "InitData";
 constexpr auto kGetNext = "GetNext";
 constexpr auto kPrint = "Print";
 constexpr auto kPack = "Pack";
+constexpr auto kMeshgrid = "Meshgrid";
 constexpr auto kOutputTypes = "output_types";
 constexpr auto kOutputShapes = "output_shapes";
 constexpr auto kChannelName = "channel_name";
@@ -45,8 +46,10 @@ constexpr auto kTopKV2 = "TopKV2";
 constexpr auto kEditDistance = "EditDistance";
 constexpr auto kGatherD = "GatherD";
 constexpr auto kIdentity = "Identity";
+constexpr auto kUpdateCache = "UpdateCache";
 constexpr auto kCustRunApi = "RunCpuKernel";
-const std::set<std::string> kCustAiCpuKernelOps{kEditDistance, kGatherD, kIdentity};
+const std::set<std::string> kCustAiCpuKernelOps{kEditDistance, kIdentity};
+const std::set<std::string> kCacheKernelOps{kUpdateCache};
 
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
@@ -55,18 +58,19 @@ struct AicpuParamHead {
   uint64_t extInfoAddr;    // extInfo address
 } __attribute__((packed));
 
-const uint32_t kExtInfoHeadSize = 8;
-struct ExtInfo {
-  int32_t infoType;  // extend type
-  uint32_t infoLen;  // length for infoMsg
-  char infoMsg[0];   // extend value
-} __attribute__((packed));
-
 // Extent info ShapeAndType
 const uint32_t kMaxShapeDims = 8;
 struct ShapeAndType {
   int32_t type;
   int64_t dims[kMaxShapeDims];
+} __attribute__((packed));
+
+// Extend info structure for extInfoAddr
+const uint32_t kExtInfoHeadSize = 8;
+struct ExtInfo {
+  int32_t infoType;  // extend type
+  uint32_t infoLen;  // length for infoMsg
+  char infoMsg[0];   // extend value
 } __attribute__((packed));
 
 // Extend Info type for task
@@ -88,6 +92,7 @@ enum UnknowShapeOpType {
 class AicpuOpUtil {
  public:
   static int MsTypeToProtoType(TypeId ms_type);
+  static int ProtoTypeToMsType(int proto_type);
 
  private:
   // kernel id

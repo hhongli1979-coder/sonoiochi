@@ -46,7 +46,8 @@ FuncGraph::FuncGraph()
       is_generated_(false),
       return_(nullptr),
       manager_(std::weak_ptr<FuncGraphManager>()),
-      stub_(false) {
+      stub_(false),
+      stage_(-1) {
   debug_info_ = std::make_shared<GraphDebugInfo>();
   switch_layer_input_ = std::make_shared<bool>(false);
 }
@@ -645,6 +646,19 @@ ParameterPtr FuncGraph::add_weight(const tensor::MetaTensorPtr &meta_tensor) {
   parameter->set_default_param(MakeValue(meta_tensor));
   parameter->set_abstract(meta_tensor->ToAbstract());
   return parameter;
+}
+
+bool FuncGraph::ContainMultiTarget() const {
+  auto graph_manager = manager();
+  MS_EXCEPTION_IF_NULL(graph_manager);
+  FuncGraphSet graphs = graph_manager->func_graphs();
+  for (auto &g : graphs) {
+    auto nodes = TopoSort(g->get_return());
+    if (mindspore::ContainMultiTarget(nodes)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 size_t NewFgSeenGeneration() {

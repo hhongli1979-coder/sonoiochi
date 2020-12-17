@@ -26,12 +26,14 @@
 namespace mindspore {
 namespace dataset {
 // Constructor
-ParallelOp::ParallelOp(int32_t num_workers, int32_t op_connector_size, std::shared_ptr<Sampler> sampler)
+ParallelOp::ParallelOp(int32_t num_workers, int32_t op_connector_size, std::shared_ptr<SamplerRT> sampler)
     : DatasetOp(op_connector_size, sampler),
       num_workers_(num_workers),
       num_producers_(num_workers),
       worker_connector_size_(1),
-      worker_connector_(nullptr) {}
+      worker_connector_(nullptr),
+      num_workers_paused_(0),
+      epoch_sync_flag_(false) {}
 
 // Creates the internal worker connector for the parallel op if the derived class wants to use it
 Status ParallelOp::CreateWorkerConnector(int32_t worker_connector_size) {
@@ -50,16 +52,8 @@ Status ParallelOp::CreateWorkerConnector(int32_t worker_connector_size) {
 
 // A print method typically used for debugging
 void ParallelOp::Print(std::ostream &out, bool show_all) const {
-  // Summary 1-liner print
-  if (!show_all) {
-    // Call super class printer
-    DatasetOp::Print(out, show_all);
-    out << " [workers: " << num_workers_ << "]";
-  } else {
-    // Detailed print
-    DatasetOp::Print(out, show_all);
-    out << "\nNum workers: " << num_workers_;
-  }
+  DatasetOp::Print(out, show_all);
+  out << " [workers: " << num_workers_ << "]";
 }
 
 // Override base class reset to provide reset actions specific to the ParallelOp class.
@@ -80,6 +74,16 @@ Status ParallelOp::RegisterWorkerConnectors() {
   if (worker_connector_) {
     return (worker_connector_->Register(tree_->AllTasks()));
   }
+  return Status::OK();
+}
+
+Status ParallelOp::WaitForWorkers() {
+  num_workers_paused_ = 0;
+  for (int32_t i = 0; i < num_workers_; i++) {
+    RETURN_IF_NOT_OK(io_block_queues_[i]->Add(std::make_unique<IOBlock>(IOBlock::kDeIoBlockFlagWait)));
+  }
+  RETURN_IF_NOT_OK(wait_for_workers_post_.Wait());
+  wait_for_workers_post_.Clear();
   return Status::OK();
 }
 }  // namespace dataset

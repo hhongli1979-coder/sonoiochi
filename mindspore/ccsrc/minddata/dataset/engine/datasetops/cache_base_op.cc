@@ -42,12 +42,11 @@ Status CacheBase::Reset() {
     RETURN_IF_NOT_OK(sampler_->ResetSampler());
   }
   // Wake up the workers to get them going again in a new epoch
-  MS_LOG(DEBUG) << Name() << " resetting.";
-  epoch_sync_.Set();
+  MS_LOG(DEBUG) << Name() << " performing a self-reset.";
   return Status::OK();
 }
 CacheBase::CacheBase(int32_t num_workers, int32_t op_connector_size, int32_t rows_per_buf,
-                     std::shared_ptr<CacheClient> cache_client, std::shared_ptr<Sampler> sampler)
+                     std::shared_ptr<CacheClient> cache_client, std::shared_ptr<SamplerRT> sampler)
     : ParallelOp(num_workers, op_connector_size, std::move(sampler)),
       row_cnt_(0),
       num_cache_miss_(0),
@@ -75,7 +74,7 @@ Status CacheBase::FetchSamplesToWorkers() {
   // Kick off several threads which will prefetch prefetch_size_ rows in advance. The rows_per_buffers_
   // is too small (1 by default) and won't help performance.
   RETURN_IF_NOT_OK(
-    tree_->LaunchWorkers(num_prefetchers_, std::bind(&CacheBase::Prefetcher, this, std::placeholders::_1)));
+    tree_->LaunchWorkers(num_prefetchers_, std::bind(&CacheBase::Prefetcher, this, std::placeholders::_1), Name()));
   auto send_to_que = [](QueueList<std::unique_ptr<IOBlock>> &qList, int32_t worker_id,
                         std::vector<row_id_type> &keys) -> Status {
     auto blk = std::make_unique<IOBlock>(IOBlock(keys, IOBlock::kDeIoBlockNone));
@@ -85,10 +84,9 @@ Status CacheBase::FetchSamplesToWorkers() {
   // Instead of sending sampler id to WorkerEntry, we send them to the Prefetcher which will redirect them
   // to the WorkerEntry.
   do {
-    epoch_sync_.Clear();
-    if (AllowCacheMiss() && wait_cnt > 0) {
-      MS_LOG(WARNING) << "Epoch: " << wait_cnt << " Cache Miss : " << num_cache_miss_
-                      << " Total number of rows : " << row_cnt_;
+    if (AllowCacheMiss() && wait_cnt > 0 && wait_cnt % op_num_repeats_per_epoch() == 0) {
+      MS_LOG(INFO) << "Epoch: " << op_current_epochs_ << " Cache Miss : " << num_cache_miss_
+                   << " Total number of rows : " << row_cnt_;
     }
     num_cache_miss_ = 0;
     row_cnt_ = 0;
@@ -146,11 +144,17 @@ Status CacheBase::FetchSamplesToWorkers() {
     // If repeat but the not last repeat, wait for reset.
     if (!IsLastIteration()) {
       MS_LOG(DEBUG) << Name() << " Waiting for reset. Count " << wait_cnt << " Buffer sent " << buf_cnt;
-      RETURN_IF_NOT_OK(epoch_sync_.Wait());
     } else {
       // We can break out from the loop.
       break;
     }
+    if (epoch_sync_flag_) {
+      // If epoch_sync_flag_ is set, then master thread sleeps until all the worker threads have finished their job for
+      // the current epoch.
+      RETURN_IF_NOT_OK(WaitForWorkers());
+    }
+    // If not the last repeat, self-reset and go to loop again.
+    if (!IsLastIteration()) RETURN_IF_NOT_OK(Reset());
     UpdateRepeatAndEpochCounter();
   } while (true);
   // Flow the eof before exit
@@ -163,8 +167,8 @@ Status CacheBase::FetchSamplesToWorkers() {
   }
   // Dump the last epoch result (approximately) without waiting for the worker threads to come back.
   if (AllowCacheMiss()) {
-    MS_LOG(WARNING) << "Epoch: " << wait_cnt << " Cache Miss : " << num_cache_miss_
-                    << " Total number of rows : " << row_cnt_;
+    MS_LOG(INFO) << "Epoch: " << wait_cnt / op_num_repeats_per_epoch() << " Cache Miss : " << num_cache_miss_
+                 << " Total number of rows : " << row_cnt_;
   }
   return Status::OK();
 }
@@ -174,7 +178,13 @@ Status CacheBase::FetchFromCache(int32_t worker_id) {
   std::unique_ptr<IOBlock> blk;
   do {
     RETURN_IF_NOT_OK(io_block_queues_[worker_id]->PopFront(&blk));
-    if (blk->eof()) {
+    if (blk->wait()) {
+      // Sync io_block is a signal that master thread wants us to pause and sync with other workers.
+      // The last guy who comes to this sync point should reset the counter and wake up the master thread.
+      if (++num_workers_paused_ == num_workers_) {
+        wait_for_workers_post_.Set();
+      }
+    } else if (blk->eof()) {
       RETURN_IF_NOT_OK(out_connector_->Add(worker_id, std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOF)));
     } else if (blk->eoe()) {
       RETURN_IF_NOT_OK(out_connector_->Add(worker_id, std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOE)));
@@ -210,7 +220,7 @@ Status CacheBase::FetchFromCache(int32_t worker_id) {
 }
 
 Status CacheBase::RegisterResources() {
-  RETURN_IF_NOT_OK(epoch_sync_.Register(tree_->AllTasks()));
+  RETURN_IF_NOT_OK(wait_for_workers_post_.Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(io_block_queues_.Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(prefetch_queues_.Register(tree_->AllTasks()));
   return Status::OK();
@@ -261,29 +271,18 @@ Status CacheBase::PrefetchRows(const std::vector<row_id_type> &keys, std::vector
   }
   // Get the rows from the server
   TensorTable ttbl;
-  Status rc = cache_client_->GetRows(prefetch_keys, &ttbl);
-  if (rc.IsOk()) {
-    auto row_it = ttbl.begin();
-    for (auto row_id : prefetch_keys) {
-      auto &row = *row_it;
-      if (row.empty()) {
-        cache_miss->push_back(row_id);
-      }
-      // Put the prefetch row into the pool and wake up any WorkerEntry to wait for the row
-      RETURN_IF_NOT_OK(prefetch_.Add(row_id, std::move(row)));
-      ++row_it;
-    }
-  } else {
-    // In case any thread is waiting for the rows to come back and blocked on a semaphore,
-    // we will put an empty row in the local cache.
-    for (auto row_id : prefetch_keys) {
-      TensorRow row;
-      row.setId(row_id);
-      RETURN_IF_NOT_OK(prefetch_.Add(row_id, std::move(row)));
+  RETURN_IF_NOT_OK(cache_client_->GetRows(prefetch_keys, &ttbl));
+  auto row_it = ttbl.begin();
+  for (auto row_id : prefetch_keys) {
+    auto &row = *row_it;
+    if (row.empty()) {
       cache_miss->push_back(row_id);
     }
+    // Put the prefetch row into the pool and wake up any WorkerEntry to wait for the row
+    RETURN_IF_NOT_OK(prefetch_.Add(row_id, std::move(row)));
+    ++row_it;
   }
-  return rc;
+  return Status::OK();
 }
 
 Status CacheBase::Prefetcher(int32_t worker_id) {
@@ -312,6 +311,16 @@ Status CacheBase::Prefetcher(int32_t worker_id) {
           return rc;
         }
       } while (rc.IsNetWorkError());
+      // In case any thread is waiting for the rows to come back and blocked on a semaphore,
+      // we will put an empty row in the local cache.
+      if (rc.IsError() && AllowCacheMiss()) {
+        for (auto row_id : prefetch_keys) {
+          TensorRow row;
+          row.setId(row_id);
+          RETURN_IF_NOT_OK(prefetch_.Add(row_id, std::move(row)));
+          cache_miss.push_back(row_id);
+        }
+      }
     } else {
       if (AllowCacheMiss()) {
         // This code path is for CacheLookupOp acting as a sampler. If we get a eoe from

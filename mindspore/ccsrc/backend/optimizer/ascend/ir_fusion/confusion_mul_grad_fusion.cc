@@ -24,7 +24,7 @@
 #include "utils/utils.h"
 #include "abstract/abstract_value.h"
 #include "backend/optimizer/common/helper.h"
-
+#include "utils/trace_base.h"
 namespace mindspore {
 namespace opt {
 namespace {
@@ -58,7 +58,8 @@ AnfNodePtr GetMul0(const FuncGraphPtr &graph, const AnfNodePtr &input2, const An
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   if (manager->node_users().find(input2) == manager->node_users().end()) {
-    MS_LOG(EXCEPTION) << "node has no output in manager";
+    MS_LOG(EXCEPTION) << "node has no output in manager"
+                      << " trace: " << trace::DumpSourceLines(input2);
   }
 
   AnfNodePtr mul0 = nullptr;
@@ -82,6 +83,9 @@ bool QuitFusion(const FuncGraphPtr &graph, const AnfNodePtr &mul0_anf, const Anf
   auto addn = input2->cast<CNodePtr>();
   if (addn == nullptr || AnfAlgo::GetCNodeName(addn) != prim::kPrimAddN->name()) {
     MS_LOG(INFO) << "mul's second input is not addn";
+    return true;
+  }
+  if (AnfAlgo::IsDynamicShape(addn)) {
     return true;
   }
   std::vector<size_t> shape = AnfAlgo::GetOutputInferShape(addn, 0);

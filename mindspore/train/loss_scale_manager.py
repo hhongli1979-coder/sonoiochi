@@ -13,11 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """Loss scale manager abstract class."""
-from .._checkparam import Validator as validator
-from .._checkparam import Rel
-from .. import nn
 
-__all__ = ["LossScaleManager", "FixedLossScaleManager", "DynamicLossScaleManager"]
+from .._checkparam import Validator as validator
+from .. import nn
 
 
 class LossScaleManager:
@@ -44,8 +42,10 @@ class FixedLossScaleManager(LossScaleManager):
         drop_overflow_update (bool): whether to execute optimizer if there is an overflow. Default: True.
 
     Examples:
+        >>> net = Net()
         >>> loss_scale_manager = FixedLossScaleManager()
-        >>> model = Model(net, loss_scale_manager=loss_scale_manager)
+        >>> optim = Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
+        >>> model = Model(net, loss_scale_manager=loss_scale_manager, optimizer=optim)
     """
     def __init__(self, loss_scale=128.0, drop_overflow_update=True):
         if loss_scale < 1:
@@ -87,8 +87,10 @@ class DynamicLossScaleManager(LossScaleManager):
         scale_window (int): Maximum continuous normal steps when there is no overflow. Default: 2000.
 
     Examples:
+        >>> net = Net()
         >>> loss_scale_manager = DynamicLossScaleManager()
-        >>> model = Model(net, loss_scale_manager=loss_scale_manager)
+        >>> optim = Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
+        >>> model = Model(net, loss_scale_manager=loss_scale_manager, optimizer=optim)
     """
     def __init__(self,
                  init_loss_scale=2 ** 24,
@@ -97,7 +99,7 @@ class DynamicLossScaleManager(LossScaleManager):
         if init_loss_scale < 1.0:
             raise ValueError("Loss scale value should be > 1")
         self.loss_scale = init_loss_scale
-        validator.check_integer("scale_window", scale_window, 0, Rel.GT, self.__class__.__name__)
+        validator.check_positive_int(scale_window, "scale_window", self.__class__.__name__)
         self.scale_window = scale_window
         if scale_factor <= 0:
             raise ValueError("Scale factor should be > 1")

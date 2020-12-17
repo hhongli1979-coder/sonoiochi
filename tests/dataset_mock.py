@@ -50,7 +50,7 @@ class MindData:
     def input_indexs(self):
         return self._input_indexs
 
-    def device_que(self, send_epoch_end=True):
+    def device_que(self, send_epoch_end=True, create_data_info_queue=False):
         self.queue_name = '6ba41974-209e-11ea-88b0-a24efeb2c736'
         self.send_epoch_end = send_epoch_end
         return self
@@ -65,6 +65,9 @@ class MindData:
         pass
 
     def continue_send(self):
+        pass
+
+    def get_data_info(self):
         pass
 
     def __len__(self):

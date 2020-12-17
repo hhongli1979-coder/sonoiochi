@@ -374,6 +374,38 @@ def test_multi_col_map():
     assert "col-1 doesn't exist" in batch_map_config(2, 2, split_col, ["col-1"], ["col_x", "col_y"])
 
 
+def test_exceptions_2():
+    def gen(num):
+        for i in range(num):
+            yield (np.array([i]),)
+
+    def simple_copy(colList, batchInfo):
+        return ([np.copy(arr) for arr in colList],)
+
+    def concat_copy(colList, batchInfo):
+        # this will duplicate the number of rows returned, which would be wrong!
+        return ([np.copy(arr) for arr in colList] * 2,)
+
+    def shrink_copy(colList, batchInfo):
+        # this will duplicate the number of rows returned, which would be wrong!
+        return ([np.copy(arr) for arr in colList][0:int(len(colList) / 2)],)
+
+    def test_exceptions_config(gen_num, batch_size, in_cols, per_batch_map):
+        data1 = ds.GeneratorDataset((lambda: gen(gen_num)), ["num"]).batch(batch_size, input_columns=in_cols,
+                                                                           per_batch_map=per_batch_map)
+        try:
+            for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+                pass
+            return "success"
+        except RuntimeError as e:
+            return str(e)
+
+    # test exception where column name is incorrect
+    assert "error. col:num1 doesn't exist" in test_exceptions_config(4, 2, ["num1"], simple_copy)
+    assert "expects: 2 rows returned from per_batch_map, gets: 4" in test_exceptions_config(4, 2, ["num"], concat_copy)
+    assert "expects: 4 rows returned from per_batch_map, gets: 2" in test_exceptions_config(4, 4, ["num"], shrink_copy)
+
+
 if __name__ == '__main__':
     logger.info("Running test_var_batch_map.py test_batch_corner_cases() function")
     test_batch_corner_cases()
@@ -398,3 +430,6 @@ if __name__ == '__main__':
 
     logger.info("Running test_var_batch_map.py test_multi_col_map() function")
     test_multi_col_map()
+
+    logger.info("Running test_var_batch_map.py test_exceptions_2() function")
+    test_exceptions_2()

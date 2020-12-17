@@ -15,21 +15,22 @@
 """pooling"""
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel, Validator as validator
 from mindspore.ops.primitive import constexpr
-from ... import context
+import mindspore.context as context
 from ..cell import Cell
-from ..._checkparam import Rel
 
-__all__ = ['AvgPool2d', 'MaxPool2d', 'AvgPool1d']
+__all__ = ['AvgPool2d', 'MaxPool2d', 'AvgPool1d', 'MaxPool1d']
 
 class _PoolNd(Cell):
     """N-D  AvgPool"""
 
-    def __init__(self, kernel_size, stride, pad_mode):
+    def __init__(self, kernel_size, stride, pad_mode, data_format="NCHW"):
         super(_PoolNd, self).__init__()
-        self.pad_mode = validator.check_string('pad_mode', pad_mode.upper(), ['VALID', 'SAME'], self.cls_name)
-
+        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.cls_name)
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.cls_name)
+        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+            raise ValueError("NHWC format only support in GPU target.")
         def _check_int_or_tuple(arg_name, arg_value):
             validator.check_value_type(arg_name, arg_value, [int, tuple], self.cls_name)
             error_msg = f'For \'{self.cls_name}\' the {arg_name} should be an positive int number or ' \
@@ -61,7 +62,7 @@ def _shape_check(in_shape):
 
 class MaxPool2d(_PoolNd):
     r"""
-    Max pooling operation for temporal data.
+    2D max pooling operation for temporal data.
 
     Applies a 2D max pooling over an input Tensor which can be regarded as a composition of 2D planes.
 
@@ -94,6 +95,8 @@ class MaxPool2d(_PoolNd):
 
             - valid: Adopts the way of discarding. The possible largest height and width of output
               will be returned without padding. Extra pixels will be discarded.
+        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'.
+            Default: 'NCHW'.
 
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
@@ -101,48 +104,106 @@ class MaxPool2d(_PoolNd):
     Outputs:
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> pool = nn.MaxPool2d(kernel_size=3, stride=1)
         >>> x = Tensor(np.random.randint(0, 10, [1, 2, 4, 4]), mindspore.float32)
-        [[[[1. 5. 5. 1.]
-           [0. 3. 4. 8.]
-           [4. 2. 7. 6.]
-           [4. 9. 0. 1.]]
-          [[3. 6. 2. 6.]
-           [4. 4. 7. 8.]
-           [0. 0. 4. 0.]
-           [1. 8. 7. 0.]]]]
         >>> output = pool(x)
-        >>> output.shape
+        >>> print(output.shape)
         (1, 2, 2, 2)
-        >>> output
-        [[[[7. 8.]
-           [9. 9.]]
-          [[7. 8.]
-           [8. 8.]]]]
+    """
+
+    def __init__(self, kernel_size=1, stride=1, pad_mode="valid", data_format="NCHW"):
+        super(MaxPool2d, self).__init__(kernel_size, stride, pad_mode, data_format)
+        self.max_pool = P.MaxPool(ksize=self.kernel_size,
+                                  strides=self.stride,
+                                  padding=self.pad_mode,
+                                  data_format=self.format)
+
+    def construct(self, x):
+        out = self.max_pool(x)
+        return out
+
+
+class MaxPool1d(_PoolNd):
+    r"""
+    1D max pooling operation for temporal data.
+
+    Applies a 1D max pooling over an input Tensor which can be regarded as a composition of 1D planes.
+
+    Typically the input is of shape :math:`(N_{in}, C_{in}, L_{in})`, MaxPool1d outputs
+    regional maximum in the :math:`(L_{in})`-dimension. Given kernel size
+    :math:`ks = (l_{ker})` and stride :math:`s = (s_0)`, the operation is as follows.
+
+    .. math::
+        \text{output}(N_i, C_j, l) = \max_{n=0, \ldots, l_{ker}-1}
+        \text{input}(N_i, C_j, s_0 \times l + n)
+
+    Note:
+        pad_mode for training only supports "same" and "valid".
+
+    Args:
+        kernel_size (int): The size of kernel used to take the max value, Default: 1.
+        stride (int): The distance of kernel moving, an int number that represents
+            the width of movement is stride, Default: 1.
+        pad_mode (str): The optional value for pad mode, is "same" or "valid", not case sensitive.
+            Default: "valid".
+
+            - same: Adopts the way of completion. The total number of padding will be calculated in horizontal
+              and vertical directions and evenly distributed to top and bottom, left and right if possible.
+              Otherwise, the last extra padding will be done from the bottom and the right side.
+
+            - valid: Adopts the way of discarding. The possible largest height and width of output
+              will be returned without padding. Extra pixels will be discarded.
+
+    Inputs:
+        - **input** (Tensor) - Tensor of shape :math:`(N, C, L_{in})`.
+
+    Outputs:
+        Tensor of shape :math:`(N, C, L_{out}))`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> max_pool = nn.MaxPool1d(kernel_size=3, stride=1)
+        >>> x = Tensor(np.random.randint(0, 10, [1, 2, 4]), mindspore.float32)
+        >>> output = max_pool(x)
+        >>> result = output.shape
+        >>> print(result)
+        (1, 2, 2)
     """
 
     def __init__(self, kernel_size=1, stride=1, pad_mode="valid"):
-        super(MaxPool2d, self).__init__(kernel_size, stride, pad_mode)
+        super(MaxPool1d, self).__init__(kernel_size, stride, pad_mode)
+        validator.check_value_type('kernel_size', kernel_size, [int], self.cls_name)
+        validator.check_value_type('stride', stride, [int], self.cls_name)
+        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.cls_name)
+        validator.check_int(kernel_size, 1, Rel.GE, "kernel_size", self.cls_name)
+        validator.check_int(stride, 1, Rel.GE, "stride", self.cls_name)
+        self.kernel_size = (1, kernel_size)
+        self.stride = (1, stride)
         self.max_pool = P.MaxPool(ksize=self.kernel_size,
                                   strides=self.stride,
                                   padding=self.pad_mode)
-        self.max_pool_with_arg_max = P.MaxPoolWithArgmax(ksize=self.kernel_size,
-                                                         strides=self.stride,
-                                                         padding=self.pad_mode)
-        self.is_tbe = context.get_context("device_target") == "Ascend"
+        self.shape = F.shape
+        self.reduce_mean = P.ReduceMean(keep_dims=True)
+        self.expand = P.ExpandDims()
+        self.squeeze = P.Squeeze(2)
 
     def construct(self, x):
-        if self.is_tbe and self.training:
-            out = self.max_pool_with_arg_max(x)[0]
-        else:
-            out = self.max_pool(x)
-        return out
+        _shape_check(self.shape(x))
+        x = self.expand(x, 2)
+        output = self.max_pool(x)
+        output = self.squeeze(output)
+        return output
 
 
 class AvgPool2d(_PoolNd):
     r"""
-    Average pooling for temporal data.
+    2D average pooling for temporal data.
 
     Applies a 2D average pooling over an input Tensor which can be regarded as a composition of 2D input planes.
 
@@ -175,6 +236,8 @@ class AvgPool2d(_PoolNd):
 
             - valid: Adopts the way of discarding. The possible largest height and width of output
               will be returned without padding. Extra pixels will be discarded.
+        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'.
+            Default: 'NCHW'.
 
 
     Inputs:
@@ -183,35 +246,27 @@ class AvgPool2d(_PoolNd):
     Outputs:
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> pool = nn.AvgPool2d(kernel_size=3, stride=1)
         >>> x = Tensor(np.random.randint(0, 10, [1, 2, 4, 4]), mindspore.float32)
-        [[[[5. 5. 9. 9.]
-            [8. 4. 3. 0.]
-            [2. 7. 1. 2.]
-            [1. 8. 3. 3.]]
-           [[6. 8. 2. 4.]
-            [3. 0. 2. 1.]
-            [0. 8. 9. 7.]
-            [2. 1. 4. 9.]]]]
         >>> output = pool(x)
-        >>> output.shape
+        >>> print(output.shape)
         (1, 2, 2, 2)
-        >>> output
-        [[[[4.888889  4.4444447]
-           [4.111111  3.4444444]]
-          [[4.2222223 4.5555553]
-           [3.2222223 4.5555553]]]]
     """
 
     def __init__(self,
                  kernel_size=1,
                  stride=1,
-                 pad_mode="valid"):
-        super(AvgPool2d, self).__init__(kernel_size, stride, pad_mode)
+                 pad_mode="valid",
+                 data_format="NCHW"):
+        super(AvgPool2d, self).__init__(kernel_size, stride, pad_mode, data_format)
         self.avg_pool = P.AvgPool(ksize=self.kernel_size,
                                   strides=self.stride,
-                                  padding=self.pad_mode)
+                                  padding=self.pad_mode,
+                                  data_format=self.format)
 
     def construct(self, x):
         return self.avg_pool(x)
@@ -219,7 +274,7 @@ class AvgPool2d(_PoolNd):
 
 class AvgPool1d(_PoolNd):
     r"""
-    Average pooling for temporal data.
+    1D average pooling for temporal data.
 
     Applies a 1D average pooling over an input Tensor which can be regarded as a composition of 1D input planes.
 
@@ -256,11 +311,15 @@ class AvgPool1d(_PoolNd):
     Outputs:
         Tensor of shape :math:`(N, C_{out}, L_{out})`.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
-        >>> pool = nn.AvgPool1d(kernel_size=6, strides=1)
+        >>> pool = nn.AvgPool1d(kernel_size=6, stride=1)
         >>> x = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
         >>> output = pool(x)
-        >>> output.shape
+        >>> result = output.shape
+        >>> print(result)
         (1, 3, 1)
     """
 
@@ -268,12 +327,12 @@ class AvgPool1d(_PoolNd):
                  kernel_size=1,
                  stride=1,
                  pad_mode="valid"):
-        super(AvgPool1d, self).__init__(kernel_size, stride, pad_mode)
         validator.check_value_type('kernel_size', kernel_size, [int], self.cls_name)
         validator.check_value_type('stride', stride, [int], self.cls_name)
-        self.pad_mode = validator.check_string('pad_mode', pad_mode.upper(), ['VALID', 'SAME'], self.cls_name)
-        validator.check_integer("kernel_size", kernel_size, 1, Rel.GE, self.cls_name)
-        validator.check_integer("stride", stride, 1, Rel.GE, self.cls_name)
+        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.cls_name)
+        validator.check_int(kernel_size, 1, Rel.GE, "kernel_size", self.cls_name)
+        validator.check_int(stride, 1, Rel.GE, "stride", self.cls_name)
+        super(AvgPool1d, self).__init__(kernel_size, stride, pad_mode)
         self.kernel_size = (1, kernel_size)
         self.stride = (1, stride)
         self.avg_pool = P.AvgPool(ksize=self.kernel_size,
@@ -286,7 +345,7 @@ class AvgPool1d(_PoolNd):
         self.squeeze = P.Squeeze(2)
 
     def construct(self, x):
-        _shape_check(self.shape(x))
+        x = F.depend(x, _shape_check(self.shape(x)))
         batch, channel, width = self.shape(x)
         if width == self.kernel_size[1]:
             x = self.reduce_mean(x, 2)

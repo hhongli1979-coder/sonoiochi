@@ -14,6 +14,7 @@
 # ============================================================================
 """ test_context """
 import os
+import shutil
 import pytest
 
 from mindspore import context
@@ -114,7 +115,7 @@ def test_variable_memory_max_size():
     with pytest.raises(ValueError):
         context.set_context(variable_memory_max_size="1G")
     with pytest.raises(ValueError):
-        context.set_context(variable_memory_max_size="31GB")
+        context.set_context(variable_memory_max_size="32GB")
     context.set_context(variable_memory_max_size="3GB")
 
 
@@ -150,6 +151,6 @@ def teardown_module():
         if not os.path.exists(item_name):
             continue
         if os.path.isdir(item_name):
-            os.rmdir(item_name)
+            shutil.rmtree(item_name)
         elif os.path.isfile(item_name):
             os.remove(item_name)

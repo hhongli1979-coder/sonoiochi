@@ -25,12 +25,35 @@
 #include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
 #include "utils/ms_context.h"
 
-namespace mindspore {
-namespace kernel {
+namespace mindspore::kernel {
 using mindspore::kernel::tbe::TbeUtils;
-std::map<int32_t, KernelModPtr> KernelFusion(const std::vector<FusionScopeInfo> &fusion_scopes) {
+
+static size_t GenFusionJsonHash(const nlohmann::json &fusion_json) {
+  // get an copy
+  nlohmann::json fusion_json_copy = fusion_json;
+  auto &op_lists = fusion_json_copy["op_list"];
+  for (auto &op : op_lists) {
+    op.erase("name");
+    for (auto &output_desc : op["output_desc"]) {
+      output_desc.erase("name");
+    }
+    if (op["type"] != "Data") {
+      for (auto &input_desc : op["input_desc"]) {
+        input_desc.erase("name");
+      }
+      for (auto &list_arg : op["prebuild_outs_attrs"]["list_args"]) {
+        if (list_arg.is_object() && list_arg.find("name") != list_arg.end()) {
+          list_arg.erase("name");
+        }
+      }
+    }
+  }
+  return std::hash<std::string>()(fusion_json_copy.dump());
+}
+
+std::map<int64_t, KernelModPtr> KernelFusion(const std::vector<FusionScopeInfo> &fusion_scopes) {
   MS_LOG(INFO) << "kernel fusion build start, scope size:" << fusion_scopes.size();
-  std::map<int32_t, KernelModPtr> kernel_mod_ret;
+  std::map<int64_t, KernelModPtr> kernel_mod_ret;
   auto build_manger = std::make_shared<ParallelBuildManager>();
   MS_EXCEPTION_IF_NULL(build_manger);
   for (const auto &fusion_scope_iter : fusion_scopes) {
@@ -41,8 +64,8 @@ std::map<int32_t, KernelModPtr> KernelFusion(const std::vector<FusionScopeInfo> 
       continue;
     }
     // gen kernel_name & check cache
-    std::string json_str = fusion_op.dump();
-    size_t hash_id = std::hash<std::string>()(json_str);
+    size_t hash_id = GenFusionJsonHash(fusion_op);
+    MS_LOG(INFO) << "Fusion op hash id: " << hash_id;
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
     auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -83,8 +106,8 @@ std::map<int32_t, KernelModPtr> KernelFusion(const std::vector<FusionScopeInfo> 
   while (!build_manger->IsAllTaskFinish()) {
     int task_id = -1;
     std::string task_result;
-    std::string pre_build_result;
-    auto ret = build_manger->WaitOne(&task_id, &task_result, &pre_build_result);
+    std::string build_result;
+    auto ret = build_manger->WaitOne(&task_id, &task_result, &build_result);
     if (!ret) {
       MS_EXCEPTION(ArgumentError) << "Build Failed. wait one ret:" << ret << ", task id:" << task_id;
     }
@@ -94,7 +117,7 @@ std::map<int32_t, KernelModPtr> KernelFusion(const std::vector<FusionScopeInfo> 
                    << "  change to single op build.";
       build_failed_num++;
     }
-    auto kernel_mod_item = build_manger->TaskFinishProcess(task_id, false);
+    auto kernel_mod_item = build_manger->TaskFinishProcess(task_id, build_result, false);
     if (kernel_mod_item.second != nullptr) {
       (void)kernel_mod_ret.emplace(kernel_mod_item);
     }
@@ -102,5 +125,4 @@ std::map<int32_t, KernelModPtr> KernelFusion(const std::vector<FusionScopeInfo> 
   MS_LOG(INFO) << "Build Fusion Kernel Failed Num: " << build_failed_num;
   return kernel_mod_ret;
 }
-}  // namespace kernel
-}  // namespace mindspore
+}  // namespace mindspore::kernel

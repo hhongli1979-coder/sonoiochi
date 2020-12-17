@@ -16,7 +16,7 @@
 import numpy as np
 import mindspore as ms
 import mindspore.common.dtype as mstype
-from mindspore._checkparam import check_bool, twice, check_int_positive
+from mindspore._checkparam import Validator, twice
 from mindspore._extends import cell_attr_register
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
@@ -87,7 +87,7 @@ class _Conv(Cell):
         self.weight = Parameter(initializer(
             weight_init, [out_channels, in_channels // group, *kernel_size]), name='weight')
 
-        if check_bool(has_bias):
+        if Validator.check_bool(has_bias):
             self.bias = Parameter(_initializer(
                 bias_init, [out_channels]), name='bias')
         else:
@@ -337,9 +337,9 @@ class Dense_Thor(Cell):
                  has_bias=True,
                  activation=None):
         super(Dense_Thor, self).__init__()
-        self.in_channels = check_int_positive(in_channels)
-        self.out_channels = check_int_positive(out_channels)
-        self.has_bias = check_bool(has_bias)
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
+        self.has_bias = Validator.check_bool(has_bias)
         self.thor = True
         if isinstance(weight_init, Tensor):
             if weight_init.dim() != 2 or weight_init.shape[0] != out_channels or \
@@ -470,12 +470,10 @@ class Dense_Thor(Cell):
 
     def extend_repr(self):
         """extend_repr"""
-        str_info = 'in_channels={}, out_channels={}, weight={}, has_bias={}' \
-            .format(self.in_channels, self.out_channels, self.weight, self.has_bias)
+        s = 'in_channels={}, out_channels={}'.format(self.in_channels, self.out_channels)
         if self.has_bias:
-            str_info = str_info + ', bias={}'.format(self.bias)
-
+            s += ', has_bias={}'.format(self.has_bias)
         if self.activation_flag:
-            str_info = str_info + ', activation={}'.format(self.activation)
+            s += ', activation={}'.format(self.activation)
 
         return str_info

@@ -17,21 +17,20 @@
 from easydict import EasyDict as ed
 
 config = ed({
-    #'INFER_LONG_SIZE': 640,
-    'INFER_LONG_SIZE': 1920,
-    'KERNEL_NUM': 7,
-    'INFERENCE': True,  # INFER MODE\TRAIN MODE
+    "INFER_LONG_SIZE": 1920,
+    "KERNEL_NUM": 7,
+    "INFERENCE": True,  # INFER MODE\TRAIN MODE
 
     # loss-function
     'LOSS' : 'dice_loss',
 
     # backbone
-    'BACKBONE_LAYER_NUMS': [3, 4, 6, 3],
-    'BACKBONE_IN_CHANNELS': [64, 256, 512, 1024],
-    'BACKBONE_OUT_CHANNELS': [256, 512, 1024, 2048],
+    "BACKBONE_LAYER_NUMS": [3, 4, 6, 3],
+    "BACKBONE_IN_CHANNELS": [64, 256, 512, 1024],
+    "BACKBONE_OUT_CHANNELS": [256, 512, 1024, 2048],
 
     # neck
-    'NECK_OUT_CHANNEL': 256,
+    "NECK_OUT_CHANNEL": 256,
 
     # lr
     "BASE_LR": 1e-3,
@@ -41,22 +40,16 @@ config = ed({
     "WARMUP_STEP": 620,
     "WARMUP_RATIO": 1/3,
 
-    # dataset parameters for train
-    "TRAIN_ROOT_DIR": 'psenet/ic15/',
+    # dataset for train
+    "TRAIN_ROOT_DIR": "psenet/ic15/",
     "TRAIN_IMG_DIRS": 'ch4_train',
     "TRAIN_GT_DIRS": 'ch4_train',
 
-    "TRAIN_GT_PREFIX": '',
+    #parameters for a standard public dataset
+    "TRAIN_GT_PREFIX": 'gt_',
     ##Examle entray where this woudl need to be true: "img_1000.jpg,100,200, 300, 400, 300,400, 400,400,Textdescription"
     "TRAIN_GT_INC_IMAGE": False,
     "TRAIN_GT_DELIMETER": ',',
-
-    #parameters for a standard public dataset
-    #"TRAIN_ROOT_DIR": 'psenet/ic15/',
-    #"TRAIN_IMG_DIRS": 'ch4_training_images',
-    "TRAIN_GT_PREFIX": 'gt_',
-    #"TRAIN_GT_INC_IMAGE": True,
-    #"TRAIN_GT_DELIMETER": ',',
 
     "TRAIN_IS_TRANSFORM": True,
     "TRAIN_LONG_SIZE": 640,
@@ -69,18 +62,17 @@ config = ed({
     "TRAIN_PERSPECTIVE_MAG": 0,
     "TRAIN_BUFFER_SIZE": 8,
     "TRAIN_BATCH_SIZE": 4,
-    "TRAIN_REPEAT_NUM": 100,
+    "TRAIN_REPEAT_NUM": 1800,
     "TRAIN_DROP_REMAINDER": True,
-    "TRAIN_MODEL_SAVE_PATH": './checkpoints/',
+    "TRAIN_MODEL_SAVE_PATH": "./checkpoints/",
 
     # dataset for test
     "TEST_IMG_DIR": '',
-    "TEST_ROOT_DIR": 'psenet/ic15/',
-
-    "TEST_DATASET_SIZE": 500,
+    "TEST_ROOT_DIR": "psenet/ic15/",
     "TEST_BUFFER_SIZE": 4,
     "TEST_DROP_REMAINDER": False,
+    "TEST_DATASET_SIZE": 500,
 
     # air config
-    'air_filename': 'psenet_bs_1.air',
+    "air_filename": "psenet_bs_1",
 })

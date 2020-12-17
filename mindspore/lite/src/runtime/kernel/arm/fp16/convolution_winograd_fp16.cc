@@ -15,114 +15,21 @@
  */
 
 #include "src/runtime/kernel/arm/fp16/convolution_winograd_fp16.h"
-#include "nnacl/fp16/matrix_fp16.h"
-#include "nnacl/fp16/conv_fp16.h"
-#include "nnacl/fp16/cast_fp16.h"
-#include "nnacl/fp16/pack_fp16.h"
-#include "nnacl/fp16/winograd_transform_fp16.h"
-#include "nnacl/fp16/winograd_utils_fp16.h"
-#include "src/runtime/kernel/arm/fp16/layout_transform_fp16.h"
-#include "schema/model_generated.h"
-#include "src/kernel_registry.h"
-#include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
-using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
 int ConvolutionWinogradFP16CPUKernel::WinogradFilterTransformFp16(const float16_t *weight_data, float *matrix_g,
                                                                   float *matrix_gt, int oc_block) {
-  // original weight format : ohwi
-  auto channel_in = conv_param_->input_channel_;
-  auto channel_out = conv_param_->output_channel_;
-  int input_unit_square = input_unit_ * input_unit_;
-  int oc_block_num = UP_DIV(channel_out, oc_block);
-
-  auto matrix_g_data_fp16 = reinterpret_cast<float16_t *>(malloc(input_unit_ * kernel_unit_ * sizeof(float16_t)));
-  if (matrix_g_data_fp16 == nullptr) {
-    MS_LOG(ERROR) << "malloc matrix_g_data_fp16 failed.";
-    return RET_ERROR;
-  }
-  auto matrix_gt_data_fp16 = reinterpret_cast<float16_t *>(malloc(input_unit_ * kernel_unit_ * sizeof(float16_t)));
-  if (matrix_gt_data_fp16 == nullptr) {
-    free(matrix_g_data_fp16);
-    MS_LOG(ERROR) << "malloc matrix_gt_data_fp16 failed.";
-    return RET_ERROR;
-  }
-  Float32ToFloat16(matrix_g, matrix_g_data_fp16, input_unit_ * kernel_unit_);
-  Float32ToFloat16(matrix_gt, matrix_gt_data_fp16, input_unit_ * kernel_unit_);
-
-  // trans_filter = G*g*GT (g represents weight_data)
-  // separate into two steps ===> tmp = G*g ===> out = tmp * GT
-  auto tmp_weight_data = reinterpret_cast<float16_t *>(malloc(kernel_unit_ * kernel_unit_ * sizeof(float16_t)));
-  if (tmp_weight_data == nullptr) {
-    free(matrix_g_data_fp16);
-    free(matrix_gt_data_fp16);
-    MS_LOG(ERROR) << "malloc tmp_weight_data failed.";
-    return RET_ERROR;
-  }
-  auto tmp_data = reinterpret_cast<float16_t *>(malloc(input_unit_ * kernel_unit_ * sizeof(float16_t)));
-  if (tmp_data == nullptr) {
-    free(tmp_weight_data);
-    free(matrix_g_data_fp16);
-    free(matrix_gt_data_fp16);
-    MS_LOG(ERROR) << "malloc tmp_data failed.";
-    return RET_ERROR;
-  }
-  auto trans_out_data = reinterpret_cast<float16_t *>(malloc(input_unit_ * input_unit_ * sizeof(float16_t)));
-  if (trans_out_data == nullptr) {
-    free(tmp_data);
-    free(tmp_weight_data);
-    free(matrix_g_data_fp16);
-    free(matrix_gt_data_fp16);
-    MS_LOG(ERROR) << "malloc trans_out_data failed.";
-    return RET_ERROR;
-  }
-
   if (oc_block == 0) {
     MS_LOG(ERROR) << "Divide by zero";
-    free(tmp_weight_data);
-    free(tmp_data);
-    free(trans_out_data);
-    free(matrix_g_data_fp16);
-    free(matrix_gt_data_fp16);
     return RET_ERROR;
   }
-  int stride1 = channel_in * oc_block;
-  for (int i = 0; i < channel_out; i++) {
-    int out_c_block = i / oc_block;
-    int out_c_res = i % oc_block;
-    int input_oz_offset = i * kernel_unit_ * kernel_unit_ * channel_in;
-    int output_oz_offset = out_c_block * stride1 + out_c_res;
-    for (int j = 0; j < channel_in; j++) {
-      int input_iz_offset = input_oz_offset + j;
-      int output_iz_offset = output_oz_offset + j * oc_block;
-      for (int k = 0; k < kernel_unit_ * kernel_unit_; k++) {
-        int input_xy_offset = input_iz_offset + k * channel_in;
-        tmp_weight_data[k] = *(weight_data + input_xy_offset);
-      }
-      // now we only support row-major matrix-multiply
-      // tmp = G * g
-      MatrixMultiplyFp16(matrix_g_data_fp16, tmp_weight_data, tmp_data, input_unit_, kernel_unit_, kernel_unit_);
-      // out = tmp * GT
-      MatrixMultiplyFp16(tmp_data, matrix_gt_data_fp16, trans_out_data, input_unit_, kernel_unit_, input_unit_);
 
-      for (int z = 0; z < input_unit_square; z++) {
-        int output_xy_offset = output_iz_offset + z * oc_block_num * stride1;
-        trans_weight_[output_xy_offset] = trans_out_data[z];
-      }
-    }
-  }
-  free(tmp_weight_data);
-  free(tmp_data);
-  free(trans_out_data);
-  free(matrix_g_data_fp16);
-  free(matrix_gt_data_fp16);
-  return RET_OK;
+  return WinogradWeightTransformFp16(weight_data, trans_weight_, matrix_g, matrix_gt, oc_block, input_unit_,
+                                     kernel_unit_, conv_param_->input_channel_, conv_param_->output_channel_, true);
 }
 
 int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
@@ -171,6 +78,10 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
     MS_LOG(ERROR) << "winograd filter transfrom failed.";
     return ret;
   }
+  if (fp16_weight_ != nullptr) {
+    free(fp16_weight_);
+    fp16_weight_ = nullptr;
+  }
 
   // init bias
   bias_data_ = malloc(oc_block_num * oc_block * sizeof(float16_t));
@@ -186,7 +97,7 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
       fp16_bias_data[i] = (float16_t)ori_bias[i];
     }
   } else {
-    MS_ASSERT(inputs_.size() == kInputSize1);
+    MS_ASSERT(in_tensors_.size() == kInputSize1);
   }
   return RET_OK;
 }
@@ -304,34 +215,29 @@ static int ConvolutionWinogradFp16Impl(void *cdata, int task_id) {
 }
 
 int ConvolutionWinogradFP16CPUKernel::Run() {
-  auto prepare_ret = Prepare();
-  if (prepare_ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
-    return prepare_ret;
-  }
-
   auto ret = ConvolutionBaseFP16CPUKernel::GetExecuteTensor();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Get Execute tensor failed.";
+    ConvolutionBaseFP16CPUKernel::FreeTmpBuffer();
     return ret;
   }
 
   ret = InitTmpBuffer();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init tmp buffer failed.";
+    ConvolutionBaseFP16CPUKernel::FreeTmpBuffer();
+    FreeTmpBuffer();
     return RET_ERROR;
   }
 
-  int error_code = ParallelLaunch(this->context_->thread_pool_, ConvolutionWinogradFp16Impl, this, thread_count_);
-  if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "conv winograd error error_code[" << error_code << "]";
-    FreeTmpBuffer();
-    return RET_ERROR;
+  ret = ParallelLaunch(this->context_->thread_pool_, ConvolutionWinogradFp16Impl, this, thread_count_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "conv winograd error error_code[" << ret << "]";
   }
 
   ConvolutionBaseFP16CPUKernel::IfCastOutput();
   ConvolutionBaseFP16CPUKernel::FreeTmpBuffer();
   FreeTmpBuffer();
-  return RET_OK;
+  return ret;
 }
 }  // namespace mindspore::kernel

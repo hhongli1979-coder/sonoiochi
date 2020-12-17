@@ -22,9 +22,14 @@
 #include <stdlib.h>
 #endif
 #include <unistd.h>
+#include "./securec.h"
 #include "minddata/dataset/util/circular_pool.h"
 #include "minddata/dataset/util/random.h"
 #include "minddata/dataset/util/task_manager.h"
+
+#if defined(__APPLE__)
+#define LOGIN_NAME_MAX 256
+#endif
 
 namespace mindspore {
 namespace dataset {
