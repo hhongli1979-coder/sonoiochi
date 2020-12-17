@@ -18,9 +18,21 @@
 
 namespace mindspore::opt::irpass {
 namespace {
+// data = Depend(input, attach)
+// monad = UpdateState(input, attach)
+constexpr size_t kInputIndex = 1;
+constexpr size_t kAttachIndex = 2;
+
+// Return true if the partial_node is only used by the given update_state node.
 bool OnlyUpdatestateUse(const CNodePtr &update_state_node, const AnfNodePtr &partial_node) {
   auto fg = update_state_node->func_graph();
+  if (fg == nullptr) {
+    return false;
+  }
   auto mng = fg->manager();
+  if (mng == nullptr) {
+    return false;
+  }
   auto &node_users = mng->node_users();
   auto iter = node_users.find(partial_node);
   if (iter == node_users.end()) {
@@ -31,72 +43,70 @@ bool OnlyUpdatestateUse(const CNodePtr &update_state_node, const AnfNodePtr &par
 }
 
 // {prim::kPrimUpdateState, monad, partial} -> monad
-// if the partial only be UpdateState's input, the partial should be eliminate in inline pass without Auto_monad.
-// so need eliminate the updatestate. (the updatestate should be replaced by monad)
-AnfNodePtr EliminateUpdateStateWithPartial(const CNodePtr &update_state_node) {
-  constexpr auto kFirstDataInputIndex = 1;
-  constexpr auto kSecondDataInputIndex = 2;
-  auto partial_node = update_state_node->input(kSecondDataInputIndex);
-  if (IsPrimitiveCNode(partial_node, prim::kPrimPartial) && OnlyUpdatestateUse(update_state_node, partial_node)) {
-    return update_state_node->input(kFirstDataInputIndex);
+// If the partial only be UpdateState's input, the partial should be eliminate in inline pass without Auto_monad.
+// so need eliminate the updatestate. (the updatestate should be replaced by its input monad)
+AnfNodePtr EliminateUpdateStateWithPartial(const CNodePtr &update_state_node, const CNodePtr &partial_node) {
+  if (OnlyUpdatestateUse(update_state_node, partial_node)) {
+    return update_state_node->input(kInputIndex);
   }
   return nullptr;
 }
 
-// Eliminate redundant Depend and its related UpdateState nodes.
+// Eliminate redundant UpdateState/Depend pair nodes caused by inline.
 // Convert:
-//   u1 = UpdateState(u, input)
-//   x = Depend(x, u1)
-//   u2 = UpdateState(u, x)
-//   x = Depend(x, u2)       # the input depend_node
-// To:
-//   u1 = UpdateState(u, input)
-//   x = Depend(x, u1)
-AnfNodePtr EliminateDependWithUpdateState(const CNodePtr &depend_node) {
-  constexpr auto kDataIndex = 1;
-  constexpr auto kAttachIndex = 2;
-  auto update_state = dyn_cast<CNode>(depend_node->inputs().at(kAttachIndex));
-  if (!IsPrimitiveCNode(update_state, prim::kPrimUpdateState)) {
-    // Skip if Depend not connected with UpdateState.
+//    x1 = Depend(x, u)
+//    u1 = UpdateState(u, x1)
+//    out = x_user(x1)
+//    u2 = u_user(u1)
+AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CNodePtr &depend) {
+  auto input_monad = depend->inputs().at(kAttachIndex);
+  if (!HasAbstractMonad(input_monad)) {
+    // Skip if Depend attach input is not a monad.
     return nullptr;
   }
-  auto prev_depend = dyn_cast<CNode>(update_state->inputs().at(kAttachIndex));
-  if (prev_depend != depend_node->inputs().at(kDataIndex)) {
-    // Skip if two Depend nodes not follow same data input.
+  auto update_monad = update_state->inputs().at(kInputIndex);
+  if (!HasAbstractMonad(update_monad)) {
+    // Skip if UpdateState input is not a monad.
+    MS_LOG(WARNING) << "Not a monad input: " << update_state->DebugString();
     return nullptr;
   }
-  if (prev_depend != update_state->inputs().at(kAttachIndex)) {
-    // Skip if UpdateState connected with previous Depend node.
+  // Check monad inputs.
+  auto &input_monad_abs = *(input_monad->abstract());
+  auto &update_monad_abs = *(update_monad->abstract());
+  bool same_monad = (input_monad_abs == update_monad_abs);
+  if (!same_monad) {
+    // Skip if they are different monad (one is IO, another is U).
     return nullptr;
   }
-  if (!IsPrimitiveCNode(prev_depend, prim::kPrimDepend)) {
-    // Skip if Depend data input is not a Depend.
+  // Now we can eliminate the UpdateState and Depend nodes.
+  auto fg = update_state->func_graph();
+  if (fg == nullptr) {
     return nullptr;
   }
-  auto prev_update_state = dyn_cast<CNode>(prev_depend->inputs().at(kAttachIndex));
-  if (!IsPrimitiveCNode(prev_update_state, prim::kPrimUpdateState)) {
-    // Skip if previous UpdateState node not found.
+  auto mgr = fg->manager();
+  if (mgr == nullptr) {
     return nullptr;
   }
-  auto state_input = update_state->inputs().at(kDataIndex);
-  if (state_input != prev_update_state && state_input != prev_update_state->inputs().at(kDataIndex)) {
-    // Skip if two UpdateState nodes nether connected by monad, nor use same monad.
-    return nullptr;
-  }
-  // Replace current depend node with previous depend node.
-  return prev_depend;
+  // Replace Depend with its input.
+  auto depend_input = depend->inputs().at(kInputIndex);
+  mgr->Replace(depend, depend_input);
+  // Replace UpdateState node with the input monad of Depend.
+  return input_monad;
 }
 }  // namespace
 
 AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
-  if (node->func_graph() == nullptr) {
+  auto update_state_node = dyn_cast<CNode>(node);
+  if (update_state_node == nullptr || update_state_node->inputs().empty()) {
+    MS_LOG(WARNING) << "UpdatestateEliminater encounter invalid node: " << node->DebugString();
     return nullptr;
   }
-  if (IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
-    return EliminateUpdateStateWithPartial(node->cast<CNodePtr>());
+  auto &attach = update_state_node->inputs().at(kAttachIndex);
+  if (IsPrimitiveCNode(attach, prim::kPrimDepend)) {
+    return EliminateUpdateStateWithDepend(update_state_node, attach->cast<CNodePtr>());
   }
-  if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
-    return EliminateDependWithUpdateState(node->cast<CNodePtr>());
+  if (IsPrimitiveCNode(attach, prim::kPrimPartial)) {
+    return EliminateUpdateStateWithPartial(update_state_node, attach->cast<CNodePtr>());
   }
   return nullptr;
 }
