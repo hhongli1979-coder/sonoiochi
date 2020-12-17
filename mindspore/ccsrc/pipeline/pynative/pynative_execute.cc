@@ -1687,6 +1687,11 @@ void PynativeExecutor::NewGraphInner(const py::object &cell, const py::args &arg
   // check whether the construct of cell will be changed
   if (!dynamic_cell_) {
     dynamic_cell_ = IsDynamicCell(cell);
+    if (!dynamic_cell_ && py::hasattr(cell, parse::CUSTOM_BPROP_NAME)) {
+      MS_LOG(DEBUG) << "The bprop function has been defined by user";
+      py::object bprop_func = py::getattr(cell, "bprop");
+      dynamic_cell_ = IsDynamicCell(bprop_func);
+    }
     MS_LOG(DEBUG) << "cell id: " << cell_id << ", is dynamic cell: " << dynamic_cell_;
   }
 }
@@ -1709,7 +1714,7 @@ void PynativeExecutor::MakeNewTopGraph(const string &cell_id, const py::args &ar
   if (it != top_cell_list_.end()) {
     top_cell_list_.erase(it);
   }
-  dynamic_cell_ = false;
+  dynamic_cell_ = grad_is_running_ ? dynamic_cell_ : false;
   op_index_map_.clear();
   op_index_with_tensor_id_.clear();
 
