@@ -71,8 +71,8 @@ AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CN
     return nullptr;
   }
   // Check monad inputs.
-  auto &input_monad_abs = *(input_monad->abstract());
-  auto &update_monad_abs = *(update_monad->abstract());
+  const auto &input_monad_abs = *(input_monad->abstract());
+  const auto &update_monad_abs = *(update_monad->abstract());
   bool same_monad = (input_monad_abs == update_monad_abs);
   if (!same_monad) {
     // Skip if they are different monad (one is IO, another is U).
