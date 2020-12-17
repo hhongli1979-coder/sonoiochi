@@ -129,8 +129,7 @@ std::string ValueNode::fullname_with_scope() {
 }
 
 bool IsPrimitiveCNode(const AnfNodePtr &node, const PrimitivePtr &value) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto cnode = node->cast<CNodePtr>();
+  auto cnode = dyn_cast<CNode>(node);
   if (cnode == nullptr) {
     return false;
   }
