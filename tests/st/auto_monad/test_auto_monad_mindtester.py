@@ -436,7 +436,7 @@ class SideEffectPrintInHighOrdeAddnNet(Cell):
     def high_order_func(self):
         self.print("parameter1: ", self.parameter1)
         self.print("parameter2: ", self.parameter2)
-        return None
+        return True
 
     def grad_mindspore_impl(self, params, grad_ys):
         grad_net = GradOfAllInputsAndParams(self)
