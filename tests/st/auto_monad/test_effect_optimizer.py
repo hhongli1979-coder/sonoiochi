@@ -32,7 +32,8 @@ class AdamNet(nn.Cell):
         self.v = Parameter(v, name="v")
 
     def construct(self, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad):
-        self.apply_adam(self.var, self.m, self.v, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad)
+        self.apply_adam(self.var, self.m, self.v, beta1_power,
+                        beta2_power, lr, beta1, beta2, epsilon, grad)
         return self.var, self.m, self.v
 
 
@@ -53,7 +54,8 @@ def test_apply_adam():
     beta2 = Tensor(0.999, mstype.float32)
     epsilon = Tensor(1e-8, mstype.float32)
     grad = Tensor(np.random.rand(3, 3, 3).astype(np.float32))
-    new_var, new_m, new_v = net(beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad)
+    new_var, new_m, new_v = net(
+        beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad)
     assert ((new_var != var).any() and (new_m != m).any() and (new_v != v).any()), \
         "The results should be different!"
 
@@ -67,7 +69,8 @@ class ApplyAdaMaxNet(nn.Cell):
         self.v = Parameter(v, name="v")
 
     def construct(self, beta1_power, lr, beta1, beta2, epsilon, grad):
-        self.apply_ada_max(self.var, self.m, self.v, beta1_power, lr, beta1, beta2, epsilon, grad)
+        self.apply_ada_max(self.var, self.m, self.v,
+                           beta1_power, lr, beta1, beta2, epsilon, grad)
         return self.var, self.m, self.v
 
 
@@ -101,7 +104,8 @@ class ApplyAdadeltaNet(nn.Cell):
         self.accum_update = Parameter(accum_update, name="accum_update")
 
     def construct(self, lr, rho, epsilon, grad):
-        self.apply_adadelta(self.var, self.accum, self.accum_update, lr, rho, epsilon, grad)
+        self.apply_adadelta(self.var, self.accum,
+                            self.accum_update, lr, rho, epsilon, grad)
         return self.var, self.accum, self.accum_update
 
 
@@ -188,7 +192,8 @@ class ApplyAddSignNet(nn.Cell):
         self.m = Parameter(m, name="m")
 
     def construct(self, lr, alpha, sign_decay, beta, grad):
-        self.apply_add_sign(self.var, self.m, lr, alpha, sign_decay, beta, grad)
+        self.apply_add_sign(self.var, self.m, lr, alpha,
+                            sign_decay, beta, grad)
         return self.var, self.m
 
 
@@ -228,13 +233,18 @@ class ApplyCenteredRMSPropNet(nn.Cell):
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
 def test_apply_centered_rms_prop():
-    var = Tensor(np.arange(-6, 6).astype(np.float32).reshape(2, 3, 2), mstype.float32)
+    var = Tensor(
+        np.arange(-6, 6).astype(np.float32).reshape(2, 3, 2), mstype.float32)
     net = ApplyCenteredRMSPropNet(var)
 
-    mean_grad = Tensor(np.arange(12).astype(np.float32).reshape(2, 3, 2), mstype.float32)
-    mean_square = Tensor(np.arange(-8, 4).astype(np.float32).reshape(2, 3, 2), mstype.float32)
-    moment = Tensor(np.arange(12).astype(np.float32).reshape(2, 3, 2), mstype.float32)
-    grad = Tensor(np.arange(12).astype(np.float32).reshape(2, 3, 2), mstype.float32)
+    mean_grad = Tensor(np.arange(12).astype(
+        np.float32).reshape(2, 3, 2), mstype.float32)
+    mean_square = Tensor(
+        np.arange(-8, 4).astype(np.float32).reshape(2, 3, 2), mstype.float32)
+    moment = Tensor(np.arange(12).astype(
+        np.float32).reshape(2, 3, 2), mstype.float32)
+    grad = Tensor(np.arange(12).astype(
+        np.float32).reshape(2, 3, 2), mstype.float32)
     learning_rate = Tensor(0.9, mstype.float32)
     new_var = net(mean_grad, mean_square, moment, grad, learning_rate)
     assert (new_var != var).any(), "The results should be different!"
@@ -249,7 +259,8 @@ class ApplyFtrlNet(nn.Cell):
         self.linear = Parameter(linear, name="linear")
 
     def construct(self, grad, lr, l1, l2, lr_power):
-        self.apply_ftrl(self.var, self.accum, self.linear, grad, lr, l1, l2, lr_power)
+        self.apply_ftrl(self.var, self.accum, self.linear,
+                        grad, lr, l1, l2, lr_power)
         return self.var, self.accum, self.linear
 
 
@@ -335,7 +346,8 @@ class ApplyPowerSignNet(nn.Cell):
         self.m = Parameter(m, name="m")
 
     def construct(self, lr, logbase, sign_decay, beta, grad):
-        self.apply_power_sign(self.var, self.m, lr, logbase, sign_decay, beta, grad)
+        self.apply_power_sign(self.var, self.m, lr,
+                              logbase, sign_decay, beta, grad)
         return self.var, self.m
 
 
@@ -422,7 +434,8 @@ class ApplyRMSPropNet(nn.Cell):
         self.var = Parameter(var, name="var")
 
     def construct(self, mean_square, moment, learning_rate, grad):
-        self.apply_rms_prop(self.var, mean_square, moment, learning_rate, grad, 0.0, 1e-10, 0.001)
+        self.apply_rms_prop(self.var, mean_square, moment,
+                            learning_rate, grad, 0.0, 1e-10, 0.001)
         return self.var
 
 
@@ -474,7 +487,8 @@ def test_fused_sparse_adam():
     epsilon = Tensor(1e-8, mstype.float32)
     gradient = Tensor(np.random.rand(2, 1, 2), mstype.float32)
     indices = Tensor([0, 1], mstype.int32)
-    new_var, new_m, new_v = net(beta1_power, beta2_power, lr, beta1, beta2, epsilon, gradient, indices)
+    new_var, new_m, new_v = net(
+        beta1_power, beta2_power, lr, beta1, beta2, epsilon, gradient, indices)
     assert ((new_var != var).any() and (new_m != m).any() and (new_v != v).any()), \
         "The results should be different!"
 
@@ -482,13 +496,15 @@ def test_fused_sparse_adam():
 class FusedSparseFtrlNet(nn.Cell):
     def __init__(self, var, accum, linear):
         super(FusedSparseFtrlNet, self).__init__()
-        self.fused_sparse_ftrl = P.FusedSparseFtrl(lr=0.01, l1=0.0, l2=0.0, lr_power=-0.5)
+        self.fused_sparse_ftrl = P.FusedSparseFtrl(
+            lr=0.01, l1=0.0, l2=0.0, lr_power=-0.5)
         self.var = Parameter(var, name="var")
         self.accum = Parameter(accum, name="accum")
         self.linear = Parameter(linear, name="linear")
 
     def construct(self, grad, indices):
-        self.fused_sparse_ftrl(self.var, self.accum, self.linear, grad, indices)
+        self.fused_sparse_ftrl(self.var, self.accum,
+                               self.linear, grad, indices)
         return self.var, self.accum, self.linear
 
 
@@ -541,7 +557,8 @@ def test_fused_sparse_lazyadam():
     epsilon = Tensor(1e-8, mstype.float32)
     gradient = Tensor(np.random.rand(2, 1, 2), mstype.float32)
     indices = Tensor([0, 1], mstype.int32)
-    new_var, new_m, new_v = net(beta1_power, beta2_power, lr, beta1, beta2, epsilon, gradient, indices)
+    new_var, new_m, new_v = net(
+        beta1_power, beta2_power, lr, beta1, beta2, epsilon, gradient, indices)
     assert ((new_var != var).any() and (new_m != m).any() and (new_v != v).any()), \
         "The results should be different!"
 
@@ -554,7 +571,8 @@ class FusedSparseProximalAdagradNet(nn.Cell):
         self.accum = Parameter(accum, name="accum")
 
     def construct(self, lr, l1, l2, grad, indices):
-        self.fused_sparse_proximal_adagrad(self.var, self.accum, lr, l1, l2, grad, indices)
+        self.fused_sparse_proximal_adagrad(
+            self.var, self.accum, lr, l1, l2, grad, indices)
         return self.var, self.accum
 
 
@@ -608,7 +626,8 @@ def test_sparse_apply_adagrad():
 class SparseApplyAdagradV2Net(nn.Cell):
     def __init__(self, var, accum):
         super(SparseApplyAdagradV2Net, self).__init__()
-        self.sparse_apply_adagrad_v2 = P.SparseApplyAdagradV2(lr=0.01, epsilon=0.001)
+        self.sparse_apply_adagrad_v2 = P.SparseApplyAdagradV2(
+            lr=0.01, epsilon=0.001)
         self.var = Parameter(var, name="var")
         self.accum = Parameter(accum, name="accum")
 
@@ -636,13 +655,15 @@ def test_sparse_apply_adagrad_v2():
 class SparseApplyFtrlNet(nn.Cell):
     def __init__(self, var, accum, linear):
         super(SparseApplyFtrlNet, self).__init__()
-        self.sparse_apply_ftrl = P.SparseApplyFtrl(lr=0.01, l1=0.0, l2=0.0, lr_power=-0.5)
+        self.sparse_apply_ftrl = P.SparseApplyFtrl(
+            lr=0.01, l1=0.0, l2=0.0, lr_power=-0.5)
         self.var = Parameter(var, name="var")
         self.accum = Parameter(accum, name="accum")
         self.linear = Parameter(linear, name="linear")
 
     def construct(self, grad, indices):
-        self.sparse_apply_ftrl(self.var, self.accum, self.linear, grad, indices)
+        self.sparse_apply_ftrl(self.var, self.accum,
+                               self.linear, grad, indices)
         return self.var, self.accum, self.linear
 
 
@@ -666,13 +687,15 @@ def test_sparse_apply_ftrl():
 class SparseApplyFtrlV2Net(nn.Cell):
     def __init__(self, var, accum, linear):
         super(SparseApplyFtrlV2Net, self).__init__()
-        self.sparse_apply_ftrl_v2 = P.SparseApplyFtrlV2(lr=0.01, l1=0.0, l2=0.0, l2_shrinkage=0.0, lr_power=-0.5)
+        self.sparse_apply_ftrl_v2 = P.SparseApplyFtrlV2(
+            lr=0.01, l1=0.0, l2=0.0, l2_shrinkage=0.0, lr_power=-0.5)
         self.var = Parameter(var, name="var")
         self.accum = Parameter(accum, name="accum")
         self.linear = Parameter(linear, name="linear")
 
     def construct(self, grad, indices):
-        self.sparse_apply_ftrl_v2(self.var, self.accum, self.linear, grad, indices)
+        self.sparse_apply_ftrl_v2(
+            self.var, self.accum, self.linear, grad, indices)
         return self.var, self.accum, self.linear
 
 
@@ -701,7 +724,8 @@ class SparseApplyProximalAdagradNet(nn.Cell):
         self.accum = Parameter(accum, name="accum")
 
     def construct(self, lr, l1, l2, grad, indices):
-        self.sparse_apply_proximal_adagrad(self.var, self.accum, lr, l1, l2, grad, indices)
+        self.sparse_apply_proximal_adagrad(
+            self.var, self.accum, lr, l1, l2, grad, indices)
         return self.var, self.accum
 
 
@@ -761,7 +785,8 @@ class SideEffectSparseApplyProximalAdagradConstantNet(nn.Cell):
         self.const = Tensor(9999, mstype.float32)
 
     def construct(self, lr, l1, l2, grad, indices):
-        self.sparse_apply_proximal_adagrad(self.var, self.accum, lr, l1, l2, grad, indices)
+        self.sparse_apply_proximal_adagrad(
+            self.var, self.accum, lr, l1, l2, grad, indices)
         return self.const
 
 
@@ -776,8 +801,10 @@ def test_side_effect_sparseapplyproximaladagrad_constant():
     grad = Tensor(np.random.rand(3, 3).astype(np.float32))
     indices = Tensor(np.ones((3,), np.int32))
     net(lr, l1, l2, grad, indices)
-    assert net.parameters_dict()['var'].data.asnumpy().any() != var.asnumpy().any()
-    assert net.parameters_dict()['accum'].data.asnumpy().any() != accum.asnumpy().any()
+    assert net.parameters_dict()['var'].data.asnumpy(
+    ).any() != var.asnumpy().any()
+    assert net.parameters_dict()['accum'].data.asnumpy(
+    ).any() != accum.asnumpy().any()
 
 
 class SideEffectMulSGDNet(nn.Cell):
@@ -788,7 +815,7 @@ class SideEffectMulSGDNet(nn.Cell):
         self.mul = P.Mul()
 
     def construct(self, gradient, learning_rate, accum, momentum, stat):
-        out = self.mul(self.var,self.var)
+        out = self.mul(self.var, self.var)
         self.sgd(self.var, gradient, learning_rate, accum, momentum, stat)
         return out
 
@@ -803,4 +830,5 @@ def test_side_effect_mul_sgd():
     momentum = Tensor(0.1, mstype.float32)
     stat = Tensor(np.array([1.5, -0.3, 0.2, -0.7]), mstype.float32)
     net(gradient, learning_rate, accum, momentum, stat)
-    assert net.parameters_dict()['var'].data.asnumpy().any() != var.asnumpy().any()
+    assert net.parameters_dict()['var'].data.asnumpy(
+    ).any() != var.asnumpy().any()
