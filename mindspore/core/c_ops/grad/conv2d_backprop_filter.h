@@ -16,6 +16,9 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_CONV2DBACKPROPFILTER_H_
 #define MINDSPORE_CORE_C_OPS_CONV2DBACKPROPFILTER_H_
+#include <string>
+#include <vector>
+
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -27,7 +30,7 @@ class Conv2DBackpropFilter : public PrimitiveC {
   Conv2DBackpropFilter() : PrimitiveC(kNameConv2DBackpropFilter) {
     InitIOName({"out_backprop", "input", "filter_sizes"}, {"output"});
   }
-  Conv2DBackpropFilter(const std::string k_name) : PrimitiveC(k_name) {
+  explicit Conv2DBackpropFilter(const std::string k_name) : PrimitiveC(k_name) {
     InitIOName({"out_backprop", "input", "filter_sizes"}, {"output"});
   }
   ~Conv2DBackpropFilter() = default;

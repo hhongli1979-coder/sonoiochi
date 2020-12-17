@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_MATMUL_H_
 #define MINDSPORE_CORE_C_OPS_MATMUL_H_
+#include <vector>
+#include <memory>
 
 #include "c_ops/primitive_c.h"
 #include "c_ops/op_utils.h"

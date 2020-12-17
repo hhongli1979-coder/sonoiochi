@@ -30,7 +30,7 @@ constexpr auto kNameMaxPool = "MaxPool";
 class MaxPool : public PrimitiveC {
  public:
   MaxPool() : PrimitiveC(kNameMaxPool) { InitIOName({"x"}, {"output"}); }
-  MaxPool(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x"}, {"output"}); }
+  explicit MaxPool(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x"}, {"output"}); }
   ~MaxPool() = default;
   MS_DECLARE_PARENT(MaxPool, PrimitiveC);
   void Init(const std::vector<int64_t> &kernel_size = {1}, const std::vector<int64_t> &stride = {1},

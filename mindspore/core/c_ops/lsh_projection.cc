@@ -29,5 +29,5 @@ LshProjectionType LshProjection::get_type() const {
   auto value_ptr = GetAttr(kType);
   return LshProjectionType(GetValue<int64_t>(value_ptr));
 }
-
+REGISTER_PRIMITIVE_C(kNameLshProjection, LshProjection);
 }  // namespace mindspore

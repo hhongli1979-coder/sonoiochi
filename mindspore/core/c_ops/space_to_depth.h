@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_SPACE_TO_DEPTH_H_
 #define MINDSPORE_CORE_C_OPS_SPACE_TO_DEPTH_H_
+#include <vector>
+#include <memory>
 
 #include "c_ops/primitive_c.h"
 #include "c_ops/op_utils.h"
@@ -26,7 +28,7 @@ namespace mindspore {
 constexpr auto kNameSpaceToDepth = "SpaceToDepth";
 class SpaceToDepth : public PrimitiveC {
  public:
-  SpaceToDepth() : PrimitiveC(kNameSpaceToDepth) { InitIOName({"x"}, {"y"}); };
+  SpaceToDepth() : PrimitiveC(kNameSpaceToDepth) { InitIOName({"x"}, {"y"}); }
   ~SpaceToDepth() = default;
   MS_DECLARE_PARENT(SpaceToDepth, PrimitiveC);
   void Init(const int64_t &block_size, const Format &format = NCHW);

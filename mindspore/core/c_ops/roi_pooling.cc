@@ -46,7 +46,6 @@ float ROIPooling::get_scale() const {
 }
 
 void ROIPooling::Init(const int64_t &pooled_h, const int64_t &pooled_w, const float &scale) {
-  auto prim_name = this->name();
   this->set_pooled_h(pooled_h);
   this->set_pooled_w(pooled_w);
   this->set_scale(scale);

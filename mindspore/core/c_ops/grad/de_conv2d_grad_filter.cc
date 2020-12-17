@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
+
 #include "c_ops/grad/de_conv2d_grad_filter.h"
 #include "c_ops/op_utils.h"
 

@@ -19,11 +19,10 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void DetectionPostProcess::Init(const int64_t &inputSize, const std::vector<float> &scale, const float &NmsIouThreshold,
-                                const float &NmsScoreThreshold, const int64_t &MaxDetections,
-                                const int64_t &DetectionsPerClass, const int64_t &MaxClassesPerDetection,
-                                const int64_t &NumClasses, bool &UseRegularNms, bool &OutQuantized,
-                                const Format &format) {
+void DetectionPostProcess::Init(int64_t inputSize, const std::vector<float> &scale, const float &NmsIouThreshold,
+                                const float &NmsScoreThreshold, int64_t MaxDetections, int64_t DetectionsPerClass,
+                                int64_t MaxClassesPerDetection, int64_t NumClasses, const bool &UseRegularNms,
+                                const bool &OutQuantized, const Format &format) {
   set_input_size(inputSize);
   set_scale(scale);
   set_nms_iou_threshold(NmsIouThreshold);
@@ -36,7 +35,7 @@ void DetectionPostProcess::Init(const int64_t &inputSize, const std::vector<floa
   set_out_quantized(OutQuantized);
   set_format(format);
 }
-void DetectionPostProcess::set_input_size(const int64_t &inputSize) { this->AddAttr(kInputSize, MakeValue(inputSize)); }
+void DetectionPostProcess::set_input_size(int64_t inputSize) { this->AddAttr(kInputSize, MakeValue(inputSize)); }
 int64_t DetectionPostProcess::get_input_size() const {
   auto value_ptr = this->GetAttr(kInputSize);
   return GetValue<int64_t>(value_ptr);
@@ -64,7 +63,7 @@ float DetectionPostProcess::get_nms_score_threshold() const {
   return GetValue<float>(value_ptr);
 }
 
-void DetectionPostProcess::set_max_detections(const int64_t &MaxDetections) {
+void DetectionPostProcess::set_max_detections(int64_t MaxDetections) {
   this->AddAttr(kMaxDetections, MakeValue(MaxDetections));
 }
 int64_t DetectionPostProcess::get_max_detections() const {
@@ -72,7 +71,7 @@ int64_t DetectionPostProcess::get_max_detections() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-void DetectionPostProcess::set_detections_per_class(const int64_t &DetectionsPerClass) {
+void DetectionPostProcess::set_detections_per_class(int64_t DetectionsPerClass) {
   this->AddAttr(kDetectionsPerClass, MakeValue(DetectionsPerClass));
 }
 int64_t DetectionPostProcess::get_detections_per_class() const {
@@ -80,7 +79,7 @@ int64_t DetectionPostProcess::get_detections_per_class() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-void DetectionPostProcess::set_max_classes_per_detection(const int64_t &MaxClassesPerDetection) {
+void DetectionPostProcess::set_max_classes_per_detection(int64_t MaxClassesPerDetection) {
   this->AddAttr(kMaxClassesPerDetection, MakeValue(MaxClassesPerDetection));
 }
 int64_t DetectionPostProcess::get_max_classes_per_detection() const {
@@ -88,25 +87,23 @@ int64_t DetectionPostProcess::get_max_classes_per_detection() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-void DetectionPostProcess::set_num_classes(const int64_t &NumClasses) {
-  this->AddAttr(kNumClasses, MakeValue(NumClasses));
-}
+void DetectionPostProcess::set_num_classes(int64_t NumClasses) { this->AddAttr(kNumClasses, MakeValue(NumClasses)); }
 int64_t DetectionPostProcess::get_num_classes() const {
   auto value_ptr = this->GetAttr(kNumClasses);
   return GetValue<int64_t>(value_ptr);
 }
-void DetectionPostProcess::set_use_regular_nms(bool &UseRegularNms) {
+void DetectionPostProcess::set_use_regular_nms(const bool &UseRegularNms) {
   this->AddAttr(kUseRegularNms, MakeValue(UseRegularNms));
 }
-bool DetectionPostProcess::get_use_regular_nms() {
+bool DetectionPostProcess::get_use_regular_nms() const {
   auto value_ptr = this->GetAttr(kUseRegularNms);
   return GetValue<bool>(value_ptr);
 }
 
-void DetectionPostProcess::set_out_quantized(bool &OutQuantized) {
+void DetectionPostProcess::set_out_quantized(const bool &OutQuantized) {
   this->AddAttr(kOutQuantized, MakeValue(OutQuantized));
 }
-bool DetectionPostProcess::get_out_quantized() {
+bool DetectionPostProcess::get_out_quantized() const {
   auto value_ptr = this->GetAttr(kOutQuantized);
   return GetValue<bool>(value_ptr);
 }
@@ -118,4 +115,5 @@ Format DetectionPostProcess::get_format() const {
   auto value_ptr = this->GetAttr(kFormat);
   return Format(GetValue<int64_t>(value_ptr));
 }
+REGISTER_PRIMITIVE_C(kNameDetectionPostProcess, DetectionPostProcess);
 }  // namespace mindspore

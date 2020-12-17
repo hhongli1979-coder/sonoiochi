@@ -18,7 +18,6 @@
 
 namespace mindspore {
 void ArgMinFusion::Init(bool keep_dims, bool out_max_value, int64_t top_k, int64_t axis) {
-  auto prim_name = this->name();
   set_axis(axis);
   set_keep_dims(keep_dims);
   set_out_max_value(out_max_value);
@@ -38,4 +37,5 @@ int64_t ArgMinFusion::get_top_k() {
   return GetValue<int64_t>(value_ptr);
 }
 
+REGISTER_PRIMITIVE_C(kNameArgMinFusion, ArgMinFusion);
 }  // namespace mindspore

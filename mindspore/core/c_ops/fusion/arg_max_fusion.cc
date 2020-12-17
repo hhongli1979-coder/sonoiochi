@@ -32,4 +32,5 @@ void ArgMaxFusion::set_top_k(const int64_t top_k) { this->AddAttr(kTopK, MakeVal
 bool ArgMaxFusion::get_out_max_value() const { return GetValue<bool>(GetAttr(kOutMaxValue)); }
 int64_t ArgMaxFusion::get_top_k() const { return GetValue<int64_t>(GetAttr(kTopK)); }
 
+REGISTER_PRIMITIVE_C(kNameArgMaxFusion, ArgMaxFusion);
 }  // namespace mindspore

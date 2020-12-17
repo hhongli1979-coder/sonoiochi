@@ -16,4 +16,6 @@
 
 #include "c_ops/grad/neg_grad.h"
 
-namespace mindspore {}  // namespace mindspore
+namespace mindspore {
+REGISTER_PRIMITIVE_C(kNameNegGrad, NegGrad);
+}  // namespace mindspore

@@ -20,10 +20,10 @@
 #include <memory>
 #include <set>
 #include <vector>
+#include <bitset>
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
-#include <bitset>
 
 namespace mindspore {
 void StridedSlice::set_begin_mask(const int64_t &begin_mask) {
@@ -45,7 +45,6 @@ int64_t StridedSlice::get_end_mask() const {
 void StridedSlice::set_ellipsis_mask(const int64_t &ellipsis_mask) {
   CheckAndConvertUtils::CheckInteger(kEllipsisMask, ellipsis_mask, kGreaterEqual, 0, this->name());
   std::bitset<sizeof(int64_t) * 8> bs(ellipsis_mask);
-  std::vector<int64_t> num = {};
   std::ostringstream buffer;
   if (bs.count() > 1) {
     buffer << "For" << this->name() << ", only support one ellipsis in the index, but got " << this->get_end_mask();

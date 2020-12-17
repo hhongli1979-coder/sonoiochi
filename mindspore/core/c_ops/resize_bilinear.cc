@@ -42,8 +42,6 @@ bool ResizeBilinear::get_align_corners() const {
 }
 
 void ResizeBilinear::Init(const std::vector<int64_t> &size, const bool align_corners) {
-  auto prim_name = this->name();
-
   this->set_size(size);
   this->set_align_corners(align_corners);
 }

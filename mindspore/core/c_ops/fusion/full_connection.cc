@@ -53,4 +53,5 @@ void FullConnection::Init(const bool &has_bias, const int64_t &axis, const bool 
   this->set_use_axis(use_axis);
   this->set_activation_type(activation_type);
 }
+REGISTER_PRIMITIVE_C(kNameFullConnection, FullConnection);
 }  // namespace mindspore

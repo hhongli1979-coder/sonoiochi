@@ -29,7 +29,7 @@ constexpr auto kNameMul = "Mul";
 class Mul : public PrimitiveC {
  public:
   Mul() : PrimitiveC(kNameMul) { InitIOName({"x", "y"}, {"output"}); }
-  Mul(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x", "y"}, {"output"}); }
+  explicit Mul(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x", "y"}, {"output"}); }
   ~Mul() = default;
   MS_DECLARE_PARENT(Mul, PrimitiveC);
   void Init() {}

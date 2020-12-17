@@ -49,5 +49,5 @@ void PowerGrad::Init(const float &power, const float &scale, const float &shift)
   this->set_scale(scale);
   this->set_shift(shift);
 }
-
+REGISTER_PRIMITIVE_C(kNamePowerGrad, PowerGrad);
 }  // namespace mindspore

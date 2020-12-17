@@ -139,4 +139,5 @@ std::vector<int64_t> Conv2DBackpropInput::get_pad_list() const {
   auto value_ptr = GetAttr(kPadList);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
+REGISTER_PRIMITIVE_C(kNameConv2DBackpropInput, Conv2DBackpropInput);
 }  // namespace mindspore

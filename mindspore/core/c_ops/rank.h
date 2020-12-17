@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_RANK_H_
 #define MINDSPORE_CORE_C_OPS_RANK_H_
+#include <vector>
+#include <memory>
 
 #include "c_ops/primitive_c.h"
 #include "c_ops/op_utils.h"
@@ -26,7 +28,7 @@ namespace mindspore {
 constexpr auto kNameRank = "Rank";
 class Rank : public PrimitiveC {
  public:
-  Rank() : PrimitiveC(kNameRank) { auto prim_name = name(); };
+  Rank() : PrimitiveC(kNameRank) { auto prim_name = name(); }
   ~Rank() = default;
   MS_DECLARE_PARENT(Rank, PrimitiveC);
   void Init();

@@ -19,6 +19,8 @@
 #include <algorithm>
 #include <memory>
 #include <vector>
+#include <map>
+
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
@@ -60,4 +62,5 @@ AbstractBasePtr AddFusionInfer(const abstract::AnalysisEnginePtr &, const Primit
                                                     InferShape(primitive, input_args)->shape());
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(AddFusion, prim::kPrimTensorAdd, AddFusionInfer);
+REGISTER_PRIMITIVE_C(kNameAddFusion, AddFusion);
 }  // namespace mindspore

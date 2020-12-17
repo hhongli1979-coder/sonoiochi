@@ -16,6 +16,9 @@
 #ifndef MINDSPORE_CORE_C_OPS_BATCHTOSPACE_H_
 #define MINDSPORE_CORE_C_OPS_BATCHTOSPACE_H_
 
+#include <vector>
+#include <memory>
+
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -27,7 +30,7 @@ class BatchToSpace : public PrimitiveC {
   BatchToSpace() : PrimitiveC(kNameBatchToSpace) {}
   ~BatchToSpace() = default;
   MS_DECLARE_PARENT(BatchToSpace, PrimitiveC);
-  void Init(int64_t block_size, std::vector<int64_t> &crops);
+  void Init(int64_t block_size, const std::vector<int64_t> &crops);
   void set_block_size(int64_t block_size);
   void set_crops(const std::vector<int64_t> &crops);
   int64_t get_block_size();

@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_AVG_POOL_FUSION_H_
 #define MINDSPORE_CORE_C_OPS_AVG_POOL_FUSION_H_
+#include <vector>
+#include <memory>
 
 #include "c_ops/avg_pool.h"
 #include "c_ops/op_utils.h"

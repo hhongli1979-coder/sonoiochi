@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_ARGMINTOPKMAXVALUE_FUSION_H_
 #define MINDSPORE_CORE_C_OPS_ARGMINTOPKMAXVALUE_FUSION_H_
+#include <vector>
+#include <memory>
 
 #include "c_ops/arg_min.h"
 

@@ -52,8 +52,6 @@ int64_t SpaceToBatch::get_block_size() const {
 }
 
 void SpaceToBatch::Init(const int64_t &block_size, const std::vector<std::vector<int64_t>> &pad) {
-  auto prim_name = this->name();
-
   this->set_padding(pad);
   this->set_block_size(block_size);
 }

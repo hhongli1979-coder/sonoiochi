@@ -16,6 +16,10 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_ARGMAX_H_
 #define MINDSPORE_CORE_C_OPS_ARGMAX_H_
+#include <string>
+#include <vector>
+#include <memory>
+
 #include "c_ops/primitive_c.h"
 #include "c_ops/op_utils.h"
 #include "abstract/abstract_value.h"
@@ -26,7 +30,7 @@ constexpr auto kNameArgMax = "ArgMax";
 class ArgMax : public PrimitiveC {
  public:
   ArgMax() : PrimitiveC(kNameArgMax) { InitIOName({"x"}, {"output"}); }
-  ArgMax(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x"}, {"output"}); }
+  explicit ArgMax(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x"}, {"output"}); }
   ~ArgMax() = default;
   MS_DECLARE_PARENT(ArgMax, PrimitiveC);
   void Init(const bool &keep_dims, int64_t axis = -1);

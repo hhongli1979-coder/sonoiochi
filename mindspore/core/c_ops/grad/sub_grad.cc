@@ -18,4 +18,6 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 
-namespace mindspore {}  // namespace mindspore
+namespace mindspore {
+REGISTER_PRIMITIVE_C(kNameSubGrad, SubGrad);
+}  // namespace mindspore

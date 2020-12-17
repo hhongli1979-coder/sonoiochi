@@ -32,4 +32,5 @@ ActivationType MulFusion::get_activation_type() const {
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
 void MulFusion::Init(const ActivationType activation_type) { this->set_activation_type(activation_type); }
+REGISTER_PRIMITIVE_C(kNameMulFusion, MulFusion);
 }  // namespace mindspore

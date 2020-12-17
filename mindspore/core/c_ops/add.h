@@ -29,7 +29,7 @@ constexpr auto kNameAdd = "Add";
 class Add : public PrimitiveC {
  public:
   Add() : PrimitiveC(kNameAdd) { InitIOName({"x", "y"}, {"output"}); }
-  Add(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x", "y"}, {"output"}); }
+  explicit Add(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x", "y"}, {"output"}); }
   ~Add() = default;
   MS_DECLARE_PARENT(Add, PrimitiveC);
   void Init() {}

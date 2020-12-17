@@ -27,8 +27,8 @@ class Eltwise : public PrimitiveC {
   Eltwise() : PrimitiveC(kNameEltwise) {}
   ~Eltwise() = default;
   MS_DECLARE_PARENT(Eltwise, PrimitiveC);
-  void Init(EltwiseMode &mode);
-  void set_mode(EltwiseMode &mode);
+  void Init(const EltwiseMode &mode);
+  void set_mode(const EltwiseMode &mode);
   EltwiseMode get_mode() const;
 };
 }  // namespace mindspore

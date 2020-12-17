@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_ARGMIN_H_
 #define MINDSPORE_CORE_C_OPS_ARGMIN_H_
+#include <string>
 #include <vector>
 #include <memory>
 
@@ -29,7 +30,7 @@ constexpr auto kNameArgMin = "ArgMin";
 class ArgMin : public PrimitiveC {
  public:
   ArgMin() : PrimitiveC(kNameArgMin) { InitIOName({"x"}, {"output"}); }
-  ArgMin(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x"}, {"output"}); }
+  explicit ArgMin(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x"}, {"output"}); }
   ~ArgMin() = default;
   MS_DECLARE_PARENT(ArgMin, PrimitiveC);
   void Init(const bool &keep_dims, int64_t axis = -1);

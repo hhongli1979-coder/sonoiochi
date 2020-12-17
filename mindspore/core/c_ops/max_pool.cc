@@ -82,8 +82,6 @@ RoundMode MaxPool::get_round_mode() const {
 
 void MaxPool::Init(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &stride, const PadMode &pad_mode,
                    const Format &format, const std::vector<int64_t> &pad, const RoundMode &round_mode) {
-  auto prim_name = this->name();
-
   this->set_pad_mode(pad_mode);
   this->set_kernel_size(kernel_size);
   this->set_strides(stride);

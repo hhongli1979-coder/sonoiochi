@@ -18,4 +18,6 @@
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
-namespace mindspore {}  // namespace mindspore
+namespace mindspore {
+REGISTER_PRIMITIVE_C(kNameDivGrad, DivGrad);
+}  // namespace mindspore

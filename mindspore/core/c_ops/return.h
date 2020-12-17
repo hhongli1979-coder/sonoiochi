@@ -16,6 +16,8 @@
 #ifndef MINDSPORE_CORE_C_OPS_RETURN_H_
 #define MINDSPORE_CORE_C_OPS_RETURN_H_
 
+#include <memory>
+
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"

@@ -31,21 +31,21 @@ class DetectionPostProcess : public PrimitiveC {
   DetectionPostProcess() : PrimitiveC(kNameDetectionPostProcess) {}
   ~DetectionPostProcess() = default;
   MS_DECLARE_PARENT(DetectionPostProcess, PrimitiveC);
-  void Init(const int64_t &inputSize, const std::vector<float> &scale, const float &NmsIouThreshold,
-            const float &NmsScoreThreshold, const int64_t &MaxDetections, const int64_t &DetectionsPerClass,
-            const int64_t &MaxClassesPerDetection, const int64_t &NumClasses, bool &UseRegularNms, bool &OutQuantized,
+  void Init(int64_t inputSize, const std::vector<float> &scale, const float &NmsIouThreshold,
+            const float &NmsScoreThreshold, int64_t MaxDetections, int64_t DetectionsPerClass,
+            int64_t MaxClassesPerDetection, int64_t NumClasses, const bool &UseRegularNms, const bool &OutQuantized,
             const Format &format = NCHW);
   //  scale:(h,w,x,y)
-  void set_input_size(const int64_t &inputSize);
+  void set_input_size(int64_t inputSize);
   void set_scale(const std::vector<float> &scale);
   void set_nms_iou_threshold(const float &NmsIouThreshold);
   void set_nms_score_threshold(const float &NmsScoreThreshold);
-  void set_max_detections(const int64_t &MaxDetections);
-  void set_detections_per_class(const int64_t &DetectionsPerClass);
-  void set_max_classes_per_detection(const int64_t &MaxClassesPerDetection);
-  void set_num_classes(const int64_t &NumClasses);
-  void set_use_regular_nms(bool &UseRegularNms);
-  void set_out_quantized(bool &OutQuantized);
+  void set_max_detections(int64_t MaxDetections);
+  void set_detections_per_class(int64_t DetectionsPerClass);
+  void set_max_classes_per_detection(int64_t MaxClassesPerDetection);
+  void set_num_classes(int64_t NumClasses);
+  void set_use_regular_nms(const bool &UseRegularNms);
+  void set_out_quantized(const bool &OutQuantized);
   void set_format(const Format &format);
 
   int64_t get_input_size() const;
@@ -56,8 +56,9 @@ class DetectionPostProcess : public PrimitiveC {
   int64_t get_detections_per_class() const;
   int64_t get_max_classes_per_detection() const;
   int64_t get_num_classes() const;
-  bool get_use_regular_nms();
-  bool get_out_quantized();
+
+  bool get_use_regular_nms() const;
+  bool get_out_quantized() const;
   Format get_format() const;
 };
 }  // namespace mindspore

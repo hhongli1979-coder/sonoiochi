@@ -18,8 +18,6 @@
 
 namespace mindspore {
 void SpaceToDepth::Init(const int64_t &block_size, const Format &format) {
-  auto prim_name = this->name();
-
   this->set_block_size(block_size);
   this->set_format(format);
 }

@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_MAX_POOL_FUSION_H_
 #define MINDSPORE_CORE_C_OPS_MAX_POOL_FUSION_H_
+#include <vector>
+#include <memory>
 
 #include "c_ops/max_pool.h"
 #include "c_ops/op_utils.h"
