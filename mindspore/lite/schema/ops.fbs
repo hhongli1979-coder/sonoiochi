@@ -190,7 +190,7 @@ table ActivationGrad {
 table Conv2D {
     format: Format = 0;
     group: int;
-    channelIn: int;
+    // channelIn: int;  // DEPRECATED
     channelOut: int;
     kernelW: int;
     kernelH: int;
@@ -203,7 +203,7 @@ table Conv2D {
     padRight: int;
     dilateW: int;
     dilateH: int;
-    hasBias: bool = false;
+    // hasBias: bool = false;  // DEPRECATED
     activationType: ActivationType = 0;
 }
 
