@@ -9,17 +9,17 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../../../cmake/external_libs/gtest.cmake)
 STRING(REPLACE " -fvisibility=hidden " " -fvisibility=default " CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
 STRING(REPLACE " -fvisibility=hidden " " -fvisibility=default " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 
-if(ENABLE_CONVERTER)
-set(CCSRC_SRC
-        ## ccsrc
-        ${CCSRC_DIR}/backend/optimizer/common/pattern_engine.cc
-        ${CCSRC_DIR}/backend/optimizer/common/visit.cc
-        ${CCSRC_DIR}/backend/optimizer/common/optimizer.cc
-        )
-else(ENABLE_CONVERTER)
+if (ENABLE_CONVERTER)
+    set(CCSRC_SRC
+            ## ccsrc
+            ${CCSRC_DIR}/backend/optimizer/common/pattern_engine.cc
+            ${CCSRC_DIR}/backend/optimizer/common/visit.cc
+            ${CCSRC_DIR}/backend/optimizer/common/optimizer.cc
+            )
+else (ENABLE_CONVERTER)
     set(TEST_LITE_SRC ${LITE_DIR}/src/common/log_adapter.cc)
     add_compile_definitions(USE_ANDROID_LOG)
-endif()
+endif ()
 
 ### cpu kernel
 file(GLOB KERNEL_OP_SRC
@@ -36,11 +36,11 @@ file(GLOB KERNEL_OP_SRC
 file(GLOB KERNEL_OP_TRAIN_SRC
         ${LITE_DIR}/nnacl/fp32_grad/*.c
         ${LITE_DIR}/src/runtime/kernel/arm/fp32_grad/*.cc
-)
+        )
 
 if (SUPPORT_TRAIN)
-        list(APPEND KERNEL_OP_SRC ${KERNEL_OP_TRAIN_SRC})
-endif()
+    list(APPEND KERNEL_OP_SRC ${KERNEL_OP_TRAIN_SRC})
+endif ()
 if (PLATFORM_ARM64)
     # assembly
     file(GLOB TEST_ASSEMBLY_SRC ${LITE_DIR}/nnacl/assembly/arm64/*.s
@@ -51,7 +51,7 @@ if (PLATFORM_ARM64)
             ${KERNEL_OP_SRC}
             ${TEST_ASSEMBLY_SRC}
             )
-endif()
+endif ()
 
 if (PLATFORM_ARM32)
     # assembly
@@ -63,7 +63,7 @@ if (PLATFORM_ARM32)
             ${KERNEL_OP_SRC}
             ${TEST_ASSEMBLY_SRC}
             )
-endif()
+endif ()
 
 if ("${X86_64_SIMD}" STREQUAL "sse")
     file(GLOB TEST_ASSEMBLY_SRC ${LITE_DIR}/nnacl/x86_64_sse/*.c)
@@ -72,17 +72,17 @@ if ("${X86_64_SIMD}" STREQUAL "sse")
             ${KERNEL_OP_SRC}
             ${TEST_ASSEMBLY_SRC}
             )
-endif()
+endif ()
 
 if ("${X86_64_SIMD}" STREQUAL "avx")
     file(GLOB TEST_ASSEMBLY_SRC ${LITE_DIR}/nnacl/x86_64_sse/*.c
-             ${LITE_DIR}/nnacl/assembly/avx/*.S)
+            ${LITE_DIR}/nnacl/assembly/avx/*.S)
     set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(KERNEL_OP_SRC
             ${KERNEL_OP_SRC}
             ${TEST_ASSEMBLY_SRC}
             )
-endif()
+endif ()
 
 ### gpu kernel
 if (SUPPORT_GPU)
@@ -97,13 +97,13 @@ if (SUPPORT_GPU)
             ${LITE_DIR}/src/runtime/kernel/opencl/opencl_fusion.cc
             ${LITE_DIR}/src/runtime/kernel/opencl/utils.cc
             )
-endif()
+endif ()
 
 if (PLATFORM_ARM32 OR PLATFORM_ARM64)
-  if (ENABLE_CONVERTER)
-    set(BUILD_MINDDATA "off")
-  endif()
-endif()
+    if (ENABLE_CONVERTER)
+        set(BUILD_MINDDATA "off")
+    endif ()
+endif ()
 ### runtime framework
 file(GLOB_RECURSE OPS_SRC ${LITE_DIR}/src/ops/*.cc ${LITE_DIR}/src/ops/populate/*.cc)
 set(TEST_LITE_SRC
@@ -153,9 +153,9 @@ if (SUPPORT_GPU)
             ${TEST_LITE_SRC}
             ${OPENCL_RUNTIME_SRC}
             )
-endif()
+endif ()
 ### converter
-if(ENABLE_CONVERTER)
+if (ENABLE_CONVERTER)
     add_definitions(-DPRIMITIVE_WRITEABLE)
     add_definitions(-DUSE_GLOG)
     file(GLOB_RECURSE TEST_CASE_TFLITE_PARSERS_SRC
@@ -187,6 +187,8 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/fusion/sigmoid_mul_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/conv_conv_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/conv_tuplegetitem_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/lstm_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/bidirection_lstm_fusion.cc
             ${LITE_DIR}/tools/optimizer/graph/weight_format_transform_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/weight_format_hardcode_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/clip_convert_activation_pass.cc
@@ -201,34 +203,34 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/graph/mindir_adjust_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/onnx_inputs_adjust_pass.cc
             )
-endif()
+endif ()
 ### train
 if (SUPPORT_TRAIN)
     set(TEST_LITE_SRC
             ${TEST_LITE_SRC}
-           # ${LITE_DIR}/src/train/ops/train_ops.cc
+            # ${LITE_DIR}/src/train/ops/train_ops.cc
             ${LITE_DIR}/src/train/train_populate_parameter.cc
             ${LITE_DIR}/src/train/train_session.cc
             ${LITE_DIR}/src/train/train_model.cc
             ${LITE_DIR}/src/lite_session.cc
             )
-else()
+else ()
     set(TEST_LITE_SRC
             ${TEST_LITE_SRC}
             ${LITE_DIR}/src/lite_session.cc
             )
-endif()
+endif ()
 ### test src
 file(GLOB_RECURSE TEST_CASE_KERNEL_SRC
-    ${TEST_DIR}/ut/src/runtime/kernel/arm/common/*.cc
-    ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32/*.cc
-    ${TEST_DIR}/ut/src/runtime/kernel/arm/int8/*.cc
-    ${TEST_DIR}/ut/src/runtime/kernel/arm/string/*.cc
-)
+        ${TEST_DIR}/ut/src/runtime/kernel/arm/common/*.cc
+        ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32/*.cc
+        ${TEST_DIR}/ut/src/runtime/kernel/arm/int8/*.cc
+        ${TEST_DIR}/ut/src/runtime/kernel/arm/string/*.cc
+        )
 
 file(GLOB_RECURSE TEST_CASE_KERNEL_TRAIN_SRC
-    ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32_grad/*.cc
-)
+        ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32_grad/*.cc
+        )
 
 set(TEST_SRC
         ${TEST_LITE_SRC}
@@ -239,7 +241,7 @@ set(TEST_SRC
         ${TEST_DIR}/ut/src/infer_test.cc
         ${TEST_DIR}/ut/src/utils_test.cc
         ${TEST_DIR}/ut/src/scheduler_test.cc
-)
+        )
 
 if (ENABLE_CONVERTER)
     set(TEST_SRC
@@ -253,7 +255,7 @@ if (ENABLE_CONVERTER)
             ${TEST_DIR}/ut/tools/optimizer/fusion/conv_activation_fusion_test.cc
             ${TEST_DIR}/ut/tools/optimizer/fusion/constant_folding_fusion_test.cc
             )
-endif()
+endif ()
 
 if (SUPPORT_TRAIN)
     set(TEST_SRC
@@ -261,12 +263,12 @@ if (SUPPORT_TRAIN)
             ${TEST_CASE_KERNEL_TRAIN_SRC}
             ${TEST_DIR}/ut/src/infer_test.cc  # temporary
             )
-else()
+else ()
     set(TEST_SRC
             ${TEST_SRC}
             ${TEST_DIR}/ut/src/infer_test.cc
             )
-endif()
+endif ()
 
 if (SUPPORT_GPU)
     file(GLOB_RECURSE TEST_CASE_KERNEL_GPU_SRC
@@ -276,7 +278,7 @@ if (SUPPORT_GPU)
             ${TEST_SRC}
             ${TEST_CASE_KERNEL_GPU_SRC}
             )
-endif()
+endif ()
 
 if (ENABLE_FP16)
     set(TEST_SRC
@@ -289,11 +291,11 @@ add_dependencies(lite-test fbs_src)
 target_link_libraries(lite-test dl mindspore::gtest)
 if (PLATFORM_ARM64)
     target_link_libraries(lite-test nnacl_fp16_mid nnacl_optimize_mid)
-endif()
+endif ()
 
 if (PLATFORM_ARM)
     target_link_libraries(lite-test log)
-endif()
+endif ()
 
 if (SUPPORT_NPU)
     include_directories(${DDK_PATH})
@@ -320,4 +322,4 @@ if (ENABLE_CONVERTER)
             mindspore::glog
             ${SECUREC_LIBRARY}
             )
-endif()
+endif ()

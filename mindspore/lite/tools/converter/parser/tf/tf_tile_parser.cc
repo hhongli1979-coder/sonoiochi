@@ -48,22 +48,20 @@ STATUS TFTileParser::Parse(const tensorflow::NodeDef &tf_op,
     return RET_ERROR;
   }
   tensorflow::AttrValue attr_value;
-  if (!TensorFlowUtils::FindAttrValue(*multiplies_node, "value", &attr_value)) {
-    MS_LOG(ERROR) << "The value attr should be specified";
-    return RET_ERROR;
-  }
-  auto tensor_proto = attr_value.tensor();
-  if (tensor_proto.int_val_size() > 0) {
-    for (int i = 0; i < tensor_proto.int_val_size(); ++i) {
-      attr->dims.push_back(i);
-      attr->multiples.push_back(tensor_proto.int_val(i));
-    }
-  } else {
-    auto data_num = tensor_proto.tensor_content().size() / sizeof(int32_t);
-    auto data = reinterpret_cast<const int32_t *>(tensor_proto.tensor_content().data());
-    for (size_t i = 0; i < data_num; ++i) {
-      attr->dims.push_back(i);
-      attr->multiples.push_back(data[i]);
+  if (TensorFlowUtils::FindAttrValue(*multiplies_node, "value", &attr_value)) {
+    auto tensor_proto = attr_value.tensor();
+    if (tensor_proto.int_val_size() > 0) {
+      for (int i = 0; i < tensor_proto.int_val_size(); ++i) {
+        attr->dims.push_back(i);
+        attr->multiples.push_back(tensor_proto.int_val(i));
+      }
+    } else {
+      auto data_num = tensor_proto.tensor_content().size() / sizeof(int32_t);
+      auto data = reinterpret_cast<const int32_t *>(tensor_proto.tensor_content().data());
+      for (size_t i = 0; i < data_num; ++i) {
+        attr->dims.push_back(i);
+        attr->multiples.push_back(data[i]);
+      }
     }
   }
 

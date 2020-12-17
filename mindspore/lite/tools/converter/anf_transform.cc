@@ -29,6 +29,8 @@
 #include "tools/optimizer/fusion/batchmatmul_fusion.h"
 #include "tools/optimizer/fusion/sigmoid_mul_fusion.h"
 #include "tools/optimizer/fusion/conv_conv_fusion.h"
+#include "tools/optimizer/fusion/lstm_fusion.h"
+#include "tools/optimizer/fusion/bidirection_lstm_fusion.h"
 #include "tools/optimizer/graph/mindir_adjust_pass.h"
 #include "tools/optimizer/graph/identity_remove_pass.h"
 #include "tools/optimizer/graph/weight_format_hardcode_pass.h"
@@ -98,6 +100,8 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
     fusion_pm->AddPass(std::make_shared<opt::ConvActivationFusion>());
     fusion_pm->AddPass(std::make_shared<opt::ConvTupleGetItemFusion>());
     fusion_pm->AddPass(std::make_shared<opt::ConvTupleActivationFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::LstmFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::BiDirectionLstmFusion>());
   }
   auto weight_format_hardcode_pass = std::make_shared<opt::WeightFormatHardCodePass>();
   weight_format_hardcode_pass->SetFmkType(config->fmk);
@@ -107,9 +111,9 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
   weight_format_transform_pass->SetFmkType(config->fmk);
   weight_format_transform_pass->SetQuantType(config->quantType);
   graph_pm->AddPass(weight_format_transform_pass);
-  auto infershape_pass = std::make_shared<opt::InferShapePass>();
-  infershape_pass->SetFmkType(config->fmk);
-  graph_pm->AddPass(infershape_pass);
+  // auto infershape_pass = std::make_shared<opt::InferShapePass>();
+  // infershape_pass->SetFmkType(config->fmk);
+  // graph_pm->AddPass(infershape_pass);
   auto slice_prepose_pass = std::make_shared<opt::SlicePreposePass>();
   slice_prepose_pass->SetFmkType(config->fmk);
   graph_pm->AddPass(slice_prepose_pass);

@@ -41,6 +41,10 @@ class InferShapePass : public Pass {
   STATUS GetCNodeOutputTensors(const CNodePtr &cnode, std::vector<lite::Tensor *> *output_tensors);
   STATUS SetParameterAbstract(const ParameterPtr &parameter);
   STATUS SetCNodeAbstract(const std::vector<lite::Tensor *> &output_tensors, const std::shared_ptr<CNode> &cnode);
+  int StrIsContain(const std::vector<std::string> &total, const std::string &aim);
+  STATUS SetSubGraphInputsAbstract(const CNodePtr &cnode, const FuncGraphPtr &func_graph);
+  STATUS PartialCNodeInferShape(const CNodePtr &cnode);
+  STATUS SwitchCNodeInferShape(const CNodePtr &switch_cnode);
 
  private:
   FmkType fmk_type = lite::converter::FmkType_ONNX;
