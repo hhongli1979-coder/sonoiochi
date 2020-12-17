@@ -55,6 +55,7 @@
 #include "runtime/device/ascend/profiling/reporter/op_name_task_stream_reporter.h"
 #include "runtime/hccl_adapter/hccl_adapter.h"
 #include "backend/kernel_compiler/hccl/hccl_context.h"
+#include "runtime/device/ascend/profiling/profiling_callback_register.h"
 
 using ge::model_runner::ModelRunner;
 using mindspore::device::ascend::ProfilingManager;
@@ -258,6 +259,13 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   MS_LOG(INFO) << "Ascend finalize end";
 }
 
+void AscendKernelRuntime::PreInit() {
+  auto ret = ProfilingManager::GetInstance().StartupProfiling(device_id_);
+  if (!ret) {
+    MS_EXCEPTION(DeviceProcessError) << "StartupProfiling failed.";
+  }
+}
+
 bool AscendKernelRuntime::Init() {
   if (initialized_) {
     InnerSetContext();
@@ -265,15 +273,12 @@ bool AscendKernelRuntime::Init() {
   }
   OpTilingCalculater::GetInstance().Init();
   // Start up profiling before rtSetDevice
-  bool ret = ProfilingManager::GetInstance().StartupProfiling(device_id_);
-  if (!ret) {
-    MS_EXCEPTION(DeviceProcessError) << "StartupProfiling failed.";
-  }
 
-  ret = InitDevice();
+  bool ret = InitDevice();
   if (!ret) {
     return ret;
   }
+
   SetDebugger();
   mem_manager_ = std::make_shared<AscendMemoryManager>();
   MS_EXCEPTION_IF_NULL(mem_manager_);
