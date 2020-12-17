@@ -14,18 +14,18 @@
 # ============================================================================
 """Test high order grad with respect to parameter first, then input."""
 
+import pytest
 import numpy as np
 import mindspore.nn as nn
-from mindspore.ops import operations as P
-from mindspore.ops import composite as C
+import mindspore.ops as ops
 from mindspore import Tensor, context
-from mindspore.common.parameter import ParameterTuple, Parameter
+from mindspore import ParameterTuple, Parameter
 
 
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
-        self.mul = P.Mul()
+        self.mul = ops.Mul()
         weight_np = np.array([2, 2]).astype(np.float32)
         self.weight = Parameter(Tensor(weight_np), name="weight", requires_grad=True)
 
@@ -39,7 +39,7 @@ class Net(nn.Cell):
 class Grad(nn.Cell):
     def __init__(self, network):
         super(Grad, self).__init__()
-        self.grad = C.GradOperation(get_by_list=True, sens_param=False)
+        self.grad = ops.GradOperation(get_by_list=True, sens_param=False)
         self.network = network
         self.params = ParameterTuple(network.trainable_params())
 
@@ -51,7 +51,7 @@ class Grad(nn.Cell):
 class GradSec(nn.Cell):
     def __init__(self, network):
         super(GradSec, self).__init__()
-        self.grad = C.GradOperation(get_all=True, sens_param=False)
+        self.grad = ops.GradOperation(get_all=True, sens_param=False)
         self.network = network
 
     def construct(self, x):
