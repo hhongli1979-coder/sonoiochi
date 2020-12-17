@@ -556,11 +556,11 @@ void IrExportBuilder::SetValueToAttributeProto(const ValuePtr &value, mind_ir::A
     attr_proto->set_ref_attr_name("none");
     MS_LOG(DEBUG) << "Attr string: " << value->type_name();
   } else if (value->isa<Monad>()) {
-    if (value->isa<UMonad>()){
+    if (value->isa<UMonad>()) {
       attr_proto->set_ref_attr_name("Monad:UMonad");
-    } else if (value->isa<IOMonad>()){
+    } else if (value->isa<IOMonad>()) {
       attr_proto->set_ref_attr_name("Monad:IOMonad");
-    } else{ 
+    } else {
       MS_LOG(EXCEPTION) << "Unsupported Monad type: " << value->type_name();
     }
   } else {

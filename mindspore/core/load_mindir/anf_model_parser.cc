@@ -47,12 +47,9 @@ enum ParseForm : int {
   FORM_PARSE_UNDEFINE = 5,
 };
 
-static std::map<std::string, ParseForm> kParseTypeSwitchMap{{"type", FORM_PARSE_TYPE},
-                                                            {"scalar", FORM_PARSE_SCALAR},
-                                                            {"tensor", FORM_PARSE_TENSOR},
-                                                            {"none", FORM_PARSE_NONE},
-                                                            {"Monad", FORM_PARSE_MONAD},
-                                                            {"", FORM_PARSE_UNDEFINE}};
+static std::map<std::string, ParseForm> kParseTypeSwitchMap{
+  {"type", FORM_PARSE_TYPE}, {"scalar", FORM_PARSE_SCALAR}, {"tensor", FORM_PARSE_TENSOR},
+  {"none", FORM_PARSE_NONE}, {"Monad", FORM_PARSE_MONAD},   {"", FORM_PARSE_UNDEFINE}};
 
 static std::unordered_map<int, TypeId> kDefaultValueSwitchMap{
   {mind_ir::TensorProto_DataType_BOOL, kNumberTypeBool},
@@ -577,15 +574,14 @@ bool MSANFModelParser::ObtainValueNodeInNoneForm(const std::string &value_node_n
 bool MSANFModelParser::ObtainValueNodeInMonadForm(const std::string &value_node_name,
                                                   const mind_ir::AttributeProto &attr_proto) {
   const std::string &ref_attr_name = attr_proto.ref_attr_name();
-  std::size_t pos(0);
-  if ((pos = ref_attr_name.find("UMonad")) != std::string::npos) {
+  if (ref_attr_name.find("UMonad") != std::string::npos) {
     const ValuePtr kUMonad = std::make_shared<UMonad>();
     auto monad_abs = kUMonad->ToAbstract();
     auto new_value_node = NewValueNode(kUMonad);
     MS_EXCEPTION_IF_NULL(new_value_node);
     new_value_node->set_abstract(monad_abs);
     anfnode_build_map_[value_node_name] = new_value_node;
-  } else if ((pos = ref_attr_name.find("IOMonad")) != std::string::npos) {
+  } else if (ref_attr_name.find("IOMonad") != std::string::npos) {
     const ValuePtr kIOMonad = std::make_shared<IOMonad>();
     auto monad_abs = kIOMonad->ToAbstract();
     auto new_value_node = NewValueNode(kIOMonad);
