@@ -325,6 +325,31 @@ def test_scatter_nd_update():
     np.testing.assert_almost_equal(out.asnumpy(), expect.asnumpy())
 
 
+class ScatterNonAliasingAddNet(nn.Cell):
+    def __init__(self, input_x):
+        super(ScatterNonAliasingAddNet, self).__init__()
+        self.input_x = Parameter(input_x, name="para")
+        self.scatter_non_aliasing_add = P.ScatterNonAliasingAdd()
+
+    def construct(self, indices, updates):
+        out = self.scatter_non_aliasing_add(self.input_x, indices, updates)
+        return out
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
+def test_scatter_non_aliasing_add():
+    input_x = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mstype.float32)
+    indices = Tensor(np.array([[2], [4], [1], [7]]), mstype.int32)
+    updates = Tensor(np.array([6, 7, 8, 9]), mstype.float32)
+    expect = Tensor(np.array([1.0, 10.0, 9.0, 4.0, 12.0, 6.0, 7.0, 17.0]), mstype.float32)
+    net = ScatterNonAliasingAddNet(input_x)
+    out = net(indices, updates)
+    np.testing.assert_almost_equal(out.asnumpy(), expect.asnumpy())
+
+
 class SummaryNet(nn.Cell):
     def __init__(self):
         super().__init__()
