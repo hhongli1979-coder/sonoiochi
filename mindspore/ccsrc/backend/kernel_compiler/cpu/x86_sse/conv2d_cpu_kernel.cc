@@ -128,14 +128,14 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
   if (packed_weight_ == nullptr) {
     MS_LOG(ERROR) << "malloc packed weight failed.";
-    return false;
+//    return false;
   }
   memset(packed_weight_, 0, pack_weight_size * sizeof(float));
 
   bias_data_ = reinterpret_cast<float *>(malloc(oc_block_num * sizeof(float)));
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "malloc bias failed.";
-    return -1;
+//    return -1;
   }
   memset(bias_data_, 0, oc_block_num * sizeof(float));
 
@@ -153,13 +153,13 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   packed_input_ = reinterpret_cast<float *>(malloc(unit_size * sizeof(float)));
   if (packed_input_ == nullptr) {
     MS_LOG(ERROR) << "malloc packed input failed.";
-    return false;
+//    return false;
   }
 
   col_major_input_ = reinterpret_cast<float *>(malloc(unit_size * sizeof(float)));
   if (col_major_input_ == nullptr) {
     MS_LOG(ERROR) << "malloc col_major_input_ failed.";
-    return false;
+//    return false;
   }
 }
 
