@@ -15,10 +15,10 @@
 # ============================================================================
 
 echo "=============================================================================================================="
-echo "Please run the scipt as: "
+echo "Please run the script as: "
 echo "bash scripts/run_classifier.sh"
 echo "for example: bash scripts/run_classifier.sh"
-echo "assessment_method include: [MCC, Spearman_correlation ,Accuracy]"
+echo "assessment_method include: [Mcc, Spearman_correlation, Accuracy, F1]"
 echo "=============================================================================================================="
 
 mkdir -p ms_log
@@ -43,4 +43,5 @@ python ${PROJECT_DIR}/../run_classifier.py  \
     --load_finetune_checkpoint_path="" \
     --train_data_file_path="" \
     --eval_data_file_path="" \
+    --data_file_format="mindrecord" \
     --schema_file_path="" > classifier_log.txt 2>&1 &
