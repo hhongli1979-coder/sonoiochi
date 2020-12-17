@@ -415,7 +415,9 @@ void IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   std::string type_name = GetOpTypeName(op);
   node_proto->set_op_type(type_name);
   last_node_ = node_proto;
-  SetShapeToNodeProto(node, node_proto);
+  if (type_name != "UpdateState" && type_name != "Load") {
+    SetShapeToNodeProto(node, node_proto);
+  }
   (void)std::for_each(input_names.begin(), input_names.end(),
                       [&node_proto](const string &name) { node_proto->add_input(name); });
 
@@ -553,6 +555,14 @@ void IrExportBuilder::SetValueToAttributeProto(const ValuePtr &value, mind_ir::A
   } else if (value->isa<None>()) {
     attr_proto->set_ref_attr_name("none");
     MS_LOG(DEBUG) << "Attr string: " << value->type_name();
+  } else if (value->isa<Monad>()) {
+    if (value->isa<UMonad>()){
+      attr_proto->set_ref_attr_name("Monad:UMonad");
+    } else if (value->isa<IOMonad>()){
+      attr_proto->set_ref_attr_name("Monad:IOMonad");
+    } else{ 
+      MS_LOG(EXCEPTION) << "Unsupported Monad type: " << value->type_name();
+    }
   } else {
     MS_LOG(EXCEPTION) << "Unsupported type: " << value->type_name();
   }
