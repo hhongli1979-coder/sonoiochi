@@ -34,6 +34,11 @@ PrimitiveC *CaffeSigmoidParser::ParseLitePrimitive(const caffe::LayerParameter &
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *CaffeSigmoidParser::Parse(const caffe::LayerParameter &proto,
+                                                 const caffe::LayerParameter &weight) {
+  return nullptr;
+}
+
 CaffeNodeRegistrar g_caffeSigmoidParser("Sigmoid", new CaffeSigmoidParser());
 }  // namespace lite
 }  // namespace mindspore

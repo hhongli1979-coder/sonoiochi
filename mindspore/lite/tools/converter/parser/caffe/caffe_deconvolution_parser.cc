@@ -129,6 +129,11 @@ PrimitiveC *CaffeDeconvolutionParser::ParseLitePrimitive(const caffe::LayerParam
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *CaffeDeconvolutionParser::Parse(const caffe::LayerParameter &proto,
+                                                       const caffe::LayerParameter &weight) {
+  return nullptr;
+}
+
 CaffeNodeRegistrar g_caffeDeconvolutionParser("Deconvolution", new CaffeDeconvolutionParser());
 }  // namespace lite
 }  // namespace mindspore

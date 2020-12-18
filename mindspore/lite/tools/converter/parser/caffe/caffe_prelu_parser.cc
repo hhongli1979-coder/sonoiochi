@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/caffe/caffe_prelu_parser.h"
 #include <memory>
+#include "c_ops/prelu.h"
 
 namespace mindspore {
 namespace lite {
@@ -37,6 +38,16 @@ PrimitiveC *CaffePReluParser::ParseLitePrimitive(const caffe::LayerParameter &pr
   primitive->value.type = schema::PrimitiveType_PReLU;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *CaffePReluParser::Parse(const caffe::LayerParameter &proto,
+                                               const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::PReLU();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new PReLU failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffePReluParser("PReLU", new CaffePReluParser());

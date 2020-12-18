@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/caffe/caffe_crop_parser.h"
 #include <memory>
+#include "c_ops/crop.h"
 
 namespace mindspore {
 namespace lite {
@@ -55,6 +56,41 @@ PrimitiveC *CaffeCropParser::ParseLitePrimitive(const caffe::LayerParameter &pro
   primitive->value.type = schema::PrimitiveType_Crop;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *CaffeCropParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::Crop();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Crop failed";
+    return nullptr;
+  }
+
+  if (!proto.has_crop_param()) {
+    primitive_c->seaxis(2);
+    std::vector<int64_t> offsets(2, 0);
+    primitive_c->set_offsets(offsets);
+  } else {
+    const caffe::CropParameter &cropParam = proto.crop_param();
+    if (cropParam.has_axis()) {
+      if (cropParam.axis() == -1) {
+        MS_LOG(WARNING) << "axis with -1 may lead to calculation errors when input less than 4 dims.";
+      }
+      primitive_c->set_axis(cropParam.axis());
+    } else {
+      primitive_c->set_axis(2);
+    }
+
+    if (cropParam.offset_size() != 0) {
+      std::vector<int64_t> offsets;
+      offsets.reserve(cropParam.offset_size());
+      for (int i = 0; i < cropParam.offset_size(); i++) {
+        offsets.push_back(cropParam.offset(i));
+      }
+      primitive_c->set_offsets(offsets);
+    }
+  }
+
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffeCropParser("Crop", new CaffeCropParser());

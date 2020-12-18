@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/caffe/caffe_slice_parser.h"
 #include <memory>
+#include "c_ops/split.h"
 
 namespace mindspore {
 namespace lite {
@@ -53,6 +54,30 @@ PrimitiveC *CaffeSliceParser::ParseLitePrimitive(const caffe::LayerParameter &pr
   primitive->value.type = schema::PrimitiveType_Split;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *CaffeSliceParser::Parse(const caffe::LayerParameter &proto,
+                                               const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::Split();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Split failed";
+    return nullptr;
+  }
+
+  const caffe::SliceParameter &slice_param = proto.slice_param();
+  int64_t numberSplit = 2;
+  if (!slice_param.slice_point().empty()) {
+    numberSplit = slice_param.slice_point_size() + 1;
+  }
+  primitive_c->set_output_num(numberSplit);
+
+  if (slice_param.has_axis()) {
+    primitive_c->set_axis(slice_param.axis());
+  } else if (slice_param.has_slice_dim()) {
+    primitive_c->set_axis(slice_param.slice_dim());
+  }
+
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffeSliceParser("Slice", new CaffeSliceParser());

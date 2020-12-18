@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/caffe/caffe_argmax_parser.h"
 #include <memory>
+#include "c_ops/fusion/arg_max_fusion.h"
 
 namespace mindspore {
 namespace lite {
@@ -51,6 +52,23 @@ lite::PrimitiveC *CaffeArgMaxParser::ParseLitePrimitive(const caffe::LayerParame
   primitive->value.type = schema::PrimitiveType_ArgMax;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *CaffeArgMaxParser::Parse(const caffe::LayerParameter &proto,
+                                                const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::ArgMaxFusion();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ArgMaxFusion failed";
+    return nullptr;
+  }
+
+  const caffe::ArgMaxParameter &argmaxParam = proto.argmax_param();
+  int64_t axis = 0;
+  if (argmaxParam.has_axis()) {
+    axis = (int64_t)argmaxParam.axis();
+  }
+  primitive_c->set_axis(axis) primitive_c->set_keep_dims(true);
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffeArgMaxParser("ArgMax", new CaffeArgMaxParser());

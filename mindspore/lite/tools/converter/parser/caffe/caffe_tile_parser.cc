@@ -17,6 +17,7 @@
 #include "tools/converter/parser/caffe/caffe_tile_parser.h"
 #include <memory>
 #include <vector>
+#include "c_ops/tile.h"
 
 namespace mindspore {
 namespace lite {
@@ -50,6 +51,15 @@ PrimitiveC *CaffeTileParser::ParseLitePrimitive(const caffe::LayerParameter &pro
   primitive->value.type = schema::PrimitiveType_Tile;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *CaffeTileParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::Tile();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Tile failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffeTileParser("Tile", new CaffeTileParser());

@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/caffe/caffe_innerproduct_parser.h"
 #include <memory>
+#include "c_ops/fusion/full_connection.h"
 
 namespace mindspore {
 namespace lite {
@@ -49,6 +50,36 @@ PrimitiveC *CaffeInnerProductParser::ParseLitePrimitive(const caffe::LayerParame
   primitive->value.type = schema::PrimitiveType_FullConnection;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *CaffeInnerProductParser::Parse(const caffe::LayerParameter &proto,
+                                                      const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::FullConnection();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new FullConnection failed";
+    return nullptr;
+  }
+
+  const caffe::InnerProductParameter &innerProductParam = proto.inner_product_param();
+  if (!innerProductParam.has_num_output()) {
+    MS_LOG(ERROR) << "InnerProduct Parse num_output for " << proto.name().c_str() << " failed.";
+    return nullptr;
+  }
+
+  if (innerProductParam.axis() == 1) {
+    primitive_c->set_axis(1);
+    primitive_c->set_use_axis(true);
+  } else {
+    MS_LOG(ERROR) << "InnerProduct Parse axis only support default 1, but actually " << innerProductParam.axis();
+    return nullptr;
+  }
+
+  if (innerProductParam.bias_term()) {
+    primitive_c->set_has_bias(true);
+  }
+  primitive_c->set_activation_type(mindspore::ActivationType_NO_ACTIVATION);
+
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffeInnerProductParser("InnerProduct", new CaffeInnerProductParser());

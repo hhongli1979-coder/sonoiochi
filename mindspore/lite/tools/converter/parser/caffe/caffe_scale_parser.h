@@ -29,6 +29,7 @@ class CaffeScaleParser : public CaffeNodeParser {
   ~CaffeScaleParser() override = default;
 
   PrimitiveC *ParseLitePrimitive(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
+  mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
 
   static STATUS GetAxisIndex(const int32_t &axis, uint32_t *axis_index);
 };

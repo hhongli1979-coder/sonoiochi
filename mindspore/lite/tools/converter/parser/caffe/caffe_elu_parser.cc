@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/caffe/caffe_elu_parser.h"
 #include <memory>
+#include "c_ops/elu.h"
 
 namespace mindspore {
 namespace lite {
@@ -37,6 +38,23 @@ PrimitiveC *CaffeEluParser::ParseLitePrimitive(const caffe::LayerParameter &prot
   primitive->value.type = schema::PrimitiveType_Elu;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *CaffeEluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::Elu();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Elu failed";
+    return nullptr;
+  }
+
+  if (proto.has_elu_param()) {
+    const caffe::ELUParameter &eluParameter = proto.elu_param();
+    if (eluParameter.has_alpha()) {
+      primitive_c->set_alpha(eluParameter.alpha());
+    }
+  }
+
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffeEluParser("ELU", new CaffeEluParser());
