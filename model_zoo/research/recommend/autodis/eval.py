@@ -65,4 +65,3 @@ if __name__ == '__main__':
     out_str = f'{time_str} AUC: {list(res.values())[0]}, eval time: {eval_time}s.'
     print(out_str)
     add_write('./auc.log', str(out_str))
-

@@ -297,6 +297,9 @@ class NetWithLossClass(nn.Cell):
         self.ReduceMean_false = P.ReduceMean(keep_dims=False)
         self.ReduceSum_false = P.ReduceSum(keep_dims=False)
 
+    """
+    Construct NetWithLossClass
+    """
     def construct(self, batch_ids, batch_wts, label):
         predict, fm_id_weight, fm_id_embs, logits, autodis_embedding = self.network(batch_ids, batch_wts)
         log_loss = self.loss(predict, label)
@@ -405,4 +408,3 @@ class ModelBuilder:
                                   loss_scale=self.train_config.loss_scale)
         eval_net = PredictWithSigmoid(autodis_net)
         return train_net, eval_net
-

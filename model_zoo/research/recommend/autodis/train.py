@@ -82,7 +82,7 @@ if __name__ == '__main__':
             exit()
         rank_size = None
         rank_id = None
-    
+
     # Init Profiler
     #profiler = Profiler(output_path='./data', is_detail=True, is_show_op_path=False, subgraph='all')
 
