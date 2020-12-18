@@ -18,9 +18,13 @@ import mindspore.ops.operations as P
 import mindspore.common.dtype as mstype
 from mindspore import Tensor
 from mindspore.nn.loss.loss import _Loss
+from ..config import config
+import math
+import numpy as np
 
 class DiceLoss(_Loss):
-    def __init__(self, batch_size=4):
+
+    def __init__(self, batch_size):
         super(DiceLoss, self).__init__()
 
         self.threshold0 = Tensor(0.5, mstype.float32)
@@ -37,6 +41,7 @@ class DiceLoss(_Loss):
         self.reduce_min = P.ReduceMin()
         self.cast = P.Cast()
         self.minimum = P.Minimum()
+        self.maximum = P.Maximum()
         self.expand_dims = P.ExpandDims()
         self.select = P.Select()
         self.fill = P.Fill()
@@ -51,10 +56,10 @@ class DiceLoss(_Loss):
         self.zeros_like = P.ZerosLike()
         self.add = P.TensorAdd()
         self.gather = P.GatherV2()
+        self.loss = config.LOSS
 
     def ohem_batch(self, scores, gt_texts, training_masks):
         '''
-
         :param scores: [N * H * W]
         :param gt_texts:  [N * H * W]
         :param training_masks: [N * H * W]
@@ -108,7 +113,6 @@ class DiceLoss(_Loss):
 
     def dice_loss(self, input_params, target, mask):
         '''
-
         :param input: [N, H, W]
         :param target: [N, H, W]
         :param mask: [N, H, W]
@@ -138,9 +142,39 @@ class DiceLoss(_Loss):
         loss_kernel = loss_kernel / len(loss_list)
         return loss_kernel
 
+    def tversky_loss(input_params, target, training_mask):
+        '''
+        :param input: [N, H, W]
+        :param target: [N, H, W]
+        :param mask: [N, H, W]
+        :return:
+        '''
+        smooth = 1
+        alpha = 0.8
+        beta = 1 - alpha
+
+        input_sigmoid = self.sigmoid(input_params)
+        input_params = self.reshape(input_sigmoid, (self.batch_size, 640 * 640))
+        target = self.reshape(target, (self.batch_size, 640 * 640))
+        training_mask = self.reshape(training_mask, (self.batch_size, 640 * 640))
+
+        y_true_cls_masked = input_params * training_mask
+        y_pred_cls_masked = target * training_mask
+
+        intersection = self.reduce_sum(y_true_cls_masked * y_pred_cls_masked, 1)
+        false_pos = self.reduce_sum((1 - input_params) * training_mask * target, 1)
+        false_neg = self.reduce_sum(y_true_cls_masked * (1 - target), 1)
+        dice = (intersection + smooth) / (intersection + alpha * false_neg + beta * false_pos + smooth + 0.001)
+        dice = self.reduce_mean(dice)
+        loss = 1 - dice
+        return loss
+
+    def lovasz_loss(y_true_cls, y_pred_cls, training_mask):
+        loss = 0
+        return loss
+
     def construct(self, model_predict, gt_texts, gt_kernels, training_masks):
         '''
-
         :param model_predict: [N * 7 * H * W]
         :param gt_texts: [N * H * W]
         :param gt_kernels:[N * 6 * H * W]
@@ -150,7 +184,7 @@ class DiceLoss(_Loss):
         texts = self.slice(model_predict, (0, 0, 0, 0), (self.batch_size, 1, 640, 640))
         texts = self.reshape(texts, (self.batch_size, 640, 640))
         selected_masks_text = self.ohem_batch(texts, gt_texts, training_masks)
-        loss_text = self.dice_loss(texts, gt_texts, selected_masks_text)
+        loss_text = self.loss_func(model_predict, gt_texts, gt_kernels, training_masks)
 
         kernels = []
         loss_kernels = []
@@ -173,3 +207,25 @@ class DiceLoss(_Loss):
 
         loss = 0.7 * loss_text + 0.3 * loss_kernel
         return loss
+
+    def loss_func(self, model_predict, gt_texts, gt_kernels, training_masks):
+        '''
+        :param model_predict: [N * 7 * H * W]
+        :param gt_texts: [N * H * W]
+        :param gt_kernels:[N * 6 * H * W]
+        :param training_masks:[N * H * W]
+        :return:
+        '''
+        texts = self.slice(model_predict, (0, 0, 0, 0), (self.batch_size, 1, 640, 640))
+        texts = self.reshape(texts, (self.batch_size, 640, 640))
+        selected_masks_text = self.ohem_batch(texts, gt_texts, training_masks)
+        if self.loss == 'dice_loss':
+            loss_text = self.dice_loss(texts, gt_texts, selected_masks_text)
+        elif self.loss == 'tversky_loss':
+            loss_text = self.tversky_loss(texts, gt_texts, selected_masks_text)
+        elif self.loss == 'lovasz_loss':
+            loss_text = self.lovasz_loss(texts, gt_texts, selected_masks_text)
+        else:
+            loss_text = self.dice_loss(texts, gt_texts, selected_masks_text)
+
+        return loss_text
