@@ -38,9 +38,9 @@ parser.add_argument('--eval_file_name', type=str, default="./auc.log",
                     help='Auc log file path. Default: "./auc.log"')
 parser.add_argument('--loss_file_name', type=str, default="./loss.log",
                     help='Loss log file path. Default: "./loss.log"')
-parser.add_argument('--do_eval', type=str, default='True',
+parser.add_argument('--do_eval', type=str, default='True', choices=["True", "False"],
                     help='Do evaluation or not, only support "True" or "False". Default: "True"')
-parser.add_argument('--device_target', type=str, default="Ascend", help='Ascend or GPU. Default: Ascend')
+parser.add_argument('--device_target', type=str, default="Ascend", choices=["Ascend", "GPU"], help='Ascend or GPU. Default: Ascend')
 args_opt, _ = parser.parse_known_args()
 args_opt.do_eval = args_opt.do_eval == 'True'
 rank_size = int(os.environ.get("RANK_SIZE", 1))
