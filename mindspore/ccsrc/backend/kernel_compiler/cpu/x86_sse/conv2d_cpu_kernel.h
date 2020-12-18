@@ -52,6 +52,7 @@ class Conv2dCPUKernel : public MKLCPUKernel {
   float* kernel_ptr = nullptr;
   float* dst_ptr = nullptr;
   size_t thread_count_ = 1;
+  isInit = true;
 };
 
 MS_REG_CPU_KERNEL(
