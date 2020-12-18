@@ -38,29 +38,21 @@ class ROC(Metric):
         >>> metric.clear()
         >>> metric.update(x, y)
         >>> fpr, tpr, thresholds = metric.eval()
-        >>> print(fpr)
         [0., 0., 0.33333333, 0.6666667, 1.]
-        >>> print(tpr)
         [0., 1, 1., 1., 1.]
-        >>> print(thresholds)
         [5, 4, 3, 2, 1]
         >>>
         >>> 2) multiclass classification example
-        >>> x = Tensor(np.array([[0.28, 0.55, 0.15, 0.05],
-        ...                      [0.10, 0.20, 0.05, 0.05],
-        ...                      [0.20, 0.05, 0.15, 0.05],
-        ...                      [0.05, 0.05, 0.05, 0.75]]))
+        >>> x = Tensor(np.array([[0.28, 0.55, 0.15, 0.05], [0.10, 0.20, 0.05, 0.05], [0.20, 0.05, 0.15, 0.05],
+        >>>                     [0.05, 0.05, 0.05, 0.75]]))
         >>> y = Tensor(np.array([0, 1, 2, 3]))
         >>> metric = ROC(class_num=4)
         >>> metric.clear()
         >>> metric.update(x, y)
         >>> fpr, tpr, thresholds = metric.eval()
-        >>> print(fpr)
         [array([0., 0., 0.33333333, 0.66666667, 1.]), array([0., 0.33333333, 0.33333333, 1.]),
         array([0., 0.33333333, 1.]), array([0., 0., 1.])]
-        >>> print(tpr)
         [array([0., 1., 1., 1., 1.]), array([0., 0., 1., 1.]), array([0., 1., 1.]), array([0., 1., 1.])]
-        >>> print(thresholds)
         [array([1.28, 0.28, 0.2, 0.1, 0.05]), array([1.55, 0.55, 0.2, 0.05]), array([1.15, 0.15, 0.05]),
         array([1.75, 0.75, 0.05])]
     """
@@ -129,35 +121,6 @@ class ROC(Metric):
         self.class_num = class_num
         self.pos_label = pos_label
         self._is_update = True
-
-    def _binary_clf_curve(self, preds, target, sample_weights=None, pos_label=1):
-        """Calculate true and false positives per binary classification threshold."""
-        if sample_weights is not None and not isinstance(sample_weights, np.ndarray):
-            sample_weights = np.array(sample_weights)
-
-        if preds.ndim > target.ndim:
-            preds = preds[:, 0]
-        desc_score_indices = np.argsort(-preds)
-
-        preds = preds[desc_score_indices]
-        target = target[desc_score_indices]
-
-        if sample_weights is not None:
-            weight = sample_weights[desc_score_indices]
-        else:
-            weight = 1.
-
-        distinct_value_indices = np.where(preds[1:] - preds[:-1])[0]
-        threshold_idxs = np.pad(distinct_value_indices, (0, 1), constant_values=target.shape[0] - 1)
-        target = np.array(target == pos_label).astype(np.int64)
-        tps = np.cumsum(target * weight, axis=0)[threshold_idxs]
-
-        if sample_weights is not None:
-            fps = np.cumsum((1 - target) * weight, axis=0)[threshold_idxs]
-        else:
-            fps = 1 + threshold_idxs - tps
-
-        return fps, tps, preds[threshold_idxs]
 
     def _roc_eval(self, y_pred, y, class_num, pos_label, sample_weights=None):
         """Computes the ROC curve."""

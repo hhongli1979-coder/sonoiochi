@@ -31,9 +31,6 @@ def auc(x, y, reorder=False):
         area (float): Compute result.
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore.nn.metrics.auc import auc
-        >>> from mindspore.nn.metrics import ROC, auc
         >>> y_pred = np.array([[3, 0, 1], [1, 3, 0], [1, 0, 2]])
         >>> y = np.array([[0, 2, 1], [1, 2, 1], [0, 0, 1]])
         >>> metric = ROC(pos_label=2)
@@ -41,7 +38,6 @@ def auc(x, y, reorder=False):
         >>> metric.update(y_pred, y)
         >>> fpr, tpr, thre = metric.eval()
         >>> output = auc(fpr, tpr)
-        >>> print(output)
         0.5357142857142857
     """
     if not isinstance(x, np.ndarray) or not isinstance(y, np.ndarray):
