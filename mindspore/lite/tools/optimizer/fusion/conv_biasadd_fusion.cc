@@ -201,17 +201,14 @@ const AnfNodePtr ConvBiasaddFusion::Process(const FuncGraphPtr &func_graph, cons
     MS_ASSERT(utils::isa<std::shared_ptr<mindspore::lite::Conv2D>>(primitive_c));
     auto primc = utils::cast<std::shared_ptr<mindspore::lite::Conv2D>>(primitive_c);
     MS_ASSERT(primc != nullptr);
-    primc->SetHasBias(true);
   } else if (type == schema::PrimitiveType_DepthwiseConv2D) {
     MS_ASSERT(utils::isa<std::shared_ptr<mindspore::lite::DepthwiseConv2D>>(primitive_c));
     auto primc = utils::cast<std::shared_ptr<mindspore::lite::DepthwiseConv2D>>(primitive_c);
     MS_ASSERT(primc != nullptr);
-    primc->SetHasBias(true);
   } else if (type == schema::PrimitiveType_DeConv2D) {
     MS_ASSERT(utils::isa<std::shared_ptr<mindspore::lite::DeConv2D>>(primitive_c));
     auto primc = utils::cast<std::shared_ptr<mindspore::lite::DeConv2D>>(primitive_c);
     MS_ASSERT(primc != nullptr);
-    primc->SetHasBias(true);
   } else {
     MS_LOG(ERROR) << "Unsupported opType, " << type;
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(ret);

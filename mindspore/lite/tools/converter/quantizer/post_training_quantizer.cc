@@ -1479,7 +1479,6 @@ STATUS PostTrainingQuantizer::BiasCorrection(const FuncGraphPtr &func_graph) {
             delete[] tensor_data;
             return RET_ERROR;
           }
-          conv2d->hasBias = true;
         } else if (op_type == schema::PrimitiveType_DepthwiseConv2D) {
           auto depthwise_conv2d = primitive_c->primitiveT()->value.AsDepthwiseConv2D();
           if (depthwise_conv2d == nullptr) {
@@ -1487,7 +1486,6 @@ STATUS PostTrainingQuantizer::BiasCorrection(const FuncGraphPtr &func_graph) {
             delete[] tensor_data;
             return RET_ERROR;
           }
-          depthwise_conv2d->hasBias = true;
         }
         delete[] tensor_data;
       } else {
