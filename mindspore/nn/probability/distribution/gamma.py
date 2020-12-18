@@ -61,7 +61,7 @@ class Gamma(Distribution):
         >>> rate_a = Tensor([2.0, 2.0, 2.0], dtype=mindspore.float32)
         >>> concentration_b = Tensor([1.0], dtype=mindspore.float32)
         >>> rate_b = Tensor([1.0, 1.5, 2.0], dtype=mindspore.float32)
-        >>>
+        ...
         >>> # Private interfaces of probability functions corresponding to public interfaces, including
         >>> # `prob`, `log_prob`, `cdf`, `log_cdf`, `survival_function`, and `log_survival`, have the same arguments as follows.
         >>> # Args:

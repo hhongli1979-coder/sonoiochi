@@ -213,7 +213,7 @@ class GradOperation(GradOperation_):
         >>> print(output)
         [[1.4100001 1.5999999 6.6      ]
          [1.4100001 1.5999999 6.6      ]]
-        >>>
+        ...
         >>> class GradNetWrtXY(nn.Cell):
         ...     def __init__(self, net):
         ...         super(GradNetWrtXY, self).__init__()
@@ -222,7 +222,7 @@ class GradOperation(GradOperation_):
         ...     def construct(self, x, y):
         ...         gradient_function = self.grad_op(self.net)
         ...         return gradient_function(x, y)
-        >>>
+        ...
         >>> x = Tensor([[0.8, 0.6, 0.2], [1.8, 1.3, 1.1]], dtype=mstype.float32)
         >>> y = Tensor([[0.11, 3.3, 1.1], [1.1, 0.2, 1.4], [1.1, 2.2, 0.3]], dtype=mstype.float32)
         >>> output = GradNetWrtXY(Net())(x, y)
@@ -233,7 +233,7 @@ class GradOperation(GradOperation_):
         [[ 2.59999990e+00,  2.59999990e+00,  2.59999990e+00],
          [ 1.89999998e+00,  1.89999998e+00,  1.89999998e+00],
          [ 1.30000007e+00,  1.30000007e+00,  1.30000007e+00]]))
-        >>>
+        ...
         >>> class GradNetWrtXYWithSensParam(nn.Cell):
         ...     def __init__(self, net):
         ...         super(GradNetWrtXYWithSensParam, self).__init__()
@@ -243,7 +243,7 @@ class GradOperation(GradOperation_):
         ...     def construct(self, x, y):
         ...         gradient_function = self.grad_op(self.net)
         ...         return gradient_function(x, y, self.grad_wrt_output)
-        >>>
+        ...
         >>> x = Tensor([[0.8, 0.6, 0.2], [1.8, 1.3, 1.1]], dtype=mstype.float32)
         >>> y = Tensor([[0.11, 3.3, 1.1], [1.1, 0.2, 1.4], [1.1, 2.2, 0.3]], dtype=mstype.float32)
         >>> output = GradNetWrtXYWithSensParam(Net())(x, y)
@@ -254,7 +254,7 @@ class GradOperation(GradOperation_):
         [[ 1.51999998e+00,  2.81999993e+00,  2.14000010e+00],
          [ 1.09999990e+00,  2.04999971e+00,  1.54999995e+00],
          [ 9.00000036e-01,  1.54999995e+00,  1.25000000e+00]]))
-        >>>
+        ...
         >>> class GradNetWithWrtParams(nn.Cell):
         ...     def __init__(self, net):
         ...         super(GradNetWithWrtParams, self).__init__()
@@ -264,13 +264,13 @@ class GradOperation(GradOperation_):
         ...     def construct(self, x, y):
         ...         gradient_function = self.grad_op(self.net, self.params)
         ...         return gradient_function(x, y)
-        >>>
+        ...
         >>> x = Tensor([[0.8, 0.6, 0.2], [1.8, 1.3, 1.1]], dtype=mstype.float32)
         >>> y = Tensor([[0.11, 3.3, 1.1], [1.1, 0.2, 1.4], [1.1, 2.2, 0.3]], dtype=mstype.float32)
         >>> output = GradNetWithWrtParams(Net())(x, y)
         >>> print(output)
         (Tensor(shape=[1], dtype=Float32, value= [ 2.15359993e+01]),)
-        >>>
+        ...
         >>> class GradNetWrtInputsAndParams(nn.Cell):
         ...     def __init__(self, net):
         ...         super(GradNetWrtInputsAndParams, self).__init__()
@@ -280,7 +280,7 @@ class GradOperation(GradOperation_):
         ...     def construct(self, x, y):
         ...         gradient_function = self.grad_op(self.net, self.params)
         ...         return gradient_function(x, y)
-        >>>
+        ...
         >>> x = Tensor([[0.1, 0.6, 1.2], [0.5, 1.3, 0.1]], dtype=mstype.float32)
         >>> y = Tensor([[0.12, 2.3, 1.1], [1.3, 0.2, 2.4], [0.1, 2.2, 0.3]], dtype=mstype.float32)
         >>> output = GradNetWrtInputsAndParams(Net())(x, y)
@@ -382,7 +382,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
         >>> from mindspore import Tensor
         >>> from mindspore.ops import Primitive, operations as P
         >>> from mindspore import dtype as mstype
-        >>>
+        ...
         >>> tensor_add = P.TensorAdd()
         >>> add = MultitypeFuncGraph('add')
         >>> @add.register("Number", "Number")
@@ -472,12 +472,12 @@ class HyperMap(HyperMap_):
         >>> nest_tensor_list = ((Tensor(1, mstype.float32), Tensor(2, mstype.float32)),
         ... (Tensor(3, mstype.float32), Tensor(4, mstype.float32)))
         >>> # square all the tensor in the nested list
-        >>>
+        ...
         >>> square = MultitypeFuncGraph('square')
         >>> @square.register("Tensor")
         ... def square_tensor(x):
         ...     return F.square(x)
-        >>>
+        ...
         >>> common_map = HyperMap()
         >>> output = common_map(square, nest_tensor_list)
         >>> print(output)
@@ -535,12 +535,12 @@ class Map(Map_):
         >>> from mindspore import dtype as mstype
         >>> tensor_list = (Tensor(1, mstype.float32), Tensor(2, mstype.float32), Tensor(3, mstype.float32))
         >>> # square all the tensor in the list
-        >>>
+        ...
         >>> square = MultitypeFuncGraph('square')
         >>> @square.register("Tensor")
         ... def square_tensor(x):
         ...     return F.square(x)
-        >>>
+        ...
         >>> common_map = Map()
         >>> output = common_map(square, tensor_list)
         >>> print(output)

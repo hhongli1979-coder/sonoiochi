@@ -1908,13 +1908,13 @@ class RefToEmbed(Primitive):
 
     Examples:
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.weight = mindspore.Parameter(1.0, name='weight')
-        >>>
-        >>>     def construct(self):
-        >>>         key = RefToEmbed()(self.weight)
-        >>>         return key, self.weight
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.weight = mindspore.Parameter(1.0, name='weight')
+        ...
+        ...     def construct(self):
+        ...         key = RefToEmbed()(self.weight)
+        ...         return key, self.weight
     """
     __mindspore_signature__ = (
         sig.make_sig('variable', sig.sig_rw.RW_REF),

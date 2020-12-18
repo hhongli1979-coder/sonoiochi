@@ -54,7 +54,7 @@ class TransformToBNN:
         ...         x = self.flatten(x)
         ...         out = self.fc(x)
         ...         return out
-        >>>
+        ...
         >>> net = Net()
         >>> criterion = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
         >>> optim = Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)

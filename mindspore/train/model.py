@@ -113,7 +113,7 @@ class Model:
         ...         x = self.relu(self.fc2(x))
         ...         x = self.fc3(x)
         ...         return x
-        >>>
+        ...
         >>> net = Net()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)

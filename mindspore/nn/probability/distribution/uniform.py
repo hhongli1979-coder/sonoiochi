@@ -54,7 +54,7 @@ class Uniform(Distribution):
         >>> # A Uniform distribution can be initialized without arguments.
         >>> # In this case, `high` and `low` must be passed in through arguments during function calls.
         >>> u2 = msd.Uniform(dtype=mindspore.float32)
-        >>>
+        ...
         >>> # Here are some tensors used below for testing
         >>> value = Tensor([0.5, 0.8], dtype=mindspore.float32)
         >>> low_a = Tensor([0., 0.], dtype=mindspore.float32)

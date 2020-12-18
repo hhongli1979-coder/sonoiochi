@@ -83,7 +83,7 @@ class DynamicLossScaleUpdateCell(Cell):
         >>> from mindspore import Tensor, Parameter, nn
         >>> from mindspore.ops import operations as P
         >>> from mindspore.nn.wrap.cell_wrapper import WithLossCell
-        >>>
+        ...
         >>> class Net(nn.Cell):
         ...     def __init__(self, in_features, out_features):
         ...         super(Net, self).__init__()
@@ -168,7 +168,7 @@ class FixedLossScaleUpdateCell(Cell):
         >>> from mindspore import Tensor, Parameter, nn
         >>> from mindspore.ops import operations as P
         >>> from mindspore.nn.wrap.cell_wrapper import WithLossCell
-        >>>
+        ...
         >>> class Net(nn.Cell):
         ...     def __init__(self, in_features, out_features):
         ...         super(Net, self).__init__()
@@ -239,7 +239,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         >>> from mindspore.ops import operations as P
         >>> from mindspore.nn.wrap.cell_wrapper import WithLossCell
         >>> from mindspore.common import dtype as mstype
-        >>>
+        ...
         >>> class Net(nn.Cell):
         ...     def __init__(self, in_features, out_features):
         ...         super(Net, self).__init__()
@@ -262,7 +262,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         >>> input = Tensor(np.ones([out_features, in_features]), mindspore.float32)
         >>> labels = Tensor(np.ones([out_features,]), mindspore.float32)
         >>> output = train_network(input, labels)
-        >>>
+        ...
         >>> #2) when the type of scale_sense is Tensor:
         >>> net = Net(in_features, out_features)
         >>> loss = nn.MSELoss()

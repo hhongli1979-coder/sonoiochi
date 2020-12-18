@@ -65,7 +65,7 @@ class Profiler:
         >>> from mindspore.profiler import Profiler
         >>> import mindspore.context
         >>> context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",
-        >>>                     device_id=int(os.environ["DEVICE_ID"]))
+        ...                     device_id=int(os.environ["DEVICE_ID"]))
         >>> profiler = Profiler()
         >>> model = Model()
         >>> model.train()
@@ -139,7 +139,7 @@ class Profiler:
             >>> from mindspore.profiler import Profiler
             >>> import mindspore.context
             >>> context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",
-            >>>                     device_id=int(os.environ["DEVICE_ID"]))
+            ...                     device_id=int(os.environ["DEVICE_ID"]))
             >>> profiler = Profiler()
             >>> model = Model()
             >>> model.train()

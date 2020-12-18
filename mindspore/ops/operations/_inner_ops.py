@@ -391,18 +391,18 @@ class Send(PrimitiveWithInfer):
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
         >>> import numpy as np
-        >>>
+        ...
         >>> init()
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.depend = ops.Depend()
-        >>>         self.send = ops.Send(st_tag=0, dest_rank=8, group="hccl_world_group")
-        >>>
-        >>>     def construct(self, x):
-        >>>         out = self.depend(x, self.send(x))
-        >>>         return out
-        >>>
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.depend = ops.Depend()
+        ...         self.send = ops.Send(st_tag=0, dest_rank=8, group="hccl_world_group")
+        ...
+        ...     def construct(self, x):
+        ...         out = self.depend(x, self.send(x))
+        ...         return out
+        ...
         >>> input_ = Tensor(np.ones([2, 8]).astype(np.float32))
         >>> net = Net()
         >>> output = net(input_)
@@ -448,18 +448,18 @@ class Receive(PrimitiveWithInfer):
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
         >>> import numpy as np
-        >>>
+        ...
         >>> init()
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.recv = ops.Receive(st_tag=0, src_rank=0, shape=[2, 8], dtype=np.float32,
-        >>>                               group="hccl_world_group")
-        >>>
-        >>>     def construct(self):
-        >>>         out = self.recv()
-        >>>         return out
-        >>>
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.recv = ops.Receive(st_tag=0, src_rank=0, shape=[2, 8], dtype=np.float32,
+        ...                               group="hccl_world_group")
+        ...
+        ...     def construct(self):
+        ...         out = self.recv()
+        ...         return out
+        ...
         >>> net = Net()
         >>> output = net()
     """
@@ -601,16 +601,16 @@ class GpuConvertToDynamicShape(PrimitiveWithCheck):
     Examples:
           >>> # make a model, since dynamic shape operators must be in GRAPH_MODE
           >>> class TestDynamicShapeReshapeNet(nn.Cell):
-          >>>     def __init__(self):
-          >>>         super(TestDynamicShapeReshapeNet, self).__init__()
-          >>>         self.convert_to_dynamic_shape = inner.GpuConvertToDynamicShape()
-          >>>         # suppose we are testing Reshape op
-          >>>         self.reshape = P.Reshape()
-          >>>
-          >>>     def construct(self, input, new_shape):
-          >>>         dynamic_shape_input = self.convert_to_dynamic_shape(input)
-          >>>         reshaped_input = self.reshape(input, new_shape)
-          >>>
+          ...     def __init__(self):
+          ...         super(TestDynamicShapeReshapeNet, self).__init__()
+          ...         self.convert_to_dynamic_shape = inner.GpuConvertToDynamicShape()
+          ...         # suppose we are testing Reshape op
+          ...         self.reshape = P.Reshape()
+          ...
+          ...     def construct(self, input, new_shape):
+          ...         dynamic_shape_input = self.convert_to_dynamic_shape(input)
+          ...         reshaped_input = self.reshape(input, new_shape)
+          ...
           >>> context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
           >>> input = Tensor(np.array([0, 1, 2, 3])
           >>> new_shape = (2, 2)
@@ -644,15 +644,15 @@ class ErrorOnDynamicShapeInput(PrimitiveWithInfer):
     Examples:
           >>> # make a model, since dynamic shape operators must be in GRAPH_MODE
           >>> class AssertDynamicShapeNet(nn.Cell):
-          >>>     def __init__(self):
-          >>>         super(AssertDynamicShapeNet, self).__init__()
-          >>>         self.convert_to_dynamic_shape = inner.GpuConvertToDynamicShape()
-          >>>         self.error_on_dynamic_shape_input = inner.ErrorOnDynamicShapeInput()
-          >>>
-          >>>     def construct(self, input, new_shape):
-          >>>         dynamic_shape_input = self.convert_to_dynamic_shape(input)
-          >>>         self.error_on_dynamic_shape_input(dynamic_shape_input)
-          >>>
+          ...     def __init__(self):
+          ...         super(AssertDynamicShapeNet, self).__init__()
+          ...         self.convert_to_dynamic_shape = inner.GpuConvertToDynamicShape()
+          ...         self.error_on_dynamic_shape_input = inner.ErrorOnDynamicShapeInput()
+          ...
+          ...     def construct(self, input, new_shape):
+          ...         dynamic_shape_input = self.convert_to_dynamic_shape(input)
+          ...         self.error_on_dynamic_shape_input(dynamic_shape_input)
+          ...
           >>> context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
           >>> input = Tensor(np.array([0])
           >>> net = TestDynamicShapeReshapeNet()

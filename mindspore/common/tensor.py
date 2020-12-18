@@ -391,7 +391,7 @@ class RowTensor:
         ...     def construct(self, indices, values):
         ...         x = RowTensor(indices, values, self.dense_shape)
         ...         return x.values, x.indices, x.dense_shape
-        >>>
+        ...
         >>> indices = Tensor([0])
         >>> values = Tensor([[1, 2]], dtype=ms.float32)
         >>> out = Net((3, 2))(indices, values)
@@ -455,7 +455,7 @@ class SparseTensor:
         ...     def construct(self, indices, values):
         ...         x = SparseTensor(indices, values, self.dense_shape)
         ...         return x.values, x.indices, x.dense_shape
-        >>>
+        ...
         >>> indices = Tensor([[0, 1], [1, 2]])
         >>> values = Tensor([1, 2], dtype=ms.float32)
         >>> out = Net((3, 4))(indices, values)
