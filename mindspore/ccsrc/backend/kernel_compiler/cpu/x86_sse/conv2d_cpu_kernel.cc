@@ -192,6 +192,10 @@ void Conv2dCPUKernel::FreeTmpBuffer() {
     free(packed_weight_);
     packed_weight_ = nullptr;
   }
+  if (bias_data_ != nullptr) {
+    free(bias_data_);
+    bias_data_ = nullptr;
+  }
 }
 
 bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -208,7 +212,6 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   if(isInit) {
     int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
     //#ifdef ENABLE_AVX
-
     RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
                         conv_param_->input_channel_ * kernel_plane);
     //#else
@@ -228,6 +231,9 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
 
   //
   auto ctx = session::Context::GetInstance();
+  auto t2=std::chrono::steady_clock::now();
+  MS_LOG(INFO) << "Conv2d excution start time:"<<std::chrono::duration<double,std::micro>(t2-t1).count()<<dr_us;
+  t1=std::chrono::steady_clock::now();
   auto ret = ParallelLaunch(ctx->GetThreadPoolPtr(), ConvolutionRun, this, thread_count_);
   //FreeTmpBuffer();
   if (ret != 0) {
@@ -238,7 +244,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   //run code
   auto t2=std::chrono::steady_clock::now();
   double dr_us=std::chrono::duration<double,std::micro>(t2-t1).count();
-  MS_LOG(INFO) << "Conv2d excution time:"<<dr_us;
+  MS_LOG(INFO) << "Conv2d excution end time:"<<dr_us;
 
   return true;
 }
