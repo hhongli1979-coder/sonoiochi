@@ -1,4 +1,4 @@
-# !/usr/bin/env bash
+#!/usr/bin/env bash
 echo "$1 $2"
 
 if [ $# != 1 ] && [ $# != 2 ]
