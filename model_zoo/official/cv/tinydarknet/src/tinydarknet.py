@@ -105,7 +105,7 @@ class TinyDarkNet(nn.Cell):
 
         self.maxpool2d = nn.MaxPool2d(kernel_size=2, stride=2, pad_mode="same")
         self.avgpool2d = P.ReduceMean(keep_dims=True)
-                                             
+
         self.flatten = nn.Flatten()
         # self.classifier = nn.Dense(1024, num_classes, weight_init=weight_variable(),
                                     # bias_init=weight_variable())
