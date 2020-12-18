@@ -775,7 +775,7 @@ void RowMajor2Col6Major(const float *src_ptr, float *dst_ptr, size_t row, size_t
       float *dst_c = dst_r + ci * C6NUM;
 
       /* 6x8 row-major to col-major */
-#ifdef ENABLE_AVX
+//#ifdef ENABLE_AVX
       __m256 src0 = _mm256_loadu_ps(src_c);
       __m256 src1 = _mm256_loadu_ps(src_c + col);
       __m256 src2 = _mm256_loadu_ps(src_c + 2 * col);
@@ -824,13 +824,13 @@ void RowMajor2Col6Major(const float *src_ptr, float *dst_ptr, size_t row, size_t
       _mm_storeu_ps(dst_c + 36, res9);
       _mm_storeu_ps(dst_c + 40, res10);
       _mm_storeu_ps(dst_c + 44, res11);
-#else
-      for (int tr = 0; tr < C6NUM; tr++) {
-        for (int tc = 0; tc < C8NUM; tc++) {
-          dst_c[tc * C6NUM + tr] = src_c[tr * col + tc];
-        }
-      }
-#endif
+//#else
+//      for (int tr = 0; tr < C6NUM; tr++) {
+//        for (int tc = 0; tc < C8NUM; tc++) {
+//          dst_c[tc * C6NUM + tr] = src_c[tr * col + tc];
+//        }
+//      }
+//#endif
     }
     for (; ci < col; ci++) {
       const float *src_c = src_r + ci;
@@ -1012,7 +1012,7 @@ void MatMul12x8(const float *a, const float *b, float *dst, const float *bias, A
   return;
 }
 
-#ifdef ENABLE_AVX
+//#ifdef ENABLE_AVX
 #ifdef WIN32
 void MatMul6x16(const float *a, const float *b, float *dst, const float *bias, ActType act_type, int deep, int row,
                 int col, int stride, int out_type) {
@@ -1038,7 +1038,7 @@ void MatMul6x16(const float *a, const float *b, float *dst, const float *bias, A
   return;
 }
 #endif
-#endif
+//#endif
 
 void MatMul4x8(const float *a, const float *b, float *dst, const float *bias, ActType act_type, int deep, int row,
                int col, int stride, int out_type) {
