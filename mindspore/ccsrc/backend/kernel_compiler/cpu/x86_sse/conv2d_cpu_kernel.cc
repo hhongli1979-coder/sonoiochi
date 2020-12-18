@@ -92,14 +92,14 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   conv_param_->stride_w_ = stride;
   conv_param_->dilation_h_ = dilation;
   conv_param_->dilation_w_ = dilation;
-  conv_param_->pad_u_ = int_padding_l[0];
-  conv_param_->pad_d_ = int_padding_l[1];
-  conv_param_->pad_l_ = int_padding_r[0];
-  conv_param_->pad_r_ = int_padding_r[1];
-//  conv_param_->pad_u_ = int_padding_l[1];  // padding_l ([front, top] left) pad_u_ -> pad_up_
-//  conv_param_->pad_d_ = int_padding_r[1];  // padding_r ([back, bottom], right) pad_d_ ->pad_down_
-//  conv_param_->pad_l_ = int_padding_l[0];  // padding_l ([front, top] left) pad_l_ -> pad_left_
-//  conv_param_->pad_r_ = int_padding_r[0];  // padding_r ([back, bottom], right) pad_r_ ->pad_right_
+//  conv_param_->pad_u_ = int_padding_l[0];
+//  conv_param_->pad_d_ = int_padding_l[1];
+//  conv_param_->pad_l_ = int_padding_r[0];
+//  conv_param_->pad_r_ = int_padding_r[1];
+  conv_param_->pad_u_ = int_padding_l[1];  // padding_l ([front, top] left) pad_u_ -> pad_up_
+  conv_param_->pad_d_ = int_padding_r[1];  // padding_r ([back, bottom], right) pad_d_ ->pad_down_
+  conv_param_->pad_l_ = int_padding_l[0];  // padding_l ([front, top] left) pad_l_ -> pad_left_
+  conv_param_->pad_r_ = int_padding_r[0];  // padding_r ([back, bottom], right) pad_r_ ->pad_right_
 //  conv_param_->group_;
 //  conv_param_->tile_num_;
 //  conv_param_->input_unit_;
