@@ -241,7 +241,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   }
 
   //run code
-  auto t2=std::chrono::steady_clock::now();
+  t2=std::chrono::steady_clock::now();
   double dr_us=std::chrono::duration<double,std::micro>(t2-t1).count();
   MS_LOG(INFO) << "Conv2d excution end time:"<<dr_us;
 
