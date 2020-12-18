@@ -18,7 +18,11 @@ import mindspore.ops.operations as P
 import mindspore.common.dtype as mstype
 from mindspore import Tensor
 from mindspore.nn.loss.loss import _Loss
+<<<<<<< HEAD
 from ..config import config
+=======
+from src.config import config
+>>>>>>> b7ec7576f... fixing pylint issues
 import math
 import numpy as np
 
@@ -144,11 +148,19 @@ class DiceLoss(_Loss):
 
     def tversky_loss(input_params, target, training_mask):
         '''
+<<<<<<< HEAD
+=======
+
+>>>>>>> b7ec7576f... fixing pylint issues
         :param input: [N, H, W]
         :param target: [N, H, W]
         :param mask: [N, H, W]
         :return:
         '''
+<<<<<<< HEAD
+=======
+
+>>>>>>> b7ec7576f... fixing pylint issues
         smooth = 1
         alpha = 0.8
         beta = 1 - alpha
@@ -211,12 +223,20 @@ class DiceLoss(_Loss):
 
     def loss_func(self, model_predict, gt_texts, gt_kernels, training_masks):
         '''
+<<<<<<< HEAD
+=======
+
+>>>>>>> b7ec7576f... fixing pylint issues
         :param model_predict: [N * 7 * H * W]
         :param gt_texts: [N * H * W]
         :param gt_kernels:[N * 6 * H * W]
         :param training_masks:[N * H * W]
         :return:
         '''
+<<<<<<< HEAD
+=======
+
+>>>>>>> b7ec7576f... fixing pylint issues
         texts = self.slice(model_predict, (0, 0, 0, 0), (self.batch_size, 1, 640, 640))
         texts = self.reshape(texts, (self.batch_size, 640, 640))
         selected_masks_text = self.ohem_batch(texts, gt_texts, training_masks)
