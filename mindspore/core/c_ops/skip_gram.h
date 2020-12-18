@@ -35,12 +35,12 @@ class SkipGram : public PrimitiveC {
   SkipGram() : PrimitiveC(kNameSkipGram) {}
   ~SkipGram() = default;
   MS_DECLARE_PARENT(SkipGram, PrimitiveC);
-  void Init(const bool &include_all_grams, const int64_t &max_skip_size, const int64_t &ngram_size);
-  void set_include_all_grams(const bool &include_all_grams);
+  void Init(const bool include_all_grams, const int64_t max_skip_size, const int64_t ngram_size);
+  void set_include_all_grams(const bool include_all_grams);
   bool get_include_all_grams() const;
-  void set_max_skip_size(const int64_t &max_skip_size);
+  void set_max_skip_size(const int64_t max_skip_size);
   int64_t get_max_skip_size() const;
-  void set_ngram_size(const int64_t &ngram_size);
+  void set_ngram_size(const int64_t ngram_size);
   int64_t get_ngram_size() const;
 };
 }  // namespace mindspore

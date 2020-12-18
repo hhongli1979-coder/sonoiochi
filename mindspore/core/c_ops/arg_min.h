@@ -33,8 +33,8 @@ class ArgMin : public PrimitiveC {
   explicit ArgMin(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x"}, {"output"}); }
   ~ArgMin() = default;
   MS_DECLARE_PARENT(ArgMin, PrimitiveC);
-  void Init(const bool &keep_dims, int64_t axis = -1);
-  void set_axis(int64_t axis);
+  void Init(const bool keep_dims, int64_t axis = -1);
+  void set_axis(const int64_t axis);
   void set_keep_dims(const bool &keep_dims);
   int64_t get_axis();
   bool get_keep_dims();

@@ -18,10 +18,10 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void Conv2DBackpropFilterFusion::Init(const int64_t &out_channel, const std::vector<int64_t> &kernel_size,
-                                      const PadMode &pad_mode, const int64_t &pad, const std::vector<int64_t> &pad_list,
-                                      const int64_t &mode, const std::vector<int64_t> &stride,
-                                      const std::vector<int64_t> &dilation, const int64_t &group, const Format &format,
+void Conv2DBackpropFilterFusion::Init(const int64_t out_channel, const std::vector<int64_t> &kernel_size,
+                                      const PadMode &pad_mode, const int64_t pad, const std::vector<int64_t> &pad_list,
+                                      const int64_t mode, const std::vector<int64_t> &stride,
+                                      const std::vector<int64_t> &dilation, const int64_t group, const Format &format,
                                       const ActivationType activation_type, bool has_bias) {
   set_out_channel(out_channel);
   set_kernel_size(kernel_size);

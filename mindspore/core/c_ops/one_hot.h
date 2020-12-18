@@ -27,8 +27,8 @@ class OneHot : public PrimitiveC {
   OneHot() : PrimitiveC(kNameOneHot) { InitIOName({"indices", "depth", "on_value", "off_value"}, {"ouput"}); }
   ~OneHot() = default;
   MS_DECLARE_PARENT(OneHot, PrimitiveC);
-  void Init(int64_t axis);
-  void set_axis(int64_t axis);
+  void Init(const int64_t axis);
+  void set_axis(const int64_t axis);
   int64_t get_axis();
 };
 }  // namespace mindspore

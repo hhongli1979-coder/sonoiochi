@@ -31,9 +31,9 @@ class FakeQuantWithMinMaxVarsPerChannel : public PrimitiveC {
   FakeQuantWithMinMaxVarsPerChannel() : PrimitiveC(kNameFakeQuantWithMinMaxVarsPerChannel) {}
   ~FakeQuantWithMinMaxVarsPerChannel() = default;
   MS_DECLARE_PARENT(FakeQuantWithMinMaxVarsPerChannel, PrimitiveC);
-  void Init(int64_t num_bits = 8, const bool &narrow_range = false);
-  void set_num_bits(int64_t num_bits);
-  void set_narrow_range(const bool &narrow_range);
+  void Init(const int64_t num_bits = 8, const bool narrow_range = false);
+  void set_num_bits(const int64_t num_bits);
+  void set_narrow_range(const bool narrow_range);
   int64_t get_num_bits() const;
   bool get_narrow_range() const;
 };

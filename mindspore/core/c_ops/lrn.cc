@@ -25,7 +25,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void Lrn::set_depth_radius(const int64_t &depth_radius) {
+void Lrn::set_depth_radius(const int64_t depth_radius) {
   CheckAndConvertUtils::CheckInteger(kDepthRadius, depth_radius, kGreaterEqual, 0, this->name());
   this->AddAttr(kDepthRadius, MakeValue(depth_radius));
 }
@@ -35,21 +35,21 @@ int64_t Lrn::get_depth_radius() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-void Lrn::set_bias(const float &bias) { this->AddAttr(kBias, MakeValue(bias)); }
+void Lrn::set_bias(const float bias) { this->AddAttr(kBias, MakeValue(bias)); }
 
 float Lrn::get_bias() const {
   auto value_ptr = GetAttr(kBias);
   return GetValue<float>(value_ptr);
 }
 
-void Lrn::set_alpha(const float &alpha) { this->AddAttr(kAlpha, MakeValue(alpha)); }
+void Lrn::set_alpha(const float alpha) { this->AddAttr(kAlpha, MakeValue(alpha)); }
 
 float Lrn::get_alpha() const {
   auto value_ptr = GetAttr(kAlpha);
   return GetValue<float>(value_ptr);
 }
 
-void Lrn::set_beta(const float &beta) { this->AddAttr(kBeta, MakeValue(beta)); }
+void Lrn::set_beta(const float beta) { this->AddAttr(kBeta, MakeValue(beta)); }
 
 float Lrn::get_beta() const {
   auto value_ptr = GetAttr(kBeta);
@@ -64,7 +64,7 @@ std::string Lrn::get_norm_region() const {
   auto value_ptr = GetAttr(kNormRegion);
   return GetValue<std::string>(value_ptr);
 }
-void Lrn::Init(const int64_t &depth_radius, const float &bias, const float &alpha, const float &beta,
+void Lrn::Init(const int64_t depth_radius, const float bias, const float alpha, const float beta,
                const std::string &norm_region) {
   this->set_depth_radius(depth_radius);
   this->set_bias(bias);

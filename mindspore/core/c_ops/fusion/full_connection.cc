@@ -19,19 +19,19 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void FullConnection::set_has_bias(const bool &has_bias) { this->AddAttr(kHasBias, MakeValue(has_bias)); }
+void FullConnection::set_has_bias(const bool has_bias) { this->AddAttr(kHasBias, MakeValue(has_bias)); }
 bool FullConnection::get_has_bias() const {
   auto value_ptr = GetAttr(kHasBias);
   return GetValue<bool>(value_ptr);
 }
 
-void FullConnection::set_axis(const int64_t &axis) { this->AddAttr(kAxis, MakeValue(axis)); }
+void FullConnection::set_axis(const int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
 int64_t FullConnection::get_axis() const {
   auto value_ptr = GetAttr(kAxis);
   return GetValue<int64_t>(value_ptr);
 }
 
-void FullConnection::set_use_axis(const bool &use_axis) { this->AddAttr(kUseAxis, MakeValue(use_axis)); }
+void FullConnection::set_use_axis(const bool use_axis) { this->AddAttr(kUseAxis, MakeValue(use_axis)); }
 bool FullConnection::get_use_axis() const {
   auto value_ptr = GetAttr(kUseAxis);
   return GetValue<bool>(value_ptr);
@@ -46,7 +46,7 @@ ActivationType FullConnection::get_activation_type() const {
   auto value_ptr = GetAttr(kActivationType);
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
-void FullConnection::Init(const bool &has_bias, const int64_t &axis, const bool &use_axis,
+void FullConnection::Init(const bool has_bias, const int64_t axis, const bool use_axis,
                           const ActivationType activation_type) {
   this->set_has_bias(has_bias);
   this->set_axis(axis);

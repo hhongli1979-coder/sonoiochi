@@ -19,9 +19,11 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void Loop::Init(int64_t sub_graph_index) { this->set_sub_graph_index(sub_graph_index); }
+void Loop::Init(const int64_t sub_graph_index) { this->set_sub_graph_index(sub_graph_index); }
 
-void Loop::set_sub_graph_index(int64_t sub_graph_index) { this->AddAttr(kSubGraphIndex, MakeValue(sub_graph_index)); }
+void Loop::set_sub_graph_index(const int64_t sub_graph_index) {
+  this->AddAttr(kSubGraphIndex, MakeValue(sub_graph_index));
+}
 
 int64_t Loop::get_sub_graph_index() const {
   auto value_ptr = this->GetAttr(kSubGraphIndex);

@@ -24,35 +24,35 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void Range::set_d_type(const int64_t &d_type) { this->AddAttr(kDType, MakeValue(d_type)); }
+void Range::set_d_type(const int64_t d_type) { this->AddAttr(kDType, MakeValue(d_type)); }
 
 int64_t Range::get_d_type() const {
   auto value_ptr = GetAttr(kDType);
   return GetValue<int64_t>(value_ptr);
 }
 
-void Range::set_start(const int64_t &start) { this->AddAttr(kStart, MakeValue(start)); }
+void Range::set_start(const int64_t start) { this->AddAttr(kStart, MakeValue(start)); }
 
 int64_t Range::get_start() const {
   auto value_ptr = GetAttr(kStart);
   return GetValue<int64_t>(value_ptr);
 }
 
-void Range::set_limit(const int64_t &limit) { this->AddAttr(kLimit, MakeValue(limit)); }
+void Range::set_limit(const int64_t limit) { this->AddAttr(kLimit, MakeValue(limit)); }
 
 int64_t Range::get_limit() const {
   auto value_ptr = GetAttr(kLimit);
   return GetValue<int64_t>(value_ptr);
 }
 
-void Range::set_delta(const int64_t &delta) { this->AddAttr(kDelta, MakeValue(delta)); }
+void Range::set_delta(const int64_t delta) { this->AddAttr(kDelta, MakeValue(delta)); }
 
 int64_t Range::get_delta() const {
   auto value_ptr = GetAttr(kDelta);
   return GetValue<int64_t>(value_ptr);
 }
 
-void Range::Init(const int64_t &d_type, const int64_t &start, const int64_t &limit, const int64_t &delta) {
+void Range::Init(const int64_t d_type, const int64_t start, const int64_t limit, const int64_t delta) {
   this->set_d_type(d_type);
   this->set_start(start);
   this->set_limit(limit);

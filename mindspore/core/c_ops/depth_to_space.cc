@@ -24,7 +24,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void DepthToSpace::set_block_size(const int64_t &block_size) {
+void DepthToSpace::set_block_size(const int64_t block_size) {
   CheckAndConvertUtils::Check(kBlockSize, block_size, kGreaterEqual, "", 2, this->name());
   this->AddAttr(kBlockSize, MakeValue(block_size));
 }
@@ -43,7 +43,7 @@ Format DepthToSpace::get_format() const {
   return Format(GetValue<int64_t>(value_ptr));
 }
 
-void DepthToSpace::Init(const int64_t &block_size, const Format &format) {
+void DepthToSpace::Init(const int64_t block_size, const Format &format) {
   this->set_block_size(block_size);
   this->set_format(format);
 }

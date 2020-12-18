@@ -30,16 +30,17 @@ class Proposal : public PrimitiveC {
   ~Proposal() = default;
   MS_DECLARE_PARENT(Proposal, PrimitiveC);
 
-  void Init(float feat_stride, float base_size, float min_size, const std::vector<float> &ratio,
-            const std::vector<float> &scale, int64_t pre_nms_topn, int64_t post_nms_topn, float nms_thresh);
-  void set_feat_stride(float feat_stride);
-  void set_base_size(float base_size);
-  void set_min_size(float min_size);
+  void Init(const float feat_stride, const float base_size, const float min_size, const std::vector<float> &ratio,
+            const std::vector<float> &scale, const int64_t pre_nms_topn,
+            const int64_t post_nms_topn, const float nms_thresh);
+  void set_feat_stride(const float feat_stride);
+  void set_base_size(const float base_size);
+  void set_min_size(const float min_size);
   void set_ratio(const std::vector<float> &ratio);
   void set_scale(const std::vector<float> &scale);
-  void set_pre_nms_topn(int64_t pre_nms_topn);
-  void set_post_nms_topn(int64_t post_nms_topn);
-  void set_nms_thresh(float nms_thresh);
+  void set_pre_nms_topn(const int64_t pre_nms_topn);
+  void set_post_nms_topn(const int64_t post_nms_topn);
+  void set_nms_thresh(const float nms_thresh);
   float get_feat_stride();
   float get_base_size();
   float get_min_size();

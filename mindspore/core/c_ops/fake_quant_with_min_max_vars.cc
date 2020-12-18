@@ -20,12 +20,12 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void FakeQuantWithMinMaxVars::Init(const bool &narrow_range, int64_t num_bits) {
+void FakeQuantWithMinMaxVars::Init(const bool narrow_range, const int64_t num_bits) {
   this->set_narrow_range(narrow_range);
   this->set_num_bits(num_bits);
 }
 
-void FakeQuantWithMinMaxVars::set_narrow_range(const bool &narrow_range) {
+void FakeQuantWithMinMaxVars::set_narrow_range(const bool narrow_range) {
   this->AddAttr(kNarrowRange, MakeValue(narrow_range));
 }
 
@@ -34,7 +34,7 @@ bool FakeQuantWithMinMaxVars::get_narrow_range() const {
   return GetValue<bool>(value_ptr);
 }
 
-void FakeQuantWithMinMaxVars::set_num_bits(int64_t num_bits) { this->AddAttr(kNumBits, MakeValue(num_bits)); }
+void FakeQuantWithMinMaxVars::set_num_bits(const int64_t num_bits) { this->AddAttr(kNumBits, MakeValue(num_bits)); }
 
 int64_t FakeQuantWithMinMaxVars::get_num_bits() const {
   auto value_ptr = this->GetAttr(kNumBits);

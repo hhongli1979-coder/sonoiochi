@@ -35,8 +35,8 @@ class NonMaxSuppression : public PrimitiveC {
   NonMaxSuppression() : PrimitiveC(kNameNonMaxSuppression) {}
   ~NonMaxSuppression() = default;
   MS_DECLARE_PARENT(NonMaxSuppression, PrimitiveC);
-  void Init(const int64_t &center_point_box = 0);
-  void set_center_point_box(const int64_t &center_point_box);
+  void Init(const int64_t center_point_box = 0);
+  void set_center_point_box(const int64_t center_point_box);
   int64_t get_center_point_box() const;
 };
 }  // namespace mindspore

@@ -20,27 +20,27 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void While::Init(int64_t cond_subgraph_index, int64_t body_subgraph_index) {
+void While::Init(const int64_t  cond_subgraph_index, const int64_t  body_subgraph_index) {
   this->set_cond_subgraph_index(cond_subgraph_index);
   this->set_body_subgraph_index(body_subgraph_index);
 }
 
-void While::set_cond_subgraph_index(int64_t cond_subgraph_index) {
+void While::set_cond_subgraph_index(const int64_t  cond_subgraph_index) {
   this->AddAttr(kCondSubgraphIndex, MakeValue(cond_subgraph_index));
 }
 
-int64_t While::get_cond_subgraph_index() const {
+const int64_t  While::get_cond_subgraph_index() const {
   auto value_ptr = this->GetAttr(kCondSubgraphIndex);
-  return GetValue<int64_t>(value_ptr);
+  return GetValue<const int64_t >(value_ptr);
 }
 
-void While::set_body_subgraph_index(int64_t body_subgraph_index) {
+void While::set_body_subgraph_index(const int64_t  body_subgraph_index) {
   this->AddAttr(kBodySubgraphIndex, MakeValue(body_subgraph_index));
 }
 
-int64_t While::get_body_subgraph_index() const {
+const int64_t  While::get_body_subgraph_index() const {
   auto value_ptr = this->GetAttr(kBodySubgraphIndex);
-  return GetValue<int64_t>(value_ptr);
+  return GetValue<const int64_t >(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameWhile, While);
 }  // namespace mindspore

@@ -31,19 +31,20 @@ class PriorBox : public PrimitiveC {
   MS_DECLARE_PARENT(PriorBox, PrimitiveC);
 
   void Init(const std::vector<int64_t> &min_sizes, const std::vector<int64_t> &max_sizes,
-            const std::vector<float> &aspect_ratios, const std::vector<float> &variances, int64_t image_size_w,
-            int64_t image_size_h, float step_w, float step_h, bool clip, bool flip, float offset);
+            const std::vector<float> &aspect_ratios, const std::vector<float> &variances,
+            const int64_t image_size_w, const int64_t image_size_h, const float step_w, const float step_h,
+            const bool clip, const bool flip, const float offset);
   void set_min_sizes(const std::vector<int64_t> &min_sizes);
   void set_max_sizes(const std::vector<int64_t> &max_sizes);
   void set_aspect_ratios(const std::vector<float> &aspect_ratios);
   void set_variances(const std::vector<float> &variances);
-  void set_image_size_w(int64_t image_size_w);
-  void set_image_size_h(int64_t image_size_h);
-  void set_step_w(float step_w);
-  void set_step_h(float step_h);
-  void set_clip(bool clip);
-  void set_flip(bool flip);
-  void set_offset(float offset);
+  void set_image_size_w(const int64_t image_size_w);
+  void set_image_size_h(const int64_t image_size_h);
+  void set_step_w(const float step_w);
+  void set_step_h(const float step_h);
+  void set_clip(const bool clip);
+  void set_flip(const bool flip);
+  void set_offset(const float offset);
   std::vector<int64_t> get_min_sizes() const;
   std::vector<int64_t> get_max_sizes() const;
   std::vector<float> get_aspect_ratios() const;

@@ -27,8 +27,8 @@ class Dropout : public PrimitiveC {
   Dropout() : PrimitiveC(kNameDropout) {}
   ~Dropout() = default;
   MS_DECLARE_PARENT(Dropout, PrimitiveC);
-  void Init(float keep_prob = 0.5);
-  void set_keep_prob(float keep_prob);
+  void Init(const float keep_prob = 0.5);
+  void set_keep_prob(const float keep_prob);
   float get_keep_prob();
 };
 }  // namespace mindspore

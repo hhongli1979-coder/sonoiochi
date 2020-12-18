@@ -28,10 +28,10 @@ class SGD : public PrimitiveC {
   SGD() : PrimitiveC(kNameSGD) {}
   ~SGD() = default;
   MS_DECLARE_PARENT(SGD, PrimitiveC);
-  void Init(float dampening = 0.0, float weight_decay = 0.0, bool nesterov = false);
-  void set_dampening(float dampening);
-  void set_weight_decay(float weight_decay);
-  void set_nesterov(bool nesterov);
+  void Init(const float dampening = 0.0, const float weight_decay = 0.0, const bool nesterov = false);
+  void set_dampening(const float dampening);
+  void set_weight_decay(const float weight_decay);
+  void set_nesterov(const bool nesterov);
   float get_dampening();
   float get_weight_decay();
   bool get_nesterov();

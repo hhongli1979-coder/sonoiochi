@@ -23,7 +23,7 @@ void GroupConv2DGradInput::Init(const int64_t &in_channel, const int64_t &out_ch
                                 const std::vector<int64_t> &pad_list, const std::vector<int64_t> &stride,
                                 const std::vector<int64_t> &dilation, const int64_t &group,
                                 const std::vector<int64_t> &input_shape, const Format &format,
-                                const ActivationType activation_type, bool has_bias) {
+                                const ActivationType &activation_type, const bool has_bias) {
   set_in_channel(in_channel);
   set_out_channel(out_channel);
   set_kernel_size(kernel_size);
@@ -126,7 +126,7 @@ Format GroupConv2DGradInput::get_format() const {
   return Format(GetValue<int64_t>(value_ptr));
 }
 
-void GroupConv2DGradInput::set_activation_type(const ActivationType activation_type) {
+void GroupConv2DGradInput::set_activation_type(const ActivationType &activation_type) {
   int64_t swi = activation_type;
   this->AddAttr(kActivationType, MakeValue(swi));
 }
@@ -136,7 +136,7 @@ ActivationType GroupConv2DGradInput::get_activation_type() const {
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
 
-void GroupConv2DGradInput::set_has_bias(bool has_bias) { this->AddAttr(kHasBias, MakeValue(has_bias)); }
+void GroupConv2DGradInput::set_has_bias(const bool has_bias) { this->AddAttr(kHasBias, MakeValue(has_bias)); }
 
 bool GroupConv2DGradInput::get_has_bias() const {
   auto value_ptr = GetAttr(kHasBias);

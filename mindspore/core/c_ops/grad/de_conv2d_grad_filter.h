@@ -29,21 +29,21 @@ class DeConv2DGradFilter : public PrimitiveC {
   DeConv2DGradFilter() : PrimitiveC(kNameDeConv2DGradFilter) {}
   ~DeConv2DGradFilter() = default;
   MS_DECLARE_PARENT(DeConv2DGradFilter, PrimitiveC);
-  void Init(const int64_t &in_channel, const int64_t &out_channel, const std::vector<int64_t> &kernel_size,
+  void Init(const int64_t in_channel, const int64_t out_channel, const std::vector<int64_t> &kernel_size,
             const PadMode &pad_mode, const std::vector<int64_t> &pad_list, const std::vector<int64_t> &stride,
-            const std::vector<int64_t> &dilation, const int64_t &group, const Format &format = NCHW,
-            const ActivationType activation_type = NO_ACTIVATION, bool has_bias = false);
-  void set_in_channel(const int64_t &in_channel);
-  void set_out_channel(const int64_t &out_channel);
+            const std::vector<int64_t> &dilation, const int64_t group, const Format &format = NCHW,
+            const ActivationType &activation_type = NO_ACTIVATION, const bool has_bias = false);
+  void set_in_channel(const int64_t in_channel);
+  void set_out_channel(const int64_t out_channel);
   void set_kernel_size(const std::vector<int64_t> &kernel_size);
   void set_pad_mode(const PadMode &pad_mode);
   void set_pad_list(const std::vector<int64_t> &pad_list);
   void set_stride(const std::vector<int64_t> &stride);
   void set_dilation(const std::vector<int64_t> &dilation);
-  void set_group(const int64_t &group);
+  void set_group(const int64_t group);
   void set_format(const Format &format);
-  void set_activation_type(const ActivationType activation_type);
-  void set_has_bias(bool has_bias);
+  void set_activation_type(const ActivationType &activation_type);
+  void set_has_bias(const bool has_bias);
   //  kernel_size(h, w)
   //  stride(h, w)
   //  pad_list(up, down, left, right)

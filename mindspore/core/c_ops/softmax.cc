@@ -32,7 +32,7 @@ std::vector<int64_t> SoftMax::get_axis() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
-void SoftMax::Init(int64_t axis) {
+void SoftMax::Init(const int64_t axis) {
   auto op_name = this->name();
   std::vector<int64_t> axis_vec = {axis};
   CheckAndConvertUtils::CheckInteger("axis_len", axis_vec.size(), kEqual, 1, op_name);

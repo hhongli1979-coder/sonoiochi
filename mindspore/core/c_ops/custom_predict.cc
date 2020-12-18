@@ -20,19 +20,19 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void CustomPredict::Init(int64_t outputNum, float weight_threshold) {
+void CustomPredict::Init(const int64_t outputNum, const float weight_threshold) {
   this->set_outputNum(outputNum);
   this->set_weight_threshold(weight_threshold);
 }
 
-void CustomPredict::set_outputNum(int64_t outputNum) { this->AddAttr(kOutputNum, MakeValue(outputNum)); }
+void CustomPredict::set_outputNum(const int64_t outputNum) { this->AddAttr(kOutputNum, MakeValue(outputNum)); }
 
 int64_t CustomPredict::get_outputNum() const {
   auto value_ptr = this->GetAttr(kOutputNum);
   return GetValue<int64_t>(value_ptr);
 }
 
-void CustomPredict::set_weight_threshold(float weight_threshold) {
+void CustomPredict::set_weight_threshold(const float weight_threshold) {
   this->AddAttr(kWeightThreshold, MakeValue(weight_threshold));
 }
 

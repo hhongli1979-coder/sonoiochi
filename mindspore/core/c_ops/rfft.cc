@@ -20,9 +20,9 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void Rfft::Init(int64_t fft_length) { this->set_fft_length(fft_length); }
+void Rfft::Init(const int64_t fft_length) { this->set_fft_length(fft_length); }
 
-void Rfft::set_fft_length(int64_t fft_length) { this->AddAttr(kFftLength, MakeValue(fft_length)); }
+void Rfft::set_fft_length(const int64_t fft_length) { this->AddAttr(kFftLength, MakeValue(fft_length)); }
 
 int64_t Rfft::get_fft_length() const {
   auto value_ptr = this->GetAttr(kFftLength);

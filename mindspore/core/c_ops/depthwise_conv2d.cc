@@ -24,9 +24,10 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void DepthWiseConv2D::Init(int64_t channel_multiplier, const std::vector<int64_t> &kernel_size, int64_t mode,
-                           const PadMode &pad_mode, const std::vector<int64_t> &pad, const std::vector<int64_t> &stride,
-                           const std::vector<int64_t> &dilation, int64_t group) {
+void DepthWiseConv2D::Init(const int64_t channel_multiplier, const std::vector<int64_t> &kernel_size,
+                           const int64_t mode, const PadMode &pad_mode, const std::vector<int64_t> &pad,
+                           const std::vector<int64_t> &stride,
+                           const std::vector<int64_t> &dilation, const int64_t group) {
   auto prim_name = this->name();
   this->set_format(NCHW);
   this->AddAttr("offset_a", MakeValue(0));
@@ -115,9 +116,9 @@ void DepthWiseConv2D::set_pad_mode(const PadMode &pad_mode) {
   this->AddAttr(kPadMode, MakeValue(swi));
 }
 void DepthWiseConv2D::set_pad(const std::vector<int64_t> &pad) { this->AddAttr(kPad, MakeValue(pad)); }
-void DepthWiseConv2D::set_mode(int64_t mode) { this->AddAttr(kMode, MakeValue(mode)); }
-void DepthWiseConv2D::set_group(int64_t group) { this->AddAttr(kGroup, MakeValue(group)); }
-void DepthWiseConv2D::set_out_channel(int64_t out_channel) { this->AddAttr(kOutChannel, MakeValue(out_channel)); }
+void DepthWiseConv2D::set_mode(const int64_t mode) { this->AddAttr(kMode, MakeValue(mode)); }
+void DepthWiseConv2D::set_group(const int64_t group) { this->AddAttr(kGroup, MakeValue(group)); }
+void DepthWiseConv2D::set_out_channel(const int64_t out_channel) { this->AddAttr(kOutChannel, MakeValue(out_channel)); }
 void DepthWiseConv2D::set_pads(const std::vector<int64_t> &pad_list) { this->AddAttr(kPads, MakeValue(pad_list)); }
 
 void DepthWiseConv2D::set_format(const Format &format) {

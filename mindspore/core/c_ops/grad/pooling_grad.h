@@ -33,7 +33,7 @@ class PoolingGrad : public PrimitiveC {
   MS_DECLARE_PARENT(PoolingGrad, PrimitiveC);
   void Init(const PoolMode &pool_mode, const std::vector<int64_t> &window, const std::vector<int64_t> &stride,
             const PadMode &pad_mode, const std::vector<int64_t> &pad_list, const RoundMode &round_mode,
-            const Format &format = NCHW, const bool &global = false);
+            const Format &format = NCHW, const bool global = false);
   void set_pool_mode(const PoolMode &pool_mode);
   void set_window(const std::vector<int64_t> &window);
   void set_stride(const std::vector<int64_t> &stride);
@@ -41,7 +41,7 @@ class PoolingGrad : public PrimitiveC {
   void set_pad_list(const std::vector<int64_t> &pad_list);
   void set_round_mode(const RoundMode &round_mode);
   void set_format(const Format &format);
-  void set_global(const bool &global);
+  void set_global(const bool global);
   //  window(h, w)
   //  stride(h, w)
   //  pad_list(up, down, left, right)

@@ -31,12 +31,12 @@ class Lrn : public PrimitiveC {
   Lrn() : PrimitiveC(kNameLrn) { InitIOName({"x"}, {"y"}); }
   ~Lrn() = default;
   MS_DECLARE_PARENT(Lrn, PrimitiveC);
-  void Init(const int64_t &depth_radius = 5, const float &bias = 1.0, const float &alpha = 1.0, const float &beta = 0.5,
+  void Init(const int64_t depth_radius = 5, const float bias = 1.0, const float alpha = 1.0, const float beta = 0.5,
             const std::string &norm_region = "ACROSS_CHANNELS");
-  void set_depth_radius(const int64_t &depth_radius);
-  void set_bias(const float &bias);
-  void set_alpha(const float &alpha);
-  void set_beta(const float &beta);
+  void set_depth_radius(const int64_t depth_radius);
+  void set_bias(const float bias);
+  void set_alpha(const float alpha);
+  void set_beta(const float beta);
   void set_norm_region(const std::string &norm_region);
   int64_t get_depth_radius() const;
   float get_bias() const;

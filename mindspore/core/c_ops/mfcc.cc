@@ -20,29 +20,33 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void Mfcc::Init(float freq_upper_limit, float freq_lower_limit, int64_t filter_bank_channel_num,
-                int64_t dct_coeff_num) {
+void Mfcc::Init(const float freq_upper_limit, const float freq_lower_limit, const int64_t filter_bank_channel_num,
+                const int64_t dct_coeff_num) {
   this->set_freq_upper_limit(freq_upper_limit);
   this->set_freq_lower_limit(freq_lower_limit);
   this->set_filter_bank_channel_num(filter_bank_channel_num);
   this->set_dct_coeff_num(dct_coeff_num);
 }
 
-void Mfcc::set_freq_upper_limit(float freq_upper_limit) { this->AddAttr(kFreqUpperLimit, MakeValue(freq_upper_limit)); }
+void Mfcc::set_freq_upper_limit(const float freq_upper_limit) {
+  this->AddAttr(kFreqUpperLimit, MakeValue(freq_upper_limit));
+}
 
 float Mfcc::get_freq_upper_limit() const {
   auto value_ptr = this->GetAttr(kFreqUpperLimit);
   return GetValue<float>(value_ptr);
 }
 
-void Mfcc::set_freq_lower_limit(float freq_lower_limit) { this->AddAttr(kFreqLowerLimit, MakeValue(freq_lower_limit)); }
+void Mfcc::set_freq_lower_limit(const float freq_lower_limit) {
+  this->AddAttr(kFreqLowerLimit, MakeValue(freq_lower_limit));
+}
 
 float Mfcc::get_freq_lower_limit() const {
   auto value_ptr = this->GetAttr(kFreqLowerLimit);
   return GetValue<float>(value_ptr);
 }
 
-void Mfcc::set_filter_bank_channel_num(int64_t filter_bank_channel_num) {
+void Mfcc::set_filter_bank_channel_num(const int64_t filter_bank_channel_num) {
   this->AddAttr(kFilterBankChannelNum, MakeValue(filter_bank_channel_num));
 }
 
@@ -51,7 +55,9 @@ int64_t Mfcc::get_filter_bank_channel_num() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-void Mfcc::set_dct_coeff_num(int64_t dct_coeff_num) { this->AddAttr(kDctCoeffNum, MakeValue(dct_coeff_num)); }
+void Mfcc::set_dct_coeff_num(const int64_t dct_coeff_num) {
+  this->AddAttr(kDctCoeffNum, MakeValue(dct_coeff_num));
+}
 
 int64_t Mfcc::get_dct_coeff_num() const {
   auto value_ptr = this->GetAttr(kDctCoeffNum);

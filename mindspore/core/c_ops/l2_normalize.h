@@ -31,9 +31,9 @@ class L2Normalize : public PrimitiveC {
   L2Normalize() : PrimitiveC(kNameL2Normalize) {}
   ~L2Normalize() = default;
   MS_DECLARE_PARENT(L2Normalize, PrimitiveC);
-  void Init(int64_t axis = 0, const float &epsilon = 1e-4);
-  void set_axis(int64_t axis);
-  void set_epsilon(const float &epsilon);
+  void Init(const int64_t axis = 0, const float epsilon = 1e-4);
+  void set_axis(const int64_t axis);
+  void set_epsilon(const float epsilon);
   int64_t get_axis() const;
   float get_epsilon() const;
 };

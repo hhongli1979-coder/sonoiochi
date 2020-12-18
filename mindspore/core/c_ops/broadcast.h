@@ -29,8 +29,8 @@ class Broadcast : public PrimitiveC {
   Broadcast() : PrimitiveC(kNameBroadcast) {}
   ~Broadcast() = default;
   MS_DECLARE_PARENT(Broadcast, PrimitiveC);
-  void Init(int64_t root_rank, const std::string &group = "hccl_world_group");
-  void set_root_rank(int64_t root_rank);
+  void Init(const int64_t root_rank, const std::string &group = "hccl_world_group");
+  void set_root_rank(const int64_t root_rank);
   void set_group(const std::string &group);
   int64_t get_root_rank() const;
   std::string get_group() const;

@@ -26,7 +26,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void StridedSlice::set_begin_mask(const int64_t &begin_mask) {
+void StridedSlice::set_begin_mask(const int64_t begin_mask) {
   CheckAndConvertUtils::CheckInteger(kBeginMask, begin_mask, kGreaterEqual, 0, this->name());
   this->AddAttr(kBeginMask, MakeValue(begin_mask));
 }
@@ -34,7 +34,7 @@ int64_t StridedSlice::get_begin_mask() const {
   auto value_ptr = GetAttr(kBeginMask);
   return GetValue<int64_t>(value_ptr);
 }
-void StridedSlice::set_end_mask(const int64_t &end_mask) {
+void StridedSlice::set_end_mask(const int64_t end_mask) {
   CheckAndConvertUtils::CheckInteger(kEndMask, end_mask, kGreaterEqual, 0, this->name());
   this->AddAttr(kEndMask, MakeValue(end_mask));
 }
@@ -42,7 +42,7 @@ int64_t StridedSlice::get_end_mask() const {
   auto value_ptr = GetAttr(kEndMask);
   return GetValue<int64_t>(value_ptr);
 }
-void StridedSlice::set_ellipsis_mask(const int64_t &ellipsis_mask) {
+void StridedSlice::set_ellipsis_mask(const int64_t ellipsis_mask) {
   CheckAndConvertUtils::CheckInteger(kEllipsisMask, ellipsis_mask, kGreaterEqual, 0, this->name());
   std::bitset<sizeof(int64_t) * 8> bs(ellipsis_mask);
   std::ostringstream buffer;
@@ -56,7 +56,7 @@ int64_t StridedSlice::get_ellipsis_mask() const {
   auto value_ptr = GetAttr(kEllipsisMask);
   return GetValue<int64_t>(value_ptr);
 }
-void StridedSlice::set_new_axis_mask(const int64_t &new_axis_mask) {
+void StridedSlice::set_new_axis_mask(const int64_t new_axis_mask) {
   CheckAndConvertUtils::CheckInteger(kNewAxisMask, new_axis_mask, kGreaterEqual, 0, this->name());
   this->AddAttr(kNewAxisMask, MakeValue(new_axis_mask));
 }
@@ -64,7 +64,7 @@ int64_t StridedSlice::get_new_axis_mask() const {
   auto value_ptr = GetAttr(kNewAxisMask);
   return GetValue<int64_t>(value_ptr);
 }
-void StridedSlice::set_shrink_axis_mask(const int64_t &shrink_axis_mask) {
+void StridedSlice::set_shrink_axis_mask(const int64_t shrink_axis_mask) {
   CheckAndConvertUtils::CheckInteger(kShrinkAxisMask, shrink_axis_mask, kGreaterEqual, 0, this->name());
   this->AddAttr(kShrinkAxisMask, MakeValue(shrink_axis_mask));
 }
@@ -72,8 +72,8 @@ int64_t StridedSlice::get_shrink_axis_mask() const {
   auto value_ptr = GetAttr(kShrinkAxisMask);
   return GetValue<int64_t>(value_ptr);
 }
-void StridedSlice::Init(const int64_t &begin_mask, const int64_t &end_mask, const int64_t &ellipsis_mask,
-                        const int64_t new_axis_mask, const int64_t &shrink_axis_mask) {
+void StridedSlice::Init(const int64_t begin_mask, const int64_t end_mask, const int64_t ellipsis_mask,
+                        const int64_t new_axis_mask, const int64_t shrink_axis_mask) {
   this->set_begin_mask(begin_mask);
   this->set_end_mask(end_mask);
   this->set_ellipsis_mask(ellipsis_mask);

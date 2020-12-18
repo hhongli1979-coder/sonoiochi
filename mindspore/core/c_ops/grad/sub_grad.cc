@@ -20,4 +20,4 @@
 
 namespace mindspore {
 REGISTER_PRIMITIVE_C(kNameSubGrad, SubGrad);
-}  // namespace mindspore
+}  // namespace mindsporeW

@@ -26,25 +26,25 @@
 
 namespace mindspore {
 
-void PowerGrad::set_power(const float &power) { this->AddAttr(kPower, MakeValue(power)); }
+void PowerGrad::set_power(const float power) { this->AddAttr(kPower, MakeValue(power)); }
 float PowerGrad::get_power() const {
   auto value_ptr = GetAttr(kPower);
   return GetValue<float>(value_ptr);
 }
 
-void PowerGrad::set_scale(const float &scale) { this->AddAttr(kScale, MakeValue(scale)); }
+void PowerGrad::set_scale(const float scale) { this->AddAttr(kScale, MakeValue(scale)); }
 float PowerGrad::get_scale() const {
   auto value_ptr = GetAttr(kScale);
   return GetValue<float>(value_ptr);
 }
 
-void PowerGrad::set_shift(const float &shift) { this->AddAttr(kShift, MakeValue(shift)); }
+void PowerGrad::set_shift(const float shift) { this->AddAttr(kShift, MakeValue(shift)); }
 float PowerGrad::get_shift() const {
   auto value_ptr = GetAttr(kShift);
   return GetValue<float>(value_ptr);
 }
 
-void PowerGrad::Init(const float &power, const float &scale, const float &shift) {
+void PowerGrad::Init(const float power, const float scale, const float shift) {
   this->set_power(power);
   this->set_scale(scale);
   this->set_shift(shift);

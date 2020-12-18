@@ -17,20 +17,20 @@
 #include "c_ops/sgd.h"
 
 namespace mindspore {
-void SGD::Init(float dampening, float weight_decay, bool nesterov) {
+void SGD::Init(const float dampening, const float weight_decay, const bool nesterov) {
   set_nesterov(nesterov);
   set_dampening(dampening);
   set_weight_decay(weight_decay);
 }
 
-void SGD::set_dampening(float dampening) {
+void SGD::set_dampening(const float dampening) {
   if (get_nesterov()) CheckAndConvertUtils::CheckValue(kDampening, dampening, kEqual, (float)0.0, name());
   AddAttr(kDampening, MakeValue(dampening));
 }
 
-void SGD::set_weight_decay(float weight_decay) { AddAttr(kWeightDecay, MakeValue(weight_decay)); }
+void SGD::set_weight_decay(const float weight_decay) { AddAttr(kWeightDecay, MakeValue(weight_decay)); }
 
-void SGD::set_nesterov(bool nesterov) { AddAttr(kNesterov, MakeValue(nesterov)); }
+void SGD::set_nesterov(const bool nesterov) { AddAttr(kNesterov, MakeValue(nesterov)); }
 
 float SGD::get_dampening() {
   auto value_ptr = GetAttr(kDampening);

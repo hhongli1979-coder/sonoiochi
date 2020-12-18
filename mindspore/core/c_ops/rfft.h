@@ -28,8 +28,8 @@ class Rfft : public PrimitiveC {
   Rfft() : PrimitiveC(kNameRfft) {}
   ~Rfft() = default;
   MS_DECLARE_PARENT(Rfft, PrimitiveC);
-  void Init(int64_t fft_length);
-  void set_fft_length(int64_t fft_length);
+  void Init(const int64_t fft_length);
+  void set_fft_length(const int64_t fft_length);
   int64_t get_fft_length() const;
 };
 

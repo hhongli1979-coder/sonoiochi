@@ -27,8 +27,8 @@ class TopK : public PrimitiveC {
   TopK() : PrimitiveC(kNameTopK) { InitIOName({"input", "k"}, {"values", "indices"}); }
   ~TopK() = default;
   MS_DECLARE_PARENT(TopK, PrimitiveC);
-  void Init(const bool &sorted = false);
-  void set_sorted(const bool &sorted);
+  void Init(const bool sorted = false);
+  void set_sorted(const bool sorted);
   bool get_sorted() const;
 };
 }  // namespace mindspore

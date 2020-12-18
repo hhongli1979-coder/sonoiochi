@@ -18,8 +18,8 @@
 
 namespace mindspore {
 
-void Unpack::Init(const int64_t &axis) { this->set_axis(axis); }
-void Unpack::set_axis(const int64_t &axis) { AddAttr(kAxis, MakeValue(axis)); }
+void Unpack::Init(const int64_t axis) { this->set_axis(axis); }
+void Unpack::set_axis(const int64_t axis) { AddAttr(kAxis, MakeValue(axis)); }
 int64_t Unpack::get_axis() const {
   auto value_ptr = this->GetAttr(kAxis);
   return GetValue<int64_t>(value_ptr);

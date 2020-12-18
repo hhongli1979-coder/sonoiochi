@@ -29,9 +29,9 @@ class LpNormalization : public PrimitiveC {
   LpNormalization() : PrimitiveC(kNameLpNormalization) {}
   ~LpNormalization() = default;
   MS_DECLARE_PARENT(LpNormalization, PrimitiveC);
-  void Init(int64_t axis, int64_t p);
-  void set_axis(int64_t axis);
-  void set_p(int64_t p);
+  void Init(const int64_t axis, const int64_t p);
+  void set_axis(const int64_t axis);
+  void set_p(const int64_t p);
   int64_t get_axis() const;
   int64_t get_p() const;
 };

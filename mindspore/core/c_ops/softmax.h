@@ -32,7 +32,7 @@ class SoftMax : public PrimitiveC {
   SoftMax() : PrimitiveC(kNameSoftMax) { InitIOName({"x"}, {"output"}); }
   ~SoftMax() = default;
   MS_DECLARE_PARENT(SoftMax, PrimitiveC);
-  void Init(int64_t axis = -1);
+  void Init(const int64_t axis = -1);
   void set_axis(const std::vector<int64_t> &axis);
   std::vector<int64_t> get_axis() const;
 };

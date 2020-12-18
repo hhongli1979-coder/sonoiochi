@@ -35,10 +35,10 @@ class QuantDTypeCast : public PrimitiveC {
   QuantDTypeCast() : PrimitiveC(kNameQuantDTypeCast) {}
   ~QuantDTypeCast() = default;
   MS_DECLARE_PARENT(QuantDTypeCast, PrimitiveC);
-  void Init(const int64_t &src_t, const int64_t &dst_t);
-  void set_src_t(const int64_t &src_t);
+  void Init(const int64_t src_t, const int64_t dst_t);
+  void set_src_t(const int64_t src_t);
   int64_t get_src_t() const;
-  void set_dst_t(const int64_t &dst_t);
+  void set_dst_t(const int64_t dst_t);
   int64_t get_dst_t() const;
 };
 }  // namespace mindspore

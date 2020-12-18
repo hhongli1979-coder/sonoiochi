@@ -31,9 +31,9 @@ class ActivationGrad : public PrimitiveC {
   ActivationGrad() : PrimitiveC(kNameActivationGrad) {}
   ~ActivationGrad() = default;
   MS_DECLARE_PARENT(ActivationGrad, PrimitiveC);
-  void Init(const ActivationType &type = NO_ACTIVATION, const float &alpha = 0.2);
+  void Init(const ActivationType &type = NO_ACTIVATION, const float alpha = 0.2);
   void set_type(const ActivationType &type);
-  void set_alpha(const float &alpha);
+  void set_alpha(const float alpha);
 
   ActivationType get_type() const;
   float get_alpha() const;

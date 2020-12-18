@@ -17,12 +17,12 @@
 #include "c_ops/space_to_depth.h"
 
 namespace mindspore {
-void SpaceToDepth::Init(const int64_t &block_size, const Format &format) {
+void SpaceToDepth::Init(const int64_t block_size, const Format &format) {
   this->set_block_size(block_size);
   this->set_format(format);
 }
 
-void SpaceToDepth::set_block_size(const int64_t &block_size) {
+void SpaceToDepth::set_block_size(const int64_t block_size) {
   CheckAndConvertUtils::Check(kBlockSize, block_size, kGreaterEqual, "", 2, this->name());
   AddAttr(kBlockSize, MakeValue(block_size));
 }

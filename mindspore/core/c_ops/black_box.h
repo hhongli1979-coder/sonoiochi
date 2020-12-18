@@ -30,9 +30,9 @@ class BlackBox : public PrimitiveC {
   BlackBox() : PrimitiveC(kNameBlackBox) {}
   ~BlackBox() = default;
   MS_DECLARE_PARENT(BlackBox, PrimitiveC);
-  void Init(const std::string &id, int64_t size, const std::vector<int64_t> &address);
+  void Init(const std::string &id, const int64_t size, const std::vector<int64_t> &address);
   void set_id(const std::string &id);
-  void set_size(int64_t size);
+  void set_size(const int64_t size);
   void set_address(const std::vector<int64_t> &address);
   std::string get_id() const;
   int64_t get_size() const;

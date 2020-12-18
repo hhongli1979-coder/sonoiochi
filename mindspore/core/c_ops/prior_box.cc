@@ -50,49 +50,49 @@ std::vector<float> PriorBox::get_variances() const {
   return GetValue<std::vector<float>>(value_ptr);
 }
 
-void PriorBox::set_image_size_w(int64_t image_size_w) { this->AddAttr(kImageSizeW, MakeValue(image_size_w)); }
+void PriorBox::set_image_size_w(const int64_t image_size_w) { this->AddAttr(kImageSizeW, MakeValue(image_size_w)); }
 
 int64_t PriorBox::get_image_size_w() {
   auto value_ptr = GetAttr(kImageSizeW);
   return GetValue<int64_t>(value_ptr);
 }
 
-void PriorBox::set_image_size_h(int64_t image_size_h) { this->AddAttr(kImageSizeH, MakeValue(image_size_h)); }
+void PriorBox::set_image_size_h(const int64_t image_size_h) { this->AddAttr(kImageSizeH, MakeValue(image_size_h)); }
 
 int64_t PriorBox::get_image_size_h() {
   auto value_ptr = GetAttr(kImageSizeH);
   return GetValue<int64_t>(value_ptr);
 }
 
-void PriorBox::set_step_w(float step_w) { this->AddAttr(kStepW, MakeValue(step_w)); }
+void PriorBox::set_step_w(const float step_w) { this->AddAttr(kStepW, MakeValue(step_w)); }
 
 float PriorBox::get_step_w() {
   auto value_ptr = GetAttr(kStepW);
   return GetValue<float>(value_ptr);
 }
 
-void PriorBox::set_step_h(float step_h) { this->AddAttr(kStepH, MakeValue(step_h)); }
+void PriorBox::set_step_h(const float step_h) { this->AddAttr(kStepH, MakeValue(step_h)); }
 
 float PriorBox::get_step_h() {
   auto value_ptr = GetAttr(kStepH);
   return GetValue<float>(value_ptr);
 }
 
-void PriorBox::set_clip(bool clip) { this->AddAttr(kClip, MakeValue(clip)); }
+void PriorBox::set_clip(const bool clip) { this->AddAttr(kClip, MakeValue(clip)); }
 
 bool PriorBox::get_clip() const {
   auto value_ptr = GetAttr(kClip);
   return GetValue<bool>(value_ptr);
 }
 
-void PriorBox::set_flip(bool flip) { this->AddAttr(kFlip, MakeValue(flip)); }
+void PriorBox::set_flip(const bool flip) { this->AddAttr(kFlip, MakeValue(flip)); }
 
 bool PriorBox::get_flip() const {
   auto value_ptr = GetAttr(kFlip);
   return GetValue<bool>(value_ptr);
 }
 
-void PriorBox::set_offset(float offset) { this->AddAttr(kOffset, MakeValue(offset)); }
+void PriorBox::set_offset(const float offset) { this->AddAttr(kOffset, MakeValue(offset)); }
 
 float PriorBox::get_offset() {
   auto value_ptr = GetAttr(kOffset);
@@ -100,8 +100,9 @@ float PriorBox::get_offset() {
 }
 
 void PriorBox::Init(const std::vector<int64_t> &min_sizes, const std::vector<int64_t> &max_sizes,
-                    const std::vector<float> &aspect_ratios, const std::vector<float> &variances, int64_t image_size_w,
-                    int64_t image_size_h, float step_w, float step_h, bool clip, bool flip, float offset) {
+                    const std::vector<float> &aspect_ratios, const std::vector<float> &variances,
+                    const int64_t image_size_w, const int64_t image_size_h, const float step_w,
+                    const float step_h, const bool clip, const bool flip, const float offset) {
   this->set_min_sizes(min_sizes);
   this->set_max_sizes(max_sizes);
   this->set_aspect_ratios(aspect_ratios);

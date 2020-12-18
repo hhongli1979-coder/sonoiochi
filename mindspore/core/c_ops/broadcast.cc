@@ -19,11 +19,11 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void Broadcast::Init(int64_t root_rank, const std::string &group) {
+void Broadcast::Init(const int64_t root_rank, const std::string &group) {
   this->set_root_rank(root_rank);
   this->set_group(group);
 }
-void Broadcast::set_root_rank(int64_t root_rank) { this->AddAttr(kKeepProb, MakeValue(root_rank)); }
+void Broadcast::set_root_rank(const int64_t root_rank) { this->AddAttr(kKeepProb, MakeValue(root_rank)); }
 
 void Broadcast::set_group(const std::string &group) {
   CheckAndConvertUtils::CheckString(kGroup, group, {"hccl_world_group", "hccl_world_group"}, this->name());

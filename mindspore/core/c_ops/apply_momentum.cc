@@ -19,17 +19,17 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void ApplyMomentum::Init(const bool &use_nesterov, const bool &use_locking, float gradient_scale) {
+void ApplyMomentum::Init(const bool use_nesterov, const bool use_locking, const float gradient_scale) {
   this->set_use_nesterov(use_nesterov);
   this->set_use_locking(use_locking);
   this->set_gradient_scale(gradient_scale);
 }
 
-void ApplyMomentum::set_use_nesterov(const bool &use_nesterov) { this->AddAttr(kUseNesterov, MakeValue(use_nesterov)); }
+void ApplyMomentum::set_use_nesterov(const bool use_nesterov) { this->AddAttr(kUseNesterov, MakeValue(use_nesterov)); }
 
-void ApplyMomentum::set_use_locking(const bool &use_locking) { this->AddAttr(kUseLocking, MakeValue(use_locking)); }
+void ApplyMomentum::set_use_locking(const bool use_locking) { this->AddAttr(kUseLocking, MakeValue(use_locking)); }
 
-void ApplyMomentum::set_gradient_scale(float gradient_scale) {
+void ApplyMomentum::set_gradient_scale(const float gradient_scale) {
   this->AddAttr(kGradientScale, MakeValue(gradient_scale));
 }
 

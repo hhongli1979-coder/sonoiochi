@@ -31,11 +31,11 @@ class LocalResponseNormalization : public PrimitiveC {
   LocalResponseNormalization() : PrimitiveC(kNameLocalResponseNormalization) {}
   ~LocalResponseNormalization() = default;
   MS_DECLARE_PARENT(LocalResponseNormalization, PrimitiveC);
-  void Init(const int64_t &depth_radius, const float &bias, const float &alpha, const float &beta);
-  void set_depth_radius(const int64_t &depth_radius);
-  void set_bias(const float &bias);
-  void set_alpha(const float &alpha);
-  void set_beta(const float &beta);
+  void Init(const int64_t depth_radius, const float bias, const float alpha, const float beta);
+  void set_depth_radius(const int64_t depth_radius);
+  void set_bias(const float bias);
+  void set_alpha(const float alpha);
+  void set_beta(const float beta);
 
   int64_t get_depth_radius() const;
   float get_bias() const;

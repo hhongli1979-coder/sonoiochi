@@ -31,10 +31,10 @@ class ROIPooling : public PrimitiveC {
   ROIPooling() : PrimitiveC(kNameROIPooling) {}
   ~ROIPooling() = default;
   MS_DECLARE_PARENT(ROIPooling, PrimitiveC);
-  void Init(const int64_t &pooled_h, const int64_t &pooled_w, const float &scale);
-  void set_pooled_h(const int64_t &pooled_h);
-  void set_pooled_w(const int64_t &pooled_w);
-  void set_scale(const float &scale);
+  void Init(const int64_t pooled_h, const int64_t pooled_w, const float scale);
+  void set_pooled_h(const int64_t pooled_h);
+  void set_pooled_w(const int64_t pooled_w);
+  void set_scale(const float scale);
   int64_t get_pooled_h() const;
   int64_t get_pooled_w() const;
   float get_scale() const;

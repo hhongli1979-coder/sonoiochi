@@ -19,8 +19,8 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void OneHot::Init(int64_t axis) { this->set_axis(axis); }
-void OneHot::set_axis(int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
+void OneHot::Init(const int64_t axis) { this->set_axis(axis); }
+void OneHot::set_axis(const int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
 
 int64_t OneHot::get_axis() {
   auto value_ptr = this->GetAttr(kAxis);

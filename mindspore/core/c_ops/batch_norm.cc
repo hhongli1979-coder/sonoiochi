@@ -23,15 +23,15 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void BatchNorm::Init(bool is_training, float epsilon, const Format &format) {
+void BatchNorm::Init(const bool is_training, const float epsilon, const Format &format) {
   set_is_training(is_training);
   set_epsilon(epsilon);
   set_format(format);
 }
 
-void BatchNorm::set_is_training(bool is_training) { this->AddAttr(kIsTraining, MakeValue(is_training)); }
+void BatchNorm::set_is_training(const bool is_training) { this->AddAttr(kIsTraining, MakeValue(is_training)); }
 
-void BatchNorm::set_epsilon(float epsilon) {
+void BatchNorm::set_epsilon(const float epsilon) {
   CheckAndConvertUtils::CheckInRange(kEpsilon, epsilon, kIncludeBoth, {0.0, 1.0}, this->name());
   this->AddAttr(kEpsilon, MakeValue(epsilon));
 }

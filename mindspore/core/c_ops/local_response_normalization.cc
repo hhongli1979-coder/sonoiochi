@@ -25,15 +25,15 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void LocalResponseNormalization::Init(const int64_t &depth_radius, const float &bias, const float &alpha,
-                                      const float &beta) {
+void LocalResponseNormalization::Init(const int64_t depth_radius, const float bias, const float alpha,
+                                      const float beta) {
   this->set_depth_radius(depth_radius);
   this->set_bias(bias);
   this->set_alpha(alpha);
   this->set_beta(beta);
 }
 
-void LocalResponseNormalization::set_depth_radius(const int64_t &depth_radius) {
+void LocalResponseNormalization::set_depth_radius(const int64_t depth_radius) {
   this->AddAttr(kDepthRadius, MakeValue(depth_radius));
 }
 
@@ -42,21 +42,21 @@ int64_t LocalResponseNormalization::get_depth_radius() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-void LocalResponseNormalization::set_bias(const float &bias) { this->AddAttr(kBias, MakeValue(bias)); }
+void LocalResponseNormalization::set_bias(const float bias) { this->AddAttr(kBias, MakeValue(bias)); }
 
 float LocalResponseNormalization::get_bias() const {
   auto value_ptr = GetAttr(kBias);
   return GetValue<float>(value_ptr);
 }
 
-void LocalResponseNormalization::set_alpha(const float &alpha) { this->AddAttr(kAlpha, MakeValue(alpha)); }
+void LocalResponseNormalization::set_alpha(const float alpha) { this->AddAttr(kAlpha, MakeValue(alpha)); }
 
 float LocalResponseNormalization::get_alpha() const {
   auto value_ptr = GetAttr(kAlpha);
   return GetValue<float>(value_ptr);
 }
 
-void LocalResponseNormalization::set_beta(const float &beta) { this->AddAttr(kBeta, MakeValue(beta)); }
+void LocalResponseNormalization::set_beta(const float beta) { this->AddAttr(kBeta, MakeValue(beta)); }
 
 float LocalResponseNormalization::get_beta() const {
   auto value_ptr = GetAttr(kBeta);

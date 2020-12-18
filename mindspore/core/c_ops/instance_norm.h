@@ -31,8 +31,8 @@ class InstanceNorm : public PrimitiveC {
   InstanceNorm() : PrimitiveC(kNameInstanceNorm) {}
   ~InstanceNorm() = default;
   MS_DECLARE_PARENT(InstanceNorm, PrimitiveC);
-  void Init(const float &epsilon = 0.00001);
-  void set_epsilon(const float &epsilon);
+  void Init(const float epsilon = 0.00001);
+  void set_epsilon(const float epsilon);
   float get_epsilon() const;
 };
 }  // namespace mindspore

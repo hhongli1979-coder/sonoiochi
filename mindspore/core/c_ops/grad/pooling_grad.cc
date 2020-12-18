@@ -21,7 +21,7 @@ namespace mindspore {
 void PoolingGrad::Init(const PoolMode &pool_mode, const std::vector<int64_t> &window,
                        const std::vector<int64_t> &stride, const PadMode &pad_mode,
                        const std::vector<int64_t> &pad_list, const RoundMode &round_mode, const Format &format,
-                       const bool &global) {
+                       const bool global) {
   set_pool_mode(pool_mode);
   set_window(window);
   set_stride(stride);
@@ -93,7 +93,7 @@ Format PoolingGrad::get_format() const {
   return Format(GetValue<int64_t>(value_ptr));
 }
 
-void PoolingGrad::set_global(const bool &global) { this->AddAttr(kGlobal, MakeValue(global)); }
+void PoolingGrad::set_global(const bool global) { this->AddAttr(kGlobal, MakeValue(global)); }
 
 bool PoolingGrad::get_global() const {
   auto value_ptr = GetAttr(kGlobal);

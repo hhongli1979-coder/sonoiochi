@@ -20,12 +20,12 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void ConstantOfShape::Init(int64_t data_type, const std::vector<float> &value) {
+void ConstantOfShape::Init(const int64_t data_type, const std::vector<float> &value) {
   this->set_data_type(data_type);
   this->set_value(value);
 }
 
-void ConstantOfShape::set_data_type(int64_t data_type) { this->AddAttr(kDataType, MakeValue(data_type)); }
+void ConstantOfShape::set_data_type(const int64_t data_type) { this->AddAttr(kDataType, MakeValue(data_type)); }
 
 int64_t ConstantOfShape::get_data_type() const {
   auto value_ptr = this->GetAttr(kDataType);
