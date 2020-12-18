@@ -23,7 +23,11 @@ import math
 import numpy as np
 
 class DiceLoss(_Loss):
+<<<<<<< Updated upstream
     def __init__(self, batch_size):
+=======
+    def __init__(self, batch_size=4):
+>>>>>>> Stashed changes
         super(DiceLoss, self).__init__()
 
         self.threshold0 = Tensor(0.5, mstype.float32)
@@ -59,6 +63,10 @@ class DiceLoss(_Loss):
 
     def ohem_batch(self, scores, gt_texts, training_masks):
         '''
+<<<<<<< Updated upstream
+=======
+
+>>>>>>> Stashed changes
         :param scores: [N * H * W]
         :param gt_texts:  [N * H * W]
         :param training_masks: [N * H * W]
@@ -112,6 +120,10 @@ class DiceLoss(_Loss):
 
     def dice_loss(self, input_params, target, mask):
         '''
+<<<<<<< Updated upstream
+=======
+
+>>>>>>> Stashed changes
         :param input: [N, H, W]
         :param target: [N, H, W]
         :param mask: [N, H, W]
@@ -141,7 +153,10 @@ class DiceLoss(_Loss):
         loss_kernel = loss_kernel / len(loss_list)
         return loss_kernel
 
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
     def tversky_loss(input_params, target, training_mask):
         '''
         :param input: [N, H, W]
@@ -169,14 +184,23 @@ class DiceLoss(_Loss):
         loss = 1 - dice
         return loss
 
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
     def lovasz_loss(y_true_cls, y_pred_cls, training_mask):
         loss = 0
         return loss
 
+<<<<<<< Updated upstream
 
     def construct(self, model_predict, gt_texts, gt_kernels, training_masks):
         '''
+=======
+    def construct(self, model_predict, gt_texts, gt_kernels, training_masks):
+        '''
+
+>>>>>>> Stashed changes
         :param model_predict: [N * 7 * H * W]
         :param gt_texts: [N * H * W]
         :param gt_kernels:[N * 6 * H * W]
@@ -210,7 +234,10 @@ class DiceLoss(_Loss):
         loss = 0.7 * loss_text + 0.3 * loss_kernel
         return loss
 
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
     def loss_func(self, model_predict, gt_texts, gt_kernels, training_masks):
         '''
         :param model_predict: [N * 7 * H * W]
@@ -219,6 +246,11 @@ class DiceLoss(_Loss):
         :param training_masks:[N * H * W]
         :return:
         '''
+<<<<<<< Updated upstream
+=======
+        loss_text = []
+        print(self.losss)
+>>>>>>> Stashed changes
         texts = self.slice(model_predict, (0, 0, 0, 0), (self.batch_size, 1, 640, 640))
         texts = self.reshape(texts, (self.batch_size, 640, 640))
         selected_masks_text = self.ohem_batch(texts, gt_texts, training_masks)

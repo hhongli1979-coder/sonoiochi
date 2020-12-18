@@ -1,4 +1,7 @@
+<<<<<<< Updated upstream
 <<<<<<< HEAD
+=======
+>>>>>>> Stashed changes
 # Contents
 
 - [PSENet Description](#PSENet-description)
@@ -128,14 +131,22 @@ Major parameters in train.py are:
 
 ```
 
+<<<<<<< Updated upstream
 ```python
+=======
+```
+>>>>>>> Stashed changes
 Major parameters in config.py are:
 
 "BASE_LR": 1e-3
 
 "TRAIN_MIN_SCALE": 0.5
 
+<<<<<<< Updated upstream
 "LOSS" : 'dice_loss' # one lose can be selected from: dice_loss, tversky_loss, lovasz_loss
+=======
+'LOSS' : 'dice_loss' # one lose can be selected from: dice_loss, tversky_loss, lovasz_loss
+>>>>>>> Stashed changes
 
 ```
 
@@ -257,6 +268,7 @@ net.set_train(False)
 acc = model.eval(dataset)
 print("accuracy: ", acc)
 ```
+<<<<<<< Updated upstream
 =======
 # Contents
 
@@ -507,3 +519,5 @@ acc = model.eval(dataset)
 print("accuracy: ", acc)
 ```
 >>>>>>> master
+=======
+>>>>>>> Stashed changes
