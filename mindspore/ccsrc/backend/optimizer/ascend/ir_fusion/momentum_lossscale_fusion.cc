@@ -73,12 +73,16 @@ const AnfNodePtr MomentumLossscaleFusion::Process(const FuncGraphPtr &func_graph
     return nullptr;
   }
   auto new_prim = std::make_shared<Primitive>(kFusedMulApplyMomentumOpName);
+  auto depend_prim = NewValueNode(prim::kPrimDepend);
+  auto depend = func_graph->NewCNode({depend_prim, cnode->input(5), cnode->input(6)});  // depend on monad
+  depend->set_abstract(cnode->input(5)->abstract());
+  depend->set_scope(cnode->input(5)->scope());
   std::vector<AnfNodePtr> new_node_inputs{NewValueNode(new_prim),
                                           cnode->input(1),
                                           cnode->input(2),
                                           cnode->input(3),
                                           mul_cnode->input(kMulInputTensorNum + 1 - value_node_index),
-                                          cnode->input(5),
+                                          depend,
                                           mul_cnode->input(value_node_index)};
   auto new_node = func_graph->NewCNode(new_node_inputs);
   MS_EXCEPTION_IF_NULL(new_node);
