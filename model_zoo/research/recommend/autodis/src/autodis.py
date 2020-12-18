@@ -297,10 +297,10 @@ class NetWithLossClass(nn.Cell):
         self.ReduceMean_false = P.ReduceMean(keep_dims=False)
         self.ReduceSum_false = P.ReduceSum(keep_dims=False)
 
-    """
-    Construct NetWithLossClass
-    """
     def construct(self, batch_ids, batch_wts, label):
+        """
+        Construct NetWithLossClass
+        """
         predict, fm_id_weight, fm_id_embs, logits, autodis_embedding = self.network(batch_ids, batch_wts)
         log_loss = self.loss(predict, label)
         mean_log_loss = self.ReduceMean_false(log_loss)
