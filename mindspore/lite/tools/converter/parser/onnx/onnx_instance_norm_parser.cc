@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_instance_norm_parser.h"
 #include <memory>
+#include "c_ops/layer_norm.h"
 
 namespace mindspore {
 namespace lite {
@@ -43,6 +44,24 @@ lite::PrimitiveC *OnnxInstanceNormParser::ParseLitePrimitive(const onnx::GraphPr
   primitive->value.type = schema::PrimitiveType_LayerNorm;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxInstanceNormParser::Parse(const onnx::GraphProto &onnx_graph,
+                                                     const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::LayerNorm;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new LayerNorm failed";
+    return nullptr;
+  }
+
+  if (!onnx_node.attribute().empty()) {
+    auto onnx_node_attr = onnx_node.attribute().at(0);
+    if (onnx_node_attr.name() == "epsilon") {
+      primitive_c->set_epsilon(onnx_node_attr.f());
+    }
+  }
+
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxInstanceNormParser("InstanceNormalization", new OnnxInstanceNormParser());

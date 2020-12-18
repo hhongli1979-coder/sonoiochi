@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_shape_parser.h"
 #include <memory>
+#include "c_ops/shape.h"
 
 namespace mindspore {
 namespace lite {
@@ -36,6 +37,15 @@ lite::PrimitiveC *OnnxShapeParser::ParseLitePrimitive(const onnx::GraphProto &on
   primitive->value.type = schema::PrimitiveType_Shape;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxShapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Shape;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Shape failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxShapeParser("Shape", new OnnxShapeParser());

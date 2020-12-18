@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_transpose_parser.h"
 #include <memory>
+#include "c_ops/transpose.h"
 
 namespace mindspore {
 namespace lite {
@@ -46,6 +47,16 @@ lite::PrimitiveC *OnnxTransposeParser::ParseLitePrimitive(const onnx::GraphProto
   primitive->value.type = schema::PrimitiveType_Transpose;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_graph,
+                                                  const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Transpose;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Transpose failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxTransposeParser("Transpose", new OnnxTransposeParser());

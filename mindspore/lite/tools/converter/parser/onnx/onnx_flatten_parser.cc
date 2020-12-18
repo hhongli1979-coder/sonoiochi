@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_flatten_parser.h"
 #include <memory>
+#include "c_ops/flatten.h"
 
 namespace mindspore {
 namespace lite {
@@ -47,6 +48,15 @@ lite::PrimitiveC *OnnxFlattenParser::ParseLitePrimitive(const onnx::GraphProto &
   primitive->value.type = schema::PrimitiveType_Reshape;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxFlattenParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Flatten;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Flatten failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxFlattenParser("Flatten", new OnnxFlattenParser());

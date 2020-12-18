@@ -28,6 +28,7 @@ class OnnxTopkParser : public OnnxNodeParser {
   ~OnnxTopkParser() override = default;
 
   lite::PrimitiveC *ParseLitePrimitive(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
+  mindspore::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
 };
 }  // namespace lite
 }  // namespace mindspore

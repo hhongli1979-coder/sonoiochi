@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_split_parser.h"
 #include <memory>
+#include "c_ops/split.h"
 
 namespace mindspore {
 namespace lite {
@@ -49,6 +50,26 @@ lite::PrimitiveC *OnnxSplitParser::ParseLitePrimitive(const onnx::GraphProto &on
   primitive->value.type = schema::PrimitiveType_Split;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxSplitParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Split;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Split failed";
+    return nullptr;
+  }
+
+  primitive_c->set_axis(0);
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "axis") {
+      primitive_c->set_axis = (onnx_node_attr.i());
+    } else if (attribute_name == "split") {
+      primitive_c->set_output_num(onnx_node_attr.ints_size());
+    }
+  }
+
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxSplitParser("Split", new OnnxSplitParser());

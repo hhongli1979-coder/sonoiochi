@@ -39,6 +39,26 @@ schema::PadMode OnnxNodeParser::GetOnnxPadMode(const onnx::AttributeProto &onnx_
   }
 }
 
+STATUS OnnxNodeParser::GetPadMode(const onnx::AttributeProto &onnx_node_attr, std::string *mode) {
+  if (onnx_node_attr.s() == "NOTSET") {
+    *mode = "NOTSET";
+    return RET_OK;
+  } else if (onnx_node_attr.s() == "SAME_UPPER") {
+    *mode = "SAME_UPPER";
+    return RET_OK;
+  } else if (onnx_node_attr.s() == "SAME_LOWER") {
+    *mode = "SAME_LOWER";
+    return RET_OK;
+  } else if (onnx_node_attr.s() == "VALID") {
+    *mode = "VALID";
+    return RET_OK;
+  } else {
+    MS_LOG(ERROR) << "unsupported padMode";
+    *mode = "NOTSET";
+    return RET_ERROR;
+  }
+}
+
 STATUS OnnxNodeParser::GetTensorDataFromOnnx(const onnx::TensorProto &onnx_tensor, std::vector<float> *value,
                                              int *type) {
   size_t data_count = 1;

@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_range_parser.h"
 #include <memory>
+#include "c_ops/range.h"
 
 namespace mindspore {
 namespace lite {
@@ -36,6 +37,17 @@ lite::PrimitiveC *OnnxRangeParser::ParseLitePrimitive(const onnx::GraphProto &on
   primitive->value.type = schema::PrimitiveType_Range;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxRangeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Range;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Range failed";
+    return nullptr;
+  }
+
+  primitive_c->set_d_type(0);
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxRangeParser("Range", new OnnxRangeParser());

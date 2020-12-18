@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_elu_parser.h"
 #include <memory>
+#include "c_ops/elu.h"
 
 namespace mindspore {
 namespace lite {
@@ -42,6 +43,23 @@ lite::PrimitiveC *OnnxEluParser::ParseLitePrimitive(const onnx::GraphProto &onnx
   primitive->value.type = schema::PrimitiveType_Elu;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxEluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Elu;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Elu failed";
+    return nullptr;
+  }
+
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "alpha") {
+      primitive_c->set_alpha(onnx_node_attr.f());
+    }
+  }
+
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxEluParser("Elu", new OnnxEluParser());

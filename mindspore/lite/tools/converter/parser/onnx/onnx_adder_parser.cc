@@ -37,6 +37,10 @@ lite::PrimitiveC *OnnxAdderParser::ParseLitePrimitive(const onnx::GraphProto &on
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *OnnxAdderParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  return nullptr;
+}
+
 OnnxNodeRegistrar g_onnxAdderParser("adder_f", new OnnxAdderParser());
 }  // namespace lite
 }  // namespace mindspore

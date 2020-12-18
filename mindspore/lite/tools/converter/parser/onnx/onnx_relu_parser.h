@@ -28,6 +28,15 @@ class OnnxReluParser : public OnnxNodeParser {
   ~OnnxReluParser() override = default;
 
   lite::PrimitiveC *ParseLitePrimitive(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
+  mindspore::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
+};
+
+class OnnxLeakyReluParser : public OnnxNodeParser {
+ public:
+  OnnxLeakyReluParser() : OnnxNodeParser("LeakyRelu") {}
+  ~OnnxLeakyReluParser() override = default;
+
+  mindspore::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
 };
 
 class OnnxPReluParser : public OnnxNodeParser {
@@ -36,6 +45,7 @@ class OnnxPReluParser : public OnnxNodeParser {
   ~OnnxPReluParser() override = default;
 
   lite::PrimitiveC *ParseLitePrimitive(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
+  mindspore::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
 };
 }  // namespace lite
 }  // namespace mindspore

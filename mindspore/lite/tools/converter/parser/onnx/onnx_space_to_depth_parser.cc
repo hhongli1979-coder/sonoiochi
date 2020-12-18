@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_space_to_depth_parser.h"
 #include <memory>
+#include "c_ops/space_to_depth.h"
 
 namespace mindspore {
 namespace lite {
@@ -43,6 +44,24 @@ lite::PrimitiveC *OnnxSpaceToDepthParser::ParseLitePrimitive(const onnx::GraphPr
   primitive->value.type = schema::PrimitiveType_SpaceToDepth;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxSpaceToDepthParser::Parse(const onnx::GraphProto &onnx_graph,
+                                                     const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::SpaceToDepth;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new SpaceToDepth failed";
+    return nullptr;
+  }
+
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "blocksize") {
+      primitive_c->get_block_size(onnx_node_attr.i());
+    }
+  }
+
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxSpaceToDepthParser("SpaceToDepth", new OnnxSpaceToDepthParser());

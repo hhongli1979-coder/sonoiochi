@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_topk_parser.h"
 #include <memory>
+#include "c_ops/topk.h"
 
 namespace mindspore {
 namespace lite {
@@ -43,6 +44,15 @@ lite::PrimitiveC *OnnxTopkParser::ParseLitePrimitive(const onnx::GraphProto &onn
   primitive->value.type = schema::PrimitiveType_TopK;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxTopkParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::TopK;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new TopK failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxTopkParser("TopK", new OnnxTopkParser());

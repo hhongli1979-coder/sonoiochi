@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_dropout_parser.h"
 #include <memory>
+#include "c_ops/dropout.h"
 
 namespace mindspore {
 namespace lite {
@@ -42,6 +43,23 @@ lite::PrimitiveC *OnnxDropoutParser::ParseLitePrimitive(const onnx::GraphProto &
   primitive->value.type = schema::PrimitiveType_Dropout;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxDropoutParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Dropout;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Dropout failed";
+    return nullptr;
+  }
+
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "ratio") {
+      primitive_c->set_keep_prob(onnx_node_attr.f());
+    }
+  }
+
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxDropoutParser("Dropout", new OnnxDropoutParser());

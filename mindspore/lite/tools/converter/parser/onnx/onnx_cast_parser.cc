@@ -17,6 +17,7 @@
 #include "tools/converter/parser/onnx/onnx_cast_parser.h"
 #include "tools/converter/parser/onnx/onnx_model_parser.h"
 #include <memory>
+#include "c_ops/cast.h"
 
 namespace mindspore {
 namespace lite {
@@ -47,6 +48,15 @@ lite::PrimitiveC *OnnxCastParser::ParseLitePrimitive(const onnx::GraphProto &onn
   primitive->value.type = schema::PrimitiveType_Cast;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxCastParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Cast;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Cast failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxCastParser("Cast", new OnnxCastParser());

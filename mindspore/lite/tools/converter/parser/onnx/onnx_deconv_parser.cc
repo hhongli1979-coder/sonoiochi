@@ -166,6 +166,10 @@ lite::PrimitiveC *OnnxDeConvParser::ParseLitePrimitive(const onnx::GraphProto &o
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  return nullptr;
+}
+
 OnnxNodeRegistrar g_onnxDeConvParser("ConvTranspose", new OnnxDeConvParser());
 }  // namespace lite
 }  // namespace mindspore

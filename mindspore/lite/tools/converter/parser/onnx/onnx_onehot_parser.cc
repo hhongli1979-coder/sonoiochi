@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_onehot_parser.h"
 #include <memory>
+#include "c_ops/ont_hot.h"
 
 namespace mindspore {
 namespace lite {
@@ -43,6 +44,23 @@ lite::PrimitiveC *OnnxOneHotParser::ParseLitePrimitive(const onnx::GraphProto &o
   primitive->value.type = schema::PrimitiveType_OneHot;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxOneHotParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::OneHot;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new OneHot failed";
+    return nullptr;
+  }
+
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "axis") {
+      primitive_c->set_axis(onnx_node_attr.i());
+    }
+  }
+
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxOneHotParser("OneHot", new OnnxOneHotParser());

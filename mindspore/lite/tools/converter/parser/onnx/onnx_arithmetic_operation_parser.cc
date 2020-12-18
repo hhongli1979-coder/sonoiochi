@@ -18,6 +18,31 @@
 #include <memory>
 #include <numeric>
 #include <functional>
+#include "c_ops/fusion/add_fusion.h"
+#include "c_ops/fusion/mul_fusion.h"
+#include "c_ops/div.h"
+#include "c_ops/equal.h"
+#include "c_ops/less.h"
+#include "c_ops/greater.h"
+#include "c_ops/floor.h"
+#include "c_ops/abs.h"
+#include "c_ops/exp.h"
+#include "c_ops/cos.h"
+#include "c_ops/ceil.h"
+#include "c_ops/log.h"
+#include "c_ops/atan.h"
+#include "c_ops/asin.h"
+#include "c_ops/logical_and.h"
+#include "c_ops/logical_not.h"
+#include "c_ops/logical_or.h"
+#include "c_ops/neg.h"
+#include "c_ops/round.h"
+#include "c_ops/sub.h"
+#include "c_ops/tan.h"
+#include "c_ops/sqrt.h"
+#include "c_ops/power.h"
+#include "c_ops/minimum.h"
+#include "c_ops/eltwise.h"
 
 namespace mindspore {
 namespace lite {
@@ -551,6 +576,259 @@ lite::PrimitiveC *OnnxReciprocalParser::ParseLitePrimitive(const onnx::GraphProt
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
 }
+
+mindspore::PrimitiveC *OnnxAddParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::AddFusion;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new AddFusion failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxDivParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Div;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Div failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxEqualParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Equal;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Equal failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxLessParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Less;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Less failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxGreaterParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Greater;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Greater failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxFloorParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Floor;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Floor failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxAbsParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Abs;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Abs failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxExpParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Exp;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Exp failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxCosParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Cos;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Cos failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxCeilParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Ceil;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Ceil failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxLogParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Log;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Log failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxAtanParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Atan;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Atan failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxAsinParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Asin;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Asin failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxAndParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::LogicalAnd;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new LogicalAnd failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxOrParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::LogicalOr;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new LogicalOr failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxNotParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::LogicalNot;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new LogicalNot failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxMulParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::MulFusion;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new MulFusion failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxNegParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Neg;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Neg failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxRoundParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Round;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Round failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxSinParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Sin;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new sin failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxSubParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Sub;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Sub failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxTanParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Tan;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Tan failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxSqrtParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Sqrt;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Sqrt failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxPowParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Power;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Power failed";
+    return nullptr;
+  }
+  primitive_c->set_scale(1.0);
+  primitive_c->set_shift(0.0);
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxMinParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Minimum;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Minimum failed";
+    return nullptr;
+  }
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxEltwiseParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Eltwise;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Eltwise failed";
+    return nullptr;
+  }
+
+  if (onnx_node.op_type() == "Sum") {
+    primitive_c->set_mode(mindspore::EltwiseMode_SUM);
+  } else if (onnx_node.op_type() == "Max") {
+    primitive_c->set_mode(mindspore::EltwiseMode_MAXIMUM);
+  }
+
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *OnnxTanhParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  return nullptr;
+}
+
+mindspore::PrimitiveC *OnnxReciprocalParser::Parse(const onnx::GraphProto &onnx_graph,
+                                                   const onnx::NodeProto &onnx_node) {
+  return nullptr;
+}
+
 OnnxNodeRegistrar g_onnxAddParser("Add", new OnnxAddParser());
 OnnxNodeRegistrar g_onnxInt8AddParser("Int8Add", new OnnxAddParser());
 OnnxNodeRegistrar g_onnxSubParser("Sub", new OnnxSubParser());

@@ -16,6 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_quantize_parser.h"
 #include <memory>
+#include "c_ops/quantd_type_cast.h"
 
 namespace mindspore {
 namespace lite {
@@ -45,6 +46,27 @@ lite::PrimitiveC *OnnxQuantizeParser::ParseLitePrimitive(const onnx::GraphProto 
   primitive->value.type = schema::PrimitiveType_QuantDTypeCast;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxQuantizeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::QuantDTypeCast;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new QuantDTypeCast failed";
+    return nullptr;
+  }
+
+  if (onnx_node.op_type() == "Int8Quantize") {
+    primitive_c->set_src_t(kNumberTypeFloat32);
+    primitive_c->set_dst_t(kNumberTypeUInt8);
+  } else if (onnx_node.op_type() == "Int8Dequantize") {
+    primitive_c->set_src_t(kNumberTypeUInt8);
+    primitive_c->set_dst_t(kNumberTypeFloat32);
+  } else {
+    MS_LOG(ERROR) << "Unsupported nodeType: " << onnx_node.op_type().c_str();
+    return nullptr;
+  }
+
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxInt8QuantizeParser("Int8Quantize", new OnnxQuantizeParser());
