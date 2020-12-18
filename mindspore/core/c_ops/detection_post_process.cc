@@ -36,7 +36,7 @@ void DetectionPostProcess::Init(const int64_t inputSize, const std::vector<float
   set_out_quantized(OutQuantized);
   set_format(format);
 }
-void DetectionPostProcess::set_input_size(int64_t inputSize) { this->AddAttr(kInputSize, MakeValue(inputSize)); }
+void DetectionPostProcess::set_input_size(const int64_t inputSize) { this->AddAttr(kInputSize, MakeValue(inputSize)); }
 int64_t DetectionPostProcess::get_input_size() const {
   auto value_ptr = this->GetAttr(kInputSize);
   return GetValue<int64_t>(value_ptr);
@@ -48,7 +48,7 @@ std::vector<float> DetectionPostProcess::get_scale() const {
   return GetValue<std::vector<float>>(value_ptr);
 }
 
-void DetectionPostProcess::set_nms_iou_threshold(const float &NmsIouThreshold) {
+void DetectionPostProcess::set_nms_iou_threshold(const float NmsIouThreshold) {
   this->AddAttr(kNmsIouThreshold, MakeValue(NmsIouThreshold));
 }
 float DetectionPostProcess::get_nms_iou_threshold() const {
@@ -56,7 +56,7 @@ float DetectionPostProcess::get_nms_iou_threshold() const {
   return GetValue<float>(value_ptr);
 }
 
-void DetectionPostProcess::set_nms_score_threshold(const float &NmsScoreThreshold) {
+void DetectionPostProcess::set_nms_score_threshold(const float NmsScoreThreshold) {
   this->AddAttr(kNmsScoreThreshold, MakeValue(NmsScoreThreshold));
 }
 float DetectionPostProcess::get_nms_score_threshold() const {
@@ -64,7 +64,7 @@ float DetectionPostProcess::get_nms_score_threshold() const {
   return GetValue<float>(value_ptr);
 }
 
-void DetectionPostProcess::set_max_detections(int64_t MaxDetections) {
+void DetectionPostProcess::set_max_detections(const int64_t MaxDetections) {
   this->AddAttr(kMaxDetections, MakeValue(MaxDetections));
 }
 int64_t DetectionPostProcess::get_max_detections() const {
@@ -72,7 +72,7 @@ int64_t DetectionPostProcess::get_max_detections() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-void DetectionPostProcess::set_detections_per_class(int64_t DetectionsPerClass) {
+void DetectionPostProcess::set_detections_per_class(const int64_t DetectionsPerClass) {
   this->AddAttr(kDetectionsPerClass, MakeValue(DetectionsPerClass));
 }
 int64_t DetectionPostProcess::get_detections_per_class() const {
@@ -80,7 +80,7 @@ int64_t DetectionPostProcess::get_detections_per_class() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-void DetectionPostProcess::set_max_classes_per_detection(int64_t MaxClassesPerDetection) {
+void DetectionPostProcess::set_max_classes_per_detection(const int64_t MaxClassesPerDetection) {
   this->AddAttr(kMaxClassesPerDetection, MakeValue(MaxClassesPerDetection));
 }
 int64_t DetectionPostProcess::get_max_classes_per_detection() const {
@@ -88,12 +88,12 @@ int64_t DetectionPostProcess::get_max_classes_per_detection() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-void DetectionPostProcess::set_num_classes(int64_t NumClasses) { this->AddAttr(kNumClasses, MakeValue(NumClasses)); }
+void DetectionPostProcess::set_num_classes(const int64_t NumClasses) { this->AddAttr(kNumClasses, MakeValue(NumClasses)); }
 int64_t DetectionPostProcess::get_num_classes() const {
   auto value_ptr = this->GetAttr(kNumClasses);
   return GetValue<int64_t>(value_ptr);
 }
-void DetectionPostProcess::set_use_regular_nms(const bool &UseRegularNms) {
+void DetectionPostProcess::set_use_regular_nms(const bool UseRegularNms) {
   this->AddAttr(kUseRegularNms, MakeValue(UseRegularNms));
 }
 bool DetectionPostProcess::get_use_regular_nms() const {
@@ -101,7 +101,7 @@ bool DetectionPostProcess::get_use_regular_nms() const {
   return GetValue<bool>(value_ptr);
 }
 
-void DetectionPostProcess::set_out_quantized(const bool &OutQuantized) {
+void DetectionPostProcess::set_out_quantized(const bool OutQuantized) {
   this->AddAttr(kOutQuantized, MakeValue(OutQuantized));
 }
 bool DetectionPostProcess::get_out_quantized() const {
