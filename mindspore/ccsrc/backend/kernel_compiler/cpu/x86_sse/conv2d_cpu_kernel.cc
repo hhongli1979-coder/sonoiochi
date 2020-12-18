@@ -197,6 +197,7 @@ void Conv2dCPUKernel::FreeTmpBuffer() {
 bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                              const std::vector<kernel::AddressPtr> & /*workspace*/,
                              const std::vector<kernel::AddressPtr> &outputs) {
+  auto t1=std::chrono::steady_clock::now();
   if (inputs.size() < 2 || outputs.empty()) {
     MS_LOG(EXCEPTION) << "error input output size!";
   }
@@ -233,6 +234,12 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     MS_LOG(ERROR) << "conv error error_code[" << ret << "]";
     return false;
   }
+
+  //run code
+  auto t2=std::chrono::steady_clock::now();
+  double dr_us=std::chrono::duration<double,std::micro>(t2-t1).count();
+  MS_LOG(INFO) << "Conv2d excution time:"<<dr_us;
+
   return true;
 }
 }  // namespace kernel
