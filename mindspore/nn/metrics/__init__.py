@@ -24,6 +24,8 @@ from .metric import Metric
 from .precision import Precision
 from .recall import Recall
 from .fbeta import Fbeta, F1
+from .roc import ROC
+from .auc import auc
 from .topk import TopKCategoricalAccuracy, Top1CategoricalAccuracy, Top5CategoricalAccuracy
 from .loss import Loss
 
@@ -36,6 +38,8 @@ __all__ = [
     "Recall",
     "Fbeta",
     "F1",
+    "ROC",
+    "auc",
     "TopKCategoricalAccuracy",
     "Top1CategoricalAccuracy",
     "Top5CategoricalAccuracy",
@@ -51,6 +55,8 @@ __factory__ = {
     'topk': TopKCategoricalAccuracy,
     'top_1_accuracy': Top1CategoricalAccuracy,
     'top_5_accuracy': Top5CategoricalAccuracy,
+    'roc': ROC,
+    'auc': auc,
     'mae': MAE,
     'mse': MSE,
     'loss': Loss,
