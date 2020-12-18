@@ -52,11 +52,11 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
 
 所使用的ImageNet数据集可参考论文[ImageNet: A large-scale hierarchical image database](<https://ieeexplore.ieee.org/abstract/document/5206848>)
 
-- 数据集规模：125G， 1250千张分别属于1000个类的彩色图像
-  - 训练集: 120G, 1200千张图片
-  - 测试集: 5G, 50千张图片
+- 数据集规模：125G，1250千张分别属于1000个类的彩色图像
+    - 训练集: 120G,1200千张图片
+    - 测试集: 5G, 50千张图片
 - 数据格式: RGB格式图片.
-  - Note: 数据将会被 src/dataset.py 中的函数进行处理
+    - Note: 数据将会被 src/dataset.py 中的函数进行处理
 
 # [Features](#contents)
 
@@ -69,12 +69,12 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
 # [Environment Requirements](#contents)
 
 - 硬件（Ascend/GPU）
-  - 请准备具有Ascend或GPU处理器的硬件环境.如果想使用Ascend资源，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) 至ascend@huawei.com. 当收到许可即可使用Ascend资源.
+    - 请准备具有Ascend或GPU处理器的硬件环境.如果想使用Ascend资源，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) 至ascend@huawei.com. 当收到许可即可使用Ascend资源.
 - 框架
-  - [MindSpore](https://www.mindspore.cn/install/en)
+    - [MindSpore](https://www.mindspore.cn/install/en)
 - 更多的信息请访问以下链接：
-  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 # [Quick Start](#contents)
 
@@ -191,6 +191,7 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
   ```python
   python train.py > train.log 2>&1 &
   ```
+
   上述的python命令将运行在后台中，可以通过 `train.log` 文件查看运行结果.
 
   训练完成后,默认情况下,可在script文件夹下得到一些checkpoint文件. 训练的损失值将以如下的形式展示:
@@ -404,7 +405,7 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
   print("accuracy: ", acc)
 
   ```
-  
+
 ### Continue Training on the Pretrained Model
 
 - 在Ascend资源上运行：
