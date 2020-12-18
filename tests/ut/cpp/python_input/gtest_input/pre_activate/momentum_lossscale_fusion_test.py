@@ -17,6 +17,7 @@ from mindspore.common import monad
 from mindspore.common.tensor import Tensor
 from mindspore.ops import Primitive
 from mindspore.ops import operations as P
+from mindspore.ops import functional as F
 
 Mul = P.Mul()
 ApplyMomentum = P.ApplyMomentum()
@@ -48,6 +49,7 @@ def test_momentum_lossscale_fusion(tag):
 
     @fns
     def after(input0, input1, input2, input3, input4):
-        return make_tuple(FusedMulApplyMomentum(input0, input1, input2, input3, input4, constant))
+        dep = F.depend(input4, monad.U)
+        return make_tuple(FusedMulApplyMomentum(input0, input1, input2, input3, dep, constant))
 
     return fns[tag]
