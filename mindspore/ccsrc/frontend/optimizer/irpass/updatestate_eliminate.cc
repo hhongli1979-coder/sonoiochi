@@ -23,17 +23,21 @@ namespace {
 constexpr size_t kInputIndex = 1;
 constexpr size_t kAttachIndex = 2;
 
+FuncGraphManagerPtr GetManager(const AnfNodePtr &node) {
+  auto fg = node->func_graph();
+  if (fg == nullptr) {
+    return nullptr;
+  }
+  return fg->manager();
+}
+
 // Return true if the partial_node is only used by the given update_state node.
 bool OnlyUpdatestateUse(const CNodePtr &update_state_node, const AnfNodePtr &partial_node) {
-  auto fg = update_state_node->func_graph();
-  if (fg == nullptr) {
+  auto mgr = GetManager(update_state_node);
+  if (mgr == nullptr) {
     return false;
   }
-  auto mng = fg->manager();
-  if (mng == nullptr) {
-    return false;
-  }
-  auto &node_users = mng->node_users();
+  auto &node_users = mgr->node_users();
   auto iter = node_users.find(partial_node);
   if (iter == node_users.end()) {
     return false;
@@ -58,6 +62,9 @@ AnfNodePtr EliminateUpdateStateWithPartial(const CNodePtr &update_state_node, co
 //    u1 = UpdateState(u, x1)
 //    out = x_user(x1)
 //    u2 = u_user(u1)
+// To:
+//    out = x_user(x)
+//    u2 = u_user(u)
 AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CNodePtr &depend) {
   auto input_monad = depend->inputs().at(kAttachIndex);
   if (!HasAbstractMonad(input_monad)) {
@@ -79,11 +86,7 @@ AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CN
     return nullptr;
   }
   // Now we can eliminate the UpdateState and Depend nodes.
-  auto fg = update_state->func_graph();
-  if (fg == nullptr) {
-    return nullptr;
-  }
-  auto mgr = fg->manager();
+  auto mgr = GetManager(update_state);
   if (mgr == nullptr) {
     return nullptr;
   }
@@ -92,6 +95,34 @@ AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CN
   mgr->Replace(depend, depend_input);
   // Replace UpdateState node with the input monad of Depend.
   return input_monad;
+}
+
+// Eliminate useless make_tuple with 'Dead Node'.
+// Convert:
+//   t = make_tuple(input, "Dead Node")
+//   u = UpdateState(u, t)
+// To:
+//   u = UpdateState(u, input)
+AnfNodePtr EliminateUpdateStateWithMakeTuple(const CNodePtr &update_state, const CNodePtr &make_tuple) {
+  constexpr size_t kMakeTupleSize = 3;
+  if (make_tuple->size() != kMakeTupleSize) {
+    return nullptr;
+  }
+  auto &node = make_tuple->inputs().at(kAttachIndex);
+  auto node_abs = node->abstract();
+  if (node_abs == nullptr || !node_abs->isa<abstract::AbstractError>()) {
+    return nullptr;
+  }
+  auto fg = update_state->func_graph();
+  if (fg == nullptr) {
+    return nullptr;
+  }
+  // Create a new UpdateState to replace the old one.
+  const auto &attch = make_tuple->inputs().at(kInputIndex);
+  auto new_update_state = fg->NewCNode({update_state->input(0), update_state->input(1), attch});
+  new_update_state->set_abstract(update_state->abstract());
+  new_update_state->set_scope(update_state->scope());
+  return new_update_state;
 }
 }  // namespace
 
@@ -107,6 +138,9 @@ AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNode
   }
   if (IsPrimitiveCNode(attach, prim::kPrimPartial)) {
     return EliminateUpdateStateWithPartial(update_state_node, attach->cast<CNodePtr>());
+  }
+  if (IsPrimitiveCNode(attach, prim::kPrimMakeTuple)) {
+    return EliminateUpdateStateWithMakeTuple(update_state_node, attach->cast<CNodePtr>());
   }
   return nullptr;
 }
