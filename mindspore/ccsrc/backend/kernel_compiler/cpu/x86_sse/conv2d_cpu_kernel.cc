@@ -122,8 +122,8 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 //#else
 //  const int oc_block = C8NUM;
 //#endif
-  int oc_block_num = UP_DIV(conv_param_->output_channel_, C8NUM);
-  int pack_weight_size = oc_block_num * oc_block * conv_param_->input_channel_ * kernel_plane;
+  int oc_block_num = UP_ROUND(conv_param_->output_channel_, oc_block);
+  int pack_weight_size = oc_block_num * conv_param_->input_channel_ * kernel_plane;
 
   packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
   if (packed_weight_ == nullptr) {
@@ -212,7 +212,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   auto origin_weight = reinterpret_cast<float *>(inputs[1]->addr);
   dst_ptr = reinterpret_cast<float *>(outputs[0]->addr);
 
-  if(isInit) {
+//  if(isInit) {
     int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
     //#ifdef ENABLE_AVX
     RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
@@ -231,8 +231,8 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     auto t3=std::chrono::steady_clock::now();
     MS_LOG(INFO) << "Conv2d excution t3 time:"<<std::chrono::duration<double,std::micro>(t3-t1).count();
     t1=std::chrono::steady_clock::now();
-    isInit = false;
-  }
+//    isInit = false;
+//  }
 
   //
   auto t2=std::chrono::steady_clock::now();
