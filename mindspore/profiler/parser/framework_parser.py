@@ -482,7 +482,8 @@ class FrameworkParser:
                             first_row = False
                             # The last row of the previous file and the first row of the current file may need
                             # to be combined to one row
-                            if graph_info.startswith("op_name:") is False:
+                            if graph_info.startswith("op_name:") is False \
+                                    and graph_info.startswith("model_name:") is False:
                                 pre_graph_info = pre_graph_info + graph_info
                                 continue
                         if pre_graph_info is not None:
