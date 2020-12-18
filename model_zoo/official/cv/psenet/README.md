@@ -117,7 +117,7 @@ sh scripts/run_eval_ascend.sh
 ## [Script Parameters](#contents)
 
 ```python
-Major parameters in train.py and config.py are:
+Major parameters in train.py are:
 
 --pre_trained: Whether training from scratch or training based on the
                pre-trained model.Optional values are True, False. 
@@ -126,7 +126,16 @@ Major parameters in train.py and config.py are:
 --device_num: devices used when you use train.sh for distributed training.
 
 ```
+```
+Major parameters in config.py are:
 
+"BASE_LR": 2e-3
+
+"TRAIN_MIN_SCALE": 0.5
+
+'LOSS' : 'dice_loss' # one lose can be selected from: dice_loss, tversky_loss, lovasz_loss
+
+```
 
 ## [Training Process](#contents)
 
