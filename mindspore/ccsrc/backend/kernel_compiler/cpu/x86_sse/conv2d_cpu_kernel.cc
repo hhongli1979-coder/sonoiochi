@@ -221,13 +221,13 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     //  RowMajor2Col8Major(origin_weight, packed_weight_, conv_param_->output_channel_,
     //                     conv_param_->input_channel_ * kernel_plane);
     //#endif
-    if (inputs.size() == kInputSize2) {
-      MS_LOG(INFO) <<"Init bias memory";
-      auto ori_bias = reinterpret_cast<float *>(inputs[2]->addr);
-      memcpy(bias_data_, ori_bias, conv_param_->output_channel_ * sizeof(float));
-    } else {
-      MS_ASSERT(in_tensors_.size() == kInputSize1);
-    }
+//    if (inputs.size() == kInputSize2) {
+//      MS_LOG(INFO) <<"Init bias memory";
+//      auto ori_bias = reinterpret_cast<float *>(inputs[2]->addr);
+//      memcpy(bias_data_, ori_bias, conv_param_->output_channel_ * sizeof(float));
+//    } else {
+//      MS_ASSERT(in_tensors_.size() == kInputSize1);
+//    }
     auto t3=std::chrono::steady_clock::now();
     MS_LOG(INFO) << "Conv2d excution t3 time:"<<std::chrono::duration<double,std::micro>(t3-t1).count();
     t1=std::chrono::steady_clock::now();
