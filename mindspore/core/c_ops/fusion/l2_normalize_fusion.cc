@@ -19,13 +19,13 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void L2NormalizeFusion::Init(int64_t axis, float epsilon, const ActivationType activation_type) {
+void L2NormalizeFusion::Init(const int64_t axis, const float epsilon, const ActivationType &activation_type) {
   this->set_axis(axis);
   this->set_epsilon(epsilon);
   this->set_activation_type(activation_type);
 }
 
-void L2NormalizeFusion::set_activation_type(ActivationType activation_type) {
+void L2NormalizeFusion::set_activation_type(const ActivationType &activation_type) {
   int64_t swi;
   swi = activation_type;
   this->AddAttr(kActivationType, MakeValue(swi));

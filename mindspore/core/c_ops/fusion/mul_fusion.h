@@ -27,8 +27,8 @@ class MulFusion : public Mul {
   MulFusion() : Mul(kNameMulFusion) { InitIOName({"x", "y"}, {"output"}); }
   ~MulFusion() = default;
   MS_DECLARE_PARENT(MulFusion, Mul);
-  void Init(const ActivationType activation_type);
-  void set_activation_type(const ActivationType activation_type);
+  void Init(const ActivationType &activation_type);
+  void set_activation_type(const ActivationType &activation_type);
   ActivationType get_activation_type() const;
 };
 }  // namespace mindspore

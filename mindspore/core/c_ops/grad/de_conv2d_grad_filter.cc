@@ -20,11 +20,11 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void DeConv2DGradFilter::Init(const int64_t &in_channel, const int64_t &out_channel,
+void DeConv2DGradFilter::Init(const int64_t in_channel, const int64_t out_channel,
                               const std::vector<int64_t> &kernel_size, const PadMode &pad_mode,
                               const std::vector<int64_t> &pad_list, const std::vector<int64_t> &stride,
-                              const std::vector<int64_t> &dilation, const int64_t &group, const Format &format,
-                              const ActivationType activation_type, bool has_bias) {
+                              const std::vector<int64_t> &dilation, const int64_t group, const Format &format,
+                              const ActivationType &activation_type, const bool has_bias) {
   set_in_channel(in_channel);
   set_out_channel(out_channel);
   set_kernel_size(kernel_size);
@@ -38,14 +38,14 @@ void DeConv2DGradFilter::Init(const int64_t &in_channel, const int64_t &out_chan
   set_has_bias(has_bias);
 }
 
-void DeConv2DGradFilter::set_in_channel(const int64_t &in_channel) { this->AddAttr(kInChannel, MakeValue(in_channel)); }
+void DeConv2DGradFilter::set_in_channel(const int64_t in_channel) { this->AddAttr(kInChannel, MakeValue(in_channel)); }
 
 int64_t DeConv2DGradFilter::get_in_channel() const {
   auto value_ptr = GetAttr(kInChannel);
   return GetValue<int64_t>(value_ptr);
 }
 
-void DeConv2DGradFilter::set_out_channel(const int64_t &out_channel) {
+void DeConv2DGradFilter::set_out_channel(const int64_t out_channel) {
   this->AddAttr(kOutChannel, MakeValue(out_channel));
 }
 
@@ -98,7 +98,7 @@ std::vector<int64_t> DeConv2DGradFilter::get_dilation() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
-void DeConv2DGradFilter::set_group(const int64_t &group) { this->AddAttr(kGroup, MakeValue(group)); }
+void DeConv2DGradFilter::set_group(const int64_t group) { this->AddAttr(kGroup, MakeValue(group)); }
 
 int64_t DeConv2DGradFilter::get_group() const {
   auto value_ptr = GetAttr(kGroup);
@@ -115,7 +115,7 @@ Format DeConv2DGradFilter::get_format() const {
   return Format(GetValue<int64_t>(value_ptr));
 }
 
-void DeConv2DGradFilter::set_activation_type(const ActivationType activation_type) {
+void DeConv2DGradFilter::set_activation_type(const ActivationType &activation_type) {
   int64_t swi = activation_type;
   this->AddAttr(kActivationType, MakeValue(swi));
 }
@@ -125,7 +125,7 @@ ActivationType DeConv2DGradFilter::get_activation_type() const {
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
 
-void DeConv2DGradFilter::set_has_bias(bool has_bias) { this->AddAttr(kHasBias, MakeValue(has_bias)); }
+void DeConv2DGradFilter::set_has_bias(const bool has_bias) { this->AddAttr(kHasBias, MakeValue(has_bias)); }
 
 bool DeConv2DGradFilter::get_has_bias() const {
   auto value_ptr = GetAttr(kHasBias);

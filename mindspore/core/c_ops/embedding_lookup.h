@@ -31,8 +31,8 @@ class EmbeddingLookup : public PrimitiveC {
   EmbeddingLookup() : PrimitiveC(kNameEmbeddingLookup) { InitIOName({"params", "indices", "offset"}, {"output"}); }
   ~EmbeddingLookup() = default;
   MS_DECLARE_PARENT(EmbeddingLookup, PrimitiveC);
-  void Init(const bool &setattr_flag = true);
-  void set_setattr_flag(const bool &setattr_flag);
+  void Init(const bool setattr_flag = true);
+  void set_setattr_flag(const bool setattr_flag);
   bool get_setattr_flag() const;
 };
 }  // namespace mindspore

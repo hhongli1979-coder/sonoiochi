@@ -22,7 +22,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void MulFusion::set_activation_type(const ActivationType activation_type) {
+void MulFusion::set_activation_type(const ActivationType &activation_type) {
   int64_t swi;
   swi = activation_type;
   this->AddAttr(kActivationType, MakeValue(swi));
@@ -31,6 +31,6 @@ ActivationType MulFusion::get_activation_type() const {
   auto value_ptr = GetAttr(kActivationType);
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
-void MulFusion::Init(const ActivationType activation_type) { this->set_activation_type(activation_type); }
+void MulFusion::Init(const ActivationType &activation_type) { this->set_activation_type(activation_type); }
 REGISTER_PRIMITIVE_C(kNameMulFusion, MulFusion);
 }  // namespace mindspore

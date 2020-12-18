@@ -29,8 +29,8 @@ class Loop : public PrimitiveC {
   Loop() : PrimitiveC(kNameLoop) {}
   ~Loop() = default;
   MS_DECLARE_PARENT(Loop, PrimitiveC);
-  void Init(int64_t sub_graph_index);
-  void set_sub_graph_index(int64_t sub_graph_index);
+  void Init(const int64_t sub_graph_index);
+  void set_sub_graph_index(const int64_t sub_graph_index);
   int64_t get_sub_graph_index() const;
 };
 

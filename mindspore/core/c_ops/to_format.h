@@ -31,9 +31,9 @@ class ToFormat : public PrimitiveC {
   ToFormat() : PrimitiveC(kNameToFormat) {}
   ~ToFormat() = default;
   MS_DECLARE_PARENT(ToFormat, PrimitiveC);
-  void Init(const int64_t &src_t, const int64_t &dst_t);
-  void set_src_t(const int64_t &src_t);
-  void set_dst_t(const int64_t &dst_t);
+  void Init(const int64_t src_t, const int64_t dst_t);
+  void set_src_t(const int64_t src_t);
+  void set_dst_t(const int64_t dst_t);
   int64_t get_src_t() const;
   int64_t get_dst_t() const;
 };

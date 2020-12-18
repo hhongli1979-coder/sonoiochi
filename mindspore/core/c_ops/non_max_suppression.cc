@@ -17,13 +17,13 @@
 #include "c_ops/non_max_suppression.h"
 
 namespace mindspore {
-void NonMaxSuppression::set_center_point_box(const int64_t &center_point_box) {
+void NonMaxSuppression::set_center_point_box(const int64_t center_point_box) {
   AddAttr(kCenterPointBox, MakeValue(center_point_box));
 }
 int64_t NonMaxSuppression::get_center_point_box() const {
   auto value_ptr = this->GetAttr(kCenterPointBox);
   return GetValue<int64_t>(value_ptr);
 }
-void NonMaxSuppression::Init(const int64_t &center_point_box) { this->set_center_point_box(center_point_box); }
+void NonMaxSuppression::Init(const int64_t center_point_box) { this->set_center_point_box(center_point_box); }
 REGISTER_PRIMITIVE_C(kNameNonMaxSuppression, NonMaxSuppression);
 }  // namespace mindspore

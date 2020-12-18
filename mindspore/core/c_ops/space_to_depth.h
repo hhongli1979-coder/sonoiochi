@@ -31,8 +31,8 @@ class SpaceToDepth : public PrimitiveC {
   SpaceToDepth() : PrimitiveC(kNameSpaceToDepth) { InitIOName({"x"}, {"y"}); }
   ~SpaceToDepth() = default;
   MS_DECLARE_PARENT(SpaceToDepth, PrimitiveC);
-  void Init(const int64_t &block_size, const Format &format = NCHW);
-  void set_block_size(const int64_t &block_size);
+  void Init(const int64_t block_size, const Format &format = NCHW);
+  void set_block_size(const int64_t block_size);
   int64_t get_block_size() const;
   void set_format(const Format &format);
   Format get_format() const;

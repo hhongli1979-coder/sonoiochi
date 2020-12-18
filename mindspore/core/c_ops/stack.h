@@ -35,10 +35,10 @@ class Stack : public PrimitiveC {
   Stack() : PrimitiveC(kNameStack) {}
   ~Stack() = default;
   MS_DECLARE_PARENT(Stack, PrimitiveC);
-  void Init(const std::vector<int64_t> &axis, const int64_t &n, const std::vector<int64_t> &is_scale);
+  void Init(const std::vector<int64_t> &axis, const int64_t n, const std::vector<int64_t> &is_scale);
   void set_axis(const std::vector<int64_t> &axis);
   std::vector<int64_t> get_axis() const;
-  void set_n(const int64_t &n);
+  void set_n(const int64_t n);
   int64_t get_n() const;
   void set_is_scale(const std::vector<int64_t> &is_scale);
   std::vector<int64_t> get_is_scale() const;

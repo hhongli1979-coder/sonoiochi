@@ -30,9 +30,9 @@ class MatMul : public PrimitiveC {
   MatMul() : PrimitiveC(kNameMatMul) { InitIOName({"x1", "x2"}, {"output"}); }
   ~MatMul() = default;
   MS_DECLARE_PARENT(MatMul, PrimitiveC);
-  void Init(bool transpose_a = false, bool transpose_b = false);
-  void set_transpose_a(bool transpose_a);
-  void set_transpose_b(bool transpose_b);
+  void Init(const bool transpose_a = false, const bool transpose_b = false);
+  void set_transpose_a(const bool transpose_a);
+  void set_transpose_b(const bool transpose_b);
   bool get_transpose_a();
   bool get_transpose_b();
 };

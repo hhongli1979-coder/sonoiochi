@@ -27,9 +27,9 @@ class ReverseSequence : public PrimitiveC {
   ReverseSequence() : PrimitiveC(kNameReverseSequence) { InitIOName({"x", "seq_lengths"}, {"y"}); }
   ~ReverseSequence() = default;
   MS_DECLARE_PARENT(ReverseSequence, PrimitiveC);
-  void Init(int64_t seq_dim, int64_t batch_dim = 0);
-  void set_seq_dim(int64_t seq_dim);
-  void set_batch_dim(int64_t batch_dim);
+  void Init(const int64_t seq_dim, const int64_t batch_dim = 0);
+  void set_seq_dim(const int64_t seq_dim);
+  void set_batch_dim(const int64_t batch_dim);
   int64_t get_seq_dim();
   int64_t get_batch_dim();
 };

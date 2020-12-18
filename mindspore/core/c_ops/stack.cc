@@ -22,7 +22,7 @@ std::vector<int64_t> Stack::get_axis() const {
   auto value_ptr = this->GetAttr(kAxis);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
-void Stack::set_n(const int64_t &n) { AddAttr(kN, MakeValue(n)); }
+void Stack::set_n(const int64_t n) { AddAttr(kN, MakeValue(n)); }
 int64_t Stack::get_n() const {
   auto value_ptr = this->GetAttr(kN);
   return GetValue<int64_t>(value_ptr);
@@ -32,7 +32,7 @@ std::vector<int64_t> Stack::get_is_scale() const {
   auto value_ptr = this->GetAttr(kIsScale);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
-void Stack::Init(const std::vector<int64_t> &axis, const int64_t &n, const std::vector<int64_t> &is_scale) {
+void Stack::Init(const std::vector<int64_t> &axis, const int64_t n, const std::vector<int64_t> &is_scale) {
   this->set_axis(axis);
   this->set_n(n);
   this->set_is_scale(is_scale);

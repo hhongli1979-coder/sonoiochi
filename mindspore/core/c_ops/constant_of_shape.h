@@ -29,8 +29,8 @@ class ConstantOfShape : public PrimitiveC {
   ConstantOfShape() : PrimitiveC(kNameConstantOfShape) {}
   ~ConstantOfShape() = default;
   MS_DECLARE_PARENT(ConstantOfShape, PrimitiveC);
-  void Init(int64_t data_type, const std::vector<float> &value);
-  void set_data_type(int64_t data_type);
+  void Init(const int64_t data_type, const std::vector<float> &value);
+  void set_data_type(const int64_t data_type);
   void set_value(const std::vector<float> &value);
   int64_t get_data_type() const;
   std::vector<float> get_value() const;

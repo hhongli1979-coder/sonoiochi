@@ -17,17 +17,17 @@
 #include "c_ops/quantd_type_cast.h"
 
 namespace mindspore {
-void QuantDTypeCast::set_src_t(const int64_t &src_t) { AddAttr(kSrcT, MakeValue(src_t)); }
+void QuantDTypeCast::set_src_t(const int64_t src_t) { AddAttr(kSrcT, MakeValue(src_t)); }
 int64_t QuantDTypeCast::get_src_t() const {
   auto value_ptr = this->GetAttr(kSrcT);
   return GetValue<int64_t>(value_ptr);
 }
-void QuantDTypeCast::set_dst_t(const int64_t &dst_t) { AddAttr(kDstT, MakeValue(dst_t)); }
+void QuantDTypeCast::set_dst_t(const int64_t dst_t) { AddAttr(kDstT, MakeValue(dst_t)); }
 int64_t QuantDTypeCast::get_dst_t() const {
   auto value_ptr = this->GetAttr(kDstT);
   return GetValue<int64_t>(value_ptr);
 }
-void QuantDTypeCast::Init(const int64_t &src_t, const int64_t &dst_t) {
+void QuantDTypeCast::Init(const int64_t src_t, const int64_t dst_t) {
   this->set_src_t(src_t);
   this->set_dst_t(dst_t);
 }

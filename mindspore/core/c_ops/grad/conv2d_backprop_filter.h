@@ -35,19 +35,19 @@ class Conv2DBackpropFilter : public PrimitiveC {
   }
   ~Conv2DBackpropFilter() = default;
   MS_DECLARE_PARENT(Conv2DBackpropFilter, PrimitiveC);
-  void Init(const int64_t &out_channel, const std::vector<int64_t> &kernel_size, const PadMode &pad_mode = VALID,
-            const int64_t &pad = 0, const std::vector<int64_t> &pad_list = {0, 0, 0, 0}, const int64_t &mode = 1,
+  void Init(const int64_t out_channel, const std::vector<int64_t> &kernel_size, const PadMode &pad_mode = VALID,
+            const int64_t pad = 0, const std::vector<int64_t> &pad_list = {0, 0, 0, 0}, const int64_t mode = 1,
             const std::vector<int64_t> &stride = {1, 1}, const std::vector<int64_t> &dilation = {1, 1, 1, 1},
-            const int64_t &group = 1, const Format &format = NCHW);
-  void set_out_channel(const int64_t &out_channel);
+            const int64_t group = 1, const Format &format = NCHW);
+  void set_out_channel(const int64_t out_channel);
   void set_kernel_size(const std::vector<int64_t> &kernel_size);
   void set_pad_mode(const PadMode &pad_mode);
-  void set_pad(const int64_t &pad);
+  void set_pad(const int64_t pad);
   void set_pad_list(const std::vector<int64_t> &pad_list);
-  void set_mode(const int64_t &mode);
+  void set_mode(const int64_t mode);
   void set_stride(const std::vector<int64_t> &stride);
   void set_dilation(const std::vector<int64_t> &dilation);
-  void set_group(const int64_t &group);
+  void set_group(const int64_t group);
   void set_format(const Format &format);
   //  kernel_size(h, w)
   //  stride(h, w)

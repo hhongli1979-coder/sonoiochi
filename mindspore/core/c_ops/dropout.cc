@@ -19,8 +19,8 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void Dropout::Init(float keep_prob) { this->set_keep_prob(keep_prob); }
-void Dropout::set_keep_prob(float keep_prob) {
+void Dropout::Init(const float keep_prob) { this->set_keep_prob(keep_prob); }
+void Dropout::set_keep_prob(const float keep_prob) {
   CheckAndConvertUtils::CheckInRange(kKeepProb, keep_prob, kIncludeRight, {0.0, 1.0}, this->name());
   this->AddAttr(kKeepProb, MakeValue(keep_prob));
 }

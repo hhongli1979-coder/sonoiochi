@@ -32,7 +32,8 @@ class GroupConv2DGradInput : public PrimitiveC {
   void Init(const int64_t &in_channel, const int64_t &out_channel, const std::vector<int64_t> &kernel_size,
             const PadMode &pad_mode, const std::vector<int64_t> &pad_list, const std::vector<int64_t> &stride,
             const std::vector<int64_t> &dilation, const int64_t &group, const std::vector<int64_t> &input_shape,
-            const Format &format = NCHW, const ActivationType activation_type = NO_ACTIVATION, bool has_bias = false);
+            const Format &format = NCHW, const ActivationType &activation_type = NO_ACTIVATION,
+            const bool has_bias = false);
   void set_in_channel(const int64_t &in_channel);
   void set_out_channel(const int64_t &out_channel);
   void set_kernel_size(const std::vector<int64_t> &kernel_size);
@@ -43,8 +44,8 @@ class GroupConv2DGradInput : public PrimitiveC {
   void set_group(const int64_t &group);
   void set_input_shape(const std::vector<int64_t> &input_shape);
   void set_format(const Format &format);
-  void set_activation_type(const ActivationType activation_type);
-  void set_has_bias(bool has_bias);
+  void set_activation_type(const ActivationType &activation_type);
+  void set_has_bias(const bool has_bias);
   //  kernel_size(h, w)
   //  stride(h, w)
   //  pad_list(up, down, left, right)

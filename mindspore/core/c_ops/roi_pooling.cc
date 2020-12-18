@@ -24,28 +24,28 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void ROIPooling::set_pooled_h(const int64_t &pooled_h) { this->AddAttr(kPooledH, MakeValue(pooled_h)); }
+void ROIPooling::set_pooled_h(const int64_t pooled_h) { this->AddAttr(kPooledH, MakeValue(pooled_h)); }
 
 int64_t ROIPooling::get_pooled_h() const {
   auto value_ptr = GetAttr(kPooledH);
   return GetValue<int64_t>(value_ptr);
 }
 
-void ROIPooling::set_pooled_w(const int64_t &pooled_w) { this->AddAttr(kPooledW, MakeValue(pooled_w)); }
+void ROIPooling::set_pooled_w(const int64_t pooled_w) { this->AddAttr(kPooledW, MakeValue(pooled_w)); }
 
 int64_t ROIPooling::get_pooled_w() const {
   auto value_ptr = GetAttr(kPooledW);
   return GetValue<int64_t>(value_ptr);
 }
 
-void ROIPooling::set_scale(const float &scale) { this->AddAttr(kScale, MakeValue(scale)); }
+void ROIPooling::set_scale(const float scale) { this->AddAttr(kScale, MakeValue(scale)); }
 
 float ROIPooling::get_scale() const {
   auto value_ptr = GetAttr(kScale);
   return GetValue<float>(value_ptr);
 }
 
-void ROIPooling::Init(const int64_t &pooled_h, const int64_t &pooled_w, const float &scale) {
+void ROIPooling::Init(const int64_t pooled_h, const int64_t pooled_w, const float scale) {
   this->set_pooled_h(pooled_h);
   this->set_pooled_w(pooled_w);
   this->set_scale(scale);

@@ -17,24 +17,24 @@
 #include "c_ops/skip_gram.h"
 
 namespace mindspore {
-void SkipGram::set_include_all_grams(const bool &include_all_grams) {
+void SkipGram::set_include_all_grams(const bool include_all_grams) {
   AddAttr(kIncludeALLGrams, MakeValue(include_all_grams));
 }
 bool SkipGram::get_include_all_grams() const {
   auto value_ptr = this->GetAttr(kIncludeALLGrams);
   return GetValue<bool>(value_ptr);
 }
-void SkipGram::set_max_skip_size(const int64_t &max_skip_size) { AddAttr(kMaxSkipSize, MakeValue(max_skip_size)); }
+void SkipGram::set_max_skip_size(const int64_t max_skip_size) { AddAttr(kMaxSkipSize, MakeValue(max_skip_size)); }
 int64_t SkipGram::get_max_skip_size() const {
   auto value_ptr = this->GetAttr(kMaxSkipSize);
   return GetValue<int64_t>(value_ptr);
 }
-void SkipGram::set_ngram_size(const int64_t &ngram_size) { AddAttr(kNgramSize, MakeValue(ngram_size)); }
+void SkipGram::set_ngram_size(const int64_t ngram_size) { AddAttr(kNgramSize, MakeValue(ngram_size)); }
 int64_t SkipGram::get_ngram_size() const {
   auto value_ptr = this->GetAttr(kNgramSize);
   return GetValue<int64_t>(value_ptr);
 }
-void SkipGram::Init(const bool &include_all_grams, const int64_t &max_skip_size, const int64_t &ngram_size) {
+void SkipGram::Init(const bool include_all_grams, const int64_t max_skip_size, const int64_t ngram_size) {
   this->set_include_all_grams(include_all_grams);
   this->set_max_skip_size(max_skip_size);
   this->set_ngram_size(ngram_size);

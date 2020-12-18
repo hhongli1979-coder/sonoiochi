@@ -25,13 +25,13 @@
 
 namespace mindspore {
 
-void Reduce::set_keep_dims(const bool &keep_dims) { this->AddAttr(kKeepDims, MakeValue(keep_dims)); }
+void Reduce::set_keep_dims(const bool keep_dims) { this->AddAttr(kKeepDims, MakeValue(keep_dims)); }
 
 bool Reduce::get_keep_dims() const {
   auto value_ptr = GetAttr(kKeepDims);
   return GetValue<bool>(value_ptr);
 }
 
-void Reduce::Init(const bool &keep_dims) { this->set_keep_dims(keep_dims); }
+void Reduce::Init(const bool keep_dims) { this->set_keep_dims(keep_dims); }
 REGISTER_PRIMITIVE_C(kNameReduce, Reduce);
 }  // namespace mindspore

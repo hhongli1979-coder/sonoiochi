@@ -17,13 +17,13 @@
 #include "c_ops/arg_max.h"
 
 namespace mindspore {
-void ArgMax::Init(const bool &keep_dims, int64_t axis) {
+void ArgMax::Init(const bool keep_dims, const int64_t axis) {
   set_axis(axis);
   set_keep_dims(keep_dims);
 }
 
-void ArgMax::set_axis(int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
-void ArgMax::set_keep_dims(const bool &keep_dims) { this->AddAttr(kKeepDims, MakeValue(keep_dims)); }
+void ArgMax::set_axis(const int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
+void ArgMax::set_keep_dims(const bool keep_dims) { this->AddAttr(kKeepDims, MakeValue(keep_dims)); }
 
 int64_t ArgMax::get_axis() const { return GetValue<int64_t>(GetAttr(kAxis)); }
 bool ArgMax::get_keep_dims() const { return GetValue<bool>(GetAttr(kKeepDims)); }

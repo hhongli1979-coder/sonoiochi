@@ -20,12 +20,12 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void BatchToSpace::Init(int64_t block_size, const std::vector<int64_t> &crops) {
+void BatchToSpace::Init(const int64_t block_size, const std::vector<int64_t> &crops) {
   this->set_block_size(block_size);
   this->set_crops(crops);
 }
 
-void BatchToSpace::set_block_size(int64_t block_size) { this->AddAttr(kCondition, MakeValue(block_size)); }
+void BatchToSpace::set_block_size(const int64_t block_size) { this->AddAttr(kCondition, MakeValue(block_size)); }
 
 int64_t BatchToSpace::get_block_size() {
   auto value_ptr = this->GetAttr(kCondition);

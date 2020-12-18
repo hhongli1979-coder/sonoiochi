@@ -19,13 +19,13 @@
 #include "utils/check_convert_utils.h"
 namespace mindspore {
 
-void Concat::Init(int64_t axis) { this->set_axis(axis); }
+void Concat::Init(const int64_t axis) { this->set_axis(axis); }
 int64_t Concat::get_axis() const {
   auto value_ptr = this->GetAttr(kAxis);
   return GetValue<int64_t>(value_ptr);
 }
 
-void Concat::set_axis(int64_t axis) {
+void Concat::set_axis(const int64_t axis) {
   this->AddAttr(kAxis, MakeValue(CheckAndConvertUtils::CheckInteger(kAxis, axis, kGreaterEqual, 0, this->name())));
 }
 REGISTER_PRIMITIVE_C(kNameConcat, Concat);

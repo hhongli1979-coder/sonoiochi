@@ -33,8 +33,8 @@ class ArgMax : public PrimitiveC {
   explicit ArgMax(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x"}, {"output"}); }
   ~ArgMax() = default;
   MS_DECLARE_PARENT(ArgMax, PrimitiveC);
-  void Init(const bool &keep_dims, int64_t axis = -1);
-  void set_axis(int64_t axis);
+  void Init(const bool keep_dims, const int64_t axis = -1);
+  void set_axis(const int64_t axis);
   void set_keep_dims(const bool &keep_dims);
 
   int64_t get_axis() const;

@@ -28,11 +28,12 @@ class Mfcc : public PrimitiveC {
   Mfcc() : PrimitiveC(kNameMfcc) {}
   ~Mfcc() = default;
   MS_DECLARE_PARENT(Mfcc, PrimitiveC);
-  void Init(float freq_upper_limit, float freq_lower_limit, int64_t filter_bank_channel_num, int64_t dct_coeff_num);
-  void set_freq_upper_limit(float freq_upper_limit);
-  void set_freq_lower_limit(float freq_lower_limit);
-  void set_filter_bank_channel_num(int64_t filter_bank_channel_num);
-  void set_dct_coeff_num(int64_t dct_coeff_num);
+  void Init(const float freq_upper_limit, const float freq_lower_limit, const int64_t filter_bank_channel_num,
+            const int64_t dct_coeff_num);
+  void set_freq_upper_limit(const float freq_upper_limit);
+  void set_freq_lower_limit(const float freq_lower_limit);
+  void set_filter_bank_channel_num(const int64_t filter_bank_channel_num);
+  void set_dct_coeff_num(const int64_t dct_coeff_num);
   float get_freq_upper_limit() const;
   float get_freq_lower_limit() const;
   int64_t get_filter_bank_channel_num() const;

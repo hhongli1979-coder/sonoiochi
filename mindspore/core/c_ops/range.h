@@ -31,11 +31,11 @@ class Range : public PrimitiveC {
   Range() : PrimitiveC(kNameRange) {}
   ~Range() = default;
   MS_DECLARE_PARENT(Range, PrimitiveC);
-  void Init(const int64_t &d_type, const int64_t &start, const int64_t &limit, const int64_t &delta);
-  void set_d_type(const int64_t &d_type);
-  void set_start(const int64_t &start);
-  void set_limit(const int64_t &limit);
-  void set_delta(const int64_t &delta);
+  void Init(const int64_t d_type, const int64_t start, const int64_t limit, const int64_t delta);
+  void set_d_type(const int64_t d_type);
+  void set_start(const int64_t start);
+  void set_limit(const int64_t limit);
+  void set_delta(const int64_t delta);
   int64_t get_d_type() const;
   int64_t get_start() const;
   int64_t get_limit() const;

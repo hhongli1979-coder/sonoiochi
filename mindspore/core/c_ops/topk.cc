@@ -19,8 +19,8 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void TopK::Init(const bool &sorted) { this->set_sorted(sorted); }
-void TopK::set_sorted(const bool &sorted) { this->AddAttr(kSorted, MakeValue(sorted)); }
+void TopK::Init(const bool sorted) { this->set_sorted(sorted); }
+void TopK::set_sorted(const bool sorted) { this->AddAttr(kSorted, MakeValue(sorted)); }
 
 bool TopK::get_sorted() const {
   auto value_ptr = this->GetAttr(kSorted);

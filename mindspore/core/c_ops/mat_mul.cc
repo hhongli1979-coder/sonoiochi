@@ -17,14 +17,14 @@
 #include "c_ops/mat_mul.h"
 
 namespace mindspore {
-void MatMul::Init(bool transpose_a, bool transpose_b) {
+void MatMul::Init(const bool transpose_a, const bool transpose_b) {
   set_transpose_a(transpose_a);
   set_transpose_b(transpose_b);
 }
 
-void MatMul::set_transpose_a(bool transpose_a) { AddAttr(kTransposeA, MakeValue(transpose_a)); }
+void MatMul::set_transpose_a(const bool transpose_a) { AddAttr(kTransposeA, MakeValue(transpose_a)); }
 
-void MatMul::set_transpose_b(bool transpose_b) { AddAttr(kTransposeB, MakeValue(transpose_b)); }
+void MatMul::set_transpose_b(const bool transpose_b) { AddAttr(kTransposeB, MakeValue(transpose_b)); }
 
 bool MatMul::get_transpose_a() {
   auto value_ptr = GetAttr(kTransposeA);

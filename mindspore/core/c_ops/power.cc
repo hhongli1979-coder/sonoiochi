@@ -17,15 +17,15 @@
 #include "c_ops/power.h"
 
 namespace mindspore {
-void Power::Init(const float &power, const float &scale, const float &shift) {
+void Power::Init(const float power, const float scale, const float shift) {
   this->set_power(power);
   this->set_scale(scale);
   this->set_shift(shift);
 }
 
-void Power::set_power(const float &power) { this->AddAttr(kPower, MakeValue(power)); }
-void Power::set_scale(const float &scale) { this->AddAttr(kScale, MakeValue(scale)); }
-void Power::set_shift(const float &shift) { this->AddAttr(kShift, MakeValue(shift)); }
+void Power::set_power(const float power) { this->AddAttr(kPower, MakeValue(power)); }
+void Power::set_scale(const float scale) { this->AddAttr(kScale, MakeValue(scale)); }
+void Power::set_shift(const float shift) { this->AddAttr(kShift, MakeValue(shift)); }
 
 float Power::get_power() const { return GetValue<float>(GetAttr(kPower)); }
 float Power::get_scale() const { return GetValue<float>(GetAttr(kScale)); }

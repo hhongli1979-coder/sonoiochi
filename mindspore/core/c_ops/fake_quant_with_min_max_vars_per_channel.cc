@@ -18,12 +18,14 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void FakeQuantWithMinMaxVarsPerChannel::Init(int64_t num_bits, const bool &narrow_range) {
+void FakeQuantWithMinMaxVarsPerChannel::Init(const int64_t num_bits, const bool narrow_range) {
   this->set_num_bits(num_bits);
   this->set_narrow_range(narrow_range);
 }
-void FakeQuantWithMinMaxVarsPerChannel::set_num_bits(int64_t num_bits) { this->AddAttr(kNumBits, MakeValue(num_bits)); }
-void FakeQuantWithMinMaxVarsPerChannel::set_narrow_range(const bool &narrow_range) {
+void FakeQuantWithMinMaxVarsPerChannel::set_num_bits(const int64_t num_bits) {
+  this->AddAttr(kNumBits, MakeValue(num_bits));
+}
+void FakeQuantWithMinMaxVarsPerChannel::set_narrow_range(const bool narrow_range) {
   this->AddAttr(kNarrowRange, MakeValue(narrow_range));
 }
 int64_t FakeQuantWithMinMaxVarsPerChannel::get_num_bits() const {

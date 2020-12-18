@@ -27,9 +27,9 @@ class Split : public PrimitiveC {
   Split() : PrimitiveC(kNameSplit) {}
   ~Split() = default;
   MS_DECLARE_PARENT(Split, PrimitiveC);
-  void Init(const int64_t &axis = 0, const int64_t &output_num = 1);
-  void set_axis(int64_t axis);
-  void set_output_num(int64_t output_num);
+  void Init(const int64_t axis = 0, const int64_t output_num = 1);
+  void set_axis(const int64_t axis);
+  void set_output_num(const int64_t output_num);
   int64_t get_axis() const;
   int64_t get_output_num() const;
 };

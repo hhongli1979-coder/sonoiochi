@@ -31,8 +31,8 @@ class ControlDepend : public PrimitiveC {
   ControlDepend() : PrimitiveC(kNameControlDepend) {}
   ~ControlDepend() = default;
   MS_DECLARE_PARENT(ControlDepend, PrimitiveC);
-  void Init(int64_t depend_mode);
-  void set_depend_mode(int64_t depend_mode = 0);
+  void Init(const int64_t depend_mode);
+  void set_depend_mode(const int64_t depend_mode = 0);
   int64_t get_depend_mode() const;
 };
 AbstractBasePtr ControlDependInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

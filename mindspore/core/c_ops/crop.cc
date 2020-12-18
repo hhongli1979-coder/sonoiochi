@@ -20,12 +20,12 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void Crop::Init(int64_t axis, const std::vector<int64_t> &offsets) {
+void Crop::Init(const int64_t axis, const std::vector<int64_t> &offsets) {
   this->set_axis(axis);
   this->set_offsets(offsets);
 }
 
-void Crop::set_axis(int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
+void Crop::set_axis(const int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
 
 int64_t Crop::get_axis() const {
   auto value_ptr = this->GetAttr(kAxis);

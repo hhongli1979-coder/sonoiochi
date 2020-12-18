@@ -28,9 +28,9 @@ class BNGrad : public PrimitiveC {
   BNGrad() : PrimitiveC(kNameBNGrad) {}
   ~BNGrad() = default;
   MS_DECLARE_PARENT(BNGrad, PrimitiveC);
-  void Init(const float &eps, const float &momentum);
-  void set_eps(const float &eps);
-  void set_momentum(const float &momentum);
+  void Init(const float eps, const float momentum);
+  void set_eps(const float eps);
+  void set_momentum(const float momentum);
   float get_eps() const;
   float get_momentum() const;
 };

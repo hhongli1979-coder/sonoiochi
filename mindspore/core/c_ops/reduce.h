@@ -31,8 +31,8 @@ class Reduce : public PrimitiveC {
   Reduce() : PrimitiveC(kNameReduce) { InitIOName({"input_x", "axis"}, {"y"}); }
   ~Reduce() = default;
   MS_DECLARE_PARENT(Reduce, PrimitiveC);
-  void Init(const bool &keep_dims = false);
-  void set_keep_dims(const bool &keep_dims);
+  void Init(const bool keep_dims = false);
+  void set_keep_dims(const bool keep_dims);
   bool get_keep_dims() const;
 };
 }  // namespace mindspore

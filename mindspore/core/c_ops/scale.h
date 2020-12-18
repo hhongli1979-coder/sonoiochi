@@ -32,8 +32,8 @@ class Scale : public PrimitiveC {
   Scale() : PrimitiveC(kNameScale) {}
   ~Scale() = default;
   MS_DECLARE_PARENT(Scale, PrimitiveC);
-  void Init(const int64_t &axis = -1);
-  void set_axis(const int64_t &axis);
+  void Init(const int64_t axis = -1);
+  void set_axis(const int64_t axis);
   int64_t get_axis() const;
 };
 }  // namespace mindspore

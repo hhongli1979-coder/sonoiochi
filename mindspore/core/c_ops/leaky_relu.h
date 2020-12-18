@@ -32,8 +32,8 @@ class LeakyRelu : public PrimitiveC {
   LeakyRelu() : PrimitiveC(kNameLeakyRelu) {}
   ~LeakyRelu() = default;
   MS_DECLARE_PARENT(LeakyRelu, PrimitiveC);
-  void Init(const float &negative_slope);
-  void set_negative_slope(const float &negative_slope);
+  void Init(const float negative_slope);
+  void set_negative_slope(const float negative_slope);
   float get_negative_slope() const;
 };
 }  // namespace mindspore
