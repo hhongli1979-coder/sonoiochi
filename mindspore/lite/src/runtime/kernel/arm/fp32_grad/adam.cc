@@ -52,8 +52,6 @@ int AdamCPUKernel::Execute(int task_id) {
   size_t start = stride * task_id;
   size_t end = start + count;
 
-  printf("Adam was activated with task id %d\n", task_id);
-
   if ((1.f - beta1_power) <= 0.0f) {
     MS_LOG(ERROR) << "divisor cannot be 0 or below";
     return RET_ERROR;
