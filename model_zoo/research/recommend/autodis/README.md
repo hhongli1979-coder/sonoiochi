@@ -121,7 +121,7 @@ Parameters for both training and evaluation can be set in config.py
 
 - eval parameters
 
-  ```
+  ```bash
   optional arguments:
   -h, --help            show this help message and exit
   --checkpoint_path CHECKPOINT_PATH
@@ -152,7 +152,7 @@ Parameters for both training and evaluation can be set in config.py
 
   After training, you'll get some checkpoint files under `./checkpoint` folder by default. The loss value are saved in loss.log file.
 
-  ```
+  ```txt
   2020-12-10 14:58:04 epoch: 1 step: 41257, loss is 0.44559600949287415
   2020-12-10 15:06:59 epoch: 2 step: 41257, loss is 0.4370603561401367
   ...
@@ -179,7 +179,7 @@ Parameters for both training and evaluation can be set in config.py
 
   The above python command will run in the background. You can view the results through the file "eval_output.log". The accuracy is saved in auc.log file.
 
-  ```
+  ```txt
   {'result': {'AUC': 0.8109881454077731, 'eval_time': 27.72783327102661s}}
   ```
 
