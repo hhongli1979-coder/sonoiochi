@@ -19,6 +19,7 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/squeeze.h"
 
 namespace mindspore {
 namespace lite {
@@ -64,6 +65,38 @@ STATUS TFSqueezeParser::Parse(const tensorflow::NodeDef &tf_op,
   auto status = AddOpInput(tf_op, 0, inputs);
   return status;
 }
+
+mindspore::PrimitiveC *TFSqueezeParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                                const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                                PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                                int *output_size) {
+  auto primitive_c = new (std::nothrow) mindspore::Squeeze;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Squeeze failed";
+    return nullptr;
+  }
+
+  std::vector<int64_t> axis;
+  tensorflow::AttrValue attr_value;
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "squeeze_dims", &attr_value)) {
+    MS_LOG(ERROR) << "Find Squeeze input squeeze_dims attr failed";
+    return nullptr;
+  }
+  auto dims = attr_value.list();
+  for (int i = 0; i < dims.i_size(); ++i) {
+    axis.push_back(dims.i(i));
+  }
+  primitive_c->set_axis(axis);
+
+  *output_size = 1;
+  if (AddOpInput(tf_op, 0, inputs) != RET_OK) {
+    MS_LOG(ERROR) << "add op input failed";
+    return nullptr;
+  }
+
+  return primitive_c;
+}
+
 TFNodeRegistrar g_tfSqueezeParser("Squeeze", new TFSqueezeParser());
 }  // namespace lite
 }  // namespace mindspore

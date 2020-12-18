@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/logical_and.h"
 
 namespace mindspore {
 namespace lite {
@@ -58,6 +59,29 @@ STATUS TFLogicalParser::Parse(const tensorflow::NodeDef &tf_op,
 
   return RET_OK;
 }
+
+mindspore::PrimitiveC *TFLogicalParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                                const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                                PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                                int *output_size) {
+  *output_size = 1;
+  for (int i = 0; i < tf_op.input_size(); i++) {
+    inputs->emplace_back(tf_op.input(i));
+  }
+
+  if (tf_op.op() == "LogicalAnd") {
+    auto primitive_c = new (std::nothrow) mindspore::LogicalAnd;
+    if (primitive_c == nullptr) {
+      MS_LOG(ERROR) << "new LogicalAnd failed";
+      return nullptr;
+    }
+  } else {
+    return nullptr;
+  }
+
+  return nullptr;
+}
+
 TFNodeRegistrar g_tfLogicalAndParser("LogicalAnd", new TFLogicalParser());
 }  // namespace lite
 }  // namespace mindspore

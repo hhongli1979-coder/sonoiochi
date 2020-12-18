@@ -19,6 +19,7 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/split.h"
 
 namespace mindspore {
 namespace lite {
@@ -103,6 +104,53 @@ STATUS TFSplitParser::Parse(const tensorflow::NodeDef &tf_op,
   auto status = AddOpInput(tf_op, input_index, inputs);
   return status;
 }
+
+mindspore::PrimitiveC *TFSplitParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                              const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                              PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                              int *output_size) {
+  auto primitive_c = new (std::nothrow) mindspore::Split;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Split failed";
+    return nullptr;
+  }
+
+  tensorflow::AttrValue attr_value;
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "num_split", &attr_value)) {
+    MS_LOG(ERROR) << "The attribute num_split should be specified";
+    return nullptr;
+  }
+  auto numberSplit = attr_value.i();
+  primitive_c->set_output_num(numberSplit);
+
+  int split_dim_index = 2;
+  int input_index = 0;
+  if (tf_op.op() == "Split") {
+    split_dim_index = 0;
+    input_index = 1;
+  }
+
+  auto split_dim_node = GetConstInputNode(tf_node_map, tf_op.input(split_dim_index));
+  if (split_dim_node == nullptr) {
+    MS_LOG(ERROR) << "Find Split input split_dim node failed";
+    return nullptr;
+  }
+  if (!TensorFlowUtils::FindAttrValue(*split_dim_node, "value", &attr_value)) {
+    MS_LOG(ERROR) << "The attribute splitDim should be specified";
+    return nullptr;
+  }
+  auto splitDim = attr_value.tensor().int_val(0);
+  primitive_c->set_axis(splitDim);
+
+  *output_size = numberSplit;
+  if (AddOpInput(tf_op, input_index, inputs) != RET_OK) {
+    MS_LOG(ERROR) << "add op input failed";
+    return nullptr;
+  }
+
+  return primitive_c;
+}
+
 TFNodeRegistrar g_tfSplitParser("Split", new TFSplitParser());
 TFNodeRegistrar g_tfSplitVParser("SplitV", new TFSplitParser());
 }  // namespace lite

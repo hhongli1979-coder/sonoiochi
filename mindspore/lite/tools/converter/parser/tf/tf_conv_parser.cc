@@ -20,6 +20,7 @@
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
 #include "tools/converter/parser/tf/tf_util.h"
+#include "c_ops/conv2d.h"
 
 namespace mindspore {
 namespace lite {
@@ -102,6 +103,70 @@ STATUS TFConvParser::Parse(const tensorflow::NodeDef &tf_op,
   status = AddOpInput(tf_op, 1, inputs);  // weights
   return status;
 }
+
+mindspore::PrimitiveC *TFConvParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                             const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                             PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                             int *output_size) {
+  auto primitive_c = new (std::nothrow) mindspore::Conv2D;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Conv2D failed";
+    return nullptr;
+  }
+
+  primitive_c->set_group(1);
+
+  // parse format
+  auto format = TensorFlowUtils::ParseNodeFormatMS(tf_op);
+  if (format == mindspore::Format_NCHW) {
+    MS_LOG(ERROR) << "TF Conv2D with data_format=NCHW is not supported now";
+    return nullptr;
+  }
+  primitive_c->set_format(format);
+
+  // parse kernel
+  auto weight_node = GetConstInputNode(tf_node_map, tf_op.input(1));
+  if (weight_node == nullptr) {
+    MS_LOG(ERROR) << "Find Conv2D input weights failed";
+    return nullptr;
+  }
+  std::vector<int64_t> kernels(4);
+  if (ParseKernelsMS(*weight_node, format, &kernels) != RET_OK) {
+    MS_LOG(ERROR) << "parse kernels failed";
+    return nullptr;
+  }
+  primitive_c->set_kernel_size({kernels[0], kernels[1]});
+  primitive_c->set_out_channel(kernels[3]);
+
+  // parse stride
+  std::vector<int64_t> strides(2);
+  if (ParseStridesMS(tf_op, format, &strides) != RET_OK) {
+    MS_LOG(ERROR) << "parse strides failed";
+    return nullptr;
+  }
+  primitive_c->set_stride(strides);
+
+  // parse dilation
+  std::vector<int64_t> dilations(2);
+  if (ParseDilationsMS(tf_op, format, &dilations) != RET_OK) {
+    MS_LOG(ERROR) << "parse dilations failed";
+    return nullptr;
+  }
+  primitive_c->set_dilation(dilations);
+
+  // parse pad
+  auto padMode = ParsePadModeMS(tf_op);
+  primitive_c->set_pad_mode(padMode);
+
+  *output_size = 1;
+  if (AddOpInput(tf_op, 0, inputs) != RET_OK || AddOpInput(tf_op, 1, inputs) != RET_OK) {
+    MS_LOG(ERROR) << "add op input failed";
+    return nullptr;
+  }
+
+  return primitive_c;
+}
+
 TFNodeRegistrar g_tfConvParser("Conv2D", new TFConvParser());
 }  // namespace lite
 }  // namespace mindspore

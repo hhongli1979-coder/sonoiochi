@@ -19,6 +19,7 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/relu6.h"
 
 namespace mindspore {
 namespace lite {
@@ -67,6 +68,35 @@ STATUS TFActivationParser::Parse(const tensorflow::NodeDef &tf_op,
   auto status = AddOpInput(tf_op, 0, inputs);
   return status;
 }
+
+mindspore::PrimitiveC *TFActivationParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                                   const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                                   PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                                   int *output_size) {
+  if (tf_op.op() == "Relu") {
+    return nullptr;
+  } else if (tf_op.op() == "Relu6") {
+    auto primitive_c = new (std::nothrow) mindspore::Relu6;
+    if (primitive_c == nullptr) {
+      MS_LOG(ERROR) << "new Relu6 failed";
+      return nullptr;
+    }
+    if (AddOpInput(tf_op, 0, inputs) != RET_OK) {
+      MS_LOG(ERROR) << "add op input failed";
+      return nullptr;
+    }
+    *output_size = 1;
+    return primitive_c;
+  } else if (tf_op.op() == "Sigmoid") {
+    return nullptr;
+  } else if (tf_op.op() == "Tanh") {
+    return nullptr;
+  } else {
+    MS_LOG(ERROR) << "unsupported activation type:" << tf_op.op();
+    return nullptr;
+  }
+}
+
 TFNodeRegistrar g_tfReluParser("Relu", new TFActivationParser());
 TFNodeRegistrar g_tfRelu6Parser("Relu6", new TFActivationParser());
 TFNodeRegistrar g_tfSigmoidParser("Sigmoid", new TFActivationParser());

@@ -19,6 +19,7 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/mat_mul.h"
 
 namespace mindspore {
 namespace lite {
@@ -65,6 +66,34 @@ STATUS TFMatMulParser::Parse(const tensorflow::NodeDef &tf_op,
   status = AddOpInput(tf_op, 1, inputs);
   return status;
 }
+
+mindspore::PrimitiveC *TFMatMulParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                               const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                               PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                               int *output_size) {
+  auto primitive_c = new (std::nothrow) mindspore::MatMul;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new MatMul failed";
+    return nullptr;
+  }
+
+  tensorflow::AttrValue attr_value;
+  if (TensorFlowUtils::FindAttrValue(tf_op, "transpose_a", &attr_value)) {
+    primitive_c->set_transpose_a(attr_value.b());
+  }
+  if (TensorFlowUtils::FindAttrValue(tf_op, "transpose_b", &attr_value)) {
+    primitive_c->set_transpose_b(attr_value.b());
+  }
+
+  *output_size = 1;
+  if (AddOpInput(tf_op, 0, inputs) != RET_OK || AddOpInput(tf_op, 1, inputs) != RET_OK) {
+    MS_LOG(ERROR) << "add op input failed";
+    return nullptr;
+  }
+
+  return primitive_c;
+}
+
 TFNodeRegistrar g_tfMatMulParser("MatMul", new TFMatMulParser());
 }  // namespace lite
 }  // namespace mindspore

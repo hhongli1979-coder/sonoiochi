@@ -19,6 +19,7 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/stack.h"
 
 namespace mindspore {
 namespace lite {
@@ -72,6 +73,41 @@ STATUS TFPackParser::Parse(const tensorflow::NodeDef &tf_op,
   }
   return RET_OK;
 }
+
+mindspore::PrimitiveC *TFPackParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                             const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                             PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                             int *output_size) {
+  auto primitive_c = new (std::nothrow) mindspore::Stack;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Stack failed";
+    return nullptr;
+  }
+
+  tensorflow::AttrValue attr_value;
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "axis", &attr_value)) {
+    MS_LOG(ERROR) << "The axis attr should be specified";
+    return nullptr;
+  }
+  primitive_c->set_axis({attr_value.i()});
+
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "N", &attr_value)) {
+    MS_LOG(ERROR) << "The axis attr should be specified";
+    return nullptr;
+  }
+  primitive_c->set_n(attr_value.i());
+
+  *output_size = 1;
+  for (int i = 0; i < tf_op.input_size(); ++i) {
+    if (AddOpInput(tf_op, i, inputs) != RET_OK) {
+      MS_LOG(ERROR) << "add op input failed";
+      return nullptr;
+    }
+  }
+
+  return primitive_c;
+}
+
 TFNodeRegistrar g_tfPackParser("Pack", new TFPackParser());
 }  // namespace lite
 }  // namespace mindspore

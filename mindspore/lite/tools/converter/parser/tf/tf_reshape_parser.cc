@@ -19,6 +19,7 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/reshape.h"
 
 namespace mindspore {
 namespace lite {
@@ -61,6 +62,26 @@ STATUS TFReshapeParser::Parse(const tensorflow::NodeDef &tf_op,
   status = AddOpInput(tf_op, 1, inputs);
   return status;
 }
+
+mindspore::PrimitiveC *TFReshapeParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                                const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                                PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                                int *output_size) {
+  auto primitive_c = new (std::nothrow) mindspore::Reshape;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Reshape failed";
+    return nullptr;
+  }
+
+  *output_size = 1;
+  if (AddOpInput(tf_op, 0, inputs) != RET_OK || AddOpInput(tf_op, 1, inputs) != RET_OK) {
+    MS_LOG(ERROR) << "add op input failed";
+    return nullptr;
+  }
+
+  return primitive_c;
+}
+
 TFNodeRegistrar g_tfReshapeParser("Reshape", new TFReshapeParser());
 }  // namespace lite
 }  // namespace mindspore

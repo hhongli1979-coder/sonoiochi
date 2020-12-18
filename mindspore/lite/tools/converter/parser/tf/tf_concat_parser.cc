@@ -19,6 +19,7 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/concat.h"
 
 namespace mindspore {
 namespace lite {
@@ -78,6 +79,41 @@ STATUS TFConcatParser::Parse(const tensorflow::NodeDef &tf_op,
   }
   return RET_OK;
 }
+
+mindspore::PrimitiveC *TFConcatParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                               const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                               PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                               int *output_size) {
+  auto primitive_c = new (std::nothrow) mindspore::Concat;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Concat failed";
+    return nullptr;
+  }
+
+  auto axis_node = GetConstInputNode(tf_node_map, tf_op.input(tf_op.input_size() - 1));
+  if (axis_node == nullptr) {
+    MS_LOG(ERROR) << "get concat axis attr node failed";
+    return nullptr;
+  }
+  tensorflow::AttrValue attr_value;
+  if (!TensorFlowUtils::FindAttrValue(*axis_node, "value", &attr_value)) {
+    MS_LOG(ERROR) << "The value attr should be specified";
+    return nullptr;
+  }
+  auto tensor_proto = attr_value.tensor();
+  primitive_c->set_axis(tensor_proto.int_val(0));
+
+  *output_size = 1;
+  for (int i = 0; i < tf_op.input_size() - 1; ++i) {
+    if (AddOpInput(tf_op, i, inputs) != RET_OK) {
+      MS_LOG(ERROR) << "add op input failed";
+      return nullptr;
+    }
+  }
+
+  return primitive_c;
+}
+
 TFNodeRegistrar g_tfConcatV2Parser("ConcatV2", new TFConcatParser());
 }  // namespace lite
 }  // namespace mindspore
