@@ -53,6 +53,9 @@ class Conv2dCPUKernel : public MKLCPUKernel {
   float* dst_ptr = nullptr;
   size_t thread_count_ = 1;
   bool isInit = true;
+  std::vector<size_t> src_shape;
+  std::vector<size_t> weight_shape;
+  std::vector<size_t> dst_shape;
 };
 
 MS_REG_CPU_KERNEL(

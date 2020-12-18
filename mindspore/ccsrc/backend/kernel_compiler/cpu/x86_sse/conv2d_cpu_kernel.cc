@@ -30,9 +30,9 @@ Conv2dCPUKernel::~Conv2dCPUKernel() {
 }
 void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  std::vector<size_t> weight_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  std::vector<size_t> dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+  src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  weight_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
 
   if (src_shape.size() != 4 || weight_shape.size() != 4) {
     MS_LOG(EXCEPTION) << "conv2d only support nchw input!";
@@ -201,6 +201,9 @@ void Conv2dCPUKernel::FreeTmpBuffer() {
 bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                              const std::vector<kernel::AddressPtr> & /*workspace*/,
                              const std::vector<kernel::AddressPtr> &outputs) {
+  MS_LOG(INFO)<<"src_shape:"<<src_shape;
+  MS_LOG(INFO)<<"weight_shape:"<<weight_shape;
+  MS_LOG(INFO)<<"dst_shape:"<<dst_shape;
   auto t1=std::chrono::steady_clock::now();
   if (inputs.size() < 2 || outputs.empty()) {
     MS_LOG(EXCEPTION) << "error input output size!";
