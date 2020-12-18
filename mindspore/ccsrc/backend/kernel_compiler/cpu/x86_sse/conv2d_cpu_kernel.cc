@@ -225,14 +225,13 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     } else {
       MS_ASSERT(in_tensors_.size() == kInputSize1);
     }
-
     isInit = false;
   }
 
   //
   auto ctx = session::Context::GetInstance();
   auto t2=std::chrono::steady_clock::now();
-  MS_LOG(INFO) << "Conv2d excution start time:"<<std::chrono::duration<double,std::micro>(t2-t1).count()<<dr_us;
+  MS_LOG(INFO) << "Conv2d excution start time:"<<std::chrono::duration<double,std::micro>(t2-t1).count();
   t1=std::chrono::steady_clock::now();
   auto ret = ParallelLaunch(ctx->GetThreadPoolPtr(), ConvolutionRun, this, thread_count_);
   //FreeTmpBuffer();
