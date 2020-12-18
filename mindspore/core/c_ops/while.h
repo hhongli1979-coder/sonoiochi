@@ -33,8 +33,8 @@ class While : public PrimitiveC {
   void Init(const int64_t  cond_subgraph_index, const int64_t  body_subgraph_index);
   void set_cond_subgraph_index(const int64_t  cond_subgraph_index);
   void set_body_subgraph_index(const int64_t  body_subgraph_index);
-  const int64_t  get_cond_subgraph_index() const;
-  const int64_t  get_body_subgraph_index() const;
+  int64_t get_cond_subgraph_index() const;
+  int64_t get_body_subgraph_index() const;
 };
 
 using PrimWhilePtr = std::shared_ptr<While>;

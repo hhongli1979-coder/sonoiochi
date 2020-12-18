@@ -35,7 +35,7 @@ class ArgMin : public PrimitiveC {
   MS_DECLARE_PARENT(ArgMin, PrimitiveC);
   void Init(const bool keep_dims, int64_t axis = -1);
   void set_axis(const int64_t axis);
-  void set_keep_dims(const bool &keep_dims);
+  void set_keep_dims(const bool keep_dims);
   int64_t get_axis();
   bool get_keep_dims();
 };
