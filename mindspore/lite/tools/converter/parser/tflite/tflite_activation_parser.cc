@@ -17,12 +17,12 @@
 #include "tools/converter/parser/tflite/tflite_activation_parser.h"
 #include <memory>
 #include <vector>
-#include <string>
-#include "src/ops/activation.h"
-#include "src/ops/primitive_c.h"
 #include "tools/converter/parser/tflite/tflite_util.h"
+#include "c_ops/relu6.h"
+#include "c_ops/leaky_relu.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
 lite::PrimitiveC *TfliteActivationParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
   std::unique_ptr<schema::ActivationT> attr = std::make_unique<schema::ActivationT>();
@@ -52,10 +52,52 @@ lite::PrimitiveC *TfliteActivationParser::ParseLitePrimitive(const std::unique_p
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *TfliteActivationParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                     const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  const auto &opcode = tflite_model->operator_codes.at(tflite_op->opcode_index);
+  if (opcode == nullptr) {
+    MS_LOG(ERROR) << "opcode is nullptr";
+    return nullptr;
+  }
+  const auto tflite_op_type = opcode->builtin_code;
+  switch (tflite_op_type) {
+    case tflite::BuiltinOperator_RELU6: {
+      auto primitive_c = new (std::nothrow) mindspore::Relu6();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Relu6 failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_LEAKY_RELU: {
+      auto primitive_c = new (std::nothrow) mindspore::LeakyRelu();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Relu6 failed";
+        return nullptr;
+      }
+      const auto &tflite_attr = tflite_op->builtin_options.AsLeakyReluOptions();
+      if (tflite_attr == nullptr) {
+        MS_LOG(ERROR) << "get op: " << GetMSOpType(tflite_op_type) << " attr failed";
+        return nullptr;
+      }
+      primitive_c->set_negativeSlope(tflite_attr->alpha);
+      return primitive_c;
+    }
+    default: {
+      MS_LOG(ERROR) << "error type";
+      return nullptr;
+    }
+  }
+}
+
 TfliteNodeRegister g_TfliteReluParser(tflite::BuiltinOperator_RELU, new TfliteActivationParser());
 TfliteNodeRegister g_TfliteRelu6Parser(tflite::BuiltinOperator_RELU6, new TfliteActivationParser());
 TfliteNodeRegister g_TfliteTanhParser(tflite::BuiltinOperator_TANH, new TfliteActivationParser());
 TfliteNodeRegister g_TfliteSwishParser(tflite::BuiltinOperator_HARD_SWISH, new TfliteActivationParser());
 TfliteNodeRegister g_tfliteLogisticParser(tflite::BuiltinOperator_LOGISTIC, new TfliteActivationParser());
 TfliteNodeRegister g_TfliteLeakyReluParser(tflite::BuiltinOperator_LEAKY_RELU, new TfliteActivationParser());
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

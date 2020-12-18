@@ -15,10 +15,10 @@
  */
 
 #include "tools/converter/parser/tflite/tflite_resize_parser.h"
-#include <map>
 #include <memory>
 #include <string>
 #include <vector>
+#include "c_ops/resize_bilinear.h"
 
 namespace mindspore {
 namespace lite {
@@ -106,8 +106,64 @@ PrimitiveC *TfliteResizeParser::ParseLitePrimitive(const std::unique_ptr<tflite:
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *TfliteResizeBilinearParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::ResizeBilinear();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ResizeBilinear failed";
+    return nullptr;
+  }
+
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+
+  const auto &tfliteAttr = tflite_op->builtin_options.AsResizeBilinearOptions();
+  if (tfliteAttr == nullptr) {
+    MS_LOG(ERROR) << "get op ResizeBilinear attr failed";
+    return nullptr;
+  }
+  if (tfliteAttr->align_corners) {
+    primitive_c->set_align_corners(tfliteAttr->align_corners);
+  }
+
+  const auto &shape_tensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(1));
+  if (shape_tensor == nullptr) {
+    MS_LOG(ERROR) << "shape_tensor is null";
+    return nullptr;
+  }
+  const auto &buff = tflite_model->buffers.at(shape_tensor->buffer);
+  if (buff == nullptr) {
+    MS_LOG(ERROR) << "buff_data is null";
+    return nullptr;
+  }
+  auto buffData = buff->data.data();
+  std::vector<int64_t> newSize;
+  if (buffData != nullptr) {
+    newSize.push_back(buffData[0]);
+    newSize.push_back(buffData[1]);
+  }
+  primitive_c->set_size(newSize);
+
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *TfliteResizeNearestNeighborParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  return nullptr;
+}
+
 TfliteNodeRegister g_tfliteResizeBilinearParser(tflite::BuiltinOperator_RESIZE_BILINEAR, new TfliteResizeParser());
 TfliteNodeRegister g_tfliteResizeNearestNeighborParser(tflite::BuiltinOperator_RESIZE_NEAREST_NEIGHBOR,
                                                        new TfliteResizeParser());
+// TfliteNodeRegister g_tfliteResizeBilinearParser(tflite::BuiltinOperator_RESIZE_BILINEAR, new
+// TfliteResizeBilinearParser()); TfliteNodeRegister
+// g_tfliteResizeNearestNeighborParser(tflite::BuiltinOperator_RESIZE_NEAREST_NEIGHBOR,
+//                                                       new TfliteResizeNearestNeighborParser());
 }  // namespace lite
 }  // namespace mindspore

@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_strided_slice_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/strided_slice.h"
 
 namespace mindspore {
 namespace lite {
@@ -69,6 +70,31 @@ PrimitiveC *TfliteStridedSliceParser::ParseLitePrimitive(const std::unique_ptr<t
   primitive->value.type = schema::PrimitiveType_StridedSlice;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteStridedSliceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                       const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::StridedSlice();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new StridedSlice failed";
+    return nullptr;
+  }
+
+  const auto &tflite_attr = tflite_op->builtin_options.AsStridedSliceOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op strideslice attr failed";
+    return nullptr;
+  }
+  primitive_c->set_begin_mask(tflite_attr->begin_mask);
+  primitive_c->set_end_mask(tflite_attr->end_mask);
+  primitive_c->set_ellipsis_mask(tflite_attr->ellipsis_mask);
+  primitive_c->set_new_axis_mask(tflite_attr->new_axis_mask);
+  primitive_c->set_shrink_axis_mask(tflite_attr->shrink_axis_mask);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteStridedSliceParser(tflite::BuiltinOperator_STRIDED_SLICE, new TfliteStridedSliceParser());

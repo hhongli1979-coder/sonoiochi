@@ -18,6 +18,7 @@
 #include "tools/converter/parser/tflite/tflite_l2norm_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/fusion/l2_normalize_fusion.h"
 
 namespace mindspore {
 namespace lite {
@@ -41,6 +42,27 @@ PrimitiveC *TfliteL2NormParser::ParseLitePrimitive(const std::unique_ptr<tflite:
   primitive->value.type = schema::PrimitiveType_L2Norm;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteL2NormParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new (std::nothrow) mindspore::L2NormalizeFusion();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new L2NormalizeFusion failed";
+    return nullptr;
+  }
+
+  const auto &tflite_attr = tflite_op->builtin_options.AsL2NormOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get L2Norm attr failed";
+    return nullptr;
+  }
+  primitive_c->set_activation_type(GetActivationFunctionTypeMS(tflite_attr->fused_activation_function));
+
+  primitive_c->set_axis(-1);
+  primitive_c->set_epsilon(1e-6);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteL2NormParser(tflite::BuiltinOperator_L2_NORMALIZATION, new TfliteL2NormParser());

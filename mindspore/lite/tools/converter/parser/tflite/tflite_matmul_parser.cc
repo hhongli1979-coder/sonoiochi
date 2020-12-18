@@ -18,6 +18,7 @@
 #include <vector>
 #include <memory>
 #include <map>
+#include "c_ops/mat_mul.h"
 
 namespace mindspore::lite {
 PrimitiveC *TfliteMatMulParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
@@ -40,6 +41,27 @@ PrimitiveC *TfliteMatMulParser::ParseLitePrimitive(const std::unique_ptr<tflite:
   primitive->value.value = attr.release();
 
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteMatMulParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::MatMul();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new MatMul failed";
+    return nullptr;
+  }
+
+  const auto &tflite_attr = tflite_op->builtin_options.AsBatchMatMulOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op LRN attr failed";
+    return nullptr;
+  }
+  primitive_c->set_transpose_a(tflite_attr->adj_x);
+  primitive_c->set_transpose_b(tflite_attr->adj_y);
+
+  return primitive_c;
 }
 
 }  // namespace mindspore::lite

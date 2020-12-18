@@ -18,6 +18,7 @@
 #include "tools/converter/parser/tflite/tflite_where_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/where.h"
 
 namespace mindspore {
 namespace lite {
@@ -44,6 +45,32 @@ PrimitiveC *TfliteWhereParser::ParseLitePrimitive(const std::unique_ptr<tflite::
   primitive->value.type = schema::PrimitiveType_Where;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteWhereParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::Where();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Where failed";
+    return nullptr;
+  }
+
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  std::vector<bool> condition;
+  if (GetTfliteData(tflite_op->inputs[0], tflite_subgraph->tensors, tflite_model->buffers, condition)) {
+    MS_LOG(ERROR) << "get where -> condition failed";
+    return nullptr;
+  }
+  primitive_c->set_condition(condition);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteWhereParser(tflite::BuiltinOperator_WHERE, new TfliteWhereParser());

@@ -18,6 +18,7 @@
 #include "tools/converter/parser/tflite/tflite_tile_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/tile.h"
 
 namespace mindspore {
 namespace lite {
@@ -37,6 +38,16 @@ PrimitiveC *TfliteTileParser::ParseLitePrimitive(const std::unique_ptr<tflite::O
   primitive->value.type = schema::PrimitiveType_Tile;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteTileParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new (std::nothrow) mindspore::Tile();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Tile failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteTileParser(tflite::BuiltinOperator_TILE, new TfliteTileParser());

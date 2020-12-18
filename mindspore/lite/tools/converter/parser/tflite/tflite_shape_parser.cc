@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_shape_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/shape.h"
 
 namespace mindspore {
 namespace lite {
@@ -37,6 +38,16 @@ PrimitiveC *TfliteShapeParser::ParseLitePrimitive(const std::unique_ptr<tflite::
   primitive->value.type = schema::PrimitiveType_Shape;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteShapeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new (std::nothrow) mindspore::Shape();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Shape failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteShapeParser(tflite::BuiltinOperator_SHAPE, new TfliteShapeParser());

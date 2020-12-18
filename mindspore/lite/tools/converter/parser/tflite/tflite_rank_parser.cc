@@ -17,6 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_rank_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/rank.h"
 
 namespace mindspore {
 namespace lite {
@@ -37,6 +38,16 @@ PrimitiveC *TfliteRankParser::ParseLitePrimitive(const std::unique_ptr<tflite::O
   primitive->value.type = schema::PrimitiveType_Rank;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteRankParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new (std::nothrow) mindspore::Rank();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Rank failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteRankParser(tflite::BuiltinOperator_RANK, new TfliteRankParser());

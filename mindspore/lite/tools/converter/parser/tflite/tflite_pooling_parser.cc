@@ -18,8 +18,11 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include "c_ops/fusion/avg_pool_fusion.h"
+#include "c_ops/fusion/max_pool_fusion.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
 lite::PrimitiveC *TflitePoolingParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
   const auto &tflite_subgraph = tflite_model->subgraphs.front();
@@ -72,6 +75,97 @@ lite::PrimitiveC *TflitePoolingParser::ParseLitePrimitive(const std::unique_ptr<
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *TfliteAvgPoolParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::AvgPoolFusion();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new AvgPoolFusion failed";
+    return nullptr;
+  }
+
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  const auto &tflite_attr = tflite_op->builtin_options.AsPool2DOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op: conv attr failed";
+    return nullptr;
+  }
+  auto padMode = GetPadModeMS(tflite_attr->padding);
+  primitive_c->set_pad_mode(padMode);
+  primitive_c->set_kernel_size({tflite_attr->filter_height, tflite_attr->filter_width});
+  primitive_c->set_strides({tflite_attr->stride_h, tflite_attr->stride_w});
+  primitive_c->set_format(mindspore::Format_NHWC);
+  primitive_c->set_round_mode(mindspore::RoundMode_FLOOR);
+  primitive_c->set_activation_type(GetActivationFunctionTypeMS(tflite_attr->fused_activation_function));
+
+  // calculate pad params
+  const auto &dataTensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(0));
+  std::vector<int64_t> pads;
+  int status = getPaddingParamMS(dataTensor, padMode, tflite_attr->stride_h, tflite_attr->stride_w,
+                                 tflite_attr->filter_height, tflite_attr->filter_width, &pads);
+  if (status != RET_OK && status != RET_NO_CHANGE) {
+    MS_LOG(ERROR) << "get padding params failed";
+    return nullptr;
+  } else if (status == RET_OK) {
+    primitive_c->set_pad(pads);
+  }
+
+  return primitive_c;
+}
+
+mindspore::PrimitiveC *TfliteMaxPoolParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::MaxPoolFusion();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new MaxPoolFusion failed";
+    return nullptr;
+  }
+
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  const auto &tflite_attr = tflite_op->builtin_options.AsPool2DOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op: conv attr failed";
+    return nullptr;
+  }
+  auto padMode = GetPadModeMS(tflite_attr->padding);
+  primitive_c->set_pad_mode(padMode);
+  primitive_c->set_kernel_size({tflite_attr->filter_height, tflite_attr->filter_width});
+  primitive_c->set_strides({tflite_attr->stride_h, tflite_attr->stride_w});
+  primitive_c->set_format(mindspore::Format_NHWC);
+  primitive_c->set_round_mode(mindspore::RoundMode_FLOOR);
+  primitive_c->set_activation_type(GetActivationFunctionTypeMS(tflite_attr->fused_activation_function));
+
+  // calculate pad params
+  const auto &dataTensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(0));
+  std::vector<int64_t> pads;
+  int status = getPaddingParamMS(dataTensor, padMode, tflite_attr->stride_h, tflite_attr->stride_w,
+                                 tflite_attr->filter_height, tflite_attr->filter_width, &pads);
+  if (status != RET_OK && status != RET_NO_CHANGE) {
+    MS_LOG(ERROR) << "get padding params failed";
+    return nullptr;
+  } else if (status == RET_OK) {
+    primitive_c->set_pad(pads);
+  }
+
+  return primitive_c;
+}
+
 TfliteNodeRegister g_tfliteMeanPoolingParser(tflite::BuiltinOperator_AVERAGE_POOL_2D, new TflitePoolingParser());
 TfliteNodeRegister g_tfliteMaxPoolingParser(tflite::BuiltinOperator_MAX_POOL_2D, new TflitePoolingParser());
-}  // namespace mindspore::lite
+// TfliteNodeRegister g_tfliteMeanPoolingParser(tflite::BuiltinOperator_AVERAGE_POOL_2D, new TfliteAvgPoolParser());
+// TfliteNodeRegister g_tfliteMaxPoolingParser(tflite::BuiltinOperator_MAX_POOL_2D, new TfliteMaxPoolParser());
+}  // namespace lite
+}  // namespace mindspore

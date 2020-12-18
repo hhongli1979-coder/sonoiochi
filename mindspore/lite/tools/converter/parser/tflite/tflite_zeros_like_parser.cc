@@ -18,6 +18,7 @@
 #include "tools/converter/parser/tflite/tflite_zeros_like_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/zeros_like.h"
 
 namespace mindspore {
 namespace lite {
@@ -38,6 +39,16 @@ PrimitiveC *TfliteZerosLikeParser::ParseLitePrimitive(const std::unique_ptr<tfli
   primitive->value.type = schema::PrimitiveType_ZerosLike;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteZerosLikeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto primitive_c = new (std::nothrow) mindspore::ZerosLike();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ZerosLike failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteZerosLikeParser(tflite::BuiltinOperator_ZEROS_LIKE, new TfliteZerosLikeParser());

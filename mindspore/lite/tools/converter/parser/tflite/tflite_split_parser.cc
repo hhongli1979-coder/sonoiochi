@@ -18,6 +18,7 @@
 #include <vector>
 #include <memory>
 #include <map>
+#include "c_ops/split.h"
 
 namespace mindspore {
 namespace lite {
@@ -77,6 +78,66 @@ PrimitiveC *TfliteSplitParser::ParseLitePrimitive(const std::unique_ptr<tflite::
   primitive->value.type = schema::PrimitiveType_Split;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteSplitParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::Split();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Split failed";
+    return nullptr;
+  }
+
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  const auto &tflite_attr = tflite_op->builtin_options.AsSplitOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op split attr failed";
+    return nullptr;
+  }
+  auto num_splits = tflite_attr->num_splits;
+  const auto &shape_tensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(1));
+  if (shape_tensor == nullptr) {
+    MS_LOG(ERROR) << "shape_tensor is null";
+    return nullptr;
+  }
+  const auto tensor_shape = shape_tensor->shape;
+  const auto &axis_tensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(0));
+  if (axis_tensor == nullptr) {
+    MS_LOG(ERROR) << "axis_tensor is null";
+    return nullptr;
+  }
+  auto &axis_buf_data = tflite_model->buffers.at(axis_tensor->buffer);
+  if (axis_buf_data == nullptr) {
+    MS_LOG(ERROR) << "buf_data is null";
+    return nullptr;
+  }
+  auto axis = *(reinterpret_cast<int64_t *>(axis_buf_data->data.data()));
+  if (axis < 0) {
+    axis += tensor_shape.size();
+  }
+  if (axis >= static_cast<int64_t>(tensor_shape.size())) {
+    MS_LOG(ERROR) << "axis value is too large";
+    return nullptr;
+  }
+  primitive_c->set_axis(axis);
+  if (num_splits == 0) {
+    MS_LOG(ERROR) << "divide-by-zero error: num_splits should not be zero";
+    return nullptr;
+  }
+  if (tensor_shape.at(axis) % num_splits != 0 && tensor_shape.at(axis) / num_splits != 0) {
+    MS_LOG(ERROR) << "num_splits can't divide tensor's length at axis " << axis;
+    return nullptr;
+  }
+  primitive_c->set_output_num(num_splits);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteSplitParser(tflite::BuiltinOperator_SPLIT, new TfliteSplitParser());

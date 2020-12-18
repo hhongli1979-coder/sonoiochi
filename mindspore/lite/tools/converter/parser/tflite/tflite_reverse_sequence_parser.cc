@@ -18,6 +18,7 @@
 #include "tools/converter/parser/tflite/tflite_reverse_sequence_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/reverse_sequence.h"
 
 namespace mindspore {
 namespace lite {
@@ -46,6 +47,33 @@ PrimitiveC *TfliteReverseSequenceParser::ParseLitePrimitive(const std::unique_pt
   primitive->value.type = schema::PrimitiveType_ReverseSequence;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TfliteReverseSequenceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::ReverseSequence();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ReverseSequence failed";
+    return nullptr;
+  }
+
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  const auto &tflite_attr = tflite_op->builtin_options.AsReverseSequenceOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op reverse attr failed";
+    return nullptr;
+  }
+  primitive_c->set_seq_dim(tflite_attr->seq_dim);
+  primitive_c->set_batch_dim(tflite_attr->batch_dim);
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tfliteReverseSequenceParser(tflite::BuiltinOperator_REVERSE_SEQUENCE,

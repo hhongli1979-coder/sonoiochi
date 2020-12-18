@@ -17,9 +17,37 @@
 #include "tools/converter/parser/tflite/tflite_arithmetic_parser.h"
 #include <vector>
 #include <memory>
-#include <string>
+#include "c_ops/abs.h"
+#include "c_ops/cos.h"
+#include "c_ops/fusion/add_fusion.h"
+#include "c_ops/fusion/mul_fusion.h"
+#include "c_ops/div.h"
+#include "c_ops/sub.h"
+#include "c_ops/power.h"
+#include "c_ops/squared_difference.h"
+#include "c_ops/square.h"
+#include "c_ops/sqrt.h"
+#include "c_ops/rsqrt.h"
+#include "c_ops/sin.h"
+#include "c_ops/log.h"
+#include "c_ops/round.h"
+#include "c_ops/neg.h"
+#include "c_ops/maximum.h"
+#include "c_ops/minimum.h"
+#include "c_ops/floor.h"
+#include "c_ops/floor_div.h"
+#include "c_ops/floor_mod.h"
+#include "c_ops/exp.h"
+#include "c_ops/ceil.h"
+#include "c_ops/equal.h"
+#include "c_ops/greater.h"
+#include "c_ops/greater_equal.h"
+#include "c_ops/less.h"
+#include "c_ops/less_equal.h"
+#include "c_ops/not_equal.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
 PrimitiveC *TfliteDoubleInputOpParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto tflite_op_type = (tflite_model->operator_codes[tflite_op->opcode_index])->builtin_code;
@@ -330,6 +358,302 @@ PrimitiveC *TfliteCompareOpParser::ParseLitePrimitive(const std::unique_ptr<tfli
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *TfliteDoubleInputOpParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto &opcode = tflite_model->operator_codes.at(tflite_op->opcode_index);
+  if (opcode == nullptr) {
+    MS_LOG(ERROR) << "opcode is nullptr";
+    return nullptr;
+  }
+  auto tflite_op_type = opcode->builtin_code;
+  switch (tflite_op_type) {
+    case tflite::BuiltinOperator_ADD: {
+      auto primitive_c = new (std::nothrow) mindspore::AddFusion();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new AddFusion failed";
+        return nullptr;
+      }
+      const auto &tfliteAttr = tflite_op->builtin_options.AsAddOptions();
+      if (nullptr == tfliteAttr) {
+        MS_LOG(ERROR) << "get op: " << tflite_op_type << " attr failed";
+        return nullptr;
+      }
+      primitive_c->set_activation_type(GetActivationFunctionTypeMS(tfliteAttr->fused_activation_function));
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_MUL: {
+      auto primitive_c = new (std::nothrow) mindspore::MulFusion();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new MulFusion failed";
+        return nullptr;
+      }
+      const auto &tfliteAttr = tflite_op->builtin_options.AsMulOptions();
+      if (nullptr == tfliteAttr) {
+        MS_LOG(ERROR) << "get op: " << tflite_op_type << " attr failed";
+        return nullptr;
+      }
+      primitive_c->set_activation_type(GetActivationFunctionTypeMS(tfliteAttr->fused_activation_function));
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_DIV: {
+      auto primitive_c = new (std::nothrow) mindspore::Div();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Div failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_SUB: {
+      auto primitive_c = new (std::nothrow) mindspore::Sub();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Sub failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_FLOOR_DIV: {
+      auto primitive_c = new (std::nothrow) mindspore::FloorDiv();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new FloorDiv failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_FLOOR_MOD: {
+      auto primitive_c = new (std::nothrow) mindspore::FloorMod();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new FloorMod failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_POW: {
+      auto primitive_c = new (std::nothrow) mindspore::Power();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Power failed";
+        return nullptr;
+      }
+      primitive_c->set_power(1.0);
+      primitive_c->set_scale(1.0);
+      primitive_c->set_shift(0.0);
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_SQUARED_DIFFERENCE: {
+      auto primitive_c = new (std::nothrow) mindspore::SquaredDifference();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new SquaredDifference failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_MAXIMUM: {
+      auto primitive_c = new (std::nothrow) mindspore::Maximum();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Maximum failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_MINIMUM: {
+      auto primitive_c = new (std::nothrow) mindspore::Minimum();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Minimum failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    default: {
+      MS_LOG(ERROR) << "error type";
+      return nullptr;
+    }
+  }
+}
+
+mindspore::PrimitiveC *TfliteSingleInputOpParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto &opcode = tflite_model->operator_codes.at(tflite_op->opcode_index);
+  if (opcode == nullptr) {
+    MS_LOG(ERROR) << "opcode is nullptr";
+    return nullptr;
+  }
+  auto tflite_op_type = opcode->builtin_code;
+  switch (tflite_op_type) {
+    case tflite::BuiltinOperator_ABS: {
+      auto primitive_c = new (std::nothrow) mindspore::Abs();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Abs failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_COS: {
+      auto primitive_c = new (std::nothrow) mindspore::Cos();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Cos failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_FLOOR: {
+      auto primitive_c = new (std::nothrow) mindspore::Floor();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Floor failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_EXP: {
+      auto primitive_c = new (std::nothrow) mindspore::Exp();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Exp failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_CEIL: {
+      auto primitive_c = new (std::nothrow) mindspore::Ceil();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Ceil failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_LOG: {
+      auto primitive_c = new (std::nothrow) mindspore::Log();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Log failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_SQRT: {
+      auto primitive_c = new (std::nothrow) mindspore::Sqrt();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Sqrt failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_RSQRT: {
+      auto primitive_c = new (std::nothrow) mindspore::Rsqrt();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Rsqrt failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_SQUARE: {
+      auto primitive_c = new (std::nothrow) mindspore::Square();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Square failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_SIN: {
+      auto primitive_c = new (std::nothrow) mindspore::Sin();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Sin failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_ROUND: {
+      auto primitive_c = new (std::nothrow) mindspore::Round();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Round failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_NEG: {
+      auto primitive_c = new (std::nothrow) mindspore::Neg();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Neg failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    default: {
+      MS_LOG(ERROR) << "error type";
+      return nullptr;
+    }
+  }
+}
+
+mindspore::PrimitiveC *TfliteCompareOpParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  const auto &opcode = tflite_model->operator_codes.at(tflite_op->opcode_index);
+  if (opcode == nullptr) {
+    MS_LOG(ERROR) << "opcode is nullptr";
+    return nullptr;
+  }
+  const auto tflite_op_type = opcode->builtin_code;
+  switch (tflite_op_type) {
+    case tflite::BuiltinOperator_EQUAL: {
+      auto primitive_c = new (std::nothrow) mindspore::Equal();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Equal failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_NOT_EQUAL: {
+      auto primitive_c = new (std::nothrow) mindspore::NotEqual();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new NotEqual failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_GREATER: {
+      auto primitive_c = new (std::nothrow) mindspore::Greater();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Greater failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_GREATER_EQUAL: {
+      auto primitive_c = new (std::nothrow) mindspore::GreaterEqual();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new GreaterEqual failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_LESS: {
+      auto primitive_c = new (std::nothrow) mindspore::Less();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new Less failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    case tflite::BuiltinOperator_LESS_EQUAL: {
+      auto primitive_c = new (std::nothrow) mindspore::LessEqual();
+      if (primitive_c == nullptr) {
+        MS_LOG(ERROR) << "new LessEqual failed";
+        return nullptr;
+      }
+      return primitive_c;
+    }
+    default: {
+      MS_LOG(ERROR) << "error type";
+      return nullptr;
+    }
+  }
+}
+
 TfliteNodeRegister g_tfliteAddParser(tflite::BuiltinOperator_ADD, new TfliteDoubleInputOpParser());
 TfliteNodeRegister g_tfliteSubParser(tflite::BuiltinOperator_SUB, new TfliteDoubleInputOpParser());
 TfliteNodeRegister g_TfliteMulParser(tflite::BuiltinOperator_MUL, new TfliteDoubleInputOpParser());
@@ -361,4 +685,5 @@ TfliteNodeRegister g_tfliteGreaterEParser(tflite::BuiltinOperator_GREATER, new T
 TfliteNodeRegister g_tfliteGreaterEqualParser(tflite::BuiltinOperator_GREATER_EQUAL, new TfliteCompareOpParser());
 TfliteNodeRegister g_tfliteLessParser(tflite::BuiltinOperator_LESS, new TfliteCompareOpParser());
 TfliteNodeRegister g_tfliteLessEqualParser(tflite::BuiltinOperator_LESS_EQUAL, new TfliteCompareOpParser());
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

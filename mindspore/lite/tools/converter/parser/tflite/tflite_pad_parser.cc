@@ -18,6 +18,7 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include "c_ops/pad.h"
 
 namespace mindspore {
 namespace lite {
@@ -73,6 +74,45 @@ PrimitiveC *TflitePadParser::ParseLitePrimitive(const std::unique_ptr<tflite::Op
   primitive->value.type = schema::PrimitiveType_Pad;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *TflitePadParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+
+  auto primitive_c = new (std::nothrow) mindspore::Pad();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Pad failed";
+    return nullptr;
+  }
+
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+
+  auto &opcode = tflite_model->operator_codes.at(tflite_op->opcode_index);
+  if (opcode == nullptr) {
+    MS_LOG(ERROR) << "opcode is nullptr";
+    return nullptr;
+  }
+  auto tflite_op_type = opcode->builtin_code;
+  if (tflite_op_type == tflite::BuiltinOperator_PAD) {
+    std::vector<int64_t> paddings;
+    if (GetTfliteData(tflite_op->inputs[1], tflite_subgraph->tensors, tflite_model->buffers, paddings)) {
+      MS_LOG(ERROR) << "get pad -> paddings failed";
+      return nullptr;
+    }
+    primitive_c->set_paddings(paddings);
+  }
+  if (tflite_op_type != tflite::BuiltinOperator_PAD && tflite_op_type != tflite::BuiltinOperator_MIRROR_PAD) {
+    MS_LOG(ERROR) << "this pad:" << tflite_op_type << " hasn't been supported";
+    return nullptr;
+  }
+
+  return primitive_c;
 }
 
 TfliteNodeRegister g_tflitePadParser(tflite::BuiltinOperator_PAD, new TflitePadParser());

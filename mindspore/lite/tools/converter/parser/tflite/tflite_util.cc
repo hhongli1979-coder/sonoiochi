@@ -133,6 +133,13 @@ std::map<tflite::ActivationFunctionType, schema::ActivationType> tfMsActivationF
   {tflite::ActivationFunctionType_TANH, schema::ActivationType_TANH},
 };
 
+std::map<tflite::ActivationFunctionType, schema::ActivationType> tfMsActivationFunctionMapMS{
+  {tflite::ActivationFunctionType_NONE, mindspore::ActivationType_NO_ACTIVATION},
+  {tflite::ActivationFunctionType_RELU, mindspore::ActivationType_RELU},
+  {tflite::ActivationFunctionType_RELU6, mindspore::ActivationType_RELU6},
+  {tflite::ActivationFunctionType_TANH, mindspore::ActivationType_TANH},
+};
+
 std::map<int, TypeId> type_map = {
   {tflite::TensorType_FLOAT64, TypeId::kNumberTypeFloat64},    {tflite::TensorType_FLOAT32, TypeId::kNumberTypeFloat32},
   {tflite::TensorType_FLOAT16, TypeId::kNumberTypeFloat16},    {tflite::TensorType_INT32, TypeId::kNumberTypeInt32},
@@ -143,6 +150,10 @@ std::map<int, TypeId> type_map = {
 
 schema::ActivationType GetActivationFunctionType(tflite::ActivationFunctionType tfliteAFType) {
   return tfMsActivationFunctionMap.at(tfliteAFType);
+}
+
+mindspore::ActivationType GetActivationFunctionTypeMS(tflite::ActivationFunctionType tfliteAFType) {
+  return tfMsActivationFunctionMapMS.at(tfliteAFType);
 }
 
 std::string GetMSOpType(tflite::BuiltinOperator tfliteOpType) {
@@ -178,6 +189,16 @@ std::string GetPadModeStr(tflite::Padding tflite_padmode) {
     return "valid";
   } else {
     return "pad";
+  }
+}
+
+mindspore::PadMode GetPadModeMS(tflite::Padding tflite_padmode) {
+  if (tflite_padmode == tflite::Padding_SAME) {
+    return mindspore::PadMode_SAME;
+  } else if (tflite_padmode == tflite::Padding_VALID) {
+    return mindspore::PadMode_VALID;
+  } else {
+    return mindspore::PadMode_PAD;
   }
 }
 
@@ -218,6 +239,49 @@ STATUS getPaddingParam(const std::unique_ptr<tflite::TensorT> &tensor, schema::P
   int padLeft = 0;
   int padRight = 0;
   if (pad_mode == schema::PadMode_SAME_UPPER) {
+    auto shape = tensor->shape;
+    int H_input = shape.at(1);
+    int W_input = shape.at(2);
+    if (strideH == 0) {
+      MS_LOG(ERROR) << "strideH is zero";
+      return RET_ERROR;
+    }
+    int H_output = ceil(H_input * 1.0 / strideH);
+    int pad_needed_H = (H_output - 1) * strideH + windowH - H_input;
+    padUp = floor(pad_needed_H / 2.0);
+    padDown = pad_needed_H - padUp;
+    if (strideW == 0) {
+      MS_LOG(ERROR) << "strideW is zero";
+      return RET_ERROR;
+    }
+    int W_output = ceil(W_input * 1.0 / strideW);
+    int pad_needed_W = (W_output - 1) * strideW + windowW - W_input;
+    padLeft = floor(pad_needed_W / 2.0);
+    padRight = pad_needed_W - padLeft;
+  }
+
+  params->emplace_back(padUp);
+  params->emplace_back(padDown);
+  params->emplace_back(padLeft);
+  params->emplace_back(padRight);
+  return RET_OK;
+}
+
+STATUS getPaddingParamMS(const std::unique_ptr<tflite::TensorT> &tensor, mindspore::PadMode pad_mode, int strideH,
+                         int strideW, int windowH, int windowW, std::vector<int64_t> *params) {
+  if (tensor == nullptr) {
+    MS_LOG(ERROR) << "the input tensor is null";
+    return RET_ERROR;
+  }
+  if (tensor->shape.empty()) {
+    MS_LOG(DEBUG) << "the tensor's shape is dynamic, which obtain only when running.";
+    return RET_NO_CHANGE;
+  }
+  int padUp = 0;
+  int padDown = 0;
+  int padLeft = 0;
+  int padRight = 0;
+  if (pad_mode == mindspore::PadMode_SAME) {
     auto shape = tensor->shape;
     int H_input = shape.at(1);
     int W_input = shape.at(2);
