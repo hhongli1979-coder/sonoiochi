@@ -699,18 +699,18 @@ class FusedBatchNorm(Primitive):
         >>> from mindspore import Tensor
         >>> from mindspore.ops import operations as ops
         >>> class FusedBatchNormNet(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(FusedBatchNormNet, self).__init__()
-        >>>         self.fused_batch_norm = ops.FusedBatchNorm()
-        >>>         self.scale = Parameter(Tensor(np.ones([64]), mindspore.float32), name="scale")
-        >>>         self.bias = Parameter(Tensor(np.ones([64]), mindspore.float32), name="bias")
-        >>>         self.mean = Parameter(Tensor(np.ones([64]), mindspore.float32), name="mean")
-        >>>         self.variance = Parameter(Tensor(np.ones([64]), mindspore.float32), name="variance")
-        >>>
-        >>>     def construct(self, input_x):
-        >>>         out = self.fused_batch_norm(input_x, self.scale, self.bias, self.mean, self.variance)
-        >>>         return out
-        >>>
+        ...     def __init__(self):
+        ...         super(FusedBatchNormNet, self).__init__()
+        ...         self.fused_batch_norm = ops.FusedBatchNorm()
+        ...         self.scale = Parameter(Tensor(np.ones([64]), mindspore.float32), name="scale")
+        ...         self.bias = Parameter(Tensor(np.ones([64]), mindspore.float32), name="bias")
+        ...         self.mean = Parameter(Tensor(np.ones([64]), mindspore.float32), name="mean")
+        ...         self.variance = Parameter(Tensor(np.ones([64]), mindspore.float32), name="variance")
+        ...
+        ...     def construct(self, input_x):
+        ...         out = self.fused_batch_norm(input_x, self.scale, self.bias, self.mean, self.variance)
+        ...         return out
+        ...
         >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
         >>> net = FusedBatchNormNet()
         >>> output = net(input_x)
@@ -796,18 +796,18 @@ class FusedBatchNormEx(PrimitiveWithInfer):
         >>> from mindspore import Tensor
         >>> from mindspore.ops import operations as ops
         >>> class FusedBatchNormExNet(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(FusedBatchNormExNet, self).__init__()
-        >>>         self.fused_batch_norm_ex = ops.FusedBatchNormEx()
-        >>>         self.scale = Parameter(Tensor(np.ones([64]), mindspore.float32), name="scale")
-        >>>         self.bias = Parameter(Tensor(np.ones([64]), mindspore.float32), name="bias")
-        >>>         self.mean = Parameter(Tensor(np.ones([64]), mindspore.float32), name="mean")
-        >>>         self.variance = Parameter(Tensor(np.ones([64]), mindspore.float32), name="variance")
-        >>>
-        >>>     def construct(self, input_x):
-        >>>         out = self.fused_batch_norm_ex(input_x, self.scale, self.bias, self.mean, self.variance)
-        >>>         return out
-        >>>
+        ...     def __init__(self):
+        ...         super(FusedBatchNormExNet, self).__init__()
+        ...         self.fused_batch_norm_ex = ops.FusedBatchNormEx()
+        ...         self.scale = Parameter(Tensor(np.ones([64]), mindspore.float32), name="scale")
+        ...         self.bias = Parameter(Tensor(np.ones([64]), mindspore.float32), name="bias")
+        ...         self.mean = Parameter(Tensor(np.ones([64]), mindspore.float32), name="mean")
+        ...         self.variance = Parameter(Tensor(np.ones([64]), mindspore.float32), name="variance")
+        ...
+        ...     def construct(self, input_x):
+        ...         out = self.fused_batch_norm_ex(input_x, self.scale, self.bias, self.mean, self.variance)
+        ...         return out
+        ...
         >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
         >>> net = FusedBatchNormExNet()
         >>> output = net(input_x)
@@ -3129,7 +3129,7 @@ class LSTM(PrimitiveWithInfer):
         >>> num_layers = 1
         >>> seq_len = 5
         >>> batch_size = 2
-        >>>
+        ...
         >>> net = P.LSTM(input_size, hidden_size, num_layers, True, False, 0.0)
         >>> input = Tensor(np.ones([seq_len, batch_size, input_size]).astype(np.float32))
         >>> h0 = Tensor(np.ones([num_layers, batch_size, hidden_size]).astype(np.float32))
@@ -3706,18 +3706,18 @@ class AdamNoUpdateParam(PrimitiveWithInfer):
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, Parameter
         >>> from mindspore.ops import operations as ops
-        >>>
+        ...
         >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.adam = ops.AdamNoUpdateParam()
-        >>>         self.m = Parameter(Tensor(np.array([[0.1, 0.1, 0.1], [0.2, 0.2, 0.2]]).astype(np.float32)),
-        >>>                            name="m")
-        >>>         self.v = Parameter(Tensor(np.array([[0.1, 0.1, 0.1], [0.2, 0.2, 0.2]]).astype(np.float32)),
-        >>>                            name="v")
-        >>>     def construct(self, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad):
-        >>>         out = self.adam(self.m, self.v, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad)
-        >>>         return out
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.adam = ops.AdamNoUpdateParam()
+        ...         self.m = Parameter(Tensor(np.array([[0.1, 0.1, 0.1], [0.2, 0.2, 0.2]]).astype(np.float32)),
+        ...                            name="m")
+        ...         self.v = Parameter(Tensor(np.array([[0.1, 0.1, 0.1], [0.2, 0.2, 0.2]]).astype(np.float32)),
+        ...                            name="v")
+        ...     def construct(self, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad):
+        ...         out = self.adam(self.m, self.v, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad)
+        ...         return out
         >>> net = Net()
         >>> beta1_power = Tensor(0.9, ms.float32)
         >>> beta2_power = Tensor(0.999, ms.float32)
@@ -3726,7 +3726,7 @@ class AdamNoUpdateParam(PrimitiveWithInfer):
         >>> beta2 = Tensor(0.999, ms.float32)
         >>> epsilon = Tensor(1e-8, ms.float32)
         >>> gradient = Tensor(np.array([[0.1, 0.1, 0.1], [0.1, 0.1, 0.1]]).astype(np.float32))
-        >>>
+        ...
         >>> result = net(beta1_power, beta2_power, lr, beta1, beta2, epsilon, gradient)
         >>> print(result)
         [[-0.00010004 -0.00010004 -0.00010004]

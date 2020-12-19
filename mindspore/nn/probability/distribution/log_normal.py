@@ -55,14 +55,14 @@ class LogNormal(msd.TransformedDistribution):
         >>> # A LogNormal distribution can be initialized without arguments.
         >>> # In this case, `loc` and `scale` must be passed in during function calls.
         >>> n2 = msd.LogNormal(dtype=mindspore.float32)
-        >>>
+        ...
         >>> # Here are some tensors used below for testing
         >>> value = Tensor([1.0, 2.0, 3.0], dtype=mindspore.float32)
         >>> loc_a = Tensor([2.0], dtype=mindspore.float32)
         >>> scale_a = Tensor([2.0, 2.0, 2.0], dtype=mindspore.float32)
         >>> loc_b = Tensor([1.0], dtype=mindspore.float32)
         >>> scale_b = Tensor([1.0, 1.5, 2.0], dtype=mindspore.float32)
-        >>>
+        ...
         >>> # Private interfaces of probability functions corresponding to public interfaces, including
         >>> # `prob`, `log_prob`, `cdf`, `log_cdf`, `survival_function`, and `log_survival`, have the same
         >>> # arguments as follows.

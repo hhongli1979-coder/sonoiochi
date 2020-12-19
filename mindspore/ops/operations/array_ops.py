@@ -746,7 +746,7 @@ class Unique(Primitive):
         >>> output = ops.Unique()(x)
         >>> print(output)
         (Tensor(shape=[3], dtype=Int32, value= [1, 2, 5]), Tensor(shape=[4], dtype=Int32, value= [0, 1, 2, 1]))
-        >>>
+        ...
         >>> # note that for GPU, this operator must be wrapped inside a model, and executed in graph mode.
         >>> class UniqueNet(nn.Cell):
         ...     def __init__(self):

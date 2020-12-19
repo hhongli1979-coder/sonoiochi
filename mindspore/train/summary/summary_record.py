@@ -92,7 +92,7 @@ class SummaryRecord:
         >>> from mindspore.train.summary import SummaryRecord
         >>> with SummaryRecord(log_dir="./summary_dir") as summary_record:
         ...     pass
-        >>>
+        ...
         >>> # use in try .. finally .. to ensure closing
         >>> try:
         ...     summary_record = SummaryRecord(log_dir="./summary_dir")

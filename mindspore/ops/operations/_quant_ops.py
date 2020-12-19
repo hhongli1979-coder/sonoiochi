@@ -936,7 +936,7 @@ class BatchNormFold2(PrimitiveWithInfer):
         >>> running_mean = Tensor(np.array([-0.1, 0, -0.1]), mindspore.float32)
         >>> global_step = Tensor(np.random.randint(1, 8, (8, )), mindspore.int32)
         >>> result = batch_norm_fold2(input_x, beta, gamma, batch_std, batch_mean,
-        >>>                           running_std, running_mean, global_step)
+        ...                           running_std, running_mean, global_step)
     """
     channel_axis = 1
 

@@ -44,11 +44,11 @@ class WithBNNLossCell(Cell):
         >>> net = Net()
         >>> loss_fn = nn.SoftmaxCrossEntropyWithLogits(sparse=False)
         >>> net_with_criterion = WithBNNLossCell(net, loss_fn)
-        >>>
+        ...
         >>> batch_size = 2
         >>> data = Tensor(np.ones([batch_size, 16]).astype(np.float32) * 0.01)
         >>> label = Tensor(np.ones([batch_size, 1]).astype(np.float32))
-        >>>
+        ...
         >>> net_with_criterion(data, label)
     """
 

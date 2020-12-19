@@ -85,11 +85,11 @@ class WithLossCell(Cell):
         >>> net = Net()
         >>> loss_fn = nn.SoftmaxCrossEntropyWithLogits(sparse=False)
         >>> net_with_criterion = nn.WithLossCell(net, loss_fn)
-        >>>
+        ...
         >>> batch_size = 2
         >>> data = Tensor(np.ones([batch_size, 1, 32, 32]).astype(np.float32) * 0.01)
         >>> label = Tensor(np.ones([batch_size, 10]).astype(np.float32))
-        >>>
+        ...
         >>> output_data = net_with_criterion(data, label)
     """
 
@@ -145,7 +145,7 @@ class WithGradCell(Cell):
         >>> net = Net()
         >>> loss_fn = nn.SoftmaxCrossEntropyWithLogits()
         >>> grad_net = nn.WithGradCell(net, loss_fn)
-        >>>
+        ...
         >>> # For a network wrapped with loss function
         >>> net = Net()
         >>> net_with_criterion = nn.WithLossCell(net, loss_fn)
@@ -203,7 +203,7 @@ class TrainOneStepCell(Cell):
         >>> #1) Using the WithLossCell existing provide
         >>> loss_net = nn.WithLossCell(net, loss_fn)
         >>> train_net = nn.TrainOneStepCell(loss_net, optim)
-        >>>
+        ...
         >>> #2) Using user-defined WithLossCell
         >>> class MyWithLossCell(Cell):
         ...    def __init__(self, backbone, loss_fn):
