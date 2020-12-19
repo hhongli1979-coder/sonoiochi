@@ -1002,7 +1002,7 @@ class AutoMonadConverter {
       // For non-primitive calls, load is used inside the callee,
       // We do not insert load for it but handle it as a side
       // effects cnode.
-      HandleMemoryEffects(cnode, update_state);
+      HandleMemoryEffects(cnode, false);
     }
   }
 
