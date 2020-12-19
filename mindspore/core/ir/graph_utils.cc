@@ -78,7 +78,7 @@ std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &root, const SuccFunc &succ, c
         auto circle_node_it = std::find(todo.begin(), todo.end(), next);
         for (; circle_node_it != todo.end(); circle_node_it++) {
           auto circle_node = *circle_node_it;
-          if (circle_node->seen_) {
+          if (circle_node->seen_ == seen) {
             MS_LOG(ERROR) << "#" << pos << ": " << circle_node->DebugString();
             pos++;
           }

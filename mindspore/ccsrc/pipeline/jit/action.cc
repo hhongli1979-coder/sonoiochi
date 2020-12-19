@@ -103,7 +103,7 @@ static void AutoMonadGrad(const ResourcePtr &res, const FuncGraphPtr &top_func_g
         used_fg->set_flag(mindspore::kBackPropAutoMonad, true);
       }
       need_auto_monad = true;
-      MS_LOG(DEBUG) << "AutoMonad Grad for func graph: " << fg->ToString();
+      MS_LOG(ERROR) << "AutoMonad Grad for func graph: " << fg->ToString();
     }
     fg->EraseUnusedNodeInOrder();
   }
@@ -114,7 +114,27 @@ static void AutoMonadGrad(const ResourcePtr &res, const FuncGraphPtr &top_func_g
         fg->ClearIsolateNodes();
       }
     }
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+      std::string fg_name = "before_monad";
+      DumpIR(fg_name + ".ir", top_func_graph);
+      if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+        // func_graph->DumpFuncGraph(fg_name);
+        static int sCount = 0;
+        sCount++;
+        ExportIR(fg_name + std::to_string(sCount) + ".dat", "", top_func_graph);
+      }
+    }
     (void)AutoMonad(top_func_graph);
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+      std::string fg_name = "after_monad";
+      DumpIR(fg_name + ".ir", top_func_graph);
+      if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+        // func_graph->DumpFuncGraph(fg_name);
+        static int sCount = 0;
+        sCount++;
+        ExportIR(fg_name + std::to_string(sCount) + ".dat", "", top_func_graph);
+      }
+    }
     // After auto monad, Order List and Isolate nodes in graph and manager will be cleared.
   } else {
     top_func_graph->ClearOrderList();
@@ -151,6 +171,17 @@ FuncGraphPtr Renormalize(const ResourcePtr &res, const FuncGraphPtr &func_graph,
 #endif
 
   MS_LOG(DEBUG) << "Renormalize end";
+
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+    std::string fg_name = "after_renormalize";
+    DumpIR(fg_name + ".ir", func_graph);
+    if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+      // func_graph->DumpFuncGraph(fg_name);
+      static int sCount = 0;
+      sCount++;
+      ExportIR(fg_name + std::to_string(sCount) + ".dat", "", func_graph);
+    }
+  }
 
   MS_LOG(DEBUG) << "AutoMonad start";
   AutoMonadGrad(res, ret);

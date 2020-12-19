@@ -967,6 +967,7 @@ class AutoMonadConverter {
   //    u = UpdateState(u, output) # if update_state is true
   //
   void HandleMemoryEffects(const CNodePtr &cnode, bool update_state) {
+    MS_LOG(ERROR) << "HandleMemoryEffects: " << cnode->DebugString() << ", " << update_state;
     const auto &u = GetUniverse();
     AddMonadInput(cnode, u);
     if (update_state) {
@@ -983,6 +984,7 @@ class AutoMonadConverter {
   //    io = UpdateState(io, output) # if update_state is true
   //
   void HandleIoEffects(const CNodePtr &cnode, bool update_state) {
+    MS_LOG(ERROR) << "HandleIoEffects: " << cnode->DebugString() << ", " << update_state;
     const auto &io = GetIoState();
     AddMonadInput(cnode, io);
     if (update_state) {
@@ -991,6 +993,7 @@ class AutoMonadConverter {
   }
 
   void HandleLoad(const CNodePtr &cnode, bool update_state) {
+    MS_LOG(ERROR) << "HandleLoad: " << cnode->DebugString() << ", " << update_state;
     auto value = GetValueNode(cnode->input(0));
     // For primitives like J(f) or Partial(f, x) which propagate side effect, load is used inside
     // the func_graph f.
@@ -1042,6 +1045,7 @@ class AutoMonadConverter {
     load_cnode->set_abstract(ref_abs->CloneAsTensor());
     // Replace inputs with the load cnode.
     for (auto index : indexes) {
+      MS_LOG(ERROR) << "SetEdge: " << cnode->DebugString() << "/" << index << " --> " << load_cnode->DebugString();
       manager_->SetEdge(cnode, index, load_cnode);
     }
     if (update_state) {
@@ -1062,11 +1066,13 @@ class AutoMonadConverter {
       size_t index = static_cast<size_t>(i);
       auto input_abs = inputs[index]->abstract();
       if (input_abs && *input_abs == *monad_abs) {
+        MS_LOG(ERROR) << "SetEdge: " << cnode->DebugString() << "/" << i << " --> " << monad->DebugString() << ", " << monad_abs->ToString();
         manager_->SetEdge(cnode, i, monad);
         return;
       }
     }
     // If monad not found in inputs, add a monad input.
+    MS_LOG(ERROR) << "AddEdge: " << cnode->DebugString() << " --> " << monad->DebugString();
     manager_->AddEdge(cnode, monad);
   }
 
