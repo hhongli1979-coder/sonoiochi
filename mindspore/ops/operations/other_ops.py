@@ -18,7 +18,6 @@ import functools
 from .. import signature as sig
 from ..._checkparam import Validator as validator, Rel
 from ...common import dtype as mstype
-from ...common import monad
 from ..primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
 
 
@@ -59,16 +58,15 @@ class Assign(PrimitiveWithCheck):
     """
     __mindspore_signature__ = (
         sig.make_sig('variable', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('value', dtype=sig.sig_dtype.T),
-        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T1)
+        sig.make_sig('value', dtype=sig.sig_dtype.T)
     )
 
     @prim_attr_register
     def __init__(self):
-        self.init_prim_io_names(inputs=['ref', 'value', 'u'], outputs=['output'])
+        self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def check_dtype(self, variable, value, u=None):
+    def check_dtype(self, variable, value):
         types = mstype.number_type + (mstype.bool_,)
         if variable != mstype.type_refkey:
             validator.check_tensor_dtype_valid("variable", variable, types, self.name)
@@ -131,7 +129,7 @@ class Load(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['ref', 'u'], outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def check_dtype(self, variable, u=None):
+    def check_dtype(self, variable):
         if variable != mstype.type_refkey:
             validator.check_tensor_type_same({"variable": variable}, mstype.number_type, self.name)
 
