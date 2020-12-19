@@ -233,8 +233,13 @@ int Conv2DGradFilter::InferShape(std::vector<Tensor *> inputs, std::vector<Tenso
 
   auto *out = outputs.at(0);
   MS_ASSERT(out != nullptr);
-
-  out->set_shape(GetFilterShape());
+  std::vector<int> filter_shape;
+  if (GetGroup() == 1) {
+    filter_shape = {GetChannelOut(), GetKernelH(), GetKernelW(), inputs[1]->Channel()};
+  } else {
+    filter_shape = {GetChannelOut(), GetKernelH(), GetKernelW(), 1};
+  }
+  out->set_shape(filter_shape);
   out->set_data_type(in0->data_type());
   out->set_format(in0->format());
 
