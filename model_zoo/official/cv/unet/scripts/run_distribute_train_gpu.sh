@@ -19,4 +19,4 @@ echo "bash scripts/run_distribute_train_gpu.sh [RANKSIZE] [DATASET]"
 echo "for example: bash run_distribute_train_gpu.sh 8 /path/to/data/"
 echo "=============================================================================================================="
 mpirun -n $1 --allow-run-as-root --output-filename log_output --merge-stderr-to-stdout \
-python train.py --run_distribute=True --data_url=$2 > train.log 2>&1 &
+python train.py --device_target="GPU" --run_distribute=True --data_url=$2 > train.log 2>&1 &

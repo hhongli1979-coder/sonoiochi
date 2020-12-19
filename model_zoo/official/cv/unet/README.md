@@ -187,22 +187,13 @@ Parameters for both training and evaluation can be set in config.py
 - running on GPU
   
   ```
-  python train.py --device_target=GPU --data_url=/path/to/data/ > train.log 2>&1 & 
+  python train.py --device_target="GPU" --data_url=/path/to/data/ > train.log 2>&1 & 
   OR
   bash scripts/run_standalone_train_gpu.sh [DATASET]
   ```
   
-  The python command above will run in the background, you can view the results through the file `train.log`.
+  The python command above will run in the background, you can view the results through the file `train.log`. The model checkpoint will be saved in the current directory. 
   
-  After training, you'll get some checkpoint files under the script folder by default. The loss value will be achieved as follows:
-  
-  ```
-  # grep "loss is " train.log
-  step: 1, loss is 0.7011719, fps is 0.25025035060906264
-  
-  ```
-  
-  The model checkpoint will be saved in the current directory. 
 
 ### Distributed Training
 - running on Ascend
@@ -225,13 +216,8 @@ Parameters for both training and evaluation can be set in config.py
   bash scripts/run_distribute_train_gpu.sh [RANKSIZE] [DATASET]
   ```
 
-  The above shell script will run distribute training in the background.   You can view the results through the file `logs/device[X]/log.log`.     The loss value will be achieved as follows:
+  The above shell script will run distribute training in the background.   You can view the results through the file `train.log`.  
 
-  ```
-  # grep "loss is" logs/device0/log.log
-  step: 1, loss is 0.70524895, fps is 0.15914689861221412
-  step: 2, loss is 0.6925452, fps is 56.43668656967454
-  ```
 
 ## [Evaluation Process](#contents)
 
@@ -258,16 +244,16 @@ Parameters for both training and evaluation can be set in config.py
   Before running the command below, please check the checkpoint path used for evaluation. Please set the checkpoint path to be the absolute full path, e.g., "username/unet/ckpt_unet_medical_adam-48_600.ckpt".
   
   ```
-  python eval.py --device_target=GPU --data_url=/path/to/data/ --ckpt_path=/path/to/checkpoint/ > eval.log 2>&1 & 
+  python eval.py --device_target="GPU" --data_url=/path/to/data/ --ckpt_path=/path/to/checkpoint/ > eval.log 2>&1 & 
   OR
-  bash scripts/run_standalone_eval.sh [DATASET] [CHECKPOINT]
+  bash scripts/run_standalone_eval_gpu.sh [DATASET] [CHECKPOINT]
   ```
   
   The above python command will run in the background. You can view the results through the file "eval.log". The accuracy of the test dataset will be as follows:
   
   ```
   # grep "Cross valid dice coeff is:" eval.log
-  ============== Cross valid dice coeff is: {'dice_coeff': 0}
+  ============== Cross valid dice coeff is: {'dice_coeff': 0.9089390969777261}
   ```
 
 
@@ -282,18 +268,18 @@ Parameters for both training and evaluation can be set in config.py
 | Model Version              | Unet                                                         | Unet                                                         |
 | Resource                   | Ascend 910 ;CPU 2.60GHz,192cores; Memory,755G                | NV SMX2 V100-32G                                             |
 | uploaded Date              | 09/15/2020 (month/day/year)                                  | 10/28/2020 (month/day/year)                                  |
-| MindSpore Version          | 1.0.0                                                        | 1.0.1                                                        |
+| MindSpore Version          | 1.0.0                                                        | 1.0.0                                                        |
 | Dataset                    | ISBI                                                         | ISBI                                                         |
 | Training Parameters        | 1pc: epoch=400, total steps=600, batch_size = 16, lr=0.0001  | 1pc: epoch=400, total steps=800, batch_size = 12, lr=0.0001  |
-|                            | 8pc: epoch=1600, total steps=300, batch_size = 16, lr=0.0001 | 8pc:epoch=1600, total steps=400, batch_size = 16, lr=0.0001  |
+|                            | 8pc: epoch=1600, total steps=300, batch_size = 16, lr=0.0001 | 8pc: epoch=1600, total steps=1600, batch_size = 3, lr=0.0001 |
 | Optimizer                  | ADAM                                                         | ADAM                                                         |
 | Loss Function              | Softmax Cross Entropy                                        | Softmax Cross Entropy                                        |
 | outputs                    | probability                                                  | probability                                                  |
-| Loss                       | 0.22070312                                                   |                                                              |
-| Speed                      | 1pc: 267 ms/step; 8pc: 280 ms/step;                          |                                                              |
-| Total time                 | 1pc: 2.67 mins;   8pc: 1.40 mins                             |                                                              |
-| Parameters (M)             | 93M                                                          |                                                              |
-| Checkpoint for Fine tuning | 355.11M (.ckpt file)                                         |                                                              |
+| Loss                       | 0.22070312                                                   | 0.21425568                                                   |
+| Speed                      | 1pc: 267 ms/step; 8pc: 280 ms/step;                          | 1pc: 1196ms/step; 8pc: 226 ms/step;                          |
+| Total time                 | 1pc: 2.67 mins;   8pc: 1.40 mins；                           | 1pc: 15.94 mins；8pc: 6.02 mins；                            |
+| Parameters (M)             | 93M                                                          | 93M                                                          |
+| Checkpoint for Fine tuning | 355.11M (.ckpt file)                                         | 355.11M (.ckpt file)                                         |
 | Scripts                    | [unet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) | [unet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) |
 
 
@@ -414,7 +400,7 @@ If you need to use the trained model to perform inference on multiple hardware p
   
   print("============== Starting Training ==============")
   model.train(cfg[epochs], train_dataset, callbacks=[StepLossTimeMonitor(batch_size=batch_size), ckpoint_cb],
-              dataset_sink_mode=False)
+              dataset_sink_mode=True)
   print("============== End Training ==============")
   ```
 
