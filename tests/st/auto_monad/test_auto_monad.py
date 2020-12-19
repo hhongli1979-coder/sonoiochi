@@ -794,7 +794,10 @@ def test_multi_assign_print():
         net.para2.data.asnumpy(), expect_para2.asnumpy())
 
 
-@pytest.mark.skip(reason="Not Supported Now")
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_assign_while_if():
     class Assign_While_If(Cell):
         def __init__(self):
