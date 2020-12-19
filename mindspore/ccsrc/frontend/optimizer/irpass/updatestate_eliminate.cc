@@ -191,7 +191,8 @@ size_t GetLoadsFollowTuple(const CNodePtr &update_state, const CNodePtr &make_tu
 //    xN = Load(xN, u)
 //    t = make_tuple(x1, x2, ... , xN)
 //    u1 = UpdateState(u, t)
-AnfNodePtr EliminateUpdateStateForLoads(const FuncGraphPtr &fg, const std::vector<CNodePtr> &loads) {
+AnfNodePtr EliminateUpdateStateForLoads(const CNodePtr &old_update_state, const std::vector<CNodePtr> &loads) {
+  auto fg = old_update_state->func_graph();
   if (fg == nullptr) {
     return nullptr;
   }
@@ -215,6 +216,8 @@ AnfNodePtr EliminateUpdateStateForLoads(const FuncGraphPtr &fg, const std::vecto
   auto make_tuple = fg->NewCNode(make_tuple_inputs);
   auto update_state = NewValueNode(prim::kPrimUpdateState);
   auto new_update_state = fg->NewCNode({update_state, input_monad, make_tuple});
+  new_update_state->set_abstract(old_update_state->abstract());
+  new_update_state->set_scope(old_update_state->scope());
   return new_update_state;
 }
 
@@ -241,7 +244,7 @@ AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNode
   }
   std::vector<CNodePtr> loads;
   if (GetLoadsFromUpdateState(update_state_node, &loads) > 1 && loads.size() > 1) {
-    return EliminateUpdateStateForLoads(update_state_node->func_graph(), loads);
+    return EliminateUpdateStateForLoads(update_state_node, loads);
   }
   return nullptr;
 }
