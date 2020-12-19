@@ -37,6 +37,7 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/model.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/errorcode.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/npu_fusion.cc
         )
 
 if (SUPPORT_GPU)
