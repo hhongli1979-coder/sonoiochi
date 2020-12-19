@@ -71,7 +71,7 @@ class ScalarSummary(PrimitiveWithInfer):
         """init"""
         self.add_prim_attr("side_effect_io", True)
 
-    def __infer__(self, name, value, io=None):
+    def __infer__(self, name, value):
         _check_summary_param(name, value, self.__class__.__name__)
 
         v_shape = value['shape']
@@ -112,7 +112,7 @@ class ImageSummary(PrimitiveWithInfer):
         """init"""
         self.add_prim_attr("side_effect_io", True)
 
-    def __infer__(self, name, value, io=None):
+    def __infer__(self, name, value):
         _check_summary_param(name, value, self.__class__.__name__)
 
         # The shape dim of image should be 4.
@@ -156,7 +156,7 @@ class TensorSummary(PrimitiveWithInfer):
         """init"""
         self.add_prim_attr("side_effect_io", True)
 
-    def __infer__(self, name, value, io=None):
+    def __infer__(self, name, value):
         _check_summary_param(name, value, self.__class__.__name__)
 
         v_shape = value['shape']
@@ -199,7 +199,7 @@ class HistogramSummary(PrimitiveWithInfer):
         """init"""
         self.add_prim_attr("side_effect_io", True)
 
-    def __infer__(self, name, value, io=None):
+    def __infer__(self, name, value):
         _check_summary_param(name, value, self.__class__.__name__)
 
         v_shape = value['shape']

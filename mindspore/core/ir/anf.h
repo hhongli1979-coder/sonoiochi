@@ -463,6 +463,9 @@ bool IsPrimitive(const AnfNodePtr &node, const PrimitivePtr &value);
 // Check whether two primitives are same.
 bool IsPrimitiveEquals(const PrimitivePtr &prim1, const PrimitivePtr &prim2);
 
+// Get number of AbstractMonad
+size_t GetAbstractMonadNum(const AbstractBasePtrList &args);
+
 // Check whether the given node has monad abstract.
 bool HasAbstractMonad(const AnfNodePtr &node);
 
