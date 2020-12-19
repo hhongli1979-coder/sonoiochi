@@ -468,8 +468,10 @@ py::tuple PreparePyInputs(const PrimitivePyPtr &prim_py, const AbstractBasePtrLi
     args_ptr = &args;
   }
 
-  py::tuple py_args(args_ptr->size());
-  for (size_t i = 0; i < args_ptr->size(); i++) {
+  // The monad parameter is defined at the end of the parameter and needs to be ignored
+  std::size_t size_args = args_ptr->size() - GetAbstractMonadNum(*args_ptr);
+  py::tuple py_args(size_args);
+  for (size_t i = 0; i < size_args; i++) {
     auto arg_i = (*args_ptr)[i];
     py_args[i] = ConvertAbstractToPython(arg_i);
   }

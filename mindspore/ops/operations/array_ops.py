@@ -33,7 +33,6 @@ from .. import signature as sig
 from ..._checkparam import Rel
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
-from ...common import monad
 from ...common.parameter import Parameter
 from ...common.tensor import Tensor
 
@@ -45,8 +44,7 @@ class _ScatterOp(PrimitiveWithInfer):
     __mindspore_signature__ = (
         sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
         sig.make_sig('indices', dtype=sig.sig_dtype.T1),
-        sig.make_sig('updates', dtype=sig.sig_dtype.T),
-        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T2)
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
     )
 
     def _check_scatter_shape(self, x_shape, indices_shape, updates_shape, prim_name):
@@ -59,14 +57,14 @@ class _ScatterOp(PrimitiveWithInfer):
     def __init__(self, use_locking=False):
         """Initialize _ScatterOp"""
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
-        self.init_prim_io_names(inputs=['x', 'indices', 'updates', 'u'], outputs=['y'])
+        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_shape(self, x_shape, indices_shape, updates_shape, u_shape=None):
+    def infer_shape(self, x_shape, indices_shape, updates_shape):
         self._check_scatter_shape(x_shape, indices_shape, updates_shape, self.name)
         return x_shape
 
-    def infer_dtype(self, x_dtype, indices_dtype, updates_dtype, u_dtype=None):
+    def infer_dtype(self, x_dtype, indices_dtype, updates_dtype):
         validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32], self.name)
         args = {"x": x_dtype, "updates": updates_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
@@ -80,8 +78,7 @@ class _ScatterOp_Dynamic(PrimitiveWithCheck):
     __mindspore_signature__ = (
         sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
         sig.make_sig('indices', dtype=sig.sig_dtype.T1),
-        sig.make_sig('updates', dtype=sig.sig_dtype.T),
-        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T2)
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
     )
 
     def _check_scatter_shape(self, x_shape, indices_shape, updates_shape, prim_name):
@@ -100,13 +97,13 @@ class _ScatterOp_Dynamic(PrimitiveWithCheck):
     def __init__(self, use_locking=False):
         """Initialize _ScatterOp_Dynamic"""
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
-        self.init_prim_io_names(inputs=['x', 'indices', 'updates', 'u'], outputs=['y'])
+        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def check_shape(self, x_shape, indices_shape, updates_shape, u_shape=None):
+    def check_shape(self, x_shape, indices_shape, updates_shape):
         self._check_scatter_shape(x_shape, indices_shape, updates_shape, self.name)
 
-    def check_dtype(self, x_dtype, indices_dtype, updates_dtype, u_dtype=None):
+    def check_dtype(self, x_dtype, indices_dtype, updates_dtype):
         validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32], self.name)
         args = {"x": x_dtype, "updates": updates_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
@@ -3246,7 +3243,7 @@ class ScatterUpdate(_ScatterOp_Dynamic):
     def __init__(self, use_locking=True):
         """Initialize ScatterUpdate"""
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
-        self.init_prim_io_names(inputs=['x', 'indices', 'updates', 'u'], outputs=['y'])
+        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
 
 
@@ -3303,10 +3300,10 @@ class ScatterNdUpdate(_ScatterNdOp):
     def __init__(self, use_locking=True):
         """Initialize ScatterNdUpdate"""
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
-        self.init_prim_io_names(inputs=['x', 'indices', 'value', 'u'], outputs=['y'])
+        self.init_prim_io_names(inputs=['x', 'indices', 'value'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_dtype(self, x_dtype, indices_dtype, value_dtype, u_dtype=None):
+    def infer_dtype(self, x_dtype, indices_dtype, value_dtype):
         validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32], self.name)
         args = {"x": x_dtype, "value": value_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, (mstype.bool_,) + mstype.number_type, self.name)
@@ -3451,7 +3448,7 @@ class ScatterAdd(_ScatterOp_Dynamic):
     def __init__(self, use_locking=False):
         """Initialize ScatterAdd"""
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
-        self.init_prim_io_names(inputs=['x', 'indices', 'updates', 'u'], outputs=['y'])
+        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
 
 
@@ -3724,10 +3721,10 @@ class ScatterNonAliasingAdd(_ScatterNdOp):
     @prim_attr_register
     def __init__(self):
         """Initialize ScatterNonAliasingAdd"""
-        self.init_prim_io_names(inputs=['x', 'indices', 'updates', 'u'], outputs=['y'])
+        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def infer_dtype(self, x_dtype, indices_dtype, updates_dtype, u_dtype=None):
+    def infer_dtype(self, x_dtype, indices_dtype, updates_dtype):
         validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32], self.name)
         args = {"x": x_dtype, "updates": updates_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32, mstype.int32], self.name)
