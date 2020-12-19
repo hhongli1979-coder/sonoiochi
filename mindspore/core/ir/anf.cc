@@ -204,7 +204,7 @@ size_t GetAbstractMonadNum(const AbstractBasePtrList &args) {
       ++num;
     }
   }
-  return num; 
+  return num;
 }
 
 bool HasAbstractMonad(const AnfNodePtr &node) {

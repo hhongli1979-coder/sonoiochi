@@ -191,7 +191,7 @@ size_t GetLoadsFollowTuple(const CNodePtr &update_state, const CNodePtr &make_tu
 //    xN = Load(xN, u)
 //    t = make_tuple(x1, x2, ... , xN)
 //    u1 = UpdateState(u, t)
-AnfNodePtr EliminateUpdateStateForLoads(const FuncGraphPtr &fg, const std::vector<CNodePtr> loads) {
+AnfNodePtr EliminateUpdateStateForLoads(const FuncGraphPtr &fg, const std::vector<CNodePtr> &loads) {
   if (fg == nullptr) {
     return nullptr;
   }
