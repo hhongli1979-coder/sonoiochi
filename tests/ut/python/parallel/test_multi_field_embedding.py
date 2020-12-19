@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import pytest
 import numpy as np
 
 import mindspore as ms
@@ -24,6 +25,14 @@ from mindspore.nn import TrainOneStepCell, Adam
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 grad_all = C.GradOperation(get_all=True)
+
+
+@pytest.fixture(name="test_context")
+def _test_context():
+    context.set_context(enable_sparse=True)
+    yield
+    context.set_context(enable_sparse=False)
+    context.reset_auto_parallel_context()
 
 
 class GradWrap(nn.Cell):
@@ -62,7 +71,6 @@ class Net(nn.Cell):
 
 
 def compile_net(net, shape):
-    context.set_context(enable_sparse=True)
     x = Tensor(np.ones(shape), dtype=ms.int32)
     y = Tensor(np.ones(shape), dtype=ms.float32)
     z = Tensor(np.ones(shape), dtype=ms.int32)
@@ -74,63 +82,63 @@ def compile_net(net, shape):
     context.reset_auto_parallel_context()
 
 
-def test_embeddinglookup_batch_parallel_sum():
+def test_embeddinglookup_batch_parallel_sum(test_context):
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, field_size=10, target='DEVICE'))
     compile_net(net, shape)
 
 
-def test_embeddinglookup_row_parallel_sum():
+def test_embeddinglookup_row_parallel_sum(test_context):
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, field_size=9, slice_mode=nn.EmbeddingLookup.TABLE_ROW_SLICE, target='DEVICE'))
     compile_net(net, shape)
 
 
-def test_embeddinglookup_column_parallel_sum():
+def test_embeddinglookup_column_parallel_sum(test_context):
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, field_size=10, slice_mode=nn.EmbeddingLookup.TABLE_COLUMN_SLICE, target='DEVICE'))
     compile_net(net, shape)
 
 
-def test_embeddinglookup_batch_parallel_mean():
+def test_embeddinglookup_batch_parallel_mean(test_context):
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, field_size=1, target='DEVICE', operator='MEAN'))
     compile_net(net, shape)
 
 
-def test_embeddinglookup_column_parallel_mean():
+def test_embeddinglookup_column_parallel_mean(test_context):
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, target='DEVICE', slice_mode=nn.EmbeddingLookup.TABLE_COLUMN_SLICE, operator='MEAN'))
     compile_net(net, shape)
 
 
-def test_embeddinglookup_row_parallel_mean():
+def test_embeddinglookup_row_parallel_mean(test_context):
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, target='DEVICE', slice_mode=nn.EmbeddingLookup.TABLE_ROW_SLICE, operator='MEAN'))
     compile_net(net, shape)
 
 
-def test_embeddinglookup_batch_parallel_max():
+def test_embeddinglookup_batch_parallel_max(test_context):
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, target='DEVICE', operator='MAX'))
     compile_net(net, shape)
 
 
-def test_embeddinglookup_column_parallel_max():
+def test_embeddinglookup_column_parallel_max(test_context):
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, target='DEVICE', slice_mode=nn.EmbeddingLookup.TABLE_COLUMN_SLICE, operator='MAX'))
     compile_net(net, shape)
 
 
-def test_embeddinglookup_row_parallel_max():
+def test_embeddinglookup_row_parallel_max(test_context):
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, target='DEVICE', slice_mode=nn.EmbeddingLookup.TABLE_ROW_SLICE, operator='MAX'))
