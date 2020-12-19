@@ -197,6 +197,16 @@ bool IsPrimitiveEquals(const PrimitivePtr &prim1, const PrimitivePtr &prim2) {
   return (prim1 == prim2) || (prim1->Hash() == prim2->Hash() && prim1->name() == prim2->name());
 }
 
+size_t GetAbstractMonadNum(const AbstractBasePtrList &args) {
+  size_t num = 0;
+  for (auto &arg : args) {
+    if (arg->isa<abstract::AbstractMonad>()) {
+      ++num;
+    }
+  }
+  return num; 
+}
+
 bool HasAbstractMonad(const AnfNodePtr &node) {
   if (node == nullptr) {
     return false;
