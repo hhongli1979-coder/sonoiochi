@@ -15,7 +15,6 @@
 """Operators for random."""
 
 from ..._checkparam import Validator, Rel
-from .. import signature as sig
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register
 from .._utils import get_broadcast_shape
