@@ -232,7 +232,7 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
 
 // Map a morphism.
 AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
-  MS_LOG(DEBUG) << "start MapMorphism:" << morph->DebugString(4);
+  MS_LOG(ERROR) << "start MapMorphism:" << morph->DebugString(2);
   // MapMorphism All type except CNode should already be mapped by MapObject.
   if (!morph->isa<CNode>()) {
     return nullptr;
@@ -438,8 +438,9 @@ void DFunctor::MapFreeMorphism() {
     if (!IsFreeMorphism(node)) {
       continue;
     }
-    MS_LOG(DEBUG) << "MapFreeMorphism map nonoutput cnode after MapMorphism " << node->ToString() << ".";
+    MS_LOG(ERROR) << ">>MapFreeMorphism map nonoutput cnode after MapMorphism " << node->ToString() << ".";
     (void)MapMorphism(node);
+    MS_LOG(ERROR) << "<<MapFreeMorphism map nonoutput cnode after MapMorphism " << node->ToString() << ".";
   }
 }
 
@@ -497,7 +498,9 @@ void DFunctor::MapMorphism() {
   // Handle free morphism before output, because in some case, free morphism might depend on output's fv tangent
   MapFreeMorphism();
   // Handle morphism from output.
+  MS_LOG(ERROR) << ">>MapMorphism map output cnode " << primal_graph_->output()->ToString() << ".";
   (void)MapMorphism(primal_graph_->output());
+  MS_LOG(ERROR) << "<<MapMorphism map output cnode " << primal_graph_->output()->ToString() << ".";
 
   // Construct K for primal_graph_
   auto output_adjoint = anfnode_to_adjoin_.find(primal_graph_->output());
