@@ -178,6 +178,7 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // create a cnode with given inputs, bound to this graph and push back to order list.
   CNodePtr NewCNodeInOrder(const std::vector<AnfNodePtr> &inputs = std::vector<AnfNodePtr>());
   CNodePtr NewCNodeInOrder(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &prim_inputs);
+  CNodePtr NewCNodeInReverseOrder(const std::vector<AnfNodePtr> &inputs = std::vector<AnfNodePtr>());
 
   // create a cnode with given inputs, put it to order list before the position node.
   CNodePtr NewCNodeBefore(const AnfNodePtr &position, const std::vector<AnfNodePtr> &inputs);

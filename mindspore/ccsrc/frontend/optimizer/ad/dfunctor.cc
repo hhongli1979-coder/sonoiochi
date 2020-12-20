@@ -184,7 +184,8 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
   // Call with delimited continuation dout.
   CNodePtr bprop_app;
   if (HasSideEffectBackProp(cnode_morph)) {
-    bprop_app = tape_->NewCNodeInOrder({bprop, node_adjoint->dout()});
+    // bprop_app = tape_->NewCNodeInOrder({bprop, node_adjoint->dout()});
+    bprop_app = tape_->NewCNodeInReverseOrder({bprop, node_adjoint->dout()});
     MS_LOG(ERROR) << "bprop_app order cnode: " << bprop_app->DebugString();
     tape_->set_flag(mindspore::kBackPropAutoMonad, true);
   } else {
