@@ -64,6 +64,7 @@ def _generate_indices_from_tuple_of_mixed_tensors(data, tuple_index, op_name):
     int_positions = const_utils.get_pos_of_int_index(indexes_types)
     tuple_index_new = ()
     tuple_len = len(tuple_index)
+
     for i in range(tuple_len):
         if i in int_positions:
             tuple_index_new += (F.scalar_to_tensor(tuple_index[i] if tuple_index[i] >= 0 else tuple_index[i] +
