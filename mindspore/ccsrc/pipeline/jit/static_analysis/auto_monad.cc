@@ -937,6 +937,9 @@ class AutoMonadConverter {
     // UpdateState and Depend is not required.
     bool update_state = !IsSimpleCall();
 
+    for (auto &cnode : func_graph_->order_list()) {
+      MS_LOG(ERROR) << "Dump order list: " << cnode->DebugString();
+    }
     // Check all cnodes in order list.
     for (auto &cnode : func_graph_->order_list()) {
       auto &info = GetEffectInfo(cnode);
@@ -967,12 +970,13 @@ class AutoMonadConverter {
   //    u = UpdateState(u, output) # if update_state is true
   //
   void HandleMemoryEffects(const CNodePtr &cnode, bool update_state) {
-    MS_LOG(ERROR) << "HandleMemoryEffects: " << cnode->DebugString() << ", " << update_state;
+    MS_LOG(ERROR) << "cnode: " << cnode->DebugString() << ", " << update_state;
     const auto &u = GetUniverse();
     AddMonadInput(cnode, u);
     if (update_state) {
       u_ = UpdateState(u, cnode);
     }
+    MS_LOG(ERROR) << "u_: " << u_->DebugString();
   }
 
   //
@@ -984,12 +988,13 @@ class AutoMonadConverter {
   //    io = UpdateState(io, output) # if update_state is true
   //
   void HandleIoEffects(const CNodePtr &cnode, bool update_state) {
-    MS_LOG(ERROR) << "HandleIoEffects: " << cnode->DebugString() << ", " << update_state;
+    MS_LOG(ERROR) << "cnode: " << cnode->DebugString() << ", " << update_state;
     const auto &io = GetIoState();
     AddMonadInput(cnode, io);
     if (update_state) {
       io_ = UpdateState(io, cnode);
     }
+    MS_LOG(ERROR) << "io_: " << io_->DebugString();
   }
 
   void HandleLoad(const CNodePtr &cnode, bool update_state) {
