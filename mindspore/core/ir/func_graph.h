@@ -355,10 +355,10 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   const std::list<CNodePtr> &order_list() const { return order_; }
 
   // Add a cnode at the end of order list.
-  void AppendOrderList(const CNodePtr &cnode) { order_.push_back(cnode); }
+  void AppendOrderList(const CNodePtr &cnode) { MS_LOG(ERROR) << "order cnode: " << cnode->DebugString();order_.push_back(cnode); }
 
   // Prepend cnode at the front of order list.
-  void PrependOrderList(const CNodePtr &cnode) { order_.insert(order_.begin(), cnode); }
+  void PrependOrderList(const CNodePtr &cnode) { MS_LOG(ERROR) << "order cnode: " << cnode->DebugString();order_.insert(order_.begin(), cnode); }
 
   // Maintain cnode order list when a cnode is replaced by a new one.
   void ReplaceInOrder(const AnfNodePtr &old_node, const AnfNodePtr &new_node);

@@ -124,6 +124,7 @@ CNodePtr FuncGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
 
 CNodePtr FuncGraph::NewCNodeInOrder(const std::vector<AnfNodePtr> &inputs) {
   CNodePtr cnode = NewCNode(inputs);
+  MS_LOG(ERROR) << "order cnode: " << cnode->DebugString();
   order_.push_back(cnode);
   return cnode;
 }
@@ -131,6 +132,7 @@ CNodePtr FuncGraph::NewCNodeInOrder(const std::vector<AnfNodePtr> &inputs) {
 CNodePtr FuncGraph::NewCNodeBefore(const AnfNodePtr &position, const std::vector<AnfNodePtr> &inputs) {
   CNodePtr cnode = NewCNode(inputs);
   auto iter = std::find(order_.begin(), order_.end(), position);
+  MS_LOG(ERROR) << "order cnode: " << cnode->DebugString();
   order_.insert(iter, cnode);
   return cnode;
 }
@@ -623,6 +625,7 @@ void FuncGraph::ReplaceInOrder(const AnfNodePtr &old_node, const AnfNodePtr &new
   auto new_cnode = new_node->cast<CNodePtr>();
   if (new_cnode != nullptr) {
     // Insert new node just before the old node.
+    MS_LOG(ERROR) << "order cnode: " << new_cnode->DebugString();
     order_.insert(iter, new_cnode);
   }
   // Remove old node from order list.
