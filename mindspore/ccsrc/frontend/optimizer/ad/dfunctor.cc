@@ -168,11 +168,29 @@ void DFunctor::BackPropagateSwitchLayer(const CNodePtr &cnode_morph, const CNode
   }
 }
 
+static bool HasSideEffectBackProp(const CNodePtr &cnode) {
+  if (IsPrimitiveCNode(cnode)) {
+    const auto &prim = GetCNodePrimitive(cnode);
+    MS_EXCEPTION_IF_NULL(prim);
+    auto bprop_flag = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_BACKPROP);
+    return bprop_flag;
+  }
+  return false;
+}
+
 void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app, const AdjointPtr &node_adjoint) {
   auto bprop =
     k_graph_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), k_app, NewValueNode(static_cast<int64_t>(1))});
   // Call with delimited continuation dout.
-  auto bprop_app = tape_->NewCNode({bprop, node_adjoint->dout()});
+  CNodePtr bprop_app;
+  if (HasSideEffectBackProp(cnode_morph)) {
+    // bprop_app = tape_->NewCNodeInOrder({bprop, node_adjoint->dout()});
+    bprop_app = tape_->NewCNodeInReverseOrder({bprop, node_adjoint->dout()});
+    MS_LOG(ERROR) << "bprop_app order cnode: " << bprop_app->DebugString();
+    tape_->set_flag(mindspore::kBackPropAutoMonad, true);
+  } else {
+    bprop_app = tape_->NewCNode({bprop, node_adjoint->dout()});
+  }
   node_adjoint->RegisterDoutUser(bprop_app, 1);
   // Special case for switch_layer
   if (IsPrimitiveCNode(cnode_morph, prim::kPrimSwitchLayer)) {
@@ -214,7 +232,7 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
 
 // Map a morphism.
 AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
-  MS_LOG(DEBUG) << "start MapMorphism:" << morph->DebugString(4);
+  MS_LOG(ERROR) << "start MapMorphism:" << morph->DebugString(2);
   // MapMorphism All type except CNode should already be mapped by MapObject.
   if (!morph->isa<CNode>()) {
     return nullptr;
@@ -420,8 +438,9 @@ void DFunctor::MapFreeMorphism() {
     if (!IsFreeMorphism(node)) {
       continue;
     }
-    MS_LOG(DEBUG) << "MapFreeMorphism map nonoutput cnode after MapMorphism " << node->ToString() << ".";
+    MS_LOG(ERROR) << ">>MapFreeMorphism map nonoutput cnode after MapMorphism " << node->ToString() << ".";
     (void)MapMorphism(node);
+    MS_LOG(ERROR) << "<<MapFreeMorphism map nonoutput cnode after MapMorphism " << node->ToString() << ".";
   }
 }
 
@@ -479,7 +498,9 @@ void DFunctor::MapMorphism() {
   // Handle free morphism before output, because in some case, free morphism might depend on output's fv tangent
   MapFreeMorphism();
   // Handle morphism from output.
+  MS_LOG(ERROR) << ">>MapMorphism map output cnode " << primal_graph_->output()->ToString() << ".";
   (void)MapMorphism(primal_graph_->output());
+  MS_LOG(ERROR) << "<<MapMorphism map output cnode " << primal_graph_->output()->ToString() << ".";
 
   // Construct K for primal_graph_
   auto output_adjoint = anfnode_to_adjoin_.find(primal_graph_->output());
@@ -522,7 +543,10 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
       MS_LOG(EXCEPTION) << "User defined Cell bprop " << primal->ToString() << " in scope "
                         << primal->output()->scope()->name() << " does not support Parameter data type.";
     }
-    auto fg = g_k_prims.KUserDefinedCellBprop(bprop_graph);
+    bprop_graph->set_flag(mindspore::kBackPropEntry, true);
+    bprop_graph->set_flag(mindspore::kBackPropAutoMonad, true);
+
+    auto fg = g_k_prims.KUserDefinedCellBprop(bprop_graph, primal);
     if (fg == nullptr) {
       MS_LOG(EXCEPTION) << "Failed to expand user defined Cell bprop " << primal->ToString() << " in scope "
                         << primal->output()->scope()->name() << ".";
@@ -748,7 +772,10 @@ void DFunctor::CallDoutHoleOnTape() {
     }
   }
 }
+
 FuncGraphPtr DFunctor::k_graph() { return k_graph_; }
+
+FuncGraphPtr DFunctor::tape() { return tape_; }
 
 void DFunctor::BroadCastStopFlag() {
   // As stop set expanding, all directly or indirectly stopped CNode will be cut off
@@ -786,28 +813,94 @@ bool DFunctor::AllReferencesStopped(const CNodePtr &node) {
   return true;
 }
 
-// To replace the primal graph with k graph
-void DFunctor::EliminatePrimalGraph() {
-  auto k_vnode = NewValueNode(k_graph_);
-  auto idx0 = NewValueNode(SizeToLong(0));
-  auto imm0 = std::make_shared<Int64Imm>(0);
-  idx0->set_abstract(std::make_shared<abstract::AbstractScalar>(imm0));
-  auto manager = primal_graph_->manager();
-  auto users = primal_graph_->func_graph_cnodes_index();
-  for (auto &it : users) {
-    auto cnode = it.first->first->cast<CNodePtr>();
-    auto index = it.first->second;
-    auto vnode = cnode->inputs()[index];
-    if (index != 0) {
-      MS_LOG(DEBUG) << "Primal is used but not called, at {" << cnode->DebugString(3) << "/" << index << "}";
-      continue;
+static std::pair<CNodePtr, CNodePtr> FindPrimalJPair(const FuncGraphPtr &primal_graph) {
+  CNodePtr primal_user = nullptr;
+  CNodePtr j_user = nullptr;
+  auto manager = primal_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto &node_user_map = manager->node_users();
+  // Search primal graph user cnodes.
+  for (auto &entry : primal_graph->func_graph_cnodes_index()) {
+    auto cnode = entry.first->first->cast<CNodePtr>();
+    auto index = entry.first->second;
+    if (index == 0) {
+      // To find real calling.
+      primal_user = cnode;
+    } else if (IsPrimitive(cnode->inputs().at(0), prim::kPrimJ)) {
+      // To find J user.
+      auto it = node_user_map.find(cnode);
+      if (it == node_user_map.end()) {
+        MS_LOG(EXCEPTION) << "J CNode not used {" << cnode->DebugString(2) << "/" << index << "}";
+      }
+      auto &j_users = it->second;
+      auto size = j_users.size();
+      if (size != 1) {
+        MS_LOG(EXCEPTION) << "Wrong J CNode use size " << size << " {" << cnode->DebugString(2) << "/" << index << "}";
+      }
+      j_user = j_users.begin()->first->cast<CNodePtr>();
     }
-    cnode->set_input(0, k_vnode);  // Replace primal graph with k graph
-    auto construct_wrapper = cnode->func_graph();
-    TraceGuard trace_guard(std::make_shared<TraceGradFpropApp>(cnode->debug_info()));
-    auto getitem0 = construct_wrapper->NewCNode({NewValueNode(prim::kPrimTupleGetItem), cnode, idx0});
-    manager->Replace(cnode, getitem0);
+    if (j_user != nullptr && primal_user != nullptr) {
+      break;
+    }
   }
+  return {primal_user, j_user};
+}
+
+//
+// To replace the primal graph with k graph.
+// Convert:
+//   x = primal(args, u0)
+//   ...
+//   tuple = K(args, u1)
+// To:
+//   tuple = K(args, u0)
+//   x = get_item(tuple, 0)
+//   ...
+//   tuple = K(args, u0)
+//
+void DFunctor::EliminatePrimalGraph() {
+  // Find primal user and paired J user cnodes.
+  auto [primal_user, j_user] = FindPrimalJPair(primal_graph_);
+  if (primal_user == nullptr || j_user == nullptr) {
+    // Skip if one of them not found.
+    return;
+  }
+  // Check input size.
+  if (primal_user->size() != j_user->size()) {
+    MS_LOG(WARNING) << "Input size incorrect, primal:" << primal_user->DebugString()
+                    << " juser:" << j_user->DebugString();
+    return;
+  }
+  // Replace primal graph with k graph.
+  auto k_vnode = NewValueNode(k_graph_);
+  auto primal_abs = primal_user->abstract();
+  primal_user->set_input(0, k_vnode);
+  primal_user->set_abstract(j_user->abstract());
+
+  // If both inputs are same except monads, we copy primal monad args to k graph
+  // so that they can be combined in CSE (common subexpression elimination) pass.
+  auto &primal_inputs = primal_user->inputs();
+  auto &j_user_inputs = j_user->inputs();
+  for (size_t i = 1; i < primal_inputs.size(); ++i) {
+    auto &input = primal_inputs.at(i);
+    if (HasAbstractMonad(input)) {
+      // Copy monad input from primal to j_user.
+      j_user->set_input(i, input);
+    } else if (input != j_user_inputs.at(i)) {
+      // Skip if there are different non-monad inputs.
+      break;
+    }
+  }
+
+  // Insert tuple_getitem after primal user cnode.
+  auto construct_wrapper = primal_user->func_graph();
+  auto tuple_getitem = NewValueNode(prim::kPrimTupleGetItem);
+  auto imm0 = std::make_shared<Int64Imm>(0);
+  auto idx0 = NewValueNode(SizeToLong(0));
+  idx0->set_abstract(std::make_shared<abstract::AbstractScalar>(imm0));
+  auto getitem0 = construct_wrapper->NewCNode({tuple_getitem, primal_user, idx0});
+  getitem0->set_abstract(primal_abs);
+  primal_graph_->manager()->Replace(primal_user, getitem0);
 }
 }  // namespace ad
 }  // namespace mindspore

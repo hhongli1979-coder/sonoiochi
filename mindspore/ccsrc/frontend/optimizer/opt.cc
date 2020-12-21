@@ -202,8 +202,44 @@ bool SubstitutionList::operator()(const FuncGraphPtr &func_graph, const Optimize
     loop = false;
     for (size_t i = 0; i < list_.size(); i++) {
       auto change = ApplyTransform(optimizer, func_graph->output(), list_[i]);
+
+
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && optimizer->CurPass_.name == "a_3") {
+      std::string fg_name = optimizer->name() + "-" + std::to_string(optimizer->CurPass_.counter) + "-" + optimizer->CurPass_.name + "-" + list_[i]->name_ + "-before_monad";
+      DumpIR(fg_name + ".ir", func_graph);
+      if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+        // func_graph->DumpFuncGraph(fg_name);
+        static int sCount = 0;
+        sCount++;
+        ExportIR(fg_name + std::to_string(sCount) + ".dat", "", func_graph);
+      }
+    }
+
+
       changes = changes || change;
       loop = loop || change;
+
+      // apply transform on isolate nodes.
+      auto &isolate_nodes = manager->isolate_nodes();
+      for (auto &node : isolate_nodes) {
+        change = ApplyTransform(optimizer, node, list_[i]);
+
+
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && optimizer->CurPass_.name == "a_3") {
+      std::string fg_name = optimizer->name() + "-" + std::to_string(optimizer->CurPass_.counter) + "-" + optimizer->CurPass_.name + "-" + list_[i]->name_ + "-after_monad";
+      DumpIR(fg_name + ".ir", func_graph);
+      if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+        // func_graph->DumpFuncGraph(fg_name);
+        static int sCount = 0;
+        sCount++;
+        ExportIR(fg_name + std::to_string(sCount) + ".dat", "", func_graph);
+      }
+    }
+
+
+        changes = changes || change;
+        loop = loop || change;
+      }
 
       // record the status of each transform
       if (optimizer->is_on_debug_) {

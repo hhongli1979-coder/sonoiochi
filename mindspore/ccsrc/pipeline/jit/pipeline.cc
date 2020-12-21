@@ -543,6 +543,7 @@ bool ExecutorPy::Compile(const py::object &obj, const py::tuple &args, const py:
   bool ret_value = false;
   try {
     MS_LOG(DEBUG) << PrintArgs(args);
+    MsContext::GetInstance()->set_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG, false);
     ret_value = CompileInner(obj, args, phase, use_vm);
   } catch (const py::error_already_set &ex) {
     // print function call stack info before release
@@ -695,23 +696,6 @@ void Pipeline::Run() {
           }
           // generate IR file in a heavily commented format, which can also be reloaded
           ExportIR(base_name + ".dat", std::to_string(i), graph);
-        }
-#ifdef MS_DEBUG
-        // Dump graph cnode list
-        MS_LOG(INFO) << "Show CNode list after " << action.first;
-        graph->DumpCNodeList();
-#endif
-      }
-      if (resource_->func_graph() != nullptr) {
-        auto func_graph = resource_->func_graph();
-        if (func_graph->has_flag(GRAPH_FLAG_HAS_EFFECT)) {
-          func_graph->EraseUnusedNodeInOrder();
-          func_graph->CheckOrder();
-          for (auto fg : func_graph->func_graphs_used_total()) {
-            MS_LOG(DEBUG) << "Check order graph " << fg->ToString() << ".";
-            fg->EraseUnusedNodeInOrder();
-            fg->CheckOrder();
-          }
         }
       }
       i++;

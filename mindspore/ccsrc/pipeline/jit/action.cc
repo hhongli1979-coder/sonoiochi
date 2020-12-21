@@ -31,6 +31,7 @@
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/parse_base.h"
 #include "pipeline/jit/parse/data_converter.h"
+#include "pipeline/jit/static_analysis/auto_monad.h"
 #include "abstract/abstract_value.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "pipeline/jit/static_analysis/program_specialize.h"
@@ -89,6 +90,78 @@ FuncGraphPtr ProgramSpecialize(const ResourcePtr &res, const FuncGraphPtr &func_
   return result;
 }
 
+static void AutoMonadGrad(const ResourcePtr &res, const FuncGraphPtr &top_func_graph) {
+#ifdef ENABLE_PROFILE
+  double t4 = GetTime();
+#endif
+  // AutoMonad for bprop network, only Monad for func graphs which back propogators have side effects.
+  bool need_auto_monad = false;
+  top_func_graph->EraseUnusedNodeInOrder();
+  for (auto &fg : top_func_graph->func_graphs_used_total()) {
+    if (fg->has_flag(mindspore::kBackPropAutoMonad)) {
+      for (auto &used_fg : fg->func_graphs_used_total()) {
+        used_fg->set_flag(mindspore::kBackPropAutoMonad, true);
+      }
+      need_auto_monad = true;
+      MS_LOG(ERROR) << "AutoMonad Grad for func graph: " << fg->ToString() << " used in " << top_func_graph->ToString();
+
+      for (auto &entry : fg->func_graph_cnodes_index()) {
+        auto cnode = entry.first->first->cast<CNodePtr>();
+        auto index = entry.first->second;
+        if (index == 0) {
+          auto user_fg = cnode->func_graph();
+          user_fg->AppendOrderList(cnode);
+        }
+      }
+    }
+    fg->EraseUnusedNodeInOrder();
+  }
+  if (need_auto_monad) {
+    for (auto &fg : top_func_graph->func_graphs_used_total()) {
+      if (!fg->has_flag(mindspore::kBackPropAutoMonad)) {
+        fg->ClearOrderList();
+        fg->ClearIsolateNodes();
+      }
+    }
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+      std::string fg_name = "before_monad";
+      DumpIR(fg_name + ".ir", top_func_graph);
+      if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+        // func_graph->DumpFuncGraph(fg_name);
+        static int sCount = 0;
+        sCount++;
+        ExportIR(fg_name + std::to_string(sCount) + ".dat", "", top_func_graph);
+      }
+    }
+    (void)AutoMonad(top_func_graph);
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+      std::string fg_name = "after_monad";
+      DumpIR(fg_name + ".ir", top_func_graph);
+      if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+        // func_graph->DumpFuncGraph(fg_name);
+        static int sCount = 0;
+        sCount++;
+        ExportIR(fg_name + std::to_string(sCount) + ".dat", "", top_func_graph);
+      }
+    }
+    // After auto monad, Order List and Isolate nodes in graph and manager will be cleared.
+  } else {
+    top_func_graph->ClearOrderList();
+    top_func_graph->ClearIsolateNodes();
+    for (auto &fg : top_func_graph->func_graphs_used_total()) {
+      fg->ClearOrderList();
+      fg->ClearIsolateNodes();
+    }
+    MS_EXCEPTION_IF_NULL(res->manager());
+    res->manager()->ClearIsolateNodes();
+  }
+#ifdef ENABLE_PROFILE
+  double t5 = GetTime();
+  MsProfile::StatTime("renormalize.automonad", t5 - t4);
+#endif
+  MsContext::GetInstance()->set_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG, false);
+}
+
 FuncGraphPtr Renormalize(const ResourcePtr &res, const FuncGraphPtr &func_graph,
                          const abstract::AbstractBasePtrList &args_spec) {
   MS_LOG(DEBUG) << "Renormalize start";
@@ -106,7 +179,25 @@ FuncGraphPtr Renormalize(const ResourcePtr &res, const FuncGraphPtr &func_graph,
   MsProfile::StatTime("renormalize.infer", t2 - t1);
   MsProfile::StatTime("renormalize.specialize", t3 - t2);
 #endif
+
   MS_LOG(DEBUG) << "Renormalize end";
+  MsContext::GetInstance()->set_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG, true);
+
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+    std::string fg_name = "after_renormalize";
+    DumpIR(fg_name + ".ir", func_graph);
+    if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+      // func_graph->DumpFuncGraph(fg_name);
+      static int sCount = 0;
+      sCount++;
+      ExportIR(fg_name + std::to_string(sCount) + ".dat", "", func_graph);
+    }
+  }
+
+  MS_LOG(DEBUG) << "AutoMonad start";
+  AutoMonadGrad(res, ret);
+  MS_LOG(DEBUG) << "AutoMonad end";
+
   return ret;
 }
 
@@ -167,11 +258,11 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
     auto base_graph = cloner->cloned_func_graph()[fg];
     MS_LOG(DEBUG) << "Basegraph:" << base_graph->ToString();
 
-    if (fg->paramter_obj_nodes().size() == 0 || graphs.size() <= 1) {
+    if (fg->used_global_parameters().empty() || graphs.size() <= 1) {
       continue;
     }
     auto &cloned_nodes = *cloner->cloned_node();
-    for (auto &fv : fg->paramter_obj_nodes()) {
+    for (auto &fv : fg->used_global_parameters()) {
       TraceGuard guard(std::make_shared<TraceCombileLikeGraphs>(fv->debug_info()));
       auto param = base_graph->add_parameter();
       auto &node_users = res->manager()->node_users()[fv];
@@ -185,10 +276,10 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
         repl_n->set_input(n.second, param);
       }
     }
-    MS_LOG(DEBUG) << "Fg0 paramter_obj_nodes size :" << fg->paramter_obj_nodes().size();
+    MS_LOG(DEBUG) << "Fg0 used_global_parameters size :" << fg->used_global_parameters().size();
 
     for (auto &g : graphs) {
-      auto fvs = g->paramter_obj_nodes();
+      auto &fvs = g->used_global_parameters();
       std::vector<AnfNodePtr> new_node_inputs;
       new_node_inputs.push_back(NewValueNode(base_graph));
       for (auto &p : g->parameters()) {
@@ -196,7 +287,7 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
         new_node_inputs.push_back(para_after_cast);
       }
       (void)new_node_inputs.insert(new_node_inputs.end(), fvs.begin(), fvs.end());
-      AnfNodePtr out = g->NewCNode(new_node_inputs);
+      AnfNodePtr out = g->NewCNodeBefore(g->get_return(), new_node_inputs);
       g->set_output(out);
       MS_LOG(DEBUG) << "Combine graph newout:" << out->DebugString(4);
     }
@@ -209,21 +300,32 @@ bool SymbolResolveAction(const ResourcePtr &res) {
   if (res->manager() == nullptr) {
     MS_LOG(EXCEPTION) << "SymbolResolve error, manager is null";
   }
-  if (res->func_graph() == nullptr) {
+  auto func_graph = res->func_graph();
+  if (func_graph == nullptr) {
     MS_LOG(EXCEPTION) << "SymbolResolve error, graph is null";
   }
-  FuncGraphPtr func_graph = res->func_graph();
-  auto succ = parse::ResolveFuncGraph(func_graph, res);
-
+  bool ret = parse::ResolveFuncGraph(func_graph, res);
   // Remove unused nodes in cnode order list.
-  func_graph->EraseUnusedNodeInOrder();
-  func_graph->ReleaseFullOrderToEffectOrder();
-  for (auto fg : func_graph->func_graphs_used_total()) {
-    MS_EXCEPTION_IF_NULL(fg);
-    fg->EraseUnusedNodeInOrder();
-    fg->ReleaseFullOrderToEffectOrder();
+  if (func_graph) {
+    func_graph->EraseUnusedNodeInOrder();
+    for (auto fg : func_graph->func_graphs_used_total()) {
+      if (fg) {
+        fg->EraseUnusedNodeInOrder();
+      }
+    }
   }
-  return succ;
+  return ret;
+}
+
+bool AutoMonadAction(const ResourcePtr &res) {
+  if (res->manager() == nullptr) {
+    MS_LOG(EXCEPTION) << "Auto-Monad failed, manager is null";
+  }
+  auto func_graph = res->func_graph();
+  if (func_graph == nullptr) {
+    MS_LOG(EXCEPTION) << "Auto-Monad failed, graph is null";
+  }
+  return pipeline::AutoMonad(func_graph);
 }
 
 bool InferenceOptPrepareAction(const ResourcePtr &res) {
@@ -269,6 +371,16 @@ bool AbstractSpecializeAction(const ResourcePtr &res) {
   // Specialize
   FuncGraphPtr new_fg = ProgramSpecialize(res, result.context->func_graph(), result.context);
   res->set_func_graph(new_fg);
+
+  // Remove unused nodes in cnode order list, this is prepared for auto-monad.
+  if (new_fg) {
+    new_fg->EraseUnusedNodeInOrder();
+    for (auto fg : new_fg->func_graphs_used_total()) {
+      if (fg) {
+        fg->EraseUnusedNodeInOrder();
+      }
+    }
+  }
 
   MS_LOG(DEBUG) << "End graph: " << new_fg->ToString() << ", return: " << new_fg->get_return()->DebugString(true);
   return true;
@@ -551,6 +663,7 @@ static std::vector<ActionItem> CommonPipeline() {
 
   // Resolve the python func
   actions.emplace_back(std::make_pair("symbol_resolve", SymbolResolveAction));
+
   auto multi_graphs = parallel::CostModelContext::GetInstance()->is_multi_subgraphs();
   if (!multi_graphs) {
     actions.emplace_back(std::make_pair("combine_like_graphs", CombineLikeGraphs));
@@ -559,6 +672,8 @@ static std::vector<ActionItem> CommonPipeline() {
   actions.emplace_back(std::make_pair("inference_opt_prepare", InferenceOptPrepareAction));
   // Evaluate type and shape, and specialize
   actions.emplace_back(std::make_pair("abstract_specialize", AbstractSpecializeAction));
+  // Auto-monad for side-effects handling.
+  actions.emplace_back(std::make_pair("auto_monad", AutoMonadAction));
   // Do data structure simplifications and inline
   actions.emplace_back(std::make_pair("inline", OptInlineAction));
   // Add pre-ad, post-inline python pass stub

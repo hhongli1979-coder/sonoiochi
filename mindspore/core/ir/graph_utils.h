@@ -51,6 +51,8 @@ std::vector<AnfNodePtr> SuccDeeperSimple(const AnfNodePtr &node);
 std::vector<AnfNodePtr> SuccIncoming(const AnfNodePtr &node);
 std::vector<AnfNodePtr> SuccIncludeFV(const FuncGraphPtr &fg, const AnfNodePtr &node);
 
+const std::vector<AnfNodePtr> &GetInputs(const AnfNodePtr &node);
+
 IncludeType AlwaysInclude(const AnfNodePtr &node);
 IncludeType IncludeBelongGraph(const FuncGraphPtr &fg, const AnfNodePtr &node);
 
@@ -68,7 +70,7 @@ std::vector<AnfNodePtr> DeepUsersSearch(const AnfNodePtr &root, const IncludeFun
 std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &root, const SuccFunc &succ = SuccIncoming,
                                  const IncludeFunc &include = AlwaysInclude);
 
-std::vector<CNodePtr> BroadFirstSearchGraphCNodes(CNodePtr ret);
+std::vector<CNodePtr> BroadFirstSearchGraphCNodes(const std::vector<CNodePtr> &starts);
 std::vector<FuncGraphPtr> BroadFirstSearchGraphUsed(FuncGraphPtr root);
 class FuncGraphIndex {
  public:

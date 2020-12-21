@@ -24,7 +24,7 @@
 
 namespace mindspore {
 namespace label_manage {
-static TraceLabelType trace_type = TraceLabelType::kShortSymbol;
+static TraceLabelType trace_type = TraceLabelType::kWithUniqueId;
 TraceLabelType GetGlobalTraceLabelType() { return trace_type; }
 void SetGlobalTraceLabelType(TraceLabelType label_type) { trace_type = label_type; }
 struct NameWithTrace {

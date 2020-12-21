@@ -1,0 +1,145 @@
+import numpy as np
+
+import mindspore as ms
+import mindspore.ops.composite as C
+from mindspore import context
+import mindspore.nn as nn
+from mindspore.ops import operations as P
+from mindspore import Tensor
+from mindspore.common.parameter import Parameter, ParameterTuple
+
+grad_all_list = C.GradOperation(get_all=True, get_by_list=True)
+
+context.set_context(mode=context.GRAPH_MODE, save_graphs=False)
+
+
+def test_load_grad():
+    class LoadNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.z = Parameter(Tensor(np.array([1.0], np.float32)), name='z')
+
+        def construct(self, x, y):
+            x = x * y * self.z
+            return x
+
+    x = Tensor(np.array([2.0], np.float32))
+    y = Tensor(np.array([3.0], np.float32))
+    load_net = LoadNet()
+    grad_net = grad_all_list(load_net, ParameterTuple(load_net.trainable_params()))
+    print(grad_net(x, y))
+
+
+def test_assign_only_grad():
+    class AssignOnlyNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.z = Parameter(Tensor(np.array([1.0], np.float32)), name='z')
+
+        def construct(self, x, y):
+            self.z = x
+            x = x * y
+            return x
+
+    class GradNet(nn.Cell):
+        def __init__(self, net):
+            super(GradNet, self).__init__()
+            self.net = net
+            self.parameter_tuple = ParameterTuple(self.trainable_params())
+
+        def construct(self, x, y):
+            return grad_all_list(self.net, self.parameter_tuple)(x, y)
+
+    assign_net = AssignOnlyNet()
+    net = GradNet(assign_net)
+    x = Tensor(np.array([2.0], np.float32))
+    y = Tensor(np.array([3.0], np.float32))
+    print(net(x, y))
+
+
+def test_load_assign_grad():
+    class AssignNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.z = Parameter(Tensor(np.array([1.0], np.float32)), name='z')
+            self.assign = P.Assign()
+
+        def construct(self, x, y):
+            x = x * self.z
+            self.assign(self.z, x)
+            out = y * self.z
+            return out
+
+    class GradNet(nn.Cell):
+        def __init__(self, net):
+            super(GradNet, self).__init__()
+            self.net = net
+            self.parameter_tuple = ParameterTuple(net.trainable_params())
+
+        def construct(self, x, y):
+            return grad_all_list(self.net, self.parameter_tuple)(x, y)
+
+    assign_net = AssignNet()
+    net = GradNet(assign_net)
+    x = Tensor(np.array([2.0], np.float32))
+    y = Tensor(np.array([3.0], np.float32))
+    print(net(x, y))
+
+
+def test_insert_gradient_of():
+    class InsertGradientNet(nn.Cell):
+        def __init__(self):
+            super(InsertGradientNet, self).__init__()
+            self.gather = P.GatherV2()
+            self.damping = Tensor(np.array([0.03, 0.03], np.float32))
+            self.cov_step = Parameter(0, name="cov_step", requires_grad=False)
+            self.freq = Tensor(278, ms.int32)
+            self.getG = P.InsertGradientOf(self.save_gradient)
+
+        def save_gradient(self, dout):
+            self.cov_step = self.cov_step + self.freq
+            return dout
+
+        def construct(self, x):
+            self.gather(self.damping, self.cov_step, 0)
+            out = P.ReLU()(x)
+            out = self.getG(out)
+            return out
+
+    net = InsertGradientNet()
+    input_data = np.array([[1.2, 2.1], [2.2, 3.2]]).astype(np.float32)
+    grad_net = grad_all_list(net, ParameterTuple(net.trainable_params()))
+    print(grad_net(Tensor(input_data)))
+
+
+def test_print_user_defined_grad():
+    class PrintNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.print = P.Print()
+
+        def construct(self, x, y):
+            out = x * y
+            return out
+
+        def bprop(self, x, y, out, dout):
+            self.print(out)
+            out = x * y
+            self.print(out)
+            self.print(dout)
+            return y, x
+
+    class GradNet(nn.Cell):
+        def __init__(self, net):
+            super(GradNet, self).__init__()
+            self.net = net
+            self.parameter_tuple = ParameterTuple(net.trainable_params())
+
+        def construct(self, x, y):
+            return grad_all_list(self.net, self.parameter_tuple)(x, y)
+
+    print_net = PrintNet()
+    net = GradNet(print_net)
+    x = Tensor(np.array([2.0], np.float32))
+    y = Tensor(np.array([3.0], np.float32))
+    print(net(x, y))
