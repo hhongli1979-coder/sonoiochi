@@ -363,15 +363,29 @@ int StridedSlice::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lit
   ends_.clear();
   strides_.clear();
   if (inputs.size() == kStridedSliceInputNum) {
-    ndim_ = static_cast<int>(GetBegin().size());
+    ndim_ = static_cast<int>(input_shape.size());
 
     for (int i = 0; i < ndim_; i++) {
       if (inferflag) {
         in_shape_.emplace_back(input_shape.at(i));
       }
-      begins_.emplace_back((GetBegin()).at(i));
-      ends_.emplace_back((GetEnd()).at(i));
-      strides_.emplace_back((GetStride()).at(i));
+      if (ndim_ > static_cast<int>(GetBegin().size())) {
+        begins_.emplace_back(0);
+      } else {
+        begins_.emplace_back((GetBegin()).at(i));
+      }
+
+      if (ndim_ > static_cast<int>(GetEnds().size())) {
+        ends_.emplace_back(in_shape_[i]);
+      } else {
+        ends_.emplace_back((GetEnds()).at(i));
+      }
+
+      if (ndim_ > static_cast<int>(GetStride().size())) {
+        strides_.emplace_back(1);
+      } else {
+        strides_.emplace_back((GetStride()).at(i));
+      }
     }
   }
   if (!CheckInputs(inputs)) {
