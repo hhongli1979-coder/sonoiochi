@@ -41,6 +41,7 @@ constexpr auto kBeta = "beta";
 constexpr auto kBias = "bias";
 constexpr auto kBidirectional = "bidirectional";
 constexpr auto kBlockSize = "block_size";
+constexpr auto kBlockShape = "block_shape";
 constexpr auto kBodySubgraphIndex = "body_subgraph_index";
 constexpr auto kCenterPointBox = "center_point_box";
 constexpr auto kClip = "clip";
