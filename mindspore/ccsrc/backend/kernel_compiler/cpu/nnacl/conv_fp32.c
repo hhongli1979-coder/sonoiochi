@@ -18,7 +18,8 @@
 #include "backend/kernel_compiler/cpu/nnacl/common_func_fp32.h"
 #include "backend/kernel_compiler/cpu/nnacl/conv_fp32.h"
 #include "backend/kernel_compiler/cpu/nnacl/matmul_fp32.h"
-
+#define ENABLE_X86_64_SSE
+#define ENABLE_AVX
 // fp32 conv common
 void ConvFp32(const float *input_data, float *packed_input, const float *packed_weight, const float *bias_data,
               float *col_major_input, float *output_data, int task_id, const ConvParameter *conv_param) {

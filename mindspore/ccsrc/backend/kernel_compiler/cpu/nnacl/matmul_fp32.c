@@ -15,6 +15,8 @@
  */
 
 #include "backend/kernel_compiler/cpu/nnacl/matmul_fp32.h"
+#define ENABLE_X86_64_SSE
+#define ENABLE_AVX
 
 void RowMajor2ColMajor(const float *src_ptr, float *dst_ptr, int row, int col) {
   for (int r = 0; r < row; ++r) {

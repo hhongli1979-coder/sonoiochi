@@ -17,9 +17,6 @@
 #ifndef MINDSPORE_LITE_NNACL_OP_BASE_H_
 #define MINDSPORE_LITE_NNACL_OP_BASE_H_
 
-#define ENABLE_X86_64_SSE
-#define ENABLE_AVX
-
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
 #endif
