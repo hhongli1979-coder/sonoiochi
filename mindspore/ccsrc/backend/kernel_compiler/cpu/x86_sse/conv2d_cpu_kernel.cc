@@ -33,7 +33,9 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   weight_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
   dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-
+  MS_LOG(INFO)<<"***************************src_shape:"<<src_shape;
+  MS_LOG(INFO)<<"***************************weight_shape:"<<weight_shape;
+  MS_LOG(INFO)<<"***************************dst_shape:"<<dst_shape;
   if (src_shape.size() != 4 || weight_shape.size() != 4) {
     MS_LOG(EXCEPTION) << "conv2d only support nchw input!";
   }
@@ -203,6 +205,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   MS_LOG(INFO)<<"src_shape:"<<src_shape;
   MS_LOG(INFO)<<"weight_shape:"<<weight_shape;
   MS_LOG(INFO)<<"dst_shape:"<<dst_shape;
+
   auto t1=std::chrono::steady_clock::now();
   if (inputs.size() < 2 || outputs.empty()) {
     MS_LOG(EXCEPTION) << "error input output size!";
@@ -210,6 +213,13 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   src_ptr = reinterpret_cast<float *>(inputs[0]->addr);
   auto origin_weight = reinterpret_cast<float *>(inputs[1]->addr);
   dst_ptr = reinterpret_cast<float *>(outputs[0]->addr);
+  for(int i = 0; i < src_shape[0] * src_shape[1] * src_shape[2]; ++i) {
+    MS_LOG(INFO) << src_ptr[i];
+  }
+
+  for(int i = 0; i < weight_shape[0] * weight_shape[1] * weight_shape[2]; ++i) {
+    MS_LOG(INFO) << origin_weight[i];
+  }
 
   int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
 //#ifdef ENABLE_AVX
