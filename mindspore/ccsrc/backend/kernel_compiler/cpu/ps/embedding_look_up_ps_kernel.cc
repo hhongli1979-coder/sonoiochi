@@ -71,9 +71,23 @@ bool EmbeddingLookUpPSKernel::Execute(const std::vector<AddressPtr> &inputs, con
                                       const std::vector<AddressPtr> &outputs) {
   return Launch(inputs, workspace, outputs);
 }
-
+constexpr size_t kEmbeddingThreadNum = 8;
 void EmbeddingLookUpPSKernel::UpdateEmbeddings(float *embedding_table, const size_t *lookup_ids,
                                                const float *update_vals, size_t ids_size) {
+  std::thread threads[kEmbeddingThreadNum];
+  size_t offset = 0;
+  for (size_t i = 0; i < kEmbeddingThreadNum; ++i) {
+    size_t sub_task_num = ids_size / kEmbeddingThreadNum + ((ids_size % kEmbeddingThreadNum) > i ? 1 : 0);
+    threads[i] = std::thread(&EmbeddingLookUpPSKernel::UpdateEmbeddingsTask, this, embedding_table, lookup_ids + offset,
+                             update_vals + offset * outer_dim_size_, sub_task_num);
+    offset += sub_task_num;
+  }
+  for (size_t j = 0; j < kEmbeddingThreadNum; ++j) {
+    threads[j].join();
+  }
+}
+void EmbeddingLookUpPSKernel::UpdateEmbeddingsTask(float* embedding_table, const size_t* lookup_ids,
+  const float* update_vals, size_t ids_size) {
   size_t copy_lens = outer_dim_size_ * sizeof(float);
   for (size_t i = 0; i < ids_size; ++i) {
     int index = lookup_ids[i] - offset_;
@@ -84,7 +98,7 @@ void EmbeddingLookUpPSKernel::UpdateEmbeddings(float *embedding_table, const siz
         MS_LOG(EXCEPTION) << "LookUpTable task memcpy failed.";
       }
     } else {
-      MS_LOG(EXCEPTION) << "UpdateEmbeddings index invalid.";
+      MS_LOG(EXCEPTION) << "UpdateEmbeddingsTask index invalid.";
     }
   }
 }
