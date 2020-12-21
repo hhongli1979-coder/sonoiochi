@@ -83,9 +83,8 @@ const AnfNodePtr ApplyMomentumWeightDecayScaleFusion::Process(const FuncGraphPtr
 
   auto prim = std::make_shared<Primitive>(kFusedWeightScaleApplyMomentum);
   MS_EXCEPTION_IF_NULL(prim);
-  std::vector<AnfNodePtr> inputs = {NewValueNode(prim), weight_decay,  scale,    variable,
-                                    accumulation,       learning_rate, gradient, momentum,
-                                    monad_state};
+  std::vector<AnfNodePtr> inputs = {NewValueNode(prim), weight_decay, scale,    variable,   accumulation,
+                                    learning_rate,      gradient,     momentum, monad_state};
   auto replace_node = graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(replace_node);
   auto types = {AnfAlgo::GetOutputInferDataType(node, 0)};

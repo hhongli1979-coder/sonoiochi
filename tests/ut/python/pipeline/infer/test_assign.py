@@ -156,7 +156,7 @@ def test_unused_var():
         def construct(self, x, y):
             shape1 = self.get_shape(x)
             out = x
-            for i in range(shape1):
+            for _ in range(shape1):
                 out = out + y
             return out
 
