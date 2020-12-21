@@ -18,21 +18,21 @@
 #include "backend/kernel_compiler/cpu/nnacl/common_func_fp32.h"
 #include "backend/kernel_compiler/cpu/nnacl/conv_fp32.h"
 #include "backend/kernel_compiler/cpu/nnacl/matmul_fp32.h"
-#define ENABLE_X86_64_SSE
-#define ENABLE_AVX
+//#define ENABLE_X86_64_SSE
+//#define ENABLE_AVX
 // fp32 conv common
 void ConvFp32(const float *input_data, float *packed_input, const float *packed_weight, const float *bias_data,
               float *col_major_input, float *output_data, int task_id, const ConvParameter *conv_param) {
   int out_channel = conv_param->output_channel_;
   int deep = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_;
   int output_count = conv_param->output_h_ * conv_param->output_w_;
-#ifdef ENABLE_AVX
+//#ifdef ENABLE_AVX
   const int cal_num = C6NUM;
-#elif defined(ENABLE_SSE)
-  const int cal_num = C4NUM;
-#else
-  const int cal_num = C12NUM;
-#endif
+//#elif defined(ENABLE_SSE)
+//  const int cal_num = C4NUM;
+//#else
+//  const int cal_num = C12NUM;
+//#endif
   int output_tile_count = UP_DIV(output_count, cal_num);
 
   for (int b = 0; b < conv_param->input_batch_; b++) {
@@ -50,13 +50,13 @@ void ConvFp32(const float *input_data, float *packed_input, const float *packed_
 
       int out_offset = thread_id * cal_num * out_channel + out_batch_offset;
       float *gemm_output = output_data + out_offset;
-#ifdef ENABLE_AVX
+//#ifdef ENABLE_AVX
       RowMajor2Col6Major(gemm_input, col_major_gemm_input, cal_num, deep);
-#elif defined(ENABLE_SSE)
-      RowMajor2Col4Major(gemm_input, col_major_gemm_input, cal_num, deep);
-#else
-      RowMajor2Col12Major(gemm_input, col_major_gemm_input, cal_num, deep);
-#endif
+//#elif defined(ENABLE_SSE)
+//      RowMajor2Col4Major(gemm_input, col_major_gemm_input, cal_num, deep);
+//#else
+//      RowMajor2Col12Major(gemm_input, col_major_gemm_input, cal_num, deep);
+//#endif
       MatMulOpt(col_major_gemm_input, packed_weight, gemm_output, bias_data, conv_param->act_type_, deep, real_cal_num,
                 out_channel, out_channel, OutType_Nhwc);
     }

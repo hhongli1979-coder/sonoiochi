@@ -777,7 +777,7 @@ void RowMajor2Col6Major(const float *src_ptr, float *dst_ptr, size_t row, size_t
       float *dst_c = dst_r + ci * C6NUM;
 
       /* 6x8 row-major to col-major */
-#ifdef ENABLE_AVX
+//#ifdef ENABLE_AVX
       __m256 src0 = _mm256_loadu_ps(src_c);
       __m256 src1 = _mm256_loadu_ps(src_c + col);
       __m256 src2 = _mm256_loadu_ps(src_c + 2 * col);
@@ -826,13 +826,13 @@ void RowMajor2Col6Major(const float *src_ptr, float *dst_ptr, size_t row, size_t
       _mm_storeu_ps(dst_c + 36, res9);
       _mm_storeu_ps(dst_c + 40, res10);
       _mm_storeu_ps(dst_c + 44, res11);
-#else
-      for (int tr = 0; tr < C6NUM; tr++) {
-        for (int tc = 0; tc < C8NUM; tc++) {
-          dst_c[tc * C6NUM + tr] = src_c[tr * col + tc];
-        }
-      }
-#endif
+//#else
+//      for (int tr = 0; tr < C6NUM; tr++) {
+//        for (int tc = 0; tc < C8NUM; tc++) {
+//          dst_c[tc * C6NUM + tr] = src_c[tr * col + tc];
+//        }
+//      }
+//#endif
     }
     for (; ci < col; ci++) {
       const float *src_c = src_r + ci;
@@ -1086,35 +1086,35 @@ void MatMul4x8(const float *a, const float *b, float *dst, const float *bias, Ac
 
 void MatMulOpt(const float *a, const float *b, float *c, const float *bias, ActType act_type, int deep, int row,
                int col, size_t stride, int out_type) {
-#ifdef ENABLE_ARM64
-  if (out_type == OutType_C8) {
-    MatmulFloatNeon64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
-  } else {
-    MatmulFloatNeon64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
-  }
-#elif ENABLE_ARM32
-  if (out_type == OutType_C8) {
-    MatmulFloatNeon32(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
-  } else if (out_type == OutType_Nhwc) {
-    MatmulFloatNeon32Opt12x4(a, b, c, bias, (int)act_type, deep, row, col, stride, 1);
-  } else {
-    MatmulFloatNeon32Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
-  }
-#elif ENABLE_AVX
+//#ifdef ENABLE_ARM64
+//  if (out_type == OutType_C8) {
+//    MatmulFloatNeon64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
+//  } else {
+//    MatmulFloatNeon64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
+//  }
+//#elif ENABLE_ARM32
+//  if (out_type == OutType_C8) {
+//    MatmulFloatNeon32(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
+//  } else if (out_type == OutType_Nhwc) {
+//    MatmulFloatNeon32Opt12x4(a, b, c, bias, (int)act_type, deep, row, col, stride, 1);
+//  } else {
+//    MatmulFloatNeon32Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
+//  }
+//#elif ENABLE_AVX
   if (out_type == OutType_C8) {
     MatmulFloatSse64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
   } else {
     MatmulFloatAvxOpt(a, b, c, bias, (size_t)act_type, deep, row, col, stride, (size_t)(out_type));
   }
-#elif ENABLE_SSE
-  if (out_type == OutType_C8) {
-    MatmulFloatSse64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
-  } else {
-    MatmulFloatSse64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
-  }
-#else
-  MatMul12x8(a, b, c, bias, act_type, deep, row, col, stride, out_type);
-#endif
+//#elif ENABLE_SSE
+//  if (out_type == OutType_C8) {
+//    MatmulFloatSse64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
+//  } else {
+//    MatmulFloatSse64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
+//  }
+//#else
+//  MatMul12x8(a, b, c, bias, act_type, deep, row, col, stride, out_type);
+//#endif
 }
 
 

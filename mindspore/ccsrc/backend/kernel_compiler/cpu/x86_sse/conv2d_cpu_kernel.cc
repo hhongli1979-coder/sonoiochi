@@ -116,11 +116,11 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   conv_param_->op_parameter_.thread_num_ = ctx->GetThreadCount();
 
   int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
-#ifdef ENABLE_AVX
+//#ifdef ENABLE_AVX
   const int oc_block = C16NUM;
-#else
-  const int oc_block = C8NUM;
-#endif
+//#else
+//  const int oc_block = C8NUM;
+//#endif
   int oc_block_num = UP_ROUND(conv_param_->output_channel_, oc_block);
   int pack_weight_size = oc_block_num * conv_param_->input_channel_ * kernel_plane;
 
@@ -212,13 +212,14 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   dst_ptr = reinterpret_cast<float *>(outputs[0]->addr);
 
   int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
-#ifdef ENABLE_AVX
+//#ifdef ENABLE_AVX
   RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
                       conv_param_->input_channel_ * kernel_plane);
-#else
-  RowMajor2Col8Major(origin_weight, packed_weight_, conv_param_->output_channel_,
-                     conv_param_->input_channel_ * kernel_plane);
-#endif
+//#else
+//  RowMajor2Col8Major(origin_weight, packed_weight_, conv_param_->output_channel_,
+//                     conv_param_->input_channel_ * kernel_plane);
+//#endif
+
 //    if (inputs.size() == kInputSize2) {
 //      MS_LOG(INFO) <<"Init bias memory";
 //      auto ori_bias = reinterpret_cast<float *>(inputs[2]->addr);
