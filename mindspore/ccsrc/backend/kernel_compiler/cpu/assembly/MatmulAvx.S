@@ -1,4 +1,4 @@
-#ifdef ENABLE_AVX
+//#ifdef ENABLE_AVX
 #ifndef WIN32
     .text
     .align 4
@@ -938,4 +938,4 @@ LoopRowEnd:
     popq %r15
     retq
 #endif
-#endif
+//#endif
