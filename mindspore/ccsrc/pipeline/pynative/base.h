@@ -69,8 +69,12 @@ using OpExecInfoPtr = std::shared_ptr<OpExecInfo>;
 const std::set<std::string> ignore_infer_prim = {"mixed_precision_cast"};
 const std::set<std::string> force_infer_prim = {"TopK", "DropoutGenMask"};
 const std::set<std::string> ignore_judge_dynamic_cell = {
-  "Cell mindspore.nn.layer.basic.Dense", "Cell mindspore.nn.probability.distribution.normal.Normal",
-  "Cell src.transformer.create_attn_mask.CreateAttentionMaskFromInputMask", "Cell mindspore.nn.layer.math.MatMul"};
+  "Cell mindspore.nn.layer.basic.Dense",
+  "Cell mindspore.nn.probability.distribution.normal.Normal",
+  "Cell src.transformer.create_attn_mask.CreateAttentionMaskFromInputMask",
+  "Cell mindspore.nn.layer.math.MatMul",
+  "Cell airnetpack.model.SchNet",
+  "Cell airnetpack.blocks.Dense"};
 const std::set<std::string> unchanged_named_primitive = {parse::NAMED_PRIMITIVE_ATTRIBUTE,
                                                          parse::NAMED_PRIMITIVE_NAMECONSTANT,
                                                          parse::NAMED_PRIMITIVE_NUM, parse::NAMED_PRIMITIVE_STR};
