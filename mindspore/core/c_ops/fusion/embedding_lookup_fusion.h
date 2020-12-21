@@ -28,12 +28,12 @@ namespace mindspore {
 constexpr auto kNameEmbeddingLookupFusion = "EmbeddingLookupFusion";
 class EmbeddingLookupFusion : public PrimitiveC {
 public:
-    EmbeddingLookupFusion() : PrimitiveC(kNameEmbeddingLookupFusion) { InitIOName({"params", "indices", "offset"}, {"output"}); }
-    ~EmbeddingLookupFusion() = default;
-    MS_DECLARE_PARENT(EmbeddingLookupFusion, PrimitiveC);
-    void Init(const float max_norm = 0.0);
-    void set_max_norm(const float max_norm);
-    float get_max_norm() const;
+ EmbeddingLookupFusion() : PrimitiveC(kNameEmbeddingLookupFusion) { InitIOName({"params", "indices", "offset"}, {"output"}); }
+ ~EmbeddingLookupFusion() = default;
+ MS_DECLARE_PARENT(EmbeddingLookupFusion, PrimitiveC);
+ void Init(const float max_norm = 0.0);
+ void set_max_norm(const float max_norm);
+ float get_max_norm() const;
 };
 }  // namespace mindspore
 

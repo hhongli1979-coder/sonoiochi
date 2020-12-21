@@ -24,21 +24,21 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void SpaceToBatch::set_padding(const std::vector<std::vector<int64_t>> &pad) {
-  this->AddAttr(kPadding, MakeValue(pad));
-  int64_t h = pad.size();
-  int64_t w = pad[0].size();
+void SpaceToBatch::set_paddings(const std::vector<std::vector<int64_t>> &paddings) {
+  this->AddAttr(kPaddings, MakeValue(paddings));
+  int64_t h = paddings.size();
+  int64_t w = paddings[0].size();
   std::vector<int64_t> temp_w = {2, 2};
-  CheckAndConvertUtils::Check(kPadding, {h, w}, kEqual, "pad_shape(2,2)", temp_w, this->name());
+  CheckAndConvertUtils::Check(kPaddings, {h, w}, kEqual, "paddings_shape(2,2)", temp_w, this->name());
   for (int64_t i = 0; i < h; i++) {
     for (int64_t j = 0; j < w; j++) {
-      CheckAndConvertUtils::CheckInteger(kPadding, pad[i][j], kGreaterEqual, 0, this->name());
+      CheckAndConvertUtils::CheckInteger(kPadding, paddings[i][j], kGreaterEqual, 0, this->name());
     }
   }
 }
 
-std::vector<std::vector<int64_t>> SpaceToBatch::get_padding() const {
-  auto value_ptr = GetAttr(kPadding);
+std::vector<std::vector<int64_t>> SpaceToBatch::get_paddings() const {
+  auto value_ptr = GetAttr(kPaddings);
   return GetValue<std::vector<std::vector<int64_t>>>(value_ptr);
 }
 void SpaceToBatch::set_block_size(const std::vector<int64_t> block_size) {
@@ -50,8 +50,8 @@ std::vector<int64_t> SpaceToBatch::get_block_size() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
-void SpaceToBatch::Init(const std::vector<int64_t> block_size, const std::vector<std::vector<int64_t>> &pad) {
-  this->set_padding(pad);
+void SpaceToBatch::Init(const std::vector<int64_t> block_size, const std::vector<std::vector<int64_t>> &paddings) {
+  this->set_paddings(paddings);
   this->set_block_size(block_size);
 }
 REGISTER_PRIMITIVE_C(kNameSpaceToBatch, SpaceToBatch);
