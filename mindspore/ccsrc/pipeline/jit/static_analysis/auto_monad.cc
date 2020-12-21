@@ -509,10 +509,10 @@ class SideEffectFinder {
   void SetupEffectBranches(const EffectInfo &info, const std::vector<FuncGraphPtr> &branches) {
     // Setup monad parameters for all branches according the effect info.
     if (info.memory || info.load) {
-      AddMonadParameters(branches, "u", kUMonad->ToAbstract());
+      AddMonadParameters(branches, "u_branch", kUMonad->ToAbstract());
     }
     if (info.io) {
-      AddMonadParameters(branches, "io", kIOMonad->ToAbstract());
+      AddMonadParameters(branches, "io_branch", kIOMonad->ToAbstract());
     }
     // Set merged effect info to both branches.
     for (auto &branch : branches) {
