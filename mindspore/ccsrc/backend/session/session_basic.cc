@@ -438,6 +438,16 @@ KernelGraphPtr SessionBasic::GetGraph(mindspore::GraphId graph_id) const {
   return it->second;
 }
 
+void SessionBasic::ClearGraph(mindspore::GraphId graph_id) {
+  if (auto graph_iter = graphs_.find(graph_id); graph_iter != graphs_.end()) {
+    MS_LOG(DEBUG) << "Clearing Graph: " << graph_id;
+    graph_iter->second.reset();
+    graphs_.erase(graph_iter);
+  } else {
+    MS_LOG(DEBUG) << "GraphId:" << graph_id << " not found";
+  }
+}
+
 void SessionBasic::InitInternalOutputParameter(const AnfNodePtr &out_node, const AnfNodePtr &parameter) {
   auto graph_id = GetGraphIdByNode(out_node);
   if (graph_id == kInvalidGraphId) {

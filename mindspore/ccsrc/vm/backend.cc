@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "backend/session/session_factory.h"
+#include "pipeline/pynative/pynative_execute.h"
 #include "ir/anf.h"
 #include "pybind_api/ir/base_ref_py.h"
 #include "utils/callbacks.h"
@@ -101,7 +102,9 @@ LinConvertResult MsBackend::MsConvert(const GraphSegmentPtr &segment, const std:
   result.graph_id = graph_id;
 
   graph_id_map_[graph_id] = result;
-  (void)g_ConvertCache.emplace(segment, result);
+  if (!pynative::PynativeExecutor::GetInstance()->GetIsDynamicCell()) {
+    (void)g_ConvertCache.emplace(segment, result);
+  }
   return result;
 }
 
@@ -165,8 +168,16 @@ VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const s
   if (target != target_device_ && !target.empty()) {
     other_sess_->RunGraphAsync(g, inputs, &outputs);
   } else {
-    if (pynative_mode && target == "Ascend") {
-      target_sess_->RunOpsInGraph(g, inputs, &outputs);
+    if (pynative_mode) {
+      if (target == "Ascend") {
+        target_sess_->RunOpsInGraph(g, inputs, &outputs);
+      } else {
+        target_sess_->RunGraphAsync(g, inputs, &outputs);
+      }
+
+      if (pynative::PynativeExecutor::GetInstance()->GetIsDynamicCell()) {
+        target_sess_->ClearGraph(g);
+      }
     } else {
       target_sess_->RunGraphAsync(g, inputs, &outputs);
     }
