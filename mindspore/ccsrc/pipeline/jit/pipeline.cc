@@ -543,6 +543,7 @@ bool ExecutorPy::Compile(const py::object &obj, const py::tuple &args, const py:
   bool ret_value = false;
   try {
     MS_LOG(DEBUG) << PrintArgs(args);
+    MsContext::GetInstance()->set_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG, false);
     ret_value = CompileInner(obj, args, phase, use_vm);
   } catch (const py::error_already_set &ex) {
     // print function call stack info before release

@@ -94,9 +94,31 @@ static void AutoMonadGrad(const ResourcePtr &res, const FuncGraphPtr &top_func_g
 #ifdef ENABLE_PROFILE
   double t4 = GetTime();
 #endif
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+      std::string fg_name = "before_monad0";
+      DumpIR(fg_name + ".ir", top_func_graph);
+      if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+        // func_graph->DumpFuncGraph(fg_name);
+        static int sCount = 0;
+        sCount++;
+        ExportIR(fg_name + std::to_string(sCount) + ".dat", "", top_func_graph);
+      }
+    }
+
   // AutoMonad for bprop network, only Monad for func graphs which back propogators have side effects.
   bool need_auto_monad = false;
   top_func_graph->EraseUnusedNodeInOrder();
+
+      if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+      std::string fg_name = "before_monad1";
+      DumpIR(fg_name + ".ir", top_func_graph);
+      if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+        // func_graph->DumpFuncGraph(fg_name);
+        static int sCount = 0;
+        sCount++;
+        ExportIR(fg_name + std::to_string(sCount) + ".dat", "", top_func_graph);
+      }
+    }
   for (auto &fg : top_func_graph->func_graphs_used_total()) {
     if (fg->has_flag(mindspore::kBackPropAutoMonad)) {
       for (auto &used_fg : fg->func_graphs_used_total()) {
@@ -107,6 +129,18 @@ static void AutoMonadGrad(const ResourcePtr &res, const FuncGraphPtr &top_func_g
     }
     fg->EraseUnusedNodeInOrder();
   }
+
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+      std::string fg_name = "before_monad3";
+      DumpIR(fg_name + ".ir", top_func_graph);
+      if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+        // func_graph->DumpFuncGraph(fg_name);
+        static int sCount = 0;
+        sCount++;
+        ExportIR(fg_name + std::to_string(sCount) + ".dat", "", top_func_graph);
+      }
+    }
+
   if (need_auto_monad) {
     for (auto &fg : top_func_graph->func_graphs_used_total()) {
       if (!fg->has_flag(mindspore::kBackPropAutoMonad)) {
@@ -115,7 +149,7 @@ static void AutoMonadGrad(const ResourcePtr &res, const FuncGraphPtr &top_func_g
       }
     }
     if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
-      std::string fg_name = "before_monad";
+      std::string fg_name = "before_monad4";
       DumpIR(fg_name + ".ir", top_func_graph);
       if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
         // func_graph->DumpFuncGraph(fg_name);
@@ -150,6 +184,7 @@ static void AutoMonadGrad(const ResourcePtr &res, const FuncGraphPtr &top_func_g
   double t5 = GetTime();
   MsProfile::StatTime("renormalize.automonad", t5 - t4);
 #endif
+  MsContext::GetInstance()->set_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG, false);
 }
 
 FuncGraphPtr Renormalize(const ResourcePtr &res, const FuncGraphPtr &func_graph,
@@ -171,6 +206,7 @@ FuncGraphPtr Renormalize(const ResourcePtr &res, const FuncGraphPtr &func_graph,
 #endif
 
   MS_LOG(DEBUG) << "Renormalize end";
+  MsContext::GetInstance()->set_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG, true);
 
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
     std::string fg_name = "after_renormalize";
