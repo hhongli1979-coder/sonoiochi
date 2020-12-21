@@ -20,10 +20,10 @@ function Run_Converter() {
 
     # Convert tflite models:
     while read line; do
-        model_name=${line}
-        if [[ $model_name == \#* ]]; then
-          continue
+        if [[ $line == \#* ]]; then
+            continue
         fi
+        model_name=${line%%;*}
         echo ${model_name} >> "${run_converter_log_file}"
         echo './converter_lite  --fmk=TFLITE --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}'' >> "${run_converter_log_file}"
         ./converter_lite  --fmk=TFLITE --modelFile=$models_path/${model_name} --outputFile=${ms_models_path}/${model_name}
@@ -36,10 +36,10 @@ function Run_Converter() {
 
     # Convert caffe models:
     while read line; do
-        model_name=${line}
-        if [[ $model_name == \#* ]]; then
-          continue
+        if [[ $line == \#* ]]; then
+            continue
         fi
+        model_name=${line%%;*}
         echo ${model_name} >> "${run_converter_log_file}"
         echo './converter_lite  --fmk=CAFFE --modelFile='${models_path}'/'${model_name}'.prototxt --weightFile='${models_path}'/'${model_name}'.caffemodel --outputFile='${ms_models_path}'/'${model_name}'' >> "${run_converter_log_file}"
         ./converter_lite  --fmk=CAFFE --modelFile=${models_path}/${model_name}.prototxt --weightFile=${models_path}/${model_name}.caffemodel --outputFile=${ms_models_path}/${model_name}
@@ -52,10 +52,10 @@ function Run_Converter() {
 
     # Convert onnx models:
     while read line; do
-        model_name=${line%;*}
-        if [[ $model_name == \#* ]]; then
-          continue
+        if [[ $line == \#* ]]; then
+            continue
         fi
+        model_name=${line%%;*}
         echo ${model_name} >> "${run_converter_log_file}"
         echo './converter_lite  --fmk=ONNX --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}'' >> "${run_converter_log_file}"
         ./converter_lite  --fmk=ONNX --modelFile=${models_path}/${model_name} --outputFile=${ms_models_path}/${model_name}
@@ -70,10 +70,11 @@ function Run_Converter() {
     while read line; do
         mindspore_line_info=${line}
         if [[ $mindspore_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${mindspore_line_info}|awk -F ' ' '{print $1}'`
         accuracy_limit=`echo ${mindspore_line_info}|awk -F ' ' '{print $2}'`
+        model_name=${model_name%%;*}
         echo ${model_name} >> "${run_converter_log_file}"
         echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}'' >> "${run_converter_log_file}"
         ./converter_lite  --fmk=MINDIR --modelFile=${models_path}/${model_name} --outputFile=${ms_models_path}/${model_name}
@@ -88,7 +89,7 @@ function Run_Converter() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name}'_train' >> "${run_converter_log_file}"
         echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}'_train  --trainModel=true' >> "${run_converter_log_file}"
@@ -104,7 +105,7 @@ function Run_Converter() {
     while read line; do
         posttraining_line_info=${line}
         if [[ $posttraining_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${posttraining_line_info}|awk -F ' ' '{print $1}'`
         accuracy_limit=`echo ${posttraining_line_info}|awk -F ' ' '{print $2}'`
@@ -123,7 +124,7 @@ function Run_Converter() {
     while read line; do
         posttraining_line_info=${line}
         if [[ $posttraining_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${posttraining_line_info}|awk -F ' ' '{print $1}'`
         accuracy_limit=`echo ${posttraining_line_info}|awk -F ' ' '{print $2}'`
@@ -140,10 +141,10 @@ function Run_Converter() {
 
     # Convert TFLite AwareTraining models:
     while read line; do
-        model_name=${line}
-        if [[ $model_name == \#* ]]; then
-          continue
+        if [[ $line == \#* ]]; then
+            continue
         fi
+        model_name=${line%%;*}
         echo ${model_name} >> "${run_converter_log_file}"
         echo './converter_lite  --fmk=TFLITE --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}' --inputDataType=FLOAT  --outputDataType=FLOAT' >> "${run_converter_log_file}"
         ./converter_lite  --fmk=TFLITE --modelFile=${models_path}/${model_name} --outputFile=${ms_models_path}/${model_name}   --inputDataType=FLOAT  --outputDataType=FLOAT
@@ -158,9 +159,10 @@ function Run_Converter() {
     while read line; do
         fp16_line_info=${line}
         if [[ $fp16_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${fp16_line_info}|awk -F ' ' '{print $1}'`
+        model_name=${model_name%%;*}
         echo 'cp '${ms_models_path}'/'${model_name}'.ms' ${ms_models_path}'/'${model_name}'.fp16.ms'
         cp ${ms_models_path}/${model_name}.ms ${ms_models_path}/${model_name}.fp16.ms
         if [ $? = 0 ]; then
@@ -173,9 +175,10 @@ function Run_Converter() {
     while read line; do
         fp16_line_info=${line}
         if [[ $fp16_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${fp16_line_info}|awk -F ' ' '{print $1}'`
+        model_name=${model_name%%;*}
         echo 'cp '${ms_models_path}'/'${model_name}'.ms' ${ms_models_path}'/'${model_name}'.fp16.ms'
         cp ${ms_models_path}/${model_name}.ms ${ms_models_path}/${model_name}.fp16.ms
         if [ $? = 0 ]; then
@@ -188,9 +191,10 @@ function Run_Converter() {
     while read line; do
         fp16_line_info=${line}
         if [[ $fp16_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${fp16_line_info}|awk -F ' ' '{print $1}'`
+        model_name=${model_name%%;*}
         echo 'cp '${ms_models_path}'/'${model_name}'.ms' ${ms_models_path}'/'${model_name}'.fp16.ms'
         cp ${ms_models_path}/${model_name}.ms ${ms_models_path}/${model_name}.fp16.ms
         if [ $? = 0 ]; then
@@ -204,7 +208,7 @@ function Run_Converter() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name} >> "${run_converter_log_file}"
         echo './converter_lite  --fmk=TFLITE --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}'--quantType=WeightQuant --bitNum=8 --quantWeightSize=500 --quantWeightChannel=16' >> "${run_converter_log_file}"
@@ -220,7 +224,7 @@ function Run_Converter() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name} >> "${run_converter_log_file}"
         echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}' --quantType=WeightQuant --bitNum=8 --quantWeightSize=500 --quantWeightChannel=16' >> "${run_converter_log_file}"
@@ -236,7 +240,7 @@ function Run_Converter() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name}'_7bit' >> "${run_converter_log_file}"
         echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}'_7bit  --quantType=WeightQuant --bitNum=7 --quantWeightSize=500 --quantWeightChannel=16' >> "${run_converter_log_file}"
@@ -256,10 +260,10 @@ function Run_Converter() {
         fi
     done < ${models_mindspore_mixbit_config}
 
-    # Convert models which has several inputs or does not need to be cared about the accuracy:
+    # Convert models which does not need to be cared about the accuracy:
     while read line; do
         if [[ $line == \#* ]]; then
-          continue
+            continue
         fi
         model_name=${line%%;*}
         model_type=${model_name##*.}
@@ -293,15 +297,28 @@ function Run_Converter() {
 function Run_x86() {
     # Run tflite converted models:
     while read line; do
-        model_name=${line}
-        if [[ $model_name == \#* ]]; then
-          continue
+        if [[ $line == \#* ]]; then
+            continue
+        fi
+        model_name=${line%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_path='/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
         fi
         echo ${model_name} >> "${run_x86_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64' >> "{run_x86_log_file}"
         cd ${x86_path}/mindspore-lite-${version}-inference-linux-x64 || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_log_file}"
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=${input_files} --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_log_file}"
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
@@ -311,15 +328,28 @@ function Run_x86() {
 
     # Run caffe converted models:
     while read line; do
-        model_name=${line}
-        if [[ $model_name == \#* ]]; then
-          continue
+        if [[ $line == \#* ]]; then
+            continue
+        fi
+        model_name=${line%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_path='/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
         fi
         echo ${model_name} >> "${run_x86_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64' >> "${run_x86_log_file}"
         cd ${x86_path}/mindspore-lite-${version}-inference-linux-x64 || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_log_file}"
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=${input_files} --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_log_file}"
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
@@ -329,17 +359,31 @@ function Run_x86() {
 
     # Run onnx converted models:
     while read line; do
-        model_name=${line%;*}
-        length=${#model_name}
-        input_shapes=${line:length+1}
-        if [[ $model_name == \#* ]]; then
-          continue
+        if [[ $line == \#* ]]; then
+            continue
+        fi
+        model_name=${line%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_num_len=${#input_num}
+        input_shapes=${input_params:input_num_len+1}
+        input_path='/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'
+        # if there is only one input but its shape is uncertain, the input params string should be given in the format of ";;shapes" or ";1;shapes"
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
         fi
         echo ${model_name} >> "${run_x86_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64' >> "${run_x86_log_file}"
         cd ${x86_path}/mindspore-lite-${version}-inference-linux-x64 || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --inputShapes='${input_shapes}' --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --inputShapes=${input_shapes} --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile='${input_files}' --inputShapes='${input_shapes}' --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_log_file}"
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=${input_files} --inputShapes=${input_shapes} --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_log_file}"
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
@@ -351,7 +395,7 @@ function Run_x86() {
     while read line; do
         posttraining_line_info=${line}
         if [[ $posttraining_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${posttraining_line_info}|awk -F ' ' '{print $1}'`
         accuracy_limit=`echo ${posttraining_line_info}|awk -F ' ' '{print $2}'`
@@ -382,7 +426,7 @@ function Run_x86() {
     while read line; do
         posttraining_line_info=${line}
         if [[ $posttraining_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${posttraining_line_info}|awk -F ' ' '{print $1}'`
         accuracy_limit=`echo ${posttraining_line_info}|awk -F ' ' '{print $2}'`
@@ -400,15 +444,28 @@ function Run_x86() {
 
     # Run tflite aware training quantization converted models:
     while read line; do
-        model_name=${line}
-        if [[ $model_name == \#* ]]; then
-          continue
+        if [[ $line == \#* ]]; then
+            continue
+        fi
+        model_name=${line%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_path='/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
         fi
         echo ${model_name} >> "${run_x86_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64' >> "${run_x86_log_file}"
         cd ${x86_path}/mindspore-lite-${version}-inference-linux-x64 || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_log_file}"
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=${input_files} --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_log_file}"
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
@@ -420,7 +477,7 @@ function Run_x86() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name}'_train' >> "${run_x86_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64' >> "${run_x86_log_file}"
@@ -438,16 +495,30 @@ function Run_x86() {
     while read line; do
         mindspore_line_info=${line}
         if [[ $mindspore_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${mindspore_line_info}|awk -F ' ' '{print $1}'`
         accuracy_limit=`echo ${mindspore_line_info}|awk -F ' ' '{print $2}'`
+        model_name=${model_name%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_path='/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
+        fi
         echo "---------------------------------------------------------" >> "${run_x86_log_file}"
         echo "mindspore run: ${model_name}, accuracy limit:${accuracy_limit}" >> "${run_x86_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64' >> "${run_x86_log_file}"
         cd ${x86_path}/mindspore-lite-${version}-inference-linux-x64 || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --accuracyThreshold=${accuracy_limit} >> "${run_x86_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_log_file}"
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=${input_files} --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --accuracyThreshold=${accuracy_limit} >> "${run_x86_log_file}"
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
@@ -459,7 +530,7 @@ function Run_x86() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name} >> "${run_x86_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64' >> "${run_x86_log_file}"
@@ -477,7 +548,7 @@ function Run_x86() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name} >> "${run_x86_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64' >> "${run_x86_log_file}"
@@ -495,7 +566,7 @@ function Run_x86() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name} >> "${run_x86_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64' >> "${run_x86_log_file}"
@@ -516,36 +587,25 @@ function Run_x86() {
         fi
     done < ${models_mindspore_mixbit_config}
 
-    # Run converted models which has several inputs or does not need to be cared about the accuracy:
+    # Run converted models which does not need to be cared about the accuracy:
     while read line; do
-        if [[ $line == \#* ]]; then
-          continue
+         model_name=${line%%;*}
+        if [[ $model_name == \#* ]]; then
+            continue
         fi
-        model_name=${line%%;*}
         model_name_len=${#model_name}
         input_params=${line:model_name_len+1}
         input_num=${input_params%%;*}
-        input_files=''
-        output_file=''
-        if [[ -z "$input_files" || $input_files == 1 ]] && [ -e ${ms_models_path}/${model_name}'.ms.bin' ]; then
-          input_files=$model_name'.ms.bin'
-        elif [[ ! -z "$input_files" && $input_files -gt 1 ]]; then
-          for i in $(seq 1 $input_num)
-          do
-            input_files=$input_files$model_name'.ms.bin_'$i','
-          done
-        fi
-        if [ -e ${ms_models_path}/${model_name}'.ms.out' ]; then
-          output_file=${ms_models_path}/${model_name}'.ms.out'
-        fi
+        input_num_len=${#input_num}
+        input_shapes=${input_params:input_num_len+1}
         if [[ ${model_name##*.} == "caffemodel" ]]; then
-          model_name=${model_name%.*}
+            model_name=${model_name%.*}
         fi
         echo ${model_name} >> "${run_x86_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64' >> "{run_x86_log_file}"
         cd ${x86_path}/mindspore-lite-${version}-inference-linux-x64 || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile='${output_file}' --loopCount=1 --warmUpLoopCount=0' >> "${run_x86_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=${input_files} --benchmarkDataFile=${output_file} --loopCount=1 --warmUpLoopCount=0 >> "${run_x86_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inputShapes='${input_shapes}' --loopCount=1 --warmUpLoopCount=0' >> "${run_x86_log_file}"
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inputShapes=${input_shapes} --loopCount=1 --warmUpLoopCount=0 >> "${run_x86_log_file}"
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
@@ -558,15 +618,28 @@ function Run_x86() {
 function Run_x86_sse() {
     # Run tflite converted models:
     while read line; do
-        model_name=${line}
-        if [[ $model_name == \#* ]]; then
-          continue
+        if [[ $line == \#* ]]; then
+            continue
+        fi
+        model_name=${line%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_path='/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
         fi
         echo ${model_name} >> "${run_x86_sse_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64-sse' >> "{run_x86_sse_log_file}"
         cd ${x86_path}/mindspore-lite-${version}-inference-linux-x64-sse || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_sse_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_sse_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_sse_log_file}"
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=${input_files} --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_sse_log_file}"
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
@@ -576,15 +649,28 @@ function Run_x86_sse() {
 
     # Run caffe converted models:
     while read line; do
-        model_name=${line}
-        if [[ $model_name == \#* ]]; then
-          continue
+        if [[ $line == \#* ]]; then
+            continue
+        fi
+        model_name=${line%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_path='/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
         fi
         echo ${model_name} >> "${run_x86_sse_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64-sse' >> "${run_x86_sse_log_file}"
         cd ${x86_path}/mindspore-lite-${version}-inference-linux-x64-sse || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_sse_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_sse_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_sse_log_file}"
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=${input_files} --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_sse_log_file}"
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
@@ -594,17 +680,31 @@ function Run_x86_sse() {
 
     # Run onnx converted models:
     while read line; do
-        model_name=${line%;*}
-        length=${#model_name}
-        input_shapes=${line:length+1}
-        if [[ $model_name == \#* ]]; then
-          continue
+        if [[ $line == \#* ]]; then
+            continue
+        fi
+        model_name=${line%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_num_len=${#input_num}
+        input_shapes=${input_params:input_num_len+1}
+        input_path='/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'
+        # if there is only one input but its shape is uncertain, the input params string should be given in the format of ";;shapes" or ";1;shapes"
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
         fi
         echo ${model_name} >> "${run_x86_sse_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64-sse' >> "${run_x86_sse_log_file}"
         cd ${x86_path}/mindspore-lite-${version}-inference-linux-x64-sse || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --inputShapes='${input_shapes}' --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_sse_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --inputShapes=${input_shapes} --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_sse_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile='${input_files}' --inputShapes='${input_shapes}' --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_sse_log_file}"
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=${input_files} --inputShapes=${input_shapes} --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_sse_log_file}"
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
@@ -616,7 +716,7 @@ function Run_x86_sse() {
     while read line; do
         posttraining_line_info=${line}
         if [[ $posttraining_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${posttraining_line_info}|awk -F ' ' '{print $1}'`
         accuracy_limit=`echo ${posttraining_line_info}|awk -F ' ' '{print $2}'`
@@ -647,7 +747,7 @@ function Run_x86_sse() {
     while read line; do
         posttraining_line_info=${line}
         if [[ $posttraining_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${posttraining_line_info}|awk -F ' ' '{print $1}'`
         accuracy_limit=`echo ${posttraining_line_info}|awk -F ' ' '{print $2}'`
@@ -665,15 +765,28 @@ function Run_x86_sse() {
 
     # Run tflite aware training quantization converted models:
     while read line; do
-        model_name=${line}
-        if [[ $model_name == \#* ]]; then
-          continue
+        if [[ $line == \#* ]]; then
+            continue
+        fi
+        model_name=${line%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_path='/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
         fi
         echo ${model_name} >> "${run_x86_sse_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64-sse' >> "${run_x86_sse_log_file}"
         cd ${x86_path}/mindspore-lite-${version}-inference-linux-x64-sse || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_sse_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_sse_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_sse_log_file}"
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=${input_files} --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_sse_log_file}"
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
@@ -685,7 +798,7 @@ function Run_x86_sse() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name}'_train' >> "${run_x86_sse_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64-sse' >> "${run_x86_sse_log_file}"
@@ -703,16 +816,30 @@ function Run_x86_sse() {
     while read line; do
         mindspore_line_info=${line}
         if [[ $mindspore_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${mindspore_line_info}|awk -F ' ' '{print $1}'`
         accuracy_limit=`echo ${mindspore_line_info}|awk -F ' ' '{print $2}'`
+        model_name=${model_name%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_path='/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
+        fi
         echo "---------------------------------------------------------" >> "${run_x86_sse_log_file}"
         echo "mindspore run: ${model_name}, accuracy limit:${accuracy_limit}" >> "${run_x86_sse_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64-sse' >> "${run_x86_sse_log_file}"
         cd ${x86_path}/mindspore-lite-${version}-inference-linux-x64-sse || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_sse_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --accuracyThreshold=${accuracy_limit} >> "${run_x86_sse_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_sse_log_file}"
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=${input_files} --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --accuracyThreshold=${accuracy_limit} >> "${run_x86_sse_log_file}"
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
@@ -724,7 +851,7 @@ function Run_x86_sse() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name} >> "${run_x86_sse_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64-sse' >> "${run_x86_sse_log_file}"
@@ -742,7 +869,7 @@ function Run_x86_sse() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name} >> "${run_x86_sse_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64-sse' >> "${run_x86_sse_log_file}"
@@ -760,7 +887,7 @@ function Run_x86_sse() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name} >> "${run_x86_sse_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64-sse' >> "${run_x86_sse_log_file}"
@@ -781,36 +908,25 @@ function Run_x86_sse() {
         fi
     done < ${models_mindspore_mixbit_config}
 
-    # Run converted models which has several inputs or does not need to be cared about the accuracy:
+    # Run converted models which does not need to be cared about the accuracy:
     while read line; do
         model_name=${line%%;*}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         model_name_len=${#model_name}
         input_params=${line:model_name_len+1}
         input_num=${input_params%%;*}
-        input_files=''
-        output_file=''
-        if [[ -z "$input_files" || $input_files == 1 ]] && [ -e ${ms_models_path}/${model_name}'.ms.bin' ]; then
-          input_files=$model_name'.ms.bin'
-        elif [[ ! -z "$input_files" && $input_files -gt 1 ]]; then
-          for i in $(seq 1 $input_num)
-          do
-            input_files=$input_files$model_name'.ms.bin_'$i','
-          done
-        fi
-        if [ -e ${ms_models_path}/${model_name}'.ms.out' ]; then
-          output_file=${ms_models_path}/${model_name}'.ms.out'
-        fi
+        input_num_len=${#input_num}
+        input_shapes=${input_params:input_num_len+1}
         if [[ ${model_name##*.} == "caffemodel" ]]; then
-          model_name=${model_name%.*}
+            model_name=${model_name%.*}
         fi
         echo ${model_name} >> "${run_x86_sse_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-inference-linux-x64-sse' >> "{run_x86_sse_log_file}"
         cd ${x86_path}/mindspore-lite-${version}-inference-linux-x64-sse || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile='${output_file}' --loopCount=1 --warmUpLoopCount=0' >> "${run_x86_sse_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=${input_files} --benchmarkDataFile=${output_file} --loopCount=1 --warmUpLoopCount=0 >> "${run_x86_sse_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms  --inputShapes='${input_shapes}' --loopCount=1 --warmUpLoopCount=0' >> "${run_x86_sse_log_file}"
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark/benchmark --modelFile=${ms_models_path}/${model_name}.ms --inputShapes=${input_shapes} --loopCount=1 --warmUpLoopCount=0 >> "${run_x86_sse_log_file}"
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
@@ -856,7 +972,7 @@ function Run_arm64() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name} >> "${run_arm64_log_file}"
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
@@ -882,14 +998,27 @@ function Run_arm64() {
 
     # Run tflite converted models:
     while read line; do
-        model_name=${line}
-        if [[ $model_name == \#* ]]; then
-          continue
+        if [[ $line == \#* ]]; then
+            continue
+        fi
+        model_name=${line%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_path='/data/local/tmp/input_output/input/'
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
         fi
         echo ${model_name} >> "${run_arm64_log_file}"
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> "${run_arm64_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> adb_run_cmd.txt
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> "${run_arm64_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> adb_run_cmd.txt
         adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_log_file}"
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
@@ -910,14 +1039,27 @@ function Run_arm64() {
 
     # Run caffe converted models:
     while read line; do
-        model_name=${line}
-        if [[ $model_name == \#* ]]; then
-          continue
+        if [[ $line == \#* ]]; then
+            continue
+        fi
+        model_name=${line%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_path='/data/local/tmp/input_output/input/'
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
         fi
         echo ${model_name} >> "${run_arm64_log_file}"
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> "${run_arm64_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> adb_run_cmd.txt
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> "${run_arm64_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> adb_run_cmd.txt
         adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_log_file}"
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
@@ -941,7 +1083,7 @@ function Run_arm64() {
     while read line; do
         posttraining_line_info=${line}
         if [[ $posttraining_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${posttraining_line_info}|awk -F ' ' '{print $1}'`
         accuracy_limit=`echo ${posttraining_line_info}|awk -F ' ' '{print $2}'`
@@ -978,7 +1120,7 @@ function Run_arm64() {
     while read line; do
         posttraining_line_info=${line}
         if [[ $posttraining_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${posttraining_line_info}|awk -F ' ' '{print $1}'`
         accuracy_limit=`echo ${posttraining_line_info}|awk -F ' ' '{print $2}'`
@@ -1007,16 +1149,30 @@ function Run_arm64() {
 
     # Run onnx converted models:
     while read line; do
-        model_name=${line%;*}
-        length=${#model_name}
-        input_shapes=${line:length+1}
-        if [[ $model_name == \#* ]]; then
-          continue
+        if [[ $line == \#* ]]; then
+            continue
+        fi
+        model_name=${line%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_num_len=${#input_num}
+        input_shapes=${input_params:input_num_len+1}
+        input_path='/data/local/tmp/input_output/input/'
+        # if there is only one input but its shape is uncertain, the input params string should be given in the format of ";;shapes" or ";1;shapes"
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
         fi
         echo ${model_name} >> "${run_arm64_log_file}"
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --inputShapes='${input_shapes}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> "${run_arm64_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --inputShapes='${input_shapes}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> adb_run_cmd.txt
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile='${input_files}' --inputShapes='${input_shapes}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> "${run_arm64_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile='${input_files}' --inputShapes='${input_shapes}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> adb_run_cmd.txt
         adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_log_file}"
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
@@ -1040,16 +1196,33 @@ function Run_arm64() {
     while read line; do
         fp16_line_info=${line}
         if [[ $fp16_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${fp16_line_info}|awk -F ' ' '{print $1}'`
         accuracy_limit=`echo ${fp16_line_info}|awk -F ' ' '{print $2}'`
+        model_name=${model_name%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_num_len=${#input_num}
+        input_shapes=${input_params:input_num_len+1}
+        input_path='/data/local/tmp/input_output/input/'
+        # if there is only one input but its shape is uncertain, the input params string should be given in the format of ";;shapes" or ";1;shapes"
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
+        fi
         echo "---------------------------------------------------------" >> "${run_arm64_log_file}"
         echo "fp16 run: ${model_name}, accuracy limit:${accuracy_limit}" >> "${run_arm64_log_file}"
 
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
         echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test' >> adb_run_cmd.txt
-        echo './benchmark --modelFile='${model_name}'.fp16.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out --enableFp16=true --accuracyThreshold='${accuracy_limit} >> adb_run_cmd.txt
+        echo './benchmark --modelFile='${model_name}'.fp16.ms --inDataFile='${input_files}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out --inputShapes='${input_shapes}' --enableFp16=true --accuracyThreshold='${accuracy_limit} >> adb_run_cmd.txt
 
         cat adb_run_cmd.txt >> "${run_arm64_log_file}"
         adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_log_file}"
@@ -1063,16 +1236,30 @@ function Run_arm64() {
     while read line; do
         fp16_line_info=${line}
         if [[ $fp16_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${fp16_line_info}|awk -F ' ' '{print $1}'`
         accuracy_limit=`echo ${fp16_line_info}|awk -F ' ' '{print $2}'`
+        model_name=${line%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_path='/data/local/tmp/input_output/input/'
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
+        fi
         echo "---------------------------------------------------------" >> "${run_arm64_log_file}"
         echo "fp16 run: ${model_name}, accuracy limit:${accuracy_limit}" >> "${run_arm64_log_file}"
 
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
         echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test' >> adb_run_cmd.txt
-        echo './benchmark --modelFile='${model_name}'.fp16.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out --enableFp16=true --accuracyThreshold='${accuracy_limit} >> adb_run_cmd.txt
+        echo './benchmark --modelFile='${model_name}'.fp16.ms --inDataFile='${input_files}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out --enableFp16=true --accuracyThreshold='${accuracy_limit} >> adb_run_cmd.txt
 
         cat adb_run_cmd.txt >> "${run_arm64_log_file}"
         adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_log_file}"
@@ -1086,16 +1273,30 @@ function Run_arm64() {
     while read line; do
         fp16_line_info=${line}
         if [[ $fp16_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${fp16_line_info}|awk -F ' ' '{print $1}'`
         accuracy_limit=`echo ${fp16_line_info}|awk -F ' ' '{print $2}'`
+        model_name=${line%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_path='/data/local/tmp/input_output/input/'
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
+        fi
         echo "---------------------------------------------------------" >> "${run_arm64_log_file}"
         echo "fp16 run: ${model_name}, accuracy limit:${accuracy_limit}" >> "${run_arm64_log_file}"
 
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
         echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test' >> adb_run_cmd.txt
-        echo './benchmark --modelFile='${model_name}'.fp16.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out --enableFp16=true --accuracyThreshold='${accuracy_limit} >> adb_run_cmd.txt
+        echo './benchmark --modelFile='${model_name}'.fp16.ms --inDataFile='${input_files}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out --enableFp16=true --accuracyThreshold='${accuracy_limit} >> adb_run_cmd.txt
 
         cat adb_run_cmd.txt >> "${run_arm64_log_file}"
         adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_log_file}"
@@ -1108,14 +1309,27 @@ function Run_arm64() {
 
     # Run tflite aware training quantization converted models:
     while read line; do
-        model_name=${line}
-        if [[ $model_name == \#* ]]; then
-          continue
+        if [[ $line == \#* ]]; then
+            continue
+        fi
+        model_name=${line%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_path='/data/local/tmp/input_output/input/'
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
         fi
         echo ${model_name} >> "${run_arm64_log_file}"
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> "${run_arm64_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> adb_run_cmd.txt
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> "${run_arm64_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> adb_run_cmd.txt
         adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_log_file}"
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
@@ -1139,7 +1353,7 @@ function Run_arm64() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name} >> "${run_arm64_log_file}"
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
@@ -1157,7 +1371,7 @@ function Run_arm64() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name} >> "${run_arm64_log_file}"
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
@@ -1176,7 +1390,7 @@ function Run_arm64() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name} >> "${run_arm64_log_file}"
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
@@ -1195,14 +1409,28 @@ function Run_arm64() {
     while read line; do
         mindspore_line_info=${line}
         if [[ $mindspore_line_info == \#* ]]; then
-          continue
+            continue
         fi
         model_name=`echo ${mindspore_line_info}|awk -F ' ' '{print $1}'`
         accuracy_limit=`echo ${mindspore_line_info}|awk -F ' ' '{print $2}'`
+        model_name=${model_name%%;*}
+        model_name_len=${#model_name}
+        input_params=${line:model_name_len+1}
+        input_num=${input_params%%;*}
+        input_path='/data/local/tmp/input_output/input/'
+        input_files=''
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${input_path}/${model_name}'.ms.bin' ]; then
+            input_files=$input_path$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
+            for i in $(seq 1 $input_num)
+            do
+                input_files=$input_files$input_path$model_name'.ms.bin_'$i','
+            done
+        fi
         echo "mindspore run: ${model_name}, accuracy limit:${accuracy_limit}" >> "${run_arm64_log_file}"
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out --accuracyThreshold='${accuracy_limit} >> "${run_arm64_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out --accuracyThreshold='${accuracy_limit} >> adb_run_cmd.txt
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out --accuracyThreshold='${accuracy_limit} >> "${run_arm64_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out --accuracyThreshold='${accuracy_limit} >> adb_run_cmd.txt
         adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_log_file}"
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
@@ -1226,7 +1454,7 @@ function Run_arm64() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name}'_train' >> "${run_arm64_log_file}"
         echo 'cd /data/local/tmp/benchmark_test' > adb_run_cmd.txt
@@ -1255,7 +1483,7 @@ function Run_arm64() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name}'_train' >> "${run_arm64_log_file}"
         echo 'cd /data/local/tmp/benchmark_test' > adb_run_cmd.txt
@@ -1269,35 +1497,24 @@ function Run_arm64() {
         fi
     done < ${models_mindspore_weightquant_config}
 
-    # Run converted models which has several inputs or does not need to be cared about the accuracy:
+    # Run converted models which does not need to be cared about the accuracy:
     while read line; do
         model_name=${line%%;*}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         model_name_len=${#model_name}
         input_params=${line:model_name_len+1}
         input_num=${input_params%%;*}
-        input_files=''
-        output_file=''
-        if [[ -z "$input_files" || $input_files == 1 ]] && [ -e ${ms_models_path}/${model_name}'.ms.bin' ]; then
-          input_files=$model_name'.ms.bin'
-        elif [[ ! -z "$input_files" && $input_files -gt 1 ]]; then
-          for i in $(seq 1 $input_num)
-          do
-            input_files=$input_files$model_name'.ms.bin_'$i','
-          done
-        fi
-        if [ -e ${ms_models_path}/${model_name}'.ms.out' ]; then
-          output_file=${ms_models_path}/${model_name}'.ms.out'
-        fi
+        input_num_len=${#input_num}
+        input_shapes=${input_params:input_num_len+1}
         if [[ ${model_name##*.} == "caffemodel" ]]; then
-          model_name=${model_name%.*}
+            model_name=${model_name%.*}
         fi
         echo ${model_name} >> "${run_arm64_log_file}"
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile='${output_file} >> "${run_arm64_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile='${output_file} >> adb_run_cmd.txt
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inputShapes='${input_shapes} >> "${run_arm64_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inputShapes='${input_shapes} >> adb_run_cmd.txt
         adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_log_file}"
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
@@ -1341,7 +1558,7 @@ function Run_arm32() {
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+            continue
         fi
         echo ${model_name} >> "${run_arm32_log_file}"
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
@@ -1446,7 +1663,7 @@ models_gpu_weightquant_config=${basepath}/models_gpu_weightquant.cfg
 models_mindspore_weightquant_config=${basepath}/models_mindspore_weightquant.cfg
 models_arm32_config=${basepath}/models_arm32.cfg
 models_compatibility_config=${basepath}/models_compatibility.cfg
-models_only_for_process_config=${basepath}/models_with_several_inputs_or_without_outputs.cfg
+models_only_for_process_config=${basepath}/models_for_process_only.cfg
 
 ms_models_path=${basepath}/ms_models
 
