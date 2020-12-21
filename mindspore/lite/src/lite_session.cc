@@ -99,7 +99,6 @@ int LiteSession::ConvertTensorsData(const lite::Model *model, size_t tensor_inde
         return RET_ERROR;
       }
     } else {
-      MS_ASSERT(dst_tensor->Size() == src_tensor->data()->size());
       if (WeightTensorNeedCopy(model, tensor_index)) {
         auto dst_data = dst_tensor->MutableData();
         if (dst_data == nullptr) {
@@ -118,6 +117,7 @@ int LiteSession::ConvertTensorsData(const lite::Model *model, size_t tensor_inde
             return RET_ERROR;
           }
           kernel::DequantUtil::UnPackToInt(src_tensor, dst_tensor->MutableData());
+          copyed_tensor_idxes_.emplace_back(tensor_index);
         } else {
           dst_tensor->set_data(const_cast<unsigned char *>(src_tensor->data()->data()));
         }
@@ -144,12 +144,9 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
   }
   lite::Tensor *dst_tensor = nullptr;
   if (TypeId(src_tensor.dataType()) == kObjectTypeTensorType) {
-    dst_tensor = new (std::nothrow) TensorList(shape, std::vector<int>());
+    dst_tensor = new (std::nothrow) TensorList(shape, std::vector<int>(), src_category);
   } else {
     dst_tensor = new (std::nothrow) Tensor(TypeId(src_tensor.dataType()), shape, src_tensor.format(), src_category);
-  }
-  if (dst_tensor == nullptr) {
-    return nullptr;
   }
   return dst_tensor;
 }
@@ -158,6 +155,8 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
   MS_ASSERT(model != nullptr);
   copyed_tensor_idxes_.clear();
   uint32_t tensor_count = model->all_tensors_.size();
+  MS_ASSERT(!model->sub_graphs_.empty());
+  auto model_input_indices = model->sub_graphs_.front()->input_indices_;
   for (uint32_t i = 0; i < tensor_count; ++i) {
     auto *src_tensor = model->all_tensors_[i];
     if (src_tensor == nullptr) {
@@ -176,6 +175,9 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
       return ret;
     }
     ConvertTensorsQuantParam(src_tensor, dst_tensor);
+    if (IsContain(model_input_indices, i)) {
+      dst_tensor->set_category(Tensor::GRAPH_INPUT);
+    }
     this->tensors_.emplace_back(dst_tensor);
   }
   return RET_OK;
@@ -329,6 +331,9 @@ void LiteSession::InitGraphInOutTensors(const lite::Model *model) {
   InitGraphOutputNodeMap(model);
   InitGraphOutputTensorNames(model);
   InitGraphOutputTensorMap(model);
+  for (auto *tensor : this->inputs_) {
+    tensor->set_category(Tensor::Category::GRAPH_INPUT);
+  }
 }
 
 int LiteSession::CompileGraph(Model *model) {
@@ -398,11 +403,6 @@ int LiteSession::PrepareKernels(Model *model) {
   // find in_kernels and out_kernels for subgraphs
   for (auto kernel : this->kernels_) {
     kernel->FindInoutKernels(this->kernels_);
-    auto ret = kernel->Prepare();
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Prepare kernel " << kernel->name() << " failed: " << ret;
-      return ret;
-    }
     auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
     MS_ASSERT(sub_graph != nullptr);
     auto kernel_in_subgraph = sub_graph->nodes();
@@ -417,6 +417,13 @@ int LiteSession::PrepareKernels(Model *model) {
     kernel->InitOutTensorInitRefCount();
   }
   AdjustModelOutputTensorInitRefCount(model);
+  for (auto kernel : this->kernels_) {
+    auto ret = kernel->Prepare();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Prepare kernel " << kernel->name() << " failed: " << ret;
+      return ret;
+    }
+  }
   return RET_OK;
 }
 
@@ -476,12 +483,6 @@ int LiteSession::Init(const Context *context) {
   ret = InitGPURuntime();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init GPU runtime failed.";
-    is_running_.store(false);
-    return ret;
-  }
-  ret = InitNPURuntime();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init NPU runtime failed.";
     is_running_.store(false);
     return ret;
   }
@@ -658,18 +659,6 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
     return ret;
   }
   is_running_.store(false);
-  return RET_OK;
-}
-
-int LiteSession::InitNPURuntime() {
-#if SUPPORT_NPU
-  if (this->context_->IsNpuEnabled()) {
-    if (mindspore::lite::NPUManager::GetInstance()->InitClient() != RET_OK) {
-      MS_LOG(ERROR) << "NPU client init error.";
-      return RET_ERROR;
-    }
-  }
-#endif
   return RET_OK;
 }
 

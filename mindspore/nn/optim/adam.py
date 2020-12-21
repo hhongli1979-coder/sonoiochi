@@ -357,6 +357,12 @@ class Adam(Optimizer):
         if value not in ('CPU', 'Ascend', 'GPU'):
             raise ValueError("The value must be 'CPU', 'Ascend' or 'GPU', but got value {}".format(value))
 
+        if self._target == "CPU" and value in('Ascend', 'GPU'):
+            raise ValueError("In the CPU environment, target cannot be set to 'GPU' and 'Ascend'.")
+
+        if self._target == "Ascend" and value == 'GPU':
+            raise ValueError("In the Ascend environment, target cannot be set to 'GPU'.")
+
         self._is_device = (value != 'CPU')
         self._target = value
 
@@ -465,9 +471,9 @@ class AdamWeightDecay(Optimizer):
 
 class AdamOffload(Optimizer):
     r"""
-    Updates gradients by the Adaptive Moment Estimation (Adam) algorithm. This optimizer will offload Adam optimizer to
-    host CPU and keep parameters being updated on the device, to minimize the memory cost. Although that would bring
-    about an increase of performance overhead, the optimizer could be used to run a larger model.
+    This optimizer will offload Adam optimizer to host CPU and keep parameters being updated on the device,
+    to minimize the memory cost. Although that would bring about an increase of performance overhead,
+    the optimizer could be used to run a larger model.
 
     The Adam algorithm is proposed in `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_.
 

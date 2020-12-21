@@ -456,6 +456,8 @@ class Model:
                     cb_params.cur_step_num += 1
                 cb_params.net_outputs = outputs
                 list_callback.step_end(run_context)
+                if _is_role_pserver():
+                    os._exit(0)
 
             dataset_helper.continue_send()
             list_callback.epoch_end(run_context)
@@ -463,6 +465,7 @@ class Model:
             if should_stop:
                 break
         dataset_helper.stop_send()
+        dataset_helper.release()
 
         list_callback.end(run_context)
 
@@ -724,7 +727,7 @@ class Model:
             Batch data should be put together in one tensor.
 
         Args:
-           predict_data (Tensor): Tensor of predict data. can be array, list or tuple.
+           predict_data: The predict data, can be array, number, str, dict, list or tuple.
 
         Returns:
             Tensor, array(s) of predictions.
@@ -735,7 +738,7 @@ class Model:
             >>> result = model.predict(input_data)
         """
         self._predict_network.set_train(False)
-        check_input_data(*predict_data, data_class=Tensor)
+        check_input_data(*predict_data, data_class=(int, float, str, tuple, list, dict, Tensor))
         _parallel_predict_check()
         result = self._predict_network(*predict_data)
 

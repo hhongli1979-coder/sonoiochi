@@ -20,7 +20,7 @@
 
     ![start_sdk](images/sdk_management.png)
 
-    使用过程中若出现Android Studio配置问题，可参考第5项解决。
+    使用过程中若出现Android Studio配置问题，可参考第4项解决。
 
 2. 连接Android设备，运行图像分类应用程序。
 
@@ -75,7 +75,7 @@ app
 |   |   └── MsNetWork.cpp # MindSpre接口封装
 │   |
 │   ├── java # java层应用代码
-│   │   └── com.mindspore.himindsporedemo
+│   │   └── com.mindspore.classification
 │   │       ├── gallery.classify # 图像处理及MindSpore JNI调用相关实现
 │   │       │   └── ...
 │   │       └── widget # 开启摄像头及绘制相关实现

@@ -369,19 +369,19 @@ int StridedSlice::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lit
       if (inferflag) {
         in_shape_.emplace_back(input_shape.at(i));
       }
-      if (ndim_ >= static_cast<int>(GetBegin().size())) {
+      if (ndim_ > static_cast<int>(GetBegin().size())) {
         begins_.emplace_back(0);
       } else {
         begins_.emplace_back((GetBegin()).at(i));
       }
 
-      if (ndim_ >= static_cast<int>(GetEnds().size())) {
+      if (ndim_ > static_cast<int>(GetEnds().size())) {
         ends_.emplace_back(in_shape_[i]);
       } else {
         ends_.emplace_back((GetEnds()).at(i));
       }
 
-      if (ndim_ >= static_cast<int>(GetStride().size())) {
+      if (ndim_ > static_cast<int>(GetStride().size())) {
         strides_.emplace_back(1);
       } else {
         strides_.emplace_back((GetStride()).at(i));

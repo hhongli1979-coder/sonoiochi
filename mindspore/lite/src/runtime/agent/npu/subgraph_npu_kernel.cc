@@ -24,7 +24,6 @@
 #include "include/graph/model.h"
 #include "include/hiai_ir_build.h"
 #include "include/HiAiModelManagerType.h"
-#include "include/context.h"
 #include "include/version.h"
 #include "src/common/utils.h"
 #include "src/runtime/agent/npu/npu_converter_utils.h"
@@ -70,12 +69,11 @@ domi::ModelBufferData *SubGraphNpuKernel::BuildIRModel() {
   return om_model_buff;
 }
 
-int SubGraphNpuKernel::Run() { return this->executor_->Run(in_tensors_, out_tensors_, nodes_, nullptr); }
+int SubGraphNpuKernel::Run() {
+  return reinterpret_cast<lite::NPUExecutor *>(this->executor_)->Run(in_tensors_, out_tensors_, nodes_);
+}
 
 int SubGraphNpuKernel::BuildNPUInputOp() {
-  std::set<schema::PrimitiveType> trans_nodes = {schema::PrimitiveType_Conv2D, schema::PrimitiveType_DeConv2D,
-                                                 schema::PrimitiveType_DepthwiseConv2D,
-                                                 schema::PrimitiveType_DeDepthwiseConv2D};
   int count = 0;
   subgraph_input_op_.clear();
   for (auto node : this->nodes_) {
@@ -83,16 +81,10 @@ int SubGraphNpuKernel::BuildNPUInputOp() {
     for (auto in_tensor : node->in_tensors()) {
       if (IsSubGraphInputTensor(in_tensor)) {
         auto tensor_name = node->name() + "_" + std::to_string(count++);
-        auto shape = in_tensor->shape();
-        if (trans_nodes.find(node->Type()) != trans_nodes.end()) {
-          in_tensor->set_shape({shape[0], shape[3], shape[1], shape[2]});
-        }
-        auto data = mindspore::lite::ConverterToNPUData(in_tensor, tensor_name);
+        hiai::op::Data *data;
+        data = mindspore::lite::ConverterToNPUData(in_tensor, tensor_name);
         subgraph_input_op_.push_back(*data);
         node_input_op.push_back(data);
-        if (trans_nodes.find(node->Type()) != trans_nodes.end()) {
-          in_tensor->set_shape(shape);
-        }
         continue;
       }
 
@@ -120,13 +112,11 @@ int SubGraphNpuKernel::BuildNPUInputOp() {
 
       // weight tensor
       if (is_weight_tensor) {
-        if (!(node->Type() == schema::PrimitiveType_Conv2D || node->Type() == schema::PrimitiveType_DeConv2D ||
-              node->Type() == schema::PrimitiveType_DepthwiseConv2D ||
-              node->Type() == schema::PrimitiveType_DeDepthwiseConv2D)) {
+        if (lite::npu_trans_nodes.find(node->Type()) == lite::npu_trans_nodes.end()) {
           auto name = node->name() + "_" + std::to_string(count++);
           auto weight_const = new (std::nothrow) hiai::op::Const(node->name() + "_" + std::to_string(count++));
           if (weight_const == nullptr) {
-            MS_LOG(ERROR) << "new weight const failed.";
+            MS_LOG(ERROR) << "New weight const failed.";
             return RET_ERROR;
           }
           auto weight_tensor = mindspore::lite::ConverterToNPUTensor(in_tensor);
@@ -169,20 +159,25 @@ int SubGraphNpuKernel::BuildNPUOutputOp() {
 std::string SubGraphNpuKernel::GetOMModelName() { return this->name_ + ".om"; }
 
 int SubGraphNpuKernel::Init() {
-  model_buffer_data_ = BuildIRModel();
-  if (model_buffer_data_ == nullptr) {
-    MS_LOG(ERROR) << "Build IR model failed.";
-    return RET_ERROR;
-  }
+  if (!isCompiled_) {
+    model_buffer_data_ = BuildIRModel();
+    if (model_buffer_data_ == nullptr) {
+      MS_LOG(ERROR) << "Build IR model failed.";
+      return RET_ERROR;
+    }
 
-  mindspore::lite::NPUManager::GetInstance()->AddModel(model_buffer_data_->data, model_buffer_data_->length,
-                                                       GetOMModelName(), context_->GetNpuInfo().frequency_);
+    name_ = "kNpuSubGraph" + std::to_string(mindspore::lite::NPUManager::GetInstance()->index());
 
-  executor_ = new (std::nothrow) mindspore::lite::NPUExecutor(GetOMModelName());
+    mindspore::lite::NPUManager::GetInstance()->AddModel(model_buffer_data_->data, model_buffer_data_->length,
+                                                         GetOMModelName(), context_->GetNpuInfo().frequency_);
 
-  if (executor_ == nullptr) {
-    MS_LOG(ERROR) << "Create NPUExecutor failed.";
-    return RET_ERROR;
+    executor_ = new (std::nothrow) mindspore::lite::NPUExecutor(GetOMModelName());
+
+    if (executor_ == nullptr) {
+      MS_LOG(ERROR) << "Create NPUExecutor failed.";
+      return RET_ERROR;
+    }
+    isCompiled_ = true;
   }
   return RET_OK;
 }
