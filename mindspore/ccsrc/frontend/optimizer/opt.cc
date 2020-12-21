@@ -204,7 +204,7 @@ bool SubstitutionList::operator()(const FuncGraphPtr &func_graph, const Optimize
       auto change = ApplyTransform(optimizer, func_graph->output(), list_[i]);
 
 
-    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && optimizer->CurPass_.name == "a_3") {
       std::string fg_name = optimizer->name() + "-" + std::to_string(optimizer->CurPass_.counter) + "-" + optimizer->CurPass_.name + "-" + list_[i]->name_ + "-before_monad";
       DumpIR(fg_name + ".ir", func_graph);
       if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
@@ -225,7 +225,7 @@ bool SubstitutionList::operator()(const FuncGraphPtr &func_graph, const Optimize
         change = ApplyTransform(optimizer, node, list_[i]);
 
 
-    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && optimizer->CurPass_.name == "a_3") {
       std::string fg_name = optimizer->name() + "-" + std::to_string(optimizer->CurPass_.counter) + "-" + optimizer->CurPass_.name + "-" + list_[i]->name_ + "-after_monad";
       DumpIR(fg_name + ".ir", func_graph);
       if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
