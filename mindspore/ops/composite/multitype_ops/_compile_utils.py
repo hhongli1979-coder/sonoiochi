@@ -61,7 +61,7 @@ def _generate_indices_from_tuple(data, tuple_index, op_name):
     """Generate an indices tensor from a tuple that contains slice, int, ellipsis, tensor."""
     data_shape = F.shape(data)
     indexes_types = hyper_map(F.typeof, tuple_index)
-    int_positions = const_utils.get_pos_of_int_index(indexes_types)
+    int_positions, _ = const_utils.get_pos_of_int_sequence(indexes_types)
     tuple_index_new = ()
     tuple_len = len(tuple_index)
     for i in range(tuple_len):
