@@ -26,7 +26,8 @@ from mindspore.communication import management
 from mindspore.ops import _selected_ops
 from ..cell import Cell
 
-__all__ = ['BatchNorm1d', 'BatchNorm2d', 'LayerNorm', 'GroupNorm', 'GlobalBatchNorm']
+__all__ = ['BatchNorm1d', 'BatchNorm2d', 'FusedBatchNorm1d', 'FusedBatchNorm2d',
+           'LayerNorm', 'GroupNorm', 'GlobalBatchNorm', 'GlobalFusedBatchNorm']
 
 
 class _BatchNorm(Cell):
@@ -95,19 +96,7 @@ class _BatchNorm(Cell):
             self.is_ge_backend = True
         else:
             self.is_ge_backend = False
-
-        if self.is_graph_mode and (self.is_ge_backend or self.is_ascend):
-            self.bn_train = P.BatchNorm(is_training=True,
-                                        epsilon=self.eps)
-        elif self.is_gpu:
-            self.bn_train = P.FusedBatchNormEx(mode=1,
-                                               epsilon=self.eps,
-                                               momentum=self.momentum,
-                                               data_format=self.format)
-        else:
-            self.bn_train = P.FusedBatchNorm(mode=1,
-                                             epsilon=self.eps,
-                                             momentum=self.momentum)
+        self.bn_train = P.BatchNorm(is_training=True, epsilon=self.eps)
         self.bn_infer = P.BatchNorm(is_training=False, epsilon=self.eps, data_format=self.format)
         self.enable_global_sync = self.is_global and (self.is_ge_backend or (self.is_graph_mode and self.is_ascend))
         self.enable_default_train = self.is_graph_mode and not self.is_global and \
@@ -200,6 +189,88 @@ class _BatchNorm(Cell):
             self.num_features, self.eps, self.momentum, self.gamma, self.beta, self.moving_mean, self.moving_variance)
 
 
+class BatchNorm(_BatchNorm):
+    """BatchNorm base class."""
+    def __init__(self,
+                 num_features,
+                 eps=1e-5,
+                 momentum=0.9,
+                 affine=True,
+                 gamma_init='ones',
+                 beta_init='zeros',
+                 moving_mean_init='zeros',
+                 moving_var_init='ones',
+                 use_batch_statistics=None,
+                 device_num_each_group=1,
+                 input_dims='2d',
+                 data_format='NCHW'):
+        super(BatchNorm, self).__init__(num_features,
+                                        eps,
+                                        momentum,
+                                        affine,
+                                        gamma_init,
+                                        beta_init,
+                                        moving_mean_init,
+                                        moving_var_init,
+                                        use_batch_statistics,
+                                        device_num_each_group,
+                                        input_dims,
+                                        data_format)
+        self.is_ascend = context.get_context("device_target") == "Ascend"
+        self.is_graph_mode = context.get_context("mode") == context.GRAPH_MODE
+        if self.is_graph_mode and (context.get_context("enable_ge") or self.is_ascend):
+            self.bn_train = P.BatchNorm(is_training=True,
+                                        epsilon=self.eps)
+        else:
+            self.bn_train = P.FusedBatchNorm(mode=1,
+                                             epsilon=self.eps,
+                                             momentum=self.momentum)
+
+    def _check_data_dim(self, x):
+        pass
+
+
+class FusedBatchNorm(_BatchNorm):
+    """FusedBatchNorm base class."""
+    def __init__(self,
+                 num_features,
+                 eps=1e-5,
+                 momentum=0.9,
+                 affine=True,
+                 gamma_init='ones',
+                 beta_init='zeros',
+                 moving_mean_init='zeros',
+                 moving_var_init='ones',
+                 use_batch_statistics=None,
+                 device_num_each_group=1,
+                 input_dims='2d',
+                 data_format='NCHW'):
+        super(FusedBatchNorm, self).__init__(num_features,
+                                             eps,
+                                             momentum,
+                                             affine,
+                                             gamma_init,
+                                             beta_init,
+                                             moving_mean_init,
+                                             moving_var_init,
+                                             use_batch_statistics,
+                                             device_num_each_group,
+                                             input_dims,
+                                             data_format)
+        if self.is_gpu:
+            self.bn_train = P.FusedBatchNormEx(mode=1,
+                                               epsilon=self.eps,
+                                               momentum=self.momentum,
+                                               data_format=self.format)
+        else:
+            self.bn_train = P.FusedBatchNorm(mode=1,
+                                             epsilon=self.eps,
+                                             momentum=self.momentum)
+
+    def _check_data_dim(self, x):
+        pass
+
+
 @constexpr
 def _channel_check(channel, num_channel):
     if channel != num_channel:
@@ -235,7 +306,7 @@ def _shape_infer(x_shape, num_feature):
     return axes, re_shape
 
 
-class BatchNorm1d(_BatchNorm):
+class BatchNorm1d(BatchNorm):
     r"""
     Batch normalization layer over a 2D input.
 
@@ -322,7 +393,7 @@ class BatchNorm1d(_BatchNorm):
             pass
 
 
-class BatchNorm2d(_BatchNorm):
+class BatchNorm2d(BatchNorm):
     r"""
     Batch normalization layer over a 4D input.
 
@@ -419,7 +490,7 @@ class BatchNorm2d(_BatchNorm):
             pass
 
 
-class GlobalBatchNorm(_BatchNorm):
+class GlobalBatchNorm(BatchNorm):
     r"""
     Global normalization layer over a N-dimension input.
 
@@ -519,6 +590,296 @@ class GlobalBatchNorm(_BatchNorm):
                                               use_batch_statistics,
                                               device_num_each_group,
                                               input_dims='both')
+        self.group = validator.check_positive_int(device_num_each_group)
+        if self.group <= 1:
+            raise ValueError("the number of group must be greater than 1.")
+
+    def _check_data_dim(self, x):
+        if x.dim == 0:
+            pass
+
+
+class FusedBatchNorm1d(FusedBatchNorm):
+    r"""
+    Batch normalization layer over a 2D input.
+
+    Batch Normalization is widely used in convolutional networks. This layer
+    applies Batch Normalization over a 2D input (a mini-batch of 1D inputs) to
+    reduce internal covariate shift as described in the paper
+    `Batch Normalization: Accelerating Deep Network Training by
+    Reducing Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It
+    rescales and recenters the feature using a mini-batch of data and
+    the learned parameters which can be described in the following formula.
+
+    .. math::
+        y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
+
+    Note:
+        The implementation of BatchNorm is different in graph mode and pynative mode, therefore the mode is not
+        recommended to be changed after net was initilized.
+
+    Args:
+        num_features (int): `C` from an expected input of size (N, C).
+        eps (float): A value added to the denominator for numerical stability. Default: 1e-5.
+        momentum (float): A floating hyperparameter of the momentum for the
+            running_mean and running_var computation. Default: 0.9.
+        affine (bool): A bool value. When set to True, gamma and beta can be learned. Default: True.
+        gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
+            'he_uniform', etc. Default: 'ones'.
+        beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the beta weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
+            'he_uniform', etc. Default: 'zeros'.
+        moving_mean_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the moving mean.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
+            'he_uniform', etc. Default: 'zeros'.
+        moving_var_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the moving variance.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
+            'he_uniform', etc. Default: 'ones'.
+        use_batch_statistics (bool): If true, use the mean value and variance value of current batch data. If false,
+            use the mean value and variance value of specified value. If None, the training process will use the mean
+            and variance of current batch data and track the running mean and variance, the evaluation process will use
+            the running mean and variance. Default: None.
+
+    Inputs:
+        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in})`.
+
+    Outputs:
+        Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C_{out})`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> net = nn.FusedBatchNorm1d(num_features=4)
+        >>> np.random.seed(0)
+        >>> input = Tensor(np.random.randint(0, 255, [2, 4]), mindspore.float32)
+        >>> output = net(input)
+        >>> print(output)
+        [[171.99915   46.999763  116.99941  191.99904 ]
+         [ 66.999664 250.99875   194.99902  102.99948 ]]
+    """
+
+    def __init__(self,
+                 num_features,
+                 eps=1e-5,
+                 momentum=0.9,
+                 affine=True,
+                 gamma_init='ones',
+                 beta_init='zeros',
+                 moving_mean_init='zeros',
+                 moving_var_init='ones',
+                 use_batch_statistics=None):
+        super(FusedBatchNorm1d, self).__init__(num_features,
+                                               eps,
+                                               momentum,
+                                               affine,
+                                               gamma_init,
+                                               beta_init,
+                                               moving_mean_init,
+                                               moving_var_init,
+                                               use_batch_statistics,
+                                               input_dims='1d')
+
+    def _check_data_dim(self, x):
+        if x.dim() != 2:
+            pass
+
+
+class FusedBatchNorm2d(FusedBatchNorm):
+    r"""
+    Batch normalization layer over a 4D input.
+
+    Batch Normalization is widely used in convolutional networks. This layer
+    applies Batch Normalization over a 4D input (a mini-batch of 2D inputs with
+    additional channel dimension) to avoid internal covariate shift as described
+    in the paper `Batch Normalization: Accelerating Deep Network Training by
+    Reducing Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It
+    rescales and recenters the feature using a mini-batch of data and
+    the learned parameters which can be described in the following formula.
+
+    .. math::
+        y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
+
+    Note:
+        The implementation of BatchNorm is different in graph mode and pynative mode, therefore that mode can not be
+        changed after net was initilized.
+
+    Args:
+        num_features (int): `C` from an expected input of size (N, C, H, W).
+        eps (float): A value added to the denominator for numerical stability. Default: 1e-5.
+        momentum (float): A floating hyperparameter of the momentum for the
+            running_mean and running_var computation. Default: 0.9.
+        affine (bool): A bool value. When set to True, gamma and beta can be learned. Default: True.
+        gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
+            'he_uniform', etc. Default: 'ones'.
+        beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the beta weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
+            'he_uniform', etc. Default: 'zeros'.
+        moving_mean_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the moving mean.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
+            'he_uniform', etc. Default: 'zeros'.
+        moving_var_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the moving variance.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
+            'he_uniform', etc. Default: 'ones'.
+        use_batch_statistics (bool): If true, use the mean value and variance value of current batch data. If false,
+            use the mean value and variance value of specified value. If None, the training process will use the mean
+            and variance of current batch data and track the running mean and variance, the evaluation process will use
+            the running mean and variance. Default: None.
+        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'.
+            Default: 'NCHW'.
+
+    Inputs:
+        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+
+    Outputs:
+        Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> net = nn.FusedBatchNorm2d(num_features=3)
+        >>> np.random.seed(0)
+        >>> input = Tensor(np.random.randint(0, 255, [1, 3, 2, 2]), mindspore.float32)
+        >>> output = net(input)
+        >>> print(output)
+        [[[[171.99915   46.999763 ]
+           [116.99941  191.99904  ]]
+          [[ 66.999664 250.99875  ]
+           [194.99902  102.99948  ]]
+          [[  8.999955 210.99895  ]
+           [ 20.999895 241.9988   ]]]]
+    """
+
+    def __init__(self,
+                 num_features,
+                 eps=1e-5,
+                 momentum=0.9,
+                 affine=True,
+                 gamma_init='ones',
+                 beta_init='zeros',
+                 moving_mean_init='zeros',
+                 moving_var_init='ones',
+                 use_batch_statistics=None,
+                 data_format='NCHW'):
+        super(FusedBatchNorm2d, self).__init__(num_features,
+                                               eps,
+                                               momentum,
+                                               affine,
+                                               gamma_init,
+                                               beta_init,
+                                               moving_mean_init,
+                                               moving_var_init,
+                                               use_batch_statistics,
+                                               input_dims='2d',
+                                               data_format=data_format)
+
+    def _check_data_dim(self, x):
+        if x.dim() != 4:
+            pass
+
+
+class GlobalFusedBatchNorm(FusedBatchNorm):
+    r"""
+    Global normalization layer over a N-dimension input.
+
+    Global Normalization is cross device synchronized batch normalization. The implementation of Batch Normalization
+    only normalizes the data within each device. Global normalization will normalize the input within the group.
+    It has been described in the paper `Batch Normalization: Accelerating Deep Network Training by
+    Reducing Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It rescales and recenters the
+    feature using a mini-batch of data and the learned parameters which can be described in the following formula.
+
+    .. math::
+        y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
+
+    Note:
+        Currently, GlobalBatchNorm only supports 2D and 4D inputs.
+
+    Args:
+        num_features (int): `C` from an expected input of size (N, C, H, W).
+        device_num_each_group (int): The number of devices in each group. Default: 2.
+        eps (float): A value added to the denominator for numerical stability. Default: 1e-5.
+        momentum (float): A floating hyperparameter of the momentum for the
+            running_mean and running_var computation. Default: 0.9.
+        gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
+            'he_uniform', etc. Default: 'ones'.
+        beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the beta weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
+            'he_uniform', etc. Default: 'zeros'.
+        moving_mean_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the moving mean.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
+            'he_uniform', etc. Default: 'zeros'.
+        moving_var_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the moving variance.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
+            'he_uniform', etc. Default: 'ones'.
+        use_batch_statistics (bool): If true, use the mean value and variance value of current batch data. If false,
+            use the mean value and variance value of specified value. If None, training process will use the mean and
+            variance of current batch data and track the running mean and variance, eval process will use the running
+            mean and variance. Default: None.
+
+    Inputs:
+        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+
+    Outputs:
+        Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> # This example should be run with multiple processes. Refer to the run_distribute_train.sh
+        >>> import os
+        >>> import numpy as np
+        >>> from mindspore.communication import init
+        >>> from mindspore import context
+        >>> from mindspore.context import ParallelMode
+        >>> from mindspore import nn, Tensor
+        >>> from mindspore.common import dtype as mstype
+        >>>
+        >>> device_id = int(os.environ["DEVICE_ID"])
+        >>> context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True,
+        >>>                     device_id=int(device_id))
+        >>> init()
+        >>> context.reset_auto_parallel_context()
+        >>> context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL)
+        >>> np.random.seed(0)
+        >>> global_bn_op = nn.FusedGlobalBatchNorm(num_features=3, device_num_each_group=2)
+        >>> input = Tensor(np.random.randint(0, 255, [1, 3, 2, 2]), mstype.float32)
+        >>> output = global_bn_op(input)
+        >>> print(output)
+        [[[[171.99915    46.999763]
+           [116.99941   191.99904 ]]
+          [[ 66.999664  250.99875 ]
+           [194.99902   102.99948 ]]
+          [[  8.999955  210.99895 ]
+           [ 20.9999895 241.9988  ]]]]
+    """
+
+    def __init__(self,
+                 num_features,
+                 eps=1e-5,
+                 momentum=0.9,
+                 affine=True,
+                 gamma_init='ones',
+                 beta_init='zeros',
+                 moving_mean_init='zeros',
+                 moving_var_init='ones',
+                 use_batch_statistics=None,
+                 device_num_each_group=2):
+        super(GlobalFusedBatchNorm, self).__init__(num_features,
+                                                   eps,
+                                                   momentum,
+                                                   affine,
+                                                   gamma_init,
+                                                   beta_init,
+                                                   moving_mean_init,
+                                                   moving_var_init,
+                                                   use_batch_statistics,
+                                                   device_num_each_group,
+                                                   input_dims='both')
         self.group = validator.check_positive_int(device_num_each_group)
         if self.group <= 1:
             raise ValueError("the number of group must be greater than 1.")
