@@ -213,11 +213,11 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   src_ptr = reinterpret_cast<float *>(inputs[0]->addr);
   auto origin_weight = reinterpret_cast<float *>(inputs[1]->addr);
   dst_ptr = reinterpret_cast<float *>(outputs[0]->addr);
-  for(int i = 0; i < src_shape[0] * src_shape[1] * src_shape[2]; ++i) {
+  for(size_t i = 0; i < src_shape[0] * src_shape[1] * src_shape[2]; ++i) {
     MS_LOG(INFO) << src_ptr[i];
   }
 
-  for(int i = 0; i < weight_shape[0] * weight_shape[1] * weight_shape[2]; ++i) {
+  for(size_t i = 0; i < weight_shape[0] * weight_shape[1] * weight_shape[2]; ++i) {
     MS_LOG(INFO) << origin_weight[i];
   }
 
