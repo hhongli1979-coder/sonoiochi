@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef ENABLE_X86_64_SSE
+#ifdef ENABLE_X86_64_SSE
 
 #include "backend/kernel_compiler/cpu/x86_sse/conv2d_cpu_kernel.h"
 #include <string>
@@ -83,7 +83,6 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 
   auto ctx = session::Context::GetInstance();
   thread_count_ = ctx->GetThreadCount();
-//  MS_LOG(INFO) << "thread count:"<<thread_count_;
   conv_param_ = reinterpret_cast<ConvParameter *>(malloc(sizeof(ConvParameter)));
   conv_param_->kernel_h_ = weight_shape[2];
   conv_param_->kernel_w_ = weight_shape[3];
@@ -117,11 +116,11 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   conv_param_->op_parameter_.thread_num_ = ctx->GetThreadCount();
 
   int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
-//#ifdef ENABLE_AVX
+#ifdef ENABLE_AVX
   const int oc_block = C16NUM;
-//#else
-//  const int oc_block = C8NUM;
-//#endif
+#else
+  const int oc_block = C8NUM;
+#endif
   int oc_block_num = UP_ROUND(conv_param_->output_channel_, oc_block);
   int pack_weight_size = oc_block_num * conv_param_->input_channel_ * kernel_plane;
 
@@ -212,15 +211,14 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   auto origin_weight = reinterpret_cast<float *>(inputs[1]->addr);
   dst_ptr = reinterpret_cast<float *>(outputs[0]->addr);
 
-//  if(isInit) {
-    int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
-    //#ifdef ENABLE_AVX
-    RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
-                        conv_param_->input_channel_ * kernel_plane);
-    //#else
-    //  RowMajor2Col8Major(origin_weight, packed_weight_, conv_param_->output_channel_,
-    //                     conv_param_->input_channel_ * kernel_plane);
-    //#endif
+  int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
+#ifdef ENABLE_AVX
+  RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
+                      conv_param_->input_channel_ * kernel_plane);
+#else
+  RowMajor2Col8Major(origin_weight, packed_weight_, conv_param_->output_channel_,
+                     conv_param_->input_channel_ * kernel_plane);
+#endif
 //    if (inputs.size() == kInputSize2) {
 //      MS_LOG(INFO) <<"Init bias memory";
 //      auto ori_bias = reinterpret_cast<float *>(inputs[2]->addr);
@@ -228,11 +226,6 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
 //    } else {
 //      MS_ASSERT(in_tensors_.size() == kInputSize1);
 //    }
-    auto t3=std::chrono::steady_clock::now();
-    MS_LOG(INFO) << "Conv2d excution t3 time:"<<std::chrono::duration<double,std::micro>(t3-t1).count();
-    t1=std::chrono::steady_clock::now();
-//    isInit = false;
-//  }
 
   //
   auto t2=std::chrono::steady_clock::now();

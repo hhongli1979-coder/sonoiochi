@@ -502,45 +502,46 @@ void RowMajor2Col8Major(const float *src_ptr, float *dst_ptr, size_t row, size_t
   return;
 }
 
-//void RowMajor2Col16Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col) {
-//  size_t row16 = row / C16NUM * C16NUM;
-//  size_t col_skip = col / C4NUM * C4NUM;
-//  int skip_size = C4NUM;
-//  const float *src_r = src_ptr;
-//  float *dst_r = dst_ptr;
-//
-//  size_t ri = 0;
-//  for (; ri < row16; ri += C16NUM) {
-//    size_t ci = 0;
-//    for (; ci < col_skip; ci += skip_size) {
-//      const float *src_c = src_r + ci;
-//      float *dst_c = dst_r + ci * C16NUM;
-//      for (int tr = 0; tr < C16NUM; tr++) {
-//        for (int tc = 0; tc < C4NUM; tc++) {
-//          dst_c[tc * C16NUM + tr] = src_c[tr * col + tc];
-//        }
-//      }
-//    }
-//    for (; ci < col; ci++) {
-//      const float *src_c = src_r + ci;
-//      float *dst_c = dst_r + ci * C16NUM;
-//      for (size_t i = 0; i < C16NUM; i++) {
-//        dst_c[i] = src_c[i * col];
-//      }
-//    }
-//    src_r += C16NUM * col;
-//    dst_r += C16NUM * col;
-//  }
-//  for (; ri < row; ri++) {
-//    for (size_t i = 0; i < col; i++) {
-//      dst_r[i * C16NUM] = src_r[i];
-//    }
-//    src_r += col;
-//    dst_r += 1;
-//  }
-//  return;
-//}
+void RowMajor2Col16Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col) {
+  size_t row16 = row / C16NUM * C16NUM;
+  size_t col_skip = col / C4NUM * C4NUM;
+  int skip_size = C4NUM;
+  const float *src_r = src_ptr;
+  float *dst_r = dst_ptr;
 
+  size_t ri = 0;
+  for (; ri < row16; ri += C16NUM) {
+    size_t ci = 0;
+    for (; ci < col_skip; ci += skip_size) {
+      const float *src_c = src_r + ci;
+      float *dst_c = dst_r + ci * C16NUM;
+      for (int tr = 0; tr < C16NUM; tr++) {
+        for (int tc = 0; tc < C4NUM; tc++) {
+          dst_c[tc * C16NUM + tr] = src_c[tr * col + tc];
+        }
+      }
+    }
+    for (; ci < col; ci++) {
+      const float *src_c = src_r + ci;
+      float *dst_c = dst_r + ci * C16NUM;
+      for (size_t i = 0; i < C16NUM; i++) {
+        dst_c[i] = src_c[i * col];
+      }
+    }
+    src_r += C16NUM * col;
+    dst_r += C16NUM * col;
+  }
+  for (; ri < row; ri++) {
+    for (size_t i = 0; i < col; i++) {
+      dst_r[i * C16NUM] = src_r[i];
+    }
+    src_r += col;
+    dst_r += 1;
+  }
+  return;
+}
+
+#if 0
 void RowMajor2Col16Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col) {
   size_t row_up_4 = (row + C4NUM - 1)/ C4NUM;
   size_t row16 = row / C16NUM * C16NUM;
@@ -759,6 +760,7 @@ void RowMajor2Col16Major(const float *src_ptr, float *dst_ptr, size_t row, size_
   }
   return;
 }
+#endif
 
 void RowMajor2Col6Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col) {
   size_t totalRow = UP_ROUND(row, C6NUM);
@@ -775,7 +777,7 @@ void RowMajor2Col6Major(const float *src_ptr, float *dst_ptr, size_t row, size_t
       float *dst_c = dst_r + ci * C6NUM;
 
       /* 6x8 row-major to col-major */
-//#ifdef ENABLE_AVX
+#ifdef ENABLE_AVX
       __m256 src0 = _mm256_loadu_ps(src_c);
       __m256 src1 = _mm256_loadu_ps(src_c + col);
       __m256 src2 = _mm256_loadu_ps(src_c + 2 * col);
@@ -824,13 +826,13 @@ void RowMajor2Col6Major(const float *src_ptr, float *dst_ptr, size_t row, size_t
       _mm_storeu_ps(dst_c + 36, res9);
       _mm_storeu_ps(dst_c + 40, res10);
       _mm_storeu_ps(dst_c + 44, res11);
-//#else
-//      for (int tr = 0; tr < C6NUM; tr++) {
-//        for (int tc = 0; tc < C8NUM; tc++) {
-//          dst_c[tc * C6NUM + tr] = src_c[tr * col + tc];
-//        }
-//      }
-//#endif
+#else
+      for (int tr = 0; tr < C6NUM; tr++) {
+        for (int tc = 0; tc < C8NUM; tc++) {
+          dst_c[tc * C6NUM + tr] = src_c[tr * col + tc];
+        }
+      }
+#endif
     }
     for (; ci < col; ci++) {
       const float *src_c = src_r + ci;
@@ -1012,8 +1014,6 @@ void MatMul12x8(const float *a, const float *b, float *dst, const float *bias, A
   return;
 }
 
-//#ifdef ENABLE_AVX
-#ifdef WIN32
 void MatMul6x16(const float *a, const float *b, float *dst, const float *bias, ActType act_type, int deep, int row,
                 int col, int stride, int out_type) {
   if (out_type == OutType_Nhwc) {
@@ -1034,11 +1034,29 @@ void MatMul6x16(const float *a, const float *b, float *dst, const float *bias, A
         dst[ci] = value;
       }
     }
+  } else {
+    for (int i = 0; i < row; ++i) {
+      int dst_r_offset = i * col * stride;
+      int r6div = i / C6NUM, r6mod = i % C6NUM;
+      for (int j = 0; j < col; ++j) {
+        int b16div = j / C16NUM, b16mod = j % C16NUM;
+        int c8div = j / C8NUM, c8mod = j % C8NUM;
+        size_t ci = dst_r_offset + c8div * C8NUM * stride + c8mod;
+        float value = 0;
+        for (int d = 0; d < deep; ++d) {
+          size_t ai = r6div * deep * C6NUM + d * C6NUM + r6mod;
+          size_t bi = b16div * deep * C16NUM + d * C16NUM + b16mod;
+          value = value + a[ai] * b[bi];
+        }
+        if (bias != NULL) value += bias[j];
+        if (act_type == ActType_Relu6) value = MSMIN(6.0f, value);
+        if (act_type != ActType_No) value = MSMAX(0.0f, value);
+        dst[ci] = value;
+      }
+    }
   }
   return;
 }
-#endif
-//#endif
 
 void MatMul4x8(const float *a, const float *b, float *dst, const float *bias, ActType act_type, int deep, int row,
                int col, int stride, int out_type) {
@@ -1068,40 +1086,37 @@ void MatMul4x8(const float *a, const float *b, float *dst, const float *bias, Ac
 
 void MatMulOpt(const float *a, const float *b, float *c, const float *bias, ActType act_type, int deep, int row,
                int col, size_t stride, int out_type) {
-//#ifdef ENABLE_ARM64
-//  if (out_type == OutType_C8) {
-//    MatmulFloatNeon64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
-//  } else {
-//    MatmulFloatNeon64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
-//  }
-//#elif ENABLE_ARM32
-//  if (out_type == OutType_C8) {
-//    MatmulFloatNeon32(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
-//  } else {
-//    MatmulFloatNeon32Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
-//  }
-//#elif ENABLE_AVX
-  if (out_type == OutType_Nhwc) {
-#ifdef WIN32
-    MatMul6x16(a, b, c, bias, act_type, deep, row, col, stride, out_type);
-#else
-    MatmulFloatAvxOpt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
-#endif
-  } else if (out_type == OutType_C8) {
+#ifdef ENABLE_ARM64
+  if (out_type == OutType_C8) {
+    MatmulFloatNeon64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
+  } else {
+    MatmulFloatNeon64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
+  }
+#elif ENABLE_ARM32
+  if (out_type == OutType_C8) {
+    MatmulFloatNeon32(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
+  } else if (out_type == OutType_Nhwc) {
+    MatmulFloatNeon32Opt12x4(a, b, c, bias, (int)act_type, deep, row, col, stride, 1);
+  } else {
+    MatmulFloatNeon32Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
+  }
+#elif ENABLE_AVX
+  if (out_type == OutType_C8) {
+    MatmulFloatSse64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
+  } else {
+    MatmulFloatAvxOpt(a, b, c, bias, (size_t)act_type, deep, row, col, stride, (size_t)(out_type));
+  }
+#elif ENABLE_SSE
+  if (out_type == OutType_C8) {
     MatmulFloatSse64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
   } else {
     MatmulFloatSse64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
   }
-//#elif ENABLE_SSE
-//  if (out_type == OutType_C8) {
-//    MatmulFloatSse64(a, b, c, bias, (int)act_type, deep, row, col, stride, 0, 0);
-//  } else {
-//    MatmulFloatSse64Opt(a, b, c, bias, (int)act_type, deep, row, col, stride, (int)(out_type));
-//  }
-//#else
-//  MatMul12x8(a, b, c, bias, act_type, deep, row, col, stride, out_type);
-//#endif
+#else
+  MatMul12x8(a, b, c, bias, act_type, deep, row, col, stride, out_type);
+#endif
 }
+
 
 void MatVecMul(const float *a, const float *b, float *c, const float *bias, ActType act_type, int depth, int col) {
 #ifdef ENABLE_ARM
