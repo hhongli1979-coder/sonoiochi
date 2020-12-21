@@ -1050,6 +1050,13 @@ void PynativeExecutor::UpdateAbstractAndDeviceAddress(const OpExecInfoPtr &op_ex
 
 void PynativeExecutor::SaveTensorsInValueNode(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
+  std::set<std::string> forward_op_tensor_id;
+  for (const auto &elem : op_index_with_tensor_id_) {
+    const auto &tensor_id = elem.second;
+    for (const auto &id : tensor_id) {
+      forward_op_tensor_id.emplace(id);
+    }
+  }
   tensor_id_with_tensor_.clear();
   const auto &func_graph = resource->func_graph();
   const auto &value_node_list = func_graph->value_nodes();
@@ -1059,7 +1066,8 @@ void PynativeExecutor::SaveTensorsInValueNode(const ResourcePtr &resource) {
     std::vector<tensor::TensorPtr> tensors;
     TensorValueToTensor(value_node->value(), &tensors);
     for (const auto &tensor : tensors) {
-      if (tensor->device_address() != nullptr) {
+      if (tensor->device_address() != nullptr &&
+          forward_op_tensor_id.find(tensor->id()) != forward_op_tensor_id.end()) {
         tensor_id_with_tensor_[tensor->id()].emplace_back(tensor);
         MS_LOG(DEBUG) << "Debug address: Save forward tensor obj " << tensor.get() << ", tensor id " << tensor->id()
                       << ", device address " << tensor->device_address().get();
@@ -1571,10 +1579,13 @@ void PynativeExecutor::ParseInputArgs(const std::shared_ptr<parse::ParseAst> &as
   }
 }
 
-bool PynativeExecutor::ParseIfWhileExprNode(const std::shared_ptr<parse::ParseAst> &ast, const py::object &node) {
+bool PynativeExecutor::ParseIfWhileExprNode(const std::shared_ptr<parse::ParseAst> &ast, const py::object &node,
+                                            bool *is_shape_changed) {
   MS_LOG(DEBUG) << "Parse if/while expr";
+  MS_EXCEPTION_IF_NULL(is_shape_changed);
   py::object test_node = parse::python_adapter::GetPyObjAttr(node, parse::NAMED_PRIMITIVE_TEST);
   const auto &node_name = ParseNodeName(ast, test_node, parse::AST_MAIN_TYPE_EXPR);
+  // if x > y
   if (node_name == parse::NAMED_PRIMITIVE_COMPARE) {
     py::object left_node = parse::python_adapter::GetPyObjAttr(test_node, parse::NAMED_PRIMITIVE_LEFT);
     py::list comparators_node = parse::python_adapter::GetPyObjAttr(test_node, parse::NAMED_PRIMITIVE_COMPARATORS);
@@ -1584,7 +1595,18 @@ bool PynativeExecutor::ParseIfWhileExprNode(const std::shared_ptr<parse::ParseAs
     }
     auto left = ParseNodeName(ast, left_node, parse::AST_MAIN_TYPE_EXPR);
     auto right = ParseNodeName(ast, comparators_node[0], parse::AST_MAIN_TYPE_EXPR);
-    if (left == parse::NAMED_PRIMITIVE_SUBSCRIPT) {
+    if (py::hasattr(comparators_node[0], parse::NAMED_PRIMITIVE_VALUE) &&
+        py::isinstance<py::none>(comparators_node[0].attr(parse::NAMED_PRIMITIVE_VALUE))) {
+      // if x is None
+      return false;
+    } else if (left == parse::NAMED_PRIMITIVE_CALL) {
+      py::object func = parse::python_adapter::GetPyObjAttr(left_node, parse::NAMED_PRIMITIVE_FUNC);
+      if (py::hasattr(func, "id") && py::cast<std::string>(func.attr("id")) == "len") {
+        *is_shape_changed = true;
+        return false;
+      }
+    } else if (left == parse::NAMED_PRIMITIVE_SUBSCRIPT) {
+      // if x[0]
       py::object value_in_subscript = parse::python_adapter::GetPyObjAttr(left_node, parse::NAMED_PRIMITIVE_VALUE);
       left = ParseNodeName(ast, value_in_subscript, parse::AST_MAIN_TYPE_EXPR);
     }
@@ -1654,6 +1676,7 @@ bool PynativeExecutor::ParseBodyContext(const std::shared_ptr<parse::ParseAst> &
   size_t count = IntToSize(pcount);
   MS_LOG(DEBUG) << "The nodes count in body is " << count;
   bool ret = false;
+  bool is_shape_changed = false;
   for (size_t i = 0; i < count; ++i) {
     auto node = py::cast<py::list>(func_obj)[i];
     const auto &node_name = ParseNodeName(ast, node, parse::AST_MAIN_TYPE_STMT);
@@ -1662,7 +1685,10 @@ bool PynativeExecutor::ParseBodyContext(const std::shared_ptr<parse::ParseAst> &
     } else if (node_name == parse::NAMED_PRIMITIVE_FOR) {
       ret = ParseForExprNode(ast, node);
     } else if (node_name == parse::NAMED_PRIMITIVE_IF || node_name == parse::NAMED_PRIMITIVE_WHILE) {
-      ret = ParseIfWhileExprNode(ast, node);
+      ret = ParseIfWhileExprNode(ast, node, &is_shape_changed);
+      if (is_shape_changed) {
+        break;
+      }
     }
     if (ret) {
       MS_LOG(INFO) << "Current cell is dynamic!";
