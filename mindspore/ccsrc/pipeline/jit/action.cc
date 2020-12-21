@@ -97,14 +97,14 @@ static void AutoMonadGrad(const ResourcePtr &res, const FuncGraphPtr &top_func_g
     if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
       std::string fg_name = "before_monad0";
       DumpIR(fg_name + ".ir", top_func_graph);
-      if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
-        // func_graph->DumpFuncGraph(fg_name);
-        static int sCount = 0;
-        sCount++;
-        ExportIR(fg_name + std::to_string(sCount) + ".dat", "", top_func_graph);
-      }
+      // if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+      //   // func_graph->DumpFuncGraph(fg_name);
+      //   static int sCount = 0;
+      //   sCount++;
+      //   ExportIR(fg_name + std::to_string(sCount) + ".dat", "", top_func_graph);
+      // }
     }
-
+MsContext::GetInstance()->set_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG, false);
   // AutoMonad for bprop network, only Monad for func graphs which back propogators have side effects.
   bool need_auto_monad = false;
   top_func_graph->EraseUnusedNodeInOrder();
@@ -184,7 +184,6 @@ static void AutoMonadGrad(const ResourcePtr &res, const FuncGraphPtr &top_func_g
   double t5 = GetTime();
   MsProfile::StatTime("renormalize.automonad", t5 - t4);
 #endif
-  MsContext::GetInstance()->set_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG, false);
 }
 
 FuncGraphPtr Renormalize(const ResourcePtr &res, const FuncGraphPtr &func_graph,
@@ -211,12 +210,22 @@ FuncGraphPtr Renormalize(const ResourcePtr &res, const FuncGraphPtr &func_graph,
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
     std::string fg_name = "after_renormalize";
     DumpIR(fg_name + ".ir", func_graph);
-    if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
-      // func_graph->DumpFuncGraph(fg_name);
-      static int sCount = 0;
-      sCount++;
-      ExportIR(fg_name + std::to_string(sCount) + ".dat", "", func_graph);
-    }
+    // if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+    //   // func_graph->DumpFuncGraph(fg_name);
+    //   static int sCount = 0;
+    //   sCount++;
+    //   ExportIR(fg_name + std::to_string(sCount) + ".dat", "", func_graph);
+    // }
+  }
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+    std::string fg_name = "after_renormalize_2nd";
+    DumpIR(fg_name + ".ir", func_graph);
+    // if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+    //   // func_graph->DumpFuncGraph(fg_name);
+    //   static int sCount = 0;
+    //   sCount++;
+    //   ExportIR(fg_name + std::to_string(sCount) + ".dat", "", func_graph);
+    // }
   }
 
   MS_LOG(DEBUG) << "AutoMonad start";
