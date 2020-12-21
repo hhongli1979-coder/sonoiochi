@@ -182,7 +182,7 @@ BuiltInTypeMap &GetMethodMap() {
                                        }},
                                       {kObjectTypeRowTensorType,
                                        {
-                                         {"__add__", prim::kPrimRowTensorAdd},     // P.row_tensor_add
+                                         {"__add__", prim::kPrimRowTensorAdd},  // P.row_tensor_add
                                        }},
                                       {kObjectTypeJTagged, {}},
                                       {kObjectTypeSymbolicKeyType, {}},
