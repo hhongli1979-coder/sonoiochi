@@ -32,10 +32,10 @@ class SpaceToBatch : public PrimitiveC {
   SpaceToBatch() : PrimitiveC(kNameSpaceToBatch) {}
   ~SpaceToBatch() = default;
   MS_DECLARE_PARENT(SpaceToBatch, PrimitiveC);
-  void Init(const int64_t block_size, const std::vector<std::vector<int64_t>> &padding);
+  void Init(const std::vector<int64_t> block_size, const std::vector<std::vector<int64_t>> &padding);
   void set_padding(const std::vector<std::vector<int64_t>> &pad);
-  void set_block_size(const int64_t block_size);
-  int64_t get_block_size() const;
+  void set_block_size(const std::vector<int64_t> block_size);
+  std::vector<int64_t> get_block_size() const;
   std::vector<std::vector<int64_t>> get_padding() const;
 };
 }  // namespace mindspore
