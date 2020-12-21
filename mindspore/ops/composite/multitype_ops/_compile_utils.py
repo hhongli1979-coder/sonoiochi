@@ -65,9 +65,11 @@ def _generate_indices_from_tuple(data, tuple_index, op_name):
     tuple_index_new = ()
     tuple_len = len(tuple_index)
     for i in range(tuple_len):
+        index = tuple_index[i]
+        shape = data_shape[i]
         if i in int_positions:
-            tuple_index_new += (F.scalar_to_tensor(tuple_index[i] if tuple_index[i] >= 0 else tuple_index[i] +
-                                                   data_shape[i], mstype.int32),)
+            index = const_utils.check_and_transform_int_index(index, shape, op_name)
+            tuple_index_new += (F.scalar_to_tensor(index, mstype.int32),)
         else:
             tuple_index_new += (tuple_index[i],)
     indexes_types = hyper_map(F.typeof, tuple_index_new)
