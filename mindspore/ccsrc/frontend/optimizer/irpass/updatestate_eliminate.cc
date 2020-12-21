@@ -16,6 +16,13 @@
 
 #include "frontend/optimizer/irpass/updatestate_eliminate.h"
 
+#include <algorithm>
+#include <memory>
+#include <set>
+#include <vector>
+
+#include "frontend/operator/ops.h"
+
 namespace mindspore::opt::irpass {
 namespace {
 // data = Load(input, attach)
@@ -104,7 +111,7 @@ AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CN
 //   u = UpdateState(u, t)
 // To:
 //   u = UpdateState(u, input)
-AnfNodePtr EliminateUpdateStateWithMakeTuple(const CNodePtr &update_state, const CNodePtr &make_tuple) {
+AnfNodePtr EliminateMakeTupleWithDeadNode(const CNodePtr &update_state, const CNodePtr &make_tuple) {
   constexpr size_t kMakeTupleSize = 3;
   if (make_tuple->size() != kMakeTupleSize) {
     return nullptr;
@@ -135,7 +142,7 @@ size_t GetLoadsFromUpdateState(const CNodePtr &update_state, std::vector<CNodePt
   if (IsPrimitiveCNode(attach, prim::kPrimLoad)) {
     return GetLoadsFollowLoad(attach->cast<CNodePtr>(), loads);
   }
-  if (!IsPrimitiveCNode(attach, prim::kPrimMakeTuple)) {
+  if (IsPrimitiveCNode(attach, prim::kPrimMakeTuple)) {
     return GetLoadsFollowTuple(update_state, attach->cast<CNodePtr>(), loads);
   }
   return 0;
@@ -175,6 +182,25 @@ size_t GetLoadsFollowTuple(const CNodePtr &update_state, const CNodePtr &make_tu
   return 1;
 }
 
+// Create a MakeTuple node before UpdateState for loads, if there are more than 1 loads used.
+AnfNodePtr MakeTupleForLoads(const FuncGraphPtr &fg, const CNodePtr &old_update_state,
+                             const AnfNodePtrList &make_tuple_inputs) {
+  constexpr size_t kOneLoadInputSize = 2;
+  if (make_tuple_inputs.size() == kOneLoadInputSize) {
+    // We don't need make_tuple since there is only one load.
+    return make_tuple_inputs.at(1);
+  }
+  // Create MakeTuple cnode.
+  auto make_tuple = fg->NewCNode(make_tuple_inputs);
+  // Set abstract for the MakeTuple node.
+  abstract::AbstractBasePtrList element_abstracts;
+  std::transform(make_tuple_inputs.begin() + 1, make_tuple_inputs.end(), std::back_inserter(element_abstracts),
+                 [](const AnfNodePtr &input) { return input->abstract(); });
+  make_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(element_abstracts));
+  make_tuple->set_scope(old_update_state->scope());
+  return make_tuple;
+}
+
 // Eliminate UpdateStates for consecutive Loads.
 // Convert:
 //    x1 = Load(x1, u)
@@ -200,22 +226,34 @@ AnfNodePtr EliminateUpdateStateForLoads(const CNodePtr &old_update_state, const 
   if (mgr == nullptr) {
     return nullptr;
   }
+  // Prepare tuple elements from Load nodes.
   AnfNodePtrList make_tuple_inputs;
+  std::set<AnfNodePtr> loaded_para_set;
   make_tuple_inputs.reserve(loads.size() + 1);
   make_tuple_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
   auto input_monad = loads.back()->inputs().at(kAttachIndex);
   for (auto iter = loads.rbegin(); iter != loads.rend(); ++iter) {
     auto &load = *iter;
+    auto result = loaded_para_set.emplace(load->inputs().at(kInputIndex));
+    const bool is_new_load = result.second;
+    if (is_new_load) {
+      // Put Load node as a tuple element, if the parameter is not loaded by other Load.
+      make_tuple_inputs.emplace_back(load);
+    }
     if (load->inputs().at(kAttachIndex) != input_monad) {
       // Set all load use same input monad.
       mgr->SetEdge(load, kAttachIndex, input_monad);
     }
-    make_tuple_inputs.emplace_back(load);
   }
-  // Create make_tuple node with all loads as inputs.
-  auto make_tuple = fg->NewCNode(make_tuple_inputs);
+  if (make_tuple_inputs.size() == 1) {
+    // This should not happen.
+    MS_LOG(WARNING) << "No loads for " << old_update_state->DebugString(2);
+    return nullptr;
+  }
+  // Create the new UpdateState node with a MakeTuple, replace the old UpdateStateNode.
+  auto attach = MakeTupleForLoads(fg, old_update_state, make_tuple_inputs);
   auto update_state = NewValueNode(prim::kPrimUpdateState);
-  auto new_update_state = fg->NewCNode({update_state, input_monad, make_tuple});
+  auto new_update_state = fg->NewCNode({update_state, input_monad, attach});
   new_update_state->set_abstract(old_update_state->abstract());
   new_update_state->set_scope(old_update_state->scope());
   return new_update_state;
@@ -237,10 +275,12 @@ AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNode
     return EliminateUpdateStateWithPartial(update_state_node, attach->cast<CNodePtr>());
   }
   if (IsPrimitiveCNode(attach, prim::kPrimMakeTuple)) {
-    auto new_node = EliminateUpdateStateWithMakeTuple(update_state_node, attach->cast<CNodePtr>());
+    auto new_node = EliminateMakeTupleWithDeadNode(update_state_node, attach->cast<CNodePtr>());
     if (new_node != nullptr) {
       return new_node;
     }
+    // We should continue check when MakeTuple with "Dead Node" not found,
+    // since GetLoadsFromUpdateState() also need to check MakeTuple.
   }
   std::vector<CNodePtr> loads;
   if (GetLoadsFromUpdateState(update_state_node, &loads) > 1 && loads.size() > 1) {

@@ -1002,7 +1002,7 @@ class AutoMonadConverter {
       // For non-primitive calls, load is used inside the callee,
       // We do not insert load for it but handle it as a side
       // effects cnode.
-      HandleMemoryEffects(cnode, false);
+      HandleMemoryEffects(cnode, update_state);
     }
   }
 
@@ -1142,7 +1142,8 @@ class AutoMonadConverter {
   bool IsSimpleCall() {
     constexpr size_t simple_call_size = 2;
     auto &order_list = func_graph_->order_list();
-    return (order_list.size() == simple_call_size) && (func_graph_->output() == *order_list.begin());
+    return (order_list.size() == simple_call_size) && (func_graph_->output() == order_list.front()) &&
+           !IsPrimitiveCNode(order_list.front());
   }
 
  private:
