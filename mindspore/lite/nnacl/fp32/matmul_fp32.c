@@ -16,7 +16,7 @@
 
 #include "nnacl/fp32/matmul_fp32.h"
 
-void RowMajor2ColMajor(const float *src_ptr, float *dst_ptr, int row, int col) {
+void RowMajor2ColMajor(const float *src_ptr, float *dst_ptr, size_t row, size_t col) {
   for (int r = 0; r < row; ++r) {
     for (int c = 0; c < col; ++c) {
       dst_ptr[c * row + r] = src_ptr[r * col + c];
@@ -24,7 +24,7 @@ void RowMajor2ColMajor(const float *src_ptr, float *dst_ptr, int row, int col) {
   }
 }
 
-void RowMajor2Row4Major(const float *src_ptr, float *dst_ptr, int row, int col) {
+void RowMajor2Row4Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col) {
   for (int r = 0; r < row; r++) {
     const float *src = src_ptr + r * col;
     for (int c = 0; c < col; c++) {
@@ -36,7 +36,7 @@ void RowMajor2Row4Major(const float *src_ptr, float *dst_ptr, int row, int col) 
   return;
 }
 
-void RowMajor2Row6Major(const float *src_ptr, float *dst_ptr, int row, int col) {
+void RowMajor2Row6Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col) {
   for (int r = 0; r < row; r++) {
     const float *src = src_ptr + r * col;
     for (int c = 0; c < col; c++) {
@@ -48,7 +48,7 @@ void RowMajor2Row6Major(const float *src_ptr, float *dst_ptr, int row, int col) 
   return;
 }
 
-void RowMajor2Row8Major(const float *src_ptr, float *dst_ptr, int row, int col) {
+void RowMajor2Row8Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col) {
   for (int r = 0; r < row; r++) {
     const float *src = src_ptr + r * col;
     for (int c = 0; c < col; c++) {
@@ -60,7 +60,7 @@ void RowMajor2Row8Major(const float *src_ptr, float *dst_ptr, int row, int col) 
   return;
 }
 
-void RowMajor2Row12Major(const float *src_ptr, float *dst_ptr, int row, int col) {
+void RowMajor2Row12Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col) {
   for (int r = 0; r < row; r++) {
     const float *src = src_ptr + r * col;
     for (int c = 0; c < col; c++) {
@@ -72,7 +72,7 @@ void RowMajor2Row12Major(const float *src_ptr, float *dst_ptr, int row, int col)
   return;
 }
 
-void RowMajor2Row16Major(const float *src_ptr, float *dst_ptr, int row, int col) {
+void RowMajor2Row16Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col) {
   for (int r = 0; r < row; r++) {
     const float *src = src_ptr + r * col;
     for (int c = 0; c < col; c++) {

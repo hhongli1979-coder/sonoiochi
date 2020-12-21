@@ -27,6 +27,17 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_DeConv2D;
 
 namespace mindspore::kernel {
+int DeConvFp32Run(void *cdata, int task_id) {
+  auto deconv = reinterpret_cast<DeConvolutionCPUKernel *>(cdata);
+  deconv->DoDeconv(task_id);
+  return RET_OK;
+}
+int DeConvPostFp32Run(void *cdata, int task_id) {
+  auto deconv = reinterpret_cast<DeConvolutionCPUKernel *>(cdata);
+  deconv->DeDeconvPost(task_id);
+  return RET_OK;
+}
+
 DeConvolutionCPUKernel::~DeConvolutionCPUKernel() {
   if (matmul_param_ != nullptr) {
     delete matmul_param_;
@@ -36,6 +47,32 @@ DeConvolutionCPUKernel::~DeConvolutionCPUKernel() {
     free(weight_ptr_);
     weight_ptr_ = nullptr;
   }
+  return;
+}
+
+void DeConvolutionCPUKernel::InitPlatForm() {
+#ifdef ENABLE_AVX
+  row_tile_ = C6NUM;
+  col_tile_ = C16NUM;
+  input_transform = RowMajor2Row6Major;
+  weight_transform_ = RowMajor2Col16Major;
+#elif defined(ENABLE_ARM32)
+  row_tile_ = C12NUM;
+  col_tile_ = C4NUM;
+  input_transform = RowMajor2Row12Major;
+  weight_transform_ = RowMajor2Col4Major;
+#elif defined(ENABLE_SSE)
+  row_tile_ = C6NUM;
+  col_tile_ = C16NUM;
+  input_transform = RowMajor2Row6Major;
+  weight_transform_ = RowMajor2Col16Major;
+#else
+  row_tile_ = C12NUM;
+  col_tile_ = C8NUM;
+  weight_transform_ = RowMajor2Row8Major;
+  input_transform = RowMajor2Col12Major;
+#endif
+  return;
 }
 
 int DeConvolutionCPUKernel::ReSize() {
@@ -63,73 +100,67 @@ int DeConvolutionCPUKernel::InitWeightBias() {
   }
   memset(bias_data_, 0, UP_ROUND(output_channel, C4NUM) * sizeof(float));
   if (in_tensors_.size() == 3) {
-    memcpy(bias_data_, in_tensors_.at(2)->MutableData(), output_channel * sizeof(float));
+    memcpy(bias_data_, in_tensors_.at(2)->data_c(), output_channel * sizeof(float));
   }
 
-  size_t weight_pack_size = input_channel * kernel_w_ * kernel_h_ * UP_ROUND(output_channel, C8NUM) * sizeof(float);
+  size_t weight_pack_size = input_channel * UP_ROUND(output_channel * kernel_h_ * kernel_w_, col_tile_) * sizeof(float);
   weight_ptr_ = reinterpret_cast<float *>(malloc(weight_pack_size));
   if (weight_ptr_ == nullptr) {
     MS_LOG(ERROR) << "deconv malloc weight_ptr_ error!";
     return RET_ERROR;
   }
   memset(weight_ptr_, 0, weight_pack_size);
-  PackNHWCToC8HWN8Fp32(reinterpret_cast<float *>(in_tensors_.at(1)->MutableData()), weight_ptr_, input_channel,
-                       kernel_w_ * kernel_h_, output_channel);
+  float *src_weight = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
+  weight_transform_(src_weight, weight_ptr_, input_channel, output_channel * kernel_h_ * kernel_w_);
   return RET_OK;
 }
 
 int DeConvolutionCPUKernel::InitParam() {
-  input_plane_ = conv_param_->input_h_ * conv_param_->input_w_;
   kernel_plane_ = conv_param_->kernel_w_ * conv_param_->kernel_h_;
   output_plane_ = conv_param_->output_h_ * conv_param_->output_w_;
 
-  matmul_param_->row_ = input_plane_;
+  matmul_param_->row_ = conv_param_->input_h_ * conv_param_->input_w_;
   matmul_param_->deep_ = conv_param_->input_channel_;
   matmul_param_->col_ = conv_param_->output_channel_ * kernel_plane_;
-  matmul_param_->row_12_ = UP_ROUND(matmul_param_->row_, C12NUM);
-  matmul_param_->row_4_ = UP_ROUND(matmul_param_->row_, C4NUM);
-  matmul_param_->col_8_ = UP_ROUND(conv_param_->output_channel_, C8NUM) * kernel_plane_;
 
-  thread_count_ = MSMIN(op_parameter_->thread_num_, UP_DIV(conv_param_->output_channel_, C8NUM));
-  thread_stride_ = UP_DIV(UP_DIV(conv_param_->output_channel_, C8NUM), thread_count_);
-  return RET_OK;
-}
-
-int DeConvFp32Run(void *cdata, int task_id) {
-  auto deconv = reinterpret_cast<DeConvolutionCPUKernel *>(cdata);
-  auto error_code = deconv->DoDeconv(task_id);
-  if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "DeConvFp32Run error task_id[" << task_id << "] error_code[" << error_code << "]";
-    return RET_ERROR;
-  }
+  thread_count_ihw_ = MSMIN(op_parameter_->thread_num_, UP_DIV(matmul_param_->row_, row_tile_));
+  thread_count_ohw_ = MSMIN(op_parameter_->thread_num_, output_plane_);
   return RET_OK;
 }
 
 int DeConvolutionCPUKernel::DoDeconv(int task_id) {
-  int res_stride = UP_DIV(conv_param_->output_channel_, C8NUM) - task_id * thread_stride_;
-  int oc = MSMIN(thread_stride_, res_stride);
-  int cur_stride = thread_stride_ * C8NUM;
-  res_stride = conv_param_->output_channel_ - task_id * thread_stride_ * C8NUM;
-  int oc_res = MSMIN(cur_stride, res_stride);
-  if (oc <= 0 || oc_res <= 0) {
+  int stride = UP_DIV(UP_DIV(matmul_param_->row_, row_tile_), thread_count_ihw_);
+  int res_ihw = matmul_param_->row_ - task_id * stride * row_tile_;
+  int cur_ihw = MSMIN(res_ihw, stride * row_tile_);
+  if (cur_ihw <= 0) {
     return RET_OK;
   }
+  size_t ihw_start = task_id * stride * row_tile_;
+  size_t ihw_count = cur_ihw;
 
-#if defined(ENABLE_ARM32) || defined(ENABLE_SSE)
-  auto tmp_buffer = tmp_buffer_ + task_id * thread_stride_ * C8NUM * kernel_plane_ * matmul_param_->row_4_;
-  MatMulOpt(pack_input_, weight_ptr_ + task_id * thread_stride_ * C8NUM * kernel_plane_ * matmul_param_->deep_,
-            tmp_buffer, nullptr, ActType_No, matmul_param_->deep_, matmul_param_->row_4_, oc * C8NUM * kernel_plane_,
-            matmul_param_->col_, OutType_C8);
-#else
-  auto tmp_buffer = tmp_buffer_ + task_id * thread_stride_ * C8NUM * kernel_plane_ * matmul_param_->row_12_;
-  MatMulOpt(pack_input_, weight_ptr_ + task_id * thread_stride_ * C8NUM * kernel_plane_ * matmul_param_->deep_,
-            tmp_buffer, nullptr, ActType_No, matmul_param_->deep_, matmul_param_->row_12_, oc * C8NUM * kernel_plane_,
-            matmul_param_->col_, OutType_C8);
-#endif
+  float *src_in = input_ptr_ + ihw_start * conv_param_->input_channel_;
+  float *pack_in = pack_input_ + ihw_start * conv_param_->input_channel_;
+  float *matmul_out = matmul_result_ + ihw_start * matmul_param_->col_;
 
-  DeConvPostFp32C8(tmp_buffer, pack_output_ + task_id * thread_stride_ * C8NUM * output_plane_,
-                   reinterpret_cast<float *>(bias_data_) + thread_stride_ * task_id * C8NUM,
-                   output_ptr_ + task_id * thread_stride_ * C8NUM, oc_res, conv_param_);
+  input_transform(src_in, pack_in, ihw_count, conv_param_->input_channel_);
+  MatMulOpt(pack_in, weight_ptr_, matmul_out, nullptr, ActType_No, matmul_param_->deep_, ihw_count, matmul_param_->col_,
+            matmul_param_->col_, OutType_Nhwc);
+
+  std::unique_lock<std::mutex> deconv_merge_lock(lock_);
+  DeconvMerge(matmul_result_, output_ptr_, ihw_start, ihw_start + ihw_count, conv_param_);
+  return RET_OK;
+}
+
+int DeConvolutionCPUKernel::DeDeconvPost(int task_id) {
+  int stride = UP_DIV(output_plane_, thread_count_ohw_);
+  int rest_plane = output_plane_ - task_id * stride;
+  int current_plane = MSMIN(rest_plane, stride);
+  if (current_plane <= 0) {
+    return RET_OK;
+  }
+  PostFuncBiasReluC(output_ptr_ + task_id * stride * conv_param_->output_channel_,
+                    reinterpret_cast<float *>(bias_data_), current_plane, conv_param_->output_channel_,
+                    conv_param_->act_type_);
   return RET_OK;
 }
 
@@ -151,13 +182,9 @@ int DeConvolutionCPUKernel::Init() {
 }
 
 void DeConvolutionCPUKernel::FreeRunBuf() {
-  if (pack_output_ != nullptr) {
-    ctx_->allocator->Free(pack_output_);
-    pack_output_ = nullptr;
-  }
-  if (tmp_buffer_ != nullptr) {
-    ctx_->allocator->Free(tmp_buffer_);
-    tmp_buffer_ = nullptr;
+  if (matmul_result_ != nullptr) {
+    ctx_->allocator->Free(matmul_result_);
+    matmul_result_ = nullptr;
   }
   if (pack_input_ != nullptr) {
     ctx_->allocator->Free(pack_input_);
@@ -167,32 +194,15 @@ void DeConvolutionCPUKernel::FreeRunBuf() {
 }
 
 int DeConvolutionCPUKernel::InitRunBuf() {
-  pack_output_ = reinterpret_cast<float *>(
-    ctx_->allocator->Malloc(UP_ROUND(conv_param_->output_channel_, C8NUM) * output_plane_ * sizeof(float)));
-  if (pack_output_ == nullptr) {
-    MS_LOG(ERROR) << "deconv Malloc pack_output_ error!";
+  matmul_result_ =
+    reinterpret_cast<float *>(ctx_->allocator->Malloc(matmul_param_->row_ * matmul_param_->col_ * sizeof(float)));
+  if (matmul_result_ == nullptr) {
+    MS_LOG(ERROR) << "Conv1x1 Malloc matmul_result_ error!";
     return RET_NULL_PTR;
   }
 
-#if defined(ENABLE_ARM32) || defined(ENABLE_SSE)
-  tmp_buffer_ =
-    reinterpret_cast<float *>(ctx_->allocator->Malloc(matmul_param_->row_4_ * matmul_param_->col_8_ * sizeof(float)));
-#else
-  tmp_buffer_ =
-    reinterpret_cast<float *>(ctx_->allocator->Malloc(matmul_param_->row_12_ * matmul_param_->col_8_ * sizeof(float)));
-#endif
-  if (tmp_buffer_ == nullptr) {
-    MS_LOG(ERROR) << "Conv1x1 Malloc tmp_buffer_ error!";
-    return RET_NULL_PTR;
-  }
-
-#if defined(ENABLE_ARM32) || defined(ENABLE_SSE)
-  pack_input_ =
-    reinterpret_cast<float *>(ctx_->allocator->Malloc(matmul_param_->row_4_ * matmul_param_->deep_ * sizeof(float)));
-#else
-  pack_input_ =
-    reinterpret_cast<float *>(ctx_->allocator->Malloc(matmul_param_->row_12_ * matmul_param_->deep_ * sizeof(float)));
-#endif
+  pack_input_ = reinterpret_cast<float *>(
+    ctx_->allocator->Malloc(UP_ROUND(matmul_param_->row_, row_tile_) * matmul_param_->deep_ * sizeof(float)));
   if (pack_input_ == nullptr) {
     MS_LOG(ERROR) << "deconv Malloc pack_input_ error!";
     return RET_ERROR;
@@ -201,8 +211,8 @@ int DeConvolutionCPUKernel::InitRunBuf() {
 }
 
 int DeConvolutionCPUKernel::Run() {
-  float *src_in = reinterpret_cast<float *>(in_tensors_[0]->MutableData());
-  float *src_out = reinterpret_cast<float *>(out_tensors_[0]->MutableData());
+  float *src_in = reinterpret_cast<float *>(in_tensors_[0]->data_c());
+  float *src_out = reinterpret_cast<float *>(out_tensors_[0]->data_c());
 
   int error_code = InitRunBuf();
   if (error_code != RET_OK) {
@@ -212,21 +222,14 @@ int DeConvolutionCPUKernel::Run() {
   }
 
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
-    input_ptr_ = src_in + batch_index * input_plane_ * conv_param_->input_channel_;
+    input_ptr_ = src_in + batch_index * matmul_param_->row_ * conv_param_->input_channel_;
     output_ptr_ = src_out + batch_index * output_plane_ * conv_param_->output_channel_;
 
-#if defined(ENABLE_ARM32) || defined(ENABLE_SSE)
-    RowMajor2Col4Major(input_ptr_, pack_input_, matmul_param_->row_, matmul_param_->deep_);
-#else
-    RowMajor2Col12Major(input_ptr_, pack_input_, matmul_param_->row_, matmul_param_->deep_);
-#endif
+    ::memset(output_ptr_, 0, output_plane_ * conv_param_->output_channel_ * sizeof(float));
+    ParallelLaunch(this->context_->thread_pool_, DeConvFp32Run, this, thread_count_ihw_);
 
-    error_code = ParallelLaunch(this->context_->thread_pool_, DeConvFp32Run, this, thread_count_);
-    if (error_code != RET_OK) {
-      MS_LOG(ERROR) << "deconv fp32 run error! error_code[" << error_code << "]";
-      FreeRunBuf();
-      return error_code;
-    }
+    /* post bias activate in nhwc format */
+    ParallelLaunch(this->context_->thread_pool_, DeConvPostFp32Run, this, thread_count_ohw_);
   }
 
   FreeRunBuf();

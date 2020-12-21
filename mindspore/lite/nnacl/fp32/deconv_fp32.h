@@ -17,20 +17,14 @@
 #define MINDSPORE_LITE_NNACL_FP32_DECONV_H_
 
 #include <string.h>
-#include "nnacl/pack.h"
 #include "nnacl/op_base.h"
-#include "nnacl/conv_parameter.h"
 #include "nnacl/errorcode.h"
-#include "nnacl/fp32/common_func_fp32.h"
-#include "nnacl/fp32/conv_fp32.h"
-#include "nnacl/minimal_filtering_generator.h"
+#include "nnacl/conv_parameter.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-void PackDeConvWeightFp32(const float *weight, float *dst, int input_channel, int output_channel, int plane);
-void DeConvPostFp32C8(const float *src, float *tmp_out, const float *bias, float *dst, int output_channel,
-                      const ConvParameter *conv_param);
+void DeconvMerge(const float *src, float *out, size_t ihw_start, size_t ihw_end, ConvParameter *conv_param);
 #ifdef __cplusplus
 }
 #endif
