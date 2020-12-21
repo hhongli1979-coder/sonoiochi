@@ -62,6 +62,8 @@ class ReplaceApplicator : public AnfVisitor {
       auto inner = inputs[0];
       if (IsValueNode<Primitive>(inner) ||
           (IsValueNode<FuncGraph>(inner) && GetValueNode<FuncGraphPtr>(inner)->parent() == nullptr)) {
+        MS_LOG(ERROR) << "node: " << node->DebugString();
+        MS_LOG(ERROR) << "inner: " << inner->DebugString();
         return inner;
       }
     }
