@@ -19,13 +19,12 @@
 
 namespace mindspore {
 void Conv2DBackpropFilter::Init(const int64_t out_channel, const std::vector<int64_t> &kernel_size,
-                                const PadMode &pad_mode, const int64_t pad, const std::vector<int64_t> &pad_list,
+                                const PadMode &pad_mode, const std::vector<int64_t> &pad_list,
                                 const int64_t mode, const std::vector<int64_t> &stride,
                                 const std::vector<int64_t> &dilation, const int64_t group, const Format &format) {
   set_out_channel(out_channel);
   set_kernel_size(kernel_size);
   set_pad_mode(pad_mode);
-  set_pad(pad);
   set_pad_list(pad_list);
   set_mode(mode);
   if (stride.size() == 4) {
@@ -64,13 +63,6 @@ void Conv2DBackpropFilter::set_pad_mode(const PadMode &pad_mode) {
 PadMode Conv2DBackpropFilter::get_pad_mode() const {
   auto value_ptr = GetAttr(kPadMode);
   return PadMode(GetValue<int64_t>(value_ptr));
-}
-
-void Conv2DBackpropFilter::set_pad(const int64_t pad) { this->AddAttr(kPad, MakeValue(pad)); }
-
-int64_t Conv2DBackpropFilter::get_pad() const {
-  auto value_ptr = GetAttr(kPad);
-  return GetValue<int64_t>(value_ptr);
 }
 
 void Conv2DBackpropFilter::set_pad_list(const std::vector<int64_t> &pad_list) {
