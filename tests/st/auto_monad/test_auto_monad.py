@@ -798,6 +798,40 @@ def test_multi_assign_print():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
+def test_matmul_assign_biasadd():
+    class Matmul_Assign_Biasadd(Cell):
+        def __init__(self):
+            super().__init__()
+            inputs = np.array([[1, 1], [1, 1]])
+            self.parameter1 = Parameter(
+                Tensor(inputs, ms.float32), name="parameter1")
+            biasadd = np.array([0, -1])
+            self.parameter2 = Parameter(
+                Tensor(biasadd, ms.float32), name="biasadd")
+            self.assign = P.Assign()
+            self.matmul = P.MatMul()
+            self.biasadd = P.BiasAdd()
+
+        def construct(self, x):
+            self.assign(self.parameter1, x)
+            x = self.matmul(x, self.parameter1)
+            self.assign(self.parameter1, x)
+            x = self.biasadd(x, self.parameter2)
+            return x
+
+    net = Matmul_Assign_Biasadd()
+    inputs = np.array([[1, 2], [3, 4]])
+    out1 = net(Tensor(inputs, ms.float32))
+    net = Matmul_Assign_Biasadd()
+    context.set_context(mode=context.PYNATIVE_MODE)
+    out2 = net(Tensor(inputs, ms.float32))
+    np.testing.assert_almost_equal(out1.asnumpy(), out2.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_assign_while_if():
     class Assign_While_If(Cell):
         def __init__(self):
