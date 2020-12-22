@@ -25,6 +25,7 @@ constexpr auto kNameSub = "Sub";
 class Sub : public PrimitiveC {
  public:
   Sub() : PrimitiveC(kNameSub) { InitIOName({"x", "y"}, {"output"}); }
+  explicit Sub(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x", "y"}, {"output"}); }
   ~Sub() = default;
   MS_DECLARE_PARENT(Sub, PrimitiveC);
   void Init() {}

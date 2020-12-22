@@ -29,6 +29,7 @@ constexpr auto kNameDepthWiseConv2D = "DepthwiseConv2dNative";
 class DepthWiseConv2D : public PrimitiveC {
  public:
   DepthWiseConv2D() : PrimitiveC(kNameDepthWiseConv2D) { InitIOName({"x", "w"}, {"output"}); }
+  explicit DepthWiseConv2D(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x", "w"}, {"output"}); }
   ~DepthWiseConv2D() = default;
   MS_DECLARE_PARENT(DepthWiseConv2D, PrimitiveC);
   void Init(const int64_t out_channel, const std::vector<int64_t> &kernel_size, const int64_t mode = 1,

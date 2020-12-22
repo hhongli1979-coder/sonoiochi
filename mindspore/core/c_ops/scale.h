@@ -30,6 +30,7 @@ constexpr auto kNameScale = "Scale";
 class Scale : public PrimitiveC {
  public:
   Scale() : PrimitiveC(kNameScale) {}
+  explicit Scale(const std::string k_name) : PrimitiveC(k_name) {}
   ~Scale() = default;
   MS_DECLARE_PARENT(Scale, PrimitiveC);
   void Init(const int64_t axis = -1);
