@@ -169,3 +169,59 @@ def test_unused_var():
     x = Tensor(np.ones(shape=[3, 2, 1, 2]), ms.float32)
     y = Tensor(np.ones(shape=[3, 2, 1, 2]), ms.float32)
     print(net(x, y))
+
+
+# shoul compile success and Print in presented in the final function graph.
+def test_hof_unused_var():
+    class UnusedVar(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.print = P.Print()
+
+        def construct(self, x, y):
+            shape1 = self.hof_get_shape(self.get_shape, x)
+            out = x
+            for _ in range(shape1):
+                out = out + y
+            return out
+
+        def hof_get_shape(hof, x):
+            return hof(x)
+
+        def get_shape(self, x):
+            self.print(x)
+            _, c, _, _ = F.shape(x)
+            return c
+
+    net = UnusedVar()
+    x = Tensor(np.ones(shape=[3, 2, 1, 2]), ms.float32)
+    y = Tensor(np.ones(shape=[3, 2, 1, 2]), ms.float32)
+    print(net(x, y))
+
+
+# shoul compile success and Print in presented in the final function graph.
+def test_partial_hof_unused_var():
+    class UnusedVar(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.print = P.Print()
+
+        def construct(self, x, y):
+            shape1 = self.hof_get_shape(x)()
+            out = x
+            for _ in range(shape1):
+                out = out + y
+            return out
+
+        def hof_get_shape(self, x):
+            return F.partial(self.get_shape, x)
+
+        def get_shape(self, x):
+            self.print(x)
+            _, c, _, _ = F.shape(x)
+            return c
+
+    net = UnusedVar()
+    x = Tensor(np.ones(shape=[3, 2, 1, 2]), ms.float32)
+    y = Tensor(np.ones(shape=[3, 2, 1, 2]), ms.float32)
+    print(net(x, y))
