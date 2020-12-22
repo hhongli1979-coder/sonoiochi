@@ -65,6 +65,8 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // deconstructor
   ~Debugger() = default;
 
+  void HandleCtrlC();
+
   // init
   // only save device_id
   void Init(const uint32_t device_id, const std::string device_target);
