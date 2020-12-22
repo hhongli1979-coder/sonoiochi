@@ -45,7 +45,7 @@ std::vector<std::vector<int64_t>> BatchToSpaceND::get_crops() const {
 }
 void BatchToSpaceND::set_block_shape(std::vector<int64_t> block_shape) {
   CheckAndConvertUtils::CheckInteger(kBlockShape, block_shape.size(), kEqual, 2, this->name());
-  for (int64_t i = 0; i < block_shape.size(); i++){
+  for (int64_t i = 0; i < (int64_t)block_shape.size(); i++) {
     CheckAndConvertUtils::CheckInteger(kBlockShape, block_shape[i], kGreaterEqual, 1, this->name());
   }
   block_shape.insert(block_shape.begin(), 1);
