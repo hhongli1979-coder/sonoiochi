@@ -25,6 +25,7 @@ constexpr auto kNamePReLU = "PReLU";
 class PReLU : public PrimitiveC {
  public:
   PReLU() : PrimitiveC(kNamePReLU) { InitIOName({"x"}, {"y"}); }
+  explicit PReLU(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x"}, {"y"}); }
   ~PReLU() = default;
   MS_DECLARE_PARENT(PReLU, PrimitiveC);
   void Init() {}
