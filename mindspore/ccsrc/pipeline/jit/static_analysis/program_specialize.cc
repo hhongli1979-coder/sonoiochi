@@ -271,9 +271,9 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
         replace_node->set_abstract(ival);
         MS_LOG(DEBUG) << "Set replaced: " << replace_node->ToString() << ", to abstract: " << ival->ToString();
       } else {
-        if (node_input->isa<CNode>() && eval_result->HasIsolateNodesPropagationFlag()) {
+        if (node_input->isa<CNode>() && eval_result->HasIsolateNodesPropagateCNodeFlag()) {
           auto inp_c_node = node_input->cast<CNodePtr>();
-          auto collected = CollectCNodeWithIsolateNodes(replace_node, inp_c_node, ival, c_new->func_graph());
+          auto collected = CollectCNodeWithIsolateNodes(inp_c_node, eval_result, c_new->func_graph());
           auto depend_ops = BuildValueNode(prim::kPrimDepend, FromValueInside(prim::kPrimDepend));
           AnfNodePtr new_cnode = specialized_func_graph_->NewCNode({depend_ops, replace_node, collected});
           new_cnode->set_abstract(ival);
@@ -294,19 +294,25 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
   }
 }
 
-AnfNodePtr FuncGraphSpecializer::CollectCNodeWithIsolateNodes(const AnfNodePtr &const_node, const CNodePtr &c_node,
-                                                              const AbstractBasePtr &c_node_abstract,
+AnfNodePtr FuncGraphSpecializer::CollectCNodeWithIsolateNodes(const CNodePtr &c_node,
+                                                              const EvalResultPtr &c_node_eval_result,
                                                               const FuncGraphPtr &new_fg) {
   auto c_node_inputs = c_node->inputs();
   auto inp0 = c_node_inputs[0];
   auto inp0_conf = MakeConfig(inp0);
   auto inp0_eval_result = inp0_conf->GetEvaluatedValue();
+  auto inp0_abstract = inp0_eval_result->abstract();
 
-  if (inp0_eval_result->HasIsolateNodesPropagationFlag()) {
+  auto inp0_abs_func = inp0_abstract->cast<AbstractFunctionPtr>();
+  if (inp0_abs_func == nullptr) {
+    MS_LOG_EXCEPTION << "inp0 should be AbstractFunction, but: " << inp0_abstract->ToString();
+  }
+
+  if (c_node_eval_result->HasIsolateNodesPropagateFuncGraphFlag() || inp0_abs_func->HasIsolateNodesFlag()) {
     auto c_node_conf = MakeConfig(c_node);
     auto replace_node = BuildReplacedNode(c_node_conf).second;
     MS_EXCEPTION_IF_NULL(replace_node);
-    replace_node->set_abstract(inp0_eval_result->abstract());
+    replace_node->set_abstract(inp0_abstract);
     MS_LOG(DEBUG) << "Build possible depend node for node: " << c_node->DebugString()
                   << ", depend node: " << replace_node->DebugString();
     return replace_node;
@@ -320,7 +326,7 @@ AnfNodePtr FuncGraphSpecializer::CollectCNodeWithIsolateNodes(const AnfNodePtr &
       auto inp_i_conf = MakeConfig(inp_i);
       auto inp_i_eval_result = inp_i_conf->GetEvaluatedValue();
       auto inp_i_abstract = inp_i_eval_result->abstract();
-      if (inp_i_eval_result->HasIsolateNodesPropagationFlag()) {
+      if (inp_i_eval_result->HasIsolateNodesPropagateCNodeFlag()) {
         static auto attrs = std::make_shared<AttrValueMap>();
         AnfNodePtr replace_node = BuildPossibleValueNode(inp_i, inp_i_abstract, attrs);
         if (replace_node == nullptr) {
@@ -331,8 +337,7 @@ AnfNodePtr FuncGraphSpecializer::CollectCNodeWithIsolateNodes(const AnfNodePtr &
         } else {
           auto inp_i_c_node = inp_i->cast<CNodePtr>();
           AnfNodePtr new_node = GetReplicatedNode(inp_i_c_node);
-          auto collected =
-            CollectCNodeWithIsolateNodes(replace_node, inp_i_c_node, inp_i_abstract, new_node->func_graph());
+          auto collected = CollectCNodeWithIsolateNodes(inp_i_c_node, inp_i_eval_result, new_node->func_graph());
           replace_node = collected;
         }
         collected_nodes.push_back(replace_node);
@@ -341,7 +346,9 @@ AnfNodePtr FuncGraphSpecializer::CollectCNodeWithIsolateNodes(const AnfNodePtr &
   }
   // Build depend node;
   if (collected_nodes.empty()) {
-    MS_LOG_EXCEPTION << "cannot find where IsolateNodes from";
+    MS_LOG_EXCEPTION << "cannot find where IsolateNodes from, node: " << c_node->DebugString()
+                     << ", abstract: " << c_node_eval_result->abstract()->ToString()
+                     << ", flag: " << c_node_eval_result->HasIsolateNodesPropagateCNodeFlag();
   }
   if (collected_nodes.size() == 1) {
     auto new_cnode = collected_nodes[0];
@@ -756,9 +763,6 @@ static PrimitivePtr BuildPrimtiveValueWithAttributes(const PrimitivePtr &prim, c
   auto &prim_attrs = prim->attrs();
   bool is_attr_same = true;
   for (auto &item : *attrs) {
-    if (IsNotPrimitiveAttr(item.first)) {
-      continue;
-    }
     auto itr = prim_attrs.find(item.first);
     if (itr != prim_attrs.end()) {
       if (!(*(itr->second) == *(item.second))) {
