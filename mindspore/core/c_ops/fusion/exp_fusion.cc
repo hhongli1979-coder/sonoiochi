@@ -23,33 +23,28 @@
 
 namespace mindspore {
 void ExpFusion::Init(const float base, const float scale, const float shift) {
-    this->set_pad_mode(pad_mode);
-    this->set_constant_value(constant_value);
+  this->set_base(base);
+  this->set_scale(scale);
+  this->set_shift(shift);
 }
 
-void ExpFusion::set_base(const float base) {
-    this->AddAttr(kBase, MakeValue(base));
-}
+void ExpFusion::set_base(const float base) { this->AddAttr(kBase, MakeValue(base)); }
 
-void ExpFusion::set_scale(const float scale) {
-    this->AddAttr(kScale, MakeValue(scale));
-}
+void ExpFusion::set_scale(const float scale) { this->AddAttr(kScale, MakeValue(scale)); }
 
-void ExpFusion::set_shift(const float shift) {
-    this->AddAttr(kShift, MakeValue(shift));
-}
+void ExpFusion::set_shift(const float shift) { this->AddAttr(kShift, MakeValue(shift)); }
 
 float ExpFusion::get_base() const {
-    auto value_ptr = GetAttr(kBase);
-    return GetValue<float>(value_ptr);
+  auto value_ptr = GetAttr(kBase);
+  return GetValue<float>(value_ptr);
 }
 float ExpFusion::get_scale() const {
-    auto value_ptr = GetAttr(kScale);
-    return GetValue<float>(value_ptr);
+  auto value_ptr = GetAttr(kScale);
+  return GetValue<float>(value_ptr);
 }
 float ExpFusion::get_shift() const {
-    auto value_ptr = GetAttr(kShift);
-    return GetValue<float>(value_ptr);
+  auto value_ptr = GetAttr(kShift);
+  return GetValue<float>(value_ptr);
 }
 
 REGISTER_PRIMITIVE_C(kNameExpFusion, ExpFusion);

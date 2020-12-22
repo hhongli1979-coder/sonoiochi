@@ -26,7 +26,6 @@ void Conv2DBackpropFilterFusion::Init(const int64_t out_channel, const std::vect
   set_out_channel(out_channel);
   set_kernel_size(kernel_size);
   set_pad_mode(pad_mode);
-  set_pad(pad);
   set_pad_list(pad_list);
   set_mode(mode);
   if (stride.size() == 4) {
