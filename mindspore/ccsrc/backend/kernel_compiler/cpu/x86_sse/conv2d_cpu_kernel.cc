@@ -29,8 +29,8 @@ Conv2dCPUKernel::~Conv2dCPUKernel() {
   FreeTmpBuffer();
 }
 void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
-  size_t group = LongToSize(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, GROUP));
-  if (group != 1) {
+  group_size = LongToSize(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, GROUP));
+  if (group_size != 1) {
     MS_EXCEPTION_IF_NULL(kernel_node);
     src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     weight_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
@@ -274,8 +274,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   MS_LOG(INFO)<<"input_batch_:"<<conv_param_->input_batch_;
   MS_LOG(INFO)<<"output_batch_:"<<conv_param_->output_batch_;
 
-  size_t group = LongToSize(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, GROUP));
-  if (group != 1) {
+  if (group_size != 1) {
     auto t1 = std::chrono::steady_clock::now();
     if (inputs.size() < 2 || outputs.empty()) {
       MS_LOG(EXCEPTION) << "error input output size!";

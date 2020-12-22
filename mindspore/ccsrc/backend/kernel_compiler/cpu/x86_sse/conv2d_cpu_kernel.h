@@ -56,6 +56,7 @@ class Conv2dCPUKernel : public MKLCPUKernel {
   std::vector<size_t> src_shape;
   std::vector<size_t> weight_shape;
   std::vector<size_t> dst_shape;
+  size_t group_size;
 };
 
 MS_REG_CPU_KERNEL(
