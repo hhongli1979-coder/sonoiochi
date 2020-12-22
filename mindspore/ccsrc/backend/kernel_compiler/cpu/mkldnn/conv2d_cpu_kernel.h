@@ -31,6 +31,9 @@ class Conv2dCPUKernel : public MKLCPUKernel {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+  std::vector<size_t> src_shape;
+  std::vector<size_t> weight_shape;
+  std::vector<size_t> dst_shape;
 };
 
 MS_REG_CPU_KERNEL(
