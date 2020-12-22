@@ -1174,9 +1174,11 @@ class PartialEvaluator : public Evaluator {
       }
     }
 
-    (void)std::transform(
-      args_conf_list.begin() + 1, args_conf_list.end(), std::back_inserter(args_spec_list),
-      [](const ConfigPtr &config) -> AbstractBasePtr { return config->GetEvaluatedValue()->abstract(); });
+    std::vector<EvalResultPtr> eval_result_list;
+    (void)std::transform(args_conf_list.cbegin() + 1, args_conf_list.cend(), std::back_inserter(eval_result_list),
+                         [](const ConfigPtr &config) -> EvalResultPtr { return config->GetEvaluatedValue(); });
+    (void)std::transform(eval_result_list.cbegin(), eval_result_list.cend(), std::back_inserter(args_spec_list),
+                         [](const EvalResultPtr &eval_result) -> AbstractBasePtr { return eval_result->abstract(); });
     AbstractBasePtrList args(args_spec_list.begin() + 1, args_spec_list.end());
 
     auto cnode = out_conf->node()->cast<CNodePtr>();
@@ -1186,10 +1188,18 @@ class PartialEvaluator : public Evaluator {
                         << ", args_conf_list: " << mindspore::ToString(args_conf_list);
     }
 
+    auto flag = std::any_of(eval_result_list.cbegin(), eval_result_list.cend(), [](const EvalResultPtr &eval_result) {
+      MS_LOG(DEBUG) << "Propagate isolate nodes flag from: " << eval_result->abstract()->ToString()
+                    << ", flag: " << eval_result->HasIsolateNodesPropagateCNodeFlag();
+      return eval_result->HasIsolateNodesPropagateCNodeFlag();
+    });
     AbstractFuncAtomPtrList partial_funcs_list;
-    auto build_partial = [args, cnode, &partial_funcs_list](const AbstractFuncAtomPtr &atom_func) {
+    auto build_partial = [args, cnode, flag, &partial_funcs_list](const AbstractFuncAtomPtr &atom_func) {
       auto new_func = std::make_shared<PartialAbstractClosure>(atom_func, args, cnode);
       partial_funcs_list.push_back(new_func);
+      if (atom_func->HasIsolateNodesFlag() || flag) {
+        new_func->SetIsolateNodesFlag(true);
+      }
     };
     func->Visit(build_partial);
 

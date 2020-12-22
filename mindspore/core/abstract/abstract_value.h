@@ -207,6 +207,8 @@ class AbstractFunction : public AbstractBase {
   virtual AnfNodePtr tracking_id() const { return nullptr; }
   virtual void set_tracking_id(AnfNodePtr) {}
   virtual AnalysisContextPtr context() const { return nullptr; }
+  // Function which itself has IsolateNodes, not inlcude used function or HOF.
+  virtual bool HasIsolateNodesFlag() const { return false; }
 };
 using AbstractFunctionPtrList = std::vector<AbstractFunctionPtr>;
 
