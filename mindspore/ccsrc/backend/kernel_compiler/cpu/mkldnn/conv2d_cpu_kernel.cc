@@ -186,9 +186,6 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     //  conv_param_->pad_l_ = int_padding_l[0];  // padding_l ([front, top] left) pad_l_ -> pad_left_
     //  conv_param_->pad_r_ = int_padding_r[0];  // padding_r ([back, bottom], right) pad_r_ ->pad_right_
     conv_param_->group_ = group;
-    //  conv_param_->tile_num_;
-    //  conv_param_->input_unit_;
-    //  conv_param_->output_unit_;
     conv_param_->input_batch_ = src_shape[0];
     conv_param_->input_h_ = src_shape[2];
     conv_param_->input_w_ = src_shape[3];
@@ -312,6 +309,7 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 int Conv2dCPUKernel::RunImpl(int task_id) {
   auto ori_input_data = src_ptr;
   auto output_addr = dst_ptr;
+  MS_LOG(INFO) <<"RunImpl id:"<< task_id;
   ConvFp32(ori_input_data, packed_input_, packed_weight_, reinterpret_cast<float *>(bias_data_), col_major_input_,
            output_addr, task_id, conv_param_);
   return 0;
