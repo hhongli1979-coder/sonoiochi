@@ -26,20 +26,20 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-constexpr auto kNameSoftMax = "SoftMax";
-class SoftMax : public PrimitiveC {
+constexpr auto kNameSoftmax = "Softmax";
+class Softmax : public PrimitiveC {
  public:
-  SoftMax() : PrimitiveC(kNameSoftMax) { InitIOName({"x"}, {"output"}); }
-  ~SoftMax() = default;
-  MS_DECLARE_PARENT(SoftMax, PrimitiveC);
+  Softmax() : PrimitiveC(kNameSoftmax) { InitIOName({"x"}, {"output"}); }
+  ~Softmax() = default;
+  MS_DECLARE_PARENT(Softmax, PrimitiveC);
   void Init(const int64_t axis = -1);
   void set_axis(const std::vector<int64_t> &axis);
   std::vector<int64_t> get_axis() const;
 };
 
-AbstractBasePtr SoftMaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr SoftmaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args);
-using PrimSoftMaxPtr = std::shared_ptr<SoftMax>;
+using PrimSoftmaxPtr = std::shared_ptr<Softmax>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SOFTMAX_H_
