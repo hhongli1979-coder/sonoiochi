@@ -374,10 +374,10 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   if (inputs_value.empty()) {
     return;
   }
-  if (inputs_value.size() != paras.size()) {
-    MS_LOG(EXCEPTION) << "Parameter size:" << paras.size() << " is not equal to inputs size:" << inputs_value.size();
+  if (inputs_value.size() > paras.size()) {
+    MS_LOG(EXCEPTION) << "Parameter size:" << paras.size() << " but inputs size:" << inputs_value.size();
   }
-  for (size_t i = 0; i < paras.size(); i++) {
+  for (size_t i = 0; i < inputs_value.size(); i++) {
     auto para_ref_size = manager->node_users()[paras[i]].size();
     auto input_value = inputs_value[i];
     if (para_ref_size > 0 && input_value.first != nullptr) {
