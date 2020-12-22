@@ -34,7 +34,7 @@ class SoftmaxOpenCLKernel : public OpenCLKernel {
 
   ~SoftmaxOpenCLKernel() override = default;
   int Run() override;
-  int Prepare() override;
+  int Init() override;
   int CheckSpecs() override;
   void SetConstArgs() override;
   void SetGlobalLocal() override;

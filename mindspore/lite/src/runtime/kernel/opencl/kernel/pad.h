@@ -33,7 +33,7 @@ class PadOpenCLKernel : public OpenCLKernel {
       : OpenCLKernel(parameter, inputs, outputs), param_(reinterpret_cast<PadParameter *>(op_parameter_)) {}
   ~PadOpenCLKernel() override = default;
 
-  int CheckSpecs() override;
+  int Init() override;
 
   int Prepare() override;
   void SetConstArgs() override;

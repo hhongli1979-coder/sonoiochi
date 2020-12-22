@@ -31,7 +31,7 @@ using mindspore::schema::PrimitiveType_LayerNorm;
 
 namespace mindspore::kernel {
 
-int LayerNormOpenCLKernel::CheckSpecs() {
+int LayerNormOpenCLKernel::Init() {
   auto param = reinterpret_cast<LayerNormParameter *>(this->op_parameter_);
   if (param->elementwise_mode_ == ELEMENTWISE_PER_CHANNEL) {
     if (in_tensors_.size() != 3) {
@@ -245,6 +245,6 @@ int LayerNormOpenCLKernel::Run() {
   return RET_OK;
 }
 
-REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_LayerNorm, OpenCLKernelCreator<LayerNormOpenCLKernel>)
-REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_LayerNorm, OpenCLKernelCreator<LayerNormOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_LayerNorm, LiteKernelCreator<LayerNormOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_LayerNorm, LiteKernelCreator<LayerNormOpenCLKernel>)
 }  // namespace mindspore::kernel

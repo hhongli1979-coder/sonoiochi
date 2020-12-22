@@ -34,7 +34,7 @@ class Conv2DOpenCLKernel : public OpenCLKernel {
       : OpenCLKernel(parameter, inputs, outputs), param_(reinterpret_cast<ConvParameter *>(parameter)) {}
   ~Conv2DOpenCLKernel() override = default;
 
-  int CheckSpecs() override;
+  int Init() override;
 
   int Prepare() override;
   void SetGlobalLocal() override;

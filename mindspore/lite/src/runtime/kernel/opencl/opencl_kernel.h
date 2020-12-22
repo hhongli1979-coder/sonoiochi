@@ -167,9 +167,8 @@ class OpenCLKernel : public LiteKernel {
   int PostProcess() override;
   int ReSize() override { return RET_ERROR; }
   int Run() override { return RET_ERROR; }
+  int Init() { return RET_OK; }
 
-  virtual int CheckSpecs() { return RET_ERROR; }
-  virtual int InitWeights() { return RET_OK; }
   virtual void SetConstArgs() {}
   virtual void SetGlobalLocal() {}
   virtual int GetGlobalSize(size_t idx, std::vector<size_t> *global_size) { return RET_ERROR; }
@@ -215,25 +214,6 @@ class OpenCLKernel : public LiteKernel {
   lite::opencl::OpenCLRuntimeWrapper ocl_runtime_wrap_;
   static inline std::map<std::string, BaseTuningParameter> tuned_param_cache_;
 };
-template <class T>
-kernel::LiteKernel *OpenCLKernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                        const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                        const lite::InnerContext *ctx, const kernel::KernelKey &desc,
-                                        const mindspore::lite::PrimitiveC *primitive) {
-  auto *kernel = new (std::nothrow) T(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
-  if (kernel == nullptr) {
-    MS_LOG(ERROR) << "kernel " << opParameter->name_ << "is nullptr.";
-    free(opParameter);
-    return nullptr;
-  }
-  auto ret = kernel->CheckSpecs();
-  if (ret != mindspore::lite::RET_OK) {
-    MS_LOG(ERROR) << "Check " << opParameter->name_ << " specification failed!";
-    delete kernel;
-    return nullptr;
-  }
-  return kernel;
-}
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_OPENCL_KERNEL_H_

@@ -90,7 +90,7 @@ int SparseToDenseOpenCLKernel::InitWeights() {
   return RET_OK;
 }
 
-int SparseToDenseOpenCLKernel::CheckSpecs() {
+int SparseToDenseOpenCLKernel::Init() {
   if (in_tensors_.size() < 3 || out_tensors_.at(0)->shape().size() > 4) {
     MS_LOG(ERROR) << " only support out_tensors_ dim <= 4 and in_tensors_.size >= 3";
     return RET_ERROR;
@@ -213,6 +213,6 @@ int SparseToDenseOpenCLKernel::Run() {
   return RET_OK;
 }
 
-REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_SparseToDense, OpenCLKernelCreator<SparseToDenseOpenCLKernel>);
-REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_SparseToDense, OpenCLKernelCreator<SparseToDenseOpenCLKernel>);
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_SparseToDense, LiteKernelCreator<SparseToDenseOpenCLKernel>);
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_SparseToDense, LiteKernelCreator<SparseToDenseOpenCLKernel>);
 }  // namespace mindspore::kernel

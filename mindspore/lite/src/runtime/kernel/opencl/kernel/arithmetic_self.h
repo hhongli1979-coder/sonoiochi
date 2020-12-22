@@ -49,7 +49,7 @@ class ArithmeticSelfOpenCLKernel : public OpenCLKernel {
 
   int Prepare() override;
 
-  int CheckSpecs() override;
+  int Init() override;
   void SetConstArgs() override { ocl_runtime_->SetKernelArg(kernel_, 2, output_shape_); }
   void SetGlobalLocal() override;
 

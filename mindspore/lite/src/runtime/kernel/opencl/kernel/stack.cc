@@ -63,7 +63,7 @@ void StackGetWorkGroup(const std::vector<size_t> &global, std::vector<size_t> *l
   local->push_back(z);
 }
 
-int StackOpenCLKernel::CheckSpecs() {
+int StackOpenCLKernel::Init() {
   auto param = reinterpret_cast<StackParameter *>(this->op_parameter_);
   axis_ = param->axis_;
   if (in_tensors_.size() != 2 && (axis_ != 0)) {
@@ -181,7 +181,7 @@ int StackOpenCLKernel::Run() {
   ocl_runtime_->RunKernel(kernel_, global_range_, local_range_, nullptr, &event_);
   return RET_OK;
 }
-REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Stack, OpenCLKernelCreator<StackOpenCLKernel>);
-REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Stack, OpenCLKernelCreator<StackOpenCLKernel>);
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Stack, LiteKernelCreator<StackOpenCLKernel>);
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Stack, LiteKernelCreator<StackOpenCLKernel>);
 
 }  // namespace mindspore::kernel

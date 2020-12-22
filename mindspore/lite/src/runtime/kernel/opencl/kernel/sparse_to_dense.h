@@ -36,7 +36,7 @@ class SparseToDenseOpenCLKernel : public OpenCLKernel {
   int InitWeights() override;
   void SetConstArgs() override;
   void SetGlobalLocal() override;
-  int CheckSpecs() override;
+  int Init() override;
 
  private:
   int InferShapeTo4D();

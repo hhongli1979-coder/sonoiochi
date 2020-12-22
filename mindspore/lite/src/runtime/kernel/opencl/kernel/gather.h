@@ -35,7 +35,7 @@ class GatherOpenCLKernel : public OpenCLKernel {
   int InitWeights() override;
   int Prepare() override;
 
-  int CheckSpecs() override;
+  int Init() override;
   void SetConstArgs() override;
   void SetGlobalLocal() override;
   int Tune() override { return lite::RET_OK; }
