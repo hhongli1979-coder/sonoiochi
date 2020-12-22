@@ -23,18 +23,20 @@
 #include "nnacl/matmul_parameter.h"
 #include "nnacl/op_base.h"
 
+typedef void (*MATMUL_DATA_TRANSFORM_FP32)(const float *src_ptr, float *dst_ptr, size_t row, size_t col);
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 void MatMulOpt(const float *a, const float *b, float *c, const float *bias, ActType act_type, int deep, int row,
                int col, size_t stride, int out_type);
 void MatVecMul(const float *a, const float *b, float *c, const float *bias, ActType act_type, int depth, int col);
-void RowMajor2ColMajor(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Row4Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Row6Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Row8Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Row12Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Row16Major(const float *src_ptr, float *dst_ptr, int row, int col);
+void RowMajor2ColMajor(const float *src_ptr, float *dst_ptr, size_t row, size_t col);
+void RowMajor2Row4Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col);
+void RowMajor2Row6Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col);
+void RowMajor2Row8Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col);
+void RowMajor2Row12Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col);
+void RowMajor2Row16Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col);
 void RowMajor2Col4Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col);
 void RowMajor2Col6Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col);
 void RowMajor2Col8Major(const float *src_ptr, float *dst_ptr, size_t row, size_t col);

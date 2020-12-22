@@ -33,7 +33,9 @@ class DeConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
   DeConvolutionCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                          const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                          const mindspore::lite::PrimitiveC *primitive)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {
+    InitPlatForm();
+  }
   ~DeConvolutionCPUKernel() override;
   int Init() override;
   int Run() override;
@@ -41,26 +43,31 @@ class DeConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
 
  public:
   int DoDeconv(int task_id);
+  int DeDeconvPost(int task_id);
 
  private:
   int InitRunBuf();
   void FreeRunBuf();
   int InitParam();
   int InitWeightBias();
+  void InitPlatForm();
 
  private:
   MatMulParameter *matmul_param_ = nullptr;
-  int input_plane_ = 0;
   int kernel_plane_ = 0;
   int output_plane_ = 0;
-  int thread_count_ = 1;
-  int thread_stride_ = 0;
+  int thread_count_ihw_ = 0;
+  int thread_count_ohw_ = 0;
+  int row_tile_ = 0;
+  int col_tile_ = 0;
+  std::mutex lock_;
   float *weight_ptr_ = nullptr;
   float *pack_input_ = nullptr;
-  float *pack_output_ = nullptr;
-  float *tmp_buffer_ = nullptr;
+  float *matmul_result_ = nullptr;
   float *input_ptr_ = nullptr;
   float *output_ptr_ = nullptr;
+  MATMUL_DATA_TRANSFORM_FP32 weight_transform_ = nullptr;
+  MATMUL_DATA_TRANSFORM_FP32 input_transform = nullptr;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_DECONVOLUTION_H_

@@ -68,6 +68,88 @@ void PostConvFuncFp32C4(const float *c4_out_ptr, float *out_ptr, const float *bi
   return;
 }
 
+void PostFuncBiasReluC(float *out_ptr, const float *bias_ptr, size_t plane, size_t channel, size_t relu_type) {
+  int hw_index = 0;
+#ifdef ENABLE_ARM
+  float32x4_t relu0v = vdupq_n_f32(0.f);
+  float32x4_t relu6v = vdupq_n_f32(6.f);
+  for (; hw_index < (int)plane - 8; hw_index += 8) {
+    int oc_index = 0;
+    float *tmp_out = out_ptr + hw_index * channel;
+    const float *tmp_bias = bias_ptr;
+    for (; oc_index < (int)channel - 4; oc_index += 4) {
+      float32x4_t valv1 = vld1q_f32(tmp_out + channel * 0);
+      float32x4_t valv2 = vld1q_f32(tmp_out + channel * 1);
+      float32x4_t valv3 = vld1q_f32(tmp_out + channel * 2);
+      float32x4_t valv4 = vld1q_f32(tmp_out + channel * 3);
+      float32x4_t valv5 = vld1q_f32(tmp_out + channel * 4);
+      float32x4_t valv6 = vld1q_f32(tmp_out + channel * 5);
+      float32x4_t valv7 = vld1q_f32(tmp_out + channel * 6);
+      float32x4_t valv8 = vld1q_f32(tmp_out + channel * 7);
+      float32x4_t biasv = vld1q_f32(tmp_bias);
+      valv1 = vaddq_f32(valv1, biasv);
+      valv2 = vaddq_f32(valv2, biasv);
+      valv3 = vaddq_f32(valv3, biasv);
+      valv4 = vaddq_f32(valv4, biasv);
+      valv5 = vaddq_f32(valv5, biasv);
+      valv6 = vaddq_f32(valv6, biasv);
+      valv7 = vaddq_f32(valv7, biasv);
+      valv8 = vaddq_f32(valv8, biasv);
+      if ((relu_type == ActType_Relu || relu_type == ActType_Relu6)) {
+        valv1 = vmaxq_f32(valv1, relu0v);
+        valv2 = vmaxq_f32(valv2, relu0v);
+        valv3 = vmaxq_f32(valv3, relu0v);
+        valv4 = vmaxq_f32(valv4, relu0v);
+        valv5 = vmaxq_f32(valv5, relu0v);
+        valv6 = vmaxq_f32(valv6, relu0v);
+        valv7 = vmaxq_f32(valv7, relu0v);
+        valv8 = vmaxq_f32(valv8, relu0v);
+      } else if (relu_type == ActType_Relu6) {
+        valv1 = vminq_f32(valv1, relu6v);
+        valv2 = vminq_f32(valv2, relu6v);
+        valv3 = vminq_f32(valv3, relu6v);
+        valv4 = vminq_f32(valv4, relu6v);
+        valv5 = vminq_f32(valv5, relu6v);
+        valv6 = vminq_f32(valv6, relu6v);
+        valv7 = vminq_f32(valv7, relu6v);
+        valv8 = vminq_f32(valv8, relu6v);
+      }
+      vst1q_f32(tmp_out + channel * 0, valv1);
+      vst1q_f32(tmp_out + channel * 1, valv2);
+      vst1q_f32(tmp_out + channel * 2, valv3);
+      vst1q_f32(tmp_out + channel * 3, valv4);
+      vst1q_f32(tmp_out + channel * 4, valv5);
+      vst1q_f32(tmp_out + channel * 5, valv6);
+      vst1q_f32(tmp_out + channel * 6, valv7);
+      vst1q_f32(tmp_out + channel * 7, valv8);
+      tmp_bias += 4;
+      tmp_out += 4;
+    }
+    for (; oc_index < (int)channel; oc_index++) {
+      for (int i = 0; i < 8; i++) {
+        float value = tmp_out[i * channel];
+        value += tmp_bias[0];
+        value = (relu_type == ActType_Relu || relu_type == ActType_Relu6) ? (MSMAX(0.f, value)) : (value);
+        value = (relu_type == ActType_Relu6) ? (MSMIN(6.f, value)) : (value);
+        tmp_out[i * channel] = value;
+      }
+      tmp_bias += 1;
+      tmp_out += 1;
+    }
+  }
+#endif
+  for (; hw_index < (int)plane; hw_index++) {
+    for (int oc_index = 0; oc_index < channel; oc_index++) {
+      float value = out_ptr[hw_index * channel + oc_index];
+      value += bias_ptr[oc_index];
+      value = (relu_type == ActType_Relu || relu_type == ActType_Relu6) ? (MSMAX(0.f, value)) : (value);
+      value = (relu_type == ActType_Relu6) ? (MSMIN(6.f, value)) : (value);
+      out_ptr[hw_index * channel + oc_index] = value;
+    }
+  }
+  return;
+}
+
 #if !defined(ENABLE_ARM) && !defined(ENABLE_SSE)
 void WinogradTransLeft(const float *S, const float *B, float *M, size_t w, size_t h, size_t k, size_t length) {
   const int unitStep = 4 * length;
