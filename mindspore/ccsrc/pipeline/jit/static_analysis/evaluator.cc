@@ -103,13 +103,21 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
     }
     return FOLLOW;
   });
+  bool isolate_node_propagate_flag = false;
   for (const auto &node : all_nodes) {
     AnfNodeConfigPtr node_conf = engine->MakeConfig(node, graph_context_);
     MS_LOG(DEBUG) << "Analysis node begin, func graph: " << fg.get() << fg->ToString()
                   << ", node_conf: " << node_conf->ToString();
-    ret_base = engine->GetEvaluatedValue(node_conf)->abstract();
+    auto node_eval_result = engine->GetEvaluatedValue(node_conf);
+    ret_base = node_eval_result->abstract();
     MS_LOG(DEBUG) << "Analysis node end, func graph: " << fg.get() << fg->ToString()
                   << ", node_conf: " << node_conf->ToString() << ", abstract: " << ret_base->ToString();
+    if (node->isa<CNode>()) {
+      isolate_node_propagate_flag |= node_eval_result->HasIsolateNodesPropagateCNodeFlag();
+      MS_LOG(DEBUG) << "Check isolate_nodes flag for node: " << node->DebugString()
+                    << ", abstract: " << ret_base->ToString()
+                    << ", flag: " << node_eval_result->HasIsolateNodesPropagateCNodeFlag();
+    }
   }
   // Analysis for isolate nodes;
   for (auto &node : fg->isolate_nodes()) {
@@ -127,9 +135,14 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
                 << ", is stub: " << fg->stub();
 
   if (fg->stub()) {
-    return std::make_shared<EvalResult>(std::make_shared<AbstractUndetermined>(), std::make_shared<AttrValueMap>());
+    ret_base = std::make_shared<AbstractUndetermined>();
   }
-  return std::make_shared<EvalResult>(ret_base, std::make_shared<AttrValueMap>());
+  auto eval_result = std::make_shared<EvalResult>(ret_base, std::make_shared<AttrValueMap>());
+  if (isolate_node_propagate_flag) {
+    eval_result->SetIsolateNodesPropagateCNodeFlag(true);
+    eval_result->SetIsolateNodesPropagateFuncGraphFlag(true);
+  }
+  return eval_result;
 }
 
 AbstractBasePtrList FuncGraphEvaluator::NormalizeArgs(const AbstractBasePtrList &args_spec_list) const {

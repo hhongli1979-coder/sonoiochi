@@ -158,6 +158,8 @@ class ExchangeSwitchDependValue : public OptimizerCaller {
     if (!node->isa<CNode>() || node->func_graph() == nullptr) {
       return nullptr;
     }
+    ScopePtr scope = node->cast<CNodePtr>()->scope();
+    ScopeGuard scope_guard(scope);
 
     PatternNode<AnfNodePtr> cond, true_br, false_br, v, x;
     MATCH_REPLACE_IF(node, PPrimitive(prim::kPrimSwitch, PPrimitive(prim::kPrimDepend, v, x), true_br, false_br),
