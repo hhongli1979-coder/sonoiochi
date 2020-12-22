@@ -445,8 +445,10 @@ class SideEffectPrintInHighOrdeAddnNet(Cell):
         return grad_out
 
 
-# error: high order
-@pytest.mark.skip(reason="Not Supported Now")
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_side_effect_high_order_print_in_high_order_net():
     print_file = os.getcwd()+"/test_side_effect_high_order_print_in_high_order_net.data"
     context.set_context(print_file_path=print_file)
