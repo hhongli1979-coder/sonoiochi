@@ -61,17 +61,22 @@ def _generate_indices_from_tuple(data, tuple_index, op_name):
     """Generate an indices tensor from a tuple that contains slice, int, ellipsis, tensor."""
     data_shape = F.shape(data)
     indexes_types = hyper_map(F.typeof, tuple_index)
-    int_positions, _ = const_utils.get_pos_of_int_sequence(indexes_types)
+    int_positions, sequence_positions = const_utils.get_pos_of_int_sequence(indexes_types)
     tuple_index_new = ()
     tuple_len = len(tuple_index)
     for i in range(tuple_len):
         index = tuple_index[i]
         shape = data_shape[i]
         if i in int_positions:
-            index = const_utils.check_and_transform_int_index(index, shape, op_name)
-            tuple_index_new += (F.scalar_to_tensor(index, mstype.int32),)
+            int_index = const_utils.check_and_transform_int_index(index, shape, op_name)
+            tensor_index = F.scalar_to_tensor(int_index, mstype.int32)
+            tuple_index_new += (tensor_index,)
+        elif i in sequence_positions:
+            sequence_index = const_utils.transform_sequence_index(index, shape, op_name)
+            tensor_index = F.tuple_to_array(sequence_index)
+            tuple_index_new += (tensor_index,)
         else:
-            tuple_index_new += (tuple_index[i],)
+            tuple_index_new += (index,)
     indexes_types = hyper_map(F.typeof, tuple_index_new)
     tensor_positions, slice_positions, ellipsis_position = \
         const_utils.separate_mixed_tensors_index(indexes_types, op_name)
