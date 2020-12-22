@@ -36,6 +36,8 @@ class Conv2dCPUKernel : public MKLCPUKernel {
               const std::vector<AddressPtr> &outputs) override;
   int RunImpl(int task_id);
  private:
+  ConvParameter *conv_param_ = nullptr;
+  ConvQuantArg *conv_quant_arg_ = nullptr;
   std::vector<size_t> src_shape;
   std::vector<size_t> weight_shape;
   std::vector<size_t> dst_shape;
