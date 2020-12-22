@@ -22,7 +22,7 @@
 #include <vector>
 #include <set>
 #include "src/ops/primitive_c.h"
-#include "mindspore/lite/tools/converter/quantizer/general_bitpacking.h"
+#include "mindspore/lite/tools/converter/quantizer/bitpacking.h"
 #include "src/common/utils.h"
 #include "abstract/abstract_value.h"
 #include "securec/include/securec.h"
@@ -30,9 +30,7 @@
 using std::string;
 using std::vector;
 
-namespace mindspore {
-namespace lite {
-namespace quant {
+namespace mindspore::lite::quant {
 const std::vector<schema::PrimitiveType> QuantStrategy::conv_types = {
   schema::PrimitiveType_DeConv2D, schema::PrimitiveType_DeDepthwiseConv2D, schema::PrimitiveType_Conv2D,
   schema::PrimitiveType_DepthwiseConv2D};
@@ -42,6 +40,7 @@ QuantStrategy::QuantStrategy(size_t weightSize, size_t convWeightQuantChannelThr
     : mWeightSize(weightSize), mConvWeightQuantChannelThreshold(convWeightQuantChannelThreshold) {}
 
 bool QuantStrategy::CanConvOpQuantized(const CNodePtr &node) const {
+  MS_ASSERT(node != nullptr);
   auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(node->input(0));
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "primitive_c is nullptr";
@@ -53,7 +52,6 @@ bool QuantStrategy::CanConvOpQuantized(const CNodePtr &node) const {
   if (node->size() < 3) {
     return false;
   }
-
   auto inputNode = node->input(2);
   if (!inputNode->isa<Parameter>()) {
     return false;
@@ -63,7 +61,6 @@ bool QuantStrategy::CanConvOpQuantized(const CNodePtr &node) const {
   if (abstract_base == nullptr) {
     return false;
   }
-
   if (!utils::isa<abstract::ShapePtr>(abstract_base->GetShapeTrack())) {
     MS_LOG(INFO) << "Shape of Abstract of parameter should be ShapePtr " << paramNode->name();
     return false;
@@ -81,22 +78,21 @@ bool QuantStrategy::CanConvOpQuantized(const CNodePtr &node) const {
     MS_LOG(INFO) << "channel less mConvWeightQuantChannelThreshold!" << weight_shape[0];
     return false;
   }
-
   return true;
 }
 
 bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
+  MS_ASSERT(node != nullptr);
   if (!node->isa<CNode>()) {
     return false;
   }
   auto cnode = std::dynamic_pointer_cast<CNode>(node);
   auto type = NodePrimitiveType(cnode);
   static const std::vector<schema::PrimitiveType> int8OpList = {
-    schema::PrimitiveType_Nchw2Nhwc,
-    schema::PrimitiveType_Nhwc2Nchw,
     schema::PrimitiveType_Conv2D,
     schema::PrimitiveType_DepthwiseConv2D,
     schema::PrimitiveType_Add,
+    schema::PrimitiveType_Mul,
     schema::PrimitiveType_Pooling,
     schema::PrimitiveType_Concat,
     schema::PrimitiveType_Split,
@@ -108,7 +104,10 @@ bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
     schema::PrimitiveType_DeDepthwiseConv2D,
     schema::PrimitiveType_DeConv2D,
     schema::PrimitiveType_Activation,
+    schema::PrimitiveType_Transpose,
     schema::PrimitiveType_Eltwise,
+    schema::PrimitiveType_Gather,
+    schema::PrimitiveType_LayerNorm,
   };
   bool contain = IsContain(int8OpList, type);
   if (!contain) {
@@ -119,6 +118,7 @@ bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
 }
 
 bool QuantStrategy::CanMulOpQuantized(const CNodePtr &node) const {
+  MS_ASSERT(node != nullptr);
   auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(node->input(0));
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "primitive_c is nullptr";
@@ -208,7 +208,15 @@ STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, doubl
 
   auto quantMinFloat = static_cast<double>(quant_min);
   auto quantMaxFloat = static_cast<double>(quant_max);
+  if (fabs(quantMaxFloat - quantMinFloat) <= 0.0f) {
+    MS_LOG(ERROR) << "divisor cannot be 0";
+    return RET_ERROR;
+  }
   double scale = (mMax - mMin) / (quantMaxFloat - quantMinFloat);
+  if (fabs(scale) <= 0.0f) {
+    MS_LOG(ERROR) << "divisor 'scale' cannot be 0";
+    return RET_ERROR;
+  }
   const double zeroPointFromMin = quantMinFloat - mMin / scale;
   int zeroPoint = static_cast<int32_t>(std::round(zeroPointFromMin));
 
@@ -260,7 +268,15 @@ STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, doubl
   const int8_t quantMax = std::numeric_limits<int8_t>::max();
   auto quantMinFloat = static_cast<double>(quantMin);
   auto quantMaxFloat = static_cast<double>(quantMax);
+  if (fabs(quantMaxFloat - quantMinFloat) <= 0.0f) {
+    MS_LOG(ERROR) << "divisor cannot be 0";
+    return RET_ERROR;
+  }
   double scale = (mMax - mMin) / (quantMaxFloat - quantMinFloat);
+  if (fabs(scale) <= 0.0f) {
+    MS_LOG(ERROR) << "divisor 'scale' cannot be 0";
+    return RET_ERROR;
+  }
   const double zeroPointFromMin = quantMinFloat - mMin / scale;
   const double zeroPointFromMax = quantMaxFloat - mMax / scale;
   const double zpFromMinError = std::abs(quantMinFloat) + std::abs(mMin / scale);
@@ -292,38 +308,22 @@ STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, doubl
   return RET_OK;
 }
 
-STATUS PostBitPack(float *weight, size_t shapeSize, size_t bitNum) {
-  auto *rawDatas = reinterpret_cast<uint8_t *>(weight);
-  vector<uint8_t> qDatas(rawDatas, rawDatas + shapeSize);
-  vector<uint8_t> qDatas_packed;
-  if (bitNum < 8 && bitNum > 1) {
-    BitPack weight_bitpack(bitNum);
-    weight_bitpack.BitPacking(qDatas, qDatas_packed);
-    if (EOK != memcpy_s(rawDatas, shapeSize, &qDatas_packed[0], shapeSize)) {
-      MS_LOG(ERROR) << "PostBitPack memcpy_s qDatas_packed failed";
-      return RET_ERROR;
-    }
-  } else if (bitNum == 8) {
-    if (EOK != memcpy_s(rawDatas, shapeSize, &qDatas[0], shapeSize)) {
-      MS_LOG(ERROR) << "PostBitPack memcpy_s qDatas failed";
-      return RET_ERROR;
-    }
-  } else {
-    MS_LOG(ERROR) << "bitNum must be between 0 and 8 : " << bitNum;
-    return RET_ERROR;
-  }
-
-  return RET_OK;
-}
-
 static bool SearchLowerBound(const std::vector<float> &data, const size_t &index, const float &max_tmp, float *min_tmp,
                              size_t *min_idx) {
   size_t length = data.size();
   if (max_tmp - data.at(index) < delta) {
     return false;
   }
+  if (fabs(max_tmp - *min_tmp) <= 0.0f || fabs(length - *min_idx) <= 0.0f) {
+    MS_LOG(ERROR) << "divisor cannot be 0";
+    return false;
+  }
   float range_ratio = (data.at(index) - *min_tmp) / (max_tmp - *min_tmp);
   float index_ratio = static_cast<float>(index - *min_idx) / (length - *min_idx);
+  if (fabs(index_ratio) <= 0.0f) {
+    MS_LOG(ERROR) << "divisor cannot be 0";
+    return false;
+  }
   if (index_ratio > 0 && range_ratio / index_ratio > ratio) {
     *min_idx = index;
     *min_tmp = data.at(index);
@@ -337,8 +337,16 @@ static bool SearchUpperBound(const std::vector<float> &data, const size_t &index
   if (data.at(index) - min_tmp < delta) {
     return false;
   }
+  if (fabs(*max_tmp - min_tmp) <= 0.0f || fabs(length - *max_idx) <= 0.0f) {
+    MS_LOG(ERROR) << "divisor cannot be 0";
+    return false;
+  }
   float range_ratio = (*max_tmp - data.at(index)) / (*max_tmp - min_tmp);
   float index_ratio = static_cast<float>(index - *max_idx) / (length - *max_idx);
+  if (fabs(index_ratio) <= 0.0f) {
+    MS_LOG(ERROR) << "divisor cannot be 0";
+    return false;
+  }
   if (index_ratio > 0 && range_ratio / index_ratio > ratio) {
     *max_idx = index;
     *max_tmp = data.at(index);
@@ -350,7 +358,7 @@ static float CalPercentile(const std::vector<float> &datas, const int &outlier_p
   const int size = datas.size();
   float val = outlier_percent / 100.0 * size;
   int index = std::ceil(val);
-  float result = 0.0;
+  float result;
   if (index - val > 0) {
     result = datas.at(index - 1);
   } else {
@@ -396,6 +404,7 @@ static std::vector<float> InitClusters(float *data, size_t elem_count, size_t k)
     return clusters;
   }
   // init cluster
+  MS_ASSERT(k != 1);
   float ratio = static_cast<float>(data_unique.size()) / (k - 1);
   std::sort(data_unique.begin(), data_unique.end());
   for (size_t i = 0; i < k; i++) {
@@ -410,6 +419,8 @@ static std::vector<float> InitClusters(float *data, size_t elem_count, size_t k)
 }
 
 std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epochs, schema::QuantParamT *quantParam) {
+  MS_ASSERT(data != nullptr);
+  MS_ASSERT(quantParam != nullptr);
   std::vector<float> clusters = InitClusters(data, elem_count, k);
   std::vector<int8_t> clusters_index{};
   double error{0};
@@ -434,7 +445,7 @@ std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epoc
       clusters_data[index].emplace_back(data[i]);
     }
     for (size_t j = 0; j < clusters.size(); j++) {
-      if (clusters_data[j].size() > 0) {
+      if (!clusters_data[j].empty()) {
         clusters[j] = std::accumulate(clusters_data[j].begin(), clusters_data[j].end(), 0.0) / clusters_data[j].size();
       }
     }
@@ -443,17 +454,16 @@ std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epoc
       error_cur += pow(data[j] - clusters[clusters_index[j]], 2);
     }
     error_cur = pow(error_cur / elem_count, 0.5);
-    if (std::abs((error_cur - error) / error_cur) < 1e-6) {
+    if (std::abs((error_cur - error) / error_cur) <= 0.0f) {
       break;
     }
     error = error_cur;
   }
   // update data
-  quantParam->clusters = clusters;
   return clusters_index;
 }
 
-schema::PrimitiveType NodePrimitiveType(CNodePtr cnode) {
+schema::PrimitiveType NodePrimitiveType(const CNodePtr &cnode) {
   if (cnode == nullptr) {
     MS_LOG(ERROR) << "cnode is null";
     return schema::PrimitiveType_NONE;
@@ -465,6 +475,4 @@ schema::PrimitiveType NodePrimitiveType(CNodePtr cnode) {
   }
   return (schema::PrimitiveType)primitive_c->Type();
 }
-}  // namespace quant
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite::quant

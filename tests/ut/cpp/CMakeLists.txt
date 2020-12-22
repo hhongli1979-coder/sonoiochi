@@ -56,6 +56,7 @@ if(ENABLE_MINDDATA)
             ./utils/*.cc
             ./vm/*.cc
             ./ps/*.cc
+            ./cxx_api/*.cc
             )
    
     if(NOT ENABLE_PYTHON)
@@ -75,8 +76,6 @@ else()
         endif()
     endforeach ()
 endif()
-# serving ut
-add_subdirectory(serving)
 
 file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/pybind_api/*.cc"
@@ -109,6 +108,7 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/backend/kernel_compiler/cpu/sparse_apply_proximal_adagrad_cpu_kernel.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/cpu/unique_cpu_kernel.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/cpu/unique_with_pad_cpu_kernel.cc"
+        "../../../mindspore/ccsrc/backend/kernel_compiler/cpu/adam_delta_cpu_kernel.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/akg/*.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/rts/*.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/hccl/*.cc"
@@ -137,6 +137,9 @@ list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/util.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/scheduler.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/optimizer_info.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/optimizer_info_builder.cc")
+list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/ps_cache/gpu/gpu_ps_cache.cc")
+list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/ps_cache/ascend/ascend_ps_cache.cc")
+list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/ps_cache/ps_cache_manager.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/backend/optimizer/gpu/batch_norm_add_relu_fusion.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/backend/optimizer/gpu/batch_norm_add_relu_grad_fusion.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/backend/optimizer/gpu/batch_norm_relu_fusion.cc")
@@ -146,8 +149,7 @@ add_library(_ut_mindspore_obj OBJECT ${MINDSPORE_SRC_LIST})
 add_library(_ut_ut_obj OBJECT ${UT_SRCS})
 add_dependencies(_ut_ut_obj engine-cache-server)
 add_executable(ut_tests $<TARGET_OBJECTS:_ut_ut_obj>
-                        $<TARGET_OBJECTS:_ut_mindspore_obj>
-                        $<TARGET_OBJECTS:_ut_serving_obj>)
+                        $<TARGET_OBJECTS:_ut_mindspore_obj>)
 
 if (ENABLE_GE)
     if(ENABLE_TRAIN)
@@ -176,15 +178,4 @@ if (USE_GLOG)
     target_link_libraries(ut_tests PRIVATE mindspore::glog)
 endif()
 
-target_link_libraries(ut_tests PRIVATE mindspore securec graph)
-
-# link grpc
-if (EXISTS ${grpc_ROOT}/lib64)
-    set(gRPC_DIR "${grpc_ROOT}/lib64/cmake/grpc")
-else ()
-    set(gRPC_DIR "${grpc_ROOT}/lib/cmake/grpc")
-endif ()
-find_package(gRPC CONFIG REQUIRED)
-target_link_libraries(ut_tests PRIVATE gRPC::grpc++)
-target_link_libraries(ut_tests PRIVATE gRPC::grpc++_reflection)
-target_link_libraries(ut_tests PRIVATE protobuf::libprotobuf)
+target_link_libraries(ut_tests PRIVATE mindspore mindspore_shared_lib securec graph)

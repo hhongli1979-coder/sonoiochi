@@ -18,6 +18,7 @@
 #include <string>
 #include <utility>
 #include <algorithm>
+#include <functional>
 #include "src/tensor.h"
 #include "securec/include/securec.h"
 #include "include/errorcode.h"
@@ -25,8 +26,8 @@
 namespace mindspore {
 namespace lite {
 #define kMaxMallocSize 1024 * 1024 * 100
-Tensor::Tensor(const TypeId data_type, const std::vector<int> &shape, const schema::Format &format, Category category)
-    : data_type_(data_type), shape_(shape), format_(format), category_(category) {}
+Tensor::Tensor(const TypeId data_type, std::vector<int> shape, const schema::Format &format, Category category)
+    : data_type_(data_type), shape_(std::move(shape)), format_(format), category_(category) {}
 
 Tensor::Tensor(const Tensor &tensor) {
   auto ret = CopyTensor(tensor, true);
@@ -35,13 +36,13 @@ Tensor::Tensor(const Tensor &tensor) {
   }
 }
 
-int Tensor::CopyTensorData(const Tensor &srcTensor) {
-  if (srcTensor.data_ == nullptr) {
-    MS_LOG(ERROR) << "data of srcTensor is nullptr";
+int Tensor::CopyTensorData(const Tensor &src_tensor) {
+  if (src_tensor.data_ == nullptr) {
+    MS_LOG(ERROR) << "data of src tensor is nullptr";
     return RET_PARAM_INVALID;
   }
   size_t data_size = this->Size();
-  MS_ASSERT(data_size == srcTensor.Size());
+  MS_ASSERT(data_size == src_tensor.Size());
   if (this->data_ == nullptr) {
     if (data_size > kMaxMallocSize) {
       MS_LOG(ERROR) << "Malloc size is too big while coping data, " << data_size << " bytes";
@@ -53,17 +54,17 @@ int Tensor::CopyTensorData(const Tensor &srcTensor) {
       return RET_ERROR;
     }
   }
-  memcpy(this->data_, srcTensor.data_, data_size);
+  memcpy(this->data_, src_tensor.data_, data_size);
   return RET_OK;
 }
 
-int Tensor::CopyTensor(const Tensor &srcTensor, bool copyData) {
-  this->data_type_ = srcTensor.data_type_;
-  this->shape_ = srcTensor.shape_;
-  this->category_ = srcTensor.category_;
-  this->format_ = srcTensor.format_;
-  if (copyData) {
-    auto ret = CopyTensorData(srcTensor);
+int Tensor::CopyTensor(const Tensor &src_tensor, bool copy_data) {
+  this->data_type_ = src_tensor.data_type_;
+  this->shape_ = src_tensor.shape_;
+  this->category_ = src_tensor.category_;
+  this->format_ = src_tensor.format_;
+  if (copy_data) {
+    auto ret = CopyTensorData(src_tensor);
     if (0 != ret) {
       MS_LOG(ERROR) << "CopyTensorData error";
       return RET_ERROR;
@@ -208,10 +209,15 @@ int32_t Tensor::Width() const {
 }
 
 size_t Tensor::Size() const {
-  size_t size = DataTypeSize(this->data_type_);
-  size *= (format_ == schema::Format::Format_NC4HW4 || format_ == schema::Format::Format_NHWC4) ? ElementsC4Num()
-                                                                                                : ElementsNum();
-  return size;
+  size_t element_size = DataTypeSize(this->data_type_);
+  auto element_num = (format_ == schema::Format::Format_NC4HW4 || format_ == schema::Format::Format_NHWC4)
+                       ? ElementsC4Num()
+                       : ElementsNum();
+  if (element_num < 0) {
+    MS_LOG(ERROR) << "Element number of tensor should large than 0 : " << element_num;
+    return 0;
+  }
+  return element_size * element_num;
 }
 
 int Tensor::ElementsNum() const {
@@ -234,7 +240,7 @@ int32_t Tensor::ElementsC4Num() const {
   return result;
 }
 
-int Tensor::DimensionSize(size_t index) const {
+int Tensor::DimensionSize(const size_t index) const {
   int dim_size = -1;
   if (index < shape_.size()) {
     dim_size = shape_[index];
@@ -256,54 +262,19 @@ std::string Tensor::ToString() const {
   oss << std::endl << "Data:";
   switch (this->data_type_) {
     case kNumberTypeFloat32: {
-      auto data = static_cast<float *>(this->data_);
-      if (data == nullptr) {
-        return "Data of tensor is nullptr";
-      } else {
-        for (int i = 0; i < 40 && i < this->ElementsNum(); i++) {
-          oss << " " << data[i];
-        }
-      }
+      oss << DataToString<float>(this->data_c(), this->ElementsNum());
     } break;
     case kNumberTypeFloat16: {
-      auto data = static_cast<int16_t *>(this->data_);
-      if (data == nullptr) {
-        oss << " Data of tensor is nullptr";
-      } else {
-        for (int i = 0; i < 40 && i < this->ElementsNum(); i++) {
-          oss << " " << data[i];
-        }
-      }
+      oss << DataToString<int16_t>(this->data_c(), this->ElementsNum());
     } break;
     case kNumberTypeInt32: {
-      auto data = static_cast<int32_t *>(this->data_);
-      if (data == nullptr) {
-        oss << " Data of tensor is nullptr";
-      } else {
-        for (int i = 0; i < 40 && i < this->ElementsNum(); i++) {
-          oss << " " << data[i];
-        }
-      }
+      oss << DataToString<int32_t>(this->data_c(), this->ElementsNum());
     } break;
     case kNumberTypeInt16: {
-      auto data = static_cast<int16_t *>(this->data_);
-      if (data == nullptr) {
-        oss << " Data of tensor is nullptr";
-      } else {
-        for (int i = 0; i < 40 && i < this->ElementsNum(); i++) {
-          oss << " " << data[i];
-        }
-      }
+      oss << DataToString<int16_t>(this->data_c(), this->ElementsNum());
     } break;
     case kNumberTypeInt8: {
-      auto data = static_cast<int8_t *>(this->data_);
-      if (data == nullptr) {
-        oss << " Data of tensor is nullptr";
-      } else {
-        for (int i = 0; i < 40 && i < this->ElementsNum(); i++) {
-          oss << " " << static_cast<int32_t>(data[i]);
-        }
-      }
+      oss << DataToString<int8_t>(this->data_c(), this->ElementsNum());
     } break;
     default:
       oss << "Unsupported data type to print";
@@ -312,12 +283,12 @@ std::string Tensor::ToString() const {
   return oss.str();
 }
 
-int Tensor::MallocData(mindspore::lite::Allocator *allocator) {
+int Tensor::MallocData(const mindspore::lite::Allocator *allocator) {
   if (nullptr != this->data_) {
     return RET_OK;
   }
   if (allocator != nullptr) {
-    allocator_ = allocator;
+    allocator_ = const_cast<mindspore::lite::Allocator *>(allocator);
   }
   if (allocator_ == nullptr) {
     this->data_ = malloc(this->Size());
@@ -357,15 +328,13 @@ void *Tensor::MutableData() {
   return this->data_;
 }
 
-bool Tensor::IsConst() {
-  return (this->category_ == CONST_TENSOR || this->category_ == CONST_SCALAR) && this->data_ != nullptr;
-}
-
-bool Tensor::IsScalar() { return this->category_ == CONST_SCALAR && this->data_ != nullptr; }
-
 void Tensor::AddQuantParam(const QuantArg &quant_arg) { this->quant_params_.push_back(quant_arg); }
 
-std::vector<QuantArg> Tensor::GetQuantParams() const { return this->quant_params_; }
+std::vector<QuantArg> Tensor::quant_params() const { return this->quant_params_; }
+
+std::vector<float> Tensor::quant_clusters() const { return this->quant_clusters_; }
+
+void Tensor::set_quant_clusters(const std::vector<float> &clusters) { this->quant_clusters_ = clusters; }
 
 std::vector<tensor::MSTensor *> TensorVectorCast(const std::vector<Tensor *> &src) {
   std::vector<tensor::MSTensor *> target(src.size());

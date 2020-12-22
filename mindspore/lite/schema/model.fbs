@@ -18,6 +18,11 @@ include "ops.fbs";
 
 namespace mindspore.schema;
 
+// This corresponds to the version.
+file_identifier "MSL1";
+// File extension of any written files.
+file_extension "ms";
+
 enum NodeType: int {
     ValueNode,  // const
     Parameter,  // var
@@ -32,10 +37,9 @@ table QuantParam {
     narrowRange: bool = true;
     numBits: int = 8;
     inited: bool = false;
-    varCorr: double = 1;
-    meanCorr: double = 0;
+    varCorr: float = 1;
+    meanCorr: float = 0;
     dstDtype: int = 32;
-    clusters: [float];
 }
 
 table Tensor {
@@ -49,6 +53,8 @@ table Tensor {
     offset: int;
     data: [ubyte];
     quantParams: [QuantParam];
+    quantClusters: [float];
+    name: string;
 }
 
 union PrimitiveType {
@@ -66,7 +72,7 @@ union PrimitiveType {
     Resize,
     DetectionPostProcess,
     FullConnection,
-    Mean,
+    Mean,  // DEPRECATED
     DeConv2D,
     Scale,
     Reshape,
@@ -96,11 +102,11 @@ union PrimitiveType {
     Tile,
     Cast,
     Shape,
-    Nchw2Nhwc,
-    Nhwc2Nchw,
+    Nchw2Nhwc,  // DEPRECATED
+    Nhwc2Nchw,  // DEPRECATED
     QuantDTypeCast,
     Split,
-    Permute,
+    Permute,  // DEPRECATED
     FakeQuantWithMinMaxVars,
     Equal,
     Less,
@@ -234,6 +240,27 @@ union PrimitiveType {
     BinaryCrossEntropyGrad,
     BinaryCrossEntropy,
     LpNormalization,
+    DropoutGrad,
+    MaximumGrad,
+    MinimumGrad,
+    Switch,
+    Partial,
+    TensorListFromTensor,
+    TensorListStack,
+    TensorListGetItem,
+    TensorListSetItem,
+    TensorListReserve,
+    All,
+    Assert,
+    Adder,
+    SparseSoftmaxCrossEntropy,
+    SmoothL1Loss,
+    SmoothL1LossGrad,
+    SigmoidCrossEntropyWithLogits,
+    SigmoidCrossEntropyWithLogitsGrad,
+    Reciprocal,
+    Merge,
+    Mod,
 }
 
 enum QuantType: int {
@@ -256,6 +283,14 @@ table CNode {
     quantType: QuantType = QUANT_NONE;
 }
 
+table SubGraph {
+    name:string;
+    inputIndices: [uint];
+    outputIndices: [uint];
+    nodeIndices: [uint];
+    tensorIndices: [uint];
+}
+
 table MetaGraph {
     name: string;
     version: string;
@@ -265,7 +300,7 @@ table MetaGraph {
     mempoolSize: uint;
     nodes: [CNode];
     allTensors: [Tensor]; // weight + input + output
-    subGraph : [MetaGraph];
+    subGraph : [SubGraph];
 }
 
 root_type MetaGraph;

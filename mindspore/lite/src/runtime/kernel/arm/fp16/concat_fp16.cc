@@ -15,7 +15,7 @@
  */
 #include "src/runtime/kernel/arm/fp16/concat_fp16.h"
 #include "src/runtime/kernel/arm/fp16/common_fp16.h"
-#include "src/runtime/kernel/arm/fp32/concat.h"
+#include "src/runtime/kernel/arm/fp32/concat_fp32.h"
 #include "nnacl/fp16/concat_fp16.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -71,7 +71,7 @@ int ConcatFp16CPUKernel::MallocTmpBuffer() {
 void ConcatFp16CPUKernel::FreeTmpBuffer() {
   for (size_t i = 0; i < fp16_inputs_.size(); i++) {
     auto &in_tensor = in_tensors_.at(i);
-    auto in_ptr = fp16_inputs_.at(i);
+    auto &in_ptr = fp16_inputs_.at(i);
     if (in_tensor->data_type() == kNumberTypeFloat32 || in_tensor->data_type() == kNumberTypeFloat) {
       if (in_ptr != nullptr) {
         context_->allocator->Free(in_ptr);
@@ -102,13 +102,9 @@ int ConcatFp16CPUKernel::Run() {
 
   std::vector<std::vector<int>> shapes;
   for (size_t i = 0; i < input_num; ++i) {
-    const auto in_tensor = in_tensors_[i];
+    const auto in_tensor = in_tensors_.at(i);
     if (in_tensor->data_type() == kNumberTypeFloat || in_tensor->data_type() == kNumberTypeFloat32) {
       auto in_tensor_data = reinterpret_cast<float *>(in_tensor->MutableData());
-      if (in_tensor_data == nullptr) {
-        MS_LOG(ERROR) << "got nullptr when cast in_tensor to float ptr";
-        return RET_ERROR;
-      }
       Float32ToFloat16(in_tensor_data, fp16_inputs_[i], in_tensor->ElementsNum());
     } else {
       fp16_inputs_[i] = reinterpret_cast<float16_t *>(in_tensor->MutableData());
@@ -124,8 +120,8 @@ int ConcatFp16CPUKernel::Run() {
     fp16_output_ = reinterpret_cast<float16_t *>(out_tensors_.at(0)->MutableData());
   }
   int dtype_len = in_tensors_.at(0)->data_type() == kNumberTypeInt32 ? sizeof(int32_t) : sizeof(float16_t);
-  ConcatFp16(reinterpret_cast<void **>(fp16_inputs_.data()), input_num, axis_, inputs_output_shape.data(),
-             output_shape.size(), reinterpret_cast<void *>(fp16_output_), dtype_len);
+  ConcatFp16(reinterpret_cast<void **>(fp16_inputs_.data()), input_num, concat_param_->axis_,
+             inputs_output_shape.data(), output_shape.size(), reinterpret_cast<void *>(fp16_output_), dtype_len);
 
   if (out_tensors_.at(0)->data_type() == kNumberTypeFloat32 || out_tensors_.at(0)->data_type() == kNumberTypeFloat) {
     Float16ToFloat32(fp16_output_, reinterpret_cast<float *>(output_addr), out_tensors_.at(0)->ElementsNum());

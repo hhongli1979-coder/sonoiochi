@@ -79,17 +79,17 @@ int ArithmeticInt8CPUKernel::Init() {
   }
 
   auto *input0_tensor = in_tensors_.at(0);
-  auto in0_quant_args = input0_tensor->GetQuantParams();
+  auto in0_quant_args = input0_tensor->quant_params();
   quant_args_.in0_args_.scale_ = in0_quant_args.front().scale;
   quant_args_.in0_args_.zp_ = in0_quant_args.front().zeroPoint;
 
   auto *input1_tensor = in_tensors_.at(1);
-  auto in1_quant_args = input1_tensor->GetQuantParams();
+  auto in1_quant_args = input1_tensor->quant_params();
   quant_args_.in1_args_.scale_ = in1_quant_args.front().scale;
   quant_args_.in1_args_.zp_ = in1_quant_args.front().zeroPoint;
 
   auto *out_tensor = out_tensors_.at(kOutputIndex);
-  auto out_quant_args = out_tensor->GetQuantParams();
+  auto out_quant_args = out_tensor->quant_params();
   quant_args_.out_args_.scale_ = out_quant_args.front().scale;
   quant_args_.out_args_.zp_ = out_quant_args.front().zeroPoint;
   if (!InferShapeDone()) {
@@ -108,7 +108,7 @@ int ArithmeticInt8CPUKernel::DoArithmetic(int thread_id) {
   auto element_num = out_tensors_[0]->ElementsNum();
   auto param = reinterpret_cast<ArithmeticParameter *>(op_parameter_);
   if (param->broadcasting_ && arithmetic_run_ != nullptr) {
-    MS_ASSERT(opParameter->thread_num_ != 0);
+    MS_ASSERT(op_parameter_->thread_num_ != 0);
     int stride = UP_DIV(element_num, op_parameter_->thread_num_);
     int count = MSMIN(stride, element_num - stride * thread_id);
     if (count <= 0) {

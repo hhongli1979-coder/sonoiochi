@@ -19,7 +19,27 @@
 #include <utility>
 namespace mindspore::dataset {
 
-void RuntimeContext::AssignConsumer(std::unique_ptr<TreeConsumer> tree_consumer) {
+void RuntimeContext::AssignConsumer(std::shared_ptr<TreeConsumer> tree_consumer) {
   tree_consumer_ = std::move(tree_consumer);
 }
+Status NativeRuntimeContext::Terminate() {
+  MS_LOG(INFO) << "Terminating a NativeRuntime";
+  if (tree_consumer_ != nullptr) {
+    return TerminateImpl();
+  }
+  MS_LOG(WARNING) << "TreeConsumer was not initialized";
+  return Status::OK();
+}
+
+Status NativeRuntimeContext::TerminateImpl() {
+  CHECK_FAIL_RETURN_UNEXPECTED(tree_consumer_ != nullptr, " Tree Consumer is not initialized");
+  return tree_consumer_->Terminate();
+}
+
+NativeRuntimeContext::~NativeRuntimeContext() { TerminateImpl(); }
+
+TreeConsumer *RuntimeContext::GetConsumer() { return tree_consumer_.get(); }
+
+Status RuntimeContext::Init() { return GlobalInit(); }
+
 }  // namespace mindspore::dataset

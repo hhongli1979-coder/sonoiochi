@@ -464,7 +464,7 @@ class PPrimitive : public PBase<PPrimitive<TArgs...> > {
 template <typename T = AnfNodePtr>
 class PConstant : public PBase<PConstant<T> > {
  public:
-  explicit PConstant(const AnfNodePtr &as_node, const bool any_value = true, const int check_value = 0,
+  explicit PConstant(const AnfNodePtr &as_node, const bool any_value = true, const int64_t check_value = 0,
                      const bool is_scalar = false)
       : as_node_(as_node),
         captured_node_(as_node),
@@ -755,6 +755,9 @@ class PConstant : public PBase<PConstant<T> > {
       ShapeVector tensor_shape = tensor_abstract->shape()->shape();
       auto new_tensor_ptr = std::make_shared<tensor::Tensor>(tensor_type_ptr->type_id(), tensor_shape);
       size_t mem_size = GetTypeByte(tensor_type_ptr) * IntToSize(new_tensor_ptr->ElementsNum());
+      if (new_tensor_ptr->DataSize() < tensor_ptr->DataSize()) {
+        MS_EXCEPTION(ValueError) << "DataSize of new_tensor_ptr is smaller than DataSize of tensor_ptr";
+      }
       if ((tensor_type == TypeId::kNumberTypeFloat32) || (tensor_type == TypeId::kNumberTypeFloat) ||
           (tensor_type == TypeId::kNumberTypeFloat64)) {
         float *data = reinterpret_cast<float *>(tensor_ptr->data_c());
@@ -811,6 +814,9 @@ class PConstant : public PBase<PConstant<T> > {
   template <typename TM>
   void CalcByOperator(void *in_data_1, int in_data_1_size, void *in_data_2, int in_data_2_size, void **out_data,
                       int out_data_size, BinOperator bin_operator) const {
+    if (out_data_size <= 0) {
+      MS_EXCEPTION(ValueError) << "out_data_size should be greater than zeros";
+    }
     TM *data_1 = reinterpret_cast<TM *>(in_data_1);
     TM *data_2 = reinterpret_cast<TM *>(in_data_2);
     TM *data_out = new TM[out_data_size];
@@ -957,7 +963,7 @@ class PConstant : public PBase<PConstant<T> > {
   mutable AnfNodePtr as_node_;
   mutable AnfNodePtr captured_node_;
   bool any_value_{true};
-  int check_value_{0};
+  int64_t check_value_{0};
   bool is_scalar_{false};
   mutable bool is_new_value_node_{false};
   mutable bool captured_{false};

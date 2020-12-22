@@ -24,9 +24,7 @@
 using std::string;
 using std::vector;
 
-namespace mindspore {
-namespace lite {
-namespace quant {
+namespace mindspore::lite::quant {
 bool WeightQuantizer::IsPosNum(const std::string &str) {
   for (size_t i = 0; i < str.size(); i++) {
     if (str.at(i) < '0' || str.at(i) > '9') {
@@ -41,15 +39,20 @@ bool WeightQuantizer::IsPosNum(const std::string &str) {
 STATUS WeightQuantizer::WeightQuantInputCheck(const converter::Flags *config) {
   MS_ASSERT(config != nullptr);
   if (!WeightQuantizer::IsPosNum(config->quantWeightChannel)) {
-    MS_LOG(ERROR) << "convWeightQuantChannelThreshold must be valid pos num.";
+    MS_LOG(ERROR) << "quantWeightChannel must be valid pos num.";
     return RET_ERROR;
   }
   if (!WeightQuantizer::IsPosNum(config->quantWeightSize)) {
-    MS_LOG(ERROR) << "quantSize must be valid pos num.";
+    MS_LOG(ERROR) << "quantWeightSize must be valid pos num.";
     return RET_ERROR;
   }
-  if (!WeightQuantizer::IsPosNum(config->bitNum) || (config->bitNum != "8" && config->bitNum != "16")) {
-    MS_LOG(ERROR) << "bitNum must be valid pos num, current only support 8 or 16 bit weight quant.";
+  if (!WeightQuantizer::IsPosNum(config->bitNum)) {
+    MS_LOG(ERROR) << "bitNum must be valid pos num.";
+    return RET_ERROR;
+  }
+  int bitNum = std::stoi(config->bitNum);
+  if (bitNum <= 0 || bitNum > 16) {
+    MS_LOG(ERROR) << "bitNum should be more than 0 and less than 16 currently.";
     return RET_ERROR;
   }
   return RET_OK;
@@ -60,13 +63,16 @@ WeightQuantizer::WeightQuantizer(FuncGraphPtr graph, const string &weightSize,
   auto quantSize = static_cast<size_t>(std::stoull(weightSize));
   this->bitNum = static_cast<size_t>(std::stoull(bitNum));
   auto convQuantWeightChannelThreshold = static_cast<size_t>(std::stoull(convWeightChannelThreshold));
-  mStrategy.reset(new QuantStrategy(quantSize, convQuantWeightChannelThreshold));
+  mStrategy = std::make_unique<QuantStrategy>(quantSize, convQuantWeightChannelThreshold);
   quant_max = (1 << (unsigned int)(this->bitNum - 1)) - 1;
   quant_min = -(1 << (unsigned int)(this->bitNum - 1));
-  if (this->bitNum == 8) {
+  // parse type_id
+  if (this->bitNum > 0 && this->bitNum <= 8) {
     type_id = kNumberTypeInt8;
-  } else if (this->bitNum == 16) {
+  } else if (this->bitNum <= 16) {
     type_id = kNumberTypeInt16;
+  } else {
+    MS_LOG(ERROR) << "invalid input bits";
   }
 }
 
@@ -100,7 +106,6 @@ STATUS WeightQuantizer::DoConvQuantize(const std::list<CNodePtr> &nodes) {
       MS_LOG(ERROR) << "model weight data type invalid which is " << param_value->tensor_type();
       return RET_ERROR;
     }
-
     auto status = RET_ERROR;
     if (type_id == kNumberTypeInt8) {
       status = QuantFilter<int8_t>(param_value, primitive_c, QuantType_WeightQuant, quant_max, quant_min, bitNum, true);
@@ -125,9 +130,8 @@ STATUS WeightQuantizer::DoConvQuantize(const std::list<CNodePtr> &nodes) {
     }
     auto abstractTensor = utils::cast<abstract::AbstractTensorPtr>(abstractBase);
     abstractTensor->element()->set_type(TypeIdToType(type_id));
-    primitive_c->SetQuantType(schema::QuantType_WeightQuant);
+    primitive_c->set_quant_type(schema::QuantType_WeightQuant);
   }
-
   return RET_OK;
 }
 
@@ -204,14 +208,15 @@ STATUS WeightQuantizer::DoMulQuantize(const std::list<CNodePtr> &nodes) {
     }
     auto abstractTensor = utils::cast<abstract::AbstractTensorPtr>(abstractBase);
     abstractTensor->element()->set_type(TypeIdToType(type_id));
-    primitive_c->SetQuantType(schema::QuantType_WeightQuant);
+    primitive_c->set_quant_type(schema::QuantType_WeightQuant);
   }
 
   return RET_OK;
 }
 
 STATUS WeightQuantizer::DoQuantize(FuncGraphPtr funcGraph) {
-  auto ret = RET_OK;
+  MS_ASSERT(funcGraph != nullptr);
+  STATUS ret;
   auto cnodes = funcGraph->GetOrderedCnodes();
   ret = DoConvQuantize(cnodes);
   if (ret != RET_OK) {
@@ -225,6 +230,4 @@ STATUS WeightQuantizer::DoQuantize(FuncGraphPtr funcGraph) {
   }
   return ret;
 }
-}  // namespace quant
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite::quant

@@ -58,7 +58,7 @@ TFReaderOp::Builder::Builder()
   builder_data_schema_ = std::make_unique<DataSchema>();
 }
 
-bool ValidateFirstRowCrc(const std::string &filename) {
+bool TFReaderOp::ValidateFirstRowCrc(const std::string &filename) {
   std::ifstream reader;
   reader.open(filename);
   if (!reader) {
@@ -134,7 +134,7 @@ TFReaderOp::TFReaderOp(int32_t num_workers, int32_t worker_connector_size, int64
                        int64_t total_num_rows, std::vector<std::string> dataset_files_list,
                        std::unique_ptr<DataSchema> data_schema, int32_t op_connector_size,
                        std::vector<std::string> columns_to_load, bool shuffle_files, int32_t num_device,
-                       int32_t device_id, bool equal_rows_per_shard, std::shared_ptr<Sampler> sampler)
+                       int32_t device_id, bool equal_rows_per_shard, std::shared_ptr<SamplerRT> sampler)
     : ParallelOp(num_workers, op_connector_size, std::move(sampler)),
       device_id_(device_id),
       num_devices_(num_device),
@@ -745,7 +745,13 @@ Status TFReaderOp::LoadBytesList(const ColDescriptor &current_col, const dataeng
   }
 
   uint64_t max_size = 0;
-  for (uint32_t i = 0; i < bytes_list.value_size(); ++i) max_size = std::max(max_size, bytes_list.value(i).size());
+  for (uint32_t i = 0; i < bytes_list.value_size(); ++i) {
+#if defined(__APPLE__)
+    max_size = fmax(max_size, bytes_list.value(i).size());
+#else
+    max_size = std::max(max_size, bytes_list.value(i).size());
+#endif
+  }
 
   int64_t pad_size = max_size;
 
@@ -1067,26 +1073,5 @@ Status TFReaderOp::PrepareNodePostAction() {
   return Status::OK();
 }
 
-// Get Dataset size
-Status TFReaderOp::GetDatasetSize(int64_t *dataset_size) {
-  if (dataset_size_ > 0) {
-    *dataset_size = dataset_size_;
-    return Status::OK();
-  }
-  int64_t num_rows, sample_size;
-  num_rows = num_rows_;
-  if (num_rows_ <= 0) {
-    if (equal_rows_per_shard_) {
-      RETURN_IF_NOT_OK(CalculateNumRowsPerShard());
-      num_rows = num_rows_per_shard_;
-    } else {
-      RETURN_IF_NOT_OK(CountTotalRows(&num_rows, dataset_files_list_));
-    }
-  }
-  sample_size = total_rows_ != 0 ? total_rows_ : data_schema_->num_rows();
-  *dataset_size = sample_size > 0 ? std::min(num_rows, sample_size) : num_rows;
-  dataset_size_ = *dataset_size;
-  return Status::OK();
-}
 }  // namespace dataset
 }  // namespace mindspore

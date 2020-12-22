@@ -16,24 +16,7 @@
 #include "common/common.h"
 #include "minddata/dataset/include/datasets.h"
 
-// IR non-leaf nodes
-#include "minddata/dataset/engine/ir/datasetops/batch_node.h"
-#include "minddata/dataset/engine/ir/datasetops/bucket_batch_by_length_node.h"
-#include "minddata/dataset/engine/ir/datasetops/concat_node.h"
-#include "minddata/dataset/engine/ir/datasetops/map_node.h"
-#include "minddata/dataset/engine/ir/datasetops/project_node.h"
-#include "minddata/dataset/engine/ir/datasetops/rename_node.h"
-#include "minddata/dataset/engine/ir/datasetops/shuffle_node.h"
-#include "minddata/dataset/engine/ir/datasetops/skip_node.h"
-#include "minddata/dataset/engine/ir/datasetops/zip_node.h"
-
-// IR leaf nodes
-
-#include "minddata/dataset/engine/ir/datasetops/source/celeba_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
-
-using namespace mindspore::dataset::api;
+using namespace mindspore::dataset;
 using mindspore::dataset::Tensor;
 using mindspore::dataset::TensorShape;
 
@@ -321,4 +304,22 @@ TEST_F(MindDataTestPipeline, TestMnistFailWithNullSamplerFail) {
   std::shared_ptr<Iterator> iter = ds->CreateIterator();
   // Expect failure: invalid Mnist input, sampler cannot be nullptr
   EXPECT_EQ(iter, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestImageFolderClassIndexDatasetSize) {
+  std::string folder_path = datasets_root_path_ + "/testPK/data";
+  std::map<std::string, int32_t> class_index;
+  class_index["class1"] = 111;
+  class_index["class2"] = 333;
+  auto ds = ImageFolder(folder_path, false, RandomSampler(), {}, class_index);
+  EXPECT_EQ(ds->GetNumClasses(), 2);
+}
+
+TEST_F(MindDataTestPipeline, TestImageFolderClassIndexDatasetSizeFail) {
+  std::string folder_path = datasets_root_path_ + "/testPK/data";
+  std::map<std::string, int32_t> class_index;
+  class_index["class1"] = 111;
+  class_index["wrong class"] = 333;
+  auto ds = ImageFolder(folder_path, false, RandomSampler(), {}, class_index);
+  EXPECT_EQ(ds->GetNumClasses(), -1);
 }

@@ -73,7 +73,7 @@ Registry AdamRegistry(schema::PrimitiveType_Adam, AdamCreator);
 
 int Adam::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs) {
   if (10 != inputs.size()) {
-    MS_LOG(ERROR) << "Adam should have at 10 input tensors";
+    MS_LOG(ERROR) << "Adam should have 10 input tensors";
     return RET_ERROR;
   }
 
@@ -88,7 +88,7 @@ int Adam::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tenso
     auto *out = outputs.front();
     MS_ASSERT(out != nullptr);
     out->set_data_type(inputs[0]->data_type());
-    out->SetFormat(inputs[0]->GetFormat());
+    out->set_format(inputs[0]->format());
     out->set_shape({1});
   }
 

@@ -18,7 +18,7 @@
 #include <memory>
 #include "schema/inner/model_generated.h"
 #include "common/common_test.h"
-#include "mindspore/lite/nnacl/fp32/topk.h"
+#include "mindspore/lite/nnacl/fp32/topk_fp32.h"
 #include "mindspore/lite/src/kernel_registry.h"
 
 namespace mindspore {
@@ -40,7 +40,7 @@ TEST_F(TestTopKInt8, TopK) {
   std::vector<lite::Tensor *> inputs = {&in_tensor};
   std::vector<lite::Tensor *> outputs = {&out_tensor0, &out_tensor1};
 
-  TopkParameter parameter = {{}, 3, 4, 2, true};
+  TopkParameter parameter = {{}, 2, true, 3, 4};
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, schema::PrimitiveType_TopK};
 
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);

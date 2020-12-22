@@ -24,6 +24,7 @@ from importlib import import_module
 import numpy as np
 
 from mindspore import log as logger
+from mindspore import context
 from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
 from mindspore.train.summary.summary_record import SummaryRecord
@@ -134,13 +135,17 @@ class SummaryCollector(Callback):
 
     Examples:
         >>> # Simple usage:
+        >>> from mindspore.train import Model
         >>> summary_collector = SummaryCollector(summary_dir='./summary_dir')
-        >>> model.train(epoch, dataset, callbacks=summary_collector)
+        >>> dataset = get_dataset('/path/to/MNIST')
+        >>> network = LeNet5()
+        >>> model = Model(network)
+        >>> model.train(epoch=1, dataset=dataset, callbacks=summary_collector)
         >>>
         >>> # Do not collect metric and collect the first layer parameter, others are collected by default
         >>> specified={'collect_metric': False, 'histogram_regular': '^conv1.*'}
         >>> summary_collector = SummaryCollector(summary_dir='./summary_dir', collect_specified_data=specified)
-        >>> model.train(epoch, dataset, callbacks=summary_collector)
+        >>> model.train(epoch=1, dataset=dataset, callbacks=summary_collector)
         >>>
         >>> # Only collect metric, custom lineage data and record data that collected by the summary operator,
         >>> # others are not collected
@@ -150,7 +155,7 @@ class SummaryCollector(Callback):
         >>>                                      keep_default_action=False,
         >>>                                      custom_lineage_data={'version': 'resnet50_v1'}
         >>>                                      )
-        >>> model.train(epoch, dataset, callbacks=summary_collector)
+        >>> model.train(epoch=1, dataset=dataset, callbacks=summary_collector)
     """
 
     _DEFAULT_SPECIFIED_DATA = {
@@ -453,9 +458,10 @@ class SummaryCollector(Callback):
         if not self._collect_specified_data.get('collect_input_data'):
             return
 
-        if self._dataset_sink_mode:
+        if self._dataset_sink_mode and context.get_context('device_target') == 'Ascend':
             self._collect_specified_data['collect_input_data'] = False
-            logger.warning('SummaryCollector is not supported to record input data in dataset sink mode.')
+            logger.warning('On Ascend device, SummaryCollector is not supported to record input data '
+                           'in dataset sink mode.')
             return
 
         input_data = getattr(cb_params, 'train_dataset_element', None)

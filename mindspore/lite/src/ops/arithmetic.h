@@ -27,13 +27,13 @@ namespace mindspore {
 namespace lite {
 class Arithmetic : public PrimitiveC {
  public:
+  Arithmetic() = default;
+  ~Arithmetic() = default;
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(Arithmetic, PrimitiveC);
-  Arithmetic() = default;
   explicit Arithmetic(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
 #else
   //  explicit Arithmetic(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  Arithmetic() = default;
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override {
     return RET_ERROR;
   }
@@ -47,7 +47,7 @@ class Arithmetic : public PrimitiveC {
 
  protected:
   bool broadcasting_ = false;
-  int ndim_;
+  int ndim_ = 0;
   std::vector<int> in_shape0_;
   std::vector<int> in_shape1_;
   std::vector<int> out_shape_;

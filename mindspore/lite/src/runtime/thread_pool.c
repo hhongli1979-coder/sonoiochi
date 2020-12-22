@@ -40,16 +40,17 @@
 #endif
 
 #define RET_TP_OK (0)
-#define RET_TP_ERROR (1)
+#define RET_TP_ERROR (-8)
 #define RET_TP_SYSTEM_ERROR (-1)
 
 #define MAX_THREAD_NUM (8)
-#define MAX_THREAD_POOL_NUM (4)
 #define DEFAULT_SPIN_COUNT (30000)
 
 typedef struct {
   int (*func)(void *arg, int);
   void *content;
+  int *return_code;
+  int task_num;
 } Task;
 
 typedef struct Thread {
@@ -122,7 +123,7 @@ void FreeThread(ThreadList *thread_list, Thread *thread) {
   sem_post(&thread->sem);
   while (true) {
     if (thread != NULL && !thread->is_running) {
-      sem_destroy(&thread->sem);
+      (void)sem_destroy(&thread->sem);
       free(thread);
       thread = NULL;
       break;
@@ -384,6 +385,7 @@ int SetArch(CpuInfo *freq_set, int core_num) {
     freq_set[i].arch = archs[i];
   }
   free(archs);
+  fclose(fp);
   return RET_TP_OK;
 }
 
@@ -402,7 +404,7 @@ int SortCpuProcessor() {
   }
   int err_code = SetArch(freq_set, gCoreNum);
   if (err_code != RET_TP_OK) {
-    LOG_ERROR("set arch failed.");
+    LOG_INFO("set arch failed, ignoring arch.");
   }
   // sort core id by frequency into descending order
   for (int i = 0; i < gCoreNum; ++i) {
@@ -464,13 +466,13 @@ int SetAffinity(pthread_t thread_id, cpu_set_t *cpuSet) {
   }
 #endif
 #else
-#ifdef __APPLE__
+#if defined(__APPLE__)
   LOG_ERROR("not bind thread to apple's cpu.");
   return RET_TP_ERROR;
 #else
   int ret = pthread_setaffinity_np(thread_id, sizeof(cpu_set_t), cpuSet);
   if (ret != RET_TP_OK) {
-    LOG_ERROR("set thread: %lu to cpu failed", thread_id);
+    LOG_ERROR("set thread: %d to cpu failed", thread_id);
     return RET_TP_SYSTEM_ERROR;
   }
 #endif  // __APPLE__
@@ -508,59 +510,73 @@ int BindMasterThread(struct ThreadPool *thread_pool, bool is_bind) {
   return RET_TP_OK;
 }
 
+int FreeBindSalverThreads(struct ThreadPool *thread_pool) {
+  cpu_set_t mask;
+  CPU_ZERO(&mask);
+  for (int i = 0; i < gHigNum + gMidNum; ++i) {
+    CPU_SET(cpu_cores[i], &mask);
+  }
+  for (int i = 0; i < thread_pool->thread_num - 1; ++i) {
+    Thread *thread = GetThread(thread_pool, i);
+    if (thread == NULL) {
+      LOG_ERROR("get thread failed, thread_id: %d", i);
+      return false;
+    }
+    int ret = SetAffinity(thread->pthread, &mask);
+    if (ret != RET_TP_OK) {
+      LOG_ERROR("set thread affinity failed");
+      return RET_TP_ERROR;
+    }
+  }
+  return RET_TP_OK;
+}
+
+int DoBindSalverThreads(struct ThreadPool *thread_pool) {
+  cpu_set_t mask;
+  unsigned int attach_id;
+  for (int i = 0; i < thread_pool->thread_num - 1; ++i) {
+    if (thread_pool->mode == MID_MODE) {
+      int core_id = gHigNum + gMidNum - i - 2;
+      if (core_id >= 0) {
+        attach_id = cpu_cores[core_id];
+      } else {
+        attach_id = cpu_cores[0];
+      }
+    } else {
+      attach_id = cpu_cores[i + 1];
+    }
+    LOG_INFO("mode: %d, attach id: %u", thread_pool->mode, attach_id);
+    CPU_ZERO(&mask);
+    CPU_SET(attach_id, &mask);
+    Thread *thread = GetThread(thread_pool, i);
+    if (thread == NULL) {
+      LOG_ERROR("get thread failed, thread_id: %d", i);
+      return false;
+    }
+    int ret = SetAffinity(thread->pthread, &mask);
+    if (ret != RET_TP_OK) {
+      LOG_ERROR("set thread affinity failed");
+      return RET_TP_ERROR;
+    }
+  }
+  return RET_TP_OK;
+}
+
 int BindSalverThreads(struct ThreadPool *thread_pool, bool is_bind) {
   if (thread_pool == NULL) {
     LOG_ERROR("get thread pool instane failed");
     return RET_TP_ERROR;
   }
-  cpu_set_t mask;
+  int ret;
   if (is_bind && thread_pool->mode != NO_BIND_MODE) {
-    unsigned int attach_id;
-    for (int i = 0; i < thread_pool->thread_num - 1; ++i) {
-      if (thread_pool->mode == MID_MODE) {
-        int core_id = gHigNum + gMidNum - i - 2;
-        if (core_id >= 0) {
-          attach_id = cpu_cores[core_id];
-        } else {
-          attach_id = cpu_cores[0];
-        }
-      } else {
-        attach_id = cpu_cores[i + 1];
-      }
-      LOG_INFO("mode: %d, attach id: %u", thread_pool->mode, attach_id);
-      CPU_ZERO(&mask);
-      CPU_SET(attach_id, &mask);
-      Thread *thread = GetThread(thread_pool, i);
-      if (thread == NULL) {
-        LOG_ERROR("get thread failed, thread_id: %d", i);
-        return false;
-      }
-      int ret = SetAffinity(thread->pthread, &mask);
-      if (ret != RET_TP_OK) {
-        LOG_ERROR("set thread affinity failed");
-        return RET_TP_ERROR;
-      }
-    }
+    ret = DoBindSalverThreads(thread_pool);
   } else {
-    CPU_ZERO(&mask);
-    for (int i = 0; i < gHigNum + gMidNum; ++i) {
-      CPU_SET(cpu_cores[i], &mask);
-    }
-    for (int i = 0; i < thread_pool->thread_num - 1; ++i) {
-      Thread *thread = GetThread(thread_pool, i);
-      if (thread == NULL) {
-        LOG_ERROR("get thread failed, thread_id: %d", i);
-        return false;
-      }
-      int ret = SetAffinity(thread->pthread, &mask);
-      if (ret != RET_TP_OK) {
-        LOG_ERROR("set thread affinity failed");
-        return RET_TP_ERROR;
-      }
-    }
+    ret = FreeBindSalverThreads(thread_pool);
   }
-  LOG_INFO("BindSalverThreads success");
-  return RET_TP_OK;
+  if (ret == RET_TP_OK) {
+    LOG_INFO("BindSalverThreads success");
+  }
+  return ret;
 }
 #endif
 
@@ -611,7 +627,7 @@ bool PopTaskFromQueue(Thread *thread, Task **task) {
     LOG_ERROR("thread is nullptr");
     return false;
   }
-  if (thread->task_size == 0) {
+  if (atomic_load_explicit(&thread->task_size, memory_order_relaxed) == 0) {
     return false;
   }
   const int head_index = atomic_load_explicit(&thread->head, memory_order_relaxed);
@@ -637,7 +653,7 @@ void WaitAllThread(struct ThreadPool *thread_pool) {
         LOG_ERROR("get thread failed, thread_id: %d", i);
         return;
       }
-      if (thread->task_size != 0) {
+      if (atomic_load_explicit(&thread->task_size, memory_order_acquire) != 0) {
         k_success_flag = false;
         break;
       }
@@ -655,8 +671,11 @@ int DistributeTask(struct ThreadPool *thread_pool, Task *task, int task_num) {
     return RET_TP_ERROR;
   }
   bool k_success_flag = false;
-  int size = thread_pool->thread_num < task_num ? thread_pool->thread_num : task_num;
-  for (int i = 0; i < size - 1; ++i) {
+  if (thread_pool->thread_num < task_num) {
+    LOG_ERROR("task_num: %d should not be larger than thread num: %d", task_num, thread_pool->thread_num);
+    return RET_TP_ERROR;
+  }
+  for (int i = 0; i < task_num - 1; ++i) {
     do {
       k_success_flag = true;
       if (!PushTaskToQueue(thread_pool, i, task)) {
@@ -669,9 +688,18 @@ int DistributeTask(struct ThreadPool *thread_pool, Task *task, int task_num) {
     LOG_ERROR("task->func is nullptr");
     return RET_TP_ERROR;
   }
-  task->func(task->content, size - 1);
+  if (task->task_num <= task_num - 1) {
+    LOG_ERROR("task_num out of range in master thread");
+    return RET_TP_ERROR;
+  }
+  task->return_code[task_num - 1] = task->func(task->content, task_num - 1);
   // wait
   WaitAllThread(thread_pool);
+  for (size_t i = 0; i < task->task_num; i++) {
+    if (task->return_code[i] != 0) {
+      return task->return_code[i];
+    }
+  }
   return RET_TP_OK;
 }
 
@@ -683,14 +711,26 @@ int AddTask(struct ThreadPool *thread_pool, int func(void *, int), void *content
   // if single thread, run master thread
   if (thread_pool->thread_num <= 1 || task_num <= 1) {
     for (int i = 0; i < task_num; ++i) {
-      func(content, i);
+      int ret = func(content, i);
+      if (ret != 0) {
+        return ret;
+      }
     }
     return RET_TP_OK;
   }
   Task task;
   task.func = func;
   task.content = content;
-  return DistributeTask(thread_pool, &task, task_num);
+  task.return_code = (int *)malloc(sizeof(int) * task_num);
+  task.task_num = task_num;
+  if (task.return_code == NULL) {
+    LOG_ERROR("malloc return code return nullptr");
+    return RET_TP_ERROR;
+  }
+  memset(task.return_code, 0, sizeof(int) * task_num);
+  int ret = DistributeTask(thread_pool, &task, task_num);
+  free(task.return_code);
+  return ret;
 }
 
 int ParallelLaunch(struct ThreadPool *thread_pool, int (*func)(void *, int), void *content, int task_num) {
@@ -716,8 +756,12 @@ void ThreadRun(Thread *thread) {
           LOG_ERROR("task->func is nullptr");
           return;
         }
-        task->func(task->content, thread_id);
-        atomic_fetch_sub_explicit(&thread->task_size, 1, memory_order_relaxed);
+        if (task->task_num <= thread_id) {
+          LOG_ERROR("task_num out of range in worker thread");
+          return;
+        }
+        task->return_code[thread_id] = task->func(task->content, thread_id);
+        atomic_fetch_sub_explicit(&thread->task_size, 1, memory_order_release);
         spin_count = 0;
         sem_trywait(&thread->sem);
       } else {
@@ -781,46 +825,6 @@ int CreateNewThread(struct ThreadPool *thread_pool, int thread_id) {
   return RET_TP_OK;
 }
 
-int ReConfigThreadPool(struct ThreadPool *thread_pool, int thread_num, int mode) {
-  LOG_INFO("reconfig thread pool, thread_num: %d, mode: %d", thread_num, mode);
-  if (thread_num <= 0 || thread_num > MAX_THREAD_NUM) {
-    LOG_ERROR("invalid thread num: %d", thread_num);
-    return RET_TP_ERROR;
-  }
-  if (thread_pool == NULL) {
-    LOG_ERROR("get thread pool instane failed");
-    return RET_TP_ERROR;
-  }
-  if (thread_num <= thread_pool->thread_num) {
-    LOG_INFO("no need to add thread");
-    return RET_TP_OK;
-  }
-  int curr_thread_num = thread_pool->thread_num;
-  thread_pool->thread_num = thread_num > MAX_THREAD_NUM ? MAX_THREAD_NUM : thread_num;
-  thread_pool->mode = mode;
-  if (thread_pool->thread_list == NULL) {
-    thread_pool->thread_list = (ThreadList *)malloc(sizeof(ThreadList));
-    if (thread_pool->thread_list == NULL) {
-      LOG_ERROR("create thread list failed");
-      DestroyThreadPool(thread_pool);
-      return RET_TP_ERROR;
-    }
-    thread_pool->thread_list->head = NULL;
-    thread_pool->thread_list->tail = NULL;
-    thread_pool->thread_list->size = 0;
-    pthread_mutex_init(&thread_pool->thread_list->lock, NULL);
-  }
-  int add_thread_num = thread_pool->thread_num - curr_thread_num;
-  for (int i = curr_thread_num - 1, j = 0; j < add_thread_num; ++i, ++j) {
-    int ret = CreateNewThread(thread_pool, i);
-    if (ret != RET_TP_OK) {
-      LOG_ERROR("create new thread failed");
-      return RET_TP_ERROR;
-    }
-  }
-  return BindThreads(thread_pool, true, mode);
-}
-
 ThreadPool *CreateThreadPool(int thread_num, int mode) {
   LOG_INFO("create thread pool, thread_num: %d, mode: %d", thread_num, mode);
   if (thread_num <= 0 || thread_num > MAX_THREAD_NUM) {
@@ -829,11 +833,19 @@ ThreadPool *CreateThreadPool(int thread_num, int mode) {
   }
 #ifdef BIND_CORE
   if (run_once) {
-    SortCpuProcessor();
+    int ret = SortCpuProcessor();
     run_once = false;
+    if (ret != RET_TP_OK) {
+      LOG_ERROR("SortCpuProcessor failed");
+      return NULL;
+    }
   }
 #endif
   ThreadPool *thread_pool = (struct ThreadPool *)(malloc(sizeof(ThreadPool)));
+  if (thread_pool == NULL) {
+    LOG_ERROR("Malloc ThreadPool failed");
+    return NULL;
+  }
   thread_pool->thread_num = thread_num > MAX_THREAD_NUM ? MAX_THREAD_NUM : thread_num;
   thread_pool->is_alive = ATOMIC_VAR_INIT(true);
   thread_pool->mode = mode;
@@ -843,6 +855,7 @@ ThreadPool *CreateThreadPool(int thread_num, int mode) {
     if (thread_pool->thread_list == NULL) {
       LOG_ERROR("create thread list failed");
       DestroyThreadPool(thread_pool);
+      thread_pool = NULL;
       return NULL;
     }
     thread_pool->thread_list->head = NULL;
@@ -855,22 +868,16 @@ ThreadPool *CreateThreadPool(int thread_num, int mode) {
     if (ret != RET_TP_OK) {
       LOG_ERROR("create thread %d failed", i);
       DestroyThreadPool(thread_pool);
+      thread_pool = NULL;
       return NULL;
     }
   }
+  if (thread_pool == NULL) {
+    LOG_ERROR("create thread failed");
+    DestroyThreadPool(thread_pool);
+    return NULL;
+  }
   return thread_pool;
-}
-
-int ConfigThreadPool(struct ThreadPool *thread_pool, int thread_num, int mode) {
-  if (thread_num <= 0 || thread_num > MAX_THREAD_NUM) {
-    LOG_ERROR("invalid thread num: %d", thread_num);
-    return RET_TP_ERROR;
-  }
-  int ret = ReConfigThreadPool(thread_pool, thread_num, mode);
-  if (ret != RET_TP_OK) {
-    LOG_ERROR("reconfig thread pool failed, thread_num: %d, mode: %d", thread_num, mode);
-  }
-  return ret;
 }
 
 void ActivateThreadPool(struct ThreadPool *thread_pool) {

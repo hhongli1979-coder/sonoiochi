@@ -66,8 +66,8 @@ def _generate_indices_from_tuple_of_mixed_tensors(data, tuple_index, op_name):
     tuple_len = len(tuple_index)
     for i in range(tuple_len):
         if i in int_positions:
-            tuple_index_new += (F.scalar_to_tensor(tuple_index[i] if tuple_index[i] >= 0 else tuple_index[i] + \
-                data_shape[i], mstype.int32),)
+            tuple_index_new += (F.scalar_to_tensor(tuple_index[i] if tuple_index[i] >= 0 else tuple_index[i] +
+                                                   data_shape[i], mstype.int32),)
         else:
             tuple_index_new += (tuple_index[i],)
     indexes_types = hyper_map(F.typeof, tuple_index_new)
@@ -95,24 +95,16 @@ def _generate_indices_from_tuple_of_mixed_tensors(data, tuple_index, op_name):
     index_tensor_new_shape = const_utils.compute_new_shape(broadcast_shape, indexes_shapes_info)
     for i in range(tuple_index_size):
         if i in tensor_positions:
-            transform_tensor = _transform_indexing_tensor(broadcast_shape,
-                                                          final_shape,
-                                                          index_tensor_new_shape,
-                                                          tuple_index_new[i])
+            transform_tensor = _transform_indexing_tensor(
+                broadcast_shape, final_shape, index_tensor_new_shape, tuple_index_new[i])
             final_index_tensors.append(transform_tensor)
         if i in slice_positions:
-            slice_tensor = const_utils.convert_slice_to_tensor(slice_number,
-                                                               final_shape,
-                                                               indexes_shapes_info,
-                                                               op_name)
+            slice_tensor = const_utils.convert_slice_to_tensor(slice_number, final_shape, indexes_shapes_info, op_name)
             final_index_tensors.append(slice_tensor)
             slice_number += 1
         if i == ellipsis_position:
-            ellipsis_tensors = const_utils.convert_ellipsis_to_tensors(slice_number,
-                                                                       ellipsis_occupied_dims,
-                                                                       final_shape,
-                                                                       indexes_shapes_info,
-                                                                       op_name)
+            ellipsis_tensors = const_utils.convert_ellipsis_to_tensors(
+                slice_number, ellipsis_occupied_dims, final_shape, indexes_shapes_info, op_name)
             for ele in ellipsis_tensors:
                 final_index_tensors.append(ele)
             slice_number += ellipsis_occupied_dims
@@ -255,28 +247,38 @@ def tensor_index_by_tensor(data, tensor_index):
                                          "the index tensor data type only support mstype.int32.")
 
 
-def _tensor_index_by_tuple_slice(data, t):
+def _tensor_index_by_tuple_slice(data, tuple_index):
     """Tensor getitem by a tuple of slice"""
     shape = F.shape(data)
-    if len(t) > len(shape):
+    if len(tuple_index) > len(shape):
         const_utils.raise_index_error("When tensor is indexed by a tuple, "
                                       "the length of the tuple cannot be greater than the dimension of the tensor.")
     begin_strides, end_strides, step_strides, shrink_axis_mask = \
-        const_utils.get_stride_info_from_tuple(shape, t)
+        const_utils.get_stride_info_from_tuple(shape, tuple_index)
     return P.StridedSlice(0, 0, 0, 0, shrink_axis_mask)(data, begin_strides, end_strides, step_strides)
 
 
+def tensor_index_by_list(data, list_index):
+    """Tensor getitem by list of int and bool"""
+    data_shape = F.shape(data)
+    const_utils.check_list_index_type(list_index)
+    list_index = const_utils.transform_list(list_index, data_shape[0])
+    tensor_index = const_utils.convert_list_to_tensor(list_index)
+    return F.gather(data, tensor_index, 0)
+
+
 def tensor_index_by_tuple(data, tuple_index):
-    """Tensor getitem by tuple of various types"""
+    """Tensor getitem by tuple of various types with None"""
+    tuple_index_without_none = tuple_index
     if len(tuple_index) == 1:
-        return data[tuple_index[0]]
-    indexes_types = hyper_map(F.typeof, tuple_index)
-    index_elements_type = const_utils.tuple_index_elements_type(indexes_types, const_utils.TENSOR_GETITEM)
-    if index_elements_type == const_utils.NO_TENSOR:
-        return _tensor_index_by_tuple_slice(data, tuple_index)
-    if index_elements_type == const_utils.ALL_TENSOR:
-        return _tensor_getitem_by_tuple_of_tensor(data, tuple_index)
-    return _tensor_getitem_by_tuple_of_mixed_tensors(data, tuple_index)
+        return data[tuple_index_without_none[0]]
+    indexes_types = hyper_map(F.typeof, tuple_index_without_none)
+    tensor_cnt = const_utils.tuple_index_tensor_cnt(indexes_types, const_utils.TENSOR_GETITEM)
+    if tensor_cnt == const_utils.NO_TENSOR:
+        return _tensor_index_by_tuple_slice(data, tuple_index_without_none)
+    if tensor_cnt == const_utils.ALL_TENSOR:
+        return _tensor_getitem_by_tuple_of_tensor(data, tuple_index_without_none)
+    return _tensor_getitem_by_tuple_of_mixed_tensors(data, tuple_index_without_none)
 
 
 def _tensor_setitem(self, index, value):
@@ -437,13 +439,16 @@ def tensor_setitem_by_tuple_with_number(data, tuple_index, value):
         data[tuple_index[0]] = value
         return data
     indexes_types = hyper_map(F.typeof, tuple_index)
-    index_elements_type = const_utils.tuple_index_elements_type(indexes_types, const_utils.TENSOR_SETITEM)
+    index_elements_type = const_utils.tuple_index_tensor_cnt(indexes_types, const_utils.TENSOR_SETITEM)
 
     if index_elements_type == const_utils.ALL_TENSOR:
         indices = _generate_indices_from_tuple_of_tensor(data,
                                                          tuple_index,
                                                          const_utils.TENSOR_SETITEM)
     else:
+        int_cnt = const_utils.tuple_index_int_cnt(indexes_types, const_utils.TENSOR_SETITEM)
+        if int_cnt == const_utils.ALL_INT:
+            tuple_index = const_utils.convert_int_to_slice(tuple_index)
         indices = _generate_indices_from_tuple_of_mixed_tensors(data,
                                                                 tuple_index,
                                                                 const_utils.TENSOR_SETITEM)
@@ -498,16 +503,37 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
     if len(tuple_index) == 1:
         data[tuple_index[0]] = value
         return data
-    indexes_types = hyper_map(F.typeof, tuple_index)
-    index_elements_type = const_utils.tuple_index_elements_type(indexes_types, const_utils.TENSOR_SETITEM)
+    data_shape = data.shape
+    tuple_index_new = ()
+    for i, index in enumerate(tuple_index):
+        if isinstance(index, mstype.Int):
+            if index < -data_shape[i] or index >= data_shape[i]:
+                const_utils.raise_index_error("The index is out of the data's special dimension range.")
+            elif index < 0:
+                tuple_index_new += (tuple_index[i]+data_shape[i],)
+            else:
+                tuple_index_new += (tuple_index[i],)
+        else:
+            tuple_index_new += (tuple_index[i],)
+
+    indexes_types = hyper_map(F.typeof, tuple_index_new)
+    index_elements_type = const_utils.tuple_index_tensor_cnt(indexes_types, const_utils.TENSOR_SETITEM)
 
     if index_elements_type == const_utils.ALL_TENSOR:
         indices = _generate_indices_from_tuple_of_tensor(data,
-                                                         tuple_index,
+                                                         tuple_index_new,
                                                          const_utils.TENSOR_SETITEM)
     else:
+        int_cnt = const_utils.tuple_index_int_cnt(indexes_types, const_utils.TENSOR_SETITEM)
+        if int_cnt == const_utils.ALL_INT:
+            tuple_index_new = const_utils.convert_int_to_slice(tuple_index_new)
+            new_shape = ()
+            for _ in tuple_index_new:
+                new_shape += (1,)
+            new_shape += value.shape
+            value = F.reshape(value, new_shape)
         indices = _generate_indices_from_tuple_of_mixed_tensors(data,
-                                                                tuple_index,
+                                                                tuple_index_new,
                                                                 const_utils.TENSOR_SETITEM)
     updates = _generate_updates_from_tensor(data,
                                             indices,
@@ -522,13 +548,16 @@ def tensor_setitem_by_tuple_with_tuple(data, tuple_index, value):
         data[tuple_index[0]] = value
         return data
     indexes_types = hyper_map(F.typeof, tuple_index)
-    index_elements_type = const_utils.tuple_index_elements_type(indexes_types, const_utils.TENSOR_SETITEM)
+    index_elements_type = const_utils.tuple_index_tensor_cnt(indexes_types, const_utils.TENSOR_SETITEM)
 
     if index_elements_type == const_utils.ALL_TENSOR:
         indices = _generate_indices_from_tuple_of_tensor(data,
                                                          tuple_index,
                                                          const_utils.TENSOR_SETITEM)
     else:
+        int_cnt = const_utils.tuple_index_int_cnt(indexes_types, const_utils.TENSOR_SETITEM)
+        if int_cnt == const_utils.ALL_INT:
+            tuple_index = const_utils.convert_int_to_slice(tuple_index)
         indices = _generate_indices_from_tuple_of_mixed_tensors(data,
                                                                 tuple_index,
                                                                 const_utils.TENSOR_SETITEM)
@@ -582,8 +611,8 @@ def tensor_setitem_by_ellipsis_with_tensor(data, index, value):
 
 def tensor_in_sequence(x, y):
     """Assigns whether a sequence contains the given tensor"""
+    result = const_utils.scalar_to_tensor(False)
     for i in y:
         if isinstance(i, mstype.tensor) and x.shape == i.shape and x.dtype == i.dtype:
-            if F.equal(x, i).all():
-                return const_utils.scalar_to_tensor(True)
-    return const_utils.scalar_to_tensor(False)
+            result = F.logical_or(F.equal(x, i).all(), result)
+    return result

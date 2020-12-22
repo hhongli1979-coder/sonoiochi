@@ -147,34 +147,38 @@ BuiltInTypeMap &GetMethodMap() {
                                        }},
                                       {kObjectTypeTensorType,
                                        {
-                                         {"all", std::string("all_")},                // C.reduce_all
-                                         {"any", std::string("any_")},                // C.reduce_any
-                                         {"__add__", std::string("add")},             // C.add
-                                         {"__sub__", std::string("sub")},             // C.sub
-                                         {"__mul__", std::string("mul")},             // C.mul
-                                         {"__truediv__", std::string("truediv")},     // C.truediv
-                                         {"__floordiv__", std::string("floordiv")},   // C.floordiv
-                                         {"__mod__", std::string("mod")},             // C.mod
-                                         {"__pow__", std::string("pow_")},            // C.pow
-                                         {"__floor__", std::string("array_floor")},   // C.array_floor
-                                         {"__trunc__", std::string("array_trunc")},   // C.array_trunc
-                                         {"__pos__", std::string("array_uadd")},      // C.array_uadd
-                                         {"__neg__", std::string("array_usub")},      // C.array_usub
-                                         {"__eq__", std::string("eq")},               // C.eq
-                                         {"__ne__", std::string("ne")},               // C.ne
-                                         {"__lt__", std::string("lt")},               // C.lt
-                                         {"__gt__", std::string("gt")},               // C.gt
-                                         {"__le__", std::string("le")},               // C.le
-                                         {"__ge__", std::string("ge")},               // C.ge
-                                         {"__matmul__", prim::kPrimDot},              // P.dot,
-                                         {"__len__", prim::kPrimArrayLen},            // P.array_len,
-                                         {"__getitem__", prim::kPrimArrayGetItem},    // P.array_getitem,
-                                         {"__setitem__", prim::kPrimArraySetItem},    // P.array_setitem,
-                                         {"__ms_iter__", std::string("array_iter")},  // C.array_iter
-                                         {"__ms_to_array__", prim::kPrimIdentity},    // P.identity,
-                                         {"item", prim::kPrimArrayToScalar},          // P.array_to_scalar,
-                                         {"transpose", std::string("transpose")},     // P.transpose
-                                         {"__bool__", std::string("tensor_bool")},    // C.tensor_bool
+                                         {"all", std::string("all_")},                    // C.reduce_all
+                                         {"any", std::string("any_")},                    // C.reduce_any
+                                         {"__add__", std::string("add")},                 // C.add
+                                         {"__sub__", std::string("sub")},                 // C.sub
+                                         {"__mul__", std::string("mul")},                 // C.mul
+                                         {"abs", std::string("abs_")},                    // C.abs_
+                                         {"mean", std::string("mean")},                   // C.mean
+                                         {"__truediv__", std::string("truediv")},         // C.truediv
+                                         {"__floordiv__", std::string("floordiv")},       // C.floordiv
+                                         {"__mod__", std::string("mod")},                 // C.mod
+                                         {"__pow__", std::string("pow_")},                // C.pow
+                                         {"__floor__", std::string("array_floor")},       // C.array_floor
+                                         {"__trunc__", std::string("array_trunc")},       // C.array_trunc
+                                         {"__pos__", std::string("array_uadd")},          // C.array_uadd
+                                         {"__neg__", std::string("array_usub")},          // C.array_usub
+                                         {"__eq__", std::string("eq")},                   // C.eq
+                                         {"__ne__", std::string("ne")},                   // C.ne
+                                         {"__lt__", std::string("lt")},                   // C.lt
+                                         {"__gt__", std::string("gt")},                   // C.gt
+                                         {"__le__", std::string("le")},                   // C.le
+                                         {"__ge__", std::string("ge")},                   // C.ge
+                                         {"expand_as", std::string("expand_tensor_as")},  // C.expand_as
+                                         {"view", std::string("view")},                   // C.view
+                                         {"__matmul__", prim::kPrimDot},                  // P.dot,
+                                         {"__len__", prim::kPrimArrayLen},                // P.array_len,
+                                         {"__getitem__", prim::kPrimArrayGetItem},        // P.array_getitem,
+                                         {"__setitem__", prim::kPrimArraySetItem},        // P.array_setitem,
+                                         {"__ms_iter__", std::string("array_iter")},      // C.array_iter
+                                         {"__ms_to_array__", prim::kPrimIdentity},        // P.identity,
+                                         {"item", prim::kPrimArrayToScalar},              // P.array_to_scalar,
+                                         {"transpose", std::string("transpose")},         // P.transpose
+                                         {"__bool__", std::string("tensor_bool")},        // C.tensor_bool
                                        }},
                                       {kObjectTypeJTagged, {}},
                                       {kObjectTypeSymbolicKeyType, {}},
@@ -234,7 +238,7 @@ Resource::~Resource() {
 }
 
 Any GetMethodOrAttr(const string &name, const TypeId &type_id, const BuiltInTypeMap &method_map) {
-  auto type_method_map = method_map.find(static_cast<int>(type_id));
+  auto type_method_map = method_map.find(static_cast<int64_t>(type_id));
   if (type_method_map == method_map.end()) {
     return Any();
   }
@@ -248,10 +252,10 @@ Any GetMethodOrAttr(const string &name, const TypeId &type_id, const BuiltInType
 bool Resource::IsTypeInBuiltInMap(const TypeId &type) {
   TypeId type_id = NormalizeTypeId(type);
   const BuiltInTypeMap &method_map = GetMethodMap();
-  auto iter = method_map.find(static_cast<int>(type_id));
+  auto iter = method_map.find(static_cast<int64_t>(type_id));
   if (iter == method_map.end()) {
     const BuiltInTypeMap &attr_map = GetAttrMap();
-    iter = attr_map.find(static_cast<int>(type_id));
+    iter = attr_map.find(static_cast<int64_t>(type_id));
     if (iter == attr_map.end()) {
       return false;
     }
@@ -269,6 +273,39 @@ Any Resource::GetAttrPtr(const TypeId &type, const std::string &name) {
   TypeId type_id = NormalizeTypeId(type);
   const BuiltInTypeMap &attr_map = GetAttrMap();
   return GetMethodOrAttr(name, type_id, attr_map);
+}
+
+std::unordered_map<PrimitivePy *, bool> Resource::py_objs_ = std::unordered_map<PrimitivePy *, bool>();
+void Resource::RecordPrimitivePy(PrimitivePy *prim) {
+  if (prim == nullptr) {
+    return;
+  }
+  py_objs_[prim] = true;
+}
+
+void Resource::ErasePrimitivePy(PrimitivePy *prim) {
+  if (prim == nullptr) {
+    return;
+  }
+  auto it = py_objs_.find(prim);
+  if (it == py_objs_.end()) {
+    return;
+  }
+  // If flag is false,the pointer hased been released, so it can't be visited.
+  if (!it->second) {
+    return;
+  }
+  py_objs_[prim] = false;
+  prim->SetPyObj(py::none());
+}
+
+void Resource::ClearPrimitivePyPythonObj() {
+  for (auto &it : py_objs_) {
+    if (it.second) {
+      it.first->SetPyObj(py::none());
+    }
+  }
+  py_objs_.clear();
 }
 
 void Resource::Clean() {

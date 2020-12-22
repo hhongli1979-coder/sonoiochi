@@ -18,22 +18,8 @@
 #include "minddata/dataset/include/vision.h"
 #include "minddata/dataset/core/global_context.h"
 
-// IR non-leaf nodes
-#include "minddata/dataset/engine/ir/datasetops/batch_node.h"
-#include "minddata/dataset/engine/ir/datasetops/bucket_batch_by_length_node.h"
-#include "minddata/dataset/engine/ir/datasetops/concat_node.h"
-#include "minddata/dataset/engine/ir/datasetops/map_node.h"
-#include "minddata/dataset/engine/ir/datasetops/project_node.h"
-#include "minddata/dataset/engine/ir/datasetops/rename_node.h"
-#include "minddata/dataset/engine/ir/datasetops/shuffle_node.h"
-#include "minddata/dataset/engine/ir/datasetops/skip_node.h"
-#include "minddata/dataset/engine/ir/datasetops/zip_node.h"
-
-// IR leaf nodes
-#include "minddata/dataset/engine/ir/datasetops/source/tf_record_node.h"
-
 using namespace mindspore::dataset;
-using namespace mindspore::dataset::api;
+
 using mindspore::dataset::DataType;
 using mindspore::dataset::ShuffleMode;
 using mindspore::dataset::Tensor;
@@ -98,8 +84,8 @@ TEST_F(MindDataTestPipeline, TestTFRecordDatasetBasic) {
   iter->Stop();
 }
 
-TEST_F(MindDataTestPipeline, TestTFRecordDatasetBasicGetDatasetSize) {
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTFRecordDatasetBasicGetDatasetSize.";
+TEST_F(MindDataTestPipeline, TestTFRecordDatasetBasicGetters) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTFRecordDatasetBasicGetters.";
 
   // Create a TFRecord Dataset
   std::string file_path = datasets_root_path_ + "/test_tf_file_3_images2/train-0000-of-0001.data";
@@ -126,6 +112,8 @@ TEST_F(MindDataTestPipeline, TestTFRecordDatasetBasicGetDatasetSize) {
   EXPECT_NE(ds, nullptr);
 
   EXPECT_EQ(ds->GetDatasetSize(), 6);
+  std::vector<std::string> column_names = {"image"};
+  EXPECT_EQ(ds->GetColumnNames(), column_names);
 }
 
 TEST_F(MindDataTestPipeline, TestTFRecordDatasetShuffle) {
@@ -443,34 +431,34 @@ TEST_F(MindDataTestPipeline, TestTFRecordDatasetExeception) {
 
   // This case expected to fail because the list of dir_path cannot be empty.
   std::shared_ptr<Dataset> ds1 = TFRecord({});
-  EXPECT_EQ(ds1, nullptr);
+  EXPECT_EQ(ds1->CreateIterator(), nullptr);
 
   // This case expected to fail because the file in dir_path is not exist.
   std::string file_path = datasets_root_path_ + "/testTFTestAllTypes/test.data";
   std::shared_ptr<Dataset> ds2 = TFRecord({file_path, "noexist.data"});
-  EXPECT_EQ(ds2, nullptr);
+  EXPECT_EQ(ds2->CreateIterator(), nullptr);
 
   // This case expected to fail because the file of schema is not exist.
   std::shared_ptr<Dataset> ds4 = TFRecord({file_path, "notexist.json"});
-  EXPECT_EQ(ds4, nullptr);
+  EXPECT_EQ(ds4->CreateIterator(), nullptr);
 
   // This case expected to fail because num_samples is negative.
   std::shared_ptr<Dataset> ds5 = TFRecord({file_path}, "", {}, -1);
-  EXPECT_EQ(ds5, nullptr);
+  EXPECT_EQ(ds5->CreateIterator(), nullptr);
 
   // This case expected to fail because num_shards is negative.
   std::shared_ptr<Dataset> ds6 = TFRecord({file_path}, "", {}, 10, ShuffleMode::kFalse, 0);
-  EXPECT_EQ(ds6, nullptr);
+  EXPECT_EQ(ds6->CreateIterator(), nullptr);
 
   // This case expected to fail because shard_id is out_of_bound.
   std::shared_ptr<Dataset> ds7 = TFRecord({file_path}, "", {}, 10, ShuffleMode::kFalse, 3, 3);
-  EXPECT_EQ(ds7, nullptr);
+  EXPECT_EQ(ds7->CreateIterator(), nullptr);
 
   // This case expected to fail because the provided number of files < num_shards in file-based sharding.
   std::string file_path1 = datasets_root_path_ + "/test_tf_file_3_images2/train-0000-of-0001.data";
   std::string file_path2 = datasets_root_path_ + "/test_tf_file_3_images2/train-0000-of-0002.data";
   std::shared_ptr<Dataset> ds8 = TFRecord({file_path1, file_path2}, "", {}, 0, ShuffleMode::kFalse, 3);
-  EXPECT_EQ(ds8, nullptr);
+  EXPECT_EQ(ds8->CreateIterator(), nullptr);
 }
 
 TEST_F(MindDataTestPipeline, TestTFRecordDatasetExeception2) {
@@ -492,10 +480,10 @@ TEST_F(MindDataTestPipeline, TestTFRecordDatasetExeception2) {
 
 TEST_F(MindDataTestPipeline, TestIncorrectTFSchemaObject) {
   std::string path = datasets_root_path_ + "/test_tf_file_3_images2/train-0000-of-0001.data";
-  std::shared_ptr<api::SchemaObj> schema = api::Schema();
+  std::shared_ptr<SchemaObj> schema = Schema();
   schema->add_column("image", "uint8", {1});
   schema->add_column("label", "int64", {1});
-  std::shared_ptr<api::Dataset> ds = api::TFRecord({path}, schema);
+  std::shared_ptr<Dataset> ds = TFRecord({path}, schema);
   EXPECT_NE(ds, nullptr);
   auto itr = ds->CreateIterator();
   EXPECT_NE(itr, nullptr);
@@ -506,7 +494,7 @@ TEST_F(MindDataTestPipeline, TestIncorrectTFSchemaObject) {
 
 TEST_F(MindDataTestPipeline, TestIncorrectTFrecordFile) {
   std::string path = datasets_root_path_ + "/test_tf_file_3_images2/datasetSchema.json";
-  std::shared_ptr<api::Dataset> ds = api::TFRecord({path});
+  std::shared_ptr<Dataset> ds = TFRecord({path});
   EXPECT_NE(ds, nullptr);
   // the tf record file is incorrect, hence validate param will fail
   auto itr = ds->CreateIterator();

@@ -30,6 +30,7 @@
 #include "schema/model_generated.h"
 #include "src/executor.h"
 #include "src/tensor.h"
+#include "src/tensorlist.h"
 #if SUPPORT_GPU
 #include "src/runtime/opencl/opencl_runtime.h"
 #endif
@@ -66,6 +67,13 @@ class LiteSession : public session::LiteSession {
              const std::vector<std::vector<int>> &dims) override;
 
  protected:
+  static void ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lite::Tensor *dst_tensor);
+
+  int ConvertTensorsData(const lite::Model *model, size_t tensor_index, const schema::Tensor *src_tensor,
+                         lite::Tensor *dst_tensor);
+
+  lite::Tensor *ConvertTensor(const schema::Tensor &src_tensor);
+
   int ConvertTensors(const lite::Model *model);
 
   void InitGraphInOutTensors(const lite::Model *model);
@@ -84,12 +92,18 @@ class LiteSession : public session::LiteSession {
 
   void InitGraphOutputTensorMap(const lite::Model *model);
 
+  void AdjustModelOutputTensorInitRefCount(const lite::Model *model);
+
   int ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims);
 
-  int PrepareKernels();
+  int PrepareKernels(Model *model);
+
+  static int ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels);
 
  private:
   void ResetInputsShape(const std::vector<std::vector<int>> &dims);
+
+  int InitGPURuntime();
 
  protected:
   InnerContext *context_ = nullptr;

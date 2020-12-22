@@ -13,63 +13,160 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "src/model_common.h"
-#include "include/version.h"
-#ifndef PRIMITIVE_WRITEABLE
-#include "src/ops/ops_register.h"
-#endif
+#include "src/ops/while.h"
 
 namespace mindspore::lite {
-bool ConvertNodes(const schema::MetaGraph *meta_graph, Model *model) {
-  for (size_t i = 0; i < meta_graph->nodes()->size(); ++i) {
-    Model::Node *node = new (std::nothrow) Model::Node();
-    if (node == nullptr) {
-      MS_LOG(ERROR) << "new node fail!";
-      return false;
-    }
-    auto c_node = meta_graph->nodes()->GetAs<schema::CNode>(i);
-    auto src_prim = c_node->primitive();
-#ifdef PRIMITIVE_WRITEABLE
-    node->primitive_ = PrimitiveC::Create(const_cast<schema::Primitive *>(src_prim));
-#else
-    auto primitive = const_cast<schema::Primitive *>(src_prim);
-    node->primitive_ = OpsRegistry::GetInstance()->getPrimitiveCreator(primitive->value_type())(primitive);
-#endif
-    if (node->primitive_ == nullptr) {
-      MS_LOG(ERROR) << "unpack primitive == nullptr!";
-      delete node;
-      return false;
-    }
-    node->primitive_->SetQuantType(c_node->quantType());
-    node->name_ = c_node->name()->c_str();
-    node->node_type_ = c_node->nodeType();
-    auto count = c_node->inputIndex()->size();
-    for (uint32_t j = 0; j < count; ++j) {
-      node->input_indices_.push_back(size_t(c_node->inputIndex()->GetAs<uint32_t>(j)));
-    }
-    if (c_node->outputIndex() != nullptr) {
-      count = c_node->outputIndex()->size();
-      for (uint32_t j = 0; j < count; ++j) {
-        node->output_indices_.push_back(size_t(c_node->outputIndex()->GetAs<uint32_t>(j)));
-      }
-    }
-    model->nodes_.push_back(node);
+int ConvertSubGraph(const schema::SubGraph &sub_graph, Model *model) {
+  if (model == nullptr) {
+    MS_LOG(ERROR) << "model is null.";
+    return RET_ERROR;
   }
-  return true;
+  if (sub_graph.name() == nullptr || sub_graph.inputIndices() == nullptr || sub_graph.outputIndices() == nullptr ||
+      sub_graph.nodeIndices() == nullptr || sub_graph.tensorIndices() == nullptr) {
+    MS_LOG(ERROR) << "sub_graph is invalid.";
+    return RET_ERROR;
+  }
+
+  auto *subgraph = new (std::nothrow) Model::SubGraph();
+  if (subgraph == nullptr) {
+    MS_LOG(ERROR) << "new subGraph fail!";
+    return RET_ERROR;
+  }
+
+  subgraph->name_ = sub_graph.name()->c_str();
+  auto in_count = sub_graph.inputIndices()->size();
+  for (uint32_t i = 0; i < in_count; ++i) {
+    subgraph->input_indices_.push_back(sub_graph.inputIndices()->Get(i));
+  }
+  auto out_count = sub_graph.outputIndices()->size();
+  for (uint32_t i = 0; i < out_count; ++i) {
+    subgraph->output_indices_.push_back(sub_graph.outputIndices()->Get(i));
+  }
+  auto node_count = sub_graph.nodeIndices()->size();
+  for (uint32_t i = 0; i < node_count; ++i) {
+    subgraph->node_indices_.push_back(sub_graph.nodeIndices()->Get(i));
+  }
+  auto tensor_count = sub_graph.tensorIndices()->size();
+  for (uint32_t i = 0; i < tensor_count; ++i) {
+    subgraph->tensor_indices_.push_back(sub_graph.tensorIndices()->Get(i));
+  }
+  model->sub_graphs_.push_back(subgraph);
+  return RET_OK;
 }
 
-bool ConvertTensors(const schema::MetaGraph *meta_graph, Model *model) {
-  auto tensor_count = meta_graph->allTensors()->size();
-  for (uint32_t i = 0; i < tensor_count; ++i) {
-    auto *tensor = meta_graph->allTensors()->GetAs<schema::Tensor>(i);
-    if (tensor == nullptr) {
-      MS_LOG(ERROR) << i << "th tensor in model is nullptr";
-      return false;
-    }
-    model->all_tensors_.push_back(const_cast<mindspore::schema::Tensor *>(tensor));
+int VersionVerify(flatbuffers::Verifier *verify) {
+  if (verify == nullptr) {
+    MS_LOG(ERROR) << "verify is null.";
+    return RET_ERROR;
   }
-  return true;
+  if (schema::VerifyMetaGraphBuffer(*verify)) {
+    return SCHEMA_VERSION::SCHEMA_CUR;
+  } else if (schema::v0::VerifyMetaGraphBuffer(*verify)) {
+    return SCHEMA_VERSION::SCHEMA_V0;
+  }
+  return SCHEMA_VERSION::SCHEMA_INVALID;
+}
+
+int NodeVerify(const Model &model) {
+  auto tensor_size = model.all_tensors_.size();
+  uint32_t subGraph_size = model.sub_graphs_.size();
+
+  for (auto &node : model.all_nodes_) {
+    if (node == nullptr || node->primitive_ == nullptr) {
+      MS_LOG(ERROR) << "node or its primitive_ is null.";
+      return RET_ERROR;
+    }
+    if (std::any_of(node->input_indices_.begin(), node->input_indices_.end(),
+                    [&tensor_size](const uint32_t &idx) { return idx >= tensor_size; })) {
+      MS_LOG(ERROR) << "Index of node->input_indices_ is beyond size.";
+      return RET_ERROR;
+    }
+    if (std::any_of(node->output_indices_.begin(), node->output_indices_.end(),
+                    [&tensor_size](const uint32_t &idx) { return idx >= tensor_size; })) {
+      MS_LOG(ERROR) << "Index of node->output_indices_ is beyond size.";
+      return RET_ERROR;
+    }
+
+    auto prim = node->primitive_;
+    if (prim->Type() == schema::PrimitiveType_While) {
+      auto whileOp = reinterpret_cast<mindspore::lite::While *>(const_cast<mindspore::lite::PrimitiveC *>(prim));
+      if (whileOp == nullptr) {
+        MS_LOG(ERROR) << "whileOp is null.";
+        return RET_ERROR;
+      }
+      if (static_cast<uint32_t>(whileOp->GetBodySubgraphIndex()) >= subGraph_size ||
+          static_cast<uint32_t>(whileOp->GetCondSubgraphIndex()) >= subGraph_size) {
+        MS_LOG(ERROR) << "index of subGraph is beyond subGraph_size.";
+        return RET_ERROR;
+      }
+    }
+  }
+  return RET_OK;
+}
+
+int SubGraphVerify(const Model &model) {
+  auto tensor_size = model.all_tensors_.size();
+  auto node_size = model.all_nodes_.size();
+
+  for (auto &graph : model.sub_graphs_) {
+    if (graph == nullptr) {
+      MS_LOG(ERROR) << "graph is null.";
+      return RET_ERROR;
+    }
+    if (std::any_of(graph->input_indices_.begin(), graph->input_indices_.end(),
+                    [&tensor_size](const uint32_t &idx) { return idx >= tensor_size; })) {
+      MS_LOG(ERROR) << "Index of graph->input_indices_ is beyond tensor_size.";
+      return RET_ERROR;
+    }
+    if (std::any_of(graph->output_indices_.begin(), graph->output_indices_.end(),
+                    [&tensor_size](const uint32_t &idx) { return idx >= tensor_size; })) {
+      MS_LOG(ERROR) << "Index of graph->output_indices_ is beyond tensor_size.";
+      return RET_ERROR;
+    }
+    if (std::any_of(graph->tensor_indices_.begin(), graph->tensor_indices_.end(),
+                    [&tensor_size](const uint32_t &idx) { return idx >= tensor_size; })) {
+      MS_LOG(ERROR) << "Index of graph->tensor_indices_ is beyond tensor_size.";
+      return RET_ERROR;
+    }
+    if (std::any_of(graph->node_indices_.begin(), graph->node_indices_.end(),
+                    [&node_size](const uint32_t &idx) { return idx >= node_size; })) {
+      MS_LOG(ERROR) << "Index of graph->node_indices_ is beyond node_size.";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
+bool ModelVerify(const Model &model) { return NodeVerify(model) == RET_OK && SubGraphVerify(model) == RET_OK; }
+
+const void *GetMetaGraphByVerison(const char *buf, const int &schema_version) {
+  if (buf == nullptr) {
+    MS_LOG(ERROR) << "buf is null.";
+    return nullptr;
+  }
+  if (schema_version == SCHEMA_VERSION::SCHEMA_CUR) {
+    return reinterpret_cast<const void *>(schema::GetMetaGraph(buf));
+  } else if (schema_version == SCHEMA_VERSION::SCHEMA_V0) {
+    return reinterpret_cast<const void *>(schema::v0::GetMetaGraph(buf));
+  }
+  return nullptr;
+}
+
+int GenerateModelByVersion(const void *meta_graph, Model *model, const int &schema_version) {
+  if (meta_graph == nullptr || model == nullptr) {
+    MS_LOG(ERROR) << "meta_graph or model is null.";
+    return RET_ERROR;
+  }
+  int status = RET_ERROR;
+  if (schema_version == SCHEMA_VERSION::SCHEMA_CUR) {
+    status = GenerateModel<schema::MetaGraph, schema::CNode>(*reinterpret_cast<const schema::MetaGraph *>(meta_graph),
+                                                             model, schema_version);
+  } else if (schema_version == SCHEMA_VERSION::SCHEMA_V0) {
+    status = GenerateModel<schema::v0::MetaGraph, schema::v0::CNode>(
+      *reinterpret_cast<const schema::v0::MetaGraph *>(meta_graph), model, schema_version);
+  }
+  return status;
 }
 
 Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
@@ -78,7 +175,8 @@ Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
     return nullptr;
   }
   flatbuffers::Verifier verify((const uint8_t *)model_buf, size);
-  if (!schema::VerifyMetaGraphBuffer(verify)) {
+  int schema_version = VersionVerify(&verify);
+  if (schema_version == SCHEMA_INVALID) {
     MS_LOG(ERROR) << "The buffer is invalid and fail to create graph.";
     return nullptr;
   }
@@ -103,43 +201,28 @@ Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
     }
     memcpy(model->buf, model_buf, size);
   }
-
-  auto meta_graph = schema::GetMetaGraph(model->buf);
+  const void *meta_graph = GetMetaGraphByVerison(model->buf, schema_version);
   if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "meta_graph is nullptr!";
     delete (model);
     return nullptr;
   }
 
-  if (meta_graph->name() != nullptr) {
-    model->name_ = meta_graph->name()->c_str();
-  }
-  if (meta_graph->version() != nullptr) {
-    model->version_ = meta_graph->version()->c_str();
+  int status = GenerateModelByVersion(meta_graph, model, schema_version);
+  if (status != RET_OK) {
+    delete (model);
+    MS_LOG(ERROR) << "fail to generate model";
+    return nullptr;
   }
 
   if (model->version_ != Version()) {
     MS_LOG(WARNING) << "model version is " << model->version_ << ", inference version is " << Version() << " not equal";
   }
-
-  auto in_count = meta_graph->inputIndex()->size();
-  for (uint32_t i = 0; i < in_count; ++i) {
-    model->input_indices_.push_back(size_t(meta_graph->inputIndex()->GetAs<uint32_t>(i)));
-  }
-
-  auto out_count = meta_graph->outputIndex()->size();
-  for (uint32_t i = 0; i < out_count; ++i) {
-    model->output_indices_.push_back(size_t(meta_graph->outputIndex()->GetAs<uint32_t>(i)));
-  }
-  if (!ConvertNodes(meta_graph, model)) {
-    delete model;
+  if (model->sub_graphs_.empty()) {
+    delete (model);
     return nullptr;
   }
 
-  if (!ConvertTensors(meta_graph, model)) {
-    delete model;
-    return nullptr;
-  }
-  return model;
+  return ModelVerify(*model) ? model : nullptr;
 }
 }  // namespace mindspore::lite

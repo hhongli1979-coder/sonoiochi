@@ -16,21 +16,7 @@
 #include "common/common.h"
 #include "minddata/dataset/include/datasets.h"
 
-// IR non-leaf nodes
-#include "minddata/dataset/engine/ir/datasetops/batch_node.h"
-#include "minddata/dataset/engine/ir/datasetops/bucket_batch_by_length_node.h"
-#include "minddata/dataset/engine/ir/datasetops/concat_node.h"
-#include "minddata/dataset/engine/ir/datasetops/map_node.h"
-#include "minddata/dataset/engine/ir/datasetops/project_node.h"
-#include "minddata/dataset/engine/ir/datasetops/rename_node.h"
-#include "minddata/dataset/engine/ir/datasetops/shuffle_node.h"
-#include "minddata/dataset/engine/ir/datasetops/skip_node.h"
-#include "minddata/dataset/engine/ir/datasetops/zip_node.h"
-
-// IR leaf nodes
-#include "minddata/dataset/engine/ir/datasetops/source/voc_node.h"
-
-using namespace mindspore::dataset::api;
+using namespace mindspore::dataset;
 using mindspore::dataset::DataType;
 using mindspore::dataset::Tensor;
 using mindspore::dataset::TensorShape;
@@ -86,8 +72,30 @@ TEST_F(MindDataTestPipeline, TestVOCClassIndex) {
   iter->Stop();
 }
 
-TEST_F(MindDataTestPipeline, TestVOCGetDatasetSize) {
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestVOCGetDatasetSize.";
+TEST_F(MindDataTestPipeline, TestVOCGetClassIndex) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestVOCGetClassIndex.";
+  // Create a VOC Dataset
+  std::string folder_path = datasets_root_path_ + "/testVOC2012_2";
+  std::map<std::string, int32_t> class_index;
+  class_index["car"] = 0;
+  class_index["cat"] = 1;
+  class_index["train"] = 9;
+
+  std::shared_ptr<Dataset> ds = VOC(folder_path, "Detection", "train", class_index, false, SequentialSampler(0, 6));
+  EXPECT_NE(ds, nullptr);
+
+  std::vector<std::pair<std::string, std::vector<int32_t>>> class_index1 = ds->GetClassIndexing();
+  EXPECT_EQ(class_index1.size(), 3);
+  EXPECT_EQ(class_index1[0].first, "car");
+  EXPECT_EQ(class_index1[0].second[0], 0);
+  EXPECT_EQ(class_index1[1].first, "cat");
+  EXPECT_EQ(class_index1[1].second[0], 1);
+  EXPECT_EQ(class_index1[2].first, "train");
+  EXPECT_EQ(class_index1[2].second[0], 9);
+}
+
+TEST_F(MindDataTestPipeline, TestVOCGetters) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestVOCGetters.";
 
   // Create a VOC Dataset
   std::string folder_path = datasets_root_path_ + "/testVOC2012_2";
@@ -103,6 +111,8 @@ TEST_F(MindDataTestPipeline, TestVOCGetDatasetSize) {
   ds = ds->Repeat(2);
 
   EXPECT_EQ(ds->GetDatasetSize(), 6);
+  std::vector<std::string> column_names = {"image", "bbox", "label", "difficult", "truncate"};
+  EXPECT_EQ(ds->GetColumnNames(), column_names);
 }
 
 TEST_F(MindDataTestPipeline, TestVOCDetection) {

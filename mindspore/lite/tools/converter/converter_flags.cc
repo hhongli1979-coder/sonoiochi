@@ -17,15 +17,16 @@
 #include "tools/converter/converter_flags.h"
 #include <regex>
 #include <string>
+#include <algorithm>
 #include "ir/dtype/type_id.h"
 
 namespace mindspore {
 namespace lite {
 namespace converter {
 Flags::Flags() {
-  AddFlag(&Flags::fmkIn, "fmk", "Input model framework type. TFLITE | CAFFE | MINDIR | ONNX", "");
+  AddFlag(&Flags::fmkIn, "fmk", "Input model framework type. TF | TFLITE | CAFFE | MINDIR | ONNX", "");
   AddFlag(&Flags::modelFile, "modelFile",
-          "Input model file. TFLITE: *.tflite | CAFFE: *.prototxt | MINDIR: *.mindir | ONNX: *.onnx", "");
+          "Input model file. TF: *.pb | TFLITE: *.tflite | CAFFE: *.prototxt | MINDIR: *.mindir | ONNX: *.onnx", "");
   AddFlag(&Flags::outputFile, "outputFile", "Output model file path. Will add .ms automatically", "");
   AddFlag(&Flags::weightFile, "weightFile", "Input model weight file. Needed when fmk is CAFFE. CAFFE: *.caffemodel",
           "");
@@ -73,7 +74,12 @@ int Flags::Init(int argc, const char **argv) {
     return RET_INPUT_PARAM_INVALID;
   }
 
-  if (this->outputFile.rfind('/') == this->outputFile.length() - 1) {
+#ifdef _WIN32
+  replace(this->outputFile.begin(), this->outputFile.end(), '/', '\\');
+#endif
+
+  if (this->outputFile.rfind('/') == this->outputFile.length() - 1 ||
+      this->outputFile.rfind('\\') == this->outputFile.length() - 1) {
     std::cerr << "INPUT ILLEGAL: outputFile must be a valid file path";
     return RET_INPUT_PARAM_INVALID;
   }
@@ -120,8 +126,10 @@ int Flags::Init(int argc, const char **argv) {
     this->fmk = FmkType_TFLITE;
   } else if (this->fmkIn == "ONNX") {
     this->fmk = FmkType_ONNX;
+  } else if (this->fmkIn == "TF") {
+    this->fmk = FmkType_TF;
   } else {
-    std::cerr << "INPUT ILLEGAL: fmk must be TFLITE|CAFFE|MINDIR|ONNX";
+    std::cerr << "INPUT ILLEGAL: fmk must be TF|TFLITE|CAFFE|MINDIR|ONNX";
     return RET_INPUT_PARAM_INVALID;
   }
 
@@ -137,7 +145,7 @@ int Flags::Init(int argc, const char **argv) {
   } else if (this->quantTypeIn.empty()) {
     this->quantType = QuantType_QUANT_NONE;
   } else {
-    std::cerr << "INPUT ILLEGAL: quantType must be AwareTraining|WeightQuant|PostTraining";
+    std::cerr << "INPUT ILLEGAL: quantType must be WeightQuant|PostTraining";
     return RET_INPUT_PARAM_INVALID;
   }
 
@@ -148,6 +156,25 @@ int Flags::Init(int argc, const char **argv) {
   } else {
     std::cerr << "INPUT ILLEGAL: trainModel must be true|false ";
     return RET_INPUT_PARAM_INVALID;
+  }
+
+  if (this->trainModel == true) {
+    if (this->fmk != FmkType_MS) {
+      std::cerr << "INPUT ILLEGAL: train model convertor supporting only MINDIR format";
+      return RET_INPUT_PARAM_INVALID;
+    }
+    if ((this->inputDataType != TypeId::kNumberTypeFloat32) && (this->inputDataType != TypeId::kTypeUnknown)) {
+      std::cerr << "INPUT ILLEGAL: train model convertor supporting only FP32 input tensors";
+      return RET_INPUT_PARAM_INVALID;
+    }
+    if ((this->outputDataType != TypeId::kNumberTypeFloat32) && (this->outputDataType != TypeId::kTypeUnknown)) {
+      std::cerr << "INPUT ILLEGAL: train model convertor supporting only FP32 output tensors";
+      return RET_INPUT_PARAM_INVALID;
+    }
+    if (this->quantType != QuantType_QUANT_NONE) {
+      std::cerr << "INPUT ILLEGAL: train model convertor is not supporting quantization";
+      return RET_INPUT_PARAM_INVALID;
+    }
   }
   return RET_OK;
 }

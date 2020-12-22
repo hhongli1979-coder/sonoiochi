@@ -21,28 +21,31 @@
 #include <vector>
 
 #include "minddata/dataset/engine/datasetops/skip_op.h"
+#include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
 namespace dataset {
-namespace api {
 
 // Constructor for SkipNode
-SkipNode::SkipNode(std::shared_ptr<Dataset> child, int32_t count) : skip_count_(count) {
-  this->children.push_back(child);
+SkipNode::SkipNode(std::shared_ptr<DatasetNode> child, int32_t count) : skip_count_(count) { this->AddChild(child); }
+
+std::shared_ptr<DatasetNode> SkipNode::Copy() {
+  auto node = std::make_shared<SkipNode>(nullptr, skip_count_);
+  return node;
 }
 
-// Function to build the SkipOp
-std::vector<std::shared_ptr<DatasetOp>> SkipNode::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
+void SkipNode::Print(std::ostream &out) const { out << Name() + "(skip_count:" + std::to_string(skip_count_) + ")"; }
 
-  node_ops.push_back(std::make_shared<SkipOp>(skip_count_, connector_que_size_));
-  return node_ops;
+// Function to build the SkipOp
+Status SkipNode::Build(std::vector<std::shared_ptr<DatasetOp>> *node_ops) {
+  node_ops->push_back(std::make_shared<SkipOp>(skip_count_, connector_que_size_));
+  return Status::OK();
 }
 
 // Function to validate the parameters for SkipNode
 Status SkipNode::ValidateParams() {
+  RETURN_IF_NOT_OK(DatasetNode::ValidateParams());
   if (skip_count_ <= -1) {
     std::string err_msg = "SkipNode: skip_count should not be negative, skip_count: " + std::to_string(skip_count_);
     MS_LOG(ERROR) << err_msg;
@@ -52,6 +55,33 @@ Status SkipNode::ValidateParams() {
   return Status::OK();
 }
 
-}  // namespace api
+// Get Dataset size
+Status SkipNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size_getter, bool estimate,
+                                int64_t *dataset_size) {
+  if (dataset_size_ > 0) {
+    *dataset_size = dataset_size_;
+    return Status::OK();
+  }
+  int64_t num_rows;
+  RETURN_IF_NOT_OK(children_[0]->GetDatasetSize(size_getter, estimate, &num_rows));
+  *dataset_size = 0;
+  if (skip_count_ >= 0 && skip_count_ < num_rows) {
+    *dataset_size = num_rows - skip_count_;
+  }
+  dataset_size_ = *dataset_size;
+  return Status::OK();
+}
+
+// Visitor accepting method for IRNodePass
+Status SkipNode::Accept(IRNodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->Visit(shared_from_base<SkipNode>(), modified);
+}
+
+// Visitor accepting method for IRNodePass
+Status SkipNode::AcceptAfter(IRNodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->VisitAfter(shared_from_base<SkipNode>(), modified);
+}
 }  // namespace dataset
 }  // namespace mindspore

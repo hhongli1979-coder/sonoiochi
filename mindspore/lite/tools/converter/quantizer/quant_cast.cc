@@ -20,7 +20,6 @@
 #include "src/ops/primitive_c.h"
 
 namespace mindspore::lite::quant {
-
 ValueNodePtr NewQuantCastValueNode(int src_type, int dst_type, const std::vector<schema::QuantParamT> &quant_params) {
   std::unique_ptr<schema::PrimitiveT> primitive = std::make_unique<schema::PrimitiveT>();
   schema::QuantDTypeCastT quant_dtype_cast;
@@ -28,7 +27,7 @@ ValueNodePtr NewQuantCastValueNode(int src_type, int dst_type, const std::vector
   quant_dtype_cast.dstT = dst_type;  // kNumberTypeFloat32;
   primitive->value.Set(quant_dtype_cast);
   auto primTValue = std::make_shared<PrimitiveC>(primitive.release());
-  primTValue->SetQuantType(schema::QuantType_PostTraining);
+  primTValue->set_quant_type(schema::QuantType_PostTraining);
   for (auto &quant_param : quant_params) {
     std::vector<schema::QuantParamT> quant_params_in = {quant_param};
     primTValue->AddInputQuantParam(quant_params_in);
@@ -37,7 +36,7 @@ ValueNodePtr NewQuantCastValueNode(int src_type, int dst_type, const std::vector
   return NewValueNode(primTValue);
 }
 
-STATUS QuantCast::Run(FuncGraphPtr graph) {
+STATUS QuantCast::Run(const FuncGraphPtr &graph) {
   MS_ASSERT(graph != nullptr);
   auto cnodes = graph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
@@ -46,9 +45,12 @@ STATUS QuantCast::Run(FuncGraphPtr graph) {
     if (primitive_c == nullptr) {
       MS_LOG(WARNING) << "primitive_c is nullptr: " << cnode->fullname_with_scope();
     } else {
-      curnode_quant_type = primitive_c->GetQuantType();
+      curnode_quant_type = primitive_c->quant_type();
     }
-
+    auto op_type = (schema::PrimitiveType)primitive_c->Type();
+    if (op_type == schema::PrimitiveType_Gather) {
+      continue;
+    }
     for (size_t i = 1; i < cnode->inputs().size(); i++) {
       auto input_node = cnode->input(i);
       auto is_graph_input = false;
@@ -70,7 +72,7 @@ STATUS QuantCast::Run(FuncGraphPtr graph) {
                         << " PrimitiveC is null";
           continue;
         }
-        input_cnode_quant_type = input_cnode_primitive_c->GetQuantType();
+        input_cnode_quant_type = input_cnode_primitive_c->quant_type();
       }
 
       if (curnode_quant_type != input_cnode_quant_type) {
@@ -78,11 +80,11 @@ STATUS QuantCast::Run(FuncGraphPtr graph) {
         if (curnode_quant_type == schema::QuantType_PostTraining &&
             input_cnode_quant_type == schema::QuantType_QUANT_NONE) {
           value_node =
-            NewQuantCastValueNode(kNumberTypeFloat32, kNumberTypeInt8, primitive_c->GetInputQuantParams()[i - 1]);
+            NewQuantCastValueNode(kNumberTypeFloat32, kNumberTypeInt8, primitive_c->input_quant_params()[i - 1]);
         } else if (curnode_quant_type == schema::QuantType_QUANT_NONE &&
                    input_cnode_quant_type == schema::QuantType_PostTraining) {
           value_node = NewQuantCastValueNode(kNumberTypeInt8, kNumberTypeFloat32,
-                                             input_cnode_primitive_c->GetOutputQuantParams().front());
+                                             input_cnode_primitive_c->output_quant_params().front());
         }
         if (value_node == nullptr) {
           MS_LOG(WARNING) << "value_node is null! "
@@ -109,5 +111,4 @@ STATUS QuantCast::Run(FuncGraphPtr graph) {
   }
   return RET_OK;
 }
-
 }  // namespace mindspore::lite::quant

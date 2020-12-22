@@ -17,13 +17,27 @@
 #define MINDSPORE_LITE_NNACL_LAYER_NORM_PARAMETER_H_
 
 #include "nnacl/op_base.h"
+#include "nnacl/quantization/quantize.h"
 
+enum ElementwiseMode { ELEMENTWISE_NOT = 0, ELEMENTWISE_PER_CHANNEL = 1, ELEMENTWISE_PER_NUM = 2 };
 typedef struct LayerNormParameter {
+  // Primitive parameter
   OpParameter op_parameter_;
+  float epsilon_;
+  enum ElementwiseMode elementwise_mode_;
+  // shape correlative
   int *normalized_shape_;
   int normalized_dims_;
-  float epsilon_;
-  bool elementwise_affine_;
+  // other parameter
+  int thread_count_;
+  int thread_outsize_;
 } LayerNormParameter;
+
+typedef struct LayerNormQuantArg {
+  int32_t in_zp_;
+  int32_t out_zp_;
+  double in_scale_;
+  double out_scale_;
+} LayerNormQuantArg;
 
 #endif  // MINDSPORE_LITE_NNACL_LAYER_NORM_PARAMETER_H_

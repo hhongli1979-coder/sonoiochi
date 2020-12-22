@@ -15,8 +15,8 @@
  */
 #include "src/common/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/runtime/kernel/arm/fp32/l2_norm.h"
-#include "mindspore/lite/src/runtime/kernel/arm/fp32/non_max_suppression.h"
+#include "mindspore/lite/src/runtime/kernel/arm/fp32/l2_norm_fp32.h"
+#include "mindspore/lite/src/runtime/kernel/arm/fp32/non_max_suppression_fp32.h"
 #include "src/kernel_registry.h"
 #include "src/lite_kernel.h"
 using mindspore::schema::Format_NHWC;
@@ -63,12 +63,12 @@ void TestNMSFp32::Init(const std::vector<int> &box_tensor_shape, float *box_data
                        const std::vector<int> &score_tensor_shape, float *score_data, int32_t max_output,
                        float iou_threshold, float score_threshold, int center_box_point) {
   box_tensor_.set_data_type(kNumberTypeFloat32);
-  box_tensor_.SetFormat(Format_NHWC);
+  box_tensor_.set_format(Format_NHWC);
   box_tensor_.set_shape(box_tensor_shape);
   box_tensor_.set_data(box_data);
 
   score_tensor_.set_data_type(kNumberTypeFloat32);
-  score_tensor_.SetFormat(Format_NHWC);
+  score_tensor_.set_format(Format_NHWC);
   score_tensor_.set_shape(score_tensor_shape);
   score_tensor_.set_data(score_data);
 
@@ -110,7 +110,8 @@ TEST_F(TestNMSFp32, TestCase1) {
   EXPECT_EQ(0, ret);
 
   std::vector<int32_t> expect{0, 0, 3, 0, 0, 0, 0, 0, 5};
-  CompareOutputData(reinterpret_cast<int32_t *>(out_tensor_.data_c()), expect.data(), output_size, err_tol_);
+  ASSERT_EQ(0,
+            CompareOutputData(reinterpret_cast<int32_t *>(out_tensor_.data_c()), expect.data(), output_size, err_tol_));
 }
 
 }  // namespace mindspore

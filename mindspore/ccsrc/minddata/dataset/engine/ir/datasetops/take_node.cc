@@ -19,29 +19,34 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <algorithm>
 
 #include "minddata/dataset/engine/datasetops/take_op.h"
+#include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+
 // Constructor for TakeNode
-TakeNode::TakeNode(std::shared_ptr<Dataset> child, int32_t count) : take_count_(count) {
-  this->children.push_back(child);
+TakeNode::TakeNode(std::shared_ptr<DatasetNode> child, int32_t count) : take_count_(count) { this->AddChild(child); }
+
+std::shared_ptr<DatasetNode> TakeNode::Copy() {
+  auto node = std::make_shared<TakeNode>(nullptr, take_count_);
+  return node;
 }
 
-// Function to build the TakeOp
-std::vector<std::shared_ptr<DatasetOp>> TakeNode::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
+void TakeNode::Print(std::ostream &out) const { out << Name() + "(num_rows:" + std::to_string(take_count_) + ")"; }
 
-  node_ops.push_back(std::make_shared<TakeOp>(take_count_, connector_que_size_));
-  return node_ops;
+// Function to build the TakeOp
+Status TakeNode::Build(std::vector<std::shared_ptr<DatasetOp>> *node_ops) {
+  node_ops->push_back(std::make_shared<TakeOp>(take_count_, connector_que_size_));
+  return Status::OK();
 }
 
 // Function to validate the parameters for TakeNode
 Status TakeNode::ValidateParams() {
+  RETURN_IF_NOT_OK(DatasetNode::ValidateParams());
   if (take_count_ <= 0 && take_count_ != -1) {
     std::string err_msg =
       "TakeNode: take_count should be either -1 or positive integer, take_count: " + std::to_string(take_count_);
@@ -50,6 +55,31 @@ Status TakeNode::ValidateParams() {
   }
   return Status::OK();
 }
-}  // namespace api
+
+// Get Dataset size
+Status TakeNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size_getter, bool estimate,
+                                int64_t *dataset_size) {
+  if (dataset_size_ > 0) {
+    *dataset_size = dataset_size_;
+    return Status::OK();
+  }
+  int64_t num_rows;
+  RETURN_IF_NOT_OK(children_[0]->GetDatasetSize(size_getter, estimate, &num_rows));
+  *dataset_size = std::min(static_cast<int64_t>(take_count_), num_rows);
+  dataset_size_ = *dataset_size;
+  return Status::OK();
+}
+
+// Visitor accepting method for IRNodePass
+Status TakeNode::Accept(IRNodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->Visit(shared_from_base<TakeNode>(), modified);
+}
+
+// Visitor accepting method for IRNodePass
+Status TakeNode::AcceptAfter(IRNodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->VisitAfter(shared_from_base<TakeNode>(), modified);
+}
 }  // namespace dataset
 }  // namespace mindspore

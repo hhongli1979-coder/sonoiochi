@@ -45,10 +45,10 @@ int Nchw2Nhwc::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite:
   MS_ASSERT(input != nullptr);
   auto output = outputs_.front();
   MS_ASSERT(output != nullptr);
-  output->SetFormat(schema::Format::Format_NHWC);
+  output->set_format(schema::Format::Format_NHWC);
   output->set_data_type(input->data_type());
-  if (!GetInferFlag()) {
-    return RET_OK;
+  if (!infer_flag()) {
+    return RET_INFER_INVALID;
   }
   std::vector<int> nchw_shape = input->shape();
   if (nchw_shape.size() != 4) {

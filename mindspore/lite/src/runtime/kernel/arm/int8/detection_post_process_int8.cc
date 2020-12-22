@@ -50,17 +50,17 @@ int DequantizeInt8ToFp32Run(void *cdata, int task_id) {
 }
 
 int DetectionPostProcessInt8CPUKernel::Dequantize(lite::Tensor *tensor, float **data) {
-  data_int8_ = reinterpret_cast<int8_t *>(tensor->MutableData());
+  data_int8_ = reinterpret_cast<int8_t *>(tensor->data_c());
   *data = reinterpret_cast<float *>(context_->allocator->Malloc(tensor->ElementsNum() * sizeof(float)));
   if (*data == nullptr) {
     MS_LOG(ERROR) << "Malloc data failed.";
     return RET_ERROR;
   }
-  if (tensor->GetQuantParams().empty()) {
+  if (tensor->quant_params().empty()) {
     MS_LOG(ERROR) << "null quant param";
     return RET_ERROR;
   }
-  quant_param_ = tensor->GetQuantParams().front();
+  quant_param_ = tensor->quant_params().front();
   data_fp32_ = *data;
   quant_size_ = tensor->ElementsNum();
   thread_n_stride_ = UP_DIV(quant_size_, op_parameter_->thread_num_);

@@ -64,9 +64,9 @@ int ReverseSequence::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor
   MS_ASSERT(output != nullptr);
 
   output->set_data_type(input->data_type());
-  output->SetFormat(input->GetFormat());
-  if (!GetInferFlag()) {
-    return RET_OK;
+  output->set_format(input->format());
+  if (!infer_flag()) {
+    return RET_INFER_INVALID;
   }
   output->set_shape(input->shape());
   return RET_OK;

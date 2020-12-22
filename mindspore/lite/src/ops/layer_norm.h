@@ -27,22 +27,27 @@ namespace mindspore {
 namespace lite {
 class LayerNorm : public PrimitiveC {
  public:
+  LayerNorm() = default;
+  ~LayerNorm() = default;
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(LayerNorm, PrimitiveC);
-  LayerNorm() = default;
   explicit LayerNorm(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetNormalizedShape(const std::vector<int> &normalizedShape);
   void SetEpsilon(float epsilon);
   void SetElementwiseAffine(bool elementwiseAffine);
 #else
-  LayerNorm() = default;
-
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
   int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
   std::vector<int> GetNormalizedShape() const;
   float GetEpsilon() const;
   bool GetElementwiseAffine() const;
+  std::vector<int> normlized_shape() const { return normlized_shape_; }
+  int elementwise_mode() const { return elementwise_mode_; }
+
+ protected:
+  std::vector<int> normlized_shape_;
+  int elementwise_mode_ = 0;
 };
 }  // namespace lite
 }  // namespace mindspore

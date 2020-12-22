@@ -29,35 +29,68 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
 
-bool ValidateFirstRowCrc(const std::string &filename) {
-  std::ifstream reader;
-  reader.open(filename);
-  if (!reader) {
-    return false;
+std::shared_ptr<DatasetNode> TFRecordNode::Copy() {
+  std::shared_ptr<TFRecordNode> node;
+  if (schema_obj_ != nullptr) {
+    node = std::make_shared<TFRecordNode>(dataset_files_, schema_obj_, columns_list_, num_samples_, shuffle_,
+                                          num_shards_, shard_id_, shard_equal_rows_, cache_);
+  } else {
+    node = std::make_shared<TFRecordNode>(dataset_files_, schema_path_, columns_list_, num_samples_, shuffle_,
+                                          num_shards_, shard_id_, shard_equal_rows_, cache_);
   }
+  return node;
+}
 
-  // read data
-  int64_t record_length = 0;
-  (void)reader.read(reinterpret_cast<char *>(&record_length), static_cast<std::streamsize>(sizeof(int64_t)));
-
-  // read crc from file
-  uint32_t masked_crc = 0;
-  (void)reader.read(reinterpret_cast<char *>(&masked_crc), static_cast<std::streamsize>(sizeof(uint32_t)));
-
-  // generate crc from data
-  uint32_t generated_crc =
-    system::Crc32c::GetMaskCrc32cValue(reinterpret_cast<char *>(&record_length), sizeof(int64_t));
-
-  return masked_crc == generated_crc;
+void TFRecordNode::Print(std::ostream &out) const {
+  out << Name() + "(num_samples:" + std::to_string(num_samples_) + ",num_shards:" + std::to_string(num_shards_) +
+           ",shard_id:" + std::to_string(shard_id_) + ",...)";
 }
 
 // Validator for TFRecordNode
 Status TFRecordNode::ValidateParams() {
+  RETURN_IF_NOT_OK(DatasetNode::ValidateParams());
+  if (dataset_files_.empty()) {
+    std::string err_msg = "TFRecordNode: dataset_files is not specified.";
+    MS_LOG(ERROR) << err_msg;
+    return Status(StatusCode::kSyntaxError, __LINE__, __FILE__, err_msg);
+  }
+
+  for (const auto &f : dataset_files_) {
+    Path dataset_file(f);
+    if (!dataset_file.Exists()) {
+      std::string err_msg = "TFRecordNode: dataset file: [" + f + "] is invalid or does not exist.";
+      MS_LOG(ERROR) << err_msg;
+
+      return Status(StatusCode::kSyntaxError, __LINE__, __FILE__, err_msg);
+    }
+  }
+
+  if (num_samples_ < 0) {
+    std::string err_msg = "TFRecordNode: Invalid number of samples: " + std::to_string(num_samples_);
+    MS_LOG(ERROR) << err_msg;
+
+    return Status(StatusCode::kSyntaxError, __LINE__, __FILE__, err_msg);
+  }
+
+  if (num_shards_ <= 0) {
+    std::string err_msg = "TFRecordNode: Invalid num_shards: " + std::to_string(num_shards_);
+    MS_LOG(ERROR) << err_msg;
+
+    return Status(StatusCode::kSyntaxError, __LINE__, __FILE__, err_msg);
+  }
+
+  if (shard_id_ < 0 || shard_id_ >= num_shards_) {
+    std::string err_msg = "TFRecordNode: Invalid input, shard_id: " + std::to_string(shard_id_) +
+                          ", num_shards: " + std::to_string(num_shards_);
+    MS_LOG(ERROR) << err_msg;
+
+    return Status(StatusCode::kSyntaxError, __LINE__, __FILE__, err_msg);
+  }
+
   std::vector<std::string> invalid_files(dataset_files_.size());
   auto it = std::copy_if(dataset_files_.begin(), dataset_files_.end(), invalid_files.begin(),
-                         [](const std::string &filename) { return !ValidateFirstRowCrc(filename); });
+                         [](const std::string &filename) { return !TFReaderOp::ValidateFirstRowCrc(filename); });
   invalid_files.resize(std::distance(invalid_files.begin(), it));
   std::string err_msg;
   if (!invalid_files.empty()) {
@@ -68,14 +101,11 @@ Status TFRecordNode::ValidateParams() {
       [](const std::string &accumulated, const std::string &next) { return accumulated + "    " + next + "\n"; });
     err_msg += accumulated_filenames;
   }
-  return err_msg.empty() ? Status::OK() : Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, err_msg);
+  return err_msg.empty() ? Status::OK() : Status(StatusCode::kSyntaxError, __LINE__, __FILE__, err_msg);
 }
 
 // Function to build TFRecordNode
-std::vector<std::shared_ptr<DatasetOp>> TFRecordNode::Build() {
-  // A vector containing shared pointer to the Dataset Ops that this object will create
-  std::vector<std::shared_ptr<DatasetOp>> node_ops;
-
+Status TFRecordNode::Build(std::vector<std::shared_ptr<DatasetOp>> *node_ops) {
   // Sort the datasets file in a lexicographical order
   std::vector<std::string> sorted_dir_files = dataset_files_;
   std::sort(sorted_dir_files.begin(), sorted_dir_files.end());
@@ -83,10 +113,10 @@ std::vector<std::shared_ptr<DatasetOp>> TFRecordNode::Build() {
   // Create Schema Object
   std::unique_ptr<DataSchema> data_schema = std::make_unique<DataSchema>();
   if (!schema_path_.empty()) {
-    RETURN_EMPTY_IF_ERROR(data_schema->LoadSchemaFile(schema_path_, columns_list_));
+    RETURN_IF_NOT_OK(data_schema->LoadSchemaFile(schema_path_, columns_list_));
   } else if (schema_obj_ != nullptr) {
     std::string schema_json_string = schema_obj_->to_json();
-    RETURN_EMPTY_IF_ERROR(data_schema->LoadSchemaString(schema_json_string, columns_list_));
+    RETURN_IF_NOT_OK(data_schema->LoadSchemaString(schema_json_string, columns_list_));
   }
 
   bool shuffle_files = (shuffle_ == ShuffleMode::kGlobal || shuffle_ == ShuffleMode::kFiles);
@@ -103,27 +133,27 @@ std::vector<std::shared_ptr<DatasetOp>> TFRecordNode::Build() {
                                  std::move(data_schema), connector_que_size_, columns_list_, shuffle_files, num_shards_,
                                  shard_id_, shard_equal_rows_, std::move(sampler_->Build()));
 
-  RETURN_EMPTY_IF_ERROR(tf_reader_op->Init());
+  RETURN_IF_NOT_OK(tf_reader_op->Init());
 
-  if (cache_ == nullptr && shuffle_ == ShuffleMode::kGlobal) {
+  if (cache_ == nullptr && shuffle_ == ShuffleMode::kGlobal && !IsDescendantOfCache()) {
     // Inject ShuffleOp
 
     std::shared_ptr<DatasetOp> shuffle_op = nullptr;
     int64_t num_rows = 0;
 
     // First, get the number of rows in the dataset
-    RETURN_EMPTY_IF_ERROR(TFReaderOp::CountTotalRows(&num_rows, sorted_dir_files));
+    RETURN_IF_NOT_OK(TFReaderOp::CountTotalRows(&num_rows, sorted_dir_files));
 
     // Add the shuffle op after this op
-    RETURN_EMPTY_IF_ERROR(AddShuffleOp(sorted_dir_files.size(), num_shards_, num_rows, 0, connector_que_size_,
-                                       rows_per_buffer_, &shuffle_op));
-    node_ops.push_back(shuffle_op);
+    RETURN_IF_NOT_OK(AddShuffleOp(sorted_dir_files.size(), num_shards_, num_rows, 0, connector_que_size_,
+                                  rows_per_buffer_, &shuffle_op));
+    node_ops->push_back(shuffle_op);
   }
-  RETURN_EMPTY_IF_ERROR(AddCacheOp(&node_ops));
+  RETURN_IF_NOT_OK(AddCacheOp(node_ops));
 
   // Add TFReaderOp
-  node_ops.push_back(tf_reader_op);
-  return node_ops;
+  node_ops->push_back(tf_reader_op);
+  return Status::OK();
 }
 
 // Get the shard id of node
@@ -133,6 +163,41 @@ Status TFRecordNode::GetShardId(int32_t *shard_id) {
   return Status::OK();
 }
 
-}  // namespace api
+// Get Dataset size
+Status TFRecordNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size_getter, bool estimate,
+                                    int64_t *dataset_size) {
+  if (dataset_size_ > 0) {
+    *dataset_size = dataset_size_;
+    return Status::OK();
+  }
+  int64_t num_rows;
+  if (!shard_equal_rows_) {
+    // Data will be sharded by file
+    std::vector<std::string> shard_file_list;
+    RETURN_IF_NOT_OK(GetShardFileList(&shard_file_list));
+    RETURN_IF_NOT_OK(TFReaderOp::CountTotalRows(&num_rows, shard_file_list, 8, estimate));
+  } else {
+    // Data will be sharded by row
+    RETURN_IF_NOT_OK(TFReaderOp::CountTotalRows(&num_rows, dataset_files_, 8, estimate));
+    num_rows = static_cast<int64_t>(ceil(num_rows / (num_shards_ * 1.0)));
+  }
+  *dataset_size = num_samples_ > 0 ? std::min(num_rows, num_samples_) : num_rows;
+  dataset_size_ = *dataset_size;
+  return Status::OK();
+}
+
+// Get the file list of the specific shard ID
+Status TFRecordNode::GetShardFileList(std::vector<std::string> *shard_filenames) {
+  if (!shard_filenames->empty()) {
+    RETURN_STATUS_UNEXPECTED("The initial file list must be empty.");
+  }
+  for (int index = 0; index < dataset_files_.size(); index++) {
+    if (index % num_shards_ == shard_id_) {
+      shard_filenames->push_back(dataset_files_.at(index));
+    }
+  }
+  return Status::OK();
+}
+
 }  // namespace dataset
 }  // namespace mindspore

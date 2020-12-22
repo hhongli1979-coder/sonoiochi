@@ -4,7 +4,7 @@ set(LITE_DIR ${TOP_DIR}/mindspore/lite)
 set(CCSRC_DIR ${TOP_DIR}/mindspore/ccsrc)
 include_directories(${TOP_DIR})
 include_directories(${TEST_DIR})
-include(${CMAKE_CURRENT_SOURCE_DIR}/../../../cmake/dependency_gtest.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../../cmake/external_libs/gtest.cmake)
 
 STRING(REPLACE " -fvisibility=hidden " " -fvisibility=default " CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
 STRING(REPLACE " -fvisibility=hidden " " -fvisibility=default " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
@@ -41,7 +41,6 @@ file(GLOB KERNEL_OP_TRAIN_SRC
 if (SUPPORT_TRAIN)
         list(APPEND KERNEL_OP_SRC ${KERNEL_OP_TRAIN_SRC})
 endif()
-
 if (PLATFORM_ARM64)
     # assembly
     file(GLOB TEST_ASSEMBLY_SRC ${LITE_DIR}/nnacl/assembly/arm64/*.s
@@ -66,16 +65,25 @@ if (PLATFORM_ARM32)
             )
 endif()
 
-if (ENABLE_FP16)
-    file(GLOB KERNEL_OP_FP16_SRC
-            ${LITE_DIR}/src/runtime/kernel/arm/fp16/*.cc
-            ${LITE_DIR}/nnacl/fp16/*.c
-            )
+if ("${X86_64_SIMD}" STREQUAL "sse")
+    file(GLOB TEST_ASSEMBLY_SRC ${LITE_DIR}/nnacl/x86_64_sse/*.c)
+    set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(KERNEL_OP_SRC
             ${KERNEL_OP_SRC}
-            ${KERNEL_OP_FP16_SRC}
+            ${TEST_ASSEMBLY_SRC}
             )
-endif ()
+endif()
+
+if ("${X86_64_SIMD}" STREQUAL "avx")
+    file(GLOB TEST_ASSEMBLY_SRC ${LITE_DIR}/nnacl/x86_64_sse/*.c
+             ${LITE_DIR}/nnacl/assembly/avx/*.S)
+    set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
+    set(KERNEL_OP_SRC
+            ${KERNEL_OP_SRC}
+            ${TEST_ASSEMBLY_SRC}
+            )
+endif()
+
 ### gpu kernel
 if (SUPPORT_GPU)
     file(GLOB GPU_KERNEL_OP_SRC
@@ -84,7 +92,9 @@ if (SUPPORT_GPU)
     set(KERNEL_OP_SRC
             ${KERNEL_OP_SRC}
             ${GPU_KERNEL_OP_SRC}
-            ${LITE_DIR}/src/runtime/kernel/opencl/subgraph_opencl_kernel.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/opencl_kernel.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/opencl_subgraph.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/opencl_fusion.cc
             ${LITE_DIR}/src/runtime/kernel/opencl/utils.cc
             )
 endif()
@@ -93,22 +103,6 @@ if (PLATFORM_ARM32 OR PLATFORM_ARM64)
   if (ENABLE_CONVERTER)
     set(BUILD_MINDDATA "off")
   endif()
-endif()
-### minddata lite
-if (BUILD_MINDDATA STREQUAL "lite")
-#    include_directories(${CCSRC_DIR}/minddata)
-#    set(DATASET_TEST_DIR ${TEST_DIR}/ut/src/dataset)
-#    set(TEST_MINDDATA_SRC
-#                ${DATASET_TEST_DIR}/de_tensor_test.cc
-#                ${DATASET_TEST_DIR}/eager_test.cc
-#            )
-elseif (BUILD_MINDDATA STREQUAL "full")
-    #include_directories(${CCSRC_DIR}/minddata)
-    #set(DATASET_TEST_DIR ${TEST_DIR}/ut/src/dataset)
-    #set(TEST_MINDDATA_SRC
-    #            ${DATASET_TEST_DIR}/de_tensor_test.cc
-    #            ${DATASET_TEST_DIR}/eager_test.cc
-    #        )
 endif()
 ### runtime framework
 file(GLOB_RECURSE OPS_SRC ${LITE_DIR}/src/ops/*.cc ${LITE_DIR}/src/ops/populate/*.cc)
@@ -120,9 +114,9 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/runtime/allocator.cc
         ${LITE_DIR}/src/runtime/runtime_api.cc
         ${LITE_DIR}/src/runtime/thread_pool.c
-        ${LITE_DIR}/src/runtime/workspace_pool.cc
         ${LITE_DIR}/src/runtime/parallel_executor.cc
         ${LITE_DIR}/src/tensor.cc
+        ${LITE_DIR}/src/tensorlist.cc
         ${LITE_DIR}/src/executor.cc
         ${LITE_DIR}/src/inner_context.cc
         ${LITE_DIR}/src/kernel_registry.cc
@@ -134,7 +128,6 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/scheduler.cc
         ${LITE_DIR}/src/common/graph_util.cc
         ${LITE_DIR}/src/common/file_utils.cc
-        ${LITE_DIR}/src/common/file_utils_ext.cc
         ${LITE_DIR}/src/common/utils.cc
         ${LITE_DIR}/src/common/string_util.cc
         ${LITE_DIR}/tools/common/graph_util.cc
@@ -192,12 +185,22 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/fusion/layer_norm_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/batchmatmul_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/sigmoid_mul_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/conv_conv_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/conv_tuplegetitem_fusion.cc
             ${LITE_DIR}/tools/optimizer/graph/weight_format_transform_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/weight_format_hardcode_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/clip_convert_activation_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/group_depthwise_op_convert_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/tflite_inputs_order_exchange_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/update_conv2d_param_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/unused_cast_node_remove_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/unused_transpose_node_remove_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/identity_remove_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/infershape_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/slice_prepose_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/mindir_adjust_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/onnx_inputs_adjust_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/while_pass.cc
             )
 endif()
 ### train
@@ -243,6 +246,8 @@ if (ENABLE_CONVERTER)
     set(TEST_SRC
             ${TEST_SRC}
             ${TEST_DIR}/st/converter_test.cc
+            ${TEST_DIR}/st/control_flow_test.cc
+            ${TEST_DIR}/st/sub_graph_test.cc
             ${TEST_DIR}/ut/tools/optimizer/fusion/conv_biasadd_fusion_test.cc
             ${TEST_DIR}/ut/tools/optimizer/fusion/conv_bn_fusion_test.cc
             ${TEST_DIR}/ut/tools/optimizer/fusion/conv_scale_fusion_test.cc
@@ -280,31 +285,30 @@ if (ENABLE_FP16)
             ${TEST_DIR}/ut/src/runtime/kernel/arm/fp16/convolution_fp16_tests.cc)
 endif ()
 
-
 add_executable(lite-test ${TEST_SRC})
-
-target_link_libraries(lite-test dl ${GTEST_LIBRARY})
+add_dependencies(lite-test fbs_src)
+target_link_libraries(lite-test dl mindspore::gtest)
 if (PLATFORM_ARM64)
-    target_link_libraries(lite-test mslite_internal)
+    target_link_libraries(lite-test nnacl_fp16_mid nnacl_optimize_mid)
 endif()
 
 if (PLATFORM_ARM)
     target_link_libraries(lite-test log)
 endif()
 
-#if (BUILD_MINDDATA STREQUAL "lite")
-#    target_link_libraries(lite-test
-	    # minddata_eager_mid
-	    #minddata-lite
-	    #           )
-	    #endif()
+if (SUPPORT_NPU)
+    include_directories(${DDK_PATH})
+    target_link_libraries(lite-test npu_kernel_mid)
+endif ()
 if (ENABLE_CONVERTER)
+    add_dependencies(lite-test fbs_inner_src)
     target_link_libraries(lite-test
             anf_importer_mid
             anf_exporter_mid
             tflite_parser_mid
             caffe_parser_mid
             onnx_parser_mid
+            tf_parser_mid
             graph_pass_mid
             fusion_mid
             quantizer_mid

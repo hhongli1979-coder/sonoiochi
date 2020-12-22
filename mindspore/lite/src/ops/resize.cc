@@ -67,9 +67,9 @@ int Resize::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
       MS_LOG(ERROR) << "wrong resize type";
       return RET_ERROR;
     }
-    std::vector<int> targetSize = GetValue<std::vector<int>>(prim.GetAttr("size"));
-    attr->newHeight = targetSize[0];
-    attr->newWidth = targetSize[1];
+    std::vector<int> targetSize = CastToInt(prim.GetAttr("size"));
+    attr->newHeight = targetSize.at(0);
+    attr->newWidth = targetSize.at(1);
     attr->alignCorners = GetValue<bool>(prim.GetAttr("align_corners"));
 
     this->primitive_->value.value = attr;
@@ -129,9 +129,9 @@ int Resize::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Te
     return RET_NULL_PTR;
   }
   output->set_data_type(input->data_type());
-  output->SetFormat(input->GetFormat());
-  if (!GetInferFlag()) {
-    return RET_OK;
+  output->set_format(input->format());
+  if (!infer_flag()) {
+    return RET_INFER_INVALID;
   }
 
   std::vector<int> output_shape;
@@ -151,7 +151,7 @@ int Resize::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Te
             MS_LOG(INFO) << "Resize op size can't cast int.";
             return RET_INFER_INVALID;
           }
-          switch (shape_tensor->GetFormat()) {
+          switch (shape_tensor->format()) {
             case schema::Format_NCHW:
               output_shape.push_back(data[2] * input->Height());
               output_shape.push_back(data[3] * input->Width());
@@ -170,7 +170,7 @@ int Resize::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Te
             MS_LOG(INFO) << "Resize op size can't cast float.";
             return RET_INFER_INVALID;
           }
-          switch (shape_tensor->GetFormat()) {
+          switch (shape_tensor->format()) {
             case schema::Format_NCHW:
               output_shape.push_back(data[2] * input->Height());
               output_shape.push_back(data[3] * input->Width());

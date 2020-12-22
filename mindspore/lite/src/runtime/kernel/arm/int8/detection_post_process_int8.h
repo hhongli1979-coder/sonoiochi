@@ -21,7 +21,7 @@
 #include "src/lite_kernel.h"
 #include "include/context.h"
 #include "src/runtime/kernel/arm/base/detection_post_process_base.h"
-#include "nnacl/fp32/detection_post_process.h"
+#include "nnacl/fp32/detection_post_process_fp32.h"
 
 using mindspore::lite::InnerContext;
 
@@ -37,8 +37,8 @@ class DetectionPostProcessInt8CPUKernel : public DetectionPostProcessBaseCPUKern
   int8_t *data_int8_ = nullptr;
   float *data_fp32_ = nullptr;
   lite::QuantArg quant_param_;
-  int quant_size_;
-  int thread_n_stride_;
+  int quant_size_ = 0;
+  int thread_n_stride_ = 0;
   int DequantizeInt8ToFp32(const int task_id);
 
  private:

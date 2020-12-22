@@ -32,5 +32,26 @@ MS_REG_GPU_KERNEL_ONE(ScatterUpdate,
                         .AddInputAttr(kNumberTypeFloat16)
                         .AddOutputAttr(kNumberTypeFloat16),
                       ScatterUpdateKernel, half)
+MS_REG_GPU_KERNEL_ONE(ScatterUpdate,
+                      KernelAttr()
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddOutputAttr(kNumberTypeInt32),
+                      ScatterUpdateKernel, int)
+MS_REG_GPU_KERNEL_ONE(ScatterUpdate,
+                      KernelAttr()
+                        .AddInputAttr(kNumberTypeInt8)
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddInputAttr(kNumberTypeInt8)
+                        .AddOutputAttr(kNumberTypeInt8),
+                      ScatterUpdateKernel, int8_t)
+MS_REG_GPU_KERNEL_ONE(ScatterUpdate,
+                      KernelAttr()
+                        .AddInputAttr(kNumberTypeUInt8)
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddInputAttr(kNumberTypeUInt8)
+                        .AddOutputAttr(kNumberTypeUInt8),
+                      ScatterUpdateKernel, uint8_t)
 }  // namespace kernel
 }  // namespace mindspore

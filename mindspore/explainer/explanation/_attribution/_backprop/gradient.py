@@ -16,12 +16,11 @@
 from copy import deepcopy
 
 from mindspore import nn
-from mindspore.ops import operations as op
 from mindspore.train._utils import check_value_type
 from ...._operators import reshape, sqrt, Tensor
-from .._attribution import Attribution
+from ..attribution import Attribution
 from .backprop_utils import compute_gradients
-from ...._utils import unify_inputs, unify_targets
+from ...._utils import abs_max, unify_inputs, unify_targets
 
 
 def _get_hook(bntype, cache):
@@ -41,16 +40,6 @@ def _get_hook(bntype, cache):
     return reset_gradient
 
 
-def _abs_max(gradients):
-    """
-    Transform gradients to saliency through abs then take max along
-    channels.
-    """
-    gradients = op.Abs()(gradients)
-    saliency = op.ReduceMax(keep_dims=True)(gradients, axis=1)
-    return saliency
-
-
 class Gradient(Attribution):
     r"""
     Provides Gradient explanation method.
@@ -59,27 +48,36 @@ class Gradient(Attribution):
     explanation.
 
     .. math::
-        _attribution = \div{\delta{y}, \delta{x}}
 
-    Args:
-        network (Cell): The black-box model to be explained.
+        attribution = \frac{\partial{y}}{\partial{x}}
 
-    Notes:
+    Note:
         The parsed `network` will be set to eval mode through `network.set_grad(False)` and `network.set_train(False)`.
         If you want to train the `network` afterwards, please reset it back to training mode through the opposite
         operations.
 
+    Args:
+        network (Cell): The black-box model to be explained.
+
+    Inputs:
+        - **inputs** (Tensor) - The input data to be explained, a 4D tensor of shape :math:`(N, C, H, W)`.
+        - **targets** (Tensor, int) - The label of interest. It should be a 1D or 0D tensor, or an integer.
+          If it is a 1D tensor, its length should be the same as `inputs`.
+
+    Outputs:
+        Tensor, a 4D tensor of shape :math:`(N, 1, H, W)`.
+
     Examples:
-        >>> net = resnet50(10)
+        >>> import numpy as np
+        >>> import mindspore as ms
+        >>> from mindspore.explainer.explanation import Gradient
+        >>> from mindspore.train.serialization import load_checkpoint, load_param_into_net
+        >>> # init Gradient with a trained network
+        >>> net = resnet50(10)  # please refer to model_zoo
         >>> param_dict = load_checkpoint("resnet50.ckpt")
         >>> load_param_into_net(net, param_dict)
-        >>> # bind net with its output activation if you wish, e.g. nn.Sigmoid(),
-        >>> # you may also use the net itself. The saliency map might be slightly different for softmax activation.
-        >>> net = nn.SequentialCell([net, nn.Sigmoid()])
-        >>> # init Gradient with a trained network.
         >>> gradient = Gradient(net)
-        >>> # parse data and the target label to be explained and get the saliency map
-        >>> inputs = ms.Tensor(np.random.rand([1, 3, 224, 224]), ms.float32)
+        >>> inputs = ms.Tensor(np.random.rand(1, 3, 224, 224), ms.float32)
         >>> label = 5
         >>> saliency = gradient(inputs, label)
     """
@@ -91,18 +89,10 @@ class Gradient(Attribution):
         self._backward_model.set_grad(False)
         self._hook_bn()
         self._grad_op = compute_gradients
-        self._aggregation_fn = _abs_max
-
+        self._aggregation_fn = abs_max
 
     def __call__(self, inputs, targets):
-        """
-        Call function for `Gradient`.
-
-        Args:
-            inputs (Tensor): The input data to be explained, 4D Tensor.
-            targets (Union[Tensor, int]): The label of interest. It should be a 1D or 0D Tensor, or an integer.
-                If `targets` is a 1D `Tensor`, its length should be the same as `inputs`.
-        """
+        """Call function for `Gradient`."""
         self._verify_data(inputs, targets)
         inputs = unify_inputs(inputs)
         targets = unify_targets(targets)

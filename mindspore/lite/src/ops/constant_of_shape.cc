@@ -81,13 +81,13 @@ int ConstantOfShape::InferShape(std::vector<Tensor *> inputs_, std::vector<Tenso
   auto in_tensor = inputs_.front();
   auto out_tensor = outputs_.front();
   out_tensor->set_data_type(static_cast<TypeId>(GetDataType()));
-  out_tensor->SetFormat(in_tensor->GetFormat());
-  if (!GetInferFlag()) {
-    return RET_OK;
+  out_tensor->set_format(in_tensor->format());
+  if (!infer_flag()) {
+    return RET_INFER_INVALID;
   }
   auto in_data = reinterpret_cast<int *>(in_tensor->data_c());
   if (in_data == nullptr) {
-    MS_LOG(ERROR) << "Input data is nullptr";
+    MS_LOG(INFO) << "Input data is nullptr. Input tensor has not been calculated out yet.";
     return RET_INFER_INVALID;
   }
   int size = in_tensor->ElementsNum();

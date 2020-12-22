@@ -15,7 +15,10 @@
  */
 #include "backend/optimizer/graph_kernel/arithmetic_simplify.h"
 
+#include <algorithm>
 #include <list>
+#include <utility>
+#include <vector>
 #include "backend/optimizer/graph_kernel/graph_kernel_helper.h"
 #include "backend/kernel_compiler/common_utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
@@ -29,7 +32,9 @@ namespace opt {
 AnfNodePtr NewCNodeWithInfo(const AnfNodePtrList &inputs, const AnfNodePtr &ori_node) {
   auto func_graph = ori_node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
+  TraceManager::DebugTrace(std::make_shared<TraceOpt>(ori_node->debug_info()));
   auto new_cnode = func_graph->NewCNode(inputs);
+  TraceManager::EndTrace();
   new_cnode->set_abstract(ori_node->abstract());
   new_cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
   if (func_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
@@ -37,7 +42,6 @@ AnfNodePtr NewCNodeWithInfo(const AnfNodePtrList &inputs, const AnfNodePtr &ori_
   } else {
     ResetKernelInfo(new_cnode, UNKNOWN_KERNEL_TYPE);
   }
-
   func_graph->AddNode(new_cnode);
   return new_cnode;
 }
@@ -287,6 +291,11 @@ AnfNodePtr SimplifyMul(const AnfNodePtr &node) {
     auto new_cnode = NewCNodeWithInfo({NewValueNode(prim::kPrimSqrt), x.GetNode(node)}, node);
     return new_cnode;
   };
+  auto neg_mul_lambda = [&node, &x, &const_1]() -> AnfNodePtr {
+    auto new_rhs = const_1.ValueNodeWithOprations(prim::kPrimNeg);
+    auto new_cnode = NewCNodeWithInfo({NewValueNode(prim::kPrimMul), x.GetNode(node), new_rhs}, node);
+    return new_cnode;
+  };
   // (x*C1)*(y*C2) ==> (x*y)*(C1*C2)
   MATCH_REPLACE_LAMBDA(node, (const_1 * x) * (const_2 * y), const_dup_lambda);
   // (x*C1)*C2 ==> x*(C1*C2)
@@ -308,6 +317,9 @@ AnfNodePtr SimplifyMul(const AnfNodePtr &node) {
   // x*rsqrt(x) ==> sqrt(x)
   MATCH_REPLACE_LAMBDA_IF(node, x * PUnaryOperation(prim::kPrimRsqrt, y), rsqrt_merge_lambda_3,
                           PIsEqual<AnfNodePtr>()(x.GetNode(node), y.GetNode(node)));
+  // Neg(x) * const | const * Neg(x) = x * (-const)
+  MATCH_REPLACE_LAMBDA(node, PUnaryOperation(prim::kPrimNeg, x) * const_1, neg_mul_lambda);
+  MATCH_REPLACE_LAMBDA(node, const_1 * PUnaryOperation(prim::kPrimNeg, x), neg_mul_lambda);
   return nullptr;
 }
 
@@ -375,6 +387,11 @@ AnfNodePtr SimplifyDiv(const AnfNodePtr &node) {
     auto new_cnode = NewCNodeWithInfo({NewValueNode(prim::kPrimRealDiv), new_lhs, u.GetNode(node)}, node);
     return new_cnode;
   };
+  auto neg_div_lambda = [&node, &x, &const_1]() -> AnfNodePtr {
+    auto new_rhs = const_1.ValueNodeWithOprations(prim::kPrimNeg);
+    auto new_cnode = NewCNodeWithInfo({NewValueNode(prim::kPrimRealDiv), x.GetNode(node), new_rhs}, node);
+    return new_cnode;
+  };
   // x/1 ==> x
   MATCH_REPLACE(node, PBinOperation(prim::kPrimScalarDiv, x, const_one_scalar, false), x);
   MATCH_REPLACE(node, x / const_one, x);
@@ -392,6 +409,8 @@ AnfNodePtr SimplifyDiv(const AnfNodePtr &node) {
                           !PIsEqual<AnfNodePtr>()(x.GetNode(node), y.GetNode(node)));
   // x / rsqrt(y) ==> x * sqrt(y)
   MATCH_REPLACE_LAMBDA(node, x / PUnaryOperation(prim::kPrimRsqrt, y), div_rsqrt_lambda);
+  // Neg(x) / const = x / (-const)
+  MATCH_REPLACE_LAMBDA(node, PUnaryOperation(prim::kPrimNeg, x) / const_1, neg_div_lambda);
   // // x / const ==> x * (1/const)
   MATCH_REPLACE_LAMBDA(node, x / const_1, div_const);
   // (x/y) / (u/v) ==> (x*v) / (y*u)
@@ -410,9 +429,9 @@ AnfNodePtr SimplifyDiv(const AnfNodePtr &node) {
   }
 
 bool TryTransposeToReshape(const AnfNodePtr &node) {
-  auto perm = AnfAlgo::GetNodeAttr<std::vector<int>>(node, "perm");
+  auto perm = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(node, "perm");
   auto ori_shape = AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
-  std::vector<int> remove_one_perm;
+  std::vector<int64_t> remove_one_perm;
   for (auto idx : perm) {
     if (idx < 0 || IntToSize(idx) >= ori_shape.size()) {
       MS_EXCEPTION(ValueError);
@@ -484,36 +503,38 @@ ShapeVector TransAxisValueToVector(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   ShapeVector axis_vector;
   if (value->isa<Int32Imm>()) {
-    axis_vector.emplace_back(GetValue<int>(value));
+    axis_vector.emplace_back(GetValue<int64_t>(value));
   }
   if (value->isa<ValueTuple>() || value->isa<ValueList>()) {
-    axis_vector = GetValue<std::vector<int>>(value);
+    axis_vector = GetValue<std::vector<int64_t>>(value);
   }
   return axis_vector;
 }
 
 ShapeVector GetNodeShape(const AnfNodePtr &node) {
   auto base_shape = node->Shape()->cast<abstract::ShapePtr>();
-  std::vector<int> shape;
+  std::vector<int64_t> shape;
   std::transform(base_shape->shape().begin(), base_shape->shape().end(), std::back_inserter(shape), IntToSize);
   return shape;
 }
 
-std::vector<std::pair<int, int>> GetUnmodifiedDim(const ShapeVector &a, const ShapeVector &b) {
-  std::vector<std::pair<int, int>> unmodified;
+std::vector<std::pair<int64_t, int64_t>> GetUnmodifiedDim(const ShapeVector &a, const ShapeVector &b) {
+  std::vector<std::pair<int64_t, int64_t>> unmodified;
   for (size_t i = 0, j = 0, patial_a = 1, patial_b = 1;;) {
     if (i >= a.size() && j >= b.size()) {
       break;
     }
-    patial_a *= a[i];
-    patial_b *= b[j];
+    if (i == j || patial_a == patial_b) {
+      patial_a *= a[i];
+      patial_b *= b[j];
+    }
     if (patial_a == patial_b && a[i] == b[j]) {
       unmodified.emplace_back(std::make_pair(i, j));
       ++i;
       ++j;
       continue;
     }
-    if (patial_a < patial_b && b[j] > a[i]) {
+    if (patial_a < patial_b) {
       ++i;
       patial_a *= a[i];
       if (patial_a == patial_b) {
@@ -522,7 +543,7 @@ std::vector<std::pair<int, int>> GetUnmodifiedDim(const ShapeVector &a, const Sh
       }
       continue;
     }
-    if (patial_a > patial_b && b[j] < a[i]) {
+    if (patial_a > patial_b) {
       ++j;
       patial_b *= b[j];
       if (patial_a == patial_b) {
@@ -541,18 +562,19 @@ AnfNodePtr SimplifyReduce(const AnfNodePtr &node) {
     return nullptr;
   }
   PatternNode<AnfNodePtr> x;
-  auto trans_reduce_lamda = [&node, &x](PrimitivePtr &operation) -> AnfNodePtr {
+  auto trans_reduce_lambda = [&node, &x](PrimitivePtr &operation) -> AnfNodePtr {
     auto shape = GetNodeShape(node);
     if (shape.size() != 0 && shape.size() != 1) {
-      return node;
+      return nullptr;
     } else {
       auto tmp_node = node->cast<CNodePtr>();
       auto transpose_node = tmp_node->input(1);
-      auto transpose_dimensions = GetValue<std::vector<int>>(AnfAlgo::GetNodeAttr<ValuePtr>(transpose_node, "perm"));
+      auto transpose_dimensions =
+        GetValue<std::vector<int64_t>>(AnfAlgo::GetNodeAttr<ValuePtr>(transpose_node, "perm"));
       ShapeVector new_dimensions;
       auto reduce_dimensions = TransAxisValueToVector(AnfAlgo::GetNodeAttr<ValuePtr>(tmp_node, "axis"));
       std::transform(reduce_dimensions.begin(), reduce_dimensions.end(), std::back_inserter(new_dimensions),
-                     [&transpose_dimensions](const int &dim) { return transpose_dimensions[dim]; });
+                     [&transpose_dimensions](const int64_t &dim) { return transpose_dimensions[dim]; });
       std::sort(new_dimensions.begin(), new_dimensions.end());
       auto new_cnode = NewCNodeWithInfo({NewValueNode(operation), x.GetNode(node)}, node);
       AnfAlgo::SetNodeAttr("axis", MakeValue(new_dimensions), new_cnode);
@@ -560,7 +582,7 @@ AnfNodePtr SimplifyReduce(const AnfNodePtr &node) {
       return new_cnode;
     }
   };
-  auto reduce_reduce_lamda = [&node, &x](PrimitivePtr &operation) -> AnfNodePtr {
+  auto reduce_reduce_lambda = [&node, &x](PrimitivePtr &operation) -> AnfNodePtr {
     auto tmp_node = node->cast<CNodePtr>();
     auto arg_node = tmp_node->input(1);
     auto arg_dimensions = TransAxisValueToVector(AnfAlgo::GetNodeAttr<ValuePtr>(arg_node, "axis"));
@@ -580,7 +602,7 @@ AnfNodePtr SimplifyReduce(const AnfNodePtr &node) {
     AnfAlgo::CopyNodeAttr("keep_dims", node, new_cnode);
     return new_cnode;
   };
-  auto reshape_reduce_lamda = [&node, &x](PrimitivePtr &operation) -> AnfNodePtr {
+  auto reshape_reduce_lambda = [&node, &x](PrimitivePtr &operation) -> AnfNodePtr {
     auto tmp_node = node->cast<CNodePtr>();
     auto arg_node = tmp_node->input(1);
     auto input_shape = GetNodeShape(arg_node->cast<CNodePtr>()->input(1));
@@ -619,26 +641,34 @@ AnfNodePtr SimplifyReduce(const AnfNodePtr &node) {
       AnfAlgo::CopyNodeAttr("keep_dims", node, new_cnode);
       return new_cnode;
     }
-    return node;
+    return nullptr;
+  };
+  auto neg_reducesum_lambda = [&node, &x]() -> AnfNodePtr {
+    auto arg_node = NewCNodeWithInfo({NewValueNode(prim::kPrimReduceSum), x.GetNode(node)}, node);
+    AnfAlgo::CopyNodeAttr("axis", node, arg_node);
+    AnfAlgo::CopyNodeAttr("keep_dims", node, arg_node);
+    auto new_cnode = NewCNodeWithInfo({NewValueNode(prim::kPrimNeg), arg_node}, node);
+    return new_cnode;
   };
   std::list<PrimitivePtr> ReduceOperations = {prim::kPrimReduceSum, prim::kPrimReduceMax, prim::kPrimReduceMin};
   for (auto operation : ReduceOperations) {
     // Reduce(Transpose(A))  = Reduce(A) if result is a scalar or vector
-    MATCH_REPLACE_LAMBDA_FLAG(node, PPrimitive(operation, PPrimitive(prim::kPrimTranspose, x)), trans_reduce_lamda,
+    MATCH_REPLACE_LAMBDA_FLAG(node, PPrimitive(operation, PPrimitive(prim::kPrimTranspose, x)), trans_reduce_lambda,
                               operation);
     // Reduce(Reduce(A)) = Reduce(A)
-    MATCH_REPLACE_LAMBDA_FLAG(node, PPrimitive(operation, PPrimitive(operation, x)), reduce_reduce_lamda, operation);
+    MATCH_REPLACE_LAMBDA_FLAG(node, PPrimitive(operation, PPrimitive(operation, x)), reduce_reduce_lambda, operation);
     // Reduce(Reshape(A)) = Reduce(A) if reduce dimensions is not in reshape dimensions
-    MATCH_REPLACE_LAMBDA_FLAG(node, PPrimitive(operation, PPrimitive(prim::kPrimReshape, x)), reshape_reduce_lamda,
+    MATCH_REPLACE_LAMBDA_FLAG(node, PPrimitive(operation, PPrimitive(prim::kPrimReshape, x)), reshape_reduce_lambda,
                               operation);
   }
+  // ReduceSum(Neg(x)) = Neg(ReduceSum(x))
+  MATCH_REPLACE_LAMBDA(node, PPrimitive(prim::kPrimReduceSum, PUnaryOperation(prim::kPrimNeg, x)),
+                       neg_reducesum_lambda);
   return nullptr;
 }
 
 AnfNodePtr TrySimplify(const AnfNodePtr &node) {
-  std::list<std::function<AnfNodePtr(AnfNodePtr)>> SimplifyFuncList = {
-    SimplifyAdd,    SimplifyDiv,  SimplifyLog, SimplifyMul,       SimplifyNeg,    SimplifyPow,   SimplifyRsqrt,
-    SimplifySelect, SimplifySqrt, SimplifySub, SimplifyTranspose, SimplifyMatMul, SimplifyReduce};
+  std::list<std::function<AnfNodePtr(AnfNodePtr)>> SimplifyFuncList = {SimplifyReduce};
   for (auto f : SimplifyFuncList) {
     auto ret = f(node);
     if (ret != nullptr) {
@@ -659,6 +689,7 @@ void InlineSubgraph(const CNodePtr &kernel_node, const FuncGraphPtr &sub_graph, 
 
 CNodePtr AddIdentityToEmptyPath(const AnfNodePtr &node, const FuncGraphPtr &sub_graph) {
   if (node->isa<Parameter>() || node->isa<ValueNode>()) {
+    TraceGuard guard(std::make_shared<TraceOpt>(node->debug_info()));
     auto identity_node = sub_graph->NewCNode({NewValueNode(prim::kPrimIdentity), node});
     identity_node->set_abstract(node->abstract());
     sub_graph->AddNode(identity_node);
@@ -769,15 +800,18 @@ bool ArithmeticSimplify::Run(const FuncGraphPtr &func_graph) {
         mng_sub = Manage(sub_graph, false);
         sub_graph->set_manager(mng_sub);
       }
-      for (auto node_sub : sub_graph->GetOrderedCnodes()) {
-        auto new_node = TrySimplify(node_sub);
-        if (new_node != nullptr) {
-          PERFORM_REPLACE(node_sub->cast<AnfNodePtr>(), new_node, sub_graph, replaced);
+      bool need_traverse = true;
+      while (need_traverse) {
+        need_traverse = false;
+        for (auto node_sub : sub_graph->GetOrderedCnodes()) {
+          auto new_node = TrySimplify(node_sub);
+          if (new_node != nullptr) {
+            PERFORM_REPLACE(node_sub->cast<AnfNodePtr>(), new_node, sub_graph, replaced);
+            need_traverse = true;
+            break;
+          }
         }
       }
-    } else {
-      auto new_node = TrySimplify(node);
-      PERFORM_REPLACE(node->cast<AnfNodePtr>(), new_node, func_graph, replaced);
     }
   }
   EliminateEmptyGraph(func_graph);

@@ -17,29 +17,32 @@
 #include "backend/kernel_compiler/gpu/cuda_impl/scatter_update_impl.cuh"
 
 template <typename T>
-__global__ void ScatterUpdate(const int input_size, const int inner_size, const int indices_size, const T *input,
-                              const int *indices, const T *updates, T *output) {
-  for (int pos = blockIdx.x * blockDim.x + threadIdx.x; pos < input_size; pos += blockDim.x * gridDim.x) {
-    output[pos] = input[pos];
-    const int index = pos / inner_size;
-    const int offset = pos % inner_size;
-    for (int i = 0; i < indices_size; i++) {
-      const int update_pos = i * inner_size + offset;
-      output[pos] = (indices[i] == index ? updates[update_pos] : output[pos]);
-    }
+__global__ void ScatterUpdate(const size_t inner_size, const size_t updates_size, const int *indices, const T *updates,
+                              T *input) {
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < updates_size; pos += blockDim.x * gridDim.x) {
+    const size_t index = pos / inner_size;
+    const size_t offset = pos % inner_size;
+    const size_t current_pos = indices[index] * inner_size + offset;
+    input[current_pos] = updates[pos];
   }
 }
 
 template <typename T>
-void CalScatterUpdate(const int &input_size, const int &inner_size, const int &indices_size, const T *input,
-                      const int *indices, const T *updates, T *output, cudaStream_t cuda_stream) {
-  ScatterUpdate<<<GET_BLOCKS(input_size), GET_THREADS, 0, cuda_stream>>>(input_size, inner_size, indices_size, input,
-                                                                         indices, updates, output);
+void CalScatterUpdate(const size_t &inner_size, const size_t &indices_size, const int *indices, const T *updates,
+                      T *input, cudaStream_t cuda_stream) {
+  const size_t updates_size = inner_size * indices_size;
+  ScatterUpdate<<<GET_BLOCKS(updates_size), GET_THREADS, 0, cuda_stream>>>(inner_size, updates_size, indices, updates,
+                                                                           input);
 }
 
-template void CalScatterUpdate<float>(const int &input_size, const int &inner_size, const int &indices_size,
-                                      const float *input, const int *indices, const float *updates, float *output,
-                                      cudaStream_t cuda_stream);
-template void CalScatterUpdate<half>(const int &input_size, const int &inner_size, const int &indices_size,
-                                     const half *input, const int *indices, const half *updates, half *output,
-                                     cudaStream_t cuda_stream);
+template void CalScatterUpdate<float>(const size_t &inner_size, const size_t &indices_size, const int *indices,
+                                      const float *updates, float *input, cudaStream_t cuda_stream);
+template void CalScatterUpdate<half>(const size_t &inner_size, const size_t &indices_size, const int *indices,
+                                     const half *updates, half *input, cudaStream_t cuda_stream);
+template void CalScatterUpdate<int>(const size_t &inner_size, const size_t &indices_size, const int *indices,
+                                    const int *updates, int *input, cudaStream_t cuda_stream);
+template void CalScatterUpdate<unsigned char>(const size_t &inner_size, const size_t &indices_size, const int *indices,
+                                              const unsigned char *updates, unsigned char *input,
+                                              cudaStream_t cuda_stream);
+template void CalScatterUpdate<int8_t>(const size_t &inner_size, const size_t &indices_size, const int *indices,
+                                       const int8_t *updates, int8_t *input, cudaStream_t cuda_stream);

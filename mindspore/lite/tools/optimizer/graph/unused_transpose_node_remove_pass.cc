@@ -51,11 +51,13 @@ bool RemoveUnusedTransposeOpPass::Run(const FuncGraphPtr &func_graph) {
         MS_LOG(ERROR) << "Transpose node of onnx need to removed which has not primitiveC";
         return RET_ERROR;
       }
-      auto primT = primPtr->GetPrimitiveT();
+      auto primT = primPtr->primitiveT();
       if (primT == nullptr) {
         MS_LOG(ERROR) << "Transpose node of onnx need to removed which has not primitiveC";
         return RET_ERROR;
       }
+      MS_ASSERT(primT->value != nullptr);
+      MS_ASSERT(primT->value.AsTranspose() != nullptr);
       std::vector<int32_t> perm = primT->value.AsTranspose()->perm;
       if (perm == kPermNCHW) {
         manager->Replace(transpose_cnode, transpose_cnode->input(1));
@@ -72,11 +74,12 @@ bool RemoveUnusedTransposeOpPass::Run(const FuncGraphPtr &func_graph) {
         MS_LOG(ERROR) << "Transpose node of onnx need to removed which has not primitiveC";
         return RET_ERROR;
       }
-      auto primT = primPtr->GetPrimitiveT();
+      auto primT = primPtr->primitiveT();
       if (primT == nullptr) {
         MS_LOG(ERROR) << "Transpose node of onnx need to removed which has not primitiveT";
         return RET_ERROR;
       }
+      MS_ASSERT(primT->value.AsTranspose() != nullptr);
       std::vector<int32_t> perm = primT->value.AsTranspose()->perm;
       if (perm == kPermNHWC) {
         manager->Replace(transpose_cnode, transpose_cnode->input(1));

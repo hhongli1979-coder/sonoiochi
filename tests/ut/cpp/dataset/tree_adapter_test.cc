@@ -48,7 +48,7 @@ TEST_F(MindDataTestTreeAdapter, TestSimpleTreeAdapter) {
 
   // Create a Mnist Dataset
   std::string folder_path = datasets_root_path_ + "/testMnistData/";
-  std::shared_ptr<api::Dataset> ds = Mnist(folder_path, "all", api::SequentialSampler(0, 4));
+  std::shared_ptr<Dataset> ds = Mnist(folder_path, "all", SequentialSampler(0, 4));
   EXPECT_NE(ds, nullptr);
 
   ds = ds->Batch(2);
@@ -56,14 +56,14 @@ TEST_F(MindDataTestTreeAdapter, TestSimpleTreeAdapter) {
 
   mindspore::dataset::TreeAdapter tree_adapter;
 
-  Status rc = tree_adapter.BuildAndPrepare(ds, 1);
+  Status rc = tree_adapter.Compile(ds->IRNode(), 1);
 
   EXPECT_TRUE(rc.IsOk());
 
   const std::unordered_map<std::string, int32_t> map = {{"label", 1}, {"image", 0}};
   EXPECT_EQ(tree_adapter.GetColumnNameMap(), map);
 
-  std::vector<size_t> row_sizes = {2, 2, 0, 0};
+  std::vector<size_t> row_sizes = {2, 2, 0};
 
   TensorRow row;
   for (size_t sz : row_sizes) {
@@ -75,7 +75,7 @@ TEST_F(MindDataTestTreeAdapter, TestSimpleTreeAdapter) {
   rc = tree_adapter.GetNext(&row);
   EXPECT_TRUE(rc.IsError());
   const std::string err_msg = rc.ToString();
-  EXPECT_TRUE(err_msg.find("EOF has already been reached") != err_msg.npos);
+  EXPECT_TRUE(err_msg.find("EOF buffer encountered.") != err_msg.npos);
 }
 
 TEST_F(MindDataTestTreeAdapter, TestTreeAdapterWithRepeat) {
@@ -83,7 +83,7 @@ TEST_F(MindDataTestTreeAdapter, TestTreeAdapterWithRepeat) {
 
   // Create a Mnist Dataset
   std::string folder_path = datasets_root_path_ + "/testMnistData/";
-  std::shared_ptr<api::Dataset> ds = Mnist(folder_path, "all", api::SequentialSampler(0, 3));
+  std::shared_ptr<Dataset> ds = Mnist(folder_path, "all", SequentialSampler(0, 3));
   EXPECT_NE(ds, nullptr);
 
   ds = ds->Batch(2, false);
@@ -91,13 +91,13 @@ TEST_F(MindDataTestTreeAdapter, TestTreeAdapterWithRepeat) {
 
   mindspore::dataset::TreeAdapter tree_adapter;
 
-  Status rc = tree_adapter.BuildAndPrepare(ds, 2);
+  Status rc = tree_adapter.Compile(ds->IRNode(), 2);
   EXPECT_TRUE(rc.IsOk());
 
   const std::unordered_map<std::string, int32_t> map = tree_adapter.GetColumnNameMap();
   EXPECT_EQ(tree_adapter.GetColumnNameMap(), map);
 
-  std::vector<size_t> row_sizes = {2, 2, 0, 2, 2, 0, 0};
+  std::vector<size_t> row_sizes = {2, 2, 0, 2, 2, 0};
 
   TensorRow row;
   for (size_t sz : row_sizes) {
@@ -107,7 +107,7 @@ TEST_F(MindDataTestTreeAdapter, TestTreeAdapterWithRepeat) {
   }
   rc = tree_adapter.GetNext(&row);
   const std::string err_msg = rc.ToString();
-  EXPECT_TRUE(err_msg.find("EOF has already been reached") != err_msg.npos);
+  EXPECT_TRUE(err_msg.find("EOF buffer encountered.") != err_msg.npos);
 }
 
 TEST_F(MindDataTestTreeAdapter, TestProjectMapTreeAdapter) {
@@ -115,11 +115,11 @@ TEST_F(MindDataTestTreeAdapter, TestProjectMapTreeAdapter) {
 
   // Create an ImageFolder Dataset
   std::string folder_path = datasets_root_path_ + "/testPK/data/";
-  std::shared_ptr<api::Dataset> ds = ImageFolder(folder_path, true, api::SequentialSampler(0, 2));
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, SequentialSampler(0, 2));
   EXPECT_NE(ds, nullptr);
 
   // Create objects for the tensor ops
-  std::shared_ptr<api::TensorOperation> one_hot = api::transforms::OneHot(10);
+  std::shared_ptr<TensorOperation> one_hot = transforms::OneHot(10);
   EXPECT_NE(one_hot, nullptr);
 
   // Create a Map operation, this will automatically add a project after map
@@ -128,14 +128,14 @@ TEST_F(MindDataTestTreeAdapter, TestProjectMapTreeAdapter) {
 
   mindspore::dataset::TreeAdapter tree_adapter;
 
-  Status rc = tree_adapter.BuildAndPrepare(ds, 2);
+  Status rc = tree_adapter.Compile(ds->IRNode(), 2);
 
   EXPECT_TRUE(rc.IsOk());
 
   const std::unordered_map<std::string, int32_t> map = {{"label", 0}};
   EXPECT_EQ(tree_adapter.GetColumnNameMap(), map);
 
-  std::vector<size_t> row_sizes = {1, 1, 0, 1, 1, 0, 0};
+  std::vector<size_t> row_sizes = {1, 1, 0, 1, 1, 0};
   TensorRow row;
 
   for (size_t sz : row_sizes) {
@@ -145,5 +145,5 @@ TEST_F(MindDataTestTreeAdapter, TestProjectMapTreeAdapter) {
   }
   rc = tree_adapter.GetNext(&row);
   const std::string err_msg = rc.ToString();
-  EXPECT_TRUE(err_msg.find("EOF has already been reached") != err_msg.npos);
+  EXPECT_TRUE(err_msg.find("EOF buffer encountered.") != err_msg.npos);
 }

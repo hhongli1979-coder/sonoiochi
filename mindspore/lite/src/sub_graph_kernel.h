@@ -22,40 +22,32 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "src/executor.h"
+#include "src/common/log_adapter.h"
 #ifdef ENABLE_ARM64
-#include "nnacl/optimized_kernel.h"
+#include "src/common/utils.h"
 #endif
 
 namespace mindspore::kernel {
-using Float16CastFunc = void (*)(const void *, void *, int);
-
-class Float16CastUtil {
- public:
-  static Float16CastUtil *GetInstance() {
-    static Float16CastUtil float16_cast_util;
-    return &float16_cast_util;
-  }
-
- private:
-  Float16CastUtil() {
-#ifdef ENABLE_ARM64
-    void *fp16_op_handler = Float16Module::GetInstance()->float16_op_handler_;
-    if (fp16_op_handler != nullptr) {
-      dlerror();
-      *(reinterpret_cast<void **>(&float16_to_float32_func_)) = dlsym(fp16_op_handler, "Float16ToFloat32_fp16_handler");
-      *(reinterpret_cast<void **>(&float32_to_float16_func_)) = dlsym(fp16_op_handler, "Float32ToFloat16_fp16_handler");
-      auto dlopen_error = dlerror();
-      if (dlopen_error != nullptr) {
-        MS_LOG(ERROR) << "load float16 cast func failed! " << dlopen_error << ".";
-      }
+// store origin data and allocator of input tensor of subgraph for PreProcess and PostProcess
+struct DataStore {
+  void *data_ = nullptr;
+  lite::Allocator *allocator_ = nullptr;
+  static DataStore *CreateDataStore(void *data = nullptr, lite::Allocator *data_allocator = nullptr,
+                                    lite::Allocator *allocator = nullptr) {
+    DataStore *data_store = nullptr;
+    if (allocator == nullptr) {
+      data_store = static_cast<DataStore *>(malloc(sizeof(DataStore)));
+    } else {
+      data_store = static_cast<DataStore *>(allocator->Malloc(sizeof(DataStore)));
     }
-#endif
+    if (data_store == nullptr) {
+      MS_LOG(ERROR) << "Malloc data_store failed";
+      return nullptr;
+    }
+    data_store->data_ = data;
+    data_store->allocator_ = data_allocator;
+    return data_store;
   }
-  ~Float16CastUtil() = default;
-
- public:
-  Float16CastFunc float16_to_float32_func_ = nullptr;
-  Float16CastFunc float32_to_float16_func_ = nullptr;
 };
 
 class SubGraphKernel : public LiteKernel {
@@ -63,9 +55,10 @@ class SubGraphKernel : public LiteKernel {
   explicit SubGraphKernel(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
                           const std::vector<LiteKernel *> &in_kernels, const std::vector<LiteKernel *> &out_kernels,
                           std::vector<LiteKernel *> nodes, const lite::InnerContext *ctx)
-      : LiteKernel(nullptr, inputs, outputs, ctx, nullptr), nodes_(std::move(nodes)) {
-    in_kernels_ = in_kernels;
-    out_kernels_ = out_kernels;
+      : LiteKernel(nullptr, inputs, outputs, ctx, nullptr),
+        nodes_(std::move(nodes)),
+        in_nodes_(in_kernels),
+        out_nodes_(out_kernels) {
     subgraph_type_ = kCpuFP32SubGraph;
   }
 
@@ -74,6 +67,22 @@ class SubGraphKernel : public LiteKernel {
       delete node;
     }
     nodes_.clear();
+  }
+
+  void FindInoutKernels(const std::vector<kernel::LiteKernel *> &scope_kernels) override {
+    LiteKernel::FindInoutKernels(scope_kernels);
+    std::vector<kernel::LiteKernel *> new_scope_kernels = {};
+    new_scope_kernels.insert(new_scope_kernels.end(), this->in_kernels().begin(), this->in_kernels().end());
+    new_scope_kernels.insert(new_scope_kernels.end(), this->out_kernels().begin(), this->out_kernels().end());
+    new_scope_kernels.insert(new_scope_kernels.end(), nodes_.begin(), nodes_.end());
+    for (auto *node : nodes_) {
+      node->FindInoutKernels(new_scope_kernels);
+    }
+  }
+
+  bool IsReady(const std::vector<lite::Tensor *> &scope_tensors) override {
+    return std::all_of(this->in_nodes_.begin(), this->in_nodes_.end(),
+                       [&](LiteKernel *kernel) { return kernel->IsReady(scope_tensors); });
   }
 
   // called while compiling graph. Call node->Prepare() by default.
@@ -91,12 +100,20 @@ class SubGraphKernel : public LiteKernel {
 
   int ReSize(bool is_interrupt);
 
+  void InitOutTensorInitRefCount() override;
+
+  int Init() override { return mindspore::lite::RET_OK; }
+
   std::string ToString() const override;
 
   std::vector<LiteKernel *> nodes() { return this->nodes_; }
 
  protected:
   std::vector<LiteKernel *> nodes_;
+  // entry nodes in nodes
+  std::vector<LiteKernel *> in_nodes_;
+  // exit nodes in nodes
+  std::vector<LiteKernel *> out_nodes_;
   mindspore::lite::Executor *executor_ = nullptr;
 };
 
@@ -107,11 +124,9 @@ class CpuSubGraph : public SubGraphKernel {
                        const std::vector<LiteKernel *> &nodes, const lite::InnerContext *ctx)
       : SubGraphKernel(inputs, outputs, in_kernels, out_kernels, nodes, ctx) {
     subgraph_type_ = kCpuFP32SubGraph;
-    this->executor_ = new mindspore::lite::Executor;
   }
 
   ~CpuSubGraph() override { delete this->executor_; }
-
   int Prepare() override;
   int Init() override { return SubGraphKernel::Init(); }
   int PreProcess() override { return SubGraphKernel::PreProcess(); }
@@ -119,7 +134,7 @@ class CpuSubGraph : public SubGraphKernel {
   int Run(const KernelCallBack &before, const KernelCallBack &after) override {
     return SubGraphKernel::Run(before, after);
   };
-  int PostProcess() override { return mindspore::lite::RET_OK; }
+  int PostProcess() override { return SubGraphKernel::PostProcess(); }
 };
 
 class CpuFp32SubGraph : public CpuSubGraph {
@@ -133,13 +148,13 @@ class CpuFp32SubGraph : public CpuSubGraph {
   }
 
   ~CpuFp32SubGraph() override = default;
-  int Init() override { return mindspore::lite::RET_ERROR; }
-  int PreProcess() override;
+  int Init() override { return CpuSubGraph::Init(); }
+  int PreProcess() override { return CpuSubGraph::PreProcess(); }
   int Run() override { return CpuSubGraph::Run(); }
   int Run(const KernelCallBack &before, const KernelCallBack &after) override {
     return CpuSubGraph::Run(before, after);
   };
-  int PostProcess() override { return mindspore::lite::RET_OK; }
+  int PostProcess() override { return CpuSubGraph::PostProcess(); }
 };
 
 class CpuFp16SubGraph : public CpuSubGraph {
@@ -153,13 +168,19 @@ class CpuFp16SubGraph : public CpuSubGraph {
   }
 
   ~CpuFp16SubGraph() override = default;
-  int Init() override { return mindspore::lite::RET_ERROR; }
+  int Init() override { return CpuSubGraph::Init(); }
   int PreProcess() override;
   int Run() override { return CpuSubGraph::Run(); }
   int Run(const KernelCallBack &before, const KernelCallBack &after) override {
     return CpuSubGraph::Run(before, after);
   };
   int PostProcess() override;
+
+ private:
+  void FreeOriginInputData();
+
+ private:
+  std::vector<DataStore *> origin_input_data_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_SUB_GRAPH_H

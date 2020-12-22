@@ -16,11 +16,10 @@
 
 #include "minddata/dataset/kernels/image/lite_cv/image_process.h"
 
+#include <limits.h>
 #include <string.h>
 #include <cmath>
 #include <vector>
-#include <algorithm>
-#include <limits>
 
 namespace mindspore {
 namespace dataset {
@@ -63,6 +62,9 @@ static void ResizeBilinear3C(const unsigned char *src, int src_width, int src_he
   double scale_width = static_cast<double>(src_width) / dst_width;
   double scale_height = static_cast<double>(src_height) / dst_height;
 
+  if (dst_height >= (INT_MAX / 2 - dst_width)) {
+    return;
+  }
   int *data_buf = new int[2 * dst_width + 2 * dst_height];
 
   int *x_offset = data_buf;
@@ -142,6 +144,9 @@ static void ResizeBilinear1C(const unsigned char *src, int src_width, int src_he
   double scale_width = static_cast<double>(src_width) / dst_width;
   double scale_height = static_cast<double>(src_height) / dst_height;
 
+  if (dst_height >= (INT_MAX / 2 - dst_width)) {
+    return;
+  }
   int *data_buf = new int[2 * dst_width + 2 * dst_height];
 
   int *x_offset = data_buf;
@@ -217,18 +222,26 @@ bool ResizeBilinear(const LiteMat &src, LiteMat &dst, int dst_w, int dst_h) {
   if (src.data_type_ != LDataType::UINT8) {
     return false;
   }
+  if (src.channel_ != 3 && src.channel_ != 1) {
+    return false;
+  }
+  if (dst.IsEmpty()) {
+    (void)dst.Init(dst_w, dst_h, src.channel_, LDataType::UINT8);
+  } else if (dst.height_ != dst_h || dst.width_ != dst_w || dst.channel_ != src.channel_) {
+    return false;
+  } else if (dst.data_type_ != LDataType::UINT8) {
+    return false;
+  } else {
+  }
+
   if (src.channel_ == 3) {
-    (void)dst.Init(dst_w, dst_h, 3, LDataType::UINT8);
     const unsigned char *src_start_p = src;
     unsigned char *dst_start_p = dst;
     (void)ResizeBilinear3C(src_start_p, src.width_, src.height_, dst_start_p, dst_w, dst_h);
-  } else if (src.channel_ == 1) {
-    (void)dst.Init(dst_w, dst_h, 1, LDataType::UINT8);
+  } else {  // channel == 1
     const unsigned char *src_start_p = src;
     unsigned char *dst_start_p = dst;
     (void)ResizeBilinear1C(src_start_p, src.width_, src.height_, dst_start_p, dst_w, dst_h);
-  } else {
-    return false;
   }
   return true;
 }
@@ -410,8 +423,16 @@ bool ConvertTo(const LiteMat &src, LiteMat &dst, double scale) {
   if (src.data_type_ != LDataType::UINT8) {
     return false;
   }
-
-  (void)dst.Init(src.width_, src.height_, src.channel_, LDataType::FLOAT32);
+  if (scale < 0.0 || scale > 100) {
+    return false;
+  }
+  if (dst.IsEmpty()) {
+    (void)dst.Init(src.width_, src.height_, src.channel_, LDataType::FLOAT32);
+  } else if (dst.height_ != src.height_ || dst.width_ != src.width_ || dst.channel_ != src.channel_) {
+    return false;
+  } else if (dst.data_type_ != LDataType::FLOAT32) {
+    return false;
+  }
   const unsigned char *src_start_p = src;
   float *dst_start_p = dst;
   for (int h = 0; h < src.height_; h++) {
@@ -426,11 +447,17 @@ bool ConvertTo(const LiteMat &src, LiteMat &dst, double scale) {
 }
 
 template <typename T>
-static void CropInternal(const LiteMat &src, LiteMat &dst, int x, int y, int w, int h) {
+static bool CropInternal(const LiteMat &src, LiteMat &dst, int x, int y, int w, int h) {
   int dst_h = h;
   int dst_w = w;
   int dst_c = src.channel_;
-  dst.Init(dst_w, dst_h, dst_c, src.data_type_);
+  if (dst.IsEmpty()) {
+    dst.Init(dst_w, dst_h, dst_c, src.data_type_);
+  } else if (dst.height_ != h || dst.width_ != w || dst.channel_ != src.channel_) {
+    return false;
+  } else if (dst.data_type_ != src.data_type_) {
+    return false;
+  }
   const T *src_start_p = src;
   T *dst_start_p = dst;
   for (int i_h = 0; i_h < dst_h; i_h++) {
@@ -438,20 +465,21 @@ static void CropInternal(const LiteMat &src, LiteMat &dst, int x, int y, int w, 
     T *dst_index_p = dst_start_p + i_h * dst_w * dst_c;
     (void)memcpy(dst_index_p, src_index_p, dst_w * dst_c * sizeof(T));
   }
+  return true;
 }
 
 bool Crop(const LiteMat &src, LiteMat &dst, int x, int y, int w, int h) {
   if (x < 0 || y < 0 || w <= 0 || h <= 0) {
     return false;
   }
-  if (y + h > src.height_ || x + w > src.width_) {
+  if (y > src.height_ - h || x > src.width_ - w) {
     return false;
   }
 
   if (src.data_type_ == LDataType::UINT8) {
-    CropInternal<uint8_t>(src, dst, x, y, w, h);
+    return CropInternal<uint8_t>(src, dst, x, y, w, h);
   } else if (src.data_type_ == LDataType::FLOAT32) {
-    CropInternal<float>(src, dst, x, y, w, h);
+    return CropInternal<float>(src, dst, x, y, w, h);
   } else {
     return false;
   }
@@ -504,8 +532,13 @@ bool SubStractMeanNormalize(const LiteMat &src, LiteMat &dst, const std::vector<
   if (!CheckMeanAndStd(src.channel_, mean, std)) {
     return false;
   }
-
-  dst.Init(src.width_, src.height_, src.channel_, LDataType::FLOAT32);
+  if (dst.IsEmpty()) {
+    dst.Init(src.width_, src.height_, src.channel_, LDataType::FLOAT32);
+  } else if (dst.height_ != src.height_ || dst.width_ != src.width_ || dst.channel_ != src.channel_) {
+    return false;
+  } else if (dst.data_type_ != LDataType::FLOAT32) {
+    return false;
+  }
 
   const float *src_start_p = src;
   float *dst_start_p = dst;
@@ -549,73 +582,39 @@ template <typename T>
 static void PadWithConstant(const LiteMat &src, LiteMat &dst, const int top, const int bottom, const int left,
                             const int right, const PaddBorderType pad_type, uint8_t fill_b_or_gray, uint8_t fill_g,
                             uint8_t fill_r) {
-  dst.Init(src.width_ + left + right, src.height_ + top + bottom, src.channel_, src.data_type_);
-  const T *src_start_p = src;
-  T *dst_start_p = dst;
-  // padd top
-  for (int h = 0; h < top; h++) {
-    for (int w = 0; w < dst.width_; w++) {
-      uint32_t index = (h * dst.width_ + w) * dst.channel_;
-      if (dst.channel_ == 1) {
-        dst_start_p[index] = fill_b_or_gray;
-      } else if (dst.channel_ == 3) {
-        dst_start_p[index] = fill_b_or_gray;
-        dst_start_p[index + 1] = fill_g;
-        dst_start_p[index + 2] = fill_r;
-      } else {
-      }
+  std::vector<uint8_t> row_buffer(dst.width_ * dst.channel_ * dst.elem_size_);
+  T *const_ptr = reinterpret_cast<T *>(row_buffer.data());
+  int src_step = src.width_ * src.channel_ * src.elem_size_;
+  int dst_step = dst.width_ * dst.channel_ * dst.elem_size_;
+  if (dst.channel_ == 1) {
+    for (int i = 0; i < dst_step; i++) {
+      const_ptr[i] = fill_b_or_gray;
     }
-  }
-  // padd bottom
-  for (int h = dst.height_ - bottom; h < dst.height_; h++) {
-    for (int w = 0; w < dst.width_; w++) {
-      uint32_t index = (h * dst.width_ + w) * dst.channel_;
-      if (dst.channel_ == 1) {
-        dst_start_p[index] = fill_b_or_gray;
-      } else if (dst.channel_ == 3) {
-        dst_start_p[index] = fill_b_or_gray;
-        dst_start_p[index + 1] = fill_g;
-        dst_start_p[index + 2] = fill_r;
-      } else {
-      }
+  } else if (dst.channel_ == 3) {
+    for (int i = 0; i < dst.width_; i++) {
+      const_ptr[i * dst.channel_] = fill_b_or_gray;
+      const_ptr[i * dst.channel_ + 1] = fill_g;
+      const_ptr[i * dst.channel_ + 2] = fill_r;
     }
   }
 
-  // padd left
-  for (int h = top; h < dst.height_ - bottom; h++) {
-    for (int w = 0; w < left; w++) {
-      uint32_t index = (h * dst.width_ + w) * dst.channel_;
-      if (dst.channel_ == 1) {
-        dst_start_p[index] = fill_b_or_gray;
-      } else if (dst.channel_ == 3) {
-        dst_start_p[index] = fill_b_or_gray;
-        dst_start_p[index + 1] = fill_g;
-        dst_start_p[index + 2] = fill_r;
-      } else {
-      }
-    }
+  uint8_t *dst_ptr = reinterpret_cast<uint8_t *>(dst.data_ptr_);
+  uint8_t *src_ptr = reinterpret_cast<uint8_t *>(src.data_ptr_);
+  for (int i = 0; i < top; i++) {
+    memcpy(dst_ptr + i * dst_step, const_ptr, dst_step);
   }
 
-  // padd right
-  for (int h = top; h < dst.height_ - bottom; h++) {
-    for (int w = dst.width_ - right; w < dst.width_; w++) {
-      uint32_t index = (h * dst.width_ + w) * dst.channel_;
-      if (dst.channel_ == 1) {
-        dst_start_p[index] = fill_b_or_gray;
-      } else if (dst.channel_ == 3) {
-        dst_start_p[index] = fill_b_or_gray;
-        dst_start_p[index + 1] = fill_g;
-        dst_start_p[index + 2] = fill_r;
-      } else {
-      }
-    }
+  int left_size = left * dst.channel_ * dst.elem_size_;
+  int right_size = right * dst.channel_ * dst.elem_size_;
+  uint8_t *dst_raw_data = dst_ptr + top * dst_step + left_size;
+  for (int i = 0; i < src.height_; i++, dst_raw_data += dst_step, src_ptr += src_step) {
+    memcpy(dst_raw_data, src_ptr, src_step);
+    memcpy(dst_raw_data - left_size, const_ptr, left_size);
+    memcpy(dst_raw_data + src_step, const_ptr, right_size);
   }
-  // image data
-  dst_start_p = dst_start_p + (top * dst.width_ + left) * dst.channel_;
-  for (int i_h = 0; i_h < src.height_; i_h++) {
-    const T *src_index_p = src_start_p + i_h * src.width_ * src.channel_;
-    T *dst_index_p = dst_start_p + i_h * dst.width_ * dst.channel_;
-    (void)memcpy(dst_index_p, src_index_p, src.width_ * src.channel_ * sizeof(T));
+
+  for (int i = dst.height_ - bottom; i < dst.height_; i++) {
+    memcpy(dst_ptr + i * dst_step, const_ptr, dst_step);
   }
 }
 
@@ -752,10 +751,19 @@ bool Merge(const std::vector<LiteMat> &mv, LiteMat &dst) {
 
 bool Pad(const LiteMat &src, LiteMat &dst, int top, int bottom, int left, int right, PaddBorderType pad_type,
          uint8_t fill_b_or_gray, uint8_t fill_g, uint8_t fill_r) {
-  if (top <= 0 || bottom <= 0 || left <= 0 || right <= 0) {
+  if (top < 0 || bottom < 0 || left < 0 || right < 0) {
     return false;
   }
   if (src.IsEmpty()) {
+    return false;
+  }
+  int dst_width = src.width_ + left + right;
+  int dst_height = src.height_ + top + bottom;
+  if (dst.IsEmpty()) {
+    dst.Init(dst_width, dst_height, src.channel_, src.data_type_);
+  } else if (dst.width_ != dst_width || dst.height_ != dst_height || src.channel_ != dst.channel_) {
+    return false;
+  } else if (src.data_type_ != dst.data_type_) {
     return false;
   }
   if (pad_type == PADD_BORDER_CONSTANT && src.data_type_ == LDataType::FLOAT32) {
@@ -773,6 +781,9 @@ std::vector<std::vector<float>> GetDefaultBoxes(BoxesConfig config) {
   float num = static_cast<float>(config.img_shape[0]);
   for (int i = 0; i < config.steps.size(); i++) {
     fk.push_back(num / config.steps[i]);
+  }
+  if (config.num_default.size() < 2) {
+    return {};
   }
   float scale_rate = (config.max_scale - config.min_scale) / (config.num_default.size() - 1);
   std::vector<float> scales(config.num_default.size());
@@ -895,8 +906,14 @@ bool ImplementAffine(LiteMat &src, LiteMat &out_img, const double M[6], std::vec
   double b2 = -IM[3] * IM[2] - IM[4] * IM[5];
   IM[2] = b1;
   IM[5] = b2;
+  if (out_img.IsEmpty()) {
+    out_img.Init(dsize[0], dsize[1], sizeof(Pixel_Type), src.data_type_);
+  } else if (out_img.height_ != dsize[1] || out_img.width_ != dsize[0] || out_img.channel_ != src.channel_) {
+    return false;
+  } else if (out_img.data_type_ != src.data_type_) {
+    return false;
+  }
 
-  out_img.Init(dsize[0], dsize[1], sizeof(Pixel_Type));
   for (int y = 0; y < out_img.height_; y++) {
     for (int x = 0; x < out_img.width_; x++) {
       int src_x = IM[0] * x + IM[1] * y + IM[2];
@@ -914,173 +931,35 @@ bool ImplementAffine(LiteMat &src, LiteMat &out_img, const double M[6], std::vec
 }
 
 bool Affine(LiteMat &src, LiteMat &out_img, const double M[6], std::vector<size_t> dsize, UINT8_C1 borderValue) {
-  return ImplementAffine(src, out_img, M, dsize, borderValue);
+  if (src.channel_ == 1 && src.data_type_ == LDataType::UINT8) {
+    return ImplementAffine(src, out_img, M, dsize, borderValue);
+  } else {
+    return false;
+  }
 }
 
 bool Affine(LiteMat &src, LiteMat &out_img, const double M[6], std::vector<size_t> dsize, UINT8_C3 borderValue) {
-  return ImplementAffine(src, out_img, M, dsize, borderValue);
-}
-
-template <typename T>
-inline void SubtractImpl(const T *src1_ptr, const T *src2_ptr, T *dst, size_t total_size) {
-  for (size_t i = 0; i < total_size; i++) {
-    dst[i] = src1_ptr[i] - src2_ptr[i];
-  }
-}
-
-template <>
-inline void SubtractImpl(const uint8_t *src1_ptr, const uint8_t *src2_ptr, uint8_t *dst, size_t total_size) {
-  for (size_t i = 0; i < total_size; i++) {
-    int val = static_cast<int>(src1_ptr[i]) - src2_ptr[i];
-    dst[i] =
-      std::max<int>(std::numeric_limits<uint8_t>::min(), std::min<int>(std::numeric_limits<uint8_t>::max(), val));
-  }
-}
-
-template <>
-inline void SubtractImpl(const uint16_t *src1_ptr, const uint16_t *src2_ptr, uint16_t *dst, size_t total_size) {
-  for (size_t i = 0; i < total_size; i++) {
-    int val = static_cast<int>(src1_ptr[i]) - src2_ptr[i];
-    dst[i] =
-      std::max<int>(std::numeric_limits<uint16_t>::min(), std::min<int>(std::numeric_limits<uint16_t>::max(), val));
-  }
-}
-
-template <>
-inline void SubtractImpl(const uint32_t *src1_ptr, const uint32_t *src2_ptr, uint32_t *dst, size_t total_size) {
-  for (size_t i = 0; i < total_size; i++) {
-    int64_t val = static_cast<int64_t>(src1_ptr[i]) - src2_ptr[i];
-    dst[i] = std::max<int64_t>(std::numeric_limits<uint32_t>::min(),
-                               std::min<int64_t>(std::numeric_limits<uint32_t>::max(), val));
-  }
-}
-
-bool Subtract(const LiteMat &src1, const LiteMat &src2, LiteMat &dst) {
-  if (src1.width_ != src2.width_ || src1.height_ != src2.height_ || src1.channel_ != src2.channel_) {
-    return false;
-  }
-
-  if (src1.data_type_ != src2.data_type_) {
-    return false;
-  }
-
-  if (dst.IsEmpty()) {
-    dst.Init(src1.width_, src1.height_, src1.channel_, src1.data_type_);
-  } else if (src1.width_ != dst.width_ || src1.height_ != dst.height_ || src1.channel_ != dst.channel_) {
-    return false;
-  } else if (src1.data_type_ != dst.data_type_) {
-    return false;
-  }
-
-  size_t total_size = src1.height_ * src1.width_ * src1.channel_;
-
-  if (src1.data_type_ == LDataType::BOOL) {
-    SubtractImpl<bool>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::INT8) {
-    SubtractImpl<int8_t>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::UINT8) {
-    SubtractImpl<uint8_t>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::INT16) {
-    SubtractImpl<int16_t>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::UINT16) {
-    SubtractImpl<uint16_t>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::INT32) {
-    SubtractImpl<int32_t>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::UINT32) {
-    SubtractImpl<uint32_t>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::INT64) {
-    SubtractImpl<int64_t>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::UINT64) {
-    SubtractImpl<uint64_t>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::FLOAT32) {
-    SubtractImpl<float>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::FLOAT64) {
-    SubtractImpl<double>(src1, src2, dst, total_size);
+  if (src.channel_ == 3 && src.data_type_ == LDataType::UINT8) {
+    return ImplementAffine(src, out_img, M, dsize, borderValue);
   } else {
     return false;
   }
-
-  return true;
 }
 
-template <typename T>
-inline void DivideImpl(const T *src1_ptr, const T *src2_ptr, T *dst, size_t total_size) {
-  for (size_t i = 0; i < total_size; i++) {
-    dst[i] = src1_ptr[i] / (src2_ptr[i] + std::numeric_limits<float>::min());
-  }
-}
-
-template <>
-inline void DivideImpl(const uint8_t *src1_ptr, const uint8_t *src2_ptr, uint8_t *dst, size_t total_size) {
-  for (size_t i = 0; i < total_size; i++) {
-    int val = std::round(src1_ptr[i] / (src2_ptr[i] + std::numeric_limits<float>::min()));
-    dst[i] =
-      std::max<int>(std::numeric_limits<uint8_t>::min(), std::min<int>(std::numeric_limits<uint8_t>::max(), val));
-  }
-}
-
-template <>
-inline void DivideImpl(const uint16_t *src1_ptr, const uint16_t *src2_ptr, uint16_t *dst, size_t total_size) {
-  for (size_t i = 0; i < total_size; i++) {
-    int val = std::round(src1_ptr[i] / (src2_ptr[i] + std::numeric_limits<float>::min()));
-    dst[i] =
-      std::max<int>(std::numeric_limits<uint16_t>::min(), std::min<int>(std::numeric_limits<uint16_t>::max(), val));
-  }
-}
-
-template <>
-inline void DivideImpl(const uint32_t *src1_ptr, const uint32_t *src2_ptr, uint32_t *dst, size_t total_size) {
-  for (size_t i = 0; i < total_size; i++) {
-    int64_t val = std::round(src1_ptr[i] / (src2_ptr[i] + std::numeric_limits<double>::min()));
-    dst[i] = std::max<int64_t>(std::numeric_limits<uint32_t>::min(),
-                               std::min<int64_t>(std::numeric_limits<uint32_t>::max(), val));
-  }
-}
-
-bool Divide(const LiteMat &src1, const LiteMat &src2, LiteMat &dst) {
-  if (src1.width_ != src2.width_ || src1.height_ != src2.height_ || src1.channel_ != src2.channel_) {
-    return false;
-  }
-
-  if (src1.data_type_ != src2.data_type_) {
-    return false;
-  }
-
-  if (dst.IsEmpty()) {
-    dst.Init(src1.width_, src1.height_, src1.channel_, src1.data_type_);
-  } else if (src1.width_ != dst.width_ || src1.height_ != dst.height_ || src1.channel_ != dst.channel_) {
-    return false;
-  } else if (src1.data_type_ != dst.data_type_) {
-    return false;
-  }
-
-  size_t total_size = src1.height_ * src1.width_ * src1.channel_;
-
-  if (src1.data_type_ == LDataType::INT8) {
-    DivideImpl<int8_t>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::UINT8) {
-    DivideImpl<uint8_t>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::INT16) {
-    DivideImpl<int16_t>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::UINT16) {
-    DivideImpl<uint16_t>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::INT32) {
-    DivideImpl<int32_t>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::UINT32) {
-    DivideImpl<uint32_t>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::INT64) {
-    DivideImpl<int64_t>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::UINT64) {
-    DivideImpl<uint64_t>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::FLOAT32) {
-    DivideImpl<float>(src1, src2, dst, total_size);
-  } else if (src1.data_type_ == LDataType::FLOAT64) {
-    DivideImpl<double>(src1, src2, dst, total_size);
+bool Affine(LiteMat &src, LiteMat &out_img, const double M[6], std::vector<size_t> dsize, FLOAT32_C1 borderValue) {
+  if (src.channel_ == 1 && src.data_type_ == LDataType::FLOAT32) {
+    return ImplementAffine(src, out_img, M, dsize, borderValue);
   } else {
     return false;
   }
+}
 
-  return true;
+bool Affine(LiteMat &src, LiteMat &out_img, const double M[6], std::vector<size_t> dsize, FLOAT32_C3 borderValue) {
+  if (src.channel_ == 3 && src.data_type_ == LDataType::FLOAT32) {
+    return ImplementAffine(src, out_img, M, dsize, borderValue);
+  } else {
+    return false;
+  }
 }
 
 }  // namespace dataset

@@ -23,7 +23,9 @@ void Polynomial(const float *interval, float *m, int degree) {
   for (int i = 0; i < degree; ++i) {
     float mul = 1;
     for (int j = 0; j < degree; ++j) {
-      if (i == j) continue;
+      if (i == j) {
+        continue;
+      }
       mul *= (interval[i] - interval[j]);
     }
     m[i] = mul;
@@ -35,7 +37,9 @@ void DiagonalPlusMatrix(const float *matrix, float *diagonal_matrix, int degree)
   memset(diagonal_matrix, 0, data_num * sizeof(float));
   for (int i = 0; i < degree; ++i) {
     for (int j = 0; j < degree; ++j) {
-      if (j == i) diagonal_matrix[i * (degree + 1) + j] = matrix[i];
+      if (j == i) {
+        diagonal_matrix[i * (degree + 1) + j] = matrix[i];
+      }
     }
   }
   diagonal_matrix[data_num - 1] = 1;
@@ -121,7 +125,7 @@ int B(const float *poly_array, float *matrix_b, int in_unit) {
   return NNACL_OK;
 }
 
-#ifndef ENABLE_ARM
+#if !defined(ENABLE_ARM) && !defined(ENABLE_SSE)
 void MatrixMultiplyWinograd(const float *matix_a, const float *matrix_b, float *matrix_c, int m, int k, int n,
                             int in_channel, int c4_channel) {
   int cnt = 0;
@@ -207,7 +211,10 @@ int CookToomFilter(float *matrix_a, float *matrix_at, float *matrix_b, float *ma
   MatrixTranspose(matrix_a, matrix_at, in_unit, out_unit);
 
   // get matrix B
-  B(interval, matrix_bt, in_unit);
+  int ret = B(interval, matrix_bt, in_unit);
+  if (ret != NNACL_OK) {
+    return ret;
+  }
   MatrixTranspose(matrix_bt, matrix_b, in_unit, in_unit);
   MatrixMultiply(diagonal_matrix, matrix_b, matrix_bt, in_unit, in_unit, in_unit);
   MatrixTranspose(matrix_bt, matrix_b, in_unit, in_unit);
@@ -221,35 +228,23 @@ int CookToomFilter(float *matrix_a, float *matrix_at, float *matrix_b, float *ma
   return NNACL_OK;
 }
 
-#ifdef ENABLE_ARM
-void MatrixMultiplyVec(const float32x4_t *matrix_a, const float32x4_t *matrix_b, float32x4_t *matrix_c,
+#if defined(ENABLE_ARM) || defined(ENABLE_SSE)
+void MatrixMultiplyVec(const MS_FLOAT32X4 *matrix_a, const MS_FLOAT32X4 *matrix_b, MS_FLOAT32X4 *matrix_c,
                        const float *bias, int m, int k, int n) {
-  if (bias == NULL) {
-    int count = 0;
-    for (int h = 0; h < m; h++) {
-      int h_offset = h * k;
-      for (int w = 0; w < n; w++) {
-        float32x4_t res = vmovq_n_f32(0);
-        for (int i = 0; i < k; i++) {
-          res = vmlaq_f32(res, matrix_a[h_offset + i], matrix_b[w + i * n]);
-        }
-        matrix_c[count] = res;
-        count++;
+  int count = 0;
+  MS_FLOAT32X4 bias_ptr = MS_MOVQ_F32(0);
+  if (bias != NULL) {
+    bias_ptr = MS_LDQ_F32(bias);
+  }
+  for (int h = 0; h < m; h++) {
+    int h_offset = h * k;
+    for (int w = 0; w < n; w++) {
+      MS_FLOAT32X4 res = MS_MOVQ_F32(0);
+      for (int i = 0; i < k; i++) {
+        res = MS_MLAQ_F32(res, matrix_a[h_offset + i], matrix_b[w + i * n]);
       }
-    }
-  } else {
-    int count = 0;
-    float32x4_t bias_ptr = vld1q_f32(bias);
-    for (int h = 0; h < m; h++) {
-      int h_offset = h * k;
-      for (int w = 0; w < n; w++) {
-        float32x4_t res = vmovq_n_f32(0);
-        for (int i = 0; i < k; i++) {
-          res = vmlaq_f32(res, matrix_a[h_offset + i], matrix_b[w + i * n]);
-        }
-        matrix_c[count] = vaddq_f32(res, bias_ptr);
-        count++;
-      }
+      matrix_c[count] = MS_ADDQ_F32(res, bias_ptr);
+      count++;
     }
   }
 }
@@ -257,6 +252,9 @@ void MatrixMultiplyVec(const float32x4_t *matrix_a, const float32x4_t *matrix_b,
 
 int WinogradWeightTransform(const float *weight_data, float *winograd_data, float *matrix_g, const float *matrix_gt,
                             int oc_block, int input_unit, int kernel_unit, int channel, int batch, bool pack) {
+  if (oc_block == 0) {
+    return NNACL_PARAM_INVALID;
+  }
   // original weight format : ohwi
   int oc_block_num = UP_DIV(batch, oc_block);
   int block_stride = channel * oc_block;

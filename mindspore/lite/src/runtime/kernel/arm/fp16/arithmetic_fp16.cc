@@ -21,7 +21,7 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
-#include "src/ops/populate/populate_register.h"
+#include "src/ops/populate/arithmetic_populate.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -72,7 +72,8 @@ ARITHMETIC_FUNC_INFO_FP16 arithmetic_fun_table_fp16[] = {
   {PrimitiveType_Minimum, schema::ActivationType_NO_ACTIVATION, ElementMinimumFp16, ElementOptMinimumFp16}};
 
 ArithmeticFuncFp16 GetArithmeticFun(int primitive_type, int activation_type) {
-  for (size_t i = 0; i < sizeof(arithmetic_fun_table_fp16); i++) {
+  size_t length = sizeof(arithmetic_fun_table_fp16) / sizeof(ARITHMETIC_FUNC_INFO_FP16);
+  for (size_t i = 0; i < length; i++) {
     if (arithmetic_fun_table_fp16[i].primitive_type_ == primitive_type &&
         arithmetic_fun_table_fp16[i].activation_type_ == activation_type) {
       return arithmetic_fun_table_fp16[i].func_;
@@ -82,7 +83,8 @@ ArithmeticFuncFp16 GetArithmeticFun(int primitive_type, int activation_type) {
 }
 
 ArithmeticOptFuncFp16 GetOptimizedArithmeticFun(int primitive_type, int activation_type) {
-  for (size_t i = 0; i < sizeof(arithmetic_fun_table_fp16); i++) {
+  size_t length = sizeof(arithmetic_fun_table_fp16) / sizeof(ARITHMETIC_FUNC_INFO_FP16);
+  for (size_t i = 0; i < length; i++) {
     if (arithmetic_fun_table_fp16[i].primitive_type_ == primitive_type &&
         arithmetic_fun_table_fp16[i].activation_type_ == activation_type) {
       return arithmetic_fun_table_fp16[i].opt_func_;
@@ -100,10 +102,10 @@ int ArithmeticFP16CPUKernel::Init() {
 
 int ArithmeticFP16CPUKernel::PreProcess() {
   if (!InferShapeDone()) {
-    (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->SetInferFlag(true);
+    (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->set_infer_flag(true);
     auto ret = (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->InferShape(in_tensors_, out_tensors_);
     if (ret != 0) {
-      (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->SetInferFlag(false);
+      (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->set_infer_flag(false);
       MS_LOG(ERROR) << "InferShape fail!";
       return ret;
     }
@@ -133,9 +135,9 @@ int ArithmeticFP16CPUKernel::PreProcess() {
 }
 
 int ArithmeticFP16CPUKernel::ReSize() {
-  param_->in_elements_num0_ = in_tensors_[0]->ElementsNum();
-  param_->in_elements_num1_ = in_tensors_[1]->ElementsNum();
-  param_->out_elements_num_ = out_tensors_[0]->ElementsNum();
+  param_->in_elements_num0_ = in_tensors_.at(0)->ElementsNum();
+  param_->in_elements_num1_ = in_tensors_.at(1)->ElementsNum();
+  param_->out_elements_num_ = out_tensors_.at(0)->ElementsNum();
 
   if (param_->in_elements_num0_ == 1 || param_->in_elements_num1_ == 1) {
     param_->broadcasting_ = false;

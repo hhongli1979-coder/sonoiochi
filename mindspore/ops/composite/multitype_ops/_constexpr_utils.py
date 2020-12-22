@@ -28,6 +28,9 @@ ALL_TENSOR = 0
 NO_TENSOR = 1
 CONTAIN_TENSOR = 2
 ALL_SCALAR = 3
+ALL_INT = 4
+NO_INT = 5
+CONTAIN_INT = 6
 
 INT_ = 0
 BOOL_ = 1
@@ -61,6 +64,19 @@ def check_equal(param1, param2, msg="{},{}"):
     if param1 != param2:
         raise ValueError(msg.format(param1, param2))
     return param1
+
+
+@constexpr
+def split_tuple_index_for_none(tuple_index):
+    """return the none_positions and the tuple_index_without_none whose None index is replaced by slice."""
+    none_positions, tuple_index_without_none = (), ()
+    for idx, item in enumerate(tuple_index):
+        if item is None:
+            none_positions += (idx,)
+            tuple_index_without_none += (slice(None, None, None),)
+        else:
+            tuple_index_without_none += (item,)
+    return none_positions, tuple_index_without_none
 
 
 @constexpr
@@ -112,11 +128,13 @@ def is_same_type(inst, type_):
     """
     return inst == type_
 
+
 @constexpr
 def check_valid_dim(dim, name):
     if dim not in (1, 2):
         raise ValueError(
             f"For {name}, inputs dim must be 1d or 2d")
+
 
 @constexpr
 def check_valid_type(data_type, value_type, name):
@@ -276,17 +294,17 @@ def tuple_element_is_int(indexs):
 
 
 @constexpr
-def tuple_index_elements_type(types, op_name):
-    """Judges the type of all elements of the tuple."""
-    tensors_number = 0
-    for ele in types:
-        if isinstance(ele, mstype.tensor_type):
-            tensors_number += 1
-    if tensors_number == len(types):
-        return ALL_TENSOR
-    if tensors_number == 0:
-        return NO_TENSOR
-    return CONTAIN_TENSOR
+def tuple_index_tensor_cnt(types, op_name):
+    """count the tensor type of types which contains the tuple elements' type."""
+    tensor_cnt = sum(isinstance(ele, mstype.tensor_type) for ele in types)
+    return ALL_TENSOR if tensor_cnt == len(types) else NO_TENSOR if tensor_cnt == 0 else CONTAIN_TENSOR
+
+
+@constexpr
+def tuple_index_int_cnt(types, op_name):
+    """count the int type of types which contains the tuple elements' type."""
+    int_cnt = sum(isinstance(ele, mstype.Int) for ele in types)
+    return ALL_INT if int_cnt == len(types) else NO_INT if int_cnt == 0 else CONTAIN_INT
 
 
 @constexpr
@@ -404,6 +422,48 @@ def compute_new_shape(origin_shape, indexes_shapes_info):
         else:
             new_shape.append(1)
     return tuple(new_shape)
+
+
+@constexpr
+def check_list_index_type(list_index):
+    """check if the item's type of list_index is bool or int"""
+    if not all([isinstance(index, (int, bool)) for index in list_index]):
+        raise IndexError(
+            f"Tensor only support 'integer' or 'boolean' array(list/tuple), but got {type(index)} in array")
+
+
+@constexpr
+def transform_list(list_index, shape):
+    """transfor list_index from int or bool to int"""
+    bool_count = len(list(filter(lambda index: isinstance(index, bool), list_index)))
+    int_count = len(list(filter(lambda index: isinstance(index, int), list_index)))-bool_count
+    if int_count == 0:
+        if bool_count == shape:
+            list_index = list(filter(lambda i: list_index[i], range(bool_count)))
+        else:
+            raise IndexError("The boolean array should have the same length with the corresponding dimensiton")
+    else:
+        list_index = [int(index) for index in list_index]
+    for i, index in enumerate(list_index):
+        if index < -shape or index >= shape:
+            raise IndexError(f"The index should in the range [-{shape}, {shape-1}] to fit the corresponding dim "
+                             f"length, but get {index}.")
+        if index < 0:
+            index += shape
+        list_index[i] = index
+    return list_index
+
+
+@constexpr
+def convert_list_to_tensor(list_index):
+    """convert the list_index to tensor_index with mstype.int64 dtype"""
+    return Tensor(list_index, mstype.int64)
+
+
+@constexpr
+def convert_int_to_slice(tuple_indexes):
+    tuple_indexes_new = tuple(slice(i, i+1, 1) for i in tuple_indexes)
+    return tuple_indexes_new
 
 
 @constexpr
@@ -637,7 +697,7 @@ def get_pos_of_int_index(indexes_types):
     """Get int index positions from the mixed tensors index which contains int, tensor, slice, and ellipsis."""
     int_positions = []
     for i, ele_type in enumerate(indexes_types):
-        if ele_type == mstype.int32:
+        if ele_type in (mstype.int32, mstype.int64):
             int_positions.append(i)
     return int_positions
 
@@ -657,7 +717,7 @@ def separate_mixed_tensors_index(indexes_types, op_name):
             ellipsis_position = i
         else:
             raise IndexError(f"For '{op_name}', the index elements only support "
-                             f"'Tensor', 'int32', 'Slice', 'Ellipsis', but got {ele_type}.")
+                             f"'Tensor', 'int32', 'int64', 'Slice', 'Ellipsis', but got {ele_type}.")
 
     return tensor_positions, slice_positions, ellipsis_position
 

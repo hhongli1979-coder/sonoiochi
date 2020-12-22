@@ -52,12 +52,12 @@ int Rfft::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> output
   auto output = outputs_.front();
   MS_ASSERT(output != nullptr);
   output->set_data_type(TypeId::kNumberTypeComplex64);
-  output->SetFormat(input->GetFormat());
-  if (!GetInferFlag()) {
-    return RET_OK;
+  output->set_format(input->format());
+  if (!infer_flag()) {
+    return RET_INFER_INVALID;
   }
   auto input_shape = input->shape();
-  input_shape[input_shape.size() - 1] = GetFftLength() / 2 + 1;
+  input_shape.at(input_shape.size() - 1) = GetFftLength() / 2 + 1;
   input_shape.push_back(2);
   outputs_.front()->set_shape(input_shape);
   return RET_OK;

@@ -15,12 +15,13 @@
  */
 
 #include "src/runtime/kernel/arm/int8/bias_add_int8.h"
-#include "nnacl/fp32/arithmetic.h"
+#include "nnacl/fp32/arithmetic_fp32.h"
 #include "nnacl/errorcode.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_BiasAdd;
 
@@ -34,14 +35,18 @@ int BiasAddInt8CPUKernel::Init() {
 
 int BiasAddInt8CPUKernel::ReSize() {
   auto bias_param = reinterpret_cast<ArithmeticParameter *>(op_parameter_);
-  auto dims = in_tensors_[0]->shape();
+  auto dims = in_tensors_.at(0)->shape();
   bias_param->ndim_ = dims.size();
+  if (bias_param->ndim_ < 1 || bias_param->ndim_ > 5) {
+    MS_LOG(ERROR) << "input shape is invalid";
+    return RET_ERROR;
+  }
   for (size_t i = 0; i < bias_param->ndim_; i++) {
     bias_param->in_shape0_[i] = dims[i];
     bias_param->in_shape1_[i] = 1;
     bias_param->out_shape_[i] = dims[i];
   }
-  bias_param->in_shape1_[3] = dims[3];
+  bias_param->in_shape1_[bias_param->ndim_ - 1] = dims[bias_param->ndim_ - 1];
   return RET_OK;
 }
 
@@ -51,9 +56,14 @@ int BiasAddInt8CPUKernel::Run() {
   auto out = reinterpret_cast<int8_t *>(out_tensors_.at(0)->MutableData());
   size_t data_size = in_tensors_.at(0)->ElementsNum();
   auto tile_in = static_cast<int8_t *>(ctx_->allocator->Malloc(data_size));
-  auto tile_bias = static_cast<int8_t *>(ctx_->allocator->Malloc(data_size));
-  if (tile_in == nullptr || tile_bias == nullptr) {
+  if (tile_in == nullptr) {
     MS_LOG(ERROR) << "Failed to malloc momery";
+    return NNACL_ERR;
+  }
+  auto tile_bias = static_cast<int8_t *>(ctx_->allocator->Malloc(data_size));
+  if (tile_bias == nullptr) {
+    MS_LOG(ERROR) << "Failed to malloc momery";
+    ctx_->allocator->Free(tile_in);
     return NNACL_ERR;
   }
   BroadcastAddInt8(in, bias, tile_in, tile_bias, out, data_size,
@@ -67,16 +77,6 @@ kernel::LiteKernel *CpuBiasAddInt8KernelCreator(const std::vector<lite::Tensor *
                                                 const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
                                                 const lite::InnerContext *ctx, const KernelKey &desc,
                                                 const mindspore::lite::PrimitiveC *primitive) {
-  if (parameter == nullptr) {
-    MS_LOG(ERROR) << "parameter is nullptr";
-    return nullptr;
-  }
-  if (ctx == nullptr) {
-    MS_LOG(ERROR) << "ctx is nullptr";
-    free(parameter);
-    return nullptr;
-  }
-  MS_ASSERT(desc.type == PrimitiveType_BiasAdd);
   auto *kernel = new (std::nothrow) BiasAddInt8CPUKernel(parameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Create kernel failed, name: " << parameter->name_;

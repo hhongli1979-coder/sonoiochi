@@ -31,7 +31,7 @@ int ParallelExecutor::Prepare(const std::vector<mindspore::kernel::LiteKernel *>
 }
 
 static int RunKernel(void *data, int index) {
-  ParallelExecutor *executor = reinterpret_cast<ParallelExecutor *>(data);
+  auto *executor = reinterpret_cast<ParallelExecutor *>(data);
   auto kernel = executor->GetReadyKernel(index);
   auto ret = kernel->Run();
   executor->SetResult(index, ret);
@@ -40,9 +40,9 @@ static int RunKernel(void *data, int index) {
     return 0;
   }
 
-  ret = kernel->FreeWorkTensor();
+  ret = kernel->FreeInWorkTensor();
   if (RET_OK != ret) {
-    MS_LOG(ERROR) << "FreeWorkTensor failed, name: " << kernel->name();
+    MS_LOG(ERROR) << "FreeInWorkTensor failed, name: " << kernel->name();
     return ret;
   }
   return 0;
@@ -57,24 +57,27 @@ int ParallelExecutor::Run(std::vector<Tensor *> &in_tensors, std::vector<Tensor 
       MS_LOG(ERROR) << "Graph input tensor is nullptr";
       return RET_ERROR;
     }
-    if (inTensor->GetFormat() != schema::Format::Format_NHWC) {
+    if (inTensor->format() != schema::Format::Format_NHWC) {
       MS_LOG(ERROR) << "Model input tensor should be NHWC";
       return RET_ERROR;
     }
   }
-  kernel::LiteKernelUtil::InitTensorRefCount(kernels);
+  kernel::LiteKernelUtil::InitTensorInitRefCount(kernels);
 
   for (auto kernel : kernels) {
-    if (kernel->in_kernels().size() == 0) {
+    if (kernel->in_kernels().empty()) {
       readyKernels.emplace_back(kernel);
       continue;
     }
     refCount[kernel] = kernel->in_kernels().size();
   }
   std::vector<kernel::LiteKernel *> newReadyKernels;
-  while (readyKernels.size() > 0) {
+  while (!readyKernels.empty()) {
     results.resize(readyKernels.size(), RET_OK);
-    ParallelLaunch(thread_pool_, RunKernel, this, readyKernels.size());
+    if (0 != ParallelLaunch(thread_pool_, RunKernel, this, readyKernels.size())) {
+      MS_LOG(ERROR) << "ParallelLaunch failed ";
+      return RET_ERROR;
+    }
 
     if (std::find_if(results.begin(), results.end(), [](const int &ret) { return (ret != 0); }) != results.end()) {
       return RET_ERROR;
@@ -93,9 +96,9 @@ int ParallelExecutor::Run(std::vector<Tensor *> &in_tensors, std::vector<Tensor 
         }
       }
 
-      auto ret = completed->FreeWorkTensor();
+      auto ret = completed->FreeInWorkTensor();
       if (RET_OK != ret) {
-        MS_LOG(ERROR) << "FreeWorkTensor failed, name: " << completed->name();
+        MS_LOG(ERROR) << "FreeInWorkTensor failed, name: " << completed->name();
         return ret;
       }
     }

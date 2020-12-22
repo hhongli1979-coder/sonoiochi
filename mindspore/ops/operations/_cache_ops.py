@@ -15,11 +15,11 @@
 """cache_ops"""
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, prim_attr_register
+from ..primitive import PrimitiveWithInfer, prim_attr_register, PrimitiveWithCheck
 from .. import signature as sig
 
 
-class UpdateCache(PrimitiveWithInfer):
+class UpdateCache(PrimitiveWithCheck):
     """
     Update the value fo input_x, similar to ScatterNdUpdate.
     The diffirent is that UpdateCache will not update when indices < 0 or indices >= max_num.
@@ -47,16 +47,57 @@ class UpdateCache(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'update', 'max_num'],
                                 outputs=['out'])
 
-    def infer_shape(self, input_x_shape, indices_shape, update_shape, max_num_shape):
-
-        if len(indices_shape) < 2:
-            raise ValueError("The dimension of 'indices' in UpdateCache must >= 2, "
-                             "but got %d." % len(indices_shape))
+    def check_shape(self, input_x_shape, indices_shape, update_shape, max_num_shape):
         return [1]
 
-    def infer_dtype(self, input_x_dtype, indices_dtype, update_dtype, max_num_dtype):
-        args = {"indices": indices_dtype}
-        validator.check_tensor_type_same(args, mstype.int_type, self.name)
+    def check_dtype(self, input_x_dtype, indices_dtype, update_dtype, max_num_dtype):
+        validator.check_tensor_dtype_valid(
+            "indices", indices_dtype, mstype.int_type, self.name)
+        return input_x_dtype
+
+
+class SubAndFilter(PrimitiveWithCheck):
+    """
+    Dynamic kernel, sub an offset and
+    return the elements which in range [0, max_num).
+
+    Inputs:
+        - **input_x** (Tensor) - Input tensor.
+        - **max_num** (Int) - The max value of element that after sub `offset`.
+        - **offset** (int) - Specifies the offset value of this `input_x`.
+
+    Outputs:
+        tuple(Tensor), tuple of 2 tensors, filter_res and filter_idx.
+        - **filter_res** (Tensor) - The result that `input_x` minus `offset`,
+          and return which in the range [0, max_num).
+        - **filter_idx** (Tensor) - A tensor containing indices of elements in the input
+          coressponding to the output tensor.
+
+    Supported Platforms:
+        `CPU`
+
+    Examples:
+        >>> x = Tensor(np.array([1, 3, 5, 8, 9, 16]), mindspore.int32)
+        >>> max_num = 10
+        >>> offset = 5
+        >>> output = ops.SubAndFilter()(x, max_num, offset)
+        >>> print(output)
+        (Tensor(shape=[3], dtype=Int32, value= [0, 3, 4]),
+         Tensor(shape=[3], dtype=Int32, value= [2, 3, 4]))
+    """
+    @prim_attr_register
+    def __init__(self):
+        """init SubAndFilter"""
+
+        self.init_prim_io_names(inputs=['input_x', 'max_num', 'offset'],
+                                outputs=['sub_res', 'sub_idx'])
+
+    def check_shape(self, input_x_shape, max_num_shape, offset_shape):
+        return (-1, -1)
+
+    def check_dtype(self, input_x_dtype, max_num_dtype, offset_dtype):
+        validator.check_tensor_dtype_valid(
+            "input_x", input_x_dtype, mstype.int_type, self.name)
         return input_x_dtype
 
 
@@ -98,7 +139,7 @@ class SearchCacheIdx(PrimitiveWithInfer):
                                                 [21, 9, -5, 1]], np.int32)), name="hashmap")
         >>> indices = Tensor(np.array([10, 2, 25, 5, 3], np.int32))
         >>> step = 0, emb_max_num = 25, cache_max_num = 10
-        >>> ops = P.SearchCacheIdx()
+        >>> ops = ops.SearchCacheIdx()
         >>> cache_idx, miss_idx, miss_emb_idx = ops(hashmap, indices, step, emb_max_num, cache_max_num)
         cache_idx : [5, 1, 10, -1, 3]
         miss_idx : [-1, -1, -1, 3, -1]
@@ -140,9 +181,50 @@ class SearchCacheIdx(PrimitiveWithInfer):
 
     def infer_dtype(self, hashmap_dtype, indices_dtype, step_dtype, emb_max_num_dtype, cache_max_num_dtype):
         args = {"hashmap": hashmap_dtype, "indices": indices_dtype}
-        validator.check_tensor_type_same(args, mstype.int_type, self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, mstype.int_type, self.name)
         out_dtype = (hashmap_dtype, hashmap_dtype, hashmap_dtype)
         return out_dtype
+
+
+class MapUniform(PrimitiveWithCheck):
+    """
+    Map a tensor by using fomula : value = key % `group_num` * `per_group_size` + key // `group_num`.
+
+    Inputs:
+        - **input** (Tensor) - Input Tensor.
+        - **per_group_size** (int) - The size of each group.
+        - **group_num** (int) - The number of group.
+
+    Outputs:
+        Tensor, has the same dtype and shape as the `input`.
+
+    Supported Platforms:
+        `CPU`
+
+    Examples:
+        >>> input_x = Tensor(np.array([0, 1, 2, 3, 4, 5, 6, 7]))
+        >>> per_group_size = 4
+        >>> group_num = 2
+        >>> map_uniform = ops.MapUniform()
+        >>> output = map_uniform(input_x, per_group_size, group_num)
+        >>> print(output)
+        [0, 4, 1, 5, 2, 6, 3, 7]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """init MapUniform"""
+        self.init_prim_io_names(inputs=['input', 'per_group_size', 'group_num'],
+                                outputs=['output'])
+
+    def check_dtype(self, input_dtype, per_group_size_dtype, group_num_dtype):
+        validator.check_tensor_dtype_valid(
+            "input", input_dtype, mstype.int_type, self.name)
+        validator.check_value_type(
+            'per_group_size', per_group_size_dtype, [mstype.Int], self.name)
+        validator.check_value_type(
+            'group_num', group_num_dtype, [mstype.Int], self.name)
 
 
 class CacheSwapHashmap(PrimitiveWithInfer):
@@ -173,7 +255,6 @@ class CacheSwapHashmap(PrimitiveWithInfer):
                                 outputs=['swap_cache_idx', 'old_emb_idx'])
 
     def infer_shape(self, hashmap_shape, miss_emb_idx_shape, step_shape):
-
         if len(hashmap_shape) != 2:
             raise ValueError("The dimension of 'hashmap' in CacheSwapHashmap must be 2, "
                              "but got %d." % len(hashmap_shape))
@@ -182,13 +263,13 @@ class CacheSwapHashmap(PrimitiveWithInfer):
         return out_shape
 
     def infer_dtype(self, hashmap_dtype, miss_emb_idx_dtype, step_dtype):
-        args = {"miss_emb_idx": miss_emb_idx_dtype}
-        validator.check_tensor_type_same(args, mstype.int_type, self.name)
+        validator.check_tensor_dtype_valid(
+            "miss_emb_idx", miss_emb_idx_dtype, mstype.int_type, self.name)
         out_dtype = (miss_emb_idx_dtype, miss_emb_idx_dtype)
         return out_dtype
 
 
-class CacheSwapTable(PrimitiveWithInfer):
+class CacheSwapTable(PrimitiveWithCheck):
     """
     Delete a hashmap entry,and insert a new key to hashmap, return the key and value of delete entry.
 
@@ -214,22 +295,20 @@ class CacheSwapTable(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['cache_table', 'swap_cache_idx', 'miss_value'],
                                 outputs=['old_value'])
 
-    def infer_shape(self, cache_table_shape, swap_cache_idx_shape, miss_value_shape):
+    def check_shape(self, cache_table_shape, swap_cache_idx_shape, miss_value_shape):
         if len(cache_table_shape) != 2:
             raise ValueError(
                 "cache table shape must be 2, but got %d" % len(cache_table_shape))
-        if swap_cache_idx_shape + cache_table_shape[1:] != miss_value_shape:
-            raise ValueError(
-                "swap_cache_idx_shape + cache_table_shape[1:] must equal to miss_value_shape")
+
         return miss_value_shape
 
-    def infer_dtype(self, cache_table_dtype, swap_cache_idx_dtype, miss_value_dtype):
-        args = {"swap_cache_idx": swap_cache_idx_dtype}
-        validator.check_tensor_type_same(args, mstype.int_type, self.name)
+    def check_dtype(self, cache_table_dtype, swap_cache_idx_dtype, miss_value_dtype):
+        validator.check_tensor_dtype_valid(
+            "swap_cache_idx", swap_cache_idx_dtype, mstype.int_type, self.name)
         return miss_value_dtype
 
 
-class MapCacheIdx(PrimitiveWithInfer):
+class MapCacheIdx(PrimitiveWithCheck):
     """
     MapCacheIdx merge SearchCacheIdx, CacheSwapHashmap, UpdateCache together.
     When input an indices tensor, it will output the cache indices which search in hashmap.
@@ -247,21 +326,35 @@ class MapCacheIdx(PrimitiveWithInfer):
     def __init__(self):
         """init MapCacheIdx"""
 
-        self.init_prim_io_names(inputs=['hashmap', 'indices', 'step', 'emb_max_num', 'cache_max_num'],
+        self.init_prim_io_names(inputs=['hashmap', 'indices', 'step', 'emb_max_num', 'offset'],
                                 outputs=['cache_idx', 'old_emb_idx', 'miss_emb_idx', 'swap_cache_idx'])
 
-    def infer_shape(self, hashmap_shape, indices_shape, step_shape, emb_max_num_shape, cache_max_num_shape):
-
+    def __check__(self, hashmap, indices, step, emb_max_num, offset):
+        hashmap_shape = hashmap['shape']
         if len(hashmap_shape) != 2:
             raise ValueError("The dimension of 'hashmap' in SearchCacheIdx must be 2, "
                              "but got %d." % len(hashmap_shape))
-        out_shape = (indices_shape, indices_shape,
-                     indices_shape, indices_shape)
-        return out_shape
+        out_shape = (indices['shape'], -1, -1, -1)
 
-    def infer_dtype(self, hashmap_dtype, indices_dtype, step_dtype, emb_max_num_dtype, cache_max_num_dtype):
+        hashmap_dtype = hashmap['dtype']
+        indices_dtype = indices['dtype']
         args = {"hashmap": hashmap_dtype, "indices": indices_dtype}
-        validator.check_tensor_type_same(args, mstype.int_type, self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, mstype.int_type, self.name)
         out_dtype = (hashmap_dtype, hashmap_dtype,
                      hashmap_dtype, hashmap_dtype)
-        return out_dtype
+
+        out = {'shape': out_shape,
+               'dtype': out_dtype,
+               'value': None}
+        if 'max_shape' in indices:
+            out['max_shape'] = (indices['max_shape'], indices['max_shape'],
+                                indices['max_shape'], indices['max_shape'])
+        else:
+            out['max_shape'] = (indices['shape'], indices['shape'],
+                                indices['shape'], indices['shape'])
+        if 'min_shape' in indices:
+            out['min_shape'] = (indices['min_shape'], 0, 0, 0)
+        else:
+            out['min_shape'] = (0, 0, 0, 0)
+        return out

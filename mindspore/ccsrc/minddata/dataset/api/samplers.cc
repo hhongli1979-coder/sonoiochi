@@ -35,7 +35,6 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
 
 #define RETURN_NULL_IF_ERROR(_s) \
   do {                           \
@@ -124,7 +123,13 @@ DistributedSamplerObj::DistributedSamplerObj(int64_t num_shards, int64_t shard_i
       num_samples_(num_samples),
       seed_(seed),
       offset_(offset),
-      even_dist_(even_dist) {}
+      even_dist_(even_dist) {
+  // Update the num_shards_ in global context. this number is only used for now by auto_num_worker_pass. User discretion
+  // is advised. Auto_num_worker_pass is currently an experimental feature which can still work if the num_shards_ isn't
+  // 100% correct. The reason behind is for now, PreBuildSampler doesn't offer a way to return num_shards. Once
+  // PreBuildSampler is phased out, this can be cleaned up.
+  GlobalContext::config_manager()->set_num_shards_for_auto_num_workers(num_shards_);
+}
 
 bool DistributedSamplerObj::ValidateParams() {
   if (num_shards_ <= 0) {
@@ -151,10 +156,10 @@ bool DistributedSamplerObj::ValidateParams() {
   return true;
 }
 
-std::shared_ptr<Sampler> DistributedSamplerObj::Build() {
+std::shared_ptr<SamplerRT> DistributedSamplerObj::Build() {
   // runtime sampler object
-  auto sampler = std::make_shared<dataset::DistributedSampler>(num_samples_, num_shards_, shard_id_, shuffle_, seed_,
-                                                               offset_, even_dist_);
+  auto sampler = std::make_shared<dataset::DistributedSamplerRT>(num_samples_, num_shards_, shard_id_, shuffle_, seed_,
+                                                                 offset_, even_dist_);
   return sampler;
 }
 
@@ -184,11 +189,34 @@ bool PKSamplerObj::ValidateParams() {
   return true;
 }
 
-std::shared_ptr<Sampler> PKSamplerObj::Build() {
+std::shared_ptr<SamplerRT> PKSamplerObj::Build() {
   // runtime sampler object
-  auto sampler = std::make_shared<dataset::PKSampler>(num_samples_, num_val_, shuffle_);
+  auto sampler = std::make_shared<dataset::PKSamplerRT>(num_samples_, num_val_, shuffle_);
 
   return sampler;
+}
+
+// PreBuiltOperation
+PreBuiltSamplerObj::PreBuiltSamplerObj(std::shared_ptr<SamplerRT> sampler) : sp_(std::move(sampler)) {}
+
+#ifndef ENABLE_ANDROID
+PreBuiltSamplerObj::PreBuiltSamplerObj(std::shared_ptr<mindrecord::ShardOperator> sampler)
+    : sp_minddataset_(std::move(sampler)) {}
+#endif
+
+bool PreBuiltSamplerObj::ValidateParams() { return true; }
+
+std::shared_ptr<SamplerRT> PreBuiltSamplerObj::Build() { return sp_; }
+
+#ifndef ENABLE_ANDROID
+std::shared_ptr<mindrecord::ShardOperator> PreBuiltSamplerObj::BuildForMindDataset() { return sp_minddataset_; }
+#endif
+
+std::shared_ptr<SamplerObj> PreBuiltSamplerObj::Copy() {
+#ifndef ENABLE_ANDROID
+  if (sp_minddataset_ != nullptr) return std::make_shared<PreBuiltSamplerObj>(sp_minddataset_);
+#endif
+  return std::make_shared<PreBuiltSamplerObj>(sp_);
 }
 
 #ifndef ENABLE_ANDROID
@@ -218,10 +246,10 @@ bool RandomSamplerObj::ValidateParams() {
   return true;
 }
 
-std::shared_ptr<Sampler> RandomSamplerObj::Build() {
+std::shared_ptr<SamplerRT> RandomSamplerObj::Build() {
   // runtime sampler object
   bool reshuffle_each_epoch = true;
-  auto sampler = std::make_shared<dataset::RandomSampler>(num_samples_, replacement_, reshuffle_each_epoch);
+  auto sampler = std::make_shared<dataset::RandomSamplerRT>(num_samples_, replacement_, reshuffle_each_epoch);
 
   return sampler;
 }
@@ -255,9 +283,9 @@ bool SequentialSamplerObj::ValidateParams() {
   return true;
 }
 
-std::shared_ptr<Sampler> SequentialSamplerObj::Build() {
+std::shared_ptr<SamplerRT> SequentialSamplerObj::Build() {
   // runtime sampler object
-  auto sampler = std::make_shared<dataset::SequentialSampler>(num_samples_, start_index_);
+  auto sampler = std::make_shared<dataset::SequentialSamplerRT>(num_samples_, start_index_);
 
   return sampler;
 }
@@ -284,9 +312,9 @@ bool SubsetRandomSamplerObj::ValidateParams() {
   return true;
 }
 
-std::shared_ptr<Sampler> SubsetRandomSamplerObj::Build() {
+std::shared_ptr<SamplerRT> SubsetRandomSamplerObj::Build() {
   // runtime sampler object
-  auto sampler = std::make_shared<dataset::SubsetRandomSampler>(num_samples_, indices_);
+  auto sampler = std::make_shared<dataset::SubsetRandomSamplerRT>(num_samples_, indices_);
 
   return sampler;
 }
@@ -330,11 +358,10 @@ bool WeightedRandomSamplerObj::ValidateParams() {
   return true;
 }
 
-std::shared_ptr<Sampler> WeightedRandomSamplerObj::Build() {
-  auto sampler = std::make_shared<dataset::WeightedRandomSampler>(num_samples_, weights_, replacement_);
+std::shared_ptr<SamplerRT> WeightedRandomSamplerObj::Build() {
+  auto sampler = std::make_shared<dataset::WeightedRandomSamplerRT>(num_samples_, weights_, replacement_);
   return sampler;
 }
 
-}  // namespace api
 }  // namespace dataset
 }  // namespace mindspore

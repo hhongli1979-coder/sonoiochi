@@ -18,23 +18,7 @@
 #include "minddata/dataset/include/datasets.h"
 #include "minddata/dataset/include/transforms.h"
 
-// IR non-leaf nodes
-#include "minddata/dataset/engine/ir/datasetops/batch_node.h"
-#include "minddata/dataset/engine/ir/datasetops/bucket_batch_by_length_node.h"
-#include "minddata/dataset/engine/ir/datasetops/concat_node.h"
-#include "minddata/dataset/engine/ir/datasetops/map_node.h"
-#include "minddata/dataset/engine/ir/datasetops/project_node.h"
-#include "minddata/dataset/engine/ir/datasetops/rename_node.h"
-#include "minddata/dataset/engine/ir/datasetops/shuffle_node.h"
-#include "minddata/dataset/engine/ir/datasetops/skip_node.h"
-#include "minddata/dataset/engine/ir/datasetops/zip_node.h"
-
-// IR leaf nodes
-
-#include "minddata/dataset/engine/ir/datasetops/source/cifar10_node.h"
-#include "minddata/dataset/engine/ir/datasetops/source/minddata_node.h"
-
-using namespace mindspore::dataset::api;
+using namespace mindspore::dataset;
 using mindspore::dataset::Tensor;
 
 class MindDataTestPipeline : public UT::DatasetOpTesting {
@@ -81,7 +65,9 @@ TEST_F(MindDataTestPipeline, TestSaveCifar10AndLoad) {
   std::string temp_file = datasets_root_path_ + "/testCifar10Data/mind.mind";
   std::string temp_file_db = datasets_root_path_ + "/testCifar10Data/mind.mind.db";
   bool rc = ds->Save(temp_file);
-  EXPECT_EQ(rc, true);
+  // if save fails, no need to continue the execution
+  // save could fail if temp_file already exists
+  ASSERT_EQ(rc, true);
 
   // Stage 3: Load dataset from file output by stage 2
   // Create a MindData Dataset

@@ -107,6 +107,53 @@ TEST_F(MindDataImageProcess, testRGB) {
   cv::Mat dst_image(lite_mat_rgb.height_, lite_mat_rgb.width_, CV_8UC3, lite_mat_rgb.data_ptr_);
 }
 
+TEST_F(MindDataImageProcess, testLoadByMemPtr) {
+  std::string filename = "data/dataset/apple.jpg";
+  cv::Mat image = cv::imread(filename, cv::ImreadModes::IMREAD_COLOR);
+
+  cv::Mat rgba_mat;
+  cv::cvtColor(image, rgba_mat, CV_BGR2RGB);
+
+  bool ret = false;
+  int width = rgba_mat.cols;
+  int height = rgba_mat.rows;
+  uchar *p_rgb = (uchar *)malloc(width * height * 3 * sizeof(uchar));
+  for (int i = 0; i < height; i++) {
+    const uchar *current = rgba_mat.ptr<uchar>(i);
+    for (int j = 0; j < width; j++) {
+      p_rgb[i * width * 3 + 3 * j + 0] = current[3 * j + 0];
+      p_rgb[i * width * 3 + 3 * j + 1] = current[3 * j + 1];
+      p_rgb[i * width * 3 + 3 * j + 2] = current[3 * j + 2];
+    }
+  }
+
+  LiteMat lite_mat_rgb(width, height, 3, (void *)p_rgb, LDataType::UINT8);
+  LiteMat lite_mat_resize;
+  ret = ResizeBilinear(lite_mat_rgb, lite_mat_resize, 256, 256);
+  ASSERT_TRUE(ret == true);
+  LiteMat lite_mat_convert_float;
+  ret = ConvertTo(lite_mat_resize, lite_mat_convert_float, 1.0);
+  ASSERT_TRUE(ret == true);
+
+  LiteMat lite_mat_crop;
+  ret = Crop(lite_mat_convert_float, lite_mat_crop, 16, 16, 224, 224);
+  ASSERT_TRUE(ret == true);
+  std::vector<float> means = {0.485, 0.456, 0.406};
+  std::vector<float> stds = {0.229, 0.224, 0.225};
+  LiteMat lite_norm_mat_cut;
+  ret = SubStractMeanNormalize(lite_mat_crop, lite_norm_mat_cut, means, stds);
+
+  int pad_width = lite_norm_mat_cut.width_ + 20;
+  int pad_height = lite_norm_mat_cut.height_ + 20;
+  float *p_rgb_pad = (float *)malloc(pad_width * pad_height * 3 * sizeof(float));
+
+  LiteMat makeborder(pad_width, pad_height, 3, (void *)p_rgb_pad, LDataType::FLOAT32);
+  ret = Pad(lite_norm_mat_cut, makeborder, 10, 30, 40, 10, PaddBorderType::PADD_BORDER_CONSTANT, 255, 255, 255);
+  cv::Mat dst_image(pad_height, pad_width, CV_8UC3, p_rgb_pad);
+  free(p_rgb);
+  free(p_rgb_pad);
+}
+
 TEST_F(MindDataImageProcess, test3C) {
   std::string filename = "data/dataset/apple.jpg";
   cv::Mat image = cv::imread(filename, cv::ImreadModes::IMREAD_COLOR);
@@ -340,15 +387,13 @@ TEST_F(MindDataImageProcess, TestPadd) {
   std::string filename = "data/dataset/apple.jpg";
   cv::Mat image = cv::imread(filename, cv::ImreadModes::IMREAD_COLOR);
 
-  cv::Mat resize_256_image;
-  cv::resize(image, resize_256_image, cv::Size(256, 256), CV_INTER_LINEAR);
   int left = 10;
-  int right = 10;
-  int top = 10;
-  int bottom = 10;
+  int right = 20;
+  int top = 30;
+  int bottom = 40;
   cv::Mat b_image;
   cv::Scalar color = cv::Scalar(255, 255, 255);
-  cv::copyMakeBorder(resize_256_image, b_image, top, bottom, left, right, cv::BORDER_CONSTANT, color);
+  cv::copyMakeBorder(image, b_image, top, bottom, left, right, cv::BORDER_CONSTANT, color);
   cv::Mat rgba_mat;
   cv::cvtColor(image, rgba_mat, CV_BGR2RGBA);
 
@@ -356,13 +401,48 @@ TEST_F(MindDataImageProcess, TestPadd) {
   bool ret =
     InitFromPixel(rgba_mat.data, LPixelType::RGBA2BGR, LDataType::UINT8, rgba_mat.cols, rgba_mat.rows, lite_mat_bgr);
   ASSERT_TRUE(ret == true);
-  LiteMat lite_mat_resize;
-  ret = ResizeBilinear(lite_mat_bgr, lite_mat_resize, 256, 256);
   ASSERT_TRUE(ret == true);
   LiteMat makeborder;
-  ret = Pad(lite_mat_resize, makeborder, top, bottom, left, right, PaddBorderType::PADD_BORDER_CONSTANT, 255, 255, 255);
+  ret = Pad(lite_mat_bgr, makeborder, top, bottom, left, right, PaddBorderType::PADD_BORDER_CONSTANT, 255, 255, 255);
   ASSERT_TRUE(ret == true);
-  cv::Mat dst_image(256 + top + bottom, 256 + left + right, CV_8UC3, makeborder.data_ptr_);
+  size_t total_size = makeborder.height_ * makeborder.width_ * makeborder.channel_;
+  double distance = 0.0f;
+  for (size_t i = 0; i < total_size; i++) {
+    distance += pow((uint8_t)b_image.data[i] - ((uint8_t*)makeborder)[i], 2);
+  }
+  distance = sqrt(distance / total_size);
+  EXPECT_EQ(distance, 0.0f);
+}
+
+TEST_F(MindDataImageProcess, TestPadZero) {
+  std::string filename = "data/dataset/apple.jpg";
+  cv::Mat image = cv::imread(filename, cv::ImreadModes::IMREAD_COLOR);
+
+  int left = 0;
+  int right = 0;
+  int top = 0;
+  int bottom = 0;
+  cv::Mat b_image;
+  cv::Scalar color = cv::Scalar(255, 255, 255);
+  cv::copyMakeBorder(image, b_image, top, bottom, left, right, cv::BORDER_CONSTANT, color);
+  cv::Mat rgba_mat;
+  cv::cvtColor(image, rgba_mat, CV_BGR2RGBA);
+
+  LiteMat lite_mat_bgr;
+  bool ret =
+    InitFromPixel(rgba_mat.data, LPixelType::RGBA2BGR, LDataType::UINT8, rgba_mat.cols, rgba_mat.rows, lite_mat_bgr);
+  ASSERT_TRUE(ret == true);
+  ASSERT_TRUE(ret == true);
+  LiteMat makeborder;
+  ret = Pad(lite_mat_bgr, makeborder, top, bottom, left, right, PaddBorderType::PADD_BORDER_CONSTANT, 255, 255, 255);
+  ASSERT_TRUE(ret == true);
+  size_t total_size = makeborder.height_ * makeborder.width_ * makeborder.channel_;
+  double distance = 0.0f;
+  for (size_t i = 0; i < total_size; i++) {
+    distance += pow((uint8_t)b_image.data[i] - ((uint8_t*)makeborder)[i], 2);
+  }
+  distance = sqrt(distance / total_size);
+  EXPECT_EQ(distance, 0.0f);
 }
 
 TEST_F(MindDataImageProcess, TestGetDefaultBoxes) {
@@ -491,7 +571,7 @@ TEST_F(MindDataImageProcess, TestSubtractUint8) {
     static_cast<UINT8_C1 *>(expect_uint8.data_ptr_)[i] = 1;
   }
   LiteMat dst_uint8;
-  EXPECT_TRUE(Subtract(src1_uint8, src2_uint8, dst_uint8));
+  EXPECT_TRUE(Subtract(src1_uint8, src2_uint8, &dst_uint8));
   for (size_t i = 0; i < cols; i++) {
     EXPECT_EQ(static_cast<UINT8_C1 *>(expect_uint8.data_ptr_)[i].c1,
               static_cast<UINT8_C1 *>(dst_uint8.data_ptr_)[i].c1);
@@ -510,10 +590,9 @@ TEST_F(MindDataImageProcess, TestSubtractInt8) {
     static_cast<INT8_C1 *>(expect_int8.data_ptr_)[i] = -1;
   }
   LiteMat dst_int8;
-  EXPECT_TRUE(Subtract(src1_int8, src2_int8, dst_int8));
+  EXPECT_TRUE(Subtract(src1_int8, src2_int8, &dst_int8));
   for (size_t i = 0; i < cols; i++) {
-    EXPECT_EQ(static_cast<INT8_C1 *>(expect_int8.data_ptr_)[i].c1,
-              static_cast<INT8_C1 *>(dst_int8.data_ptr_)[i].c1);
+    EXPECT_EQ(static_cast<INT8_C1 *>(expect_int8.data_ptr_)[i].c1, static_cast<INT8_C1 *>(dst_int8.data_ptr_)[i].c1);
   }
 }
 
@@ -529,7 +608,7 @@ TEST_F(MindDataImageProcess, TestSubtractUInt16) {
     static_cast<UINT16_C1 *>(expect_uint16.data_ptr_)[i] = 0;
   }
   LiteMat dst_uint16;
-  EXPECT_TRUE(Subtract(src1_uint16, src2_uint16, dst_uint16));
+  EXPECT_TRUE(Subtract(src1_uint16, src2_uint16, &dst_uint16));
   for (size_t i = 0; i < cols; i++) {
     EXPECT_EQ(static_cast<UINT16_C1 *>(expect_uint16.data_ptr_)[i].c1,
               static_cast<UINT16_C1 *>(dst_uint16.data_ptr_)[i].c1);
@@ -548,7 +627,7 @@ TEST_F(MindDataImageProcess, TestSubtractInt16) {
     static_cast<INT16_C1 *>(expect_int16.data_ptr_)[i] = -1;
   }
   LiteMat dst_int16;
-  EXPECT_TRUE(Subtract(src1_int16, src2_int16, dst_int16));
+  EXPECT_TRUE(Subtract(src1_int16, src2_int16, &dst_int16));
   for (size_t i = 0; i < cols; i++) {
     EXPECT_EQ(static_cast<INT16_C1 *>(expect_int16.data_ptr_)[i].c1,
               static_cast<INT16_C1 *>(dst_int16.data_ptr_)[i].c1);
@@ -567,7 +646,7 @@ TEST_F(MindDataImageProcess, TestSubtractUInt32) {
     static_cast<UINT32_C1 *>(expect_uint32.data_ptr_)[i] = 0;
   }
   LiteMat dst_uint32;
-  EXPECT_TRUE(Subtract(src1_uint32, src2_uint32, dst_uint32));
+  EXPECT_TRUE(Subtract(src1_uint32, src2_uint32, &dst_uint32));
   for (size_t i = 0; i < cols; i++) {
     EXPECT_EQ(static_cast<UINT32_C1 *>(expect_uint32.data_ptr_)[i].c1,
               static_cast<UINT32_C1 *>(dst_uint32.data_ptr_)[i].c1);
@@ -586,7 +665,7 @@ TEST_F(MindDataImageProcess, TestSubtractInt32) {
     static_cast<INT32_C1 *>(expect_int32.data_ptr_)[i] = -2;
   }
   LiteMat dst_int32;
-  EXPECT_TRUE(Subtract(src1_int32, src2_int32, dst_int32));
+  EXPECT_TRUE(Subtract(src1_int32, src2_int32, &dst_int32));
   for (size_t i = 0; i < cols; i++) {
     EXPECT_EQ(static_cast<INT32_C1 *>(expect_int32.data_ptr_)[i].c1,
               static_cast<INT32_C1 *>(dst_int32.data_ptr_)[i].c1);
@@ -605,7 +684,7 @@ TEST_F(MindDataImageProcess, TestSubtractFloat) {
     static_cast<FLOAT32_C1 *>(expect_float.data_ptr_)[i] = -2.3;
   }
   LiteMat dst_float;
-  EXPECT_TRUE(Subtract(src1_float, src2_float, dst_float));
+  EXPECT_TRUE(Subtract(src1_float, src2_float, &dst_float));
   for (size_t i = 0; i < cols; i++) {
     EXPECT_FLOAT_EQ(static_cast<FLOAT32_C1 *>(expect_float.data_ptr_)[i].c1,
                     static_cast<FLOAT32_C1 *>(dst_float.data_ptr_)[i].c1);
@@ -624,7 +703,7 @@ TEST_F(MindDataImageProcess, TestDivideUint8) {
     static_cast<UINT8_C1 *>(expect_uint8.data_ptr_)[i] = 2;
   }
   LiteMat dst_uint8;
-  EXPECT_TRUE(Divide(src1_uint8, src2_uint8, dst_uint8));
+  EXPECT_TRUE(Divide(src1_uint8, src2_uint8, &dst_uint8));
   for (size_t i = 0; i < cols; i++) {
     EXPECT_EQ(static_cast<UINT8_C1 *>(expect_uint8.data_ptr_)[i].c1,
               static_cast<UINT8_C1 *>(dst_uint8.data_ptr_)[i].c1);
@@ -643,10 +722,9 @@ TEST_F(MindDataImageProcess, TestDivideInt8) {
     static_cast<INT8_C1 *>(expect_int8.data_ptr_)[i] = -2;
   }
   LiteMat dst_int8;
-  EXPECT_TRUE(Divide(src1_int8, src2_int8, dst_int8));
+  EXPECT_TRUE(Divide(src1_int8, src2_int8, &dst_int8));
   for (size_t i = 0; i < cols; i++) {
-    EXPECT_EQ(static_cast<INT8_C1 *>(expect_int8.data_ptr_)[i].c1,
-              static_cast<INT8_C1 *>(dst_int8.data_ptr_)[i].c1);
+    EXPECT_EQ(static_cast<INT8_C1 *>(expect_int8.data_ptr_)[i].c1, static_cast<INT8_C1 *>(dst_int8.data_ptr_)[i].c1);
   }
 }
 
@@ -662,7 +740,7 @@ TEST_F(MindDataImageProcess, TestDivideUInt16) {
     static_cast<UINT16_C1 *>(expect_uint16.data_ptr_)[i] = 2;
   }
   LiteMat dst_uint16;
-  EXPECT_TRUE(Divide(src1_uint16, src2_uint16, dst_uint16));
+  EXPECT_TRUE(Divide(src1_uint16, src2_uint16, &dst_uint16));
   for (size_t i = 0; i < cols; i++) {
     EXPECT_EQ(static_cast<UINT16_C1 *>(expect_uint16.data_ptr_)[i].c1,
               static_cast<UINT16_C1 *>(dst_uint16.data_ptr_)[i].c1);
@@ -681,7 +759,7 @@ TEST_F(MindDataImageProcess, TestDivideInt16) {
     static_cast<INT16_C1 *>(expect_int16.data_ptr_)[i] = -10000;
   }
   LiteMat dst_int16;
-  EXPECT_TRUE(Divide(src1_int16, src2_int16, dst_int16));
+  EXPECT_TRUE(Divide(src1_int16, src2_int16, &dst_int16));
   for (size_t i = 0; i < cols; i++) {
     EXPECT_EQ(static_cast<INT16_C1 *>(expect_int16.data_ptr_)[i].c1,
               static_cast<INT16_C1 *>(dst_int16.data_ptr_)[i].c1);
@@ -700,7 +778,7 @@ TEST_F(MindDataImageProcess, TestDivideUInt32) {
     static_cast<UINT32_C1 *>(expect_uint32.data_ptr_)[i] = 1000000000;
   }
   LiteMat dst_uint32;
-  EXPECT_TRUE(Divide(src1_uint32, src2_uint32, dst_uint32));
+  EXPECT_TRUE(Divide(src1_uint32, src2_uint32, &dst_uint32));
   for (size_t i = 0; i < cols; i++) {
     EXPECT_EQ(static_cast<UINT32_C1 *>(expect_uint32.data_ptr_)[i].c1,
               static_cast<UINT32_C1 *>(dst_uint32.data_ptr_)[i].c1);
@@ -719,7 +797,7 @@ TEST_F(MindDataImageProcess, TestDivideInt32) {
     static_cast<INT32_C1 *>(expect_int32.data_ptr_)[i] = -1000000000;
   }
   LiteMat dst_int32;
-  EXPECT_TRUE(Divide(src1_int32, src2_int32, dst_int32));
+  EXPECT_TRUE(Divide(src1_int32, src2_int32, &dst_int32));
   for (size_t i = 0; i < cols; i++) {
     EXPECT_EQ(static_cast<INT32_C1 *>(expect_int32.data_ptr_)[i].c1,
               static_cast<INT32_C1 *>(dst_int32.data_ptr_)[i].c1);
@@ -738,7 +816,64 @@ TEST_F(MindDataImageProcess, TestDivideFloat) {
     static_cast<FLOAT32_C1 *>(expect_float.data_ptr_)[i] = -6.17f;
   }
   LiteMat dst_float;
-  EXPECT_TRUE(Divide(src1_float, src2_float, dst_float));
+  EXPECT_TRUE(Divide(src1_float, src2_float, &dst_float));
+  for (size_t i = 0; i < cols; i++) {
+    EXPECT_FLOAT_EQ(static_cast<FLOAT32_C1 *>(expect_float.data_ptr_)[i].c1,
+                    static_cast<FLOAT32_C1 *>(dst_float.data_ptr_)[i].c1);
+  }
+}
+
+TEST_F(MindDataImageProcess, TestMultiplyUint8) {
+  const size_t cols = 4;
+  // Test uint8
+  LiteMat src1_uint8(1, cols);
+  LiteMat src2_uint8(1, cols);
+  LiteMat expect_uint8(1, cols);
+  for (size_t i = 0; i < cols; i++) {
+    static_cast<UINT8_C1 *>(src1_uint8.data_ptr_)[i] = 8;
+    static_cast<UINT8_C1 *>(src2_uint8.data_ptr_)[i] = 4;
+    static_cast<UINT8_C1 *>(expect_uint8.data_ptr_)[i] = 32;
+  }
+  LiteMat dst_uint8;
+  EXPECT_TRUE(Multiply(src1_uint8, src2_uint8, &dst_uint8));
+  for (size_t i = 0; i < cols; i++) {
+    EXPECT_EQ(static_cast<UINT8_C1 *>(expect_uint8.data_ptr_)[i].c1,
+              static_cast<UINT8_C1 *>(dst_uint8.data_ptr_)[i].c1);
+  }
+}
+
+TEST_F(MindDataImageProcess, TestMultiplyUInt16) {
+  const size_t cols = 4;
+  // Test int16
+  LiteMat src1_int16(1, cols, LDataType(LDataType::UINT16));
+  LiteMat src2_int16(1, cols, LDataType(LDataType::UINT16));
+  LiteMat expect_int16(1, cols, LDataType(LDataType::UINT16));
+  for (size_t i = 0; i < cols; i++) {
+    static_cast<UINT16_C1 *>(src1_int16.data_ptr_)[i] = 60000;
+    static_cast<UINT16_C1 *>(src2_int16.data_ptr_)[i] = 2;
+    static_cast<UINT16_C1 *>(expect_int16.data_ptr_)[i] = 65535;
+  }
+  LiteMat dst_int16;
+  EXPECT_TRUE(Multiply(src1_int16, src2_int16, &dst_int16));
+  for (size_t i = 0; i < cols; i++) {
+    EXPECT_EQ(static_cast<UINT16_C1 *>(expect_int16.data_ptr_)[i].c1,
+              static_cast<UINT16_C1 *>(dst_int16.data_ptr_)[i].c1);
+  }
+}
+
+TEST_F(MindDataImageProcess, TestMultiplyFloat) {
+  const size_t cols = 4;
+  // Test float
+  LiteMat src1_float(1, cols, LDataType(LDataType::FLOAT32));
+  LiteMat src2_float(1, cols, LDataType(LDataType::FLOAT32));
+  LiteMat expect_float(1, cols, LDataType(LDataType::FLOAT32));
+  for (size_t i = 0; i < cols; i++) {
+    static_cast<FLOAT32_C1 *>(src1_float.data_ptr_)[i] = 30.0f;
+    static_cast<FLOAT32_C1 *>(src2_float.data_ptr_)[i] = -2.0f;
+    static_cast<FLOAT32_C1 *>(expect_float.data_ptr_)[i] = -60.0f;
+  }
+  LiteMat dst_float;
+  EXPECT_TRUE(Multiply(src1_float, src2_float, &dst_float));
   for (size_t i = 0; i < cols; i++) {
     EXPECT_FLOAT_EQ(static_cast<FLOAT32_C1 *>(expect_float.data_ptr_)[i].c1,
                     static_cast<FLOAT32_C1 *>(dst_float.data_ptr_)[i].c1);

@@ -65,12 +65,12 @@ int LshProjection::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor 
 
   if (inputs_.size() == kMultiNum) {
     MS_ASSERT(inputs_.at(2)->shape().size() == 1);
-    MS_ASSERT(inputs_.at(2)->DimensionSize(0) == in_value->DimensionSize(0));
+    MS_ASSERT(inputs_.at(2)->DimensionSize(0) == inputs_.at(1)->DimensionSize(0));
   }
 
   auto out_tensor = outputs_.front();
   out_tensor->set_data_type(kNumberTypeInt32);
-  out_tensor->SetFormat(schema::Format::Format_NHWC);
+  out_tensor->set_format(schema::Format::Format_NHWC);
 
   std::vector<int> out_shape;
   switch (GetLshType()) {

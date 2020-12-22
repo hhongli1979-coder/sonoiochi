@@ -22,15 +22,14 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+
 #include "minddata/dataset/engine/tree_adapter.h"
+#include "minddata/dataset/text/vocab.h"
 
 namespace mindspore::dataset {
 // Forward declare
 class TreeAdapter;
-
-namespace api {
-class Dataset;
-}
+class DatasetNode;
 
 /// A base class for tree consumers which would fetch rows from the tree pipeline
 class TreeConsumer {
@@ -40,7 +39,11 @@ class TreeConsumer {
   /// Initializes the consumer, this involves constructing and preparing the tree.
   /// \param d The dataset node that represent the root of the IR tree.
   /// \return Status error code.
-  virtual Status Init(std::shared_ptr<api::Dataset> d);
+  virtual Status Init(std::shared_ptr<DatasetNode> d);
+
+  /// Internal function to perform the termination
+  /// \return Status error code
+  virtual Status Terminate();
 
  protected:
   /// The class owns the tree_adapter that handles execution tree operations.
@@ -57,7 +60,9 @@ class IteratorConsumer : public TreeConsumer {
   /// \param num_epochs number of epochs. Default to -1 (infinite epochs).
   explicit IteratorConsumer(int32_t num_epochs = -1) : TreeConsumer(), num_epochs_(num_epochs) {}
 
-  Status Init(std::shared_ptr<api::Dataset> d) override;
+  ~IteratorConsumer() = default;
+
+  Status Init(std::shared_ptr<DatasetNode> d) override;
 
   /// Returns the next row in a vector format
   /// \param[out] out std::vector of Tensors
@@ -69,6 +74,11 @@ class IteratorConsumer : public TreeConsumer {
   /// \return Status error code
   Status GetNextAsMap(std::unordered_map<std::string, TensorPtr> *out);
 
+  /// Returns the next row in as a vector
+  /// \param[out] out std::vector of pairs of string to Tensor
+  /// \return Status error code
+  Status GetNextAsOrderedPair(std::vector<std::pair<std::string, std::shared_ptr<Tensor>>> *vec);
+
  protected:
   /// Method to return the name of the consumer
   /// \return string
@@ -76,6 +86,7 @@ class IteratorConsumer : public TreeConsumer {
 
  private:
   int32_t num_epochs_;
+  std::vector<std::pair<std::string, int32_t>> column_order_;  // key: column name, val: column id
 };
 
 #ifndef ENABLE_ANDROID
@@ -89,6 +100,8 @@ class SaveToDisk : public TreeConsumer {
   explicit SaveToDisk(std::string dataset_path, int32_t num_files = 1, std::string dataset_type = "mindrecord")
       : TreeConsumer(), dataset_path_(dataset_path), num_files_(num_files), dataset_type_(dataset_type) {}
 
+  ~SaveToDisk() = default;
+
   /// \brief Parameters validation
   /// \return Status Status::OK() if all the parameters are valid
   Status ValidateParams();
@@ -96,7 +109,7 @@ class SaveToDisk : public TreeConsumer {
   /// Save the given dataset to MindRecord format on disk. This is a blocking method (i.e., after returning, all rows
   /// would be written to disk)
   /// \return  Status error code
-  Status Save();
+  virtual Status Save();
 
  protected:
   /// Method to return the name of the consumer
@@ -105,7 +118,7 @@ class SaveToDisk : public TreeConsumer {
 
  private:
   template <typename T, typename S>
-  Status TransfromTensor(const unsigned char *src, const TensorShape &shape, const int64_t num_of_elements,
+  Status TransformTensor(const unsigned char *src, const TensorShape &shape, const int64_t num_of_elements,
                          std::unique_ptr<T> *data, std::unique_ptr<std::vector<uint8_t>> *data_ptr,
                          std::unique_ptr<S> *s, bool need_convert = false);
 
@@ -126,22 +139,29 @@ class SaveToDisk : public TreeConsumer {
 /// Consumer that iterates over the dataset and send it to a device
 class ToDevice : public TreeConsumer {
  public:
-  ToDevice(std::string device_type, bool send_epoch_end, int32_t num_epochs = -1)
-      : TreeConsumer(), device_type_(device_type), send_epoch_end_(send_epoch_end), num_epochs_(num_epochs) {}
+  explicit ToDevice(int32_t num_epochs = -1) : TreeConsumer(), num_epochs_(num_epochs) {}
 
-  Status Init(std::shared_ptr<api::Dataset> d) override;
+  ~ToDevice() = default;
+
+  Status Init(std::shared_ptr<DatasetNode> d) override;
+
+  Status Terminate() override;
 
   /// Send the data to device
   /// \return  Status error code
-  Status Send();
+  virtual Status Send();
 
   /// Stop to send data to device
   /// \return  Status error code
-  Status Stop();
+  virtual Status Stop();
 
   /// Continue to send data to device
   /// \return  Status error code
-  Status Continue();
+  virtual Status Continue();
+
+  /// Get data info from TDT
+  /// \return  Status error code
+  virtual Status GetDataInfo(std::vector<DataType> *types, std::vector<TensorShape> *shapes);
 
  protected:
   /// Method to return the name of the consumer
@@ -149,8 +169,6 @@ class ToDevice : public TreeConsumer {
   std::string Name() override { return "ToDevice"; }
 
  private:
-  std::string device_type_;
-  bool send_epoch_end_;
   int32_t num_epochs_;
 };
 
@@ -158,22 +176,79 @@ class ToDevice : public TreeConsumer {
 class TreeGetters : public TreeConsumer {
  public:
   TreeGetters();
-  Status Init(std::shared_ptr<api::Dataset> d) override;
-  Status GetDatasetSize(int64_t *size);
+  ~TreeGetters() = default;
+  Status Init(std::shared_ptr<DatasetNode> d) override;
+
   Status GetOutputTypes(std::vector<DataType> *types);
   Status GetOutputShapes(std::vector<TensorShape> *shapes);
   Status GetBatchSize(int64_t *batch_size);
   Status GetRepeatCount(int64_t *repeat_count);
   Status GetNumClasses(int64_t *num_classes);
-  bool isInitialized();
+  Status GetColumnNames(std::vector<std::string> *output);
+  Status GetClassIndexing(std::vector<std::pair<std::string, std::vector<int32_t>>> *output_class_indexing);
   std::string Name() override { return "TreeGetters"; }
-  Status GetRow(TensorRow *r);
+  virtual Status GetRow(TensorRow *row);
 
  private:
+  Status GetFirstRowShapeAndType();
+
+  std::shared_ptr<DatasetNode> root_;
   int64_t dataset_size_;
-  TensorRow row_;
-  bool init_flag_;  // indicate whether the tree has initialized
-  bool row_flag_;   // indicate whether the first row has been stored in row_
+  std::vector<DataType> first_row_type_;
+  std::vector<TensorShape> first_row_shape_;
+  bool first_row_obtained_;  // whether first row (which could be empty) is obtained by TreeGetter
+  bool init_flag_;           // indicate whether the tree has initialized
+
+  Status InternalInit(int8_t type);
+  Status InternalInit();
+};
+
+/// Consumer that is used to get some pipeline information
+class DatasetSizeGetter : public TreeConsumer, public std::enable_shared_from_this<DatasetSizeGetter> {
+ public:
+  DatasetSizeGetter() : dataset_size_(-1) {}
+  ~DatasetSizeGetter() = default;
+  Status Init(std::shared_ptr<DatasetNode> d) override;
+  Status Terminate() override;
+
+  /// \brief Function to get the dataset size
+  /// \param[in] estimate This is only supported by some of the ops and it's used to speed up the process of getting
+  ///     dataset size at the expense of accuracy.
+  /// \param[out] dataset_size the size of the dataset
+  /// \return Status of the function
+  Status GetDatasetSize(int64_t *size, bool estimate = false);
+
+  virtual Status GetRow(const std::shared_ptr<TreeAdapter> &tree_adapter, TensorRow *row);
+  std::string Name() override { return "DatasetSizeGetter"; }
+
+  /// \brief Gets the dataset size by iterating over the entire dataset on a sub tree starting from ir_node
+  /// param[in] ir_node The node that marks the top most of the sub tree on which we want to iterate
+  /// \return Status - The status code return
+  Status DryRun(std::shared_ptr<DatasetNode> ir_node, int64_t *dataset_size);
+
+ private:
+  std::shared_ptr<DatasetNode> root_;
+  std::vector<std::shared_ptr<TreeAdapter>> tree_adapters_;  // this is vector to handle different branch of zip
+  int64_t dataset_size_;
+};
+
+class BuildVocabConsumer : public TreeConsumer {
+ public:
+  /// BuildVocabConsumer Constructor which will call the base class default constructor.
+  BuildVocabConsumer() = default;
+
+  ~BuildVocabConsumer() = default;
+
+  Status Init(std::shared_ptr<DatasetNode> d) override;
+
+  /// Start consuming
+  /// \return  Status error code
+  virtual Status Start();
+
+ protected:
+  /// Method to return the name of the consumer
+  /// \return string
+  std::string Name() override { return "BuildVocab"; }
 };
 
 }  // namespace mindspore::dataset

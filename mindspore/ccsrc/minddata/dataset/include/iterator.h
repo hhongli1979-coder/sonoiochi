@@ -33,9 +33,8 @@ class DatasetIterator;
 class DatasetOp;
 class Tensor;
 
-class RuntimeContext;
+class NativeRuntimeContext;
 class IteratorConsumer;
-namespace api {
 
 class Dataset;
 
@@ -49,7 +48,7 @@ class Iterator {
   Iterator() : consumer_(nullptr) {}
 
   /// \brief Destructor
-  ~Iterator() = default;
+  ~Iterator() { Stop(); }
 
   /// \brief Method for building and launching the pipeline.
   /// \param[in] ops - a vector of DatasetOp in the data pipeline.
@@ -114,10 +113,9 @@ class Iterator {
   _Iterator end() { return _Iterator(nullptr); }
 
  private:
-  std::unique_ptr<RuntimeContext> runtime_context;
+  std::unique_ptr<NativeRuntimeContext> runtime_context_;
   IteratorConsumer *consumer_;
 };
-}  // namespace api
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_ITERATOR_H_

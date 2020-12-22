@@ -40,12 +40,12 @@ int SubInt8CPUKernel::Init() {
 
   broadcast_ = input0->ElementsNum() != input1->ElementsNum();
 
-  param_.in0_args_.scale_ = input0->GetQuantParams().front().scale;
-  param_.in0_args_.zp_ = -input0->GetQuantParams().front().zeroPoint;
-  param_.in1_args_.scale_ = input1->GetQuantParams().front().scale;
-  param_.in1_args_.zp_ = -input1->GetQuantParams().front().zeroPoint;
-  param_.out_args_.scale_ = output->GetQuantParams().front().scale;
-  param_.out_args_.zp_ = output->GetQuantParams().front().zeroPoint;
+  param_.in0_args_.scale_ = input0->quant_params().front().scale;
+  param_.in0_args_.zp_ = -input0->quant_params().front().zeroPoint;
+  param_.in1_args_.scale_ = input1->quant_params().front().scale;
+  param_.in1_args_.zp_ = -input1->quant_params().front().zeroPoint;
+  param_.out_args_.scale_ = output->quant_params().front().scale;
+  param_.out_args_.zp_ = output->quant_params().front().zeroPoint;
 
   const int left_shift = 20;
   const double twice_max_input_scale = 2 * std::max(param_.in0_args_.scale_, param_.in1_args_.scale_);
@@ -132,11 +132,14 @@ int SubInt8CPUKernel::Run() {
       tile_para.out_shape_[i] = out_tensors_.at(0)->DimensionSize(i);
     }
     tile0_data_ = static_cast<int8_t *>(context_->allocator->Malloc(out_tensors_.at(0)->Size()));
+    if (tile0_data_ == nullptr) {
+      MS_LOG(ERROR) << "malloc memroy fail!";
+      return RET_ERROR;
+    }
     tile1_data_ = static_cast<int8_t *>(context_->allocator->Malloc(out_tensors_.at(0)->Size()));
-    if (tile0_data_ == nullptr || tile1_data_ == nullptr) {
+    if (tile1_data_ == nullptr) {
       MS_LOG(ERROR) << "malloc memroy fail!";
       context_->allocator->Free(tile0_data_);
-      context_->allocator->Free(tile1_data_);
       return RET_ERROR;
     }
     TileDimensionsUint8(static_cast<uint8_t *>(in_tensors_.at(0)->MutableData()),

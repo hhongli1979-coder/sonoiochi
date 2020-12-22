@@ -23,52 +23,54 @@ class Invert(Bijector):
 
     Args:
         bijector (Bijector): Base Bijector.
-        name (str): The name of the Bijector. Default: Invert.
+        name (str): The name of the Bijector. Default: 'Invert' + bijector.name.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
-        >>> # To initialize an Invert bijector.
+        >>> import mindspore
+        >>> import mindspore.nn as nn
         >>> import mindspore.nn.probability.bijector as msb
-        >>> n = msb.Invert()
+        >>> from mindspore import Tensor
+        >>> import mindspore.context as context
+        >>> context.set_context(mode=1)
         >>>
-        >>> # To use an Invert bijector in a network.
-        >>> class net(Cell):
-        >>>     def __init__(self):
-        >>>         super(net, self).__init__():
-        >>>         self.inv = msb.Invert(msb.Exp())
-        >>>
-        >>>     def construct(self, value):
-        >>>         # Similar calls can be made to other functions
-        >>>         # by replacing `forward` by the name of the function.
-        >>>         ans1 = self.inv.forward(value)
-        >>>         ans2 = self.inv.inverse(value)
-        >>>         ans3 = self.inv.forward_log_jacobian(value)
-        >>>         ans4 = self.inv.inverse_log_jacobian(value)
+        >>> # To initialize an inverse Exp bijector.
+        >>> inv_exp = msb.Invert(msb.Exp())
+        >>> value = Tensor([1, 2, 3], dtype=mindspore.float32)
+        >>> ans1 = inv_exp.forward(value)
+        >>> print(ans1)
+        [0.        0.6931472 1.0986123]
+        >>> ans2 = inv_exp.inverse(value)
+        >>> print(ans2)
+        [ 2.718282  7.389056 20.085537]
+        >>> ans3 = inv_exp.forward_log_jacobian(value)
+        >>> print(ans3)
+        [-0.        -0.6931472 -1.0986123]
+        >>> ans4 = inv_exp.inverse_log_jacobian(value)
+        >>> print(ans4)
+        [1. 2. 3.]
     """
 
     def __init__(self,
                  bijector,
-                 name='Invert'):
+                 name=""):
         param = dict(locals())
         validator.check_value_type('bijector', bijector, [Bijector], "Invert")
-        name = (name + bijector.name) if name == 'Invert' else name
+        name = name or ('Invert' + bijector.name)
         super(Invert, self).__init__(is_constant_jacobian=bijector.is_constant_jacobian,
                                      is_injective=bijector.is_injective,
-                                     dtype=bijector.dtype,
                                      name=name,
+                                     dtype=bijector.dtype,
                                      param=param)
         self._bijector = bijector
-        if hasattr(self._bijector, 'event_shape'):
-            self._event_shape = self.bijector.event_shape
-        else:
-            self._event_shape = ()
+        self._batch_shape = self.bijector.batch_shape
+        self._is_scalar_batch = self.bijector.is_scalar_batch
 
     @property
     def bijector(self):
         return self._bijector
-
-    @property
-    def event_shape(self):
-        return self._event_shape
 
     def inverse(self, y):
         return self.bijector("forward", y)

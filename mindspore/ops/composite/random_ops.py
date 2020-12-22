@@ -45,13 +45,17 @@ def normal(shape, mean, stddev, seed=None):
         of `mean` and `stddev`.
         The dtype is float32.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
-        >>> shape = (2, 4)
-        >>> mean = Tensor(1.0, mstype.float32)
+        >>> shape = (3, 1, 2)
+        >>> mean = Tensor(np.array([[3, 4], [5, 6]]), mstype.float32)
         >>> stddev = Tensor(1.0, mstype.float32)
         >>> output = C.normal(shape, mean, stddev, seed=5)
-        [[1.0996436 0.44371283 0.11127508 -0.48055804]
-         [0.31989878 -1.0644426 1.5076542 1.2290289  ]]
+        >>> result = output.shape
+        >>> print(result)
+        (3, 2, 2)
     """
     mean_dtype = F.dtype(mean)
     stddev_dtype = F.dtype(stddev)
@@ -83,6 +87,9 @@ def laplace(shape, mean, lambda_param, seed=None):
     Returns:
         Tensor. The shape should be the broadcasted shape of Input "shape" and shapes of mean and lambda_param.
         The dtype is float32.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> shape = (4, 16)
@@ -126,18 +133,24 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
         of `minval` and `maxval`.
         The dtype is designated as the input `dtype`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
-        >>> For discrete uniform distribution, only one number is allowed for both minval and maxval:
+        >>> # For discrete uniform distribution, only one number is allowed for both minval and maxval:
         >>> shape = (4, 2)
         >>> minval = Tensor(1, mstype.int32)
         >>> maxval = Tensor(2, mstype.int32)
         >>> output = C.uniform(shape, minval, maxval, seed=5, dtype=mstype.int32)
         >>>
-        >>> For continuous uniform distribution, minval and maxval can be multi-dimentional:
-        >>> shape = (4, 2)
-        >>> minval = Tensor([1.0, 2.0], mstype.float32)
-        >>> maxval = Tensor([4.0, 5.0], mstype.float32)
+        >>> # For continuous uniform distribution, minval and maxval can be multi-dimentional:
+        >>> shape = (3, 1, 2)
+        >>> minval = Tensor(np.array([[3, 4], [5, 6]]), mstype.float32)
+        >>> maxval = Tensor([8.0, 10.0], mstype.float32)
         >>> output = C.uniform(shape, minval, maxval, seed=5)
+        >>> result = output.shape
+        >>> print(result)
+        (3, 2, 2)
     """
     minval_dtype = F.dtype(minval)
     maxval_dtype = F.dtype(maxval)
@@ -170,11 +183,17 @@ def gamma(shape, alpha, beta, seed=None):
         of `alpha` and `beta`.
         The dtype is float32.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
-        >>> shape = (4, 16)
-        >>> alpha = Tensor(1.0, mstype.float32)
-        >>> beta = Tensor(1.0, mstype.float32)
+        >>> shape = (3, 1, 2)
+        >>> alpha = Tensor(np.array([[3, 4], [5, 6]]), mstype.float32)
+        >>> beta = Tensor(np.array([1.0]), mstype.float32)
         >>> output = C.gamma(shape, alpha, beta, seed=5)
+        >>> result = output.shape
+        >>> print(result)
+        (3, 2, 2)
     """
     seed1, seed2 = _get_seed(seed, "gamma")
     random_gamma = P.Gamma(seed1, seed2)
@@ -195,10 +214,16 @@ def poisson(shape, mean, seed=None):
         Tensor. The shape should be equal to the broadcasted shape between the input "shape" and shapes of `mean`.
         The dtype is float32.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
-        >>> shape = (4, 16)
-        >>> mean = Tensor(1.0, mstype.float32)
+        >>> shape = (4, 1)
+        >>> mean = Tensor(np.array([5.0, 10.0]), mstype.float32)
         >>> output = C.poisson(shape, mean, seed=5)
+        >>> result = output.shape
+        >>> print(result)
+        (4, 2)
     """
     seed1, seed2 = _get_seed(seed, "poisson")
     random_poisson = P.Poisson(seed1, seed2)
@@ -225,6 +250,9 @@ def multinomial(inputs, num_sample, replacement=True, seed=None):
     Outputs:
         Tensor, has the same rows with input. The number of sampled indices of each row is `num_samples`.
         The dtype is float32.
+
+    Supported Platforms:
+        ``GPU``
 
     Examples:
         >>> input = Tensor([0, 9, 4, 0], mstype.float32)
