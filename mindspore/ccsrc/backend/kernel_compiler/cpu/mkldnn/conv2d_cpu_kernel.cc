@@ -111,69 +111,8 @@ Conv2dCPUKernel::~Conv2dCPUKernel() {
 }
 void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   group_size = LongToSize(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, GROUP));
+  MS_LOG(INFO) <<"group_size:"<<group_size;
   if (group_size != 1) {
-    MS_EXCEPTION_IF_NULL(kernel_node);
-    src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-    weight_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-    dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-    if (src_shape.size() != 4 || weight_shape.size() != 4) {
-      MS_LOG(EXCEPTION) << "conv2d only support nchw input!";
-    }
-    std::vector<size_t> kernel_size({weight_shape[2], weight_shape[3]});
-    size_t group = LongToSize(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, GROUP));
-    if (group != 1) {
-      if (src_shape[1] % group != 0) {
-        MS_LOG(EXCEPTION) << "conv2d channels should be divided by group!";
-      }
-      weight_shape.insert(weight_shape.begin(), group);
-      weight_shape[1] = weight_shape[1] / group;
-    }
-    dnnl::memory::desc src_desc = GetDefaultMemDesc(src_shape);
-    dnnl::memory::desc weights_desc = GetDefaultMemDesc(weight_shape);
-    dnnl::memory::desc dst_desc = GetDefaultMemDesc(dst_shape);
-    std::vector<int> stride_ori;
-    std::vector<int> dilation_ori;
-    auto stride_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, STRIDE);
-    auto dilation_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, DILATION);
-    (void)std::transform(stride_me.begin(), stride_me.end(), std::back_inserter(stride_ori),
-                         [](const int64_t &value) { return static_cast<int>(value); });
-    (void)std::transform(dilation_me.begin(), dilation_me.end(), std::back_inserter(dilation_ori),
-                         [](const int64_t &value) { return static_cast<int>(value); });
-    if (stride_ori.size() != 4 || stride_ori[2] != stride_ori[3]) {
-      MS_LOG(EXCEPTION) << "conv2d only support equal stride, and stride must be 4d!";
-    }
-    if (stride_ori[0] != 1 || stride_ori[1] != 1) {
-      MS_LOG(EXCEPTION) << "conv2d stride only support 1 in N axis and C axis!";
-    }
-    if (dilation_ori.size() != 4 || dilation_ori[2] != 1 || dilation_ori[3] != 1) {
-      MS_LOG(EXCEPTION) << "conv2d dilation only support 1, and dilation must be 4d!";
-    }
-    if (dilation_ori[0] != 1 || dilation_ori[1] != 1) {
-      MS_LOG(EXCEPTION) << "conv2d dilation only support 1 in N axis and C axis!";
-    }
-    int stride = stride_ori[2];
-    int dilation = dilation_ori[2];
-    dnnl::memory::dims strides{stride, stride};
-    dnnl::memory::dims dilates{dilation - 1, dilation - 1};
-    std::vector<int> int_padding_l;
-    std::vector<int> int_padding_r;
-    const std::string pad_mode = AnfAlgo::GetNodeAttr<std::string>(kernel_node, PAD_MODE);
-    GetPadding(kernel_node, pad_mode, src_shape, kernel_size, stride, &int_padding_l, &int_padding_r);
-    if (int_padding_l.size() != 2 || int_padding_r.size() != 2) {
-      MS_LOG(EXCEPTION) << "get padding failed";
-    }
-    dnnl::memory::dims padding_l{int_padding_l[0], int_padding_l[1]};
-    dnnl::memory::dims padding_r{int_padding_r[0], int_padding_r[1]};
-    dnnl::convolution_forward::desc desc =
-      dnnl::convolution_forward::desc(dnnl::prop_kind::forward_training, dnnl::algorithm::convolution_auto, src_desc,
-                                      weights_desc, dst_desc, strides, dilates, padding_l, padding_r);
-
-    auto prim_desc = dnnl::convolution_forward::primitive_desc(desc, MKLKernelEngine::Get().engine());
-    primitive_ = std::make_shared<dnnl::convolution_forward>(prim_desc);
-    AddArgument(DNNL_ARG_SRC, src_desc);
-    AddArgument(DNNL_ARG_WEIGHTS, weights_desc);
-    AddArgument(DNNL_ARG_DST, dst_desc);
-  } else {
     MS_EXCEPTION_IF_NULL(kernel_node);
     src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     weight_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
@@ -305,6 +244,68 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
       MS_LOG(ERROR) << "malloc col_major_input_ failed.";
       //    return false;
     }
+  }  else  {
+    MS_EXCEPTION_IF_NULL(kernel_node);
+    src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+    weight_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+    dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+    if (src_shape.size() != 4 || weight_shape.size() != 4) {
+      MS_LOG(EXCEPTION) << "conv2d only support nchw input!";
+    }
+    std::vector<size_t> kernel_size({weight_shape[2], weight_shape[3]});
+    size_t group = LongToSize(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, GROUP));
+    if (group != 1) {
+      if (src_shape[1] % group != 0) {
+        MS_LOG(EXCEPTION) << "conv2d channels should be divided by group!";
+      }
+      weight_shape.insert(weight_shape.begin(), group);
+      weight_shape[1] = weight_shape[1] / group;
+    }
+    dnnl::memory::desc src_desc = GetDefaultMemDesc(src_shape);
+    dnnl::memory::desc weights_desc = GetDefaultMemDesc(weight_shape);
+    dnnl::memory::desc dst_desc = GetDefaultMemDesc(dst_shape);
+    std::vector<int> stride_ori;
+    std::vector<int> dilation_ori;
+    auto stride_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, STRIDE);
+    auto dilation_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, DILATION);
+    (void)std::transform(stride_me.begin(), stride_me.end(), std::back_inserter(stride_ori),
+                         [](const int64_t &value) { return static_cast<int>(value); });
+    (void)std::transform(dilation_me.begin(), dilation_me.end(), std::back_inserter(dilation_ori),
+                         [](const int64_t &value) { return static_cast<int>(value); });
+    if (stride_ori.size() != 4 || stride_ori[2] != stride_ori[3]) {
+      MS_LOG(EXCEPTION) << "conv2d only support equal stride, and stride must be 4d!";
+    }
+    if (stride_ori[0] != 1 || stride_ori[1] != 1) {
+      MS_LOG(EXCEPTION) << "conv2d stride only support 1 in N axis and C axis!";
+    }
+    if (dilation_ori.size() != 4 || dilation_ori[2] != 1 || dilation_ori[3] != 1) {
+      MS_LOG(EXCEPTION) << "conv2d dilation only support 1, and dilation must be 4d!";
+    }
+    if (dilation_ori[0] != 1 || dilation_ori[1] != 1) {
+      MS_LOG(EXCEPTION) << "conv2d dilation only support 1 in N axis and C axis!";
+    }
+    int stride = stride_ori[2];
+    int dilation = dilation_ori[2];
+    dnnl::memory::dims strides{stride, stride};
+    dnnl::memory::dims dilates{dilation - 1, dilation - 1};
+    std::vector<int> int_padding_l;
+    std::vector<int> int_padding_r;
+    const std::string pad_mode = AnfAlgo::GetNodeAttr<std::string>(kernel_node, PAD_MODE);
+    GetPadding(kernel_node, pad_mode, src_shape, kernel_size, stride, &int_padding_l, &int_padding_r);
+    if (int_padding_l.size() != 2 || int_padding_r.size() != 2) {
+      MS_LOG(EXCEPTION) << "get padding failed";
+    }
+    dnnl::memory::dims padding_l{int_padding_l[0], int_padding_l[1]};
+    dnnl::memory::dims padding_r{int_padding_r[0], int_padding_r[1]};
+    dnnl::convolution_forward::desc desc =
+      dnnl::convolution_forward::desc(dnnl::prop_kind::forward_training, dnnl::algorithm::convolution_auto, src_desc,
+                                      weights_desc, dst_desc, strides, dilates, padding_l, padding_r);
+
+    auto prim_desc = dnnl::convolution_forward::primitive_desc(desc, MKLKernelEngine::Get().engine());
+    primitive_ = std::make_shared<dnnl::convolution_forward>(prim_desc);
+    AddArgument(DNNL_ARG_SRC, src_desc);
+    AddArgument(DNNL_ARG_WEIGHTS, weights_desc);
+    AddArgument(DNNL_ARG_DST, dst_desc);
   }
 }
 
@@ -351,10 +352,10 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   MS_LOG(INFO)<<"src_shape:"<<src_shape;
   MS_LOG(INFO)<<"weight_shape:"<<weight_shape;
   MS_LOG(INFO)<<"dst_shape:"<<dst_shape;
-  MS_LOG(INFO)<<"group:"<<conv_param_->group_;
-  MS_LOG(INFO)<<"input_batch_:"<<conv_param_->input_batch_;
-  MS_LOG(INFO)<<"output_batch_:"<<conv_param_->output_batch_;
-
+//  MS_LOG(INFO)<<"group:"<<conv_param_->group_;
+//  MS_LOG(INFO)<<"input_batch_:"<<conv_param_->input_batch_;
+//  MS_LOG(INFO)<<"output_batch_:"<<conv_param_->output_batch_;
+  MS_LOG(INFO)<<"group_size:"<<group_size;
   if (group_size == 1) {
     auto t1 = std::chrono::steady_clock::now();
     if (inputs.size() < 2 || outputs.empty()) {
