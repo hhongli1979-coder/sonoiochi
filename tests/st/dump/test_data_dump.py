@@ -94,10 +94,10 @@ class ReluReduceMeanDenseRelu(Cell):
         self.relu = P.ReLU()
         self.mean = P.ReduceMean(keep_dims=False)
         self.dense = Dense(in_channel, num_class, kernel, bias)
-    
-    def construct(self, x):
-        x = self.relu(x)
-        x = self.mean(x, (2,3))
+
+    def construct(self, inputs):
+        x = self.relu(inputs)
+        x = self.mean(x, (2, 3))
         x = self.dense(x)
         x = self.relu(x)
         return x
@@ -113,7 +113,7 @@ def test_async_dump_net_multi_layer_mode1():
     dump_full_path = os.path.join("/tmp/async_dump/", "{}_{}".format(test_name, device_id))
     os.system("rm -rf {}/*".format(dump_full_path))
     os.environ["MINDSPORE_DUMP_CONFIG"] = json_file
-    weight = Tensor(np.ones((1000,2048)).astype(np.float32))
+    weight = Tensor(np.ones((1000, 2048)).astype(np.float32))
     bias = Tensor(np.ones((1000,)).astype(np.float32))
     net = ReluReduceMeanDenseRelu(weight, bias, 2048, 1000)
     criterion = SoftmaxCrossEntropyWithLogits(sparse=False)
@@ -136,7 +136,7 @@ def test_async_dump_net_multi_layer_mode1():
     if os.path.exists(npy_path):
         shutil.rmtree(npy_path)
     os.mkdir(npy_path)
-    cmd = "python /usr/local/HiAI/toolkit/tools/operator_cmp/compare/dump_data_conversion.pyc" \
+    cmd = "python /usr/local/HiAI/toolkit/tools/operator_cmp/compare/dump_data_conversion.pyc " \
         "-type offline -target numpy -i {0} -o {1}".format(dump_file_full_path, npy_path)
     os.system(cmd)
     npy_file_list = os.listdir(npy_path)
@@ -144,5 +144,5 @@ def test_async_dump_net_multi_layer_mode1():
     for file in npy_file_list:
         if "output.0.npy" in file:
             dump_result["output0"] = np.load(os.path.join(npy_path, file))
-    for i in range(len(net_dict)):
-        assert net_dict[i].asnumpy() == dump_result["output0"][i]
+    for index, value in enumerate(net_dict):
+        assert value.asnumpy() == dump_result["output0"][index]
