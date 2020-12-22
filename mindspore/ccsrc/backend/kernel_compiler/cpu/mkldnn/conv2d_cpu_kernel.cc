@@ -364,38 +364,16 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     src_ptr = reinterpret_cast<float *>(inputs[0]->addr);
     auto origin_weight = reinterpret_cast<float *>(inputs[1]->addr);
     dst_ptr = reinterpret_cast<float *>(outputs[0]->addr);
-    //  for(size_t i = 0; i < src_shape[0] * src_shape[1] * src_shape[2]; ++i) {
-    //    MS_LOG(INFO) << src_ptr[i];
-    //  }
-    //
-    //  for(size_t i = 0; i < weight_shape[0] * weight_shape[1] * weight_shape[2]; ++i) {
-    //    MS_LOG(INFO) << origin_weight[i];
-    //  }
 
     int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
-    //#ifdef ENABLE_AVX
     RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
                         conv_param_->input_channel_ * kernel_plane);
-    //#else
-    //  RowMajor2Col8Major(origin_weight, packed_weight_, conv_param_->output_channel_,
-    //                     conv_param_->input_channel_ * kernel_plane);
-    //#endif
-
-    //    if (inputs.size() == kInputSize2) {
-    //      MS_LOG(INFO) <<"Init bias memory";
-    //      auto ori_bias = reinterpret_cast<float *>(inputs[2]->addr);
-    //      memcpy(bias_data_, ori_bias, conv_param_->output_channel_ * sizeof(float));
-    //    } else {
-    //      MS_ASSERT(in_tensors_.size() == kInputSize1);
-    //    }
-
-    //
     auto t2 = std::chrono::steady_clock::now();
     MS_LOG(INFO) << "Conv2d excution start time:" << std::chrono::duration<double, std::micro>(t2 - t1).count();
     t1 = std::chrono::steady_clock::now();
     auto ctx = session::Context::GetInstance();
+    MS_LOG(INFO) << "thread_count_:" << thread_count_;
     auto ret = ParallelLaunch(ctx->GetThreadPoolPtr(), ConvolutionRun, this, thread_count_);
-    // FreeTmpBuffer();
     if (ret != 0) {
       MS_LOG(ERROR) << "conv error error_code[" << ret << "]";
       return false;

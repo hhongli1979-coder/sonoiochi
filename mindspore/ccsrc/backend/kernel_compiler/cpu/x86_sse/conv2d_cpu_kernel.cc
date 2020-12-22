@@ -105,7 +105,7 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 //  conv_param_->tile_num_;
 //  conv_param_->input_unit_;
 //  conv_param_->output_unit_;
-  conv_param_->input_batch_ = src_shape[0];
+  conv_param_->input_batch_ = src_shape[0];  // conv_param_->input_batch_ == conv_param_->output_batch_
   conv_param_->input_h_ = src_shape[2];
   conv_param_->input_w_ = src_shape[3];
   conv_param_->input_channel_ = src_shape[1];
