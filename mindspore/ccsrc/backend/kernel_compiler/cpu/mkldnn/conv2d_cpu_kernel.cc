@@ -355,7 +355,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   MS_LOG(INFO)<<"input_batch_:"<<conv_param_->input_batch_;
   MS_LOG(INFO)<<"output_batch_:"<<conv_param_->output_batch_;
 
-  if (group_size != 1) {
+  if (group_size == 1) {
     auto t1 = std::chrono::steady_clock::now();
     if (inputs.size() < 2 || outputs.empty()) {
       MS_LOG(EXCEPTION) << "error input output size!";
