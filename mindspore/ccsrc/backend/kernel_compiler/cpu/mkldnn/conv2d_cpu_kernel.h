@@ -28,7 +28,7 @@ namespace kernel {
 class Conv2dCPUKernel : public MKLCPUKernel {
  public:
   Conv2dCPUKernel() = default;
-  ~Conv2dCPUKernel() override = default;
+  ~Conv2dCPUKernel() override;
 
   void InitKernel(const CNodePtr &kernel_node) override;
 
@@ -38,6 +38,18 @@ class Conv2dCPUKernel : public MKLCPUKernel {
   std::vector<size_t> weight_shape;
   std::vector<size_t> dst_shape;
   size_t group_size;
+  float *packed_weight_ = nullptr;
+  float *packed_input_ = nullptr;
+  float *col_major_input_ = nullptr;
+  void *bias_data_ = nullptr;
+
+  float* src_ptr = nullptr;
+  float* kernel_ptr = nullptr;
+  float* dst_ptr = nullptr;
+  size_t thread_count_ = 1;
+  std::vector<size_t> src_shape;
+  std::vector<size_t> weight_shape;
+  std::vector<size_t> dst_shape;
 };
 
 MS_REG_CPU_KERNEL(
