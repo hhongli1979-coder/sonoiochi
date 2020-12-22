@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_CONV2D_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_CONV2D_CPU_KERNEL_H_
 
-#ifndef ENABLE_X86_64_SSE
+#ifdef ENABLE_X86_64_SSE
 #include <vector>
 #include <memory>
 #include "backend/kernel_compiler/cpu/nnacl/conv_fp32.h"
@@ -56,7 +56,6 @@ class Conv2dCPUKernel : public MKLCPUKernel {
   std::vector<size_t> src_shape;
   std::vector<size_t> weight_shape;
   std::vector<size_t> dst_shape;
-  size_t group_size;
 };
 
 MS_REG_CPU_KERNEL(
