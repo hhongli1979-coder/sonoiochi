@@ -107,7 +107,7 @@ class ReluReduceMeanDenseRelu(Cell):
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_async_dump_net_multi_layer_mode1():
-    test_name = "test_async_dmp_net_multi_layer_mode1"
+    test_name = "test_async_dump_net_multi_layer_mode1"
     json_file = os.path.join(os.getcwd(), "{}.json".format(test_name))
     device_id = context.get_context("device_id")
     dump_full_path = os.path.join("/tmp/async_dump/", "{}_{}".format(test_name, device_id))
