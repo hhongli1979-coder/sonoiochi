@@ -402,18 +402,25 @@ class SideEffectAssignAddnReluReturnParNet(Cell):
         return grad_out
 
 
-# error: Pynative mode, Parameter size: 3 is not equal to inputs size:2
-@pytest.mark.skip(reason="Not Supported Now")
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_side_effect_grad_read_dependency_assign_addn_relu_return_parameter():
     net = SideEffectAssignAddnReluReturnParNet()
     grad_ys = Tensor([18.0], ms.float32)
     inputs = Tensor([9.0], ms.float32)
     out1 = net.grad_mindspore_impl(inputs, grad_ys)
     net = SideEffectAssignAddnReluReturnParNet()
-    context.set_context(mode=context.PYNATIVE_MODE)
-    out2 = net.grad_mindspore_impl(inputs, grad_ys)
-    allclose_nparray(out1[0][0].asnumpy(), out2[0][0].asnumpy(), 0.001, 0.001)
-    allclose_nparray(out1[1][0].asnumpy(), out2[1][0].asnumpy(), 0.001, 0.001)
+    try:
+        context.set_context(mode=context.PYNATIVE_MODE)
+        out2 = net.grad_mindspore_impl(inputs, grad_ys)
+        allclose_nparray(out1[0][0].asnumpy(), out2[0]
+                         [0].asnumpy(), 0.001, 0.001)
+        allclose_nparray(out1[1][0].asnumpy(), out2[1]
+                         [0].asnumpy(), 0.001, 0.001)
+    finally:
+        context.set_context(mode=context.GRAPH_MODE)
 
 
 class SideEffectPrintInHighOrdeAddnNet(Cell):
@@ -455,6 +462,9 @@ def test_side_effect_high_order_print_in_high_order_net():
     net = SideEffectPrintInHighOrdeAddnNet()
     out1 = net(Tensor([9.0], ms.float32))
     net = SideEffectPrintInHighOrdeAddnNet()
-    context.set_context(mode=context.PYNATIVE_MODE)
-    out2 = net(Tensor([9.0], ms.float32))
-    allclose_nparray(out1.asnumpy(), out2.asnumpy(), 0.001, 0.001)
+    try:
+        context.set_context(mode=context.PYNATIVE_MODE)
+        out2 = net(Tensor([9.0], ms.float32))
+        allclose_nparray(out1.asnumpy(), out2.asnumpy(), 0.001, 0.001)
+    finally:
+        context.set_context(mode=context.GRAPH_MODE)
