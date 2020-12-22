@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifdef ENABLE_X86_64_SSE
+#ifndef ENABLE_X86_64_SSE
 
 #include "backend/kernel_compiler/cpu/x86_sse/conv2d_cpu_kernel.h"
 #include <string>
@@ -205,6 +205,9 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   MS_LOG(INFO)<<"src_shape:"<<src_shape;
   MS_LOG(INFO)<<"weight_shape:"<<weight_shape;
   MS_LOG(INFO)<<"dst_shape:"<<dst_shape;
+  MS_LOF(INFO)<<"group:"<<conv_param_->group_;
+  MS_LOF(INFO)<<"input_batch_:"<<conv_param_->input_batch_;
+  MS_LOF(INFO)<<"output_batch_:"<<conv_param_->output_batch_;
 
   auto t1=std::chrono::steady_clock::now();
   if (inputs.size() < 2 || outputs.empty()) {
