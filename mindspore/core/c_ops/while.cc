@@ -20,12 +20,12 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void While::Init(const int64_t  cond_subgraph_index, const int64_t  body_subgraph_index) {
+void While::Init(const int64_t cond_subgraph_index, const int64_t body_subgraph_index) {
   this->set_cond_subgraph_index(cond_subgraph_index);
   this->set_body_subgraph_index(body_subgraph_index);
 }
 
-void While::set_cond_subgraph_index(const int64_t  cond_subgraph_index) {
+void While::set_cond_subgraph_index(const int64_t cond_subgraph_index) {
   this->AddAttr(kCondSubgraphIndex, MakeValue(cond_subgraph_index));
 }
 
@@ -34,7 +34,7 @@ int64_t While::get_cond_subgraph_index() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-void While::set_body_subgraph_index(const int64_t  body_subgraph_index) {
+void While::set_body_subgraph_index(const int64_t body_subgraph_index) {
   this->AddAttr(kBodySubgraphIndex, MakeValue(body_subgraph_index));
 }
 

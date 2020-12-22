@@ -79,8 +79,8 @@ float Proposal::get_nms_thresh() {
 }
 
 void Proposal::Init(const float feat_stride, const float base_size, const float min_size,
-                    const std::vector<float> &ratio, const std::vector<float> &scale,
-                    const int64_t pre_nms_topn, const int64_t post_nms_topn, const float nms_thresh) {
+                    const std::vector<float> &ratio, const std::vector<float> &scale, const int64_t pre_nms_topn,
+                    const int64_t post_nms_topn, const float nms_thresh) {
   this->set_feat_stride(feat_stride);
   this->set_base_size(base_size);
   this->set_min_size(min_size);

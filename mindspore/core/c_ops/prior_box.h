@@ -31,9 +31,9 @@ class PriorBox : public PrimitiveC {
   MS_DECLARE_PARENT(PriorBox, PrimitiveC);
 
   void Init(const std::vector<int64_t> &min_sizes, const std::vector<int64_t> &max_sizes,
-            const std::vector<float> &aspect_ratios, const std::vector<float> &variances,
-            const int64_t image_size_w, const int64_t image_size_h, const float step_w, const float step_h,
-            const bool clip, const bool flip, const float offset);
+            const std::vector<float> &aspect_ratios, const std::vector<float> &variances, const int64_t image_size_w,
+            const int64_t image_size_h, const float step_w, const float step_h, const bool clip, const bool flip,
+            const float offset);
   void set_min_sizes(const std::vector<int64_t> &min_sizes);
   void set_max_sizes(const std::vector<int64_t> &max_sizes);
   void set_aspect_ratios(const std::vector<float> &aspect_ratios);

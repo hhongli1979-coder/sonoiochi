@@ -55,9 +55,7 @@ int64_t Mfcc::get_filter_bank_channel_num() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-void Mfcc::set_dct_coeff_num(const int64_t dct_coeff_num) {
-  this->AddAttr(kDctCoeffNum, MakeValue(dct_coeff_num));
-}
+void Mfcc::set_dct_coeff_num(const int64_t dct_coeff_num) { this->AddAttr(kDctCoeffNum, MakeValue(dct_coeff_num)); }
 
 int64_t Mfcc::get_dct_coeff_num() const {
   auto value_ptr = this->GetAttr(kDctCoeffNum);

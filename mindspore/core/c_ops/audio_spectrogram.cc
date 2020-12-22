@@ -26,7 +26,9 @@
 
 namespace mindspore {
 
-void AudioSpectrogram::set_window_size(const int64_t window_size) { this->AddAttr(kWindowSize, MakeValue(window_size)); }
+void AudioSpectrogram::set_window_size(const int64_t window_size) {
+  this->AddAttr(kWindowSize, MakeValue(window_size));
+}
 int64_t AudioSpectrogram::get_window_size() const {
   auto value_ptr = GetAttr(kWindowSize);
   return GetValue<int64_t>(value_ptr);

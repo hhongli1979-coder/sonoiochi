@@ -26,8 +26,8 @@
 namespace mindspore {
 void DepthWiseConv2D::Init(const int64_t channel_multiplier, const std::vector<int64_t> &kernel_size,
                            const int64_t mode, const PadMode &pad_mode, const std::vector<int64_t> &pad,
-                           const std::vector<int64_t> &stride,
-                           const std::vector<int64_t> &dilation, const int64_t group) {
+                           const std::vector<int64_t> &stride, const std::vector<int64_t> &dilation,
+                           const int64_t group) {
   auto prim_name = this->name();
   this->set_format(NCHW);
   this->AddAttr("offset_a", MakeValue(0));
