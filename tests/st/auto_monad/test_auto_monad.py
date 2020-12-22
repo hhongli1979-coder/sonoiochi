@@ -823,9 +823,12 @@ def test_matmul_assign_biasadd():
     inputs = np.array([[1, 2], [3, 4]])
     out1 = net(Tensor(inputs, ms.float32))
     net = Matmul_Assign_Biasadd()
-    context.set_context(mode=context.PYNATIVE_MODE)
-    out2 = net(Tensor(inputs, ms.float32))
-    np.testing.assert_almost_equal(out1.asnumpy(), out2.asnumpy())
+    try:
+        context.set_context(mode=context.PYNATIVE_MODE)
+        out2 = net(Tensor(inputs, ms.float32))
+        np.testing.assert_almost_equal(out1.asnumpy(), out2.asnumpy())
+    finally:
+        context.set_context(mode=context.GRAPH_MODE)
 
 
 @pytest.mark.level0
