@@ -112,7 +112,7 @@ Conv2dCPUKernel::~Conv2dCPUKernel() {
 void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   group_size = LongToSize(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, GROUP));
   MS_LOG(INFO) <<"group_size:"<<group_size;
-  if (group_size != 1) {
+  if (group_size == 1) {
     MS_EXCEPTION_IF_NULL(kernel_node);
     src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     weight_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
