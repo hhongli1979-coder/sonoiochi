@@ -30,6 +30,7 @@ constexpr auto kNameConv2D = "Conv2D";
 class Conv2D : public PrimitiveC {
  public:
   Conv2D() : PrimitiveC(kNameConv2D) { InitIOName({"x", "w"}, {"output"}); }
+  explicit Conv2D(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x", "w"}, {"output"}); }
   ~Conv2D() = default;
   MS_DECLARE_PARENT(Conv2D, PrimitiveC);
   void Init(int64_t in_channel, int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode = 1,
