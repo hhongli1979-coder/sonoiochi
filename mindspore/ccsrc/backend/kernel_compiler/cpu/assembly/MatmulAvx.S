@@ -1,14 +1,16 @@
 //#ifdef ENABLE_AVX
-#ifndef WIN32
-    .text
+.text
     .align 4
     .global MatmulFloatAvxOpt
 #ifndef __APPLE__
+#ifndef WIN32
     .type MatmulFloatAvxOpt, %function
 #endif
+#endif
 
-// void MatmulFloatNeon32Opt(const float *a, const float *b, float *c, const float *bias, int act_type, int depth
+// void MatmulFloatAvxOpt(const float *a, const float *b, float *c, const float *bias, int act_type, int depth
 //                        int row, int col, size_t stride, size_t writeMode)
+// parameters pass in Linux x86 platform:
 // rdi: a
 // rsi: b
 // rdx: c
@@ -20,6 +22,18 @@
 // 24: stride
 // 32: writeNhwc/writeWino
 
+// parameters pass in win x64 platfrom: "shadow space" needs to be opened up for first four parameters ==> 32 bites
+// rcx: a
+// rdx: b
+// r8: c
+// r9: bias
+// 40: act_type
+// 48: depth
+// 56: row
+// 64: col
+// 72: stride
+// 80: writeMode
+
 MatmulFloatAvxOpt:
     // rbx, rsp, rbp, r12-r15 must be saved according to x86 calling convention
     pushq %r15
@@ -28,14 +42,37 @@ MatmulFloatAvxOpt:
     pushq %r12
     pushq %rbx
     pushq %rbp
-    pushq %r9
-    pushq %r8
-    pushq %rcx
-    pushq %rdx
-    pushq %rsi
-    pushq %rdi
-    addq $96, %rsp
+    pushq %r9  // -56
+    pushq %r8  // -64
+    pushq %rcx  // -72
+    pushq %rdx  // -80
+    pushq %rsi  // -88
+    pushq %rdi  // -96
+    pushq %rsi  // -104  rsi
+    pushq %rdi  // -112  rdi
+    addq $112, %rsp
+#ifdef WIN32
+    movq %rcx, %rdi
+    movq %rdx, %rsi
+    movq %r8, %rdx
+    movq %r9, %rcx
+    movq 40(%rsp), %r8  // act_type
+    movq 48(%rsp), %r9  // depth
+    movq %r9, -56(%rsp)  // r9
+    movq %rcx, -72(%rsp)  // rcx
+    movq %rdx, -80(%rsp)  // rdx
+    movq %rsi, -88(%rsp)  // rsi
+    movq %rdi, -96(%rsp)  // rdi
 
+    movq 56(%rsp), %rbp // row
+    movq %rbp, 8(%rsp)
+    movq 64(%rsp), %rbp  // col
+    movq %rbp, 16(%rsp)
+    movq 72(%rsp), %rbp  // stride
+    movq %rbp, 24(%rsp)
+    movq 80(%rsp), %rbp  // weiteMode
+    movq %rbp, 32(%rsp)
+#endif
     movq 8(%rsp), %rbp
     movq 16(%rsp), %rbx
     movq 24(%rsp), %r10
@@ -53,7 +90,7 @@ NoC8Steps:
     movq $4, %r12
     imul %r10, %r12
     imul %rbx, %r12
-    movq $48, %r13
+    movq $32, %r13
     imul %r10, %r13
 NoWinoSteps:
     movq $4, %rax
@@ -173,7 +210,7 @@ LoopRow:
             vminps %ymm0, %ymm15, %ymm15
 
         Relu:
-            vxorps %ymm1, %ymm1, %ymm1            
+            vxorps %ymm1, %ymm1, %ymm1
             vmaxps %ymm1, %ymm4, %ymm4
             vmaxps %ymm1, %ymm5, %ymm5
             vmaxps %ymm1, %ymm6, %ymm6
@@ -827,32 +864,35 @@ LoopRow:
             jmp WriteEnd
         WriteWino:
             movq %rdx, %rax
-            addq %r13, %rdx
-            movq %rdx, %r15
-            addq %r13, %rdx
-            movq %rdx, -80(%rsp)
-            vmovups %ymm4, (%rax)
-            vmovups %ymm5, (%r15)
-            addq %r12, %rax
-            addq %r12, %r15
-            vmovups %ymm6, (%rax)
-            vmovups %ymm7, (%r15)
-            addq %r12, %rax
-            addq %r12, %r15
-            vmovups %ymm8, (%rax)
-            vmovups %ymm9, (%r15)
-            addq %r12, %rax
-            addq %r12, %r15
-            vmovups %ymm10, (%rax)
-            vmovups %ymm11, (%r15)
-            addq %r12, %rax
-            addq %r12, %r15
-            vmovups %ymm12, (%rax)
-            vmovups %ymm13, (%r15)
-            addq %r12, %rax
-            addq %r12, %r15
-            vmovups %ymm14, (%rax)
-            vmovups %ymm15, (%r15)
+            addq %r13, %rax
+            movq %rax, -80(%rsp)
+            vmovups %ymm4, (%rdx)
+            addq %r12, %rdx
+            vmovups %ymm6, (%rdx)
+            addq %r12, %rdx
+            vmovups %ymm8, (%rdx)
+            addq %r12, %rdx
+            vmovups %ymm10, (%rdx)
+            addq %r12, %rdx
+            vmovups %ymm12, (%rdx)
+            addq %r12, %rdx
+            vmovups %ymm14, (%rdx)
+            cmpq $8, %rbx
+            je WriteEnd
+            movq %rax, %rdx
+            addq %r13, %rax
+            movq %rax, -80(%rsp)
+            vmovups %ymm5, (%rdx)
+            addq %r12, %rdx
+            vmovups %ymm7, (%rdx)
+            addq %r12, %rdx
+            vmovups %ymm9, (%rdx)
+            addq %r12, %rdx
+            vmovups %ymm11, (%rdx)
+            addq %r12, %rdx
+            vmovups %ymm13, (%rdx)
+            addq %r12, %rdx
+            vmovups %ymm15, (%rdx)
             jmp WriteEnd
         Write16:
             movq %rdx, %rax
@@ -923,9 +963,11 @@ LoopRow:
         jmp LoopRow
 
 LoopRowEnd:
-    subq $96, %rsp
+    subq $112, %rsp
     popq %rdi
     popq %rsi
+    popq %rdx
+    popq %rdx
     popq %rdx
     popq %rcx
     popq %r8
@@ -937,5 +979,4 @@ LoopRowEnd:
     popq %r14
     popq %r15
     retq
-#endif
 //#endif
