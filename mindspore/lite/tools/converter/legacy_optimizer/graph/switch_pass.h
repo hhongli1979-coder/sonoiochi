@@ -45,11 +45,9 @@ class SingleSwitchPass {
   STATUS Init();
   size_t InitThisGraphIndex();
   STATUS DoubleSwitchOutput();
-  STATUS MoveMaxIterationToCond();
   STATUS UpdateSwitchUser();
   STATUS ConcatCondSubgraphInputAndOutput();
   STATUS ConcatBodySubgraphInputAndOutput();
-  STATUS ConvertSwitchToSelect();
   bool IsLoop();
   STATUS InsertMerge();
   STATUS UpdateSubgraphInput(const size_t &subgraph_index, schema::CNodeT *partial_node,
@@ -58,6 +56,7 @@ class SingleSwitchPass {
                               const std::vector<schema::CNodeT *> &subgraph_nodes);
   std::unique_ptr<schema::TensorT> NewTensor(const std::unique_ptr<schema::TensorT> &in_tensor);
   void RemoveUselessNode(schema::CNodeT *partial_node, schema::MetaGraphT *graph);
+  void DoubleIdx(uint32_t *idx);
 
   const size_t kSwitchCondIndex = 0;
   const size_t kSwitchBodyIndex = 1;

@@ -1639,7 +1639,7 @@ class AvgPool(_Pool):
         Tensor, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -1672,6 +1672,8 @@ class AvgPool(_Pool):
     def __init__(self, ksize=1, strides=1, padding="valid", data_format="NCHW"):
         if context.get_context("device_target") == "GPU":
             self.target = "GPU"
+        elif context.get_context("device_target") == "CPU":
+            self.target = "CPU"
         elif context.get_context("enable_ge"):
             self.target = "GE"
         else:
@@ -3347,12 +3349,12 @@ class MirrorPad(PrimitiveWithInfer):
         Tensor, the tensor after padding.
 
         - If `mode` is "REFLECT", it uses a way of symmetrical copying through the axis of symmetry to fill in.
-          If the `input_x` is [[1,2,3],[4,5,6],[7,8,9]] and `paddings` is [[1,1],[2,2]], then the
-          Outputs is [[6,5,4,5,6,5,4],[3,2,1,2,3,2,1],[6,5,4,5,6,5,4],[9,8,7,8,9,8,7],[6,5,4,5,6,5,4]].
+          If the `input_x` is [[1,2,3], [4,5,6], [7,8,9]] and `paddings` is [[1,1], [2,2]], then the
+          Outputs is [[6,5,4,5,6,5,4], [3,2,1,2,3,2,1], [6,5,4,5,6,5,4], [9,8,7,8,9,8,7], [6,5,4,5,6,5,4]].
         - If `mode` is "SYMMETRIC", the filling method is similar to the "REFLECT". It is also copied
           according to the symmetry axis, except that it includes the symmetry axis. If the `input_x`
-          is [[1,2,3],[4,5,6],[7,8,9]] and `paddings` is [[1,1],[2,2]], then the Outputs is
-          [[2,1,1,2,3,3,2],[2,1,1,2,3,3,2],[5,4,4,5,6,6,5],[8,7,7,8,9,9,8],[8,7,7,8,9,9,8]].
+          is [[1,2,3], [4,5,6], [7,8,9]] and `paddings` is [[1,1], [2,2]], then the Outputs is
+          [[2,1,1,2,3,3,2], [2,1,1,2,3,3,2], [5,4,4,5,6,6,5], [8,7,7,8,9,9,8], [8,7,7,8,9,9,8]].
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -3370,7 +3372,7 @@ class MirrorPad(PrimitiveWithInfer):
         ...         return self.pad(x, paddings)
         ...
         >>> x = np.random.random(size=(2, 3)).astype(np.float32)
-        >>> paddings = Tensor([[1,1],[2,2]])
+        >>> paddings = Tensor([[1, 1], [2, 2]])
         >>> pad = Net()
         >>> output = pad(Tensor(x), paddings)
         >>> print(output.shape)
@@ -3423,7 +3425,7 @@ class ComputeAccidentalHits(PrimitiveWithCheck):
         - **true_classes** (Tensor) - The target classes. With data type of int32 or int64
           and shape [batch_size, num_true].
         - **sampled_candidates** (Tensor) - The sampled_candidates output of CandidateSampler,
-          with shape [num_sampled] and the same type as true_classes.
+          with data type of int32 or int64 and shape [num_sampled].
 
     Outputs:
         Tuple of 3 Tensors.
