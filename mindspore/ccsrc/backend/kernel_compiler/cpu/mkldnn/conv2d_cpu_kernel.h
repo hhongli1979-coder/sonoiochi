@@ -34,6 +34,8 @@ class Conv2dCPUKernel : public MKLCPUKernel {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+  int RunImpl(int task_id);
+ private:
   std::vector<size_t> src_shape;
   std::vector<size_t> weight_shape;
   std::vector<size_t> dst_shape;
@@ -47,9 +49,10 @@ class Conv2dCPUKernel : public MKLCPUKernel {
   float* kernel_ptr = nullptr;
   float* dst_ptr = nullptr;
   size_t thread_count_ = 1;
-  std::vector<size_t> src_shape;
-  std::vector<size_t> weight_shape;
-  std::vector<size_t> dst_shape;
+
+
+ private:
+  void FreeTmpBuffer();
 };
 
 MS_REG_CPU_KERNEL(
