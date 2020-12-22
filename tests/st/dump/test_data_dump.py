@@ -95,12 +95,12 @@ class ReluReduceMeanDenseRelu(Cell):
         self.mean = P.ReduceMean(keep_dims=False)
         self.dense = Dense(in_channel, num_class, kernel, bias)
 
-    def construct(self, inputs):
-        x = self.relu(inputs)
-        x = self.mean(x, (2, 3))
-        x = self.dense(x)
-        x = self.relu(x)
-        return x
+    def construct(self, x_):
+        x_ = self.relu(x_)
+        x_ = self.mean(x_, (2, 3))
+        x_ = self.dense(x_)
+        x_ = self.relu(x_)
+        return x_
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
