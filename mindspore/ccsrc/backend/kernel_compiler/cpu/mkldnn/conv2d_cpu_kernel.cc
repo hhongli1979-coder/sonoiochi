@@ -13,8 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-//#ifdef ENABLE_X86_64_SSE
-#if 0
+#ifndef ENABLE_X86_64_SSE
 #include "backend/kernel_compiler/cpu/mkldnn/conv2d_cpu_kernel.h"
 #include <string>
 #include <algorithm>
@@ -91,6 +90,13 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                              const std::vector<kernel::AddressPtr> & /*workspace*/,
                              const std::vector<kernel::AddressPtr> &outputs) {
+  std::vector<size_t> src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  std::vector<size_t> weight_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  std::vector<size_t> dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+  MS_LOG(INFO) << "src_shape:" << src_shape;
+  MS_LOG(INFO) << "weight_shape:" << weight_shape;
+  MS_LOG(INFO) << "dst_shape:" << dst_shape;
+
   if (inputs.size() < 2 || outputs.empty()) {
     MS_LOG(EXCEPTION) << "error input output size!";
   }
