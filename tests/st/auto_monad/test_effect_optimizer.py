@@ -776,7 +776,7 @@ def test_sgd():
     assert (new_var != var).any(), "The results should be different!"
 
 
-class SideEffectSparseApplyProximalAdagradConstantNet(nn.Cell):
+class ApplyProximalAdagradConstantNet(nn.Cell):
     def __init__(self, var, accum):
         super().__init__()
         self.sparse_apply_proximal_adagrad = P.SparseApplyProximalAdagrad()
@@ -790,24 +790,25 @@ class SideEffectSparseApplyProximalAdagradConstantNet(nn.Cell):
         return self.const
 
 
-@pytest.mark.skip(reason="Not Supported Now")
-def test_side_effect_sparseapplyproximaladagrad_constant():
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
+def test_sparse_apply_proximal_adagrad_constant():
     var = Tensor(np.random.rand(3, 3).astype(np.float32))
     accum = Tensor(np.random.rand(3, 3).astype(np.float32))
-    net = SideEffectSparseApplyProximalAdagradConstantNet(var, accum)
+    net = ApplyProximalAdagradConstantNet(var, accum)
     lr = Tensor(0.01, mstype.float32)
     l1 = Tensor(0.1, mstype.float32)
     l2 = Tensor(0.2, mstype.float32)
     grad = Tensor(np.random.rand(3, 3).astype(np.float32))
     indices = Tensor(np.ones((3,), np.int32))
     net(lr, l1, l2, grad, indices)
-    assert net.parameters_dict()['var'].data.asnumpy(
-    ).any() != var.asnumpy().any()
-    assert net.parameters_dict()['accum'].data.asnumpy(
-    ).any() != accum.asnumpy().any()
+    assert (net.parameters_dict()['var'].data != var).any()
+    assert (net.parameters_dict()['accum'].data != accum).any()
 
 
-class SideEffectMulSGDNet(nn.Cell):
+class MulSGDNet(nn.Cell):
     def __init__(self, var):
         super().__init__()
         self.sgd = P.SGD()
@@ -820,15 +821,17 @@ class SideEffectMulSGDNet(nn.Cell):
         return out
 
 
-@pytest.mark.skip(reason="Not Supported Now")
-def test_side_effect_mul_sgd():
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
+def test_mul_sgd():
     var = Tensor(np.array([2, -0.5, 1.7, 4]), mstype.float32)
-    net = SideEffectMulSGDNet(var)
+    net = MulSGDNet(var)
     gradient = Tensor(np.array([1, -1, 0.5, 2]), mstype.float32)
     learning_rate = Tensor(0.01, mstype.float32)
     accum = Tensor(np.array([0.1, 0.3, -0.2, -0.1]), mstype.float32)
     momentum = Tensor(0.1, mstype.float32)
     stat = Tensor(np.array([1.5, -0.3, 0.2, -0.7]), mstype.float32)
     net(gradient, learning_rate, accum, momentum, stat)
-    assert net.parameters_dict()['var'].data.asnumpy(
-    ).any() != var.asnumpy().any()
+    assert (net.parameters_dict()['var'].data != var).any()
