@@ -219,6 +219,9 @@ class DatasetHelper:
     def get_data_info(self):
         return self.iter.get_data_info()
 
+    def prepare_next(self, tensor_to_device):
+        self.iter.prepare_next(tensor_to_device)
+
 
 class _DatasetIter:
     """Base iter for dataset helper"""
@@ -402,6 +405,9 @@ class _DatasetIterNormal:
     def __next__(self):
         data = self.iter.__next__()
         return data
+
+    def prepare_next(self, tensor_to_device):
+        self.iter.prepare_next(tensor_to_device)
 
 
 __all__ = ["DatasetHelper", "connect_network_with_dataset"]

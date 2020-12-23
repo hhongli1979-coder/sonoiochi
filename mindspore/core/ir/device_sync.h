@@ -32,7 +32,11 @@ class DeviceSync {
  public:
   virtual bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const = 0;
   virtual bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr) const = 0;
+  virtual bool AsyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr) const {
+    return true;
+  }
   virtual void *GetMutablePtr() const = 0;
+  virtual bool DeviceAddressAllocate() const { return true; }
 };
 using DeviceSyncPtr = std::shared_ptr<DeviceSync>;
 }  // namespace mindspore

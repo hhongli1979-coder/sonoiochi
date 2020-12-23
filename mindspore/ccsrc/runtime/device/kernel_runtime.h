@@ -98,10 +98,10 @@ class KernelRuntime {
     debugger_ = Debugger::GetInstance();
 #endif
   }
-
- protected:
   virtual DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                TypeId type_id) = 0;
+
+ protected:
   virtual bool NodeOutputDeviceAddressExist(const AnfNodePtr &node, size_t index);
   virtual bool KernelMemNotReuse(const AnfNodePtr &node);
 

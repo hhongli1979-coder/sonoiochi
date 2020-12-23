@@ -127,6 +127,8 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   void ClearRes();
   // Sync stream
   void Sync();
+  void PyTensorToDevice(const py::object &object);
+  void PyTensorToDeviceInner(const py::object &object);
 
  private:
   PynativeExecutor() = default;
