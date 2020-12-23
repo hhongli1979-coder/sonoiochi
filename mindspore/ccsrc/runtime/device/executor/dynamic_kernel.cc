@@ -21,6 +21,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/optimizer/common/helper.h"
 #include "common/trans.h"
+#include "utils/utils.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "abstract/dshape.h"
 #include "abstract/param_validator.h"
@@ -117,7 +118,8 @@ void DynamicKernel::InferShape() {
       auto abstract_tensor = cnode_input->abstract()->cast<abstract::AbstractTensorPtr>();
       MS_EXCEPTION_IF_NULL(abstract_tensor);
       args_spec_list.emplace_back(std::make_shared<abstract::AbstractTensor>(abstract_tensor->element(), real_shape));
-    } else if (cnode_input->isa<CNode>() && AnfAlgo::GetCNodeName(cnode_input) == prim::kPrimReshape->name()) {
+    } else if (cnode_input->isa<CNode>() &&
+               kDynamicDepend.find(AnfAlgo::GetCNodeName(cnode_input)) != kDynamicDepend.end()) {
       args_spec_list.emplace_back(cnode_input->abstract());
     } else {
       args_spec_list.emplace_back(real_input->abstract());
