@@ -34,8 +34,10 @@ const char kInputCtrlTensors[] = "input_ctrl_tensors";
 class Context : public pipeline::ResourceBase {
  public:
   explicit Context(std::string target = kAscendDevice, uint32_t device_id = 0)
-      : target_(std::move(target)), device_id_(device_id), thread_pool_(nullptr){}
-  ~Context() override = default;
+      : target_(std::move(target)), device_id_(device_id), thread_pool_(nullptr){
+    out_log.open("log.txt",std::ios::app);
+  }
+  ~Context(){ out_log.close(); };
 
   uint32_t device_id() const { return device_id_; }
   static std::shared_ptr<Context> GetInstance();
@@ -43,6 +45,7 @@ class Context : public pipeline::ResourceBase {
   ThreadPool* GetThreadPoolPtr(){ return thread_pool_;}
   size_t GetThreadCount(){ return thread_count_;}
   void InitThreadPool();
+  void AddLog(std::string txt);
 
  private:
   std::vector<FuncGraphManagerPtr> manager_list_;
@@ -50,6 +53,7 @@ class Context : public pipeline::ResourceBase {
   uint32_t device_id_;
   ThreadPool* thread_pool_;
   size_t thread_count_ = 12;
+  std::ofstream out_log;
 };
 }  // namespace session
 }  // namespace mindspore

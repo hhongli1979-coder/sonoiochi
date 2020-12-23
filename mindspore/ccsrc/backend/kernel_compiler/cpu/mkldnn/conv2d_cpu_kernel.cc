@@ -20,8 +20,6 @@
 #include "utils/ms_utils.h"
 #include "backend/kernel_compiler/cpu/mkldnn/mkl_kernel_engine.h"
 #include "runtime/device/cpu/cpu_device_address.h"
-#include "backend/session/session_context.h"
-#include "runtime/device/cpu/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -167,7 +165,7 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
       MS_LOG(EXCEPTION) << "get padding failed";
     }
 
-    auto ctx = session::Context::GetInstance();
+    ctx = session::Context::GetInstance();
     thread_count_ = ctx->GetThreadCount();
     conv_param_ = reinterpret_cast<ConvParameter *>(malloc(sizeof(ConvParameter)));
     conv_param_->kernel_h_ = weight_shape[2];
@@ -208,10 +206,16 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     int pack_weight_size = oc_block_num * conv_param_->input_channel_ * kernel_plane;
 
     packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
-    if (packed_weight_ == nullptr) {
+    size_t cmp_size = 1;
+    for (size_t i = 0; i < weight_shape.size(); ++i) {
+      cmp_size = cmp_size * weight_shape[i];
+    }
+    weight_cmp_ = reinterpret_cast<float *>(malloc(cmp_size * sizeof(float)));
+    if (packed_weight_ == nullptr || weight_cmp_ == nullptr ) {
       MS_LOG(ERROR) << "malloc packed weight failed.";
     }
     memset(packed_weight_, 0, pack_weight_size * sizeof(float));
+    memset(weight_cmp_, 0, cmp_size * sizeof(float));
 
     bias_data_ = reinterpret_cast<float *>(malloc(oc_block_num * sizeof(float)));
     if (bias_data_ == nullptr) {
@@ -338,6 +342,10 @@ void Conv2dCPUKernel::FreeTmpBuffer() {
     free(packed_weight_);
     packed_weight_ = nullptr;
   }
+  if (weight_cmp_ != nullptr) {
+    free(weight_cmp_);
+    weight_cmp_ = nullptr;
+  }
   if (bias_data_ != nullptr) {
     free(bias_data_);
     bias_data_ = nullptr;
@@ -347,6 +355,7 @@ void Conv2dCPUKernel::FreeTmpBuffer() {
 bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                              const std::vector<kernel::AddressPtr> & /*workspace*/,
                              const std::vector<kernel::AddressPtr> &outputs) {
+  auto t0 = std::chrono::steady_clock::now();
 //  MS_LOG(INFO)<<"src_shape:"<<src_shape;
 //  MS_LOG(INFO)<<"weight_shape:"<<weight_shape;
 //  MS_LOG(INFO)<<"dst_shape:"<<dst_shape;
@@ -355,7 +364,6 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
 ////  MS_LOG(INFO)<<"output_batch_:"<<conv_param_->output_batch_;
 //  MS_LOG(INFO)<<"group_size:"<<group_size;
   if (group_size == 1) {
-//    auto t1 = std::chrono::steady_clock::now();
     if (inputs.size() < 2 || outputs.empty()) {
       MS_LOG(EXCEPTION) << "error input output size!";
     }
@@ -363,24 +371,35 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     auto origin_weight = reinterpret_cast<float *>(inputs[1]->addr);
     dst_ptr = reinterpret_cast<float *>(outputs[0]->addr);
 
-    int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
-    RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
-                        conv_param_->input_channel_ * kernel_plane);
-//    auto t2 = std::chrono::steady_clock::now();
-//    MS_LOG(INFO) << "Conv2d excution start time:" << std::chrono::duration<double, std::micro>(t2 - t1).count();
-//    t1 = std::chrono::steady_clock::now();
-    auto ctx = session::Context::GetInstance();
-//    MS_LOG(INFO) << "thread_count_:" << thread_count_;
+//    size_t cmp_size = 1;
+//    for (size_t i = 0; i < weight_shape.size(); ++i) {
+//      cmp_size = cmp_size * weight_shape[i];
+//    }
+//    bool same = memcmp(weight_cmp_, origin_weight, cmp_size * sizeof(float));
+//    if(!same) {
+      int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
+      t1 = std::chrono::steady_clock::now();
+      auto t1 = std::chrono::steady_clock::now();
+      RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
+                          conv_param_->input_channel_ * kernel_plane);
+      auto t2 = std::chrono::steady_clock::now();
+      MS_LOG(INFO) << "RowMajor2Col16Major cost time:" << std::chrono::duration<double, std::micro>(t2 - t1).count();
+      std::string txt = "RowMajor2Col16Major cost time:" + std::to_string(std::chrono::duration<double, std::micro>(t2 - t1).count());
+      ctx->AddLog(txt);
+      //      memcpy(weight_cmp_, origin_weight, cmp_size * sizeof(float));
+//    }
+
+    t1 = std::chrono::steady_clock::now();
+    //auto ctx = session::Context::GetInstance();
     auto ret = ParallelLaunch(ctx->GetThreadPoolPtr(), ConvolutionRun, this, thread_count_);
+    t2 = std::chrono::steady_clock::now();
+    MS_LOG(INFO) << "Convolution cost time:" << std::chrono::duration<double, std::micro>(t2 - t1).count();
+    std::string txt = "Convolution cost time:" + std::to_string(std::chrono::duration<double, std::micro>(t2 - t1).count());
+    ctx->AddLog(txt);
     if (ret != 0) {
       MS_LOG(ERROR) << "conv error error_code[" << ret << "]";
       return false;
     }
-
-//    // run code
-//    t2 = std::chrono::steady_clock::now();
-//    double dr_us = std::chrono::duration<double, std::micro>(t2 - t1).count();
-//    MS_LOG(INFO) << "Conv2d excution end time:" << dr_us;
   } else {
     if (inputs.size() < 2 || outputs.empty()) {
       MS_LOG(EXCEPTION) << "error input output size!";
@@ -390,6 +409,13 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     SetArgumentHandle(DNNL_ARG_DST, outputs[0]->addr);
     ExecutePrimitive();
   }
+
+  // run code
+  t2 = std::chrono::steady_clock::now();
+  double dr_us = std::chrono::duration<double, std::micro>(t2 - t0).count();
+  MS_LOG(INFO) << "Conv2d operator total cost time:" << dr_us;
+  std::string txt = "Conv2d operator total cost time:" + std::to_string(std::chrono::duration<double, std::micro>(t2 - t0).count());
+  ctx->AddLog(txt);
   return true;
 }
 }  // namespace kernel
