@@ -155,7 +155,7 @@ Status DeviceCpu::SaveToFile(const std::string &file_path) {
 }
 
 
-Status OperatorCpu::ParseCpuInfo(int32_t op_id, int64_t thread_id, std::unordered_map<int32_t, std::unordered_map<int64_t, CpuOpStat>> op_stat) {
+Status OperatorCpu::ParseCpuInfo(pid_t op_id, int64_t thread_id, std::unordered_map<int32_t, std::unordered_map<int64_t, CpuOpStat>> op_stat) {
 
   pid_t pid = syscall(SYS_getpid);
   std::string stat_path = "/proc/" + std::to_string(pid) + "/task/" + std::to_string(thread_id) + "/stat";
@@ -168,7 +168,7 @@ Status OperatorCpu::ParseCpuInfo(int32_t op_id, int64_t thread_id, std::unordere
   getline(file, str);
   uint64_t utime;
   uint64_t stime;
-  if (std::sscanf(str.c_str(), "%*d %*s %*s %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld",
+  if (std::sscanf(str.c_str(), "%*d %*s %*s %*lld %*lld %*lld %*lld %*lld %*lld %*lld %*lld %*lld %*lld %lld %lld",
                   &utime, &stime) == EOF) {
     file.close();
     return Status(StatusCode::kUnexpectedError, "Get device cpu failed.");
@@ -206,8 +206,7 @@ Status OperatorCpu::Collect(ExecutionTree *tree) {
   if (first_collect_) {
     List<Task> allTasks = tree->AllTasks()->GetTask();
     for (auto &task1 : allTasks) {
-      // int32_t op_id = task1.MyName(); //todo: replace with id()
-      int32_t op_id = 62341; //todo: temp use certain int value
+      int32_t op_id = task1.get_operator_id();
       op_thread[op_id].emplace_back(task1.get_system_id());
     }
   }
@@ -355,7 +354,9 @@ Status CpuSampling::SaveToFile() {
 Status CpuSampling::Init(const std::string &dir_path, const std::string &device_id) {
   file_path_ = (Path(dir_path) / Path("minddata_cpu_utilization_" + device_id + ".json")).toString();
   std::shared_ptr<DeviceCpu> device_cpu = std::make_shared<DeviceCpu>();
+  std::shared_ptr<OperatorCpu> operator_cpu = std::make_shared<OperatorCpu>();
   cpu_.push_back(device_cpu);
+  cpu_.push_back(operator_cpu);
   return Status::OK();
 }
 
