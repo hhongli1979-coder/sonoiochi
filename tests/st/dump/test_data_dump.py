@@ -141,10 +141,10 @@ def test_async_dump_net_multi_layer_mode1():
     os.system(cmd)
     npy_file_list = os.listdir(npy_path)
     dump_result = {}
-    print('npy_file_list====',npy_file_list)
+    print('npy_file_list====', npy_file_list)
     for file in npy_file_list:
         if "output.0.npy" in file:
             dump_result["output0"] = np.load(os.path.join(npy_path, file))
-    print('dump_result====',dump_result)
+    print('dump_result====', dump_result)
     for index, value in enumerate(net_dict):
         assert value.asnumpy() == dump_result["output0"][index]
