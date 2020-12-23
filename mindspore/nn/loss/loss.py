@@ -66,7 +66,7 @@ class _Loss(Cell):
 
 class L1Loss(_Loss):
     r"""
-    L1Loss creates a criterion to measure the mean absolute error (MAE) between :math:`x` and :math:`y` by element,
+    L1Loss creates a criterion to measure the mean absolute error (MAE) between :math:`x` and :math:`y` element-wise,
     where :math:`x` is the input Tensor and :math:`y` is the target Tensor.
 
     For simplicity, let :math:`x` and :math:`y` be 1-dimensional Tensor with length :math:`N`,
@@ -114,7 +114,7 @@ class L1Loss(_Loss):
 class MSELoss(_Loss):
     r"""
     MSELoss creates a criterion to measure the mean squared error (squared L2-norm) between :math:`x` and :math:`y`
-    by element, where :math:`x` is the input and :math:`y` is the target.
+    element-wise, where :math:`x` is the input and :math:`y` is the target.
 
     For simplicity, let :math:`x` and :math:`y` be 1-dimensional Tensor with length :math:`N`,
     the unreduced loss (i.e. with argument reduction set to 'none') of :math:`x` and :math:`y` is given as:
@@ -249,12 +249,13 @@ class SoftmaxCrossEntropyWithLogits(_Loss):
 
     Examples:
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
+        >>> np.random.seed(0)
         >>> logits = Tensor(np.random.randint(0, 9, [1, 10]), mindspore.float32)
         >>> labels_np = np.ones([1,]).astype(np.int32)
         >>> labels = Tensor(labels_np)
         >>> output = loss(logits, labels)
         >>> print(output)
-        [5.6924148]
+        [7.868383]
     """
     def __init__(self,
                  sparse=False,
@@ -267,16 +268,22 @@ class SoftmaxCrossEntropyWithLogits(_Loss):
         self.on_value = Tensor(1.0, mstype.float32)
         self.off_value = Tensor(0., mstype.float32)
         self.is_cpugpu = context.get_context('device_target') in ["CPU", "GPU"]
-        self.sparse_softmax_cross_entropy = P.SparseSoftmaxCrossEntropyWithLogits()
+        if self.is_cpugpu:
+            self.sparse_softmax_cross_entropy = P.SparseSoftmaxCrossEntropyWithLogits()
 
     def construct(self, logits, labels):
+        if self.is_cpugpu and self.sparse and self.reduction == 'mean':
+            x = self.sparse_softmax_cross_entropy(logits, labels)
+            return x
+
         if self.sparse:
-            if self.reduction == 'mean':
-                x = self.sparse_softmax_cross_entropy(logits, labels)
-                return x
             labels = self.one_hot(labels, F.shape(logits)[-1], self.on_value, self.off_value)
         x = self.softmax_cross_entropy(logits, labels)[0]
         return self.get_loss(x)
+
+@constexpr
+def _check_label_dtype(labels_dtype, cls_name):
+    validator.check_type_name("labels", labels_dtype, [mstype.int32, mstype.int64], cls_name)
 
 
 class SampledSoftmaxLoss(_Loss):
@@ -370,8 +377,11 @@ class SampledSoftmaxLoss(_Loss):
         self.zeros_like = P.ZerosLike()
         self.mul = P.Mul()
         self.expand_dims = P.ExpandDims()
+        self.dtype = P.DType()
 
     def construct(self, weights, biases, labels, inputs):
+        _check_label_dtype(self.dtype(labels), self.cls_name)
+
         logits, labels = self._compute_sampled_logits(
             weights=weights,
             biases=biases,
@@ -421,6 +431,7 @@ class SampledSoftmaxLoss(_Loss):
                 `[batch_size, num_true + num_sampled]`
             out_labels: A Tensor object with the same shape as `out_logits`.
         """
+
         if not labels.dtype == mstype.int32:
             labels = self.cast(labels, mstype.int32)
         labels = self.reshape(labels, (-1, num_true))
@@ -488,7 +499,7 @@ class SampledSoftmaxLoss(_Loss):
 
 class BCELoss(_Loss):
     r"""
-    BCELoss creates a criterion to measure the Binary Cross Entropy between the true labels and predicted labels.
+    BCELoss creates a criterion to measure the binary cross entropy between the true labels and predicted labels.
 
     Note:
         Set the predicted labels as :math:`x`, true labels as :math:`y`, the output loss as :math:`\ell(x, y)`.

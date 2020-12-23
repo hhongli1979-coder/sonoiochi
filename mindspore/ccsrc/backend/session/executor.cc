@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 #include "backend/session/executor.h"
+#include "backend/session/executor_manager.h"
 #include <algorithm>
 #include <exception>
-
-#include "backend/session/executor_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/comm_manager.h"
 #include "utils/scoped_long_running.h"
@@ -120,15 +119,16 @@ void RunGraphTask::Run() {
     session_->RunGraphImpl(graph_id_, input_tensors_, &outputs_);
     UpdateOutputTensors(&outputs_, tensor_to_node_);
   } catch (const std::exception &e) {
-    MsException::GetInstance().SetException();
+    ExecutorManager::Instance().OnEvent(ExecutorEvent::kException);
+    MsException::Instance().SetException();
   }
+  MS_LOG(INFO) << "End run graph " << graph_id_;
   graph->OnRunGraphFinished();
   for (auto &tensor : input_need_lock_tensors_) {
     tensor->SetNeedWait(false);
   }
   NotifyOutputTensors(&outputs_);
-  ExecutorManager::Instance().OnRunGraphFinished();
-  MS_LOG(INFO) << "End run graph " << graph_id_;
+  ExecutorManager::Instance().OnEvent(ExecutorEvent::kRunGraphFinished);
 }
 
 void RunOpTask::Run() {
@@ -139,11 +139,6 @@ void RunOpTask::Run() {
 void RunOpsInGraphTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
   session_->RunOpsInGraphImpl(graph_id_, input_tensors_, &outputs_);
-}
-
-void CleanUselessTensorsTask::Run() {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->CleanUselessTensorsImpl(useless_tensors_);
 }
 
 void CreateCommGroupTask::Run() { result_ = CommManager::GetInstance().CreateGroupSync(group_name_, ranks_); }
@@ -187,7 +182,8 @@ void Executor::WorkerLoop() {
     try {
       task->Run();
     } catch (const std::exception &e) {
-      MsException::GetInstance().SetException();
+      ExecutorManager::Instance().OnEvent(ExecutorEvent::kException);
+      MsException::Instance().SetException();
     }
     {
       std::unique_lock<std::mutex> lock(task_mutex_);
@@ -212,6 +208,29 @@ std::vector<std::shared_ptr<RunGraphTask>> Executor::GetNewReadyTasks() {
     }
   }
   return new_ready_tasks;
+}
+
+void Executor::OnEvent(const ExecutorEvent &event) {
+  if (event == ExecutorEvent::kRunGraphFinished) {
+    OnRunGraphFinished();
+  } else if (event == ExecutorEvent::kClear) {
+    WorkerJoin();
+  } else if (event == ExecutorEvent::kException) {
+    {
+      std::unique_lock<std::mutex> lock(task_mutex_);
+      while (!ready_tasks_.empty()) {
+        done_tasks_.emplace_back(ready_tasks_.front());
+        ready_tasks_.pop();
+      }
+    }
+    {
+      std::unique_lock<std::mutex> lock(pending_task_mutex_);
+      for (auto iter = pending_tasks_.begin(); iter != pending_tasks_.end();) {
+        done_tasks_.emplace_back(*iter);
+      }
+      pending_tasks_.clear();
+    }
+  }
 }
 
 void Executor::OnRunGraphFinished() {
@@ -249,7 +268,7 @@ void Executor::SyncRunTask(const std::shared_ptr<Task> &task) {
   done_tasks_.clear();
   task_cond_var_.notify_all();
   sync_cond_var_.wait(lock);
-  MsException::GetInstance().CheckException();
+  MsException::Instance().CheckException();
 }
 
 GraphId Executor::CompileGraph(const SessionPtr &session, const GraphSegmentPtr &segment,
@@ -311,7 +330,7 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
       }
     }
   }
-  MsException::GetInstance().CheckException();
+  MsException::Instance().CheckException();
   for (auto &tensor : task->input_need_lock_tensors_) {
     tensor->SetNeedWait(true);
   }
@@ -332,7 +351,7 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
       mindspore::ScopedLongRunning long_running;
       std::unique_lock<std::mutex> lock(reenter_mutex_);
       reenter_cond_var_.wait(lock, [graph] { return graph->IsPostGraphFinished(); });
-      MsException::GetInstance().CheckException();
+      MsException::Instance().CheckException();
     }
   }
 
@@ -377,15 +396,6 @@ void Executor::RunOpsInGraph(const SessionPtr &session, const GraphId &graph_id,
   task->input_tensors_ = inputs;
   SyncRunTask(task);
   *outputs = task->outputs_;
-}
-
-void Executor::CleanUselessTensors(const SessionPtr &session,
-                                   const std::shared_ptr<std::vector<tensor::TensorPtr>> &useless_tensors) {
-  MS_EXCEPTION_IF_NULL(useless_tensors);
-  auto task = std::make_shared<CleanUselessTensorsTask>();
-  task->session_ = session;
-  task->useless_tensors_ = useless_tensors;
-  SyncRunTask(task);
 }
 
 bool Executor::CreateCommGroup(const std::string &group_name, std::vector<uint32_t> ranks) {

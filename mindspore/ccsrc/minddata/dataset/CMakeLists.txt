@@ -3,7 +3,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-reorder")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-switch")
 
 if (${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-uninitialized -Wno-deprecated-declarations -Wno-delete-non-abstract-non-virtual-dtor -Wno-constant-conversion")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-uninitialized -Wno-deprecated-declarations -Wno-delete-non-abstract-non-virtual-dtor -Wno-constant-conversion -Wno-unknown-warning-option")
 else()
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-maybe-uninitialized")
 endif()
@@ -16,6 +16,10 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-attributes")
 ############################# Options ################################
 if (${CMAKE_SYSTEM_NAME} MATCHES "Windows")
     add_definitions(-D _CRT_RAND_S)
+endif ()
+if (ENABLE_ACL)
+    add_definitions(-D ENABLE_ACL)
+    message(STATUS "ACL module is enabled")
 endif ()
 if (ENABLE_GPUQUE)
     add_definitions(-D ENABLE_GPUQUE)
@@ -30,6 +34,26 @@ if (MS_BUILD_GRPC)
     add_definitions(-D ENABLE_CACHE)
     message(STATUS "Cache is enabled")
 endif()
+
+if (${CMAKE_SYSTEM_NAME} MATCHES "Linux")
+    # Try to find numa header file and its library
+    FIND_PATH(NUMA_INCLUDE_DIR numa.h)
+    MESSAGE("Numa include dir is: ${NUMA_INCLUDE_DIR}")
+
+    FIND_LIBRARY(NUMA_LIBRARY NAMES libnuma.so)
+    MESSAGE("Numa library is: ${NUMA_LIBRARY}")
+
+    FIND_PACKAGE_HANDLE_STANDARD_ARGS(NUMA DEFAULT_MSG
+            NUMA_INCLUDE_DIR
+            NUMA_LIBRARY
+            )
+    if (NUMA_FOUND)
+        ADD_DEFINITIONS(-DNUMA_ENABLED)
+        MESSAGE("Numa package found")
+    else()
+        MESSAGE(FATAL_ERROR "Numa package not found, try 'sudo yum install numactl-devel' or 'sudo apt-get install libnuma-dev'")
+    endif()
+endif ()
 
 # conde coverage
 # option(ENABLE_COVERAGE "Enable code coverage report" OFF)
@@ -67,6 +91,7 @@ add_subdirectory(core)
 add_subdirectory(kernels)
 add_subdirectory(engine)
 add_subdirectory(api)
+add_subdirectory(text)
 add_subdirectory(callback)
 ######################################################################
 add_dependencies(utils core)
@@ -83,15 +108,15 @@ add_dependencies(engine-perf core)
 add_dependencies(engine-gnn core)
 add_dependencies(engine core)
 add_dependencies(callback core)
+add_dependencies(text core)
+add_dependencies(text-kernels core)
 add_dependencies(cpp-API core)
 add_dependencies(engine-ir-datasetops core)
 add_dependencies(engine-ir-datasetops-source core)
 add_dependencies(engine-ir-cache core)
 
-if (NOT(${CMAKE_SYSTEM_NAME} MATCHES "Darwin"))
-    add_subdirectory(text)
-    add_dependencies(text core)
-    add_dependencies(text-kernels core)
+if (ENABLE_ACL)
+    add_dependencies(kernels-dvpp-image core dvpp-utils)
 endif ()
 
 if (ENABLE_PYTHON)
@@ -134,13 +159,15 @@ set(submodules
         $<TARGET_OBJECTS:engine-opt>
         $<TARGET_OBJECTS:engine-cache-client>
         $<TARGET_OBJECTS:engine>
+        $<TARGET_OBJECTS:text>
+        $<TARGET_OBJECTS:text-kernels>
         )
-if (NOT(${CMAKE_SYSTEM_NAME} MATCHES "Darwin"))
+
+if (ENABLE_ACL)
     set(submodules
             ${submodules}
-            $<TARGET_OBJECTS:text>
-            $<TARGET_OBJECTS:text-kernels>
-            )
+            $<TARGET_OBJECTS:kernels-dvpp-image>
+            $<TARGET_OBJECTS:dvpp-utils>)
 endif ()
 
 if (ENABLE_PYTHON)
@@ -180,14 +207,18 @@ else ()
         target_link_libraries(_c_dataengine PRIVATE -ldl ${SECUREC_LIBRARY})
     endif ()
     target_link_libraries(_c_dataengine PUBLIC mindspore::sentencepiece)
-endif ()
+    if (NUMA_FOUND)
+        target_link_libraries(_c_dataengine PUBLIC numa)
+    endif()
+endif()
+
 target_link_libraries(_c_dataengine PUBLIC mindspore::jpeg_turbo mindspore::turbojpeg mindspore::opencv_core mindspore::opencv_imgcodecs
                        mindspore::opencv_imgproc mindspore::tinyxml2 mindspore::sentencepiece_train ${ICU_LIB})
 if (ENABLE_GPUQUE)
     target_link_libraries(_c_dataengine PRIVATE gpu_queue
-                                     ${CUDNN_LIBRARY_PATH}
-				     ${CUDA_PATH}/lib64/libcudart.so
-                                     ${CUDA_PATH}/lib64/stubs/libcuda.so)
+                          ${CUDNN_LIBRARY_PATH}
+                          ${CUDA_PATH}/lib64/libcudart.so
+                          ${CUDA_PATH}/lib64/stubs/libcuda.so)
 endif ()
 
 if (ENABLE_TDTQUE)

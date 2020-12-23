@@ -31,10 +31,12 @@ shape_ = P.Shape()
 reshape_ = P.Reshape()
 dtype_ = P.DType()
 abs_ = P.Abs()
+ndim_ = P.Rank()
+size_ = P.Size()
 
 def mean(x, axis=(), keep_dims=False):
     """
-    Reduce a dimension of a tensor by averaging all elements in the dimension.
+    Reduces a dimension of a tensor by averaging all elements in the dimension.
 
     Args:
         axis (Union[None, int, tuple(int)]): Dimensions of reduction,

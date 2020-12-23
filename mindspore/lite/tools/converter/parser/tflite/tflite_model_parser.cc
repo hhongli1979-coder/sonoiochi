@@ -76,6 +76,7 @@ FuncGraphPtr TfliteModelParser::Parse(const std::string &model_file, const std::
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
+  func_graph_->set_attr("graph_name", MakeValue("main_graph"));
   return func_graph_;
 }
 
@@ -152,6 +153,18 @@ STATUS TfliteModelParser::ConvertOps() {
       if (status != RET_OK) {
         MS_LOG(ERROR) << "convert " << op_name << " node: " << input_idx << " const node failed.";
         continue;
+      }
+
+      if (tflite_op_type == tflite::BuiltinOperator_CONV_2D ||
+          tflite_op_type == tflite::BuiltinOperator_DEPTHWISE_CONV_2D ||
+          tflite_op_type == tflite::BuiltinOperator_FULLY_CONNECTED) {
+        if (op_inputs.size() == 2) {
+          parameter->set_name(op_name + "/weight");
+        } else if (op_inputs.size() == 3) {
+          parameter->set_name(op_name + "/bias");
+        }
+      } else {
+        parameter->set_name(op_name + "/input-" + std::to_string(op_inputs.size() - 1));
       }
       op_inputs.emplace_back(parameter);
       nodes_.insert(std::pair(input_idx, parameter));
