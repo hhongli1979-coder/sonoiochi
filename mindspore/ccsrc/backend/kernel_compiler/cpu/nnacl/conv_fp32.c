@@ -15,6 +15,8 @@
  */
 
 #include <string.h>
+#include <stdio.h>
+#include <sys/time.h>
 #include "backend/kernel_compiler/cpu/nnacl/common_func_fp32.h"
 #include "backend/kernel_compiler/cpu/nnacl/conv_fp32.h"
 #include "backend/kernel_compiler/cpu/nnacl/matmul_fp32.h"
@@ -22,6 +24,8 @@
 // fp32 conv common
 void ConvFp32(const float *input_data, float *packed_input, const float *packed_weight, const float *bias_data,
               float *col_major_input, float *output_data, int task_id, const ConvParameter *conv_param) {
+  struct timespec start;
+  clock_gettime(CLOCK_REALTIME, &start);
   int out_channel = conv_param->output_channel_;
   int deep = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_;
   int output_count = conv_param->output_h_ * conv_param->output_w_;
@@ -60,6 +64,9 @@ void ConvFp32(const float *input_data, float *packed_input, const float *packed_
                 out_channel, out_channel, OutType_Nhwc);
     }
   }
+  struct timespec endtime;
+  clock_gettime(CLOCK_REALTIME, &endtime);
+  printf("ConvFp32 time : v_nsec=%ld\n",  (double)(endtime.tv_nsec-start.tv_nsec)/1000000);
 }
 
 //// fp32 conv winograd
