@@ -143,7 +143,7 @@ class ExpandDims(PrimitiveWithInfer):
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
         - **axis** (int) - Specifies the dimension index at which to expand
           the shape of `input_x`. The value of axis must be in the range
-          `[-input_x.dim()-1, input_x.dim()]`. Only constant value is allowed.
+          `[-input_x.ndim-1, input_x.ndim]`. Only constant value is allowed.
 
     Outputs:
         Tensor, the shape of tensor is :math:`(1, x_1, x_2, ..., x_R)` if the
@@ -597,7 +597,7 @@ class Squeeze(PrimitiveWithInfer):
     Returns a tensor with the same type but dimensions of 1 are removed based on `axis`.
 
     Note:
-        The dimension index starts at 0 and must be in the range `[-input.dim(), input.dim())`.
+        The dimension index starts at 0 and must be in the range `[-input.ndim, input.ndim`.
 
     Raises:
         ValueError: If the corresponding dimension of the specified axis does not equal to 1.
@@ -733,7 +733,7 @@ class Unique(Primitive):
         - **x** (Tensor) - The input tensor.
 
     Outputs:
-        Tuple, containing Tensor objects `(y, idx)., `y` is a tensor with the
+        Tuple, containing Tensor objects `(y, idx), `y` is a tensor with the
         same type as `x`, and contains the unique elements in `x`, sorted in
         ascending order. `idx` is a tensor containing indices of elements in
         the input corresponding to the output tensor.
@@ -951,7 +951,7 @@ class Split(PrimitiveWithCheck):
         :math:`(y_1, y_2, ..., y_S)`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> split = ops.Split(1, 2)
@@ -3000,7 +3000,7 @@ class ScatterNd(PrimitiveWithInfer):
     def __infer__(self, indices, update, shape):
         shp = shape['value']
         validator.check_subclass("update_dtype", update['dtype'], mstype.tensor, self.name)
-        validator.check_tensor_dtype_valid("indices", indices['dtype'], [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid("indices", indices['dtype'], [mstype.int32, mstype.int64], self.name)
         validator.check_value_type("shape", shp, [tuple], self.name)
         for i, x in enumerate(shp):
             validator.check_positive_int(x, f'shape[{i}]', self.name)
@@ -3167,7 +3167,7 @@ class ScatterUpdate(_ScatterOp_Dynamic):
     Inputs:
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
         - **indices** (Tensor) - The index of input tensor. With int32 data type.
-            If there are duplicates in indices, the order for updating is undefined.
+          If there are duplicates in indices, the order for updating is undefined.
         - **updates** (Tensor) - The tensor to update the input tensor, has the same type as input,
           and updates.shape = indices.shape + input_x.shape[1:].
 
@@ -4096,11 +4096,21 @@ class BatchToSpaceND(PrimitiveWithInfer):
 class BroadcastTo(PrimitiveWithInfer):
     """
     Broadcasts input tensor to a given shape.
-    Input shape can be broadcast to target shape if for each dimension pair they are either equal or input is one.
+
+    Input shape can be broadcast to target shape if for each dimension pair they are either equal or input is one or
+    the target dimension is -1. In case of -1 in target shape, it will be replaced by the input shape's value
+    in that dimension.
+
     When input shape is broadcast to target shape, it starts with the trailing dimensions.
 
+    Raises:
+        ValueError: Given a shape tuple, if it has several -1s; or if the -1 is in an invalid position
+            such as one that does not have a opposing dimension in an input tensor; of if the target and
+            input shapes are incompatiable.
+
     Args:
-        shape (tuple): The target shape to broadcast.
+        shape (tuple): The target shape to broadcast. Can be fully specified, or have '-1's in one position
+            where it will be substituted by the input tensor's shape in that position, see example.
 
     Inputs:
         - **input_x** (Tensor) - The input tensor.
@@ -4119,6 +4129,14 @@ class BroadcastTo(PrimitiveWithInfer):
         >>> print(output)
         [[1. 2. 3.]
          [1. 2. 3.]]
+
+        >>> shape = (2, -1)
+        >>> input_x = Tensor(np.array([1, 2, 3]).astype(np.float32))
+        >>> broadcast_to = ops.BroadcastTo(shape)
+        >>> output = broadcast_to(input_x)
+        >>> print(output)
+        [[1. 2. 3.]
+         [1. 2. 3.]]
     """
 
     @prim_attr_register
@@ -4126,20 +4144,39 @@ class BroadcastTo(PrimitiveWithInfer):
         """Initialize BroadcastTo"""
         validator.check_value_type("shape", shape, (tuple), self.name)
         validator.check("shape length", len(shape), "", 0, Rel.GT, self.name)
-        for i in shape:
-            validator.check_positive_int(i, "shape element", self.name)
+        for ix, i in enumerate(shape):
+            validator.check_value_type('target shape index -> ' + str(ix), i, [int], self.name)
+            validator.check("shape element", i, "shape element min limit", -1, Rel.GE, self.name)
         self.shape = shape
+        if -1 in self.shape:
+            undef_dims = self.shape.count(-1)
+            if undef_dims > 1:
+                raise ValueError(f'The shape can only has one -1 at most, but has {undef_dims}.')
+            self.dyn = True
+        else:
+            self.dyn = False
 
     def infer_shape(self, x_shape):
         validator.check("input_x shape length", len(x_shape), "target shape", len(self.shape), Rel.LE, self.name)
-
+        target_shape = list(self.shape)
+        outer_dim_offset = len(target_shape) - len(x_shape)
+        if self.dyn:
+            for i, v in enumerate(target_shape):
+                if v == -1:
+                    if i < outer_dim_offset:
+                        raise ValueError(f" -1 in init shape is in an incompatible location"
+                                         f" with given input tensor, -1 index in init shape: {i}"
+                                         f" but -1 can only be in index {len(x_shape)} onwards for this input.")
+                    target_shape[i] = x_shape[i - outer_dim_offset]
         reversed_x_shape = tuple(reversed(x_shape))
-        reversed_target = tuple(reversed(self.shape))
+        reversed_target = tuple(reversed(target_shape))
         for i, v in enumerate(reversed_x_shape):
             if v not in (reversed_target[i], 1):
                 raise ValueError(f"Not supported shapes for broadcast, "
-                                 f"x_shape: {tuple(x_shape)}, target shape {self.shape}.")
-        return self.shape
+                                 f"x_shape: {tuple(x_shape)}, target shape {target_shape}.")
+        self.shape = tuple(target_shape)
+        self.add_prim_attr('shape', self.shape)
+        return target_shape
 
     def infer_dtype(self, x_dtype):
         validator.check_subclass("input_x", x_dtype, mstype.tensor, self.name)
@@ -4543,7 +4580,8 @@ class EmbeddingLookup(PrimitiveWithInfer):
           This represents a Tensor slice, instead of the entire Tensor. Currently, the dimension is restricted to be 2.
         - **input_indices** (Tensor) - The shape of tensor is :math:`(y_1, y_2, ..., y_S)`.
           Specifies the indices of elements of the original Tensor. Values can be out of range of `input_params`,
-          and the exceeding part will be filled with 0 in the output.
+          and the exceeding part will be filled with 0 in the output. Values does not support negative and the result
+          is undefined if values are negative.
         - **offset** (int) - Specifies the offset value of this `input_params` slice. Thus the real indices
           are equal to `input_indices` minus `offset`.
 
@@ -4683,47 +4721,3 @@ class Identity(PrimitiveWithInfer):
                'dtype': x['dtype'],
                'value': None}
         return out
-
-
-class SequenceMask(PrimitiveWithCheck):
-    """
-    Returns a mask tensor representing the first N positions of each cell.
-
-    If lengths has shape [d_1, d_2, ..., d_n], then the resulting tensor mask has type dtype and shape
-    [d_1, d_2, ..., d_n, maxlen], with mask[i_1, i_2, ..., i_n, j] = (j < lengths[i_1, i_2, ..., i_n])
-
-    Inputs:
-        - **lengths** (Tensor) - Tensor to calculate the mask for. All values in this tensor must be
-          less than `maxlen`. Must be type int32 or int64.
-
-        - **maxlen** (int) - size of the last dimension of returned tensor. Must be positive and same
-          tyupe as elements in `lengths`.
-
-    Outputs:
-        One mask tensor of shape lengths.shape + (maxlen,).
-
-    Supported Platforms:
-        ``GPU``
-
-    Examples:
-        >>> x = Tensor(np.array([[1, 3], [2, 0]])
-        >>> sequence_mask = P.SequenceMask()
-        >>> output = sequence_mask(x, 3)
-        >>> print(output)
-        [[[True, False, False],
-          [True, True, True]],
-         [[True, True, False],
-          [False, False, False]]]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        self.init_prim_io_names(inputs=["lengths", "maxlen"], outputs=["mask"])
-
-    def check_shape(self, lengths_shape, maxlen_shape):
-        validator.check("lengths_shape", len(lengths_shape), "", 0, Rel.GT, self.name)
-        validator.check("maxlen_shape", len(maxlen_shape), "", 0, Rel.EQ, self.name)
-
-    def check_dtype(self, lengths_dtype, maxlen_dtype):
-        validator.check_subclass("lengths_dtype", lengths_dtype, mstype.tensor, self.name)
-        validator.check_subclass("maxlen", maxlen_dtype, mstype.number, self.name)

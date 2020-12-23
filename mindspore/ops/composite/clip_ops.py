@@ -42,6 +42,22 @@ def clip_by_value(x, clip_value_min, clip_value_max):
 
     Returns:
           Tensor, a clipped Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops import composite as C
+        >>> import mindspore.common.dtype as mstype
+        >>> min_value = Tensor(5, mstype.float32)
+        >>> max_value = Tensor(20, mstype.float32)
+        >>> x = Tensor(np.array([[1., 25., 5., 7.], [4., 11., 6., 21.]]), mstype.float32)
+        >>> output = C.clip_by_value(x, min_value, max_value)
+        >>> print(output)
+        [[ 5. 20.  5.  7.]
+         [ 5. 11.  6. 20.]]
     """
     min_op = P.Minimum()
     max_op = P.Maximum()
@@ -124,8 +140,8 @@ def clip_by_global_norm(x, clip_norm=1.0, use_norm=None):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> x1 = np.array([[2., 3.],[1., 2.]]).astype(np.float32)
-        >>> x2 = np.array([[1., 4.],[3., 1.]]).astype(np.float32)
+        >>> x1 = np.array([[2., 3.], [1., 2.]]).astype(np.float32)
+        >>> x2 = np.array([[1., 4.], [3., 1.]]).astype(np.float32)
         >>> input_x = (Tensor(x1), Tensor(x2))
         >>> out = clip_by_global_norm(input_x, 1.0)
         >>> print(out)

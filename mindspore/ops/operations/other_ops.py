@@ -128,8 +128,8 @@ class BoundingBoxEncode(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> anchor_box = Tensor([[4,1,2,1],[2,2,2,3]],mindspore.float32)
-        >>> groundtruth_box = Tensor([[3,1,2,2],[1,2,1,4]],mindspore.float32)
+        >>> anchor_box = Tensor([[4, 1, 2, 1], [2, 2, 2, 3]], mindspore.float32)
+        >>> groundtruth_box = Tensor([[3, 1, 2, 2], [1, 2, 1, 4]], mindspore.float32)
         >>> boundingbox_encode = ops.BoundingBoxEncode(means=(0.0, 0.0, 0.0, 0.0), stds=(1.0, 1.0, 1.0, 1.0))
         >>> output = boundingbox_encode(anchor_box, groundtruth_box)
         >>> print(output)
@@ -184,8 +184,8 @@ class BoundingBoxDecode(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> anchor_box = Tensor([[4,1,2,1],[2,2,2,3]],mindspore.float32)
-        >>> deltas = Tensor([[3,1,2,2],[1,2,1,4]],mindspore.float32)
+        >>> anchor_box = Tensor([[4, 1, 2, 1], [2, 2, 2, 3]], mindspore.float32)
+        >>> deltas = Tensor([[3, 1, 2, 2], [1, 2, 1, 4]], mindspore.float32)
         >>> boundingbox_decode = ops.BoundingBoxDecode(means=(0.0, 0.0, 0.0, 0.0), stds=(1.0, 1.0, 1.0, 1.0),
         ...                                          max_shape=(768, 1280), wh_ratio_clip=0.016)
         >>> output = boundingbox_decode(anchor_box, deltas)
@@ -361,11 +361,14 @@ class MakeRefKey(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as ops
+        >>> import numpy as np
+        >>> from mindspore import Parameter, Tensor
+        >>> from mindspore import dtype as mstype
+        >>> import mindspore.ops as ops
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super(Net, self).__init__()
-        ...         self.y = mindspore.Parameter(Tensor(np.ones([6, 8, 10]), mindspore.int32), name="y")
+        ...         self.y = Parameter(Tensor(np.ones([2, 3]), mstype.int32), name="y")
         ...         self.make_ref_key = ops.MakeRefKey("y")
         ...
         ...     def construct(self, x):
@@ -373,10 +376,12 @@ class MakeRefKey(Primitive):
         ...         ref = ops.make_ref(key, x, self.y)
         ...         return ref * x
         ...
-        >>> x = Tensor(np.ones([3, 4, 5]), mindspore.int32)
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6]]), mindspore.int32)
         >>> net = Net()
         >>> output = net(x)
         >>> print(output)
+        [[ 1  4  9]
+         [16 25 36]]
     """
 
     @prim_attr_register
@@ -421,6 +426,9 @@ class Depend(Primitive):
 
     Outputs:
         Tensor, the value passed by last operator.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
     """
 
     @prim_attr_register

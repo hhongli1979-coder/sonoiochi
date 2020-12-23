@@ -41,6 +41,7 @@ void RandomNode::Print(std::ostream &out) const { out << Name() + "(num_row:" + 
 
 // ValidateParams for RandomNode
 Status RandomNode::ValidateParams() {
+  RETURN_IF_NOT_OK(DatasetNode::ValidateParams());
   if (total_rows_ < 0) {
     std::string err_msg =
       "RandomNode: total_rows must be greater than or equal 0, now get " + std::to_string(total_rows_);
@@ -54,7 +55,7 @@ Status RandomNode::ValidateParams() {
 
   // allow total_rows == 0 for now because RandomOp would generate a random row when it gets a 0
   CHECK_FAIL_RETURN_UNEXPECTED(total_rows_ == 0 || total_rows_ >= num_workers_,
-                               "RandomNode needs total_rows < num_workers. total_rows=" + std::to_string(total_rows_) +
+                               "RandomNode needs total_rows >= num_workers, total_rows=" + std::to_string(total_rows_) +
                                  ", num_workers=" + std::to_string(num_workers_) + ".");
 
   return Status::OK();

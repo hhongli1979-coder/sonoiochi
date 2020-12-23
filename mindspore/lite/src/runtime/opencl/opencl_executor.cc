@@ -59,6 +59,10 @@ int OpenCLExecutor::RunOrTune(std::vector<Tensor *> &inputs, std::vector<Tensor 
           return ret;
         }
         auto data_ptr = allocator_->Malloc(output->Size(), img_size);
+        if (data_ptr == nullptr) {
+          MS_LOG(ERROR) << "Malloc data failed";
+          return RET_ERROR;
+        }
         output->set_data(data_ptr);
       } else {
         ret = output->MallocData(allocator_);
@@ -73,6 +77,11 @@ int OpenCLExecutor::RunOrTune(std::vector<Tensor *> &inputs, std::vector<Tensor 
       ret = op_kernel->Tune();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "tuning kernel failed, name: " << kernel->name();
+        return ret;
+      }
+      ret = kernel->PostProcess();
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "PostProcess kernel failed, name: " << kernel->name();
         return ret;
       }
     } else {

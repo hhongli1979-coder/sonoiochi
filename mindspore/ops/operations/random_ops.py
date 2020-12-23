@@ -498,6 +498,8 @@ class Multinomial(PrimitiveWithInfer):
         >>> input = Tensor([0., 9., 4., 0.], mstype.float32)
         >>> multinomial = ops.Multinomial(seed=10)
         >>> output = multinomial(input, 2)
+        >>> print(output)
+        [2 1]
     """
 
     @prim_attr_register
@@ -560,7 +562,7 @@ class UniformCandidateSampler(PrimitiveWithInfer):
 
     Examples:
         >>> sampler = ops.UniformCandidateSampler(1, 3, False, 4)
-        >>> output1, output2, output3 = sampler(Tensor(np.array([[1],[3],[4],[6],[3]], dtype=np.int32)))
+        >>> output1, output2, output3 = sampler(Tensor(np.array([[1], [3], [4], [6], [3]], dtype=np.int32)))
         >>> print(output1, output2, output3)
         [1, 1, 3], [[0.75], [0.75], [0.75], [0.75], [0.75]], [0.75, 0.75, 0.75]
     """
@@ -602,9 +604,10 @@ class LogUniformCandidateSampler(PrimitiveWithInfer):
     Args:
         num_true (int): The number of target classes per training example. Default: 1.
         num_sampled (int): The number of classes to randomly sample. Default: 5.
-        unique (bool): Determines whether sample with rejection. If unique is True,
-            all sampled classes in a batch are unique. Default: True.
-        range_max (int): The number of possible classes. Default: 5.
+        unique (bool): Determines whether sample with rejection. If `unique` is True,
+          all sampled classes in a batch are unique. Default: True.
+        range_max (int): The number of possible classes. When `unique` is True,
+          `range_max` must be greater than or equal to `num_sampled`. Default: 5.
         seed (int): Random seed, must be non-negative.
 
     Inputs:
@@ -644,6 +647,7 @@ class LogUniformCandidateSampler(PrimitiveWithInfer):
         Validator.check_value_type("seed", seed, [int], self.name)
         self.num_true = Validator.check_number("num_true", num_true, 1, Rel.GE, self.name)
         self.num_sampled = Validator.check_number("num_sampled", num_sampled, 1, Rel.GE, self.name)
+        Validator.check_number("range_max", range_max, 1, Rel.GE, self.name)
         if unique:
             Validator.check("range_max", range_max, "num_sampled", num_sampled, Rel.GE, self.name)
         self.range_max = range_max
