@@ -358,6 +358,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   std::string txt;
   auto t0 = std::chrono::steady_clock::now();
   auto t1 = std::chrono::steady_clock::now();
+  auto t2 = std::chrono::steady_clock::now();
 //  MS_LOG(INFO)<<"src_shape:"<<src_shape;
 //  MS_LOG(INFO)<<"weight_shape:"<<weight_shape;
 //  MS_LOG(INFO)<<"dst_shape:"<<dst_shape;
@@ -383,7 +384,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
       t1 = std::chrono::steady_clock::now();
       RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
                           conv_param_->input_channel_ * kernel_plane);
-      auto t2 = std::chrono::steady_clock::now();
+      t2 = std::chrono::steady_clock::now();
       MS_LOG(INFO) << "RowMajor2Col16Major cost time:" << std::chrono::duration<double, std::micro>(t2 - t1).count();
       txt = "RowMajor2Col16Major cost time:" + std::to_string(std::chrono::duration<double, std::micro>(t2 - t1).count());
       ctx->AddLog(txt);
