@@ -355,6 +355,7 @@ void Conv2dCPUKernel::FreeTmpBuffer() {
 bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                              const std::vector<kernel::AddressPtr> & /*workspace*/,
                              const std::vector<kernel::AddressPtr> &outputs) {
+  std::string txt;
   auto t0 = std::chrono::steady_clock::now();
   auto t1 = std::chrono::steady_clock::now();
 //  MS_LOG(INFO)<<"src_shape:"<<src_shape;
@@ -384,7 +385,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                           conv_param_->input_channel_ * kernel_plane);
       auto t2 = std::chrono::steady_clock::now();
       MS_LOG(INFO) << "RowMajor2Col16Major cost time:" << std::chrono::duration<double, std::micro>(t2 - t1).count();
-      std::string txt = "RowMajor2Col16Major cost time:" + std::to_string(std::chrono::duration<double, std::micro>(t2 - t1).count());
+      txt = "RowMajor2Col16Major cost time:" + std::to_string(std::chrono::duration<double, std::micro>(t2 - t1).count());
       ctx->AddLog(txt);
       //      memcpy(weight_cmp_, origin_weight, cmp_size * sizeof(float));
 //    }
@@ -394,7 +395,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     auto ret = ParallelLaunch(ctx->GetThreadPoolPtr(), ConvolutionRun, this, thread_count_);
     t2 = std::chrono::steady_clock::now();
     MS_LOG(INFO) << "Convolution cost time:" << std::chrono::duration<double, std::micro>(t2 - t1).count();
-    std::string txt = "Convolution cost time:" + std::to_string(std::chrono::duration<double, std::micro>(t2 - t1).count());
+    txt = "Convolution cost time:" + std::to_string(std::chrono::duration<double, std::micro>(t2 - t1).count());
     ctx->AddLog(txt);
     if (ret != 0) {
       MS_LOG(ERROR) << "conv error error_code[" << ret << "]";
