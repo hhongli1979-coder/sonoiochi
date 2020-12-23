@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/int8/deconvolution_int8.h"
+#include "src/runtime/kernel/arm/int8/deconvolution_depthwise_int8.h"
 #include "src/runtime/runtime_api.h"
 #include "src/common/utils.h"
 #include "src/runtime/kernel/arm/int8/opt_op_handler.h"
@@ -282,6 +283,13 @@ kernel::LiteKernel *CpuDeConvInt8KernelCreator(const std::vector<lite::Tensor *>
                                                const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_DeConv2D);
+
+  int group = reinterpret_cast<ConvParameter *>(opParameter)->group_;
+  if (group == inputs[1]->Batch() && group == inputs[1]->Channel()) {
+    return CpuDeconvDwInt8KernelCreator(inputs, outputs, opParameter, ctx, desc);
+  }
+  MS_ASSERT(group == 1);
+
   auto kernel = new (std::nothrow) kernel::DeConvInt8CPUKernel(opParameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel is nullptr.";

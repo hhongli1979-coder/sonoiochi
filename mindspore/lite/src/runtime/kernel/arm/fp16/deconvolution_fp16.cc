@@ -16,6 +16,7 @@
 
 #include "src/runtime/kernel/arm/fp16/deconvolution_fp16.h"
 #include "src/runtime/kernel/arm/fp16/deconvolution_winograd_fp16.h"
+#include "src/runtime/kernel/arm/fp16/deconvolution_depthwise_fp16.h"
 #include "src/runtime/runtime_api.h"
 #include "src/runtime/kernel/arm/base/dequant.h"
 
@@ -220,6 +221,12 @@ kernel::LiteKernel *CpuDeConvFp16KernelCreator(const std::vector<lite::Tensor *>
   MS_ASSERT(desc.type == schema::PrimitiveType_DeConv2D);
 
   auto *weight_tensor = inputs.at(kWeightIndex);
+  int group = reinterpret_cast<ConvParameter *>(opParameter)->group_;
+  if (group == weight_tensor->Channel() && group == weight_tensor->Batch()) {
+    return CpuDeconvDwFp16KernelCreator(inputs, outputs, opParameter, ctx, desc);
+  }
+  MS_ASSERT(group == 1);
+
   auto *restore_data = weight_tensor->data_c();
   auto restore_type = weight_tensor->data_type();
   auto dequant_flag =

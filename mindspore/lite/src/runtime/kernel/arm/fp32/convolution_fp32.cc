@@ -18,6 +18,7 @@
 #include "src/runtime/kernel/arm/fp32/convolution_1x1_fp32.h"
 #include "src/runtime/kernel/arm/fp32/convolution_winograd_fp32.h"
 #include "src/runtime/kernel/arm/fp32/group_convolution_fp32.h"
+#include "src/runtime/kernel/arm/fp32/convolution_depthwise_fp32.h"
 #include "nnacl/fp32/conv_fp32.h"
 #include "nnacl/common_func.h"
 #include "schema/model_generated.h"
@@ -31,7 +32,7 @@ using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INFER_INVALID;
 using mindspore::lite::RET_OK;
-using mindspore::schema::PrimitiveType_Conv2D;
+using mindspore::schema::PrimitiveType_Conv2DFusion;
 using mindspore::schema::Format::Format_NHWC;
 
 namespace mindspore::kernel {
@@ -394,6 +395,10 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<lite::Tensor *> &
   MS_ASSERT(desc.data_type == kNumberTypeFloat32);
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
   int group = conv_param->group_;
+  if (group == inputs.front()->Channel() && group == outputs.front()->Channel()) {
+    return CpuConvDwFp32KernelCreator(inputs, outputs, op_parameter, ctx, desc);
+  }
+
   bool use_winograd = false;
   int out_unit;
   if (op_parameter != nullptr && op_parameter->infer_flag_) {
@@ -461,5 +466,5 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<lite::Tensor *> &
   return kernel;
 }
 
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Conv2D, CpuConvFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Conv2DFusion, CpuConvFp32KernelCreator)
 }  // namespace mindspore::kernel

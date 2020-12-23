@@ -132,10 +132,7 @@ lite::STATUS WeightFormatHardCodePass::HardCodeMS(const AnfNodePtr &conv_node,
       } else if (op_type == schema::PrimitiveType_DeConv2D) {
         param_value->set_format(schema::Format::Format_KCHW);
 #ifdef SUPPORT_TRAIN
-      } else if (op_type == schema::PrimitiveType_Conv2DGradInput) {
         param_value->set_format(schema::Format::Format_KCHW);
-      } else if (op_type == schema::PrimitiveType_GroupConv2DGradInput) {
-        param_value->set_format(schema::Format::Format_CKHW);
 #endif
       } else {
         MS_LOG(ERROR) << "Unsupported opType: " << EnumNamePrimitiveType(op_type)

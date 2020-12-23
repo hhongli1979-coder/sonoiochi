@@ -19,6 +19,7 @@
 #include "src/runtime/kernel/arm/fp16/convolution_winograd_fp16.h"
 #include "src/runtime/kernel/arm/fp16/convolution_1x1_fp16.h"
 #include "src/runtime/kernel/arm/fp16/group_convolution_fp16.h"
+#include "src/runtime/kernel/arm/fp16/convolution_depthwise_fp16.h"
 #include "nnacl/fp16/conv_fp16.h"
 #include "nnacl/fp16/cast_fp16.h"
 #include "nnacl/fp16/pack_fp16.h"
@@ -405,7 +406,13 @@ kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> &
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
 
+  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
+  int group = conv_param->group_;
   auto *weight_tensor = inputs.at(kWeightIndex);
+  if (group == weight_tensor->Channel() && group == weight_tensor->Batch()) {
+    return CpuConvDwFp16KernelCreator(inputs, outputs, opParameter, ctx, desc);
+  }
+
   auto *restore_data = weight_tensor->data_c();
   auto restore_type = weight_tensor->data_type();
   bool dequant_flag =
@@ -421,7 +428,6 @@ kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> &
     weight_tensor->set_data(dequant_weight);
   }
 
-  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   bool use_winograd = false;
   int out_unit;
   if (opParameter != nullptr && opParameter->infer_flag_) {
@@ -434,7 +440,6 @@ kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> &
     conv_param->op_parameter_.thread_num_ = ctx->thread_num_;
     CheckIfUseWinogradFp16(&use_winograd, &out_unit, conv_param);
   }
-  int group = conv_param->group_;
   kernel::LiteKernel *kernel = nullptr;
   if (group == 1) {
     kernel = CpuConvFp16KernelSelect(inputs, outputs, opParameter, ctx, use_winograd, out_unit);

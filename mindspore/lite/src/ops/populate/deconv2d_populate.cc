@@ -34,6 +34,9 @@ OpParameter *PopulateDeconvParameter(const mindspore::lite::PrimitiveC *primitiv
   conv_param->op_parameter_.type_ = primitive->Type();
   auto conv_primitive =
     reinterpret_cast<mindspore::lite::DeConv2D *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+
+  conv_param->group_ = static_cast<int>(conv_primitive->GetGroup());
+
   conv_param->kernel_h_ = conv_primitive->GetKernelH();
   conv_param->kernel_w_ = conv_primitive->GetKernelW();
   conv_param->stride_h_ = conv_primitive->GetStrideH();
@@ -62,7 +65,7 @@ OpParameter *PopulateDeconvParameter(const mindspore::lite::PrimitiveC *primitiv
   return reinterpret_cast<OpParameter *>(conv_param);
 }
 
-Registry DeConv2DParameterRegistry(schema::PrimitiveType_DeConv2D, PopulateDeconvParameter);
+Registry DeConv2DParameterRegistry(schema::PrimitiveType_Conv2dTransposeFusion, PopulateDeconvParameter);
 
 }  // namespace lite
 }  // namespace mindspore
