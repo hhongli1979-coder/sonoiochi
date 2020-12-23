@@ -164,6 +164,7 @@ run_eval_s8_multiscale_flip.sh
     ├── run_eval_s8_multiscale.sh                 # launch ascend evaluation with multiscale in s8 structure
     ├── run_eval_s8_multiscale_filp.sh            # launch ascend evaluation with multiscale and filp in s8 structure
     ├── run_standalone_train.sh                   # launch ascend standalone training(1 pc)
+    ├── run_standalone_train_cpu.sh               # launch ascend standalone training on cpu
   ├── src
     ├── data
         ├── dataset.py                            # mindrecord data generator
@@ -384,6 +385,30 @@ epoch time: 5956.682 ms, per step time: 541.517 ms
 epoch: 6 step: 11, loss is 0.0060750707
 epoch time: 5962.164 ms, per step time: 542.015 ms
 ...
+```
+
+#### Running on CPU
+
+For CPU training, please config parameters, training script is as follows:
+
+```shell
+# run_standalone_train_cpu.sh
+python ${train_code_path}/train.py --data_file=/PATH/TO/MINDRECORD_NAME  \
+                    --device_target=CPU  \
+                    --train_dir=${train_path}/ckpt  \
+                    --train_epochs=200  \
+                    --batch_size=32  \
+                    --crop_size=513  \
+                    --base_lr=0.015  \
+                    --lr_type=cos  \
+                    --min_scale=0.5  \
+                    --max_scale=2.0  \
+                    --ignore_label=255  \
+                    --num_classes=21  \
+                    --model=deeplab_v3_s16  \
+                    --ckpt_pre_trained=/PATH/TO/PRETRAIN_MODEL  \
+                    --save_steps=1500  \
+                    --keep_checkpoint_max=200 >log 2>&1 &
 ```
 
 ## [Evaluation Process](#contents)
