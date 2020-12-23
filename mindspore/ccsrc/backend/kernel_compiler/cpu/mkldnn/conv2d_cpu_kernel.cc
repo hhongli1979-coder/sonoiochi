@@ -356,6 +356,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                              const std::vector<kernel::AddressPtr> & /*workspace*/,
                              const std::vector<kernel::AddressPtr> &outputs) {
   auto t0 = std::chrono::steady_clock::now();
+  auto t1 = std::chrono::steady_clock::now();
 //  MS_LOG(INFO)<<"src_shape:"<<src_shape;
 //  MS_LOG(INFO)<<"weight_shape:"<<weight_shape;
 //  MS_LOG(INFO)<<"dst_shape:"<<dst_shape;
@@ -379,7 +380,6 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
 //    if(!same) {
       int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
       t1 = std::chrono::steady_clock::now();
-      auto t1 = std::chrono::steady_clock::now();
       RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
                           conv_param_->input_channel_ * kernel_plane);
       auto t2 = std::chrono::steady_clock::now();
