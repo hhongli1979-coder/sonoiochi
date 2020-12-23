@@ -19,7 +19,7 @@ if (len(sys.argv) > 1):
 backbone_net, tune_net, tune_net_with_grad, network = effnet_tunev2(num_classes=10)
 x = M.Tensor(np.random.randn(2,3,224,224), M.float32)
 label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
-export(network, x, label, file_name="effnet_tune_train.mindir", file_format='MINDIR')
+export(network, x, label, file_name="effnet_tune_train", file_format='MINDIR')
 
 inf_nets =  M.nn.SequentialCell([backbone_net, tune_net])
 

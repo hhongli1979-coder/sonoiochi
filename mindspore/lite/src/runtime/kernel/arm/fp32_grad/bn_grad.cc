@@ -73,14 +73,15 @@ int BNGradCPUKernel::Execute(int task_id) {
   float *dscale = reinterpret_cast<float *>(output_scale->MutableData());
   float *dbias = reinterpret_cast<float *>(output_bias->MutableData());
 
-  var2Invar(save_var, input_var->ElementsNum(), eps);
-  // dx
-  backwardX(x, yt, scale, batch * spatial, channels, save_mean, save_var, dxhat_sum, dxhathat_sum, dx);
+  int  stride =  UP_DIV(channels, thread_count_);
+  for (int ch = task_id; ch < channels; ch += stride) {
+    // dx
+  backward(x, yt, scale, batch * spatial, channels, save_mean, save_var, dxhat_sum, dxhathat_sum, dx);
   // dbias
   sumSpatialBatch(yt, batch * spatial, channels, dbias);
   // dscale
   backwardScale(x, save_mean, save_var, yt, batch, channels, spatial, dscale);
-
+  }
   return RET_OK;
 }
 

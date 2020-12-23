@@ -45,7 +45,7 @@ def _check_input_dtype(param_name, input_dtype, allow_dtypes, cls_name):
 
 class ReduceLogSumExp(Cell):
     r"""
-    Reduce a dimension of a tensor by calculating exponential for all elements in the dimension,
+    Reduces a dimension of a tensor by calculating exponential for all elements in the dimension,
     then calculate logarithm of the sum.
 
     The dtype of the tensor to be reduced is number.
@@ -99,7 +99,7 @@ class ReduceLogSumExp(Cell):
 
 class Range(Cell):
     r"""
-    Creates a sequence of numbers.
+    Creates a sequence of numbers in range [start, limit) with step size delta.
 
     Args:
         start (Union[int, float]): If `limit` is `None`, the value acts as limit in the range and first entry
@@ -158,15 +158,15 @@ class Range(Cell):
 
 class LGamma(Cell):
     r"""
-    Calculate LGamma using Lanczos' approximation refering to "A Precision Approximationof the Gamma Function".
+    Calculates LGamma using Lanczos' approximation refering to "A Precision Approximationof the Gamma Function".
     The algorithm is:
 
     .. math::
-        lgamma(z + 1) = \frac{(\log(2) + \log(pi))}{2} + (z + 1/2) * log(t(z)) - t(z) + A(z)
-
-        t(z) = z + kLanczosGamma + 1/2
-
-        A(z) = kBaseLanczosCoeff + \sum_{k=1}^n \frac{kLanczosCoefficients[i]}{z + k}
+        \begin{array}{ll} \\
+            lgamma(z + 1) = \frac{(\log(2) + \log(pi))}{2} + (z + 1/2) * log(t(z)) - t(z) + A(z) \\
+            t(z) = z + kLanczosGamma + 1/2 \\
+            A(z) = kBaseLanczosCoeff + \sum_{k=1}^n \frac{kLanczosCoefficients[i]}{z + k}
+        \end{array}
 
     However, if the input is less than 0.5 use Euler's reflection formula:
 
@@ -315,6 +315,7 @@ class DiGamma(Cell):
         >>> input_x = Tensor(np.array([2, 3, 4]).astype(np.float32))
         >>> op = nn.DiGamma()
         >>> output = op(input_x)
+        >>> print(output)
         [0.42278463  0.92278427 1.2561178]
     """
 
@@ -564,7 +565,7 @@ class IGamma(Cell):
     Above :math:`Q(a, x)` is the upper regularized complete Gamma function.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Inputs:
         - **a** (Tensor) - The input tensor. With float32 data type. `a` should have
@@ -618,8 +619,8 @@ class IGamma(Cell):
         use_igammac = self.logicaland(self.greater(x, 1), self.greater(x, a))
         ax = a * self.log(x) - x - self.lgamma(a)
         para_shape = self.shape(ax)
-        broadcastto = P.BroadcastTo(para_shape)
         if para_shape != ():
+            broadcastto = P.BroadcastTo(para_shape)
             x = broadcastto(x)
             a = broadcastto(a)
         x_is_zero = self.equal(x, 0)
@@ -661,7 +662,7 @@ class LBeta(Cell):
         >>> input_y = Tensor(np.array([2.0, 3.0, 14.0, 15.0]).astype(np.float32))
         >>> lbeta = nn.LBeta()
         >>> output = lbeta(input_y, input_x)
-        >>> print (output)
+        >>> print(output)
         [-1.7917596  -4.094345  -12.000229  -14.754799]
     """
 
@@ -693,8 +694,8 @@ class LBeta(Cell):
         _check_input_dtype("y", y_dtype, x_dtype, self.cls_name)
         x_plus_y = x + y
         para_shape = self.shape(x_plus_y)
-        broadcastto = P.BroadcastTo(para_shape)
         if para_shape != ():
+            broadcastto = P.BroadcastTo(para_shape)
             x = broadcastto(x)
             y = broadcastto(y)
         comp_less = self.less(x, y)
@@ -885,7 +886,7 @@ class MatMul(Cell):
 
 class Moments(Cell):
     """
-    Calculate the mean and variance of `x`.
+    Calculates the mean and variance of `x`.
 
     Args:
         axis (Union[int, tuple(int)]): Calculates the mean and variance along the specified axis. Default: ().

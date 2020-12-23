@@ -65,9 +65,9 @@ class DwBNReLU(nn.Cell):
         output = self.features(x)
         return output
 
-class MobileNet(nn.Cell):
+class TRC_MobileNetV1(nn.Cell):
     def __init__(self):
-        super(MobileNet, self).__init__()
+        super(TRC_MobileNetV1, self).__init__()
 
         self.model = nn.SequentialCell(
             ConvBNReLU(  3,  32, 2), 
@@ -122,9 +122,15 @@ class MobileNet(nn.Cell):
         x = self.fc(x)
         return x
 
+model_zoo_path=os.environ['CLOUD_MODEL_ZOO']
+sys.path.append(model_zoo_path + 'official/cv/mobilenetv1/')
+from src.mobilenet_v1 import MobileNetV1
+
+
 M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
 #M.context.set_context(mode=M.context.GRAPH_MODE,device_target="CPU", save_graphs=False)
-n = MobileNet()
+#n = TRC_MobileNetV1()
+n = MobileNetV1(10)
 
 
 x=M.Tensor(np.random.randn(2,3,224,224), M.float32)
@@ -145,7 +151,7 @@ optimizer = M.nn.SGD(n.trainable_params(), learning_rate=1e-2, momentum=0.9, dam
 net = TrainWrap(n, loss_fn, optimizer)
 
 
-export(net, x, label, file_name="mobilenetv1_train.mindir", file_format='MINDIR')
+export(net, x, label, file_name="mobilenetv1_train", file_format='MINDIR')
 # save_checkpoint(net, "MBv1.ckpt")
 # load_checkpoint("MBv1.ckpt", net)
 
@@ -162,8 +168,9 @@ for _, cell in net.network._backbone.cells_and_names():
         cell.register_backward_hook(myPrint)
 
 saveInOut("../train_io/mobilenetv1", x, label, n, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/mobilenetv1", x, n, "357", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
+createCalibOutputFile("../train_io/mobilenetv1", x, n, "356", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
 #LEAKY 410
+
 
 
 #relu 357(avg) \\ 356(GAP) \\

@@ -73,6 +73,9 @@ if (ENABLE_GE OR ENABLE_D OR ENABLE_ACL OR ENABLE_TESTCASES)
     include_directories(${CMAKE_SOURCE_DIR}/graphengine/inc/framework)
     include_directories(${CMAKE_SOURCE_DIR}/graphengine/third_party/fwkacllib/inc)
     include_directories(${CMAKE_SOURCE_DIR}/graphengine/third_party/fwkacllib/inc/toolchain)
+    include_directories(${CMAKE_SOURCE_DIR}/graphengine/metadef/inc)
+    include_directories(${CMAKE_SOURCE_DIR}/graphengine/metadef/inc/external)
+    include_directories(${CMAKE_SOURCE_DIR}/graphengine/metadef/inc/external/graph)
 endif()
 
 if (ENABLE_MINDDATA)
@@ -85,7 +88,7 @@ if (ENABLE_MINDDATA)
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/sentencepiece.cmake)
 endif()
 
-if (ENABLE_MINDDATA OR ENABLE_SERVING)
+if (ENABLE_MINDDATA)
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/jpeg_turbo.cmake)
 endif()
 

@@ -19,6 +19,9 @@ from mindspore.ops import operations as P
 
 
 class Fire(nn.Cell):
+    """
+    Fire network definition.
+    """
     def __init__(self, inplanes, squeeze_planes, expand1x1_planes,
                  expand3x3_planes):
         super(Fire, self).__init__()
@@ -194,6 +197,9 @@ class SqueezeNet_Residual(nn.Cell):
                                                 cell.bias.dtype))
 
     def construct(self, x):
+        """
+        Construct squeezenet_residual.
+        """
         x = self.conv1(x)
         x = self.relu(x)
         x = self.max_pool2d(x)

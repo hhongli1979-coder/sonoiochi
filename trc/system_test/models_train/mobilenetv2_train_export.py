@@ -31,7 +31,7 @@ optimizer = M.nn.Momentum(n.trainable_params(), 0.01, 0.9, use_nesterov=False)
 #optimizer = M.nn.SGD(n.trainable_params(), learning_rate=0.01, momentum=0.9, dampening=0.0, weight_decay=0.0, nesterov=False, loss_scale=1.0)
 net = TrainWrap(n, loss_fn, optimizer)
 
-export(net, x, label, file_name="mobilenetv2_train.mindir", file_format='MINDIR')
+export(net, x, label, file_name="mobilenetv2_train", file_format='MINDIR')
 
 saveInOut("../train_io/mobilenetv2", x, label, n, net, epoch=epoch_num)
 createCalibOutputFile("../train_io/mobilenetv2", x, n, "674", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes

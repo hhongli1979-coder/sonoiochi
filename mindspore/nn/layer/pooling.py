@@ -62,7 +62,7 @@ def _shape_check(in_shape):
 
 class MaxPool2d(_PoolNd):
     r"""
-    Max pooling operation for temporal data.
+    2D max pooling operation for temporal data.
 
     Applies a 2D max pooling over an input Tensor which can be regarded as a composition of 2D planes.
 
@@ -111,11 +111,8 @@ class MaxPool2d(_PoolNd):
         >>> pool = nn.MaxPool2d(kernel_size=3, stride=1)
         >>> x = Tensor(np.random.randint(0, 10, [1, 2, 4, 4]), mindspore.float32)
         >>> output = pool(x)
-        >>> print(output)
-        [[[[7. 8.]
-           [9. 9.]]
-          [[7. 8.]
-           [8. 8.]]]]
+        >>> print(output.shape)
+        (1, 2, 2, 2)
     """
 
     def __init__(self, kernel_size=1, stride=1, pad_mode="valid", data_format="NCHW"):
@@ -124,22 +121,15 @@ class MaxPool2d(_PoolNd):
                                   strides=self.stride,
                                   padding=self.pad_mode,
                                   data_format=self.format)
-        self.max_pool_with_arg_max = P.MaxPoolWithArgmax(ksize=self.kernel_size,
-                                                         strides=self.stride,
-                                                         padding=self.pad_mode)
-        self.is_tbe = context.get_context("device_target") == "Ascend"
 
     def construct(self, x):
-        if self.is_tbe and self.training:
-            out = self.max_pool_with_arg_max(x)[0]
-        else:
-            out = self.max_pool(x)
+        out = self.max_pool(x)
         return out
 
 
 class MaxPool1d(_PoolNd):
     r"""
-    Max pooling operation for temporal data.
+    1D max pooling operation for temporal data.
 
     Applies a 1D max pooling over an input Tensor which can be regarded as a composition of 1D planes.
 
@@ -198,29 +188,22 @@ class MaxPool1d(_PoolNd):
         self.max_pool = P.MaxPool(ksize=self.kernel_size,
                                   strides=self.stride,
                                   padding=self.pad_mode)
-        self.max_pool_with_arg_max = P.MaxPoolWithArgmax(ksize=self.kernel_size,
-                                                         strides=self.stride,
-                                                         padding=self.pad_mode)
         self.shape = F.shape
         self.reduce_mean = P.ReduceMean(keep_dims=True)
         self.expand = P.ExpandDims()
         self.squeeze = P.Squeeze(2)
-        self.is_tbe = context.get_context("device_target") == "Ascend"
 
     def construct(self, x):
         _shape_check(self.shape(x))
         x = self.expand(x, 2)
-        if self.is_tbe and self.training:
-            output = self.max_pool_with_arg_max(x)[0]
-        else:
-            output = self.max_pool(x)
+        output = self.max_pool(x)
         output = self.squeeze(output)
         return output
 
 
 class AvgPool2d(_PoolNd):
     r"""
-    Average pooling for temporal data.
+    2D average pooling for temporal data.
 
     Applies a 2D average pooling over an input Tensor which can be regarded as a composition of 2D input planes.
 
@@ -270,11 +253,8 @@ class AvgPool2d(_PoolNd):
         >>> pool = nn.AvgPool2d(kernel_size=3, stride=1)
         >>> x = Tensor(np.random.randint(0, 10, [1, 2, 4, 4]), mindspore.float32)
         >>> output = pool(x)
-        >>> print(output)
-        [[[[4.888889  4.4444447]
-           [4.111111  3.4444444]]
-          [[4.2222223 4.5555553]
-           [3.2222223 4.5555553]]]]
+        >>> print(output.shape)
+        (1, 2, 2, 2)
     """
 
     def __init__(self,
@@ -294,7 +274,7 @@ class AvgPool2d(_PoolNd):
 
 class AvgPool1d(_PoolNd):
     r"""
-    Average pooling for temporal data.
+    1D average pooling for temporal data.
 
     Applies a 1D average pooling over an input Tensor which can be regarded as a composition of 1D input planes.
 

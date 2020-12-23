@@ -16,6 +16,7 @@
 # ============================================================================
 """Providing interface methods."""
 import types
+import sys
 from collections import OrderedDict
 from functools import wraps
 
@@ -232,21 +233,21 @@ def ms_function(fn=None, obj=None, input_signature=None):
         equal to the case when `fn` is not None.
 
     Examples:
-        >>> from mindspore.ops import  functional as F
+        >>> from mindspore.ops import functional as F
         ...
         >>> def tensor_add(x, y):
-        ...     z = F.tensor_add(x, y)
+        ...     z = x + y
         ...     return z
         ...
         >>> @ms_function
         ... def tensor_add_with_dec(x, y):
-        ...     z = F.tensor_add(x, y)
+        ...     z = x + y
         ...     return z
         ...
         >>> @ms_function(input_signature=(MetaTensor(mindspore.float32, (1, 1, 3, 3)),
         ...                               MetaTensor(mindspore.float32, (1, 1, 3, 3))))
         ... def tensor_add_with_sig(x, y):
-        ...     z = F.tensor_add(x, y)
+        ...     z = x + y
         ...     return z
         ...
         >>> x = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
@@ -311,8 +312,8 @@ class _PynativeExecutor:
     def grad(self, grad, obj, weights, *args, **kwargs):
         self._executor.grad_net(grad, obj, weights, *args, *(kwargs.values()))
 
-    def clear(self, flag=""):
-        self._executor.clear(flag)
+    def clear(self, cell_id=""):
+        self._executor.clear(cell_id)
 
     def sync(self):
         self._executor.sync()
@@ -320,9 +321,9 @@ class _PynativeExecutor:
     def set_grad_flag(self, flag):
         self._executor.set_grad_flag(flag)
 
-    def __call__(self, *args, **kwargs):
+    def __call__(self, obj, *args, **kwargs):
         args = args + tuple(kwargs.values())
-        return self._executor(args, "")
+        return self._executor(obj, args, "")
 
 
 class _Executor:
@@ -340,6 +341,7 @@ class _Executor:
         self.is_init = False
         self._executor = Executor_.get_instance()
         self.compile_cache = {}
+        self._executor.set_py_exe_path(sys.executable)
 
     def init_dataset(self, queue_name, dataset_size, batch_size, dataset_types, dataset_shapes,
                      input_indexs, phase='dataset'):
@@ -421,6 +423,7 @@ class _Executor:
             Bool, if the graph has been compiled before, return False, else return True.
         """
         from mindspore import nn
+        from mindspore.ops.composite import GradOperation
 
         class InputsToAttrCell(nn.Cell):
             """The cell that converts non-tensor inputs to attr."""
@@ -457,17 +460,21 @@ class _Executor:
                 logger.debug("%r graph has existed.", phase)
                 return phase, False
 
-            if getattr(obj, "support_non_tensor_inputs", None):
-                attrs = {}
-                inputs = []
-                for key, value in dic.items():
-                    if not isinstance(value, (Tensor, MetaTensor)):
-                        attrs[key] = value
-                    else:
-                        inputs.append(value)
-                if attrs:
-                    inputs_to_attr_cell = InputsToAttrCell(obj, args_names, attrs)
-                    return self.compile(inputs_to_attr_cell, *inputs, phase=phase)
+        if getattr(obj, "support_non_tensor_inputs", None):
+            for i in obj.__dict__.values():
+                if isinstance(i, GradOperation):
+                    raise ValueError("Not support set 'support_non_tensor_inputs' to the 'True' for grad net, "
+                                     "only support forward net.")
+            attrs = {}
+            inputs = []
+            for key, value in dic.items():
+                if not isinstance(value, (Tensor, MetaTensor)):
+                    attrs[key] = value
+                else:
+                    inputs.append(value)
+            if attrs:
+                inputs_to_attr_cell = InputsToAttrCell(obj, args_names, attrs)
+                return self.compile(inputs_to_attr_cell, *inputs, phase=phase)
 
         obj.check_names()
         _check_full_batch()

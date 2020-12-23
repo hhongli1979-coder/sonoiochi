@@ -36,10 +36,10 @@ fi
  mkdir -p ${base}/trc/system_test/release/android_aarch32 || exit 1
  mkdir -p ${base}/trc/system_test/release/ubuntu_x86 || exit 1
  mkdir -p ${base}/trc/system_test/train_io
- cp output/mindspore-lite-1.0.0-runtime-arm64-cpu-train.tar.gz ${base}/trc/system_test/release/android_aarch64 || exit 1
- cp output/mindspore-lite-1.0.0-runtime-arm32-cpu-train.tar.gz ${base}/trc/system_test/release/android_aarch32 || exit 1
- cp output/mindspore-lite-1.0.0-runtime-x86-cpu-train.tar.gz ${base}/trc/system_test/release/ubuntu_x86 || exit 1
- cp output/mindspore-lite-1.0.0-converter-ubuntu-train.tar.gz  ${base}/trc/system_test/release/ubuntu_x86 || exit 1
+ cp output/mindspore-lite-1.0.0-train-android-aarch64.tar.gz ${base}/trc/system_test/release/android_aarch64 || exit 1
+ cp output/mindspore-lite-1.0.0-train-android-aarch32.tar.gz ${base}/trc/system_test/release/android_aarch32 || exit 1
+ cp output/mindspore-lite-1.0.0-train-linux-x64.tar.gz ${base}/trc/system_test/release/ubuntu_x86 || exit 1
+ cp output/mindspore-lite-1.0.0-train-converter-linux-x64.tar.gz  ${base}/trc/system_test/release/ubuntu_x86 || exit 1
  pushd ${base}/mindspore/lite/test
 ./run_net_train.sh -r ${base}/trc/system_test/release \
 -m ${base}/trc/system_test \

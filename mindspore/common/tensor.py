@@ -301,7 +301,7 @@ class Tensor(Tensor_):
         Reshape the tensor according to the input shape.
 
         Args:
-            shape (Union(list[int], \*int)): Dimension of the output tensor.
+            shape (Union(tuple[int], \*int)): Dimension of the output tensor.
 
         Returns:
             Tensor, has the same dimension as the input shape.
@@ -338,10 +338,10 @@ class Tensor(Tensor_):
 
     def mean(self, axis=(), keep_dims=False):
         """
-        Reduce a dimension of a tensor by averaging all elements in the dimension.
+        Reduces a dimension of a tensor by averaging all elements in the dimension.
 
         Args:
-            axis (Union[None, int, tuple(int)]): Dimensions of reduction,
+            axis (Union[None, int, tuple(int), list(int)]): Dimensions of reduction,
                 when axis is None or empty tuple, reduce all dimensions.
                 Default: (), reduce all dimensions.
             keep_dims (bool): Whether to keep the reduced dimensions.

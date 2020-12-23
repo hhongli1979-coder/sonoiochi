@@ -23,7 +23,7 @@ from setuptools import setup, find_packages
 from setuptools.command.egg_info import egg_info
 from setuptools.command.build_py import build_py
 
-version = '1.0.0'
+version = '1.1.0'
 
 backend_policy = os.getenv('BACKEND_POLICY')
 device_target = os.getenv('BACKEND_TARGET')
@@ -132,7 +132,6 @@ package_data = {
         'lib/*.so*',
         'lib/*.a',
         '.commit_id',
-        'ms_serving',
         'config/*'
         'include/*',
         'include/*/*',
@@ -160,8 +159,6 @@ def update_permissions(path):
         for filename in filenames:
             file_fullpath = os.path.join(dirpath, filename)
             os.chmod(file_fullpath, stat.S_IREAD)
-            if filename == "ms_serving":
-                os.chmod(file_fullpath, stat.S_IREAD | stat.S_IEXEC)
 
 def bin_files():
     """

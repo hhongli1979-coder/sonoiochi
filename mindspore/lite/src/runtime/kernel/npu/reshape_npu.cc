@@ -33,6 +33,7 @@ int ReshapeNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &inputs,
                                    const std::vector<ge::Operator *> &npu_inputs) {
   op_ = new (std::nothrow) hiai::op::Reshape(name_);
   if (op_ == nullptr) {
+    MS_LOG(ERROR) << name_ << " op is nullptr";
     return RET_ERROR;
   }
   op_->set_input_x(*npu_inputs[0]);

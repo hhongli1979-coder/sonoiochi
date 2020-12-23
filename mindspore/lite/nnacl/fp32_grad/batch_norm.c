@@ -69,3 +69,37 @@ void var2Invar(float *save_var, size_t size, float eps) {
     save_var[i] = 1.0f / sqrt(save_var[i] + eps);
   }
 }
+
+float backwardScaleCh(const float *x, float mean, float save_var, float eps, const float *delta, int size, int channels,
+                      int ch, float *invar) {
+  float scale_update = 0.f;
+  size_t i, b, f;
+  float invar_ = 1.0f / sqrt(save_var + eps);
+  for (i = 0; i < size; i++) {
+    int index = i * channels + ch;
+    float x_norm = (x[index] - mean) * invar_;
+    scale_update += (delta[index] * x_norm);
+  }
+  *invar = invar_;
+  return scale_update;
+}
+
+void backwardXCh(const float *in, const float *dout, float scale, const size_t size, int channels, int ch, float mean,
+                 float invar, float *out) {
+  const float N = (size);
+  float dxhat_sum = 0.f;
+  float dxhathat_sum = 0.f;
+  for (size_t i = 0; i < size; i++) {
+    size_t ix = i * channels + ch;
+    float x_hat = (in[ix] - mean) * invar;
+    float dx_hat = dout[ix] * scale;
+    dxhat_sum += dx_hat;
+    dxhathat_sum += dx_hat * x_hat;
+  }
+  for (size_t i = 0; i < size; i++) {
+    size_t index = i * channels + ch;
+    float x_hat = (in[index] - mean) * invar;
+    float dx_hat = dout[index] * scale;
+    out[index] = 1.0f / N * invar * (N * dx_hat - dxhat_sum - x_hat * dxhathat_sum);
+  }
+}
