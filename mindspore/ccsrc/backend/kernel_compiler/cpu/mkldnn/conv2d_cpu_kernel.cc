@@ -321,7 +321,10 @@ int Conv2dCPUKernel::RunImpl(int task_id) {
 
 int ConvolutionRun(void *cdata, int task_id) {
   auto conv = reinterpret_cast<Conv2dCPUKernel *>(cdata);
+  auto t1 = std::chrono::steady_clock::now();
   auto error_code = conv->RunImpl(task_id);
+  auto t2 = std::chrono::steady_clock::now();
+  MS_LOG(INFO) <<"task_id "<< task_id <<" ConvolutionRun time:" << std::chrono::duration<double, std::micro>(t2 - t1).count();
   if (error_code != 0) {
     MS_LOG(ERROR) << "Convolution Run error task_id[" << task_id << "] error_code[" << error_code << "]";
     return -1;
