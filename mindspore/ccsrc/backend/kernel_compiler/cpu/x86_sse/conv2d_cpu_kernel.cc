@@ -219,7 +219,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
 //  for(size_t i = 0; i < src_shape[0] * src_shape[1] * src_shape[2]; ++i) {
 //    MS_LOG(INFO) << src_ptr[i];
 //  }
-//
+
 //  for(size_t i = 0; i < weight_shape[0] * weight_shape[1] * weight_shape[2]; ++i) {
 //    MS_LOG(INFO) << origin_weight[i];
 //  }

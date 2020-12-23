@@ -309,7 +309,7 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 int Conv2dCPUKernel::RunImpl(int task_id) {
   auto ori_input_data = src_ptr;
   auto output_addr = dst_ptr;
-  MS_LOG(INFO) <<"RunImpl id:"<< task_id;
+//  MS_LOG(INFO) <<"RunImpl id:"<< task_id;
   ConvFp32(ori_input_data, packed_input_, packed_weight_, reinterpret_cast<float *>(bias_data_), col_major_input_,
            output_addr, task_id, conv_param_);
   return 0;
@@ -347,13 +347,13 @@ void Conv2dCPUKernel::FreeTmpBuffer() {
 bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                              const std::vector<kernel::AddressPtr> & /*workspace*/,
                              const std::vector<kernel::AddressPtr> &outputs) {
-  MS_LOG(INFO)<<"src_shape:"<<src_shape;
-  MS_LOG(INFO)<<"weight_shape:"<<weight_shape;
-  MS_LOG(INFO)<<"dst_shape:"<<dst_shape;
-//  MS_LOG(INFO)<<"group:"<<conv_param_->group_;
-//  MS_LOG(INFO)<<"input_batch_:"<<conv_param_->input_batch_;
-//  MS_LOG(INFO)<<"output_batch_:"<<conv_param_->output_batch_;
-  MS_LOG(INFO)<<"group_size:"<<group_size;
+//  MS_LOG(INFO)<<"src_shape:"<<src_shape;
+//  MS_LOG(INFO)<<"weight_shape:"<<weight_shape;
+//  MS_LOG(INFO)<<"dst_shape:"<<dst_shape;
+////  MS_LOG(INFO)<<"group:"<<conv_param_->group_;
+////  MS_LOG(INFO)<<"input_batch_:"<<conv_param_->input_batch_;
+////  MS_LOG(INFO)<<"output_batch_:"<<conv_param_->output_batch_;
+//  MS_LOG(INFO)<<"group_size:"<<group_size;
   if (group_size == 1) {
     auto t1 = std::chrono::steady_clock::now();
     if (inputs.size() < 2 || outputs.empty()) {
@@ -367,20 +367,20 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
                         conv_param_->input_channel_ * kernel_plane);
     auto t2 = std::chrono::steady_clock::now();
-    MS_LOG(INFO) << "Conv2d excution start time:" << std::chrono::duration<double, std::micro>(t2 - t1).count();
-    t1 = std::chrono::steady_clock::now();
+//    MS_LOG(INFO) << "Conv2d excution start time:" << std::chrono::duration<double, std::micro>(t2 - t1).count();
+//    t1 = std::chrono::steady_clock::now();
     auto ctx = session::Context::GetInstance();
-    MS_LOG(INFO) << "thread_count_:" << thread_count_;
+//    MS_LOG(INFO) << "thread_count_:" << thread_count_;
     auto ret = ParallelLaunch(ctx->GetThreadPoolPtr(), ConvolutionRun, this, thread_count_);
     if (ret != 0) {
       MS_LOG(ERROR) << "conv error error_code[" << ret << "]";
       return false;
     }
 
-    // run code
-    t2 = std::chrono::steady_clock::now();
-    double dr_us = std::chrono::duration<double, std::micro>(t2 - t1).count();
-    MS_LOG(INFO) << "Conv2d excution end time:" << dr_us;
+//    // run code
+//    t2 = std::chrono::steady_clock::now();
+//    double dr_us = std::chrono::duration<double, std::micro>(t2 - t1).count();
+//    MS_LOG(INFO) << "Conv2d excution end time:" << dr_us;
   } else {
     if (inputs.size() < 2 || outputs.empty()) {
       MS_LOG(EXCEPTION) << "error input output size!";

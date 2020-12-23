@@ -2,11 +2,11 @@
 .text
     .align 4
     .global MatmulFloatAvxOpt
-#ifndef __APPLE__
-#ifndef WIN32
+//#ifndef __APPLE__
+//#ifndef WIN32
     .type MatmulFloatAvxOpt, %function
-#endif
-#endif
+//#endif
+//#endif
 
 // void MatmulFloatAvxOpt(const float *a, const float *b, float *c, const float *bias, int act_type, int depth
 //                        int row, int col, size_t stride, size_t writeMode)
