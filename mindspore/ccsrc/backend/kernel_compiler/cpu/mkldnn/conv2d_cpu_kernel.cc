@@ -414,7 +414,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   t2 = std::chrono::steady_clock::now();
   double dr_us = std::chrono::duration<double, std::micro>(t2 - t0).count();
   MS_LOG(INFO) << "Conv2d operator total cost time:" << dr_us;
-  std::string txt = "Conv2d operator total cost time:" + std::to_string(std::chrono::duration<double, std::micro>(t2 - t0).count());
+  txt = "Conv2d operator total cost time:" + std::to_string(std::chrono::duration<double, std::micro>(t2 - t0).count());
   ctx->AddLog(txt);
   return true;
 }
