@@ -345,10 +345,10 @@ void Conv2dCPUKernel::FreeTmpBuffer() {
     free(packed_weight_);
     packed_weight_ = nullptr;
   }
-  if (weight_cmp_ != nullptr) {
-    free(weight_cmp_);
-    weight_cmp_ = nullptr;
-  }
+//  if (weight_cmp_ != nullptr) {
+//    free(weight_cmp_);
+//    weight_cmp_ = nullptr;
+//  }
   if (bias_data_ != nullptr) {
     free(bias_data_);
     bias_data_ = nullptr;
