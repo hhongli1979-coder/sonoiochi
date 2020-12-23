@@ -125,7 +125,7 @@ def test_async_dump_net_multi_layer_mode1():
     label = Tensor(np.zeros(shape=(32, 1000)).astype(np.float32))
     net_dict = train_network(inputs, label)
 
-    dump_path = "tmp/async_dump/{}/device_{}/test_graph_0/0/0/".format(test_name, device_id)
+    dump_path = "/tmp/async_dump/{}/device_{}/test_graph_0/0/0/".format(test_name, device_id)
     dump_file = os.listdir(dump_path)
     dump_file_name = ""
     for file in dump_file:
