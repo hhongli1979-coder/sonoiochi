@@ -185,7 +185,7 @@ def test_hof_unused_var():
                 out = out + y
             return out
 
-        def hof_get_shape(hof, x):
+        def hof_get_shape(self, hof, x):
             return hof(x)
 
         def get_shape(self, x):
