@@ -355,17 +355,17 @@ void Conv2dCPUKernel::FreeTmpBuffer() {
 bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                              const std::vector<kernel::AddressPtr> & /*workspace*/,
                              const std::vector<kernel::AddressPtr> &outputs) {
-  std::string txt;
+//  std::string txt;
+  MS_LOG(INFO)<<"src_shape:"<<src_shape;
+  MS_LOG(INFO)<<"weight_shape:"<<weight_shape;
+  MS_LOG(INFO)<<"dst_shape:"<<dst_shape;
+//  MS_LOG(INFO)<<"group:"<<conv_param_->group_;
+//  MS_LOG(INFO)<<"input_batch_:"<<conv_param_->input_batch_;
+//  MS_LOG(INFO)<<"output_batch_:"<<conv_param_->output_batch_;
+  MS_LOG(INFO)<<"group_size:"<<group_size;
   auto t0 = std::chrono::steady_clock::now();
   auto t1 = std::chrono::steady_clock::now();
   auto t2 = std::chrono::steady_clock::now();
-//  MS_LOG(INFO)<<"src_shape:"<<src_shape;
-//  MS_LOG(INFO)<<"weight_shape:"<<weight_shape;
-//  MS_LOG(INFO)<<"dst_shape:"<<dst_shape;
-////  MS_LOG(INFO)<<"group:"<<conv_param_->group_;
-////  MS_LOG(INFO)<<"input_batch_:"<<conv_param_->input_batch_;
-////  MS_LOG(INFO)<<"output_batch_:"<<conv_param_->output_batch_;
-//  MS_LOG(INFO)<<"group_size:"<<group_size;
   if (group_size == 1) {
     if (inputs.size() < 2 || outputs.empty()) {
       MS_LOG(EXCEPTION) << "error input output size!";
@@ -374,30 +374,30 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     auto origin_weight = reinterpret_cast<float *>(inputs[1]->addr);
     dst_ptr = reinterpret_cast<float *>(outputs[0]->addr);
 
-//    size_t cmp_size = 1;
-//    for (size_t i = 0; i < weight_shape.size(); ++i) {
-//      cmp_size = cmp_size * weight_shape[i];
-//    }
-//    bool same = memcmp(weight_cmp_, origin_weight, cmp_size * sizeof(float));
-//    if(!same) {
+    size_t cmp_size = 1;
+    for (size_t i = 0; i < weight_shape.size(); ++i) {
+      cmp_size = cmp_size * weight_shape[i];
+    }
+    bool same = memcmp(weight_cmp_, origin_weight, cmp_size * sizeof(float));
+    if(!same) {
       int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
       t1 = std::chrono::steady_clock::now();
       RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
                           conv_param_->input_channel_ * kernel_plane);
       t2 = std::chrono::steady_clock::now();
       MS_LOG(INFO) << "RowMajor2Col16Major cost time:" << std::chrono::duration<double, std::micro>(t2 - t1).count();
-      txt = "RowMajor2Col16Major cost time:" + std::to_string(std::chrono::duration<double, std::micro>(t2 - t1).count());
-      ctx->AddLog(txt);
-      //      memcpy(weight_cmp_, origin_weight, cmp_size * sizeof(float));
-//    }
+//      txt = "RowMajor2Col16Major cost time:" + std::to_string(std::chrono::duration<double, std::micro>(t2 - t1).count());
+//      ctx->AddLog(txt);
+      memcpy(weight_cmp_, origin_weight, cmp_size * sizeof(float));
+    }
 
     t1 = std::chrono::steady_clock::now();
     //auto ctx = session::Context::GetInstance();
     auto ret = ParallelLaunch(ctx->GetThreadPoolPtr(), ConvolutionRun, this, thread_count_);
     t2 = std::chrono::steady_clock::now();
     MS_LOG(INFO) << "Convolution cost time:" << std::chrono::duration<double, std::micro>(t2 - t1).count();
-    txt = "Convolution cost time:" + std::to_string(std::chrono::duration<double, std::micro>(t2 - t1).count());
-    ctx->AddLog(txt);
+//    txt = "Convolution cost time:" + std::to_string(std::chrono::duration<double, std::micro>(t2 - t1).count());
+//    ctx->AddLog(txt);
     if (ret != 0) {
       MS_LOG(ERROR) << "conv error error_code[" << ret << "]";
       return false;
@@ -416,8 +416,8 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   t2 = std::chrono::steady_clock::now();
   double dr_us = std::chrono::duration<double, std::micro>(t2 - t0).count();
   MS_LOG(INFO) << "Conv2d operator total cost time:" << dr_us;
-  txt = "Conv2d operator total cost time:" + std::to_string(std::chrono::duration<double, std::micro>(t2 - t0).count());
-  ctx->AddLog(txt);
+//  txt = "Conv2d operator total cost time:" + std::to_string(std::chrono::duration<double, std::micro>(t2 - t0).count());
+//  ctx->AddLog(txt);
   return true;
 }
 }  // namespace kernel
