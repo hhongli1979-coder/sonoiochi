@@ -622,7 +622,7 @@ build_jpeg_turbo() {
         fi
 
         cd ${BASEPATH}/third_party/libjpeg-turbo
-        rm -rf build && mkdir -p build && cd build && cmake ${CMAKE_MINDDATA_ARGS} -DCMAKE_BUILD_TYPE=Release \
+        rm -rf build && mkdir -p build && cd build && cmake ${CMAKE_MINDDATA_ARGS} -DCMAKE_SHARED_LINKER_FLAGS_RELEASE="-s" -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_INSTALL_PREFIX="${BASEPATH}/third_party/libjpeg-turbo" .. && make -j$THREAD_NUM && make install
     fi
 }
