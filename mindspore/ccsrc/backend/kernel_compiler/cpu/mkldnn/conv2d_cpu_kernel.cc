@@ -355,7 +355,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
 ////  MS_LOG(INFO)<<"output_batch_:"<<conv_param_->output_batch_;
 //  MS_LOG(INFO)<<"group_size:"<<group_size;
   if (group_size == 1) {
-    auto t1 = std::chrono::steady_clock::now();
+//    auto t1 = std::chrono::steady_clock::now();
     if (inputs.size() < 2 || outputs.empty()) {
       MS_LOG(EXCEPTION) << "error input output size!";
     }
@@ -366,7 +366,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
     RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
                         conv_param_->input_channel_ * kernel_plane);
-    auto t2 = std::chrono::steady_clock::now();
+//    auto t2 = std::chrono::steady_clock::now();
 //    MS_LOG(INFO) << "Conv2d excution start time:" << std::chrono::duration<double, std::micro>(t2 - t1).count();
 //    t1 = std::chrono::steady_clock::now();
     auto ctx = session::Context::GetInstance();
