@@ -290,18 +290,14 @@ void LiteSession::InitGraphOutputNodeMap(const lite::Model *model) {
   }
 }
 
-void LiteSession::InitGraphOutputTensorNames(const lite::Model *model) {
-  MS_ASSERT(model != nullptr);
-  MS_ASSERT(this->output_tensor_names_.empty());
-  auto out_size = model->sub_graphs_.front()->output_indices_.size();
-  for (size_t i = 0; i < out_size; ++i) {
-    this->output_tensor_names_.emplace_back(std::to_string(model->sub_graphs_.front()->output_indices_[i]));
-  }
-}
-
 void LiteSession::InitGraphOutputTensorMap(const lite::Model *model) {
   MS_ASSERT(model != nullptr);
   MS_ASSERT(this->output_tensor_map_.empty());
+  for (auto node_tensor : output_node_map_) {
+    if (node_tensor.second.size() == 1) {
+      output_tensor_map_.insert(std::make_pair(node_tensor.first, node_tensor.second.front()));
+    }
+  }
   auto graph_out_size = model->sub_graphs_.front()->output_indices_.size();
   for (size_t i = 0; i < graph_out_size; ++i) {
     size_t graph_out_index = model->sub_graphs_.front()->output_indices_[i];
@@ -311,9 +307,13 @@ void LiteSession::InitGraphOutputTensorMap(const lite::Model *model) {
       MS_LOG(ERROR) << "out_tensor is null!";
       return;
     }
-    this->output_tensor_map_.insert(std::make_pair(std::to_string(graph_out_index), out_tensor));
     if (!out_tensor->tensor_name().empty()) {
       this->output_tensor_map_.insert(std::make_pair(out_tensor->tensor_name(), out_tensor));
+      this->output_tensor_map_.insert(std::make_pair(std::to_string(graph_out_index), out_tensor));
+      this->output_tensor_names_.emplace_back(out_tensor->tensor_name());
+    } else {
+      this->output_tensor_map_.insert(std::make_pair(std::to_string(graph_out_index), out_tensor));
+      this->output_tensor_names_.emplace_back(std::to_string(graph_out_index));
     }
   }
 }
@@ -339,7 +339,6 @@ void LiteSession::InitGraphInOutTensors(const lite::Model *model) {
   InitGraphOutputTensors(model);
   InitGraphInputMap(model);
   InitGraphOutputNodeMap(model);
-  InitGraphOutputTensorNames(model);
   InitGraphOutputTensorMap(model);
   for (auto *tensor : this->inputs_) {
     tensor->set_category(Tensor::Category::GRAPH_INPUT);

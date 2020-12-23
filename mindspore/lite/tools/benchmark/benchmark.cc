@@ -208,8 +208,7 @@ int Benchmark::ReadTensorData(std::ifstream &in_file_stream, const std::string &
   std::stringstream line_stream(line);
   tensor::MSTensor *tensor = GetTensorByNodeOrTensorName(tensor_name);
   if (tensor == nullptr) {
-    MS_LOG(ERROR) << "Get tensor failed, tensor name: " << tensor_name;
-    return RET_ERROR;
+    return RET_OK;
   }
   std::vector<float> data;
   std::vector<std::string> strings_data;
@@ -240,18 +239,39 @@ int Benchmark::CompareOutput() {
   std::cout << "================ Comparing Output data ================" << std::endl;
   float total_bias = 0;
   int total_size = 0;
-  for (const auto &calib_tensor : benchmark_data_) {
-    std::string node_or_tensor_name = calib_tensor.first;
-    tensor::MSTensor *tensor = GetTensorByNodeOrTensorName(node_or_tensor_name);
+  std::vector<tensor::MSTensor *> all_tensors;
+  auto outputs = session_->GetOutputs();
+  for (const auto ms_tensor : outputs) {
+    if (find(all_tensors.begin(), all_tensors.end(), ms_tensor.second) != all_tensors.end()) {
+      continue;
+    }
+    auto it = std::find_if(outputs.begin(), outputs.end(),
+                           [&](const std::pair<std::string, mindspore::tensor::MSTensor *> out_tensor) {
+                             return out_tensor.second == ms_tensor.second && out_tensor.first != ms_tensor.first &&
+                                    benchmark_data_.find(out_tensor.first) != benchmark_data_.end();
+                           });
+    std::string ms_tensor_find_name;
+    if (it != outputs.end()) {
+      ms_tensor_find_name = it->first;
+    }
+    auto tensor_name = ms_tensor.first;
+    tensor::MSTensor *tensor = ms_tensor.second;
+    all_tensors.push_back(tensor);
     if (tensor == nullptr) {
-      MS_LOG(ERROR) << "Get tensor failed, tensor name: " << node_or_tensor_name;
+      MS_LOG(ERROR) << "Get tensor failed, tensor name: " << tensor_name;
       return RET_ERROR;
     }
     int ret;
     if (tensor->data_type() == kObjectTypeString) {
-      ret = CompareStringData(node_or_tensor_name, tensor);
+      ret = CompareStringData(tensor_name, tensor);
+      if (ret != RET_OK) {
+        ret = CompareStringData(ms_tensor_find_name, tensor);
+      }
     } else {
-      ret = CompareDataGetTotalBiasAndSize(node_or_tensor_name, tensor, &total_bias, &total_size);
+      ret = CompareDataGetTotalBiasAndSize(tensor_name, tensor, &total_bias, &total_size);
+      if (ret != RET_OK) {
+        ret = CompareDataGetTotalBiasAndSize(ms_tensor_find_name, tensor, &total_bias, &total_size);
+      }
     }
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Error in CompareData";
