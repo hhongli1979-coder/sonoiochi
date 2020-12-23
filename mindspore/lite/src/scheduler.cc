@@ -188,8 +188,8 @@ int Scheduler::InferSubGraphShape(size_t subgraph_index, bool *infer_shape_inter
                    << ", set infer flag to false.";
       *infer_shape_interrupt = true;
     } else if (ret != RET_OK) {
-      MS_LOG(ERROR) << "InferShape failed, name: " << node->name_ << ", type: "
-                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(type));
+      MS_LOG(ERROR) << "InferShape failed, name: " << node->name_
+                    << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(type));
       return RET_INFER_ERR;
     }
   }
@@ -197,8 +197,7 @@ int Scheduler::InferSubGraphShape(size_t subgraph_index, bool *infer_shape_inter
 }
 
 kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in_tensors,
-                                                 const std::vector<Tensor *> &out_tensors,
-                                                 const Model::Node *node) {
+                                                 const std::vector<Tensor *> &out_tensors, const Model::Node *node) {
   TypeId data_type = GetFirstFp32Fp16OrInt8Type(in_tensors);
   int prim_type = GetPrimitiveType(node->primitive_);
   OpParameter *op_parameter = g_op_parameters[node->output_indices_.at(0)];
@@ -210,7 +209,8 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
 #if SUPPORT_GPU
   if (context_->IsGpuEnabled()) {
     kernel::KernelKey gpu_desc{kGPU, desc.data_type, desc.type};
-    auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, primitive, context_, gpu_desc);
+    auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, node->primitive_, context_,
+                                                            gpu_desc, op_parameter);
     if (kernel != nullptr) {
       MS_LOG(DEBUG) << "Get gpu op success: " << PrimitiveTypeName(gpu_desc.type) << " " << node->name_;
       return kernel;
@@ -236,11 +236,10 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
   if (mindspore::lite::IsSupportFloat16() &&
       ((context_->IsCpuFloat16Enabled() && data_type == kNumberTypeFloat32) || data_type == kNumberTypeFloat16)) {
     kernel::KernelKey fp16_cpu_desc{desc.arch, kNumberTypeFloat16, desc.type};
-    auto *kernel =
-      KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, node->primitive_, context_, fp16_cpu_desc, op_parameter);
+    auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, node->primitive_, context_,
+                                                            fp16_cpu_desc, op_parameter);
     if (kernel != nullptr) {
-      MS_LOG(DEBUG) << "Get fp16 op success: " << PrimitiveTypeName(fp16_cpu_desc.type) << " "
-                    << node->name_;
+      MS_LOG(DEBUG) << "Get fp16 op success: " << PrimitiveTypeName(fp16_cpu_desc.type) << " " << node->name_;
       return kernel;
     }
   }
@@ -248,7 +247,8 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
     MS_LOG(DEBUG) << "Get fp16 op failed, back to fp32 op.";
     desc.data_type = kNumberTypeFloat32;
   }
-  auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, node->primitive_, context_, desc, op_parameter);
+  auto *kernel =
+    KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, node->primitive_, context_, desc, op_parameter);
   if (kernel != nullptr) {
     return kernel;
   }
@@ -315,8 +315,8 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
       kernel = ScheduleNodeToKernel(node);
     }
     if (kernel == nullptr) {
-      MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << node->name_ << ", type: "
-                    << PrimitiveTypeName(prim_type);
+      MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << node->name_
+                    << ", type: " << PrimitiveTypeName(prim_type);
       return RET_ERROR;
     }
     kernel->set_is_model_output(IsContain(graph_output_node_indexes_, size_t(node_index)));

@@ -54,7 +54,7 @@ int ArgMinMaxOpenCLKernel::CheckSpecs() {
     MS_LOG(ERROR) << "Invalid axis " << param->axis_;
     return RET_ERROR;
   }
-  param->get_max_ = (Type() == PrimitiveType_ArgMax);
+  param->get_max_ = (Type() == PrimitiveType_ArgMaxFusion);
   return RET_OK;
 }
 
