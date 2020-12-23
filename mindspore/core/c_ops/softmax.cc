@@ -25,14 +25,14 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void SoftMax::set_axis(const std::vector<int64_t> &axis) { this->AddAttr(kAxis, MakeValue(axis)); }
+void Softmax::set_axis(const std::vector<int64_t> &axis) { this->AddAttr(kAxis, MakeValue(axis)); }
 
-std::vector<int64_t> SoftMax::get_axis() const {
+std::vector<int64_t> Softmax::get_axis() const {
   auto value_ptr = GetAttr(kAxis);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
-void SoftMax::Init(const int64_t axis) {
+void Softmax::Init(const int64_t axis) {
   auto op_name = this->name();
   std::vector<int64_t> axis_vec = {axis};
   CheckAndConvertUtils::CheckInteger("axis_len", axis_vec.size(), kEqual, 1, op_name);
@@ -45,10 +45,10 @@ void SoftMax::Init(const int64_t axis) {
 
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto softmax_prim = primitive->cast<PrimSoftMaxPtr>();
-  MS_EXCEPTION_IF_NULL(softmax_prim);
-  auto op_name = softmax_prim->name();
-  auto axis = softmax_prim->get_axis();
+  auto Softmax_prim = primitive->cast<PrimSoftmaxPtr>();
+  MS_EXCEPTION_IF_NULL(Softmax_prim);
+  auto op_name = Softmax_prim->name();
+  auto axis = Softmax_prim->get_axis();
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->GetShapeTrack(), op_name);
   auto rank = in_shape.size();
   for (auto &item : axis) {
@@ -68,12 +68,12 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   return TypeIdToType(infer_type);
 }
 
-AbstractBasePtr SoftMaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr SoftmaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
                                                     InferShape(primitive, input_args)->shape());
 }
 
-REGISTER_PRIMITIVE_EVAL_IMPL(SoftMax, prim::kPrimSoftMax, SoftMaxInfer);
-REGISTER_PRIMITIVE_C(kNameSoftMax, SoftMax);
+REGISTER_PRIMITIVE_EVAL_IMPL(Softmax, prim::kPrimSoftmax, SoftmaxInfer);
+REGISTER_PRIMITIVE_C(kNameSoftmax, Softmax);
 }  // namespace mindspore

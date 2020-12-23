@@ -234,9 +234,9 @@ void CheckAndConvertUtils::Check(const string &arg_name, int arg_value, CompareE
                                << " but got " << arg_value;
 }
 template <typename T>
-void CheckAndConvertUtils::Check(const string &arg_name, const std::vector<T> &arg_value,
-                                 CompareEnum compare_type, const string &value_name, const std::vector<T> &value,
-                                 const string &prim_name, ExceptionType exception_type) {
+void CheckAndConvertUtils::Check(const string &arg_name, const std::vector<T> &arg_value, CompareEnum compare_type,
+                                 const string &value_name, const std::vector<T> &value, const string &prim_name,
+                                 ExceptionType exception_type) {
   if (compare_type != kEqual) {
     auto iter = kCompareToString.find(compare_type);
     if (iter != kCompareToString.end()) {

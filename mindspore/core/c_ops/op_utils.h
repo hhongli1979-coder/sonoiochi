@@ -182,6 +182,11 @@ constexpr auto kWindowSize = "window_size";
 constexpr auto kPaddings = "paddings";
 constexpr auto kInput_size = "input_size";
 constexpr auto kHidden_size = "hidden_size";
+constexpr auto kChannelShared = "channel_shared";
+constexpr auto kSlope = "slope";
+constexpr auto kBase = "base";
+constexpr auto kConstantValue = "constant_value";
+constexpr auto kSizeSplits = "size_splits";
 
 const std::set<TypeId> common_valid_types = {
   kNumberTypeInt8,   kNumberTypeInt16,  kNumberTypeInt32,   kNumberTypeInt64,   kNumberTypeUInt8,  kNumberTypeUInt16,

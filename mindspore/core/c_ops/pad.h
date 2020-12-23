@@ -29,6 +29,7 @@ constexpr auto kNamePad = "Pad";
 class Pad : public PrimitiveC {
  public:
   Pad() : PrimitiveC(kNamePad) { InitIOName({"x"}, {"y"}); }
+  explicit Pad(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x"}, {"y"}); }
   ~Pad() = default;
   MS_DECLARE_PARENT(Pad, PrimitiveC);
   void Init(const std::vector<int64_t> &paddings);

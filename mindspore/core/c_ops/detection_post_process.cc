@@ -22,8 +22,8 @@ namespace mindspore {
 void DetectionPostProcess::Init(const int64_t inputSize, const std::vector<float> &scale, const float NmsIouThreshold,
                                 const float NmsScoreThreshold, const int64_t MaxDetections,
                                 const int64_t DetectionsPerClass, const int64_t MaxClassesPerDetection,
-                                const int64_t NumClasses, const bool UseRegularNms,
-                                const bool OutQuantized, const Format &format) {
+                                const int64_t NumClasses, const bool UseRegularNms, const bool OutQuantized,
+                                const Format &format) {
   set_input_size(inputSize);
   set_scale(scale);
   set_nms_iou_threshold(NmsIouThreshold);
@@ -88,7 +88,9 @@ int64_t DetectionPostProcess::get_max_classes_per_detection() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-void DetectionPostProcess::set_num_classes(const int64_t NumClasses) { this->AddAttr(kNumClasses, MakeValue(NumClasses)); }
+void DetectionPostProcess::set_num_classes(const int64_t NumClasses) {
+  this->AddAttr(kNumClasses, MakeValue(NumClasses));
+}
 int64_t DetectionPostProcess::get_num_classes() const {
   auto value_ptr = this->GetAttr(kNumClasses);
   return GetValue<int64_t>(value_ptr);

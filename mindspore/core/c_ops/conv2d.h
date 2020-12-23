@@ -30,9 +30,10 @@ constexpr auto kNameConv2D = "Conv2D";
 class Conv2D : public PrimitiveC {
  public:
   Conv2D() : PrimitiveC(kNameConv2D) { InitIOName({"x", "w"}, {"output"}); }
+  explicit Conv2D(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x", "w"}, {"output"}); }
   ~Conv2D() = default;
   MS_DECLARE_PARENT(Conv2D, PrimitiveC);
-  void Init(int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode = 1,
+  void Init(int64_t in_channel, int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode = 1,
             const PadMode &pad_mode = VALID, const std::vector<int64_t> &pad = {0, 0, 0, 0},
             const std::vector<int64_t> &stride = {1, 1, 1, 1}, const std::vector<int64_t> &dilation = {1, 1, 1, 1},
             int64_t group = 1, const Format &format = NCHW);
@@ -43,6 +44,7 @@ class Conv2D : public PrimitiveC {
   void set_pad(const std::vector<int64_t> &pad);
   void set_mode(int64_t mode);
   void set_group(int64_t group);
+  void set_in_channel(int64_t in_channel);
   void set_out_channel(int64_t out_channel);
   void set_format(const Format &format);
   std::vector<int64_t> get_kernel_size() const;
@@ -52,6 +54,7 @@ class Conv2D : public PrimitiveC {
   std::vector<int64_t> get_pad() const;
   int64_t get_mode() const;
   int64_t get_group() const;
+  int64_t get_in_channel() const;
   int64_t get_out_channel() const;
   Format get_format() const;
 };

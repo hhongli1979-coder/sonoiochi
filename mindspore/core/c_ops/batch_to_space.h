@@ -30,10 +30,10 @@ class BatchToSpace : public PrimitiveC {
   BatchToSpace() : PrimitiveC(kNameBatchToSpace) {}
   ~BatchToSpace() = default;
   MS_DECLARE_PARENT(BatchToSpace, PrimitiveC);
-  void Init(const int64_t block_size, const std::vector<int64_t> &crops);
-  void set_block_size(const int64_t block_size);
+  void Init(const std::vector<int64_t> &block_size, const std::vector<int64_t> &crops);
+  void set_block_size(const std::vector<int64_t> &block_size);
   void set_crops(const std::vector<int64_t> &crops);
-  int64_t get_block_size();
+  std::vector<int64_t> get_block_size() const;
   std::vector<int64_t> get_crops() const;
 };
 

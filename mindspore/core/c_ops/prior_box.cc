@@ -101,8 +101,8 @@ float PriorBox::get_offset() {
 
 void PriorBox::Init(const std::vector<int64_t> &min_sizes, const std::vector<int64_t> &max_sizes,
                     const std::vector<float> &aspect_ratios, const std::vector<float> &variances,
-                    const int64_t image_size_w, const int64_t image_size_h, const float step_w,
-                    const float step_h, const bool clip, const bool flip, const float offset) {
+                    const int64_t image_size_w, const int64_t image_size_h, const float step_w, const float step_h,
+                    const bool clip, const bool flip, const float offset) {
   this->set_min_sizes(min_sizes);
   this->set_max_sizes(max_sizes);
   this->set_aspect_ratios(aspect_ratios);

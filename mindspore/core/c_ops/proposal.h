@@ -31,8 +31,8 @@ class Proposal : public PrimitiveC {
   MS_DECLARE_PARENT(Proposal, PrimitiveC);
 
   void Init(const float feat_stride, const float base_size, const float min_size, const std::vector<float> &ratio,
-            const std::vector<float> &scale, const int64_t pre_nms_topn,
-            const int64_t post_nms_topn, const float nms_thresh);
+            const std::vector<float> &scale, const int64_t pre_nms_topn, const int64_t post_nms_topn,
+            const float nms_thresh);
   void set_feat_stride(const float feat_stride);
   void set_base_size(const float base_size);
   void set_min_size(const float min_size);

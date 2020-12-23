@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/fusion/full_connection.h"
+#include "c_ops/fusion/full_connection_fusion.h"
 #include <string>
 #include "c_ops/op_utils.h"
 
