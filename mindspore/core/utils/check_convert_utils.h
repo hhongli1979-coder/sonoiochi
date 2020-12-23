@@ -85,7 +85,7 @@ enum EltwiseMode : int64_t { PROD = 0, SUM = 1, MAXIMUM = 2, ELTWISEMODE_UNKNOW 
 
 enum Reduction : int64_t { REDUCTION_SUM = 0, MEAN = 1, NONE = 2 };
 
-enum PadMode : int64_t { VALID = 0, SAME = 1, PAD = 2 };
+enum PadMode : int64_t { PAD = 0, SAME = 1, VALID = 2 };
 
 enum RoundMode : int64_t {
   FLOOR = 0,
