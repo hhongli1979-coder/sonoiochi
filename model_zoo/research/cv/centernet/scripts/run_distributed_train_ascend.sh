@@ -27,9 +27,8 @@ CUR_DIR=`pwd`
 python ${CUR_DIR}/scripts/ascend_distributed_launcher/get_distribute_train_cmd.py \
     --run_script_dir=${CUR_DIR}/train.py \
     --hyper_parameter_config_dir=${CUR_DIR}/scripts/ascend_distributed_launcher/hyper_parameter_config.ini \
-    --data_dir=$1 \
-    --mindrecord_dir=$2 \
-    --hccl_config_dir=$3 \
+    --mindrecord_dir=$1 \
+    --hccl_config_dir=$2 \
     --hccl_time_out=1200 \
     --cmd_file=distributed_cmd.sh
 
