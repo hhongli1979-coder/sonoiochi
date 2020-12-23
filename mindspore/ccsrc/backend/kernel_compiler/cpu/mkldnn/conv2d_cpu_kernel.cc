@@ -110,6 +110,7 @@ Conv2dCPUKernel::~Conv2dCPUKernel() {
 void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   group_size = LongToSize(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, GROUP));
   MS_LOG(INFO) <<"group_size:"<<group_size;
+  ctx = session::Context::GetInstance();
   if (group_size == 1) {
     MS_EXCEPTION_IF_NULL(kernel_node);
     src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
@@ -165,7 +166,6 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
       MS_LOG(EXCEPTION) << "get padding failed";
     }
 
-    ctx = session::Context::GetInstance();
     thread_count_ = ctx->GetThreadCount();
     conv_param_ = reinterpret_cast<ConvParameter *>(malloc(sizeof(ConvParameter)));
     conv_param_->kernel_h_ = weight_shape[2];
