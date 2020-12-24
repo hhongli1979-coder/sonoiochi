@@ -97,6 +97,16 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
                       << MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH)
                       << ", please call 'context.set_context(max_call_depth=value)' to adjust this value.";
   }
+  // Analysis for isolate nodes first, as some validation check in FuncGraph is isolate nodes;
+  for (const auto &node : fg->GetIsolateNodesInOrder()) {
+    AnfNodeConfigPtr node_conf = engine->MakeConfig(node, graph_context_);
+    MS_LOG(DEBUG) << "Analysis isolate_node begin, func graph: " << fg.get() << fg->ToString()
+                  << ", node_conf: " << node_conf->ToString();
+    auto isolate_base = engine->GetEvaluatedValue(node_conf)->abstract();
+    MS_LOG(DEBUG) << "Analysis isolate_node end, func graph: " << fg.get() << fg->ToString()
+                  << ", node_conf: " << node_conf->ToString() << ", abstract: " << isolate_base->ToString();
+  }
+
   const auto &all_nodes = TopoSort(func_node, SuccIncoming, [&fg](const AnfNodePtr &node) -> IncludeType {
     if (node->func_graph() != fg || node->isa<ValueNode>()) {
       return EXCLUDE;
@@ -118,15 +128,6 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
                     << ", abstract: " << ret_base->ToString()
                     << ", flag: " << node_eval_result->HasIsolateNodesPropagateCNodeFlag();
     }
-  }
-  // Analysis for isolate nodes;
-  for (auto &node : fg->isolate_nodes()) {
-    AnfNodeConfigPtr node_conf = engine->MakeConfig(node, graph_context_);
-    MS_LOG(DEBUG) << "Analysis isolate_node begin, func graph: " << fg.get() << fg->ToString()
-                  << ", node_conf: " << node_conf->ToString();
-    auto isolate_base = engine->GetEvaluatedValue(node_conf)->abstract();
-    MS_LOG(DEBUG) << "Analysis isolate_node end, func graph: " << fg.get() << fg->ToString()
-                  << ", node_conf: " << node_conf->ToString() << ", abstract: " << isolate_base->ToString();
   }
   engine->DecreaseFunctionCallDepth();
 

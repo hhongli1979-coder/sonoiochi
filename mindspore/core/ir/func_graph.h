@@ -375,6 +375,9 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // Clear isolate nodes.
   void ClearIsolateNodes() { isolate_nodes_.clear(); }
 
+  // Get isolate nodes with order as OrderList.
+  const std::vector<AnfNodePtr> GetIsolateNodesInOrder() const;
+
   bool stub() const { return stub_; }
   void set_stub(bool stub) { stub_ = stub; }
   static void set_drawer(Drawer drawer) { drawer_ = drawer; }

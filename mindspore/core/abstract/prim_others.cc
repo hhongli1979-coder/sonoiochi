@@ -167,7 +167,9 @@ AbstractBasePtr InferImplDepend(const AnalysisEnginePtr &, const PrimitivePtr &p
   if (args_spec_list.empty()) {
     MS_LOG(EXCEPTION) << primitive->name() << " input args size should be at lest 1, but got 0";
   }
-  auto depends = args_spec_list[0]->Broaden();
+  auto depends = args_spec_list[0];
+  // Don't broaden as it may be the form of Depend(ValueNode, CNodeWithIsolateNodesPropagate),
+  // so the CNode use this Depend() as input may depend on the constant value in the ValueNode.
   return depends;
 }
 
