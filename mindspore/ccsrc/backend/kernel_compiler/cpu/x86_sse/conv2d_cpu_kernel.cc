@@ -293,20 +293,20 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     auto origin_weight = reinterpret_cast<float *>(inputs[1]->addr);
     dst_ptr = reinterpret_cast<float *>(outputs[0]->addr);
 
-    //    size_t cmp_size = 1;
-    //    for (size_t i = 0; i < weight_shape.size(); ++i) {
-    //      cmp_size = cmp_size * weight_shape[i];
-    //    }
-    //    bool same = memcmp(weight_cmp_, origin_weight, cmp_size * sizeof(float));
-    //    if(!same) {
-    int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
-    t1 = std::chrono::steady_clock::now();
-    RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
-                        conv_param_->input_channel_ * kernel_plane);
-    t2 = std::chrono::steady_clock::now();
-    MS_LOG(INFO) << "RowMajor2Col16Major cost time:" << std::chrono::duration<double, std::micro>(t2 - t1).count();
-    //      memcpy(weight_cmp_, origin_weight, cmp_size * sizeof(float));
-    //    }
+    size_t cmp_size = 1;
+    for (size_t i = 0; i < weight_shape.size(); ++i) {
+      cmp_size = cmp_size * weight_shape[i];
+    }
+    bool same = memcmp(weight_cmp_, origin_weight, cmp_size * sizeof(float));
+    if(!same) {
+      int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
+      t1 = std::chrono::steady_clock::now();
+      RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
+                          conv_param_->input_channel_ * kernel_plane);
+      t2 = std::chrono::steady_clock::now();
+      MS_LOG(INFO) << "RowMajor2Col16Major cost time:" << std::chrono::duration<double, std::micro>(t2 - t1).count();
+      memcpy(weight_cmp_, origin_weight, cmp_size * sizeof(float));
+    }
 
     t1 = std::chrono::steady_clock::now();
     auto ret = ParallelLaunch(ctx->GetThreadPoolPtr(), ConvolutionRun, this, thread_count_);
