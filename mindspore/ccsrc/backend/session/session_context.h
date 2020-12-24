@@ -45,7 +45,6 @@ class Context : public pipeline::ResourceBase {
   ThreadPool* GetThreadPoolPtr(){ return thread_pool_;}
   size_t GetThreadCount(){ return thread_count_;}
   void InitThreadPool();
-  void AddLog(std::string txt);
 
  private:
   std::vector<FuncGraphManagerPtr> manager_list_;
