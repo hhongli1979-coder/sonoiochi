@@ -59,6 +59,12 @@ void ConvFp32(const float *input_data, float *packed_input, const float *packed_
 // #else
 //       RowMajor2Col12Major(gemm_input, col_major_gemm_input, cal_num, deep);
 // #endif
+      printf("deep * cal_num: %d ",deep * cal_num);
+      int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
+      const int oc_block = C16NUM;
+      int oc_block_num = (conv_param_->output_channel_ + oc_block -1 / oc_block);
+      int pack_weight_size = oc_block_num * conv_param_->input_channel_ * kernel_plane;
+      printf("pack_weight_size: %d ",pack_weight_size);
       MatMulOpt(col_major_gemm_input, packed_weight, gemm_output, bias_data, conv_param->act_type_, deep, real_cal_num,
                 out_channel, out_channel, OutType_Nhwc);
     }
