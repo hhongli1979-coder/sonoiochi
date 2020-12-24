@@ -301,7 +301,7 @@ bool Conv2dCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     if(!same) {
       int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
       t1 = std::chrono::steady_clock::now();
-      RowMajor2Col16Major(origin_weight, packed_weight_, conv_param_->output_channel_,
+      RowMajor2Col16Major(origin _weight, packed_weight_, conv_param_->output_channel_,
                           conv_param_->input_channel_ * kernel_plane);
       t2 = std::chrono::steady_clock::now();
       MS_LOG(INFO) << "RowMajor2Col16Major cost time:" << std::chrono::duration<double, std::micro>(t2 - t1).count();
