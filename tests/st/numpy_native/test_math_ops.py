@@ -20,7 +20,7 @@ import numpy as onp
 import mindspore.numpy as mnp
 
 from .utils import rand_int, rand_bool, run_binop_test, run_unary_test, run_multi_test, \
-    run_single_test, match_res, match_array, match_meta
+    run_single_test, match_res, match_array, match_meta, match_all_arrays
 
 class Cases():
     def __init__(self):
@@ -351,21 +351,64 @@ def test_std():
     run_single_test(mnp_std, onp_std, arr2, error=1e-5)
 
 
+def mnp_nanstd(x):
+    a = mnp.nanstd(x)
+    b = mnp.nanstd(x, axis=None)
+    c = mnp.nanstd(x, axis=0)
+    d = mnp.nanstd(x, axis=1)
+    e = mnp.nanstd(x, axis=(-1, 1))
+    f = mnp.nanstd(x, axis=(0, 1, 2))
+    g = mnp.nanstd(x, axis=None, ddof=1, keepdims=True)
+    h = mnp.nanstd(x, axis=0, ddof=1, keepdims=True)
+    i = mnp.nanstd(x, axis=(2), ddof=1, keepdims=True)
+    return a, b, c, d, e, f, g, h, i
+
+
+def onp_nanstd(x):
+    a = onp.nanstd(x)
+    b = onp.nanstd(x, axis=None)
+    c = onp.nanstd(x, axis=0)
+    d = onp.nanstd(x, axis=1)
+    e = onp.nanstd(x, axis=(-1, 1))
+    f = onp.nanstd(x, axis=(0, 1, 2))
+    g = onp.nanstd(x, axis=None, ddof=1, keepdims=True)
+    h = onp.nanstd(x, axis=0, ddof=1, keepdims=True)
+    i = onp.nanstd(x, axis=(2), ddof=1, keepdims=True)
+    return a, b, c, d, e, f, g, h, i
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_nanstd():
+    arr1 = rand_int(2, 3, 4, 5)
+    arr1[0][2][1][3] = onp.nan
+    arr1[1][0][2][4] = onp.nan
+    arr1[1][1][1][1] = onp.nan
+    arr2 = rand_int(4, 5, 4, 3, 3)
+    arr2[3][1][2][1][0] = onp.nan
+    arr2[1][1][1][1][1] = onp.nan
+    arr2[0][4][3][0][2] = onp.nan
+    run_single_test(mnp_nanstd, onp_nanstd, arr1, error=1e-5)
+    run_single_test(mnp_nanstd, onp_nanstd, arr2, error=1e-5)
+
+
 def mnp_var(x):
-    a = mnp.std(x)
-    b = mnp.std(x, axis=0)
-    c = mnp.std(x, axis=(0))
-    d = mnp.std(x, axis=(0, 1, 2))
-    e = mnp.std(x, axis=(-1, 1, 2), ddof=1, keepdims=True)
+    a = mnp.var(x)
+    b = mnp.var(x, axis=0)
+    c = mnp.var(x, axis=(0))
+    d = mnp.var(x, axis=(0, 1, 2))
+    e = mnp.var(x, axis=(-1, 1, 2), ddof=1, keepdims=True)
     return a, b, c, d, e
 
 
 def onp_var(x):
-    a = onp.std(x)
-    b = onp.std(x, axis=0)
-    c = onp.std(x, axis=(0))
-    d = onp.std(x, axis=(0, 1, 2))
-    e = onp.std(x, axis=(-1, 1, 2), ddof=1, keepdims=True)
+    a = onp.var(x)
+    b = onp.var(x, axis=0)
+    c = onp.var(x, axis=(0))
+    d = onp.var(x, axis=(0, 1, 2))
+    e = onp.var(x, axis=(-1, 1, 2), ddof=1, keepdims=True)
     return a, b, c, d, e
 
 
@@ -380,6 +423,41 @@ def test_var():
     arr2 = rand_int(4, 5, 4, 3, 3)
     run_single_test(mnp_var, onp_var, arr1, error=1e-5)
     run_single_test(mnp_var, onp_var, arr2, error=1e-5)
+
+
+def mnp_nanvar(x):
+    a = mnp.var(x)
+    b = mnp.var(x, axis=0)
+    c = mnp.var(x, axis=(0))
+    d = mnp.var(x, axis=(0, 1, 2))
+    e = mnp.var(x, axis=(-1, 1, 2), ddof=1, keepdims=True)
+    return a, b, c, d, e
+
+
+def onp_nanvar(x):
+    a = onp.var(x)
+    b = onp.var(x, axis=0)
+    c = onp.var(x, axis=(0))
+    d = onp.var(x, axis=(0, 1, 2))
+    e = onp.var(x, axis=(-1, 1, 2), ddof=1, keepdims=True)
+    return a, b, c, d, e
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_nanvar():
+    arr1 = rand_int(2, 3, 4, 5)
+    arr1[0][2][1][3] = onp.nan
+    arr1[1][0][2][4] = onp.nan
+    arr1[1][1][1][1] = onp.nan
+    arr2 = rand_int(4, 5, 4, 3, 3)
+    arr2[3][1][2][1][0] = onp.nan
+    arr2[1][1][1][1][1] = onp.nan
+    arr2[0][4][3][0][2] = onp.nan
+    run_single_test(mnp_nanvar, onp_nanvar, arr1, error=1e-5)
+    run_single_test(mnp_nanvar, onp_nanvar, arr2, error=1e-5)
 
 
 def mnp_average(x):
@@ -758,6 +836,116 @@ def test_log():
     run_unary_test(mnp.log, onp.log, test_case, error=1e-5)
 
 
+def mnp_log1p(x):
+    return mnp.log1p(x)
+
+
+def onp_log1p(x):
+    return onp.log1p(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_log1p():
+    run_unary_test(mnp_log1p, onp_log1p, test_case, error=1e-5)
+
+
+def mnp_logaddexp(x1, x2):
+    return mnp.logaddexp(x1, x2)
+
+
+def onp_logaddexp(x1, x2):
+    return onp.logaddexp(x1, x2)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_logaddexp():
+    test_case = [
+        onp.random.randint(1, 5, (2)).astype('float16'),
+        onp.random.randint(1, 5, (3, 2)).astype('float16'),
+        onp.random.randint(1, 5, (1, 3, 2)).astype('float16'),
+        onp.random.randint(1, 5, (5, 6, 3, 2)).astype('float16')]
+    for _, x1 in enumerate(test_case):
+        for _, x2 in enumerate(test_case):
+            expected = onp_logaddexp(x1, x2)
+            actual = mnp_logaddexp(mnp.asarray(x1), mnp.asarray(x2))
+            onp.testing.assert_almost_equal(actual.asnumpy().tolist(), expected.tolist(),
+                                            decimal=2)
+
+
+def mnp_log2(x):
+    return mnp.log2(x)
+
+
+def onp_log2(x):
+    return onp.log2(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_log2():
+    run_unary_test(mnp_log2, onp_log2, test_case, error=1e-5)
+
+
+def mnp_logaddexp2(x1, x2):
+    return mnp.logaddexp2(x1, x2)
+
+
+def onp_logaddexp2(x1, x2):
+    return onp.logaddexp2(x1, x2)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_logaddexp2():
+    test_case = [
+        onp.random.randint(1, 5, (2)).astype('float16'),
+        onp.random.randint(1, 5, (3, 2)).astype('float16'),
+        onp.random.randint(1, 5, (1, 3, 2)).astype('float16'),
+        onp.random.randint(1, 5, (5, 6, 3, 2)).astype('float16')]
+    for _, x1 in enumerate(test_case):
+        for _, x2 in enumerate(test_case):
+            expected = onp_logaddexp2(x1, x2)
+            actual = mnp_logaddexp2(mnp.asarray(x1), mnp.asarray(x2))
+            onp.testing.assert_almost_equal(actual.asnumpy().tolist(), expected.tolist(),
+                                            decimal=2)
+
+
+def mnp_log10(x):
+    return mnp.log10(x)
+
+
+def onp_log10(x):
+    return onp.log10(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_log10():
+    run_unary_test(mnp_log10, onp_log10, test_case, error=1e-5)
+
+
 def mnp_maximum(x1, x2):
     return mnp.maximum(x1, x2)
 
@@ -1088,6 +1276,78 @@ def test_expm1():
     run_unary_test(mnp_expm1, onp_expm1, test_case, error=5)
 
 
+def mnp_exp2(x):
+    return mnp.exp2(x)
+
+
+def onp_exp2(x):
+    return onp.exp2(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_exp2():
+    run_unary_test(mnp_exp2, onp_exp2, test_case, error=5)
+
+
+def mnp_kron(x, y):
+    return mnp.kron(x, y)
+
+
+def onp_kron(x, y):
+    return onp.kron(x, y)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_kron():
+    run_binop_test(mnp_kron, onp_kron, test_case)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_cross():
+    x = onp.arange(8).reshape(2, 2, 1, 2)
+    y = onp.arange(4).reshape(1, 2, 2)
+    match_res(mnp.cross, onp.cross, x, y)
+    match_res(mnp.cross, onp.cross, x, y, axisa=-3, axisb=1, axisc=2)
+    match_res(mnp.cross, onp.cross, x, y, axisa=-3, axisb=1, axisc=2, axis=1)
+    x = onp.arange(18).reshape(2, 3, 1, 3)
+    y = onp.arange(9).reshape(1, 3, 3)
+    match_res(mnp.cross, onp.cross, x, y)
+    match_res(mnp.cross, onp.cross, x, y, axisa=-3, axisb=1, axisc=2)
+    match_res(mnp.cross, onp.cross, x, y, axisa=-3, axisb=1, axisc=2, axis=1)
+
+
+def mnp_ceil(x):
+    return mnp.ceil(x)
+
+
+def onp_ceil(x):
+    return onp.ceil(x)
+
+
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_ceil():
+    run_unary_test(mnp_ceil, onp_ceil, test_case)
+
+
 def mnp_positive(x, out, where):
     return mnp.positive(x, out=out, where=where)
 
@@ -1156,6 +1416,299 @@ def test_cumsum():
                 onp.cumsum(x, dtype="bool"))
     match_array(mnp.cumsum(mnp.asarray(x), axis=-1).asnumpy(),
                 onp.cumsum(x, axis=-1))
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_promote_types():
+    assert mnp.promote_types(mnp.int32, mnp.bool_) == mnp.int32
+    assert mnp.promote_types(int, mnp.bool_) == mnp.int32
+    assert mnp.promote_types("float32", mnp.int64) == mnp.float32
+    assert mnp.promote_types(mnp.int64, mnp.float16) == mnp.float16
+    assert mnp.promote_types(int, float) == mnp.float32
+
+
+def mnp_diff(input_tensor):
+    a = mnp.diff(input_tensor, 2, append=3.0)
+    b = mnp.diff(input_tensor, 4, prepend=6, axis=-2)
+    c = mnp.diff(input_tensor, 0, append=3.0, axis=-1)
+    d = mnp.diff(input_tensor, 10, prepend=6)
+    e = mnp.diff(input_tensor, 1, prepend=input_tensor)
+    f = mnp.ediff1d(input_tensor, to_end = input_tensor)
+    g = mnp.ediff1d(input_tensor)
+    h = mnp.ediff1d(input_tensor, to_begin=3)
+    return a, b, c, d, e, f, g, h
+
+
+def onp_diff(input_array):
+    a = onp.diff(input_array, 2, append=3.0)
+    b = onp.diff(input_array, 4, prepend=6, axis=-2)
+    c = onp.diff(input_array, 0, append=3.0, axis=-1)
+    d = onp.diff(input_array, 10, prepend=6)
+    e = onp.diff(input_array, 1, prepend=input_array)
+    f = onp.ediff1d(input_array, to_end = input_array)
+    g = onp.ediff1d(input_array)
+    h = onp.ediff1d(input_array, to_begin=3)
+    return a, b, c, d, e, f, g, h
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_diff():
+    arr = rand_int(3, 4, 5)
+    match_res(mnp_diff, onp_diff, arr)
+    arr = rand_int(1, 4, 6, 3)
+    match_res(mnp_diff, onp_diff, arr)
+
+
+def mnp_arcsin(x):
+    return mnp.arcsin(x)
+
+
+def onp_arcsin(x):
+    return onp.arcsin(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_arcsin():
+    arr = onp.random.uniform(-1, 1, 12).astype('float32')
+    onp_asin = onp_arcsin(arr)
+    mnp_asin = mnp_arcsin(mnp.asarray(arr))
+    match_array(mnp_asin.asnumpy(), onp_asin, error=5)
+
+
+def mnp_arccos(x):
+    return mnp.arccos(x)
+
+
+def onp_arccos(x):
+    return onp.arccos(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_arccos():
+    arr = onp.random.uniform(-1, 1, 12).astype('float32')
+    onp_acos = onp_arccos(arr)
+    mnp_acos = mnp_arccos(mnp.asarray(arr))
+    match_array(mnp_acos.asnumpy(), onp_acos, error=5)
+
+
+def mnp_convolve(mode):
+    a = mnp.convolve([1, 2, 3, 4, 5], 2, mode=mode)
+    b = mnp.convolve([1, 2, 3, 4, 5], [2, 3], mode=mode)
+    c = mnp.convolve([1 ,2], [2, 5, 10], mode=mode)
+    d = mnp.convolve(mnp.array([1, 2, 3, 4, 5]), mnp.array([1, 2, 3, 4, 5]), mode=mode)
+    e = mnp.convolve([1, 2, 3, 4, 5], 2, mode=mode)
+    return a, b, c, d, e
+
+
+def onp_convolve(mode):
+    a = onp.convolve([1, 2, 3, 4, 5], 2, mode=mode)
+    b = onp.convolve([1, 2, 3, 4, 5], [2, 3], mode=mode)
+    c = onp.convolve([1 ,2], [2, 5, 10], mode=mode)
+    d = onp.convolve(onp.array([1, 2, 3, 4, 5]), onp.array([1, 2, 3, 4, 5]), mode=mode)
+    e = onp.convolve([1, 2, 3, 4, 5], 2, mode=mode)
+    return a, b, c, d, e
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_convolve():
+    for mode in ['full', 'same', 'valid']:
+        mnp_res = mnp_convolve(mode)
+        onp_res = onp_convolve(mode)
+        match_all_arrays(mnp_res, onp_res)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_trapz():
+    y = rand_int(2, 3, 4, 5)
+    match_res(mnp.trapz, onp.trapz, y)
+    match_res(mnp.trapz, onp.trapz, y, x=[-5, -3, 0, 7, 10])
+    match_res(mnp.trapz, onp.trapz, y, dx=2, axis=3)
+    match_res(mnp.trapz, onp.trapz, y, x=[1, 5, 6, 9], dx=3, axis=-2)
+
+
+def mnp_gcd(x, y):
+    return mnp.gcd(x, y)
+
+
+def onp_gcd(x, y):
+    return onp.gcd(x, y)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_gcd():
+    x = onp.arange(-12, 12).reshape(2, 3, 4)
+    y = onp.arange(24).reshape(2, 3, 4)
+    match_res(mnp_gcd, onp_gcd, x, y)
+
+
+def mnp_lcm(x, y):
+    return mnp.lcm(x, y)
+
+
+def onp_lcm(x, y):
+    return onp.lcm(x, y)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_lcm():
+    x = onp.arange(-12, 12).reshape(2, 3, 4)
+    y = onp.arange(24).reshape(2, 3, 4)
+    match_res(mnp_lcm, onp_lcm, x, y)
+
+
+def mnp_nansum(x):
+    a = mnp.nansum(x)
+    b = mnp.nansum(x, keepdims=True)
+    c = mnp.nansum(x, axis=-2)
+    d = mnp.nansum(x, axis=0, keepdims=True)
+    e = mnp.nansum(x, axis=(-2, 3))
+    f = mnp.nansum(x, axis=(-3, -1), keepdims=True)
+    return a, b, c, d, e, f
+
+
+def onp_nansum(x):
+    a = onp.nansum(x)
+    b = onp.nansum(x, keepdims=True)
+    c = onp.nansum(x, axis=-2)
+    d = onp.nansum(x, axis=0, keepdims=True)
+    e = onp.nansum(x, axis=(-2, 3))
+    f = onp.nansum(x, axis=(-3, -1), keepdims=True)
+    return a, b, c, d, e, f
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_nansum():
+    x = rand_int(2, 3, 4, 5)
+    x[0][2][1][3] = onp.nan
+    x[1][0][2][4] = onp.nan
+    x[1][1][1][1] = onp.nan
+    run_multi_test(mnp_nansum, onp_nansum, (x,))
+
+
+def mnp_nanmean(x):
+    a = mnp.nanmean(x)
+    b = mnp.nanmean(x, keepdims=True)
+    c = mnp.nanmean(x, axis=-2)
+    d = mnp.nanmean(x, axis=0, keepdims=True)
+    e = mnp.nanmean(x, axis=(-2, 3))
+    f = mnp.nanmean(x, axis=(-3, -1), keepdims=True)
+    return a, b, c, d, e, f
+
+
+def onp_nanmean(x):
+    a = onp.nanmean(x)
+    b = onp.nanmean(x, keepdims=True)
+    c = onp.nanmean(x, axis=-2)
+    d = onp.nanmean(x, axis=0, keepdims=True)
+    e = onp.nanmean(x, axis=(-2, 3))
+    f = onp.nanmean(x, axis=(-3, -1), keepdims=True)
+    return a, b, c, d, e, f
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_nanmean():
+    x = rand_int(2, 3, 4, 5)
+    x[0][2][1][3] = onp.nan
+    x[1][0][2][4] = onp.nan
+    x[1][1][1][1] = onp.nan
+    run_multi_test(mnp_nanmean, onp_nanmean, (x,))
+
+
+def mnp_mean(*arrs):
+    arr1 = arrs[0]
+    arr2 = arrs[1]
+    arr3 = arrs[2]
+    arr4 = arrs[3]
+    a = mnp.mean(arr1)
+    b = mnp.mean(arr2, keepdims=True)
+    c = mnp.mean(arr3, keepdims=False)
+    d = mnp.mean(arr4, axis=0)
+    e = mnp.mean(arr2, axis=0, keepdims=True)
+    f = mnp.mean(arr2, axis=-1)
+    g = mnp.mean(arr3, axis=-1, keepdims=True)
+    h = mnp.mean(arr4, axis=(0, -1))
+    i = mnp.mean(arr4, axis=(-4, -3, -2, -1), keepdims=True)
+    j = mnp.mean(arr4, axis=(-4, 2))
+    k = mnp.mean(arr4, axis=(1, 2, 3), keepdims=True)
+    return a, b, c, d, e, f, g, h, i, j, k
+
+
+def onp_mean(*arrs):
+    arr1 = arrs[0]
+    arr2 = arrs[1]
+    arr3 = arrs[2]
+    arr4 = arrs[3]
+    a = onp.mean(arr1)
+    b = onp.mean(arr2, keepdims=True)
+    c = onp.mean(arr3, keepdims=False)
+    d = onp.mean(arr4, axis=0)
+    e = onp.mean(arr2, axis=0, keepdims=True)
+    f = onp.mean(arr2, axis=-1)
+    g = onp.mean(arr3, axis=-1, keepdims=True)
+    h = onp.mean(arr4, axis=(0, -1))
+    i = onp.mean(arr4, axis=(-4, -3, -2, -1), keepdims=True)
+    j = onp.mean(arr4, axis=(-4, 2))
+    k = onp.mean(arr4, axis=(1, 2, 3), keepdims=True)
+    return a, b, c, d, e, f, g, h, i, j, k
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_mean():
+    run_multi_test(mnp_mean, onp_mean, test_case.arrs)
+    run_multi_test(mnp_mean, onp_mean, test_case.expanded_arrs)
+    run_multi_test(mnp_mean, onp_mean, test_case.scalars)
+    run_multi_test(mnp_mean, onp_mean, test_case.empty_arrs)
 
 
 @pytest.mark.level1

@@ -1058,6 +1058,36 @@ def test_split():
                 match_array(expect, actual.asnumpy())
 
 
+def mnp_array_split(input_tensor):
+    a = mnp.array_split(input_tensor, indices_or_sections=4, axis=2)
+    b = mnp.array_split(input_tensor, indices_or_sections=3, axis=1)
+    c = mnp.array_split(input_tensor, indices_or_sections=6)
+    return a, b, c
+
+
+def onp_array_split(input_array):
+    a = onp.array_split(input_array, indices_or_sections=4, axis=2)
+    b = onp.array_split(input_array, indices_or_sections=3, axis=1)
+    c = onp.array_split(input_array, indices_or_sections=6)
+    return a, b, c
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_array_split():
+    onp_arr = onp.random.randint(1, 5, size=(9, 7, 13)).astype('float32')
+    mnp_arr = mnp.asarray(onp_arr)
+    o_split = onp_split(onp_arr)
+    m_split = mnp_split(mnp_arr)
+    for expect_lst, actual_lst in zip(o_split, m_split):
+        for expect, actual in zip(expect_lst, actual_lst):
+            match_array(expect, actual.asnumpy())
+
+
 def mnp_vsplit(input_tensor):
     a = mnp.vsplit(input_tensor, indices_or_sections=3)
     b = mnp.vsplit(input_tensor, indices_or_sections=(-10, -4, 5, 10))
@@ -1248,6 +1278,29 @@ def test_repeat():
     run_multi_test(mnp_repeat, onp_repeat, (x,))
 
 
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_select():
+    choicelist = rand_int(2, 3, 4, 5)
+    condlist = choicelist > 2
+    match_res(mnp.select, onp.select, condlist, choicelist)
+    match_res(mnp.select, onp.select, condlist, choicelist, default=10)
+
+    condlist = rand_bool(5, 4, 1, 3)
+    choicelist = rand_int(5, 3)
+    match_res(mnp.select, onp.select, condlist, choicelist)
+    match_res(mnp.select, onp.select, condlist, choicelist, default=10)
+
+    condlist = rand_bool(3, 1, 7)
+    choicelist = rand_int(3, 5, 2, 1)
+    match_res(mnp.select, onp.select, condlist, choicelist)
+    match_res(mnp.select, onp.select, condlist, choicelist, default=10)
+
+
 class ReshapeExpandSqueeze(Cell):
     def __init__(self):
         super(ReshapeExpandSqueeze, self).__init__()
@@ -1401,3 +1454,41 @@ def test_tensor_swapaxes():
     with pytest.raises(ValueError):
         tensor_list = tensor_list.swapaxes(0, 3)
     assert tensor_list.swapaxes(0, 1).shape == (3, 2)
+
+
+def mnp_rot90(input_tensor):
+    a = mnp.rot90(input_tensor)
+    b = mnp.rot90(input_tensor, 2)
+    c = mnp.rot90(input_tensor, 3)
+    d = mnp.rot90(input_tensor, 4)
+    e = mnp.rot90(input_tensor, 5, (0, -1))
+    f = mnp.rot90(input_tensor, 1, (2, 0))
+    g = mnp.rot90(input_tensor, -3, (-1, -2))
+    h = mnp.rot90(input_tensor, 3, (2, 1))
+    return a, b, c, d, e, f, g, h
+
+
+def onp_rot90(input_array):
+    a = onp.rot90(input_array)
+    b = onp.rot90(input_array, 2)
+    c = onp.rot90(input_array, 3)
+    d = onp.rot90(input_array, 4)
+    e = onp.rot90(input_array, 5, (0, -1))
+    f = onp.rot90(input_array, 1, (2, 0))
+    g = onp.rot90(input_array, -3, (-1, -2))
+    h = onp.rot90(input_array, 3, (2, 1))
+    return a, b, c, d, e, f, g, h
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_rot90():
+    onp_array = rand_int(3, 4, 5).astype('float32')
+    mnp_array = mnp.asarray(onp_array)
+    o_rot = onp_rot90(onp_array)
+    m_rot = mnp_rot90(mnp_array)
+    check_all_results(o_rot, m_rot)

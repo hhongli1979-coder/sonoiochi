@@ -27,20 +27,20 @@ from .dtypes import nan, pi
 
 from .array_creations import asarray_const, ones, zeros, empty, full, full_like
 from .array_ops import where as where_
-from .array_ops import ravel, expand_dims
+from .array_ops import ravel, expand_dims, moveaxis, concatenate
 
 from .utils_const import _infer_out_shape, _check_axis_valid, _get_device, \
     _check_shape_aligned, _raise_type_error, _check_same_type, _check_is_float, \
     _raise_value_error, _check_matmul_shapes, _promote, _check_axis_type, _canonicalize_axis, \
-    _max, _is_shape_empty, _check_is_int, _expanded_shape, _check_axis_in_range
+    _max, _is_shape_empty, _type_convert, _check_is_int, _check_dtype, _list_comprehensions, \
+    _tuple_setitem, _add_unit_axes, _seq_prod, _check_axis_in_range, _make_tensor, _expanded_shape
 from .utils import _is_scalar, _expand, _broadcast_to, _broadcast_to_shape, _get_size, \
-    _check_input_tensor
+    _check_input_tensor, _to_tensor, _isnan
 
 
 ZERO_TENSOR = asarray_const(0)
 
 
-_mean_default = P.ReduceMean()
 _mean_keepdims = P.ReduceMean(True)
 _matmul = P.MatMul(False, False)
 _matmul_T = P.MatMul(False, True)
@@ -51,6 +51,8 @@ _reduce_min_keepdims = P.ReduceMin(True)
 _reduce_max_default = P.ReduceMax()
 _reduce_max_keepdims = P.ReduceMax(True)
 _cumsum_default = P.CumSum()
+_concat = P.Concat(-1)
+
 
 def absolute(x, out=None, where=True, dtype=None):
     """
@@ -751,34 +753,7 @@ def mean(a, axis=None, keepdims=False, dtype=None):
         >>> print(output)
         2.5
     """
-
-    axis = _check_axis_valid(axis, F.rank(a))
-    shape_a = F.shape(a)
-    if dtype is None:
-        dtype = F.dtype(a)
-
-    if _is_shape_empty(shape_a):
-        if keepdims:
-            shape_out = _shape_reduced_keepdims(shape_a, axis)
-        else:
-            shape_out = _shape_reduced(shape_a, axis)
-        if _is_shape_empty(shape_out):
-            return empty(F.dtype(a), shape_out)
-        return full(shape_out, nan, dtype)
-
-    if _is_scalar(shape_a):
-        if keepdims:
-            return a
-        shape_out = _shape_reduced(shape_a, axis)
-        return F.reshape(a, shape_out)
-
-    if keepdims:
-        res = _mean_keepdims(a, axis)
-    else:
-        res = _mean_default(a, axis)
-    if not _check_same_type(dtype, F.dtype(res)):
-        res = F.cast(res, dtype)
-    return res
+    return _reduce(a, P.ReduceMean(keepdims), axis=axis, keepdims=keepdims, dtype=dtype)
 
 
 def inner(a, b):
@@ -964,13 +939,19 @@ def tensordot(a, b, axes=2):
     non-negative integer_like scalar, `N`; if it is such, then the last `N` dimensions of
     `a` and the first `N` dimensions of `b` are summed over.
     Three common use cases are:
+<<<<<<< HEAD
 
+=======
+>>>>>>> Add new np interfaces and add graph support
         ``axes = 0`` : tensor product
 
         ``axes = 1`` : tensor dot product
 
         ``axes = 2`` : (default) tensor double contraction
+<<<<<<< HEAD
 
+=======
+>>>>>>> Add new np interfaces and add graph support
     When axes is integer_like, the sequence for evaluation will be: first the `-Nth`
     axis in `a` and 0th axis in `b`, and the -1th axis in `a` and `Nth` axis in `b` last.
     When there is more than one axis to sum over - and they are not the last (first)
@@ -1703,7 +1684,7 @@ def amax(a, axis=None, keepdims=False, initial=None, where=True):
         >>> print(output)
         [-1.  3.]
     """
-    return _reduce(a, P.ReduceMax(keepdims), F.maximum, axis=axis, keepdims=keepdims,
+    return _reduce(a, P.ReduceMax(keepdims), cmp_fn=F.maximum, axis=axis, keepdims=keepdims,
                    initial=initial, where=where)
 
 
@@ -1758,7 +1739,7 @@ def amin(a, axis=None, keepdims=False, initial=None, where=True):
         >>> print(output)
         [10.  1.]
     """
-    return _reduce(a, P.ReduceMin(keepdims), F.minimum, axis=axis, keepdims=keepdims,
+    return _reduce(a, P.ReduceMin(keepdims), cmp_fn=F.minimum, axis=axis, keepdims=keepdims,
                    initial=initial, where=where)
 
 
@@ -2219,6 +2200,465 @@ def expm1(x, out=None, where=True, dtype=None):
     return _apply_tensor_op(F.tensor_expm1, x, out=out, where=where, dtype=dtype)
 
 
+def promote_types(type1, type2):
+    """
+    Returns the data type with the smallest size and smallest scalar kind.
+
+    Note:
+        The promotion rule is slightly different from original Numpy, but more like
+        jax, due to the preference on ``32-bit`` over ``64-bit`` data types.
+
+    Args:
+        type1 (Union[:class:`mindspore.dtype`, str]): First data type.
+        type2 (Union[:class:`mindspore.dtype`, str]): Second data type.
+
+    Returns:
+        The promoted data type.
+
+    Raises:
+        TypeError: if the input are not valid :class:`mindspore.dtype` input.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> output = np.promote_types(np.float32, np.float64)
+        >>> print(output)
+        np.float64
+    """
+    type1 = _check_dtype(type1)
+    type2 = _check_dtype(type2)
+    return _promote(type1, type2)
+
+
+def divmod_(x1, x2, dtype=None):
+    """
+    Returns element-wise quotient and remainder simultaneously.
+
+    Args:
+        x1(Union[Tensor, int, float, bool]): Dividend array.
+        x2(Union[Tensor, int, float, bool]): Divisor array. If ``x1.shape != x2.shape``,
+            they must be broadcastable to a common shape.
+        dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Element-wise quotient and remainder from floor division, in format of (quotient, remainder)
+
+    Raises:
+        TypeError: if `x1` and `x2` are not Tensor or scalar.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> a = np.array([1, 2, 3, 4, 5])
+        >>> print(np.divmod(a, 1.5))
+        (Tensor(shape=[5], dtype=Float32, value= [ 0.00000000e+00,  1.00000000e+00,  2.00000000e+00,  2.00000000e+00,  3.00000000e+00]),
+         Tensor(shape=[5], dtype=Float32, value= [ 1.00000000e+00,  5.00000000e-01,  0.00000000e+00,  1.00000000e+00,  5.00000000e-01]))
+    """
+    q = F.tensor_floordiv(x1, x2)
+    r = remainder(x1, x2)
+    if dtype is not None:
+        q = q.astype(dtype)
+        r = r.astype(dtype)
+    return (q, r)
+
+
+def diff(a, n=1, axis=-1, prepend=None, append=None):
+    """
+    Calculates the n-th discrete difference along the given axis.
+
+    The first difference is given by :math:`out[i] = a[i+1] - a[i]` along the given axis,
+    higher differences are calculated by using `diff` iteratively.
+
+    Args:
+        a (Tensor): Input tensor.
+        n (int, optional): The number of times values are differenced. If zero,
+            the input is returned as-is.
+        axis (int, optional): The axis along which the difference is taken, default
+            is the last axis.
+        prepend/append (Tensor, optional): Values to prepend or append to a along
+            `axis` prior to performing the difference. Scalar values are expanded to
+            arrays with length 1 in the direction of `axis` and the shape of the input
+            array in along all other axes. Otherwise the dimension and shape must
+            match `a` except along axis.
+
+    Returns:
+        The n-th differences. The shape of the output is the same as a except along
+        `axis` where the dimension is smaller by `n`. The type of the output is the same
+        as the type of the difference between any two elements of `a`. This is the same
+        as the type of `a` in most cases.
+
+    Raises:
+        TypeError: If inputs have types not specified above.
+        ValueError: If ``n < 0``.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> arr = np.array([1, 3, -1, 0, 4])
+        >>> print(np.diff(arr, n=2))
+        [-6  5  3]
+    """
+    # This implementation is inspired by jax.numpy
+    _check_input_tensor(a)
+    axis = _canonicalize_axis(axis, a.ndim)
+    if not isinstance(n, int):
+        _raise_type_error("Input n should be int, but got ", n)
+    if n < 0:
+        _raise_value_error("Input n must > 0.")
+    if n == 0:
+        return a
+
+    combined = ()
+    if prepend is not None:
+        if isinstance(prepend, (int, float, bool)):
+            prepend = asarray_const(prepend)
+            prepend_shape = a.shape
+            prepend_shape = _tuple_setitem(prepend_shape, axis, 1)
+            prepend = _broadcast_to_shape(prepend, prepend_shape)
+        elif not isinstance(prepend, Tensor):
+            _raise_type_error("prepend must be scalar or Tensor, but got ", prepend)
+        combined += (prepend,)
+
+    combined += (a,)
+
+    if append is not None:
+        if isinstance(append, (int, float, bool)):
+            append = asarray_const(append)
+            append_shape = a.shape
+            append_shape = _tuple_setitem(append_shape, axis, 1)
+            append = _broadcast_to_shape(append, append_shape)
+        elif not isinstance(append, Tensor):
+            _raise_type_error("append must be scalar or Tensor, but got ", append)
+        combined += (append,)
+
+    if combined:
+        a = concatenate(combined, axis)
+
+    # if n > maximum length allowed, returns empty tensor, with shape matched with
+    # the original tensor
+    if n > a.shape[axis]:
+        empty_shape = a.shape
+        empty_shape = _tuple_setitem(empty_shape, axis, 0)
+        return empty(empty_shape, a.dtype)
+
+    original_dtype = a.dtype
+    # will change once F.tensor_slice supports types other than float32
+    if not _check_is_float(original_dtype):
+        a = a.astype(mstype.float32)
+    a = moveaxis(a, axis, -1)
+    for _ in F.make_range(n):
+        slice_start = _list_comprehensions(F.rank(a) - 1, 0, True)
+        slice_size = F.shape(a)[:-1] + (F.shape(a)[-1] - 1,)
+        minuend = F.tensor_slice(a, slice_start + (1,), slice_size)
+        subtrahend = F.tensor_slice(a, slice_start + (0,), slice_size)
+        a = F.tensor_sub(minuend, subtrahend)
+    if not _check_is_float(original_dtype):
+        a = a.astype(original_dtype)
+    return moveaxis(a, -1, axis)
+
+
+def ediff1d(ary, to_end=None, to_begin=None):
+    """
+    The differences between consecutive elements of a tensor.
+
+    Args:
+        ary (Tensor): If necessary, will be flattened before the differences are taken.
+
+        to_end (Tensor or scalar, optional): Number(s) to append at the end of the
+            returned differences.
+
+        to_begin (Tensor or scalar, optional): Number(s) to prepend at the beginning
+            of the returned differences.
+
+    Returns:
+        The differences.
+    
+    Raises:
+        TypeError: If inputs have types not specified above.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> arr = np.array([1, 3, -1, 0, 4])
+        >>> print(np.ediff1d(arr))
+        [ 2 -4  1  4]
+    """
+    _check_input_tensor(ary)
+    combined = ()
+
+    if to_begin is not None:
+        if isinstance(to_begin, Tensor):
+            to_begin = to_begin.ravel()
+        else:
+            to_begin = _to_tensor(to_begin).ravel()
+        to_begin = to_begin.astype(ary.dtype)
+        combined += (to_begin,)
+
+    combined += (diff(ary.ravel()),)
+
+    if to_end is not None:
+        if isinstance(to_end, Tensor):
+            to_end = to_end.ravel()
+        else:
+            to_end = _to_tensor(to_end).ravel()
+        to_end = to_end.astype(ary.dtype)
+        combined += (to_end,)
+
+    return P.Concat(0)(combined)
+
+
+def trapz(y, x=None, dx=1.0, axis=-1):
+    """
+    Integrates along the given axis using the composite trapezoidal rule.
+
+    Integrates `y` (x) along given axis.
+
+    Args:
+        y (Tensor): Input array to integrate.
+        x (array_like, optional): The sample points corresponding to the `y` values. If
+            `x` is None, the sample points are assumed to be evenly spaced `dx` apart.
+            The default is None.
+        dx (scalar, optional): The spacing between sample points when `x` is None. The
+            default is 1.
+        axis (int, optional): The axis along which to integrate.
+
+    Returns:
+        Tensor of float, definite integral as approximated by trapezoidal rule.
+
+    Raises:
+        ValueError: If axis is out of range of ``[-y.ndim, y.ndim)``.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> a = np.arange(6).reshape(2, 3)
+        >>> output = np.trapz(a,  x=[-2, 1, 2], axis=1)
+        >>> print(output)
+        [ 3. 15.]
+        >>> output = np.trapz(a,  dx=3, axis=0)
+        >>> print(output)
+        [ 4.5  7.5 10.5]
+    """
+    y = _to_tensor(y)
+    ndim = F.rank(y)
+    _check_axis_in_range(axis, ndim)
+    axis = axis + ndim if axis < 0 else axis
+    y_start_axis_left = _list_comprehensions(axis, 0, True)
+    y_start_axis_right = _list_comprehensions(ndim - axis - 1, 0, True)
+    shape = F.shape(y)
+    y_slice_size = _tuple_setitem(shape, axis, shape[axis] - 1)
+    if x is not None:
+        x = _to_tensor(x)
+        dx = diff(x)
+    else:
+        dx = _to_tensor(dx)
+    dx = _expand(dx, ndim - axis, axis=-1)
+    dx = _broadcast_to_shape(dx, y_slice_size)
+    if not _check_is_float(F.dtype(y)):
+        # trapz returns float
+        y = F.cast(y, mstype.float32)
+    dx = F.cast(dx, F.dtype(y))
+
+    # product of dx and y with the last column removed
+    y_slice_left = F.tensor_slice(y, y_start_axis_left + (0,) + y_start_axis_right, y_slice_size)
+    prod_left = F.tensor_mul(y_slice_left, dx)
+    # product of dx and y with the first column removed
+    y_slice_right = F.tensor_slice(y, y_start_axis_left + (1,) + y_start_axis_right, y_slice_size)
+    prod_right = F.tensor_mul(y_slice_right, dx)
+    prod_sum = F.tensor_div(F.tensor_add(prod_left, prod_right), _to_tensor(2.0).astype(F.dtype(y)))
+    return F.reduce_sum(prod_sum, axis)
+
+
+def _gcd(x1, x2):
+    """Calculates gcd without applying keyword arguments."""
+    dtype = _promote(F.dtype(x1), F.dtype(x2))
+    if _get_device() == 'CPU' and not _check_is_float(dtype):
+        # F.reduce_sum only supports float
+        x1 = F.cast(x1, mstype.float32)
+        x2 = F.cast(x2, mstype.float32)
+    x1 = F.absolute(x1)
+    x2 = F.absolute(x2)
+    cond_ge = F.tensor_ge(x1, x2)
+    a = where_(cond_ge, x1, x2)
+    b = where_(cond_ge, x2, x1)
+    b = where_(F.equal(b, ZERO_TENSOR), a, b)
+    r = _remainder(a, b)
+    while F.tensor_gt(F.reduce_sum(r), ZERO_TENSOR):
+        r = _remainder(a, b)
+        has_terminated = F.equal(r, ZERO_TENSOR)
+        a = where_(has_terminated, a, b)
+        b = where_(has_terminated, b, r)
+    if not _check_same_type(F.dtype(b), dtype):
+        b = F.cast(b, dtype)
+    return b
+
+
+def gcd(x1, x2, out=None, where=True, dtype=None):
+    """
+    Returns the greatest common divisor of ``|x1|`` and ``|x2|``.
+
+    Note:
+        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x1 (Tensor): input data.
+        x2 (Tensor): input data.
+        out (Tensor or None, optional): defaults to None.
+        where (Tensor or None, optional): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar, the greatest common divisor of the absolute value of the inputs.
+        This is a scalar if both `x1` and `x2` are scalars.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> output = np.gcd(np.arange(6), np.array(20))
+        >>> print(output)
+       [20  1  2  1  4  5]
+    """
+    return _apply_tensor_op(_gcd, x1, x2, out=out, where=where, dtype=dtype)
+
+
+def lcm(x1, x2, out=None, where=True, dtype=None):
+    """
+    Returns the lowest common multiple of ``|x1|`` and ``|x2|``.
+
+    Note:
+        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x1 (Tensor): input data.
+        x2 (Tensor): input data.
+        out (Tensor or None, optional): defaults to None.
+        where (Tensor or None, optional): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar, the lowest common multiple of the absolute value of the inputs.
+        This is a scalar if both `x1` and `x2` are scalars.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> output = np.lcm(np.arange(6), np.array(20))
+        >>> print(output)
+       [ 0 20 20 60 20 20]
+    """
+    def _lcm(x1, x2):
+        """Calculates lcm without applying keyword arguments"""
+        common_divisor = _gcd(x1, x2)
+        q1 = F.tensor_div(x1, common_divisor)
+        q2 = F.tensor_div(x2, common_divisor)
+        res = F.tensor_mul(F.tensor_mul(q1, q2), common_divisor)
+        dtype = F.dtype(res)
+        if _get_device() == 'CPU' and not _check_is_float(dtype):
+            # F.absolute only supports float
+            res = F.cast(res, mstype.float32)
+        return F.absolute(res).astype(dtype)
+
+    return _apply_tensor_op(_lcm, x1, x2, out=out, where=where, dtype=dtype)
+
+
+def convolve(a, v, mode='full'):
+    """
+    Returns the discrete, linear convolution of two one-dimensional sequences.
+
+    Note:
+        If `v` is longer than `a`, the tensors are swapped before computation.
+
+    Args:
+        a (Union[list, tuple, Tensor]): First one-dimensional input tensor.
+        v (Union[list, tuple, Tensor]): Second one-dimensional input tensor.
+
+        mode (str, optional): By default, mode is `\'full\'`. This returns the
+            convolution at each point of overlap, with an output shape of :math:`(N+M-1,)`.
+            At the end-points of the convolution, the signals do not overlap completely,
+            and boundary effects may be seen.
+            If `mode` is `\'same\'`, it returns output of length :math:`max(M, N)`. Boundary
+            effects are still visible.
+            If `mode` is `\'valid\'`, it returns output of length :math:`max(M, N) - min(M, N) + 1`.
+            The convolution product is only given for points where the signals overlap
+            completely. Values outside the signal boundary have no effect.
+    
+    Returns:
+        Tensor, discrete, linear convolution of a and v.
+    """
+    if not isinstance(a, Tensor):
+        a = asarray_const(a)
+    if not isinstance(v, Tensor):
+        v = asarray_const(v)
+    if a.size == 0 or v.size == 0:
+        _raise_value_error("Inputs cannot be empty.")
+    a = _expand(a, 1)
+    v = _expand(v, 1)
+    final_dtype = _promote(a.dtype, v.dtype)
+    a = a.astype("float32")
+    v = v.astype("float32")
+    if a.ndim != 1 or v.ndim != 1:
+        _raise_value_error("a and v must be 1-D tensor.")
+    if a.size < v.size:
+        a, v = v, a
+    v = v[::-1]
+    if mode != 'same' and mode != 'full' and mode != 'valid':
+        _raise_value_error("mode must be one of ['full', 'same', 'valid']")
+    if v.size > 1:
+        if mode == 'same':
+            pad_left = _to_tensor(_list_comprehensions(v.size // 2, 0.0, True))
+            pad_right = _to_tensor(_list_comprehensions(v.size - v.size // 2 - 1, 0.0, True))
+            a = P.Concat(axis=0)((pad_left, a, pad_right))
+        elif mode == 'full':
+            pad = _to_tensor(_list_comprehensions(v.size - 1, 0.0, True))
+            a = P.Concat(axis=0)((pad, a, pad))
+    a = a.reshape(1, 1, 1, a.size)
+    v = v.reshape(1, 1, 1, v.size)
+    _conv = P.Conv2D(out_channel=1, kernel_size=(1, v.size), pad_mode="valid")
+    return _conv(a, v).reshape(-1).astype(final_dtype)
+
+
 @constexpr
 def _real_axes(ndim_orig, ndim_out, axes_orig):
     """Returns the real axes to be reduced after performing broadcast"""
@@ -2256,6 +2696,261 @@ def _shape_reduced(shape, axes):
     return tuple(shape_out)
 
 
+def exp2(x, out=None, where=True, dtype=None):
+    """
+    Calculates ``2**p`` for all p in the input array.
+
+    Note:
+        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+        On GPU, the supported dtypes are np.float16, and np.float32.
+
+    Args:
+        x (Tensor): input values.
+        out (Tensor or None, optional): defaults to None.
+        where (Tensor or None, optional): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar, element-wise 2 to the power `x`. This is a scalar if both
+        `x1` and `x2` are scalars.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = np.array([2, 3]).astype(np.float32)
+        >>> output = np.exp2(x)
+        >>> print(output)
+        [4. 8.]
+    """
+    return _apply_tensor_op(lambda x: F.tensor_pow(2, x), x, out=out, where=where, dtype=dtype)
+
+
+def kron(a, b):
+    """
+    Kronecker product of two arrays.
+
+    Computes the Kronecker product, a composite array made of blocks of the second
+    array scaled by the first.
+
+    Args:
+        a (array_like): input values.
+        b (array_like): input values.
+
+    Returns:
+        Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> output = np.kron([1,10,100], [5,6,7])
+        >>> print(output)
+        [  5   6   7  50  60  70 500 600 700]
+        >>> output = np.kron([5,6,7], [1,10,100])
+        >>> print(output)
+        [  5  50 500   6  60 600   7  70 700]
+        >>> output = np.kron(np.eye(2), np.ones((2,2)))
+        >>> print(output)
+        [[1. 1. 0. 0.]
+        [1. 1. 0. 0.]
+        [0. 0. 1. 1.]
+        [0. 0. 1. 1.]]
+    """
+    a, b = _to_tensor(a, b)
+    ndim = _max(F.rank(a), F.rank(b))
+    if ndim == 0:
+        return F.tensor_mul(a, b)
+    a = _expand(a, ndim)
+    b = _expand(b, ndim)
+    shape_a = F.shape(a)
+    shape_b = F.shape(b)
+
+    # scales a by the shape of b
+    kron_shape = _seq_prod(shape_a, shape_b)
+    a = F.reshape(a, _add_unit_axes(shape_a, 2*ndim, True))
+    a = F.tile(a, _add_unit_axes(shape_b, 2*ndim, False))
+    a = moveaxis(a, F.make_range(ndim, 2*ndim), F.make_range(1, 2*ndim, 2))
+    a = F.reshape(a, kron_shape)
+    # scales b by the shape of a
+    b = F.tile(b, shape_a)
+    return F.tensor_mul(a, b)
+
+
+def _index_vector(x, idx):
+    dtype = F.dtype(x)
+    if F.shape(x)[-1] < idx:
+        return zeros(F.shape(x), dtype)
+    start = _list_comprehensions(F.rank(x) - 1, 0, True) + (idx,)
+    size = F.shape(x)[:-1] + (1,)
+    return start, size
+    x_slice = F.tensor_slice(x, start, size)
+    if not _check_same_type(F.dtype(x_slice), dtype):
+        x_slice = F.cast(x_slice, dtype)
+    return x_slice
+
+
+def cross(a, b, axisa=- 1, axisb=- 1, axisc=- 1, axis=None):
+    """
+    Returns the cross product of two (arrays of) vectors.
+
+    The cross product of `a` and `b` in :math:``R^3`` is a vector perpendicular to both
+    `a` and `b`. If `a` and `b` are arrays of vectors, the vectors are defined by the
+    last axis of `a` and `b` by default, and these axes can have dimensions 2 or 3.
+    Where the dimension of either `a` or `b` is 2, the third component of the input
+    vector is assumed to be zero and the cross product calculated accordingly. In cases
+    where both input vectors have dimension 2, the z-component of the cross product is
+    returned.
+
+    Args:
+        a (array_like): Components of the first vector(s).
+        b (array_like): Components of the second vector(s).
+        axisa (int, optional): Axis of `a` that defines the vector(s). By default, the last
+            axis.
+        axisb (int, optional): Axis of `b` that defines the vector(s). By default, the last
+            axis.
+        axisc (int, optional): Axis of `c` containing the cross product vector(s). Ignored
+            if both input vectors have dimension 2, as the return is scalar. By default,
+            the last axis.
+        axis (int, optional): If defined, the axis of `a`, `b` and `c` that defines the
+            vector(s) and cross product(s). Overrides `axisa`, `axisb` and `axisc`.
+
+    Returns:
+        Tensor, vector cross product(s).
+
+    Raises:
+        ValueError: when the dimensions of the vector(s) in `a` and/or `b` equal 2 or 3.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = np.array([[1,2,3], [4,5,6]])
+        >>> y = np.array([[4,5,6], [1,2,3]])
+        >>> output = np.cross(x, y)
+        >>> print(output)
+        [[-3  6 -3]
+        [ 3 -6  3]]
+        >>> output = np.cross(x, y, axisc=0)
+        [[-3  3]
+        [ 6 -6]
+        [-3  3]]
+    """
+    a, b = _to_tensor(a, b)
+    if axis is not None:
+        axisa, axisb, axisc = axis, axis, axis
+
+    _check_axis_in_range(axisa, F.rank(a))
+    _check_axis_in_range(axisb, F.rank(b))
+    a = moveaxis(a, axisa, -1)
+    b = moveaxis(b, axisb, -1)
+    shape_a = F.shape(a)
+    shape_b = F.shape(b)
+    if F.shape(a)[-1] not in (2, 3) or F.shape(b)[-1] not in (2, 3):
+        _raise_value_error('incompatible dimensions for cross product (dimension must be 2 or 3)')
+    a_has_z = shape_a[-1] == 3
+    b_has_z = shape_b[-1] == 3
+    shape_out = _infer_out_shape(shape_a[:-1], shape_b[:-1])
+    if a_has_z or b_has_z:
+        shape_out += (3,)
+    _check_axis_in_range(axisc, len(shape_out))
+
+    dtype = _promote(F.dtype(a), F.dtype(b))
+    if _get_device() == 'CPU':
+        # F.tensor_slice only supports float on CPU
+        if not _check_is_float(F.dtype(a)):
+            a = F.cast(a, mstype.float32)
+        if not _check_is_float(F.dtype(b)):
+            b = F.cast(b, mstype.float32)
+
+    a_slice_start = _list_comprehensions(F.rank(a) - 1, 0, True)
+    a_slice_size = shape_a[:-1] + (1,)
+    b_slice_start = _list_comprehensions(F.rank(b) - 1, 0, True)
+    b_slice_size = shape_b[:-1] + (1,)
+
+    def _get_slice_product(idx_a, idx_b):
+        return multiply(F.tensor_slice(a, a_slice_start + (idx_a,), a_slice_size),
+                        F.tensor_slice(b, b_slice_start + (idx_b,), b_slice_size))
+
+    cz = F.tensor_sub(_get_slice_product(0, 1), _get_slice_product(1, 0)) # ax*by - ay*bx
+    if not a_has_z and not b_has_z:
+        return F.reshape(cz, shape_out).astype(dtype)
+
+    if a_has_z and b_has_z:
+        cx = F.tensor_sub(_get_slice_product(1, 2), _get_slice_product(2, 1)) # ay*bz - az*by
+        cy = F.tensor_sub(_get_slice_product(2, 0), _get_slice_product(0, 2)) # az*bx - ax*bz
+    elif a_has_z:
+        cx = F.neg_tensor(_get_slice_product(2, 1)) # -az*by
+        cy = _get_slice_product(0, 2)               # az*bx
+    else: # b_has_z
+        cx = _get_slice_product(1, 2)               # ay*bz
+        cy = F.neg_tensor(_get_slice_product(0, 2)) # -ax*bz
+    res = _concat((cx, cy, cz)).reshape(shape_out)
+    return moveaxis(res, -1, axisc).astype(dtype)
+
+
+def ceil(x, out=None, where=True, dtype=None):
+    """
+    Returns the ceiling of the input, element-wise.
+
+    The ceil of the scalar `x` is the smallest integer `i`, such that ``i >= x``.
+
+    Note:
+        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+        On GPU, the supported dtypes are np.float16, and np.float32.
+
+    Args:
+        x (Tensor): input values.
+        out (Tensor or None, optional): defaults to None.
+        where (Tensor or None, optional): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar, the floor of each element in `x`. This is a scalar if `x` is a scalar.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> a = np.array([-1.7, -1.5, -0.2, 0.2, 1.5, 1.7, 2.0])
+        >>> output = np.ceil(a)
+        >>> print(output)
+        [-1. -1. -0.  1.  2.  2.  2.]
+    """
+    return _apply_tensor_op(lambda x: F.neg_tensor(F.floor(F.neg_tensor(x.astype(mstype.float32)))),
+                            x, out=out, where=where, dtype=dtype)
+
+
 def _infer_shape_rem(shape1, shape2, ndim1, ndim2, transpose_b):
     """Infers the shape of the last two dimensions after performing matmul."""
     shape_rem = ()
@@ -2270,13 +2965,17 @@ def _infer_shape_rem(shape1, shape2, ndim1, ndim2, transpose_b):
     return shape_rem
 
 
-def _reduce(a, reduce_fn, cmp_fn, axis=None, keepdims=False, initial=None, where=True):
-    """Applies comparison based on cmp_fn and reduction based on reduce_fn"""
+def _reduce(a, reduce_fn, cmp_fn=None, axis=None, keepdims=False, initial=None, where=True, dtype=None):
+    """
+    Applies comparison based on cmp_fn and reduction based on reduce_fn.
+    If cmp_fn is None, only reduction is performed.
+    """
     _check_input_tensor(a)
 
     shape = F.shape(a)
     ndim = F.rank(a)
-    dtype = F.dtype(a)
+    if dtype is None:
+        dtype = F.dtype(a)
     axes = _check_axis_valid(axis, ndim)
 
     if _is_shape_empty(shape):
@@ -2287,16 +2986,19 @@ def _reduce(a, reduce_fn, cmp_fn, axis=None, keepdims=False, initial=None, where
         else:
             shape_out = _shape_reduced(shape, axes)
         if _is_shape_empty(shape_out):
-            return empty(F.dtype(a), shape_out)
+            return empty(shape_out, dtype)
         if initial is None:
-            return _raise_value_error('initial value must be provided for zero-size arrays')
+            if cmp_fn is None:
+                initial = nan
+            else:
+                return _raise_value_error('initial value must be provided for zero-size arrays')
         return full(shape_out, initial, dtype)
 
     if initial is not None:
         initial = full(shape, initial, dtype)
         a = cmp_fn(a, initial)
     if not axes:
-        return a
+        return a.astype(dtype)
     if isinstance(where, Tensor):
         if initial is None:
             return _raise_value_error('initial value must be provided for where masks')
@@ -2304,7 +3006,233 @@ def _reduce(a, reduce_fn, cmp_fn, axis=None, keepdims=False, initial=None, where
         a = where_(where, a, initial)
         axes = _real_axes(ndim_orig, F.rank(a), axes)
 
-    return reduce_fn(a, axes)
+    return reduce_fn(a, axes).astype(dtype)
+
+
+def _reduce_nansum(x, axis, keepdims=False):
+    """Computes reduce sum treating NaNs as zeros."""
+    x = F.select(_isnan(x), zeros(F.shape(x), F.dtype(x)), x)
+    if keepdims:
+        return _reduce_sum_keepdims(x, axis)
+    return _reduce_sum_default(x, axis)
+
+
+def nansum(a, axis=None, dtype=None, keepdims=False):
+    """
+    Returns the sum of array elements over a given axis treating Not a Numbers (NaNs) as zero.
+
+    Note:
+        Numpy arguments `out` is not supported.
+
+    Args:
+        a (array_like): Array containing numbers whose sum is desired. If `a` is not an array,
+            a conversion is attempted.
+        axis (Union[int, tuple of int, None], optional): Axis or axes along which the sum is
+            computed. The default is to compute the sum of the flattened array.
+        dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
+            output Tensor.
+        keepdims (boolean, optional): defaults to False. If this is set to True, the axes which
+            are reduced are left in the result as dimensions with size one. With this option,
+            the result will broadcast correctly against the original `a`.
+
+    Returns:
+        Tensor.
+
+    Raises:
+        ValueError: if axes are out of the range of ``[-a.ndim, a.ndim)``, or
+            if the axes contain duplicates.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> a = np.array([[1, 1], [1, np.nan]])
+        >>> output = np.nansum(a)
+        >>> print(output)
+        3.0
+        >>> output = np.nansum(a, axis=0)
+        >>> print(output)
+        [2. 1.]
+    """
+    a = _to_tensor(a)
+    nan_mask = _isnan(a)
+    a = F.select(nan_mask, zeros(F.shape(a), F.dtype(a)), a)
+    if dtype is None and _get_device() == 'CPU' and not _check_is_float(F.dtype(a)):
+        # F.reduce_sum only supports float on CPU
+        dtype = F.dtype(a)
+        a = F.cast(a, mstype.float32)
+    return _reduce(a, functools.partial(_reduce_nansum, keepdims=keepdims), axis=axis,
+                   keepdims=keepdims, dtype=dtype)
+
+
+def _count_nonnan(a, axis, keepdims=False):
+    """Counts the number of elements excluding NaNs."""
+    nonnan_mask = F.select(_isnan(a), zeros(F.shape(a), F.dtype(a)), ones(F.shape(a), F.dtype(a)))
+    if keepdims:
+        return _reduce_sum_keepdims(nonnan_mask, axis)
+    return _reduce_sum_default(nonnan_mask, axis)
+
+
+def nanmean(a, axis=None, dtype=None, out=None, keepdims=False):
+    """
+    Computes the arithmetic mean along the specified axis, ignoring NaNs.
+
+    Returns the average of the array elements. The average is taken over the flattened
+    array by default, otherwise over the specified axis. float32 intermediate and
+    return values are used for integer inputs.
+
+    Note:
+        Numpy arguments `out` is not supported.
+
+    Args:
+        a (array_like): Array containing numbers whose mean is desired. If `a` is not an array,
+            a conversion is attempted.
+        axis (Union[int, tuple of int, None], optional): Axis or axes along which the mean is
+            computed. The default is to compute the mean of the flattened array.
+        dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
+            output Tensor.
+        keepdims (boolean, optional): defaults to False. If this is set to True, the axes which
+            are reduced are left in the result as dimensions with size one. With this option,
+            the result will broadcast correctly against the original `a`.
+
+    Returns:
+        Tensor.
+
+    Raises:
+        ValueError: if axes are out of the range of ``[-a.ndim, a.ndim)``, or
+            if the axes contain duplicates.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> a = np.array([[1, np.nan], [3, 4]])
+        >>> output = np.nanmean(a)
+        >>> print(output)
+        2.6666667
+        >>> output = np.nanmean(a, axis=0)
+        >>> print(output)
+        [2. 4.]
+        >>> output = np.nanmean(a, axis=1)
+        >>> print(output)
+        [1.  3.5]
+    """
+    a = _to_tensor(a)
+    axis = _check_axis_valid(axis, F.rank(a))
+    sum_a = nansum(a, axis=axis, dtype=dtype, keepdims=keepdims)
+    return F.tensor_div(sum_a, _count_nonnan(a, axis, keepdims))
+
+
+def _nanvar(a, axis, ddof=0, keepdims=False):
+    """Computes nanvar without applying keyword arguments."""
+    mean_a = nanmean(a, axis=axis, keepdims=True)
+    pow_a = F.tensor_pow(F.tensor_sub(a, mean_a), 2)
+    sum_a = _reduce_nansum(pow_a, axis, keepdims)
+    count = _count_nonnan(a, axis, keepdims)
+    return F.tensor_div(sum_a, F.tensor_sub(count, ddof))
+
+
+def nanvar(a, axis=None, dtype=None, ddof=0, keepdims=False):
+    """
+    Computes the variance along the specified axis, while ignoring NaNs.
+
+    Returns the variance of the array elements, a measure of the spread of a distribution. The
+    variance is computed for the flattened array by default, otherwise over the specified axis.
+
+    Note:
+        Numpy arguments `out` is not supported.
+        On GPU, the supported dtypes are np.float16, and np.float32.
+
+    Args:
+        a (array_like): Array containing numbers whose variance is desired. If `a` is not an array,
+            a conversion is attempted.
+        axis (Union[int, tuple of int, None], optional): Axis or axes along which the variance is
+            computed. The default is to compute the variance of the flattened array.
+        dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
+            output Tensor.
+        ddof (int, optional): “Delta Degrees of Freedom”: the divisor used in the calculation is
+            ``N - ddof``, where `N` represents the number of non-NaN elements. By default `ddof`
+            is zero.
+        keepdims (boolean, optional): defaults to False. If this is set to True, the axes which
+            are reduced are left in the result as dimensions with size one. With this option,
+            the result will broadcast correctly against the original `a`.
+
+    Returns:
+        Tensor.
+
+    Raises:
+        ValueError: if axes are out of the range of ``[-a.ndim, a.ndim)``, or
+            if the axes contain duplicates.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> a = np.array([[1, np.nan], [3, 4]])
+        >>> output = np.nanstd(a)
+        >>> print(output)
+        1.2472192
+        >>> output = np.nanstd(a, axis=0)
+        >>> print(output)
+        [1. 0.]
+        >>> output = np.nanstd(a, axis=1)
+        >>> print(output)
+        [0.  0.5]
+    """
+    return _reduce(a, functools.partial(_nanvar, ddof=ddof, keepdims=keepdims), axis=axis,
+                   keepdims=keepdims, dtype=dtype)
+
+
+def nanstd(a, axis=None, dtype=None, out=None, ddof=0, keepdims=False):
+    """
+    Computes the standard deviation along the specified axis, while ignoring NaNs.
+
+    Returns the standard deviation, a measure of the spread of a distribution, of the non-NaN
+    array elements. The standard deviation is computed for the flattened array by default,
+    otherwise over the specified axis.
+
+    Note:
+        Numpy arguments `out` is not supported.
+        On GPU, the supported dtypes are np.float16, and np.float32.
+
+    Args:
+        a (array_like): Calculates the standard deviation of the non-NaN values.
+        axis (Union[int, tuple of int, None], optional): Axis or axes along which the standard
+            deviation is computed. The default is to compute the standard deviation of the
+            flattened array.
+        dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
+            output Tensor.
+        ddof (int, optional): “Delta Degrees of Freedom”: the divisor used in the calculation is
+            ``N - ddof``, where `N` represents the number of non-NaN elements. By default `ddof`
+            is zero.
+        keepdims (boolean, optional): defaults to False. If this is set to True, the axes which
+            are reduced are left in the result as dimensions with size one. With this option,
+            the result will broadcast correctly against the original `a`.
+
+    Returns:
+        Tensor.
+
+    Raises:
+        ValueError: if axes are out of the range of ``[-a.ndim, a.ndim)``, or
+            if the axes contain duplicates.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> a = np.array([[1, np.nan], [3, 4]])
+        >>> output = np.nanvar(a)
+        >>> print(output)
+        1.5555557
+        >>> output = np.nanvar(a, axis=0)
+        >>> print(output)
+        [1. 0.]
+        >>> output = np.nanvar(a, axis=1)
+        >>> print(output)
+        [0.   0.25]
+    """
+    return _reduce(a, lambda a, axis: F.sqrt(_nanvar(a, axis, ddof=ddof, keepdims=keepdims)),
+                   axis=axis, keepdims=keepdims, dtype=dtype)
 
 
 def positive(a, out=None, where=True, dtype=None):
@@ -2382,7 +3310,6 @@ def negative(a, out=None, where=True, dtype=None):
         >>> print(output)
         [-1, 1]
     """
-    _check_input_tensor(a)
     return _apply_tensor_op(F.neg_tensor, a, out=out, where=where, dtype=dtype)
 
 
@@ -2405,9 +3332,6 @@ def cumsum(a, axis=None, dtype=None):
     Raises:
         TypeError: If input arguments have types not specified above.
         ValueError: If axis is out of range.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> output = np.cumsum(np.ones((3,3)), axis=0)
@@ -2433,10 +3357,385 @@ def cumsum(a, axis=None, dtype=None):
     return _cumsum_default(a, axis).astype(original_dtype, copy=False)
 
 
+def cbrt(x, out=None, where=True, dtype=None):
+    """
+    Returns the cube-root of an array, element-wise.
+
+    Note:
+        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+
+    Args:
+        x (Tensor): Input tensor.
+        out (Tensor or None, optional): defaults to None.
+        where (Tensor or None, optional): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> a = np.asarray([1, -1, 3, -8, 64])
+        >>> output = np.cbrt(a)
+        >>> print(output)
+        [ 1.        -1.         1.4422495 -2.         4.       ]
+    """
+    def _cbrt(x):
+        compute_type = promote_types(x.dtype, "float32")
+        x = x.astype(compute_type)
+        # TODO: use P.Sign() once gpu support is added
+        abs_x = F.absolute(x)
+        sign_x = abs_x / x
+        return sign_x * F.tensor_pow(abs_x, 1. / 3.)
+    return _apply_tensor_op(_cbrt, x, out=out, where=where, dtype=dtype)
+
+
+def arcsin(a, out=None, where=True, dtype=None):
+    """
+    Inverse sine, element-wise.
+
+    Note:
+        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+
+    Args:
+        a (Tensor): Input tensor. y-coordinate on the unit circle.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> a = np.asarray([1, -1], np.float32)
+        >>> output = np.arcsin(a)
+        >>> print(output)
+        [ 1.5707964 -1.5707964]
+    """
+    return _apply_tensor_op(F.asin, a, out=out, where=where, dtype=dtype)
+
+
+def arccos(a, out=None, where=True, dtype=None):
+    """
+    Trigonometric inverse cosine, element-wise.
+
+    Note:
+        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+
+    Args:
+        a (Tensor): Input tensor. x-coordinate on the unit circle.
+            For real arguments, the domain is :math:`[-1, 1]`.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> a = np.asarray([1, -1], np.float32)
+        >>> output = np.arccos(a)
+        >>> print(output)
+        [0.        3.1415927]
+    """
+    return _apply_tensor_op(F.acos, a, out=out, where=where, dtype=dtype)
+
+
+def log1p(x, out=None, where=True, dtype=None):
+    """
+    Returns the natural logarithm of one plus the input array, element-wise.
+
+    Calculates ``log(1 + x)``.
+
+    Note:
+        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x (Tensor): Input array.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar. This is a scalar if `x` is a scalar.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.array([1, 2, 3]).astype('float16')
+        >>> output = np.log1p(x)
+        >>> print(output)
+        [0.6934 1.099 1.387 ]
+    """
+    return _apply_tensor_op(lambda x: F.log(x + 1), x, out=out, where=where, dtype=dtype)
+
+
+def logaddexp(x1, x2, out=None, where=True, dtype=None):
+    """
+    Logarithm of the sum of exponentiations of the inputs.
+
+    Calculates ``log(exp(x1) + exp(x2))``. This function is useful in statistics where the
+    calculated probabilities of events may be so small as to exceed the range of normal
+    floating point numbers. In such cases the logarithm of the calculated probability is
+    stored. This function allows adding probabilities stored in such a fashion.
+
+    Note:
+        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x1 (Tensor): Input array.
+        x2 (Tensor): Input array. If ``x1.shape != x2.shape``, they must be broadcastable to
+            a common shape (which becomes the shape of the output).
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar. This is a scalar if both `x1` and `x2` are scalars.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x1 = np.array([1, 2, 3]).astype('float16')
+        >>> x2 = np.array(2).astype('float16')
+        >>> output = np.logaddexp(x1, x2)
+        >>> print(output)
+        [2.312 2.693 3.312]
+    """
+    def _logaddexp(x1, x2):
+        return F.log(F.tensor_add(F.tensor_exp(x1), F.tensor_exp(x2)))
+    return _apply_tensor_op(_logaddexp, x1, x2, out=out, where=where, dtype=dtype)
+
+
+def log2(x, out=None, where=True, dtype=None):
+    """
+    Base-2 logarithm of `x`.
+
+    Note:
+        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x (Tensor): Input tensor.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar. This is a scalar if `x` is a scalar.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.array([2, 4, 8]).astype('float16')
+        >>> output = np.log2(x)
+        >>> print(output)
+        [1. 2. 3.]
+    """
+    tensor_2 = _make_tensor(2, x.dtype)
+    def _log2(x):
+        return F.log(x) / F.log(tensor_2)
+    return _apply_tensor_op(_log2, x, out=out, where=where, dtype=dtype)
+
+
+def logaddexp2(x1, x2, out=None, where=True, dtype=None):
+    """
+    Logarithm of the sum of exponentiations of the inputs in base-2.
+
+    Calculates ``log2(2**x1 + 2**x2)``.
+    This function is useful in machine learning when the calculated probabilities of events
+    may be so small as to exceed the range of normal floating point numbers.
+    In such cases the base-2 logarithm of the calculated probability can be used instead.
+    This function allows adding probabilities stored in such a fashion.
+
+    Note:
+        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x1 (Tensor): Input tensor.
+        x2 (Tensor): Input tensor. If ``x1.shape != x2.shape``, they must be broadcastable to
+            a common shape (which becomes the shape of the output).
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar. This is a scalar if both `x1` and `x2` are scalars.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x1 = np.array([2, 4, 8]).astype('float16')
+        >>> x2 = np.array(2).astype('float16')
+        >>> output = np.logaddexp2(x1, x2)
+        >>> print(output)
+        [3. 4.32 8.02]
+    """
+    _check_input_tensor(x1, x2)
+    add_exp = F.tensor_add(F.tensor_pow(2, x1), F.tensor_pow(2, x2))
+    return log2(add_exp)
+
+
+def log10(x, out=None, where=True, dtype=None):
+    """
+    Base-10 logarithm of `x`.
+
+    Note:
+        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x (Tensor): Input tensor.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar. This is a scalar if `x` is a scalar.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.array([10, 100, 1000]).astype('float16')
+        >>> output = np.log10(x)
+        >>> print(output)
+        [1. 2. 3.]
+    """
+    tensor_10 = _make_tensor(10, x.dtype)
+    def _log10(x):
+        return F.log(x) / F.log(tensor_10)
+    return _apply_tensor_op(_log10, x, out=out, where=where, dtype=dtype)
+
+
 def _apply_tensor_op(fn, *args, out=None, where=True, dtype=None):
     """Applies tensor operations based on fn"""
-    _check_input_tensor(*args)
-    res = fn(*args)
+    args = _to_tensor(*args)
+    if not isinstance(args, Tensor):
+        _check_input_tensor(*args)
+        res = fn(*args)
+    else:
+        res = fn(args)
 
     # if out is set to a non-default value, return tensor will have the same
     # dtype as out, which overrides the dtype passed into the keyword argument

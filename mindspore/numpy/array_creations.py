@@ -20,6 +20,7 @@ import numpy as onp
 from ..common import Tensor
 from ..common import dtype as mstype
 from ..ops import functional as F
+from ..ops import operations as P
 from ..ops.primitive import constexpr
 from ..nn.layer.basic import tril as nn_tril
 from ..nn.layer.basic import triu as nn_triu
@@ -27,12 +28,13 @@ from .._c_expression import Tensor as Tensor_
 from .._c_expression.typing import Float
 
 from .utils import _check_input_for_asarray, _deep_list, _deep_tensor_to_nparray, \
-    _expand, _broadcast_to_shape, _check_input_tensor, _convert_64_to_32, _get_dtype_from_scalar
+    _expand, _broadcast_to_shape, _check_input_tensor, _convert_64_to_32, _get_dtype_from_scalar, \
+    _to_tensor, _isnan
 from .utils_const import _raise_value_error, _empty, _check_axis_valid, _max, _min, \
     _check_same_type, _is_shape_empty, _check_shape, _check_dtype, _tile_size, _abs, \
-    _raise_type_error, _expanded_shape, _check_is_float, _iota, \
-    _type_convert, _canonicalize_axis, _list_comprehensions, _ceil
-from .array_ops import transpose, ravel, concatenate, broadcast_arrays, reshape
+    _raise_type_error, _expanded_shape, _check_axis_in_range, _tuple_getitem, \
+    _check_is_float, _iota, _type_convert, _canonicalize_axis, _list_comprehensions, _ceil
+from .array_ops import transpose, ravel, concatenate, broadcast_arrays, reshape, expand_dims
 from .dtypes import nan
 
 # According to official numpy reference, the dimension of a numpy array must be less
@@ -568,6 +570,65 @@ def logspace(start, stop, num=50, endpoint=True, base=10.0, dtype=None, axis=0):
         _raise_type_error("base should be a number, but got ", base)
     linspace_res = linspace(start, stop, num, endpoint=endpoint, retstep=False, dtype=None, axis=axis)
     return F.tensor_pow(base, linspace_res).astype(dtype)
+
+
+def geomspace(start, stop, num=50, endpoint=True, dtype=None, axis=0):
+    """
+    Returns numbers spaced evenly on a log scale (a geometric progression).
+
+    This is similar to logspace, but with endpoints specified directly. Each output sample
+    is a constant multiple of the previous.
+
+    Args:
+        start (Union[int, list(int), tuple(int), tensor]): The starting value of the sequence.
+        stop (Union[int, list(int), tuple(int), tensor]): The final value of the sequence,
+            unless endpoint is False. In that case, num + 1 values are spaced over the
+            interval in log-space, of which all but the last (a sequence of length num) are
+            returned.
+        num (int, optional): Number of samples to generate. Default is 50.
+        endpoint (bool, optional): If True, `stop` is the last sample. Otherwise, it is
+            not included. Default is True.
+        dtype (Union[:class:`mindspore.dtype`, str], optional): Designated tensor dtype, can
+            be in format of np.float32, or `float32`.If `dtype` is None, infer the data
+            type from other input arguments. Default is None.
+        axis (int, optional): The axis in the result to store the samples. Relevant
+            only if start or stop is array-like.  By default (0), the samples will
+            be along a new axis inserted at the beginning. Use -1 to get an axis at the end.
+            Default is 0.
+
+    Returns:
+        samples (Tensor): num samples, equally spaced on a log scale.
+
+    Raises:
+        TypeError: If input arguments have types not specified above.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> output = np.geomspace(1, 256, num=9)
+        >>> print(output)
+        [  1.   2.   4.   8.  16.  32.  64. 128. 256.]
+        >>> output = np.geomspace(1, 256, num=8, endpoint=False)
+        >>> print(output)
+        [  1.   2.   4.   8.  16.  32.  64. 128.]
+    """
+    start, stop, num, endpoint, dtype, axis = _type_checking_for_xspace(start, stop, num, endpoint, dtype, axis)
+    root = num
+    if endpoint:
+        root -= 1
+    bases = F.tensor_pow(F.tensor_div(stop, start), asarray_const(1/(root)))
+    exponents = linspace(zeros(F.shape(bases)), F.fill(F.dtype(bases), F.shape(bases), root),
+                         num, endpoint=endpoint, dtype=dtype, axis=axis)
+    shape = F.shape(bases)
+    axis = axis + F.rank(bases) + 1 if axis < 0 else axis
+    expanded_shape = _tuple_getitem(shape, axis, False) + (1,) + _tuple_getitem(shape, axis)
+    bases = F.reshape(bases, expanded_shape)
+    start = F.reshape(start, expanded_shape)
+    res = F.tensor_mul(F.tensor_pow(bases, exponents), start)
+    if dtype is not None:
+        res = F.cast(res, dtype)
+    return res
 
 
 def eye(N, M=None, k=0, dtype=mstype.float32):
@@ -1170,14 +1231,58 @@ def trace(a, offset=0, axis1=0, axis2=1, dtype=None):
     return res
 
 
+def nancumsum(a, axis=None, dtype=None):
+    """
+    Return the cumulative sum of array elements over a given axis treating Not a Numbers (NaNs)
+    as zero. The cumulative sum does not change when NaNs are encountered and leading NaNs are
+    replaced by zeros.
+
+    Zeros are returned for slices that are all-NaN or empty.
+
+    Args:
+        a (Tensor): Input tensor.
+        axis (int, optional): Axis along which the cumulative sum is computed. The
+            default (None) is to compute the cumsum over the flattened array.
+        dtype (:class:`mindspore.dtype`, optional): If not specified, stay the same as `a`,
+            unless `a` has an integer dtype with a precision less than that of the
+            default platform integer. In that case, the default platform integer
+            is used.
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: If input arguments have types not specified above.
+        ValueError: If axis is out of range.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> a = np.array([[1, 2], [3, np.nan]])
+        >>> output = np.nancumsum(a)
+        >>> print(output)
+        [1. 3. 6. 6.]
+        >>> output = np.nancumsum(a, axis=0)
+        >>> print(output)
+        [[1. 2.]
+        [4. 2.]]
+        >>> output = np.nancumsum(a, axis=1)
+        >>> print(output)
+        [[1. 3.]
+        [3. 3.]]
+    """
+    a = F.select(_isnan(a), zeros(F.shape(a), F.dtype(a)), a)
+    return cumsum(a, axis=axis, dtype=dtype)
+
+
 def _index(i, size, Cartesian=True):
     """If Cartesian=True, index 0 is swapped with index 1."""
     if Cartesian:
         if i == 1:
             return 0
-        if i == 0:
-            if size >= 2:
-                return 1
+        if i == 0 and size >= 2:
+            return 1
     return i
 
 
@@ -1625,3 +1730,103 @@ def ix_(*args):
             return _raise_value_error('Cross index must be 1 dimensional')
         res += (F.reshape(arr, _expanded_shape(ndim, arr.size, i)),)
     return res
+
+
+def vander(x, N=None, increasing=False):
+    """
+    Generates a Vandermonde matrix.
+
+    The columns of the output matrix are powers of the input vector. The order of
+    the powers is determined by the increasing boolean argument. Specifically, when
+    increasing is `False`, the i-th output column is the input vector raised element-wise
+    to the power of :math:`N - i - 1`. Such a matrix with a geometric progression in each row
+    is named for Alexandre-Theophile Vandermonde.
+
+    Args:
+        x (Union[list, tuple, Tensor]): 1-D input array.
+        N (int, optional): Number of columns in the output. If N is not specified, a
+            square array is returned (``N = len(x)``).
+        increasing (bool, optional): Order of the powers of the columns. If True, the
+            powers increase from left to right, if False (the default) they are reversed.
+
+    Returns:
+        Vandermonde matrix. If increasing is False, the first column is :math:`x^{(N-1)}`,
+        the second :math:`x^{(N-2)}` and so forth. If increasing is `True`, the columns are
+        :math:`x^0, x^1, ..., x^{(N-1)}`.
+
+    Raises:
+        TypeError: If inputs have types not specified above.
+        ValueError: If `x` is not 1-D, or `N` < 0.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> print(np.vander([1,2,3,4,5]))
+        [[  1   1   1   1   1]
+         [ 16   8   4   2   1]
+         [ 81  27   9   3   1]
+         [256  64  16   4   1]
+         [625 125  25   5   1]]
+    """
+    if isinstance(x, (list, tuple)):
+        x = asarray_const(x)
+    elif not isinstance(x, Tensor):
+        _raise_type_error("Input x must be list, tuple or Tensor, but got ", x)
+    if x.ndim != 1:
+        _raise_value_error("Input x must be 1-D, but got dimension=", x.ndim)
+    N = N or x.size
+    if not isinstance(N, int):
+        _raise_type_error("Input N must be an integer.")
+    if N <= 0:
+        _raise_value_error("Input N must > 0.")
+    if not isinstance(increasing, bool):
+        _raise_type_error("increasing must be a bool.")
+    exponent = _iota(x.dtype, N, increasing)
+    x = F.expand_dims(x, 1)
+    exponent = F.expand_dims(exponent, 0)
+    return F.tensor_pow(x, exponent)
+
+
+def indices(dimensions, dtype=mstype.int32, sparse=False):
+    """
+    Returns an array representing the indices of a grid.
+
+    Computes an array where the subarrays contain index values 0, 1, …
+    varying only along the corresponding axis.
+
+    Args:
+        dimensions (tuple or list of ints): The shape of the grid.
+        dtype (data type, optional): Data type of the result.
+        sparse (boolean, optional): defualts to False. Return a sparse
+            representation of the grid instead of a dense representation.
+
+    Returns:
+        Tensor or tuple of Tensor, If `sparse` is False, returns one array
+        of grid indices, ``grid.shape = (len(dimensions),) + tuple(dimensions)``.
+        If sparse is True, returns a tuple of arrays, with
+        ``grid[i].shape = (1, ..., 1, dimensions[i], 1, ..., 1)`` with
+        ``dimensions[i]`` in the `ith` place
+
+    Raises:
+        TypeError: if input dimensions is not a tuple or list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> grid = np.indices((2, 3))
+        >>> print(indices)
+        [Tensor(shape=[2, 3], dtype=Int32, value=
+        [[0, 0, 0],
+        [1, 1, 1]]), Tensor(shape=[2, 3], dtype=Int32, value=
+        [[0, 1, 2],
+        [0, 1, 2]])]
+    """
+    if not isinstance(dimensions, (tuple, list)):
+        _raise_type_error('Shape of the grid must be tuple or list')
+    grids = ()
+    for d in dimensions:
+        grids += (arange(d, dtype=dtype),)
+    return meshgrid(*grids, sparse=sparse, indexing='ij')
