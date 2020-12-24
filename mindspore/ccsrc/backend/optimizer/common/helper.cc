@@ -285,6 +285,12 @@ bool IsNopNode(const AnfNodePtr &node) {
   if (node == nullptr || !node->isa<CNode>()) {
     return false;
   }
+  auto func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto outputs = kernel_graph->outputs();
+  bool is_dynamic_graph = kernel_graph->is_dynamic_shape();
   CNodePtr cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->inputs().empty()) {
@@ -301,6 +307,12 @@ bool IsNopNode(const AnfNodePtr &node) {
   }
   if (nop_nodes.find(AnfAlgo::GetCNodeName(cnode)) == nop_nodes.end() && !is_nop_node) {
     return false;
+  }
+  if (is_dynamic_graph) {
+    auto iter = find(outputs.begin(), outputs.end(), node);
+    if (iter != outputs.end()) {
+      return false;
+    }
   }
   return true;
 }
