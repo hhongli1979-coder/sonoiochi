@@ -57,7 +57,7 @@ void ConvFp32(const float *input_data, float *packed_input, const float *packed_
 //#ifdef ENABLE_AVX
       struct timespec endtime0;
       clock_gettime(CLOCK_REALTIME, &endtime0);
-      printf("ConvFp32 time : v_nsec=%ld\n",  (double)(endtime0.tv_nsec-start.tv_nsec)/1000000);
+      printf("ConvFp32 time0 : v_nsec=%ld\n",  (double)(endtime0.tv_nsec-start.tv_nsec)/1000000);
       RowMajor2Col6Major(gemm_input, col_major_gemm_input, cal_num, deep);
 //#elif defined(ENABLE_SSE)
 //      RowMajor2Col4Major(gemm_input, col_major_gemm_input, cal_num, deep);
@@ -66,12 +66,12 @@ void ConvFp32(const float *input_data, float *packed_input, const float *packed_
 //#endif
       struct timespec endtime1;
       clock_gettime(CLOCK_REALTIME, &endtime1);
-      printf("ConvFp32 time : v_nsec=%ld\n",  (double)(endtime1.tv_nsec-start.tv_nsec)/1000000);
+      printf("ConvFp32 time1 : v_nsec=%ld\n",  (double)(endtime1.tv_nsec-start.tv_nsec)/1000000);
       MatMulOpt(col_major_gemm_input, packed_weight, gemm_output, bias_data, conv_param->act_type_, deep, real_cal_num,
                 out_channel, out_channel, OutType_Nhwc);
       struct timespec endtime2;
       clock_gettime(CLOCK_REALTIME, &endtime2);
-      printf("ConvFp32 time : v_nsec=%ld\n",  (double)(endtime2.tv_nsec-start.tv_nsec)/1000000);
+      printf("ConvFp32 time2 : v_nsec=%ld\n",  (double)(endtime2.tv_nsec-start.tv_nsec)/1000000);
     }
   }
   struct timespec endtime;
