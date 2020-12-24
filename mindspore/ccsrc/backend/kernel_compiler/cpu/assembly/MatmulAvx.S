@@ -1,5 +1,5 @@
 //#ifdef ENABLE_AVX
-.text
+    .text
     .align 4
     .global MatmulFloatAvxOpt
 #ifndef __APPLE__
