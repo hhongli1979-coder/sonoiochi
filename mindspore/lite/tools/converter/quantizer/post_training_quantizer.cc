@@ -587,6 +587,8 @@ STATUS PostTrainingQuantizer::DoQuantInput(double scale, int32_t zeropoint, stru
                                            const std::shared_ptr<PrimitiveC> &lite_primitive) const {
   MS_ASSERT(max_min != nullptr);
   MS_ASSERT(lite_primitive != nullptr);
+  auto quant_param_holder = GetCNodeQuantHolder(lite_primitive);
+  MS_ASSERT(quant_param_holder != nullptr);
   schema::QuantParamT quant_param;
   quant_param.scale = scale;
   quant_param.zeroPoint = zeropoint;
@@ -596,7 +598,7 @@ STATUS PostTrainingQuantizer::DoQuantInput(double scale, int32_t zeropoint, stru
   quant_param.narrowRange = false;
   quant_param.inited = true;
   std::vector<schema::QuantParamT> quant_params = {quant_param};
-  lite_primitive->AddInputQuantParam(quant_params);
+  quant_param_holder->AddInputQuantParam(quant_params);
   return RET_OK;
 }
 
@@ -604,6 +606,8 @@ STATUS PostTrainingQuantizer::DoQuantOutput(double scale, int zeropoint, struct 
                                             const std::shared_ptr<PrimitiveC> &lite_primitive) const {
   MS_ASSERT(max_min != nullptr);
   MS_ASSERT(lite_primitive != nullptr);
+  auto quant_param_holder = GetCNodeQuantHolder(lite_primitive);
+  MS_ASSERT(quant_param_holder != nullptr);
   schema::QuantParamT quant_param;
   quant_param.scale = scale;
   quant_param.zeroPoint = zeropoint;
@@ -613,7 +617,7 @@ STATUS PostTrainingQuantizer::DoQuantOutput(double scale, int zeropoint, struct 
   quant_param.narrowRange = false;
   quant_param.inited = true;
   std::vector<schema::QuantParamT> quant_params = {quant_param};
-  lite_primitive->AddOutputQuantParam(quant_params);
+  quant_param_holder->AddOutputQuantParam(quant_params);
   return RET_OK;
 }
 
@@ -671,7 +675,9 @@ STATUS PostTrainingQuantizer::DoBiasQuant(const AnfNodePtr &bias, const std::sha
   auto bias_default_param = bias_parameter_ptr->default_param();
   auto bias_param = std::dynamic_pointer_cast<ParamValueLite>(bias_default_param);
   MS_ASSERT(bias_parameter_ptr != nullptr);
-  auto active_weight_quant_params = primitive_c->input_quant_params();
+  QuantParamHolderPtr quant_param_holder = GetCNodeQuantHolder(primitive_c);
+  MS_ASSERT(quant_param_holder != nullptr);
+  auto active_weight_quant_params = quant_param_holder->input_quant_params();
   if (active_weight_quant_params.size() != 2) {
     MS_LOG(ERROR) << "unexpected active_weight_quant_params size: " << active_weight_quant_params.size();
     return RET_ERROR;
@@ -737,7 +743,7 @@ STATUS PostTrainingQuantizer::DoBiasQuant(const AnfNodePtr &bias, const std::sha
         double filter_scale = std::abs(raw_datas[i]) / (activate_scale * quanted_bias_abs_limit);
         active_weight_quant_params[1][i].scale = filter_scale;
         active_weight_quant_params[1][i].zeroPoint = 0;
-        primitive_c->set_input_quant_params(active_weight_quant_params);
+        quant_param_holder->set_input_quant_params(active_weight_quant_params);
         bias_scale_tmp = std::abs(raw_datas[i]) / quanted_bias_abs_limit;
         quant_params[i].scale = bias_scale_tmp;
         MS_LOG(DEBUG) << "new filter scale: " << filter_scale;
@@ -765,7 +771,7 @@ STATUS PostTrainingQuantizer::DoBiasQuant(const AnfNodePtr &bias, const std::sha
       double filter_scale = std::abs(max_raw_data) / (activate_scale * quanted_bias_abs_limit);
       active_weight_quant_params[1][0].scale = filter_scale;
       active_weight_quant_params[1][0].zeroPoint = 0;
-      primitive_c->set_input_quant_params(active_weight_quant_params);
+      quant_param_holder->set_input_quant_params(active_weight_quant_params);
       bias_scale_tmp = max_raw_data / quanted_bias_abs_limit;
       quant_params[0].scale = bias_scale_tmp;
       MS_LOG(DEBUG) << "new filter scale: " << filter_scale;
@@ -780,7 +786,7 @@ STATUS PostTrainingQuantizer::DoBiasQuant(const AnfNodePtr &bias, const std::sha
     return RET_ERROR;
   }
 
-  primitive_c->AddInputQuantParam(quant_params);
+  quant_param_holder->AddInputQuantParam(quant_params);
   auto ret =
     memcpy_s(bias_param->tensor_addr(), bias_param->tensor_size(), quant_datas.data(), shape_size * sizeof(int32_t));
   if (ret != EOK) {
@@ -818,9 +824,11 @@ STATUS PostTrainingQuantizer::QuantNode() {
       MS_LOG(ERROR) << "primitive_c is nullptr";
       continue;
     }
+    QuantParamHolderPtr primitive_quant_holder = GetCNodeQuantHolder(primitive_c);
+    MS_ASSERT(primitive_quant_holder != nullptr);
     if (inputs_diverg_info->find(op_name) == inputs_diverg_info->end()) {
       MS_LOG(INFO) << op_name << " can not do quant";
-      primitive_c->set_quant_type(schema::QuantType_QUANT_NONE);
+      primitive_quant_holder->set_quant_type(schema::QuantType_QUANT_NONE);
       continue;
     }
 
@@ -843,16 +851,18 @@ STATUS PostTrainingQuantizer::QuantNode() {
         MS_LOG(WARNING) << "input_cnode_primitive_c is null";
         continue;
       }
-      if (input_cnode_primitive_c->output_quant_params().size() > index) {
-        auto quant_param = input_cnode_primitive_c->output_quant_params()[index];
-        primitive_c->AddInputQuantParam(quant_param);
-        primitive_c->AddOutputQuantParam(quant_param);
+      QuantParamHolderPtr input_primitive_quant_holder = GetCNodeQuantHolder(input_cnode_primitive_c);
+      MS_ASSERT(input_primitive_quant_holder != nullptr);
+      if (input_primitive_quant_holder->output_quant_params().size() > index) {
+        auto quant_param = input_primitive_quant_holder->output_quant_params()[index];
+        primitive_quant_holder->AddInputQuantParam(quant_param);
+        primitive_quant_holder->AddOutputQuantParam(quant_param);
       } else {
         MS_LOG(WARNING) << "this TupleGetItem node's input node: " << input_cnode->fullname_with_scope()
-                        << "'s output quant_params size: " << input_cnode_primitive_c->output_quant_params().size()
+                        << "'s output quant_params size: " << input_primitive_quant_holder->output_quant_params().size()
                         << ", but index: " << index;
       }
-      primitive_c->set_quant_type(schema::QuantType_PostTraining);
+      primitive_quant_holder->set_quant_type(schema::QuantType_PostTraining);
       continue;
     } else if (op_type != PrimitiveType_Conv2D && op_type != PrimitiveType_DepthwiseConv2D &&
                op_type != PrimitiveType_DeConv2D && op_type != PrimitiveType_DeDepthwiseConv2D &&
@@ -877,9 +887,11 @@ STATUS PostTrainingQuantizer::QuantNode() {
                           << " PrimitiveC is null";
             continue;
           }
-          if (input_cnode_primitive_c->IsOutputQuantParamsInited()) {
-            auto quant_param = input_cnode_primitive_c->output_quant_params().front();
-            primitive_c->AddInputQuantParam(quant_param);
+          QuantParamHolderPtr input_primitive_quant_holder = GetCNodeQuantHolder(input_cnode_primitive_c);
+          MS_ASSERT(input_primitive_quant_holder != nullptr);
+          if (input_primitive_quant_holder->IsOutputQuantParamsInited()) {
+            auto quant_param = input_primitive_quant_holder->output_quant_params().front();
+            primitive_quant_holder->AddInputQuantParam(quant_param);
           } else {
             // do input quant
             auto &info = (*inputs_diverg_info)[op_name][i - 1];
@@ -956,7 +968,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
       output_min_max.min = info->min;
 
       DoQuantOutput(output_scale, output_zp, &output_min_max, primitive_c);
-      primitive_c->set_quant_type(schema::QuantType_PostTraining);
+      primitive_quant_holder->set_quant_type(schema::QuantType_PostTraining);
     }
   }
   return RET_OK;
@@ -1012,7 +1024,9 @@ STATUS PostTrainingQuantizer::PreProcess() {
       MS_LOG(ERROR) << cnode->fullname_with_scope() << " primitive is null";
       continue;
     }
-    primitive_c->ClearInputOutputQuantParam();
+    auto quant_param_holder = GetCNodeQuantHolder(primitive_c);
+    MS_ASSERT(quant_param_holder != nullptr);
+    quant_param_holder->ClearInputOutputQuantParam();
   }
   return RET_OK;
 }
@@ -1387,7 +1401,9 @@ STATUS PostTrainingQuantizer::BiasCorrection(const FuncGraphPtr &func_graph) {
         MS_LOG(ERROR) << "primitive_c is nullptr";
         continue;
       }
-      auto input_quant_params = primitive_c->input_quant_params();
+      auto quant_param_holder = GetCNodeQuantHolder(primitive_c);
+      MS_ASSERT(quant_param_holder != nullptr);
+      auto input_quant_params = quant_param_holder->input_quant_params();
 
       if (input_quant_params.size() == 3) {
         // compensate the existed

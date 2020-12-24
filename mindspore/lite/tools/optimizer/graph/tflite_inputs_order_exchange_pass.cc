@@ -39,10 +39,19 @@ bool TfliteInputsOrderExchangePass::Run(const FuncGraphPtr &graph) {
       inputs.pop_back();
       cnode->set_inputs(inputs);
 
-      auto input_quant_params = primitive_c->input_quant_params();
+      auto input_quant_params_ptr = primitive_c->GetAttr("quant_params");
+      if (input_quant_params_ptr == nullptr) {
+        continue;
+      }
+      auto input_quant_params_holder = input_quant_params_ptr->cast<lite::QuantParamHolderPtr>();
+      if (input_quant_params_holder == nullptr) {
+        MS_LOG(ERROR) << "quant param is invalid.";
+        return false;
+      }
+      auto input_quant_params = input_quant_params_holder->input_quant_params();
       input_quant_params[0] = input_quant_params.at(2);
       input_quant_params.pop_back();
-      primitive_c->set_input_quant_params(input_quant_params);
+      input_quant_params_holder->set_input_quant_params(input_quant_params);
       continue;
     }
 
@@ -52,10 +61,19 @@ bool TfliteInputsOrderExchangePass::Run(const FuncGraphPtr &graph) {
       inputs.pop_back();
       cnode->set_inputs(inputs);
 
-      auto input_quant_params = primitive_c->input_quant_params();
+      auto input_quant_params_ptr = primitive_c->GetAttr("quant_params");
+      if (input_quant_params_ptr == nullptr) {
+        continue;
+      }
+      auto input_quant_params_holder = input_quant_params_ptr->cast<lite::QuantParamHolderPtr>();
+      if (input_quant_params_holder == nullptr) {
+        MS_LOG(ERROR) << "quant param is invalid.";
+        return false;
+      }
+      auto input_quant_params = input_quant_params_holder->input_quant_params();
       input_quant_params[0] = input_quant_params.at(1);
       input_quant_params.pop_back();
-      primitive_c->set_input_quant_params(input_quant_params);
+      input_quant_params_holder->set_input_quant_params(input_quant_params);
       continue;
     }
 

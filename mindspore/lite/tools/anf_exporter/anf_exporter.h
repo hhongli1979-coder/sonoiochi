@@ -25,6 +25,7 @@
 #include "src/ops/primitive_c.h"
 #include "ir/func_graph.h"
 #include "tools/converter/converter_context.h"
+#include "tools/converter/quant_param_holder.h"
 
 namespace mindspore::lite {
 

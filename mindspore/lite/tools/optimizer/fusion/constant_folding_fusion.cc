@@ -216,22 +216,31 @@ const AnfNodePtr ConstFoldPass::Process(const FuncGraphPtr &func_graph, const An
       FreeTensors(&input_tensors, &output_tensors);
       return nullptr;
     }
-    auto inputQuantParams = lite_primitive->input_quant_params();
-    for (size_t m = 0; m < inputQuantParams.size(); m++) {
-      for (auto inputQuantParam : inputQuantParams[m]) {
-        lite::QuantArg quant_arg{};
-        quant_arg.scale = inputQuantParam.scale;
-        quant_arg.zeroPoint = inputQuantParam.zeroPoint;
-        input_tensors[m]->AddQuantParam(quant_arg);
+    auto quant_param_valueptr = lite_primitive->GetAttr("quant_params");
+    if (quant_param_valueptr != nullptr) {
+      auto quant_param_holder = quant_param_valueptr->cast<lite::QuantParamHolderPtr>();
+      if (quant_param_holder == nullptr) {
+        MS_LOG(ERROR) << "quant param is invalid.";
+        FreeTensors(&input_tensors, &output_tensors);
+        return nullptr;
       }
-    }
-    auto outputQuantParams = lite_primitive->output_quant_params();
-    for (size_t m = 0; m < outputQuantParams.size(); m++) {
-      for (auto outputQuantParam : outputQuantParams[m]) {
-        lite::QuantArg quant_arg{};
-        quant_arg.scale = outputQuantParam.scale;
-        quant_arg.zeroPoint = outputQuantParam.zeroPoint;
-        output_tensors[m]->AddQuantParam(quant_arg);
+      auto input_quant_params = quant_param_holder->input_quant_params();
+      for (size_t m = 0; m < input_quant_params.size(); m++) {
+        for (auto inputQuantParam : input_quant_params[m]) {
+          lite::QuantArg quant_arg{};
+          quant_arg.scale = inputQuantParam.scale;
+          quant_arg.zeroPoint = inputQuantParam.zeroPoint;
+          input_tensors[m]->AddQuantParam(quant_arg);
+        }
+      }
+      auto output_quant_params = quant_param_holder->output_quant_params();
+      for (size_t m = 0; m < output_quant_params.size(); m++) {
+        for (auto outputQuantParam : output_quant_params[m]) {
+          lite::QuantArg quant_arg{};
+          quant_arg.scale = outputQuantParam.scale;
+          quant_arg.zeroPoint = outputQuantParam.zeroPoint;
+          output_tensors[m]->AddQuantParam(quant_arg);
+        }
       }
     }
     lite_primitive->InferShape(input_tensors, output_tensors);

@@ -130,7 +130,9 @@ STATUS WeightQuantizer::DoConvQuantize(const std::list<CNodePtr> &nodes) {
     }
     auto abstractTensor = utils::cast<abstract::AbstractTensorPtr>(abstractBase);
     abstractTensor->element()->set_type(TypeIdToType(type_id));
-    primitive_c->set_quant_type(schema::QuantType_WeightQuant);
+    auto quant_param_holder = GetCNodeQuantHolder(primitive_c);
+    MS_ASSERT(quant_param_holder != nullptr);
+    quant_param_holder->set_quant_type(schema::QuantType_WeightQuant);
   }
   return RET_OK;
 }
@@ -208,7 +210,9 @@ STATUS WeightQuantizer::DoMulQuantize(const std::list<CNodePtr> &nodes) {
     }
     auto abstractTensor = utils::cast<abstract::AbstractTensorPtr>(abstractBase);
     abstractTensor->element()->set_type(TypeIdToType(type_id));
-    primitive_c->set_quant_type(schema::QuantType_WeightQuant);
+    auto quant_param_holder = GetCNodeQuantHolder(primitive_c);
+    MS_ASSERT(quant_param_holder != nullptr);
+    quant_param_holder->set_quant_type(schema::QuantType_WeightQuant);
   }
 
   return RET_OK;

@@ -23,6 +23,7 @@
 #include "tools/anf_importer/import_from_meta_graphT.h"
 #include "ir/anf.h"
 #include "tools/converter/converter_context.h"
+#include "tools/converter/quant_param_holder.h"
 
 namespace mindspore::lite {
 using namespace schema;
