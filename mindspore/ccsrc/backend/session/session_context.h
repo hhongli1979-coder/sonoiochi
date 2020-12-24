@@ -51,7 +51,7 @@ class Context : public pipeline::ResourceBase {
   std::string target_;
   uint32_t device_id_;
   ThreadPool* thread_pool_;
-  size_t thread_count_ = 12;
+  size_t thread_count_ = 1;
 };
 }  // namespace session
 }  // namespace mindspore
