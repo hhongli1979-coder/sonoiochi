@@ -651,6 +651,19 @@ void FuncGraph::ReplaceIsolateNode(const AnfNodePtr &old_node, const AnfNodePtr 
   }
 }
 
+const std::vector<AnfNodePtr> FuncGraph::GetIsolateNodesInOrder() const {
+  if (isolate_nodes_.empty()) {
+    return {};
+  }
+  if (isolate_nodes_.size() == 1) {
+    return std::vector<AnfNodePtr>(isolate_nodes_.cbegin(), isolate_nodes_.cend());
+  }
+  std::vector<AnfNodePtr> ordered_isolate_nodes;
+  std::copy_if(order_.cbegin(), order_.cend(), std::back_inserter(ordered_isolate_nodes),
+               [&](const auto &node) { return isolate_nodes_.find(node) != isolate_nodes_.end(); });
+  return ordered_isolate_nodes;
+}
+
 static std::vector<AnfNodePtr> MakeInputNodes(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs) {
   std::vector<AnfNodePtr> input_node_list;
   input_node_list.reserve(inputs.size() + 1);
