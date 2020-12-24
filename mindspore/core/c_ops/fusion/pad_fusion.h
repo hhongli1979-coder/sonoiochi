@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_PADFUSION_H_
-#define MINDSPORE_CORE_C_OPS_PADFUSION_H_
+#ifndef MINDSPORE_CORE_C_OPS_PAD_FUSION_H_
+#define MINDSPORE_CORE_C_OPS_PAD_FUSION_H_
 #include "c_ops/pad.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -35,4 +35,4 @@ public:
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_PADFUSION_H_
+#endif  // MINDSPORE_CORE_C_OPS_PAD_FUSION_H_

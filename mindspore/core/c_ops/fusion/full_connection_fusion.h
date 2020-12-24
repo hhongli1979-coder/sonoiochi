@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_FULLCONNECTION_H_
-#define MINDSPORE_CORE_C_OPS_FULLCONNECTION_H_
+#ifndef MINDSPORE_CORE_C_OPS_FULLCONNECTION_FUSION_H_
+#define MINDSPORE_CORE_C_OPS_FULLCONNECTION_FUSION_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -25,12 +25,12 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-constexpr auto kNameFullConnection = "FullConnection";
-class FullConnection : public PrimitiveC {
+constexpr auto kNameFullConnectionFusion = "FullConnectionFusion";
+class FullConnectionFusion : public PrimitiveC {
  public:
-  FullConnection() : PrimitiveC(kNameFullConnection) { InitIOName({"x1", "x2", "b"}, {"output"}); }
-  ~FullConnection() = default;
-  MS_DECLARE_PARENT(FullConnection, PrimitiveC);
+  FullConnectionFusion() : PrimitiveC(kNameFullConnectionFusion) { InitIOName({"x1", "x2", "b"}, {"output"}); }
+  ~FullConnectionFusion() = default;
+  MS_DECLARE_PARENT(FullConnectionFusion, PrimitiveC);
   void Init(const bool has_bias, const int64_t axis, const bool use_axis, const ActivationType &activation_type);
   void set_has_bias(const bool has_bias);
   void set_axis(const int64_t axis);
@@ -43,4 +43,4 @@ class FullConnection : public PrimitiveC {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_FULLCONNECTION_H_
+#endif  // MINDSPORE_CORE_C_OPS_FULLCONNECTION_FUSION_H_

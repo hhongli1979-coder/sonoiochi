@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_ADDFUSION_H_
-#define MINDSPORE_CORE_C_OPS_ADDFUSION_H_
+#ifndef MINDSPORE_CORE_C_OPS_ADD_FUSION_H_
+#define MINDSPORE_CORE_C_OPS_ADD_FUSION_H_
 #include <vector>
 #include <memory>
 
@@ -40,4 +40,4 @@ AbstractBasePtr AddFusionInfer(const abstract::AnalysisEnginePtr &, const Primit
 using PrimAddFusionPtr = std::shared_ptr<AddFusion>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_ADDFUSION_H_
+#endif  // MINDSPORE_CORE_C_OPS_ADD_FUSION_H_

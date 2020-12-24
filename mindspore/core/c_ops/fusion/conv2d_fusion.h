@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_CONV2DFUSION_H_
-#define MINDSPORE_CORE_C_OPS_CONV2DFUSION_H_
+#ifndef MINDSPORE_CORE_C_OPS_CONV2D_FUSION_H_
+#define MINDSPORE_CORE_C_OPS_CONV2D_FUSION_H_
 #include "c_ops/conv2d.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
@@ -34,4 +34,4 @@ class Conv2DFusion : public Conv2D {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_CONV2DFUSION_H_
+#endif  // MINDSPORE_CORE_C_OPS_CONV2D_FUSION_H_

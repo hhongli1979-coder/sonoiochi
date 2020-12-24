@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_CONV2DBACKPROPFILTERFUSION_H_
-#define MINDSPORE_CORE_C_OPS_CONV2DBACKPROPFILTERFUSION_H_
+#ifndef MINDSPORE_CORE_C_OPS_CONV2DBACKPROPFILTER_FUSION_H_
+#define MINDSPORE_CORE_C_OPS_CONV2DBACKPROPFILTER_FUSION_H_
 #include <vector>
 
 #include "c_ops/grad/conv2d_backprop_filter.h"
@@ -44,4 +44,4 @@ class Conv2DBackpropFilterFusion : public Conv2DBackpropFilter {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_CONV2DBACKPROPFILTERFUSION_H_
+#endif  // MINDSPORE_CORE_C_OPS_CONV2DBACKPROPFILTER_FUSION_H_

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_SUBFUSION_H_
-#define MINDSPORE_CORE_C_OPS_SUBFUSION_H_
+#ifndef MINDSPORE_CORE_C_OPS_SUB_FUSION_H_
+#define MINDSPORE_CORE_C_OPS_SUB_FUSION_H_
 #include "c_ops/sub.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
@@ -31,4 +31,4 @@ class SubFusion : public Sub {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_SUBFUSION_H_
+#endif  // MINDSPORE_CORE_C_OPS_SUB_FUSION_H_

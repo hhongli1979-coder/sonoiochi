@@ -19,20 +19,20 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void Scale_Fusion::Init(const int64_t axis, const ActivationType &activation_type) {
+void ScaleFusion::Init(const int64_t axis, const ActivationType &activation_type) {
   this->set_axis(axis);
   this->set_activation_type(activation_type);
 }
 
-void Scale_Fusion::set_activation_type(const ActivationType &activation_type) {
+void ScaleFusion::set_activation_type(const ActivationType &activation_type) {
   int64_t swi;
   swi = activation_type;
   this->AddAttr(kActivationType, MakeValue(swi));
 }
 
-ActivationType Scale_Fusion::get_activation_type() const {
+ActivationType ScaleFusion::get_activation_type() const {
   auto value_ptr = GetAttr(kActivationType);
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
-REGISTER_PRIMITIVE_C(kNameScale_Fusion, Scale_Fusion);
+REGISTER_PRIMITIVE_C(kNameScaleFusion, ScaleFusion);
 }  // namespace mindspore

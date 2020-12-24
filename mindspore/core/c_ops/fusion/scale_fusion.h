@@ -21,10 +21,10 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-constexpr auto kNameScale_Fusion = "Scale_Fusion";
-class Scale_Fusion : public Scale {
+constexpr auto kNameScaleFusion = "ScaleFusion";
+class ScaleFusion : public Scale {
  public:
-  MS_DECLARE_PARENT(Scale_Fusion, Scale);
+  MS_DECLARE_PARENT(ScaleFusion, Scale);
   void Init(const int64_t axis = -1, const ActivationType &activation_type = NO_ACTIVATION);
   void set_activation_type(const ActivationType &activation_type);
   ActivationType get_activation_type() const;

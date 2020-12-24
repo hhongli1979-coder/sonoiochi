@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_L2NORMALIZEFUSION_H_
-#define MINDSPORE_CORE_C_OPS_L2NORMALIZEFUSION_H_
+#ifndef MINDSPORE_CORE_C_OPS_L2NORMALIZE_FUSION_H_
+#define MINDSPORE_CORE_C_OPS_L2NORMALIZE_FUSION_H_
 #include "c_ops/l2_normalize.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
@@ -32,4 +32,4 @@ class L2NormalizeFusion : public L2Normalize {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_L2NORMALIZEFUSION_H_
+#endif  // MINDSPORE_CORE_C_OPS_L2NORMALIZE_FUSION_H_

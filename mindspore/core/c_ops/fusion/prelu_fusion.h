@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_PRELUFUSION_H_
-#define MINDSPORE_CORE_C_OPS_PRELUFUSION_H_
+#ifndef MINDSPORE_CORE_C_OPS_PRELU_FUSION_H_
+#define MINDSPORE_CORE_C_OPS_PRELU_FUSION_H_
 #include "c_ops/prelu.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -35,4 +35,4 @@ class PReLUFusion : public PReLU {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_PRELUFUSION_H_
+#endif  // MINDSPORE_CORE_C_OPS_PRELU_FUSION_H_
