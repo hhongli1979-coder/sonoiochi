@@ -25,7 +25,8 @@ constexpr auto kNameL2NormalizeFusion = "L2NormalizeFusion";
 class L2NormalizeFusion : public L2Normalize {
  public:
   MS_DECLARE_PARENT(L2NormalizeFusion, L2Normalize);
-  void Init(const int64_t axis = 0, const float epsilon = 1e-4, const ActivationType &activation_type = NO_ACTIVATION);
+  void Init(const std::vector<int64_t> &axis, const float epsilon = 1e-4,
+            const ActivationType &activation_type = NO_ACTIVATION);
   void set_activation_type(const ActivationType &activation_type);
   ActivationType get_activation_type() const;
 };

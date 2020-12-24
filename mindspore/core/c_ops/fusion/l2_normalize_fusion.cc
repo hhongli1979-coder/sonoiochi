@@ -19,7 +19,8 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void L2NormalizeFusion::Init(const int64_t axis, const float epsilon, const ActivationType &activation_type) {
+void L2NormalizeFusion::Init(const std::vector<int64_t> &axis, const float epsilon,
+                             const ActivationType &activation_type) {
   this->set_axis(axis);
   this->set_epsilon(epsilon);
   this->set_activation_type(activation_type);

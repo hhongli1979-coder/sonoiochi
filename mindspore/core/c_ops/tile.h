@@ -25,6 +25,7 @@ constexpr auto kNameTile = "Tile";
 class Tile : public PrimitiveC {
  public:
   Tile() : PrimitiveC(kNameTile) { InitIOName({"x", "multiples"}, {"output"}); }
+  explicit Tile(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x", "multiples"}, {"output"}); }
   ~Tile() = default;
   MS_DECLARE_PARENT(Tile, PrimitiveC);
   void Init() {}
