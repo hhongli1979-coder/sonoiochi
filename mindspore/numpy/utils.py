@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,8 +19,9 @@ import numpy as onp
 import mindspore.context as context
 from ..common import Tensor
 from ..ops import functional as F
+from ..common import dtype as mstype
 
-from .utils_const import _tile_size
+from .utils_const import _tile_size, _add_unit_axes, _raise_type_error
 
 
 def _deep_list(array_like):
@@ -67,17 +68,7 @@ def _is_scalar(shape):
     return F.shape_mul(shape) == 1
 
 
-def _is_empty(shape):
-    """Checks if the shape is empty"""
-    return F.shape_mul(shape) == 0
-
-
-def _get_device():
-    """Get the current device (`GPU`, `CPU`, `Ascend`)"""
-    return context.get_context('device_target')
-
-
-def _covert_list_tensor_to_tuple_tensor(list_of_tensor):
+def _convert_list_tensor_to_tuple_tensor(list_of_tensor):
     """Convert a list of tensor to a tuple of tensor"""
     if isinstance(list_of_tensor, list):
         tuple_of_tensor = ()
@@ -87,19 +78,37 @@ def _covert_list_tensor_to_tuple_tensor(list_of_tensor):
     return list_of_tensor
 
 
-def _get_mode():
-    """Get the current mode (0 is Graph mode, 1 is PyNative mode)"""
-    return context.get_context('mode')
-
-
 def _expand(x, ndim, axis=0):
-    """Expand x to ndim."""
-    while F.rank(x) < ndim:
-        x = F.expand_dims(x, axis)
-    return x
+    """Expand x to ndim from axis, which can be 0 or -1."""
+    shape = _add_unit_axes(F.shape(x), ndim, axis == -1)
+    return F.reshape(x, shape)
 
 
 def _broadcast_to(x, shape_cur, shape_to, ndim_to):
     """Broadcasts x from shape_cur to shape_to."""
     size = _tile_size(shape_cur, shape_to, ndim_to)
     return F.tile(x, size)
+
+
+def _broadcast_to_shape(x, shape):
+    """Broadcasts x from current shape to shape"""
+    ndim_to = len(shape)
+    x = _expand(x, ndim_to)
+    return _broadcast_to(x, F.shape(x), shape, ndim_to)
+
+
+def _get_size(x, axis=None):
+    """Get the number of elements along the given axis of tensor x."""
+    if axis is None or F.tuple_len(axis) == 0:
+        axis = F.make_range(x.ndim)
+    nums = 1
+    for ax in axis:
+        nums *= x.shape[ax]
+    return nums
+
+
+def _check_input_tensor(*tensors):
+    for tensor in tensors:
+        if not isinstance(tensor, Tensor):
+            _raise_type_error('expect Tensor, but got ', F.typeof(tensor))
+    return True

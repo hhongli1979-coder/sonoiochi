@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@ import numpy as onp
 from ..common import Tensor
 from ..common import dtype as mstype
 from ..ops import functional as F
+from ..ops import operations as P
 from ..ops.primitive import constexpr
 from ..nn.layer.basic import tril as nn_tril
 from ..nn.layer.basic import triu as nn_triu
@@ -28,14 +29,17 @@ from .._c_expression import Tensor as Tensor_
 from .._c_expression.typing import Float
 
 from .utils import _check_input_for_asarray, _deep_list, _deep_tensor_to_nparray, \
-    _expand, _broadcast_to, _is_empty
-from .utils_const import _raise_value_error, _empty, _check_axis_valid, _max, _min, _check_same_type, \
-    _check_shape_contain_zero, _check_shape, _check_dtype
-from .array_ops import transpose
+    _expand, _broadcast_to, _check_input_tensor
+from .utils_const import _raise_value_error, _empty, _check_axis_valid, _max, _min, \
+    _check_same_type, _is_shape_empty, _check_shape, _check_dtype, _tile_size, _abs, \
+    _raise_type_error, _expanded_shape, _check_axis_in_range
+from .array_ops import transpose, ravel, concatenate
 
 # According to official numpy reference, the dimension of a numpy array must be less
 # than 32
 MAX_NUMPY_DIMS = 32
+
+_cumsum_default = P.CumSum()
 
 
 def array(obj, dtype=None, copy=True, ndmin=0):
@@ -246,12 +250,6 @@ def copy_(a):
     return py_copy(a)
 
 
-@constexpr
-def _fill(shape, value, dtype):
-    """Original numpy.full function."""
-    return Tensor(onp.full(shape, value), dtype)
-
-
 def ones(shape, dtype=mstype.float32):
     """
     Returns a new tensor of given shape and type, filled with ones.
@@ -278,8 +276,8 @@ def ones(shape, dtype=mstype.float32):
     """
     shape = _check_shape(shape)
     dtype = _check_dtype(dtype)
-    if _check_shape_contain_zero(shape):
-        return _fill(shape, 1.0, dtype)
+    if _is_shape_empty(shape):
+        return full_compile(shape, 1.0, dtype)
     output = F.fill(dtype, shape, 1)
     return output
 
@@ -310,8 +308,8 @@ def zeros(shape, dtype=mstype.float32):
     """
     shape = _check_shape(shape)
     dtype = _check_dtype(dtype)
-    if _check_shape_contain_zero(shape):
-        return _fill(shape, 0.0, dtype)
+    if _is_shape_empty(shape):
+        return full_compile(shape, 0.0, dtype)
     output = F.fill(dtype, shape, 0)
     return output
 
@@ -351,12 +349,18 @@ def full(shape, fill_value, dtype=None):
     _ = _check_input_for_asarray(fill_value)
     dtype = _check_dtype(dtype)
 
-    if isinstance(fill_value, (int, float, bool)) and not _check_shape_contain_zero(shape):
+    if isinstance(fill_value, (int, float, bool)) and not _is_shape_empty(shape):
         return F.fill(dtype, shape, fill_value)
 
     # if fill_value is array_like or shape contains zero. fall back to original
     # numpy creation
     return Tensor(onp.full(shape, fill_value, mstype.dtype_to_nptype(dtype)))
+
+
+@constexpr
+def full_compile(shape, fill_value, dtype):
+    """Returns a full tensor in graph mode"""
+    return full(shape, fill_value, dtype)
 
 
 def arange(*args, **kwargs):
@@ -618,6 +622,11 @@ def eye(N, M=None, k=0, dtype=mstype.float32):
     return asarray(out, dtype=dtype)
 
 
+@constexpr
+def eye_compile(N, M, k, dtype):
+    return eye(N=N, M=M, k=k, dtype=dtype)
+
+
 def identity(n, dtype=mstype.float32):
     """
     Returns the identity tensor.
@@ -647,6 +656,11 @@ def identity(n, dtype=mstype.float32):
     return eye(n, dtype=dtype)
 
 
+@constexpr
+def empty_compile(shape, dtype):
+    return Tensor_(shape, dtype)
+
+
 def empty(shape, dtype=mstype.float32):
     """
     Returns a new array of given shape and type, without initializing
@@ -659,7 +673,7 @@ def empty(shape, dtype=mstype.float32):
     Args:
         shape (int or tuple of int): Shape of the empty array, e.g.,
             (2, 3) or 2.
-        dtype (data-type): optional. Desired output data-type for the
+        dtype (data-type, optional): Desired output data-type for the
             array, e.g, numpy.int8. Default is numpy.float32.
 
     Returns:
@@ -669,6 +683,9 @@ def empty(shape, dtype=mstype.float32):
     Raises:
         TypeError: if the input shape or dtype is invalid.
 
+
+    Raises:
+        TypeError: if the input shape or dtype is invalid.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -682,7 +699,7 @@ def empty(shape, dtype=mstype.float32):
     """
     shape = _check_shape(shape)
     dtype = _check_dtype(dtype)
-    return Tensor_(dtype, shape)
+    return empty_compile(dtype, shape)
 
 
 def _shape_matched(fn, arr):
@@ -747,9 +764,9 @@ def empty_like(prototype, dtype=None, shape=None):
     Args:
         prototype (array_like): The shape and data-type of prototype
             define these same attributes of the returned array.
-        dtype (data-type): optional. Overrides the data type of the
+        dtype (data-type, optional): Overrides the data type of the
             result.
-        shape (int or sequence of ints): optional. Overrides the shape
+        shape (int or sequence of ints, optional): Overrides the shape
             of the result.
 
     Returns:
@@ -787,9 +804,9 @@ def ones_like(a, dtype=None, shape=None):
     Args:
         a (array_like): The shape and data-type of a define these same
             attributes of the returned array.
-        dtype (data-type): optional. Overrides the data type of the
+        dtype (data-type, optional): Overrides the data type of the
             result.
-        shape (int or sequence of ints): optional. Overrides the shape
+        shape (int or sequence of ints, optional): Overrides the shape
         of the result.
 
     Returns:
@@ -831,9 +848,9 @@ def zeros_like(a, dtype=None, shape=None):
     Args:
         a (array_like): The shape and data-type of a define these same
             attributes of the returned array.
-        dtype (data-type): optional. Overrides the data type of the
+        dtype (data-type, optional): Overrides the data type of the
             result.
-        shape (int or sequence of ints): optional. Overrides the shape
+        shape (int or sequence of ints, optional): Overrides the shape
             of the result.
 
     Returns:
@@ -876,9 +893,9 @@ def full_like(a, fill_value, dtype=None, shape=None):
         a (array_like): The shape and data-type of a define these same
             attributes of the returned array.
         fill_value (scalar): Fill value.
-        dtype (data-type): optional. Overrides the data type of the
+        dtype (data-type, optional): Overrides the data type of the
             result.
-        shape (int or sequence of ints): optional. Overrides the shape
+        shape (int or sequence of ints, optional): Overrides the shape
             of the result.
 
     Returns:
@@ -952,7 +969,7 @@ def tril(m, k=0):
     Returns a copy of an array with elements above the k-th diagonal zeroed.
 
     Args:
-        m(array_like): The shape and data-type of a define these same
+        m(array_like): The shape and data-type of m define these same
             attributes of the returned array.
         k(int, optional): Diagonal above which to zero elements. k = 0 (the default)
             is the main diagonal, k < 0 is below it and k > 0 is above.
@@ -987,16 +1004,16 @@ def triu(m, k=0):
     """
     Returns an upper triangle of an array.
 
-    Returns a copy of an array with elements above the k-th diagonal zeroed.
+    Returns a copy of an array with elements below the k-th diagonal zeroed.
 
     Args:
-        m(array_like): The shape and data-type of a define these same
+        m(array_like): The shape and data-type of m define these same
             attributes of the returned array.
-        k(int, optional): Diagonal above which to zero elements. k = 0 (the default)
+        k(int, optional): Diagonal below which to zero elements. k = 0 (the default)
             is the main diagonal, k < 0 is below it and k > 0 is above.
 
     Returns:
-        triu(Tensor): Lower triangle of m, of same shape and data-type as m.
+        triu(Tensor): Upper triangle of m, of same shape and data-type as m.
 
     Raises:
         TypeError: If input arguments have types not specified above.
@@ -1032,14 +1049,19 @@ def diagonal(a, offset=0, axis1=0, axis2=1):
     array can be determined by removing axis1 and axis2 and appending an index
     to the right equal to the size of the resulting diagonals.
 
+    Note:
+        On GPU, the supported dtypes are np.float16, np.float32, np.int16,
+        np.int32, np.int64, np.UInt8, np.bool_.
+        On CPU, the supported dtypes are np.float16, np.float32, and np.float64.
+
     Args:
         a (Tensor): Array from which the diagonals are taken.
-        offset (int): optional. Offset of the diagonal from the main diagonal.
+        offset (int, optional): Offset of the diagonal from the main diagonal.
             Can be positive or negative. Defaults to main diagonal (0).
-        axis1 (int): optional. Axis to be used as the first axis of the 2-D
+        axis1 (int, optional): Axis to be used as the first axis of the 2-D
             sub-arrays from which the diagonals should be taken. Defaults to
             first axis (0).
-        axis2 (int): optional. Axis to be used as the second axis of the 2-D
+        axis2 (int, optional): Axis to be used as the second axis of the 2-D
             sub-arrays from which the diagonals should be taken. Defaults to
             second axis (1).
 
@@ -1082,7 +1104,7 @@ def diagonal(a, offset=0, axis1=0, axis2=1):
         return _raise_value_error('diagonal requires an array of at least two dimensions')
     dtype = F.dtype(a)
 
-    if _is_empty(F.shape(a)):
+    if _is_shape_empty(F.shape(a)):
         return _empty(dtype, (0,))
 
     cast_type = dtype
@@ -1101,7 +1123,7 @@ def diagonal(a, offset=0, axis1=0, axis2=1):
 
     shape = F.shape(a)
     n, m = shape[-2:]
-    e = _eye(n, m, offset, cast_type)
+    e = eye_compile(n, m, offset, cast_type)
     e = _expand(e, ndim)
     e = _broadcast_to(e, F.shape(e), F.shape(a), ndim)
 
@@ -1125,12 +1147,7 @@ def diagonal(a, offset=0, axis1=0, axis2=1):
     return res
 
 
-@constexpr
-def _eye(N, M, k, dtype):
-    return eye(N=N, M=M, k=k, dtype=dtype)
-
-
-def trace(a, offset=0, axis1=0, axis2=1):
+def trace(a, offset=0, axis1=0, axis2=1, dtype=None):
     """
     Returns the sum along diagonals of the array.
 
@@ -1142,18 +1159,21 @@ def trace(a, offset=0, axis1=0, axis2=1):
     axis2 removed.
 
     Note:
-        Numpy arguments dtype and out are not supported.
+        On GPU, the supported dtypes are np.float16, and np.float32.
+        On CPU, the supported dtypes are np.float16, np.float32, and np.float64.
 
     Args:
         a (Tensor): Array from which the diagonals are taken.
-        offset (int): optional. Offset of the diagonal from the main diagonal.
+        offset (int, optional): Offset of the diagonal from the main diagonal.
             Can be positive or negative. Defaults to main diagonal (0).
-        axis1 (int): optional. Axis to be used as the first axis of the 2-D
+        axis1 (int, optional): Axis to be used as the first axis of the 2-D
             sub-arrays from which the diagonals should be taken. Defaults to
             first axis (0).
-        axis2 (int): optional. Axis to be used as the second axis of the 2-D
+        axis2 (int, optional): Axis to be used as the second axis of the 2-D
             sub-arrays from which the diagonals should be taken. Defaults to
             second axis (1).
+        dtype (data type, optional): defaults to None. Overrides the dtype of the
+            output Tensor.
 
     Returns:
         Tensor, sum_along_diagonals. If a is 2-D, the sum along the diagonal
@@ -1175,13 +1195,14 @@ def trace(a, offset=0, axis1=0, axis2=1):
         >>> print(output)
         [6 8]
         >>> a = np.arange(24).reshape((2,2,2,3))
-        >>> output = np.trace.shape
+        >>> output = np.trace(a).shape
         >>> print(output)
         (2, 3)
     """
     d = diagonal(a, offset, axis1=axis1, axis2=axis2)
     shape = F.shape(d)
-    dtype = F.dtype(d)
+    if dtype is None:
+        dtype = F.dtype(d)
     if shape[-1] == 0:
         return _empty(dtype, shape[:-1])
 
@@ -1193,4 +1214,456 @@ def trace(a, offset=0, axis1=0, axis2=1):
     res = F.reduce_sum(d, -1)
     if not _check_same_type(cast_type, dtype):
         res = F.cast(res, dtype)
+    return res
+
+
+def cumsum(a, axis=None, dtype=None):
+    """
+    Returns the cumulative sum of the elements along a given axis.
+
+    Args:
+        a(Tensor): Input tensor.
+        axis(int, optional): Axis along which the cumulative sum is computed. The
+            default (None) is to compute the cumsum over the flattened array.
+        dtype(mstype.dtype, optional): If not specified, stay the same as `a`,
+            unless a has an integer dtype with a precision less than that of the
+            default platform integer. In that case, the default platform integer
+            is used.
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: If input arguments have types not specified above.
+        ValueError: If axis is out of range.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> output = np.cumsum(np.ones((3,3)), axis=0)
+        >>> print(output)
+        [[1. 1. 1.]
+         [2. 2. 2.]
+         [3. 3. 3.]]
+    """
+    _check_input_tensor(a)
+    original_dtype = F.dtype(a)
+    # If original array is int, and has precision less then int32, convert to int32
+    if original_dtype == mstype.bool_ or \
+       original_dtype == mstype.int8 or \
+       original_dtype == mstype.int16:
+        a = a.astype(mstype.int32)
+    if axis is None:
+        a = a.ravel()
+        axis = 0
+    _check_axis_in_range(axis, a.ndim)
+    if dtype is not None and not _check_same_type(original_dtype, dtype):
+        return _cumsum_default(a, axis).astype(dtype, copy=False)
+    return _cumsum_default(a, axis)
+
+
+def _index(i, size, Cartesian=True):
+    """If Cartesian=True, index 0 is swapped with index 1."""
+    if Cartesian:
+        if i == 1:
+            return 0
+        if i == 0:
+            if size >= 2:
+                return 1
+    return i
+
+
+def meshgrid(*xi, sparse=False, indexing='xy'):
+    """
+    Return coordinate matrices from coordinate vectors.
+
+    Make N-D coordinate arrays for vectorized evaluations of N-D
+    scalar/vector fields over N-D grids, given one-dimensional
+    coordinate arrays x1, x2,…, xn.
+
+    Note:
+        Numpy argument copy is not supported, and a copy is always
+        returned.
+
+    Args:
+        x1, x2,…, xn (Tensor): 1-D arrays representing the coordinates
+            of a grid.
+        indexing (‘xy’, ‘ij’, optional): Cartesian (‘xy’, default) or
+            matrix (‘ij’) indexing of output. In the 2-D case with
+            inputs of length M and N, the outputs are of shape (N, M)
+            for ‘xy’ indexing and (M, N) for ‘ij’ indexing. In the 3-D
+            case with inputs of length M, N and P, outputs are of shape
+            (N, M, P) for ‘xy’ indexing and (M, N, P) for ‘ij’ indexing.
+        sparse (bool, optional): If True a sparse grid is returned in
+            order to conserve memory. Default is False.
+
+    Returns:
+        Tuple of tensors, for vectors x1, x2,…, ‘xn’ with lengths
+        Ni=len(xi), return (N1, N2, N3,...Nn) shaped arrays if
+        indexing=’ij’ or (N2, N1, N3,...Nn) shaped arrays if
+        indexing=’xy’ with the elements of xi repeated to fill the matrix
+        along the first dimension for x1, the second for x2 and so on.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = np.linspace(0, 1, 3)
+        >>> y = np.linspace(0, 1, 2)
+        >>> xv, yv = np.meshgrid(x, y)
+        >>> print(xv)
+        [[0. , 0.5, 1. ],
+        [0. , 0.5, 1. ]]
+        >>> print(yv)
+        [[0.,  0.,  0.],
+        [1.,  1.,  1.]]
+        >>> xv, yv = np.meshgrid(x, y, sparse=True)
+        >>> print(xv)
+        [[0. ,  0.5,  1. ]]
+        >>> print(yv)
+        [[0.],
+        [1.]
+    """
+    for x in xi:
+        _check_input_tensor(x)
+
+    grids = []
+    for x in xi:
+        if F.rank(x) == 1:
+            grids.append(x)
+        else:
+            grids.append(ravel(x))
+    ndim = len(grids)
+
+    Cartesian = indexing == 'xy'
+    shape_out = ()
+    for i in range(len(grids)):
+        grid_index = _index(i, ndim, Cartesian=Cartesian)
+        shape_out += (F.shape(grids[grid_index])[0],)
+
+    res = []
+    for i, x in enumerate(grids):
+        grid_index = _index(i, ndim, Cartesian=Cartesian)
+        shape_expanded = _expanded_shape(ndim, shape_out[grid_index], grid_index)
+        x = x.reshape(shape_expanded)
+        if not sparse:
+            x = F.tile(x, _tile_size(shape_expanded, shape_out, ndim))
+        res.append(x)
+    return res
+
+
+class nd_grid:
+    """
+    Construct a multi-dimensional "meshgrid".
+
+    grid = nd_grid() creates an instance which will return a mesh-grid
+    when indexed. The dimension and number of the output arrays are
+    equal to the number of indexing dimensions. If the step length
+    is not a complex number, then the stop is not inclusive.
+    However, if the step length is a complex number (e.g. 5j), then
+    the integer part of its magnitude is interpreted as specifying the
+    number of points to create between the start and stop values,
+    where the stop value is inclusive.
+    If instantiated with an argument of sparse=True, the mesh-grid is
+    open (or not fleshed out) so that only one-dimension of each
+    returned argument is greater than 1.
+    mgrid is an nd_grid instance with sparse=False. ogrid is an nd_grid
+    instance with sparse=True.
+
+    Note:
+        On CPU, if sparse=False, since concatenate with type int32 is not
+        supported, the output has type float32 instead.
+
+    Args:
+        sparse (bool): Whether the grid is sparse or not. Default is
+            False.
+
+    Returns:
+        meshgrid, and if sparse=False, returns ndarrays are all of the
+        same dimensions; and if sparse=True, returns ndarrays with only
+        one dimension not equal to 1.
+
+    Raises:
+        TypeError: if slicing indices are not integers.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore.numpy import mgrid
+        >>> output = mgrid[0:5, 0:5]
+        >>> print(output)
+        [[[0, 0, 0, 0, 0],
+        [1, 1, 1, 1, 1],
+        [2, 2, 2, 2, 2],
+        [3, 3, 3, 3, 3],
+        [4, 4, 4, 4, 4]],
+        [[0, 1, 2, 3, 4],
+        [0, 1, 2, 3, 4],
+        [0, 1, 2, 3, 4],
+        [0, 1, 2, 3, 4],
+        [0, 1, 2, 3, 4]]]
+        >>> output = mgrid[-1:1:5j]
+        >>> print(output)
+        [-1. , -0.5,  0. ,  0.5,  1. ]
+        >>> from mindspore.numpy import ogrid
+        >>> output = ogrid[0:5,0:5]
+        >>> print(output)
+        [Tensor(shape=[5, 1], dtype=Int32, value=
+        [[0],
+        [1],
+        [2],
+        [3],
+        [4]]), Tensor(shape=[1, 5], dtype=Int32, value=
+        [[0, 1, 2, 3, 4]])]
+        >>> output = ogrid[-1:1:5j]
+        >>> print(output)
+        [-1. , -0.5,  0. ,  0.5,  1. ]
+    """
+
+    def __init__(self, sparse=False):
+        self.sparse = sparse
+
+    def __getitem__(self, keys):
+        if isinstance(keys, slice):
+            keys = (keys,)
+
+        xi = []
+        for k in keys:
+            if not isinstance(k.start, int) or not isinstance(k.stop, int):
+                _raise_type_error('slice indices must be integers')
+            if k.step:
+                step = k.step
+            else:
+                step = 1
+            if isinstance(step, complex):
+                v = linspace(k.start, k.stop, int(abs(step.imag)))
+            else:
+                v = arange(k.start, k.stop, step)
+            xi.append(v)
+        grids = meshgrid(*xi, sparse=self.sparse, indexing='ij')
+
+        if len(grids) == 1:
+            return grids[0]
+        if self.sparse:
+            return grids
+
+        expanded = []
+        for grid in grids:
+            expanded.append(F.expand_dims(grid, 0))
+        res = concatenate(tuple(expanded))
+        return res
+
+
+mgrid = nd_grid(sparse=False)
+
+
+ogrid = nd_grid(sparse=True)
+
+
+def diag(v, k=0):
+    """
+    Extract a diagonal or construct a diagonal array.
+
+    Args:
+        v (Tensor): If v is a 2-D array, return a copy of its k-th diagonal.
+            If v is a 1-D array, return a 2-D array with v on the k-th diagonal.
+        k (int, optional): Diagonal in question. The default is 0. Use k>0 for
+            diagonals above the main diagonal, and k<0 for diagonals below the
+            main diagonal.
+
+    Returns:
+        Tensor, the extracted diagonal or constructed diagonal array.
+
+    Raises:
+        ValueError: if input is not 1-D or 2-D.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = np.arange(9).reshape((3,3))
+        >>> print(x)
+        [[0 1 2]
+        [3 4 5]
+        [6 7 8]]
+        >>> output = np.diag(x)
+        >>> print(output)
+        [0 4 8]
+        >>> output = np.diag(x, k=1)
+        >>> print(output)
+        [1 5]
+        >>> output = np.diag(x, k=-1)
+        >>> print(output)
+        [3 7]
+    """
+    ndim = F.rank(v)
+    if ndim == 1:
+        return diagflat(v, k=k)
+    if ndim == 2:
+        shape = F.shape(v)
+        dtype = F.dtype(v)
+        if _is_shape_empty(shape):
+            return _empty(dtype, (0,))
+        e = eye_compile(shape[0], shape[1], k, dtype)
+        prod = F.tensor_mul(v, e)
+
+        cast_type = dtype
+        if not isinstance(dtype, Float):
+            # reduce sum only supports float types
+            cast_type = mstype.float32
+            prod = F.cast(prod, cast_type)
+
+        res = F.reduce_sum(prod, 1)
+        res = res[_max(0, -k): _min(shape[0], _max(0, shape[1] - k))]
+
+        if not _check_same_type(cast_type, dtype):
+            res = F.cast(res, dtype)
+
+        return res
+    return _raise_value_error("Input must be 1- or 2-d.")
+
+
+def diagflat(v, k=0):
+    """
+    Create a two-dimensional array with the flattened input as a diagonal.
+
+    Note:
+        On GPU, the supported dtypes are np.float16, and np.float32.
+        On CPU, the supported dtypes are np.float16, np.float32, np.int16,
+        and np.int32.
+
+    Args:
+        v (Tensor): Input data, which is flattened and set as the k-th diagonal
+            of the output.
+        k (int, optional): Diagonal to set; 0, the default, corresponds to the
+            “main” diagonal, a positive (negative) k giving the number of the
+            diagonal above (below) the main.
+
+    Returns:
+        Tensor, The 2-D output array.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> output = np.diagflat(np.asarray([[1,2], [3,4]]))
+        >>> print(output)
+        [[1 0 0 0]
+        [0 2 0 0]
+        [0 0 3 0]
+        [0 0 0 4]]
+        >>> output = np.diagflat(np.asarray([1,2]), 1)
+        >>> print(output)
+        [[0 1 0]
+        [0 0 2]
+        [0 0 0]]
+    """
+    _check_input_tensor(v)
+    dtype = F.dtype(v)
+    k_abs = _abs(k)
+    if _is_shape_empty(F.shape(v)):
+        return zeros((k_abs, k_abs), dtype)
+
+    v = ravel(v)
+    size = F.shape(v)[0]
+    e = eye_compile(size, size, 0, dtype)
+    res = F.tensor_mul(v, e)
+
+    if k != 0:
+        pad_y = zeros((size, k_abs), dtype)
+        pad_x = zeros((k_abs, size + k_abs), dtype)
+        if k < 0:
+            res = concatenate((res, pad_y), axis=1)
+            res = concatenate((pad_x, res), axis=0)
+        else:
+            res = concatenate((pad_y, res), axis=1)
+            res = concatenate((res, pad_x), axis=0)
+    return res
+
+
+def diag_indices(n, ndim=2):
+    """
+    Return the indices to access the main diagonal of an array.
+
+    This returns a tuple of indices that can be used to access the main
+    diagonal of an array a with a.ndim >= 2 dimensions and shape (n, n, …, n).
+    For a.ndim = 2 this is the usual diagonal, for a.ndim > 2 this is the set
+    of indices to access a[i, i, ..., i] for i = [0..n-1].
+
+    Args:
+        n (int): The size, along each dimension, of the arrays for which
+            the returned indices can be used.
+        ndim (int, optional): The number of dimensions.
+
+    Returns:
+        Tuple of Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Example:
+        >>> output = np.diag_indices(5, 3)
+        >>> print(output)
+        (Tensor(shape=[5], dtype=Int32, value= [0, 1, 2, 3, 4]),
+        Tensor(shape=[5], dtype=Int32, value= [0, 1, 2, 3, 4]),
+        Tensor(shape=[5], dtype=Int32, value= [0, 1, 2, 3, 4]))
+    """
+    if not isinstance(n, int) or not isinstance(ndim, int):
+        _raise_type_error('input must be integers')
+    return tuple([arange(start=0, stop=n) for _ in range(ndim)])
+
+
+def ix_(*args):
+    """
+    Construct an open mesh from multiple sequences.
+
+    This function takes N 1-D sequences and returns N outputs with N
+    dimensions each, such that the shape is 1 in all but one dimension
+    and the dimension with the non-unit shape value cycles through all
+    N dimensions.
+    Using ix_ one can quickly construct index arrays that will index
+    the cross product. a[np.ix_([1,3],[2,5])] returns the array
+    [[a[1,2] a[1,5]], [a[3,2] a[3,5]]].
+
+    Note:
+        Boolean masks are not supported.
+
+    Args:
+        *args (1-D Tensor): Each sequence should be of integer type.
+
+    Returns:
+        Tuple of Tensor, N arrays with N dimensions each, with N the
+        number of input sequences. Together these arrays form an open
+        mesh.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> ixgrid = np.ix_(np.array([0, 1]), np.array([2, 4]))
+        >>> print(ixgrid)
+        [Tensor(shape=[2, 1], dtype=Int32, value=
+        [[0],
+        [1]]), Tensor(shape=[1, 2], dtype=Int32, value=
+        [[2, 4]])]
+    """
+    # TODO boolean mask
+    _check_input_tensor(*args)
+    ndim = len(args)
+    res = ()
+    for i, arr in enumerate(args):
+        if F.rank(arr) != 1:
+            return _raise_value_error('Cross index must be 1 dimensional')
+        res += (F.reshape(arr, _expanded_shape(ndim, F.size(arr), i)),)
     return res

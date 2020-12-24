@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,7 +24,6 @@ from collections.abc import Iterable
 import numpy as np
 from mindspore import log as logger
 from mindspore.common import dtype as mstype
-
 
 class Rel(Enum):
     """Numerical relationship between variables, logical relationship enumeration definition of range."""

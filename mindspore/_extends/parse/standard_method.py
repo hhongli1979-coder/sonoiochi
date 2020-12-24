@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,6 +19,9 @@
 from dataclasses import dataclass
 
 from mindspore import Tensor, Parameter
+
+import numpy as np
+
 from mindspore import dtype as mstype
 
 from ..._checkparam import Validator as validator
@@ -448,6 +451,7 @@ check_reshape_shp_const = constexpr(validator.check_reshape_shp)
 check_flatten_order_const = constexpr(validator.check_flatten_order)
 check_swapaxes_axis_const = constexpr(validator.check_swapaxes_axis)
 prepare_shape_for_squeeze_const = constexpr(validator.prepare_shape_for_squeeze)
+
 
 def tensor_bool(x):
     """tensor as conditon, if is constant, return immediate bool value"""
