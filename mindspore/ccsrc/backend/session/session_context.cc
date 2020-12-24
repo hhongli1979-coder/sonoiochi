@@ -14,11 +14,22 @@
  * limitations under the License.
  */
 #include "backend/session/session_context.h"
+
 namespace mindspore {
 namespace session {
+ThreadPool *CreateLiteThreadPool(int thread_num, int mode) { return CreateThreadPool(thread_num, mode); }
 std::shared_ptr<Context> Context::GetInstance() {
   static std::shared_ptr<Context> context_singleton = std::make_shared<Context>();
+  if(context_singleton->GetThreadPoolPtr() == nullptr) {
+    context_singleton->InitThreadPool();
+  }
   return context_singleton;
+}
+
+void Context::InitThreadPool() {
+  if(thread_pool_ == nullptr) {
+    thread_pool_ = CreateLiteThreadPool(thread_count_, 1);
+  }
 }
 }  // namespace session
 }  // namespace mindspore

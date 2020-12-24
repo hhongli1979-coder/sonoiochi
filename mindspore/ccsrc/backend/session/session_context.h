@@ -25,6 +25,10 @@
 #include "ir/tensor.h"
 #include "pipeline/jit/resource_base.h"
 #include "utils/ms_context.h"
+#include "backend/session/runtime_api.h"
+#include "backend/session/thread_pool.h"
+#include <fstream>
+
 namespace mindspore {
 namespace session {
 const char kInputCtrlTensors[] = "input_ctrl_tensors";
@@ -32,17 +36,22 @@ const char kInputCtrlTensors[] = "input_ctrl_tensors";
 class Context : public pipeline::ResourceBase {
  public:
   explicit Context(std::string target = kAscendDevice, uint32_t device_id = 0)
-      : target_(std::move(target)), device_id_(device_id) {}
-  ~Context() override = default;
+      : target_(std::move(target)), device_id_(device_id), thread_pool_(nullptr){}
+  ~Context() = default;
 
   uint32_t device_id() const { return device_id_; }
   static std::shared_ptr<Context> GetInstance();
   void AddManager(const FuncGraphManagerPtr &m) { manager_list_.push_back(m); }
+  ThreadPool* GetThreadPoolPtr(){ return thread_pool_;}
+  size_t GetThreadCount(){ return thread_count_;}
+  void InitThreadPool();
 
  private:
   std::vector<FuncGraphManagerPtr> manager_list_;
   std::string target_;
   uint32_t device_id_;
+  ThreadPool* thread_pool_;
+  size_t thread_count_ = 12;
 };
 }  // namespace session
 }  // namespace mindspore
