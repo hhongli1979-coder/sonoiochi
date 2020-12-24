@@ -14,21 +14,21 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_SUB_FUSION_H_
-#define MINDSPORE_CORE_C_OPS_SUB_FUSION_H_
+#ifndef MINDSPORE_CORE_C_OPS_SUBFUSION_H_
+#define MINDSPORE_CORE_C_OPS_SUBFUSION_H_
 #include "c_ops/sub.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-constexpr auto kNameSub_Fusion = "Sub_Fusion";
-class Sub_Fusion : public Sub {
+constexpr auto kNameSubFusion = "SubFusion";
+class SubFusion : public Sub {
  public:
-  MS_DECLARE_PARENT(Sub_Fusion, Sub);
+  MS_DECLARE_PARENT(SubFusion, Sub);
   void Init(const ActivationType &activation_type = NO_ACTIVATION);
   void set_activation_type(const ActivationType &activation_type);
   ActivationType get_activation_type() const;
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_SUB_FUSION_H_
+#endif  // MINDSPORE_CORE_C_OPS_SUBFUSION_H_

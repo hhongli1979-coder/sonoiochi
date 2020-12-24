@@ -19,17 +19,17 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void Sub_Fusion::Init(const ActivationType &activation_type) { this->set_activation_type(activation_type); }
+void SubFusion::Init(const ActivationType &activation_type) { this->set_activation_type(activation_type); }
 
-void Sub_Fusion::set_activation_type(const ActivationType &activation_type) {
+void SubFusion::set_activation_type(const ActivationType &activation_type) {
   int64_t swi;
   swi = activation_type;
   this->AddAttr(kActivationType, MakeValue(swi));
 }
 
-ActivationType Sub_Fusion::get_activation_type() const {
+ActivationType SubFusion::get_activation_type() const {
   auto value_ptr = GetAttr(kActivationType);
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
-REGISTER_PRIMITIVE_C(kNameSub_Fusion, Sub_Fusion);
+REGISTER_PRIMITIVE_C(kNameSubFusion, SubFusion);
 }  // namespace mindspore
