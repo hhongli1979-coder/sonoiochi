@@ -134,11 +134,11 @@ void Conv2dCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     memset(packed_weight_, 0, pack_weight_size * sizeof(float));
     memset(weight_cmp_, 0, cmp_size * sizeof(float));
 
-    bias_data_ = reinterpret_cast<float *>(malloc(oc_block_num * sizeof(float)));
-    if (bias_data_ == nullptr) {
-      MS_LOG(ERROR) << "malloc bias failed.";
-    }
-    memset(bias_data_, 0, oc_block_num * sizeof(float));
+//    bias_data_ = reinterpret_cast<float *>(malloc(oc_block_num * sizeof(float)));
+//    if (bias_data_ == nullptr) {
+//      MS_LOG(ERROR) << "malloc bias failed.";
+//    }
+//    memset(bias_data_, 0, oc_block_num * sizeof(float));
 
     // init temp buffer int in_channel = conv_param_->input_channel_;
     //#ifdef ENABLE_AVX
