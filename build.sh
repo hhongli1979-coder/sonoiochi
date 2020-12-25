@@ -508,12 +508,18 @@ build_lite()
       LITE_ENABLE_NPU="on"
     fi
 
-    if [ "${LITE_ENABLE_GPU}" == "on" ] || [ $1 == "arm64" ]; then
+    if [[ $1 == "arm64" && "X$DEVICE" != "Xcpu" ]]; then
       LITE_ENABLE_GPU="on"
       echo "start get opencl"
     fi
+
     if [ "${LITE_ENABLE_NPU}" == "on" ]; then
-      checkddk
+      if [ "${LITE_PLATFORM}" == "arm64" ]; then
+        checkddk
+      else
+        echo "NPU only support platform arm64."
+        exit 1
+      fi
     fi
 
     cd "${BASEPATH}/mindspore/lite"
