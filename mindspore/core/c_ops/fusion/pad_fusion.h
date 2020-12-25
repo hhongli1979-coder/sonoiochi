@@ -23,15 +23,15 @@
 namespace mindspore {
 constexpr auto kNamePadFusion = "PadFusion";
 class PadFusion : public Pad {
-public:
-    PadFusion() : Pad(kNamePadFusion) { InitIOName({"x"}, {"y"}); }
-    ~PadFusion() = default;
-    MS_DECLARE_PARENT(PadFusion, Pad);
-    void Init(const PadMode &pad_mode, const float constant_value);
-    void set_pad_mode(const PadMode &pad_mode);
-    void set_constant_value(const float constant_value);
-    PadMode get_pad_mode() const;
-    float get_constant_value() const;
+ public:
+  PadFusion() : Pad(kNamePadFusion) { InitIOName({"x"}, {"y"}); }
+  ~PadFusion() = default;
+  MS_DECLARE_PARENT(PadFusion, Pad);
+  void Init(const PaddingMode &padding_mode, const float constant_value);
+  void set_padding_mode(const PaddingMode &padding_mode);
+  void set_constant_value(const float constant_value);
+  PaddingMode get_padding_mode() const;
+  float get_constant_value() const;
 };
 }  // namespace mindspore
 

@@ -22,28 +22,28 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void PadFusion::Init(const PadMode &pad_mode, const float constant_value) {
-    this->set_pad_mode(pad_mode);
-    this->set_constant_value(constant_value);
+void PadFusion::Init(const PaddingMode &padding_mode, const float constant_value) {
+  this->set_padding_mode(padding_mode);
+  this->set_constant_value(constant_value);
 }
 
-void PadFusion::set_pad_mode(const PadMode &pad_mode) {
-    int64_t swi;
-    swi = pad_mode;
-    this->AddAttr(kPadMode, MakeValue(swi));
+void PadFusion::set_padding_mode(const PaddingMode &padding_mode) {
+  int64_t swi;
+  swi = padding_mode;
+  this->AddAttr(kPaddingMode, MakeValue(swi));
 }
 
 void PadFusion::set_constant_value(const float constant_value) {
-    this->AddAttr(kConstantValue, MakeValue(constant_value));
+  this->AddAttr(kConstantValue, MakeValue(constant_value));
 }
 
-PadMode PadFusion::get_pad_mode() const {
-    auto value_ptr = GetAttr(kConstantValue);
-    return PadMode(GetValue<int64_t>(value_ptr));
+PaddingMode PadFusion::get_padding_mode() const {
+  auto value_ptr = GetAttr(kConstantValue);
+  return PaddingMode(GetValue<int64_t>(value_ptr));
 }
 float PadFusion::get_constant_value() const {
-    auto value_ptr = GetAttr(kConstantValue);
-    return GetValue<int64_t>(value_ptr);
+  auto value_ptr = GetAttr(kConstantValue);
+  return GetValue<int64_t>(value_ptr);
 }
 
 REGISTER_PRIMITIVE_C(kNamePadFusion, PadFusion);
