@@ -108,7 +108,7 @@ static int GetGlogLevel(MsLogLevel level) {
 #undef Dlog
 #define Dlog(module_id, level, format, ...)                   \
   do {                                                        \
-    DlogInner((module_id), (level), (format), ##__VA_ARGS__); \
+    DlogInnerForC((module_id), (level), (format), ##__VA_ARGS__); \
   } while (0)
 
 // convert MsLogLevel to corresponding slog level
