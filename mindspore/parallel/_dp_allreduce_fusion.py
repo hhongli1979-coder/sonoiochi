@@ -94,7 +94,7 @@ def _set_fusion_strategy_by_idx(idxList, group="hccl_world_group"):
     c_array_idxList = _c_array(ctypes.c_uint, idxList)
     c_idx_num = ctypes.c_uint(len(idxList))
     c_group = _c_str(group)
-    ret = lib_ctype.hcom_set_split_strategy_by_index(c_group, c_idx_num, c_array_idxList)
+    ret = lib_ctype.HcomSetGradFusionByIndex(c_group, c_idx_num, c_array_idxList)
     if ret != 0:
         raise RuntimeError('Allreduce split error')
 
@@ -147,6 +147,6 @@ def _set_fusion_strategy_by_size(dataSizeList, group="hccl_world_group"):
     c_array_sizeList = _c_array(ctypes.c_float, dataSizeList)
     c_size_num = ctypes.c_uint(len(dataSizeList))
     c_group = _c_str(group)
-    ret = lib_ctype.hcom_set_split_strategy_by_size(c_group, c_size_num, c_array_sizeList)
+    ret = lib_ctype.HcomSetGradFusionBySize(c_group, c_size_num, c_array_sizeList)
     if ret != 0:
         raise RuntimeError('Allreduce split error')
