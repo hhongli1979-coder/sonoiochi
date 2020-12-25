@@ -228,6 +228,12 @@ void FuncGraphSpecializer::SecondPass() {
   }
 }
 
+static AnfNodePtr CreateNoBroadenDepend() {
+  PrimitivePtr prim = std::make_shared<Primitive>(prim::kPrimDepend->name(), prim::kPrimDepend->attrs());
+  prim->set_attr(ATTR_NO_BROADEN, prim::kValueOne);
+  return NewValueNode(prim);
+}
+
 void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   ScopeGuard scope_guard(node->scope());
@@ -274,7 +280,7 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
         if (node_input->isa<CNode>() && eval_result->HasIsolateNodesPropagateCNodeFlag()) {
           auto inp_c_node = node_input->cast<CNodePtr>();
           auto collected = CollectCNodeWithIsolateNodes(inp_c_node, eval_result, c_new->func_graph());
-          auto depend_ops = BuildValueNode(prim::kPrimDepend, FromValueInside(prim::kPrimDepend));
+          auto depend_ops = CreateNoBroadenDepend();
           AnfNodePtr new_cnode = specialized_func_graph_->NewCNode({depend_ops, replace_node, collected});
           new_cnode->set_abstract(ival);
           replace_node = new_cnode;
