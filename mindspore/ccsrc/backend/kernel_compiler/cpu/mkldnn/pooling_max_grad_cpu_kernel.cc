@@ -81,7 +81,8 @@ void MaxPoolingGradCPUKernel::ChannelPoolingGrad(const float *input, const float
   std::vector<std::pair<size_t, size_t>> box(2);
   int h_start = -padding_l_[0];
   size_t diff_index = 0;
-  for (size_t h = 0; h < dst_shape_[2]; ++h) {
+  auto task = [&](size_t start, size_t end) {
+  for (size_t h = start; h < end; ++h) {
     box[0].first = IntToSize(std::max(h_start, 0));
     box[0].second = IntToSize(std::min(h_start + SizeToInt(kernel_size_[0]), src_height));
     for (size_t w = 0; w < src_shape_[3]; ++w) {
@@ -98,6 +99,8 @@ void MaxPoolingGradCPUKernel::ChannelPoolingGrad(const float *input, const float
     }
     h_start += stride_;
   }
+  };
+  CPUKernelUtils::ParallelFor(task, dst_shape_[2]);
 }
 
 bool MaxPoolingGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -116,17 +119,17 @@ bool MaxPoolingGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inpu
   }
   size_t src_wh = src_shape_[2] * src_shape_[3];
   size_t dst_wh = dst_shape_[2] * dst_shape_[3];
-  for (size_t n = 0; n < src_shape_[0]; ++n) {
-    auto task = [&](size_t start, size_t end) {
-      for (size_t c = start; c < end; ++c) {
+//  auto task = [&](size_t start, size_t end) {
+    for (size_t n = 0; n < src_shape_[0]; ++n) {
+      for (size_t c = 0; c < src_shape_[1]; ++c) {
         ChannelPoolingGrad(input, diff, output);
         input = input + src_wh;
         output = output + src_wh;
         diff = diff + dst_wh;
       }
-    };
-    CPUKernelUtils::ParallelFor(task, src_shape_[1]);
-  }
+    }
+//  };
+//  CPUKernelUtils::ParallelFor(task, src_shape_[0]);
   return true;
 }
 }  // namespace kernel
