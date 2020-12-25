@@ -20,20 +20,19 @@
 #include <vector>
 #include <set>
 #include <cmath>
-#include "ir/dtype/type_id.h"
-#include "src/ops/arithmetic.h"
+
+#include "src/ops/arithmetic_compare.h"
 
 namespace mindspore {
 namespace lite {
-class LessEqual : public Arithmetic {
+class LessEqual : public ArithmeticCompare {
  public:
+  LessEqual() = default;
+  ~LessEqual() = default;
 #ifdef PRIMITIVE_WRITEABLE
-  MS_DECLARE_PARENT(LessEqual, Arithmetic);
-  LessEqual() = default;
-  explicit LessEqual(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
+  MS_DECLARE_PARENT(LessEqual, ArithmeticCompare);
+  explicit LessEqual(schema::PrimitiveT *primitive) : ArithmeticCompare(primitive) {}
 #else
-  LessEqual() = default;
-
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
 };

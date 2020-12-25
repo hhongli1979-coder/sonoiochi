@@ -16,6 +16,10 @@
 
 #include "src/ops/not_equal.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -28,6 +32,12 @@ int NotEqual::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffer
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+PrimitiveC *NotEqualCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<NotEqual>(primitive);
+}
+Registry NotEqualRegistry(schema::PrimitiveType_NotEqual, NotEqualCreator);
+
 #endif
+
 }  // namespace lite
 }  // namespace mindspore

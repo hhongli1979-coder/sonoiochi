@@ -20,22 +20,21 @@
 #include <vector>
 #include <set>
 #include <cmath>
-#include "ir/dtype/type_id.h"
+
 #include "src/ops/primitive_c.h"
 
 namespace mindspore {
 namespace lite {
 class LeakyReLU : public PrimitiveC {
  public:
+  LeakyReLU() = default;
+  ~LeakyReLU() = default;
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(LeakyReLU, PrimitiveC);
-  LeakyReLU() = default;
   explicit LeakyReLU(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetNegativeSlope(float negative_slope);
 
 #else
-  LeakyReLU() = default;
-
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
   float GetNegativeSlope() const;

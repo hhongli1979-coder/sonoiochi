@@ -41,9 +41,17 @@ struct CacheServiceStat {
   int64_t num_mem_cached;
   int64_t num_disk_cached;
   int64_t avg_cache_sz;
+  int64_t num_numa_hit;
   row_id_type min_row_id;
   row_id_type max_row_id;
   int8_t cache_service_state;
+};
+
+/// \brief Info structure ListSessionsRequest
+struct SessionCacheInfo {
+  session_id_type session_id;
+  connection_id_type connection_id;
+  CacheServiceStat stats;
 };
 
 /// \brief CacheClient communicates with CacheServer using Requests.
@@ -54,7 +62,7 @@ class BaseRequest {
     kCacheRow = 0,
     kBatchFetchRows = 1,
     kCreateCache = 2,
-    kPurgeCache = 3,
+    kGetCacheMissKeys = 3,
     kDestroyCache = 4,
     kGetStat = 5,
     kCacheSchema = 6,
@@ -65,6 +73,14 @@ class BaseRequest {
     kAllocateSharedBlock = 11,
     kFreeSharedBlock = 12,
     kStopService = 13,
+    kHeartBeat = 14,
+    kToggleWriteMode = 15,
+    kListSessions = 16,
+    kConnectReset = 17,
+    kInternalFetchRow = 18,
+    kBatchCacheRows = 19,
+    kInternalCacheRow = 20,
+    kGetCacheState = 21,
     // Add new request before it.
     kRequestUnknown = 32767
   };
@@ -73,10 +89,17 @@ class BaseRequest {
   friend class CacheServerRequest;
   friend class CacheClientGreeter;
   friend class CacheClientRequestTag;
+  friend class CacheClient;
+  friend class CacheService;
+  friend class CacheServerGreeterImpl;
 
   /// \brief Base class of a cache server request
   /// \param type Type of the request
-  explicit BaseRequest(RequestType type) : type_(type) { rq_.set_type(static_cast<int16_t>(type_)); }
+  explicit BaseRequest(RequestType type) : type_(type) {
+    rq_.set_type(static_cast<int16_t>(type_));
+    rq_.set_client_id(-1);
+    rq_.set_flag(0);
+  }
   virtual ~BaseRequest() = default;
 
   /// \brief A print method for debugging
@@ -114,12 +137,13 @@ class BaseRequest {
 class FreeSharedBlockRequest : public BaseRequest {
  public:
   friend class CacheServer;
-  explicit FreeSharedBlockRequest(connection_id_type connection_id, int64_t addr)
+  explicit FreeSharedBlockRequest(connection_id_type connection_id, int32_t client_id, int64_t addr)
       : BaseRequest(RequestType::kFreeSharedBlock) {
     rq_.set_connection_id(connection_id);
     rq_.add_buf_data(std::to_string(addr));
+    rq_.set_client_id(client_id);
   }
-  ~FreeSharedBlockRequest() = default;
+  ~FreeSharedBlockRequest() override = default;
 };
 
 /// \brief Request to cache a single TensorRow
@@ -127,16 +151,8 @@ class CacheRowRequest : public BaseRequest {
  public:
   friend class CacheServer;
   friend class CacheClient;
-  explicit CacheRowRequest(connection_id_type connection_id, const std::string &cookie, bool local_bypass)
-      : BaseRequest(RequestType::kCacheRow),
-        support_local_bypass_(local_bypass),
-        addr_(-1),
-        sz_(0),
-        row_id_from_server_(-1) {
-    rq_.set_connection_id(connection_id);
-    rq_.add_buf_data(cookie);
-  }
-  ~CacheRowRequest() = default;
+  explicit CacheRowRequest(const CacheClient *cc);
+  ~CacheRowRequest() override = default;
 
   /// \brief Serialize a TensorRow for streaming to the cache server
   /// \param row TensorRow
@@ -167,7 +183,7 @@ class CacheRowRequest : public BaseRequest {
   /// the shared memory by sending another request. The following function will generate a suitable
   /// request for the CacheClient to send.
   std::shared_ptr<FreeSharedBlockRequest> GenerateFreeBlockRequest() {
-    return std::make_shared<FreeSharedBlockRequest>(rq_.connection_id(), addr_);
+    return std::make_shared<FreeSharedBlockRequest>(rq_.connection_id(), rq_.client_id(), addr_);
   }
 
  private:
@@ -182,8 +198,8 @@ class BatchFetchRequest : public BaseRequest {
  public:
   friend class CacheServer;
   friend class CacheService;
-  BatchFetchRequest(connection_id_type connection_id, const std::vector<row_id_type> &row_id, bool local_bypass);
-  ~BatchFetchRequest() = default;
+  BatchFetchRequest(const CacheClient *cc, const std::vector<row_id_type> &row_id);
+  ~BatchFetchRequest() override = default;
   Status RestoreRows(TensorTable *out, const void *baseAddr, int64_t *out_addr);
 
  private:
@@ -201,31 +217,29 @@ class CreateCacheRequest : public BaseRequest {
   /// \param connection_id
   /// \param cache_mem_sz Maximum memory assigned for this connection. 0 means unlimited
   /// \param flag Attributes of the cache.
-  explicit CreateCacheRequest(const CacheClientInfo &cinfo, uint64_t cache_mem_sz,
+  explicit CreateCacheRequest(CacheClient *cc, const CacheClientInfo &cinfo, uint64_t cache_mem_sz,
                               CreateCacheFlag flag = CreateCacheFlag::kNone);
-  ~CreateCacheRequest() = default;
-  void ParseResult(connection_id_type *id, std::string *out) {
-    auto p = flatbuffers::GetRoot<CreateCacheReplyMsg>(reply_.result().data());
-    *id = p->connection_id();
-    *out = p->cookie()->str();
-  }
+  ~CreateCacheRequest() override = default;
 
-  /// Overload the base class Prepare
+  /// Overload the base class Prepare/PostReply
   Status Prepare() override;
+  Status PostReply() override;
 
  private:
   uint64_t cache_mem_sz_;
   CreateCacheFlag flag_;
+  CacheClient *cc_;
 };
 
-/// \brief Request to purge a cache.
-class PurgeCacheRequest : public BaseRequest {
+/// \brief Request to get all the keys not present at the server.
+/// \note Only applicable to mappable case
+class GetCacheMissKeysRequest : public BaseRequest {
  public:
   friend class CacheServer;
-  explicit PurgeCacheRequest(connection_id_type connection_id) : BaseRequest(RequestType::kPurgeCache) {
+  explicit GetCacheMissKeysRequest(connection_id_type connection_id) : BaseRequest(RequestType::kGetCacheMissKeys) {
     rq_.set_connection_id(connection_id);
   }
-  ~PurgeCacheRequest() = default;
+  ~GetCacheMissKeysRequest() override = default;
 };
 
 /// \brief Request to destroy a cache
@@ -235,7 +249,7 @@ class DestroyCacheRequest : public BaseRequest {
   explicit DestroyCacheRequest(connection_id_type connection_id) : BaseRequest(RequestType::kDestroyCache) {
     rq_.set_connection_id(connection_id);
   }
-  ~DestroyCacheRequest() = default;
+  ~DestroyCacheRequest() override = default;
 };
 
 /// \brief Obtain the statistics of the current connection
@@ -247,7 +261,7 @@ class GetStatRequest : public BaseRequest {
     rq_.set_connection_id(connection_id);
   }
 
-  ~GetStatRequest() = default;
+  ~GetStatRequest() override = default;
 
   /// \brief Override base function to process the result.
   Status PostReply() override;
@@ -262,6 +276,24 @@ class GetStatRequest : public BaseRequest {
   CacheServiceStat stat_{};
 };
 
+/// \brief Get the state of a cache service
+class GetCacheStateRequest : public BaseRequest {
+ public:
+  friend class CacheServer;
+  explicit GetCacheStateRequest(connection_id_type connection_id)
+      : BaseRequest(RequestType::kGetCacheState), cache_service_state_(0) {
+    rq_.set_connection_id(connection_id);
+  }
+  ~GetCacheStateRequest() override = default;
+
+  Status PostReply() override;
+
+  auto GetState() const { return cache_service_state_; }
+
+ private:
+  int8_t cache_service_state_;
+};
+
 /// \brief Request to cache a schema
 class CacheSchemaRequest : public BaseRequest {
  public:
@@ -269,7 +301,7 @@ class CacheSchemaRequest : public BaseRequest {
   explicit CacheSchemaRequest(connection_id_type connection_id) : BaseRequest(RequestType::kCacheSchema) {
     rq_.set_connection_id(connection_id);
   }
-  ~CacheSchemaRequest() = default;
+  ~CacheSchemaRequest() override = default;
 
   Status SerializeCacheSchemaRequest(const std::unordered_map<std::string, int32_t> &map);
 };
@@ -281,7 +313,7 @@ class FetchSchemaRequest : public BaseRequest {
   explicit FetchSchemaRequest(connection_id_type connection_id) : BaseRequest(RequestType::kFetchSchema) {
     rq_.set_connection_id(connection_id);
   }
-  ~FetchSchemaRequest() = default;
+  ~FetchSchemaRequest() override = default;
 
   Status PostReply() override;
 
@@ -300,7 +332,7 @@ class BuildPhaseDoneRequest : public BaseRequest {
     rq_.set_connection_id(connection_id);
     rq_.add_buf_data(cookie_);
   }
-  ~BuildPhaseDoneRequest() = default;
+  ~BuildPhaseDoneRequest() override = default;
 
  private:
   std::string cookie_;
@@ -313,7 +345,7 @@ class DropSessionRequest : public BaseRequest {
   explicit DropSessionRequest(const CacheClientInfo &cinfo) : BaseRequest(RequestType::kDropSession) {
     rq_.mutable_connection_info()->operator=(cinfo);
   }
-  ~DropSessionRequest() = default;
+  ~DropSessionRequest() override = default;
 };
 
 class GenerateSessionIdRequest : public BaseRequest {
@@ -325,20 +357,46 @@ class GenerateSessionIdRequest : public BaseRequest {
     rq_.set_connection_id(0);
   }
 
-  ~GenerateSessionIdRequest() = default;
+  ~GenerateSessionIdRequest() override = default;
 
   session_id_type GetSessionId() { return atoi(reply_.result().data()); }
+};
+
+class ListSessionsRequest : public BaseRequest {
+ public:
+  friend class CacheServer;
+  ListSessionsRequest() : BaseRequest(RequestType::kListSessions) {
+    // This request is not specific to any cache or session
+    rq_.set_connection_id(0);
+  }
+
+  ~ListSessionsRequest() override = default;
+
+  /// \brief Override base function to process the result.
+  Status PostReply() override;
+
+  void GetSessionCacheInfo(std::vector<SessionCacheInfo> *info) {
+    if (info != nullptr) {
+      (*info) = session_info_list_;
+    }
+  }
+
+  std::vector<SessionCacheInfo> GetSessionCacheInfo() { return session_info_list_; }
+
+ private:
+  std::vector<SessionCacheInfo> session_info_list_;
 };
 
 class AllocateSharedBlockRequest : public BaseRequest {
  public:
   friend class CacheServer;
-  explicit AllocateSharedBlockRequest(connection_id_type connection_id, size_t requestedSz)
+  explicit AllocateSharedBlockRequest(connection_id_type connection_id, int32_t client_id, size_t requestedSz)
       : BaseRequest(RequestType::kAllocateSharedBlock) {
     rq_.set_connection_id(connection_id);
     rq_.add_buf_data(std::to_string(requestedSz));
+    rq_.set_client_id(client_id);
   }
-  ~AllocateSharedBlockRequest() = default;
+  ~AllocateSharedBlockRequest() override = default;
 
   /// \brief On return from the server, we get the (relative) address where
   /// the free block is located.
@@ -349,11 +407,49 @@ class AllocateSharedBlockRequest : public BaseRequest {
   }
 };
 
-class ShutdownRequest : public BaseRequest {
+class ToggleWriteModeRequest : public BaseRequest {
  public:
   friend class CacheServer;
-  ShutdownRequest() : BaseRequest(RequestType::kStopService) {}
-  ~ShutdownRequest() = default;
+  explicit ToggleWriteModeRequest(connection_id_type connection_id, bool on_off)
+      : BaseRequest(RequestType::kToggleWriteMode) {
+    rq_.set_connection_id(connection_id);
+    rq_.add_buf_data(on_off ? "on" : "off");
+  }
+  ~ToggleWriteModeRequest() override = default;
+};
+
+class ServerStopRequest : public BaseRequest {
+ public:
+  friend class CacheServer;
+  explicit ServerStopRequest(int32_t qID) : BaseRequest(RequestType::kStopService) {
+    rq_.add_buf_data(std::to_string(qID));
+  }
+  ~ServerStopRequest() = default;
+  Status PostReply() override;
+};
+
+class ConnectResetRequest : public BaseRequest {
+ public:
+  friend class CacheServer;
+  explicit ConnectResetRequest(connection_id_type connection_id, int32_t client_id)
+      : BaseRequest(RequestType::kConnectReset) {
+    rq_.set_connection_id(connection_id);
+    rq_.set_client_id(client_id);
+  }
+  ~ConnectResetRequest() override = default;
+
+  /// Override the base class function
+  Status Prepare() override {
+    CHECK_FAIL_RETURN_UNEXPECTED(rq_.client_id() != -1, "Invalid client id");
+    return Status::OK();
+  }
+};
+
+class BatchCacheRowsRequest : public BaseRequest {
+ public:
+  friend class CacheServer;
+  explicit BatchCacheRowsRequest(const CacheClient *cc, int64_t addr, int32_t num_ele);
+  ~BatchCacheRowsRequest() override = default;
 };
 }  // namespace dataset
 }  // namespace mindspore

@@ -20,13 +20,17 @@
 #include "src/kernel_registry.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_FusedBatchNorm;
 
 namespace mindspore::kernel {
 int FusedBatchnormFp16CPUKernel::DoExecute(int task_id) {
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
-
+  MS_ASSERT(param);
   if (in_tensors_.at(0)->data_type() == kNumberTypeFloat32) {
+    MS_ASSERT(in_tensors_.size() == 5);
+    MS_ASSERT(out_tensors_.size() == 1);
     auto input = in_tensors_.at(0);
     auto scale = in_tensors_.at(1);
     auto offset = in_tensors_.at(2);
@@ -48,6 +52,7 @@ int FusedBatchnormFp16CPUKernel::DoExecute(int task_id) {
       context_->allocator->Free(mean_fp16);
       context_->allocator->Free(variance_fp16);
       context_->allocator->Free(output_fp16);
+      return RET_ERROR;
     }
     Float32ToFloat16(reinterpret_cast<float *>(input->MutableData()), reinterpret_cast<float16_t *>(input_fp16),
                      input->ElementsNum());
@@ -70,11 +75,11 @@ int FusedBatchnormFp16CPUKernel::DoExecute(int task_id) {
     context_->allocator->Free(mean_fp16);
     context_->allocator->Free(variance_fp16);
     context_->allocator->Free(output_fp16);
-    return mindspore::lite::RET_OK;
+    return RET_OK;
   }
   FusedBatchNormFp16(in_tensors_.at(0)->MutableData(), scale_, offset_, mean_, variance_, param, task_id,
                      out_tensors_.at(0)->MutableData());
-  return mindspore::lite::RET_OK;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuFusedBatchnormFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
@@ -86,13 +91,14 @@ kernel::LiteKernel *CpuFusedBatchnormFp16KernelCreator(const std::vector<lite::T
     new (std::nothrow) FusedBatchnormFp16CPUKernel(op_parameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new FusedBatchnormFp16CPUKernel fail!";
+    free(op_parameter);
     return nullptr;
   }
   auto ret = kernel->Init();
   if (ret != RET_OK) {
-    delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << op_parameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(op_parameter->type_));
+    delete kernel;
     return nullptr;
   }
   return kernel;

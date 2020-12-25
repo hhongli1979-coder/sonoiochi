@@ -21,7 +21,7 @@
 #include "include/lite_session.h"
 #include "include/context.h"
 #include "include/errorcode.h"
-#include "mindspore/core/utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "tools/converter/model_parser.h"
 #include "tools/converter/anf_transform.h"
 #include "tools/anf_exporter/anf_exporter.h"
@@ -274,9 +274,6 @@ TEST_F(ConvBNFusionTest, TestConvAddNode) {
   ASSERT_NE(nullptr, new_graph);
   auto new_meta_graph = lite::Export(new_graph);
   ASSERT_EQ(new_meta_graph->nodes.size(), 1);
-  for (auto &cnode : new_meta_graph->nodes) {
-    ASSERT_EQ(cnode->primitive->value.AsConv2D()->hasBias, true);
-  }
 }
 
 TEST_F(ConvBNFusionTest, TestDeptiwiseConvAddNode) {
@@ -287,8 +284,5 @@ TEST_F(ConvBNFusionTest, TestDeptiwiseConvAddNode) {
   ASSERT_NE(nullptr, new_graph);
   auto new_meta_graph = lite::Export(new_graph);
   ASSERT_EQ(new_meta_graph->nodes.size(), 1);
-  for (auto &cnode : new_meta_graph->nodes) {
-    ASSERT_EQ(cnode->primitive->value.AsDepthwiseConv2D()->hasBias, true);
-  }
 }
 }  // namespace mindspore

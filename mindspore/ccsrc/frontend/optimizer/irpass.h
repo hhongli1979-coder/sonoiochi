@@ -39,7 +39,7 @@ class OptimizeIRPassLib {
   SubstitutionPtr adjust_all_reduce_mul_add_;
 
   //  ops eliminate
-  SubstitutionPtr item_tuple_eliminate_;
+  SubstitutionPtr item_tuple_or_list_eliminate_;
   SubstitutionPtr tile_eliminate_;
   SubstitutionPtr cast_eliminate_;
   SubstitutionPtr reshape_eliminate_;
@@ -77,6 +77,9 @@ class OptimizeIRPassLib {
   SubstitutionPtr merge_addn_;
   SubstitutionPtr addn_zero_filter_;
 
+  // AccumulateNV2
+  SubstitutionPtr accumulaten_eliminater_;
+
   // Gradient irpasses
   SubstitutionPtr expand_jprim_;
   SubstitutionPtr minmaximum_grad_;
@@ -95,6 +98,9 @@ class OptimizeIRPassLib {
 
   // virtual dataset
   SubstitutionPtr virtual_dataset_eliminate_;
+
+  // Receive
+  SubstitutionPtr receive_eliminate_;
 
   // Convert
   SubstitutionPtr print_tuple_wrapper_;

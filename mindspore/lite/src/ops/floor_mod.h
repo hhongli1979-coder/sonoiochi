@@ -20,20 +20,18 @@
 #include <vector>
 #include <set>
 #include <cmath>
-#include "ir/dtype/type_id.h"
 #include "src/ops/arithmetic.h"
 
 namespace mindspore {
 namespace lite {
 class FloorMod : public Arithmetic {
  public:
+  FloorMod() = default;
+  ~FloorMod() = default;
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(FloorMod, Arithmetic);
-  FloorMod() = default;
   explicit FloorMod(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
 #else
-  FloorMod() = default;
-
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
 };

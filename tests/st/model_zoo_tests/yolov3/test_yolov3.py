@@ -87,7 +87,7 @@ DATA_DIR = "/home/workspace/mindspore_dataset/coco/coco2017/mindrecord_train/yol
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+@pytest.mark.env_single
 def test_yolov3():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     rank = 0
@@ -139,7 +139,7 @@ def test_yolov3():
         # assertion occurs while the loss value, overflow state or loss_scale value is wrong
         loss_value = np.array(model_callback.loss_list)
 
-        expect_loss_value = [6600, 4200, 2700]
+        expect_loss_value = [6800, 4200, 2700]
         print("loss value: {}".format(loss_value))
         assert loss_value[0] < expect_loss_value[0]
         assert loss_value[1] < expect_loss_value[1]

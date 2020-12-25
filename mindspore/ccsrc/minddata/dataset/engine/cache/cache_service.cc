@@ -13,58 +13,73 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
 */
+#include <random>
 #include "minddata/dataset/engine/cache/cache_service.h"
+#include "minddata/dataset/engine/cache/cache_server.h"
+#include "minddata/dataset/engine/cache/cache_numa.h"
+#include "minddata/dataset/util/random.h"
 #include "minddata/dataset/util/slice.h"
 
 namespace mindspore {
 namespace dataset {
 CacheService::CacheService(uint64_t mem_sz, const std::string &root, bool generate_id)
     : root_(root),
-      cache_mem_sz_(mem_sz),
+      cache_mem_sz_(mem_sz * 1048576L),  // mem_sz is in MB unit
       cp_(nullptr),
-      map_(nullptr),
       next_id_(0),
       generate_id_(generate_id),
-      schema_key_(-1),
-      st_(generate_id ? State::kBuildPhase : State::kNone) {}
+      num_clients_(0),
+      st_(generate_id ? CacheServiceState::kBuildPhase : CacheServiceState::kNone) {}
+
 CacheService::~CacheService() { (void)ServiceStop(); }
-bool CacheService::UseArena() {
-  // If fixed size, use Arena instead of the pool from global context.
-  return (cache_mem_sz_ > 0);
-}
+
 Status CacheService::DoServiceStart() {
-  std::shared_ptr<MemoryPool> mp_;
-  if (UseArena()) {
-    // Create a fixed size arena based on the parameter.
-    std::shared_ptr<Arena> arena;
-    RETURN_IF_NOT_OK(Arena::CreateArena(&arena, cache_mem_sz_));
-    mp_ = std::move(arena);
-  } else {
-    // Unlimited size. Simply use a system pool. Another choice is CircularPool.
-    mp_ = std::make_shared<SystemPool>();
+  CacheServer &cs = CacheServer::GetInstance();
+  float memory_cap_ratio = cs.GetMemoryCapRatio();
+  if (cache_mem_sz_ > 0) {
+    auto avail_mem = CacheServerHW::GetTotalSystemMemory();
+    if (cache_mem_sz_ > avail_mem) {
+      // Return an error if we use more than recommended memory.
+      std::string errMsg = "Requesting cache size " + std::to_string(cache_mem_sz_) +
+                           " while available system memory " + std::to_string(avail_mem);
+      return Status(StatusCode::kOutOfMemory, __LINE__, __FILE__, errMsg);
+    }
+    memory_cap_ratio = static_cast<float>(cache_mem_sz_) / avail_mem;
   }
-  // Put together a CachePool for backing up the Tensor
-  cp_ = std::make_shared<CachePool>(CachePool::value_allocator(mp_), root_);
+  numa_pool_ = std::make_shared<NumaMemoryPool>(cs.GetHWControl(), memory_cap_ratio);
+  // It is possible we aren't able to allocate the pool for many reasons.
+  std::vector<numa_id_t> avail_nodes = numa_pool_->GetAvailableNodes();
+  if (avail_nodes.empty()) {
+    RETURN_STATUS_UNEXPECTED("Unable to bring up numa memory pool");
+  }
+  // Put together a CachePool for backing up the Tensor.
+  cp_ = std::make_shared<CachePool>(numa_pool_, root_);
   RETURN_IF_NOT_OK(cp_->ServiceStart());
-  // Set up the B+ tree as well. But use the system pool instead.
-  map_ = std::make_shared<row_map>();
   // Assign a name to this cache. Used for exclusive connection. But we can just use CachePool's name.
   cookie_ = cp_->MyName();
   return Status::OK();
 }
+
 Status CacheService::DoServiceStop() {
   if (cp_ != nullptr) {
     RETURN_IF_NOT_OK(cp_->ServiceStop());
   }
   return Status::OK();
 }
+
 Status CacheService::CacheRow(const std::vector<const void *> &buf, row_id_type *row_id_generated) {
   SharedLock rw(&rw_lock_);
   RETURN_UNEXPECTED_IF_NULL(row_id_generated);
-  if (st_ == State::kFetchPhase) {
+  if (HasBuildPhase() && st_ != CacheServiceState::kBuildPhase) {
     // For this kind of cache service, once we are done with the build phase into fetch phase, we can't
     // allow other to cache more rows.
-    RETURN_STATUS_UNEXPECTED("Can't accept cache request in fetch phase");
+    RETURN_STATUS_UNEXPECTED("Can't accept cache request in non-build phase. Current phase: " +
+                             std::to_string(static_cast<int>(st_.load())));
+  }
+  if (st_ == CacheServiceState::kNoLocking) {
+    // We ignore write this request once we turn off locking on the B+ tree. So we will just
+    // return out of memory from now on.
+    return Status(StatusCode::kOutOfMemory);
   }
   try {
     // The first buffer is a flatbuffer which describes the rest of the buffers follow
@@ -86,6 +101,7 @@ Status CacheService::CacheRow(const std::vector<const void *> &buf, row_id_type 
       *row_id_generated = msg->row_id();
     }
     auto size_of_this = msg->size_of_this();
+    size_t total_sz = size_of_this;
     auto column_hdr = msg->column();
     // Number of tensor buffer should match the number of columns plus one.
     if (buf.size() != column_hdr->size() + 1) {
@@ -99,14 +115,23 @@ Status CacheService::CacheRow(const std::vector<const void *> &buf, row_id_type 
     all_data.emplace_back(fb, size_of_this);
     for (auto i = 0; i < column_hdr->size(); ++i) {
       all_data.emplace_back(buf.at(i + 1), msg->data_sz()->Get(i));
+      total_sz += msg->data_sz()->Get(i);
     }
-    // Now we cache the flat buffer.
-    CachePool::key_type key;
-    RETURN_IF_NOT_OK(cp_->Insert(all_data, &key));
-    Status rc = map_->DoInsert(*row_id_generated, key);
+    // Now we cache the buffer.
+    Status rc = cp_->Insert(*row_id_generated, all_data);
     if (rc == Status(StatusCode::kDuplicateKey)) {
       MS_LOG(DEBUG) << "Ignoring duplicate key.";
     } else {
+      if (HasBuildPhase()) {
+        // For cache service that has a build phase, record the error in the state
+        // so other clients can be aware of the new state. There is nothing one can
+        // do to resume other than to drop the cache.
+        if (rc.IsNoSpace()) {
+          st_ = CacheServiceState::kNoSpace;
+        } else if (rc.IsOutofMemory()) {
+          st_ = CacheServiceState::kOutOfMemory;
+        }
+      }
       RETURN_IF_NOT_OK(rc);
     }
     return Status::OK();
@@ -118,10 +143,16 @@ Status CacheService::CacheRow(const std::vector<const void *> &buf, row_id_type 
 Status CacheService::FastCacheRow(const ReadableSlice &src, row_id_type *row_id_generated) {
   SharedLock rw(&rw_lock_);
   RETURN_UNEXPECTED_IF_NULL(row_id_generated);
-  if (st_ == State::kFetchPhase) {
+  if (HasBuildPhase() && st_ != CacheServiceState::kBuildPhase) {
     // For this kind of cache service, once we are done with the build phase into fetch phase, we can't
     // allow other to cache more rows.
-    RETURN_STATUS_UNEXPECTED("Can't accept cache request in fetch phase");
+    RETURN_STATUS_UNEXPECTED("Can't accept cache request in non-build phase. Current phase: " +
+                             std::to_string(static_cast<int>(st_.load())));
+  }
+  if (st_ == CacheServiceState::kNoLocking) {
+    // We ignore write this request once we turn off locking on the B+ tree. So we will just
+    // return out of memory from now on.
+    return Status(StatusCode::kOutOfMemory);
   }
   try {
     // If we don't need to generate id, we need to find it from the buffer.
@@ -139,13 +170,21 @@ Status CacheService::FastCacheRow(const ReadableSlice &src, row_id_type *row_id_
       }
       *row_id_generated = msg->row_id();
     }
-    // Now we cache the flat buffer.
-    CachePool::key_type key;
-    RETURN_IF_NOT_OK(cp_->Insert({src}, &key));
-    Status rc = map_->DoInsert(*row_id_generated, key);
+    // Now we cache the buffer.
+    Status rc = cp_->Insert(*row_id_generated, {src});
     if (rc == Status(StatusCode::kDuplicateKey)) {
       MS_LOG(DEBUG) << "Ignoring duplicate key.";
     } else {
+      if (HasBuildPhase()) {
+        // For cache service that has a build phase, record the error in the state
+        // so other clients can be aware of the new state. There is nothing one can
+        // do to resume other than to drop the cache.
+        if (rc.IsNoSpace()) {
+          st_ = CacheServiceState::kNoSpace;
+        } else if (rc.IsOutofMemory()) {
+          st_ = CacheServiceState::kOutOfMemory;
+        }
+      }
       RETURN_IF_NOT_OK(rc);
     }
     return Status::OK();
@@ -153,6 +192,7 @@ Status CacheService::FastCacheRow(const ReadableSlice &src, row_id_type *row_id_
     RETURN_STATUS_UNEXPECTED(e.what());
   }
 }
+
 std::ostream &operator<<(std::ostream &out, const CacheService &cs) {
   // Then show any custom derived-internal stuff
   out << "\nCache memory size: " << cs.cache_mem_sz_;
@@ -164,151 +204,144 @@ std::ostream &operator<<(std::ostream &out, const CacheService &cs) {
   }
   return out;
 }
+
 Path CacheService::GetSpillPath() const { return cp_->GetSpillPath(); }
-Status CacheService::Purge() {
-  // First we must lock exclusively. No one else can cache/restore anything.
-  UniqueLock rw(&rw_lock_);
-  RETURN_IF_NOT_OK(cp_->ServiceStop());
-  auto new_map = std::make_shared<row_map>();
-  map_.reset();
-  map_ = std::move(new_map);
-  next_id_ = 0;
-  RETURN_IF_NOT_OK(cp_->ServiceStart());
+
+Status CacheService::FindKeysMiss(std::vector<row_id_type> *out) {
+  RETURN_UNEXPECTED_IF_NULL(out);
+  std::unique_lock<std::mutex> lock(get_key_miss_mux_);
+  if (key_miss_results_ == nullptr) {
+    // Just do it once.
+    key_miss_results_ = std::make_shared<std::vector<row_id_type>>();
+    auto stat = cp_->GetStat(true);
+    key_miss_results_->push_back(stat.min_key);
+    key_miss_results_->push_back(stat.max_key);
+    key_miss_results_->insert(key_miss_results_->end(), stat.gap.begin(), stat.gap.end());
+  }
+  out->insert(out->end(), key_miss_results_->begin(), key_miss_results_->end());
   return Status::OK();
 }
+
 Status CacheService::GetStat(CacheService::ServiceStat *out) {
   SharedLock rw(&rw_lock_);
   RETURN_UNEXPECTED_IF_NULL(out);
-  if (st_ == State::kNone || st_ == State::kFetchPhase) {
-    out->stat_ = cp_->GetStat();
-    out->state_ = static_cast<ServiceStat::state_type>(st_);
-    auto it = map_->begin();
-    if (it != map_->end()) {
-      out->min_ = it.key();
-      auto end_it = map_->end();
-      --end_it;
-      out->max_ = end_it.key();
-    }
-  } else {
-    out->state_ = static_cast<ServiceStat::state_type>(st_);
-  }
+  out->stat_ = cp_->GetStat();
+  out->state_ = static_cast<ServiceStat::state_type>(st_.load());
   return Status::OK();
 }
 
-Status CacheService::PreBatchFetch(const std::vector<row_id_type> &v, std::vector<key_size_pair> *out,
-                                   int64_t *mem_sz) {
+Status CacheService::PreBatchFetch(connection_id_type connection_id, const std::vector<row_id_type> &v,
+                                   const std::shared_ptr<flatbuffers::FlatBufferBuilder> &fbb) {
   SharedLock rw(&rw_lock_);
-  RETURN_UNEXPECTED_IF_NULL(out);
-  RETURN_UNEXPECTED_IF_NULL(mem_sz);
-  const auto num_elements = v.size();
-  *mem_sz = (num_elements + 1) * sizeof(int64_t);
-  (*out).reserve(num_elements);
-  for (auto row_id : v) {
-    auto r = map_->Search(row_id);
-    if (r.second) {
-      auto &it = r.first;
-      CachePool::key_type key = it.value();
-      auto sz = cp_->GetSize(key);
-      if (sz == 0) {
-        std::string errMsg = "Key not found: ";
-        errMsg += std::to_string(key);
-        RETURN_STATUS_UNEXPECTED(errMsg);
-      }
-      (*out).emplace_back(key, sz);
-      (*mem_sz) += sz;
-    } else {
-      (*out).emplace_back(-1, 0);
-    }
-  }
-  return Status::OK();
-}
-
-Status CacheService::BatchFetch(const std::vector<row_id_type> &v, const std::vector<key_size_pair> &info,
-                                WritableSlice *out) const {
-  RETURN_UNEXPECTED_IF_NULL(out);
-  SharedLock rw(&rw_lock_);
-  if (st_ == State::kBuildPhase) {
+  if (HasBuildPhase() && st_ != CacheServiceState::kFetchPhase) {
     // For this kind of cache service, we can't fetch yet until we are done with caching all the rows.
-    RETURN_STATUS_UNEXPECTED("Can't accept cache request in fetch phase");
+    RETURN_STATUS_UNEXPECTED("Can't accept fetch request in non-fetch phase. Current phase: " +
+                             std::to_string(static_cast<int>(st_.load())));
   }
-  const auto num_elements = v.size();
-  int64_t data_offset = (num_elements + 1) * sizeof(int64_t);
-  auto *offset_array = reinterpret_cast<int64_t *>(out->GetMutablePointer());
-  offset_array[0] = data_offset;
-  for (auto i = 0; i < num_elements; ++i) {
-    auto sz = info.at(i).second;
-    offset_array[i + 1] = offset_array[i] + sz;
-    if (sz > 0) {
-      WritableSlice row_data(*out, offset_array[i], sz);
-      auto key = info.at(i).first;
-      size_t bytesRead = 0;
-      RETURN_IF_NOT_OK(cp_->Read(key, &row_data, &bytesRead));
-      if (bytesRead != sz) {
-        MS_LOG(ERROR) << "Unexpected length. Read " << bytesRead << ". Expected " << sz << "."
-                      << " Internal key: " << key << "\n";
-        RETURN_STATUS_UNEXPECTED("Length mismatch. See log file for details.");
-      }
+  std::vector<flatbuffers::Offset<DataLocatorMsg>> datalocator_v;
+  datalocator_v.reserve(v.size());
+  for (auto row_id : v) {
+    flatbuffers::Offset<DataLocatorMsg> offset;
+    RETURN_IF_NOT_OK(cp_->GetDataLocator(row_id, fbb, &offset));
+    datalocator_v.push_back(offset);
+  }
+  auto offset_v = fbb->CreateVector(datalocator_v);
+  BatchDataLocatorMsgBuilder bld(*fbb);
+  bld.add_connection_id(connection_id);
+  bld.add_rows(offset_v);
+  auto offset_final = bld.Finish();
+  fbb->Finish(offset_final);
+  return Status::OK();
+}
+
+Status CacheService::InternalFetchRow(const FetchRowMsg *p) {
+  RETURN_UNEXPECTED_IF_NULL(p);
+  SharedLock rw(&rw_lock_);
+  size_t bytesRead = 0;
+  int64_t key = p->key();
+  size_t sz = p->size();
+  void *source_addr = reinterpret_cast<void *>(p->source_addr());
+  void *dest_addr = reinterpret_cast<void *>(p->dest_addr());
+  WritableSlice dest(dest_addr, sz);
+  if (source_addr != nullptr) {
+    // We are not checking if the row is still present but simply use the information passed in.
+    // This saves another tree lookup and is faster.
+    ReadableSlice src(source_addr, sz);
+    RETURN_IF_NOT_OK(WritableSlice::Copy(&dest, src));
+  } else {
+    RETURN_IF_NOT_OK(cp_->Read(key, &dest, &bytesRead));
+    if (bytesRead != sz) {
+      std::string errMsg = "Unexpected length. Read " + std::to_string(bytesRead) + ". Expected " + std::to_string(sz) +
+                           "." + " Internal key: " + std::to_string(key);
+      MS_LOG(ERROR) << errMsg;
+      RETURN_STATUS_UNEXPECTED(errMsg);
     }
   }
   return Status::OK();
 }
+
 Status CacheService::CacheSchema(const void *buf, int64_t len) {
-  SharedLock rw(&rw_lock_);
-  if (st_ == State::kFetchPhase) {
-    // For this kind of cache service, once we are done with the build phase into fetch phase, we can't
-    // allow other to cache more rows.
-    RETURN_STATUS_UNEXPECTED("Can't accept cache request in fetch phase");
-  }
-  // This is a special request and we need to remember where we store it.
+  UniqueLock rw(&rw_lock_);
   // In case we are calling the same function from multiple threads, only
   // the first one is considered. Rest is ignored.
-  CachePool::key_type cur_key = schema_key_;
-  CachePool::key_type key;
-  if (cur_key < 0) {
-    RETURN_IF_NOT_OK(cp_->Insert({ReadableSlice(buf, len)}, &key));
-    auto result = std::atomic_compare_exchange_strong(&schema_key_, &cur_key, key);
-    MS_LOG(DEBUG) << "Caching Schema. Result = " << result;
+  if (schema_.empty()) {
+    schema_.assign(static_cast<const char *>(buf), len);
   } else {
     MS_LOG(DEBUG) << "Caching Schema already done";
   }
   return Status::OK();
 }
+
 Status CacheService::FetchSchema(std::string *out) const {
   SharedLock rw(&rw_lock_);
-  if (st_ == State::kBuildPhase) {
+  if (st_ == CacheServiceState::kBuildPhase) {
     // For this kind of cache service, we can't fetch yet until we are done with caching all the rows.
-    RETURN_STATUS_UNEXPECTED("Can't accept cache request in fetch phase");
+    RETURN_STATUS_UNEXPECTED("Can't accept fetch request in non-fetch phase. Current phase: " +
+                             std::to_string(static_cast<int>(st_.load())));
   }
   RETURN_UNEXPECTED_IF_NULL(out);
   // We are going to use std::string to allocate and hold the result which will be eventually
   // 'moved' to the protobuf message (which underneath is also a std::string) for the purpose
   // to minimize memory copy.
-  std::string mem;
-  if (schema_key_ >= 0) {
-    auto len = cp_->GetSize(schema_key_);
-    try {
-      mem.resize(len);
-      CHECK_FAIL_RETURN_UNEXPECTED(mem.capacity() >= len, "Programming error");
-    } catch (const std::bad_alloc &e) {
-      return Status(StatusCode::kOutOfMemory);
-    }
-    auto slice = WritableSlice(mem.data(), len);
-    RETURN_IF_NOT_OK(cp_->Read(schema_key_, &slice));
+  std::string mem(schema_);
+  if (!mem.empty()) {
     *out = std::move(mem);
   } else {
     return Status(StatusCode::kFileNotExist, __LINE__, __FILE__, "No schema has been cached");
   }
   return Status::OK();
 }
+
 Status CacheService::BuildPhaseDone() {
   if (HasBuildPhase()) {
     // Exclusive lock to switch phase
     UniqueLock rw(&rw_lock_);
-    st_ = State::kFetchPhase;
+    st_ = CacheServiceState::kFetchPhase;
+    cp_->SetLocking(false);
+    MS_LOG(WARNING) << "Locking mode is switched off.";
     return Status::OK();
   } else {
     RETURN_STATUS_UNEXPECTED("Not a cache that has a build phase");
   }
+}
+
+Status CacheService::ToggleWriteMode(bool on_off) {
+  UniqueLock rw(&rw_lock_);
+  if (HasBuildPhase()) {
+    RETURN_STATUS_UNEXPECTED("Not applicable to non-mappable dataset");
+  } else {
+    // If we stop accepting write request, we turn off locking for the
+    // underlying B+ tree. All future write request we will return kOutOfMemory.
+    if (st_ == CacheServiceState::kNone && !on_off) {
+      st_ = CacheServiceState::kNoLocking;
+      cp_->SetLocking(on_off);
+      MS_LOG(WARNING) << "Locking mode is switched off.";
+    } else if (st_ == CacheServiceState::kNoLocking && on_off) {
+      st_ = CacheServiceState::kNone;
+      cp_->SetLocking(on_off);
+    }
+  }
+  return Status::OK();
 }
 }  // namespace dataset
 }  // namespace mindspore

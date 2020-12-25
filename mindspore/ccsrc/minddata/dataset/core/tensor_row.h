@@ -72,12 +72,107 @@ class TensorRow {
   // Destructor
   ~TensorRow() = default;
 
+  /// Convert a vector of primitive types to a TensorRow consisting of one 1-D Tensor with the shape n.
+  /// \tparam `T`
+  /// \param[in] o input vector
+  /// \param[out] output TensorRow
+  template <typename T>
+  static Status ConvertToTensorRow(const std::vector<T> &o, TensorRow *output) {
+    DataType data_type = DataType::FromCType<T>();
+    if (data_type == DataType::DE_UNKNOWN) {
+      RETURN_STATUS_UNEXPECTED("ConvertToTensorRow: Data type was not recognized.");
+    }
+    if (data_type == DataType::DE_STRING) {
+      RETURN_STATUS_UNEXPECTED("ConvertToTensorRow: Data type string is not supported.");
+    }
+    std::shared_ptr<Tensor> tensor;
+    RETURN_IF_NOT_OK(Tensor::CreateFromVector(o, &tensor));
+    output->push_back(tensor);
+    return Status::OK();
+  }
+
+  /// Convert a single primitive type to a TensorRow consisting of one single data Tensor.
+  /// \tparam `T`
+  /// \param[in] o input
+  /// \param[out] output TensorRow
+  template <typename T>
+  static Status ConvertToTensorRow(const T &o, TensorRow *output) {
+    DataType data_type = DataType::FromCType<T>();
+    if (data_type == DataType::DE_UNKNOWN) {
+      RETURN_STATUS_UNEXPECTED("ConvertToTensorRow: Data type was not recognized.");
+    }
+    if (data_type == DataType::DE_STRING) {
+      RETURN_STATUS_UNEXPECTED("ConvertToTensorRow: Data type string is not supported.");
+    }
+    std::shared_ptr<Tensor> tensor;
+    RETURN_IF_NOT_OK(Tensor::CreateScalar(o, &tensor));
+    output->push_back(tensor);
+    return Status::OK();
+  }
+
+  /// Return the value in a TensorRow consisting of 1 single data Tensor.
+  /// \tparam `T`
+  /// \param[in] input TensorRow
+  /// \param[out] o the primitive variable
+  template <typename T>
+  static Status ConvertFromTensorRow(const TensorRow &input, T *o) {
+    DataType data_type = DataType::FromCType<T>();
+    if (data_type == DataType::DE_UNKNOWN) {
+      RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: Data type was not recognized.");
+    }
+    if (data_type == DataType::DE_STRING) {
+      RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: Data type string is not supported.");
+    }
+    if (input.size() != 1) {
+      RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: The input TensorRow must have exactly one tensor.");
+    }
+    if (input.at(0)->type() != data_type) {
+      RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: The output type doesn't match the input tensor type.");
+    }
+    if (input.at(0)->shape() != TensorShape({})) {
+      RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: The input tensors must be a scalar tensor.");
+    }
+    return input.at(0)->GetItemAt(o, {0});
+  }
+
+  /// Convert a TensorRow consisting of one 1-D tensor to a vector of size n.
+  /// \tparam `T`
+  /// \param[in] o TensorRow consisting of one 1-D tensor
+  /// \param[out] o vector of primitive variable
+  template <typename T>
+  static Status ConvertFromTensorRow(const TensorRow &input, std::vector<T> *o) {
+    DataType data_type = DataType::FromCType<T>();
+    if (data_type == DataType::DE_UNKNOWN) {
+      RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: Data type was not recognized.");
+    }
+    if (data_type == DataType::DE_STRING) {
+      RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: Data type string is not supported.");
+    }
+    if (input.size() != 1) {
+      RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: The input TensorRow must have exactly one tensor.");
+    }
+    if (input.at(0)->Rank() != 1)
+      RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: The input tensor must have a rank of 1.");
+    for (auto it = input.at(0)->begin<T>(); it != input.at(0)->end<T>(); it++) {
+      o->push_back(*it);
+    }
+    return Status::OK();
+  }
+
   // Functions to fetch/set id/vector
   row_id_type getId() const { return id_; }
 
   void setId(row_id_type id) { id_ = id; }
 
   const vector_type &getRow() const { return row_; }
+
+  int64_t SizeInBytes() const {
+    size_t sz = 0;
+    for (auto &it : row_) {
+      sz += it->SizeInBytes();
+    }
+    return sz;
+  }
 
   // Wrapper functions to support vector operations
   void emplace_back(value_type t) { row_.emplace_back(t); }

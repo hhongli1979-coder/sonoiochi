@@ -42,42 +42,13 @@ py::dict GetParameterLayout(const FuncGraphPtr &graph) {
       auto device_arrangement = tensor_layout->device_arrangement().array();
       auto tensor_map = tensor_layout->tensor_map().array();
       auto slice_shape = tensor_layout->slice_shape().array();
-      Shape field_size = {tensor_layout->get_field_size()};
-      Shape uniform_split;
-      if (tensor_layout->uniform_split()) {
-        uniform_split.push_back(1);
-      } else {
-        uniform_split.push_back(0);
-      }
-
-      std::vector<Shape> layout = {device_arrangement, tensor_map, slice_shape, field_size, uniform_split};
+      int32_t field_size = tensor_layout->get_field_size();
+      bool uniform_split = tensor_layout->uniform_split();
+      std::string opt_shard_group = tensor_layout->opt_shard_group();
+      py::tuple layout =
+        py::make_tuple(device_arrangement, tensor_map, slice_shape, field_size, uniform_split, opt_shard_group);
       dict[py::str(name)] = layout;
       MS_LOG(INFO) << "GetParameterLayout name = " << name << ", layout " << tensor_layout->ToString();
-    }
-  }
-  return dict;
-}
-
-py::dict GetCNodeStrategy(const FuncGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  py::dict dict;
-  auto ret = graph->get_return();
-  MS_EXCEPTION_IF_NULL(ret);
-  auto nodes = DeepScopedGraphSearch(ret);
-
-  for (auto node : nodes) {
-    if (node->isa<CNode>()) {
-      auto cnode = node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(cnode);
-      auto distributed_operation_info = cnode->user_data<OperatorInfo>();
-      if (distributed_operation_info != nullptr) {
-        auto strategyPtr = distributed_operation_info->strategy();
-        if (strategyPtr != nullptr) {
-          auto strategy = strategyPtr->GetInputDim();
-          auto name = cnode->fullname_with_scope();
-          dict[py::str(name)] = strategy;
-        }
-      }
     }
   }
   return dict;
@@ -100,10 +71,10 @@ py::dict GetAllreduceFusion(const FuncGraphPtr &graph) {
       MS_LOG(EXCEPTION) << "name is not StringImm";
     }
     auto name = name_ptr->cast<StringImmPtr>()->value();
-    if (!fusion_ptr->isa<Int32Imm>()) {
-      MS_LOG(EXCEPTION) << "fusion is not Int32Imm";
+    if (!fusion_ptr->isa<Int64Imm>()) {
+      MS_LOG(EXCEPTION) << "fusion is not Int64Imm";
     }
-    int32_t fusion = fusion_ptr->cast<Int32ImmPtr>()->value();
+    int64_t fusion = fusion_ptr->cast<Int64ImmPtr>()->value();
     dict[py::str(name)] = fusion;
   }
   return dict;

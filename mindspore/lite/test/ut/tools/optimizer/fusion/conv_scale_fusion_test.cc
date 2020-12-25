@@ -21,7 +21,7 @@
 #include "include/lite_session.h"
 #include "include/context.h"
 #include "include/errorcode.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "tools/converter/model_parser.h"
 #include "tools/converter/anf_transform.h"
 #include "tools/anf_exporter/anf_exporter.h"
@@ -200,9 +200,6 @@ TEST_F(ConvScaleFusionTest, TestConvScaleNode) {
   ASSERT_NE(nullptr, new_graph);
   auto new_meta_graph = lite::Export(new_graph);
   ASSERT_EQ(new_meta_graph->nodes.size(), 1);
-  for (auto &cnode : new_meta_graph->nodes) {
-    ASSERT_EQ(cnode->primitive->value.AsConv2D()->hasBias, true);
-  }
   delete anf_transform;
 }
 
@@ -215,7 +212,6 @@ TEST_F(ConvScaleFusionTest, TestDeptiwiseConvScaleNode) {
   auto new_meta_graph = lite::Export(new_graph);
   ASSERT_EQ(new_meta_graph->nodes.size(), 1);
   for (auto &cnode : new_meta_graph->nodes) {
-    ASSERT_EQ(cnode->primitive->value.AsDepthwiseConv2D()->hasBias, true);
     ASSERT_EQ(cnode->inputIndex.size(), 3);
   }
   delete anf_transform;

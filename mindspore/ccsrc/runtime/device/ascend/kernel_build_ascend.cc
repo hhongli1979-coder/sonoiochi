@@ -27,6 +27,7 @@
 #include "backend/kernel_compiler/tbe/tbe_kernel_parallel_build.h"
 #include "backend/kernel_compiler/akg/ascend/akg_ascend_kernel_build.h"
 #include "backend/kernel_compiler/aicpu/aicpu_kernel_build.h"
+#include "backend/kernel_compiler/host/host_kernel_build.h"
 #include "backend/kernel_compiler/hccl/hccl_kernel_build.h"
 #include "backend/kernel_compiler/rts/rt_kernel_build.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
@@ -45,6 +46,10 @@ static kernel::KernelModPtr SerialCompileImpl(const AnfNodePtr &anf_node) {
   switch (kernel_type) {
     case KernelType::AICPU_KERNEL: {
       kernel_mod_ptr = kernel::AicpuOpBuild(anf_node);
+      break;
+    }
+    case KernelType::HOST_KERNEL: {
+      kernel_mod_ptr = kernel::HostOpBuild(anf_node);
       break;
     }
     case KernelType::RT_KERNEL: {
@@ -229,7 +234,18 @@ std::map<AnfNodePtr, std::vector<size_t>> GetCommunicationOpInputInfo(
       for (size_t i = 0; i < input_num; i++) {
         auto input_node = kernel->input(i + 1);
         auto kernel_input = AnfAlgo::VisitKernelWithReturnType(input_node, 0, true);
-        MS_LOG(INFO) << " Add atomic clean for single communication op input, comm:" << kernel->fullname_with_scope()
+        if (!kernel_input.first->isa<CNode>()) {
+          continue;
+        }
+        auto cnode = kernel_input.first->cast<CNodePtr>();
+        if (AnfAlgo::IsCommunicationOp(cnode) || AnfAlgo::IsIndependentNode(cnode) ||
+            AnfAlgo::GetCNodeName(cnode) == kGetNextOpName) {
+          // no need to add atomic for communication/independent/getnext op 's output
+          MS_LOG(INFO) << "No need to add atomic clean for op " << kernel_input.first->fullname_with_scope()
+                       << "'s output";
+          continue;
+        }
+        MS_LOG(INFO) << "Add atomic clean for single communication op input, comm:" << kernel->fullname_with_scope()
                      << " input_node: " << kernel_input.first->fullname_with_scope()
                      << " index: " << kernel_input.second;
         auto iter = comm_input_info_map.find(kernel_input.first);
@@ -258,13 +274,17 @@ void KernelBuildPreprocess(mindspore::session::KernelGraph *kernel_graph) {
   std::map<AnfNodePtr, std::vector<size_t>> comm_input_info_map = GetCommunicationOpInputInfo(kernel_graph);
   for (const auto &anf_node : kernel_graph->execution_order()) {
     std::string apply_function_name = AnfAlgo::GetCNodeName(anf_node);
+    bool is_comm_input = false;
     if (comm_input_info_map.find(anf_node) != comm_input_info_map.end()) {
       auto indexes = comm_input_info_map[anf_node];
       AnfAlgo::SetNodeAttr(kAttrAtomicOutputIndexs, MakeValue(indexes), anf_node);
+      is_comm_input = true;
     }
 
-    if (apply_function_name == prim::kPrimMaxPoolGrad->name() &&
-        AnfAlgo::GetKernelType(anf_node) == KernelType::AKG_KERNEL) {
+    if (is_comm_input) {
+      AddTbeClearZeroNode(kernel_graph, anf_node, &new_nodes);
+    } else if (apply_function_name == prim::kPrimMaxPoolGrad->name() &&
+               AnfAlgo::GetKernelType(anf_node) == KernelType::AKG_KERNEL) {
       auto clear_zero_prim = std::make_shared<Primitive>(kClearZeroOpName);
       MS_EXCEPTION_IF_NULL(clear_zero_prim);
       auto new_value_node = NewValueNode(clear_zero_prim);

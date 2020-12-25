@@ -21,23 +21,34 @@
 #include "src/lite_kernel.h"
 #include "nnacl/crop_parameter.h"
 
-using mindspore::lite::InnerContext;
-
 namespace mindspore::kernel {
 class CropBaseCPUKernel : public LiteKernel {
  public:
   CropBaseCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                    const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx,
+                    const std::vector<lite::Tensor *> &outputs, const mindspore::lite::InnerContext *ctx,
                     const mindspore::lite::PrimitiveC *primitive)
-      : LiteKernel(parameter, inputs, outputs, ctx, primitive), thread_count_(ctx->thread_num_) {}
-  ~CropBaseCPUKernel() = default;
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
+    crop_para_ = reinterpret_cast<CropParameter *>(op_parameter_);
+    crop_para_->thread_count_ = op_parameter_->thread_num_;
+  }
+  ~CropBaseCPUKernel() {
+    if (crop_para_->in_shape_ != nullptr) {
+      free(crop_para_->in_shape_);
+      crop_para_->in_shape_ = nullptr;
+    }
+    if (crop_para_->out_shape_ != nullptr) {
+      free(crop_para_->out_shape_);
+      crop_para_->out_shape_ = nullptr;
+    }
+  }
 
   int Init() override;
-  int ReSize() override { return 0; }
+  int ReSize() override;
   int Run() override { return 0; }
 
  protected:
-  int thread_count_;
+  CropParameter *crop_para_;
+  void PadOffset(int input_dim, CropParameter *crop_para);
 };
 }  // namespace mindspore::kernel
 

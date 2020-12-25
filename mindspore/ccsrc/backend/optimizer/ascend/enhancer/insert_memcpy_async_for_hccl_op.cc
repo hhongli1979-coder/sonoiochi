@@ -21,7 +21,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "frontend/optimizer/opt.h"
 #include "backend/optimizer/ascend/ascend_helper.h"
-
+#include "utils/trace_base.h"
 namespace mindspore {
 namespace opt {
 namespace {
@@ -61,7 +61,8 @@ void DealControlForGetitem(const CNodePtr &tuple_getitem, const FuncGraphPtr &gr
   auto &node_users = manager->node_users();
   auto iter = node_users.find(tuple_getitem);
   if (iter == node_users.end()) {
-    MS_LOG(EXCEPTION) << "node has no output in manager";
+    MS_LOG(EXCEPTION) << "node has no output in manager"
+                      << " trace: " << trace::DumpSourceLines(hccl_node);
   }
   for (const auto &node_index : iter->second) {
     AnfNodePtr output = node_index.first;
@@ -81,7 +82,8 @@ void TransferControl(const CNodePtr &hccl_node, const std::vector<AnfNodePtr> &m
   auto &node_users = manager->node_users();
   auto iter = node_users.find(hccl_node);
   if (iter == node_users.end()) {
-    MS_LOG(EXCEPTION) << "node has no output in manager";
+    MS_LOG(EXCEPTION) << "node has no output in manager"
+                      << " trace: " << trace::DumpSourceLines(hccl_node);
   }
   // find hccl_node's output which is a control depend
   for (const auto &node_index : iter->second) {
@@ -93,6 +95,22 @@ void TransferControl(const CNodePtr &hccl_node, const std::vector<AnfNodePtr> &m
       DealControlForGetitem(output->cast<CNodePtr>(), graph, hccl_node, memcpy_async_list);
     }
   }
+}
+// NodeUsersMap, for node B input i use node A, it will be one item in map with key: A, and value: (B, i)
+bool IsNodeOutPutUsedByOtherRealKernel(const AnfNodeIndexSet &node_users) {
+  if (node_users.size() == 1) {
+    MS_LOG(INFO) << "This node only used once, no need to insert memcpy node.";
+    return false;
+  }
+  for (const auto &node_pair : node_users) {
+    auto node = node_pair.first;
+    if (AnfAlgo::IsRealKernel(node) && !AnfAlgo::IsCommunicationOp(node)) {
+      MS_LOG(INFO) << "This node only used other real kernel: " << node->fullname_with_scope();
+      return true;
+    }
+  }
+  MS_LOG(INFO) << "This node used by other node, but the node is not real kernel, no need to insert memcpy node.";
+  return false;
 }
 }  // namespace
 
@@ -124,9 +142,10 @@ bool InsertMemcpyAsyncForHcclOp::NeedInsertMemcpy(const FuncGraphPtr &graph, con
     // when input is used by others
     auto iter = node_users.find(input);
     if (iter == node_users.end()) {
-      MS_LOG(EXCEPTION) << "node has no output in manager";
+      MS_LOG(EXCEPTION) << "node has no output in manager"
+                        << " trace: " << trace::DumpSourceLines(input);
     }
-    if (iter->second.size() > 1) {
+    if (IsNodeOutPutUsedByOtherRealKernel(iter->second)) {
       return true;
     }
   }
@@ -142,6 +161,12 @@ void InsertMemcpyAsyncForHcclOp::InsertMemcpyAsync(const FuncGraphPtr &graph, co
     auto input = hccl_node->input(i);
     if (NeedInsertMemcpy(graph, input, hccl_node)) {
       auto memcpy_async = CreateMemcpyAsyncOp(graph, input);
+      if (memcpy_async == nullptr) {
+        MS_LOG(EXCEPTION) << "Create memcpy_async op failed.";
+      }
+      if (AnfAlgo::IsNodeDynamicShape(input)) {
+        AnfAlgo::SetNodeAttr(kAttrIsDynamicShape, MakeValue(true), memcpy_async);
+      }
       new_inputs.push_back(memcpy_async);
       memcpy_async_list.push_back(memcpy_async);
     } else {

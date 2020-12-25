@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "minddata/dataset/engine/datasetops/zip_op.h"
+#include <algorithm>
 #include <utility>
 #include <iomanip>
 #include "minddata/dataset/core/constants.h"
@@ -22,7 +23,7 @@
 #include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/global_context.h"
-#include "utils/log_adapter.h"
+#include "minddata/dataset/util/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {
@@ -233,6 +234,12 @@ Status ZipOp::EofReceived(int32_t) {
 Status ZipOp::EoeReceived(int32_t) {
   state_ = OpState::kDeOpIdle;
   return Status::OK();
+}
+
+// Visitor pre-accept method for NodePass
+Status ZipOp::PreAccept(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->PreRunOnNode(shared_from_base<ZipOp>(), modified);
 }
 
 // Visitor accept method for NodePass

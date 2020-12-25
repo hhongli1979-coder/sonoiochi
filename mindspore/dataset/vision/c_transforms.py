@@ -44,12 +44,14 @@ Examples:
     >>> data1 = data1.map(operations=onehot_op, input_columns="label")
 """
 import numbers
+import numpy as np
+from PIL import Image
 import mindspore._c_dataengine as cde
 
 from .utils import Inter, Border, ImageBatchFormat
 from .validators import check_prob, check_crop, check_resize_interpolation, check_random_resize_crop, \
-    check_mix_up_batch_c, check_normalize_c, check_random_crop, check_random_color_adjust, check_random_rotation, \
-    check_range, check_resize, check_rescale, check_pad, check_cutout, \
+    check_mix_up_batch_c, check_normalize_c, check_normalizepad_c, check_random_crop, check_random_color_adjust, \
+    check_random_rotation, check_range, check_resize, check_rescale, check_pad, check_cutout, \
     check_uniform_augment_cpp, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_auto_contrast, check_random_affine, \
     check_random_solarize, check_soft_dvpp_decode_random_crop_resize_jpeg, check_positive_degrees, FLOAT_MAX_INTEGER, \
@@ -161,6 +163,7 @@ class Decode(cde.DecodeOp):
 
     Args:
         rgb (bool, optional): Mode of decoding input image (default=True).
+            If True means format of decoded image is RGB else BGR(deprecated).
 
     Examples:
         >>> import mindspore.dataset.vision.c_transforms as c_vision
@@ -172,6 +175,22 @@ class Decode(cde.DecodeOp):
     def __init__(self, rgb=True):
         self.rgb = rgb
         super().__init__(self.rgb)
+
+    def __call__(self, img):
+        """
+        Call method.
+
+        Args:
+            img (NumPy): Image to be decoded.
+
+        Returns:
+            img (NumPy), Decoded image.
+        """
+        if not isinstance(img, np.ndarray) or img.ndim != 1 or img.dtype.type is np.str_:
+            raise TypeError("Input should be an encoded image with 1-D NumPy type, got {}.".format(type(img)))
+        decode = cde.Execute(cde.DecodeOp(self.rgb))
+        img = decode(cde.Tensor(np.asarray(img)))
+        return img.as_array()
 
 
 class CutMixBatch(cde.CutMixBatchOp):
@@ -261,7 +280,7 @@ class Normalize(cde.NormalizeOp):
 
     Args:
         mean (sequence): List or tuple of mean values for each channel, with respect to channel order.
-            The mean values must be in range (0.0, 255.0].
+            The mean values must be in range [0.0, 255.0].
         std (sequence): List or tuple of standard deviations for each channel, with respect to channel order.
             The standard deviation values must be in range (0.0, 255.0].
 
@@ -276,9 +295,73 @@ class Normalize(cde.NormalizeOp):
 
     @check_normalize_c
     def __init__(self, mean, std):
+        if len(mean) == 1:
+            mean = [mean[0]] * 3
+        if len(std) == 1:
+            std = [std[0]] * 3
         self.mean = mean
         self.std = std
         super().__init__(*mean, *std)
+
+    def __call__(self, img):
+        """
+        Call method.
+
+        Args:
+            img (NumPy or PIL image): Image array to be normalized.
+
+        Returns:
+            img (NumPy), Normalized Image array.
+        """
+        if not isinstance(img, (np.ndarray, Image.Image)):
+            raise TypeError("Input should be NumPy or PIL image, got {}.".format(type(img)))
+        normalize = cde.Execute(cde.NormalizeOp(*self.mean, *self.std))
+        img = normalize(cde.Tensor(np.asarray(img)))
+        return img.as_array()
+
+
+class NormalizePad(cde.NormalizePadOp):
+    """
+    Normalize the input image with respect to mean and standard deviation then pad an extra channel with value zero.
+
+    Args:
+        mean (sequence): List or tuple of mean values for each channel, with respect to channel order.
+            The mean values must be in range (0.0, 255.0].
+        std (sequence): List or tuple of standard deviations for each channel, with respect to channel order.
+            The standard deviation values must be in range (0.0, 255.0].
+        dtype (str): Set the output data type of normalized image (default is "float32").
+
+    Examples:
+        >>> import mindspore.dataset.vision.c_transforms as c_vision
+        >>>
+        >>> decode_op = c_vision.Decode()
+        >>> normalize_op = c_vision.NormalizePad(mean=[121.0, 115.0, 100.0], std=[70.0, 68.0, 71.0], dtype="float32")
+        >>> transforms_list = [decode_op, normalize_pad_op]
+        >>> data1 = data1.map(operations=transforms_list, input_columns=["image"])
+    """
+
+    @check_normalizepad_c
+    def __init__(self, mean, std, dtype="float32"):
+        self.mean = mean
+        self.std = std
+        self.dtype = dtype
+        super().__init__(*mean, *std, dtype)
+
+    def __call__(self, img):
+        """
+        Call method.
+
+        Args:
+            img (NumPy or PIL image): Image array to be normalizepad.
+
+        Returns:
+            img (NumPy), NormalizePaded Image array.
+        """
+        if not isinstance(img, (np.ndarray, Image.Image)):
+            raise TypeError("Input should be NumPy or PIL image, got {}.".format(type(img)))
+        normalize_pad = cde.Execute(cde.NormalizePadOp(*self.mean, *self.std, self.dtype))
+        img = normalize_pad(cde.Tensor(np.asarray(img)))
+        return img.as_array()
 
 
 class RandomAffine(cde.RandomAffineOp):
@@ -560,7 +643,7 @@ class RandomPosterize(cde.RandomPosterizeOp):
             Bits values must be in range of [1,8], and include at
             least one integer value in the given range. It must be in
             (min, max) or integer format. If min=max, then it is a single fixed
-            magnitude operation (default=[4, 8]).
+            magnitude operation (default=(8, 8)).
 
     Examples:
         >>> import mindspore.dataset.vision.c_transforms as c_vision
@@ -676,12 +759,28 @@ class Resize(cde.ResizeOp):
 
     @check_resize_interpolation
     def __init__(self, size, interpolation=Inter.LINEAR):
+        if isinstance(size, int):
+            size = (size, 0)
         self.size = size
         self.interpolation = interpolation
         interpoltn = DE_C_INTER_MODE[interpolation]
-        if isinstance(size, int):
-            size = (size, 0)
         super().__init__(*size, interpoltn)
+
+    def __call__(self, img):
+        """
+        Call method.
+
+        Args:
+            img (NumPy or PIL image): Image to be resized.
+
+        Returns:
+            img (NumPy), Resized image.
+        """
+        if not isinstance(img, (np.ndarray, Image.Image)):
+            raise TypeError("Input should be NumPy or PIL image, got {}.".format(type(img)))
+        resize = cde.Execute(cde.ResizeOp(*self.size, DE_C_INTER_MODE[self.interpolation]))
+        img = resize(cde.Tensor(np.asarray(img)))
+        return img.as_array()
 
 
 class ResizeWithBBox(cde.ResizeWithBBoxOp):
@@ -995,6 +1094,22 @@ class Rescale(cde.RescaleOp):
         self.shift = shift
         super().__init__(rescale, shift)
 
+    def __call__(self, img):
+        """
+        Call method.
+
+        Args:
+            img (NumPy or PIL image): Image to be rescaled.
+
+        Returns:
+            img (NumPy), Rescaled image.
+        """
+        if not isinstance(img, (np.ndarray, Image.Image)):
+            raise TypeError("Input should be NumPy or PIL image, got {}.".format(type(img)))
+        rescale = cde.Execute(cde.RescaleOp(self.rescale, self.shift))
+        img = rescale(cde.Tensor(np.asarray(img)))
+        return img.as_array()
+
 
 class RandomResize(cde.RandomResizeOp):
     """
@@ -1062,10 +1177,26 @@ class HWC2CHW(cde.ChannelSwapOp):
     Examples:
         >>> import mindspore.dataset.vision.c_transforms as c_vision
         >>>
-        >>> transforms_list = [c_vision.Decode(), c_vision.RandomHorizontalFlip(0.75), c_vision.RandomCrop(),
+        >>> transforms_list = [c_vision.Decode(), c_vision.RandomHorizontalFlip(0.75), c_vision.RandomCrop(512),
         >>>     c_vision.HWC2CHW()]
         >>> data1 = data1.map(operations=transforms_list, input_columns=["image"])
     """
+
+    def __call__(self, img):
+        """
+        Call method.
+
+        Args:
+            img (NumPy or PIL image): Image array, of shape (H, W, C), to have channels swapped.
+
+        Returns:
+            img (NumPy), Image array, of shape (C, H, W), with channels swapped.
+        """
+        if not isinstance(img, (np.ndarray, Image.Image)):
+            raise TypeError("Input should be NumPy or PIL image, got {}.".format(type(img)))
+        hwc2chw = cde.Execute(cde.ChannelSwapOp())
+        img = hwc2chw(cde.Tensor(np.asarray(img)))
+        return img.as_array()
 
 
 class RandomCropDecodeResize(cde.RandomCropDecodeResizeOp):
@@ -1127,9 +1258,11 @@ class Pad(cde.PadOp):
             with the first value and (right and bottom) with the second value.
             If 4 values are provided as a list or tuple,
             it pads the left, top, right and bottom respectively.
-        fill_value (Union[int, tuple], optional): The pixel intensity of the borders if
-            the padding_mode is Border.CONSTANT (default=0). If it is a 3-tuple, it is used to
-            fill R, G, B channels respectively.
+        fill_value (Union[int, tuple], optional): The pixel intensity of the borders, only valid for
+            padding_mode Border.CONSTANT (default=0).
+            If it is an integer, it is used for all RGB channels.
+            If it is a 3-tuple, it is used to fill R, G, B channels respectively.
+            The fill_value values must be in range [0, 255].
         padding_mode (Border mode, optional): The method of padding (default=Border.CONSTANT). Can be any of
             [Border.CONSTANT, Border.EDGE, Border.REFLECT, Border.SYMMETRIC].
 
@@ -1156,12 +1289,27 @@ class Pad(cde.PadOp):
         padding = parse_padding(padding)
         if isinstance(fill_value, int):
             fill_value = tuple([fill_value] * 3)
-        padding_mode = DE_C_BORDER_TYPE[padding_mode]
-
         self.padding = padding
         self.fill_value = fill_value
         self.padding_mode = padding_mode
+        padding_mode = DE_C_BORDER_TYPE[padding_mode]
         super().__init__(*padding, padding_mode, *fill_value)
+
+    def __call__(self, img):
+        """
+        Call method.
+
+        Args:
+            img (NumPy or PIL image): Image to be padded.
+
+        Returns:
+            img (NumPy), Padded image.
+        """
+        if not isinstance(img, (np.ndarray, Image.Image)):
+            raise TypeError("Input should be NumPy or PIL image, got {}.".format(type(img)))
+        pad = cde.Execute(cde.PadOp(*self.padding, DE_C_BORDER_TYPE[self.padding_mode], *self.fill_value))
+        img = pad(cde.Tensor(np.asarray(img)))
+        return img.as_array()
 
 
 class UniformAugment(cde.UniformAugOp):
@@ -1260,7 +1408,7 @@ class SoftDvppDecodeRandomCropResizeJpeg(cde.SoftDvppDecodeRandomCropResizeJpegO
     Tensor operation to decode, random crop and resize JPEG image using the simulation algorithm of
     Ascend series chip DVPP module.
 
-    The usage scenario is consistent with SoftDvppDecodeReiszeJpeg.
+    The usage scenario is consistent with SoftDvppDecodeResizeJpeg.
     The input image size should be in range [32*32, 8192*8192].
     The zoom-out and zoom-in multiples of the image length and width should in the range [1/32, 16].
     Only images with an even resolution can be output. The output of odd resolution is not supported.

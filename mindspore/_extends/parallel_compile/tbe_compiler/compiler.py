@@ -18,19 +18,16 @@ import os
 import sys
 from te.platform.cce_conf import te_set_version
 from te.platform.fusion_util import fusion_op
-from common import check_kernel_info, get_args, get_build_in_impl_path, get_ddk_version
+import te
+from common import check_kernel_info, get_args, get_build_in_impl_path
 
-ddk_version = get_ddk_version()
 build_in_impl_path = get_build_in_impl_path()
 
 # op function list
 op_build = "compile"
-fusion_pattern_start_flag = "fusion_pattern_start"
-fusion_pattern_end_flag = "fusion_pattern_end"
 
 def _initialize(impl_path):
     """Initialize"""
-    te_set_version(ddk_version)
     if impl_path == "":
         op_module_name = build_in_impl_path
     else:
@@ -39,6 +36,16 @@ def _initialize(impl_path):
         raise ValueError("Can not find the env TBE_IMPL_PATH")
 
     sys.path.insert(0, op_module_name)
+
+def _replace_range(args):
+    for arg in args:
+        if not arg.__contains__('range'):
+            continue
+        shape_range = arg["range"]
+        for range_item in shape_range:
+            for index, value in enumerate(range_item):
+                if value < 0:
+                    range_item[index] = None
 
 def build_op(build_type, json_str):
     """
@@ -53,7 +60,7 @@ def build_op(build_type, json_str):
     """
     kernel_info = json.loads(json_str)
     check_kernel_info(kernel_info)
-
+    te_set_version(kernel_info["op_info"]["socVersion"])
     op_name = kernel_info['op_info']['name']
 
     try:
@@ -73,11 +80,18 @@ def build_op(build_type, json_str):
         outputs_args = get_args(kernel_info['op_info'], 'outputs')
         attrs_args = get_args(kernel_info['op_info'], 'attrs')
         kernel_name = kernel_info['op_info']['kernel_name']
+        is_dynamic_shape = kernel_info['op_info']['is_dynamic_shape']
+        if is_dynamic_shape:
+            _replace_range(inputs_args)
+            _replace_range(outputs_args)
 
         if custom_flag:
             op_module = __import__(op_name)
         else:
-            op_module = __import__("impl."+op_name, globals(), locals(), [op_name], 0)
+            if is_dynamic_shape:
+                op_module = __import__("impl.dynamic."+op_name, globals(), locals(), [op_name], 0)
+            else:
+                op_module = __import__("impl."+op_name, globals(), locals(), [op_name], 0)
         # get function
         if build_type == op_build:
             if custom_flag:
@@ -91,10 +105,15 @@ def build_op(build_type, json_str):
             raise ValueError("Op:{} function {} is not supported by Tbe.".format(op_name, build_type))
 
         # call function
-        if kernel_name[0:19] == "bounding_box_encode":
+        if op_name == "bounding_box_encode":
             return op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name_val=kernel_name)
 
-        return op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name=kernel_name)
+        if is_dynamic_shape:
+            with te.op.dynamic():
+                op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name=kernel_name)
+                return te.op.get_compile_info()
+        else:
+            return op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name=kernel_name)
 
     except Exception as e:
         raise RuntimeError(e)
@@ -111,7 +130,7 @@ def compile_fusion_op(json_str):
         Exception: If specific keyword is not found.
     """
     args = json.loads(json_str)
-    te_set_version(ddk_version)
+    te_set_version(args['fusion_op']["socVersion"])
     if 'fusion_op' not in args or not args['fusion_op']:
         raise ValueError("Json string Errors, key:fusion_op not found.")
     fusion_op_arg = args['fusion_op']
@@ -136,5 +155,6 @@ def compile_with_json(json_str):
 if __name__ == "__main__":
     in_args = sys.stdin.readline()
     result = compile_with_json(in_args)
-    sys.stdout.write(fusion_pattern_start_flag + str(result) + fusion_pattern_end_flag)
-    sys.stdout.flush()
+    if isinstance(result, dict):
+        sys.stderr.write(json.dumps(result))
+        sys.stderr.flush()

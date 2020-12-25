@@ -231,9 +231,14 @@ Status GeneratorOp::operator()() {
         // Waiting for repeatOp to start new epoch
         // If Reset() is called first by repeat op, this wait() will return right away.
         // If Reset() is not called yet, this wait() will block until reset.
-        RETURN_IF_NOT_OK(wp_.Wait());
-        // Clear the status of the wait post
-        wp_.Clear();
+        if (this->op_total_repeats() < 0) {
+          RETURN_IF_NOT_OK(wp_.Wait());
+          // Clear the status of the wait post
+          wp_.Clear();
+        } else {
+          // Self-reset to start a new iteration
+          RETURN_IF_NOT_OK(Reset());
+        }
       }
       UpdateRepeatAndEpochCounter();
     }
@@ -243,9 +248,12 @@ Status GeneratorOp::operator()() {
 
 Status GeneratorOp::Reset() {
   // Reset Op state
+  MS_LOG(DEBUG) << Name() << " performing a self-reset.";
   RETURN_IF_NOT_OK(this->Init());
-  // Wake up master thread
-  wp_.Set();
+  if (this->op_total_repeats() < 0) {
+    // Wake up master thread
+    wp_.Set();
+  }
   return Status(StatusCode::kOK, "GeneratorOp Reset Succeed");
 }
 

@@ -32,13 +32,6 @@ def exp_generic(input_x):
     return exp(input_x)
 
 
-def expm1_generic(input_x):
-    """
-    Expm1 ops under GPU context.
-    """
-    return exp_generic(input_x) - 1.0
-
-
 def log_generic(input_x):
     """
     Log op on Ascend is calculated as log(abs(x)).
@@ -72,3 +65,12 @@ def log1p_generic(x):
     Log1p ops on GPU device or when device_target == GPU.
     """
     return log_generic(x + 1.0)
+
+def broadcast_to(x, target):
+    """
+    Broadcast x to the shape of target.
+    """
+    shape = P.Shape()
+    if shape(x) == shape(target):
+        return x
+    return P.BroadcastTo(shape(target))(x)

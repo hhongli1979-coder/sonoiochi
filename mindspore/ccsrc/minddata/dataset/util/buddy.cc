@@ -16,9 +16,10 @@
 #include "minddata/dataset/util/buddy.h"
 #include <iomanip>
 #include <stdexcept>
+
 #include "minddata/dataset/util/memory_pool.h"
+#include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/system_pool.h"
-#include "utils/log_adapter.h"
 #include "./securec.h"
 
 inline uint64_t BitLeftShift(uint64_t v, uint64_t n) { return (v << n); }
@@ -69,7 +70,7 @@ Status BuddySpace::Alloc(const uint64_t sz, BSpaceDescriptor *desc, addr_t *p) n
     *p = addr;
     return Status::OK();
   } else {
-    return Status(StatusCode::kNoSpace, "BuddySpace full. Not an error. Please ignore.");
+    return Status(StatusCode::kBuddySpaceFull, "BuddySpace full. Not an error. Please ignore.");
   }
 }
 

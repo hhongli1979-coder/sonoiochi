@@ -19,7 +19,6 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "ir/anf.h"
 
 #include "src/runtime/kernel/arm/nnacl/fp32/arithmetic.h"
 
@@ -37,6 +36,7 @@ class MakeTupleCPUKernel : public LiteKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int DoActivation(int task_id);
 
  private:
   OpParameter *param;

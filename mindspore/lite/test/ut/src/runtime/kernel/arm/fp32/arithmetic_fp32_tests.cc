@@ -15,10 +15,10 @@
  */
 #include <iostream>
 #include <memory>
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "common/common_test.h"
 #include "src/common/file_utils.h"
-#include "mindspore/lite/nnacl/fp32/arithmetic.h"
+#include "mindspore/lite/nnacl/fp32/arithmetic_fp32.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 #include "include/errorcode.h"
@@ -28,7 +28,65 @@ namespace mindspore {
 class TestArithmeticTestFp32 : public mindspore::CommonTest {
  public:
   TestArithmeticTestFp32() {}
+  void PrepareInt(const std::vector<int> &input0_shape, const std::vector<int> &input1_shape, bool broadcast,
+                  const std::vector<int> &output_shape, int *input0_data, int *input1_data, int *output_data, int type,
+                  int act_type, const int thread_num);
+  void TearDown() override;
+
+ public:
+  float err_tol = 1e-5;
+  lite::Tensor in_tensor_0_;
+  lite::Tensor in_tensor_1_;
+  lite::Tensor out_tensor_;
+  std::vector<lite::Tensor *> inputs_{&in_tensor_0_, &in_tensor_1_};
+  std::vector<lite::Tensor *> outputs_{&out_tensor_};
+  ArithmeticParameter param_;
+  kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt, schema::PrimitiveType_Eltwise};
+  lite::InnerContext ctx_ = lite::InnerContext();
+  kernel::KernelCreator creator_ = nullptr;
+  kernel::LiteKernel *kernel_ = nullptr;
 };
+
+void TestArithmeticTestFp32::PrepareInt(const std::vector<int> &input0_shape, const std::vector<int> &input1_shape,
+                                        bool broadcast, const std::vector<int> &output_shape, int *input0_data,
+                                        int *input1_data, int *output_data, int type, int act_type,
+                                        const int thread_num) {
+  param_.broadcasting_ = true;
+  param_.op_parameter_.type_ = type;
+  param_.ndim_ = input0_shape.size();
+  param_.activation_type_ = act_type;
+  param_.broadcasting_ = broadcast;
+  for (size_t i = 0; i < input0_shape.size(); ++i) {
+    param_.in_shape0_[i] = input0_shape[i];
+  }
+  for (size_t i = 0; i < input1_shape.size(); ++i) {
+    param_.in_shape1_[i] = input1_shape[i];
+  }
+  for (size_t i = 0; i < output_shape.size(); ++i) {
+    param_.out_shape_[i] = output_shape[i];
+  }
+
+  in_tensor_0_.set_data_type(kNumberTypeInt);
+  in_tensor_0_.set_data(input0_data);
+  in_tensor_0_.set_shape(input0_shape);
+  in_tensor_1_.set_data(input1_data);
+  in_tensor_1_.set_shape(input1_shape);
+  out_tensor_.set_data(output_data);
+  out_tensor_.set_shape(output_shape);
+
+  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc_);
+  ASSERT_NE(creator, nullptr);
+  ctx_.thread_num_ = thread_num;
+  ASSERT_EQ(lite::RET_OK, ctx_.Init());
+  kernel_ = creator(inputs_, outputs_, reinterpret_cast<OpParameter *>(&param_), &ctx_, desc_, nullptr);
+  ASSERT_NE(kernel_, nullptr);
+}
+
+void TestArithmeticTestFp32::TearDown() {
+  in_tensor_0_.set_data(nullptr);
+  in_tensor_1_.set_data(nullptr);
+  out_tensor_.set_data(nullptr);
+}
 
 TEST_F(TestArithmeticTestFp32, AddTest) {
   auto add_param = new ArithmeticParameter();
@@ -65,7 +123,7 @@ TEST_F(TestArithmeticTestFp32, AddTest) {
   auto tile_data0 = new float[size];
   auto tile_data1 = new float[size];
   BroadcastAdd(in_ptr, add_ptr, tile_data0, tile_data1, out, size, add_param);
-  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(out, correct_out_ptr, size, 0.00001));
 
   delete[] out;
   delete[] tile_data0;
@@ -108,7 +166,7 @@ TEST_F(TestArithmeticTestFp32, MulTest) {
   auto tile_data0 = new float[size];
   auto tile_data1 = new float[size];
   BroadcastMul(in_ptr, add_ptr, tile_data0, tile_data1, out, size, mul_param);
-  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(out, correct_out_ptr, size, 0.00001));
 
   delete[] out;
   delete[] tile_data0;
@@ -151,7 +209,7 @@ TEST_F(TestArithmeticTestFp32, DivTest) {
   auto tile_data0 = new float[size];
   auto tile_data1 = new float[size];
   BroadcastDiv(in_ptr, add_ptr, tile_data0, tile_data1, out, size, div_param);
-  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(out, correct_out_ptr, size, 0.00001));
 
   delete[] out;
   delete[] tile_data0;
@@ -171,7 +229,7 @@ TEST_F(TestArithmeticTestFp32, DivTest2) {
     std::cout << out[i] << " ";
   }
   std::cout << "\n";
-  CompareOutputData(out, correct_out.data(), kOutSize, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(out, correct_out.data(), kOutSize, 0.00001));
 }
 
 TEST_F(TestArithmeticTestFp32, FloorDivTest) {
@@ -205,7 +263,7 @@ TEST_F(TestArithmeticTestFp32, FloorDivTest) {
   auto tile_data1 = new float[size];
   int ret = BroadcastFloorDiv(in_ptr, add_ptr, tile_data0, tile_data1, out, size, fdiv_param);
   EXPECT_EQ(ret, 0);
-  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(out, correct_out_ptr, size, 0.00001));
 
   delete[] out;
   delete[] tile_data0;
@@ -245,7 +303,7 @@ TEST_F(TestArithmeticTestFp32, FloorModTest) {
   auto tile_data1 = new float[size];
   int ret = BroadcastFloorMod(in_ptr, add_ptr, tile_data0, tile_data1, out, size, fmod_param);
   EXPECT_EQ(ret, 0);
-  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(out, correct_out_ptr, size, 0.00001));
 
   delete[] out;
   delete[] tile_data0;
@@ -284,7 +342,7 @@ TEST_F(TestArithmeticTestFp32, LogicalAndTest) {
   auto tile_data0 = new float[size];
   auto tile_data1 = new float[size];
   BroadcastLogicalAnd(in_ptr, add_ptr, tile_data0, tile_data1, out, size, logical_and_param);
-  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(out, correct_out_ptr, size, 0.00001));
 
   delete[] out;
   delete[] tile_data0;
@@ -325,7 +383,7 @@ TEST_F(TestArithmeticTestFp32, LogicalOrTest) {
   auto tile_data0 = new float[size];
   auto tile_data1 = new float[size];
   BroadcastLogicalOr(in_ptr, add_ptr, tile_data0, tile_data1, out, size, logical_or_param);
-  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(out, correct_out_ptr, size, 0.00001));
 
   delete[] out;
   delete[] tile_data0;
@@ -369,7 +427,7 @@ TEST_F(TestArithmeticTestFp32, MaximumTest) {
   auto tile_data0 = new float[size];
   auto tile_data1 = new float[size];
   BroadcastMaximum(in_ptr, add_ptr, tile_data0, tile_data1, out, size, maximum_param);
-  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(out, correct_out_ptr, size, 0.00001));
 
   delete[] out;
   delete[] tile_data0;
@@ -413,7 +471,7 @@ TEST_F(TestArithmeticTestFp32, MinimumTest) {
   auto tile_data0 = new float[size];
   auto tile_data1 = new float[size];
   BroadcastMinimum(in_ptr, add_ptr, tile_data0, tile_data1, out, size, minimum_param);
-  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(out, correct_out_ptr, size, 0.00001));
 
   delete[] out;
   delete[] tile_data0;
@@ -449,7 +507,7 @@ TEST_F(TestArithmeticTestFp32, SquaredDifferenceTest) {
   auto tile_data1 = new float[size];
   BroadcastSub(in_ptr, add_ptr, tile_data0, tile_data1, out, size, add_param);
   ElementMul(out, out, out, size);
-  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(out, correct_out_ptr, size, 0.00001));
 
   delete[] out;
   delete[] tile_data0;
@@ -490,8 +548,8 @@ TEST_F(TestArithmeticTestFp32, MulFp32) {
   lite::Tensor input0_tensor;
   lite::Tensor input1_tensor;
   input0_tensor.set_data_type(kNumberTypeFloat32);
-  input0_tensor.SetData(input0.data());
-  input1_tensor.SetData(input1.data());
+  input0_tensor.set_data(input0.data());
+  input1_tensor.set_data(input1.data());
   input0_tensor.set_shape(input0_shape);
   input1_tensor.set_shape(input1_shape);
   inputs_tensor.push_back(&input0_tensor);
@@ -502,7 +560,7 @@ TEST_F(TestArithmeticTestFp32, MulFp32) {
 
   lite::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
-  output0_tensor.SetData(output.data());
+  output0_tensor.set_data(output.data());
   output0_tensor.set_shape(output_shape);
 
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_Eltwise};
@@ -523,11 +581,11 @@ TEST_F(TestArithmeticTestFp32, MulFp32) {
                                     2.547916,    -3.8308315, -0.56281954, 9.992072,  -1.8067529, 1.42546};
   auto correct_out_ptr = correct_out.data();
 
-  CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001));
 
-  input0_tensor.SetData(nullptr);
-  input1_tensor.SetData(nullptr);
-  output0_tensor.SetData(nullptr);
+  input0_tensor.set_data(nullptr);
+  input1_tensor.set_data(nullptr);
+  output0_tensor.set_data(nullptr);
 }
 
 TEST_F(TestArithmeticTestFp32, MulReluFp32) {
@@ -564,8 +622,8 @@ TEST_F(TestArithmeticTestFp32, MulReluFp32) {
   lite::Tensor input0_tensor;
   lite::Tensor input1_tensor;
   input0_tensor.set_data_type(kNumberTypeFloat32);
-  input0_tensor.SetData(input0.data());
-  input1_tensor.SetData(input1.data());
+  input0_tensor.set_data(input0.data());
+  input1_tensor.set_data(input1.data());
   input0_tensor.set_shape(input0_shape);
   input1_tensor.set_shape(input1_shape);
   inputs_tensor.push_back(&input0_tensor);
@@ -576,7 +634,7 @@ TEST_F(TestArithmeticTestFp32, MulReluFp32) {
 
   lite::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
-  output0_tensor.SetData(output.data());
+  output0_tensor.set_data(output.data());
   output0_tensor.set_shape(output_shape);
 
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_Eltwise};
@@ -597,11 +655,11 @@ TEST_F(TestArithmeticTestFp32, MulReluFp32) {
                                     2.547916,  0,         0,         9.992072,  0,          1.42546};
   auto correct_out_ptr = correct_out.data();
 
-  CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001));
 
-  input0_tensor.SetData(nullptr);
-  input1_tensor.SetData(nullptr);
-  output0_tensor.SetData(nullptr);
+  input0_tensor.set_data(nullptr);
+  input1_tensor.set_data(nullptr);
+  output0_tensor.set_data(nullptr);
 }
 
 TEST_F(TestArithmeticTestFp32, MulRelu6Fp32) {
@@ -638,8 +696,8 @@ TEST_F(TestArithmeticTestFp32, MulRelu6Fp32) {
   lite::Tensor input0_tensor;
   lite::Tensor input1_tensor;
   input0_tensor.set_data_type(kNumberTypeFloat32);
-  input0_tensor.SetData(input0.data());
-  input1_tensor.SetData(input1.data());
+  input0_tensor.set_data(input0.data());
+  input1_tensor.set_data(input1.data());
   input0_tensor.set_shape(input0_shape);
   input1_tensor.set_shape(input1_shape);
   inputs_tensor.push_back(&input0_tensor);
@@ -650,7 +708,7 @@ TEST_F(TestArithmeticTestFp32, MulRelu6Fp32) {
 
   lite::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
-  output0_tensor.SetData(output.data());
+  output0_tensor.set_data(output.data());
   output0_tensor.set_shape(output_shape);
 
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_Eltwise};
@@ -670,11 +728,263 @@ TEST_F(TestArithmeticTestFp32, MulRelu6Fp32) {
                                     1.1281147, 0,         2.547916,  0,         0,          6, 0, 1.42546};
   auto correct_out_ptr = correct_out.data();
 
-  CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001));
 
-  input0_tensor.SetData(nullptr);
-  input1_tensor.SetData(nullptr);
-  output0_tensor.SetData(nullptr);
+  input0_tensor.set_data(nullptr);
+  input1_tensor.set_data(nullptr);
+  output0_tensor.set_data(nullptr);
+}
+
+TEST_F(TestArithmeticTestFp32, MulInt0) {
+  std::vector<int> input0_shape{1, 2, 2, 3};
+  std::vector<int> input1_shape{1, 1, 1, 3};
+  bool broadcast = true;
+  std::vector<int> output_shape{1, 2, 2, 3};
+  int in0_data[12] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+  int in1_data[3] = {3, 2, 1};
+  int out_data[12] = {0};
+  schema::PrimitiveType type = schema::PrimitiveType_Mul;
+  int act_type = schema::ActivationType_NO_ACTIVATION;
+  int thread_num = 2;
+  desc_.type = type;
+  PrepareInt(input0_shape, input1_shape, broadcast, output_shape, in0_data, in1_data, out_data, type, act_type,
+             thread_num);
+  kernel_->Run();
+
+  int correct_data[12] = {0, 2, 2, 9, 8, 5, 18, 14, 8, 27, 20, 11};
+
+  ASSERT_EQ(0, CompareOutputData(out_data, correct_data, 12, err_tol));
+}
+
+TEST_F(TestArithmeticTestFp32, MulInt1) {
+  std::vector<int> input0_shape{1, 2, 2, 3};
+  std::vector<int> input1_shape{1};
+  bool broadcast = true;
+  std::vector<int> output_shape{1, 2, 2, 3};
+  int in0_data[12] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+  int in1_data[1] = {2};
+  int out_data[12] = {0};
+  schema::PrimitiveType type = schema::PrimitiveType_Mul;
+  int act_type = schema::ActivationType_NO_ACTIVATION;
+  int thread_num = 2;
+  desc_.type = type;
+  PrepareInt(input0_shape, input1_shape, broadcast, output_shape, in0_data, in1_data, out_data, type, act_type,
+             thread_num);
+  kernel_->Run();
+
+  int correct_data[12] = {0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22};
+
+  ASSERT_EQ(0, CompareOutputData(out_data, correct_data, 12, err_tol));
+}
+
+TEST_F(TestArithmeticTestFp32, MulInt2) {
+  std::vector<int> input0_shape{1};
+  std::vector<int> input1_shape{1, 2, 2, 3};
+  bool broadcast = true;
+  std::vector<int> output_shape{1, 2, 2, 3};
+  int in0_data[1] = {2};
+  int in1_data[12] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+  int out_data[12] = {0};
+  schema::PrimitiveType type = schema::PrimitiveType_Mul;
+  int act_type = schema::ActivationType_NO_ACTIVATION;
+  int thread_num = 2;
+  desc_.type = type;
+  PrepareInt(input0_shape, input1_shape, broadcast, output_shape, in0_data, in1_data, out_data, type, act_type,
+             thread_num);
+  kernel_->Run();
+
+  int correct_data[12] = {0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22};
+
+  ASSERT_EQ(0, CompareOutputData(out_data, correct_data, 12, err_tol));
+}
+
+TEST_F(TestArithmeticTestFp32, MulInt3) {
+  std::vector<int> input0_shape{1, 2, 2, 3};
+  std::vector<int> input1_shape{1, 2, 2, 3};
+  bool broadcast = false;
+  std::vector<int> output_shape{1, 2, 2, 3};
+  int in0_data[12] = {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2};
+  int in1_data[12] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+  int out_data[12] = {0};
+  schema::PrimitiveType type = schema::PrimitiveType_Mul;
+  int act_type = schema::ActivationType_NO_ACTIVATION;
+  int thread_num = 2;
+  desc_.type = type;
+  PrepareInt(input0_shape, input1_shape, broadcast, output_shape, in0_data, in1_data, out_data, type, act_type,
+             thread_num);
+  kernel_->Run();
+
+  int correct_data[12] = {0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22};
+
+  ASSERT_EQ(0, CompareOutputData(out_data, correct_data, 12, err_tol));
+}
+
+TEST_F(TestArithmeticTestFp32, MulReluInt0) {
+  std::vector<int> input0_shape{1, 2, 2, 3};
+  std::vector<int> input1_shape{1, 1, 1, 3};
+  bool broadcast = true;
+  std::vector<int> output_shape{1, 2, 2, 3};
+  int in0_data[12] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+  int in1_data[3] = {-1, 1, 1};
+  int out_data[12] = {0};
+  schema::PrimitiveType type = schema::PrimitiveType_Mul;
+  int act_type = schema::ActivationType_RELU;
+  int thread_num = 2;
+  desc_.type = type;
+  PrepareInt(input0_shape, input1_shape, broadcast, output_shape, in0_data, in1_data, out_data, type, act_type,
+             thread_num);
+  kernel_->Run();
+
+  int correct_data[12] = {0, 1, 2, 0, 4, 5, 0, 7, 8, 0, 10, 11};
+
+  ASSERT_EQ(0, CompareOutputData(out_data, correct_data, 12, err_tol));
+}
+
+TEST_F(TestArithmeticTestFp32, MulReluInt1) {
+  std::vector<int> input0_shape{1, 2, 2, 3};
+  std::vector<int> input1_shape{1};
+  bool broadcast = true;
+  std::vector<int> output_shape{1, 2, 2, 3};
+  int in0_data[12] = {0, -1, -2, -3, -4, -5, 6, 7, 8, 9, 10, 11};
+  int in1_data[1] = {1};
+  int out_data[12] = {0};
+  schema::PrimitiveType type = schema::PrimitiveType_Mul;
+  int act_type = schema::ActivationType_RELU;
+  int thread_num = 2;
+  desc_.type = type;
+  PrepareInt(input0_shape, input1_shape, broadcast, output_shape, in0_data, in1_data, out_data, type, act_type,
+             thread_num);
+  kernel_->Run();
+
+  int correct_data[12] = {0, 0, 0, 0, 0, 0, 6, 7, 8, 9, 10, 11};
+
+  ASSERT_EQ(0, CompareOutputData(out_data, correct_data, 12, err_tol));
+}
+
+TEST_F(TestArithmeticTestFp32, MulReluInt2) {
+  std::vector<int> input0_shape{1};
+  std::vector<int> input1_shape{1, 2, 2, 3};
+  bool broadcast = true;
+  std::vector<int> output_shape{1, 2, 2, 3};
+  int in0_data[1] = {1};
+  int in1_data[12] = {0, -1, -2, -3, -4, -5, 6, 7, 8, 9, 10, 11};
+  int out_data[12] = {0};
+  schema::PrimitiveType type = schema::PrimitiveType_Mul;
+  int act_type = schema::ActivationType_RELU;
+  int thread_num = 2;
+  desc_.type = type;
+  PrepareInt(input0_shape, input1_shape, broadcast, output_shape, in0_data, in1_data, out_data, type, act_type,
+             thread_num);
+  kernel_->Run();
+
+  int correct_data[12] = {0, 0, 0, 0, 0, 0, 6, 7, 8, 9, 10, 11};
+
+  ASSERT_EQ(0, CompareOutputData(out_data, correct_data, 12, err_tol));
+}
+
+TEST_F(TestArithmeticTestFp32, MulReluInt3) {
+  std::vector<int> input0_shape{1, 2, 2, 3};
+  std::vector<int> input1_shape{1, 2, 2, 3};
+  bool broadcast = false;
+  std::vector<int> output_shape{1, 2, 2, 3};
+  int in0_data[12] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+  int in1_data[12] = {0, -1, -2, -3, -4, -5, 6, 7, 8, 9, 10, 11};
+  int out_data[12] = {0};
+  schema::PrimitiveType type = schema::PrimitiveType_Mul;
+  int act_type = schema::ActivationType_RELU;
+  int thread_num = 2;
+  desc_.type = type;
+  PrepareInt(input0_shape, input1_shape, broadcast, output_shape, in0_data, in1_data, out_data, type, act_type,
+             thread_num);
+  kernel_->Run();
+
+  int correct_data[12] = {0, 0, 0, 0, 0, 0, 6, 7, 8, 9, 10, 11};
+
+  ASSERT_EQ(0, CompareOutputData(out_data, correct_data, 12, err_tol));
+}
+
+TEST_F(TestArithmeticTestFp32, MulRelu6Int0) {
+  std::vector<int> input0_shape{1, 2, 2, 3};
+  std::vector<int> input1_shape{1, 1, 1, 3};
+  bool broadcast = true;
+  std::vector<int> output_shape{1, 2, 2, 3};
+  int in0_data[12] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+  int in1_data[3] = {-1, 1, 1};
+  int out_data[12] = {0};
+  schema::PrimitiveType type = schema::PrimitiveType_Mul;
+  int act_type = schema::ActivationType_RELU6;
+  int thread_num = 2;
+  desc_.type = type;
+  PrepareInt(input0_shape, input1_shape, broadcast, output_shape, in0_data, in1_data, out_data, type, act_type,
+             thread_num);
+  kernel_->Run();
+
+  int correct_data[12] = {0, 1, 2, 0, 4, 5, 0, 6, 6, 0, 6, 6};
+
+  ASSERT_EQ(0, CompareOutputData(out_data, correct_data, 12, err_tol));
+}
+
+TEST_F(TestArithmeticTestFp32, MulRelu6Int1) {
+  std::vector<int> input0_shape{1, 2, 2, 3};
+  std::vector<int> input1_shape{1};
+  bool broadcast = true;
+  std::vector<int> output_shape{1, 2, 2, 3};
+  int in0_data[12] = {0, -1, -2, -3, -4, -5, 6, 7, 8, 9, 10, 11};
+  int in1_data[1] = {1};
+  int out_data[12] = {0};
+  schema::PrimitiveType type = schema::PrimitiveType_Mul;
+  int act_type = schema::ActivationType_RELU6;
+  int thread_num = 2;
+  desc_.type = type;
+  PrepareInt(input0_shape, input1_shape, broadcast, output_shape, in0_data, in1_data, out_data, type, act_type,
+             thread_num);
+  kernel_->Run();
+
+  int correct_data[12] = {0, 0, 0, 0, 0, 0, 6, 6, 6, 6, 6, 6};
+
+  ASSERT_EQ(0, CompareOutputData(out_data, correct_data, 12, err_tol));
+}
+
+TEST_F(TestArithmeticTestFp32, MulRelu6Int2) {
+  std::vector<int> input0_shape{1};
+  std::vector<int> input1_shape{1, 2, 2, 3};
+  bool broadcast = true;
+  std::vector<int> output_shape{1, 2, 2, 3};
+  int in0_data[1] = {1};
+  int in1_data[12] = {0, -1, -2, -3, -4, -5, 6, 7, 8, 9, 10, 11};
+  int out_data[12] = {0};
+  schema::PrimitiveType type = schema::PrimitiveType_Mul;
+  int act_type = schema::ActivationType_RELU6;
+  int thread_num = 2;
+  desc_.type = type;
+  PrepareInt(input0_shape, input1_shape, broadcast, output_shape, in0_data, in1_data, out_data, type, act_type,
+             thread_num);
+  kernel_->Run();
+
+  int correct_data[12] = {0, 0, 0, 0, 0, 0, 6, 6, 6, 6, 6, 6};
+
+  ASSERT_EQ(0, CompareOutputData(out_data, correct_data, 12, err_tol));
+}
+
+TEST_F(TestArithmeticTestFp32, MulRelu6Int3) {
+  std::vector<int> input0_shape{1, 2, 2, 3};
+  std::vector<int> input1_shape{1, 2, 2, 3};
+  bool broadcast = false;
+  std::vector<int> output_shape{1, 2, 2, 3};
+  int in0_data[12] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+  int in1_data[12] = {0, -1, -2, -3, -4, -5, 6, 7, 8, 9, 10, 11};
+  int out_data[12] = {0};
+  schema::PrimitiveType type = schema::PrimitiveType_Mul;
+  int act_type = schema::ActivationType_RELU6;
+  int thread_num = 2;
+  desc_.type = type;
+  PrepareInt(input0_shape, input1_shape, broadcast, output_shape, in0_data, in1_data, out_data, type, act_type,
+             thread_num);
+  kernel_->Run();
+
+  int correct_data[12] = {0, 0, 0, 0, 0, 0, 6, 6, 6, 6, 6, 6};
+
+  ASSERT_EQ(0, CompareOutputData(out_data, correct_data, 12, err_tol));
 }
 
 TEST_F(TestArithmeticTestFp32, AddReluFp32) {
@@ -711,8 +1021,8 @@ TEST_F(TestArithmeticTestFp32, AddReluFp32) {
   lite::Tensor input0_tensor;
   lite::Tensor input1_tensor;
   input0_tensor.set_data_type(kNumberTypeFloat32);
-  input0_tensor.SetData(input0.data());
-  input1_tensor.SetData(input1.data());
+  input0_tensor.set_data(input0.data());
+  input1_tensor.set_data(input1.data());
   input0_tensor.set_shape(input0_shape);
   input1_tensor.set_shape(input1_shape);
   inputs_tensor.push_back(&input0_tensor);
@@ -723,7 +1033,7 @@ TEST_F(TestArithmeticTestFp32, AddReluFp32) {
 
   lite::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
-  output0_tensor.SetData(output.data());
+  output0_tensor.set_data(output.data());
   output0_tensor.set_shape(output_shape);
 
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_Eltwise};
@@ -743,11 +1053,11 @@ TEST_F(TestArithmeticTestFp32, AddReluFp32) {
     11.572254, 9.565813, 1.6258626, 7.629906,  0,         4.0682936, 0,         0, 13.641247, 0,        3.548678};
   auto correct_out_ptr = correct_out.data();
 
-  CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001));
 
-  input0_tensor.SetData(nullptr);
-  input1_tensor.SetData(nullptr);
-  output0_tensor.SetData(nullptr);
+  input0_tensor.set_data(nullptr);
+  input1_tensor.set_data(nullptr);
+  output0_tensor.set_data(nullptr);
 }
 
 TEST_F(TestArithmeticTestFp32, AddRelu6Fp32) {
@@ -784,8 +1094,8 @@ TEST_F(TestArithmeticTestFp32, AddRelu6Fp32) {
   lite::Tensor input0_tensor;
   lite::Tensor input1_tensor;
   input0_tensor.set_data_type(kNumberTypeFloat32);
-  input0_tensor.SetData(input0.data());
-  input1_tensor.SetData(input1.data());
+  input0_tensor.set_data(input0.data());
+  input1_tensor.set_data(input1.data());
   input0_tensor.set_shape(input0_shape);
   input1_tensor.set_shape(input1_shape);
   inputs_tensor.push_back(&input0_tensor);
@@ -796,7 +1106,7 @@ TEST_F(TestArithmeticTestFp32, AddRelu6Fp32) {
 
   lite::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
-  output0_tensor.SetData(output.data());
+  output0_tensor.set_data(output.data());
   output0_tensor.set_shape(output_shape);
 
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_Eltwise};
@@ -815,11 +1125,11 @@ TEST_F(TestArithmeticTestFp32, AddRelu6Fp32) {
                                     0, 6,        6, 1.6258626, 6,         0, 4.0682936, 0, 0, 6, 0, 3.548678};
   auto correct_out_ptr = correct_out.data();
 
-  CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001));
 
-  input0_tensor.SetData(nullptr);
-  input1_tensor.SetData(nullptr);
-  output0_tensor.SetData(nullptr);
+  input0_tensor.set_data(nullptr);
+  input1_tensor.set_data(nullptr);
+  output0_tensor.set_data(nullptr);
 }
 
 TEST_F(TestArithmeticTestFp32, DivReluFp32) {
@@ -856,8 +1166,8 @@ TEST_F(TestArithmeticTestFp32, DivReluFp32) {
   lite::Tensor input0_tensor;
   lite::Tensor input1_tensor;
   input0_tensor.set_data_type(kNumberTypeFloat32);
-  input0_tensor.SetData(input0.data());
-  input1_tensor.SetData(input1.data());
+  input0_tensor.set_data(input0.data());
+  input1_tensor.set_data(input1.data());
   input0_tensor.set_shape(input0_shape);
   input1_tensor.set_shape(input1_shape);
   inputs_tensor.push_back(&input0_tensor);
@@ -868,7 +1178,7 @@ TEST_F(TestArithmeticTestFp32, DivReluFp32) {
 
   lite::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
-  output0_tensor.SetData(output.data());
+  output0_tensor.set_data(output.data());
   output0_tensor.set_shape(output_shape);
 
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_Eltwise};
@@ -889,11 +1199,11 @@ TEST_F(TestArithmeticTestFp32, DivReluFp32) {
                                     5.56195764,  0, 0,           0,          0,          0.71874648};
   auto correct_out_ptr = correct_out.data();
 
-  CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001));
 
-  input0_tensor.SetData(nullptr);
-  input1_tensor.SetData(nullptr);
-  output0_tensor.SetData(nullptr);
+  input0_tensor.set_data(nullptr);
+  input1_tensor.set_data(nullptr);
+  output0_tensor.set_data(nullptr);
 }
 
 TEST_F(TestArithmeticTestFp32, DivRelu6Fp32) {
@@ -930,8 +1240,8 @@ TEST_F(TestArithmeticTestFp32, DivRelu6Fp32) {
   lite::Tensor input0_tensor;
   lite::Tensor input1_tensor;
   input0_tensor.set_data_type(kNumberTypeFloat32);
-  input0_tensor.SetData(input0.data());
-  input1_tensor.SetData(input1.data());
+  input0_tensor.set_data(input0.data());
+  input1_tensor.set_data(input1.data());
   input0_tensor.set_shape(input0_shape);
   input1_tensor.set_shape(input1_shape);
   inputs_tensor.push_back(&input0_tensor);
@@ -942,7 +1252,7 @@ TEST_F(TestArithmeticTestFp32, DivRelu6Fp32) {
 
   lite::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
-  output0_tensor.SetData(output.data());
+  output0_tensor.set_data(output.data());
   output0_tensor.set_shape(output_shape);
 
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_Eltwise};
@@ -961,11 +1271,11 @@ TEST_F(TestArithmeticTestFp32, DivRelu6Fp32) {
                                     0, 0, 6, 0.28698101, 4.01059523, 0.53567243, 5.56195764, 0, 0, 0, 0, 0.71874648};
   auto correct_out_ptr = correct_out.data();
 
-  CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001));
 
-  input0_tensor.SetData(nullptr);
-  input1_tensor.SetData(nullptr);
-  output0_tensor.SetData(nullptr);
+  input0_tensor.set_data(nullptr);
+  input1_tensor.set_data(nullptr);
+  output0_tensor.set_data(nullptr);
 }
 
 TEST_F(TestArithmeticTestFp32, EqualFp32) {
@@ -1001,8 +1311,8 @@ TEST_F(TestArithmeticTestFp32, EqualFp32) {
   lite::Tensor input0_tensor;
   lite::Tensor input1_tensor;
   input0_tensor.set_data_type(kNumberTypeFloat32);
-  input0_tensor.SetData(input0.data());
-  input1_tensor.SetData(input1.data());
+  input0_tensor.set_data(input0.data());
+  input1_tensor.set_data(input1.data());
   input0_tensor.set_shape(input0_shape);
   input1_tensor.set_shape(input1_shape);
   inputs_tensor.push_back(&input0_tensor);
@@ -1013,7 +1323,7 @@ TEST_F(TestArithmeticTestFp32, EqualFp32) {
 
   lite::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
-  output0_tensor.SetData(output.data());
+  output0_tensor.set_data(output.data());
   output0_tensor.set_shape(output_shape);
 
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_Eltwise};
@@ -1031,10 +1341,10 @@ TEST_F(TestArithmeticTestFp32, EqualFp32) {
   std::vector<float> correct_out = {0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
   auto correct_out_ptr = correct_out.data();
 
-  CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001));
 
-  input0_tensor.SetData(nullptr);
-  input1_tensor.SetData(nullptr);
-  output0_tensor.SetData(nullptr);
+  input0_tensor.set_data(nullptr);
+  input1_tensor.set_data(nullptr);
+  output0_tensor.set_data(nullptr);
 }
 }  // namespace mindspore

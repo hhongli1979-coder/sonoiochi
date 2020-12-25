@@ -36,14 +36,6 @@ public class Model {
         this.modelPtr = 0;
     }
 
-    public long getModelPtr() {
-        return modelPtr;
-    }
-
-    public void setModelPtr(long modelPtr) {
-        this.modelPtr = modelPtr;
-    }
-
     public boolean loadModel(Context context, String modelName) {
         FileInputStream fis = null;
         AssetFileDescriptor fileDescriptor = null;
@@ -59,21 +51,23 @@ public class Model {
             ret = this.modelPtr != 0;
         } catch (IOException e) {
             this.modelPtr = 0;
-            Log.e("MS_LITE", "Load model failed: " + e.getMessage());
+            Log.e("MS_LITE", "Load model failed");
             ret = false;
         } finally {
             if (null != fis) {
                 try {
                     fis.close();
                 } catch (IOException e) {
-                    Log.e("MS_LITE", "Close file failed: " + e.getMessage());
+                    Log.e("MS_LITE", "Close file failed");
+                    ret = false;
                 }
             }
             if (null != fileDescriptor) {
                 try {
                     fileDescriptor.close();
                 } catch (IOException e) {
-                    Log.e("MS_LITE", "Close fileDescriptor failed: " + e.getMessage());
+                    Log.e("MS_LITE", "Close fileDescriptor failed");
+                    ret = false;
                 }
             }
         }
@@ -90,9 +84,19 @@ public class Model {
         this.modelPtr = 0;
     }
 
+    public void freeBuffer() {
+        this.freeBuffer(this.modelPtr);
+    }
+
+    protected long getModelPtr() {
+        return modelPtr;
+    }
+
     private native long loadModel(MappedByteBuffer buffer);
 
     private native long loadModelByPath(String modelPath);
 
     private native void free(long modelPtr);
+
+    private native void freeBuffer(long modelPtr);
 }

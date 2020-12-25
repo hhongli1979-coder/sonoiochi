@@ -26,7 +26,6 @@ cifar_cfg = edict({
     'epoch_size': 125,
     'momentum': 0.9,
     'weight_decay': 5e-4,
-    'buffer_size': 10,
     'image_height': 224,
     'image_width': 224,
     'data_path': './cifar10',
@@ -34,8 +33,8 @@ cifar_cfg = edict({
     'device_id': 0,
     'keep_checkpoint_max': 10,
     'checkpoint_path': './train_googlenet_cifar10-125_390.ckpt',
-    'onnx_filename': 'googlenet.onnx',
-    'air_filename': 'googlenet.air'
+    'onnx_filename': 'googlenet',
+    'air_filename': 'googlenet'
 })
 
 imagenet_cfg = edict({
@@ -47,7 +46,6 @@ imagenet_cfg = edict({
     'epoch_size': 300,
     'momentum': 0.9,
     'weight_decay': 1e-4,
-    'buffer_size': None,  # invalid parameter
     'image_height': 224,
     'image_width': 224,
     'data_path': './ImageNet_Original/train/',
@@ -56,8 +54,8 @@ imagenet_cfg = edict({
     'device_id': 0,
     'keep_checkpoint_max': 10,
     'checkpoint_path': None,
-    'onnx_filename': 'googlenet.onnx',
-    'air_filename': 'googlenet.air',
+    'onnx_filename': 'googlenet',
+    'air_filename': 'googlenet',
 
     # optimizer and lr related
     'lr_scheduler': 'exponential',

@@ -15,21 +15,21 @@
  */
 #include <iostream>
 #include <memory>
-#include "mindspore/core/utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/src/common/file_utils.h"
 #include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
-#include "mindspore/lite/src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
+#include "mindspore/lite/src/runtime/kernel/opencl/opencl_subgraph.h"
 #include "mindspore/lite/src/runtime/kernel/opencl/kernel/to_format.h"
 
-namespace mindspore {
-class TestToFormatOpenCL : public mindspore::CommonTest {
+namespace mindspore::lite::opencl::test {
+class TestToFormatOpenCL : public CommonTest {
  public:
   TestToFormatOpenCL() {}
 };
 
 TEST_F(TestToFormatOpenCL, ToFormatNHWC2NCHW) {
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+  auto ocl_runtime = lite::opencl::OpenCLRuntimeWrapper().GetInstance();
   ocl_runtime->Init();
   auto allocator = ocl_runtime->GetAllocator();
   int h = 64;
@@ -69,7 +69,7 @@ TEST_F(TestToFormatOpenCL, ToFormatNHWC2NCHW) {
   inputs[0]->MallocData(allocator);
 
   std::vector<kernel::LiteKernel *> kernels{arith_kernel};
-  auto pGraph_ptr = std::make_unique<kernel::SubGraphOpenCLKernel>(inputs, outputs, kernels, kernels, kernels);
+  auto pGraph_ptr = std::make_unique<kernel::OpenCLSubGraph>(inputs, outputs, kernels, kernels, kernels);
   auto pGraph = pGraph_ptr.get();
   if (pGraph == nullptr) {
     MS_LOG(ERROR) << "pGraph create error.";
@@ -100,8 +100,7 @@ TEST_F(TestToFormatOpenCL, ToFormatNHWC2NCHW) {
   std::cout << std::endl;
 
   // compare
-  CompareOutputData(output_data, correct_data, h * w * c, 0.00001);
+  ASSERT_EQ(0, CompareOutputData(output_data, correct_data, h * w * c, 0.00001));
   MS_LOG(INFO) << "Test TransposeFp32 passed";
-  lite::opencl::OpenCLRuntime::DeleteInstance();
 }
-}  // namespace mindspore
+}  // namespace mindspore::lite::opencl::test

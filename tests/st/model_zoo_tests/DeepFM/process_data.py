@@ -66,7 +66,7 @@ class DataStatsDict():
     def get_cat2id(self, threshold=100):
         for key, cat_count_d in self.cat_count_dict.items():
             new_cat_count_d = dict(filter(lambda x: x[1] > threshold, cat_count_d.items()))
-            for cat_str, count in new_cat_count_d.items():
+            for cat_str, _ in new_cat_count_d.items():
                 self.cat2id_dict[key + "_" + cat_str] = len(self.cat2id_dict)
         # print("before_all_count: {}".format( before_all_count )) # before_all_count: 33762577
         # print("after_all_count: {}".format( after_all_count )) # after_all_count: 184926
@@ -103,8 +103,8 @@ def mkdir_path(file_path):
     if not os.path.exists(file_path):
         os.makedirs(file_path)
 
-def statsdata(data_file_path, output_path, data_stats):
-    with open(data_file_path, encoding="utf-8") as file_in:
+def statsdata(data_source_path, output_path, data_stats1):
+    with open(data_source_path, encoding="utf-8") as file_in:
         errorline_list = []
         count = 0
         for line in file_in:
@@ -121,15 +121,15 @@ def statsdata(data_file_path, output_path, data_stats):
             cats = items[14:]
             assert len(values) == 13, "values.size： {}".format(len(values))
             assert len(cats) == 26, "cats.size： {}".format(len(cats))
-            data_stats.stats_vals(values)
-            data_stats.stats_cats(cats)
-    data_stats.save_dict(output_path)
+            data_stats1.stats_vals(values)
+            data_stats1.stats_cats(cats)
+    data_stats1.save_dict(output_path)
 
 def add_write(file_path, wrt_str):
     with open(file_path, 'a', encoding="utf-8") as file_out:
         file_out.write(wrt_str + "\n")
 
-def random_split_trans2h5(in_file_path, output_path, data_stats, part_rows=2000000, test_size=0.1, seed=2020):
+def random_split_trans2h5(input_file_path, output_path, data_stats2, part_rows=2000000, test_size=0.1, seed=2020):
     test_size = int(TRAIN_LINE_COUNT * test_size)
 
     all_indices = [i for i in range(TRAIN_LINE_COUNT)]
@@ -149,7 +149,7 @@ def random_split_trans2h5(in_file_path, output_path, data_stats, part_rows=20000
     train_label_list = []
     test_feature_list = []
     test_label_list = []
-    with open(in_file_path, encoding="utf-8") as file_in:
+    with open(input_file_path, encoding="utf-8") as file_in:
         count = 0
         train_part_number = 0
         test_part_number = 0
@@ -166,14 +166,14 @@ def random_split_trans2h5(in_file_path, output_path, data_stats, part_rows=20000
             cats = items[14:]
             assert len(values) == 13, "values.size： {}".format(len(values))
             assert len(cats) == 26, "cats.size： {}".format(len(cats))
-            ids, wts = data_stats.map_cat2id(values, cats)
+            ids, wts = data_stats2.map_cat2id(values, cats)
             if i not in test_indices_set:
                 train_feature_list.append(ids + wts)
                 train_label_list.append(label)
             else:
                 test_feature_list.append(ids + wts)
                 test_label_list.append(label)
-            if (len(train_label_list) > 0) and (len(train_label_list) % part_rows == 0):
+            if train_label_list and (len(train_label_list) % part_rows == 0):
                 pd.DataFrame(np.asarray(train_feature_list)).to_hdf(train_feature_file_name.format(train_part_number),
                                                                     key="fixed")
                 pd.DataFrame(np.asarray(train_label_list)).to_hdf(train_label_file_name.format(train_part_number),
@@ -181,7 +181,7 @@ def random_split_trans2h5(in_file_path, output_path, data_stats, part_rows=20000
                 train_feature_list = []
                 train_label_list = []
                 train_part_number += 1
-            if (len(test_label_list) > 0) and (len(test_label_list) % part_rows == 0):
+            if test_label_list and (len(test_label_list) % part_rows == 0):
                 pd.DataFrame(np.asarray(test_feature_list)).to_hdf(test_feature_file_name.format(test_part_number),
                                                                    key="fixed")
                 pd.DataFrame(np.asarray(test_label_list)).to_hdf(test_label_file_name.format(test_part_number),
@@ -190,16 +190,15 @@ def random_split_trans2h5(in_file_path, output_path, data_stats, part_rows=20000
                 test_label_list = []
                 test_part_number += 1
 
-        if len(train_label_list) > 0:
+        if train_label_list:
             pd.DataFrame(np.asarray(train_feature_list)).to_hdf(train_feature_file_name.format(train_part_number),
                                                                 key="fixed")
             pd.DataFrame(np.asarray(train_label_list)).to_hdf(train_label_file_name.format(train_part_number),
                                                               key="fixed")
 
-        if len(test_label_list) > 0:
+        if test_label_list:
             pd.DataFrame(np.asarray(test_feature_list)).to_hdf(test_feature_file_name.format(test_part_number),
                                                                key="fixed")
-
             pd.DataFrame(np.asarray(test_label_list)).to_hdf(test_label_file_name.format(test_part_number), key="fixed")
 
 if __name__ == "__main__":

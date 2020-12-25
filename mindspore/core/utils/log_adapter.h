@@ -25,12 +25,10 @@
 #include <functional>
 #include "utils/overload.h"
 #include "./securec.h"
-#ifndef USE_ANDROID_LOG
 #ifdef USE_GLOG
 #include "glog/logging.h"
 #else
 #include "toolchain/slog.h"
-#endif
 #endif
 // NOTICE: when relative path of 'log_adapter.h' changed, macro 'LOG_HDR_FILE_REL_PATH' must be changed
 #define LOG_HDR_FILE_REL_PATH "mindspore/core/utils/log_adapter.h"
@@ -114,7 +112,7 @@ enum SubModuleId : int {
   SM_KERNEL,       // kernel
   SM_MD,           // MindData
   SM_ME,           // MindExpression
-  SM_ONNX,         // ONNX
+  SM_EXPRESS,      // EXPRESS_IR
   SM_OPTIMIZER,    // optimzer
   SM_PARALLEL,     // parallel
   SM_PARSER,       // parser
@@ -126,6 +124,8 @@ enum SubModuleId : int {
   SM_VM,           // VM
   SM_PROFILER,     // profiler
   SM_PS,           // Parameter Server
+  SM_LITE,         // LITE
+  SM_HCCL_ADPT,    // Hccl Adapter
   NUM_SUBMODUES    // number of submodules
 };
 
@@ -197,6 +197,14 @@ class LogWriter {
     if ((ptr) == nullptr) {                                          \
       MS_LOG(EXCEPTION) << ": The pointer[" << #ptr << "] is null."; \
     }                                                                \
+  } while (0)
+
+#define MS_ERROR_IF_NULL(ptr)                                    \
+  do {                                                           \
+    if ((ptr) == nullptr) {                                      \
+      MS_LOG(ERROR) << ": The pointer[" << #ptr << "] is null."; \
+      return false;                                              \
+    }                                                            \
   } while (0)
 
 #ifdef DEBUG

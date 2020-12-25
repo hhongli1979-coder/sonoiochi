@@ -19,20 +19,20 @@
 #include <vector>
 #include <set>
 #include <cmath>
-#include "ir/dtype/type_id.h"
+
 #include "src/ops/arithmetic_self.h"
 
 namespace mindspore {
 namespace lite {
 class Square : public ArithmeticSelf {
  public:
+  Square() = default;
+  ~Square() = default;
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(Square, ArithmeticSelf);
-  Square() = default;
   explicit Square(schema::PrimitiveT *primitive) : ArithmeticSelf(primitive) {}
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
 #else
-  Square() = default;
-
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
 };

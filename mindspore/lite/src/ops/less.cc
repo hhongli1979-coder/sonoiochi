@@ -16,6 +16,10 @@
 
 #include "src/ops/less.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -29,6 +33,11 @@ int Less::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::F
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+
+PrimitiveC *LessCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Less>(primitive); }
+Registry LessRegistry(schema::PrimitiveType_Less, LessCreator);
+
 #endif
+
 }  // namespace lite
 }  // namespace mindspore

@@ -1,16 +1,43 @@
-cmake_minimum_required(VERSION 3.14)
-project (Lite-java)
+cmake_minimum_required(VERSION 3.10)
+project(Lite-java)
 
-set(MS_VERSION_MAJOR 0)
-set(MS_VERSION_MINOR 7)
-set(MS_VERSION_REVISION 0)
+set(BUILD_LITE "on")
+set(PLATFORM_ARM "on")
+
+set(MS_VERSION_MAJOR ${MS_VERSION_MAJOR})
+set(MS_VERSION_MINOR ${MS_VERSION_MINOR})
+set(MS_VERSION_REVISION ${MS_VERSION_REVISION})
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DMS_VERSION_MAJOR=${MS_VERSION_MAJOR} -DMS_VERSION_MINOR=${MS_VERSION_MINOR} -DMS_VERSION_REVISION=${MS_VERSION_REVISION}")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DMS_VERSION_MAJOR=${MS_VERSION_MAJOR} -DMS_VERSION_MINOR=${MS_VERSION_MINOR} -DMS_VERSION_REVISION=${MS_VERSION_REVISION}")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17")
 
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/)
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../)  ## lite include
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../../core/) ## core include
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../../../third_party/flatbuffers/include) ## third_party
+#set for cross-compiling toolchain
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY BOTH)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE BOTH)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE BOTH)
+
+if (ENABLE_VERBOSE)
+    set(CMAKE_VERBOSE_MAKEFILE on)
+endif ()
+
+if (PLATFORM_ARM32)
+    add_compile_definitions(ENABLE_ARM32)
+endif ()
+if (PLATFORM_ARM64)
+    add_compile_definitions(ENABLE_ARM64)
+endif ()
+
+set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../../..)
+set(LITE_DIR ${TOP_DIR}/mindspore/lite)
+
+include(${TOP_DIR}/cmake/utils.cmake)
+include(${TOP_DIR}/cmake/external_libs/flatbuffers.cmake)
+
+include_directories(${CMAKE_CURRENT_SOURCE_DIR})
+include_directories(${LITE_DIR})  ## lite include
+include_directories(${TOP_DIR}/mindspore/core/) ## core include
+include_directories(${LITE_DIR}/build) ## flatbuffers
+
 link_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/${ANDROID_ABI}/)
 
 add_library(mindspore-lite-jni SHARED
@@ -24,4 +51,4 @@ add_library(mindspore-lite-jni SHARED
 
 find_library(log-lib log)
 
-target_link_libraries(mindspore-lite-jni mindspore-lite ${log-lib} )
+target_link_libraries(mindspore-lite-jni mindspore-lite ${log-lib})

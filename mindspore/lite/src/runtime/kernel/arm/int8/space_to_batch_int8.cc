@@ -15,7 +15,7 @@
  */
 #include "src/runtime/kernel/arm/int8/space_to_batch_int8.h"
 #include "src/kernel_registry.h"
-#include "nnacl/fp32/space_to_batch.h"
+#include "nnacl/fp32/space_to_batch_fp32.h"
 #include "nnacl/int8/space_to_batch_int8.h"
 
 using mindspore::lite::KernelRegistrar;
@@ -26,29 +26,24 @@ using mindspore::schema::PrimitiveType_SpaceToBatchND;
 
 namespace mindspore::kernel {
 int SpaceToBatchInt8CPUKernel::Run() {
-  auto ret = Prepare();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
-    return ret;
-  }
   auto input_tensor = in_tensors_.at(0);
+  MS_ASSERT(input_tensor);
   auto output_tensor = out_tensors_.at(0);
+  MS_ASSERT(output_tensor);
   auto input_ptr = reinterpret_cast<const int8_t *>(input_tensor->MutableData());
+  MS_ASSERT(input_ptr);
   auto output_ptr = reinterpret_cast<int8_t *>(output_tensor->MutableData());
+  MS_ASSERT(output_ptr);
   SpaceToBatchParameter *param = reinterpret_cast<SpaceToBatchParameter *>(this->op_parameter_);
+  MS_ASSERT(param);
+  if (output_tensor->quant_params().empty()) {
+    MS_LOG(ERROR) << "SpaceToBatchInt8 need quantization parameters which is not found.";
+    return RET_ERROR;
+  }
+  auto quant_arg = output_tensor->quant_params().front();
 
   if (param->need_paddings_) {
-    padded_input_ = context_->allocator->Malloc(param->padded_input_element_num * sizeof(int8_t));
-    if (padded_input_ == nullptr) {
-      MS_LOG(ERROR) << "Memory allocation failed";
-      return RET_ERROR;
-    }
-    auto padded_input = reinterpret_cast<int8_t *>(padded_input_);
-    DoSpaceToBatchPaddingNHWCInt8(input_ptr, padded_input, param->input_shape_, param->paddings_,
-                                  param->padded_in_shape_);
-    DoSpaceToBatchNHWCInt8(padded_input, output_ptr, param->block_sizes_, param->padded_in_shape_,
-                           param->output_shape_);
-    FreeTmpBuffer();
+    DoSpaceToBatchPaddingNHWCInt8(input_ptr, output_ptr, param, quant_arg.zeroPoint);
   } else {
     DoSpaceToBatchNHWCInt8(input_ptr, output_ptr, param->block_sizes_, param->input_shape_, param->output_shape_);
   }
@@ -66,6 +61,7 @@ kernel::LiteKernel *CpuSpaceToBatchInt8KernelCreator(const std::vector<lite::Ten
   auto *kernel = new (std::nothrow) SpaceToBatchInt8CPUKernel(param, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new SpaceToBatchInt8CPUKernel fail!";
+    free(param);
     return nullptr;
   }
   auto ret = kernel->Init();

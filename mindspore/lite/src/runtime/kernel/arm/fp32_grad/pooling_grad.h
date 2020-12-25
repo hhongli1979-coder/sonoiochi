@@ -19,7 +19,6 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "ir/anf.h"
 
 namespace mindspore::kernel {
 using mindspore::schema::PadMode;
@@ -38,6 +37,9 @@ class PoolingGradCPUKernel : public LiteKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int Execute(int task_id);
+
+ private:
 };
 
 }  // namespace mindspore::kernel

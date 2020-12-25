@@ -95,6 +95,16 @@ class _AutoParallelContext:
         self.check_context_handle()
         return self._context_handle.get_global_rank()
 
+    def set_pipeline_stages(self, stages):
+        """Set the stages of the pipeline"""
+        self.check_context_handle()
+        self._context_handle.set_pipeline_stage_split_num(stages)
+
+    def get_pipeline_stages(self):
+        """Get the stages of the pipeline"""
+        self.check_context_handle()
+        return self._context_handle.get_pipeline_stage_split_num()
+
     def set_gradients_mean(self, gradients_mean):
         """
         Set gradients_mean flag.
@@ -197,9 +207,6 @@ class _AutoParallelContext:
             parameter_broadcast (bool): Parameter broadcast or not.
         """
         self.check_context_handle()
-        if parameter_broadcast is True and context.get_context("enable_ge") is False:
-            raise RuntimeError("Parameter broadcast is a developing feature. For now we suggest to"
-                               " use mindspore.common.set_seed() to share parameters among devices.")
         self._context_handle.set_parameter_broadcast(parameter_broadcast)
 
     def get_parameter_broadcast(self):
@@ -274,12 +281,21 @@ class _AutoParallelContext:
             TypeError: If group is not a python str.
         """
         self.check_context_handle()
+        if not indices:
+            raise ValueError('indices can not be empty')
+
         if isinstance(indices, (list)):
             for index in indices:
                 if not isinstance(index, int):
                     raise TypeError('indices has invalid value')
         else:
             raise TypeError('indices must be a python list')
+
+        if len(set(indices)) != len(indices):
+            raise ValueError('indices has duplicate elements')
+
+        if sorted(indices) != indices:
+            raise ValueError('elements in indices must be sorted in ascending order')
 
         if isinstance(group, (str)):
             group_len = len(group)
@@ -295,7 +311,7 @@ class _AutoParallelContext:
                 group = _DEFAULT_NCCL_FUSION_GROUP_NAME
 
         self._context_handle.set_all_reduce_fusion_split_indices(indices, group)
-        if context.get_context("device_target") == "Ascend":
+        if context.get_context("device_target") == "Ascend" and context.get_context("enable_ge"):
             _set_fusion_strategy_by_idx(indices)
 
     def get_all_reduce_fusion_split_indices(self, group=""):
@@ -463,6 +479,7 @@ _set_auto_parallel_context_func_map = {
     "gradients_mean": auto_parallel_context().set_gradients_mean,
     "gradient_fp32_sync": auto_parallel_context().set_gradient_fp32_sync,
     "loss_repeated_mean": auto_parallel_context().set_loss_repeated_mean,
+    "pipeline_stages": auto_parallel_context().set_pipeline_stages,
     "parallel_mode": auto_parallel_context().set_parallel_mode,
     "auto_parallel_search_mode": auto_parallel_context().set_strategy_search_mode,
     "parameter_broadcast": auto_parallel_context().set_parameter_broadcast,
@@ -479,6 +496,7 @@ _get_auto_parallel_context_func_map = {
     "gradients_mean": auto_parallel_context().get_gradients_mean,
     "gradient_fp32_sync": auto_parallel_context().get_gradient_fp32_sync,
     "loss_repeated_mean": auto_parallel_context().get_loss_repeated_mean,
+    "pipeline_stages": auto_parallel_context().get_pipeline_stages,
     "parallel_mode": auto_parallel_context().get_parallel_mode,
     "auto_parallel_search_mode": auto_parallel_context().get_strategy_search_mode,
     "parameter_broadcast": auto_parallel_context().get_parameter_broadcast,
@@ -537,6 +555,10 @@ def _set_auto_parallel_context(**kwargs):
         full_batch (bool): Whether to load the whole batch on each device. Default: False.
         enable_parallel_optimizer (bool): Enable using optimizer segmentation or not. Default: False.
         all_reduce_fusion_config (list): Set allreduce fusion strategy by parameters indices.
+        pipeline_stages (int): Set the stage information for pipeline parallel. This indicates how
+                        the devices are distributed alone the pipeline. The total devices will be divided into
+                        'pipeline_stags' stages. This currently could only be used when
+                        parall mode semi_auto_parallel is enabled. Default: 0
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -566,7 +588,6 @@ def _get_auto_parallel_context(attr_key):
     get_func = _get_auto_parallel_context_func_map[attr_key]
     return get_func()
 
-
 def _reset_auto_parallel_context():
     """
     Reset auto parallel context attributes to the default values:
@@ -581,5 +602,6 @@ def _reset_auto_parallel_context():
     - strategy_ckpt_save_file: ""
     - enable_parallel_optimizer: False
     - auto_parallel_search_mode: dynamic_programming
+    - pipeline_stages: 0
     """
     auto_parallel_context().reset()

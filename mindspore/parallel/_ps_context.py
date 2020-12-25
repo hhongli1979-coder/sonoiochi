@@ -95,10 +95,11 @@ def _get_ps_context(attr_key):
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
     """
-    if key not in _get_ps_context_func_map:
-        raise ValueError("Get PS context keyword %s is not recognized!" % key)
+    if attr_key not in _get_ps_context_func_map:
+        raise ValueError("Get PS context keyword %s is not recognized!" % attr_key)
     get_func = _get_ps_context_func_map[attr_key]
-    get_func(attr_key)
+    value = get_func()
+    return value
 
 def _reset_ps_context():
     """
@@ -116,3 +117,21 @@ def _is_role_pserver():
 
 def _is_role_sched():
     return ps_context().is_role_sched()
+
+def _insert_hash_table_size(name, cache_vocab_size, embedding_size, vocab_size):
+    ps_context().insert_hash_table_size(name, cache_vocab_size, embedding_size, vocab_size)
+
+def _reinsert_hash_table_size(new_name, cur_name, cache_vocab_size, embedding_size):
+    ps_context().reinsert_hash_table_size(new_name, cur_name, cache_vocab_size, embedding_size)
+
+def _insert_weight_init_info(name, global_seed, op_seed):
+    ps_context().insert_weight_init_info(name, global_seed, op_seed)
+
+def _insert_accumu_init_info(name, init_val):
+    ps_context().insert_accumu_init_info(name, init_val)
+
+def _clone_hash_table(dest_param_name, src_param_name):
+    ps_context().clone_hash_table(dest_param_name, src_param_name)
+
+def _set_cache_enable(cache_enable):
+    ps_context().set_cache_enable(cache_enable)

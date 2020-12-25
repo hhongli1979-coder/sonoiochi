@@ -41,6 +41,7 @@ if __name__ == "__main__":
                             path where the trained ckpt file')
     parser.add_argument('--dataset_sink_mode', type=ast.literal_eval,
                         default=True, help='dataset_sink_mode is False or True')
+    parser.add_argument('--device_id', type=int, default=0, help='device id of GPU or Ascend. (Default: 0)')
     args = parser.parse_args()
 
     context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
@@ -49,7 +50,7 @@ if __name__ == "__main__":
 
     if args.dataset_name == 'cifar10':
         cfg = alexnet_cifar10_cfg
-        network = AlexNet(cfg.num_classes)
+        network = AlexNet(cfg.num_classes, phase='test')
         loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
         opt = nn.Momentum(network.trainable_params(), cfg.learning_rate, cfg.momentum)
         ds_eval = create_dataset_cifar10(args.data_path, cfg.batch_size, status="test", target=args.device_target)
@@ -63,7 +64,7 @@ if __name__ == "__main__":
 
     elif args.dataset_name == 'imagenet':
         cfg = alexnet_imagenet_cfg
-        network = AlexNet(cfg.num_classes)
+        network = AlexNet(cfg.num_classes, phase='test')
         loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
         ds_eval = create_dataset_imagenet(args.data_path, cfg.batch_size, training=False)
 

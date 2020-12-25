@@ -20,22 +20,21 @@
 #include <vector>
 #include <set>
 #include <cmath>
-#include "ir/dtype/type_id.h"
+
 #include "src/ops/primitive_c.h"
 
 namespace mindspore {
 namespace lite {
 class QuantDTypeCast : public PrimitiveC {
  public:
+  QuantDTypeCast() = default;
+  ~QuantDTypeCast() = default;
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(QuantDTypeCast, PrimitiveC);
-  QuantDTypeCast() = default;
   explicit QuantDTypeCast(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetSrcT(int src_t);
   void SetDstT(int dst_t);
 #else
-  QuantDTypeCast() = default;
-
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
   int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MS_QUANTIZER_H
-#define MS_QUANTIZER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZER_H
 
 #include <unordered_map>
 #include <utility>
@@ -43,7 +43,7 @@ class Quantizer {
  public:
   explicit Quantizer(FuncGraphPtr graph) : funcGraph(std::move(graph)) {}
 
-  ~Quantizer() = default;
+  virtual ~Quantizer() = default;
 
   virtual STATUS RemoveFakeQuant();
 
@@ -63,7 +63,7 @@ class FbQuantizer {
  public:
   explicit FbQuantizer(schema::MetaGraphT *graph) : graph(graph) {}
 
-  ~FbQuantizer() = default;
+  virtual ~FbQuantizer() = default;
 
   virtual STATUS RemoveFakeQuant();
 
@@ -77,5 +77,4 @@ class FbQuantizer {
   schema::MetaGraphT *graph = nullptr;
 };
 }  // namespace mindspore::lite::quant
-
 #endif

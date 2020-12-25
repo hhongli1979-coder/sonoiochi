@@ -42,6 +42,7 @@ YOLOv3 use DarkNet53 for performing feature extraction, which is a hybrid approa
 
 
 # [Dataset](#contents)
+Note that you can run the scripts based on the dataset mentioned in original paper or widely used in relevant domain/network architecture. In the following sections, we will introduce how to run the scripts using the related dataset below.
 
 Dataset used: [COCO2014](https://cocodataset.org/#download) 
 
@@ -111,6 +112,7 @@ sh run_eval.sh dataset/coco2014/ checkpoint/yolov3_quant.ckpt 0
 .
 └─yolov3_darknet53_quant      
   ├─README.md
+  ├─mindspore_hub_conf.md             # config for mindspore hub
   ├─scripts      
     ├─run_standalone_train.sh         # launch standalone training(1p) in ascend
     ├─run_distribute_train.sh         # launch distributed training(8p) in ascend
@@ -275,8 +277,8 @@ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.558
 | -------------------------- | ---------------------------------------------------------------------------------------------- |
 | Model Version              | YOLOv3_Darknet53_Quant V1                                                                      |
 | Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory, 755G                                                |
-| uploaded Date              | 06/31/2020 (month/day/year)                                                                    |
-| MindSpore Version          | 0.6.0-alpha                                                                                    |
+| uploaded Date              | 09/15/2020 (month/day/year)                                                                    |
+| MindSpore Version          | 1.0.0                                                                                          |
 | Dataset                    | COCO2014                                                                                       | 
 | Training Parameters        | epoch=135, batch_size=16, lr=0.012, momentum=0.9                                               |
 | Optimizer                  | Momentum                                                                                       |
@@ -284,7 +286,7 @@ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.558
 | outputs                    | boxes and label                                                                                |
 | Loss                       | 34                                                                                             |
 | Speed                      | 1pc: 135 ms/step;                                                                              |
-| Total time                 | 8pc: 24.5 hours                                                                                |
+| Total time                 | 8pc: 23.5 hours                                                                                |
 | Parameters (M)             | 62.1                                                                                           |
 | Checkpoint for Fine tuning | 474M (.ckpt file)                                                                              |
 | Scripts                    | https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/yolov3_darknet53_quant |
@@ -296,8 +298,8 @@ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.558
 | ------------------- | --------------------------- |
 | Model Version       | YOLOv3_Darknet53_Quant V1   |
 | Resource            | Ascend 910                  |
-| Uploaded Date       | 06/31/2020 (month/day/year) |
-| MindSpore Version   | 0.6.0-alpha                 |
+| Uploaded Date       | 09/15/2020 (month/day/year) |
+| MindSpore Version   | 1.0.0                       |
 | Dataset             | COCO2014, 40,504  images    |
 | batch_size          | 1                           |
 | outputs             | mAP                         |

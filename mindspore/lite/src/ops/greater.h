@@ -19,20 +19,20 @@
 #include <vector>
 #include <set>
 #include <cmath>
-#include "ir/dtype/type_id.h"
-#include "src/ops/arithmetic.h"
+
+#include "src/ops/arithmetic_compare.h"
 
 namespace mindspore {
 namespace lite {
-class Greater : public Arithmetic {
+class Greater : public ArithmeticCompare {
  public:
+  Greater() = default;
+  ~Greater() = default;
 #ifdef PRIMITIVE_WRITEABLE
-  MS_DECLARE_PARENT(Greater, Arithmetic);
-  Greater() = default;
-  explicit Greater(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
+  MS_DECLARE_PARENT(Greater, ArithmeticCompare);
+  explicit Greater(schema::PrimitiveT *primitive) : ArithmeticCompare(primitive) {}
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
 #else
-  Greater() = default;
-
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
 };

@@ -35,9 +35,9 @@ class Primitive(Primitive_):
         >>> # or work with prim_attr_register:
         >>> # init a Primitive class with attr1 and attr2
         >>> class Add(Primitive):
-        >>>     @prim_attr_register
-        >>>     def __init__(self, attr1, attr2):
-        >>>         # check attr1 and attr2 or do some initializations
+        ...     @prim_attr_register
+        ...     def __init__(self, attr1, attr2):
+        ...         # check attr1 and attr2 or do some initializations
         >>> # init a Primitive obj with attr1=1 and attr2=2
         >>> add = Add(attr1=1, attr2=2)
     """
@@ -100,6 +100,20 @@ class Primitive(Primitive_):
         self.__dict__[name] = value
         self.attrs[name] = value
         self.add_attr(name, value)
+        return self
+
+    def set_stage(self, stage):
+        """
+        Add stage id to primitive attribute.
+
+        Note:
+            It is valid only in semi auto parallel.
+            In other parallel modes, please set it to be 0.
+
+        Args:
+            stage (int): The stage id for the current operation
+        """
+        self.add_prim_attr("stage", stage)
         return self
 
     def shard(self, strategy):
@@ -200,8 +214,8 @@ class PrimitiveWithCheck(Primitive):
 
     There are three methods can be overide to define the check logic of the primitive: __check__(), check_shape(),
     check_dtype(). If __check__() is defined in primitive, the __check__() has highest priority to be called.
-    If __check__() is not defined, infer_shape() and infer_dtype() can be defined to describe the check logic of
-    the shape and type.
+    If __check__() is not defined, check_shape() and check_dtype() can be defined to describe the check logic of
+    the shape and type. Method infer_value() can also be defined (such as PrimitiveWithInfer) for constant propagation.
 
     Args:
         name (str): Name of the current Primitive.
@@ -213,7 +227,7 @@ class PrimitiveWithCheck(Primitive):
         >>>     def __init__(self):
         >>>         pass
         >>>     def check_shape(self, input_x):
-        >>>         validator.check_integer('input_x rank', len(input_x), 1, Rel.GE, self.name)
+        >>>         validator.check_int(len(input_x), 1, Rel.GE, 'input_x rank', self.name)
         >>>
         >>>     def check_dtype(self, input_x):
         >>>         validator.check_subclass("input_x", input_x, mstype.tensor, self.name)
@@ -273,7 +287,7 @@ class PrimitiveWithCheck(Primitive):
 
 class PrimitiveWithInfer(Primitive):
     """
-    PrimitiveWithInfer is the base class of primitives in python defines functions for tracking inference in python.
+    PrimitiveWithInfer is the base class of primitives in python and defines functions for tracking inference in python.
 
     There are four method can be overide to define the infer logic of the primitive: __infer__(), infer_shape(),
     infer_dtype(), and infer_value(). If __infer__() is defined in primitive, the __infer__() has highest priority
@@ -450,8 +464,8 @@ def prim_attr_register(fn):
 
 def constexpr(fn=None, get_instance=True, name=None):
     """
-    Make a PrimitiveWithInfer operator that can infer the value at compile time. We can use it to define a function to
-    compute constant value using the constants in the constructor.
+    Creates a PrimitiveWithInfer operator that can infer the value at compile time. We can use it to define a function
+    to compute constant value using the constants in the constructor.
 
     Args:
         fn (function): A `fn` use as the infer_value of the output operator.
@@ -463,13 +477,13 @@ def constexpr(fn=None, get_instance=True, name=None):
         >>> # make an operator to calculate tuple len
         >>> @constexpr
         >>> def tuple_len(x):
-        >>>     return len(x)
+        ...     return len(x)
         >>> assert tuple_len(a) == 2
-        >>>
-        >>> # make a operator class to calculate tuple len
+        ...
+        >>> # make an operator class to calculate tuple len
         >>> @constexpr(get_instance=False, name="TupleLen")
         >>> def tuple_len_class(x):
-        >>>     return len(x)
+        ...     return len(x)
         >>> assert tuple_len_class()(a) == 2
     """
 

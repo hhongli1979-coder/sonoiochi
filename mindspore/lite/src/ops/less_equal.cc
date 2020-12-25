@@ -16,6 +16,10 @@
 
 #include "src/ops/less_equal.h"
 
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -28,6 +32,11 @@ int LessEqual::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffe
   fbb->Finish(prim_offset);
   return RET_OK;
 }
+PrimitiveC *LessEqualCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<LessEqual>(primitive);
+}
+Registry LessEqualRegistry(schema::PrimitiveType_LessEqual, LessEqualCreator);
 #endif
+
 }  // namespace lite
 }  // namespace mindspore

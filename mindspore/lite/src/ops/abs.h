@@ -17,7 +17,7 @@
 #include <vector>
 #include <set>
 #include <cmath>
-#include "ir/dtype/type_id.h"
+
 #include "src/ops/arithmetic_self.h"
 
 #ifndef LITE_MINDSPORE_LITE_C_OPS_ABS_H_
@@ -27,13 +27,12 @@ namespace mindspore {
 namespace lite {
 class Abs : public ArithmeticSelf {
  public:
+  Abs() = default;
+  ~Abs() = default;
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(Abs, ArithmeticSelf);
-  Abs() = default;
   explicit Abs(schema::PrimitiveT *primitive) : ArithmeticSelf(primitive) {}
 #else
-  Abs() = default;
-
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
 };

@@ -15,7 +15,7 @@
  */
 
 #include "schema/inner/model_generated.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/src/runtime/kernel/arm/int8/matmul_int8.h"
 #include "nnacl/quantization/quantize.h"
@@ -47,7 +47,7 @@ void QuantProcess(float *input, int len, float min, float max, float *scale, int
 }
 
 lite::Tensor *MakeQuantTensor(int8_t *data, int len, std::vector<int> *shape, float scale, int zp) {
-  auto tensor = new lite::Tensor(kNumberTypeInt8, *shape, schema::Format_NHWC, lite::Tensor::Category::CONST);
+  auto tensor = new lite::Tensor(kNumberTypeInt8, *shape, schema::Format_NHWC, lite::Tensor::Category::CONST_TENSOR);
   tensor->MallocData();
   if (data) {
     auto tensor_ptr = reinterpret_cast<int8_t *>(tensor->MutableData());
@@ -114,7 +114,7 @@ TEST_F(TestMatmulInt8, simple) {
   int8_t *b_c16x4 = new int8_t[COL4 * DEPTH16];
   memset(b_c16x4, 0, COL4 * DEPTH16);
   RowMajor2Row16x4MajorInt8(a, a_r4x16, ROW, DEPTH);
-  RowMajor2Col16x4Major(b, DEPTH, COL, b_c16x4, DEPTH16);
+  RowMajor2Col16x4MajorInt8(b, DEPTH, COL, b_c16x4);
   int a_sums[ROW4] = {0};
   int bias[COL4] = {0};
   int multiplier, ls, rs;
@@ -126,7 +126,7 @@ TEST_F(TestMatmulInt8, simple) {
   MatMulInt8_16x4_r(a_r4x16, b_c16x4, output, ROW, COL, DEPTH16, COL, a_sums, bias, &ls, &rs, &multiplier, 0, INT8_MIN,
                     INT8_MAX, false);
 #endif
-  CompareOutputData(output, correct, ROW * COL, 0.1);
+  ASSERT_EQ(0, CompareOutputData(output, correct, ROW * COL, 0.1));
   delete[] a_r4x16;
   delete[] b_c16x4;
 }
@@ -187,7 +187,7 @@ TEST_F(TestMatmulInt8, mmtest1) {
   QuantProcess(correct, out_params.len, out_params.min, out_params.max, &out_scale, &out_zp, nullptr);
   float *out = new float[out_params.len];
   Dequantize(reinterpret_cast<int8_t *>(outputs[0]->MutableData()), outputs[0]->ElementsNum(), out_scale, out_zp, out);
-  CompareOutputData(out, correct, 6, 0.3);
+  ASSERT_EQ(0, CompareOutputData(out, correct, 6, 0.3));
   delete mm;
   for (auto t : inputs) delete t;
   for (auto t : outputs) delete t;
@@ -304,7 +304,7 @@ TEST_F(TestMatmulInt8, mmtest2) {
   QuantProcess(correct, out_params.len, out_params.min, out_params.max, &out_scale, &out_zp, nullptr);
   float *out = new float[out_params.len];
   Dequantize(reinterpret_cast<int8_t *>(outputs[0]->MutableData()), outputs[0]->ElementsNum(), out_scale, out_zp, out);
-  CompareOutputData(out, correct, 6, 0.6);
+  ASSERT_EQ(0, CompareOutputData(out, correct, 6, 0.6));
   delete mm;
   for (auto t : inputs) delete t;
   for (auto t : outputs) delete t;

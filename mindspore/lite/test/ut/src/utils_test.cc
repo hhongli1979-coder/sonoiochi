@@ -16,13 +16,13 @@
 
 #include <cmath>
 #include <memory>
-#include "mindspore/lite/schema/inner/model_generated.h"
+#include "schema/inner/model_generated.h"
 #include "mindspore/lite/include/model.h"
 #include "common/common_test.h"
 #include "include/lite_session.h"
 #include "include/context.h"
 #include "include/errorcode.h"
-#include "mindspore/core/utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
 namespace mindspore {
@@ -56,9 +56,9 @@ TEST_F(UtilsTest, TestSubgraph) {
 
   std::vector<kernel::LiteKernel *> kernels = {kernel0.get(), kernel1.get(), kernel2.get()};
 
-  auto input_kernels = kernel::LiteKernelUtil::SubgraphInputKernels(kernels);
+  auto input_kernels = kernel::LiteKernelUtil::SubgraphInputNodes(kernels);
   ASSERT_EQ(input_kernels.size(), 1);
-  auto output_kernels = kernel::LiteKernelUtil::SubgraphOutputKernels(kernels);
+  auto output_kernels = kernel::LiteKernelUtil::SubgraphOutputNodes(kernels);
   ASSERT_EQ(output_kernels.size(), 1);
   auto input_tensors = kernel::LiteKernelUtil::SubgraphInputTensors(kernels);
   ASSERT_EQ(input_tensors.size(), 2);

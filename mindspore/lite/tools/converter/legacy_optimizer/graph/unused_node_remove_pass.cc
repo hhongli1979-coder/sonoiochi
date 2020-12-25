@@ -14,40 +14,21 @@
  * limitations under the License.
  */
 
+#include "tools/converter/legacy_optimizer/graph/unused_node_remove_pass.h"
 #include <queue>
-#include <algorithm>
-#include <cassert>
-
-#include "mindspore/lite/tools/converter/legacy_optimizer/graph/unused_node_remove_pass.h"
-#include "utils/log_adapter.h"
-#include "tools/common/converter_op_utils.h"
-#include "src/common/utils.h"
+#include "src/common/log_adapter.h"
 #include "tools/common/graph_util.h"
 #include "include/errorcode.h"
-#include "mindspore/lite/schema/inner/model_generated.h"
-#include "mindspore/core/ir/dtype/type_id.h"
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
-bool IsUnusedNode(const CNodeT &node) {
-  if (node.primitive->value.type == schema::PrimitiveType_TupleGetItem) {
-    return true;
-  }
-  if (node.primitive->value.type == schema::PrimitiveType_Cast) {
-    auto attr = reinterpret_cast<schema::CastT *>(node.primitive->value.value);
-    if (attr->srcT == kNumberTypeFloat32 && attr->dstT == kNumberTypeFloat16) {
-      return true;
-    }
-  }
-  return false;
-}
-
 STATUS UnusedNodeRemovePass::Run(schema::MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
   bool ifChanged = false;
   for (size_t i = 0; i < graph->nodes.size(); i++) {
     auto &node = graph->nodes.at(i);
-    if (IsUnusedNode(*node)) {
+    if (node->primitive->value.type == schema::PrimitiveType_TupleGetItem) {
       ifChanged = true;
       auto status = IsolateOneWayNode(graph, i);
       if (status != RET_OK) {

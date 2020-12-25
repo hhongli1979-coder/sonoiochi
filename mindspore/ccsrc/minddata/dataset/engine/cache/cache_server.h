@@ -17,21 +17,33 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_CACHE_SERVER_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_CACHE_SERVER_H_
 
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <iostream>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
 #include <map>
 #include <set>
+#include <thread>
+#include "minddata/dataset/engine/cache/cache_arena.h"
+#include "minddata/dataset/engine/cache/cache_hw.h"
+#include "minddata/dataset/engine/cache/cache_numa.h"
 #include "minddata/dataset/engine/cache/cache_service.h"
 #include "minddata/dataset/engine/cache/cache_grpc_server.h"
+#include "minddata/dataset/engine/cache/cache_pool.h"
 #include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/util/allocator.h"
 #include "minddata/dataset/util/arena.h"
-#include "minddata/dataset/util/cache_pool.h"
 #include "minddata/dataset/util/lock.h"
+#include "minddata/dataset/util/random.h"
+#include "minddata/dataset/util/semaphore.h"
 #include "minddata/dataset/util/service.h"
 #include "minddata/dataset/util/services.h"
 #include "minddata/dataset/util/system_pool.h"
@@ -45,17 +57,19 @@ class CacheServer : public Service {
  public:
   friend class Services;
   using cache_index = std::map<connection_id_type, std::unique_ptr<CacheService>>;
+
   class Builder {
    public:
-    Builder() : top_("/tmp"), num_workers_(32), port_(50052), shared_memory_sz_in_gb_(4) {}
+    Builder();
 
     ~Builder() = default;
 
     /// \brief Getter functions
-    const std::string &getTop() const { return top_; }
-    int32_t getNumWorkers() const { return num_workers_; }
-    int32_t getPort() const { return port_; }
-    int32_t getSharedMemorySzInGb() const { return shared_memory_sz_in_gb_; }
+    const std::string &GetTop() const { return top_; }
+    int32_t GetNumWorkers() const { return num_workers_; }
+    int32_t GetPort() const { return port_; }
+    int32_t GetSharedMemorySzInGb() const { return shared_memory_sz_in_gb_; }
+    float GetMemoryCapRatio() const { return memory_cap_ratio_; }
 
     Builder &SetRootDirectory(std::string root) {
       top_ = std::move(root);
@@ -73,15 +87,20 @@ class CacheServer : public Service {
       shared_memory_sz_in_gb_ = sz;
       return *this;
     }
+    Builder &SetMemoryCapRatio(float ratio) {
+      memory_cap_ratio_ = ratio;
+      return *this;
+    }
 
     Status SanityCheck();
 
     void Print(std::ostream &out) const {
       out << "Summary of the cache server configuration\n"
-          << "Spill directory: " << getTop() << "\n"
-          << "Number of parallel workers: " << getNumWorkers() << "\n"
-          << "Tcp/ip port: " << getPort() << "\n"
-          << "Shared memory size (in GB): " << getSharedMemorySzInGb();
+          << "Spill directory: " << GetTop() << "\n"
+          << "Number of parallel workers: " << GetNumWorkers() << "\n"
+          << "Tcp/ip port: " << GetPort() << "\n"
+          << "Shared memory size (in GB): " << GetSharedMemorySzInGb() << "\n"
+          << "Memory cap ratio: " << GetMemoryCapRatio();
     }
 
     friend std::ostream &operator<<(std::ostream &out, const Builder &bld) {
@@ -93,7 +112,8 @@ class CacheServer : public Service {
       RETURN_IF_NOT_OK(SanityCheck());
       // We need to bring up the Task Manager by bringing up the Services singleton.
       RETURN_IF_NOT_OK(Services::CreateInstance());
-      RETURN_IF_NOT_OK(CacheServer::CreateInstance(top_, num_workers_, port_, shared_memory_sz_in_gb_));
+      RETURN_IF_NOT_OK(
+        CacheServer::CreateInstance(top_, num_workers_, port_, shared_memory_sz_in_gb_, memory_cap_ratio_));
       return Status::OK();
     }
 
@@ -102,20 +122,27 @@ class CacheServer : public Service {
     int32_t num_workers_;
     int32_t port_;
     int32_t shared_memory_sz_in_gb_;
+    float memory_cap_ratio_;
+
+    /// \brief Sanity checks on the shared memory.
+    /// \return Status object
+    Status IpcResourceCleanup();
   };
+
   CacheServer(const CacheServer &) = delete;
   CacheServer &operator=(const CacheServer &) = delete;
   CacheServer(CacheServer &&) = delete;
   CacheServer &operator=(CacheServer &) = delete;
   Status DoServiceStart() override;
   Status DoServiceStop() override;
-  ~CacheServer() { (void)ServiceStop(); }
+  ~CacheServer() override { (void)ServiceStop(); }
 
   static Status CreateInstance(const std::string &spill_path, int32_t num_workers, int32_t port,
-                               int32_t shared_memory_sz) {
+                               int32_t shared_memory_sz, float memory_cap_ratio) {
     std::call_once(init_instance_flag_, [&]() -> Status {
-      auto &svcManager = Services::GetInstance();
-      RETURN_IF_NOT_OK(svcManager.AddHook(&instance_, spill_path, num_workers, port, shared_memory_sz));
+      auto &SvcManager = Services::GetInstance();
+      RETURN_IF_NOT_OK(
+        SvcManager.AddHook(&instance_, spill_path, num_workers, port, shared_memory_sz, memory_cap_ratio));
       return Status::OK();
     });
     return Status::OK();
@@ -133,40 +160,97 @@ class CacheServer : public Service {
   }
 
   /// \\brief Kick off server threads. Never return unless error out.
-  Status Run();
+  Status Run(SharedMessage::queue_id_t msg_qid);
 
   /// \brief Get a free tag
   /// \param q[in] pointer to a pointer to a CacheServerRequest
   /// \return Status object
-  static Status GetFreeRequestTag(int32_t queue_id, CacheServerRequest **q);
+  static Status GetFreeRequestTag(CacheServerRequest **q);
 
   /// \brief Return a tag to the free list
   /// \param p[in] pointer to already finished CacheServerRequest tag
   /// \return Status object
   static Status ReturnRequestTag(CacheServerRequest *p);
 
+  /// Return an instance of the numa control
+  std::shared_ptr<CacheServerHW> GetHWControl() { return hw_info_; }
+
+  /// \brief Set CPU affinity
+  Status SetAffinity(const Task &tk, numa_id_t numa_node) { return hw_info_->SetAffinity(tk, numa_node); }
+
+  /// \brief return number of workers
+  auto GetNumWorkers() const { return num_workers_; }
+
+  /// \brief return number of grpc workers
+  auto GetNumGrpcWorkers() const { return num_grpc_workers_; }
+
+  /// \brief return number of numa nodes
+  auto GetNumaNodeCount() const { return hw_info_->GetNumaNodeCount(); }
+
+  /// \brief Assign a worker by a numa id
+  /// \return worker id
+  worker_id_t GetWorkerByNumaId(numa_id_t node_id) const;
+
+  /// \brief Randomly pick a worker
+  /// \return worker id
+  worker_id_t GetRandomWorker() const;
+
+  /// \brief Check if we bind threads to numa cores
+  bool IsNumaAffinityOn() const { return numa_affinity_; }
+
+  /// \brief Return the memory cap ratio
+  float GetMemoryCapRatio() const { return memory_cap_ratio_; }
+
+  /// \brief How a request is handled.
+  /// \note that it can be process immediately by a grpc thread or routed to a server thread
+  /// which is pinned to some numa node core.
+  Status ProcessRequest(CacheServerRequest *cache_req);
+
+  void GlobalShutdown();
+
+  /// \brief This returns where we attach to the shared memory.
+  /// Some gRPC requests will ask for a shared memory block, and
+  /// we can't return the absolute address as this makes no sense
+  /// in the client. So instead we will return an address relative
+  /// to the base address of the shared memory where we attach to.
+  /// \return Base address of the shared memory.
+  const void *SharedMemoryBaseAddr() const { return shm_->SharedMemoryBaseAddr(); }
+
+  /// \brief Return the public key of the shared memory.
+  int32_t GetKey() const { return shm_->GetKey(); }
+
+  Status AllocateSharedMemory(int32_t client_id, size_t sz, void **p);
+
+  void DeallocateSharedMemory(int32_t client_id, void *p);
+
  private:
   static std::once_flag init_instance_flag_;
   static CacheServer *instance_;
   mutable RWLock rwLock_;
+  mutable RWLock sessions_lock_;
   std::string top_;
   cache_index all_caches_;
-  std::set<session_id_type> history_sessions_;
+  std::set<session_id_type> active_sessions_;
   std::shared_ptr<QueueList<CacheServerRequest *>> cache_q_;
-  std::shared_ptr<QueueList<CacheServerRequest *>> free_list_;
-  std::vector<std::unique_ptr<MemGuard<CacheServerRequest, Allocator<CacheServerRequest>>>> tag_;
   std::shared_ptr<CacheServerGreeterImpl> comm_layer_;
-  std::shared_ptr<MemoryPool> mp_;
   TaskGroup vg_;
   int32_t num_workers_;
+  int32_t num_grpc_workers_;
   int32_t port_;
   int32_t shared_memory_sz_in_gb_;
   std::atomic<bool> global_shutdown_;
+  float memory_cap_ratio_;
+  std::shared_ptr<CacheServerHW> hw_info_;
+  std::map<worker_id_t, Task *> numa_tasks_;
+  bool numa_affinity_;
+  std::vector<int32_t> shutdown_qIDs_;
+  std::unique_ptr<CachedSharedMemory> shm_;
 
   /// \brief Constructor
   /// \param spill_path Top directory for spilling buffers to.
   /// \param num_workers Number of threads for handling requests.
-  explicit CacheServer(const std::string &spill_path, int32_t num_workers, int32_t port, int32_t share_memory_sz_in_gb);
+  explicit CacheServer(const std::string &spill_path, int32_t num_workers, int32_t port, int32_t share_memory_sz_in_gb,
+                       float memory_cap_ratio);
 
   /// \brief Locate a cache service from connection id.
   /// \return Pointer to cache service. Null if not found
@@ -179,18 +263,16 @@ class CacheServer : public Service {
   Status CreateService(CacheRequest *rq, CacheReply *reply);
 
   /// \brief Destroy a cache service
-  /// \param cs
   /// \param rq
-  /// \return
-  Status DestroyCache(CacheService *cs, CacheRequest *rq);
-  Status PurgeCache(CacheService *cs);
+  /// \return Status object
+  Status DestroyCache(CacheRequest *rq);
 
   /// \brief Entry point for all internal server threads.
-  Status ServerRequest(int32_t worker_id);
+  Status ServerRequest(worker_id_t worker_id);
 
   /// \brief Entry point for all grpc threads.
   /// \return
-  Status RpcRequest(int32_t worker_id);
+  Status RpcRequest(worker_id_t worker_id);
 
   Status DestroySession(CacheRequest *rq);
 
@@ -207,7 +289,7 @@ class CacheServer : public Service {
 
   /// \brief Generate a session ID for the client
   /// \return Session ID
-  session_id_type GenerateSessionID() const;
+  session_id_type GenerateSessionID();
 
   /// \brief Handle kAllocateSharedBlock request
   /// \param rq CacheRequest
@@ -220,20 +302,114 @@ class CacheServer : public Service {
   /// \return Status object
   Status FreeSharedMemory(CacheRequest *rq);
 
-  /// \brief Handle kFastCacheRow request
+  /// \brief Handle CacheRow request
+  /// \note There are two different implementation depends if shared memory is used for transportation.
   /// \return Status object
-  Status FastCacheRow(CacheService *cs, CacheRequest *rq, CacheReply *reply);
+  Status FastCacheRow(CacheRequest *rq, CacheReply *reply);
+  Status CacheRow(CacheRequest *rq, CacheReply *reply);
 
-  /// \brief Internal function to do row batch fetch
-  /// \param cs CacheService
-  /// \param rq Request
-  /// \param reply Reply
-  /// \return
-  Status BatchFetchRows(CacheService *cs, CacheRequest *rq, CacheReply *reply);
+  /// \brief Internal function to get statistics
+  /// \param rq
+  /// \param reply
+  /// \return Status object
+  Status GetStat(CacheRequest *rq, CacheReply *reply);
+
+  /// \brief Cache a schema request
+  /// \param rq
+  /// \return Status object
+  Status CacheSchema(CacheRequest *rq);
+
+  /// \brief Fetch a schema request
+  /// \param rq
+  /// \param reply
+  /// \return Status object
+  Status FetchSchema(CacheRequest *rq, CacheReply *reply);
+
+  /// \brief Mark Build phase done (for non-mappable case)
+  /// \param rq
+  /// \return Status object
+  Status BuildPhaseDone(CacheRequest *rq);
 
   /// \brief A proper shutdown of the server
   /// \return Status object
-  Status GlobalShutdown();
+  Status AcknowledgeShutdown(CacheServerRequest *cache_req);
+
+  /// \brief Find keys that will be cache miss
+  /// \return Status object
+  Status GetCacheMissKeys(CacheRequest *rq, CacheReply *reply);
+
+  /// \brief Toggle write mode for a service
+  Status ToggleWriteMode(CacheRequest *rq);
+
+  /// \brief List the sessions and their caches
+  /// \param reply
+  /// \return Status object
+  Status ListSessions(CacheReply *reply);
+
+  /// \brief Connect request by a pipeline
+  Status ConnectReset(CacheRequest *rq);
+
+  /// \brief This is an internal structure used by Batch processing.
+  /// This is how it works internally. For batch fetch/cache, the grpc thread
+  /// will intercept the request and breaks it down into multiple internal requests
+  /// and spread over all the server workers. But each internal request consumes
+  /// one free tag and we may run out of free tags if they don't return promptly.
+  /// So we will let the server thread return the free tag immediately but the put
+  /// the return code in this following structure. GRPC thread must wait until all
+  /// the rc come back.
+  class BatchWait : public std::enable_shared_from_this<BatchWait> {
+   public:
+    explicit BatchWait(int n) : expected_(n), num_back_(0) {
+      expected_ = n;
+      rc_lists_.reserve(expected_);
+    }
+
+    std::weak_ptr<BatchWait> GetBatchWait() { return weak_from_this(); }
+
+    Status Set(Status rc) {
+      CHECK_FAIL_RETURN_UNEXPECTED(expected_ > num_back_, "Programming error");
+      std::unique_lock<std::mutex> lck(mux_);
+      rc_lists_.push_back(std::move(rc));
+      ++num_back_;
+      if (num_back_ == expected_) {
+        wp_.Set();
+      }
+      return Status::OK();
+    }
+
+    Status Wait() { return wp_.Wait(); }
+
+    Status GetRc() {
+      Status rc;
+      for (auto &cache_rc : rc_lists_) {
+        if (cache_rc.IsError() && !cache_rc.IsInterrupted() && rc.IsOk()) {
+          rc = cache_rc;
+        }
+      }
+      return rc;
+    }
+
+   private:
+    std::mutex mux_;
+    WaitPost wp_;
+    int64_t expected_;
+    int64_t num_back_;
+    std::vector<Status> rc_lists_;
+  };
+
+  /// \brief Internal function to do row batch fetch
+  /// \param rq Request
+  /// \param reply Reply
+  /// \return Status object
+  Status BatchFetchRows(CacheRequest *rq, CacheReply *reply);
+
+  /// \brief Main function to fetch rows in batch. The output is a contiguous memory which will be decoded
+  /// by the CacheClient. Cache miss is not an error, and will be coded in the output to mark an empty row.
+  /// \param[in] v A vector of row id.
+  /// \param[out] out A contiguous memory buffer that holds the requested rows.
+  /// \return Status object
+  Status BatchFetch(const std::shared_ptr<flatbuffers::FlatBufferBuilder> &fbb, WritableSlice *out);
+  Status BatchCacheRows(CacheRequest *rq);
 };
 }  // namespace dataset
 }  // namespace mindspore

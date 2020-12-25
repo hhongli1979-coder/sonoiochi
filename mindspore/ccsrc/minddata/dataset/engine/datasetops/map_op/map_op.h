@@ -133,7 +133,7 @@ class MapOp : public ParallelOp {
     int32_t build_op_connector_size_;
 
     // Check if the required parameters are set by the builder.
-    // @return Status The error code return
+    // @return Status The status code returned
     Status sanityCheck() const;
   };
 
@@ -170,17 +170,23 @@ class MapOp : public ParallelOp {
   // provide the master loop that drives the logic for performing the work
   // This main thread creates local queues, pulls databuffers from the previous
   // op's Connector and distributes them to the local queues. Workers pull from the local queues.
-  // @return Status The error code return
+  // @return Status The status code returned
   Status operator()() override;
 
   // Getter
   // @return the number of threads consuming data from previous op's output Connector.
   int32_t num_consumers() const override;
 
-  // Base-class override for NodePass visitor acceptor.
-  // @param p - Pointer to the NodePass to be accepted.
-  // @param modified - Whether this node visit modified the pipeline.
-  // @return - Status of the node visit.
+  /// \brief Base-class override for NodePass pre-visit acceptor
+  /// \param[in] p The node to visit
+  /// \param[out] modified Indicator if the node was modified
+  /// \return Status of the node visit
+  Status PreAccept(NodePass *p, bool *modified) override;
+
+  /// \brief Base-class override for NodePass visitor acceptor.
+  /// \param[in] p Pointer to the NodePass to be accepted.
+  /// \param[out] modified Whether this node visit modified the pipeline.
+  /// \return - Status of the node visit.
   Status Accept(NodePass *p, bool *modified) override;
 
   // Op name getter
@@ -228,18 +234,12 @@ class MapOp : public ParallelOp {
   // Indices of the columns to process.
   std::vector<size_t> to_process_indices_;
 
-  // Wait post used to perform the pausing logic in MapOp
-  WaitPost wait_for_workers_post_;
-
-  // Count number of workers that have signaled master
-  std::atomic_int num_workers_paused_;
-
   // Private function for worker/thread to loop continuously. It comprises the main
   // logic of MapOp: getting the data from previous Op, validating user specified column names,
   // applying a list of TensorOps to each of the data, process the results and then
   // pushing them back to MapOp's output Connector to be fetched by the next Op.
   // @param worker_id The id assigned to this thread/worker upon creation.
-  // @return Status The error code return
+  // @return Status The status code returned
   Status WorkerEntry(int32_t worker_id) override;  //  In: workerId assigned by tree_
 
   // Private function for worker thread to perform TensorOp's compute function and get the result.

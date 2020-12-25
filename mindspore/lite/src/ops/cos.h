@@ -20,19 +20,17 @@
 #include <vector>
 #include <set>
 #include <cmath>
-#include "ir/dtype/type_id.h"
 #include "src/ops/arithmetic_self.h"
 
 namespace mindspore {
 namespace lite {
 class Cos : public ArithmeticSelf {
  public:
-#ifdef PRIMITIVE_WRITEABLE
   Cos() = default;
+  ~Cos() = default;
+#ifdef PRIMITIVE_WRITEABLE
   explicit Cos(schema::PrimitiveT *primitive) : ArithmeticSelf(primitive) {}
 #else
-  Cos() = default;
-
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
 };

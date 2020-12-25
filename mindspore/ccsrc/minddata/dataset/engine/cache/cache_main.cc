@@ -21,28 +21,28 @@
 #include <glog/logging.h>
 #endif
 #include <cstdlib>
-
+#include <thread>
+#include <chrono>
+#include "minddata/dataset/engine/cache/cache_common.h"
+#include "minddata/dataset/engine/cache/cache_ipc.h"
 namespace ds = mindspore::dataset;
 
-int main(int argc, char **argv) {
+/// Start the server
+/// \param argv
+/// \return Status object
+ds::Status StartServer(int argc, char **argv) {
   ds::Status rc;
   ds::CacheServer::Builder builder;
-
-  // This executable is not to be called directly, and should be invoked by cache_admin executable.
-  if (argc != 7) {
-    rc = ds::Status(ds::StatusCode::kSyntaxError);
-    std::cerr << rc.ToString() << std::endl;
-    return static_cast<int>(rc.get_code());
+  if (argc != 8) {
+    return ds::Status(ds::StatusCode::kSyntaxError);
   }
 
+  int32_t port = strtol(argv[3], nullptr, 10);
   builder.SetRootDirectory(argv[1])
     .SetNumWorkers(strtol(argv[2], nullptr, 10))
-    .SetPort(strtol(argv[3], nullptr, 10))
-    .SetSharedMemorySizeInGB(strtol(argv[4], nullptr, 10));
-
-#ifdef USE_GLOG
-  FLAGS_minloglevel = strtol(argv[5], nullptr, 10);
-#endif
+    .SetPort(port)
+    .SetSharedMemorySizeInGB(strtol(argv[4], nullptr, 10))
+    .SetMemoryCapRatio(strtof(argv[7], nullptr));
 
   auto daemonize_string = argv[6];
   bool daemonize = strcmp(daemonize_string, "true") == 0 || strcmp(daemonize_string, "TRUE") == 0 ||
@@ -52,36 +52,55 @@ int main(int argc, char **argv) {
   // is called. This is a standard procedure for daemonize a process on unix.
   if (chdir("/") == -1) {
     std::string errMsg = "Unable to change directory to /. Errno = " + std::to_string(errno);
-    std::cerr << errMsg << std::endl;
-    return -1;
+    return ds::Status(ds::StatusCode::kUnexpectedError, __LINE__, __FILE__, errMsg);
   }
 
-  // Simple check of the parameters before we move on.
-  rc = builder.SanityCheck();
-  if (rc.IsError()) {
-    std::cerr << rc.ToString() << std::endl;
-    return static_cast<int>(rc.get_code());
-  }
-
-#ifdef USE_GLOG
-  FLAGS_log_dir = "/tmp";
-  google::InitGoogleLogging(argv[0]);
-#endif
-
+  // A message queue for communication between parent and child (if we fork).
+  ds::SharedMessage msg;
   if (daemonize) {
-    // fork the child process to become the daemon
+#ifdef USE_GLOG
+    // temporary setting log level to WARNING to avoid logging when creating dir
+    FLAGS_minloglevel = google::WARNING;
+    FLAGS_log_dir = ds::DefaultLogDir();
+    // Create cache server default log dir
+    ds::Path log_dir = ds::Path(FLAGS_log_dir);
+    rc = log_dir.CreateDirectories();
+    if (rc.IsError()) {
+      return rc;
+    }
+    FLAGS_minloglevel = strtol(argv[5], nullptr, 10);
+    google::InitGoogleLogging(argv[0]);
+#endif
+    rc = msg.Create();
+    if (rc.IsError()) {
+      return rc;
+    }
     pid_t pid = fork();
     // failed to fork
     if (pid < 0) {
-      std::string err_msg = "Failed to fork process for cache server: " + std::to_string(errno);
-      std::cerr << err_msg << std::endl;
-      return errno;
+      std::string errMsg = "Failed to fork process for cache server. Errno = " + std::to_string(errno);
+      return ds::Status(ds::StatusCode::kUnexpectedError, __LINE__, __FILE__, errMsg);
     } else if (pid > 0) {
-      // Parent
-      std::cerr << "cache server daemon process has been created as process id: " << pid
-                << "\nCheck log file for any start up error" << std::endl;
+      // Parent and will be responsible for remove the queue on exit.
+      msg.RemoveResourcesOnExit();
+      // Sleep one second and we attach to the msg que
+      std::this_thread::sleep_for(std::chrono::seconds(1));
+      ds::Status child_rc;
+      rc = msg.ReceiveStatus(&child_rc);
+      if (rc.IsError()) {
+        return rc;
+      }
+      if (child_rc.IsError()) {
+        return child_rc;
+      }
+      std::cout << "Cache server startup completed successfully!\n";
+      std::cout << "The cache server daemon has been created as process id " << pid << " and listening on port " << port
+                << std::endl;
+      std::cout << "\nRecommendation:\nSince the server is detached into its own daemon process, monitor the server "
+                   "logs (under "
+                << ds::DefaultLogDir() << ") for any issues that may happen after startup\n";
       signal(SIGCHLD, SIG_IGN);  // ignore sig child signal.
-      return 0;
+      return ds::Status::OK();
     } else {
       // Child process will continue from here if daemonize and parent has already exited.
       // If we are running in the foreground, none of the code in block below will be run.
@@ -89,8 +108,8 @@ int main(int argc, char **argv) {
       umask(0);
       sid = setsid();
       if (sid < 0) {
-        MS_LOG(ERROR) << "Failed to setsid(). Errno = " << std::to_string(errno);
-        return errno;
+        std::string errMsg = "Failed to setsid(). Errno = " + std::to_string(errno);
+        return ds::Status(ds::StatusCode::kUnexpectedError, __LINE__, __FILE__, errMsg);
       }
       close(0);
       close(1);
@@ -99,23 +118,32 @@ int main(int argc, char **argv) {
   }
 
   // Dump the summary
-  MS_LOG(INFO) << builder << std::endl;
+  MS_LOG(WARNING) << "Cache server has started successfully and is listening on port " << port << std::endl;
+  MS_LOG(WARNING) << "Logging services started with log level: " << argv[5];
+  MS_LOG(WARNING) << builder << std::endl;
+  // Create the instance with some sanity checks built in
   rc = builder.Build();
   if (rc.IsOk()) {
+    // If all goes well, kick off the threads. Loop forever and never return unless error.
     ds::CacheServer &cs = ds::CacheServer::GetInstance();
-    // Kick off the threads. Loop forever and never return unless error.
-    rc = cs.Run();
-    if (rc.get_code() == ds::StatusCode::kDuplicateKey) {
-      std::string errMsg = "Server is already started";
-      MS_LOG(ERROR) << errMsg;
-      std::cerr << errMsg << std::endl;
-      return 0;
-    }
+    rc = cs.Run(msg.GetMsgQueueId());
+  } else if (daemonize) {
+    // If we didn't pass the sanity check to at least create the instance, use
+    // the message queue to return the error message if this is the child daemon.
+    return msg.SendStatus(rc);
   }
+  return rc;
+}
+
+int main(int argc, char **argv) {
+  // This executable is not to be called directly, and should be invoked by cache_admin executable.
+  ds::Status rc = StartServer(argc, argv);
+  // Check result
   if (rc.IsError()) {
-    MS_LOG(ERROR) << rc.ToString();
-    std::cerr << rc.ToString() << std::endl;
-    return static_cast<int>(rc.get_code());
+    auto errCode = rc.get_code();
+    auto errMsg = rc.ToString();
+    std::cerr << errMsg << std::endl;
+    return static_cast<int>(errCode);
   }
   return 0;
 }

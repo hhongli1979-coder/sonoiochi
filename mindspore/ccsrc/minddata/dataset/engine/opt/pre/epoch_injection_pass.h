@@ -42,31 +42,24 @@ class EpochInjectionPass : public TreePass {
     /// \brief Destructor
     ~InjectionFinder() = default;
 
+#ifndef ENABLE_ANDROID
     /// \brief Performs finder work for BuildVocabOp that has special rules about epoch control injection.
     /// \param[in] node The node being visited
     /// \param[inout] modified Indicator if the node was changed at all
-    /// \return Status The error code return
+    /// \return Status The status code returned
     Status PreRunOnNode(std::shared_ptr<BuildVocabOp> node, bool *modified) override;
 
-#ifndef ENABLE_ANDROID
     /// \brief Performs finder work for BuildSentencePieceVocabOp that has special rules about epoch control injection.
     /// \param[in] node The node being visited
     /// \param[inout] modified Indicator if the node was changed at all
-    /// \return Status The error code return
+    /// \return Status The status code returned
     Status PreRunOnNode(std::shared_ptr<BuildSentencePieceVocabOp> node, bool *modified) override;
-
-    /// \brief Temporary code to prevent the injection of epoch control when cache op is present.
-    ///     Remove this code in cache op phase 2
-    /// \param[in] node The node being visited
-    /// \param[inout] modified Indicator if the node was changed at all
-    /// \return Status The error code return
-    Status PreRunOnNode(std::shared_ptr<CacheOp> node, bool *modified) override;
 #endif
 
     /// \brief Register the DeviceQueueOp for further action.
     /// \param[in] node The node being visited
     /// \param[inout] modified Indicator if the node was changed at all
-    /// \return Status The error code return
+    /// \return Status The status code returned
     Status RunOnNode(std::shared_ptr<DeviceQueueOp> node, bool *modified) override;
 
     /// \brief Getter
@@ -86,7 +79,7 @@ class EpochInjectionPass : public TreePass {
   /// \brief Runs an injection pass to inject in operators needed at the pre pass stage
   /// \param[inout] tree The tree to operate on.
   /// \param[inout] Indicate of the tree was modified.
-  /// \return Status The error code return
+  /// \return Status The status code returned
   Status RunOnTree(ExecutionTree *tree, bool *modified) override;
 };
 }  // namespace dataset

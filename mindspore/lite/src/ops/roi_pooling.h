@@ -20,23 +20,22 @@
 #include <vector>
 #include <set>
 #include <cmath>
-#include "ir/dtype/type_id.h"
+
 #include "src/ops/primitive_c.h"
 
 namespace mindspore {
 namespace lite {
 class ROIPooling : public PrimitiveC {
  public:
+  ROIPooling() = default;
+  ~ROIPooling() = default;
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(ROIPooling, PrimitiveC);
-  ROIPooling() = default;
   explicit ROIPooling(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetPooledH(int pooled_h);
   void SetPooledW(int pooled_w);
   void SetScale(float scale);
 #else
-  ROIPooling() = default;
-
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
   int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;

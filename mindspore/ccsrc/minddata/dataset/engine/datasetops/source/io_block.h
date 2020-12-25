@@ -33,8 +33,9 @@ class IOBlock {
  public:
   enum IOBlockFlags : uint32_t {
     kDeIoBlockNone = 0,
-    kDeIoBlockFlagEoe = 1u,      // end of IOBlocks for one epoch
-    kDeIoBlockFlagEof = 1u << 1  // end of IOBlocks for entire program
+    kDeIoBlockFlagEoe = 1u,       // end of IOBlocks for one epoch
+    kDeIoBlockFlagEof = 1u << 1,  // end of IOBlocks for entire program
+    kDeIoBlockFlagWait = 1u << 2  // control signal for workers to suspend operations
   };
 
   // Constructor of the IOBlock (1).  A simpler one for the case when the block only has 1 key.
@@ -57,12 +58,12 @@ class IOBlock {
   // Fetches the first key from the block.
   // @note Only useful if you know the block only has 1 key.
   // @return  A copy of the first key from the block
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status GetKey(int64_t *out_key) const;
 
   // Fetches the list of keys from this block.
   // @param out_keys - A copy of the vector of keys from the block.
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status GetKeys(std::vector<int64_t> *out_keys) const;
 
   // Does this block have the eoe flag turned on?
@@ -72,6 +73,10 @@ class IOBlock {
   // Does this block have the eof flag turned on?
   // @return T/F if the IOBlock is eof
   bool eof() const { return static_cast<uint32_t>(io_block_flags_) & static_cast<uint32_t>(kDeIoBlockFlagEof); }
+
+  // Does this block have the wait flag turned on?
+  // @return T/F is the IOBlock is wait
+  bool wait() const { return static_cast<uint32_t>(io_block_flags_) & static_cast<uint32_t>(kDeIoBlockFlagWait); }
 
   // Adds a key to this block
   // @param key - The key to add to this block
@@ -105,7 +110,7 @@ class FilenameBlock : public IOBlock {
   // Gets the filename from the block using the provided index container
   // @param out_filename - The filename to add to the block
   // @param index - The index to perform lookup against
-  // @return Status - The error code return
+  // @return Status The status code returned
   Status GetFilename(std::string *out_filename, const AutoIndexObj<std::string> &index) const;
 
   // Get the start offset of file

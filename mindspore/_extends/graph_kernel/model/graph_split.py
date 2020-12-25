@@ -13,139 +13,394 @@
 # limitations under the License.
 # ===========================================================================
 """Cost model splitter"""
+from functools import reduce
+from .model import PrimLib, Graph, Tensor
 
-from .model import PrimLib, Graph
+use_poly_reduce = True
 
 
 class GraphSplitByPattern:
-    """Graph split by pattern"""
+    """Graph splitter"""
+    class Area:
+        """Area"""
+        MODE_BASIC = 1
+        MODE_COMPOSITE = 2
 
-    def __init__(self, graph):
-        self.graph = graph
-        self.groups = []
-        self.op_group = {}
-        for op in self.graph.ops:
-            g = [op]
-            self.groups.append(g)
-            self.op_group[op] = g
-        self.ids = {}
-        for i, op in enumerate(graph.ops):
-            self.ids[op] = i
-        self.doms = self.post_dom(graph.ops)
-        _, outputs = graph.deduce_parameters()
-        self.outputs = set(outputs)
+        def __init__(self, init_op, is_output):
+            self.pattern = PrimLib.iter_type(init_op)
+            self.ops = [init_op]
+            self.in_relations = dict()  # {area1: relation1, area2: relation2, ...}
+            self.out_relations = dict()  # {area1: relation1, area2: relation2, ...}
+            self.mode = None
+            self.set_default_mode()
+            self.is_output = is_output
+            self.output_excluded = set()
+            if self.pattern == PrimLib.REDUCE:
+                def _gather_reduce_exclude(op):
+                    for to in op.output.to_ops:
+                        idx = to.inputs.index(op.output)
+                        if self.get_relation(to, idx) > PrimLib.ELEMWISE:
+                            self.output_excluded.add(to)
+                        else:
+                            _gather_reduce_exclude(to)
+                _gather_reduce_exclude(init_op)
 
-    def post_dom(self, ops):
-        """Post dom"""
-        doms, i_doms = {}, {}
-        for i in range(len(ops) - 1, -1, -1):
-            op = ops[i]
-            doms[op] = {op}
-            i_dom = None
-            if op.output.to_ops:
-                suc_dom = set(doms[op.output.to_ops[0]])
-                for to in op.output.to_ops[1:]:
-                    suc_dom.intersection_update(doms[to])
-                doms[op].update(suc_dom)
-                for dom in suc_dom:
-                    if i_dom is None or self.ids[dom] < self.ids[i_dom]:
-                        i_dom = dom
-            i_doms[op] = i_dom
-        return i_doms
+        def __str__(self):
+            return '<' + '-'.join([op.output.name for op in self.ops]) + '>'
 
-    def get_pattern(self, op, i):
-        """Get pattern"""
-        pattern = PrimLib.UNKNOWN
-        _, elem_relation = PrimLib.input_relation(op, i)
-        for pat in elem_relation:
-            if pat and pat > pattern:
-                pattern = pat
-        return pattern
+        def __repr__(self):
+            return str(self)
 
-    def fuse(self, check_fun):
-        """Fuse ops"""
-        def _get_path(op, dom):
-            path_ops, visited = [], set()
+        def set_default_mode(self):
+            def _get_default_mode(op):
+                if op.prim == "AddN":
+                    return self.MODE_COMPOSITE
+                pattern = PrimLib.iter_type(op)
+                if pattern == PrimLib.TRANSFORM or pattern == PrimLib.BROADCAST or \
+                        (use_poly_reduce and pattern == PrimLib.REDUCE):
+                    return self.MODE_COMPOSITE
+                return self.MODE_BASIC
+            self.mode = _get_default_mode(self.ops[0])
 
-            def _get_path_depth(p):
-                visited.add(p)
-                if self.op_group[p][0] == p:
-                    path_ops.append(p)
-                for to in p.output.to_ops:
-                    if to != dom and to not in visited:
-                        _get_path_depth(to)
-            _get_path_depth(op)
-            return path_ops
-        changed = True
-        while changed:
-            for group in self.groups:
-                op = group[0]
-                dom = self.doms[op]
-                if dom is None or op.output in self.outputs:
-                    continue
-                ops = _get_path(op, dom)
-                if check_fun(op, dom, ops):
-                    dom_group = self.op_group[dom]
-                    fused = []
-                    for fop in ops:
-                        f_group = self.op_group[fop]
-                        for p in f_group:
-                            self.op_group[p] = dom_group
-                        fused.append(f_group)
-                        dom_group += f_group
-                    for g in fused:
-                        self.groups.remove(g)
-                    break
+        def get_relation(self, op, i):
+            relation = PrimLib.UNKNOWN
+            _, elem_relation = PrimLib.input_relation(op, i)
+            for r in elem_relation:
+                if r is None:
+                    relation = max(relation, PrimLib.BROADCAST)
+                elif r > relation:
+                    relation = r
+            return relation
+
+        def link_input(self, area_map):
+            """Link inputs"""
+            for i, t in enumerate(self.ops[0].inputs):
+                if t.op is not None:
+                    area, relation = area_map[t.op], self.get_relation(self.ops[0], i)
+                    self.in_relations[area] = relation
+
+        def link_output(self):
+            """Link outputs"""
+            for input_area, r in self.in_relations.items():
+                input_area.out_relations[self] = r
+
+        def fuse(self, area):
+            """Fuse `area` to `self`"""
+            def _update_relation(relations, a, r):
+                relations[a] = max(r, relations[a]) if a in relations else r
+
+            def _update_pattern():
+                self.pattern = max(self.pattern, area.pattern, self.in_relations[area])
+
+            def _fuse_relation(self_relations, new_relations):
+                for a, r in new_relations.items():
+                    if a != self:
+                        _update_relation(self_relations, a, r)
+                if area in self_relations:
+                    self_relations.pop(area)
+
+            def _redirect_relation(rels):
+                """Replace `area` with `self` in relations"""
+                if area in rels:
+                    r = rels.pop(area)
+                    _update_relation(rels, self, r)
+
+            if self.pattern >= area.pattern:
+                self.ops.extend(area.ops)
             else:
-                changed = False
+                self.ops = area.ops + self.ops
+            _update_pattern()
+            _fuse_relation(self.in_relations, area.in_relations)
+            _fuse_relation(self.out_relations, area.out_relations)
+            for a, _ in area.in_relations.items():
+                _redirect_relation(a.out_relations)
+            for a, _ in area.out_relations.items():
+                _redirect_relation(a.in_relations)
+            if self.pattern > PrimLib.RESHAPE:
+                self.mode = self.MODE_COMPOSITE
+            if area.is_output and not self.is_output:
+                self.is_output = True
+            if area.output_excluded:
+                self.output_excluded.update(area.output_excluded)
 
-    def to_subgraphs(self):
-        """Transform op groups to subgraphs"""
-        subgraphs = []
-        for i, group in enumerate(self.groups):
-            group.sort(key=lambda op: self.ids[op])
-            subgraphs.append(Graph('{}_{}'.format(self.graph.name, i), group))
-        return subgraphs
+        def check_circle(self, to):
+            """Check circle. It returns false if circle exists"""
+            def _reached(area, to):
+                for out, _ in area.out_relations.items():
+                    if out == to or _reached(out, to):
+                        return True
+                return False
+            for out, _ in self.out_relations.items():
+                if out != to and _reached(out, to):
+                    return False
+            return True
 
-    def split(self):
-        """Split graph"""
-        def _buddy(op, dom, path_ops):
-            """Fuse buddy together"""
-            group = self.op_group[op]
-            for p in group:
-                # p is buddy
-                if p.output.buddy is not None and p.output.buddy.members[0].op not in group:
-                    return True
-                # p's output is buddy
-                for to in p.output.to_ops:
-                    if to.output.buddy is not None and to not in group:
+        def dom_op(self):
+            return self.ops[0]
+
+        def reduce_out_exclude(self, area):
+            if self.output_excluded:
+                for op in self.output_excluded:
+                    if op in area.ops:
                         return True
             return False
 
-        def _injective(pattern, limit):
-            def _checker(op, dom, path_ops):
-                for p in op.output.to_ops:
-                    if p not in self.op_group[dom]:
-                        return False
-                if PrimLib.iter_type(op) in (PrimLib.ELEMWISE, PrimLib.BROADCAST):
-                    for i, t in enumerate(dom.inputs):
-                        if t == op.output:
-                            return self.get_pattern(dom, i) == pattern and len(self.op_group[op]) < limit
-                return False
-            return _checker
+    BORADCAST_FUSE_DEPTH = 20
+    REDUCE_FUSE_DEPTH = 20
 
-        def _diamond(op, dom, path_ops):
-            if PrimLib.iter_type(op) not in (PrimLib.ELEMWISE, PrimLib.BROADCAST) or \
-                    PrimLib.iter_type(dom) in (PrimLib.UNKNOWN, PrimLib.TRANSFORM):
+    def __init__(self, graph):
+        self.graph = graph
+        self.areas = []
+        area_map = {}
+        _, outputs = graph.deduce_parameters()
+        for op in graph.ops:
+            is_output = op.output in outputs
+            a = self.Area(op, is_output)
+            self.areas.append(a)
+            area_map[op] = a
+        for a in self.areas:
+            a.link_input(area_map)
+        for a in self.areas:
+            a.link_output()
+
+    def fuse(self, selector):
+        """Fuse areas"""
+        changed = False
+        while True:
+            for dominant in self.areas:
+                result = selector(dominant)
+                if result is not None and result[0]:
+                    fuse_areas, is_forward = result
+                    if is_forward:
+                        for area in fuse_areas:
+                            dominant.fuse(area)
+                            self.areas.remove(area)
+                    else:
+                        forward_area = dominant
+                        for area in fuse_areas:
+                            area.fuse(forward_area)
+                            self.areas.remove(forward_area)
+                            forward_area = area
+                    changed = True
+                    break
+            else:
+                return changed
+
+    def to_subgraphs(self):
+        """Transform op groups to subgraphs"""
+        ids = {}
+        for i, op in enumerate(self.graph.ops):
+            ids[op] = i
+        subgraphs = []
+        graphmodes = []
+        for i, area in enumerate(self.areas):
+            area.ops.sort(key=lambda op: ids[op])
+            subgraphs.append(Graph('{}_{}'.format(self.graph.name, i), area.ops))
+            graphmodes.append("basic" if area.mode == self.Area.MODE_BASIC else "composite")
+        return subgraphs, graphmodes
+
+    def split(self):
+        """Split graph by pattern"""
+        def _reshape(dom):
+            if dom.pattern != PrimLib.RESHAPE:
+                return None
+            min_area, forward_fuse = None, False
+            for a, _ in dom.out_relations.items():
+                if a.pattern <= PrimLib.BROADCAST and dom.check_circle(a) and \
+                        (min_area is None or a.pattern < min_area.pattern):
+                    min_area = a
+            for a, _ in dom.in_relations.items():
+                if a.pattern <= PrimLib.BROADCAST and a.check_circle(dom) and \
+                   len(dom.ops[0].inputs[0].to_ops) == 1 and not a.is_output and \
+                   (min_area is None or a.pattern < min_area.pattern):
+                    min_area, forward_fuse = a, True
+            return ([min_area], forward_fuse) if min_area else None
+
+        def _elemwise_depth(dom):
+            if dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST) or len(dom.in_relations) != 1:
+                return None
+            a, r = list(dom.in_relations.items())[0]
+            if a.pattern > PrimLib.BROADCAST or len(a.out_relations) != 1 or r != PrimLib.ELEMWISE or \
+                    a.dom_op().output.shape != dom.dom_op().output.shape:
+                return None
+            return [a], True
+
+        def _elemwise_width(dom):
+            if dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST):
+                return None
+            fused = []
+            for a, r in dom.in_relations.items():
+                if a.pattern <= PrimLib.BROADCAST and r == PrimLib.ELEMWISE and a.check_circle(dom) and \
+                        a.dom_op().output.shape == dom.dom_op().output.shape:
+                    fused.append(a)
+            return fused, True
+
+        def _broadcast_pat_exclude(dom, a, r):
+            if use_poly_reduce and a.pattern == PrimLib.REDUCE:
+                return dom.pattern > PrimLib.ELEMWISE or r > PrimLib.ELEMWISE
+            return a.pattern > PrimLib.REDUCE or r > PrimLib.BROADCAST
+
+        def _broadcast_depth(dom):
+            if dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST) or len(dom.out_relations) != 1 or \
+                    dom.is_output or len(dom.ops) > self.BORADCAST_FUSE_DEPTH:
+                return None
+            a, r = list(dom.out_relations.items())[0]
+            if _broadcast_pat_exclude(dom, a, r) or len(a.in_relations) != 1:
+                return None
+            return [a], False
+
+        def _broadcast_width(dom):
+            if dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST) or \
+                    dom.is_output or len(dom.ops) > self.BORADCAST_FUSE_DEPTH:
+                return None
+            fused = []
+            for a, r in dom.out_relations.items():
+                if _broadcast_pat_exclude(dom, a, r) or not dom.check_circle(a) or \
+                        (fused and fused[0].dom_op().output.shape != a.dom_op().output.shape):
+                    return None
+                fused.append(a)
+            return fused, False
+
+        def _check_reduce_exclude(dom):
+            if use_poly_reduce:
                 return False
-            return len(path_ops) == 1 and op.output not in dom.inputs
-        self.fuse(_buddy)
-        self.fuse(_injective(PrimLib.ELEMWISE, 100))
-        self.fuse(_injective(PrimLib.BROADCAST, 6))
-        self.fuse(_injective(PrimLib.REDUCE, 6))
-        self.fuse(_diamond)
-        return self.to_subgraphs()
+            # exclude large all-reduce
+            if len(dom.ops[0].inputs[0].shape) == len(dom.ops[0].attrs["reduce_axis"]) and \
+                    dom.ops[0].inputs[0].get_size() > 10000:
+                return True
+
+            # exclude multi output
+            for a in dom.in_relations.keys():
+                if len(a.out_relations) > 1:
+                    return True
+                if any([op.output.para_type == Tensor.PARA_OUTPUT for op in a.ops]):
+                    return True
+            return False
+
+        def _reduce_pat_exclude(dom, a, r):
+            if len(a.ops) > self.REDUCE_FUSE_DEPTH:
+                return True
+            if use_poly_reduce:
+                return a.pattern > PrimLib.ELEMWISE or r > PrimLib.REDUCE or r == PrimLib.BROADCAST
+            return a.pattern > PrimLib.BROADCAST or r > PrimLib.REDUCE
+
+        def _reduce_depth(dom):
+            if dom.pattern != PrimLib.REDUCE or len(dom.in_relations) != 1:
+                return None
+            if _check_reduce_exclude(dom):
+                return None
+            a, r = list(dom.in_relations.items())[0]
+            if dom.ops[0].inputs[0].dtype == "float16" and a.is_output and len(a.ops) >= 10 and \
+                    _is_atomic_add_available(dom):
+                # to evade the precision problem.
+                return None
+            if _reduce_pat_exclude(dom, a, r) or len(a.out_relations) != 1:
+                return None
+            return [a], True
+
+        def _reduce_width(dom):
+            if dom.pattern != PrimLib.REDUCE:
+                return None
+            if _check_reduce_exclude(dom):
+                return None
+            fused = []
+            for a, r in dom.in_relations.items():
+                if dom.ops[0].inputs[0].dtype == "float16" and a.is_output and len(a.ops) >= 10 and \
+                        _is_atomic_add_available(dom):
+                    # to evade the precision problem.
+                    continue
+                if not _reduce_pat_exclude(dom, a, r) and a.check_circle(dom):
+                    fused.append(a)
+            return fused, True
+
+        def _tensor_size(tensor):
+            size = 1
+            for i in tensor.shape:
+                size *= i
+            return size
+
+        def _is_atomic_add_available(dom):
+            if any(["Reduce" in x.prim for x in dom.ops[1:]]):
+                return False
+            op = dom.ops[0]
+            reduce_axis = op.attrs["reduce_axis"]
+            if len(op.inputs[0].shape) - 1 in reduce_axis:
+                reduce_size = reduce(lambda x, y: x * y, [op.inputs[0].shape[i] for i in reduce_axis])
+                return reduce_size >= 1024
+            return True
+
+        def _reduce_output(dom):
+            if dom.pattern != PrimLib.REDUCE:
+                return None
+            if _is_atomic_add_available(dom):
+                return None
+            is_all_reduce = _tensor_size(dom.ops[0].output) == 1
+            # excluded large size all reduce
+            if is_all_reduce and _tensor_size(dom.ops[0].inputs[0]) > 1024 * 12:
+                return None
+            fused = []
+            for a, r in dom.out_relations.items():
+                if a.pattern <= PrimLib.BROADCAST and r <= PrimLib.BROADCAST and \
+                        dom.check_circle(a) and not dom.reduce_out_exclude(a):
+                    fused.append(a)
+            return fused, False
+
+        def _transpose(dom):
+            if len(dom.ops) != 1 or dom.ops[0].prim != "Transpose":
+                return None
+            fused = []
+            for a, _ in dom.in_relations.items():
+                if a.pattern <= PrimLib.BROADCAST and a.check_circle(dom):
+                    fused.append(a)
+            return fused, True
+
+        changed = True
+        while changed:
+            changed = self.fuse(_reshape)
+            changed = self.fuse(_elemwise_depth) or changed
+            changed = self.fuse(_elemwise_width) or changed
+            changed = self.fuse(_reduce_depth) or changed
+            changed = self.fuse(_reduce_width) or changed
+            changed = self.fuse(_broadcast_depth) or changed
+            changed = self.fuse(_broadcast_width) or changed
+            if use_poly_reduce:
+                changed = self.fuse(_reduce_output) or changed
+        self.fuse(_transpose)
+
+        # The reshape should not be output node
+        # Note: after this function, the input output relation is not maintained.
+        self.split_output_reshapes()
+
+        subgraphs, graphmodes = self.to_subgraphs()
+        return subgraphs, graphmodes
+
+    def split_output_reshapes(self):
+        """Force split the output reshapes into other new """
+        new_areas = []
+        for area in self.areas:
+            out_reshape_ops = [op for op in area.ops if PrimLib.iter_type(op) == PrimLib.RESHAPE]
+            remain_ops = [op for op in area.ops if op not in out_reshape_ops]
+            if not remain_ops or not out_reshape_ops:
+                continue
+            changed = True
+            while changed:
+                changed = False
+                for op in out_reshape_ops:
+                    if any([to_op in remain_ops for to_op in op.output.to_ops]):
+                        out_reshape_ops.remove(op)
+                        remain_ops.append(op)
+                        changed = True
+                        break
+            if out_reshape_ops:
+                for op in out_reshape_ops:
+                    new_areas.append(self.Area(op, False))
+                area.ops = remain_ops
+                if len(remain_ops) == 1:
+                    area.set_default_mode()
+        if new_areas:
+            self.areas += new_areas
 
 
 def split(graph):
+    """Split graph"""
     return GraphSplitByPattern(graph).split()

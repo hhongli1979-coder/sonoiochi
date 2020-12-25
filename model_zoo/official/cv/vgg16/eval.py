@@ -121,7 +121,7 @@ def test(cloud_args=None):
     args = parse_args(cloud_args)
     context.set_context(mode=context.GRAPH_MODE, enable_auto_mixed_precision=True,
                         device_target=args.device_target, save_graphs=False)
-    if os.getenv('DEVICE_ID', "not_set").isdigit():
+    if os.getenv('DEVICE_ID', "not_set").isdigit() and args.device_target == "Ascend":
         context.set_context(device_id=int(os.getenv('DEVICE_ID')))
 
     args.outputs_dir = os.path.join(args.log_path,
@@ -159,7 +159,7 @@ def test(cloud_args=None):
 
         for model in args.models:
             dataset = classification_dataset(args.data_path, args.image_size, args.per_batch_size, mode='eval')
-            eval_dataloader = dataset.create_tuple_iterator(output_numpy=True)
+            eval_dataloader = dataset.create_tuple_iterator(output_numpy=True, num_epochs=1)
             network = vgg16(args.num_classes, args, phase="test")
 
             # pre_trained

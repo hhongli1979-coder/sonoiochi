@@ -19,15 +19,19 @@
 #include <limits>
 #include <utility>
 #include "./securec.h"
+#include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/system_pool.h"
-#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {
 Status CircularPool::AddOneArena() {
   Status rc;
   std::shared_ptr<Arena> b;
+#ifdef ENABLE_GPUQUE
+  RETURN_IF_NOT_OK(Arena::CreateArena(&b, arena_size_, is_cuda_malloc_));
+#else
   RETURN_IF_NOT_OK(Arena::CreateArena(&b, arena_size_));
+#endif
   tail_ = b.get();
   cur_size_in_mb_ += arena_size_;
   mem_segments_.push_back(std::move(b));
@@ -133,12 +137,13 @@ void CircularPool::Deallocate(void *p) {
   // Lock in the chain in shared mode and find out which
   // segment it comes from
   SharedLock lock(&rw_lock_);
-  auto it = std::find_if(mem_segments_.begin(), mem_segments_.end(), [p](std::shared_ptr<Arena> &b) -> bool {
+  auto it = std::find_if(mem_segments_.begin(), mem_segments_.end(), [this, p](std::shared_ptr<Arena> &b) -> bool {
     char *q = reinterpret_cast<char *>(p);
-    char *base = const_cast<char *>(reinterpret_cast<const char *>(b->get_base_addr()));
-    return (q > base && q < base + b->get_max_size());
+    auto *base = reinterpret_cast<const char *>(b->get_base_addr());
+    return (q > base && q < base + arena_size_ * 1048576L);
   });
   lock.Unlock();
+  MS_ASSERT(it != mem_segments_.end());
   it->get()->Deallocate(p);
 }
 
@@ -150,10 +155,10 @@ Status CircularPool::Reallocate(void **pp, size_t old_sz, size_t new_sz) {
   }
   void *p = *pp;
   SharedLock lock(&rw_lock_);
-  auto it = std::find_if(mem_segments_.begin(), mem_segments_.end(), [p](std::shared_ptr<Arena> &b) -> bool {
+  auto it = std::find_if(mem_segments_.begin(), mem_segments_.end(), [this, p](std::shared_ptr<Arena> &b) -> bool {
     char *q = reinterpret_cast<char *>(p);
-    char *base = const_cast<char *>(reinterpret_cast<const char *>(b->get_base_addr()));
-    return (q > base && q < base + b->get_max_size());
+    auto *base = reinterpret_cast<const char *>(b->get_base_addr());
+    return (q > base && q < base + arena_size_ * 1048576L);
   });
   lock.Unlock();
   MS_ASSERT(it != mem_segments_.end());
@@ -193,12 +198,43 @@ int CircularPool::PercentFree() const {
   }
 }
 
+#ifdef ENABLE_GPUQUE
+CircularPool::CircularPool(int max_size_in_gb, int arena_size, bool is_cuda_malloc)
+    : unlimited_(max_size_in_gb <= 0),
+      max_size_in_mb_(unlimited_ ? std::numeric_limits<int32_t>::max() : max_size_in_gb * 1024),
+      arena_size_(arena_size),
+      is_cuda_malloc_(is_cuda_malloc),
+      cur_size_in_mb_(0) {}
+#else
 CircularPool::CircularPool(int max_size_in_gb, int arena_size)
     : unlimited_(max_size_in_gb <= 0),
       max_size_in_mb_(unlimited_ ? std::numeric_limits<int32_t>::max() : max_size_in_gb * 1024),
       arena_size_(arena_size),
       cur_size_in_mb_(0) {}
+#endif
 
+#ifdef ENABLE_GPUQUE
+Status CircularPool::CreateCircularPool(std::shared_ptr<MemoryPool> *out_pool, int max_size_in_gb, int arena_size,
+                                        bool createOneArena, bool is_cuda_malloc) {
+  Status rc;
+  if (out_pool == nullptr) {
+    RETURN_STATUS_UNEXPECTED("pPool is null");
+  }
+  auto pool = new (std::nothrow) CircularPool(max_size_in_gb, arena_size, is_cuda_malloc);
+  if (pool == nullptr) {
+    return Status(StatusCode::kOutOfMemory);
+  }
+  if (createOneArena) {
+    rc = pool->AddOneArena();
+  }
+  if (rc.IsOk()) {
+    (*out_pool).reset(pool);
+  } else {
+    delete pool;
+  }
+  return rc;
+}
+#else
 Status CircularPool::CreateCircularPool(std::shared_ptr<MemoryPool> *out_pool, int max_size_in_gb, int arena_size,
                                         bool createOneArena) {
   Status rc;
@@ -219,6 +255,7 @@ Status CircularPool::CreateCircularPool(std::shared_ptr<MemoryPool> *out_pool, i
   }
   return rc;
 }
+#endif
 
 CircularPool::~CircularPool() = default;
 }  // namespace dataset

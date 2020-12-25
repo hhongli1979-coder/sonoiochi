@@ -18,7 +18,7 @@
 #include <unordered_map>
 #include <memory>
 #include "tools/converter/legacy_optimizer/fusion/quant_cast_fusion_pass.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "securec/include/securec.h"
 #include "tools/common/graph_util.h"
 #include "include/errorcode.h"
@@ -62,7 +62,7 @@ STATUS QuantCastFusionPass::DoFusion(MetaGraphT *graph, const std::string &patte
   auto dstAttr = dstNode->primitive->value.AsQuantDTypeCast();
   MS_ASSERT(srcAttr != nullptr);
   MS_ASSERT(dstAttr != nullptr);
-  if (srcAttr->dstT != dstAttr->srcT || srcAttr->srcT != dstAttr->dstT) {
+  if (srcAttr->dstT != dstAttr->srcT) {
     MS_LOG(ERROR) << "srcNode and dstNode can not been fused";
     return RET_ERROR;
   }
@@ -73,10 +73,14 @@ STATUS QuantCastFusionPass::DoFusion(MetaGraphT *graph, const std::string &patte
     return status;
   }
 
-  status = IsolateOneWayNode(graph, dstPath->nodeIdx);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "IsolateOneWayNode failed, node: " << dstNode->name.c_str() << ", error: " << status;
-    return status;
+  if (srcAttr->srcT == dstAttr->dstT) {
+    status = IsolateOneWayNode(graph, dstPath->nodeIdx);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "IsolateOneWayNode failed, node: " << dstNode->name.c_str() << ", error: " << status;
+      return status;
+    }
+  } else {
+    dstAttr->srcT = srcAttr->srcT;
   }
 
   return RET_OK;
@@ -111,7 +115,7 @@ STATUS QuantCastFusionPass::DefinePattern() {
     srcOp->types = {schema::PrimitiveType_QuantDTypeCast};
     auto formatOp = std::make_shared<PatternOp>();
     formatOp->id = kFormatTransOp;
-    formatOp->types = {schema::PrimitiveType_Nhwc2Nchw, schema::PrimitiveType_Nchw2Nhwc};
+    formatOp->types = {PrimitiveType_Transpose};
     formatOp->left = srcOp;
     auto dstOp = std::make_shared<PatternOp>();
     dstOp->id = kQuantCastDstOp;
