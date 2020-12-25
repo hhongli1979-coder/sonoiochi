@@ -2629,12 +2629,12 @@ void PynativeExecutor::PyTensorToDeviceInner(const py::object &object) {
   MS_EXCEPTION_IF_NULL(runtime_instance);
   runtime_instance->Init();
   auto device_address =
-    runtime_instance->CreateDeviceAddress(nullptr, tensor_ptr->nbytes(), kOpFormat_NCHW, tensor_ptr->data_type());
+    runtime_instance->CreateDeviceAddress(nullptr, tensor_ptr->data().nbytes(), kOpFormat_NCHW, tensor_ptr->data_type());
   MS_LOG(INFO) << "------create device address------";
   tensor_ptr->set_device_address(device_address);
-  runtime_instance->AllocateMemFromMemPool(device_address, tensor_ptr->nbytes());
+  runtime_instance->AllocateMemFromMemPool(device_address, tensor_ptr->data().nbytes());
   MS_LOG(INFO) << "------malloc mem------";
-  if (!device_address->AsyncHostToDevice(tensor_ptr->shape(), tensor_ptr->nbytes(), tensor_ptr->data_type(),
+  if (!device_address->AsyncHostToDevice(tensor_ptr->shape(), tensor_ptr->data().nbytes(), tensor_ptr->data_type(),
                                          tensor_ptr->data_c())) {
     MS_LOG(EXCEPTION) << "Sync data to device failed";
   }
