@@ -105,6 +105,7 @@ def test_insert_gradient_of():
             self.gather(self.damping, self.cov_step, 0)
             out = P.ReLU()(x)
             out = self.getG(out)
+            out = self.getG(out)
             return out
 
     net = InsertGradientNet()
