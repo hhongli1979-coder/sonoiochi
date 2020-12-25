@@ -46,7 +46,6 @@ int NodeManager::NextRankId(const RegisterMessage &register_message) {
     nodes_info_[node_id] = node_info;
     MS_LOG(INFO) << "The server node id:" << node_id << ",node ip: " << node_info.ip_ << ",node port:" << port
                  << " assign rank id:" << rank_id;
-
   } else if (register_message.role() == NodeRole::WORKER) {
     rank_id = ++next_worker_rank_id_;
     NodeInfo node_info;
@@ -68,6 +67,10 @@ void NodeManager::UpdateHeartbeat(const std::string &node_id) {
   MS_LOG(INFO) << "The node role: " << CommUtil::NodeRoleToString(node_info.node_role_) << ", the node id:" << node_id
                << ", the node rank id:" << node_info.rank_id_ << " the current time is: " << current_time.tv_sec;
 }
+
+void NodeManager::UpdateNodeFinishState(const std::string &node_id) { heartbeats_finish_nodes_.insert(node_id); }
+
+bool NodeManager::CheckNodesFinishState() { return heartbeats_finish_nodes_.size() == nodes_info_.size(); }
 
 std::vector<ServersMeta> NodeManager::FetchServersMeta() {
   std::vector<ServersMeta> servers_meta_list;
@@ -131,7 +134,11 @@ bool NodeManager::is_cluster_finish() { return is_cluster_finish_.load(); }
 
 bool NodeManager::is_cluster_ready() { return is_cluster_ready_.load(); }
 
-bool NodeManager::is_cluster_timeout() { return is_cluster_timeout_; }
+bool NodeManager::is_cluster_timeout() { return is_cluster_timeout_.load(); }
+
+bool NodeManager::is_node_timeout() { return is_node_timeout_.load(); }
+
+void NodeManager::set_cluster_timeout(bool is_cluster_timeout) { is_cluster_timeout_ = is_cluster_timeout; }
 }  // namespace core
 }  // namespace ps
 }  // namespace mindspore

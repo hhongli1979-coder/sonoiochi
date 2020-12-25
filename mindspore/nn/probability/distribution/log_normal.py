@@ -76,16 +76,16 @@ class LogNormal(msd.TransformedDistribution):
         >>> # Similar calls can be made to other probability functions
         >>> # by replacing 'prob' by the name of the function.
         >>> ans = n1.prob(value)
-        >>> print(ans)
-        [0.07528435 0.04222769 0.02969363]
+        >>> print(ans.shape)
+        (3,)
         >>> # Evaluate with respect to distribution b.
         >>> ans = n1.prob(value, loc_b, scale_b)
-        >>> print(ans)
-        [0.24197072 0.13022715 0.0664096 ]
+        >>> print(ans.shape)
+        (3,)
         >>> # `loc` and `scale` must be passed in during function calls since they were not passed in construct.
         >>> ans = n2.prob(value, loc_a, scale_a)
-        >>> print(ans)
-        [0.12098535 0.08056299 0.06006904]
+        >>> print(ans.shape)
+        (3,)
         >>> # Functions `mean`, `sd`, `var`, and `entropy` have the same arguments.
         >>> # Args:
         >>> #     loc (Tensor): the loc of distribution. Default: None. If `loc` is passed in as None,
@@ -94,15 +94,15 @@ class LogNormal(msd.TransformedDistribution):
         >>> #         the standard deviation of the underlying Normal distribution will be used.
         >>> # Example of `mean`. `sd`, `var`, and `entropy` are similar.
         >>> ans = n1.mean()
-        >>> print(ans)
-        59874.14
+        >>> print(ans.shape)
+        ()
         >>> ans = n1.mean(loc_b, scale_b)
-        >>> print(ans)
-        [ 4.481689  8.372897 20.085537]
+        >>> print(ans.shape)
+        (3,)
         >>> # `loc` and `scale` must be passed in during function calls since they were not passed in construct.
         >>> ans = n2.mean(loc_a, scale_a)
-        >>> print(ans)
-        [54.59815 54.59815 54.59815]
+        >>> print(ans.shape)
+        (3,)
         >>> # Interfaces of 'kl_loss' and 'cross_entropy' are the same:
         >>> # Args:
         >>> #     dist (str): the type of the distributions. Only "Normal" is supported.
@@ -114,15 +114,15 @@ class LogNormal(msd.TransformedDistribution):
         >>> #         the standard deviation of the underlying Normal distribution will be used.
         >>> # Examples of `kl_loss`. `cross_entropy` is similar.
         >>> ans = n1.kl_loss('LogNormal', loc_b, scale_b)
-        >>> print(ans)
-        [8.113706  2.963615  1.3068528]
+        >>> print(ans.shape)
+        (3,)
         >>> ans = n1.kl_loss('LogNormal', loc_b, scale_b, loc_a, scale_a)
-        >>> print(ans)
-        [1.3068528  0.32342905 0.125     ]
+        >>> print(ans.shape)
+        (3,)
         >>> # Additional `loc` and `scale` must be passed in since they were not passed in construct.
         >>> ans = n2.kl_loss('LogNormal', loc_b, scale_b, loc_a, scale_a)
-        >>> print(ans)
-        [1.3068528  0.32342905 0.125     ]
+        >>> print(ans.shape)
+        (3,)
         >>> # Examples of `sample`.
         >>> # Args:
         >>> #     shape (tuple): the shape of the sample. Default: ()
@@ -165,27 +165,35 @@ class LogNormal(msd.TransformedDistribution):
         self.log_2pi = np.log(2 * np.pi)
 
         #ops needed for the class
+        self.dtypeop = P.DType()
         self.exp = exp_generic
         self.expm1 = P.Expm1()
         self.log = log_generic
         self.const = P.ScalarToArray()
         self.erf = P.Erf()
         self.fill = P.Fill()
+        self.greater = P.Greater()
+        self.select = P.Select()
         self.shape = P.Shape()
         self.sq = P.Square()
         self.sqrt = P.Sqrt()
         self.cast = P.Cast()
         self.squeeze = P.Squeeze(0)
-        self.zeroslike = P.ZerosLike()
 
     @property
     def loc(self):
-        """Distribution parameter for the pre-transformed mean."""
+        """
+        Distribution parameter for the pre-transformed mean
+        after casting to dtype.
+        """
         return self._loc
 
     @property
     def scale(self):
-        """Distribution parameter for the pre-transformed standard deviation."""
+        """
+        Distribution parameter for the pre-transformed standard deviation
+        after casting to dtype.
+        """
         return self._scale
 
     def _get_dist_type(self):
@@ -254,7 +262,12 @@ class LogNormal(msd.TransformedDistribution):
         """
         mean, sd = self._check_param_type(loc, scale)
         inverse_value = self.bijector("inverse", value)
-        return self.distribution("cdf", inverse_value, mean, sd)
+        cdf = self.distribution("cdf", inverse_value, mean, sd)
+
+        # to increase numerical stability, set cdf = 0 when value <= 0
+        zeros = self.fill(self.dtypeop(cdf), self.shape(cdf), 0.0)
+
+        return self.select(self.greater(value, 0.), cdf, zeros)
 
     def _log_prob(self, value, loc=None, scale=None):
         r"""

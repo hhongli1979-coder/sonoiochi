@@ -146,11 +146,7 @@ void TcpClient::StopEventBase() {
   MS_LOG(INFO) << "Stop tcp client event base!";
   int ret = event_base_loopbreak(event_base_);
   if (ret != 0) {
-    MS_LOG(EXCEPTION) << "Event base loop break failed!";
-  }
-  if (event_base_) {
-    event_base_free(event_base_);
-    event_base_ = nullptr;
+    MS_LOG(ERROR) << "Event base loop break failed!";
   }
 }
 
@@ -284,7 +280,6 @@ void TcpClient::StartTimer(const uint32_t &time) {
 void TcpClient::set_timer_callback(const OnTimer &timer) { on_timer_callback_ = timer; }
 
 const event_base &TcpClient::eventbase() { return *event_base_; }
-
 }  // namespace core
 }  // namespace ps
 }  // namespace mindspore

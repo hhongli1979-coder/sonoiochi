@@ -15,7 +15,6 @@
 
 #include <iostream>
 #include <memory>
-
 #include "mindspore/core/utils/log_adapter.h"
 #include "DvppCommon.h"
 #include "CommonDataType.h"
@@ -25,9 +24,9 @@ static auto g_picDescDeleter = [](acldvppPicDesc *picDesc) { acldvppDestroyPicDe
 static auto g_roiConfigDeleter = [](acldvppRoiConfig *p) { acldvppDestroyRoiConfig(p); };
 static auto g_jpegeConfigDeleter = [](acldvppJpegeConfig *p) { acldvppDestroyJpegeConfig(p); };
 
-DvppCommon::DvppCommon(aclrtStream dvppStream) { dvppStream_ = dvppStream; }
+DvppCommon::DvppCommon(aclrtStream dvppStream) : dvppStream_(dvppStream) {}
 
-DvppCommon::DvppCommon(const VdecConfig &vdecConfig) { vdecConfig_ = vdecConfig; }
+DvppCommon::DvppCommon(const VdecConfig &vdecConfig) : vdecConfig_(vdecConfig) {}
 
 /*
  * @description: Create a channel for processing image data,
@@ -380,12 +379,12 @@ APP_ERROR DvppCommon::CheckResizeParams(const DvppDataInfo &input, const DvppDat
   }
   if (((float)output.height / input.height) < MIN_RESIZE_SCALE ||
       ((float)output.height / input.height) > MAX_RESIZE_SCALE) {
-    MS_LOG(ERROR) << "Resize scale should be in range [1/16, 32], which is " << (output.height / input.height) << ".";
+    MS_LOG(ERROR) << "Resize scale should be in range [1/16, 16], which is " << (output.height / input.height) << ".";
     return APP_ERR_COMM_INVALID_PARAM;
   }
   if (((float)output.width / input.width) < MIN_RESIZE_SCALE ||
       ((float)output.width / input.width) > MAX_RESIZE_SCALE) {
-    MS_LOG(ERROR) << "Resize scale should be in range [1/16, 32], which is " << (output.width / input.width) << ".";
+    MS_LOG(ERROR) << "Resize scale should be in range [1/16, 16], which is " << (output.width / input.width) << ".";
     return APP_ERR_COMM_INVALID_PARAM;
   }
   return APP_ERR_OK;

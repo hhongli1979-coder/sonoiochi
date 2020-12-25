@@ -29,6 +29,7 @@
 #include "utils/ms_context.h"
 #include "utils/primitive_utils.h"
 #include "pipeline/jit/resource.h"
+#include "pipeline/pynative/pynative_execute.h"
 
 namespace mindspore {
 namespace {
@@ -53,9 +54,18 @@ std::map<std::string, py::object> PrimitivePy::hook_grad_;
 
 PrimitivePy::PrimitivePy(const py::str &name, const py::object &python_obj)
     : Primitive(name, false), python_obj_(python_obj), signatures_() {
-  pipeline::Resource::RecordPrimitivePy(this);
+  auto &mem_cleaner = pipeline::Resource::mem_cleaner();
+  mem_cleaner.RecordPrimitivePy(this);
+  if (mem_cleaner.IsInPynativeConstructProcess() && !mem_cleaner.IsInPynativeEndGraphProcess()) {
+    mem_cleaner.RecordPynativeShortLifePrimitivePy(this);
+  }
 }
-PrimitivePy::~PrimitivePy() { pipeline::Resource::ErasePrimitivePy(this); }
+PrimitivePy::~PrimitivePy() {
+  // Erase primitive here to set released flag false, to avoid calling released pointer when clear primitives in
+  // resource.
+  pipeline::Resource::mem_cleaner().ErasePrimitivePy(this);
+  MS_LOG(DEBUG) << "Release:" << ToString();
+}
 void PrimitivePy::SetPyObj(const py::object &obj) { python_obj_ = obj; }
 void PrimitivePy::set_signatures(const std::vector<Signature> &signatures) {
   signatures_ = signatures;
@@ -171,11 +181,27 @@ BaseRef PrimitivePy::RunHookFunction(const VectorRef &args) const {
   bool is_bprop = this->HasAttr(kBpropAttrName);
   if (is_bprop) {
     SyncData(py_args);
+    auto size = py_args.size();
+    py::tuple input_args(size - 2);
+    for (size_t i = 0; i < size - 2; ++i) {
+      input_args[i] = py_args[i];
+    }
     py::tuple convert_args(py_args.size());
     ConvertCTensorToPyTensor(py_args, &convert_args);
-    py::object grads_obj = hook_(*convert_args);
-    py::tuple grads = check_bprop_out(grads_obj, py_args);
-    return std::make_shared<PyObjectRef>(grads);
+    auto inst = pynative::PynativeExecutor::GetInstance();
+    MS_EXCEPTION_IF_NULL(inst);
+    try {
+      MS_LOG(DEBUG) << "Run bprop function start";
+      inst->NewGraph(hook_, input_args.cast<py::args>());
+      py::object grads_obj = hook_(*convert_args);
+      py::tuple grads = check_bprop_out(grads_obj, py_args);
+      inst->EndGraph(hook_, grads_obj, input_args.cast<py::args>());
+      MS_LOG(DEBUG) << "Run bprop function end";
+      return std::make_shared<PyObjectRef>(grads);
+    } catch (std::exception &bt) {
+      inst->ClearRes();
+      std::rethrow_exception(std::current_exception());
+    }
   }
   SyncData(py_args[2]);
   bool is_cell = this->HasAttr(kCellHookAttrName);

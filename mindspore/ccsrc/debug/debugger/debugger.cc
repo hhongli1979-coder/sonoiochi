@@ -72,6 +72,7 @@ Debugger::Debugger()
       initial_suspend_(true),
       not_dataset_graph_sum_(0),
       version_("") {
+  CheckDebuggerEnabledParam();
   if (CheckDebuggerEnabled()) {
     // configure partial memory reuse
     partial_memory_ = CheckDebuggerPartialMemoryEnabled();
@@ -86,8 +87,9 @@ Debugger::Debugger()
         << "Partial Memory Reuse is enabled. Note: 1. Please only set watchpoints before running the first "
            "step. 2. Tensor values are only available for nodes that are watched by any watchpoint.";
     } else {
-      MS_LOG(INFO) << "Memory Reuse is disabled. Set environment variable MS_DEBUGGER_PARTIAL_MEM=1 to reduce memory "
-                      "usage for large models.";
+      MS_LOG(WARNING)
+        << "Memory Reuse is disabled. Set environment variable MS_DEBUGGER_PARTIAL_MEM=1 to reduce memory "
+           "usage for large models.";
     }
   }
 }
@@ -221,13 +223,28 @@ bool Debugger::CheckDebuggerDumpEnabled() {
 
 bool Debugger::CheckDebuggerEnabled() {
   // get env variables to configure debugger
-  const char *env_enable_str = std::getenv("ENABLE_MS_DEBUGGER");
-  if (env_enable_str != nullptr) {
-    if (std::strcmp(env_enable_str, "1") == 0) {
+  const char *env_enable_char = std::getenv("ENABLE_MS_DEBUGGER");
+  if (env_enable_char != nullptr) {
+    std::string env_enable_str = env_enable_char;
+    (void)std::transform(env_enable_str.begin(), env_enable_str.end(), env_enable_str.begin(), ::tolower);
+    if (env_enable_str == "1" || env_enable_str == "true") {
       return true;
     }
   }
   return false;
+}
+
+void Debugger::CheckDebuggerEnabledParam() {
+  // check the value of env variable ENABLE_MS_DEBUGGER
+  const char *env_enable_char = std::getenv("ENABLE_MS_DEBUGGER");
+  if (env_enable_char != nullptr) {
+    std::string env_enable_str = env_enable_char;
+    (void)std::transform(env_enable_str.begin(), env_enable_str.end(), env_enable_str.begin(), ::tolower);
+    if (env_enable_str != "0" && env_enable_str != "1" && env_enable_str != "false" && env_enable_str != "true") {
+      MS_LOG(WARNING) << "Env variable ENABLE_MS_DEBUGGER should be True/False/1/0 (case insensitive), but get: "
+                      << env_enable_str;
+    }
+  }
 }
 
 bool Debugger::CheckDebuggerPartialMemoryEnabled() {
@@ -719,7 +736,7 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
   std::vector<std::string> name;
   std::vector<std::string> ret_name;
   std::vector<char *> data_ptr;
-  std::vector<unsigned int> data_size;
+  std::vector<ssize_t> data_size;
   std::vector<TypePtr> dtype;
   std::vector<std::vector<int64_t>> shape;
 
@@ -732,7 +749,7 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
   unsigned int result_index = 0;
 
   for (auto tensor : tensors) {
-    int size_iter = 0;
+    ssize_t size_iter = 0;
     if (result_index >= ret_name.size() || ret_name[result_index] != GetTensorFullName(tensor)) {
       TensorProto tensor_item;
       tensor_item.set_finished(true);
@@ -740,9 +757,9 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
       tensor_list.push_back(tensor_item);
       continue;
     }
-    int tensor_size = data_size[result_index];
+    ssize_t tensor_size = data_size[result_index];
     while (size_iter < tensor_size) {
-      int chunk_size = CHUNK_SIZE;
+      ssize_t chunk_size = CHUNK_SIZE;
       TensorProto tensor_item;
       tensor_item.set_finished(false);
       if (tensor_size - size_iter <= CHUNK_SIZE) {
@@ -1161,11 +1178,8 @@ void Debugger::LoadGraphOutputs() {
       }
     }
     for (size_t j = 0; j < output_size; ++j) {
-      auto kernel_info = static_cast<device::KernelInfo *>(node->kernel_info());
-      MS_EXCEPTION_IF_NULL(kernel_info);
-      auto addr_test = kernel_info->GetOutputAddr(j);
-      if (addr_test == nullptr) {
-        MS_LOG(INFO) << "Cannot find output addr for slot " << j << " for " << kernel_name;
+      if (!AnfAlgo::OutputAddrExist(node, j)) {
+        MS_LOG(INFO) << "Cannot find output addr for slot " << j << " for " << node->fullname_with_scope();
         continue;
       }
       auto addr = AnfAlgo::GetOutputAddr(node, j);

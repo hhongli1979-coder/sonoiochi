@@ -45,10 +45,14 @@ def _check_input_dtype(param_name, input_dtype, allow_dtypes, cls_name):
 
 class ReduceLogSumExp(Cell):
     r"""
-    Reduce a dimension of a tensor by calculating exponential for all elements in the dimension,
+    Reduces a dimension of a tensor by calculating exponential for all elements in the dimension,
     then calculate logarithm of the sum.
 
     The dtype of the tensor to be reduced is number.
+
+    .. math::
+
+        ReduceLogSumExp(x) = \log(\sum(e^x))
 
     Args:
         axis (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
@@ -158,7 +162,7 @@ class Range(Cell):
 
 class LGamma(Cell):
     r"""
-    Calculate LGamma using Lanczos' approximation refering to "A Precision Approximationof the Gamma Function".
+    Calculates LGamma using Lanczos' approximation refering to "A Precision Approximationof the Gamma Function".
     The algorithm is:
 
     .. math::
@@ -284,7 +288,7 @@ class LGamma(Cell):
 
 class DiGamma(Cell):
     r"""
-    Calculate Digamma using Lanczos' approximation refering to "A Precision Approximationof the Gamma Function".
+    Calculates Digamma using Lanczos' approximation refering to "A Precision Approximationof the Gamma Function".
     The algorithm is:
 
     .. math::
@@ -549,7 +553,7 @@ def _IgammacContinuedFraction(ax, x, a, enabled):
 
 class IGamma(Cell):
     r"""
-    Calculate lower regularized incomplete Gamma function.
+    Calculates lower regularized incomplete Gamma function.
     The lower regularized incomplete Gamma function is defined as:
 
     .. math::
@@ -565,7 +569,7 @@ class IGamma(Cell):
     Above :math:`Q(a, x)` is the upper regularized complete Gamma function.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Inputs:
         - **a** (Tensor) - The input tensor. With float32 data type. `a` should have
@@ -619,8 +623,8 @@ class IGamma(Cell):
         use_igammac = self.logicaland(self.greater(x, 1), self.greater(x, a))
         ax = a * self.log(x) - x - self.lgamma(a)
         para_shape = self.shape(ax)
-        broadcastto = P.BroadcastTo(para_shape)
         if para_shape != ():
+            broadcastto = P.BroadcastTo(para_shape)
             x = broadcastto(x)
             a = broadcastto(a)
         x_is_zero = self.equal(x, 0)
@@ -694,8 +698,8 @@ class LBeta(Cell):
         _check_input_dtype("y", y_dtype, x_dtype, self.cls_name)
         x_plus_y = x + y
         para_shape = self.shape(x_plus_y)
-        broadcastto = P.BroadcastTo(para_shape)
         if para_shape != ():
+            broadcastto = P.BroadcastTo(para_shape)
             x = broadcastto(x)
             y = broadcastto(y)
         comp_less = self.less(x, y)
@@ -886,7 +890,7 @@ class MatMul(Cell):
 
 class Moments(Cell):
     """
-    Calculate the mean and variance of `x`.
+    Calculates the mean and variance of `x`.
 
     Args:
         axis (Union[int, tuple(int)]): Calculates the mean and variance along the specified axis. Default: ().
@@ -950,7 +954,7 @@ class Moments(Cell):
 
 class MatInverse(Cell):
     """
-    Calculate the inverse of Positive-Definite Hermitian matrix using Cholesky decomposition.
+    Calculates the inverse of Positive-Definite Hermitian matrix using Cholesky decomposition.
 
     Supported Platforms:
         ``GPU``
@@ -987,7 +991,7 @@ class MatInverse(Cell):
 
 class MatDet(Cell):
     """
-    Calculate the determinant of Positive-Definite Hermitian matrix using Cholesky decomposition.
+    Calculates the determinant of Positive-Definite Hermitian matrix using Cholesky decomposition.
 
     Supported Platforms:
         ``GPU``

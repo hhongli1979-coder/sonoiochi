@@ -23,6 +23,7 @@
 #include "minddata/dataset/kernels/image/dvpp/utils/CommonDataType.h"
 #include "minddata/dataset/core/data_type.h"
 #include "minddata/dataset/kernels/image/dvpp/dvpp_decode_resize_crop_jpeg_op.h"
+#include "include/api/context.h"
 
 namespace mindspore {
 namespace dataset {
@@ -44,7 +45,7 @@ Status DvppDecodeResizeCropJpegOp::Compute(const std::shared_ptr<Tensor> &input,
     // applied on device
     ResourceInfo resource;
     resource.aclConfigPath = "";
-    resource.deviceIds.insert(0);  // 0 is device id which should be refined later!
+    resource.deviceIds.insert(api::Context::Instance().GetDeviceID());
     std::shared_ptr<ResourceManager> instance = ResourceManager::GetInstance();
     APP_ERROR ret = instance->InitResource(resource);
     if (ret != APP_ERR_OK) {
@@ -72,7 +73,7 @@ Status DvppDecodeResizeCropJpegOp::Compute(const std::shared_ptr<Tensor> &input,
     // Third part end where we execute the core function of dvpp
     auto data = std::static_pointer_cast<unsigned char>(process.Get_Memory_Data());
     unsigned char *ret_ptr = data.get();
-    std::shared_ptr(DvppDataInfo) CropOut = process.Get_Device_Memory_Data();
+    std::shared_ptr<DvppDataInfo> CropOut = process.Get_Device_Memory_Data();
     dsize_t dvpp_length = CropOut->dataSize;
     const TensorShape dvpp_shape({dvpp_length, 1, 1});
     const DataType dvpp_data_type(DataType::DE_UINT8);
@@ -82,6 +83,7 @@ Status DvppDecodeResizeCropJpegOp::Compute(const std::shared_ptr<Tensor> &input,
       RETURN_STATUS_UNEXPECTED(error);
     }
     process.device_memory_release();
+    process.Release();
     // Last part end where we transform the processed data into a tensor which can be applied in later units.
   } catch (const cv::Exception &e) {
     std::string error = "[ERROR] Fail in DvppDecodeResizeCropJpegOp:" + std::string(e.what());
