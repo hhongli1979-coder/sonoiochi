@@ -40,6 +40,7 @@ extern const char ATTR_MIN_SHAPE[];
 extern const char ATTR_MAX_SHAPE[];
 extern const char ATTR_MIN_VALUE[];
 extern const char ATTR_MAX_VALUE[];
+extern const char ATTR_NO_BROADEN[];
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_UTILS_FLAGS_H

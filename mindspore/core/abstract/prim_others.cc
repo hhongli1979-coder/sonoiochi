@@ -165,22 +165,20 @@ AbstractBasePtr InferImplStateSetItem(const AnalysisEnginePtr &, const Primitive
 AbstractBasePtr InferImplDepend(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const AbstractBasePtrList &args_spec_list) {
   if (args_spec_list.empty()) {
-    MS_LOG(EXCEPTION) << primitive->name() << " input args size should be at lest 1, but got 0";
+    MS_LOG(EXCEPTION) << primitive->name() << " input args size should be at least 1, but got 0";
   }
-  auto depends = args_spec_list[0];
-  // Don't broaden as it may be the form of Depend(ValueNode, CNodeWithIsolateNodesPropagate),
-  // so the CNode use this Depend() as input may depend on the constant value in the ValueNode.
-  return depends;
+  if (primitive->GetAttr(ATTR_NO_BROADEN) != nullptr) {
+    return args_spec_list[0];
+  }
+  return args_spec_list[0]->Broaden();
 }
 
 AbstractBasePtr InferImplUpdateState(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const AbstractBasePtrList &args_spec_list) {
   if (args_spec_list.empty()) {
-    MS_LOG(EXCEPTION) << primitive->name() << " input args size should be at lest 1, but got 0";
+    MS_LOG(EXCEPTION) << primitive->name() << " input args size should be at least 1, but got 0";
   }
-  // TODO(XXX): check first arg type should be State.
-  auto state = args_spec_list[0]->Broaden();
-  return state;
+  return args_spec_list[0]->Broaden();
 }
 
 AbstractBasePtr InferImplControlDepend(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
