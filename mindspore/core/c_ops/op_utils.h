@@ -196,6 +196,7 @@ constexpr auto kConstantValue = "constant_value";
 constexpr auto kSizeSplits = "size_splits";
 constexpr auto kDims = "dims";
 constexpr auto kPaddingMode = "padding_mode";
+constexpr auto kLargest = "largest";
 
 const std::set<TypeId> common_valid_types = {
   kNumberTypeInt8,   kNumberTypeInt16,  kNumberTypeInt32,   kNumberTypeInt64,   kNumberTypeUInt8,  kNumberTypeUInt16,
