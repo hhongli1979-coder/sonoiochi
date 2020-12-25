@@ -19,7 +19,7 @@
 #include <string>
 #include <memory>
 
-#include "c_ops/conv2d_backprop_input.h"
+#include "c_ops/grad/conv2d_backprop_input.h"
 
 namespace mindspore {
 void Conv2DBackpropInput::Init(int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode,
