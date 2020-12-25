@@ -82,6 +82,9 @@ class KernelRuntime {
   uint8_t *MallocMem(MemType type, size_t size, const DeviceAddressPtr &address) {
     return mem_manager_->MallocMem(type, size, address);
   }
+  bool AllocateMemFromMemPool(const DeviceAddressPtr address, size_t size) {
+    return mem_manager_->MallocMemFromMemPool(address, size);
+  }
   static void GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod, const AnfNodePtr &kernel,
                             AddressPtrList *kernel_inputs, AddressPtrList *kernel_workspaces,
                             AddressPtrList *kernel_outputs);
