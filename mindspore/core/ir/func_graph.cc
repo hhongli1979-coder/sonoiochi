@@ -128,6 +128,12 @@ CNodePtr FuncGraph::NewCNodeInOrder(const std::vector<AnfNodePtr> &inputs) {
   return cnode;
 }
 
+CNodePtr FuncGraph::NewCNodeInFront(const std::vector<AnfNodePtr> &inputs) {
+  CNodePtr cnode = NewCNode(inputs);
+  order_.push_front(cnode);
+  return cnode;
+}
+
 CNodePtr FuncGraph::NewCNodeBefore(const AnfNodePtr &position, const std::vector<AnfNodePtr> &inputs) {
   CNodePtr cnode = NewCNode(inputs);
   auto iter = std::find(order_.begin(), order_.end(), position);
