@@ -75,7 +75,7 @@ int PReluOpenCLKernel::InitWeights() {
   return RET_OK;
 }
 
-int PReluOpenCLKernel::CheckSpecs() {
+int PReluOpenCLKernel::Init() {
   if (in_tensors_.size() != 2 || out_tensors_.size() != 1) {
     MS_LOG(ERROR) << "PRelu Only supported in_tensors_.size=2 and out_tensors_.size()=1 but your in_tensors_.size="
                   << in_tensors_.size() << " out_tensors_.size()=" << out_tensors_.size();
@@ -156,6 +156,6 @@ int PReluOpenCLKernel::Run() {
   return mindspore::lite::RET_OK;
 }
 
-REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_PReLU, OpenCLKernelCreator<PReluOpenCLKernel>)
-REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_PReLU, OpenCLKernelCreator<PReluOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_PReLU, LiteKernelCreator<PReluOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_PReLU, LiteKernelCreator<PReluOpenCLKernel>)
 }  // namespace mindspore::kernel

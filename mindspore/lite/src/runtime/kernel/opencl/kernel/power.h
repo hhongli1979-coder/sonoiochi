@@ -32,7 +32,7 @@ class PowerOpenCLKernel : public OpenCLKernel {
   ~PowerOpenCLKernel() override = default;
 
   int Prepare() override;
-  int CheckSpecs() override;
+  int Init() override;
   void SetConstArgs() override;
   void SetGlobalLocal() override;
   int Run() override;

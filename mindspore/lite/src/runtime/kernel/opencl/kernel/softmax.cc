@@ -42,7 +42,7 @@ std::vector<float> SoftmaxOpenCLKernel::GetMaskForLastChannel(int channels) {
   return mask;
 }
 
-int SoftmaxOpenCLKernel::CheckSpecs() {
+int SoftmaxOpenCLKernel::Init() {
   if (in_tensors_.size() != 1 || out_tensors_.size() != 1) {
     MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
@@ -148,6 +148,6 @@ int SoftmaxOpenCLKernel::Run() {
   return lite::RET_OK;
 }
 
-REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_SoftMax, OpenCLKernelCreator<SoftmaxOpenCLKernel>)
-REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_SoftMax, OpenCLKernelCreator<SoftmaxOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_SoftMax, LiteKernelCreator<SoftmaxOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_SoftMax, LiteKernelCreator<SoftmaxOpenCLKernel>)
 }  // namespace mindspore::kernel

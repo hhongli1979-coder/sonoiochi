@@ -31,7 +31,7 @@ class StridedSliceOpenCLKernel : public OpenCLKernel {
 
   ~StridedSliceOpenCLKernel() override = default;
 
-  int CheckSpecs() override;
+  int Init() override;
 
   int Prepare() override;
   void SetConstArgs() override;

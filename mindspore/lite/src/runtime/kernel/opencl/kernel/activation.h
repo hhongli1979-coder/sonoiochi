@@ -36,7 +36,7 @@ class ActivationOpenCLKernel : public OpenCLKernel {
 
   int Run() override;
   int Prepare() override;
-  int CheckSpecs() override;
+  int Init() override;
   void SetConstArgs() override;
   void SetGlobalLocal() override;
 

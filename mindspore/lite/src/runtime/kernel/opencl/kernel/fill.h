@@ -34,7 +34,7 @@ class FillOpenCLKernel : public OpenCLKernel {
 
   int Prepare() override;
 
-  int CheckSpecs() override;
+  int Init() override;
   void SetConstArgs() override;
   void SetGlobalLocal() override;
 

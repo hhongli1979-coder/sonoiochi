@@ -33,7 +33,7 @@ using mindspore::schema::PrimitiveType_Pad;
 
 namespace mindspore::kernel {
 
-int PadOpenCLKernel::CheckSpecs() {
+int PadOpenCLKernel::Init() {
   auto param = reinterpret_cast<PadParameter *>(op_parameter_);
   MS_ASSERT(param);
   if (in_tensors_.size() != 1) {
@@ -110,6 +110,6 @@ int PadOpenCLKernel::Run() {
   return RET_OK;
 }
 
-REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Pad, OpenCLKernelCreator<PadOpenCLKernel>)
-REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Pad, OpenCLKernelCreator<PadOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Pad, LiteKernelCreator<PadOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Pad, LiteKernelCreator<PadOpenCLKernel>)
 }  // namespace mindspore::kernel

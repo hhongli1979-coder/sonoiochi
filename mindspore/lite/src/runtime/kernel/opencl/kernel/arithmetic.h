@@ -36,7 +36,7 @@ class ArithmeticOpenCLKernel : public OpenCLKernel {
 
   int Run() override;
   int Prepare() override;
-  int CheckSpecs() override;
+  int Init() override;
   int InitWeights() override;
   void SetConstArgs() override;
   void SetGlobalLocal() override;

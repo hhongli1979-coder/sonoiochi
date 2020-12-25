@@ -43,7 +43,7 @@ int CastOpenCLKernel::GetKernelName(std::string *kernel_name, CastParameter *par
   return RET_OK;
 }
 
-int CastOpenCLKernel::CheckSpecs() {
+int CastOpenCLKernel::Init() {
   if (in_tensors_.size() != 1 || out_tensors_.size() != 1) {
     MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
@@ -114,6 +114,6 @@ int CastOpenCLKernel::Run() {
   return RET_OK;
 }
 
-REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Cast, OpenCLKernelCreator<CastOpenCLKernel>)
-REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Cast, OpenCLKernelCreator<CastOpenCLKernel>);
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Cast, LiteKernelCreator<CastOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Cast, LiteKernelCreator<CastOpenCLKernel>);
 }  // namespace mindspore::kernel

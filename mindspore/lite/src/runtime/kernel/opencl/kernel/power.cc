@@ -31,7 +31,7 @@ using mindspore::schema::PrimitiveType_Power;
 
 namespace mindspore::kernel {
 
-int PowerOpenCLKernel::CheckSpecs() {
+int PowerOpenCLKernel::Init() {
   if ((in_tensors_.size() != 1 && in_tensors_.size() != 2) || out_tensors_.size() != 1) {
     MS_LOG(ERROR) << "in size: " << in_tensors_.size() << "out size: " << out_tensors_.size();
     return RET_ERROR;
@@ -175,6 +175,6 @@ int PowerOpenCLKernel::Run() {
   return RET_OK;
 }
 
-REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Power, OpenCLKernelCreator<PowerOpenCLKernel>)
-REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Power, OpenCLKernelCreator<PowerOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Power, LiteKernelCreator<PowerOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Power, LiteKernelCreator<PowerOpenCLKernel>)
 }  // namespace mindspore::kernel

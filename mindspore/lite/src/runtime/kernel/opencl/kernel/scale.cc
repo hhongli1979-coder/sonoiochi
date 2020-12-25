@@ -35,7 +35,7 @@ using mindspore::schema::PrimitiveType_Scale;
 
 namespace mindspore::kernel {
 
-int ScaleOpenCLKernel::CheckSpecs() {
+int ScaleOpenCLKernel::Init() {
   auto *param = reinterpret_cast<const ScaleParameter *>(op_parameter_);
   if (param->activation_type_ != ActType_No && param->activation_type_ != ActType_Relu &&
       param->activation_type_ != ActType_Relu6) {
@@ -250,6 +250,6 @@ int ScaleOpenCLKernel::Run() {
   return RET_OK;
 }
 
-REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Scale, OpenCLKernelCreator<ScaleOpenCLKernel>)
-REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Scale, OpenCLKernelCreator<ScaleOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Scale, LiteKernelCreator<ScaleOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Scale, LiteKernelCreator<ScaleOpenCLKernel>)
 }  // namespace mindspore::kernel

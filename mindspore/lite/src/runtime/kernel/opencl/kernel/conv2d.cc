@@ -44,7 +44,7 @@ namespace mindspore::kernel {
 constexpr size_t CI_TILE = C4NUM;
 constexpr size_t CO_TILE = C4NUM;
 
-int Conv2DOpenCLKernel::CheckSpecs() {
+int Conv2DOpenCLKernel::Init() {
   if (in_tensors_.size() != 2 && in_tensors_.size() != 3) {
     MS_LOG(ERROR) << "Conv2D only supports 2 or 3 input Tensor but get " << in_tensors_.size();
     return RET_ERROR;
@@ -558,7 +558,7 @@ kernel::LiteKernel *OpenCLConvolutionKernelCreator(const std::vector<lite::Tenso
     }
   }
 
-  int ret = kernel->CheckSpecs();
+  int ret = kernel->Init();
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "Init Convolution kernel failed.";
     delete kernel;
