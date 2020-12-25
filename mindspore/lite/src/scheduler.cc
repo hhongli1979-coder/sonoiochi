@@ -514,6 +514,14 @@ void Scheduler::SetKernelTensorDataType(kernel::LiteKernel *kernel) {
   if (kernel->desc().arch != kernel::KERNEL_ARCH::kCPU) {
     return;
   }
+  if (kernel->Type() == schema::PrimitiveType_Equal || kernel->Type() == schema::PrimitiveType_Less ||
+      kernel->Type() == schema::PrimitiveType_Greater || kernel->Type() == schema::PrimitiveType_NotEqual ||
+      kernel->Type() == schema::PrimitiveType_LessEqual || kernel->Type() == schema::PrimitiveType_GreaterEqual) {
+    for (auto tensor : kernel->out_tensors()) {
+      tensor->set_data_type(kNumberTypeBool);
+    }
+    return;
+  }
   if (kernel->desc().data_type == kNumberTypeFloat16) {
     for (auto tensor : kernel->out_tensors()) {
       if (tensor->data_type() == kNumberTypeFloat32) {
