@@ -37,6 +37,8 @@ class BatchToSpace : public PrimitiveC {
   std::vector<std::vector<int64_t>> get_crops() const;
 };
 
+AbstractBasePtr BatchToSpaceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                  const std::vector<AbstractBasePtr> &input_args);
 using PrimBatchToSpacePtr = std::shared_ptr<BatchToSpace>;
 }  // namespace mindspore
 

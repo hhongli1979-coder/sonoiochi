@@ -30,6 +30,10 @@ class PReLU : public PrimitiveC {
   MS_DECLARE_PARENT(PReLU, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr PReLUInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                           const std::vector<AbstractBasePtr> &input_args);
+using PrimPReLUPtr = std::shared_ptr<PReLU>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_PReLU_H_

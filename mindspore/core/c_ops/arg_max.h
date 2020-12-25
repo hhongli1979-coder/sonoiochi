@@ -42,7 +42,7 @@ class ArgMax : public PrimitiveC {
 };
 AbstractBasePtr ArgMaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args);
-using PrimArgMax = std::shared_ptr<ArgMax>;
+using PrimArgMaxPtr = std::shared_ptr<ArgMax>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ARGMAX_H_

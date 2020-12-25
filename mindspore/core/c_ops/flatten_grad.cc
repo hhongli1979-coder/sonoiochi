@@ -17,5 +17,27 @@
 #include "c_ops/flatten_grad.h"
 
 namespace mindspore {
-REGISTER_PRIMITIVE_C(kNameFlattenGrad, FlattenGrad);
+AbstractBasePtr FlattenGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                 const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 2, prim_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  auto input_x = input_args[0]->cast<abstract::AbstractTensorPtr>();
+  MS_EXCEPTION_IF_NULL(input_x);
+  auto input_shape = input_args[1]->cast<abstract::AbstractTuplePtr>();
+  MS_EXCEPTION_IF_NULL(input_shape);
+  auto &shape_dims = input_shape->elements();
+  std::vector<int64_t> out_shape;
+  for (auto &shape_dim : shape_dims) {
+    out_shape.emplace_back(GetValue<int64_t>(shape_dim->BuildValue()));
+  }
+  auto ret = input_x->Broaden();
+  ret->set_shape(std::make_shared<abstract::Shape>(out_shape));
+  return ret;
 }
+REGISTER_PRIMITIVE_EVAL_IMPL(FlattenGrad, prim::kPrimFlattenGrad, FlattenGradInfer);
+REGISTER_PRIMITIVE_C(kNameFlattenGrad, FlattenGrad);
+}  // namespace mindspore

@@ -39,6 +39,6 @@ class L2Normalize : public PrimitiveC {
 };
 AbstractBasePtr L2NormalizeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args);
-using PrimL2Normalize = std::shared_ptr<L2Normalize>;
+using PrimL2NormalizePtr = std::shared_ptr<L2Normalize>;
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_L2NORMALIZE_H_

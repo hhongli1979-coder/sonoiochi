@@ -33,6 +33,10 @@ class Minimum : public PrimitiveC {
   MS_DECLARE_PARENT(Minimum, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr MinimumInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                             const std::vector<AbstractBasePtr> &input_args);
+using PrimMinimumPtr = std::shared_ptr<Minimum>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ADD_H_

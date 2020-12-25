@@ -281,6 +281,16 @@ AbstractBasePtr InferImplDivNoNan(const AnalysisEnginePtr &engine_ptr, const Pri
   return InferImplBinaryBase(engine_ptr, primitive, args_spec_list);
 }
 
+AbstractBasePtr InferImplFloorDiv(const AnalysisEnginePtr &engine_ptr, const PrimitivePtr &primitive,
+                                  const AbstractBasePtrList &args_spec_list) {
+  return InferImplBinaryBase(engine_ptr, primitive, args_spec_list);
+}
+
+AbstractBasePtr InferImplFloorMod(const AnalysisEnginePtr &engine_ptr, const PrimitivePtr &primitive,
+                                  const AbstractBasePtrList &args_spec_list) {
+  return InferImplBinaryBase(engine_ptr, primitive, args_spec_list);
+}
+
 AbstractBasePtr InferImplLogicalBinaryBase(const AnalysisEnginePtr &engine_ptr, const PrimitivePtr &primitive,
                                            const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();

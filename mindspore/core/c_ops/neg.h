@@ -29,6 +29,10 @@ class Neg : public PrimitiveC {
   MS_DECLARE_PARENT(Neg, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr NegInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                             const std::vector<AbstractBasePtr> &input_args);
+using PrimNegPtr = std::shared_ptr<Neg>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_NEG_H_

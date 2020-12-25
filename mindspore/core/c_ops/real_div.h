@@ -29,6 +29,10 @@ class RealDiv : public PrimitiveC {
   MS_DECLARE_PARENT(RealDiv, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr RealDivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                             const std::vector<AbstractBasePtr> &input_args);
+using PrimRealDivPtr = std::shared_ptr<RealDiv>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_REALDIV_H_

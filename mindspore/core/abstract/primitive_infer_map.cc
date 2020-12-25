@@ -47,6 +47,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimReduceSum, {InferImplReduceSum, true}},
     {prim::kPrimMinimum, {InferImplMinimum, true}},
     {prim::kPrimDivNoNan, {InferImplDivNoNan, true}},
+    {prim::kPrimFloorDiv, {InferImplFloorDiv, true}},
+    {prim::kPrimFloorMod, {InferImplFloorMod, true}},
     {prim::kPrimLinSpace, {InferImplLinSpace, true}},
     {prim::kPrimAddN, {InferImplAddN, true}},
     {prim::kPrimGreater, {InferImplGreater, true}},

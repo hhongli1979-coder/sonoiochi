@@ -30,6 +30,10 @@ class Constant : public PrimitiveC {
   MS_DECLARE_PARENT(Constant, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr ConstantInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const std::vector<AbstractBasePtr> &input_args);
+using PrimConstantPtr = std::shared_ptr<Constant>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_CONSTANT_H_

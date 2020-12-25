@@ -41,6 +41,10 @@ class Range : public PrimitiveC {
   int64_t get_limit() const;
   int64_t get_delta() const;
 };
+
+AbstractBasePtr RangeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                           const std::vector<AbstractBasePtr> &input_args);
+using PrimRangePtr = std::shared_ptr<Range>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_RANGE_H_
