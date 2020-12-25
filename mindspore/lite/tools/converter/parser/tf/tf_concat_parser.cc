@@ -42,11 +42,11 @@ STATUS TFConcatParser::Parse(const tensorflow::NodeDef &tf_op,
     return RET_NULL_PTR;
   }
 
-  if (tf_node_map.find(tf_op.input(tf_op.input_size() - 1)) == tf_node_map.end()) {
-    MS_LOG(ERROR) << "Find Concat input axis failed";
+  auto axis_node = GetConstInputNode(tf_node_map, tf_op.input(tf_op.input_size() - 1));
+  if (axis_node == nullptr) {
+    MS_LOG(ERROR) << "get concat axis attr node failed";
     return RET_ERROR;
   }
-  auto axis_node = tf_node_map.at(tf_op.input(tf_op.input_size() - 1));
   tensorflow::AttrValue attr_value;
   if (!TensorFlowUtils::FindAttrValue(*axis_node, "value", &attr_value)) {
     MS_LOG(ERROR) << "The value attr should be specified";

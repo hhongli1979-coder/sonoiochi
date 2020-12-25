@@ -15,10 +15,17 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/fullconnection_fp32.h"
+#include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
+
+using mindspore::kernel::KERNEL_ARCH::kCPU;
+using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_INVALID_OP_ATTR;
 using mindspore::lite::RET_MEMORY_FAILED;
+using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
+using mindspore::schema::PrimitiveType_FullConnection;
 
 namespace mindspore::kernel {
 FullconnectionCPUKernel::~FullconnectionCPUKernel() {
@@ -53,16 +60,18 @@ int FullconnectionCPUKernel::ReSize() {
 
 #ifdef ENABLE_AVX
   int col_tile = C16NUM;
+#elif defined(ENABLE_ARM32)
+  int col_tile = C4NUM;
 #else
   int col_tile = C8NUM;
 #endif
   fc_param_->row_12_ = UP_ROUND(fc_param_->row_, C12NUM);
-  fc_param_->col_8_ = UP_ROUND(fc_param_->col_, col_tile);
-  fc_param_->row_6_ = UP_ROUND(fc_param_->col_, C6NUM);
+  fc_param_->col_align_ = UP_ROUND(fc_param_->col_, col_tile);
+  fc_param_->row_6_ = UP_ROUND(fc_param_->row_, C6NUM);
   fc_param_->row_4_ = UP_ROUND(fc_param_->row_, C4NUM);
 
-  thread_count_ = MSMIN(thread_count_, UP_DIV(fc_param_->col_8_, col_tile));
-  thread_stride_ = UP_DIV(UP_DIV(fc_param_->col_8_, col_tile), thread_count_);
+  thread_count_ = MSMIN(op_parameter_->thread_num_, UP_DIV(fc_param_->col_align_, col_tile));
+  thread_stride_ = UP_DIV(UP_DIV(fc_param_->col_align_, col_tile), thread_count_);
 
 #ifdef ENABLE_ARM
   if (fc_param_->row_ == 1) {
@@ -72,7 +81,7 @@ int FullconnectionCPUKernel::ReSize() {
   }
 #endif
   if (in_tensors_.size() == 3) {
-    int col_tmp = is_vector_input_ ? fc_param_->col_ : fc_param_->col_8_;
+    int col_tmp = is_vector_input_ ? fc_param_->col_ : fc_param_->col_align_;
     bias_ptr_ = reinterpret_cast<float *>(malloc(col_tmp * sizeof(float)));
     if (bias_ptr_ == nullptr) {
       MS_LOG(ERROR) << "malloc bias_ptr_ failed";
@@ -83,7 +92,7 @@ int FullconnectionCPUKernel::ReSize() {
 
 #ifdef ENABLE_AVX
   int row_tmp = is_vector_input_ ? 1 : fc_param_->row_6_;
-#elif defined(ENABLE_ARM32) || defined(ENABLE_SSE)
+#elif defined(ENABLE_SSE)
   int row_tmp = is_vector_input_ ? 1 : fc_param_->row_4_;
 #else
   int row_tmp = is_vector_input_ ? 1 : fc_param_->row_12_;
@@ -94,7 +103,7 @@ int FullconnectionCPUKernel::ReSize() {
   }
   memset(a_pack_ptr_, 0, row_tmp * fc_param_->deep_ * sizeof(float));
 
-  int col_tmp = is_vector_input_ ? fc_param_->col_ : fc_param_->col_8_;
+  int col_tmp = is_vector_input_ ? fc_param_->col_ : fc_param_->col_align_;
   b_pack_ptr_ = reinterpret_cast<float *>(malloc(col_tmp * fc_param_->deep_ * sizeof(float)));
   if (b_pack_ptr_ == nullptr) {
     FreeBuf();
@@ -130,7 +139,7 @@ void FullconnectionCPUKernel::InitMatrixA(const float *src_ptr, float *dst_ptr) 
 
 #ifdef ENABLE_AVX
   RowMajor2Col6Major(src_ptr, a_pack_ptr_, fc_param_->row_, fc_param_->deep_);
-#elif defined(ENABLE_ARM32) || defined(ENABLE_SSE)
+#elif defined(ENABLE_SSE)
   RowMajor2Col4Major(src_ptr, a_pack_ptr_, fc_param_->row_, fc_param_->deep_);
 #else
   RowMajor2Col12Major(src_ptr, a_pack_ptr_, fc_param_->row_, fc_param_->deep_);
@@ -144,6 +153,8 @@ void FullconnectionCPUKernel::InitMatrixB(const float *src_ptr, float *dst_ptr) 
   }
 #ifdef ENABLE_AVX
   RowMajor2Col16Major(src_ptr, dst_ptr, fc_param_->col_, fc_param_->deep_);
+#elif defined(ENABLE_ARM32)
+  RowMajor2Col4Major(src_ptr, dst_ptr, fc_param_->col_, fc_param_->deep_);
 #else
   RowMajor2Col8Major(src_ptr, dst_ptr, fc_param_->col_, fc_param_->deep_);
 #endif
@@ -162,6 +173,8 @@ int FcFp32MatmulRun(void *cdata, int task_id) {
 int FullconnectionCPUKernel::DoMatmul(int task_id) {
 #ifdef ENABLE_AVX
   int col_tile = C16NUM;
+#elif defined(ENABLE_ARM32)
+  int col_tile = C4NUM;
 #else
   int col_tile = C8NUM;
 #endif
@@ -208,4 +221,57 @@ int FullconnectionCPUKernel::Run() {
 
   return RET_OK;
 }
+kernel::LiteKernel *CpuFullConnectionFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                       const std::vector<lite::Tensor *> &outputs,
+                                                       OpParameter *opParameter, const lite::InnerContext *ctx,
+                                                       const kernel::KernelKey &desc,
+                                                       const mindspore::lite::PrimitiveC *primitive) {
+  MS_ASSERT(opParameter != nullptr);
+  MS_ASSERT(desc.type == schema::PrimitiveType_FullConnection);
+  auto *weight_tensor = inputs.at(kWeightIndex);
+  // data of second tensor of fc may be nullptr
+  auto *restore_data = weight_tensor->data_c();
+  auto restore_type = weight_tensor->data_type();
+  bool dequant_flag =
+    !weight_tensor->quant_params().empty() && weight_tensor->quant_params().front().inited && restore_data != nullptr;
+  if (dequant_flag) {
+    auto *dequant_weight = kernel::DequantUtil::DequantWeight(weight_tensor);
+    if (dequant_weight == nullptr) {
+      MS_LOG(ERROR) << "dequant data is nullptr.";
+      return nullptr;
+    }
+    weight_tensor->set_data(dequant_weight);
+  }
+  auto kernel = new (std::nothrow) FullconnectionCPUKernel(opParameter, inputs, outputs, ctx, primitive);
+  if (!kernel) {
+    MS_LOG(ERROR) << "kernel is nullptr.";
+    if (dequant_flag) {
+      weight_tensor->FreeData();
+      weight_tensor->set_data(restore_data);
+      weight_tensor->set_data_type(restore_type);
+    }
+    free(opParameter);
+    return nullptr;
+  }
+  auto ret = kernel->Init();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    if (dequant_flag) {
+      weight_tensor->FreeData();
+      weight_tensor->set_data(restore_data);
+      weight_tensor->set_data_type(restore_type);
+    }
+    delete kernel;
+    return nullptr;
+  }
+  if (dequant_flag) {
+    weight_tensor->FreeData();
+    weight_tensor->set_data(restore_data);
+    weight_tensor->set_data_type(restore_type);
+  }
+  return kernel;
+}
+
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_FullConnection, CpuFullConnectionFp32KernelCreator)
 }  // namespace mindspore::kernel

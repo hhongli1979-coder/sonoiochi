@@ -13,16 +13,17 @@
 # limitations under the License.
 # ============================================================================
 """math operations, the function docs are adapted from Numpy API."""
-from mindspore.ops import operations as P
-from mindspore.ops import functional as F
-from .array_ops import squeeze
+from ..ops import operations as P
+from ..ops import functional as F
+from ..ops.primitive import constexpr
+from .array_ops import squeeze, asarray
 from .utils import _infer_out_shape, _is_scalar, _check_axis_valid, _get_device_compile, \
     _check_shape_aligned
 
 
 def mean(a, axis=None, keepdims=False):
     """
-    Compute the arithmetic mean along the specified axis.
+    Computes the arithmetic mean along the specified axis.
 
     Returns the average of the array elements. The average is taken
     over the flattened array by default, otherwise over the specified
@@ -30,8 +31,8 @@ def mean(a, axis=None, keepdims=False):
 
     Note:
         Numpy arguments dtype and out are not supported.
-        On GPU, the supported dtypes are np.float16, and np.float32.
-        On CPU, the supported dtypes are np.float16, and np.float32.
+        On GPU, the supported dtypes are mstype.float16, and mstype.float32.
+        On CPU, the supported dtypes are mstype.float16, and mstype.float32.
 
     Args:
         a (Tensor): input tensor containing numbers whose mean is desired.
@@ -56,12 +57,15 @@ def mean(a, axis=None, keepdims=False):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> a = np.arange(6, dtype='float32')
         >>> output = np.mean(a, 0)
         >>> print(output)
         2.5
     """
     axis = _check_axis_valid(axis, P.Rank()(a))
+    if _is_empty(F.shape(a)):
+        return _nan()
     if _is_scalar(a.shape):
         if keepdims:
             return a
@@ -83,8 +87,8 @@ def inner(a, b):
 
     Note:
         Numpy argument out is not supported.
-        On GPU, the supported dtypes are np.float16, and np.float32.
-        On CPU, the supported dtype is np.float32.
+        On GPU, the supported dtypes are mstype.float16, and mstype.float32.
+        On CPU, the supported dtype is mstype.float32.
 
     Args:
         a (Tensor): input tensor. If a and b are nonscalar, their last
@@ -103,6 +107,7 @@ def inner(a, b):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> a = np.ones((5, 3))
         >>> b = np.ones((2, 7, 3))
         >>> output = np.inner(a, b)
@@ -136,6 +141,17 @@ def inner(a, b):
     res = P.MatMul(False, True)(a_aligned, b_aligned)
     res = P.Reshape()(res, a.shape[:-1] + b.shape[:-1])
     return res
+
+
+@constexpr
+def _nan():
+    """Returns a Tensor with nan value"""
+    return asarray(float('nan'))
+
+
+def _is_empty(shape):
+    """Checks if the shape is empty"""
+    return F.shape_mul(shape) == 0
 
 
 def _expand(x, ndim):

@@ -3,8 +3,17 @@ include_directories(${CMAKE_SOURCE_DIR}/mindspore/core)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${CMAKE_BINARY_DIR})
 
+if (ENABLE_ACL)
+    set(ASCEND_PATH /usr/local/Ascend)
+    include_directories(${ASCEND_PATH}/acllib/include)
+    link_directories(${ASCEND_PATH}/acllib/lib64/)
+    find_library(ascendcl acl_dvpp ${ASCEND_PATH}/acllib/lib64)
+endif ()
+
 if (NOT(CMAKE_SYSTEM_NAME MATCHES "Darwin"))
     link_directories(${CMAKE_SOURCE_DIR}/build/mindspore/graphengine)
+else()
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-delete-non-abstract-non-virtual-dtor")
 endif ()
 
 if (CMAKE_SYSTEM_NAME MATCHES "Windows")
@@ -239,19 +248,20 @@ if (ENABLE_D)
     find_library(RUNTIME_LIB runtime ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
     find_library(TSDCLIENT tsdclient HINTS ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH} ${ASCEND_DRIVER_BACK_PATH})
     find_library(DATATRANSFER datatransfer HINTS ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH} ${ASCEND_DRIVER_BACK_PATH})
-    find_library(PROFILING msprofiler ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
-    find_library(PROFILING_SHARED msprof ${ASCEND_DRIVER_PATH})
+    find_library(PROFILING msprofiler_fwk ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
     find_library(REGISTER register ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
     find_library(OPTILING optiling ${ASCEND_OPP_PATH})
     # hccl_adpter
     find_library(HCCL_ADPTER hcom_graph_adaptor ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
+    find_library(HCCL_RA ra ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
     find_library(HCCL_BUILDER hcom_opskernel_builder ${ASCEND_RUNTIME_PATH}/plugin/opskernel ${ASCEND_TOOLKIT_RUNTIME_PATH}/plugin/opskernel)
 
-    add_library(ms_profile SHARED ${PROFILING})
+    add_library(ms_profile SHARED ${CMAKE_CURRENT_SOURCE_DIR}/runtime/device/ascend/profiling/profiling_callback_register.cc)
     set_target_properties(ms_profile PROPERTIES LINKER_LANGUAGE CXX)
-    target_link_libraries(ms_profile -Wl,--start-group ${PROFILING_SHARED} ${PROFILING} mindspore::protobuf -Wl,--end-group)
+    target_link_options(ms_profile PRIVATE -Wl,-init,common_log_init)
+    target_link_libraries(ms_profile -Wl,--start-group -Wl,--whole-archive ${PROFILING} -Wl,--no-whole-archive mindspore::protobuf -Wl,--end-group)
     target_link_libraries(mindspore ge_runtime ${CCE_LIB} ${RUNTIME_LIB} ${TSDCLIENT} ${HCCL} ${DATATRANSFER}
-                          ${HCCL_ADPTER} ${REGISTER} -Wl,--no-as-needed ${OPTILING} ${HCCL_BUILDER})
+                          ${HCCL_ADPTER} ${REGISTER} -Wl,--no-as-needed ${OPTILING} ${HCCL_BUILDER} ${HCCL_RA})
     target_link_libraries(mindspore -Wl,--start-group proto_input mindspore::protobuf -Wl,--end-group)
 elseif (CMAKE_SYSTEM_NAME MATCHES "Windows")
     target_link_libraries(mindspore -Wl,--start-group proto_input mindspore::protobuf mindspore::sentencepiece -Wl,--end-group)
@@ -350,44 +360,9 @@ if (ENABLE_MINDDATA)
     add_subdirectory(minddata/dataset)
 endif ()
 
-# build inference
-set(LOAD_MINDIR_SRC
-        ${CMAKE_SOURCE_DIR}/mindspore/core/load_mindir/load_model.cc
-        ${CMAKE_SOURCE_DIR}/mindspore/core/load_mindir/anf_model_parser.cc
-        )
-add_library(inference SHARED
-        ${CMAKE_CURRENT_SOURCE_DIR}/backend/session/infer_session.cc
-        ${LOAD_MINDIR_SRC}
-        )
-
-set_target_properties(inference PROPERTIES INSTALL_RPATH ${MINDSPORE_RPATH})
-
-if (CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    target_link_libraries(inference PRIVATE ${PYTHON_LIBRARIES} ${SECUREC_LIBRARY}
-            -Wl,-force_load mindspore proto_input -Wl,-noall_load mindspore_gvar)
-else()
-    target_link_libraries(inference PRIVATE ${PYTHON_LIBRARIES} ${SECUREC_LIBRARY}
-            -Wl,--whole-archive mindspore proto_input -Wl,--no-whole-archive mindspore_gvar)
-endif()
-
 if (ENABLE_D)
     find_library(adump_server libadump_server.a ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
     target_link_libraries(_c_expression PRIVATE ${adump_server})
-    target_link_libraries(inference PRIVATE ${adump_server} ms_profile)
 endif()
-
-if (ENABLE_CPU)
-    target_link_libraries(inference PRIVATE mindspore::dnnl mindspore::mkldnn)
-endif ()
-
-if (USE_GLOG)
-    target_link_libraries(inference PRIVATE mindspore::glog)
-endif()
-
-if (CMAKE_SYSTEM_NAME MATCHES "Linux")
-    target_link_options(inference PRIVATE -Wl,-init,common_log_init)
-elseif (CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    set_target_properties(inference PROPERTIES MACOSX_RPATH ON)
-endif ()
 
 add_subdirectory(cxx_api)

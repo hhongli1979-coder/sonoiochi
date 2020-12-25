@@ -20,6 +20,7 @@
 #include <map>
 
 #include "tools/converter/quantizer/quantize_util.h"
+#include "src/ops/assert_op.h"
 #include "src/ops/space_to_batch.h"
 #include "src/ops/space_to_batch_nd.h"
 #include "src/ops/conv2d.h"
@@ -101,6 +102,7 @@
 #include "src/ops/logical_not.h"
 #include "src/ops/floor_div.h"
 #include "src/ops/floor_mod.h"
+#include "src/ops/mod.h"
 #include "src/ops/equal.h"
 #include "src/ops/not_equal.h"
 #include "src/ops/less.h"
@@ -150,11 +152,11 @@
 #include "src/ops/unsorted_segment_sum.h"
 #include "src/ops/reciprocal.h"
 #include "src/ops/constant.h"
-#include "src/ops/tensorlistfromtensor.h"
-#include "src/ops/tensorlistgetitem.h"
-#include "src/ops/tensorlistsetitem.h"
-#include "src/ops/tensorlistreserve.h"
-#include "src/ops/tensorliststack.h"
+#include "src/ops/tensorlist_fromtensor.h"
+#include "src/ops/tensorlist_getitem.h"
+#include "src/ops/tensorlist_setitem.h"
+#include "src/ops/tensorlist_reserve.h"
+#include "src/ops/tensorlist_stack.h"
 #include "src/ops/merge.h"
 #include "src/ops/switch.h"
 #include "src/ops/partial.h"
@@ -593,6 +595,33 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Div>(prim, inputs, quantType);
   } else if (op_type == "Tanh") {
     return NewPrimitiveC<Activation>(prim, inputs, quantType);
+  } else if (op_type == "Equal") {
+    return NewPrimitiveC<Equal>(prim, inputs, quantType);
+  } else if (op_type == "TopK") {
+    return NewPrimitiveC<TopK>(prim, inputs, quantType);
+  } else if (op_type == "Mod") {
+    return NewPrimitiveC<Mod>(prim, inputs, quantType);
+  } else if (op_type == "ArgMinWithValue") {
+    return NewPrimitiveC<ArgMin>(prim, inputs, quantType);
+  } else if (op_type == "Range") {
+    return NewPrimitiveC<Range>(prim, inputs, quantType);
+  } else if (op_type == "Tile") {
+    return NewPrimitiveC<Tile>(prim, inputs, quantType);
+  } else if (op_type == "GatherNd") {
+    return NewPrimitiveC<GatherNd>(prim, inputs, quantType);
+  } else if (op_type == "Square") {
+    return NewPrimitiveC<Square>(prim, inputs, quantType);
+  } else if (op_type == "Sqrt") {
+    return NewPrimitiveC<Sqrt>(prim, inputs, quantType);
+  } else if (op_type == "Greater") {
+    return NewPrimitiveC<Greater>(prim, inputs, quantType);
+  } else if (op_type == "Switch") {
+    return NewPrimitiveC<Switch>(prim, inputs, quantType);
+  } else if (op_type == "Partial") {
+    return NewPrimitiveC<Partial>(prim, inputs, quantType);
+  } else if (op_type == "Merge") {
+    return NewPrimitiveC<Merge>(prim, inputs, quantType);
+
 #ifdef SUPPORT_TRAIN
   } else if (op_type == "SoftmaxCrossEntropyWithLogits") {
     return NewPrimitiveC<SoftmaxCrossEntropy>(prim, inputs, quantType);
@@ -621,8 +650,6 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<FlattenGrad>(prim, inputs, quantType);
   } else if (op_type == "FusedBatchNormGrad") {
     return NewPrimitiveC<BNGrad>(prim, inputs, quantType);
-  } else if (op_type == "Tile") {
-    return NewPrimitiveC<Tile>(prim, inputs, quantType);
   } else if (op_type == "PowerGrad") {
     return NewPrimitiveC<PowerGrad>(prim, inputs, quantType);
   } else if (op_type == "SGD") {
@@ -791,6 +818,8 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) FloorDiv(primitive);
     case schema::PrimitiveType_FloorMod:
       return new (std::nothrow) FloorMod(primitive);
+    case schema::PrimitiveType_Mod:
+      return new (std::nothrow) Mod(primitive);
     case schema::PrimitiveType_Equal:
       return new (std::nothrow) Equal(primitive);
     case schema::PrimitiveType_NotEqual:
@@ -934,6 +963,8 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) Merge(primitive);
     case schema::PrimitiveType_Partial:
       return new (std::nothrow) Partial(primitive);
+    case schema::PrimitiveType_Assert:
+      return new (std::nothrow) AssertOP(primitive);
 #ifdef SUPPORT_TRAIN
     case schema::PrimitiveType_ActivationGrad:
       return new (std::nothrow) ActivationGrad(primitive);

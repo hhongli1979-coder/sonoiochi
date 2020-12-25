@@ -102,11 +102,11 @@ union PrimitiveType {
     Tile,
     Cast,
     Shape,
-    Nchw2Nhwc,
-    Nhwc2Nchw,
+    Nchw2Nhwc,  // DEPRECATED
+    Nhwc2Nchw,  // DEPRECATED
     QuantDTypeCast,
     Split,
-    Permute,
+    Permute,  // DEPRECATED
     FakeQuantWithMinMaxVars,
     Equal,
     Less,
@@ -260,6 +260,7 @@ union PrimitiveType {
     SigmoidCrossEntropyWithLogitsGrad,
     Reciprocal,
     Merge,
+    Mod,
 }
 
 enum QuantType: int {

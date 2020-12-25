@@ -371,7 +371,7 @@ class Conv3DBackpropFilter(PrimitiveWithInfer):
         self.add_prim_attr('groups', self.group)
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
         self.add_prim_attr('data_format', self.format)
-        self.add_prim_attr('io_format', "NCDHW")
+        self.add_prim_attr('io_format', self.format)
 
     def __infer__(self, x, doutput, w_size):
         w_size_v = w_size['value']
@@ -885,6 +885,20 @@ class AvgPoolGradGpu(_PoolGrad):
         return x1_dtype
 
 
+class AvgPoolGradCpu(_PoolGrad):
+    """Gradients of the avg pool operation for cpu."""
+
+    @prim_attr_register
+    def __init__(self, ksize=1, strides=1, padding="VALID", data_format="NCHW"):
+        super(AvgPoolGradCpu, self).__init__(ksize, strides, padding, data_format)
+
+    def infer_shape(self, x1_shape, x2_shape, grad_shape):
+        return x1_shape
+
+    def infer_dtype(self, x1_dtype, x2_dtype, grad_dtype):
+        return x1_dtype
+
+
 class MaxPoolGrad(_PoolGrad):
     """Performs gradients of the max pool operation."""
 
@@ -1105,6 +1119,7 @@ class LayerNormGradGrad(PrimitiveWithInfer):
 
     def __call__(self, x, dy, variance, mean, gamma, grad_dx, grad_dg, grad_db):
         raise NotImplementedError
+
     def infer_shape(self, x, dy, variance, mean, gamma, grad_dx, grad_dg, grad_db):
         return x, dy, gamma
 

@@ -34,7 +34,7 @@ for((i=0; i<$DEVICE_NUM; i++)); do
     export DEVICE_ID=${i}
     echo "start training for device $i"
     env > env$i.log
-    pytest -s -v parallel_strategy_search.py > parallel_strategy_search$i.log 2>&1 &
+    pytest -s -v parallel_strategy_search.py::test_auto_parallel_strategy_search_axis_1_basic > parallel_strategy_search$i.log 2>&1 &
     process_pid[${i}]=`echo $!`
 done
 

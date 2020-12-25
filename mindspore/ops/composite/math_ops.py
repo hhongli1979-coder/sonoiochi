@@ -120,12 +120,14 @@ def _typecheck_input(x1_type, x2_type):
 
 
 @constexpr
-def _validate_input(x1_shape, x2_shape, axes):
+def _axes_int_check(x1_shape, x2_shape, axes):
     """
-    Convert from single int axes to 2d tuple if required and check for validity with inputs.
+    Convert from single int axes to 2d tuple if required
     """
     if isinstance(axes, int):
-        if axes <= 0:
+        if axes < 0:
+            raise ValueError(f"axes must be at least 0 for tensor dot, got {axes}")
+        if axes == 0:
             # outer product, no input validation required
             return ([], [])
         if axes > len(x1_shape) or axes > len(x2_shape):
@@ -135,11 +137,46 @@ def _validate_input(x1_shape, x2_shape, axes):
         x2_ind = tuple(range(len(x2_shape))[:axes])
         axes = tuple((x1_ind, x2_ind))
         axes = _int_to_tuple_conv(axes)
-        for i in range(len(axes[0])):  # sizes already validated
-            if x1_shape[axes[0][i]] != x2_shape[axes[1][i]]:
-                raise ValueError(
-                    "Given Axes are incompatible with given input arrays")
     return axes
+
+
+@constexpr
+def _validate_axes(x1_shape, x2_shape, axes):
+    """
+    Checks for axes having the correct length according to input, for any value in axis
+    being out of range with given shape and also checking for compatiable axes values
+    with given inputs.
+    """
+    shapes = [x1_shape, x2_shape]
+
+    # axis length check
+    for ix_input, x_axes in enumerate(axes):
+        axes_len = len(x_axes)
+        shape_dim_len = len(shapes[ix_input])
+        if axes_len > shape_dim_len:
+            raise ValueError(f"axes for input: {ix_input + 1} are of length: {axes_len} "
+                             f"can only be max: {shape_dim_len} due to input shape.")
+
+    # axis values range check
+    for ix_input, x_axes in enumerate(axes):
+        comp_shape = shapes[ix_input]
+        max_val = len(comp_shape) - 1
+        min_val = -1 * len(comp_shape)
+        for _, x_value in enumerate(x_axes):
+            if not min_val <= x_value <= max_val:
+                raise ValueError(f"axes for input: {ix_input + 1} contains index: "
+                                 f"{x_value}, but range is: [{min_val}, {max_val}]")
+
+    # check axis value with input shape - both ways for axis valid
+    invalid_a = False
+    invalid_b = False
+    for i in range(len(axes[0])):  # sizes already validated
+        if x1_shape[axes[0][i]] != x2_shape[axes[1][i]]:
+            invalid_a = True
+        if x1_shape[axes[0][i]] != x2_shape[axes[1][len(axes[0])-1-i]]:
+            invalid_b = True
+    if invalid_a and invalid_b:
+        raise ValueError("Given Axes are incompatible with given input arrays")
 
 
 @constexpr
@@ -169,16 +206,18 @@ def tensor_dot(x1, x2, axes):
 
     Selected dims in both inputs must also match.
 
-    axes = 0 leads to outer product, and axes = 1 leads to normal matrix multiplication.
-    axes = 1 is the same as axes = ((0,),(1,) where length of input shape is 2 for both `a` and `b`
-    axes = 2 is the same as axes = ((0,1),(1,2)) where length of input shape is 3 for both `a` and `b`
+    axes = 0 leads to outer product
+    axes = 1 leads to normal matrix multiplication when inputs both 2D.
+    axes = 1 is the same as axes = ((1,),(0,) where both `a` and `b` are 2D.
+    axes = 2 is the same as axes = ((1,2),(0,1)) where both `a` and `b` are 3D.
 
     Inputs:
         - **x1** (Tensor) - First tensor in tensor_dot with datatype float16 or float32
         - **x2** (Tensor) - Second tensor in tensor_dot with datatype float16 or float32
         - **axes** (Union[int, tuple(int), tuple(tuple(int)), list(list(int))]) - Single value or
           tuple/list of length 2 with dimensions specified for `a` and `b` each. If single value `N` passed,
-          automatically picks up first N dims from `a` input shape and last N dims from `b` input shape.
+          automatically picks up last N dims from `a` input shape and first N dims from `b` input shape in order
+          as axes for each respectively.
 
     Outputs:
         Tensor, the shape of the output tensor is :math:`(N + M)`. Where :math:`N` and :math:`M` are the free axes not
@@ -208,7 +247,8 @@ def tensor_dot(x1, x2, axes):
     axes = _check_axes(axes)
     _typecheck_input(x1_type, x2_type)
     # input compability check & axes format update
-    axes = _validate_input(x1_shape, x2_shape, axes)
+    axes = _axes_int_check(x1_shape, x2_shape, axes)
+    _validate_axes(x1_shape, x2_shape, axes)
     x1_reshape_fwd, x1_transpose_fwd, x1_ret = _calc_new_shape(x1_shape, axes, 0)
     x2_reshape_fwd, x2_transpose_fwd, x2_ret = _calc_new_shape(x2_shape, axes, 1)
     output_shape = x1_ret + x2_ret  # combine free axes from both inputs
