@@ -35,8 +35,7 @@ AbstractBasePtr TanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
 
   //Infer Shape
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
-  std::vector<int64_t> out_shape = {x_shape};
-  auto infer_shape = std::make_shared<abstract::Shape>(out_shape);
+  auto infer_shape = std::make_shared<abstract::Shape>(x_shape);
 
   //Infer Type
   auto dtype = input_args[0]->BuildType();

@@ -31,7 +31,7 @@ class Asin : public PrimitiveC {
 };
 AbstractBasePtr ASinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
-using PrimASinPtr = std::shared_ptr<Asin>;
+using PrimAsinPtr = std::shared_ptr<Asin>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ASIN_H_
