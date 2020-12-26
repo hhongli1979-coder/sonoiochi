@@ -15,6 +15,7 @@
  */
 #define PATH_MAX 4096
 #include "runtime/device/ascend/ascend_kernel_runtime.h"
+#include "runtime/device/ascend/handler_signal.h"
 #include <string>
 #include <vector>
 #include <memory>
@@ -593,6 +594,7 @@ void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph *grap
 }
 
 bool AscendKernelRuntime::Run(session::KernelGraph *graph, bool is_task_sink) {
+  Reigsterhandlers(IntHandler);
   MS_EXCEPTION_IF_NULL(graph);
   bool ret = false;
 #if defined(_WIN32) || defined(_WIN64)
@@ -618,6 +620,7 @@ bool AscendKernelRuntime::Run(session::KernelGraph *graph, bool is_task_sink) {
   cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
   MS_LOG(INFO) << "Call MS Run Success in " << cost << " us";
 #endif
+  Reigsterhandlers(ReleaseHandler);
   return ret;
 }
 
