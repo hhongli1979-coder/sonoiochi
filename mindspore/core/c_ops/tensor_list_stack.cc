@@ -14,33 +14,33 @@
  * limitations under the License.
  */
 
-#include "c_ops/tensor_list_from_stack.h"
+#include "c_ops/tensor_list_stack.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void TensorListFromStack::Init(const int num_elements, const int element_dtype) {
+void TensorListStack::Init(const int num_elements, const int element_dtype) {
   this->set_num_elements(num_elements);
   this->set_element_dtype(element_dtype);
 }
 
-void TensorListFromStack::set_num_elements(const int num_elements) { 
+void TensorListStack::set_num_elements(const int num_elements) { 
   this->AddAttr(kNum_elements, MakeValue(num_elements)); 
 }
 
-void TensorListFromStack::set_element_dtype(const int element_dtype) { 
+void TensorListStack::set_element_dtype(const int element_dtype) { 
   this->AddAttr(kElement_dtype, MakeValue(element_dtype)); 
 }
 
-int TensorListFromStack::get_num_elements() const {
+int TensorListStack::get_num_elements() const {
   auto value_ptr = GetAttr(kNum_elements);
   return GetValue<int>(value_ptr);
 }
 
-int TensorListFromStack::get_element_dtype() const {
+int TensorListStack::get_element_dtype() const {
   auto value_ptr = GetAttr(kElement_dtype);
   return GetValue<int>(value_ptr);
 }
 
-REGISTER_PRIMITIVE_C(kNameTensorListFromStack, TensorListFromStack);
+REGISTER_PRIMITIVE_C(kNameTensorListStack, TensorListStack);
 }  // namespace mindspore

@@ -14,24 +14,12 @@
  * limitations under the License.
  */
 
-#include "c_ops/smooth_l1_loss_grad.h"
+#include "c_ops/grad/smooth_l1_loss_grad.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void SmoothL1LossGrad::Init(const float beta) {
-  this->set_beta(beta);
-}
-
-void SmoothL1LossGrad::set_beta(const float beta) { 
-  this->AddAttr(kBeta, MakeValue(beta)); 
-  
-}
-
-float SmoothL1LossGrad::get_beta() const {
-  auto value_ptr = GetAttr(kBeta);
-  return GetValue<float>(value_ptr);
-}
+void SmoothL1LossGrad::Init() {}
 
 REGISTER_PRIMITIVE_C(kNameSmoothL1LossGrad, SmoothL1LossGrad);
 }  // namespace mindspore

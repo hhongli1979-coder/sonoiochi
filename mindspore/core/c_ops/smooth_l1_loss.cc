@@ -19,20 +19,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void SmoothL1Loss::Init(const float beta) {
-  this->set_beta(beta);
-
-}
-
-void SmoothL1Loss::set_beta(const float beta) { 
-  this->AddAttr(kBeta, MakeValue(beta)); 
-  CheckAndConvertUtils::CheckValue(kBeta, beta, kLessThan, (float)0.0, name());
-}
-
-float SmoothL1Loss::get_beta() const {
-  auto value_ptr = GetAttr(kBeta);
-  return GetValue<float>(value_ptr);
-}
+void SmoothL1Loss::Init() {}
 
 REGISTER_PRIMITIVE_C(kNameSmoothL1Loss, SmoothL1Loss);
 }  // namespace mindspore
