@@ -49,6 +49,12 @@ int Executor::Run(std::vector<Tensor *> &in_tensors, std::vector<Tensor *> &out_
     MS_LOG(ERROR) << "CheckInputs failed";
     return ret;
   }
+  // clear ref_count
+  for (auto *kernel : kernels) {
+    for (auto *tensor : kernel->in_tensors()) {
+      tensor->set_ref_count(0);
+    }
+  }
   std::queue<kernel::LiteKernel *> kernel_queue;
   for (auto kernel : kernels) {
     if (kernel->IsReady(kernel->in_tensors())) {
