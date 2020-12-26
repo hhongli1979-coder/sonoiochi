@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "c_ops/logical_not.h"
+#include "c_ops/op_utils.h"
 
 namespace mindspore {
 
@@ -27,8 +28,10 @@ abstract::ShapePtr LogicalNotInferShape(const PrimitivePtr &primitive, const std
 }
 
 TypePtr LogicalNotInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  CheckAndConvertUtils::
-  return TypeIdToType(infer_type);
+  auto infer_dtype = input_args[0]->BuildType();
+  std::set<TypeId> local_bool = {kNumberTypeBool};
+  CheckAndConvertUtils::CheckTensorTypeValid("x", infer_dtype, local_bool, prim->name());
+  return infer_dtype;
 }
 
 AbstractBasePtr LogicalNotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

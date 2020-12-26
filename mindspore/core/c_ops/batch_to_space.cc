@@ -26,18 +26,18 @@ void BatchToSpace::Init(const std::vector<int64_t> &block_size, const std::vecto
 }
 
 void BatchToSpace::set_block_size(const std::vector<int64_t> &block_size) {
-  this->AddAttr(kCondition, MakeValue(block_size));
+  this->AddAttr(kBlockSize, MakeValue(block_size));
 }
 
 std::vector<int64_t> BatchToSpace::get_block_size() const {
-  auto value_ptr = this->GetAttr(kCondition);
+  auto value_ptr = this->GetAttr(kBlockSize);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
-void BatchToSpace::set_crops(const std::vector<int64_t> &crops) { this->AddAttr(kCondition, MakeValue(crops)); }
+void BatchToSpace::set_crops(const std::vector<int64_t> &crops) { this->AddAttr(kCrops, MakeValue(crops)); }
 
 std::vector<int64_t> BatchToSpace::get_crops() const {
-  auto value_ptr = this->GetAttr(kCondition);
+  auto value_ptr = this->GetAttr(kCrops);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameBatchToSpace, BatchToSpace);
