@@ -16,6 +16,7 @@
 
 #include "tools/common/node_util.h"
 #include <memory>
+#include <set>
 #include <vector>
 #include "src/common/common.h"
 #include "src/common/log_adapter.h"
@@ -133,6 +134,14 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_LayerNorm,
                                                               schema::PrimitiveType_L2Norm};
 
+static const std::set<schema::PrimitiveType> Int8OpCompareList = {
+  schema::PrimitiveType_Equal,   schema::PrimitiveType_NotEqual,  schema::PrimitiveType_GreaterEqual,
+  schema::PrimitiveType_Greater, schema::PrimitiveType_LessEqual, schema::PrimitiveType_Less};
+
+static const std::set<schema::PrimitiveType> Int8OpOnlyInputList = {
+  schema::PrimitiveType_Gather, schema::PrimitiveType_GatherNd, schema::PrimitiveType_Reduce,
+  schema::PrimitiveType_Transpose, schema::PrimitiveType_TopK};
+
 static const std::vector<schema::PrimitiveType> needInsertOpList = {
 #ifdef SUPPORT_TRAIN
   schema::PrimitiveType_Eltwise,       schema::PrimitiveType_Activation,   schema::PrimitiveType_Concat,
@@ -148,6 +157,14 @@ static const std::vector<schema::PrimitiveType> needInsertOpList = {
 };
 
 static const std::unordered_map<int, int> nc2NhAxisMap = {{0, 0}, {1, -1}, {2, 1}, {3, 2}};
+
+bool IsInt8OpOnlyInput(schema::PrimitiveType prim_type) {
+  return Int8OpOnlyInputList.find(prim_type) != Int8OpOnlyInputList.end();
+}
+
+bool IsInt8OpCompare(schema::PrimitiveType prim_type) {
+  return Int8OpCompareList.find(prim_type) != Int8OpCompareList.end();
+}
 
 std::unordered_map<int, int> GetNc2NhAxisMap() { return nc2NhAxisMap; }
 

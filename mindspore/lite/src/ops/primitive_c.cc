@@ -247,7 +247,11 @@ void PrimitiveC::FillDefaultInputQuantParamIfNeed(const size_t &inputSize) {
     quantParam.min = 0.0;
     quantParam.max = 0.0;
     quantParam.zeroPoint = 0;
-    quantParam.scale = input_quant_param_.at(0).at(0).scale * input_quant_param_.at(1).at(0).scale;
+    quantParam.dstDtype = TypeId::kNumberTypeInt32;
+    quantParam.inited = input_quant_param_.at(0).at(0).inited && input_quant_param_.at(1).at(0).inited;
+    if (quantParam.inited) {
+      quantParam.scale = input_quant_param_.at(0).at(0).scale * input_quant_param_.at(1).at(0).scale;
+    }
     quants.emplace_back(quantParam);
     input_quant_param_.emplace_back(quants);
   }
@@ -280,6 +284,9 @@ void PrimitiveC::PopulaterInputQuantParam(const Primitive &prim, const std::vect
     }
     quants.emplace_back(quantParam);
     input_quant_param_.emplace_back(quants);
+  } else {
+    std::vector<schema::QuantParamT> notinited_quant_params(1);
+    input_quant_param_.emplace_back(notinited_quant_params);
   }
 
   quants.clear();
@@ -305,6 +312,9 @@ void PrimitiveC::PopulaterInputQuantParam(const Primitive &prim, const std::vect
     }
     quants.emplace_back(quantParam);
     input_quant_param_.emplace_back(quants);
+  } else {
+    std::vector<schema::QuantParamT> notinited_quant_params(1);
+    input_quant_param_.emplace_back(notinited_quant_params);
   }
   FillDefaultInputQuantParamIfNeed(inputs.size());
 }
@@ -363,6 +373,12 @@ void PrimitiveC::PopulaterQuantParam(const Primitive &prim, const std::vector<An
   }
   PopulaterInputQuantParam(prim, inputs, narrowRangeQuantParam, numbitsRangeQuantParam);
   PopulaterOutputQuantParam(prim, narrowRangeQuantParam, numbitsRangeQuantParam);
+  if (!this->input_quant_param_.at(0).at(0).inited && this->output_quant_param_.at(0).at(0).inited) {
+    this->input_quant_param_.clear();
+  } else if (this->input_quant_param_.at(0).at(0).inited && !this->output_quant_param_.at(0).at(0).inited) {
+    schema::QuantParamT tmpQuantParam;
+    this->set_input_quant_param(2, std::vector<schema::QuantParamT>{tmpQuantParam});
+  }
 }
 
 void PrimitiveC::GetAttrDataFromInput(const AnfNodePtr &inputNode, std::vector<int> *data) {

@@ -61,9 +61,15 @@ void InferQuantParamPass::DetermineNodeQuantType(const schema::MetaGraphT &graph
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(cnode != nullptr);
   bool canQuant = true;
-  for (auto &inputTensorIdx : cnode->inputIndex) {
+  std::vector<uint32_t> input_tensor_indexes;
+  if (!IsInt8OpOnlyInput(GetCNodeTType(*cnode))) {
+    input_tensor_indexes = cnode->inputIndex;
+  } else {
+    input_tensor_indexes.push_back(cnode->inputIndex.at(0));
+  }
+  for (auto &input_tensor_index : input_tensor_indexes) {
     MS_ASSERT(graph.allTensors.size() > inputTensorIdx);
-    auto &inTensor = graph.allTensors.at(inputTensorIdx);
+    auto &inTensor = graph.allTensors.at(input_tensor_index);
     MS_ASSERT(inTensor != nullptr);
     if (inTensor->quantParams.empty() || inTensor->quantParams.front() == nullptr ||
         !inTensor->quantParams.front()->inited) {
@@ -72,9 +78,13 @@ void InferQuantParamPass::DetermineNodeQuantType(const schema::MetaGraphT &graph
     }
   }
 
-  for (auto &outTensorIdx : cnode->outputIndex) {
+  std::vector<uint32_t> output_tensor_indexes;
+  if (!IsInt8OpCompare(GetCNodeTType(*cnode))) {
+    output_tensor_indexes = cnode->outputIndex;
+  }
+  for (auto &out_tensor_index : output_tensor_indexes) {
     MS_ASSERT(graph.allTensors.size() > outTensorIdx);
-    auto &outTensor = graph.allTensors.at(outTensorIdx);
+    auto &outTensor = graph.allTensors.at(out_tensor_index);
     MS_ASSERT(outTensor != nullptr);
     if (outTensor->quantParams.empty() || outTensor->quantParams.front() == nullptr ||
         !outTensor->quantParams.front()->inited) {

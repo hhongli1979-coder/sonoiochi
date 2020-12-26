@@ -42,6 +42,10 @@ inline schema::PrimitiveType GetOpType(const schema::CNode &opDef) { return opDe
 
 inline std::string GetOpTypeName(const schema::CNode &opDef) { return schema::EnumNamePrimitiveType(GetOpType(opDef)); }
 
+bool IsInt8OpOnlyInput(schema::PrimitiveType prim_type);
+
+bool IsInt8OpCompare(schema::PrimitiveType prim_type);
+
 std::unordered_map<int, int> GetNc2NhAxisMap();
 
 std::vector<schema::PrimitiveType> GetInsertOpList();
