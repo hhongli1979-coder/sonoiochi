@@ -25,5 +25,31 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+AbstractBasePtr TanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto tan_prim = primitive->cast<PrimTanPtr>();
+  MS_EXCEPTION_IF_NULL(PrimTanPtr);
+  auto prim_name = tan_prim->name();
+  CheckAndConvertUtils::CheckInteger("tan_infer", input_args.size(), kEqual, 1, prim_name);
+
+  //Infer Shape
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
+  std::vector<int64_t> out_shape = {x_shape};
+  auto infer_shape = std::make_shared<abstract::Shape>(out_shape);
+
+  //Infer Type
+  auto dtype = input_args[0]->BuildType();
+  const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeInt32};
+  CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", dtype, valid_types, prim_name);
+  auto tensor_type = dtype->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto element = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(element);
+  auto infer_type = std::make_shared<TensorType>(TypeIdToType(element->type_id()));
+
+  return std::make_shared<abstract::AbstractTensor>(infer_type, infer_shape->shape());
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(Tan, prim::kPrimTan, TanInfer);
 REGISTER_PRIMITIVE_C(kNameTan, Tan);
 }  // namespace mindspore

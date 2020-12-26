@@ -29,6 +29,9 @@ class Asin : public PrimitiveC {
   MS_DECLARE_PARENT(Asin, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr ASinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
+using PrimASinPtr = std::shared_ptr<Atan>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ASIN_H_
