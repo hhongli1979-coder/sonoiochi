@@ -323,8 +323,8 @@ void CheckAndConvertUtils::CheckTensorTypeValid(const std::string &type_name, co
     auto element = tensor_type->element();
     MS_EXCEPTION_IF_NULL(element);
     std::ostringstream buffer;
-    if(check_list.find(element->typeid()) == check_list.end()) {
-        buffer << "type of " << type_name << " should be in ["
+    if(check_list.find(element->type_id()) == check_list.end()) {
+        buffer << "type of " << type_name << " should be in [";
         for (auto type_elem : check_list) {
             buffer << TypeIdToType(type_elem)->ToString() << " ,";
         }
