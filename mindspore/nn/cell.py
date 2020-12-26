@@ -49,7 +49,7 @@ class Cell(Cell_):
         The bprop implementation will receive a Tensor `dout` containing the gradient of the loss w.r.t.
         the output, and a Tensor `out` containing the forward result. The bprop needs to compute the
         gradient of the loss w.r.t. the inputs, gradient of the loss w.r.t. Parameter variables are not supported
-        currently.
+        currently. The bprop method must contain the self parameter.
 
     Args:
         auto_prefix (bool): Recursively generate namespaces. Default: True.
@@ -352,9 +352,13 @@ class Cell(Cell_):
         if not cast_inputs:
             cast_inputs = inputs
         if self.enable_hook:
+            _pynative_exec.enter_construct(self)
             output = self._hook_construct(*cast_inputs, **kwargs)
+            _pynative_exec.leave_construct(self)
         else:
+            _pynative_exec.enter_construct(self)
             output = self.construct(*cast_inputs, **kwargs)
+            _pynative_exec.leave_construct(self)
         if isinstance(output, Parameter):
             output = output.data
         if self.requires_grad is True:

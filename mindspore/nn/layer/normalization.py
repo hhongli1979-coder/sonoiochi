@@ -318,7 +318,7 @@ class BatchNorm1d(_BatchNorm):
                                           input_dims='1d')
 
     def _check_data_dim(self, x):
-        if x.dim() != 2:
+        if x.ndim != 2:
             pass
 
 
@@ -340,6 +340,9 @@ class BatchNorm2d(_BatchNorm):
     Note:
         The implementation of BatchNorm is different in graph mode and pynative mode, therefore that mode can not be
         changed after net was initilized.
+        Note that the formula for updating the running_mean and running_var is
+        :math:`\hat{x}_\text{new} = (1 - \text{momentum}) \times x_t + \text{momentum} \times \hat{x}`,
+        where :math:`\hat{x}` is the estimated statistic and :math:`x_t` is the new observed value.
 
     Args:
         num_features (int): `C` from an expected input of size (N, C, H, W).
@@ -383,10 +386,8 @@ class BatchNorm2d(_BatchNorm):
         >>> print(output)
         [[[[171.99915   46.999763 ]
            [116.99941  191.99904  ]]
-
           [[ 66.999664 250.99875  ]
            [194.99902  102.99948  ]]
-
           [[  8.999955 210.99895  ]
            [ 20.999895 241.9988   ]]]]
     """
@@ -415,7 +416,7 @@ class BatchNorm2d(_BatchNorm):
                                           data_format=data_format)
 
     def _check_data_dim(self, x):
-        if x.dim() != 4:
+        if x.ndim != 4:
             pass
 
 
