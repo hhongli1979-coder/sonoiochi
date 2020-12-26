@@ -109,7 +109,7 @@ void HcclDynamicKernel::Execute() {
 
   auto callback = [this](HcclResult status) {
     if (status != HCCL_SUCCESS) {
-      MS_LOG(ERROR) << "HcomExcutorInitialize failed, ret:" << status;
+      MS_LOG(ERROR) << "HcomExecutorInitialize failed, ret:" << status;
     }
     std::lock_guard<std::mutex> lock(this->hccl_mutex_);
     this->cond_.notify_all();
