@@ -44,6 +44,9 @@ int CreateOperator(const std::unique_ptr<schema::PrimitiveT> &primitive, schema:
 using STATUS = int;
 STATUS BroadCastQuantParam(schema::MetaGraphT *graphT, const std::unique_ptr<schema::CNodeT> &node);
 
+STATUS NodeInferShpae(const schema::CNodeT &node, const std::vector<Tensor *> &inputs,
+                      std::vector<Tensor *> *outputs);
+
 inline schema::PrimitiveType GetCNodeTType(const schema::CNodeT &cNodeT) { return cNodeT.primitive->value.type; }
 
 inline std::string GetCNodeTTypeName(const schema::CNodeT &cNodeT) {
@@ -53,6 +56,10 @@ inline std::string GetCNodeTTypeName(const schema::CNodeT &cNodeT) {
 inline schema::PrimitiveType GetOpType(const schema::CNode &opDef) { return opDef.primitive()->value_type(); }
 
 inline std::string GetOpTypeName(const schema::CNode &opDef) { return schema::EnumNamePrimitiveType(GetOpType(opDef)); }
+
+bool IsInt8OpOnlyInput(schema::PrimitiveType prim_type);
+
+bool IsInt8OpCompare(schema::PrimitiveType prim_type);
 
 std::unordered_map<int, int> GetNc2NhAxisMap();
 

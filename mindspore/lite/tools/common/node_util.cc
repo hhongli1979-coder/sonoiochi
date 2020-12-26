@@ -16,14 +16,19 @@
 
 #include "tools/common/node_util.h"
 #include <memory>
+#include <set>
 #include <vector>
+#include "src/ops/populate/populate_register.h"
 #include "src/common/common.h"
 #include "src/common/log_adapter.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/tensor_util.h"
+#include "src/runtime/infer_manager.h"
 
 namespace mindspore {
 namespace lite {
+constexpr size_t INITIAL_SIZE = 1024;
+
 static const std::vector<schema::PrimitiveType> nhwcOpList = {schema::PrimitiveType_Conv2DBackpropFilterFusion,
                                                               schema::PrimitiveType_Conv2DBackpropInputFusion,
                                                               schema::PrimitiveType_AvgPoolGrad,
@@ -138,6 +143,14 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_LayerNormFusion,
                                                               schema::PrimitiveType_L2NormalizeFusion};
 
+static const std::set<schema::PrimitiveType> Int8OpCompareList = {
+  schema::PrimitiveType_Equal,   schema::PrimitiveType_NotEqual,  schema::PrimitiveType_GreaterEqual,
+  schema::PrimitiveType_Greater, schema::PrimitiveType_LessEqual, schema::PrimitiveType_Less};
+
+static const std::set<schema::PrimitiveType> Int8OpOnlyInputList = {
+  schema::PrimitiveType_Gather, schema::PrimitiveType_GatherNd, schema::PrimitiveType_ReduceFusion,
+  schema::PrimitiveType_Transpose};
+
 static const std::vector<schema::PrimitiveType> needInsertOpList = {
   schema::PrimitiveType_Eltwise,       schema::PrimitiveType_Activation,   schema::PrimitiveType_Concat,
   schema::PrimitiveType_PowFusion,     schema::PrimitiveType_StridedSlice, schema::PrimitiveType_AddFusion,
@@ -146,6 +159,14 @@ static const std::vector<schema::PrimitiveType> needInsertOpList = {
   schema::PrimitiveType_ActivationGrad};
 
 static const std::unordered_map<int, int> nc2NhAxisMap = {{0, 0}, {1, -1}, {2, 1}, {3, 2}};
+
+bool IsInt8OpOnlyInput(schema::PrimitiveType prim_type) {
+  return Int8OpOnlyInputList.find(prim_type) != Int8OpOnlyInputList.end();
+}
+
+bool IsInt8OpCompare(schema::PrimitiveType prim_type) {
+  return Int8OpCompareList.find(prim_type) != Int8OpCompareList.end();
+}
 
 std::unordered_map<int, int> GetNc2NhAxisMap() { return nc2NhAxisMap; }
 
@@ -348,6 +369,34 @@ static int Convert2CKHW(int srcFormat) {
   if (srcFormat == schema::Format::Format_HWKC) return kHWKC2CKHW;
   if (srcFormat == schema::Format::Format_KCHW) return kKCHW2CKHW;
   return -1;
+}
+
+STATUS NodeInferShpae(const schema::CNodeT &node, const std::vector<Tensor *> &inputs,
+                      std::vector<Tensor *> *outputs) {
+  flatbuffers::FlatBufferBuilder fbb(INITIAL_SIZE);
+  auto prim = ConvertToPrimitive(node.primitive.get(), &fbb);
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "get primitive failed.";
+    fbb.Clear();
+    return RET_ERROR;
+  }
+  auto parameter_gen = lite::PopulateRegistry::GetInstance()->GetParameterCreator(prim->value_type(), SCHEMA_CUR);
+  if (parameter_gen == nullptr) {
+    fbb.Clear();
+    MS_LOG(ERROR) << "PopulateParameter return nullptr, type: " << schema::EnumNamePrimitiveType(prim->value_type());
+    return RET_ERROR;
+  }
+  auto parameter = parameter_gen(prim);
+  if (parameter == nullptr) {
+    fbb.Clear();
+    MS_LOG(ERROR) << "parameter is nullptr.";
+    return RET_ERROR;
+  }
+  parameter->infer_flag_ = true;
+  auto ret = KernelInferShape(inputs, outputs, parameter);
+  fbb.Clear();
+  free(parameter);
+  return ret;
 }
 
 STATUS TransFilterFormat(schema::TensorT *tensor, schema::Format dstFormat) {

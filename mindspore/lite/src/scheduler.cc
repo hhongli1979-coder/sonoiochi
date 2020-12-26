@@ -346,6 +346,13 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
     return nullptr;
   }
   bool infer_shape_interrupt = !op_parameter->infer_flag_;
+  bool need_restore = true;
+  if (node->quant_type_ == schema::QuantType_QUANT_WEIGHT) {
+    data_type = kNumberTypeFloat32;
+  }
+  if (!IsPackedOp(op_parameter->type_)) {
+    need_restore = false;
+  }
   kernel::KernelKey desc{kCPU, data_type, static_cast<schema::PrimitiveType>(op_parameter->type_)};
 #if SUPPORT_GPU
   if (context_->IsGpuEnabled()) {

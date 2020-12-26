@@ -40,6 +40,8 @@ class DTypeTransPass : public GraphPass {
 
   void SetOutputDataDType(TypeId dataType);
 
+  void SetQuantType(schema::QuantType quant_type) { quant_type_ = quant_type; }
+
  private:
   STATUS DoModelInputDTypeTrans(schema::MetaGraphT *graph);
 
@@ -53,6 +55,7 @@ class DTypeTransPass : public GraphPass {
   size_t id;
   TypeId inputDataDType = TypeId::kNumberTypeFloat;
   TypeId outputDataDType = TypeId::kNumberTypeFloat;
+  schema::QuantType quant_type_;
 
   OpDefCopyer castOpCopyer = [](schema::CNodeT *inCNode) -> std::unique_ptr<schema::CNodeT> {
     std::unique_ptr<schema::CNodeT> newCNode(new (std::nothrow) schema::CNodeT);

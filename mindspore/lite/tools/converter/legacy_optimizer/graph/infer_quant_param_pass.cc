@@ -18,52 +18,54 @@
 #include <vector>
 #include <memory>
 #include "src/common/utils.h"
-#include "tools/converter/quantizer/calc_quant_param.h"
+#include "tools/converter/quantizer/quant_preprocessor/quant_node_preprocessor.h"
 #include "tools/common/node_util.h"
 
 namespace mindspore::lite {
 STATUS InferQuantParamPass::Run(schema::MetaGraphT *graph) {
-  MS_ASSERT(graph != nullptr);
-  auto *quantParamRegister = QuantParamCalcRegister::GetInstance();
+  if (graph == nullptr) {
+    MS_LOG(ERROR) << "graph is null";
+    return RET_NULL_PTR;
+  }
 
   for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
     auto &node = *iter;
-    MS_ASSERT(node != nullptr);
-    if (node->quantType == schema::QuantType_WeightQuant) {
+    if (node == nullptr) {
+      MS_LOG(ERROR) << "node is null";
+      return RET_NULL_PTR;
+    }
+    auto quant_preprocessor = QuantPreprocessorRegister::GetInstance()->GetQuantPreprocessor(node->primitive->value.type);
+    if (quant_preprocessor == nullptr) {
+      MS_LOG(WARNING) << "quant preprocessor not found for node: " << node->name;
       continue;
     }
-    DetermineNodeQuantType(*graph, node.get());
-    if (node->quantType == schema::QuantType_AwareTraining) {
+
+    if (quant_preprocessor->DetermineQuantWeight(*graph, node.get())) {
       continue;
     }
-    if (GetCNodeTType(*node) == schema::PrimitiveType_FakeQuantWithMinMaxVars) {
-      MS_ASSERT(false);
-    }
-    auto quantParamCalcer = quantParamRegister->GetQuantParamCalcer(GetCNodeTType(*node));
-    if (quantParamCalcer == nullptr) {
-      MS_LOG(DEBUG) << "Can not find QuantParamCalcer for " << node->name.c_str()
-                    << ", type: " << GetCNodeTTypeName(*node).c_str() << " set node to QuantNone and skip";
-      node->quantType = schema::QuantType_QUANT_NONE;
-    } else {
-      auto status = quantParamCalcer->Calc(graph, *node);
-      if (status != RET_OK) {
-        MS_LOG(DEBUG) << "quantParamCalcer failed: " << status << " node: " << node->name.c_str();
-        node->quantType = schema::QuantType_QUANT_NONE;
-      } else {
-        node->quantType = schema::QuantType_AwareTraining;
-      }
-    }
+
+    quant_preprocessor->InferQuantParams(graph, *node);
+
+    quant_preprocessor->DetermineQuantAll(*graph, node.get());
   }
   return RET_OK;
 }
+
+bool InferQuantParamPass::DetermineIsWeightQuantNode(schema::CNodeT *cnode) { return true; }
 
 void InferQuantParamPass::DetermineNodeQuantType(const schema::MetaGraphT &graph, schema::CNodeT *cnode) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(cnode != nullptr);
   bool canQuant = true;
-  for (auto &inputTensorIdx : cnode->inputIndex) {
+  std::vector<uint32_t> input_tensor_indexes;
+  if (!IsInt8OpOnlyInput(GetCNodeTType(*cnode))) {
+    input_tensor_indexes = cnode->inputIndex;
+  } else {
+    input_tensor_indexes.push_back(cnode->inputIndex.at(0));
+  }
+  for (auto &input_tensor_index : input_tensor_indexes) {
     MS_ASSERT(graph.allTensors.size() > inputTensorIdx);
-    auto &inTensor = graph.allTensors.at(inputTensorIdx);
+    auto &inTensor = graph.allTensors.at(input_tensor_index);
     MS_ASSERT(inTensor != nullptr);
     if (inTensor->quantParams.empty() || inTensor->quantParams.front() == nullptr ||
         !inTensor->quantParams.front()->inited) {
@@ -72,9 +74,13 @@ void InferQuantParamPass::DetermineNodeQuantType(const schema::MetaGraphT &graph
     }
   }
 
-  for (auto &outTensorIdx : cnode->outputIndex) {
+  std::vector<uint32_t> output_tensor_indexes;
+  if (!IsInt8OpCompare(GetCNodeTType(*cnode))) {
+    output_tensor_indexes = cnode->outputIndex;
+  }
+  for (auto &out_tensor_index : output_tensor_indexes) {
     MS_ASSERT(graph.allTensors.size() > outTensorIdx);
-    auto &outTensor = graph.allTensors.at(outTensorIdx);
+    auto &outTensor = graph.allTensors.at(out_tensor_index);
     MS_ASSERT(outTensor != nullptr);
     if (outTensor->quantParams.empty() || outTensor->quantParams.front() == nullptr ||
         !outTensor->quantParams.front()->inited) {

@@ -24,13 +24,14 @@ namespace mindspore {
 namespace lite {
 class InferQuantParamPass : public GraphPass {
  public:
-  InferQuantParamPass() {}
+  InferQuantParamPass() = default;
 
   ~InferQuantParamPass() override = default;
 
   STATUS Run(schema::MetaGraphT *graph) override;
 
  private:
+  bool DetermineIsWeightQuantNode(schema::CNodeT *cnode);
   void DetermineNodeQuantType(const schema::MetaGraphT &graph, schema::CNodeT *cnode);
 };
 }  // namespace lite

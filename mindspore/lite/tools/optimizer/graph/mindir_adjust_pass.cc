@@ -23,11 +23,13 @@
 #include "tools/converter/quantizer/quantize_util.h"
 #include "src/common/log_adapter.h"
 #include "src/tensor.h"
+#include "mindspore/core/ops/fusion/conv2d_fusion.h"
 
 namespace mindspore {
 namespace opt {
 namespace {
-constexpr size_t kDoubleNum = 2;
+constexpr size_t K_DOUBLE_NUM = 2;
+constexpr size_t K_WEIGHT_INDEX = 2;
 void FillDefaultInputQuantParamIfNeed(const PrimitivePtr &prim, const size_t &input_size) {
   auto quant_param_valueptr = prim->GetAttr("quant_params");
   if (quant_param_valueptr == nullptr) {
@@ -37,7 +39,7 @@ void FillDefaultInputQuantParamIfNeed(const PrimitivePtr &prim, const size_t &in
   std::vector<schema::QuantParamT> quants;
   schema::QuantParamT quant_param;
   auto input_quant_params = quant_param_holder->input_quant_params();
-  if (input_quant_params.size() == kDoubleNum) {
+  if (input_quant_params.size() == K_DOUBLE_NUM) {
     quants.clear();
     quant_param.min = 0.0;
     quant_param.max = 0.0;
@@ -318,7 +320,65 @@ int MindirAdjustPass::ParameterNodeConvert(AnfNodePtr anf_node) {
   return lite::RET_OK;
 }
 
-int MindirAdjustPass::ComputeQuantParams(std::shared_ptr<AnfNode> anf_node) {
+int MindirAdjustPass::ConvertWeightValueToParam(CNodePtr cnode) {
+  auto weight_node = cnode->input(K_WEIGHT_INDEX);
+  if (utils::isa<ValueNodePtr>(weight_node)) {
+    auto param_node = std::make_shared<Parameter>(graph_);
+    param_node->set_name(weight_node->fullname_with_scope());
+    ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
+    if (param_value == nullptr) {
+      MS_LOG(ERROR) << "fail to new a ParamValueLite.";
+      return lite::RET_ERROR;
+    }
+
+    auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(weight_node->abstract());
+    if (abstract_tensor == nullptr) {
+      return lite::RET_NO_CHANGE;
+    }
+    auto value = abstract_tensor->GetValueTrack();
+    if (value != nullptr && value->isa<tensor::Tensor>()) {
+      if (abstract_tensor->element() == nullptr) {
+        MS_LOG(ERROR) << "abstract_tensor->element() is nullptr.";
+        return RET_ERROR;
+      }
+      auto shape_vector = utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape();
+      std::vector<int> shape;
+      std::transform(shape_vector.begin(), shape_vector.end(), std::back_inserter(shape),
+                     [](int64_t value) { return static_cast<int>(value); });
+      param_value->set_tensor_shape(shape);
+      auto type_ptr = abstract_tensor->element()->GetTypeTrack();
+      param_value->set_tensor_type(type_ptr->type_id());
+      auto src_tensor_info = value->cast<tensor::TensorPtr>();
+
+      // copy tensor data
+      auto *tensor = new (std::nothrow) lite::Tensor(src_tensor_info->data_type(), shape);
+      if (tensor == nullptr) {
+        MS_LOG(ERROR) << "new a lite::tensor failed, get a nullptr.";
+        return lite::RET_MEMORY_FAILED;
+      }
+      auto *tensor_data_buf = tensor->MutableData();
+      if (tensor_data_buf == nullptr) {
+        MS_LOG(ERROR) << "malloc tensor data failed.";
+        delete tensor;
+        return lite::RET_MEMORY_FAILED;
+      }
+      if (memcpy_s(tensor_data_buf, src_tensor_info->Size(), src_tensor_info->data_c(), src_tensor_info->Size()) != EOK) {
+        MS_LOG(ERROR) << "memcpy_s error.";
+        delete tensor;
+        return lite::RET_MEMORY_FAILED;
+      }
+      tensor->set_data(nullptr);
+      param_value->set_tensor_addr(tensor_data_buf);
+      param_value->set_tensor_size(tensor->Size());
+      delete tensor;
+      param_node->set_default_param(param_value);
+      cnode->set_input(K_WEIGHT_INDEX, param_node);
+    }
+  }
+  return RET_OK;
+}
+
+int MindirAdjustPass::ConvertCnode(std::shared_ptr<AnfNode> anf_node) {
   if (!utils::isa<CNodePtr>(anf_node)) {
     MS_LOG(INFO) << "only cnode need to convert primitive.";
     return lite::RET_NO_CHANGE;
@@ -344,6 +404,14 @@ int MindirAdjustPass::ComputeQuantParams(std::shared_ptr<AnfNode> anf_node) {
     MS_LOG(ERROR) << "compute quant param failed.";
     return lite::RET_ERROR;
   }
+
+  if (primitive->type_name() == ops::kNameConv2DFusion) {
+    auto ret = ConvertWeightValueToParam(cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "convert weight value to param failed.";
+      return ret;
+    }
+  }
   return lite::RET_OK;
 }
 
@@ -353,6 +421,7 @@ bool MindirAdjustPass::Run(const FuncGraphPtr &graph) {
     return lite::RET_OK;
   }
   MS_ASSERT(graph != nullptr);
+  graph_ = graph;
   auto node_list = TopoSort(graph->get_return());
   int status = lite::RET_OK;
   bool success_flag = true;
@@ -360,7 +429,7 @@ bool MindirAdjustPass::Run(const FuncGraphPtr &graph) {
     if (utils::isa<ParameterPtr>(node)) {
       status = ParameterNodeConvert(node);
     } else if (utils::isa<CNodePtr>(node)) {
-      status = ComputeQuantParams(node);
+      status = ConvertCnode(node);
     } else if (utils::isa<ValueNodePtr>(node)) {
       status = ValueNodeInt64Convert(node);
     }

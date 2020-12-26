@@ -29,6 +29,7 @@ namespace ops {
 constexpr auto kAlpha = "alpha";
 constexpr auto kActivation = "activation";
 constexpr auto kActivationType = "activation_type";
+constexpr auto kActivationName = "activation_name";
 constexpr auto kAddress = "address";
 constexpr auto kAlignCorners = "align_corners";
 constexpr auto kAspectRatios = "aspect_ratios";
