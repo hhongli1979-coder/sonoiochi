@@ -55,7 +55,7 @@ AbstractBasePtr DropoutInfer(const abstract::AnalysisEnginePtr &, const Primitiv
     MS_EXCEPTION_IF_NULL(element);
     auto infer_type = std::make_shared<TensorType>(TypeIdToType(element->type_id()));
 
-    return std::make_shared<abstract::AbstractTensor>(infer_type, infer_shape->shape())
+    return std::make_shared<abstract::AbstractTensor>(infer_type, infer_shape->shape());
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Dropout, prim::kPrimDropout, DropoutInfer);
 REGISTER_PRIMITIVE_C(kNameDropout, Dropout);
