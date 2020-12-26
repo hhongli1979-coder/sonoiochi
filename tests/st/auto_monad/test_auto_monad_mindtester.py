@@ -468,3 +468,41 @@ def test_side_effect_high_order_print_in_high_order_net():
         allclose_nparray(out1.asnumpy(), out2.asnumpy(), 0.001, 0.001)
     finally:
         context.set_context(mode=context.GRAPH_MODE)
+
+
+class SideEffectControlFlowAssignDependTwoIfNet(Cell):
+    def __init__(self):
+        super().__init__()
+        self.parameter1 = Parameter(
+            Tensor([3.0], ms.float32), name="parameter1")
+        self.assign = P.Assign()
+        self.mul =  P.Mul()
+        self.addn = P.AddN()
+        self.depend = P.Depend()
+
+    def construct(self,x,y):
+        self.assign(self.parameter1,x)
+        if self.parameter1 > y:
+            x = self.mul(x, x)
+            p2 = self.assign(self.parameter1,x)
+            if self.parameter1 > y:
+                x = self.addn((x, self.parameter1))
+                p3 = self.assign(self.parameter1,x)
+                self.depend(p3,p2)
+        return x
+
+    def grad_mindspore_impl(self, params1, params2, grad_ys):
+        grad_net = GradOfAllInputsAndParams(self)
+        grad_net.set_train()
+        grad_out = grad_net(params1, params2, grad_ys)
+        return grad_out
+
+
+# RuntimeError: The pointer[value_node] is null.
+@pytest.mark.skip(reason="not supported yet")
+def test_side_effect_grad_control_flow_assign_depend_of_two_if():
+    net = SideEffectControlFlowAssignDependTwoIfNet()
+    grad_ys = Tensor([18.0], ms.float32)
+    inputs1 = Tensor([9.0], ms.float32)
+    inputs2 = Tensor([6.0], ms.float32)
+    net.grad_mindspore_impl(inputs1, inputs2, grad_ys)
