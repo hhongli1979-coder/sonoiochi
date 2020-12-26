@@ -16,5 +16,27 @@
 #include "c_ops/logical_not.h"
 
 namespace mindspore {
+
+abstract::ShapePtr LogicalNotInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto LogicalNot_prim = primitive->cast<PrimLogicalNotPtr>();
+  MS_EXCEPTION_IF_NULL(LogicalNot_prim);
+  auto op_name = LogicalNot_prim->name();
+  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), op_name);
+  return std::make_shared<abstract::Shape>(in_shape);
+}
+
+TypePtr LogicalNotInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  CheckAndConvertUtils::
+  return TypeIdToType(infer_type);
+}
+
+AbstractBasePtr LogicalNotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                             const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(LogicalNotInferType(primitive, input_args),
+                                                    LogicalNotInferShape(primitive, input_args)->shape());
+}
+
+REGISTER_PRIMITIVE_EVAL_IMPL(LogicalNot, prim::kPrimLogicalNot, LogicalNotInfer);
 REGISTER_PRIMITIVE_C(kNameLogicalNot, LogicalNot);
 }  // namespace mindspore

@@ -29,6 +29,10 @@ class LogicalNot : public PrimitiveC {
   MS_DECLARE_PARENT(LogicalNot, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr LogicalNotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                             const std::vector<AbstractBasePtr> &input_args);
+using PrimLogicalNotPtr = std::shared_ptr<LogicalNot>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LOGICALNOT_H_
