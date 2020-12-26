@@ -18,16 +18,15 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void DropoutGrad::Init(const float keep_prob) {
-  set_keep_prob(keep_prob);
+void DropoutGrad::Init(const float ratio) { set_ratio(ratio); }
+
+void DropoutGrad::set_ratio(const float ratio) {
+  CheckAndConvertUtils::CheckInRange(kKeepProb, ratio, kIncludeRight, {0, 1}, this->name());
+  this->AddAttr(kKeepProb, MakeValue(ratio));
 }
 
-void DropoutGrad::set_keep_prob(const float keep_prob) {
-  CheckAndConvertUtils::CheckInRange(kKeepProb, keep_prob, kIncludeRight, {0, 1}, this->name());
-  this->AddAttr(kKeepProb, MakeValue(keep_prob)); }
-
-float DropoutGrad::get_keep_prob() const {
-  auto value_ptr = GetAttr(kKeepProb);
+float DropoutGrad::get_ratio() const {
+  auto value_ptr = GetAttr(kRatio);
   return GetValue<float>(value_ptr);
 }
 

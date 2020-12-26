@@ -27,13 +27,13 @@ constexpr auto kNameTopKFusion = "TopKFusion";
 class TopKFusion : public TopK {
  public:
   MS_DECLARE_PARENT(TopKFusion, TopK);
-  void Init(const int64_t axis, const int64_t largest, const int64_t sorted);
+  void Init(const int64_t axis, const int64_t largest, const bool sorted);
   void set_axis(const int64_t axis);
   void set_largest(const int64_t largest);
-  void set_sorted(const int64_t sorted);
+  void set_sorted(const bool sorted);
   int64_t get_axis() const;
   int64_t get_largest() const;
-  int64_t get_sorted() const;
+  bool get_sorted() const;
 };
 }  // namespace mindspore
 

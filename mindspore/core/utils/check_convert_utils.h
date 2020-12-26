@@ -129,7 +129,8 @@ class CheckAndConvertUtils {
                     ExceptionType exception_type = ValueError);
   static TypeId CheckTensorTypeSame(const std::map<std::string, TypePtr> &types, const std::set<TypeId> &check_list,
                                     const std::string &prim_name);
-
+  static void CheckTensorTypeValid(const std::string &type_name, const TypePtr type, const std::set<TypeId> &check_list,
+                                   const std::string &prim_name);
  private:
   static bool IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2);
 };

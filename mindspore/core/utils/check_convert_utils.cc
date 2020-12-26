@@ -310,4 +310,26 @@ TypeId CheckAndConvertUtils::CheckTensorTypeSame(const std::map<std::string, Typ
   }
   return *types_id.begin();
 }
+
+void CheckAndConvertUtils::CheckTensorTypeValid(const std::string &type_name, const TypePtr type,
+                                                const std::set<TypeId> &check_list, const std::string &prim_name) {
+    MS_EXCEPTION_IF_NULL(type);
+    if (!type->isa<TensorType>()) {
+        MS_EXCEPTION(TypeError) << "The " << prim_name << "'s " << type_name << " input must be tensor type but got "
+                                << type->ToString();
+    }
+    auto tensor_type = type->cast<TensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(tensor_type);
+    auto element = tensor_type->element();
+    MS_EXCEPTION_IF_NULL(element);
+    std::ostringstream buffer;
+    if(check_list.find(element->type_id()) == check_list.end()) {
+        buffer << "type of " << type_name << " should be in [";
+        for (auto type_elem : check_list) {
+            buffer << TypeIdToType(type_elem)->ToString() << " ,";
+        }
+        buffer << "], but got " << type->ToString();
+        MS_EXCEPTION(TypeError) << buffer.str();
+    }
+}
 }  // namespace mindspore

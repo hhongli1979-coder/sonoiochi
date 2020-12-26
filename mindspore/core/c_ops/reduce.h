@@ -29,6 +29,7 @@ constexpr auto kNameReduce = "Reduce";
 class Reduce : public PrimitiveC {
  public:
   Reduce() : PrimitiveC(kNameReduce) { InitIOName({"input_x", "axis"}, {"y"}); }
+  explicit Reduce(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"input_x", "axis"}, {"y"}); }
   ~Reduce() = default;
   MS_DECLARE_PARENT(Reduce, PrimitiveC);
   void Init(const bool keep_dims = false);

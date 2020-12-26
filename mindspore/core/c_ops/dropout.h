@@ -31,5 +31,8 @@ class Dropout : public PrimitiveC {
   void set_ratio(const float ratio);
   float get_ratio();
 };
+AbstractBasePtr DropoutInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                             const std::vector<AbstractBasePtr> &input_args);
+using PrimDropoutPtr = std::shared_ptr<Dropout>;
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_DROPOUT_H_
