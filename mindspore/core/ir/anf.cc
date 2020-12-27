@@ -207,29 +207,20 @@ size_t GetAbstractMonadNum(const AbstractBasePtrList &args) {
   return num;
 }
 
-bool HasAbstractMonad(const AnfNodePtr &node) {
+template <typename T>
+bool HasAbstract(const AnfNodePtr &node) {
   if (node == nullptr) {
     return false;
   }
-  auto abs = node->abstract();
-  return (abs && abs->isa<abstract::AbstractMonad>());
+  const auto &abs = node->abstract();
+  return (abs != nullptr && abs->isa<T>());
 }
 
-bool HasAbstractUMonad(const AnfNodePtr &node) {
-  if (node == nullptr) {
-    return false;
-  }
-  auto abs = node->abstract();
-  return (abs && abs->isa<abstract::AbstractUMonad>());
-}
+bool HasAbstractMonad(const AnfNodePtr &node) { return HasAbstract<abstract::AbstractMonad>(node); }
 
-bool HasAbstractIOMonad(const AnfNodePtr &node) {
-  if (node == nullptr) {
-    return false;
-  }
-  auto abs = node->abstract();
-  return (abs && abs->isa<abstract::AbstractIOMonad>());
-}
+bool HasAbstractUMonad(const AnfNodePtr &node) { return HasAbstract<abstract::AbstractUMonad>(node); }
+
+bool HasAbstractIOMonad(const AnfNodePtr &node) { return HasAbstract<abstract::AbstractIOMonad>(node); }
 
 bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr) {
   if (prim != nullptr) {
