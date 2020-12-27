@@ -29,6 +29,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <sys/syscall.h>
 #include <thread>
 #include "minddata/dataset/util/intrp_resource.h"
 #include "minddata/dataset/util/list.h"
@@ -86,6 +87,8 @@ class Task : public IntrpResource {
   bool IsMasterThread() const { return is_master_; }
 
   std::thread::id get_id() { return id_; }
+
+  pid_t get_system_id() { return syscall(SYS_gettid); }
 
   std::string MyName() const { return my_name_; }
 

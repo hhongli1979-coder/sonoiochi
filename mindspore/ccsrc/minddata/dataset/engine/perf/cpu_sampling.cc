@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <cstdio>
+#include <sys/syscall.h>
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/util/path.h"
@@ -91,7 +92,7 @@ Status DeviceCpu::ParseRunningProcess(std::string &str) {
   return Status::OK();
 }
 
-Status DeviceCpu::Collect() {
+Status DeviceCpu::Collect(ExecutionTree *tree) {
   std::ifstream file("/proc/stat");
   if (!file.is_open()) {
     MS_LOG(WARNING) << "Open cpu file faild when collect cpu information";
@@ -153,6 +154,140 @@ Status DeviceCpu::SaveToFile(const std::string &file_path) {
   return Status::OK();
 }
 
+
+Status OperatorCpu::ParseCpuInfo(int32_t op_id, int64_t thread_id, std::unordered_map<int32_t, std::unordered_map<int64_t, CpuOpStat>> op_stat) {
+
+  pid_t pid = syscall(SYS_getpid);
+  std::string stat_path = "/proc/" + std::to_string(pid) + "/task/" + std::to_string(thread_id) + "/stat";
+  std::ifstream file(stat_path);
+  if (!file.is_open()) {
+    MS_LOG(WARNING) << "Open cpu file failed when collect cpu information";
+    return Status::OK();
+  }
+  std::string str;
+  getline(file, str);
+  uint64_t utime;
+  uint64_t stime;
+  if (std::sscanf(str.c_str(), "%*d %*s %*s %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld",
+                  &utime, &stime) == EOF) {
+    file.close();
+    return Status(StatusCode::kUnexpectedError, "Get device cpu failed.");
+  }
+  file.close();
+  op_stat[op_id][thread_id].user_stat_ = utime;
+  op_stat[op_id][thread_id].sys_stat_ = stime;
+
+  return Status::OK();
+}
+
+Status OperatorCpu::GetTotalCpuTime(uint64_t *total_stat) {
+  std::ifstream file("/proc/stat");
+  if (!file.is_open()) {
+    MS_LOG(WARNING) << "Open cpu file faild when collect cpu information";
+    return Status::OK();
+  }
+  std::string str;
+  getline(file, str);
+  uint64_t user = 0, sys = 0, idle = 0, iowait = 0, nice = 0, irq = 0, softirq = 0;
+  if (std::sscanf(str.c_str(), "%*s %lld %lld %lld %lld %lld %lld %lld", &user, &nice, &sys, &idle, &iowait, &irq,
+                  &softirq) == EOF) {
+    file.close();
+    return Status(StatusCode::kUnexpectedError, "Get device cpu failed.");
+  }
+  file.close();
+  *total_stat = user + nice + sys + idle + iowait + irq + softirq;
+
+  return Status::OK();
+}
+
+Status OperatorCpu::Collect(ExecutionTree *tree) {
+
+  // Obtain the op and thread mapping
+  if (first_collect_) {
+    List<Task> allTasks = tree->AllTasks()->GetTask();
+    for (auto &task1 : allTasks) {
+      // int32_t op_id = task1.MyName(); //todo: replace with id()
+      int32_t op_id = 62341; //todo: temp use certain int value
+      op_thread[op_id].emplace_back(task1.get_system_id());
+    }
+  }
+
+  uint64_t total_stat_;
+  RETURN_IF_NOT_OK(GetTotalCpuTime(&total_stat_));
+  std::vector<CpuOpUtil> cpu_step_util_;
+  std::unordered_map<int32_t, std::unordered_map<int64_t, CpuOpStat>> op_stat_;
+
+  if (!first_collect_) {
+    // iter all the op, and obtain the cpu utilization of each operator
+    for (auto iter = op_thread.begin(); iter != op_thread.end(); iter++) {
+      uint8_t user_util = 0, sys_util = 0;
+      int32_t op_id = iter->first;
+
+      for (auto thread_id : iter->second) {
+        ParseCpuInfo(op_id, thread_id, op_stat_);
+        user_util += floor((op_stat_[op_id][thread_id].user_stat_ - pre_op_stat_[op_id][thread_id].user_stat_) * 1.0 /
+                             (total_stat_ - pre_total_stat_) * 100 + 0.5);
+        sys_util += floor((op_stat_[op_id][thread_id].sys_stat_ - pre_op_stat_[op_id][thread_id].sys_stat_) * 1.0 /
+                           (total_stat_ - pre_total_stat_) * 100 + 0.5);
+      }
+      CpuOpUtil info;
+      info.op_id = op_id;
+      info.sys_utilization_ = sys_util;
+      info.user_utilization_ = user_util;
+      cpu_step_util_.emplace_back(info);
+    }
+    cpu_op_util_.emplace_back(cpu_step_util_);
+  } else {
+    // mainly obtain the init cpu execute time in first collect
+    for (auto iter = op_thread.begin(); iter != op_thread.end(); iter++) {
+      int32_t op_id = iter->first;
+      for (auto thread_id : iter->second) {
+        ParseCpuInfo(op_id, thread_id, op_stat_);
+      }
+    }
+  }
+
+  // copy current op_stat into pre_op_stat
+  op_stat_.swap(pre_op_stat_);
+  pre_total_stat_ = total_stat_;
+
+  first_collect_ = false;
+  return Status::OK();
+}
+
+Status OperatorCpu::SaveToFile(const std::string &file_path) {
+  Path path = Path(file_path);
+  json output;
+  if (path.Exists()) {
+    MS_LOG(DEBUG) << file_path << " exists already";
+    std::ifstream file(file_path);
+    file >> output;
+  }
+
+  uint8_t index = 0;
+  json OpWriter;
+  for (auto iter = op_thread.begin(); iter != op_thread.end(); iter++) {
+    int32_t op_id = iter->first;
+    std::vector<uint8_t> user_util;
+    std::vector<uint8_t> sys_util;
+    std::transform(cpu_op_util_.begin(), cpu_op_util_.end(), std::back_inserter(user_util),
+                   [&](const std::vector<CpuOpUtil> &info) { return info[index].user_utilization_; });
+    std::transform(cpu_op_util_.begin(), cpu_op_util_.end(), std::back_inserter(user_util),
+                   [&](const std::vector<CpuOpUtil> &info) { return info[index].sys_utilization_; });
+
+    json per_op_info = {{"metrics", {"user_utilization", user_util}, {"sys_utilization", sys_util}}, {"op_id", op_id}};
+    OpWriter.emplace_back(per_op_info);
+  }
+  output["op_info"] = OpWriter;
+
+  // Discard the content of the file when opening.
+  std::ofstream os(file_path, std::ios::trunc);
+  os << output;
+
+  MS_LOG(INFO) << "Save device cpu success.";
+  return Status::OK();
+}
+
 Status CpuSampling::CollectTimeStamp() {
   time_stamp_.emplace_back(ProfilingTime::GetCurMilliSecond());
   return Status::OK();
@@ -162,7 +297,7 @@ Status CpuSampling::CollectTimeStamp() {
 Status CpuSampling::Sample() {
   // Collect cpu information
   for (auto cpu : cpu_) {
-    RETURN_IF_NOT_OK(cpu->Collect());
+    RETURN_IF_NOT_OK(cpu->Collect(this->tree_));
   }
 
   // Collect time stamp

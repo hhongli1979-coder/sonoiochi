@@ -137,6 +137,8 @@ class TaskGroup : public Service {
 
   int size() const noexcept { return grp_list_.count; }
 
+  List<Task> GetTask() const noexcept { return grp_list_; }
+
   Status DoServiceStart() override { return Status::OK(); }
 
   Status DoServiceStop() override;

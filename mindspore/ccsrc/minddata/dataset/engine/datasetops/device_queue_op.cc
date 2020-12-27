@@ -285,8 +285,8 @@ Status DeviceQueueOp::PushDataToGPU() {
   // and will overload in distribute scenario, so don't remove this line
   cudaSetDevice(rank_id_);
   TaskManager::FindMe()->Post();
-  double batch_start_time = 0.0;
-  double end_time = 0.0;
+  uint64_t batch_start_time = 0.0;
+  uint64_t end_time = 0.0;
   int32_t batch_cost = 0;
   int32_t push_cost = 0;
   int32_t connector_size = 0;
