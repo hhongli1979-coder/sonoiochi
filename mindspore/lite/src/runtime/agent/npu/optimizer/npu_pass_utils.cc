@@ -99,4 +99,78 @@ void NPUPassUtils::UpdateKernel(kernel::LiteKernel *kernel, const std::vector<ke
   kernel->set_in_kernels(in_kernels);
   kernel->set_out_kernels(out_kernels);
 }
+
+void NPUPassUtils::UpdateNH2NCTransNodePreKernel(kernel::LiteKernel *pre_kernel, kernel::LiteKernel *trans_kernel,
+                                                 kernel::LiteKernel *kernel) {
+  std::vector<kernel::LiteKernel *> out_kernels;
+
+  for (auto out_kernel : pre_kernel->out_kernels()) {
+    if (out_kernel == kernel) {
+      out_kernels.push_back(trans_kernel);
+    } else {
+      out_kernels.push_back(out_kernel);
+    }
+  }
+  pre_kernel->set_out_kernels(out_kernels);
+}
+
+void NPUPassUtils::UpdateNC2NHTransNodePreKernel(kernel::LiteKernel *kernel, kernel::LiteKernel *trans_kernel,
+                                                 kernel::LiteKernel *post_kernel) {
+  std::vector<kernel::LiteKernel *> cur_out_kernels;
+  for (auto out_kernel : kernel->out_kernels()) {
+    if (out_kernel == post_kernel) {
+      cur_out_kernels.push_back(trans_kernel);
+    } else {
+      cur_out_kernels.push_back(out_kernel);
+    }
+  }
+  auto kernel_out_tensor = kernel->out_tensors()[0];
+  // Change format the output of the current kernel nhwc->nchw
+  auto nhwc_shape = kernel_out_tensor->shape();
+  std::vector<int> nchw_shape = {nhwc_shape[0], nhwc_shape[3], nhwc_shape[1], nhwc_shape[2]};
+  kernel_out_tensor->set_format(schema::Format_NCHW);
+  kernel_out_tensor->set_shape(nchw_shape);
+  kernel->set_out_kernels(cur_out_kernels);
+  kernel->set_out_tensors({kernel_out_tensor});
+}
+
+void NPUPassUtils::UpdateNH2NCTransNodeAfterKernel(kernel::LiteKernel *kernel, kernel::LiteKernel *trans_kernel,
+                                                   kernel::LiteKernel *pre_kernel) {
+  std::vector<lite::Tensor *> cur_kernel_in_tensors = {trans_kernel->out_tensors()[0]};
+  for (int i = 1; i < kernel->in_tensors().size(); i++) {
+    cur_kernel_in_tensors.push_back(kernel->in_tensors()[i]);
+  }
+  std::vector<kernel::LiteKernel *> cur_in_kernels = {trans_kernel};
+  for (int i = 1; i < kernel->in_kernels().size(); i++) {
+    auto in_kernel = kernel->in_kernels()[i];
+    if (in_kernel != kernel) {
+      cur_in_kernels.push_back(in_kernel);
+    }
+  }
+  kernel->set_in_kernels(cur_in_kernels);
+  kernel->set_in_tensors({cur_kernel_in_tensors});
+}
+
+void NPUPassUtils::UpdateNC2NHTransNodeAfterKernel(kernel::LiteKernel *kernel, kernel::LiteKernel *trans_kernel,
+                                                   kernel::LiteKernel *post_kernel) {
+  std::vector<Tensor *> post_in_tensors;
+  for (auto post_in_tensor : post_kernel->in_tensors()) {
+    if (post_in_tensor != kernel->out_tensors()[0]) {
+      post_in_tensors.push_back(post_in_tensor);
+    } else {
+      post_in_tensors.push_back(trans_kernel->out_tensors()[0]);
+    }
+  }
+  post_kernel->set_in_tensors(post_in_tensors);
+  std::vector<kernel::LiteKernel *> post_in_kernels;
+  for (auto in_kernel : post_kernel->in_kernels()) {
+    if (in_kernel == kernel) {
+      post_in_kernels.push_back(trans_kernel);
+    } else {
+      post_in_kernels.push_back(in_kernel);
+    }
+  }
+  post_kernel->set_in_kernels(post_in_kernels);
+  post_kernel->set_in_tensors({post_in_tensors});
+}
 }  // namespace mindspore::lite

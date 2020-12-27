@@ -5689,19 +5689,21 @@ class LARSUpdate(PrimitiveWithInfer):
         ...         super(Net, self).__init__()
         ...         self.lars = ops.LARSUpdate()
         ...         self.reduce = ops.ReduceSum()
+        ...         self.square = ops.Square()
         ...     def construct(self, weight, gradient):
-        ...         w_square_sum = self.reduce(ops.Square(weight))
-        ...         grad_square_sum = self.reduce(ops.Square(gradient))
+        ...         w_square_sum = self.reduce(self.square(weight))
+        ...         grad_square_sum = self.reduce(self.square(gradient))
         ...         grad_t = self.lars(weight, gradient, w_square_sum, grad_square_sum, 0.0, 1.0)
         ...         return grad_t
         ...
+        >>> np.random.seed(0)
         >>> weight = np.random.random(size=(2, 3)).astype(np.float32)
         >>> gradient = np.random.random(size=(2, 3)).astype(np.float32)
         >>> net = Net()
         >>> output = net(Tensor(weight), Tensor(gradient))
         >>> print(output)
-        [[1.0630977e-03 1.0647357e-03 1.0038106e-03]
-         [2.9038603e-04 5.9235965e-05 6.8709702e-04]]
+        [[0.00036534 0.00074454 0.00080456]
+         [0.00032014 0.00066101 0.00044157]]
     """
 
     @prim_attr_register
@@ -5763,7 +5765,15 @@ class ApplyFtrl(PrimitiveWithInfer):
           Default: -0.5. It must be a float number or a scalar tensor with float16 or float32 data type.
 
     Outputs:
-        Tensor, represents the updated `var`.
+        There are three outputs for Ascend environment.
+
+        - **var** (Tensor) - represents the updated `var`.
+        - **accum** (Tensor) - represents the updated `accum`.
+        - **linear** (Tensor) - represents the updated `linear`.
+
+        There is only one output for GPU environment.
+
+        - **var** (Tensor) - This value is alwalys zero and the input parameters has been updated in-place.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -5772,8 +5782,8 @@ class ApplyFtrl(PrimitiveWithInfer):
         >>> import mindspore
         >>> import mindspore.nn as nn
         >>> import numpy as np
-        >>> from mindspore import Parameter
-        >>> from mindspore import Tensor
+        >>> from mindspore import Parameter, Tensor
+        >>> import mindspore.context as context
         >>> from mindspore.ops import operations as ops
         >>> class ApplyFtrlNet(nn.Cell):
         ...     def __init__(self):
@@ -5796,7 +5806,9 @@ class ApplyFtrl(PrimitiveWithInfer):
         >>> net = ApplyFtrlNet()
         >>> input_x = Tensor(np.random.randint(-4, 4, (2, 2)), mindspore.float32)
         >>> output = net(input_x)
-        >>> print(output)
+        >>> is_tbe = context.get_context("device_target") == "Ascend"
+        >>> if is_tbe:
+        ...     print(output)
         (Tensor(shape=[2, 2], dtype=Float32, value=
         [[ 4.61418092e-01,  5.30964255e-01],
          [ 2.68715084e-01,  3.82065028e-01]]), Tensor(shape=[2, 2], dtype=Float32, value=
@@ -5804,6 +5816,16 @@ class ApplyFtrl(PrimitiveWithInfer):
          [ 1.43758726e+00,  9.89177322e+00]]), Tensor(shape=[2, 2], dtype=Float32, value=
         [[-1.86994812e+03, -1.64906018e+03],
          [-3.22187836e+02, -1.20163989e+03]]))
+         >>> else:
+         ...    print(net.var.asnumpy())
+         [[0.4614181  0.5309642 ]
+          [0.2687151  0.38206503]]
+         ...    print(net.accum.asnumpy())
+         [[16.423655  9.645894 ]
+          [ 1.4375873 9.891773 ]]
+         ...    print(net.linear.asnumpy())
+         [[-1869.9479 -1649.0599]
+          [ -322.1879 -1201.6399]]
     """
 
     @prim_attr_register
@@ -6414,7 +6436,7 @@ class DynamicRNN(PrimitiveWithInfer):
           Has the same type with input `b`.
 
     Supported Platforms:
-            ``Ascend``
+        ``Ascend``
 
     Examples:
         >>> x = Tensor(np.random.rand(2, 16, 64).astype(np.float16))
@@ -6491,7 +6513,7 @@ class DynamicRNN(PrimitiveWithInfer):
 
 class DynamicGRUV2(PrimitiveWithInfer):
     r"""
-    DynamicGRUV2 Operator.
+    Applies a single-layer gated recurrent unit (GRU) to an input sequence.
 
     Args:
         direction (str): A string identifying the direction in the op. Default: 'UNIDIRECTIONAL'.
@@ -6519,9 +6541,9 @@ class DynamicGRUV2(PrimitiveWithInfer):
           Tensor of shape :math:`(\text{hidden_size}, 3 \times \text{hidden_size})`.
           The data type must be float16.
         - **bias_input** (Tensor) - Input-hidden bias. Tensor of shape :math:`(3 \times \text{hidden_size})`, or None.
-          The data type must be float16 or float32.
+          Has the same data type with input `init_h`.
         - **bias_hidden** (Tensor) - Hidden-hidden bias. Tensor of shape :math:`(3 \times \text{hidden_size})`, or None.
-          The data type must be float16 or float32.
+          Has the same data type with input `init_h`.
         - **seq_length** (Tensor) - The length of each batch. Tensor of shape :math:`(\text{batch_size})`.
           Only `None` is currently supported.
         - **init_h** (Tensor) - Hidden state of initial time.
@@ -6532,24 +6554,24 @@ class DynamicGRUV2(PrimitiveWithInfer):
         - **y** (Tensor) - A Tensor of shape :math:
           if num_proj > 0 `(num_step, batch_size, min(hidden_size, num_proj)`,
           if num_proj == 0 `(num_step, batch_size, hidden_size)`.
-          Has the same data type with input `bais_type`.
+          Has the same data type with input `bias_type`.
         - **output_h** (Tensor) - A Tensor of shape :math:`(\text{num_step}, \text{batch_size}, \text{hidden_size})`.
-          Has the same data type with input `bais_type`.
+          Has the same data type with input `bias_type`.
         - **update** (Tensor) - A Tensor of shape :math:`(\text{num_step}, \text{batch_size}, \text{hidden_size})`.
-          Has the same data type with input `bais_type`.
+          Has the same data type with input `bias_type`.
         - **reset** (Tensor) - A Tensor of shape :math:`(\text{num_step}, \text{batch_size}, \text{hidden_size})`.
-          Has the same data type with input `bais_type`.
+          Has the same data type with input `bias_type`.
         - **new** (Tensor) - A Tensor of shape :math:`(\text{num_step}, \text{batch_size}, \text{hidden_size})`.
-          Has the same data type with input `bais_type`.
+          Has the same data type with input `bias_type`.
         - **hidden_new** (Tensor) - A Tensor of shape :math:`(\text{num_step}, \text{batch_size}, \text{hidden_size})`.
-          Has the same data type with input `bais_type`.
+          Has the same data type with input `bias_type`.
 
-        - If `bias_input` and `bias_hidden` both are `None`, `bias_type` is float32.
+        - If `bias_input` and `bias_hidden` both are `None`, `bias_type` is date type of `init_h`.
         - If `bias_input` is not `None`, `bias_type` is the date type of `bias_input`.
         - If `bias_input` is `None` and `bias_hidden` is not `None, `bias_type` is the date type of `bias_hidden`.
 
     Supported Platforms:
-            ``Ascend``
+        ``Ascend``
 
     Examples:
         >>> x = Tensor(np.random.rand(2, 8, 64).astype(np.float16))
@@ -6630,15 +6652,16 @@ class DynamicGRUV2(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid("x dtype", x_dtype, [mstype.float16], self.name)
         validator.check_tensor_dtype_valid("weight input dtype", winput_dtype, [mstype.float16], self.name)
         validator.check_tensor_dtype_valid("weight hidden dtype", whidden_dtype, [mstype.float16], self.name)
-        validator.check_tensor_dtype_valid("init_h dtype", h_dtype, (mstype.float16, mstype.float32), self.name)
-        b_dtype = mstype.float32
+        valid_dtypes = [mstype.float16, mstype.float32]
+        validator.check_tensor_dtype_valid("init_h dtype", h_dtype, valid_dtypes, self.name)
+        b_dtype = h_dtype
         if binput_dtype is not None:
-            validator.check_tensor_dtype_valid("bias input dtype", binput_dtype,
-                                               (mstype.float16, mstype.float32), self.name)
+            args = {'init_h': h_dtype, 'bias_input': binput_dtype}
+            validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
             b_dtype = binput_dtype
-        elif bhidden_dtype is not None:
-            validator.check_tensor_dtype_valid("bias hidden dtype", bhidden_dtype,
-                                               (mstype.float16, mstype.float32), self.name)
+        if bhidden_dtype is not None:
+            args = {'init_h': h_dtype, 'bias_hidden': bhidden_dtype}
+            validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
             b_dtype = bhidden_dtype
 
         return b_dtype, b_dtype, b_dtype, b_dtype, b_dtype, b_dtype

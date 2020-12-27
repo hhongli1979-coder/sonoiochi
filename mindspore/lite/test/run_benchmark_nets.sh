@@ -570,16 +570,17 @@ function Run_x86() {
         input_num=${input_params%%;*}
         input_files=''
         output_file=''
-        if [[ -z "$input_files" || $input_files == 1 ]] && [ -e ${ms_models_path}/${model_name}'.ms.bin' ]; then
-          input_files=$model_name'.ms.bin'
-        elif [[ ! -z "$input_files" && $input_files -gt 1 ]]; then
+        data_path="/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/"
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${data_path}'input/'${model_name}'.ms.bin' ]; then
+          input_files=${data_path}'input/'$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
           for i in $(seq 1 $input_num)
           do
-            input_files=$input_files$model_name'.ms.bin_'$i','
+            input_files=$input_files${data_path}'input/'$model_name'.ms.bin_'$i','
           done
         fi
-        if [ -e ${ms_models_path}/${model_name}'.ms.out' ]; then
-          output_file=${ms_models_path}/${model_name}'.ms.out'
+        if [ -e ${data_path}'output/'${model_name}'.ms.out' ]; then
+          output_file=${data_path}'output/'${model_name}'.ms.out'
         fi
         if [[ ${model_name##*.} == "caffemodel" ]]; then
           model_name=${model_name%.*}
@@ -835,16 +836,17 @@ function Run_x86_sse() {
         input_num=${input_params%%;*}
         input_files=''
         output_file=''
-        if [[ -z "$input_files" || $input_files == 1 ]] && [ -e ${ms_models_path}/${model_name}'.ms.bin' ]; then
-          input_files=$model_name'.ms.bin'
-        elif [[ ! -z "$input_files" && $input_files -gt 1 ]]; then
+        data_path="/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/"
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${data_path}'input/'${model_name}'.ms.bin' ]; then
+          input_files=${data_path}'input/'$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
           for i in $(seq 1 $input_num)
           do
-            input_files=$input_files$model_name'.ms.bin_'$i','
+            input_files=$input_files${data_path}'input/'$model_name'.ms.bin_'$i','
           done
         fi
-        if [ -e ${ms_models_path}/${model_name}'.ms.out' ]; then
-          output_file=${ms_models_path}/${model_name}'.ms.out'
+        if [ -e ${data_path}'output/'${model_name}'.ms.out' ]; then
+          output_file=${data_path}'output/'${model_name}'.ms.out'
         fi
         if [[ ${model_name##*.} == "caffemodel" ]]; then
           model_name=${model_name%.*}
@@ -1312,6 +1314,22 @@ function Run_arm64() {
         fi
     done < ${models_mindspore_weightquant_config}
 
+    # Run npu converted models:
+    while read line; do
+        model_name=`echo ${line}|awk -F ' ' '{print $1}'`
+        accuracy_limit=`echo ${line}|awk -F ' ' '{print $2}'`
+        echo "mindspore run npu: ${model_name}, accuracy limit:${accuracy_limit}" >> "${run_arm64_log_file}"
+        echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --device=NPU --modelFile='${model_name}'.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out --accuracyThreshold='${accuracy_limit} >> "${run_arm64_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --device=NPU --modelFile='${model_name}'.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out --accuracyThreshold='${accuracy_limit} >> adb_run_cmd.txt
+        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_log_file}"
+        if [ $? = 0 ]; then
+            run_result='arm64_npu: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
+        else
+            run_result='arm64_npu: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+        fi
+    done < ${models_npu_config}
+
     # Run converted models which has several inputs or does not need to be cared about the accuracy:
     while read line; do
         model_name=${line%%;*}
@@ -1323,16 +1341,17 @@ function Run_arm64() {
         input_num=${input_params%%;*}
         input_files=''
         output_file=''
-        if [[ -z "$input_files" || $input_files == 1 ]] && [ -e ${ms_models_path}/${model_name}'.ms.bin' ]; then
-          input_files=$model_name'.ms.bin'
-        elif [[ ! -z "$input_files" && $input_files -gt 1 ]]; then
+        data_path="/data/local/tmp/input_output/"
+        if [[ -z "$input_num" || $input_num == 1 ]] && [ -e ${data_path}'input/'${model_name}'.ms.bin' ]; then
+          input_files=${data_path}'input/'$model_name'.ms.bin'
+        elif [[ ! -z "$input_num" && $input_num -gt 1 ]]; then
           for i in $(seq 1 $input_num)
           do
-            input_files=$input_files$model_name'.ms.bin_'$i','
+            input_files=$input_files${data_path}'input/'$model_name'.ms.bin_'$i','
           done
         fi
-        if [ -e ${ms_models_path}/${model_name}'.ms.out' ]; then
-          output_file=${ms_models_path}/${model_name}'.ms.out'
+        if [ -e ${data_path}'output/'${model_name}'.ms.out' ]; then
+          output_file=${data_path}'output/'${model_name}'.ms.out'
         fi
         if [[ ${model_name##*.} == "caffemodel" ]]; then
           model_name=${model_name%.*}
@@ -1489,6 +1508,7 @@ models_gpu_fp16_config=${basepath}/models_gpu_fp16.cfg
 models_gpu_weightquant_config=${basepath}/models_gpu_weightquant.cfg
 models_mindspore_weightquant_config=${basepath}/models_mindspore_weightquant.cfg
 models_arm32_config=${basepath}/models_arm32.cfg
+models_npu_config=${basepath}/models_npu.cfg
 models_compatibility_config=${basepath}/models_compatibility.cfg
 models_only_for_process_config=${basepath}/models_with_several_inputs_or_without_outputs.cfg
 
