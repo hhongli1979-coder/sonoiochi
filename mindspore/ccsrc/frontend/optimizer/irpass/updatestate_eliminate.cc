@@ -54,14 +54,20 @@ bool OnlyUpdateStateUse(const CNodePtr &update_state_node, const AnfNodePtr &nod
   return (partial_users.size() == 1) && (partial_users.front().first == update_state_node);
 }
 
-// {prim::kPrimUpdateState, monad, partial} -> monad
-// If the partial only be UpdateState's input, the partial should be eliminate in inline pass without Auto_monad.
-// so need eliminate the updatestate. (the updatestate should be replaced by its input monad)
-AnfNodePtr EliminateUpdateStateWithPartial(const CNodePtr &update_state_node, const CNodePtr &partial_node) {
-  if (OnlyUpdateStateUse(update_state_node, partial_node)) {
-    return update_state_node->input(kInputIndex);
+// Eliminate useless node that only used by associated update_state.
+// Convert:
+//   x1 = node(x, u)
+//   u1 = update_state(u, x1) # update_state is the only user of node
+//   user(u1)
+// To:
+//   user(u)
+AnfNodePtr EliminateUpdateStateOnlyUsedNode(const CNodePtr &update_state, const AnfNodePtr &node) {
+  if (!OnlyUpdateStateUse(update_state, node)) {
+    // Skip if UpdateState is not the only user of cnode.
+    return nullptr;
   }
-  return nullptr;
+  // Replace UpdateState with the input monad.
+  return update_state->inputs().at(kInputIndex);
 }
 
 // Eliminate redundant UpdateState/Depend pair nodes caused by inline.
@@ -272,7 +278,15 @@ AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNode
     return EliminateUpdateStateWithDepend(update_state_node, attach->cast<CNodePtr>());
   }
   if (IsPrimitiveCNode(attach, prim::kPrimPartial)) {
-    return EliminateUpdateStateWithPartial(update_state_node, attach->cast<CNodePtr>());
+    return EliminateUpdateStateOnlyUsedNode(update_state_node, attach);
+  }
+  if (IsPrimitiveCNode(attach, prim::kPrimLoad)) {
+    auto new_node = EliminateUpdateStateOnlyUsedNode(update_state_node, attach);
+    if (new_node != nullptr) {
+      return new_node;
+    }
+    // We should continue check when useless Load not found,
+    // since GetLoadsFromUpdateState() also need to check Load.
   }
   if (IsPrimitiveCNode(attach, prim::kPrimMakeTuple)) {
     auto new_node = EliminateMakeTupleWithDeadNode(update_state_node, attach->cast<CNodePtr>());
