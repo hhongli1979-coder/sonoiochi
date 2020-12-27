@@ -14,24 +14,26 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_SMOOTH_L1_LOSS_GRAD_H_
-#define MINDSPORE_CORE_C_OPS_SMOOTH_L1_LOSS_GRAD_H_
+#ifndef MINDSPORE_CORE_C_OPS_TENSOR_LIST_STACK_H_
+#define MINDSPORE_CORE_C_OPS_TENSOR_LIST_STACK_H_
 #include <memory>
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-constexpr auto kNameSmoothL1LossGrad = "SmoothL1LossGrad";
-class SmoothL1LossGrad : public PrimitiveC {
+constexpr auto kNameTensorListStack = "TensorListStack";
+class TensorListStack : public PrimitiveC {
  public:
-  SmoothL1LossGrad() : PrimitiveC(kNameSmoothL1LossGrad) {}
-  ~SmoothL1LossGrad() = default;
-  MS_DECLARE_PARENT(SmoothL1LossGrad, PrimitiveC);
-  void Init(const float beta = 1.0);
-  void set_beta(const float beta);
-  float get_beta() const;
+  TensorListStack() : PrimitiveC(kNameTensorListStack) {}
+  ~TensorListStack() = default;
+  MS_DECLARE_PARENT(TensorListStack, PrimitiveC);
+  void Init(const int num_elements, const int element_dtype);
+  void set_num_elements(const int num_elements);
+  void set_element_dtype(const int element_dtype);
+  int get_num_elements() const;
+  int get_element_dtype() const;
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_SMOOTH_L1_LOSS_GRAD_H_
+#endif  // MINDSPORE_CORE_C_OPS_TENSOR_LIST_STACK_H_

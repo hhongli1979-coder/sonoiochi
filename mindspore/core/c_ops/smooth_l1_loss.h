@@ -30,9 +30,7 @@ class SmoothL1Loss : public PrimitiveC {
   }
   ~SmoothL1Loss() = default;
   MS_DECLARE_PARENT(SmoothL1Loss, PrimitiveC);
-  void Init(const float beta = 1.0);
-  void set_beta(const float beta);
-  float get_beta() const;
+  void Init();
 };
 }  // namespace mindspore
 
