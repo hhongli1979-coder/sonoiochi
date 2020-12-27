@@ -28,9 +28,13 @@ abstract::ShapePtr LogicalNotInferShape(const PrimitivePtr &primitive, const std
 }
 
 TypePtr LogicalNotInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
+  auto LogicalNot_prim = prim->cast<PrimLogicalNotPtr>();
+  MS_EXCEPTION_IF_NULL(LogicalNot_prim);
+  auto op_name = LogicalNot_prim->name();
   auto infer_dtype = input_args[0]->BuildType();
   std::set<TypeId> local_bool = {kNumberTypeBool};
-  CheckAndConvertUtils::CheckTensorTypeValid("x", infer_dtype, local_bool, prim->name());
+  CheckAndConvertUtils::CheckTensorTypeValid("x", infer_dtype, local_bool, op_name);
   return infer_dtype;
 }
 

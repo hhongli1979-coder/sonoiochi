@@ -31,6 +31,10 @@ class Assert : public PrimitiveC {
   void set_summarize(const int64_t summarize);
   int64_t get_summarize() const;
 };
+
+AbstractBasePtr AssertInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args);
+using PrimAssertPtr = std::shared_ptr<Assert>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ASSERT_H_

@@ -29,5 +29,32 @@ int64_t Assert::get_summarize() const {
   return GetValue<int64_t>(value_ptr);
 }
 
+abstract::ShapePtr AssertInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto Assert_prim = primitive->cast<PrimAssertPtr>();
+  MS_EXCEPTION_IF_NULL(Assert_prim);
+  auto op_name = Assert_prim->name();
+  auto condition = GetValue<std::vector<int64_t>>(input_args[0]->BuildValue());
+  CheckAndConvertUtils::CheckInteger("condition's rank", condition.size(), kLessEqual, 1, op_name);
+  if (condition.size() == 1) {
+    CheckAndConvertUtils::CheckInteger("condition[0]", condition[0], kEqual, 1, op_name);
+  }
+  std::vector<int64_t> output_shape = {1};
+  return std::make_shared<abstract::Shape>(output_shape);
+}
+
+TypePtr AssertInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  auto infer_dtype = input_args[0]->BuildType();
+  std::set<TypeId> local_bool = {kNumberTypeBool};
+  CheckAndConvertUtils::CheckTensorTypeValid("x", infer_dtype, local_bool, prim->name());
+  return infer_dtype;
+}
+
+//AbstractBasePtr AssertInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+//                                const std::vector<AbstractBasePtr> &input_args) {
+//
+//}
+
+REGISTER_PRIMITIVE_EVAL_IMPL(Assert, prim::kPrimAssert, AssertInfer);
 REGISTER_PRIMITIVE_C(kNameAssert, Assert);
 }  // namespace mindspore
