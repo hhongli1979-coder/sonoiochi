@@ -148,7 +148,7 @@ struct PrimitiveEqual {
   bool operator()(PrimitivePtr const &t1, PrimitivePtr const &t2) const {
     MS_EXCEPTION_IF_NULL(t1);
     MS_EXCEPTION_IF_NULL(t2);
-    return t1->name() == t2->name();
+    return t1 == t2 || t1->name() == t2->name();
   }
 };
 
