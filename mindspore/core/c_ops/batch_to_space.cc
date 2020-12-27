@@ -20,7 +20,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void BatchToSpace::Init(const std::vector<int64_t> &block_size, const std::vector<int64_t> &crops) {
+void BatchToSpace::Init(const std::vector<int64_t> &block_size, const std::vector<std::vector<int64_t>> &crops) {
   this->set_block_size(block_size);
   this->set_crops(crops);
 }
@@ -34,11 +34,11 @@ std::vector<int64_t> BatchToSpace::get_block_size() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
-void BatchToSpace::set_crops(const std::vector<int64_t> &crops) { this->AddAttr(kCrops, MakeValue(crops)); }
+void BatchToSpace::set_crops(const std::vector<std::vector<int64_t>> &crops) { this->AddAttr(kCrops, MakeValue(crops)); }
 
-std::vector<int64_t> BatchToSpace::get_crops() const {
+std::vector<std::vector<int64_t>> BatchToSpace::get_crops() const {
   auto value_ptr = this->GetAttr(kCrops);
-  return GetValue<std::vector<int64_t>>(value_ptr);
+  return GetValue<std::vector<std::vector<int64_t>>>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameBatchToSpace, BatchToSpace);
 }  // namespace mindspore
