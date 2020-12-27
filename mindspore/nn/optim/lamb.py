@@ -242,7 +242,7 @@ class Lamb(Optimizer):
         >>> net = Net()
         >>> #1) All parameters use the same learning rate and weight decay
         >>> optim = nn.Lamb(params=net.trainable_params(), learning_rate=0.1)
-        >>>
+        ...
         >>> #2) Use parameter groups and set different values
         >>> poly_decay_lr = learning_rate_schedule.PolynomialDecayLR(learning_rate=0.1, end_learning_rate=0.01,
         ...                                                    decay_steps=4, power = 0.5)
@@ -256,7 +256,7 @@ class Lamb(Optimizer):
         >>> # The no_conv_params's parameters will use dynamic learning rate of poly decay learning rate and default
         >>> # weight decay of 0.0.
         >>> # The final parameters order in which the optimizer will be followed is the value of 'order_params'.
-        >>>
+        ...
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> model = Model(net, loss_fn=loss, optimizer=optim)
     """

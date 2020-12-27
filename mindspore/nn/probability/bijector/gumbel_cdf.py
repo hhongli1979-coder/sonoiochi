@@ -51,7 +51,7 @@ class GumbelCDF(Bijector):
         >>> import mindspore.nn as nn
         >>> import mindspore.nn.probability.bijector as msb
         >>> from mindspore import Tensor
-        >>>
+        ...
         >>> # To initialize a GumbelCDF bijector of loc 1.0, and scale 2.0.
         >>> gumbel_cdf = msb.GumbelCDF(1.0, 2.0)
         >>> # To use a ScalarAffine bijector in a network.

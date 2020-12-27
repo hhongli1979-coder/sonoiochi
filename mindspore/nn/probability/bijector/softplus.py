@@ -47,7 +47,7 @@ class Softplus(Bijector):
         >>> import mindspore.nn as nn
         >>> import mindspore.nn.probability.bijector as msb
         >>> from mindspore import Tensor
-        >>>
+        ...
         >>> # To initialize a Softplus bijector of sharpness 2.0.
         >>> softplus = msb.Softplus(2.0)
         >>> # To use a ScalarAffine bijector in a network.

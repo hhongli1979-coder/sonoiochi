@@ -86,7 +86,7 @@ class Parameter(MetaTensor_):
         >>> import mindspore
         >>> import numpy as np
         >>> from mindspore import context
-        >>>
+        ...
         >>> class Net(Cell):
         ...     def __init__(self):
         ...         super(Net, self).__init__()

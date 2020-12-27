@@ -807,7 +807,7 @@ class BatchMatMul(MatMul):
           [[3. 3. 3. 3.]]
           [[3. 3. 3. 3.]]
           [[3. 3. 3. 3.]]]]
-        >>>
+        ...
         >>> input_x = Tensor(np.ones(shape=[2, 4, 3, 1]), mindspore.float32)
         >>> input_y = Tensor(np.ones(shape=[2, 4, 3, 4]), mindspore.float32)
         >>> batmatmul = ops.BatchMatMul(transpose_a=True)
@@ -1525,7 +1525,7 @@ class Pow(_MathBinaryOp):
         >>> output = pow(input_x, input_y)
         >>> print(output)
         [ 1.  8. 64.]
-        >>>
+        ...
         >>> input_x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
         >>> input_y = Tensor(np.array([2.0, 4.0, 3.0]), mindspore.float32)
         >>> pow = ops.Pow()
@@ -2527,7 +2527,7 @@ class Equal(_LogicBinaryOp):
         >>> output = equal(input_x, 2.0)
         >>> print(output)
         [False True False]
-        >>>
+        ...
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
         >>> input_y = Tensor(np.array([1, 2, 4]), mindspore.int32)
         >>> equal = ops.Equal()
@@ -2664,7 +2664,7 @@ class NotEqual(_LogicBinaryOp):
         >>> output = not_equal(input_x, 2.0)
         >>> print(output)
         [ True False  True]
-        >>>
+        ...
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
         >>> input_y = Tensor(np.array([1, 2, 4]), mindspore.int32)
         >>> not_equal = ops.NotEqual()

@@ -100,9 +100,9 @@ def registe_pass(requires_grad=True, run_only_once=False):
         >>> from mindspore.graph_utils.graph_pattern import IsPrimTypeOf
         >>> @registe_pass()
         >>> def toy_pass():
-        >>>     pattern = IsPrimTypeOf("ReLU")
-        >>>     target = IsPrimTypeOf("ReLU6")
-        >>>     return pattern, target
+        ...     pattern = IsPrimTypeOf("ReLU")
+        ...     target = IsPrimTypeOf("ReLU6")
+        ...     return pattern, target
     """
     return PyPassManager(requires_grad, run_only_once)
 

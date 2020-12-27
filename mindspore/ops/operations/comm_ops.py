@@ -85,7 +85,7 @@ class AllReduce(PrimitiveWithInfer):
         >>> from mindspore.ops.operations.comm_ops import ReduceOp
         >>> import mindspore.nn as nn
         >>> import mindspore.ops.operations as ops
-        >>>
+        ...
         >>> init()
         >>> class Net(nn.Cell):
         ...     def __init__(self):
@@ -155,7 +155,7 @@ class AllGather(PrimitiveWithInfer):
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor, context
-        >>>
+        ...
         >>> context.set_context(mode=context.GRAPH_MODE)
         >>> init()
         ... class Net(nn.Cell):
@@ -279,7 +279,7 @@ class ReduceScatter(PrimitiveWithInfer):
         >>> import mindspore.nn as nn
         >>> import mindspore.ops.operations as ops
         >>> import numpy as np
-        >>>
+        ...
         >>> context.set_context(mode=context.GRAPH_MODE)
         >>> init()
         >>> class Net(nn.Cell):
@@ -404,7 +404,7 @@ class Broadcast(PrimitiveWithInfer):
         >>> import mindspore.nn as nn
         >>> import mindspore.ops.operations as ops
         >>> import numpy as np
-        >>>
+        ...
         >>> init()
         >>> class Net(nn.Cell):
         ...     def __init__(self):

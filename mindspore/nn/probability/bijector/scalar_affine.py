@@ -49,7 +49,7 @@ class ScalarAffine(Bijector):
         >>> import mindspore
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor
-        >>>
+        ...
         >>> # To initialize a ScalarAffine bijector of scale 1.0 and shift 2.
         >>> scalaraffine = nn.probability.bijector.ScalarAffine(1.0, 2.0)
         >>> value = Tensor([1, 2, 3], dtype=mindspore.float32)

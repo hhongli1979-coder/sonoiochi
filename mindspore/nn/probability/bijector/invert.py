@@ -35,7 +35,7 @@ class Invert(Bijector):
         >>> from mindspore import Tensor
         >>> import mindspore.context as context
         >>> context.set_context(mode=1)
-        >>>
+        ...
         >>> # To initialize an inverse Exp bijector.
         >>> inv_exp = msb.Invert(msb.Exp())
         >>> value = Tensor([1, 2, 3], dtype=mindspore.float32)

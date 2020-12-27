@@ -141,20 +141,20 @@ class SummaryCollector(Callback):
         >>> network = LeNet5()
         >>> model = Model(network)
         >>> model.train(epoch=1, dataset=dataset, callbacks=summary_collector)
-        >>>
+        ...
         >>> # Do not collect metric and collect the first layer parameter, others are collected by default
         >>> specified={'collect_metric': False, 'histogram_regular': '^conv1.*'}
         >>> summary_collector = SummaryCollector(summary_dir='./summary_dir', collect_specified_data=specified)
         >>> model.train(epoch=1, dataset=dataset, callbacks=summary_collector)
-        >>>
+        ...
         >>> # Only collect metric, custom lineage data and record data that collected by the summary operator,
         >>> # others are not collected
         >>> specified = {'collect_metric': True}
         >>> summary_collector = SummaryCollector('./summary_dir',
-        >>>                                      collect_specified_data=specified,
-        >>>                                      keep_default_action=False,
-        >>>                                      custom_lineage_data={'version': 'resnet50_v1'}
-        >>>                                      )
+        ...                                      collect_specified_data=specified,
+        ...                                      keep_default_action=False,
+        ...                                      custom_lineage_data={'version': 'resnet50_v1'}
+        ...                                      )
         >>> model.train(epoch=1, dataset=dataset, callbacks=summary_collector)
     """
 
