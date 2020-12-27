@@ -18,7 +18,7 @@
 #include <algorithm>
 #include <map>
 #include <set>
-#include <stack>
+#include <unordered_set>
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "base/core_ops.h"
