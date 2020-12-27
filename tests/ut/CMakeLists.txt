@@ -1,1 +1,7 @@
-add_subdirectory("cpp")
+if (ENABLE_D)
+    add_subdirectory("cpp/ascend")
+elseif (ENABLE_GPU)
+    add_subdirectory("cpp/gpu")
+elseif (ENABLE_CPU)
+    add_subdirectory("cpp")
+endif()
