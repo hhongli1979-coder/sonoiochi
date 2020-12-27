@@ -47,7 +47,7 @@ bool NPUManager::CheckEMUIVersion() {
   int pos = emui_str.find('_');
   if (pos != std::string::npos) {
     auto version = emui_str.substr(pos + 1);
-    int ret = CompareVersion(version, "11.0.0");
+    int ret = CompareVersion(version, "10.0.0");
     if (ret < 0) {
       return false;
     }
@@ -60,10 +60,10 @@ void NPUManager::Reset() {
   domi::HiaiIrBuild ir_build;
   for (const auto &model_map : models_) {
     auto model = model_map.second;
-    if (!model->is_freed) {
+    if (!model->is_freed_) {
       ir_build.ReleaseModelBuff(*model->model_buffer_data_);
       model->model_buffer_data_ = nullptr;
-      model->is_freed = true;
+      model->is_freed_ = true;
       model->desc_.reset();
       model->desc_ = nullptr;
     }
@@ -88,12 +88,19 @@ bool NPUManager::CheckDDKVersion() {
   return true;
 }
 bool NPUManager::IsSupportNPU() {
-  if (IsKirinChip() && CheckEMUIVersion() && CheckDDKVersion()) {
-    MS_LOG(INFO) << "The current device support NPU.";
-    return true;
+  // Avoid multiple checks
+  if (!is_check_version_) {
+    is_check_version_ = true;
+    if (IsKirinChip() && CheckEMUIVersion() && CheckDDKVersion()) {
+      is_support_ = true;
+      MS_LOG(INFO) << "The current device support NPU.";
+    } else {
+      is_support_ = false;
+      MS_LOG(INFO) << "The current device NOT SUPPORT NPU.";
+    }
+    return is_support_;
   } else {
-    MS_LOG(INFO) << "The current device NOT SUPPORT NPU.";
-    return false;
+    return is_support_;
   }
 }
 
@@ -112,11 +119,12 @@ bool NPUManager::IsKirinChip() {
     if (index == string::npos) {
       continue;
     }
-    auto kirin_number_str = line.substr(index + 5);
-    if (kirin_number_str == "9000E") {
+    // support Kirin 990 5G\990E\9000E
+    if (line.find("990") != string::npos || line.find("9000") != string::npos) {
       cpu_info.close();
       return true;
     }
+    auto kirin_number_str = line.substr(index + 5);
     auto kirin_number = atoi(kirin_number_str.c_str());
     if (kirin_number >= 985 || kirin_number == 810 || kirin_number == 820) {
       cpu_info.close();
@@ -137,6 +145,7 @@ int NPUManager::AddModel(domi::ModelBufferData *model_buffer_data, const std::st
   index_++;
   return RET_OK;
 }
+
 std::shared_ptr<hiai::AiModelMngerClient> NPUManager::CreateAiModelMngerClient() {
   auto client = std::make_shared<hiai::AiModelMngerClient>();
   if (client == nullptr) {
@@ -150,6 +159,7 @@ std::shared_ptr<hiai::AiModelMngerClient> NPUManager::CreateAiModelMngerClient()
   }
   return client;
 }
+
 int NPUManager::LoadOMModel() {
   std::vector<std::shared_ptr<hiai::AiModelDescription>> models_desc;
   std::shared_ptr<hiai::AiModelMngerClient> client = nullptr;
@@ -170,7 +180,7 @@ int NPUManager::LoadOMModel() {
     }
     total++;
     auto model = model_map.second;
-    if (model->is_loaded && model->is_freed) {
+    if (model->is_loaded_ && model->is_freed_) {
       continue;
     }
     models_desc.push_back(model->desc_);
@@ -219,7 +229,7 @@ int NPUManager::LoadModel(const std::shared_ptr<hiai::AiModelMngerClient> &clien
 
   for (const auto &desc : desc_list) {
     auto it = models_.find(desc->GetName());
-    it->second->is_loaded = true;
+    it->second->is_loaded_ = true;
     it->second->client_ = client;
   }
 
