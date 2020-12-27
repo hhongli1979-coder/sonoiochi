@@ -48,7 +48,9 @@ namespace {
 constexpr size_t kNopNodeInputSize = 2;
 constexpr size_t kNopNodeRealInputIndex = 1;
 
-std::set<std::string> follow_first_input_prims = {prim::kPrimDepend->name(), prim::kPrimLoad->name()};
+using PrimitiveSet = std::unordered_set<PrimitivePtr, PrimitiveHasher, PrimitiveEqual>;
+
+PrimitiveSet follow_first_input_prims = {prim::kPrimDepend, prim::kPrimLoad};
 
 bool IsShapeDynamic(const abstract::ShapePtr &shape) {
   MS_EXCEPTION_IF_NULL(shape);
@@ -59,46 +61,31 @@ bool IsShapeDynamic(const std::vector<size_t> &shape) {
   return std::any_of(shape.begin(), shape.end(), [](int64_t s) { return s < 0; });
 }
 
-bool IsOneOfPrimitive(const AnfNodePtr &node, const std::set<std::string> &prim_names) {
+bool IsOneOfPrimitive(const AnfNodePtr &node, const PrimitiveSet &prim_set) {
   PrimitivePtr prim = GetValueNode<PrimitivePtr>(node);
-  return (prim && prim_names.find(prim->name()) != prim_names.end());
+  return (prim && prim_set.find(prim) != prim_set.end());
 }
 
-bool IsOneOfPrimitiveCNode(const AnfNodePtr &node, const std::set<std::string> &prim_names) {
+bool IsOneOfPrimitiveCNode(const AnfNodePtr &node, const PrimitiveSet &prim_set) {
   MS_EXCEPTION_IF_NULL(node);
-  if (!node->isa<CNode>()) {
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode == nullptr || cnode->size() == 0) {
     return false;
   }
-  auto cnode = node->cast<CNodePtr>();
-  return IsOneOfPrimitive(cnode->input(kAnfPrimitiveIndex), prim_names);
+  return IsOneOfPrimitive(cnode->inputs().at(kAnfPrimitiveIndex), prim_set);
 }
 
 bool IsRealKernelCNode(const CNodePtr &cnode) {
-  static std::set<std::string> virtual_prim_names = {
-    prim::kPrimImageSummary->name(),     prim::kPrimScalarSummary->name(), prim::kPrimTensorSummary->name(),
-    prim::kPrimHistogramSummary->name(), prim::kPrimMakeTuple->name(),     prim::kPrimStateSetItem->name(),
-    prim::kPrimTupleGetItem->name(),     prim::kPrimReturn->name(),        prim::kPrimPartial->name(),
-    prim::kPrimDepend->name(),           prim::kPrimUpdateState->name(),   prim::kPrimLoad->name()};
+  static const PrimitiveSet virtual_prims = {
+    prim::kPrimImageSummary, prim::kPrimScalarSummary, prim::kPrimTensorSummary, prim::kPrimHistogramSummary,
+    prim::kPrimMakeTuple,    prim::kPrimStateSetItem,  prim::kPrimTupleGetItem,  prim::kPrimReturn,
+    prim::kPrimPartial,      prim::kPrimDepend,        prim::kPrimUpdateState,   prim::kPrimLoad};
   if (cnode->inputs().empty()) {
     MS_LOG(EXCEPTION) << "Illegal null input of cnode(%s)" << cnode->DebugString();
   }
-  const auto &input = cnode->input(0);
-  bool is_virtual_node = IsOneOfPrimitive(input, virtual_prim_names);
+  const auto &input = cnode->inputs().at(0);
+  bool is_virtual_node = IsOneOfPrimitive(input, virtual_prims);
   return !is_virtual_node;
-}
-
-size_t GetMonadInputNum(const CNodePtr &cnode) {
-  size_t num = 0;
-  // Count the number of monad inputs, backward.
-  for (int i = static_cast<int>(cnode->size()) - 1; i > 0; --i) {
-    auto &input = cnode->input(static_cast<size_t>(i));
-    if (!HasAbstractMonad(input)) {
-      // Stop count if we encounter a non-monad input.
-      break;
-    }
-    ++num;
-  }
-  return num;
 }
 
 std::vector<size_t> TransShapeToSizet(const abstract::ShapePtr &shape) {
@@ -407,23 +394,32 @@ size_t AnfRuntimeAlgorithm::GetInputNum(const CNodePtr &cnode) {
 
 size_t AnfRuntimeAlgorithm::GetInputTensorNum(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  if (!node->isa<CNode>()) {
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode == nullptr) {
     MS_LOG(EXCEPTION) << "Only cnode has real input, but this anf is " << node->DebugString()
                       << " trace: " << trace::DumpSourceLines(node);
   }
-  auto cnode = node->cast<CNodePtr>();
   size_t input_num = cnode->inputs().size();
   if (input_num == 0) {
     MS_LOG(EXCEPTION) << "Cnode inputs size can't be zero"
                       << " trace: " << trace::DumpSourceLines(node);
   }
-  // Ignore monad inputs for real cnodes.
-  if (IsRealKernelCNode(cnode)) {
-    input_num -= GetMonadInputNum(cnode);
-  }
+  // exclude intputs[0].
+  --input_num;
 
-  // exclude intputs[0],which is value_node storing attr,inputs left are real input
-  return input_num - 1;
+  // Exclude monad inputs for real cnodes.
+  if (input_num > 0 && IsRealKernelCNode(cnode)) {
+    auto &inputs = cnode->inputs();
+    // Search monad inputs, backward.
+    for (auto iter = inputs.rbegin(); iter != inputs.rend(); ++iter) {
+      if (!HasAbstractMonad(*iter)) {
+        // Stop count if we encounter a non-monad input.
+        break;
+      }
+      --input_num;
+    }
+  }
+  return input_num;
 }
 
 size_t AnfRuntimeAlgorithm::GetOutputTensorNum(const AnfNodePtr &node) {
