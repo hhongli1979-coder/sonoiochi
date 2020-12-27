@@ -20,6 +20,8 @@
 #include <vector>
 #include <algorithm>
 #include <typeinfo>
+#include "ir/dtype/type.h"
+#include "ir/dtype.h"
 
 namespace mindspore {
 namespace {
@@ -331,5 +333,41 @@ void CheckAndConvertUtils::CheckTensorTypeValid(const std::string &type_name, co
         buffer << "], but got " << type->ToString();
         MS_EXCEPTION(TypeError) << buffer.str();
     }
+}
+
+void CheckSubClass(const std::string &type_name, const TypePtr type_, const std::set<TypePtr> &template_types,
+                   const std::string &prim_name) {
+  MS_EXCEPTION_IF_NULL(type_);
+  bool hit = false;
+  for (auto template_type : template_types) {
+    if (type_->isa<Type>()) {
+      if (IsIdentidityOrSubclass(type_, template_type)) {
+        hit = true;
+        break;
+      }
+    } else if (typeid(type_) == typeid(template_type)) {
+      hit = true;
+      break;
+    }
+  }
+  if (!hit) {
+    std::string type_str = type_->ToString();
+    std::ostringstream buffer;
+    buffer << "For \"" << prim_name << "\", the type of `" << type_name <<"` should be subclass";
+    buffer << "of { ", 
+  }
+  auto tensor_type = type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto element = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(element);
+  std::ostringstream buffer;
+  if(check_list.find(element->type_id()) == check_list.end()) {
+    buffer << "type of " << type_name << " should be in [";
+    for (auto type_elem : check_list) {
+      buffer << TypeIdToType(type_elem)->ToString() << " ,";
+    }
+    buffer << "], but got " << type->ToString();
+    MS_EXCEPTION(TypeError) << buffer.str();
+  }
 }
 }  // namespace mindspore
