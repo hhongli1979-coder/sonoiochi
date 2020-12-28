@@ -25,12 +25,12 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-constexpr auto kNameFullConnectionFusion = "FullConnectionFusion";
-class FullConnectionFusion : public PrimitiveC {
+constexpr auto kNameFullConnection = "FullConnection";
+class FullConnection : public PrimitiveC {
  public:
-  FullConnectionFusion() : PrimitiveC(kNameFullConnectionFusion) { InitIOName({"x1", "x2", "b"}, {"output"}); }
-  ~FullConnectionFusion() = default;
-  MS_DECLARE_PARENT(FullConnectionFusion, PrimitiveC);
+  FullConnection() : PrimitiveC(kNameFullConnection) { InitIOName({"x1", "x2", "b"}, {"output"}); }
+  ~FullConnection() = default;
+  MS_DECLARE_PARENT(FullConnection, PrimitiveC);
   void Init(const bool has_bias, const int64_t axis, const bool use_axis, const ActivationType &activation_type);
   void set_has_bias(const bool has_bias);
   void set_axis(const int64_t axis);
