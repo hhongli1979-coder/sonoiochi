@@ -19,9 +19,9 @@
 
 namespace mindspore {
 void AdderFusion::Init(const int64_t in_channel, const int64_t out_channel, const std::vector<int64_t> &kernel_size,
-                 const PadMode &pad_mode, const std::vector<int64_t> &stride, const std::vector<int64_t> &pad_list,
-                 const std::vector<int64_t> &dilation, const int64_t group, const Format &format, 
-                 const ActivationType activation_type, bool has_bias) {
+                       const PadMode &pad_mode, const std::vector<int64_t> &stride,
+                       const std::vector<int64_t> &pad_list, const std::vector<int64_t> &dilation, const int64_t group,
+                       const Format &format, const ActivationType activation_type) {
   set_in_channel(in_channel);
   set_out_channel(out_channel);
   set_kernel_size(kernel_size);
@@ -32,7 +32,6 @@ void AdderFusion::Init(const int64_t in_channel, const int64_t out_channel, cons
   set_group(group);
   set_format(format);
   set_activation_type(activation_type);
-  set_has_bias(has_bias);
 }
 
 void AdderFusion::set_activation_type(const ActivationType activation_type) {
@@ -45,11 +44,5 @@ ActivationType AdderFusion::get_activation_type() const {
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
 
-void AdderFusion::set_has_bias(bool has_bias) { this->AddAttr(kHasBias, MakeValue(has_bias)); }
-
-bool AdderFusion::get_has_bias() const {
-  auto value_ptr = GetAttr(kHasBias);
-  return GetValue<bool>(value_ptr);
-}
 REGISTER_PRIMITIVE_C(kNameAdderFusion, AdderFusion);
 }  // namespace mindspore

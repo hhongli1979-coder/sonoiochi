@@ -33,12 +33,10 @@ class AdderFusion : public Adder {
   void Init(const int64_t in_channel, const int64_t out_channel, const std::vector<int64_t> &kernel_size,
             const PadMode &pad_mode, const std::vector<int64_t> &stride, const std::vector<int64_t> &pad_list,
             const std::vector<int64_t> &dilation, const int64_t group, const Format &format,
-            const ActivationType activation_type, bool has_bias);
+            const ActivationType activation_type);
   void set_activation_type(const ActivationType activation_type);
-  void set_has_bias(bool has_bias);
 
   ActivationType get_activation_type() const;
-  bool get_has_bias() const;
 };
 }  // namespace mindspore
 
