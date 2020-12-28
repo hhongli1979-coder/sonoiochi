@@ -177,6 +177,7 @@ run_eval_s8_multiscale_flip.sh
     ├── run_eval_s8_multiscale.sh                 # 使用多尺度s8结构启动Ascend评估
     ├── run_eval_s8_multiscale_filp.sh            # 使用多尺度和翻转s8结构启动Ascend评估
     ├── run_standalone_train.sh                   # 启动Ascend单机训练（单卡）
+    ├── run_standalone_train_cpu.sh               # 启动CPU训练
   ├── src
     ├── data
         ├── dataset.py                            # 生成MindRecord数据
@@ -202,6 +203,7 @@ run_eval_s8_multiscale_flip.sh
 
 ```bash
 "data_file":"/PATH/TO/MINDRECORD_NAME"            # 数据集路径
+"device_target":Ascend                            # 训练后端类型
 "train_epochs":300                                # 总轮次数
 "batch_size":32                                   # 输入张量的批次大小
 "crop_size":513                                   # 裁剪大小
@@ -398,6 +400,30 @@ Epoch time: 5956.682, per step time: 541.517
 epoch: 6 step: 11, loss is 0.0060750707
 Epoch time: 5962.164, per step time: 542.015
 ...
+```
+
+#### Ascend处理器环境运行
+
+运行以下训练脚本配置CPU训练参数：
+
+```bash
+# run_standalone_train_cpu.sh
+python ${train_code_path}/train.py --data_file=/PATH/TO/MINDRECORD_NAME  \
+                    --device_target=CPU  \
+                    --train_dir=${train_path}/ckpt  \
+                    --train_epochs=200  \
+                    --batch_size=32  \
+                    --crop_size=513  \
+                    --base_lr=0.015  \
+                    --lr_type=cos  \
+                    --min_scale=0.5  \
+                    --max_scale=2.0  \
+                    --ignore_label=255  \
+                    --num_classes=21  \
+                    --model=deeplab_v3_s16  \
+                    --ckpt_pre_trained=/PATH/TO/PRETRAIN_MODEL  \
+                    --save_steps=1500  \
+                    --keep_checkpoint_max=200 >log 2>&1 &
 ```
 
 ## 评估过程
