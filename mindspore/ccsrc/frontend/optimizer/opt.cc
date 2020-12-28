@@ -206,6 +206,7 @@ bool SubstitutionList::operator()(const FuncGraphPtr &func_graph, const Optimize
       loop = loop || change;
 
       // record the status of each transform
+      DumpIR("opt_subpass_" + list_[i]->name_ + ".ir", func_graph);
       if (optimizer->is_on_debug_) {
         status[list_[i]->name_ + std::to_string(i)].push_back(change);
         space = std::max(list_[i]->name_.size(), space);

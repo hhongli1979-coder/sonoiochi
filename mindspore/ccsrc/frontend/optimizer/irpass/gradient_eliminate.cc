@@ -43,7 +43,19 @@ bool CheckIfEmbedJ(const FuncGraphPtr &func_graph) {
   // ExpandJ innermost graph first.
   auto func_graph_manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(func_graph_manager);
-  return func_graph_manager->func_graph_j_total(func_graph);
+  DumpIR("check_j.ir", func_graph);
+  bool have_j = func_graph_manager->func_graph_j_total(func_graph);
+  return have_j;
+//  if (have_j) {
+//    return true;
+//  }
+//  for (auto value_node : func_graph->value_nodes()) {
+//    if (IsPrimitive(value_node.first, prim::kPrimEnvGetItem) || IsPrimitive(value_node.first, prim::kPrimEnvSetItem)) {
+//      MS_LOG_WARNING << "Left env_getitemor env_setitem.";
+//      return true;
+//    }
+//  }
+  return false;
 }
 
 AnfNodePtr ExpandJ(const ValueNodePtr &vnode, const pipeline::ResourceBasePtr &resource) {

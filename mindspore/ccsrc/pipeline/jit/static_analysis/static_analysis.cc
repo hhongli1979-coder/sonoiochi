@@ -1,3 +1,4 @@
+
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
@@ -594,6 +595,9 @@ EvaluatorPtr AnalysisEngine::HandleNestedRecursion(const std::vector<EvaluatorPt
   for (auto u_eval : undetermined_evals) {
     MS_LOG(DEBUG) << u_eval.first->ToString() << "check undetermined.";
     auto &alternate_evaluator = multi_poss_[u_eval.first];
+    if (alternate_evaluator == nullptr) {
+      continue;
+    }
     auto &eval_cache = alternate_evaluator->cache();
     if ((!undetermined_evals.count(std::make_pair(alternate_evaluator, args_spec_list))) &&
         (((!continued_evals_.count(u_eval)) && (eval_cache->find(args_spec_list) != eval_cache->end())) ||
@@ -666,16 +670,6 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
         MS_LOG(DEBUG) << "continued_evals_ add " << current_inf.first.get() << current_inf.first->ToString();
         continued_evals_.insert(current_inf);
         continue;
-      }
-
-      // Try to travel the latest undetermined.
-      if (latest_entry != eval_trace_.rbegin()->first) {
-        MS_LOG(DEBUG) << "Direct Run Evaluator " << eval.get() << "----" << eval->ToString();
-        auto eval_result = latest_entry->Run(shared_from_this(), args_conf_list, out_conf);
-        MS_EXCEPTION_IF_NULL(eval_result->abstract());
-        MS_LOG(DEBUG) << "end Direct Evaluator " << latest_entry->ToString()
-                      << " return out_spec: " << eval_result->abstract()->ToString();
-        return eval_result;
       }
     }
   }

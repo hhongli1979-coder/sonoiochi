@@ -1,0 +1,540 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "frontend/optimizer/irpass/env_item_eliminate.h"
+#include "ir/func_graph_cloner.h"
+#include "ir/pattern_matcher.h"
+#include "frontend/operator/ops.h"
+#include "frontend/optimizer/irpass.h"
+
+namespace mindspore {
+namespace opt {
+namespace irpass {
+namespace internal {
+bool IsCallNode(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (cnode->size() < 1) {
+    return false;
+  }
+  return cnode->input(0)->isa<CNode>();
+}
+
+CNodePtr GetReturnOfGraph(const AnfNodePtr &node) {
+  if (!IsValueNode<FuncGraph>(node)) {
+    return nullptr;
+  }
+  auto func_graph = node->cast<ValueNodePtr>()->value()->cast<FuncGraphPtr>();
+  return func_graph->get_return();
+}
+
+int64_t GetTupleItemOutIndex(const AnfNodePtr &node) {
+  if (!IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+    return -1;
+  }
+  return GetValue<int64_t>(node->cast<CNodePtr>()->input(2)->cast<ValueNodePtr>()->value());
+}
+
+std::vector<std::pair<AnfNodePtr, AnfNodePtr>> GetRealNode(const AnfNodePtr &node, const AnfNodePtr &after_node,
+                                                           std::vector<CNodePtr> *path) {
+  //MS_LOG_INFO << "node:" << node->DebugString();
+  //MS_LOG_INFO << "after_node:" << after_node->DebugString();
+  if (IsValueNode<FuncGraph>(node)) {
+    if (path->empty()) {
+      MS_LOG(EXCEPTION) << "Path stack is empty!";
+    }
+    if (!IsCallNode(path->back())) {
+      MS_LOG(EXCEPTION) << "Stack top should be call,but is " << path->back()->DebugString();
+    }
+    path->pop_back();
+    auto return_node = GetReturnOfGraph(node);
+    return GetRealNode(return_node->input(1), return_node, path);
+  }
+  if (!node->isa<CNode>()) {
+    return {{node, after_node}};
+  }
+  auto cnode = node->cast<CNodePtr>();
+  if (IsPrimitiveCNode(cnode, prim::kPrimDepend)) {
+    return GetRealNode(cnode->input(1), cnode, path);
+  }
+  if (IsPrimitiveCNode(cnode, prim::kPrimTupleGetItem)) {
+    path->push_back(cnode);
+    return GetRealNode(cnode->input(1), cnode, path);
+  }
+  if (IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
+    // output_idx must be 0.
+    auto output_index = GetTupleItemOutIndex(path->back());
+    // if output_index is -1, the node is single output
+    if (output_index == -1) {
+      output_index = 0;
+    } else {
+      // pop tuple getitem
+      path->pop_back();
+    }
+    return GetRealNode(cnode->input(output_index + 1), cnode, path);
+  }
+  if (IsPrimitiveCNode(cnode, prim::kPrimSwitch)) {
+    auto copy_path = std::vector<CNodePtr>(path->begin(), path->end());
+    auto true_out = GetRealNode(cnode->input(2), cnode, path);
+    auto false_out = GetRealNode(cnode->input(3), cnode, &copy_path);
+    // merge true branch and false branch
+    std::copy(false_out.begin(), false_out.end(), std::back_inserter(true_out));
+    return true_out;
+  }
+  if (IsCallNode(cnode)) {
+    path->push_back(cnode);
+    return {GetRealNode(cnode->input(0), cnode, path)};
+  }
+  return {{node, after_node}};
+}
+
+size_t GetInputIndex(const AnfNodePtr &origin_input, const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(origin_input);
+  MS_EXCEPTION_IF_NULL(node);
+  bool input_exist = false;
+  auto &inputs = node->inputs();
+  size_t i = 0;
+  for (; i < inputs.size(); i++) {
+    if (inputs[i] == origin_input) {
+      input_exist = true;
+      break;
+    }
+  }
+  if (!input_exist) {
+    DumpIR("input_no_exist.ir", node->func_graph());
+    MS_LOG(EXCEPTION) << "Can't find orgin_input:" << origin_input->DebugString()
+                      << "in the inputs of node:" << node->DebugString();
+  }
+  return i;
+}
+
+FuncGraphPtr EnvGetitemTransform::operator()(const FuncGraphPtr &fg, const SymbolicKeyInstancePtr &key,
+                                             const AnfNodePtr &default_node) {
+  if (cache_.find(fg) == cache_.end()) {
+    cache_[fg] = {};
+  }
+
+  auto &cache = cache_[fg];
+  auto hash_key = std::make_pair(key, default_node);
+  if (cache.find(hash_key) == cache.end()) {
+    std::ostringstream ss("env", std::ostringstream::app);
+    if (key->node() != nullptr) {
+      ss << key->node()->ToString();
+    }
+
+    auto new_fg = TransformableClone(fg, std::make_shared<TraceTransform>(ss.str()));
+    auto env = new_fg->output();
+    while (IsPrimitiveCNode(env, prim::kPrimEnvSetItem)) {
+      // {prim::kPrimEnvSetItem, env, symbolickey, value}
+      auto &inputs = env->cast<CNodePtr>()->inputs();
+      if (inputs.size() != 4) {
+        MS_LOG(WARNING) << "Input size should be 4";
+        return nullptr;
+      }
+      if (!IsValueNode<SymbolicKeyInstance>(inputs[2])) {
+        MS_LOG(DEBUG) << "Input 2 is not a SymbolicKeyInstance?";
+        return nullptr;
+      }
+
+      env = inputs[1];
+      auto value = inputs[3];
+      auto key2 = GetValueNode<SymbolicKeyInstancePtr>(inputs[2]);
+      if (*key2 == *key) {
+        new_fg->set_output(value);
+        cache[hash_key] = new_fg;
+        cache_[fg] = cache;
+        return new_fg;
+      }
+    }
+    new_fg->set_output(new_fg->NewCNode({NewValueNode(prim::kPrimEnvGetItem), env, NewValueNode(key), default_node}));
+    cache[hash_key] = new_fg;
+  }
+
+  return cache[hash_key];
+}
+
+FuncGraphPtr EnvGetitemTransformACrossGraph::operator()(const FuncGraphPtr &fg, const SymbolicKeyInstancePtr &key,
+                                                        const AnfNodePtr &default_node) {
+  if (cache_.find(fg) == cache_.end()) {
+    cache_[fg] = {};
+  }
+
+  auto &cache = cache_[fg];
+  auto hash_key = std::make_pair(key, default_node);
+  if (cache.find(hash_key) == cache.end()) {
+    std::ostringstream ss("env", std::ostringstream::app);
+    if (key->node() != nullptr) {
+      ss << key->node()->ToString();
+    }
+
+    auto new_fg_outer = TransformableClone(fg, std::make_shared<TraceTransform>(ss.str()));
+    auto output_outer = new_fg_outer->output();
+    if (!IsValueNode<FuncGraph>(output_outer)) {
+      MS_LOG(WARNING) << "Output of outer graph should be a func_graph";
+      return nullptr;
+    }
+    auto fg_inner = GetValueNode<FuncGraphPtr>(output_outer);
+    auto new_fg = TransformableClone(fg_inner, std::make_shared<TraceTransform>(ss.str()));
+    new_fg_outer->set_output(NewValueNode(new_fg));
+
+    auto env = new_fg->output();
+    while (IsPrimitiveCNode(env, prim::kPrimEnvSetItem)) {
+      // {prim::kPrimEnvSetItem, env, symbolickey, value}
+      auto &inputs = env->cast<CNodePtr>()->inputs();
+      if (inputs.size() != 4) {
+        MS_LOG(WARNING) << "Input size should be 4";
+        return nullptr;
+      }
+      if (!IsValueNode<SymbolicKeyInstance>(inputs[2])) {
+        MS_LOG(DEBUG) << "Input 2 is not a SymbolicKeyInstance?";
+        return nullptr;
+      }
+
+      env = inputs[1];
+      auto value = inputs[3];
+      auto key2 = GetValueNode<SymbolicKeyInstancePtr>(inputs[2]);
+      if (*key2 == *key) {
+        new_fg->set_output(value);
+        cache[hash_key] = new_fg_outer;
+        return new_fg_outer;
+      }
+    }
+    new_fg->set_output(new_fg->NewCNode({NewValueNode(prim::kPrimEnvGetItem), env, NewValueNode(key), default_node}));
+    cache[hash_key] = new_fg_outer;
+  }
+
+  return cache[hash_key];
+}
+}  // namespace internal
+
+AnfNodePtr NewEnvGetItem::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  PatternNode c1, c2, y;
+  MATCH_REPLACE_IF(node, PPrimitive(prim::kPrimEnvGetItem, c1, c2, y), y,
+                   (IsValueNode<EnvInstance>(c1.GetNode(node)) && IsVNode(c2.GetNode(node)) &&
+                    (GetValueNode<EnvInstancePtr>(c1.GetNode(node)))->Len() == 0));
+  return nullptr;
+}
+
+AnfNodePtr AddEnvGetItem::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  is_match_ = false;
+  auto IsAddCNode = [](const AnfNodePtr &node) -> bool {
+    return IsPrimitiveCNode(node, prim::kPrimEnvAdd) && node->cast<CNodePtr>()->size() == 3;
+  };
+  AnfVisitor::Match(prim::kPrimEnvGetItem, {IsAddCNode, IsVNode, IsNode})(node);
+
+  if (!is_match_ || node->func_graph() == nullptr) {
+    return nullptr;
+  }
+
+  // {prim::kPrimEnvGetItem, {...}, C, Z}
+  auto cnode = node->cast<CNodePtr>();
+  auto inp1 = cnode->input(1)->cast<CNodePtr>();
+  auto c = cnode->input(2);
+  auto z = cnode->input(3);
+
+  // {prim::kPrimEnvAdd, X, Y}
+  auto x = inp1->input(1);
+  auto y = inp1->input(2);
+
+  auto fg = node->func_graph();
+  auto xcz = fg->NewCNode({NewValueNode(prim::kPrimEnvGetItem), x, c, z});
+  auto ycz = fg->NewCNode({NewValueNode(prim::kPrimEnvGetItem), y, c, z});
+
+  return fg->NewCNode({NewValueNode(PrimHyperAdd_), xcz, ycz});
+}
+
+AnfNodePtr EnvGetSetItem::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  is_match_ = false;
+  auto IsSetCNode = [](const AnfNodePtr &node) -> bool {
+    if (!IsPrimitiveCNode(node, prim::kPrimEnvSetItem)) {
+      return false;
+    }
+
+    // {prim::kPrimEnvSetItem, X, C1, Y}
+    auto &inputs = node->cast<CNodePtr>()->inputs();
+    if (inputs.size() != 4) {
+      return false;
+    }
+
+    return IsValueNode<SymbolicKeyInstance>(inputs[2]);
+  };
+  AnfVisitor::Match(prim::kPrimEnvGetItem, {IsSetCNode, IsValueNode<SymbolicKeyInstance>, IsNode})(node);
+
+  if (!is_match_ || node->func_graph() == nullptr) {
+    return nullptr;
+  }
+
+  // {prim::kPrimEnvGetItem, {...}, C2, Z}
+  auto cnode = node->cast<CNodePtr>();
+  auto inp1 = cnode->input(1)->cast<CNodePtr>();
+  auto key2 = cnode->input(2);
+  auto c2 = GetValueNode<SymbolicKeyInstancePtr>(key2);
+  auto default_v = cnode->input(3);
+
+  // {prim::kPrimEnvSetItem, X, C1, Y}
+  auto env = inp1->input(1);
+  auto c1 = GetValueNode<SymbolicKeyInstancePtr>(inp1->input(2));
+  auto last_set = inp1->input(3);
+
+  if (*c1 == *c2) {
+    return last_set;
+  }
+
+  while (IsPrimitiveCNode(env, prim::kPrimEnvSetItem)) {
+    // {prim::kPrimEnvSetItem, env, symbolickey, value}
+    auto &inputs = env->cast<CNodePtr>()->inputs();
+    if (inputs.size() != 4) {
+      MS_LOG(WARNING) << "Input size should be 4";
+      return nullptr;
+    }
+    if (!IsValueNode<SymbolicKeyInstance>(inputs[2])) {
+      MS_LOG(DEBUG) << "Input 2 is not a SymbolicKeyInstance?";
+      return nullptr;
+    }
+
+    env = inputs[1];
+    last_set = inputs[3];
+    auto symbolic_c1 = GetValueNode<SymbolicKeyInstancePtr>(inputs[2]);
+    if (*symbolic_c1 == *c2) {
+      return last_set;
+    }
+  }
+
+  return node->func_graph()->NewCNode({NewValueNode(prim::kPrimEnvGetItem), env, key2, default_v});
+}
+
+AnfNodePtr EnvGetItemEliminater::operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) {
+  AnfNodePtr new_node;
+  for (auto &eliminater : eliminaters_) {
+    new_node = (*eliminater)(optimizer, node);
+    if (new_node != nullptr) {
+      return new_node;
+    }
+  }
+  return nullptr;
+}
+
+void EnvGetItemMoveForward::MoveForward(const std::pair<AnfNodePtr, AnfNodePtr> &real_node_pair,
+                                        const SymbolicKeyInstancePtr &key, const AnfNodePtr &default_node) {
+  auto hash_key = std::make_pair(key, default_node);
+  std::ostringstream ss("env", std::ostringstream::app);
+  if (key->node() != nullptr) {
+    ss << key->node()->ToString();
+  }
+  auto after_node = real_node_pair.second->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(after_node);
+  auto env = real_node_pair.first;
+  while (IsPrimitiveCNode(env, prim::kPrimEnvSetItem)) {
+    auto after_node_input_index = internal::GetInputIndex(env, after_node);
+    // {prim::kPrimEnvSetItem, env, symbolickey, value}
+    auto &inputs = env->cast<CNodePtr>()->inputs();
+    if (inputs.size() != 4) {
+      MS_LOG(WARNING) << "Input size should be 4";
+      return;
+    }
+    if (!IsValueNode<SymbolicKeyInstance>(inputs[2])) {
+      MS_LOG(DEBUG) << "Input 2 is not a SymbolicKeyInstance?";
+      return;
+    }
+    auto value = inputs[3];
+    auto key2 = GetValueNode<SymbolicKeyInstancePtr>(inputs[2]);
+    if (*key2 == *key) {
+      after_node->set_input(after_node_input_index, value);
+      return;
+    }
+    // if can't match the key, check input[1]
+    env = inputs[1];
+  }
+}
+
+AnfNodePtr EnvGetItemMoveForward::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  is_match_ = false;
+  AnfVisitor::Match(prim::kPrimEnvGetItem, {IsNode, IsValueNode<SymbolicKeyInstance>, IsNode})(node);
+  if (!is_match_) {
+    return nullptr;
+  }
+  auto env_getitem = node->cast<CNodePtr>();
+  // if env_getitem's input has already been real node, return.
+  std::vector<CNodePtr> path;
+
+  auto real_node_pairs = internal::GetRealNode(env_getitem->input(1), env_getitem , &path);
+  // if path is not empty, it remarkes there is a J in path, so can't move forward the env_getitem.
+  if(!path.empty()) {
+    return nullptr;
+  }
+  if (real_node_pairs.size() == 1 && real_node_pairs.back().second == env_getitem) {
+    return nullptr;
+  }
+  MS_LOG(INFO) << "env_get_item:" << env_getitem->DebugString();
+  // {prim::kPrimEnvGetItem, {...}, C, Y}
+  auto key = GetValueNode<SymbolicKeyInstancePtr>(env_getitem->input(2));
+  auto default_v = env_getitem->input(3);
+  for (auto &real_node_pair : real_node_pairs) {
+    MS_LOG_INFO << "env_set:" << real_node_pair.first << "," << real_node_pair.first->DebugString();
+    MS_LOG_INFO << "env_get:" << real_node_pair.second << "," << real_node_pair.second->DebugString();
+    MoveForward(real_node_pair, key, default_v);
+  }
+  // delete the envgetitem in graph
+  return env_getitem->input(1);
+}
+
+AnfNodePtr IncorporateEnvGetitem::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  is_match_ = false;
+  auto IsGCNode = [](const AnfNodePtr &node) -> bool {
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr || cnode->size() < 1) {
+      return false;
+    }
+    return IsValueNode<FuncGraph>(cnode->input(0));
+  };
+  AnfVisitor::Match(prim::kPrimEnvGetItem, {IsGCNode, IsValueNode<SymbolicKeyInstance>, IsNode})(node);
+
+  if (!is_match_) {
+    return nullptr;
+  }
+
+  // {prim::kPrimEnvGetItem, {...}, C, Y}
+  auto cnode = node->cast<CNodePtr>();
+  auto inp1 = cnode->input(1)->cast<CNodePtr>();
+  auto key = GetValueNode<SymbolicKeyInstancePtr>(cnode->input(2));
+  auto default_v = cnode->input(3);
+
+  // {G, Xs}
+  auto inputs = inp1->inputs();
+  auto fg = GetValueNode<FuncGraphPtr>(inputs[0]);
+  auto new_fg = env_get_item_transform_(fg, key, default_v);
+  if (fg->recursive() && bypass_recursive_) {
+    MS_LOG(DEBUG) << "Bypass env_get_item transform for recursive fg=" << fg->ToString();
+    return nullptr;
+  }
+  if (new_fg == nullptr) {
+    return nullptr;
+  }
+  std::vector<AnfNodePtr> args;
+  args.push_back(NewValueNode(new_fg));
+  (void)args.insert(args.end(), inputs.begin() + 1, inputs.end());
+
+  return node->func_graph()->NewCNode(args);
+}
+
+AnfNodePtr IncorporateEnvGetitemSwitch::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  is_match_ = false;
+  auto IsSwNode = [](const AnfNodePtr &node) -> bool {
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr || cnode->size() < 1) {
+      return false;
+    }
+
+    return IsPrimitiveCNode(cnode->input(0), prim::kPrimSwitch);
+  };
+  AnfVisitor::Match(prim::kPrimEnvGetItem, {IsSwNode, IsValueNode<SymbolicKeyInstance>, IsNode})(node);
+  if (!is_match_ || node->func_graph() == nullptr) {
+    return nullptr;
+  }
+
+  // {prim::kPrimEnvGetItem, {...}, C, Y}
+  auto cnode = node->cast<CNodePtr>();
+  auto inp1 = cnode->input(1)->cast<CNodePtr>();
+  auto key = GetValueNode<SymbolicKeyInstancePtr>(cnode->input(2));
+  auto default_v = cnode->input(3);
+
+  // {{prim::kPrimSwitch, X, G1, G2}, Xs}
+  auto inputs = inp1->inputs();
+  is_match_ = false;
+  AnfVisitor::Match(prim::kPrimSwitch, {IsNode, IsValueNode<FuncGraph>, IsValueNode<FuncGraph>})(inputs[0]);
+  if (!is_match_) {
+    return nullptr;
+  }
+
+  // {prim::kPrimSwitch, X, G1, G2}
+  auto sw = inputs[0]->cast<CNodePtr>();
+  auto x = sw->input(1);
+  auto g1 = GetValueNode<FuncGraphPtr>(sw->input(2));
+  auto g2 = GetValueNode<FuncGraphPtr>(sw->input(3));
+  auto new_g1 = env_get_item_transform_(g1, key, default_v);
+  auto new_g2 = env_get_item_transform_(g2, key, default_v);
+  if (new_g1 == nullptr || new_g2 == nullptr) {
+    return nullptr;
+  }
+  auto fg = node->func_graph();
+  auto new_sw = fg->NewCNode({NewValueNode(prim::kPrimSwitch), x, NewValueNode(new_g1), NewValueNode(new_g2)});
+
+  std::vector<AnfNodePtr> args{new_sw};
+  (void)args.insert(args.end(), inputs.begin() + 1, inputs.end());
+
+  return fg->NewCNode(args);
+}
+
+AnfNodePtr IncorporateEnvGetitemSwitchLayer::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  is_match_ = false;
+  AnfVisitor::Match(prim::kPrimEnvGetItem, {IsCNode, IsValueNode<SymbolicKeyInstance>, IsNode})(node);
+  if (!is_match_ || node->func_graph() == nullptr) {
+    return nullptr;
+  }
+  // {prim::kPrimEnvGetItem, {...}, C, Y}
+  auto cnode = node->cast<CNodePtr>();
+  auto inp1 = cnode->input(1)->cast<CNodePtr>();
+  auto key = GetValueNode<SymbolicKeyInstancePtr>(cnode->input(2));
+  auto default_v = cnode->input(3);
+
+  // {{prim::kPrimSwitchLayer, X, {prim::kPrimMakeTuple, G1, G2...}}, Xs}, Ys}
+  auto &inputs_outer = inp1->inputs();
+  if (!inputs_outer[0]->isa<CNode>()) {
+    return nullptr;
+  }
+  std::vector<AnfNodePtr> args_outer;
+  args_outer.insert(args_outer.end(), inputs_outer.begin() + 1, inputs_outer.end());
+  auto &input_switch_layer = inputs_outer[0]->cast<CNodePtr>()->inputs();
+
+  is_match_ = false;
+  AnfVisitor::Match(prim::kPrimSwitchLayer, {IsNode, IsCNode})(input_switch_layer[0]);
+  if (!is_match_) {
+    return nullptr;
+  }
+  std::vector<AnfNodePtr> args;
+  (void)args.insert(args.end(), input_switch_layer.begin() + 1, input_switch_layer.end());
+
+  // {prim::kPrimSwitchLayers, X, {prim::kPrimMakeTuple, G1, G2...}}
+  auto sw = input_switch_layer[0]->cast<CNodePtr>();
+  std::vector<FuncGraphPtr> graphs{};
+  auto graphs_cnode = sw->input(2)->cast<CNodePtr>();
+  auto &graphs_inputs = graphs_cnode->inputs();
+  if (IsPrimitiveCNode(graphs_cnode, prim::kPrimMakeTuple) && graphs_inputs.size() >= 2 &&
+      IsValueNode<FuncGraph>(graphs_inputs[1])) {
+    (void)std::transform(graphs_inputs.begin() + 1, graphs_inputs.end(), std::back_inserter(graphs),
+                         [](const AnfNodePtr &vnode) { return GetValueNode<FuncGraphPtr>(vnode); });
+  }
+  if (graphs.empty()) {
+    return nullptr;
+  }
+
+  auto fg = node->func_graph();
+  std::vector<AnfNodePtr> layers;
+  for (auto &graph : graphs) {
+    auto fg_transform = env_get_item_transform_(graph, key, default_v);
+    if (fg_transform == nullptr) {
+      return nullptr;
+    }
+    layers.push_back(NewValueNode(fg_transform));
+  }
+  auto layers_node = fg->NewCNode(prim::kPrimMakeTuple, layers);
+  auto new_sw = fg->NewCNode({NewValueNode(prim::kPrimSwitchLayer), sw->input(1), layers_node});
+  args.insert(args.begin(), new_sw);
+  auto inner_call = fg->NewCNode(args);
+  args_outer.insert(args_outer.begin(), inner_call);
+  return fg->NewCNode(args_outer);
+}
+}  // namespace irpass
+}  // namespace opt
+}  // namespace mindspore
