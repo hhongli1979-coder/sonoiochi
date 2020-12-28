@@ -59,7 +59,7 @@ TEST_F(TestOpAdapter, TestSpecilization_Const) {
   auto valuenode = std::make_shared<Const>();
   auto input = std::make_shared<Const>();
 
-  ASSERT_EQ(adpt->setInput(valuenode, 1, input), NOT_FOUND);
+  ASSERT_EQ(adpt->SetInput(valuenode, 1, input), NOT_FOUND);
   delete adpt;
 }
 #if 0

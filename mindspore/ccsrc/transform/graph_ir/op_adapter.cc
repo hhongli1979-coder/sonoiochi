@@ -77,7 +77,7 @@ Status OpAdapterImpl::GenerateCustomOpOutputMap(const CusOperatorPtr &op, const 
   return SUCCESS;
 }
 
-OperatorPtr OpAdapterImpl::GenerateCustomOp(const AnfNodePtr anf) {
+OperatorPtr OpAdapterImpl::GenerateCustomOp(const AnfNodePtr &anf) {
   MS_EXCEPTION_IF_NULL(anf);
   auto node = anf->cast<CNodePtr>();
   if (node == nullptr) {
@@ -148,7 +148,7 @@ Status OpAdapterImpl::SetNormalOpInput(const OperatorPtr &op, int index, const O
   return NOT_FOUND;
 }
 
-int OpAdapterImpl::setInput(const OperatorPtr &op, int index, const OperatorPtr &input) {
+int OpAdapterImpl::SetInput(const OperatorPtr &op, int index, const OperatorPtr &input) {
   if (IsCustomOp(op)) {
     auto cus_op = std::dynamic_pointer_cast<CustomOperator>(op);
     return static_cast<int>(SetCustomOpInput(cus_op, index, input));
@@ -196,7 +196,7 @@ Status OpAdapterImpl::SetNormalOpInput(const OperatorPtr &op, int index, const O
   return NOT_FOUND;
 }
 
-int OpAdapterImpl::setInput(const OperatorPtr &op, int index, const OutHandler &handle) {
+int OpAdapterImpl::SetInput(const OperatorPtr &op, int index, const OutHandler &handle) {
   if (IsCustomOp(op)) {
     auto cus_op = std::dynamic_pointer_cast<CustomOperator>(op);
     return static_cast<int>(SetCustomOpInput(cus_op, index, handle));
@@ -205,7 +205,7 @@ int OpAdapterImpl::setInput(const OperatorPtr &op, int index, const OutHandler &
   }
 }
 
-int OpAdapterImpl::setInput(const OperatorPtr &op, int index,
+int OpAdapterImpl::SetInput(const OperatorPtr &op, int index,
                             const std::shared_ptr<std::vector<OutHandler>> &handler_vec) {
   MS_EXCEPTION_IF_NULL(handler_vec);
   if (IsCustomOp(op)) {
@@ -233,15 +233,15 @@ int OpAdapterImpl::setInput(const OperatorPtr &op, int index,
   return static_cast<int>(NOT_FOUND);
 }
 
-OutHandler OpAdapterImpl::getOutput(const OperatorPtr &op, int index) {
+OutHandler OpAdapterImpl::GetOutput(const OperatorPtr &op, int index) {
   MS_EXCEPTION_IF_NULL(op);
   if (IsCustomOp(op)) {
-    return getCustomOutput(op, index);
+    return GetCustomOutput(op, index);
   }
-  return getNormalOutput(op, index);
+  return GetNormalOutput(op, index);
 }
 
-OutHandler OpAdapterImpl::getCustomOutput(const OperatorPtr &op, int index) {
+OutHandler OpAdapterImpl::GetCustomOutput(const OperatorPtr &op, int index) {
   MS_EXCEPTION_IF_NULL(op);
   auto it = cus_output_map_->find(op->GetOpType());
   if (it == cus_output_map_->end()) {
@@ -258,7 +258,7 @@ OutHandler OpAdapterImpl::getCustomOutput(const OperatorPtr &op, int index) {
   return OutHandler();
 }
 
-OutHandler OpAdapterImpl::getNormalOutput(const OperatorPtr &op, int index) {
+OutHandler OpAdapterImpl::GetNormalOutput(const OperatorPtr &op, int index) {
   MS_EXCEPTION_IF_NULL(op);
   if (!dyn_output_map_.empty() && !output_map_.empty()) {
     MS_LOG(ERROR) << "OpAdpator(" << op->GetName() << ") has both OUTPUT and DYN_OUTPUT is not supported!";
@@ -453,7 +453,7 @@ void OpAdapterImpl::UpdateCustomOpInputDesc(const CusOperatorPtr &op, const AnfN
   }
 }
 
-void OpAdapterImpl::updateInputDesc(const OperatorPtr &op, const AnfNodePtr &node) {
+void OpAdapterImpl::UpdateInputDesc(const OperatorPtr &op, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(op);
   MS_EXCEPTION_IF_NULL(node);
   std::string format = GetOpIOFormat(node);
@@ -465,7 +465,7 @@ void OpAdapterImpl::updateInputDesc(const OperatorPtr &op, const AnfNodePtr &nod
   }
 }
 
-void OpAdapterImpl::updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
+void OpAdapterImpl::UpdateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                                      const AnfNodePtr &node) {
   if (op == nullptr) {
     MS_LOG(ERROR) << "op is nullptr";
@@ -496,15 +496,15 @@ void OpAdapterImpl::updateOutputDesc(const OperatorPtr &op, const abstract::Base
   }
 
   // Need to update input_desc while the output_desc is updated
-  updateInputDesc(op, node);
+  UpdateInputDesc(op, node);
 }
 
-int OpAdapterImpl::setAttr(const OperatorPtr &op, const std::string &attr_key, const ValuePtr &attr_value) {
+int OpAdapterImpl::SetAttr(const OperatorPtr &op, const std::string &attr_key, const ValuePtr &attr_value) {
   auto it = attr_map_.find(attr_key);
   if (it != attr_map_.end()) {
     // switch case for each avalilable attribute type
     MS_LOG(INFO) << "Set attr: " << attr_key << "(" << it->second.name << "), value: " << attr_value->ToString();
-    adpt_->AddAttrToDrawGraph(attr_key + std::string("=") + attr_value->ToString());
+    adapter_->AddAttrToDrawGraph(attr_key + std::string("=") + attr_value->ToString());
     it->second.set_attr(op, attr_value);
     return 0;
   }
@@ -553,9 +553,9 @@ int OpAdapterImpl::SetCustomOpAttr(const CusOperatorPtr &op, const PrimitivePtr 
     }
 
     if (value_type == SINGLE_VALUE) {
-      adpt_->AddAttrToDrawGraph(item.first + std::string("=") + item.second->ToString());
+      adapter_->AddAttrToDrawGraph(item.first + std::string("=") + item.second->ToString());
     } else if (value_type == SEQUEUE_VALUE) {
-      adpt_->AddAttrToDrawGraph(item.first + std::string("=") + "[...]");
+      adapter_->AddAttrToDrawGraph(item.first + std::string("=") + "[...]");
     }
   }
   return 0;
@@ -568,7 +568,7 @@ int OpAdapterImpl::SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &pr
     auto value = prim->GetAttr(it.first);
     if (value != nullptr) {
       // set attr from primitive
-      int ret = setAttr(op, it.first, value);
+      int ret = SetAttr(op, it.first, value);
       if (ret) {
         return ret;
       }
@@ -576,7 +576,7 @@ int OpAdapterImpl::SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &pr
       // set attr from extra_attr
       auto it_extra = extra_attr_->find(it.first);
       if (it_extra != extra_attr_->end()) {
-        int ret = setAttr(op, it.first, it_extra->second);
+        int ret = SetAttr(op, it.first, it_extra->second);
         if (ret) {
           return ret;
         }
@@ -586,7 +586,7 @@ int OpAdapterImpl::SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &pr
   return 0;
 }
 
-int OpAdapterImpl::setAttr(const OperatorPtr &op, const PrimitivePtr &prim) {
+int OpAdapterImpl::SetAttr(const OperatorPtr &op, const PrimitivePtr &prim) {
   int ret = 0;
   if (IsCustomPrim(prim)) {
     auto cus_op = std::dynamic_pointer_cast<CustomOperator>(op);
@@ -597,7 +597,7 @@ int OpAdapterImpl::setAttr(const OperatorPtr &op, const PrimitivePtr &prim) {
   return ret;
 }
 
-int OpAdapterImpl::setAttr(const OperatorPtr &op, const AnfNodePtr &node) {
+int OpAdapterImpl::SetAttr(const OperatorPtr &op, const AnfNodePtr &node) {
   // no attribute for lonely node
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
@@ -625,7 +625,7 @@ int OpAdapterImpl::setAttr(const OperatorPtr &op, const AnfNodePtr &node) {
       type = node->Type();
     }
     if (type != nullptr) {
-      (void)setAttr(op, "T", MakeValue(type));
+      (void)SetAttr(op, "T", MakeValue(type));
     }
   }
 
@@ -633,7 +633,7 @@ int OpAdapterImpl::setAttr(const OperatorPtr &op, const AnfNodePtr &node) {
   if (IsValueNode<Primitive>(inputs[0])) {
     // set attr from primitive
     PrimitivePtr prim = GetValueNode<PrimitivePtr>(inputs[0]);
-    int ret = setAttr(op, prim);
+    int ret = SetAttr(op, prim);
     if (ret != 0) {
       return ret;
     }
@@ -649,7 +649,7 @@ int OpAdapterImpl::setAttr(const OperatorPtr &op, const AnfNodePtr &node) {
     if (const_value->isa<None>()) {
       continue;
     }
-    adpt_->AddAttrToDrawGraph(it.second.name + std::string("=") + const_value->ToString());
+    adapter_->AddAttrToDrawGraph(it.second.name + std::string("=") + const_value->ToString());
     it.second.set_attr(op, const_value);
   }
   return 0;

@@ -39,7 +39,7 @@ class OpAdapterImpl {
                 std::unordered_map<std::string, std::unordered_map<int, std::string>> *cus_input_map,
                 std::unordered_map<std::string, std::unordered_map<int, std::string>> *cus_output_map,
                 std::unordered_map<std::string, ValuePtr> *extra_attr,
-                std::unordered_map<std::string, int> *name_counts, BaseOpAdapter *adpt)
+                std::unordered_map<std::string, int> *name_counts, BaseOpAdapter *adapter)
       : input_map_(input_map),
         dyn_input_map_(dyn_input_map),
         output_map_(output_map),
@@ -52,29 +52,29 @@ class OpAdapterImpl {
         cus_output_map_(cus_output_map),
         extra_attr_(extra_attr),
         name_counts_(name_counts),
-        adpt_(adpt) {
+        adapter_(adapter) {
     MS_EXCEPTION_IF_NULL(cus_input_map_);
     MS_EXCEPTION_IF_NULL(cus_output_map_);
     MS_EXCEPTION_IF_NULL(extra_attr_);
     MS_EXCEPTION_IF_NULL(name_counts_);
-    MS_EXCEPTION_IF_NULL(adpt_);
+    MS_EXCEPTION_IF_NULL(adapter_);
   }
   ~OpAdapterImpl() {}
   bool IsCustomOp(const OperatorPtr &op);
   Status GenerateCustomOpInputMap(const CusOperatorPtr &op, const PrimitivePtr &prim);
   Status GenerateCustomOpOutputMap(const CusOperatorPtr &op, const PrimitivePtr &prim);
-  OperatorPtr GenerateCustomOp(const AnfNodePtr anf);
+  OperatorPtr GenerateCustomOp(const AnfNodePtr &anf);
   Status SetOpSubgraphFunc(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<DfGraph>> &branches);
   Status SetCustomOpInput(const CusOperatorPtr &op, int index, const OperatorPtr &input);
   Status SetNormalOpInput(const OperatorPtr &op, int index, const OperatorPtr &input);
-  int setInput(const OperatorPtr &op, int index, const OperatorPtr &input);
+  int SetInput(const OperatorPtr &op, int index, const OperatorPtr &input);
   Status SetCustomOpInput(const CusOperatorPtr &op, int index, const OutHandler &handle);
   Status SetNormalOpInput(const OperatorPtr &op, int index, const OutHandler &handle);
-  int setInput(const OperatorPtr &op, int index, const OutHandler &handle);
-  int setInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec);
-  OutHandler getOutput(const OperatorPtr &op, int index);
-  OutHandler getCustomOutput(const OperatorPtr &op, int index);
-  OutHandler getNormalOutput(const OperatorPtr &op, int index);
+  int SetInput(const OperatorPtr &op, int index, const OutHandler &handle);
+  int SetInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec);
+  OutHandler GetOutput(const OperatorPtr &op, int index);
+  OutHandler GetCustomOutput(const OperatorPtr &op, int index);
+  OutHandler GetNormalOutput(const OperatorPtr &op, int index);
   Status UpdateSingleOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                                 const std::string &format);
   size_t GetCustomOpOutputSize(const CusOperatorPtr &cus_op);
@@ -85,14 +85,14 @@ class OpAdapterImpl {
   std::shared_ptr<GeTensorDesc> CreateNodeDesc(const AnfNodePtr &node, const std::string &format);
   void UpdateNormalOpInputDesc(const OperatorPtr &op, const AnfNodePtr &node, const std::string format);
   void UpdateCustomOpInputDesc(const CusOperatorPtr &op, const AnfNodePtr &node, const std::string format);
-  void updateInputDesc(const OperatorPtr &op, const AnfNodePtr &node);
-  void updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
+  void UpdateInputDesc(const OperatorPtr &op, const AnfNodePtr &node);
+  void UpdateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                         const AnfNodePtr &node);
-  int setAttr(const OperatorPtr &op, const std::string &attr_key, const ValuePtr &attr_value);
+  int SetAttr(const OperatorPtr &op, const std::string &attr_key, const ValuePtr &attr_value);
   int SetCustomOpAttr(const CusOperatorPtr &op, const PrimitivePtr &prim);
   int SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &prim);
-  int setAttr(const OperatorPtr &op, const PrimitivePtr &prim);
-  int setAttr(const OperatorPtr &op, const AnfNodePtr &node);
+  int SetAttr(const OperatorPtr &op, const PrimitivePtr &prim);
+  int SetAttr(const OperatorPtr &op, const AnfNodePtr &node);
 
  private:
   const std::unordered_map<int, InputDesc> &input_map_;
@@ -107,7 +107,7 @@ class OpAdapterImpl {
   std::unordered_map<std::string, std::unordered_map<int, std::string>> *const cus_output_map_;
   std::unordered_map<std::string, ValuePtr> *const extra_attr_;
   std::unordered_map<std::string, int> *const name_counts_;
-  BaseOpAdapter *const adpt_;
+  BaseOpAdapter *const adapter_;
 };
 
 template <typename T>
@@ -146,7 +146,7 @@ class OpAdapter : public BaseOpAdapter {
     OperatorPtr op = nullptr;
     // There are duplicate names in ANF graph, do not assign ANF node name to GE
     // GE will generate unique name automatically
-    if (anf != nullptr && anf->fullname_with_scope() != "") {
+    if (anf != nullptr && !anf->fullname_with_scope().empty()) {
       MS_LOG(DEBUG) << anf->fullname_with_scope();
       op = std::make_shared<OpType>(anf->fullname_with_scope());
     } else {
@@ -168,7 +168,7 @@ class OpAdapter : public BaseOpAdapter {
     return op;
   }
 
-  OperatorPtr generate(const AnfNodePtr &anf) override {
+  OperatorPtr Generate(const AnfNodePtr &anf) override {
     OperatorPtr op = nullptr;
     if (IsCustomCNode(anf)) {
       op = GenerateCustomOp(anf);
@@ -178,19 +178,19 @@ class OpAdapter : public BaseOpAdapter {
     return op;
   }
 
-  OperatorPtr generate(const std::string &op_name) override { return std::make_shared<OpType>(op_name); }
+  OperatorPtr Generate(const std::string &op_name) override { return std::make_shared<OpType>(op_name); }
 
-  const std::unordered_map<int, InputDesc> &getInputMap() override { return input_map_; }
-  const std::unordered_map<unsigned int, AttrDesc> &getInputAttrMap() override { return input_attr_map_; }
-  const std::unordered_map<int, DynInputDesc> &getDynInputMap() override { return dyn_input_map_; }
-  const std::unordered_map<int, OutputDesc> &getOutputMap() override { return output_map_; }
-  const std::unordered_map<int, DynSubGraphDesc> &getDynSubgraphMap() override { return dyn_subgraph_map_; }
+  const std::unordered_map<int, InputDesc> &GetInputMap() override { return input_map_; }
+  const std::unordered_map<unsigned int, AttrDesc> &GetInputAttrMap() override { return input_attr_map_; }
+  const std::unordered_map<int, DynInputDesc> &GetDynInputMap() override { return dyn_input_map_; }
+  const std::unordered_map<int, OutputDesc> &GetOutputMap() override { return output_map_; }
+  const std::unordered_map<int, DynSubGraphDesc> &GetDynSubgraphMap() override { return dyn_subgraph_map_; }
 
   Status SetOpSubgraphFunc(const OperatorPtr &op, int index, std::shared_ptr<std::vector<DfGraph>> branches) {
     return impl_->SetOpSubgraphFunc(op, index, branches);
   }
 
-  int setSubgraph(const OperatorPtr &op, int index, std::shared_ptr<std::vector<DfGraph>> branches) override {
+  int GetSubgraph(const OperatorPtr &op, int index, std::shared_ptr<std::vector<DfGraph>> branches) override {
     return static_cast<int>(SetOpSubgraphFunc(op, index, branches));
   }
 
@@ -202,8 +202,8 @@ class OpAdapter : public BaseOpAdapter {
     return impl_->SetNormalOpInput(op, index, input);
   }
 
-  int setInput(const OperatorPtr &op, int index, const OperatorPtr &input) override {
-    return impl_->setInput(op, index, input);
+  int SetInput(const OperatorPtr &op, int index, const OperatorPtr &input) override {
+    return impl_->SetInput(op, index, input);
   }
 
   Status SetCustomOpInput(const CusOperatorPtr &op, int index, const OutHandler &handle) {
@@ -214,19 +214,19 @@ class OpAdapter : public BaseOpAdapter {
     return impl_->SetNormalOpInput(op, index, handle);
   }
 
-  int setInput(const OperatorPtr &op, int index, const OutHandler &handle) override {
-    return impl_->setInput(op, index, handle);
+  int SetInput(const OperatorPtr &op, int index, const OutHandler &handle) override {
+    return impl_->SetInput(op, index, handle);
   }
 
-  int setInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec) override {
-    return impl_->setInput(op, index, handler_vec);
+  int SetInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec) override {
+    return impl_->SetInput(op, index, handler_vec);
   }
 
-  OutHandler getOutput(const OperatorPtr &op, int index) override { return impl_->getOutput(op, index); }
+  OutHandler GetOutput(const OperatorPtr &op, int index) override { return impl_->GetOutput(op, index); }
 
-  OutHandler getCustomOutput(const OperatorPtr &op, int index) { return impl_->getCustomOutput(op, index); }
+  OutHandler GetCustomOutput(const OperatorPtr &op, int index) { return impl_->GetCustomOutput(op, index); }
 
-  OutHandler getNormalOutput(const OperatorPtr &op, int index) { return impl_->getNormalOutput(op, index); }
+  OutHandler GetNormalOutput(const OperatorPtr &op, int index) { return impl_->GetNormalOutput(op, index); }
 
   Status UpdateSingleOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                                 const std::string &format) {
@@ -257,24 +257,24 @@ class OpAdapter : public BaseOpAdapter {
     return impl_->UpdateCustomOpInputDesc(op, node, format);
   }
 
-  void updateInputDesc(const OperatorPtr &op, const AnfNodePtr &node) { impl_->updateInputDesc(op, node); }
+  void UpdateInputDesc(const OperatorPtr &op, const AnfNodePtr &node) { impl_->UpdateInputDesc(op, node); }
 
-  void updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
+  void UpdateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                         const AnfNodePtr &node) override {
-    impl_->updateOutputDesc(op, shp, type, node);
+    impl_->UpdateOutputDesc(op, shp, type, node);
   }
 
-  int setAttr(const OperatorPtr &op, const std::string &attrKey, const ValuePtr &attrValue) override {
-    return impl_->setAttr(op, attrKey, attrValue);
+  int SetAttr(const OperatorPtr &op, const std::string &attrKey, const ValuePtr &attrValue) override {
+    return impl_->SetAttr(op, attrKey, attrValue);
   }
 
   int SetCustomOpAttr(const CusOperatorPtr &op, const PrimitivePtr &prim) { return impl_->SetCustomOpAttr(op, prim); }
 
   int SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &prim) { return impl_->SetNormalOpAttr(op, prim); }
 
-  int setAttr(const OperatorPtr &op, const PrimitivePtr &prim) override { return impl_->setAttr(op, prim); }
+  int SetAttr(const OperatorPtr &op, const PrimitivePtr &prim) override { return impl_->SetAttr(op, prim); }
 
-  int setAttr(const OperatorPtr &op, const AnfNodePtr &node) override { return impl_->setAttr(op, node); }
+  int SetAttr(const OperatorPtr &op, const AnfNodePtr &node) override { return impl_->SetAttr(op, node); }
 
   std::unordered_map<std::string, ValuePtr> GetExtraAttr() override { return extra_attr_; }
 

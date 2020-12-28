@@ -127,36 +127,36 @@ struct DynOutputDesc {
 class BaseOpAdapter {
  public:
   virtual ~BaseOpAdapter() {}
-  virtual OperatorPtr generate(const AnfNodePtr &anf) = 0;
-  virtual OperatorPtr generate(const std::string &type) { return std::make_shared<ge::Operator>(type); }
-  virtual int setSubgraph(const OperatorPtr &op, int index, std::shared_ptr<std::vector<DfGraph>> branches) = 0;
-  virtual int setInput(const OperatorPtr &op, int index, const OperatorPtr &input) = 0;
-  virtual int setInput(const OperatorPtr &op, int index, const OutHandler &handle) = 0;
-  virtual int setInput(const OperatorPtr &op, int index,
+  virtual OperatorPtr Generate(const AnfNodePtr &anf) = 0;
+  virtual OperatorPtr Generate(const std::string &type) { return std::make_shared<ge::Operator>(type); }
+  virtual int GetSubgraph(const OperatorPtr &op, int index, std::shared_ptr<std::vector<DfGraph>> branches) = 0;
+  virtual int SetInput(const OperatorPtr &op, int index, const OperatorPtr &input) = 0;
+  virtual int SetInput(const OperatorPtr &op, int index, const OutHandler &handle) = 0;
+  virtual int SetInput(const OperatorPtr &op, int index,
                        const std::shared_ptr<std::vector<OutHandler>> &handler_vec) = 0;
-  virtual int setAttr(const OperatorPtr &op, const std::string &attrKey, const ValuePtr &attrValue) = 0;
-  virtual int setAttr(const OperatorPtr &op, const PrimitivePtr &prim) = 0;
-  virtual int setAttr(const OperatorPtr &op, const AnfNodePtr &node) = 0;
+  virtual int SetAttr(const OperatorPtr &op, const std::string &attrKey, const ValuePtr &attrValue) = 0;
+  virtual int SetAttr(const OperatorPtr &op, const PrimitivePtr &prim) = 0;
+  virtual int SetAttr(const OperatorPtr &op, const AnfNodePtr &node) = 0;
   virtual std::unordered_map<std::string, ValuePtr> GetExtraAttr() = 0;
   template <typename T, typename _ = typename std::enable_if<!std::is_base_of<Value, T>::value>::type>
-  int setAttr(const OperatorPtr &op, const std::string &attrKey, const std::shared_ptr<T> &attrValue) {
-    return setAttr(op, attrKey, MakeValue(attrValue));
+  int SetAttr(const OperatorPtr &op, const std::string &attrKey, const std::shared_ptr<T> &attrValue) {
+    return SetAttr(op, attrKey, MakeValue(attrValue));
   }
   template <typename T, typename _ = typename std::enable_if<!is_shared_ptr<T>::value>::type>
-  int setAttr(const OperatorPtr &op, const std::string &attrKey, const T &attrValue) {
-    return setAttr(op, attrKey, MakeValue(attrValue));
+  int SetAttr(const OperatorPtr &op, const std::string &attrKey, const T &attrValue) {
+    return SetAttr(op, attrKey, MakeValue(attrValue));
   }
-  virtual OutHandler getOutput(const OperatorPtr &op, int index) = 0;
-  virtual void updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
+  virtual OutHandler GetOutput(const OperatorPtr &op, int index) = 0;
+  virtual void UpdateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                                 const AnfNodePtr &node) = 0;
-  virtual const std::unordered_map<int, InputDesc> &getInputMap() = 0;
-  virtual const std::unordered_map<unsigned int, AttrDesc> &getInputAttrMap() = 0;
-  virtual const std::unordered_map<int, DynInputDesc> &getDynInputMap() = 0;
-  virtual const std::unordered_map<int, OutputDesc> &getOutputMap() = 0;
-  virtual const std::unordered_map<int, DynSubGraphDesc> &getDynSubgraphMap() = 0;
+  virtual const std::unordered_map<int, InputDesc> &GetInputMap() = 0;
+  virtual const std::unordered_map<unsigned int, AttrDesc> &GetInputAttrMap() = 0;
+  virtual const std::unordered_map<int, DynInputDesc> &GetDynInputMap() = 0;
+  virtual const std::unordered_map<int, OutputDesc> &GetOutputMap() = 0;
+  virtual const std::unordered_map<int, DynSubGraphDesc> &GetDynSubgraphMap() = 0;
   void AddAttrToDrawGraph(const std::string &attr_str) { attrs_vec_.push_back(attr_str); }
   const std::vector<std::string> &GetAttrsFromDrawGraph() const { return attrs_vec_; }
-  void clearAttrVect() { attrs_vec_.clear(); }
+  void ClearAttrVec() { attrs_vec_.clear(); }
 
  private:
   std::vector<std::string> attrs_vec_;
