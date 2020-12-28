@@ -37,7 +37,7 @@ FunctionBlock::FunctionBlock(const Parser &parser) : parser_(parser) {
 
 void FunctionBlock::AddPrevBlock(const FunctionBlockPtr &block) { prev_blocks_.push_back(block.get()); }
 
-static bool CanBeIsolateNode(const AnfNodePtr &node) {
+static bool CanBeIsolateNode(const std::string &var_name, const AnfNodePtr &node) {
   auto cnode = dyn_cast<CNode>(node);
   if (cnode == nullptr || cnode->inputs().empty()) {
     // Not a valid cnode, can not be isolate node.
@@ -46,8 +46,11 @@ static bool CanBeIsolateNode(const AnfNodePtr &node) {
   auto prim = GetValueNode<PrimitivePtr>(cnode->inputs().at(0));
   if (prim == nullptr) {
     // Not a primitive cnode, it may have side effects or not,
-    // we should add it as an isolate node.
-    return true;
+    // we add it as an isolate node if its name is not '_' or empty.
+    // this means that code like:
+    //    _ = func_call()
+    // will be ignored even if func_call() has side effects.
+    return !var_name.empty() && var_name != "_";
   }
   // For primitive cnode, only those with side effects can be isolate nodes.
   auto effect_info = GetPrimEffectInfo(prim);
@@ -66,7 +69,7 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
     //   a = print(y)
     // when we write variable 'a = print(y)',
     // the cnode 'print(x)' should added as an isolate node.
-    if (!iter->second.second && CanBeIsolateNode(iter->second.first)) {
+    if (!iter->second.second && CanBeIsolateNode(var_name, iter->second.first)) {
       func_graph_->AddIsolateNode(iter->second.first);
     }
     iter->second = std::make_pair(node, false);
@@ -360,20 +363,26 @@ void FunctionBlock::FindIsolateVariables() {
   //        return x + y
   //
   std::set<AnfNodePtr> used;
-  std::set<AnfNodePtr> unused;
-  // Find used and unused variables.
-  for (auto &var : vars_) {
+  // Find used variables.
+  for (const auto &var : vars_) {
     auto &node = var.second.first;
+    if (node == nullptr) {
+      continue;
+    }
     bool is_used = var.second.second;
-    if (node != nullptr) {
-      auto &node_set = (is_used ? used : unused);
-      node_set.insert(node);
+    if (is_used) {
+      used.emplace(node);
     }
   }
-  // Add isolate nodes which is in unused set
-  // and not found in used set.
-  for (auto &node : unused) {
-    if (used.find(node) == used.end() && CanBeIsolateNode(node)) {
+  // Add isolate nodes which is unused var but not found in used set.
+  for (const auto &var : vars_) {
+    auto &node = var.second.first;
+    bool is_used = var.second.second;
+    if (node == nullptr || is_used) {
+      continue;
+    }
+    auto &var_name = var.first;
+    if (used.find(node) == used.end() && CanBeIsolateNode(var_name, node)) {
       func_graph_->AddIsolateNode(node);
     }
   }
