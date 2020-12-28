@@ -15,8 +15,8 @@
 """GPT training wrapper"""
 
 import numpy as np
-from mindspore.common.initializer import initializer
 import mindspore.nn as nn
+
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
@@ -28,6 +28,7 @@ from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype
 from mindspore.common.parameter import Parameter
 from mindspore.ops.operations.comm_ops import _VirtualDataset
+from mindspore.common.initializer import initializer
 from utils import ClipByGlobalNorm
 
 GRADIENT_CLIP_TYPE = 1
@@ -61,6 +62,25 @@ def _clip_grad(clip_type, clip_value, grad):
                                           dt))
     return new_grad
 
+cast = P.Cast()
+update_accu_grads = C.MultitypeFuncGraph("update_accu_grads")
+
+
+@update_accu_grads.register("Tensor", "Tensor")
+def _update_accu_grads(accu_grad, grad):
+    succ = True
+    return F.depend(succ, F.assign_add(accu_grad, cast(grad, mstype.float32)))
+
+
+zeroslike = P.ZerosLike()
+reset_accu_grads = C.MultitypeFuncGraph("reset_accu_grads")
+
+
+@reset_accu_grads.register("Tensor")
+def _reset_accu_grads(accu_grad):
+    succ = True
+    return F.depend(succ, F.assign(accu_grad, zeroslike(accu_grad)))
+
 
 grad_scale = C.MultitypeFuncGraph("grad_scale")
 reciprocal = P.Reciprocal()
@@ -82,80 +102,44 @@ class VirtualDatasetOneInputCell(nn.Cell):
         return self._backbone(*data_)
 
 
-cast = P.Cast()
-update_accu_grads = C.MultitypeFuncGraph("update_accu_grads")
-
-
-@update_accu_grads.register("Tensor", "Tensor")
-def _update_accu_grads(accu_grad, grad):
-    succ = True
-    return F.depend(succ, F.assign_add(accu_grad, cast(grad, mstype.float32)))
-
-
-zeroslike = P.ZerosLike()
-reset_accu_grads = C.MultitypeFuncGraph("reset_accu_grads")
-
-
-@reset_accu_grads.register("Tensor")
-def _reset_accu_grads(accu_grad):
-    succ = True
-    return F.depend(succ, F.assign(accu_grad, zeroslike(accu_grad)))
-
-
-# yzz-mini-step ------end
-
-
 class GPTTrainOneStepWithLossScaleCell(nn.Cell):
     """
-    Encapsulation class of bert network training.
+    Encapsulation class of GPT network training.
 
     Append an optimizer to the training network after that the construct
-    function can be called to create the backward graph.
+    function can be called to create the backward graph. To mimic higher batch size, gradients are
+    accumulated N times before weight update.
 
     Args:
         network (Cell): The training network. Note that loss function should have been added.
         optimizer (Optimizer): Optimizer for updating the weights.
         scale_update_cell (Cell): Cell to do the loss scale. Default: None.
-    """  # yzz: enable_global_norm=True
-
-    def __init__(self,
-                 network,
-                 optimizer,
-                 scale_update_cell=None,
-                 enable_global_norm=True,
-                 accumulation_steps=4):
-        super(GPTTrainOneStepWithLossScaleCell,
-              self).__init__(auto_prefix=False)
+    """
+    def __init__(self, network, optimizer, scale_update_cell=None, enable_global_norm=False):
+        super(GPTTrainOneStepWithLossScaleCell, self).__init__(auto_prefix=False)
+        self.accu = False
+        self.is_accu_step = Tensor(np.array([self.accu]))
         self.network = network
-        self.network.add_flags(defer_inline=True)  # yzz
+        self.network.add_flags(defer_inline=True)
         self.network.set_grad()
         self.weights = optimizer.parameters
         self.optimizer = optimizer
-        self.accumulation_steps = accumulation_steps
         self.enable_global_norm = enable_global_norm
+        self.accumulation_steps = context.get_auto_parallel_context("grad_accumulation_steps")
         self.one = Tensor(np.array([1]).astype(np.int32))
         self.zero = Tensor(np.array([0]).astype(np.int32))
-        self.local_step = Parameter(initializer(0, [1], mstype.int32),
-                                    name="local_step")
         self.accu_grads = self.weights.clone(prefix="accu_grads", init='zeros')
-        self.accu_overflow = Parameter(initializer(0, [1], mstype.int32),
-                                       name="accu_overflow")
-        self.loss = Parameter(initializer(0, [1], mstype.float32),
-                              name="accu_loss")
-
-        self.grad = C.GradOperation(get_by_list=True, sens_param=True)
+        self.accu_overflow = Parameter(initializer(0, [1], mstype.int32))
+        self.accu_loss = Parameter(initializer(0, [1], mstype.float32))
         self.reducer_flag = False
+        self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
-        if self.parallel_mode in [
-                ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL
-        ]:
+        if self.parallel_mode in [ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL]:
             self.reducer_flag = True
-        self.grad_reducer = F.identity
         self.degree = 1
         if self.reducer_flag:
             self.degree = get_group_size()
-            self.grad_reducer = DistributedGradReducer(optimizer.parameters,
-                                                       False, self.degree)
+            self.grad_reducer = DistributedGradReducer(optimizer.parameters, False, self.degree)
         self.is_distributed = (self.parallel_mode != ParallelMode.STAND_ALONE)
         self.overflow_reducer = F.identity
         if self.is_distributed:
@@ -175,67 +159,45 @@ class GPTTrainOneStepWithLossScaleCell(nn.Cell):
         self.loss_scale = None
         self.loss_scaling_manager = scale_update_cell
         if scale_update_cell:
-            self.loss_scale = Parameter(Tensor(
-                scale_update_cell.get_loss_scale(), dtype=mstype.float32),
-                                        name="loss_scale")
+            self.loss_scale = Parameter(Tensor(scale_update_cell.get_loss_scale(), dtype=mstype.float32))
 
     @C.add_flags(has_effect=True)
     def construct(self, input_ids, past=None, sens=None):
         """Defines the computation performed."""
         weights = self.weights
-        # loss = self.network(input_ids, past) # yzz: delete past
-        loss = self.network(input_ids)  # yzz: delete past
-
+        loss = self.network(input_ids)
         if sens is None:
             scaling_sens = self.loss_scale
         else:
             scaling_sens = sens
 
-        # update accumulation parameters
-        is_accu_step = self.not_equal(self.local_step, self.accumulation_steps)
-        self.local_step = self.select(is_accu_step, self.local_step + self.one,
-                                      self.one)
-        self.loss = self.select(is_accu_step, self.loss + loss, loss)
-        mean_loss = self.loss / self.local_step
-        is_accu_step = self.not_equal(self.local_step, self.accumulation_steps)
-
         # alloc status and clear should be right before gradoperation
         init = self.alloc_status()
         self.clear_before_grad(init)
+        grads = self.grad(self.network, weights)(input_ids, self.cast(scaling_sens, mstype.float32))
 
-        grads = self.grad(self.network, weights)(
-            input_ids,
-            # past,  # yzz: delete past
-            self.cast(scaling_sens, mstype.float32))
+        if self.is_accu_step and self.accumulation_steps > 1:
+            accu_succ = self.hyper_map(update_accu_grads, self.accu_grads, grads)
+            loss = F.depend(loss, accu_succ)
 
-        accu_succ = self.hyper_map(update_accu_grads, self.accu_grads, grads)
-        mean_loss = F.depend(mean_loss, accu_succ)
         self.get_status(init)
         flag_sum = self.reduce_sum(init, (0,))
         overflow = self.less_equal(self.base, flag_sum)
-        overflow = self.logical_or(
-            self.not_equal(self.accu_overflow, self.zero), overflow)
+        overflow = self.logical_or(self.not_equal(self.accu_overflow, self.zero), overflow)
         accu_overflow = self.select(overflow, self.one, self.zero)
-        self.accu_overflow = self.select(is_accu_step, accu_overflow,
-                                         self.zero)
-        is_accu_step = self.reshape(
-            is_accu_step,
-            (()))  # yzz-mini-step--------need to reshape to scalar
+        self.accu_overflow = self.select(self.is_accu_step, accu_overflow, self.zero)
 
-        if is_accu_step:
+        if self.is_accu_step:
             succ = False
         else:
             # apply grad reducer on grads
-            grads = self.grad_reducer(self.accu_grads)
-            scaling = scaling_sens * self.degree * self.accumulation_steps
+            grads = self.grad_reducer(grads)
+            scaling = scaling_sens * self.accumulation_steps * self.degree
             grads = self.hyper_map(F.partial(grad_scale, scaling), grads)
             if self.enable_global_norm:
-                # grads = C.clip_by_global_norm(grads, 1.0, None)
                 grads = ClipByGlobalNorm()(grads)
             else:
-                grads = self.hyper_map(
-                    F.partial(clip_grad, GRADIENT_CLIP_TYPE,
-                              GRADIENT_CLIP_VALUE), grads)
+                grads = self.hyper_map(F.partial(clip_grad, GRADIENT_CLIP_TYPE, GRADIENT_CLIP_VALUE), grads)
             accu_overflow = self.overflow_reducer(accu_overflow)
             F.control_depend(grads, accu_overflow)
             overflow = self.less_equal(self.base, accu_overflow)
@@ -249,5 +211,5 @@ class GPTTrainOneStepWithLossScaleCell(nn.Cell):
             else:
                 succ = self.optimizer(grads)
 
-        ret = (mean_loss, overflow, scaling_sens)
+        ret = (loss, overflow, scaling_sens)
         return F.depend(ret, succ)
