@@ -266,7 +266,7 @@ Parameters for both training and evaluation can be set in config.py
 | Parameters                 | Ascend                                                       | GPU                                                          |
 | -------------------------- | ------------------------------------------------------------ | :----------------------------------------------------------- |
 | Model Version              | Unet                                                         | Unet                                                         |
-| Resource                   | Ascend 910 ;CPU 2.60GHz,192cores; Memory,755G                | NV SMX2 V100-32G                                             |
+| Resource                   | Ascend 910 ;CPU 2.60GHz,192cores; Memory,755G                | NV SMX3 V100-32G                                             |
 | uploaded Date              | 09/15/2020 (month/day/year)                                  | 10/28/2020 (month/day/year)                                  |
 | MindSpore Version          | 1.0.0                                                        | 1.0.0                                                        |
 | Dataset                    | ISBI                                                         | ISBI                                                         |
@@ -276,8 +276,8 @@ Parameters for both training and evaluation can be set in config.py
 | Loss Function              | Softmax Cross Entropy                                        | Softmax Cross Entropy                                        |
 | outputs                    | probability                                                  | probability                                                  |
 | Loss                       | 0.22070312                                                   | 0.21425568                                                   |
-| Speed                      | 1pc: 267 ms/step; 8pc: 280 ms/step;                          | 1pc: 1196ms/step; 8pc: 226 ms/step;                          |
-| Total time                 | 1pc: 2.67 mins;   8pc: 1.40 mins；                           | 1pc: 15.94 mins；8pc: 6.02 mins；                            |
+| Speed                      | 1pc: 267 ms/step; 8pc: 280 ms/step;                          | 1pc: 526 ms/step; 8pc: 144 ms/step;                          |
+| Total time                 | 1pc: 2.67 mins;   8pc: 1.40 mins；                           | 1pc: 7.01 mins；8pc: 3.84 mins；                             |
 | Parameters (M)             | 93M                                                          | 93M                                                          |
 | Checkpoint for Fine tuning | 355.11M (.ckpt file)                                         | 355.11M (.ckpt file)                                         |
 | Scripts                    | [unet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) | [unet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) |
