@@ -62,32 +62,32 @@ hcclResult_t hcom_reduce_scatter(const char *tag, void *inputPtr, void *outputPt
 }
 
 /* 获取group内的rank个数 */
-hcclResult_t hcom_get_rank_size(const char *group, u32 *rankSize) { return HCCL_SUCCESS; }
+hcclResult_t HcomGetRankSize(const char *group, u32 *rankSize) { return HCCL_SUCCESS; }
 
 /* python获取上云场景内的rank个数 */
 hcclResult_t hcom_python_get_rank_size(u32 *rankSize) { return HCCL_SUCCESS; }
 
 /* 获取本rank的id */
-hcclResult_t hcom_get_rank_id(const char *group, u32 *rankId) { return HCCL_SUCCESS; }
+hcclResult_t HcomGetRankId(const char *group, u32 *rankId) { return HCCL_SUCCESS; }
 
 /* 获取本rank的id */
 hcclResult_t hcom_python_get_rank_id(u32 *rankId) { return HCCL_SUCCESS; }
 
 /* 获取本rank的id */
-hcclResult_t hcom_get_world_rank_from_group_rank(const char *group, u32 groupRank, u32 *worldRank) {
+hcclResult_t HcomGetWorldRankFromGrouopRank(const char *group, u32 groupRank, u32 *worldRank) {
   return HCCL_SUCCESS;
 }
 
 /* 获取通信域的rank个数 */
-hcclResult_t hcom_get_group_rank_from_world_rank(u32 worldRank, const char *group, u32 *groupRank) {
+hcclResult_t HcomGetGroupRankFromWorldRank(u32 worldRank, const char *group, u32 *groupRank) {
   return HCCL_SUCCESS;
 }
 
 /* 创建group */
-hcclResult_t hcom_create_group(const char *group, u32 rankNum, u32 *rankIds) { return HCCL_SUCCESS; }
+hcclResult_t HcomCreateGroup(const char *group, u32 rankNum, u32 *rankIds) { return HCCL_SUCCESS; }
 
 /* 销毁group */
-hcclResult_t hcom_destroy_group(const char *group) { return HCCL_SUCCESS; }
+hcclResult_t HcomDestroyGroup(const char *group) { return HCCL_SUCCESS; }
 
 /* 发送消息 */
 hcclResult_t hcom_send(const char *tag, void *inputPtr, u64 count, hcclDataType_t dataType, u32 destRank, u32 srTag,
@@ -111,10 +111,10 @@ hcclResult_t hcom_get_split_strategy(const char *group, const struct model_featu
 /* 连通性检测 */
 hcclResult_t hcom_connectivity_detection(s32 *result) { return HCCL_SUCCESS; }
 
-hcclResult_t hcom_set_split_strategy_by_index(const char *group, u32 segmentNum, const u32 *IdxList) {
+hcclResult_t HcomSetGradFusionByIndex(const char *group, u32 segmentNum, const u32 *IdxList) {
   return HCCL_SUCCESS;
 }
-hcclResult_t hcom_set_split_strategy_by_size(const char *group, u32 segmentNum, const float *sizeList) {
+hcclResult_t HcomSetGradFusionBySize(const char *group, u32 segmentNum, const float *sizeList) {
   return HCCL_SUCCESS;
 }
 #ifdef __cplusplus
