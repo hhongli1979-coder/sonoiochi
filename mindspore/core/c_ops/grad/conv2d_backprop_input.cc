@@ -22,11 +22,10 @@
 #include "c_ops/grad/conv2d_backprop_input.h"
 
 namespace mindspore {
-void Conv2DBackpropInput::Init(int64_t in_channel, int64_t out_channel, const std::vector<int64_t> &kernel_size,
-                               int64_t mode, const PadMode &pad_mode, const std::vector<int64_t> &pad,
+void Conv2DBackpropInput::Init(int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode,
+                               const PadMode &pad_mode, const std::vector<int64_t> &pad,
                                const std::vector<int64_t> &stride, const std::vector<int64_t> &dilation, int64_t group,
                                const Format &format, const std::vector<int64_t> &pad_list) {
-  set_in_channel(in_channel);
   set_out_channel(out_channel);
   set_kernel_size(kernel_size);
   set_mode(mode);
@@ -42,10 +41,6 @@ void Conv2DBackpropInput::Init(int64_t in_channel, int64_t out_channel, const st
 void Conv2DBackpropInput::set_out_channel(int64_t out_channel) {
   AddAttr(kOutChannel,
           MakeValue(CheckAndConvertUtils::CheckInteger(kOutChannel, out_channel, kGreaterThan, 0, name())));
-}
-
-void Conv2DBackpropInput::set_in_channel(int64_t in_channel) {
-  AddAttr(kOutChannel, MakeValue(CheckAndConvertUtils::CheckInteger(kInChannel, in_channel, kGreaterThan, 0, name())));
 }
 
 void Conv2DBackpropInput::set_kernel_size(const std::vector<int64_t> &kernel_size) {
@@ -93,11 +88,6 @@ void Conv2DBackpropInput::set_format(const Format &format) {
 
 void Conv2DBackpropInput::set_pad_list(const std::vector<int64_t> &pad_list) {
   this->AddAttr(kPadList, MakeValue(pad_list));
-}
-
-int64_t Conv2DBackpropInput::get_in_channel() const {
-  auto value_ptr = GetAttr(kInChannel);
-  return GetValue<int64_t>(value_ptr);
 }
 
 int64_t Conv2DBackpropInput::get_out_channel() const {
