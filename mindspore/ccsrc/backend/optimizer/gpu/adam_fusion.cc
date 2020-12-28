@@ -53,11 +53,12 @@ kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(CNodePtr node) {
 const BaseRef AdamFusion::DefinePattern() const {
   VectorRef load_m = VectorRef({prim::kPrimLoad, m_, u_});
   VectorRef next_m = VectorRef({prim::kPrimAdd, VectorRef({prim::kPrimMul, beta1_, load_m}),
-    VectorRef({prim::kPrimMul, one_sub_beta1_, gradient_})});
+                                VectorRef({prim::kPrimMul, one_sub_beta1_, gradient_})});
 
   VectorRef load_v = VectorRef({prim::kPrimLoad, v_, u_});
-  VectorRef next_v = VectorRef({prim::kPrimAdd, VectorRef({prim::kPrimMul, beta2_, load_v}),
-    VectorRef({prim::kPrimMul, one_sub_beta2_, VectorRef({prim::kPrimSquare, gradient_})})});
+  VectorRef next_v =
+    VectorRef({prim::kPrimAdd, VectorRef({prim::kPrimMul, beta2_, load_v}),
+               VectorRef({prim::kPrimMul, one_sub_beta2_, VectorRef({prim::kPrimSquare, gradient_})})});
 
   VectorRef update = VectorRef(
     {prim::kPrimRealDiv, next_m, VectorRef({prim::kPrimAdd, eps_, VectorRef({prim::kPrimSqrt, next_v})})});
@@ -73,7 +74,6 @@ const BaseRef AdamFusion::DefinePattern() const {
   next_param = VectorRef({prim::kPrimDepend, next_param, assign_m});
 
   VectorRef assign_v = VectorRef({prim::kPrimAssign, v_, next_v, next_state});
-  next_state = VectorRef({prim::kPrimUpdateState, next_state, assign_v});
   next_param = VectorRef({prim::kPrimDepend, next_param, assign_v});
   return next_param;
 }
@@ -116,10 +116,17 @@ const AnfNodePtr AdamFusion::Process(const FuncGraphPtr &graph, const AnfNodePtr
   // Fused into a FusedAdam operator.
   auto prim = std::make_shared<Primitive>(kFusedAdamName);
   MS_EXCEPTION_IF_NULL(prim);
-  std::vector<AnfNodePtr> inputs = {
-    NewValueNode(prim), beta1_input, one_sub_beta1_input, beta2_input, one_sub_beta2_input,
-    eps_input,          lr_input,    param,               m_input,     v_input,
-    gradient_input};
+  std::vector<AnfNodePtr> inputs = {NewValueNode(prim),
+                                    beta1_input,
+                                    one_sub_beta1_input,
+                                    beta2_input,
+                                    one_sub_beta2_input,
+                                    eps_input,
+                                    lr_input,
+                                    param,
+                                    m_input,
+                                    v_input,
+                                    gradient_input};
   auto adam = graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(adam);
   auto types = {AnfAlgo::GetOutputInferDataType(node, 0)};
