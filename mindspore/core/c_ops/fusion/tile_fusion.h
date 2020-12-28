@@ -27,11 +27,9 @@ constexpr auto kNameTileFusion = "TileFusion";
 class TileFusion : public Tile {
  public:
   MS_DECLARE_PARENT(TileFusion, Tile);
-  void Init(const std::vector<int64_t> &dims, const ActivationType &activation_type = NO_ACTIVATION);
+  void Init(const std::vector<int64_t> &dims);
   void set_dims(const std::vector<int64_t> &dims);
-  void set_activation_type(const ActivationType &activation_type);
   std::vector<int64_t> get_dims() const;
-  ActivationType get_activation_type() const;
 };
 }  // namespace mindspore
 

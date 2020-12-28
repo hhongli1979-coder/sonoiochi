@@ -19,7 +19,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void TopKFusion::Init(const int64_t axis, const int64_t largest, const bool sorted) {
+void TopKFusion::Init(const bool sorted, const int64_t axis, const int64_t largest) {
   this->set_axis(axis);
   this->set_largest(largest);
   this->set_sorted(sorted);
@@ -29,8 +29,6 @@ void TopKFusion::set_axis(const int64_t axis) { this->AddAttr(kAxis, MakeValue(a
 
 void TopKFusion::set_largest(const int64_t largest) { this->AddAttr(kLargest, MakeValue(largest)); }
 
-void TopKFusion::set_sorted(const bool sorted) { this->AddAttr(kSorted, MakeValue(sorted)); }
-
 int64_t TopKFusion::get_axis() const {
   auto value_ptr = GetAttr(kAxis);
   return GetValue<int64_t>(value_ptr);
@@ -38,11 +36,6 @@ int64_t TopKFusion::get_axis() const {
 
 int64_t TopKFusion::get_largest() const {
   auto value_ptr = GetAttr(kLargest);
-  return GetValue<int64_t>(value_ptr);
-}
-
-bool TopKFusion::get_sorted() const {
-  auto value_ptr = GetAttr(kSorted);
   return GetValue<int64_t>(value_ptr);
 }
 
