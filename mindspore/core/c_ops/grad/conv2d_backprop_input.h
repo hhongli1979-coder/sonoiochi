@@ -34,7 +34,7 @@ class Conv2DBackpropInput : public PrimitiveC {
   }
   ~Conv2DBackpropInput() = default;
   MS_DECLARE_PARENT(Conv2DBackpropInput, PrimitiveC);
-  void Init(int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode = 1,
+  void Init(int64_t in_channel, int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode = 1,
             const PadMode &pad_mode = VALID, const std::vector<int64_t> &pad = {0, 0, 0, 0},
             const std::vector<int64_t> &stride = {1, 1, 1, 1}, const std::vector<int64_t> &dilation = {1, 1, 1, 1},
             int64_t group = 1, const Format &format = NCHW, const std::vector<int64_t> &pad_list = {0, 0, 0, 0});

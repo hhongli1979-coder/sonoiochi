@@ -119,14 +119,11 @@ void Conv2D::Init(int64_t in_channel, int64_t out_channel, const std::vector<int
   set_pad_mode(pad_mode);
   set_pad(pad);
   set_mode(mode);
-  set_in_channel(in_channel);
   set_out_channel(out_channel);
   set_group(group);
   set_format(format);
 }
-void Conv2D::set_in_channel(int64_t in_channel) {
-  AddAttr(kOutChannel, MakeValue(CheckAndConvertUtils::CheckInteger(kInChannel, in_channel, kGreaterThan, 0, name())));
-}
+
 void Conv2D::set_out_channel(int64_t out_channel) {
   AddAttr(kOutChannel,
           MakeValue(CheckAndConvertUtils::CheckInteger(kOutChannel, out_channel, kGreaterThan, 0, name())));
@@ -173,11 +170,6 @@ void Conv2D::set_group(int64_t group) {
 void Conv2D::set_format(const Format &format) {
   int64_t f = format;
   AddAttr(kFormat, MakeValue(f));
-}
-
-int64_t Conv2D::get_in_channel() const {
-  auto value_ptr = GetAttr(kInChannel);
-  return GetValue<int64_t>(value_ptr);
 }
 
 int64_t Conv2D::get_out_channel() const {
