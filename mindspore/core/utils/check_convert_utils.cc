@@ -362,7 +362,7 @@ void CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const Typ
   }
 }
 
-std::map<std::string, TypePtr> CheckAndConvertUtils::CheckScalarOrTensorTypesSame(std::map<std::string, TypePtr> &args,
+void CheckAndConvertUtils::CheckScalarOrTensorTypesSame(std::map<std::string, TypePtr> &args,
                                   const std::set<TypePtr> &valid_values, const std::string &prim_name,
                                   const bool allow_mix) {
   std::vector<std::map<std::string, TypePtr>> check_results;

@@ -133,7 +133,7 @@ class CheckAndConvertUtils {
                                    const std::string &prim_name);
   static void CheckSubClass(const std::string &type_name, const TypePtr type, const std::set<TypePtr> &template_types,
                              const std::string &prim_name);
-  static std::map<std::string, TypePtr> CheckScalarOrTensorTypesSame(std::map<std::string, TypePtr> &args,
+  static void CheckScalarOrTensorTypesSame(std::map<std::string, TypePtr> &args,
                                            const std::set<TypePtr> &valid_values, const std::string &prim_name,
                                            bool allow_mix= false);
  private:
