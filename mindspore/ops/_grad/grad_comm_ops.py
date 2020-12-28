@@ -85,6 +85,7 @@ def get_bprop_send(self):
     shape = self.get_attr_dict()["shape"]
     dtype = self.get_attr_dict()["dtype"]
     send_grad = Receive(self.sr_tag, self.rank, shape, dtype, self.group)
+    send_grad.add_prim_attr("backward", True)
 
     def bprop(x, out, dout):
         dx = send_grad()
@@ -96,6 +97,7 @@ def get_bprop_send(self):
 def get_bprop_receive(self):
     """Generate bprop for Receive."""
     receive_grad = Send(self.tag, self.rank, self.group)
+    receive_grad.add_prim_attr("backward", True)
     depend = P.Depend()
     cast = P.Cast()
 
@@ -125,7 +127,7 @@ def get_bprop_all_gather(self):
             instance_name = "grad_" + self.instance_name
             reduce_scatter.set_prim_instance_name(instance_name)
     else:
-        all_reduce = AllReduce(ReduceOp.SUM, self.group).add_prim_attr("fusion", 1)
+        all_reduce = AllReduce(ReduceOp.SUM, self.group).add_prim_attr("fusion", fusion)
         if self.instance_name:
             instance_name = "grad_" + self.instance_name
             all_reduce.set_prim_instance_name(instance_name)
@@ -240,9 +242,7 @@ def get_bprop_mirror_operator(self):
     mul = P.Mul()
     cast = P.Cast()
 
-    fusion = 1
-    if hasattr(self, 'fusion'):
-        fusion = self.fusion
+    fusion = self.get_attr_dict()["fusion"]
     all_reduce.add_prim_attr("fusion", fusion)
     if hasattr(self, 'parameter'):
         parameter = self.parameter
