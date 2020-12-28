@@ -19,17 +19,17 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void TensorListSetItem::Init(const int element_dtype) {
+void TensorListSetItem::Init(const int64_t element_dtype) {
   this->set_element_dtype(element_dtype);
 }
 
-void TensorListSetItem::set_element_dtype(const int element_dtype) { 
-  this->AddAttr(kElement_dtype, MakeValue(element_dtype)); 
+void TensorListSetItem::set_element_dtype(const int64_t element_dtype) {
+  this->AddAttr(kElement_dtype, MakeValue(element_dtype));
 }
 
-int TensorListSetItem::get_element_dtype() const {
+int64_t TensorListSetItem::get_element_dtype() const {
   auto value_ptr = GetAttr(kElement_dtype);
-  return GetValue<int>(value_ptr);
+  return GetValue<int64_t>(value_ptr);
 }
 
 REGISTER_PRIMITIVE_C(kNameTensorListSetItem, TensorListSetItem);

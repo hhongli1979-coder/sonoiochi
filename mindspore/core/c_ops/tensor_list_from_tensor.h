@@ -28,11 +28,11 @@ class TensorListFromTensor : public PrimitiveC {
   TensorListFromTensor() : PrimitiveC(kNameTensorListFromTensor) {}
   ~TensorListFromTensor() = default;
   MS_DECLARE_PARENT(TensorListFromTensor, PrimitiveC);
-  void Init(const int num_elements, const int element_dtype);
-  void set_num_elements(const int num_elements);
-  void set_element_dtype(const int element_dtype);
-  int get_num_elements() const;
-  int get_element_dtype() const;
+  void Init(const int64_t element_dtype, const int64_t shape_type);
+  void set_element_dtype(const int64_t element_dtype);
+  void set_shape_type(const int64_t shape_type);
+  int64_t get_element_dtype() const;
+  int64_t get_shape_type() const;
 };
 }  // namespace mindspore
 

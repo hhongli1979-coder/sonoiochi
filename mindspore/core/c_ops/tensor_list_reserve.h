@@ -28,11 +28,11 @@ class TensorListReserve : public PrimitiveC {
   TensorListReserve() : PrimitiveC(kNameTensorListReserve) {}
   ~TensorListReserve() = default;
   MS_DECLARE_PARENT(TensorListReserve, PrimitiveC);
-  void Init(const int element_dtype, const int shape_type);
-  void set_element_dtype(const int element_dtype);
-  void set_shape_type(const int shape_type);
-  int get_element_dtype() const;
-  int get_shape_type() const;
+  void Init(const int64_t element_dtype, const int64_t shape_type);
+  void set_element_dtype(const int64_t element_dtype);
+  void set_shape_type(const int64_t shape_type);
+  int64_t get_element_dtype() const;
+  int64_t get_shape_type() const;
 };
 }  // namespace mindspore
 

@@ -19,27 +19,27 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void TensorListStack::Init(const int num_elements, const int element_dtype) {
+void TensorListStack::Init(const int64_t num_elements, const int64_t element_dtype) {
   this->set_num_elements(num_elements);
   this->set_element_dtype(element_dtype);
 }
 
-void TensorListStack::set_num_elements(const int num_elements) { 
-  this->AddAttr(kNum_elements, MakeValue(num_elements)); 
+void TensorListStack::set_num_elements(const int64_t num_elements) {
+  this->AddAttr(kNum_elements, MakeValue(num_elements));
 }
 
-void TensorListStack::set_element_dtype(const int element_dtype) { 
-  this->AddAttr(kElement_dtype, MakeValue(element_dtype)); 
+void TensorListStack::set_element_dtype(const int64_t element_dtype) {
+  this->AddAttr(kElement_dtype, MakeValue(element_dtype));
 }
 
-int TensorListStack::get_num_elements() const {
+int64_t TensorListStack::get_num_elements() const {
   auto value_ptr = GetAttr(kNum_elements);
-  return GetValue<int>(value_ptr);
+  return GetValue<int64_t>(value_ptr);
 }
 
-int TensorListStack::get_element_dtype() const {
+int64_t TensorListStack::get_element_dtype() const {
   auto value_ptr = GetAttr(kElement_dtype);
-  return GetValue<int>(value_ptr);
+  return GetValue<int64_t>(value_ptr);
 }
 
 REGISTER_PRIMITIVE_C(kNameTensorListStack, TensorListStack);

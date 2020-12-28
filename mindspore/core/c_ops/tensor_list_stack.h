@@ -28,11 +28,11 @@ class TensorListStack : public PrimitiveC {
   TensorListStack() : PrimitiveC(kNameTensorListStack) {}
   ~TensorListStack() = default;
   MS_DECLARE_PARENT(TensorListStack, PrimitiveC);
-  void Init(const int num_elements, const int element_dtype);
-  void set_num_elements(const int num_elements);
-  void set_element_dtype(const int element_dtype);
-  int get_num_elements() const;
-  int get_element_dtype() const;
+  void Init(const int64_t num_elements, const int64_t element_dtype);
+  void set_num_elements(const int64_t num_elements);
+  void set_element_dtype(const int64_t element_dtype);
+  int64_t get_num_elements() const;
+  int64_t get_element_dtype() const;
 };
 }  // namespace mindspore
 

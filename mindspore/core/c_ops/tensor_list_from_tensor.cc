@@ -19,27 +19,27 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void TensorListFromTensor::Init(const int num_elements, const int element_dtype) {
-  this->set_num_elements(num_elements);
+void TensorListFromTensor::Init(const int64_t element_dtype, const int64_t shape_type) {
   this->set_element_dtype(element_dtype);
+  this->set_shape_type(shape_type);
 }
 
-void TensorListFromTensor::set_num_elements(const int num_elements) { 
-  this->AddAttr(kNum_elements, MakeValue(num_elements)); 
+void TensorListFromTensor::set_element_dtype(const int64_t element_dtype) {
+  this->AddAttr(kElement_dtype, MakeValue(element_dtype));
 }
 
-void TensorListFromTensor::set_element_dtype(const int element_dtype) { 
-  this->AddAttr(kElement_dtype, MakeValue(element_dtype)); 
+void TensorListFromTensor::set_shape_type(const int64_t shape_type) {
+  this->AddAttr(kShapeType, MakeValue(shape_type));
 }
 
-int TensorListFromTensor::get_num_elements() const {
-  auto value_ptr = GetAttr(kNum_elements);
-  return GetValue<int>(value_ptr);
-}
-
-int TensorListFromTensor::get_element_dtype() const {
+int64_t TensorListFromTensor::get_element_dtype() const {
   auto value_ptr = GetAttr(kElement_dtype);
-  return GetValue<int>(value_ptr);
+  return GetValue<int64_t>(value_ptr);
+}
+
+int64_t TensorListFromTensor::get_shape_type() const {
+  auto value_ptr = GetAttr(kShapeType);
+  return GetValue<int64_t>(value_ptr);
 }
 
 REGISTER_PRIMITIVE_C(kNameTensorListFromTensor, TensorListFromTensor);
