@@ -36,9 +36,12 @@ class Net(nn.Cell):
         self.op_cast = P.Cast()
         self.op_reshape = P.Reshape()
         self.op_shape = P.Shape()
-        self.param = Parameter(Tensor(np.array([1, 3, 5]).astype(np.float32)), name='param')
-        self.m = Parameter(Tensor(np.array([0.11, 0.33, 0.55]).astype(np.float32)), name='m')
-        self.v = Parameter(Tensor(np.array([1.2, 3.4, 5.6]).astype(np.float32)), name='v')
+        self.param = Parameter(
+            Tensor(np.array([1, 3, 5]).astype(np.float32)), name='param')
+        self.m = Parameter(
+            Tensor(np.array([0.11, 0.33, 0.55]).astype(np.float32)), name='m')
+        self.v = Parameter(
+            Tensor(np.array([1.2, 3.4, 5.6]).astype(np.float32)), name='v')
 
     @ms_function
     def construct(self, beta1, beta2, one_sub_beta_1, one_sub_beta_2, gradient, eps, weight_decay_tensor, lr):
@@ -48,14 +51,16 @@ class Net(nn.Cell):
         gradient_fp32 = self.op_cast(gradient, mstype.float32)
 
         next_m = self.op_mul(beta1, m_fp32) + \
-            self.op_mul(self.op_cast(one_sub_beta_1, mstype.float32), gradient_fp32)
+            self.op_mul(self.op_cast(one_sub_beta_1,
+                                     mstype.float32), gradient_fp32)
         next_v = self.op_mul(beta2, v_fp32) + self.op_mul(self.op_cast(one_sub_beta_2,
                                                                        mstype.float32), self.op_square(gradient_fp32))
         update = next_m / (eps + self.op_sqrt(next_v))
         if self.decay_flag:
             update = self.op_mul(weight_decay_tensor, param_fp32) + update
         update_with_lr = self.op_mul(lr, update)
-        next_param = param_fp32 - self.op_reshape(update_with_lr, self.op_shape(param_fp32))
+        next_param = param_fp32 - \
+            self.op_reshape(update_with_lr, self.op_shape(param_fp32))
 
         depend_v = F.depend(next_param, F.assign(self.param, next_param))
         depend_v = F.depend(depend_v, F.assign(self.m, next_m))
@@ -73,10 +78,14 @@ class SideEffectFusedAdamNet(nn.Cell):
         self.op_cast = P.Cast()
         self.op_reshape = P.Reshape()
         self.op_shape = P.Shape()
-        self.param = Parameter(Tensor(np.array([0, 0, 0]).astype(np.float32)), name='param')
-        self.m = Parameter(Tensor(np.array([0.11, 0.33, 0.55]).astype(np.float32)), name='m')
-        self.v = Parameter(Tensor(np.array([1.2, 3.4, 5.6]).astype(np.float32)), name='v')
-        self.x = Parameter(Tensor(np.array([1, 3, 5]).astype(np.float32)), name='x')
+        self.param = Parameter(
+            Tensor(np.array([0, 0, 0]).astype(np.float32)), name='param')
+        self.m = Parameter(
+            Tensor(np.array([0.11, 0.33, 0.55]).astype(np.float32)), name='m')
+        self.v = Parameter(
+            Tensor(np.array([1.2, 3.4, 5.6]).astype(np.float32)), name='v')
+        self.x = Parameter(
+            Tensor(np.array([1, 3, 5]).astype(np.float32)), name='x')
 
     @ms_function
     def construct(self, beta1, beta2, one_sub_beta_1, one_sub_beta_2, gradient, eps, weight_decay_tensor, lr):
@@ -88,14 +97,16 @@ class SideEffectFusedAdamNet(nn.Cell):
         gradient_fp32 = self.op_cast(gradient, mstype.float32)
 
         next_m = self.op_mul(beta1, m_fp32) + \
-            self.op_mul(self.op_cast(one_sub_beta_1, mstype.float32), gradient_fp32)
+            self.op_mul(self.op_cast(one_sub_beta_1,
+                                     mstype.float32), gradient_fp32)
         next_v = self.op_mul(beta2, v_fp32) + self.op_mul(self.op_cast(one_sub_beta_2,
                                                                        mstype.float32), self.op_square(gradient_fp32))
         update = next_m / (eps + self.op_sqrt(next_v))
         if self.decay_flag:
             update = self.op_mul(weight_decay_tensor, param_fp32) + update
         update_with_lr = self.op_mul(lr, update)
-        next_param = param_fp32 - self.op_reshape(update_with_lr, self.op_shape(param_fp32))
+        next_param = param_fp32 - \
+            self.op_reshape(update_with_lr, self.op_shape(param_fp32))
 
         depend_v = F.depend(next_param, F.assign(self.param, next_param))
         depend_v = F.depend(depend_v, F.assign(self.m, next_m))
@@ -137,9 +148,12 @@ def test_adam():
     param_expect, m_expect, v_expect = CalFusedAdam(
         beta1, beta2, one_sub_beta_1, one_sub_beta_2, gradient, eps, weight_decay_tensor, lr,
         param, m, v, is_weight_decay)
-    assert np.allclose(opt.param.data.asnumpy(), param_expect, rtol=1.e-4, atol=1.e-8, equal_nan=True)
-    assert np.allclose(opt.m.data.asnumpy(), m_expect, rtol=1.e-4, atol=1.e-8, equal_nan=True)
-    assert np.allclose(opt.v.data.asnumpy(), v_expect, rtol=1.e-4, atol=1.e-8, equal_nan=True)
+    assert np.allclose(opt.param.data.asnumpy(), param_expect,
+                       rtol=1.e-4, atol=1.e-8, equal_nan=True)
+    assert np.allclose(opt.m.data.asnumpy(), m_expect,
+                       rtol=1.e-4, atol=1.e-8, equal_nan=True)
+    assert np.allclose(opt.v.data.asnumpy(), v_expect,
+                       rtol=1.e-4, atol=1.e-8, equal_nan=True)
 
 
 def test_adam_weight_decay():
@@ -164,9 +178,12 @@ def test_adam_weight_decay():
         beta1, beta2, one_sub_beta_1, one_sub_beta_2, gradient, eps, weight_decay_tensor, lr,
         param, m, v, is_weight_decay)
 
-    assert np.allclose(opt.param.data.asnumpy(), param_expect, rtol=1.e-4, atol=1.e-8, equal_nan=True)
-    assert np.allclose(opt.m.data.asnumpy(), m_expect, rtol=1.e-4, atol=1.e-8, equal_nan=True)
-    assert np.allclose(opt.v.data.asnumpy(), v_expect, rtol=1.e-4, atol=1.e-8, equal_nan=True)
+    assert np.allclose(opt.param.data.asnumpy(), param_expect,
+                       rtol=1.e-4, atol=1.e-8, equal_nan=True)
+    assert np.allclose(opt.m.data.asnumpy(), m_expect,
+                       rtol=1.e-4, atol=1.e-8, equal_nan=True)
+    assert np.allclose(opt.v.data.asnumpy(), v_expect,
+                       rtol=1.e-4, atol=1.e-8, equal_nan=True)
 
 
 def test_adam_side_effect():
@@ -190,22 +207,28 @@ def test_adam_side_effect():
     param_expect, m_expect, v_expect = CalFusedAdam(
         beta1, beta2, one_sub_beta_1, one_sub_beta_2, gradient, eps, weight_decay_tensor, lr,
         param, m, v, is_weight_decay)
-    assert np.allclose(opt.param.data.asnumpy(), param_expect, rtol=1.e-4, atol=1.e-8, equal_nan=True)
-    assert np.allclose(opt.m.data.asnumpy(), m_expect, rtol=1.e-4, atol=1.e-8, equal_nan=True)
-    assert np.allclose(opt.v.data.asnumpy(), v_expect, rtol=1.e-4, atol=1.e-8, equal_nan=True)
-    assert np.allclose(opt.x.data.asnumpy(), m_expect, rtol=1.e-4, atol=1.e-8, equal_nan=True)
+    assert np.allclose(opt.param.data.asnumpy(), param_expect,
+                       rtol=1.e-4, atol=1.e-8, equal_nan=True)
+    assert np.allclose(opt.m.data.asnumpy(), m_expect,
+                       rtol=1.e-4, atol=1.e-8, equal_nan=True)
+    assert np.allclose(opt.v.data.asnumpy(), v_expect,
+                       rtol=1.e-4, atol=1.e-8, equal_nan=True)
+    assert np.allclose(opt.x.data.asnumpy(), m_expect,
+                       rtol=1.e-4, atol=1.e-8, equal_nan=True)
 
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_adam_gpu():
-    context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="GPU")
+    context.set_context(mode=context.GRAPH_MODE,
+                        enable_graph_kernel=True, device_target="GPU")
     test_adam()
 
 
 def test_adam_ascend():
-    context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="Ascend")
+    context.set_context(mode=context.GRAPH_MODE,
+                        enable_graph_kernel=True, device_target="Ascend")
     test_adam()
 
 
@@ -213,12 +236,14 @@ def test_adam_ascend():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_adam_weight_decay_gpu():
-    context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="GPU")
+    context.set_context(mode=context.GRAPH_MODE,
+                        enable_graph_kernel=True, device_target="GPU")
     test_adam_weight_decay()
 
 
 def test_adam_weight_decay_ascend():
-    context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="Ascend")
+    context.set_context(mode=context.GRAPH_MODE,
+                        enable_graph_kernel=True, device_target="Ascend")
     test_adam_weight_decay()
 
 
@@ -226,7 +251,8 @@ def test_adam_weight_decay_ascend():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_adam_side_effect_gpu():
-    context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="GPU")
+    context.set_context(mode=context.GRAPH_MODE,
+                        enable_graph_kernel=True, device_target="GPU")
     test_adam_side_effect()
 
 
@@ -235,5 +261,6 @@ def test_adam_side_effect_gpu():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_adam_side_effect_ascend():
-    context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="Ascend")
+    context.set_context(mode=context.GRAPH_MODE,
+                        enable_graph_kernel=True, device_target="Ascend")
     test_adam_side_effect()
