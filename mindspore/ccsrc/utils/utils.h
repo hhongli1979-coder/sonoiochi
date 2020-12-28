@@ -31,6 +31,8 @@
 namespace mindspore {
 // op name. Op which not exists in operator/ops.h, so define it's name here
 constexpr auto kUniqueOpName = "Unique";
+constexpr auto kDependOpName = "Depend";
+constexpr auto kControlDependOpName = "ControlDepend";
 constexpr auto kComputeAccidentalHitsOpName = "ComputeAccidentalHits";
 constexpr auto kFour2FiveOpName = "Four2Five";
 constexpr auto kFive2FourOpName = "Five2Four";
@@ -483,6 +485,7 @@ const std::set<std::string> kHWSpecialFormatSet = {
 const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};
 
 const std::set<std::string> kComputeDepend = {kUniqueOpName, kComputeAccidentalHitsOpName};
+const std::set<std::string> kDynamicDepend = {kReshapeOpName, kDependOpName};
 
 static inline void ChangeFileMode(const std::string &file_name, mode_t mode) {
   try {
