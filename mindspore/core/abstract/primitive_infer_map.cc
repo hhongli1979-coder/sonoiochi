@@ -51,6 +51,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimAddN, {InferImplAddN, true}},
     {prim::kPrimGreater, {InferImplGreater, true}},
     {prim::kPrimNotEqual, {InferImplNotEqual, true}},
+    {prim::kPrimMod, {InferImplMod, true}},
     // Array
     {prim::kPrimScalarToArray, {InferImplScalarToArray, true}},
     {prim::kPrimArrayToScalar, {InferImplArrayToScalar, true}},
