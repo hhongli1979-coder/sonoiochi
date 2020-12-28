@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <typeinfo>
 #include "ir/dtype/type.h"
+#include "ir/dtype/tensor_type.h"
 #include "ir/dtype.h"
 
 namespace mindspore {
@@ -335,8 +336,8 @@ void CheckAndConvertUtils::CheckTensorTypeValid(const std::string &type_name, co
     }
 }
 
-void CheckSubClass(const std::string &type_name, const TypePtr type_, const std::set<TypePtr> &template_types,
-                   const std::string &prim_name) {
+void CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const TypePtr type_, 
+                                         const std::set<TypePtr> &template_types, const std::string &prim_name) {
   MS_EXCEPTION_IF_NULL(type_);
   bool hit = false;
   for (auto template_type : template_types) {
@@ -345,7 +346,7 @@ void CheckSubClass(const std::string &type_name, const TypePtr type_, const std:
         hit = true;
         break;
       }
-    } else if (typeid(type_) == typeid(template_type)) {
+    } else if (type_ == template_type) {
       hit = true;
       break;
     }
@@ -353,11 +354,78 @@ void CheckSubClass(const std::string &type_name, const TypePtr type_, const std:
   if (!hit) {
     std::string type_str = type_->ToString();
     std::ostringstream buffer;
-    buffer << "For \"" << prim_name << "\", the type of `" << type_name <<"` should be subclass of";
+    buffer << "For '" << prim_name << "', the type of `" << type_name <<"` should be subclass of";
     for (auto template_type : template_types) {
-      buffer << template_type << ",";
+      buffer << template_type->ToString()<< ",";
     }
     buffer << "but got" << type_str << ".";
   }
+}
+
+std::map<std::string, TypePtr> CheckAndConvertUtils::CheckScalarOrTensorTypesSame(std::map<std::string, TypePtr> &args,
+                                  const std::set<TypePtr> &valid_values, const std::string &prim_name,
+                                  const bool allow_mix) {
+  std::vector<std::map<std::string, TypePtr>> check_results;
+  for (auto &iter : args) {
+    std::map<std::string, TypePtr> arg = {{iter.first, iter.second}};
+    check_results.push_back(CheckArgumentType(arg, valid_values, prim_name));
+  }
+
+  std::map<std::string, TypePtr> &arg_ = check_results[0];
+  for (int64_t it=1; it!=check_results.size(); it++) {
+    arg_ = CheckTypeSame(arg_, check_results[it], prim_name, allow_mix);
+  }
+}
+
+std::map<std::string, TypePtr> CheckAndConvertUtils:: CheckArgumentType(std::map<std::string, TypePtr> &arg,
+                                                                       const std::set<TypePtr> &valid_values,
+                                                                       const std::string &prim_name) {
+  std::string arg_key = arg.begin()->first;
+  TypePtr arg_val = arg.begin()->second;
+  
+  if (arg_val->isa<TensorType>()) {
+    auto arg_val_ = std::static_pointer_cast<TensorType>(arg_val);
+    arg_val = arg_val_->element();
+  }
+
+  auto it = valid_values.find(arg_val);
+  if (it == valid_values.end()) {
+    std::ostringstream buffer;
+    buffer << "For '" << prim_name << "' , the `" << arg_key << "` should be in { ";
+    for (auto valid_value : valid_values) {
+      buffer << valid_value->ToString() << " },";
+      buffer << "but `" << arg_key << "`" << "is" << arg_val->ToString() << ".";
+    }
+  }
+  return arg;
+}
+
+std::map<std::string, TypePtr> CheckAndConvertUtils::CheckTypeSame(
+  std::map<std::string, TypePtr> &arg1, std::map<std::string, TypePtr> &arg2, const std::string &prim_name,
+  const bool allow_mix) {
+  std::string arg1_name = arg1.begin()->first;
+  TypePtr arg1_type = arg1.begin()->second;
+  std::string arg2_name = arg2.begin()->first;
+  TypePtr arg2_type = arg2.begin()->second;
+  bool except_flag = false;
+  
+  if (arg1_type->isa<TensorType>() && arg2_type->isa<TensorType>()) {
+    arg1_type = std::static_pointer_cast<TensorType>(arg1_type)->element();
+    arg2_type = std::static_pointer_cast<TensorType>(arg2_type)->element();
+  } else if (allow_mix){
+    arg1_type = arg1_type->isa<TensorType>()? std::static_pointer_cast<TensorType>(arg1_type)->element() : arg1_type;
+    arg2_type = arg2_type->isa<TensorType>()? std::static_pointer_cast<TensorType>(arg2_type)->element() : arg2_type;
+  } else {
+    except_flag = true;
+  }
+  
+  if (except_flag || arg1_type != arg2_type) {
+    std::ostringstream buffer;
+    buffer << "For '" << prim_name << "'" << "type of " << "`" << arg2_name << "` should be same as " << "`" <<
+      arg1_name << "`,";
+    buffer << "but `" << arg1_name << "` is " << arg1_type->ToString() << "and `" << arg2_name << "` is " <<
+      arg2_type->ToString() << ".";
+  }
+  return arg1;
 }
 }  // namespace mindspore

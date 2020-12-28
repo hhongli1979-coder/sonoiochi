@@ -133,8 +133,17 @@ class CheckAndConvertUtils {
                                    const std::string &prim_name);
   static void CheckSubClass(const std::string &type_name, const TypePtr type, const std::set<TypePtr> &template_types,
                              const std::string &prim_name);
+  static std::map<std::string, TypePtr> CheckScalarOrTensorTypesSame(std::map<std::string, TypePtr> &args,
+                                           const std::set<TypePtr> &valid_values, const std::string &prim_name,
+                                           bool allow_mix= false);
  private:
   static bool IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2);
+  static std::map<std::string, TypePtr> CheckArgumentType(std::map<std::string, TypePtr> &arg,
+                                                         const std::set<TypePtr> &valid_values,
+                                                         const std::string &prim_name);
+  static std::map<std::string, TypePtr> CheckTypeSame(std::map<std::string, TypePtr> &arg1,
+                                                      std::map<std::string, TypePtr> &arg2,
+                                                      const std::string &prim_name, const bool allow_mix);
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_UTILS_CHECK_CONVERT_UTILS_H_
