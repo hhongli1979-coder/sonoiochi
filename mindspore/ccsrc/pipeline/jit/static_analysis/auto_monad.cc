@@ -80,20 +80,34 @@ ParameterPtr GetRefParameter(const AnfNodePtr &node) {
   return nullptr;
 }
 
+// Return first ref parameter and its input index.
+std::pair<ParameterPtr, size_t> GetFirstRefParameter(const CNodePtr &cnode) {
+  if (cnode == nullptr || cnode->inputs().empty()) {
+    return {nullptr, 0};
+  }
+  auto &inputs = cnode->inputs();
+  for (size_t i = 1; i < inputs.size(); ++i) {
+    auto para = GetRefParameter(inputs.at(i));
+    if (para != nullptr) {
+      return {para, i};
+    }
+  }
+  return {nullptr, 0};
+}
+
 // Return true if cnode has ref parameter input.
 bool HasRefParameter(const CNodePtr &cnode) {
   // keep Ref as Ref for some primitives: RefToEmbed;
   if (IsPrimitiveCNode(cnode, prim::kPrimRefToEmbed)) {
     return false;
   }
-  if (cnode && cnode->size() > 1) {
-    for (size_t i = 1; i < cnode->size(); ++i) {
-      if (GetRefParameter(cnode->input(i)) != nullptr) {
-        return true;
-      }
-    }
+  if (cnode == nullptr || cnode->inputs().empty()) {
+    return false;
   }
-  return false;
+  auto &inputs = cnode->inputs();
+  // Return true if any of arguments is ref parameter.
+  return std::any_of(inputs.begin() + 1, inputs.end(),
+                     [](const auto &input) { return GetRefParameter(input) != nullptr; });
 }
 
 // Gets primitive if the node is a primitive value node.
@@ -995,9 +1009,8 @@ class AutoMonadConverter {
     // For primitives like J(f) or Partial(f, x) which propagate side effect, load is used inside
     // the func_graph f.
     if (value && value->isa<Primitive>() && !GetSideEffectPropagate(value->cast<PrimitivePtr>())) {
-      // For primitive calls that used Ref[Parameter] as input,
-      // insert loads for them.
-      InsertLoads(cnode, update_state);
+      // For primitive calls that use Ref[Parameter] as input, insert a Load before them.
+      InsertLoad(cnode, update_state);
     } else {
       // For non-primitive calls, load is used inside the callee,
       // We do not insert load for it but handle it as a side
@@ -1006,32 +1019,23 @@ class AutoMonadConverter {
     }
   }
 
-  void InsertLoads(const CNodePtr &cnode, bool update_state) {
-    // Search parameters to insert loads, combine repeated parameters.
-    std::map<ParameterPtr, std::vector<size_t>> loads;
-    for (size_t i = 1; i < cnode->size(); ++i) {
-      auto para = GetRefParameter(cnode->input(i));
-      if (para) {
-        loads[para].push_back(i);
-      }
-    }
-    // Insert loads if required.
-    for (auto &load : loads) {
-      InsertLoad(cnode, load.first, load.second, update_state);
-    }
-  }
-
   //
-  // Insert load for primitive calls that read Parameter,
+  // Insert load for primitive calls that read Parameter, for performance and simplicity,
+  // we only insert one Load for one primitive call on the first ref parameter, for example:
   // from:
-  //    output = Prim(input, self.para)
+  //    output = Prim(self.para1, self.para2, other_args)
   // to:
-  //    p = Load(self.para, u)
-  //    u = UpdateState(u, p) # if update_state is true
-  //    output = Prim(input, p)
+  //    para1 = Load(self.para1, u)
+  //    u = UpdateState(u, para1) # if update_state is true
+  //    Prim(para1, self.para2, other_args)
   //
-  void InsertLoad(const CNodePtr &cnode, const ParameterPtr &para, const std::vector<size_t> &indexes,
-                  bool update_state) {
+  void InsertLoad(const CNodePtr &cnode, bool update_state) {
+    // Find first ref parameter.
+    auto [para, index] = GetFirstRefParameter(cnode);
+    if (para == nullptr) {
+      MS_LOG(WARNING) << "Ref parameter not found for load insertion";
+      return;
+    }
     // Create Load cnode.
     auto u = GetUniverse();
     auto load = NewValueNode(prim::kPrimLoad);
@@ -1040,10 +1044,8 @@ class AutoMonadConverter {
     auto ref_abs = dyn_cast<abstract::AbstractRef>(para->abstract());
     MS_EXCEPTION_IF_NULL(ref_abs);
     load_cnode->set_abstract(ref_abs->CloneAsTensor());
-    // Replace inputs with the load cnode.
-    for (auto index : indexes) {
-      manager_->SetEdge(cnode, index, load_cnode);
-    }
+    // Replace input with the load cnode.
+    manager_->SetEdge(cnode, index, load_cnode);
     if (update_state) {
       // Update state if required.
       u_ = UpdateState(u, load_cnode);
