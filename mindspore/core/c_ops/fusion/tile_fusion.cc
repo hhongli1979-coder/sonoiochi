@@ -19,27 +19,14 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void TileFusion::Init(const std::vector<int64_t> &dims, const ActivationType &activation_type) {
-  this->set_dims(dims);
-  this->set_activation_type(activation_type);
-}
+void TileFusion::Init(const std::vector<int64_t> &dims) { this->set_dims(dims); }
 
 void TileFusion::set_dims(const std::vector<int64_t> &dims) { this->AddAttr(kDims, MakeValue(dims)); }
-
-void TileFusion::set_activation_type(const ActivationType &activation_type) {
-  int64_t swi;
-  swi = activation_type;
-  this->AddAttr(kActivationType, MakeValue(swi));
-}
 
 std::vector<int64_t> TileFusion::get_dims() const {
   auto value_ptr = GetAttr(kDims);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
-ActivationType TileFusion::get_activation_type() const {
-  auto value_ptr = GetAttr(kActivationType);
-  return ActivationType(GetValue<int64_t>(value_ptr));
-}
 REGISTER_PRIMITIVE_C(kNameTileFusion, TileFusion);
 }  // namespace mindspore
