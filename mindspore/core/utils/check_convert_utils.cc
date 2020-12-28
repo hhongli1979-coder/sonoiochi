@@ -372,7 +372,8 @@ std::map<std::string, TypePtr> CheckAndConvertUtils::CheckScalarOrTensorTypesSam
   }
 
   std::map<std::string, TypePtr> &arg_ = check_results[0];
-  for (int64_t it=1; it<check_results.size(); it++) {
+  int64_t size = check_results.size();
+  for (int64_t it=1; it!=size; it++) {
     arg_ = CheckTypeSame(arg_, check_results[it], prim_name, allow_mix);
   }
 }
