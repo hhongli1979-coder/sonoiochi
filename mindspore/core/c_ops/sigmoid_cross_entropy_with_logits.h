@@ -36,7 +36,7 @@ class SigmoidCrossEntropyWithLogits : public PrimitiveC {
 };
 AbstractBasePtr SigmoidCrossEntropyWithLogitsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                    const std::vector<AbstractBasePtr> &input_args);
-using PrimSigmoidCrossEntropyWithLogitsPtr = std::shared_ptr<BatchNorm>;
+using PrimSigmoidCrossEntropyWithLogitsPtr = std::shared_ptr<SigmoidCrossEntropyWithLogits>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SIGMOIDCROSSENTROPYWITHLOGITS_H_

@@ -34,7 +34,7 @@ class SmoothL1Loss : public PrimitiveC {
 };
 AbstractBasePtr SmoothL1LossInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args);
-using PrimSmoothL1LossPtr = std::shared_ptr<SmoothL1Lossm>;
+using PrimSmoothL1LossPtr = std::shared_ptr<SmoothL1Loss>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SMOOTH_L1_LOSS_H_
