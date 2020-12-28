@@ -353,21 +353,11 @@ void CheckSubClass(const std::string &type_name, const TypePtr type_, const std:
   if (!hit) {
     std::string type_str = type_->ToString();
     std::ostringstream buffer;
-    buffer << "For \"" << prim_name << "\", the type of `" << type_name <<"` should be subclass";
-    buffer << "of { ", 
-  }
-  auto tensor_type = type->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(tensor_type);
-  auto element = tensor_type->element();
-  MS_EXCEPTION_IF_NULL(element);
-  std::ostringstream buffer;
-  if(check_list.find(element->type_id()) == check_list.end()) {
-    buffer << "type of " << type_name << " should be in [";
-    for (auto type_elem : check_list) {
-      buffer << TypeIdToType(type_elem)->ToString() << " ,";
+    buffer << "For \"" << prim_name << "\", the type of `" << type_name <<"` should be subclass of";
+    for (auto template_type : template_types) {
+      buffer << template_type << ",";
     }
-    buffer << "], but got " << type->ToString();
-    MS_EXCEPTION(TypeError) << buffer.str();
+    buffer << "but got" << type_str << ".";
   }
 }
 }  // namespace mindspore
