@@ -476,19 +476,19 @@ class SideEffectControlFlowAssignDependTwoIfNet(Cell):
         self.parameter1 = Parameter(
             Tensor([3.0], ms.float32), name="parameter1")
         self.assign = P.Assign()
-        self.mul =  P.Mul()
+        self.mul = P.Mul()
         self.addn = P.AddN()
         self.depend = P.Depend()
 
-    def construct(self,x,y):
-        self.assign(self.parameter1,x)
+    def construct(self, x, y):
+        self.assign(self.parameter1, x)
         if self.parameter1 > y:
             x = self.mul(x, x)
-            p2 = self.assign(self.parameter1,x)
+            p2 = self.assign(self.parameter1, x)
             if self.parameter1 > y:
                 x = self.addn((x, self.parameter1))
-                p3 = self.assign(self.parameter1,x)
-                self.depend(p3,p2)
+                p3 = self.assign(self.parameter1, x)
+                self.depend(p3, p2)
         return x
 
     def grad_mindspore_impl(self, params1, params2, grad_ys):
