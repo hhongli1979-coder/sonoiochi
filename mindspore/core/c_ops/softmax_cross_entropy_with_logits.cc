@@ -52,8 +52,8 @@ AbstractBasePtr SoftmaxCrossEntropyWithLogitsInfer(const abstract::AnalysisEngin
   CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
   auto logits_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
 
-  auto output0 = std::make_shared<abstract::AbstractTensor>(logits_type, loss_shape->shape());
-  auto output1 = std::make_shared<abstract::AbstractTensor>(logits_type, dlogits_shape->shape());
+  auto output0 = std::make_shared<abstract::AbstractTensor>(logits_type, loss_shape);
+  auto output1 = std::make_shared<abstract::AbstractTensor>(logits_type, dlogits_shape);
   AbstractBasePtrList output = {output0, output1};
   return std::make_shared<abstract::AbstractTuple>(output);
 }
