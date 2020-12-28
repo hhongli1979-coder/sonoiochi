@@ -1005,3 +1005,32 @@ def test_tuple_of_tuple():
     net = MyNet()
     out = net(x, y)
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
+def test_write_read_write():
+    class MyNet(Cell):
+        def __init__(self):
+            super(MyNet, self).__init__()
+            self.para1 = Parameter(Tensor(1, dtype=ms.int32), name='para1')
+            self.para2 = Parameter(Tensor(2, dtype=ms.int32), name='para2')
+
+        def construct(self, x, y, x1, y1):
+            self.para1 = x
+            self.para2 = y
+            a = self.para1 + self.para2
+            self.para1 = x1
+            self.para2 = y1
+            return a + self.para1 + self.para2
+
+    x = Tensor(3, dtype=ms.int32)
+    y = Tensor(4, dtype=ms.int32)
+    x1 = Tensor(5, dtype=ms.int32)
+    y1 = Tensor(6, dtype=ms.int32)
+    expect = Tensor(18, dtype=ms.int32)
+    net = MyNet()
+    out = net(x, y, x1, y1)
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
