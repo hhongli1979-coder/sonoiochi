@@ -95,6 +95,12 @@ AbstractBasePtr InferImplTensorAdd(const AnalysisEnginePtr &, const PrimitivePtr
 AbstractBasePtr InferImplSquare(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const AbstractBasePtrList &args_spec_list);
 
+AbstractBasePtr InferImplGreater(const AnalysisEnginePtr &engine_ptr, const PrimitivePtr &primitive,
+                                 const AbstractBasePtrList &args_spec_list);
+
+AbstractBasePtr InferImplNotEqual(const AnalysisEnginePtr &engine_ptr, const PrimitivePtr &primitive,
+                                  const AbstractBasePtrList &args_spec_list);
+
 AbstractBasePtr InferImplSqrt(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const AbstractBasePtrList &args_spec_list);
 AbstractBasePtr InferImplSqrtGrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

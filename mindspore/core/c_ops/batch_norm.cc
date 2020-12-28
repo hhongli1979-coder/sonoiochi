@@ -86,7 +86,7 @@ AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const Primit
   CheckAndConvertUtils::Check("scale shape[0]", scale[0], kEqual, "input_x channel", input_shape_norm[1], prim_name,
                               TypeError);
   if (!batch_prim->get_is_training()) {
-    CheckAndConvertUtils::CheckInteger("mean rank", mean.size(), kEqual, prim_name);
+    CheckAndConvertUtils::CheckInteger("mean rank", mean.size(), kEqual, 1, prim_name);
     CheckAndConvertUtils::Check("mean shape", mean, kEqual, "variance shape", variance, prim_name, TypeError);
     CheckAndConvertUtils::Check("mean shape", mean, kEqual, "scale shape", scale, prim_name, TypeError);
   }
@@ -104,15 +104,15 @@ AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const Primit
   std::map<std::string, TypePtr> args;
   args.emplace("scale", input_args[1]->BuildType());
   args.emplace("bias", input_args[2]->BuildType());
-  CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim->name());
+  CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
   std::map<std::string, TypePtr> args_moving;
   args_moving.emplace("scale", input_args[2]->BuildType());
   args_moving.emplace("bias", input_args[3]->BuildType());
-  CheckAndConvertUtils::CheckTensorTypeSame(args_moving, valid_types, prim->name());
+  CheckAndConvertUtils::CheckTensorTypeSame(args_moving, valid_types, prim_name);
 
   auto output0 = std::make_shared<abstract::AbstractTensor>(input_x_type, input_x_shape->shape());
   auto output1 = std::make_shared<abstract::AbstractTensor>(scale_type, scale_shape->shape());
-  auto output2 = std::make_shared<abstract::AbstractTensor>(bias_type, scale_shape->shape);
+  auto output2 = std::make_shared<abstract::AbstractTensor>(bias_type, scale_shape->shape());
   auto output3 = std::make_shared<abstract::AbstractTensor>(input_x_type, scale_shape->shape());
   AbstractBasePtrList output = {output0, output1, output2, output3, output3};
   return std::make_shared<abstract::AbstractTuple>(output);
