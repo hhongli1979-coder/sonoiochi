@@ -104,7 +104,7 @@ STATUS DTypeTransPass::DoModelOutputDTypeTrans(schema::MetaGraphT *graph) {
       continue;
     }
     int32_t tensorDataType = this->outputDataDType != TypeId::kTypeUnknown
-                               ? this->inputDataDType
+                               ? this->outputDataDType
                                : TensorDataType::GetInstance()->GetTensorType(graphOutIdx);
     for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
       auto nodeName = (*iter)->name;
