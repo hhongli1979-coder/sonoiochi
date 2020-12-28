@@ -38,7 +38,7 @@ class BatchNorm : public PrimitiveC {
   void set_is_training(const bool is_training);
   void set_epsilon(const float epsilon);
   void set_format(const Format &format);
-  bool get_is_trainging();
+  bool get_is_training();
   float get_epsilon();
   Format get_format() const;
 };
