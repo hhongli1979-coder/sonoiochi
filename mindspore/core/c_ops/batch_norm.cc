@@ -55,7 +55,10 @@ Format BatchNorm::get_format() const {
   auto value_ptr = GetAttr(kFormat);
   return Format(GetValue<int64_t>(value_ptr));
 }
-abstract::ShapePtr BatchNormInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+
+AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                               const std::vector<AbstractBasePtr> &input_args) {
+  //Infer shape
   MS_EXCEPTION_IF_NULL(primitive);
   auto batch_prim = primitive->cast<PrimBatchNormPtr>();
   MS_EXCEPTION_IF_NULL(batch_prim);
@@ -87,27 +90,17 @@ abstract::ShapePtr BatchNormInferShape(const PrimitivePtr &primitive, const std:
     CheckAndConvertUtils::Check("mean shape", mean, kEqual, "variance shape", variance, prim_name, TypeError);
     CheckAndConvertUtils::Check("mean shape", mean, kEqual, "scale shape", scale, prim_name, TypeError);
   }
-  std::vector<int64_t> out_shape;
-  out_shape.push_back(out_shape.end(), input_x.begin(), input_x.end());
-  for (int i=0; i<4; i++) {
-    out_shape.push_back(out_shape.end(), scale.begin(), scale.end());
-  }
-  return std::make_shared<abstract::Shape>(out_shape);
-}
 
-TypePtr BatchNormInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  S_EXCEPTION_IF_NULL(primitive);
-  auto batch_prim = primitive->cast<PrimBatchNormPtr>();
-  MS_EXCEPTION_IF_NULL(batch_prim);
-  auto prim_name = batch_prim->name();
-  CheckAndConvertUtils::CheckInteger("batch_norm_infer", input_args.size(), kEqual, 5, prim_name);
+  auto input_x_shape = std::make_shared<abstract::Shape>(input_x);
+  auto scale_shape = std::make_shared<abstract::Shape>(scale);
 
-  auto input_x = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildType(), prim_name);
-  auto scale = CheckAndConvertUtils::ConvertShapePtrToShape("scale", input_args[1]->BuildType(), prim_name);
-  auto bias = CheckAndConvertUtils::ConvertShapePtrToShape("bias", input_args[2]->BuildType(), prim_name);
+  //Infer type
+  auto input_x_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
+  auto scale_type = input_args[1]->BuildType()->cast<TensorTypePtr>()->element();
+  auto bias_type = input_args[2]->BuildType()->cast<TensorTypePtr>()->element();
 
   const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32};
-  CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_x, valid_types, prim_name);
+  CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_x_type, valid_types, prim_name);
   std::map<std::string, TypePtr> args;
   args.emplace("scale", input_args[1]->BuildType());
   args.emplace("bias", input_args[2]->BuildType());
@@ -116,13 +109,13 @@ TypePtr BatchNormInferType(const PrimitivePtr &prim, const std::vector<AbstractB
   args_moving.emplace("scale", input_args[2]->BuildType());
   args_moving.emplace("bias", input_args[3]->BuildType());
   CheckAndConvertUtils::CheckTensorTypeSame(args_moving, valid_types, prim->name());
-  return
-}
 
-AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                               const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(BatchNormInferType(primitive, input_args),
-                                                    BatchNormInferShape(primitive, input_args)->shape());
+  auto output0 = std::make_shared<abstract::AbstractTensor>(input_x_type, input_x_shape->shape());
+  auto output1 = std::make_shared<abstract::AbstractTensor>(scale_type, scale_shape->shape());
+  auto output2 = std::make_shared<abstract::AbstractTensor>(bias_type, scale_shape->shape);
+  auto output3 = std::make_shared<abstract::AbstractTensor>(input_x_type, scale_shape->shape());
+  AbstractBasePtrList output = {output0, output1, output2, output3, output3};
+  return std::make_shared<abstract::AbstractTuple>(output);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(BatchNorm, prim::kPrimBatchNorm, BatchNormInfer);
 REGISTER_PRIMITIVE_C(kNameBatchNorm, BatchNorm);
