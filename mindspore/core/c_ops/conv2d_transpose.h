@@ -32,6 +32,9 @@ class Conv2dTranspose : public PrimitiveC {
   Conv2dTranspose() : PrimitiveC(kNameConv2dTranspose) {
     InitIOName({"out_backprop", "filter", "input_sizes"}, {"output"});
   }
+  explicit Conv2dTranspose(const std::string k_name) : PrimitiveC(k_name) {
+    InitIOName({"out_backprop", "filter", "input_sizes"}, {"output"});
+  }
   ~Conv2dTranspose() = default;
   MS_DECLARE_PARENT(Conv2dTranspose, PrimitiveC);
   void Init(int64_t in_channel, int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode = 1,
