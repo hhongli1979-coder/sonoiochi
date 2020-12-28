@@ -363,7 +363,7 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph *graph) {
       if (mem_manager_->MallocMem(kStaticMem, tensor_size, device_address) == nullptr) {
         MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << tensor_size;
       }
-      MS_LOG(INFO) << "Malloc Input for graph " << graph->graph_id() << ", node: " << item->fullname_with_scope()
+      MS_LOG(INFO) << "Malloc Static Memory for graph " << graph->graph_id() << " input, node: " << item->fullname_with_scope()
                    << " index: " << index << " size: " << tensor_size;
       AnfAlgo::SetOutputAddr(device_address, index, item.get());
     }
@@ -486,6 +486,10 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
     } else {
       address->set_ptr(output_ptr);
     }
+    if (type == kStaticMem) {
+      MS_LOG(INFO) << "Malloc Static Memory for Communication node output, node: " << node->fullname_with_scope()
+                   << " size: " << total_size;
+    }
     AnfAlgo::SetOutputAddr(address, j, node.get());
     output_ptr += align_size_list[j];
   }
@@ -562,6 +566,10 @@ void KernelRuntime::AssignCommunicationNodeInputMem(MemType type, const AnfNodeP
   auto prenode_index = AnfAlgo::VisitKernelWithReturnType(first_input_node, 0, true);
   uint8_t *input_ptr = mem_manager_->MallocOutputMem(prenode_index.first, prenode_index.second, type, total_size,
                                                      addr_size[0].first, true);
+  if (type == kStaticMem) {
+    MS_LOG(INFO) << "Malloc Static Memory for Communication node input, node: " << node->fullname_with_scope()
+                 << " size: " << total_size;
+  }
   for (const auto &iter : addr_size) {
     MS_EXCEPTION_IF_NULL(iter.first);
     iter.first->set_ptr(input_ptr);
@@ -615,6 +623,10 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
     MS_EXCEPTION_IF_NULL(device_address);
     uint8_t *ptr = mem_manager_->MallocOutputMem(node, i, type, output_sizes[i], device_address, false);
     MS_EXCEPTION_IF_NULL(ptr);
+    if (type == kStaticMem) {
+      MS_LOG(INFO) << "Malloc Static Memory for common node output, node: " << node->fullname_with_scope()
+                   << " index: " << i << " size: " << output_sizes[i];
+    }
     device_address->set_host_shape(trans::GetRuntimePaddingShape(node, i));
     AnfAlgo::SetOutputAddr(device_address, i, node.get());
   }
@@ -654,6 +666,9 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
     } else if (mem_manager_->MallocMem(kStaticMem, node_size, address) == nullptr) {
       MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << node_size;
     }
+    MS_LOG(INFO) << "Malloc Static Memory ValueNode:"
+                 << " node: " << value_node->fullname_with_scope() << " index: " << output_idx
+                 << " size: " << tensor_size;
     AnfAlgo::SetOutputAddr(address, output_idx, value_node.get());
     if (!address->SyncHostToDevice(trans::GetRuntimePaddingShape(value_node, 0), tensor_size, tensor->data_type(),
                                    tensor->data_c())) {
@@ -693,6 +708,8 @@ void KernelRuntime::AssignStaticMemoryValueNode(session::KernelGraph *graph) {
       } else if (mem_manager_->MallocMem(kStaticMem, tensor_size, address) == nullptr) {
         MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << tensor_size;
       }
+      MS_LOG(INFO) << "Malloc Static Memory ValueNode for graph " << graph->graph_id()
+                   << ", node: " << value_node->fullname_with_scope() << " index: " << 0 << " size: " << tensor_size;
       AnfAlgo::SetOutputAddr(address, 0, value_node.get());
       ShapeVector shape = {1, SizeToLong(tensor_size)};
       if (!address->SyncHostToDevice(shape, tensor_size, kNumberTypeUInt8, value.data())) {
