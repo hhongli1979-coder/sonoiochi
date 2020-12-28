@@ -47,8 +47,8 @@ AbstractBasePtr SoftmaxCrossEntropyWithLogitsInfer(const abstract::AnalysisEngin
   //Infer type
   const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32};
   std::map<std::string, TypePtr> args;
-  args.emplace("scale", input_args[1]->BuildType());
-  args.emplace("bias", input_args[2]->BuildType());
+  args.emplace("logits_type", input_args[0]->BuildType());
+  args.emplace("labels_type", input_args[1]->BuildType());
   CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
   auto logits_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
 

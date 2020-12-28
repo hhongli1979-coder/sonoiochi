@@ -25,5 +25,34 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+AbstractBasePtr SigmoidCrossEntropyWithLogitsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                   const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto sigmoid_prim = primitive->cast<PrimSigmoidCrossEntropyWithLogitsPtr>();
+  MS_EXCEPTION_IF_NULL(sigmoid_prim);
+  auto prim_name = sigmoid_prim->name();
+  CheckAndConvertUtils::CheckInteger("sigmoid_cross_extropy_with_logits_infer", input_args.size(), kEqual, 2,
+                                     prim_name);
+
+  //Infer shape
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
+  auto y_shape = CheckAndConvertUtils::ConvertShapePtrToShape("y_shape", input_args[1]->BuildShape(), prim_name);
+  CheckAndConvertUtils::Check("x_shape", x_shape, kEqual, "y_shape", y_shape, prim_name, TypeError);
+
+  //Infer type
+  auto x_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
+  const std::set<TypeId> valid_types = {kNumberTypeBool, kNumberTypeInt, kNumberTypeInt8, kNumberTypeInt16,
+    kNumberTypeInt32, kNumberTypeInt64, kNumberTypeUInt, kNumberTypeUInt8, kNumberTypeUInt16, kNumberTypeUInt32,
+    kNumberTypeUInt64, kNumberTypeFloat, kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64,
+    kNumberTypeComplex64};
+  std::map<std::string, TypePtr> args;
+  args.emplace("x_type", input_args[0]->BuildType());
+  args.emplace("y_type", input_args[1]->BuildType());
+  CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
+
+  return std::make_shared<abstract::AbstractTensor>(x_type, x_shape);
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(SigmoidCrossEntropyWithLogits, prim::kPrimSigmoidCrossEntropyWithLogits,
+                             SigmoidCrossEntropyWithLogitsInfer);
 REGISTER_PRIMITIVE_C(kNameSigmoidCrossEntropyWithLogits, SigmoidCrossEntropyWithLogits);
 }  // namespace mindspore
