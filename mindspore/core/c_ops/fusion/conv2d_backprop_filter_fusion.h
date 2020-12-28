@@ -34,13 +34,10 @@ class Conv2DBackpropFilterFusion : public Conv2DBackpropFilter {
   void Init(const int64_t out_channel, const std::vector<int64_t> &kernel_size, const PadMode &pad_mode = VALID,
             const std::vector<int64_t> &pad_list = {0, 0, 0, 0}, const int64_t mode = 1,
             const std::vector<int64_t> &stride = {1, 1}, const std::vector<int64_t> &dilation = {1, 1, 1, 1},
-            const int64_t group = 1, const Format &format = NCHW, const ActivationType activation_type = NO_ACTIVATION,
-            bool has_bias = false);
+            const int64_t group = 1, const Format &format = NCHW, const ActivationType activation_type = NO_ACTIVATION);
   void set_activation_type(const ActivationType activation_type);
-  void set_has_bias(bool has_bias);
 
   ActivationType get_activation_type() const;
-  bool get_has_bias() const;
 };
 }  // namespace mindspore
 
