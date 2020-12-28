@@ -18,8 +18,9 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void Conv2DBackpropFilterFusion::Init(const int64_t out_channel, const std::vector<int64_t> &kernel_size,
-                                      const PadMode &pad_mode, const std::vector<int64_t> &pad_list, const int64_t mode,
+void Conv2DBackpropFilterFusion::Init(const int64_t in_channel, const int64_t out_channel,
+                                      const std::vector<int64_t> &kernel_size, const PadMode &pad_mode,
+                                      const std::vector<int64_t> &pad_list, const int64_t mode,
                                       const std::vector<int64_t> &stride, const std::vector<int64_t> &dilation,
                                       const int64_t group, const Format &format, const ActivationType activation_type) {
   set_out_channel(out_channel);
@@ -43,9 +44,18 @@ void Conv2DBackpropFilterFusion::set_activation_type(const ActivationType activa
   this->AddAttr(kActivationType, MakeValue(swi));
 }
 
+void Conv2DBackpropFilterFusion::set_in_channel(const int64_t in_channel) {
+  this->AddAttr(kInChannel, MakeValue(in_channel));
+}
+
 ActivationType Conv2DBackpropFilterFusion::get_activation_type() const {
   auto value_ptr = GetAttr(kActivationType);
   return ActivationType(GetValue<int64_t>(value_ptr));
+}
+
+int64_t Conv2DBackpropFilterFusion::get_in_channel() const {
+  auto value_ptr = GetAttr(kInChannel);
+  return GetValue<int64_t>(value_ptr);
 }
 
 REGISTER_PRIMITIVE_C(kNameConv2DBackpropFilterFusion, Conv2DBackpropFilterFusion);
