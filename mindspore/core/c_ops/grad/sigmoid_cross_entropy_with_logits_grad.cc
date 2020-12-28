@@ -54,7 +54,7 @@ AbstractBasePtr SigmoidCrossEntropyWithLogitsGradInfer(const abstract::AnalysisE
   CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
   auto dout_type = input_args[2]->BuildType()->cast<TensorTypePtr>()->element();
 
-  return std::make_shared<abstract::AbstractTensor>(x_shape, dout_type));
+  return std::make_shared<abstract::AbstractTensor>(x_shape, dout_type);
 }
 
 REGISTER_PRIMITIVE_EVAL_IMPL(SigmoidCrossEntropyWithLogitsGrad, prim::kPrimSigmoidCrossEntropyWithLogitsGrad,
