@@ -108,8 +108,8 @@ TypePtr Conv2dInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   return TypeIdToType(infer_type);
 }
 }  // namespace
-void Conv2D::Init(int64_t in_channel, int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode,
-                  const PadMode &pad_mode, const std::vector<int64_t> &pad, const std::vector<int64_t> &stride,
+void Conv2D::Init(int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode, const PadMode &pad_mode,
+                  const std::vector<int64_t> &pad, const std::vector<int64_t> &stride,
                   const std::vector<int64_t> &dilation, int64_t group, const Format &format) {
   auto prim_name = name();
   AddAttr(kOffsetA, MakeValue(static_cast<int64_t>(0)));
