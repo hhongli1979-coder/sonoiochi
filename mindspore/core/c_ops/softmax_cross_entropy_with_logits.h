@@ -33,6 +33,9 @@ class SoftmaxCrossEntropyWithLogits : public PrimitiveC {
   MS_DECLARE_PARENT(SoftmaxCrossEntropyWithLogits, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr SoftmaxCrossEntropyWithLogitsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                               const std::vector<AbstractBasePtr> &input_args);
+using PrimSoftmaxCrossEntropyWithLogitsPtr = std::shared_ptr<SoftmaxCrossEntropyWithLogits>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS_H_
