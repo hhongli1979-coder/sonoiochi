@@ -137,7 +137,8 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
   kernel_mod->set_kernel_name(anf_node_ptr->fullname_with_scope());
   auto op_name = AnfAlgo::GetCNodeName(anf_node_ptr);
   if (AnfAlgo::GetCNodeName(anf_node_ptr) != kAtomicAddrCleanOpName) {
-    for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(anf_node_ptr); ++i) {
+    size_t input_num = AnfAlgo::GetInputTensorNum(anf_node_ptr);
+    for (size_t i = 0; i < input_num; ++i) {
       if (op_name == kDynamicRNNOpName && i == 3) {
         continue;
       }
@@ -158,7 +159,8 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
 
     // No kernel output if output of the cnode is monad, such as LabelSwitch.
     if (!HasAbstractMonad(anf_node_ptr)) {
-      for (size_t i = 0; i < AnfAlgo::GetOutputTensorNum(anf_node_ptr); ++i) {
+      size_t output_num = AnfAlgo::GetOutputTensorNum(anf_node_ptr);
+      for (size_t i = 0; i < output_num; ++i) {
         auto it = AnfAlgo::GetOutputAddr(anf_node_ptr, i);
         AddressPtr output = std::make_shared<Address>();
         output->addr = it->ptr_;

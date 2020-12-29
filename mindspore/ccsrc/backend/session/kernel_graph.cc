@@ -381,7 +381,8 @@ void ReSetParameterValueNodeFormatAndType(const AnfNodePtr &node, const std::str
 
 void KernelGraph::ResetInFormat(const AnfNodePtr &node, const std::string &format) const {
   MS_EXCEPTION_IF_NULL(node);
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(node); i++) {
+  size_t input_num = AnfAlgo::GetInputTensorNum(node);
+  for (size_t i = 0; i < input_num; i++) {
     auto in_node = AnfAlgo::GetInputNode(node->cast<CNodePtr>(), i);
     MS_EXCEPTION_IF_NULL(in_node);
     if ((in_node->isa<Parameter>() || in_node->isa<ValueNode>()) &&
@@ -428,7 +429,8 @@ void KernelGraph::CreateKernelInfoFromNewParameter(const CNodePtr &cnode) {
     }
     auto anf_cnode = anf_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(anf_cnode);
-    for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(anf_cnode); ++i) {
+    size_t input_num = AnfAlgo::GetInputTensorNum(anf_cnode);
+    for (size_t i = 0; i < input_num; ++i) {
       auto input_node = anf_cnode->input(i + 1);
       MS_EXCEPTION_IF_NULL(input_node);
       if (IsValueNode<tensor::Tensor>(input_node)) {
@@ -478,7 +480,8 @@ void KernelGraph::SetKernelInfoForNode(const AnfNodePtr &node) const {
     std::vector<size_t> feature_map_input_indexs;
 #endif
     kernel_info->set_feature_map_flag(false);
-    for (size_t index = 0; index < AnfAlgo::GetInputTensorNum(node); ++index) {
+    size_t input_num = AnfAlgo::GetInputTensorNum(node);
+    for (size_t index = 0; index < input_num; ++index) {
       if (AnfAlgo::IsFeatureMapInput(node, index)) {
         kernel_info->set_feature_map_flag(true);
         feature_map_input_indexs.push_back(index);
@@ -637,7 +640,8 @@ AnfNodePtr KernelGraph::TransCNodeTuple(const CNodePtr &node) {
   std::vector<TypeId> types;
   std::vector<std::vector<size_t>> shapes;
   std::vector<AnfNodePtr> make_tuple_inputs_list = {mindspore::NewValueNode(prim::kPrimMakeTuple)};
-  for (size_t tuple_out_index = 0; tuple_out_index < AnfAlgo::GetOutputTensorNum(node); ++tuple_out_index) {
+  size_t output_num = AnfAlgo::GetOutputTensorNum(node);
+  for (size_t tuple_out_index = 0; tuple_out_index < output_num; ++tuple_out_index) {
     make_tuple_inputs_list.emplace_back(CreatTupleGetItemNode(node, tuple_out_index));
     types.push_back(AnfAlgo::GetOutputInferDataType(node, tuple_out_index));
     shapes.emplace_back(AnfAlgo::GetOutputInferShape(node, tuple_out_index));
