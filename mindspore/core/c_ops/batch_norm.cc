@@ -41,12 +41,12 @@ void BatchNorm::set_format(const Format &format) {
   this->AddAttr(kFormat, MakeValue(f));
 }
 
-bool BatchNorm::get_is_training() {
+bool BatchNorm::get_is_training() const {
   auto value_ptr = GetAttr(kIsTraining);
   return GetValue<bool>(value_ptr);
 }
 
-float BatchNorm::get_epsilon() {
+float BatchNorm::get_epsilon() const {
   auto value_ptr = GetAttr(kEpsilon);
   return GetValue<float>(value_ptr);
 }

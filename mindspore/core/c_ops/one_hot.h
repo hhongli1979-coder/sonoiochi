@@ -29,7 +29,7 @@ class OneHot : public PrimitiveC {
   MS_DECLARE_PARENT(OneHot, PrimitiveC);
   void Init(const int64_t axis);
   void set_axis(const int64_t axis);
-  int64_t get_axis();
+  int64_t get_axis() const;
 };
 }  // namespace mindspore
 

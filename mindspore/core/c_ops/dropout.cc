@@ -24,7 +24,7 @@ void Dropout::set_ratio(const float ratio) {
   CheckAndConvertUtils::CheckInRange(kRatio, ratio, kIncludeRight, {0.0, 1.0}, this->name());
   this->AddAttr(kKeepProb, MakeValue(ratio));
 }
-float Dropout::get_ratio() {
+float Dropout::get_ratio() const {
   auto value_ptr = this->GetAttr(kRatio);
   return GetValue<float>(value_ptr);
 }

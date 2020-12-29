@@ -49,10 +49,10 @@ class PriorBox : public PrimitiveC {
   std::vector<int64_t> get_max_sizes() const;
   std::vector<float> get_aspect_ratios() const;
   std::vector<float> get_variances() const;
-  int64_t get_image_size_w();
-  int64_t get_image_size_h();
-  float get_step_w();
-  float get_step_h();
+  int64_t get_image_size_w() const;
+  int64_t get_image_size_h() const;
+  float get_step_w() const;
+  float get_step_h() const;
   bool get_flip() const;
   bool get_clip() const;
   float get_offset();
