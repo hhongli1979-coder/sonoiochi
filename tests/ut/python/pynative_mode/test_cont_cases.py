@@ -33,9 +33,9 @@ grad_all = C.GradOperation(get_all=True)
 
 @pytest.fixture(scope="module", autouse=True)
 def setup_teardown():
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
+    context.set_context(mode=context.PYNATIVE_MODE, precompile_only=True)
     yield
-    context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(mode=context.GRAPH_MODE, precompile_only=False)
 
 
 def test_while_with_param_forward_with_const_branch():
