@@ -91,8 +91,9 @@ class OptimizeIRPassLib {
   SubstitutionPtr replace_applicator_;
   SubstitutionPtr specialize_transform_;
 
-  // UpdateState eliminate
+  // Auto-monad related eliminaters.
   SubstitutionPtr updatestate_eliminater_;
+  SubstitutionPtr stopgrad_eliminater_;
 
   // Incorporation
   SubstitutionPtr incorporate_getitem_set_;
