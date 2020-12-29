@@ -88,7 +88,7 @@ class Task : public IntrpResource {
 
   std::thread::id get_id() { return id_; }
 
-  pid_t get_system_id() { return syscall(SYS_gettid); }
+  pid_t get_linux_id() { return thread_id_; }
 
   std::string MyName() const { return my_name_; }
 
@@ -113,6 +113,7 @@ class Task : public IntrpResource {
   mutable std::mutex mux_;
   std::string my_name_;
   int32_t operator_id_;
+  pid_t thread_id_;
   Status rc_;
   WaitPost wp_;
   // Task need to provide definition for this function.  It

@@ -105,7 +105,7 @@ class OperatorCpu : public BaseCpu {
 
  private:
   // Get cpu information, include use/sys/idle/io utilization
-  Status ParseCpuInfo(int32_t op_id, int64_t thread_id, std::unordered_map<int32_t, std::unordered_map<int64_t, CpuOpStat>> op_stat);
+  Status ParseCpuInfo(int32_t op_id, int64_t thread_id, std::unordered_map<int32_t, std::unordered_map<int64_t, CpuOpStat>> &op_stat);
 
   // Get the total Cpu time of device
   Status GetTotalCpuTime(uint64_t *total_stat);

@@ -155,10 +155,19 @@ Status DeviceCpu::SaveToFile(const std::string &file_path) {
 }
 
 
-Status OperatorCpu::ParseCpuInfo(pid_t op_id, int64_t thread_id, std::unordered_map<int32_t, std::unordered_map<int64_t, CpuOpStat>> op_stat) {
+Status OperatorCpu::ParseCpuInfo(pid_t op_id, int64_t thread_id, std::unordered_map<int32_t, std::unordered_map<int64_t, CpuOpStat>> &op_stat) {
 
   pid_t pid = syscall(SYS_getpid);
   std::string stat_path = "/proc/" + std::to_string(pid) + "/task/" + std::to_string(thread_id) + "/stat";
+
+  // Judge whether file exist first
+  Path temp_path(stat_path);
+  if (!temp_path.Exists()) {
+    op_stat[op_id][thread_id].user_stat_ = 0;
+    op_stat[op_id][thread_id].sys_stat_ = 0;
+    return Status(StatusCode::kFileNotExist);
+  }
+
   std::ifstream file(stat_path);
   if (!file.is_open()) {
     MS_LOG(WARNING) << "Open cpu file failed when collect cpu information";
@@ -203,12 +212,11 @@ Status OperatorCpu::GetTotalCpuTime(uint64_t *total_stat) {
 Status OperatorCpu::Collect(ExecutionTree *tree) {
 
   // Obtain the op and thread mapping
-  if (first_collect_) {
-    List<Task> allTasks = tree->AllTasks()->GetTask();
-    for (auto &task1 : allTasks) {
-      int32_t op_id = task1.get_operator_id();
-      op_thread[op_id].emplace_back(task1.get_system_id());
-    }
+  op_thread.clear();
+  List<Task> allTasks = tree->AllTasks()->GetTask();
+  for (auto &task1 : allTasks) {
+    int32_t op_id = task1.get_operator_id();
+    op_thread[op_id].emplace_back(task1.get_linux_id());
   }
 
   uint64_t total_stat_;
@@ -219,20 +227,20 @@ Status OperatorCpu::Collect(ExecutionTree *tree) {
   if (!first_collect_) {
     // iter all the op, and obtain the cpu utilization of each operator
     for (auto iter = op_thread.begin(); iter != op_thread.end(); iter++) {
-      uint8_t user_util = 0, sys_util = 0;
+      float user_util = 0, sys_util = 0;
       int32_t op_id = iter->first;
 
       for (auto thread_id : iter->second) {
         ParseCpuInfo(op_id, thread_id, op_stat_);
-        user_util += floor((op_stat_[op_id][thread_id].user_stat_ - pre_op_stat_[op_id][thread_id].user_stat_) * 1.0 /
-                             (total_stat_ - pre_total_stat_) * 100 + 0.5);
-        sys_util += floor((op_stat_[op_id][thread_id].sys_stat_ - pre_op_stat_[op_id][thread_id].sys_stat_) * 1.0 /
-                           (total_stat_ - pre_total_stat_) * 100 + 0.5);
+        user_util += (op_stat_[op_id][thread_id].user_stat_ - pre_op_stat_[op_id][thread_id].user_stat_) * 1.0 /
+                             (total_stat_ - pre_total_stat_) * 100;
+        sys_util += (op_stat_[op_id][thread_id].sys_stat_ - pre_op_stat_[op_id][thread_id].sys_stat_) * 1.0 /
+                           (total_stat_ - pre_total_stat_) * 100;
       }
       CpuOpUtil info;
       info.op_id = op_id;
-      info.sys_utilization_ = sys_util;
-      info.user_utilization_ = user_util;
+      info.sys_utilization_ = (uint8_t)floor(sys_util + 0.5);
+      info.user_utilization_ = (uint8_t)floor(user_util + 0.5);
       cpu_step_util_.emplace_back(info);
     }
     cpu_op_util_.emplace_back(cpu_step_util_);
@@ -247,7 +255,7 @@ Status OperatorCpu::Collect(ExecutionTree *tree) {
   }
 
   // copy current op_stat into pre_op_stat
-  op_stat_.swap(pre_op_stat_);
+  pre_op_stat_ = op_stat_;
   pre_total_stat_ = total_stat_;
 
   first_collect_ = false;
@@ -271,10 +279,10 @@ Status OperatorCpu::SaveToFile(const std::string &file_path) {
     std::vector<uint8_t> sys_util;
     std::transform(cpu_op_util_.begin(), cpu_op_util_.end(), std::back_inserter(user_util),
                    [&](const std::vector<CpuOpUtil> &info) { return info[index].user_utilization_; });
-    std::transform(cpu_op_util_.begin(), cpu_op_util_.end(), std::back_inserter(user_util),
+    std::transform(cpu_op_util_.begin(), cpu_op_util_.end(), std::back_inserter(sys_util),
                    [&](const std::vector<CpuOpUtil> &info) { return info[index].sys_utilization_; });
 
-    json per_op_info = {{"metrics", {"user_utilization", user_util}, {"sys_utilization", sys_util}}, {"op_id", op_id}};
+    json per_op_info = {{"metrics", {{"user_utilization", user_util}, {"sys_utilization", sys_util}}}, {"op_id", op_id}};
     OpWriter.emplace_back(per_op_info);
   }
   output["op_info"] = OpWriter;
