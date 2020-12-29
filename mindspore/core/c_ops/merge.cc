@@ -35,7 +35,8 @@ TypePtr MergeInferType(const PrimitivePtr &prim, const std::vector<AbstractBaseP
   auto op_name = Merge_prim->name();
   auto inputs = GetValue<std::vector<TypePtr>>(input_args[0]->BuildValue());
   std::map<std::string, TypePtr> args;
-  for (int64_t i=0; i!=inputs.size(); i++) {
+  int64_t size = inputs.size();
+  for (int64_t i=0; i!=size; i++) {
     args.insert({"input"+std::to_string(i), inputs[i]});
   }
   CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, {TypeIdToType(kNumberTypeBool)}, op_name);
