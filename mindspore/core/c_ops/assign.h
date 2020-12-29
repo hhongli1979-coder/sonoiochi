@@ -29,6 +29,10 @@ class Assign : public PrimitiveC {
   MS_DECLARE_PARENT(Assign, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr AssignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args);
+using PrimAssignPtr = std::shared_ptr<Assign>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ASSIGN_H_

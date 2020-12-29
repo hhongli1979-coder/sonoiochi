@@ -31,6 +31,10 @@ class DropoutGrad : public PrimitiveC {
   void set_ratio(const float ratio);
   float get_ratio() const;
 };
+
+AbstractBasePtr DropoutGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const std::vector<AbstractBasePtr> &input_args);
+using PrimDropoutGradPtr = std::shared_ptr<DropoutGrad>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_DROPOUTGRAD_H_

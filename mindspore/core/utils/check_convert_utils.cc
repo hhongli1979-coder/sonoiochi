@@ -359,6 +359,7 @@ void CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const Typ
       buffer << template_type->ToString()<< ",";
     }
     buffer << "but got" << type_str << ".";
+    MS_EXCEPTION(TypeError) << buffer.str();
   }
 }
 
@@ -368,17 +369,17 @@ void CheckAndConvertUtils::CheckScalarOrTensorTypesSame(std::map<std::string, Ty
   std::vector<std::map<std::string, TypePtr>> check_results;
   for (auto &iter : args) {
     std::map<std::string, TypePtr> arg = {{iter.first, iter.second}};
-    check_results.push_back(CheckArgumentType(arg, valid_values, prim_name));
+    check_results.push_back(_CheckArgumentType(arg, valid_values, prim_name));
   }
 
   std::map<std::string, TypePtr> &arg_ = check_results[0];
   int64_t size = check_results.size();
   for (int64_t it=1; it!=size; it++) {
-    arg_ = CheckTypeSame(arg_, check_results[it], prim_name, allow_mix);
+    arg_ = _CheckTypeSame(arg_, check_results[it], prim_name, allow_mix);
   }
 }
 
-std::map<std::string, TypePtr> CheckAndConvertUtils:: CheckArgumentType(std::map<std::string, TypePtr> &arg,
+std::map<std::string, TypePtr> CheckAndConvertUtils:: _CheckArgumentType(std::map<std::string, TypePtr> &arg,
                                                                        const std::set<TypePtr> &valid_values,
                                                                        const std::string &prim_name) {
   std::string arg_key = arg.begin()->first;
@@ -397,11 +398,12 @@ std::map<std::string, TypePtr> CheckAndConvertUtils:: CheckArgumentType(std::map
       buffer << valid_value->ToString() << " },";
       buffer << "but `" << arg_key << "`" << "is" << arg_val->ToString() << ".";
     }
+    MS_EXCEPTION(TypeError) << buffer.str();
   }
   return arg;
 }
 
-std::map<std::string, TypePtr> CheckAndConvertUtils::CheckTypeSame(
+std::map<std::string, TypePtr> CheckAndConvertUtils::_CheckTypeSame(
   std::map<std::string, TypePtr> &arg1, std::map<std::string, TypePtr> &arg2, const std::string &prim_name,
   const bool allow_mix) {
   std::string arg1_name = arg1.begin()->first;
@@ -426,6 +428,7 @@ std::map<std::string, TypePtr> CheckAndConvertUtils::CheckTypeSame(
       arg1_name << "`,";
     buffer << "but `" << arg1_name << "` is " << arg1_type->ToString() << "and `" << arg2_name << "` is " <<
       arg2_type->ToString() << ".";
+    MS_EXCEPTION(TypeError) << buffer.str();
   }
   return arg1;
 }
@@ -449,8 +452,8 @@ TypeId CheckAndConvertUtils::CheckTypeSame(const std::string &arg_name, const Ty
     }
     buffer << "},";
     buffer << "but got " << arg_type->ToString() <<".";
-    } else {
-      return arg_type_;
+    MS_EXCEPTION(TypeError) << buffer.str();
   }
+  return arg_type_;
 }
 }  // namespace mindspore

@@ -140,10 +140,10 @@ class CheckAndConvertUtils {
                             const std::string &prim_name);
  private:
   static bool IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2);
-  static std::map<std::string, TypePtr> CheckArgumentType(std::map<std::string, TypePtr> &arg,
+  static std::map<std::string, TypePtr> _CheckArgumentType(std::map<std::string, TypePtr> &arg,
                                                          const std::set<TypePtr> &valid_values,
                                                          const std::string &prim_name);
-  static std::map<std::string, TypePtr> CheckTypeSame(std::map<std::string, TypePtr> &arg1,
+  static std::map<std::string, TypePtr> _CheckTypeSame(std::map<std::string, TypePtr> &arg1,
                                                       std::map<std::string, TypePtr> &arg2,
                                                       const std::string &prim_name, const bool allow_mix);
 };
