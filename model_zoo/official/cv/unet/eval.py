@@ -104,7 +104,7 @@ def test_net(data_dir,
 def get_args():
     parser = argparse.ArgumentParser(description='Test the UNet on images and target masks',
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-    parser.add_argument('--device_target', type=str, default="GPU", choices=['Ascend', 'GPU'],
+    parser.add_argument('--device_target', type=str, default="Ascend", choices=['Ascend', 'GPU'],
                         help='device where the code will be implemented (default: Ascend)')                                     
     parser.add_argument('-d', '--data_url', dest='data_url', type=str, default='data/',
                         help='data directory')

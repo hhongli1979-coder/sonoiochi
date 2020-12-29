@@ -82,10 +82,14 @@ def train_net(device_target,
     model = Model(net, loss_fn=criterion, loss_scale_manager=loss_scale_manager, optimizer=optimizer, amp_level="O3")
 
     print("============== Starting Training ==============")
-    # model.train(1, train_dataset, callbacks=[StepLossTimeMonitor(batch_size=batch_size), ckpoint_cb],
-    #             dataset_sink_mode=False)
-    model.train(epochs, train_dataset, callbacks=[TimeMonitor(data_size=train_data_size), ckpoint_cb, LossMonitor()],
-                dataset_sink_mode=True)
+    if device_target == "Ascend":
+        model.train(1, train_dataset, callbacks=[StepLossTimeMonitor(batch_size=batch_size), ckpoint_cb],
+                     dataset_sink_mode=False)
+    elif device_target == "GPU":
+        model.train(epochs, train_dataset, callbacks=[TimeMonitor(data_size=train_data_size), ckpoint_cb, LossMonitor()],
+                    dataset_sink_mode=True)
+    else:
+        print("Not supported device")
     print("============== End Training ==============")
 
 
@@ -94,7 +98,7 @@ def train_net(device_target,
 def get_args():
     parser = argparse.ArgumentParser(description='Train the UNet on images and target masks',
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-    parser.add_argument('--device_target', type=str, default="GPU", choices=['Ascend', 'GPU'],
+    parser.add_argument('--device_target', type=str, default="Ascend", choices=['Ascend', 'GPU'],
                          help='device where the code will be implemented (default: Ascend)')
     parser.add_argument('-d', '--data_url', dest='data_url', type=str, default='data/',
                         help='data directory')
