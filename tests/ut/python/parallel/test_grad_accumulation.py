@@ -209,8 +209,9 @@ class TrainAccumulateStepsWithLossScaleCell(Cell):
         self.clear_before_grad(init)
         grads = self.grad(self.network, weights)(x, b, self.cast(scaling_sens, mstype.float32))
 
-        accu_succ = self.hyper_map(update_accu_grads, self.accu_grads, grads)
-        mean_loss = F.depend(mean_loss, accu_succ)
+        if is_accu_step:
+            accu_succ = self.hyper_map(update_accu_grads, self.accu_grads, grads)
+            mean_loss = F.depend(mean_loss, accu_succ)
 
         self.get_status(init)
         flag_sum = self.reduce_sum(init, (0,))
@@ -284,6 +285,15 @@ def test_grad_accumulation():
     grad_accumulation_step = 4
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0,
                                       grad_accumulation_step=grad_accumulation_step)
+    strategy = ((2,), (2,))
+    net = Net(_w1, strategy)
+    compile_net(net, grad_accumulation_step)
+
+
+def test_grad_accu_and_opt_shard():
+    grad_accumulation_step = 4
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0,
+                                      grad_accumulation_step=grad_accumulation_step, enable_parallel_optimizer=True)
     strategy = ((2,), (2,))
     net = Net(_w1, strategy)
     compile_net(net, grad_accumulation_step)
