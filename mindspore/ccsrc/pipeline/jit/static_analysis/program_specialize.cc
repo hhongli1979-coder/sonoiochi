@@ -231,7 +231,7 @@ void FuncGraphSpecializer::SecondPass() {
 static AnfNodePtr CreateNoBroadenDepend() {
   PrimitivePtr prim = std::make_shared<Primitive>(prim::kPrimDepend->name(), prim::kPrimDepend->attrs());
   prim->set_attr(ATTR_NO_BROADEN, prim::kValueOne);
-  return NewValueNode(prim);
+  return BuildValueNode(prim, FromValueInside(prim));
 }
 
 void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
