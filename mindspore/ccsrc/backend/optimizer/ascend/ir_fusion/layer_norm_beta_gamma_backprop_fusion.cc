@@ -87,7 +87,8 @@ bool CheckLayernormBetaGammaBackprop(const FuncGraphPtr &func_graph, const CNode
                  << kLayerNormBetaGammaBackpropOutputNum;
     return false;
   }
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(cnode); ++i) {
+  size_t input_num = AnfAlgo::GetInputTensorNum(cnode);
+  for (size_t i = 0; i < input_num; ++i) {
     if (AnfAlgo::GetInputDeviceDataType(cnode, i) != kNumberTypeFloat16) {
       MS_LOG(INFO) << "The data type of node " << cnode->DebugString() << " input " << i << " is not float16";
       return false;
