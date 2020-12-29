@@ -26,7 +26,8 @@ void DoRefresh(const CNodePtr &cnode) {
   if (cnode == nullptr) {
     MS_LOG(EXCEPTION) << "node is nullptr";
   }
-  for (size_t input_index = 0; input_index < AnfAlgo::GetInputTensorNum(cnode); input_index++) {
+  size_t input_num = AnfAlgo::GetInputTensorNum(cnode);
+  for (size_t input_index = 0; input_index < input_num; input_index++) {
     auto input_kernel_node = AnfAlgo::GetInputNode(cnode, input_index);
     if (input_kernel_node->isa<Parameter>()) {
       std::shared_ptr<kernel::KernelBuildInfo::KernelBuildInfoBuilder> builder =
