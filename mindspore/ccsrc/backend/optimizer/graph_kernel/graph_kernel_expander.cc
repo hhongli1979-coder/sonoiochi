@@ -91,7 +91,8 @@ bool ExpandJsonInfo(const CNodePtr &cnode, nlohmann::json *kernel_json) {
   expand_info[kernel::kJsonKeyName] = AnfAlgo::GetCNodeName(cnode);
   expand_info[kernel::kJsonKeyProcess] = kernel::GetProcessorStr(cnode);
   std::vector<nlohmann::json> inputs_info;
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(cnode); ++i) {
+  size_t input_num = AnfAlgo::GetInputTensorNum(cnode);
+  for (size_t i = 0; i < input_num; ++i) {
     nlohmann::json input_info;
     input_info[kernel::kJsonKeyFormat] = AnfAlgo::GetInputFormat(cnode, i);
     input_info[kernel::kJsonKeyInferShape] = AnfAlgo::GetPrevNodeOutputInferShape(cnode, i);
@@ -104,7 +105,8 @@ bool ExpandJsonInfo(const CNodePtr &cnode, nlohmann::json *kernel_json) {
   expand_info[kernel::kJsonKeyInputDesc] = inputs_info;
 
   std::vector<nlohmann::json> outputs_info;
-  for (size_t i = 0; i < AnfAlgo::GetOutputTensorNum(cnode); ++i) {
+  size_t output_num = AnfAlgo::GetOutputTensorNum(cnode);
+  for (size_t i = 0; i < output_num; ++i) {
     nlohmann::json output_info;
     output_info[kernel::kJsonKeyFormat] = AnfAlgo::GetOutputFormat(cnode, i);
     output_info[kernel::kJsonKeyInferShape] = AnfAlgo::GetOutputInferShape(cnode, i);

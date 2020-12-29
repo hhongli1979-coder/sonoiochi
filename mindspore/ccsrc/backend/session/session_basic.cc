@@ -1312,7 +1312,8 @@ void SessionBasic::RunInfer(NotNull<FuncGraphPtr> func_graph, const std::vector<
     MS_EXCEPTION_IF_NULL(node);
     if (node->isa<CNode>()) {
       AbstractBasePtrList input_abstracts;
-      for (size_t index = 0; index < AnfAlgo::GetInputTensorNum(node); ++index) {
+      size_t input_num = AnfAlgo::GetInputTensorNum(node);
+      for (size_t index = 0; index < input_num; ++index) {
         auto input_node = AnfAlgo::GetInputNode(node->cast<CNodePtr>(), index);
         MS_EXCEPTION_IF_NULL(input_node);
         auto abstract = input_node->abstract();
