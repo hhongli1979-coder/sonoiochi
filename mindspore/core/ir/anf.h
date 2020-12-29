@@ -224,7 +224,8 @@ class CNode : public AnfNode, public EffectInfoHolder {
  public:
   CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph);
   CNode(const std::vector<AnfNodePtr> &inputs, const VarPtr &func_graph_as_var)
-      : AnfNode(nullptr), inputs_(inputs), func_graph_as_var_(func_graph_as_var), stop_gradient_(false) {}
+      : AnfNode(nullptr), inputs_(inputs), func_graph_as_var_(func_graph_as_var), stop_gradient_(false),
+        input_tensor_num_(-1) {}
 
   ~CNode() override = default;
   MS_DECLARE_PARENT(CNode, AnfNode);
@@ -236,9 +237,9 @@ class CNode : public AnfNode, public EffectInfoHolder {
   const size_t size() const { return inputs_.size(); }
   const AnfNodePtr input(size_t i) const { return inputs_[i]; }
   const std::vector<AnfNodePtr> &inputs() const { return inputs_; }
-  void add_input(const AnfNodePtr &input) { inputs_.push_back(input); }
+  void add_input(const AnfNodePtr &input);
   void set_input(size_t i, const AnfNodePtr &input);
-  void set_inputs(const std::vector<AnfNodePtr> &inputs) { inputs_ = inputs; }
+  void set_inputs(const std::vector<AnfNodePtr> &inputs);
 
   void add_input_value(const ValuePtr &input_value, const std::string &id) {
     inputs_value_.push_back(std::make_pair(input_value, id));
@@ -263,6 +264,9 @@ class CNode : public AnfNode, public EffectInfoHolder {
 
   VarPtr func_graph_as_var() const { return func_graph_as_var_; }
 
+  ssize_t input_tensor_num() const { return input_tensor_num_; }
+  void set_input_tensor_num(ssize_t input_tensor_num) { input_tensor_num_ = input_tensor_num; }
+
  private:
   std::vector<AnfNodePtr> inputs_;
   VarPtr func_graph_as_var_;
@@ -272,6 +276,7 @@ class CNode : public AnfNode, public EffectInfoHolder {
   // output_value_ store cnode value and id in pynative mode
   std::vector<std::pair<ValuePtr, std::string>> inputs_value_;
   std::pair<ValuePtr, std::string> output_value_;
+  ssize_t input_tensor_num_ = -1;
 };
 
 // ANode represents the atomic node. It's derived Parameter and ValueNode.
