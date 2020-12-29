@@ -146,7 +146,7 @@ void PadCPUKernel::InitMirrorPadBlock() {
   std::vector<int> pad_cord(pad_region.size());
 
   for (int pos = 0; pos < remain_size; ++pos) {
-    int dst_basic_offset = 0;
+    const int dst_basic_offset = 0;
 
     for (int index = 1; index < region_size; ++index) {
       int dst_offset = dst_basic_offset;
@@ -304,10 +304,12 @@ int PadCPUKernel::CheckPaddings(int *paddings, int length, int *input_shape, int
   for (auto i = 0; i < length; ++i) {
     int max_valid = input_shape[i] - offset;
     if (paddings[i * 2] > max_valid) {
-      MS_LOG(WARNING) << prefix << "paddings " << paddings[i * 2] << "should be less than " << max_valid + 1;
+      MS_LOG(ERROR) << prefix << "paddings " << paddings[i * 2] << "should be less than " << max_valid + 1;
+      return RET_ERROR;
     }
     if (paddings[i * 2 + 1] > max_valid) {
-      MS_LOG(WARNING) << prefix << "paddings " << paddings[i * 2 + 1] << "should be less than " << max_valid + 1;
+      MS_LOG(ERROR) << prefix << "paddings " << paddings[i * 2 + 1] << "should be less than " << max_valid + 1;
+      return RET_ERROR;
     }
   }
   return RET_OK;
@@ -413,4 +415,6 @@ int PadCPUKernel::Run() {
 
   return RET_OK;
 }
+
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Pad, LiteKernelCreator<PadCPUKernel>)
 }  // namespace mindspore::kernel

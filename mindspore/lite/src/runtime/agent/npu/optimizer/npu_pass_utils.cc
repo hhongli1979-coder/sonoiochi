@@ -14,17 +14,19 @@
  * limitations under the License.
  */
 
-#include "src/kernel_registry.h"
-#include "src/ops/nhwc2nchw.h"
-#include "src/ops/nchw2nhwc.h"
 #include "src/runtime/agent/npu/optimizer/npu_pass_utils.h"
+#include "src/ops/transpose.h"
+#include "nnacl/transpose.h"
+#include "src/ops/populate/populate_register.h"
+#include "src/runtime/kernel/arm/fp32/transpose_fp32.h"
+
 namespace mindspore::lite {
 using kernel::KERNEL_ARCH::kCPU;
 using kernel::KERNEL_ARCH::kNPU;
-PrimitiveC *NPUPassUtils::CreateNchw2NhwcPrimitive() {
+PrimitiveC *NPUPassUtils::CreateTransposePrimitive() {
   flatbuffers::FlatBufferBuilder fbb(1024);
   auto val_offset = schema::CreateNchw2Nhwc(fbb);
-  auto prim_offset = schema::CreatePrimitive(fbb, schema::PrimitiveType_Nchw2Nhwc, val_offset.o);
+  auto prim_offset = schema::CreatePrimitive(fbb, schema::PrimitiveType_Transpose, val_offset.o);
   fbb.Finish(prim_offset);
   auto buf = fbb.GetBufferPointer();
   if (buf == nullptr) {
@@ -39,31 +41,7 @@ PrimitiveC *NPUPassUtils::CreateNchw2NhwcPrimitive() {
     return nullptr;
   }
   memcpy(primitive_buf, buf, fbb.GetSize());
-  auto *primitive = PrimitiveC::NewPrimitiveC<Nchw2Nhwc>(flatbuffers::GetRoot<schema::Primitive>(primitive_buf));
-  free(primitive_buf);
-  fbb.Clear();
-  return primitive;
-}
-
-PrimitiveC *NPUPassUtils::CreateNhwc2NchwPrimitive() {
-  flatbuffers::FlatBufferBuilder fbb(1024);
-  auto val_offset = schema::CreateNhwc2Nchw(fbb);
-  auto prim_offset = schema::CreatePrimitive(fbb, schema::PrimitiveType_Nhwc2Nchw, val_offset.o);
-  fbb.Finish(prim_offset);
-  auto buf = fbb.GetBufferPointer();
-  if (buf == nullptr) {
-    MS_LOG(ERROR) << "GetBufferPointer return nullptr";
-    fbb.Clear();
-    return nullptr;
-  }
-  auto primitive_buf = reinterpret_cast<char *>(malloc(fbb.GetSize()));
-  if (primitive_buf == nullptr) {
-    MS_LOG(ERROR) << "Malloc primitive buffer failed.";
-    fbb.Clear();
-    return nullptr;
-  }
-  memcpy(primitive_buf, buf, fbb.GetSize());
-  auto *primitive = PrimitiveC::NewPrimitiveC<Nhwc2Nchw>(flatbuffers::GetRoot<schema::Primitive>(primitive_buf));
+  auto *primitive = PrimitiveC::NewPrimitiveC<Transpose>(flatbuffers::GetRoot<schema::Primitive>(primitive_buf));
   free(primitive_buf);
   fbb.Clear();
   return primitive;
@@ -72,23 +50,63 @@ PrimitiveC *NPUPassUtils::CreateNhwc2NchwPrimitive() {
 kernel::LiteKernel *NPUPassUtils::CreateNchw2NhwcKernel(const std::vector<Tensor *> &in_tensors,
                                                         const std::vector<Tensor *> &out_tensors,
                                                         const InnerContext *ctx, const std::string &name) {
-  kernel::KernelKey key{kCPU, kNumberTypeFloat32, schema::PrimitiveType_Nchw2Nhwc};
-  auto nchw2nhwc_primitive = CreateNchw2NhwcPrimitive();
-  auto *nchw2nhwc_kernel =
-    KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, nchw2nhwc_primitive, ctx, key);
-  nchw2nhwc_kernel->set_name(name);
-  return nchw2nhwc_kernel;
+  kernel::KernelKey key{kCPU, kNumberTypeFloat32, schema::PrimitiveType_Transpose};
+  auto nchw2nhwc_primitive = CreateTransposePrimitive();
+  auto *transpose_param = reinterpret_cast<TransposeParameter *>(malloc(sizeof(TransposeParameter)));
+  if (transpose_param == nullptr) {
+    MS_LOG(ERROR) << "malloc TransposeParameter failed.";
+    return nullptr;
+  }
+  memset(transpose_param, 0, sizeof(TransposeParameter));
+  transpose_param->op_parameter_.type_ = nchw2nhwc_primitive->Type();
+  transpose_param->perm_[0] = 0;
+  transpose_param->perm_[1] = 2;
+  transpose_param->perm_[2] = 3;
+  transpose_param->perm_[3] = 1;
+  transpose_param->num_axes_ = 4;
+
+  auto kernel = new (std::nothrow) kernel::TransposeCPUKernel(reinterpret_cast<OpParameter *>(transpose_param),
+                                                              in_tensors, out_tensors, ctx, nchw2nhwc_primitive);
+  if (kernel != nullptr) {
+    kernel->set_desc(key);
+  } else {
+    MS_LOG(ERROR) << "New Nchw2Nhwc Kernel failed.";
+    return nullptr;
+  }
+
+  kernel->set_name(name);
+  return kernel;
 }
 
 kernel::LiteKernel *NPUPassUtils::CreateNhwc2NchwKernel(const std::vector<Tensor *> &in_tensors,
                                                         const std::vector<Tensor *> &out_tensors,
                                                         const InnerContext *ctx, const std::string &name) {
-  kernel::KernelKey key{kCPU, kNumberTypeFloat32, schema::PrimitiveType_Nhwc2Nchw};
-  auto nhwc2nchw_primitive = CreateNhwc2NchwPrimitive();
-  auto *nhwc2nchw_kernel =
-    KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, nhwc2nchw_primitive, ctx, key);
-  nhwc2nchw_kernel->set_name(name);
-  return nhwc2nchw_kernel;
+  kernel::KernelKey key{kCPU, kNumberTypeFloat32, schema::PrimitiveType_Transpose};
+  auto nhwc2nchw_primitive = CreateTransposePrimitive();
+  auto *transpose_param = reinterpret_cast<TransposeParameter *>(malloc(sizeof(TransposeParameter)));
+  if (transpose_param == nullptr) {
+    MS_LOG(ERROR) << "malloc TransposeParameter failed.";
+    return nullptr;
+  }
+  memset(transpose_param, 0, sizeof(TransposeParameter));
+  transpose_param->op_parameter_.type_ = nhwc2nchw_primitive->Type();
+  transpose_param->perm_[0] = 0;
+  transpose_param->perm_[1] = 3;
+  transpose_param->perm_[2] = 1;
+  transpose_param->perm_[3] = 2;
+  transpose_param->num_axes_ = 4;
+
+  auto kernel = new (std::nothrow) kernel::TransposeCPUKernel(reinterpret_cast<OpParameter *>(transpose_param),
+                                                              in_tensors, out_tensors, ctx, nhwc2nchw_primitive);
+  if (kernel != nullptr) {
+    kernel->set_desc(key);
+  } else {
+    MS_LOG(ERROR) << "New Nhwc2Nchw Kernel failed.";
+    return nullptr;
+  }
+
+  kernel->set_name(name);
+  return kernel;
 }
 
 void NPUPassUtils::UpdateKernel(kernel::LiteKernel *kernel, const std::vector<kernel::LiteKernel *> &in_kernels,
@@ -100,25 +118,25 @@ void NPUPassUtils::UpdateKernel(kernel::LiteKernel *kernel, const std::vector<ke
   kernel->set_out_kernels(out_kernels);
 }
 
-void NPUPassUtils::UpdateNH2NCTransNodePreKernel(kernel::LiteKernel *kernel, kernel::LiteKernel *trans_kernel,
-                                                 kernel::LiteKernel *after_kernel) {
+void NPUPassUtils::UpdateNH2NCTransNodePreKernel(kernel::LiteKernel *pre_kernel, kernel::LiteKernel *trans_kernel,
+                                                 kernel::LiteKernel *kernel) {
   std::vector<kernel::LiteKernel *> out_kernels;
 
-  for (auto out_kernel : kernel->out_kernels()) {
-    if (out_kernel == after_kernel) {
+  for (auto out_kernel : pre_kernel->out_kernels()) {
+    if (out_kernel == kernel) {
       out_kernels.push_back(trans_kernel);
     } else {
       out_kernels.push_back(out_kernel);
     }
   }
-  UpdateKernel(kernel, kernel->in_kernels(), out_kernels, kernel->in_tensors(), kernel->out_tensors());
+  pre_kernel->set_out_kernels(out_kernels);
 }
 
 void NPUPassUtils::UpdateNC2NHTransNodePreKernel(kernel::LiteKernel *kernel, kernel::LiteKernel *trans_kernel,
-                                                 kernel::LiteKernel *next_kernel) {
+                                                 kernel::LiteKernel *post_kernel) {
   std::vector<kernel::LiteKernel *> cur_out_kernels;
   for (auto out_kernel : kernel->out_kernels()) {
-    if (out_kernel == next_kernel) {
+    if (out_kernel == post_kernel) {
       cur_out_kernels.push_back(trans_kernel);
     } else {
       cur_out_kernels.push_back(out_kernel);
@@ -130,45 +148,82 @@ void NPUPassUtils::UpdateNC2NHTransNodePreKernel(kernel::LiteKernel *kernel, ker
   std::vector<int> nchw_shape = {nhwc_shape[0], nhwc_shape[3], nhwc_shape[1], nhwc_shape[2]};
   kernel_out_tensor->set_format(schema::Format_NCHW);
   kernel_out_tensor->set_shape(nchw_shape);
-  UpdateKernel(kernel, kernel->in_kernels(), cur_out_kernels, kernel->in_tensors(), {kernel_out_tensor});
+  kernel->set_out_kernels(cur_out_kernels);
+  kernel->set_out_tensors({kernel_out_tensor});
 }
 
 void NPUPassUtils::UpdateNH2NCTransNodeAfterKernel(kernel::LiteKernel *kernel, kernel::LiteKernel *trans_kernel,
-                                                   kernel::LiteKernel *before_kernel) {
+                                                   kernel::LiteKernel *pre_kernel) {
   std::vector<lite::Tensor *> cur_kernel_in_tensors = {trans_kernel->out_tensors()[0]};
   for (int i = 1; i < kernel->in_tensors().size(); i++) {
     cur_kernel_in_tensors.push_back(kernel->in_tensors()[i]);
   }
   std::vector<kernel::LiteKernel *> cur_in_kernels = {trans_kernel};
-  for (int i = 0; i < kernel->in_kernels().size(); i++) {
+  for (int i = 1; i < kernel->in_kernels().size(); i++) {
     auto in_kernel = kernel->in_kernels()[i];
     if (in_kernel != kernel) {
       cur_in_kernels.push_back(in_kernel);
     }
   }
-  UpdateKernel(kernel, cur_in_kernels, kernel->out_kernels(), cur_kernel_in_tensors, kernel->out_tensors());
+  kernel->set_in_kernels(cur_in_kernels);
+  kernel->set_in_tensors({cur_kernel_in_tensors});
 }
 
 void NPUPassUtils::UpdateNC2NHTransNodeAfterKernel(kernel::LiteKernel *kernel, kernel::LiteKernel *trans_kernel,
-                                                   kernel::LiteKernel *next_kernel) {
-  std::vector<Tensor *> next_in_tensors;
-  for (auto next_in_tensor : next_kernel->in_tensors()) {
-    if (next_in_tensor != kernel->out_tensors()[0]) {
-      next_in_tensors.push_back(next_in_tensor);
+                                                   kernel::LiteKernel *post_kernel) {
+  std::vector<Tensor *> post_in_tensors;
+  for (auto post_in_tensor : post_kernel->in_tensors()) {
+    if (post_in_tensor != kernel->out_tensors()[0]) {
+      post_in_tensors.push_back(post_in_tensor);
     } else {
-      next_in_tensors.push_back(trans_kernel->out_tensors()[0]);
+      post_in_tensors.push_back(trans_kernel->out_tensors()[0]);
     }
   }
-  next_kernel->set_in_tensors(next_in_tensors);
-  std::vector<kernel::LiteKernel *> next_in_kernels;
-  for (auto in_kernel : next_kernel->in_kernels()) {
+  post_kernel->set_in_tensors(post_in_tensors);
+  std::vector<kernel::LiteKernel *> post_in_kernels;
+  for (auto in_kernel : post_kernel->in_kernels()) {
     if (in_kernel == kernel) {
-      next_in_kernels.push_back(trans_kernel);
+      post_in_kernels.push_back(trans_kernel);
     } else {
-      next_in_kernels.push_back(in_kernel);
+      post_in_kernels.push_back(in_kernel);
     }
   }
-  NPUPassUtils::UpdateKernel(next_kernel, next_in_kernels, next_kernel->out_kernels(), next_in_tensors,
-                             next_kernel->out_tensors());
+  post_kernel->set_in_kernels(post_in_kernels);
+  post_kernel->set_in_tensors({post_in_tensors});
 }
+
+bool NPUPassUtils::IsNhwc2Nchw(const kernel::LiteKernel *kernel) {
+  if (kernel->Type() != schema::PrimitiveType_Transpose) {
+    return false;
+  }
+  auto parameter = reinterpret_cast<TransposeParameter *>(kernel->op_parameter());
+  if (parameter->num_axes_ != 4) {
+    return false;
+  }
+
+  std::vector<int> perm = {parameter->perm_[0], parameter->perm_[1], parameter->perm_[2], parameter->perm_[3]};
+  std::vector<int> nh2nc_perm = {0, 3, 1, 2};
+  if (nh2nc_perm == perm) {
+    return true;
+  }
+  return false;
+}
+
+bool NPUPassUtils::IsNchw2Nhwc(const kernel::LiteKernel *kernel) {
+  if (kernel->Type() != schema::PrimitiveType_Transpose) {
+    return false;
+  }
+  auto parameter = reinterpret_cast<TransposeParameter *>(kernel->op_parameter());
+  if (parameter->num_axes_ != 4) {
+    return false;
+  }
+
+  std::vector<int> perm = {parameter->perm_[0], parameter->perm_[1], parameter->perm_[2], parameter->perm_[3]};
+  std::vector<int> nh2nc_perm = {0, 2, 3, 1};
+  if (nh2nc_perm == perm) {
+    return true;
+  }
+  return false;
+}
+
 }  // namespace mindspore::lite

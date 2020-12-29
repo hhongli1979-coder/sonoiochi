@@ -49,6 +49,7 @@ bool NPUManager::CheckEMUIVersion() {
     auto version = emui_str.substr(pos + 1);
     int ret = CompareVersion(version, "10.0.0");
     if (ret < 0) {
+      MS_LOG(WARNING) << "EMUI version " << version << " less than 10.0.0";
       return false;
     }
   }
@@ -60,10 +61,10 @@ void NPUManager::Reset() {
   domi::HiaiIrBuild ir_build;
   for (const auto &model_map : models_) {
     auto model = model_map.second;
-    if (!model->is_freed) {
+    if (!model->is_freed_) {
       ir_build.ReleaseModelBuff(*model->model_buffer_data_);
       model->model_buffer_data_ = nullptr;
-      model->is_freed = true;
+      model->is_freed_ = true;
       model->desc_.reset();
       model->desc_ = nullptr;
     }
@@ -80,20 +81,28 @@ bool NPUManager::CheckDDKVersion() {
   auto client = std::make_shared<hiai::AiModelMngerClient>();
   if (client->GetVersion() != nullptr) {
     std::string version = client->GetVersion();
-    int ret = CompareVersion(version, "100.330.010.011");
+    int ret = CompareVersion(version, "100.320.010.023");
     if (ret < 0) {
+      MS_LOG(WARNING) << "DDK Version " << version << " less than 100.320.010.023";
       return false;
     }
   }
   return true;
 }
 bool NPUManager::IsSupportNPU() {
-  if (IsKirinChip() && CheckEMUIVersion() && CheckDDKVersion()) {
-    MS_LOG(INFO) << "The current device support NPU.";
-    return true;
+  // Avoid multiple checks
+  if (!is_check_version_) {
+    is_check_version_ = true;
+    if (IsKirinChip() && CheckEMUIVersion() && CheckDDKVersion()) {
+      is_support_ = true;
+      MS_LOG(INFO) << "The current device support NPU.";
+    } else {
+      is_support_ = false;
+      MS_LOG(WARNING) << "The current device NOT SUPPORT NPU.";
+    }
+    return is_support_;
   } else {
-    MS_LOG(INFO) << "The current device NOT SUPPORT NPU.";
-    return false;
+    return is_support_;
   }
 }
 
@@ -123,6 +132,7 @@ bool NPUManager::IsKirinChip() {
       cpu_info.close();
       return true;
     } else {
+      MS_LOG(WARNING) << "Unsupported KirinChip " << kirin_number;
       cpu_info.close();
       return false;
     }
@@ -173,7 +183,7 @@ int NPUManager::LoadOMModel() {
     }
     total++;
     auto model = model_map.second;
-    if (model->is_loaded && model->is_freed) {
+    if (model->is_loaded_ && model->is_freed_) {
       continue;
     }
     models_desc.push_back(model->desc_);
@@ -222,7 +232,7 @@ int NPUManager::LoadModel(const std::shared_ptr<hiai::AiModelMngerClient> &clien
 
   for (const auto &desc : desc_list) {
     auto it = models_.find(desc->GetName());
-    it->second->is_loaded = true;
+    it->second->is_loaded_ = true;
     it->second->client_ = client;
   }
 

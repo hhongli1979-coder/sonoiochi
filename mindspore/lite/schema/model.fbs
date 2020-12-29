@@ -261,6 +261,8 @@ union PrimitiveType {
     Reciprocal,
     Merge,
     Mod,
+    GeLU,
+    Gru,
 }
 
 enum QuantType: int {

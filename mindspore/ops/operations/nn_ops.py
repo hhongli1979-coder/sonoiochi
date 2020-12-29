@@ -1885,7 +1885,7 @@ class TopK(PrimitiveWithInfer):
         - **indices** (Tensor) - The indices of values within the last dimension of input.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> topk = ops.TopK(sorted=True)
@@ -5689,9 +5689,10 @@ class LARSUpdate(PrimitiveWithInfer):
         ...         super(Net, self).__init__()
         ...         self.lars = ops.LARSUpdate()
         ...         self.reduce = ops.ReduceSum()
+        ...         self.square = ops.Square()
         ...     def construct(self, weight, gradient):
-        ...         w_square_sum = self.reduce(ops.Square()(weight))
-        ...         grad_square_sum = self.reduce(ops.Square()(gradient))
+        ...         w_square_sum = self.reduce(self.square(weight))
+        ...         grad_square_sum = self.reduce(self.square(gradient))
         ...         grad_t = self.lars(weight, gradient, w_square_sum, grad_square_sum, 0.0, 1.0)
         ...         return grad_t
         ...
@@ -5765,10 +5766,13 @@ class ApplyFtrl(PrimitiveWithInfer):
 
     Outputs:
         There are three outputs for Ascend environment.
+
         - **var** (Tensor) - represents the updated `var`.
         - **accum** (Tensor) - represents the updated `accum`.
         - **linear** (Tensor) - represents the updated `linear`.
+
         There is only one output for GPU environment.
+
         - **var** (Tensor) - This value is alwalys zero and the input parameters has been updated in-place.
 
     Supported Platforms:
@@ -6432,7 +6436,7 @@ class DynamicRNN(PrimitiveWithInfer):
           Has the same type with input `b`.
 
     Supported Platforms:
-            ``Ascend``
+        ``Ascend``
 
     Examples:
         >>> x = Tensor(np.random.rand(2, 16, 64).astype(np.float16))
@@ -6567,7 +6571,7 @@ class DynamicGRUV2(PrimitiveWithInfer):
         - If `bias_input` is `None` and `bias_hidden` is not `None, `bias_type` is the date type of `bias_hidden`.
 
     Supported Platforms:
-            ``Ascend``
+        ``Ascend``
 
     Examples:
         >>> x = Tensor(np.random.rand(2, 8, 64).astype(np.float16))
@@ -6655,7 +6659,7 @@ class DynamicGRUV2(PrimitiveWithInfer):
             args = {'init_h': h_dtype, 'bias_input': binput_dtype}
             validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
             b_dtype = binput_dtype
-        elif bhidden_dtype is not None:
+        if bhidden_dtype is not None:
             args = {'init_h': h_dtype, 'bias_hidden': bhidden_dtype}
             validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
             b_dtype = bhidden_dtype
