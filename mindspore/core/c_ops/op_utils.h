@@ -72,6 +72,7 @@ constexpr auto kFlip = "flip";
 constexpr auto kFormat = "format";
 constexpr auto kFreqLowerLimit = "freq_lower_limit";
 constexpr auto kFreqUpperLimit = "freq_upper_limit";
+constexpr auto kFreezeBn = "freeze_bn";
 constexpr auto kGlobal = "global";
 constexpr auto kGrad = "grad";
 constexpr auto kGradientScale = "gradient_scale";

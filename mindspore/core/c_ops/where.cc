@@ -28,5 +28,17 @@ std::vector<bool> Where::get_condition() const {
   auto value_ptr = this->GetAttr(kAxis);
   return GetValue<std::vector<bool>>(value_ptr);
 }
+
+abstract::ShapePtr WhereInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {}
+
+TypePtr WhereInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {}
+
+AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(WhereInferType(primitive, input_args),
+                                                    WhereInferShape(primitive, input_args)->shape());
+}
+
+REGISTER_PRIMITIVE_EVAL_IMPL(Where, prim::kPrimWhere, WhereInfer);
 REGISTER_PRIMITIVE_C(kNameWhere, Where);
 }  // namespace mindspore
