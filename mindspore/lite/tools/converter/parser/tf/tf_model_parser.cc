@@ -221,7 +221,7 @@ STATUS TFModelParser::ConvertConstTensor(const tensorflow::AttrValue &attr_value
         tensor_data[i] = value;
       }
     }
-    if (tensor_proto.tensor_content().size() == shape_size * sizeof(int32_t)) {
+    if (tensor_proto.tensor_content().size() == shape_size * sizeof(int32_t) && shape_size != 0) {
       const auto addr = reinterpret_cast<const int32_t *>(tensor_proto.tensor_content().data());
       auto ret = ::memcpy_s(tensor_data, shape_size * sizeof(int32_t), addr, shape_size * sizeof(int32_t));
       if (ret != EOK) {

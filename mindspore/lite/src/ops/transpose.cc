@@ -115,6 +115,16 @@ int Transpose::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> o
   MS_ASSERT(input != nullptr);
   MS_ASSERT(output != nullptr);
 
+  if (inputs_.size() == kDoubleNum) {
+    auto input_perm = inputs_.at(1);
+    MS_ASSERT(input_perm != nullptr);
+    if (input_perm->data_c() == nullptr) {
+      return RET_INFER_INVALID;
+    }
+    int *perm_data = reinterpret_cast<int *>(input_perm->data_c());
+    std::vector<int> perm{perm_data, perm_data + input_perm->ElementsNum()};
+    SetPerm(perm);
+  }
   std::vector<int> perm = GetPerm();
   std::vector<int> nchw2nhwc_perm = {0, 2, 3, 1};
   std::vector<int> nhwc2nchw_perm = {0, 3, 1, 2};
