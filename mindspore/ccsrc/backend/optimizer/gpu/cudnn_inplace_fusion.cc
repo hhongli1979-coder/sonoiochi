@@ -98,7 +98,8 @@ bool PatternMatch(const FuncGraphPtr &graph, const AnfNodePtr &node, AnfNodeInde
 
   auto cnode = (*skip_node)->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(cnode); i++) {
+  size_t input_num = AnfAlgo::GetInputTensorNum(cnode);
+  for (size_t i = 0; i < input_num; i++) {
     auto inplace_node = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(*skip_node), i);
     if (!inplace_node->isa<CNode>()) {
       return false;
