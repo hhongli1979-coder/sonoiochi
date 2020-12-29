@@ -111,7 +111,7 @@ AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const Primit
   auto output1 = std::make_shared<abstract::AbstractTensor>(scale_type, scale);
   auto output2 = std::make_shared<abstract::AbstractTensor>(bias_type, scale);
   auto output3 = std::make_shared<abstract::AbstractTensor>(input_x_type, scale);
-  AbstractBasePtrList output = {output0, output1, output2, output3, output3};
+  AbstractBasePtrList output = {output0, output1, output2, output3};
   return std::make_shared<abstract::AbstractTuple>(output);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(BatchNorm, prim::kPrimBatchNorm, BatchNormInfer);

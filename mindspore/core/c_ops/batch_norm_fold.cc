@@ -59,7 +59,7 @@ int64_t BatchNormFold::get_freeze_bn() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-abstract::ShapePtr BatchNormFoldInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+AbstractBasePtr BatchNormFoldInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto BatchNormFold_prim = primitive->cast<PrimBatchNormFoldPtr>();
   MS_EXCEPTION_IF_NULL(BatchNormFold_prim);
@@ -71,32 +71,20 @@ abstract::ShapePtr BatchNormFoldInferShape(const PrimitivePtr &primitive, const 
   CheckAndConvertUtils::Check("mean_shape", mean_shape, kEqual, "gamma_shape", variance_shape, op_name);
   CheckAndConvertUtils::Check("mean_shape[0]", mean_shape[0], kEqual, "input channel", x_shape[1], op_name);
   CheckAndConvertUtils::CheckInteger("global step shape len", global_step_shape.size(), kEqual, 1, op_name);
-  std::vector<std::vector<int64_t>> infer_shape = {mean_shape, mean_shape, mean_shape, mean_shape};
-  return std::make_shared<abstract::Shape>(mean_shape);
-}
 
-TypePtr BatchNormFoldInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(prim);
-  auto BatchNormFold_prim = prim->cast<PrimBatchNormFoldPtr>();
-  MS_EXCEPTION_IF_NULL(BatchNormFold_prim);
-  auto op_name = BatchNormFold_prim->name();
   auto mean_type = input_args[1]->BuildType();
   auto variance_type = input_args[2]->BuildType();
   auto x_type = input_args[0]->BuildType();
-  auto global_step_shape = input_args[3]->BuildType();
+  auto global_step_type = input_args[3]->BuildType();
   CheckAndConvertUtils::Check("input type", x_type->type_id(), kEqual, "mean_type", mean_type->type_id(),op_name);
   CheckAndConvertUtils::Check("input type", x_type->type_id(), kEqual, "variance_type", variance_type->type_id(),op_name);
   std::map<std::string, TypePtr> args = {{"x", x_type}, {"mean", mean_type}, {"variance", variance_type}};
   CheckAndConvertUtils::CheckTensorTypeSame(args, {kNumberTypeFloat16, kNumberTypeFloat32}, op_name);
-  CheckAndConvertUtils::CheckTensorTypeValid("gloabal_step", global_step_shape, {kNumberTypeInt32}, op_name);
-  std::vector<TypePtr> infer_type = {x_type, x_type, x_type, x_type};
-  return x_type;
-}
+  CheckAndConvertUtils::CheckTensorTypeValid("gloabal_step", global_step_type, {kNumberTypeInt32}, op_name);
 
-AbstractBasePtr BatchNormFoldInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(BatchNormFoldInferType(primitive, input_args),
-                                                    BatchNormFoldInferShape(primitive, input_args)->shape());
+  auto output = std::make_shared<abstract::AbstractTensor>(x_type, mean_shape);
+  AbstractBasePtrList output1 = {output, output, output, output};
+  return std::make_shared<abstract::AbstractTuple>(output1);
 }
 
 REGISTER_PRIMITIVE_EVAL_IMPL(BatchNormFold, prim::kPrimBatchNormFold, BatchNormFoldInfer);
