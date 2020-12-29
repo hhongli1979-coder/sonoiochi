@@ -46,8 +46,8 @@ void ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr &graph, const CNodePt
       dyn_input_sizes.push_back(input_size);
       auto make_tuple = input_node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(make_tuple);
-      size_t input_num = AnfAlgo::GetInputTensorNum(make_tuple);
-      for (size_t j = 0; j < input_num; ++j) {
+      size_t tuple_input_num = AnfAlgo::GetInputTensorNum(make_tuple);
+      for (size_t j = 0; j < tuple_input_num; ++j) {
         auto dyn_input_node = AnfAlgo::GetInputNode(make_tuple, j);
         MS_EXCEPTION_IF_NULL(dyn_input_node);
         if (IsValueNode<tensor::Tensor>(dyn_input_node)) {

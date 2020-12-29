@@ -27,6 +27,7 @@
 #include <utility>
 #include <map>
 #include <set>
+#include <unordered_set>
 
 #ifdef DEBUG
 #include <stack>
