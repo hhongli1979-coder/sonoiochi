@@ -599,7 +599,7 @@ EvaluatorPtr AnalysisEngine::HandleNestedRecursion(const std::vector<EvaluatorPt
   EvaluatorPtr latest_entry = eval;
   auto latest_entry_iter = eval_trace_.rbegin();
   for (auto r_it = eval_trace_.rbegin(); *r_it != *it;) {
-    auto it_temp = std::find(evaluators.begin(), evaluators.end(), r_it->first);
+    auto it_temp = std::find(evaluators.begin(), evaluators.end(), r_it->evaluator_);
     if (it_temp != evaluators.end()) {
       latest_entry = *it_temp;
       latest_entry_iter = r_it;
@@ -615,20 +615,21 @@ EvaluatorPtr AnalysisEngine::HandleNestedRecursion(const std::vector<EvaluatorPt
 
   bool has_undetermined = false;
   // Check whether sub loop has untraced undetermined evaluator.
-  std::set<std::pair<EvaluatorPtr, AbstractBasePtrList>> undetermined_evals;
+  std::unordered_set<EvaluatorArgs, EvaluatorArgsHasher, EvaluatorArgsEqual> undetermined_evals;
   for (auto r_it = eval_trace_.rbegin(); r_it != latest_entry_iter; r_it++) {
     undetermined_evals.insert(*r_it);
   }
   MS_LOG(DEBUG) << "undetermined_evals size(): " << undetermined_evals.size();
 
   for (auto u_eval : undetermined_evals) {
-    MS_LOG(DEBUG) << u_eval.first->ToString() << "check undetermined.";
-    auto &alternate_evaluator = multi_poss_[u_eval.first];
+    MS_LOG(DEBUG) << u_eval.evaluator_->ToString() << "check undetermined.";
+    auto &alternate_evaluator = multi_poss_[u_eval.evaluator_];
     auto &eval_cache = alternate_evaluator->cache();
-    if ((!undetermined_evals.count(std::make_pair(alternate_evaluator, args_spec_list))) &&
+    const auto &alt_eval_args = EvaluatorArgs(alternate_evaluator, args_spec_list);
+    if ((!undetermined_evals.count(alt_eval_args)) &&
         (((!continued_evals_.count(u_eval)) && (eval_cache->find(args_spec_list) != eval_cache->end())) ||
          (eval_cache->find(args_spec_list) == eval_cache->end()))) {
-      MS_LOG(DEBUG) << u_eval.first->ToString() << "has undetermined.";
+      MS_LOG(DEBUG) << u_eval.evaluator_->ToString() << "has undetermined.";
       has_undetermined = true;
       break;
     }
@@ -675,7 +676,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
   for (auto eval : evaluators) {
     SetUndeterminedFlag(eval);
 
-    auto current_inf = std::make_pair(eval, args_spec_list);
+    const auto current_inf = EvaluatorArgs(eval, args_spec_list);
     MS_LOG(DEBUG) << "Check Evaluator " << eval->ToString();
     // If current evaluator is under tracing, then skip current evaluator to avoid recursively evaluating.
     auto it = std::find(eval_trace_.rbegin(), eval_trace_.rend(), current_inf);
@@ -693,13 +694,13 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
       bool continue_flag = false;
       auto latest_entry = HandleNestedRecursion(evaluators, eval, args_spec_list, it, &continue_flag);
       if (continue_flag) {
-        MS_LOG(DEBUG) << "continued_evals_ add " << current_inf.first.get() << current_inf.first->ToString();
+        MS_LOG(DEBUG) << "continued_evals_ add " << current_inf.evaluator_.get() << current_inf.evaluator_->ToString();
         continued_evals_.insert(current_inf);
         continue;
       }
 
       // Try to travel the latest undetermined.
-      if (latest_entry != eval_trace_.rbegin()->first) {
+      if (latest_entry != eval_trace_.rbegin()->evaluator_) {
         MS_LOG(DEBUG) << "Direct Run Evaluator " << eval.get() << "----" << eval->ToString();
         auto eval_result = latest_entry->Run(shared_from_this(), args_conf_list, out_conf);
         MS_EXCEPTION_IF_NULL(eval_result->abstract());
