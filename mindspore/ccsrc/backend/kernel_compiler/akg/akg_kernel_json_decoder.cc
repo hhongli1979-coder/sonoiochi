@@ -225,20 +225,29 @@ class CNodeDecoder {
     constexpr auto kParallelUtilsModule = "mindspore.parallel._utils";
     // almost all ops are defined in this path.
     constexpr auto kOperationsModule = "mindspore.ops.operations";
-    py::module mod = py::module::import(kOperationsModule);
+    // some graph_kernel ops are defined in this path.
+    constexpr auto kGraphKernelOperationsModule = "mindspore.nn._graph_kernels";
+
+    // get ops real path
+    auto kRealPathForOp = kOperationsModule;
+    py::module mod = py::module::import(kRealPathForOp);
     if (!py::hasattr(mod, op_name.c_str())) {
-      MS_LOG(ERROR) << kOperationsModule << " don't have attr: " << op_name;
-      return nullptr;
+      kRealPathForOp = kGraphKernelOperationsModule;
+      py::module mod_gk = py::module::import(kRealPathForOp);
+      if (!py::hasattr(mod_gk, op_name.c_str())) {
+        MS_LOG(ERROR) << kRealPathForOp << " don't have attr: " << op_name;
+        return nullptr;
+      }
     }
     std::vector<py::object> arg_list;
     (void)std::transform(attrs.begin(), attrs.end(), std::back_inserter(arg_list),
                          [](const ValuePtr &attr) { return ValuePtrToPyData(attr); });
-    py::object obj = parse::python_adapter::CallPyFn(kParallelUtilsModule, kGetPythonOpFunc, op_name, kOperationsModule,
+    py::object obj = parse::python_adapter::CallPyFn(kParallelUtilsModule, kGetPythonOpFunc, op_name, kRealPathForOp,
                                                      op_name, arg_list);
     ValuePtr op_instance = nullptr;
     bool succ = parse::ConvertData(obj, &op_instance);
     if (!succ) {
-      MS_LOG(ERROR) << "Get python op " << op_name << " from " << kOperationsModule << " failed.";
+      MS_LOG(ERROR) << "Get python op " << op_name << " from " << kRealPathForOp << " failed.";
       return nullptr;
     }
     return op_instance;

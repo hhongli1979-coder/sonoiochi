@@ -65,7 +65,6 @@ class InplaceAssign(PrimitiveWithInfer):
     def get_bprop(self):
         def bprop(x, y, z, out, dout):
             return (x, C.zeros_like(y), dout)
-
         return bprop
 
 
