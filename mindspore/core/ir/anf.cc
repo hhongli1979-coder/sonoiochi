@@ -32,7 +32,8 @@
 namespace mindspore {
 // namespace to support intermediate representation definition
 CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph)
-    : AnfNode(func_graph), inputs_(inputs), stop_gradient_(false), output_value_(std::make_pair(nullptr, "")) {}
+    : AnfNode(func_graph), inputs_(inputs), stop_gradient_(false), output_value_(std::make_pair(nullptr, "")),
+      input_tensor_num_(-1) {}
 
 // Check if CNode is an apply with the specific Primitive.
 bool CNode::IsApply(const PrimitivePtr &value) const {
@@ -50,7 +51,20 @@ bool CNode::IsApply(const PrimitivePtr &value) const {
   return false;
 }
 
-void CNode::set_input(size_t i, const AnfNodePtr &new_input) { inputs_[i] = new_input; }
+void CNode::add_input(const AnfNodePtr &input) {
+  inputs_.push_back(input);
+  input_tensor_num_ = -1;
+}
+
+void CNode::set_input(size_t i, const AnfNodePtr &new_input) {
+  inputs_[i] = new_input;
+  input_tensor_num_ = -1;
+}
+
+void CNode::set_inputs(const std::vector<AnfNodePtr> &inputs) {
+  inputs_ = inputs;
+  input_tensor_num_ = -1;
+}
 
 std::string CNode::DebugString(int recursive_level) const {
   std::ostringstream buffer;
