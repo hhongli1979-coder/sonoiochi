@@ -31,6 +31,10 @@ class OneHot : public PrimitiveC {
   void set_axis(const int64_t axis);
   int64_t get_axis();
 };
+
+AbstractBasePtr OneHotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args);
+using PrimOneHotPtr = std::shared_ptr<OneHot>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ONEHOT_H_

@@ -136,6 +136,8 @@ class CheckAndConvertUtils {
   static void CheckScalarOrTensorTypesSame(std::map<std::string, TypePtr> &args,
                                            const std::set<TypePtr> &valid_values, const std::string &prim_name,
                                            bool allow_mix= false);
+  static TypeId CheckTypeSame(const std::string &arg_name, const TypePtr arg_type, const std::set<TypeId> &valid_type,
+                            const std::string &prim_name);
  private:
   static bool IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2);
   static std::map<std::string, TypePtr> CheckArgumentType(std::map<std::string, TypePtr> &arg,

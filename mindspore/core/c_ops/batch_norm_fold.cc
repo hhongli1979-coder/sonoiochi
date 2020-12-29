@@ -87,6 +87,7 @@ TypePtr BatchNormFoldInferType(const PrimitivePtr &prim, const std::vector<Abstr
   CheckAndConvertUtils::Check("input type", x_type->type_id(), kEqual, "mean_type", mean_type->type_id(),op_name);
   CheckAndConvertUtils::Check("input type", x_type->type_id(), kEqual, "variance_type", variance_type->type_id(),op_name);
   std::map<std::string, TypePtr> args = {{"x", x_type}, {"mean", mean_type}, {"variance", variance_type}};
+  CheckAndConvertUtils::CheckTensorTypeSame(args, {kNumberTypeFloat16, kNumberTypeFloat32}, op_name);
   CheckAndConvertUtils::CheckTensorTypeValid("gloabal_step", global_step_shape, {kNumberTypeInt32}, op_name);
   std::vector<TypePtr> infer_type = {x_type, x_type, x_type, x_type};
   return x_type;

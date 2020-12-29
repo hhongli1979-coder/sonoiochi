@@ -429,4 +429,28 @@ std::map<std::string, TypePtr> CheckAndConvertUtils::CheckTypeSame(
   }
   return arg1;
 }
+
+TypeId CheckAndConvertUtils::CheckTypeSame(const std::string &arg_name, const TypePtr arg_type,
+                                         const std::set<TypeId> &valid_type, const std::string &prim_name) {
+  if (valid_type.empty()) {
+    MS_EXCEPTION(ArgumentError) << "Trying to use the function to check a empty valid_type!";
+  }
+  std::set<TypeId> types_id;
+  std::ostringstream buffer;
+  TypeId arg_type_;
+  arg_type_ = arg_type->isa<TensorType>() ?
+    std::static_pointer_cast<TensorType>(arg_type)->generic_type_id():arg_type->type_id();
+
+  auto it = valid_type.find(arg_type_);
+  if (it == valid_type.end()) {
+    buffer << "For" << prim_name << ", the '" << arg_name << "' should be {' one of '" << valid_type.size() << "'}";
+    for (auto type : valid_type) {
+      buffer << "{" << TypeIdLabel(type);
+    }
+    buffer << "},";
+    buffer << "but got " << arg_type->ToString() <<".";
+    } else {
+      return arg_type_;
+  }
+}
 }  // namespace mindspore
