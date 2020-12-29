@@ -113,14 +113,14 @@ sh run_infer_310.sh [AIR_PATH] [DATA_PATH] [ANN_FILE_PATH]
 
 ```shell
 .
-└─faster_rcnn
+└─ascend310_infer //application for 310 inference
+├─faster_rcnn
   ├─README.md    // descriptions about fasterrcnn
   ├─scripts
     ├─run_standalone_train_ascend.sh    // shell script for standalone on ascend
     ├─run_distribute_train_ascend.sh    // shell script for distributed on ascend
     └─run_eval_ascend.sh    // shell script for eval on ascend
   ├─src
-    ├─ascend310_infer //application for 310 inference
     ├─FasterRcnn
       ├─__init__.py    // init file
       ├─anchor_generator.py    // anchor generator

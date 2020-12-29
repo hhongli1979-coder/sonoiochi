@@ -116,7 +116,8 @@ sh run_infer_310.sh [AIR_PATH] [DATA_PATH] [ANN_FILE_PATH]
 
 ```shell
 .
-└─faster_rcnn
+└─ascend310_infer //310推理的应用程序代码
+├─faster_rcnn
   ├─README.md    // Faster R-CNN相关说明
   ├─scripts
     ├─run_standalone_train_ascend.sh    // Ascend单机shell脚本
@@ -124,7 +125,6 @@ sh run_infer_310.sh [AIR_PATH] [DATA_PATH] [ANN_FILE_PATH]
     ├─run_eval_ascend.sh    // Ascend评估shell脚本
     └─run_infer_310.sh    // Ascend评估shell脚本
   ├─src
-    ├─ascend310_infer //310推理的应用程序代码
     ├─FasterRcnn
       ├─__init__.py    // init文件
       ├─anchor_generator.py    // 锚点生成器
