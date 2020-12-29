@@ -168,9 +168,9 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
     convert_pm->AddPass(std::make_shared<opt::GroupDepthwiseOpConvertPass>());
     convert_pm->AddPass(std::make_shared<opt::TfliteInputsOrderExchangePass>());
   }
-  optimizer->AddPassManager(const_fold_pm);
   optimizer->AddPassManager(convert_pm);
   optimizer->AddPassManager(fusion_pm);
+  optimizer->AddPassManager(const_fold_pm);
   optimizer->AddPassManager(graph_pm);
   auto new_graph = optimizer->Optimize(old_graph);
   if (new_graph == nullptr) {
