@@ -211,7 +211,6 @@ struct AnalysisResult {
   AnalysisContextPtr context;
 };
 
-using EvalTraceRevIter = std::list<std::pair<EvaluatorPtr, AbstractBasePtrList>>::reverse_iterator;
 struct PartialAppHasher {
   std::size_t operator()(const std::pair<AbstractFunctionPtr, AbstractBasePtrList> &p) const {
     auto h1 = std::hash<AbstractFunctionPtr>{}(p.first);
@@ -290,6 +289,33 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   void CheckNoStackInSameFuncGraph(const AnfNodeConfigPtr &conf);
 
  private:
+  // Should compare Args based on value other than pointer;
+  struct EvaluatorArgs {
+    EvaluatorArgs(const EvaluatorPtr &eval, const AbstractBasePtrList &args) : evaluator_(eval), args_(args) {}
+    bool operator==(const EvaluatorArgs &other) const {
+      if (evaluator_ != other.evaluator_) {
+        return false;
+      }
+      if (AbstractBasePtrListDeepEqual(args_, other.args_)) {
+        return true;
+      }
+      return false;
+    }
+    bool operator!=(const EvaluatorArgs &other) { return !(*this == other); }
+
+    EvaluatorPtr evaluator_;
+    AbstractBasePtrList args_;
+  };
+  using EvalTraceRevIter = std::list<EvaluatorArgs>::reverse_iterator;
+  struct EvaluatorArgsHasher {
+    std::size_t operator()(const EvaluatorArgs &eval_args) const {
+      return hash_combine(std::hash<EvaluatorPtr>{}(eval_args.evaluator_), AbstractBasePtrListHash(eval_args.args_));
+    }
+  };
+  struct EvaluatorArgsEqual {
+    bool operator()(const EvaluatorArgs &lhs, const EvaluatorArgs &rhs) const { return lhs == rhs; }
+  };
+
   void SetUndeterminedFlag(const EvaluatorPtr &evaluator);
   EvaluatorPtr HandleNestedRecursion(const std::vector<EvaluatorPtr> &evaluators, const EvaluatorPtr &eval,
                                      const AbstractBasePtrList &args_spec_list, const EvalTraceRevIter &it,
@@ -303,9 +329,9 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
     constructors_app_;
   AnfNodeConfigMap anfnode_config_map_;
   // Use a list to trace multiple evaluators.
-  std::list<std::pair<EvaluatorPtr, AbstractBasePtrList>> eval_trace_;
+  std::list<EvaluatorArgs> eval_trace_;
   std::map<EvaluatorPtr, EvaluatorPtr> multi_poss_;
-  std::set<std::pair<EvaluatorPtr, AbstractBasePtrList>> continued_evals_;
+  std::unordered_set<EvaluatorArgs, EvaluatorArgsHasher, EvaluatorArgsEqual> continued_evals_;
 
   AnalysisContextPtr Run(const FuncGraphPtr &func_graph, const AnalysisContextPtr &context,
                          const ConfigPtrList &args_conf_list);

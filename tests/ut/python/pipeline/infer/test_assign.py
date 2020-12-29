@@ -226,3 +226,28 @@ def test_partial_hof_unused_var():
     x = Tensor(np.ones(shape=[3, 2, 1, 2]), ms.float32)
     y = Tensor(np.ones(shape=[3, 2, 1, 2]), ms.float32)
     print(net(x, y))
+
+
+# should compile success without endless loop.
+def test_while_if():
+    class WhileIfNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.zero = Tensor(np.zeros([1, ]).astype(np.float32))
+            self.param = Parameter(Tensor(np.zeros([1, ]).astype(np.float32)))
+
+        def construct(self, idx, end, x):
+            out = self.zero
+            while idx < end:
+                if x < end:
+                    out = out + self.param * 2
+                else:
+                    out = out + self.param
+                idx = idx + 1
+            return out
+
+    idx = Tensor(np.array(0), dtype=ms.int32)
+    end = Tensor(np.array(5), dtype=ms.int32)
+    x = Tensor(np.zeros([1, ]).astype(np.float32))
+    m = WhileIfNet()
+    m(idx, end, x)
