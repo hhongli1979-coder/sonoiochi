@@ -27,7 +27,8 @@ def test_load_grad():
     x = Tensor(np.array([2.0], np.float32))
     y = Tensor(np.array([3.0], np.float32))
     load_net = LoadNet()
-    grad_net = grad_all_list(load_net, ParameterTuple(load_net.trainable_params()))
+    grad_net = grad_all_list(
+        load_net, ParameterTuple(load_net.trainable_params()))
     print(grad_net(x, y))
 
 
@@ -233,8 +234,8 @@ def test_while_if():
     class WhileIfNet(nn.Cell):
         def __init__(self):
             super().__init__()
-            self.zero = Tensor(np.zeros([1, ]).astype(np.float32))
-            self.param = Parameter(Tensor(np.zeros([1, ]).astype(np.float32)))
+            self.zero = Tensor(np.zeros([1]).astype(np.float32))
+            self.param = Parameter(Tensor(np.zeros([1]).astype(np.float32)))
 
         def construct(self, idx, end, x):
             out = self.zero
@@ -248,6 +249,6 @@ def test_while_if():
 
     idx = Tensor(np.array(0), dtype=ms.int32)
     end = Tensor(np.array(5), dtype=ms.int32)
-    x = Tensor(np.zeros([1, ]).astype(np.float32))
+    x = Tensor(np.zeros([1]).astype(np.float32))
     m = WhileIfNet()
     m(idx, end, x)
