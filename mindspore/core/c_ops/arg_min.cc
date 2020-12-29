@@ -24,12 +24,12 @@ void ArgMin::Init(const bool keep_dims, const int64_t axis) {
 void ArgMin::set_keep_dims(const bool keep_dims) { this->AddAttr(kOutputType, MakeValue(keep_dims)); }
 void ArgMin::set_axis(const int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
 
-bool ArgMin::get_keep_dims() {
+bool ArgMin::get_keep_dims() const {
   auto value_ptr = GetAttr(kKeepDims);
   return GetValue<bool>(value_ptr);
 }
 
-int64_t ArgMin::get_axis() {
+int64_t ArgMin::get_axis() const {
   auto value_ptr = GetAttr(kAxis);
   return GetValue<int64_t>(value_ptr);
 }

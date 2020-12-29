@@ -41,14 +41,14 @@ class Proposal : public PrimitiveC {
   void set_pre_nms_topn(const int64_t pre_nms_topn);
   void set_post_nms_topn(const int64_t post_nms_topn);
   void set_nms_thresh(const float nms_thresh);
-  float get_feat_stride();
-  float get_base_size();
-  float get_min_size();
+  float get_feat_stride() const;
+  float get_base_size() const;
+  float get_min_size() const;
   std::vector<float> get_ratio() const;
   std::vector<float> get_scale() const;
-  int64_t get_pre_nms_topn();
-  int64_t get_post_nms_topn();
-  float get_nms_thresh();
+  int64_t get_pre_nms_topn() const;
+  int64_t get_post_nms_topn() const;
+  float get_nms_thresh() const;
 };
 
 }  // namespace mindspore

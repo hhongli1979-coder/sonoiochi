@@ -29,7 +29,7 @@ class Dropout : public PrimitiveC {
   MS_DECLARE_PARENT(Dropout, PrimitiveC);
   void Init(const float ratio = 0.5);
   void set_ratio(const float ratio);
-  float get_ratio();
+  float get_ratio() const;
 };
 AbstractBasePtr DropoutInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args);
