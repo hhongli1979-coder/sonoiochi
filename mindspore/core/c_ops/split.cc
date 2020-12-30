@@ -45,5 +45,21 @@ int64_t Split::get_output_num() const {
   auto value_ptr = GetAttr(kOutputNum);
   return GetValue<int64_t>(value_ptr);
 }
+
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto split_prim = primitive->cast<PrimSplit>();
+  MS_EXCEPTION_IF_NULL(split_prim);
+  auto prim_name = split_prim->name();
+  auto input_x=input_args[0]->cast<abstract::AbstractTensorPtr>();
+  MS_EXCEPTION_IF_NULL(input_x);
+  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->GetShapeTrack(), prim_name);
+  CheckAndConvertUtils::CheckInteger("input shape", in_shape.size(), kGreaterEqual, 1, prim_name);
+
+
+
+
+}
+
 REGISTER_PRIMITIVE_C(kNameSplit, Split);
 }  // namespace mindspore

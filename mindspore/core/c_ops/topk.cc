@@ -26,5 +26,18 @@ bool TopK::get_sorted() const {
   auto value_ptr = this->GetAttr(kSorted);
   return GetValue<float>(value_ptr);
 }
+
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto topk_prim = primitive->cast<PrimTop>();
+  MS_EXCEPTION_IF_NULL(topk_prim);
+  auto prim_name = topk_prim->name();
+  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 1, prim_name);
+  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->GetShapeTrack(), prim_name);
+  CheckAndConvertUtils::CheckInteger("input rank", in_shape.size(), kEqual, 4, prim_name);
+  auto out_shape=in_shape;
+  return std::make_shared<abstract::Shape>(in_shape);
+}
+
 REGISTER_PRIMITIVE_C(kNameTopK, TopK);
 }  // namespace mindspore
