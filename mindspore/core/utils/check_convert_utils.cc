@@ -47,7 +47,7 @@ std::vector<int64_t> CheckAndConvertUtils::CheckPositiveVector(const std::string
 //    if (allow_four) {
 //      buffer << "or four ";
 //    }
-    buffer << " positive int numbers , but got [";
+    buffer << " positive int64_t numbers , but got [";
     for (auto item : arg_value) {
       buffer << item << ",";
     }
@@ -92,8 +92,8 @@ std::string CheckAndConvertUtils::CheckString(const std::string &arg_name, const
   MS_EXCEPTION(ValueError) << buffer.str();
 }
 
-int CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int arg_value, CompareEnum compare_operator,
-                                       int match_value, const std::string &prim_name) {
+int64_t CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int64_t arg_value, CompareEnum compare_operator,
+                                       int64_t match_value, const std::string &prim_name) {
   auto iter = kCompareMap.find(compare_operator);
   if (iter == kCompareMap.end()) {
     MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
@@ -129,8 +129,8 @@ std::vector<int64_t> CheckAndConvertUtils::ConvertShapePtrToShape(const std::str
   return shape_element->shape();
 }
 
-void CheckAndConvertUtils::Check(const string &arg_name, int arg_value, CompareEnum compare_type,
-                                 const string &value_name, int value, const string &prim_name,
+void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, CompareEnum compare_type,
+                                 const string &value_name, int64_t value, const string &prim_name,
                                  ExceptionType exception_type) {
   auto iter = kCompareMap.find(compare_type);
   if (iter == kCompareMap.end()) {

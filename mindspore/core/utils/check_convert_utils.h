@@ -102,23 +102,23 @@ enum LshProjectionType : int64_t { UNKNOWN = 0, SPARSE = 1, DENSE = 2 };
 enum PaddingMode : int64_t { CONSTANT = 0, REFLECT = 1, SYMMETRIC = 2, MODE_RESERVED = 3 };
 
 namespace {
-const std::map<CompareEnum, std::function<bool(int, int)>> kCompareMap = {
-  {kEqual, [](int num1, int num2) -> bool { return num1 == num2; }},
-  {kNotEqual, [](int num1, int num2) -> bool { return num1 != num2; }},
-  {kLessThan, [](int num1, int num2) -> bool { return num1 < num2; }},
-  {kLessEqual, [](int num1, int num2) -> bool { return num1 <= num2; }},
-  {kGreaterThan, [](int num1, int num2) -> bool { return num1 > num2; }},
-  {kGreaterEqual, [](int num1, int num2) -> bool { return num1 >= num2; }}};
+const std::map<CompareEnum, std::function<bool(int64_t , int64_t)>> kCompareMap = {
+  {kEqual, [](int64_t num1, int64_t num2) -> bool { return num1 == num2; }},
+  {kNotEqual, [](int64_t num1, int64_t num2) -> bool { return num1 != num2; }},
+  {kLessThan, [](int64_t num1, int64_t num2) -> bool { return num1 < num2; }},
+  {kLessEqual, [](int64_t num1, int64_t num2) -> bool { return num1 <= num2; }},
+  {kGreaterThan, [](int64_t num1, int64_t num2) -> bool { return num1 > num2; }},
+  {kGreaterEqual, [](int64_t num1, int64_t num2) -> bool { return num1 >= num2; }}};
 
-const std::map<CompareRange, std::function<bool(int, std::pair<int, int>)>> kCompareRangeMap = {
+const std::map<CompareRange, std::function<bool(int64_t, std::pair<int64_t, int64_t>)>> kCompareRangeMap = {
   {kIncludeNeither,
-   [](int num1, std::pair<int, int> range) -> bool { return num1 > range.first && num1 < range.second; }},
+   [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 > range.first && num1 < range.second; }},
   {kIncludeLeft,
-   [](int num1, std::pair<int, int> range) -> bool { return num1 >= range.first && num1 < range.second; }},
+   [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 >= range.first && num1 < range.second; }},
   {kIncludeRight,
-   [](int num1, std::pair<int, int> range) -> bool { return num1 > range.first && num1 <= range.second; }},
+   [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 > range.first && num1 <= range.second; }},
   {kIncludeBoth,
-   [](int num1, std::pair<int, int> range) -> bool { return num1 >= range.first && num1 <= range.second; }}};
+   [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 >= range.first && num1 <= range.second; }}};
 
 const std::map<CompareEnum, std::string> kCompareToString = {
   {kEqual, "equal "},          {kNotEqual, "not equal "},       {kLessThan, "less than "},
@@ -140,7 +140,7 @@ class CheckAndConvertUtils {
                                  const std::set<std::string> &check_list, const std::string &prim_name);
 
   // TODO replace CheckInteger with CheckValue
-  static int CheckInteger(const std::string &arg_name, int arg_value, CompareEnum compare_operator, int match_value,
+  static int64_t CheckInteger(const std::string &arg_name, int64_t arg_value, CompareEnum compare_operator, int64_t match_value,
                           const std::string &prim_name);
 
   template <typename T>
@@ -202,8 +202,8 @@ class CheckAndConvertUtils {
 
   static std::vector<int64_t> ConvertShapePtrToShape(const std::string &arg_name, const BaseShapePtr &shape,
                                                      const std::string &prim_name);
-  static void Check(const std::string &arg_name, int arg_value, CompareEnum compare_type, const std::string &value_name,
-                    int value, const std::string &prim_name = "", ExceptionType exception_type = ValueError);
+  static void Check(const std::string &arg_name, int64_t arg_value, CompareEnum compare_type, const std::string &value_name,
+                    int64_t value, const std::string &prim_name = "", ExceptionType exception_type = ValueError);
 
   template <typename T>
   static void Check(const std::string &arg_name, const std::vector<T> &arg_value, CompareEnum compare_type,
