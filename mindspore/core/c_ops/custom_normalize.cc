@@ -19,5 +19,38 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace {
+abstract::ShapePtr CustomNormalizeInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto custom_normalize_prim = primitive->cast<PrimCustomNormalizePtr>();
+  MS_EXCEPTION_IF_NULL(custom_normalize_prim);
+  auto prim_name = custom_normalize_prim->name();
+  MS_EXCEPTION_IF_NULL(input_args[0]->BuildShape());
+  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
+  std::vector<int64_t> infer_shape;
+  if (input_shape[0] == 0) {
+    infer_shape.push_back(1);     
+  } else {
+    infer_shape.push_back(input_shape[0]);          
+  }
+  return std::make_shared<abstract::Shape>(infer_shape);
+}
+
+TypePtr CustomNormalizeInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  auto infer_type = input_args[0]->BuildType()->type_id();
+  return TypeIdToType(infer_type);
+}
+}  // namespace
+
+AbstractBasePtr CustomNormalizeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(CustomNormalizeInferType(primitive, input_args),
+                                                    CustomNormalizeInferShape(primitive, input_args)->shape());
+}
+
+REGISTER_PRIMITIVE_EVAL_IMPL(CustomNormalize, prim::kPrimCustomNormalize, CustomNormalizeInfer);
 REGISTER_PRIMITIVE_C(kNameCustomNormalize, CustomNormalize);
 }  // namespace mindspore

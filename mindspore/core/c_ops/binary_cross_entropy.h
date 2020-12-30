@@ -32,7 +32,10 @@ class BinaryCrossEntropy : public PrimitiveC {
   MS_DECLARE_PARENT(BinaryCrossEntropy, PrimitiveC);
   void Init(const std::string &reduction = "mean");
   void set_reduction(const std::string &reduction);
-  std::string get_reduction() const;
+  Reduction get_reduction() const;
 };
+AbstractBasePtr BinaryCrossEntropyGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args);
+using PrimBinaryCrossEntropyPtr = std::shared_ptr<BinaryCrossEntropy>;
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_BINARY_CROSS_ENTROPY_H_

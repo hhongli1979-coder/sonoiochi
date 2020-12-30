@@ -32,6 +32,9 @@ class SparseSoftmaxCrossEntropy : public PrimitiveC {
   void set_grad(const bool is_grad);
   bool get_grad() const;
 };
+AbstractBasePtr SparseSoftmaxCrossEntropyInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args);
+using PrimSparseSoftmaxCrossEntropyPtr = std::shared_ptr<SparseSoftmaxCrossEntropy>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SPARSE_SOFTMAX_CROSS_ENTROPY_H_
