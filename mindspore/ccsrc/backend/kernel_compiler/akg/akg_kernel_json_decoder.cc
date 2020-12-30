@@ -75,7 +75,7 @@ class CNodeDecoder {
       std::string value = attr_json[kJsonKeyValue];
       return MakeValue(value);
     } else if (type == "int") {
-      int value = attr_json[kJsonKeyValue];
+      int64_t value = attr_json[kJsonKeyValue];
       return MakeValue(value);
     } else if (type == "bool") {
       bool value = attr_json[kJsonKeyValue];
@@ -84,7 +84,7 @@ class CNodeDecoder {
       float value = attr_json[kJsonKeyValue];
       return MakeValue(value);
     } else if (type == "listInt") {
-      std::vector<int> value = attr_json[kJsonKeyValue];
+      std::vector<int64_t> value = attr_json[kJsonKeyValue];
       return MakeValue(value);
     } else if (type == "listStr") {
       std::vector<std::string> value = attr_json[kJsonKeyValue];
@@ -168,7 +168,7 @@ class CNodeDecoder {
         output_formats_.push_back(output_desc[kJsonKeyFormat]);
         output_types_.push_back(DtypeToTypeId(output_desc[kJsonKeyDataType]));
         auto get_item =
-          func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), cnode_, NewValueNode(SizeToInt(j))});
+          func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), cnode_, NewValueNode(SizeToLong(j))});
         func_graph->AddNode(get_item);
         nodes_map_[output_desc[kJsonKeyTensorName]] = get_item;
       }
@@ -187,7 +187,7 @@ class CNodeDecoder {
       if ((node.first)->isa<Parameter>()) {
         auto parameter = (node.first)->cast<ParameterPtr>();
         bool is_weight = AnfAlgo::IsParameterWeight(parameter);
-        kernel_info->SetFeatureMapFlag(!is_weight);
+        kernel_info->set_feature_map_flag(!is_weight);
         if (!is_weight) {
           feature_map_input_indexs.push_back(index - 1);
         }
@@ -200,7 +200,7 @@ class CNodeDecoder {
       AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(false), cnode_);
     }
     if (inputs.size() == 1 || !feature_map_input_indexs.empty()) {
-      kernel_info->SetFeatureMapFlag(true);
+      kernel_info->set_feature_map_flag(true);
     }
     if (AnfAlgo::IsRealCNodeKernel(cnode_)) {
       AnfAlgo::SetNodeAttr(kIsFeatureMapOutput, MakeValue(kernel_info->is_feature_map()), cnode_);
@@ -248,6 +248,7 @@ class CNodeDecoder {
     {kReduceSumOpName, std::vector<std::string>{kAttrKeepDims}},
     {kReduceMaxOpName, std::vector<std::string>{kAttrKeepDims}},
     {kReduceMinOpName, std::vector<std::string>{kAttrKeepDims}},
+    {kBroadcastToOpName, std::vector<std::string>{kAttrShape}},
   };
 
   PrimitivePtr GetPrimitive(const std::string &op_name) {

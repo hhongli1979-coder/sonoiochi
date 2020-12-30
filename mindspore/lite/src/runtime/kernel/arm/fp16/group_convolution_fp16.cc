@@ -52,19 +52,22 @@ int GroupConvolutionFP16CPUKernel::ReSize() {
 }
 
 void GroupConvolutionFP16CPUKernel::FreeSubKernel() {
-  for (auto sub_conv : group_convs_) {
+  for (auto &sub_conv : group_convs_) {
     // free sub conv input tensors / output tensors manually
     auto sub_in_tensors = sub_conv->in_tensors();
     auto sub_in_tensor_num = sub_in_tensors.size();
     for (size_t i = 0; i < sub_in_tensor_num; ++i) {
       delete sub_in_tensors[i];
+      sub_in_tensors[i] = nullptr;
     }
     auto sub_out_tensors = sub_conv->out_tensors();
     auto sub_out_tensor_num = sub_out_tensors.size();
     for (size_t i = 0; i < sub_out_tensor_num; ++i) {
       delete sub_out_tensors[i];
+      sub_out_tensors[i] = nullptr;
     }
     delete sub_conv;
+    sub_conv = nullptr;
   }
 }
 
@@ -77,11 +80,6 @@ int GroupConvolutionFP16CPUKernel::PreProcess() {
       return ret;
     }
     (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->set_infer_flag(true);
-    ret = ReSize();
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "ReSize fail!ret: " << ret;
-      return ret;
-    }
 
     // if infershape func is called in runtime stage, we should malloc memory and set shape info for outputs of sub
     // kernels here.
@@ -119,6 +117,11 @@ int GroupConvolutionFP16CPUKernel::PreProcess() {
         }
       }
     }
+    ret = ReSize();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "ReSize fail!ret: " << ret;
+      return ret;
+    }
   }
 
   auto outputs = this->out_tensors();
@@ -136,9 +139,7 @@ int GroupConvolutionFP16CPUKernel::PreProcess() {
 
 int GroupConvolutionFP16CPUKernel::SeparateInput(int group_id) {
   // input may either be float32 or float16
-  int in_h = conv_param_->input_h_;
-  int in_w = conv_param_->input_w_;
-  int in_plane = in_h * in_w;
+  int in_plane = conv_param_->input_h_ * conv_param_->input_w_ * conv_param_->input_batch_;
   int sub_in_channel = conv_param_->input_channel_;
   int ori_in_channel = sub_in_channel * group_num_;
   auto sub_in_data = group_convs_.at(group_id)->in_tensors().front()->data_c();
@@ -178,9 +179,7 @@ int GroupConvolutionFP16CPUKernel::SeparateInput(int group_id) {
 
 void GroupConvolutionFP16CPUKernel::PostConcat(int group_id) {
   // output is must float16 data type
-  int out_h = conv_param_->output_h_;
-  int out_w = conv_param_->output_w_;
-  int out_plane = out_h * out_w;
+  int out_plane = conv_param_->output_h_ * conv_param_->output_w_ * conv_param_->output_batch_;
   int sub_out_channel = conv_param_->output_channel_;
   int ori_out_channel = sub_out_channel * group_num_;
   auto sub_out_data = reinterpret_cast<float16_t *>(group_convs_.at(group_id)->out_tensors().front()->data_c());

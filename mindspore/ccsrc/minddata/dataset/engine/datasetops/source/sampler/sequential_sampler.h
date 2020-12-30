@@ -30,8 +30,8 @@ class SequentialSamplerRT : public SamplerRT {
   //                      full amount of ids from the dataset
   // @param start_index - The starting index value
   // @param int64_t samplesPerBuffer - Num of Sampler Ids to fetch via 1 GetNextBuffer call
-  explicit SequentialSamplerRT(int64_t num_samples, int64_t start_index,
-                               int64_t samples_per_buffer = std::numeric_limits<int64_t>::max());
+  SequentialSamplerRT(int64_t num_samples, int64_t start_index,
+                      int64_t samples_per_buffer = std::numeric_limits<int64_t>::max());
 
   // Destructor.
   ~SequentialSamplerRT() = default;
@@ -40,19 +40,19 @@ class SequentialSamplerRT : public SamplerRT {
   Status InitSampler() override;
 
   // for next epoch of sampleIds
-  // @return - The error code return
+  // @return Status The status code returned
   Status ResetSampler() override;
 
   // Op calls this to get next Buffer that contains all the sampleIds
   // @param std::unique_ptr<DataBuffer> pBuffer - Buffer to be returned to corresponding Dataset Op
   // @param int32_t workerId - not meant to be used
-  // @return - The error code return
+  // @return Status The status code returned
   Status GetNextSample(std::unique_ptr<DataBuffer> *out_buffer) override;
 
   // Printer for debugging purposes.
   // @param out - output stream to write to
   // @param show_all - bool to show detailed vs summary
-  void Print(std::ostream &out, bool show_all) const override;
+  void SamplerPrint(std::ostream &out, bool show_all) const override;
 
  private:
   int64_t current_id_;   // The id sequencer.  Each new id increments from this

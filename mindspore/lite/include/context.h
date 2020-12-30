@@ -34,7 +34,7 @@ typedef enum {
 typedef enum {
   DT_CPU, /**< CPU device type */
   DT_GPU, /**< GPU device type */
-  DT_NPU  /**< NPU device type, not supported yet */
+  DT_NPU  /**< NPU device type */
 } DeviceType;
 
 /// \brief CpuDeviceInfo defined for CPU's configuration information.
@@ -48,10 +48,16 @@ typedef struct {
   bool enable_float16_ = false; /**< prior enable float16 inference */
 } GpuDeviceInfo;
 
+/// \brief NpuDeviceInfo defined for NPU's configuration information.
+typedef struct {
+  int frequency_ = 3; /**< npu frequency inference */
+} NpuDeviceInfo;
+
 /// \brief DeviceInfo defined for backend's configuration information.
 union DeviceInfo {
   CpuDeviceInfo cpu_device_info_;
   GpuDeviceInfo gpu_device_info_;
+  NpuDeviceInfo npu_device_info_;
 };
 
 /// \brief DeviceContext defined for holding backend's configuration information.

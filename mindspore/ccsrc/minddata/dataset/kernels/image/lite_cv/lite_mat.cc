@@ -15,11 +15,9 @@
  */
 #include "minddata/dataset/kernels/image/lite_cv/lite_mat.h"
 
-#include <limits.h>
+#include <limits>
 #include <algorithm>
 #include <cmath>
-#include <limits>
-
 #ifdef ENABLE_ANDROID
 #if defined(__arm__) || defined(__aarch64__) || defined(_M_ARM) || defined(_M_ARM64)
 #define USE_NEON
@@ -231,7 +229,7 @@ void LiteMat::Init(int width, int height, int channel, void *p_data, LDataType d
   ref_count_ = nullptr;
 }
 
-bool LiteMat::IsEmpty() const { return data_ptr_ == 0 || data_ptr_ == nullptr || c_step_ * channel_ == 0; }
+bool LiteMat::IsEmpty() const { return data_ptr_ == nullptr || c_step_ * channel_ == 0; }
 
 void LiteMat::Release() {
   if (ref_count_ && (addRef(ref_count_, -1) == 1)) {
@@ -242,7 +240,7 @@ void LiteMat::Release() {
       delete[] ref_count_;
     }
   }
-  data_ptr_ = 0;
+  data_ptr_ = nullptr;
   elem_size_ = 0;
   width_ = 0;
   height_ = 0;
@@ -254,7 +252,7 @@ void LiteMat::Release() {
 
 void *LiteMat::AlignMalloc(unsigned int size) {
   unsigned int length = sizeof(void *) + ALIGN - 1;
-  if (size > INT_MAX - length) {
+  if (size > std::numeric_limits<uint32_t>::max() - length) {
     return nullptr;
   }
   void *p_raw = reinterpret_cast<void *>(malloc(size + length));

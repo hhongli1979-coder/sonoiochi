@@ -58,12 +58,12 @@ int Reshape::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &in
         auto tuple = val->cast<ValueTuplePtr>();
         MS_ASSERT(tuple != nullptr);
         for (size_t i = 0; i < tuple->size(); ++i) {
-          auto elem = tuple->value().at(i)->cast<Int32ImmPtr>();
+          auto elem = tuple->value().at(i);
           MS_ASSERT(elem != nullptr);
-          attr->shape.emplace_back(static_cast<int>(elem->value()));
+          attr->shape.emplace_back(CastToInt(elem).front());
         }
       } else {
-        int dim = GetValue<int>(val);
+        int dim = CastToInt(val).front();
         attr->shape = {dim};
       }
     }
@@ -173,13 +173,19 @@ int Reshape::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> out
   output->set_data_type(input->data_type());
   output->set_format(input->format());
   if (!infer_flag()) {
-    return RET_OK;
+    return RET_INFER_INVALID;
   }
 
-  MS_ASSERT(reshape_prim != nullptr);
   std::vector<int> out_shape;
   if (inputs_.size() == kDoubleNum) {
     auto shape_tensor = inputs_.at(1);
+    if (shape_tensor->IsConst()) {
+      if (shape_tensor->data_c() == nullptr || (shape_tensor->shape().size() == 1 && shape_tensor->shape()[0] == 0)) {
+        MS_LOG(DEBUG) << "reshape to a scalar.";
+        output->set_shape(out_shape);
+        return RET_OK;
+      }
+    }
     if (shape_tensor->data_c() == nullptr) {
       MS_LOG(INFO) << "Do infer shape in runtime.";
       return RET_INFER_INVALID;

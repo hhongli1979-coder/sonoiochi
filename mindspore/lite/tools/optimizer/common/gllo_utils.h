@@ -34,6 +34,8 @@ using mindspore::lite::RET_OK;
 using mindspore::lite::STATUS;
 namespace mindspore {
 namespace opt {
+bool CheckPrimitiveType(const AnfNodePtr &node, const PrimitivePtr &primitive_type);
+
 bool IsRealCNodeKernel(const AnfNodePtr &node);
 
 bool IsGraphKernel(const AnfNodePtr &node);
@@ -77,6 +79,8 @@ size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item);
 
 ParamValueLitePtr GetLiteParamValue(const AnfNodePtr &node);
 
+AbstractBasePtr GetCNodeInputAbstract(const CNodePtr &cnode, size_t index);
+
 enum kTransFilterType {
   kKCHW2HWCK,  // 0
   kKCHW2KHWC,
@@ -98,7 +102,8 @@ enum kTransFilterType {
   kKHWC2KCHW,
   kCKHW2KCHW,
   kCHWK2KCHW,
-  kKCHW2CKHW  // 20
+  kKCHW2CKHW,  // 20
+  kHWCK2KHWC
 };
 
 STATUS GetFilterDim(const std::vector<int32_t> &oriDims, kTransFilterType type, int32_t *filterK, int32_t *filterC,

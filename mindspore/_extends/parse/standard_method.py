@@ -28,7 +28,31 @@ __all__ = ['MultitypeFuncGraph', 'env_get', 'hyper_add', 'zeros_like', 'ones_lik
 
 trans = P.Transpose()
 shape_ = P.Shape()
+reshape_ = P.Reshape()
 dtype_ = P.DType()
+abs_ = P.Abs()
+ndim_ = P.Rank()
+size_ = P.Size()
+
+def mean(x, axis=(), keep_dims=False):
+    """
+    Reduces a dimension of a tensor by averaging all elements in the dimension.
+
+    Args:
+        axis (Union[None, int, tuple(int)]): Dimensions of reduction,
+            when axis is None or empty tuple, reduce all dimensions.
+            Default: (), reduce all dimensions.
+        keep_dims (bool): Whether to keep the reduced dimensions.
+            Default : False, don't keep these reduced dimensions.
+
+    Returns:
+        Tensor, has the same data type as x.
+    """
+    if axis is None:
+        axis = ()
+    reduce_mean = P.ReduceMean(keep_dims)
+    return reduce_mean(x, axis)
+
 
 def all_(x, axis=(), keep_dims=False):
     """
@@ -67,13 +91,22 @@ def any_(x, axis=(), keep_dims=False):
     return reduce_any(x, axis)
 
 
-def transpose(x):
+def transpose(x, *axis):
     """Implementation of `transpose`."""
+    new_order = None
     shape = F.shape(x)
     length = F.tuple_len(shape)
-    perm = F.make_range(0, length)
-    revert_perm = F.tuple_reversed(perm)
-    out = trans(x, revert_perm)
+    if not axis:
+        perm = F.make_range(0, length)
+        new_order = F.tuple_reversed(perm)
+
+    elif len(axis) == 1:
+        new_order = convert_list_to_tuple(axis[0])
+
+    elif len(axis) == length:
+        new_order = axis
+
+    out = trans(x, new_order)
     return out
 
 
@@ -156,6 +189,18 @@ def enumerate_(x, start=0):
     return ret
 
 
+def expand_tensor_as(x, y):
+    """Expand tensor"""
+    broadcast_to = P.BroadcastTo(shape_(y))
+    return broadcast_to(x)
+
+
+def view(x, *shape):
+    """Reshape tensor, if shape is -1, reshape tensor into one dimension"""
+    shape = check_view_shape(shape)
+    return reshape_(x, shape)
+
+
 def isinstance_(x, base_type):
     """Determine whether x is an instance of base_type."""
     x_type = F.typeof(x)
@@ -181,7 +226,7 @@ def check_type_same(x_type, base_type):
 
 @constexpr
 def check_is_tensor(x):
-    """check whether x is list or tuple."""
+    """check whether x is tensor."""
     if isinstance(x, mstype.tensor_type):
         return True
     return False
@@ -225,6 +270,26 @@ def const_tensor_to_bool(x):
         return bool(x[0])
     raise ValueError("The truth value of an array with several elements is ambiguous.")
 
+
+@constexpr
+def check_view_shape(x):
+    """Check view function input shape"""
+    if not x:
+        raise ValueError("The shape variable should not be empty")
+    if isinstance(x[0], tuple):
+        if len(x) != 1:
+            raise ValueError(f"Only one tuple is needed, but got {x}")
+        x = x[0]
+    return x
+
+@constexpr
+def convert_list_to_tuple(shp):
+    """Check the type of the shape, if is list, convert to tuple"""
+    if not isinstance(shp, (list, tuple)):
+        raise ValueError(f"The shape variable should be a list or tuple, but got {type(shp)}")
+    if isinstance(shp, list):
+        shp = tuple(shp)
+    return shp
 
 def tensor_bool(x):
     """tensor as conditon, if is constant, return immediate bool value"""

@@ -147,6 +147,10 @@ void RandomDataOp::GenerateSchema() {
 // All DatasetOps operate by launching a thread (see ExecutionTree). This class functor will
 // provide the master loop that drives the logic for performing the work.
 Status RandomDataOp::operator()() {
+  CHECK_FAIL_RETURN_UNEXPECTED(total_rows_ >= num_workers_,
+                               "RandomDataOp expects total_rows < num_workers. total_row=" +
+                                 std::to_string(total_rows_) + ", num_workers=" + std::to_string(num_workers_) + " .");
+
   // First, compute how many buffers we'll need to satisfy the total row count.
   // The only reason we do this is for the purpose of throttling worker count if needed.
   int64_t buffers_needed = total_rows_ / rows_per_buffer_;
@@ -421,18 +425,5 @@ Status RandomDataOp::ComputeColMap() {
   return Status::OK();
 }
 
-// Get Dataset size
-Status RandomDataOp::GetDatasetSize(int64_t *dataset_size) {
-  if (dataset_size_ > 0) {
-    *dataset_size = dataset_size_;
-    return Status::OK();
-  }
-  int64_t num_rows, sample_size = 0;
-  num_rows = total_rows_ != 0 ? total_rows_ : data_schema_->num_rows();
-  if (sampler_ != nullptr) sample_size = sampler_->GetNumSamples();
-  *dataset_size = sample_size != 0 ? std::min(num_rows, sample_size) : num_rows;
-  dataset_size_ = *dataset_size;
-  return Status::OK();
-}
 }  // namespace dataset
 }  // namespace mindspore

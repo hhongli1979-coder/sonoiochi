@@ -21,7 +21,7 @@
 namespace mindspore {
 namespace dataset {
 SequentialSamplerRT::SequentialSamplerRT(int64_t num_samples, int64_t start_index, int64_t samples_per_buffer)
-    : SamplerRT(num_samples, samples_per_buffer), start_index_(start_index), current_id_(start_index), id_count_(0) {}
+    : SamplerRT(num_samples, samples_per_buffer), current_id_(start_index), start_index_(start_index), id_count_(0) {}
 
 Status SequentialSamplerRT::GetNextSample(std::unique_ptr<DataBuffer> *out_buffer) {
   if (id_count_ > num_samples_) {
@@ -97,11 +97,11 @@ Status SequentialSamplerRT::ResetSampler() {
   return Status::OK();
 }
 
-void SequentialSamplerRT::Print(std::ostream &out, bool show_all) const {
+void SequentialSamplerRT::SamplerPrint(std::ostream &out, bool show_all) const {
   out << "\nSampler: SequentialSampler";
   if (show_all) {
     // Call the super class for displaying any common detailed info
-    SamplerRT::Print(out, show_all);
+    SamplerRT::SamplerPrint(out, show_all);
     // Then add our own info
     out << "\nStart index: " << start_index_;
   }

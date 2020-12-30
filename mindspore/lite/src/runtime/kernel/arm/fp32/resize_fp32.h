@@ -17,6 +17,9 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_RESIZE_H_
 
 #include <vector>
+#include <algorithm>
+#include "include/errorcode.h"
+#include "nnacl/fp32/resize_fp32.h"
 #include "src/lite_kernel.h"
 #include "src/runtime/kernel/arm/base/resize_base.h"
 
@@ -36,11 +39,11 @@ class ResizeCPUKernel : public ResizeBaseCPUKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
-  int RunImpl(int task_id);
+  virtual int RunImpl(int task_id);
   int MallocTmpBuffer();
   void FreeTmpBuffer();
 
- private:
+ protected:
   int *y_tops_ = nullptr;
   int *y_bottoms_ = nullptr;
   int *x_lefts_ = nullptr;

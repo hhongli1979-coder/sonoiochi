@@ -24,7 +24,7 @@ typedef struct SplitParameter {
   // primitive parameter
   OpParameter op_parameter_;
   int num_split_;
-  int split_sizes_[SPLIT_STRIDES_SIZE];
+  int *split_sizes_;
   int split_dim_;
 
   // shape correlative

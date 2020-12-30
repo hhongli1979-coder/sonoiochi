@@ -20,7 +20,7 @@
 #include <vector>
 #include <string>
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "nnacl/fp32/cast.h"
+#include "nnacl/fp32/cast_fp32.h"
 
 namespace mindspore::kernel {
 
@@ -31,15 +31,16 @@ class CastOpenCLKernel : public OpenCLKernel {
       : OpenCLKernel(parameter, inputs, outputs) {}
 
   ~CastOpenCLKernel() override = default;
+  int Prepare() override;
 
-  int Init() override;
+  int CheckSpecs() override;
+  void SetConstArgs() override;
+  void SetGlobalLocal() override;
 
   int Run() override;
 
  private:
   int GetKernelName(std::string *kernel_name, CastParameter *param);
-
-  cl::Kernel kernel_;
 };
 
 }  // namespace mindspore::kernel

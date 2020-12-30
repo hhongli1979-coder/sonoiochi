@@ -37,9 +37,9 @@ class Rel(Enum):
     GE = 6  # >=
     # scalar range check
     INC_NEITHER = 7  # (), include neither
-    INC_LEFT = 8     # [), include left
-    INC_RIGHT = 9    # (], include right
-    INC_BOTH = 10    # [], include both
+    INC_LEFT = 8  # [), include left
+    INC_RIGHT = 9  # (], include right
+    INC_BOTH = 10  # [], include both
     # collection in, not in
     IN = 11
     NOT_IN = 12
@@ -92,11 +92,46 @@ rel_strs = {
 }
 
 
+def _check_3d_int_or_tuple(arg_name, arg_value, prim_name, allow_five=False,
+                           ret_five=False, greater_zero=True):
+    """
+    Checks whether an argument is a positive int or tuple with 3 or 5(when allow_five is True) positive int elements.
+    """
+
+    def _raise_message():
+        raise ValueError(f"For '{prim_name}' attr '{arg_name}' should be an positive int number or a tuple of three "
+                         f"{'or five ' if allow_five else ''}positive int numbers, but got {arg_value}")
+
+    def _get_return_value():
+        if isinstance(arg_value, int):
+            ret = (1, 1, arg_value, arg_value, arg_value) if ret_five else (arg_value, arg_value, arg_value)
+        elif len(arg_value) == 3:
+            ret = (1, 1, arg_value[0], arg_value[1], arg_value[2]) if ret_five else arg_value
+        elif len(arg_value) == 5:
+            if not allow_five:
+                _raise_message()
+            ret = arg_value if ret_five else (arg_value[1], arg_value[2], arg_value[3])
+        else:
+            _raise_message()
+        return ret
+
+    Validator.check_value_type(arg_name, arg_value, (int, tuple), prim_name)
+    ret_value = _get_return_value()
+    for item in ret_value:
+        if isinstance(item, int) and not isinstance(item, bool):
+            if greater_zero and item > 0:
+                continue
+            if not greater_zero and item >= 0:
+                continue
+        _raise_message()
+    return tuple(ret_value)
+
+
 def check_number(arg_value, value, rel, arg_type=int, arg_name=None, prim_name=None):
     """
     Check argument integer.
 
-    Usage:
+    Example:
     - number = check_int(number, 0, Rel.GE, "number", None) # number >= 0
     """
     rel_fn = Rel.get_fns(rel)
@@ -125,7 +160,7 @@ def check_is_number(arg_value, arg_type, arg_name=None, prim_name=None):
     - number = check_is_number(number, int, "bias", "bias_class")
     """
     prim_name = f'in \'{prim_name}\'' if prim_name else ''
-    arg_name = f'\'{prim_name}\'' if arg_name else 'Input value'
+    arg_name = f'\'{arg_name}\'' if arg_name else 'Input value'
     if isinstance(arg_value, arg_type) and not isinstance(arg_value, bool):
         if math.isinf(arg_value) or math.isnan(arg_value) or np.isinf(arg_value) or np.isnan(arg_value):
             raise ValueError(f'{arg_name} {prim_name} must be legal float, but got `{arg_value}`.')
@@ -393,6 +428,17 @@ class Validator:
         return True
 
     @staticmethod
+    def check_file_name_by_regular(target, reg=None, flag=re.ASCII, prim_name=None):
+        """Check whether file name is legitimate."""
+        if reg is None:
+            reg = r"^[0-9a-zA-Z\_\-\.\/\\]+$"
+        if re.match(reg, target, flag) is None:
+            prim_name = f'in `{prim_name}`' if prim_name else ""
+            raise ValueError("'{}' {} is illegal, it should be match regular'{}' by flags'{}'".format(
+                target, prim_name, reg, flag))
+        return True
+
+    @staticmethod
     def check_pad_value_by_mode(pad_mode, padding, prim_name):
         """Validates value of padding according to pad_mode"""
         if pad_mode != 'pad' and padding != 0:
@@ -428,6 +474,7 @@ class Validator:
     @staticmethod
     def check_types_same_and_valid(args, valid_values, prim_name):
         """Checks whether the types of inputs are the same and valid."""
+
         def _check_type_valid(arg):
             arg_key, arg_val = arg
             elem_type = arg_val
@@ -494,6 +541,7 @@ class Validator:
                 raise TypeError(f'For \'{prim_name}\' type of `{arg2_name}` should be same as `{arg1_name}`,'
                                 f' but `{arg1_name}` is {arg1_type} and `{arg2_name}` is {arg2_type}.')
             return arg1
+
         reduce(_check_types_same, map(_check_argument_type, args.items()))
 
     @staticmethod
@@ -575,22 +623,40 @@ def _expand_tuple(n_dimensions):
     return convert
 
 
+def _check_data_type_valid(data, valid_type):
+    """Check data type valid."""
+    if valid_type is None:
+        return data is None
+    if isinstance(data, valid_type):
+        if hasattr(data, 'size') and data.size == 0:
+            msg = "Please provide non-empty data."
+            logger.error(msg)
+            raise ValueError(msg)
+        return True
+    return False
+
+
 def check_input_data(*data, data_class):
     """Input data check."""
     for item in data:
         if isinstance(item, (list, tuple)):
             for v in item:
                 check_input_data(v, data_class=data_class)
+        elif isinstance(item, dict):
+            for v in item.values():
+                check_input_data(v, data_class=data_class)
         else:
-            if not isinstance(item, data_class):
-                raise ValueError(f'Please provide as model inputs'
-                                 f' either a single'
-                                 f' or a list of {data_class.__name__},'
-                                 f' but got part data type is {str(type(item))}.')
-            if item.size() == 0:
-                msg = "Please provide non-empty data."
-                logger.error(msg)
-                raise ValueError(msg)
+            if isinstance(data_class, (tuple, list)):
+                ret = True in tuple(_check_data_type_valid(item, data_type) for data_type in data_class)
+            else:
+                ret = _check_data_type_valid(item, data_class)
+            if not ret:
+                data_class_str = tuple(i.__name__ if hasattr(i, '__name__') else i for i in data_class) \
+                                 if isinstance(data_class, (tuple, list)) else \
+                                 (data_class if data_class is None else data_class.__name__)
+                raise ValueError(f'Please provide as model inputs either a single or '
+                                 f'a tuple or a list or a dict of {data_class_str}, '
+                                 f'but got part data type is {item if item is None else type(item).__name__}.')
 
 
 def check_output_data(data):
@@ -625,6 +691,7 @@ def args_type_check(*type_args, **type_kwargs):
                     if value is not None and not isinstance(value, bound_types[name]):
                         raise TypeError('Argument {} must be {}'.format(name, bound_types[name]))
             return func(*args, **kwargs)
+
         return wrapper
 
     return type_check

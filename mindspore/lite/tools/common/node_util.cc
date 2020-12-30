@@ -50,17 +50,13 @@ static const std::vector<schema::PrimitiveType> nhwcOpList = {
   schema::PrimitiveType_BiasAdd,
   schema::PrimitiveType_InstanceNorm,
   schema::PrimitiveType_SpaceToDepth,
-  schema::PrimitiveType_DepthToSpace};
-
-static const std::vector<schema::PrimitiveType> nhwcOpDualInputList = {
-#ifdef SUPPORT_TRAIN
-  schema::PrimitiveType_Conv2DGradFilter, schema::PrimitiveType_BNGrad
-#endif
-};
+  schema::PrimitiveType_DepthToSpace,
+  schema::PrimitiveType_TopK};
 
 static const std::vector<schema::PrimitiveType> nhwcOpAllInputList = {
 #ifdef SUPPORT_TRAIN
-  schema::PrimitiveType_PoolingGrad, schema::PrimitiveType_ActivationGrad
+  schema::PrimitiveType_PoolingGrad, schema::PrimitiveType_ActivationGrad, schema::PrimitiveType_Conv2DGradFilter,
+  schema::PrimitiveType_BNGrad
 #endif
 };
 
@@ -70,11 +66,10 @@ static const std::vector<schema::PrimitiveType> fp32FullOpList = {
 
 static const std::vector<schema::PrimitiveType> int8NeedNhwcOpList = {};
 
-static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveType_Nchw2Nhwc,
-                                                              schema::PrimitiveType_Nhwc2Nchw,
-                                                              schema::PrimitiveType_Conv2D,
+static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveType_Conv2D,
                                                               schema::PrimitiveType_DepthwiseConv2D,
                                                               schema::PrimitiveType_Add,
+                                                              schema::PrimitiveType_Transpose,
                                                               schema::PrimitiveType_Pooling,
                                                               schema::PrimitiveType_Concat,
                                                               schema::PrimitiveType_SoftMax,
@@ -107,7 +102,6 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_BatchToSpace,
                                                               schema::PrimitiveType_BatchToSpaceND,
                                                               schema::PrimitiveType_Reduce,
-                                                              schema::PrimitiveType_Mean,
                                                               schema::PrimitiveType_Round,
                                                               schema::PrimitiveType_Floor,
                                                               schema::PrimitiveType_Ceil,
@@ -136,12 +130,23 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_DetectionPostProcess,
                                                               schema::PrimitiveType_Crop,
                                                               schema::PrimitiveType_PriorBox,
-                                                              schema::PrimitiveType_QuantDTypeCast};
+                                                              schema::PrimitiveType_QuantDTypeCast,
+                                                              schema::PrimitiveType_LayerNorm,
+                                                              schema::PrimitiveType_L2Norm};
 
 static const std::vector<schema::PrimitiveType> needInsertOpList = {
+#ifdef SUPPORT_TRAIN
+  schema::PrimitiveType_Eltwise, schema::PrimitiveType_Activation,   schema::PrimitiveType_Concat,
+  schema::PrimitiveType_Power,   schema::PrimitiveType_StridedSlice, schema::PrimitiveType_Split,
+  schema::PrimitiveType_Slice,   schema::PrimitiveType_Crop,         schema::PrimitiveType_Mul,
+  schema::PrimitiveType_Add
+#else
   schema::PrimitiveType_Eltwise, schema::PrimitiveType_Activation,   schema::PrimitiveType_Concat,
   schema::PrimitiveType_Power,   schema::PrimitiveType_StridedSlice, schema::PrimitiveType_Add,
-  schema::PrimitiveType_Split,   schema::PrimitiveType_Slice,        schema::PrimitiveType_Crop};
+  schema::PrimitiveType_Split,   schema::PrimitiveType_Slice,        schema::PrimitiveType_Crop,
+  schema::PrimitiveType_Mul,     schema::PrimitiveType_Maximum
+#endif
+};
 
 static const std::unordered_map<int, int> nc2NhAxisMap = {{0, 0}, {1, -1}, {2, 1}, {3, 2}};
 
@@ -152,8 +157,6 @@ std::vector<schema::PrimitiveType> GetInsertOpList() { return needInsertOpList; 
 std::vector<schema::PrimitiveType> Getfp32FullOpList() { return fp32FullOpList; }
 
 std::vector<schema::PrimitiveType> GetNhwcOpList() { return nhwcOpList; }
-
-std::vector<schema::PrimitiveType> GetNhwcDualInputOpList() { return nhwcOpDualInputList; }
 
 std::vector<schema::PrimitiveType> GetNhwcAllInputOpList() { return nhwcOpAllInputList; }
 
