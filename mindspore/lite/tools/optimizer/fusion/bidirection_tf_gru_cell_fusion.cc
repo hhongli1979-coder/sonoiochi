@@ -25,7 +25,6 @@
 namespace mindspore {
 namespace opt {
 namespace {
-constexpr size_t kWhileCommonInputsLength = 2;
 constexpr size_t kWhileUniqInputsLength = 6;
 constexpr size_t kCondNodesNum = 12;
 constexpr size_t kCondCNodesNum = 4;
@@ -54,9 +53,6 @@ BiDirectionTfGruCellFusion::BiDirectionTfGruCellFusion(const std::string &name, 
    * bw_while_inputs:
    * 0:cond 1:body 2:kernel_gate 3:bias_gate 4:cand_kernel 5:cand_bias
    */
-  for (size_t i = 0; i < kWhileCommonInputsLength; ++i) {
-    common_vars_.emplace_back(std::make_shared<Var>());
-  }
   for (size_t i = 0; i < kWhileUniqInputsLength; ++i) {
     fw_vars_.emplace_back(std::make_shared<Var>());
     bw_vars_.emplace_back(std::make_shared<Var>());
@@ -64,17 +60,16 @@ BiDirectionTfGruCellFusion::BiDirectionTfGruCellFusion(const std::string &name, 
   input_ = std::make_shared<Var>();
   input_length_ = std::make_shared<Var>();
   transpose_input_ = std::make_shared<Var>();
+  fw_init_state_ = std::make_shared<Var>();
+  bw_init_state_ = std::make_shared<Var>();
 }
 
 const BaseRef BiDirectionTfGruCellFusion::DefinePattern() const {
-  auto const1 = std::make_shared<CondVar>(IsParameterNode);
-  auto ele_shape = std::make_shared<CondVar>(IsParameterNode);
-
   // forward
   auto fw_max1 =
     VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_Reduce)), input_length_});
-  auto fw_max2 =
-    VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_Maximum)), const1, fw_max1});
+  auto fw_max2 = VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_Maximum)),
+                            std::make_shared<CondVar>(IsParameterNode), fw_max1});
 
   auto fw_shape =
     VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_Shape)), transpose_input_});
@@ -84,32 +79,33 @@ const BaseRef BiDirectionTfGruCellFusion::DefinePattern() const {
     VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_Minimum)), fw_stride, fw_max2});
 
   auto fw_reserve =
-    VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_TensorListReserve)), ele_shape,
-               fw_stride});
+    VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_TensorListReserve)),
+               std::make_shared<CondVar>(IsParameterNode), fw_stride});
   auto fw_from_tensor =
     VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_TensorListFromTensor)),
-               transpose_input_, ele_shape});
+               transpose_input_, std::make_shared<CondVar>(IsParameterNode)});
   auto is_fw_while = std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_While));
-  auto fw_while = VectorRef({is_fw_while, fw_vars_[0], fw_vars_[1], common_vars_[0], fw_stride, common_vars_[0],
-                             fw_reserve, common_vars_[1], fw_min, fw_from_tensor, input_length_});
+  auto fw_while = VectorRef({is_fw_while, fw_vars_[0], fw_vars_[1], std::make_shared<CondVar>(IsParameterNode),
+                             fw_stride, std::make_shared<CondVar>(IsParameterNode), fw_reserve, fw_init_state_, fw_min,
+                             fw_from_tensor, input_length_});
   fw_while.insert(fw_while.end(), fw_vars_.begin() + 2, fw_vars_.end());
-  fw_while.emplace_back(common_vars_[1]);
+  fw_while.emplace_back(std::make_shared<Var>());
   auto fw_get_item = VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_TupleGetItem)),
                                 fw_while, std::make_shared<Var>()});
   auto fw_stack = VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_TensorListStack)),
-                             fw_get_item, ele_shape});
-  auto fw_out_trans =
-    VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_Transpose)), fw_stack});
+                             fw_get_item, std::make_shared<CondVar>(IsParameterNode)});
+  auto fw_out_trans = VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_Transpose)),
+                                 fw_stack, std::make_shared<Var>()});
 
   // backward
   auto bw_reverse_seq = VectorRef(
     {std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_ReverseSequence)), input_, input_length_});
   auto bw_max1 =
     VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_Reduce)), input_length_});
-  auto bw_max2 =
-    VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_Maximum)), const1, bw_max1});
-  auto bw_trans =
-    VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_Transpose)), bw_reverse_seq});
+  auto bw_max2 = VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_Maximum)),
+                            std::make_shared<CondVar>(IsParameterNode), bw_max1});
+  auto bw_trans = VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_Transpose)),
+                             bw_reverse_seq, std::make_shared<Var>()});
   auto bw_shape =
     VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_Shape)), bw_trans});
   auto bw_stride =
@@ -117,22 +113,23 @@ const BaseRef BiDirectionTfGruCellFusion::DefinePattern() const {
   auto bw_min =
     VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_Minimum)), bw_stride, bw_max2});
   auto bw_reserve =
-    VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_TensorListReserve)), ele_shape,
-               bw_stride});
+    VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_TensorListReserve)),
+               std::make_shared<CondVar>(IsParameterNode), bw_stride});
   auto bw_from_tensor =
     VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_TensorListFromTensor)), bw_trans,
-               ele_shape});
+               std::make_shared<CondVar>(IsParameterNode)});
   auto is_bw_while = std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_While));
-  auto bw_while = VectorRef({is_bw_while, bw_vars_[0], bw_vars_[1], common_vars_[0], bw_stride, common_vars_[0],
-                             bw_reserve, common_vars_[1], bw_min, bw_from_tensor, input_length_});
+  auto bw_while = VectorRef({is_bw_while, bw_vars_[0], bw_vars_[1], std::make_shared<CondVar>(IsParameterNode),
+                             bw_stride, std::make_shared<CondVar>(IsParameterNode), bw_reserve, bw_init_state_, bw_min,
+                             bw_from_tensor, input_length_});
   bw_while.insert(bw_while.end(), bw_vars_.begin() + 2, bw_vars_.end());
-  bw_while.emplace_back(common_vars_[1]);
+  bw_while.emplace_back(std::make_shared<Var>());
   auto bw_get_item = VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_TupleGetItem)),
                                 bw_while, std::make_shared<Var>()});
   auto bw_stack = VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_TensorListStack)),
-                             bw_get_item, ele_shape});
-  auto bw_out_trans =
-    VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_Transpose)), bw_stack});
+                             bw_get_item, std::make_shared<CondVar>(IsParameterNode)});
+  auto bw_out_trans = VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_Transpose)),
+                                 bw_stack, std::make_shared<Var>()});
   auto bw_reverse1 =
     VectorRef({std::make_shared<CondVar>(std::bind(IsOpType, p1, schema::PrimitiveType_ReverseSequence)), bw_out_trans,
                input_length_});
@@ -416,10 +413,11 @@ STATUS BiDirectionTfGruCellFusion::ConvertBiasData(const AnfNodePtr &gate_bias, 
 }
 
 CNodePtr BiDirectionTfGruCellFusion::GetStackedHiddenState(const FuncGraphPtr &func_graph,
-                                                           const AnfNodePtr &hidden_state,
+                                                           const AnfNodePtr &fw_init_state,
+                                                           const AnfNodePtr &bw_init_state,
                                                            const std::string base_name) const {
   MS_ASSERT(func_graph);
-  MS_ASSERT(hidden_state);
+  MS_ASSERT(fw_init_state);
   auto stack_primitive = std::make_unique<schema::PrimitiveT>();
   std::unique_ptr<schema::StackT> attr = std::make_unique<schema::StackT>();
   attr->axis = 0;
@@ -427,9 +425,9 @@ CNodePtr BiDirectionTfGruCellFusion::GetStackedHiddenState(const FuncGraphPtr &f
   stack_primitive->value.value = attr.release();
   auto stack_cvalue = lite::PrimitiveC::Create(stack_primitive.release());
   auto value_node = NewValueNode(std::shared_ptr<lite::PrimitiveC>(stack_cvalue));
-  std::vector<AnfNodePtr> new_node_inputs = {value_node, hidden_state, hidden_state};
+  std::vector<AnfNodePtr> new_node_inputs = {value_node, fw_init_state, bw_init_state};
   auto new_node = func_graph->NewCNode(new_node_inputs);
-  new_node->set_abstract(hidden_state->abstract()->Clone());
+  new_node->set_abstract(fw_init_state->abstract()->Clone());
   new_node->set_fullname_with_scope("stack_hidden_" + base_name);
   return new_node;
 }
@@ -469,9 +467,11 @@ CNodePtr BiDirectionTfGruCellFusion::CreateBiDirectionGruNode(const FuncGraphPtr
   auto bw_cand_bias = utils::cast<AnfNodePtr>((*equiv)[bw_vars_[5]]);
   MS_ASSERT(bw_cand_bias);
 
-  auto hidden = utils::cast<AnfNodePtr>((*equiv)[common_vars_[1]]);
-  MS_ASSERT(hidden);
-  auto stacked_hidden = GetStackedHiddenState(func_graph, hidden, base_name);
+  auto fw_init_state = utils::cast<AnfNodePtr>((*equiv)[fw_init_state_]);
+  MS_ASSERT(fw_init_state != nullptr);
+  auto bw_init_state = utils::cast<AnfNodePtr>((*equiv)[bw_init_state_]);
+  MS_ASSERT(bw_init_state != nullptr);
+  auto stacked_hidden = GetStackedHiddenState(func_graph, fw_init_state, bw_init_state, base_name);
   if (stacked_hidden == nullptr) {
     return nullptr;
   }

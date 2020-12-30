@@ -161,16 +161,18 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
     inne_context_ptr->Init();
     const_fold_pm->AddPass(std::make_shared<opt::ConstFoldPass>(inne_context_ptr));
   }
-  const_fold_pm->AddPass(std::make_shared<opt::UpdateConv2DParamPass>());
+  auto update_conv2d_param_pass = std::make_shared<opt::UpdateConv2DParamPass>();
+  update_conv2d_param_pass->SetFmkType(config->fmk);
+  const_fold_pm->AddPass(update_conv2d_param_pass);
   fusion_pm->AddPass(std::make_shared<opt::ConvConvFusion>());
   convert_pm->AddPass(std::make_shared<opt::ClipConvertActivationPass>());
   if (config->fmk == lite::converter::FmkType_TFLITE) {
     convert_pm->AddPass(std::make_shared<opt::GroupDepthwiseOpConvertPass>());
     convert_pm->AddPass(std::make_shared<opt::TfliteInputsOrderExchangePass>());
   }
-  optimizer->AddPassManager(const_fold_pm);
   optimizer->AddPassManager(convert_pm);
   optimizer->AddPassManager(fusion_pm);
+  optimizer->AddPassManager(const_fold_pm);
   optimizer->AddPassManager(graph_pm);
   auto new_graph = optimizer->Optimize(old_graph);
   if (new_graph == nullptr) {
