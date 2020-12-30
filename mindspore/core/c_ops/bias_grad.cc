@@ -43,7 +43,7 @@ AbstractBasePtr BiasGradInfer(const abstract::AnalysisEnginePtr &, const Primiti
 
   //Infer shape
   auto inshape = CheckAndConvertUtils::ConvertShapePtrToShape("inshape", input_args[0]->BuildShape(), prim_name);
-  for (int i = 0; i < inshape.size() - 1; i++) {
+  for (size_t i = 0; i < inshape.size() - 1; i++) {
     inshape[i] = 1;
   }
 
