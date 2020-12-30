@@ -19,9 +19,11 @@ import stat
 import time
 
 import threading
+from inspect import isfunction
 import mindspore.context as context
 from mindspore import log as logger
 from mindspore import nn
+from mindspore.common import Tensor
 from mindspore._checkparam import Validator
 from mindspore.train._utils import _make_directory
 from mindspore.train.serialization import save_checkpoint, _save_graph
@@ -135,7 +137,8 @@ class CheckpointConfig:
                  keep_checkpoint_per_n_minutes=0,
                  integrated_save=True,
                  async_save=False,
-                 saved_network=None):
+                 saved_network=None,
+                 post_callback_func=None):
 
         if save_checkpoint_steps is not None:
             save_checkpoint_steps = Validator.check_non_negative_int(save_checkpoint_steps)
@@ -153,6 +156,10 @@ class CheckpointConfig:
                 not keep_checkpoint_max and not keep_checkpoint_per_n_minutes:
             raise ValueError("The input_param can't be all None or 0")
 
+        if post_callback_func is not None and not isfunction(post_callback_func):
+            raise ValueError(f"The post_callback_func must be function when it is not None, "
+                             f"but got {type(post_callback_func)}.")
+
         self._save_checkpoint_steps = save_checkpoint_steps
         self._save_checkpoint_seconds = save_checkpoint_seconds
         if self._save_checkpoint_steps and self._save_checkpoint_steps > 0:
@@ -169,6 +176,7 @@ class CheckpointConfig:
         self._integrated_save = Validator.check_bool(integrated_save)
         self._async_save = Validator.check_bool(async_save)
         self._saved_network = saved_network
+        self._post_callback_func = post_callback_func
 
     @property
     def save_checkpoint_steps(self):
@@ -205,13 +213,19 @@ class CheckpointConfig:
         """Get the value of _saved_network"""
         return self._saved_network
 
+    @property
+    def post_callback_func(self):
+        """Get the value of _post_callback_func."""
+        return self._post_callback_func
+
     def get_checkpoint_policy(self):
         """Get the policy of checkpoint."""
         checkpoint_policy = {'save_checkpoint_steps': self.save_checkpoint_steps,
                              'save_checkpoint_seconds': self.save_checkpoint_seconds,
                              'keep_checkpoint_max': self.keep_checkpoint_max,
                              'keep_checkpoint_per_n_minutes': self.keep_checkpoint_per_n_minutes,
-                             'saved_network': self.saved_network}
+                             'saved_network': self.saved_network,
+                             'post_callback_func': self.post_callback_func}
 
         return checkpoint_policy
 
@@ -226,12 +240,14 @@ class ModelCheckpoint(Callback):
         prefix (str): The prefix name of checkpoint files. Default: "CKP".
         directory (str): The path of the folder which will be saved in the checkpoint file. Default: None.
         config (CheckpointConfig): Checkpoint strategy configuration. Default: None.
+        has_trained_epoch: Trained epoch. Default: 0.
+        has_trained_step: Trained step. Default: 0.
 
     Raises:
         ValueError: If the prefix is invalid.
         TypeError: If the config is not CheckpointConfig type.
     """
-    def __init__(self, prefix='CKP', directory=None, config=None):
+    def __init__(self, prefix='CKP', directory=None, config=None, has_trained_epoch=0, has_trained_step=0):
         super(ModelCheckpoint, self).__init__()
         self._latest_ckpt_file_name = ""
         self._init_time = time.time()
@@ -257,10 +273,18 @@ class ModelCheckpoint(Callback):
                 raise TypeError("config should be CheckpointConfig type.")
             self._config = config
 
+        if has_trained_epoch is not None:
+            has_trained_epoch = Validator.check_non_negative_int(has_trained_epoch)
+
+        if has_trained_step is not None:
+            has_trained_step = Validator.check_non_negative_int(has_trained_step)
+
         # get existing checkpoint files
         self._manager = CheckpointManager()
         self._prefix = _chg_ckpt_file_name_if_same_exist(self._directory, self._prefix)
         self._graph_saved = False
+        self._has_trained_epoch = has_trained_epoch
+        self._has_trained_step = has_trained_step
 
     def step_end(self, run_context):
         """
@@ -358,8 +382,13 @@ class ModelCheckpoint(Callback):
                 cb_params.train_network.exec_checkpoint_graph()
 
             network = self._config.saved_network if self._config.saved_network is not None else cb_params.train_network
+            has_trained_epoch = self._has_trained_epoch + cb_params.cur_epoch_num
+            has_trained_step = self._has_trained_step + cb_params.cur_step_num
+            append_info = [{"name": "has_trained_epoch", "data": Tensor(has_trained_epoch)},
+                           {"name": "has_trained_step", "data": Tensor(has_trained_step)}]
             save_checkpoint(network, cur_file, self._config.integrated_save,
-                            self._config.async_save)
+                            self._config.async_save, append_info=append_info,
+                            post_callback_func=self._config.post_callback_func)
 
             self._latest_ckpt_file_name = cur_file
 
