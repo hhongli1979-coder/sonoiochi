@@ -35,6 +35,9 @@ class BiasGrad : public PrimitiveC {
   void set_axis(const std::vector<int64_t> &axis);
   std::vector<int64_t> get_axis() const;
 };
+AbstractBasePtr BiasGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const std::vector<AbstractBasePtr> &input_args);
+using PrimBiasGradPtr = std::shared_ptr<BiasGrad>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_BIASGRAD_H_
