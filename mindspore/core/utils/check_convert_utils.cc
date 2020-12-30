@@ -44,9 +44,9 @@ std::vector<int64_t> CheckAndConvertUtils::CheckPositiveVector(const std::string
   auto raise_message = [allow_four, prim_name, arg_value, arg_name]() -> void {
     std::ostringstream buffer;
     buffer << "For " << prim_name << " attr " << arg_name << " should be a positive vector of size two ";
-    if (allow_four) {
-      buffer << "or four ";
-    }
+//    if (allow_four) {
+//      buffer << "or four ";
+//    }
     buffer << " positive int numbers , but got [";
     for (auto item : arg_value) {
       buffer << item << ",";
