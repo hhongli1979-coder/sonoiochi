@@ -145,17 +145,17 @@ AbstractBasePtr DetectionPostProcessInfer(const abstract::AnalysisEnginePtr &, c
   //Infer shape
   auto max_detections = detection_prim->get_max_detections();
   auto max_classes_per_detection = detection_prim->get_max_classes_per_detection();
-  auto num_detected_boxes = max_classes_per_detection * max_classes_per_detection;
-  std::vector<int64_t> boxes_shape = {1, num_detected_boxes, 4};
-  std::vector<int64_t> class_shape = {1, num_detected_boxes};
-  std::vector<int64_t> num_shape = {1};
+  auto num_detected_boxes = max_detections * max_classes_per_detection;
+  std::vector<int64_t> output_boxes_shape = {1, num_detected_boxes, 4};
+  std::vector<int64_t> output_class_shape = {1, num_detected_boxes};
+  std::vector<int64_t> output_num_shape = {1};
 
   //Infer type
   auto output_type = TypeIdToType(kNumberTypeFloat32);
 
-  auto output0 = std::make_shared<abstract::AbstractTensor>(output_type, boxes_shape);
-  auto output1 = std::make_shared<abstract::AbstractTensor>(output_type, class_shape);
-  auto output2 = std::make_shared<abstract::AbstractTensor>(output_type, num_shape);
+  auto output0 = std::make_shared<abstract::AbstractTensor>(output_type, output_boxes_shape);
+  auto output1 = std::make_shared<abstract::AbstractTensor>(output_type, output_class_shape);
+  auto output2 = std::make_shared<abstract::AbstractTensor>(output_type, output_num_shape);
   AbstractBasePtrList output = {output0, output1, output1, output2};
   return std::make_shared<abstract::AbstractTuple>(output);
 }
