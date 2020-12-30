@@ -342,6 +342,8 @@ inline const PrimitivePtr kPrimInDict = std::make_shared<Primitive>("in_dict");
 inline const PrimitivePtr kPrimNotInDict = std::make_shared<Primitive>("not_in_dict");
 inline const PrimitivePtr kPrimIsConsant = std::make_shared<Primitive>("is_constant");
 inline const PrimitivePtr kPrimEquivFormat = std::make_shared<Primitive>("EquivFormat");
+inline const PrimitivePtr kPrimLshProjection = std::make_shared<Primitive>("LshProjection");
+inline const PrimitivePtr kPrimHashtableLookup = std::make_shared<Primitive>("HashtableLookup");
 
 // Structures
 inline const PrimitivePtr kPrimMakeList = std::make_shared<Primitive>("make_list");

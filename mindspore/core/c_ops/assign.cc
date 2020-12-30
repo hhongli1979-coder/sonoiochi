@@ -42,7 +42,8 @@ TypePtr AssignInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
 
 AbstractBasePtr AssignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(AssignInferType(primitive, input_args));
+  std::vector<int64_t> shape;
+  return std::make_shared<abstract::AbstractTensor>(AssignInferType(primitive, input_args), shape);
 }
 
 REGISTER_PRIMITIVE_EVAL_IMPL(Assign, prim::kPrimAssign, AssignInfer);

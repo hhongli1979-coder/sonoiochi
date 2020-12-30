@@ -59,6 +59,12 @@ TypePtr AssertInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   return TypeIdToType(kNumberTypeInt32);
 }
 
+AbstractBasePtr AssertInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(AssertInferType(primitive, input_args),
+                                                    AssertInferShape(primitive, input_args)->shape());
+}
+
 REGISTER_PRIMITIVE_EVAL_IMPL(Assert, prim::kPrimAssert, AssertInfer);
 REGISTER_PRIMITIVE_C(kNameAssert, Assert);
 }  // namespace mindspore
