@@ -18,9 +18,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void Assert::Init(const int64_t summarize) {
-  set_summarize(summarize);
-}
+void Assert::Init(const int64_t summarize) { set_summarize(summarize); }
 
 void Assert::set_summarize(const int64_t summarize) { this->AddAttr(kSummarize, MakeValue(summarize)); }
 
@@ -29,7 +27,8 @@ int64_t Assert::get_summarize() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-abstract::ShapePtr AssertInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+namespace {
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto Assert_prim = primitive->cast<PrimAssertPtr>();
   MS_EXCEPTION_IF_NULL(Assert_prim);
@@ -43,12 +42,12 @@ abstract::ShapePtr AssertInferShape(const PrimitivePtr &primitive, const std::ve
   return std::make_shared<abstract::Shape>(output_shape);
 }
 
-TypePtr AssertInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto Assert_prim = prim->cast<PrimAssertPtr>();
   MS_EXCEPTION_IF_NULL(Assert_prim);
   auto op_name = Assert_prim->name();
-  auto condition =input_args[0]->BuildType();
+  auto condition = input_args[0]->BuildType();
   std::set<TypePtr> local_bool = {TypeIdToType(kNumberTypeBool)};
   std::map<std::string, TypePtr> args = {{"condition", condition}};
   CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, local_bool, op_name);
@@ -58,7 +57,13 @@ TypePtr AssertInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   }
   return TypeIdToType(kNumberTypeInt32);
 }
+}  // namespace
 
+AbstractBasePtr AssertInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
+                                                    InferShape(primitive, input_args)->shape());
+}
 REGISTER_PRIMITIVE_EVAL_IMPL(Assert, prim::kPrimAssert, AssertInfer);
 REGISTER_PRIMITIVE_C(kNameAssert, Assert);
 }  // namespace mindspore
