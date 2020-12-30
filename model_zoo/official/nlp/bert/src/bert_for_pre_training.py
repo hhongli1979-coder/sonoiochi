@@ -416,7 +416,9 @@ class BertTrainOneStepWithLossScaleCell(nn.Cell):
         grads = self.hyper_map(F.partial(grad_scale, scaling_sens * self.degree), grads)
         grads = self.hyper_map(F.partial(clip_grad, GRADIENT_CLIP_TYPE, GRADIENT_CLIP_VALUE), grads)
         if not self.gpu_target:
-            self.get_status(init)
+            init = F.depend(init, grads)
+            get_status = self.get_status(init)
+            init = F.depend(init, get_status)
             flag_sum = self.reduce_sum(init, (0,))
         else:
             flag_sum = self.hyper_map(F.partial(_grad_overflow), grads)
