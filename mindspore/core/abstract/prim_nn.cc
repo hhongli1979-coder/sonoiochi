@@ -304,6 +304,29 @@ AbstractBasePtr InferImplBiasAddGrad(const AnalysisEnginePtr &, const PrimitiveP
   return ret;
 }
 
+AbstractBasePtr InferImplBiasSubGrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const AbstractBasePtrList &args_spec_list) {
+  // Inputs: at least one tensor(y_backprop)
+  // Outputs: dbias
+  if (args_spec_list.empty()) {
+    MS_LOG(EXCEPTION) << primitive->name() << " evaluator at least has 1 parameters, while the input size is "
+                      << args_spec_list.size() << ".";
+  }
+
+  MS_EXCEPTION_IF_NULL(args_spec_list[0]);
+  ShapePtr shape_y = dyn_cast<Shape>(args_spec_list[0]->GetShapeTrack());
+  MS_EXCEPTION_IF_NULL(shape_y);
+  ShapeVector y_dims = shape_y->shape();
+  if (y_dims.size() < 2) {
+    MS_LOG(EXCEPTION) << primitive->name() << " input y backprop, dim should >= 2, while " << y_dims.size() << ".";
+  }
+  ShapeVector bias_dims = {y_dims[1]};
+  ShapePtr ret_shape = std::make_shared<Shape>(bias_dims);
+  AbstractBasePtr ret = args_spec_list[0]->Broaden();
+  ret->set_shape(ret_shape);
+  return ret;
+}
+
 AbstractBasePtr InferImplRelu(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const AbstractBasePtrList &args_spec_list) {
   // Inputs: a tensor.
