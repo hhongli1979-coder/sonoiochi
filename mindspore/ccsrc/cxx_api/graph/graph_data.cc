@@ -20,8 +20,15 @@
 #endif
 
 namespace mindspore::api {
+Graph::GraphData::GraphData(const GraphData &other) {
+  func_graph_ = other.func_graph_;
+  om_data_ = other.om_data_;
+  onnx_model_ = other.onnx_model_;
+  model_type_ = other.model_type_;
+}
+
 Graph::GraphData::GraphData(const FuncGraphPtr &func_graph, enum ModelType model_type)
-    : func_graph_(nullptr), om_data_(), model_type_(ModelType::kUnknownType) {
+    : func_graph_(nullptr), om_data_(), onnx_model_(), model_type_(ModelType::kUnknownType) {
   if (model_type != ModelType::kMindIR) {
     MS_LOG(EXCEPTION) << "Invalid ModelType " << model_type;
   }
@@ -30,7 +37,7 @@ Graph::GraphData::GraphData(const FuncGraphPtr &func_graph, enum ModelType model
 }
 
 Graph::GraphData::GraphData(Buffer om_data, enum ModelType model_type)
-    : func_graph_(nullptr), om_data_(), model_type_(ModelType::kUnknownType) {
+    : func_graph_(nullptr), om_data_(), onnx_model_(), model_type_(ModelType::kUnknownType) {
   if (model_type != ModelType::kOM) {
     MS_LOG(EXCEPTION) << "Invalid ModelType " << model_type;
   }
@@ -53,6 +60,16 @@ Graph::GraphData::GraphData(Buffer om_data, enum ModelType model_type)
 #endif
 }
 
+// add common constructor
+Graph::GraphData::GraphData(std::string onnx_model, enum ModelType model_type)
+    : func_graph_(nullptr), om_data_(), onnx_model_(), model_type_(ModelType::kUnknownType) {
+  if (model_type != ModelType::kONNX) {
+    MS_LOG(EXCEPTION) << "Invalid ModelType " << model_type;
+  }
+  onnx_model_ = onnx_model;
+  model_type_ = model_type;
+}
+
 Graph::GraphData::~GraphData() {}
 
 FuncGraphPtr Graph::GraphData::GetFuncGraph() const {
@@ -71,5 +88,13 @@ Buffer Graph::GraphData::GetOMData() const {
   }
 
   return om_data_;
+}
+
+std::string Graph::GraphData::GetOnnxModel() const {
+  if (model_type_ != ModelType::kONNX) {
+    MS_LOG(ERROR) << "Invalid ModelType " << model_type_;
+    return "";
+  }
+  return onnx_model_;
 }
 }  // namespace mindspore::api

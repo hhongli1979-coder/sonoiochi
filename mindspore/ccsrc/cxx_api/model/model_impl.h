@@ -60,6 +60,10 @@ class ModelImpl {
     return graph_data->GetFuncGraph();
   }
 
+  const std::shared_ptr<Graph::GraphData> GetGraphData() {
+    return graph_->graph_data_;
+  }
+
   std::shared_ptr<Graph> graph_;
 
  private:

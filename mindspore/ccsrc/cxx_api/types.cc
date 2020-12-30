@@ -15,12 +15,14 @@
  */
 #include "include/api/types.h"
 #include <numeric>
+#include <map>
 #include "securec/include/securec.h"
 #include "utils/utils.h"
 
 namespace mindspore::api {
 const char *kDeviceTypeAscend310 = "Ascend310";
 const char *kDeviceTypeAscend910 = "Ascend910";
+const char *kDeviceTypeGPU = "GPU";
 
 class DataImpl {
  public:

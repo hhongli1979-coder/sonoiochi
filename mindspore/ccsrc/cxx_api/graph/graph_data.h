@@ -29,9 +29,13 @@ class Graph::GraphData {
  public:
   GraphData();
 
+  GraphData(const GraphData &);
+
   explicit GraphData(const FuncGraphPtr &func_graph, enum ModelType model_type = kMindIR);
 
-  GraphData(Buffer om_data, enum ModelType model_type);
+  explicit GraphData(Buffer om_data, enum ModelType model_type);
+
+  explicit GraphData(std::string onnx_model, enum ModelType model_type = kONNX);
 
   ~GraphData();
 
@@ -41,9 +45,12 @@ class Graph::GraphData {
 
   Buffer GetOMData() const;
 
+  std::string GetOnnxModel() const;
+
  private:
   FuncGraphPtr func_graph_;
   Buffer om_data_;
+  std::string onnx_model_;
   enum ModelType model_type_;
 };
 }  // namespace mindspore::api
