@@ -28,7 +28,7 @@ namespace mindspore {
 void Elu::Init(const float alpha) { this->set_alpha(alpha); }
 
 void Elu::set_alpha(const float alpha) {
-  AddAttr(kAlpha, MakeValue(CheckAndConvertUtils::CheckValue(kAlpha, alpha, kEqual, (float)1.0, name())));
+  AddAttr(kAlpha, MakeValue(CheckAndConvertUtils::CheckValue<float>(kAlpha, alpha, kEqual, 1.0, name())));
 }
 
 float Elu::get_alpha() const {

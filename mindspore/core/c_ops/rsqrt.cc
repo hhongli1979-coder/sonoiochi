@@ -25,12 +25,13 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto rsqrt_prim = primitive->cast<PrimRsqrtPtr>();
   MS_EXCEPTION_IF_NULL(rsqrt_prim);
   auto prim_name = rsqrt_prim->name();
-  //CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 1, prim_name);
+  // CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 1, prim_name);
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("in_shape", input_args[0]->GetShapeTrack(), prim_name);
   CheckAndConvertUtils::CheckInteger("input shape", in_shape.size(), kEqual, 1, prim_name);
   return std::make_shared<abstract::Shape>(in_shape);
@@ -46,9 +47,10 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
   return TypeIdToType(infer_type);
 }
+}  // namespace
 
 AbstractBasePtr RsqrtInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args) {
+                           const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
                                                     InferShape(primitive, input_args)->shape());
 }
