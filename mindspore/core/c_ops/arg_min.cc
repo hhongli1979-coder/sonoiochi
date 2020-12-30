@@ -50,7 +50,7 @@ AbstractBasePtr ArgMinInfer(const abstract::AnalysisEnginePtr &, const Primitive
     axis += x_rank;
   }
   std::vector<int64_t> out_shape;
-  for (int i=0; i<x_rank; i++) {
+  for (size_t i=0; i<x_rank; i++) {
     if (i != axis) {
       out_shape.push_back(x_shape[i]);
     }
