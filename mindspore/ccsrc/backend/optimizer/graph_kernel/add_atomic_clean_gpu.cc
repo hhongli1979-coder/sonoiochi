@@ -294,7 +294,6 @@ void AtomicCleanInsertter::ProcessOriginCNode(const AnfNodePtr &composite_node, 
 
 void AtomicCleanInsertter::AddDepend(const FuncGraphPtr &main_graph, const AnfNodePtr &clean_node,
                                      const AnfNodePtr &composite_node, const AnfNodePtr &user_node, int index) {
-  // Create depend node to hold new control depend node.
   AnfNodePtrList d_inputs = {NewValueNode(prim::kPrimDepend), clean_node, composite_node};
   auto depend_cnode = main_graph->NewCNode(d_inputs);
   depend_cnode->set_abstract(clean_node->abstract());
@@ -305,20 +304,25 @@ void AtomicCleanInsertter::AddDepend(const FuncGraphPtr &main_graph, const AnfNo
   user_cnode->set_input(index, depend_cnode);
 }
 
-AnfNodePtr AtomicCleanInsertter::AddControlDepend(const FuncGraphPtr &main_graph, const AnfNodePtr &prior_node,
-                                                  const AnfNodePtr &behind_node, const AnfNodePtr &patron_node) {
-  // Create control depend, first input is composite op, second is user
-  AnfNodePtrList cd_inputs = {NewValueNode(prim::kPrimControlDepend), prior_node, behind_node};
-  auto control_depend_cnode = main_graph->NewCNode(cd_inputs);
-  main_graph->AddNode(control_depend_cnode);
+void AtomicCleanInsertter::AddExecutionOrder(const FuncGraphPtr &main_graph, const AnfNodePtr &prior_node,
+                                             const AnfNodePtr &behind_node) {
+  // Keep execution order, first input is composite op, second is user.
+  auto u = NewValueNode(kUMonad);
+  u->set_abstract(kUMonad->ToAbstract());
+  AnfNodePtrList prior_inputs = {NewValueNode(prim::kPrimUpdateState), u, prior_node};
+  auto prior_u = main_graph->NewCNode(prior_inputs);
+  main_graph->AddNode(prior_u);
 
-  // Create depend node to hold new control depend node.
-  AnfNodePtrList d_inputs = {NewValueNode(prim::kPrimDepend), patron_node, control_depend_cnode};
-  auto depend_cnode = main_graph->NewCNode(d_inputs);
-  depend_cnode->set_abstract(patron_node->abstract());
-  main_graph->AddNode(depend_cnode);
+  // Replace the input of behind_node.
+  // prior_node and behind_node are both CNode here.
+  if (!behind_node->isa<CNode>()) {
+    MS_LOG(EXCEPTION) << "behind_node is not CNode.";
+  }
+  AnfNodePtrList load_inputs = {NewValueNode(prim::kPrimLoad), behind_node->cast<CNodePtr>()->input(1), prior_u};
+  auto load = main_graph->NewCNode(load_inputs);
+  main_graph->AddNode(load);
 
-  return depend_cnode;
+  behind_node->cast<CNodePtr>()->set_input(1, load);
 }
 
 std::tuple<AnfNodePtr, AnfNodePtr, int> AtomicCleanInsertter::FindPatronNode(const KernelGraphPtr &main_graph) {
@@ -549,7 +553,7 @@ bool AtomicCleanInsertter::Run(const FuncGraphPtr &func_graph) {
     if (!to_process_order_.empty()) {
       auto [patron_node, patron_user, user_index] = FindPatronNode(kernel_graph);
       for (const auto &[prior, behind] : to_process_order_) {
-        patron_node = AddControlDepend(kernel_graph, prior, behind, patron_node);
+        AddExecutionOrder(kernel_graph, prior, behind);
       }
       PostprocessForLastPatron(patron_node, patron_user, user_index);
     }
