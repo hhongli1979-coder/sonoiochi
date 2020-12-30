@@ -28,6 +28,7 @@ j* you may not use this file except in compliance with the License.
 #include "src/runtime/opencl/opencl_wrapper.h"
 #include "src/runtime/opencl/opencl_allocator.h"
 #include "schema/gpu_cache_generated.h"
+#define EXT_ARM_IMPORT_MEMORY_HOST "cl_arm_import_memory_host"
 
 namespace mindspore::lite::opencl {
 
@@ -151,6 +152,11 @@ class OpenCLRuntime {
   void StoreCache();
   bool isProfiling() const { return profiling_; }
   void SetProfiling(bool profiling) { profiling_ = profiling; }
+  bool IsExtensionEnabled(std::string ext) {
+    return std::find(supported_extensions_.begin(), supported_extensions_.end(), ext) != supported_extensions_.end();
+  }
+  cl::Buffer *CreateSharedMemoryBuffer(size_t size, void *host_ptr);
+  uint GetCacheLineSize() const { return cache_line_size_; }
 
  private:
   static OpenCLRuntime *GetInstance();
@@ -194,6 +200,8 @@ class OpenCLRuntime {
   bool enable_cache_{false};
   TuningMode tuning_mode_{TuningMode::DEFAULT};
   bool profiling_{false};
+  std::vector<std::string> supported_extensions_;
+  uint cache_line_size_{0};
 };
 
 class OpenCLRuntimeWrapper {

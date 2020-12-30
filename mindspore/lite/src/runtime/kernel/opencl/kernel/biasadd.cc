@@ -77,7 +77,7 @@ int BiasAddOpenCLKernel::InitWeights() {
     img_dtype = CL_HALF_FLOAT;
   }
   std::vector<size_t> img_size{size_t(div_ci), 1, img_dtype};
-  BiasAdd_ = allocator->Malloc(div_ci * C4NUM * fp_size, img_size);
+  BiasAdd_ = allocator->Malloc(div_ci * C4NUM * fp_size, lite::opencl::MemType::IMG, img_size);
   BiasAdd_ = allocator->MapBuffer(BiasAdd_, CL_MAP_WRITE, nullptr, true);
   memset(BiasAdd_, 0x00, div_ci * C4NUM * fp_size);
   memcpy(BiasAdd_, in_tensors_[1]->data_c(), C * fp_size);

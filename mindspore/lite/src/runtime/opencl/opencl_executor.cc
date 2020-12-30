@@ -58,7 +58,7 @@ int OpenCLExecutor::RunOrTune(std::vector<Tensor *> &inputs, std::vector<Tensor 
           MS_LOG(ERROR) << "GetImageSize failed";
           return ret;
         }
-        auto data_ptr = allocator_->Malloc(output->Size(), img_size);
+        auto data_ptr = allocator_->Malloc(output->Size(), MemType::IMG, img_size);
         if (data_ptr == nullptr) {
           MS_LOG(ERROR) << "Malloc data failed";
           return RET_ERROR;

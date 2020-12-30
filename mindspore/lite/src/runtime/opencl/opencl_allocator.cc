@@ -44,11 +44,11 @@ void OpenCLAllocator::UnLock() {
   }
 }
 
-void *OpenCLAllocator::MinimumFit(size_t size, const std::vector<size_t> &img_size) {
+void *OpenCLAllocator::MinimumFit(size_t size, const std::vector<size_t> &img_size, MemType type) {
   auto iter = free_list_.lower_bound(size);
   while (iter != free_list_.end() && (iter->second->size_ >= size) && (iter->second->size_ < (size << shift_factor_))) {
     auto mem_buf = iter->second;
-    bool is_match{mem_buf->img_size.size() == img_size.size()};
+    bool is_match{mem_buf->img_size.size() == img_size.size() && mem_buf->type == type};
     for (int i = 0; i < img_size.size() && is_match; ++i) {
       is_match &= img_size[i] == mem_buf->img_size[i];
       is_match &= mem_buf->device_ptr_ != nullptr;
@@ -127,11 +127,15 @@ void *OpenCLAllocator::CreateImage2D(size_t size, const std::vector<size_t> &img
   return host_ptr;
 }
 
-void *OpenCLAllocator::Malloc(size_t size) { return Malloc(size, std::vector<size_t>{}); }
+void *OpenCLAllocator::Malloc(size_t size) { return Malloc(size, MemType::SHARED); }
 
-void *OpenCLAllocator::Malloc(size_t size, const std::vector<size_t> &img_size, void *data) {
+void *OpenCLAllocator::Malloc(size_t size, MemType type, const std::vector<size_t> &img_size, void *data) {
   auto svm_capabilities = ocl_runtime_->GetSVMCapabilities();
+  auto enable_arm_import_memory = ocl_runtime_->IsExtensionEnabled(EXT_ARM_IMPORT_MEMORY_HOST);
   MS_ASSERT(img_size.size() == 0 || img_size.size() == 3);
+  if (type == MemType::SHARED && !enable_arm_import_memory) {
+    type = MemType::BUF;
+  }
   if (!img_size.empty()) {
     size_t dtype_size = img_size[2] == CL_FLOAT ? sizeof(cl_float4) : sizeof(cl_half4);
     uint32_t image_alignment = ocl_runtime_->GetImagePitchAlignment();
@@ -142,7 +146,7 @@ void *OpenCLAllocator::Malloc(size_t size, const std::vector<size_t> &img_size, 
     return nullptr;
   }
   Lock();
-  void *host_ptr = MinimumFit(size, img_size);
+  void *host_ptr = MinimumFit(size, img_size, type);
   if (host_ptr != nullptr && data == nullptr) {
     UnLock();
     return host_ptr;
@@ -162,27 +166,40 @@ void *OpenCLAllocator::Malloc(size_t size, const std::vector<size_t> &img_size, 
     flags |= (svm_capabilities & CL_DEVICE_SVM_ATOMICS) ? CL_MEM_SVM_ATOMICS : 0;
     host_ptr = clSVMAlloc((*ocl_runtime_->Context())(), flags, size, 0);
   } else {
-    flags |= (data == nullptr) ? CL_MEM_ALLOC_HOST_PTR : CL_MEM_COPY_HOST_PTR;
-    if (img_size.empty() || data == nullptr) {
-      host_ptr = CreateBuffer(size, data, flags, &buffer);
+    if (type == MemType::SHARED) {
+      size = UP_ROUND(size, ocl_runtime_->GetCacheLineSize());
+      host_ptr = malloc(size);
       if (host_ptr == nullptr) {
         UnLock();
         return nullptr;
       }
-    }
-    if (!img_size.empty()) {
-      void *host_ptr_im = CreateImage2D(size, img_size, data, flags, data != nullptr, &buffer, &image);
-      if (data != nullptr && host_ptr_im == nullptr) {
-        UnLock();
-        return nullptr;
+      buffer = ocl_runtime_->CreateSharedMemoryBuffer(size, host_ptr);
+    } else {
+      flags |= (data == nullptr) ? CL_MEM_ALLOC_HOST_PTR : CL_MEM_COPY_HOST_PTR;
+      if (img_size.empty() || data == nullptr) {
+        host_ptr = CreateBuffer(size, data, flags, &buffer);
+        if (host_ptr == nullptr) {
+          UnLock();
+          return nullptr;
+        }
       }
-      host_ptr = (data != nullptr) ? host_ptr_im : host_ptr;
+      if (!img_size.empty()) {
+        void *host_ptr_im = CreateImage2D(size, img_size, data, flags, data != nullptr, &buffer, &image);
+        if (data != nullptr && host_ptr_im == nullptr) {
+          UnLock();
+          return nullptr;
+        }
+        host_ptr = (data != nullptr) ? host_ptr_im : host_ptr;
+      }
     }
   }
   MemBuf *mem_buf = new (std::nothrow) MemBuf;
   if (mem_buf == nullptr) {
     delete buffer;
     delete image;
+    if (type == MemType::SHARED) {
+      free(host_ptr);
+    }
     UnLock();
     return nullptr;
   }
@@ -191,6 +208,7 @@ void *OpenCLAllocator::Malloc(size_t size, const std::vector<size_t> &img_size, 
   mem_buf->host_ptr_ = host_ptr;
   mem_buf->image_ptr_ = static_cast<void *>(image);
   mem_buf->img_size = img_size;
+  mem_buf->type = type;
   allocated_list_[host_ptr] = mem_buf;
   UnLock();
   std::string type_name = img_size.empty() ? "buffer" : "Image2D";
@@ -283,6 +301,10 @@ void OpenCLAllocator::ClearMemList(T *list) {
         delete image;
         it->second->image_ptr_ = nullptr;
       }
+      if (it->second->type == MemType::SHARED) {
+        free(it->second->host_ptr_);
+        it->second->host_ptr_ = nullptr;
+      }
     }
     delete it->second;
   }
@@ -321,6 +343,10 @@ void *OpenCLAllocator::MapBuffer(void *host_ptr, int flags, void *command_queue,
     return nullptr;
   }
 
+  if (it->second->type == MemType::SHARED) {
+    UnLock();
+    return host_ptr;
+  }
   if (it->second->map_flags) {
     UnLock();
     MS_LOG(WARNING) << "Host ptr " << host_ptr << " has mapped";
@@ -367,6 +393,9 @@ int OpenCLAllocator::UnmapBuffer(void *host_ptr, void *command_queue) {
   if (it == allocated_list_.end()) {
     MS_LOG(ERROR) << "Map buffer failed, can not found buffer :" << host_ptr;
     return RET_ERROR;
+  }
+  if (it->second->type == MemType::SHARED) {
+    return RET_OK;
   }
   if (it->second->map_flags) {
     it->second->map_flags = false;
