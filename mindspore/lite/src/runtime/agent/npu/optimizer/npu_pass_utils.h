@@ -35,10 +35,24 @@ class NPUPassUtils {
                            const std::vector<kernel::LiteKernel *> &out_kernels,
                            const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors);
 
- private:
-  static PrimitiveC *CreateNchw2NhwcPrimitive();
+  static void UpdateNH2NCTransNodePreKernel(kernel::LiteKernel *pre_kernel, kernel::LiteKernel *trans_kernel,
+                                            kernel::LiteKernel *kernel);
 
-  static PrimitiveC *CreateNhwc2NchwPrimitive();
+  static void UpdateNC2NHTransNodePreKernel(kernel::LiteKernel *kernel, kernel::LiteKernel *trans_kernel,
+                                            kernel::LiteKernel *post_kernel);
+
+  static void UpdateNH2NCTransNodeAfterKernel(kernel::LiteKernel *kernel, kernel::LiteKernel *trans_kernel,
+                                              kernel::LiteKernel *pre_kernel);
+
+  static void UpdateNC2NHTransNodeAfterKernel(kernel::LiteKernel *kernel, kernel::LiteKernel *trans_kernel,
+                                              kernel::LiteKernel *post_kernel);
+
+  static bool IsNhwc2Nchw(const kernel::LiteKernel *kernel);
+
+  static bool IsNchw2Nhwc(const kernel::LiteKernel *kernel);
+
+ private:
+  static PrimitiveC *CreateTransposePrimitive();
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_AGENT_NPU_OPTIMIZER_NPU_PASS_UTILS_H_

@@ -15,24 +15,25 @@
  */
 #ifndef MINDSPORE_CCSRC_CXX_API_GRAPH_MS_GPU_GRAPH_IMPL_H
 #define MINDSPORE_CCSRC_CXX_API_GRAPH_MS_GPU_GRAPH_IMPL_H
-#include <functional>
-#include <map>
 #include <string>
 #include <vector>
-#include <memory>
 #include <utility>
+#include <memory>
+#include <NvInfer.h>
+#include <NvOnnxParserRuntime.h>
 #include "include/api/status.h"
 #include "include/api/graph.h"
 #include "cxx_api/graph/graph_impl.h"
 #include "backend/session/session_basic.h"
 #include "ir/anf.h"
 #include "cxx_api/model/model_impl.h"
+#include "cxx_api/graph/gpu/trt/engine_context.h"
 
 namespace mindspore::api {
 class GPUGraphImpl : public GraphCell::GraphImpl {
  public:
   GPUGraphImpl();
-  ~GPUGraphImpl() override;
+  ~GPUGraphImpl() override = default;
 
   Status Run(const std::vector<Buffer> &inputs, std::vector<Buffer> *outputs) override;
   Status Load() override;
@@ -43,22 +44,24 @@ class GPUGraphImpl : public GraphCell::GraphImpl {
 
  private:
   Status InitEnv();
-  Status FinalizeEnv();
-  Status CompileGraph(const std::shared_ptr<FuncGraph> &funcGraphPtr);
-  Status CheckModelInputs(const std::vector<tensor::TensorPtr> &inputs) const;
-  std::vector<tensor::TensorPtr> RunGraph(const std::vector<tensor::TensorPtr> &inputs);
-  Status ExecuteModel(const std::vector<Buffer> &inputs, std::vector<Buffer> *outputs);
-
-  std::shared_ptr<session::SessionBasic> session_impl_;
-  uint32_t graph_id_;
+  Status LoadOnnxModel();
   std::string device_type_;
   uint32_t device_id_;
   std::vector<tensor::TensorPtr> inputs_;
   std::vector<tensor::TensorPtr> outputs_;
   std::vector<std::string> input_names_;
   std::vector<std::string> output_names_;
-  bool init_flag_;
   bool load_flag_;
+
+  // tensor-rt
+  uint32_t batch_size_;
+  uint32_t workspace_size_;
+  std::shared_ptr<nvinfer1::IBuilder> builder_;
+  std::shared_ptr<nvinfer1::INetworkDefinition> network_;
+  std::shared_ptr<nvonnxparser::IParser> parser_;
+  std::shared_ptr<nvinfer1::IBuilderConfig> config_;
+  std::shared_ptr<nvinfer1::ICudaEngine> engine_;
+  std::shared_ptr<trt::EngineContext> context_;
 };
 }  // namespace mindspore::api
 #endif  // MINDSPORE_CCSRC_CXX_API_GRAPH_MS_GPU_GRAPH_IMPL_H

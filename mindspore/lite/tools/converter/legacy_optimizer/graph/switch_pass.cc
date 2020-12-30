@@ -16,6 +16,7 @@
 
 #include <vector>
 #include <map>
+#include <set>
 #include <algorithm>
 #include "tools/converter/legacy_optimizer/graph/switch_pass.h"
 #include "src/common/log_adapter.h"
@@ -47,10 +48,14 @@ STATUS SwitchPass::Run(mindspore::schema::MetaGraphT *graph) {
 
 STATUS SingleSwitchPass::DoubleSwitchOutput() {
   origin_switch_output_tensor_indices_ = switch_node_->outputIndex;
-  MS_ASSERT(origin_switch_output_tensor_indices_.size() == cond_partial_node_->inputIndex.szie());
+  if (origin_switch_output_tensor_indices_.size() != first_partial_node_->inputIndex.size()) {
+    MS_LOG(ERROR) << "switch node: " << switch_node_->name << " input or output number is not right.";
+    return RET_ERROR;
+  }
+  MS_ASSERT(origin_switch_output_tensor_indices_.size() == first_partial_node_->inputIndex.szie());
   for (size_t i = 0; i < origin_switch_output_tensor_indices_.size(); i++) {
     auto &switch_out_tensor = graph_->allTensors.at(origin_switch_output_tensor_indices_[i]);
-    const auto &cond_partial_input_tensor = graph_->allTensors.at(cond_partial_node_->inputIndex[i]);
+    const auto &cond_partial_input_tensor = graph_->allTensors.at(first_partial_node_->inputIndex[i]);
     switch_out_tensor->dataType = cond_partial_input_tensor->dataType;
     auto tensor = NewTensor(switch_out_tensor);
     graph_->allTensors.push_back(std::move(tensor));
@@ -60,7 +65,7 @@ STATUS SingleSwitchPass::DoubleSwitchOutput() {
   return RET_OK;
 }
 
-void SingleSwitchPass::DoubleIdx(uint32_t *idx) {
+void SingleSwitchPass::UpdateSwitchOutputIndices(uint32_t *idx) {
   auto iter = std::find(switch_node_->outputIndex.begin(), switch_node_->outputIndex.end(), *idx);
   if (iter != switch_node_->outputIndex.end()) {
     int pos = iter - switch_node_->outputIndex.begin();
@@ -69,34 +74,30 @@ void SingleSwitchPass::DoubleIdx(uint32_t *idx) {
 }
 
 STATUS SingleSwitchPass::UpdateSwitchUser() {
-  std::vector<CNodeT *> switch_users;
   for (auto &node_idx : graph_->subGraph.at(this_subgraph_index_)->nodeIndices) {
     auto &node = graph_->nodes.at(node_idx);
     for (auto &idx : node->inputIndex) {
-      if (IsContain(switch_node_->outputIndex, idx)) {
-        switch_users.push_back(node.get());
-      }
-      DoubleIdx(&idx);
+      UpdateSwitchOutputIndices(&idx);
     }
   }
   // update graph switch user
   for (auto &subgraph : graph_->subGraph) {
     for (auto &idx : subgraph->outputIndices) {
-      DoubleIdx(&idx);
+      UpdateSwitchOutputIndices(&idx);
     }
   }
 
   for (auto &idx : graph_->outputIndex) {
-    DoubleIdx(&idx);
+    UpdateSwitchOutputIndices(&idx);
   }
 
   return RET_OK;
 }
 
 bool SingleSwitchPass::IsLoop() {
-  for (auto &node : body_graph_nodes_) {
+  for (auto &node : second_graph_nodes_) {
     if (node->primitive->value.type == schema::PrimitiveType_Partial &&
-        node->primitive->value.AsPartial()->subGraphIndex == cond_subgraph_index_) {
+        node->primitive->value.AsPartial()->subGraphIndex == first_subgraph_index_) {
       body_to_cond_partial_node_ = node;
       return true;
     }
@@ -104,32 +105,88 @@ bool SingleSwitchPass::IsLoop() {
   return false;
 }
 
-std::unique_ptr<schema::TensorT> SingleSwitchPass::NewTensor(const std::unique_ptr<schema::TensorT> &in_tensor) {
+std::unique_ptr<schema::TensorT> SingleSwitchPass::NewTensor(const std::unique_ptr<schema::TensorT> &in_tensor,
+                                                             bool with_data) {
   auto out_tensor = std::make_unique<schema::TensorT>();
   out_tensor->nodeType = in_tensor->nodeType;
   out_tensor->dims = in_tensor->dims;
   out_tensor->dataType = in_tensor->dataType;
-  out_tensor->data = in_tensor->data;
   out_tensor->format = in_tensor->format;
+  if (with_data) {
+    out_tensor->data = in_tensor->data;
+  }
   return out_tensor;
 }
 
+STATUS SingleSwitchPass::BodyGraphVariableInput(std::vector<size_t> *variable_input) {
+  auto &body_fg = graph_->subGraph.at(second_subgraph_index_);
+  auto body_fg_output = body_fg->outputIndices;
+  for (auto &subgraph_output : body_fg_output) {
+    for (auto &node : second_graph_nodes_) {
+      if (node != nullptr && IsContain(node->outputIndex, subgraph_output)) {
+        int partial_idx = GetSubgraphOutputTensorIndex(body_fg, node);
+        if (partial_idx == -1) {
+          MS_LOG(ERROR) << "get input index failed.";
+          return RET_ERROR;
+        }
+        (*variable_input).emplace_back(partial_idx);
+      }
+    }
+  }
+  return RET_OK;
+}
+
 STATUS SingleSwitchPass::InsertMerge() {
-  int ret = RET_OK;
-  auto merge_node = std::unique_ptr<CNodeT>(new (std::nothrow) CNodeT);
-  MS_ASSERT(merge_node != nullptr);
-  auto primitiveT = std::unique_ptr<PrimitiveT>(new (std::nothrow) PrimitiveT);
-  MS_ASSERT(primitiveT != nullptr);
-  merge_node->primitive = std::move(primitiveT);
+  // update body graph output
+  auto &body_fg = graph_->subGraph.at(second_subgraph_index_);
+  body_fg->outputIndices.assign(body_to_cond_partial_node_->inputIndex.begin(),
+                                body_to_cond_partial_node_->inputIndex.end());
 
-  static int id = 0;
-  merge_node->name = "Merge-" + std::to_string(id++);
+  // remove body_to_cond_partial_node_ from second_graph_nodes_
+  for (auto it = second_graph_nodes_.begin(); it != second_graph_nodes_.end();) {
+    if (*it == body_to_cond_partial_node_) {
+      it = second_graph_nodes_.erase(it);
+    } else {
+      it++;
+    }
+  }
+
+  // isolate body_to_cond_partial_node_
+  IsolateUselessNode(body_to_cond_partial_node_, graph_);
+
+  std::vector<size_t> variable_input{};
+  int ret = BodyGraphVariableInput(&variable_input);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "get body graph variable input failed, ret: " << ret;
+    return ret;
+  }
+
+  std::vector<size_t> const_input{};
+  for (size_t i = 0; i < second_partial_node_->inputIndex.size(); i++) {
+    if (IsContain(variable_input, i)) {
+      continue;
+    }
+    const_input.push_back(i);
+  }
+
+  auto merge_node = std::make_unique<schema::CNodeT>();
+  if (merge_node == nullptr) {
+    MS_LOG(ERROR) << "new CNodeT failed";
+    return RET_NULL_PTR;
+  }
+  merge_node->primitive = std::make_unique<PrimitiveT>();
+  if (merge_node->primitive == nullptr) {
+    MS_LOG(ERROR) << "new PrimitiveT failed";
+    return RET_NULL_PTR;
+  }
+
+  merge_node->name = switch_node_->name + "-merge";
   merge_node->primitive->value.type = schema::PrimitiveType_Merge;
-  std::unique_ptr<MergeT> merge_param(new (std::nothrow) MergeT());
-  MS_ASSERT(merge_param != nullptr);
-  merge_node->primitive->value.value = merge_param.release();
-
-  merge_node->inputIndex.assign(cond_partial_node_->inputIndex.begin(), cond_partial_node_->inputIndex.end());
+  merge_node->primitive->value.value = new (std::nothrow) MergeT();
+  if (merge_node->primitive->value.value == nullptr) {
+    MS_LOG(ERROR) << "new MergeT failed";
+    return RET_NULL_PTR;
+  }
 
   // merge node output is same as switch
   for (auto &out_index : origin_switch_output_tensor_indices_) {
@@ -139,20 +196,39 @@ STATUS SingleSwitchPass::InsertMerge() {
     merge_node->outputIndex.push_back(graph_->allTensors.size() - 1);
   }
 
-  // double merge inputs to contain the outputs of body node
-  for (auto &index : cond_partial_node_->inputIndex) {
-    auto &in_tensor = graph_->allTensors.at(index);
-    auto tensor = NewTensor(in_tensor);
-    graph_->allTensors.push_back(std::move(tensor));
-    merge_node->inputIndex.push_back(graph_->allTensors.size() - 1);
+  merge_node->inputIndex.assign(first_partial_node_->inputIndex.begin(), first_partial_node_->inputIndex.end());
+
+  std::set<uint32_t> input_set{};
+  for (auto &iter : merge_node->inputIndex) {
+    if (input_set.find(iter) != input_set.end()) {
+      auto &in_tensor = graph_->allTensors.at(iter);
+      auto tensor = NewTensor(in_tensor, true);
+      graph_->allTensors.push_back(std::move(tensor));
+      iter = graph_->allTensors.size() - 1;
+    }
+    input_set.insert(iter);
+  }
+
+  // double merge inputs to contain the outputs of body  node
+  auto old_merge_input = merge_node->inputIndex;
+  for (size_t i = 0; i < old_merge_input.size(); i++) {
+    auto &in_tensor = graph_->allTensors.at(old_merge_input[i]);
+    if (IsContain(const_input, i)) {
+      merge_node->inputIndex.push_back(old_merge_input[i]);
+    } else {
+      auto tensor = NewTensor(in_tensor);
+      tensor->nodeType = schema::NodeType_CNode;
+      graph_->allTensors.push_back(std::move(tensor));
+      merge_node->inputIndex.push_back(graph_->allTensors.size() - 1);
+    }
   }
 
   // insert merge node before the cond graph
   std::map<int, int> cond_input_update_map{};
-  for (size_t i = 0; i < cond_partial_node_->inputIndex.size(); i++) {
-    cond_input_update_map.insert(std::make_pair(cond_partial_node_->inputIndex.at(i), merge_node->outputIndex.at(i)));
+  for (size_t i = 0; i < first_partial_node_->inputIndex.size(); i++) {
+    cond_input_update_map.insert(std::make_pair(first_partial_node_->inputIndex.at(i), merge_node->outputIndex.at(i)));
   }
-  for (auto &node : cond_graph_nodes_) {
+  for (auto &node : first_graph_nodes_) {
     for (auto &input_idx : node->inputIndex) {
       if (cond_input_update_map.find(input_idx) != cond_input_update_map.end()) {
         input_idx = cond_input_update_map.at(input_idx);
@@ -161,7 +237,7 @@ STATUS SingleSwitchPass::InsertMerge() {
   }
 
   // update cond node input to be consistent with cond graph input
-  cond_partial_node_->inputIndex.assign(merge_node->outputIndex.begin(), merge_node->outputIndex.end());
+  first_partial_node_->inputIndex.assign(merge_node->outputIndex.begin(), merge_node->outputIndex.end());
 
   // insert switch after cond node and merge node
   auto cond_input = switch_node_->inputIndex.front();
@@ -171,57 +247,103 @@ STATUS SingleSwitchPass::InsertMerge() {
                                   merge_node->outputIndex.end());
 
   // move body node to switch node output
-  body_partial_node_->inputIndex.clear();
-  body_partial_node_->inputIndex.assign(switch_node_->outputIndex.begin(),
-                                        switch_node_->outputIndex.begin() + switch_node_->outputIndex.size() / 2);
+  second_partial_node_->inputIndex.clear();
+  second_partial_node_->inputIndex.assign(switch_node_->outputIndex.begin(),
+                                          switch_node_->outputIndex.begin() + switch_node_->outputIndex.size() / 2);
 
   // concat body output to merge input
-  body_partial_node_->outputIndex.assign(merge_node->inputIndex.begin() + merge_node->inputIndex.size() / 2,
-                                         merge_node->inputIndex.end());
+  second_partial_node_->outputIndex.assign(merge_node->inputIndex.begin() + merge_node->inputIndex.size() / 2,
+                                           merge_node->inputIndex.end());
 
   graph_->nodes.push_back(std::move(merge_node));
-  graph_->subGraph.at(this_subgraph_index_)->nodeIndices.push_back(graph_->nodes.size() - 1);
 
-  // update bodu graph output
-  graph_->subGraph.at(body_subgraph_index_)
-    ->outputIndices.assign(body_to_cond_partial_node_->inputIndex.begin(),
-                           body_to_cond_partial_node_->inputIndex.end());
-
-  // erase body_to_cond_partial_node_
-  RemoveUselessNode(body_to_cond_partial_node_, graph_);
-  return ret;
+  return RET_OK;
 }
 
-void SingleSwitchPass::RemoveUselessNode(schema::CNodeT *partial_node, schema::MetaGraphT *graph) {
+STATUS SingleSwitchPass::InsertPartialAndMergeAfterSwitch() {
+  // insert partial
+
+  // origin switch node in : T partial | F partial | condition node | partial inputs...
+  // origin switch node out : partial outputs
+  // converted switch node in : condition node | partial inputs...
+  // converted switch node out : double partial inputs...
+
+  first_partial_node_->outputIndex.clear();
+  second_partial_node_->outputIndex.clear();
+  for (auto &out_index : switch_node_->outputIndex) {
+    auto &switch_out_tensor = graph_->allTensors.at(out_index);
+    auto tensor1 = NewTensor(switch_out_tensor);
+    graph_->allTensors.push_back(std::move(tensor1));
+    first_partial_node_->outputIndex.push_back(graph_->allTensors.size() - 1);
+    auto tensor2 = NewTensor(switch_out_tensor);
+    graph_->allTensors.push_back(std::move(tensor2));
+    second_partial_node_->outputIndex.push_back(graph_->allTensors.size() - 1);
+  }
+
+  switch_node_->outputIndex.clear();
+  for (size_t i = 3; i < switch_node_->inputIndex.size(); i++) {
+    auto &switch_in_tensor = graph_->allTensors.at(i);
+    auto tensor = NewTensor(switch_in_tensor);
+    graph_->allTensors.push_back(std::move(tensor));
+    switch_node_->outputIndex.push_back(graph_->allTensors.size() - 1);
+  }
+  int ret = DoubleSwitchOutput();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Double switch outputs failed";
+    return ret;
+  }
+
+  switch_node_->inputIndex.erase(switch_node_->inputIndex.begin(), switch_node_->inputIndex.begin() + 3);
+  MS_ASSERT(switch_node_->outputIndex.size() % 2 == 0);
+  first_partial_node_->inputIndex.assign(switch_node_->outputIndex.begin(),
+                                         switch_node_->outputIndex.begin() + switch_node_->outputIndex.size() / 2);
+  second_partial_node_->inputIndex.assign(switch_node_->outputIndex.begin() + switch_node_->outputIndex.size() / 2,
+                                          switch_node_->outputIndex.end());
+
+  // insert merge
+  auto merge_node = std::unique_ptr<CNodeT>(new (std::nothrow) CNodeT);
+  if (merge_node == nullptr) {
+    MS_LOG(ERROR) << "new cnode failed";
+    return RET_NULL_PTR;
+  }
+  merge_node->primitive = std::unique_ptr<PrimitiveT>(new (std::nothrow) PrimitiveT);
+  if (merge_node->primitive == nullptr) {
+    MS_LOG(ERROR) << "new primitiveT failed";
+    return RET_NULL_PTR;
+  }
+  merge_node->name = switch_node_->name + "-merge";
+  merge_node->primitive->value.type = schema::PrimitiveType_Merge;
+  merge_node->primitive->value.value = new (std::nothrow) MergeT();
+  if (merge_node->primitive->value.value == nullptr) {
+    MS_LOG(ERROR) << "new MergeT failed";
+    return RET_NULL_PTR;
+  }
+  if (first_graph_nodes_.empty()) {
+    merge_node->inputIndex.assign(switch_node_->outputIndex.begin(),
+                                  switch_node_->outputIndex.begin() + first_partial_node_->outputIndex.size());
+    first_subgraph_index_ = -1;
+    IsolateUselessNode(first_partial_node_, graph_);
+  } else {
+    merge_node->inputIndex.assign(first_partial_node_->outputIndex.begin(), first_partial_node_->outputIndex.end());
+  }
+
+  if (second_graph_nodes_.empty()) {
+    merge_node->inputIndex.assign(switch_node_->outputIndex.begin(),
+                                  switch_node_->outputIndex.begin() + second_partial_node_->outputIndex.size());
+    second_subgraph_index_ = -1;
+    IsolateUselessNode(second_partial_node_, graph_);
+  } else {
+    merge_node->inputIndex.insert(merge_node->inputIndex.end(), second_partial_node_->outputIndex.begin(),
+                                  second_partial_node_->outputIndex.end());
+  }
+  merge_node->outputIndex = origin_switch_output_tensor_indices_;
+  graph_->nodes.push_back(std::move(merge_node));
+  return RET_OK;
+}
+
+void SingleSwitchPass::IsolateUselessNode(schema::CNodeT *partial_node, schema::MetaGraphT *graph) {
   partial_node->inputIndex.clear();
   partial_node->outputIndex.clear();
-
-  int pos = -1;
-  for (size_t i = 0; i < graph->nodes.size(); ++i) {
-    if (graph->nodes.at(i).get() == partial_node) {
-      pos = i;
-      break;
-    }
-  }
-
-  if (pos == -1) {
-    return;
-  }
-
-  graph->nodes.erase(graph->nodes.begin() + pos);
-
-  for (auto &subgraph : graph->subGraph) {
-    for (auto it = subgraph->nodeIndices.begin(); it != subgraph->nodeIndices.end();) {
-      if (*it == static_cast<uint32_t>(pos)) {
-        it = subgraph->nodeIndices.erase(it);
-      } else {
-        if (*it > static_cast<uint32_t>(pos)) {
-          (*it)--;
-        }
-        it++;
-      }
-    }
-  }
 }
 
 size_t SingleSwitchPass::InitThisGraphIndex() {
@@ -258,19 +380,19 @@ STATUS SingleSwitchPass::Init() {
     return RET_INPUT_PARAM_INVALID;
   }
 
-  // get cond_partial_node_ and body_partial_node_
+  origin_switch_output_tensor_indices_ = switch_node_->outputIndex;
+
+  // get cond_partial_node_ and second_partial_node_
   bool find_cond_node = false;
   bool find_body_node = false;
   for (auto iter = graph_->nodes.begin(); iter < graph_->nodes.end(); iter++) {
     for (auto &out_index : iter->get()->outputIndex) {
-      if (out_index == switch_node_->inputIndex[kSwitchCondIndex]) {
-        cond_partial_node_ = iter->get();
-        cond_node_index_ = iter - graph_->nodes.begin();
+      if (out_index == switch_node_->inputIndex[kSwitchFirstIndex]) {
+        first_partial_node_ = iter->get();
         find_cond_node = true;
       }
-      if (out_index == switch_node_->inputIndex[kSwitchBodyIndex]) {
-        body_partial_node_ = iter->get();
-        body_node_index_ = iter - graph_->nodes.begin();
+      if (out_index == switch_node_->inputIndex[kSwitchSecondIndex]) {
+        second_partial_node_ = iter->get();
         find_body_node = true;
       }
     }
@@ -280,17 +402,17 @@ STATUS SingleSwitchPass::Init() {
   }
 
   // get cond_graph_nodes_
-  cond_subgraph_index_ = cond_partial_node_->primitive->value.AsPartial()->subGraphIndex;
-  auto cond_node_indices = graph_->subGraph.at(cond_subgraph_index_)->nodeIndices;
+  first_subgraph_index_ = first_partial_node_->primitive->value.AsPartial()->subGraphIndex;
+  auto cond_node_indices = graph_->subGraph.at(first_subgraph_index_)->nodeIndices;
   for (auto &index : cond_node_indices) {
-    cond_graph_nodes_.push_back(graph_->nodes.at(index).get());
+    first_graph_nodes_.push_back(graph_->nodes.at(index).get());
   }
 
-  // get body_graph_nodes_
-  body_subgraph_index_ = body_partial_node_->primitive->value.AsPartial()->subGraphIndex;
-  auto body_node_indices = graph_->subGraph.at(body_subgraph_index_)->nodeIndices;
+  // get second_graph_nodes_
+  second_subgraph_index_ = second_partial_node_->primitive->value.AsPartial()->subGraphIndex;
+  auto body_node_indices = graph_->subGraph.at(second_subgraph_index_)->nodeIndices;
   for (auto &index : body_node_indices) {
-    body_graph_nodes_.push_back(graph_->nodes.at(index).get());
+    second_graph_nodes_.push_back(graph_->nodes.at(index).get());
   }
 
   // get this_graph_nodes_
@@ -301,9 +423,44 @@ STATUS SingleSwitchPass::Init() {
   return RET_OK;
 }
 
+int SingleSwitchPass::GetSubgraphInputTensorIndex(const std::unique_ptr<SubGraphT> &subgraph,
+                                                  const std::unique_ptr<TensorT> &tensor) {
+  int partial_idx = -1;
+  if (tensor->name.find("_input_") != std::string::npos) {
+    // get parameter input index k. subgraph name + “_input_" + "k"
+    auto pos = subgraph->name.size() + sizeof("_input_");
+    auto pos2 = tensor->name.find('_', pos);
+    auto idx_str = tensor->name.substr(pos - 1, pos2 - pos + 1);
+    partial_idx = std::stoi(idx_str);
+  }
+
+  if (tensor->name.find("_output_") != std::string::npos) {
+    // get parameter input index k. subgraph name + “_output_" + "k"
+    auto pos = subgraph->name.size() + sizeof("_output_");
+    auto pos2 = tensor->name.find('_', pos);
+    auto idx_str = tensor->name.substr(pos - 1, pos2 - pos + 1);
+    partial_idx = std::stoi(idx_str);
+  }
+  return partial_idx;
+}
+
+int SingleSwitchPass::GetSubgraphOutputTensorIndex(const std::unique_ptr<SubGraphT> &subgraph, CNodeT *node) {
+  int partial_idx = -1;
+  if (node->name == "LogicalAnd") {
+    partial_idx = 0;
+  } else {
+    // get parameter input index k. subgraph name + “_output_" + "k"
+    auto pos = subgraph->name.size() + sizeof("_output_");
+    auto pos2 = node->name.find('_', pos);
+    auto idx_str = node->name.substr(pos - 1, pos2 - pos + 1);
+    partial_idx = std::stoi(idx_str);
+  }
+  return partial_idx;
+}
+
 STATUS SingleSwitchPass::UpdateSubgraphInput(const size_t &subgraph_index, schema::CNodeT *partial_node,
                                              const std::vector<schema::CNodeT *> &subgraph_nodes) {
-  if (partial_node == nullptr || subgraph_nodes.empty()) {
+  if (partial_node == nullptr) {
     MS_LOG(ERROR) << "partial_node is nullptr or subgraph_nodes are empty.";
     return RET_INPUT_PARAM_INVALID;
   }
@@ -315,27 +472,11 @@ STATUS SingleSwitchPass::UpdateSubgraphInput(const size_t &subgraph_index, schem
   std::vector<std::pair<int, int>> tmp_inputs_order{};
   for (unsigned int &subgraph_input : subgraph_inputs) {
     auto &tensor = graph_->allTensors.at(subgraph_input);
-    if (tensor->name.size() < subgraph->name.size() + 8) {
-      MS_LOG(ERROR) << "tensor name: " << tensor->name << " not right.";
+    int partial_idx = GetSubgraphInputTensorIndex(subgraph, tensor);
+    if (partial_idx == -1) {
+      MS_LOG(ERROR) << "get input index failed.";
       return RET_ERROR;
     }
-    int partial_idx = -1;
-    if (tensor->name.find("_input_") != std::string::npos) {
-      // get parameter input index k. subgraph name + “_input_" + "k"
-      auto pos = subgraph->name.size() + sizeof("_input_");
-      auto pos2 = tensor->name.find('_', pos);
-      auto idx_str = tensor->name.substr(pos - 1, pos2 - pos + 1);
-      partial_idx = std::stoi(idx_str);
-    }
-
-    if (tensor->name.find("_output_") != std::string::npos) {
-      // get parameter input index k. subgraph name + “_output_" + "k"
-      auto pos = subgraph->name.size() + sizeof("_output_");
-      auto pos2 = tensor->name.find('_', pos);
-      auto idx_str = tensor->name.substr(pos - 1, pos2 - pos + 1);
-      partial_idx = std::stoi(idx_str);
-    }
-
     subgraph_input_map.insert(std::pair<int, int>{subgraph_input, partial_inputs[partial_idx]});
     tmp_inputs_order.emplace_back(partial_idx, partial_inputs[partial_idx]);
   }
@@ -361,7 +502,7 @@ STATUS SingleSwitchPass::UpdateSubgraphInput(const size_t &subgraph_index, schem
 
 STATUS SingleSwitchPass::UpdateSubgraphOutput(const size_t &subgraph_index, schema::CNodeT *partial_node,
                                               const std::vector<schema::CNodeT *> &subgraph_nodes) {
-  if (partial_node == nullptr || subgraph_nodes.empty()) {
+  if (partial_node == nullptr) {
     MS_LOG(ERROR) << "partial_node is nullptr or subgraph_nodes are empty.";
     return RET_INPUT_PARAM_INVALID;
   }
@@ -374,15 +515,10 @@ STATUS SingleSwitchPass::UpdateSubgraphOutput(const size_t &subgraph_index, sche
   for (unsigned int &subgraph_output : subgraph_outputs) {
     for (auto &node : subgraph_nodes) {
       if (IsContain(node->outputIndex, subgraph_output)) {
-        int partial_idx = -1;
-        if (node->name == "LogicalAnd") {
-          partial_idx = 0;
-        } else {
-          // get parameter input index k. subgraph name + “_output_" + "k"
-          auto pos = subgraph->name.size() + sizeof("_output_");
-          auto pos2 = node->name.find('_', pos);
-          auto idx_str = node->name.substr(pos - 1, pos2);
-          partial_idx = std::stoi(idx_str);
+        int partial_idx = GetSubgraphOutputTensorIndex(subgraph, node);
+        if (partial_idx == -1) {
+          MS_LOG(ERROR) << "get input index failed.";
+          return RET_ERROR;
         }
         subgraph_output_map.insert(std::pair<int, int>{subgraph_output, partial_outputs[partial_idx]});
         tmp_outputs_order.emplace_back(partial_idx, partial_outputs[partial_idx]);
@@ -407,12 +543,15 @@ STATUS SingleSwitchPass::UpdateSubgraphOutput(const size_t &subgraph_index, sche
 }
 
 STATUS SingleSwitchPass::ConcatCondSubgraphInputAndOutput() {
-  int ret = UpdateSubgraphInput(cond_subgraph_index_, cond_partial_node_, cond_graph_nodes_);
+  if (first_subgraph_index_ == -1) {
+    return RET_OK;
+  }
+  int ret = UpdateSubgraphInput(first_subgraph_index_, first_partial_node_, first_graph_nodes_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init failed, ret: " << ret;
     return ret;
   }
-  ret = UpdateSubgraphOutput(cond_subgraph_index_, cond_partial_node_, cond_graph_nodes_);
+  ret = UpdateSubgraphOutput(first_subgraph_index_, first_partial_node_, first_graph_nodes_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init failed, ret: " << ret;
     return ret;
@@ -422,12 +561,15 @@ STATUS SingleSwitchPass::ConcatCondSubgraphInputAndOutput() {
 }
 
 STATUS SingleSwitchPass::ConcatBodySubgraphInputAndOutput() {
-  int ret = UpdateSubgraphInput(body_subgraph_index_, body_partial_node_, body_graph_nodes_);
+  if (second_subgraph_index_ == -1) {
+    return RET_OK;
+  }
+  int ret = UpdateSubgraphInput(second_subgraph_index_, second_partial_node_, second_graph_nodes_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "UpdateSubgraphInput failed, ret: " << ret;
     return ret;
   }
-  ret = UpdateSubgraphOutput(body_subgraph_index_, body_partial_node_, body_graph_nodes_);
+  ret = UpdateSubgraphOutput(second_subgraph_index_, second_partial_node_, second_graph_nodes_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "UpdateSubgraphOutput failed, ret: " << ret;
     return ret;
@@ -442,22 +584,29 @@ STATUS SingleSwitchPass::Run() {
     return ret;
   }
 
-  ret = DoubleSwitchOutput();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "DoubleSwitchOutput failed, ret: " << ret;
-    return ret;
-  }
-
-  ret = UpdateSwitchUser();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "UpdateOriginSwitchOutput failed, ret: " << ret;
-    return ret;
-  }
-
+  // switch converted from while
   if (IsLoop()) {
+    ret = DoubleSwitchOutput();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "DoubleSwitchOutput failed, ret: " << ret;
+      return ret;
+    }
+
+    ret = UpdateSwitchUser();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "UpdateOriginSwitchOutput failed, ret: " << ret;
+      return ret;
+    }
+
     ret = InsertMerge();
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "InsertMerge failed, ret: " << ret;
+      return ret;
+    }
+  } else {  // switch converted from if
+    ret = InsertPartialAndMergeAfterSwitch();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "InsertPartialAndMergeAfterSwitch failed, ret: " << ret;
       return ret;
     }
   }
@@ -473,7 +622,6 @@ STATUS SingleSwitchPass::Run() {
     MS_LOG(ERROR) << "ConcatBodySubgraphInputAndOutput failed, ret: " << ret;
     return ret;
   }
-
   return RET_OK;
 }
 }  // namespace mindspore::lite

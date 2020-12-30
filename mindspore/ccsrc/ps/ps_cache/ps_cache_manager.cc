@@ -331,12 +331,7 @@ void PsCacheManager::ProcessDataTask(uint32_t device_id, void *context) {
 
 void PsCacheManager::Finalize() {
   if (running_) {
-    if (!SyncHostEmbeddingTable()) {
-      MS_LOG(ERROR) << "SyncHostEmbeddingTable failed.";
-    }
-    if (!SyncDeviceEmbeddingTable()) {
-      MS_LOG(ERROR) << "SyncDeviceEmbeddingTable failed.";
-    }
+    SyncEmbeddingTable();
   }
   running_ = false;
   PsDataPrefetch::GetInstance().NotifyFinalize();
@@ -418,7 +413,7 @@ bool PsCacheManager::ParseData(const int *batch_ids, const size_t batch_ids_len,
       RETURN_IF_FALSE(ParseHostDataHostToDevice(id));
     }
     if (need_swap_device_to_host) {
-      RETURN_IF_FALSE(ParseHostDataDeviceToHost(id));
+      RETURN_IF_FALSE(ParseHostDataDeviceToHost());
     }
   }
   return true;
@@ -520,7 +515,7 @@ bool PsCacheManager::ParseHostDataHostToDevice(size_t id) {
   return true;
 }
 
-bool PsCacheManager::ParseHostDataDeviceToHost(size_t id) {
+bool PsCacheManager::ParseHostDataDeviceToHost() {
   MS_ERROR_IF_NULL(embedding_device_cache_);
   int *device_to_host_ids = embedding_device_cache_->device_to_host_ids.get();
   int *device_to_host_index = embedding_host_cache_->device_to_host_index.get();
@@ -541,8 +536,8 @@ bool PsCacheManager::ParseHostDataDeviceToHost(size_t id) {
     int *host_to_server_index = embedding_host_cache_->host_to_server_index.get();
     int *host_to_server_ids = embedding_host_cache_->host_to_server_ids.get();
     while (true) {
-      auto index = host_hash_map->ParseData(id, host_to_server_index, host_to_server_ids, data_step_,
-                                            graph_running_step_, &statistics_info_.host_to_server_size_);
+      auto index = host_hash_map->ParseData(swap_device_to_host_id, host_to_server_index, host_to_server_ids,
+                                            data_step_, graph_running_step_, &statistics_info_.host_to_server_size_);
       if (index == INVALID_INDEX_VALUE) {
         RETURN_IF_FALSE(WaitGraphRun());
         continue;
@@ -679,6 +674,7 @@ bool PsCacheManager::HashSwapHostToDevice(const HashTableInfo &hash_info) {
   RETURN_IF_FALSE(embedding_device_cache_->cache_->HashSwapIn(
     hash_table_addr, embedding_device_cache_->hash_swap_value_addr_, embedding_device_cache_->hash_swap_index_addr_,
     hash_table_size, embedding_size, swap_indices_size));
+  RETURN_IF_FALSE(embedding_device_cache_->cache_->SynchronizeStream());
   return true;
 }
 
@@ -846,8 +842,22 @@ bool PsCacheManager::UpdataEmbeddingTable(const ::ps::SArray<float> &swap_out_da
   return true;
 }
 
+void PsCacheManager::SyncEmbeddingTable() {
+  if (finish_embedding_table_sync_) {
+    return;
+  }
+  if (!SyncHostEmbeddingTable()) {
+    MS_LOG(ERROR) << "SyncHostEmbeddingTable failed.";
+  }
+  if (!SyncDeviceEmbeddingTable()) {
+    MS_LOG(ERROR) << "SyncDeviceEmbeddingTable failed.";
+  }
+  finish_embedding_table_sync_ = true;
+}
+
 bool PsCacheManager::SyncHostEmbeddingTable() {
   MS_ERROR_IF_NULL(embedding_host_cache_);
+  MS_ERROR_IF_NULL(embedding_host_cache_->host_hash_map_);
   const auto &hash_id_to_index = embedding_host_cache_->host_hash_map_->hash_id_to_index();
   size_t swap_indices_lens = hash_id_to_index.size();
   if (swap_indices_lens == 0) {
@@ -891,6 +901,7 @@ bool PsCacheManager::SyncHostEmbeddingTable() {
 bool PsCacheManager::SyncDeviceEmbeddingTable() {
   MS_ERROR_IF_NULL(embedding_device_cache_);
   const auto &device_hash_map = embedding_device_cache_->device_hash_map_;
+  MS_ERROR_IF_NULL(device_hash_map);
   const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
   size_t swap_indices_lens = hash_id_to_index.size();
   if (swap_indices_lens == 0) {

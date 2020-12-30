@@ -85,6 +85,7 @@ def get_bprop_send(self):
     shape = self.get_attr_dict()["shape"]
     dtype = self.get_attr_dict()["dtype"]
     send_grad = Receive(self.sr_tag, self.rank, shape, dtype, self.group)
+    send_grad.add_prim_attr("backward", True)
 
     def bprop(x, out, dout):
         dx = send_grad()
@@ -96,6 +97,7 @@ def get_bprop_send(self):
 def get_bprop_receive(self):
     """Generate bprop for Receive."""
     receive_grad = Send(self.tag, self.rank, self.group)
+    receive_grad.add_prim_attr("backward", True)
     depend = P.Depend()
     cast = P.Cast()
 
@@ -125,13 +127,15 @@ def get_bprop_all_gather(self):
             instance_name = "grad_" + self.instance_name
             reduce_scatter.set_prim_instance_name(instance_name)
     else:
-        all_reduce = AllReduce(ReduceOp.SUM, self.group).add_prim_attr("fusion", 1)
+        all_reduce = AllReduce(ReduceOp.SUM, self.group).add_prim_attr("fusion", fusion)
         if self.instance_name:
             instance_name = "grad_" + self.instance_name
             all_reduce.set_prim_instance_name(instance_name)
         rank = get_rank(self.group)
         dev_num = get_group_size(self.group)
         split = P.Split(output_num=dev_num)
+        mean_flag = self.get_attr_dict()["mean_flag"]
+        scale = 1/self.rank_size
 
     def bprop(x, out, dout):
         if fusion == 0:
@@ -139,6 +143,8 @@ def get_bprop_all_gather(self):
         else:
             grad = all_reduce(dout)
             dx = split(grad)[rank]
+            if mean_flag:
+                dx = F.tensor_mul(dx, scale)
         return (dx,)
 
     return bprop
@@ -183,11 +189,11 @@ def get_bprop_allswap(self):
     all_swap_grad = AllSwap(self.group)
     if self.instance_name:
         instance_name = "grad" + self.instance_name
-        all_to_all_grad.set_prim_instance_name(instance_name)
+        all_swap_grad.set_prim_instance_name(instance_name)
 
     def bprop(x, send_size, recv_size, out, dout):
         dx = all_swap_grad(dout, recv_size, send_size)
-        return (dx,)
+        return (dx, zeros_like(send_size), zeros_like(recv_size))
 
     return bprop
 
@@ -240,9 +246,7 @@ def get_bprop_mirror_operator(self):
     mul = P.Mul()
     cast = P.Cast()
 
-    fusion = 1
-    if hasattr(self, 'fusion'):
-        fusion = self.fusion
+    fusion = self.get_attr_dict()["fusion"]
     all_reduce.add_prim_attr("fusion", fusion)
     if hasattr(self, 'parameter'):
         parameter = self.parameter

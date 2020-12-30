@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "cxx_api/graph/gpu/gpu_graph_impl.h"
+#include <runtime/device/gpu/cuda_common.h>
 #include <algorithm>
 #include "include/api/context.h"
 #include "cxx_api/factory.h"
@@ -24,63 +25,162 @@
 #include "backend/session/session_factory.h"
 #include "backend/session/executor_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "cxx_api/graph/gpu/trt/utils.h"
+#include "cxx_api/graph/gpu/trt/singleton.h"
+#include "cxx_api/graph/gpu/trt/logger.h"
 
 namespace mindspore::api {
 API_FACTORY_REG(GraphCell::GraphImpl, GPU, GPUGraphImpl);
 
 GPUGraphImpl::GPUGraphImpl()
-    : session_impl_(nullptr),
-      graph_id_(0),
-      device_type_("GPU"),
-      device_id_(Context::Instance().GetDeviceID()),
+    : device_id_(Context::Instance().GetDeviceID()),
       inputs_(),
       outputs_(),
       input_names_(),
       output_names_(),
-      init_flag_(false),
       load_flag_(false) {}
 
-GPUGraphImpl::~GPUGraphImpl() { (void)FinalizeEnv(); }
-
 Status GPUGraphImpl::InitEnv() {
-  auto ret = CudaDriver::set_current_device(SizeToInt(device_id_));
+  auto ret = cudaSetDevice(device_id_);
   if (ret) {
-    MS_LOG(EXCEPTION) << "Failed to set device. device_id: " << device_id_ << ", error num: " << ret;
+    MS_LOG(ERROR) << "Failed to set device. device_id: " << device_id_ << ", error num: " << ret;
+    return INVALID_INPUTS;
   }
   return SUCCESS;
 }
 
-Status GPUGraphImpl::FinalizeEnv() { MS_LOG(EXCEPTION) << "Not Implemented."; }
+Status GPUGraphImpl::Load() {
+  Status ret = InitEnv();
+  if (ret != SUCCESS) {
+    MS_LOG(ERROR) << "InitEnv failed.";
+    return FAILED;
+  }
 
-Status GPUGraphImpl::CompileGraph(const std::shared_ptr<FuncGraph> &funcGraphPtr) {
-  MS_LOG(EXCEPTION) << "Not Implemented.";
+  ret = LoadOnnxModel();
+  if (ret != SUCCESS) {
+    MS_LOG(ERROR) << "Load Onnx model failed.";
+    return FAILED;
+  }
+
+  return SUCCESS;
 }
 
-std::vector<tensor::TensorPtr> GPUGraphImpl::RunGraph(const std::vector<tensor::TensorPtr> &inputs) {
-  MS_LOG(EXCEPTION) << "Not Implemented.";
+Status GPUGraphImpl::LoadOnnxModel() {
+  if (load_flag_) {
+    return SUCCESS;
+  }
+
+  if (graph_->ModelType() != ModelType::kONNX) {
+    MS_LOG(ERROR) << "Unsupported model type " << graph_->ModelType();
+    return INVALID_INPUTS;
+  }
+  const auto &graph_data = GraphImpl::MutableGraphData();
+  MS_EXCEPTION_IF_NULL(graph_data);
+  auto onnx_model = graph_data->GetOnnxModel();
+
+  auto logger = Singleton<trt::Logger>::Instance();
+  builder_ = trt::Object(nvinfer1::createInferBuilder(logger));
+  MS_EXCEPTION_IF_NULL(builder_);
+
+  auto batch_type = 1U << static_cast<uint32_t>(nvinfer1::NetworkDefinitionCreationFlag::kEXPLICIT_BATCH);
+  network_ = trt::Object(builder_->createNetworkV2(batch_type));
+  MS_EXCEPTION_IF_NULL(network_);
+
+  parser_ = trt::Object(nvonnxparser::createParser(*network_, logger));
+  MS_EXCEPTION_IF_NULL(parser_);
+  auto ret = parser_->parse(onnx_model.c_str(), onnx_model.size());
+  if (ret != SUCCESS) {
+    MS_LOG(ERROR) << "Failed to parse onnx model.";
+    return FAILED;
+  }
+
+  config_ = trt::Object(builder_->createBuilderConfig());
+  MS_EXCEPTION_IF_NULL(config_);
+  config_->setMaxWorkspaceSize(workspace_size_);
+  builder_->setMaxBatchSize(batch_size_);
+  engine_ = trt::Object(builder_->buildEngineWithConfig(*network_, *config_));
+  MS_EXCEPTION_IF_NULL(engine_);
+
+  // create multi-context for potential parallel inference.
+  context_ = std::make_shared<trt::EngineContext>(engine_);
+  MS_EXCEPTION_IF_NULL(context_);
+  if (context_->Init() != SUCCESS) {
+    MS_LOG(ERROR) << "Failed to init engine context.";
+    return FAILED;
+  }
+
+  context_->GetInputsInfo(&input_names_, &inputs_);
+  context_->GetOutputsInfo(&output_names_, &outputs_);
+
+  load_flag_ = true;
+  return SUCCESS;
 }
 
-Status GPUGraphImpl::CheckModelInputs(const std::vector<tensor::TensorPtr> &inputs) const {
-  MS_LOG(EXCEPTION) << "Not Implemented.";
-}
+Status GPUGraphImpl::Run(const std::vector<Buffer> &inputs, std::vector<Buffer> *outputs) {
+  MS_EXCEPTION_IF_NULL(outputs);
+  if (!load_flag_) {
+    Status ret = Load();
+    if (ret != SUCCESS) {
+      MS_LOG(ERROR) << "PrepareModel failed.";
+      return ret;
+    }
+  }
 
-Status GPUGraphImpl::ExecuteModel(const std::vector<Buffer> &request, std::vector<Buffer> *reply) {
-  MS_LOG(EXCEPTION) << "Not Implemented.";
+  auto ret = context_->Run(inputs, outputs);
+  if (ret != SUCCESS) {
+    MS_LOG(ERROR) << "Model predice failed.";
+    return ret;
+  }
+
+  return SUCCESS;
 }
 
 Status GPUGraphImpl::GetInputsInfo(std::vector<std::string> *names, std::vector<std::vector<int64_t>> *shapes,
                                    std::vector<DataType> *data_types, std::vector<size_t> *mem_sizes) {
-  MS_LOG(EXCEPTION) << "Not Implemented.";
+  if (!load_flag_) {
+    Status ret = Load();
+    if (ret != SUCCESS) {
+      MS_LOG(ERROR) << "PrepareModel failed.";
+      return ret;
+    }
+  }
+
+  ApiUtils::ClearIfNotNull(names);
+  ApiUtils::ClearIfNotNull(shapes);
+  ApiUtils::ClearIfNotNull(data_types);
+  ApiUtils::ClearIfNotNull(mem_sizes);
+  for (size_t i = 0; i < inputs_.size(); i++) {
+    auto &tensor = inputs_[i];
+    ApiUtils::PushbackIfNotNull(names, input_names_[i]);
+    ApiUtils::PushbackIfNotNull(shapes, tensor->shape());
+    ApiUtils::PushbackIfNotNull(data_types, ApiUtils::TransTypeId2InferDataType(tensor->data_type()));
+    ApiUtils::PushbackIfNotNull(mem_sizes, tensor->Size());
+  }
+  return SUCCESS;
 }
 
 Status GPUGraphImpl::GetOutputsInfo(std::vector<std::string> *names, std::vector<std::vector<int64_t>> *shapes,
                                     std::vector<DataType> *data_types, std::vector<size_t> *mem_sizes) {
-  MS_LOG(EXCEPTION) << "Not Implemented.";
+  if (!load_flag_) {
+    Status ret = Load();
+    if (ret != SUCCESS) {
+      MS_LOG(ERROR) << "PrepareModel failed.";
+      return ret;
+    }
+  }
+
+  ApiUtils::ClearIfNotNull(names);
+  ApiUtils::ClearIfNotNull(shapes);
+  ApiUtils::ClearIfNotNull(data_types);
+  ApiUtils::ClearIfNotNull(mem_sizes);
+  for (size_t i = 0; i < inputs_.size(); i++) {
+    auto &tensor = inputs_[i];
+    ApiUtils::PushbackIfNotNull(names, input_names_[i]);
+    ApiUtils::PushbackIfNotNull(shapes, tensor->shape());
+    ApiUtils::PushbackIfNotNull(data_types, ApiUtils::TransTypeId2InferDataType(tensor->data_type()));
+    ApiUtils::PushbackIfNotNull(mem_sizes, tensor->Size());
+  }
+  return SUCCESS;
 }
 
-Status GPUGraphImpl::Load() { MS_LOG(EXCEPTION) << "Not Implemented."; }
-
-Status GPUGraphImpl::Run(const std::vector<Buffer> &inputs, std::vector<Buffer> *outputs) {
-  MS_LOG(EXCEPTION) << "Not Implemented.";
-}
 }  // namespace mindspore::api
