@@ -33,6 +33,9 @@ class Sin : public PrimitiveC {
   MS_DECLARE_PARENT(Sin, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr SinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
+using PrimSinPtr = std::shared_ptr<Sin>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SIN_H_

@@ -32,14 +32,17 @@ class Power : public PrimitiveC {
   Power() : PrimitiveC(kNamePower) {}
   ~Power() = default;
   MS_DECLARE_PARENT(Power, PrimitiveC);
-  void Init(const float power, const float scale, const float shift);
-  void set_power(const float power);
-  void set_scale(const float scale);
-  void set_shift(const float shift);
+  void Init(const float &power, const float &scale, const float &shift);
+  void set_power(const float &power);
+  void set_scale(const float &scale);
+  void set_shift(const float &shift);
   float get_power() const;
   float get_scale() const;
   float get_shift() const;
 };
+AbstractBasePtr PowerInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args);
+using PrimPowerPtr = std::shared_ptr<Power>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_POWER_H_

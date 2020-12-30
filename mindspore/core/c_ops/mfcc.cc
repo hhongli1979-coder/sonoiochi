@@ -20,6 +20,29 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace {
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto mfcc_prim = primitive->cast<PrimMfccPtr>();
+  MS_EXCEPTION_IF_NULL(mfcc_prim);
+  auto prim_name = mfcc_prim->name();
+  auto first_input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("first_input_shape", input_args[0]->BuildShape(), prim_name);
+  auto second_input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("second_input_shape", input_args[1]->BuildShape(), prim_name);
+  CheckAndConvertUtils::CheckInteger("first input rank", first_input_shape.size(), kEqual, 3, prim_name);
+  CheckAndConvertUtils::CheckInteger("second input rank", second_input_shape.size(), kEqual, 1, prim_name);
+  std::vector<int64_t> out_shape = {first_input_shape[0], first_input_shape[1], mfcc_prim->get_dct_coeff_num()};
+  return std::make_shared<abstract::Shape>(out_shape);
+}
+
+TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  auto infer_type = input_args[0]->BuildType();
+  return infer_type;
+}
+}  // namespace
+
 void Mfcc::Init(const float freq_upper_limit, const float freq_lower_limit, const int64_t filter_bank_channel_num,
                 const int64_t dct_coeff_num) {
   this->set_freq_upper_limit(freq_upper_limit);
@@ -61,5 +84,12 @@ int64_t Mfcc::get_dct_coeff_num() const {
   auto value_ptr = this->GetAttr(kDctCoeffNum);
   return GetValue<int64_t>(value_ptr);
 }
+
+AbstractBasePtr MfccInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
+                                                    InferShape(primitive, input_args)->shape());
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(Mfcc, prim::kPrimMfcc, MfccInfer);
 REGISTER_PRIMITIVE_C(kNameMfcc, Mfcc);
 }  // namespace mindspore

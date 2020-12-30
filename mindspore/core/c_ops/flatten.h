@@ -29,6 +29,9 @@ class Flatten : public PrimitiveC {
   MS_DECLARE_PARENT(Flatten, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr FlattenInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                             const std::vector<AbstractBasePtr> &input_args);
+using PrimFlattenPtr = std::shared_ptr<Flatten>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_FLATTEN_H_
