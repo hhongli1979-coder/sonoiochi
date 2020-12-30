@@ -61,6 +61,9 @@ class DetectionPostProcess : public PrimitiveC {
   bool get_out_quantized() const;
   Format get_format() const;
 };
+AbstractBasePtr DetectionPostProcessInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args);
+using PrimDetectionPostProcessPtr = std::shared_ptr<DetectionPostProcess>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_DETECTIONPOSTPROCESS_H_

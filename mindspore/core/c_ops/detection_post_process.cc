@@ -118,5 +118,47 @@ Format DetectionPostProcess::get_format() const {
   auto value_ptr = this->GetAttr(kFormat);
   return Format(GetValue<int64_t>(value_ptr));
 }
+AbstractBasePtr DetectionPostProcessInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto detection_prim = primitive->cast<PrimDetectionPostProcessPtr>();
+  MS_EXCEPTION_IF_NULL(detection_prim);
+  auto prim_name = detection_prim->name();
+  CheckAndConvertUtils::CheckInteger("detection_post_process_infer", input_args.size(), kEqual, 3, prim_name);
+  MS_EXCEPTION_IF_NULL(input_args[0]);
+  MS_EXCEPTION_IF_NULL(input_args[1]);
+  MS_EXCEPTION_IF_NULL(input_args[2]);
+  auto boxes = input_args[0];
+  auto scores = input_args[1];
+  auto anchors = input_args[2];
+  auto boxes_shape = CheckAndConvertUtils::ConvertShapePtrToShape("boxes_shape", boxes->BuildShape(), prim_name);
+  auto scores_shape = CheckAndConvertUtils::ConvertShapePtrToShape("scores_shape", scores->BuildShape(), prim_name);
+  auto anchors_shape = CheckAndConvertUtils::ConvertShapePtrToShape("anchors_shape", anchors->BuildShape(), prim_name);
+  auto num_classes = detection_prim->get_num_classes();
+  CheckAndConvertUtils::CheckInRange("scores_shape[2]", scores_shape[2], kIncludeBoth, {num_classes, num_classes+1},
+                                     prim_name);
+  CheckAndConvertUtils::Check("boxes_shape[1]", boxes_shape[2], kEqual, "scores_shape[1]", scores_shape[1], prim_name,
+                              ValueError);
+  CheckAndConvertUtils::Check("boxes_shape[1]", boxes_shape[2], kEqual, "anchors_shape[0]", anchors_shape[0], prim_name,
+                              ValueError);
+
+  //Infer shape
+  auto max_detections = detection_prim->get_max_detections();
+  auto max_classes_per_detection = detection_prim->get_max_classes_per_detection();
+  auto num_detected_boxes = max_classes_per_detection * max_classes_per_detection;
+  std::vector<int64_t> boxes_shape = {1, num_detected_boxes, 4};
+  std::vector<int64_t> class_shape = {1, num_detected_boxes};
+  std::vector<int64_t> num_shape = {1};
+
+  //Infer type
+  auto output_type = TypeIdToType(kNumberTypeFloat32);
+
+  auto output0 = std::make_shared<abstract::AbstractTensor>(output_type, boxes_shape);
+  auto output1 = std::make_shared<abstract::AbstractTensor>(output_type, class_shape);
+  auto output2 = std::make_shared<abstract::AbstractTensor>(output_type, num_shape);
+  AbstractBasePtrList output = {output0, output1, output1, output2};
+  return std::make_shared<abstract::AbstractTuple>(output);
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(DetectionPostProcess, prim::kPrimDetectionPostProcess, DetectionPostProcessInfer);
 REGISTER_PRIMITIVE_C(kNameDetectionPostProcess, DetectionPostProcess);
 }  // namespace mindspore
