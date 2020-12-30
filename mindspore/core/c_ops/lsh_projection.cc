@@ -54,7 +54,7 @@ AbstractBasePtr LshProjectionInfer(const abstract::AnalysisEnginePtr &, const Pr
   }
 
   std::vector<int64_t> out_shape;
-  switch (LshProjection_prim->get_type()) {
+  switch ((int64_t)LshProjection_prim->get_type()) {
     case SPARSE:
       out_shape.push_back(input0[0]);
       break;
