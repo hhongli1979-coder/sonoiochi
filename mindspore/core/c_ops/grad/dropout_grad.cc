@@ -29,8 +29,9 @@ float DropoutGrad::get_ratio() const {
   auto value_ptr = GetAttr(kRatio);
   return GetValue<float>(value_ptr);
 }
-
-abstract::ShapePtr DropoutGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+namespace {
+abstract::ShapePtr DropoutGradInferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto DropoutGrad_prim = primitive->cast<PrimDropoutGradPtr>();
   MS_EXCEPTION_IF_NULL(DropoutGrad_prim);
@@ -50,7 +51,7 @@ TypePtr DropoutGradInferType(const PrimitivePtr &prim, const std::vector<Abstrac
   CheckAndConvertUtils::CheckTensorTypeValid("dy", dy_dtype, {kNumberTypeFloat16, kNumberTypeFloat32}, op_name);
   return dy_dtype;
 }
-
+}
 AbstractBasePtr DropoutGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(DropoutGradInferType(primitive, input_args),

@@ -28,7 +28,7 @@ int64_t Assert::get_summarize() const {
   auto value_ptr = GetAttr(kSummarize);
   return GetValue<int64_t>(value_ptr);
 }
-
+namespace {
 abstract::ShapePtr AssertInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto Assert_prim = primitive->cast<PrimAssertPtr>();
@@ -48,7 +48,7 @@ TypePtr AssertInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   auto Assert_prim = prim->cast<PrimAssertPtr>();
   MS_EXCEPTION_IF_NULL(Assert_prim);
   auto op_name = Assert_prim->name();
-  auto condition =input_args[0]->BuildType();
+  auto condition = input_args[0]->BuildType();
   std::set<TypePtr> local_bool = {TypeIdToType(kNumberTypeBool)};
   std::map<std::string, TypePtr> args = {{"condition", condition}};
   CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, local_bool, op_name);
@@ -58,7 +58,7 @@ TypePtr AssertInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   }
   return TypeIdToType(kNumberTypeInt32);
 }
-
+}
 AbstractBasePtr AssertInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(AssertInferType(primitive, input_args),

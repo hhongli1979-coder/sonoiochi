@@ -18,7 +18,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-
+namespace {
 TypePtr AssignInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto Assign_prim = prim->cast<PrimAssignPtr>();
@@ -39,13 +39,12 @@ TypePtr AssignInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   CheckAndConvertUtils::CheckScalarOrTensorTypesSame(arg, types, op_name);
   return infer_dtype;
 }
-
+}
 AbstractBasePtr AssignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args) {
+                            const std::vector<AbstractBasePtr> &input_args) {
   std::vector<int64_t> shape;
   return std::make_shared<abstract::AbstractTensor>(AssignInferType(primitive, input_args), shape);
 }
-
 REGISTER_PRIMITIVE_EVAL_IMPL(Assign, prim::kPrimAssign, AssignInfer);
 REGISTER_PRIMITIVE_C(kNameAssign, Assign);
 }  // namespace mindspore
