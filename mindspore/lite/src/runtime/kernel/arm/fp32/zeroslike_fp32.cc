@@ -16,7 +16,7 @@
 #include "src/runtime/kernel/arm/fp32/zeroslike_fp32.h"
 #include <vector>
 #include "schema/model_generated.h"
-#include "nnacl/zeroslike.h"
+#include "nnacl/nnacl_common.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 
@@ -30,8 +30,8 @@ namespace mindspore::kernel {
 int ZerosLikeCPUKernel::Init() { return RET_OK; }
 
 int ZerosLikeCPUKernel::Run() {
-  auto output_data = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
-  ApproximateZerosLike(output_data, in_tensors_.at(0)->ElementsNum());
+  auto output_data = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
+  EmptyData(output_data, in_tensors_.at(0)->ElementsNum() * sizeof(float));
   return RET_OK;
 }
 
