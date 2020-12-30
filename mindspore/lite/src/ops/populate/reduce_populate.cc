@@ -35,17 +35,6 @@ OpParameter *PopulateReduceParameter(const mindspore::lite::PrimitiveC *primitiv
   reduce_param->keep_dims_ = reduce->GetKeepDims();
   reduce_param->reduce_to_end_ = reduce->GetReduceToEnd();
   reduce_param->coeff = reduce->GetCoeff();
-  auto axisVector = reduce->GetAxes();
-  if (axisVector.size() > REDUCE_MAX_AXES_NUM) {
-    MS_LOG(ERROR) << "Reduce axes size " << axisVector.size() << " exceed limit " << REDUCE_MAX_AXES_NUM;
-    free(reduce_param);
-    return nullptr;
-  }
-  reduce_param->num_axes_ = static_cast<int>(axisVector.size());
-  int i = 0;
-  for (auto iter = axisVector.begin(); iter != axisVector.end(); iter++) {
-    reduce_param->axes_[i++] = *iter;
-  }
   reduce_param->mode_ = static_cast<int>(reduce->GetMode());
   return reinterpret_cast<OpParameter *>(reduce_param);
 }

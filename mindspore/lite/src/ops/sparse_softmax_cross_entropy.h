@@ -33,14 +33,14 @@ class SparseSoftmaxCrossEntropy : public PrimitiveC {
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(SparseSoftmaxCrossEntropy, PrimitiveC);
   explicit SparseSoftmaxCrossEntropy(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
-  void SetIsGrad(int isGrad);
+  void SetGrad(bool grad);
   int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
 #else
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
   int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
 
-  int GetIsGrad() const;
+  bool GetGrad() const;
 };
 }  // namespace lite
 }  // namespace mindspore

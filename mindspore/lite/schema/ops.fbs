@@ -245,10 +245,6 @@ table BiasGrad {
 table SoftmaxCrossEntropy {
 }
 
-// table SparseSoftmaxCrossEntropy {
-//     isGrad: int;
-// }
-
 table SparseSoftmaxCrossEntropy {
     grad: bool;
 }
@@ -795,7 +791,7 @@ table Lrn {
 
 table Reduce {
     axes: [int];
-    keepDims: int;
+    keepDims: bool;
     mode: ReduceMode;
     reduceToEnd: bool = false;
     coeff: float = 1.0;
@@ -989,7 +985,7 @@ table Unstack {
     axis: int;
 }
 table Unpack {
-    axis: long;    
+    axis: long;
 }
 
 table OnnxInt8Quantize {

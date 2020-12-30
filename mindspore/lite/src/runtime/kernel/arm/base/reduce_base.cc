@@ -104,7 +104,7 @@ int ReduceBaseCPUKernel::Init() {
       MS_LOG(ERROR) << "input axes invalid.";
       return RET_ERROR;
     }
-    memcpy(axes_, axes_ptr->MutableData(), axes_ptr->Size());
+    memcpy(axes_, axes_ptr->data_c(), axes_ptr->Size());
   } else {
     num_axes_ = reduce_param->num_axes_;
     memcpy(axes_, reduce_param->axes_, sizeof(reduce_param->axes_));

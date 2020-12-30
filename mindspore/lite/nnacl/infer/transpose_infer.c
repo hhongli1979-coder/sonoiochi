@@ -30,12 +30,13 @@ int TransposeInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
     return NNACL_INFER_INVALID;
   }
 
-  TransposeParameter *param = (TransposeParameter *)parameter;
-
+  const TensorC *perm_tensor = inputs[1];
+  const int32_t *perm_data = (int32_t *)perm_tensor->data_;
+  const size_t perms_num = (size_t)perm_tensor->shape_[0];
   int perm[MAX_SHAPE_SIZE];
   size_t perm_size = 0;
-  for (size_t i = 0; i < param->perm_size_; i++) {
-    ShapePush(perm, &perm_size, param->perm_[i]);
+  for (size_t i = 0; i < perms_num; i++) {
+    ShapePush(perm, &perm_size, perm_data[i]);
   }
   int out_shape[MAX_SHAPE_SIZE];
   size_t out_shape_size = perm_size;

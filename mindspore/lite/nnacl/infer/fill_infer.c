@@ -25,15 +25,17 @@ int FillInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
   SetDataTypeFormat(output, input);
-  FillParameter *param = (FillParameter *)parameter;
+  const TensorC *dst_shape_tensor = inputs[1];
+  const int32_t *dst_shape = (int32_t *)(dst_shape_tensor->data_);
+  const size_t num_dims = (size_t)(dst_shape_tensor->shape_[0]);
   if (!parameter->infer_flag_) {
     return NNACL_INFER_INVALID;
   }
 
   int output_shape[MAX_SHAPE_SIZE];
   size_t output_shape_size = 0;
-  for (size_t i = 0; i < param->num_dims_; i++) {
-    ShapePush(output_shape, &output_shape_size, param->dims_[i]);
+  for (size_t i = 0; i < num_dims; i++) {
+    ShapePush(output_shape, &output_shape_size, dst_shape[i]);
   }
   SetShapeArray(output, output_shape, output_shape_size);
   return NNACL_OK;
