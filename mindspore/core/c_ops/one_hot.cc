@@ -34,11 +34,11 @@ abstract::ShapePtr OneHotInferShape(const PrimitivePtr &primitive, const std::ve
   auto op_name = OneHot_prim->name();
   int64_t axis = OneHot_prim->get_axis();
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), op_name);
-  CheckAndConvertUtils::CheckInRange("axis", axis, kIncludeBoth, {-1, in_shape.size()}, op_name);
+  CheckAndConvertUtils::CheckInRange<int64_t>("axis", axis, kIncludeBoth, {-1, SizeToLong(in_shape.size())}, op_name);
   auto depth_val = GetValue<int64_t>(input_args[1]->BuildValue());
   CheckAndConvertUtils::CheckInteger("depth", depth_val, kGreaterEqual, 0, op_name);
-  if (axis >=0) {
-    in_shape.insert(in_shape.begin()+axis, depth_val);
+  if (axis >= 0) {
+    in_shape.insert(in_shape.begin() + axis, depth_val);
   } else {
     in_shape.push_back(depth_val);
   }
@@ -53,15 +53,15 @@ TypePtr OneHotInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   auto infer_dtype = input_args[0]->BuildType();
   CheckAndConvertUtils::CheckTensorTypeValid("indices", infer_dtype, {kNumberTypeInt32}, op_name);
   CheckAndConvertUtils::CheckTypeSame("depth", infer_dtype,
-                                                       {kNumberTypeInt8, kNumberTypeInt16, kNumberTypeInt32,
-                                                        kNumberTypeInt64}, op_name);
-  std::map<std::string, TypePtr> args = {{"on_value", input_args[2]->BuildType()}, {"off_dtype", input_args[3]->BuildType()}};
+                                      {kNumberTypeInt8, kNumberTypeInt16, kNumberTypeInt32, kNumberTypeInt64}, op_name);
+  std::map<std::string, TypePtr> args = {{"on_value", input_args[2]->BuildType()},
+                                         {"off_dtype", input_args[3]->BuildType()}};
   CheckAndConvertUtils::CheckTensorTypeSame(args, {kNumberTypeFloat16, kNumberTypeFloat32}, op_name);
   return infer_dtype;
 }
 
 AbstractBasePtr OneHotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args) {
+                            const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(OneHotInferType(primitive, input_args),
                                                     OneHotInferShape(primitive, input_args)->shape());
 }

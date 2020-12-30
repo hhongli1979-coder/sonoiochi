@@ -47,7 +47,7 @@ bool LSTM::get_has_bias() const {
   return GetValue<bool>(value_ptr);
 }
 void LSTM::set_dropout(const float dropout) {
-  CheckAndConvertUtils::CheckInRange(kDropout, dropout, kIncludeBoth, {0, 1}, this->name());
+  CheckAndConvertUtils::CheckInRange<float>(kDropout, dropout, kIncludeBoth, {0.0, 1.0}, this->name());
   AddAttr(kDropout, MakeValue(dropout));
 }
 float LSTM::get_dropout() const {

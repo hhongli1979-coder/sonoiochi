@@ -29,9 +29,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto add_prim = primitive->cast<PrimAddPtr>();
   MS_EXCEPTION_IF_NULL(add_prim);
   auto op_name = add_prim->name();
-  //return BroadCastInferShape(op_name, input_args);
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->GetShapeTrack(), op_name);
-  auto y_shape = CheckAndConvertUtils::ConvertShapePtrToShape("y_shape", input_args[1]->GetShapeTrack(), op_name);
+  return BroadCastInferShape(op_name, input_args);
 }
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

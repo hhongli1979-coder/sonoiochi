@@ -41,22 +41,22 @@ AbstractBasePtr ArgMinInfer(const abstract::AnalysisEnginePtr &, const Primitive
   auto prim_name = argmin_prim->name();
   CheckAndConvertUtils::CheckInteger("arg_min_infer", input_args.size(), kEqual, 1, prim_name);
 
-  //Infer shape
+  // Infer shape
   auto axis = argmin_prim->get_axis();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
-  auto x_rank = x_shape.size();
-  CheckAndConvertUtils::CheckInRange("axis", axis, kIncludeLeft, {-x_rank, x_rank}, prim_name);
+  auto x_rank = SizeToLong(x_shape.size());
+  CheckAndConvertUtils::CheckInRange<int64_t>("axis", axis, kIncludeLeft, {-x_rank, x_rank}, prim_name);
   if (axis < 0) {
     axis += x_rank;
   }
   std::vector<int64_t> out_shape;
-  for (size_t i=0; i<x_rank; i++) {
-    if (i != (size_t)axis) {
+  for (int64_t i = 0; i < x_rank; i++) {
+    if (i != axis) {
       out_shape.push_back(x_shape[i]);
     }
   }
 
-  //Infer type
+  // Infer type
   auto x_dtype = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
   std::set<TypePtr> template_types = {TypeIdToType(kObjectTypeTensorType)};
   CheckAndConvertUtils::CheckSubClass("x_dtype", x_dtype, template_types, prim_name);

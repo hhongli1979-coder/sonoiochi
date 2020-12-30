@@ -31,6 +31,7 @@ class TopK : public PrimitiveC {
   void set_sorted(const bool sorted);
   bool get_sorted() const;
 };
+using PrimTopKPtr = std::shared_ptr<TopK>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_TOPK_H_

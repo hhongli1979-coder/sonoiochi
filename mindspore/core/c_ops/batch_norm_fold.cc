@@ -26,9 +26,10 @@ void BatchNormFold::Init(const float momentun, const float epsilon, const bool i
   set_freeze_bn(freeze_bn);
 }
 
-void BatchNormFold::set_momentun(const float momentun) { 
-  CheckAndConvertUtils::CheckInRange(kMomentum, momentun, kIncludeBoth, {0, 1}, this->name());
-  this->AddAttr(kMomentum, MakeValue(momentun)); }
+void BatchNormFold::set_momentun(const float momentun) {
+  CheckAndConvertUtils::CheckInRange<int64_t>(kMomentum, momentun, kIncludeBoth, {0.0, 1.0}, this->name());
+  this->AddAttr(kMomentum, MakeValue(momentun));
+}
 
 float BatchNormFold::get_momentun() const {
   auto value_ptr = GetAttr(kMomentum);
@@ -59,15 +60,18 @@ int64_t BatchNormFold::get_freeze_bn() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-AbstractBasePtr BatchNormFoldInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+AbstractBasePtr BatchNormFoldInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto BatchNormFold_prim = primitive->cast<PrimBatchNormFoldPtr>();
   MS_EXCEPTION_IF_NULL(BatchNormFold_prim);
   auto op_name = BatchNormFold_prim->name();
   auto mean_shape = CheckAndConvertUtils::ConvertShapePtrToShape("mean_shape", input_args[1]->BuildShape(), op_name);
-  auto variance_shape = CheckAndConvertUtils::ConvertShapePtrToShape("variance_shape", input_args[2]->BuildShape(), op_name);
+  auto variance_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("variance_shape", input_args[2]->BuildShape(), op_name);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), op_name);
-  auto global_step_shape = CheckAndConvertUtils::ConvertShapePtrToShape("global_step_shape", input_args[3]->BuildShape(), op_name);
+  auto global_step_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("global_step_shape", input_args[3]->BuildShape(), op_name);
   CheckAndConvertUtils::Check("mean_shape", mean_shape, kEqual, "gamma_shape", variance_shape, op_name);
   CheckAndConvertUtils::Check("mean_shape[0]", mean_shape[0], kEqual, "input channel", x_shape[1], op_name);
   CheckAndConvertUtils::CheckInteger("global step shape len", global_step_shape.size(), kEqual, 1, op_name);
@@ -76,8 +80,9 @@ AbstractBasePtr BatchNormFoldInfer(const PrimitivePtr &primitive, const std::vec
   auto variance_type = input_args[2]->BuildType();
   auto x_type = input_args[0]->BuildType();
   auto global_step_type = input_args[3]->BuildType();
-  CheckAndConvertUtils::Check("input type", x_type->type_id(), kEqual, "mean_type", mean_type->type_id(),op_name);
-  CheckAndConvertUtils::Check("input type", x_type->type_id(), kEqual, "variance_type", variance_type->type_id(),op_name);
+  CheckAndConvertUtils::Check("input type", x_type->type_id(), kEqual, "mean_type", mean_type->type_id(), op_name);
+  CheckAndConvertUtils::Check("input type", x_type->type_id(), kEqual, "variance_type", variance_type->type_id(),
+                              op_name);
   std::map<std::string, TypePtr> args = {{"x", x_type}, {"mean", mean_type}, {"variance", variance_type}};
   CheckAndConvertUtils::CheckTensorTypeSame(args, {kNumberTypeFloat16, kNumberTypeFloat32}, op_name);
   CheckAndConvertUtils::CheckTensorTypeValid("gloabal_step", global_step_type, {kNumberTypeInt32}, op_name);
