@@ -6,15 +6,7 @@ ms_build_flatbuffers("de_tensor.fbs" ${CMAKE_CURRENT_SOURCE_DIR} generated_engin
 file(GLOB_RECURSE _CURRENT_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
 set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_MD)
 
-# Try to find numa header file and its library
-find_file(NUMA_HDR NAMES "numa.h")
-
-if (EXISTS ${NUMA_HDR})
-  ADD_DEFINITIONS(-DNUMA_ENABLED)
-  MESSAGE("Numa package found")
-endif ()
-
-if (${CMAKE_SYSTEM_NAME} MATCHES "Linux")
+if (NUMA_FOUND)
   ADD_DEFINITIONS(-DCACHE_LOCAL_CLIENT)
 endif ()
 
@@ -41,28 +33,49 @@ if (ENABLE_CACHE)
       storage_manager.cc
       storage_container.cc)
 
+  if (ENABLE_ASAN)
+      target_compile_options(engine-cache-server PRIVATE -fsanitize=address)
+      target_compile_options(engine-cache-server PRIVATE -fno-omit-frame-pointer)
+      target_compile_options(engine-cache-server PRIVATE -ggdb)
+      set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_LINKER_FLAGS_DEBUG} -fno-omit-frame-pointer -fsanitize=address")
+  endif()
+
   add_executable(cache_server cache_main.cc)
-  target_link_libraries(cache_server
-      engine-cache-server
-      _c_dataengine
-      _c_mindrecord
-      mindspore::protobuf
-      mindspore::grpc++
-      mindspore_gvar
-      ${PYTHON_LIBRARIES}
-      ${SECUREC_LIBRARY}
-      pthread)
+  if (ENABLE_GPU)
+    target_link_libraries(cache_server
+        engine-cache-server
+        _c_dataengine
+        _c_mindrecord
+        mindspore::protobuf
+        mindspore::grpc++
+        mindspore_gvar
+        ${CUDNN_LIBRARY_PATH}
+        ${PYTHON_LIBRARIES}
+        ${SECUREC_LIBRARY}
+        pthread)
+  else()
+    target_link_libraries(cache_server
+        engine-cache-server
+        _c_dataengine
+        _c_mindrecord
+        mindspore::protobuf
+        mindspore::grpc++
+        mindspore_gvar
+        ${PYTHON_LIBRARIES}
+        ${SECUREC_LIBRARY}
+        pthread)
+  endif()
 
   if (USE_GLOG)
     target_link_libraries(cache_server mindspore::glog)
   endif ()
 
-  if (EXISTS ${NUMA_HDR})
+  if (NUMA_FOUND)
     target_link_libraries(cache_server numa)
   endif ()
 
   add_executable(cache_admin cache_admin.cc cache_admin_arg.cc)
-  target_link_libraries(cache_admin _c_dataengine _c_mindrecord ${PYTHON_LIBRARIES})
+  target_link_libraries(cache_admin _c_dataengine _c_mindrecord mindspore::protobuf ${PYTHON_LIBRARIES} pthread)
 
   if (USE_GLOG)
     target_link_libraries(cache_admin mindspore::glog)

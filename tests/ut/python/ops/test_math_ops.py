@@ -41,6 +41,7 @@ context.set_context(mode=context.GRAPH_MODE)
 
 grad = C.GradOperation()
 
+
 def test_multiply():
     """ test_multiply """
     input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]))

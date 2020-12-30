@@ -47,11 +47,17 @@ using TensorPtr = std::shared_ptr<mindspore::tensor::Tensor>;
 constexpr int kAnfPopulaterInputNumOne = 1;
 constexpr int kAnfPopulaterInputNumTwo = 2;
 constexpr int kAnfPopulaterInputNumThree = 3;
-static std::map<std::string, schema::ActivationType> kActivationTypeMap{{"ReLU", schema::ActivationType_RELU},
-                                                                        {"ReLU6", schema::ActivationType_RELU6},
-                                                                        {"Sigmoid", schema::ActivationType_SIGMOID},
-                                                                        {"HSwish", schema::ActivationType_HSWISH},
-                                                                        {"HSigmoid", schema::ActivationType_HSIGMOID}};
+static std::map<std::string, schema::ActivationType> kActivationTypeMap{
+  {"ReLU", schema::ActivationType_RELU},
+  {"ReLU6", schema::ActivationType_RELU6},
+  {"Sigmoid", schema::ActivationType_SIGMOID},
+  {"HSwish", schema::ActivationType_HSWISH},
+  {"HSigmoid", schema::ActivationType_HSIGMOID},
+  {"Swish", schema::ActivationType_SWISH},
+  {"LeakyRelu", schema::ActivationType_LEAKY_RELU},
+  {"Tanh", schema::ActivationType_TANH},
+  {"Logistic", schema::ActivationType_SIGMOID}};
+std::vector<int> CastToInt(const ValuePtr &value);
 class PrimitiveC : public mindspore::Primitive {
  public:
   // Argument primitive is deliverd into PrimitiveC and will be deleted in ~PrimitiveC().
@@ -127,11 +133,11 @@ class PrimitiveC : public mindspore::Primitive {
 
   static std::shared_ptr<PrimitiveC> Create(const Primitive &prim, const std::vector<AnfNodePtr> &inputs,
                                             const schema::QuantType &quantType);
+  void PopulaterQuantParam(const Primitive &prim, const std::vector<AnfNodePtr> &inputs);
   void FillDefaultInputQuantParamIfNeed(const size_t &inputSize);
   void PopulaterInputQuantParam(const Primitive &prim, const std::vector<AnfNodePtr> &inputs,
                                 bool narrowRangeQuantParam, int32_t numbitsRangeQuantParam);
   void PopulaterOutputQuantParam(const Primitive &prim, bool narrowRangeQuantParam, int32_t numbitsRangeQuantParam);
-  void PopulaterQuantParam(const Primitive &prim, const std::vector<AnfNodePtr> &inputs);
   static void CalFloatScopeByMeanAndStddev(const double &mean, const double &stdDev, float *mMin, float *mMax);
 
  protected:
@@ -222,6 +228,7 @@ class PrimitiveC {
   bool infer_flag_ = true;
   schema::QuantType quant_type_{schema::QuantType_QUANT_NONE};
 };
+using PrimitiveCPtr = std::shared_ptr<PrimitiveC>;
 typedef PrimitiveC *(*PrimitiveCCreator)(const schema::Primitive *primitive);
 #endif
 typedef OpParameter *(*ParameterCreator)(const PrimitiveC *primitive);

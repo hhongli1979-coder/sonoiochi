@@ -15,6 +15,7 @@
 """Write events to disk in a base directory."""
 import os
 import time
+import signal
 from collections import deque
 
 import mindspore.log as logger
@@ -68,6 +69,19 @@ class WriterPool(ctx.Process):
         self.start()
 
     def run(self):
+        # Environment variables are used to specify a maximum number of OpenBLAS threads:
+        # In ubuntu(GPU) environment, numpy will use too many threads for computing,
+        # it may affect the start of the summary process.
+        # Notice: At present, the performance of setting the thread to 2 has been tested to be more suitable.
+        # If it is to be adjusted, it is recommended to test according to the scenario first
+        os.environ['OPENBLAS_NUM_THREADS'] = '2'
+        os.environ['GOTO_NUM_THREADS'] = '2'
+        os.environ['OMP_NUM_THREADS'] = '2'
+
+        # Prevent the multiprocess from capturing KeyboardInterrupt,
+        # which causes the main process to fail to exit.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+
         with ctx.Pool(min(ctx.cpu_count(), 32)) as pool:
             deq = deque()
             while True:

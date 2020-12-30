@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "src/ops/populate/strided_slice_populate.h"
 #include "src/ops/strided_slice.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
@@ -61,9 +62,11 @@ OpParameter *PopulateStridedSliceParameter(const mindspore::lite::PrimitiveC *pr
     return nullptr;
   }
   memcpy(strided_slice_param->in_shape_, (in_shape.data()), in_shape.size() * sizeof(int));
+  strided_slice_param->in_shape_length_ = static_cast<int>(in_shape.size());
   return reinterpret_cast<OpParameter *>(strided_slice_param);
 }
 
 Registry StridedSliceParameterRegistry(schema::PrimitiveType_StridedSlice, PopulateStridedSliceParameter);
+
 }  // namespace lite
 }  // namespace mindspore

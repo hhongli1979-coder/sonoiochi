@@ -51,6 +51,9 @@ class Somas {
   void DumpSomasBasicIR(const string filename);
   void DumpSomasMemoryIR(const string filename);
 
+  static bool NodeSort(SomasNodePtr, SomasNodePtr);
+  std::vector<DynamicBitSet> tensor_relation;
+
  private:
   // Maps
   std::unordered_map<size_t, SomasTensorPtr> tensors_map_;
@@ -68,9 +71,6 @@ class Somas {
   std::unordered_map<size_t, SomasSolverTensorDescPtr> solver_tensor_desc_list_;
   SomasSolverPrePtr somas_solver_;
 
-  // Constraints
-  std::shared_ptr<Array> cannot_reuse_;
-
   // Contiguous list
   std::vector<vector<size_t>> contiguous_tensors_list_;
 
@@ -79,10 +79,7 @@ class Somas {
   std::vector<vector<size_t>> ref_overlap_constraints_;
 
   // total Offset
-  size_t mem_offset_;
-
-  // getnext op output size
-  size_t get_next_size_;
+  size_t mem_offset_{0};
 
   // Memory base addr
   uint8_t *mem_base_addr_{nullptr};

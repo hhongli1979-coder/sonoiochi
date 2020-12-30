@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_OPENCL_EXECUTOR_H_
-#define MINDSPORE_LITE_SRC_OPENCL_EXECUTOR_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_OPENCL_EXECUTOR_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_OPENCL_EXECUTOR_H_
 
 #include <vector>
 #include "src/runtime/opencl/opencl_runtime.h"
@@ -34,6 +34,9 @@ class OpenCLExecutor : public Executor {
   int Run(std::vector<Tensor *> &inputs, std::vector<Tensor *> &outputs, std::vector<kernel::LiteKernel *> &kernels,
           Allocator *allocator = nullptr, const KernelCallBack &before = nullptr,
           const KernelCallBack &after = nullptr) override;
+  int RunOrTune(std::vector<Tensor *> &inputs, std::vector<Tensor *> &outputs,
+                std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr,
+                const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr, bool is_tune = false);
 
  protected:
   InnerContext *context = nullptr;

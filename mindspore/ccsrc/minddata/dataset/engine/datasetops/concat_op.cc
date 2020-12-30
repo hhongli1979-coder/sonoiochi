@@ -44,9 +44,9 @@ Status ConcatOp::Builder::Build(std::shared_ptr<ConcatOp> *ptr) {
 }
 
 // Constructor of the ConcatOp.
-ConcatOp::ConcatOp(int32_t op_connector_size, std::shared_ptr<SamplerRT> sampler,
-                   std::vector<std::pair<int, int>> children_flag_and_nums,
-                   std::vector<std::pair<int, int>> children_start_end_index)
+ConcatOp::ConcatOp(int32_t op_connector_size, const std::shared_ptr<SamplerRT> &sampler,
+                   const std::vector<std::pair<int, int>> &children_flag_and_nums,
+                   const std::vector<std::pair<int, int>> &children_start_end_index)
     : PipelineOp(op_connector_size),
       children_num_(0),
       sampler_(sampler),
@@ -196,12 +196,20 @@ Status ConcatOp::PreAccept(NodePass *p, bool *modified) {
   return p->PreRunOnNode(shared_from_base<ConcatOp>(), modified);
 }
 
-// Get Dataset size
-Status ConcatOp::GetDatasetSize(int64_t *dataset_size) {
-  // We are returning -1 because we can't easily calculate GetDatasetSize. Returning -1 will make TreeGetters to
-  // iterate over the dataset and count the size
-  *dataset_size = dataset_size_;
+// Gets the number of classes
+Status ConcatOp::GetNumClasses(int64_t *num_classes) {
+  int64_t max_num_classes = -1;
+  for (const auto &child : child_) {
+    // Choose a dataset which can get valid num_classes
+    int64_t tmp_num_classes = -1;
+    child->GetNumClasses(&tmp_num_classes);
+    if (tmp_num_classes > max_num_classes) {
+      max_num_classes = tmp_num_classes;
+    }
+  }
+  *num_classes = max_num_classes;
   return Status::OK();
 }
+
 }  // namespace dataset
 }  // namespace mindspore

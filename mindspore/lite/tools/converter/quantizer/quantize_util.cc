@@ -89,11 +89,10 @@ bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
   auto cnode = std::dynamic_pointer_cast<CNode>(node);
   auto type = NodePrimitiveType(cnode);
   static const std::vector<schema::PrimitiveType> int8OpList = {
-    schema::PrimitiveType_Nchw2Nhwc,
-    schema::PrimitiveType_Nhwc2Nchw,
     schema::PrimitiveType_Conv2D,
     schema::PrimitiveType_DepthwiseConv2D,
     schema::PrimitiveType_Add,
+    schema::PrimitiveType_Mul,
     schema::PrimitiveType_Pooling,
     schema::PrimitiveType_Concat,
     schema::PrimitiveType_Split,
@@ -105,7 +104,10 @@ bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
     schema::PrimitiveType_DeDepthwiseConv2D,
     schema::PrimitiveType_DeConv2D,
     schema::PrimitiveType_Activation,
+    schema::PrimitiveType_Transpose,
     schema::PrimitiveType_Eltwise,
+    schema::PrimitiveType_Gather,
+    schema::PrimitiveType_LayerNorm,
   };
   bool contain = IsContain(int8OpList, type);
   if (!contain) {
@@ -402,6 +404,7 @@ static std::vector<float> InitClusters(float *data, size_t elem_count, size_t k)
     return clusters;
   }
   // init cluster
+  MS_ASSERT(k != 1);
   float ratio = static_cast<float>(data_unique.size()) / (k - 1);
   std::sort(data_unique.begin(), data_unique.end());
   for (size_t i = 0; i < k; i++) {
@@ -451,7 +454,7 @@ std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epoc
       error_cur += pow(data[j] - clusters[clusters_index[j]], 2);
     }
     error_cur = pow(error_cur / elem_count, 0.5);
-    if (std::abs((error_cur - error) / error_cur) < 1e-6) {
+    if (std::abs((error_cur - error) / error_cur) <= 0.0f) {
       break;
     }
     error = error_cur;

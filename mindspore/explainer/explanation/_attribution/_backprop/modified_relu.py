@@ -45,7 +45,7 @@ class ModifiedReLU(Gradient):
             Tensor, a 4D tensor of shape :math:`(N, 1, H, W)`.
 
         Examples:
-            >>> inputs = ms.Tensor(np.random.rand([1, 3, 224, 224]), ms.float32)
+            >>> inputs = ms.Tensor(np.random.rand(1, 3, 224, 224), ms.float32)
             >>> label = 5
             >>> # explainer is a "Deconvolution" or "GuidedBackprop" object, parse data and the target label to be
             >>> # explained and get the attribution
@@ -96,15 +96,26 @@ class Deconvolution(ModifiedReLU):
     Args:
         network (Cell): The black-box model to be explained.
 
+    Inputs:
+        - **inputs** (Tensor) - The input data to be explained, a 4D tensor of shape :math:`(N, C, H, W)`.
+        - **targets** (Tensor, int) - The label of interest. It should be a 1D or 0D tensor, or an integer.
+          If it is a 1D tensor, its length should be the same as `inputs`.
+
+    Outputs:
+        Tensor, a 4D tensor of shape :math:`(N, 1, H, W)`.
+
     Examples:
+        >>> import numpy as np
+        >>> import mindspore as ms
         >>> from mindspore.explainer.explanation import Deconvolution
-        >>> net = resnet50(10)
+        >>> from mindspore.train.serialization import load_checkpoint, load_param_into_net
+        >>> # init Deconvolution with a trained network.
+        >>> net = resnet50(10)  # please refer to model_zoo
         >>> param_dict = load_checkpoint("resnet50.ckpt")
         >>> load_param_into_net(net, param_dict)
-        >>> # init Gradient with a trained network.
         >>> deconvolution = Deconvolution(net)
         >>> # parse data and the target label to be explained and get the saliency map
-        >>> inputs = ms.Tensor(np.random.rand([1, 3, 224, 224]), ms.float32)
+        >>> inputs = ms.Tensor(np.random.rand(1, 3, 224, 224), ms.float32)
         >>> label = 5
         >>> saliency = deconvolution(inputs, label)
     """
@@ -131,15 +142,26 @@ class GuidedBackprop(ModifiedReLU):
     Args:
         network (Cell): The black-box model to be explained.
 
+    Inputs:
+        - **inputs** (Tensor) - The input data to be explained, a 4D tensor of shape :math:`(N, C, H, W)`.
+        - **targets** (Tensor, int) - The label of interest. It should be a 1D or 0D tensor, or an integer.
+          If it is a 1D tensor, its length should be the same as `inputs`.
+
+    Outputs:
+        Tensor, a 4D tensor of shape :math:`(N, 1, H, W)`.
+
     Examples:
+        >>> import numpy as np
+        >>> import mindspore as ms
+        >>> from mindspore.train.serialization import load_checkpoint, load_param_into_net
         >>> from mindspore.explainer.explanation import GuidedBackprop
-        >>> net = resnet50(10)
+        >>> # init GuidedBackprop with a trained network.
+        >>> net = resnet50(10)  # please refer to model_zoo
         >>> param_dict = load_checkpoint("resnet50.ckpt")
         >>> load_param_into_net(net, param_dict)
-        >>> # init Gradient with a trained network.
         >>> gbp = GuidedBackprop(net)
         >>> # parse data and the target label to be explained and get the saliency map
-        >>> inputs = ms.Tensor(np.random.rand([1, 3, 224, 224]), ms.float32)
+        >>> inputs = ms.Tensor(np.random.rand(1, 3, 224, 224), ms.float32)
         >>> label = 5
         >>> saliency = gbp(inputs, label)
     """

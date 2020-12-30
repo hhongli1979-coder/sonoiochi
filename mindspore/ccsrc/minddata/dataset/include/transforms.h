@@ -20,8 +20,8 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "minddata/dataset/core/constants.h"
-#include "minddata/dataset/util/status.h"
+#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/status.h"
 
 namespace mindspore {
 namespace dataset {
@@ -57,7 +57,7 @@ class TensorOperation : public std::enable_shared_from_this<TensorOperation> {
 
   virtual Status ValidateParams() = 0;
 
-  virtual std::string Name() const { return "TensorOperation"; }
+  virtual std::string Name() const = 0;
 
   /// \brief Check whether the operation is deterministic.
   /// \return true if this op is a random op (returns non-deterministic result e.g. RandomCrop)

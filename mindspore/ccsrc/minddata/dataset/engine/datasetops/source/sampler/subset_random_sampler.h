@@ -32,8 +32,8 @@ class SubsetRandomSamplerRT : public SamplerRT {
   // @param indices List of indices from where we will randomly draw samples.
   // @param samples_per_buffer The number of ids we draw on each call to GetNextBuffer().
   // When samplesPerBuffer=0, GetNextBuffer() will draw all the sample ids and return them at once.
-  explicit SubsetRandomSamplerRT(int64_t num_samples, const std::vector<int64_t> &indices,
-                                 std::int64_t samples_per_buffer = std::numeric_limits<int64_t>::max());
+  SubsetRandomSamplerRT(int64_t num_samples, const std::vector<int64_t> &indices,
+                        std::int64_t samples_per_buffer = std::numeric_limits<int64_t>::max());
 
   // Destructor.
   ~SubsetRandomSamplerRT() = default;
@@ -54,7 +54,7 @@ class SubsetRandomSamplerRT : public SamplerRT {
   // Printer for debugging purposes.
   // @param out - output stream to write to
   // @param show_all - bool to show detailed vs summary
-  void Print(std::ostream &out, bool show_all) const override;
+  void SamplerPrint(std::ostream &out, bool show_all) const override;
 
  private:
   // A list of indices (already randomized in constructor).

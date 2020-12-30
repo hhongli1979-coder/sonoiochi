@@ -19,6 +19,7 @@
 
 #include <string>
 #include <vector>
+#include <set>
 #include "CL/cl2.hpp"
 #include "src/common/log_adapter.h"
 #include "nnacl/op_base.h"
@@ -34,6 +35,16 @@ kernel::LiteKernel *GetOpenCLKernel(const std::vector<Tensor *> &in_tensors, con
 
 namespace mindspore::kernel {
 
+// for fusion
+extern const std::set<schema::PrimitiveType> ArithmeticPrimitives;
+extern const std::set<schema::PrimitiveType> ArithmeticSelfPrimitives;
+inline bool IsArithmetic(schema::PrimitiveType type) { return ArithmeticPrimitives.count(type); }
+inline bool IsArithmeticSelf(schema::PrimitiveType type) { return ArithmeticSelfPrimitives.count(type); }
+
+std::string GetActDefines();
+
+int GetUpPow2(int n);
+
 int GetMaxDivisor(int x, int divisor);
 
 int GetMaxDivisorStrategy0(int x, int divisor);
@@ -48,7 +59,8 @@ std::string CLErrorCode(cl_int error_code);
 
 int WriteToBin(const std::string &file_path, void *data, size_t size);
 
-void PrintTensor(const lite::Tensor *tensor, OpenCLMemType mem_type, int n = 10, const std::string &out_file = "");
+void PrintTensor(const lite::Tensor *tensor, lite::opencl::MemType mem_type, int n = 10,
+                 const std::string &out_file = "");
 
 void PrintKernelOutput(OpenCLKernel *kernel, int n = 10, const std::string &out_file = "");
 

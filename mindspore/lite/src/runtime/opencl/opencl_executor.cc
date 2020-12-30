@@ -24,8 +24,18 @@ namespace mindspore::lite::opencl {
 int OpenCLExecutor::Run(std::vector<Tensor *> &inputs, std::vector<Tensor *> &outputs,
                         std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator, const KernelCallBack &before,
                         const KernelCallBack &after) {
-  int ret;
-  kernel::LiteKernelUtil::InitTensorRefCount(kernels);
+  return RunOrTune(inputs, outputs, kernels, allocator, before, after, false);
+}
+
+int OpenCLExecutor::RunOrTune(std::vector<Tensor *> &inputs, std::vector<Tensor *> &outputs,
+                              std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator,
+                              const KernelCallBack &before, const KernelCallBack &after, bool is_tune) {
+  int ret{RET_OK};
+  auto opencl_runtime_ins = ocl_runtime.GetInstance();
+  auto profiling_tmp = opencl_runtime_ins->isProfiling();
+  if (is_tune) {
+    opencl_runtime_ins->SetProfiling(true);
+  }
   for (auto *kernel : kernels) {
     MS_ASSERT(kernel);
     CallBackParam callbackParam;
@@ -41,7 +51,7 @@ int OpenCLExecutor::Run(std::vector<Tensor *> &inputs, std::vector<Tensor *> &ou
     for (auto i = 0; i < cur_outputs.size(); ++i) {
       auto *output = cur_outputs.at(i);
       MS_ASSERT(output);
-      if (op_kernel->GetMemType() == kernel::OpenCLMemType::IMG) {
+      if (op_kernel->GetMemType() == lite::opencl::MemType::IMG) {
         std::vector<size_t> img_size;
         ret = op_kernel->GetImageSize(i, &img_size);
         if (ret != RET_OK) {
@@ -49,6 +59,10 @@ int OpenCLExecutor::Run(std::vector<Tensor *> &inputs, std::vector<Tensor *> &ou
           return ret;
         }
         auto data_ptr = allocator_->Malloc(output->Size(), img_size);
+        if (data_ptr == nullptr) {
+          MS_LOG(ERROR) << "Malloc data failed";
+          return RET_ERROR;
+        }
         output->set_data(data_ptr);
       } else {
         ret = output->MallocData(allocator_);
@@ -57,27 +71,42 @@ int OpenCLExecutor::Run(std::vector<Tensor *> &inputs, std::vector<Tensor *> &ou
           return ret;
         }
       }
+      output->set_allocator(allocator_);
     }
-
-    ret = kernel->Run();
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
-      return ret;
+    if (is_tune) {
+      ret = op_kernel->Tune();
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "tuning kernel failed, name: " << kernel->name();
+        return ret;
+      }
+      ret = kernel->PostProcess();
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "PostProcess kernel failed, name: " << kernel->name();
+        return ret;
+      }
+    } else {
+      ret = kernel->Run();
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
+        return ret;
+      }
+      ret = kernel->PostProcess();
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "PostProcess kernel failed, name: " << kernel->name();
+        return ret;
+      }
+      if (profiling_tmp) {
+        MS_LOG(INFO) << "OpenCl kernel " << kernel->name() << "(" << kernel->type_str()
+                     << ") execute time is: " << op_kernel->GetProfilingTimeMs() << "ms";
+      }
     }
-
     if (after != nullptr) {
       if (!after(TensorVectorCast(kernel->in_tensors()), TensorVectorCast(kernel->out_tensors()), callbackParam)) {
         MS_LOG(ERROR) << "run kernel after_callback failed, name: " << kernel->name();
       }
     }
-    for (auto input_kernel : kernel->in_kernels()) {
-      MS_ASSERT(input_kernel);
-      ret = input_kernel->DecOutTensorRefCount();
-      if (ret != RET_OK) {
-        MS_LOG(WARNING) << "DecOutTensorRefCount for kernel" << kernel->name() << " failed";
-      }
-    }
   }
-  return RET_OK;
+  opencl_runtime_ins->SetProfiling(profiling_tmp);
+  return ret;
 }
 }  // namespace mindspore::lite::opencl
