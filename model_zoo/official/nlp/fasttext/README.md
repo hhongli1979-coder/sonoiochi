@@ -49,8 +49,8 @@ architecture. In the following sections, we will introduce how to run the script
 
 # [Environment Requirements](#content)
 
-- Hardware（Ascend）
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+- Hardware（Ascend/GPU）
+    - Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
 - Framework
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - For more information, please check the resources below：
@@ -91,6 +91,9 @@ The FastText network script and code result are as follows:
   │   ├──run_distributed_train.sh            // shell script for distributed train on ascend.
   │   ├──run_eval.sh                         // shell script for standalone eval on ascend.
   │   ├──run_standalone_train.sh             // shell script for standalone eval on ascend.
+  │   ├──run_distributed_train_gpu.sh        // shell script for distributed train on GPU.
+  │   ├──run_eval_gpu.sh                     // shell script for standalone eval on GPU.
+  │   ├──run_standalone_train_gpu.sh         // shell script for standalone train on GPU.
   ├── eval.py                                // Infer API entry.
   ├── requirements.txt                       // Requirements of third party package.
   ├── train.py                               // Train API entry.
@@ -130,30 +133,59 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 
 ## [Training Process](#content)
 
-- Start task training on a single device and run the shell script
+* Running on Ascend
 
-    ```bash
-    cd ./scripts
-    sh run_standalone_train.sh [DATASET_PATH]
-    ```
+   * Start task training on a single device and run the shell script
 
-- Running scripts for distributed training of FastText. Task training on multiple device and run the following command in bash to be executed in `scripts/`:
+      ```bash
+      cd ./scripts
+      sh run_standalone_train.sh [DATASET_PATH]
+      ```
 
-    ``` bash
-    cd ./scripts
-    sh run_distributed_train.sh [DATASET_PATH] [RANK_TABLE_PATH]
-    ```
+      
+
+   * Running scripts for distributed training of FastText. Task training on multiple device and run the following command in bash to be executed in `scripts/`:
+
+      ```
+      cd ./scripts
+      sh run_distributed_train.sh [DATASET_PATH] [RANK_TABLE_PATH]
+      ```
+* Running on GPU
+   * Start task training on a single device and run the shell script
+
+      ```
+      cd ./scripts
+      sh run_standalone_train_gpu.sh [DATASET_PATH]
+      ```
+
+   * Running scripts for distributed training of FastText. Task training on multiple device and run the following command in bash to be executed in `scripts/`:
+
+      ```
+      cd ./scripts
+      sh run_distributed_train_gpu.sh [DATASET_PATH] [NUM_OF_DEVICES]
+      ```
 
 ## [Inference Process](#content)
 
-- Running scripts for evaluation of FastText. The commdan as below.
+* Running on Ascend
+   * Running scripts for evaluation of FastText. The commdan as below.
 
-    ``` bash
-    cd ./scripts
-    sh run_eval.sh [DATASET_PATH] [DATASET_NAME] [MODEL_CKPT]
-    ```
+      ```bash
+      cd ./scripts
+      sh run_eval.sh [DATASET_PATH] [DATASET_NAME] [MODEL_CKPT]
+      ```
 
-  Note: The `DATASET_PATH` is path to mindrecord. eg. /dataset_path/*.mindrecord
+  Note: The `DATASET_PATH` is path to mindrecord. eg. `/dataset_path/*.mindrecord`
+
+* Running on GPU
+   * Running scripts for evaluation of FastText. The commdan as below.
+
+      ```
+      cd ./scripts
+      sh run_eval_gpu.sh [DATASET_PATH] [DATASET_NAME] [MODEL_CKPT]
+      ```
+
+  Note: The `DATASET_PATH` is path to mindrecord. eg. `/dataset_path/*.mindrecord`
 
 # [Model Description](#content)
 
@@ -161,94 +193,94 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 
 ### Training Performance
 
-| Parameters                 | Ascend                                                         |
-| -------------------------- | -------------------------------------------------------------- |
-| Resource                   | Ascend 910                                                     |
-| uploaded Date              | 12/21/2020 (month/day/year)                                    |
-| MindSpore Version          | 1.1.0                                                          |
-| Dataset                    | AG's News Topic Classification Dataset                                |
-| Training Parameters        | epoch=5, batch_size=128                                        |
-| Optimizer                  | Adam                                                           |
-| Loss Function              | Softmax Cross Entropy                                          |
-| outputs                    | probability                                                    |
-| Speed                      | 112ms/step (8pcs)                                              |
-| Total Time                 | 66s (8pcs)                                                   |
-| Loss                       | 0.00082                                                          |
-| Params (M)                 | 22                                                            |
-| Checkpoint for inference   | 254M (.ckpt file)                                              |
-| Scripts                    | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) |
+| Parameters               | Ascend                                                       | GPU                                                          |
+| ------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| Resource                 | Ascend 910                                                   | NV SMX3 V100-32G                                             |
+| uploaded Date            | 12/21/2020 (month/day/year)                                  | 12/29/2020 (month/day/year)                                  |
+| MindSpore Version        | 1.1.0                                                        | 1.1.0                                                        |
+| Dataset                  | AG's News Topic Classification Dataset                       | AG's News Topic Classification Dataset                       |
+| Training Parameters      | epoch=5, batch_size=128                                      | epoch=5, batch_size=128                                      |
+| Optimizer                | Adam                                                         | Adam                                                         |
+| Loss Function            | Softmax Cross Entropy                                        | Softmax Cross Entropy                                        |
+| outputs                  | probability                                                  | probability                                                  |
+| Speed                    | 112ms/step (8pcs)                                            | 13.14ms/step (8pcs)                                          |
+| Total Time               | 66s (8pcs)                                                   | 5.5s (8pcs)                                                  |
+| Loss                     | 0.00082                                                      | 0.0015                                                       |
+| Params (M)               | 22                                                           | 22                                                           |
+| Checkpoint for inference | 254M (.ckpt file)                                            | 254M (.ckpt file)                                            |
+| Scripts                  | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) |
 
-| Parameters                 | Ascend                                                         |
-| -------------------------- | -------------------------------------------------------------- |
-| Resource                   | Ascend 910                                                     |
-| uploaded Date              | 11/21/2020 (month/day/year)                                    |
-| MindSpore Version          | 1.1.0                                                          |
-| Dataset                    | DBPedia Ontology Classification Dataset                                |
-| Training Parameters        | epoch=5, batch_size=128                                        |
-| Optimizer                  | Adam                                                           |
-| Loss Function              | Softmax Cross Entropy                                          |
-| outputs                    | probability                                                    |
-| Speed                      | 60ms/step (8pcs)                                              |
-| Total Time                 | 164s (8pcs)                                                   |
-| Loss                       | 2.6e-5                                                          |
-| Params (M)                 | 106                                                            |
-| Checkpoint for inference   | 1.2G (.ckpt file)                                              |
-| Scripts                    | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) |
+| Parameters               | Ascend                                                       | GPU                                                          |
+| ------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| Resource                 | Ascend 910                                                   | NV SMX3 V100-32G                                             |
+| uploaded Date            | 11/21/2020 (month/day/year)                                  | 12/29/2020 (month/day/year)                                  |
+| MindSpore Version        | 1.1.0                                                        | 1.1.0                                                        |
+| Dataset                  | DBPedia Ontology Classification Dataset                      | DBPedia Ontology Classification Dataset                      |
+| Training Parameters      | epoch=5, batch_size=128                                      | epoch=5, batch_size=128                                      |
+| Optimizer                | Adam                                                         | Adam                                                         |
+| Loss Function            | Softmax Cross Entropy                                        | Softmax Cross Entropy                                        |
+| outputs                  | probability                                                  | probability                                                  |
+| Speed                    | 60ms/step (8pcs)                                             | 32.59ms/step (8pcs)                                          |
+| Total Time               | 164s (8pcs)                                                  | 80s(8pcs)                                                    |
+| Loss                     | 2.6e-5                                                       | 8.68e-5                                                      |
+| Params (M)               | 106                                                          | 106                                                          |
+| Checkpoint for inference | 1.2G (.ckpt file)                                            | 1.2G (.ckpt file)                                            |
+| Scripts                  | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) |
 
-| Parameters                 | Ascend                                                         |
-| -------------------------- | -------------------------------------------------------------- |
-| Resource                   | Ascend 910                                                     |
-| uploaded Date              | 11/21/2020 (month/day/year)                                    |
-| MindSpore Version          | 1.1.0                                                          |
-| Dataset                    | Yelp Review Polarity Dataset                                |
-| Training Parameters        | epoch=5, batch_size=128                                        |
-| Optimizer                  | Adam                                                           |
-| Loss Function              | Softmax Cross Entropy                                          |
-| outputs                    | probability                                                    |
-| Speed                      | 74ms/step (8pcs)                                              |
-| Total Time                 | 195s (8pcs)                                                   |
-| Loss                       | 7.7e-4                                                          |
-| Params (M)                 | 103                                                            |
-| Checkpoint for inference   | 1.2G (.ckpt file)                                              |
-| Scripts                    | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) |
+| Parameters               | Ascend                                                       | GPU                                                          |
+| ------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| Resource                 | Ascend 910                                                   | NV SMX3 V100-32G                                             |
+| uploaded Date            | 11/21/2020 (month/day/year)                                  | 12/29/2020 (month/day/year)                                  |
+| MindSpore Version        | 1.1.0                                                        | 1.1.0                                                        |
+| Dataset                  | Yelp Review Polarity Dataset                                 | Yelp Review Polarity Dataset                                 |
+| Training Parameters      | epoch=5, batch_size=128                                      | epoch=5, batch_size=128                                      |
+| Optimizer                | Adam                                                         | Adam                                                         |
+| Loss Function            | Softmax Cross Entropy                                        | Softmax Cross Entropy                                        |
+| outputs                  | probability                                                  | probability                                                  |
+| Speed                    | 74ms/step (8pcs)                                             | 32.75ms/step (8pcs)                                          |
+| Total Time               | 195s (8pcs)                                                  | 85s(8pcs)                                                    |
+| Loss                     | 7.7e-4                                                       | 9.8e-4                                                       |
+| Params (M)               | 103                                                          | 103                                                          |
+| Checkpoint for inference | 1.2G (.ckpt file)                                            | 1.2G (.ckpt file)                                            |
+| Scripts                  | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) | [fasttext](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/nlp/fasttext) |
 
 ### Inference Performance
 
-| Parameters          | Ascend                      |
-| ------------------- | --------------------------- |
-| Resource            | Ascend 910                  |
-| Uploaded Date       | 12/21/2020 (month/day/year) |
-| MindSpore Version   | 1.1.0                       |
-| Dataset             | AG's News Topic Classification Dataset            |
-| batch_size          | 128                         |
-| Total Time          | 66s                       |
-| outputs             | label index                 |
-| Accuracy            | 92.53                        |
-| Model for inference | 254M (.ckpt file)           |
+| Parameters          | Ascend                      | GPU |
+| ------------------- | --------------------------- | ------------------- |
+| Resource            | Ascend 910                  | NV SMX3 V100-32G |
+| Uploaded Date       | 12/21/2020 (month/day/year) | 12/29/2020 (month/day/year) |
+| MindSpore Version   | 1.1.0                       | 1.1.0 |
+| Dataset             | AG's News Topic Classification Dataset            | AG's News Topic Classification Dataset |
+| batch_size          | 128                         | 128 |
+| Total Time          | 66s                       | 1.5s |
+| outputs             | label index                 | label index |
+| Accuracy            | 92.53                        | 92.58 |
+| Model for inference | 254M (.ckpt file)           | 254M (.ckpt file) |
 
-| Parameters          | Ascend                      |
-| ------------------- | --------------------------- |
-| Resource            | Ascend 910                  |
-| Uploaded Date       | 12/21/2020 (month/day/year) |
-| MindSpore Version   | 1.1.0                       |
-| Dataset             | DBPedia Ontology Classification Dataset            |
-| batch_size          | 128                         |
-| Total Time          | 164s                          |
-| outputs             | label index                 |
-| Accuracy            | 98.6                        |
-| Model for inference | 1.2G (.ckpt file)           |
+| Parameters          | Ascend                      | GPU |
+| ------------------- | --------------------------- | ------------------- |
+| Resource            | Ascend 910                  | NV SMX3 V100-32G |
+| Uploaded Date       | 12/21/2020 (month/day/year) | 12/29/2020 (month/day/year) |
+| MindSpore Version   | 1.1.0                       | 1.1.0 |
+| Dataset             | DBPedia Ontology Classification Dataset            | DBPedia Ontology Classification Dataset |
+| batch_size          | 128                         | 128 |
+| Total Time          | 164s                          | 82s |
+| outputs             | label index                 | label index |
+| Accuracy            | 98.6                        | 98.49 |
+| Model for inference | 1.2G (.ckpt file)           | 1.2G (.ckpt file) |
 
-| Parameters          | Ascend                      |
-| ------------------- | --------------------------- |
-| Resource            | Ascend 910                  |
-| Uploaded Date       | 12/21/2020 (month/day/year) |
-| MindSpore Version   | 1.1.0                       |
-| Dataset             | Yelp Review Polarity Dataset            |
-| batch_size          | 128                         |
-| Total Time          | 195s                         |
-| outputs             | label index                 |
-| Accuracy            | 95.7                        |
-| Model for inference | 1.2G (.ckpt file)           |
+| Parameters          | Ascend                      | GPU |
+| ------------------- | --------------------------- | ------------------- |
+| Resource            | Ascend 910                  | NV SMX3 V100-32G |
+| Uploaded Date       | 12/21/2020 (month/day/year) | 12/29/2020 (month/day/year) |
+| MindSpore Version   | 1.1.0                       | 1.1.0 |
+| Dataset             | Yelp Review Polarity Dataset            | Yelp Review Polarity Dataset |
+| batch_size          | 128                         | 128 |
+| Total Time          | 195s                         | 85s |
+| outputs             | label index                 | label index |
+| Accuracy            | 95.7                        | 95.7 |
+| Model for inference | 1.2G (.ckpt file)           | 1.2G (.ckpt file) |
 
 # [Random Situation Description](#content)
 
