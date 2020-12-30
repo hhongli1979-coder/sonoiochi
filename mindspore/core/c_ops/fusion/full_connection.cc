@@ -78,8 +78,8 @@ AbstractBasePtr FullConnectionInfer(const abstract::AnalysisEnginePtr &, const P
   }
   int64_t new_k = 1;
   if(full_prim->get_use_axis()) {
-    for (size_t t = prim_axis; i < input0_shape.size(); i++) {
-      new_k *= input0_shape[i];
+    for (size_t t = prim_axis; t < input0_shape.size(); t++) {
+      new_k *= input0_shape[t];
     }
     if (new_k != input1_shape[1]) {
       MS_EXCEPTION(ValueError) << "Input1 size invalid";
@@ -92,7 +92,7 @@ AbstractBasePtr FullConnectionInfer(const abstract::AnalysisEnginePtr &, const P
       MS_EXCEPTION(ValueError) << "Bias size invalid";
     }
   }
-  std::vector<int64_t> out_shape = {input0_shape.size()};
+  std::vector<size_t> out_shape = {input0_shape.size()};
   if (full_prim->get_use_axis()) {
     out_shape.resize(prim_axis + 1);
     out_shape[prim_axis] = input1_shape[0];
