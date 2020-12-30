@@ -29,6 +29,10 @@ class LessEqual : public PrimitiveC {
   MS_DECLARE_PARENT(LessEqual, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr LessEqualInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                           const std::vector<AbstractBasePtr> &input_args);
+using PrimLessEqualPtr = std::shared_ptr<LessEqual>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LESSEQUAL_H_

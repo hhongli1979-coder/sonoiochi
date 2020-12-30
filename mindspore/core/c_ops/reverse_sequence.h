@@ -30,8 +30,8 @@ class ReverseSequence : public PrimitiveC {
   void Init(const int64_t seq_dim, const int64_t batch_dim = 0);
   void set_seq_dim(const int64_t seq_dim);
   void set_batch_dim(const int64_t batch_dim);
-  int64_t get_seq_dim();
-  int64_t get_batch_dim();
+  int64_t get_seq_dim() const;
+  int64_t get_batch_dim() const;
 };
 }  // namespace mindspore
 

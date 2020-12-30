@@ -32,8 +32,8 @@ class ArgMinFusion : public ArgMin {
   void set_out_max_value(bool out_max_value);
   void set_top_k(int64_t top_k);
 
-  bool get_out_max_value();
-  int64_t get_top_k();
+  bool get_out_max_value() const;
+  int64_t get_top_k() const;
 };
 AbstractBasePtr ArgMinFusionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args);

@@ -52,7 +52,7 @@ AbstractBasePtr L2NormalizeInfer(const abstract::AnalysisEnginePtr &, const Prim
   auto x_rank = SizeToLong(x_shape.size());
   auto axiss = prim->get_axis();
   for (auto &axis : axiss) {
-    CheckAndConvertUtils::CheckInRange("axis", axis, kIncludeLeft, {-x_rank, x_rank}, prim_name);
+    CheckAndConvertUtils::CheckInRange<int64_t>("axis", axis, kIncludeLeft, {-x_rank, x_rank}, prim_name);
   }
   return input_args[0]->Broaden();
 }

@@ -36,8 +36,8 @@ class ArgMin : public PrimitiveC {
   void Init(const bool keep_dims, int64_t axis = -1);
   void set_axis(const int64_t axis);
   void set_keep_dims(const bool keep_dims);
-  int64_t get_axis();
-  bool get_keep_dims();
+  int64_t get_axis() const;
+  bool get_keep_dims() const;
 };
 AbstractBasePtr ArgMinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args);

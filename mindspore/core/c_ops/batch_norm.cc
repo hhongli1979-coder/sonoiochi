@@ -32,7 +32,7 @@ void BatchNorm::Init(const bool is_training, const float epsilon, const Format &
 void BatchNorm::set_is_training(const bool is_training) { this->AddAttr(kIsTraining, MakeValue(is_training)); }
 
 void BatchNorm::set_epsilon(const float epsilon) {
-  CheckAndConvertUtils::CheckInRange(kEpsilon, epsilon, kIncludeBoth, {0.0, 1.0}, this->name());
+  CheckAndConvertUtils::CheckInRange<float>(kEpsilon, epsilon, kIncludeBoth, {0.0, 1.0}, this->name());
   this->AddAttr(kEpsilon, MakeValue(epsilon));
 }
 
@@ -41,12 +41,12 @@ void BatchNorm::set_format(const Format &format) {
   this->AddAttr(kFormat, MakeValue(f));
 }
 
-bool BatchNorm::get_is_training() {
+bool BatchNorm::get_is_training() const {
   auto value_ptr = GetAttr(kIsTraining);
   return GetValue<bool>(value_ptr);
 }
 
-float BatchNorm::get_epsilon() {
+float BatchNorm::get_epsilon() const {
   auto value_ptr = GetAttr(kEpsilon);
   return GetValue<float>(value_ptr);
 }
@@ -58,7 +58,7 @@ Format BatchNorm::get_format() const {
 
 AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
-  //Infer shape
+  // Infer shape
   MS_EXCEPTION_IF_NULL(primitive);
   auto batch_prim = primitive->cast<PrimBatchNormPtr>();
   MS_EXCEPTION_IF_NULL(batch_prim);
@@ -73,8 +73,8 @@ AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const Primit
 
   std::vector<int64_t> input_shape_norm;
   if (batch_prim->get_format() == NCHW) {
-    input_shape_norm = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->GetShapeTrack(),
-                                                                    prim_name);
+    input_shape_norm =
+      CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->GetShapeTrack(), prim_name);
   } else {
     input_shape_norm.push_back(input_x[0]);
     input_shape_norm.push_back(input_x[3]);
@@ -91,7 +91,7 @@ AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const Primit
     CheckAndConvertUtils::Check("mean shape", mean, kEqual, "scale shape", scale, prim_name, TypeError);
   }
 
-  //Infer type
+  // Infer type
   auto input_x_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
   auto scale_type = input_args[1]->BuildType()->cast<TensorTypePtr>()->element();
   auto bias_type = input_args[2]->BuildType()->cast<TensorTypePtr>()->element();

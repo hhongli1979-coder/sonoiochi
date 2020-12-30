@@ -52,28 +52,28 @@ std::vector<float> PriorBox::get_variances() const {
 
 void PriorBox::set_image_size_w(const int64_t image_size_w) { this->AddAttr(kImageSizeW, MakeValue(image_size_w)); }
 
-int64_t PriorBox::get_image_size_w() {
+int64_t PriorBox::get_image_size_w() const {
   auto value_ptr = GetAttr(kImageSizeW);
   return GetValue<int64_t>(value_ptr);
 }
 
 void PriorBox::set_image_size_h(const int64_t image_size_h) { this->AddAttr(kImageSizeH, MakeValue(image_size_h)); }
 
-int64_t PriorBox::get_image_size_h() {
+int64_t PriorBox::get_image_size_h() const {
   auto value_ptr = GetAttr(kImageSizeH);
   return GetValue<int64_t>(value_ptr);
 }
 
 void PriorBox::set_step_w(const float step_w) { this->AddAttr(kStepW, MakeValue(step_w)); }
 
-float PriorBox::get_step_w() {
+float PriorBox::get_step_w() const {
   auto value_ptr = GetAttr(kStepW);
   return GetValue<float>(value_ptr);
 }
 
 void PriorBox::set_step_h(const float step_h) { this->AddAttr(kStepH, MakeValue(step_h)); }
 
-float PriorBox::get_step_h() {
+float PriorBox::get_step_h() const {
   auto value_ptr = GetAttr(kStepH);
   return GetValue<float>(value_ptr);
 }

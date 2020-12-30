@@ -18,9 +18,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void Assert::Init(const int64_t summarize) {
-  set_summarize(summarize);
-}
+void Assert::Init(const int64_t summarize) { set_summarize(summarize); }
 
 void Assert::set_summarize(const int64_t summarize) { this->AddAttr(kSummarize, MakeValue(summarize)); }
 
@@ -28,6 +26,7 @@ int64_t Assert::get_summarize() const {
   auto value_ptr = GetAttr(kSummarize);
   return GetValue<int64_t>(value_ptr);
 }
+
 namespace {
 abstract::ShapePtr AssertInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -58,7 +57,8 @@ TypePtr AssertInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   }
   return TypeIdToType(kNumberTypeInt32);
 }
-}
+}  // namespace
+
 AbstractBasePtr AssertInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(AssertInferType(primitive, input_args),

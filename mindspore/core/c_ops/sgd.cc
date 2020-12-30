@@ -24,7 +24,7 @@ void SGD::Init(const float dampening, const float weight_decay, const bool neste
 }
 
 void SGD::set_dampening(const float dampening) {
-  if (get_nesterov()) CheckAndConvertUtils::CheckValue(kDampening, dampening, kEqual, (float)0.0, name());
+  if (get_nesterov()) CheckAndConvertUtils::CheckValue<float>(kDampening, dampening, kEqual, 0.0, name());
   AddAttr(kDampening, MakeValue(dampening));
 }
 
@@ -32,17 +32,17 @@ void SGD::set_weight_decay(const float weight_decay) { AddAttr(kWeightDecay, Mak
 
 void SGD::set_nesterov(const bool nesterov) { AddAttr(kNesterov, MakeValue(nesterov)); }
 
-float SGD::get_dampening() {
+float SGD::get_dampening() const {
   auto value_ptr = GetAttr(kDampening);
   return GetValue<float>(value_ptr);
 }
 
-float SGD::get_weight_decay() {
+float SGD::get_weight_decay() const {
   auto value_ptr = GetAttr(kWeightDecay);
   return GetValue<float>(value_ptr);
 }
 
-bool SGD::get_nesterov() {
+bool SGD::get_nesterov() const {
   auto value_ptr = GetAttr(kNesterov);
   return GetValue<bool>(value_ptr);
 }
