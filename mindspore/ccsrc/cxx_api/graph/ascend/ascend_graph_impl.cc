@@ -28,40 +28,6 @@
 namespace mindspore::api {
 API_FACTORY_REG(GraphCell::GraphImpl, Ascend910, AscendGraphImpl);
 
-static DataType TransTypeId2InferDataType(TypeId type_id) {
-  const std::map<TypeId, api::DataType> id2type_map{
-    {TypeId::kNumberTypeBegin, api::kMsUnknown},   {TypeId::kNumberTypeBool, api::kMsBool},
-    {TypeId::kNumberTypeFloat64, api::kMsFloat64}, {TypeId::kNumberTypeInt8, api::kMsInt8},
-    {TypeId::kNumberTypeUInt8, api::kMsUint8},     {TypeId::kNumberTypeInt16, api::kMsInt16},
-    {TypeId::kNumberTypeUInt16, api::kMsUint16},   {TypeId::kNumberTypeInt32, api::kMsInt32},
-    {TypeId::kNumberTypeUInt32, api::kMsUint32},   {TypeId::kNumberTypeInt64, api::kMsInt64},
-    {TypeId::kNumberTypeUInt64, api::kMsUint64},   {TypeId::kNumberTypeFloat16, api::kMsFloat16},
-    {TypeId::kNumberTypeFloat32, api::kMsFloat32},
-  };
-
-  // cppcheck-suppress stlIfFind
-  if (auto it = id2type_map.find(type_id); it != id2type_map.end()) {
-    return it->second;
-  }
-
-  MS_LOG(WARNING) << "Unsupported data id " << type_id;
-  return api::kMsUnknown;
-}
-
-template <class T>
-inline static void ClearIfNotNull(T *vec) {
-  if (vec != nullptr) {
-    vec->clear();
-  }
-}
-
-template <class T, class U = std::vector<T>>
-inline static void PushbackIfNotNull(U *vec, T &&item) {
-  if (vec != nullptr) {
-    vec->emplace_back(item);
-  }
-}
-
 AscendGraphImpl::AscendGraphImpl()
     : session_impl_(nullptr),
       graph_id_(0),
@@ -216,16 +182,16 @@ Status AscendGraphImpl::GetInputsInfo(std::vector<std::string> *names, std::vect
     }
   }
 
-  ClearIfNotNull(names);
-  ClearIfNotNull(shapes);
-  ClearIfNotNull(data_types);
-  ClearIfNotNull(mem_sizes);
+  ApiUtils::ClearIfNotNull(names);
+  ApiUtils::ClearIfNotNull(shapes);
+  ApiUtils::ClearIfNotNull(data_types);
+  ApiUtils::ClearIfNotNull(mem_sizes);
   for (size_t i = 0; i < inputs_.size(); i++) {
     auto &tensor = inputs_[i];
-    PushbackIfNotNull(names, input_names_[i]);
-    PushbackIfNotNull(shapes, tensor->shape());
-    PushbackIfNotNull(data_types, TransTypeId2InferDataType(tensor->data_type()));
-    PushbackIfNotNull(mem_sizes, tensor->Size());
+    ApiUtils::PushbackIfNotNull(names, input_names_[i]);
+    ApiUtils::PushbackIfNotNull(shapes, tensor->shape());
+    ApiUtils::PushbackIfNotNull(data_types, ApiUtils::TransTypeId2InferDataType(tensor->data_type()));
+    ApiUtils::PushbackIfNotNull(mem_sizes, tensor->Size());
   }
   return SUCCESS;
 }
@@ -240,16 +206,16 @@ Status AscendGraphImpl::GetOutputsInfo(std::vector<std::string> *names, std::vec
     }
   }
 
-  ClearIfNotNull(names);
-  ClearIfNotNull(shapes);
-  ClearIfNotNull(data_types);
-  ClearIfNotNull(mem_sizes);
+  ApiUtils::ClearIfNotNull(names);
+  ApiUtils::ClearIfNotNull(shapes);
+  ApiUtils::ClearIfNotNull(data_types);
+  ApiUtils::ClearIfNotNull(mem_sizes);
   for (size_t i = 0; i < outputs_.size(); i++) {
     auto &tensor = outputs_[i];
-    PushbackIfNotNull(names, output_names_[i]);
-    PushbackIfNotNull(shapes, tensor->shape());
-    PushbackIfNotNull(data_types, TransTypeId2InferDataType(tensor->data_type()));
-    PushbackIfNotNull(mem_sizes, tensor->Size());
+    ApiUtils::PushbackIfNotNull(names, output_names_[i]);
+    ApiUtils::PushbackIfNotNull(shapes, tensor->shape());
+    ApiUtils::PushbackIfNotNull(data_types, ApiUtils::TransTypeId2InferDataType(tensor->data_type()));
+    ApiUtils::PushbackIfNotNull(mem_sizes, tensor->Size());
   }
 
   return SUCCESS;

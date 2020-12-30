@@ -15,6 +15,7 @@
  */
 #include "include/api/types.h"
 #include <numeric>
+#include <map>
 #include "securec/include/securec.h"
 #include "utils/utils.h"
 

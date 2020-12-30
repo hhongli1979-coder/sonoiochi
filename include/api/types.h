@@ -18,7 +18,10 @@
 
 #include <string>
 #include <vector>
+#include <map>
 #include <memory>
+#include "ir/dtype/type_id.h"
+#include "utils/log_adapter.h"
 
 #define MS_API __attribute__((visibility("default")))
 
@@ -49,6 +52,43 @@ enum DataType {
   kMsFloat64 = 12,
   // insert new data type here
   kInvalidDataType = 0xFFFFFFFF
+};
+
+class ApiUtils {
+ public:
+  static DataType TransTypeId2InferDataType(TypeId type_id) {
+    const std::map<TypeId, api::DataType> id2type_map{
+      {TypeId::kNumberTypeBegin, api::kMsUnknown},   {TypeId::kNumberTypeBool, api::kMsBool},
+      {TypeId::kNumberTypeFloat64, api::kMsFloat64}, {TypeId::kNumberTypeInt8, api::kMsInt8},
+      {TypeId::kNumberTypeUInt8, api::kMsUint8},     {TypeId::kNumberTypeInt16, api::kMsInt16},
+      {TypeId::kNumberTypeUInt16, api::kMsUint16},   {TypeId::kNumberTypeInt32, api::kMsInt32},
+      {TypeId::kNumberTypeUInt32, api::kMsUint32},   {TypeId::kNumberTypeInt64, api::kMsInt64},
+      {TypeId::kNumberTypeUInt64, api::kMsUint64},   {TypeId::kNumberTypeFloat16, api::kMsFloat16},
+      {TypeId::kNumberTypeFloat32, api::kMsFloat32},
+    };
+
+    auto it = id2type_map.find(type_id);
+    if (it != id2type_map.end()) {
+      return it->second;
+    }
+
+    MS_LOG(WARNING) << "Unsupported data id " << type_id;
+    return api::kMsUnknown;
+  }
+
+  template <class T>
+  inline static void ClearIfNotNull(T *vec) {
+    if (vec != nullptr) {
+      vec->clear();
+    }
+  }
+
+  template <class T, class U>
+  inline static void PushbackIfNotNull(U *vec, T &&item) {
+    if (vec != nullptr) {
+      vec->emplace_back(item);
+    }
+  }
 };
 
 class MS_API Tensor {
