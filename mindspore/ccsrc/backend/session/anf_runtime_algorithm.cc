@@ -1259,9 +1259,44 @@ bool AnfRuntimeAlgorithm::IsScalarOutput(const CNodePtr &cnode, size_t index) {
 void AnfRuntimeAlgorithm::ReorderExecList(NotNull<std::vector<CNodePtr> *> node_list) {
   std::vector<CNodePtr> all_opt_list;
   std::vector<CNodePtr> non_opt_list;
-
+  std::vector<CNodePtr> trans_list;
+  std::vector<CNodePtr> cast_list;
   for (const auto &node : *node_list) {
     MS_EXCEPTION_IF_NULL(node);
+    if (AnfAlgo::GetCNodeName(node) == prim::KPrimTransData->name()) {
+      auto kernel_index = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(node, 0), 0);
+      if (kernel_index.first->isa<CNode>() && AnfAlgo::GetCNodeName(kernel_index.first) != kApplyAdamOpName) {
+        trans_list.emplace_back(node);
+      }
+      else {
+        non_opt_list.emplace_back(node);
+      }
+      continue;
+    }
+    if (AnfAlgo::GetCNodeName(node) == prim::kPrimCast->name()) {
+      auto cast_node_input = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(node, 0), 0).first;
+      if (!cast_node_input->isa<CNode>()) {
+        non_opt_list.emplace_back(node);
+        continue;
+      }
+      auto trans_data = cast_node_input->cast<CNodePtr>();
+      if (AnfAlgo::GetCNodeName(trans_data) != prim::KPrimTransData->name()) {
+        non_opt_list.emplace_back(node);
+        continue;
+      }
+      auto trans_input_node = AnfAlgo::VisitKernelWithReturnType(trans_data, 0).first;
+      if (!trans_input_node->isa<CNode>()) {
+        non_opt_list.emplace_back(node);
+        continue;
+      }
+      auto opt_node = trans_input_node->cast<CNodePtr>();
+      if (AnfAlgo::GetCNodeName(opt_node) != kApplyAdamOpName) {
+        non_opt_list.emplace_back(node);
+        continue;
+      }
+      cast_list.emplace_back(node);
+      continue;
+    }
     if (kOptOperatorSet.find(AnfAlgo::GetCNodeName(node)) != kOptOperatorSet.end()) {
       all_opt_list.emplace_back(node);
     } else {
@@ -1271,6 +1306,8 @@ void AnfRuntimeAlgorithm::ReorderExecList(NotNull<std::vector<CNodePtr> *> node_
   node_list->clear();
   std::copy(non_opt_list.begin(), non_opt_list.end(), std::back_inserter(*node_list));
   std::copy(all_opt_list.begin(), all_opt_list.end(), std::back_inserter(*node_list));
+  std::copy(trans_list.begin(), trans_list.end(), std::back_inserter(*node_list));
+  std::copy(cast_list.begin(), cast_list.end(), std::back_inserter(*node_list));
 }
 
 TypeId AnfRuntimeAlgorithm::GetCNodeOutputPrecision(const AnfNodePtr &node) {
