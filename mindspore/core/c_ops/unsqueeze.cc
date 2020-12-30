@@ -28,5 +28,51 @@ std::vector<int64_t> Unsqueeze::get_axis() const {
   auto value_ptr = this->GetAttr(kAxis);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
+AbstractBasePtr UnsqueezeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                               const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto unsqueeze_prim = primitive->cast<PrimUnsqueezePtr>();
+  MS_EXCEPTION_IF_NULL(unsqueeze_prim);
+  auto prim_name = unsqueeze_prim->name();
+  CheckAndConvertUtils::CheckInteger("unsqueeze_infer", input_args.size(), kEqual, 1, prim_name);
+  MS_EXCEPTION_IF_NULL(input_args[0]);
+  auto input = input_args[0];
+
+  //Infer type
+  auto input_type = input->BuildType()->cast<TensorTypePtr>()->element();
+
+  //Infer shape
+  auto dims = unsqueeze_prim->get_axis();
+  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input", input->BuildShape(), prim_name);
+  auto input_rank = input_shape.size();
+  auto dim_rank = dims.size();
+  std::vector<int64_t> out_shape;
+  if (dim_rank == 0) {
+    for (auto d : input_shape) {
+      if (d != 1) {
+        out_shape.push_back(d);
+      }
+    }
+  } else {
+    auto sz = input_rank + dim_rank;
+    size_t in_itr = 0;
+    size_t ax_itr = 0;
+    for (size_t i =0; i < sz; i++) {
+      if(ax_itr < dim_rank && dims[ax_itr] == (int64_t)i) {
+        out_shape.emplace_back(1);
+        ax_itr++;
+      } else if (ax_itr < dim_rank && dims[ax_itr] + sz == i) {
+        out_shape.emplace_back(1);
+        ax_itr++;
+      } else {
+        out_shape.emplace_back(input_shape[in_itr]);
+        in_itr++;
+      }
+    }
+  }
+  return std::make_shared<abstract::AbstractTensor>(input_type, out_shape);
+
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(Unsqueeze, prim::kPrimUnsqueeze, UnsqueezeInfer);
 REGISTER_PRIMITIVE_C(kNameUnsqueeze, Unsqueeze);
 }  // namespace mindspore
