@@ -39,6 +39,9 @@ class ROIPooling : public PrimitiveC {
   int64_t get_pooled_w() const;
   float get_scale() const;
 };
+AbstractBasePtr ROIPoolingInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args);
+using PrimROIPoolingPtr = std::shared_ptr<ROIPooling>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ROI_POOLING_H_
