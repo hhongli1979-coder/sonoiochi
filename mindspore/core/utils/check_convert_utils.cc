@@ -69,7 +69,7 @@ std::vector<int64_t> CheckAndConvertUtils::CheckPositiveVector(const std::string
 //    return ret_four ? arg_value : std::vector<int64_t>{arg_value[2], arg_value[3]};
 //  }
 //  raise_message();
-//  return arg_value;
+  return arg_value;
 }
 
 std::string CheckAndConvertUtils::CheckString(const std::string &arg_name, const std::string &arg_value,
