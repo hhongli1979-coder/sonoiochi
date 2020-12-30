@@ -244,8 +244,7 @@ int PadInt8CPUKernel::CopyPaddingFromInput() {
     return RET_ERROR;
   }
   auto padding_tensor = in_tensors_.at(1);
-  auto paddings = reinterpret_cast<int *>(padding_tensor->MutableData());
-  if (paddings == nullptr) {
+  if (padding_tensor->MutableData() == nullptr) {
     MS_LOG(ERROR) << "Pad second input data nullptr";
     return RET_ERROR;
   }
@@ -255,8 +254,26 @@ int PadInt8CPUKernel::CopyPaddingFromInput() {
     MS_LOG(ERROR) << "Pad second input elements num" << padding_tensor->ElementsNum() << ", should be " << rank * 2;
     return RET_ERROR;
   }
-
+  auto paddings = reinterpret_cast<int *>(malloc(padding_tensor->ElementsNum() * sizeof(int)));
+  if (padding_tensor->data_type() == mindspore::kNumberTypeInt64) {
+    auto paddings_data = reinterpret_cast<int64_t *>(padding_tensor->MutableData());
+    for (auto i = 0; i < rank; ++i) {
+      paddings[i * 2] = paddings_data[i * 2];
+      paddings[i * 2 + 1] = paddings_data[i * 2 + 1];
+    }
+  } else if (padding_tensor->data_type() == mindspore::kNumberTypeInt32) {
+    auto paddings_data = reinterpret_cast<int32_t *>(padding_tensor->MutableData());
+    for (auto i = 0; i < rank; ++i) {
+      paddings[i * 2] = paddings_data[i * 2];
+      paddings[i * 2 + 1] = paddings_data[i * 2 + 1];
+    }
+  } else {
+    MS_LOG(ERROR) << "Pad second input: Unsupported data type.";
+    free(paddings);
+    return RET_ERROR;
+  }
   auto ret = ExtendPaddings(pad_param_->paddings_, MAX_PAD_SIZE, paddings, padding_tensor->ElementsNum());
+  free(paddings);
   if (ret != RET_OK) {
     return ret;
   }
