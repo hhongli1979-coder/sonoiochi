@@ -70,7 +70,7 @@ AbstractBasePtr ROIPoolingInfer(const abstract::AnalysisEnginePtr &, const Primi
                                                                   prim_name);
   auto roi_shape = CheckAndConvertUtils::ConvertShapePtrToShape("roi_shape", input_args[1]->BuildShape(), prim_name);
   std::vector<int64_t> output_shape;
-  output_shape.push_back(roi_data[0]);
+  output_shape.push_back(roi_shape[0]);
   output_shape.push_back(new_h);
   output_shape.push_back(new_w);
   output_shape.push_back(input_shape[1]);
