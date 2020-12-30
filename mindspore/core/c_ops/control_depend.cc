@@ -20,7 +20,7 @@ namespace mindspore {
 void ControlDepend::Init(const int64_t depend_mode) { this->set_depend_mode(depend_mode); }
 
 void ControlDepend::set_depend_mode(const int64_t depend_mode) {
-  CheckAndConvertUtils::CheckInRange(kDependMode, depend_mode, kIncludeBoth, {0, 1}, name());
+  CheckAndConvertUtils::CheckInRange<int64_t>(kDependMode, depend_mode, kIncludeBoth, {0, 1}, name());
   AddAttr(kDependMode, MakeValue(depend_mode));
 }
 

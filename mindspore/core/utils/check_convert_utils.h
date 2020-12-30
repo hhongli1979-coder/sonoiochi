@@ -101,6 +101,36 @@ enum LshProjectionType : int64_t { UNKNOWN = 0, SPARSE = 1, DENSE = 2 };
 
 enum PaddingMode : int64_t { CONSTANT = 0, REFLECT = 1, SYMMETRIC = 2, MODE_RESERVED = 3 };
 
+namespace {
+const std::map<CompareEnum, std::function<bool(int64_t , int64_t)>> kCompareMap = {
+  {kEqual, [](int64_t num1, int64_t num2) -> bool { return num1 == num2; }},
+  {kNotEqual, [](int64_t num1, int64_t num2) -> bool { return num1 != num2; }},
+  {kLessThan, [](int64_t num1, int64_t num2) -> bool { return num1 < num2; }},
+  {kLessEqual, [](int64_t num1, int64_t num2) -> bool { return num1 <= num2; }},
+  {kGreaterThan, [](int64_t num1, int64_t num2) -> bool { return num1 > num2; }},
+  {kGreaterEqual, [](int64_t num1, int64_t num2) -> bool { return num1 >= num2; }}};
+
+const std::map<CompareRange, std::function<bool(int64_t, std::pair<int64_t, int64_t>)>> kCompareRangeMap = {
+  {kIncludeNeither,
+   [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 > range.first && num1 < range.second; }},
+  {kIncludeLeft,
+   [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 >= range.first && num1 < range.second; }},
+  {kIncludeRight,
+   [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 > range.first && num1 <= range.second; }},
+  {kIncludeBoth,
+   [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 >= range.first && num1 <= range.second; }}};
+
+const std::map<CompareEnum, std::string> kCompareToString = {
+  {kEqual, "equal "},          {kNotEqual, "not equal "},       {kLessThan, "less than "},
+  {kLessEqual, "less eqaul "}, {kGreaterThan, "greater than "}, {kGreaterEqual, "greate equal "}};
+
+const std::map<CompareRange, std::pair<std::string, std::string>> kCompareRangeToString = {
+  {kIncludeNeither, {"in (", ")"}},
+  {kIncludeLeft, {" in [", ")"}},
+  {kIncludeRight, {"in (", "]"}},
+  {kIncludeBoth, {"in [", "]"}}};
+}  // namespace
+
 class CheckAndConvertUtils {
  public:
   static std::vector<int64_t> CheckPositiveVector(const std::string &arg_name, const std::vector<int64_t> &arg_value,
@@ -110,40 +140,127 @@ class CheckAndConvertUtils {
                                  const std::set<std::string> &check_list, const std::string &prim_name);
 
   // TODO replace CheckInteger with CheckValue
-  static int CheckInteger(const std::string &arg_name, int arg_value, CompareEnum compare_operator, int match_value,
+  static int64_t CheckInteger(const std::string &arg_name, int64_t arg_value, CompareEnum compare_operator, int64_t match_value,
                           const std::string &prim_name);
+
   template <typename T>
   static T CheckValue(const std::string &arg_name, T arg_value, CompareEnum compare_operator, T match_value,
-                      const std::string &prim_name);
+                      const std::string &prim_name) {
+    auto iter = kCompareMap.find(compare_operator);
+    if (iter == kCompareMap.end()) {
+      MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
+    }
+    if (iter->second(arg_value, match_value)) {
+      return arg_value;
+    }
+    std::ostringstream buffer;
+    if (prim_name.empty()) {
+      buffer << "The ";
+    } else {
+      buffer << "For " << prim_name << " the ";
+    }
+    buffer << arg_name << " must ";
+    auto iter_to_string = kCompareToString.find(compare_operator);
+    if (iter_to_string == kCompareToString.end()) {
+      MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator
+                                   << " cannot find in the compare string map";
+    }
+    buffer << iter_to_string->second << match_value << " , but got " << arg_value;
+    MS_EXCEPTION(ValueError) << buffer.str();
+  }
+
   template <typename T>
   static void CheckInRange(const std::string &arg_name, T arg_value, CompareRange compare_operator,
-                           const std::pair<T, T> &range, const std::string &prim_name);
+                           const std::pair<T, T> &range, const std::string &prim_name) {
+    auto iter = kCompareRangeMap.find(compare_operator);
+    if (iter == kCompareRangeMap.end()) {
+      MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
+    }
+    if (range.first >= range.second) {
+      MS_EXCEPTION(ArgumentError) << "the check range left must be larger than right number bug got [ " << range.first
+                                  << "," << range.second;
+    }
+    if (iter->second(arg_value, range)) {
+      return;
+    }
+    std::ostringstream buffer;
+    if (prim_name.empty()) {
+      buffer << "The ";
+    } else {
+      buffer << "For " << prim_name << " the ";
+    }
+    buffer << arg_name << " must ";
+    auto iter_to_string = kCompareRangeToString.find(compare_operator);
+    if (iter_to_string == kCompareRangeToString.end()) {
+      MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator
+                                   << " cannot find in the compare string map";
+    }
+    auto range_strng = iter_to_string->second;
+    buffer << range_strng.first << range.first << "," << range_strng.second << " , but got " << arg_value;
+    MS_EXCEPTION(ValueError) << buffer.str();
+  }
 
   static std::vector<int64_t> ConvertShapePtrToShape(const std::string &arg_name, const BaseShapePtr &shape,
                                                      const std::string &prim_name);
-  static void Check(const std::string &arg_name, int arg_value, CompareEnum compare_type, const std::string &value_name,
-                    int value, const std::string &prim_name = "", ExceptionType exception_type = ValueError);
+  static void Check(const std::string &arg_name, int64_t arg_value, CompareEnum compare_type, const std::string &value_name,
+                    int64_t value, const std::string &prim_name = "", ExceptionType exception_type = ValueError);
+
   template <typename T>
   static void Check(const std::string &arg_name, const std::vector<T> &arg_value, CompareEnum compare_type,
                     const std::string &value_name, const std::vector<T> &value, const std::string &prim_name = "",
-                    ExceptionType exception_type = ValueError);
+                    ExceptionType exception_type = ValueError) {
+    if (compare_type != kEqual) {
+      auto iter = kCompareToString.find(compare_type);
+      if (iter != kCompareToString.end()) {
+        MS_EXCEPTION(NotSupportError) << "Only supported equal to compare two vectors but got " << iter->second;
+      }
+      MS_EXCEPTION(UnknownError) << "Cannot find the operator " << compare_type << "in the compare map!";
+    }
+    if (arg_value == value) {
+      return;
+    }
+    std::ostringstream buffer;
+    if (prim_name.empty()) {
+      buffer << "The ";
+    } else {
+      buffer << "For " << prim_name << " the ";
+    }
+    auto iter_to_string = kCompareToString.find(compare_type);
+    if (iter_to_string == kCompareToString.end()) {
+      MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_type << " cannot find in the compare string map";
+    }
+    buffer << arg_name << "should be " << iter_to_string->second << " [";
+    for (auto item : value) {
+      buffer << item << ",";
+    }
+    buffer << "] "
+           << "but got [";
+    for (auto item : arg_value) {
+      buffer << item << " ,";
+    }
+    buffer << "]";
+    MS_EXCEPTION(exception_type) << buffer.str();
+  }
+
   static TypeId CheckTensorTypeSame(const std::map<std::string, TypePtr> &types, const std::set<TypeId> &check_list,
                                     const std::string &prim_name);
   static void CheckTensorTypeValid(const std::string &type_name, const TypePtr type, const std::set<TypeId> &check_list,
                                    const std::string &prim_name);
   static void CheckSubClass(const std::string &type_name, const TypePtr type, const std::set<TypePtr> &template_types,
-                             const std::string &prim_name);
-  static void CheckScalarOrTensorTypesSame(std::map<std::string, TypePtr> &args,
-                                           const std::set<TypePtr> &valid_values, const std::string &prim_name,
-                                           bool allow_mix= false);
+                            const std::string &prim_name);
+  static void CheckScalarOrTensorTypesSame(std::map<std::string, TypePtr> &args, const std::set<TypePtr> &valid_values,
+                                           const std::string &prim_name, bool allow_mix = false);
+  static TypeId CheckTypeSame(const std::string &arg_name, const TypePtr arg_type, const std::set<TypeId> &valid_type,
+                              const std::string &prim_name);
+
  private:
   static bool IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2);
-  static std::map<std::string, TypePtr> CheckArgumentType(std::map<std::string, TypePtr> &arg,
-                                                         const std::set<TypePtr> &valid_values,
-                                                         const std::string &prim_name);
-  static std::map<std::string, TypePtr> CheckTypeSame(std::map<std::string, TypePtr> &arg1,
-                                                      std::map<std::string, TypePtr> &arg2,
-                                                      const std::string &prim_name, const bool allow_mix);
+  static std::map<std::string, TypePtr> _CheckArgumentType(std::map<std::string, TypePtr> &arg,
+                                                           const std::set<TypePtr> &valid_values,
+                                                           const std::string &prim_name);
+  static std::map<std::string, TypePtr> _CheckTypeSame(std::map<std::string, TypePtr> &arg1,
+                                                       std::map<std::string, TypePtr> &arg2,
+                                                       const std::string &prim_name, const bool allow_mix);
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_UTILS_CHECK_CONVERT_UTILS_H_

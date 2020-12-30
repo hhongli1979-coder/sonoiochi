@@ -26,5 +26,6 @@ bool TopK::get_sorted() const {
   auto value_ptr = this->GetAttr(kSorted);
   return GetValue<float>(value_ptr);
 }
+
 REGISTER_PRIMITIVE_C(kNameTopK, TopK);
 }  // namespace mindspore

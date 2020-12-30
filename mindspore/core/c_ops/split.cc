@@ -45,5 +45,6 @@ int64_t Split::get_output_num() const {
   auto value_ptr = GetAttr(kOutputNum);
   return GetValue<int64_t>(value_ptr);
 }
+
 REGISTER_PRIMITIVE_C(kNameSplit, Split);
 }  // namespace mindspore

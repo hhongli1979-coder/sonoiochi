@@ -29,9 +29,9 @@ class AssignAdd : public PrimitiveC {
   MS_DECLARE_PARENT(AssignAdd, PrimitiveC);
   void Init() {}
 };
-AbstractBasePtr AssignAddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                     const std::vector<AbstractBasePtr> &input_args);
-using PrimAssignAddPtr = std::shared_ptr<AssignAdd>;
+AbstractBasePtr AssignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args);
+using PrimAssignPtr = std::shared_ptr<Assign>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ASSIGNADD_H_

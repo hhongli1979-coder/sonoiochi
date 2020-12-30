@@ -17,5 +17,23 @@
 #include "c_ops/rank.h"
 
 namespace mindspore {
+namespace {
+TypePtr RankInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
+  auto Rank_prim = prim->cast<PrimRankPtr>();
+  MS_EXCEPTION_IF_NULL(Rank_prim);
+  auto op_name = Rank_prim->name();
+  auto infer_dtype = input_args[0]->BuildType();
+  CheckAndConvertUtils::CheckSubClass("x", infer_dtype, {TypeIdToType(kObjectTypeTensorType)}, op_name);
+  return TypeIdToType(kMetaTypeNone);
+}
+}
+AbstractBasePtr RankInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args) {
+  std::vector<int64_t> infer_shape;
+  return std::make_shared<abstract::AbstractTensor>(RankInferType(primitive, input_args), infer_shape);
+}
+
+REGISTER_PRIMITIVE_EVAL_IMPL(Rank, prim::kPrimRank, RankInfer);
 REGISTER_PRIMITIVE_C(kNameRank, Rank);
 }  // namespace mindspore

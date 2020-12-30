@@ -36,6 +36,8 @@ namespace mindspore {
 namespace ps {
 namespace core {
 event_base *TcpClient::event_base_ = nullptr;
+std::mutex TcpClient::event_base_mutex_;
+bool TcpClient::is_started_ = false;
 
 TcpClient::TcpClient(const std::string &address, std::uint16_t port)
     : event_timeout_(nullptr),
@@ -51,7 +53,16 @@ TcpClient::TcpClient(const std::string &address, std::uint16_t port)
   });
 }
 
-TcpClient::~TcpClient() { Stop(); }
+TcpClient::~TcpClient() {
+  if (buffer_event_) {
+    bufferevent_free(buffer_event_);
+    buffer_event_ = nullptr;
+  }
+  if (event_timeout_) {
+    event_free(event_timeout_);
+    event_timeout_ = nullptr;
+  }
+}
 
 std::string TcpClient::GetServerAddress() const { return server_address_; }
 
@@ -69,9 +80,9 @@ bool TcpClient::WaitConnected(const uint32_t &connected_timeout) {
 void TcpClient::Init() {
   std::lock_guard<std::mutex> lock(connection_mutex_);
   if (buffer_event_) {
-    return;
+    bufferevent_free(buffer_event_);
+    buffer_event_ = nullptr;
   }
-  is_stop_ = false;
   if (!CommUtil::CheckIp(server_address_)) {
     MS_LOG(EXCEPTION) << "The tcp client ip:" << server_address_ << " is illegal!";
   }
@@ -82,8 +93,9 @@ void TcpClient::Init() {
   }
   if (event_base_ == nullptr) {
     event_base_ = event_base_new();
+    MS_EXCEPTION_IF_NULL(event_base_);
+    is_stop_ = false;
   }
-  MS_EXCEPTION_IF_NULL(event_base_);
 
   sockaddr_in sin{};
   if (memset_s(&sin, sizeof(sin), 0, sizeof(sin)) != EOK) {
@@ -127,26 +139,18 @@ void TcpClient::StartWithDelay(int seconds) {
 
 void TcpClient::Stop() {
   std::lock_guard<std::mutex> lock(connection_mutex_);
-  MS_LOG(INFO) << "Stop tcp client event buffer!";
-  if (!is_stop_.load()) {
-    if (buffer_event_) {
-      bufferevent_free(buffer_event_);
-      buffer_event_ = nullptr;
-    }
-
-    if (event_timeout_) {
-      event_free(event_timeout_);
-      event_timeout_ = nullptr;
-    }
+  MS_LOG(INFO) << "Stop tcp client!";
+  if (event_base_got_break(event_base_)) {
+    MS_LOG(DEBUG) << "The event base has stopped!";
     is_stop_ = true;
+    return;
   }
-}
-
-void TcpClient::StopEventBase() {
-  MS_LOG(INFO) << "Stop tcp client event base!";
-  int ret = event_base_loopbreak(event_base_);
-  if (ret != 0) {
-    MS_LOG(ERROR) << "Event base loop break failed!";
+  if (!is_stop_.load()) {
+    is_stop_ = true;
+    int ret = event_base_loopbreak(event_base_);
+    if (ret != 0) {
+      MS_LOG(ERROR) << "Event base loop break failed!";
+    }
   }
 }
 
@@ -228,6 +232,13 @@ void TcpClient::EventCallback(struct bufferevent *bev, std::int16_t events, void
 }
 
 void TcpClient::Start() {
+  event_base_mutex_.lock();
+  if (is_started_) {
+    event_base_mutex_.unlock();
+    return;
+  }
+  is_started_ = true;
+  event_base_mutex_.unlock();
   MS_EXCEPTION_IF_NULL(event_base_);
   int ret = event_base_dispatch(event_base_);
   MSLOG_IF(INFO, ret == 0, NoExceptionType) << "Event base dispatch success!";
@@ -254,7 +265,7 @@ void TcpClient::SendMessage(const CommMessage &message) const {
   MS_EXCEPTION_IF_NULL(buffer_event_);
   size_t buf_size = message.ByteSizeLong();
   std::vector<unsigned char> serialized(buf_size);
-  message.SerializeToArray(serialized.data(), static_cast<int>(buf_size));
+  message.SerializeToArray(serialized.data(), SizeToInt(buf_size));
   if (evbuffer_add(bufferevent_get_output(buffer_event_), &buf_size, sizeof(buf_size)) == -1) {
     MS_LOG(EXCEPTION) << "Event buffer add header failed!";
   }
@@ -280,6 +291,7 @@ void TcpClient::StartTimer(const uint32_t &time) {
 void TcpClient::set_timer_callback(const OnTimer &timer) { on_timer_callback_ = timer; }
 
 const event_base &TcpClient::eventbase() { return *event_base_; }
+
 }  // namespace core
 }  // namespace ps
 }  // namespace mindspore

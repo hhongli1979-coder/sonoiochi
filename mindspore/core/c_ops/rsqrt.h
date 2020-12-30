@@ -33,6 +33,9 @@ class Rsqrt : public PrimitiveC {
   MS_DECLARE_PARENT(Rsqrt, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr RsqrtInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args);
+using PrimRsqrtPtr = std::shared_ptr<Rsqrt>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_RSQRT_H_

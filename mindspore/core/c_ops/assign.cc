@@ -13,36 +13,37 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "c_ops/assign_add.h"
+#include "c_ops/assign.h"
 #include "c_ops/op_utils.h"
-#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace {
-abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto assignadd_prim = primitive->cast<PrimAssignAddPtr>();
-  MS_EXCEPTION_IF_NULL(assignadd_prim);
-  auto prim_name = assignadd_prim->name();
-  auto value_shape = CheckAndConvertUtils::ConvertShapePtrToShape("value_shape", input_args[1]->BuildShape(), prim_name);
-  return std::make_shared<abstract::Shape>(value_shape);
+TypePtr AssignInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
+  auto Assign_prim = prim->cast<PrimAssignPtr>();
+  MS_EXCEPTION_IF_NULL(Assign_prim);
+  auto op_name = Assign_prim->name();
+  auto infer_dtype = input_args[0]->BuildType();
+  std::set<TypeId> local_bool = {kNumberTypeBool};
+  std::set<TypeId> common_valid_types_ = common_valid_types;
+  common_valid_types_.insert({kNumberTypeBool});
+  if (!infer_dtype->isa<RefKeyType>()) {
+    CheckAndConvertUtils::CheckTensorTypeValid("variable", infer_dtype, common_valid_types_, op_name);
+  }
+  std::set<TypePtr> types;
+  for (auto type : common_valid_types_) {
+    types.insert(TypeIdToType(type));
+  }
+  std::map<std::string, TypePtr> arg = {{"value", input_args[1]->BuildType()}};
+  CheckAndConvertUtils::CheckScalarOrTensorTypesSame(arg, types, op_name);
+  return infer_dtype;
 }
-
-TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  std::map<std::string, TypePtr> types;
-  types.emplace("x", input_args[0]->BuildType());
-  types.emplace("w", input_args[1]->BuildType());
-  // 需要修改为对应check_scalar_or_tensor_types_same的函数
-  auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, "AssignAdd");
-  return TypeIdToType(infer_type);
 }
-}  // namespace
-AbstractBasePtr AssignAddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                               const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
-                                                    InferShape(primitive, input_args)->shape());
+AbstractBasePtr AssignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const std::vector<AbstractBasePtr> &input_args) {
+  std::vector<int64_t> shape;
+  return std::make_shared<abstract::AbstractTensor>(AssignInferType(primitive, input_args), shape);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(AssignAdd, prim::kPrimAssignAdd, AssignAddInfer);
-REGISTER_PRIMITIVE_C(kNameAssignAdd, AssignAdd);
+REGISTER_PRIMITIVE_EVAL_IMPL(Assign, prim::kPrimAssign, AssignInfer);
+REGISTER_PRIMITIVE_C(kNameAssign, Assign);
 }  // namespace mindspore
