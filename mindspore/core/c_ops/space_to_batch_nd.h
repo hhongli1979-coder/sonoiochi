@@ -44,3 +44,4 @@ using PrimSpaceToBatchNDPtr = std::shared_ptr<SpaceToBatchND>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SPACE_TO_BATCH_ND_H_
+
