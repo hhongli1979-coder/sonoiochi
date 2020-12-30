@@ -22,7 +22,7 @@ namespace mindspore {
 void Conv2DFusion::Init(int64_t in_channel, int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode,
                         const PadMode &pad_mode, const std::vector<int64_t> &pad, const std::vector<int64_t> &stride,
                         const std::vector<int64_t> &dilation, int64_t group, const Format &format,
-                        const ActivationType &activation_type) {
+                        const std::vector<int64_t> &pad_list, const ActivationType &activation_type) {
   this->set_in_channel(in_channel);
   this->set_out_channel(out_channel);
   this->set_kernel_size(kernel_size);
@@ -33,15 +33,24 @@ void Conv2DFusion::Init(int64_t in_channel, int64_t out_channel, const std::vect
   this->set_dilation(dilation);
   this->set_group(group);
   this->set_format(format);
+  this->set_pad_list(pad_list);
   this->set_activation_type(activation_type);
 }
-
+void Conv2DFusion::set_in_channel(const int64_t in_channel) { this->AddAttr(kInChannel, MakeValue(in_channel)); }
+void Conv2DFusion::set_pad_list(const std::vector<int64_t> &pad_list) { this->AddAttr(kPadList, MakeValue(pad_list)); }
 void Conv2DFusion::set_activation_type(const ActivationType &activation_type) {
   int64_t swi;
   swi = activation_type;
   this->AddAttr(kActivationType, MakeValue(swi));
 }
-
+int64_t Conv2DFusion::get_in_channel() const {
+  auto value_ptr = GetAttr(kInChannel);
+  return GetValue<int64_t>(value_ptr);
+}
+std::vector<int64_t> Conv2DFusion::get_pad_list() const {
+  auto value_ptr = GetAttr(kPadList);
+  return GetValue<std::vector<int64_t>>(value_ptr);
+}
 ActivationType Conv2DFusion::get_activation_type() const {
   auto value_ptr = GetAttr(kActivationType);
   return ActivationType(GetValue<int64_t>(value_ptr));

@@ -20,6 +20,7 @@
 #include <memory>
 #include <set>
 #include <vector>
+#include "ir/dtype/tensor_type.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 #include "c_ops/control_depend.h"
@@ -32,8 +33,8 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
   MS_EXCEPTION_IF_NULL(conv_prim);
   auto prim_name = conv_prim->name();
   CheckAndConvertUtils::CheckInRange("conv2d_infer", input_args.size(), kIncludeBoth, {2, 3}, prim_name);
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->GetShapeTrack(), prim_name);
-  auto w_shape = CheckAndConvertUtils::ConvertShapePtrToShape("w_shape", input_args[1]->GetShapeTrack(), prim_name);
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
+  auto w_shape = CheckAndConvertUtils::ConvertShapePtrToShape("w_shape", input_args[1]->BuildShape(), prim_name);
 
   CheckAndConvertUtils::CheckInteger("weight rank", w_shape.size(), kEqual, 4, prim_name);
   CheckAndConvertUtils::CheckInteger("x rank", x_shape.size(), kEqual, 4, prim_name);
@@ -103,13 +104,13 @@ TypePtr Conv2dInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   types.emplace("w", input_args[1]->BuildType());
   auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
   if (infer_type == kNumberTypeInt8) {
-    return std::make_shared<TensorType>(TypeIdToType(kNumberTypeInt32));
+    return TypeIdToType(kNumberTypeInt32);
   }
   return TypeIdToType(infer_type);
 }
 }  // namespace
-void Conv2D::Init(int64_t in_channel, int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode,
-                  const PadMode &pad_mode, const std::vector<int64_t> &pad, const std::vector<int64_t> &stride,
+void Conv2D::Init(int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode, const PadMode &pad_mode,
+                  const std::vector<int64_t> &pad, const std::vector<int64_t> &stride,
                   const std::vector<int64_t> &dilation, int64_t group, const Format &format) {
   auto prim_name = name();
   AddAttr(kOffsetA, MakeValue(static_cast<int64_t>(0)));
@@ -119,14 +120,11 @@ void Conv2D::Init(int64_t in_channel, int64_t out_channel, const std::vector<int
   set_pad_mode(pad_mode);
   set_pad(pad);
   set_mode(mode);
-  set_in_channel(in_channel);
   set_out_channel(out_channel);
   set_group(group);
   set_format(format);
 }
-void Conv2D::set_in_channel(int64_t in_channel) {
-  AddAttr(kOutChannel, MakeValue(CheckAndConvertUtils::CheckInteger(kInChannel, in_channel, kGreaterThan, 0, name())));
-}
+
 void Conv2D::set_out_channel(int64_t out_channel) {
   AddAttr(kOutChannel,
           MakeValue(CheckAndConvertUtils::CheckInteger(kOutChannel, out_channel, kGreaterThan, 0, name())));
@@ -173,11 +171,6 @@ void Conv2D::set_group(int64_t group) {
 void Conv2D::set_format(const Format &format) {
   int64_t f = format;
   AddAttr(kFormat, MakeValue(f));
-}
-
-int64_t Conv2D::get_in_channel() const {
-  auto value_ptr = GetAttr(kInChannel);
-  return GetValue<int64_t>(value_ptr);
 }
 
 int64_t Conv2D::get_out_channel() const {

@@ -42,6 +42,10 @@ class LocalResponseNormalization : public PrimitiveC {
   float get_alpha() const;
   float get_beta() const;
 };
+
+AbstractBasePtr LocalResponseNormalizationInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                const std::vector<AbstractBasePtr> &input_args);
+using PrimLocalResponseNormalizationPtr = std::shared_ptr<LocalResponseNormalization>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LOCALRESPONSENORMALIZATION_H_

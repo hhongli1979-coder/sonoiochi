@@ -36,6 +36,10 @@ class LeakyRelu : public PrimitiveC {
   void set_negative_slope(const float negative_slope);
   float get_negative_slope() const;
 };
+
+AbstractBasePtr LeakyReluInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                               const std::vector<AbstractBasePtr> &input_args);
+using PrimLeakyReluPtr = std::shared_ptr<LeakyRelu>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LEAKYRELU_H_

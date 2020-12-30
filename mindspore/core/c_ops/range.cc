@@ -58,5 +58,20 @@ void Range::Init(const int64_t d_type, const int64_t start, const int64_t limit,
   this->set_limit(limit);
   this->set_delta(delta);
 }
+
+AbstractBasePtr RangeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                           const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim = primitive->cast<PrimRangePtr>();
+  MS_EXCEPTION_IF_NULL(prim);
+  int64_t start = prim->get_start();
+  int64_t limit = prim->get_limit();
+  int64_t delta = prim->get_delta();
+  std::vector<int64_t> shape = {
+    std::max(static_cast<int64_t>(std::ceil(LongToDouble(limit - start) / delta)), static_cast<int64_t>(0))};
+  TypeId dtype = TypeId(prim->get_d_type());
+  return std::make_shared<abstract::AbstractTensor>(TypeIdToType(dtype), std::make_shared<abstract::Shape>(shape));
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(Range, prim::kPrimRange, RangeInfer);
 REGISTER_PRIMITIVE_C(kNameRange, Range);
 }  // namespace mindspore

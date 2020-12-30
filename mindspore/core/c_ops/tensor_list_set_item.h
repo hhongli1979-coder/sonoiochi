@@ -28,9 +28,9 @@ class TensorListSetItem : public PrimitiveC {
   TensorListSetItem() : PrimitiveC(kNameTensorListSetItem) {}
   ~TensorListSetItem() = default;
   MS_DECLARE_PARENT(TensorListSetItem, PrimitiveC);
-  void Init(const int element_dtype);
-  void set_element_dtype(const int element_dtype);
-  int get_element_dtype() const;
+  void Init(const int64_t element_dtype);
+  void set_element_dtype(const int64_t element_dtype);
+  int64_t get_element_dtype() const;
 };
 }  // namespace mindspore
 

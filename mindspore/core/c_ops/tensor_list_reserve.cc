@@ -19,27 +19,27 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void TensorListReserve::Init(const int element_dtype, const int shape_type) {
+void TensorListReserve::Init(const int64_t element_dtype, const int64_t shape_type) {
   this->set_element_dtype(element_dtype);
   this->set_shape_type(shape_type);
 }
 
-void TensorListReserve::set_element_dtype(const int element_dtype) { 
-  this->AddAttr(kElement_dtype, MakeValue(element_dtype)); 
+void TensorListReserve::set_element_dtype(const int64_t element_dtype) {
+  this->AddAttr(kElement_dtype, MakeValue(element_dtype));
 }
 
-void TensorListReserve::set_shape_type(const int shape_type) { 
-  this->AddAttr(kShapeType, MakeValue(shape_type)); 
+void TensorListReserve::set_shape_type(const int64_t shape_type) {
+  this->AddAttr(kShapeType, MakeValue(shape_type));
 }
 
-int TensorListReserve::get_element_dtype() const {
+int64_t TensorListReserve::get_element_dtype() const {
   auto value_ptr = GetAttr(kElement_dtype);
-  return GetValue<int>(value_ptr);
+  return GetValue<int64_t>(value_ptr);
 }
 
-int TensorListReserve::get_shape_type() const {
+int64_t TensorListReserve::get_shape_type() const {
   auto value_ptr = GetAttr(kShapeType);
-  return GetValue<int>(value_ptr);
+  return GetValue<int64_t>(value_ptr);
 }
 
 REGISTER_PRIMITIVE_C(kNameTensorListReserve, TensorListReserve);

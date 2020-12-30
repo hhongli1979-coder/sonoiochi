@@ -22,9 +22,50 @@ namespace mindspore {
 void OneHot::Init(const int64_t axis) { this->set_axis(axis); }
 void OneHot::set_axis(const int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
 
-int64_t OneHot::get_axis() {
+int64_t OneHot::get_axis() const {
   auto value_ptr = this->GetAttr(kAxis);
   return GetValue<int64_t>(value_ptr);
 }
+
+abstract::ShapePtr OneHotInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto OneHot_prim = primitive->cast<PrimOneHotPtr>();
+  MS_EXCEPTION_IF_NULL(OneHot_prim);
+  auto op_name = OneHot_prim->name();
+  int64_t axis = OneHot_prim->get_axis();
+  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), op_name);
+  CheckAndConvertUtils::CheckInRange("axis", axis, kIncludeBoth, {-1, in_shape.size()}, op_name);
+  auto depth_val = GetValue<int64_t>(input_args[1]->BuildValue());
+  CheckAndConvertUtils::CheckInteger("depth", depth_val, kGreaterEqual, 0, op_name);
+  if (axis >=0) {
+    in_shape.insert(in_shape.begin()+axis, depth_val);
+  } else {
+    in_shape.push_back(depth_val);
+  }
+  return std::make_shared<abstract::Shape>(in_shape);
+}
+
+TypePtr OneHotInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
+  auto OneHot_prim = prim->cast<PrimOneHotPtr>();
+  MS_EXCEPTION_IF_NULL(OneHot_prim);
+  auto op_name = OneHot_prim->name();
+  auto infer_dtype = input_args[0]->BuildType();
+  CheckAndConvertUtils::CheckTensorTypeValid("indices", infer_dtype, {kNumberTypeInt32}, op_name);
+  CheckAndConvertUtils::CheckTypeSame("depth", infer_dtype,
+                                                       {kNumberTypeInt8, kNumberTypeInt16, kNumberTypeInt32,
+                                                        kNumberTypeInt64}, op_name);
+  std::map<std::string, TypePtr> args = {{"on_value", input_args[2]->BuildType()}, {"off_dtype", input_args[3]->BuildType()}};
+  CheckAndConvertUtils::CheckTensorTypeSame(args, {kNumberTypeFloat16, kNumberTypeFloat32}, op_name);
+  return infer_dtype;
+}
+
+AbstractBasePtr OneHotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(OneHotInferType(primitive, input_args),
+                                                    OneHotInferShape(primitive, input_args)->shape());
+}
+
+REGISTER_PRIMITIVE_EVAL_IMPL(OneHot, prim::kPrimOneHot, OneHotInfer);
 REGISTER_PRIMITIVE_C(kNameOneHot, OneHot);
 }  // namespace mindspore

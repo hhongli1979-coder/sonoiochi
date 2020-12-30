@@ -18,5 +18,37 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+
+abstract::ShapePtr MergeInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto Merge_prim = primitive->cast<PrimMergePtr>();
+  MS_EXCEPTION_IF_NULL(Merge_prim);
+  auto op_name = Merge_prim->name();
+  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), op_name);
+  return std::make_shared<abstract::Shape>(in_shape);
+}
+
+TypePtr MergeInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
+  auto Merge_prim = prim->cast<PrimMergePtr>();
+  MS_EXCEPTION_IF_NULL(Merge_prim);
+  auto op_name = Merge_prim->name();
+  auto inputs = GetValue<std::vector<TypePtr>>(input_args[0]->BuildValue());
+  std::map<std::string, TypePtr> args;
+  int64_t size = inputs.size();
+  for (int64_t i=0; i!=size; i++) {
+    args.insert({"input"+std::to_string(i), inputs[i]});
+  }
+  CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, {TypeIdToType(kNumberTypeBool)}, op_name);
+  return input_args[0]->BuildType();
+}
+
+AbstractBasePtr MergeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                 const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(MergeInferType(primitive, input_args),
+                                                    MergeInferShape(primitive, input_args)->shape());
+}
+
+REGISTER_PRIMITIVE_EVAL_IMPL(Merge, prim::kPrimMerge, MergeInfer);
 REGISTER_PRIMITIVE_C(kNameMerge, Merge);
 }  // namespace mindspore

@@ -38,6 +38,10 @@ class DepthToSpace : public PrimitiveC {
   void set_format(const Format &format);
   Format get_format() const;
 };
+
+AbstractBasePtr DepthToSpaceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                  const std::vector<AbstractBasePtr> &input_args);
+using PrimDepthToSpacePtr = std::shared_ptr<DepthToSpace>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_DEPTH_TO_SPACE_H_

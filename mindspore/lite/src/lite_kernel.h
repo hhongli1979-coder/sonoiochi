@@ -94,7 +94,7 @@ class LiteKernel {
 
   virtual int Init() { return mindspore::lite::RET_ERROR; }
 
-  OpParameter *op_parameter() { return op_parameter_; }
+  OpParameter *op_parameter() const { return op_parameter_; }
 
   std::string name() const { return this->name_; }
 
@@ -157,7 +157,7 @@ class LiteKernel {
 
   const std::vector<LiteKernel *> &out_kernels() const { return this->out_kernels_; }
 
-  virtual bool IsReady(const std::vector<lite::Tensor *> &scope_tensors);
+  virtual bool IsReady(const std::vector<lite::Tensor *> &in_tensor);
 
   virtual void InitOutTensorInitRefCount();
 

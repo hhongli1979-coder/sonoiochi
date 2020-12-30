@@ -209,6 +209,7 @@ STATUS SingleSwitchPass::InsertMerge() {
       merge_node->inputIndex.push_back(old_merge_input[i]);
     } else {
       auto tensor = NewTensor(in_tensor);
+      tensor->nodeType = schema::NodeType_CNode;
       graph_->allTensors.push_back(std::move(tensor));
       merge_node->inputIndex.push_back(graph_->allTensors.size() - 1);
     }
@@ -247,7 +248,6 @@ STATUS SingleSwitchPass::InsertMerge() {
                                          merge_node->inputIndex.end());
 
   graph_->nodes.push_back(std::move(merge_node));
-  graph_->subGraph.at(this_subgraph_index_)->nodeIndices.push_back(graph_->nodes.size() - 1);
 
   return RET_OK;
 }

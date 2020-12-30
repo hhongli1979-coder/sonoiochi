@@ -32,9 +32,9 @@ class SGD : public PrimitiveC {
   void set_dampening(const float dampening);
   void set_weight_decay(const float weight_decay);
   void set_nesterov(const bool nesterov);
-  float get_dampening();
-  float get_weight_decay();
-  bool get_nesterov();
+  float get_dampening() const;
+  float get_weight_decay() const;
+  bool get_nesterov() const;
 };
 AbstractBasePtr SGDInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args);

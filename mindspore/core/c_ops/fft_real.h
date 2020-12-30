@@ -29,6 +29,10 @@ class FftReal : public PrimitiveC {
   MS_DECLARE_PARENT(FftReal, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr FftRealInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                             const std::vector<AbstractBasePtr> &input_args);
+using PrimFftRealPtr = std::shared_ptr<FftReal>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_FFTREAL_H_

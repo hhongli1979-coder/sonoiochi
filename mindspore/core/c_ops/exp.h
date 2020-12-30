@@ -30,6 +30,10 @@ class Exp : public PrimitiveC {
   MS_DECLARE_PARENT(Exp, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr ExpInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const std::vector<AbstractBasePtr> &input_args);
+using PrimExpPtr = std::shared_ptr<Exp>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_EXP_H_

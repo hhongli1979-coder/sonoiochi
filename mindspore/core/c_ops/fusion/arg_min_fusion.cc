@@ -27,12 +27,12 @@ void ArgMinFusion::Init(bool keep_dims, bool out_max_value, int64_t top_k, int64
 void ArgMinFusion::set_out_max_value(bool out_max_value) { AddAttr(kOutMaxValue, MakeValue(out_max_value)); }
 void ArgMinFusion::set_top_k(int64_t top_k) { this->AddAttr(kTopK, MakeValue(top_k)); }
 
-bool ArgMinFusion::get_out_max_value() {
+bool ArgMinFusion::get_out_max_value() const {
   auto value_ptr = GetAttr(kOutMaxValue);
   return GetValue<bool>(value_ptr);
 }
 
-int64_t ArgMinFusion::get_top_k() {
+int64_t ArgMinFusion::get_top_k() const {
   auto value_ptr = GetAttr(kTopK);
   return GetValue<int64_t>(value_ptr);
 }
