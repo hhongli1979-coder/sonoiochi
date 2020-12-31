@@ -18,9 +18,12 @@
 #define MINDSPORE_LITE_NNACL_PACK_H_
 
 #include <stdio.h>
+#include <stdlib.h>
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
+#include <string.h>
+#include "nnacl/int8/conv_int8.h"
 #include "nnacl/conv_parameter.h"
 #include "nnacl/op_base.h"
 

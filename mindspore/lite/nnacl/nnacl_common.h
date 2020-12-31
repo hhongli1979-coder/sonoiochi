@@ -14,22 +14,28 @@
  * limitations under the License.
  */
 
-#include "nnacl/squeeze.h"
+#ifndef MINDSPORE_LITE_NNACL_NNACL_COMMON_H_
+#define MINDSPORE_LITE_NNACL_NNACL_COMMON_H_
+
 #include <string.h>
-#include "nnacl/errorcode.h"
 
-int DoSqueeze(const float *in_data, float *out_data, size_t data_size) {
-  if (in_data == NULL || out_data == NULL) {
-    return NNACL_ERR;
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+inline void CopyData(void *in, void *out, int size) { memcpy(out, in, size); }
+inline void EmptyData(void *in, int size) { memset(in, 0, size); }
+
+inline void ComputeStrides(const int *shape, int *strides, const int ndim) {
+  int stride = 1;
+  for (int i = ndim - 1; i >= 0; i--) {
+    strides[i] = stride;
+    stride *= shape[i];
   }
-  (void)memcpy(out_data, in_data, data_size);
-  return NNACL_OK;
 }
 
-int DoSqueezeInt32(int32_t *in_data, int32_t *out_data, size_t data_size) {
-  if (in_data == NULL || out_data == NULL) {
-    return NNACL_ERR;
-  }
-  (void)memcpy(out_data, in_data, data_size);
-  return NNACL_OK;
+#ifdef __cplusplus
 }
+#endif
+
+#endif  // MINDSPORE_LITE_NNACL_NNACL_COMMON_H_

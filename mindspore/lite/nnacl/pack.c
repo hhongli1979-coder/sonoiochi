@@ -14,9 +14,6 @@
  * limitations under the License.
  */
 
-#include <stdlib.h>
-#include <string.h>
-#include "nnacl/int8/conv_int8.h"
 #include "nnacl/pack.h"
 
 void PackWeightKHWToHWKFp32(const void *src, void *dst, int plane, int channel) {
