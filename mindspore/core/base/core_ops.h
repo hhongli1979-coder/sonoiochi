@@ -27,7 +27,6 @@ namespace mindspore {
 namespace prim {
 // Here list all primitives used in backend or some special primitives used by core.
 // Arithmetic
-inline const PrimitivePtr kPrimPrimitiveC = std::make_shared<Primitive>("PrimitiveC");
 inline const PrimitivePtr kPrimScalarAdd = std::make_shared<Primitive>("scalar_add");
 inline const PrimitivePtr kPrimScalarSub = std::make_shared<Primitive>("scalar_sub");
 inline const PrimitivePtr kPrimScalarMul = std::make_shared<Primitive>("scalar_mul");

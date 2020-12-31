@@ -23,24 +23,6 @@ void PrimitiveC::InitIOName(const std::vector<std::string> &inputs_name, const s
   this->AddAttr("output_names", MakeValue(outputs_name));
 }
 
-AbstractBasePtr PrimitiveC::PrimitiveCInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                            const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto prim = primitive->cast<PrimPrimitiveCPtr>();
-  MS_EXCEPTION_IF_NULL(prim);
-  auto prim_name = prim->name();
-  MS_EXCEPTION_IF_NULL(input_args[0]);
-
-  //Infer type
-  auto output_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
-
-  //Infer shape
-  auto output_shape = CheckAndConvertUtils::ConvertShapePtrToShape("output_shape", input_args[0]->BuildShape(),
-                                                                   prim_name);
-  return std::make_shared<abstract::AbstractTensor>(output_type, output_shape);
-}
-REGISTER_PRIMITIVE_EVAL_IMPL(PrimitiveC, prim::kPrimPrimitiveC, PrimitiveC::PrimitiveCInfer);
-
 AbstractBasePtr PrimitiveC::Infer(const AbstractBasePtrList &abstract_list) {
   auto infer_map = abstract::GetPrimitiveToEvalImplMap();
   auto iter = infer_map.find(std::make_shared<Primitive>(this->name()));

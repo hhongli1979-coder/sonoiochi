@@ -31,10 +31,6 @@ class PrimitiveC : public Primitive {
   ~PrimitiveC() = default;
   AbstractBasePtr Infer(const AbstractBasePtrList &abstract_list);
 
-
-  AbstractBasePtr PrimitiveCInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                  const std::vector<AbstractBasePtr> &input_args);
-  using PrimPrimitiveCPtr = std::shared_ptr<PrimitiveC>;
  protected:
   void InitIOName(const std::vector<std::string> &inputs_name, const std::vector<std::string> &outputs_name);
 };
