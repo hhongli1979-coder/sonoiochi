@@ -723,6 +723,17 @@ def get_bprop_l2normalize(self):
     return bprop
 
 
+@bprop_getters.register(P.NLLLoss)
+def get_bprop_nll_loss(self):
+    """Grad definition for `NLLLoss` operation."""
+    nll_loss_grad = G.NLLLossGrad(reduction=self.reduction)
+
+    def bprop(x, dout, target, weight, total_weight):
+        dx = nll_loss_grad(x, dout, target, weight, total_weight)
+        return (dx,)
+
+    return bprop
+
 @bprop_getters.register(P.SoftmaxCrossEntropyWithLogits)
 def get_bprop_softmax_cross_entropy_with_logits(self):
     """Grad definition for `SoftmaxCrossEntropyWithLogits` operation."""
