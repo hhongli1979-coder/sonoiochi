@@ -36,11 +36,10 @@ AbstractBasePtr LshProjectionInfer(const abstract::AnalysisEnginePtr &, const Pr
   auto LshProjection_prim = primitive->cast<PrimLshProjectionPtr>();
   MS_EXCEPTION_IF_NULL(LshProjection_prim);
   if (input_args.size()!=2 && input_args.size()!=3 ) {
-    MS_EXCEPTION(TypeError) << "inputs to LshProjection operator should be 2 or 3, but " << input_args.size() 
+    MS_LOG(ERROR) << "inputs to LshProjection operator should be 2 or 3, but " << input_args.size()
                             << " is given.";
   }
   auto op_name = LshProjection_prim->name();
-  auto in_hash = input_args[0];
   auto input0 = CheckAndConvertUtils::ConvertShapePtrToShape("input0_shape", input_args[0]->BuildShape(), op_name);
   auto input1 = CheckAndConvertUtils::ConvertShapePtrToShape("input1_shape", input_args[1]->BuildShape(), op_name);
   CheckAndConvertUtils::CheckInteger("input0_shape", input0.size(), kEqual, 2, op_name);

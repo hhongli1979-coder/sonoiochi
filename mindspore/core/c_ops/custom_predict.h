@@ -30,12 +30,13 @@ class CustomPredict : public PrimitiveC {
   ~CustomPredict() = default;
   MS_DECLARE_PARENT(CustomPredict, PrimitiveC);
   void Init(const int64_t outputNum, const float weight_threshold);
-  void set_outputNum(const int64_t outputNum);
+  void set_output_num(const int64_t output_num);
   void set_weight_threshold(const float weight_threshold);
-  int64_t get_outputNum() const;
+  int64_t get_output_num() const;
   float get_weight_threshold() const;
 };
-
+AbstractBasePtr CustomPredictInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args);
 using PrimCustomPredictPtr = std::shared_ptr<CustomPredict>;
 }  // namespace mindspore
 

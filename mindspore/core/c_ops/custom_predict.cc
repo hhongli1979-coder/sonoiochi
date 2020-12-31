@@ -20,14 +20,14 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void CustomPredict::Init(const int64_t outputNum, const float weight_threshold) {
-  this->set_outputNum(outputNum);
+void CustomPredict::Init(const int64_t output_num, const float weight_threshold) {
+  this->set_output_num(output_num);
   this->set_weight_threshold(weight_threshold);
 }
 
-void CustomPredict::set_outputNum(const int64_t outputNum) { this->AddAttr(kOutputNum, MakeValue(outputNum)); }
+void CustomPredict::set_output_num(const int64_t output_num) { this->AddAttr(kOutputNum, MakeValue(output_num)); }
 
-int64_t CustomPredict::get_outputNum() const {
+int64_t CustomPredict::get_output_num() const {
   auto value_ptr = this->GetAttr(kOutputNum);
   return GetValue<int64_t>(value_ptr);
 }
@@ -40,5 +40,24 @@ float CustomPredict::get_weight_threshold() const {
   auto value_ptr = this->GetAttr(kWeightThreshold);
   return GetValue<float>(value_ptr);
 }
+
+AbstractBasePtr CustomPredictInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                   const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto CustomPredict_prim = primitive->cast<PrimCustomPredictPtr>();
+  MS_EXCEPTION_IF_NULL(CustomPredict_prim);
+  for (auto input : input_args) {
+    MS_EXCEPTION_IF_NULL(input);
+  }
+  std::vector<int64_t> shape;
+  shape.push_back(CustomPredict_prim->get_output_num());
+
+  auto output0 = std::make_shared<abstract::AbstractTensor>(TypeIdToType(kNumberTypeInt32), shape);
+  auto output1 = std::make_shared<abstract::AbstractTensor>(TypeIdToType(kNumberTypeFloat32), shape);
+  AbstractBasePtrList output = {output0, output1};
+  return std::make_shared<abstract::AbstractTuple>(output);
+}
+
+REGISTER_PRIMITIVE_EVAL_IMPL(CustomPredict, prim::kPrimCustomPredict, CustomPredictInfer);
 REGISTER_PRIMITIVE_C(kNameCustomPredict, CustomPredict);
 }  // namespace mindspore

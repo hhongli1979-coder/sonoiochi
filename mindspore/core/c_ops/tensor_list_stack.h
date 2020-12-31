@@ -34,6 +34,10 @@ class TensorListStack : public PrimitiveC {
   int64_t get_num_elements() const;
   int64_t get_element_dtype() const;
 };
+
+AbstractBasePtr TensorListStackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
+using PrimTensorListStackPtr = std::shared_ptr<TensorListStack>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_TENSOR_LIST_STACK_H_

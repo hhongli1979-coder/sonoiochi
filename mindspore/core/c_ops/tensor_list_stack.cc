@@ -41,6 +41,66 @@ int64_t TensorListStack::get_element_dtype() const {
   auto value_ptr = GetAttr(kElement_dtype);
   return GetValue<int64_t>(value_ptr);
 }
+namespace {
+int64_t MergeShape(const std::vector<int64_t> &shape, std::vector<int64_t> &output_shape) {
+  int64_t dim0 = shape.size();
+  int64_t dim1 = output_shape.size();
+  if (dim1 >= 255) {
+    output_shape = shape;
+    return 0;
+  }
+  if (dim1 != dim0) {
+    MS_LOG(ERROR) << "shape.size():" << dim1 << " must be equal output_shape_.size():" << dim0;
+    return -1;
+  }
+  for (int64_t i = 0; i < dim0; ++i) {
+    int64_t dim0_size = shape[i];
+    int64_t dim1_size = output_shape[i];
+    if (dim0_size >= 0 && dim1_size >= 0 && dim0_size != dim1_size) {
+      MS_LOG(ERROR) << "shape[" << i << "]:" << dim0_size << " is incompatible with output_shape_[" << i
+                    << "]:" << dim1_size;
+      return -1;
+    }
+    output_shape[i] = dim1_size >= 0 ? dim1_size : dim0_size;
+  }
+  return 0;
+}
+bool IsFullyDefined(const std::vector<int64_t> &shape) {
+  for (int64_t i = 0; (int64_t )i < shape.size(); ++i) {
+    if (shape[i] < 0) {
+      return false;
+    }
+  }
+  return true;
+}
+}
+AbstractBasePtr TensorListStackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                   const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto TensorListStack_prim = primitive->cast<PrimTensorListStackPtr>();
+  MS_EXCEPTION_IF_NULL(TensorListStack_prim);
+  for (auto input : input_args) {
+    MS_EXCEPTION_IF_NULL(input);
+  }
+  auto op_name = TensorListStack_prim->name();
+  auto input0_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input0_shape", input_args[0]->BuildShape(), op_name);
+  int64_t num = std::accumulate(input0_shape.begin(), input0_shape.end(), 1LL, std::multiplies<int64_t>());
+  if (num == 0) {
+    MS_LOG(ERROR) << "Try to stack a empty tensorlist!";
+  }
+  if (input_args[1]->BuildShape() == nullptr) {
+    MS_LOG(ERROR) << "ele_shape->data_c() is nullptr";
+  }
+  auto input1_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input1_shape", input_args[1]->BuildShape(), op_name);
+//  auto status = MergeShape(input0_shape, input1_shape);
+//  if (status == -1) {
+//    MS_LOG(ERROR) << "Merge element_shape is error!";
+//  }
+//  if (!IsFullyDefined(input0_shape)) {}
+  input1_shape.insert(input1_shape.begin(), 1);
+  return std::make_shared<abstract::AbstractTensor>(input_args[0]->BuildType(), input1_shape);
+}
 
+REGISTER_PRIMITIVE_EVAL_IMPL(TensorListStack, prim::kPrimTensorListStack, TensorListStackInfer);
 REGISTER_PRIMITIVE_C(kNameTensorListStack, TensorListStack);
 }  // namespace mindspore
