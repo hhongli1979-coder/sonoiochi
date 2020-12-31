@@ -114,21 +114,33 @@ ConvDw3x3Int8Corner:
             RightShiftLoop:
             sqrdmulh v23.4s, v23.4s, v27.4s
             sqrdmulh v24.4s, v24.4s, v27.4s
-            sqrshl v23.4s, v23.4s, v29.4s
-            sqrshl v24.4s, v24.4s, v29.4s
+            and v20.16b, v23.16b, v29.16b
+            sshr v20.4s, v20.4s, #31
+            sqadd v23.4s, v23.4s, v20.4s
+            srshl v23.4s, v23.4s, v29.4s
+            and v21.16b, v24.16b, v29.16b
+            sshr v21.4s, v21.4s, #31
+            sqadd v24.4s, v24.4s, v21.4s
+            srshl v24.4s, v24.4s, v29.4s
             b AddZpLoop
         PerChannelPostLoop:
             sqshl v23.4s, v23.4s, v28.4s
             ld1 {v28.4s}, [x10], #16
             sqrdmulh v23.4s, v23.4s, v27.4s
             ld1 {v27.4s}, [x9], #16
-            sqrshl v23.4s, v23.4s, v29.4s
+            and v20.16b, v23.16b, v29.16b
+            sshr v20.4s, v20.4s, #31
+            sqadd v23.4s, v23.4s, v20.4s
+            srshl v23.4s, v23.4s, v29.4s
             ld1 {v29.4s}, [x11], #16
             sqshl v24.4s, v24.4s, v28.4s
             ld1 {v28.4s}, [x10], #16
             sqrdmulh v24.4s, v24.4s, v27.4s
             ld1 {v27.4s}, [x9], #16
-            sqrshl v24.4s, v24.4s, v29.4s
+            and v21.16b, v24.16b, v29.16b
+            sshr v21.4s, v21.4s, #31
+            sqadd v24.4s, v24.4s, v21.4s
+            srshl v24.4s, v24.4s, v29.4s
             ld1 {v29.4s}, [x11], #16
 
         AddZpLoop:
@@ -174,19 +186,31 @@ ConvDw3x3Int8Corner:
             RightShift:
             sqrdmulh v23.4s, v23.4s, v27.4s
             sqrdmulh v24.4s, v24.4s, v27.4s
-            sqrshl v23.4s, v23.4s, v29.4s
-            sqrshl v24.4s, v24.4s, v29.4s
+            and v20.16b, v23.16b, v29.16b
+            sshr v20.4s, v20.4s, #31
+            sqadd v23.4s, v23.4s, v20.4s
+            srshl v23.4s, v23.4s, v29.4s
+            and v21.16b, v24.16b, v29.16b
+            sshr v21.4s, v21.4s, #31
+            sqadd v24.4s, v24.4s, v21.4s
+            srshl v24.4s, v24.4s, v29.4s
             b AddZp
         PerChannelPost:
             sqshl v23.4s, v23.4s, v28.4s
             ld1 {v28.4s}, [x10], #16
             sqrdmulh v23.4s, v23.4s, v27.4s
             ld1 {v27.4s}, [x9], #16
-            sqrshl v23.4s, v23.4s, v29.4s
+            and v20.16b, v23.16b, v29.16b
+            sshr v20.4s, v20.4s, #31
+            sqadd v23.4s, v23.4s, v20.4s
+            srshl v23.4s, v23.4s, v29.4s
             ld1 {v29.4s}, [x11], #16
             sqshl v24.4s, v24.4s, v28.4s
             sqrdmulh v24.4s, v24.4s, v27.4s
-            sqrshl v24.4s, v24.4s, v29.4s
+            and v21.16b, v24.16b, v29.16b
+            sshr v21.4s, v21.4s, #31
+            sqadd v24.4s, v24.4s, v21.4s
+            srshl v24.4s, v24.4s, v29.4s
 
         AddZp:
         add v23.4s, v23.4s, v26.4s
