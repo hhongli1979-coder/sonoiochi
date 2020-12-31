@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "c_ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include <memory>
 #include <string>
 namespace mindspore {
@@ -38,7 +39,7 @@ AbstractBasePtr PrimitiveC::PrimitiveCInfer(const abstract::AnalysisEnginePtr &,
                                                                    prim_name);
   return std::make_shared<abstract::AbstractTensor>(output_type, output_shape);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(PrimitiveC, prim::kPrimPrimitiveC, PrimitiveCInfer);
+REGISTER_PRIMITIVE_EVAL_IMPL(PrimitiveC, prim::kPrimPrimitiveC, PrimitiveC::PrimitiveCInfer);
 
 AbstractBasePtr PrimitiveC::Infer(const AbstractBasePtrList &abstract_list) {
   auto infer_map = abstract::GetPrimitiveToEvalImplMap();
