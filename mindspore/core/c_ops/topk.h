@@ -31,6 +31,8 @@ class TopK : public PrimitiveC {
   void set_sorted(const bool sorted);
   bool get_sorted() const;
 };
+AbstractBasePtr TopKInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
 using PrimTopKPtr = std::shared_ptr<TopK>;
 }  // namespace mindspore
 
