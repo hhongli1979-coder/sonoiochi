@@ -41,39 +41,39 @@ int64_t TensorListStack::get_element_dtype() const {
   auto value_ptr = GetAttr(kElement_dtype);
   return GetValue<int64_t>(value_ptr);
 }
-namespace {
-int64_t MergeShape(const std::vector<int64_t> &shape, std::vector<int64_t> &output_shape) {
-  int64_t dim0 = shape.size();
-  int64_t dim1 = output_shape.size();
-  if (dim1 >= 255) {
-    output_shape = shape;
-    return 0;
-  }
-  if (dim1 != dim0) {
-    MS_LOG(ERROR) << "shape.size():" << dim1 << " must be equal output_shape_.size():" << dim0;
-    return -1;
-  }
-  for (int64_t i = 0; i < dim0; ++i) {
-    int64_t dim0_size = shape[i];
-    int64_t dim1_size = output_shape[i];
-    if (dim0_size >= 0 && dim1_size >= 0 && dim0_size != dim1_size) {
-      MS_LOG(ERROR) << "shape[" << i << "]:" << dim0_size << " is incompatible with output_shape_[" << i
-                    << "]:" << dim1_size;
-      return -1;
-    }
-    output_shape[i] = dim1_size >= 0 ? dim1_size : dim0_size;
-  }
-  return 0;
-}
-bool IsFullyDefined(const std::vector<int64_t> &shape) {
-  for (int64_t i = 0; i < (int64_t )shape.size(); ++i) {
-    if (shape[i] < 0) {
-      return false;
-    }
-  }
-  return true;
-}
-}
+//namespace {
+//int64_t MergeShape(const std::vector<int64_t> &shape, std::vector<int64_t> &output_shape) {
+//  int64_t dim0 = shape.size();
+//  int64_t dim1 = output_shape.size();
+//  if (dim1 >= 255) {
+//    output_shape = shape;
+//    return 0;
+//  }
+//  if (dim1 != dim0) {
+//    MS_LOG(ERROR) << "shape.size():" << dim1 << " must be equal output_shape_.size():" << dim0;
+//    return -1;
+//  }
+//  for (int64_t i = 0; i < dim0; ++i) {
+//    int64_t dim0_size = shape[i];
+//    int64_t dim1_size = output_shape[i];
+//    if (dim0_size >= 0 && dim1_size >= 0 && dim0_size != dim1_size) {
+//      MS_LOG(ERROR) << "shape[" << i << "]:" << dim0_size << " is incompatible with output_shape_[" << i
+//                    << "]:" << dim1_size;
+//      return -1;
+//    }
+//    output_shape[i] = dim1_size >= 0 ? dim1_size : dim0_size;
+//  }
+//  return 0;
+//}
+//bool IsFullyDefined(const std::vector<int64_t> &shape) {
+//  for (int64_t i = 0; i < (int64_t )shape.size(); ++i) {
+//    if (shape[i] < 0) {
+//      return false;
+//    }
+//  }
+//  return true;
+//}
+//}
 AbstractBasePtr TensorListStackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
