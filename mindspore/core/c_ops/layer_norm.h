@@ -25,6 +25,7 @@ constexpr auto kNameLayerNorm = "LayerNorm";
 class LayerNorm : public PrimitiveC {
  public:
   LayerNorm() : PrimitiveC(kNameLayerNorm) {}
+  explicit LayerNorm(const std::string k_name) : PrimitiveC(k_name) {}
   ~LayerNorm() = default;
   MS_DECLARE_PARENT(LayerNorm, PrimitiveC);
   void Init(const int64_t begin_norm_axis = 1, const int64_t begin_params_axis = 1, const float epsilon = 1e-7);

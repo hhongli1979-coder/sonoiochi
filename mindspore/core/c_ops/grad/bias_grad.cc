@@ -25,14 +25,6 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void BiasGrad::set_axis(const std::vector<int64_t> &axis) { this->AddAttr(kAxis, MakeValue(axis)); }
-
-std::vector<int64_t> BiasGrad::get_axis() const {
-  auto value_ptr = GetAttr(kAxis);
-  return GetValue<std::vector<int64_t>>(value_ptr);
-}
-
-void BiasGrad::Init(const std::vector<int64_t> &axis) { this->set_axis(axis); }
 AbstractBasePtr BiasGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -42,13 +34,13 @@ AbstractBasePtr BiasGradInfer(const abstract::AnalysisEnginePtr &, const Primiti
   CheckAndConvertUtils::CheckInteger("bias_grad_infer", input_args.size(), kEqual, 1, prim_name);
   MS_EXCEPTION_IF_NULL(input_args[0]);
 
-  //Infer shape
+  // Infer shape
   auto inshape = CheckAndConvertUtils::ConvertShapePtrToShape("inshape", input_args[0]->BuildShape(), prim_name);
   for (size_t i = 0; i < inshape.size() - 1; i++) {
     inshape[i] = 1;
   }
 
-  //Infer type
+  // Infer type
   auto intype = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
 
   return std::make_shared<abstract::AbstractTensor>(intype, inshape);
