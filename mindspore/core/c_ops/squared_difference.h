@@ -29,6 +29,9 @@ class SquaredDifference : public PrimitiveC {
   MS_DECLARE_PARENT(SquaredDifference, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr SquaredDifferenceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args);
+using PrimSquaredDifferencePtr = std::shared_ptr<SquaredDifference>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SQUAREDDIFFERENCE_H_

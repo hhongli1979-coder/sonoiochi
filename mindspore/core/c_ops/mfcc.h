@@ -39,7 +39,8 @@ class Mfcc : public PrimitiveC {
   int64_t get_filter_bank_channel_num() const;
   int64_t get_dct_coeff_num() const;
 };
-
+AbstractBasePtr MfccInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
 using PrimMfccPtr = std::shared_ptr<Mfcc>;
 }  // namespace mindspore
 

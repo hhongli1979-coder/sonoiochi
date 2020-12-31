@@ -29,6 +29,9 @@ class LogicalOr : public PrimitiveC {
   MS_DECLARE_PARENT(LogicalOr, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr LogicalOrInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
+using PrimLogicalOrPtr = std::shared_ptr<LogicalOr>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LOGICALOR_H_

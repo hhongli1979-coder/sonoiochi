@@ -38,6 +38,9 @@ class BatchToSpaceND : public PrimitiveC {
   std::vector<int64_t> get_block_shape() const;
   std::vector<std::vector<int64_t>> get_crops() const;
 };
+AbstractBasePtr BatchToSpaceNDInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args);
+using PrimBatchToSpaceNDPtr = std::shared_ptr<BatchToSpaceND>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_BATCH_TO_SPACE_ND_H_

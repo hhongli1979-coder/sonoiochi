@@ -33,6 +33,9 @@ class MatrixDiag : public PrimitiveC {
   MS_DECLARE_PARENT(MatrixDiag, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr MatrixDiagInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args);
+using PrimMatrixDiagPtr = std::shared_ptr<MatrixDiag>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_MATRIXDIAG_H_

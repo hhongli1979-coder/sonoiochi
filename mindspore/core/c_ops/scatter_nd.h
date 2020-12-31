@@ -29,6 +29,9 @@ class ScatterNd : public PrimitiveC {
   MS_DECLARE_PARENT(ScatterNd, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr ScatterNdInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args);
+using PrimScatterNdPtr = std::shared_ptr<ScatterNd>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SCATTERND_H_

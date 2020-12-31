@@ -30,6 +30,10 @@ class Sub : public PrimitiveC {
   MS_DECLARE_PARENT(Sub, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr SubInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args);
+using PrimSubPtr = std::shared_ptr<Sub>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SUB_H_
