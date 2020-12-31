@@ -30,6 +30,9 @@ class CustomExtractFeatures : public PrimitiveC {
   MS_DECLARE_PARENT(CustomExtractFeatures, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr CustomExtractFeaturesInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args);
+using PrimCustomExtractFeaturesPtr = std::shared_ptr<CustomExtractFeatures>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_CUSTOMEXTRACTFEATURES_H_
