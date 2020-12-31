@@ -51,7 +51,11 @@ class LSTM : public PrimitiveC {
   bool get_bidirectional() const;
   void set_num_directions(const int64_t num_directions);
   int64_t get_num_directions() const;
+  int64_t get_good_ld(const int64_t dim, const int64_t type_size);
 };
+AbstractBasePtr LstmInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const std::vector<AbstractBasePtr> &input_args);
+using PrimLstmPtr = std::shared_ptr<LSTM>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LSTM_H_

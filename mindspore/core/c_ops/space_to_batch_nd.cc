@@ -24,6 +24,46 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace {
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto space_prim = primitive->cast<PrimSpaceToBatchNDPtr>();
+  MS_EXCEPTION_IF_NULL(space_prim);
+  auto prim_name = space_prim->name();
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
+  CheckAndConvertUtils::CheckInteger("input_x rank", x_shape.size(), kEqual, 4, prim_name);
+  auto out_shape = x_shape;
+  int64_t block_shape_prod = 1;
+  int64_t offset = 2;
+  if (x_shape.size() <= 4){
+    offset = 1;
+  }
+  auto block_shape = space_prim->get_block_shape();
+  auto padding = space_prim->get_paddings();
+  int64_t size = block_shape.size();
+  for (int64_t i = 0; i < size; i++){
+    int64_t padded = out_shape[i + offset] + padding[i][0] + padding[i][1];
+    if (padded % block_shape[i] != 0){
+      MS_EXCEPTION(ValueError) << prim_name << " padded[" << i << "]" << padded << "should be divisible by block_shape["
+                               << i << "]" << block_shape[i];
+    }
+    out_shape[i + offset] = int64_t(floor(padded / block_shape[i]));
+    block_shape_prod = block_shape_prod * block_shape[i];
+  }
+  out_shape[0] = out_shape[0] * block_shape_prod;
+  return std::make_shared<abstract::Shape>(out_shape);
+}
+
+TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  auto infer_type = input_args[0]->BuildType();
+  // CheckAndConvertUtils::CheckTensorTypeValid("input type", infer_type, common_valid_types, "SpaceToBatchND");
+  return infer_type;
+}
+}  // namespace
+
 void SpaceToBatchND::set_paddings(std::vector<std::vector<int64_t>> &paddings) {
   CheckAndConvertUtils::CheckInteger(kPaddings, paddings.size(), kEqual, 2, this->name());
   int64_t h = paddings.size();
@@ -61,5 +101,12 @@ void SpaceToBatchND::Init(std::vector<int64_t> block_shape, std::vector<std::vec
   this->set_paddings(paddings);
   this->set_block_shape(block_shape);
 }
+
+AbstractBasePtr SpaceToBatchNDInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
+                                                    InferShape(primitive, input_args)->shape());
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(SpaceToBatchND, prim::kPrimSpaceToBatchND, SpaceToBatchNDInfer);
 REGISTER_PRIMITIVE_C(kNameSpaceToBatchND, SpaceToBatchND);
 }  // namespace mindspore

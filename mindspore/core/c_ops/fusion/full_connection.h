@@ -41,6 +41,9 @@ class FullConnection : public PrimitiveC {
   bool get_use_axis() const;
   ActivationType get_activation_type() const;
 };
+AbstractBasePtr FullConnectionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args);
+using PrimFullConnectionPtr = std::shared_ptr<FullConnection>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_FULLCONNECTION_FUSION_H_

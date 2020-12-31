@@ -38,7 +38,12 @@ class AudioSpectrogram : public PrimitiveC {
   int64_t get_window_size() const;
   int64_t get_stride() const;
   bool get_mag_square() const;
+  int64_t Log2Ceil(int64_t length);
+  int64_t GetFftLength(int64_t length);
 };
+AbstractBasePtr AudioSpectrogramInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const std::vector<AbstractBasePtr> &input_args);
+using PrimAudioSpectrogramPtr = std::shared_ptr<AudioSpectrogram>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_AUDIOSPECTROGRAM_H_

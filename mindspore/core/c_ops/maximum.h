@@ -33,6 +33,6 @@ class Maximum : public PrimitiveC {
 };
 AbstractBasePtr MaximumInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args);
-using PrimMaximum = std::shared_ptr<Maximum>;
+using PrimMaximumPtr = std::shared_ptr<Maximum>;
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_MAXIMUM_H_

@@ -35,6 +35,10 @@ class ReverseV2 : public PrimitiveC {
   void set_axis(const std::vector<int64_t> &axis);
   std::vector<int64_t> get_axis() const;
 };
+
+AbstractBasePtr ReverseV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                               const std::vector<AbstractBasePtr> &input_args);
+using PrimReverseV2Ptr = std::shared_ptr<ReverseV2>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_REVERSEV2_H_

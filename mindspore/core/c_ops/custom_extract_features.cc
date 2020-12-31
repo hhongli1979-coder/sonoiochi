@@ -20,5 +20,30 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+AbstractBasePtr CustomExtractFeaturesInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto extract_prim = primitive->cast<PrimCustomExtractFeaturesPtr>();
+  MS_EXCEPTION_IF_NULL(extract_prim);
+  auto prim_name = extract_prim->name();
+  MS_EXCEPTION_IF_NULL(input_args[0]);
+  auto input = input_args[0];
+
+  //Infer type
+  auto output0_type = TypeIdToType(kNumberTypeInt32);
+  auto output1_type = TypeIdToType(kNumberTypeFloat32);
+
+  //Infer shape
+  std::vector<int64_t> out_shape;
+  //int64_t string_num = *(static_cast<const int32_t *>(input));
+  //out_shape.push_back(string_num == 0 ? 1 : string_num);
+  out_shape.push_back(0);
+
+  auto output0 = std::make_shared<abstract::AbstractTensor>(output0_type, out_shape);
+  auto output1 = std::make_shared<abstract::AbstractTensor>(output1_type, out_shape);
+  AbstractBasePtrList output = {output0, output1};
+  return std::make_shared<abstract::AbstractTuple>(output);
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(CustomExtractFeatures, prim::kPrimCustomExtractFeatures, CustomExtractFeaturesInfer);
 REGISTER_PRIMITIVE_C(kNameCustomExtractFeatures, CustomExtractFeatures);
 }  // namespace mindspore

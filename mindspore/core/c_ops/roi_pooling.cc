@@ -50,5 +50,34 @@ void ROIPooling::Init(const int64_t pooled_h, const int64_t pooled_w, const floa
   this->set_pooled_w(pooled_w);
   this->set_scale(scale);
 }
+AbstractBasePtr ROIPoolingInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto roi_prim = primitive->cast<PrimROIPoolingPtr>();
+  MS_EXCEPTION_IF_NULL(roi_prim);
+  auto prim_name = roi_prim->name();
+  CheckAndConvertUtils::CheckInteger("roi_pooling_infer", input_args.size(), kEqual, 2, prim_name);
+  MS_EXCEPTION_IF_NULL(input_args[0]);
+  MS_EXCEPTION_IF_NULL(input_args[1]);
+
+  //Infer type
+  auto output_data_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
+
+  //Infer shape
+  auto new_h = roi_prim->get_pooled_h();
+  auto new_w = roi_prim->get_pooled_w();
+  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(),
+                                                                  prim_name);
+  auto roi_shape = CheckAndConvertUtils::ConvertShapePtrToShape("roi_shape", input_args[1]->BuildShape(), prim_name);
+  std::vector<int64_t> output_shape;
+  output_shape.push_back(roi_shape[0]);
+  output_shape.push_back(new_h);
+  output_shape.push_back(new_w);
+  output_shape.push_back(input_shape[1]);
+
+  return std::make_shared<abstract::AbstractTensor>(output_data_type,
+                                                    std::make_shared<abstract::Shape>(output_shape));
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(ROIPooling, prim::kPrimROIPooling, ROIPoolingInfer);
 REGISTER_PRIMITIVE_C(kNameROIPooling, ROIPooling);
 }  // namespace mindspore

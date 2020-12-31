@@ -30,6 +30,9 @@ class Tile : public PrimitiveC {
   MS_DECLARE_PARENT(Tile, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr TileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
+using PrimTilePtr = std::shared_ptr<Tile>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_TILE_H_

@@ -24,6 +24,48 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace {
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto batch_prim = primitive->cast<PrimBatchToSpaceNDPtr>();
+  MS_EXCEPTION_IF_NULL(batch_prim);
+  auto prim_name = batch_prim->name();
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
+  CheckAndConvertUtils::CheckInteger("input_x rank", x_shape.size(), kEqual, 4, prim_name);
+  auto out_shape = x_shape;
+  int64_t block_shape_prod = 1;
+  int64_t offset = 2;
+  if (x_shape.size() <= 4){
+    offset = 1;
+  }
+  auto block_shape = batch_prim->get_block_shape();
+  auto crops = batch_prim->get_crops();
+  int64_t size = block_shape.size();
+  for (int64_t i = 0; i < size; i++){
+    block_shape_prod = block_shape_prod * block_shape[i];
+    auto x_block_prod = out_shape[i + offset] * block_shape[i];
+    auto crops_sum = crops[i][0] + crops[i][1];
+    CheckAndConvertUtils::Check("x block shape prod", x_block_prod, kGreaterThan, "crops sum", crops_sum, prim_name);
+    out_shape[i + offset] = x_block_prod - crops_sum;
+  }
+  if (out_shape[0] % block_shape_prod != 0){
+    MS_EXCEPTION(ValueError) << prim_name << " input_x dimension 0 " << out_shape[0]
+                             << " should be divisible by block_shape_prod " << block_shape_prod;
+  }
+  out_shape[0] = int64_t(floor(out_shape[0] / block_shape_prod));
+  return std::make_shared<abstract::Shape>(out_shape);
+}
+
+TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  auto infer_type = input_args[0]->BuildType();
+  // CheckAndConvertUtils::CheckTensorTypeValid("input type", infer_type, common_valid_types, "SpaceToBatchND");
+  return infer_type;
+}
+}  // namespace
+
 void BatchToSpaceND::set_crops(std::vector<std::vector<int64_t>> &crops) {
   CheckAndConvertUtils::CheckInteger(kCrops, crops.size(), kEqual, 2, this->name());
   int64_t h = crops.size();
@@ -61,5 +103,11 @@ void BatchToSpaceND::Init(std::vector<int64_t> block_shape, std::vector<std::vec
   this->set_crops(crops);
   this->set_block_shape(block_shape);
 }
+AbstractBasePtr BatchToSpaceNDInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
+                                                    InferShape(primitive, input_args)->shape());
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(BatchToSpaceND, prim::kPrimBatchToSpaceND, BatchToSpaceNDInfer);
 REGISTER_PRIMITIVE_C(kNameBatchToSpaceND, BatchToSpaceND);
 }  // namespace mindspore

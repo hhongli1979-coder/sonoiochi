@@ -37,6 +37,6 @@ class BinaryCrossEntropyGrad : public PrimitiveC {
 };
 AbstractBasePtr BinaryCrossEntropyGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args);
-using PrimBinaryCrossEntropyGrad = std::shared_ptr<BinaryCrossEntropyGrad>;
+using PrimBinaryCrossEntropyGradPtr = std::shared_ptr<BinaryCrossEntropyGrad>;
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_BINARY_CROSS_ENTROPY_GRAD_H_

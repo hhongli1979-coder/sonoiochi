@@ -34,5 +34,4 @@ AbstractBasePtr SmoothL1LossGradInfer(const abstract::AnalysisEnginePtr &, const
                                       const std::vector<AbstractBasePtr> &input_args);
 using PrimSmoothL1LossGradPtr = std::shared_ptr<SmoothL1LossGrad>;
 }  // namespace mindspore
-
 #endif  // MINDSPORE_CORE_C_OPS_SMOOTH_L1_LOSS_GRAD_H_

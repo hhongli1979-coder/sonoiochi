@@ -22,6 +22,30 @@
 #include "c_ops/conv2d_transpose.h"
 
 namespace mindspore {
+namespace {
+abstract::ShapePtr Conv2dTransposeInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto conv2d_transpose_prim = primitive->cast<PrimConv2dTransposePtr>();
+  MS_EXCEPTION_IF_NULL(conv2d_transpose_prim);
+  auto prim_name = conv2d_transpose_prim->name();
+  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[3]->BuildShape(), prim_name);
+  return std::make_shared<abstract::Shape>(input_shape);
+}
+
+TypePtr Conv2dTransposeInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  CheckAndConvertUtils::CheckInteger("conv2d_transpose_infer", input_args.size(), kEqual, 3, prim->name());
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  const std::set<TypeId> valid_types = {kNumberTypeInt8, kNumberTypeInt32, kNumberTypeFloat16, kNumberTypeFloat32};
+  std::map<std::string, TypePtr> types;
+  types.emplace("doutput_dtye", input_args[0]->BuildType());
+  types.emplace("w_dtype", input_args[1]->BuildType());
+  auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
+  return TypeIdToType(infer_type);
+}
+}  // namespace
+
 void Conv2dTranspose::Init(int64_t in_channel, int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode,
                                const PadMode &pad_mode, const std::vector<int64_t> &pad,
                                const std::vector<int64_t> &stride, const std::vector<int64_t> &dilation, int64_t group,
@@ -163,5 +187,13 @@ std::vector<int64_t> Conv2dTranspose::get_pad_list() const {
   auto value_ptr = GetAttr(kPadList);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
+
+AbstractBasePtr Conv2dTransposeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(Conv2dTransposeInferType(primitive, input_args),
+                                                    Conv2dTransposeInferShape(primitive, input_args)->shape());
+}
+
+REGISTER_PRIMITIVE_EVAL_IMPL(Conv2dTranspose, prim::kPrimConv2DTranspose, Conv2dTransposeInfer);
 REGISTER_PRIMITIVE_C(kNameConv2dTranspose, Conv2dTranspose);
 }  // namespace mindspore

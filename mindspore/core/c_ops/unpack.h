@@ -39,6 +39,9 @@ class Unpack : public PrimitiveC {
   void set_axis(const int64_t axis);
   int64_t get_axis() const;
 };
+AbstractBasePtr UnpackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const std::vector<AbstractBasePtr> &input_args);
+using PrimUnpackPtr = std::shared_ptr<Unpack>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_UNPACK_H_

@@ -22,6 +22,7 @@
 #include "c_ops/primitive_c.h"
 #include "c_ops/op_utils.h"
 #include "abstract/abstract_value.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 constexpr auto kNameMatMul = "MatMul";
@@ -30,14 +31,14 @@ class MatMul : public PrimitiveC {
   MatMul() : PrimitiveC(kNameMatMul) { InitIOName({"x1", "x2"}, {"output"}); }
   ~MatMul() = default;
   MS_DECLARE_PARENT(MatMul, PrimitiveC);
-  void Init(const bool transpose_a = false, const bool transpose_b = false);
-  void set_transpose_a(const bool transpose_a);
-  void set_transpose_b(const bool transpose_b);
+  void Init(bool transpose_a = false, bool transpose_b = false);
+  void set_transpose_a(bool transpose_a);
+  void set_transpose_b(bool transpose_b);
   bool get_transpose_a();
   bool get_transpose_b();
 };
 AbstractBasePtr MatMulInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args);
-using PrimMatMul = std::shared_ptr<MatMul>;
+using PrimMatMulPtr = std::shared_ptr<MatMul>;
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_MATMUL_H_

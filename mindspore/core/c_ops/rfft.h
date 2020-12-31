@@ -32,7 +32,8 @@ class Rfft : public PrimitiveC {
   void set_fft_length(const int64_t fft_length);
   int64_t get_fft_length() const;
 };
-
+AbstractBasePtr RfftInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
 using PrimRfftPtr = std::shared_ptr<Rfft>;
 }  // namespace mindspore
 

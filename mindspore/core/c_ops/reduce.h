@@ -36,6 +36,9 @@ class Reduce : public PrimitiveC {
   void set_keep_dims(const bool keep_dims);
   bool get_keep_dims() const;
 };
+AbstractBasePtr ReduceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const std::vector<AbstractBasePtr> &input_args);
+using PrimReducePtr = std::shared_ptr<Reduce>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_REDUCE_H_
