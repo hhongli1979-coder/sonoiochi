@@ -31,6 +31,8 @@ class CustomNormalize : public PrimitiveC {
   void Init() {}
 };
 
+AbstractBasePtr CustomNormalizeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const std::vector<AbstractBasePtr> &input_args);
 using PrimCustomNormalizePtr = std::shared_ptr<CustomNormalize>;
 }  // namespace mindspore
 
