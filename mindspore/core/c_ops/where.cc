@@ -54,7 +54,7 @@ AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   int64_t nummax = num > num1 ? num : (num1 > num2 ? num1 : num2);
   int64_t axisout = 0;
   int64_t temp = 0;
-  for (int64_t j=0; (int64_t)j < input0_shape.size(); j++) {
+  for (int64_t j=0; j < (int64_t)input0_shape.size(); j++) {
     if (input0_shape[j] == input1_shape[j] && input0_shape[j] != input2_shape[j]) {
       axisout = j;
       break;
