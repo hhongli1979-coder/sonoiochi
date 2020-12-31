@@ -35,11 +35,12 @@ AbstractBasePtr CustomExtractFeaturesInfer(const abstract::AnalysisEnginePtr &, 
 
   //Infer shape
   std::vector<int64_t> out_shape;
-  int64_t string_num = *(static_cast<const int32_t *>(input));
-  out_shape.push_back(string_num == 0 ? 1 : string_num);
+  //int64_t string_num = *(static_cast<const int32_t *>(input));
+  //out_shape.push_back(string_num == 0 ? 1 : string_num);
+  out_shape.push_back(0);
 
-  auto output0 = std::make_shared<abstract::AbstractTensor>(input0_type, out_shape);
-  auto output1 = std::make_shared<abstract::AbstractTensor>(input1_type, out_shape);
+  auto output0 = std::make_shared<abstract::AbstractTensor>(output0_type, out_shape);
+  auto output1 = std::make_shared<abstract::AbstractTensor>(output1_type, out_shape);
   AbstractBasePtrList output = {output0, output1};
   return std::make_shared<abstract::AbstractTuple>(output);
 }
