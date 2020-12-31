@@ -25,7 +25,7 @@
 #include "tools/converter/legacy_optimizer/fusion/quant_cast_fusion_pass.h"
 #include "tools/converter/legacy_optimizer/fusion/mul_add_fusion_pass.h"
 #include "tools/converter/legacy_optimizer/graph/trans_format_remove_pass.h"
-#include "tools/converter/legacy_optimizer/graph/infershape_pass.h"
+// #include "tools/converter/legacy_optimizer/graph/infershape_pass.h"
 #include "tools/converter/legacy_optimizer/graph/batchnorm_convert_scale_pass.h"
 #include "tools/converter/legacy_optimizer/graph/format_trans_pass.h"
 #include "tools/converter/legacy_optimizer/graph/trans_format_insert_pass.h"
@@ -129,7 +129,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     formatTransOptimizer.AddPass(formatTransPass);
     formatTransOptimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
     formatTransOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-    formatTransOptimizer.AddPass(new (std::nothrow) InferShapePass());
+    // formatTransOptimizer.AddPass(new (std::nothrow) InferShapePass());
     status = formatTransOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE && status != RET_INFER_INVALID) {
       MS_LOG(ERROR) << "Run formatTransOptimizer graphPasses Failed";
@@ -201,7 +201,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     auto old_nodes = GetGraphNodes();
     Optimizer tensorQuantOptimizer;
     tensorQuantOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-    tensorQuantOptimizer.AddPass(new (std::nothrow) InferShapePass());
+    // tensorQuantOptimizer.AddPass(new (std::nothrow) InferShapePass());
     tensorQuantOptimizer.AddPass(new (std::nothrow) TensorQuantPass());
     tensorQuantOptimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
     status = tensorQuantOptimizer.Run(graphDefT);
@@ -225,7 +225,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     dTypeTransPass->SetOutputDataDType(ctx.outputDataType);
     quantNodeOptimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
     quantNodeOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-    quantNodeOptimizer.AddPass(new (std::nothrow) InferShapePass());
+    // quantNodeOptimizer.AddPass(new (std::nothrow) InferShapePass());
     status = quantNodeOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
       MS_LOG(ERROR) << "Run quantNodeOptimizer graphPasses Failed";
