@@ -1,0 +1,15 @@
+{
+    "batchBindOnly":1,
+    "binFileName":"TensorAdd_13546589210470387244_0",
+    "binFileSuffix":".o",
+    "blockDim":1,
+    "kernelName":"TensorAdd_13546589210470387244_0__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"8168ca112e02d828abbbc4d940ee54045f4d5fc0f00095d7b579f0d7e4cca8fb"
+}

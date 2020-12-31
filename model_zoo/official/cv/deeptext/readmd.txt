@@ -1,0 +1,37 @@
+1、数据准备
+下载 ICDAR2013/Challenge2_Training_Task12 数据集
+下载 ICDAR2013/Challenge1_Training_Task12 数据集
+下载 flickr 数据集 https://github.com/HCIILAB/SCUT_FORU_DB_Release/blob/master/README.md
+下载 cocotext数据集
+
+2、执行训练
+
+一阶段：
+修改配置文件src/config.py中的数据配置项
+"mindrecord_dir": "/opt/data0/ICDAR",  #mindrecord文件生成位置
+"use_coco":, True,
+"coco_root": "/opt/data0/coco/", #coco数据集位置
+"cocotext_json": "/opt/data0/coco/cocotext.v2.json",#cocotext json位置
+"train_image0": "/opt/data0/ICDAR_2013/ICDAR2PASCAL_VOC/ICDAR2013/Challenge2_Training_Task12_Images/",#ICDAR2013 Challenge2训练集图片位置
+"train_image1": "/opt/data0/ICDAR_2013/ICDAR2PASCAL_VOC/ICDAR2013/Challenge1_Training_Task12_Images/",#ICDAR2013 Challenge1训练集图片位置
+"train_image2": "/opt/data0/ICDAR_2013/ICDAR2PASCAL_VOC/ICDAR2013/flickr/images",#flickr数据集图片位置
+"train_txt0": "/opt/data0/ICDAR_2013/ICDAR2PASCAL_VOC/ICDAR2013/Challenge2_Training_Task1_GT/",#ICDAR2013 Challenge2训练集label位置
+"train_txt1": "/opt/data0/ICDAR_2013/ICDAR2PASCAL_VOC/ICDAR2013/Challenge1_Training_Task1_GT/",#ICDAR2013 Challenge1训练集label位置
+"train_txt2": "/opt/data0/ICDAR_2013/ICDAR2PASCAL_VOC/ICDAR2013/flickr/word_annotation",#flickr数据集label位置
+"text_image": "/opt/data0/ICDAR_2013/ICDAR2PASCAL_VOC/ICDAR2013/Challenge2_Test_Task12_Images/",#ICDAR2013 Challenge2测试集图片位置
+"text_text": "/opt/data0/ICDAR_2013/ICDAR2PASCAL_VOC/ICDAR2013/Challenge2_Test_Task1_GT/",#ICDAR2013 Challenge2测试集label位置
+
+执行 python train.py --pre_trained='vgg.ckpt'   ckpt文件vgg16 在imagenet2012 训练所得
+
+二阶段：
+修改配置文件src/config.py中的数据配置项
+"expand_ratio": 0.5,
+"mindrecord_dir": "/opt/data0/ICDAR2",  #mindrecord文件生成位置
+"use_coco":, False,
+"base_step": 129 * 8,
+执行 python train.py --pre_trained='deeptext.ckpt'
+
+3、执行推理
+
+python eval.py --checkpoint_path='deeptext2.ckpt'
+

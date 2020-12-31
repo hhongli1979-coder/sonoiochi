@@ -1,0 +1,16 @@
+{
+    "batchBindOnly":1,
+    "binFileName":"Conv2D_18227144889546888021_1",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "cache_read_mode":1,
+    "kernelName":"Conv2D_18227144889546888021_1__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"20da3fb99da1a13aebf48d2101507d901cd032b122b09bdc0203a649d9ac83ae"
+}

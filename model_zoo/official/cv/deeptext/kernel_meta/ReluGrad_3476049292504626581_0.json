@@ -1,0 +1,15 @@
+{
+    "batchBindOnly":1,
+    "binFileName":"ReluGrad_3476049292504626581_0",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"ReluGrad_3476049292504626581_0__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"3537ba56a3854c80b7ee08560d16b753596276660db15e9afac2bc97da0045ee"
+}

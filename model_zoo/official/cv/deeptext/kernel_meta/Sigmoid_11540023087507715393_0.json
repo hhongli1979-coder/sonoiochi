@@ -1,0 +1,14 @@
+{
+    "batchBindOnly":1,
+    "binFileName":"Sigmoid_11540023087507715393_0",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"Sigmoid_11540023087507715393_0__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0
+    ],
+    "sha256":"e5cb7b14942ebe213ad1a429a5493ea997fd7bc234216de255ffcb6a429dd001"
+}

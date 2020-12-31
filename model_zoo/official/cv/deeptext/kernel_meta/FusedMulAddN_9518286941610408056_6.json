@@ -1,0 +1,15 @@
+{
+    "binFileName":"FusedMulAddN_9518286941610408056_6",
+    "binFileSuffix":".o",
+    "blockDim":18,
+    "kernelName":"FusedMulAddN_9518286941610408056_6__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0,
+        0
+    ],
+    "sha256":"d19468f180e31d5f033c060c2db6b5d01bedbbf5325ba529c85195ef4fe95a0d"
+}

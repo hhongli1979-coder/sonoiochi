@@ -1,0 +1,15 @@
+{
+    "batchBindOnly":1,
+    "binFileName":"Mul_6778734394342215877_1",
+    "binFileSuffix":".o",
+    "blockDim":4,
+    "kernelName":"Mul_6778734394342215877_1__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"cd0a72fcf7e526fcb31f108c0edadd3dd4b700c0451995f823cf73a6c6c88d95"
+}

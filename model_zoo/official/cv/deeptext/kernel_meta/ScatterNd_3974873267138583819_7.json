@@ -1,0 +1,14 @@
+{
+    "binFileName":"ScatterNd_3974873267138583819_7",
+    "binFileSuffix":".o",
+    "blockDim":1,
+    "kernelName":"ScatterNd_3974873267138583819_7__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"7870700e5658b0cfcd58d45e338e7e045b11fff752f4b7073c2da7694871b5b3"
+}

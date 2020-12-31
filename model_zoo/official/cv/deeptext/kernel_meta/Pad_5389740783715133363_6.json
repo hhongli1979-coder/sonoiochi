@@ -1,0 +1,13 @@
+{
+    "binFileName":"Pad_5389740783715133363_6",
+    "binFileSuffix":".o",
+    "blockDim":1,
+    "kernelName":"Pad_5389740783715133363_6__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0
+    ],
+    "sha256":"a6573b0de50fc01f597ee43f4ecc7d8abbe35c511bcad31d7a00342a6aee166a"
+}

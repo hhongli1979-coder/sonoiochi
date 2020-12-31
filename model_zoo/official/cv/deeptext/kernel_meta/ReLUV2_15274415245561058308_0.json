@@ -1,0 +1,14 @@
+{
+    "binFileName":"ReLUV2_15274415245561058308_0",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"ReLUV2_15274415245561058308_0__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"e162e791242d3014a11dc725fa37ba3cc7b661f208e952a8fc3904145debe7ac"
+}

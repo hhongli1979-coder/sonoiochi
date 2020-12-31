@@ -1,0 +1,14 @@
+{
+    "batchBindOnly":1,
+    "binFileName":"Cast_17747471457829194301_1",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"Cast_17747471457829194301_1__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0
+    ],
+    "sha256":"16d6325d59ca3a48400ec4ae283786a1e6fded8da27055f8477f73cb3434d903"
+}

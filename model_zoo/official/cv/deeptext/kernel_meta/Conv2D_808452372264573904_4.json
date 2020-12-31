@@ -1,0 +1,15 @@
+{
+    "binFileName":"Conv2D_808452372264573904_4",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "cache_read_mode":0,
+    "kernelName":"Conv2D_808452372264573904_4__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"3b2618488100ccddf809064fa7187f25152f365d360e707b6d38c49b0a970925"
+}

@@ -1,0 +1,14 @@
+{
+    "binFileName":"ROIAlign_1137965588075474491_0",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"ROIAlign_1137965588075474491_0__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"49bbe3d44ba817b06330cef4858e7e71104c1f539ece5bbc0ab4cadc4b8589e5"
+}

@@ -1,0 +1,15 @@
+{
+    "binFileName":"TopK_12603215775602219748_6",
+    "binFileSuffix":".o",
+    "blockDim":1,
+    "kernelName":"TopK_12603215775602219748_6__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0,
+        0
+    ],
+    "sha256":"4ccc1b020bd983a81dc94d37ce79bafdab136bc629adb726e4709bd751334eed"
+}

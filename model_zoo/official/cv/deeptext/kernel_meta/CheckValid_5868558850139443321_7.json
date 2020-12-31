@@ -1,0 +1,14 @@
+{
+    "binFileName":"CheckValid_5868558850139443321_7",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"CheckValid_5868558850139443321_7__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"df2c5faabd7d330fcc98b64d9b7390afff56c039f297c89c490b41ff964ad7d8"
+}

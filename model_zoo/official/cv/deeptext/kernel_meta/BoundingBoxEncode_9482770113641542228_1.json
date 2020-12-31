@@ -1,0 +1,14 @@
+{
+    "binFileName":"BoundingBoxEncode_9482770113641542228_1",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"BoundingBoxEncode_9482770113641542228_1__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"20ec1244650e34837d4f7a4bfc2e26749d41f5cf2546d515a9cf321745e767a8"
+}

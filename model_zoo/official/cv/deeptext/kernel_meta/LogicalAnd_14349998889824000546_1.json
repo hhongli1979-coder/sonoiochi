@@ -1,0 +1,15 @@
+{
+    "batchBindOnly":1,
+    "binFileName":"LogicalAnd_14349998889824000546_1",
+    "binFileSuffix":".o",
+    "blockDim":2,
+    "kernelName":"LogicalAnd_14349998889824000546_1__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"f9be56588567e140cb6580ba8ea6780cf437f480388dc8509b3cdb12bb7a4c3c"
+}

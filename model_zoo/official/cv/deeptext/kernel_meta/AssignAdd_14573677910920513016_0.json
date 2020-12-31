@@ -1,0 +1,13 @@
+{
+    "binFileName":"AssignAdd_14573677910920513016_0",
+    "binFileSuffix":".o",
+    "blockDim":1,
+    "kernelName":"AssignAdd_14573677910920513016_0__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0
+    ],
+    "sha256":"460e594f354319a5b0ab0948c666e946a29a30d1d5d3e6326a2ad8a6b73e9551"
+}

@@ -1,0 +1,14 @@
+{
+    "binFileName":"Split_16521487806664807908_1",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"Split_16521487806664807908_1__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"095fac0390770d5933f85c10f6b741991fb08622bcb3fbf1bb3dc421d9161c6f"
+}

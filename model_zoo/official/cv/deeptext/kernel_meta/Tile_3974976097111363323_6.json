@@ -1,0 +1,13 @@
+{
+    "binFileName":"Tile_3974976097111363323_6",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"Tile_3974976097111363323_6__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0
+    ],
+    "sha256":"15b98a581b1350339a7119e23d236f82548aed29801d2bcb59a0ab7e12bf56b0"
+}

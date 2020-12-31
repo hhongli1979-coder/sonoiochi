@@ -1,0 +1,18 @@
+{
+    "binFileName":"ApplyMomentum_2875844172699890795_7",
+    "binFileSuffix":".o",
+    "blockDim":31,
+    "kernelName":"ApplyMomentum_2875844172699890795_7__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+    ],
+    "sha256":"8114f6035236c2f145d6ba9df32f2c13e33eebf6052d83a99acc4e43a87cba53"
+}

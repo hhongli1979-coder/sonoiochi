@@ -1,0 +1,14 @@
+{
+    "binFileName":"ArgMaxWithValue_1455772279276927777_4",
+    "binFileSuffix":".o",
+    "blockDim":8,
+    "kernelName":"ArgMaxWithValue_1455772279276927777_4__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"88441880d619fa38d46e7058703f5996015a87dc51772c07c4217621cdd13c2b"
+}

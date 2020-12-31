@@ -1,0 +1,16 @@
+{
+    "binFileName":"te_fusion_mat_mul_add_n_640309835715054290_0",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "cache_read_mode":0,
+    "kernelName":"te_fusion_mat_mul_add_n_640309835715054290_0__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0,
+        0
+    ],
+    "sha256":"6ac23530c23d1714669cc25a34a67337552ddebe202e33dee28f9b8b0753b74a"
+}

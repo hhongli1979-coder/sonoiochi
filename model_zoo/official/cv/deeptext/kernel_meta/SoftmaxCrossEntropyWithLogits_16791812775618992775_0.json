@@ -1,0 +1,15 @@
+{
+    "binFileName":"SoftmaxCrossEntropyWithLogits_16791812775618992775_0",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"SoftmaxCrossEntropyWithLogits_16791812775618992775_0__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0,
+        0
+    ],
+    "sha256":"6f71899ed552b126deee0c8fdc1710cba9af935339af996165c5478ba478ae73"
+}

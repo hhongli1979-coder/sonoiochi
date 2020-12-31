@@ -1,0 +1,15 @@
+{
+    "binFileName":"OneHot_1038081722601008677_0",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"OneHot_1038081722601008677_0__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0,
+        0
+    ],
+    "sha256":"4f813dca32d6fb37dfaee9c5ba4e4930d265a410d83b55023f330e7594a97026"
+}

@@ -1,0 +1,17 @@
+{
+    "binFileName":"te_fusion_conv2d_backprop_input_d_add_n_relu_grad_v2_7288027170655424964_0",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "cache_read_mode":0,
+    "kernelName":"te_fusion_conv2d_backprop_input_d_add_n_relu_grad_v2_7288027170655424964_0__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0,
+        0,
+        0
+    ],
+    "sha256":"d9533d2aa87cc6764c9e75ef8ee85edc0d211dab5da6a13b45ebd51c5d2037df"
+}

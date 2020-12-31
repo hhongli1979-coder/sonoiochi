@@ -1,0 +1,14 @@
+{
+    "binFileName":"ReluGradV2_3845881511767224574_1",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"ReluGradV2_3845881511767224574_1__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"f28e679b7f3038ae4a317c9ecef855f4d834db584c2a8a7949bc9d17505e3f72"
+}

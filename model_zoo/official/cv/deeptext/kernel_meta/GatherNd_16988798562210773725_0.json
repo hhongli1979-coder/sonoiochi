@@ -1,0 +1,14 @@
+{
+    "binFileName":"GatherNd_16988798562210773725_0",
+    "binFileSuffix":".o",
+    "blockDim":1,
+    "kernelName":"GatherNd_16988798562210773725_0__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"f5f34c478120391e97c0f7f966c16c1a27e483eefd93c40e552355345ac0c348"
+}

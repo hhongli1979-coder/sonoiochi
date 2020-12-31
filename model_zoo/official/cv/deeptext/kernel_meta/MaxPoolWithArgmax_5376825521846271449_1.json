@@ -1,0 +1,14 @@
+{
+    "binFileName":"MaxPoolWithArgmax_5376825521846271449_1",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"MaxPoolWithArgmax_5376825521846271449_1__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        1
+    ],
+    "sha256":"14edfd6514ca68a0b28010e5c97c9a0773d845d31f56226c7bd444c45a93ae27"
+}

@@ -1,0 +1,15 @@
+{
+    "binFileName":"DropoutDoMask_17980667360746012665_1",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"DropoutDoMask_17980667360746012665_1__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0,
+        0
+    ],
+    "sha256":"ebf142854df4c0a1992e53ffc58b04240af0cce6ab321fcaf049db8359fb396b"
+}

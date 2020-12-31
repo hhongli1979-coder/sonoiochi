@@ -1,0 +1,14 @@
+{
+    "binFileName":"GatherV2_17394712170886119202_0",
+    "binFileSuffix":".o",
+    "blockDim":32,
+    "kernelName":"GatherV2_17394712170886119202_0__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"65a5740c89a6dbaa412f2eb051bdba093fcd1984b5cc95b6fe99b4d6ba77bf02"
+}
