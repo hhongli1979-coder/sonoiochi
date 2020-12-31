@@ -73,7 +73,7 @@ AbstractBasePtr ApplyMomentumInfer(const abstract::AnalysisEnginePtr &, const Pr
   args.insert({"l_type", l_type});
   args.insert({"g_type", g_type});
   args.insert({"m_type", m_type});
-  CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, valid_types_ptr, op_name);
+  CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, valid_types_ptr, prim_name);
 
   return std::make_shared<abstract::AbstractTensor>(g_type, v_shape);
 }
