@@ -287,6 +287,10 @@ STATUS TFModelParser::ConvertParameter(const tensorflow::NodeDef &node, const Pa
   if (TensorFlowUtils::FindAttrValue(node, "shape", &attr_value)) {
     auto &shape_attr = attr_value.shape();
     for (int i = 0; i < shape_attr.dim_size(); ++i) {
+      if (shape_attr.dim(i).size() == -1) {
+        shape.push_back(256);
+        continue;
+      }
       shape.push_back(shape_attr.dim(i).size());
     }
   }
