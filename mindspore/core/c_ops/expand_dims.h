@@ -29,6 +29,9 @@ class ExpandDims : public PrimitiveC {
   MS_DECLARE_PARENT(ExpandDims, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr ExpandDimsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args);
+using PrimExpandDims = std::shared_ptr<ExpandDims>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_EXPANDDIMS_H_

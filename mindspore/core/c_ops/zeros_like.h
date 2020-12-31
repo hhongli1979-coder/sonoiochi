@@ -29,6 +29,9 @@ class ZerosLike : public PrimitiveC {
   MS_DECLARE_PARENT(ZerosLike, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr ZerosLikeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args);
+using PrimZerosLike = std::shared_ptr<ZerosLike>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ZEROSLIKE_H_

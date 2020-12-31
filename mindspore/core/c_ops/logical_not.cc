@@ -17,7 +17,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-
+namespace {
 abstract::ShapePtr LogicalNotInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto LogicalNot_prim = primitive->cast<PrimLogicalNotPtr>();
@@ -37,7 +37,7 @@ TypePtr LogicalNotInferType(const PrimitivePtr &prim, const std::vector<Abstract
   CheckAndConvertUtils::CheckTensorTypeValid("x", infer_dtype, local_bool, op_name);
   return infer_dtype;
 }
-
+}
 AbstractBasePtr LogicalNotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(LogicalNotInferType(primitive, input_args),

@@ -44,6 +44,8 @@ class Lrn : public PrimitiveC {
   float get_beta() const;
   std::string get_norm_region() const;
 };
+AbstractBasePtr LrnInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args);
+using PrimLrn = std::shared_ptr<Lrn>;
 }  // namespace mindspore
-
 #endif  // MINDSPORE_CORE_C_OPS_LRN_H_

@@ -25,35 +25,6 @@
 #include "ir/dtype.h"
 
 namespace mindspore {
-namespace {
-const std::map<CompareEnum, std::function<bool(int, int)>> kCompareMap = {
-  {kEqual, [](int num1, int num2) -> bool { return num1 == num2; }},
-  {kNotEqual, [](int num1, int num2) -> bool { return num1 != num2; }},
-  {kLessThan, [](int num1, int num2) -> bool { return num1 < num2; }},
-  {kLessEqual, [](int num1, int num2) -> bool { return num1 <= num2; }},
-  {kGreaterThan, [](int num1, int num2) -> bool { return num1 > num2; }},
-  {kGreaterEqual, [](int num1, int num2) -> bool { return num1 >= num2; }}};
-
-const std::map<CompareRange, std::function<bool(int, std::pair<int, int>)>> kCompareRangeMap = {
-  {kIncludeNeither,
-   [](int num1, std::pair<int, int> range) -> bool { return num1 > range.first && num1 < range.second; }},
-  {kIncludeLeft,
-   [](int num1, std::pair<int, int> range) -> bool { return num1 >= range.first && num1 < range.second; }},
-  {kIncludeRight,
-   [](int num1, std::pair<int, int> range) -> bool { return num1 > range.first && num1 <= range.second; }},
-  {kIncludeBoth,
-   [](int num1, std::pair<int, int> range) -> bool { return num1 >= range.first && num1 <= range.second; }}};
-
-const std::map<CompareEnum, std::string> kCompareToString = {
-  {kEqual, "equal "},          {kNotEqual, "not equal "},       {kLessThan, "less than "},
-  {kLessEqual, "less eqaul "}, {kGreaterThan, "greater than "}, {kGreaterEqual, "greate equal "}};
-
-const std::map<CompareRange, std::pair<std::string, std::string>> kCompareRangeToString = {
-  {kIncludeNeither, {"in (", ")"}},
-  {kIncludeLeft, {" in [", ")"}},
-  {kIncludeRight, {"in (", "]"}},
-  {kIncludeBoth, {"in [", "]"}}};
-}  // namespace
 bool CheckAndConvertUtils::IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2) {
   if (vec_1.size() != vec_2.size()) {
     return false;
@@ -73,10 +44,10 @@ std::vector<int64_t> CheckAndConvertUtils::CheckPositiveVector(const std::string
   auto raise_message = [allow_four, prim_name, arg_value, arg_name]() -> void {
     std::ostringstream buffer;
     buffer << "For " << prim_name << " attr " << arg_name << " should be a positive vector of size two ";
-    if (allow_four) {
-      buffer << "or four ";
-    }
-    buffer << " positive int numbers , but got [";
+//    if (allow_four) {
+//      buffer << "or four ";
+//    }
+    buffer << " positive int64_t numbers , but got [";
     for (auto item : arg_value) {
       buffer << item << ",";
     }
@@ -88,16 +59,16 @@ std::vector<int64_t> CheckAndConvertUtils::CheckPositiveVector(const std::string
       raise_message();
     }
   }
-  if (arg_value.size() == 1) {
-    return ret_four ? std::vector<int64_t>{1, 1, arg_value[0], arg_value[0]}
-                    : std::vector<int64_t>{arg_value[0], arg_value[0]};
-  }
-  if (arg_value.size() == 2) {
-    return ret_four ? std::vector<int64_t>{1, 1, arg_value[0], arg_value[1]} : arg_value;
-  } else if (arg_value.size() == 4 && allow_four) {
-    return ret_four ? arg_value : std::vector<int64_t>{arg_value[2], arg_value[3]};
-  }
-  raise_message();
+//  if (arg_value.size() == 1) {
+//    return ret_four ? std::vector<int64_t>{1, 1, arg_value[0], arg_value[0]}
+//                    : std::vector<int64_t>{arg_value[0], arg_value[0]};
+//  }
+//  if (arg_value.size() == 2) {
+//    return ret_four ? std::vector<int64_t>{1, 1, arg_value[0], arg_value[1]} : arg_value;
+//  } else if (arg_value.size() == 4 && allow_four) {
+//    return ret_four ? arg_value : std::vector<int64_t>{arg_value[2], arg_value[3]};
+//  }
+//  raise_message();
   return arg_value;
 }
 
@@ -121,8 +92,8 @@ std::string CheckAndConvertUtils::CheckString(const std::string &arg_name, const
   MS_EXCEPTION(ValueError) << buffer.str();
 }
 
-int CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int arg_value, CompareEnum compare_operator,
-                                       int match_value, const std::string &prim_name) {
+int64_t CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int64_t arg_value, CompareEnum compare_operator,
+                                       int64_t match_value, const std::string &prim_name) {
   auto iter = kCompareMap.find(compare_operator);
   if (iter == kCompareMap.end()) {
     MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
@@ -142,61 +113,6 @@ int CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int arg_valu
     MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare string map";
   }
   buffer << iter_to_string->second << match_value << " , but got " << arg_value;
-  MS_EXCEPTION(ValueError) << buffer.str();
-}
-
-template <typename T>
-T CheckAndConvertUtils::CheckValue(const std::string &arg_name, T arg_value, CompareEnum compare_operator,
-                                   T match_value, const std::string &prim_name) {
-  auto iter = kCompareMap.find(compare_operator);
-  if (iter == kCompareMap.end()) {
-    MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
-  }
-  if (iter->second(arg_value, match_value)) {
-    return arg_value;
-  }
-  std::ostringstream buffer;
-  if (prim_name.empty()) {
-    buffer << "The ";
-  } else {
-    buffer << "For " << prim_name << " the ";
-  }
-  buffer << arg_name << " must ";
-  auto iter_to_string = kCompareToString.find(compare_operator);
-  if (iter_to_string == kCompareToString.end()) {
-    MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare string map";
-  }
-  buffer << iter_to_string->second << match_value << " , but got " << arg_value;
-  MS_EXCEPTION(ValueError) << buffer.str();
-}
-
-template <typename T>
-void CheckAndConvertUtils::CheckInRange(const std::string &arg_name, T arg_value, CompareRange compare_operator,
-                                        const std::pair<T, T> &range, const std::string &prim_name) {
-  auto iter = kCompareRangeMap.find(compare_operator);
-  if (iter == kCompareRangeMap.end()) {
-    MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
-  }
-  if (range.first >= range.second) {
-    MS_EXCEPTION(ArgumentError) << "the check range left must be larger than right number bug got [ " << range.first
-                                << "," << range.second;
-  }
-  if (iter->second(arg_value, range)) {
-    return;
-  }
-  std::ostringstream buffer;
-  if (prim_name.empty()) {
-    buffer << "The ";
-  } else {
-    buffer << "For " << prim_name << " the ";
-  }
-  buffer << arg_name << " must ";
-  auto iter_to_string = kCompareRangeToString.find(compare_operator);
-  if (iter_to_string == kCompareRangeToString.end()) {
-    MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare string map";
-  }
-  auto range_strng = iter_to_string->second;
-  buffer << range_strng.first << range.first << "," << range_strng.second << " , but got " << arg_value;
   MS_EXCEPTION(ValueError) << buffer.str();
 }
 
@@ -213,8 +129,8 @@ std::vector<int64_t> CheckAndConvertUtils::ConvertShapePtrToShape(const std::str
   return shape_element->shape();
 }
 
-void CheckAndConvertUtils::Check(const string &arg_name, int arg_value, CompareEnum compare_type,
-                                 const string &value_name, int value, const string &prim_name,
+void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, CompareEnum compare_type,
+                                 const string &value_name, int64_t value, const string &prim_name,
                                  ExceptionType exception_type) {
   auto iter = kCompareMap.find(compare_type);
   if (iter == kCompareMap.end()) {
@@ -235,42 +151,6 @@ void CheckAndConvertUtils::Check(const string &arg_name, int arg_value, CompareE
   }
   MS_EXCEPTION(exception_type) << buffer.str() << arg_name << " should be " << iter_to_string->second << value
                                << " but got " << arg_value;
-}
-template <typename T>
-void CheckAndConvertUtils::Check(const string &arg_name, const std::vector<T> &arg_value, CompareEnum compare_type,
-                                 const string &value_name, const std::vector<T> &value, const string &prim_name,
-                                 ExceptionType exception_type) {
-  if (compare_type != kEqual) {
-    auto iter = kCompareToString.find(compare_type);
-    if (iter != kCompareToString.end()) {
-      MS_EXCEPTION(NotSupportError) << "Only supported equal to compare two vectors but got " << iter->second;
-    }
-    MS_EXCEPTION(UnknownError) << "Cannot find the operator " << compare_type << "in the compare map!";
-  }
-  if (arg_value == value) {
-    return;
-  }
-  std::ostringstream buffer;
-  if (prim_name.empty()) {
-    buffer << "The ";
-  } else {
-    buffer << "For " << prim_name << " the ";
-  }
-  auto iter_to_string = kCompareToString.find(compare_type);
-  if (iter_to_string == kCompareToString.end()) {
-    MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_type << " cannot find in the compare string map";
-  }
-  buffer << arg_name << "should be " << iter_to_string->second << " [";
-  for (auto item : value) {
-    buffer << item << ",";
-  }
-  buffer << "] "
-         << "but got [";
-  for (auto item : arg_value) {
-    buffer << item << " ,";
-  }
-  buffer << "]";
-  MS_EXCEPTION(exception_type) << buffer.str();
 }
 
 TypeId CheckAndConvertUtils::CheckTensorTypeSame(const std::map<std::string, TypePtr> &types,

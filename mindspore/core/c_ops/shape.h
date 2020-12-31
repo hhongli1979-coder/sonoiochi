@@ -28,11 +28,15 @@ namespace mindspore {
 constexpr auto kNameShape = "Shape";
 class Shape : public PrimitiveC {
  public:
-  Shape() : PrimitiveC(kNameShape) {}
+  Shape() : PrimitiveC(kNameShape) { InitIOName({"tensor"}, {"output"}); }
   ~Shape() = default;
   MS_DECLARE_PARENT(Shape, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr ShapeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                           const std::vector<AbstractBasePtr> &input_args);
+using PrimShapePtr = std::shared_ptr<Shape>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SHAPE_H_
