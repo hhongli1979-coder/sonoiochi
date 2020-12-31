@@ -75,6 +75,7 @@ inline const PrimitivePtr kPrimLabelSet = std::make_shared<Primitive>("LabelSet"
 
 // Arrays
 inline const PrimitivePtr kPrimScalarToArray = std::make_shared<Primitive>("scalar_to_array");
+inline const PrimitivePtr kPrimTopK = std::make_shared<Primitive>("TopK");
 inline const PrimitivePtr kPrimArrayToScalar = std::make_shared<Primitive>("array_to_scalar");
 inline const PrimitivePtr kPrimBroadcastShape = std::make_shared<Primitive>("broadcast_shape");
 inline const PrimitivePtr kPrimArrayMap = std::make_shared<Primitive>("array_map");
