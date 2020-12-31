@@ -187,10 +187,22 @@ SKIP_LEFTSHIFT1:
     sqrdmulh v25.4s, v25.4s, v17.4s
     sqrdmulh v26.4s, v26.4s, v17.4s
     sqrdmulh v27.4s, v27.4s, v17.4s
-    sqrshl v24.4s, v24.4s, v22.4s
-    sqrshl v25.4s, v25.4s, v22.4s
-    sqrshl v26.4s, v26.4s, v22.4s
-    sqrshl v27.4s, v27.4s, v22.4s
+    and v12.16b, v24.16b, v22.16b
+    sshr v12.4s, v12.4s, #31
+    sqadd v24.4s, v24.4s, v12.4s
+    srshl v24.4s, v24.4s, v22.4s
+    and v17.16b, v25.16b, v22.16b
+    sshr v17.4s, v17.4s, #31
+    sqadd v25.4s, v25.4s, v17.4s
+    srshl v25.4s, v25.4s, v22.4s
+    and v12.16b, v26.16b, v22.16b
+    sshr v12.4s, v12.4s, #31
+    sqadd v26.4s, v26.4s, v12.4s
+    srshl v26.4s, v26.4s, v22.4s
+    and v17.16b, v27.16b, v22.16b
+    sshr v17.4s, v17.4s, #31
+    sqadd v27.4s, v27.4s, v17.4s
+    srshl v27.4s, v27.4s, v22.4s
     b OUTZP1
 
 PER_CHANNEL_POST1:
@@ -208,10 +220,22 @@ PER_CHANNEL_POST1:
     sqrdmulh v26.4s, v26.4s, v17.4s
     sqrdmulh v27.4s, v27.4s, v18.4s
     ldr q23, [x13, #16]
-    sqrshl v24.4s, v24.4s, v22.4s
-    sqrshl v25.4s, v25.4s, v23.4s
-    sqrshl v26.4s, v26.4s, v22.4s
-    sqrshl v27.4s, v27.4s, v23.4s
+    and v12.16b, v24.16b, v22.16b
+    sshr v12.4s, v12.4s, #31
+    sqadd v24.4s, v24.4s, v12.4s
+    srshl v24.4s, v24.4s, v22.4s
+    and v17.16b, v25.16b, v22.16b
+    sshr v17.4s, v17.4s, #31
+    sqadd v25.4s, v25.4s, v17.4s
+    srshl v25.4s, v25.4s, v22.4s
+    and v12.16b, v26.16b, v22.16b
+    sshr v12.4s, v12.4s, #31
+    sqadd v26.4s, v26.4s, v12.4s
+    srshl v26.4s, v26.4s, v22.4s
+    and v17.16b, v27.16b, v22.16b
+    sshr v17.4s, v17.4s, #31
+    sqadd v27.4s, v27.4s, v17.4s
+    srshl v27.4s, v27.4s, v22.4s
 
 OUTZP1:
     // Add output zero point
@@ -324,10 +348,22 @@ SKIP_LEFTSHIFT2:
     sqrdmulh v25.4s, v25.4s, v17.4s
     sqrdmulh v26.4s, v26.4s, v17.4s
     sqrdmulh v27.4s, v27.4s, v17.4s
-    sqrshl v24.4s, v24.4s, v22.4s
-    sqrshl v25.4s, v25.4s, v22.4s
-    sqrshl v26.4s, v26.4s, v22.4s
-    sqrshl v27.4s, v27.4s, v22.4s
+    and v12.16b, v24.16b, v22.16b
+    sshr v12.4s, v12.4s, #31
+    sqadd v24.4s, v24.4s, v12.4s
+    srshl v24.4s, v24.4s, v22.4s
+    and v17.16b, v25.16b, v22.16b
+    sshr v17.4s, v17.4s, #31
+    sqadd v25.4s, v25.4s, v17.4s
+    srshl v25.4s, v25.4s, v22.4s
+    and v12.16b, v26.16b, v22.16b
+    sshr v12.4s, v12.4s, #31
+    sqadd v26.4s, v26.4s, v12.4s
+    srshl v26.4s, v26.4s, v22.4s
+    and v17.16b, v27.16b, v22.16b
+    sshr v17.4s, v17.4s, #31
+    sqadd v27.4s, v27.4s, v17.4s
+    srshl v27.4s, v27.4s, v22.4s
     b OUTZP2
 
 PER_CHANNEL_POST2:
@@ -345,10 +381,22 @@ PER_CHANNEL_POST2:
     sqrdmulh v26.4s, v26.4s, v17.4s
     sqrdmulh v27.4s, v27.4s, v18.4s
     ldr q23, [x13, #16]
-    sqrshl v24.4s, v24.4s, v22.4s
-    sqrshl v25.4s, v25.4s, v23.4s
-    sqrshl v26.4s, v26.4s, v22.4s
-    sqrshl v27.4s, v27.4s, v23.4s
+    and v12.16b, v24.16b, v22.16b
+    sshr v12.4s, v12.4s, #31
+    sqadd v24.4s, v24.4s, v12.4s
+    srshl v24.4s, v24.4s, v22.4s
+    and v17.16b, v25.16b, v22.16b
+    sshr v17.4s, v17.4s, #31
+    sqadd v25.4s, v25.4s, v17.4s
+    srshl v25.4s, v25.4s, v22.4s
+    and v12.16b, v26.16b, v22.16b
+    sshr v12.4s, v12.4s, #31
+    sqadd v26.4s, v26.4s, v12.4s
+    srshl v26.4s, v26.4s, v22.4s
+    and v17.16b, v27.16b, v22.16b
+    sshr v17.4s, v17.4s, #31
+    sqadd v27.4s, v27.4s, v17.4s
+    srshl v27.4s, v27.4s, v22.4s
 
 OUTZP2:
     // Add output zero point
@@ -414,8 +462,14 @@ SKIP_LEFTSHIFT3:
     ld1r {v22.4s}, [x13]
     sqrdmulh v24.4s, v24.4s, v17.4s
     sqrdmulh v25.4s, v25.4s, v17.4s
-    sqrshl v24.4s, v24.4s, v22.4s
-    sqrshl v25.4s, v25.4s, v22.4s
+    and v12.16b, v24.16b, v22.16b
+    sshr v12.4s, v12.4s, #31
+    sqadd v24.4s, v24.4s, v12.4s
+    srshl v24.4s, v24.4s, v22.4s
+    and v17.16b, v25.16b, v22.16b
+    sshr v17.4s, v17.4s, #31
+    sqadd v25.4s, v25.4s, v17.4s
+    srshl v25.4s, v25.4s, v22.4s
     b OUTZP3
 
 PER_CHANNEL_POST3:
@@ -429,8 +483,14 @@ PER_CHANNEL_POST3:
     sqrdmulh v25.4s, v25.4s, v18.4s
     ld1 {v22.4s}, [x13]
     ldr q23, [x13, #16]
-    sqrshl v24.4s, v24.4s, v22.4s
-    sqrshl v25.4s, v25.4s, v23.4s
+    and v12.16b, v24.16b, v22.16b
+    sshr v12.4s, v12.4s, #31
+    sqadd v24.4s, v24.4s, v12.4s
+    srshl v24.4s, v24.4s, v22.4s
+    and v17.16b, v25.16b, v22.16b
+    sshr v17.4s, v17.4s, #31
+    sqadd v25.4s, v25.4s, v17.4s
+    srshl v25.4s, v25.4s, v22.4s
 
 OUTZP3:
     // Add output zero point
