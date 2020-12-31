@@ -66,7 +66,7 @@ int64_t MergeShape(const std::vector<int64_t> &shape, std::vector<int64_t> &outp
   return 0;
 }
 bool IsFullyDefined(const std::vector<int64_t> &shape) {
-  for (int64_t i = 0; (int64_t )i < shape.size(); ++i) {
+  for (int64_t i = 0; i < (int64_t )shape.size(); ++i) {
     if (shape[i] < 0) {
       return false;
     }

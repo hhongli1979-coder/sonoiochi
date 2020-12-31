@@ -68,7 +68,7 @@ AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
       break;
     }
     temp += 1;
-    if (temp == input0_shape.size()) {
+    if (temp == (int64_t )input0_shape.size()) {
       return std::make_shared<abstract::AbstractTensor>(input0_type, input0_shape);
     }
   }
