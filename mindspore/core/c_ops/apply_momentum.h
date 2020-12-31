@@ -37,6 +37,9 @@ class ApplyMomentum : public PrimitiveC {
   bool get_use_locking() const;
   float get_gradient_scale() const;
 };
+AbstractBasePtr ApplyMomentumInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                   const std::vector<AbstractBasePtr> &input_args);
+using PrimApplyMomentumPtr = std::shared_ptr<ApplyMomentum>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_APPLYMOMENTUM_H_
