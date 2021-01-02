@@ -68,7 +68,8 @@ int ConvolutionDepthwiseIndirectCPUKernel::InitWeightBias() {
                                     weight_tensor->Batch());
 #endif
 
-  auto bias_tensor = in_tensors_[kBiasIndex];
+  MS_LOG(ERROR) << "[DP] old: " << batch_flag * div_flag;
+  MS_LOG(ERROR) << "[DP] output_channel_: " << conv_param_->output_channel_;
   bias_data_ = reinterpret_cast<float *>(malloc(batch_flag * div_flag * sizeof(float)));
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
@@ -77,8 +78,12 @@ int ConvolutionDepthwiseIndirectCPUKernel::InitWeightBias() {
 
   memset(bias_data_, 0, batch_flag * div_flag * sizeof(float));
   if (in_tensors_.size() == kInputSize2) {
+    auto bias_tensor = in_tensors_[kBiasIndex];
     auto ori_bias = reinterpret_cast<float *>(bias_tensor->MutableData());
+    MS_LOG(ERROR) << "[DP] bias ElementsNum: " << bias_tensor->ElementsNum();
     memcpy(bias_data_, ori_bias, bias_tensor->ElementsNum() * sizeof(float));
+  } else {
+    MS_LOG(ERROR) << "[DP] no bias";
   }
 
   // malloc zero ptr
