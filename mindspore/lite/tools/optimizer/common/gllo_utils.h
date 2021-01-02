@@ -27,6 +27,7 @@
 #include "schema/inner/model_generated.h"
 #include "src/param_value_lite.h"
 #include "tools/converter/converter_context.h"
+#include "tools/converter/quant_param_holder.h"
 
 using PrimitiveCPtr = std::shared_ptr<mindspore::lite::PrimitiveC>;
 using mindspore::lite::RET_ERROR;

@@ -100,11 +100,23 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
   MS_ASSERT(meta_graph != nullptr);
   MS_ASSERT(primitive != nullptr);
   MS_ASSERT(dst_node != nullptr);
-  // add quant param
-  dst_node->quantType = primitive->quant_type();
   MS_LOG(DEBUG) << "node: " << dst_node->name << " add QuantParam";
   // activation
-  auto input_quant_params = primitive->input_quant_params();
+  QuantParamsVector input_quant_params;
+  QuantParamsVector output_quant_params;
+  dst_node->quantType = schema::QuantType_QUANT_NONE;
+  auto quant_param_valueptr = primitive->GetAttr("quant_params");
+  if (quant_param_valueptr != nullptr) {
+    auto quant_param_holder = quant_param_valueptr->cast<QuantParamHolderPtr>();
+    if (quant_param_holder == nullptr) {
+      MS_LOG(ERROR) << "quant param is invalid.";
+      return RET_ERROR;
+    }
+    input_quant_params = quant_param_holder->input_quant_params();
+    output_quant_params = quant_param_holder->output_quant_params();
+    dst_node->quantType = quant_param_holder->quant_type();
+  }
+  // add quant param
   auto node_type = (schema::PrimitiveType)primitive->Type();
   if (!input_quant_params.empty()) {
     for (size_t i = 0; i < input_quant_params.size(); i++) {
@@ -129,8 +141,6 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
     MS_LOG(DEBUG) << "node: " << dst_node->name << " input quant params is empty";
   }
   // output
-
-  auto output_quant_params = primitive->output_quant_params();
   if (output_quant_params.empty()) {
     if (node_type != schema::PrimitiveType_QuantDTypeCast) {
       MS_LOG(DEBUG) << "node: " << dst_node->name << " output quant params is empty";

@@ -36,6 +36,7 @@
 #include "src/common/log_adapter.h"
 #include "tools/common/protobuf_utils.h"
 #include "tools/common/graph_util.h"
+#include "tools/converter/quantizer/quantize_util.h"
 #include "load_mindir/load_model.h"
 
 using string = std::string;
@@ -45,6 +46,7 @@ using uint64 = uint64_t;
 
 namespace mindspore::lite {
 static constexpr char kConstantValueNode[] = "Constant";
+constexpr size_t kDoubleNums = 2;
 
 enum ParseForm : int {
   FORM_PARSE_TYPE = 0,
@@ -652,15 +654,23 @@ CNodePtr AnfImporterFromMindir::BuildCNodeForFuncGraph(const FuncGraphPtr &outpu
       inputs.push_back(anfnode_build_map_[input_name]);
     }
   }
-  auto primitivec_ptr = PrimitiveC::Create(*prim, inputs, quantType);
-  if (primitivec_ptr == nullptr || interrupt) {
-    interrupt = true;
-    if (primitivec_ptr == nullptr) {
-      NoSupportOp::GetInstance()->InsertOp(prim->name());
-    }
-    return nullptr;
-  }
-  inputs.insert(inputs.begin(), NewValueNode(primitivec_ptr));
+  //  auto primitivec_ptr = PrimitiveC::Create(*prim, inputs, quantType);
+  //  if (primitivec_ptr == nullptr || interrupt) {
+  //    interrupt = true;
+  //    if (primitivec_ptr == nullptr) {
+  //      NoSupportOp::GetInstance()->InsertOp(prim->name());
+  //    }
+  //    return nullptr;
+  //  }
+  //  if (ConvertQuantParam(prim, inputs) != RET_OK) {
+  //    MS_LOG(ERROR) << "compute quant params failed.";
+  //    return nullptr;
+  //  }
+  //  if (prim->GetAttr("quant_params") != nullptr) {
+  //    primitivec_ptr->AddAttr("quant_params", prim->GetAttr("quant_params"));
+  //  }
+  //  inputs.insert(inputs.begin(), NewValueNode(primitivec_ptr));
+  inputs.insert(inputs.begin(), NewValueNode(prim));
   CNodePtr cnode_ptr = outputFuncGraph->NewCNode(inputs);
   if (cnode_ptr == nullptr) {
     interrupt = true;
@@ -694,13 +704,14 @@ bool AnfImporterFromMindir::BuildReturnForFuncGraph(const FuncGraphPtr &outputFu
   }
   std::vector<AnfNodePtr> inputs;
   if (importProto.output_size() > 1) {
-    inputs.clear();
-    auto primitiveT = std::make_unique<schema::PrimitiveT>();
-    MS_ASSERT(primitiveT != nullptr);
-    primitiveT->value.type = schema::PrimitiveType_MakeTuple;
-    std::shared_ptr<PrimitiveC> primitivec_ptr = std::make_shared<PrimitiveC>(primitiveT.release());
-    MS_ASSERT(primitivec_ptr != nullptr);
-    inputs.push_back(NewValueNode(primitivec_ptr));
+    //    inputs.clear();
+    //    auto primitiveT = std::make_unique<schema::PrimitiveT>();
+    //    MS_ASSERT(primitiveT != nullptr);
+    //    primitiveT->value.type = schema::PrimitiveType_MakeTuple;
+    //    std::shared_ptr<PrimitiveC> primitivec_ptr = std::make_shared<PrimitiveC>(primitiveT.release());
+    //    MS_ASSERT(primitivec_ptr != nullptr);
+    //    inputs.push_back(NewValueNode(primitivec_ptr));
+    inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
     AbstractBasePtrList elem;
     for (int out_size = 0; out_size < importProto.output_size(); ++out_size) {
       const onnx::ValueInfoProto &output_node = importProto.output(out_size);
@@ -719,13 +730,14 @@ bool AnfImporterFromMindir::BuildReturnForFuncGraph(const FuncGraphPtr &outputFu
     }
     maketuple_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
     inputs.clear();
-    auto primReturn = std::make_unique<schema::PrimitiveT>();
-    MS_ASSERT(primReturn != nullptr);
-    primReturn->value.type = schema::PrimitiveType_Return;
-    std::shared_ptr<PrimitiveC> primitive_return_value_ptr = std::make_shared<PrimitiveC>(primReturn.release());
-    MS_ASSERT(primitive_return_value_ptr != nullptr);
-    inputs.push_back(NewValueNode(primitive_return_value_ptr));
-    inputs.push_back(maketuple_ptr);
+    //    auto primReturn = std::make_unique<schema::PrimitiveT>();
+    //    MS_ASSERT(primReturn != nullptr);
+    //    primReturn->value.type = schema::PrimitiveType_Return;
+    //    std::shared_ptr<PrimitiveC> primitive_return_value_ptr = std::make_shared<PrimitiveC>(primReturn.release());
+    //    MS_ASSERT(primitive_return_value_ptr != nullptr);
+    //    inputs.push_back(NewValueNode(primitive_return_value_ptr));
+    //    inputs.push_back(maketuple_ptr);
+    inputs.push_back(NewValueNode(prim::kPrimReturn));
     auto return_node = outputFuncGraph->NewCNode(inputs);
     if (return_node == nullptr) {
       MS_LOG(ERROR) << "funcgraph new cnode failed";
@@ -747,12 +759,13 @@ bool AnfImporterFromMindir::BuildReturnForFuncGraph(const FuncGraphPtr &outputFu
     auto type_ptr = TypeIdToType(kDefaultValueSwitchMap[output_type]);
     auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector);
     inputs.clear();
-    auto primReturn = std::make_unique<schema::PrimitiveT>();
-    MS_ASSERT(primReturn != nullptr);
-    primReturn->value.type = schema::PrimitiveType_Return;
-    std::shared_ptr<PrimitiveC> primitiveTReturnValuePtr = std::make_shared<PrimitiveC>(primReturn.release());
-    MS_ASSERT(primitiveTReturnValuePtr != nullptr);
-    inputs.push_back(NewValueNode(primitiveTReturnValuePtr));
+    //    auto primReturn = std::make_unique<schema::PrimitiveT>();
+    //    MS_ASSERT(primReturn != nullptr);
+    //    primReturn->value.type = schema::PrimitiveType_Return;
+    //    std::shared_ptr<PrimitiveC> primitiveTReturnValuePtr = std::make_shared<PrimitiveC>(primReturn.release());
+    //    MS_ASSERT(primitiveTReturnValuePtr != nullptr);
+    //    inputs.push_back(NewValueNode(primitiveTReturnValuePtr));
+    inputs.push_back(NewValueNode(prim::kPrimReturn));
     inputs.push_back(cnode_ptr);
     auto return_node = outputFuncGraph->NewCNode(inputs);
     if (return_node == nullptr) {
@@ -793,11 +806,11 @@ int AnfImporterFromMindir::ImportNodesForGraph(const FuncGraphPtr &outputFuncGra
       return RET_ERROR;
     }
 
-    auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode_ptr->input(0));
-    if (primitive_c == nullptr) {
-      MS_LOG(ERROR) << "primitive_c is nullptr";
-      return RET_ERROR;
-    }
+    //    auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode_ptr->input(0));
+    //    if (primitive_c == nullptr) {
+    //      MS_LOG(ERROR) << "primitive_c is nullptr";
+    //      return RET_ERROR;
+    //    }
   }
   if (status != RET_OK) {
     return status;
@@ -808,6 +821,200 @@ int AnfImporterFromMindir::ImportNodesForGraph(const FuncGraphPtr &outputFuncGra
   }
   return status;
 }
+
+// void AnfImporterFromMindir::FillDefaultInputQuantParamIfNeed(const PrimitivePtr &prim, const size_t &input_size) {
+//  auto quant_param_valueptr = prim->GetAttr("quant_params");
+//  if (quant_param_valueptr == nullptr) {
+//    prim->AddAttr("quant_params", std::make_shared<lite::QuantParamHolder>());
+//  }
+//  auto quant_param_holder = prim->GetAttr("quant_params")->cast<QuantParamHolderPtr>();
+//  std::vector<schema::QuantParamT> quants;
+//  schema::QuantParamT quant_param;
+//  auto input_quant_params = quant_param_holder->input_quant_params();
+//  if (input_quant_params.size() == kDoubleNum) {
+//    quants.clear();
+//    quant_param.min = 0.0;
+//    quant_param.max = 0.0;
+//    quant_param.dstDtype = kNumberTypeInt32;
+//    quant_param.inited = input_quant_params.at(0).at(0).inited && input_quant_params.at(1).at(0).inited;
+//    quant_param.inited = false;
+//    quant_param.zeroPoint = 0;
+//    if (quant_param.inited) {
+//      quant_param.scale = input_quant_params.at(0).at(0).scale * input_quant_params.at(1).at(0).scale;
+//    }
+//    quants.emplace_back(quant_param);
+//    input_quant_params.emplace_back(quants);
+//  }
+//  // fill input_quant_param_ by not inited quant_parm
+//  if (input_quant_params.size() < input_size) {
+//    schema::QuantParamT tmpQuantParam;
+//    quants.emplace_back(tmpQuantParam);
+//    input_quant_params.insert(input_quant_params.end(), input_size - input_quant_params.size(), quants);
+//  }
+//  quant_param_holder->set_input_quant_params(input_quant_params);
+//}
+
+// int AnfImporterFromMindir::ConvertInputQuantParam(const PrimitivePtr &prim, bool narrow_range, int32_t numbits) {
+//  auto quant_param_valueptr = prim->GetAttr("quant_params");
+//  if (quant_param_valueptr == nullptr) {
+//    prim->AddAttr("quant_params", std::make_shared<QuantParamHolder>());
+//  }
+//  auto quant_param_holder = prim->GetAttr("quant_params")->cast<QuantParamHolderPtr>();
+//  std::vector<schema::QuantParamT> quants;
+//  schema::QuantParamT quant_param;
+//  auto inputMin = prim->GetAttr("input_minq");
+//  auto inputMax = prim->GetAttr("input_maxq");
+//  if (inputMin != nullptr && inputMax != nullptr) {
+//    auto inputMinPtr = inputMin->cast<tensor::TensorPtr>();
+//    auto inputMaxPtr = inputMax->cast<tensor::TensorPtr>();
+//    auto *minBuf = static_cast<float *>(inputMinPtr->data_c());
+//    auto *maxBuf = static_cast<float *>(inputMaxPtr->data_c());
+//    quant_param.min = *minBuf;
+//    quant_param.max = *maxBuf;
+//    auto ret =
+//      lite::quant::CalQuantizationParams(&quant_param, quant_param.min, quant_param.max, narrow_range, numbits);
+//    if (ret != RET_OK) {
+//      MS_LOG(ERROR) << "Can't calculate quant parameters";
+//      return ret;
+//    }
+//    quants.emplace_back(quant_param);
+//    quant_param_holder->AddInputQuantParam(quants);
+//  } else {
+//    std::vector<schema::QuantParamT> notinited_quant_params(1);
+//    quant_param_holder->AddInputQuantParam(notinited_quant_params);
+//  }
+//
+//  quants.clear();
+//  auto filterMin = prim->GetAttr("filter_minq");
+//  auto filterMax = prim->GetAttr("filter_maxq");
+//  if (filterMin != nullptr && filterMax != nullptr) {
+//    auto filterMinPtr = filterMin->cast<tensor::TensorPtr>();
+//    auto filterMaxPtr = filterMax->cast<tensor::TensorPtr>();
+//    auto *minBuf = static_cast<float *>(filterMinPtr->data_c());
+//    auto *maxBuf = static_cast<float *>(filterMaxPtr->data_c());
+//    quant_param.min = FLT_MAX;
+//    quant_param.max = FLT_MIN;
+//    for (int i = 0; i < filterMinPtr->ElementsNum(); ++i) {
+//      quant_param.min = (*(minBuf) < quant_param.min) ? (*minBuf) : quant_param.min;
+//      quant_param.max = (*(maxBuf) > quant_param.max) ? (*maxBuf) : quant_param.max;
+//      minBuf++;
+//      maxBuf++;
+//    }
+//    auto ret = lite::quant::CalQuantizationParams(&quant_param, quant_param.min, quant_param.max, true, numbits);
+//    if (ret != RET_OK) {
+//      MS_LOG(ERROR) << "Can't calculate quant parameters";
+//      return ret;
+//    }
+//    quants.emplace_back(quant_param);
+//    quant_param_holder->AddInputQuantParam(quants);
+//  } else {
+//    std::vector<schema::QuantParamT> notinited_quant_params(1);
+//    quant_param_holder->AddInputQuantParam(notinited_quant_params);
+//  }
+//  return lite::RET_OK;
+//}
+//
+// int AnfImporterFromMindir::ConvertOutputQuantParam(const PrimitivePtr &prim, bool narrow_range, int32_t numbits) {
+//  auto quant_param_valueptr = prim->GetAttr("quant_params");
+//  if (quant_param_valueptr == nullptr) {
+//    prim->AddAttr("quant_params", std::make_shared<QuantParamHolder>());
+//  }
+//  auto quant_param_holder = prim->GetAttr("quant_params")->cast<QuantParamHolderPtr>();
+//  std::vector<schema::QuantParamT> quants;
+//  schema::QuantParamT quant_param;
+//  auto outputMin = prim->GetAttr("output_minq");
+//  auto outputMax = prim->GetAttr("output_maxq");
+//  if (outputMin != nullptr && outputMax != nullptr) {
+//    auto outputMinPtr = outputMin->cast<tensor::TensorPtr>();
+//    auto outputMaxPtr = outputMax->cast<tensor::TensorPtr>();
+//    auto *minBuf = static_cast<float *>(outputMinPtr->data_c());
+//    auto *maxBuf = static_cast<float *>(outputMaxPtr->data_c());
+//    quant_param.min = *minBuf;
+//    quant_param.max = *maxBuf;
+//    auto ret =
+//      lite::quant::CalQuantizationParams(&quant_param, quant_param.min, quant_param.max, narrow_range, numbits);
+//    if (ret != RET_OK) {
+//      MS_LOG(ERROR) << "Can't calculate quant parameters";
+//      return ret;
+//    }
+//    quants.emplace_back(quant_param);
+//    quant_param_holder->AddOutputQuantParam(quants);
+//  } else {
+//    schema::QuantParamT tmpQuantParam;
+//    quants.emplace_back(tmpQuantParam);
+//    quant_param_holder->AddOutputQuantParam(quants);
+//  }
+//  return lite::RET_OK;
+//}
+
+// void AnfImporterFromMindir::CheckQuantParams(const PrimitivePtr &prim) {
+//  auto quant_param_valueptr = prim->GetAttr("quant_params");
+//  if (quant_param_valueptr == nullptr) {
+//    prim->AddAttr("quant_params", std::make_shared<lite::QuantParamHolder>());
+//  }
+//  auto quant_param_holder = prim->GetAttr("quant_params")->cast<lite::QuantParamHolderPtr>();
+//  auto input_quant_params = quant_param_holder->input_quant_params();
+//  bool is_quant = false;
+//  for (size_t i = 0; i < input_quant_params.size(); ++i) {
+//    if (!input_quant_params.at(i).empty() && input_quant_params.at(i).at(0).inited) {
+//      is_quant = true;
+//      break;
+//    }
+//  }
+//  auto output_quant_params = quant_param_holder->output_quant_params();
+//  for (size_t i = 0; i < output_quant_params.size(); ++i) {
+//    if (!output_quant_params.at(i).empty() && output_quant_params.at(i).at(0).inited) {
+//      is_quant = true;
+//    }
+//  }
+//  if (!is_quant) {
+//    prim->EraseAttr("quant_params");
+//  }
+//}
+
+// int AnfImporterFromMindir::ConvertQuantParam(const PrimitivePtr &prim, const std::vector<AnfNodePtr> &inputs) {
+//  auto quant_param_holder = std::make_shared<QuantParamHolder>();
+//  prim->AddAttr("quant_params", quant_param_holder);
+//  auto narrow_range = prim->GetAttr("narrow_range");
+//  bool narrow_range_param = false;
+//  if (narrow_range != nullptr) {
+//    if (utils::isa<tensor::TensorPtr>(narrow_range)) {
+//      auto narrow_range_tensor = narrow_range->cast<tensor::TensorPtr>();
+//      narrow_range_param = *reinterpret_cast<bool *>(narrow_range_tensor->data_c());
+//    } else if (utils::isa<ImmTraits<bool>::type>(narrow_range)) {
+//      narrow_range_param = GetValue<bool>(narrow_range);
+//    } else {
+//      MS_LOG(ERROR) << "valueptr is invalid.";
+//      return lite::RET_ERROR;
+//    }
+//  }
+//  auto num_bits = prim->GetAttr("num_bits");
+//  int32_t num_bits_param = 8;
+//  if (num_bits != nullptr) {
+//    if (utils::isa<tensor::TensorPtr>(num_bits)) {
+//      auto num_bits_tensor = num_bits->cast<tensor::TensorPtr>();
+//      num_bits_param = *reinterpret_cast<int64_t *>(num_bits_tensor->data_c());
+//    } else if (utils::isa<ImmTraits<int64_t>::type>(num_bits)) {
+//      num_bits_param = GetValue<int64_t>(num_bits);
+//    } else {
+//      MS_LOG(ERROR) << "valueptr is invalid.";
+//      return lite::RET_ERROR;
+//    }
+//  }
+//  auto status = ConvertInputQuantParam(prim, narrow_range_param, num_bits_param);
+//  if (status != lite::RET_OK) {
+//    MS_LOG(ERROR) << "compute input quant param failed.";
+//    return status;
+//  }
+//  FillDefaultInputQuantParamIfNeed(prim, inputs.size());
+//  status = ConvertOutputQuantParam(prim, narrow_range_param, num_bits_param);
+//  if (status != lite::RET_OK) {
+//    MS_LOG(ERROR) << "compute output quant param failed.";
+//    return status;
+//  }
+//  // CheckQuantParams(prim);
+//  return lite::RET_OK;
+//}
 
 int AnfImporterFromMindir::BuildFuncGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto,
                                           const schema::QuantType &quantType) {

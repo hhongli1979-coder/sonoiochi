@@ -176,6 +176,23 @@ bool QuantStrategy::CanMulOpQuantized(const CNodePtr &node) const {
   return true;
 }
 
+QuantParamHolderPtr GetCNodeQuantHolder(std::shared_ptr<PrimitiveC> primitive_c) {
+  MS_ASSERT(primitive_c != nullptr);
+  QuantParamHolderPtr quant_params_holder = nullptr;
+  auto quant_params_valueptr = primitive_c->GetAttr("quant_params");
+  if (quant_params_valueptr == nullptr) {
+    quant_params_holder = std::make_shared<QuantParamHolder>();
+    primitive_c->AddAttr("quant_params", quant_params_holder);
+  } else {
+    quant_params_holder = quant_params_valueptr->cast<QuantParamHolderPtr>();
+    if (quant_params_holder == nullptr) {
+      quant_params_holder = std::make_shared<QuantParamHolder>();
+      primitive_c->AddAttr("quant_params", quant_params_holder);
+    }
+  }
+  return quant_params_holder;
+}
+
 STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax, bool narrowRange, int quant_max,
                              int quant_min, int num_bits) {
   MS_ASSERT(quantParam != nullptr);

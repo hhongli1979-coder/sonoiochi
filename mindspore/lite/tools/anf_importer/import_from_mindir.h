@@ -21,6 +21,7 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include "include/errorcode.h"
 #include "proto/onnx.pb.h"
@@ -68,6 +69,11 @@ class AnfImporterFromMindir : public AnfImporter {
   bool ObtainValueNodeInTypeForm(const string &value_node_name, const onnx::TensorProto &attr_tensor);
   static std::unordered_map<std::string, abstract::AbstractTensorPtr> GetAbstractForCNode(
     const onnx::AttributeProto &attr_proto);
+  //  int ConvertQuantParam(const PrimitivePtr &prim, const std::vector<AnfNodePtr> &inputs);
+  //  int ConvertInputQuantParam(const PrimitivePtr &prim, bool narrow_range, int32_t numbits);
+  //  void FillDefaultInputQuantParamIfNeed(const PrimitivePtr &prim, const size_t &input_size);
+  //  int ConvertOutputQuantParam(const PrimitivePtr &prim, bool narrow_range, int32_t numbits);
+  // void CheckQuantParams(const PrimitivePtr &prim);
 
  private:
   std::string producer_name_;

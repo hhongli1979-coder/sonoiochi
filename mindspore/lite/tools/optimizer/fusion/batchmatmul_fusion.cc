@@ -152,13 +152,33 @@ const AnfNodePtr BatchMatMulFusion::Process(const FuncGraphPtr &func_graph, cons
   for (size_t i = 1; i < stack_cnode->inputs().size(); i++) {
     auto fullconnect_node2 = stack_cnode->input(i)->cast<CNodePtr>();
     auto fc_prim = GetValueNode<std::shared_ptr<lite::PrimitiveC>>(fullconnect_node2->input(0));
-    auto fc_input_quantParams = fc_prim->input_quant_params();
+    auto fc_input_quantParams_valueptr = fc_prim->GetAttr("quant_params");
+    if (fc_input_quantParams_valueptr == nullptr) {
+      continue;
+    }
+    auto fc_input_quantParams_holder = fc_input_quantParams_valueptr->cast<lite::QuantParamHolderPtr>();
+    if (fc_input_quantParams_holder == nullptr) {
+      MS_LOG(ERROR) << "quant param is invalid.";
+      return nullptr;
+    }
+    auto fc_input_quantParams = fc_input_quantParams_holder->input_quant_params();
     if (fc_input_quantParams.size() > 1 && !fc_input_quantParams[1].empty()) {
       jointed_quant_params.push_back(fc_input_quantParams[1][0]);
     }
   }
+  auto quant_params_holder = std::make_shared<lite::QuantParamHolder>();
   auto fc_prim = GetValueNode<std::shared_ptr<lite::PrimitiveC>>(fullconnect_cnode->input(0));
-  auto rmatmul_quant_params = fc_prim->input_quant_params();
+  lite::QuantParamsVector rmatmul_quant_params;
+  auto rmatmul_quant_params_valueptr = fc_prim->GetAttr("quant_params");
+  if (rmatmul_quant_params_valueptr != nullptr) {
+    auto rmatmul_quant_params_holder = rmatmul_quant_params_valueptr->cast<lite::QuantParamHolderPtr>();
+    if (rmatmul_quant_params_holder == nullptr) {
+      MS_LOG(ERROR) << "quant param is invalid.";
+      return nullptr;
+    }
+    rmatmul_quant_params = rmatmul_quant_params_holder->input_quant_params();
+    quant_params_holder->set_output_quant_params(rmatmul_quant_params_holder->output_quant_params());
+  }
   rmatmul_quant_params.pop_back();
   rmatmul_quant_params.pop_back();
   // no bias quantParams
@@ -167,8 +187,8 @@ const AnfNodePtr BatchMatMulFusion::Process(const FuncGraphPtr &func_graph, cons
     MS_LOG(ERROR) << "matmul_cvalue is nullptr.";
     return nullptr;
   }
-  matmul_cvalue->set_input_quant_params(rmatmul_quant_params);
-  matmul_cvalue->set_output_quant_params(fc_prim->output_quant_params());
+  quant_params_holder->set_input_quant_params(rmatmul_quant_params);
+  matmul_cvalue->AddAttr("quant_params", quant_params_holder);
   auto matmul_value_node = NewValueNode(std::shared_ptr<lite::PrimitiveC>(matmul_cvalue));
   std::vector<AnfNodePtr> matmul_inputs = {matmul_value_node, left_matmul_input};
 

@@ -24,6 +24,7 @@
 #ifdef PRIMITIVE_WRITEABLE
 #include "ir/primitive.h"
 #include "schema/inner/model_generated.h"
+#include "tools/converter/quant_param_holder.h"
 #else
 #include "schema/model_generated.h"
 #endif

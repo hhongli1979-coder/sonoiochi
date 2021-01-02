@@ -66,6 +66,8 @@ constexpr float delta = 0.1;
 constexpr float ratio = 10.0;
 constexpr int percent = 10;
 
+QuantParamHolderPtr GetCNodeQuantHolder(std::shared_ptr<PrimitiveC> primitive_c);
+
 STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax, bool narrowRange, int quant_max,
                              int quant_min, int num_bits);
 
@@ -312,10 +314,11 @@ STATUS QuantFilter(const ParamValueLitePtr &weight, const std::shared_ptr<Primit
     MS_LOG(ERROR) << "quant_params empty";
     return RET_ERROR;
   }
+  auto quant_param_holder = GetCNodeQuantHolder(primitive_c);
   if (quantType == QuantType_PostTraining) {
-    primitive_c->AddInputQuantParam(quant_params);
+    quant_param_holder->AddInputQuantParam(quant_params);
   } else {
-    primitive_c->set_input_quant_param(WEIGHT_INDEX, quant_params);
+    quant_param_holder->set_input_quant_param(WEIGHT_INDEX, quant_params);
   }
   return RET_OK;
 }
