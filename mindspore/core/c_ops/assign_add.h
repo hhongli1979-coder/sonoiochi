@@ -30,7 +30,7 @@ class AssignAdd : public PrimitiveC {
   void Init() {}
 };
 AbstractBasePtr AssignAddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                     const std::vector<AbstractBasePtr> &input_args);
+                               const std::vector<AbstractBasePtr> &input_args);
 using PrimAssignAddPtr = std::shared_ptr<AssignAdd>;
 }  // namespace mindspore
 

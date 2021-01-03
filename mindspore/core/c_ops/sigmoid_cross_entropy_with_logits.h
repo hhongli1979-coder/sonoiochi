@@ -29,7 +29,8 @@ constexpr auto kNameSigmoidCrossEntropyWithLogits = "SigmoidCrossEntropyWithLogi
 class SigmoidCrossEntropyWithLogits : public PrimitiveC {
  public:
   SigmoidCrossEntropyWithLogits() : PrimitiveC(kNameSigmoidCrossEntropyWithLogits) {
-    InitIOName({"predict", "target"}, {"loss"}); }
+    InitIOName({"predict", "target"}, {"loss"});
+  }
   ~SigmoidCrossEntropyWithLogits() = default;
   MS_DECLARE_PARENT(SigmoidCrossEntropyWithLogits, PrimitiveC);
   void Init() {}

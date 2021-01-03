@@ -29,7 +29,7 @@ std::vector<bool> Where::get_condition() const {
   return GetValue<std::vector<bool>>(value_ptr);
 }
 AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                   const std::vector<AbstractBasePtr> &input_args) {
+                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto Where_prim = primitive->cast<PrimWherePtr>();
   MS_EXCEPTION_IF_NULL(Where_prim);
@@ -44,17 +44,20 @@ AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   }
   auto op_name = Where_prim->name();
   auto input0_type = input_args[0]->BuildType();
-  auto input0_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input0_shape", input_args[0]->BuildShape(), op_name);
+  auto input0_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("input0_shape", input_args[0]->BuildShape(), op_name);
   int64_t num = std::accumulate(input0_shape.begin(), input0_shape.end(), 1LL, std::multiplies<int64_t>());
-  auto input1_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input1_shape", input_args[1]->BuildShape(), op_name);
+  auto input1_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("input1_shape", input_args[1]->BuildShape(), op_name);
   int64_t num1 = std::accumulate(input1_shape.begin(), input1_shape.end(), 1LL, std::multiplies<int64_t>());
-  auto input2_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input2_shape", input_args[2]->BuildShape(), op_name);
+  auto input2_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("input2_shape", input_args[2]->BuildShape(), op_name);
   int64_t num2 = std::accumulate(input2_shape.begin(), input2_shape.end(), 1LL, std::multiplies<int64_t>());
 
   int64_t nummax = num > num1 ? num : (num1 > num2 ? num1 : num2);
   int64_t axisout = 0;
   int64_t temp = 0;
-  for (int64_t j=0; j < (int64_t)input0_shape.size(); j++) {
+  for (int64_t j = 0; j < (int64_t)input0_shape.size(); j++) {
     if (input0_shape[j] == input1_shape[j] && input0_shape[j] != input2_shape[j]) {
       axisout = j;
       break;
@@ -68,7 +71,7 @@ AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
       break;
     }
     temp += 1;
-    if (temp == (int64_t )input0_shape.size()) {
+    if (temp == (int64_t)input0_shape.size()) {
       return std::make_shared<abstract::AbstractTensor>(input0_type, input0_shape);
     }
   }

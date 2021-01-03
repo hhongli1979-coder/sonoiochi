@@ -28,9 +28,7 @@ void TensorListReserve::set_element_dtype(const int64_t element_dtype) {
   this->AddAttr(kElement_dtype, MakeValue(element_dtype));
 }
 
-void TensorListReserve::set_shape_type(const int64_t shape_type) {
-  this->AddAttr(kShapeType, MakeValue(shape_type));
-}
+void TensorListReserve::set_shape_type(const int64_t shape_type) { this->AddAttr(kShapeType, MakeValue(shape_type)); }
 
 int64_t TensorListReserve::get_element_dtype() const {
   auto value_ptr = GetAttr(kElement_dtype);

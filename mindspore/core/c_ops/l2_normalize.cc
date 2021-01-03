@@ -37,7 +37,7 @@ float L2Normalize::get_epsilon() const {
 }
 
 AbstractBasePtr L2NormalizeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args) {
+                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim = primitive->cast<PrimL2NormalizePtr>();
   MS_EXCEPTION_IF_NULL(prim);

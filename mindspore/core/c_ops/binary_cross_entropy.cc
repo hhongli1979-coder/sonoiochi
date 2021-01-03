@@ -26,7 +26,8 @@
 
 namespace mindspore {
 namespace {
-abstract::ShapePtr BinaryCrossEntroyInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr BinaryCrossEntroyInferShape(const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto binary_cross_entropy_prim = primitive->cast<PrimBinaryCrossEntropyPtr>();
   MS_EXCEPTION_IF_NULL(binary_cross_entropy_prim);
@@ -34,13 +35,15 @@ abstract::ShapePtr BinaryCrossEntroyInferShape(const PrimitivePtr &primitive, co
   CheckAndConvertUtils::CheckInRange("binary_cross_entropy_infer", input_args.size(), kIncludeBoth, {2, 3}, prim_name);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
   auto y_shape = CheckAndConvertUtils::ConvertShapePtrToShape("y_shape", input_args[1]->BuildShape(), prim_name);
-  auto weight_shape = CheckAndConvertUtils::ConvertShapePtrToShape("weight_shape", input_args[2]->BuildShape(), prim_name);
+  auto weight_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("weight_shape", input_args[2]->BuildShape(), prim_name);
   CheckAndConvertUtils::Check("x shape", x_shape, kEqual, "y shape", y_shape, prim_name);
   std::vector<int64_t> infer_shape;
   if (weight_shape.size() < 1) {
     CheckAndConvertUtils::Check("x shape", y_shape, kEqual, "weight shape", weight_shape, prim_name);
   }
-  if (binary_cross_entropy_prim->get_reduction() != REDUCTION_SUM && binary_cross_entropy_prim->get_reduction() != MEAN) {
+  if (binary_cross_entropy_prim->get_reduction() != REDUCTION_SUM &&
+      binary_cross_entropy_prim->get_reduction() != MEAN) {
     infer_shape = {x_shape.begin(), infer_shape.end()};
   }
   return std::make_shared<abstract::Shape>(infer_shape);

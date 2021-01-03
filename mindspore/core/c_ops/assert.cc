@@ -60,7 +60,7 @@ TypePtr AssertInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
 }  // namespace
 
 AbstractBasePtr AssertInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args) {
+                            const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(AssertInferType(primitive, input_args),
                                                     AssertInferShape(primitive, input_args)->shape());
 }

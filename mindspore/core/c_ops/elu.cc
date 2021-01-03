@@ -57,7 +57,7 @@ TypePtr EluInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
 }
 
 AbstractBasePtr EluInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                             const std::vector<AbstractBasePtr> &input_args) {
+                         const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(EluInferType(primitive, input_args),
                                                     EluInferShape(primitive, input_args)->shape());
 }

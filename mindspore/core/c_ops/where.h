@@ -35,7 +35,7 @@ class Where : public PrimitiveC {
 };
 
 AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args);
+                           const std::vector<AbstractBasePtr> &input_args);
 using PrimWherePtr = std::shared_ptr<Where>;
 }  // namespace mindspore
 

@@ -26,7 +26,8 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto rfft_prim = primitive->cast<PrimRfftPtr>();
   MS_EXCEPTION_IF_NULL(rfft_prim);
   auto prim_name = rfft_prim->name();
-  auto first_input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("first_input_shape", input_args[0]->BuildShape(), prim_name);
+  auto first_input_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("first_input_shape", input_args[0]->BuildShape(), prim_name);
   auto out_shape = first_input_shape;
   out_shape[out_shape.size() - 1] = rfft_prim->get_fft_length() / 2 + 1;
   out_shape.push_back(2);

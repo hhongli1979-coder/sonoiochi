@@ -39,7 +39,7 @@ TypePtr AssignInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   CheckAndConvertUtils::CheckScalarOrTensorTypesSame(arg, types, op_name);
   return infer_dtype;
 }
-}
+}  // namespace
 AbstractBasePtr AssignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
   std::vector<int64_t> shape;

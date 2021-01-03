@@ -35,15 +35,15 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto out_shape = x_shape;
   int64_t block_shape_prod = 1;
   int64_t offset = 2;
-  if (x_shape.size() <= 4){
+  if (x_shape.size() <= 4) {
     offset = 1;
   }
   auto block_shape = space_prim->get_block_shape();
   auto padding = space_prim->get_paddings();
   int64_t size = block_shape.size();
-  for (int64_t i = 0; i < size; i++){
+  for (int64_t i = 0; i < size; i++) {
     int64_t padded = out_shape[i + offset] + padding[i][0] + padding[i][1];
-    if (padded % block_shape[i] != 0){
+    if (padded % block_shape[i] != 0) {
       MS_EXCEPTION(ValueError) << prim_name << " padded[" << i << "]" << padded << "should be divisible by block_shape["
                                << i << "]" << block_shape[i];
     }

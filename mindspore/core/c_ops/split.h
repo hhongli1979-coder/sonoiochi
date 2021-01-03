@@ -38,7 +38,7 @@ class Split : public PrimitiveC {
   int64_t get_output_num() const;
 };
 AbstractBasePtr SplitInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args);
+                           const std::vector<AbstractBasePtr> &input_args);
 using PrimSplit = std::shared_ptr<Split>;
 }  // namespace mindspore
 

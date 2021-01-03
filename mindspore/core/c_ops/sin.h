@@ -34,7 +34,7 @@ class Sin : public PrimitiveC {
   void Init() {}
 };
 AbstractBasePtr SinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args);
+                         const std::vector<AbstractBasePtr> &input_args);
 using PrimSinPtr = std::shared_ptr<Sin>;
 }  // namespace mindspore
 

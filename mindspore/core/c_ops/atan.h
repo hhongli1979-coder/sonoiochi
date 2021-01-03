@@ -34,7 +34,7 @@ class Atan : public PrimitiveC {
   void Init() {}
 };
 AbstractBasePtr ATanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args);
+                          const std::vector<AbstractBasePtr> &input_args);
 using PrimAtanPtr = std::shared_ptr<Atan>;
 }  // namespace mindspore
 

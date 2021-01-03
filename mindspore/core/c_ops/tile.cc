@@ -27,9 +27,10 @@ abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vect
   MS_EXCEPTION_IF_NULL(tile_prim);
   auto prim_name = tile_prim->name();
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x shape", input_args[0]->BuildShape(), prim_name);
-  auto multiples = CheckAndConvertUtils::ConvertShapePtrToShape("multiples shape", input_args[1]->BuildShape(), prim_name);
+  auto multiples =
+    CheckAndConvertUtils::ConvertShapePtrToShape("multiples shape", input_args[1]->BuildShape(), prim_name);
   int len_sub = input_shape.size() - multiples.size();
-  std::vector<int64_t>infer_shape;
+  std::vector<int64_t> infer_shape;
   if (len_sub == 0) {
     infer_shape = {input_shape.begin(), input_shape.end()};
   }

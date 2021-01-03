@@ -53,7 +53,7 @@ float Power::get_scale() const { return GetValue<float>(GetAttr(kScale)); }
 float Power::get_shift() const { return GetValue<float>(GetAttr(kShift)); }
 
 AbstractBasePtr PowerInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args) {
+                           const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
                                                     InferShape(primitive, input_args)->shape());
 }

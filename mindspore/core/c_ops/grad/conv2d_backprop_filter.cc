@@ -19,9 +19,9 @@
 
 namespace mindspore {
 void Conv2DBackpropFilter::Init(const int64_t out_channel, const std::vector<int64_t> &kernel_size,
-                                const PadMode &pad_mode, const std::vector<int64_t> &pad_list,
-                                const int64_t mode, const std::vector<int64_t> &stride,
-                                const std::vector<int64_t> &dilation, const int64_t group, const Format &format) {
+                                const PadMode &pad_mode, const std::vector<int64_t> &pad_list, const int64_t mode,
+                                const std::vector<int64_t> &stride, const std::vector<int64_t> &dilation,
+                                const int64_t group, const Format &format) {
   set_out_channel(out_channel);
   set_kernel_size(kernel_size);
   set_pad_mode(pad_mode);

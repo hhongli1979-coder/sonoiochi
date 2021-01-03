@@ -23,9 +23,7 @@ void EmbeddingLookupFusion::set_max_norm(const float max_norm) { this->AddAttr(k
 float EmbeddingLookupFusion::get_max_norm() const {
   auto value_ptr = GetAttr(kMaxNorm);
   return GetValue<float>(value_ptr);
-  }
-void EmbeddingLookupFusion::Init(const float max_norm) {
-  this->set_max_norm(max_norm);
 }
+void EmbeddingLookupFusion::Init(const float max_norm) { this->set_max_norm(max_norm); }
 REGISTER_PRIMITIVE_C(kNameEmbeddingLookupFusion, EmbeddingLookupFusion);
 }  // namespace mindspore

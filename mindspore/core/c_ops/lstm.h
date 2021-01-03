@@ -54,7 +54,7 @@ class LSTM : public PrimitiveC {
   int64_t get_good_ld(const int64_t dim, const int64_t type_size);
 };
 AbstractBasePtr LstmInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                            const std::vector<AbstractBasePtr> &input_args);
+                          const std::vector<AbstractBasePtr> &input_args);
 using PrimLstmPtr = std::shared_ptr<LSTM>;
 }  // namespace mindspore
 

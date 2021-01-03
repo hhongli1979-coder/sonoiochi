@@ -69,7 +69,7 @@ void BiasAdd::Init(const Format &format) { this->set_format(format); }
 
 // Add
 AbstractBasePtr BiasAddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                            const std::vector<AbstractBasePtr> &input_args) {
+                             const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(BiasAddInferType(primitive, input_args),
                                                     BiasAddInferShape(primitive, input_args)->shape());
 }

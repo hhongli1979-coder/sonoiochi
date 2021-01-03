@@ -30,7 +30,7 @@ class ZerosLike : public PrimitiveC {
   void Init() {}
 };
 AbstractBasePtr ZerosLikeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args);
+                               const std::vector<AbstractBasePtr> &input_args);
 using PrimZerosLike = std::shared_ptr<ZerosLike>;
 }  // namespace mindspore
 

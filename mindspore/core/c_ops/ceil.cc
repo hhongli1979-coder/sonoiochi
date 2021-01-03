@@ -50,4 +50,4 @@ AbstractBasePtr CeilInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Ceil, prim::kPrimCeil, CeilInfer);
 REGISTER_PRIMITIVE_C(kNameCeil, Ceil);
-}
+}  // namespace mindspore

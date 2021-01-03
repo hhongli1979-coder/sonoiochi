@@ -30,7 +30,7 @@ class ExpandDims : public PrimitiveC {
   void Init() {}
 };
 AbstractBasePtr ExpandDimsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args);
+                                const std::vector<AbstractBasePtr> &input_args);
 using PrimExpandDims = std::shared_ptr<ExpandDims>;
 }  // namespace mindspore
 

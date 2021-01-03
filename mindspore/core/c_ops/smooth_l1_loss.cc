@@ -28,12 +28,12 @@ AbstractBasePtr SmoothL1LossInfer(const abstract::AnalysisEnginePtr &, const Pri
   auto prim_name = smooth_prim->name();
   CheckAndConvertUtils::CheckInteger("smooth_l1_loss_infer", input_args.size(), kEqual, 2, prim_name);
 
-  //Infer shape
+  // Infer shape
   auto prediction = CheckAndConvertUtils::ConvertShapePtrToShape("prediction", input_args[0]->BuildShape(), prim_name);
   auto target = CheckAndConvertUtils::ConvertShapePtrToShape("target", input_args[0]->BuildShape(), prim_name);
   CheckAndConvertUtils::Check("prediction shape", prediction, kEqual, "target shape", target, prim_name, TypeError);
 
-  //Infer type
+  // Infer type
   auto prediction_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
   const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32};
   std::map<std::string, TypePtr> args;

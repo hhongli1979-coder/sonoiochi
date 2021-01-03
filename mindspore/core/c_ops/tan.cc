@@ -33,11 +33,11 @@ AbstractBasePtr TanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
   auto prim_name = tan_prim->name();
   CheckAndConvertUtils::CheckInteger("tan_infer", input_args.size(), kEqual, 1, prim_name);
 
-  //Infer Shape
+  // Infer Shape
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
   auto infer_shape = std::make_shared<abstract::Shape>(x_shape);
 
-  //Infer Type
+  // Infer Type
   auto dtype = input_args[0]->BuildType();
   const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeInt32};
   CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", dtype, valid_types, prim_name);

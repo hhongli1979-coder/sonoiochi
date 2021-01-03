@@ -77,7 +77,7 @@ AbstractBasePtr FullConnectionInfer(const abstract::AnalysisEnginePtr &, const P
     MS_EXCEPTION(ValueError) << "Full Connection axis invalid";
   }
   int64_t new_k = 1;
-  if(full_prim->get_use_axis()) {
+  if (full_prim->get_use_axis()) {
     for (size_t t = prim_axis; t < input0_shape.size(); t++) {
       new_k *= input0_shape[t];
     }

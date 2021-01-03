@@ -135,14 +135,14 @@ AbstractBasePtr DetectionPostProcessInfer(const abstract::AnalysisEnginePtr &, c
   auto scores_shape = CheckAndConvertUtils::ConvertShapePtrToShape("scores_shape", scores->BuildShape(), prim_name);
   auto anchors_shape = CheckAndConvertUtils::ConvertShapePtrToShape("anchors_shape", anchors->BuildShape(), prim_name);
   auto num_classes = detection_prim->get_num_classes();
-  CheckAndConvertUtils::CheckInRange("scores_shape[2]", scores_shape[2], kIncludeBoth, {num_classes, num_classes+1},
+  CheckAndConvertUtils::CheckInRange("scores_shape[2]", scores_shape[2], kIncludeBoth, {num_classes, num_classes + 1},
                                      prim_name);
   CheckAndConvertUtils::Check("boxes_shape[1]", boxes_shape[2], kEqual, "scores_shape[1]", scores_shape[1], prim_name,
                               ValueError);
   CheckAndConvertUtils::Check("boxes_shape[1]", boxes_shape[2], kEqual, "anchors_shape[0]", anchors_shape[0], prim_name,
                               ValueError);
 
-  //Infer shape
+  // Infer shape
   auto max_detections = detection_prim->get_max_detections();
   auto max_classes_per_detection = detection_prim->get_max_classes_per_detection();
   auto num_detected_boxes = max_detections * max_classes_per_detection;
@@ -150,7 +150,7 @@ AbstractBasePtr DetectionPostProcessInfer(const abstract::AnalysisEnginePtr &, c
   std::vector<int64_t> output_class_shape = {1, num_detected_boxes};
   std::vector<int64_t> output_num_shape = {1};
 
-  //Infer type
+  // Infer type
   auto output_type = TypeIdToType(kNumberTypeFloat32);
 
   auto output0 = std::make_shared<abstract::AbstractTensor>(output_type, output_boxes_shape);

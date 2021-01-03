@@ -37,7 +37,7 @@ class LshProjection : public PrimitiveC {
 };
 
 AbstractBasePtr LshProjectionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args);
+                                   const std::vector<AbstractBasePtr> &input_args);
 using PrimLshProjectionPtr = std::shared_ptr<LshProjection>;
 }  // namespace mindspore
 

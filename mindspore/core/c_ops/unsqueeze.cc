@@ -38,10 +38,10 @@ AbstractBasePtr UnsqueezeInfer(const abstract::AnalysisEnginePtr &, const Primit
   MS_EXCEPTION_IF_NULL(input_args[0]);
   auto input = input_args[0];
 
-  //Infer type
+  // Infer type
   auto input_type = input->BuildType()->cast<TensorTypePtr>()->element();
 
-  //Infer shape
+  // Infer shape
   auto dims = unsqueeze_prim->get_axis();
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input", input->BuildShape(), prim_name);
   auto input_rank = input_shape.size();
@@ -57,8 +57,8 @@ AbstractBasePtr UnsqueezeInfer(const abstract::AnalysisEnginePtr &, const Primit
     auto sz = input_rank + dim_rank;
     size_t in_itr = 0;
     size_t ax_itr = 0;
-    for (size_t i =0; i < sz; i++) {
-      if(ax_itr < dim_rank && dims[ax_itr] == (int64_t)i) {
+    for (size_t i = 0; i < sz; i++) {
+      if (ax_itr < dim_rank && dims[ax_itr] == (int64_t)i) {
         out_shape.emplace_back(1);
         ax_itr++;
       } else if (ax_itr < dim_rank && dims[ax_itr] + sz == i) {
@@ -71,7 +71,6 @@ AbstractBasePtr UnsqueezeInfer(const abstract::AnalysisEnginePtr &, const Primit
     }
   }
   return std::make_shared<abstract::AbstractTensor>(input_type, out_shape);
-
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Unsqueeze, prim::kPrimUnsqueeze, UnsqueezeInfer);
 REGISTER_PRIMITIVE_C(kNameUnsqueeze, Unsqueeze);

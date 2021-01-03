@@ -19,9 +19,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void All::Init(const int64_t keep_dims) {
-  this->set_keep_dims(keep_dims);
-}
+void All::Init(const int64_t keep_dims) { this->set_keep_dims(keep_dims); }
 
 void All::set_keep_dims(const int64_t keep_dims) { this->AddAttr(kKeepDims, MakeValue(keep_dims)); }
 

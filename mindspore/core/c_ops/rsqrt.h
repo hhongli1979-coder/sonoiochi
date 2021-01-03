@@ -34,7 +34,7 @@ class Rsqrt : public PrimitiveC {
   void Init() {}
 };
 AbstractBasePtr RsqrtInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args);
+                           const std::vector<AbstractBasePtr> &input_args);
 using PrimRsqrtPtr = std::shared_ptr<Rsqrt>;
 }  // namespace mindspore
 

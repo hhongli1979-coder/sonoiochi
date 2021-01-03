@@ -35,20 +35,20 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto out_shape = x_shape;
   int64_t block_shape_prod = 1;
   int64_t offset = 2;
-  if (x_shape.size() <= 4){
+  if (x_shape.size() <= 4) {
     offset = 1;
   }
   auto block_shape = batch_prim->get_block_shape();
   auto crops = batch_prim->get_crops();
   int64_t size = block_shape.size();
-  for (int64_t i = 0; i < size; i++){
+  for (int64_t i = 0; i < size; i++) {
     block_shape_prod = block_shape_prod * block_shape[i];
     auto x_block_prod = out_shape[i + offset] * block_shape[i];
     auto crops_sum = crops[i][0] + crops[i][1];
     CheckAndConvertUtils::Check("x block shape prod", x_block_prod, kGreaterThan, "crops sum", crops_sum, prim_name);
     out_shape[i + offset] = x_block_prod - crops_sum;
   }
-  if (out_shape[0] % block_shape_prod != 0){
+  if (out_shape[0] % block_shape_prod != 0) {
     MS_EXCEPTION(ValueError) << prim_name << " input_x dimension 0 " << out_shape[0]
                              << " should be divisible by block_shape_prod " << block_shape_prod;
   }

@@ -27,13 +27,13 @@ class Assert : public PrimitiveC {
   Assert() : PrimitiveC(kNameAssert) {}
   ~Assert() = default;
   MS_DECLARE_PARENT(Assert, PrimitiveC);
-  void Init(const int64_t summarize=3);
+  void Init(const int64_t summarize = 3);
   void set_summarize(const int64_t summarize);
   int64_t get_summarize() const;
 };
 
 AbstractBasePtr AssertInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args);
+                            const std::vector<AbstractBasePtr> &input_args);
 using PrimAssertPtr = std::shared_ptr<Assert>;
 }  // namespace mindspore
 

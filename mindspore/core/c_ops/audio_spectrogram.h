@@ -42,7 +42,7 @@ class AudioSpectrogram : public PrimitiveC {
   int64_t GetFftLength(int64_t length);
 };
 AbstractBasePtr AudioSpectrogramInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                     const std::vector<AbstractBasePtr> &input_args);
+                                      const std::vector<AbstractBasePtr> &input_args);
 using PrimAudioSpectrogramPtr = std::shared_ptr<AudioSpectrogram>;
 }  // namespace mindspore
 

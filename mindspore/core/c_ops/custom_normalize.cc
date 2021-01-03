@@ -20,18 +20,20 @@
 
 namespace mindspore {
 namespace {
-abstract::ShapePtr CustomNormalizeInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr CustomNormalizeInferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto custom_normalize_prim = primitive->cast<PrimCustomNormalizePtr>();
   MS_EXCEPTION_IF_NULL(custom_normalize_prim);
   auto prim_name = custom_normalize_prim->name();
   MS_EXCEPTION_IF_NULL(input_args[0]->BuildShape());
-  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
+  auto input_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
   std::vector<int64_t> infer_shape;
   if (input_shape[0] == 0) {
-    infer_shape.push_back(1);     
+    infer_shape.push_back(1);
   } else {
-    infer_shape.push_back(input_shape[0]);          
+    infer_shape.push_back(input_shape[0]);
   }
   return std::make_shared<abstract::Shape>(infer_shape);
 }

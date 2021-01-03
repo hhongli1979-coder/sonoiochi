@@ -31,7 +31,7 @@ class Neg : public PrimitiveC {
 };
 
 AbstractBasePtr NegInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                             const std::vector<AbstractBasePtr> &input_args);
+                         const std::vector<AbstractBasePtr> &input_args);
 using PrimNegPtr = std::shared_ptr<Neg>;
 }  // namespace mindspore
 

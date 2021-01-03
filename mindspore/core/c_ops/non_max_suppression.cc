@@ -18,13 +18,15 @@
 
 namespace mindspore {
 namespace {
-abstract::ShapePtr NonMaxSuppressionInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr NonMaxSuppressionInferShape(const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto non_max_suppression_prim = primitive->cast<PrimNonMaxSuppressionPtr>();
   MS_EXCEPTION_IF_NULL(non_max_suppression_prim);
   auto prim_name = non_max_suppression_prim->name();
   MS_EXCEPTION_IF_NULL(input_args[0]->BuildShape());
-  auto infer_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
+  auto infer_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
   return std::make_shared<abstract::Shape>(infer_shape);
 }
 

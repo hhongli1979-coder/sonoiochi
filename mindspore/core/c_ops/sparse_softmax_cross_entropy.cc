@@ -20,18 +20,22 @@
 
 namespace mindspore {
 namespace {
-abstract::ShapePtr SparseSoftmaxCrossEntropyInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr SparseSoftmaxCrossEntropyInferShape(const PrimitivePtr &primitive,
+                                                       const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto sparse_softmax_cross_entropy_prim = primitive->cast<PrimSparseSoftmaxCrossEntropyPtr>();
   MS_EXCEPTION_IF_NULL(sparse_softmax_cross_entropy_prim);
   auto prim_name = sparse_softmax_cross_entropy_prim->name();
   CheckAndConvertUtils::CheckInteger("sparse_softmax_cross_entropy_infer", input_args.size(), kEqual, 2, prim_name);
-  auto logits_shape = CheckAndConvertUtils::ConvertShapePtrToShape("logits shape", input_args[0]->BuildShape(), prim_name);
-  auto labels_shape = CheckAndConvertUtils::ConvertShapePtrToShape("labels shape", input_args[1]->BuildShape(), prim_name);
-  CheckAndConvertUtils::Check("logits shape", logits_shape[0], kEqual, "labels shape", labels_shape[0], sparse_softmax_cross_entropy_prim->name());
+  auto logits_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("logits shape", input_args[0]->BuildShape(), prim_name);
+  auto labels_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("labels shape", input_args[1]->BuildShape(), prim_name);
+  CheckAndConvertUtils::Check("logits shape", logits_shape[0], kEqual, "labels shape", labels_shape[0],
+                              sparse_softmax_cross_entropy_prim->name());
   auto is_grad = sparse_softmax_cross_entropy_prim->get_grad();
-  std::vector<int64_t>loss_shape;
-  if(is_grad == true) {
+  std::vector<int64_t> loss_shape;
+  if (is_grad == true) {
     return std::make_shared<abstract::Shape>(logits_shape);
   }
   return std::make_shared<abstract::Shape>(loss_shape);
@@ -46,7 +50,7 @@ TypePtr SparseSoftmaxCrossEntropyInferType(const PrimitivePtr &prim, const std::
   auto logits_type = input_args[0]->BuildType();
   auto labels_type = input_args[1]->BuildType();
   CheckAndConvertUtils::CheckTensorTypeValid("logits_type", logits_type, logits_types, prim->name());
-  CheckAndConvertUtils::CheckTensorTypeValid("labels_type",labels_type, labels_types, prim->name());
+  CheckAndConvertUtils::CheckTensorTypeValid("labels_type", labels_type, labels_types, prim->name());
   std::map<std::string, TypePtr> types;
   types.emplace("logit_type", input_args[0]->BuildType());
   auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, logits_types, prim->name());
@@ -54,14 +58,9 @@ TypePtr SparseSoftmaxCrossEntropyInferType(const PrimitivePtr &prim, const std::
 }
 }  // namespace
 
-void SparseSoftmaxCrossEntropy::Init(const bool grad) {
-  this->set_grad(grad);
-}
+void SparseSoftmaxCrossEntropy::Init(const bool grad) { this->set_grad(grad); }
 
-void SparseSoftmaxCrossEntropy::set_grad(const bool grad) { 
-  this->AddAttr(kGrad, MakeValue(grad)); 
-  
-}
+void SparseSoftmaxCrossEntropy::set_grad(const bool grad) { this->AddAttr(kGrad, MakeValue(grad)); }
 
 bool SparseSoftmaxCrossEntropy::get_grad() const {
   auto value_ptr = GetAttr(kGrad);
@@ -70,10 +69,12 @@ bool SparseSoftmaxCrossEntropy::get_grad() const {
 
 AbstractBasePtr SparseSoftmaxCrossEntropyInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(SparseSoftmaxCrossEntropyInferType(primitive, input_args),
-                                                    SparseSoftmaxCrossEntropyInferShape(primitive, input_args)->shape());
+  return std::make_shared<abstract::AbstractTensor>(
+    SparseSoftmaxCrossEntropyInferType(primitive, input_args),
+    SparseSoftmaxCrossEntropyInferShape(primitive, input_args)->shape());
 }
 
-REGISTER_PRIMITIVE_EVAL_IMPL(SparseSoftmaxCrossEntropy, prim::kPrimSparseSoftmaxCrossEntropy, SparseSoftmaxCrossEntropyInfer);
+REGISTER_PRIMITIVE_EVAL_IMPL(SparseSoftmaxCrossEntropy, prim::kPrimSparseSoftmaxCrossEntropy,
+                             SparseSoftmaxCrossEntropyInfer);
 REGISTER_PRIMITIVE_C(kNameSparseSoftmaxCrossEntropy, SparseSoftmaxCrossEntropy);
 }  // namespace mindspore

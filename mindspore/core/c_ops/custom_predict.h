@@ -36,7 +36,7 @@ class CustomPredict : public PrimitiveC {
   float get_weight_threshold() const;
 };
 AbstractBasePtr CustomPredictInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args);
+                                   const std::vector<AbstractBasePtr> &input_args);
 using PrimCustomPredictPtr = std::shared_ptr<CustomPredict>;
 }  // namespace mindspore
 

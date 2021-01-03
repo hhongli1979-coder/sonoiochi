@@ -41,8 +41,8 @@ int64_t TensorListStack::get_element_dtype() const {
   auto value_ptr = GetAttr(kElement_dtype);
   return GetValue<int64_t>(value_ptr);
 }
-//namespace {
-//int64_t MergeShape(const std::vector<int64_t> &shape, std::vector<int64_t> &output_shape) {
+// namespace {
+// int64_t MergeShape(const std::vector<int64_t> &shape, std::vector<int64_t> &output_shape) {
 //  int64_t dim0 = shape.size();
 //  int64_t dim1 = output_shape.size();
 //  if (dim1 >= 255) {
@@ -65,7 +65,7 @@ int64_t TensorListStack::get_element_dtype() const {
 //  }
 //  return 0;
 //}
-//bool IsFullyDefined(const std::vector<int64_t> &shape) {
+// bool IsFullyDefined(const std::vector<int64_t> &shape) {
 //  for (int64_t i = 0; i < (int64_t )shape.size(); ++i) {
 //    if (shape[i] < 0) {
 //      return false;
@@ -75,7 +75,7 @@ int64_t TensorListStack::get_element_dtype() const {
 //}
 //}
 AbstractBasePtr TensorListStackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                   const std::vector<AbstractBasePtr> &input_args) {
+                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto TensorListStack_prim = primitive->cast<PrimTensorListStackPtr>();
   MS_EXCEPTION_IF_NULL(TensorListStack_prim);
@@ -83,7 +83,8 @@ AbstractBasePtr TensorListStackInfer(const abstract::AnalysisEnginePtr &, const 
     MS_EXCEPTION_IF_NULL(input);
   }
   auto op_name = TensorListStack_prim->name();
-  auto input0_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input0_shape", input_args[0]->BuildShape(), op_name);
+  auto input0_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("input0_shape", input_args[0]->BuildShape(), op_name);
   int64_t num = std::accumulate(input0_shape.begin(), input0_shape.end(), 1LL, std::multiplies<int64_t>());
   if (num == 0) {
     MS_LOG(ERROR) << "Try to stack a empty tensorlist!";
@@ -91,12 +92,13 @@ AbstractBasePtr TensorListStackInfer(const abstract::AnalysisEnginePtr &, const 
   if (input_args[1]->BuildShape() == nullptr) {
     MS_LOG(ERROR) << "ele_shape->data_c() is nullptr";
   }
-  auto input1_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input1_shape", input_args[1]->BuildShape(), op_name);
-//  auto status = MergeShape(input0_shape, input1_shape);
-//  if (status == -1) {
-//    MS_LOG(ERROR) << "Merge element_shape is error!";
-//  }
-//  if (!IsFullyDefined(input0_shape)) {}
+  auto input1_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("input1_shape", input_args[1]->BuildShape(), op_name);
+  //  auto status = MergeShape(input0_shape, input1_shape);
+  //  if (status == -1) {
+  //    MS_LOG(ERROR) << "Merge element_shape is error!";
+  //  }
+  //  if (!IsFullyDefined(input0_shape)) {}
   input1_shape.insert(input1_shape.begin(), 1);
   return std::make_shared<abstract::AbstractTensor>(input_args[0]->BuildType(), input1_shape);
 }

@@ -23,17 +23,17 @@
 namespace mindspore {
 constexpr auto kNameExpFusion = "ExpFusion";
 class ExpFusion : public Exp {
-public:
-    ExpFusion() : Exp(kNameExpFusion) { InitIOName({"x"}, {"y"}); }
-    ~ExpFusion() = default;
-    MS_DECLARE_PARENT(ExpFusion, Exp);
-    void Init(const float base = -1.0, const float scale = 1.0, const float shift = 0.0);
-    void set_base(const float base);
-    void set_scale(const float scale);
-    void set_shift(const float shift);
-    float get_base() const;
-    float get_scale() const;
-    float get_shift() const;
+ public:
+  ExpFusion() : Exp(kNameExpFusion) { InitIOName({"x"}, {"y"}); }
+  ~ExpFusion() = default;
+  MS_DECLARE_PARENT(ExpFusion, Exp);
+  void Init(const float base = -1.0, const float scale = 1.0, const float shift = 0.0);
+  void set_base(const float base);
+  void set_scale(const float scale);
+  void set_shift(const float shift);
+  float get_base() const;
+  float get_scale() const;
+  float get_shift() const;
 };
 }  // namespace mindspore
 

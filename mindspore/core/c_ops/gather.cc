@@ -26,7 +26,7 @@ AbstractBasePtr GatherInfer(const abstract::AnalysisEnginePtr &, const Primitive
   auto prim_name = gather_prim->name();
   CheckAndConvertUtils::CheckInteger("gather_infer", input_args.size(), kEqual, 3, prim_name);
 
-  //Infer type
+  // Infer type
   auto x_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
   auto dim_type = input_args[1]->BuildType()->cast<TensorTypePtr>()->element();
   auto index_type = input_args[2]->BuildType()->cast<TensorTypePtr>()->element();
@@ -37,7 +37,7 @@ AbstractBasePtr GatherInfer(const abstract::AnalysisEnginePtr &, const Primitive
   std::set<TypePtr> valid_dim_type = {TypeIdToType(kNumberTypeInt32), TypeIdToType(kNumberTypeInt64)};
   CheckAndConvertUtils::CheckSubClass("dim_type", dim_type, valid_dim_type, prim_name);
 
-  //Infer shape
+  // Infer shape
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
   auto index_shape = CheckAndConvertUtils::ConvertShapePtrToShape("dim_shape", input_args[2]->BuildShape(), prim_name);
   CheckAndConvertUtils::Check("x_rank", x_shape.size(), kEqual, "index_rank", index_shape.size(), prim_name);

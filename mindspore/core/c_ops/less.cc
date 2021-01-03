@@ -37,7 +37,7 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   types.emplace("x", input_args[0]->BuildType());
   types.emplace("y", input_args[1]->BuildType());
   auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
-  if (infer_type == kNumberTypeBool){
+  if (infer_type == kNumberTypeBool) {
     return TypeIdToType(infer_type);
   }
   return std::make_shared<TensorType>(TypeIdToType(kNumberTypeBool));
@@ -51,4 +51,4 @@ AbstractBasePtr LessInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Less, prim::kPrimLess, LessInfer);
 REGISTER_PRIMITIVE_C(kNameLess, Less);
-}
+}  // namespace mindspore

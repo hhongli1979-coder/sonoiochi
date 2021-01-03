@@ -29,14 +29,14 @@ AbstractBasePtr CustomExtractFeaturesInfer(const abstract::AnalysisEnginePtr &, 
   MS_EXCEPTION_IF_NULL(input_args[0]);
   auto input = input_args[0];
 
-  //Infer type
+  // Infer type
   auto output0_type = TypeIdToType(kNumberTypeInt32);
   auto output1_type = TypeIdToType(kNumberTypeFloat32);
 
-  //Infer shape
+  // Infer shape
   std::vector<int64_t> out_shape;
-  //int64_t string_num = *(static_cast<const int32_t *>(input));
-  //out_shape.push_back(string_num == 0 ? 1 : string_num);
+  // int64_t string_num = *(static_cast<const int32_t *>(input));
+  // out_shape.push_back(string_num == 0 ? 1 : string_num);
   out_shape.push_back(0);
 
   auto output0 = std::make_shared<abstract::AbstractTensor>(output0_type, out_shape);

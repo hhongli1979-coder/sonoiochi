@@ -31,7 +31,7 @@ class LogicalNot : public PrimitiveC {
 };
 
 AbstractBasePtr LogicalNotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                             const std::vector<AbstractBasePtr> &input_args);
+                                const std::vector<AbstractBasePtr> &input_args);
 using PrimLogicalNotPtr = std::shared_ptr<LogicalNot>;
 }  // namespace mindspore
 

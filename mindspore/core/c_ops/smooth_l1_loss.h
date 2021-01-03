@@ -25,9 +25,7 @@ namespace mindspore {
 constexpr auto kNameSmoothL1Loss = "SmoothL1Loss";
 class SmoothL1Loss : public PrimitiveC {
  public:
-  SmoothL1Loss() : PrimitiveC(kNameSmoothL1Loss) {  
-    InitIOName({"prediction", "target"}, {"output"});
-  }
+  SmoothL1Loss() : PrimitiveC(kNameSmoothL1Loss) { InitIOName({"prediction", "target"}, {"output"}); }
   ~SmoothL1Loss() = default;
   MS_DECLARE_PARENT(SmoothL1Loss, PrimitiveC);
   void Init();

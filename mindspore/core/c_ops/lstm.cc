@@ -19,7 +19,7 @@
 namespace mindspore {
 namespace {
 AbstractBasePtr LstmInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  //infer shape
+  // infer shape
   MS_EXCEPTION_IF_NULL(primitive);
   auto lstm_prim = primitive->cast<PrimLstmPtr>();
   MS_EXCEPTION_IF_NULL(lstm_prim);
@@ -45,15 +45,18 @@ AbstractBasePtr LstmInfer(const PrimitivePtr &primitive, const std::vector<Abstr
   CheckAndConvertUtils::CheckInteger("h_shape[1]", h_input_shape[1], kEqual, x_input_shape[1], prim_name);
   CheckAndConvertUtils::CheckInteger("h_shape[2]", h_input_shape[2], kEqual, hidden_size, prim_name);
 
-  std::vector<int64_t>y_shape = {x_input_shape[0], x_input_shape[1], hidden_size * num_directions};
+  std::vector<int64_t> y_shape = {x_input_shape[0], x_input_shape[1], hidden_size * num_directions};
 
   int64_t type_size = 4;
   int64_t gates_ws_ld = lstm_prim->get_good_ld(hidden_size * 4, type_size);
   int64_t states_ws_ld = lstm_prim->get_good_ld(std::max(hidden_size, input_size), type_size);
   int64_t ws_gates_size = num_layers * num_directions * x_input_shape[0] * x_input_shape[1] * gates_ws_ld * type_size;
-  int64_t ws_states_size = (num_layers + 1) * num_directions * (x_input_shape[0] + 1) * x_input_shape[1] * states_ws_ld * type_size;
-  int64_t ws_c_states_size = (num_layers + 1) * num_directions * (x_input_shape[0] + 1) * x_input_shape[1] * states_ws_ld * type_size;
-  int64_t ws_diff_states_size = (num_layers + 1) * num_directions * 3 * (x_input_shape[0] + 1) * x_input_shape[1] * states_ws_ld * type_size;
+  int64_t ws_states_size =
+    (num_layers + 1) * num_directions * (x_input_shape[0] + 1) * x_input_shape[1] * states_ws_ld * type_size;
+  int64_t ws_c_states_size =
+    (num_layers + 1) * num_directions * (x_input_shape[0] + 1) * x_input_shape[1] * states_ws_ld * type_size;
+  int64_t ws_diff_states_size =
+    (num_layers + 1) * num_directions * 3 * (x_input_shape[0] + 1) * x_input_shape[1] * states_ws_ld * type_size;
   int64_t ws_grad_comp_size = 0;
   int64_t page_size = 4096;
   int64_t current_offset = 0;
@@ -72,7 +75,7 @@ AbstractBasePtr LstmInfer(const PrimitivePtr &primitive, const std::vector<Abstr
   std::vector<int64_t> reverse_shape = {current_offset, 1};
   std::vector<int64_t> state_shape = {1, 1};
 
-  //infer type
+  // infer type
   CheckAndConvertUtils::CheckInteger("lstm_prim_infer", input_args.size(), kEqual, 4, prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);

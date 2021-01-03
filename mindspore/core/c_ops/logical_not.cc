@@ -37,9 +37,9 @@ TypePtr LogicalNotInferType(const PrimitivePtr &prim, const std::vector<Abstract
   CheckAndConvertUtils::CheckTensorTypeValid("x", infer_dtype, local_bool, op_name);
   return infer_dtype;
 }
-}
+}  // namespace
 AbstractBasePtr LogicalNotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                             const std::vector<AbstractBasePtr> &input_args) {
+                                const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(LogicalNotInferType(primitive, input_args),
                                                     LogicalNotInferShape(primitive, input_args)->shape());
 }

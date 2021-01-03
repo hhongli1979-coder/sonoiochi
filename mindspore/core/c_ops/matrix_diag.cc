@@ -32,7 +32,8 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   MS_EXCEPTION_IF_NULL(matrixdiag_prim);
   auto prim_name = matrixdiag_prim->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
-  auto assist_shape = CheckAndConvertUtils::ConvertShapePtrToShape("assist_shape", input_args[1]->BuildShape(), prim_name);
+  auto assist_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("assist_shape", input_args[1]->BuildShape(), prim_name);
 
   CheckAndConvertUtils::CheckInteger("assist rank", assist_shape.size(), kGreaterEqual, 2, prim_name);
   CheckAndConvertUtils::Check("x_shape rank", x_shape, kLessEqual, "assist rank", assist_shape, prim_name);
@@ -41,12 +42,13 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
 
   auto x_end_dim = x_shape.size() - 1;
   auto assist_end_dim = assist_shape.size() - 1;
-  while(x_end_dim >= 0){
-      if (x_shape[x_end_dim] != 1){
-          CheckAndConvertUtils::Check("reverse x dim", x_shape[x_end_dim], kEqual, "reverse assist dim",
-                                      assist_shape[assist_end_dim - 1], prim_name);
-      }
-      x_end_dim--;assist_end_dim--;
+  while (x_end_dim >= 0) {
+    if (x_shape[x_end_dim] != 1) {
+      CheckAndConvertUtils::Check("reverse x dim", x_shape[x_end_dim], kEqual, "reverse assist dim",
+                                  assist_shape[assist_end_dim - 1], prim_name);
+    }
+    x_end_dim--;
+    assist_end_dim--;
   }
   return std::make_shared<abstract::Shape>(assist_shape);
 }

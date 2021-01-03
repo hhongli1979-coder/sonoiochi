@@ -20,7 +20,7 @@
 namespace mindspore {
 
 AbstractBasePtr HashtableLookupInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                   const std::vector<AbstractBasePtr> &input_args) {
+                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto HashtableLookup_prim = primitive->cast<PrimHashtableLookupPtr>();
   MS_EXCEPTION_IF_NULL(HashtableLookup_prim);

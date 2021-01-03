@@ -30,7 +30,7 @@ class LogicalOr : public PrimitiveC {
   void Init() {}
 };
 AbstractBasePtr LogicalOrInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args);
+                               const std::vector<AbstractBasePtr> &input_args);
 using PrimLogicalOrPtr = std::shared_ptr<LogicalOr>;
 }  // namespace mindspore
 

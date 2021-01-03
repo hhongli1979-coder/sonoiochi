@@ -41,7 +41,7 @@ class BiasAdd : public PrimitiveC {
 
 // Add
 AbstractBasePtr BiasAddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                            const std::vector<AbstractBasePtr> &input_args);
+                             const std::vector<AbstractBasePtr> &input_args);
 using PrimBiasAddPtr = std::shared_ptr<BiasAdd>;
 
 }  // namespace mindspore

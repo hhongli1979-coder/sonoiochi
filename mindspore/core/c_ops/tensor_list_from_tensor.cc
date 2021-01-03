@@ -20,13 +20,16 @@
 
 namespace mindspore {
 namespace {
-abstract::ShapePtr TensorListFromTensorInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr TensorListFromTensorInferShape(const PrimitivePtr &primitive,
+                                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto tensor_list_from_tensor_prim = primitive->cast<PrimTensorListFromTensorPtr>();
   MS_EXCEPTION_IF_NULL(tensor_list_from_tensor_prim);
   auto prim_name = tensor_list_from_tensor_prim->name();
-  auto input0_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input0 shape", input_args[0]->BuildShape(), prim_name);
-  auto input1_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input1 shape", input_args[1]->BuildShape(), prim_name);
+  auto input0_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("input0 shape", input_args[0]->BuildShape(), prim_name);
+  auto input1_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("input1 shape", input_args[1]->BuildShape(), prim_name);
   if (input0_shape.size() < 1) {
     MS_LOG(ERROR) << "input0_shape.size():" << input0_shape.size() << " must be greater than 0!";
   }
@@ -77,8 +80,8 @@ void TensorListFromTensor::set_shape_type(const int64_t shape_type) {
 
 AbstractBasePtr TensorListFromTensorInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                           const std::vector<AbstractBasePtr> &input_args) {
-    return std::make_shared<abstract::AbstractTensor>(TensorListFromTensorInferType(primitive, input_args),
-                                                      TensorListFromTensorInferShape(primitive, input_args)->shape());
+  return std::make_shared<abstract::AbstractTensor>(TensorListFromTensorInferType(primitive, input_args),
+                                                    TensorListFromTensorInferShape(primitive, input_args)->shape());
 }
 
 REGISTER_PRIMITIVE_EVAL_IMPL(TensorListFromTensor, prim::kPrimTensorListFromTensor, TensorListFromTensorInfer);

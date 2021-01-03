@@ -34,7 +34,7 @@ class Floor : public PrimitiveC {
   void Init() {}
 };
 AbstractBasePtr FloorInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args);
+                           const std::vector<AbstractBasePtr> &input_args);
 using PrimFLoorPtr = std::shared_ptr<Floor>;
 }  // namespace mindspore
 

@@ -23,7 +23,8 @@
 
 namespace mindspore {
 namespace {
-abstract::ShapePtr Conv2dTransposeInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr Conv2dTransposeInferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto conv2d_transpose_prim = primitive->cast<PrimConv2dTransposePtr>();
   MS_EXCEPTION_IF_NULL(conv2d_transpose_prim);
@@ -46,10 +47,10 @@ TypePtr Conv2dTransposeInferType(const PrimitivePtr &prim, const std::vector<Abs
 }
 }  // namespace
 
-void Conv2dTranspose::Init(int64_t in_channel, int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode,
-                               const PadMode &pad_mode, const std::vector<int64_t> &pad,
-                               const std::vector<int64_t> &stride, const std::vector<int64_t> &dilation, int64_t group,
-                               const Format &format, const std::vector<int64_t> &pad_list) {
+void Conv2dTranspose::Init(int64_t in_channel, int64_t out_channel, const std::vector<int64_t> &kernel_size,
+                           int64_t mode, const PadMode &pad_mode, const std::vector<int64_t> &pad,
+                           const std::vector<int64_t> &stride, const std::vector<int64_t> &dilation, int64_t group,
+                           const Format &format, const std::vector<int64_t> &pad_list) {
   set_in_channel(in_channel);
   set_out_channel(out_channel);
   set_kernel_size(kernel_size);
@@ -64,8 +65,7 @@ void Conv2dTranspose::Init(int64_t in_channel, int64_t out_channel, const std::v
 }
 
 void Conv2dTranspose::set_in_channel(int64_t in_channel) {
-  AddAttr(kOutChannel,
-          MakeValue(CheckAndConvertUtils::CheckInteger(kInChannel, in_channel, kGreaterThan, 0, name())));
+  AddAttr(kOutChannel, MakeValue(CheckAndConvertUtils::CheckInteger(kInChannel, in_channel, kGreaterThan, 0, name())));
 }
 
 void Conv2dTranspose::set_out_channel(int64_t out_channel) {
@@ -189,7 +189,7 @@ std::vector<int64_t> Conv2dTranspose::get_pad_list() const {
 }
 
 AbstractBasePtr Conv2dTransposeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                            const std::vector<AbstractBasePtr> &input_args) {
+                                     const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(Conv2dTransposeInferType(primitive, input_args),
                                                     Conv2dTransposeInferShape(primitive, input_args)->shape());
 }

@@ -35,13 +35,13 @@ abstract::ShapePtr MatMulInferShape(const PrimitivePtr &primitive, const std::ve
   auto x_C = x_shape[1];
   auto w_C = w_shape[0];
 
-  if (trans_a)
-  {
-    out_n = x_shape[1]; x_C = x_shape[0];
+  if (trans_a) {
+    out_n = x_shape[1];
+    x_C = x_shape[0];
   }
-  if (trans_b)
-  {
-    out_m = w_shape[0]; w_C = w_shape[1];
+  if (trans_b) {
+    out_m = w_shape[0];
+    w_C = w_shape[1];
   }
   CheckAndConvertUtils::CheckInteger("dim C is not equal", x_C, kEqual, w_C, prim_name);
 
@@ -53,7 +53,7 @@ TypePtr MatMulInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  const std::set<TypeId> valid_types = {kNumberTypeInt8, kNumberTypeInt16, kNumberTypeInt32, kNumberTypeInt64,
+  const std::set<TypeId> valid_types = {kNumberTypeInt8,    kNumberTypeInt16,   kNumberTypeInt32,  kNumberTypeInt64,
                                         kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64};
   std::map<std::string, TypePtr> types;
   types.emplace("x", input_args[0]->BuildType());

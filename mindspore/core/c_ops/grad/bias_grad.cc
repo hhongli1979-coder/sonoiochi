@@ -42,13 +42,13 @@ AbstractBasePtr BiasGradInfer(const abstract::AnalysisEnginePtr &, const Primiti
   CheckAndConvertUtils::CheckInteger("bias_grad_infer", input_args.size(), kEqual, 1, prim_name);
   MS_EXCEPTION_IF_NULL(input_args[0]);
 
-  //Infer shape
+  // Infer shape
   auto inshape = CheckAndConvertUtils::ConvertShapePtrToShape("inshape", input_args[0]->BuildShape(), prim_name);
   for (size_t i = 0; i < inshape.size() - 1; i++) {
     inshape[i] = 1;
   }
 
-  //Infer type
+  // Infer type
   auto intype = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
 
   return std::make_shared<abstract::AbstractTensor>(intype, inshape);

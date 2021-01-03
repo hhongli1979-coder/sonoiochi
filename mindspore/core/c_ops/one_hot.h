@@ -33,7 +33,7 @@ class OneHot : public PrimitiveC {
 };
 
 AbstractBasePtr OneHotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args);
+                            const std::vector<AbstractBasePtr> &input_args);
 using PrimOneHotPtr = std::shared_ptr<OneHot>;
 }  // namespace mindspore
 

@@ -27,9 +27,9 @@ TypePtr RankInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   CheckAndConvertUtils::CheckSubClass("x", infer_dtype, {TypeIdToType(kObjectTypeTensorType)}, op_name);
   return TypeIdToType(kMetaTypeNone);
 }
-}
+}  // namespace
 AbstractBasePtr RankInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args) {
+                          const std::vector<AbstractBasePtr> &input_args) {
   std::vector<int64_t> infer_shape;
   return std::make_shared<abstract::AbstractTensor>(RankInferType(primitive, input_args), infer_shape);
 }

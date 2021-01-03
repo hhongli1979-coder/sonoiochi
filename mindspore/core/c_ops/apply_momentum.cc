@@ -55,10 +55,10 @@ AbstractBasePtr ApplyMomentumInfer(const abstract::AnalysisEnginePtr &, const Pr
   auto prim_name = momentum_prim->name();
   CheckAndConvertUtils::CheckInteger("apply_momentum_infer", input_args.size(), kEqual, 5, prim_name);
 
-  //Infer shape
+  // Infer shape
   auto v_shape = CheckAndConvertUtils::ConvertShapePtrToShape("v_shape", input_args[0]->BuildShape(), prim_name);
 
-  //Infer type
+  // Infer type
   auto v_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
   auto a_type = input_args[1]->BuildType()->cast<TensorTypePtr>()->element();
   auto l_type = input_args[2]->BuildType()->cast<TensorTypePtr>()->element();
@@ -68,7 +68,7 @@ AbstractBasePtr ApplyMomentumInfer(const abstract::AnalysisEnginePtr &, const Pr
   CheckAndConvertUtils::CheckTensorTypeValid("v_type", v_type, valid_types, prim_name);
   CheckAndConvertUtils::CheckTensorTypeValid("a_type", a_type, valid_types, prim_name);
   const std::set<TypePtr> valid_types_ptr = {TypeIdToType(kNumberTypeFloat16), TypeIdToType(kNumberTypeFloat32),
-                                         TypeIdToType(kNumberTypeFloat64)};
+                                             TypeIdToType(kNumberTypeFloat64)};
   std::map<std::string, TypePtr> args;
   args.insert({"l_type", l_type});
   args.insert({"g_type", g_type});

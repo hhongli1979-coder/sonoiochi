@@ -31,7 +31,7 @@ class Round : public PrimitiveC {
 };
 
 AbstractBasePtr RoundInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args);
+                           const std::vector<AbstractBasePtr> &input_args);
 using PrimRoundPtr = std::shared_ptr<Round>;
 }  // namespace mindspore
 

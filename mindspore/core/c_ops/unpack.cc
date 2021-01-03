@@ -23,7 +23,7 @@ AbstractBasePtr UnpackInfer(const PrimitivePtr &primitive, const std::vector<Abs
   auto unpack_prim = primitive->cast<PrimUnpackPtr>();
   MS_EXCEPTION_IF_NULL(unpack_prim);
   auto prim_name = unpack_prim->name();
-  std::vector<int64_t>infer_shape;
+  std::vector<int64_t> infer_shape;
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
   int64_t dim = x_shape.size();
   int64_t axis = unpack_prim->get_axis();
@@ -33,12 +33,12 @@ AbstractBasePtr UnpackInfer(const PrimitivePtr &primitive, const std::vector<Abs
   int64_t output_vaild_check = x_shape[axis] - output_num;
   CheckAndConvertUtils::CheckInteger("output_vaild_check", output_vaild_check, kEqual, 0, prim_name);
   for (int64_t i = 0; i < (int64_t)x_shape.size(); i++) {
-    if( i != axis) {
+    if (i != axis) {
       infer_shape.push_back(x_shape[i]);
     }
   }
   AbstractBasePtrList output;
-  for (int64_t i = 0; i< output_num; i++) {
+  for (int64_t i = 0; i < output_num; i++) {
     auto infer_type = input_args[i]->BuildType()->cast<TensorTypePtr>()->element();
     auto outputs = std::make_shared<abstract::AbstractTensor>(infer_type, infer_shape);
     output.push_back(outputs);
@@ -55,7 +55,7 @@ int64_t Unpack::get_axis() const {
 }
 
 AbstractBasePtr UnpackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) {
+                            const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(UnpackInfer(primitive, input_args));
 }
 

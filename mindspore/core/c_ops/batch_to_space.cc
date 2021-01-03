@@ -34,7 +34,9 @@ std::vector<int64_t> BatchToSpace::get_block_size() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
-void BatchToSpace::set_crops(const std::vector<std::vector<int64_t>> &crops) { this->AddAttr(kCrops, MakeValue(crops)); }
+void BatchToSpace::set_crops(const std::vector<std::vector<int64_t>> &crops) {
+  this->AddAttr(kCrops, MakeValue(crops));
+}
 
 std::vector<std::vector<int64_t>> BatchToSpace::get_crops() const {
   auto value_ptr = this->GetAttr(kCrops);
