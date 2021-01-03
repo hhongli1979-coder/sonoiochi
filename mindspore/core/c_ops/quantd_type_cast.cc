@@ -31,5 +31,19 @@ void QuantDTypeCast::Init(const int64_t src_t, const int64_t dst_t) {
   this->set_src_t(src_t);
   this->set_dst_t(dst_t);
 }
+AbstractBasePtr QuantDTypeCastInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto QuantDTypeCast_prim = primitive->cast<PrimQuantDTypeCastPtr>();
+  MS_EXCEPTION_IF_NULL(QuantDTypeCast_prim);
+  auto op_name = QuantDTypeCast_prim->name();
+  MS_EXCEPTION_IF_NULL(input_args[0]);
+  MS_ASSERT(input_args[0]->BuildType()->type_id() == QuantDTypeCast_prim->get_src_t());
+  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), op_name);
+  return std::make_shared<abstract::AbstractTensor>(
+    TypeIdToType(static_cast<TypeId>(QuantDTypeCast_prim->get_dst_t())), input_shape);
+}
+
+REGISTER_PRIMITIVE_EVAL_IMPL(QuantDTypeCast, prim::kPrimQuantDTypeCast, QuantDTypeCastInfer);
 REGISTER_PRIMITIVE_C(kNameQuantDTypeCast, QuantDTypeCast);
 }  // namespace mindspore

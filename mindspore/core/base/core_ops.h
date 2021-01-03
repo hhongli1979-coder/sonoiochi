@@ -389,6 +389,8 @@ inline const PrimitivePtr kPrimLshProjection = std::make_shared<Primitive>("LshP
 inline const PrimitivePtr kPrimHashtableLookup = std::make_shared<Primitive>("HashtableLookup");
 inline const PrimitivePtr kPrimCustomPredict = std::make_shared<Primitive>("CustomPredict");
 inline const PrimitivePtr kPrimTensorListStack = std::make_shared<Primitive>("TensorListStack");
+inline const PrimitivePtr kPrimPriorBox = std::make_shared<Primitive>("PriorBox");
+inline const PrimitivePtr kPrimQuantDTypeCast = std::make_shared<Primitive>("QuantDTypeCast");
 
 // Structures
 inline const PrimitivePtr kPrimMakeList = std::make_shared<Primitive>("make_list");

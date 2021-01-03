@@ -57,6 +57,10 @@ class PriorBox : public PrimitiveC {
   bool get_clip() const;
   float get_offset();
 };
+
+AbstractBasePtr PriorBoxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args);
+using PrimPriorBoxPtr = std::shared_ptr<PriorBox>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_PRIORBOX_H_
