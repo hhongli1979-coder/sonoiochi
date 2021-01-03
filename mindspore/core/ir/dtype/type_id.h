@@ -23,7 +23,7 @@ namespace mindspore {
 //
 // Supported meta type
 //
-enum TypeId : int64_t {
+enum TypeId : int {
   kTypeUnknown = 0,
   kMetaTypeBegin = kTypeUnknown,
   kMetaTypeType,  // Type
