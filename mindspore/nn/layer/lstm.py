@@ -41,6 +41,11 @@ def _create_sequence_length(shape):
 def _check_input_dtype(input_dtype, param_name, allow_dtypes, cls_name):
     validator.check_type_name(param_name, input_dtype, allow_dtypes, cls_name)
 
+@constexpr
+def _check_input_3d(input_shape, param_name, func_name):
+    if len(input_shape) != 3:
+        raise ValueError(f"{func_name} {param_name} should be 3d, but got shape {input_shape}")
+
 class LSTM(Cell):
     r"""
     Stacked LSTM (Long Short-Term Memory) layers.
@@ -149,8 +154,12 @@ class LSTM(Cell):
             self.concat_2dim = P.Concat(axis=2)
             self.cast = P.Cast()
             self.shape = P.Shape()
-            if dropout != 0:
-                self.dropout_op = nn.Dropout(float(dropout))
+            if dropout < 0 or dropout > 1:
+                raise ValueError("For LSTM, dropout must be a number in range [0, 1], but got {}".format(dropout))
+            if dropout == 1:
+                self.dropout_op = P.ZerosLike()
+            else:
+                self.dropout_op = nn.Dropout(float(1 - dropout))
             b0 = np.zeros(gate_size, dtype=np.float16)
             self.w_list = []
             self.b_list = []
@@ -237,6 +246,8 @@ class LSTM(Cell):
             x = self.transpose(x, (1, 0, 2))
         h, c = hx
         if self.is_ascend:
+            _check_input_3d(F.shape(h), "h of hx", self.cls_name)
+            _check_input_3d(F.shape(c), "c of hx", self.cls_name)
             _check_input_dtype(F.dtype(x), "x", [mstype.float32, mstype.float16], self.cls_name)
             _check_input_dtype(F.dtype(h), "h", [mstype.float32, mstype.float16], self.cls_name)
             _check_input_dtype(F.dtype(c), "c", [mstype.float32, mstype.float16], self.cls_name)
@@ -332,6 +343,8 @@ class LSTMCell(Cell):
         >>> c = Tensor(np.ones([1, 3, 12]).astype(np.float32))
         >>> w = Tensor(np.ones([1152, 1, 1]).astype(np.float32))
         >>> output, h, c, _, _ = net(input, h, c, w)
+        >>> print(output.shape)
+        (3, 5, 12)
     """
 
     def __init__(self,

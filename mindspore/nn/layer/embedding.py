@@ -33,6 +33,16 @@ from ..cell import Cell
 
 __all__ = ['Embedding', 'EmbeddingLookup', 'MultiFieldEmbeddingLookup']
 
+@constexpr
+def _check_input_2d(input_shape, param_name, func_name):
+    if len(input_shape) != 2:
+        raise ValueError(f"{func_name} {param_name} should be 2d, but got shape {input_shape}")
+    return True
+
+@constexpr
+def _check_input_dtype(input_dtype, param_name, allow_dtypes, cls_name):
+    validator.check_type_name(param_name, input_dtype, allow_dtypes, cls_name)
+
 
 class Embedding(Cell):
     r"""
@@ -163,7 +173,8 @@ class EmbeddingLookup(Cell):
     Inputs:
         - **input_indices** (Tensor) - The shape of tensor is :math:`(y_1, y_2, ..., y_S)`.
           Specifies the indices of elements of the original Tensor. Values can be out of range of embedding_table,
-          and the exceeding part will be filled with 0 in the output. Input_indices must only be a 2d tensor in
+          and the exceeding part will be filled with 0 in the output. Values does not support negative and the result
+          is undefined if values are negative. Input_indices must only be a 2d tensor in
           this interface when run in semi auto parallel/auto parallel mode.
 
     Outputs:
@@ -277,12 +288,13 @@ class EmbeddingLookup(Cell):
             if is_auto_parallel:
                 device_num = get_group_size()
                 full_batch = _get_full_batch()
-                if device_num > 1 and not (full_batch and slice_mode == TABLE_ROW_SLICE):
+                if device_num > 1 and not (full_batch and slice_mode == "table_row_slice"):
                     raise ValueError("The embeddingLookup cache of parameter server parallel only be used "
                                      "in 'full_batch' and 'table_row_slice' parallel strategy.")
                 self.vocab_cache_size = self.vocab_cache_size * device_num
             self.cache_enable = True
-            self.vocab_size = self.vocab_cache_size
+            if _is_role_worker():
+                self.vocab_size = self.vocab_cache_size
 
     def _set_voacb_cache_enable(self, vocab_cache_size, embedding_size, vocab_size):
         """PS embeddingLookup cache enable set."""
@@ -326,7 +338,8 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
         The vectors with the same field_ids  will be combined by the 'operator', such as 'SUM', 'MAX' and
         'MEAN'. Ensure the input_values of the padded id is zero, so that they can be ignored. The final
         output will be zeros if the sum of absolute weight of the field is zero. This class only
-        supports ['table_row_slice', 'batch_slice' and 'table_column_slice']
+        supports ['table_row_slice', 'batch_slice' and 'table_column_slice']. For the operation 'MAX' on
+        device Ascend, there is a constrain where batch_size * (seq_length + field_size) < 3500.
 
     Args:
         vocab_size (int): The size of the dictionary of embeddings.
@@ -348,12 +361,12 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
     Inputs:
         - **input_indices** (Tensor) - The shape of tensor is :math:`(batch_size, seq_length)`.
           Specifies the indices of elements of the original Tensor. Input_indices must be a 2d tensor in
-          this interface. Type is Int16, Int32, Int64.
+          this interface. Type is Int32, Int64.
         - **input_values** (Tensor) - The shape of tensor is :math:`(batch_size, seq_length)`.
           Specifies the weights of elements of the input_indices. The lookout vector will multiply with
           the input_values. Type is Float32.
         - **field_ids** (Tensor)  - The shape of tensor is :math:`(batch_size, seq_length)`.
-          Specifies the field id of elements of the input_indices. Type is Int16, Int32.
+          Specifies the field id of elements of the input_indices. Type is Int32.
 
     Outputs:
         Tensor, the shape of tensor is :math:`(batch_size, field_size, embedding_size)`. Type is Float32.
@@ -448,6 +461,13 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
 
     def construct(self, input_indices, input_values, field_ids):
 
+        _check_input_2d(F.shape(input_indices), "input_indices", self.cls_name)
+        _check_input_2d(F.shape(input_values), "input_values", self.cls_name)
+        _check_input_2d(F.shape(field_ids), "field_ids", self.cls_name)
+        _check_input_dtype(F.dtype(input_indices), "input_indices", [mstype.int32, mstype.int64], self.cls_name)
+        _check_input_dtype(F.dtype(input_values), "input_values", [mstype.float32], self.cls_name)
+        _check_input_dtype(F.dtype(field_ids), "field_ids", [mstype.int32], self.cls_name)
+
         batch_size = self.shape(input_indices)[0]
         num_segments = batch_size * self.field_size
         bias = Range(0, num_segments, self.field_size)()
@@ -476,8 +496,8 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
 
         if self.operator == 'MAX':
             # Fill the padding value to -inf, so the padded value will not influence the results
-            negatvie_inf_mask = self.cast(self.equal(weights, 0), mstype.float32)
-            inf_mask = self.inf_mask_mul(negatvie_inf_mask, self.negative_inf_value)
+            negative_inf_mask = self.cast(self.equal(weights, 0), mstype.float32)
+            inf_mask = self.inf_mask_mul(negative_inf_mask, self.negative_inf_value)
             embedding = self.inf_add(embedding, inf_mask)
             embedding = self.reshape(embedding, (-1, self.embedding_size))
             field_ids = self.reshape(field_ids, (-1,))

@@ -30,6 +30,7 @@
 #include "utils/ms_utils.h"
 #include "utils/shape_utils.h"
 #include "utils/utils.h"
+#include "frontend/parallel/context.h"
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
@@ -645,8 +646,7 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
       output_type_id = AnfAlgo::GetOutputInferDataType(value_node, output_idx);
     }
     auto output_format = AnfAlgo::GetOutputFormat(value_node, output_idx);
-    DeviceAddressPtr address = nullptr;
-    address = CreateDeviceAddress(nullptr, node_size, output_format, output_type_id);
+    DeviceAddressPtr address = CreateDeviceAddress(nullptr, node_size, output_format, output_type_id);
     MS_EXCEPTION_IF_NULL(address);
     if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER) &&
         !mem_manager_->MallocMemFromMemPool(address, node_size)) {
@@ -1043,8 +1043,8 @@ void KernelRuntime::GetFirstPSEmbeddingCache(const session::KernelGraph *graph, 
     if (AnfAlgo::GetCNodeName(kernel) != "GatherV2") {
       continue;
     }
-    auto input_param = AnfAlgo::GetPrevNodeOutput(kernel, 0);
-    auto input_index = AnfAlgo::GetPrevNodeOutput(kernel, 1);
+    auto input_param = AnfAlgo::GetPrevNodeOutput(kernel, 0, true);
+    auto input_index = AnfAlgo::GetPrevNodeOutput(kernel, 1, true);
     MS_EXCEPTION_IF_NULL(input_param.first);
     MS_EXCEPTION_IF_NULL(input_index.first);
     auto param_name = input_param.first->fullname_with_scope();
@@ -1052,15 +1052,18 @@ void KernelRuntime::GetFirstPSEmbeddingCache(const session::KernelGraph *graph, 
       continue;
     }
     auto size = ps::ps_cache_instance.QueryHashTableSize(param_name);
-    while ((AnfAlgo::GetCNodeName(input_index.first) == "Cast") || opt::IsNopNode(input_index.first)) {
-      input_index = AnfAlgo::GetPrevNodeOutput(input_index.first, input_index.second);
+    while (input_index.first->isa<CNode>() && (AnfAlgo::GetCNodeName(input_index.first) == "Cast")) {
+      input_index = AnfAlgo::GetPrevNodeOutput(input_index.first, input_index.second, true);
       MS_EXCEPTION_IF_NULL(input_index.first);
     }
-    if ((!input_index.first->isa<Parameter>()) && (AnfAlgo::GetCNodeName(input_index.first) != "GetNext")) {
-      MS_LOG(ERROR) << "The input index of the embeddingLookup(" << kernel->fullname_with_scope() << ") cache is from "
-                    << input_index.first->fullname_with_scope();
-      MS_LOG(EXCEPTION) << "The embeddingLookup whose input index isn't from dataset doesn't support cache in "
-                           "parameter server training mode.";
+    if (input_index.first->isa<CNode>() && (AnfAlgo::GetCNodeName(input_index.first) != "GetNext")) {
+      bool full_batch = parallel::ParallelContext::GetInstance()->full_batch();
+      if ((!full_batch) || (AnfAlgo::GetCNodeName(input_index.first) != "Minimum")) {
+        MS_LOG(ERROR) << "The input index of the embeddingLookup(" << kernel->fullname_with_scope()
+                      << ") cache is from " << input_index.first->fullname_with_scope();
+        MS_LOG(EXCEPTION) << "The embeddingLookup whose input index isn't from dataset doesn't support cache in "
+                             "parameter server training mode.";
+      }
     }
     *first_cache_input_index = input_index.first;
     *first_cache_size = size;
@@ -1081,13 +1084,13 @@ void KernelRuntime::CheckIfSupportPSEmbeddingCache(const session::KernelGraph *g
     if (AnfAlgo::GetCNodeName(kernel) != "GatherV2") {
       continue;
     }
-    auto input_param = AnfAlgo::GetPrevNodeOutput(kernel, 0);
-    auto input_index = AnfAlgo::GetPrevNodeOutput(kernel, 1);
+    auto input_param = AnfAlgo::GetPrevNodeOutput(kernel, 0, true);
+    auto input_index = AnfAlgo::GetPrevNodeOutput(kernel, 1, true);
     MS_EXCEPTION_IF_NULL(input_param.first);
     MS_EXCEPTION_IF_NULL(input_index.first);
     auto param_name = input_param.first->fullname_with_scope();
-    while ((AnfAlgo::GetCNodeName(input_index.first) == "Cast") || opt::IsNopNode(input_index.first)) {
-      input_index = AnfAlgo::GetPrevNodeOutput(input_index.first, input_index.second);
+    while (input_index.first->isa<CNode>() && (AnfAlgo::GetCNodeName(input_index.first) == "Cast")) {
+      input_index = AnfAlgo::GetPrevNodeOutput(input_index.first, input_index.second, true);
       MS_EXCEPTION_IF_NULL(input_index.first);
     }
     if (input_index.first == first_cache_input_index) {
@@ -1099,7 +1102,7 @@ void KernelRuntime::CheckIfSupportPSEmbeddingCache(const session::KernelGraph *g
       auto size = ps::ps_cache_instance.QueryHashTableSize(param_name);
       if (size != first_cache_size) {
         MS_LOG(ERROR) << "The cache size(" << size << ") of embeddingLookup(" << kernel->fullname_with_scope()
-                      << ") is not the same as other embeddingLookup cache size.";
+                      << ") is not the same as other embeddingLookup cache size(" << first_cache_size << ").";
         MS_LOG(EXCEPTION) << "The cache sizes of embeddingLookups are not the same in parameter server training mode.";
       }
     } else if (ps::ps_cache_instance.IsHashTable(param_name)) {

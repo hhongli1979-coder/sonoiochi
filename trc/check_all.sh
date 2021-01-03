@@ -26,9 +26,9 @@ export CLOUD_MODEL_ZOO=${base}/model_zoo/
 pushd ${base}
 if [[ "${no_compile}" != "1" ]]; then
 rm -rf third_party/libjpeg-turbo
-./build.sh -I arm64 -T on -j 30 || exit 1
+./build.sh -I arm64 -e cpu -T on -j 30 || exit 1
 rm -rf third_party/libjpeg-turbo
-./build.sh -I arm32 -T on -j 30 || exit 1
+./build.sh -I arm32 -e cpu -T on -j 30 || exit 1
 rm -rf third_party/libjpeg-turbo
 ./build.sh -I x86_64 -T on -j 30 || exit 1
 fi

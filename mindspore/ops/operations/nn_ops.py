@@ -1512,7 +1512,14 @@ class MaxPool(_Pool):
     Examples:
         >>> input_tensor = Tensor(np.arange(1 * 3 * 3 * 4).reshape((1, 3, 3, 4)), mindspore.float32)
         >>> maxpool_op = ops.MaxPool(padding="VALID", ksize=2, strides=1)
-        >>> output_tensor = maxpool_op(input_tensor)
+        >>> output = maxpool_op(input_tensor)
+        >>> print(output)
+        [[[[ 5.  6.  7.]
+           [ 9. 10. 11.]]
+          [[17. 18. 19.]
+           [21. 22. 23.]]
+          [[29. 30. 31.]
+           [33. 34. 35.]]]]
     """
 
     @prim_attr_register
@@ -1568,6 +1575,13 @@ class MaxPoolWithArgmax(_Pool):
         >>> input_tensor = Tensor(np.arange(1 * 3 * 3 * 4).reshape((1, 3, 3, 4)), mindspore.float32)
         >>> maxpool_arg_op = ops.MaxPoolWithArgmax(padding="VALID", ksize=2, strides=1)
         >>> output_tensor, argmax = maxpool_arg_op(input_tensor)
+        >>> print(output_tensor)
+        [[[[ 5.  6.  7.]
+           [ 9. 10. 11.]]
+          [[17. 18. 19.]
+           [21. 22. 23.]]
+          [[29. 30. 31.]
+           [33. 34. 35.]]]]
     """
 
     def __init__(self, ksize=1, strides=1, padding="valid", data_format="NCHW"):
@@ -1625,7 +1639,7 @@ class AvgPool(_Pool):
         Tensor, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -1658,6 +1672,8 @@ class AvgPool(_Pool):
     def __init__(self, ksize=1, strides=1, padding="valid", data_format="NCHW"):
         if context.get_context("device_target") == "GPU":
             self.target = "GPU"
+        elif context.get_context("device_target") == "CPU":
+            self.target = "CPU"
         elif context.get_context("enable_ge"):
             self.target = "GE"
         else:
@@ -2315,7 +2331,9 @@ class SGD(PrimitiveWithCheck):
         >>> accum = Tensor(np.array([0.1, 0.3, -0.2, -0.1]), mindspore.float32)
         >>> momentum = Tensor(0.1, mindspore.float32)
         >>> stat = Tensor(np.array([1.5, -0.3, 0.2, -0.7]), mindspore.float32)
-        >>> result = sgd(parameters, gradient, learning_rate, accum, momentum, stat)
+        >>> output = sgd(parameters, gradient, learning_rate, accum, momentum, stat)
+        >>> print(output[0])
+        [ 1.9899   -0.4903   1.6952001  3.9801   ]
     """
 
     @prim_attr_register
@@ -2931,7 +2949,7 @@ class FastGelu(PrimitiveWithInfer):
     FastGelu is defined as follows:
 
     .. math::
-        \text{output} = \frac {x} {1 + \exp(-1.702 * \left| x \right|)} * \exp(0.851 * (x - \left| x \right|))`,
+        \text{output} = \frac {x} {1 + \exp(-1.702 * \left| x \right|)} * \exp(0.851 * (x - \left| x \right|)),
 
     where :math:`x` is the element of the input.
 
@@ -3002,7 +3020,7 @@ class GetNext(PrimitiveWithInfer):
         >>> relu = P.ReLU()
         >>> result = relu(data).asnumpy()
         >>> print(result.shape)
-        >>> (32, 1, 32, 32)
+        (32, 1, 32, 32)
     """
 
     @prim_attr_register
@@ -3331,12 +3349,12 @@ class MirrorPad(PrimitiveWithInfer):
         Tensor, the tensor after padding.
 
         - If `mode` is "REFLECT", it uses a way of symmetrical copying through the axis of symmetry to fill in.
-          If the `input_x` is [[1,2,3],[4,5,6],[7,8,9]] and `paddings` is [[1,1],[2,2]], then the
-          Outputs is [[6,5,4,5,6,5,4],[3,2,1,2,3,2,1],[6,5,4,5,6,5,4],[9,8,7,8,9,8,7],[6,5,4,5,6,5,4]].
+          If the `input_x` is [[1,2,3], [4,5,6], [7,8,9]] and `paddings` is [[1,1], [2,2]], then the
+          Outputs is [[6,5,4,5,6,5,4], [3,2,1,2,3,2,1], [6,5,4,5,6,5,4], [9,8,7,8,9,8,7], [6,5,4,5,6,5,4]].
         - If `mode` is "SYMMETRIC", the filling method is similar to the "REFLECT". It is also copied
           according to the symmetry axis, except that it includes the symmetry axis. If the `input_x`
-          is [[1,2,3],[4,5,6],[7,8,9]] and `paddings` is [[1,1],[2,2]], then the Outputs is
-          [[2,1,1,2,3,3,2],[2,1,1,2,3,3,2],[5,4,4,5,6,6,5],[8,7,7,8,9,9,8],[8,7,7,8,9,9,8]].
+          is [[1,2,3], [4,5,6], [7,8,9]] and `paddings` is [[1,1], [2,2]], then the Outputs is
+          [[2,1,1,2,3,3,2], [2,1,1,2,3,3,2], [5,4,4,5,6,6,5], [8,7,7,8,9,9,8], [8,7,7,8,9,9,8]].
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -3354,7 +3372,7 @@ class MirrorPad(PrimitiveWithInfer):
         ...         return self.pad(x, paddings)
         ...
         >>> x = np.random.random(size=(2, 3)).astype(np.float32)
-        >>> paddings = Tensor([[1,1],[2,2]])
+        >>> paddings = Tensor([[1, 1], [2, 2]])
         >>> pad = Net()
         >>> output = pad(Tensor(x), paddings)
         >>> print(output.shape)
@@ -3407,7 +3425,7 @@ class ComputeAccidentalHits(PrimitiveWithCheck):
         - **true_classes** (Tensor) - The target classes. With data type of int32 or int64
           and shape [batch_size, num_true].
         - **sampled_candidates** (Tensor) - The sampled_candidates output of CandidateSampler,
-          with shape [num_sampled] and the same type as true_classes.
+          with data type of int32 or int64 and shape [num_sampled].
 
     Outputs:
         Tuple of 3 Tensors.
@@ -3425,8 +3443,9 @@ class ComputeAccidentalHits(PrimitiveWithCheck):
         >>> sampler = ops.ComputeAccidentalHits(2)
         >>> output1, output2, output3 = sampler(Tensor(x), Tensor(y))
         >>> print(output1, output2, output3)
-        [0, 0, 1, 1, 2, 2], [1, 2, 0, 4, 3, 3],
-        [-3.4028235+38, -3.4028235+38, -3.4028235+38, -3.4028235+38, -3.4028235+38, -3.4028235+38]
+        [0 0 1 1 2 2]
+        [1 2 0 4 3 3]
+        [-3.4028235e+38 -3.4028235e+38 -3.4028235e+38 -3.4028235e+38 -3.4028235e+38 -3.4028235e+38]
 
     """
 
@@ -3466,8 +3485,8 @@ class ROIAlign(PrimitiveWithInfer):
     points. The details of (RoI) Align operator are described in `Mask R-CNN <https://arxiv.org/abs/1703.06870>`_.
 
     Args:
-        pooled_height (int): The output features' height.
-        pooled_width (int): The output features' width.
+        pooled_height (int): The output features height.
+        pooled_width (int): The output features width.
         spatial_scale (float): A scaling factor that maps the raw image coordinates to the input
             feature map coordinates. Suppose the height of a RoI is `ori_h` in the raw image and `fea_h` in the
             input feature map, the `spatial_scale` must be `fea_h / ori_h`.
@@ -4046,7 +4065,7 @@ class FusedSparseFtrl(PrimitiveWithInfer):
         - **linear** (Tensor) - A Tensor with shape (1,).
 
     Supported Platforms:
-        ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -4072,6 +4091,9 @@ class FusedSparseFtrl(PrimitiveWithInfer):
         >>> indices = Tensor(np.array([0, 1]).astype(np.int32))
         >>> output = net(grad, indices)
         >>> print(output)
+        (Tensor(shape=[1], dtype=Float32, value= [0.00000000e+00]),
+         Tensor(shape=[1], dtype=Float32, value= [0.00000000e+00]),
+         Tensor(shape=[1], dtype=Float32, value= [0.00000000e+00]))
     """
     __mindspore_signature__ = (
         sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
@@ -4155,6 +4177,7 @@ class FusedSparseProximalAdagrad(PrimitiveWithInfer):
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
+        >>> import mindspore.common.dtype as mstype
         >>> from mindspore import Tensor, Parameter
         >>> from mindspore.ops import operations as ops
         >>> class Net(nn.Cell):
@@ -4176,6 +4199,8 @@ class FusedSparseProximalAdagrad(PrimitiveWithInfer):
         >>> indices = Tensor(np.array([0, 1]).astype(np.int32))
         >>> output = net(grad, indices)
         >>> print(output)
+        (Tensor(shape=[1], dtype=Float32, value= [0.00000000e+00]),
+         Tensor(shape=[1], dtype=Float32, value= [0.00000000e+00]))
     """
     __mindspore_signature__ = (
         sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
@@ -4225,9 +4250,9 @@ class KLDivLoss(PrimitiveWithInfer):
 
         .. math::
             \ell(x, y) = \begin{cases}
-            L, & \text{if reduction} = \text{`none';}\\
-            \operatorname{mean}(L), & \text{if reduction} = \text{`mean';}\\
-            \operatorname{sum}(L),  & \text{if reduction} = \text{`sum'.}
+            L, & \text{if reduction} = \text{'none';}\\
+            \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
+            \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
             \end{cases}
 
     Args:
@@ -4302,9 +4327,9 @@ class BinaryCrossEntropy(PrimitiveWithInfer):
 
         .. math::
             \ell(x, y) = \begin{cases}
-            L, & \text{if reduction} = \text{`none';}\\
-            \operatorname{mean}(L), & \text{if reduction} = \text{`mean';}\\
-            \operatorname{sum}(L),  & \text{if reduction} = \text{`sum'.}
+            L, & \text{if reduction} = \text{'none';}\\
+            \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
+            \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
             \end{cases}
 
     Args:
@@ -5665,18 +5690,19 @@ class LARSUpdate(PrimitiveWithInfer):
         ...         self.lars = ops.LARSUpdate()
         ...         self.reduce = ops.ReduceSum()
         ...     def construct(self, weight, gradient):
-        ...         w_square_sum = self.reduce(ops.Square(weight))
-        ...         grad_square_sum = self.reduce(ops.Square(gradient))
+        ...         w_square_sum = self.reduce(ops.Square()(weight))
+        ...         grad_square_sum = self.reduce(ops.Square()(gradient))
         ...         grad_t = self.lars(weight, gradient, w_square_sum, grad_square_sum, 0.0, 1.0)
         ...         return grad_t
         ...
+        >>> np.random.seed(0)
         >>> weight = np.random.random(size=(2, 3)).astype(np.float32)
         >>> gradient = np.random.random(size=(2, 3)).astype(np.float32)
         >>> net = Net()
         >>> output = net(Tensor(weight), Tensor(gradient))
         >>> print(output)
-        [[1.0630977e-03 1.0647357e-03 1.0038106e-03]
-         [2.9038603e-04 5.9235965e-05 6.8709702e-04]]
+        [[0.00036534 0.00074454 0.00080456]
+         [0.00032014 0.00066101 0.00044157]]
     """
 
     @prim_attr_register
@@ -6102,10 +6128,13 @@ class CTCLoss(PrimitiveWithInfer):
         >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
         >>> ctc_loss = ops.CTCLoss()
         >>> loss, gradient = ctc_loss(inputs, labels_indices, labels_values, sequence_length)
-        >>> print(loss.shape)
-        (2,)
-        >>> print(gradient.shape)
-        (2, 2, 3)
+        >>> print(loss)
+        [ 0.69121575  0.5381993 ]
+        >>> print(gradient)
+        [[[ 0.25831494  0.3623634  -0.62067937 ]
+          [ 0.25187883  0.2921483  -0.5440271 ]]
+         [[ 0.43522435  0.24408469  0.07787037 ]
+          [ 0.29642645  0.4232373   0.06138104 ]]]
     """
 
     @prim_attr_register
@@ -6463,7 +6492,7 @@ class DynamicRNN(PrimitiveWithInfer):
 
 class DynamicGRUV2(PrimitiveWithInfer):
     r"""
-    DynamicGRUV2 Operator.
+    Applies a single-layer gated recurrent unit (GRU) to an input sequence.
 
     Args:
         direction (str): A string identifying the direction in the op. Default: 'UNIDIRECTIONAL'.
@@ -6491,9 +6520,9 @@ class DynamicGRUV2(PrimitiveWithInfer):
           Tensor of shape :math:`(\text{hidden_size}, 3 \times \text{hidden_size})`.
           The data type must be float16.
         - **bias_input** (Tensor) - Input-hidden bias. Tensor of shape :math:`(3 \times \text{hidden_size})`, or None.
-          The data type must be float16 or float32.
+          Has the same data type with input `init_h`.
         - **bias_hidden** (Tensor) - Hidden-hidden bias. Tensor of shape :math:`(3 \times \text{hidden_size})`, or None.
-          The data type must be float16 or float32.
+          Has the same data type with input `init_h`.
         - **seq_length** (Tensor) - The length of each batch. Tensor of shape :math:`(\text{batch_size})`.
           Only `None` is currently supported.
         - **init_h** (Tensor) - Hidden state of initial time.
@@ -6504,19 +6533,19 @@ class DynamicGRUV2(PrimitiveWithInfer):
         - **y** (Tensor) - A Tensor of shape :math:
           if num_proj > 0 `(num_step, batch_size, min(hidden_size, num_proj)`,
           if num_proj == 0 `(num_step, batch_size, hidden_size)`.
-          Has the same data type with input `bais_type`.
+          Has the same data type with input `bias_type`.
         - **output_h** (Tensor) - A Tensor of shape :math:`(\text{num_step}, \text{batch_size}, \text{hidden_size})`.
-          Has the same data type with input `bais_type`.
+          Has the same data type with input `bias_type`.
         - **update** (Tensor) - A Tensor of shape :math:`(\text{num_step}, \text{batch_size}, \text{hidden_size})`.
-          Has the same data type with input `bais_type`.
+          Has the same data type with input `bias_type`.
         - **reset** (Tensor) - A Tensor of shape :math:`(\text{num_step}, \text{batch_size}, \text{hidden_size})`.
-          Has the same data type with input `bais_type`.
+          Has the same data type with input `bias_type`.
         - **new** (Tensor) - A Tensor of shape :math:`(\text{num_step}, \text{batch_size}, \text{hidden_size})`.
-          Has the same data type with input `bais_type`.
+          Has the same data type with input `bias_type`.
         - **hidden_new** (Tensor) - A Tensor of shape :math:`(\text{num_step}, \text{batch_size}, \text{hidden_size})`.
-          Has the same data type with input `bais_type`.
+          Has the same data type with input `bias_type`.
 
-        - If `bias_input` and `bias_hidden` both are `None`, `bias_type` is float32.
+        - If `bias_input` and `bias_hidden` both are `None`, `bias_type` is date type of `init_h`.
         - If `bias_input` is not `None`, `bias_type` is the date type of `bias_input`.
         - If `bias_input` is `None` and `bias_hidden` is not `None, `bias_type` is the date type of `bias_hidden`.
 
@@ -6602,15 +6631,16 @@ class DynamicGRUV2(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid("x dtype", x_dtype, [mstype.float16], self.name)
         validator.check_tensor_dtype_valid("weight input dtype", winput_dtype, [mstype.float16], self.name)
         validator.check_tensor_dtype_valid("weight hidden dtype", whidden_dtype, [mstype.float16], self.name)
-        validator.check_tensor_dtype_valid("init_h dtype", h_dtype, (mstype.float16, mstype.float32), self.name)
-        b_dtype = mstype.float32
+        valid_dtypes = [mstype.float16, mstype.float32]
+        validator.check_tensor_dtype_valid("init_h dtype", h_dtype, valid_dtypes, self.name)
+        b_dtype = h_dtype
         if binput_dtype is not None:
-            validator.check_tensor_dtype_valid("bias input dtype", binput_dtype,
-                                               (mstype.float16, mstype.float32), self.name)
+            args = {'init_h': h_dtype, 'bias_input': binput_dtype}
+            validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
             b_dtype = binput_dtype
         elif bhidden_dtype is not None:
-            validator.check_tensor_dtype_valid("bias hidden dtype", bhidden_dtype,
-                                               (mstype.float16, mstype.float32), self.name)
+            args = {'init_h': h_dtype, 'bias_hidden': bhidden_dtype}
+            validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
             b_dtype = bhidden_dtype
 
         return b_dtype, b_dtype, b_dtype, b_dtype, b_dtype, b_dtype

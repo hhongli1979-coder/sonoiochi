@@ -30,6 +30,7 @@ UINT32_MAX = 4294967295
 
 _config = cde.GlobalContext.config_manager()
 
+
 def _init_device_info():
     """
     INTERNAL USE ONLY!
@@ -40,7 +41,7 @@ def _init_device_info():
     """
     from mindspore import context
     from mindspore.parallel._auto_parallel_context import auto_parallel_context
-    from mindspore.parallel._utils import _get_global_rank
+    from mindspore.parallel._utils import _get_global_rank, _get_device_num
     if context.get_context("device_target") == "GPU":
         rank_id = _get_global_rank()
         parallel_mode = auto_parallel_context().get_parallel_mode()
@@ -51,6 +52,13 @@ def _init_device_info():
                 if cuda_id != rank_id:
                     rank_id = cuda_id
         _config.set_rank_id(rank_id)
+    elif context.get_context("device_target") == "Ascend":
+        rank_id = _get_global_rank()
+        device_num = _get_device_num()
+        # Ascend only support multi-process scenario
+        if device_num > 1:
+            _config.set_rank_id(rank_id)
+
 
 def set_seed(seed):
     """
@@ -149,6 +157,7 @@ def set_num_parallel_workers(num):
 def get_num_parallel_workers():
     """
     Get the default number of parallel workers.
+    This is the DEFAULT num_parallel_workers value used for each op, it is not related to AutoNumWorker feature.
 
     Returns:
         Int, number of parallel workers to be used as a default for each operation
@@ -189,25 +198,28 @@ def get_monitor_sampling_interval():
 
 def set_auto_num_workers(enable):
     """
-    Set the default automatic number of workers. (This feature is turned off by default)
-    This will adjust the number of workers in each op automatically, overriding the preset user value.
+    Set num_parallel_workers for each op automatically. (This feature is turned off by default)
+    If turned on, the num_parallel_workers in each op will be adjusted automatically, possibly overwriting the
+    num_parallel_workers passed in by user or the default value (if user doesn't pass anything) set by
+    ds.config.set_num_parallel_workers().
     For now, this function is only optimized for Yolo3 dataset with per_batch_map (running map in batch).
-    It aims to provide a baseline for optimized num_workers assignment. The adjusted value will be logged.
+    This feature aims to provide a baseline for optimized num_workers assignment for each op.
+    Op whose num_parallel_workers is adjusted to a new value will be logged.
 
     Args:
-        enable (bool): Whether to enable auto num_workers.
+        enable (bool): Whether to enable auto num_workers feature or not.
 
     Raises:
-        ValueError: If enable is not of boolean type.
+        TypeError: If enable is not of boolean type.
 
     Examples:
         >>> import mindspore.dataset as ds
         >>>
-        >>> # Enable the auto_num_worker, will override user's preset num_worker values
+        >>> # Enable auto_num_worker feature, this might override the num_parallel_workers passed in by user
         >>> ds.config.set_auto_num_workers(True)
     """
     if not isinstance(enable, bool):
-        raise ValueError("enable isn't of type bool.")
+        raise TypeError("enable isn't of type bool.")
     _config.set_auto_num_workers(enable)
 
 
