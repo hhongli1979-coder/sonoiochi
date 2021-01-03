@@ -31,9 +31,7 @@ class BiasGrad : public PrimitiveC {
   BiasGrad() : PrimitiveC(kNameBiasGrad) {}
   ~BiasGrad() = default;
   MS_DECLARE_PARENT(BiasGrad, PrimitiveC);
-  void Init(const std::vector<int64_t> &axis);
-  void set_axis(const std::vector<int64_t> &axis);
-  std::vector<int64_t> get_axis() const;
+  void Init();
 };
 AbstractBasePtr BiasGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args);
