@@ -55,8 +55,8 @@ int ArithmeticSelfGradCPUKernel::DoArithmeticSelfGrad(int task_id) {
   auto dx = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   size_t length = in_tensors_.at(0)->ElementsNum();
 
-  int stride = UP_DIV(length, thread_count_);
-  int count = MSMIN(stride, length - stride * task_id);
+  size_t stride = UP_DIV(length, thread_count_);
+  size_t count = MSMIN(stride, length - stride * task_id);
   size_t start = stride * task_id;
 
   (*self_grad_operation_)(dy + start, in_x + start, dx + start, count);

@@ -73,9 +73,8 @@ void var2Invar(float *save_var, size_t size, float eps) {
 float backwardScaleCh(const float *x, float mean, float save_var, float eps, const float *delta, int size, int channels,
                       int ch, float *invar) {
   float scale_update = 0.f;
-  size_t i, b, f;
   float invar_ = 1.0f / sqrt(save_var + eps);
-  for (i = 0; i < size; i++) {
+  for (size_t i = 0; i < size; i++) {
     int index = i * channels + ch;
     float x_norm = (x[index] - mean) * invar_;
     scale_update += (delta[index] * x_norm);

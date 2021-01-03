@@ -80,7 +80,7 @@ int DropoutCPUKernel::Execute(int task_id) {
     std::default_random_engine generator;
     std::bernoulli_distribution distribution(param->ratio_);
 
-    for (int i = start; i < end; i++) {
+    for (size_t i = start; i < end; i++) {
       mask[i] = distribution(generator);
       output_ptr[i] = input_ptr[i] * mask[i] * scale_;
     }
