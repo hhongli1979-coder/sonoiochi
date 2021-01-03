@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_NET_TRAIN_NET_TRAIN_H_
-#define MINDSPORE_LITE_TOOLS_NET_TRAIN_NET_TRAIN_H_
+#ifndef MINDSPORE_LITE_TOOLS_BENCHMARK_TRAIN_NET_TRAIN_H_
+#define MINDSPORE_LITE_TOOLS_BENCHMARK_TRAIN_NET_TRAIN_H_
 
 #include <getopt.h>
 #include <signal.h>
@@ -240,4 +240,4 @@ class MS_API NetTrain {
 
 int MS_API RunNetTrain(int argc, const char **argv);
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_TOOLS_NET_TRAIN_NET_TRAIN_H_
+#endif  // MINDSPORE_LITE_TOOLS_BENCHMARK_TRAIN_NET_TRAIN_H_
