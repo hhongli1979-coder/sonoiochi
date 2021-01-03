@@ -107,7 +107,7 @@ int ExpandDims::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> 
   }
   int dim = GetDim();
   if (dim < 0) {
-    dim += input.size() + 1;
+    dim += input->shape().size() + 1;
   }
 
   if (dim > static_cast<int>(input->shape().size())) {
