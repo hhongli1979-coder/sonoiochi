@@ -210,6 +210,11 @@ Status OperatorCpu::GetTotalCpuTime(uint64_t *total_stat) {
 }
 
 Status OperatorCpu::Collect(ExecutionTree *tree) {
+  if (first_collect_) {
+    for (auto iter = tree->begin(); iter != tree->end(); ++iter) {
+      id_count++;
+    }
+  }
 
   // Obtain the op and thread mapping
   op_thread.clear();
@@ -225,17 +230,25 @@ Status OperatorCpu::Collect(ExecutionTree *tree) {
   std::unordered_map<int32_t, std::unordered_map<int64_t, CpuOpStat>> op_stat_;
 
   if (!first_collect_) {
-    // iter all the op, and obtain the cpu utilization of each operator
+    // obtain all the op id in current tasks
+    std::vector<int32_t> total_op_id;
     for (auto iter = op_thread.begin(); iter != op_thread.end(); iter++) {
-      float user_util = 0, sys_util = 0;
-      int32_t op_id = iter->first;
+      total_op_id.emplace_back(iter->first);
+    }
 
-      for (auto thread_id : iter->second) {
-        ParseCpuInfo(op_id, thread_id, op_stat_);
-        user_util += (op_stat_[op_id][thread_id].user_stat_ - pre_op_stat_[op_id][thread_id].user_stat_) * 1.0 /
+    // iter all the op, and obtain the cpu utilization of each operator
+    for (auto op_id = -1; op_id < id_count; op_id++) {
+      float user_util = 0, sys_util = 0;
+//      int32_t op_id = iter->first;
+      auto iter = std::find(total_op_id.begin(), total_op_id.end(), op_id);
+      if (iter != total_op_id.end()) {
+        for (auto thread_id : op_thread[op_id]) {
+          ParseCpuInfo(op_id, thread_id, op_stat_);
+          user_util += (op_stat_[op_id][thread_id].user_stat_ - pre_op_stat_[op_id][thread_id].user_stat_) * 1.0 /
+                               (total_stat_ - pre_total_stat_) * 100;
+          sys_util += (op_stat_[op_id][thread_id].sys_stat_ - pre_op_stat_[op_id][thread_id].sys_stat_) * 1.0 /
                              (total_stat_ - pre_total_stat_) * 100;
-        sys_util += (op_stat_[op_id][thread_id].sys_stat_ - pre_op_stat_[op_id][thread_id].sys_stat_) * 1.0 /
-                           (total_stat_ - pre_total_stat_) * 100;
+        }
       }
       CpuOpUtil info;
       info.op_id = op_id;
@@ -273,8 +286,7 @@ Status OperatorCpu::SaveToFile(const std::string &file_path) {
 
   uint8_t index = 0;
   json OpWriter;
-  for (auto iter = op_thread.begin(); iter != op_thread.end(); iter++) {
-    int32_t op_id = iter->first;
+  for (auto op_id = -1; op_id < id_count; op_id++) {
     std::vector<uint8_t> user_util;
     std::vector<uint8_t> sys_util;
     std::transform(cpu_op_util_.begin(), cpu_op_util_.end(), std::back_inserter(user_util),
@@ -284,6 +296,7 @@ Status OperatorCpu::SaveToFile(const std::string &file_path) {
 
     json per_op_info = {{"metrics", {{"user_utilization", user_util}, {"sys_utilization", sys_util}}}, {"op_id", op_id}};
     OpWriter.emplace_back(per_op_info);
+    index++;
   }
   output["op_info"] = OpWriter;
 

@@ -119,6 +119,7 @@ class OperatorCpu : public BaseCpu {
   std::unordered_map<int32_t , std::vector<pid_t>> op_thread;
   std::unordered_map<int32_t, std::unordered_map<int64_t, CpuOpStat>> pre_op_stat_;
   uint64_t pre_total_stat_;
+  int32_t id_count = 0;
 };
 
 // Sampling cpu information
