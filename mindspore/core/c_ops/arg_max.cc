@@ -28,6 +28,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto x_rank = SizeToLong(x_shape.size());
   CheckAndConvertUtils::CheckInRange<int64_t>("argmax axis", axis, kIncludeLeft, {-x_rank, x_rank}, prim_name);
   axis = axis < 0 ? axis + x_rank : axis;
+  auto keep_dims = prim->get_keep_dims();
   std::vector<int64_t> out_shape;
   for (size_t i = 0; i < x_shape.size(); ++i) {
     if (SizeToLong(i) != axis) {
