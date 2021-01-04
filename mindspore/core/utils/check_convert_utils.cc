@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "utils/check_convert_utils.h"
 #include <utility>
-#include "abstract/abstract_value.h"
 #include <vector>
 #include <algorithm>
 #include <typeinfo>
+#include "abstract/abstract_value.h"
+#include "utils/check_convert_utils.h"
 #include "ir/dtype/type.h"
 #include "ir/dtype/tensor_type.h"
 #include "ir/dtype.h"
@@ -44,9 +44,9 @@ std::vector<int64_t> CheckAndConvertUtils::CheckPositiveVector(const std::string
   auto raise_message = [allow_four, prim_name, arg_value, arg_name]() -> void {
     std::ostringstream buffer;
     buffer << "For " << prim_name << " attr " << arg_name << " should be a positive vector of size two ";
-//    if (allow_four) {
-//      buffer << "or four ";
-//    }
+    //    if (allow_four) {
+    //      buffer << "or four ";
+    //    }
     buffer << " positive int64_t numbers , but got [";
     for (auto item : arg_value) {
       buffer << item << ",";
@@ -59,16 +59,16 @@ std::vector<int64_t> CheckAndConvertUtils::CheckPositiveVector(const std::string
       raise_message();
     }
   }
-//  if (arg_value.size() == 1) {
-//    return ret_four ? std::vector<int64_t>{1, 1, arg_value[0], arg_value[0]}
-//                    : std::vector<int64_t>{arg_value[0], arg_value[0]};
-//  }
-//  if (arg_value.size() == 2) {
-//    return ret_four ? std::vector<int64_t>{1, 1, arg_value[0], arg_value[1]} : arg_value;
-//  } else if (arg_value.size() == 4 && allow_four) {
-//    return ret_four ? arg_value : std::vector<int64_t>{arg_value[2], arg_value[3]};
-//  }
-//  raise_message();
+  //  if (arg_value.size() == 1) {
+  //    return ret_four ? std::vector<int64_t>{1, 1, arg_value[0], arg_value[0]}
+  //                    : std::vector<int64_t>{arg_value[0], arg_value[0]};
+  //  }
+  //  if (arg_value.size() == 2) {
+  //    return ret_four ? std::vector<int64_t>{1, 1, arg_value[0], arg_value[1]} : arg_value;
+  //  } else if (arg_value.size() == 4 && allow_four) {
+  //    return ret_four ? arg_value : std::vector<int64_t>{arg_value[2], arg_value[3]};
+  //  }
+  //  raise_message();
   return arg_value;
 }
 
@@ -93,7 +93,7 @@ std::string CheckAndConvertUtils::CheckString(const std::string &arg_name, const
 }
 
 int64_t CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int64_t arg_value, CompareEnum compare_operator,
-                                       int64_t match_value, const std::string &prim_name) {
+                                           int64_t match_value, const std::string &prim_name) {
   auto iter = kCompareMap.find(compare_operator);
   if (iter == kCompareMap.end()) {
     MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
@@ -196,27 +196,27 @@ TypeId CheckAndConvertUtils::CheckTensorTypeSame(const std::map<std::string, Typ
 
 void CheckAndConvertUtils::CheckTensorTypeValid(const std::string &type_name, const TypePtr type,
                                                 const std::set<TypeId> &check_list, const std::string &prim_name) {
-    MS_EXCEPTION_IF_NULL(type);
-    if (!type->isa<TensorType>()) {
-        MS_EXCEPTION(TypeError) << "The " << prim_name << "'s " << type_name << " input must be tensor type but got "
-                                << type->ToString();
+  MS_EXCEPTION_IF_NULL(type);
+  if (!type->isa<TensorType>()) {
+    MS_EXCEPTION(TypeError) << "The " << prim_name << "'s " << type_name << " input must be tensor type but got "
+                            << type->ToString();
+  }
+  auto tensor_type = type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto element = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(element);
+  std::ostringstream buffer;
+  if (check_list.find(element->type_id()) == check_list.end()) {
+    buffer << "type of " << type_name << " should be in [";
+    for (auto type_elem : check_list) {
+      buffer << TypeIdToType(type_elem)->ToString() << " ,";
     }
-    auto tensor_type = type->cast<TensorTypePtr>();
-    MS_EXCEPTION_IF_NULL(tensor_type);
-    auto element = tensor_type->element();
-    MS_EXCEPTION_IF_NULL(element);
-    std::ostringstream buffer;
-    if(check_list.find(element->type_id()) == check_list.end()) {
-        buffer << "type of " << type_name << " should be in [";
-        for (auto type_elem : check_list) {
-            buffer << TypeIdToType(type_elem)->ToString() << " ,";
-        }
-        buffer << "], but got " << type->ToString();
-        MS_EXCEPTION(TypeError) << buffer.str();
-    }
+    buffer << "], but got " << type->ToString();
+    MS_EXCEPTION(TypeError) << buffer.str();
+  }
 }
 
-void CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const TypePtr type_, 
+void CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const TypePtr type_,
                                          const std::set<TypePtr> &template_types, const std::string &prim_name) {
   MS_EXCEPTION_IF_NULL(type_);
   bool hit = false;
@@ -234,18 +234,18 @@ void CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const Typ
   if (!hit) {
     std::string type_str = type_->ToString();
     std::ostringstream buffer;
-    buffer << "For '" << prim_name << "', the type of `" << type_name <<"` should be subclass of";
+    buffer << "For '" << prim_name << "', the type of `" << type_name << "` should be subclass of";
     for (auto template_type : template_types) {
-      buffer << template_type->ToString()<< ",";
+      buffer << template_type->ToString() << ",";
     }
     buffer << "but got" << type_str << ".";
     MS_EXCEPTION(TypeError) << buffer.str();
   }
 }
 
-void CheckAndConvertUtils::CheckScalarOrTensorTypesSame(std::map<std::string, TypePtr> &args,
-                                  const std::set<TypePtr> &valid_values, const std::string &prim_name,
-                                  const bool allow_mix) {
+void CheckAndConvertUtils::CheckScalarOrTensorTypesSame(const std::map<std::string, TypePtr> &args,
+                                                        const std::set<TypePtr> &valid_values,
+                                                        const std::string &prim_name, const bool allow_mix) {
   std::vector<std::map<std::string, TypePtr>> check_results;
   for (auto &iter : args) {
     std::map<std::string, TypePtr> arg = {{iter.first, iter.second}};
@@ -254,17 +254,17 @@ void CheckAndConvertUtils::CheckScalarOrTensorTypesSame(std::map<std::string, Ty
 
   std::map<std::string, TypePtr> &arg_ = check_results[0];
   int64_t size = check_results.size();
-  for (int64_t it=1; it!=size; it++) {
+  for (int64_t it = 1; it != size; it++) {
     arg_ = _CheckTypeSame(arg_, check_results[it], prim_name, allow_mix);
   }
 }
 
-std::map<std::string, TypePtr> CheckAndConvertUtils:: _CheckArgumentType(std::map<std::string, TypePtr> &arg,
-                                                                       const std::set<TypePtr> &valid_values,
-                                                                       const std::string &prim_name) {
+std::map<std::string, TypePtr> CheckAndConvertUtils::_CheckArgumentType(const std::map<std::string, TypePtr> &arg,
+                                                                        const std::set<TypePtr> &valid_values,
+                                                                        const std::string &prim_name) {
   std::string arg_key = arg.begin()->first;
   TypePtr arg_val = arg.begin()->second;
-  
+
   if (arg_val->isa<TensorType>()) {
     auto arg_val_ = std::static_pointer_cast<TensorType>(arg_val);
     arg_val = arg_val_->element();
@@ -276,53 +276,57 @@ std::map<std::string, TypePtr> CheckAndConvertUtils:: _CheckArgumentType(std::ma
     buffer << "For '" << prim_name << "' , the `" << arg_key << "` should be in { ";
     for (auto valid_value : valid_values) {
       buffer << valid_value->ToString() << " },";
-      buffer << "but `" << arg_key << "`" << "is" << arg_val->ToString() << ".";
+      buffer << "but `" << arg_key << "`"
+             << "is" << arg_val->ToString() << ".";
     }
     MS_EXCEPTION(TypeError) << buffer.str();
   }
   return arg;
 }
 
-std::map<std::string, TypePtr> CheckAndConvertUtils::_CheckTypeSame(
-  std::map<std::string, TypePtr> &arg1, std::map<std::string, TypePtr> &arg2, const std::string &prim_name,
-  const bool allow_mix) {
+std::map<std::string, TypePtr> CheckAndConvertUtils::_CheckTypeSame(const std::map<std::string, TypePtr> &arg1,
+                                                                    const std::map<std::string, TypePtr> &arg2,
+                                                                    const std::string &prim_name,
+                                                                    const bool allow_mix) {
   std::string arg1_name = arg1.begin()->first;
   TypePtr arg1_type = arg1.begin()->second;
   std::string arg2_name = arg2.begin()->first;
   TypePtr arg2_type = arg2.begin()->second;
   bool except_flag = false;
-  
+
   if (arg1_type->isa<TensorType>() && arg2_type->isa<TensorType>()) {
     arg1_type = std::static_pointer_cast<TensorType>(arg1_type)->element();
     arg2_type = std::static_pointer_cast<TensorType>(arg2_type)->element();
-  } else if (allow_mix){
-    arg1_type = arg1_type->isa<TensorType>()? std::static_pointer_cast<TensorType>(arg1_type)->element() : arg1_type;
-    arg2_type = arg2_type->isa<TensorType>()? std::static_pointer_cast<TensorType>(arg2_type)->element() : arg2_type;
+  } else if (allow_mix) {
+    arg1_type = arg1_type->isa<TensorType>() ? std::static_pointer_cast<TensorType>(arg1_type)->element() : arg1_type;
+    arg2_type = arg2_type->isa<TensorType>() ? std::static_pointer_cast<TensorType>(arg2_type)->element() : arg2_type;
   } else {
     except_flag = true;
   }
-  
+
   if (except_flag || arg1_type != arg2_type) {
     std::ostringstream buffer;
-    buffer << "For '" << prim_name << "'" << "type of " << "`" << arg2_name << "` should be same as " << "`" <<
-      arg1_name << "`,";
-    buffer << "but `" << arg1_name << "` is " << arg1_type->ToString() << "and `" << arg2_name << "` is " <<
-      arg2_type->ToString() << ".";
+    buffer << "For '" << prim_name << "'"
+           << "type of "
+           << "`" << arg2_name << "` should be same as "
+           << "`" << arg1_name << "`,";
+    buffer << "but `" << arg1_name << "` is " << arg1_type->ToString() << "and `" << arg2_name << "` is "
+           << arg2_type->ToString() << ".";
     MS_EXCEPTION(TypeError) << buffer.str();
   }
   return arg1;
 }
 
 TypeId CheckAndConvertUtils::CheckTypeSame(const std::string &arg_name, const TypePtr arg_type,
-                                         const std::set<TypeId> &valid_type, const std::string &prim_name) {
+                                           const std::set<TypeId> &valid_type, const std::string &prim_name) {
   if (valid_type.empty()) {
     MS_EXCEPTION(ArgumentError) << "Trying to use the function to check a empty valid_type!";
   }
   std::set<TypeId> types_id;
   std::ostringstream buffer;
   TypeId arg_type_;
-  arg_type_ = arg_type->isa<TensorType>() ?
-    std::static_pointer_cast<TensorType>(arg_type)->generic_type_id():arg_type->type_id();
+  arg_type_ = arg_type->isa<TensorType>() ? std::static_pointer_cast<TensorType>(arg_type)->generic_type_id()
+                                          : arg_type->type_id();
 
   auto it = valid_type.find(arg_type_);
   if (it == valid_type.end()) {
@@ -331,7 +335,7 @@ TypeId CheckAndConvertUtils::CheckTypeSame(const std::string &arg_name, const Ty
       buffer << "{" << TypeIdLabel(type);
     }
     buffer << "},";
-    buffer << "but got " << arg_type->ToString() <<".";
+    buffer << "but got " << arg_type->ToString() << ".";
     MS_EXCEPTION(TypeError) << buffer.str();
   }
   return arg_type_;

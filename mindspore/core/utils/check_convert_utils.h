@@ -101,8 +101,7 @@ enum LshProjectionType : int64_t { UNKNOWN = 0, SPARSE = 1, DENSE = 2 };
 
 enum PaddingMode : int64_t { CONSTANT = 0, REFLECT = 1, SYMMETRIC = 2, MODE_RESERVED = 3 };
 
-namespace {
-const std::map<CompareEnum, std::function<bool(int64_t , int64_t)>> kCompareMap = {
+const std::map<CompareEnum, std::function<bool(int64_t, int64_t)>> kCompareMap = {
   {kEqual, [](int64_t num1, int64_t num2) -> bool { return num1 == num2; }},
   {kNotEqual, [](int64_t num1, int64_t num2) -> bool { return num1 != num2; }},
   {kLessThan, [](int64_t num1, int64_t num2) -> bool { return num1 < num2; }},
@@ -115,10 +114,10 @@ const std::map<CompareRange, std::function<bool(int64_t, std::pair<int64_t, int6
    [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 > range.first && num1 < range.second; }},
   {kIncludeLeft,
    [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 >= range.first && num1 < range.second; }},
-  {kIncludeRight,
-   [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 > range.first && num1 <= range.second; }},
   {kIncludeBoth,
-   [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 >= range.first && num1 <= range.second; }}};
+   [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 >= range.first && num1 <= range.second; }},
+  {kIncludeRight,
+   [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 > range.first && num1 <= range.second; }}};
 
 const std::map<CompareEnum, std::string> kCompareToString = {
   {kEqual, "equal "},          {kNotEqual, "not equal "},       {kLessThan, "less than "},
@@ -129,7 +128,6 @@ const std::map<CompareRange, std::pair<std::string, std::string>> kCompareRangeT
   {kIncludeLeft, {" in [", ")"}},
   {kIncludeRight, {"in (", "]"}},
   {kIncludeBoth, {"in [", "]"}}};
-}  // namespace
 
 class CheckAndConvertUtils {
  public:
@@ -140,8 +138,8 @@ class CheckAndConvertUtils {
                                  const std::set<std::string> &check_list, const std::string &prim_name);
 
   // TODO replace CheckInteger with CheckValue
-  static int64_t CheckInteger(const std::string &arg_name, int64_t arg_value, CompareEnum compare_operator, int64_t match_value,
-                          const std::string &prim_name);
+  static int64_t CheckInteger(const std::string &arg_name, int64_t arg_value, CompareEnum compare_operator,
+                              int64_t match_value, const std::string &prim_name);
 
   template <typename T>
   static T CheckValue(const std::string &arg_name, T arg_value, CompareEnum compare_operator, T match_value,
@@ -202,8 +200,9 @@ class CheckAndConvertUtils {
 
   static std::vector<int64_t> ConvertShapePtrToShape(const std::string &arg_name, const BaseShapePtr &shape,
                                                      const std::string &prim_name);
-  static void Check(const std::string &arg_name, int64_t arg_value, CompareEnum compare_type, const std::string &value_name,
-                    int64_t value, const std::string &prim_name = "", ExceptionType exception_type = ValueError);
+  static void Check(const std::string &arg_name, int64_t arg_value, CompareEnum compare_type,
+                    const std::string &value_name, int64_t value, const std::string &prim_name = "",
+                    ExceptionType exception_type = ValueError);
 
   template <typename T>
   static void Check(const std::string &arg_name, const std::vector<T> &arg_value, CompareEnum compare_type,
@@ -248,18 +247,19 @@ class CheckAndConvertUtils {
                                    const std::string &prim_name);
   static void CheckSubClass(const std::string &type_name, const TypePtr type, const std::set<TypePtr> &template_types,
                             const std::string &prim_name);
-  static void CheckScalarOrTensorTypesSame(std::map<std::string, TypePtr> &args, const std::set<TypePtr> &valid_values,
-                                           const std::string &prim_name, bool allow_mix = false);
+  static void CheckScalarOrTensorTypesSame(const std::map<std::string, TypePtr> &args,
+                                           const std::set<TypePtr> &valid_values, const std::string &prim_name,
+                                           bool allow_mix = false);
   static TypeId CheckTypeSame(const std::string &arg_name, const TypePtr arg_type, const std::set<TypeId> &valid_type,
                               const std::string &prim_name);
 
  private:
   static bool IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2);
-  static std::map<std::string, TypePtr> _CheckArgumentType(std::map<std::string, TypePtr> &arg,
+  static std::map<std::string, TypePtr> _CheckArgumentType(const std::map<std::string, TypePtr> &arg,
                                                            const std::set<TypePtr> &valid_values,
                                                            const std::string &prim_name);
-  static std::map<std::string, TypePtr> _CheckTypeSame(std::map<std::string, TypePtr> &arg1,
-                                                       std::map<std::string, TypePtr> &arg2,
+  static std::map<std::string, TypePtr> _CheckTypeSame(const std::map<std::string, TypePtr> &arg1,
+                                                       const std::map<std::string, TypePtr> &arg2,
                                                        const std::string &prim_name, const bool allow_mix);
 };
 }  // namespace mindspore
