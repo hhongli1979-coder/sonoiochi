@@ -1,16 +1,17 @@
-Ê¹ÓÃ»ùÓÚASTµÄ·½°¸½øĞĞ½Å±¾Ç¨ÒÆ£¬½«PytorchÄ£ĞÍÎÄ¼ş×ª»»ÎªMindSporeÄ£ĞÍÎÄ¼ş£¬ÔÙÓÃMindSpore¹ÙÍøÖĞµÄ Ëã×ÓÆ¥Åä ==> APIÓ³ÉäÀ´ĞŞ¸Ä²»Ö§³ÖµÄËã×Ó¡£
+ä½¿ç”¨åŸºäºASTçš„æ–¹æ¡ˆè¿›è¡Œè„šæœ¬è¿ç§»ï¼Œå°†Pytorchæ¨¡å‹æ–‡ä»¶è½¬æ¢ä¸ºMindSporeæ¨¡å‹æ–‡ä»¶ï¼Œå†ç”¨MindSporeå®˜ç½‘ä¸­çš„ ç®—å­åŒ¹é… ==> APIæ˜ å°„ æ¥ä¿®æ”¹ä¸æ”¯æŒçš„ç®—å­ã€‚
+ä½¿ç”¨çš„Pytorchæ–‡ä»¶æ¥è‡ªhttps://github.com/kevin-ssy/FishNetã€‚
 
-Ê¹ÓÃhymenopteraÊı¾İ¼¯½øĞĞÑéÖ¤£¬Êı¾İ¼¯ÎÄ¼ş¼ĞÏÂ°üÀ¨trainÎÄ¼ş¼ĞºÍtestÎÄ¼ş¼Ğ£¬·Ö±ğ´æ·ÅÑµÁ·¼¯Êı¾İºÍ²âÊÔ¼¯Êı¾İ¡£¸ÃÊı¾İ¼¯µÄÏÂÔØÁ´½ÓÎª
-https://download.pytorch.org/tutorial/hymenoptera_data.zip£¬ÒªÇóÍ¼Æ¬ºó×ºÃûÎª¡°.jpg¡±»ò".jpeg"»ò".JPEG"¡£
+ä½¿ç”¨hymenopteraæ•°æ®é›†è¿›è¡ŒéªŒè¯ï¼Œæ•°æ®é›†æ–‡ä»¶å¤¹ä¸‹åŒ…æ‹¬trainæ–‡ä»¶å¤¹å’Œtestæ–‡ä»¶å¤¹ï¼Œåˆ†åˆ«å­˜æ”¾è®­ç»ƒé›†æ•°æ®å’Œæµ‹è¯•é›†æ•°æ®ã€‚è¯¥æ•°æ®é›†çš„ä¸‹è½½é“¾æ¥ä¸º
+https://download.pytorch.org/tutorial/hymenoptera_data.zipï¼Œè¦æ±‚å›¾ç‰‡åç¼€åä¸ºâ€œ.jpgâ€æˆ–".jpeg"æˆ–".JPEG"ã€‚
 
 
-main.pyÊÇÑµÁ·½Å±¾ÎÄ¼ş£¬whole_model_own_ms_gai.pyÊÇÄ£ĞÍÎÄ¼ş¡£
+main.pyæ˜¯è®­ç»ƒè„šæœ¬æ–‡ä»¶ï¼Œwhole_model_own_ms_gai.pyæ˜¯æ¨¡å‹æ–‡ä»¶ã€‚ç”¨åŠ¨æ€å›¾æ¨¡å¼è®­ç»ƒå¯ä»¥æˆåŠŸè¿è¡Œï¼Œç”¨é™æ€å›¾æ¨¡å¼ä¼šæœ‰é—®é¢˜ã€‚
 
-ÔËĞĞ³ÌĞòµÄÃüÁîÎª£ºbash train.sh£¬»òÕß£º
+è¿è¡Œç¨‹åºçš„å‘½ä»¤ä¸ºï¼šbash train.shï¼Œæˆ–è€…ï¼š
 python3.7 main.py \
             --hymenoptera_path "./hymenoptera_data" \
             --epochs 1 \
             --lr 0.01 \
             --class_num 2
 
-ÆäÖĞhymenoptera_pathÎªhymenopteraÊı¾İ¼¯ËùÔÚÂ·¾¶£¬Ò²¿ÉÒÔÓÃImageNetÊı¾İ¼¯¡£
+å…¶ä¸­hymenoptera_pathä¸ºhymenopteraæ•°æ®é›†æ‰€åœ¨è·¯å¾„ï¼Œä¹Ÿå¯ä»¥ç”¨ImageNetæ•°æ®é›†ã€‚
