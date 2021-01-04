@@ -34,10 +34,9 @@ def parse_args():
     parser = argparse.ArgumentParser('mindspore FCN8s eval')
 
     # val data
-    parser.add_argument('--data_root', type=str, default='/data/workspace/mindspore_dataset/VOCdevkit/VOC2012/', help='root path of val data')
+    parser.add_argument('--data_root', type=str, default='../VOCdevkit/VOC2012/', help='root path of val data')
     parser.add_argument('--batch_size', type=int, default=16, help='batch size')
-    #parser.add_argument('--data_lst', type=str, default='/data/workspace/mindspore_dataset/seg11valid.txt', help='list of val data')
-    parser.add_argument('--data_lst', type=str, default='/data/workspace/mindspore_dataset/VOCdevkit/VOC2012/ImageSets/Segmentation/val.txt', help='list of val data')
+    parser.add_argument('--data_lst', type=str, default='../VOCdevkit/VOC2012/ImageSets/Segmentation/val.txt', help='list of val data')
     parser.add_argument('--crop_size', type=int, default=512, help='crop size')
     parser.add_argument('--image_mean', type=list, default=[103.53, 116.28, 123.675], help='image mean')
     parser.add_argument('--image_std', type=list, default=[57.375, 57.120, 58.395], help='image std')
