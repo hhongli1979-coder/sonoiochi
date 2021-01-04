@@ -378,8 +378,8 @@ TypePtr StringToType(const std::string &type_name) {
     type = ListStrToType(type_name);
   } else if (type_name.compare(0, strlen("Tuple"), "Tuple") == 0) {
     type = TupleStrToType(type_name);
-  } else if (type_name == "Slice") {
-    type = std::make_shared<Slice>();
+  } else if (type_name == "Slice_") {
+    type = std::make_shared<Slice_>();
   } else if (type_name == "Dictionary") {
     type = std::make_shared<Dictionary>();
   } else if (type_name == "String") {
@@ -457,6 +457,6 @@ const TypePtr kString = std::make_shared<String>();
 const TypePtr kList = std::make_shared<List>();
 const TypePtr kTuple = std::make_shared<Tuple>();
 const TypePtr kDict = std::make_shared<Dictionary>();
-const TypePtr kSlice = std::make_shared<Slice>();
+const TypePtr kSlice = std::make_shared<Slice_>();
 const TypePtr kKeyword = std::make_shared<Keyword>();
 }  // namespace mindspore

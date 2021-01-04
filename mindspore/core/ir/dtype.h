@@ -82,14 +82,14 @@ class Keyword : public Object {
 };
 using KeywordPtr = std::shared_ptr<Keyword>;
 
-class Slice : public Object {
+class Slice_ : public Object {
  public:
-  Slice() : Object(kObjectTypeSlice), start_(nullptr), stop_(nullptr), step_(nullptr) {}
-  Slice(const TypePtr &start, const TypePtr &stop, const TypePtr &step)
+  Slice_() : Object(kObjectTypeSlice), start_(nullptr), stop_(nullptr), step_(nullptr) {}
+  Slice_(const TypePtr &start, const TypePtr &stop, const TypePtr &step)
       : Object(kObjectTypeSlice, false), start_(start), stop_(stop), step_(step) {}
 
-  ~Slice() override = default;
-  MS_DECLARE_PARENT(Slice, Object)
+  ~Slice_() override = default;
+  MS_DECLARE_PARENT(Slice_, Object)
 
   TypeId generic_type_id() const override { return kObjectTypeSlice; }
   TypePtr DeepCopy() const override;
@@ -107,7 +107,7 @@ class Slice : public Object {
   TypePtr stop_;
   TypePtr step_;
 };
-using SlicePtr = std::shared_ptr<Slice>;
+using SlicePtr = std::shared_ptr<Slice_>;
 
 class Function : public Object {
  public:
