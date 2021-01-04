@@ -48,6 +48,10 @@ int StridedSliceCPUKernel::ReSize() {
     return RET_ERROR;
   }
   param_ = reinterpret_cast<StridedSliceParameter *>(op_parameter_);
+  memcpy(param_->begins_, in_tensors_.at(1)->data_c(), in_tensors_.at(1)->Size());
+  memcpy(param_->ends_, in_tensors_.at(2)->data_c(), in_tensors_.at(2)->Size());
+  memcpy(param_->strides_, in_tensors_.at(3)->data_c(), in_tensors_.at(3)->Size());
+  param_->num_axes_ = in_tensors_.at(1)->Size();
   return RET_OK;
 }
 

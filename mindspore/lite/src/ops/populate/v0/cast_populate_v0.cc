@@ -23,7 +23,6 @@ namespace lite {
 namespace {
 OpParameter *PopulateCastParameter(const void *prim) {
   auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
-  auto cast_prim = primitive->value_as_Cast();
   CastParameter *cast_param = reinterpret_cast<CastParameter *>(malloc(sizeof(CastParameter)));
   if (cast_param == nullptr) {
     MS_LOG(ERROR) << "malloc CastParameter failed.";
@@ -31,9 +30,6 @@ OpParameter *PopulateCastParameter(const void *prim) {
   }
   memset(cast_param, 0, sizeof(CastParameter));
   cast_param->op_parameter_.type_ = primitive->value_type();
-
-  cast_param->src_type_ = cast_prim->srcT();
-  cast_param->dst_type_ = cast_prim->dstT();
   return reinterpret_cast<OpParameter *>(cast_param);
 }
 }  // namespace

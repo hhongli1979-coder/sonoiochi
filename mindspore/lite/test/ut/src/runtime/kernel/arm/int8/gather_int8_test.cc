@@ -36,7 +36,6 @@ TEST_F(TestGatherInt8, GatherTest) {
   GatherParameter op_param;
   op_param.op_parameter_.type_ = schema::PrimitiveType_Gather;
   op_param.axis_ = 0;
-  op_param.batchDims_ = 1;
   std::vector<int> shape = {2, 1, 3, 2};
 
   lite::QuantArg input_quant_arg;

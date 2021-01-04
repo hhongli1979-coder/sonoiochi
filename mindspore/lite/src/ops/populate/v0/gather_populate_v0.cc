@@ -38,7 +38,6 @@ OpParameter *PopulateGatherParameter(const void *prim) {
     return nullptr;
   }
   gather_param->axis_ = gather_prim->axis();
-  gather_param->batchDims_ = gather_prim->batchDims();
   return reinterpret_cast<OpParameter *>(gather_param);
 }
 }  // namespace
