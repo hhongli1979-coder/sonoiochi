@@ -26,39 +26,6 @@ size_t get_element_num(const std::vector<size_t> &shape) {
   }
   return size;
 }
-
-template <typename T, typename I>
-void CopyTask(size_t cur, std::vector<size_t> *pos, T *input, I *index, const int &dim, T *output,
-              const std::vector<size_t> &output_shape, const std::vector<size_t> &out_cargo_size,
-              const std::vector<size_t> &input_cargo_size, bool reverse) {
-  for (size_t i = 0; i < output_shape[cur]; ++i) {
-    (*pos)[cur] = i;
-    if (cur == output_shape.size() - 1) {
-      size_t input_offset = 0;
-      size_t out_offset = 0;
-      // out offset
-      for (size_t j = 0; j < output_shape.size(); ++j) {
-        out_offset += (*pos)[j] * out_cargo_size[j];
-      }
-      // input offset
-      size_t cur_index = (*pos)[dim];
-      (*pos)[dim] = index[out_offset];
-      for (size_t j = 0; j < output_shape.size(); ++j) {
-        input_offset += (*pos)[j] * input_cargo_size[j];
-      }
-      // do copy
-      if (reverse) {
-        input[input_offset] = output[out_offset];
-      } else {
-        output[out_offset] = input[input_offset];
-      }
-      (*pos)[dim] = cur_index;
-    } else {
-      // CopyTask
-      CopyTask(cur + 1, pos, input, index, dim, output, output_shape, out_cargo_size, input_cargo_size, reverse);
-    }
-  }
-}
 }  // namespace
 
 template <typename T, typename I>
@@ -71,6 +38,22 @@ void GatherDCPUKernel<T, I>::InitKernel(const CNodePtr &kernel_node) {
                       << ", and index: " << index_shape_.size() << " should be equal";
   }
   output_shape_ = index_shape_;
+}
+
+template <typename T, typename I>
+void shard_gather(const T *input, const I *index, T *output, const size_t dim_before_axis,
+                  const size_t dim_at_axis_input, const size_t dim_at_axis_output, const size_t dim_after_axis) {
+  int dim_size = dim_at_axis_output * dim_after_axis;
+  int dim_out = dim_at_axis_input * dim_after_axis;
+  size_t num = dim_before_axis * dim_at_axis_output * dim_after_axis;
+  auto task = [&](size_t start, size_t end) {
+    for (size_t id = start; id < end; ++id) {
+      size_t j_read = static_cast<size_t>(index[id]);
+      size_t read_id = id / dim_size * dim_out + j_read * dim_after_axis + id % dim_after_axis;
+      output[id] = input[read_id];
+    }
+  };
+  CPUKernelUtils::ParallelFor(task, num);
 }
 
 template <typename T, typename I>
@@ -115,20 +98,22 @@ bool GatherDCPUKernel<T, I>::Launch(const std::vector<kernel::AddressPtr> &input
     }
   }
 
-  // out_cargo_size
-  std::vector<size_t> out_cargo_size = std::vector<size_t>(output_shape_.size(), 1);
-  for (int i = out_cargo_size.size() - 2; i >= 0; --i) {
-    out_cargo_size[i] = output_shape_[i + 1] * out_cargo_size[i + 1];
+  size_t dims_[4] = {};
+  size_t dim_before_axis = 1;
+  for (int i = 0; i < dim[0]; ++i) {
+    dim_before_axis *= output_shape_[i];
   }
-  // input_cargo_size
-  std::vector<size_t> input_cargo_size = std::vector<size_t>(input_shape_.size(), 1);
-  for (int i = input_cargo_size.size() - 2; i >= 0; --i) {
-    input_cargo_size[i] = input_shape_[i + 1] * input_cargo_size[i + 1];
+  size_t dim_at_axis_input = input_shape_[dim[0]];
+  size_t dim_at_axis_output = output_shape_[dim[0]];
+  size_t dim_after_axis = 1;
+  for (size_t i = static_cast<int>(dim[0]) + 1; i < output_shape_.size(); i++) {
+    dim_after_axis *= output_shape_[i];
   }
-  // copy task
-  std::vector<size_t> pos(index_shape_.size(), 0);
-  int copy_dim = *dim;
-  CopyTask<T, I>(0, &pos, input, index, copy_dim, output, output_shape_, out_cargo_size, input_cargo_size, false);
+  dims_[0] = dim_before_axis;
+  dims_[1] = dim_at_axis_input;
+  dims_[2] = dim_at_axis_output;
+  dims_[3] = dim_after_axis;
+  shard_gather(input, index, output, dims_[0], dims_[1], dims_[2], dims_[3]);
   return true;
 }
 }  // namespace kernel

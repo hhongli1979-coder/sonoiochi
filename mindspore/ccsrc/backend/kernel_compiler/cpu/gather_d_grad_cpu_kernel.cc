@@ -26,35 +26,6 @@ size_t get_element_num(const std::vector<size_t> &shape) {
   }
   return size;
 }
-
-template <typename I, typename T>
-void GatherDGradCopyTask(size_t cur, std::vector<size_t> *pos, T *input, I *index, const int &dim, T *output,
-                         const std::vector<size_t> &output_shape, const std::vector<size_t> &out_cargo_size,
-                         const std::vector<size_t> &input_cargo_size) {
-  for (size_t i = 0; i < output_shape[cur]; ++i) {
-    (*pos)[cur] = i;
-    if (cur == output_shape.size() - 1) {
-      size_t input_offset = 0;
-      size_t out_offset = 0;
-      // out offset
-      for (size_t j = 0; j < output_shape.size(); ++j) {
-        out_offset += (*pos)[j] * out_cargo_size[j];
-      }
-      // input offset
-      size_t cur_index = (*pos)[dim];
-      (*pos)[dim] = index[out_offset];
-      for (size_t j = 0; j < output_shape.size(); ++j) {
-        input_offset += (*pos)[j] * input_cargo_size[j];
-      }
-      // do copy
-      input[input_offset] += output[out_offset];
-      (*pos)[dim] = cur_index;
-    } else {
-      // CopyTask
-      GatherDGradCopyTask(cur + 1, pos, input, index, dim, output, output_shape, out_cargo_size, input_cargo_size);
-    }
-  }
-}
 }  // namespace
 
 template <typename I, typename T>
@@ -66,6 +37,22 @@ void GatherDGradCPUKernel<I, T>::InitKernel(const CNodePtr &kernel_node) {
   }
   axis_ = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, DIM);
   output_shape_ = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+}
+
+template <typename T, typename S>
+void shard_gather_grad(const T *index, const S *grad, S *output, const size_t dim_before_axis,
+                       const size_t dim_at_axis_input, const size_t dim_at_axis_output, const size_t dim_after_axis) {
+  int dim_size = dim_at_axis_input * dim_after_axis;
+  int dim_out = dim_at_axis_output * dim_after_axis;
+  size_t num = dim_before_axis * dim_at_axis_input * dim_after_axis;
+  auto task = [&](size_t start, size_t end) {
+    for (size_t id = start; id < end; ++id) {
+      size_t j_read = static_cast<size_t>(index[id]);
+      size_t read_id = id / dim_size * dim_out + j_read * dim_after_axis + id % dim_after_axis;
+      output[read_id] += grad[id];
+    }
+  };
+  CPUKernelUtils::ParallelFor(task, num);
 }
 
 template <typename I, typename T>
@@ -111,20 +98,22 @@ bool GatherDGradCPUKernel<I, T>::Launch(const std::vector<kernel::AddressPtr> &i
   auto out_size = get_element_num(output_shape_);
   memset_s(out, out_size * sizeof(T), 0x00, out_size * sizeof(T));
 
-  // out_cargo_size
-  std::vector<size_t> out_cargo_size = std::vector<size_t>(output_shape_.size(), 1);
-  for (int i = out_cargo_size.size() - 2; i >= 0; --i) {
-    out_cargo_size[i] = output_shape_[i + 1] * out_cargo_size[i + 1];
+  size_t dims_[4] = {};
+  size_t dim_before_axis = 1;
+  for (int i = 0; i < axis_; ++i) {
+    dim_before_axis *= output_shape_[i];
   }
-  // input_cargo_size
-  std::vector<size_t> input_cargo_size = std::vector<size_t>(input_shape_.size(), 1);
-  for (int i = input_cargo_size.size() - 2; i >= 0; --i) {
-    input_cargo_size[i] = input_shape_[i + 1] * input_cargo_size[i + 1];
+  size_t dim_at_axis_input = input_shape_[axis_];
+  size_t dim_at_axis_output = output_shape_[axis_];
+  size_t dim_after_axis = 1;
+  for (size_t i = static_cast<int>(axis_) + 1; i < output_shape_.size(); i++) {
+    dim_after_axis *= output_shape_[i];
   }
-
-  // copy task
-  std::vector<size_t> pos(index_shape_.size(), 0);
-  GatherDGradCopyTask<I, T>(0, &pos, out, index, axis_, input, index_shape_, input_cargo_size, out_cargo_size);
+  dims_[0] = dim_before_axis;
+  dims_[1] = dim_at_axis_input;
+  dims_[2] = dim_at_axis_output;
+  dims_[3] = dim_after_axis;
+  shard_gather_grad(index, input, out, dims_[0], dims_[1], dims_[2], dims_[3]);
   return true;
 }
 }  // namespace kernel
