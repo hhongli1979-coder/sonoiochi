@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-#include "c_ops/fusion/conv2d_backprop_input_fusion.h"
+#include <vector>
 #include <string>
+
+#include "c_ops/fusion/conv2d_backprop_input_fusion.h"
 #include "c_ops/op_utils.h"
 
 namespace mindspore {

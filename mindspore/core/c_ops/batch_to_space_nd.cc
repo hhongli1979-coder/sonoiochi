@@ -66,7 +66,7 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
 }
 }  // namespace
 
-void BatchToSpaceND::set_crops(std::vector<std::vector<int64_t>> &crops) {
+void BatchToSpaceND::set_crops(std::vector<std::vector<int64_t>> crops) {
   CheckAndConvertUtils::CheckInteger(kCrops, crops.size(), kEqual, 2, this->name());
   int64_t h = crops.size();
   int64_t w = crops[0].size();
@@ -99,7 +99,7 @@ std::vector<int64_t> BatchToSpaceND::get_block_shape() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
-void BatchToSpaceND::Init(std::vector<int64_t> block_shape, std::vector<std::vector<int64_t>> &crops) {
+void BatchToSpaceND::Init(std::vector<int64_t> block_shape, std::vector<std::vector<int64_t>> crops) {
   this->set_crops(crops);
   this->set_block_shape(block_shape);
 }

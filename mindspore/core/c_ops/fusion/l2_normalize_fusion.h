@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_L2NORMALIZE_FUSION_H_
 #define MINDSPORE_CORE_C_OPS_L2NORMALIZE_FUSION_H_
+#include <vector>
+
 #include "c_ops/l2_normalize.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"

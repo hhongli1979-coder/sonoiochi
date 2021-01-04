@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <map>
+#include <string>
 #include "c_ops/batch_norm_fold.h"
 #include "c_ops/op_utils.h"
 

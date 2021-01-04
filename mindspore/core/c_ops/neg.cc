@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
+
 #include "c_ops/neg.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"

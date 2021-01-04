@@ -13,6 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <map>
+#include <string>
+#include <vector>
+#include <memory>
 #include "c_ops/exp.h"
 #include "c_ops/op_utils.h"
 

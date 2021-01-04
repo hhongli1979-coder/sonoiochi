@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
-#include "c_ops/abs.h"
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <set>
+#include <map>
 #include <vector>
+#include "c_ops/abs.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

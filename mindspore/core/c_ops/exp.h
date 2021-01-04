@@ -16,6 +16,10 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_EXP_H_
 #define MINDSPORE_CORE_C_OPS_EXP_H_
+#include <vector>
+#include <memory>
+#include <string>
+
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"

@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <set>
+
 #include "c_ops/atan.h"
 
 namespace mindspore {

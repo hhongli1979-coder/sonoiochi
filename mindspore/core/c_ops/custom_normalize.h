@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CORE_C_OPS_CUSTOMNORMALIZE_H_
 #define MINDSPORE_CORE_C_OPS_CUSTOMNORMALIZE_H_
 #include <memory>
+#include <vector>
 
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"

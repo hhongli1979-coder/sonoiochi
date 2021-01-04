@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <functional>
+
 #include "c_ops/tensor_list_stack.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"

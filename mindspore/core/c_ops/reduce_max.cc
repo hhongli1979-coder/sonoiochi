@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
+#include <memory>
+
 #include "c_ops/reduce_max.h"
 #include "c_ops/op_utils.h"
-#include <memory>
 
 namespace mindspore {
 void ReduceMax::Init(const bool keep_dims) { this->set_keep_dims(keep_dims); }

@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+#include <set>
+#include <vector>
+#include <memory>
+
 #include "c_ops/asin.h"
 
 namespace mindspore {

@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <string>
+#include <vector>
 
 #include "c_ops/fusion/conv2d_fusion.h"
 #include <string>

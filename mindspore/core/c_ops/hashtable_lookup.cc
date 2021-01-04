@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
+
 #include "c_ops/hashtable_lookup.h"
 #include "utils/check_convert_utils.h"
 

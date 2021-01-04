@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+#include <set>
+#include <map>
+#include <string>
+#include <vector>
+
 #include "c_ops/smooth_l1_loss.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"

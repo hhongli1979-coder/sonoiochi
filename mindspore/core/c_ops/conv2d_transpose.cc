@@ -18,6 +18,7 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include <set>
 
 #include "c_ops/conv2d_transpose.h"
 

@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CORE_C_OPS_BINARY_CROSS_ENTROPY_H_
 #define MINDSPORE_CORE_C_OPS_BINARY_CROSS_ENTROPY_H_
 #include <string>
+#include <vector>
+#include <memory>
 
 #include "c_ops/primitive_c.h"
 #include "c_ops/op_utils.h"

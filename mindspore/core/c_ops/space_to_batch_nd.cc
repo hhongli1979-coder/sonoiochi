@@ -64,7 +64,7 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
 }
 }  // namespace
 
-void SpaceToBatchND::set_paddings(std::vector<std::vector<int64_t>> &paddings) {
+void SpaceToBatchND::set_paddings(std::vector<std::vector<int64_t>> paddings) {
   CheckAndConvertUtils::CheckInteger(kPaddings, paddings.size(), kEqual, 2, this->name());
   int64_t h = paddings.size();
   int64_t w = paddings[0].size();
@@ -97,7 +97,7 @@ std::vector<int64_t> SpaceToBatchND::get_block_shape() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
-void SpaceToBatchND::Init(std::vector<int64_t> block_shape, std::vector<std::vector<int64_t>> &paddings) {
+void SpaceToBatchND::Init(std::vector<int64_t> block_shape, const std::vector<std::vector<int64_t>> paddings) {
   this->set_paddings(paddings);
   this->set_block_shape(block_shape);
 }

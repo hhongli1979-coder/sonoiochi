@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+#include <map>
+#include <string>
+#include <vector>
+
 #include "c_ops/merge.h"
 #include "c_ops/op_utils.h"
 

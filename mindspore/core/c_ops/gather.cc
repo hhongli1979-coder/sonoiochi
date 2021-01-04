@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-#include "c_ops/gather.h"
+#include <set>
 #include <memory>
+#include "c_ops/gather.h"
 
 namespace mindspore {
 AbstractBasePtr GatherInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

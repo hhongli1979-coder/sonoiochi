@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <set>
+
 #include "c_ops/op_utils.h"
 #include "c_ops/reverse_v2.h"
 

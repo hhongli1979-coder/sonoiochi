@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <set>
+
 #include "c_ops/non_max_suppression.h"
 
 namespace mindspore {

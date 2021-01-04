@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
-#include "c_ops/ceil.h"
+#include <set>
 #include <algorithm>
 #include <memory>
 #include <vector>
+
+#include "c_ops/ceil.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"

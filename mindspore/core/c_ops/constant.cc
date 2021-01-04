@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+#include <map>
+#include <string>
+#include <memory>
+
 #include "c_ops/constant.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
