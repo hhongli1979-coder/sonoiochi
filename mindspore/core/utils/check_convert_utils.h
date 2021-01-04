@@ -42,6 +42,23 @@ enum CompareRange {
   kIncludeRight = 3,    // (a,b]
   kIncludeBoth = 4,     // [a,b]
 };
+enum Format : int64_t {
+  NCHW = 0,
+  NHWC = 1,
+  NHWC4 = 2,
+  HWKC = 3,
+  HWCK = 4,
+  KCHW = 5,
+  CKHW = 6,
+  KHWC = 7,
+  CHWK = 8,
+  HW = 9,
+  HW4 = 10,
+  NC = 11,
+  NC4 = 12,
+  NC4HW4 = 13,
+  NUM_OF_FORMAT = 14
+};
 enum ActivationType : int64_t {
   NO_ACTIVATION = 0,
   RELU = 1,
@@ -62,24 +79,28 @@ enum ActivationType : int64_t {
   HARD_TANH = 16,
   SIGN = 17,
   SWISH = 18,
-  UNKNOW = 19,
+  GELU = 19,
+  UNKNOW = 20
 };
-enum Format : int64_t {
-  NCHW = 0,
-  NHWC = 1,
-  NHWC4 = 2,
-  HWKC = 3,
-  HWCK = 4,
-  KCHW = 5,
-  CKHW = 6,
-  KHWC = 7,
-  CHWK = 8,
-  HW = 9,
-  HW4 = 10,
-  NC = 11,
-  NC4 = 12,
-  NC4HW4 = 13,
-  NUM_OF_FORMAT = 14
+enum ReduceMode : int64_t {
+  Reduce_Mean = 0,
+  Reduce_Max = 1,
+  Reduce_Min = 2,
+  Reduce_Prod = 3,
+  Reduce_Sum = 4,
+  Reduce_Sum_Square = 5,
+  Reduce_ASum = 6,
+  Reduce_All = 7
+};
+enum ReduceType : int64_t {
+  REDUCE_MAX = 0,
+  REDUCE_MEAN = 1,
+  REDUCE_ALL = 2,
+  REDUCE_ANY = 3,
+  REDUCE_LOG_SUM_EXP = 4,
+  REDUCE_PROD = 5,
+  REDUCE_SUM = 6,
+  REDUCE_UNKNOW = 7,
 };
 enum EltwiseMode : int64_t { PROD = 0, SUM = 1, MAXIMUM = 2, ELTWISEMODE_UNKNOW = 3 };
 
