@@ -33,6 +33,14 @@ class TestRange : public UT::Common {
 TEST_F(TestRange, test_cops_range1) {
   auto range = std::make_shared<Range>();
   range->Init(1, 3, 34, 4);
+  EXPECT_EQ(range->get_d_type(), 1);
+  EXPECT_EQ(range->get_start(), 3);
+  EXPECT_EQ(range->get_limit(), 34);
+  EXPECT_EQ(range->get_delta(), 4);
+  range->set_d_type(1);
+  range->set_start(3);
+  range->set_limit(34);
+  range->set_delta(4);
   auto abstract = range->Infer({});
   MS_EXCEPTION_IF_NULL(abstract);
   EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
@@ -52,11 +60,23 @@ TEST_F(TestRange, test_cops_range1) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
   EXPECT_EQ(shape_vec.size(), 1);
   EXPECT_EQ(shape_vec[0], 8);
+  EXPECT_EQ(range->get_d_type(), 1);
+  EXPECT_EQ(range->get_start(), 3);
+  EXPECT_EQ(range->get_limit(), 34);
+  EXPECT_EQ(range->get_delta(), 4);
 }
 
 TEST_F(TestRange, test_cops_range2) {
   auto range = std::make_shared<Range>();
   range->Init(1, 1, 1, 1);
+  EXPECT_EQ(range->get_d_type(), 1);
+  EXPECT_EQ(range->get_start(), 1);
+  EXPECT_EQ(range->get_limit(), 1);
+  EXPECT_EQ(range->get_delta(), 1);
+  range->set_d_type(1);
+  range->set_start(1);
+  range->set_limit(1);
+  range->set_delta(1);
   auto tensor_x1 = std::make_shared<tensor::Tensor>(kNumberTypeFloat32, std::vector<int64_t>{1});
   auto tensor_x2 = std::make_shared<tensor::Tensor>(kNumberTypeFloat32, std::vector<int64_t>{1});
   auto tensor_x3 = std::make_shared<tensor::Tensor>(kNumberTypeFloat32, std::vector<int64_t>{1});
@@ -94,5 +114,9 @@ TEST_F(TestRange, test_cops_range2) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
   EXPECT_EQ(shape_vec.size(), 1);
   EXPECT_EQ(shape_vec[0], 14);
+  EXPECT_EQ(range->get_d_type(), 1);
+  EXPECT_EQ(range->get_start(), 1);
+  EXPECT_EQ(range->get_limit(), 1);
+  EXPECT_EQ(range->get_delta(), 1);
 }
 }  // namespace mindspore
