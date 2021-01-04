@@ -55,27 +55,27 @@ bool Keyword::operator==(const Type &other) const {
 
 std::string Keyword::DumpText() const { return ToString(); }
 
-TypePtr Slice_::DeepCopy() const {
+TypePtr Slice::DeepCopy() const {
   if (IsGeneric()) {
-    return std::make_shared<Slice_>();
+    return std::make_shared<Slice>();
   } else {
     MS_EXCEPTION_IF_NULL(start_);
     MS_EXCEPTION_IF_NULL(stop_);
     MS_EXCEPTION_IF_NULL(step_);
-    auto copy = std::make_shared<Slice_>(start_->DeepCopy(), stop_->DeepCopy(), step_->DeepCopy());
+    auto copy = std::make_shared<Slice>(start_->DeepCopy(), stop_->DeepCopy(), step_->DeepCopy());
     return copy;
   }
 }
 
-std::string Slice_::ToString() const {
+std::string Slice::ToString() const {
   std::ostringstream buffer;
   if (IsGeneric()) {
-    buffer << "Slice_";
+    buffer << "Slice";
   } else {
     MS_EXCEPTION_IF_NULL(start_);
     MS_EXCEPTION_IF_NULL(stop_);
     MS_EXCEPTION_IF_NULL(step_);
-    buffer << "Slice_[";
+    buffer << "Slice[";
     buffer << start_->ToString() << " : ";
     buffer << stop_->ToString() << " : ";
     buffer << step_->ToString();
@@ -84,15 +84,15 @@ std::string Slice_::ToString() const {
   return buffer.str();
 }
 
-bool Slice_::operator==(const Type &other) const {
+bool Slice::operator==(const Type &other) const {
   if (!IsSameObjectType(*this, other)) {
     return false;
   }
-  auto other_slice = static_cast<const Slice_ &>(other);
+  auto other_slice = static_cast<const Slice &>(other);
   return (*start_ == *other_slice.start_ && *stop_ == *other_slice.stop_ && *step_ == *other_slice.step_);
 }
 
-std::string Slice_::DumpText() const { return ToString(); }
+std::string Slice::DumpText() const { return ToString(); }
 
 Function::Function() : Object(kObjectTypeFunction) {
   args_ = std::vector<TypePtr>();
