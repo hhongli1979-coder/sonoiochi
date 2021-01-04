@@ -45,5 +45,30 @@ void ResizeBilinear::Init(const std::vector<int64_t> &size, const bool align_cor
   this->set_size(size);
   this->set_align_corners(align_corners);
 }
+AbstractBasePtr ResizeBilinearInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto resize_prim = primitive->cast<PrimResizeBilinearPtr>();
+  MS_EXCEPTION_IF_NULL(resize_prim);
+  auto prim_name = resize_prim->name();
+  CheckAndConvertUtils::CheckInteger("resize_bilinear_infer", input_args.size(), kEqual, 1, prim_name);
+
+  //Infer shape
+  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(),
+                                                                  prim_name);
+  CheckAndConvertUtils::CheckInteger("input_shape_rank", input_shape.size(), kEqual, 4, prim_name);
+  std::vector<int64_t> out_shape = {input_shape[0], input_shape[1]};
+  auto size = resize_prim->get_size();
+  out_shape.insert(out_shape.end(), size.begin(), size.end());
+
+  //Infer type
+  auto input_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
+  const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32};
+  CheckAndConvertUtils::CheckTensorTypeValid("input_type", input_type, valid_types, prim_name);
+  auto out_type = TypeIdToType(kNumberTypeFloat32);
+
+  return std::make_shared<abstract::AbstractTensor>(out_type, out_shape);
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(ResizeBilinear, prim::kPrimResizeBilinear, ResizeBilinearInfer);
 REGISTER_PRIMITIVE_C(kNameResizeBilinear, ResizeBilinear);
 }  // namespace mindspore

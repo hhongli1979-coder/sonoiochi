@@ -140,6 +140,7 @@ inline const PrimitivePtr kPrimSpaceToBatchND = std::make_shared<Primitive>("Spa
 inline const PrimitivePtr kPrimBatchToSpaceND = std::make_shared<Primitive>("BatchToSpaceND");
 inline const PrimitivePtr kPrimReverseV2 = std::make_shared<Primitive>("ReverseV2");
 inline const PrimitivePtr kPrimRank = std::make_shared<Primitive>("Rank");
+inline const PrimitivePtr kPrimResizeBilinear = std::make_shared<Primitive>("ResizeBilinear");
 
 // NN
 inline const PrimitivePtr kPrimAudioSpectrogram = std::make_shared<Primitive>("AudioSpectrogram");

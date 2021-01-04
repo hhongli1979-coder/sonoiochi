@@ -37,6 +37,9 @@ class ResizeBilinear : public PrimitiveC {
   std::vector<int64_t> get_size() const;
   bool get_align_corners() const;
 };
+AbstractBasePtr ResizeBilinearInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args);
+using PrimResizeBilinearPtr = std::shared_ptr<ResizeBilinear>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_RESIZE_BILINEAR_H_
