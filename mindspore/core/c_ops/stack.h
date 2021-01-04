@@ -41,5 +41,8 @@ class Stack : public PrimitiveC {
   void set_n(const int64_t n);
   int64_t get_n() const;
 };
+AbstractBasePtr StackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                           const std::vector<AbstractBasePtr> &input_args);
+using PrimStackPtr = std::shared_ptr<Stack>;
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_STACK_H_

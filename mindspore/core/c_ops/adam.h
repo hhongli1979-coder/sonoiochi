@@ -37,6 +37,9 @@ class Adam : public PrimitiveC {
   bool get_use_locking() const;
   bool get_use_nesteroy() const;
 };
+AbstractBasePtr AdamInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
+using PrimAdamPtr = std::shared_ptr<Adam>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ADAM_H_
