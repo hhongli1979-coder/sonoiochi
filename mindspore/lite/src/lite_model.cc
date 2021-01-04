@@ -124,8 +124,10 @@ void LiteModel::Destroy() {
 int LiteModel::ConvertSubGraph(const schema::SubGraph &sub_graph) {
   if (sub_graph.name() == nullptr || sub_graph.inputIndices() == nullptr || sub_graph.outputIndices() == nullptr ||
       sub_graph.nodeIndices() == nullptr || sub_graph.tensorIndices() == nullptr) {
-    MS_LOG(ERROR) << "sub_graph is invalid.";
-    return RET_ERROR;
+//    MS_LOG(ERROR) << "sub_graph is invalid.";
+//    return RET_ERROR;
+    this->sub_graphs_.push_back(new (std::nothrow) SubGraph());
+    return RET_OK;
   }
 
   auto *subgraph = new (std::nothrow) Model::SubGraph();
