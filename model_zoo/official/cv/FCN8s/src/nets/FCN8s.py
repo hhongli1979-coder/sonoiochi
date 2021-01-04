@@ -1,5 +1,4 @@
 import mindspore.nn as nn
-import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 
 
@@ -190,6 +189,3 @@ class FCN8s(nn.Cell):
         out = self.upscore8(f3)
 
         return out
-
-
-

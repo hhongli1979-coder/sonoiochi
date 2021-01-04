@@ -16,7 +16,6 @@
 import os
 import argparse
 import numpy as np
-from PIL import Image
 from mindspore.mindrecord import FileWriter
 
 
@@ -54,7 +53,6 @@ if __name__ == '__main__':
     writer.add_schema(seg_schema, "seg_schema")
     cnt = 0
 
-
     for l in lines:
         img_name = l.strip('\n')
 
@@ -62,7 +60,6 @@ if __name__ == '__main__':
         label_path = 'cls_png/' + str(img_name) + '.png'
 
         sample_ = {"file_name": img_path.split('/')[-1]}
-
 
         with open(os.path.join(args.data_root, img_path), 'rb') as f:
             sample_['data'] = f.read()

@@ -47,13 +47,11 @@ def train():
     args = parse_args()
     cfg = FCN8s_VOC2012_cfg
     device_num = int(os.environ.get("DEVICE_NUM", 1))
-    
     # init multicards training
     if device_num > 1:
         parallel_mode = ParallelMode.DATA_PARALLEL
         context.set_auto_parallel_context(parallel_mode=parallel_mode, gradients_mean=True, device_num=device_num)
         init()
-        
     args.rank = get_rank()
     args.group_size = get_group_size()
 
@@ -105,7 +103,6 @@ def train():
 
     # optimizer
     iters_per_epoch = dataset.get_dataset_size()
-    total_train_steps = iters_per_epoch * cfg.train_epochs
 
     lr_scheduler = CosineAnnealingLR(cfg.base_lr,
                                      cfg.train_epochs,
