@@ -59,12 +59,12 @@ AbstractBasePtr ResizeBilinearInfer(const abstract::AnalysisEnginePtr &, const P
   CheckAndConvertUtils::CheckInteger("input_shape_rank", input_shape.size(), kEqual, 4, prim_name);
   std::vector<int64_t> out_shape = {input_shape[0], input_shape[1]};
   auto size = resize_prim->get_size();
-  out_shape.append(out_shape.end(), size.begin(), size.end());
+  out_shape.insert(out_shape.end(), size.begin(), size.end());
 
   //Infer type
   auto input_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
   const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32};
-  CheckAndConvertUtils::CheckTensorTypeValid("input_type", input_x_type, valid_types, prim_name);
+  CheckAndConvertUtils::CheckTensorTypeValid("input_type", input_type, valid_types, prim_name);
   auto out_type = TypeIdToType(kNumberTypeFloat32);
 
   return std::make_shared<abstract::AbstractTensor>(out_type, out_shape);
