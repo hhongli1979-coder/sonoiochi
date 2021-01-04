@@ -28,10 +28,13 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto x_rank = SizeToLong(x_shape.size());
   CheckAndConvertUtils::CheckInRange<int64_t>("argmax axis", axis, kIncludeLeft, {-x_rank, x_rank}, prim_name);
   axis = axis < 0 ? axis + x_rank : axis;
+  auto keep_dims = prim->get_keep_dims();
   std::vector<int64_t> out_shape;
   for (size_t i = 0; i < x_shape.size(); ++i) {
     if (SizeToLong(i) != axis) {
       out_shape.emplace_back(x_shape[i]);
+    } else if (keep_dims) {
+      out_shape.emplace_back(1);
     }
   }
   return std::make_shared<abstract::Shape>(out_shape);
@@ -39,7 +42,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
-  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 2, prim->name());
+  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 1, prim->name());
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }

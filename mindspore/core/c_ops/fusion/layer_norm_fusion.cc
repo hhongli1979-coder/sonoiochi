@@ -33,6 +33,4 @@ bool LayerNormFusion::get_elementwiseAffine() const {
   auto value_ptr = GetAttr(kElementwiseAffine);
   return GetValue<bool>(value_ptr);
 }
-
-REGISTER_PRIMITIVE_EVAL_IMPL(LayerNormFusion, prim::kPrimMaxPool, LayerNormFusionInfer);
 }  // namespace mindspore

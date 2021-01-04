@@ -24,6 +24,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto floor_prim = primitive->cast<PrimAbsPtr>();
@@ -45,6 +46,7 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
   return TypeIdToType(infer_type);
 }
+}  // namespace
 
 AbstractBasePtr AbsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args) {

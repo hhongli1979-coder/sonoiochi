@@ -165,7 +165,7 @@ AbstractBasePtr InferImplStateSetItem(const AnalysisEnginePtr &, const Primitive
 AbstractBasePtr InferImplDepend(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const AbstractBasePtrList &args_spec_list) {
   if (args_spec_list.empty()) {
-    MS_LOG(EXCEPTION) << primitive->name() << " input args size should be at lest 1, but got 0";
+    MS_LOG(EXCEPTION) << primitive->name() << " input args size should be at least 1, but got 0";
   }
   auto depends = args_spec_list[0]->Broaden();
   return depends;

@@ -64,13 +64,47 @@ AbstractBasePtr RangeInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim = primitive->cast<PrimRangePtr>();
   MS_EXCEPTION_IF_NULL(prim);
-  int64_t start = prim->get_start();
-  int64_t limit = prim->get_limit();
-  int64_t delta = prim->get_delta();
-  std::vector<int64_t> shape = {
-    std::max(static_cast<int64_t>(std::ceil(LongToDouble(limit - start) / delta)), static_cast<int64_t>(0))};
-  TypeId dtype = TypeId(prim->get_d_type());
-  return std::make_shared<abstract::AbstractTensor>(TypeIdToType(dtype), std::make_shared<abstract::Shape>(shape));
+  int64_t shape_size;
+  TypeId dtype;
+  if (input_args.size() == 3) {
+    MS_EXCEPTION_IF_NULL(input_args[0]->BuildValue());
+    MS_EXCEPTION_IF_NULL(input_args[1]->BuildValue());
+    MS_EXCEPTION_IF_NULL(input_args[2]->BuildValue());
+    auto start_tensor = input_args[0]->BuildValue()->cast<tensor::TensorPtr>();
+    auto limit_tensor = input_args[1]->BuildValue()->cast<tensor::TensorPtr>();
+    auto delta_tensor = input_args[2]->BuildValue()->cast<tensor::TensorPtr>();
+    dtype = static_cast<TypeId>(start_tensor->data_type_c());
+    switch (dtype) {
+      case kNumberTypeInt:
+      case kNumberTypeInt32: {
+        auto start = *reinterpret_cast<int *>(start_tensor->data_c());
+        auto limit = *reinterpret_cast<int *>(limit_tensor->data_c());
+        auto delta = *reinterpret_cast<int *>(delta_tensor->data_c());
+        shape_size =
+          std::max(static_cast<int64_t>(std::ceil(static_cast<float>(limit - start) / delta)), static_cast<int64_t>(0));
+      } break;
+      case kNumberTypeFloat32:
+      case kNumberTypeFloat: {
+        auto start = *reinterpret_cast<float *>(start_tensor->data_c());
+        auto limit = *reinterpret_cast<float *>(limit_tensor->data_c());
+        auto delta = *reinterpret_cast<float *>(delta_tensor->data_c());
+        shape_size =
+          std::max(static_cast<int64_t>(std::ceil(static_cast<float>(limit - start) / delta)), static_cast<int64_t>(0));
+      } break;
+      default: {
+        MS_LOG(EXCEPTION) << "Range has unsupported dataType: " << dtype;
+      }
+    }
+  } else {
+    int64_t start = prim->get_start();
+    int64_t limit = prim->get_limit();
+    int64_t delta = prim->get_delta();
+    dtype = kNumberTypeInt32;
+    shape_size =
+      std::max(static_cast<int64_t>(std::ceil(LongToDouble(limit - start) / delta)), static_cast<int64_t>(0));
+  }
+  return std::make_shared<abstract::AbstractTensor>(
+    TypeIdToType(dtype), std::make_shared<abstract::Shape>(std::vector<int64_t>{shape_size}));
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Range, prim::kPrimRange, RangeInfer);
 REGISTER_PRIMITIVE_C(kNameRange, Range);

@@ -15,6 +15,7 @@
  */
 
 #include "c_ops/fill.h"
+#include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
@@ -26,12 +27,16 @@ AbstractBasePtr FillInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
+  auto input_shape = input_args[1]->cast<abstract::AbstractTuplePtr>();
   auto input_dtype = input_args[0]->cast<abstract::AbstractTypePtr>();
   MS_EXCEPTION_IF_NULL(input_dtype);
   auto dtype_value = input_dtype->BuildValue();
   MS_EXCEPTION_IF_NULL(dtype_value);
   auto dtype = dtype_value->cast<TypePtr>();
   MS_EXCEPTION_IF_NULL(dtype);
+  auto valid_types = common_valid_types;
+  valid_types.insert(kNumberTypeBool);
+  CheckAndConvertUtils::CheckTypeSame("output datatype", dtype, valid_types, prim_name);
   auto out_shape = GetValue<std::vector<int64_t>>(input_args[1]->BuildValue());
   return std::make_shared<abstract::AbstractTensor>(dtype, std::make_shared<abstract::Shape>(out_shape));
 }

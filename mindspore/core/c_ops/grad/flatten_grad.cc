@@ -29,11 +29,7 @@ AbstractBasePtr FlattenGradInfer(const abstract::AnalysisEnginePtr &, const Prim
   MS_EXCEPTION_IF_NULL(input_x);
   auto input_shape = input_args[1]->cast<abstract::AbstractTuplePtr>();
   MS_EXCEPTION_IF_NULL(input_shape);
-  auto &shape_dims = input_shape->elements();
-  std::vector<int64_t> out_shape;
-  for (auto &shape_dim : shape_dims) {
-    out_shape.emplace_back(GetValue<int64_t>(shape_dim->BuildValue()));
-  }
+  auto out_shape = GetValue<std::vector<int64_t>>(input_shape->BuildValue());
   auto ret = input_x->Broaden();
   ret->set_shape(std::make_shared<abstract::Shape>(out_shape));
   return ret;

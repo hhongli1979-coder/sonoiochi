@@ -35,45 +35,41 @@ AbstractBasePtr ConcatInfer(const abstract::AnalysisEnginePtr &, const Primitive
   auto prim = primitive->cast<PrimConcatPtr>();
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 1, prim_name);
+  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kGreaterEqual, 1, prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto input_tuple = input_args[0]->cast<abstract::AbstractTuplePtr>();
-  MS_EXCEPTION_IF_NULL(input_tuple);
-  auto elements = input_tuple->elements();
-  CheckAndConvertUtils::CheckInteger("concat element num", elements.size(), kGreaterEqual, 1, prim_name);
-  auto element0 = elements[0]->cast<abstract::AbstractTensorPtr>();
-  MS_EXCEPTION_IF_NULL(element0);
-  auto element0_shape =
-    CheckAndConvertUtils::ConvertShapePtrToShape("element0 shape", element0->BuildShape(), prim_name);
-  auto element0_rank = SizeToLong(element0_shape.size());
+
+  auto input0 = input_args[0]->cast<abstract::AbstractTensorPtr>();
+  MS_EXCEPTION_IF_NULL(input0);
+  auto input0_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("input0 shape", input0->BuildShape(), prim_name);
+  auto input0_rank = SizeToLong(input0_shape.size());
   auto axis = prim->get_axis();
-  CheckAndConvertUtils::CheckInRange<int64_t>("Concat axis", axis, kIncludeBoth, {-element0_rank - 1, element0_rank},
+  CheckAndConvertUtils::CheckInRange<int64_t>("Concat axis", axis, kIncludeBoth, {-input0_rank - 1, input0_rank},
                                               prim_name);
-  axis = axis < 0 ? axis + element0_rank : axis;
+  axis = axis < 0 ? axis + input0_rank : axis;
 
   std::map<std::string, TypePtr> types;
-  types.emplace("element0", element0->BuildType());
-  int64_t all_shp = element0_shape[axis];
-  for (size_t i = 1; i < elements.size(); ++i) {
-    std::string elementi = "element" + std::to_string(i);
-    auto elementi_shape =
-      CheckAndConvertUtils::ConvertShapePtrToShape(elementi + " shape", elements[i]->BuildShape(), prim_name);
-    CheckAndConvertUtils::CheckInteger(elementi + " shape rank", elementi_shape.size(), kEqual, element0_shape.size(),
+  types.emplace("input0", input0->BuildType());
+  int64_t all_shp = input0_shape[axis];
+  for (size_t i = 1; i < input_args.size(); ++i) {
+    std::string inputi = "input" + std::to_string(i);
+    auto inputi_shape =
+      CheckAndConvertUtils::ConvertShapePtrToShape(inputi + " shape", input_args[i]->BuildShape(), prim_name);
+    CheckAndConvertUtils::CheckInteger(inputi + " shape rank", inputi_shape.size(), kEqual, input0_shape.size(),
                                        prim_name);
-    for (int64_t j = 0; j < element0_rank; ++j) {
-      if (j != axis && elementi_shape[j] != element0_shape[j]) {
-        MS_LOG(EXCEPTION) << "element " << i << " shape in input can not concat with first element.";
+    for (int64_t j = 0; j < input0_rank; ++j) {
+      if (j != axis && inputi_shape[j] != input0_shape[j]) {
+        MS_LOG(EXCEPTION) << "input " << i << " shape in input can not concat with first input.";
       }
     }
-    all_shp = all_shp == -1 || elementi_shape[axis] == -1 ? -1 : all_shp + elementi_shape[axis];
-    types.emplace(elementi, elements[i]->BuildType());
+    all_shp = all_shp == -1 || inputi_shape[axis] == -1 ? -1 : all_shp + inputi_shape[axis];
+    types.emplace(inputi, input_args[i]->BuildType());
   }
   auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
-  auto ret_shape = element0_shape;
+  auto ret_shape = input0_shape;
   ret_shape[axis] = all_shp;
-
   return std::make_shared<abstract::AbstractTensor>(TypeIdToType(infer_type),
                                                     std::make_shared<abstract::Shape>(ret_shape));
 }

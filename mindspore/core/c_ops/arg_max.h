@@ -26,7 +26,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-constexpr auto kNameArgMax = "ArgMax";
+constexpr auto kNameArgMax = "Argmax";
 class ArgMax : public PrimitiveC {
  public:
   ArgMax() : PrimitiveC(kNameArgMax) { InitIOName({"x"}, {"output"}); }
