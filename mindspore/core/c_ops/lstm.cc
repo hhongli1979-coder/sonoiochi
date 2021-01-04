@@ -113,7 +113,7 @@ int64_t LSTM::get_hidden_size() const {
 }
 void LSTM::set_num_layers(const int64_t num_layers) {
   CheckAndConvertUtils::CheckInteger(kNum_layers, num_layers, kGreaterThan, 0, this->name());
-  AddAttr(kNum_layers, MakeValue(kNum_layers));
+  AddAttr(kNum_layers, MakeValue(num_layers));
 }
 int64_t LSTM::get_num_layers() const {
   auto value_ptr = this->GetAttr(kNum_layers);

@@ -142,6 +142,7 @@ inline const PrimitivePtr kPrimReverseV2 = std::make_shared<Primitive>("ReverseV
 inline const PrimitivePtr kPrimRank = std::make_shared<Primitive>("Rank");
 
 // NN
+inline const PrimitivePtr kPrimAdam = std::make_shared<Primitive>("Adam");
 inline const PrimitivePtr kPrimAudioSpectrogram = std::make_shared<Primitive>("AudioSpectrogram");
 inline const PrimitivePtr kPrimFlatten = std::make_shared<Primitive>("Flatten");
 inline const PrimitivePtr kPrimFlattenGrad = std::make_shared<Primitive>("FlattenGrad");
@@ -199,6 +200,7 @@ inline const PrimitivePtr kPrimBinaryCrossEntropy =
   std::make_shared<Primitive>("SoftmaxCrossEntropy");
 inline const PrimitivePtr kPrimBinaryCrossEntropyGrad =
   std::make_shared<Primitive>("SoftmaxCrossEntropyGrad");
+inline const PrimitivePtr kPrimStack = std::make_shared<Primitive>("Stack");
 inline const PrimitivePtr kPrimSmoothL1Loss = std::make_shared<Primitive>("SmoothL1Loss");
 inline const PrimitivePtr kPrimSmoothL1LossGrad = std::make_shared<Primitive>("SmoothL1LossGrad");
 inline const PrimitivePtr kPrimSoftmaxCrossEntropyWithLogits =
