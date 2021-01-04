@@ -352,7 +352,7 @@ TypePtr AbstractSlice::BuildType() const {
   TypePtr start = start_->BuildType();
   TypePtr stop = stop_->BuildType();
   TypePtr step = step_->BuildType();
-  return std::make_shared<Slice>(start, stop, step);
+  return std::make_shared<Slice_>(start, stop, step);
 }
 
 bool AbstractSlice::operator==(const AbstractSlice &other) const {
