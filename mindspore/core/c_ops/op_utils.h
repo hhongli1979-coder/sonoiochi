@@ -30,6 +30,7 @@ constexpr auto kActivationType = "activation_type";
 constexpr auto kAddress = "address";
 constexpr auto kAlignCorners = "align_corners";
 constexpr auto kAspectRatios = "aspect_ratios";
+constexpr auto kAxes = "axes";
 constexpr auto kAxis = "axis";
 constexpr auto kAxisType = "axis_type";
 constexpr auto kBaseSize = "base_size";
