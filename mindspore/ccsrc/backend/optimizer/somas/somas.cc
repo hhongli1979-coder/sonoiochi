@@ -55,7 +55,12 @@ bool Somas::Allocate(const session::KernelGraph *graph) {
 
   // Computing Conflict pairs
   MS_LOG(INFO) << "Start Computing Conflict Pairs";
+  auto start = std::chrono::system_clock::now();
   ComputeConflictPairs();
+  MS_LOG(ERROR)
+    << "\nElapsed time of ComputeConflictPairs"
+    << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() - start).count()
+    << " ms";
   MS_LOG(INFO) << "End Computing Conflict Pairs";
 
   ret = Assign(graph);
@@ -82,7 +87,7 @@ bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
     return true;
   }
 
-  MS_LOG(INFO) << "Created " << streams_list_.size() << " streams (" << streams_groups_.size() << " groups), "
+  MS_LOG(ERROR) << "Created " << streams_list_.size() << " streams (" << streams_groups_.size() << " groups), "
                << nodes_list_.size() << " nodes, " << tensors_list_.size() << " tensors, and "
                << contiguous_tensors_list_.size() << " contiguous lists";
 
@@ -1400,10 +1405,10 @@ void Somas::GenStatisticInfo() {
   }
 
   const double giga = 1024. * 1024. * 1024.;
-  MS_LOG(INFO) << "Lower Bound: " << lower_bound_ << " (" << lower_bound_ / giga
+  MS_LOG(ERROR) << "Lower Bound: " << lower_bound_ << " (" << lower_bound_ / giga
                << " GB), Upper Bound: " << upper_bound_ << " (" << upper_bound_ / giga << " GB)";
 
-  MS_LOG(INFO) << "\nTotal Dynamic Size (Upper Bound):\t" << upper_bound_ << "\n"
+  MS_LOG(ERROR) << "\nTotal Dynamic Size (Upper Bound):\t" << upper_bound_ << "\n"
                << "Theoretical Optimal Size (Lower Bound):\t" << lower_bound_ << "\n"
                << "Total Workspace Size:\t" << workspace_total_size_ << "\n"
                << "Total Communication Input Tensor Size:\t" << comm_input_total_size_ << "\n"
