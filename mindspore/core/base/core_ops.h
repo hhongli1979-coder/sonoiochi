@@ -434,6 +434,8 @@ inline const PrimitivePtr kPrimLocalResponseNormalization = std::make_shared<Pri
 inline const PrimitivePtr kPrimFftReal = std::make_shared<Primitive>("FftReal");
 inline const PrimitivePtr kPrimMfcc = std::make_shared<Primitive>("Mfcc");
 inline const PrimitivePtr kPrimRfft = std::make_shared<Primitive>("Rfft");
+inline const PrimitivePtr kPrimFftImag = std::make_shared<Primitive>("FftImag");
+inline const PrimitivePtr kPrimSkipGram = std::make_shared<Primitive>("SkipGram");
 
 class DoSignaturePrimitive : public Primitive {
  public:

@@ -15,8 +15,33 @@
  */
 
 #include "c_ops/skip_gram.h"
+#include "utils/check_convert_utils.h"
+#include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace {
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto SkipGram_prim = primitive->cast<PrimSkipGramPtr>();
+  MS_EXCEPTION_IF_NULL(SkipGram_prim);
+  auto prim_name = SkipGram_prim->name();
+  if (input_args.size() != 1){
+    MS_LOG(ERROR) << "Skip Gram should have one input";
+  }
+  auto infer_value = input_args[0]->BuildValue();
+  if (infer_value == nullptr){
+    MS_LOG(INFO) << "Do infer shape in runtime.";
+  }
+  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("in_shape", input_args[0]->BuildShape(), prim_name);
+  return std::make_shared<abstract::Shape>(in_shape);
+}
+
+TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  auto infer_type = input_args[0]->BuildType();
+  return infer_type;
+}
+}  // namespace
+
 void SkipGram::set_include_all_grams(const bool include_all_grams) {
   AddAttr(kIncludeALLGrams, MakeValue(include_all_grams));
 }
@@ -39,5 +64,12 @@ void SkipGram::Init(const bool include_all_grams, const int64_t max_skip_size, c
   this->set_max_skip_size(max_skip_size);
   this->set_ngram_size(ngram_size);
 }
+
+AbstractBasePtr SkipGramInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
+                                                    InferShape(primitive, input_args)->shape());
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(SkipGram, prim::kPrimSkipGram, SkipGramInfer);
 REGISTER_PRIMITIVE_C(kNameSkipGram, SkipGram);
 }  // namespace mindspore

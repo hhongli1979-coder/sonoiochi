@@ -40,9 +40,12 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  const std::set<TypeId> valid_types = {kNumberTypeInt32, kNumberTypeInt64};
-  auto infer_type = input_args[0]->BuildType();
-  CheckAndConvertUtils::CheckTensorTypeValid("indices type", infer_type, valid_types, prim->name());
+  const std::set<TypeId> indices_valid_types = {kNumberTypeInt32, kNumberTypeInt64};
+  const std::set<TypePtr> update_valid_types = {TypeIdToType(kObjectTypeTensorType)};
+  auto indices_type = input_args[0]->BuildType();
+  auto update_type = input_args[1]->BuildType();
+  CheckAndConvertUtils::CheckSubClass("update type", update_type, update_valid_types, prim->name());
+  CheckAndConvertUtils::CheckTensorTypeValid("indices type", indices_type, indices_valid_types, prim->name());
   return input_args[1]->BuildType();
 }
 }  // namespace

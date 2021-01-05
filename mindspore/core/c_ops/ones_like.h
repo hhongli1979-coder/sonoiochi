@@ -29,6 +29,9 @@ class OnesLike : public PrimitiveC {
   MS_DECLARE_PARENT(OnesLike, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr OnesLikeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const std::vector<AbstractBasePtr> &input_args);
+using PrimOnesLikePtr = std::shared_ptr<OnesLike>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ONESLIKE_H_
