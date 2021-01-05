@@ -103,7 +103,7 @@ if __name__ == "__main__":
     net_loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
     # create the network
     print("************** Loading model **************")
-    net = bam.ResidualNet("ImageNet", 50, args.device_id, "BAM")  # ///
+    net = bam.ResidualNet("ImageNet", 50, args.class_num, "BAM")  # ///
     print("************** Load successfully **************")
     # define the optimizer
     net_opt = nn.Momentum(net.trainable_params(), lr, momentum)
