@@ -30,7 +30,7 @@ def create_dataset(data_path, if_shuffle=True, batch_size=32, repeat_size=1,
     """
     # define dataset
     imagenet_ds = ds.ImageFolderDataset(data_path, num_parallel_workers=num_parallel_workers,
-                                        shuffle=if_shuffle, decode=True, extensions=[".jpg", ".gif", ".jpeg"])
+                                        shuffle=if_shuffle, decode=True, extensions=[".jpg", ".jpeg"])
     # define operation parameters
     resize_height, resize_width = 224, 224
     rescale = 1.0 / 255.0
