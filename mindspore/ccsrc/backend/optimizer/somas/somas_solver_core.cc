@@ -95,7 +95,7 @@ Status SomasSolverCore::MemoryAllocationSolver() {
     MS_LOG(INFO) << "Best algorithm: " << algorithm_type_[best_algorithm].c_str();
     MS_LOG(INFO) << "Best sorting strategy: " << sorting_[best_sorting].c_str();
     MS_LOG(INFO) << "Best offset strategy: " << branching_[best_branching].c_str();
-    MS_LOG(INFO) << "Time elapsed: " << total_time << " ms";
+    MS_LOG(ERROR) << "Time elapsed: " << total_time << " ms";
     MS_LOG(INFO) << "Spread:" << static_cast<double>((worst - best) / static_cast<double>(best * cent)) << " %%";
     best_sol_ = best_sol;
     SetBestSolution();
