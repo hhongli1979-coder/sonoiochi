@@ -32,10 +32,13 @@ class Pad : public PrimitiveC {
   explicit Pad(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x"}, {"y"}); }
   ~Pad() = default;
   MS_DECLARE_PARENT(Pad, PrimitiveC);
-  void Init(const std::vector<int64_t> &paddings);
-  void set_paddings(const std::vector<int64_t> &paddings);
-  std::vector<int64_t> get_paddings() const;
+  void Init(const std::vector<std::vector<int64_t>> &paddings);
+  void set_paddings(const std::vector<std::vector<int64_t>> &paddings);
+  std::vector<std::vector<int64_t>> get_paddings() const;
 };
+AbstractBasePtr PadInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args);
+using PrimPadPtr = std::shared_ptr<Pad>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_PAD_H_
