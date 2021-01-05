@@ -28,7 +28,8 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto infer_type = input_args[0]->BuildType();
-  // mstype.tensor待对应和check
+  const std::set<TypePtr> valid_types = {TypeIdToType(kObjectTypeTensorType)};
+  CheckAndConvertUtils::CheckSubClass("infer type", infer_type, valid_types, prim->name());
   return infer_type;
 }
 }  // namespace
@@ -40,4 +41,4 @@ AbstractBasePtr LogInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Log, prim::kPrimLog, LogInfer);
 REGISTER_PRIMITIVE_C(kNameLog, Log);
-}  // namespace mindspore
+}

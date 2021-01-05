@@ -43,6 +43,9 @@ class SkipGram : public PrimitiveC {
   void set_ngram_size(const int64_t ngram_size);
   int64_t get_ngram_size() const;
 };
+AbstractBasePtr SkipGramInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const std::vector<AbstractBasePtr> &input_args);
+using PrimSkipGramPtr = std::shared_ptr<SkipGram>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SKIPGRAM_H_

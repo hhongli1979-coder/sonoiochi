@@ -28,8 +28,8 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
   auto prod = 1;
   int64_t size = x_shape.size();
-  for (int64_t i = 1; i < size; i++) {
-    prod = prod * x_shape[i];
+  for (int64_t i = 1; i < size; i++){
+      prod = prod * x_shape[i];
   }
   std::vector<int64_t> out_shape = {x_shape[0], prod};
   return std::make_shared<abstract::Shape>(out_shape);
@@ -39,14 +39,15 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  // check_subclass待对应
   auto infer_type = input_args[0]->BuildType();
+  const std::set<TypePtr> valid_types = {TypeIdToType(kObjectTypeTensorType)};
+  CheckAndConvertUtils::CheckSubClass("infer type", infer_type, valid_types, prim->name());
   return infer_type;
 }
 }  // namespace
 
 AbstractBasePtr FlattenInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                             const std::vector<AbstractBasePtr> &input_args) {
+                         const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
                                                     InferShape(primitive, input_args)->shape());
 }

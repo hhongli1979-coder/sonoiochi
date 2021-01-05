@@ -33,6 +33,9 @@ class FftImag : public PrimitiveC {
   MS_DECLARE_PARENT(FftImag, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr FftImagInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const std::vector<AbstractBasePtr> &input_args);
+using PrimFftImagPtr = std::shared_ptr<FftImag>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_FFTIMAG_H_
