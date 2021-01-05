@@ -67,7 +67,7 @@ bool Somas::Allocate(const session::KernelGraph *graph) {
   if (!ret) {
     MS_LOG(EXCEPTION) << "Somas Assign Failed.";
   }
-
+  MS_LOG(ERROR) << "End printing somas log for graph "<< graph->graph_id();
   GenStatisticInfo();
   return ret;
 }
@@ -86,6 +86,7 @@ bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
     MS_LOG(INFO) << "No Tensor from graph " << graph->graph_id();
     return true;
   }
+  MS_LOG(ERROR) << "start printing somas log for graph "<< graph->graph_id();
 
   MS_LOG(ERROR) << "Created " << streams_list_.size() << " streams (" << streams_groups_.size() << " groups), "
                << nodes_list_.size() << " nodes, " << tensors_list_.size() << " tensors, and "
