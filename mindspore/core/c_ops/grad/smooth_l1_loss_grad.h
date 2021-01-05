@@ -31,6 +31,9 @@ class SmoothL1LossGrad : public PrimitiveC {
   ~SmoothL1LossGrad() = default;
   MS_DECLARE_PARENT(SmoothL1LossGrad, PrimitiveC);
   void Init();
+  void Init(const float beta);
+  void set_beta(const float beta);
+  float get_beta() const;
 };
 AbstractBasePtr SmoothL1LossGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args);
