@@ -62,7 +62,7 @@ class NpuFloatNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_float_not_overflow():
     input_data = Tensor(np.full((8, 5, 3, 1), 655, dtype=np.float16), dtype=mstype.float16)
     net = NpuFloatNet()
@@ -76,7 +76,7 @@ def test_float_not_overflow():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_float_overflow():
     input_data = Tensor(np.full((8, 5, 3, 1), 65504, dtype=np.float16), dtype=mstype.float16)
     net = NpuFloatNet()

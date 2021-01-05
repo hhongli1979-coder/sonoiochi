@@ -30,7 +30,7 @@ context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_print():
     class Print(Cell):
         def __init__(self):
@@ -57,7 +57,7 @@ def test_print():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_print_add():
     class Print_Add(Cell):
         def __init__(self):
@@ -88,7 +88,7 @@ def test_print_add():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_print_assign():
     class Print_Assign(Cell):
         def __init__(self):
@@ -119,7 +119,7 @@ def test_print_assign():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_print_assign_add():
     class Print_Assign_Add(Cell):
         def __init__(self):
@@ -153,7 +153,7 @@ def test_print_assign_add():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_print_while():
     class Print_While(Cell):
         def __init__(self):
@@ -191,7 +191,7 @@ def test_print_while():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_print_if():
     class Print_If(Cell):
         def __init__(self):
@@ -225,7 +225,7 @@ def test_print_if():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_print_assign_while():
     class Print_Assign_While(Cell):
         def __init__(self):
@@ -272,7 +272,7 @@ def test_print_assign_while():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_print_assign_if():
     class Print_Assign_If(Cell):
         def __init__(self):
@@ -313,7 +313,7 @@ def test_print_assign_if():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_assign():
     class Assign(Cell):
         def __init__(self):
@@ -334,7 +334,7 @@ def test_assign():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_assign_implicit():
     class Assign_Implicit(Cell):
         def __init__(self):
@@ -355,7 +355,7 @@ def test_assign_implicit():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_assign_write_after_read():
     class Assign_WAR(Cell):
         def __init__(self):
@@ -384,7 +384,7 @@ def test_assign_write_after_read():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_assign_read_after_write():
     class Assign_RAW(Cell):
         def __init__(self):
@@ -413,7 +413,7 @@ def test_assign_read_after_write():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_assign_if():
     class Assign_If(Cell):
         def __init__(self):
@@ -438,7 +438,7 @@ def test_assign_if():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_if():
     class If(Cell):
         def __init__(self):
@@ -464,7 +464,7 @@ def test_if():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_while():
     class While(Cell):
         def construct(self, x, y):
@@ -485,7 +485,7 @@ def test_while():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_assign_while():
     class Assign_While(Cell):
         def __init__(self):
@@ -511,7 +511,7 @@ def test_assign_while():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_for():
     class For(Cell):
         def construct(self, x, y):
@@ -531,7 +531,7 @@ def test_for():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_print_for():
     class Print_For(Cell):
         def __init__(self):
@@ -571,7 +571,7 @@ def test_print_for():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_print_assign_for():
     class Print_Assign_For(Cell):
         def __init__(self):
@@ -619,7 +619,7 @@ def test_print_assign_for():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_assign_for():
     class Assign_For(Cell):
         def __init__(self):
@@ -650,7 +650,7 @@ def _check_shape(shape):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_constexpr_check():
     class ConstexprCheck(Cell):
         def __init__(self):
@@ -680,7 +680,7 @@ def test_constexpr_check():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_if_lambda():
     class If_Lambda(Cell):
         def __init__(self):
@@ -706,7 +706,7 @@ def test_if_lambda():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_multi_assign():
     class Multi_Assign(Cell):
         def __init__(self):
@@ -734,7 +734,7 @@ def test_multi_assign():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_multi_assign_addn():
     class Multi_Assign_Addn(Cell):
         def __init__(self):
@@ -761,7 +761,7 @@ def test_multi_assign_addn():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_multi_assign_print():
     class Multi_Assign_Print(Cell):
         def __init__(self):
@@ -797,7 +797,7 @@ def test_multi_assign_print():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_matmul_assign_biasadd():
     class Matmul_Assign_Biasadd(Cell):
         def __init__(self):
@@ -834,7 +834,7 @@ def test_matmul_assign_biasadd():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_assign_while_if():
     class Assign_While_If(Cell):
         def __init__(self):
@@ -868,7 +868,7 @@ def test_assign_while_if():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_isolate_call():
     class Net(Cell):
         def __init__(self):
@@ -900,7 +900,7 @@ def test_isolate_call():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_assign_return_true():
     class Net(Cell):
         def __init__(self):
@@ -934,7 +934,7 @@ def test_assign_return_true():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_unpack_call():
     class SetPara(Cell):
         def __init__(self, para):
@@ -971,7 +971,7 @@ def test_unpack_call():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_tuple_of_tuple():
     class SetPara(Cell):
         def __init__(self, para):
@@ -1010,7 +1010,7 @@ def test_tuple_of_tuple():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_write_read_write():
     class MyNet(Cell):
         def __init__(self):

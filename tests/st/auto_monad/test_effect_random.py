@@ -44,7 +44,7 @@ class Sampling(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_sample_graph():
     shape = (2, 3)
     seed = 0
@@ -70,7 +70,7 @@ class CompositeNormalNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_composite_normal():
     shape = (3, 2, 4)
     mean = Tensor(0.0, mstype.float32)
@@ -97,7 +97,7 @@ class CompositeLaplaceNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_composite_laplace():
     shape = (3, 2, 4)
     mean = Tensor(1.0, mstype.float32)
@@ -124,7 +124,7 @@ class CompositeGammaNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_composite_gamma():
     shape = (3, 2, 4)
     alpha = Tensor(1.0, mstype.float32)
@@ -151,7 +151,7 @@ class CompositePoissonNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_composite_poisson():
     shape = (3, 2, 4)
     mean = Tensor(2.0, mstype.float32)
@@ -177,7 +177,7 @@ class CompositeUniformNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_composite_uniform():
     shape = (3, 2, 4)
     a = Tensor(0.0, mstype.float32)
@@ -206,7 +206,7 @@ class StandardNormalNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_standard_normal():
     shape = (4, 16)
     net = StandardNormalNet(shape)
@@ -233,7 +233,7 @@ class StandardLaplaceNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_standard_laplace():
     shape = (4, 16)
     net = StandardLaplaceNet(shape)
@@ -262,7 +262,7 @@ class GammaNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_gamma():
     shape = (4, 16)
     alpha = Tensor(1.0, mstype.float32)
@@ -291,7 +291,7 @@ class PoissonNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_poisson():
     shape = (4, 16)
     mean = Tensor(5.0, mstype.float32)
@@ -319,7 +319,7 @@ class UniformIntNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_uniform_int():
     shape = (4, 16)
     minval = Tensor(1, mstype.int32)
@@ -348,7 +348,7 @@ class UniformRealNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_uniform_real():
     shape = (4, 16)
     net = UniformRealNet(shape)
@@ -373,7 +373,7 @@ class DropoutGenMaskNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_dropout_gen_mask():
     shape = (2, 4, 5)
     keep_prob = Tensor(0.5, mstype.float32)
@@ -398,7 +398,7 @@ class RandomChoiceWithMaskNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_random_choice_with_mask():
     net = RandomChoiceWithMaskNet()
     x = Tensor(np.array([[1, 0, 1, 0], [0, 0, 0, 1], [1, 1, 1, 1], [0, 0, 0, 1]]).astype(np.bool))
@@ -423,7 +423,7 @@ class RandomCategoricalNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_random_categorical():
     num_sample = 8
     net = RandomCategoricalNet(num_sample)

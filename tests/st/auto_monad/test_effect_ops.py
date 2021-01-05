@@ -41,7 +41,7 @@ class AssignAddNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_assign_add():
     x = Tensor(1, dtype=mstype.int32)
     y = Tensor(2, dtype=mstype.int32)
@@ -65,7 +65,7 @@ class AssignSubNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_assign_sub():
     x = Tensor(3, dtype=mstype.int32)
     y = Tensor(2, dtype=mstype.int32)
@@ -89,7 +89,7 @@ class ScatterAddNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_scatter_add():
     input_x = Tensor(np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]), mstype.float32)
     indices = Tensor(np.array([[0, 1], [1, 1]]), mstype.int32)
@@ -114,7 +114,7 @@ class ScatterSubNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_scatter_sub():
     input_x = Tensor(np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]]), mstype.float32)
     indices = Tensor(np.array([[0, 1]]), mstype.int32)
@@ -139,7 +139,7 @@ class ScatterMulNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_scatter_mul():
     input_x = Tensor(np.array([[1.0, 1.0, 1.0], [2.0, 2.0, 2.0]]), mstype.float32)
     indices = Tensor(np.array([[0, 1]]), mstype.int32)
@@ -164,7 +164,7 @@ class ScatterDivNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_scatter_div():
     input_x = Tensor(np.array([[6.0, 6.0, 6.0], [2.0, 2.0, 2.0]]), mstype.float32)
     indices = Tensor(np.array([[0, 1]]), mstype.int32)
@@ -189,7 +189,7 @@ class ScatterMaxNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_scatter_max():
     input_x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mstype.float32)
     indices = Tensor(np.array([[0, 0], [1, 1]]), mstype.int32)
@@ -214,7 +214,7 @@ class ScatterMinNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_scatter_min():
     input_x = Tensor(np.array([[0.0, 1.0, 2.0], [0.0, 0.0, 0.0]]), mstype.float32)
     indices = Tensor(np.array([[0, 0], [1, 1]]), mstype.int32)
@@ -239,7 +239,7 @@ class ScatterUpdateNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_scatter_update():
     input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mstype.float32)
     indices = Tensor(np.array([[0, 0], [1, 1]]), mstype.int32)
@@ -264,7 +264,7 @@ class ScatterNdAddNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_scatter_nd_add():
     input_x = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mstype.float32)
     indices = Tensor(np.array([[2], [4], [1], [7]]), mstype.int32)
@@ -289,7 +289,7 @@ class ScatterNdSubNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_scatter_nd_sub():
     input_x = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mstype.float32)
     indices = Tensor(np.array([[2], [4], [1], [7]]), mstype.int32)
@@ -314,7 +314,7 @@ class ScatterNdUpdateNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_scatter_nd_update():
     input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mstype.float32)
     indices = Tensor(np.array([[0, 0], [1, 1]]), mstype.int32)
@@ -339,7 +339,7 @@ class ScatterNonAliasingAddNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_scatter_non_aliasing_add():
     input_x = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mstype.float32)
     indices = Tensor(np.array([[2], [4], [1], [7]]), mstype.int32)
@@ -382,7 +382,7 @@ def train_summary_record(test_writer, steps):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_summary():
     with tempfile.TemporaryDirectory() as tmp_dir:
         steps = 2
