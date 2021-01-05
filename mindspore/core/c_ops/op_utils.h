@@ -202,6 +202,15 @@ constexpr auto kLargest = "largest";
 constexpr auto kElementwiseAffine = "elementwiseAffine";
 constexpr auto kMinVal = "min_val";
 constexpr auto kMaxVal = "max_val";
+constexpr auto kMethod = "method";
+constexpr auto kNewHeight = "new_height";
+constexpr auto kNewWidth = "new_width";
+constexpr auto kPreserveAspectRatio = "preserve_aspect_ratio";
+constexpr auto kCoordinateTransformMode = "coordinate_transform_mode";
+constexpr auto kCubicCoeff = "cubic_coeff";
+constexpr auto kExcludeOutside = "exclude_outside";
+constexpr auto kExtrapolationValue = "extrapolation_value";
+constexpr auto kNearestMode = "nearest_mode";
 
 const std::set<TypeId> common_valid_types = {
   kNumberTypeInt8,   kNumberTypeInt16,  kNumberTypeInt32,   kNumberTypeInt64,   kNumberTypeUInt8,  kNumberTypeUInt16,
