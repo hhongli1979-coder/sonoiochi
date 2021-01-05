@@ -129,7 +129,8 @@ class PsCacheManager {
   void IncreaseGraphStep(const std::string &channel_name);
   void Finalize();
   void DumpHashTables(bool dump_device_tables = false) const;
-
+  bool CheckIDInDeviceMap(const int *batch_ids, const size_t batch_ids_len, int *hash_index, bool *in_device);
+  bool CheckIDInDeviceMapTask(const int *batch_ids, const size_t batch_ids_len, int *hash_index, bool *in_device);
  private:
   PsCacheManager() = default;
   ~PsCacheManager() = default;

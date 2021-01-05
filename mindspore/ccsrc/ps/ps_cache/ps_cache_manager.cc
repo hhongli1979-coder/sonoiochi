@@ -390,12 +390,61 @@ bool PsCacheManager::ProcessData() {
                 << ", time cost:" << cost / 1000 << "ms).";
   return true;
 }
+bool PsCacheManager::CheckIDInDeviceMapTask(const int *batch_ids, const size_t batch_ids_len, int *hash_index,
+                                        bool *in_device) {
+  MS_ERROR_IF_NULL(embedding_device_cache_);
+  auto device_hash_map = embedding_device_cache_->device_hash_map_;
+  const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
+  for (size_t i = 0; i < batch_ids_len; ++i) {
+    auto iter = hash_id_to_index.find(batch_ids[i]);
+    if (iter != hash_id_to_index.end()) {
+      hash_index[i] = iter->second;
+      if (device_hash_map->hash_step(iter->second) != data_step_) {
+        statistics_info_.hash_hit_count_++;
+        device_hash_map->set_hash_step(iter->second, data_step_);
+      }
+      in_device[i] = true;
+    }
+  }
+  return true;
+}
+
+bool PsCacheManager::CheckIDInDeviceMap(const int* batch_ids, const size_t batch_ids_len, int* hash_index,
+                                            bool *in_device) {
+  MS_ERROR_IF_NULL(batch_ids);
+  MS_ERROR_IF_NULL(hash_index);
+  MS_ERROR_IF_NULL(in_device);
+  size_t thread_num = batch_ids_len / 10000 + 1;
+  thread_num = thread_num > kMaxThreadNum ? kMaxThreadNum : thread_num;
+  std::thread threads[kMaxThreadNum];
+  size_t i;
+  size_t task_offset = 0;
+  for (i = 0; i < thread_num; ++i) {
+    if (task_offset >= batch_ids_len) {
+      break;
+    }
+    size_t task_proc_lens = (batch_ids_len + thread_num - 1) / thread_num + (i < (batch_ids_len % thread_num) ? 1 : 0);
+    threads[i] = std::thread(&PsCacheManager::CheckIDInDeviceMapTask, this, batch_ids + task_offset, task_proc_lens,
+                             hash_index + task_offset, in_device + task_offset);
+    task_offset += task_proc_lens;
+  }
+  for (size_t j = 0; j < i; j++) {
+    threads[j].join();
+  }  
+  return true;
+}
 
 bool PsCacheManager::ParseData(const int *batch_ids, const size_t batch_ids_len, int *hash_index) {
   MS_ERROR_IF_NULL(batch_ids);
   MS_ERROR_IF_NULL(hash_index);
   statistics_info_.batch_id_count_ = batch_ids_len;
-  for (size_t i = 0; i < batch_ids_len; i++) {
+  std::unique_ptr<bool[]> in_device(new bool[batch_ids_len]);
+  memset_s(in_device.get(), batch_ids_len * sizeof(bool), 0, batch_ids_len * sizeof(bool));
+  CheckIDInDeviceMap(batch_ids, batch_ids_len, hash_index, in_device.get());
+  for (size_t i = 0; i < batch_ids_len; i++) {    
+    if (in_device[i]) {
+      continue;
+    }
     bool need_swap_host_to_device = true;
     bool need_swap_device_to_host = true;
     auto id = batch_ids[i];
