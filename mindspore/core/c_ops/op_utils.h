@@ -200,6 +200,8 @@ constexpr auto kDims = "dims";
 constexpr auto kPaddingMode = "padding_mode";
 constexpr auto kLargest = "largest";
 constexpr auto kElementwiseAffine = "elementwiseAffine";
+constexpr auto kMinVal = "min_val";
+constexpr auto kMaxVal = "max_val";
 
 const std::set<TypeId> common_valid_types = {
   kNumberTypeInt8,   kNumberTypeInt16,  kNumberTypeInt32,   kNumberTypeInt64,   kNumberTypeUInt8,  kNumberTypeUInt16,

@@ -14,23 +14,30 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_ACTIVATION_FUSION_H_
-#define MINDSPORE_CORE_C_OPS_ACTIVATION_FUSION_H_
+#ifndef MINDSPORE_CORE_C_OPS_ACTIVATION_H_
+#define MINDSPORE_CORE_C_OPS_ACTIVATION_H_
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-constexpr auto kNameActivationFusion = "ActivationFusion";
-class ActivationFusion : public PrimitiveC {
+constexpr auto kNameActivation = "Activation";
+class Activation : public PrimitiveC {
  public:
-  ActivationFusion() : PrimitiveC(kNameActivationFusion) {}
-  ~ActivationFusion() = default;
-  MS_DECLARE_PARENT(ActivationFusion, PrimitiveC);
-  void Init(const ActivationType &activation_type);
+  Activation() : PrimitiveC(kNameActivation) {}
+  ~Activation() = default;
+  MS_DECLARE_PARENT(Activation, PrimitiveC);
+  void Init(const float alpha = 0.2, const float min_val = -1.0, const float max_val = 1.0,
+            const ActivationType &activation_type = NO_ACTIVATION);
+  void set_alpha(const float alpha);
+  void set_min_val(const float min_val);
+  void set_max_val(const float max_val);
   void set_activation_type(const ActivationType &activation_type);
+  float get_alpha() const;
+  float get_min_val() const;
+  float get_max_val() const;
   ActivationType get_activation_type() const;
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_ACTIVATION_FUSION_H_
+#endif  // MINDSPORE_CORE_C_OPS_ACTIVATION_H_
