@@ -141,7 +141,7 @@ enum class NearestMode : int64_t {
   ROUND_HALF_UP = 2,
   FLOOR = 3,
   CEIL = 4
-}
+};
 
 const std::map<CompareEnum, std::function<bool(int64_t, int64_t)>> kCompareMap = {
   {kEqual, [](int64_t num1, int64_t num2) -> bool { return num1 == num2; }},
