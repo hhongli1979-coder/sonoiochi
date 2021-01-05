@@ -37,6 +37,8 @@ class While : public PrimitiveC {
   int64_t get_body_subgraph_index() const;
 };
 
+AbstractBasePtr WhileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args);
 using PrimWhilePtr = std::shared_ptr<While>;
 }  // namespace mindspore
 
