@@ -947,9 +947,8 @@ class AutoMonadConverter {
   // Handle CNodes for side effects.
   //
   void HandleCNodes() {
-    // For functions that simply call another function,
-    // UpdateState and Depend is not required.
-    bool update_state = !IsSimpleCall();
+    // Check wether UpdateState and Depend are required.
+    bool update_state = NeedUpdateState();
 
     // Check all cnodes in order list.
     for (auto &cnode : func_graph_->order_list()) {
@@ -1138,14 +1137,38 @@ class AutoMonadConverter {
     return io_;
   }
 
-  // Retrun true if this func graph simply call another function, such as:
-  //   def simple_func(args):
-  //       return another_func(args)
-  bool IsSimpleCall() {
-    constexpr size_t simple_call_size = 2;
-    auto &order_list = func_graph_->order_list();
-    return (order_list.size() == simple_call_size) && (func_graph_->output() == order_list.front()) &&
-           !IsPrimitiveCNode(order_list.front());
+  // Retrun true if update_state should be used in this func graph.
+  // In some case, update_state can be omitted, such as:
+  //   def side_effect_tail_call(args):
+  //       a = pure_func(args)
+  //       return side_effect_call(a)
+  bool NeedUpdateState() {
+    // Search for the only one side effect cnode.
+    CNodePtr side_effect_cnode = nullptr;
+    for (auto &cnode : func_graph_->order_list()) {
+      if (HasSideEffect(cnode)) {
+        if (side_effect_cnode != nullptr) {
+          // There are multiple side effect cnodes, update state is required.
+          return true;
+        }
+        side_effect_cnode = cnode;
+      }
+    }
+    if (side_effect_cnode == nullptr) {
+      // No side effect cnode, no update state.
+      return false;
+    }
+    if (IsPrimitiveCNode(side_effect_cnode)) {
+      // Always add update_state for primitive cnode.
+      return true;
+    }
+    // If the only side effect cnode is not the tail call, update_state is required.
+    return func_graph_->output() != side_effect_cnode;
+  }
+
+  bool HasSideEffect(const CNodePtr &cnode) {
+    auto &info = GetEffectInfo(cnode);
+    return (info.memory || info.load || info.io);
   }
 
  private:
