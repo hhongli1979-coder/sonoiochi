@@ -199,6 +199,12 @@ bool GraphKernelExpander::DoExpand(const FuncGraphPtr &func_graph) {
       continue;
     }
 
+    if (!InputsOutputsHaveSameFormat(node)) {
+      MS_LOG(WARNING) << "Find different data formats in inputs or outputs of Node " << node->fullname_with_scope()
+                      << ", so this node will not be expanded by graph kernel.";
+      continue;
+    }
+
     MS_LOG(INFO) << "Expand process node: " << node->fullname_with_scope();
     auto new_func_graph = CreateExpandFuncGraph(node);
     if (new_func_graph == nullptr) {
