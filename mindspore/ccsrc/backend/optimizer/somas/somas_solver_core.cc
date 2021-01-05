@@ -58,10 +58,11 @@ Status SomasSolverCore::MemoryAllocationSolver() {
           MS_LOG(DEBUG) << "Timing Start " << tensors_.size() << " Tensors";
           auto start_upper = std::chrono::system_clock::now();
           upperbound_ = FindSolutions();
-          MS_LOG(DEBUG)
-            << "\nElapsed time of upper bound testing: "
-            << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() - start_upper).count()
-            << " ms";
+          MS_LOG(DEBUG) << "\nElapsed time of upper bound testing: "
+                        << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() -
+                                                                                 start_upper)
+                             .count()
+                        << " ms";
           start_upper = std::chrono::system_clock::now();
 
           if (upperbound_ > worst) {
@@ -341,9 +342,9 @@ size_t SomasSolverCore::Search(const std::shared_ptr<FootPrint> &pFootprint) {
     if (all_) {
       const double giga = 1073741824.;
       MS_LOG(ERROR) << timing_ << " ms\t" << sol_count_ + 1 << "/"
-                   << kNumFittingTypes * kNumAlgorithmTypes * kNumSortingTypes << "\t" << result << " Bytes ("
-                   << result / giga << " GB)\t" << algorithm_type_[algorithm_].c_str() << "\t"
-                   << sorting_[sort_strategy_].c_str() << "\t" << branching_[branching_strategy_].c_str();
+                    << kNumFittingTypes * kNumAlgorithmTypes * kNumSortingTypes << "\t" << result << " Bytes ("
+                    << result / giga << " GB)\t" << algorithm_type_[algorithm_].c_str() << "\t"
+                    << sorting_[sort_strategy_].c_str() << "\t" << branching_[branching_strategy_].c_str();
     }
   } else {
     MS_LOG(INFO) << "FastSolver could not find solution";
