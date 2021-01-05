@@ -42,8 +42,7 @@ AbstractBasePtr ConcatInfer(const abstract::AnalysisEnginePtr &, const Primitive
 
   auto input0 = input_args[0]->cast<abstract::AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(input0);
-  auto input0_shape =
-    CheckAndConvertUtils::ConvertShapePtrToShape("input0 shape", input0->BuildShape(), prim_name);
+  auto input0_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input0 shape", input0->BuildShape(), prim_name);
   auto input0_rank = SizeToLong(input0_shape.size());
   auto axis = prim->get_axis();
   CheckAndConvertUtils::CheckInRange<int64_t>("Concat axis", axis, kIncludeBoth, {-input0_rank - 1, input0_rank},

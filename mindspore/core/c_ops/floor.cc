@@ -30,14 +30,15 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto floor_prim = primitive->cast<PrimFLoorPtr>();
   MS_EXCEPTION_IF_NULL(floor_prim);
   auto prim_name = floor_prim->name();
-  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 1, prim_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->GetShapeTrack(), prim_name);
-  CheckAndConvertUtils::CheckInteger("input size", in_shape.size(), kEqual, 1, prim_name);
   return std::make_shared<abstract::Shape>(in_shape);
 }
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32};
+  const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64};
   if (std::any_of(input_args.begin(), input_args.end(), [](AbstractBasePtr a) { return a == nullptr; })) {
     MS_LOG(EXCEPTION) << "nullptr";
   }

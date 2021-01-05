@@ -28,7 +28,7 @@ namespace mindspore {
 constexpr auto kNameShape = "Shape";
 class Shape : public PrimitiveC {
  public:
-  Shape() : PrimitiveC(kNameShape) { InitIOName({"tensor"}, {"output"}); }
+  Shape() : PrimitiveC(kNameShape) {}
   ~Shape() = default;
   MS_DECLARE_PARENT(Shape, PrimitiveC);
   void Init() {}

@@ -35,8 +35,8 @@ AbstractBasePtr CustomExtractFeaturesInfer(const abstract::AnalysisEnginePtr &, 
 
   // Infer shape
   std::vector<int64_t> out_shape;
-  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(),
-                                                                  prim_name);
+  auto input_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
   auto string_num = input_shape[0];
   if (string_num == 0) {
     out_shape.push_back(1);

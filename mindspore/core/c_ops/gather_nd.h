@@ -29,6 +29,9 @@ class GatherNd : public PrimitiveC {
   MS_DECLARE_PARENT(GatherNd, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr GatherNdInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args);
+using PrimGatherNd = std::shared_ptr<GatherNd>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_GATHERND_H_

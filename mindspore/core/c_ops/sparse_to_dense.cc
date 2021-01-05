@@ -20,5 +20,25 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+AbstractBasePtr SparseToDenseInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto spasetodense_prim = primitive->cast<PrimSparseToDensePtr>();
+  MS_EXCEPTION_IF_NULL(spasetodense_prim);
+  auto prim_name = spasetodense_prim->name();
+  CheckAndConvertUtils::CheckInteger("input numbers", input_args.size(), kEqual, 3, prim_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  // infer shape
+  auto dense_shape = CheckAndConvertUtils::ConvertShapePtrToShape("dense_shape", input_args[3]->BuildShape(), prim_name);
+  // infer type
+  auto indices_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
+  auto values_type = input_args[1]->BuildType()->cast<TensorTypePtr>()->element();
+  std::set<TypePtr> valid_type = {TypeIdToType(kObjectTypeTensorType)};
+  CheckAndConvertUtils::CheckSubClass("indices_type", indices_type, valid_type, prim_name);
+  CheckAndConvertUtils::CheckSubClass("values_type", values_type, valid_type, prim_name);
+  return std::make_shared<abstract::AbstractTensor>(values_type, dense_shape);
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(SparseToDense, prim::kPrimSparseToDense, SparseToDenseInfer);
 REGISTER_PRIMITIVE_C(kNameSparseToDense, SparseToDense);
 }  // namespace mindspore

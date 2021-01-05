@@ -34,6 +34,9 @@ class Crop : public PrimitiveC {
   int64_t get_axis() const;
   std::vector<int64_t> get_offsets() const;
 };
+AbstractBasePtr CropInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
+using PrimCrop = std::shared_ptr<Crop>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_CROP_H_

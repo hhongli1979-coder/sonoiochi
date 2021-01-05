@@ -18,8 +18,7 @@
 
 namespace mindspore {
 namespace {
-abstract::AbstractBasePtr StackInfer(const PrimitivePtr &primitive,
-                                     const std::vector<AbstractBasePtr> &input_args) {
+abstract::AbstractBasePtr StackInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto stack_prim = primitive->cast<PrimStackPtr>();
   MS_EXCEPTION_IF_NULL(stack_prim);
@@ -31,14 +30,17 @@ abstract::AbstractBasePtr StackInfer(const PrimitivePtr &primitive,
   if (input_args.size() < 1) {
     MS_LOG(ERROR) << "Invalid input size " << input_args.size();
   }
-  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
-  int64_t axis = stack_prim->get_axis().size() < 0 ? stack_prim->get_axis().size() + input_shape.size() + 1\
-    : stack_prim->get_axis().size();
+  auto input_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
+  int64_t axis = stack_prim->get_axis().size() < 0 ? stack_prim->get_axis().size() + input_shape.size() + 1
+                                                   : stack_prim->get_axis().size();
   if (axis < 0 || axis > (int64_t)input_shape.size()) {
     MS_LOG(ERROR) << "Invalid axis " << stack_prim->get_axis().size();
   }
   for (int64_t i = 1; i < (int64_t)input_args.size(); ++i) {
-    auto input_shape_tmp = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[i]->BuildShape(), prim_name);;
+    auto input_shape_tmp =
+      CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[i]->BuildShape(), prim_name);
+    ;
     if (input_shape_tmp.size() != input_shape.size()) {
       MS_LOG(ERROR) << "All input shape size should be the same!";
     }
@@ -48,12 +50,12 @@ abstract::AbstractBasePtr StackInfer(const PrimitivePtr &primitive,
       }
     }
   }
-  std::vector<int64_t>infer_shape = input_shape;
+  std::vector<int64_t> infer_shape = input_shape;
   infer_shape.insert(infer_shape.begin() + axis, input_args.size());
 
   auto infer_type0 = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
-  for (int64_t i = 1; i < (int64_t)input_args.size(); i++){
-    if (input_args[i]->BuildType()->cast<TensorTypePtr>()->element() == infer_type0){
+  for (int64_t i = 1; i < (int64_t)input_args.size(); i++) {
+    if (input_args[i]->BuildType()->cast<TensorTypePtr>()->element() == infer_type0) {
       MS_LOG(ERROR) << "All input shuld have the same data type!input[" << i
                     << "] data type = " << input_args[i]->BuildType()->cast<TensorTypePtr>()->element();
     }
@@ -84,7 +86,7 @@ void Stack::Init(const std::vector<int64_t> &axis, const int64_t n) {
 }
 
 AbstractBasePtr StackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                            const std::vector<AbstractBasePtr> &input_args) {
+                           const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(StackInfer(primitive, input_args));
 }
 
