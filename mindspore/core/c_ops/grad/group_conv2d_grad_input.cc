@@ -142,6 +142,23 @@ bool GroupConv2DGradInput::get_has_bias() const {
   auto value_ptr = GetAttr(kHasBias);
   return GetValue<bool>(value_ptr);
 }
+AbstractBasePtr GroupConv2DGradInputInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto group_prim = primitive->cast<PrimGroupConv2DGradInputPtr>();
+  MS_EXCEPTION_IF_NULL(group_prim);
+  auto prim_name = group_prim->name();
+  CheckAndConvertUtils::CheckInteger("group_conv_2D_infer", input_args.size(), kGreaterEqual, 2, prim_name);
+  MS_EXCEPTION_IF_NULL(input_args[0]);
 
+  //Infer shape
+  auto shape = group_prim->get_input_shape();
+
+  //Infer type
+  auto type = CheckAndConvertUtils::ConvertShapePtrToShape("shape", input_args[0]->BuildShape(), prim_name);
+
+  return std::make_shared<abstract::AbstractTensor>(type, shape);
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(GroupConv2DGradInput, prim::kPrimGroupConv2DGradInput, GroupConv2DGradInputInfer);
 REGISTER_PRIMITIVE_C(kNameGroupConv2DGradInput, GroupConv2DGradInput);
 }  // namespace mindspore

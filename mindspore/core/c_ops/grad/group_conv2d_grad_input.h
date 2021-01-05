@@ -63,6 +63,9 @@ class GroupConv2DGradInput : public PrimitiveC {
   ActivationType get_activation_type() const;
   bool get_has_bias() const;
 };
+AbstractBasePtr GroupConv2DGradInputInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args);
+using PrimGroupConv2DGradInputPtr = std::shared_ptr<GroupConv2DGradInput>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_GROUPCONV2DGRADINPUT_H_
