@@ -116,7 +116,7 @@ class ControlGraphSupportNotEqual(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_ctrl_if_while_graph_support_not_equal_true():
     x = np.array(0).astype(np.float32)
     y = np.array(3).astype(np.float32)
@@ -136,7 +136,7 @@ def test_ctrl_if_while_graph_support_not_equal_true():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_ctrl_if_while_graph_support_not_equal_false():
     x = np.array(0).astype(np.float32)
     y = np.array(0).astype(np.float32)
@@ -179,7 +179,7 @@ class ControlBprop(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_ctrl_if_while_bprop_true():
     x = np.array(0).astype(np.float32)
     y = np.array(3).astype(np.float32)
@@ -230,7 +230,7 @@ class InlineBpropTwoInput1(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_ctrl_if_while_bprop_inlinebprop_twoinput():
     net = InlineBpropTwoInput1()
     input1 = Tensor(np.array(2).astype(np.float32))
@@ -263,7 +263,7 @@ class ControlOneIfOneParaOneAddn(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_ctrl_if_para_addn_true():
     x = Tensor(1, ms.float32)
     y = Tensor(0, ms.float32)
@@ -308,7 +308,7 @@ class SideEffectMemoryCellAddnNet(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_grad_memory_addn():
     net = SideEffectMemoryCellAddnNet()
     grad_ys = Tensor([18.0], ms.float32)
@@ -340,7 +340,7 @@ class SideEffectIOCellAddnNet(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_grad_io_addn():
     net = SideEffectIOCellAddnNet()
     grad_ys = Tensor([18.0], ms.float32)
@@ -372,7 +372,7 @@ class SideEffectReturnParameterNet(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_grad_read_dependency_return_parameter():
     net = SideEffectReturnParameterNet()
     grad_ys = Tensor([18.0], ms.float32)
@@ -405,7 +405,7 @@ class SideEffectAssignAddnReluReturnParNet(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_side_effect_grad_read_dependency_assign_addn_relu_return_parameter():
     net = SideEffectAssignAddnReluReturnParNet()
     grad_ys = Tensor([18.0], ms.float32)
@@ -455,7 +455,7 @@ class SideEffectPrintInHighOrdeAddnNet(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@pytest.mark.env_onecard
 def test_side_effect_high_order_print_in_high_order_net():
     print_file = os.getcwd()+"/test_side_effect_high_order_print_in_high_order_net.data"
     context.set_context(print_file_path=print_file)
