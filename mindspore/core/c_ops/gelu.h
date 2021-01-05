@@ -29,6 +29,9 @@ class GeLU : public PrimitiveC {
   MS_DECLARE_PARENT(GeLU, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr GeluInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
+using PrimGeluPtr = std::shared_ptr<GeLU>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_GELU_H_
