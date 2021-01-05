@@ -58,7 +58,7 @@ bool Somas::Allocate(const session::KernelGraph *graph) {
   auto start = std::chrono::system_clock::now();
   ComputeConflictPairs();
   MS_LOG(ERROR)
-    << "\nElapsed time of ComputeConflictPairs"
+    << "Elapsed time of ComputeConflictPairs "
     << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() - start).count()
     << " ms";
   MS_LOG(INFO) << "End Computing Conflict Pairs";
@@ -1408,7 +1408,7 @@ void Somas::GenStatisticInfo() {
   MS_LOG(ERROR) << "Lower Bound: " << lower_bound_ << " (" << lower_bound_ / giga
                << " GB), Upper Bound: " << upper_bound_ << " (" << upper_bound_ / giga << " GB)";
 
-  MS_LOG(ERROR) << "\nTotal Dynamic Size (Upper Bound):\t" << upper_bound_ << "\n"
+  MS_LOG(INFO) << "\nTotal Dynamic Size (Upper Bound):\t" << upper_bound_ << "\n"
                << "Theoretical Optimal Size (Lower Bound):\t" << lower_bound_ << "\n"
                << "Total Workspace Size:\t" << workspace_total_size_ << "\n"
                << "Total Communication Input Tensor Size:\t" << comm_input_total_size_ << "\n"
