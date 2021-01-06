@@ -28,6 +28,7 @@ class TFMatMulParser : public TFNodeParser {
  public:
   TFMatMulParser() = default;
   ~TFMatMulParser() override = default;
+
   mindspore::PrimitiveC *Parse(const tensorflow::NodeDef &tf_op,
                                const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                std::vector<std::string> *inputs, int *output_size) override;

@@ -29,6 +29,7 @@ mindspore::PrimitiveC *TfliteDeConvParser::Parse(const std::unique_ptr<tflite::O
     return nullptr;
   }
 
+  prim->set_pad_list({0, 0, 0, 0});
   prim->set_group(1);
   prim->set_format(mindspore::Format::NHWC);
   prim->set_activation_type(mindspore::ActivationType::NO_ACTIVATION);
@@ -70,11 +71,8 @@ mindspore::PrimitiveC *TfliteDeConvParser::Parse(const std::unique_ptr<tflite::O
     MS_LOG(ERROR) << "get padding params failed";
     return nullptr;
   } else if (status == RET_OK) {
-    prim->set_pad(params);
+    prim->set_pad_list(params);
   }
-
-  // prim->set_mode()?
-  // prim->set_pad_list()?
 
   return prim;
 }

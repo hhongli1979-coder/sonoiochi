@@ -35,11 +35,6 @@ mindspore::PrimitiveC *OnnxInstanceNormParser::Parse(const onnx::GraphProto &onn
     }
   }
 
-  //  attr->elementwiseAffine = true;  // note: this attr added to LayerNorm
-
-  // primitive_c->set_begin_norm_axis()?
-  // primitive_c->set_begin_params_axis()?
-
   return primitive_c;
 }
 

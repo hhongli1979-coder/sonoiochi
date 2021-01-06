@@ -65,7 +65,7 @@ mindspore::PrimitiveC *CaffeEltwiseParser::Parse(const caffe::LayerParameter &pr
         primitive_c->set_mode(mindspore::EltwiseMode::MAXIMUM);
         break;
       default:
-        MS_LOG(ERROR) << "Eltwise parse params fail, unsupported opration: " << eltwiseParam.operation();
+        MS_LOG(ERROR) << "Eltwise parse params fail, unsupported operation: " << eltwiseParam.operation();
         return nullptr;
     }
   } else {

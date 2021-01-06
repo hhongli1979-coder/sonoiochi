@@ -78,7 +78,6 @@ mindspore::PrimitiveC *TflitePReLUParser::Parse(const std::unique_ptr<tflite::Op
   }
 
   prim->set_channel_shared(true);
-  // prim->set_slope()?
 
   return prim;
 }

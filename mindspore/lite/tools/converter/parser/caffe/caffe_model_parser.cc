@@ -15,7 +15,6 @@
  */
 #include "tools/converter/parser/caffe/caffe_model_parser.h"
 #include <vector>
-#include <iostream>
 #include <map>
 #include <algorithm>
 #include "tools/converter/parser/caffe/caffe_node_parser_registry.h"

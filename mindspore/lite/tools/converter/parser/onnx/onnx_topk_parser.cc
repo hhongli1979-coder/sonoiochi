@@ -30,14 +30,9 @@ mindspore::PrimitiveC *OnnxTopkParser::Parse(const onnx::GraphProto &onnx_graph,
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "k") {
-      auto k = static_cast<int64_t>(onnx_node_attr.i());
-      primitive_c->AddAttr("k", MakeValue(k));
+      primitive_c->AddAttr("k", MakeValue(onnx_node_attr.i()));
     }
   }
-
-  //  primitive_c->set_largest()?
-  //  primitive_c->set_axis()?
-  //  primitive_c->set_sorted()?
 
   return primitive_c;
 }

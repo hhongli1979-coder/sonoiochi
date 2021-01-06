@@ -39,8 +39,7 @@ mindspore::PrimitiveC *TFWhileParser::Parse(const tensorflow::NodeDef &tf_op,
       return nullptr;
     }
   }
-  // set_body_subgraph_index is not need to set
-  // set_cond_subgraph_index is not need to set
+
   return primitive_c;
 }
 

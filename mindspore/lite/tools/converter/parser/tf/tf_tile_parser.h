@@ -27,6 +27,7 @@ class TFTileParser : public TFNodeParser {
  public:
   TFTileParser() = default;
   ~TFTileParser() override = default;
+
   mindspore::PrimitiveC *Parse(const tensorflow::NodeDef &tf_op,
                                const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                std::vector<std::string> *inputs, int *output_size) override;

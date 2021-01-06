@@ -23,7 +23,6 @@
 
 namespace mindspore {
 namespace lite {
-
 mindspore::PrimitiveC *TFLogicalParser::Parse(const tensorflow::NodeDef &tf_op,
                                               const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                               std::vector<std::string> *inputs, int *output_size) {
@@ -38,8 +37,10 @@ mindspore::PrimitiveC *TFLogicalParser::Parse(const tensorflow::NodeDef &tf_op,
       inputs->emplace_back(tf_op.input(i));
     }
     return primitive_c;
+  } else {
+    MS_LOG(ERROR) << "only LogicalAnd is supported now";
+    return nullptr;
   }
-  return nullptr;
 }
 
 TFNodeRegistrar g_tfLogicalAndParser("LogicalAnd", new TFLogicalParser());

@@ -74,8 +74,6 @@ mindspore::PrimitiveC *TfliteConvParser::Parse(const std::unique_ptr<tflite::Ope
     prim->set_pad_list(params);
   }
 
-  // prim->set_mode()?
-
   return prim;
 }
 
@@ -87,6 +85,7 @@ mindspore::PrimitiveC *TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<
     return nullptr;
   }
 
+  prim->set_pad({0, 0, 0, 0});
   prim->set_format(mindspore::Format::NHWC);
 
   MS_ASSERT(tflite_op != nullptr);
@@ -137,9 +136,6 @@ mindspore::PrimitiveC *TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<
   } else if (status == RET_OK) {
     prim->set_pad_list(params);
   }
-
-  // prim->set_mode()?
-  // prim->set_pad()?
 
   return prim;
 }

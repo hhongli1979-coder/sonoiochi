@@ -156,6 +156,7 @@ mindspore::PrimitiveC *TfliteCustomParser::Normalize() {
     MS_LOG(ERROR) << "new CustomNormalize failed";
     return nullptr;
   }
+
   return prim;
 }
 
@@ -165,6 +166,7 @@ mindspore::PrimitiveC *TfliteCustomParser::ExtractFeatures() {
     MS_LOG(ERROR) << "new CustomExtractFeatures failed";
     return nullptr;
   }
+
   return prim;
 }
 
@@ -200,6 +202,7 @@ mindspore::PrimitiveC *TfliteCustomParser::FftReal() {
     MS_LOG(ERROR) << "new FftReal failed";
     return nullptr;
   }
+
   return prim;
 }
 
@@ -209,6 +212,7 @@ mindspore::PrimitiveC *TfliteCustomParser::FftImag() {
     MS_LOG(ERROR) << "new FftImag failed";
     return nullptr;
   }
+
   return prim;
 }
 
@@ -218,6 +222,7 @@ mindspore::PrimitiveC *TfliteCustomParser::Identity() {
     MS_LOG(ERROR) << "new Identity failed";
     return nullptr;
   }
+
   return prim;
 }
 

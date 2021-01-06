@@ -37,11 +37,11 @@ mindspore::PrimitiveC *OnnxConstantOfShapeParser::Parse(const onnx::GraphProto &
     if (attribute_name == "value") {
       switch (onnx_node_attr.type()) {
         case onnx::AttributeProto_AttributeType_FLOAT:
-          data_type = (int64_t)OnnxModelParser::GetDataTypeFromOnnx(onnx::TensorProto_DataType_FLOAT);
+          data_type = OnnxModelParser::GetDataTypeFromOnnx(onnx::TensorProto_DataType_FLOAT);
           values.push_back(onnx_node_attr.f());
           break;
         case onnx::AttributeProto_AttributeType_INT:
-          data_type = (int64_t)OnnxModelParser::GetDataTypeFromOnnx(onnx::TensorProto_DataType_INT32);
+          data_type = OnnxModelParser::GetDataTypeFromOnnx(onnx::TensorProto_DataType_INT32);
           values.push_back(static_cast<float>(onnx_node_attr.i()));
           break;
         case onnx::AttributeProto_AttributeType_TENSOR: {
@@ -53,7 +53,7 @@ mindspore::PrimitiveC *OnnxConstantOfShapeParser::Parse(const onnx::GraphProto &
           }
         } break;
         default:
-          MS_LOG(ERROR) << "The data type is not supported.";
+          MS_LOG(ERROR) << "Datatype : " << onnx_node_attr.type() << " is not supported.";
           return nullptr;
       }
     }

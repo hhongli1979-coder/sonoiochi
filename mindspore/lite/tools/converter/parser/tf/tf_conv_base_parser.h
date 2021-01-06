@@ -27,6 +27,7 @@ class TFConvBaseParser : public TFNodeParser {
  public:
   TFConvBaseParser() = default;
   ~TFConvBaseParser() override = default;
+
   static STATUS ParseStrides(const tensorflow::NodeDef &node_def, const mindspore::Format &format,
                              std::vector<int64_t> *stridstatices);
   static STATUS ParseDilations(const tensorflow::NodeDef &node_def, const mindspore::Format &format,

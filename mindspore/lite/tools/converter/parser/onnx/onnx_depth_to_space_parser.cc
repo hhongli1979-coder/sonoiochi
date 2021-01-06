@@ -35,8 +35,6 @@ mindspore::PrimitiveC *OnnxDepthToSpaceParser::Parse(const onnx::GraphProto &onn
     }
   }
 
-  //  primitive_c->set_format();
-
   return primitive_c;
 }
 

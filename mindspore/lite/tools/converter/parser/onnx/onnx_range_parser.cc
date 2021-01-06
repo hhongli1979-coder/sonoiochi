@@ -28,9 +28,6 @@ mindspore::PrimitiveC *OnnxRangeParser::Parse(const onnx::GraphProto &onnx_graph
   }
 
   primitive_c->set_d_type(0);
-  //  primitive_c->et_start()?
-  //  primitive_c->set_limit()?
-  //  primitive_c->set_delta()?
 
   return primitive_c;
 }

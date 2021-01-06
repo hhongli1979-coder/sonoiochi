@@ -34,9 +34,6 @@ mindspore::PrimitiveC *OnnxBatchNormParser::Parse(const onnx::GraphProto &onnx_g
     }
   }
 
-  // primitive_c->set_is_training()?
-  // primitive_c->set_format()?
-
   return primitive_c;
 }
 

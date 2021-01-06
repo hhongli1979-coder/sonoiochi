@@ -50,6 +50,7 @@ mindspore::PrimitiveC *CaffeSliceParser::Parse(const caffe::LayerParameter &prot
   } else if (slice_param.has_slice_dim()) {
     primitive_c->set_axis(slice_param.slice_dim());
   }
+
   return primitive_c;
 }
 

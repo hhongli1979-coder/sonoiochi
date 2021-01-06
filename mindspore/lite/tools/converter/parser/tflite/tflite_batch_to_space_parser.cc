@@ -19,7 +19,6 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include <map>
 #include "c_ops/batch_to_space.h"
 
 namespace mindspore {

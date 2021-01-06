@@ -15,7 +15,6 @@
  */
 
 #include "tools/converter/parser/onnx/onnx_identity_parser.h"
-#include <memory>
 #include <vector>
 #include "c_ops/identity.h"
 

@@ -55,8 +55,6 @@ mindspore::PrimitiveC *OnnxAddParser::Parse(const onnx::GraphProto &onnx_graph, 
     return nullptr;
   }
 
-  //  primitive_c->set_activation_type()?
-
   return primitive_c;
 }
 
@@ -66,8 +64,6 @@ mindspore::PrimitiveC *OnnxSubParser::Parse(const onnx::GraphProto &onnx_graph, 
     MS_LOG(ERROR) << "new SubFusion failed";
     return nullptr;
   }
-
-  //  primitive_c->set_activation_type()?
 
   return primitive_c;
 }
@@ -79,8 +75,6 @@ mindspore::PrimitiveC *OnnxDivParser::Parse(const onnx::GraphProto &onnx_graph, 
     return nullptr;
   }
 
-  //  primitive_c->set_activation_type()?
-
   return primitive_c;
 }
 
@@ -90,8 +84,6 @@ mindspore::PrimitiveC *OnnxMulParser::Parse(const onnx::GraphProto &onnx_graph, 
     MS_LOG(ERROR) << "new MulFusion failed";
     return nullptr;
   }
-
-  //  primitive_c->set_activation_type()?
 
   return primitive_c;
 }
@@ -343,7 +335,7 @@ mindspore::PrimitiveC *OnnxEltwiseParser::Parse(const onnx::GraphProto &onnx_gra
 
 mindspore::PrimitiveC *OnnxReciprocalParser::Parse(const onnx::GraphProto &onnx_graph,
                                                    const onnx::NodeProto &onnx_node) {
-  MS_LOG(ERROR) << "msPrimitiveC Reciprocal has not implemented";
+  MS_LOG(ERROR) << "Reciprocal is not supported";
   return nullptr;
 }
 

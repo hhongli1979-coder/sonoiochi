@@ -23,6 +23,14 @@
 namespace mindspore {
 namespace lite {
 mindspore::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Conv2dTransposeFusion;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Conv2dTransposeFusion failed";
+    return nullptr;
+  }
+
+  primitive_c->set_pad({0, 0, 0, 0});
+  mindspore::Format format = mindspore::Format::NCHW;
   mindspore::PadMode padMode = mindspore::PadMode::PAD;
   int64_t group = 1;
   std::vector<int64_t> kernel;
@@ -39,6 +47,7 @@ mindspore::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_grap
       }
       dilate.push_back(onnx_node_attr.ints(0));
       dilate.push_back(onnx_node_attr.ints(1));
+      primitive_c->set_dilation(dilate);
     } else if (onnx_node_attr.name() == "kernels") {
       if (onnx_node_attr.ints().size() != 2) {
         MS_LOG(ERROR) << "kernel_shape size " << onnx_node_attr.ints().size() << " is not 2";
@@ -46,6 +55,7 @@ mindspore::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_grap
       }
       kernel.push_back(onnx_node_attr.ints(0));
       kernel.push_back(onnx_node_attr.ints(1));
+      primitive_c->set_kernel_size(kernel);
     } else if (onnx_node_attr.name() == "kernel_shape") {
       if (onnx_node_attr.ints().size() != 2) {
         MS_LOG(ERROR) << "kernel_shape size " << onnx_node_attr.ints().size() << " is not 2";
@@ -53,6 +63,7 @@ mindspore::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_grap
       }
       kernel.push_back(onnx_node_attr.ints(0));
       kernel.push_back(onnx_node_attr.ints(1));
+      primitive_c->set_kernel_size(kernel);
     } else if (onnx_node_attr.name() == "auto_pad") {
       padMode = GetOnnxPadMode(onnx_node_attr);
     } else if (onnx_node_attr.name() == "pads") {
@@ -64,6 +75,7 @@ mindspore::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_grap
       pads.push_back(onnx_node_attr.ints(2));
       pads.push_back(onnx_node_attr.ints(1));
       pads.push_back(onnx_node_attr.ints(3));
+      primitive_c->set_pad_list(pads);
     } else if (onnx_node_attr.name() == "strides") {
       if (onnx_node_attr.ints().size() != 2) {
         MS_LOG(ERROR) << "strides size " << onnx_node_attr.ints().size() << " is not 2";
@@ -71,8 +83,11 @@ mindspore::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_grap
       }
       stride.push_back(onnx_node_attr.ints(0));
       stride.push_back(onnx_node_attr.ints(1));
+      primitive_c->set_stride(stride);
     } else if (onnx_node_attr.name() == "order") {
-      if (onnx_node_attr.s() != "NHWC") {
+      if (onnx_node_attr.s() == "NHWC") {
+        format = mindspore::Format::NHWC;
+      } else {
         MS_LOG(ERROR) << "Unsupported format: " << onnx_node_attr.s().c_str();
         return nullptr;
       }
@@ -81,6 +96,9 @@ mindspore::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_grap
       return nullptr;
     }
   }
+  primitive_c->set_format(format);
+  primitive_c->set_group(group);
+  primitive_c->set_pad_mode(padMode);
 
   const auto &onnx_conv_weight = onnx_node.input(1);
   auto node_iter =
@@ -100,25 +118,8 @@ mindspore::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_grap
     MS_LOG(ERROR) << "weight_shape.size() should be 4, but is " << weight_shape.size();
     return nullptr;
   }
-
-  auto primitive_c = new (std::nothrow) mindspore::Conv2dTransposeFusion;
-  if (primitive_c == nullptr) {
-    MS_LOG(ERROR) << "new MatMul failed";
-    return nullptr;
-  }
-
   primitive_c->set_in_channel(weight_shape[0]);
   primitive_c->set_out_channel(weight_shape[1] * group);
-  primitive_c->set_kernel_size(kernel);
-  primitive_c->set_stride(stride);
-  primitive_c->set_dilation(dilate);
-  primitive_c->set_pad_mode(padMode);
-  primitive_c->set_pad_list(pads);
-  primitive_c->set_group(group);
-  primitive_c->set_format(mindspore::Format::NCHW);
-  //    primitive_c->set_mode();
-  //    primitive_c->set_pad();
-  //    primitive_c->set_activation_type();
 
   return primitive_c;
 }

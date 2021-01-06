@@ -49,7 +49,6 @@ mindspore::PrimitiveC *TFArithmeticParser::Parse(const tensorflow::NodeDef &tf_o
       MS_LOG(ERROR) << "new AddFusion failed";
       return nullptr;
     }
-    // primitive_c->set_activation_type();
     return primitive_c;
   } else if (tf_op.op() == "Sub") {
     auto primitive_c = new (std::nothrow) mindspore::SubFusion;
@@ -57,7 +56,6 @@ mindspore::PrimitiveC *TFArithmeticParser::Parse(const tensorflow::NodeDef &tf_o
       MS_LOG(ERROR) << "new SubFusion failed";
       return nullptr;
     }
-    // primitive_c->set_activation_type();
     return primitive_c;
   } else if (tf_op.op() == "Mul") {
     auto primitive_c = new (std::nothrow) mindspore::MulFusion;
@@ -65,7 +63,6 @@ mindspore::PrimitiveC *TFArithmeticParser::Parse(const tensorflow::NodeDef &tf_o
       MS_LOG(ERROR) << "new MulFusion failed";
       return nullptr;
     }
-    // primitive_c->set_activation_type();
     return primitive_c;
   } else if (tf_op.op() == "Div" || tf_op.op() == "RealDiv") {
     auto primitive_c = new (std::nothrow) mindspore::DivFusion;
@@ -73,7 +70,6 @@ mindspore::PrimitiveC *TFArithmeticParser::Parse(const tensorflow::NodeDef &tf_o
       MS_LOG(ERROR) << "new DivFusion failed";
       return nullptr;
     }
-    // primitive_c->set_activation_type();
     return primitive_c;
   } else if (tf_op.op() == "Maximum") {
     auto primitive_c = new (std::nothrow) mindspore::Maximum;

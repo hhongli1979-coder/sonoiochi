@@ -33,7 +33,7 @@ mindspore::PrimitiveC *CaffePermuteParser::Parse(const caffe::LayerParameter &pr
   const int num_order_dims = permuteParam.order_size();
   perm.resize(num_order_dims);
   for (int i = 0; i < num_order_dims; ++i) {
-    perm[i] = (int32_t)permuteParam.order()[i];
+    perm[i] = permuteParam.order()[i];
   }
   primitive_c->AddAttr("perm", MakeValue(perm));
 

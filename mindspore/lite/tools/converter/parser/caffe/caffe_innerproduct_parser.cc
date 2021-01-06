@@ -41,10 +41,10 @@ mindspore::PrimitiveC *CaffeInnerProductParser::Parse(const caffe::LayerParamete
     MS_LOG(ERROR) << "InnerProduct Parse axis only support default 1, but actually " << innerProductParam.axis();
     return nullptr;
   }
-
   if (innerProductParam.bias_term()) {
     primitive_c->set_has_bias(true);
   }
+
   primitive_c->set_activation_type(mindspore::ActivationType::NO_ACTIVATION);
 
   return primitive_c;

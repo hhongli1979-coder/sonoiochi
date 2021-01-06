@@ -391,34 +391,32 @@ STATUS OnnxModelParser::SetTensorQuantParam(const std::string &tensor_name, std:
   }
   return SetTensorQuantParamFromNode(tensor_name, quant_params);
 }
-
 STATUS OnnxModelParser::SetTensorQuantParamFromNode(const std::string &tensor_name,
-                                                   std::vector<QuantParamT> *quant_params) {
- quant_params->clear();
- auto quant_param = std::make_unique<QuantParamT>();
- // note:shield
- // if (OnnxNodeParser::opset_version() <= 15) {
- //   quant_param->multiplier = 0;
- // }
- std::string quant_tensor_name = "scale_" + tensor_name;
- auto status = CopyTensorQuantParam(quant_tensor_name, quant_param.get(), true);
- if (status != RET_OK) {
-   MS_LOG(ERROR) << "quant param scale get failed";
-   return status;
- }
- quant_tensor_name = "zero_point_" + tensor_name;
- status = CopyTensorQuantParam(quant_tensor_name, quant_param.get(), false);
- if (status != RET_OK) {
-   MS_LOG(ERROR) << "quant param zero_point get failed";
-   return status;
- }
- if (quant_param->inited) {
-   quant_params->push_back(*std::move(quant_param));
- } else {
-   std::vector<schema::QuantParamT> notinited_quant_params(1);
-   *quant_params = notinited_quant_params;
- }
- return RET_OK;
+                                                    std::vector<QuantParamT> *quant_params) {
+  quant_params->clear();
+  auto quant_param = std::make_unique<QuantParamT>();
+  //  if (OnnxNodeParser::opset_version() <= 15) {  // note:shield
+  //    quant_param->multiplier = 0;
+  //  }
+  std::string quant_tensor_name = "scale_" + tensor_name;
+  auto status = CopyTensorQuantParam(quant_tensor_name, quant_param.get(), true);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "quant param scale get failed";
+    return status;
+  }
+  quant_tensor_name = "zero_point_" + tensor_name;
+  status = CopyTensorQuantParam(quant_tensor_name, quant_param.get(), false);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "quant param zero_point get failed";
+    return status;
+  }
+  if (quant_param->inited) {
+    quant_params->push_back(*std::move(quant_param));
+  } else {
+    std::vector<schema::QuantParamT> notinited_quant_params(1);
+    *quant_params = notinited_quant_params;
+  }
+  return RET_OK;
 }
 
 STATUS OnnxModelParser::CopyTensorQuantParam(const std::string &tensor_name, QuantParamT *quant_param,

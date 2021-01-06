@@ -19,8 +19,6 @@
 #include "schema/inner/model_generated.h"
 namespace mindspore {
 namespace lite {
-namespace {}  // namespace
-
 STATUS TFConvBaseParser::ParseKernels(const tensorflow::NodeDef &node_def, const mindspore::Format &format,
                                       std::vector<int64_t> *kernel) {
   tensorflow::AttrValue attr_value;

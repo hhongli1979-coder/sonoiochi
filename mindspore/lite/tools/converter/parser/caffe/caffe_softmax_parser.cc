@@ -24,9 +24,10 @@ mindspore::PrimitiveC *CaffeSoftmaxParser::Parse(const caffe::LayerParameter &pr
                                                  const caffe::LayerParameter &weight) {
   auto primitive_c = new (std::nothrow) mindspore::Softmax();
   if (primitive_c == nullptr) {
-    MS_LOG(ERROR) << "new Reshape failed";
+    MS_LOG(ERROR) << "new Softmax failed";
     return nullptr;
   }
+
   if (proto.has_softmax_param() && proto.softmax_param().has_axis()) {
     if (proto.softmax_param().axis() == -1) {
       MS_LOG(DEBUG) << "axis with -1 may lead to calculation errors when input less than 4 dims.";
@@ -35,6 +36,7 @@ mindspore::PrimitiveC *CaffeSoftmaxParser::Parse(const caffe::LayerParameter &pr
   } else {
     primitive_c->set_axis({1});
   }
+
   return primitive_c;
 }
 

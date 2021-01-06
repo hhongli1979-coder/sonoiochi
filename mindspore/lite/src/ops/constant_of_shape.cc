@@ -23,10 +23,6 @@
 #endif
 
 namespace mindspore::lite {
-namespace {
-constexpr int kShapeInputNum = 1;
-constexpr int kShapeOutputNum = 1;
-}  // namespace
 #ifdef PRIMITIVE_WRITEABLE
 std::vector<float> ConstantOfShape::GetValue() const { return std::vector<float>(); }
 

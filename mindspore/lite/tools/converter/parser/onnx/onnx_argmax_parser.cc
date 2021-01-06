@@ -36,9 +36,6 @@ mindspore::PrimitiveC *OnnxArgMaxParser::Parse(const onnx::GraphProto &onnx_grap
     }
   }
 
-  // primitive_c->set_out_max_value()?
-  // primitive_c->set_top_k()?
-
   return primitive_c;
 }
 

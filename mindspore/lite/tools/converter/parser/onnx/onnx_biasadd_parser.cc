@@ -27,8 +27,6 @@ mindspore::PrimitiveC *OnnxBiasAddParser::Parse(const onnx::GraphProto &onnx_gra
     return nullptr;
   }
 
-  // primitive_c->set_format()?
-
   return primitive_c;
 }
 

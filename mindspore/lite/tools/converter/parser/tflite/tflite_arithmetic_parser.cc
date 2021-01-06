@@ -235,9 +235,9 @@ mindspore::PrimitiveC *TfliteExpParser::Parse(const std::unique_ptr<tflite::Oper
     return nullptr;
   }
 
-  prim->set_base(-1);
-  prim->set_scale(1);
-  prim->set_shift(0);
+  prim->set_base(-1.0);
+  prim->set_scale(1.0);
+  prim->set_shift(0.0);
 
   return prim;
 }

@@ -15,7 +15,6 @@
  */
 
 #include "tools/converter/parser/onnx/onnx_tile_parser.h"
-#include <memory>
 #include <vector>
 #include "c_ops/fusion/tile_fusion.h"
 

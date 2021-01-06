@@ -32,6 +32,7 @@ mindspore::PrimitiveC *TFConvParser::Parse(const tensorflow::NodeDef &tf_op,
     MS_LOG(ERROR) << "new Conv2DFusion failed";
     return nullptr;
   }
+
   primitive_c->set_pad({0, 0, 0, 0});
   primitive_c->set_group(1);
 
@@ -56,6 +57,7 @@ mindspore::PrimitiveC *TFConvParser::Parse(const tensorflow::NodeDef &tf_op,
   }
   primitive_c->set_kernel_size({kernels[0], kernels[1]});
   primitive_c->set_out_channel(kernels[3]);
+  primitive_c->set_in_channel(kernels[2]);
 
   // parse stride
   std::vector<int64_t> strides(2);
@@ -83,9 +85,7 @@ mindspore::PrimitiveC *TFConvParser::Parse(const tensorflow::NodeDef &tf_op,
     return nullptr;
   }
 
-  // set_pad_list?
-  // primitive_c->set_activation_type();
-  // set_mode, set_in_channel is not need to set
+  // note: set_pad_list is not set
   return primitive_c;
 }
 

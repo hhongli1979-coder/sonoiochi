@@ -47,8 +47,8 @@ class CaffeModelParser : public ModelParser {
 
   STATUS ConvertLayers();
 
-  STATUS ConvertLayerQuantParams(const caffe::LayerParameter &layer, const caffe::LayerParameter &weight,
-                                 mindspore::PrimitiveC *primitive_c);
+  static STATUS ConvertLayerQuantParams(const caffe::LayerParameter &layer, const caffe::LayerParameter &weight,
+                                        mindspore::PrimitiveC *primitive_c);
 
   STATUS ConvertBlobs(const caffe::LayerParameter &layer, std::vector<ParameterPtr> *const_parameters);
 
@@ -56,7 +56,7 @@ class CaffeModelParser : public ModelParser {
 
   STATUS ConvertTop(const caffe::LayerParameter &layer, const CNodePtr &cnode);
 
-  bool IsSkipedLayer(const caffe::LayerParameter &layer);
+  static bool IsSkipedLayer(const caffe::LayerParameter &layer);
 
   caffe::NetParameter caffe_model_;
   caffe::NetParameter caffe_weight_;
