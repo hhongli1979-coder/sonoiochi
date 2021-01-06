@@ -17,6 +17,7 @@
 #include "c_ops/identity.h"
 #include "utils/check_convert_utils.h"
 #include "c_ops/op_utils.h"
+#include "ir/dtpye/type_id.h"
 
 namespace mindspore {
   AbstractBasePtr IdentityInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
