@@ -32,7 +32,7 @@ namespace mindspore {
   std::set<TypeId> local_bool = {kNumberTypeBool};
   std::set<TypeId> common_valid_types_ = common_valid_types;
   common_valid_types_.insert({kNumberTypeBool});
-  CheckAndConvertUtils::CheckTensorTypeValid("index_type", index_type, common_valid_types_, prim_name);
+  CheckAndConvertUtils::CheckTensorTypeValid("x_type", x_type, common_valid_types_, prim_name);
 
   // Infer shape
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
