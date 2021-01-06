@@ -809,11 +809,10 @@ bool DFunctor::AllReferencesStopped(const CNodePtr &node) {
   return true;
 }
 
-static std::pair<CNodePtr, CNodePtr> FindPrimalJPair(const FuncGraphPtr &primal_graph) {
+static std::pair<CNodePtr, CNodePtr> FindPrimalJPair(const FuncGraphManagerPtr &manager,
+                                                     const FuncGraphPtr &primal_graph) {
   CNodePtr primal_user = nullptr;
   CNodePtr j_user = nullptr;
-  auto manager = primal_graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
   auto &node_user_map = manager->node_users();
   // Search primal graph user cnodes.
   for (auto &entry : primal_graph->func_graph_cnodes_index()) {
@@ -842,21 +841,50 @@ static std::pair<CNodePtr, CNodePtr> FindPrimalJPair(const FuncGraphPtr &primal_
   return {primal_user, j_user};
 }
 
+static void RemovePrimalUpdateStates(const FuncGraphManagerPtr &manager, const CNodePtr &primal_call) {
+  auto &node_users = manager->node_users();
+  auto iter = node_users.find(primal_call);
+  if (iter == node_users.end()) {
+    // Skip if user of primal_call not found.
+    return;
+  }
+  // Find UpdateState nodes after the primal call.
+  std::vector<CNodePtr> update_states;
+  for (auto &user : iter->second) {
+    auto &user_node = user.first;
+    if (IsPrimitiveCNode(user_node, prim::kPrimUpdateState)) {
+      update_states.emplace_back(user_node->cast<CNodePtr>());
+    }
+  }
+  // Remove UpdateStates by replace them with their monad input.
+  for (auto &update_state : update_states) {
+    auto &input_monad = update_state->inputs().at(1);
+    manager->Replace(update_state, input_monad);
+  }
+}
+
 //
 // To replace the primal graph with k graph.
 // Convert:
 //   x = primal(args, u0)
+//   u1 = update_state(u0, x)
 //   ...
 //   tuple = K(args, u1)
+//   u2 = update_state(u1, tuple)
+//   ...
 // To:
 //   tuple = K(args, u0)
 //   x = get_item(tuple, 0)
 //   ...
 //   tuple = K(args, u0)
+//   u2 = update_state(u0, tuple)
+//   ...
 //
 void DFunctor::EliminatePrimalGraph() {
   // Find primal user and paired J user cnodes.
-  auto [primal_user, j_user] = FindPrimalJPair(primal_graph_);
+  auto manager = primal_graph_->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto [primal_user, j_user] = FindPrimalJPair(manager, primal_graph_);
   if (primal_user == nullptr || j_user == nullptr) {
     // Skip if one of them not found.
     return;
@@ -873,20 +901,8 @@ void DFunctor::EliminatePrimalGraph() {
   primal_user->set_input(0, k_vnode);
   primal_user->set_abstract(j_user->abstract());
 
-  // If both inputs are same except monads, we copy primal monad args to k graph
-  // so that they can be combined in CSE (common subexpression elimination) pass.
-  auto &primal_inputs = primal_user->inputs();
-  auto &j_user_inputs = j_user->inputs();
-  for (size_t i = 1; i < primal_inputs.size(); ++i) {
-    auto &input = primal_inputs.at(i);
-    if (HasAbstractMonad(input)) {
-      // Copy monad input from primal to j_user.
-      j_user->set_input(i, input);
-    } else if (input != j_user_inputs.at(i)) {
-      // Skip if there are different non-monad inputs.
-      break;
-    }
-  }
+  // Remove the UpdateState nodes after primal_user if existed.
+  RemovePrimalUpdateStates(manager, primal_user);
 
   // Insert tuple_getitem after primal user cnode.
   auto construct_wrapper = primal_user->func_graph();
@@ -896,7 +912,7 @@ void DFunctor::EliminatePrimalGraph() {
   idx0->set_abstract(std::make_shared<abstract::AbstractScalar>(imm0));
   auto getitem0 = construct_wrapper->NewCNode({tuple_getitem, primal_user, idx0});
   getitem0->set_abstract(primal_abs);
-  primal_graph_->manager()->Replace(primal_user, getitem0);
+  manager->Replace(primal_user, getitem0);
 }
 }  // namespace ad
 }  // namespace mindspore
