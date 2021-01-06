@@ -858,7 +858,12 @@ std::pair<AnfNodePtr, bool> FindParameter(const AnfNodePtr &node, const FuncGrap
       }
     } else {
       if (IsSomePrimitive(cnode, RECEIVE) && cnode->has_user_data("parameter")) {
-        return std::make_pair(node, false);
+        auto param_ptr = cnode->user_data<TensorLayout>();
+        if (param_ptr != nullptr && !param_ptr->opt_shard_group().empty()) {
+          return std::make_pair(nullptr, false);
+        } else {
+          return std::make_pair(node, false);
+        }
       }
       if (IsParallelCareNode(cnode)) {
         return std::make_pair(nullptr, false);
@@ -2478,7 +2483,7 @@ void ParallelCommunication(const FuncGraphPtr &root, const std::vector<AnfNodePt
     if (node->isa<CNode>()) {
       auto cnode = node->cast<CNodePtr>();
       // the make_tuple is parallel care node, but it may have not operator info
-      if (!IsParallelCareNode(cnode) || !cnode->has_user_data<OperatorInfo>()) {
+      if (!IsParallelCareNode(cnode) || !cnode->has_user_data("parameter")) {
         continue;
       }
 
