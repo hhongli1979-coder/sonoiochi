@@ -29,7 +29,9 @@ class SmoothL1Loss : public PrimitiveC {
   SmoothL1Loss() : PrimitiveC(kNameSmoothL1Loss) { InitIOName({"prediction", "target"}, {"output"}); }
   ~SmoothL1Loss() = default;
   MS_DECLARE_PARENT(SmoothL1Loss, PrimitiveC);
-  void Init();
+  void Init(const float beta);
+  void set_beta(const float beta);
+  float get_beta() const;
 };
 AbstractBasePtr SmoothL1LossInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args);

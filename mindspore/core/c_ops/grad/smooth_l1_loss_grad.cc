@@ -23,7 +23,15 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void SmoothL1LossGrad::Init() {}
+void SmoothL1LossGrad::Init(const float beta) { this->set_beta(beta); }
+
+void SmoothL1LossGrad::set_beta(const float beta) { this->AddAttr(kBeta, MakeValue(beta)); }
+
+float SmoothL1LossGrad::get_beta() const {
+  auto value_ptr = this->GetAttr(kBeta);
+  return GetValue<int64_t>(value_ptr);
+}
+
 AbstractBasePtr SmoothL1LossGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

@@ -122,6 +122,27 @@ enum LshProjectionType : int64_t { UNKNOWN = 0, SPARSE = 1, DENSE = 2 };
 
 enum PaddingMode : int64_t { CONSTANT = 0, REFLECT = 1, SYMMETRIC = 2, MODE_RESERVED = 3 };
 
+enum class ResizeMethod : int64_t { UNKNOW = -1, LINEAR = 0, NEAREST = 1, CUBIC = 2 };
+
+enum CoordinateTransformMode : int64_t {
+  COMMON = 0,
+  HALF_PIXEL = 1,
+  PYTORCH_HALF_PIXEL = 2,
+  TF_HALF_PIXEL = 3,
+  TF_CROP_AND_RESIZE = 4,
+  ALIGN_CORNERS = 5,
+  ASYMMETRIC = 6,
+  ALIGN_CORNERS_WITH_HALF_PIEXL = 7
+};
+
+enum class NearestMode : int64_t {
+  NORMAL = 0,
+  ROUND_HALF_DOWN = 1,
+  ROUND_HALF_UP = 2,
+  FLOOR = 3,
+  CEIL = 4
+};
+
 const std::map<CompareEnum, std::function<bool(int64_t, int64_t)>> kCompareMap = {
   {kEqual, [](int64_t num1, int64_t num2) -> bool { return num1 == num2; }},
   {kNotEqual, [](int64_t num1, int64_t num2) -> bool { return num1 != num2; }},
