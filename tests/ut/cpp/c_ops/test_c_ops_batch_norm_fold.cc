@@ -55,9 +55,9 @@ TEST_F(TestBatchNormFold, test_cops_batch_norm_fold1) {
   auto input_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3});
   auto mean = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3});
   auto variance = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3});
-  auto global = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});
+  auto global_step = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{1});
   auto abstract = batch_norm_fold->Infer({input_x->ToAbstract(), mean->ToAbstract(), variance->ToAbstract(),
-                                      global->ToAbstract()});
+                                          global_step->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
   EXPECT_EQ(abstract->isa<abstract::AbstractTuple>(), true);
   auto shape_ptr = abstract->BuildShape();
