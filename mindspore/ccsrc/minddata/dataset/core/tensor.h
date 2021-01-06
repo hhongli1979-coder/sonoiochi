@@ -292,7 +292,7 @@ class Tensor {
       std::string err;
       err += (data_ == nullptr) ? "data_ is nullptr \t" : "";
       err += type_.IsCompatible<T>() ? "data type not compatible\t" : "";
-      return Status(StatusCode::kUnexpectedError, err);
+      return Status(StatusCode::kMDUnexpectedError, err);
     }
   }
 

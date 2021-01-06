@@ -20,11 +20,27 @@
 #include <vector>
 #include <memory>
 
+// refer to https://gcc.gnu.org/wiki/Visibility
+#if defined _WIN32 || defined __CYGWIN__
+#ifdef BUILDING_DLL
+#ifdef __GNUC__
+#define MS_API __attribute__((dllexport))
+#else
+#define MS_API __declspec(dllexport)  // Note: actually gcc seems to also supports this syntax.
+#endif
+#else
+#ifdef __GNUC__
+#define MS_API __attribute__((dllimport))
+#else
+#define MS_API __declspec(dllimport)  // Note: actually gcc seems to also supports this syntax.
+#endif
+#endif
+#else
 #define MS_API __attribute__((visibility("default")))
+#endif
 
 namespace mindspore {
-namespace api {
-enum ModelType {
+enum ModelType : uint32_t {
   kMindIR = 0,
   kAIR = 1,
   kOM = 2,
@@ -33,7 +49,7 @@ enum ModelType {
   kUnknownType = 0xFFFFFFFF
 };
 
-enum DataType {
+enum DataType : uint32_t {
   kMsUnknown = 0,
   kMsBool = 1,
   kMsInt8 = 2,
@@ -51,34 +67,35 @@ enum DataType {
   kInvalidDataType = 0xFFFFFFFF
 };
 
-class MS_API Tensor {
+class MS_API MSTensor {
  public:
-  Tensor();
-  Tensor(const std::string &name, DataType type, const std::vector<int64_t> &shape, const void *data, size_t data_len);
-  ~Tensor();
+  class Impl;
+
+  static MSTensor CreateTensor(const std::string &name, DataType type, const std::vector<int64_t> &shape,
+                                   const void *data, size_t data_len) noexcept;
+  static MSTensor CreateRefTensor(const std::string &name, DataType type, const std::vector<int64_t> &shape, void *data,
+                                  size_t data_len) noexcept;
+
+  MSTensor();
+  explicit MSTensor(const std::shared_ptr<Impl> &impl);
+  MSTensor(const std::string &name, DataType type, const std::vector<int64_t> &shape, const void *data, size_t data_len);
+  ~MSTensor();
 
   const std::string &Name() const;
-  void SetName(const std::string &name);
-
-  api::DataType DataType() const;
-  void SetDataType(api::DataType type);
-
+  enum DataType DataType() const;
   const std::vector<int64_t> &Shape() const;
-  void SetShape(const std::vector<int64_t> &shape);
 
-  const void *Data() const;
+  std::unique_ptr<uint8_t []> Data() const;
   void *MutableData();
   size_t DataSize() const;
 
-  bool ResizeData(size_t data_len);
-  bool SetData(const void *data, size_t data_len);
+  bool IsDevice() const;
 
-  int64_t ElementNum() const;
-  static int GetTypeSize(api::DataType type);
-  Tensor Clone() const;
+  MSTensor Clone() const;
+  bool operator==(nullptr_t) const;
 
  private:
-  class Impl;
+  explicit MSTensor(nullptr_t);
   std::shared_ptr<Impl> impl_;
 };
 
@@ -115,6 +132,5 @@ constexpr auto kModelOptionPrecisionMode = "mindspore.option.precision_mode";
 // "force_fp16", "allow_fp32_to_fp16", "must_keep_origin_dtype" or "allow_mix_precision", default as "force_fp16"
 constexpr auto kModelOptionOpSelectImplMode = "mindspore.option.op_select_impl_mode";
 // "high_precision" or "high_performance", default as "high_performance"
-}  // namespace api
 }  // namespace mindspore
 #endif  // MINDSPORE_INCLUDE_API_TYPES_H

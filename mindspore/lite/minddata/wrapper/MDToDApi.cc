@@ -45,9 +45,9 @@ using mindspore::MsLogLevel::DEBUG;
 using mindspore::MsLogLevel::ERROR;
 using mindspore::MsLogLevel::INFO;
 
+using mindspore::Status;
 using mindspore::dataset::BorderType;
 using mindspore::dataset::InterpolationMode;
-using mindspore::dataset::Status;
 
 class MDToDApi {
  public:

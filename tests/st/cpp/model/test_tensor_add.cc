@@ -20,7 +20,7 @@
 #include "include/api/serialization.h"
 #include "include/api/context.h"
 
-using namespace mindspore::api;
+using namespace mindspore;
 
 static const char tensor_add_file[] = "/home/workspace/mindspore_dataset/mindir/tensor_add/tensor_add.mindir";
 static const std::vector<float> input_data_1 = {1, 2, 3, 4};
@@ -35,24 +35,27 @@ TEST_F(TestTensorAdd, InferMindIR) {
   ContextAutoSet();
 
   auto graph = Serialization::LoadModel(tensor_add_file, ModelType::kMindIR);
-  Model tensor_add((GraphCell(graph)));
-  Status ret = tensor_add.Build({});
-  ASSERT_TRUE(ret == SUCCESS);
+  Model tensor_add((GraphCell(graph)), nullptr);
+  Status ret = tensor_add.Build();
+  ASSERT_TRUE(ret == kSuccess);
 
   // prepare input
-  std::vector<Buffer> outputs;
-  std::vector<Buffer> inputs;
-  inputs.emplace_back(Buffer(input_data_1.data(), sizeof(float) * input_data_1.size()));
-  inputs.emplace_back(Buffer(input_data_2.data(), sizeof(float) * input_data_2.size()));
+  std::vector<MSTensor> inputs;
+  std::vector<MSTensor> outputs;
+  std::vector<MSTensor> origin_inputs = tensor_add.GetInputs();
+  inputs.emplace_back(origin_inputs[0].Name(), origin_inputs[0].DataType(), origin_inputs[0].Shape(),
+                      input_data_1.data(), sizeof(float) * input_data_1.size());
+  inputs.emplace_back(origin_inputs[1].Name(), origin_inputs[1].DataType(), origin_inputs[1].Shape(),
+                      input_data_2.data(), sizeof(float) * input_data_2.size());
 
   // infer
   ret = tensor_add.Predict(inputs, &outputs);
-  ASSERT_TRUE(ret == SUCCESS);
+  ASSERT_TRUE(ret == kSuccess);
 
   // print
-  for (auto &buffer : outputs) {
-    const float *p = reinterpret_cast<const float *>(buffer.Data());
-    for (size_t i = 0; i <  buffer.DataSize() / sizeof(float); ++i) {
+  for (auto &o : outputs) {
+    const float *p = reinterpret_cast<const float *>(o.MutableData());
+    for (size_t i = 0; i < o.DataSize() / sizeof(float); ++i) {
       ASSERT_LE(std::abs(p[i] - (input_data_1[i] + input_data_2[i])), 1e-4);
     }
   }

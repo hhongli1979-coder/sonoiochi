@@ -48,9 +48,9 @@ Another purpose of Task object is to wrap around the entry function and capture 
   try {
     rc_ = fnc_obj_();
   } catch (const std::bad_alloc &e) {
-    rc_ = Status(StatusCode::kOutOfMemory, __LINE__, __FILE__, e.what());
+    rc_ = Status(StatusCode::kMDOutOfMemory, __LINE__, __FILE__, e.what());
   } catch (const std::exception &e) {
-    rc_ = Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, e.what());
+    rc_ = Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, e.what());
   }
 ```
 

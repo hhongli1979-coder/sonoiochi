@@ -316,7 +316,7 @@ Status MindDataTestConnector::ValidateOutput(const std::vector<uint32_t> &output
   int prev = 0;
   for (auto el : output) {
     if (prev >= el) {
-      return Status(StatusCode::kUnexpectedError, "Output vector are not in-order.");
+      return Status(StatusCode::kMDUnexpectedError, "Output vector are not in-order.");
     }
     prev = el;
   }

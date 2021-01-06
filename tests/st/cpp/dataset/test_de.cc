@@ -24,7 +24,7 @@
 #include "include/api/serialization.h"
 #include "include/api/context.h"
 
-using namespace mindspore::api;
+using namespace mindspore;
 using namespace mindspore::dataset::vision;
 
 class TestDE : public ST::Common {
@@ -34,7 +34,7 @@ class TestDE : public ST::Common {
 
 TEST_F(TestDE, TestResNetPreprocess) {
   // Read images from target directory
-  std::vector<std::shared_ptr<Tensor>> images;
+  std::vector<std::shared_ptr<MSTensor>> images;
   MindDataEager::LoadImageFromDir("/home/workspace/mindspore_dataset/imagenet/imagenet_original/val/n01440764",
                                   &images);
 
@@ -60,7 +60,7 @@ TEST_F(TestDE, TestDvpp) {
   ContextAutoSet();
 
   // Read images from target directory
-  std::vector<std::shared_ptr<Tensor>> images;
+  std::vector<std::shared_ptr<MSTensor>> images;
   MindDataEager::LoadImageFromDir("/home/workspace/mindspore_dataset/imagenet/imagenet_original/val/n01440764",
                                   &images);
 

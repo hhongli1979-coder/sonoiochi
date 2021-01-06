@@ -24,8 +24,6 @@
 #include "minddata/dataset/util/path.h"
 
 namespace mindspore {
-namespace api {
-
 MindDataEager::MindDataEager(std::vector<std::shared_ptr<dataset::TensorOperation>> ops) : ops_(ops) {}
 
 // Helper function to convert Type from DE to MS
@@ -64,18 +62,18 @@ dataset::DataType ToDEType(DataType type) {
   }
 }
 
-Status MindDataEager::LoadImageFromDir(const std::string &image_dir, std::vector<std::shared_ptr<Tensor>> *images) {
+Status MindDataEager::LoadImageFromDir(const std::string &image_dir, std::vector<std::shared_ptr<MSTensor>> *images) {
   // Check target directory
   dataset::Path image_dir_(image_dir);
   if (!image_dir_.Exists() || !image_dir_.IsDirectory()) {
     std::string err_msg = "Target directory: " + image_dir + " does not exist or not a directory.";
     MS_LOG(ERROR) << err_msg;
-    return Status(StatusCode::FAILED, err_msg);
+    return Status(StatusCode::kMDFileNotExist, err_msg);
   }
   if (access(image_dir_.toString().c_str(), R_OK) == -1) {
     std::string err_msg = "No access to target directory: " + image_dir;
     MS_LOG(ERROR) << err_msg;
-    return Status(StatusCode::FAILED, err_msg);
+    return Status(StatusCode::kMDUnexpectedError, err_msg);
   }
 
   // Start reading images and constructing tensors
@@ -85,8 +83,8 @@ Status MindDataEager::LoadImageFromDir(const std::string &image_dir, std::vector
     std::shared_ptr<dataset::Tensor> image;
     dataset::Tensor::CreateFromFile(file.toString(), &image);
 
-    std::shared_ptr<Tensor> ms_image = std::make_shared<Tensor>("image", DataType(kMsUint8), image->shape().AsVector(),
-                                                                image->GetBuffer(), image->SizeInBytes());
+    std::shared_ptr<MSTensor> ms_image = std::make_shared<MSTensor>(
+      "image", DataType(kMsUint8), image->shape().AsVector(), image->GetBuffer(), image->SizeInBytes());
     images->push_back(ms_image);
   }
 
@@ -94,13 +92,13 @@ Status MindDataEager::LoadImageFromDir(const std::string &image_dir, std::vector
   if (images->empty()) {
     std::string err_msg = "No images found in target directory: " + image_dir;
     MS_LOG(ERROR) << err_msg;
-    return Status(StatusCode::FAILED, err_msg);
+    return Status(StatusCode::kMDUnexpectedError, err_msg);
   }
 
-  return Status(StatusCode::SUCCESS);
+  return Status(StatusCode::kSuccess);
 }
 
-std::shared_ptr<Tensor> MindDataEager::operator()(std::shared_ptr<Tensor> input) {
+std::shared_ptr<MSTensor> MindDataEager::operator()(std::shared_ptr<MSTensor> input) {
   // Validate ops
   if (ops_.empty()) {
     MS_LOG(ERROR) << "Input TensorOperation should be provided";
@@ -121,13 +119,13 @@ std::shared_ptr<Tensor> MindDataEager::operator()(std::shared_ptr<Tensor> input)
   // Start applying transforms in ops
   std::shared_ptr<dataset::Tensor> de_input;
   dataset::Tensor::CreateFromMemory(dataset::TensorShape(input->Shape()), ToDEType(input->DataType()),
-                                    (const uchar *)(input->Data()), &de_input);
+                                    (const uchar *)(input->MutableData()), &de_input);
 
   for (int32_t i = 0; i < ops_.size(); i++) {
     // Build runtime op and run
     std::shared_ptr<dataset::Tensor> de_output;
     std::shared_ptr<dataset::TensorOp> transform = ops_[i]->Build();
-    dataset::Status rc = transform->Compute(de_input, &de_output);
+    Status rc = transform->Compute(de_input, &de_output);
 
     // check execution failed
     if (rc.IsError()) {
@@ -144,11 +142,9 @@ std::shared_ptr<Tensor> MindDataEager::operator()(std::shared_ptr<Tensor> input)
     MS_LOG(ERROR) << "Apply transform failed, output tensor has no data";
     return nullptr;
   }
-  std::shared_ptr<Tensor> output =
-    std::make_shared<Tensor>("transfomed", ToMSType(de_input->type()), de_input->shape().AsVector(),
-                             de_input->GetBuffer(), de_input->SizeInBytes());
+  std::shared_ptr<MSTensor> output =
+    std::make_shared<MSTensor>("transfomed", ToMSType(de_input->type()), de_input->shape().AsVector(),
+                               de_input->GetBuffer(), de_input->SizeInBytes());
   return output;
 }
-
-}  // namespace api
 }  // namespace mindspore

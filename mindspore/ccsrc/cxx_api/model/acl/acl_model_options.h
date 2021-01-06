@@ -23,7 +23,7 @@
 #include "include/api/types.h"
 #include "include/api/status.h"
 
-namespace mindspore::api {
+namespace mindspore {
 struct AclModelOptions {
   std::string output_node;  // todo: at convert.cc::BuildGraph(), no atc options
   // build options
@@ -41,6 +41,6 @@ struct AclModelOptions {
   // return tuple<init_options, build_options>
   std::tuple<std::map<std::string, std::string>, std::map<std::string, std::string>> GenAclOptions() const;
 };
-}  // namespace mindspore::api
+}  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_CXXAPI_SESSION_ACL_OPTION_PARSER_H

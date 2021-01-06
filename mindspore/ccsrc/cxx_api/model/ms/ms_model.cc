@@ -20,10 +20,9 @@
 #include "cxx_api/factory.h"
 
 namespace mindspore {
-namespace api {
 API_FACTORY_REG(ModelImpl, Ascend910, MsModel);
 
-Status MsModel::Build(const std::map<std::string, std::string> &) {
+Status MsModel::Build() {
   MS_LOG(INFO) << "Start build model.";
   MS_EXCEPTION_IF_NULL(graph_);
 
@@ -35,7 +34,7 @@ Status MsModel::Build(const std::map<std::string, std::string> &) {
   auto graph_cell = std::make_shared<GraphCell>(graph);
   MS_EXCEPTION_IF_NULL(graph_cell);
   auto ret = ModelImpl::Load(graph_cell);
-  if (ret != SUCCESS) {
+  if (ret != kSuccess) {
     MS_LOG(ERROR) << "Load failed.";
     return ret;
   }
@@ -43,55 +42,47 @@ Status MsModel::Build(const std::map<std::string, std::string> &) {
   // save result
   graph_cell_ = graph_cell;
   MS_LOG(INFO) << "Build model success.";
-  return SUCCESS;
+  return kSuccess;
 }
 
-Status MsModel::Train(const DataSet &, std::map<std::string, Buffer> *) {
-  MS_LOG(ERROR) << "Unsupported feature.";
-  return FAILED;
+Status MsModel::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
+  // todo:
+  return kSuccess;
 }
 
-Status MsModel::Eval(const DataSet &, std::map<std::string, Buffer> *) {
-  MS_LOG(ERROR) << "Unsupported feature.";
-  return FAILED;
-}
-
-Status MsModel::Predict(const std::vector<Buffer> &inputs, std::vector<Buffer> *outputs) {
+Status MsModel::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
   MS_EXCEPTION_IF_NULL(outputs);
   if (graph_ == nullptr) {
     MS_LOG(ERROR) << "Invalid data, graph_ is null.";
-    return FAILED;
+    return kMCFailed;
   }
 
   if (graph_cell_ == nullptr) {
     MS_LOG(INFO) << "Model has not been built, it will be built with default options";
-    Status ret = Build({});
-    if (ret != SUCCESS) {
+    Status ret = Build();
+    if (ret != kSuccess) {
       MS_LOG(ERROR) << "Build model failed.";
-      return FAILED;
+      return ret;
     }
   }
 
   MS_EXCEPTION_IF_NULL(graph_cell_);
   Status ret = graph_cell_->Run(inputs, outputs);
-  if (ret != SUCCESS) {
+  if (ret != kSuccess) {
     MS_LOG(ERROR) << "Run graph failed.";
-    return FAILED;
+    return ret;
   }
 
-  return SUCCESS;
+  return kSuccess;
 }
 
-Status MsModel::GetInputsInfo(std::vector<std::string> *names, std::vector<std::vector<int64_t>> *shapes,
-                              std::vector<DataType> *data_types, std::vector<size_t> *mem_sizes) const {
+std::vector<MSTensor> MsModel::GetInputs() {
   MS_EXCEPTION_IF_NULL(graph_cell_);
-  return graph_cell_->GetInputsInfo(names, shapes, data_types, mem_sizes);
+  return graph_cell_->GetInputs();
 }
 
-Status MsModel::GetOutputsInfo(std::vector<std::string> *names, std::vector<std::vector<int64_t>> *shapes,
-                               std::vector<DataType> *data_types, std::vector<size_t> *mem_sizes) const {
+std::vector<MSTensor> MsModel::GetOutputs() {
   MS_EXCEPTION_IF_NULL(graph_cell_);
-  return graph_cell_->GetOutputsInfo(names, shapes, data_types, mem_sizes);
+  return graph_cell_->GetOutputs();
 }
-}  // namespace api
 }  // namespace mindspore
