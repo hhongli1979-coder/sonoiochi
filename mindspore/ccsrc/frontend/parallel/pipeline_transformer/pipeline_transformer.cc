@@ -430,7 +430,13 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
   }
   auto tensor_info = op_info_pair.second;
   MS_EXCEPTION_IF_NULL(tensor_info);
-  auto slice_shape = tensor_info->slice_shape();
+  auto tensor_layout = tensor_info->tensor_layout();
+  Shape slice_shape;
+  if (tensor_layout.opt_shard_group().empty()) {
+    slice_shape = tensor_info->slice_shape();
+  } else {
+    slice_shape = tensor_layout.opt_shard_slice_shape();
+  }
   auto shape_type_pair = GetShapeType(node, slice_shape);
   Attr attr_shape = std::make_pair("shape", shape_type_pair.first);
   Attr attr_dtype = std::make_pair("dtype", shape_type_pair.second);

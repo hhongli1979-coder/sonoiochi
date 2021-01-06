@@ -947,7 +947,7 @@ static void AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &par
   MS_EXCEPTION_IF_NULL(param_node);
   ParameterPtr param;
   if (IsPrimitiveCNode(param_node, prim::kPrimReceive)) {
-    param = param_node->user_data<AnfNode>()->cast<ParameterPtr>();
+    param = param_node->user_data<AnfNode>("parameter")->cast<ParameterPtr>();
     MS_LOG(INFO) << "Set comm fusion:" << param->param_info()->name() << " is from Receive " << param_node->ToString();
   } else {
     param = param_node->cast<ParameterPtr>();
@@ -1465,7 +1465,7 @@ static void ApplyParallelOptOnReceive(const std::vector<AnfNodePtr> &all_nodes) 
   bool enable_parallel_optimizer = ParallelContext::GetInstance()->enable_parallel_optimizer();
   if (enable_parallel_optimizer) {
     for (auto node : all_nodes) {
-      if (IsPrimitiveCNode(node, prim::kPrimReceive) && node->has_user_data<AnfNode>()) {
+      if (IsPrimitiveCNode(node, prim::kPrimReceive) && node->has_user_data("parameter")) {
         MS_EXCEPTION_IF_NULL(node);
         FuncGraphPtr func_graph = node->func_graph();
         MS_EXCEPTION_IF_NULL(func_graph);
@@ -1473,7 +1473,7 @@ static void ApplyParallelOptOnReceive(const std::vector<AnfNodePtr> &all_nodes) 
         MS_EXCEPTION_IF_NULL(manager);
         AnfNodeIndexSet node_set = manager->node_users()[node];
         for (auto &node_pair : node_set) {
-          auto param = node->user_data<AnfNode>();
+          auto param = node->user_data<AnfNode>("parameter");
           CNodePtr cnode = node_pair.first->cast<CNodePtr>();
           MS_EXCEPTION_IF_NULL(cnode);
           if (cnode->in_forward_flag()) {
