@@ -22,15 +22,13 @@
 namespace mindspore {
 namespace api {
 API_FACTORY_REG(ModelImpl, Ascend910, MsModel);
+API_FACTORY_REG(ModelImpl, GPU, MsModel);
 
 Status MsModel::Build(const std::map<std::string, std::string> &) {
   MS_LOG(INFO) << "Start build model.";
   MS_EXCEPTION_IF_NULL(graph_);
 
-  auto func_graph = ModelImpl::GetFuncGraph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-
-  auto graph = std::make_shared<Graph>(std::make_shared<Graph::GraphData>(func_graph, ModelType::kMindIR));
+  auto graph = std::make_shared<Graph>(ModelImpl::GetGraphData());
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_cell = std::make_shared<GraphCell>(graph);
   MS_EXCEPTION_IF_NULL(graph_cell);
