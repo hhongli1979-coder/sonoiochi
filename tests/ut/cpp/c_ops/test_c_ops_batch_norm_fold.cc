@@ -52,7 +52,7 @@ TEST_F(TestBatchNormFold, test_cops_batch_norm_fold1) {
   EXPECT_EQ(batch_norm_fold->get_epsilon(), 1e-5);
   EXPECT_EQ(batch_norm_fold->get_is_training(), true);
   EXPECT_EQ(batch_norm_fold->get_freeze_bn(), 0);
-  auto input_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{6});
+  auto input_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3});
   auto mean = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3});
   auto variance = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3});
   auto global = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});
