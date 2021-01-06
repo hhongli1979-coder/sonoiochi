@@ -55,7 +55,7 @@ TEST_F(TestGather, test_gather) {
   index_data++;
   *index_data = 0;
   index_data++;
-  int32 dim = 1;
-  auto abstract = argmax->Infer({tensor_x->ToAbstract(), dim, index->ToAbstract()});
+  int32_t dim = 1;
+  auto abstract = gather->Infer({tensor_x->ToAbstract(), dim, index->ToAbstract()});
 }
 }
