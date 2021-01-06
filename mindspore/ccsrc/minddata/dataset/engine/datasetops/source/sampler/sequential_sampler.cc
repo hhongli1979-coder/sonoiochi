@@ -63,6 +63,9 @@ Status SequentialSamplerRT::GetNextSample(std::unique_ptr<DataBuffer> *out_buffe
 }
 
 Status SequentialSamplerRT::InitSampler() {
+  if (is_initialized) {
+    return Status::OK();
+  }
   CHECK_FAIL_RETURN_UNEXPECTED(start_index_ >= 0,
                                "Invalid parameter, start_index must be greater than or equal to 0, but got " +
                                  std::to_string(start_index_) + ".\n");
@@ -82,6 +85,8 @@ Status SequentialSamplerRT::InitSampler() {
     num_samples_ > 0 && samples_per_buffer_ > 0,
     "Invalid parameter, samples_per_buffer must be greater than 0, but got " + std::to_string(samples_per_buffer_));
   samples_per_buffer_ = samples_per_buffer_ > num_samples_ ? num_samples_ : samples_per_buffer_;
+
+  is_initialized = true;
   return Status::OK();
 }
 
@@ -95,6 +100,26 @@ Status SequentialSamplerRT::ResetSampler() {
   }
 
   return Status::OK();
+}
+
+int64_t SequentialSamplerRT::CalculateNumSamples(int64_t num_rows) {
+  // Holds the number of rows available for Sequential sampler. It can be the rows passed from its child sampler or the
+  // num_rows from the dataset
+  int64_t child_num_rows = num_rows;
+  if (!child_.empty()) {
+    child_num_rows = child_[0]->CalculateNumSamples(num_rows);
+  }
+  int64_t num_samples = (num_samples_ > 0) ? std::min(child_num_rows, num_samples_) : child_num_rows;
+  // For this sampler we need to take start_index into account. Because for example in the case we are given n rows
+  // and start_index != 0 and num_samples >= n then we can't return all the n rows.
+  if (child_num_rows - (start_index_ - current_id_) <= 0) {
+    return 0;
+  }
+  if (child_num_rows - (start_index_ - current_id_) < num_samples)
+    num_samples = child_num_rows - (start_index_ - current_id_) > num_samples
+                    ? num_samples
+                    : num_samples - (start_index_ - current_id_);
+  return num_samples;
 }
 
 void SequentialSamplerRT::SamplerPrint(std::ostream &out, bool show_all) const {
