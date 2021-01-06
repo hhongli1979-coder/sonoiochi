@@ -139,8 +139,8 @@ Format Conv2DBackpropFilter::get_format() const {
   return Format(GetValue<int64_t>(value_ptr));
 }
 
-AbstractBasePtr GeluInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) {
+AbstractBasePtr Conv2DBackpropFilterInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(Conv2DBackpropFilterInferType(primitive, input_args),
                                                     Conv2DBackpropFilterInferShape(primitive, input_args)->shape());
 }
