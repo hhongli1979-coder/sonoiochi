@@ -29,14 +29,14 @@ AbstractBasePtr GatherInfer(const abstract::AnalysisEnginePtr &, const Primitive
 
   // Infer type
   auto x_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
-  auto dim_type = input_args[1]->BuildType()->cast<TensorTypePtr>()->element();
+  auto dim_type = input_args[1]->BuildType();
   auto index_type = input_args[2]->BuildType()->cast<TensorTypePtr>()->element();
   std::set<TypePtr> valid_x_type = {TypeIdToType(kObjectTypeTensorType)};
-  CheckAndConvertUtils::CheckSubClass("x_type", x_type, valid_x_type, prim_name);
+  CheckAndConvertUtils::CheckSubClass("x_type", input_args[0]->BuildType(), valid_x_type, prim_name);
   const std::set<TypeId> valid_index_types = {kNumberTypeInt32, kNumberTypeInt64};
-  CheckAndConvertUtils::CheckTensorTypeValid("index_type", index_type, valid_index_types, prim_name);
+  CheckAndConvertUtils::CheckTensorTypeValid("index_type", input_args[2]->BuildType(), valid_index_types, prim_name);
   std::set<TypePtr> valid_dim_type = {TypeIdToType(kNumberTypeInt32), TypeIdToType(kNumberTypeInt64)};
-  CheckAndConvertUtils::CheckSubClass("dim_type", dim_type, valid_dim_type, prim_name);
+  CheckAndConvertUtils::CheckSubClass("dim_type", input_args[1]->BuildType(), valid_dim_type, prim_name);
 
   // Infer shape
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
