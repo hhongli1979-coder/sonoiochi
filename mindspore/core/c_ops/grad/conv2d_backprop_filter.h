@@ -62,6 +62,9 @@ class Conv2DBackpropFilter : public PrimitiveC {
   int64_t get_group() const;
   Format get_format() const;
 };
+AbstractBasePtr Conv2DBackpropFilterInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args);
+using PrimConv2DBackpropFilterPtr = std::shared_ptr<Conv2DBackpropFilter>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_Conv2DBackpropFilter_H_
