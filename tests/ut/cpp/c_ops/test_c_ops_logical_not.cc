@@ -47,10 +47,10 @@ class TestLogicalNot : public UT::Common {
 TEST_F(TestLogicalNot, test_cops_logical_not1) {
   auto logical_not = std::make_shared<LogicalNot>();
   logical_not->Init();
-  auto tensor = std::make_shared<tensor::Tensor>(kNumberTypeBool, std::vector<int64_t>{3});
+  auto tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt16, std::vector<int64_t>{3});
   MS_EXCEPTION_IF_NULL(tensor);
   auto mem_size = IntToSize(tensor->ElementsNum());
-  SetTensorData<bool>(tensor->data_c(), true, mem_size);
+  SetTensorData<bool>(tensor->data_c(), 1, mem_size);
   auto abstract = logical_not->Infer({tensor->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
   EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
@@ -61,7 +61,7 @@ TEST_F(TestLogicalNot, test_cops_logical_not1) {
   MS_EXCEPTION_IF_NULL(shape);
   auto shape_vec = shape->shape();
   auto type = abstract->BuildType();
-  EXPECT_EQ(kNumberTypeBool, kNumberTypeBool);
+  EXPECT_EQ(type->type_id(), kNumberTypeInt16);
   EXPECT_EQ(shape_vec.size(), 1);
   EXPECT_EQ(shape_vec[0], 3);
 }
