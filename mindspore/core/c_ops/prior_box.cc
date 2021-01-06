@@ -118,7 +118,7 @@ void PriorBox::Init(const std::vector<int64_t> &min_sizes, const std::vector<int
 }
 
 AbstractBasePtr PriorBoxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args) {
+                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto PriorBox_prim = primitive->cast<PrimPriorBoxPtr>();
   MS_EXCEPTION_IF_NULL(PriorBox_prim);
@@ -126,10 +126,10 @@ AbstractBasePtr PriorBoxInfer(const abstract::AnalysisEnginePtr &, const Primiti
   MS_EXCEPTION_IF_NULL(input_args[0]);
   std::vector<float> different_aspect_ratios{1.0f};
   auto aspect_ratios = PriorBox_prim->get_aspect_ratios();
-  for (int64_t i=0; i < (int64_t) aspect_ratios.size(); i++) {
+  for (int64_t i = 0; i < (int64_t)aspect_ratios.size(); i++) {
     float ratio = aspect_ratios[i];
-    bool exist = std::any_of(different_aspect_ratios.begin(), different_aspect_ratios.end(), [&](float v) {
-      return abs(ratio - v) < 1e-6; });
+    bool exist = std::any_of(different_aspect_ratios.begin(), different_aspect_ratios.end(),
+                             [&](float v) { return abs(ratio - v) < 1e-6; });
     if (!exist) {
       different_aspect_ratios.emplace_back(ratio);
       if (PriorBox_prim->get_flip()) {
@@ -137,11 +137,11 @@ AbstractBasePtr PriorBoxInfer(const abstract::AnalysisEnginePtr &, const Primiti
       }
     }
   }
-  int64_t num_priors_box = PriorBox_prim->get_min_sizes().size() * different_aspect_ratios.size() +
-                           PriorBox_prim->get_max_sizes().size();
+  int64_t num_priors_box =
+    PriorBox_prim->get_min_sizes().size() * different_aspect_ratios.size() + PriorBox_prim->get_max_sizes().size();
   auto input = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), op_name);
-  int64_t h  = input[0] * input[1] * num_priors_box * 4;
-  std:: vector<int64_t> output_shape{1, h, 1, 2};
+  int64_t h = input[0] * input[1] * num_priors_box * 4;
+  std::vector<int64_t> output_shape{1, h, 1, 2};
   return std::make_shared<abstract::AbstractTensor>(TypeIdToType(kNumberTypeFloat32), output_shape);
 }
 

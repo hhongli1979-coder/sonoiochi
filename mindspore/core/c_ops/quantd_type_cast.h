@@ -42,7 +42,7 @@ class QuantDTypeCast : public PrimitiveC {
   int64_t get_dst_t() const;
 };
 AbstractBasePtr QuantDTypeCastInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args);
+                                    const std::vector<AbstractBasePtr> &input_args);
 using PrimQuantDTypeCastPtr = std::shared_ptr<QuantDTypeCast>;
 }  // namespace mindspore
 

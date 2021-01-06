@@ -53,15 +53,15 @@ AbstractBasePtr ResizeBilinearInfer(const abstract::AnalysisEnginePtr &, const P
   auto prim_name = resize_prim->name();
   CheckAndConvertUtils::CheckInteger("resize_bilinear_infer", input_args.size(), kEqual, 1, prim_name);
 
-  //Infer shape
-  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(),
-                                                                  prim_name);
+  // Infer shape
+  auto input_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
   CheckAndConvertUtils::CheckInteger("input_shape_rank", input_shape.size(), kEqual, 4, prim_name);
   std::vector<int64_t> out_shape = {input_shape[0], input_shape[1]};
   auto size = resize_prim->get_size();
   out_shape.insert(out_shape.end(), size.begin(), size.end());
 
-  //Infer type
+  // Infer type
   auto input_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
   const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32};
   CheckAndConvertUtils::CheckTensorTypeValid("input_type", input_type, valid_types, prim_name);

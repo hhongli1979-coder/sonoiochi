@@ -19,31 +19,32 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-namespace{
-  abstract::AbstractBasePtr AdamInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+namespace {
+abstract::AbstractBasePtr AdamInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto Adam_prim = primitive->cast<PrimAdamPtr>();
   MS_EXCEPTION_IF_NULL(Adam_prim);
   auto prim_name = Adam_prim->name();
 
-  //infer shape
+  // infer shape
   auto var_shape = CheckAndConvertUtils::ConvertShapePtrToShape("var_shape", input_args[0]->GetShapeTrack(), prim_name);
   auto m_shape = CheckAndConvertUtils::ConvertShapePtrToShape("m_shape", input_args[1]->GetShapeTrack(), prim_name);
   auto v_shape = CheckAndConvertUtils::ConvertShapePtrToShape("v_shape", input_args[2]->GetShapeTrack(), prim_name);
-  auto grad_shape = CheckAndConvertUtils::ConvertShapePtrToShape("grad_shape", input_args[9]->GetShapeTrack(), prim_name);
+  auto grad_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("grad_shape", input_args[9]->GetShapeTrack(), prim_name);
   CheckAndConvertUtils::Check("var_shape", var_shape, kEqual, "m_shape", m_shape, prim_name);
   CheckAndConvertUtils::Check("var_shape", var_shape, kEqual, "v_shape", v_shape, prim_name);
   CheckAndConvertUtils::Check("var_shape", var_shape, kEqual, "grad_shape", grad_shape, prim_name);
 
-  //infer type
+  // infer type
   auto var_type = input_args[0]->BuildType();
   auto m_type = input_args[1]->BuildType();
   auto v_type = input_args[2]->BuildType();
   auto grad_type = input_args[9]->BuildType();
   CheckAndConvertUtils::CheckTensorTypeValid("var_type", var_type, common_valid_types, prim_name);
-  CheckAndConvertUtils::CheckTensorTypeValid("m_type",m_type, common_valid_types, prim_name);
-  CheckAndConvertUtils::CheckTensorTypeValid("v_type",v_type, common_valid_types, prim_name);
-  CheckAndConvertUtils::CheckTensorTypeValid("grad_type",grad_type, common_valid_types, prim_name);
+  CheckAndConvertUtils::CheckTensorTypeValid("m_type", m_type, common_valid_types, prim_name);
+  CheckAndConvertUtils::CheckTensorTypeValid("v_type", v_type, common_valid_types, prim_name);
+  CheckAndConvertUtils::CheckTensorTypeValid("grad_type", grad_type, common_valid_types, prim_name);
 
   auto infer_var_type = var_type->cast<TensorTypePtr>()->element();
   auto infer_m_type = m_type->cast<TensorTypePtr>()->element();
@@ -55,7 +56,7 @@ namespace{
   AbstractBasePtrList output = {output0, output1, output2};
   return std::make_shared<abstract::AbstractTuple>(output);
 }
-} //namespace
+}  // namespace
 void Adam::Init(const bool use_locking, const bool use_nesteroy) {
   this->set_use_locking(use_locking);
   this->set_use_nesteroy(use_nesteroy);

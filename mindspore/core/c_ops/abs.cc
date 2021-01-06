@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 
+#include "c_ops/abs.h"
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <set>
 #include <map>
 #include <vector>
-#include "c_ops/abs.h"
+#include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 
@@ -28,23 +29,23 @@ namespace mindspore {
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto floor_prim = primitive->cast<PrimAbsPtr>();
-  MS_EXCEPTION_IF_NULL(floor_prim);
-  auto prim_name = floor_prim->name();
-  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 1, prim_name);
+  auto abs_prim = primitive->cast<PrimAbsPtr>();
+  MS_EXCEPTION_IF_NULL(abs_prim);
+  auto prim_name = abs_prim->name();
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->GetShapeTrack(), prim_name);
-  CheckAndConvertUtils::CheckInteger("floor_infer", in_shape.size(), kEqual, 1, prim_name);
   return std::make_shared<abstract::Shape>(in_shape);
 }
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32};
   if (std::any_of(input_args.begin(), input_args.end(), [](AbstractBasePtr a) { return a == nullptr; })) {
     MS_LOG(EXCEPTION) << "nullptr";
   }
   std::map<std::string, TypePtr> types;
-  types.emplace("x", input_args[0]->BuildType());
-  auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
+  types.emplace("input_x", input_args[0]->BuildType());
+  auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
   return TypeIdToType(infer_type);
 }
 }  // namespace
