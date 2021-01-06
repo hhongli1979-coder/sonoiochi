@@ -22,6 +22,7 @@ namespace lite {
 int GetPrimitiveType(const void* prim);
 const char *PrimitiveTypeName(int type);
 int GenPrimVersionKey(int primitive_type, int schema_version);
+int GetPartialGraphIndex(const void *primitive);
 }  // namespace lite
 }  // namespace mindspore
 

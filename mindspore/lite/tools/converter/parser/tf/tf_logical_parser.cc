@@ -24,10 +24,9 @@
 namespace mindspore {
 namespace lite {
 
-mindspore::PrimitiveC *TFLogicalParser::ParseMS(const tensorflow::NodeDef &tf_op,
-                                                const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                                PrimitiveC **primitiveC, std::vector<std::string> *inputs,
-                                                int *output_size) {
+mindspore::PrimitiveC *TFLogicalParser::Parse(const tensorflow::NodeDef &tf_op,
+                                              const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                              std::vector<std::string> *inputs, int *output_size) {
   if (tf_op.op() == "LogicalAnd") {
     auto primitive_c = new (std::nothrow) mindspore::LogicalAnd;
     if (primitive_c == nullptr) {

@@ -24,14 +24,6 @@
 #include "tools/converter/parser/tflite/tflite_node_parser_registry.h"
 
 namespace mindspore::lite {
-class TfliteResizeParser : public TfliteNodeParser {
- public:
-  TfliteResizeParser() : TfliteNodeParser("node_name") {}
-
-  PrimitiveC *ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                 const std::unique_ptr<tflite::ModelT> &tflite_model) override;
-};
-
 class TfliteResizeBilinearParser : public TfliteNodeParser {
  public:
   TfliteResizeBilinearParser() : TfliteNodeParser("resize_bilinear") {}

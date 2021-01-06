@@ -66,26 +66,6 @@ class LiteModel : public Model {
         return false;
       }
       auto c_node = meta_graph.nodes()->template GetAs<U>(i);
-      //      auto src_prim = reinterpret_cast<const schema::Primitive *>(c_node->primitive());
-      //#ifdef PRIMITIVE_WRITEABLE
-      //      node->primitive_ = PrimitiveC::Create(const_cast<schema::Primitive *>(src_prim));
-      //#else
-      //      auto primitive = const_cast<schema::Primitive *>(src_prim);
-      //      auto func_pointer = OpsRegistry::GetInstance()->GetPrimitiveCreator(primitive->value_type());
-      //      if (func_pointer == nullptr) {
-      //        MS_LOG(ERROR) << "PrimitiveCreator function pointer is nullptr, type: "
-      //                      << schema::EnumNamePrimitiveType(primitive->value_type());
-      //        delete node;
-      //        return false;
-      //      }
-      //      node->primitive_ = func_pointer(primitive);
-      //#endif
-      //      if (node->primitive_ == nullptr) {
-      //        MS_LOG(ERROR) << "unpack primitive == nullptr!";
-      //        delete node;
-      //        return false;
-      //      }
-      //      node->primitive_->set_quant_type(static_cast<schema::QuantType>(c_node->quantType()));
       node->primitive_ = c_node->primitive();
       node->quant_type_ = c_node->quantType();
       node->name_ = c_node->name()->c_str();

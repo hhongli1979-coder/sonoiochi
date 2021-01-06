@@ -57,6 +57,10 @@ mindspore::PrimitiveC *TfliteDequantizeParser::Parse(const std::unique_ptr<tflit
       return nullptr;
     }
 
+    auto dstT = GetTfliteDataType(out_tensor->type);
+    auto to = static_cast<int64_t>(dstT);
+    prim->AddAttr("to", MakeValue(to));
+
     return prim;
   }
 }

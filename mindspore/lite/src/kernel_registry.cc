@@ -31,10 +31,6 @@ using mindspore::kernel::KernelCreator;
 using mindspore::kernel::KernelKey;
 
 namespace mindspore::lite {
-namespace {
-// key:v0 type, value:cur type
-static std::unordered_map<int, int> g_type_v0_to_cur_;
-}  // namespace
 KernelRegistry *KernelRegistry::GetInstance() {
   static KernelRegistry instance;
 
@@ -61,8 +57,6 @@ int KernelRegistry::Init() {
     MS_LOG(INFO) << "The current device NOT supports float16.";
   }
 #endif
-  g_type_v0_to_cur_[schema::v0::PrimitiveType_Conv2D] = schema::PrimitiveType_Conv2DFusion;
-  g_type_v0_to_cur_[schema::v0::PrimitiveType_DepthwiseConv2D] = schema::PrimitiveType_Conv2DFusion;
   return RET_OK;
 }
 
@@ -84,12 +78,6 @@ int KernelRegistry::GetCreatorFuncIndex(const kernel::KernelKey desc, OpParamete
   int device_index = static_cast<int>(desc.arch) - kKernelArch_MIN;
   int dType_index = static_cast<int>(desc.data_type) - kNumberTypeBegin;
   int op_index = static_cast<int>(desc.type);
-  if (VersionManager::GetInstance()->SchemaVersionV0()) {
-    auto iter = g_type_v0_to_cur_.find(op_index);
-    if (iter != g_type_v0_to_cur_.end()) {
-      op_index = iter->second;
-    }
-  }
   index = device_index * data_type_length_ * op_type_length_ + dType_index * op_type_length_ + op_index;
   return index;
 }
@@ -124,6 +112,7 @@ KernelRegistry::~KernelRegistry() {
     free(instance->creator_arrays_);
     instance->creator_arrays_ = nullptr;
   }
+}
 
 kernel::LiteKernel *KernelRegistry::GetKernel(const std::vector<Tensor *> &in_tensors,
                                               const std::vector<Tensor *> &out_tensors, const void *primitive,

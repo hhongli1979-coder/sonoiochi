@@ -19,40 +19,16 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
-<<<<<<< HEAD
-
-namespace mindspore {
-namespace lite {
-STATUS TFRangeParser::Parse(const tensorflow::NodeDef &tf_op,
-                            const std::map<string, const tensorflow::NodeDef *> &tf_node_map, PrimitiveC **primitiveC,
-                            std::vector<std::string> *inputs, int *output_size) {
-  MS_LOG(INFO) << "TF RangeParser";
-  if (primitiveC == nullptr || output_size == nullptr) {
-    MS_LOG(ERROR) << "primitiveC is nullptr";
-    return RET_NULL_PTR;
-  }
-
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "New PrimitiveT failed";
-    return RET_NULL_PTR;
-  }
-  auto attr = std::make_unique<schema::RangeT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new attr failed";
-    return RET_NULL_PTR;
-=======
 #include "c_ops/range.h"
 
 namespace mindspore {
 namespace lite {
 
-mindspore::PrimitiveC *TFRangeParser::ParseMS(const tensorflow::NodeDef &tf_op,
-                                              const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                              PrimitiveC **primitiveC, std::vector<std::string> *inputs,
-                                              int *output_size) {
+mindspore::PrimitiveC *TFRangeParser::Parse(const tensorflow::NodeDef &tf_op,
+                                            const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                            std::vector<std::string> *inputs, int *output_size) {
   MS_LOG(INFO) << "TF RangeParser";
-  if (primitiveC == nullptr || output_size == nullptr) {
+  if (output_size == nullptr) {
     MS_LOG(ERROR) << "primitiveC is nullptr";
     return nullptr;
   }
@@ -61,42 +37,11 @@ mindspore::PrimitiveC *TFRangeParser::ParseMS(const tensorflow::NodeDef &tf_op,
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "New Range failed";
     return nullptr;
->>>>>>> 25a9002ca... IR unify| commits merge to one
   }
 
   tensorflow::AttrValue attr_value;
   if (!TensorFlowUtils::FindAttrValue(tf_op, "start", &attr_value)) {
     MS_LOG(ERROR) << "The start attr should be specified";
-<<<<<<< HEAD
-    return RET_ERROR;
-  }
-  attr->start = static_cast<int32_t>(attr_value.i());
-
-  if (!TensorFlowUtils::FindAttrValue(tf_op, "limit", &attr_value)) {
-    MS_LOG(ERROR) << "The limit attr should be specified";
-    return RET_ERROR;
-  }
-  attr->limit = static_cast<int32_t>(attr_value.i());
-
-  if (!TensorFlowUtils::FindAttrValue(tf_op, "delta", &attr_value)) {
-    MS_LOG(ERROR) << "The delta attr should be specified";
-    return RET_ERROR;
-  }
-  attr->delta = static_cast<int32_t>(attr_value.i());
-
-  primitive->value.type = schema::PrimitiveType_Range;
-  primitive->value.value = attr.release();
-  *primitiveC = PrimitiveC::Create(primitive.release());
-  if (*primitiveC == nullptr) {
-    MS_LOG(ERROR) << "primitiveC is nullptr";
-    return RET_ERROR;
-  }
-
-  *output_size = 1;
-  auto status = AddOpInput(tf_op, 0, inputs);
-  return status;
-}
-=======
     return nullptr;
   }
   primitive_c->set_start(static_cast<int64_t>(attr_value.i()));
@@ -122,7 +67,6 @@ mindspore::PrimitiveC *TFRangeParser::ParseMS(const tensorflow::NodeDef &tf_op,
   return primitive_c;
 }
 
->>>>>>> 25a9002ca... IR unify| commits merge to one
 TFNodeRegistrar g_tfRangeParser("Range", new TFRangeParser());
 }  // namespace lite
 }  // namespace mindspore

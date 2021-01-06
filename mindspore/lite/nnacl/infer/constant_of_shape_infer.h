@@ -17,7 +17,7 @@
 #define MINDSPORE_LITE_NNACL_CONSTANT_OF_SHAPE_INFER_H
 
 #include "nnacl/infer/common_infer.h"
-#include "nnacl/fp32/constant_of_shape_fp32.h"
+#include "nnacl/constant_of_shape.h"
 
 #ifdef __cplusplus
 extern "C" {

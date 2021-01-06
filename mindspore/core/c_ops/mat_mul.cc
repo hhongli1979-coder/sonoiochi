@@ -78,12 +78,12 @@ void MatMul::set_transpose_a(bool transpose_a) { AddAttr(kTransposeA, MakeValue(
 
 void MatMul::set_transpose_b(bool transpose_b) { AddAttr(kTransposeB, MakeValue(transpose_b)); }
 
-bool MatMul::get_transpose_a() {
+bool MatMul::get_transpose_a() const {
   auto value_ptr = GetAttr(kTransposeA);
   return GetValue<bool>(value_ptr);
 }
 
-bool MatMul::get_transpose_b() {
+bool MatMul::get_transpose_b() const {
   auto value_ptr = GetAttr(kTransposeB);
   return GetValue<bool>(value_ptr);
 }

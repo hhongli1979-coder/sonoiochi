@@ -28,12 +28,6 @@ class OnnxInputAdjustOpPass : public Pass {
  public:
   OnnxInputAdjustOpPass() : Pass("onnx_input_adjust") {}
   ~OnnxInputAdjustOpPass() override = default;
-  bool CheckInputs(const CNodePtr &cnode);
-  ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const std::vector<int> &data,
-                                  const std::string &node_name);
-  ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                  const ParamValueLitePtr &param_value);
-  STATUS StridedSliceAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::string &attr_name);
   STATUS ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph, const ParameterPtr &param_node);
   STATUS AdjustPower(const CNodePtr &cnode);
   STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode);

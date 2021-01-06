@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "nnacl/arithmetic_common.h"
+#include "nnacl/arithmetic.h"
 #include "nnacl/nnacl_utils.h"
 
 void TileOneDimension(const float *inData, float *outData, int dim, size_t ndim, const int *inShape,

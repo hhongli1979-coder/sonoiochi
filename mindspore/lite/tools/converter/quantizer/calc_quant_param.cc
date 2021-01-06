@@ -472,7 +472,7 @@ class CalcActivation : public QuantParamCalcer {
     MS_ASSERT(node.inputIndex.size() == 1);
     MS_ASSERT(node.outputIndex.size() == 1);
     MS_ASSERT(node.attr.AsActivation() != nullptr);
-    if (node.primitive->value.AsActivation()->type == schema::ActivationType_SIGMOID) {
+    if (node.primitive->value.AsActivation()->activation_type == schema::ActivationType_SIGMOID) {
       auto calcToSet = CalcToSet(0, 1);
       return calcToSet.Calc(subGraph, node);
     } else {

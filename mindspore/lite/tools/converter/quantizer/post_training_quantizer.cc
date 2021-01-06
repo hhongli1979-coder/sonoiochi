@@ -595,15 +595,11 @@ STATUS PostTrainingQuantizer::DoQuantInput(double scale, int32_t zeropoint, stru
   quant_param.numBits = bit_num;
   quant_param.narrowRange = false;
   quant_param.inited = true;
-<<<<<<< HEAD
-  quant_param.roundType = 1;
-  quant_param.multiplier = 1;
-  std::vector<schema::QuantParamT> quant_params = {quant_param};
-  lite_primitive->AddInputQuantParam(quant_params);
-=======
-  //  std::vector<schema::QuantParamT> quant_params = {quant_param};  // NOTE:shield
-  //  lite_primitive->AddInputQuantParam(quant_params);  // NOTE:shield
->>>>>>> 25a9002ca... IR unify| commits merge to one
+  // NOTE:shield
+  //  quant_param.roundType = 1;
+  //  quant_param.multiplier = 1;
+  //  std::vector<schema::QuantParamT> quant_params = {quant_param};
+  //  lite_primitive->AddInputQuantParam(quant_params);
   return RET_OK;
 }
 
@@ -619,15 +615,11 @@ STATUS PostTrainingQuantizer::DoQuantOutput(double scale, int zeropoint, struct 
   quant_param.numBits = bit_num;
   quant_param.narrowRange = false;
   quant_param.inited = true;
-<<<<<<< HEAD
-  quant_param.roundType = 1;
-  quant_param.multiplier = 1;
-  std::vector<schema::QuantParamT> quant_params = {quant_param};
-  lite_primitive->AddOutputQuantParam(quant_params);
-=======
-  //  std::vector<schema::QuantParamT> quant_params = {quant_param};  // NOTE:shield
-  //  lite_primitive->AddOutputQuantParam(quant_params);  // NOTE:shield
->>>>>>> 25a9002ca... IR unify| commits merge to one
+  // NOTE:shiel
+  // quant_param.roundType = 1;
+  //  quant_param.multiplier = 1;
+  //  std::vector<schema::QuantParamT> quant_params = {quant_param};
+  //  lite_primitive->AddOutputQuantParam(quant_params);
   return RET_OK;
 }
 

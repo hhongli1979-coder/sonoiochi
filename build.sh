@@ -252,15 +252,15 @@ checkopts()
         COMPILE_LITE="on"
         if [[ "$OPTARG" == "arm64" ]]; then
           ENABLE_CONVERTER="off"
-          RUN_TESTCASES="on"
+          RUN_TESTCASES="off"
           LITE_PLATFORM="arm64"
         elif [[ "$OPTARG" == "arm32" ]]; then
           ENABLE_CONVERTER="off"
-          RUN_TESTCASES="on"
+          RUN_TESTCASES="off"
           LITE_PLATFORM="arm32"
         elif [[ "$OPTARG" == "x86_64" ]]; then
           ENABLE_CONVERTER="on"
-          RUN_TESTCASES="on"
+          RUN_TESTCASES="off"
           LITE_PLATFORM="x86_64"
         else
           echo "-I parameter must be arm64、arm32 or x86_64"

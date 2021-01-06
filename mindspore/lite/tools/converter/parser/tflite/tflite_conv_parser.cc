@@ -29,6 +29,7 @@ mindspore::PrimitiveC *TfliteConvParser::Parse(const std::unique_ptr<tflite::Ope
     return nullptr;
   }
 
+  prim->set_pad({0, 0, 0, 0});
   prim->set_group(1);
   prim->set_format(mindspore::Format::NHWC);
 
@@ -44,20 +45,6 @@ mindspore::PrimitiveC *TfliteConvParser::Parse(const std::unique_ptr<tflite::Ope
     MS_LOG(ERROR) << "get conv attr failed";
     return nullptr;
   }
-<<<<<<< HEAD
-  attr->group = 1;
-  attr->strideW = tflite_attr->stride_w;
-  attr->strideH = tflite_attr->stride_h;
-  attr->dilateH = tflite_attr->dilation_h_factor;
-  attr->dilateW = tflite_attr->dilation_w_factor;
-  attr->padMode = GetPadMode(tflite_attr->padding);
-  attr->format = schema::Format::Format_NHWC;
-  attr->activationType = GetActivationFunctionType(tflite_attr->fused_activation_function);
-
-  // get the conv op weight tensor
-  auto weight_index = tflite_op->inputs[1];
-  const auto &weight_tensor = tflite_subgraph->tensors[weight_index];
-=======
   prim->set_stride({tflite_attr->stride_h, tflite_attr->stride_w});
   prim->set_dilation({tflite_attr->dilation_h_factor, tflite_attr->dilation_w_factor});
   auto padMode = GetPadMode(tflite_attr->padding);
@@ -88,7 +75,6 @@ mindspore::PrimitiveC *TfliteConvParser::Parse(const std::unique_ptr<tflite::Ope
   }
 
   // prim->set_mode()?
-  // prim->set_pad()?
 
   return prim;
 }
@@ -124,7 +110,6 @@ mindspore::PrimitiveC *TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<
 
   // get weight tensor
   const auto &weight_tensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(1));
->>>>>>> 25a9002ca... IR unify| commits merge to one
   if (weight_tensor == nullptr) {
     MS_LOG(ERROR) << "the weight tensor is null";
     return nullptr;

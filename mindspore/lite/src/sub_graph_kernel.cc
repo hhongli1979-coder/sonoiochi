@@ -20,6 +20,8 @@
 #include "src/common/utils.h"
 #include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
 #endif
+#include "src/common/version_manager.h"
+#include "src/runtime/infer_manager.h"
 
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;

@@ -25,6 +25,9 @@
 #include "tools/common/protobuf_utils.h"
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "c_ops/return.h"
+#include "c_ops/make_tuple.h"
+#include "c_ops/tuple_get_item.h"
 
 namespace mindspore {
 namespace lite {
@@ -259,7 +262,7 @@ STATUS TFModelParser::ConvertParameter(const tensorflow::NodeDef &node, const Pa
   std::vector<int64_t> shape_vector(shape.begin(), shape.end());
 
   if (TensorFlowUtils::FindAttrValue(node, "value", &attr_value)) {
-    MS_LOG(INFO) << "Found value attr, means it has default value";
+    MS_LOG(DEBUG) << "Found value attr, means it has default value";
     auto status = ConvertConstTensor(attr_value, type, parameter, &shape_vector);
     if (status != RET_OK) {
       return status;
@@ -581,9 +584,9 @@ STATUS TFModelParser::ConvertOutputTensor(const tensorflow::NodeDef &op, const C
     for (int output_idx = 0; output_idx < output_size; output_idx++) {
       std::vector<int64_t> shape_vector;
       abstractList.emplace_back(std::make_shared<abstract::AbstractTensor>(kFloat32, shape_vector));
-      auto tupleGetItemPrimPtr = GetTupleGetItemPrim();
+      auto tupleGetItemPrimPtr = std::make_shared<mindspore::TupleGetItem>();
       if (tupleGetItemPrimPtr == nullptr) {
-        MS_LOG(ERROR) << "GetTupleGetItemPrim return nullptr";
+        MS_LOG(ERROR) << "new return nullptr";
         return RET_NULL_PTR;
       }
       auto tupleGetItemPrim = NewValueNode(tupleGetItemPrimPtr);
@@ -611,21 +614,22 @@ STATUS TFModelParser::ConvertOps(const tensorflow::NodeDef &node_def,
     return RET_OK;
   }
 
+  MS_LOG(INFO) << "parse op : " << op_type;
   auto node_parser = TFNodeParserRegistry::GetInstance()->GetNodeParser(op_type);
   if (node_parser == nullptr) {
     NoSupportOp::GetInstance()->InsertOp(op_type);
     MS_LOG(ERROR) << "cannot find node parser:" << op_type;
     return RET_NOT_FIND_OP;
   }
-  PrimitiveC *primitiveC = nullptr;
+
   int output_size;
   std::vector<std::string> input_names;
-  status = node_parser->Parse(node_def, tf_node_map, &primitiveC, &input_names, &output_size);
-  if (status != RET_OK) {
+  auto primitiveC = node_parser->Parse(node_def, tf_node_map, &input_names, &output_size);
+  if (primitiveC == nullptr) {
     MS_LOG(ERROR) << "node " << op_type << " parser failed";
     return RET_ERROR;
   }
-  auto value_node = NewValueNode(std::shared_ptr<PrimitiveC>(primitiveC));
+  auto value_node = NewValueNode(std::shared_ptr<mindspore::PrimitiveC>(primitiveC));
   if (value_node == nullptr) {
     MS_LOG(ERROR) << "value_node is nullptr";
     return RET_ERROR;
@@ -705,9 +709,9 @@ STATUS TFModelParser::MakeAnfGraphOutputs(std::vector<AnfNodePtr> *output_nodes,
   }
   if (output_nodes->size() > 1) {
     std::vector<AnfNodePtr> *make_tuple_inputs = output_nodes;
-    auto make_tuple_prim_ptr = GetMakeTuplePrim();
+    auto make_tuple_prim_ptr = std::make_shared<mindspore::MakeTuple>();
     if (make_tuple_prim_ptr == nullptr) {
-      MS_LOG(ERROR) << "GetMakeTuplePrim return nullptr";
+      MS_LOG(ERROR) << "new return nullptr";
       return RET_NULL_PTR;
     }
     auto make_tuple_prim = NewValueNode(make_tuple_prim_ptr);
@@ -715,9 +719,9 @@ STATUS TFModelParser::MakeAnfGraphOutputs(std::vector<AnfNodePtr> *output_nodes,
     auto make_tuple_cnode = anf_graph->NewCNode(*make_tuple_inputs);
     make_tuple_cnode->set_fullname_with_scope("return tuple");
 
-    auto return_prim_ptr = GetReturnPrim();
+    auto return_prim_ptr = std::make_shared<mindspore::Return>();
     if (return_prim_ptr == nullptr) {
-      MS_LOG(ERROR) << "GetReturnPrim return nullptr";
+      MS_LOG(ERROR) << "new return nullptr";
       return RET_NULL_PTR;
     }
     auto value_node = NewValueNode(return_prim_ptr);
@@ -726,9 +730,9 @@ STATUS TFModelParser::MakeAnfGraphOutputs(std::vector<AnfNodePtr> *output_nodes,
     cnode->set_fullname_with_scope("return");
     anf_graph->set_return(cnode);
   } else {
-    auto return_prim_ptr = GetReturnPrim();
+    auto return_prim_ptr = std::make_shared<mindspore::Return>();
     if (return_prim_ptr == nullptr) {
-      MS_LOG(ERROR) << "GetReturnPrim return nullptr";
+      MS_LOG(ERROR) << "new return nullptr";
       return RET_NULL_PTR;
     }
     auto value_node = NewValueNode(return_prim_ptr);

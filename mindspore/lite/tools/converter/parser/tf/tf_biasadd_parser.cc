@@ -24,10 +24,9 @@
 namespace mindspore {
 namespace lite {
 
-mindspore::PrimitiveC *TFBiasAddParser::ParseMS(const tensorflow::NodeDef &tf_op,
-                                                const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                                PrimitiveC **primitiveC, std::vector<std::string> *inputs,
-                                                int *output_size) {
+mindspore::PrimitiveC *TFBiasAddParser::Parse(const tensorflow::NodeDef &tf_op,
+                                              const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                              std::vector<std::string> *inputs, int *output_size) {
   auto primitive_c = new (std::nothrow) mindspore::BiasAdd;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new BiasAdd failed";
@@ -40,17 +39,7 @@ mindspore::PrimitiveC *TFBiasAddParser::ParseMS(const tensorflow::NodeDef &tf_op
     return nullptr;
   }
 
-<<<<<<< HEAD
-  *output_size = 1;
-  auto status = AddOpInput(tf_op, 0, inputs);
-  if (status != RET_OK) {
-    return status;
-  }
-  status = AddOpInput(tf_op, 1, inputs);
-  return status;
-=======
   return primitive_c;
->>>>>>> 25a9002ca... IR unify| commits merge to one
 }
 
 TFNodeRegistrar g_tfBiasAddParser("BiasAdd", new TFBiasAddParser());

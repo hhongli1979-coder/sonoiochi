@@ -20,20 +20,11 @@
 
 namespace mindspore {
 namespace lite {
-<<<<<<< HEAD
-lite::PrimitiveC *OnnxInstanceNormParser::ParseLitePrimitive(const onnx::GraphProto &onnx_graph,
-                                                             const onnx::NodeProto &onnx_node) {
-  MS_LOG(DEBUG) << "onnx InstanceNormParser";
-  auto attr = std::make_unique<schema::LayerNormT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
-=======
 mindspore::PrimitiveC *OnnxInstanceNormParser::Parse(const onnx::GraphProto &onnx_graph,
                                                      const onnx::NodeProto &onnx_node) {
   auto primitive_c = new (std::nothrow) mindspore::LayerNorm;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new LayerNorm failed";
->>>>>>> 25a9002ca... IR unify| commits merge to one
     return nullptr;
   }
 
@@ -43,23 +34,13 @@ mindspore::PrimitiveC *OnnxInstanceNormParser::Parse(const onnx::GraphProto &onn
       primitive_c->set_epsilon(onnx_node_attr.f());
     }
   }
-<<<<<<< HEAD
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "new primitive failed";
-    return nullptr;
-  }
-  attr->elementwiseAffine = true;
-  primitive->value.type = schema::PrimitiveType_LayerNorm;
-  primitive->value.value = attr.release();
-  return PrimitiveC::Create(primitive.release());
-=======
+
+  //  attr->elementwiseAffine = true;  // note: this attr added to LayerNorm
 
   // primitive_c->set_begin_norm_axis()?
   // primitive_c->set_begin_params_axis()?
 
   return primitive_c;
->>>>>>> 25a9002ca... IR unify| commits merge to one
 }
 
 OnnxNodeRegistrar g_onnxInstanceNormParser("InstanceNormalization", new OnnxInstanceNormParser());

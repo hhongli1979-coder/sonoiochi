@@ -27,13 +27,13 @@ class TFConvBaseParser : public TFNodeParser {
  public:
   TFConvBaseParser() = default;
   ~TFConvBaseParser() override = default;
-  static STATUS ParseStridesMS(const tensorflow::NodeDef &node_def, const mindspore::Format &format,
-                               std::vector<int64_t> *stridstatices);
-  static STATUS ParseDilationsMS(const tensorflow::NodeDef &node_def, const mindspore::Format &format,
-                                 std::vector<int64_t> *dilations);
-  static STATUS ParseKernelsMS(const tensorflow::NodeDef &node_def, const mindspore::Format &format,
-                               std::vector<int64_t> *kernel);
-  static mindspore::PadMode ParsePadModeMS(const tensorflow::NodeDef &node_def);
+  static STATUS ParseStrides(const tensorflow::NodeDef &node_def, const mindspore::Format &format,
+                             std::vector<int64_t> *stridstatices);
+  static STATUS ParseDilations(const tensorflow::NodeDef &node_def, const mindspore::Format &format,
+                               std::vector<int64_t> *dilations);
+  static STATUS ParseKernels(const tensorflow::NodeDef &node_def, const mindspore::Format &format,
+                             std::vector<int64_t> *kernel);
+  static mindspore::PadMode ParsePadMode(const tensorflow::NodeDef &node_def);
 };
 }  // namespace lite
 }  // namespace mindspore

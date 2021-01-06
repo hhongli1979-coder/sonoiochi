@@ -28,6 +28,20 @@ mindspore::PrimitiveC *OnnxReshapeParser::Parse(const onnx::GraphProto &onnx_gra
     return nullptr;
   }
 
+  std::vector<int64_t> shape;
+  shape.clear();
+  if (onnx_node.input_size() != 2) {
+    for (const auto &onnx_node_attr : onnx_node.attribute()) {
+      const auto &attribute_name = onnx_node_attr.name();
+      if (attribute_name == "shape") {
+        for (int i = 0; i < onnx_node_attr.ints_size(); ++i) {
+          shape.push_back(static_cast<int64_t>(onnx_node_attr.ints(i)));
+        }
+        primitive_c->AddAttr("shape", MakeValue(shape));
+      }
+    }
+  }
+
   return primitive_c;
 }
 

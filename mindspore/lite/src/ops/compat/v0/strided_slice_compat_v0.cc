@@ -18,18 +18,14 @@
 
 namespace mindspore {
 namespace lite {
-int TransferStridedSliceAttr(const void *primitive, Model::Node *node, std::vector<schema::Tensor *> *dst_tensors,
+int TransferStridedSliceAttr(Model::Node *node, std::vector<schema::Tensor *> *dst_tensors,
                              std::vector<char *> *tensor_bufs) {
-  if (primitive == nullptr || node == nullptr || dst_tensors == nullptr || tensor_bufs == nullptr) {
+  if (node == nullptr || node->primitive_ == nullptr || dst_tensors == nullptr || tensor_bufs == nullptr) {
     MS_LOG(ERROR) << "the parameter of this function is nullptr.";
     return RET_ERROR;
   }
   dst_tensors->clear();
-<<<<<<< HEAD
-=======
-  tensor_bufs->clear();
->>>>>>> 25a9002ca... IR unify| commits merge to one
-  auto prim = reinterpret_cast<const schema::v0::Primitive *>(primitive);
+  auto prim = reinterpret_cast<const schema::v0::Primitive *>(node->primitive_);
   int inputs_size = node->input_indices_.size();
   switch (inputs_size) {
     case 1: {

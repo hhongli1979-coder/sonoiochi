@@ -17,7 +17,7 @@
 #define MINDSPORE_LITE_NNACL_ARITHMETIC_INFER_H
 
 #include "nnacl/infer/common_infer.h"
-#include "nnacl/arithmetic_common.h"
+#include "nnacl/arithmetic.h"
 
 #ifdef __cplusplus
 extern "C" {

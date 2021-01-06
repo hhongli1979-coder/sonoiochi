@@ -835,5 +835,30 @@ int SetSubgraphTensorIndices(schema::MetaGraphT *meta_graphT) {
   }
   return RET_OK;
 }
+
+std::vector<int> GetTransposePerm(MetaGraphT *graph, const std::unique_ptr<CNodeT> &cnode) {
+  MS_ASSERT(graph != nullptr && cnode != nullptr);
+  std::vector<int> perm;
+  if (cnode->primitive->value.type != schema::PrimitiveType_Transpose) {
+    return perm;
+  }
+  if (cnode->inputIndex.size() < 2) {
+    MS_LOG(ERROR) << "transpose node input size is less than 2.";
+    return perm;
+  }
+  MS_ASSERT(cnode->outputIndex.at(1) < graph->allTensors.size());
+  auto &perm_tensor = graph->allTensors.at(cnode->outputIndex.at(1));
+  if (perm_tensor->data.empty()) {
+    return perm;
+  }
+  MS_ASSERT(perm_tensor->dims.size() != 0);
+  perm.resize(perm_tensor->dims[0]);
+  if (memcpy_s(perm.data(), perm_tensor->dims[0] * sizeof(int), perm_tensor->data.data(),
+               perm_tensor->dims[0] * sizeof(int)) != EOK) {
+    MS_LOG(ERROR) << "memcpy data failed.";
+    return {};
+  }
+  return perm;
+}
 }  // namespace lite
 }  // namespace mindspore

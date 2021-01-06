@@ -34,10 +34,9 @@
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TFArithmeticParser::ParseMS(const tensorflow::NodeDef &tf_op,
-                                                   const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                                   PrimitiveC **primitiveC, std::vector<std::string> *inputs,
-                                                   int *output_size) {
+mindspore::PrimitiveC *TFArithmeticParser::Parse(const tensorflow::NodeDef &tf_op,
+                                                 const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                                 std::vector<std::string> *inputs, int *output_size) {
   *output_size = 1;
   if (AddOpInput(tf_op, 0, inputs) != RET_OK || AddOpInput(tf_op, 1, inputs) != RET_OK) {
     MS_LOG(ERROR) << "add op input failed";
@@ -45,17 +44,10 @@ mindspore::PrimitiveC *TFArithmeticParser::ParseMS(const tensorflow::NodeDef &tf
   }
 
   if (tf_op.op() == "Add" || tf_op.op() == "AddV2") {
-<<<<<<< HEAD
-    auto attr = std::make_unique<schema::AddT>();
-    if (attr == nullptr) {
-      MS_LOG(ERROR) << "new attr failed";
-      return RET_NULL_PTR;
-=======
     auto primitive_c = new (std::nothrow) mindspore::AddFusion;
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new AddFusion failed";
       return nullptr;
->>>>>>> 25a9002ca... IR unify| commits merge to one
     }
     // primitive_c->set_activation_type();
     return primitive_c;
@@ -73,23 +65,13 @@ mindspore::PrimitiveC *TFArithmeticParser::ParseMS(const tensorflow::NodeDef &tf
       MS_LOG(ERROR) << "new MulFusion failed";
       return nullptr;
     }
-<<<<<<< HEAD
-    primitive->value.type = schema::PrimitiveType_Mul;
-    primitive->value.value = attr.release();
-  } else if (tf_op.op() == "Div" || tf_op.op() == "RealDiv") {
-    auto attr = std::make_unique<schema::DivT>();
-    if (attr == nullptr) {
-      MS_LOG(ERROR) << "new attr failed";
-      return RET_NULL_PTR;
-=======
     // primitive_c->set_activation_type();
     return primitive_c;
-  } else if (tf_op.op() == "Div") {
+  } else if (tf_op.op() == "Div" || tf_op.op() == "RealDiv") {
     auto primitive_c = new (std::nothrow) mindspore::DivFusion;
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new DivFusion failed";
       return nullptr;
->>>>>>> 25a9002ca... IR unify| commits merge to one
     }
     // primitive_c->set_activation_type();
     return primitive_c;

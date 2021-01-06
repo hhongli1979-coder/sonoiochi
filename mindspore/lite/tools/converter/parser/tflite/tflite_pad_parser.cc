@@ -51,7 +51,8 @@ mindspore::PrimitiveC *TflitePadParser::Parse(const std::unique_ptr<tflite::Oper
       MS_LOG(ERROR) << "get pad -> paddings failed";
       return nullptr;
     }
-    prim->set_paddings(paddings);
+    // note: to_check
+    // prim->set_paddings(paddings);
   } else if (tflite_op_type == tflite::BuiltinOperator_MIRROR_PAD) {
     const auto &tflite_attr = tflite_op->builtin_options.AsMirrorPadOptions();
     if (tflite_attr == nullptr) {

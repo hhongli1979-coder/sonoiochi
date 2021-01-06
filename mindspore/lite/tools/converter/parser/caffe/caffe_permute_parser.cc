@@ -27,21 +27,17 @@ mindspore::PrimitiveC *CaffePermuteParser::Parse(const caffe::LayerParameter &pr
     MS_LOG(ERROR) << "new Transpose failed";
     return nullptr;
   }
-<<<<<<< HEAD
 
+  std::vector<int64_t> perm;
   const caffe::PermuteParameter &permuteParam = proto.permute_param();
   const int num_order_dims = permuteParam.order_size();
-  attr->perm.resize(num_order_dims);
+  perm.resize(num_order_dims);
   for (int i = 0; i < num_order_dims; ++i) {
-    attr->perm[i] = (int32_t)permuteParam.order()[i];
+    perm[i] = (int32_t)permuteParam.order()[i];
   }
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  primitive->value.type = schema::PrimitiveType_Transpose;
-  primitive->value.value = attr.release();
-  return PrimitiveC::Create(primitive.release());
-=======
+  primitive_c->AddAttr("perm", MakeValue(perm));
+
   return primitive_c;
->>>>>>> 25a9002ca... IR unify| commits merge to one
 }
 
 CaffeNodeRegistrar g_caffePermuteParser("Permute", new CaffePermuteParser());
