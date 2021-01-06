@@ -945,11 +945,13 @@ bool IsCastBeforMirror(const CNodePtr &node, size_t index) {
 static void AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_node) {
   MS_EXCEPTION_IF_NULL(comm_node);
   MS_EXCEPTION_IF_NULL(param_node);
+  ParameterPtr param;
   if (IsPrimitiveCNode(param_node, prim::kPrimReceive)) {
-    MS_LOG(WARNING) << "The mirror of Receive does not support fusion type now.";
-    return;
+    param = param_node->user_data<AnfNode>()->cast<ParameterPtr>();
+    MS_LOG(INFO) << "Set comm fusion:" << param->param_info()->name() << " is from Receive " << param_node->ToString();
+  } else {
+    param = param_node->cast<ParameterPtr>();
   }
-  auto param = param_node->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(param);
   auto prim = GetValueNode<PrimitivePtr>(comm_node->input(0));
   MS_EXCEPTION_IF_NULL(prim);
@@ -1373,11 +1375,10 @@ std::pair<AnfNodePtr, int64_t> FindSubGraph(const FuncGraphPtr &graph, const Anf
   return std::make_pair(nullptr, 0);
 }
 
-static void InsertAllGatherOp(const std::string &group, const std::pair<AnfNodePtr, int> &res,
-                              const AnfNodePtr &parameter) {
+static void InsertAllGatherOp(const std::string &group, const std::pair<AnfNodePtr, int> &res, const AnfNodePtr &node) {
   Operator op = CreateAllGatherOp(group);
   MS_EXCEPTION_IF_NULL(res.first);
-  MS_EXCEPTION_IF_NULL(parameter);
+  MS_EXCEPTION_IF_NULL(node);
   auto cnode = res.first->cast<CNodePtr>();
   auto graph = cnode->func_graph();
   MS_EXCEPTION_IF_NULL(graph);
@@ -1387,12 +1388,12 @@ static void InsertAllGatherOp(const std::string &group, const std::pair<AnfNodeP
   if (cnode_prim->name() == CAST) {
     allgather = ReplaceNode(op, cnode, graph, PARALLEL_OPTIMIZER_ALLGATHER);
   } else {
-    InsertNode(op, cnode, res.second, parameter, graph, PARALLEL_OPTIMIZER_ALLGATHER);
+    InsertNode(op, cnode, res.second, node, graph, PARALLEL_OPTIMIZER_ALLGATHER);
     allgather = cnode->input(res.second)->cast<CNodePtr>();
   }
   MS_EXCEPTION_IF_NULL(allgather);
   // add fusion flag
-  AddCommOpFusionType(allgather, parameter);
+  AddCommOpFusionType(allgather, node);
   // add gradients mean
   auto prim = GetValueNode<PrimitivePtr>(allgather->input(0));
   auto attrs = prim->attrs();
@@ -1428,6 +1429,78 @@ static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &
   }
 }
 
+std::string GetOptShardGroup(const AnfNodePtr &parameter, TensorLayout &tensor_layout,
+                             const OperatorInfoPtr &distribute_operator) {
+  std::string opt_shard_group;
+  if (!ParameterRequireGrad(parameter)) {
+    // only trainable parameters need parallel optimizer
+    MS_LOG(INFO) << "Parallel optimizer: " << parameter->ToString() << " is not trainable parameter.";
+  } else if (parameter->cast<ParameterPtr>()->param_info() &&
+             !parameter->cast<ParameterPtr>()->param_info()->parallel_optimizer()) {
+    MS_LOG(INFO) << "Parallel optimizer: " << parameter->ToString() << " does not need weight shard.";
+  } else if (tensor_layout.GenerateOptShardSliceShape() == Status::SUCCESS) {
+    // get a totally shard tensor slice shape if the weight is repeated on devices
+    // and the shape of the first dimension could be divided
+    // apply parallel optimizer on parameters
+    // create communication group for allgather operator
+    std::vector<Group> dev_group;
+    if (distribute_operator->CreateGroupByTensorMap(tensor_layout.origin_tensor_map().array(), &dev_group) ==
+          Status::SUCCESS &&
+        !dev_group.empty()) {
+      opt_shard_group = dev_group[0].name();
+      // set communication group in tensor layout for checkpoint saving
+      tensor_layout.set_opt_shard_group(opt_shard_group);
+      MS_LOG(INFO) << "Parallel optimizer: create group " << opt_shard_group << " for " << parameter->ToString()
+                   << " success.";
+    } else {
+      MS_LOG(WARNING) << "Parallel optimizer: create group for " << parameter->ToString() << " failed.";
+    }
+  } else {
+    MS_LOG(INFO) << "Parallel optimizer: " << parameter->ToString() << "'s shape does not satisfy the conditions.";
+  }
+  return opt_shard_group;
+}
+
+static void ApplyParallelOptOnReceive(const std::vector<AnfNodePtr> &all_nodes) {
+  bool enable_parallel_optimizer = ParallelContext::GetInstance()->enable_parallel_optimizer();
+  if (enable_parallel_optimizer) {
+    for (auto node : all_nodes) {
+      if (IsPrimitiveCNode(node, prim::kPrimReceive) && node->has_user_data<AnfNode>()) {
+        MS_EXCEPTION_IF_NULL(node);
+        FuncGraphPtr func_graph = node->func_graph();
+        MS_EXCEPTION_IF_NULL(func_graph);
+        FuncGraphManagerPtr manager = func_graph->manager();
+        MS_EXCEPTION_IF_NULL(manager);
+        AnfNodeIndexSet node_set = manager->node_users()[node];
+        for (auto &node_pair : node_set) {
+          auto param = node->user_data<AnfNode>();
+          CNodePtr cnode = node_pair.first->cast<CNodePtr>();
+          MS_EXCEPTION_IF_NULL(cnode);
+          if (cnode->in_forward_flag()) {
+            OperatorInfoPtr distribute_operator = cnode->user_data<OperatorInfo>();
+            if (distribute_operator == nullptr) {
+              MS_LOG(EXCEPTION) << "Failure:node " << cnode->ToString() << " 's OperatorInfoPtr is nullptr";
+            }
+            if (LongToSize(node_pair.second - 1) >= distribute_operator->inputs_tensor_info().size()) {
+              MS_LOG(EXCEPTION) << "The index is out of range, index is  " << node_pair.second - 1
+                                << ", vector size is  " << distribute_operator->inputs_tensor_info().size();
+            }
+            TensorInfo tensorinfo_in = distribute_operator->inputs_tensor_info()[LongToSize(node_pair.second - 1)];
+            TensorLayout tensor_layout = tensorinfo_in.tensor_layout();
+            std::string opt_shard_group = GetOptShardGroup(param, tensor_layout, distribute_operator);
+            if (!opt_shard_group.empty()) {
+              InsertAllGatherOp(opt_shard_group, node_pair, node);
+              MS_LOG(INFO) << "Parallel optimizer is applied between " << node->ToString() << " (from "
+                           << param->ToString() << ")"
+                           << " and " << cnode->ToString();
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 // When this function returns non-empty string, that means parallel optimizer is applied on this parameter.
 std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair<AnfNodePtr, int64_t> &res) {
   MS_EXCEPTION_IF_NULL(parameter);
@@ -1451,33 +1524,10 @@ std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair<AnfNod
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   bool enable_parallel_optimizer = ParallelContext::GetInstance()->enable_parallel_optimizer();
   if (enable_parallel_optimizer) {
-    if (!ParameterRequireGrad(parameter)) {
-      // only trainable parameters need parallel optimizer
-      MS_LOG(INFO) << "Parallel optimizer: " << parameter->ToString() << " is not trainable parameter.";
-    } else if (parameter->cast<ParameterPtr>()->param_info() &&
-               !parameter->cast<ParameterPtr>()->param_info()->parallel_optimizer()) {
-      MS_LOG(INFO) << "Parallel optimizer: " << parameter->ToString() << " does not need weight shard.";
-    } else if (tensor_layout.GenerateOptShardSliceShape() == Status::SUCCESS) {
-      // get a totally shard tensor slice shape if the weight is repeated on devices
-      // and the shape of the first dimension could be divided
-      // apply parallel optimizer on parameters
-      // create communication group for allgather operator
-      slice_shape = tensor_layout.opt_shard_slice_shape();
-      std::vector<Group> dev_group;
-      if (distribute_operator->CreateGroupByTensorMap(tensor_layout.origin_tensor_map().array(), &dev_group) ==
-            Status::SUCCESS &&
-          !dev_group.empty()) {
-        opt_shard_group = dev_group[0].name();
-        // set communication group in tensor layout for checkpoint saving
-        tensor_layout.set_opt_shard_group(opt_shard_group);
-        MS_LOG(INFO) << "Parallel optimizer: create group " << opt_shard_group << " for " << parameter->ToString()
-                     << " success.";
-      } else {
-        MS_LOG(WARNING) << "Parallel optimizer: create group for " << parameter->ToString() << " failed.";
-      }
-    } else {
-      MS_LOG(INFO) << "Parallel optimizer: " << parameter->ToString() << "'s shape does not satisfy the conditions.";
-    }
+    opt_shard_group = GetOptShardGroup(parameter, tensor_layout, distribute_operator);
+  }
+  if (!opt_shard_group.empty()) {
+    slice_shape = tensor_layout.opt_shard_slice_shape();
   }
   MS_LOG(INFO) << "SetParallelShape slice_shape  " << parameter->ToString() << "  shape "
                << MakeValue(slice_shape)->ToString() << ", op name is " << distribute_operator->name();
@@ -3164,6 +3214,9 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
 
   // cover Parallel shape
   CoverSliceShape(root);
+
+  // handle pipeline Receive
+  ApplyParallelOptOnReceive(all_nodes);
 
   // handle input is not used
   HandleNoUsedParameter(root);

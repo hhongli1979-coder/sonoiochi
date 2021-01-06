@@ -448,6 +448,9 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
     }
   }
   auto recv = graph->NewCNode(recv_input);
+  if (node->isa<Parameter>()) {
+    recv->set_user_data<AnfNode>("parameter", node);
+  }
   auto node_abstract = node->abstract();
   if (node->isa<CNode>()) {
     auto cnode = node->cast<CNodePtr>();
