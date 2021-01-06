@@ -20,8 +20,6 @@
 #include <map>
 #include <set>
 #include <vector>
-#include <memory>
-#include <vector>
 #include "c_ops/elu.h"
 
 #include "c_ops/op_utils.h"

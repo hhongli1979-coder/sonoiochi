@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <set>
 #include "c_ops/flatten.h"
 #include "utils/check_convert_utils.h"
 

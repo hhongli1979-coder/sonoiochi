@@ -19,7 +19,6 @@
 #include <vector>
 #include <algorithm>
 #include <memory>
-#include <vector>
 #include "c_ops/equal.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"

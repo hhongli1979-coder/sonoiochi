@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "c_ops/crop.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
