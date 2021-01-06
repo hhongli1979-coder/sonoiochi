@@ -33,11 +33,11 @@ class PReLU : public Activation {
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(PReLU, Activation);
   explicit PReLU(schema::PrimitiveT *primitive) : Activation(primitive) {}
-  void SetChannelShared(bool channel_shared);
+  // void SetChannelShared(bool channel_shared);
 #else
-  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+  // int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
-  bool GetChannelShared() const;
+  // bool GetChannelShared() const;
 };
 }  // namespace lite
 }  // namespace mindspore

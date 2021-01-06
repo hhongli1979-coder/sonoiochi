@@ -39,7 +39,7 @@ constexpr size_t kReduceInputsLength = 2;
 bool IsAddNode(const BaseRef &n) {
   if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
     auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_Add;
+    return type == schema::PrimitiveType_AddFusion;
   }
   return false;
 }
@@ -71,7 +71,7 @@ bool IsRsqrtNode(const BaseRef &n) {
 bool IsMulNode(const BaseRef &n) {
   if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
     auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_Mul;
+    return type == schema::PrimitiveType_MulFusion;
   }
   return false;
 }
@@ -79,7 +79,7 @@ bool IsMulNode(const BaseRef &n) {
 bool IsSubNode(const BaseRef &n) {
   if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
     auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_Sub;
+    return type == schema::PrimitiveType_SubFusion;
   }
   return false;
 }

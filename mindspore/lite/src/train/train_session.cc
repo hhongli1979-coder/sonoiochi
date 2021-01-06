@@ -312,7 +312,7 @@ bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
 }
 
 bool TrainSession::IsOptimizer(kernel::LiteKernel *kernel) const {
-  return ((kernel->Type() == schema::PrimitiveType_Adam) || (kernel->Type() == schema::PrimitiveType_Sgd) ||
+  return ((kernel->Type() == schema::PrimitiveType_Adam) || (kernel->Type() == schema::PrimitiveType_SGD) ||
           (kernel->Type() == schema::PrimitiveType_ApplyMomentum));
 }
 bool TrainSession::IsMaskOutput(kernel::LiteKernel *kernel) const {

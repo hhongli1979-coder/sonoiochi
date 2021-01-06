@@ -30,12 +30,12 @@ OpParameter *PopulateTopKParameter(const void *prim) {
   memset(topk_param, 0, sizeof(TopkParameter));
   auto primitive = static_cast<const schema::Primitive *>(prim);
   topk_param->op_parameter_.type_ = primitive->value_type();
-  auto param = primitive->value_as_TopK();
+  auto param = primitive->value_as_TopKFusion();
   topk_param->sorted_ = param->sorted();
   return reinterpret_cast<OpParameter *>(topk_param);
 }
 }  // namespace
-Registry g_topKParameterRegistry(schema::PrimitiveType_TopK, PopulateTopKParameter, SCHEMA_CUR);
+Registry g_topKParameterRegistry(schema::PrimitiveType_TopKFusion, PopulateTopKParameter, SCHEMA_CUR);
 
 }  // namespace lite
 }  // namespace mindspore

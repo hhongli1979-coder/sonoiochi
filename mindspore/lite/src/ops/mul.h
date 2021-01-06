@@ -32,12 +32,12 @@ class Mul : public Arithmetic {
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(Mul, Arithmetic);
   explicit Mul(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
-  void SetActivationType(int activation_type);
-  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
+  // void SetActivationType(int activation_type);
+  // int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
 #else
-  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+  // int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
-  int GetActivationType() const;
+  // int GetActivationType() const;
 };
 }  // namespace lite
 }  // namespace mindspore

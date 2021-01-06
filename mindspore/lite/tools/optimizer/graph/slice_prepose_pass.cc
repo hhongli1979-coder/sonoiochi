@@ -1271,9 +1271,9 @@ bool SlicePreposePass::DoPrepose(const FuncGraphPtr &graph, const CNodePtr &slic
     case schema::PrimitiveType_Transpose: {
       return PreposeWithTranspose(graph, slice_cnode, preceed_cnode);
     }
-    case schema::PrimitiveType_Sub:
-    case schema::PrimitiveType_Mul:
-    case schema::PrimitiveType_Add: {
+    case schema::PrimitiveType_SubFusion:
+    case schema::PrimitiveType_MulFusion:
+    case schema::PrimitiveType_AddFusion: {
       return PreposeWithArithmetic(graph, slice_cnode, preceed_cnode);
     }
     case schema::PrimitiveType_Slice: {

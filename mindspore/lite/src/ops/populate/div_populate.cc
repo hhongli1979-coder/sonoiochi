@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "src/ops/div.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/ops/populate/arithmetic_populate.h"
@@ -31,7 +29,7 @@ OpParameter *PopulateDivParameter(const void *primitive) {
   return reinterpret_cast<OpParameter *>(param);
 }
 
-Registry g_divParameterRegistry(schema::PrimitiveType_Div, PopulateDivParameter, SCHEMA_CUR);
+Registry g_divParameterRegistry(schema::PrimitiveType_DivFusion, PopulateDivParameter, SCHEMA_CUR);
 
 }  // namespace lite
 }  // namespace mindspore

@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "src/ops/add.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/arithmetic.h"
@@ -31,11 +29,11 @@ OpParameter *PopulateAddParameter(const void *prim) {
   }
   auto *primitive = static_cast<const schema::Primitive *>(prim);
   param->op_parameter_.type_ = primitive->value_type();
-  auto add_prim = primitive->value_as_Add();
-  param->activation_type_ = add_prim->activationType();
+  auto add_prim = primitive->value_as_AddFusion();
+  param->activation_type_ = add_prim->activation_type();
   return reinterpret_cast<OpParameter *>(param);
 }
 }  // namespace
-Registry g_addParameterRegistry(schema::PrimitiveType_Add, PopulateAddParameter, SCHEMA_CUR);
+Registry g_addParameterRegistry(schema::PrimitiveType_AddFusion, PopulateAddParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

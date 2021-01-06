@@ -33,12 +33,12 @@ class Reverse : public PrimitiveC {
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(Reverse, PrimitiveC);
   explicit Reverse(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
-  void SetAxis(const std::vector<int> &axis);
+  // void SetAxis(const std::vector<int> &axis);
 
 #else
-  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+  // int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
-  std::vector<int> GetAxis() const;
+  // std::vector<int> GetAxis() const;
 };
 }  // namespace lite
 }  // namespace mindspore

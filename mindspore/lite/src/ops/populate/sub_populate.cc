@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "src/ops/sub.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/arithmetic.h"
@@ -34,7 +32,7 @@ OpParameter *PopulateSubParameter(const void *prim) {
   return reinterpret_cast<OpParameter *>(param);
 }
 
-Registry g_subParameterRegistry(schema::PrimitiveType_Sub, PopulateSubParameter, SCHEMA_CUR);
+Registry g_subParameterRegistry(schema::PrimitiveType_SubFusion, PopulateSubParameter, SCHEMA_CUR);
 
 }  // namespace lite
 }  // namespace mindspore

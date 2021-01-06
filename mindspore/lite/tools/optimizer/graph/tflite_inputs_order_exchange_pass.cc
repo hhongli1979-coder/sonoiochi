@@ -60,8 +60,8 @@ bool TfliteInputsOrderExchangePass::Run(const FuncGraphPtr &graph) {
     }
 
     if (opt::GetCNodeType(node) == schema::PrimitiveType_Reduce ||
-        opt::GetCNodeType(node) == schema::PrimitiveType_ArgMin ||
-        opt::GetCNodeType(node) == schema::PrimitiveType_ArgMax ||
+        opt::GetCNodeType(node) == schema::PrimitiveType_ArgMinFusion ||
+        opt::GetCNodeType(node) == schema::PrimitiveType_ArgMaxFusion ||
         opt::GetCNodeType(node) == schema::PrimitiveType_SpaceToBatch ||
         opt::GetCNodeType(node) == schema::PrimitiveType_BatchToSpace ||
         opt::GetCNodeType(node) == schema::PrimitiveType_SpaceToBatchND ||

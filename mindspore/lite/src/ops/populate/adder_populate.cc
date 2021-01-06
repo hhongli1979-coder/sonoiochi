@@ -62,6 +62,6 @@ OpParameter *PopulateAdderParameter(const mindspore::lite::PrimitiveC *primitive
   }
   return reinterpret_cast<OpParameter *>(conv_param);
 }
-Registry AdderParameterRegistry(schema::PrimitiveType_Adder, PopulateAdderParameter);
+Registry AdderParameterRegistry(schema::PrimitiveType_AdderFusion, PopulateAdderParameter);
 }  // namespace lite
 }  // namespace mindspore

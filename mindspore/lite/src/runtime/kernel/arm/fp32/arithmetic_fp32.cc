@@ -96,7 +96,7 @@ int ArithmeticCPUKernel::InitBroadCastCase() {
 
 void ArithmeticCPUKernel::InitRunFunction() {
   switch (op_parameter_->type_) {
-    case PrimitiveType_Mul:
+    case PrimitiveType_MulFusion:
       switch (arithmeticParameter_->activation_type_) {
         case schema::ActivationType_RELU:
           arithmetic_run_ = ElementMulRelu;
@@ -112,7 +112,7 @@ void ArithmeticCPUKernel::InitRunFunction() {
           break;
       }
       break;
-    case PrimitiveType_Add:
+    case PrimitiveType_AddFusion:
       switch (arithmeticParameter_->activation_type_) {
         case schema::ActivationType_RELU:
           arithmetic_run_ = ElementAddRelu;
@@ -126,7 +126,7 @@ void ArithmeticCPUKernel::InitRunFunction() {
           break;
       }
       break;
-    case PrimitiveType_Sub:
+    case PrimitiveType_SubFusion:
       switch (arithmeticParameter_->activation_type_) {
         case schema::ActivationType_RELU:
           arithmetic_run_ = ElementSubRelu;
@@ -140,7 +140,7 @@ void ArithmeticCPUKernel::InitRunFunction() {
           break;
       }
       break;
-    case PrimitiveType_Div:
+    case PrimitiveType_DivFusion:
     case PrimitiveType_RealDiv:
       switch (arithmeticParameter_->activation_type_) {
         case schema::ActivationType_RELU:
@@ -203,7 +203,7 @@ void ArithmeticCPUKernel::InitRunFunction() {
 void ArithmeticCPUKernel::InitOptRunFunction() {
   if (arithmeticParameter_->in_elements_num0_ == 1 || arithmeticParameter_->in_elements_num1_ == 1) {
     switch (arithmeticParameter_->op_parameter_.type_) {
-      case PrimitiveType_Mul:
+      case PrimitiveType_MulFusion:
         switch (arithmeticParameter_->activation_type_) {
           case schema::ActivationType_RELU:
             arithmeticParameter_->broadcasting_ = false;
@@ -222,7 +222,7 @@ void ArithmeticCPUKernel::InitOptRunFunction() {
             break;
         }
         break;
-      case PrimitiveType_Add:
+      case PrimitiveType_AddFusion:
         switch (arithmeticParameter_->activation_type_) {
           case schema::ActivationType_RELU:
             arithmeticParameter_->broadcasting_ = false;
@@ -239,7 +239,7 @@ void ArithmeticCPUKernel::InitOptRunFunction() {
             break;
         }
         break;
-      case PrimitiveType_Sub:
+      case PrimitiveType_SubFusion:
         switch (arithmeticParameter_->activation_type_) {
           case schema::ActivationType_RELU:
             arithmeticParameter_->broadcasting_ = false;
@@ -255,7 +255,7 @@ void ArithmeticCPUKernel::InitOptRunFunction() {
             break;
         }
         break;
-      case PrimitiveType_Div:
+      case PrimitiveType_DivFusion:
       case PrimitiveType_RealDiv:
         switch (arithmeticParameter_->activation_type_) {
           case schema::ActivationType_RELU:
@@ -493,13 +493,14 @@ int ArithmeticCPUKernel::Run() {
   }
   return RET_OK;
 }
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Mul, LiteKernelCreator<ArithmeticCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Mul, LiteKernelCreator<ArithmeticCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Add, LiteKernelCreator<ArithmeticCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Add, LiteKernelCreator<ArithmeticCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Sub, LiteKernelCreator<ArithmeticCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Sub, LiteKernelCreator<ArithmeticCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Div, LiteKernelCreator<ArithmeticCPUKernel>)
+
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_MulFusion, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_MulFusion, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_AddFusion, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_AddFusion, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SubFusion, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_SubFusion, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_DivFusion, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_RealDiv, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Mod, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Mod, LiteKernelCreator<ArithmeticCPUKernel>)
@@ -515,5 +516,5 @@ REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_FloorDiv, LiteKernelCreator<Ari
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_FloorMod, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SquaredDifference, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Eltwise, LiteKernelCreator<ArithmeticCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Div, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_DivFusion, LiteKernelCreator<ArithmeticCPUKernel>)
 }  // namespace mindspore::kernel

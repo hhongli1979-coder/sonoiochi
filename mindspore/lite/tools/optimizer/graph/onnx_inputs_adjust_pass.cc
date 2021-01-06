@@ -190,8 +190,8 @@ STATUS OnnxInputAdjustOpPass::AdjustTile(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "get primitive_c failed.";
     return lite::RET_NULL_PTR;
   }
-  reinterpret_cast<schema::TileT *>(primitive_c->primitiveT()->value.value)->multiples = multiples;
-  reinterpret_cast<schema::TileT *>(primitive_c->primitiveT()->value.value)->dims = dims;
+  // reinterpret_cast<schema::TileT *>(primitive_c->primitiveT()->value.value)->multiples = multiples;
+  // reinterpret_cast<schema::TileT *>(primitive_c->primitiveT()->value.value)->dims = dims;
   return lite::RET_OK;
 }
 
@@ -304,25 +304,25 @@ STATUS OnnxInputAdjustOpPass::ReplaceTransposeWithGraphInput(const FuncGraphPtr 
     MS_LOG(ERROR) << "cnode input0 is invalid.";
     return lite::RET_ERROR;
   }
-  auto value_node = prim_anf->cast<ValueNodePtr>();
-  MS_ASSERT(value_node->value() != nullptr);
-  auto prim = value_node->value()->cast<PrimitiveCPtr>();
-  MS_ASSERT(prim != nullptr && prim->primitiveT() != nullptr && prim->primitiveT()->value.value != nullptr);
+  // auto value_node = prim_anf->cast<ValueNodePtr>();
+  // MS_ASSERT(value_node->value() != nullptr);
+  // auto prim = value_node->value()->cast<PrimitiveCPtr>();
+  // MS_ASSERT(prim != nullptr && prim->primitiveT() != nullptr && prim->primitiveT()->value.value != nullptr);
   // auto attr = reinterpret_cast<schema::TransposeT *>(prim->primitiveT()->value.value);
   // note: to modify
   //  auto perm = attr->perm;
-  std::vector<int> transpose_attr;
+  // std::vector<int> transpose_attr;
   //  std::transform(perm.begin(), perm.end(), std::back_inserter(transpose_attr),
   //                 [](const int &val) { return val < 0 ? val + 4 : val; });
-  if (transpose_attr[0] == 0 && transpose_attr[1] == 3 && transpose_attr[2] == 1) {
-    auto channel = shape_vector[3];
-    shape_vector.pop_back();
-    shape_vector.insert(shape_vector.begin() + 1, channel);
-    param_node->abstract()->set_shape(std::make_shared<abstract::Shape>(shape_vector));
-    auto manager = func_graph->manager();
-    MS_ASSERT(manager != nullptr);
-    manager->Replace(cnode, param_node);
-  }
+  // if (transpose_attr[0] == 0 && transpose_attr[1] == 3 && transpose_attr[2] == 1) {
+  //   auto channel = shape_vector[3];
+  //   shape_vector.pop_back();
+  //   shape_vector.insert(shape_vector.begin() + 1, channel);
+  //   param_node->abstract()->set_shape(std::make_shared<abstract::Shape>(shape_vector));
+  //   auto manager = func_graph->manager();
+  //   MS_ASSERT(manager != nullptr);
+  //   manager->Replace(cnode, param_node);
+  // }
   return lite::RET_OK;
 }
 

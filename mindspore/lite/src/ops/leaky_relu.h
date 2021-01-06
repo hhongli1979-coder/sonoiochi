@@ -32,12 +32,12 @@ class LeakyReLU : public PrimitiveC {
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(LeakyReLU, PrimitiveC);
   explicit LeakyReLU(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
-  void SetNegativeSlope(float negative_slope);
+  // void SetNegativeSlope(float negative_slope);
 
 #else
-  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+  // int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
-  float GetNegativeSlope() const;
+  // float GetNegativeSlope() const;
 };
 }  // namespace lite
 }  // namespace mindspore

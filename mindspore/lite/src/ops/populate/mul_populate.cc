@@ -36,6 +36,6 @@ OpParameter *PopulateMulParameter(const void *prim) {
 }
 }  // namespace
 
-Registry g_mulParameterRegistry(schema::PrimitiveType_Mul, PopulateMulParameter, SCHEMA_CUR);
+Registry g_mulParameterRegistry(schema::PrimitiveType_MulFusion, PopulateMulParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

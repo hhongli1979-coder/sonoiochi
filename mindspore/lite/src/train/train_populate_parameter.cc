@@ -124,7 +124,7 @@ OpParameter *PopulateSgdParameter(const void *prim) {
     return nullptr;
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_Sgd();
+  auto value = primitive->value_as_SGD();
   p->op_parameter_.type_ = primitive->value_type();
   p->weight_decay_ = value->weight_decay();
   p->dampening_ = value->dampening();
@@ -452,7 +452,7 @@ void PopulateTrainParameters() {
                                           lite::SCHEMA_CUR);
   lite::Registry PowerGradParameterRegistry(schema::PrimitiveType_PowerGrad, PopulatePowerGradParameter,
                                             lite::SCHEMA_CUR);
-  lite::Registry SgdParameterRegistry(schema::PrimitiveType_Sgd, PopulateSgdParameter, lite::SCHEMA_CUR);
+  lite::Registry SgdParameterRegistry(schema::PrimitiveType_SGD, PopulateSgdParameter, lite::SCHEMA_CUR);
   lite::Registry BNGradParameterRegistry(schema::PrimitiveType_BNGrad, PopulateBNGradParameter, lite::SCHEMA_CUR);
   lite::Registry AdamParameterRegistry(schema::PrimitiveType_Adam, PopulateAdamParameter, lite::SCHEMA_CUR);
   lite::Registry AssignParameterRegistry(schema::PrimitiveType_Assign, DefaultPopulateParameter, lite::SCHEMA_CUR);

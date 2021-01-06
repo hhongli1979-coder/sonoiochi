@@ -20,40 +20,41 @@
 #include "src/ops/ops_register.h"
 #endif
 
-namespace mindspore {
-namespace lite {
-#ifdef PRIMITIVE_WRITEABLE
-bool PReLU::GetChannelShared() const { return this->primitive_->value.AsPReLU()->channelShared; }
+// namespace mindspore {
+// namespace lite {
+// #ifdef PRIMITIVE_WRITEABLE
+// bool PReLU::GetChannelShared() const { return this->primitive_->value.AsPReLU()->channelShared; }
 
-void PReLU::SetChannelShared(bool channel_shared) { this->primitive_->value.AsPReLU()->channelShared = channel_shared; }
+// void PReLU::SetChannelShared(bool channel_shared) { this->primitive_->value.AsPReLU()->channelShared =
+// channel_shared; }
 
-#else
-bool PReLU::GetChannelShared() const { return this->primitive_->value_as_PReLU()->channelShared(); }
+// #else
+// bool PReLU::GetChannelShared() const { return this->primitive_->value_as_PReLU()->channelShared(); }
 
-int PReLU::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
-  MS_ASSERT(nullptr != primitive);
-  MS_ASSERT(nullptr != fbb);
-  auto attr = primitive->value_as_PReLU();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "value_as_PReLU return nullptr";
-    return RET_ERROR;
-  }
-  std::vector<float> slope;
-  if (attr->slope() != nullptr) {
-    for (int i = 0; i < static_cast<int>(attr->slope()->size()); i++) {
-      slope.push_back(attr->slope()->data()[i]);
-    }
-  }
-  auto val_offset = schema::CreatePReLUDirect(*fbb, attr->channelShared(), &slope);
-  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_PReLU, val_offset.o);
-  fbb->Finish(prim_offset);
-  return RET_OK;
-}
+// int PReLU::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+//   MS_ASSERT(nullptr != primitive);
+//   MS_ASSERT(nullptr != fbb);
+//   auto attr = primitive->value_as_PReLU();
+//   if (attr == nullptr) {
+//     MS_LOG(ERROR) << "value_as_PReLU return nullptr";
+//     return RET_ERROR;
+//   }
+//   std::vector<float> slope;
+//   if (attr->slope() != nullptr) {
+//     for (int i = 0; i < static_cast<int>(attr->slope()->size()); i++) {
+//       slope.push_back(attr->slope()->data()[i]);
+//     }
+//   }
+//   auto val_offset = schema::CreatePReLUDirect(*fbb, attr->channelShared(), &slope);
+//   auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_PReLU, val_offset.o);
+//   fbb->Finish(prim_offset);
+//   return RET_OK;
+// }
 
-PrimitiveC *PReLUCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<PReLU>(primitive); }
-// Registry PReLURegistry(schema::PrimitiveType_PReLU, PReLUCreator);
+// PrimitiveC *PReLUCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<PReLU>(primitive); }
+// // Registry PReLURegistry(schema::PrimitiveType_PReLU, PReLUCreator);
 
-#endif
+// #endif
 
-}  // namespace lite
-}  // namespace mindspore
+// }  // namespace lite
+// }  // namespace mindspore
