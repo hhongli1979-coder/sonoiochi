@@ -163,7 +163,7 @@ STATUS MulAddFusionPass::AddNewScaleNode(MetaGraphT *graph, const std::unique_pt
     std::unique_ptr<ActivationT> activationParam(new ActivationT());
     MS_ASSERT(addNode->primitive != nullptr);
     MS_ASSERT(addNode->primitive->value.AsAdd() != nullptr);
-    activationParam->type = addNode->primitive->value.AsAdd()->activationType;
+    activationParam->activation_type = addNode->primitive->value.AsAdd()->activationType;
     addNode->primitive->value.type = schema::PrimitiveType_Activation;
     addNode->primitive->value.value = activationParam.release();
     addNode->inputIndex.pop_back();

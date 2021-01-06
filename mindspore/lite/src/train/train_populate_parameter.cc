@@ -20,7 +20,7 @@
 #include "nnacl/fp32/activation_fp32.h"
 #include "nnacl/conv_parameter.h"
 #include "nnacl/power_parameter.h"
-#include "nnacl/arithmetic_common.h"
+#include "nnacl/arithmetic.h"
 #include "nnacl/fp32_grad/optimizer.h"
 #include "nnacl/fp32_grad/batch_norm.h"
 #include "nnacl/fp32_grad/dropout_parameter.h"

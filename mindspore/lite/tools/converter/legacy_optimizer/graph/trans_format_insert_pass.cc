@@ -132,7 +132,7 @@ bool TransOpInsertPass::CanFusion(schema::MetaGraphT *graph, const std::unique_p
     MS_ASSERT(node->primitive->value != nullptr);
     MS_ASSERT(node->primitive->value.AsActivation() != nullptr);
     if (node->primitive->value.AsActivation() != nullptr &&
-        node->primitive->value.AsActivation()->type == schema::ActivationType_LEAKY_RELU) {
+        node->primitive->value.AsActivation()->activation_type == schema::ActivationType_LEAKY_RELU) {
       return has_trans_count >= half_count;
     }
   }

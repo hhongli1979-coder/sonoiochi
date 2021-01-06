@@ -51,8 +51,6 @@ mindspore::PrimitiveC *TfliteStackParser::Parse(const std::unique_ptr<tflite::Op
     MS_LOG(ERROR) << "tensor is null";
     return nullptr;
   }
-  isScale.assign(tensor->shape.begin(), tensor->shape.end());
-  prim->set_is_scale(isScale);
 
   return prim;
 }

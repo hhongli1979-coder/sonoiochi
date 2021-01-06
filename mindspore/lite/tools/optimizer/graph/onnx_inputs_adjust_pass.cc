@@ -224,8 +224,8 @@ STATUS OnnxInputAdjustOpPass::AdjustCast(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "value is nullptr.";
     return lite::RET_ERROR;
   }
-  auto attr = reinterpret_cast<schema::CastT *>(value);
-  // todo: modify
+  // auto attr = reinterpret_cast<schema::CastT *>(value);
+  // note: to_modify todo: modify
   //  if (attr->dstT == kNumberTypeInt64) {
   //    attr->dstT = kNumberTypeInt32;
   //  }
@@ -308,7 +308,7 @@ STATUS OnnxInputAdjustOpPass::ReplaceTransposeWithGraphInput(const FuncGraphPtr 
   MS_ASSERT(value_node->value() != nullptr);
   auto prim = value_node->value()->cast<PrimitiveCPtr>();
   MS_ASSERT(prim != nullptr && prim->primitiveT() != nullptr && prim->primitiveT()->value.value != nullptr);
-  auto attr = reinterpret_cast<schema::TransposeT *>(prim->primitiveT()->value.value);
+  // auto attr = reinterpret_cast<schema::TransposeT *>(prim->primitiveT()->value.value);
   // note: to modify
   //  auto perm = attr->perm;
   std::vector<int> transpose_attr;

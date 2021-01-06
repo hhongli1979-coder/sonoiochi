@@ -25,7 +25,7 @@ mindspore::PrimitiveC *CaffeDeconvolutionParser::Parse(const caffe::LayerParamet
                                                        const caffe::LayerParameter &weight) {
   auto primitive_c = new (std::nothrow) mindspore::Conv2dTransposeFusion();
 
-  primitive_c->set_pad({0, 0, 0, 0);
+  primitive_c->set_pad({0, 0, 0, 0});
     primitive_c->set_format(mindspore::Format::NCHW);
     primitive_c->set_pad_mode(mindspore::PadMode::PAD);
 

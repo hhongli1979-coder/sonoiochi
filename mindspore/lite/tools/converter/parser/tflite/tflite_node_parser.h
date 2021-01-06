@@ -45,11 +45,6 @@ class TfliteNodeParser {
     return nullptr;
   }
 
-  virtual mindspore::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                       const std::unique_ptr<tflite::ModelT> &tflite_model) {
-    return nullptr;
-  }
-
   template <typename T>
   STATUS GetTfliteData(const int32_t tensor_index, const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
                        const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,

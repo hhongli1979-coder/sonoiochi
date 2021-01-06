@@ -72,9 +72,10 @@
 #include "c_ops/fft_real.h"
 #include "c_ops/fill.h"
 #include "c_ops/flatten.h"
-#include "c_ops/floor_mod.h"
-#include "c_ops/floor_div.h"
 #include "c_ops/floor.h"
+#include "c_ops/floor_div.h"
+#include "c_ops/floor_mod.h"
+#include "c_ops/fused_batch_norm.h"
 #include "c_ops/gather_nd.h"
 #include "c_ops/gather.h"
 #include "c_ops/greater_equal.h"
@@ -304,6 +305,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(FloorDiv);
 FUNC_MSOP2SCHEMAOP_DECLARE(FloorMod);
 FUNC_MSOP2SCHEMAOP_DECLARE(Fill);
 FUNC_MSOP2SCHEMAOP_DECLARE(FullConnection);
+// FUNC_MSOP2SCHEMAOP_DECLARE(FusedBatchNorm);
 FUNC_MSOP2SCHEMAOP_DECLARE(Gather);
 FUNC_MSOP2SCHEMAOP_DECLARE(GatherNd);
 FUNC_MSOP2SCHEMAOP_DECLARE(Greater);

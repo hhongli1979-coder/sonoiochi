@@ -129,10 +129,8 @@
 #include "src/ops/merge.h"
 #include "src/ops/switch.h"
 #include "src/ops/partial.h"
-#include "src/ops/if.h"
+
 #include "src/ops/select.h"
-#include "src/ops/gelu.h"
-#include "src/ops/gru.h"
 
 #ifdef SUPPORT_TRAIN
 #include "src/ops/neg_grad.h"

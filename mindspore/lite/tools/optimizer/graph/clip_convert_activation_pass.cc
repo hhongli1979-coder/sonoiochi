@@ -80,20 +80,21 @@ bool ClipConvertActivationPass::Run(const FuncGraphPtr &graph) {
     // relu node
     auto primitive = std::make_unique<schema::PrimitiveT>();
     MS_ASSERT(primitive != nullptr);
-    primitive->value.type = schema::PrimitiveType_Activation;
-    auto prim2 = new (std::nothrow) schema::ActivationT;
-    if (prim2 == nullptr) {
-      MS_LOG(ERROR) << "new ActivationT failed";
-      return false;
-    }
-    if (min == 0 && max == 6) {
-      prim2->type = schema::ActivationType_RELU6;
-    } else {
-      prim2->type = schema::ActivationType_HARD_TANH;
-      prim2->min_val = min;
-      prim2->max_val = max;
-    }
-    primitive->value.value = prim2;
+    // note: to_check
+    // primitive->value.activation_type = schema::PrimitiveType_Activation;
+    // auto prim2 = new (std::nothrow) schema::ActivationT;
+    // if (prim2 == nullptr) {
+    //   MS_LOG(ERROR) << "new ActivationT failed";
+    //   return false;
+    // }
+    // if (min == 0 && max == 6) {
+    //   prim2->activation_type = schema::ActivationType_RELU6;
+    // } else {
+    //   prim2->activation_type = schema::ActivationType_HARD_TANH;
+    //   prim2->min_val = min;
+    //   prim2->max_val = max;
+    // }
+    // primitive->value.value = prim2;
     auto primitiveCValue = PrimitiveC::Create(primitive.release());
     MS_ASSERT(primitiveCValue != nullptr);
     auto value_node = NewValueNode(std::shared_ptr<PrimitiveC>(primitiveCValue));

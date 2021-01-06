@@ -24,7 +24,7 @@ table Pad {
 }
 
 table PadFusion {
-    paddings: [long];
+    paddings: Vec2D;
     padding_mode: PaddingMode;
     constant_value: float;
 }
@@ -48,7 +48,7 @@ table Softmax {
 }
 
 table Activation {
-    type: ActivationType = 0;
+    activation_type: ActivationType = 0;
     alpha: float = 0.2;
     min_val: float = -1.0;
     max_val: float = 1.0;
@@ -223,6 +223,12 @@ table FusedBatchNorm {
     spatial: int = 1;
 }
 
+//table FusedBatchNorm {
+//    epsilon: float = 0.00001;   // eg. epsilon=0.001
+//    momentum: float = 0.9;
+//    spatial: int = 1;
+//}
+
 table BatchNorm {
     epsilon: float = 0.00001;   // eg. epsilon=0.001
     format: Format;
@@ -326,7 +332,7 @@ table AvgPoolFusion {
 
 table MaxPoolFusion {
     kernel_size: [long];
-    stride: [long];
+    strides: [long];
     pad: [long];
     pad_mode: PadMode;
     round_mode: RoundMode;
@@ -1314,8 +1320,4 @@ table Reciprocal {
 }
 
 table Merge {
-}
-
-table GeLU {
-    approximate : bool = false;
 }

@@ -29,7 +29,7 @@ class TFTensorListSetItemParser : public TFNodeParser {
   ~TFTensorListSetItemParser() override = default;
   mindspore::PrimitiveC *Parse(const tensorflow::NodeDef &tf_op,
                                const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                               td::vector<std::string> *inputs, int *output_size) override;
+                               std::vector<std::string> *inputs, int *output_size) override;
 };
 }  // namespace lite
 }  // namespace mindspore

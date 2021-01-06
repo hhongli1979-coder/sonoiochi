@@ -28,7 +28,7 @@ mindspore::PrimitiveC *TFRangeParser::Parse(const tensorflow::NodeDef &tf_op,
                                             const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                             std::vector<std::string> *inputs, int *output_size) {
   MS_LOG(INFO) << "TF RangeParser";
-  if (utput_size == nullptr) {
+  if (output_size == nullptr) {
     MS_LOG(ERROR) << "primitiveC is nullptr";
     return nullptr;
   }

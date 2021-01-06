@@ -159,8 +159,6 @@ int Scheduler::InferPartialShape(const lite::Model::Node *node, bool *infer_shap
   MS_ASSERT(src_model_ != nullptr);
   MS_ASSERT(node != nullptr);
   MS_ASSERT(infer_shape_interrupt != nullptr);
-  auto primitive = node->primitive_;
-  MS_ASSERT(primitive != nullptr);
   if (GetPrimitiveType(node->primitive_) != schema::PrimitiveType_Partial) {
     MS_LOG(ERROR) << "Node is not a partial";
     return RET_PARAM_INVALID;
@@ -214,10 +212,10 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
     kernel::KernelKey gpu_desc{kGPU, desc.data_type, desc.type};
     auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, primitive, context_, gpu_desc);
     if (kernel != nullptr) {
-      MS_LOG(DEBUG) << "Get gpu op success: " << schema::EnumNamePrimitiveType(gpu_desc.type) << " " << node->name_;
+      MS_LOG(DEBUG) << "Get gpu op success: " << PrimitiveTypeName(gpu_desc.type) << " " << node->name_;
       return kernel;
     } else {
-      MS_LOG(DEBUG) << "Get gpu op failed, scheduler to cpu: " << schema::EnumNamePrimitiveType(gpu_desc.type) << " "
+      MS_LOG(DEBUG) << "Get gpu op failed, scheduler to cpu: " << PrimitiveTypeName(gpu_desc.type) << " "
                     << node->name_;
     }
   }
@@ -227,10 +225,10 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
     kernel::KernelKey npu_desc{kNPU, desc.data_type, desc.type};
     auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, primitive, context_, npu_desc);
     if (kernel != nullptr) {
-      MS_LOG(DEBUG) << "Get npu op success: " << schema::EnumNamePrimitiveType(npu_desc.type) << " " << node->name_;
+      MS_LOG(DEBUG) << "Get npu op success: " << PrimitiveTypeName(npu_desc.type) << " " << node->name_;
       return kernel;
     } else {
-      MS_LOG(DEBUG) << "Get npu op failed, scheduler to cpu: " << schema::EnumNamePrimitiveType(npu_desc.type) << " "
+      MS_LOG(DEBUG) << "Get npu op failed, scheduler to cpu: " << PrimitiveTypeName(npu_desc.type) << " "
                     << node->name_;
     }
   }
@@ -241,7 +239,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
     auto *kernel =
       KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, node->primitive_, context_, fp16_cpu_desc, op_parameter);
     if (kernel != nullptr) {
-      MS_LOG(DEBUG) << "Get fp16 op success: " << schema::EnumNamePrimitiveType(fp16_cpu_desc.type) << " "
+      MS_LOG(DEBUG) << "Get fp16 op success: " << PrimitiveTypeName(fp16_cpu_desc.type) << " "
                     << node->name_;
       return kernel;
     }
@@ -281,15 +279,13 @@ kernel::LiteKernel *Scheduler::SchedulePartialToKernel(const lite::Model::Node *
 }
 
 kernel::LiteKernel *Scheduler::ScheduleNodeToKernel(const lite::Model::Node *src_node) {
-  auto *primitive = src_node->primitive_;
-  MS_ASSERT(primitive != nullptr);
   std::vector<Tensor *> inputs;
   std::vector<Tensor *> outputs;
   FindNodeInoutTensors(*src_node, &inputs, &outputs);
   auto *kernel = this->FindBackendKernel(inputs, outputs, src_node);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << src_node->name_
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(GetPrimitiveType(src_node->primitive_)));
+                  << ", type: " << PrimitiveTypeName(GetPrimitiveType(src_node->primitive_));
     return nullptr;
   }
   SetKernelTensorDataType(kernel);
@@ -320,7 +316,7 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
     }
     if (kernel == nullptr) {
       MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << node->name_ << ", type: "
-                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(prim_type));
+                    << PrimitiveTypeName(prim_type);
       return RET_ERROR;
     }
     kernel->set_is_model_output(IsContain(graph_output_node_indexes_, size_t(node_index)));

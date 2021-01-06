@@ -30,9 +30,9 @@ OpParameter *PopulateSkipGramParameter(const void *prim) {
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_SkipGram();
   skipGramParameter->op_parameter_.type_ = primitive->value_type();
-  skipGramParameter->ngram_size = value->ngramSize();
-  skipGramParameter->max_skip_size = value->maxSkipSize();
-  skipGramParameter->include_all_ngrams = value->includeAllGrams();
+  skipGramParameter->ngram_size = value->ngram_size();
+  skipGramParameter->max_skip_size = value->max_skip_size();
+  skipGramParameter->include_all_ngrams = value->include_all_grams();
   return reinterpret_cast<OpParameter *>(skipGramParameter);
 }
 Registry SkipGramParameterRegistry(schema::PrimitiveType_SkipGram, PopulateSkipGramParameter, SCHEMA_CUR);

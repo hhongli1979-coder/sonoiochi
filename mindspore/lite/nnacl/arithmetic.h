@@ -21,7 +21,7 @@
 #endif
 #include <string.h>
 #include "nnacl/op_base.h"
-#include "nnacl/arithmetic_common.h"
+#include "nnacl/arithmetic.h"
 
 typedef struct ArithmeticParameter {
   OpParameter op_parameter_;

@@ -50,7 +50,8 @@ mindspore::PrimitiveC *OnnxPadParser::Parse(const onnx::GraphProto &onnx_graph, 
       }
     }
   }
-  primitive_c->set_paddings(paddings);
+  // note: to_check
+  // primitive_c->set_paddings(paddings);
   primitive_c->set_padding_mode(paddingMode);
   //  primitive_c->set_constant_value()?
 

@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace lite {
 // compatibility, transfer attr to input tensor.
-typedef int (*TransferAttrFunc)(const void *primitive, Model::Node *node, std::vector<schema::Tensor *> *tensor,
+typedef int (*TransferAttrFunc)(Model::Node *node, std::vector<schema::Tensor *> *tensor,
                                 std::vector<char *> *tensor_bufs);
 class CompatRegistry {
  public:
