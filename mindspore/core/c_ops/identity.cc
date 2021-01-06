@@ -18,5 +18,25 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+  AbstractBasePtr IdentityInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto identity_prim = primitive->cast<PrimIdentityPtr>();
+  MS_EXCEPTION_IF_NULL(identity_prim);
+  auto prim_name = identity_prim->name();
+
+  // Infer type
+  auto x_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
+  std::set<TypePtr> valid_x_type = {TypeIdToType(kObjectTypeTensorType)};
+  CheckAndConvertUtils::CheckSubClass("x_type", x_type, valid_x_type, prim_name);
+  const std::set<TypeId> valid_index_types = {common_valid_types, kNumberTypeBool};
+  CheckAndConvertUtils::CheckTensorTypeValid("index_type", index_type, valid_index_types, prim_name);
+
+  // Infer shape
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
+  
+  return std::make_shared<abstract::AbstractTensor>(x_type, x_shape);
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(Identity, prim::kPrimidentity, IdentityInfer);
 REGISTER_PRIMITIVE_C(kNameIdentity, Identity);
 }  // namespace mindspore
