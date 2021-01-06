@@ -62,7 +62,6 @@ TEST_F(TestBatchNormFold, test_cops_batch_norm_fold1) {
   EXPECT_EQ(abstract->isa<abstract::AbstractTuple>(), true);
   auto shape_ptr = abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape_ptr);
-  EXPECT_EQ(shape_ptr->isa<abstract::TupleShape>(), true);
   auto shape = shape_ptr->cast<abstract::TupleShapePtr>();
   MS_EXCEPTION_IF_NULL(shape);
   auto shape_vec = shape->shape();
