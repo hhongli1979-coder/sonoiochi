@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace {
 
-void reduce_one_axis(const int64_t one_axis, const int64_t dim, std::set<int64_t> &axis_reduce) {
+void reduce_one_axis(const int64_t one_axis, const int64_t dim, std::set<int64_t> axis_reduce) {
   CheckAndConvertUtils::CheckInRange("axis", one_axis, kIncludeLeft, {-dim, dim}, "Reduce");
   if (one_axis < 0) {
     axis_reduce.insert(one_axis);

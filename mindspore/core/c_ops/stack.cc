@@ -40,7 +40,6 @@ abstract::AbstractBasePtr StackInfer(const PrimitivePtr &primitive, const std::v
   for (int64_t i = 1; i < (int64_t)input_args.size(); ++i) {
     auto input_shape_tmp =
       CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[i]->BuildShape(), prim_name);
-    ;
     if (input_shape_tmp.size() != input_shape.size()) {
       MS_LOG(ERROR) << "All input shape size should be the same!";
     }

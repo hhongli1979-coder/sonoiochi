@@ -235,8 +235,8 @@ std::vector<int64_t> StridedSlice::TenToTwo(int64_t num) {
 int64_t StridedSlice::compute_slicing_length(int64_t start_pos, int64_t end_pos, int64_t strides,
                                              std::vector<int64_t> x_shape, int64_t i) {
   if (i > (int64_t)x_shape.size()) {
-    MS_EXCEPTION(ValueError) << "For 'StridedSlice', When their is no new axis,\
-      the index length must be less or equal than the dim of x.";
+    MS_EXCEPTION(ValueError) << "For 'StridedSlice', When their is no new axis, "
+                                "the index length must be less or equal than the dim of x.";
   }
   int64_t x_dim = x_shape[i];
   int64_t slicing_length = 0;

@@ -42,8 +42,8 @@ abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vect
     infer_shape = {input_shape.begin(), input_shape.end()};
   }
   if (len_sub < 0) {
-    MS_EXCEPTION(ValueError) << "the length of multiples can not be smaller than the\
-      length of dimension in input_x";
+    MS_EXCEPTION(ValueError) << "the length of multiples can not be smaller than the"
+                                "length of dimension in input_x";
   }
   for (int i = 0; i < (int64_t)infer_shape.size(); i++) {
     infer_shape[i] *= input_shape[i];
