@@ -23,9 +23,7 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-TypeId TensorListGetItem::GetElementDType() const {
-  return (TypeId)(this->primitive_->value.AsTensorListGetItem()->elementDType);
-}
+int TensorListGetItem::GetElementDType() const { return this->primitive_->value.AsTensorListGetItem()->elementDType; }
 
 void TensorListGetItem::SetElementDType(int type) {
   this->primitive_->value.AsTensorListGetItem()->elementDType = type;
@@ -68,8 +66,8 @@ int TensorListGetItem::UnPackAttr(const Primitive &prim, const std::vector<AnfNo
   return RET_OK;
 }
 #else
-TypeId TensorListGetItem::GetElementDType() const {
-  return (TypeId)(this->primitive_->value_as_TensorListGetItem()->elementDType());
+int TensorListGetItem::GetElementDType() const {
+  return this->primitive_->value_as_TensorListGetItem()->elementDType();
 }
 
 int TensorListGetItem::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
@@ -175,7 +173,7 @@ int TensorListGetItem::InferShape(std::vector<lite::Tensor *> inputs_, std::vect
       MS_LOG(ERROR) << "element_shape_ is not fullyDefined!";
       return RET_ERROR;
     }
-    output->set_data_type(GetElementDType());
+    output->set_data_type((TypeId)(GetElementDType()));
     output->set_shape(element_shape_);
   }
   return RET_OK;

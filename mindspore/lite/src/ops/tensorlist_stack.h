@@ -37,7 +37,7 @@ class TensorListStack : public PrimitiveC {
 #else
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
-  TypeId GetElementDType() const;
+  int GetElementDType() const;
   int GetNumElements() const;
   bool IsFullyDefined(const std::vector<int> &shape) const;
   int MergeShape(const std::vector<int> &shape);

@@ -31,8 +31,8 @@ OpParameter *PopulateTensorListFromTensorParameter(const mindspore::lite::Primit
   TensorList_param->op_parameter_.type_ = primitive->Type();
   auto tensorList =
     reinterpret_cast<mindspore::lite::TensorListFromTensor *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  TensorList_param->shape_type_ = (TypeId)(tensorList->GetShapeType());
-  TensorList_param->element_dtype_ = (TypeId)(tensorList->GetElementDType());
+  TensorList_param->shape_type_ = tensorList->GetShapeType();
+  TensorList_param->element_dtype_ = tensorList->GetElementDType();
   return reinterpret_cast<OpParameter *>(TensorList_param);
 }
 Registry TensorListFromTensorParameterRegistry(schema::PrimitiveType_TensorListFromTensor,
