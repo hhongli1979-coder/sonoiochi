@@ -55,10 +55,8 @@ TEST_F(TestGather, test_gather) {
   index_data++;
   *index_data = 0;
   index_data++;
-  auto dim = std::make_shared<tensor::Tensor>(kNumberTypeInt32, std::vector<int64_t>{1});
+  auto dim = MakeValue(1);
   MS_EXCEPTION_IF_NULL(dim);
-  auto dim_data = reinterpret_cast<int *>(tensor_x->data_c());
-  *dim_data = 1;
   auto abstract = gather->Infer({tensor_x->ToAbstract(), dim->ToAbstract(), index->ToAbstract()});
 }
 }
