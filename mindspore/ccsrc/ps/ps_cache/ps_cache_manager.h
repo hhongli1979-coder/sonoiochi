@@ -48,7 +48,7 @@ struct HashTableInfo {
   size_t embedding_size{0};
   size_t vocab_size{0};
   Address device_address{nullptr, 0};
-  std::shared_ptr<int[]> host_address{nullptr};
+  std::shared_ptr<float[]> host_address{nullptr};
   ParamInitInfo param_init_info_;
 };
 
@@ -127,6 +127,7 @@ class PsCacheManager {
   bool initialized_ps_cache() const { return initialized_ps_cache_; }
   void DoProcessData(uint32_t device_id, void *context);
   void IncreaseGraphStep(const std::string &channel_name);
+  void SyncEmbeddingTable();
   void Finalize();
   void DumpHashTables(bool dump_device_tables = false) const;
   bool CheckIDInDeviceMap(const int *batch_ids, const size_t batch_ids_len, int *hash_index, bool *in_device);
@@ -167,6 +168,8 @@ class PsCacheManager {
   bool CheckFinishInsertInitInfo() const;
   void AddEmbeddingTable() const;
   void DumpStatisticsInfo(size_t each_print_step = 1000);
+  bool SyncHostEmbeddingTable();
+  bool SyncDeviceEmbeddingTable();
 
   bool initialized_ps_cache_{false};
   std::string channel_name_;
@@ -192,6 +195,7 @@ class PsCacheManager {
   std::atomic_bool finish_insert_init_info_{false};
   std::atomic_bool finish_init_parameter_server_{false};
   std::atomic_bool running_{false};
+  bool finish_embedding_table_sync_{false};
 };
 
 static PsCacheManager &ps_cache_instance = PsCacheManager::GetInstance();

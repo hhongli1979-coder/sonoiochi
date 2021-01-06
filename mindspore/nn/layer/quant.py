@@ -157,7 +157,7 @@ class _Observer(Cell):
         self.quant_dtype = quant_dtype
 
     def extend_repr(self):
-        s = f"dtype={self.dtype}"
+        s = f"quant_dtype={self.quant_dtype}"
         return s
 
     def construct(self):
@@ -407,8 +407,8 @@ class Conv2dBnFoldQuantOneConv(Cell):
                  quant_dtype=QuantDtype.INT8):
         """Initialize Conv2dBnFoldQuant layer"""
         super(Conv2dBnFoldQuantOneConv, self).__init__()
-        self.in_channels = in_channels
-        self.out_channels = out_channels
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
         self.kernel_size = twice(kernel_size)
         self.stride = twice(stride)
         self.pad_mode = pad_mode
@@ -626,8 +626,8 @@ class Conv2dBnFoldQuant(Cell):
                  freeze_bn=100000):
         """Initialize Conv2dBnFoldQuant layer"""
         super(Conv2dBnFoldQuant, self).__init__()
-        self.in_channels = in_channels
-        self.out_channels = out_channels
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
         self.kernel_size = twice(kernel_size)
         self.stride = twice(stride)
         self.pad_mode = pad_mode
@@ -1013,7 +1013,7 @@ class DenseQuant(Cell):
         self.has_bias = Validator.check_bool(has_bias)
 
         if isinstance(weight_init, Tensor):
-            if weight_init.dim() != 2 or weight_init.shape[0] != out_channels or \
+            if weight_init.ndim != 2 or weight_init.shape[0] != out_channels or \
                     weight_init.shape[1] != in_channels:
                 raise ValueError("weight_init shape error")
 
@@ -1022,7 +1022,7 @@ class DenseQuant(Cell):
 
         if self.has_bias:
             if isinstance(bias_init, Tensor):
-                if bias_init.dim() != 1 or bias_init.shape[0] != out_channels:
+                if bias_init.ndim != 1 or bias_init.shape[0] != out_channels:
                     raise ValueError("bias_init shape error")
 
             self.bias = Parameter(initializer(
