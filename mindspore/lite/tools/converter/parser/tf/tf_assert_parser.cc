@@ -19,36 +19,35 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/assert.h"
 
 namespace mindspore {
 namespace lite {
-
 mindspore::PrimitiveC *TFAssertParser::Parse(const tensorflow::NodeDef &tf_op,
                                              const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                              std::vector<std::string> *inputs, int *output_size) {
-  //  auto primitive_c = new (std::nothrow) mindspore::Assert;
-  //  if (primitive_c == nullptr) {
-  //    MS_LOG(ERROR) << "New Assert failed";
-  //    return nullptr;
-  //  }
-  //
-  //  tensorflow::AttrValue attr_value;
-  //  if (!TensorFlowUtils::FindAttrValue(tf_op, "summarize", &attr_value)) {
-  //    MS_LOG(ERROR) << "The keep_dims attr should be specified";
-  //    return nullptr;
-  //  }
-  //  primitive_c->set_summarize((int64_t)(attr_value.i()));
-  //
-  //  *output_size = 0;  // Assert not have output
-  //  for (int i = 0; i < tf_op.input_size(); ++i) {
-  //    auto status = AddOpInput(tf_op, i, inputs);
-  //    if (status != RET_OK) {
-  //      return nullptr;
-  //    }
-  //  }
-  //  return primitive_c;
-  MS_LOG(ERROR) << "Assert is not supported";
-  return nullptr;
+  auto primitive_c = new (std::nothrow) mindspore::Assert;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "New Assert failed";
+    return nullptr;
+  }
+
+  tensorflow::AttrValue attr_value;
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "summarize", &attr_value)) {
+    MS_LOG(ERROR) << "The keep_dims attr should be specified";
+    return nullptr;
+  }
+  primitive_c->set_summarize((int64_t)(attr_value.i()));
+
+  *output_size = 0;  // Assert not have output
+  for (int i = 0; i < tf_op.input_size(); ++i) {
+    auto status = AddOpInput(tf_op, i, inputs);
+    if (status != RET_OK) {
+      return nullptr;
+    }
+  }
+
+  return primitive_c;
 }
 
 TFNodeRegistrar g_tfAssertParser("Assert", new TFAssertParser());

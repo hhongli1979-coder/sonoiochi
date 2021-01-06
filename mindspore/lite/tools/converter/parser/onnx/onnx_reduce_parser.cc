@@ -21,7 +21,6 @@
 
 namespace mindspore {
 namespace lite {
-
 mindspore::PrimitiveC *OnnxReduceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto primitive_c = new (std::nothrow) mindspore::Reduce;
   if (primitive_c == nullptr) {
@@ -37,9 +36,9 @@ mindspore::PrimitiveC *OnnxReduceParser::Parse(const onnx::GraphProto &onnx_grap
     keepDims = static_cast<bool>(iter->i());
   }
   primitive_c->set_keep_dims(keepDims);
-  //  return primitive_c;
 
-  MS_LOG(ERROR) << "Reduce has not implemented";
+  //  return primitive_c;
+  MS_LOG(ERROR) << "Reduce is not supported";
   return nullptr;
 }
 

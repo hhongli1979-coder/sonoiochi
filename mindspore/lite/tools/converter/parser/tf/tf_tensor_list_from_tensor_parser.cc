@@ -19,52 +19,51 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/tensor_list_from_tensor.h"
 
 namespace mindspore {
 namespace lite {
 mindspore::PrimitiveC *TFTensorListFromTensorParser::Parse(
   const tensorflow::NodeDef &tf_op, const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
   std::vector<std::string> *inputs, int *output_size) {
-  //  auto primitive = new (std::nothrow) mindspore::TensorListFromTensor;
-  //  if (primitive == nullptr) {
-  //    MS_LOG(ERROR) << "New TensorListFromTensor failed";
-  //    return nullptr;
-  //  }
-  //
-  //  tensorflow::AttrValue attr_value;
-  //  if (!TensorFlowUtils::FindAttrValue(tf_op, "element_type", &attr_value)) {
-  //    MS_LOG(ERROR) << "The element_dtype attr should be specified";
-  //    return nullptr;
-  //  }
-  //  auto type = TensorFlowUtils::GetTFDataType(attr_value.type());
-  //  if (type == kTypeUnknown) {
-  //    MS_LOG(ERROR) << "tensor_list_from_tensor element dtype must be known type";
-  //    return nullptr;
-  //  }
-  //  primitive->set_element_dtype((int64_t)(type));
-  //
-  //  if (!TensorFlowUtils::FindAttrValue(tf_op, "shape_type", &attr_value)) {
-  //    MS_LOG(ERROR) << "The shape_type attr should be specified";
-  //    return nullptr;
-  //  }
-  //  type = TensorFlowUtils::GetTFDataType(attr_value.type());
-  //  if (type == kTypeUnknown) {
-  //    MS_LOG(ERROR) << "tensor_list_from_tensor shape type must be known type";
-  //    return nullptr;
-  //  }
-  //  primitive->shape_type((int64_t)(type));
-  //
-  //  *output_size = 1;
-  //  for (int i = 0; i < 2; ++i) {
-  //    auto status = AddOpInput(tf_op, i, inputs);
-  //    if (status != RET_OK) {
-  //      return nullptr;
-  //    }
-  //  }
-  //  return primitive;
+  auto primitive = new (std::nothrow) mindspore::TensorListFromTensor;
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "New TensorListFromTensor failed";
+    return nullptr;
+  }
 
-  MS_LOG(ERROR) << "TensorListFromTensor is not supported";
-  return nullptr;
+  tensorflow::AttrValue attr_value;
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "element_type", &attr_value)) {
+    MS_LOG(ERROR) << "The element_dtype attr should be specified";
+    return nullptr;
+  }
+  auto type = TensorFlowUtils::GetTFDataType(attr_value.type());
+  if (type == kTypeUnknown) {
+    MS_LOG(ERROR) << "tensor_list_from_tensor element dtype must be known type";
+    return nullptr;
+  }
+  primitive->set_element_dtype((int64_t)(type));
+
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "shape_type", &attr_value)) {
+    MS_LOG(ERROR) << "The shape_type attr should be specified";
+    return nullptr;
+  }
+  type = TensorFlowUtils::GetTFDataType(attr_value.type());
+  if (type == kTypeUnknown) {
+    MS_LOG(ERROR) << "tensor_list_from_tensor shape type must be known type";
+    return nullptr;
+  }
+  primitive->set_shape_type((int64_t)(type));
+
+  *output_size = 1;
+  for (int i = 0; i < 2; ++i) {
+    if (AddOpInput(tf_op, i, inputs) != RET_OK) {
+      MS_LOG(ERROR) << "add op input failed";
+      return nullptr;
+    }
+  }
+
+  return primitive;
 }
 
 TFNodeRegistrar g_tfTensorListFromTensorParser("TensorListFromTensor", new TFTensorListFromTensorParser());

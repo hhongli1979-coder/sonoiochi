@@ -23,7 +23,6 @@
 #include <memory>
 #include "tools/converter/parser/tf/tf_util.h"
 #include "proto/graph.pb.h"
-#include "src/ops/primitive_c.h"
 #include "c_ops/primitive_c.h"
 #include "mindspore/core/utils/check_convert_utils.h"
 

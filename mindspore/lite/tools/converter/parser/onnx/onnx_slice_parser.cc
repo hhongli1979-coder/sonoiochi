@@ -31,11 +31,42 @@ mindspore::PrimitiveC *OnnxSliceParser::Parse(const onnx::GraphProto &onnx_graph
     return nullptr;
   }
 
-  //  primitive_c->set_begin_mask()?
-  //  primitive_c->set_end_mask()?
-  //  primitive_c->set_ellipsis_mask()?
-  //  primitive_c->set_new_axis_mask()?
-  //  primitive_c->set_shrink_axis_mask()?;
+  std::vector<int64_t> starts;
+  std::vector<int64_t> ends;
+  std::vector<int64_t> axes;
+  std::vector<int64_t> steps;
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "starts") {
+      const int num = onnx_node_attr.ints_size();
+      starts.clear();
+      for (int i = 0; i < num; ++i) {
+        starts.push_back(onnx_node_attr.ints()[i]);
+      }
+      primitive_c->AddAttr("starts", MakeValue(starts));
+    } else if (attribute_name == "axes") {
+      const int num = onnx_node_attr.ints_size();
+      axes.clear();
+      for (int i = 0; i < num; ++i) {
+        axes.push_back(onnx_node_attr.ints()[i]);
+      }
+      primitive_c->AddAttr("axes", MakeValue(axes));
+    } else if (attribute_name == "ends") {
+      const int num = onnx_node_attr.ints_size();
+      ends.clear();
+      for (int i = 0; i < num; ++i) {
+        ends.push_back(onnx_node_attr.ints()[i]);
+      }
+      primitive_c->AddAttr("ends", MakeValue(ends));
+    } else if (attribute_name == "steps") {
+      const int num = onnx_node_attr.ints_size();
+      steps.clear();
+      for (int i = 0; i < num; ++i) {
+        steps.push_back(onnx_node_attr.ints()[i]);
+      }
+      primitive_c->AddAttr("steps", MakeValue(steps));
+    }
+  }
 
   return primitive_c;
 }

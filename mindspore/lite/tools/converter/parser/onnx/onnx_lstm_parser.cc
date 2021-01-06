@@ -26,6 +26,7 @@ mindspore::PrimitiveC *OnnxLstmParser::Parse(const onnx::GraphProto &onnx_graph,
     MS_LOG(ERROR) << "new LSTM failed";
     return nullptr;
   }
+
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     if (onnx_node_attr.name() == "direction") {
       const auto &direction = onnx_node_attr.s();

@@ -130,14 +130,12 @@ mindspore::PrimitiveC *CaffePoolingParser::Parse(const caffe::LayerParameter &pr
       MS_LOG(ERROR) << "new MaxPoolFusion failed";
       return nullptr;
     }
+    primitive_c->set_format(mindspore::Format::NCHW);
     primitive_c->set_pad_mode(mindspore::PadMode::PAD);
     primitive_c->set_kernel_size(windows);
     primitive_c->set_strides(strides);
-    primitive_c->set_format(mindspore::Format::NCHW);
     primitive_c->set_pad(pad);
     primitive_c->set_round_mode(roundMode);
-    // set_global is not need to be set
-    // primitive_c->set_activation_type();
     return primitive_c;
   } else if (poolingParam.pool() == caffe::PoolingParameter::AVE) {
     auto primitive_c = new (std::nothrow) mindspore::AvgPoolFusion();
@@ -145,14 +143,12 @@ mindspore::PrimitiveC *CaffePoolingParser::Parse(const caffe::LayerParameter &pr
       MS_LOG(ERROR) << "new AvgPoolFusion failed";
       return nullptr;
     }
+    primitive_c->set_format(mindspore::Format::NCHW);
     primitive_c->set_pad_mode(mindspore::PadMode::PAD);
     primitive_c->set_kernel_size(windows);
     primitive_c->set_strides(strides);
-    primitive_c->set_format(mindspore::Format::NCHW);
     primitive_c->set_pad(pad);
     primitive_c->set_round_mode(roundMode);
-    // set_global is not need to be set
-    // primitive_c->set_activation_type();
     return primitive_c;
   } else {
     MS_LOG(ERROR) << "poolingParam.pool() is not MAX or AVE";

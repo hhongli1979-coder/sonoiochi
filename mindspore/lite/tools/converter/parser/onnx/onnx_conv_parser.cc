@@ -30,12 +30,13 @@ mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph,
     return nullptr;
   }
 
+  primitive_c->set_pad({0, 0, 0, 0});
   mindspore::Format format = mindspore::Format::NCHW;
-  mindspore::PadMode padMode = mindspore::PadMode::VALID;
+  mindspore::PadMode padMode = mindspore::PadMode::PAD;
+
   int64_t channelOut = 1;
   int64_t channelIn = 1;
   int64_t group = 1;
-
   std::vector<int64_t> kernels;
   std::vector<int64_t> strides;
   std::vector<int64_t> dilation;
@@ -106,6 +107,9 @@ mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph,
       }
     }
   }
+  primitive_c->set_format(format);
+  primitive_c->set_pad_mode(padMode);
+  primitive_c->set_group(group);
 
   // get channelOut and channelIn
   const auto &onnx_conv_weight = onnx_node.input(1);
@@ -146,27 +150,15 @@ mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph,
     channelOut = dims.at(0);
     channelIn = dims.at(3) * group;
   }
-  mindspore::ActivationType activationType;
-  if (onnx_node.op_type() == "ConvRelu" || onnx_node.op_type() == "Int8ConvRelu") {
-    activationType = mindspore::ActivationType::RELU;
-  } else {
-    activationType = mindspore::ActivationType::NO_ACTIVATION;
-  }
-
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "new primitive failed";
-    return nullptr;
-  }
-
-  primitive_c->set_pad({0, 0, 0, 0});
-  primitive_c->set_pad_mode(padMode);
-  primitive_c->set_group(group);
   primitive_c->set_in_channel(channelIn);
   primitive_c->set_out_channel(channelOut);
-  primitive_c->set_format(format);
-  primitive_c->set_activation_type(activationType);
-  // primitive_c->set_mode()?
+
+  // parse activationType
+  if (onnx_node.op_type() == "ConvRelu" || onnx_node.op_type() == "Int8ConvRelu") {
+    primitive_c->set_activation_type(mindspore::ActivationType::RELU);
+  } else {
+    primitive_c->set_activation_type(mindspore::ActivationType::NO_ACTIVATION);
+  }
 
   return primitive_c;
 }

@@ -51,11 +51,11 @@ mindspore::PrimitiveC *TFReverseSequenceParser::Parse(const tensorflow::NodeDef 
   primitive->set_seq_dim(attr_value.i());
 
   *output_size = 1;
-  auto status = AddOpInput(tf_op, 0, inputs) && AddOpInput(tf_op, 1, inputs);
-  if (status != RET_OK) {
+  if (AddOpInput(tf_op, 0, inputs) != RET_OK || AddOpInput(tf_op, 1, inputs) != RET_OK) {
     MS_LOG(ERROR) << "add op input is failed!";
     return nullptr;
   }
+
   return primitive;
 }
 

@@ -27,13 +27,14 @@ mindspore::PrimitiveC *CaffePReluParser::Parse(const caffe::LayerParameter &prot
     MS_LOG(ERROR) << "new PReLUFusion failed";
     return nullptr;
   }
+
   const caffe::PReLUParameter &pReluParam = proto.prelu_param();
   if (pReluParam.has_channel_shared()) {
     primitive_c->set_channel_shared(pReluParam.channel_shared());
   } else {
     primitive_c->set_channel_shared(false);
   }
-  // set_slope is not need to be set
+
   return primitive_c;
 }
 

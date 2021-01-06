@@ -126,14 +126,7 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_WHILE, "While"},
 };
 
-std::map<tflite::ActivationFunctionType, schema::ActivationType> tfMsActivationFunctionMap{
-  {tflite::ActivationFunctionType_NONE, schema::ActivationType_NO_ACTIVATION},
-  {tflite::ActivationFunctionType_RELU, schema::ActivationType_RELU},
-  {tflite::ActivationFunctionType_RELU6, schema::ActivationType_RELU6},
-  {tflite::ActivationFunctionType_TANH, schema::ActivationType_TANH},
-};
-
-std::map<tflite::ActivationFunctionType, mindspore::ActivationType> tfMsActivationFunctionMapMS{
+std::map<tflite::ActivationFunctionType, mindspore::ActivationType> tfMsActivationFunctionMap{
   {tflite::ActivationFunctionType_NONE, mindspore::ActivationType::NO_ACTIVATION},
   {tflite::ActivationFunctionType_RELU, mindspore::ActivationType::RELU},
   {tflite::ActivationFunctionType_RELU6, mindspore::ActivationType::RELU6},
@@ -149,7 +142,7 @@ std::map<int, TypeId> type_map = {
   {tflite::TensorType_COMPLEX64, TypeId::kNumberTypeComplex64}};
 
 mindspore::ActivationType GetActivationFunctionType(tflite::ActivationFunctionType tfliteAFType) {
-  return tfMsActivationFunctionMapMS.at(tfliteAFType);
+  return tfMsActivationFunctionMap.at(tfliteAFType);
 }
 
 std::string GetMSOpType(tflite::BuiltinOperator tfliteOpType) {

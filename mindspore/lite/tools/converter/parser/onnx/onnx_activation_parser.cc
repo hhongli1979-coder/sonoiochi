@@ -137,6 +137,7 @@ mindspore::PrimitiveC *OnnxSigmoidParser::Parse(const onnx::GraphProto &onnx_gra
     MS_LOG(ERROR) << "new Sigmoid failed";
     return nullptr;
   }
+
   primitive_c->set_activation_type(mindspore::ActivationType::SIGMOID);
 
   return primitive_c;

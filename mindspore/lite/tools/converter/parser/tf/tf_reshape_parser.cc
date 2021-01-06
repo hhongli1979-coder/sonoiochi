@@ -15,7 +15,6 @@
  */
 #include "tools/converter/parser/tf/tf_reshape_parser.h"
 #include <string>
-#include <memory>
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"

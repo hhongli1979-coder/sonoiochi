@@ -37,16 +37,17 @@ mindspore::PrimitiveC *CaffeConcatParser::Parse(const caffe::LayerParameter &pro
   int64_t axis = 1;
   if (concatParam.has_concat_dim()) {
     MS_LOG(DEBUG) << "Concat dim , set axis: " << concatParam.concat_dim();
-    axis = (int64_t)concatParam.concat_dim();
+    axis = concatParam.concat_dim();
     if (axis < 0) {
       MS_LOG(ERROR) << "concat_dim value in model is smaller than 0:" << axis;
       return nullptr;
     }
   } else if (concatParam.has_axis()) {
     MS_LOG(DEBUG) << "set axis: " << concatParam.axis();
-    axis = (int64_t)concatParam.axis();
+    axis = concatParam.axis();
   }
   primitive_c->set_axis(axis);
+
   return primitive_c;
 }
 

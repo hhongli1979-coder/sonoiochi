@@ -57,8 +57,6 @@ mindspore::PrimitiveC *TfliteRangeParser::Parse(const std::unique_ptr<tflite::Op
     prim->set_delta(delta.front());
   }
 
-  // prim->set_start()?
-
   return prim;
 }
 

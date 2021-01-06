@@ -27,6 +27,7 @@ mindspore::PrimitiveC *CaffeFlattenParser::Parse(const caffe::LayerParameter &pr
     MS_LOG(ERROR) << "new Flatten failed";
     return nullptr;
   }
+
   return primitive_c;
 }
 

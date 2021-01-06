@@ -27,6 +27,8 @@ mindspore::PrimitiveC *CaffeArgMaxParser::Parse(const caffe::LayerParameter &pro
     MS_LOG(ERROR) << "new ArgMaxFusion failed";
     return nullptr;
   }
+
+  primitive_c->set_keep_dims(true);
   primitive_c->set_out_max_value(false);
   primitive_c->set_top_k(1);
 
@@ -37,12 +39,10 @@ mindspore::PrimitiveC *CaffeArgMaxParser::Parse(const caffe::LayerParameter &pro
   if (argmaxParam.has_top_k()) {
     primitive_c->set_top_k(argmaxParam.top_k());
   }
-  int64_t axis = 0;
   if (argmaxParam.has_axis()) {
-    axis = (int64_t)argmaxParam.axis();
+    primitive_c->set_axis(argmaxParam.axis());
   }
-  primitive_c->set_axis(axis);
-  primitive_c->set_keep_dims(true);
+
   return primitive_c;
 }
 

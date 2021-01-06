@@ -18,7 +18,6 @@
 #include "tools/converter/parser/tflite/tflite_topk_v2_parser.h"
 #include <vector>
 #include <memory>
-#include <map>
 #include "c_ops/fusion/topk_fusion.h"
 
 namespace mindspore {
@@ -32,8 +31,6 @@ mindspore::PrimitiveC *TfliteTopKV2Parser::Parse(const std::unique_ptr<tflite::O
   }
 
   prim->set_sorted(true);
-  //  prim->set_axis()?
-  //  prim->set_largest()?
 
   return prim;
 }

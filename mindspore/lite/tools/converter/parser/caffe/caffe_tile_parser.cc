@@ -29,20 +29,21 @@ mindspore::PrimitiveC *CaffeTileParser::Parse(const caffe::LayerParameter &proto
   }
   const caffe::TileParameter &tile_param = proto.tile_param();
   std::vector<int64_t> dims;
-  std::vector<int64_t> multiples;
   dims.clear();
-  multiples.clear();
   if (tile_param.has_axis()) {
     dims.push_back(tile_param.axis());
   } else {
     dims.push_back(1);
   }
+  primitive_c->set_dims(dims);
+
+  std::vector<int64_t> multiples;
+  multiples.clear();
   if (tile_param.has_tiles()) {
     multiples.push_back(tile_param.tiles());
   } else {
     multiples.push_back(1);
   }
-  primitive_c->set_dims(dims);
   primitive_c->AddAttr("multiples", MakeValue(multiples));
 
   return primitive_c;

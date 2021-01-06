@@ -28,6 +28,7 @@ class TFBiasAddParser : public TFNodeParser {
  public:
   TFBiasAddParser() = default;
   ~TFBiasAddParser() override = default;
+
   mindspore::PrimitiveC *Parse(const tensorflow::NodeDef &tf_op,
                                const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                std::vector<std::string> *inputs, int *output_size) override;

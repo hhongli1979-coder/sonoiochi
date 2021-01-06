@@ -38,7 +38,7 @@ mindspore::PrimitiveC *OnnxLrnParser::Parse(const onnx::GraphProto &onnx_graph, 
     } else if (attribute_name == "bias") {
       primitive_c->set_bias(onnx_node_attr.f());
     } else if (attribute_name == "size") {
-      size = static_cast<int32_t>(onnx_node_attr.i());
+      size = onnx_node_attr.i();
       primitive_c->set_depth_radius(size / 2);
     }
   }

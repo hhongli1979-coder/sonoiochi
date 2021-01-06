@@ -45,37 +45,15 @@ mindspore::PrimitiveC *TFReduceParser::Parse(const tensorflow::NodeDef &tf_op,
   }
   primitive_c->set_keep_dims(attr_value.b());
 
-  //
-  //  auto axis_node = GetConstInputNode(tf_node_map, tf_op.input(1));
-  //  if (axis_node == nullptr) {
-  //    MS_LOG(ERROR) << "Find Reduce input axis failed";
-  //    return RET_ERROR;
-  //  }
-  //  if (!TensorFlowUtils::FindAttrValue(*axis_node, "value", &attr_value)) {
-  //    MS_LOG(ERROR) << "The value attr should be specified";
-  //    return RET_ERROR;
-  //  }
-  //  auto tensor_proto = attr_value.tensor();
-  //  if (tensor_proto.int_val_size() > 0) {
-  //    for (int i = 0; i < tensor_proto.int_val_size(); ++i) {
-  //      attr->axes.push_back(tensor_proto.int_val(i));
-  //    }
-  //  } else {
-  //    auto data_num = tensor_proto.tensor_content().size() / sizeof(int32_t);
-  //    auto data = reinterpret_cast<const int32_t *>(tensor_proto.tensor_content().data());
-  //    for (size_t i = 0; i < data_num; ++i) {
-  //      attr->axes.push_back(data[i]);
-  //    }
-  //    return nullptr;
-  //  }
-
   *output_size = 1;
   if (AddOpInput(tf_op, 0, inputs) != RET_OK || AddOpInput(tf_op, 1, inputs) != RET_OK) {
     MS_LOG(ERROR) << "add op input failed";
     return nullptr;
   }
 
-  return primitive_c;
+  //  return primitive_c;
+  MS_LOG(ERROR) << "Reduce is not supported";
+  return nullptr;
 }
 
 TFNodeRegistrar g_tfSumParser("Sum", new TFReduceParser());

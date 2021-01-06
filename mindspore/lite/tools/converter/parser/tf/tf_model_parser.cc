@@ -105,7 +105,7 @@ STATUS TFModelParser::ConvertConstVariant(const tensorflow::TensorProto &tensor_
   if (!TensorFlowUtils::DecodeInt64(&str_view, &scratch)) {
     return RET_ERROR;
   }
-  size_t num_invalid_tensors = static_cast<size_t>(scratch);
+  auto num_invalid_tensors = static_cast<size_t>(scratch);
   for (size_t i = 0; i < num_invalid_tensors; ++i) {
     if (!TensorFlowUtils::DecodeInt64(&str_view, &scratch)) {
       return RET_ERROR;
@@ -114,7 +114,7 @@ STATUS TFModelParser::ConvertConstVariant(const tensorflow::TensorProto &tensor_
   if (!TensorFlowUtils::DecodeInt64(&str_view, &scratch)) {
     return RET_ERROR;
   }
-  size_t element_dtype = static_cast<size_t>(scratch);
+  auto element_dtype = static_cast<size_t>(scratch);
   if (!TensorFlowUtils::DecodeInt64(&str_view, &scratch)) {
     return RET_ERROR;
   }

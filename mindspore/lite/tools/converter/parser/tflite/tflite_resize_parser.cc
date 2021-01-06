@@ -68,7 +68,7 @@ mindspore::PrimitiveC *TfliteResizeBilinearParser::Parse(const std::unique_ptr<t
 
 mindspore::PrimitiveC *TfliteResizeNearestNeighborParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  MS_LOG(ERROR) << "msPrimitiveC slice has not implemented";
+  MS_LOG(ERROR) << "ResizeNearestNeighbor is not supported";
   return nullptr;
 }
 

@@ -36,9 +36,9 @@ mindspore::PrimitiveC *OnnxUnSqueezeParser::Parse(const onnx::GraphProto &onnx_g
       for (int i = 0; i < onnx_node_attr.ints().size(); ++i) {
         axis.emplace_back(onnx_node_attr.ints(i));
       }
+      primitive_c->set_axis(axis);
     }
   }
-  primitive_c->set_axis(axis);
 
   return primitive_c;
 }

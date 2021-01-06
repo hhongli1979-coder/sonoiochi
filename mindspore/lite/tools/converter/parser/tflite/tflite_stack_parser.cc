@@ -45,13 +45,6 @@ mindspore::PrimitiveC *TfliteStackParser::Parse(const std::unique_ptr<tflite::Op
   prim->set_axis({tflite_attr->axis});
   prim->set_n(tflite_attr->values_count);
 
-  std::vector<int64_t> isScale;
-  auto &tensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(0));
-  if (tensor == nullptr) {
-    MS_LOG(ERROR) << "tensor is null";
-    return nullptr;
-  }
-
   return prim;
 }
 

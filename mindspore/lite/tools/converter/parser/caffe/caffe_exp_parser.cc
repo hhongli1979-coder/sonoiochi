@@ -43,6 +43,7 @@ mindspore::PrimitiveC *CaffeExpParser::Parse(const caffe::LayerParameter &proto,
   } else {
     primitive_c->set_shift(0);
   }
+
   return primitive_c;
 }
 

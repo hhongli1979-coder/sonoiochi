@@ -52,7 +52,7 @@ mindspore::PrimitiveC *TFPackParser::Parse(const tensorflow::NodeDef &tf_op,
       return nullptr;
     }
   }
-  // set_is_scale is not need to set
+
   return primitive_c;
 }
 

@@ -26,7 +26,7 @@ mindspore::PrimitiveC *TfliteAddNParser::Parse(const std::unique_ptr<tflite::Ope
                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = new (std::nothrow) mindspore::AddN();
   if (prim == nullptr) {
-    MS_LOG(ERROR) << "new Reshape failed";
+    MS_LOG(ERROR) << "new AddN failed";
     return nullptr;
   }
 

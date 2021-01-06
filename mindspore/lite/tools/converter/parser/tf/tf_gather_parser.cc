@@ -32,20 +32,47 @@ mindspore::PrimitiveC *TFGatherParser::Parse(const tensorflow::NodeDef &tf_op,
     return nullptr;
   }
 
+  int batchDims = 0;
+  tensorflow::AttrValue attr_value;
+  if (TensorFlowUtils::FindAttrValue(tf_op, "batch_dims", &attr_value)) {
+    batchDims = attr_value.i();
+  }
+
+  int axis = 1;
+  bool axis_is_set = false;
   if (tf_op.input_size() == 3) {
-    if (AddOpInput(tf_op, 2, inputs) != RET_OK) {
-      MS_LOG(ERROR) << "add op input failed";
+    axis_is_set = true;
+    auto axis_node = GetConstInputNode(tf_node_map, tf_op.input(2));
+    if (axis_node == nullptr) {
+      MS_LOG(ERROR) << "Find Gather input axis failed";
       return nullptr;
     }
-  } else {
-    tensorflow::AttrValue attr_value;
-    if (TensorFlowUtils::FindAttrValue(tf_op, "batch_dims", &attr_value)) {
-      auto batchDims = attr_value.i();
-      if (batchDims != 0) {
-        primitive_c->AddAttr("axis", MakeValue(batchDims));
+    if (!TensorFlowUtils::FindAttrValue(*axis_node, "value", &attr_value)) {
+      MS_LOG(ERROR) << "The value attr should be specified";
+      return nullptr;
+    }
+    auto tensor_proto = attr_value.tensor();
+    if (tensor_proto.dtype() == tensorflow::DT_INT32) {
+      if (tensor_proto.int_val_size() > 0) {
+        axis = tensor_proto.int_val(0);
+      } else {
+        axis = (reinterpret_cast<const int32_t *>(tensor_proto.tensor_content().data()))[0];
       }
+    } else if (tensor_proto.dtype() == tensorflow::DT_INT64) {
+      if (tensor_proto.int64_val_size() > 0) {
+        axis = tensor_proto.int64_val(0);
+      } else {
+        axis = (reinterpret_cast<const int64_t *>(tensor_proto.tensor_content().data()))[0];
+      }
+    } else {
+      MS_LOG(ERROR) << "axis must be int32 or int64";
+      return nullptr;
     }
   }
+  if (batchDims != 0 && !axis_is_set) {
+    axis = batchDims;
+  }
+  primitive_c->AddAttr("axis", MakeValue(axis));
 
   *output_size = 1;
   if (AddOpInput(tf_op, 0, inputs) != RET_OK || AddOpInput(tf_op, 1, inputs) != RET_OK) {

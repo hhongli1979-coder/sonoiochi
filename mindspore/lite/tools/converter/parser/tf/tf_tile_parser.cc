@@ -23,7 +23,6 @@
 
 namespace mindspore {
 namespace lite {
-
 mindspore::PrimitiveC *TFTileParser::Parse(const tensorflow::NodeDef &tf_op,
                                            const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                            std::vector<std::string> *inputs, int *output_size) {
@@ -35,8 +34,7 @@ mindspore::PrimitiveC *TFTileParser::Parse(const tensorflow::NodeDef &tf_op,
 
   tensorflow::AttrValue attr_value;
   std::vector<int64_t> dims;
-  std::vector<int64_t> multiples;
-  auto tensor_proto = attr_value.tensor();
+  const auto &tensor_proto = attr_value.tensor();
   if (tensor_proto.int_val_size() > 0) {
     for (int i = 0; i < tensor_proto.int_val_size(); ++i) {
       dims.push_back(i);
@@ -50,7 +48,7 @@ mindspore::PrimitiveC *TFTileParser::Parse(const tensorflow::NodeDef &tf_op,
   primitive_c->set_dims(dims);
 
   *output_size = 1;
-  if (AddOpInput(tf_op, 0, inputs) && AddOpInput(tf_op, 1, inputs) != RET_OK) {
+  if (AddOpInput(tf_op, 0, inputs) != RET_OK || AddOpInput(tf_op, 1, inputs) != RET_OK) {
     MS_LOG(ERROR) << "add op input failed";
     return nullptr;
   }

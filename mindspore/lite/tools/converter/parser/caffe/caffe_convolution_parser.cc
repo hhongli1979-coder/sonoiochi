@@ -17,20 +17,29 @@
 #include "tools/converter/parser/caffe/caffe_convolution_parser.h"
 #include <memory>
 #include "c_ops/fusion/conv2d_fusion.h"
-#include "c_ops/fusion/depthwise_conv2d_fusion.h"
 
 namespace mindspore {
 namespace lite {
 mindspore::PrimitiveC *CaffeConvolutionParser::Parse(const caffe::LayerParameter &proto,
                                                      const caffe::LayerParameter &weight) {
-  const caffe::ConvolutionParameter &convParam = proto.convolution_param();
+  auto primitive_c = new (std::nothrow) mindspore::Conv2DFusion();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Conv2DFusion failed";
+    return nullptr;
+  }
 
+  primitive_c->set_pad({0, 0, 0, 0});
+  primitive_c->set_pad_mode(mindspore::PadMode::PAD);
+  primitive_c->set_format(mindspore::Format::NCHW);
+
+  const caffe::ConvolutionParameter &convParam = proto.convolution_param();
   // parse kernel
   std::vector<int64_t> kernel(2, 0);
   if (CaffeConvBaseParser::ParseKernels(convParam, &kernel) != RET_OK) {
     MS_LOG(ERROR) << "ParseKernels for " << proto.name().c_str() << " failed";
     return nullptr;
   }
+  primitive_c->set_kernel_size(kernel);
 
   // parse stride
   std::vector<int64_t> stride(2, 0);
@@ -38,6 +47,7 @@ mindspore::PrimitiveC *CaffeConvolutionParser::Parse(const caffe::LayerParameter
     MS_LOG(ERROR) << "ParseStrides for " << proto.name().c_str() << " failed";
     return nullptr;
   }
+  primitive_c->set_stride(stride);
 
   // parse dilation
   std::vector<int64_t> dilation(2, 0);
@@ -45,6 +55,7 @@ mindspore::PrimitiveC *CaffeConvolutionParser::Parse(const caffe::LayerParameter
     MS_LOG(ERROR) << "ParseDilations for " << proto.name().c_str() << " failed";
     return nullptr;
   }
+  primitive_c->set_dilation(dilation);
 
   // parse pad
   std::vector<int64_t> pad(4, 0);
@@ -52,6 +63,7 @@ mindspore::PrimitiveC *CaffeConvolutionParser::Parse(const caffe::LayerParameter
     MS_LOG(ERROR) << "ParsePads for " << proto.name().c_str() << " failed";
     return nullptr;
   }
+  primitive_c->set_pad_list(pad);
 
   // parse channelOut
   int channel_out = 0;
@@ -59,39 +71,21 @@ mindspore::PrimitiveC *CaffeConvolutionParser::Parse(const caffe::LayerParameter
     MS_LOG(ERROR) << "conv channel out failed";
     return nullptr;
   }
+  primitive_c->set_out_channel(channel_out);
 
   // parse group
   auto group = CaffeConvBaseParser::ParseGroup(convParam, proto.type());
+  primitive_c->set_group(group);
 
+  // parse channelIn
   if (weight.blobs_size() < 1) {
     MS_LOG(ERROR) << "conv weight blob is empty";
     return nullptr;
   }
   auto &weightBlob = weight.blobs(0);
-  auto channelIn = 1;
-  if (weightBlob.has_shape()) {
-    channelIn = weightBlob.shape().dim(1) * group;
-  } else {
-    channelIn = weightBlob.channels() * group;
-  }
-
-  auto primitive_c = new (std::nothrow) mindspore::Conv2DFusion();
-  if (primitive_c == nullptr) {
-    MS_LOG(ERROR) << "new Conv2DFusion failed";
-    return nullptr;
-  }
-  primitive_c->set_pad({0, 0, 0, 0});
-  primitive_c->set_kernel_size(kernel);
-  primitive_c->set_stride(stride);
-  primitive_c->set_dilation(dilation);
-  primitive_c->set_pad_list(pad);
-  primitive_c->set_group(group);
+  auto channelIn = weightBlob.has_shape() ? weightBlob.shape().dim(1) * group : weightBlob.channels() * group;
   primitive_c->set_in_channel(channelIn);
-  primitive_c->set_out_channel(channel_out);
-  primitive_c->set_pad_mode(mindspore::PadMode::PAD);
-  primitive_c->set_format(mindspore::Format::NCHW);
-  // primitive_c->set_activation_type();
-  // primitive_c->set_mode();
+
   return primitive_c;
 }
 

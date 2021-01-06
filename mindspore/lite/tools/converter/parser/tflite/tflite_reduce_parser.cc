@@ -36,9 +36,9 @@ mindspore::PrimitiveC *TfliteReduceParser::Parse(const std::unique_ptr<tflite::O
     return nullptr;
   }
   prim->set_keep_dims(tflite_attr->keep_dims);
-  //  return prim;
 
-  MS_LOG(ERROR) << "msPrimitiveC Reduce has not implemented";
+  //  return prim;
+  MS_LOG(ERROR) << "Reduce has not implemented";
   return nullptr;
 }
 

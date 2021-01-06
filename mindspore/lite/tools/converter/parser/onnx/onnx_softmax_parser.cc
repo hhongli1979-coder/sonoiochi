@@ -32,16 +32,12 @@ mindspore::PrimitiveC *OnnxSoftMaxParser::Parse(const onnx::GraphProto &onnx_gra
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "axis") {
-      axis = static_cast<int64_t>(onnx_node_attr.i());
+      axis = onnx_node_attr.i();
       axis_is_def = false;
     }
   }
   if (axis_is_def) {
-    if (OnnxNodeParser::opset_version() >= 13) {
-      axis = -1;
-    } else {
-      axis = 1;
-    }
+    axis = OnnxNodeParser::opset_version() >= 13 ? -1 : 1;
   }
   primitive_c->set_axis({axis});
 

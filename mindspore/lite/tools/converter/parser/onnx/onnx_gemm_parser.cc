@@ -22,27 +22,26 @@
 namespace mindspore {
 namespace lite {
 mindspore::PrimitiveC *OnnxGemmParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::MakeTuple;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new MakeTuple failed";
+    return nullptr;
+  }
+
   auto node_parser = OnnxNodeParserRegistry::GetInstance()->GetNodeParser("MatMul");
   if (node_parser == nullptr) {
     MS_LOG(ERROR) << "parse node " << onnx_node.op_type() << " failed.";
     return nullptr;
   }
   auto *matmul_primitive = node_parser->Parse(onnx_graph, onnx_node);
+  primitive_c->AddAttr("MatMul", std::shared_ptr<mindspore::PrimitiveC>(matmul_primitive));
 
   node_parser = OnnxNodeParserRegistry::GetInstance()->GetNodeParser("BiasAdd");
   if (node_parser == nullptr) {
     MS_LOG(ERROR) << "parse node " << onnx_node.op_type() << " failed.";
     return nullptr;
   }
-
   auto *bias_add_primitive = node_parser->Parse(onnx_graph, onnx_node);
-
-  auto primitive_c = new (std::nothrow) mindspore::MakeTuple;
-  if (primitive_c == nullptr) {
-    MS_LOG(ERROR) << "new MakeTuple failed";
-    return nullptr;
-  }
-  primitive_c->AddAttr("MatMul", std::shared_ptr<mindspore::PrimitiveC>(matmul_primitive));
   primitive_c->AddAttr("BiasAdd", std::shared_ptr<mindspore::PrimitiveC>(bias_add_primitive));
 
   return primitive_c;

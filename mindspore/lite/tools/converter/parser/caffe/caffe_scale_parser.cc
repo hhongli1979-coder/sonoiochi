@@ -50,14 +50,17 @@ mindspore::PrimitiveC *CaffeScaleParser::Parse(const caffe::LayerParameter &prot
 
   const caffe::ScaleParameter &scaleParam = weight.scale_param();
   if (scaleParam.has_axis()) {
-    uint32_t axis_index = 1;
-    if (GetAxisIndex(scaleParam.axis(), &axis_index)) {
-      MS_LOG(ERROR) << "scale get axis failed for layer " << weight.name().c_str();
+    auto axis = scaleParam.axis();
+    if (axis < -4 || axis >= 4) {
+      MS_LOG(ERROR) << "Scale axis value(" << axis << ") is not correct";
       return nullptr;
+    }
+    if (axis == -1) {
+      MS_LOG(WARNING) << "axis with -1 may lead to calculation errors when input less than 4 dims.";
     }
   }
   primitive_c->set_axis(1);
-  // primitive_c->set_activation_type();
+
   return primitive_c;
 }
 

@@ -23,13 +23,12 @@ namespace mindspore {
 namespace lite {
 mindspore::PrimitiveC *CaffeReduceParser::Parse(const caffe::LayerParameter &proto,
                                                 const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::Reduce();
-  if (primitive_c == nullptr) {
-    MS_LOG(ERROR) << "new Reduce failed";
-    return nullptr;
-  }
-  // set_keep_dims is not need to be set
-  //  return primitive_c;
+  //  auto primitive_c = new (std::nothrow) mindspore::Reduce();
+  //  if (primitive_c == nullptr) {
+  //    MS_LOG(ERROR) << "new Reduce failed";
+  //    return nullptr;
+  //  }
+
   MS_LOG(ERROR) << "Reduce is not supported now";
   return nullptr;
 }

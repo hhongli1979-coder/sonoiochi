@@ -19,43 +19,39 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/tensor_list_set_item.h"
 
 namespace mindspore {
 namespace lite {
-
 mindspore::PrimitiveC *TFTensorListSetItemParser::Parse(
   const tensorflow::NodeDef &tf_op, const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
   std::vector<std::string> *inputs, int *output_size) {
-  //  MS_LOG(INFO) << "TF TensorListSetItemParser";
-  //  auto primitive = new (std::nothrow) mindspore::TensorListSetItem;
-  //  if (primitive == nullptr) {
-  //    MS_LOG(ERROR) << "New TensorListSetItem failed";
-  //    return nullptr;
-  //  }
-  //
-  //  tensorflow::AttrValue attr_value;
-  //  if (!TensorFlowUtils::FindAttrValue(tf_op, "element_dtype", &attr_value)) {
-  //    MS_LOG(ERROR) << "The element_dtype attr should be specified";
-  //    return nullptr;
-  //  }
-  //  auto type = TensorFlowUtils::GetTFDataType(attr_value.type());
-  //  if (type == kTypeUnknown) {
-  //    MS_LOG(ERROR) << "tensor_list_set_item element dtype must be known type";
-  //    return nullptr;
-  //  }
-  //  primitive->set_element_dtype((int64_t)(type));
-  //
-  //  *output_size = 1;
-  //  for (int i = 0; i < 3; ++i) {
-  //    auto status = AddOpInput(tf_op, i, inputs);
-  //    if (status != RET_OK) {
-  //      return nullptr;
-  //    }
-  //  }
-  //  return primitive;
+  auto primitive = new (std::nothrow) mindspore::TensorListSetItem;
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "New TensorListSetItem failed";
+    return nullptr;
+  }
 
-  MS_LOG(ERROR) << "TensorListSetItem is not supported";
-  return nullptr;
+  tensorflow::AttrValue attr_value;
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "element_dtype", &attr_value)) {
+    MS_LOG(ERROR) << "The element_dtype attr should be specified";
+    return nullptr;
+  }
+  auto type = TensorFlowUtils::GetTFDataType(attr_value.type());
+  if (type == kTypeUnknown) {
+    MS_LOG(ERROR) << "tensor_list_set_item element dtype must be known type";
+    return nullptr;
+  }
+  primitive->set_element_dtype((int64_t)(type));
+
+  *output_size = 1;
+  for (int i = 0; i < 3; ++i) {
+    if (AddOpInput(tf_op, i, inputs) != RET_OK) {
+      MS_LOG(ERROR) << "add op input failed";
+      return nullptr;
+    }
+  }
+  return primitive;
 }
 
 TFNodeRegistrar g_tfTensorListSetItemParser("TensorListSetItem", new TFTensorListSetItemParser());

@@ -27,8 +27,6 @@ mindspore::PrimitiveC *OnnxAdderParser::Parse(const onnx::GraphProto &onnx_graph
     return nullptr;
   }
 
-  // need to implement all attrbutes
-
   return primitive_c;
 }
 
