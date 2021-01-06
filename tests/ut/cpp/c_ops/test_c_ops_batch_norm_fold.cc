@@ -49,7 +49,7 @@ TEST_F(TestBatchNormFold, test_cops_batch_norm_fold1) {
   auto batch_norm_fold = std::make_shared<BatchNormFold>();
   batch_norm_fold->Init(0.9, 1e-5, true, 0);
   EXPECT_EQ(batch_norm_fold->get_momentun(), 0.9);
-  EXPECT_EQ(batch_norm_fold->get_epsilon(), 1e-5);
+  EXPECT_EQ(batch_norm_fold->get_epsilon(), 1e-05);
   EXPECT_EQ(batch_norm_fold->get_is_training(), true);
   EXPECT_EQ(batch_norm_fold->get_freeze_bn(), 0);
   auto input_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3});
@@ -62,13 +62,14 @@ TEST_F(TestBatchNormFold, test_cops_batch_norm_fold1) {
   EXPECT_EQ(abstract->isa<abstract::AbstractTuple>(), true);
   auto shape_ptr = abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape_ptr);
-  EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
+  EXPECT_EQ(shape_ptr->isa<abstract::TupleShape>(), true);
   auto shape = shape_ptr->cast<abstract::TupleShapePtr>();
   MS_EXCEPTION_IF_NULL(shape);
   auto shape_vec = shape->shape();
+  EXPECT_EQ(shape_vec, 4);
   auto shape1 = shape_vec[0]->cast<abstract::ShapePtr>()->shape();
   EXPECT_EQ(shape1.size(), 1);
-  EXPECT_EQ(shape1[0], 1);
+  EXPECT_EQ(shape1[0], 3);
   auto type_ptr = abstract->BuildType();
   MS_EXCEPTION_IF_NULL(type_ptr);
   auto type = type_ptr->cast<TuplePtr>();
