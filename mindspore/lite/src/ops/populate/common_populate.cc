@@ -19,8 +19,8 @@
 
 namespace mindspore {
 namespace lite {
-
-OpParameter *PopulateCommonParameter(const mindspore::lite::PrimitiveC *primitive) {
+namespace {
+OpParameter *PopulateCommonParameter(const void *primitive) {
   auto *common_parameter = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (common_parameter == nullptr) {
     MS_LOG(ERROR) << "malloc OpParameter failed.";
@@ -29,8 +29,8 @@ OpParameter *PopulateCommonParameter(const mindspore::lite::PrimitiveC *primitiv
   memset(common_parameter, 0, sizeof(OpParameter));
   return common_parameter;
 }
+}  // namespace
 
-Registry ZerosLikeParameterRegistry(schema::PrimitiveType_ZerosLike, PopulateCommonParameter);
-
+Registry g_zerosLikeParameterRegistry(schema::PrimitiveType_ZerosLike, PopulateCommonParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

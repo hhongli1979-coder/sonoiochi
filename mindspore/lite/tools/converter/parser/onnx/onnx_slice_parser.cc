@@ -20,73 +20,23 @@
 #include <numeric>
 #include <vector>
 #include <string>
+#include "c_ops/strided_slice.h"
 
 namespace mindspore {
 namespace lite {
-lite::PrimitiveC *OnnxSliceParser::ParseLitePrimitive(const onnx::GraphProto &onnx_graph,
-                                                      const onnx::NodeProto &onnx_node) {
-  MS_LOG(DEBUG) << "onnx SliceParser";
-  auto attr = std::make_unique<schema::StridedSliceT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
+mindspore::PrimitiveC *OnnxSliceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::StridedSlice;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new StridedSlice failed";
     return nullptr;
   }
 
-  std::vector<int> starts;
-  std::vector<int> ends;
-  std::vector<int> axes;
-  std::vector<int> steps;
-  for (const auto &onnx_node_attr : onnx_node.attribute()) {
-    const auto &attribute_name = onnx_node_attr.name();
-    if (attribute_name == "starts") {
-      const int num = onnx_node_attr.ints_size();
-      starts.clear();
-      for (int i = 0; i < num; ++i) {
-        starts.push_back(static_cast<int>(onnx_node_attr.ints()[i]));
-      }
-    } else if (attribute_name == "axes") {
-      const int num = onnx_node_attr.ints_size();
-      axes.clear();
-      for (int i = 0; i < num; ++i) {
-        axes.push_back(static_cast<int>(onnx_node_attr.ints()[i]));
-      }
-    } else if (attribute_name == "ends") {
-      const int num = onnx_node_attr.ints_size();
-      ends.clear();
-      for (int i = 0; i < num; ++i) {
-        ends.push_back(static_cast<int>(onnx_node_attr.ints()[i]));
-      }
-    } else if (attribute_name == "steps") {
-      const int num = onnx_node_attr.ints_size();
-      steps.clear();
-      for (int i = 0; i < num; ++i) {
-        steps.push_back(static_cast<int>(onnx_node_attr.ints()[i]));
-      }
-    }
-  }
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "new primitive failed";
-    return nullptr;
-  }
-  primitive->value.type = schema::PrimitiveType_StridedSlice;
-  primitive->value.value = attr.release();
-  auto primitive_c = PrimitiveC::Create(primitive.release());
-  if (starts.empty()) {
-    return primitive_c;
-  }
-  if (axes.empty()) {
-    for (size_t i = 0; i < starts.size(); ++i) {
-      axes.push_back(i);
-    }
-  }
-  if (steps.empty()) {
-    steps.assign(starts.size(), 1);
-  }
-  primitive_c->set_attr("starts", MakeValue<std::vector<int>>(starts));
-  primitive_c->set_attr("ends", MakeValue<std::vector<int>>(ends));
-  primitive_c->set_attr("axes", MakeValue<std::vector<int>>(axes));
-  primitive_c->set_attr("steps", MakeValue<std::vector<int>>(steps));
+  //  primitive_c->set_begin_mask()?
+  //  primitive_c->set_end_mask()?
+  //  primitive_c->set_ellipsis_mask()?
+  //  primitive_c->set_new_axis_mask()?
+  //  primitive_c->set_shrink_axis_mask()?;
+
   return primitive_c;
 }
 

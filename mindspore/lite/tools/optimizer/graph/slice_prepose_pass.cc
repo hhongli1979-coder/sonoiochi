@@ -101,7 +101,7 @@ schema::SliceT *GetSliceT(const CNodePtr &cnode) {
   return primt->value.AsSlice();
 }
 
-schema::SoftMaxT *GetSoftmaxT(const CNodePtr &cnode) {
+schema::SoftmaxT *GetSoftmaxT(const CNodePtr &cnode) {
   if (cnode == nullptr) {
     return nullptr;
   }
@@ -110,25 +110,10 @@ schema::SoftMaxT *GetSoftmaxT(const CNodePtr &cnode) {
     return nullptr;
   }
   auto primt = primc->primitiveT();
-  if (primt == nullptr || primt->value.AsSoftMax() == nullptr) {
+  if (primt == nullptr || primt->value.AsSoftmax() == nullptr) {
     return nullptr;
   }
-  return primt->value.AsSoftMax();
-}
-
-schema::ReshapeT *GetReshapeT(const CNodePtr &cnode) {
-  if (cnode == nullptr) {
-    return nullptr;
-  }
-  auto primc = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
-  if (primc == nullptr) {
-    return nullptr;
-  }
-  auto primt = primc->primitiveT();
-  if (primt == nullptr || primt->value.AsReshape() == nullptr) {
-    return nullptr;
-  }
-  return primt->value.AsReshape();
+  return primt->value.AsSoftmax();
 }
 
 schema::FullConnectionT *GetFcT(const CNodePtr &cnode) {
@@ -357,7 +342,6 @@ CNodePtr SlicePreposePass::CreateReshapeCNode(const FuncGraphPtr &graph, const s
     MS_LOG(ERROR) << "new SliceT failed";
     return nullptr;
   }
-  attr->shape = shape;
   auto new_primitive_t = std::make_unique<schema::PrimitiveT>();
   if (new_primitive_t == nullptr) {
     MS_LOG(ERROR) << "primitive_t is nullptr";
@@ -539,12 +523,6 @@ bool SlicePreposePass::PreposeWithNormalReshape(const FuncGraphPtr &graph, const
     new_size[axe_in] = slice_size[i];
   }
 
-  auto reshape_t = GetReshapeT(reshape_cnode);
-  if (reshape_t == nullptr) {
-    MS_LOG(ERROR) << "reshape_t is nullptr";
-    return false;
-  }
-  reshape_t->shape = std::vector<int64_t>(shape_out_copy.begin(), shape_out_copy.end());
   auto reshape_origin_inputs = reshape_cnode->inputs();
   if (reshape_origin_inputs.size() < 2) {
     MS_LOG(ERROR) << "Reshape inputs num is illegal";
@@ -761,11 +739,11 @@ bool SlicePreposePass::PreposeWithSoftmax(const FuncGraphPtr &graph, const CNode
   }
   auto softmax_axis = softmax_t->axis;
   auto shape = GetCNodeInputShape(softmax_cnode, 1);
-  if (softmax_axis == -1) {
+  if (softmax_axis[0] == -1) {
     if (shape.empty()) {  // when softmax axis == -1, shape info is needed to determine whether slice can be preposed
       return false;
     }
-    softmax_axis += shape.size();
+    softmax_axis[0] += shape.size();
   }
 
   auto slice_t = GetSliceT(slice_cnode);
@@ -777,7 +755,7 @@ bool SlicePreposePass::PreposeWithSoftmax(const FuncGraphPtr &graph, const CNode
   auto slice_size = slice_t->size;
 
   for (size_t i = 0; i < slice_axes.size(); ++i) {
-    if (slice_axes[i] == softmax_axis) {
+    if (slice_axes[i] == softmax_axis[0]) {
       if (slice_begin[i] != 0) {
         return false;
       }
@@ -973,7 +951,7 @@ bool SlicePreposePass::PreposeWithFullConnection(const FuncGraphPtr &graph, cons
     return false;
   }
   auto fc_t = GetFcT(fc_cnode);
-  if (fc_t == nullptr || fc_t->useAxis) {
+  if (fc_t == nullptr || fc_t->use_axis) {
     MS_LOG(DEBUG) << "prepose with fc only support useAxis == false currently";
     return false;
   }
@@ -1052,41 +1030,13 @@ bool SlicePreposePass::PreposeWithTranspose(const FuncGraphPtr &graph, const CNo
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(slice_cnode != nullptr);
   MS_ASSERT(transpose_cnode != nullptr);
-  auto transpose_primc = GetValueNode<std::shared_ptr<PrimitiveC>>(transpose_cnode->input(0));
-  if (transpose_primc == nullptr) {
-    MS_LOG(ERROR) << "transpose_primc is nullptr";
-    return false;
-  }
-  auto transpose_primt = transpose_primc->primitiveT();
-  if (transpose_primt == nullptr || transpose_primt->value.AsTranspose() == nullptr) {
-    MS_LOG(ERROR) << "transpose_primt is nullptr";
-    return false;
-  }
-  auto transpose_attr = transpose_primt->value.AsTranspose();
-  auto perm = transpose_attr->perm;
 
   auto slice_t = GetSliceT(slice_cnode);
   if (slice_t == nullptr) {
     MS_LOG(ERROR) << "GetSlicT failed";
     return false;
   }
-  auto old_axes = slice_t->axes;
-  auto old_begin = slice_t->begin;
-  auto old_size = slice_t->size;
-  auto &slice_begin = slice_t->begin;
-  auto &slice_size = slice_t->size;
-  // perm is random shuffle of [0...n-1] according to ops/transpose.cc
-  for (size_t i = 0; i < perm.size(); ++i) {
-    if (perm[i] != static_cast<int>(i)) {
-      for (size_t j = 0; j < old_axes.size(); ++j) {
-        if (old_axes[j] == static_cast<int>(i)) {
-          slice_begin[perm[i]] = old_begin[j];
-          slice_size[perm[i]] = old_size[j];
-          break;
-        }
-      }
-    }
-  }
+
   auto status = SwapSliceWithPreceed(graph, slice_cnode, transpose_cnode, 1);
   if (status != RET_OK) {
     return false;
@@ -1306,7 +1256,7 @@ bool SlicePreposePass::DoPrepose(const FuncGraphPtr &graph, const CNodePtr &slic
   MS_ASSERT(preceed_cnode != nullptr);
   auto preceed_node_type = GetCNodeType(preceed_cnode);
   switch (preceed_node_type) {
-    case schema::PrimitiveType_SoftMax: {
+    case schema::PrimitiveType_Softmax: {
       return PreposeWithSoftmax(graph, slice_cnode, preceed_cnode);
     }
     case schema::PrimitiveType_Reshape: {

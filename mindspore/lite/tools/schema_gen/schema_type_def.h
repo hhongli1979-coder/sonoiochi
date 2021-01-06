@@ -28,9 +28,10 @@
     def.append(#B);                \
     def.append(" {\n");
 
-#define SCHEMA_ENUM_ATTR_WITH_VALUE(key, value) def.append(#key).append(" = ").append(#value).append(",\n");
+#define SCHEMA_ENUM_ATTR_WITH_VALUE(key, value) \
+    def.append("    ").append(#key).append(" = ").append(#value).append(",\n");
 
-#define SCHEMA_ENUM_ATTR(key) def.append(#key).append(",\n");
+#define SCHEMA_ENUM_ATTR(key) def.append("    ").append(#key).append(",\n");
 
 #define OP_SCHEMA_DEF_END(T)                           \
   def.append("}\n\n");                                 \

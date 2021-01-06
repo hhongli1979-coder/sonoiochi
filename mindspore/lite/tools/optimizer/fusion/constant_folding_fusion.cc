@@ -119,7 +119,7 @@ kernel::LiteKernel *GetLiteKernel(std::vector<Tensor *> inputs, const std::vecto
   kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, data_type, (schema::PrimitiveType)primitive->Type()};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   if (creator != nullptr) {
-    auto lite_kernel = creator(inputs, outputs, parameter, context, desc, primitive);
+    auto lite_kernel = creator(inputs, outputs, parameter, context, desc);
     return lite_kernel;
   }
   return nullptr;
@@ -216,6 +216,7 @@ const AnfNodePtr ConstFoldPass::Process(const FuncGraphPtr &func_graph, const An
       FreeTensors(&input_tensors, &output_tensors);
       return nullptr;
     }
+    /*  // NOTE:shield
     auto inputQuantParams = lite_primitive->input_quant_params();
     for (size_t m = 0; m < inputQuantParams.size(); m++) {
       for (auto inputQuantParam : inputQuantParams[m]) {
@@ -234,6 +235,7 @@ const AnfNodePtr ConstFoldPass::Process(const FuncGraphPtr &func_graph, const An
         output_tensors[m]->AddQuantParam(quant_arg);
       }
     }
+     */
     lite_primitive->InferShape(input_tensors, output_tensors);
     auto primitive = lite_primitive.get();
     MS_ASSERT(primitive != nullptr);

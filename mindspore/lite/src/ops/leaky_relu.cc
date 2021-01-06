@@ -49,7 +49,7 @@ int LeakyReLU::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffe
 PrimitiveC *LeakyReLUCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<LeakyReLU>(primitive);
 }
-Registry LeakyReLURegistry(schema::PrimitiveType_LeakyReLU, LeakyReLUCreator);
+// Registry LeakyReLURegistry(schema::PrimitiveType_LeakyReLU, LeakyReLUCreator);
 #endif
 }  // namespace lite
 }  // namespace mindspore

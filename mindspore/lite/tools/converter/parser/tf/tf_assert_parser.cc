@@ -22,50 +22,36 @@
 
 namespace mindspore {
 namespace lite {
-STATUS TFAssertParser::Parse(const tensorflow::NodeDef &tf_op,
-                             const std::map<string, const tensorflow::NodeDef *> &tf_node_map, PrimitiveC **primitiveC,
-                             std::vector<std::string> *inputs, int *output_size) {
-  MS_LOG(INFO) << "TF AssertParser";
-  if (primitiveC == nullptr || output_size == nullptr) {
-    MS_LOG(ERROR) << "primitiveC is nullptr";
-    return RET_NULL_PTR;
-  }
 
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "New PrimitiveT failed";
-    return RET_NULL_PTR;
-  }
-  auto attr = std::make_unique<schema::AssertT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new attr failed";
-    return RET_NULL_PTR;
-  }
-
-  tensorflow::AttrValue attr_value;
-  if (!TensorFlowUtils::FindAttrValue(tf_op, "summarize", &attr_value)) {
-    MS_LOG(ERROR) << "The keep_dims attr should be specified";
-    return RET_ERROR;
-  }
-  attr->summarize = attr_value.i();
-
-  primitive->value.type = schema::PrimitiveType_Assert;
-  primitive->value.value = attr.release();
-  *primitiveC = PrimitiveC::Create(primitive.release());
-  if (*primitiveC == nullptr) {
-    MS_LOG(ERROR) << "primitiveC is nullptr";
-    return RET_ERROR;
-  }
-
-  *output_size = 0;  // Assert not have output
-  for (int i = 0; i < tf_op.input_size(); ++i) {
-    auto status = AddOpInput(tf_op, i, inputs);
-    if (status != RET_OK) {
-      return status;
-    }
-  }
-  return RET_OK;
+mindspore::PrimitiveC *TFAssertParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                               const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                               PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                               int *output_size) {
+  //  auto primitive_c = new (std::nothrow) mindspore::Assert;
+  //  if (primitive_c == nullptr) {
+  //    MS_LOG(ERROR) << "New Assert failed";
+  //    return nullptr;
+  //  }
+  //
+  //  tensorflow::AttrValue attr_value;
+  //  if (!TensorFlowUtils::FindAttrValue(tf_op, "summarize", &attr_value)) {
+  //    MS_LOG(ERROR) << "The keep_dims attr should be specified";
+  //    return nullptr;
+  //  }
+  //  primitive_c->set_summarize((int64_t)(attr_value.i()));
+  //
+  //  *output_size = 0;  // Assert not have output
+  //  for (int i = 0; i < tf_op.input_size(); ++i) {
+  //    auto status = AddOpInput(tf_op, i, inputs);
+  //    if (status != RET_OK) {
+  //      return nullptr;
+  //    }
+  //  }
+  //  return primitive_c;
+  MS_LOG(ERROR) << "Assert is not supported";
+  return nullptr;
 }
+
 TFNodeRegistrar g_tfAssertParser("Assert", new TFAssertParser());
 }  // namespace lite
 }  // namespace mindspore

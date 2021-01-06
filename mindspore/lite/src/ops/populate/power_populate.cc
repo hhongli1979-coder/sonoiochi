@@ -21,23 +21,24 @@
 
 namespace mindspore {
 namespace lite {
-
-OpParameter *PopulatePowerParameter(const mindspore::lite::PrimitiveC *primitive) {
+namespace {
+OpParameter *PopulatePowerParameter(const void *prim) {
   PowerParameter *power_param = reinterpret_cast<PowerParameter *>(malloc(sizeof(PowerParameter)));
   if (power_param == nullptr) {
     MS_LOG(ERROR) << "malloc PowerParameter failed.";
     return nullptr;
   }
   memset(power_param, 0, sizeof(PowerParameter));
-  power_param->op_parameter_.type_ = primitive->Type();
-  auto power = reinterpret_cast<mindspore::lite::Power *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  power_param->power_ = power->GetPower();
-  power_param->scale_ = power->GetScale();
-  power_param->shift_ = power->GetShift();
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  power_param->op_parameter_.type_ = primitive->value_type();
+  auto power_prim = primitive->value_as_Power();
+  power_param->power_ = power_prim->power();
+  power_param->scale_ = power_prim->scale();
+  power_param->shift_ = power_prim->shift();
   return reinterpret_cast<OpParameter *>(power_param);
 }
+}  // namespace
 
-Registry PowerParameterRegistry(schema::PrimitiveType_Power, PopulatePowerParameter);
-
+Registry g_powerParameterRegistry(schema::PrimitiveType_Power, PopulatePowerParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

@@ -68,8 +68,8 @@ int SigmoidCrossEntropyWithLogits::UnPackToFlatBuilder(const schema::Primitive *
 PrimitiveC *SigmoidCrossEntropyWithLogitsCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<SigmoidCrossEntropyWithLogits>(primitive);
 }
-Registry SigmoidCrossEntropyWithLogitsRegistry(schema::PrimitiveType_SigmoidCrossEntropyWithLogits,
-                                               SigmoidCrossEntropyWithLogitsCreator);
+// Registry SigmoidCrossEntropyWithLogitsRegistry(schema::PrimitiveType_SigmoidCrossEntropyWithLogits,
+                                               // SigmoidCrossEntropyWithLogitsCreator);
 #endif
 
 int SigmoidCrossEntropyWithLogits::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs) {

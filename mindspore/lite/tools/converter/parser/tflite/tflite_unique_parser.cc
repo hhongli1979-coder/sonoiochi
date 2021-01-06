@@ -18,16 +18,18 @@
 #include "tools/converter/parser/tflite/tflite_unique_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/unique.h"
 
 namespace mindspore {
 namespace lite {
-PrimitiveC *TfliteUniqueParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                   const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "primitive is null";
+mindspore::PrimitiveC *TfliteUniqueParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) mindspore::Unique();
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "new Unique failed";
     return nullptr;
   }
+<<<<<<< HEAD
 
   std::unique_ptr<schema::UniqueT> attr = std::make_unique<schema::UniqueT>();
   if (attr == nullptr) {
@@ -44,6 +46,9 @@ PrimitiveC *TfliteUniqueParser::ParseLitePrimitive(const std::unique_ptr<tflite:
   primitive->value.type = schema::PrimitiveType_Unique;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+=======
+  return prim;
+>>>>>>> 25a9002ca... IR unify| commits merge to one
 }
 
 TfliteNodeRegister g_tfliteUniqueParser(tflite::BuiltinOperator_UNIQUE, new TfliteUniqueParser());

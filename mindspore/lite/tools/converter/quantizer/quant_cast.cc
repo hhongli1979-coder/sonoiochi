@@ -27,11 +27,11 @@ ValueNodePtr NewQuantCastValueNode(int src_type, int dst_type, const std::vector
   quant_dtype_cast.dstT = dst_type;  // kNumberTypeFloat32;
   primitive->value.Set(quant_dtype_cast);
   auto primTValue = std::make_shared<PrimitiveC>(primitive.release());
-  primTValue->set_quant_type(schema::QuantType_PostTraining);
+  //  primTValue->set_quant_type(schema::QuantType_PostTraining);  // NOTE:shield
   for (auto &quant_param : quant_params) {
     std::vector<schema::QuantParamT> quant_params_in = {quant_param};
-    primTValue->AddInputQuantParam(quant_params_in);
-    primTValue->AddOutputQuantParam(quant_params_in);
+    //    primTValue->AddInputQuantParam(quant_params_in);  // NOTE:shield
+    //    primTValue->AddOutputQuantParam(quant_params_in);  // NOTE:shield
   }
   return NewValueNode(primTValue);
 }
@@ -44,8 +44,8 @@ STATUS QuantCast::Run(const FuncGraphPtr &graph) {
     auto curnode_quant_type = schema::QuantType_QUANT_NONE;
     if (primitive_c == nullptr) {
       MS_LOG(WARNING) << "primitive_c is nullptr: " << cnode->fullname_with_scope();
-    } else {
-      curnode_quant_type = primitive_c->quant_type();
+      //    } else {  // NOTE:shield
+      //      curnode_quant_type = primitive_c->quant_type();
     }
     auto op_type = (schema::PrimitiveType)primitive_c->Type();
     if (op_type == schema::PrimitiveType_Gather) {
@@ -72,27 +72,29 @@ STATUS QuantCast::Run(const FuncGraphPtr &graph) {
                         << " PrimitiveC is null";
           continue;
         }
-        input_cnode_quant_type = input_cnode_primitive_c->quant_type();
+        //        input_cnode_quant_type = input_cnode_primitive_c->quant_type();  // NOTE:shield
       }
 
       if (curnode_quant_type != input_cnode_quant_type) {
         ValueNodePtr value_node = nullptr;
-        if (curnode_quant_type == schema::QuantType_PostTraining &&
-            input_cnode_quant_type == schema::QuantType_QUANT_NONE) {
-          value_node =
-            NewQuantCastValueNode(kNumberTypeFloat32, kNumberTypeInt8, primitive_c->input_quant_params()[i - 1]);
-        } else if (curnode_quant_type == schema::QuantType_QUANT_NONE &&
-                   input_cnode_quant_type == schema::QuantType_PostTraining) {
-          value_node = NewQuantCastValueNode(kNumberTypeInt8, kNumberTypeFloat32,
-                                             input_cnode_primitive_c->output_quant_params().front());
-        }
-        if (value_node == nullptr) {
-          MS_LOG(WARNING) << "value_node is null! "
-                          << "cur_node: " << cnode->fullname_with_scope() << " quant_type: "
-                          << " input_" << i << ": "
-                          << " quant_type:" << input_cnode_quant_type;
-          continue;
-        }
+        // NOTE:shield
+        //        if (curnode_quant_type == schema::QuantType_PostTraining &&
+        //            input_cnode_quant_type == schema::QuantType_QUANT_NONE) {
+        //          value_node =
+        //            NewQuantCastValueNode(kNumberTypeFloat32, kNumberTypeInt8, primitive_c->input_quant_params()[i -
+        //            1]);
+        //        } else if (curnode_quant_type == schema::QuantType_QUANT_NONE &&
+        //                   input_cnode_quant_type == schema::QuantType_PostTraining) {
+        //          value_node = NewQuantCastValueNode(kNumberTypeInt8, kNumberTypeFloat32,
+        //                                             input_cnode_primitive_c->output_quant_params().front());
+        //        }
+        //        if (value_node == nullptr) {
+        //          MS_LOG(WARNING) << "value_node is null! "
+        //                          << "cur_node: " << cnode->fullname_with_scope() << " quant_type: "
+        //                          << " input_" << i << ": "
+        //                          << " quant_type:" << input_cnode_quant_type;
+        //          continue;
+        //        }
         std::vector<AnfNodePtr> op_inputs = {value_node, input_node};
         auto quant_cast_cnode = graph->NewCNode(op_inputs);
         quant_cast_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_quant_cast_" + std::to_string(i));

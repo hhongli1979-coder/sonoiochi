@@ -16,47 +16,45 @@
 
 #include "tools/converter/parser/onnx/onnx_pad_parser.h"
 #include <memory>
+#include <vector>
+#include "c_ops/fusion/pad_fusion.h"
 
 namespace mindspore {
 namespace lite {
-lite::PrimitiveC *OnnxPadParser::ParseLitePrimitive(const onnx::GraphProto &onnx_graph,
-                                                    const onnx::NodeProto &onnx_node) {
-  MS_LOG(DEBUG) << "onnx PadParser";
-  auto attr = std::make_unique<schema::PadT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
+mindspore::PrimitiveC *OnnxPadParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::PadFusion;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new PadFusion failed";
     return nullptr;
   }
 
+  std::vector<int64_t> paddings;
+  mindspore::PaddingMode paddingMode;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "pads") {
       const int size = onnx_node_attr.ints_size();
-      attr->paddings.resize(size);
+      paddings.resize(size);
       for (int i = 0; i < size / 2; ++i) {
-        attr->paddings[i * 2] = static_cast<int32_t>(onnx_node_attr.ints(i));
-        attr->paddings[i * 2 + 1] = static_cast<int32_t>(onnx_node_attr.ints(i + size / 2));
+        paddings[i * 2] = static_cast<int32_t>(onnx_node_attr.ints(i));
+        paddings[i * 2 + 1] = static_cast<int32_t>(onnx_node_attr.ints(i + size / 2));
       }
     } else if (attribute_name == "mode") {
       const auto &mode = onnx_node_attr.s();
       if (mode == "constant") {
-        attr->paddingMode = schema::PaddingMode_CONSTANT;
+        paddingMode = mindspore::PaddingMode::CONSTANT;
       } else if (mode == "reflect") {
-        attr->paddingMode = schema::PaddingMode_REFLECT;
+        paddingMode = mindspore::PaddingMode::REFLECT;
       } else if (mode == "edge") {
-        attr->paddingMode = schema::PaddingMode_SYMMETRIC;
+        paddingMode = mindspore::PaddingMode::SYMMETRIC;
       }
     }
   }
+  primitive_c->set_paddings(paddings);
+  primitive_c->set_padding_mode(paddingMode);
+  //  primitive_c->set_constant_value()?
 
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "new primitive failed";
-    return nullptr;
-  }
-  primitive->value.type = schema::PrimitiveType_Pad;
-  primitive->value.value = attr.release();
-  return PrimitiveC::Create(primitive.release());
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxPadParser("Pad", new OnnxPadParser());

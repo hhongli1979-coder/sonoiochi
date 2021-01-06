@@ -53,7 +53,7 @@ int CustomPredict::UnPackToFlatBuilder(const schema::Primitive *primitive, flatb
 PrimitiveC *CustomPredictCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<CustomPredict>(primitive);
 }
-Registry CustomPredictRegistry(schema::PrimitiveType_CustomPredict, CustomPredictCreator);
+// Registry CustomPredictRegistry(schema::PrimitiveType_CustomPredict, CustomPredictCreator);
 #endif
 
 int CustomPredict::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

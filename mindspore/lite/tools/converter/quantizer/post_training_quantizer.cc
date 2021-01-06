@@ -595,10 +595,15 @@ STATUS PostTrainingQuantizer::DoQuantInput(double scale, int32_t zeropoint, stru
   quant_param.numBits = bit_num;
   quant_param.narrowRange = false;
   quant_param.inited = true;
+<<<<<<< HEAD
   quant_param.roundType = 1;
   quant_param.multiplier = 1;
   std::vector<schema::QuantParamT> quant_params = {quant_param};
   lite_primitive->AddInputQuantParam(quant_params);
+=======
+  //  std::vector<schema::QuantParamT> quant_params = {quant_param};  // NOTE:shield
+  //  lite_primitive->AddInputQuantParam(quant_params);  // NOTE:shield
+>>>>>>> 25a9002ca... IR unify| commits merge to one
   return RET_OK;
 }
 
@@ -614,10 +619,15 @@ STATUS PostTrainingQuantizer::DoQuantOutput(double scale, int zeropoint, struct 
   quant_param.numBits = bit_num;
   quant_param.narrowRange = false;
   quant_param.inited = true;
+<<<<<<< HEAD
   quant_param.roundType = 1;
   quant_param.multiplier = 1;
   std::vector<schema::QuantParamT> quant_params = {quant_param};
   lite_primitive->AddOutputQuantParam(quant_params);
+=======
+  //  std::vector<schema::QuantParamT> quant_params = {quant_param};  // NOTE:shield
+  //  lite_primitive->AddOutputQuantParam(quant_params);  // NOTE:shield
+>>>>>>> 25a9002ca... IR unify| commits merge to one
   return RET_OK;
 }
 
@@ -675,38 +685,40 @@ STATUS PostTrainingQuantizer::DoBiasQuant(const AnfNodePtr &bias, const std::sha
   auto bias_default_param = bias_parameter_ptr->default_param();
   auto bias_param = std::dynamic_pointer_cast<ParamValueLite>(bias_default_param);
   MS_ASSERT(bias_parameter_ptr != nullptr);
-  auto active_weight_quant_params = primitive_c->input_quant_params();
-  if (active_weight_quant_params.size() != 2) {
-    MS_LOG(ERROR) << "unexpected active_weight_quant_params size: " << active_weight_quant_params.size();
-    return RET_ERROR;
-  }
-
-  auto active_params = active_weight_quant_params[0];
-  auto weight_params = active_weight_quant_params[1];
+  // NOTE:shield
+  //  auto active_weight_quant_params = primitive_c->input_quant_params();
+  //  if (active_weight_quant_params.size() != 2) {
+  //    MS_LOG(ERROR) << "unexpected active_weight_quant_params size: " << active_weight_quant_params.size();
+  //    return RET_ERROR;
+  //  }
+  //
+  //  auto active_params = active_weight_quant_params[0];
+  //  auto weight_params = active_weight_quant_params[1];
 
   vector<double> input_scales;
   vector<double> filter_scales;
   vector<double> bias_scales;
-  size_t sizeX = active_params.size();
-  for (size_t i = 0; i < sizeX; i++) {
-    input_scales.emplace_back(active_params[i].scale);
-  }
-  size_t sizeY = weight_params.size();
-  if (sizeX != sizeY) {
-    if (sizeX > 1 && sizeY > 1) {
-      MS_LOG(ERROR) << "input and filter's scale count cannot match!";
-      return RET_ERROR;
-    }
-  }
-  for (size_t i = 0; i < sizeY; i++) {
-    filter_scales.emplace_back(weight_params[i].scale);
-  }
-  size_t size = std::max(sizeX, sizeY);
-  for (size_t i = 0; i < size; i++) {
-    auto scaleX = sizeX > 1 ? input_scales[i] : input_scales[0];
-    auto scaleY = sizeY > 1 ? filter_scales[i] : filter_scales[0];
-    bias_scales.push_back(scaleX * scaleY);
-  }
+  // NOTE:shield
+  //  size_t sizeX = active_params.size();
+  //  for (size_t i = 0; i < sizeX; i++) {
+  //    input_scales.emplace_back(active_params[i].scale);
+  //  }
+  //  size_t sizeY = weight_params.size();
+  //  if (sizeX != sizeY) {
+  //    if (sizeX > 1 && sizeY > 1) {
+  //      MS_LOG(ERROR) << "input and filter's scale count cannot match!";
+  //      return RET_ERROR;
+  //    }
+  //  }
+  //  for (size_t i = 0; i < sizeY; i++) {
+  //    filter_scales.emplace_back(weight_params[i].scale);
+  //  }
+  //  size_t size = std::max(sizeX, sizeY);
+  //  for (size_t i = 0; i < size; i++) {
+  //    auto scaleX = sizeX > 1 ? input_scales[i] : input_scales[0];
+  //    auto scaleY = sizeY > 1 ? filter_scales[i] : filter_scales[0];
+  //    bias_scales.push_back(scaleX * scaleY);
+  //  }
   MS_ASSERT(!bias_scales.empty());
   size_t shape_size = bias_param->tensor_shape_size();
 
@@ -734,14 +746,17 @@ STATUS PostTrainingQuantizer::DoBiasQuant(const AnfNodePtr &bias, const std::sha
         return RET_ERROR;
       }
       if (std::abs(raw_datas[i] / bias_scale_tmp) >= quanted_bias_abs_limit) {
-        MS_LOG(DEBUG) << "quanted bias over flow, maybe the scale of weight: " << active_weight_quant_params[1][i].scale
-                      << " is too small, need to update";
+        // NOTE:shield
+        //        MS_LOG(DEBUG) << "quanted bias over flow, maybe the scale of weight: " <<
+        //        active_weight_quant_params[1][i].scale
+        //                      << " is too small, need to update";
         // update filter scale and zp
         double activate_scale = input_scales[0];
         double filter_scale = std::abs(raw_datas[i]) / (activate_scale * quanted_bias_abs_limit);
-        active_weight_quant_params[1][i].scale = filter_scale;
-        active_weight_quant_params[1][i].zeroPoint = 0;
-        primitive_c->set_input_quant_params(active_weight_quant_params);
+        // NOTE:shield
+        //        active_weight_quant_params[1][i].scale = filter_scale;
+        //        active_weight_quant_params[1][i].zeroPoint = 0;
+        //        primitive_c->set_input_quant_params(active_weight_quant_params);
         bias_scale_tmp = std::abs(raw_datas[i]) / quanted_bias_abs_limit;
         quant_params[i].scale = bias_scale_tmp;
         MS_LOG(DEBUG) << "new filter scale: " << filter_scale;
@@ -763,15 +778,18 @@ STATUS PostTrainingQuantizer::DoBiasQuant(const AnfNodePtr &bias, const std::sha
       return RET_ERROR;
     }
     if (std::abs(max_raw_data / bias_scale_tmp) >= quanted_bias_abs_limit) {
-      MS_LOG(DEBUG) << "quanted bias over flow, maybe the scale of weight: " << active_weight_quant_params[1][0].scale
-                    << " is too small, need to update";
+      // NOTE:shield
+      //      MS_LOG(DEBUG) << "quanted bias over flow, maybe the scale of weight: " <<
+      //      active_weight_quant_params[1][0].scale
+      //                    << " is too small, need to update";
       double activate_scale = input_scales[0];
       double filter_scale = std::abs(max_raw_data) / (activate_scale * quanted_bias_abs_limit);
-      active_weight_quant_params[1][0].scale = filter_scale;
-      active_weight_quant_params[1][0].zeroPoint = 0;
-      primitive_c->set_input_quant_params(active_weight_quant_params);
-      bias_scale_tmp = max_raw_data / quanted_bias_abs_limit;
-      quant_params[0].scale = bias_scale_tmp;
+      // NOTE:shield
+      //      active_weight_quant_params[1][0].scale = filter_scale;
+      //      active_weight_quant_params[1][0].zeroPoint = 0;
+      //      primitive_c->set_input_quant_params(active_weight_quant_params);
+      //      bias_scale_tmp = max_raw_data / quanted_bias_abs_limit;
+      //      quant_params[0].scale = bias_scale_tmp;
       MS_LOG(DEBUG) << "new filter scale: " << filter_scale;
     }
     for (size_t i = 0; i < shape_size; i++) {
@@ -779,12 +797,13 @@ STATUS PostTrainingQuantizer::DoBiasQuant(const AnfNodePtr &bias, const std::sha
       quant_datas[i] = quant_data;
     }
   } else {
-    MS_LOG(ERROR) << "unexpected input_scales size: " << input_scales.size()
-                  << " weight_scales size: " << active_weight_quant_params[1].size();
+    // NOTE:shield
+    //    MS_LOG(ERROR) << "unexpected input_scales size: " << input_scales.size()
+    //                  << " weight_scales size: " << active_weight_quant_params[1].size();
     return RET_ERROR;
   }
 
-  primitive_c->AddInputQuantParam(quant_params);
+  //  primitive_c->AddInputQuantParam(quant_params);  // NOTE:shield
   auto ret =
     memcpy_s(bias_param->tensor_addr(), bias_param->tensor_size(), quant_datas.data(), shape_size * sizeof(int32_t));
   if (ret != EOK) {
@@ -824,7 +843,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
     }
     if (inputs_diverg_info->find(op_name) == inputs_diverg_info->end()) {
       MS_LOG(INFO) << op_name << " can not do quant";
-      primitive_c->set_quant_type(schema::QuantType_QUANT_NONE);
+      //      primitive_c->set_quant_type(schema::QuantType_QUANT_NONE);  // NOTE:shield
       continue;
     }
 
@@ -837,7 +856,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
         MS_LOG(WARNING) << "index value node is null";
         continue;
       }
-      size_t index = CastToInt(index_value_node->value()).front();
+      //      size_t index = CastToInt(index_value_node->value()).front();  // NOTE:shield
       auto input_node = cnode->input(1);
       MS_ASSERT(input_node != nullptr);
       auto input_cnode = std::dynamic_pointer_cast<mindspore::CNode>(input_node);
@@ -847,16 +866,18 @@ STATUS PostTrainingQuantizer::QuantNode() {
         MS_LOG(WARNING) << "input_cnode_primitive_c is null";
         continue;
       }
-      if (input_cnode_primitive_c->output_quant_params().size() > index) {
-        auto quant_param = input_cnode_primitive_c->output_quant_params()[index];
-        primitive_c->AddInputQuantParam(quant_param);
-        primitive_c->AddOutputQuantParam(quant_param);
-      } else {
-        MS_LOG(WARNING) << "this TupleGetItem node's input node: " << input_cnode->fullname_with_scope()
-                        << "'s output quant_params size: " << input_cnode_primitive_c->output_quant_params().size()
-                        << ", but index: " << index;
-      }
-      primitive_c->set_quant_type(schema::QuantType_PostTraining);
+      // NOTE:shield
+      //      if (input_cnode_primitive_c->output_quant_params().size() > index) {
+      //        auto quant_param = input_cnode_primitive_c->output_quant_params()[index];
+      //        primitive_c->AddInputQuantParam(quant_param);
+      //        primitive_c->AddOutputQuantParam(quant_param);
+      //      } else {
+      //        MS_LOG(WARNING) << "this TupleGetItem node's input node: " << input_cnode->fullname_with_scope()
+      //                        << "'s output quant_params size: " <<
+      //                        input_cnode_primitive_c->output_quant_params().size()
+      //                        << ", but index: " << index;
+      //      }
+      //      primitive_c->set_quant_type(schema::QuantType_PostTraining);
       continue;
     } else if (op_type != PrimitiveType_Conv2D && op_type != PrimitiveType_DepthwiseConv2D &&
                op_type != PrimitiveType_DeConv2D && op_type != PrimitiveType_DeDepthwiseConv2D &&
@@ -881,19 +902,20 @@ STATUS PostTrainingQuantizer::QuantNode() {
                           << " PrimitiveC is null";
             continue;
           }
-          if (input_cnode_primitive_c->IsOutputQuantParamsInited()) {
-            auto quant_param = input_cnode_primitive_c->output_quant_params().front();
-            primitive_c->AddInputQuantParam(quant_param);
-          } else {
-            // do input quant
-            auto &info = (*inputs_diverg_info)[op_name][i - 1];
-            auto input_scale = info->GetScale().second;
-            auto input_zp = info->GetZeropoint().second;
-            struct MaxMin input_min_max {};
-            input_min_max.max = info->max;
-            input_min_max.min = info->min;
-            DoQuantInput(input_scale, input_zp, &input_min_max, primitive_c);
-          }
+          // NOTE:shield
+          //          if (input_cnode_primitive_c->IsOutputQuantParamsInited()) {
+          //            auto quant_param = input_cnode_primitive_c->output_quant_params().front();
+          //            primitive_c->AddInputQuantParam(quant_param);
+          //          } else {
+          //            // do input quant
+          //            auto &info = (*inputs_diverg_info)[op_name][i - 1];
+          //            auto input_scale = info->GetScale().second;
+          //            auto input_zp = info->GetZeropoint().second;
+          //            struct MaxMin input_min_max {};
+          //            input_min_max.max = info->max;
+          //            input_min_max.min = info->min;
+          //            DoQuantInput(input_scale, input_zp, &input_min_max, primitive_c);
+          //          }
         } else if (is_graph_input) {
           auto &info = (*inputs_diverg_info)[op_name][i - 1];
           auto input_scale = info->GetScale().second;
@@ -960,7 +982,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
       output_min_max.min = info->min;
 
       DoQuantOutput(output_scale, output_zp, &output_min_max, primitive_c);
-      primitive_c->set_quant_type(schema::QuantType_PostTraining);
+      //      primitive_c->set_quant_type(schema::QuantType_PostTraining);  // NOTE:shield
     }
   }
   return RET_OK;
@@ -1016,7 +1038,7 @@ STATUS PostTrainingQuantizer::PreProcess() {
       MS_LOG(ERROR) << cnode->fullname_with_scope() << " primitive is null";
       continue;
     }
-    primitive_c->ClearInputOutputQuantParam();
+    //    primitive_c->ClearInputOutputQuantParam();  // NOTE:shield
   }
   return RET_OK;
 }
@@ -1384,13 +1406,14 @@ STATUS PostTrainingQuantizer::BiasCorrection(const FuncGraphPtr &func_graph) {
   auto cnodes = func_graph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
     auto op_name = cnode->fullname_with_scope();
+    /*  // NOTE:shield
     if (op_bias_diff_map.find(op_name) != op_bias_diff_map.end()) {
       const auto &bias_diff = op_bias_diff_map[op_name];
       auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
       if (primitive_c == nullptr) {
         MS_LOG(ERROR) << "primitive_c is nullptr";
         continue;
-      }
+       }
       auto input_quant_params = primitive_c->input_quant_params();
 
       if (input_quant_params.size() == 3) {
@@ -1480,6 +1503,7 @@ STATUS PostTrainingQuantizer::BiasCorrection(const FuncGraphPtr &func_graph) {
         continue;
       }
     }  // end fine op_name
+     */
   }
 
   return ret;

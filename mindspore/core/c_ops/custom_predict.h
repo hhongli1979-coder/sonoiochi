@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CORE_C_OPS_CUSTOMPREDICT_H_
 #define MINDSPORE_CORE_C_OPS_CUSTOMPREDICT_H_
 #include <memory>
+#include <vector>
 
 #include "c_ops/primitive_c.h"
 #include "c_ops/op_utils.h"
@@ -29,13 +30,14 @@ class CustomPredict : public PrimitiveC {
   CustomPredict() : PrimitiveC(kNameCustomPredict) {}
   ~CustomPredict() = default;
   MS_DECLARE_PARENT(CustomPredict, PrimitiveC);
-  void Init(int64_t outputNum, float weight_threshold);
-  void set_outputNum(int64_t outputNum);
-  void set_weight_threshold(float weight_threshold);
-  int64_t get_outputNum() const;
+  void Init(const int64_t outputNum, const float weight_threshold);
+  void set_output_num(const int64_t output_num);
+  void set_weight_threshold(const float weight_threshold);
+  int64_t get_output_num() const;
   float get_weight_threshold() const;
 };
-
+AbstractBasePtr CustomPredictInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                   const std::vector<AbstractBasePtr> &input_args);
 using PrimCustomPredictPtr = std::shared_ptr<CustomPredict>;
 }  // namespace mindspore
 

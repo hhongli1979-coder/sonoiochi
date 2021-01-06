@@ -69,7 +69,7 @@ int AssignAdd::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffe
 PrimitiveC *AssignAddCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<AssignAdd>(primitive);
 }
-Registry AssignAddRegistry(schema::PrimitiveType_AssignAdd, AssignAddCreator);
+// Registry AssignAddRegistry(schema::PrimitiveType_AssignAdd, AssignAddCreator);
 #endif
 
 int AssignAdd::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

@@ -56,7 +56,7 @@ int RealDiv::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
   return RET_OK;
 }
 PrimitiveC *RealDivCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<RealDiv>(primitive); }
-Registry RealDivRegistry(schema::PrimitiveType_RealDiv, RealDivCreator);
+// Registry RealDivRegistry(schema::PrimitiveType_RealDiv, RealDivCreator);
 #endif
 }  // namespace lite
 }  // namespace mindspore

@@ -33,11 +33,12 @@ typedef struct SqueezeParameter {
   int64_t offset_[SQUEEZE_OFFSET_MAX_SIZE];
   int64_t in_offset_[SQUEEZE_OFFSET_MAX_SIZE];
   int input_dim_;
-
   // other parameter
   SqueezeQuantArg quant_arg;
   int thread_count_;
   int thread_id_;
+  int axises[8];
+  size_t axises_size;
 } SqueezeParameter;
 
 #endif  // MINDSPORE_LITE_NNACL_SQUEEZE_PARAMETER_H_

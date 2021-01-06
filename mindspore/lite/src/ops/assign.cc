@@ -62,7 +62,7 @@ int Assign::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers:
 }
 
 PrimitiveC *AssignCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Assign>(primitive); }
-Registry AssignRegistry(schema::PrimitiveType_Assign, AssignCreator);
+// Registry AssignRegistry(schema::PrimitiveType_Assign, AssignCreator);
 #endif
 
 int Assign::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs) {

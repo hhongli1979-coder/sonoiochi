@@ -101,7 +101,7 @@ bool LayerNorm::GetElementwiseAffine() const { return this->primitive_->value_as
 PrimitiveC *LayerNormCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<LayerNorm>(primitive);
 }
-Registry LayerNormRegistry(schema::PrimitiveType_LayerNorm, LayerNormCreator);
+// Registry LayerNormRegistry(schema::PrimitiveType_LayerNorm, LayerNormCreator);
 
 #endif
 int LayerNorm::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) {

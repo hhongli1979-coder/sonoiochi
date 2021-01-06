@@ -382,6 +382,7 @@ STATUS OnnxInputAdjustOpPass::AdjustTile(const CNodePtr &cnode) {
   return lite::RET_OK;
 }
 
+<<<<<<< HEAD
 STATUS OnnxInputAdjustOpPass::AdjustCast(const CNodePtr &cnode) {
   MS_ASSERT(cnode != nullptr);
   auto node = cnode->input(0);
@@ -418,6 +419,8 @@ STATUS OnnxInputAdjustOpPass::AdjustCast(const CNodePtr &cnode) {
   return lite::RET_OK;
 }
 
+=======
+>>>>>>> 25a9002ca... IR unify| commits merge to one
 STATUS OnnxInputAdjustOpPass::ReplaceConstant(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(cnode != nullptr);
@@ -545,10 +548,13 @@ bool OnnxInputAdjustOpPass::Run(const FuncGraphPtr &func_graph) {
       status = AdjustConvOrDeConv(cnode);
     } else if (type == schema::PrimitiveType_Constant) {
       status = ReplaceConstant(func_graph, cnode);
+<<<<<<< HEAD
     } else if (type == schema::PrimitiveType_Cast) {
       status = AdjustCast(cnode);
     } else if (type == schema::PrimitiveType_Transpose) {
       status = ReplaceTransposeWithGraphInput(func_graph, cnode);
+=======
+>>>>>>> 25a9002ca... IR unify| commits merge to one
     }
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
       MS_LOG(ERROR) << "adjust input pass is failed.";

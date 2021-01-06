@@ -57,7 +57,7 @@ std::vector<int> BroadcastTo::GetDstShape() const {
 PrimitiveC *BroadcastToCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<BroadcastTo>(primitive);
 }
-Registry BroadcastToRegistry(schema::PrimitiveType_BroadcastTo, BroadcastToCreator);
+// Registry BroadcastToRegistry(schema::PrimitiveType_BroadcastTo, BroadcastToCreator);
 #endif
 
 namespace {

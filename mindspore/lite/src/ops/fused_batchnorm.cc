@@ -79,7 +79,7 @@ int FusedBatchNorm::GetSpatial() const { return this->primitive_->value_as_Fused
 PrimitiveC *FusedBatchNormCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<FusedBatchNorm>(primitive);
 }
-Registry FusedBatchNormRegistry(schema::PrimitiveType_FusedBatchNorm, FusedBatchNormCreator);
+// Registry FusedBatchNormRegistry(schema::PrimitiveType_FusedBatchNorm, FusedBatchNormCreator);
 #endif
 
 int FusedBatchNorm::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) {

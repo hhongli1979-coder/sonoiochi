@@ -31,7 +31,7 @@ int Abs::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::Fl
   return RET_OK;
 }
 PrimitiveC *AbsCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Abs>(primitive); }
-Registry AbsRegistry(schema::PrimitiveType_Abs, AbsCreator);
+// Registry AbsRegistry(schema::PrimitiveType_Abs, AbsCreator);
 #endif
 
 }  // namespace lite

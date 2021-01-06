@@ -128,7 +128,7 @@ int RunConverter(int argc, const char **argv) {
   std::string modelName = flags->modelFile.substr(flags->modelFile.find_last_of(DELIM_SLASH) + 1);
   MS_LOG(INFO) << "start reading model file";
 
-  MetaGraphT *fb_graph = nullptr;
+  auto fb_graph = new (std::nothrow) MetaGraphT;
   switch (flags->fmk) {
     case FmkType::FmkType_MS: {
       MindsporeImporter mindsporeImporter;

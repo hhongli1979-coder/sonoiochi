@@ -126,7 +126,7 @@ int Tile::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::F
 }
 
 PrimitiveC *TileCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Tile>(primitive); }
-Registry TileRegistry(schema::PrimitiveType_Tile, TileCreator);
+// Registry TileRegistry(schema::PrimitiveType_Tile, TileCreator);
 #endif
 
 int Tile::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

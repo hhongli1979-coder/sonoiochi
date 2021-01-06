@@ -13,24 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "src/ops/adam.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 
 namespace mindspore {
 namespace lite {
-OpParameter *PopulateAdamParameter(const mindspore::lite::PrimitiveC *primitive) {
+OpParameter *PopulateAdamParameter(const void *prim) {
   OpParameter *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << "malloc Adam Parameter failed.";
     return nullptr;
   }
   memset(param, 0, sizeof(OpParameter));
-  param->type_ = primitive->Type();
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  param->type_ = primitive->value_type();
   return param;
 }
 
-Registry AdamParameterRegistry(schema::PrimitiveType_Adam, PopulateAdamParameter);
+Registry AdamParameterRegistry(schema::PrimitiveType_Adam, PopulateAdamParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

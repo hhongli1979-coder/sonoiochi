@@ -58,7 +58,7 @@ int Depend::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers:
 }
 
 PrimitiveC *DependCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Depend>(primitive); }
-Registry DependRegistry(schema::PrimitiveType_Depend, DependCreator);
+// Registry DependRegistry(schema::PrimitiveType_Depend, DependCreator);
 #endif
 }  // namespace lite
 }  // namespace mindspore

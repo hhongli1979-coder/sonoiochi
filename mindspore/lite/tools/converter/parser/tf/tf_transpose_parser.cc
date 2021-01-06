@@ -19,29 +19,22 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/transpose.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TFTransposeParser::Parse(const tensorflow::NodeDef &tf_op,
-                                const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) {
-  MS_LOG(INFO) << "TF TransposeParser";
-  if (primitiveC == nullptr || output_size == nullptr) {
-    MS_LOG(ERROR) << "primitiveC is nullptr";
-    return RET_NULL_PTR;
+
+mindspore::PrimitiveC *TFTransposeParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                                  const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                                  PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                                  int *output_size) {
+  auto primitive_c = new (std::nothrow) mindspore::Transpose;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Transpose failed";
+    return nullptr;
   }
 
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "New PrimitiveT failed";
-    return RET_NULL_PTR;
-  }
-  auto attr = std::make_unique<schema::TransposeT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new attr failed";
-    return RET_NULL_PTR;
-  }
-
+<<<<<<< HEAD
   attr->conjugate = false;
   auto perm_node = GetConstInputNode(tf_node_map, tf_op.input(1));
   if (perm_node == nullptr) {
@@ -72,12 +65,17 @@ STATUS TFTransposeParser::Parse(const tensorflow::NodeDef &tf_op,
   if (*primitiveC == nullptr) {
     MS_LOG(ERROR) << "primitiveC is nullptr";
     return RET_ERROR;
+=======
+  *output_size = 1;
+  if (AddOpInput(tf_op, 0, inputs) != RET_OK) {
+    MS_LOG(ERROR) << "add op input failed";
+    return nullptr;
+>>>>>>> 25a9002ca... IR unify| commits merge to one
   }
 
-  *output_size = 1;
-  auto status = AddOpInput(tf_op, 0, inputs);
-  return status;
+  return primitive_c;
 }
+
 TFNodeRegistrar g_tfTransposeParser("Transpose", new TFTransposeParser());
 }  // namespace lite
 }  // namespace mindspore

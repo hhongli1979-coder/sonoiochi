@@ -16,6 +16,8 @@
 
 #include "tools/converter/parser/onnx/onnx_reduce_parser.h"
 #include <memory>
+#include <vector>
+#include "c_ops/reduce.h"
 
 namespace mindspore {
 namespace lite {
@@ -66,6 +68,28 @@ lite::PrimitiveC *OnnxReduceParser::ParseLitePrimitive(const onnx::GraphProto &o
   primitive->value.type = schema::PrimitiveType_Reduce;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+}
+
+mindspore::PrimitiveC *OnnxReduceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Reduce;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Reduce failed";
+    return nullptr;
+  }
+
+  std::vector<int> dims;
+
+  bool keepDims = true;
+  auto iter = std::find_if(onnx_node.attribute().begin(), onnx_node.attribute().end(),
+                           [](const onnx::AttributeProto &attr) { return attr.name() == "keepdims"; });
+  if (iter != onnx_node.attribute().end()) {
+    keepDims = static_cast<bool>(iter->i());
+  }
+  primitive_c->set_keep_dims(keepDims);
+  //  return primitive_c;
+
+  MS_LOG(ERROR) << "Reduce has not implemented";
+  return nullptr;
 }
 
 OnnxNodeRegistrar g_onnxReduceMeanParser("ReduceMean", new OnnxReduceParser());

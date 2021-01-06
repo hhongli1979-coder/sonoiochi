@@ -64,7 +64,7 @@ int TupleGetItem::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbu
 PrimitiveC *TupleGetItemCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<TupleGetItem>(primitive);
 }
-Registry TupleGetItemRegistry(schema::PrimitiveType_TupleGetItem, TupleGetItemCreator);
+// Registry TupleGetItemRegistry(schema::PrimitiveType_TupleGetItem, TupleGetItemCreator);
 #endif
 }  // namespace lite
 }  // namespace mindspore

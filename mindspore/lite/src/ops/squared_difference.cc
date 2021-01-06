@@ -37,7 +37,7 @@ int SquaredDifference::UnPackToFlatBuilder(const schema::Primitive *primitive, f
 PrimitiveC *SquaredDifferenceCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<SquaredDifference>(primitive);
 }
-Registry SquaredDifferenceRegistry(schema::PrimitiveType_SquaredDifference, SquaredDifferenceCreator);
+// Registry SquaredDifferenceRegistry(schema::PrimitiveType_SquaredDifference, SquaredDifferenceCreator);
 
 #endif
 

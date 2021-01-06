@@ -366,6 +366,7 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
+<<<<<<< HEAD
     auto origin_primc = GetValueNode<std::shared_ptr<lite::PrimitiveC>>(cnode->input(0));
     if (origin_primc == nullptr) {
       auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
@@ -382,6 +383,8 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
       MS_LOG(ERROR) << "origin_primt is nullptr";
       return false;
     }
+=======
+>>>>>>> 25a9002ca... IR unify| commits merge to one
     auto type = GetCNodeType(cnode);
 
     if (type == schema::PrimitiveType_Switch) {
@@ -399,44 +402,62 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
         (type == schema::PrimitiveType_MakeTuple || type == schema::PrimitiveType_Return)) {
       continue;
     }
-    std::vector<lite::Tensor *> input_tensors;
-    std::vector<lite::Tensor *> output_tensors;
-    auto status = GetCNodeInputTensors(cnode, &input_tensors);
-    if (status != RET_OK) {
-      MS_LOG(DEBUG) << "input shape unknown, infershape can't process cnode " << cnode->fullname_with_scope();
-      FreeTensors(&input_tensors);
-      continue;
-    }
-    status = GetCNodeOutputTensors(cnode, &output_tensors);
-    if (status != RET_OK) {
-      FreeTensors(&input_tensors);
-      FreeTensors(&output_tensors);
-      continue;
-    }
-    auto primt = std::make_unique<schema::PrimitiveT>();
-    if (primt == nullptr) {
-      MS_LOG(ERROR) << "primt is nullptr";
-      FreeTensors(&input_tensors);
-      FreeTensors(&output_tensors);
-      return false;
-    }
-    *primt = *origin_primt;
-    auto primc = std::shared_ptr<lite::PrimitiveC>(lite::PrimitiveC::Create(primt.release()));
-    if (primc == nullptr) {
-      MS_LOG(ERROR) << "primc is nullptr";
-      FreeTensors(&input_tensors);
-      FreeTensors(&output_tensors);
-      return false;
-    }
-    status = primc->InferShape(input_tensors, output_tensors);
-    if (status == RET_OK) {
-      status = SetCNodeAbstract(output_tensors, cnode);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "set CNode abstract failed: " << cnode->fullname_with_scope();
+
+    auto lite_primc = GetValueNode<std::shared_ptr<lite::PrimitiveC>>(cnode->input(0));
+    if (lite_primc != nullptr) {
+      auto origin_primt = lite_primc->primitiveT();
+      if (origin_primt == nullptr) {
+        MS_LOG(ERROR) << "origin_primt is nullptr";
+        return false;
       }
+
+      std::vector<lite::Tensor *> input_tensors;
+      std::vector<lite::Tensor *> output_tensors;
+      auto status = GetCNodeInputTensors(cnode, &input_tensors);
+      if (status != RET_OK) {
+        MS_LOG(DEBUG) << "input shape unknown, infershape can't process cnode " << cnode->fullname_with_scope();
+        FreeTensors(&input_tensors);
+        continue;
+      }
+      status = GetCNodeOutputTensors(cnode, &output_tensors);
+      if (status != RET_OK) {
+        FreeTensors(&input_tensors);
+        FreeTensors(&output_tensors);
+        continue;
+      }
+      auto primt = std::make_unique<schema::PrimitiveT>();
+      if (primt == nullptr) {
+        MS_LOG(ERROR) << "primt is nullptr";
+        FreeTensors(&input_tensors);
+        FreeTensors(&output_tensors);
+        return false;
+      }
+      *primt = *origin_primt;
+      auto primc = std::shared_ptr<lite::PrimitiveC>(lite::PrimitiveC::Create(primt.release()));
+      if (primc == nullptr) {
+        MS_LOG(ERROR) << "primc is nullptr";
+        FreeTensors(&input_tensors);
+        FreeTensors(&output_tensors);
+        return false;
+      }
+      status = primc->InferShape(input_tensors, output_tensors);
+      if (status == RET_OK) {
+        status = SetCNodeAbstract(output_tensors, cnode);
+        if (status != RET_OK) {
+          MS_LOG(ERROR) << "set CNode abstract failed: " << cnode->fullname_with_scope();
+        }
+      }
+      FreeTensors(&input_tensors);
+      FreeTensors(&output_tensors);
+      //    } else {
+      //      auto ms_primc = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode->input(0));
+      //      if (ms_primc != nullptr) {
+      //        // NOTE: wait implemetation of cloud-device
+      //        return true;
+    } else {
+      MS_LOG(ERROR) << "both lite_primc and ms_primc are nullptr";
+      // return false;
     }
-    FreeTensors(&input_tensors);
-    FreeTensors(&output_tensors);
   }
   return true;
 }

@@ -17,5 +17,32 @@
 #include "c_ops/greater_equal.h"
 
 namespace mindspore {
-REGISTER_PRIMITIVE_C(kNameGreaterEqual, GreaterEqual);
+namespace {
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  return BroadCastInferShape(primitive->name(), input_args);
 }
+
+TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
+  auto prim_name = prim->name();
+  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 2, prim_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  std::map<std::string, TypePtr> types;
+  types.emplace("x", input_args[0]->BuildType());
+  types.emplace("y", input_args[1]->BuildType());
+  CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim_name);
+  return kBool;
+}
+}  // namespace
+
+AbstractBasePtr GreaterEqualInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                  const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
+                                                    InferShape(primitive, input_args)->shape());
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(GreaterEqual, prim::kPrimGreaterEqual, GreaterEqualInfer);
+REGISTER_PRIMITIVE_C(kNameGreaterEqual, GreaterEqual);
+}  // namespace mindspore

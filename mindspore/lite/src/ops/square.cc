@@ -62,7 +62,7 @@ int Square::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers:
 }
 
 PrimitiveC *SquareCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Square>(primitive); }
-Registry SquareRegistry(schema::PrimitiveType_Square, SquareCreator);
+// Registry SquareRegistry(schema::PrimitiveType_Square, SquareCreator);
 #endif
 
 }  // namespace lite

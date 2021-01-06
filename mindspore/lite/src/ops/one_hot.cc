@@ -77,7 +77,7 @@ int OneHot::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers:
 }
 
 PrimitiveC *OneHotCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<OneHot>(primitive); }
-Registry OneHotRegistry(schema::PrimitiveType_OneHot, OneHotCreator);
+// Registry OneHotRegistry(schema::PrimitiveType_OneHot, OneHotCreator);
 #endif
 
 namespace {

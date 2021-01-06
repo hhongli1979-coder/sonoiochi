@@ -21,7 +21,7 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-bool Adam::GetUseNesterov() const { return this->primitive_->value.AsAdam()->useNesterov; }
+// bool Adam::GetUseNesterov() const { return this->primitive_->value.AsAdam()->useNesterov; }
 int Adam::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
   if (this->primitive_ == nullptr) {
     this->primitive_ = new (std::nothrow) schema::PrimitiveT;
@@ -41,7 +41,7 @@ int Adam::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &input
       MS_LOG(ERROR) << "new primitiveT value failed";
       return RET_ERROR;
     }
-    attr->useNesterov = GetValue<bool>(prim.GetAttr("use_nesterov"));
+    // attr->useNesterov = GetValue<bool>(prim.GetAttr("use_nesterov"));
 
     this->primitive_->value.value = attr.release();
     if (this->primitive_->value.value == nullptr) {
@@ -52,7 +52,7 @@ int Adam::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &input
   return RET_OK;
 }
 #else
-bool Adam::GetUseNesterov() const { return this->primitive_->value_as_Adam()->useNesterov(); }
+// bool Adam::GetUseNesterov() const { return this->primitive_->value_as_Adam()->useNesterov(); }
 int Adam::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
   MS_ASSERT(nullptr != primitive);
   MS_ASSERT(nullptr != fbb);
@@ -61,14 +61,12 @@ int Adam::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::F
     MS_LOG(ERROR) << "value_as_Adam return nullptr";
     return RET_ERROR;
   }
-  auto val_offset = schema::CreateAdam(*fbb, attr->useNesterov());
+  auto val_offset = schema::CreateAdam(*fbb, attr->use_nesteroy());
   auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Adam, val_offset.o);
   fbb->Finish(prim_offset);
   return RET_OK;
 }
 
-PrimitiveC *AdamCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Adam>(primitive); }
-Registry AdamRegistry(schema::PrimitiveType_Adam, AdamCreator);
 #endif
 
 int Adam::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs) {

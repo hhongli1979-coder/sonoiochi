@@ -19,29 +19,22 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/expand_dims.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TFExpandDimsParser::Parse(const tensorflow::NodeDef &tf_op,
-                                 const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                 PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) {
-  MS_LOG(INFO) << "TF ExpandDimsParser";
-  if (primitiveC == nullptr || output_size == nullptr) {
-    MS_LOG(ERROR) << "primitiveC is nullptr";
-    return RET_NULL_PTR;
+
+mindspore::PrimitiveC *TFExpandDimsParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                                   const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                                   PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                                   int *output_size) {
+  auto primitive_c = new (std::nothrow) mindspore::ExpandDims;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ExpandDims failed";
+    return nullptr;
   }
 
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "New PrimitiveT failed";
-    return RET_NULL_PTR;
-  }
-  auto attr = std::make_unique<schema::ExpandDimsT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new attr failed";
-    return RET_NULL_PTR;
-  }
-
+<<<<<<< HEAD
   auto axis_node = GetConstInputNode(tf_node_map, tf_op.input(1));
   if (axis_node == nullptr) {
     MS_LOG(ERROR) << "Find ExpandDims input axis failed";
@@ -65,12 +58,17 @@ STATUS TFExpandDimsParser::Parse(const tensorflow::NodeDef &tf_op,
   if (*primitiveC == nullptr) {
     MS_LOG(ERROR) << "primitiveC is nullptr";
     return RET_ERROR;
+=======
+  *output_size = 1;
+  if (AddOpInput(tf_op, 0, inputs) != RET_OK) {
+    MS_LOG(ERROR) << "add op input failed";
+    return nullptr;
+>>>>>>> 25a9002ca... IR unify| commits merge to one
   }
 
-  *output_size = 1;
-  auto status = AddOpInput(tf_op, 0, inputs);
-  return status;
+  return primitive_c;
 }
+
 TFNodeRegistrar g_tfExpandDimsParser("ExpandDims", new TFExpandDimsParser());
 }  // namespace lite
 }  // namespace mindspore

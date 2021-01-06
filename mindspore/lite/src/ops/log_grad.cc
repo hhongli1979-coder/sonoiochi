@@ -39,7 +39,7 @@ int LogGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
 }
 
 PrimitiveC *LogGradCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<LogGrad>(primitive); }
-Registry LogGradRegistry(schema::PrimitiveType_LogGrad, LogGradCreator);
+// Registry LogGradRegistry(schema::PrimitiveType_LogGrad, LogGradCreator);
 #endif
 
 }  // namespace lite

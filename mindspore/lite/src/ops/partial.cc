@@ -72,10 +72,6 @@ int Partial::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
 }
 
 int Partial::GetSubGraphIndex() const { return this->primitive_->value_as_Partial()->subGraphIndex(); }
-
-PrimitiveC *PartialCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Partial>(primitive); }
-Registry PartialRegistry(schema::PrimitiveType_Partial, PartialCreator);
-
 #endif
 
 int Partial::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) { return RET_OK; }

@@ -14,35 +14,33 @@
  * limitations under the License.
  */
 
-#include "src/ops/unsqueeze.h"
-#include "src/common/log_adapter.h"
-#include "src/tensor.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/unsqueeze_fp32.h"
 
 namespace mindspore {
 namespace lite {
-
-OpParameter *PopulateUnsqueezeParameter(const mindspore::lite::PrimitiveC *primitive) {
-  auto unsqueeze_attr =
-    reinterpret_cast<mindspore::lite::Unsqueeze *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+namespace {
+OpParameter *PopulateUnsqueezeParameter(const void *prim) {
   UnsqueezeParameter *unsqueeze_param = reinterpret_cast<UnsqueezeParameter *>(malloc(sizeof(UnsqueezeParameter)));
   if (unsqueeze_param == nullptr) {
     MS_LOG(ERROR) << "malloc UnsqueezeParameter failed.";
     return nullptr;
   }
   memset(unsqueeze_param, 0, sizeof(UnsqueezeParameter));
-  unsqueeze_param->op_parameter_.type_ = primitive->Type();
-  auto flatAxis = unsqueeze_attr->GetAxis();
-  unsqueeze_param->num_dim_ = flatAxis.size();
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  unsqueeze_param->op_parameter_.type_ = primitive->value_type();
+  auto unsqueeze_prim = primitive->value_as_Unsqueeze();
+  auto flat_axis = std::vector<int>(unsqueeze_prim->axis()->begin(), unsqueeze_prim->axis()->end());
+  unsqueeze_param->num_dim_ = flat_axis.size();
   int i = 0;
-  for (auto iter = flatAxis.begin(); iter != flatAxis.end(); iter++) {
+  for (auto iter = flat_axis.begin(); iter != flat_axis.end(); ++iter) {
     unsqueeze_param->dims_[i++] = *iter;
   }
   return reinterpret_cast<OpParameter *>(unsqueeze_param);
 }
-Registry UnsqueezeParameterRegistry(schema::PrimitiveType_Unsqueeze, PopulateUnsqueezeParameter);
+}  // namespace
 
+Registry g_unsqueezeParameterRegistry(schema::PrimitiveType_Unsqueeze, PopulateUnsqueezeParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

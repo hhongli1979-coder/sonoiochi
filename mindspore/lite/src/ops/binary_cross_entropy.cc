@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-int BinaryCrossEntropy::GetReduction() const { return this->primitive_->value.AsBinaryCrossEntropy()->reduction; }
+// int BinaryCrossEntropy::GetReduction() const { return this->primitive_->value.AsBinaryCrossEntropy()->reduction; }
 
 int BinaryCrossEntropy::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
   if (this->primitive_ == nullptr) {
@@ -52,25 +52,25 @@ int BinaryCrossEntropy::UnPackAttr(const Primitive &prim, const std::vector<AnfN
       return RET_ERROR;
     }
     // default is mean
-    string reduction = "mean";
-    if (prim.GetAttr("reduction") == nullptr) {
-      MS_LOG(ERROR) << "get reduction failed!";
-      delete this->primitive_;
-      delete attr;
-      this->primitive_ = nullptr;
-      attr = nullptr;
-      return RET_ERROR;
-    } else {
-      reduction = GetValue<string>(prim.GetAttr("reduction"));
-    }
-    if (reduction == "none") {
-      attr->reduction = 0;
-    } else if (reduction == "sum") {
-      attr->reduction = 2;
-    } else {
-      // default is mean
-      attr->reduction = 1;
-    }
+    // string reduction = "mean";
+    // if (prim.GetAttr("reduction") == nullptr) {
+    //   MS_LOG(ERROR) << "get reduction failed!";
+    //   delete this->primitive_;
+    //   delete attr;
+    //   this->primitive_ = nullptr;
+    //   attr = nullptr;
+    //   return RET_ERROR;
+    // } else {
+    //   reduction = GetValue<string>(prim.GetAttr("reduction"));
+    // }
+    // if (reduction == "none") {
+    //   attr->reduction = 0;
+    // } else if (reduction == "sum") {
+    //   attr->reduction = 2;
+    // } else {
+    //   // default is mean
+    //   attr->reduction = 1;
+    // }
     this->primitive_->value.value = attr;
   }
 
@@ -78,41 +78,41 @@ int BinaryCrossEntropy::UnPackAttr(const Primitive &prim, const std::vector<AnfN
 }
 #else
 int BinaryCrossEntropy::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
-  MS_ASSERT(nullptr != primitive);
-  MS_ASSERT(nullptr != fbb);
-  auto attr = primitive->value_as_BinaryCrossEntropy();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "value_as_BinaryCrossEntropy return nullptr";
-    return RET_ERROR;
-  }
-  int reduction = attr->reduction();
-  auto val_offset = schema::CreateBinaryCrossEntropy(*fbb, reduction);
-  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_BinaryCrossEntropy, val_offset.o);
-  fbb->Finish(prim_offset);
+  // MS_ASSERT(nullptr != primitive);
+  // MS_ASSERT(nullptr != fbb);
+  // auto attr = primitive->value_as_BinaryCrossEntropy();
+  // if (attr == nullptr) {
+  //   MS_LOG(ERROR) << "value_as_BinaryCrossEntropy return nullptr";
+  //   return RET_ERROR;
+  // }
+  // int reduction = attr->reduction();
+  // auto val_offset = schema::CreateBinaryCrossEntropy(*fbb, reduction);
+  // auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_BinaryCrossEntropy, val_offset.o);
+  // fbb->Finish(prim_offset);
   return RET_OK;
 }
 
-int BinaryCrossEntropy::GetReduction() const { return this->primitive_->value_as_BinaryCrossEntropy()->reduction(); }
+// int BinaryCrossEntropy::GetReduction() const { return this->primitive_->value_as_BinaryCrossEntropy()->reduction(); }
 
 PrimitiveC *BinaryCrossEntropyCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<BinaryCrossEntropy>(primitive);
 }
-Registry BinaryCrossEntropyRegistry(schema::PrimitiveType_BinaryCrossEntropy, BinaryCrossEntropyCreator);
+// Registry BinaryCrossEntropyRegistry(schema::PrimitiveType_BinaryCrossEntropy, BinaryCrossEntropyCreator);
 #endif
 int BinaryCrossEntropy::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
   Tensor *x = inputs_.at(0);
   Tensor *out = outputs_.at(0);
   out->set_format(x->format());
   out->set_data_type(x->data_type());
-  int reduction = GetReduction();
-  if (reduction == 1 || reduction == 2) {
-    out->set_shape({1});
-  } else {
-    std::vector<int> x_shape = x->shape();
-    std::vector<int> output_shape(x_shape.size());
-    output_shape.assign(x_shape.begin(), x_shape.end());
-    out->set_shape(output_shape);
-  }
+  // int reduction = GetReduction();
+  // if (reduction == 1 || reduction == 2) {
+  //   out->set_shape({1});
+  // } else {
+  //   std::vector<int> x_shape = x->shape();
+  //   std::vector<int> output_shape(x_shape.size());
+  //   output_shape.assign(x_shape.begin(), x_shape.end());
+  //   out->set_shape(output_shape);
+  // }
   return RET_OK;
 }
 }  // namespace lite

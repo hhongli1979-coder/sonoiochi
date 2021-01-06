@@ -19,52 +19,29 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "c_ops/reduce.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TFReduceParser::Parse(const tensorflow::NodeDef &tf_op,
-                             const std::map<string, const tensorflow::NodeDef *> &tf_node_map, PrimitiveC **primitiveC,
-                             std::vector<std::string> *inputs, int *output_size) {
-  MS_LOG(INFO) << "TF ReduceParser";
-  if (primitiveC == nullptr || output_size == nullptr) {
-    MS_LOG(ERROR) << "primitiveC is nullptr";
-    return RET_NULL_PTR;
+
+mindspore::PrimitiveC *TFReduceParser::ParseMS(const tensorflow::NodeDef &tf_op,
+                                               const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                               PrimitiveC **primitiveC, std::vector<std::string> *inputs,
+                                               int *output_size) {
+  auto primitive_c = new (std::nothrow) mindspore::Reduce;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Reduce failed";
+    return nullptr;
   }
 
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "New PrimitiveT failed";
-    return RET_NULL_PTR;
-  }
-  auto attr = std::make_unique<schema::ReduceT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new attr failed";
-    return RET_NULL_PTR;
-  }
-
-  if (tf_op.op() == "Sum") {
-    attr->mode = schema::ReduceMode_ReduceSum;
-  } else if (tf_op.op() == "Max") {
-    attr->mode = schema::ReduceMode_ReduceMax;
-  } else if (tf_op.op() == "Min") {
-    attr->mode = schema::ReduceMode_ReduceMin;
-  } else if (tf_op.op() == "Mean") {
-    attr->mode = schema::ReduceMode_ReduceMean;
-  } else if (tf_op.op() == "Prod") {
-    attr->mode = schema::ReduceMode_ReduceProd;
-  } else if (tf_op.op() == "All") {
-    attr->mode = schema::ReduceMode_ReduceAll;
-  } else {
-    MS_LOG(ERROR) << "unsupported reduce mode: " << tf_op.op();
-    return RET_ERROR;
-  }
   tensorflow::AttrValue attr_value;
   if (!TensorFlowUtils::FindAttrValue(tf_op, "keep_dims", &attr_value)) {
     MS_LOG(ERROR) << "The keep_dims attr should be specified";
-    return RET_ERROR;
+    return nullptr;
   }
   if (attr_value.value_case() != tensorflow::AttrValue::kB) {
     MS_LOG(ERROR) << "the keep_dims attr of reduce should be bool type";
+<<<<<<< HEAD
     return RET_ERROR;
   }
   attr->keepDims = attr_value.b();
@@ -89,20 +66,21 @@ STATUS TFReduceParser::Parse(const tensorflow::NodeDef &tf_op,
     for (size_t i = 0; i < data_num; ++i) {
       attr->axes.push_back(data[i]);
     }
+=======
+    return nullptr;
+>>>>>>> 25a9002ca... IR unify| commits merge to one
   }
-
-  primitive->value.type = schema::PrimitiveType_Reduce;
-  primitive->value.value = attr.release();
-  *primitiveC = PrimitiveC::Create(primitive.release());
-  if (*primitiveC == nullptr) {
-    MS_LOG(ERROR) << "primitiveC is nullptr";
-    return RET_ERROR;
-  }
+  primitive_c->set_keep_dims(attr_value.b());
 
   *output_size = 1;
-  auto status = AddOpInput(tf_op, 0, inputs);
-  return status;
+  if (AddOpInput(tf_op, 0, inputs) != RET_OK) {
+    MS_LOG(ERROR) << "add op input failed";
+    return nullptr;
+  }
+
+  return primitive_c;
 }
+
 TFNodeRegistrar g_tfSumParser("Sum", new TFReduceParser());
 TFNodeRegistrar g_tfMaxParser("Max", new TFReduceParser());
 TFNodeRegistrar g_tfMinParser("Min", new TFReduceParser());

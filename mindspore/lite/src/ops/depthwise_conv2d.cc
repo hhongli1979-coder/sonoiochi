@@ -112,9 +112,9 @@ int DepthwiseConv2D::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
   if (pad_mode == "valid") {
     attr->padMode = schema::PadMode_VALID;
   } else if (pad_mode == "same") {
-    attr->padMode = schema::PadMode_SAME_UPPER;
+    attr->padMode = schema::PadMode_SAME;
   } else {
-    attr->padMode = schema::PadMode_NOTSET;
+    attr->padMode = schema::PadMode_PAD;
   }
   if (prim.GetAttr("activation_name") != nullptr) {
     std::string activate_name = GetValue<std::string>(prim.GetAttr("activation_name"));
@@ -144,7 +144,7 @@ int DepthwiseConv2D::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
 
   this->primitive_->value.type = schema::PrimitiveType_DepthwiseConv2D;
   this->primitive_->value.value = attr.release();
-  PopulaterQuantParam(prim, inputs);
+  //  PopulaterQuantParam(prim, inputs);  // NOTE:shield
   return RET_OK;
 }
 
@@ -188,7 +188,7 @@ int DepthwiseConv2D::GetActivationType() const {
 PrimitiveC *DepthWiseConv2DCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<DepthwiseConv2D>(primitive);
 }
-Registry DepthWiseConv2DRegistry(schema::PrimitiveType_DepthwiseConv2D, DepthWiseConv2DCreator);
+// Registry DepthWiseConv2DRegistry(schema::PrimitiveType_DepthwiseConv2D, DepthWiseConv2DCreator);
 
 #endif
 
@@ -225,7 +225,7 @@ int DepthwiseConv2D::InferShape(std::vector<lite::Tensor *> inputs_, std::vector
   int output_w = 0, output_h = 0;
   input_channel_ = input_channel;
 
-  if (GetPadMode() == schema::PadMode_SAME_UPPER) {
+  if (GetPadMode() == schema::PadMode_SAME) {
     output_h = std::ceil(static_cast<float>(input_h) / static_cast<float>(GetStrideH()));
     output_w = std::ceil(static_cast<float>(input_w) / static_cast<float>(GetStrideW()));
     auto pad_h_all = ((output_h - 1) * GetStrideH() + (GetKernelH() - 1) * GetDilateH() + 1 - input_h);

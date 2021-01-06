@@ -14,15 +14,14 @@
  * limitations under the License.
  */
 
-#include "src/ops/reverse_sequence.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/reverse_sequence.h"
 
 namespace mindspore {
 namespace lite {
-
-OpParameter *PopulateReverseSequenceParameter(const mindspore::lite::PrimitiveC *primitive) {
+namespace {
+OpParameter *PopulateReverseSequenceParameter(const void *prim) {
   ReverseSequenceParameter *reverse_sequence_param =
     reinterpret_cast<ReverseSequenceParameter *>(malloc(sizeof(ReverseSequenceParameter)));
   if (reverse_sequence_param == nullptr) {
@@ -30,14 +29,17 @@ OpParameter *PopulateReverseSequenceParameter(const mindspore::lite::PrimitiveC 
     return nullptr;
   }
   memset(reverse_sequence_param, 0, sizeof(ReverseSequenceParameter));
-  auto param =
-    reinterpret_cast<mindspore::lite::ReverseSequence *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  reverse_sequence_param->op_parameter_.type_ = primitive->Type();
-  reverse_sequence_param->seq_axis_ = param->GetSeqAxis();
-  reverse_sequence_param->batch_axis_ = param->GetBatchAxis();
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  auto param = primitive->value_as_ReverseSequence();
+  reverse_sequence_param->op_parameter_.type_ = primitive->value_type();
+  reverse_sequence_param->seq_axis_ = static_cast<int>(param->seq_dim());
+  reverse_sequence_param->batch_axis_ = static_cast<int>(param->batch_dim());
   return reinterpret_cast<OpParameter *>(reverse_sequence_param);
 }
-Registry ReverseSequenceParameterRegistry(schema::PrimitiveType_ReverseSequence, PopulateReverseSequenceParameter);
+}  // namespace
+
+Registry ReverseSequenceParameterRegistry(schema::PrimitiveType_ReverseSequence, PopulateReverseSequenceParameter,
+                                          SCHEMA_CUR);
 
 }  // namespace lite
 }  // namespace mindspore

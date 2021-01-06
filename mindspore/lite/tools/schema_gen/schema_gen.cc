@@ -47,13 +47,8 @@ int SchemaGen::Init() {
     MS_LOG(ERROR) << "Can not open file: " << path;
     return RET_ERROR;
   }
-  std::string ns = "namespace mindspore.schema;\n\n";
+  std::string ns = "include \"ops_types.fbs\";\n\nnamespace mindspore.schema;\n\n";
   output.write(ns.c_str(), ns.length());
-  for (auto &&func : instance->GetAllTypeDefCreateFuncs()) {
-    std::string &&str = func();
-    output.write(str.c_str(), str.length());
-  }
-
   for (auto &&func : instance->GetAllOpDefCreateFuncs()) {
     std::string &&str = func();
     output.write(str.c_str(), str.length());

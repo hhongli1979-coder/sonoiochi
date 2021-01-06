@@ -61,7 +61,7 @@ int Equal::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::
 }
 
 PrimitiveC *EqualCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Equal>(primitive); }
-Registry EqualRegistry(schema::PrimitiveType_Equal, EqualCreator);
+// Registry EqualRegistry(schema::PrimitiveType_Equal, EqualCreator);
 #endif
 
 }  // namespace lite

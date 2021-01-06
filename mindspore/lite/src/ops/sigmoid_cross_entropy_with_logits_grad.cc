@@ -69,8 +69,8 @@ int SigmoidCrossEntropyWithLogitsGrad::UnPackToFlatBuilder(const schema::Primiti
 PrimitiveC *SigmoidCrossEntropyWithLogitsGradCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<SigmoidCrossEntropyWithLogitsGrad>(primitive);
 }
-Registry SigmoidCrossEntropyWithLogitsGradRegistry(schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad,
-                                                   SigmoidCrossEntropyWithLogitsGradCreator);
+// Registry SigmoidCrossEntropyWithLogitsGradRegistry(schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad,
+                                                   // SigmoidCrossEntropyWithLogitsGradCreator);
 #endif
 
 int SigmoidCrossEntropyWithLogitsGrad::InferShape(std::vector<lite::Tensor *> inputs,

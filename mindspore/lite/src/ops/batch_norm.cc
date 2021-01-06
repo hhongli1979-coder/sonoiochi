@@ -68,7 +68,7 @@ float BatchNorm::GetEpsilon() const { return this->primitive_->value_as_BatchNor
 PrimitiveC *BatchNormCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<BatchNorm>(primitive);
 }
-Registry BatchNormRegistry(schema::PrimitiveType_BatchNorm, BatchNormCreator);
+// Registry BatchNormRegistry(schema::PrimitiveType_BatchNorm, BatchNormCreator);
 #endif
 
 }  // namespace lite

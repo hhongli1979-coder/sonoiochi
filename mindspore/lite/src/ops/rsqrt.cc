@@ -34,7 +34,7 @@ int Rsqrt::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::
   return RET_OK;
 }
 PrimitiveC *RsqrtCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Rsqrt>(primitive); }
-Registry RsqrtRegistry(schema::PrimitiveType_Rsqrt, RsqrtCreator);
+// Registry RsqrtRegistry(schema::PrimitiveType_Rsqrt, RsqrtCreator);
 #endif
 
 }  // namespace lite

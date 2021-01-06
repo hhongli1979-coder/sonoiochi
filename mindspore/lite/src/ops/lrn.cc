@@ -55,7 +55,7 @@ int Lrn::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::Fl
 }
 
 PrimitiveC *LrnCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Lrn>(primitive); }
-Registry LrnRegistry(schema::PrimitiveType_Lrn, LrnCreator);
+// Registry LrnRegistry(schema::PrimitiveType_Lrn, LrnCreator);
 #endif
 }  // namespace lite
 }  // namespace mindspore

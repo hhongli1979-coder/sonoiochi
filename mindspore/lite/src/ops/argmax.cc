@@ -86,7 +86,7 @@ bool ArgMax::GetKeepDims() const { return this->primitive_->value_as_ArgMax()->k
 int ArgMax::GetAxisType() const { return this->primitive_->value_as_ArgMax()->axisType(); }
 
 PrimitiveC *ArgMaxCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<ArgMax>(primitive); }
-Registry ArgMaxRegistry(schema::PrimitiveType_ArgMax, ArgMaxCreator);
+// Registry ArgMaxRegistry(schema::PrimitiveType_ArgMax, ArgMaxCreator);
 #endif
 
 int ArgMax::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

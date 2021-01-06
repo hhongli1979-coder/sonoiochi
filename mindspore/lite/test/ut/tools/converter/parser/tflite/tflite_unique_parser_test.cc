@@ -32,8 +32,11 @@ TEST_F(TestTfliteParserUnique, OpType) {
   ASSERT_EQ(meta_graph->nodes.front()->primitive->value.type, schema::PrimitiveType_Unique) << "wrong Op Type";
 }
 
+<<<<<<< HEAD
 TEST_F(TestTfliteParserUnique, AttrValue) {
   ASSERT_NE(meta_graph->nodes.front()->primitive->value.AsUnique(), nullptr);
   ASSERT_NE(meta_graph->nodes.front()->primitive->value.AsUnique(), nullptr);
 }
+=======
+>>>>>>> 25a9002ca... IR unify| commits merge to one
 }  // namespace mindspore

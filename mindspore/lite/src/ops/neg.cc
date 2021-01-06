@@ -57,7 +57,7 @@ int Neg::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::Fl
 }
 
 PrimitiveC *NegCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Neg>(primitive); }
-Registry NegRegistry(schema::PrimitiveType_Neg, NegCreator);
+// Registry NegRegistry(schema::PrimitiveType_Neg, NegCreator);
 #endif
 
 }  // namespace lite

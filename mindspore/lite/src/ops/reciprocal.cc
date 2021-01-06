@@ -26,7 +26,7 @@ namespace lite {
 PrimitiveC *ReciprocalCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<Reciprocal>(primitive);
 }
-Registry ReciprocalRegistry(schema::PrimitiveType_Reciprocal, ReciprocalCreator);
+// Registry ReciprocalRegistry(schema::PrimitiveType_Reciprocal, ReciprocalCreator);
 #endif
 
 }  // namespace lite

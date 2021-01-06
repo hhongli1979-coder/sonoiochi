@@ -134,5 +134,6 @@ int UpsampleCPUKernel::Run() {
 
   return RET_OK;
 }
+
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Upsample, LiteKernelCreator<UpsampleCPUKernel>)
 }  // namespace mindspore::kernel

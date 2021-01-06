@@ -33,7 +33,7 @@ int FftImag::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
 }
 
 PrimitiveC *FftImagCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<FftImag>(primitive); }
-Registry FftImagRegistry(schema::PrimitiveType_FftImag, FftImagCreator);
+// Registry FftImagRegistry(schema::PrimitiveType_FftImag, FftImagCreator);
 #endif
 int FftImag::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
   auto input = inputs_.front();

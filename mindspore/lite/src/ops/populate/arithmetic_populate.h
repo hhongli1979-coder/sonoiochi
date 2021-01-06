@@ -20,10 +20,8 @@
 
 namespace mindspore {
 namespace lite {
-
-ArithmeticParameter *PopulateArithmeticCommonPara(const mindspore::lite::PrimitiveC *primitive);
-OpParameter *PopulateArithmetic(const mindspore::lite::PrimitiveC *primitive);
-
+ArithmeticParameter *PopulateArithmeticCommonPara(const void *primitive);
+OpParameter *PopulateArithmetic(const void *primitive);
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_OPS_POPULATE_ARITHMETIC_POPULATE_H_

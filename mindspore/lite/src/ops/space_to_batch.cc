@@ -73,7 +73,7 @@ int SpaceToBatch::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbu
 PrimitiveC *SpaceToBatchCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<SpaceToBatch>(primitive);
 }
-Registry SpaceToBatchRegistry(schema::PrimitiveType_SpaceToBatch, SpaceToBatchCreator);
+// Registry SpaceToBatchRegistry(schema::PrimitiveType_SpaceToBatch, SpaceToBatchCreator);
 
 #endif
 

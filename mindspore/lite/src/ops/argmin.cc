@@ -88,7 +88,7 @@ bool ArgMin::GetKeepDims() const { return this->primitive_->value_as_ArgMin()->k
 int ArgMin::GetAxisType() const { return this->primitive_->value_as_ArgMin()->axisType(); }
 
 PrimitiveC *ArgMinCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<ArgMin>(primitive); }
-Registry ArgMinRegistry(schema::PrimitiveType_ArgMin, ArgMinCreator);
+// Registry ArgMinRegistry(schema::PrimitiveType_ArgMin, ArgMinCreator);
 #endif
 
 int ArgMin::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) {

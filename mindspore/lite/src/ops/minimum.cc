@@ -60,7 +60,7 @@ int Minimum::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
   return RET_OK;
 }
 PrimitiveC *MinimumCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Minimum>(primitive); }
-Registry MinimumRegistry(schema::PrimitiveType_Minimum, MinimumCreator);
+// Registry MinimumRegistry(schema::PrimitiveType_Minimum, MinimumCreator);
 #endif
 
 }  // namespace lite

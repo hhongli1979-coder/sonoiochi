@@ -78,7 +78,7 @@ int UnsortedSegmentSum::GetNumSegments() const {
 PrimitiveC *UnsortedSegmentSumCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<UnsortedSegmentSum>(primitive);
 }
-Registry UnsortedSegmentSumRegistry(schema::PrimitiveType_UnsortedSegmentSum, UnsortedSegmentSumCreator);
+// Registry UnsortedSegmentSumRegistry(schema::PrimitiveType_UnsortedSegmentSum, UnsortedSegmentSumCreator);
 #endif
 int UnsortedSegmentSum::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
   // check inputs and outputs

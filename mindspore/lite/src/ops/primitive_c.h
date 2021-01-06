@@ -92,32 +92,33 @@ class PrimitiveC : public mindspore::Primitive {
       return false;
     }
   }
-
-  void set_input_quant_params(const std::vector<std::vector<schema::QuantParamT>> &input_quant_param);
-
-  void set_input_quant_param(const size_t &index, const std::vector<schema::QuantParamT> &input_quant_param);
-
-  void set_output_quant_params(const std::vector<std::vector<schema::QuantParamT>> &output_quant_param);
-
-  void set_output_quant_param(const size_t &index, const std::vector<schema::QuantParamT> &output_quant_param);
-
-  bool IsInputQuantParamsInited();
-
-  bool IsOutputQuantParamsInited();
-
-  void ClearInputOutputQuantParam();
-
-  void AddInputQuantParam(const std::vector<schema::QuantParamT> &quant_param);
-
-  std::vector<std::vector<schema::QuantParamT>> input_quant_params() const;
-
-  void AddOutputQuantParam(const std::vector<schema::QuantParamT> &quant_param);
-
-  std::vector<std::vector<schema::QuantParamT>> output_quant_params() const;
-
-  void set_quant_type(const schema::QuantType &quant_type);
-
-  schema::QuantType quant_type() const;
+  // NOTE:shield
+  //
+  //  void set_input_quant_params(const std::vector<std::vector<schema::QuantParamT>> &input_quant_param);
+  //
+  //  void set_input_quant_param(const size_t &index, const std::vector<schema::QuantParamT> &input_quant_param);
+  //
+  //  void set_output_quant_params(const std::vector<std::vector<schema::QuantParamT>> &output_quant_param);
+  //
+  //  void set_output_quant_param(const size_t &index, const std::vector<schema::QuantParamT> &output_quant_param);
+  //
+  //  bool IsInputQuantParamsInited();
+  //
+  //  bool IsOutputQuantParamsInited();
+  //
+  //  void ClearInputOutputQuantParam();
+  //
+  //  void AddInputQuantParam(const std::vector<schema::QuantParamT> &quant_param);
+  //
+  //  std::vector<std::vector<schema::QuantParamT>> input_quant_params() const;
+  //
+  //  void AddOutputQuantParam(const std::vector<schema::QuantParamT> &quant_param);
+  //
+  //  std::vector<std::vector<schema::QuantParamT>> output_quant_params() const;
+  //
+  //  void set_quant_type(const schema::QuantType &quant_type);
+  //
+  //  schema::QuantType quant_type() const;
 
   virtual int InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs);
 
@@ -133,11 +134,12 @@ class PrimitiveC : public mindspore::Primitive {
 
   static std::shared_ptr<PrimitiveC> Create(const Primitive &prim, const std::vector<AnfNodePtr> &inputs,
                                             const schema::QuantType &quantType);
-  void PopulaterQuantParam(const Primitive &prim, const std::vector<AnfNodePtr> &inputs);
-  void FillDefaultInputQuantParamIfNeed(const size_t &inputSize);
-  void PopulaterInputQuantParam(const Primitive &prim, const std::vector<AnfNodePtr> &inputs,
-                                bool narrowRangeQuantParam, int32_t numbitsRangeQuantParam);
-  void PopulaterOutputQuantParam(const Primitive &prim, bool narrowRangeQuantParam, int32_t numbitsRangeQuantParam);
+  // NOTE:shield
+  //  void PopulaterQuantParam(const Primitive &prim, const std::vector<AnfNodePtr> &inputs);
+  //  void FillDefaultInputQuantParamIfNeed(const size_t &inputSize);
+  //  void PopulaterInputQuantParam(const Primitive &prim, const std::vector<AnfNodePtr> &inputs,
+  //                                bool narrowRangeQuantParam, int32_t numbitsRangeQuantParam);
+  //  void PopulaterOutputQuantParam(const Primitive &prim, bool narrowRangeQuantParam, int32_t numbitsRangeQuantParam);
   static void CalFloatScopeByMeanAndStddev(const double &mean, const double &stdDev, float *mMin, float *mMax);
 
  protected:
@@ -145,9 +147,10 @@ class PrimitiveC : public mindspore::Primitive {
 
  protected:
   schema::PrimitiveT *primitive_ = nullptr;
-  std::vector<std::vector<schema::QuantParamT>> input_quant_param_;
-  std::vector<std::vector<schema::QuantParamT>> output_quant_param_;
-  schema::QuantType quant_type_{schema::QuantType_QUANT_NONE};
+  // NOTE:shield
+  //  std::vector<std::vector<schema::QuantParamT>> input_quant_param_;
+  //  std::vector<std::vector<schema::QuantParamT>> output_quant_param_;
+  //  schema::QuantType quant_type_{schema::QuantType_QUANT_NONE};
   bool infer_flag_ = true;
 };
 std::shared_ptr<PrimitiveC> GetReturnPrim();
@@ -176,7 +179,7 @@ class PrimitiveC {
   void set_quant_type(schema::QuantType quant_type);
   schema::QuantType quant_type() const;
 
-  template <typename T, typename = std::enable_if<std::is_base_of<PrimitiveC, T>::value>>
+  template <typename T, typename = std::enable_if<std::is_base_of<PrimitiveC, T>::value> >
   static PrimitiveC *NewPrimitiveC(const schema::Primitive *primitive) {
     auto primc = new (std::nothrow) T();
     if (primc == nullptr) {

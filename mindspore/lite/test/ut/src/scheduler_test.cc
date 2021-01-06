@@ -45,8 +45,8 @@ TEST_F(SchedulerTest, TestConstructSubGraphsTwoBranch) {
   split->primitive = std::make_unique<mindspore::schema::PrimitiveT>();
   split->primitive->value.type = mindspore::schema::PrimitiveType_Split;
   auto primitive = new mindspore::schema::SplitT;
-  primitive->numberSplit = 2;
-  primitive->splitDim = 3;
+  primitive->output_num = 2;
+  primitive->axis = 3;
   split->primitive->value.value = primitive;
   split->name = "split";
 
@@ -188,8 +188,8 @@ TEST_F(SchedulerTest, TestConstructSubGraphsThreeBranch) {
   split->primitive = std::make_unique<mindspore::schema::PrimitiveT>();
   split->primitive->value.type = mindspore::schema::PrimitiveType_Split;
   auto primitive = new mindspore::schema::SplitT;
-  primitive->numberSplit = 3;
-  primitive->splitDim = 3;
+  primitive->output_num = 3;
+  primitive->axis = 3;
   split->primitive->value.value = primitive;
   split->name = "split";
 

@@ -76,7 +76,7 @@ int Sub::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::Fl
 }
 
 PrimitiveC *SubCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Sub>(primitive); }
-Registry SubRegistry(schema::PrimitiveType_Sub, SubCreator);
+// Registry SubRegistry(schema::PrimitiveType_Sub, SubCreator);
 
 #endif
 

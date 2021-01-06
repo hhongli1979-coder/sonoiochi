@@ -91,7 +91,7 @@ int Flatten::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
   return RET_OK;
 }
 PrimitiveC *FlattenCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Flatten>(primitive); }
-Registry FlattenRegistry(schema::PrimitiveType_Flatten, FlattenCreator);
+// Registry FlattenRegistry(schema::PrimitiveType_Flatten, FlattenCreator);
 #endif
 
 }  // namespace lite

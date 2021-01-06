@@ -49,7 +49,7 @@ int Add::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs
       return RET_ERROR;
     }
   }
-  PopulaterQuantParam(prim, inputs);
+  //  PopulaterQuantParam(prim, inputs);  // NOTE:shield
   return RET_OK;
 }
 
@@ -70,7 +70,7 @@ int Add::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::Fl
 int Add::GetActivationType() const { return this->primitive_->value_as_Add()->activationType(); }
 
 PrimitiveC *AddCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Add>(primitive); }
-Registry AddRegistry(schema::PrimitiveType_Add, AddCreator);
+// Registry AddRegistry(schema::PrimitiveType_Add, AddCreator);
 #endif
 
 }  // namespace lite

@@ -103,8 +103,8 @@ TEST_F(NetworkTest, tuning_layer) {
     node->primitive->value.type = schema::PrimitiveType_MatMul;
     auto primitive = new schema::MatMulT;
     ASSERT_NE(primitive, nullptr);
-    primitive->transposeA = false;
-    primitive->transposeB = true;
+    primitive->transpose_a = false;
+    primitive->transpose_b = true;
     node->primitive->value.value = primitive;
     node->name = "MatMul1";
     meta_graph->nodes.emplace_back(std::move(node));
@@ -154,8 +154,8 @@ TEST_F(NetworkTest, tuning_layer) {
     node->primitive->value.type = schema::PrimitiveType_MatMul;
     auto primitive = new schema::MatMulT;
     ASSERT_NE(primitive, nullptr);
-    primitive->transposeA = true;
-    primitive->transposeB = false;
+    primitive->transpose_a = true;
+    primitive->transpose_b = false;
     node->primitive->value.value = primitive;
     node->name = "MatMul2";
     meta_graph->nodes.emplace_back(std::move(node));

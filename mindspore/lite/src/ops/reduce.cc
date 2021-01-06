@@ -138,7 +138,7 @@ int Reduce::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers:
 }
 
 PrimitiveC *ReduceCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Reduce>(primitive); }
-Registry ReduceRegistry(schema::PrimitiveType_Reduce, ReduceCreator);
+// Registry ReduceRegistry(schema::PrimitiveType_Reduce, ReduceCreator);
 #endif
 
 namespace {

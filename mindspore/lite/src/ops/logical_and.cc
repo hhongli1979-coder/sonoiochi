@@ -36,7 +36,7 @@ int LogicalAnd::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuff
 PrimitiveC *LogicalAndCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<LogicalAnd>(primitive);
 }
-Registry LogicalAndRegistry(schema::PrimitiveType_LogicalAnd, LogicalAndCreator);
+// Registry LogicalAndRegistry(schema::PrimitiveType_LogicalAnd, LogicalAndCreator);
 #endif
 
 }  // namespace lite

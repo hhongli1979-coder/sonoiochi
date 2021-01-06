@@ -51,7 +51,7 @@ int PReLU::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::
 }
 
 PrimitiveC *PReLUCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<PReLU>(primitive); }
-Registry PReLURegistry(schema::PrimitiveType_PReLU, PReLUCreator);
+// Registry PReLURegistry(schema::PrimitiveType_PReLU, PReLUCreator);
 
 #endif
 

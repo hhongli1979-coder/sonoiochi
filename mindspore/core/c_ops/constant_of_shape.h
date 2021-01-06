@@ -36,6 +36,8 @@ class ConstantOfShape : public PrimitiveC {
   std::vector<float> get_value() const;
 };
 
+AbstractBasePtr ConstantOfShapeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const std::vector<AbstractBasePtr> &input_args);
 using PrimConstantOfShapePtr = std::shared_ptr<ConstantOfShape>;
 }  // namespace mindspore
 

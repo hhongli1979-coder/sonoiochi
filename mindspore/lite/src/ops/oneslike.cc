@@ -69,7 +69,7 @@ int OnesLike::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffer
 PrimitiveC *OnesLikeCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<OnesLike>(primitive);
 }
-Registry OnesLikeRegistry(schema::PrimitiveType_OnesLike, OnesLikeCreator);
+// Registry OnesLikeRegistry(schema::PrimitiveType_OnesLike, OnesLikeCreator);
 #endif
 int OnesLike::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
   Tensor *x = inputs_.at(0);

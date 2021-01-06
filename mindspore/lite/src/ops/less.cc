@@ -35,7 +35,7 @@ int Less::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::F
 }
 
 PrimitiveC *LessCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Less>(primitive); }
-Registry LessRegistry(schema::PrimitiveType_Less, LessCreator);
+// Registry LessRegistry(schema::PrimitiveType_Less, LessCreator);
 
 #endif
 

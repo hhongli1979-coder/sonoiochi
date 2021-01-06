@@ -16,78 +16,55 @@
 
 #include "tools/converter/parser/onnx/onnx_pool_parser.h"
 #include <memory>
+#include <vector>
+#include "c_ops/fusion/avg_pool_fusion.h"
+#include "c_ops/fusion/max_pool_fusion.h"
 
 namespace mindspore {
 namespace lite {
-lite::PrimitiveC *OnnxPoolParser::ParseLitePrimitive(const onnx::GraphProto &onnx_graph,
-                                                     const onnx::NodeProto &onnx_node) {
-  MS_LOG(DEBUG) << "onnx PoolParser";
-  auto attr = std::make_unique<schema::PoolingT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
-    return nullptr;
-  }
-
-  attr->format = schema::Format::Format_NCHW;
-  const auto &pool_type = onnx_node.op_type();
-  if (pool_type == "MaxPool") {
-    attr->poolingMode = schema::PoolMode_MAX_POOLING;
-    attr->global = false;
-  } else if (pool_type == "AveragePool") {
-    attr->poolingMode = schema::PoolMode_MEAN_POOLING;
-    attr->global = false;
-  } else if (pool_type == "GlobalMaxPool") {
-    attr->poolingMode = schema::PoolMode_MAX_POOLING;
-    attr->global = true;
-  } else if (pool_type == "GlobalAveragePool") {
-    attr->poolingMode = schema::PoolMode_MEAN_POOLING;
-    attr->global = true;
-  } else if (pool_type == "Int8AveragePool") {
-    attr->poolingMode = schema::PoolMode_MEAN_POOLING;
-    attr->global = false;
-  } else {
-    MS_LOG(ERROR) << "Pooling param`s PoolingMode is not MAX either AVE. MindSpore support MAX and AVE only.";
-    return nullptr;
-  }
-
-  attr->roundMode = schema::RoundMode_FLOOR;
-  attr->strideW = 1;
-  attr->strideH = 1;
+mindspore::PrimitiveC *OnnxPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  mindspore::RoundMode roundMode = mindspore::RoundMode::FLOOR;
+  mindspore::PadMode padMode = mindspore::PadMode::VALID;
+  mindspore::Format format = mindspore::Format::NCHW;
+  std::vector<int64_t> kernels;
+  std::vector<int64_t> strides;
+  std::vector<int64_t> pads;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "kernel_shape") {
       if (onnx_node_attr.ints_size() == 2) {
-        attr->windowH = static_cast<int32_t>(onnx_node_attr.ints(0));
-        attr->windowW = static_cast<int32_t>(onnx_node_attr.ints(1));
+        kernels.push_back(onnx_node_attr.ints(0));
+        kernels.push_back(onnx_node_attr.ints(1));
       }
     }
     if (attribute_name == "strides") {
       if (onnx_node_attr.ints_size() == 2) {
-        attr->strideH = static_cast<int32_t>(onnx_node_attr.ints(0));
-        attr->strideW = static_cast<int32_t>(onnx_node_attr.ints(1));
+        strides.push_back(onnx_node_attr.ints(0));
+        strides.push_back(onnx_node_attr.ints(1));
       }
     }
     if (attribute_name == "auto_pad") {
       if (onnx_node_attr.s() == "SAME_UPPER") {
-        attr->padMode = schema::PadMode_SAME_UPPER;
+        padMode = mindspore::PadMode::SAME;
       } else if (onnx_node_attr.s() == "SAME_LOWER") {
-        attr->padMode = schema::PadMode_SAME_LOWER;
+        MS_LOG(ERROR) << "PadMode_SAME_LOWER is not supported now";
+        return nullptr;
       }
     }
     if (attribute_name == "pads") {
       if (onnx_node_attr.ints_size() == 4) {
-        attr->padMode = schema::PadMode_CAFFE;
-        attr->padUp = static_cast<int32_t>(onnx_node_attr.ints(0));
-        attr->padDown = static_cast<int32_t>(onnx_node_attr.ints(2));
-        attr->padLeft = static_cast<int32_t>(onnx_node_attr.ints(1));
-        attr->padRight = static_cast<int32_t>(onnx_node_attr.ints(3));
+        padMode = mindspore::PadMode::PAD;
+        pads.push_back(onnx_node_attr.ints(0));
+        pads.push_back(onnx_node_attr.ints(2));
+        pads.push_back(onnx_node_attr.ints(1));
+        pads.push_back(onnx_node_attr.ints(3));
       }
     }
     if (attribute_name == "ceil_mode") {
       if (onnx_node_attr.i() == 0) {
-        attr->roundMode = schema::RoundMode_FLOOR;
+        roundMode = mindspore::RoundMode::FLOOR;
       } else {
-        attr->roundMode = schema::RoundMode_CEIL;
+        roundMode = mindspore::RoundMode::CEIL;
       }
     }
     if (attribute_name == "dilations") {
@@ -96,14 +73,54 @@ lite::PrimitiveC *OnnxPoolParser::ParseLitePrimitive(const onnx::GraphProto &onn
     }
   }
 
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "new primitive failed";
+  if (strides.empty()) {
+    strides.push_back(1);
+    strides.push_back(1);
+  }
+
+  const auto &pool_type = onnx_node.op_type();
+  if (pool_type == "MaxPool" || pool_type == "GlobalMaxPool") {
+    auto primitive_c = new (std::nothrow) mindspore::MaxPoolFusion;
+    if (primitive_c == nullptr) {
+      MS_LOG(ERROR) << "new MaxPoolFusion failed";
+      return nullptr;
+    }
+    primitive_c->set_pad_mode(padMode);
+    primitive_c->set_kernel_size(kernels);
+    primitive_c->set_strides(strides);
+    primitive_c->set_format(format);
+    primitive_c->set_pad(pads);
+    primitive_c->set_round_mode(roundMode);
+    if (pool_type == "GlobalMaxPool") {
+      primitive_c->set_global(true);
+    } else {
+      primitive_c->set_global(false);
+    }
+    //    primitive_c->set_activation_type()?
+    return primitive_c;
+  } else if (pool_type == "AveragePool" || pool_type == "GlobalAveragePool" || pool_type == "Int8AveragePool") {
+    auto primitive_c = new (std::nothrow) mindspore::AvgPoolFusion;
+    if (primitive_c == nullptr) {
+      MS_LOG(ERROR) << "new AvgPoolFusion failed";
+      return nullptr;
+    }
+    primitive_c->set_pad_mode(padMode);
+    primitive_c->set_kernel_size(kernels);
+    primitive_c->set_strides(strides);
+    primitive_c->set_format(format);
+    primitive_c->set_pad(pads);
+    primitive_c->set_round_mode(roundMode);
+    if (pool_type == "GlobalAveragePool") {
+      primitive_c->set_global(true);
+    } else {
+      primitive_c->set_global(false);
+    }
+    //    primitive_c->set_activation_type()?
+    return primitive_c;
+  } else {
+    MS_LOG(ERROR) << "Pooling param`s PoolingMode is not MAX either AVE. MindSpore support MAX and AVE only.";
     return nullptr;
   }
-  primitive->value.type = schema::PrimitiveType_Pooling;
-  primitive->value.value = attr.release();
-  return PrimitiveC::Create(primitive.release());
 }
 
 OnnxNodeRegistrar g_onnxMaxPoolParser("MaxPool", new OnnxPoolParser());

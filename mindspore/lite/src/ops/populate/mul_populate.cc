@@ -14,26 +14,28 @@
  * limitations under the License.
  */
 
-#include "src/ops/mul.h"
-#include "nnacl/arithmetic_common.h"
 #include "src/ops/primitive_c.h"
+#include "nnacl/arithmetic.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/ops/populate/arithmetic_populate.h"
 
 namespace mindspore {
 namespace lite {
-
-OpParameter *PopulateMulParameter(const mindspore::lite::PrimitiveC *primitive) {
-  ArithmeticParameter *param = PopulateArithmeticCommonPara(primitive);
+namespace {
+OpParameter *PopulateMulParameter(const void *prim) {
+  ArithmeticParameter *param = PopulateArithmeticCommonPara(prim);
   if (param == nullptr) {
     MS_LOG(ERROR) << "PopulateArithmeticCommonPara failed.";
     return nullptr;
   }
-  param->activation_type_ = reinterpret_cast<const mindspore::lite::Mul *>(primitive)->GetActivationType();
+  auto *primitive = static_cast<const schema::Primitive *>(prim);
+  param->op_parameter_.type_ = primitive->value_type();
+  // auto mul_prim = primitive->value_as_Mul();
+  // param->activation_type_ = mul_prim->activationType();
   return reinterpret_cast<OpParameter *>(param);
 }
+}  // namespace
 
-Registry MulParameterRegistry(schema::PrimitiveType_Mul, PopulateMulParameter);
-
+Registry g_mulParameterRegistry(schema::PrimitiveType_Mul, PopulateMulParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

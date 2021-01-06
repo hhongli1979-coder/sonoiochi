@@ -36,7 +36,7 @@ int FloorDiv::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffer
 PrimitiveC *FloorDivCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<FloorDiv>(primitive);
 }
-Registry FloorDivRegistry(schema::PrimitiveType_FloorDiv, FloorDivCreator);
+// Registry FloorDivRegistry(schema::PrimitiveType_FloorDiv, FloorDivCreator);
 #endif
 
 }  // namespace lite

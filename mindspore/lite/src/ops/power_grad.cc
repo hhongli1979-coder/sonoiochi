@@ -85,7 +85,7 @@ int PowerGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffe
 PrimitiveC *PowerGradCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<PowerGrad>(primitive);
 }
-Registry PowerGradRegistry(schema::PrimitiveType_PowerGrad, PowerGradCreator);
+// Registry PowerGradRegistry(schema::PrimitiveType_PowerGrad, PowerGradCreator);
 #endif
 }  // namespace lite
 }  // namespace mindspore

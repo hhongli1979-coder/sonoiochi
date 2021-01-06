@@ -1,0 +1,43 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "src/common/prim_util.h"
+#include "src/common/version_manager.h"
+#include "schema/model_generated.h"
+#include "schema/model_v0_generated.h"
+
+namespace mindspore {
+namespace lite {
+int GetPrimitiveType(const void* primitive) {
+  int value_type;
+  if (VersionManager::GetInstance()->GetSchemaVersion() == SCHEMA_V0) {
+    value_type = static_cast<const schema::v0::Primitive *>(primitive)->value_type();
+  } else {
+    value_type = static_cast<const schema::Primitive *>(primitive)->value_type();
+  }
+  return value_type;
+}
+
+const char *PrimitiveTypeName(int type) {
+  if (VersionManager::GetInstance()->GetSchemaVersion() == SCHEMA_V0) {
+    return schema::v0::EnumNamePrimitiveType(static_cast<schema::v0::PrimitiveType>(type));
+  }
+  return schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(type));
+}
+
+int GenPrimVersionKey(int primitive_type, int schema_version) { return primitive_type * 10 + schema_version; }
+}  // namespace lite
+}  // namespace mindspore

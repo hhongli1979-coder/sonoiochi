@@ -70,7 +70,7 @@ int SmoothL1LossGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, fl
 PrimitiveC *SmoothL1LossGradCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<SmoothL1LossGrad>(primitive);
 }
-Registry SmoothL1LossGradRegistry(schema::PrimitiveType_SmoothL1LossGrad, SmoothL1LossGradCreator);
+// Registry SmoothL1LossGradRegistry(schema::PrimitiveType_SmoothL1LossGrad, SmoothL1LossGradCreator);
 #endif
 
 int SmoothL1LossGrad::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs) {

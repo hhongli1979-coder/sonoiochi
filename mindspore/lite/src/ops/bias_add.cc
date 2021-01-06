@@ -70,7 +70,7 @@ int BiasAdd::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
 }
 
 PrimitiveC *BiasAddCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<BiasAdd>(primitive); }
-Registry BiasAddRegistry(schema::PrimitiveType_BiasAdd, BiasAddCreator);
+// Registry BiasAddRegistry(schema::PrimitiveType_BiasAdd, BiasAddCreator);
 #endif
 
 }  // namespace lite

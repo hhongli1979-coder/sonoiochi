@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 #ifndef PRIMITIVE_WRITEABLE
 PrimitiveC *CeilCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Ceil>(primitive); }
-Registry CeilRegistry(schema::PrimitiveType_Ceil, CeilCreator);
+// Registry CeilRegistry(schema::PrimitiveType_Ceil, CeilCreator);
 #endif
 
 }  // namespace lite

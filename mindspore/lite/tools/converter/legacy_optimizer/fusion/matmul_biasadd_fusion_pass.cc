@@ -99,13 +99,13 @@ STATUS MatMulBiasAddFusionPass::DoFusion(MetaGraphT *graph, const std::string &p
     MS_LOG(ERROR) << "new FullConnectionT node failed";
     return RET_ERROR;
   }
-  fcAttr->hasBias = true;
+  fcAttr->has_bias = true;
   fcAttr->axis = 1;
   MS_ASSERT(matMulNode->primitive != nullptr);
   MS_ASSERT(matMulNode->primitive->value != nullptr);
   MS_ASSERT(matMulNode->primitive->value.AsMatMul() != nullptr);
-  transA = matMulNode->primitive->value.AsMatMul()->transposeA;
-  transB = matMulNode->primitive->value.AsMatMul()->transposeB;
+  transA = matMulNode->primitive->value.AsMatMul()->transpose_a;
+  transB = matMulNode->primitive->value.AsMatMul()->transpose_b;
   matMulNode->primitive->value.type = schema::PrimitiveType_FullConnection;
   matMulNode->primitive->value.value = fcAttr.release();
 
@@ -155,7 +155,10 @@ STATUS MatMulBiasAddFusionPass::InsertTransposeNode(MetaGraphT *graph, const std
       MS_LOG(ERROR) << "new transposeParam failed";
       return RET_ERROR;
     }
+<<<<<<< HEAD
     transposeParam->perm = {1, 0};
+=======
+>>>>>>> 25a9002ca... IR unify| commits merge to one
     transNode->primitive->value.value = transposeParam.release();
     matmulOpIter =
       InsertNode(graph, matmulOpIter, kBefore, needInsertIdx, std::move(transNode), &errorCode, TransposeOpCopyer);

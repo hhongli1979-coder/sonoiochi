@@ -75,7 +75,7 @@ int Dropout::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
 float Dropout::GetRatio() const { return this->primitive_->value_as_Dropout()->ratio(); }
 
 PrimitiveC *DropoutCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Dropout>(primitive); }
-Registry DropoutRegistry(schema::PrimitiveType_Dropout, DropoutCreator);
+// Registry DropoutRegistry(schema::PrimitiveType_Dropout, DropoutCreator);
 #endif
 int Dropout::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
   MS_ASSERT(this->primitive_ != nullptr);

@@ -108,7 +108,7 @@ int TensorListFromTensor::UnPackToFlatBuilder(const schema::Primitive *primitive
 PrimitiveC *TensorListFromTensorCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<TensorListFromTensor>(primitive);
 }
-Registry TensorListFromTensorRegistry(schema::PrimitiveType_TensorListFromTensor, TensorListFromTensorCreator);
+// Registry TensorListFromTensorRegistry(schema::PrimitiveType_TensorListFromTensor, TensorListFromTensorCreator);
 #endif
 
 int TensorListFromTensor::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) {

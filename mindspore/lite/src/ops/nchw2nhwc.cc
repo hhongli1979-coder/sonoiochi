@@ -36,7 +36,7 @@ int Nchw2Nhwc::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffe
 PrimitiveC *Nchw2NhwcCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<Nchw2Nhwc>(primitive);
 }
-Registry Nchw2NhwcRegistry(schema::PrimitiveType_Nchw2Nhwc, Nchw2NhwcCreator);
+// Registry Nchw2NhwcRegistry(schema::PrimitiveType_Nchw2Nhwc, Nchw2NhwcCreator);
 #endif
 
 int Nchw2Nhwc::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) {

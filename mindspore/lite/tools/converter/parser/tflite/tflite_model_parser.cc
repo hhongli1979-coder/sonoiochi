@@ -22,8 +22,8 @@
 #include "src/param_value_lite.h"
 #include "src/common/file_utils.h"
 
-namespace mindspore::lite {
-
+namespace mindspore {
+namespace lite {
 std::unique_ptr<tflite::ModelT> TfliteModelParser::ReadTfliteModel(const char *model_path) {
   size_t size = 0;
   tflite_model_buf_ = ReadFile(model_path, &size);
@@ -98,24 +98,33 @@ STATUS TfliteModelParser::ConvertOps() {
       status = (status == RET_OK ? RET_NOT_FIND_OP : status);
       continue;
     }
-
     if (status != RET_OK) {
       continue;
     }
 
-    auto primitiveC = node_parser->ParseLitePrimitive(op, tflite_model_);
-    if (primitiveC == nullptr) {
-      MS_LOG(ERROR) << "parse node " << op_name << " parser failed";
-      continue;
+    std::vector<AnfNodePtr> op_inputs;
+    auto lite_primc = node_parser->ParseLitePrimitive(op, tflite_model_);
+    if (lite_primc != nullptr) {
+      MS_LOG(ERROR) << "lite_primC: parse node " << op_name;
+      op_inputs = {NewValueNode(std::shared_ptr<lite::PrimitiveC>(lite_primc))};
+    } else {
+      auto ms_primc = node_parser->Parse(op, tflite_model_);
+      if (ms_primc != nullptr) {
+        MS_LOG(ERROR) << "  ms_primC: parse node " << op_name;
+        op_inputs = {NewValueNode(std::shared_ptr<mindspore::PrimitiveC>(ms_primc))};
+      } else {
+        MS_LOG(ERROR) << "both lite_primC and ms_primC parse failed for node: " << op_name;
+        return RET_ERROR;
+      }
     }
 
-    status = ConvertOpQuantParams(op.get(), primitiveC);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "convert " << op_name << " quant param failed.";
-      continue;
-    }
+    // NOTE:shield
+    //    status = ConvertOpQuantParams(op.get(), primitiveC);
+    //    if (status != RET_OK) {
+    //      MS_LOG(ERROR) << "convert " << op_name << " quant param failed.";
+    //      continue;
+    //    }
 
-    std::vector<AnfNodePtr> op_inputs = {NewValueNode(std::shared_ptr<lite::PrimitiveC>(primitiveC))};
     // parse inputs
     for (int i = 0; i < static_cast<int>(op->inputs.size()); i++) {
       auto input_idx = op->inputs.at(i);
@@ -256,7 +265,7 @@ STATUS TfliteModelParser::ConvertOpQuantParams(const tflite::OperatorT *op, lite
       MS_LOG(ERROR) << "set input tensor quant param failed.";
       return status;
     }
-    primitive_c->AddInputQuantParam(quant_params);
+    //    primitive_c->AddInputQuantParam(quant_params);  // NOTE:shield
   }
   for (auto output_idx : op->outputs) {
     if (output_idx < 0) {
@@ -269,7 +278,7 @@ STATUS TfliteModelParser::ConvertOpQuantParams(const tflite::OperatorT *op, lite
       MS_LOG(ERROR) << "set output tensor quant param failed.";
       return status;
     }
-    primitive_c->AddOutputQuantParam(quant_params);
+    //    primitive_c->AddOutputQuantParam(quant_params);  // NOTE:shield
   }
   return RET_OK;
 }
@@ -450,4 +459,5 @@ MetaGraphT *TfliteModelParser::ParseToFb(const std::string &model_file, const st
                                          const QuantType &quant_type) {
   return nullptr;
 }
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

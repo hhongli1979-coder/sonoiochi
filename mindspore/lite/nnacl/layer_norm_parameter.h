@@ -25,6 +25,7 @@ typedef struct LayerNormParameter {
   OpParameter op_parameter_;
   float epsilon_;
   enum ElementwiseMode elementwise_mode_;
+  bool elementwise_affine_;
   // shape correlative
   int normalized_shape_[8];
   int normalized_dims_;

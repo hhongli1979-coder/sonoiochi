@@ -17,21 +17,25 @@
 #include "src/ops/add.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
-#include "nnacl/arithmetic_common.h"
+#include "nnacl/arithmetic.h"
 #include "src/ops/populate/arithmetic_populate.h"
 
 namespace mindspore {
 namespace lite {
-OpParameter *PopulateAddParameter(const mindspore::lite::PrimitiveC *primitive) {
-  ArithmeticParameter *param = PopulateArithmeticCommonPara(primitive);
+namespace {
+OpParameter *PopulateAddParameter(const void *prim) {
+  ArithmeticParameter *param = PopulateArithmeticCommonPara(prim);
   if (param == nullptr) {
     MS_LOG(ERROR) << "PopulateArithmeticCommonPara failed.";
     return nullptr;
   }
-  param->activation_type_ = reinterpret_cast<const mindspore::lite::Add *>(primitive)->GetActivationType();
+  auto *primitive = static_cast<const schema::Primitive *>(prim);
+  param->op_parameter_.type_ = primitive->value_type();
+  auto add_prim = primitive->value_as_Add();
+  param->activation_type_ = add_prim->activationType();
   return reinterpret_cast<OpParameter *>(param);
 }
-Registry AddParameterRegistry(schema::PrimitiveType_Add, PopulateAddParameter);
-
+}  // namespace
+Registry g_addParameterRegistry(schema::PrimitiveType_Add, PopulateAddParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

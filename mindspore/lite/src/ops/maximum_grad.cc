@@ -68,7 +68,7 @@ int MaximumGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuf
 PrimitiveC *MaximumGradCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<MaximumGrad>(primitive);
 }
-Registry MaximumGradRegistry(schema::PrimitiveType_MaximumGrad, MaximumGradCreator);
+// Registry MaximumGradRegistry(schema::PrimitiveType_MaximumGrad, MaximumGradCreator);
 
 #endif
 int MaximumGrad::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

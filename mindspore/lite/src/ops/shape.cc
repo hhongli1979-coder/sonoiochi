@@ -63,7 +63,7 @@ int Shape::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::
   return RET_OK;
 }
 PrimitiveC *ShapeCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Shape>(primitive); }
-Registry ShapeRegistry(schema::PrimitiveType_Shape, ShapeCreator);
+// Registry ShapeRegistry(schema::PrimitiveType_Shape, ShapeCreator);
 #endif
 
 }  // namespace lite

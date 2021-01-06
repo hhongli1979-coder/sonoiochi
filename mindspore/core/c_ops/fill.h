@@ -16,6 +16,9 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_FILL_H_
 #define MINDSPORE_CORE_C_OPS_FILL_H_
+#include <vector>
+#include <memory>
+
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -29,6 +32,10 @@ class Fill : public PrimitiveC {
   MS_DECLARE_PARENT(Fill, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr FillInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
+using PrimFillPtr = std::shared_ptr<Fill>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_FILL_H_

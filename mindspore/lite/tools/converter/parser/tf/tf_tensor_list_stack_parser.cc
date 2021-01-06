@@ -22,60 +22,48 @@
 
 namespace mindspore {
 namespace lite {
-STATUS TFTensorListStackParser::Parse(const tensorflow::NodeDef &tf_op,
-                                      const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                      PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) {
-  MS_LOG(INFO) << "TF TensorListStackParser";
-  if (primitiveC == nullptr || output_size == nullptr) {
-    MS_LOG(ERROR) << "primitiveC is nullptr";
-    return RET_NULL_PTR;
-  }
 
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "New PrimitiveT failed";
-    return RET_NULL_PTR;
-  }
-  auto attr = std::make_unique<schema::TensorListStackT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new attr failed";
-    return RET_NULL_PTR;
-  }
+mindspore::PrimitiveC *TFTensorListStackParser::ParseMS(
+  const tensorflow::NodeDef &tf_op, const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+  PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) {
+  //  MS_LOG(INFO) << "TF TensorListStackParser";
+  //  auto primitive = new (std::nothrow) mindspore::TensorListStack;
+  //  if (primitive == nullptr) {
+  //    MS_LOG(ERROR) << "New TensorListStack failed";
+  //    return nullptr;
+  //  }
+  //
+  //  tensorflow::AttrValue attr_value;
+  //  if (!TensorFlowUtils::FindAttrValue(tf_op, "element_dtype", &attr_value)) {
+  //    MS_LOG(ERROR) << "The element_dtype attr should be specified";
+  //    return nullptr;
+  //  }
+  //  auto type = TensorFlowUtils::GetTFDataType(attr_value.type());
+  //  if (type == kTypeUnknown) {
+  //    MS_LOG(ERROR) << "tensor_list_stack element_dtype must be known type";
+  //    return nullptr;
+  //  }
+  //  primitive->set_element_dtype((int64_t)(type));
+  //
+  //  if (!TensorFlowUtils::FindAttrValue(tf_op, "num_elements", &attr_value)) {
+  //    MS_LOG(ERROR) << "The element_dtype attr should be specified";
+  //    return nullptr;
+  //  }
+  //  primitive->set_num_elements(attr_value.i());
+  //
+  //  *output_size = 1;
+  //  for (int i = 0; i < 2; ++i) {
+  //    auto status = AddOpInput(tf_op, i, inputs);
+  //    if (status != RET_OK) {
+  //      return nullptr;
+  //    }
+  //  }
+  //  return primitive;
 
-  tensorflow::AttrValue attr_value;
-  if (!TensorFlowUtils::FindAttrValue(tf_op, "element_dtype", &attr_value)) {
-    MS_LOG(ERROR) << "The element_dtype attr should be specified";
-    return RET_ERROR;
-  }
-  auto type = TensorFlowUtils::GetTFDataType(attr_value.type());
-  if (type == kTypeUnknown) {
-    MS_LOG(ERROR) << "tensor_list_stack element_dtype must be known type";
-    return RET_ERROR;
-  }
-  attr->elementDType = type;
-
-  if (!TensorFlowUtils::FindAttrValue(tf_op, "num_elements", &attr_value)) {
-    MS_LOG(ERROR) << "The element_dtype attr should be specified";
-    return RET_ERROR;
-  }
-  attr->numElements = attr_value.i();
-
-  primitive->value.type = schema::PrimitiveType_TensorListStack;
-  primitive->value.value = attr.release();
-  *primitiveC = PrimitiveC::Create(primitive.release());
-  if (*primitiveC == nullptr) {
-    MS_LOG(ERROR) << "primitiveC is nullptr";
-    return RET_ERROR;
-  }
-
-  *output_size = 1;
-  auto status = AddOpInput(tf_op, 0, inputs);
-  if (status != RET_OK) {
-    return status;
-  }
-  status = AddOpInput(tf_op, 1, inputs);
-  return status;
+  MS_LOG(ERROR) << "TensorListStack is not supported";
+  return nullptr;
 }
+
 TFNodeRegistrar g_tfTensorListStackParser("TensorListStack", new TFTensorListStackParser());
 }  // namespace lite
 }  // namespace mindspore

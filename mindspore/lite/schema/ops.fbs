@@ -13,147 +13,20 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+include "ops_types.fbs";
 
 namespace mindspore.schema;
-
-enum ResizeMethod: byte {
-    UNKNOW = -1,
-    LINEAR = 0,
-    NEAREST = 1,
-    CUBIC = 2
-}
-
-enum CoordinateTransformMode: byte {
-    COMMON = 0,
-    HALF_PIXEL = 1,
-    PYTORCH_HALF_PIXEL = 2,
-    TF_HALF_PIXEL = 3,
-    TF_CROP_AND_RESIZE = 4,
-    ALIGN_CORNERS = 5,
-    ASYMMETRIC = 6,
-    ALIGN_CORNERS_WITH_HALF_PIEXL = 7
-}
-
-enum NearestMode : byte {
-    NORMAL = 0,
-    ROUND_HALF_DOWN = 1,
-    ROUND_HALF_UP = 2,
-    FLOOR = 3,
-    CEIL = 4
-}
-
-enum Format : int {
-    NCHW = 0,
-    NHWC,
-    NHWC4,
-    HWKC,
-    HWCK,
-    KCHW,
-    CKHW,
-    KHWC,
-    CHWK,
-    HW,
-    HW4,
-    NC,
-    NC4,
-    NC4HW4 = 100,
-    NUM_OF_FORMAT
-}
-
-enum ActivationType : byte {
-    NO_ACTIVATION = 0,
-    RELU = 1,
-    SIGMOID = 2,
-    RELU6 = 3,
-    ELU = 4,
-    LEAKY_RELU = 5,
-    ABS = 6,
-    RELU1 = 7,
-    SOFTSIGN = 8,
-    SOFTPLUS = 9,
-    TANH = 10,
-    SELU = 11,
-    HSWISH = 12,
-    HSIGMOID = 13,
-    THRESHOLDRELU = 14,
-    LINEAR = 15,
-    HARD_TANH = 16,
-    SIGN = 17,
-    SWISH = 18,
-    UNKNOW = 19
-}
-enum ActivationGradType : byte {
-    NO_ACTIVATION = 0,
-    RELU = 1,
-    SIGMOID = 2,
-    RELU6 = 3,
-    ELU = 4,
-    LEAKY_RELU = 5,
-    ABS = 6,
-    RELU1 = 7,
-    SOFTSIGN = 8,
-    SOFTPLUS = 9,
-    TANH = 10,
-    SELU = 11,
-    HSWISH = 12,
-    HSIGMOID = 13,
-    THRESHOLDRELU = 14,
-    LINEAR = 15,
-    UNKNOW = 16
-}
-enum ReduceType : byte {
-    REDUCE_MAX = 0,
-    REDUCE_MEAN = 1,
-    REDUCE_ALL = 2,
-    REDUCE_ANY = 3,
-    REDUCE_LOG_SUM_EXP = 4,
-    REDUCE_PROD = 5,
-    REDUCE_SUM = 6,
-    UNKNOW = 7
-}
-
-enum PoolMode : byte {
-    MAX_POOLING = 0,
-    MEAN_POOLING = 1,
-}
-
-enum EltwiseMode : byte {
-    PROD = 0,
-    SUM = 1,
-    MAXIMUM = 2,
-    UNKNOW = 3
-}
-
-enum PadMode : byte {
-    NOTSET = 0,
-    SAME_UPPER = 1,
-    VALID = 2,
-    CAFFE = 4,
-    SAME_LOWER = 5
-}
-
-enum RoundMode : byte {
-    FLOOR = 0,
-    CEIL = 1
-}
-
-enum PaddingMode : byte {
-    CONSTANT = 0,
-    REFLECT = 1,
-    SYMMETRIC = 2,
-    MODE_RESERVED = 3
-}
-
-enum LshProjectionType : byte {
-    UNKNOWN = 0,
-    SPARSE = 1,
-    DENSE = 2
-}
 
 table Pad {
     paddings: [int];
     paddingMode: PaddingMode;
     constantValue: float;
+}
+
+table PadFusion {
+    paddings: [long];
+    padding_mode: PaddingMode;
+    constant_value: float;
 }
 
 table Maximum {
@@ -168,11 +41,10 @@ table FlattenGrad {
 }
 table Concat {
     axis: int;
-    n: int;  // DEPRECATED
 }
 
-table SoftMax {
-    axis: int = -1;
+table Softmax {
+    axis: [long];
 }
 
 table Activation {
@@ -181,11 +53,14 @@ table Activation {
     min_val: float = -1.0;
     max_val: float = 1.0;
 }
+
+table Relu6 {
+}
+
 table ActivationGrad {
     type: ActivationType = 0;
     alpha: float = 0.2;
 }
-
 
 table Conv2D {
     format: Format = 0;
@@ -207,6 +82,21 @@ table Conv2D {
     activationType: ActivationType = 0;
 }
 
+table Conv2DFusion {
+    format: Format = 0;
+    kernel_size: [long];
+    stride: [long];
+    dilation: [long];
+    pad_mode: PadMode;
+    pad: [long];
+    pad_list: [long];
+    mode: long;
+    group: long;
+    in_channel: long;
+    out_channel: long;
+    activation_type: ActivationType = 0;
+}
+
 table Adder {
     format: Format = 0;
     group: int;
@@ -225,6 +115,19 @@ table Adder {
     dilateH: int;
     hasBias: bool = false;
     activationType: ActivationType = 0;
+}
+
+table AdderFusion {
+    format: Format = 0;
+    kernel_size: [long];
+    stride: [long];
+    dilation: [long];
+    pad_mode: PadMode;
+    pad_list: [long];
+    group: long;
+    in_channel: long;
+    out_channel: long;
+    activation_type: ActivationType = 0;
 }
 
 table Conv2DGradFilter {
@@ -248,6 +151,20 @@ table Conv2DGradFilter {
     activationType: ActivationType = 0;
 }
 
+table Conv2DBackpropFilterFusion {
+    format: Format = 0;
+    kernel_size: [long];
+    stride: [long];
+    dilation: [long];
+    pad_mode: PadMode;
+    pad_list: [long];
+    mode: long;
+    group: long;
+    in_channel: long;
+    out_channel: long;
+    activation_type: ActivationType = 0;
+}
+
 table Conv2DGradInput {
     format: Format = 0;
     group: int;
@@ -269,25 +186,35 @@ table Conv2DGradInput {
     activationType: ActivationType = 0;
 }
 
-table GroupConv2DGradInput {
+table Conv2DBackpropInputFusion {
     format: Format = 0;
-    group: int;
-    channelIn: int;
-    channelOut: int;
-    kernelW: int;
-    kernelH: int;
-    strideW: int;
-    strideH: int;
-    padMode: PadMode;
-    padUp: int;
-    padDown: int;
-    padLeft: int;
-    padRight: int;
-    dilateW: int;
-    dilateH: int;
-    hasBias: bool = false;  // DEPRECATED
-    input_shape: [int];
-    activationType: ActivationType = 0;
+    kernel_size: [long];
+    stride: [long];
+    dilation: [long];
+    pad_mode: PadMode;
+    pad: [long];
+    pad_list: [long];
+    mode: long;
+    group: long;
+    in_channel: long;
+    out_channel: long;
+    activation_type: ActivationType = 0;
+}
+
+table GroupConv2DGradInput {
+    kernel_size: [long];
+    stride: [long];
+    dilation: [long];
+    pad_mode: PadMode;
+    pad_list: [long];
+    input_shape: [long];
+    mode: long;
+    group: long;
+    format: Format = 0;
+    in_channel: long;
+    out_channel: long;
+    has_bias: bool;
+    activation_type: ActivationType = 0;
 }
 
 table FusedBatchNorm {
@@ -298,43 +225,46 @@ table FusedBatchNorm {
 
 table BatchNorm {
     epsilon: float = 0.00001;   // eg. epsilon=0.001
+    format: Format;
+    is_training: bool;
 }
+
+// table BiasGrad {
+// }
 
 table BiasGrad {
+    axis: [long];
 }
-
 
 table SoftmaxCrossEntropy {
 }
 
+// table SparseSoftmaxCrossEntropy {
+//     isGrad: int;
+// }
+
 table SparseSoftmaxCrossEntropy {
-    isGrad: int;
+    grad: bool;
 }
 
 table make_tuple {
 }
 
-
 table PoolingGrad {
     format: Format = 0;
-    poolingMode: PoolMode;
+    pool_mode: PoolMode;
     global: bool = false;
-    windowW: int;
-    windowH: int;
-    strideW: int;
-    strideH: int;
-    padMode: PadMode;
-    padUp: int;
-    padDown: int;
-    padLeft: int;
-    padRight: int;
-    roundMode: RoundMode;
+    window: [long];
+    stride: [long];
+    pad_mode: PadMode;
+    pad_list: [long];
+    round_mode: RoundMode;
 }
 table Shape {
 }
 
 table ConstantOfShape{
-    dataType: int;
+    data_type: long;
     value: [float];
 }
 
@@ -350,14 +280,18 @@ table FakeQuantWithMinMaxVars {
     narrowRange: bool;
     numBits: int;
 }
+//table FakeQuantWithMinMaxVars {
+//    narrow_range: bool;
+//    num_bits: long;
+//}
 
 table BiasAdd {
     axis: [int];  // DEPRECATED
 }
 
 table ROIPooling {
-    pooledH: int;
-    pooledW: int;
+    pooled_h: long;
+    pooled_w: long;
     scale: float;
 }
 
@@ -377,6 +311,28 @@ table Pooling {
     roundMode: RoundMode;
     activationType: ActivationType = 0;
     avgMode: int = 0;
+}
+
+table AvgPoolFusion {
+    kernel_size: [long];
+    strides: [long];
+    pad: [long];
+    pad_mode: PadMode;
+    round_mode: RoundMode;
+    format: Format;
+    global: bool;
+    activation_type: ActivationType;
+}
+
+table MaxPoolFusion {
+    kernel_size: [long];
+    stride: [long];
+    pad: [long];
+    pad_mode: PadMode;
+    round_mode: RoundMode;
+    format: Format;
+    global: bool;
+    activation_type: ActivationType;
 }
 
 table DepthwiseConv2D {
@@ -434,26 +390,23 @@ table Resize {
 
 table DetectionPostProcess {
     format: Format = 0;
-    inputSize: int;
-    hScale: float;
-    wScale: float;
-    xScale: float;
-    yScale: float;
-    NmsIouThreshold: float;
-    NmsScoreThreshold: float;
-    MaxDetections: long;
-    DetectionsPerClass: long;
-    MaxClassesPerDetection: long;
-    NumClasses: long;
-    UseRegularNms: bool;
-    OutQuantized: bool;
+    input_size: long;
+    scale: [float];
+    nms_iou_threshold: float;
+    nms_score_threshold: float;
+    max_detections: float;
+    detections_per_class: float;
+    max_classes_per_detection: float;
+    num_classes: long;
+    use_regular_nms: bool;
+    out_quantized: bool;
 }
 
 table FullConnection {
-    hasBias: bool;
-    axis: int;
-    useAxis: bool;
-    activationType: ActivationType = 0;
+    has_bias: bool;
+    use_axis: bool;
+    axis: long;
+    activation_type: ActivationType = 0;
 }
 
 // Mean(input_tensor, axis, keep_dims)
@@ -480,6 +433,21 @@ table DeConv2D {
     dilateH: int;
     hasBias: bool = false;  // DEPRECATED
     activationType: ActivationType = 0;
+}
+
+table Conv2dTransposeFusion {
+    format: Format = 0;
+    kernel_size: [long];
+    stride: [long];
+    dilation: [long];
+    pad_mode: PadMode;
+    pad: [long];
+    pad_list: [long];
+    mode: long;
+    group: long;
+    in_channel: long;
+    out_channel: long;
+    activation_type: ActivationType = 0;
 }
 
 table DeConv2DGradFilter {
@@ -519,17 +487,31 @@ table Eltwise {
 table Add {
     activationType: ActivationType = 0;
 }
+table AddFusion {
+    activation_type: ActivationType = 0;
+}
 
 table Sub {
     activationType: ActivationType = 0;
 }
 
+table SubFusion {
+    activation_type: ActivationType = 0;
+}
+
 table Mul {
+    activationType: ActivationType = 0;
+}
+table MulFusion {
     activationType: ActivationType = 0;
 }
 
 table Div {
     activationType: ActivationType = 0;
+}
+
+table DivFusion {
+    activation_type: ActivationType = 0;
 }
 
 table AddGrad {
@@ -595,6 +577,12 @@ table Exp {
     shift : float = 0.0;
 }
 
+table ExpFusion {
+    base : float = -1.0;
+    scale : float = 1.0;
+    shift : float = 0.0;
+}
+
 table Cos {
 }
 
@@ -626,8 +614,6 @@ table Asin {
 }
 
 table Reshape {
-    format: Format = 0;
-    shape: [long];
 }
 
 table Power {
@@ -656,13 +642,32 @@ table ArgMin {
     axisType: int;
 }
 
+table ArgMaxFusion {
+    axis: int;
+    top_k: int = 1;
+    keep_dims: bool;
+    out_max_value: bool;
+}
+
+table ArgMinFusion {
+    axis: int;
+    top_k: int = 1;
+    keep_dims: bool;
+    out_max_value: bool;
+}
+
 table NetOutput {
 }
 
+// table MatMul {
+//     broadcast : bool = false;  // DEPRECATED
+//     transposeA : bool = false;
+//     transposeB : bool = false;
+// }
+
 table MatMul {
-    broadcast : bool = false;  // DEPRECATED
-    transposeA : bool = false;
-    transposeB : bool = false;
+    transpose_a : bool = false;
+    transpose_b : bool = false;
 }
 
 table PReLU {
@@ -670,37 +675,53 @@ table PReLU {
     slope: [float];
 }
 
+table PReLUFusion {
+    channel_shared : bool = false;
+    slope: [float];
+}
+
 table LeakyReLU {
     negativeSlope: float;
 }
 
+table LeakyRelu {
+    negative_slope: float;
+}
+
+// table StridedSlice {
+//    beginMask: int;
+//    endMask: int;
+//    ellipsisMask: int;
+//    newAxisMask: int;
+//    shrinkAxisMask: int;
+//    begin: [int];
+//    end: [int];
+//    stride: [int];
+//    isScale: [int];
+// }
+
 table StridedSlice {
-    beginMask: int;
-    endMask: int;
-    ellipsisMask: int;
-    newAxisMask: int;
-    shrinkAxisMask: int;
-    begin: [int];
-    end: [int];
-    stride: [int];
-    isScale: [int];
+    begin_mask: long;
+    end_mask: long;
+    ellipsis_mask: long;
+    new_axis_mask: long;
+    shrink_axis_mask: long;
 }
 
 table Stack {
-    axis: int;
-    n: int;
-    isScale: [int];
+    axis: [long];
+    n: long;
+    is_scale: [long];
 }
 
 table Range {
-    dType: int;
-    start: int;
-    limit: int;
-    delta: int = 1;
+    d_type: long;
+    start: long;
+    limit: long;
+    delta: long = 1;
 }
 
 table ExpandDims {
-    dim: int;
 }
 
 table Tile {
@@ -708,20 +729,26 @@ table Tile {
     dims: [int];
 }
 
+table TileFusion {
+    dims: [long];
+}
+
 table Cast {
-    srcT: int;
-    dstT: int;
 }
 
 table QuantDTypeCast {
     srcT: int;
     dstT: int;
 }
+//table QuantDTypeCast {
+//    src_t: long;
+//    dst_t: long;
+//}
 
 table Split {
-    numberSplit: int;
-    sizeSplits: [int];
-    splitDim: int;
+    output_num: long;
+    size_splits: [long];
+    axis: long;
 }
 
 table Crop {
@@ -750,7 +777,7 @@ table Broadcast {
 }
 
 table BroadcastTo {
-    dst_shape: [int];
+    shape: [long];
 }
 
 table Lrn {
@@ -758,17 +785,6 @@ table Lrn {
     beta: float = 0.75;
     bias: float = 1.0;
     size: int;
-}
-
-enum ReduceMode : byte {
-    ReduceMean = 0,
-    ReduceMax = 1,
-    ReduceMin = 2,
-    ReduceProd = 3,
-    ReduceSum = 4,
-    ReduceSumSquare = 5,
-    ReduceASum = 6,
-    ReduceAll = 7
 }
 
 table Reduce {
@@ -780,8 +796,6 @@ table Reduce {
 }
 
 table Transpose {
-    perm: [int];
-    conjugate: bool = false;  // DEPRECATED
 }
 
 table Squeeze {
@@ -789,7 +803,7 @@ table Squeeze {
 }
 
 table Unsqueeze {
-    axis: [int];
+    axis: [long];
 }
 
 table Upsample {
@@ -812,8 +826,13 @@ table ZerosLike {
 }
 
 table TopK {
-    k : int;
     sorted : bool = true;
+}
+
+table TopKFusion {
+    sorted : bool = true;
+    axis: long;
+    largest: long;
 }
 
 table SpaceToDepth {
@@ -825,14 +844,17 @@ table SpaceToBatch {
     blockShape : [int];
     paddings : [int];
 }
+//table SpaceToBatch {
+//    block_size : [long];
+//    paddings : Vec2D;
+//}
 
 table SparseToDense {
-    validateIndices: bool;
 }
 
 table ReverseSequence {
-    seqAxis: int;
-    batchAxis: int;
+    seq_dim: long;
+    batch_dim: long;
 }
 
 table Rank {
@@ -840,41 +862,47 @@ table Rank {
 
 
 table Gather {
-    axis: int;
-    batchDims: int;
 }
 
 table GatherNd {
-    batchDims: int;  // DEPRECATED
 }
 
 table Fill {
-    dims: [int];
 }
 
 table DepthToSpace {
-    blockSize: int;
+    block_size: long;
     format: Format = 0;
 }
 
-
+//table BatchToSpace { // to delete
+//    block_size: [int];
+//    crops: [int];
+//}
 table BatchToSpace {
-    blockShape: [int];
-    crops: [int];
+    block_size: [long];
+    crops: Vec2D;
 }
 
 table BatchToSpaceND {
     blockShape: [int];
     crops: [int];
 }
+//table BatchToSpaceND {
+//    block_shape: [long];
+//    crops: Vec2D;
+//}
 
 table AddN {
-    N: int;  // DEPRECATED
 }
 
 
 table EmbeddingLookup {
     maxNorm: float = 0.0;
+}
+
+table EmbeddingLookupFusion {
+    max_norm: float = 0.0;
 }
 
 table EmbeddingLookupSparse {
@@ -897,6 +925,11 @@ table L2Norm {
     axis: [int];
     epsilon: float;
     activationType: ActivationType = 0;
+}
+table L2NormalizeFusion {
+    axis: [long];
+    epsilon: float;
+    activation_type: ActivationType = 0;
 }
 
 table LogicalAnd {
@@ -929,6 +962,10 @@ table Reverse {
     axis: [int];
 }
 
+table ReverseV2 {
+    axis: [long];
+}
+
 table Round {
 }
 
@@ -939,12 +976,14 @@ table ScatterND {
 }
 
 table Unique {
-    outType: int;  // DEPRECATED
 }
 
 table Unstack {
     num: int;   // deprecated
     axis: int;
+}
+table Unpack {
+    axis: long;    
 }
 
 table OnnxInt8Quantize {
@@ -975,18 +1014,30 @@ table TupleGetItem {
 }
 
 table ApplyMomentum {
-    gradientScale: float;
-    useNesterov: bool;
+    use_nesterov: bool;
+    use_locking: bool;
+    gradient_scale: float;
 }
 
 table Sgd {
-    weightDecay: float;
+    nesterov: bool;
     dampening: float;
-    useNesterov: bool;
+    weight_decay: float;
 }
 
+table SGD {
+    nesterov: bool;
+    dampening: float;
+    weight_decay: float;
+}
+
+// table Adam {
+//     useNesterov: bool;
+// }
+
 table Adam {
-    useNesterov: bool;
+    use_locking: bool;
+    use_nesteroy: bool;
 }
 
 table Assign {
@@ -1003,8 +1054,14 @@ table OneHot {
     axis: int;
 }
 
-table Lstm{
-    bidirection: bool = false;
+table LSTM {
+    bidirectional: bool = false;
+    has_bias: bool;
+    input_size: long;
+    hidden_size: long;
+    num_layers: long;
+    num_directions: long;
+    dropout: float;
 }
 
 table PriorBox {
@@ -1025,6 +1082,10 @@ table SpaceToBatchND {
     blockShape : [int];
     paddings : [int];
 }
+//table SpaceToBatchND {
+//    block_shape: [long];
+//    paddings: Vec2D;
+//}
 
 table MakeTuple {
 }
@@ -1074,14 +1135,14 @@ table HashtableLookup {
 }
 
 table SkipGram {
-    includeAllGrams : bool;
-    maxSkipSize : int;
-    ngramSize : int;
+    include_all_grams : bool;
+    max_skip_size : long;
+    ngram_size : long;
 }
 
 table CustomPredict {
-    outputNum : int;
-    weightThreshold : float;
+    output_num : long;
+    weight_threshold : float;
 }
 
 table CustomNormalize {
@@ -1104,7 +1165,7 @@ table Mfcc {
 }
 
 table Rfft {
-    fftLength : int;
+    fft_length : long;
 }
 
 table FftReal {
@@ -1118,9 +1179,13 @@ table DropoutGrad {
 }
 
 table MaximumGrad {
+    grad_x: bool;
+    grad_y: bool;
 }
 
 table MinimumGrad {
+    grad_x: bool;
+    grad_y: bool;
 }
 
 table NonMaxSuppression {
@@ -1150,7 +1215,6 @@ table While {
 }
 
 table UnsortedSegmentSum {
-    numSegments : int;
 }
 
 table OnesLike {
@@ -1158,11 +1222,11 @@ table OnesLike {
 }
 
 table BinaryCrossEntropy {
-  reduction : int = 1;
+  reduction : Reduction = 1;
 }
 
 table BinaryCrossEntropyGrad {
-  reduction : int = 1;
+  reduction : Reduction = 1;
 }
 
 table LpNormalization {
@@ -1181,31 +1245,49 @@ table TensorListFromTensor {
    elementDType : int;
    shapeType : int;
 }
+//table TensorListFromTensor {
+//   element_dtype : long;
+//   shape_type : long;
+//}
 
 table TensorListStack {
     numElements : int;
     elementDType : int;
 }
+//table TensorListStack {
+//    num_elements : long;
+//    element_dtype : long;
+//}
 
 table TensorListGetItem {
     elementDType : int;
 }
+//table TensorListGetItem {
+//    element_dtype : long;
+//}
 
 table TensorListSetItem {
     elementDType : int;
 }
+//table TensorListSetItem {
+//    element_dtype : long;
+//}
 
 table TensorListReserve {
     elementDType : int;
     shapeType : int;
 }
+//table TensorListReserve {
+//   element_dtype : long;
+//   shape_type : long;
+//}
 
 table All {
-    keepDims : int;
+    keep_dims : long;
 }
 
 table Assert {
-    summarize : int;
+    summarize : long;
 }
 
 table SmoothL1Loss {
@@ -1219,10 +1301,14 @@ table SmoothL1LossGrad {
 table SigmoidCrossEntropyWithLogits {
     beta : float;
 }
+//table SigmoidCrossEntropyWithLogits {
+//}
 
 table SigmoidCrossEntropyWithLogitsGrad {
     beta : float;
 }
+//table SigmoidCrossEntropyWithLogitsGrad {
+//}
 
 table Reciprocal {
 }

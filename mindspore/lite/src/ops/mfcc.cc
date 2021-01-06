@@ -49,7 +49,7 @@ int Mfcc::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::F
 }
 
 PrimitiveC *MfccCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Mfcc>(primitive); }
-Registry MfccRegistry(schema::PrimitiveType_Mfcc, MfccCreator);
+// Registry MfccRegistry(schema::PrimitiveType_Mfcc, MfccCreator);
 #endif
 int Mfcc::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
   auto input = inputs_.front();

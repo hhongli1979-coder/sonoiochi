@@ -53,7 +53,7 @@ int Return::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
 }
 #else
 PrimitiveC *ReturnCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Return>(primitive); }
-Registry ReturnRegistry(schema::PrimitiveType_Return, ReturnCreator);
+// Registry ReturnRegistry(schema::PrimitiveType_Return, ReturnCreator);
 #endif
 
 namespace {

@@ -165,7 +165,8 @@ bool AnfEqual(const BaseRef &a, const BaseRef &b) {
         lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
         return false;
       }
-      return a_prim->cast<PrimitiveCPtr>()->Type() == b_prim->cast<PrimitiveCPtr>()->Type();
+      return a_prim->name() == b_prim->name();
+      // return a_prim->cast<PrimitiveCPtr>()->Type() == b_prim->cast<PrimitiveCPtr>()->Type();
     } else if (a_node->isa<ValueNode>() && b_node->isa<ValueNode>()) {
       auto a_value_node_ptr = a_node->cast<ValueNodePtr>();
       auto b_value_node_ptr = b_node->cast<ValueNodePtr>();
@@ -488,7 +489,7 @@ bool IsConvNode(const BaseRef &n) {
 bool IsPoolingNode(const BaseRef &n) {
   if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
     auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_Pooling;
+    return type == schema::PrimitiveType_AvgPoolFusion || type == schema::PrimitiveType_MaxPoolFusion;
   }
   return false;
 }

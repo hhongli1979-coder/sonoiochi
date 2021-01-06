@@ -16,25 +16,27 @@
 
 #include "tools/converter/parser/caffe/caffe_interp_parser.h"
 #include <memory>
+#include "c_ops/resize_bilinear.h"
 
 namespace mindspore {
 namespace lite {
-PrimitiveC *CaffeInterpParser::ParseLitePrimitive(const caffe::LayerParameter &proto,
-                                                  const caffe::LayerParameter &weight) {
-  std::unique_ptr<schema::ResizeT> attr = std::make_unique<schema::ResizeT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
+mindspore::PrimitiveC *CaffeInterpParser::Parse(const caffe::LayerParameter &proto,
+                                                const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::ResizeBilinear();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ResizeBilinear failed";
     return nullptr;
   }
 
   const caffe::InterpParameter &interpParam = proto.interp_param();
+  std::vector<int64_t> newSize;
   if (interpParam.has_height()) {
     int64_t height = interpParam.height();
     if (height < 0) {
       MS_LOG(ERROR) << "Interp height must be > 0";
       return nullptr;
     }
-    attr->newHeight = height;
+    newSize.push_back(height);
   }
 
   if (interpParam.has_width()) {
@@ -43,14 +45,12 @@ PrimitiveC *CaffeInterpParser::ParseLitePrimitive(const caffe::LayerParameter &p
       MS_LOG(ERROR) << "Interp width must be > 0";
       return nullptr;
     }
-    attr->newWidth = width;
+    newSize.push_back(width);
   }
-  attr->alignCorners = true;
-  attr->method = schema::ResizeMethod_LINEAR;
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  primitive->value.type = schema::PrimitiveType_Resize;
-  primitive->value.value = attr.release();
-  return PrimitiveC::Create(primitive.release());
+  primitive_c->set_size(newSize);
+  primitive_c->set_align_corners(true);
+
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffeInterpParser("Interp", new CaffeInterpParser());

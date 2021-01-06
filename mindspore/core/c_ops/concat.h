@@ -31,8 +31,8 @@ class Concat : public PrimitiveC {
   Concat() : PrimitiveC(kNameConcat) {}
   ~Concat() = default;
   MS_DECLARE_PARENT(Concat, PrimitiveC);
-  void Init(int64_t axis = 0);
-  void set_axis(int64_t axis);
+  void Init(const int64_t axis = 0);
+  void set_axis(const int64_t axis);
   int64_t get_axis() const;
 };
 AbstractBasePtr ConcatInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

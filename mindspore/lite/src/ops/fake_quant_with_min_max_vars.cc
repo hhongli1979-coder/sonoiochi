@@ -61,7 +61,7 @@ int FakeQuantWithMinMaxVars::GetNumBits() const {
 PrimitiveC *FakeQuantWithMinMaxVarsCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<FakeQuantWithMinMaxVars>(primitive);
 }
-Registry FakeQuantWithMinMaxVarsRegistry(schema::PrimitiveType_FakeQuantWithMinMaxVars, FakeQuantWithMinMaxVarsCreator);
+// Registry FakeQuantWithMinMaxVarsRegistry(schema::PrimitiveType_FakeQuantWithMinMaxVars, FakeQuantWithMinMaxVarsCreator);
 #endif
 }  // namespace lite
 }  // namespace mindspore

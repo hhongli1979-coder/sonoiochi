@@ -38,11 +38,11 @@ bool TfliteInputsOrderExchangePass::Run(const FuncGraphPtr &graph) {
       auto inputs = cnode->inputs();
       inputs.pop_back();
       cnode->set_inputs(inputs);
-
-      auto input_quant_params = primitive_c->input_quant_params();
-      input_quant_params[0] = input_quant_params.at(2);
-      input_quant_params.pop_back();
-      primitive_c->set_input_quant_params(input_quant_params);
+      // NOTE:shield
+      //      auto input_quant_params = primitive_c->input_quant_params();
+      //      input_quant_params[0] = input_quant_params.at(2);
+      //      input_quant_params.pop_back();
+      //      primitive_c->set_input_quant_params(input_quant_params);
       continue;
     }
 
@@ -51,11 +51,11 @@ bool TfliteInputsOrderExchangePass::Run(const FuncGraphPtr &graph) {
       auto inputs = cnode->inputs();
       inputs.pop_back();
       cnode->set_inputs(inputs);
-
-      auto input_quant_params = primitive_c->input_quant_params();
-      input_quant_params[0] = input_quant_params.at(1);
-      input_quant_params.pop_back();
-      primitive_c->set_input_quant_params(input_quant_params);
+      // NOTE:shield
+      //      auto input_quant_params = primitive_c->input_quant_params();
+      //      input_quant_params[0] = input_quant_params.at(1);
+      //      input_quant_params.pop_back();
+      //      primitive_c->set_input_quant_params(input_quant_params);
       continue;
     }
 

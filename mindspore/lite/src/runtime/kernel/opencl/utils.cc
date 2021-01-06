@@ -36,7 +36,7 @@ kernel::LiteKernel *GetOpenCLKernel(const std::vector<Tensor *> &in_tensors, con
                                     OpParameter *parameter, const InnerContext *ctx, const kernel::KernelKey &key) {
   auto creator = KernelRegistry::GetInstance()->GetCreator(key);
   if (creator != nullptr) {
-    auto kernel = creator(in_tensors, out_tensors, parameter, nullptr, key, nullptr);
+    auto kernel = creator(in_tensors, out_tensors, parameter, nullptr, key);
     return kernel;
   }
   return nullptr;

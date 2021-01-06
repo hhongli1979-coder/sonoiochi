@@ -315,7 +315,7 @@ STATUS OnnxModelParser::ConvertOpQuantParams(const onnx::NodeProto &onnx_node, l
       MS_LOG(ERROR) << "set input tensor quant param failed.";
       return status;
     }
-    primitive_c->AddInputQuantParam(quant_params);
+    //    primitive_c->AddInputQuantParam(quant_params);  // NOTE:shield
   }
   // set out tensors
   for (int i = 0; i < onnx_node.output_size(); ++i) {
@@ -326,7 +326,7 @@ STATUS OnnxModelParser::ConvertOpQuantParams(const onnx::NodeProto &onnx_node, l
       MS_LOG(ERROR) << "set output tensor quant param failed.";
       return status;
     }
-    primitive_c->AddOutputQuantParam(quant_params);
+    //    primitive_c->AddOutputQuantParam(quant_params);  // NOTE:shield
   }
   return RET_OK;
 }

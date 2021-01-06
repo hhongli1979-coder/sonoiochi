@@ -62,7 +62,7 @@ float L2Norm::GetEpsilon() const { return this->primitive_->value_as_L2Norm()->e
 int L2Norm::GetActivationType() const { return this->primitive_->value_as_L2Norm()->activationType(); }
 
 PrimitiveC *L2NormCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<L2Norm>(primitive); }
-Registry L2NormRegistry(schema::PrimitiveType_L2Norm, L2NormCreator);
+// Registry L2NormRegistry(schema::PrimitiveType_L2Norm, L2NormCreator);
 #endif
 
 }  // namespace lite

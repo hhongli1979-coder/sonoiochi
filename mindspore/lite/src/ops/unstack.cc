@@ -44,7 +44,7 @@ int Unstack::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
 }
 
 PrimitiveC *UnstackCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Unstack>(primitive); }
-Registry UnstackRegistry(schema::PrimitiveType_Unstack, UnstackCreator);
+// Registry UnstackRegistry(schema::PrimitiveType_Unstack, UnstackCreator);
 #endif
 
 int Unstack::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {

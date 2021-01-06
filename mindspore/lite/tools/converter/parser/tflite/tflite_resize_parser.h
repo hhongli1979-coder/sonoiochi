@@ -31,6 +31,22 @@ class TfliteResizeParser : public TfliteNodeParser {
   PrimitiveC *ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                  const std::unique_ptr<tflite::ModelT> &tflite_model) override;
 };
+
+class TfliteResizeBilinearParser : public TfliteNodeParser {
+ public:
+  TfliteResizeBilinearParser() : TfliteNodeParser("resize_bilinear") {}
+
+  mindspore::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                               const std::unique_ptr<tflite::ModelT> &tflite_model) override;
+};
+
+class TfliteResizeNearestNeighborParser : public TfliteNodeParser {
+ public:
+  TfliteResizeNearestNeighborParser() : TfliteNodeParser("resize_nearest_neighbor") {}
+
+  mindspore::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                               const std::unique_ptr<tflite::ModelT> &tflite_model) override;
+};
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_RESIZE_PARSER_H

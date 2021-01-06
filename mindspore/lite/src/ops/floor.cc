@@ -60,7 +60,7 @@ int Floor::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::
   return RET_OK;
 }
 PrimitiveC *FloorCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Floor>(primitive); }
-Registry FloorRegistry(schema::PrimitiveType_Floor, FloorCreator);
+// Registry FloorRegistry(schema::PrimitiveType_Floor, FloorCreator);
 #endif
 
 }  // namespace lite

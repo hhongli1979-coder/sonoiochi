@@ -49,7 +49,7 @@ int Scale::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::
 }
 
 PrimitiveC *ScaleCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Scale>(primitive); }
-Registry ScaleRegistry(schema::PrimitiveType_Scale, ScaleCreator);
+// Registry ScaleRegistry(schema::PrimitiveType_Scale, ScaleCreator);
 #endif
 
 }  // namespace lite

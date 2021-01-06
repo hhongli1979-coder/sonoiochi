@@ -37,7 +37,7 @@ int HashtableLookup::UnPackToFlatBuilder(const schema::Primitive *primitive, fla
 PrimitiveC *HashtableLookupCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<HashtableLookup>(primitive);
 }
-Registry HashtableLookupRegistry(schema::PrimitiveType_HashtableLookup, HashtableLookupCreator);
+// Registry HashtableLookupRegistry(schema::PrimitiveType_HashtableLookup, HashtableLookupCreator);
 #endif
 
 int HashtableLookup::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

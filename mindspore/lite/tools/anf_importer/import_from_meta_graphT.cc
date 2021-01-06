@@ -96,10 +96,10 @@ ValueNodePtr AnfImporterFromMetaGraphT::ConvertPrimitive(const std::unique_ptr<s
         meta_graph_->allTensors[index]->quantParams.begin(), meta_graph_->allTensors[index]->quantParams.end(),
         quant_params.begin(),
         [](std::unique_ptr<schema::QuantParamT> &quant_param) -> schema::QuantParamT { return *quant_param; });
-      primitiveCValue->AddInputQuantParam(quant_params);
+      //      primitiveCValue->AddInputQuantParam(quant_params);  // NOTE:shield
     } else {
       std::vector<schema::QuantParamT> notinited_quant_params(1);
-      primitiveCValue->AddInputQuantParam(notinited_quant_params);
+      //      primitiveCValue->AddInputQuantParam(notinited_quant_params);  // NOTE:shield
     }
   }
   for (auto index : cNode->outputIndex) {
@@ -109,10 +109,10 @@ ValueNodePtr AnfImporterFromMetaGraphT::ConvertPrimitive(const std::unique_ptr<s
         meta_graph_->allTensors[index]->quantParams.begin(), meta_graph_->allTensors[index]->quantParams.end(),
         quant_params.begin(),
         [](std::unique_ptr<schema::QuantParamT> &quant_param) -> schema::QuantParamT { return *quant_param; });
-      primitiveCValue->AddOutputQuantParam(quant_params);
+      //      primitiveCValue->AddOutputQuantParam(quant_params);  // NOTE:shield
     } else {
       std::vector<schema::QuantParamT> notinited_quant_params(1);
-      primitiveCValue->AddOutputQuantParam(notinited_quant_params);
+      //      primitiveCValue->AddOutputQuantParam(notinited_quant_params);  // NOTE:shield
     }
   }
   auto value_node = NewValueNode(std::shared_ptr<PrimitiveC>(primitiveCValue));

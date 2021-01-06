@@ -82,7 +82,7 @@ float ActivationGrad::GetAlpha() const { return this->primitive_->value_as_Activ
 PrimitiveC *ActivationGradCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<ActivationGrad>(primitive);
 }
-Registry ActivationGradRegistry(schema::PrimitiveType_ActivationGrad, ActivationGradCreator);
+// Registry ActivationGradRegistry(schema::PrimitiveType_ActivationGrad, ActivationGradCreator);
 #endif
 }  // namespace lite
 }  // namespace mindspore

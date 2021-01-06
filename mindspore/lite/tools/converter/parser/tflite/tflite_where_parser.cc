@@ -18,32 +18,33 @@
 #include "tools/converter/parser/tflite/tflite_where_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/where.h"
 
 namespace mindspore {
 namespace lite {
-PrimitiveC *TfliteWhereParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto &tflite_subgraph = tflite_model->subgraphs.front();
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "primitive is null";
+mindspore::PrimitiveC *TfliteWhereParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) mindspore::Where();
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "new Where failed";
     return nullptr;
   }
 
-  std::unique_ptr<schema::WhereT> attr = std::make_unique<schema::WhereT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
     return nullptr;
   }
-
-  if (GetTfliteData(tflite_op->inputs[0], tflite_subgraph->tensors, tflite_model->buffers, attr->condition)) {
+  std::vector<bool> condition;
+  if (GetTfliteData(tflite_op->inputs[0], tflite_subgraph->tensors, tflite_model->buffers, condition)) {
     MS_LOG(ERROR) << "get where -> condition failed";
     return nullptr;
   }
+  prim->set_condition(condition);
 
-  primitive->value.type = schema::PrimitiveType_Where;
-  primitive->value.value = attr.release();
-  return PrimitiveC::Create(primitive.release());
+  return prim;
 }
 
 TfliteNodeRegister g_tfliteWhereParser(tflite::BuiltinOperator_WHERE, new TfliteWhereParser());

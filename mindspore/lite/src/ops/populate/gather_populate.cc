@@ -14,35 +14,27 @@
  * limitations under the License.
  */
 
-#include "src/ops/gather.h"
-#include "src/common/log_adapter.h"
-#include "src/tensor.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/gather_parameter.h"
 
 namespace mindspore {
 namespace lite {
-
-OpParameter *PopulateGatherParameter(const mindspore::lite::PrimitiveC *primitive) {
-  auto gather_attr = reinterpret_cast<mindspore::lite::Gather *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+namespace {
+OpParameter *PopulateGatherParameter(const void *prim) {
   GatherParameter *gather_param = reinterpret_cast<GatherParameter *>(malloc(sizeof(GatherParameter)));
   if (gather_param == nullptr) {
     MS_LOG(ERROR) << "malloc GatherParameter failed.";
     return nullptr;
   }
   memset(gather_param, 0, sizeof(GatherParameter));
-  gather_param->op_parameter_.type_ = primitive->Type();
-  if (gather_attr->GetAxis() < 0) {
-    MS_LOG(ERROR) << "axis should be >= 0.";
-    free(gather_param);
-    return nullptr;
-  }
-  gather_param->axis_ = gather_attr->GetAxis();
-  gather_param->batchDims_ = gather_attr->GetBatchDims();
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  gather_param->op_parameter_.type_ = primitive->value_type();
+
   return reinterpret_cast<OpParameter *>(gather_param);
 }
-Registry GatherParameterRegistry(schema::PrimitiveType_Gather, PopulateGatherParameter);
+}  // namespace
 
+Registry g_gatherParameterRegistry(schema::PrimitiveType_Gather, PopulateGatherParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

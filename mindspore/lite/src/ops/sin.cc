@@ -35,7 +35,7 @@ int Sin::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::Fl
 }
 
 PrimitiveC *SinCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Sin>(primitive); }
-Registry SinRegistry(schema::PrimitiveType_Sin, SinCreator);
+// Registry SinRegistry(schema::PrimitiveType_Sin, SinCreator);
 
 #endif
 

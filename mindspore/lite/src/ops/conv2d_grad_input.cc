@@ -126,9 +126,9 @@ int Conv2DGradInput::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
     if (pad_mode == "valid") {
       attr->padMode = schema::PadMode_VALID;
     } else if (pad_mode == "same") {
-      attr->padMode = schema::PadMode_SAME_UPPER;
+      attr->padMode = schema::PadMode_SAME;
     } else {
-      attr->padMode = schema::PadMode_NOTSET;
+      attr->padMode = schema::PadMode_PAD;
     }
 
     if (prim.GetAttr("activation_name") != nullptr) {
@@ -216,7 +216,7 @@ int Conv2DGradInput::GetActivationType() const {
 PrimitiveC *Conv2DGradInputCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<Conv2DGradInput>(primitive);
 }
-Registry Conv2DGradInputRegistry(schema::PrimitiveType_Conv2DGradInput, Conv2DGradInputCreator);
+// Registry Conv2DGradInputRegistry(schema::PrimitiveType_Conv2DGradInput, Conv2DGradInputCreator);
 #endif
 
 int Conv2DGradInput::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {

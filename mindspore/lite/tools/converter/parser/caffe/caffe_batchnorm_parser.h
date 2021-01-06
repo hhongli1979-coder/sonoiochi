@@ -29,7 +29,7 @@ class CaffeBatchNormParser : public CaffeNodeParser {
   CaffeBatchNormParser() : CaffeNodeParser("batchnorm") {}
   ~CaffeBatchNormParser() override = default;
 
-  PrimitiveC *ParseLitePrimitive(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
+  mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
 };
 }  // namespace lite
 }  // namespace mindspore

@@ -14,28 +14,27 @@
  * limitations under the License.
  */
 
-#include "src/ops/concat.h"
-#include "src/common/log_adapter.h"
-#include "src/tensor.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/concat_parameter.h"
 
 namespace mindspore {
 namespace lite {
-OpParameter *PopulateConcatParameter(const mindspore::lite::PrimitiveC *primitive) {
+namespace {
+OpParameter *PopulateConcatParameter(const void *prim) {
   ConcatParameter *concat_param = reinterpret_cast<ConcatParameter *>(malloc(sizeof(ConcatParameter)));
   if (concat_param == nullptr) {
     MS_LOG(ERROR) << "malloc ConcatParameter failed.";
     return nullptr;
   }
   memset(concat_param, 0, sizeof(ConcatParameter));
-  concat_param->op_parameter_.type_ = primitive->Type();
-  auto param = reinterpret_cast<mindspore::lite::Concat *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  concat_param->axis_ = param->GetAxis();
+  const schema::Primitive *primitive = static_cast<const schema::Primitive *>(prim);
+  concat_param->op_parameter_.type_ = primitive->value_type();
+  concat_param->axis_ = static_cast<int>(primitive->value_as_Concat()->axis());
   return reinterpret_cast<OpParameter *>(concat_param);
 }
+}  // namespace
 
-Registry ConcatParameterRegistry(schema::PrimitiveType_Concat, PopulateConcatParameter);
+Registry g_concatParameterRegistry(schema::PrimitiveType_Concat, PopulateConcatParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

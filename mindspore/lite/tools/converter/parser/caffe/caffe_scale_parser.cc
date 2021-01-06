@@ -16,14 +16,29 @@
 
 #include "tools/converter/parser/caffe/caffe_scale_parser.h"
 #include <memory>
+#include "c_ops/fusion/scale_fusion.h"
 
 namespace mindspore {
 namespace lite {
-PrimitiveC *CaffeScaleParser::ParseLitePrimitive(const caffe::LayerParameter &proto,
-                                                 const caffe::LayerParameter &weight) {
-  std::unique_ptr<schema::ScaleT> attr = std::make_unique<schema::ScaleT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
+STATUS CaffeScaleParser::GetAxisIndex(const int32_t &axis, uint32_t *axis_index) {
+  if (axis < -4 || axis >= 4) {
+    MS_LOG(ERROR) << "Scale axis value(" << axis << ") is not correct";
+    return RET_ERROR;
+  }
+
+  if (axis == -1) {
+    MS_LOG(WARNING) << "axis with -1 may lead to calculation errors when input less than 4 dims.";
+  }
+
+  *axis_index = (axis + 4) % 4;
+  return RET_OK;
+}
+
+mindspore::PrimitiveC *CaffeScaleParser::Parse(const caffe::LayerParameter &proto,
+                                               const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::ScaleFusion();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ScaleFusion failed";
     return nullptr;
   }
 
@@ -41,25 +56,9 @@ PrimitiveC *CaffeScaleParser::ParseLitePrimitive(const caffe::LayerParameter &pr
       return nullptr;
     }
   }
-  attr->axis = 1;
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  primitive->value.type = schema::PrimitiveType_Scale;
-  primitive->value.value = attr.release();
-  return PrimitiveC::Create(primitive.release());
-}
-
-STATUS CaffeScaleParser::GetAxisIndex(const int32_t &axis, uint32_t *axis_index) {
-  if (axis < -4 || axis >= 4) {
-    MS_LOG(ERROR) << "Scale axis value(" << axis << ") is not correct";
-    return RET_ERROR;
-  }
-
-  if (axis == -1) {
-    MS_LOG(WARNING) << "axis with -1 may lead to calculation errors when input less than 4 dims.";
-  }
-
-  *axis_index = (axis + 4) % 4;
-  return RET_OK;
+  primitive_c->set_axis(1);
+  // primitive_c->set_activation_type();
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffeScaleParser("Scale", new CaffeScaleParser());

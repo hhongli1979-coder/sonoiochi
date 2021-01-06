@@ -17,18 +17,19 @@
 #include "tools/converter/parser/tflite/tflite_transpose_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/transpose.h"
 
 namespace mindspore {
 namespace lite {
-PrimitiveC *TfliteTransposeParser::ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                      const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto &tflite_subgraph = tflite_model->subgraphs.front();
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "primitive is null";
+mindspore::PrimitiveC *TfliteTransposeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) mindspore::Transpose();
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "new Transpose failed";
     return nullptr;
   }
 
+<<<<<<< HEAD
   std::unique_ptr<schema::TransposeT> attr = std::make_unique<schema::TransposeT>();
   if (attr == nullptr) {
     MS_LOG(ERROR) << "new op failed";
@@ -43,6 +44,9 @@ PrimitiveC *TfliteTransposeParser::ParseLitePrimitive(const std::unique_ptr<tfli
   primitive->value.type = schema::PrimitiveType_Transpose;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+=======
+  return prim;
+>>>>>>> 25a9002ca... IR unify| commits merge to one
 }
 
 TfliteNodeRegister g_tfliteTransposeParser(tflite::BuiltinOperator_TRANSPOSE, new TfliteTransposeParser());

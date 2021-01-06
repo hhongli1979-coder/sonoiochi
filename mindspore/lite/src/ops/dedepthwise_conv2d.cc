@@ -113,7 +113,7 @@ int DeDepthwiseConv2D::GetActivationType() const {
 PrimitiveC *DeDepthwiseConv2DCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<DeDepthwiseConv2D>(primitive);
 }
-Registry DeDepthwiseConv2DRegistry(schema::PrimitiveType_DeDepthwiseConv2D, DeDepthwiseConv2DCreator);
+// Registry DeDepthwiseConv2DRegistry(schema::PrimitiveType_DeDepthwiseConv2D, DeDepthwiseConv2DCreator);
 #endif
 
 int DeDepthwiseConv2D::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) {

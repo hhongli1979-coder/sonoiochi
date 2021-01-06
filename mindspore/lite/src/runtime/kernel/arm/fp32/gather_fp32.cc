@@ -15,6 +15,7 @@
  */
 #include "src/runtime/kernel/arm/fp32/gather_fp32.h"
 #include <vector>
+#include <limits>
 #include "nnacl/gather_parameter.h"
 #include "nnacl/fp32/gather_fp32.h"
 #include "schema/model_generated.h"

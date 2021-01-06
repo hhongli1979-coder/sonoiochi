@@ -61,7 +61,7 @@ int Greater::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
 }
 
 PrimitiveC *GreaterCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Greater>(primitive); }
-Registry GreaterRegistry(schema::PrimitiveType_Greater, GreaterCreator);
+// Registry GreaterRegistry(schema::PrimitiveType_Greater, GreaterCreator);
 #endif
 
 }  // namespace lite

@@ -28,8 +28,12 @@
 #include "src/tensor.h"
 #include "src/param_value_lite.h"
 #include "src/common/utils.h"
+<<<<<<< HEAD
 #include "src/ops/partial.h"
 #include "tools/common/graph_util.h"
+=======
+#include "src/ops/ops_utils.h"
+>>>>>>> 25a9002ca... IR unify| commits merge to one
 
 namespace mindspore::lite {
 void AnfExporter::RemoveIfMakeTuple(const CNodePtr &cnode) {
@@ -94,6 +98,7 @@ void AnfExporter::RemoveIfDepend(const CNodePtr &cnode) {
   }
 }
 
+/*  // NOTE:shield
 int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
                                    const std::shared_ptr<PrimitiveC> &primitive,
                                    const std::unique_ptr<schema::CNodeT> &dst_node) {
@@ -175,6 +180,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
   }
   return RET_OK;
 }
+<<<<<<< HEAD
 
 std::vector<schema::CNodeT *> AnfExporter::GetSubgraphNodes(const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                                                             const size_t &subgraph_index) {
@@ -198,6 +204,11 @@ int AnfExporter::SetGraphInputIndex(const std::unique_ptr<schema::MetaGraphT> &m
   }
   std::vector<schema::TensorT *> subgraph_inputs{};
   for (auto &node : subgraph_input_nodes) {
+=======
+*/
+void AnfExporter::SetGraphInputIndex(const std::unique_ptr<schema::MetaGraphT> &meta_graphT) {
+  for (auto node : graph_input_nodes_) {
+>>>>>>> 25a9002ca... IR unify| commits merge to one
     for (auto input : node->inputIndex) {
       auto tensor = meta_graphT->allTensors[input].get();
       if (tensor->nodeType != schema::NodeType_CNode && tensor->data.empty()) {
@@ -266,6 +277,7 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
 
   auto cnodes = func_graph->GetOrderedCnodes();
   for (const auto &cnode : cnodes) {
+<<<<<<< HEAD
     auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
     if (primitive_c == nullptr) {
       auto fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
@@ -291,6 +303,13 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
         ret = RET_MEMORY_FAILED;
         break;
       }
+=======
+    auto prim = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
+    if (prim == nullptr) {
+      MS_LOG(ERROR) << "prim is nullptr";
+      ret = RET_MEMORY_FAILED;
+      break;
+>>>>>>> 25a9002ca... IR unify| commits merge to one
     }
 
 #ifdef SUPPORT_TRAIN
@@ -298,24 +317,36 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
     RemoveIfDepend(cnode);
 #endif
 
-    if ((primitive_c->Type() == schema::PrimitiveType_TupleGetItem) ||
+    if ((prim->name() == "TupleGetItem") ||
 #ifdef SUPPORT_TRAIN
-        (primitive_c->Type() == schema::PrimitiveType_Depend) ||
-        (primitive_c->Type() == schema::PrimitiveType_ControlDepend) ||
+        (prim->name() == "Depend") || (prim->name() == "ControlDepend") ||
 #endif
-        (primitive_c->Type() == schema::PrimitiveType_MakeTuple)) {
+        (prim->name() == "MakeTuple")) {
       continue;
     }
 #ifndef SUPPORT_TRAIN
     RemoveIfMakeTuple(cnode);
 #endif
-    auto primT = primitive_c->primitiveT();
+
     auto node = std::make_unique<schema::CNodeT>();
     if (node == nullptr) {
       MS_LOG(ERROR) << "object failed to be constructed";
       ret = RET_MEMORY_FAILED;
       break;
     }
+
+    schema::PrimitiveT *primT;
+    auto lite_primc = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
+    if (lite_primc != nullptr) {
+      primT = lite_primc->primitiveT();
+    } else {
+      primT = GetPrimitiveT(cnode->input(0));
+      if (primT == nullptr) {
+        MS_LOG(ERROR) << "Both lite_primc and ms_primc are nullptr";
+        return nullptr;
+      }
+    }
+
     if (primT->value.type == schema::PrimitiveType_Return) {
       node->name = "return_node";
       ret = SetGraphoutputIndex(cnode, subgraph_index, meta_graphT, sub_graphT, node.get());
@@ -343,6 +374,7 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
       break;
     }
     SetOpOutputNode(cnode, meta_graphT, node.get());
+<<<<<<< HEAD
     ret = ConvertQuantParam(meta_graphT, primitive_c, node);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "ConvertQuantParam failed";
@@ -364,6 +396,18 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
     MS_LOG(ERROR) << "SetGraphInputIndex failed";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(ret);
     return ret;
+=======
+    // NOTE:shield
+    //    ret = ConvertQuantParam(meta_graphT, primitive_c, node);
+    //    if (ret != RET_OK) {
+    //      MS_LOG(ERROR) << "ConvertQuantParam failed";
+    //      break;
+    //    }
+    //    if (!keep_graph) {
+    //      primitive_c->ClearPrimitiveT();
+    //    }
+    meta_graphT->nodes.emplace_back(std::move(node));
+>>>>>>> 25a9002ca... IR unify| commits merge to one
   }
 
   ret = SetSubgraphTensorIndices(meta_graphT.get());

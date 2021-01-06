@@ -21,7 +21,7 @@
 namespace mindspore {
 namespace lite {
 
-OpParameter *PopulateStridedSliceParameter(const mindspore::lite::PrimitiveC *primitive);
+OpParameter *PopulateStridedSliceParameter(const void *primitive);
 
 }  // namespace lite
 }  // namespace mindspore

@@ -77,7 +77,7 @@ int Mul::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::Fl
 }
 
 PrimitiveC *MulCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Mul>(primitive); }
-Registry MulRegistry(schema::PrimitiveType_Mul, MulCreator);
+// Registry MulRegistry(schema::PrimitiveType_Mul, MulCreator);
 #endif
 
 }  // namespace lite

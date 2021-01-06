@@ -35,6 +35,10 @@ typedef struct SliceParameter {
   // other parameter
   SliceQuantArg quant_arg_;
   int32_t param_length_;
+  int32_t begin_size_;
+  int32_t size_size_;
+  int32_t axis_[SLICE_SHAPE_MAX_SIZE];
+  size_t axis_size_;
 } SliceParameter;
 
 #endif  // MINDSPORE_LITE_NNACL_SLICE_PARAMETER_H_

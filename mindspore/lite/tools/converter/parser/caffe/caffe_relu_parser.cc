@@ -16,29 +16,17 @@
 
 #include "tools/converter/parser/caffe/caffe_relu_parser.h"
 #include <memory>
+#include "c_ops/relu.h"
 
 namespace mindspore {
 namespace lite {
-PrimitiveC *CaffeReluParser::ParseLitePrimitive(const caffe::LayerParameter &proto,
-                                                const caffe::LayerParameter &weight) {
-  std::unique_ptr<schema::ActivationT> attr = std::make_unique<schema::ActivationT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
+mindspore::PrimitiveC *CaffeReluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::ReLU();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ReLU failed";
     return nullptr;
   }
-
-  attr->type = schema::ActivationType_RELU;
-  if (proto.has_relu_param() && proto.relu_param().has_negative_slope()) {
-    float negative_slope = proto.relu_param().negative_slope();
-    if (0 != negative_slope) {
-      attr->type = schema::ActivationType_LEAKY_RELU;
-      attr->alpha = negative_slope;
-    }
-  }
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  primitive->value.type = schema::PrimitiveType_Activation;
-  primitive->value.value = attr.release();
-  return PrimitiveC::Create(primitive.release());
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffeReluParser("ReLU", new CaffeReluParser());

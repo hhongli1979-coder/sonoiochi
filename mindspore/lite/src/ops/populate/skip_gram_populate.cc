@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "src/ops/skip_gram.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/skip_gram_fp32.h"
@@ -22,21 +20,22 @@
 namespace mindspore {
 namespace lite {
 
-OpParameter *PopulateSkipGramParameter(const mindspore::lite::PrimitiveC *primitive) {
+OpParameter *PopulateSkipGramParameter(const void *prim) {
   SkipGramParameter *skipGramParameter = reinterpret_cast<SkipGramParameter *>(malloc(sizeof(SkipGramParameter)));
   if (skipGramParameter == nullptr) {
     MS_LOG(ERROR) << "malloc SkipGramParameter failed.";
     return nullptr;
   }
   memset(skipGramParameter, 0, sizeof(SkipGramParameter));
-  skipGramParameter->op_parameter_.type_ = primitive->Type();
-  auto param = reinterpret_cast<mindspore::lite::SkipGram *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  skipGramParameter->ngram_size = param->GetNgramSize();
-  skipGramParameter->max_skip_size = param->GetMaxSkipSize();
-  skipGramParameter->include_all_ngrams = param->GetIncludeAllNgrams();
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  auto value = primitive->value_as_SkipGram();
+  skipGramParameter->op_parameter_.type_ = primitive->value_type();
+  skipGramParameter->ngram_size = value->ngramSize();
+  skipGramParameter->max_skip_size = value->maxSkipSize();
+  skipGramParameter->include_all_ngrams = value->includeAllGrams();
   return reinterpret_cast<OpParameter *>(skipGramParameter);
 }
-Registry SkipGramParameterRegistry(schema::PrimitiveType_SkipGram, PopulateSkipGramParameter);
+Registry SkipGramParameterRegistry(schema::PrimitiveType_SkipGram, PopulateSkipGramParameter, SCHEMA_CUR);
 
 }  // namespace lite
 }  // namespace mindspore

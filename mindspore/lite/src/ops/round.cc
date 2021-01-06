@@ -34,7 +34,7 @@ int Round::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::
 }
 
 PrimitiveC *RoundCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Round>(primitive); }
-Registry RoundRegistry(schema::PrimitiveType_Round, RoundCreator);
+// Registry RoundRegistry(schema::PrimitiveType_Round, RoundCreator);
 
 #endif
 

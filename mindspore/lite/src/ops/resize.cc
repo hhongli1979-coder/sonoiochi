@@ -107,7 +107,7 @@ int Resize::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers:
 }
 
 PrimitiveC *ResizeCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Resize>(primitive); }
-Registry ResizeRegistry(schema::PrimitiveType_Resize, ResizeCreator);
+// Registry ResizeRegistry(schema::PrimitiveType_Resize, ResizeCreator);
 #endif
 
 namespace {

@@ -44,9 +44,9 @@ class OpsRegistry {
   std::map<schema::PrimitiveType, PrimitiveCCreator> primitive_creators;
 };
 
-class Registry {
+class RegistryOps {
  public:
-  Registry(schema::PrimitiveType primitive_type, PrimitiveCCreator creator) {
+  RegistryOps(schema::PrimitiveType primitive_type, PrimitiveCCreator creator) {
     OpsRegistry::GetInstance()->InsertPrimitiveCMap(primitive_type, creator);
   }
 };

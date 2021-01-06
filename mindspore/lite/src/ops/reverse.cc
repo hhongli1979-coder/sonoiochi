@@ -54,7 +54,7 @@ int Reverse::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
 }
 
 PrimitiveC *ReverseCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Reverse>(primitive); }
-Registry ReverseRegistry(schema::PrimitiveType_Reverse, ReverseCreator);
+// Registry ReverseRegistry(schema::PrimitiveType_Reverse, ReverseCreator);
 
 #endif
 

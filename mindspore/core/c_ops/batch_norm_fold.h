@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CORE_C_OPS_BATCHNORMFOLD_H_
 #define MINDSPORE_CORE_C_OPS_BATCHNORMFOLD_H_
 #include <memory>
+#include <vector>
 
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
@@ -25,12 +26,26 @@ namespace mindspore {
 constexpr auto kNameBatchNormFold = "BatchNormFold";
 class BatchNormFold : public PrimitiveC {
  public:
-  BatchNormFold() : PrimitiveC(kNameBatchNormFold) {}
+  BatchNormFold() : PrimitiveC(kNameBatchNormFold) {
+    InitIOName({"x", "mean", "variance", "global_step"}, {"batch_mean", "batch_std", "running_mean", "running_std"});
+  }
   ~BatchNormFold() = default;
   MS_DECLARE_PARENT(BatchNormFold, PrimitiveC);
-  void Init() {}
+  void Init(const float momentun = 0.9, const float epsilon = 1e-5, const bool is_training = true,
+            const int64_t freeze_bn = 0);
+  void set_momentun(const float momentun);
+  void set_epsilon(const float epsilon);
+  void set_is_training(const bool is_training);
+  void set_freeze_bn(const int64_t freeze_bn);
+
+  float get_momentun() const;
+  float get_epsilon() const;
+  bool get_is_training() const;
+  int64_t get_freeze_bn() const;
 };
 
+AbstractBasePtr BatchNormFoldInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                   const std::vector<AbstractBasePtr> &input_args);
 using PrimBatchNormFoldPtr = std::shared_ptr<BatchNormFold>;
 }  // namespace mindspore
 

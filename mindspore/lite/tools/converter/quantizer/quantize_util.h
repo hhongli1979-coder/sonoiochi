@@ -312,11 +312,12 @@ STATUS QuantFilter(const ParamValueLitePtr &weight, const std::shared_ptr<Primit
     MS_LOG(ERROR) << "quant_params empty";
     return RET_ERROR;
   }
-  if (quantType == QuantType_PostTraining) {
-    primitive_c->AddInputQuantParam(quant_params);
-  } else {
-    primitive_c->set_input_quant_param(WEIGHT_INDEX, quant_params);
-  }
+  // NOTE:shield
+  //  if (quantType == QuantType_PostTraining) {
+  //    primitive_c->AddInputQuantParam(quant_params);
+  //  } else {
+  //    primitive_c->set_input_quant_param(WEIGHT_INDEX, quant_params);
+  //  }
   return RET_OK;
 }
 

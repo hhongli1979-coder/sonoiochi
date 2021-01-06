@@ -32,7 +32,7 @@ int Cos::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::Fl
   return RET_OK;
 }
 PrimitiveC *CosCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Cos>(primitive); }
-Registry CosRegistry(schema::PrimitiveType_Cos, CosCreator);
+// Registry CosRegistry(schema::PrimitiveType_Cos, CosCreator);
 #endif
 
 }  // namespace lite

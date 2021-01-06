@@ -35,7 +35,6 @@ TEST_F(TestTfliteParserTopKV2, OpType) {
 TEST_F(TestTfliteParserTopKV2, AttrValue) {
   ASSERT_NE(meta_graph->nodes.front()->primitive->value.AsTopK(), nullptr);
   auto val = meta_graph->nodes.front()->primitive->value.AsTopK();
-  ASSERT_EQ(val->k, 3);
   ASSERT_EQ(val->sorted, true);
 }
 }  // namespace mindspore

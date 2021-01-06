@@ -33,7 +33,7 @@ int FftReal::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
 }
 
 PrimitiveC *FftRealCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<FftReal>(primitive); }
-Registry FftRealRegistry(schema::PrimitiveType_FftReal, FftRealCreator);
+// Registry FftRealRegistry(schema::PrimitiveType_FftReal, FftRealCreator);
 #endif
 int FftReal::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
   auto input = inputs_.front();

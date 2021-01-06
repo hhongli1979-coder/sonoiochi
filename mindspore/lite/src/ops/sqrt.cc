@@ -62,7 +62,7 @@ int Sqrt::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::F
 }
 
 PrimitiveC *SqrtCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Sqrt>(primitive); }
-Registry SqrtRegistry(schema::PrimitiveType_Sqrt, SqrtCreator);
+// Registry SqrtRegistry(schema::PrimitiveType_Sqrt, SqrtCreator);
 #endif
 
 }  // namespace lite

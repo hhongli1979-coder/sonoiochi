@@ -38,7 +38,7 @@ int CustomNormalize::UnPackToFlatBuilder(const schema::Primitive *primitive, fla
 PrimitiveC *CustomNormalizeCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<CustomNormalize>(primitive);
 }
-Registry CustomNormalizeRegistry(schema::PrimitiveType_CustomNormalize, CustomNormalizeCreator);
+// Registry CustomNormalizeRegistry(schema::PrimitiveType_CustomNormalize, CustomNormalizeCreator);
 #endif
 
 int CustomNormalize::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

@@ -50,7 +50,7 @@ int QuantDTypeCast::UnPackToFlatBuilder(const schema::Primitive *primitive, flat
 PrimitiveC *QuantDTypeCastCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<QuantDTypeCast>(primitive);
 }
-Registry QuantDTypeCastRegistry(schema::PrimitiveType_QuantDTypeCast, QuantDTypeCastCreator);
+// Registry QuantDTypeCastRegistry(schema::PrimitiveType_QuantDTypeCast, QuantDTypeCastCreator);
 #endif
 
 int QuantDTypeCast::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

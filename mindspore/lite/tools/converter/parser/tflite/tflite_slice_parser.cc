@@ -56,6 +56,12 @@ PrimitiveC *TfliteSliceParser::ParseLitePrimitive(const std::unique_ptr<tflite::
   return PrimitiveC::Create(primitive.release());
 }
 
+mindspore::PrimitiveC *TfliteSliceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_LOG(ERROR) << "msPrimitiveC slice has not implemented";
+  return nullptr;
+}
+
 TfliteNodeRegister g_tfliteSliceParser(tflite::BuiltinOperator_SLICE, new TfliteSliceParser());
 }  // namespace lite
 }  // namespace mindspore

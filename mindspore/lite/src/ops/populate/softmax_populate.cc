@@ -14,29 +14,32 @@
  * limitations under the License.
  */
 
-#include "src/ops/softmax.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/softmax_parameter.h"
 
 namespace mindspore {
 namespace lite {
-
-OpParameter *PopulateSoftmaxParameter(const mindspore::lite::PrimitiveC *primitive) {
-  auto softmax_primitive =
-    reinterpret_cast<mindspore::lite::SoftMax *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+namespace {
+OpParameter *PopulateSoftmaxParameter(const void *prim) {
   SoftmaxParameter *softmax_param = reinterpret_cast<SoftmaxParameter *>(malloc(sizeof(SoftmaxParameter)));
   if (softmax_param == nullptr) {
     MS_LOG(ERROR) << "malloc SoftmaxParameter failed.";
     return nullptr;
   }
   memset(softmax_param, 0, sizeof(SoftmaxParameter));
-  softmax_param->op_parameter_.type_ = primitive->Type();
-  softmax_param->axis_ = softmax_primitive->GetAxis();
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  softmax_param->op_parameter_.type_ = primitive->value_type();
+  auto prim_softmax = primitive->value_as_Softmax();
+  if (prim_softmax->axis()->size() != 1) {
+    MS_LOG(ERROR) << "axis number invalid!number: " << prim_softmax->axis()->size();
+    return nullptr;
+  }
+  softmax_param->axis_ = prim_softmax->axis()->data()[0];
   return reinterpret_cast<OpParameter *>(softmax_param);
 }
+}  // namespace
 
-Registry SoftMaxParameterRegistry(schema::PrimitiveType_SoftMax, PopulateSoftmaxParameter);
-
+Registry g_softmaxParameterRegistry(schema::PrimitiveType_Softmax, PopulateSoftmaxParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

@@ -71,7 +71,7 @@ int BiasGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffer
 PrimitiveC *BiasGradCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<BiasGrad>(primitive);
 }
-Registry BiasGradRegistry(schema::PrimitiveType_BiasGrad, BiasGradCreator);
+// Registry BiasGradRegistry(schema::PrimitiveType_BiasGrad, BiasGradCreator);
 #endif
 
 int BiasGrad::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {

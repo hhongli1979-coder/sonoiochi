@@ -62,8 +62,6 @@ int Mod::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::Fl
   fbb->Finish(prim_offset);
   return RET_OK;
 }
-PrimitiveC *ModCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Mod>(primitive); }
-Registry ModRegistry(schema::PrimitiveType_Mod, ModCreator);
 #endif
 
 }  // namespace lite

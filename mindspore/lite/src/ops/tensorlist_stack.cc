@@ -104,7 +104,7 @@ int TensorListStack::UnPackToFlatBuilder(const schema::Primitive *primitive, fla
 PrimitiveC *TensorListStackCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<TensorListStack>(primitive);
 }
-Registry TensorListStackRegistry(schema::PrimitiveType_TensorListStack, TensorListStackCreator);
+// Registry TensorListStackRegistry(schema::PrimitiveType_TensorListStack, TensorListStackCreator);
 #endif
 
 bool TensorListStack::IsFullyDefined(const std::vector<int> &shape) const {

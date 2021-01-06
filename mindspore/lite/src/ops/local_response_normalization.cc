@@ -83,8 +83,8 @@ int LocalResponseNormalization::UnPackToFlatBuilder(const schema::Primitive *pri
 PrimitiveC *LocalResponseNormalizationCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<LocalResponseNormalization>(primitive);
 }
-Registry LocalResponseNormalizationRegistry(schema::PrimitiveType_LocalResponseNormalization,
-                                            LocalResponseNormalizationCreator);
+// Registry LocalResponseNormalizationRegistry(schema::PrimitiveType_LocalResponseNormalization,
+                                            // LocalResponseNormalizationCreator);
 
 #endif
 }  // namespace lite

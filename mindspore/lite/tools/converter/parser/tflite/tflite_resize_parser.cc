@@ -19,6 +19,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "c_ops/resize_bilinear.h"
 
 namespace mindspore {
 namespace lite {
@@ -38,24 +39,7 @@ PrimitiveC *TfliteResizeParser::ParseLitePrimitive(const std::unique_ptr<tflite:
   }
   attr->coordinateTransformMode = schema::CoordinateTransformMode_COMMON;
   auto tflite_op_type = (tflite_model->operator_codes[tflite_op->opcode_index])->builtin_code;
-  if (tflite_op_type == tflite::BuiltinOperator_RESIZE_BILINEAR) {
-    MS_LOG(DEBUG) << "parse TfliteResizeBilinearParser";
-    const auto &tfliteAttr = tflite_op->builtin_options.AsResizeBilinearOptions();
-    if (tfliteAttr == nullptr) {
-      MS_LOG(ERROR) << "get op ResizeBilinear attr failed";
-      return nullptr;
-    }
-    if (tfliteAttr->align_corners) {
-      attr->alignCorners = tfliteAttr->align_corners;
-      attr->coordinateTransformMode = schema::CoordinateTransformMode_ALIGN_CORNERS;
-    }
-    if (tfliteAttr->half_pixel_centers) {
-      attr->coordinateTransformMode = (attr->coordinateTransformMode == schema::CoordinateTransformMode_COMMON
-                                         ? schema::CoordinateTransformMode_TF_HALF_PIXEL
-                                         : schema::CoordinateTransformMode_ALIGN_CORNERS_WITH_HALF_PIEXL);
-    }
-    attr->method = schema::ResizeMethod_LINEAR;
-  } else if (tflite_op_type == tflite::BuiltinOperator_RESIZE_NEAREST_NEIGHBOR) {
+  if (tflite_op_type == tflite::BuiltinOperator_RESIZE_NEAREST_NEIGHBOR) {
     MS_LOG(DEBUG) << "parse TfliteResizeNearestNeighborParser";
     const auto &tfliteAttr = tflite_op->builtin_options.AsResizeNearestNeighborOptions();
     if (tfliteAttr == nullptr) {
@@ -106,8 +90,59 @@ PrimitiveC *TfliteResizeParser::ParseLitePrimitive(const std::unique_ptr<tflite:
   return PrimitiveC::Create(primitive.release());
 }
 
-TfliteNodeRegister g_tfliteResizeBilinearParser(tflite::BuiltinOperator_RESIZE_BILINEAR, new TfliteResizeParser());
-TfliteNodeRegister g_tfliteResizeNearestNeighborParser(tflite::BuiltinOperator_RESIZE_NEAREST_NEIGHBOR,
-                                                       new TfliteResizeParser());
+mindspore::PrimitiveC *TfliteResizeBilinearParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) mindspore::ResizeBilinear();
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "new ResizeBilinear failed";
+    return nullptr;
+  }
+
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  const auto &tfliteAttr = tflite_op->builtin_options.AsResizeBilinearOptions();
+  if (tfliteAttr == nullptr) {
+    MS_LOG(ERROR) << "get ResizeBilinear attr failed";
+    return nullptr;
+  }
+  if (tfliteAttr->align_corners) {
+    prim->set_align_corners(tfliteAttr->align_corners);
+  }
+
+  // get shape tensor
+  const auto &shape_tensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(1));
+  if (shape_tensor == nullptr) {
+    MS_LOG(ERROR) << "shape_tensor is null";
+    return nullptr;
+  }
+  const auto &buff = tflite_model->buffers.at(shape_tensor->buffer);
+  if (buff == nullptr) {
+    MS_LOG(ERROR) << "buff_data is null";
+    return nullptr;
+  }
+  auto buffData = buff->data.data();
+  if (buffData != nullptr) {
+    prim->set_size({buffData[0], buffData[1]});
+  }
+
+  return prim;
+}
+
+mindspore::PrimitiveC *TfliteResizeNearestNeighborParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  MS_LOG(ERROR) << "msPrimitiveC slice has not implemented";
+  return nullptr;
+}
+
+TfliteNodeRegister g_tfliteResizeBilinearParser(tflite::BuiltinOperator_RESIZE_BILINEAR,
+                                                new TfliteResizeBilinearParser());
+TfliteNodeRegister g_tfliteResizeParser(tflite::BuiltinOperator_RESIZE_NEAREST_NEIGHBOR, new TfliteResizeParser());
+// TfliteNodeRegister g_tfliteResizeNearestNeighborParser(tflite::BuiltinOperator_RESIZE_NEAREST_NEIGHBOR,
+//                                                     new TfliteResizeNearestNeighborParser());
 }  // namespace lite
 }  // namespace mindspore

@@ -159,7 +159,7 @@ int Slice::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::
 }
 
 PrimitiveC *SliceCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Slice>(primitive); }
-Registry SliceRegistry(schema::PrimitiveType_Slice, SliceCreator);
+// Registry SliceRegistry(schema::PrimitiveType_Slice, SliceCreator);
 
 #endif
 

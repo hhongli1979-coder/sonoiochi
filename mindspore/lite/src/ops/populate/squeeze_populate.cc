@@ -14,24 +14,25 @@
  * limitations under the License.
  */
 
-#include "src/ops/squeeze.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
-#include "nnacl/squeeze.h"
+#include "nnacl/squeeze_parameter.h"
 
 namespace mindspore {
 namespace lite {
-
-OpParameter *PopulateSqueezeParameter(const mindspore::lite::PrimitiveC *primitive) {
+namespace {
+OpParameter *PopulateSqueezeParameter(const void *prim) {
   SqueezeParameter *squeeze_param = reinterpret_cast<SqueezeParameter *>(malloc(sizeof(SqueezeParameter)));
   if (squeeze_param == nullptr) {
     MS_LOG(ERROR) << "malloc SqueezeParameter failed.";
     return nullptr;
   }
   memset(squeeze_param, 0, sizeof(SqueezeParameter));
-  squeeze_param->op_parameter_.type_ = primitive->Type();
+  const schema::Primitive *primitive = static_cast<const schema::Primitive *>(prim);
+  squeeze_param->op_parameter_.type_ = primitive->value_type();
   return reinterpret_cast<OpParameter *>(squeeze_param);
 }
-Registry SqueezeParameterRegistry(schema::PrimitiveType_Squeeze, PopulateSqueezeParameter);
+}  // namespace
+Registry g_squeezeParameterRegistry(schema::PrimitiveType_Squeeze, PopulateSqueezeParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

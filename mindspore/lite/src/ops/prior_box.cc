@@ -122,7 +122,7 @@ int PriorBox::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffer
 PrimitiveC *PriorBoxCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<PriorBox>(primitive);
 }
-Registry PriorBoxRegistry(schema::PrimitiveType_PriorBox, PriorBoxCreator);
+// Registry PriorBoxRegistry(schema::PrimitiveType_PriorBox, PriorBoxCreator);
 #endif
 
 namespace {

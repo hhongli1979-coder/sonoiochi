@@ -765,13 +765,13 @@ STATUS ChangeOpAxis(schema::MetaGraphT *graph, const std::unique_ptr<schema::CNo
   }
   if (type == schema::PrimitiveType_Split) {
     MS_ASSERT(node->primitive->value.AsSplit() != nullptr);
-    auto origin_axis = node->primitive->value.AsSplit()->splitDim;
+    auto origin_axis = node->primitive->value.AsSplit()->axis;
     auto axis_map = GetNc2NhAxisMap();
     if (node->primitive->value.AsSplit() == nullptr) {
       MS_LOG(ERROR) << "node->primitive->value.AsSplit() is nullptr";
       return RET_NULL_PTR;
     }
-    node->primitive->value.AsSplit()->splitDim = axis_map[origin_axis];
+    node->primitive->value.AsSplit()->axis = axis_map[origin_axis];
   }
   if (type == schema::PrimitiveType_Crop) {
     MS_ASSERT(node->primitive->value.AsCrop() != nullptr);

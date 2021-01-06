@@ -16,22 +16,18 @@
 
 #include "tools/converter/parser/caffe/caffe_sigmoid_parser.h"
 #include <memory>
+#include "c_ops/sigmoid.h"
 
 namespace mindspore {
 namespace lite {
-PrimitiveC *CaffeSigmoidParser::ParseLitePrimitive(const caffe::LayerParameter &proto,
-                                                   const caffe::LayerParameter &weight) {
-  std::unique_ptr<schema::ActivationT> attr = std::make_unique<schema::ActivationT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
+mindspore::PrimitiveC *CaffeSigmoidParser::Parse(const caffe::LayerParameter &proto,
+                                                 const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::Sigmoid();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Sigmoid failed";
     return nullptr;
   }
-
-  attr->type = schema::ActivationType_SIGMOID;
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  primitive->value.type = schema::PrimitiveType_Activation;
-  primitive->value.value = attr.release();
-  return PrimitiveC::Create(primitive.release());
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffeSigmoidParser("Sigmoid", new CaffeSigmoidParser());

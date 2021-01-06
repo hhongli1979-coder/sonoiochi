@@ -35,7 +35,7 @@ int GreaterEqual::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbu
 PrimitiveC *GreaterEqualCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<GreaterEqual>(primitive);
 }
-Registry GreaterEqualRegistry(schema::PrimitiveType_GreaterEqual, GreaterEqualCreator);
+// Registry GreaterEqualRegistry(schema::PrimitiveType_GreaterEqual, GreaterEqualCreator);
 
 #endif
 

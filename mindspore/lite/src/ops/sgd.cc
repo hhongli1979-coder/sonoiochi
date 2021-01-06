@@ -21,9 +21,9 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-float Sgd::GetWeightDecay() const { return this->primitive_->value.AsSgd()->weightDecay; }
-float Sgd::GetDampening() const { return this->primitive_->value.AsSgd()->dampening; }
-bool Sgd::GetUseNesterov() const { return this->primitive_->value.AsSgd()->useNesterov; }
+// float Sgd::GetWeightDecay() const { return this->primitive_->value.AsSgd()->weightDecay; }
+// float Sgd::GetDampening() const { return this->primitive_->value.AsSgd()->dampening; }
+// bool Sgd::GetUseNesterov() const { return this->primitive_->value.AsSgd()->useNesterov; }
 
 int Sgd::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
   if (this->primitive_ == nullptr) {
@@ -44,9 +44,9 @@ int Sgd::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs
       MS_LOG(ERROR) << "new primitiveT value failed";
       return RET_ERROR;
     }
-    attr->weightDecay = GetValue<float>(prim.GetAttr("weight_decay"));
-    attr->dampening = GetValue<float>(prim.GetAttr("dampening"));
-    attr->useNesterov = GetValue<bool>(prim.GetAttr("nesterov"));
+    // attr->weightDecay = GetValue<float>(prim.GetAttr("weight_decay"));
+    // attr->dampening = GetValue<float>(prim.GetAttr("dampening"));
+    // attr->useNesterov = GetValue<bool>(prim.GetAttr("nesterov"));
 
     this->primitive_->value.value = attr.release();
     if (this->primitive_->value.value == nullptr) {
@@ -57,26 +57,26 @@ int Sgd::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs
   return RET_OK;
 }
 #else
-float Sgd::GetWeightDecay() const { return this->primitive_->value_as_Sgd()->weightDecay(); }
-float Sgd::GetDampening() const { return this->primitive_->value_as_Sgd()->dampening(); }
-bool Sgd::GetUseNesterov() const { return this->primitive_->value_as_Sgd()->useNesterov(); }
+// float Sgd::GetWeightDecay() const { return this->primitive_->value_as_Sgd()->weightDecay(); }
+// float Sgd::GetDampening() const { return this->primitive_->value_as_Sgd()->dampening(); }
+// bool Sgd::GetUseNesterov() const { return this->primitive_->value_as_Sgd()->useNesterov(); }
 
 int Sgd::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
   MS_ASSERT(nullptr != primitive);
   MS_ASSERT(nullptr != fbb);
-  auto attr = primitive->value_as_Sgd();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "value_as_Sgd return nullptr";
-    return RET_ERROR;
-  }
-  auto val_offset = schema::CreateSgd(*fbb, attr->weightDecay(), attr->dampening(), attr->useNesterov());
-  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Sgd, val_offset.o);
-  fbb->Finish(prim_offset);
+  // auto attr = primitive->value_as_Sgd();
+  // if (attr == nullptr) {
+  //   MS_LOG(ERROR) << "value_as_Sgd return nullptr";
+  //   return RET_ERROR;
+  // }
+  // auto val_offset = schema::CreateSgd(*fbb, attr->weightDecay(), attr->dampening(), attr->useNesterov());
+  // auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Sgd, val_offset.o);
+  // fbb->Finish(prim_offset);
   return RET_OK;
 }
 
 PrimitiveC *SgdCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Sgd>(primitive); }
-Registry SgdRegistry(schema::PrimitiveType_Sgd, SgdCreator);
+// Registry SgdRegistry(schema::PrimitiveType_Sgd, SgdCreator);
 
 #endif
 

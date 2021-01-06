@@ -23,17 +23,20 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-int Split::GetNumberSplit() const { return this->primitive_->value.AsSplit()->numberSplit; }
-std::vector<int> Split::GetSizeSplit() const { return this->primitive_->value.AsSplit()->sizeSplits; }
-int Split::GetSplitDim() const { return this->primitive_->value.AsSplit()->splitDim; }
-
-void Split::SetNumberSplit(int number_split) { this->primitive_->value.AsSplit()->numberSplit = number_split; }
-void Split::SetSizeSplits(const std::vector<int> &size_splits) {
-  this->primitive_->value.AsSplit()->sizeSplits = size_splits;
+int Split::GetNumberSplit() const { return 0;/*this->primitive_->value.AsSplit()->numberSplit;*/ }
+std::vector<int> Split::GetSizeSplit() const {
+  return std::vector<int>();/*this->primitive_->value.AsSplit()->sizeSplits;*/
 }
-void Split::SetSplitDim(int split_dim) { this->primitive_->value.AsSplit()->splitDim = split_dim; }
+int Split::GetSplitDim() const { return 0;/*this->primitive_->value.AsSplit()->splitDim;*/ }
+
+void Split::SetNumberSplit(int number_split) { /*this->primitive_->value.AsSplit()->numberSplit = number_split;*/ }
+void Split::SetSizeSplits(const std::vector<int> &size_splits) {
+  /*this->primitive_->value.AsSplit()->sizeSplits = size_splits;*/
+}
+void Split::SetSplitDim(int split_dim) { /*this->primitive_->value.AsSplit()->splitDim = split_dim;*/ }
 
 int Split::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
+  /*
   if (this->primitive_ == nullptr) {
     this->primitive_ = new (std::nothrow) schema::PrimitiveT;
     if (this->primitive_ == nullptr) {
@@ -60,20 +63,24 @@ int Split::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inpu
       return RET_ERROR;
     }
   }
-
+  */
   return RET_OK;
 }
 
 #else
 
-int Split::GetNumberSplit() const { return this->primitive_->value_as_Split()->numberSplit(); }
+int Split::GetNumberSplit() const { return 0;/*this->primitive_->value_as_Split()->numberSplit();*/ }
 std::vector<int> Split::GetSizeSplit() const {
+  /*
   auto fb_vector = this->primitive_->value_as_Split()->sizeSplits();
   return std::vector<int>(fb_vector->begin(), fb_vector->end());
+  */
+  return std::vector<int>();
 }
-int Split::GetSplitDim() const { return this->primitive_->value_as_Split()->splitDim(); }
+int Split::GetSplitDim() const { return 0;/*this->primitive_->value_as_Split()->splitDim();*/ }
 
 int Split::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  /*
   MS_ASSERT(nullptr != primitive);
   MS_ASSERT(nullptr != fbb);
   auto attr = primitive->value_as_Split();
@@ -90,17 +97,19 @@ int Split::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::
   auto val_offset = schema::CreateSplitDirect(*fbb, attr->numberSplit(), &sizeSplits, attr->splitDim());
   auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Split, val_offset.o);
   fbb->Finish(prim_offset);
+  */
   return RET_OK;
 }
 
-PrimitiveC *SplitCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Split>(primitive); }
-Registry SplitRegistry(schema::PrimitiveType_Split, SplitCreator);
+// PrimitiveC *SplitCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Split>(primitive); }
+// Registry SplitRegistry(schema::PrimitiveType_Split, SplitCreator);
 #endif
 
-namespace {
-constexpr int kSplitInputNum = 1;
-}  // namespace
+// namespace {
+// constexpr int kSplitInputNum = 1;
+// }  // namespace
 int Split::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
+  /*
   MS_ASSERT(this->primitive_ != nullptr);
   auto input = inputs_.front();
   MS_ASSERT(input != nullptr);
@@ -159,6 +168,7 @@ int Split::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outpu
     outputs_.at(i)->set_data_type(input->data_type());
     outputs_.at(i)->set_format(input->format());
   }
+  */
   return RET_OK;
 }
 }  // namespace lite

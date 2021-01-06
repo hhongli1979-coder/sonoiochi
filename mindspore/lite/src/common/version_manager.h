@@ -18,8 +18,7 @@
 #define MINDSPORE_LITE_SRC_COMMON_VERSION_MANAGER_H_
 
 #include <string>
-#include "src/lite_model.h"
-
+#include "src/common/common.h"
 namespace mindspore {
 namespace lite {
 class VersionManager {
@@ -37,6 +36,7 @@ class VersionManager {
   VersionManager() = default;
 
  private:
+
   int schema_version_ = SCHEMA_VERSION::SCHEMA_CUR;
 };
 }  // namespace lite

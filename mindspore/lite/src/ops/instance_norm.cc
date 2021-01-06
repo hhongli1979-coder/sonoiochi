@@ -69,7 +69,7 @@ float InstanceNorm::GetEpsilon() const { return this->primitive_->value_as_Insta
 PrimitiveC *InstanceNormCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<InstanceNorm>(primitive);
 }
-Registry InstanceNormRegistry(schema::PrimitiveType_InstanceNorm, InstanceNormCreator);
+// Registry InstanceNormRegistry(schema::PrimitiveType_InstanceNorm, InstanceNormCreator);
 #endif
 
 }  // namespace lite

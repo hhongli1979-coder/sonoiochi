@@ -29,6 +29,10 @@ class Equal : public PrimitiveC {
   MS_DECLARE_PARENT(Equal, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr EqualInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                           const std::vector<AbstractBasePtr> &input_args);
+using PrimEqualPtr = std::shared_ptr<Equal>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_EQUAL_H_

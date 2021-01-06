@@ -16,19 +16,18 @@
 
 #include "tools/converter/parser/caffe/caffe_deconvolution_parser.h"
 #include <memory>
+#include "c_ops/fusion/conv2d_transpose_fusion.h"
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeDeconvolutionParser::ParseGroupDeconvolution(schema::PrimitiveT *primitive, schema::DeConv2DT *attr) {
-  if (attr->group == 1) {
-    return RET_OK;
+mindspore::PrimitiveC *CaffeDeconvolutionParser::Parse(const caffe::LayerParameter &proto,
+                                                       const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::Conv2dTransposeFusion();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Conv2DFusion failed";
+    return nullptr;
   }
-
-  std::unique_ptr<schema::DeDepthwiseConv2DT> deDepthwiseConv2DParam = std::make_unique<schema::DeDepthwiseConv2DT>();
-  if (deDepthwiseConv2DParam == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
-    return RET_ERROR;
-  }
+<<<<<<< HEAD
   deDepthwiseConv2DParam->format = attr->format;
   deDepthwiseConv2DParam->channelIn = attr->channelOut;
   deDepthwiseConv2DParam->channelMultiplier = attr->channelIn / attr->channelOut;
@@ -53,78 +52,76 @@ STATUS CaffeDeconvolutionParser::ParseGroupDeconvolution(schema::PrimitiveT *pri
 PrimitiveC *CaffeDeconvolutionParser::ParseLitePrimitive(const caffe::LayerParameter &proto,
                                                          const caffe::LayerParameter &weight) {
   std::unique_ptr<schema::DeConv2DT> attr(new (std::nothrow) schema::DeConv2DT());
+=======
+>>>>>>> 25a9002ca... IR unify| commits merge to one
 
-  attr->format = schema::Format::Format_NCHW;
+  primitive_c->set_format(mindspore::Format::NCHW);
+  primitive_c->set_pad_mode(mindspore::PadMode::PAD);
 
   const caffe::ConvolutionParameter &convParam = proto.convolution_param();
   // parse pad
   std::vector<int64_t> pad(4, 0);
-  auto status = CaffeConvBaseParser::ParsePads(convParam, &pad);
-  if (status != RET_OK) {
+  if (CaffeConvBaseParser::ParsePads(convParam, &pad) != RET_OK) {
     MS_LOG(ERROR) << "ParsePads for " << proto.name().c_str() << " failed";
     return nullptr;
   }
-  attr->padUp = pad[0];
-  attr->padDown = pad[1];
-  attr->padLeft = pad[2];
-  attr->padRight = pad[3];
+  primitive_c->set_pad_list({pad[0], pad[1], pad[2], pad[3]});
 
   // parse stride
   std::vector<int64_t> stride(2, 0);
-  status = CaffeConvBaseParser::ParseStrides(convParam, &stride);
-  if (status != RET_OK) {
+  if (CaffeConvBaseParser::ParseStrides(convParam, &stride) != RET_OK) {
     MS_LOG(ERROR) << "ParseStrides for " << proto.name().c_str() << " failed";
     return nullptr;
   }
-  attr->strideH = stride[0];
-  attr->strideW = stride[1];
+  primitive_c->set_stride({stride[0], stride[1]});
 
   // parse dilation
   std::vector<int64_t> dilation(2, 0);
-  status = CaffeConvBaseParser::ParseDilations(convParam, &dilation);
-  if (status != RET_OK) {
+  if (CaffeConvBaseParser::ParseDilations(convParam, &dilation) != RET_OK) {
     MS_LOG(ERROR) << "ParseDilations for " << proto.name().c_str() << " failed";
     return nullptr;
   }
-  attr->dilateH = dilation[0];
-  attr->dilateW = dilation[1];
+  primitive_c->set_dilation({dilation[0], dilation[1]});
 
   // parse kernel
   std::vector<int64_t> kernel(2, 0);
-  status = CaffeConvBaseParser::ParseKernels(convParam, &kernel);
-  if (status != RET_OK) {
+  if (CaffeConvBaseParser::ParseKernels(convParam, &kernel) != RET_OK) {
     MS_LOG(ERROR) << "ParseKernels for " << proto.name().c_str() << " failed";
     return nullptr;
   }
-  attr->kernelH = kernel[0];
-  attr->kernelW = kernel[1];
+  primitive_c->set_kernel_size({kernel[0], kernel[1]});
 
+<<<<<<< HEAD
   attr->group = CaffeConvBaseParser::ParseGroup(convParam, proto.type());
   auto ret = CaffeConvBaseParser::ParseChannelOut(convParam, &(attr->channelOut));
   if (ret != RET_OK) {
+=======
+  auto group = CaffeConvBaseParser::ParseGroup(convParam, proto.type());
+  primitive_c->set_group(group);
+
+  int32_t channelOut;
+  if (CaffeConvBaseParser::ParseChannelOut(convParam, &channelOut) != RET_OK) {
+>>>>>>> 25a9002ca... IR unify| commits merge to one
     MS_LOG(ERROR) << "deconv channel get failed";
     return nullptr;
   }
+  primitive_c->set_out_channel((int64_t)channelOut);
+
   auto &weightBlob = weight.blobs(0);
   if (weightBlob.has_shape()) {
-    if (attr->group == 1)
-      attr->channelIn = weightBlob.shape().dim(0) * attr->group;
+    if (group == 1)
+      primitive_c->set_in_channel(weightBlob.shape().dim(0) * group);
     else
-      attr->channelIn = weightBlob.shape().dim(1) * attr->group;
+      primitive_c->set_in_channel(weightBlob.shape().dim(1) * group);
   } else {
-    attr->channelIn = weightBlob.num() * attr->group;
+    primitive_c->set_in_channel(weightBlob.num() * group);
   }
-  attr->padMode = schema::PadMode_CAFFE;
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  primitive->value.type = schema::PrimitiveType_DeConv2D;
-  primitive->value.value = attr.release();
 
-  status = ParseGroupDeconvolution(primitive.get(), primitive->value.AsDeConv2D());
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Parse group deconvolution failed";
-    return nullptr;
-  }
-  return PrimitiveC::Create(primitive.release());
+  //  primitive_c->set_activation_type()?
+  //  primitive_c->set_pad()?
+  //  primitive_c->set_mode()?
+
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffeDeconvolutionParser("Deconvolution", new CaffeDeconvolutionParser());

@@ -23,12 +23,10 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-int SparseSoftmaxCrossEntropy::GetIsGrad() const {
-  return this->primitive_->value.AsSparseSoftmaxCrossEntropy()->isGrad;
-}
+int SparseSoftmaxCrossEntropy::GetIsGrad() const { return this->primitive_->value.AsSparseSoftmaxCrossEntropy()->grad; }
 
 void SparseSoftmaxCrossEntropy::SetIsGrad(int isGrad) {
-  this->primitive_->value.AsSparseSoftmaxCrossEntropy()->isGrad = isGrad;
+  this->primitive_->value.AsSparseSoftmaxCrossEntropy()->grad = isGrad;
 }
 
 int SparseSoftmaxCrossEntropy::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
@@ -51,7 +49,7 @@ int SparseSoftmaxCrossEntropy::UnPackAttr(const Primitive &prim, const std::vect
       return RET_ERROR;
     }
 
-    attr->isGrad = GetValue<bool>(prim.GetAttr("is_grad"));
+    attr->grad = GetValue<bool>(prim.GetAttr("is_grad"));
     this->primitive_->value.value = attr;
     if (this->primitive_->value.value == nullptr) {
       MS_LOG(ERROR) << "primitive value is nullptr";
@@ -63,28 +61,28 @@ int SparseSoftmaxCrossEntropy::UnPackAttr(const Primitive &prim, const std::vect
 #else
 
 int SparseSoftmaxCrossEntropy::GetIsGrad() const {
-  return this->primitive_->value_as_SparseSoftmaxCrossEntropy()->isGrad();
+  return this->primitive_->value_as_SparseSoftmaxCrossEntropy()->grad();
 }
 int SparseSoftmaxCrossEntropy::UnPackToFlatBuilder(const schema::Primitive *primitive,
                                                    flatbuffers::FlatBufferBuilder *fbb) {
-  MS_ASSERT(nullptr != primitive);
-  MS_ASSERT(nullptr != fbb);
-  auto attr = primitive->value_as_SparseSoftmaxCrossEntropy();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "value_as_SparseSoftmaxCrossEntropy return nullptr";
-    return RET_ERROR;
-  }
-  auto val_offset = schema::CreateSparseSoftmaxCrossEntropy(*fbb, attr->isGrad());
-  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_SparseSoftmaxCrossEntropy, val_offset.o);
-  fbb->Finish(prim_offset);
+  // MS_ASSERT(nullptr != primitive);
+  // MS_ASSERT(nullptr != fbb);
+  // auto attr = primitive->value_as_SparseSoftmaxCrossEntropy();
+  // if (attr == nullptr) {
+  //   MS_LOG(ERROR) << "value_as_SparseSoftmaxCrossEntropy return nullptr";
+  //   return RET_ERROR;
+  // }
+  // auto val_offset = schema::CreateSparseSoftmaxCrossEntropy(*fbb, attr->isGrad());
+  // auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_SparseSoftmaxCrossEntropy, val_offset.o);
+  // fbb->Finish(prim_offset);
   return RET_OK;
 }
 
 PrimitiveC *SparseSoftmaxCrossEntropyCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<SparseSoftmaxCrossEntropy>(primitive);
 }
-Registry SparseSoftmaxCrossEntropyRegistry(schema::PrimitiveType_SparseSoftmaxCrossEntropy,
-                                           SparseSoftmaxCrossEntropyCreator);
+// Registry SparseSoftmaxCrossEntropyRegistry(schema::PrimitiveType_SparseSoftmaxCrossEntropy,
+// SparseSoftmaxCrossEntropyCreator);
 #endif
 
 int SparseSoftmaxCrossEntropy::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {

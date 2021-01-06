@@ -18,11 +18,16 @@
 #define LITE_MINDSPORE_LITE_C_OPS_OP_POPULATE_REGISTER_H
 
 #include <map>
+#include "schema/model_generated.h"
+#include "schema/model_v0_generated.h"
+#include "nnacl/op_base.h"
 #include "src/ops/primitive_c.h"
+#include "src/common/common.h"
+#include "src/common/prim_util.h"
 
 namespace mindspore {
 namespace lite {
-
+typedef OpParameter *(*ParameterGen)(const void *prim);
 class PopulateRegistry {
  public:
   static PopulateRegistry *GetInstance() {
@@ -41,14 +46,38 @@ class PopulateRegistry {
     }
   }
 
+  void InsertParameterMap(int type, ParameterGen creator, int version) {
+    parameters_[GenPrimVersionKey(type, version)] = creator;
+  }
+
+  ParameterGen GetParameterCreator(int type, int version) {
+    ParameterGen param_creator = nullptr;
+    auto iter = parameters_.find(GenPrimVersionKey(type, version));
+    if (iter == parameters_.end()) {
+      iter = parameters_.find(GenPrimVersionKey(type, SCHEMA_CUR));
+    }
+    if (iter != parameters_.end()) {
+      param_creator = iter->second;
+    }
+    if (param_creator == nullptr) {
+      MS_LOG(ERROR) << "Unsupported parameter type in Create : " << type;
+    }
+    return param_creator;
+  }
+
  protected:
   std::map<schema::PrimitiveType, ParameterCreator> parameter_creators;
+  // key:type * 10 + schema_version
+  std::map<int, ParameterGen> parameters_;
 };
 
 class Registry {
  public:
   Registry(schema::PrimitiveType primitive_type, ParameterCreator creator) {
     PopulateRegistry::GetInstance()->InsertParameterMap(primitive_type, creator);
+  }
+  Registry(int primitive_type, ParameterGen creator, int version) {
+    PopulateRegistry::GetInstance()->InsertParameterMap(primitive_type, creator, version);
   }
   ~Registry() = default;
 };

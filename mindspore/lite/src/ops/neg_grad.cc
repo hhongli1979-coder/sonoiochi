@@ -33,7 +33,7 @@ int NegGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
 }
 
 PrimitiveC *NegGradCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<NegGrad>(primitive); }
-Registry NegGradRegistry(schema::PrimitiveType_NegGrad, NegGradCreator);
+// Registry NegGradRegistry(schema::PrimitiveType_NegGrad, NegGradCreator);
 
 #endif
 

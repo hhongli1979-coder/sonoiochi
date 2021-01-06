@@ -76,7 +76,7 @@ float DropoutGrad::GetRatio() const { return this->primitive_->value_as_DropoutG
 PrimitiveC *DropoutGradCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<DropoutGrad>(primitive);
 }
-Registry DropoutGradRegistry(schema::PrimitiveType_DropoutGrad, DropoutGradCreator);
+// Registry DropoutGradRegistry(schema::PrimitiveType_DropoutGrad, DropoutGradCreator);
 
 #endif
 int DropoutGrad::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

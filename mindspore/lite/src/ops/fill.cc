@@ -23,63 +23,20 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-std::vector<int> Fill::GetDims() const { return this->primitive_->value.AsFill()->dims; }
+std::vector<int> Fill::GetDims() const { return std::vector<int>(); }
 
-void Fill::SetDims(const std::vector<int> &dims) { this->primitive_->value.AsFill()->dims = dims; }
+void Fill::SetDims(const std::vector<int> &dims) {}
 
 #else
 int Fill::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
   MS_ASSERT(nullptr != primitive);
   MS_ASSERT(nullptr != fbb);
-  auto attr = primitive->value_as_Fill();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "value_as_Fill return nullptr";
-    return RET_ERROR;
-  }
-  std::vector<int32_t> dims;
-  if (attr->dims() != nullptr) {
-    for (int i = 0; i < static_cast<int>(attr->dims()->size()); i++) {
-      dims.push_back(attr->dims()->data()[i]);
-    }
-  }
-  auto val_offset = schema::CreateFillDirect(*fbb, &dims);
-  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Fill, val_offset.o);
-  fbb->Finish(prim_offset);
   return RET_OK;
 }
-std::vector<int> Fill::GetDims() const {
-  auto fb_vector = this->primitive_->value_as_Fill()->dims();
-  return std::vector<int>(fb_vector->begin(), fb_vector->end());
-}
+std::vector<int> Fill::GetDims() const { return std::vector<int>(); }
 
-PrimitiveC *FillCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Fill>(primitive); }
-Registry FillRegistry(schema::PrimitiveType_Fill, FillCreator);
 #endif
 
-int Fill::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
-  MS_ASSERT(this->primitive_ != nullptr);
-  auto input = inputs_.front();
-  auto output = outputs_.front();
-  if (input == nullptr || output == nullptr) {
-    MS_LOG(ERROR) << "Fill input or output is null!";
-    return RET_ERROR;
-  }
-  if (inputs_.size() != kSingleNum || outputs_.size() != kSingleNum) {
-    MS_LOG(ERROR) << "input size: " << inputs_.size() << ", output size: " << outputs_.size();
-    return RET_INPUT_TENSOR_ERROR;
-  }
-  output->set_data_type(input->data_type());
-  output->set_format(input->format());
-  if (!infer_flag()) {
-    return RET_INFER_INVALID;
-  }
-
-  std::vector<int> output_shape;
-  for (size_t i = 0; i < GetDims().size(); i++) {
-    output_shape.push_back(GetDims().at(i));
-  }
-  output->set_shape(output_shape);
-  return RET_OK;
-}
+int Fill::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) { return RET_OK; }
 }  // namespace lite
 }  // namespace mindspore

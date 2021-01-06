@@ -17,21 +17,17 @@
 #include "tools/converter/parser/caffe/caffe_tanh_parser.h"
 #include <memory>
 #include <vector>
+#include "c_ops/tanh.h"
 
 namespace mindspore {
 namespace lite {
-PrimitiveC *CaffeTanhParser::ParseLitePrimitive(const caffe::LayerParameter &proto,
-                                                const caffe::LayerParameter &weight) {
-  std::unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
+mindspore::PrimitiveC *CaffeTanhParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) mindspore::Tanh();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Tanh failed";
     return nullptr;
   }
-  attr->type = schema::ActivationType_TANH;
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  primitive->value.type = schema::PrimitiveType_Activation;
-  primitive->value.value = attr.release();
-  return PrimitiveC::Create(primitive.release());
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffeTanhParser("TanH", new CaffeTanhParser());

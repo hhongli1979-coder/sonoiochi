@@ -89,7 +89,7 @@ void TestReduceFp32::Prepare(const std::vector<int> &in_shape, const std::vector
     ctx_->allocator = Allocator::Create();
   }
   ctx_->thread_num_ = thread_num_;
-  kernel_ = creator_(inputs, outputs, reinterpret_cast<OpParameter *>(&param_), ctx_, desc_, nullptr);
+  kernel_ = creator_(inputs, outputs, reinterpret_cast<OpParameter *>(&param_), ctx_, desc_);
 }
 
 TEST_F(TestReduceFp32, Mean1) {

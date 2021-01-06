@@ -35,7 +35,7 @@ int FloorMod::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffer
 PrimitiveC *FloorModCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<FloorMod>(primitive);
 }
-Registry FloorModRegistry(schema::PrimitiveType_FloorMod, FloorModCreator);
+// Registry FloorModRegistry(schema::PrimitiveType_FloorMod, FloorModCreator);
 #endif
 
 }  // namespace lite

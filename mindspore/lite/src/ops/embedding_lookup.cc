@@ -48,7 +48,7 @@ float EmbeddingLookup::GetMaxNorm() const { return this->primitive_->value_as_Em
 PrimitiveC *EmbeddingLookupCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<EmbeddingLookup>(primitive);
 }
-Registry EmbeddingLookupRegistry(schema::PrimitiveType_EmbeddingLookup, EmbeddingLookupCreator);
+// Registry EmbeddingLookupRegistry(schema::PrimitiveType_EmbeddingLookup, EmbeddingLookupCreator);
 #endif
 
 int EmbeddingLookup::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

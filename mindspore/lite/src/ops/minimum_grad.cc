@@ -61,7 +61,7 @@ int MinimumGrad::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr>
 PrimitiveC *MinimumGradCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<MinimumGrad>(primitive);
 }
-Registry MinimumGradRegistry(schema::PrimitiveType_MinimumGrad, MinimumGradCreator);
+// Registry MinimumGradRegistry(schema::PrimitiveType_MinimumGrad, MinimumGradCreator);
 
 int MinimumGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
   MS_ASSERT(nullptr != primitive);

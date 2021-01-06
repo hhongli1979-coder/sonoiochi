@@ -21,17 +21,17 @@
 namespace mindspore {
 namespace lite {
 
-OpParameter *PopulateDivParameter(const mindspore::lite::PrimitiveC *primitive) {
+OpParameter *PopulateDivParameter(const void *primitive) {
   ArithmeticParameter *param = PopulateArithmeticCommonPara(primitive);
   if (param == nullptr) {
     MS_LOG(ERROR) << "PopulateArithmeticCommonPara failed.";
     return nullptr;
   }
-  param->activation_type_ = reinterpret_cast<const mindspore::lite::Div *>(primitive)->GetActivationType();
+  // param->activation_type_ = reinterpret_cast<const mindspore::lite::Div *>(primitive)->GetActivationType();
   return reinterpret_cast<OpParameter *>(param);
 }
 
-Registry DivParameterRegistry(schema::PrimitiveType_Div, PopulateDivParameter);
+Registry g_divParameterRegistry(schema::PrimitiveType_Div, PopulateDivParameter, SCHEMA_CUR);
 
 }  // namespace lite
 }  // namespace mindspore

@@ -28,11 +28,11 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-bool MatMul::GetTransposeA() const { return this->primitive_->value.AsMatMul()->transposeA; }
-bool MatMul::GetTransposeB() const { return this->primitive_->value.AsMatMul()->transposeB; }
+bool MatMul::GetTransposeA() const { return this->primitive_->value.AsMatMul()->transpose_a; }
+bool MatMul::GetTransposeB() const { return this->primitive_->value.AsMatMul()->transpose_b; }
 
-void MatMul::SetTransposeA(bool transpose_a) { this->primitive_->value.AsMatMul()->transposeA = transpose_a; }
-void MatMul::SetTransposeB(bool transpose_b) { this->primitive_->value.AsMatMul()->transposeB = transpose_b; }
+void MatMul::SetTransposeA(bool transpose_a) { this->primitive_->value.AsMatMul()->transpose_a = transpose_a; }
+void MatMul::SetTransposeB(bool transpose_b) { this->primitive_->value.AsMatMul()->transpose_b = transpose_b; }
 
 int MatMul::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
   if (this->primitive_ == nullptr) {
@@ -53,8 +53,8 @@ int MatMul::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
       MS_LOG(ERROR) << "new primitiveT value failed";
       return RET_ERROR;
     }
-    attr->transposeA = GetValue<bool>(prim.GetAttr("transpose_a"));
-    attr->transposeB = GetValue<bool>(prim.GetAttr("transpose_b"));
+    attr->transpose_a = GetValue<bool>(prim.GetAttr("transpose_a"));
+    attr->transpose_b = GetValue<bool>(prim.GetAttr("transpose_b"));
     this->primitive_->value.value = attr;
     if (this->primitive_->value.value == nullptr) {
       MS_LOG(ERROR) << "primitive value is nullptr";
@@ -62,14 +62,14 @@ int MatMul::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
     }
   }
 
-  PopulaterQuantParam(prim, inputs);
+  //  PopulaterQuantParam(prim, inputs);  // NOTE:shield
   return RET_OK;
 }
 
 #else
 
-bool MatMul::GetTransposeA() const { return this->primitive_->value_as_MatMul()->transposeA(); }
-bool MatMul::GetTransposeB() const { return this->primitive_->value_as_MatMul()->transposeB(); }
+bool MatMul::GetTransposeA() const { return this->primitive_->value_as_MatMul()->transpose_a(); }
+bool MatMul::GetTransposeB() const { return this->primitive_->value_as_MatMul()->transpose_b(); }
 
 int MatMul::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
   MS_ASSERT(nullptr != primitive);
@@ -79,14 +79,14 @@ int MatMul::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers:
     MS_LOG(ERROR) << "value_as_MatMul return nullptr";
     return RET_ERROR;
   }
-  auto val_offset = schema::CreateMatMul(*fbb, attr->broadcast(), attr->transposeA(), attr->transposeB());
+  auto val_offset = schema::CreateMatMul(*fbb, attr->transpose_a(), attr->transpose_b());
   auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_MatMul, val_offset.o);
   fbb->Finish(prim_offset);
   return RET_OK;
 }
 
 PrimitiveC *MatMulCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<MatMul>(primitive); }
-Registry MatMulRegistry(schema::PrimitiveType_MatMul, MatMulCreator);
+// Registry MatMulRegistry(schema::PrimitiveType_MatMul, MatMulCreator);
 #endif
 
 int MatMul::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

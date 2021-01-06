@@ -55,7 +55,7 @@ int Log::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::Fl
   return RET_OK;
 }
 PrimitiveC *LogCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Log>(primitive); }
-Registry LogRegistry(schema::PrimitiveType_Log, LogCreator);
+// Registry LogRegistry(schema::PrimitiveType_Log, LogCreator);
 
 #endif
 

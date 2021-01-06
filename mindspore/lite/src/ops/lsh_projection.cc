@@ -44,7 +44,7 @@ int LshProjection::UnPackToFlatBuilder(const schema::Primitive *primitive, flatb
 PrimitiveC *LshProjectionCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<LshProjection>(primitive);
 }
-Registry LshProjectionRegistry(schema::PrimitiveType_LshProjection, LshProjectionCreator);
+// Registry LshProjectionRegistry(schema::PrimitiveType_LshProjection, LshProjectionCreator);
 
 #endif
 

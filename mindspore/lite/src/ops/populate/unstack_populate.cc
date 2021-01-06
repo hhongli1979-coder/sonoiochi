@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "src/ops/unstack.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/unstack.h"
@@ -22,18 +20,19 @@
 namespace mindspore {
 namespace lite {
 
-OpParameter *PopulateUnstackParameter(const mindspore::lite::PrimitiveC *primitive) {
+OpParameter *PopulateUnstackParameter(const void *prim) {
   UnstackParameter *unstack_param = reinterpret_cast<UnstackParameter *>(malloc(sizeof(UnstackParameter)));
   if (unstack_param == nullptr) {
     MS_LOG(ERROR) << "malloc UnstackParameter failed.";
     return nullptr;
   }
   memset(unstack_param, 0, sizeof(UnstackParameter));
-  auto param = reinterpret_cast<mindspore::lite::Unstack *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  unstack_param->op_parameter_.type_ = primitive->Type();
-  unstack_param->axis_ = param->GetAxis();
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  auto value = primitive->value_as_Unstack();
+  unstack_param->op_parameter_.type_ = primitive->value_type();
+  unstack_param->axis_ = value->axis();
   return reinterpret_cast<OpParameter *>(unstack_param);
 }
-Registry UnstackParameterRegistry(schema::PrimitiveType_Unstack, PopulateUnstackParameter);
+Registry UnstackParameterRegistry(schema::PrimitiveType_Unstack, PopulateUnstackParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

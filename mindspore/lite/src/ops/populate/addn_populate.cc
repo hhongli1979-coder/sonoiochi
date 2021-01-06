@@ -20,16 +20,19 @@
 
 namespace mindspore {
 namespace lite {
-OpParameter *PopulateAddNParameter(const mindspore::lite::PrimitiveC *primitive) {
+namespace {
+OpParameter *PopulateAddNParameter(const void *prim) {
   OpParameter *addn_param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (addn_param == nullptr) {
     MS_LOG(ERROR) << "malloc OpParameter failed.";
     return nullptr;
   }
   memset(addn_param, 0, sizeof(OpParameter));
-  addn_param->type_ = primitive->Type();
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  addn_param->type_ = primitive->value_type();
   return reinterpret_cast<OpParameter *>(addn_param);
 }
-Registry AddNParameterRegistry(schema::PrimitiveType_AddN, PopulateAddNParameter);
+}  // namespace
+Registry g_addNParameterRegistry(schema::PrimitiveType_AddN, PopulateAddNParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

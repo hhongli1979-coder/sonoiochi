@@ -81,7 +81,7 @@ int SpaceToBatchND::UnPackToFlatBuilder(const schema::Primitive *primitive, flat
 PrimitiveC *SpaceToBatchNDCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<SpaceToBatchND>(primitive);
 }
-Registry SpaceToBatchNDRegistry(schema::PrimitiveType_SpaceToBatchND, SpaceToBatchNDCreator);
+// Registry SpaceToBatchNDRegistry(schema::PrimitiveType_SpaceToBatchND, SpaceToBatchNDCreator);
 
 #endif  // PRIMITIVE_WRITEABLE
 

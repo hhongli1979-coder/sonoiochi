@@ -57,7 +57,7 @@ bool SkipGram::GetIncludeAllNgrams() const { return this->primitive_->value_as_S
 PrimitiveC *SkipGramCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<SkipGram>(primitive);
 }
-Registry SkipGramRegistry(schema::PrimitiveType_SkipGram, SkipGramCreator);
+// Registry SkipGramRegistry(schema::PrimitiveType_SkipGram, SkipGramCreator);
 #endif
 
 int SkipGram::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

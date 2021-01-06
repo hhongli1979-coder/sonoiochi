@@ -35,7 +35,7 @@ int NotEqual::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffer
 PrimitiveC *NotEqualCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<NotEqual>(primitive);
 }
-Registry NotEqualRegistry(schema::PrimitiveType_NotEqual, NotEqualCreator);
+// Registry NotEqualRegistry(schema::PrimitiveType_NotEqual, NotEqualCreator);
 
 #endif
 

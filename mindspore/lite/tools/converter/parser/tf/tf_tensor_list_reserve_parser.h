@@ -27,9 +27,9 @@ class TFTensorListReserveParser : public TFNodeParser {
  public:
   TFTensorListReserveParser() = default;
   ~TFTensorListReserveParser() override = default;
-
-  STATUS Parse(const tensorflow::NodeDef &tf_op, const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-               PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) override;
+  mindspore::PrimitiveC *ParseMS(const tensorflow::NodeDef &tf_op,
+                                 const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                 PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) override;
 };
 }  // namespace lite
 }  // namespace mindspore

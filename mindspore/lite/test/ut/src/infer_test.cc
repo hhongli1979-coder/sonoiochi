@@ -42,7 +42,7 @@ TEST_F(InferTest, TestConvNode) {
   node->primitive = std::make_unique<schema::PrimitiveT>();
   node->primitive->value.type = schema::PrimitiveType_Conv2D;
   auto primitive = new schema::Conv2DT;
-  primitive->padMode = schema::PadMode_SAME_UPPER;
+  primitive->padMode = schema::PadMode_SAME;
   primitive->channelIn = 3;
   primitive->channelOut = 32;
   primitive->format = schema::Format_NHWC;

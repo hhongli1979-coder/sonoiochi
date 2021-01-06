@@ -16,18 +16,19 @@
 
 #include "tools/converter/parser/onnx/onnx_transpose_parser.h"
 #include <memory>
+#include "c_ops/transpose.h"
 
 namespace mindspore {
 namespace lite {
-lite::PrimitiveC *OnnxTransposeParser::ParseLitePrimitive(const onnx::GraphProto &onnx_graph,
-                                                          const onnx::NodeProto &onnx_node) {
-  MS_LOG(DEBUG) << "onnx TransposeParser";
-  auto attr = std::make_unique<schema::TransposeT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
+mindspore::PrimitiveC *OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_graph,
+                                                  const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Transpose;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Transpose failed";
     return nullptr;
   }
 
+<<<<<<< HEAD
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "axes" || attribute_name == "perm") {
@@ -46,6 +47,9 @@ lite::PrimitiveC *OnnxTransposeParser::ParseLitePrimitive(const onnx::GraphProto
   primitive->value.type = schema::PrimitiveType_Transpose;
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
+=======
+  return primitive_c;
+>>>>>>> 25a9002ca... IR unify| commits merge to one
 }
 
 OnnxNodeRegistrar g_onnxTransposeParser("Transpose", new OnnxTransposeParser());

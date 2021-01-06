@@ -68,7 +68,7 @@ int Maximum::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
 }
 
 PrimitiveC *MaximumCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Maximum>(primitive); }
-Registry MaximumRegistry(schema::PrimitiveType_Maximum, MaximumCreator);
+// Registry MaximumRegistry(schema::PrimitiveType_Maximum, MaximumCreator);
 #endif
 
 }  // namespace lite

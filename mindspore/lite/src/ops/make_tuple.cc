@@ -65,7 +65,7 @@ int MakeTuple::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffe
 PrimitiveC *MakeTupleCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<MakeTuple>(primitive);
 }
-Registry MakeTupleRegistry(schema::PrimitiveType_MakeTuple, MakeTupleCreator);
+// Registry MakeTupleRegistry(schema::PrimitiveType_MakeTuple, MakeTupleCreator);
 #endif
 }  // namespace lite
 }  // namespace mindspore

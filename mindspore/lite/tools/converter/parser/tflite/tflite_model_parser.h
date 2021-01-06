@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef LITE_TFLITE_MODEL_PARSER_H
-#define LITE_TFLITE_MODEL_PARSER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_MODEL_PARSER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_MODEL_PARSER_H
 
 #include <string>
 #include <unordered_map>
@@ -24,7 +24,8 @@
 #include "tools/converter/parser/tflite/tflite_node_parser_registry.h"
 #include "tools/common/tensor_util.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
 class TfliteModelParser : public ModelParser {
  public:
   TfliteModelParser() = default;
@@ -51,5 +52,6 @@ class TfliteModelParser : public ModelParser {
   static STATUS SetTensorQuantParam(const tflite::TensorT *tflite_tensor, std::vector<QuantParamT> *quant_params,
                                     int round_type = 1);
 };
-}  // namespace mindspore::lite
-#endif  // LITE_TFLITE_MODEL_PARSER_H
+}  // namespace lite
+}  // namespace mindspore
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_MODEL_PARSER_H

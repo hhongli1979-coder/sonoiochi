@@ -21,6 +21,10 @@
 #include "src/tensor.h"
 #include "src/tensorlist.h"
 #include "src/ops/primitive_c.h"
+#include "src/common/version_manager.h"
+#include "src/common/prim_util.h"
+#include "src/ops/populate/populate_register.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::PrimitiveC;
 using mindspore::lite::Tensor;
@@ -170,7 +174,30 @@ STATUS InferShapePass::Run(MetaGraphT *graph) {
       FreeTensors(input_tensors, output_tensors);
       return RET_ERROR;
     }
-    auto ret = primitiveC->InferShape(input_tensors, output_tensors);
+
+    // auto ret = primitiveC->InferShape(input_tensors, output_tensors);
+    bool infer_shape_interrupt = false;
+    bool infer_valid = std::all_of(input_tensors.begin(), input_tensors.end(), [](const Tensor *tensor) {
+      auto shape = tensor->shape();
+      return std::all_of(shape.begin(), shape.end(), [](const int dim) { return dim != -1; });
+    });
+    if (!infer_valid) {
+      infer_shape_interrupt = true;
+    }
+    int prim_type = GetPrimitiveType(primitiveT.release());
+    int schema_version = VersionManager::GetInstance()->GetSchemaVersion();
+    auto parameter =
+      PopulateRegistry::GetInstance()->GetParameterCreator(prim_type, schema_version)(primitiveT.release());
+    if (parameter == nullptr) {
+      MS_LOG(ERROR) << "PopulateParameter return nullptr, type: "
+                    << PrimitiveTypeName(GetPrimitiveType(primitiveT.release()));
+      return RET_ERROR;
+    }
+    // g_op_parameters[prim_type] = parameter;
+    auto infer_shape_func = InferManager::GetInstance()->GetInferShapeFunc(prim_type, schema_version);
+    parameter->infer_flag_ = !infer_shape_interrupt;
+    auto ret = KernelInferShape(input_tensors, &output_tensors, parameter, infer_shape_func);
+
     MS_LOG(DEBUG) << "cur node:" << node->name;
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape shouldn't be done before runtime, name: " << node->name

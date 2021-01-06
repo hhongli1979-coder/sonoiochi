@@ -84,7 +84,7 @@ int Squeeze::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers
 }
 
 PrimitiveC *SqueezeCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Squeeze>(primitive); }
-Registry SqueezeRegistry(schema::PrimitiveType_Squeeze, SqueezeCreator);
+// Registry SqueezeRegistry(schema::PrimitiveType_Squeeze, SqueezeCreator);
 #endif
 
 namespace {

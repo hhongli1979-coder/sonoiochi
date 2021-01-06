@@ -38,7 +38,7 @@ class ArithmeticSelf : public PrimitiveC {
 #endif
   int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
 };
-OpParameter *PopulateArithmeticSelf(const mindspore::lite::PrimitiveC *primitive);
+// OpParameter *PopulateArithmeticSelf(const mindspore::lite::PrimitiveC *primitive);
 }  // namespace lite
 }  // namespace mindspore
 

@@ -128,6 +128,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     formatTransOptimizer.AddPass(formatTransPass);
     formatTransOptimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
     formatTransOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
+<<<<<<< HEAD
     formatTransOptimizer.AddPass(new (std::nothrow) InferShapePass());
     status = formatTransOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE && status != RET_INFER_INVALID) {
@@ -145,10 +146,14 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       MS_LOG(ERROR) << "new formatTransPass failed";
       return RET_MEMORY_FAILED;
     }
+=======
+    //    formatTransOptimizer.AddPass(new (std::nothrow) InferShapePass());  // NOTE: not ready now
+>>>>>>> 25a9002ca... IR unify| commits merge to one
     formatTransOptimizer.AddPass(new (std::nothrow) FormatTransFusionPass());
     formatTransOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-    formatTransOptimizer.AddPass(new (std::nothrow) TransOpRemovePass());
-    formatTransOptimizer.AddPass(new (std::nothrow) TransOpInsertPass());
+    //    formatTransOptimizer.AddPass(new (std::nothrow) TransOpRemovePass());  // NOTE: it will cause a memory leak
+    //    error formatTransOptimizer.AddPass(new (std::nothrow) TransOpInsertPass());  // NOTE: it will cause a memory
+    //    leak error
     formatTransOptimizer.AddPass(new (std::nothrow) FormatTransFusionPass());
     formatTransOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
     formatTransOptimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
@@ -200,7 +205,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     auto old_nodes = GetGraphNodes();
     Optimizer tensorQuantOptimizer;
     tensorQuantOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-    tensorQuantOptimizer.AddPass(new (std::nothrow) InferShapePass());
+    //    tensorQuantOptimizer.AddPass(new (std::nothrow) InferShapePass());  // NOTE: not ready now
     tensorQuantOptimizer.AddPass(new (std::nothrow) TensorQuantPass());
     tensorQuantOptimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
     status = tensorQuantOptimizer.Run(graphDefT);
@@ -224,6 +229,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     dTypeTransPass->SetOutputDataDType(ctx.outputDataType);
     quantNodeOptimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
     quantNodeOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
+<<<<<<< HEAD
     quantNodeOptimizer.AddPass(new (std::nothrow) InferShapePass());
     status = quantNodeOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
@@ -231,6 +237,9 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       return status;
     }
     auto old_nodes2 = GetGraphNodes();
+=======
+    //    quantNodeOptimizer.AddPass(new (std::nothrow) InferShapePass());  // NOTE: not ready now
+>>>>>>> 25a9002ca... IR unify| commits merge to one
     quantNodeOptimizer.AddPass(dTypeTransPass);
     quantNodeOptimizer.AddPass(new (std::nothrow) QuantCastFusionPass());
     quantNodeOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());

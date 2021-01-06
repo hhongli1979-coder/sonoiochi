@@ -36,7 +36,7 @@ int LogicalOr::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffe
 PrimitiveC *LogicalOrCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<LogicalOr>(primitive);
 }
-Registry LogicalOrRegistry(schema::PrimitiveType_LogicalOr, LogicalOrCreator);
+// Registry LogicalOrRegistry(schema::PrimitiveType_LogicalOr, LogicalOrCreator);
 #endif
 
 }  // namespace lite

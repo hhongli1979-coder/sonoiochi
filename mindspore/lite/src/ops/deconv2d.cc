@@ -156,9 +156,9 @@ void DeConv2D::PopulaterConv2DMultiGroup(const Primitive &prim, schema::Primitiv
   if (pad_mode == "valid") {
     attr->padMode = schema::PadMode_VALID;
   } else if (pad_mode == "same") {
-    attr->padMode = schema::PadMode_SAME_UPPER;
+    attr->padMode = schema::PadMode_SAME;
   } else {
-    attr->padMode = schema::PadMode_NOTSET;
+    attr->padMode = schema::PadMode_PAD;
   }
 
   if (prim.GetAttr("activation_name") != nullptr) {
@@ -225,9 +225,9 @@ void DeConv2D::PopulaterDeConv2DSingleGroup(const Primitive &prim, schema::Primi
   if (pad_mode == "valid" || pad_mode == "VALID") {
     attr->padMode = schema::PadMode_VALID;
   } else if (pad_mode == "same" || pad_mode == "SAME") {
-    attr->padMode = schema::PadMode_SAME_UPPER;
+    attr->padMode = schema::PadMode_SAME;
   } else {
-    attr->padMode = schema::PadMode_NOTSET;
+    attr->padMode = schema::PadMode_PAD;
   }
 
   if (prim.GetAttr("activation_name") != nullptr) {
@@ -260,7 +260,7 @@ int DeConv2D::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &i
   } else if (group > 1) {
     PopulaterConv2DMultiGroup(prim, this->primitive_, group, inputs);
   }
-  PopulaterQuantParam(prim, inputs);
+  //  PopulaterQuantParam(prim, inputs);  // NOTE:shield
   return RET_OK;
 }
 #else
@@ -300,7 +300,7 @@ int DeConv2D::GetActivationType() const { return this->primitive_->value_as_DeCo
 PrimitiveC *DeConv2DCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<DeConv2D>(primitive);
 }
-Registry DeConv2DRegistry(schema::PrimitiveType_DeConv2D, DeConv2DCreator);
+// Registry DeConv2DRegistry(schema::PrimitiveType_DeConv2D, DeConv2DCreator);
 #endif
 
 int DeConv2D::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) {
@@ -335,10 +335,10 @@ int DeConv2D::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::
   pad_d_ = GetPadDown();
   pad_r_ = GetPadRight();
   auto pad_mode = (schema::PadMode)GetPadMode();
-  if (pad_mode == schema::PadMode_CAFFE || pad_mode == schema::PadMode_NOTSET) {
+  if (pad_mode == schema::PadMode_PAD) {
     output_h = (input_h - 1) * stride_h + ((kernel_h - 1) * dilate_h + 1) - pad_u_ - pad_d_;
     output_w = (input_w - 1) * stride_w + ((kernel_w - 1) * dilate_w + 1) - pad_l_ - pad_r_;
-  } else if (pad_mode == schema::PadMode_SAME_UPPER) {
+  } else if (pad_mode == schema::PadMode_SAME) {
     output_h = input_h * stride_h;
     output_w = input_w * stride_w;
   } else if (pad_mode == schema::PadMode_VALID) {
@@ -351,13 +351,13 @@ int DeConv2D::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::
   std::vector<int> out_shape = {output_n, output_h, output_w, output_c};
   output->set_shape(out_shape);
 
-  if (pad_mode == schema::PadMode_SAME_UPPER) {
+  if (pad_mode == schema::PadMode_SAME) {
     pad_u_ = ((input_h - 1) * stride_h + (kernel_h - 1) * dilate_h + 1 - output_h) / 2;
     pad_l_ = ((input_w - 1) * stride_w + (kernel_w - 1) * dilate_w + 1 - output_w) / 2;
   } else if (pad_mode == schema::PadMode_VALID) {
     pad_u_ = 0;
     pad_l_ = 0;
-  } else if (pad_mode == schema::PadMode_CAFFE || pad_mode == schema::PadMode_NOTSET) {
+  } else if (pad_mode == schema::PadMode_PAD) {
   } else {
     MS_LOG(ERROR) << "unsupported pad mode for deconv";
     return RET_ERROR;

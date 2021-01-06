@@ -43,7 +43,7 @@ int AssertOP::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &i
       return RET_ERROR;
     }
   }
-  PopulaterQuantParam(prim, inputs);
+  //  PopulaterQuantParam(prim, inputs);  // NOTE:shield
   return RET_OK;
 }
 
@@ -63,7 +63,7 @@ int AssertOP::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffer
 }
 
 PrimitiveC *AssertCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<AssertOP>(primitive); }
-Registry AssertRegistry(schema::PrimitiveType_Assert, AssertCreator);
+// Registry AssertRegistry(schema::PrimitiveType_Assert, AssertCreator);
 #endif
 
 int AssertOP::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) { return RET_OK; }

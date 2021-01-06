@@ -64,6 +64,7 @@ int ConvolutionFP16CPUKernel::InitWeightBias() {
   if (fp16_weight_ != nullptr) {
     free(fp16_weight_);
     fp16_weight_ = nullptr;
+    execute_weight_ = nullptr;
   }
 
   // init bias
@@ -185,16 +186,14 @@ ConvParameter *CreateNewConvParameterFp16(ConvParameter *parameter) {
 
 kernel::LiteKernel *CpuConvFp16KernelSelect(const std::vector<lite::Tensor *> &inputs,
                                             const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
-                                            const InnerContext *ctx, const mindspore::lite::PrimitiveC *primitive,
-                                            bool use_winograd, int out_unit) {
+                                            const InnerContext *ctx, bool use_winograd, int out_unit) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
   if (conv_param->kernel_h_ == 1 && conv_param->kernel_w_ == 1) {
-    return new (std::nothrow) kernel::Convolution1x1FP16CPUKernel(op_parameter, inputs, outputs, ctx, primitive);
+    return new (std::nothrow) kernel::Convolution1x1FP16CPUKernel(op_parameter, inputs, outputs, ctx);
   } else if (use_winograd) {
-    return new (std::nothrow)
-      kernel::ConvolutionWinogradFP16CPUKernel(op_parameter, inputs, outputs, ctx, primitive, out_unit);
+    return new (std::nothrow) kernel::ConvolutionWinogradFP16CPUKernel(op_parameter, inputs, outputs, ctx, out_unit);
   } else {
-    return new (std::nothrow) kernel::ConvolutionFP16CPUKernel(op_parameter, inputs, outputs, ctx, primitive);
+    return new (std::nothrow) kernel::ConvolutionFP16CPUKernel(op_parameter, inputs, outputs, ctx);
   }
   return nullptr;
 }
@@ -303,12 +302,11 @@ lite::Tensor *CreateOutputTensorFp16(std::vector<int> out_shape, const std::vect
 
 kernel::LiteKernel *CpuGroupConvFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                   const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
-                                                  const InnerContext *ctx, const mindspore::lite::PrimitiveC *primitive,
-                                                  int group) {
+                                                  const InnerContext *ctx, int group) {
   int out_unit;
   bool has_bias = inputs.size() == 3;
   bool use_winograd = false;
-  bool infered_flag = (primitive != nullptr && primitive->infer_flag());
+  bool infered_flag = (op_parameter != nullptr && op_parameter->infer_flag_);
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
 
   // update new shape info for each sub kernel
@@ -394,19 +392,16 @@ kernel::LiteKernel *CpuGroupConvFp16KernelCreator(const std::vector<lite::Tensor
       }
       new_outputs.emplace_back(out_tensor);
     }
-    group_convs.emplace_back(CpuConvFp16KernelSelect(new_inputs, new_outputs,
-                                                     reinterpret_cast<OpParameter *>(new_conv_parameter), ctx,
-                                                     primitive, use_winograd, out_unit));
+    group_convs.emplace_back(CpuConvFp16KernelSelect(
+      new_inputs, new_outputs, reinterpret_cast<OpParameter *>(new_conv_parameter), ctx, use_winograd, out_unit));
   }
 
-  return new (std::nothrow)
-    GroupConvolutionFP16CPUKernel(op_parameter, inputs, outputs, ctx, primitive, group_convs, group);
+  return new (std::nothrow) GroupConvolutionFP16CPUKernel(op_parameter, inputs, outputs, ctx, group_convs, group);
 }
 
 kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                              const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                             const InnerContext *ctx, const kernel::KernelKey &desc,
-                                             const mindspore::lite::PrimitiveC *primitive) {
+                                             const InnerContext *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
 
@@ -429,7 +424,7 @@ kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> &
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   bool use_winograd = false;
   int out_unit;
-  if (primitive != nullptr && primitive->infer_flag()) {
+  if (opParameter != nullptr && opParameter->infer_flag_) {
     conv_param->input_h_ = inputs.front()->Height();
     conv_param->input_w_ = inputs.front()->Width();
     conv_param->input_channel_ = inputs.front()->Channel();
@@ -442,9 +437,9 @@ kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> &
   int group = conv_param->group_;
   kernel::LiteKernel *kernel = nullptr;
   if (group == 1) {
-    kernel = CpuConvFp16KernelSelect(inputs, outputs, opParameter, ctx, primitive, use_winograd, out_unit);
+    kernel = CpuConvFp16KernelSelect(inputs, outputs, opParameter, ctx, use_winograd, out_unit);
   } else {
-    kernel = CpuGroupConvFp16KernelCreator(inputs, outputs, opParameter, ctx, primitive, group);
+    kernel = CpuGroupConvFp16KernelCreator(inputs, outputs, opParameter, ctx, group);
   }
 
   if (kernel == nullptr) {

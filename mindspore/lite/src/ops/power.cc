@@ -98,7 +98,7 @@ int Power::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::
 }
 
 PrimitiveC *PowerCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Power>(primitive); }
-Registry PowerRegistry(schema::PrimitiveType_Power, PowerCreator);
+// Registry PowerRegistry(schema::PrimitiveType_Power, PowerCreator);
 #endif
 
 int Power::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {

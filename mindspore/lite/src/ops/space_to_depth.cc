@@ -51,7 +51,7 @@ int SpaceToDepth::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbu
 PrimitiveC *SpaceToDepthCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<SpaceToDepth>(primitive);
 }
-Registry SpaceToDepthRegistry(schema::PrimitiveType_SpaceToDepth, SpaceToDepthCreator);
+// Registry SpaceToDepthRegistry(schema::PrimitiveType_SpaceToDepth, SpaceToDepthCreator);
 #endif
 
 namespace {

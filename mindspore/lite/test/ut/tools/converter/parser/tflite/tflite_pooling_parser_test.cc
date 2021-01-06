@@ -29,7 +29,7 @@ TEST_F(TestTfliteParserMaxPooling, OpType) {
   ASSERT_NE(meta_graph, nullptr);
   ASSERT_GT(meta_graph->nodes.size(), 0);
   ASSERT_NE(meta_graph->nodes.front()->primitive.get(), nullptr);
-  ASSERT_EQ(meta_graph->nodes.front()->primitive->value.type, schema::PrimitiveType_Pooling) << "wrong Op Type";
+  ASSERT_EQ(meta_graph->nodes.front()->primitive->value.type, schema::PrimitiveType_MaxPoolFusion) << "wrong Op Type";
 }
 
 TEST_F(TestTfliteParserMaxPooling, AttrValue) {
@@ -60,7 +60,7 @@ TEST_F(TestTfliteParserAvgPooling, OpType) {
   ASSERT_NE(meta_graph, nullptr);
   ASSERT_GT(meta_graph->nodes.size(), 0);
   ASSERT_NE(meta_graph->nodes.front()->primitive.get(), nullptr);
-  ASSERT_EQ(meta_graph->nodes.front()->primitive->value.type, schema::PrimitiveType_Pooling) << "wrong Op Type";
+  ASSERT_EQ(meta_graph->nodes.front()->primitive->value.type, schema::PrimitiveType_AvgPoolFusion) << "wrong Op Type";
 }
 
 TEST_F(TestTfliteParserAvgPooling, AttrValue) {
@@ -73,7 +73,7 @@ TEST_F(TestTfliteParserAvgPooling, AttrValue) {
   ASSERT_EQ(val->windowH, 2);
   ASSERT_EQ(val->strideW, 1);
   ASSERT_EQ(val->strideH, 1);
-  ASSERT_EQ(val->padMode, schema::PadMode_SAME_UPPER);
+  ASSERT_EQ(val->padMode, schema::PadMode_SAME);
   ASSERT_EQ(val->padUp, 0);
   ASSERT_EQ(val->padDown, 1);
   ASSERT_EQ(val->padLeft, 0);

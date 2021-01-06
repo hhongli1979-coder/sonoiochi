@@ -13,15 +13,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+<<<<<<< HEAD
 #include "tools/converter/parser/tf/tf_reverse_sequence_parser.h"
+=======
+>>>>>>> 25a9002ca... IR unify| commits merge to one
 #include <string>
 #include <memory>
 #include <map>
 #include <vector>
+<<<<<<< HEAD
+=======
+#include "c_ops/reverse_sequence.h"
+#include "tools/converter/parser/tf/tf_reverse_sequence_parser.h"
+>>>>>>> 25a9002ca... IR unify| commits merge to one
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
 
 namespace mindspore {
 namespace lite {
+<<<<<<< HEAD
 STATUS TFReverseSequenceParser::Parse(const tensorflow::NodeDef &tf_op,
                                       const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                       PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) {
@@ -40,11 +49,27 @@ STATUS TFReverseSequenceParser::Parse(const tensorflow::NodeDef &tf_op,
   if (attr == nullptr) {
     MS_LOG(ERROR) << "new attr failed";
     return RET_NULL_PTR;
+=======
+
+mindspore::PrimitiveC *TFReverseSequenceParser::ParseMS(
+  const tensorflow::NodeDef &tf_op, const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+  PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) {
+  MS_LOG(INFO) << "TF ReverseSequenceParser";
+  if (primitiveC == nullptr || output_size == nullptr) {
+    MS_LOG(ERROR) << "primitiveC is nullptr";
+    return nullptr;
+  }
+  auto primitive = new (std::nothrow) mindspore::ReverseSequence;
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "New ReverseSequenceParser failed";
+    return nullptr;
+>>>>>>> 25a9002ca... IR unify| commits merge to one
   }
 
   tensorflow::AttrValue attr_value;
   if (!TensorFlowUtils::FindAttrValue(tf_op, "batch_dim", &attr_value)) {
     MS_LOG(ERROR) << "The batch_dim attr should be specified";
+<<<<<<< HEAD
     return RET_ERROR;
   }
   attr->batchAxis = attr_value.i();
@@ -65,6 +90,26 @@ STATUS TFReverseSequenceParser::Parse(const tensorflow::NodeDef &tf_op,
   *output_size = 1;
   return AddOpInput(tf_op, 0, inputs);
 }
+=======
+    return nullptr;
+  }
+  primitive->set_batch_dim(attr_value.i());
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "seq_dim", &attr_value)) {
+    MS_LOG(ERROR) << "The seq_dim attr should be specified";
+    return nullptr;
+  }
+  primitive->set_seq_dim(attr_value.i());
+
+  *output_size = 1;
+  auto status = AddOpInput(tf_op, 0, inputs);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "add op input is failed!";
+    return nullptr;
+  }
+  return primitive;
+}
+
+>>>>>>> 25a9002ca... IR unify| commits merge to one
 TFNodeRegistrar g_tfReverseSequenceParser("ReverseSequence", new TFReverseSequenceParser());
 }  // namespace lite
 }  // namespace mindspore

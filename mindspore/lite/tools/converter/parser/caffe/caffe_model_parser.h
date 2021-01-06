@@ -23,6 +23,7 @@
 #include <unordered_map>
 #include "tools/converter/model_parser.h"
 #include "proto/caffe.pb.h"
+#include "mindspore/core/c_ops/primitive_c.h"
 
 namespace mindspore::lite {
 class CaffeModelParser : public ModelParser {

@@ -36,14 +36,17 @@ class KernelRegistry {
 
   static KernelRegistry *GetInstance();
   static int Init();
-  virtual kernel::KernelCreator GetCreator(const kernel::KernelKey &desc);
+  virtual kernel::KernelCreator GetCreator(const kernel::KernelKey &desc, OpParameter *parameter = nullptr);
   const kernel::KernelCreator *GetCreatorArrays();
-  int GetCreatorFuncIndex(kernel::KernelKey desc);
+  int GetCreatorFuncIndex(kernel::KernelKey desc, OpParameter *parameter = nullptr);
   void RegKernel(kernel::KernelKey desc, kernel::KernelCreator creator);
-  void RegKernel(kernel::KERNEL_ARCH arch, TypeId data_type, schema::PrimitiveType type, kernel::KernelCreator creator);
+  void RegKernel(kernel::KERNEL_ARCH arch, TypeId data_type, int type, kernel::KernelCreator creator);
   bool Merge(const std::unordered_map<kernel::KernelKey, kernel::KernelCreator> &newCreators);
   kernel::LiteKernel *GetKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                                 const PrimitiveC *primitive, const InnerContext *ctx, const kernel::KernelKey &key);
+  kernel::LiteKernel *GetKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
+                                const void *primitive, const InnerContext *ctx, const kernel::KernelKey &key,
+                                OpParameter *op_parameter);
 
  protected:
   static const int device_type_length_{kKernelArch_MAX - kKernelArch_MIN + 1};
@@ -51,6 +54,7 @@ class KernelRegistry {
   static const int op_type_length_{PrimitiveType_MAX - PrimitiveType_MIN + 1};
   static const int array_size_{device_type_length_ * data_type_length_ * op_type_length_};
   kernel::KernelCreator *creator_arrays_ = nullptr;
+  std::vector<OpParameter *> op_parameters_;
 
  private:
   std::mutex lock_;
@@ -63,7 +67,7 @@ class KernelRegistrar {
   }
   ~KernelRegistrar() = default;
 
-  KernelRegistrar(const kernel::KERNEL_ARCH arch, const TypeId data_type, const schema::PrimitiveType op_type,
+  KernelRegistrar(const kernel::KERNEL_ARCH arch, const TypeId data_type, const int op_type,
                   kernel::KernelCreator creator) {
     KernelRegistry::GetInstance()->RegKernel(arch, data_type, op_type, creator);
   }

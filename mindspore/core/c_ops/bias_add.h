@@ -23,18 +23,27 @@
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
+// Add
+#include "c_ops/op_utils.h"
 
 namespace mindspore {
 constexpr auto kNameBiasAdd = "BiasAdd";
 class BiasAdd : public PrimitiveC {
  public:
-  BiasAdd() : PrimitiveC(kNameBiasAdd) { InitIOName({"x", "b"}, {"output"}); }
+  // BiasAdd() : PrimitiveC(kNameBiasAdd) { InitIOName({"x", "b"}, {"output"}); }
+  BiasAdd();
   ~BiasAdd() = default;
   MS_DECLARE_PARENT(BiasAdd, PrimitiveC);
   void Init(const Format &format = NCHW);
   void set_format(const Format &format);
   Format get_format() const;
 };
+
+// Add
+AbstractBasePtr BiasAddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                             const std::vector<AbstractBasePtr> &input_args);
+using PrimBiasAddPtr = std::shared_ptr<BiasAdd>;
+
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_BIASADD_H_

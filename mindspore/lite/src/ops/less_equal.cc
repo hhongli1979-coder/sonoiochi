@@ -35,7 +35,7 @@ int LessEqual::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffe
 PrimitiveC *LessEqualCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<LessEqual>(primitive);
 }
-Registry LessEqualRegistry(schema::PrimitiveType_LessEqual, LessEqualCreator);
+// Registry LessEqualRegistry(schema::PrimitiveType_LessEqual, LessEqualCreator);
 #endif
 
 }  // namespace lite

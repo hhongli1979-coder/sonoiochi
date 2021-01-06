@@ -53,7 +53,7 @@ PrimitiveC *NonMaxSuppressionCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<NonMaxSuppression>(primitive);
 }
 
-Registry NonMaxSuppressionRegistry(schema::PrimitiveType_NonMaxSuppression, NonMaxSuppressionCreator);
+// Registry NonMaxSuppressionRegistry(schema::PrimitiveType_NonMaxSuppression, NonMaxSuppressionCreator);
 
 #endif
 int NonMaxSuppression::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {

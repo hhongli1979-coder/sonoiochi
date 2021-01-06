@@ -23,44 +23,19 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-int Rfft::GetFftLength() const { return this->primitive_->value.AsRfft()->fftLength; }
+int Rfft::GetFftLength() const { return 0; }
 
-void Rfft::SetFftLength(int fft_length) { this->primitive_->value.AsRfft()->fftLength = fft_length; }
+void Rfft::SetFftLength(int fft_length) {}
 
 #else
-int Rfft::GetFftLength() const { return this->primitive_->value_as_Rfft()->fftLength(); }
+int Rfft::GetFftLength() const { return 0; }
 int Rfft::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
   MS_ASSERT(nullptr != primitive);
   MS_ASSERT(nullptr != fbb);
-  auto attr = primitive->value_as_Rfft();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "value_as_Add return nullptr";
-    return RET_ERROR;
-  }
-  auto val_offset = schema::CreateRfft(*fbb, attr->fftLength());
-  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Rfft, val_offset.o);
-  fbb->Finish(prim_offset);
   return RET_OK;
 }
 
-PrimitiveC *RfftCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Rfft>(primitive); }
-Registry RfftRegistry(schema::PrimitiveType_Rfft, RfftCreator);
 #endif
-int Rfft::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
-  auto input = inputs_.front();
-  MS_ASSERT(input != nullptr);
-  auto output = outputs_.front();
-  MS_ASSERT(output != nullptr);
-  output->set_data_type(TypeId::kNumberTypeComplex64);
-  output->set_format(input->format());
-  if (!infer_flag()) {
-    return RET_INFER_INVALID;
-  }
-  auto input_shape = input->shape();
-  input_shape.at(input_shape.size() - 1) = GetFftLength() / 2 + 1;
-  input_shape.push_back(2);
-  outputs_.front()->set_shape(input_shape);
-  return RET_OK;
-}
+int Rfft::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) { return RET_OK; }
 }  // namespace lite
 }  // namespace mindspore

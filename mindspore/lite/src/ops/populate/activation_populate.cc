@@ -14,29 +14,30 @@
  * limitations under the License.
  */
 
-#include "src/ops/activation.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/activation_fp32.h"
 
 namespace mindspore {
 namespace lite {
-OpParameter *PopulateActivationParameter(const mindspore::lite::PrimitiveC *primitive) {
+namespace {
+OpParameter *PopulateRelu6Parameter(const void *primitive) {
   ActivationParameter *act_param = reinterpret_cast<ActivationParameter *>(malloc(sizeof(ActivationParameter)));
   if (act_param == nullptr) {
     MS_LOG(ERROR) << "malloc ActivationParameter failed.";
     return nullptr;
   }
   memset(act_param, 0, sizeof(ActivationParameter));
-  act_param->op_parameter_.type_ = primitive->Type();
-  auto activation =
-    reinterpret_cast<mindspore::lite::Activation *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  act_param->type_ = static_cast<int>(activation->GetType());
-  act_param->alpha_ = activation->GetAlpha();
-  act_param->min_val_ = activation->GetMinVal();
-  act_param->max_val_ = activation->GetMaxVal();
+  auto prim = static_cast<const schema::Primitive *>(primitive);
+  act_param->op_parameter_.type_ = prim->value_type();
+  act_param->type_ = 3;
+  act_param->alpha_ = 0.2;
+  act_param->min_val_ = -1.0;
+  act_param->max_val_ = 1.0;
   return reinterpret_cast<OpParameter *>(act_param);
 }
-Registry ActivationParameterRegistry(schema::PrimitiveType_Activation, PopulateActivationParameter);
+}  // namespace
+
+Registry g_relu6ParameterRegistry(schema::PrimitiveType_Activation, PopulateRelu6Parameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

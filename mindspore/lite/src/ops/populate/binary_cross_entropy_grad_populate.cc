@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "src/ops/binary_cross_entropy_grad.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32_grad/binary_cross_entropy_grad.h"
 
 namespace mindspore {
 namespace lite {
-OpParameter *PopulateBinaryCrossEntropyGradParameter(const mindspore::lite::PrimitiveC *primitive) {
+namespace {
+OpParameter *PopulateBinaryCrossEntropyGradParameter(const void *prim) {
   BinaryCrossEntropyGradParameter *bce_param =
     reinterpret_cast<BinaryCrossEntropyGradParameter *>(malloc(sizeof(BinaryCrossEntropyGradParameter)));
   if (bce_param == nullptr) {
@@ -29,14 +29,15 @@ OpParameter *PopulateBinaryCrossEntropyGradParameter(const mindspore::lite::Prim
     return nullptr;
   }
   memset(bce_param, 0, sizeof(BinaryCrossEntropyGradParameter));
-  bce_param->op_parameter_.type_ = primitive->Type();
-  auto param =
-    reinterpret_cast<mindspore::lite::BinaryCrossEntropyGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  bce_param->reduction = param->GetReduction();
+  auto *primitive = static_cast<const schema::Primitive *>(prim);
+  bce_param->op_parameter_.type_ = primitive->value_type();
+  auto param = primitive->value_as_BinaryCrossEntropyGrad();
+  bce_param->reduction = param->reduction();
   return reinterpret_cast<OpParameter *>(bce_param);
 }
+}  // namespace
 
-Registry BinaryCrossEntropyGradParameterRegistry(schema::PrimitiveType_BinaryCrossEntropyGrad,
-                                                 PopulateBinaryCrossEntropyGradParameter);
+Registry g_binaryCrossEntropyGradParameterRegistry(schema::PrimitiveType_BinaryCrossEntropyGrad,
+                                                   PopulateBinaryCrossEntropyGradParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

@@ -71,7 +71,7 @@ int SoftmaxCrossEntropy::UnPackToFlatBuilder(const schema::Primitive *primitive,
 PrimitiveC *SoftmaxCrossEntropyCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<SoftmaxCrossEntropy>(primitive);
 }
-Registry SoftmaxCrossEntropyRegistry(schema::PrimitiveType_SoftmaxCrossEntropy, SoftmaxCrossEntropyCreator);
+// Registry SoftmaxCrossEntropyRegistry(schema::PrimitiveType_SoftmaxCrossEntropy, SoftmaxCrossEntropyCreator);
 #endif
 
 int SoftmaxCrossEntropy::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {

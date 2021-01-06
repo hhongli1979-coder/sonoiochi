@@ -59,7 +59,7 @@ int Upsample::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffer
 PrimitiveC *UpsampleCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<Upsample>(primitive);
 }
-Registry UpsampleRegistry(schema::PrimitiveType_Upsample, UpsampleCreator);
+// Registry UpsampleRegistry(schema::PrimitiveType_Upsample, UpsampleCreator);
 
 #endif
 int Upsample::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) {

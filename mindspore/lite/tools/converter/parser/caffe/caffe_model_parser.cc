@@ -295,15 +295,15 @@ STATUS CaffeModelParser::ConvertLayerQuantParams(const caffe::LayerParameter &la
   }
   for (auto input_idx : layer.bottom()) {
     std::vector<schema::QuantParamT> notinited_quant_params(1);
-    primitive_c->AddInputQuantParam(notinited_quant_params);
+    //    primitive_c->AddInputQuantParam(notinited_quant_params);  // NOTE:shield
   }
   for (auto input_idx : weight.blobs()) {
     std::vector<schema::QuantParamT> notinited_quant_params(1);
-    primitive_c->AddInputQuantParam(notinited_quant_params);
+    //    primitive_c->AddInputQuantParam(notinited_quant_params);  // NOTE:shield
   }
   for (auto output_idx : layer.top()) {
     std::vector<schema::QuantParamT> notinited_quant_params(1);
-    primitive_c->AddOutputQuantParam(notinited_quant_params);
+    //    primitive_c->AddOutputQuantParam(notinited_quant_params);  // NOTE:shield
   }
   return RET_OK;
 }

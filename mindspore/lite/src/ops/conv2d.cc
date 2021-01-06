@@ -168,9 +168,9 @@ void Conv2D::PopulaterConv2DMultiGroup(const Primitive &prim, schema::PrimitiveT
   if (pad_mode == "valid") {
     attr->padMode = schema::PadMode_VALID;
   } else if (pad_mode == "same") {
-    attr->padMode = schema::PadMode_SAME_UPPER;
+    attr->padMode = schema::PadMode_SAME;
   } else {
-    attr->padMode = schema::PadMode_NOTSET;
+    attr->padMode = schema::PadMode_PAD;
   }
 
   if (prim.GetAttr("activation_name") != nullptr) {
@@ -250,9 +250,9 @@ void Conv2D::PopulaterConv2DSingleGroup(const Primitive &prim, schema::Primitive
   if (pad_mode == "valid") {
     attr->padMode = schema::PadMode_VALID;
   } else if (pad_mode == "same") {
-    attr->padMode = schema::PadMode_SAME_UPPER;
+    attr->padMode = schema::PadMode_SAME;
   } else {
-    attr->padMode = schema::PadMode_NOTSET;
+    attr->padMode = schema::PadMode_PAD;
   }
 
   if (prim.GetAttr("activation_name") != nullptr) {
@@ -291,7 +291,7 @@ int Conv2D::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
     PopulaterConv2DSingleGroup(prim, this->primitive_, group);
   }
 
-  PopulaterQuantParam(prim, inputs);
+  //  PopulaterQuantParam(prim, inputs);  // NOTE:shield
   return RET_OK;
 }
 
@@ -331,7 +331,7 @@ int Conv2D::GetDilateH() const { return this->primitive_->value_as_Conv2D()->dil
 int Conv2D::GetActivationType() const { return this->primitive_->value_as_Conv2D()->activationType(); }
 
 PrimitiveC *Conv2DCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Conv2D>(primitive); }
-Registry Conv2DRegistry(schema::PrimitiveType_Conv2D, Conv2DCreator);
+// Registry Conv2DRegistry(schema::PrimitiveType_Conv2D, Conv2DCreator);
 #endif
 
 void Conv2D::ConvInferShape(int input_h, int input_w, int *output_h, int *output_w) {
@@ -343,7 +343,7 @@ void Conv2D::ConvInferShape(int input_h, int input_w, int *output_h, int *output
   int dilate_w = GetDilateW();
   int dilate_h = GetDilateH();
 
-  if (GetPadMode() == schema::PadMode_SAME_UPPER) {
+  if (GetPadMode() == schema::PadMode_SAME) {
     *output_w = std::ceil(static_cast<float>(input_w) / static_cast<float>(stride_w));
     *output_h = std::ceil(static_cast<float>(input_h) / static_cast<float>(stride_h));
     auto pad_h_all = ((*output_h - 1) * stride_h + (kernel_h - 1) * dilate_h + 1 - input_h);

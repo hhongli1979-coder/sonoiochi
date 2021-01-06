@@ -35,7 +35,7 @@ int LogicalNot::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuff
 PrimitiveC *LogicalNotCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<LogicalNot>(primitive);
 }
-Registry LogicalNotRegistry(schema::PrimitiveType_LogicalNot, LogicalNotCreator);
+// Registry LogicalNotRegistry(schema::PrimitiveType_LogicalNot, LogicalNotCreator);
 #endif
 
 }  // namespace lite

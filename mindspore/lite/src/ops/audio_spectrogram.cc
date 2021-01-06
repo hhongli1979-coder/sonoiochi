@@ -48,7 +48,7 @@ int AudioSpectrogram::UnPackToFlatBuilder(const schema::Primitive *primitive, fl
 PrimitiveC *AudioSpectrogramCreator(const schema::Primitive *primitive) {
   return PrimitiveC::NewPrimitiveC<AudioSpectrogram>(primitive);
 }
-Registry AudioSpectrogramRegistry(schema::PrimitiveType_AudioSpectrogram, AudioSpectrogramCreator);
+// Registry AudioSpectrogramRegistry(schema::PrimitiveType_AudioSpectrogram, AudioSpectrogramCreator);
 #endif
 int AudioSpectrogram::Log2Ceil(uint32_t length) {
   if (length == 0) {
