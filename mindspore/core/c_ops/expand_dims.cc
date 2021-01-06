@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
-#include "c_ops/expand_dims.h"
 #include <string>
+#include <map>
 #include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
+#include "c_ops/expand_dims.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 #include "c_ops/control_depend.h"

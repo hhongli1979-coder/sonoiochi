@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "c_ops/prior_box.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"

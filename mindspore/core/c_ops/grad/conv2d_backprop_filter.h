@@ -18,6 +18,7 @@
 #define MINDSPORE_CORE_C_OPS_CONV2DBACKPROPFILTER_H_
 #include <string>
 #include <vector>
+#include <memory>
 
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"

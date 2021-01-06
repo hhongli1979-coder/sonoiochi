@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <map>
+#include <string>
 #include "c_ops/assign_add.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <set>
 #include "c_ops/pad.h"
 #include "c_ops/op_utils.h"
 

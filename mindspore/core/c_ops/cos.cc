@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <set>
+#include <map>
+#include <string>
 #include "c_ops/cos.h"
 
 namespace mindspore {

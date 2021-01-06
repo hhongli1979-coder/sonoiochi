@@ -17,6 +17,8 @@
 #include <map>
 #include <string>
 #include <set>
+#include <vector>
+#include <memory>
 
 #include "c_ops/logical_or.h"
 #include "c_ops/op_utils.h"

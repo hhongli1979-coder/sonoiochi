@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <set>
 #include "c_ops/broadcast_to.h"
 
 namespace mindspore {
