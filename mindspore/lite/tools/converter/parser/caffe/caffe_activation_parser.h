@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CAFFE_CAFFE_TANH_PARSER_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CAFFE_CAFFE_TANH_PARSER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CAFFE_CAFFE_RELU_PARSER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CAFFE_CAFFE_RELU_PARSER_H_
 
 #include <vector>
 #include "tools/converter/parser/caffe/caffe_node_parser.h"
@@ -23,6 +23,30 @@
 
 namespace mindspore {
 namespace lite {
+class CaffeReluParser : public CaffeNodeParser {
+ public:
+  CaffeReluParser() : CaffeNodeParser("relu") {}
+  ~CaffeReluParser() override = default;
+
+  mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
+};
+
+class CaffeRelu6Parser : public CaffeNodeParser {
+ public:
+  CaffeRelu6Parser() : CaffeNodeParser("relu6") {}
+  ~CaffeRelu6Parser() override = default;
+
+  mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
+};
+
+class CaffeSigmoidParser : public CaffeNodeParser {
+ public:
+  CaffeSigmoidParser() : CaffeNodeParser("sigmoid") {}
+  ~CaffeSigmoidParser() override = default;
+
+  mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
+};
+
 class CaffeTanhParser : public CaffeNodeParser {
  public:
   CaffeTanhParser() : CaffeNodeParser("tanh") {}
@@ -33,4 +57,4 @@ class CaffeTanhParser : public CaffeNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CAFFE_CAFFE_TANH_PARSER_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CAFFE_CAFFE_RELU_PARSER_H_

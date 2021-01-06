@@ -24,46 +24,33 @@
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TFConvParser::ParseMS(const tensorflow::NodeDef &tf_op,
-                                             const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                             PrimitiveC **primitiveC, std::vector<std::string> *inputs,
-                                             int *output_size) {
+mindspore::PrimitiveC *TFConvParser::Parse(const tensorflow::NodeDef &tf_op,
+                                           const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                           std::vector<std::string> *inputs, int *output_size) {
   auto primitive_c = new (std::nothrow) mindspore::Conv2DFusion;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Conv2DFusion failed";
     return nullptr;
   }
-  // primitive_c->set_activation_type();
+  primitive_c->set_pad({0, 0, 0, 0});
   primitive_c->set_group(1);
 
   // parse format
-  auto format = TensorFlowUtils::ParseNodeFormatMS(tf_op);
+  auto format = TensorFlowUtils::ParseNodeFormat(tf_op);
   if (format == mindspore::Format::NCHW) {
     MS_LOG(ERROR) << "TF Conv2D with data_format=NCHW is not supported now";
     return nullptr;
   }
   primitive_c->set_format(format);
 
-<<<<<<< HEAD
-  std::vector<int64_t> strides(2);
-  status = ParseStrides(tf_op, attr->format, &strides);
-  if (status != RET_OK) {
-    return status;
-  }
-  attr->strideH = strides[0];
-  attr->strideW = strides[1];
-
-  auto weight_node = GetConstInputNode(tf_node_map, tf_op.input(1));
-=======
   // parse kernel
-  auto weight_node = tf_node_map.at(tf_op.input(1));
->>>>>>> 25a9002ca... IR unify| commits merge to one
+  auto weight_node = GetConstInputNode(tf_node_map, tf_op.input(1));
   if (weight_node == nullptr) {
     MS_LOG(ERROR) << "Find Conv2D input weights failed";
     return nullptr;
   }
   std::vector<int64_t> kernels(4);
-  if (ParseKernelsMS(*weight_node, format, &kernels) != RET_OK) {
+  if (ParseKernels(*weight_node, format, &kernels) != RET_OK) {
     MS_LOG(ERROR) << "parse kernels failed";
     return nullptr;
   }
@@ -72,7 +59,7 @@ mindspore::PrimitiveC *TFConvParser::ParseMS(const tensorflow::NodeDef &tf_op,
 
   // parse stride
   std::vector<int64_t> strides(2);
-  if (ParseStridesMS(tf_op, format, &strides) != RET_OK) {
+  if (ParseStrides(tf_op, format, &strides) != RET_OK) {
     MS_LOG(ERROR) << "parse strides failed";
     return nullptr;
   }
@@ -80,14 +67,14 @@ mindspore::PrimitiveC *TFConvParser::ParseMS(const tensorflow::NodeDef &tf_op,
 
   // parse dilation
   std::vector<int64_t> dilations(2);
-  if (ParseDilationsMS(tf_op, format, &dilations) != RET_OK) {
+  if (ParseDilations(tf_op, format, &dilations) != RET_OK) {
     MS_LOG(ERROR) << "parse dilations failed";
     return nullptr;
   }
   primitive_c->set_dilation(dilations);
 
   // parse pad
-  auto padMode = ParsePadModeMS(tf_op);
+  auto padMode = ParsePadMode(tf_op);
   primitive_c->set_pad_mode(padMode);
 
   *output_size = 1;
@@ -95,7 +82,10 @@ mindspore::PrimitiveC *TFConvParser::ParseMS(const tensorflow::NodeDef &tf_op,
     MS_LOG(ERROR) << "add op input failed";
     return nullptr;
   }
-  // set_mode, set_pad, set_in_channel and set_pad_list is not need to set
+
+  // set_pad_list?
+  // primitive_c->set_activation_type();
+  // set_mode, set_in_channel is not need to set
   return primitive_c;
 }
 

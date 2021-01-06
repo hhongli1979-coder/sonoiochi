@@ -22,6 +22,9 @@
 #include "src/common/utils.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/protobuf_utils.h"
+#include "c_ops/return.h"
+#include "c_ops/make_tuple.h"
+#include "c_ops/tuple_get_item.h"
 
 namespace mindspore {
 namespace lite {
@@ -157,7 +160,8 @@ STATUS OnnxModelParser::ConvertNodes() {
     if (status != RET_OK) {
       continue;
     }
-    auto primitive_c = node_parser->ParseLitePrimitive(onnx_graph_, onnx_node);
+    auto primitive_c = node_parser->Parse(onnx_graph_, onnx_node);
+    MS_LOG(INFO) << "parse op:" << onnx_node.op_type();
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "parse node " << onnx_node.op_type() << " failed.";
       status = RET_ERROR;
@@ -186,9 +190,9 @@ STATUS OnnxModelParser::ConvertGraphOutputs() {
   std::vector<AnfNodePtr> return_inputs;
   if (onnx_graph_.output_size() > 1) {
     std::vector<AnfNodePtr> make_tuple_inputs;
-    auto make_tuple_prim_ptr = GetMakeTuplePrim();
+    auto make_tuple_prim_ptr = std::make_shared<mindspore::MakeTuple>();
     if (make_tuple_prim_ptr == nullptr) {
-      MS_LOG(ERROR) << "GetMakeTuplePrim return nullptr";
+      MS_LOG(ERROR) << "new return nullptr";
       return RET_NULL_PTR;
     }
     for (const auto &graph_out : onnx_graph_.output()) {
@@ -227,9 +231,9 @@ STATUS OnnxModelParser::ConvertGraphOutputs() {
 }
 
 STATUS OnnxModelParser::BuildReturnNode(const std::vector<AnfNodePtr> &return_inputs) {
-  auto returnPrim = GetReturnPrim();
+  auto returnPrim = std::make_shared<mindspore::Return>();
   if (returnPrim == nullptr) {
-    MS_LOG(ERROR) << "GetReturnPrim return nullptr";
+    MS_LOG(ERROR) << "new return nullptr";
     return RET_NULL_PTR;
   }
   auto returnCnode = func_graph_ptr_->NewCNode(returnPrim, return_inputs);
@@ -238,7 +242,7 @@ STATUS OnnxModelParser::BuildReturnNode(const std::vector<AnfNodePtr> &return_in
   return RET_OK;
 }
 
-STATUS OnnxModelParser::BuildCNode(const onnx::NodeProto &onnx_node, lite::PrimitiveC *primitive_c) {
+STATUS OnnxModelParser::BuildCNode(const onnx::NodeProto &onnx_node, mindspore::PrimitiveC *primitive_c) {
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "primitive_c is nullptr.";
     return RET_NULL_PTR;
@@ -255,7 +259,7 @@ STATUS OnnxModelParser::BuildCNode(const onnx::NodeProto &onnx_node, lite::Primi
       op_inputs.push_back(nodes_[input_name]);
     }
   }
-  auto new_cnode = func_graph_ptr_->NewCNode(std::shared_ptr<lite::PrimitiveC>(primitive_c), op_inputs);
+  auto new_cnode = func_graph_ptr_->NewCNode(std::shared_ptr<mindspore::PrimitiveC>(primitive_c), op_inputs);
   new_cnode->set_fullname_with_scope(onnx_node.op_type() + "_" + onnx_node.output(0));
   auto status = BuildOpOutputs(onnx_node, new_cnode);
   return status;
@@ -278,9 +282,9 @@ STATUS OnnxModelParser::BuildOpOutputs(const onnx::NodeProto &onnx_node, const C
       std::vector<int64_t> shape_vector;
       auto type_ptr = TypeIdToType(kTypeUnknown);
       abstract_list.emplace_back(std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector));
-      auto tuple_get_item_prim_ptr = GetTupleGetItemPrim();
+      auto tuple_get_item_prim_ptr = std::make_shared<mindspore::TupleGetItem>();
       if (tuple_get_item_prim_ptr == nullptr) {
-        MS_LOG(ERROR) << "GetTupleGetItemPrim return nullptr";
+        MS_LOG(ERROR) << "new return nullptr";
         return RET_NULL_PTR;
       }
       auto tuple_get_item_prim = NewValueNode(tuple_get_item_prim_ptr);
@@ -296,7 +300,7 @@ STATUS OnnxModelParser::BuildOpOutputs(const onnx::NodeProto &onnx_node, const C
   return RET_OK;
 }
 
-STATUS OnnxModelParser::ConvertOpQuantParams(const onnx::NodeProto &onnx_node, lite::PrimitiveC *primitive_c) {
+STATUS OnnxModelParser::ConvertOpQuantParams(const onnx::NodeProto &onnx_node, mindspore::PrimitiveC *primitive_c) {
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "primitive_c is null, get quant params failed.";
     return RET_NULL_PTR;
@@ -387,34 +391,34 @@ STATUS OnnxModelParser::SetTensorQuantParam(const std::string &tensor_name, std:
   }
   return SetTensorQuantParamFromNode(tensor_name, quant_params);
 }
-
-STATUS OnnxModelParser::SetTensorQuantParamFromNode(const std::string &tensor_name,
-                                                    std::vector<QuantParamT> *quant_params) {
-  quant_params->clear();
-  auto quant_param = std::make_unique<QuantParamT>();
-  if (OnnxNodeParser::opset_version() <= 15) {
-    quant_param->multiplier = 0;
-  }
-  std::string quant_tensor_name = "scale_" + tensor_name;
-  auto status = CopyTensorQuantParam(quant_tensor_name, quant_param.get(), true);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "quant param scale get failed";
-    return status;
-  }
-  quant_tensor_name = "zero_point_" + tensor_name;
-  status = CopyTensorQuantParam(quant_tensor_name, quant_param.get(), false);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "quant param zero_point get failed";
-    return status;
-  }
-  if (quant_param->inited) {
-    quant_params->push_back(*std::move(quant_param));
-  } else {
-    std::vector<schema::QuantParamT> notinited_quant_params(1);
-    *quant_params = notinited_quant_params;
-  }
-  return RET_OK;
-}
+// note:shield
+// STATUS OnnxModelParser::SetTensorQuantParamFromNode(const std::string &tensor_name,
+//                                                    std::vector<QuantParamT> *quant_params) {
+//  quant_params->clear();
+//  auto quant_param = std::make_unique<QuantParamT>();
+//  if (OnnxNodeParser::opset_version() <= 15) {
+//    quant_param->multiplier = 0;
+//  }
+//  std::string quant_tensor_name = "scale_" + tensor_name;
+//  auto status = CopyTensorQuantParam(quant_tensor_name, quant_param.get(), true);
+//  if (status != RET_OK) {
+//    MS_LOG(ERROR) << "quant param scale get failed";
+//    return status;
+//  }
+//  quant_tensor_name = "zero_point_" + tensor_name;
+//  status = CopyTensorQuantParam(quant_tensor_name, quant_param.get(), false);
+//  if (status != RET_OK) {
+//    MS_LOG(ERROR) << "quant param zero_point get failed";
+//    return status;
+//  }
+//  if (quant_param->inited) {
+//    quant_params->push_back(*std::move(quant_param));
+//  } else {
+//    std::vector<schema::QuantParamT> notinited_quant_params(1);
+//    *quant_params = notinited_quant_params;
+//  }
+//  return RET_OK;
+//}
 
 STATUS OnnxModelParser::CopyTensorQuantParam(const std::string &tensor_name, QuantParamT *quant_param,
                                              bool scale_or_not) {
@@ -452,7 +456,7 @@ STATUS OnnxModelParser::CopyTensorQuantParam(const std::string &tensor_name, Qua
   return RET_OK;
 }
 
-STATUS OnnxModelParser::ConvertSpecialOnnxNode(const onnx::NodeProto &onnx_node, lite::PrimitiveC *primitive_c) {
+STATUS OnnxModelParser::ConvertSpecialOnnxNode(const onnx::NodeProto &onnx_node, mindspore::PrimitiveC *primitive_c) {
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "imitive_c is nullptr.";
     return RET_NULL_PTR;
@@ -471,7 +475,7 @@ STATUS OnnxModelParser::ConvertSpecialOnnxNode(const onnx::NodeProto &onnx_node,
   return status;
 }
 
-STATUS OnnxModelParser::ConvertOnnxGemmNode(const onnx::NodeProto &onnx_node, lite::PrimitiveC *primitive_c) {
+STATUS OnnxModelParser::ConvertOnnxGemmNode(const onnx::NodeProto &onnx_node, mindspore::PrimitiveC *primitive_c) {
   if (onnx_node.op_type() != "Gemm") {
     MS_LOG(ERROR) << "this op is not gemm, it is " << onnx_node.op_type();
     return RET_ERROR;
@@ -493,7 +497,7 @@ STATUS OnnxModelParser::ConvertOnnxGemmNode(const onnx::NodeProto &onnx_node, li
   return RET_OK;
 }
 
-STATUS OnnxModelParser::BuildCNodeForGemm(const onnx::NodeProto &onnx_node, lite::PrimitiveC *primitive_c,
+STATUS OnnxModelParser::BuildCNodeForGemm(const onnx::NodeProto &onnx_node, mindspore::PrimitiveC *primitive_c,
                                           const std::string &name) {
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "primitive_c is nullptr.";
@@ -505,7 +509,7 @@ STATUS OnnxModelParser::BuildCNodeForGemm(const onnx::NodeProto &onnx_node, lite
     MS_LOG(ERROR) << "op parse failed.";
     return RET_NULL_PTR;
   }
-  auto prim_ptr = value->cast<std::shared_ptr<lite::PrimitiveC>>();
+  auto prim_ptr = value->cast<std::shared_ptr<mindspore::PrimitiveC>>();
   if (prim_ptr == nullptr) {
     MS_LOG(ERROR) << "p parse failed.";
     return RET_NULL_PTR;
@@ -520,10 +524,10 @@ STATUS OnnxModelParser::BuildCNodeForGemm(const onnx::NodeProto &onnx_node, lite
         return RET_ERROR;
       } else {
         op_inputs.push_back(nodes_[onnx_node.input(i)]);
-        prim_ptr->AddInputQuantParam(primitive_c->input_quant_params().at(i));
+        //        prim_ptr->AddInputQuantParam(primitive_c->input_quant_params().at(i));  // note: shield
       }
     }
-    prim_ptr->AddOutputQuantParam(std::vector<schema::QuantParamT>(1));
+    //    prim_ptr->AddOutputQuantParam(std::vector<schema::QuantParamT>(1));// note: shield
     auto new_cnode = func_graph_ptr_->NewCNode(prim_ptr, op_inputs);
     new_cnode->set_fullname_with_scope("Gemm_MatMul_" + onnx_node.output(0));
     new_cnode->set_abstract(std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector));
@@ -536,9 +540,9 @@ STATUS OnnxModelParser::BuildCNodeForGemm(const onnx::NodeProto &onnx_node, lite
     }
     op_inputs.push_back(nodes_["Gemm_MatMul_" + onnx_node.output(0)]);
     op_inputs.push_back(nodes_[onnx_node.input(2)]);
-    prim_ptr->AddInputQuantParam(std::vector<schema::QuantParamT>(1));
-    prim_ptr->AddInputQuantParam(primitive_c->input_quant_params().at(2));
-    prim_ptr->AddOutputQuantParam(primitive_c->output_quant_params().front());
+    //    prim_ptr->AddInputQuantParam(std::vector<schema::QuantParamT>(1));  // note: shield
+    //    prim_ptr->AddInputQuantParam(primitive_c->input_quant_params().at(2));
+    //    prim_ptr->AddOutputQuantParam(primitive_c->output_quant_params().front());
     auto new_cnode = func_graph_ptr_->NewCNode(prim_ptr, op_inputs);
     new_cnode->set_fullname_with_scope("Gemm_BiasAdd_" + onnx_node.output(0));
     new_cnode->set_abstract(std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector));

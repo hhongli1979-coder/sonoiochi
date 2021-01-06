@@ -28,14 +28,9 @@ class TFReverseSequenceParser : public TFNodeParser {
   TFReverseSequenceParser() = default;
   ~TFReverseSequenceParser() override = default;
 
-<<<<<<< HEAD
-  STATUS Parse(const tensorflow::NodeDef &tf_op, const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-               PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) override;
-=======
-  mindspore::PrimitiveC *ParseMS(const tensorflow::NodeDef &tf_op,
-                                 const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                 PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) override;
->>>>>>> 25a9002ca... IR unify| commits merge to one
+  mindspore::PrimitiveC *Parse(const tensorflow::NodeDef &tf_op,
+                               const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                               std::vector<std::string> *inputs, int *output_size) override;
 };
 }  // namespace lite
 }  // namespace mindspore

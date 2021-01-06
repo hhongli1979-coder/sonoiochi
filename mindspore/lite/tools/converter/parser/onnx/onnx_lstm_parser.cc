@@ -20,32 +20,6 @@
 
 namespace mindspore {
 namespace lite {
-lite::PrimitiveC *OnnxLstmParser::ParseLitePrimitive(const onnx::GraphProto &onnx_graph,
-                                                     const onnx::NodeProto &onnx_node) {
-  MS_LOG(DEBUG) << "onnx LstmParser";
-  auto attr = std::make_unique<schema::LSTMT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
-    return nullptr;
-  }
-
-  for (const auto &onnx_node_attr : onnx_node.attribute()) {
-    if (onnx_node_attr.name() == "direction") {
-      const auto &direction = onnx_node_attr.s();
-      attr->bidirectional = direction == "bidirectional";
-    }
-  }
-
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "new primitive failed";
-    return nullptr;
-  }
-  primitive->value.type = schema::PrimitiveType_LSTM;
-  primitive->value.value = attr.release();
-  return PrimitiveC::Create(primitive.release());
-}
-
 mindspore::PrimitiveC *OnnxLstmParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto primitive_c = new (std::nothrow) mindspore::LSTM;
   if (primitive_c == nullptr) {

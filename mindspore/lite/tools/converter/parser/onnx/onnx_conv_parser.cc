@@ -23,64 +23,18 @@
 #include "c_ops/fusion/depthwise_conv2d_fusion.h"
 
 namespace mindspore::lite {
-<<<<<<< HEAD
-bool OnnxConvParser::ParseGroupConvolution(const std::unique_ptr<schema::Conv2DT> &attr,
-                                           schema::PrimitiveT *primitive) {
-  MS_LOG(DEBUG) << "onnx DepthwiseConvParser";
-  if (attr == nullptr || primitive == nullptr) {
-    MS_LOG(ERROR) << "input parameter is nullptr";
-    return false;
-  }
-  auto depthwiseConv2DParam = std::make_unique<schema::DepthwiseConv2DT>();
-  if (depthwiseConv2DParam == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
-    return false;
-  }
-  depthwiseConv2DParam->format = attr->format;
-  depthwiseConv2DParam->channelIn = attr->channelIn;
-  depthwiseConv2DParam->channelMultiplier = attr->channelOut / attr->channelIn;
-  depthwiseConv2DParam->kernelW = attr->kernelW;
-  depthwiseConv2DParam->kernelH = attr->kernelH;
-  depthwiseConv2DParam->strideW = attr->strideW;
-  depthwiseConv2DParam->strideH = attr->strideH;
-  depthwiseConv2DParam->padMode = attr->padMode;
-  depthwiseConv2DParam->padUp = attr->padUp;
-  depthwiseConv2DParam->padDown = attr->padDown;
-  depthwiseConv2DParam->padLeft = attr->padLeft;
-  depthwiseConv2DParam->padRight = attr->padRight;
-  depthwiseConv2DParam->dilateW = attr->dilateW;
-  depthwiseConv2DParam->dilateH = attr->dilateH;
-  depthwiseConv2DParam->activationType = attr->activationType;
-
-  primitive->value.type = schema::PrimitiveType_DepthwiseConv2D;
-  primitive->value.value = depthwiseConv2DParam.release();
-  return true;
-}
-
-lite::PrimitiveC *OnnxConvParser::ParseLitePrimitive(const onnx::GraphProto &onnx_graph,
-                                                     const onnx::NodeProto &onnx_node) {
-  MS_LOG(DEBUG) << "onnx ConvParser";
-  auto attr = std::make_unique<schema::Conv2DT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
+mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) mindspore::Conv2DFusion;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Conv2DFusion failed";
     return nullptr;
   }
 
-  attr->strideH = 1;
-  attr->strideW = 1;
-  attr->dilateH = 1;
-  attr->dilateW = 1;
-  attr->group = 1;
-  attr->padMode = schema::PadMode_NOTSET;
-  attr->format = schema::Format::Format_NCHW;
-=======
-mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   mindspore::Format format = mindspore::Format::NCHW;
   mindspore::PadMode padMode = mindspore::PadMode::VALID;
   int64_t channelOut = 1;
   int64_t channelIn = 1;
   int64_t group = 1;
->>>>>>> 25a9002ca... IR unify| commits merge to one
 
   std::vector<int64_t> kernels;
   std::vector<int64_t> strides;
@@ -97,6 +51,7 @@ mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph,
       }
       dilation.push_back(onnx_node_attr.ints(0));
       dilation.push_back(onnx_node_attr.ints(1));
+      primitive_c->set_dilation(dilation);
     } else if (onnx_node_attr.name() == "kernels") {
       if (onnx_node_attr.ints().size() != 2) {
         MS_LOG(ERROR) << "kernel_shape size " << onnx_node_attr.ints().size() << " is not 2";
@@ -104,6 +59,7 @@ mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph,
       }
       kernels.push_back(onnx_node_attr.ints(0));
       kernels.push_back(onnx_node_attr.ints(1));
+      primitive_c->set_kernel_size(kernels);
     } else if (onnx_node_attr.name() == "kernel_shape") {
       if (onnx_node_attr.ints().size() != 2) {
         MS_LOG(ERROR) << "kernel_shape size " << onnx_node_attr.ints().size() << " is not 2";
@@ -111,6 +67,7 @@ mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph,
       }
       kernels.push_back(onnx_node_attr.ints(0));
       kernels.push_back(onnx_node_attr.ints(1));
+      primitive_c->set_kernel_size(kernels);
     } else if (onnx_node_attr.name() == "auto_pad") {
       if (onnx_node_attr.s() == "SAME_UPPER") {
         padMode = mindspore::PadMode::SAME;
@@ -131,6 +88,7 @@ mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph,
       pads.push_back(onnx_node_attr.ints(2));
       pads.push_back(onnx_node_attr.ints(1));
       pads.push_back(onnx_node_attr.ints(3));
+      primitive_c->set_pad_list(pads);
     } else if (onnx_node_attr.name() == "strides") {
       if (onnx_node_attr.ints().size() != 2) {
         MS_LOG(ERROR) << "strides size " << onnx_node_attr.ints().size() << " is not 2";
@@ -138,6 +96,7 @@ mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph,
       }
       strides.push_back(onnx_node_attr.ints(0));
       strides.push_back(onnx_node_attr.ints(1));
+      primitive_c->set_stride(strides);
     } else if (onnx_node_attr.name() == "order") {
       if (onnx_node_attr.s() == "NHWC") {
         format = mindspore::Format::NHWC;
@@ -187,10 +146,7 @@ mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph,
     channelOut = dims.at(0);
     channelIn = dims.at(3) * group;
   }
-<<<<<<< HEAD
-=======
   mindspore::ActivationType activationType;
->>>>>>> 25a9002ca... IR unify| commits merge to one
   if (onnx_node.op_type() == "ConvRelu" || onnx_node.op_type() == "Int8ConvRelu") {
     activationType = mindspore::ActivationType::RELU;
   } else {
@@ -202,34 +158,14 @@ mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph,
     MS_LOG(ERROR) << "new primitive failed";
     return nullptr;
   }
-<<<<<<< HEAD
-  if (attr->group == attr->channelIn && attr->channelIn == attr->channelOut) {
-    if (!ParseGroupConvolution(attr, primitive.get())) {
-      MS_LOG(ERROR) << "Convert Convolution to Depthwise failed";
-      return nullptr;
-    }
-  } else {
-    primitive->value.type = schema::PrimitiveType_Conv2D;
-    primitive->value.value = attr.release();
-=======
 
-  auto primitive_c = new (std::nothrow) mindspore::Conv2DFusion;
-  if (primitive_c == nullptr) {
-    MS_LOG(ERROR) << "new Conv2DFusion failed";
-    return nullptr;
->>>>>>> 25a9002ca... IR unify| commits merge to one
-  }
-  primitive_c->set_kernel_size(kernels);
-  primitive_c->set_stride(strides);
-  primitive_c->set_dilation(dilation);
+  primitive_c->set_pad({0, 0, 0, 0});
   primitive_c->set_pad_mode(padMode);
-  primitive_c->set_pad_list(pads);
   primitive_c->set_group(group);
   primitive_c->set_in_channel(channelIn);
   primitive_c->set_out_channel(channelOut);
   primitive_c->set_format(format);
   primitive_c->set_activation_type(activationType);
-  // primitive_c->set_pad()?
   // primitive_c->set_mode()?
 
   return primitive_c;

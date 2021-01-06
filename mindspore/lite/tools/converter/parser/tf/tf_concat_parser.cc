@@ -24,27 +24,19 @@
 namespace mindspore {
 namespace lite {
 
-mindspore::PrimitiveC *TFConcatParser::ParseMS(const tensorflow::NodeDef &tf_op,
-                                               const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                               PrimitiveC **primitiveC, std::vector<std::string> *inputs,
-                                               int *output_size) {
+mindspore::PrimitiveC *TFConcatParser::Parse(const tensorflow::NodeDef &tf_op,
+                                             const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                             std::vector<std::string> *inputs, int *output_size) {
   auto primitive_c = new (std::nothrow) mindspore::Concat;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Concat failed";
     return nullptr;
   }
 
-<<<<<<< HEAD
   auto axis_node = GetConstInputNode(tf_node_map, tf_op.input(tf_op.input_size() - 1));
   if (axis_node == nullptr) {
     MS_LOG(ERROR) << "get concat axis attr node failed";
-    return RET_ERROR;
-=======
-  auto axis_node = tf_node_map.at(tf_op.input(tf_op.input_size() - 1));
-  if (axis_node == nullptr) {
-    MS_LOG(ERROR) << "get concat axis attr node failed";
     return nullptr;
->>>>>>> 25a9002ca... IR unify| commits merge to one
   }
   tensorflow::AttrValue attr_value;
   if (!TensorFlowUtils::FindAttrValue(*axis_node, "value", &attr_value)) {

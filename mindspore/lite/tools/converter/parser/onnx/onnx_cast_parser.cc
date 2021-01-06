@@ -29,6 +29,18 @@ mindspore::PrimitiveC *OnnxCastParser::Parse(const onnx::GraphProto &onnx_graph,
     return nullptr;
   }
 
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "to") {
+      auto dst_type = OnnxModelParser::GetDataTypeFromOnnx(static_cast<onnx::TensorProto_DataType>(onnx_node_attr.i()));
+      //      if (dst_type == kNumberTypeInt64) {
+      //        dst_type = kNumberTypeInt32;
+      //      }
+      auto dstT = static_cast<int64_t>(dst_type);
+      primitive_c->AddAttr("to", MakeValue(dstT));
+    }
+  }
+
   return primitive_c;
 }
 

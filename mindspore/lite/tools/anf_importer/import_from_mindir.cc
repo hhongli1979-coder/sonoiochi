@@ -23,7 +23,7 @@
 #include <vector>
 #include <algorithm>
 
-#include "src/ops/primitive_c.h"
+#include "c_ops/primitive_c.h"
 #include "frontend/operator/ops.h"
 #include "include/errorcode.h"
 #include "ir/anf.h"
@@ -652,15 +652,16 @@ CNodePtr AnfImporterFromMindir::BuildCNodeForFuncGraph(const FuncGraphPtr &outpu
       inputs.push_back(anfnode_build_map_[input_name]);
     }
   }
-  auto primitivec_ptr = PrimitiveC::Create(*prim, inputs, quantType);
-  if (primitivec_ptr == nullptr || interrupt) {
-    interrupt = true;
-    if (primitivec_ptr == nullptr) {
-      NoSupportOp::GetInstance()->InsertOp(prim->name());
-    }
-    return nullptr;
-  }
-  inputs.insert(inputs.begin(), NewValueNode(primitivec_ptr));
+  // note: to modify
+  //  auto primitivec_ptr = PrimitiveC::Create(*prim, inputs, quantType);
+  //  if (primitivec_ptr == nullptr || interrupt) {
+  //    interrupt = true;
+  //    if (primitivec_ptr == nullptr) {
+  //      NoSupportOp::GetInstance()->InsertOp(prim->name());
+  //    }
+  //    return nullptr;
+  //  }
+  //  inputs.insert(inputs.begin(), NewValueNode(primitivec_ptr));
   CNodePtr cnode_ptr = outputFuncGraph->NewCNode(inputs);
   if (cnode_ptr == nullptr) {
     interrupt = true;
@@ -698,9 +699,10 @@ bool AnfImporterFromMindir::BuildReturnForFuncGraph(const FuncGraphPtr &outputFu
     auto primitiveT = std::make_unique<schema::PrimitiveT>();
     MS_ASSERT(primitiveT != nullptr);
     primitiveT->value.type = schema::PrimitiveType_MakeTuple;
-    std::shared_ptr<PrimitiveC> primitivec_ptr = std::make_shared<PrimitiveC>(primitiveT.release());
-    MS_ASSERT(primitivec_ptr != nullptr);
-    inputs.push_back(NewValueNode(primitivec_ptr));
+    // note: to modify
+    //    std::shared_ptr<PrimitiveC> primitivec_ptr = std::make_shared<PrimitiveC>(primitiveT.release());
+    //    MS_ASSERT(primitivec_ptr != nullptr);
+    //    inputs.push_back(NewValueNode(primitivec_ptr));
     AbstractBasePtrList elem;
     for (int out_size = 0; out_size < importProto.output_size(); ++out_size) {
       const onnx::ValueInfoProto &output_node = importProto.output(out_size);
@@ -722,9 +724,10 @@ bool AnfImporterFromMindir::BuildReturnForFuncGraph(const FuncGraphPtr &outputFu
     auto primReturn = std::make_unique<schema::PrimitiveT>();
     MS_ASSERT(primReturn != nullptr);
     primReturn->value.type = schema::PrimitiveType_Return;
-    std::shared_ptr<PrimitiveC> primitive_return_value_ptr = std::make_shared<PrimitiveC>(primReturn.release());
-    MS_ASSERT(primitive_return_value_ptr != nullptr);
-    inputs.push_back(NewValueNode(primitive_return_value_ptr));
+    // note: to modify
+    //    std::shared_ptr<PrimitiveC> primitive_return_value_ptr = std::make_shared<PrimitiveC>(primReturn.release());
+    //    MS_ASSERT(primitive_return_value_ptr != nullptr);
+    //    inputs.push_back(NewValueNode(primitive_return_value_ptr));
     inputs.push_back(maketuple_ptr);
     auto return_node = outputFuncGraph->NewCNode(inputs);
     if (return_node == nullptr) {
@@ -750,9 +753,10 @@ bool AnfImporterFromMindir::BuildReturnForFuncGraph(const FuncGraphPtr &outputFu
     auto primReturn = std::make_unique<schema::PrimitiveT>();
     MS_ASSERT(primReturn != nullptr);
     primReturn->value.type = schema::PrimitiveType_Return;
-    std::shared_ptr<PrimitiveC> primitiveTReturnValuePtr = std::make_shared<PrimitiveC>(primReturn.release());
-    MS_ASSERT(primitiveTReturnValuePtr != nullptr);
-    inputs.push_back(NewValueNode(primitiveTReturnValuePtr));
+    // note: to modify
+    //    std::shared_ptr<PrimitiveC> primitiveTReturnValuePtr = std::make_shared<PrimitiveC>(primReturn.release());
+    //    MS_ASSERT(primitiveTReturnValuePtr != nullptr);
+    //    inputs.push_back(NewValueNode(primitiveTReturnValuePtr));
     inputs.push_back(cnode_ptr);
     auto return_node = outputFuncGraph->NewCNode(inputs);
     if (return_node == nullptr) {
@@ -780,6 +784,7 @@ int AnfImporterFromMindir::ImportNodesForGraph(const FuncGraphPtr &outputFuncGra
   for (int i = 0; i < importProto.node_size(); ++i) {
     const onnx::NodeProto &node_proto = importProto.node(i);
     const std::string &node_type = node_proto.op_type();
+    MS_LOG(INFO) << "parse op : " << node_type;
     if (node_type == kConstantValueNode) {
       if (status == RET_OK && !BuildValueNodeForFuncGraph(node_proto)) {
         MS_LOG(ERROR) << "Build ValueNode for funcgraph fail at index: : " << i;
@@ -793,7 +798,7 @@ int AnfImporterFromMindir::ImportNodesForGraph(const FuncGraphPtr &outputFuncGra
       return RET_ERROR;
     }
 
-    auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode_ptr->input(0));
+    auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode_ptr->input(0));
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "primitive_c is nullptr";
       return RET_ERROR;

@@ -83,11 +83,11 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
     return nullptr;
   }
 
-  graph = anfTransform->Transform(graph, flag);
-  if (graph == nullptr) {
-    MS_LOG(ERROR) << "Transform anf graph return nullptr";
-    return nullptr;
-  }
+  //  graph = anfTransform->Transform(graph, flag);
+  //  if (graph == nullptr) {
+  //    MS_LOG(ERROR) << "Transform anf graph return nullptr";
+  //    return nullptr;
+  //  }
 
   // anf -- fb
   auto meta_graph = Export(graph);

@@ -20,13 +20,11 @@
 #include "include/errorcode.h"
 #include "src/tensor.h"
 #include "src/tensorlist.h"
-#include "src/ops/primitive_c.h"
 #include "src/common/version_manager.h"
 #include "src/common/prim_util.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/runtime/infer_manager.h"
 
-using mindspore::lite::PrimitiveC;
 using mindspore::lite::Tensor;
 namespace mindspore {
 namespace lite {

@@ -18,23 +18,23 @@
 #include <memory>
 #include <vector>
 #include "securec/include/securec.h"
-#include "c_ops/relu.h"
 #include "c_ops/leaky_relu.h"
 #include "c_ops/fusion/prelu_fusion.h"
 #include "c_ops/elu.h"
-#include "c_ops/tanh.h"
-#include "c_ops/sigmoid.h"
+#include "c_ops/fusion/activation.h"
 
 namespace mindspore {
 namespace lite {
 mindspore::PrimitiveC *OnnxReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::ReLU;
+  auto primitive_c = new (std::nothrow) mindspore::Activation;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new ReLU failed";
     return nullptr;
   }
 
-  return nullptr;
+  primitive_c->set_activation_type(mindspore::ActivationType::RELU);
+
+  return primitive_c;
 }
 
 mindspore::PrimitiveC *OnnxLeakyReluParser::Parse(const onnx::GraphProto &onnx_graph,
@@ -120,21 +120,24 @@ mindspore::PrimitiveC *OnnxEluParser::Parse(const onnx::GraphProto &onnx_graph, 
 }
 
 mindspore::PrimitiveC *OnnxTanhParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Tanh;
+  auto primitive_c = new (std::nothrow) mindspore::Activation;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Tanh failed";
     return nullptr;
   }
 
+  primitive_c->set_activation_type(mindspore::ActivationType::TANH);
+
   return primitive_c;
 }
 
 mindspore::PrimitiveC *OnnxSigmoidParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Sigmoid;
+  auto primitive_c = new (std::nothrow) mindspore::Activation;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Sigmoid failed";
     return nullptr;
   }
+  primitive_c->set_activation_type(mindspore::ActivationType::SIGMOID);
 
   return primitive_c;
 }

@@ -40,13 +40,6 @@ mindspore::PrimitiveC *TfliteQuantizeParser::Parse(const std::unique_ptr<tflite:
     MS_LOG(ERROR) << "output tensor is null";
     return nullptr;
   }
-<<<<<<< HEAD
-  if ((GetTfliteDataType(out_tensor->type) == kNumberTypeInt8 ||
-       GetTfliteDataType(out_tensor->type) == kNumberTypeUInt8)) {
-    std::unique_ptr<schema::QuantDTypeCastT> attr = std::make_unique<schema::QuantDTypeCastT>();
-    if (attr == nullptr) {
-      MS_LOG(ERROR) << "new op failed";
-=======
 
   auto in_tensor_type = GetTfliteDataType(in_tensor->type);
   auto out_tensor_type = GetTfliteDataType(out_tensor->type);
@@ -54,7 +47,6 @@ mindspore::PrimitiveC *TfliteQuantizeParser::Parse(const std::unique_ptr<tflite:
     auto prim = new (std::nothrow) mindspore::QuantDTypeCast();
     if (prim == nullptr) {
       MS_LOG(ERROR) << "new QuantDTypeCast failed";
->>>>>>> 25a9002ca... IR unify| commits merge to one
       return nullptr;
     }
     prim->set_src_t(in_tensor_type);
@@ -66,6 +58,11 @@ mindspore::PrimitiveC *TfliteQuantizeParser::Parse(const std::unique_ptr<tflite:
       MS_LOG(ERROR) << "new Cast failed";
       return nullptr;
     }
+
+    auto dstT = GetTfliteDataType(out_tensor->type);
+    auto to = static_cast<int64_t>(dstT);
+    prim->AddAttr("to", MakeValue(to));
+
     return prim;
   }
 }

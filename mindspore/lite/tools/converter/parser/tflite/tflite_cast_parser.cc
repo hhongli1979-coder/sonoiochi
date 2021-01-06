@@ -29,6 +29,22 @@ mindspore::PrimitiveC *TfliteCastParser::Parse(const std::unique_ptr<tflite::Ope
     return nullptr;
   }
 
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  const auto &out_tensor = tflite_subgraph->tensors[tflite_op->outputs[0]];
+  if (out_tensor == nullptr) {
+    MS_LOG(ERROR) << "tensor is null";
+    return nullptr;
+  }
+  auto dstT = GetTfliteDataType(out_tensor->type);
+  auto to = static_cast<int64_t>(dstT);
+  prim->AddAttr("to", MakeValue(to));
+
   return prim;
 }
 

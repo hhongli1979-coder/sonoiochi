@@ -29,24 +29,7 @@ mindspore::PrimitiveC *TfliteTransposeParser::Parse(const std::unique_ptr<tflite
     return nullptr;
   }
 
-<<<<<<< HEAD
-  std::unique_ptr<schema::TransposeT> attr = std::make_unique<schema::TransposeT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
-    return nullptr;
-  }
-
-  if (GetTfliteData(tflite_op->inputs[1], tflite_subgraph->tensors, tflite_model->buffers, attr->perm)) {
-    MS_LOG(ERROR) << "get transpose -> perm failed";
-    return nullptr;
-  }
-
-  primitive->value.type = schema::PrimitiveType_Transpose;
-  primitive->value.value = attr.release();
-  return PrimitiveC::Create(primitive.release());
-=======
   return prim;
->>>>>>> 25a9002ca... IR unify| commits merge to one
 }
 
 TfliteNodeRegister g_tfliteTransposeParser(tflite::BuiltinOperator_TRANSPOSE, new TfliteTransposeParser());

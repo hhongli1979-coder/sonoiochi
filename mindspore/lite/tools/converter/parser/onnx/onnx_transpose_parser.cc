@@ -28,28 +28,19 @@ mindspore::PrimitiveC *OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_g
     return nullptr;
   }
 
-<<<<<<< HEAD
+  std::vector<int64_t> perm;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "axes" || attribute_name == "perm") {
-      attr->perm.resize(onnx_node_attr.ints_size());
+      perm.resize(onnx_node_attr.ints_size());
       for (int i = 0; i < onnx_node_attr.ints_size(); ++i) {
-        attr->perm[i] = onnx_node_attr.ints(i);
+        perm[i] = onnx_node_attr.ints(i);
       }
+      primitive_c->AddAttr("perm", MakeValue(perm));
     }
   }
 
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "new primitive failed";
-    return nullptr;
-  }
-  primitive->value.type = schema::PrimitiveType_Transpose;
-  primitive->value.value = attr.release();
-  return PrimitiveC::Create(primitive.release());
-=======
   return primitive_c;
->>>>>>> 25a9002ca... IR unify| commits merge to one
 }
 
 OnnxNodeRegistrar g_onnxTransposeParser("Transpose", new OnnxTransposeParser());

@@ -43,6 +43,7 @@ mindspore::PrimitiveC *CaffeTileParser::Parse(const caffe::LayerParameter &proto
     multiples.push_back(1);
   }
   primitive_c->set_dims(dims);
+  primitive_c->AddAttr("multiples", MakeValue(multiples));
 
   return primitive_c;
 }

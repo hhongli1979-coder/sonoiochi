@@ -21,54 +21,6 @@
 
 namespace mindspore {
 namespace lite {
-lite::PrimitiveC *OnnxReduceParser::ParseLitePrimitive(const onnx::GraphProto &onnx_graph,
-                                                       const onnx::NodeProto &onnx_node) {
-  MS_LOG(DEBUG) << "onnx ReduceParser";
-  auto attr = std::make_unique<schema::ReduceT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
-    return nullptr;
-  }
-
-  attr->keepDims = 1;
-  for (const auto &onnx_node_attr : onnx_node.attribute()) {
-    const auto &attribute_name = onnx_node_attr.name();
-    if (attribute_name == "axes") {
-      const int &size = onnx_node_attr.ints_size();
-      for (int i = 0; i < size; ++i) {
-        attr->axes.push_back(onnx_node_attr.ints(i));
-      }
-    } else if (attribute_name == "keepdims") {
-      attr->keepDims = static_cast<bool>(onnx_node_attr.i());
-    }
-  }
-  const auto &type = onnx_node.op_type();
-  if (type == "ReduceMean") {
-    attr->mode = schema::ReduceMode_ReduceMean;
-  } else if (type == "ReduceMax") {
-    attr->mode = schema::ReduceMode_ReduceMax;
-  } else if (type == "ReduceMin") {
-    attr->mode = schema::ReduceMode_ReduceMin;
-  } else if (type == "ReduceSum") {
-    attr->mode = schema::ReduceMode_ReduceSum;
-  } else if (type == "ReduceProd") {
-    attr->mode = schema::ReduceMode_ReduceProd;
-  } else if (type == "ReduceSumSquare") {
-    attr->mode = schema::ReduceMode_ReduceSumSquare;
-  } else {
-    MS_LOG(ERROR) << "unsupported type";
-    return nullptr;
-  }
-
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "new primitive failed";
-    return nullptr;
-  }
-  primitive->value.type = schema::PrimitiveType_Reduce;
-  primitive->value.value = attr.release();
-  return PrimitiveC::Create(primitive.release());
-}
 
 mindspore::PrimitiveC *OnnxReduceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto primitive_c = new (std::nothrow) mindspore::Reduce;
@@ -78,7 +30,6 @@ mindspore::PrimitiveC *OnnxReduceParser::Parse(const onnx::GraphProto &onnx_grap
   }
 
   std::vector<int> dims;
-
   bool keepDims = true;
   auto iter = std::find_if(onnx_node.attribute().begin(), onnx_node.attribute().end(),
                            [](const onnx::AttributeProto &attr) { return attr.name() == "keepdims"; });
