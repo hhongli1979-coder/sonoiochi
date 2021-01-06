@@ -43,7 +43,7 @@ TEST_F(TestGather, test_gather) {
   tensor_data++;
   *tensor_data = 1;
   tensor_data++;
-  auto tensor_y = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 2});
+  auto tensor_y = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{2, 2});
   auto check = tensor_x->ValueEqual(*tensor_y);
   EXPECT_EQ(check, true);
 }
