@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -25,9 +25,6 @@ from mindspore import context
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from src.nets.FCN8s import FCN8s
 
-context.set_context(mode=context.GRAPH_MODE, enable_auto_mixed_precision=False, save_graphs=False,
-                    device_target="Ascend", device_id=7)
-
 
 def parse_args():
     parser = argparse.ArgumentParser('mindspore FCN8s eval')
@@ -49,6 +46,10 @@ def parse_args():
     parser.add_argument('--model', type=str, default='FCN8s', help='select model')
     parser.add_argument('--freeze_bn', action='store_true', default=False, help='freeze bn')
     parser.add_argument('--ckpt_path', type=str, default='model_new/FCN8s-500_82.ckpt', help='model to evaluate')
+
+    parser.add_argument('--device_target', type=str, default="Ascend", choices=['Ascend', 'GPU'],
+                        help='device where the code will be implemented (default: Ascend)')
+    parser.add_argument('--device_id', type=int, default=0, help='device id of GPU or Ascend. (Default: None)')
 
     args, _ = parser.parse_known_args()
     return args
@@ -151,6 +152,8 @@ def eval_batch_scales(args, eval_net, img_lst, scales,
 
 def net_eval():
     args = parse_args()
+    context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, device_id=args.device_id,
+                        save_graphs=False)
 
     # data list
     with open(args.data_lst) as f:
