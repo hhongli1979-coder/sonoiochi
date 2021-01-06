@@ -28,8 +28,6 @@ mindspore::PrimitiveC *OnnxTileParser::Parse(const onnx::GraphProto &onnx_graph,
     return nullptr;
   }
 
-  //  primitive_c->set_dims();
-
   return primitive_c;
 }
 

@@ -25,15 +25,6 @@
 
 namespace mindspore {
 namespace lite {
-
-class TfliteActivationParser : public TfliteNodeParser {
- public:
-  TfliteActivationParser() : TfliteNodeParser("node_name") {}
-
-  PrimitiveC *ParseLitePrimitive(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                 const std::unique_ptr<tflite::ModelT> &tflite_model) override;
-};
-
 class TfliteReluParser : public TfliteNodeParser {
  public:
   TfliteReluParser() : TfliteNodeParser("Relu") {}

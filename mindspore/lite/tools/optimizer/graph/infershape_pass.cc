@@ -20,6 +20,7 @@
 #include "mindspore/lite/include/errorcode.h"
 #include "mindspore/lite/src/ops/primitive_c.h"
 #include "tools/anf_importer/import_from_meta_graphT.h"
+#include "src/ops/ops_utils.h"
 
 using mindspore::lite::RET_INFER_INVALID;
 
@@ -366,9 +367,8 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
-<<<<<<< HEAD
-    auto origin_primc = GetValueNode<std::shared_ptr<lite::PrimitiveC>>(cnode->input(0));
-    if (origin_primc == nullptr) {
+    auto origin_prim = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
+    if (origin_prim == nullptr) {
       auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
       if (sub_func_graph == nullptr) {
         MS_LOG(ERROR) << "node " << node->fullname_with_scope() << "'s origin_primc is nullptr";
@@ -378,13 +378,11 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
         return RET_INFER_INVALID;
       }
     }
-    auto origin_primt = origin_primc->primitiveT();
+    auto origin_primt = lite::GetPrimitiveT(cnode->input(0));
     if (origin_primt == nullptr) {
       MS_LOG(ERROR) << "origin_primt is nullptr";
       return false;
     }
-=======
->>>>>>> 25a9002ca... IR unify| commits merge to one
     auto type = GetCNodeType(cnode);
 
     if (type == schema::PrimitiveType_Switch) {

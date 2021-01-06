@@ -155,10 +155,15 @@ STATUS MatMulBiasAddFusionPass::InsertTransposeNode(MetaGraphT *graph, const std
       MS_LOG(ERROR) << "new transposeParam failed";
       return RET_ERROR;
     }
-<<<<<<< HEAD
-    transposeParam->perm = {1, 0};
-=======
->>>>>>> 25a9002ca... IR unify| commits merge to one
+
+    // make perm attr to input
+    auto idx = graph->allTensors.size();
+    auto perm_tensor = std::make_unique<schema::TensorT>();
+    perm_tensor->nodeType = schema::NodeType::NodeType_ValueNode;
+    perm_tensor->data = {1, 0};
+    graph->allTensors.emplace_back(std::move(perm_tensor));
+    transNode->inputIndex.push_back(idx);
+
     transNode->primitive->value.value = transposeParam.release();
     matmulOpIter =
       InsertNode(graph, matmulOpIter, kBefore, needInsertIdx, std::move(transNode), &errorCode, TransposeOpCopyer);

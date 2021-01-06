@@ -29,6 +29,23 @@ mindspore::PrimitiveC *TfliteReshapeParser::Parse(const std::unique_ptr<tflite::
     return nullptr;
   }
 
+  MS_ASSERT(tfliteOp != nullptr);
+  MS_ASSERT(tfliteModel != nullptr);
+  std::vector<int64_t> shape;
+  const auto &tflite_subgraph = tfliteModel->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  const auto &tflite_attr = tfliteOp->builtin_options.AsReshapeOptions();
+  if (tflite_attr != nullptr) {
+    shape.resize(tflite_attr->new_shape.size());
+    for (size_t i = 0; i < tflite_attr->new_shape.size(); ++i) {
+      shape[i] = tflite_attr->new_shape[i];
+    }
+    prim->AddAttr("shape", MakeValue(shape));
+  }
+
   return prim;
 }
 

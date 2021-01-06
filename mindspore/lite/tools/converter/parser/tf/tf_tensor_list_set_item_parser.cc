@@ -23,9 +23,9 @@
 namespace mindspore {
 namespace lite {
 
-mindspore::PrimitiveC *TFTensorListSetItemParser::ParseMS(
+mindspore::PrimitiveC *TFTensorListSetItemParser::Parse(
   const tensorflow::NodeDef &tf_op, const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-  PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) {
+  std::vector<std::string> *inputs, int *output_size) {
   //  MS_LOG(INFO) << "TF TensorListSetItemParser";
   //  auto primitive = new (std::nothrow) mindspore::TensorListSetItem;
   //  if (primitive == nullptr) {

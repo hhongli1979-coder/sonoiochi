@@ -29,10 +29,6 @@ int TransferBroadcastToAttr(const void *primitive, Model::Node *node, std::vecto
     return RET_OK;
   }
   dst_tensors->clear();
-<<<<<<< HEAD
-=======
-  tensor_bufs->clear();
->>>>>>> 25a9002ca... IR unify| commits merge to one
   auto prim = reinterpret_cast<const schema::v0::Primitive *>(primitive);
   auto dst_shape_attr = prim->value_as_BroadcastTo()->dst_shape();
   std::vector<int> dst_shape = std::vector<int>(dst_shape_attr->begin(), dst_shape_attr->end());

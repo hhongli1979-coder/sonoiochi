@@ -23,63 +23,28 @@
 
 namespace mindspore {
 namespace lite {
-
-<<<<<<< HEAD
-  tensorflow::AttrValue attr_value;
-  if (TensorFlowUtils::FindAttrValue(tf_op, "batch_dims", &attr_value)) {
-    attr->batchDims = attr_value.i();
-  }
-
-  bool axis_is_set = false;
-  if (tf_op.input_size() == 3) {
-    axis_is_set = true;
-    auto axis_node = GetConstInputNode(tf_node_map, tf_op.input(2));
-    if (axis_node == nullptr) {
-      MS_LOG(ERROR) << "Find Gather input axis failed";
-      return RET_ERROR;
-    }
-    if (!TensorFlowUtils::FindAttrValue(*axis_node, "value", &attr_value)) {
-      MS_LOG(ERROR) << "The value attr should be specified";
-      return RET_ERROR;
-    }
-    auto tensor_proto = attr_value.tensor();
-    if (tensor_proto.dtype() == tensorflow::DT_INT32) {
-      if (tensor_proto.int_val_size() > 0) {
-        attr->axis = tensor_proto.int_val(0);
-      } else {
-        attr->axis = (reinterpret_cast<const int32_t *>(tensor_proto.tensor_content().data()))[0];
-      }
-    } else if (tensor_proto.dtype() == tensorflow::DT_INT64) {
-      if (tensor_proto.int64_val_size() > 0) {
-        attr->axis = tensor_proto.int64_val(0);
-      } else {
-        attr->axis = (reinterpret_cast<const int64_t *>(tensor_proto.tensor_content().data()))[0];
-      }
-    } else {
-      MS_LOG(ERROR) << "axis must be int32 or int64";
-      return RET_ERROR;
-    }
-  }
-  if (attr->batchDims != 0 && !axis_is_set) {
-    attr->axis = attr->batchDims;
-  }
-
-  primitive->value.type = schema::PrimitiveType_Gather;
-  primitive->value.value = attr.release();
-  *primitiveC = PrimitiveC::Create(primitive.release());
-  if (*primitiveC == nullptr) {
-    MS_LOG(ERROR) << "primitiveC is nullptr";
-    return RET_ERROR;
-=======
-mindspore::PrimitiveC *TFGatherParser::ParseMS(const tensorflow::NodeDef &tf_op,
-                                               const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                               PrimitiveC **primitiveC, std::vector<std::string> *inputs,
-                                               int *output_size) {
+mindspore::PrimitiveC *TFGatherParser::Parse(const tensorflow::NodeDef &tf_op,
+                                             const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                             std::vector<std::string> *inputs, int *output_size) {
   auto primitive_c = new (std::nothrow) mindspore::Gather;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Gather failed";
     return nullptr;
->>>>>>> 25a9002ca... IR unify| commits merge to one
+  }
+
+  if (tf_op.input_size() == 3) {
+    if (AddOpInput(tf_op, 2, inputs) != RET_OK) {
+      MS_LOG(ERROR) << "add op input failed";
+      return nullptr;
+    }
+  } else {
+    tensorflow::AttrValue attr_value;
+    if (TensorFlowUtils::FindAttrValue(tf_op, "batch_dims", &attr_value)) {
+      auto batchDims = attr_value.i();
+      if (batchDims != 0) {
+        primitive_c->AddAttr("axis", MakeValue(batchDims));
+      }
+    }
   }
 
   *output_size = 1;

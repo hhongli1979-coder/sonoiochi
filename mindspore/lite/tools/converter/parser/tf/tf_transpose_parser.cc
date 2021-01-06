@@ -24,53 +24,19 @@
 namespace mindspore {
 namespace lite {
 
-mindspore::PrimitiveC *TFTransposeParser::ParseMS(const tensorflow::NodeDef &tf_op,
-                                                  const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                                  PrimitiveC **primitiveC, std::vector<std::string> *inputs,
-                                                  int *output_size) {
+mindspore::PrimitiveC *TFTransposeParser::Parse(const tensorflow::NodeDef &tf_op,
+                                                const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                                std::vector<std::string> *inputs, int *output_size) {
   auto primitive_c = new (std::nothrow) mindspore::Transpose;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Transpose failed";
     return nullptr;
   }
 
-<<<<<<< HEAD
-  attr->conjugate = false;
-  auto perm_node = GetConstInputNode(tf_node_map, tf_op.input(1));
-  if (perm_node == nullptr) {
-    MS_LOG(ERROR) << "Find Transpose input perm failed";
-    return RET_ERROR;
-  }
-  tensorflow::AttrValue attr_value;
-  if (!TensorFlowUtils::FindAttrValue(*perm_node, "value", &attr_value)) {
-    MS_LOG(ERROR) << "The value attr should be specified";
-    return RET_ERROR;
-  }
-  auto tensor_proto = attr_value.tensor();
-  if (tensor_proto.int_val_size() > 0) {
-    for (int i = 0; i < tensor_proto.int_val_size(); ++i) {
-      attr->perm.push_back(tensor_proto.int_val(i));
-    }
-  } else {
-    auto data_num = tensor_proto.tensor_content().size() / sizeof(int32_t);
-    auto data = reinterpret_cast<const int32_t *>(tensor_proto.tensor_content().data());
-    for (size_t i = 0; i < data_num; ++i) {
-      attr->perm.push_back(data[i]);
-    }
-  }
-
-  primitive->value.type = schema::PrimitiveType_Transpose;
-  primitive->value.value = attr.release();
-  *primitiveC = PrimitiveC::Create(primitive.release());
-  if (*primitiveC == nullptr) {
-    MS_LOG(ERROR) << "primitiveC is nullptr";
-    return RET_ERROR;
-=======
   *output_size = 1;
-  if (AddOpInput(tf_op, 0, inputs) != RET_OK) {
+  if (AddOpInput(tf_op, 0, inputs) != RET_OK || AddOpInput(tf_op, 1, inputs) != RET_OK) {
     MS_LOG(ERROR) << "add op input failed";
     return nullptr;
->>>>>>> 25a9002ca... IR unify| commits merge to one
   }
 
   return primitive_c;

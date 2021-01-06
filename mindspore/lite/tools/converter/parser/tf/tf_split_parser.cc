@@ -24,10 +24,9 @@
 namespace mindspore {
 namespace lite {
 
-mindspore::PrimitiveC *TFSplitParser::ParseMS(const tensorflow::NodeDef &tf_op,
-                                              const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                              PrimitiveC **primitiveC, std::vector<std::string> *inputs,
-                                              int *output_size) {
+mindspore::PrimitiveC *TFSplitParser::Parse(const tensorflow::NodeDef &tf_op,
+                                            const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                            std::vector<std::string> *inputs, int *output_size) {
   auto primitive_c = new (std::nothrow) mindspore::Split;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Split failed";
@@ -49,11 +48,7 @@ mindspore::PrimitiveC *TFSplitParser::ParseMS(const tensorflow::NodeDef &tf_op,
     input_index = 1;
   }
 
-<<<<<<< HEAD
   auto split_dim_node = GetConstInputNode(tf_node_map, tf_op.input(split_dim_index));
-=======
-  const auto &split_dim_node = tf_node_map.at(tf_op.input(split_dim_index));
->>>>>>> 25a9002ca... IR unify| commits merge to one
   if (split_dim_node == nullptr) {
     MS_LOG(ERROR) << "Find Split input split_dim node failed";
     return nullptr;
@@ -66,11 +61,7 @@ mindspore::PrimitiveC *TFSplitParser::ParseMS(const tensorflow::NodeDef &tf_op,
   primitive_c->set_axis(splitDim);
 
   if (tf_op.op() == "SplitV") {
-<<<<<<< HEAD
     auto size_splits_node = GetConstInputNode(tf_node_map, tf_op.input(1));
-=======
-    auto size_splits_node = tf_node_map.at(tf_op.input(1));
->>>>>>> 25a9002ca... IR unify| commits merge to one
     if (size_splits_node == nullptr) {
       MS_LOG(ERROR) << "Find Split input size_splits failed";
       return nullptr;

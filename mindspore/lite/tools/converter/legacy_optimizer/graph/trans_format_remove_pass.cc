@@ -20,9 +20,7 @@
 #include "include/errorcode.h"
 #include "tools/common/graph_util.h"
 #include "src/tensor.h"
-#include "src/ops/primitive_c.h"
 
-using mindspore::lite::PrimitiveC;
 using mindspore::lite::Tensor;
 namespace mindspore {
 namespace {

@@ -71,14 +71,13 @@ class MatMulBiasAddFusionPass : public FusionPass {
       MS_LOG(ERROR) << "new transposeParam failed";
       return nullptr;
     }
-<<<<<<< HEAD
-    auto inParam = inOpDef->primitive->value.AsTranspose();
-    MS_ASSERT(inParam != nullptr);
-    transposeParam->perm.resize(inParam->perm.size());
-    std::transform(inParam->perm.begin(), inParam->perm.end(), transposeParam->perm.begin(),
-                   [](const int32_t ele) { return ele; });
-=======
->>>>>>> 25a9002ca... IR unify| commits merge to one
+    // note: to_modify
+    //    auto inParam = inOpDef->primitive->value.AsTranspose();
+    //    MS_ASSERT(inParam != nullptr);
+    //    transposeParam->perm.resize(inParam->perm.size());
+    //    std::transform(inParam->perm.begin(), inParam->perm.end(), transposeParam->perm.begin(),
+    //                   [](const int32_t ele) { return ele; });
+
     newOpDef->primitive->value.value = transposeParam;
     return newOpDef;
   };

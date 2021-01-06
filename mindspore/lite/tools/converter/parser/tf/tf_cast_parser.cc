@@ -23,15 +23,22 @@
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TFCastParser::ParseMS(const tensorflow::NodeDef &tf_op,
-                                             const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                             PrimitiveC **primitiveC, std::vector<std::string> *inputs,
-                                             int *output_size) {
+mindspore::PrimitiveC *TFCastParser::Parse(const tensorflow::NodeDef &tf_op,
+                                           const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                           std::vector<std::string> *inputs, int *output_size) {
   auto primitive_c = new (std::nothrow) mindspore::Cast;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Cast failed";
     return nullptr;
   }
+
+  auto dst_type = TensorFlowUtils::ParseAttrDataType(tf_op, "DstT");
+  if (dst_type == kTypeUnknown) {
+    MS_LOG(ERROR) << "Get attr DstT failed";
+    return nullptr;
+  }
+  auto to = static_cast<int64_t>(dst_type);
+  primitive_c->AddAttr("to", MakeValue(to));
 
   *output_size = 1;
   if (AddOpInput(tf_op, 0, inputs) != RET_OK) {

@@ -27,6 +27,14 @@ mindspore::PrimitiveC *OnnxGatherParser::Parse(const onnx::GraphProto &onnx_grap
     return nullptr;
   }
 
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "axis") {
+      auto axis = static_cast<int64_t>(onnx_node_attr.i());
+      primitive_c->AddAttr("axis", MakeValue(axis));
+    }
+  }
+
   return primitive_c;
 }
 

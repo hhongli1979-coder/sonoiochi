@@ -46,6 +46,7 @@
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
+#include "tools/optimizer/graph/inputs_adjust_pass.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -67,6 +68,14 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
   auto fusion_pm = std::make_shared<opt::PassManager>("anf fusion pass manager", false);
   auto graph_pm = std::make_shared<opt::PassManager>("anf graph pass manager", true);
   auto convert_pm = std::make_shared<opt::PassManager>("anf graph convert pass manager", true);
+
+  // input pre adjustment
+  auto input_adjust_pass = std::make_shared<opt::InputAdjustPass>();
+  if (!input_adjust_pass->Run(old_graph)) {
+    MS_LOG(ERROR) << "inputs adjust failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+    return nullptr;
+  }
 
   if (config->fmk == converter::FmkType_MS) {
     auto mindir_adjust_pass = std::make_shared<opt::MindirAdjustPass>();

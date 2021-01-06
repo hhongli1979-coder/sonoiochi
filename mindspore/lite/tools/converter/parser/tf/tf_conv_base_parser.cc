@@ -21,8 +21,8 @@ namespace mindspore {
 namespace lite {
 namespace {}  // namespace
 
-STATUS TFConvBaseParser::ParseKernelsMS(const tensorflow::NodeDef &node_def, const mindspore::Format &format,
-                                        std::vector<int64_t> *kernel) {
+STATUS TFConvBaseParser::ParseKernels(const tensorflow::NodeDef &node_def, const mindspore::Format &format,
+                                      std::vector<int64_t> *kernel) {
   tensorflow::AttrValue attr_value;
   if (!TensorFlowUtils::FindAttrValue(node_def, "value", &attr_value)) {
     MS_LOG(ERROR) << "The kernels should be specified";
@@ -40,8 +40,8 @@ STATUS TFConvBaseParser::ParseKernelsMS(const tensorflow::NodeDef &node_def, con
   return RET_OK;
 }
 
-STATUS TFConvBaseParser::ParseStridesMS(const tensorflow::NodeDef &node_def, const mindspore::Format &format,
-                                        std::vector<int64_t> *strides) {
+STATUS TFConvBaseParser::ParseStrides(const tensorflow::NodeDef &node_def, const mindspore::Format &format,
+                                      std::vector<int64_t> *strides) {
   tensorflow::AttrValue attr_value;
   if (!TensorFlowUtils::FindAttrValue(node_def, "strides", &attr_value)) {
     strides->at(0) = 1;
@@ -59,8 +59,8 @@ STATUS TFConvBaseParser::ParseStridesMS(const tensorflow::NodeDef &node_def, con
   return RET_OK;
 }
 
-STATUS TFConvBaseParser::ParseDilationsMS(const tensorflow::NodeDef &node_def, const mindspore::Format &format,
-                                          std::vector<int64_t> *dilations) {
+STATUS TFConvBaseParser::ParseDilations(const tensorflow::NodeDef &node_def, const mindspore::Format &format,
+                                        std::vector<int64_t> *dilations) {
   tensorflow::AttrValue attr_value;
   if (!TensorFlowUtils::FindAttrValue(node_def, "dilations", &attr_value)) {
     dilations->at(0) = 1;
@@ -78,7 +78,7 @@ STATUS TFConvBaseParser::ParseDilationsMS(const tensorflow::NodeDef &node_def, c
   return RET_OK;
 }
 
-mindspore::PadMode TFConvBaseParser::ParsePadModeMS(const tensorflow::NodeDef &node_def) {
+mindspore::PadMode TFConvBaseParser::ParsePadMode(const tensorflow::NodeDef &node_def) {
   tensorflow::AttrValue attr_value;
   if (!TensorFlowUtils::FindAttrValue(node_def, "padding", &attr_value)) {
     MS_LOG(ERROR) << "The attr padding should be specified";

@@ -18,36 +18,38 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
-#include "c_ops/relu6.h"
+#include "c_ops/fusion/activation.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TFActivationParser::ParseMS(const tensorflow::NodeDef &tf_op,
-                                                   const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                                   PrimitiveC **primitiveC, std::vector<std::string> *inputs,
-                                                   int *output_size) {
+mindspore::PrimitiveC *TFActivationParser::Parse(const tensorflow::NodeDef &tf_op,
+                                                 const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                                 std::vector<std::string> *inputs, int *output_size) {
+  auto primitive_c = new (std::nothrow) mindspore::Activation();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Activation failed";
+    return nullptr;
+  }
+
   if (tf_op.op() == "Relu") {
-    return nullptr;
+    primitive_c->set_activation_type(mindspore::ActivationType::RELU);
   } else if (tf_op.op() == "Relu6") {
-    auto primitive_c = new (std::nothrow) mindspore::Relu6;
-    if (primitive_c == nullptr) {
-      MS_LOG(ERROR) << "new Relu6 failed";
-      return nullptr;
-    }
-    if (AddOpInput(tf_op, 0, inputs) != RET_OK) {
-      MS_LOG(ERROR) << "add op input failed";
-      return nullptr;
-    }
-    *output_size = 1;
-    return primitive_c;
+    primitive_c->set_activation_type(mindspore::ActivationType::RELU6);
   } else if (tf_op.op() == "Sigmoid") {
-    return nullptr;
+    primitive_c->set_activation_type(mindspore::ActivationType::SIGMOID);
   } else if (tf_op.op() == "Tanh") {
-    return nullptr;
+    primitive_c->set_activation_type(mindspore::ActivationType::TANH);
   } else {
     MS_LOG(ERROR) << "unsupported activation type:" << tf_op.op();
     return nullptr;
   }
+
+  *output_size = 1;
+  if (AddOpInput(tf_op, 0, inputs) != RET_OK) {
+    MS_LOG(ERROR) << "add op input failed";
+    return nullptr;
+  }
+  return primitive_c;
 }
 
 TFNodeRegistrar g_tfReluParser("Relu", new TFActivationParser());

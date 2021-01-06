@@ -29,6 +29,15 @@ mindspore::PrimitiveC *TfliteGatherParser::Parse(const std::unique_ptr<tflite::O
     return nullptr;
   }
 
+  MS_ASSERT(tfliteOp != nullptr);
+  const auto &tflite_attr = tflite_op->builtin_options.AsGatherOptions();
+  if (tflite_attr == nullptr) {
+    MS_LOG(ERROR) << "get op gather attr failed";
+    return nullptr;
+  }
+  auto axis = tflite_attr->axis;
+  prim->AddAttr("axis", MakeValue(axis));
+
   return prim;
 }
 

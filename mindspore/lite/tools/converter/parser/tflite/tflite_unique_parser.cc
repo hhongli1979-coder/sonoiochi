@@ -29,26 +29,8 @@ mindspore::PrimitiveC *TfliteUniqueParser::Parse(const std::unique_ptr<tflite::O
     MS_LOG(ERROR) << "new Unique failed";
     return nullptr;
   }
-<<<<<<< HEAD
 
-  std::unique_ptr<schema::UniqueT> attr = std::make_unique<schema::UniqueT>();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
-    return nullptr;
-  }
-
-  const auto &tflite_attr = tflite_op->builtin_options.AsUniqueOptions();
-  if (tflite_attr == nullptr) {
-    MS_LOG(ERROR) << "get op unique attr failed";
-    return nullptr;
-  }
-
-  primitive->value.type = schema::PrimitiveType_Unique;
-  primitive->value.value = attr.release();
-  return PrimitiveC::Create(primitive.release());
-=======
   return prim;
->>>>>>> 25a9002ca... IR unify| commits merge to one
 }
 
 TfliteNodeRegister g_tfliteUniqueParser(tflite::BuiltinOperator_UNIQUE, new TfliteUniqueParser());

@@ -23,9 +23,9 @@
 namespace mindspore {
 namespace lite {
 
-mindspore::PrimitiveC *TFTensorListStackParser::ParseMS(
-  const tensorflow::NodeDef &tf_op, const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-  PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) {
+mindspore::PrimitiveC *TFTensorListStackParser::Parse(const tensorflow::NodeDef &tf_op,
+                                                      const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                                      std::vector<std::string> *inputs, int *output_size) {
   //  MS_LOG(INFO) << "TF TensorListStackParser";
   //  auto primitive = new (std::nothrow) mindspore::TensorListStack;
   //  if (primitive == nullptr) {

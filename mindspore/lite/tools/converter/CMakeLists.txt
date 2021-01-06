@@ -60,6 +60,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/graph/onnx_inputs_adjust_pass.cc
         ../optimizer/graph/while_pass.cc
         ../optimizer/graph/mindir_inputs_adjust_pass.cc
+        ../optimizer/graph/inputs_adjust_pass.cc
         )
 
 add_subdirectory(../anf_importer anf_importer)
@@ -119,7 +120,7 @@ if (PLATFORM_ARM64)
     file(GLOB ASSEMBLY_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../../nnacl/assembly/arm64/*.s
             ${CMAKE_CURRENT_SOURCE_DIR}/../../nnacl/assembly/arm64/*.S)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
-    set(KERNEL_SRC ${KERNEL_SRC} ${ASSEMBLY_SRC})
+    set(KERNEL_SRC ${KERNEL_SRC} ${ASSEMBLY_SRC} ../optimizer/graph/inputs_adjust_pass.cpp ../optimizer/graph/inputs_adjust_pass.h)
 endif ()
 
 file(GLOB PROTO_FILE ""

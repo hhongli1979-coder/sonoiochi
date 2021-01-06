@@ -34,8 +34,8 @@ class MatMul : public PrimitiveC {
   void Init(bool transpose_a = false, bool transpose_b = false);
   void set_transpose_a(bool transpose_a);
   void set_transpose_b(bool transpose_b);
-  bool get_transpose_a();
-  bool get_transpose_b();
+  bool get_transpose_a() const;
+  bool get_transpose_b() const;
 };
 AbstractBasePtr MatMulInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args);

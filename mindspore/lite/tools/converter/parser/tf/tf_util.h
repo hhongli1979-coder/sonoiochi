@@ -33,14 +33,10 @@ class TensorFlowUtils {
   static bool FindAttrValue(const tensorflow::NodeDef &node_def, const std::string &attr_name,
                             tensorflow::AttrValue *attr_value);
   static TypeId ParseAttrDataType(const tensorflow::NodeDef &node_def, const std::string &attr_name);
-  static schema::Format ParseNodeFormat(const tensorflow::NodeDef &node_def);
-<<<<<<< HEAD
   static bool DecodeInt64(std::string_view *str_view, uint64_t *value);
   static std::string GetFlattenNodeName(const std::string &input_name);
   static std::string GetNodeName(const std::string &input_name);
-=======
-  static mindspore::Format ParseNodeFormatMS(const tensorflow::NodeDef &node_def);
->>>>>>> 25a9002ca... IR unify| commits merge to one
+  static mindspore::Format ParseNodeFormat(const tensorflow::NodeDef &node_def);
 };
 }  // namespace lite
 }  // namespace mindspore

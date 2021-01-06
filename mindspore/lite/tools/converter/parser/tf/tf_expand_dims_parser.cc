@@ -23,47 +23,19 @@
 
 namespace mindspore {
 namespace lite {
-
-mindspore::PrimitiveC *TFExpandDimsParser::ParseMS(const tensorflow::NodeDef &tf_op,
-                                                   const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                                   PrimitiveC **primitiveC, std::vector<std::string> *inputs,
-                                                   int *output_size) {
+mindspore::PrimitiveC *TFExpandDimsParser::Parse(const tensorflow::NodeDef &tf_op,
+                                                 const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                                 std::vector<std::string> *inputs, int *output_size) {
   auto primitive_c = new (std::nothrow) mindspore::ExpandDims;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new ExpandDims failed";
     return nullptr;
   }
 
-<<<<<<< HEAD
-  auto axis_node = GetConstInputNode(tf_node_map, tf_op.input(1));
-  if (axis_node == nullptr) {
-    MS_LOG(ERROR) << "Find ExpandDims input axis failed";
-    return RET_ERROR;
-  }
-  tensorflow::AttrValue attr_value;
-  if (!TensorFlowUtils::FindAttrValue(*axis_node, "value", &attr_value)) {
-    MS_LOG(ERROR) << "The value attr should be specified";
-    return RET_ERROR;
-  }
-  auto tensor_proto = attr_value.tensor();
-  if (tensor_proto.int_val_size() > 0) {
-    attr->dim = tensor_proto.int_val(0);
-  } else {
-    attr->dim = (reinterpret_cast<const int32_t *>(tensor_proto.tensor_content().data()))[0];
-  }
-
-  primitive->value.type = schema::PrimitiveType_ExpandDims;
-  primitive->value.value = attr.release();
-  *primitiveC = PrimitiveC::Create(primitive.release());
-  if (*primitiveC == nullptr) {
-    MS_LOG(ERROR) << "primitiveC is nullptr";
-    return RET_ERROR;
-=======
   *output_size = 1;
-  if (AddOpInput(tf_op, 0, inputs) != RET_OK) {
+  if (AddOpInput(tf_op, 0, inputs) != RET_OK || AddOpInput(tf_op, 1, inputs) != RET_OK) {
     MS_LOG(ERROR) << "add op input failed";
     return nullptr;
->>>>>>> 25a9002ca... IR unify| commits merge to one
   }
 
   return primitive_c;

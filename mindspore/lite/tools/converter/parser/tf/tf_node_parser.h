@@ -35,14 +35,9 @@ class TFNodeParser {
 
   virtual ~TFNodeParser() = default;
 
-  virtual STATUS Parse(const tensorflow::NodeDef &tf_op,
-                       const std::map<string, const tensorflow::NodeDef *> &tf_node_map, PrimitiveC **primitiveC,
-                       std::vector<std::string> *inputs, int *output_size) {
-    return RET_ERROR;
-  }
-  virtual mindspore::PrimitiveC *ParseMS(const tensorflow::NodeDef &tf_op,
-                                         const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                         PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) {
+  virtual mindspore::PrimitiveC *Parse(const tensorflow::NodeDef &tf_op,
+                                       const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                       std::vector<std::string> *inputs, int *output_size) {
     return nullptr;
   }
 

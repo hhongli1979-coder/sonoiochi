@@ -24,10 +24,9 @@
 namespace mindspore {
 namespace lite {
 
-mindspore::PrimitiveC *TFSqueezeParser::ParseMS(const tensorflow::NodeDef &tf_op,
-                                                const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                                PrimitiveC **primitiveC, std::vector<std::string> *inputs,
-                                                int *output_size) {
+mindspore::PrimitiveC *TFSqueezeParser::Parse(const tensorflow::NodeDef &tf_op,
+                                              const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                              std::vector<std::string> *inputs, int *output_size) {
   auto primitive_c = new (std::nothrow) mindspore::Squeeze;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Squeeze failed";

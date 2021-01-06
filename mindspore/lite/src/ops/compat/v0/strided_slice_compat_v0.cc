@@ -25,10 +25,6 @@ int TransferStridedSliceAttr(const void *primitive, Model::Node *node, std::vect
     return RET_ERROR;
   }
   dst_tensors->clear();
-<<<<<<< HEAD
-=======
-  tensor_bufs->clear();
->>>>>>> 25a9002ca... IR unify| commits merge to one
   auto prim = reinterpret_cast<const schema::v0::Primitive *>(primitive);
   int inputs_size = node->input_indices_.size();
   switch (inputs_size) {
