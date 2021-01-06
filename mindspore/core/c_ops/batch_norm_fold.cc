@@ -40,7 +40,7 @@ float BatchNormFold::get_momentun() const {
 }
 
 void BatchNormFold::set_epsilon(const float epsilon) {
-  float match_value = 0;
+  float match_value = 0.0;
   CheckAndConvertUtils::CheckValue(kEpsilon, epsilon, kGreaterThan, match_value, this->name());
   this->AddAttr(kEpsilon, MakeValue(epsilon));
 }

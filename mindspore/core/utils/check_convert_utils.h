@@ -142,14 +142,14 @@ enum class NearestMode : int64_t {
   FLOOR = 3,
   CEIL = 4
 };
-
-const std::map<CompareEnum, std::function<bool(float, float)>> kCompareMap = {
-  {kEqual, [](float num1, float num2) -> bool { return num1 == num2; }},
-  {kNotEqual, [](float num1, float num2) -> bool { return num1 != num2; }},
-  {kLessThan, [](float num1, float num2) -> bool { return num1 < num2; }},
-  {kLessEqual, [](float num1, float num2) -> bool { return num1 <= num2; }},
-  {kGreaterThan, [](float num1, float num2) -> bool { return num1 > num2; }},
-  {kGreaterEqual, [](float num1, float num2) -> bool { return num1 >= num2; }}};
+template <typename T>
+const std::map<CompareEnum, std::function<bool(T, T)>> kCompareMap = {
+  {kEqual, [](T num1, T num2) -> bool { return num1 == num2; }},
+  {kNotEqual, [](T num1, T num2) -> bool { return num1 != num2; }},
+  {kLessThan, [](T num1, T num2) -> bool { return num1 < num2; }},
+  {kLessEqual, [](T num1, T num2) -> bool { return num1 <= num2; }},
+  {kGreaterThan, [](T num1, T num2) -> bool { return num1 > num2; }},
+  {kGreaterEqual, [](T num1, T num2) -> bool { return num1 >= num2; }}};
 
 const std::map<CompareRange, std::function<bool(int64_t, std::pair<int64_t, int64_t>)>> kCompareRangeMap = {
   {kIncludeNeither,
@@ -186,8 +186,8 @@ class CheckAndConvertUtils {
   template <typename T>
   static T CheckValue(const std::string &arg_name, T arg_value, CompareEnum compare_operator, T match_value,
                       const std::string &prim_name) {
-    auto iter = kCompareMap.find(compare_operator);
-    if (iter == kCompareMap.end()) {
+    auto iter = kCompareMap<float>.find(compare_operator);
+    if (iter == kCompareMap<float>.end()) {
       MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
     }
     if (iter->second(arg_value, match_value)) {
