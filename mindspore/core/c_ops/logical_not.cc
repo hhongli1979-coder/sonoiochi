@@ -39,8 +39,8 @@ TypePtr LogicalNotInferType(const PrimitivePtr &prim, const std::vector<Abstract
   auto tensor_type = infer_dtype->cast<TensorTypePtr>();
   auto element = tensor_type->element();
   std::set<TypeId> local_bool = {kNumberTypeBool};
-  CheckAndConvertUtils::CheckTensorTypeValid("x", element, local_bool, op_name);
-  return element;
+  CheckAndConvertUtils::CheckTensorTypeValid("x", infer_dtype, local_bool, op_name);
+  return TypeIdToType(kNumberTypeBool);
 }
 }  // namespace
 AbstractBasePtr LogicalNotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
