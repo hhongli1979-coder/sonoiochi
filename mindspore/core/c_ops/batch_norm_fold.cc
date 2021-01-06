@@ -40,7 +40,8 @@ float BatchNormFold::get_momentun() const {
 }
 
 void BatchNormFold::set_epsilon(const float epsilon) {
-  CheckAndConvertUtils::CheckInteger(kEpsilon, epsilon, kGreaterThan, 0, this->name());
+  float match_value = 0.0;
+  CheckAndConvertUtils::CheckValue(kEpsilon, epsilon, kGreaterThan, match_value, this->name());
   this->AddAttr(kEpsilon, MakeValue(epsilon));
 }
 
@@ -83,14 +84,28 @@ AbstractBasePtr BatchNormFoldInfer(const abstract::AnalysisEnginePtr &, const Pr
   auto variance_type = input_args[2]->BuildType();
   auto x_type = input_args[0]->BuildType();
   auto global_step_type = input_args[3]->BuildType();
-  CheckAndConvertUtils::Check("input type", x_type->type_id(), kEqual, "mean_type", mean_type->type_id(), op_name);
-  CheckAndConvertUtils::Check("input type", x_type->type_id(), kEqual, "variance_type", variance_type->type_id(),
-                              op_name);
+
   std::map<std::string, TypePtr> args = {{"x", x_type}, {"mean", mean_type}, {"variance", variance_type}};
   CheckAndConvertUtils::CheckTensorTypeSame(args, {kNumberTypeFloat16, kNumberTypeFloat32}, op_name);
   CheckAndConvertUtils::CheckTensorTypeValid("gloabal_step", global_step_type, {kNumberTypeInt32}, op_name);
 
-  auto output = std::make_shared<abstract::AbstractTensor>(x_type, mean_shape);
+  auto tensor_type0 = x_type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type0);
+  auto element0 = tensor_type0->element();
+
+  auto tensor_type1 = mean_type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type1);
+  auto element1 = tensor_type1->element();
+
+  auto tensor_type2 = variance_type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type2);
+  auto element2 = tensor_type2->element();
+
+  CheckAndConvertUtils::Check("input type", element0->type_id(), kEqual, "mean_type", element1->type_id(), op_name);
+  CheckAndConvertUtils::Check("input type", element0->type_id(), kEqual, "variance_type", element2->type_id(),
+                              op_name);
+
+  auto output = std::make_shared<abstract::AbstractTensor>(element0, mean_shape);
   AbstractBasePtrList output1 = {output, output, output, output};
   return std::make_shared<abstract::AbstractTuple>(output1);
 }
