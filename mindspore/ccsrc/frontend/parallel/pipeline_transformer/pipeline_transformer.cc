@@ -477,10 +477,9 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
   }
   MS_EXCEPTION_IF_NULL(node_abstract);
   recv->set_abstract(node_abstract);
-  if (!is_param) {
-    recv->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(tensor_info->tensor_layout()));
-    recv->set_user_data<OperatorInfo>(op_info_pair.first);
-  }
+  recv->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(tensor_info->tensor_layout()));
+  recv->set_user_data<OperatorInfo>(op_info_pair.first);
+
   manager_->SetEdge(use_node, index, recv);
   return recv;
 }

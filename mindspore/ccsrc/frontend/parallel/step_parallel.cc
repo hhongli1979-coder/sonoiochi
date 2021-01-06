@@ -857,7 +857,7 @@ std::pair<AnfNodePtr, bool> FindParameter(const AnfNodePtr &node, const FuncGrap
         return FindParameter(cnode->input(index), func_graph);
       }
     } else {
-      if (IsSomePrimitive(cnode, RECEIVE) && !cnode->has_user_data<OperatorInfo>()) {
+      if (IsSomePrimitive(cnode, RECEIVE) && cnode->has_user_data("parameter")) {
         return std::make_pair(node, false);
       }
       if (IsParallelCareNode(cnode)) {
@@ -1474,26 +1474,12 @@ static void ApplyParallelOptOnReceive(const std::vector<AnfNodePtr> &all_nodes) 
         AnfNodeIndexSet node_set = manager->node_users()[node];
         for (auto &node_pair : node_set) {
           auto param = node->user_data<AnfNode>("parameter");
-          CNodePtr cnode = node_pair.first->cast<CNodePtr>();
-          MS_EXCEPTION_IF_NULL(cnode);
-          if (cnode->in_forward_flag()) {
-            OperatorInfoPtr distribute_operator = cnode->user_data<OperatorInfo>();
-            if (distribute_operator == nullptr) {
-              MS_LOG(EXCEPTION) << "Failure:node " << cnode->ToString() << " 's OperatorInfoPtr is nullptr";
-            }
-            if (LongToSize(node_pair.second - 1) >= distribute_operator->inputs_tensor_info().size()) {
-              MS_LOG(EXCEPTION) << "The index is out of range, index is  " << node_pair.second - 1
-                                << ", vector size is  " << distribute_operator->inputs_tensor_info().size();
-            }
-            TensorInfo tensorinfo_in = distribute_operator->inputs_tensor_info()[LongToSize(node_pair.second - 1)];
-            TensorLayout tensor_layout = tensorinfo_in.tensor_layout();
-            std::string opt_shard_group = GetOptShardGroup(param, tensor_layout, distribute_operator);
-            if (!opt_shard_group.empty()) {
-              InsertAllGatherOp(opt_shard_group, node_pair, node);
-              MS_LOG(INFO) << "Parallel optimizer is applied between " << node->ToString() << " (from "
-                           << param->ToString() << ")"
-                           << " and " << cnode->ToString();
-            }
+          std::string opt_shard_group = node->user_data<TensorLayout>()->opt_shard_group();
+          if (!opt_shard_group.empty()) {
+            InsertAllGatherOp(opt_shard_group, node_pair, node);
+            MS_LOG(INFO) << "Parallel optimizer is applied between " << node->ToString() << " (from "
+                         << param->ToString() << ")"
+                         << " and " << node_pair.first->ToString();
           }
         }
       }
