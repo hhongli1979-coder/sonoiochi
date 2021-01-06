@@ -252,3 +252,39 @@ def test_while_if():
     x = Tensor(np.zeros([1]).astype(np.float32))
     m = WhileIfNet()
     m(idx, end, x)
+
+
+# should compile success without zeros_like_tensor args mismatch.
+# InsertGradientOf primitive will make func_graph bprop_construct had BackPropAutoMonad flag set,
+# so all graph it used will be checked if any side effect it has, so the hyper_map_zeros_like
+# will have U as parameter, but the call site zeros_like(fv) don't have U argment.
+def test_grad_fv_and_insert_gradient_of():
+    class FvAndInsertGradientNet(nn.Cell):
+        def __init__(self):
+            super(FvAndInsertGradientNet, self).__init__()
+            self.gather = P.GatherV2()
+            self.damping = Tensor(np.array([0.03, 0.03], np.float32))
+            self.cov_step = Parameter(0, name="cov_step", requires_grad=False)
+            self.freq = Tensor(278, ms.int32)
+            self.getG = P.InsertGradientOf(self.save_gradient)
+
+            self.z = Parameter(Tensor(np.array([1.0], np.float32)), name='z')
+
+        def save_gradient(self, dout):
+            self.cov_step = self.cov_step + self.freq
+            return dout
+
+        def construct(self, *inputs):
+            # fv self.z from construct_wrapper
+            x, = inputs
+            self.z = x
+
+            # insert_gradient_of
+            self.gather(self.damping, self.cov_step, 0)
+            out = self.getG(x)
+            return out
+
+    net = FvAndInsertGradientNet()
+    input_data = Tensor(np.array([1.0], np.float32))
+    grad_net = grad_all_list(net, ParameterTuple(net.trainable_params()))
+    print(grad_net(input_data))
