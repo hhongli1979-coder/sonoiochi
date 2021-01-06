@@ -81,9 +81,9 @@ set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
 set(LITE_SRC
         ${SRC_DIR}/common/graph_util.cc
         ${SRC_DIR}/common/string_util.cc
-        ${SRC_DIR}/runtime/allocator.cc
-        ${SRC_DIR}/runtime/runtime_api.cc
-        ${SRC_DIR}/runtime/thread_pool.c
+#        ${SRC_DIR}/runtime/allocator.cc
+#        ${SRC_DIR}/runtime/runtime_api.cc
+#        ${SRC_DIR}/runtime/thread_pool.c
         ${SRC_DIR}/inner_context.cc
         ${SRC_DIR}/tensor.cc
         ${SRC_DIR}/tensorlist.cc
@@ -91,8 +91,8 @@ set(LITE_SRC
         ${SRC_DIR}/lite_kernel.cc
         ${SRC_DIR}/scheduler.cc
         ${SRC_DIR}/sub_graph_kernel.cc
-        ${SRC_DIR}/lite_session.cc
-        ${SRC_DIR}/executor.cc
+#        ${SRC_DIR}/lite_session.cc
+#        ${SRC_DIR}/executor.cc
         ${SRC_DIR}/lite_model.cc
         ${SRC_DIR}/errorcode.cc
         )
