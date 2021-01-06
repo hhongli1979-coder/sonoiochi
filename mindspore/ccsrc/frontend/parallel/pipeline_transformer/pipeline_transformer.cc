@@ -212,7 +212,7 @@ std::pair<OperatorInfoPtr, TensorInfoPtr> PipelineTransformer::GetParameterPair(
     auto op_info = CreateOpInfo(user_node);
     MS_EXCEPTION_IF_NULL(op_info);
     auto tensor_info = op_info->inputs_tensor_info()[IntToSize(user_pair.second) - 1];
-    return std::make_pair(nullptr, std::make_shared<TensorInfo>(tensor_info));
+    return std::make_pair(op_info, std::make_shared<TensorInfo>(tensor_info));
   }
   return std::make_pair(nullptr, nullptr);
 }
@@ -375,6 +375,7 @@ SendAttr PipelineTransformer::InsertSend(const FuncGraphPtr &graph, const AnfNod
   auto send_node = NewValueNode(send_op);
   auto prim = GetValueNode<PrimitivePtr>(send_node);
   std::pair<OperatorInfoPtr, TensorInfoPtr> op_info_pair;
+  bool is_param = true;
   if (parameter->isa<Parameter>()) {
     op_info_pair = GetParameterPair(parameter);
   } else {
@@ -383,11 +384,17 @@ SendAttr PipelineTransformer::InsertSend(const FuncGraphPtr &graph, const AnfNod
       op_info_pair = GetParameterPair(care_node);
     } else {
       op_info_pair = GetOpInfo(care_node);
+      is_param = false;
     }
   }
   auto tensor_info = op_info_pair.second;
   MS_EXCEPTION_IF_NULL(tensor_info);
+  auto tensor_layout = tensor_info->tensor_layout();
   auto slice_shape = tensor_info->slice_shape();
+  bool enable_parallel_optimizer = ParallelContext::GetInstance()->enable_parallel_optimizer();
+  if (is_param && enable_parallel_optimizer && !GetOptShardGroup(parameter, tensor_layout, op_info_pair.first).empty()) {
+    slice_shape = tensor_layout.opt_shard_slice_shape();
+  }
   auto shape_type_pair = GetShapeType(parameter, slice_shape);
   prim->set_attr("shape", shape_type_pair.first);
   prim->set_attr("dtype", shape_type_pair.second);
@@ -418,6 +425,7 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
   Attr attr_tag = std::make_pair("sr_tag", MakeValue(recv_tag));
   Attr attr_rank = std::make_pair("src_rank", MakeValue(src_rank));
   std::pair<OperatorInfoPtr, TensorInfoPtr> op_info_pair;
+  bool is_param = true;
   if (node->isa<Parameter>()) {
     op_info_pair = GetParameterPair(node);
   } else {
@@ -426,15 +434,15 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
       op_info_pair = GetParameterPair(care_node);
     } else {
       op_info_pair = GetOpInfo(care_node);
+      is_param = false;
     }
   }
   auto tensor_info = op_info_pair.second;
   MS_EXCEPTION_IF_NULL(tensor_info);
   auto tensor_layout = tensor_info->tensor_layout();
-  Shape slice_shape;
-  if (tensor_layout.opt_shard_group().empty()) {
-    slice_shape = tensor_info->slice_shape();
-  } else {
+  Shape slice_shape = tensor_info->slice_shape();
+  bool enable_parallel_optimizer = ParallelContext::GetInstance()->enable_parallel_optimizer();
+  if (is_param && enable_parallel_optimizer && !GetOptShardGroup(node, tensor_layout, op_info_pair.first).empty()) {
     slice_shape = tensor_layout.opt_shard_slice_shape();
   }
   auto shape_type_pair = GetShapeType(node, slice_shape);
@@ -454,7 +462,7 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
     }
   }
   auto recv = graph->NewCNode(recv_input);
-  if (node->isa<Parameter>()) {
+  if (is_param) {
     recv->set_user_data<AnfNode>("parameter", node);
   }
   auto node_abstract = node->abstract();
@@ -469,7 +477,7 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
   }
   MS_EXCEPTION_IF_NULL(node_abstract);
   recv->set_abstract(node_abstract);
-  if (op_info_pair.first != nullptr) {
+  if (!is_param) {
     recv->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(tensor_info->tensor_layout()));
     recv->set_user_data<OperatorInfo>(op_info_pair.first);
   }
