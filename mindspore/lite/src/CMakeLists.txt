@@ -39,6 +39,14 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/scheduler.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/errorcode.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/cell.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/serialization.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/types.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model/model.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model/model_impl.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/graph/graph.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/graph/graph_data.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/context/context.cc
         )
 
 if (SUPPORT_GPU)
