@@ -61,12 +61,7 @@ TEST_F(TestLogicalNot, test_cops_logical_not1) {
   MS_EXCEPTION_IF_NULL(shape);
   auto shape_vec = shape->shape();
   auto type = abstract->BuildType();
-  EXPECT_EQ(type->isa<TensorType>(), true);
-  auto tensor_type = type->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(tensor_type);
-  auto data_type = tensor_type->element();
-  MS_EXCEPTION_IF_NULL(data_type);
-  EXPECT_EQ(data_type->type_id(), kNumberTypeBool);
+  EXPECT_EQ(type->type_id(), kNumberTypeBool);
   EXPECT_EQ(shape_vec.size(), 1);
   EXPECT_EQ(shape_vec[0], 3);
 }
