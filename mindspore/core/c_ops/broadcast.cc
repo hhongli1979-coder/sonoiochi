@@ -53,8 +53,8 @@ AbstractBasePtr BroadcastInfer(const abstract::AnalysisEnginePtr &, const Primit
   auto x_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
   std::vector<TypePtr> output_types;
   const std::set<TypeId> valid_types = {kNumberTypeInt8, kNumberTypeInt32, kNumberTypeFloat16, kNumberTypeFloat32};
-  for (size_t i=0;i<input_args.size();i++) {
-    auto out_type=input_args[i]->BuildType()->cast<TensorTypePtr>()->element();
+  for (size_t i = 0; i < input_args.size(); i++) {
+    auto out_type = input_args[i]->BuildType()->cast<TensorTypePtr>()->element();
     output_types.push_back(out_type);
     CheckAndConvertUtils::CheckTensorTypeValid("index_type", out_type, valid_types, prim_name);
   }

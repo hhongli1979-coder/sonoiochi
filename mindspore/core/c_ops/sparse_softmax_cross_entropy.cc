@@ -33,7 +33,8 @@ bool SparseSoftmaxCrossEntropy::get_grad() const {
   return GetValue<bool>(value_ptr);
 }
 
-AbstractBasePtr SparseSoftmaxCrossEntropyInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,const std::vector<AbstractBasePtr> &input_args) {
+AbstractBasePtr SparseSoftmaxCrossEntropyInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto sparse_softmax_cross_entropy_prim = primitive->cast<PrimSparseSoftmaxCrossEntropyPtr>();
   MS_EXCEPTION_IF_NULL(sparse_softmax_cross_entropy_prim);
@@ -43,17 +44,17 @@ AbstractBasePtr SparseSoftmaxCrossEntropyInfer(const abstract::AnalysisEnginePtr
     MS_EXCEPTION_IF_NULL(item);
   }
   // infer shape
-  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
+  auto input_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
   std::vector<int64_t> output_shape;
-  if(sparse_softmax_cross_entropy_prim->get_grad() != 0){
-     output_shape=input_shape;
-  }
-  else{
+  if (sparse_softmax_cross_entropy_prim->get_grad() != 0) {
+    output_shape = input_shape;
+  } else {
     output_shape.push_back(1);
   }
-  //infer type
+  // infer type
   auto output_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
-  return std::make_shared<abstract::AbstractTensor>(output_type,output_shape);
+  return std::make_shared<abstract::AbstractTensor>(output_type, output_shape);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(SparseSoftmaxCrossEntropy, prim::kPrimSparseSoftmaxCrossEntropy,
                              SparseSoftmaxCrossEntropyInfer);

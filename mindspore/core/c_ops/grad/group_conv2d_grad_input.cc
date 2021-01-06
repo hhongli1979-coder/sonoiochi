@@ -151,12 +151,12 @@ AbstractBasePtr GroupConv2DGradInputInfer(const abstract::AnalysisEnginePtr &, c
   CheckAndConvertUtils::CheckInteger("group_conv_2D_infer", input_args.size(), kGreaterEqual, 2, prim_name);
   MS_EXCEPTION_IF_NULL(input_args[0]);
 
-  //Infer shape
+  // Infer shape
   auto shape = group_prim->get_input_shape();
 
-  //Infer type
+  // Infer type
   auto type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
-  
+
   return std::make_shared<abstract::AbstractTensor>(type, shape);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(GroupConv2DGradInput, prim::kPrimGroupConv2DGradInput, GroupConv2DGradInputInfer);

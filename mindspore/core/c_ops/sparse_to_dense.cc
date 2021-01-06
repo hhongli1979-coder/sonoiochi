@@ -20,7 +20,8 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-AbstractBasePtr SparseToDenseInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+AbstractBasePtr SparseToDenseInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto spasetodense_prim = primitive->cast<PrimSparseToDensePtr>();
   MS_EXCEPTION_IF_NULL(spasetodense_prim);
@@ -30,7 +31,8 @@ AbstractBasePtr SparseToDenseInfer(const abstract::AnalysisEnginePtr &, const Pr
     MS_EXCEPTION_IF_NULL(item);
   }
   // infer shape
-  auto dense_shape = CheckAndConvertUtils::ConvertShapePtrToShape("dense_shape", input_args[3]->BuildShape(), prim_name);
+  auto dense_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("dense_shape", input_args[3]->BuildShape(), prim_name);
   // infer type
   auto indices_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
   auto values_type = input_args[1]->BuildType()->cast<TensorTypePtr>()->element();

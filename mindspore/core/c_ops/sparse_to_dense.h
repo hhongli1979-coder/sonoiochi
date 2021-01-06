@@ -29,7 +29,8 @@ class SparseToDense : public PrimitiveC {
   MS_DECLARE_PARENT(SparseToDense, PrimitiveC);
   void Init() {}
 };
-AbstractBasePtr SparseToDenseInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
+AbstractBasePtr SparseToDenseInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                   const std::vector<AbstractBasePtr> &input_args);
 using PrimSparseToDensePtr = std::shared_ptr<SparseToDense>;
 }  // namespace mindspore
 

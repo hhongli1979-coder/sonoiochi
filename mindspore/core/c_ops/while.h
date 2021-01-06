@@ -38,7 +38,7 @@ class While : public PrimitiveC {
 };
 
 AbstractBasePtr WhileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args);
+                           const std::vector<AbstractBasePtr> &input_args);
 using PrimWhilePtr = std::shared_ptr<While>;
 }  // namespace mindspore
 

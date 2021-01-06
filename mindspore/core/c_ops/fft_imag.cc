@@ -26,7 +26,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto FftImag_prim = primitive->cast<PrimFftImagPtr>();
   MS_EXCEPTION_IF_NULL(FftImag_prim);
   auto prim_name = FftImag_prim->name();
-  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("in_shape", input_args[0]->BuildShape(), prim_name);\
+  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("in_shape", input_args[0]->BuildShape(), prim_name);
   in_shape.pop_back();
   return std::make_shared<abstract::Shape>(in_shape);
 }
@@ -46,4 +46,4 @@ AbstractBasePtr FftImagInfer(const abstract::AnalysisEnginePtr &, const Primitiv
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(FftImag, prim::kPrimFftImag, FftImagInfer);
 REGISTER_PRIMITIVE_C(kNameFftImag, FftImag);
-}
+}  // namespace mindspore

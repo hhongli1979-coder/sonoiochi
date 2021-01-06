@@ -30,7 +30,7 @@ class GatherNd : public PrimitiveC {
   void Init() {}
 };
 AbstractBasePtr GatherNdInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args);
+                              const std::vector<AbstractBasePtr> &input_args);
 using PrimGatherNd = std::shared_ptr<GatherNd>;
 }  // namespace mindspore
 

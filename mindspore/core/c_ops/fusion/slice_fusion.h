@@ -36,7 +36,7 @@ class SliceFusion : public PrimitiveC {
   std::vector<int64_t> get_axes() const;
 };
 AbstractBasePtr SliceFusionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args);
+                                 const std::vector<AbstractBasePtr> &input_args);
 using PrimSliceFusionPtr = std::shared_ptr<SliceFusion>;
 }  // namespace mindspore
 

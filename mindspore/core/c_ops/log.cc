@@ -42,4 +42,4 @@ AbstractBasePtr LogInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Log, prim::kPrimLog, LogInfer);
 REGISTER_PRIMITIVE_C(kNameLog, Log);
-}
+}  // namespace mindspore

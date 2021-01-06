@@ -33,7 +33,8 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
     CheckAndConvertUtils::ConvertShapePtrToShape("indices_shape", input_args[1]->BuildShape(), prim_name);
   auto input_rank = input_shape.size();
   auto indices_rank = indices_shape.size();
-  CheckAndConvertUtils::CheckInteger("Input of indices data", input_rank, kGreaterEqual,indices_shape[indices_rank - 1], prim_name);
+  CheckAndConvertUtils::CheckInteger("Input of indices data", input_rank, kGreaterEqual,
+                                     indices_shape[indices_rank - 1], prim_name);
   std::vector<int64_t> output_shape;
   for (size_t i = 0; i < indices_rank - 1; i++) {
     output_shape.push_back(indices_shape[i]);
@@ -55,7 +56,8 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   return TypeIdToType(infer_type);
 }
 }  // namespace
-AbstractBasePtr GatherNdInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+AbstractBasePtr GatherNdInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
                                                     InferShape(primitive, input_args)->shape());
 }

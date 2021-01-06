@@ -23,7 +23,8 @@
 
 namespace mindspore {
 namespace {
-abstract::ShapePtr Conv2DBackpropFilterInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr Conv2DBackpropFilterInferShape(const PrimitivePtr &primitive,
+                                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto conv2d_backprop_filter_prim = primitive->cast<PrimConv2DBackpropFilterPtr>();
   MS_EXCEPTION_IF_NULL(conv2d_backprop_filter_prim);

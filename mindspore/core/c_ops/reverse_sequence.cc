@@ -34,7 +34,8 @@ int64_t ReverseSequence::get_batch_dim() const {
   auto value_ptr = this->GetAttr(kBatchDim);
   return GetValue<int64_t>(value_ptr);
 }
-AbstractBasePtr ReverseSequenceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+AbstractBasePtr ReverseSequenceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto reverse_prim = primitive->cast<PrimReverseSequence>();
   MS_EXCEPTION_IF_NULL(reverse_prim);
@@ -44,15 +45,18 @@ AbstractBasePtr ReverseSequenceInfer(const abstract::AnalysisEnginePtr &, const 
     MS_EXCEPTION_IF_NULL(item);
   }
   // infer shape
-  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
-  auto seq_lengths = CheckAndConvertUtils::ConvertShapePtrToShape("seq_lengths", input_args[1]->BuildShape(), prim_name);
+  auto input_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
+  auto seq_lengths =
+    CheckAndConvertUtils::ConvertShapePtrToShape("seq_lengths", input_args[1]->BuildShape(), prim_name);
   auto seq_dim = reverse_prim->get_seq_dim();
   auto batch_dim = reverse_prim->get_batch_dim();
   CheckAndConvertUtils::CheckInteger("seq_dim", seq_dim, kLessEqual, input_shape.size(), prim_name);
   CheckAndConvertUtils::CheckInteger("batch_dim", batch_dim, kLessEqual, input_shape.size(), prim_name);
   CheckAndConvertUtils::CheckInteger("batch_dim", batch_dim, kNotEqual, seq_dim, prim_name);
   CheckAndConvertUtils::CheckInteger("seq_lengths rank", seq_lengths.size(), kEqual, 1, prim_name);
-  CheckAndConvertUtils::CheckInteger("seq_lengths vector size", seq_lengths[0], kEqual, input_shape[batch_dim], prim_name);
+  CheckAndConvertUtils::CheckInteger("seq_lengths vector size", seq_lengths[0], kEqual, input_shape[batch_dim],
+                                     prim_name);
   // infer type
   std::set<TypeId> tmp(common_valid_types);
   tmp.insert(kNumberTypeBool);
