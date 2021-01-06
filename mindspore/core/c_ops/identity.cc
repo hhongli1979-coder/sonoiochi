@@ -19,7 +19,7 @@
 
 namespace mindspore {
   AbstractBasePtr IdentityInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                            const std::vector<AbstractBasePtr> &input_args) {
+                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto identity_prim = primitive->cast<PrimIdentityPtr>();
   MS_EXCEPTION_IF_NULL(identity_prim);
@@ -37,6 +37,6 @@ namespace mindspore {
   
   return std::make_shared<abstract::AbstractTensor>(x_type, x_shape);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(Identity, prim::kPrimidentity, IdentityInfer);
+REGISTER_PRIMITIVE_EVAL_IMPL(Identity, prim::kPrimIdentity, IdentityInfer);
 REGISTER_PRIMITIVE_C(kNameIdentity, Identity);
 }  // namespace mindspore

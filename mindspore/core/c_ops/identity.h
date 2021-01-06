@@ -29,8 +29,8 @@ class Identity : public PrimitiveC {
   MS_DECLARE_PARENT(Identity, PrimitiveC);
   void Init() {}
 };
-bstractBasePtr IdentityInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                            const std::vector<AbstractBasePtr> &input_args);
+AbstractBasePtr IdentityInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const std::vector<AbstractBasePtr> &input_args);
 using PrimIdentityPtr = std::shared_ptr<Identity>;
 }  // namespace mindspore
 
