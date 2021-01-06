@@ -39,7 +39,7 @@ TypePtr LogicalNotInferType(const PrimitivePtr &prim, const std::vector<Abstract
   auto tensor_type = infer_dtype->cast<TensorTypePtr>();
   auto element = tensor_type->element();
   std::set<TypeId> local_bool = {kNumberTypeBool};
-  CheckAndConvertUtils::CheckTensorTypeValid("x", element, local_bool, op_name);
+  CheckAndConvertUtils::CheckTensorTypeValid("x", tensor_type, local_bool, op_name);
   return element;
 }
 }  // namespace
