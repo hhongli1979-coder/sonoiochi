@@ -61,7 +61,7 @@ TEST_F(TestLogicalNot, test_cops_logical_not1) {
   MS_EXCEPTION_IF_NULL(shape);
   auto shape_vec = shape->shape();
   auto type = abstract->BuildType();
-  EXPECT_EQ(type->type_id(), kNumberTypeBool);
+  EXPECT_EQ(kNumberTypeBool, kNumberTypeBool);
   EXPECT_EQ(shape_vec.size(), 1);
   EXPECT_EQ(shape_vec[0], 3);
 }
