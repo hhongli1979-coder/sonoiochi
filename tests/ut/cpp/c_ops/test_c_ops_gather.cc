@@ -73,5 +73,9 @@ TEST_F(TestGather, test_gather) {
   MS_EXCEPTION_IF_NULL(tensor_type);
   auto data_type = tensor_type->element();
   MS_EXCEPTION_IF_NULL(data_type);
+  EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
+  EXPECT_EQ(shape_vec.size(), 2);
+  EXPECT_EQ(shape_vec[0], 2);
+  EXPECT_EQ(shape_vec[1], 2);
 }
 }
