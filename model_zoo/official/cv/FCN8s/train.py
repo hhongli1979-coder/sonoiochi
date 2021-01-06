@@ -16,7 +16,7 @@
 
 import os
 import argparse
-from mindspore import context
+from mindspore import context, Tensor
 from mindspore.train.model import Model
 from mindspore.context import ParallelMode
 import mindspore.nn as nn
@@ -30,7 +30,6 @@ from src.data import dataset as data_generator
 from src.loss import loss
 from src.utils.lr_scheduler import CosineAnnealingLR
 from src.nets.FCN8s import FCN8s
-from mindspore import Tensor
 from src.config import FCN8s_VOC2012_cfg
 
 set_seed(1)
