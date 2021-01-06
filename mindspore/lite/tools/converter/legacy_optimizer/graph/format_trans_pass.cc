@@ -198,16 +198,23 @@ NodeIter FormatTransPass::InsertFormatTransNode(schema::MetaGraphT *graph, NodeI
   auto transNode = std::make_unique<schema::CNodeT>();
   transNode->primitive = std::make_unique<schema::PrimitiveT>();
   transNode->primitive->value.type = schema::PrimitiveType_Transpose;
-  auto attr = new (std::nothrow) schema::TransposeT();
-
+  auto perm_tensor = std::make_unique<schema::TensorT>();
+  perm_tensor->dims = {4};
+  std::vector<int> perm;
   if (nodeType == kNCHW2NHWC) {
     transNode->name = "nchw2nhwc_" + tileName + std::to_string(id++);
-    attr->perm = {0, 2, 3, 1};
+    perm = {0, 2, 3, 1};
   } else {
     transNode->name = "nhwc2nchw_" + tileName + std::to_string(id++);
-    attr->perm = {0, 3, 1, 2};
+    perm = {0, 3, 1, 2};
   }
-  transNode->primitive->value.value = attr;
+  size_t bytes = perm.size() * sizeof(int);
+  perm_tensor->data.resize(bytes);
+  if (memcpy_s(perm_tensor->data.data(), bytes, perm.data(), bytes) != EOK) {
+    MS_LOG(ERROR) << "memcpy data failed.";
+  }
+  perm_tensor->name = transNode->name + "_perm";
+  //  transNode->primitive->value.value = attr;
 
   OpDefCopyer TransposeOpCopyer = [](CNodeT *inOpDef) -> std::unique_ptr<CNodeT> {
     auto newOpDef = std::make_unique<schema::CNodeT>();
@@ -223,21 +230,14 @@ NodeIter FormatTransPass::InsertFormatTransNode(schema::MetaGraphT *graph, NodeI
       return nullptr;
     }
     newOpDef->primitive->value.type = schema::PrimitiveType_Transpose;
-    auto transposeParam = new (std::nothrow) TransposeT;
-    if (transposeParam == nullptr) {
-      MS_LOG(ERROR) << "new transposeParam failed";
-      return nullptr;
-    }
-    auto inParam = inOpDef->primitive->value.AsTranspose();
-    MS_ASSERT(inParam != nullptr);
-    transposeParam->perm.resize(inParam->perm.size());
-    std::transform(inParam->perm.begin(), inParam->perm.end(), transposeParam->perm.begin(),
-                   [](const int32_t ele) { return ele; });
-    newOpDef->primitive->value.value = transposeParam;
     return newOpDef;
   };
 
-  return InsertNode(graph, existNodeIter, place, inoutIdx, std::move(transNode), errorCode, TransposeOpCopyer);
+  auto iter = InsertNode(graph, existNodeIter, place, inoutIdx, std::move(transNode), errorCode, TransposeOpCopyer);
+  size_t index = graph->allTensors.size();
+  graph->allTensors.push_back(std::move(perm_tensor));
+  (*(iter - 1))->inputIndex.push_back(index);
+  return iter;
 }
 
 void FormatTransPass::SetQuantType(QuantType quantType) { this->quantType = quantType; }
