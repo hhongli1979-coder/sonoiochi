@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "c_ops/grad/group_conv2d_grad_input.h"
 #include "c_ops/op_utils.h"
 

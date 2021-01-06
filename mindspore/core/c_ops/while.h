@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_WHILE_H_
 #define MINDSPORE_CORE_C_OPS_WHILE_H_
-
+#include <vector>
 #include <memory>
 
 #include "c_ops/primitive_c.h"

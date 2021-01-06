@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+#include <set>
+#include <map>
+#include <string>
+#include <vector>
+#include <memory>
 #include "c_ops/gather_nd.h"
 #include "utils/check_convert_utils.h"
 

@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
-#include "c_ops/reciprocal.h"
+#include <set>
 #include <map>
 #include <string>
 #include <vector>
 #include <memory>
+#include "c_ops/reciprocal.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
