@@ -90,6 +90,7 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   if (shape_.empty()) {
     shape_.push_back(1);
   }
+  MS_LOG(INFO) << "shape:" << shape_;
   for (size_t i = 0; i < shape_.size(); ++i) {
     if (shape_[i] <= 0) {
       MS_LOG(EXCEPTION) << "shape value is invalid.";
@@ -108,15 +109,17 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   reduce_param_->reduce_to_end_ = false;
   reduce_param_->mode_ = reduce_type_;
   reduce_param_->coeff = 1.0;
-
+  MS_LOG(INFO) << "shape1:" << shape_;
   auto ret = CheckParameter(kernel_node);
+  MS_LOG(INFO) << "shape:2" << shape_;
   if (ret != RET_OK) {
     MS_LOG(EXCEPTION) << "Reduce initialization failed";
   }
 
   CalculateTmpBufferSize();
+  MS_LOG(INFO) << "shape3:" << shape_;
   CalculateInnerOuterSize();
-
+  MS_LOG(INFO) << "shape4:" << shape_;
   ret = MallocTmpBuffer();
   if (ret != RET_OK) {
     FreeTmpBuffer();
