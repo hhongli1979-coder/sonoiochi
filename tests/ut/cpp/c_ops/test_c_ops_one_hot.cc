@@ -74,7 +74,7 @@ TEST_F(TestOneHot, test_cops_one_hot1) {
   MS_EXCEPTION_IF_NULL(data_type);
   EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
   EXPECT_EQ(shape_vec.size(), 2);
-  EXPECT_EQ(shape_vec[0], 1);
+  EXPECT_EQ(shape_vec[0], 3);
 }
 
 }  // namespace mindspore
