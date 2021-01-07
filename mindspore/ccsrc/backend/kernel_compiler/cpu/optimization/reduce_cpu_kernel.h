@@ -46,7 +46,8 @@ class ReduceCPUKernel : public CPUKernel {
   void FreeTmpBuffer();
   void CalculateInnerOuterSize();
   void CalculateTmpBufferSize();
-  void HandleASumAndSumSquare(float* data, int num);
+  void HandleASumAndSumSquare(void* data, int num);
+  int CalculateCoeffOutput(void *output, int num);
 
  protected:
   ReduceParameter* reduce_param_;
@@ -58,8 +59,8 @@ class ReduceCPUKernel : public CPUKernel {
 //  int num_axes_;
 //  int mode_;
 //  bool reduce_to_end_;
-  float *src_data_ = nullptr;
-  float *dst_data_ = nullptr;
+  void *src_data_ = nullptr;
+  void *dst_data_ = nullptr;
 
   int reduce_type_ = 0;
   std::vector<size_t> axis_; //  int axes_[REDUCE_MAX_AXES_NUM];

@@ -166,11 +166,17 @@ void ReduceCPUKernel::CalculateTmpBufferSize() {
 int ReduceCPUKernel::MallocTmpBuffer() {
   data_buffers_.clear();
   for (auto size : buffer_sizes_) {
-    float *buffer = nullptr;
-    buffer = reinterpret_cast<float *>(malloc(size * sizeof(float)));
+    void *buffer = nullptr;
 
+    if (data_type_ == kNumberTypeFloat32) {
+      buffer = context_->allocator->Malloc(size * sizeof(float));
+    } else if (data_type_ == kNumberTypeBool) {
+      buffer = context_->allocator->Malloc(size * sizeof(bool));
+    } else {
+      buffer = context_->allocator->Malloc(size * sizeof(int));
+    }
     if (buffer == nullptr) {
-      MS_LOG(WARNING) << "Malloc data failed.";
+      MS_LOG(ERROR) << "Malloc data failed.";
       return RET_ERROR;
     }
     data_buffers_.emplace_back(buffer);
@@ -178,32 +184,53 @@ int ReduceCPUKernel::MallocTmpBuffer() {
   return RET_OK;
 }
 
-void ReduceCPUKernel::HandleASumAndSumSquare(float* data, int num) {
-  if (data_type_ == kNumberTypeUInt32) {
-    return;
-  }
-//  int num = in_tensors_.at(0)->ElementsNum();
-//  int num = inputs[0]->size / sizeof(float);
-//  float *data = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
-  if (data == nullptr) {
+void ReduceCPUKernel::HandleASumAndSumSquare(void* input, int num) {
+  if (data_type_ == kNumberTypeBool) {
     return;
   }
   if (reduce_param_->mode_ == static_cast<int>(kReduceTypeSumASum)) {
-    for (int i = 0; i < num; ++i) {
-      if (data[i] < 0.0f) {
-        data[i] = 0.0f - data[i];
+    if (data_type_ == kNumberTypeFloat32) {
+      float *data = reinterpret_cast<float *>(input);
+      if (data == nullptr) {
+        return;
+      }
+      num = num / sizeof(float);
+      for (int i = 0; i < num; ++i) {
+        if (data[i] < 0.0f) {
+          data[i] = 0.0f - data[i];
+        }
+      }
+    } else {
+      int *data = reinterpret_cast<int *>(input);
+      if (data == nullptr) {
+        return;
+      }
+      num = num / sizeof(int);
+      for (int i = 0; i < num; ++i) {
+        if (data[i] < 0.0f) {
+          data[i] = 0.0f - data[i];
+        }
       }
     }
-  }
-  if (reduce_param_->mode_ == static_cast<int>(kReduceTypeSumSquare)) {
-    for (int i = 0; i < num; ++i) {
-      data[i] = data[i] * data[i];
+  } else if (reduce_param_->mode_ == static_cast<int>(kReduceTypeSumSquare)) {
+    if (data_type_ == kNumberTypeFloat32) {
+      float *data = reinterpret_cast<float *>(input);
+      num = num / sizeof(float);
+      for (int i = 0; i < num; ++i) {
+        data[i] = data[i] * data[i];
+      }
+    } else {
+      int *data = reinterpret_cast<int *>(input);
+      num = num / sizeof(int);
+      for (int i = 0; i < num; ++i) {
+        data[i] = data[i] * data[i];
+      }
     }
   }
 }
 
 int ReduceCPUKernel::CallReduceUnit(int task_id) {
-  int ret;
+  int ret = RET_OK;
   if (data_type_ == kNumberTypeFloat32) {
     ret = reducer_(outer_size_, inner_size_, axis_size_, static_cast<const float *>(src_data_),
                    static_cast<float *>(dst_data_), task_id, thread_count_);
@@ -236,16 +263,15 @@ bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   if (inputs[0]->size != in_float_size || outputs[0]->size != out_float_size) {
     MS_LOG(EXCEPTION) << "invalid input or output data size!";
   }
-  src_data_ = reinterpret_cast<float *>(inputs[0]->addr);
-  dst_data_ = reinterpret_cast<float *>(outputs[0]->addr);
-  data_type_ = kNumberTypeFloat32;
-  int size = inputs[0]->size / sizeof(float);
-  HandleASumAndSumSquare(src_data_, size);
+  src_data_ = inputs[0]->addr;
+  dst_data_ = outputs[0]->addr;
+  int in_size = inputs[0]->size;
+  HandleASumAndSumSquare(src_data_, in_size);
   for (size_t i = 0; i < static_cast<size_t>(reduce_param_->num_axes_); ++i) {
     if (i != static_cast<size_t>(reduce_param_->num_axes_ - 1)) {
       dst_data_ = data_buffers_.at(i);
     } else {
-      dst_data_ = reinterpret_cast<float *>(outputs[0]->addr);
+      dst_data_ = outputs[0]->addr;
     }
     outer_size_ = outer_sizes_.at(i);
     inner_size_ = inner_sizes_.at(i);
@@ -258,7 +284,8 @@ bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     src_data_ = dst_data_;
   }
   if (reduce_param_->reduce_to_end_ && abs(reduce_param_->coeff - 1.0f) > 1e-5) {
-    ret = CalculateCoeffOutput();
+    int out_size = inputs[0]->size / sizeof(float);
+    ret = CalculateCoeffOutput(dst_data_, out_size);
     if (ret != RET_OK) {
       return false;
     }
@@ -275,6 +302,20 @@ void ReduceCPUKernel::FreeTmpBuffer() {
     }
   }
   data_buffers_.clear();
+}
+
+int ReduceCPUKernel::CalculateCoeffOutput(void *output, int num) {
+  if (data_type_ != kNumberTypeFloat32) {
+    return RET_ERROR;
+  }
+  if (output == nullptr) {
+    return RET_NULL_PTR;
+  }
+  float* out_data = reinterpret_cast<float *>(output);
+  for (int i = 0; i < num; ++i) {
+    out_data[i] *= reduce_param_->coeff;
+  }
+  return RET_OK;
 }
 
 int ReduceCPUKernel::CheckParameter(const CNodePtr &kernel_node) {
