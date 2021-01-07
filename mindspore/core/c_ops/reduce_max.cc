@@ -20,13 +20,5 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void ReduceMax::Init(const bool keep_dims) { this->set_keep_dims(keep_dims); }
-
-void ReduceMax::set_keep_dims(const bool keep_dims) { this->AddAttr(kKeepDims, MakeValue(keep_dims)); }
-
-bool ReduceMax::get_keep_dims() const {
-  auto value_ptr = this->GetAttr(kKeepDims);
-  return GetValue<int64_t>(value_ptr);
-}
 REGISTER_PRIMITIVE_C(kNameReduceMax, ReduceMax);
 }  // namespace mindspore

@@ -31,9 +31,7 @@ class ReduceMax : public Reduce {
   ReduceMax() : Reduce(kNameReduceMax) { InitIOName({"input_x", "axis"}, {"y"}); }
   ~ReduceMax() = default;
   MS_DECLARE_PARENT(ReduceMax, Reduce);
-  void Init(const bool keep_dims);
-  void set_keep_dims(const bool keep_dims);
-  bool get_keep_dims() const;
+  void Init() {}
 };
 }  // namespace mindspore
 

@@ -31,9 +31,7 @@ class ReduceSum : public Reduce {
   ReduceSum() : Reduce(kNameReduceSum) { InitIOName({"input_x", "axis"}, {"y"}); }
   ~ReduceSum() = default;
   MS_DECLARE_PARENT(ReduceSum, Reduce);
-  void Init(const bool keep_dims);
-  void set_keep_dims(const bool keep_dims);
-  bool get_keep_dims() const;
+  void Init() {}
 };
 }  // namespace mindspore
 
