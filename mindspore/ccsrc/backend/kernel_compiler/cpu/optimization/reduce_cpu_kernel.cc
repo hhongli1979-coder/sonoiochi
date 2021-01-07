@@ -92,20 +92,6 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     shape_.push_back(1);
   }
 
-  for (size_t i = 0; i < shape_.size(); ++i) {
-    if (shape_[i] <= 0) {
-      MS_LOG(EXCEPTION) << "shape value is invalid.";
-    }
-    left_dims_ *= shape_[i];
-  }
-  MS_LOG(INFO) << "axis_:" << axis_;
-  for (size_t i = 0; i < axis_.size(); ++i) {
-    stride_ *= shape_[axis_[i]];
-  }
-  if (stride_ <= 0) {
-    MS_LOG(EXCEPTION) << "stride_ must greater than zero.";
-  }
-  left_dims_ = left_dims_ / stride_;
   MS_LOG(INFO) << "left_dims_:" << left_dims_ << " stride_:" << stride_;
   reduce_param_ = reinterpret_cast<ReduceParameter *>(malloc(sizeof(ReduceParameter)));
   reduce_param_->reduce_to_end_ = false;
@@ -127,6 +113,22 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   if (ret != RET_OK) {
     FreeTmpBuffer();
   }
+
+  for (size_t i = 0; i < shape_.size(); ++i) {
+    if (shape_[i] <= 0) {
+      MS_LOG(EXCEPTION) << "shape value is invalid.";
+    }
+    left_dims_ *= shape_[i];
+  }
+  MS_LOG(INFO) << "axis_:" << axis_;
+  for (size_t i = 0; i < axis_.size(); ++i) {
+    stride_ *= shape_[axis_[i]];
+  }
+  if (stride_ <= 0) {
+    MS_LOG(EXCEPTION) << "stride_ must greater than zero.";
+  }
+  left_dims_ = left_dims_ / stride_;
+
   MS_LOG(INFO) << "Reduce initialization succeed!";
 }
 
