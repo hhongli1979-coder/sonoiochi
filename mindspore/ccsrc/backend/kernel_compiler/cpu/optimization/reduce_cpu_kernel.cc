@@ -283,8 +283,8 @@ bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   auto t1 = std::chrono::steady_clock::now();
   size_t out_float_size = left_dims_ * sizeof(float);
   size_t in_float_size = stride_ * out_float_size;
-  MS_LOG(INFO) << "out_float_size:" << out_float_size << " outputs[0]->size:" << outputs[0]->size;
-  MS_LOG(INFO) << "in_float_size:" << in_float_size << " inputs[0]->size:" << inputs[0]->size;
+//  MS_LOG(INFO) << "out_float_size:" << out_float_size << " outputs[0]->size:" << outputs[0]->size;
+//  MS_LOG(INFO) << "in_float_size:" << in_float_size << " inputs[0]->size:" << inputs[0]->size;
   if (inputs[0]->size != in_float_size || outputs[0]->size != out_float_size) {
     MS_LOG(EXCEPTION) << "invalid input or output data size!";
   }
@@ -293,7 +293,7 @@ bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   int in_size = inputs[0]->size;
   HandleASumAndSumSquare(src_data_, in_size);
   for (size_t i = 0; i < static_cast<size_t>(reduce_param_->num_axes_); ++i) {
-    MS_LOG(INFO)<<"reduce_param_->num_axes_:"<<reduce_param_->num_axes_;
+//    MS_LOG(INFO)<<"reduce_param_->num_axes_:"<<reduce_param_->num_axes_;
     if (i != static_cast<size_t>(reduce_param_->num_axes_ - 1)) {
       dst_data_ = data_buffers_.at(i);
     } else {
@@ -302,7 +302,7 @@ bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     outer_size_ = outer_sizes_.at(i);
     inner_size_ = inner_sizes_.at(i);
     axis_size_ = axis_sizes_.at(i);
-    MS_LOG(INFO)<<"outer_size_:"<<outer_size_<<" inner_size_:"<<inner_size_<<" axis_size_:"<<axis_size_;
+//    MS_LOG(INFO)<<"outer_size_:"<<outer_size_<<" inner_size_:"<<inner_size_<<" axis_size_:"<<axis_size_;
     auto error_code = ParallelLaunch(ctx_->GetThreadPoolPtr(), ReduceImpl, this, thread_count_);
     if (error_code != RET_OK) {
       MS_LOG(EXCEPTION) << "Reduce run error, error_code[" << error_code << "]";
@@ -310,7 +310,6 @@ bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     }
     src_data_ = dst_data_;
   }
-  MS_LOG(INFO) << "in_size:" << in_size;
   if (reduce_param_->reduce_to_end_ && abs(reduce_param_->coeff - 1.0f) > 1e-5) {
     int out_size = inputs[0]->size / sizeof(float);
     auto ret = CalculateCoeffOutput(dst_data_, out_size);
