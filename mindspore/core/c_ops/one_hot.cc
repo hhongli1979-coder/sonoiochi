@@ -52,8 +52,7 @@ TypePtr OneHotInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   auto OneHot_prim = prim->cast<PrimOneHotPtr>();
   MS_EXCEPTION_IF_NULL(OneHot_prim);
   auto op_name = OneHot_prim->name();
-  auto infer_dtype = input_args[0]->BuildType();
-  CheckAndConvertUtils::CheckTensorTypeValid("indices", infer_dtype, {kNumberTypeInt32}, op_name);
+  CheckAndConvertUtils::CheckTensorTypeValid("indices", input_args[0]->BuildType(), {kNumberTypeInt32}, op_name);
   CheckAndConvertUtils::CheckTypeSame("depth", input_args[1]->BuildType(),
                                       {kNumberTypeInt8, kNumberTypeInt16, kNumberTypeInt32, kNumberTypeInt64}, op_name);
   auto value_type = input_args[2]->BuildType();
