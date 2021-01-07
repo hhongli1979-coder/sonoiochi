@@ -172,7 +172,7 @@ class BeamSearchDecoder(nn.Cell):
                  max_decode_length=64,
                  sos_id=2,
                  eos_id=3,
-                 is_using_while=False,
+                 is_using_while=True,
                  compute_type=mstype.float32):
         super(BeamSearchDecoder, self).__init__()
 
