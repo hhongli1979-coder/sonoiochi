@@ -77,6 +77,6 @@ TEST_F(TestTopK, test_topk) {
   EXPECT_EQ(data_type1->type_id(), kNumberTypeFloat16);
   auto data_type2 = type_vec[1]->cast<TensorTypePtr>()->element();
   MS_EXCEPTION_IF_NULL(data_type2);
-  EXPECT_EQ(data_type2->type_id(), kNumberInt32);
+  EXPECT_EQ(data_type2->type_id(), kNumberTypeInt32);
 }
 }
