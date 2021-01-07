@@ -35,12 +35,20 @@ __global__ void Slice4D(const size_t s1, const size_t s2, const size_t s3, const
     output[pos] = input[offset];
   }
 }
+
 template <typename T>
-__global__ void SliceGrad(const T *dy, int p, int start, int length, T *output) {
-  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (length); pos += blockDim.x * gridDim.x) {
-    output[start + pos] = dy[p + pos];
+__global__ void Slice4DGrad(const size_t s1, const size_t s2, const size_t s3, const size_t s4,
+                        const size_t l1, const size_t l2, const size_t l3, const size_t l4,
+                        const size_t d1, const size_t d2, const size_t d3, const size_t d4,
+                        const T *dy, T *dx) {
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (l1 * l2 * l3 * l4); pos += blockDim.x * gridDim.x) {
+    size_t i = pos / (l2 * l3 * l4) % l1;
+    size_t j = pos / (l3 * l4) % l2;
+    size_t k = pos / l4 % l3;
+    size_t o = pos % l4;
+    size_t input_idx = (i + s1) * (d2 * d3 * d4) + (j + s2) * (d3 * d4) + (k + s3) * d4 + (o + s4);
+    dx[input_idx] = dy[pos];
   }
-  return;
 }
 
 template <typename T>
@@ -63,24 +71,13 @@ void Slice4DKernel(const size_t s1, const size_t s2, const size_t s3, const size
   Slice4D<<<GET_BLOCKS(l1 * l2 * l3 * l4), GET_THREADS, 0, stream>>>(s1, s2, s3, s4, l1, l2, l3, l4, d1, d2, d3, d4,
                                                                      input, output);
 }
+
 template <typename T>
-void CalSliceGrad(const size_t input_size, const T *dy, const std::vector<size_t> in_shape,
-                  const std::vector<int> begin, const std::vector<int> size, T *output,
-                  cudaStream_t cuda_stream) {
-  size_t block = in_shape[1] * in_shape[2] * in_shape[3];
-  size_t map = in_shape[2] * in_shape[3];
-  size_t w = in_shape[3];
-  int length = size[3];
-  int p = 0;
-  for (int i = begin[0]; i < size[0] + begin[0]; i++) {
-    for (int j = begin[1]; j < size[1] + begin[1]; j++) {
-      for (int k = begin[2]; k < size[2] + begin[2]; k++) {
-        SliceGrad<<<GET_BLOCKS(input_size), GET_THREADS, 0, cuda_stream>>>(
-          dy, p, i * block + j * map + k * w + begin[3], length, output);
-        p = p + size[3];
-      }
-    }
-  }
+void CalSlice4DGrad(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
+                   const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
+                   const size_t d3, const size_t d4, const T *dy, T *dx, cudaStream_t stream) {
+  Slice4DGrad<<<GET_BLOCKS(l1 * l2 * l3 * l4), GET_THREADS, 0, stream>>>(s1, s2, s3, s4, l1, l2, l3, l4, d1, d2, d3, d4,
+                                                                     dy, dx);
 }
 
 template <typename T>
@@ -166,33 +163,33 @@ template void FillDeviceArray<float>(const size_t input_size, float *addr, const
 template void Slice4DKernel(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
                             const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
                             const size_t d3, const size_t d4, const float *input, float *output, cudaStream_t stream);
-template void CalSliceGrad<float>(const size_t input_size, const float *dy, const std::vector<size_t> in_shape,
-                                  const std::vector<int> begin, const std::vector<int> size, float *output,
-                                  cudaStream_t cuda_stream);
+template void CalSlice4DGrad<float>(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
+                              const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
+                              const size_t d3, const size_t d4, const float *dy, float *dx, cudaStream_t stream);
 
 template void FillDeviceArray<half>(const size_t input_size, half *addr, const float value, cudaStream_t cuda_stream);
 template void Slice4DKernel(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
                             const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
                             const size_t d3, const size_t d4, const half *input, half *output, cudaStream_t stream);
-template void CalSliceGrad<half>(const size_t input_size, const half *dy, const std::vector<size_t> in_shape,
-                                 const std::vector<int> begin, const std::vector<int> size, half *output,
-                                 cudaStream_t cuda_stream);
+template void CalSlice4DGrad<half>(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
+                              const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
+                              const size_t d3, const size_t d4, const half *dy, half *dx, cudaStream_t stream);
 
 template void FillDeviceArray<int>(const size_t input_size, int *addr, const float value, cudaStream_t cuda_stream);
 template void Slice4DKernel(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
                             const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
                             const size_t d3, const size_t d4, const int *input, int *output, cudaStream_t stream);
-template void CalSliceGrad<int>(const size_t input_size, const int *dy, const std::vector<size_t> in_shape,
-                                const std::vector<int> begin, const std::vector<int> size, int *output,
-                                cudaStream_t cuda_stream);
+template void CalSlice4DGrad<int>(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
+                              const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
+                              const size_t d3, const size_t d4, const int *dy, int *dx, cudaStream_t stream);
 
 template void FillDeviceArray<short>(const size_t input_size, short *addr, const float value, cudaStream_t cuda_stream);  // NOLINT
 template void Slice4DKernel(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
                             const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
                             const size_t d3, const size_t d4, const short *input, short *output, cudaStream_t stream);  // NOLINT
-template void CalSliceGrad<short>(const size_t input_size, const short *dy, const std::vector<size_t> in_shape,  // NOLINT
-                                const std::vector<int> begin, const std::vector<int> size, short *output,  // NOLINT
-                                cudaStream_t cuda_stream);
+template void CalSlice4DGrad<short>(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
+                              const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
+                              const size_t d3, const size_t d4, const short *dy, short *dx, cudaStream_t stream);
 
 template void FillDeviceArray<unsigned char>(const size_t input_size, unsigned char *addr, const float value,
                                              cudaStream_t cuda_stream);
@@ -200,9 +197,9 @@ template void Slice4DKernel(const size_t s1, const size_t s2, const size_t s3, c
                             const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
                             const size_t d3, const size_t d4, const unsigned char *input, unsigned char *output,
                             cudaStream_t stream);
-template void CalSliceGrad<unsigned char>(const size_t input_size, const unsigned char *dy,
-                                          const std::vector<size_t> in_shape, const std::vector<int> begin,
-                                          const std::vector<int> size, unsigned char *output, cudaStream_t cuda_stream);
+template void CalSlice4DGrad<unsigned char>(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
+                              const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
+                              const size_t d3, const size_t d4, const unsigned char *dy, unsigned char *dx, cudaStream_t stream);
 
 template void FillDeviceArray<int64_t>(const size_t input_size, int64_t *addr, const float value,
                                        cudaStream_t cuda_stream);
@@ -210,17 +207,18 @@ template void Slice4DKernel(const size_t s1, const size_t s2, const size_t s3, c
                             const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
                             const size_t d3, const size_t d4, const int64_t *input, int64_t *output,
                             cudaStream_t stream);
-template void CalSliceGrad<int64_t>(const size_t input_size, const int64_t *dy, const std::vector<size_t> in_shape,
-                                const std::vector<int> begin, const std::vector<int> size, int64_t *output,
-                                cudaStream_t cuda_stream);
+template void CalSlice4DGrad<int64_t>(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
+                              const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
+                              const size_t d3, const size_t d4, const int64_t *dy, int64_t *dx, cudaStream_t stream);
 
 template void FillDeviceArray<bool>(const size_t input_size, bool *addr, const float value, cudaStream_t cuda_stream);
 template void Slice4DKernel(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
                             const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
                             const size_t d3, const size_t d4, const bool *input, bool *output, cudaStream_t stream);
-template void CalSliceGrad<bool>(const size_t input_size, const bool *dy, const std::vector<size_t> in_shape,
-                                const std::vector<int> begin, const std::vector<int> size, bool *output,
-                                cudaStream_t cuda_stream);
+template void CalSlice4DGrad<bool>(const size_t s1, const size_t s2, const size_t s3, const size_t s4, const size_t l1,
+                              const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
+                              const size_t d3, const size_t d4, const bool *dy, bool *dx, cudaStream_t stream);
+
 
 template void StridedSlice(const std::vector<size_t> &input_shape, const std::vector<int> &begin,
                            const std::vector<int> &strides, const std::vector<size_t> &output_shape, const float *input,
