@@ -863,6 +863,24 @@ static void RemovePrimalUpdateStates(const FuncGraphManagerPtr &manager, const C
   }
 }
 
+static bool CopyMonadArguments(const CNodePtr &primal_user, const CNodePtr &j_user) {
+  auto &primal_inputs = primal_user->inputs();
+  auto &j_user_inputs = j_user->inputs();
+  bool has_monad = false;
+  for (size_t i = 1; i < primal_inputs.size(); ++i) {
+    auto &input = primal_inputs.at(i);
+    if (HasAbstractMonad(input)) {
+      // Copy monad input from primal to j_user.
+      j_user->set_input(i, input);
+      has_monad = true;
+    } else if (input != j_user_inputs.at(i)) {
+      // Skip if there are different non-monad inputs.
+      return false;
+    }
+  }
+  return has_monad;
+}
+
 //
 // To replace the primal graph with k graph.
 // Convert:
@@ -901,8 +919,13 @@ void DFunctor::EliminatePrimalGraph() {
   primal_user->set_input(0, k_vnode);
   primal_user->set_abstract(j_user->abstract());
 
-  // Remove the UpdateState nodes after primal_user if existed.
-  RemovePrimalUpdateStates(manager, primal_user);
+  // If both inputs are same except monads, we copy primal monad args to k graph
+  // so that they can be combined in CSE (common subexpression elimination) pass.
+  const bool has_monad = CopyMonadArguments(primal_user, j_user);
+  // Remove the UpdateState nodes after primal_user if need.
+  if (has_monad) {
+    RemovePrimalUpdateStates(manager, primal_user);
+  }
 
   // Insert tuple_getitem after primal user cnode.
   auto construct_wrapper = primal_user->func_graph();
