@@ -337,7 +337,9 @@ int ReduceCPUKernel::CheckParameter(const CNodePtr &kernel_node) {
     reduce_param_->num_axes_ = attr_axis_me.size();
     (void)std::transform(attr_axis_me.begin(), attr_axis_me.end(), std::back_inserter(attr_axis),
                          [](const int64_t &value) { return static_cast<int>(value); });
+    MS_LOG(INFO)<<"attr_axis:"<<attr_axis;
     size_t input_rank = shape_.size();
+    MS_LOG(INFO)<<"input_rank:"<<input_rank;
     if (static_cast<size_t>(reduce_param_->num_axes_) > input_rank) {
       MS_LOG(ERROR) << "Reduce op invalid num of reduce axes " << reduce_param_->num_axes_ << " larger than input rank " << input_rank;
       return RET_ERROR;
