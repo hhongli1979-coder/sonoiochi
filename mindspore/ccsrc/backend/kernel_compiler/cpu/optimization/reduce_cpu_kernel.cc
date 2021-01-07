@@ -1,0 +1,351 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <string>
+#include <vector>
+#include <algorithm>
+#include <map>
+#include "backend/kernel_compiler/cpu/assem/reduce_cpu_kernel.h"
+#include "runtime/device/cpu/cpu_device_address.h"
+#include "backend/kernel_compiler/cpu/error/errorcode.h"
+
+namespace mindspore {
+namespace kernel {
+constexpr size_t kReduceTypeMax = 1;
+constexpr size_t kReduceTypeMean = 2;
+constexpr size_t kReduceTypeSum = 3;
+constexpr size_t kReduceTypeMin = 4;
+constexpr size_t kReduceTypeProd = 5;
+constexpr size_t kReduceTypeSumSquare = 6;
+constexpr size_t kReduceTypeSumASum = 7;
+constexpr size_t kReduceTypeSumAll = 8;
+//const size_t kMaxDim = 100;
+
+static std::map<std::string, int> reduce_types_map_ = {
+  {"ReduceMax", 1}, {"ReduceMean", 2}, {"ReduceSum", 3}, {"ReduceMin", 4}, {"ReduceProd", 5},
+  {"ReduceSumSquare", 6}, {"ReduceASum", 7}, {"ReduceAll", 8}};
+
+void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  std::string kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+  reduce_type_ = reduce_types_map_[kernel_name];
+  if (reduce_type_ == 0) {
+    MS_LOG(EXCEPTION) << "Array reduce kernel type " << kernel_name << " is not supported.";
+  }
+
+  switch (reduce_type_) {
+    case kReduceTypeMax: {
+      reducer_ = ReduceMax;
+      int_reducer_ = IntReduceMax;
+      break;
+    }
+    case kReduceTypeMean: {
+      reducer_ = ReduceMean;
+      break;
+    }
+    case kReduceTypeSum: {
+      reducer_ = ReduceSum;
+      break;
+    }
+    case kReduceTypeMin: {
+      reducer_ = ReduceMin;
+      int_reducer_ = IntReduceMin;
+      break;
+    }
+    case kReduceTypeProd: {
+      reducer_ = ReduceProd;
+      int_reducer_ = IntReduceProd;
+      break;
+    }
+    case ReduceSumSquare: {
+      reducer_ = ReduceSum;
+      break;
+    }
+    case kReduceTypeSumASum: {
+      reducer_ = ReduceSum;
+      break;
+    }
+    case kReduceTypeSumAll: {
+      bool_reducer_ = ReduceAll;
+      break;
+    }
+    default:
+      MS_LOG(EXCEPTION) << "Reduce unsupported reduce: " << kernel_name;
+      return RET_ERROR;
+  }
+
+  shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0); //axes_ = shape_
+  if (shape_.empty()) {
+    shape_.push_back(1);
+  }
+  for (size_t i = 0; i < shape_.size(); ++i) {
+    if (shape_[i] <= 0) {
+      MS_LOG(EXCEPTION) << "shape value is invalid.";
+    }
+    left_dims_ *= shape_[i];
+  }
+  for (size_t i = 0; i < axis_.size(); ++i) {
+    stride_ *= shape_[axis_[i]];
+  }
+  if (stride_ <= 0) {
+    MS_LOG(EXCEPTION) << "stride_ must greater than zero.";
+  }
+  left_dims_ = left_dims_ / stride_;
+
+  reduce_param_ = reinterpret_cast<ReduceParameter *>(malloc(sizeof(ReduceParameter)));
+  reduce_param_->reduce_to_end_ = false;
+  reduce_param_->mode_ = reduce_type_;
+
+  auto ret = CheckParameter(kernel_node);
+  if (ret != RET_OK) {
+    MS_LOG(EXCEPTION) << "Reduce initialization failed";
+  }
+
+  CalculateTmpBufferSize();
+  CalculateInnerOuterSize();
+
+  auto ret = MallocTmpBuffer();
+  if (ret != RET_OK) {
+    FreeTmpBuffer();
+  }
+}
+
+void ReduceCPUKernel::CalculateInnerOuterSize() {
+  outer_sizes_.clear();
+  inner_sizes_.clear();
+  axis_sizes_.clear();
+//  auto tmp_shape = in_tensors_.at(0)->shape();
+  auto tmp_shape = shape_;
+  for (auto i = 0; i < num_axes_; ++i) {
+    int axis = axes_[i];
+    auto outer_size = 1;
+    for (int j = 0; j < axis; j++) {
+      outer_size *= tmp_shape.at(j);
+    }
+    outer_sizes_.emplace_back(outer_size);
+    auto inner_size = 1;
+    for (int k = axis + 1; k < static_cast<int>(tmp_shape.size()); k++) {
+      inner_size *= tmp_shape.at(k);
+    }
+    inner_sizes_.emplace_back(inner_size);
+    axis_sizes_.emplace_back(tmp_shape.at(axis));
+    tmp_shape.at(axis) = 1;
+  }
+}
+
+void ReduceCPUKernel::CalculateTmpBufferSize() {
+  buffer_sizes_.clear();
+  auto input_shape = shape_;
+  // calculate size of buffer to malloc for each reducing axis
+  for (auto i = 0; i < num_axes_ - 1; i++) {
+    int axis = axes_[i];
+    size_t size = 1;
+    for (size_t j = 0; j < input_shape.size(); j++) {
+      if (axis != static_cast<int>(j)) {
+        size *= input_shape.at(j);
+      }
+    }
+    MS_ASSERT(context_->allocator != nullptr);
+    buffer_sizes_.emplace_back(size);
+    input_shape.at(axis) = 1;
+  }
+}
+
+int ReduceCPUKernel::MallocTmpBuffer() {
+  data_buffers_.clear();
+  for (auto size : buffer_sizes_) {
+    float *buffer = nullptr;
+    buffer = reinterpret_cast<float *>(malloc(size * sizeof(float)));
+
+    if (buffer == nullptr) {
+      MS_LOG(WARNING) << "Malloc data failed.";
+      return RET_ERROR;
+    }
+    data_buffers_.emplace_back(buffer);
+  }
+  return RET_OK;
+}
+
+void ReduceCPUKernel::HandleASumAndSumSquare() {
+  if (data_type_ == kDataTypeInt) {
+    return;
+  }
+//  int num = in_tensors_.at(0)->ElementsNum();
+  int num = inputs[0]->size / sizeof(float);
+  float *data = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
+  if (data == nullptr) {
+    return;
+  }
+  if (reduce_param_->mode_ == static_cast<int>(ReduceMode_ReduceASum)) {
+    for (int i = 0; i < num; ++i) {
+      if (data[i] < 0.0f) {
+        data[i] = 0.0f - data[i];
+      }
+    }
+  }
+  if (reduce_param_->mode_ == static_cast<int>(ReduceMode_ReduceSumSquare)) {
+    for (int i = 0; i < num; ++i) {
+      data[i] = data[i] * data[i];
+    }
+  }
+}
+
+int ReduceCPUKernel::CallReduceUnit(int task_id) {
+  int ret;
+  if (data_type_ == kDataTypeFloat) {
+    ret = reducer_(outer_size_, inner_size_, axis_size_, static_cast<const float *>(src_data_),
+                   static_cast<float *>(dst_data_), task_id, context_->thread_num_);
+  } else if (data_type_ == KDataTypeBool) {
+    ret = bool_reducer_(outer_size_, inner_size_, axis_size_, static_cast<const bool *>(src_data_),
+                        static_cast<bool *>(dst_data_), task_id, context_->thread_num_);
+  } else {
+    ret = int_reducer_(outer_size_, inner_size_, axis_size_, static_cast<const int *>(src_data_),
+                       static_cast<int *>(dst_data_), task_id, context_->thread_num_);
+  }
+
+  return ret;
+}
+
+int ReduceImpl(void *cdata, int task_id) {
+  auto reduce = reinterpret_cast<ReduceCPUKernel *>(cdata);
+  auto error_code = reduce->CallReduceUnit(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(WARNING) << "Reduce Run error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                             const std::vector<kernel::AddressPtr> & /*workspaces*/,
+                             const std::vector<kernel::AddressPtr> &outputs) {
+  size_t out_float_size = left_dims_ * sizeof(float);
+  size_t in_float_size = stride_ * out_float_size;
+  if (inputs[0]->size != in_float_size || outputs[0]->size != out_float_size) {
+    MS_LOG(EXCEPTION) << "invalid input or output data size!";
+  }
+  src_data_ = reinterpret_cast<float *>(inputs[0]->addr);
+  dst_data_ = reinterpret_cast<float *>(outputs[0]->addr);
+  data_type_ = kNumberTypeFloat32;
+//  int size = inputs[0]->size / sizeof(float);
+  HandleASumAndSumSquare();
+  for (size_t i = 0; i < static_cast<size_t>(num_axes_); ++i) {
+    if (i != static_cast<size_t>(num_axes_ - 1)) {
+      dst_data_ = data_buffers_.at(i);
+    } else {
+      dst_data_ = reinterpret_cast<float *>(outputs[0]->addr);
+    }
+    outer_size_ = outer_sizes_.at(i);
+    inner_size_ = inner_sizes_.at(i);
+    axis_size_ = axis_sizes_.at(i);
+    auto error_code = ParallelLaunch(ctx_->GetThreadPoolPtr(), ReduceImpl, this, thread_count_);
+    if (error_code != RET_OK) {
+      MS_LOG(EXCEPTION) << "Reduce run error, error_code[" << error_code << "]";
+      return false;
+    }
+    src_data_ = dst_data_;
+  }
+  if (reduce_param_->reduce_to_end_ && abs(reduce_param_->coeff - 1.0f) > 1e-5) {
+    ret = CalculateCoeffOutput();
+    if (ret != RET_OK) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+void ReduceCPUKernel::FreeTmpBuffer() {
+  for (auto &buffer : data_buffers_) {
+    if (buffer != nullptr) {
+      free(buffer);
+      buffer = nullptr;
+    }
+  }
+  data_buffers_.clear();
+}
+
+int ReduceCPUKernel::CheckParameter(const CNodePtr &kernel_node) {
+  auto axis_addr = AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr(AXIS);
+  if (axis_addr->isa<ValueTuple>() || axis_addr->isa<ValueList>()) {
+    std::vector<int> attr_axis;
+    std::vector<int64_t> attr_axis_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, AXIS);
+    reduce_param_->num_axes_ = attr_axis_me.size();
+    (void)std::transform(attr_axis_me.begin(), attr_axis_me.end(), std::back_inserter(attr_axis),
+                         [](const int64_t &value) { return static_cast<int>(value); });
+    size_t input_rank = shape_.size();
+    if (static_cast<size_t>(reduce_param_->num_axes_) > input_rank) {
+      MS_LOG(ERROR) << "Reduce op invalid num of reduce axes " << reduce_param_->num_axes_ << " larger than input rank " << input_rank;
+      return RET_ERROR;
+    }
+    if (reduce_param_->num_axes_ > REDUCE_MAX_AXES_NUM) {
+      MS_LOG(ERROR) << "Reduce axes number " << reduce_param_->num_axes_ << " is larger than the max number " << REDUCE_MAX_AXES_NUM;
+      return RET_ERROR;
+    }
+    for (size_t i = 0; i < reduce_param_->num_axes_; ++i) {
+      if (attr_axis[i] < -static_cast<int>(input_rank) || attr_axis[i] >= static_cast<int>(input_rank)) {
+        MS_LOG(ERROR) << "Reduce got invalid axis " << attr_axis[i] << ", axis should be in ["
+                      << -static_cast<int>(input_rank) << ", " << input_rank - 1 << "].";
+        return RET_ERROR;
+      }
+      if (attr_axis[i] < 0) {
+        attr_axis[i] += static_cast<int>(input_rank);
+      }
+      axis_[i] = attr_axis[i];
+    }
+    if (reduce_param_->reduce_to_end_) {
+      // actual num of axes to reduce
+      int min_axis = *std::min_element(attr_axis.begin(), attr_axis.end());
+      reduce_param_->num_axes_ = static_cast<int>(input_rank) - min_axis;
+      for (auto i = 0; i < num_axes_; ++i) {
+        axis_[i] = min_axis + i;
+      }
+    }
+    if (attr_axis.empty()) {
+      for (size_t i = 0; i < input_rank; ++i) {
+        axis_[i] = i;
+      }
+      reduce_param_->num_axes_ = static_cast<int>(input_rank)
+    }
+//    else {
+//      for (auto axis : attr_axis) {
+//        while (axis < 0) {
+//          axis += SizeToInt(shape_.size());
+//        }
+//        if (IntToSize(axis) >= (shape_.size())) {
+//          MS_LOG(EXCEPTION) << "axis value is oversize.";
+//        }
+//        axis_.push_back(IntToSize(axis));
+//      }
+//    }
+  } else if (axis_addr->isa<Int64Imm>()) {
+    int axis = static_cast<int64_t>(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS));
+    while (axis < 0) {
+      axis += SizeToInt(shape_.size());
+    }
+    if (IntToSize(axis) >= shape_.size()) {
+      MS_LOG(EXCEPTION) << "axis value is oversize.";
+    }
+    axis_[0] = axis;
+  } else {
+    MS_LOG(EXCEPTION) << "Attribute axis type is invalid.";
+  }
+
+  return RET_OK;
+}
+
+}  // namespace kernel
+}  // namespace mindspore
