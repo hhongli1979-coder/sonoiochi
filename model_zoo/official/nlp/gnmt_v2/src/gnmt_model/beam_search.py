@@ -400,7 +400,7 @@ class BeamSearchDecoder(nn.Cell):
         state_length = self.init_length
         decoder_hidden_state = self.decoder_hidden_state
         accu_attn_scores = self.accu_attn_scores
-
+        # Ascend910, support while operation.
         if not self.is_using_while:
             for _ in range(self.max_decode_length + 1):
                 cur_input_ids, state_log_probs, state_seq, state_length, decoder_hidden_state, accu_attn_scores, \
