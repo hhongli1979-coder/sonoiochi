@@ -87,6 +87,7 @@ Status MnistNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size_
   return Status::OK();
 }
 
+#ifndef ENABLE_ANDROID
 Status MnistNode::to_json(nlohmann::json *out_json) {
   nlohmann::json args, sampler_args;
   RETURN_IF_NOT_OK(sampler_->to_json(&sampler_args));
@@ -102,5 +103,6 @@ Status MnistNode::to_json(nlohmann::json *out_json) {
   *out_json = args;
   return Status::OK();
 }
+#endif
 }  // namespace dataset
 }  // namespace mindspore

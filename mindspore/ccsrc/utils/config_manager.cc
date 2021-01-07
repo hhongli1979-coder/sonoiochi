@@ -17,7 +17,7 @@
 #include "utils/config_manager.h"
 
 #include <map>
-
+#include <nlohmann/json.hpp>
 #include "utils/log_adapter.h"
 
 namespace mindspore {

@@ -96,11 +96,13 @@ Status RepeatNode::AcceptAfter(IRNodePass *const p, bool *const modified) {
   return p->VisitAfter(shared_from_base<RepeatNode>(), modified);
 }
 
+#ifndef ENABLE_ANDROID
 Status RepeatNode::to_json(nlohmann::json *out_json) {
   nlohmann::json args;
   args["count"] = repeat_count_;
   *out_json = args;
   return Status::OK();
 }
+#endif
 }  // namespace dataset
 }  // namespace mindspore
