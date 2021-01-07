@@ -40,10 +40,9 @@ class ReduceCPUKernel : public CPUKernel {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-//  void Transpose(const int size, const float *input, const std::vector<size_t> &input_shape,
-//                 const std::vector<size_t> &input_axis, const int shape_size, float *output);
-//  void ConvertDataToOutput(const float *input, float *output);
   void CheckParameter(const CNodePtr &kernel_node);
+  int MallocTmpBuffer();
+  void FreeTmpBuffer();
 
  protected:
   ReduceParameter* reduce_param_;

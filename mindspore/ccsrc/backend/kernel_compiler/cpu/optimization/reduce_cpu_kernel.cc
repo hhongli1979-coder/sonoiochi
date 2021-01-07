@@ -70,7 +70,7 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
       int_reducer_ = IntReduceProd;
       break;
     }
-    case ReduceSumSquare: {
+    case kReduceTypeSumSquare: {
       reducer_ = ReduceSum;
       break;
     }
