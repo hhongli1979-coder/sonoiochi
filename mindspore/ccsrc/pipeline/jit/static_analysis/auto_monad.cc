@@ -1167,7 +1167,7 @@ class AutoMonadConverter {
   }
 
   bool HasSideEffect(const CNodePtr &cnode) {
-    auto &info = GetEffectInfo(cnode);
+    const auto &info = GetEffectInfo(cnode);
     return (info.memory || info.load || info.io);
   }
 
