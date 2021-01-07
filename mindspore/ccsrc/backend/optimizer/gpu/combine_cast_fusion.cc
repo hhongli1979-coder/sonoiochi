@@ -61,14 +61,18 @@ bool GetDealList(const std::vector<AnfNodePtr> &node_list, std::vector<std::vect
   std::vector<AnfNodePtr> cast_16to32_list;
   for (auto &cast_node : node_list) {
     // currently, we only deal with the construct : [Param->Cast->] to avoid being a cycle.
-    if (cast_node != nullptr && cast_node->isa<CNode>() && AnfAlgo::GetCNodeName(cast_node) == "Cast" &&
-        (AnfAlgo::GetInputNode(utils::cast<CNodePtr>(cast_node), 0))->isa<Parameter>()) {
-      auto dst = AnfAlgo::GetOutputInferDataType(cast_node, 0);
-      auto src = AnfAlgo::GetPrevNodeOutputInferDataType(cast_node, 0);
-      if (dst == kNumberTypeFloat16 && src == kNumberTypeFloat32) {
-        cast_32to16_list.push_back(cast_node);
-      } else if (dst == kNumberTypeFloat32 && src == kNumberTypeFloat16) {
-        cast_16to32_list.push_back(cast_node);
+    // { prim::kPrimCast, { prim::kPrimLoad, Parameter, U }}
+    if (IsPrimitiveCNode(cast_node, prim::kPrimCast)) {
+      auto input0 = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(cast_node), 0);
+      if (IsPrimitiveCNode(input0, prim::kPrimLoad) &&
+          (AnfAlgo::GetInputNode(utils::cast<CNodePtr>(input0), 0))->isa<Parameter>()) {
+        auto dst = AnfAlgo::GetOutputInferDataType(cast_node, 0);
+        auto src = AnfAlgo::GetPrevNodeOutputInferDataType(cast_node, 0);
+        if (dst == kNumberTypeFloat16 && src == kNumberTypeFloat32) {
+          cast_32to16_list.push_back(cast_node);
+        } else if (dst == kNumberTypeFloat32 && src == kNumberTypeFloat16) {
+          cast_16to32_list.push_back(cast_node);
+        }
       }
     }
   }
