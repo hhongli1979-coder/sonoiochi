@@ -32,28 +32,28 @@ class TestRank : public UT::Common {
 };
 
 TEST_F(TestRank, test_cops_rank1) {
-auto rank = std::make_shared<Rank>();
-rank->Init();
-auto x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 2});;
-MS_EXCEPTION_IF_NULL(x);
-auto abstract = rank->Infer({x->ToAbstract()});
-MS_EXCEPTION_IF_NULL(abstract);
-EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
-auto shape_ptr = abstract->BuildShape();
-MS_EXCEPTION_IF_NULL(shape_ptr);
-EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
-auto shape = shape_ptr->cast<abstract::ShapePtr>();
-MS_EXCEPTION_IF_NULL(shape);
-auto shape_vec = shape->shape();
-EXPECT_EQ(shape_vec.size(), 0);
-auto type = abstract->BuildType();
-MS_EXCEPTION_IF_NULL(type);
-EXPECT_EQ(type->isa<TensorType>(), true);
-auto tensor_type = type->cast<TensorTypePtr>();
-MS_EXCEPTION_IF_NULL(tensor_type);
-auto data_type = tensor_type->element();
-MS_EXCEPTION_IF_NULL(data_type);
-EXPECT_EQ(data_type->type_id(), kMetaTypeNone);
+  auto rank = std::make_shared<Rank>();
+  rank->Init();
+  auto x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 2});;
+  MS_EXCEPTION_IF_NULL(x);
+  auto abstract = rank->Infer({x->ToAbstract()});
+  MS_EXCEPTION_IF_NULL(abstract);
+  EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
+  auto shape_ptr = abstract->BuildShape();
+  MS_EXCEPTION_IF_NULL(shape_ptr);
+  EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
+  auto shape = shape_ptr->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape);
+  auto shape_vec = shape->shape();
+  EXPECT_EQ(shape_vec.size(), 0);
+  auto type = abstract->BuildType();
+  MS_EXCEPTION_IF_NULL(type);
+  EXPECT_EQ(type->isa<TensorType>(), true);
+  auto tensor_type = type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto data_type = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(data_type);
+  EXPECT_EQ(data_type->type_id(), kMetaTypeNone);
 }
 
 }  // namespace mindspore

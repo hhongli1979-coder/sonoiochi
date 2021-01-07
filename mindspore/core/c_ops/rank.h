@@ -31,7 +31,7 @@ class Rank : public PrimitiveC {
   Rank() : PrimitiveC(kNameRank) { auto prim_name = name(); }
   ~Rank() = default;
   MS_DECLARE_PARENT(Rank, PrimitiveC);
-  void Init();
+  void Init() {}
 };
 AbstractBasePtr RankInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
