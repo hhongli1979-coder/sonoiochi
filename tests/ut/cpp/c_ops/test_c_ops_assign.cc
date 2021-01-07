@@ -56,8 +56,6 @@ MS_EXCEPTION_IF_NULL(tensor_type);
 auto data_type = tensor_type->element();
 MS_EXCEPTION_IF_NULL(data_type);
 EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
-EXPECT_EQ(shape_vec.size(), 1);
-EXPECT_EQ(shape_vec[0], 1);
 }
 
 }  // namespace mindspore
