@@ -34,19 +34,19 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   std::vector<int64_t> infer_shape;
 
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->GetShapeTrack(), op_name);
-  auto len = in_shape.size();
+  auto len = SizeToLong(in_shape.size());
   if (axis.empty()) {
     std::copy_if(in_shape.begin(), in_shape.end(), std::back_inserter(infer_shape),
                  [](int64_t value) { return value != 1; });
   } else {
     for (auto &item : axis) {
-      CheckAndConvertUtils::CheckInRange("axis_or_elememt", item, kIncludeBoth, {-len, len + 1}, op_name);
+      CheckAndConvertUtils::CheckInRange<int64_t>("axis_or_elememt", item, kIncludeBoth, {-len, len + 1}, op_name);
       auto idx = item >= 0 ? item : len + item;
       if (in_shape[idx] != 1) {
         MS_EXCEPTION(ValueError) << "Cannot select an axis to squeeze out which has size not equal to one.";
       }
     }
-    for (size_t i = 0; i < len; i++) {
+    for (int64_t i = 0; i < len; i++) {
       auto it = std::find(axis.begin(), axis.end(), i);
       auto it2 = std::find(axis.begin(), axis.end(), i - len);
       if (!(it != axis.end() || it2 != axis.end())) {

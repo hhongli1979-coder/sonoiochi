@@ -25,6 +25,7 @@ constexpr auto kNameDiv = "Div";
 class Div : public PrimitiveC {
  public:
   Div() : PrimitiveC(kNameDiv) { InitIOName({"x", "y"}, {"output"}); }
+  explicit Div(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x", "y"}, {"output"}); }
   ~Div() = default;
   MS_DECLARE_PARENT(Div, PrimitiveC);
   void Init() {}

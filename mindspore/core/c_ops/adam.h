@@ -31,9 +31,9 @@ class Adam : public PrimitiveC {
   Adam() : PrimitiveC(kNameAdam) {}
   ~Adam() = default;
   MS_DECLARE_PARENT(Adam, PrimitiveC);
-  void Init(const bool &use_locking = false, const bool &use_nesteroy = false);
-  void set_use_locking(const bool &use_locking);
-  void set_use_nesteroy(const bool &use_nesteroy);
+  void Init(const bool use_locking = false, const bool use_nesteroy = false);
+  void set_use_locking(const bool use_locking);
+  void set_use_nesteroy(const bool use_nesteroy);
   bool get_use_locking() const;
   bool get_use_nesteroy() const;
 };

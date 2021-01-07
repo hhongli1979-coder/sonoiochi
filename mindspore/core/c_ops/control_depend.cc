@@ -17,14 +17,14 @@
 #include "c_ops/control_depend.h"
 
 namespace mindspore {
-void ControlDepend::Init(int64_t depend_mode) { this->set_depend_mode(depend_mode); }
+void ControlDepend::Init(const int64_t depend_mode) { this->set_depend_mode(depend_mode); }
 
-void ControlDepend::set_depend_mode(int64_t depend_mode) {
-  CheckAndConvertUtils::CheckInRange(kDependMode, depend_mode, kIncludeBoth, {0, 1}, name());
+void ControlDepend::set_depend_mode(const int64_t depend_mode) {
+  CheckAndConvertUtils::CheckInRange<int64_t>(kDependMode, depend_mode, kIncludeBoth, {0, 1}, name());
   AddAttr(kDependMode, MakeValue(depend_mode));
 }
 
-int64_t ControlDepend::get_depend_mode() {
+int64_t ControlDepend::get_depend_mode() const {
   auto value_ptr = GetAttr(kDependMode);
   return GetValue<int64_t>(value_ptr);
 }
