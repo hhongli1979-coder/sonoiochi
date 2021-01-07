@@ -21,17 +21,15 @@ int GatherInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   if (inputs_size < 2 || outputs_size != 1) {
     return NNACL_ERR;
   }
+  if (!parameter->infer_flag_) {
+    return NNACL_INFER_INVALID;
+  }
   const TensorC *input = inputs[0];
   const TensorC *indices = inputs[1];
   TensorC *output = outputs[0];
   SetDataTypeFormat(output, input);
-  GatherParameter *param = (GatherParameter *)parameter;
-  if (!parameter->infer_flag_) {
-    return NNACL_INFER_INVALID;
-  }
 
-  int axis = param->axis_;
-  int batch_dims = param->batchDims_;
+  int axis = *((int *)inputs[2]->data_);
   if (axis < 0) {
     axis += input->shape_size_;
   }
@@ -39,9 +37,6 @@ int GatherInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   size_t indices_shape_size = 0;
   ShapeSet(indices_shape, &indices_shape_size, indices->shape_, indices->shape_size_);
   int indices_rank = indices_shape_size;
-  if (batch_dims != 0) {
-    return NNACL_ERR;
-  }
   int in_shape[MAX_SHAPE_SIZE];
   size_t in_shape_size = 0;
   ShapeSet(in_shape, &in_shape_size, input->shape_, input->shape_size_);

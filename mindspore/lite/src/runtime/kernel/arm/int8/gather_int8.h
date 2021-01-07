@@ -37,7 +37,6 @@ class GatherInt8CPUKernel : public LiteKernel {
 
  private:
   int thread_count_;
-  int batchDims_;
   int axis_;
   GatherQuantArg param_;
 };

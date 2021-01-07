@@ -40,7 +40,6 @@ TEST_F(GatherInferTest, GatherInferTest0) {
   GatherParameter *param = new GatherParameter;
   param->op_parameter_.infer_flag_ = true;
   param->axis_ = 0;
-  param->batchDims_ = 0;
   int ret = GatherInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                              reinterpret_cast<OpParameter *>(param));
   ASSERT_EQ(ret, NNACL_OK);
@@ -74,7 +73,6 @@ TEST_F(GatherInferTest, GatherInferTest1) {
   GatherParameter *param = new GatherParameter;
   param->op_parameter_.infer_flag_ = true;
   param->axis_ = 0;
-  param->batchDims_ = 0;
   int ret = GatherInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                              reinterpret_cast<OpParameter *>(param));
   ASSERT_EQ(ret, NNACL_OK);
@@ -108,7 +106,6 @@ TEST_F(GatherInferTest, GatherInferTest2) {
   GatherParameter *param = new GatherParameter;
   param->op_parameter_.infer_flag_ = true;
   param->axis_ = 0;
-  param->batchDims_ = 0;
   int ret = GatherInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                              reinterpret_cast<OpParameter *>(param));
   ASSERT_EQ(ret, NNACL_OK);
@@ -141,7 +138,6 @@ TEST_F(GatherInferTest, GatherInferTest3) {
   GatherParameter *param = new GatherParameter;
   param->op_parameter_.infer_flag_ = true;
   param->axis_ = 0;
-  param->batchDims_ = 0;
   int ret = GatherInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                              reinterpret_cast<OpParameter *>(param));
   ASSERT_EQ(ret, NNACL_OK);
@@ -176,7 +172,6 @@ TEST_F(GatherInferTest, GatherInferTest4) {
   GatherParameter *param = new GatherParameter;
   param->op_parameter_.infer_flag_ = true;
   param->axis_ = 0;
-  param->batchDims_ = 0;
   int ret = GatherInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                              reinterpret_cast<OpParameter *>(param));
   ASSERT_EQ(ret, NNACL_OK);
