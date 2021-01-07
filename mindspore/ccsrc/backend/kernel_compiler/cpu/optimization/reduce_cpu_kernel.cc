@@ -18,7 +18,7 @@
 #include <vector>
 #include <algorithm>
 #include <map>
-#include "backend/kernel_compiler/cpu/assem/reduce_cpu_kernel.h"
+#include "backend/kernel_compiler/cpu/optimization/reduce_cpu_kernel.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 #include "backend/kernel_compiler/cpu/error/errorcode.h"
 
