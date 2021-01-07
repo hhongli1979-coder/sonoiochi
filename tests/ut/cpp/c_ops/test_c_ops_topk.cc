@@ -31,24 +31,25 @@ class TestTopK : public UT::Common {
 };
 
 TEST_F(TestTopK, test_topk) {
-auto topk = std::make_shared<TopK>();
-bool sorted = true;
-topk->Init(sorted);
-auto tensor_x = std::make_shared<tensor::Tensor>(kNumberTypeFloat16, std::vector<int64_t>{5});
-MS_EXCEPTION_IF_NULL(tensor_x);
-auto tensor_x_data = reinterpret_cast<int *>(tensor_x->data_c());
-*tensor_x_data = 1;
-tensor_x_data++;
-*tensor_x_data = 2;
-tensor_x_data++;
-*tensor_x_data = 3;
-tensor_x_data++;
-*tensor_x_data = 4;
-tensor_x_data++;
-*tensor_x_data = 5;
-tensor_x_data++;
-auto k = MakeValue(3);
-MS_EXCEPTION_IF_NULL(k);
-auto abstract = topk->Infer({tensor_x->ToAbstract(), k->ToAbstract()});
+  auto topk = std::make_shared<TopK>();
+  bool sorted = true;
+  topk->Init(sorted);
+  auto tensor_x = std::make_shared<tensor::Tensor>(kNumberTypeFloat16, std::vector<int64_t>{5});
+  MS_EXCEPTION_IF_NULL(tensor_x);
+  auto tensor_x_data = reinterpret_cast<int *>(tensor_x->data_c());
+  *tensor_x_data = 1;
+  tensor_x_data++;
+  *tensor_x_data = 2;
+  tensor_x_data++;
+  *tensor_x_data = 3;
+  tensor_x_data++;
+  *tensor_x_data = 4;
+  tensor_x_data++;
+  *tensor_x_data = 5;
+  tensor_x_data++;
+  auto k = MakeValue(3);
+  MS_EXCEPTION_IF_NULL(k);
+  auto abstract = topk->Infer({tensor_x->ToAbstract(), k->ToAbstract()});
+  
 }
 }
