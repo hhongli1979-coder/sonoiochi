@@ -1772,6 +1772,7 @@ AnfNodePtr NewAllReduceNode(const NotNull<KernelGraphPtr> &graph, const NotNull<
   AnfAlgo::SetNodeAttr(kAttrFusion, MakeValue(fusion), new_node);
   new_node->set_scope(input->scope());
   //  AnfAlgo::CopyNodeAttr(kAttrOp, final_node, fused_node);
+  return new_node;
 }
 
 void SessionBasic::InsertAllReduceForDataParallel(const NotNull<KernelGraphPtr> &graph) {
