@@ -46,7 +46,7 @@ class ReduceCPUKernel : public CPUKernel {
   void FreeTmpBuffer();
   void CalculateInnerOuterSize();
   void CalculateTmpBufferSize();
-  void HandleASumAndSumSquare();
+  void HandleASumAndSumSquare(float* data, int num);
 
  protected:
   ReduceParameter* reduce_param_;

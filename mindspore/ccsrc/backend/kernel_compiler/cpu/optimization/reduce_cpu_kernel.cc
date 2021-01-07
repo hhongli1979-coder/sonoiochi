@@ -84,7 +84,8 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     default:
       MS_LOG(EXCEPTION) << "Reduce unsupported reduce: " << kernel_name;
   }
-
+  ctx_ = session::Context::GetInstance();
+  thread_count_ = ctx_->GetThreadCount();
   shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0); //axes_ = shape_
   if (shape_.empty()) {
     shape_.push_back(1);
@@ -115,7 +116,7 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   CalculateTmpBufferSize();
   CalculateInnerOuterSize();
 
-  auto ret = MallocTmpBuffer();
+  ret = MallocTmpBuffer();
   if (ret != RET_OK) {
     FreeTmpBuffer();
   }
@@ -177,24 +178,24 @@ int ReduceCPUKernel::MallocTmpBuffer() {
   return RET_OK;
 }
 
-void ReduceCPUKernel::HandleASumAndSumSquare() {
+void ReduceCPUKernel::HandleASumAndSumSquare(float* data, int num) {
   if (data_type_ == kNumberTypeUInt32) {
     return;
   }
 //  int num = in_tensors_.at(0)->ElementsNum();
-  int num = inputs[0]->size / sizeof(float);
-  float *data = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
+//  int num = inputs[0]->size / sizeof(float);
+//  float *data = reinterpret_cast<float *>(in_tensors_.at(0)->data_c());
   if (data == nullptr) {
     return;
   }
-  if (reduce_param_->mode_ == static_cast<int>(ReduceMode_ReduceASum)) {
+  if (reduce_param_->mode_ == static_cast<int>(kReduceTypeSumASum)) {
     for (int i = 0; i < num; ++i) {
       if (data[i] < 0.0f) {
         data[i] = 0.0f - data[i];
       }
     }
   }
-  if (reduce_param_->mode_ == static_cast<int>(ReduceMode_ReduceSumSquare)) {
+  if (reduce_param_->mode_ == static_cast<int>(kReduceTypeSumSquare)) {
     for (int i = 0; i < num; ++i) {
       data[i] = data[i] * data[i];
     }
@@ -203,15 +204,15 @@ void ReduceCPUKernel::HandleASumAndSumSquare() {
 
 int ReduceCPUKernel::CallReduceUnit(int task_id) {
   int ret;
-  if (data_type_ == kDataTypeFloat) {
+  if (data_type_ == kNumberTypeFloat32) {
     ret = reducer_(outer_size_, inner_size_, axis_size_, static_cast<const float *>(src_data_),
-                   static_cast<float *>(dst_data_), task_id, context_->thread_num_);
-  } else if (data_type_ == KDataTypeBool) {
+                   static_cast<float *>(dst_data_), task_id, thread_count_);
+  } else if (data_type_ == kNumberTypeBool) {
     ret = bool_reducer_(outer_size_, inner_size_, axis_size_, static_cast<const bool *>(src_data_),
-                        static_cast<bool *>(dst_data_), task_id, context_->thread_num_);
+                        static_cast<bool *>(dst_data_), task_id, thread_count_);
   } else {
     ret = int_reducer_(outer_size_, inner_size_, axis_size_, static_cast<const int *>(src_data_),
-                       static_cast<int *>(dst_data_), task_id, context_->thread_num_);
+                       static_cast<int *>(dst_data_), task_id, thread_count_);
   }
 
   return ret;
@@ -238,8 +239,8 @@ bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   src_data_ = reinterpret_cast<float *>(inputs[0]->addr);
   dst_data_ = reinterpret_cast<float *>(outputs[0]->addr);
   data_type_ = kNumberTypeFloat32;
-//  int size = inputs[0]->size / sizeof(float);
-  HandleASumAndSumSquare();
+  int size = inputs[0]->size / sizeof(float);
+  HandleASumAndSumSquare(src_data_, size);
   for (size_t i = 0; i < static_cast<size_t>(reduce_param_->num_axes_); ++i) {
     if (i != static_cast<size_t>(reduce_param_->num_axes_ - 1)) {
       dst_data_ = data_buffers_.at(i);
