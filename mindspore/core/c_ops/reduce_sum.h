@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_REDUCESUM_H_
-#define MINDSPORE_CORE_C_OPS_REDUCESUM_H_
+#ifndef MINDSPORE_CORE_C_OPS_REDUCE_SUM_H_
+#define MINDSPORE_CORE_C_OPS_REDUCE_SUM_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -35,4 +35,4 @@ class ReduceSum : public Reduce {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_REDUCESUM_H_
+#endif  // MINDSPORE_CORE_C_OPS_REDUCE_SUM_H_

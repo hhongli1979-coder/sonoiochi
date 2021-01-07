@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_REDUCEPROD_H_
-#define MINDSPORE_CORE_C_OPS_REDUCEPROD_H_
+#ifndef MINDSPORE_CORE_C_OPS_REDUCE_PROD_H_
+#define MINDSPORE_CORE_C_OPS_REDUCE_PROD_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -34,4 +34,4 @@ class ReduceProd : public Reduce {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_REDUCEPROD_H_
+#endif  // MINDSPORE_CORE_C_OPS_REDUCE_PROD_H_
