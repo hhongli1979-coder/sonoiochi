@@ -50,7 +50,7 @@ class ReduceCPUKernel : public CPUKernel {
   int CalculateCoeffOutput(void *output, int num);
 
  protected:
-  ReduceParameter* reduce_param_;
+  ReduceParameter* reduce_param_ = nullptr;
   Reducer reducer_ = nullptr;
   BoolReducer bool_reducer_ = nullptr;
   IntReducer int_reducer_ = nullptr;

@@ -107,6 +107,7 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   reduce_param_ = reinterpret_cast<ReduceParameter *>(malloc(sizeof(ReduceParameter)));
   reduce_param_->reduce_to_end_ = false;
   reduce_param_->mode_ = reduce_type_;
+  reduce_param_->coeff = 1.0;
 
   auto ret = CheckParameter(kernel_node);
   if (ret != RET_OK) {
@@ -184,6 +185,20 @@ int ReduceCPUKernel::MallocTmpBuffer() {
   return RET_OK;
 }
 
+void ReduceCPUKernel::FreeTmpBuffer() {
+  for (auto &buffer : data_buffers_) {
+    if (buffer != nullptr) {
+      free(buffer);
+      buffer = nullptr;
+    }
+  }
+  data_buffers_.clear();
+  if(reduce_param_!= nullptr) {
+    free(reduce_param_);
+    reduce_param_ = nullptr;
+  }
+}
+
 void ReduceCPUKernel::HandleASumAndSumSquare(void* input, int num) {
   if (data_type_ == kNumberTypeBool) {
     return;
@@ -258,6 +273,7 @@ int ReduceImpl(void *cdata, int task_id) {
 bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                              const std::vector<kernel::AddressPtr> & /*workspaces*/,
                              const std::vector<kernel::AddressPtr> &outputs) {
+  auto t1 = std::chrono::steady_clock::now();
   size_t out_float_size = left_dims_ * sizeof(float);
   size_t in_float_size = stride_ * out_float_size;
   if (inputs[0]->size != in_float_size || outputs[0]->size != out_float_size) {
@@ -290,18 +306,9 @@ bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
       return false;
     }
   }
-
+  auto t2 = std::chrono::steady_clock::now();
+  MS_LOG << "Reduce cost time" << std::chrono::duration<double,std::micro>(t2-t1).count();
   return true;
-}
-
-void ReduceCPUKernel::FreeTmpBuffer() {
-  for (auto &buffer : data_buffers_) {
-    if (buffer != nullptr) {
-      free(buffer);
-      buffer = nullptr;
-    }
-  }
-  data_buffers_.clear();
 }
 
 int ReduceCPUKernel::CalculateCoeffOutput(void *output, int num) {
