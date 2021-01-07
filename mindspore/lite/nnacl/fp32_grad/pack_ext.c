@@ -43,22 +43,45 @@ void rolling_im2col_hwc(const float *in_data, float *data_col, const ConvParamet
 
   int kernel_row, kernel_col;
 
-  for (int i = 0; i < rows; i++) {
-    int block_start = start + i;
-    int input_h = block_start / output_w * stride_h;
-    int input_w = block_start % output_w * stride_w;
-    for (kernel_row = 0; kernel_row < kernel_h; kernel_row++) {
-      int input_row = -pad_up + kernel_row * dilation_h + input_h;
-      for (kernel_col = 0; kernel_col < kernel_w; kernel_col++) {
-        int input_col = -pad_left + kernel_col * dilation_w + input_w;
+  if (channels == 1) {
+    for (int i = 0; i < rows; i++) {
+      int block_start = start + i;
+      int input_h = block_start / output_w * stride_h;
+      int input_w = block_start % output_w * stride_w;
+      for (kernel_row = 0; kernel_row < kernel_h; kernel_row++) {
+        int input_row = -pad_up + kernel_row * dilation_h + input_h;
+        for (kernel_col = 0; kernel_col < kernel_w; kernel_col++) {
+          int input_col = -pad_left + kernel_col * dilation_w + input_w;
 
-        if (is_a_ge_zero_and_a_lt_b(input_row, in_height) && is_a_ge_zero_and_a_lt_b(input_col, in_width)) {
-          const int offset = (input_row * in_width + input_col) * tot_channels;
-          memcpy(data_col, in_data + offset, sizeof(float) * channels);
-          data_col += channels;
-        } else {
-          memset(data_col, 0, sizeof(float) * channels);
-          data_col += channels;
+          if (is_a_ge_zero_and_a_lt_b(input_row, in_height) && is_a_ge_zero_and_a_lt_b(input_col, in_width)) {
+            const int offset = (input_row * in_width + input_col) * tot_channels;
+            *data_col = in_data[offset];
+            data_col++;
+          } else {
+            *data_col = 0;
+            data_col++;
+          }
+        }
+      }
+    }
+  } else {
+    for (int i = 0; i < rows; i++) {
+      int block_start = start + i;
+      int input_h = block_start / output_w * stride_h;
+      int input_w = block_start % output_w * stride_w;
+      for (kernel_row = 0; kernel_row < kernel_h; kernel_row++) {
+        int input_row = -pad_up + kernel_row * dilation_h + input_h;
+        for (kernel_col = 0; kernel_col < kernel_w; kernel_col++) {
+          int input_col = -pad_left + kernel_col * dilation_w + input_w;
+
+          if (is_a_ge_zero_and_a_lt_b(input_row, in_height) && is_a_ge_zero_and_a_lt_b(input_col, in_width)) {
+            const int offset = (input_row * in_width + input_col) * tot_channels;
+            memcpy(data_col, in_data + offset, sizeof(float) * channels);
+            data_col += channels;
+          } else {
+            memset(data_col, 0, sizeof(float) * channels);
+            data_col += channels;
+          }
         }
       }
     }

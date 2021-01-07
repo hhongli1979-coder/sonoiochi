@@ -99,7 +99,7 @@ int TrainSession::CompileTrainGraph(mindspore::lite::TrainModel *model) {
   RestoreOps(restore);
   CompileTrainKernels();      // Prepare a list of train kernels
   CompileInferenceKernels();  // Prepare a list of eval kernels
-  CompileOptimizedKernels();  // Prepare a list of kenels which are optimized (weight update step)
+  CompileOptimizedKernels();  // Prepare a list of kernels which are optimized (weight update step)
   CompileTrainOutputs();      // prepare outputs in train mode
   CompileEvalOutputs();       // prepare outputs in eval mode
   AllocWorkSpace();

@@ -36,10 +36,11 @@ class ConvolutionTrainCPUKernel : public LiteKernel {
 
  private:
   int ws_size = 0;
+  bool do_img2col = true;
 #ifdef ENABLE_ARM32
-  const int chunk = C4NUM;
+  const int chunk = C4NUM * 2;
 #else
-  const int chunk = C12NUM;
+  const int chunk = C12NUM * 2;
 #endif
 };
 
