@@ -307,7 +307,7 @@ bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     }
   }
   auto t2 = std::chrono::steady_clock::now();
-  MS_LOG << "Reduce cost time" << std::chrono::duration<double,std::micro>(t2-t1).count();
+  MS_LOG(INFO) << "Reduce cost time" << std::chrono::duration<double,std::micro>(t2-t1).count();
   return true;
 }
 
