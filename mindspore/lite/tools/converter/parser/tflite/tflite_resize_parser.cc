@@ -19,48 +19,78 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "c_ops/resize_bilinear.h"
+#include "c_ops/resize.h"
 
 namespace mindspore {
 namespace lite {
 mindspore::PrimitiveC *TfliteResizeBilinearParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::ResizeBilinear();
+  auto prim = new (std::nothrow) mindspore::Resize();
+  auto &tflite_subgraph = tflite_model->subgraphs.front();
   if (prim == nullptr) {
-    MS_LOG(ERROR) << "new ResizeBilinear failed";
+    MS_LOG(ERROR) << "new Resize failed";
+    return nullptr;
+  }
+  prim->set_coordinate_transform_mode(mindspore::CoordinateTransformMode::ASYMMETRIC);
+  auto tflite_op_type = (tflite_model->operator_codes[tflite_op->opcode_index])->builtin_code;
+  if (tflite_op_type == tflite::BuiltinOperator_RESIZE_BILINEAR) {
+    MS_LOG(DEBUG) << "parse TfliteResizeBilinearParser";
+    const auto &tfliteAttr = tflite_op->builtin_options.AsResizeBilinearOptions();
+    if (tfliteAttr == nullptr) {
+      MS_LOG(ERROR) << "get op ResizeBilinear attr failed";
+      return nullptr;
+    }
+    if (tfliteAttr->align_corners) {
+      prim->set_coordinate_transform_mode(mindspore::CoordinateTransformMode::ALIGN_CORNERS);
+    }
+    if (tfliteAttr->half_pixel_centers) {
+      MS_LOG(ERROR) << "Does not support half pixel centers";
+      return nullptr;
+    }
+    prim->set_method(mindspore::ResizeMethod::LINEAR);
+  } else if (tflite_op_type == tflite::BuiltinOperator_RESIZE_NEAREST_NEIGHBOR) {
+    MS_LOG(DEBUG) << "parse TfliteResizeNearestNeighborParser";
+    const auto &tfliteAttr = tflite_op->builtin_options.AsResizeNearestNeighborOptions();
+    if (tfliteAttr == nullptr) {
+      MS_LOG(ERROR) << "get op ResizeNearestNeighbor attr failed";
+      return nullptr;
+    }
+    if (tfliteAttr->align_corners) {
+      prim->set_coordinate_transform_mode(mindspore::CoordinateTransformMode::ALIGN_CORNERS);
+    }
+    if (tfliteAttr->half_pixel_centers) {
+      MS_LOG(ERROR) << "Does not support half pixel centers";
+      return nullptr;
+    }
+    prim->set_method(mindspore::ResizeMethod::NEAREST);
+    prim->set_nearest_mode(mindspore::NearestMode::NORMAL);
+  } else {
+    MS_LOG(ERROR) << "wrong resize type";
     return nullptr;
   }
 
-  MS_ASSERT(tflite_op != nullptr);
-  MS_ASSERT(tflite_model != nullptr);
-  const auto &tflite_subgraph = tflite_model->subgraphs.front();
-  if (tflite_subgraph == nullptr) {
-    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
-    return nullptr;
-  }
-  const auto &tfliteAttr = tflite_op->builtin_options.AsResizeBilinearOptions();
-  if (tfliteAttr == nullptr) {
-    MS_LOG(ERROR) << "get ResizeBilinear attr failed";
-    return nullptr;
-  }
-  if (tfliteAttr->align_corners) {
-    prim->set_align_corners(tfliteAttr->align_corners);
-  }
+  prim->set_format(mindspore::Format::NHWC);
+  prim->set_preserve_aspect_ratio(false);
 
-  // get shape tensor
-  const auto &shape_tensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(1));
+  auto tfliteResizeTensorIndex = tflite_op->inputs[1];
+  const auto &shape_tensor = tflite_subgraph->tensors[tfliteResizeTensorIndex];
+
   if (shape_tensor == nullptr) {
     MS_LOG(ERROR) << "shape_tensor is null";
     return nullptr;
   }
-  const auto &buff = tflite_model->buffers.at(shape_tensor->buffer);
+  auto resizeTensorBufferIndex = shape_tensor->buffer;
+  const auto &buff = tflite_model->buffers.at(resizeTensorBufferIndex);
   if (buff == nullptr) {
     MS_LOG(ERROR) << "buff_data is null";
     return nullptr;
   }
-  auto buffData = buff->data.data();
+  auto buffData = reinterpret_cast<int32_t *>(buff->data.data());
   if (buffData != nullptr) {
-    prim->set_size({buffData[0], buffData[1]});
+    auto height = buffData[0];
+    auto width = buffData[1];
+    prim->set_new_width(width);
+    prim->set_new_height(height);
   }
 
   return prim;

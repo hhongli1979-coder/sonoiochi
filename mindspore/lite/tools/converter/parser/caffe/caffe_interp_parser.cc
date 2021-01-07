@@ -16,27 +16,26 @@
 
 #include "tools/converter/parser/caffe/caffe_interp_parser.h"
 #include <memory>
-#include "c_ops/resize_bilinear.h"
+#include "c_ops/resize.h"
 
 namespace mindspore {
 namespace lite {
 mindspore::PrimitiveC *CaffeInterpParser::Parse(const caffe::LayerParameter &proto,
                                                 const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::ResizeBilinear();
+  auto primitive_c = new (std::nothrow) mindspore::Resize();
   if (primitive_c == nullptr) {
-    MS_LOG(ERROR) << "new ResizeBilinear failed";
+    MS_LOG(ERROR) << "new Resize failed";
     return nullptr;
   }
 
   const caffe::InterpParameter &interpParam = proto.interp_param();
-  std::vector<int64_t> newSize;
   if (interpParam.has_height()) {
     int64_t height = interpParam.height();
     if (height < 0) {
       MS_LOG(ERROR) << "Interp height must be > 0";
       return nullptr;
     }
-    newSize.push_back(height);
+    primitive_c->set_new_width(height);
   }
 
   if (interpParam.has_width()) {
@@ -45,10 +44,10 @@ mindspore::PrimitiveC *CaffeInterpParser::Parse(const caffe::LayerParameter &pro
       MS_LOG(ERROR) << "Interp width must be > 0";
       return nullptr;
     }
-    newSize.push_back(width);
+    primitive_c->set_new_width(width);
   }
-  primitive_c->set_size(newSize);
-  primitive_c->set_align_corners(true);
+  primitive_c->set_method(mindspore::ResizeMethod::LINEAR);
+  primitive_c->set_coordinate_transform_mode(mindspore::CoordinateTransformMode::ALIGN_CORNERS);
 
   return primitive_c;
 }
