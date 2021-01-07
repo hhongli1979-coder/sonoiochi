@@ -48,9 +48,13 @@ TEST_F(TestOneHot, test_cops_one_hot1) {
   auto one_hot = std::make_shared<OneHot>();
   one_hot->Init(-1);
   auto indice = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{3});
-  auto depth = MakeValue(3);
+  auto depth = MakeValue<int64_t >(3);
   auto on_value = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});
   auto off_value = TensorConstructUtils::CreateZerosTensor(kNumberTypeFloat32, std::vector<int64_t>{1});
+  MS_EXCEPTION_IF_NULL(indice);
+  MS_EXCEPTION_IF_NULL(depth);
+  MS_EXCEPTION_IF_NULL(on_value);
+  MS_EXCEPTION_IF_NULL(off_value);
   auto abstract = one_hot->Infer(
     {indice->ToAbstract(), depth->ToAbstract(), on_value->ToAbstract(), off_value->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
