@@ -34,6 +34,7 @@ TEST_F(TestTopK, test_topk) {
   auto topk = std::make_shared<TopK>();
   bool sorted = true;
   topk->Init(sorted);
+  EXPECT_EQ(topk->get_sorted(), true);
   auto tensor_x = std::make_shared<tensor::Tensor>(kNumberTypeFloat16, std::vector<int64_t>{5});
   MS_EXCEPTION_IF_NULL(tensor_x);
   auto tensor_x_data = reinterpret_cast<int *>(tensor_x->data_c());
@@ -50,6 +51,20 @@ TEST_F(TestTopK, test_topk) {
   auto k = MakeValue(3);
   MS_EXCEPTION_IF_NULL(k);
   auto abstract = topk->Infer({tensor_x->ToAbstract(), k->ToAbstract()});
-  
+  MS_EXCEPTION_IF_NULL(abstract);
+  EXPECT_EQ(abstract->isa<abstract::AbstractTuple>(), true);
+  auto shape_ptr = abstract->BuildShape();
+  MS_EXCEPTION_IF_NULL(shape_ptr);
+  EXPECT_EQ(shape_ptr->isa<abstract::TupleShape>(), true);
+  auto shape = shape_ptr->cast<abstract::TupleShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape);
+  auto shape_vec = shape->shape();
+  XPECT_EQ(shape_vec.size(), 2);
+  auto shape1 = shape_vec[0]->cast<abstract::ShapePtr>()->shape();
+  EXPECT_EQ(shape1.size(), 1);
+  EXPECT_EQ(shape1[0], 3);
+  auto shape2 = shape_vec[1]->cast<abstract::ShapePtr>()->shape();
+  EXPECT_EQ(shape2.size(), 1);
+  EXPECT_EQ(shape2[0], 3);
 }
 }
