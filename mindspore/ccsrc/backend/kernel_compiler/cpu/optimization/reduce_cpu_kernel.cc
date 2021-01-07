@@ -127,8 +127,8 @@ void ReduceCPUKernel::CalculateInnerOuterSize() {
   axis_sizes_.clear();
 //  auto tmp_shape = in_tensors_.at(0)->shape();
   auto tmp_shape = shape_;
-  for (auto i = 0; i < num_axes_; ++i) {
-    int axis = axes_[i];
+  for (auto i = 0; i < reduce_param_->num_axes_; ++i) {
+    int axis = axis_[i];
     auto outer_size = 1;
     for (int j = 0; j < axis; j++) {
       outer_size *= tmp_shape.at(j);
@@ -148,8 +148,8 @@ void ReduceCPUKernel::CalculateTmpBufferSize() {
   buffer_sizes_.clear();
   auto input_shape = shape_;
   // calculate size of buffer to malloc for each reducing axis
-  for (auto i = 0; i < num_axes_ - 1; i++) {
-    int axis = axes_[i];
+  for (auto i = 0; i < reduce_param_->num_axes_ - 1; i++) {
+    int axis = axis_[i];
     size_t size = 1;
     for (size_t j = 0; j < input_shape.size(); j++) {
       if (axis != static_cast<int>(j)) {
@@ -178,7 +178,7 @@ int ReduceCPUKernel::MallocTmpBuffer() {
 }
 
 void ReduceCPUKernel::HandleASumAndSumSquare() {
-  if (data_type_ == kDataTypeInt) {
+  if (data_type_ == kNumberTypeUInt32) {
     return;
   }
 //  int num = in_tensors_.at(0)->ElementsNum();
@@ -240,8 +240,8 @@ bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   data_type_ = kNumberTypeFloat32;
 //  int size = inputs[0]->size / sizeof(float);
   HandleASumAndSumSquare();
-  for (size_t i = 0; i < static_cast<size_t>(num_axes_); ++i) {
-    if (i != static_cast<size_t>(num_axes_ - 1)) {
+  for (size_t i = 0; i < static_cast<size_t>(reduce_param_->num_axes_); ++i) {
+    if (i != static_cast<size_t>(reduce_param_->num_axes_ - 1)) {
       dst_data_ = data_buffers_.at(i);
     } else {
       dst_data_ = reinterpret_cast<float *>(outputs[0]->addr);
@@ -308,7 +308,7 @@ int ReduceCPUKernel::CheckParameter(const CNodePtr &kernel_node) {
       // actual num of axes to reduce
       int min_axis = *std::min_element(attr_axis.begin(), attr_axis.end());
       reduce_param_->num_axes_ = static_cast<int>(input_rank) - min_axis;
-      for (auto i = 0; i < num_axes_; ++i) {
+      for (auto i = 0; i < reduce_param_->num_axes_; ++i) {
         axis_[i] = min_axis + i;
       }
     }

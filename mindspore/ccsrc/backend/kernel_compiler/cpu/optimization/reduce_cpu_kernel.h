@@ -41,7 +41,7 @@ class ReduceCPUKernel : public CPUKernel {
   int CallReduceUnit(int task_id);
 
  private:
-  void CheckParameter(const CNodePtr &kernel_node);
+  int CheckParameter(const CNodePtr &kernel_node);
   int MallocTmpBuffer();
   void FreeTmpBuffer();
   void CalculateInnerOuterSize();
