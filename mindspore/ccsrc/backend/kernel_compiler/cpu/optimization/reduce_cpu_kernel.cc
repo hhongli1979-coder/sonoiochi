@@ -358,14 +358,14 @@ int ReduceCPUKernel::CheckParameter(const CNodePtr &kernel_node) {
       if (attr_axis[i] < 0) {
         attr_axis[i] += static_cast<int>(input_rank);
       }
-      axis_[i] = attr_axis[i];
+      axis_.push_back(attr_axis[i]);
     }
     if (reduce_param_->reduce_to_end_) {
       // actual num of axes to reduce
       int min_axis = *std::min_element(attr_axis.begin(), attr_axis.end());
       reduce_param_->num_axes_ = static_cast<int>(input_rank) - min_axis;
       for (auto i = 0; i < reduce_param_->num_axes_; ++i) {
-        axis_[i] = min_axis + i;
+        axis_.push_back(min_axis + i);
       }
     }
     if (attr_axis.empty()) {
@@ -388,13 +388,14 @@ int ReduceCPUKernel::CheckParameter(const CNodePtr &kernel_node) {
   } else if (axis_addr->isa<Int64Imm>()) {
     MS_LOG(INFO)<<"axis_addr is Int64Imm";
     int axis = static_cast<int64_t>(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS));
+    MS_LOG(INFO)<<"axis:"<<axis;
     while (axis < 0) {
       axis += SizeToInt(shape_.size());
     }
     if (IntToSize(axis) >= shape_.size()) {
       MS_LOG(EXCEPTION) << "axis value is oversize.";
     }
-    axis_[0] = axis;
+    axis_.push_back(axis);
   } else {
     MS_LOG(EXCEPTION) << "Attribute axis type is invalid.";
   }
