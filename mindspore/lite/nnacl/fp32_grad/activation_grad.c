@@ -22,31 +22,22 @@
 
 inline int ReluGrad(float *src0, float *src1, size_t length, float *dst) {
   for (size_t i = 0; i < length; ++i) {
-    if (src1[i] > 0) {
-      dst[i] = src0[i];
-    } else {
-      dst[i] = 0;
-    }
+    dst[i] = (src1[i] > 0) ? src0[i] : 0;
   }
   return NNACL_OK;
 }
 
 int Relu6Grad(float *src0, float *src1, size_t length, float *dst) {
   for (size_t i = 0; i < length; ++i) {
-    if (src1[i] > 0.0f && src1[i] <= 6.0f) {
-      dst[i] = src0[i];
-    } else {
-      dst[i] = 0.0f;
+    dst[i] = (src1[i] > 0.0f && src1[i] <= 6.0f) ? src0[i] : 0.0f;
     }
-  }
   return NNACL_OK;
 }
 
 int LReluGrad(float *src0, float *src1, size_t length, float *dst, float alpha) {
   for (size_t i = 0; i < length; ++i) {
-    dst[i] = src1[i] > 0.0f ? 1.0f : alpha;
+    dst[i] = src1[i] > 0.0f ? src0[i] : alpha*src0[i];
   }
-  ElementMul(src0, dst, dst, length);
   return NNACL_OK;
 }
 

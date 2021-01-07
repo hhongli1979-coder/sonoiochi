@@ -1,0 +1,89 @@
+base=`git rev-parse --show-toplevel`
+device_id=66J0218B22000854
+epoch_num=10
+work_dir=/data/local/yoni
+adb=/opt/tools/platform-tools/adb
+model_name=mobilenetv2
+threads=2
+app_path=${base}/mindspore/lite/build/tools/benchmark_train/benchmark_train
+in_folder=${base}/trc/system_test/train_io
+model_path=${base}/mindspore/lite/test/benchmark_train_test/${model_name}_train.ms
+
+function run_arm() {
+${adb} -s ${device_id} shell "mkdir -p ${work_dir}"
+#push application
+${adb} -s ${device_id} push ${app_path} ${work_dir}
+#push input data
+${adb} -s ${device_id} push "${in_folder}/${model_name}_input1.bin" ${work_dir}
+${adb} -s ${device_id} push "${in_folder}/${model_name}_input2.bin" ${work_dir}
+${adb} -s ${device_id} push "${in_folder}/${model_name}_outputs.bin" ${work_dir}
+#push model
+${adb} -s ${device_id} push ${model_path} ${work_dir}
+#push libraries
+${adb} -s ${device_id} push ${base}/mindspore/lite/build/src/libmindspore-lite.so ${work_dir}
+
+
+adb_cmd=$(cat <<-ENDM
+        cd ${work_dir} ; \
+        LD_LIBRARY_PATH=. ./benchmark_train \
+        --epochs=${epoch_num} \
+        --modelFile=${model_name}_train.ms \
+        --inDataFile=${model_name}_input1.bin,${model_name}_input2.bin \
+        --expectedDataFile=${model_name}_outputs.bin \
+        --exportFile=${tmp_dir}/${model_name}_train_exported.ms \
+        --timeProfiling=true \
+        --numThreads=${threads}
+ENDM
+   )
+
+${adb} -s ${device_id} shell "${adb_cmd}"
+}
+
+function run_pc() {
+   ${debug} ${app_path} \
+   --epochs=${epoch_num} \
+   --modelFile=${model_path} \
+   --inDataFile="${in_folder}/${model_name}_input1.bin,${in_folder}/${model_name}_input2.bin" \
+   --expectedDataFile="${in_folder}/${model_name}_outputs.bin" \
+   --timeProfiling=true \
+   --numThreads=${threads}
+}
+
+while getopts "ft:pdve:" opt; do
+    case ${opt} in
+        e)
+           epoch_num=${OPTARG}
+           echo "epoch is ${epoch_num}"
+           ;;
+        t)
+            threads=${OPTARG}
+            echo "threads is ${OPTARG}"
+            ;;
+        d)
+            debug="gdb --args"
+            echo "gdb mode"
+            platform="pc"
+            ;;
+        v)
+           debug="valgrind"
+           echo "debug is valgrind"
+           platform="pc"
+            ;;
+        p)
+           platform="pc"
+           ;;
+        f) 
+            platform="pc"
+            debug="perf record -e cycles"
+            ;;   
+        ?)
+            echo "unknown para"
+            exit 1;;
+    esac
+done
+if [ ${platform} == "pc" ] ; then 
+        run_pc
+else
+       run_arm
+fi
+

@@ -50,6 +50,9 @@ void ReduceMeanByAxes(const float *input_data, int *input_iter, const int *input
 
 float ReduceMeanAll(const float *src, int size) {
   float sum = 0;
+#if __clang__
+#pragma clang loop vectorize(enable)
+#endif
   for (int i = 0; i < size; ++i) {
     sum += src[i];
   }
