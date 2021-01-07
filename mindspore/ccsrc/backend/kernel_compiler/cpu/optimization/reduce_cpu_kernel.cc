@@ -87,10 +87,11 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   ctx_ = session::Context::GetInstance();
   thread_count_ = ctx_->GetThreadCount();
   shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0); //axes_ = shape_
+  MS_LOG(INFO) << "shape:" << shape_; //
   if (shape_.empty()) {
     shape_.push_back(1);
   }
-  MS_LOG(INFO) << "shape:" << shape_;
+
   for (size_t i = 0; i < shape_.size(); ++i) {
     if (shape_[i] <= 0) {
       MS_LOG(EXCEPTION) << "shape value is invalid.";
@@ -385,6 +386,7 @@ int ReduceCPUKernel::CheckParameter(const CNodePtr &kernel_node) {
 //      }
 //    }
   } else if (axis_addr->isa<Int64Imm>()) {
+    MS_LOG(INFO)<<"axis_addr is Int64Imm";
     int axis = static_cast<int64_t>(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS));
     while (axis < 0) {
       axis += SizeToInt(shape_.size());
