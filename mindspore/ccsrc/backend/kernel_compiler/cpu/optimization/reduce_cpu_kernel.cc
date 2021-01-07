@@ -112,6 +112,7 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   reduce_param_->coeff = 1.0;
   MS_LOG(INFO) << "shape1:" << shape_;
   auto ret = CheckParameter(kernel_node);
+  reduce_param_->num_axes_ = axis_.size();
   MS_LOG(INFO) << "shape:2" << shape_;
   if (ret != RET_OK) {
     MS_LOG(EXCEPTION) << "Reduce initialization failed";
@@ -155,7 +156,7 @@ void ReduceCPUKernel::CalculateTmpBufferSize() {
   buffer_sizes_.clear();
   auto input_shape = shape_;
   // calculate size of buffer to malloc for each reducing axis
-  for (auto i = 0; i < reduce_param_->num_axes_ - 1; i++) {
+  for (auto i = 0; i < reduce_param_->num_axes_; i++) {
     int axis = axis_[i];
     size_t size = 1;
     for (size_t j = 0; j < input_shape.size(); j++) {
