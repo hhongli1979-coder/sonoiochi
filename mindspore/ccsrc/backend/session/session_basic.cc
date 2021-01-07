@@ -39,6 +39,9 @@
 #include "debug/anf_ir_dump.h"
 #include "mindspore/core/base/base_ref_utils.h"
 #include "utils/trace_base.h"
+#include "frontend/parallel/group_manager.h"
+#include "frontend/parallel/context.h"
+#include "utils/contract.h"
 
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "ps/ps_cache/ps_cache_manager.h"
@@ -1754,6 +1757,46 @@ bool SessionBasic::IsGetNextGraph(const GraphId &graph_id, std::string *channel_
     }
   }
   return false;
+}
+
+AnfNodePtr NewAllReduceNode(const NotNull<KernelGraphPtr> &graph, const NotNull<AnfNodePtr> &input, int64_t fusion) {
+  CNodePtr new_node = graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimAllReduce->name())), input});
+  MS_EXCEPTION_IF_NULL(new_node);
+  AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(input, 0)},
+                                      {AnfAlgo::GetOutputInferShape(input, 0)}, new_node.get());
+
+  auto kernel_info = std::make_shared<device::KernelInfo>();
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  new_node->set_kernel_info(kernel_info);
+  AnfAlgo::SetNodeAttr(kAttrGroup, MakeValue(parallel::HCCL_WORLD_GROUP), new_node);
+  AnfAlgo::SetNodeAttr(kAttrFusion, MakeValue(fusion), new_node);
+  new_node->set_scope(input->scope());
+  //  AnfAlgo::CopyNodeAttr(kAttrOp, final_node, fused_node);
+}
+
+void SessionBasic::InsertAllReduceForDataParallel(const NotNull<KernelGraphPtr> &graph) {
+  auto graph_output = graph->output();
+  auto nodes = AnfAlgo::GetAllOutput(graph->output(), {prim::kPrimTupleGetItem});
+  if (nodes.empty()) {
+    MS_LOG(EXCEPTION) << "Graph " << graph->graph_id() << " has no output nodes";
+  }
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  auto indices = parallel_context->GetAllReduceFusionSplitIndices(parallel::HCCL_WORLD_GROUP);
+
+  if (indices.size() != nodes.size()) {
+    MS_LOG(EXCEPTION) << "Graph output size is not equal to AllReduce fusion indices size";
+  }
+
+  size_t index = 0;
+  for (const auto &node : nodes) {
+    auto item_with_index = AnfAlgo::VisitKernelWithReturnType(node, 0, true);
+    MS_EXCEPTION_IF_NULL(item_with_index.first);
+    if (!item_with_index.first->isa<CNode>() || !AnfAlgo::IsRealKernel(item_with_index.first)) {
+      continue;
+    }
+    auto allreduce_node = NewAllReduceNode(graph, NOT_NULL(item_with_index.first), static_cast<int64_t>(indices[index]));
+    AnfAlgo::SetNodeInput(graph_output->cast<CNodePtr>(), allreduce_node, index);
+  }
 }
 
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))

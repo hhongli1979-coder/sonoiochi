@@ -296,7 +296,7 @@ void GPUSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph) const
   }
 }
 
-GraphId GPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
+GraphId GPUSession::+CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
   // Construct graph, if successfully, graph_sum_ + 1
   auto graph_id = graph_sum_;
   auto graph = ConstructKernelGraph(lst, outputs);
@@ -309,6 +309,12 @@ GraphId GPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtr
   if (save_graphs) {
     DumpIRProto(graph, "before_opt_" + std::to_string(graph_id));
   }
+  // TODO: AllReduce fusion
+  // Insert AllReduce Op for PyNative DataParallel before HardwareOptimize
+  // so the AllReduce Ops can be fused automatically.
+
+  InsertAllReduceForDataParallel(NOT_NULL(graph));
+
   // Graph optimization irrelevant to device data format
   Optimize(graph);
   // Select kernel build info

@@ -890,6 +890,9 @@ void AscendSession::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector
   std::map<KernelWithIndex, size_t> cnode_ref;
   GetRefCount(kernel_graph.get(), &cnode_ref);
 
+  // TODO: AllReduced fusion
+  //  Insert Send, Recv and AllReduce Op for PyNative DataParallel.
+
   std::map<KernelWithIndex, tensor::TensorPtr> op_output_map;
   for (const auto &kernel : kernel_graph->execution_order()) {
     // Generate input tensors, tensor masks and input kernel with index

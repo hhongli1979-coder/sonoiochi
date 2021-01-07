@@ -357,6 +357,10 @@ class DistributedGradReducer(Cell):
         Returns:
             new_grads (Union[Tensor, tuple[Tensor]]), the gradient tensor or tuple after operation.
         """
+
+        # TODO: AllReduce Fusion
+        # Do not reduce every grad manually. Insert AllReduce in backward graph.
+
         datatypes = self.map_(F.partial(_get_datatype), grads)
         grads = self.map_(F.partial(_cast_datatype, mstype.float32), grads)
         if self.split_fusion:
