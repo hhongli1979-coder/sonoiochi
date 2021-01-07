@@ -45,7 +45,7 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   if (reduce_type_ == 0) {
     MS_LOG(EXCEPTION) << "Array reduce kernel type " << kernel_name << " is not supported.";
   }
-
+  data_type_ = kNumberTypeFloat32;
   switch (reduce_type_) {
     case kReduceTypeMax: {
       reducer_ = ReduceMax;
@@ -136,7 +136,6 @@ void ReduceCPUKernel::CalculateInnerOuterSize() {
   outer_sizes_.clear();
   inner_sizes_.clear();
   axis_sizes_.clear();
-  //  auto tmp_shape = in_tensors_.at(0)->shape();
   auto tmp_shape = shape_;
   for (auto i = 0; i < reduce_param_->num_axes_; ++i) {
     int axis = axis_[i];
