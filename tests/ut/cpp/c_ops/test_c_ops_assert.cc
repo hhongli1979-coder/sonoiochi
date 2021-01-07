@@ -50,9 +50,9 @@ TEST_F(TestAssert, test_cops_assert1) {
   auto shape_vec = shape->shape();
   EXPECT_EQ(shape_vec.size(), 1);
   EXPECT_EQ(shape_vec[0], 1);
-//  auto type = abstract->BuildType();
-//  MS_EXCEPTION_IF_NULL(type);
-//  EXPECT_EQ(type->isa<TensorType>(), true);
+  auto type = abstract->BuildType();
+  MS_EXCEPTION_IF_NULL(type);
+  EXPECT_EQ(type->isa<TensorType>(), true);
 //  auto tensor_type = type->cast<TensorTypePtr>();
 //  MS_EXCEPTION_IF_NULL(tensor_type);
 //  auto data_type = tensor_type->element();
