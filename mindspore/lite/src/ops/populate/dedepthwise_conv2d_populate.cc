@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace lite {
-
+/*
 OpParameter *PopulateDeconvDwParameter(const mindspore::lite::PrimitiveC *primitive) {
   ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(malloc(sizeof(ConvParameter)));
   if (conv_param == nullptr) {
@@ -58,5 +58,7 @@ OpParameter *PopulateDeconvDwParameter(const mindspore::lite::PrimitiveC *primit
   }
   return reinterpret_cast<OpParameter *>(conv_param);
 }
+
+*/
 }  // namespace lite
 }  // namespace mindspore

@@ -31,9 +31,8 @@ using std::string;
 using std::vector;
 
 namespace mindspore::lite::quant {
-const std::vector<schema::PrimitiveType> QuantStrategy::conv_types = {
-  schema::PrimitiveType_DeConv2D, schema::PrimitiveType_DeDepthwiseConv2D, schema::PrimitiveType_Conv2D,
-  schema::PrimitiveType_DepthwiseConv2D};
+const std::vector<schema::PrimitiveType> QuantStrategy::conv_types = {schema::PrimitiveType_Conv2DFusion,
+                                                                      schema::PrimitiveType_Conv2dTransposeFusion};
 const std::vector<schema::PrimitiveType> QuantStrategy::mul_types = {schema::PrimitiveType_MatMul,
                                                                      schema::PrimitiveType_FullConnection};
 QuantStrategy::QuantStrategy(size_t weightSize, size_t convWeightQuantChannelThreshold)
@@ -89,8 +88,6 @@ bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
   auto cnode = std::dynamic_pointer_cast<CNode>(node);
   auto type = NodePrimitiveType(cnode);
   static const std::vector<schema::PrimitiveType> int8OpList = {
-    schema::PrimitiveType_Conv2D,
-    schema::PrimitiveType_DepthwiseConv2D,
     schema::PrimitiveType_AddFusion,
     schema::PrimitiveType_MulFusion,
     schema::PrimitiveType_Pooling,
@@ -98,11 +95,11 @@ bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
     schema::PrimitiveType_Split,
     schema::PrimitiveType_TupleGetItem,
     schema::PrimitiveType_Reshape,
+    schema::PrimitiveType_Conv2DFusion,
+    schema::PrimitiveType_Conv2dTransposeFusion,
     schema::PrimitiveType_FullConnection,
     schema::PrimitiveType_MatMul,
     schema::PrimitiveType_Crop,
-    schema::PrimitiveType_DeDepthwiseConv2D,
-    schema::PrimitiveType_DeConv2D,
     schema::PrimitiveType_Activation,
     schema::PrimitiveType_Transpose,
     schema::PrimitiveType_Eltwise,
@@ -110,8 +107,6 @@ bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
     schema::PrimitiveType_LayerNorm,
     schema::PrimitiveType_Nchw2Nhwc,
     schema::PrimitiveType_Nhwc2Nchw,
-    schema::PrimitiveType_Conv2D,
-    schema::PrimitiveType_DepthwiseConv2D,
     schema::PrimitiveType_AddFusion,
     schema::PrimitiveType_MulFusion,
     schema::PrimitiveType_MaxPoolFusion,
@@ -122,8 +117,6 @@ bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
     schema::PrimitiveType_FullConnection,
     schema::PrimitiveType_MatMul,
     schema::PrimitiveType_Crop,
-    schema::PrimitiveType_DeDepthwiseConv2D,
-    schema::PrimitiveType_DeConv2D,
     schema::PrimitiveType_Activation,
     schema::PrimitiveType_Transpose,
     schema::PrimitiveType_Eltwise,

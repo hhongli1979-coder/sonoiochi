@@ -19,7 +19,7 @@
 
 using mindspore::kernel::KERNEL_ARCH::kNPU;
 using mindspore::lite::KernelRegistrar;
-using mindspore::schema::PrimitiveType_DeConv2D;
+using mindspore::schema::PrimitiveType_Conv2dTransposeFusion;
 
 namespace mindspore::kernel {
 int DeconvolutionNPUKernel::IsSupport(const std::vector<lite::Tensor *> &inputs,
@@ -101,5 +101,5 @@ DeconvolutionNPUKernel::~DeconvolutionNPUKernel() {
   }
 }
 
-REG_KERNEL(kNPU, kNumberTypeFloat32, PrimitiveType_DeConv2D, NPUKernelCreator<DeconvolutionNPUKernel>)
+REG_KERNEL(kNPU, kNumberTypeFloat32, PrimitiveType_Conv2dTransposeFusion, NPUKernelCreator<DeconvolutionNPUKernel>)
 }  // namespace mindspore::kernel

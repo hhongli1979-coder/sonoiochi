@@ -25,6 +25,7 @@
 namespace mindspore {
 namespace lite {
 class DeConv2D : public PrimitiveC {
+  /*
  public:
   DeConv2D() = default;
   ~DeConv2D() = default;
@@ -82,6 +83,7 @@ class DeConv2D : public PrimitiveC {
   int pad_d_ = 0;
   int pad_l_ = 0;
   int pad_r_ = 0;
+   */
 };
 }  // namespace lite
 }  // namespace mindspore

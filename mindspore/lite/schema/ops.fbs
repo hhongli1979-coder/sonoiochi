@@ -59,26 +59,6 @@ table ActivationGrad {
     alpha: float = 0.2;
 }
 
-table Conv2D {
-    format: Format = 0;
-    group: int;
-    channelIn: int;
-    channelOut: int;
-    kernelW: int;
-    kernelH: int;
-    strideW: int;
-    strideH: int;
-    padMode: PadMode;
-    padUp: int;
-    padDown: int;
-    padLeft: int;
-    padRight: int;
-    dilateW: int;
-    dilateH: int;
-    hasBias: bool = false;  // DEPRECATED
-    activationType: ActivationType = 0;
-}
-
 table Conv2DFusion {
     format: Format = 0;
     kernel_size: [long];
@@ -267,45 +247,6 @@ table MaxPoolFusion {
     activation_type: ActivationType;
 }
 
-table DepthwiseConv2D {
-    format: Format = 0;
-    channelIn: int;
-    channelMultiplier: int;
-    kernelW: int;
-    kernelH: int;
-    strideW: int;
-    strideH: int;
-    padMode: PadMode;
-    padUp: int;
-    padDown: int;
-    padLeft: int;
-    padRight: int;
-    dilateW: int;
-    dilateH: int;
-    hasBias: bool  = false;  // DEPRECATED
-    activationType: ActivationType = 0;
-}
-
-table DeDepthwiseConv2D {
-    format: Format = 0;
-    channelIn: int;
-    channelMultiplier: int;
-    kernelW: int;
-    kernelH: int;
-    strideW: int;
-    strideH: int;
-    padMode: PadMode;
-    padUp: int;
-    padDown: int;
-    padLeft: int;
-    padRight: int;
-    dilateW: int;
-    dilateH: int;
-    hasBias: bool  = false;  // DEPRECATED
-    activationType: ActivationType = 0;
-}
-
-
 table Resize {
     format: Format = 0;
     method: ResizeMethod;
@@ -352,26 +293,6 @@ table FullConnection {
     use_axis: bool;
     axis: long;
     activation_type: ActivationType = 0;
-}
-
-table DeConv2D {
-    format: Format = 0;
-    group: int;
-    channelIn: int;
-    channelOut: int;
-    kernelW: int;
-    kernelH: int;
-    strideW: int;
-    strideH: int;
-    padMode: PadMode;
-    padUp: int;
-    padDown: int;
-    padLeft: int;
-    padRight: int;
-    dilateW: int;
-    dilateH: int;
-    hasBias: bool = false;  // DEPRECATED
-    activationType: ActivationType = 0;
 }
 
 table Conv2dTransposeFusion {

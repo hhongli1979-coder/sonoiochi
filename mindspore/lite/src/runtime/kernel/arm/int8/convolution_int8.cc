@@ -34,7 +34,7 @@ using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-using mindspore::schema::PrimitiveType_Conv2D;
+using mindspore::schema::PrimitiveType_Conv2DFusion;
 using mindspore::schema::Format::Format_NHWC;
 
 namespace mindspore::kernel {
@@ -417,19 +417,10 @@ kernel::LiteKernel *CpuConvInt8KernelCreator(const std::vector<lite::Tensor *> &
                                              const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
                                              const InnerContext *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
+  MS_ASSERT(desc.type == schema::PrimitiveType_Conv2DFusion);
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   kernel::LiteKernel *kernel = nullptr;
-  // note: to_check
-  // if (primitive != nullptr && primitive->infer_flag()) {
-  //   conv_param->input_h_ = inputs.front()->Height();
-  //   conv_param->input_w_ = inputs.front()->Width();
-  //   conv_param->input_channel_ = inputs.front()->Channel();
-  //   conv_param->output_h_ = outputs.front()->Height();
-  //   conv_param->output_w_ = outputs.front()->Width();
-  //   conv_param->output_channel_ = outputs.front()->Channel();
-  //   conv_param->op_parameter_.thread_num_ = ctx->thread_num_;
-  // }
+
   if (conv_param->group_ == 1) {
     kernel = CpuConvInt8KernelSelect(inputs, outputs, opParameter, ctx);
   } else if (conv_param->group_ == inputs[1]->Channel() && conv_param->group_ == inputs[1]->Batch()) {
@@ -453,5 +444,5 @@ kernel::LiteKernel *CpuConvInt8KernelCreator(const std::vector<lite::Tensor *> &
   return kernel;
 }
 
-REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Conv2D, CpuConvInt8KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Conv2DFusion, CpuConvInt8KernelCreator)
 }  // namespace mindspore::kernel

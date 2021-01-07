@@ -63,7 +63,6 @@ union PrimitiveType {
     Concat,
     Softmax,
     Activation,
-    Conv2D,  // ToDelete
     Conv2DFusion,
     FusedBatchNorm,
     BatchNorm,
@@ -71,12 +70,9 @@ union PrimitiveType {
     Pooling,
     AvgPoolFusion,
     ROIPooling,
-    DepthwiseConv2D,    // ToDelete
-    DeDepthwiseConv2D,  // toDelete
     Resize,
     DetectionPostProcess,
     FullConnection,
-    DeConv2D,  // replay by Conv2dTransposeFusion
     Conv2dTransposeFusion,
     ScaleFusion,
     Reshape,

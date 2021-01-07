@@ -37,12 +37,10 @@ static const std::vector<schema::PrimitiveType> nhwcOpList = {
   schema::PrimitiveType_SGD,
   schema::PrimitiveType_Adam,
 #endif
-  schema::PrimitiveType_Conv2D,
-  schema::PrimitiveType_DeConv2D,
-  schema::PrimitiveType_DepthwiseConv2D,
-  schema::PrimitiveType_DeDepthwiseConv2D,
   schema::PrimitiveType_AvgPoolFusion,
   schema::PrimitiveType_MaxPoolFusion,
+  schema::PrimitiveType_Conv2DFusion,
+  schema::PrimitiveType_Conv2dTransposeFusion,
   schema::PrimitiveType_LocalResponseNormalization,
   schema::PrimitiveType_Resize,
   schema::PrimitiveType_BatchNorm,
@@ -67,8 +65,8 @@ static const std::vector<schema::PrimitiveType> fp32FullOpList = {
 
 static const std::vector<schema::PrimitiveType> int8NeedNhwcOpList = {};
 
-static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveType_Conv2D,
-                                                              schema::PrimitiveType_DepthwiseConv2D,
+static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveType_Conv2DFusion,
+                                                              schema::PrimitiveType_Conv2dTransposeFusion,
                                                               schema::PrimitiveType_AddFusion,
                                                               schema::PrimitiveType_Transpose,
                                                               schema::PrimitiveType_AvgPoolFusion,
@@ -95,7 +93,6 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_Unsqueeze,
                                                               schema::PrimitiveType_MatMul,
                                                               schema::PrimitiveType_Pad,
-                                                              schema::PrimitiveType_DeConv2D,
                                                               schema::PrimitiveType_ScaleFusion,
                                                               schema::PrimitiveType_Cast,
                                                               schema::PrimitiveType_Shape,
@@ -127,7 +124,6 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_Greater,
                                                               schema::PrimitiveType_GreaterEqual,
                                                               schema::PrimitiveType_Eltwise,
-                                                              schema::PrimitiveType_DeDepthwiseConv2D,
                                                               schema::PrimitiveType_DetectionPostProcess,
                                                               schema::PrimitiveType_Crop,
                                                               schema::PrimitiveType_PriorBox,

@@ -22,6 +22,7 @@
 
 namespace mindspore {
 namespace lite {
+/*
 #ifdef PRIMITIVE_WRITEABLE
 int DeDepthwiseConv2D::GetFormat() const { return this->primitive_->value.AsDeDepthwiseConv2D()->format; }
 int DeDepthwiseConv2D::GetChannelIn() const { return this->primitive_->value.AsDeDepthwiseConv2D()->channelIn; }
@@ -167,5 +168,6 @@ int DeDepthwiseConv2D::InferShape(std::vector<lite::Tensor *> inputs_, std::vect
   output->set_shape(out_shape);
   return 0;
 }
+ */
 }  // namespace lite
 }  // namespace mindspore
