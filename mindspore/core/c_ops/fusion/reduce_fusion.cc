@@ -34,9 +34,11 @@ void ReduceFusion::set_mode(const ReduceMode mode) {
   this->AddAttr(kMode, MakeValue(swi));
 }
 
-void ReduceFusion::set_reduce_to_end(const bool reduce_to_end) { this->AddAttr(kMode, MakeValue(reduce_to_end)); }
+void ReduceFusion::set_reduce_to_end(const bool reduce_to_end) {
+  this->AddAttr(kReduceToEnd, MakeValue(reduce_to_end));
+}
 
-void ReduceFusion::set_coeff(const float coeff) { this->AddAttr(kMode, MakeValue(coeff)); }
+void ReduceFusion::set_coeff(const float coeff) { this->AddAttr(kCoeff, MakeValue(coeff)); }
 
 bool ReduceFusion::get_keep_dims() const {
   auto value_ptr = GetAttr(kKeepDims);
@@ -49,12 +51,12 @@ ReduceMode ReduceFusion::get_mode() const {
 }
 
 bool ReduceFusion::get_reduce_to_end() const {
-  auto value_ptr = GetAttr(kKeepDims);
+  auto value_ptr = GetAttr(kReduceToEnd);
   return GetValue<bool>(value_ptr);
 }
 
 float ReduceFusion::get_coeff() const {
-  auto value_ptr = GetAttr(kKeepDims);
+  auto value_ptr = GetAttr(kCoeff);
   return GetValue<float>(value_ptr);
 }
 

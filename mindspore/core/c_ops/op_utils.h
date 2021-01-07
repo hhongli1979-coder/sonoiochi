@@ -211,6 +211,8 @@ constexpr auto kCubicCoeff = "cubic_coeff";
 constexpr auto kExcludeOutside = "exclude_outside";
 constexpr auto kExtrapolationValue = "extrapolation_value";
 constexpr auto kNearestMode = "nearest_mode";
+constexpr auto kReduceToEnd = "reduce_to_end";
+constexpr auto kCoeff = "coeff";
 
 const std::set<TypeId> common_valid_types = {
   kNumberTypeInt8,   kNumberTypeInt16,  kNumberTypeInt32,   kNumberTypeInt64,   kNumberTypeUInt8,  kNumberTypeUInt16,
