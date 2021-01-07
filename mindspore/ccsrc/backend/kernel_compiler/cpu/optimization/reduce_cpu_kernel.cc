@@ -282,6 +282,8 @@ bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   auto t1 = std::chrono::steady_clock::now();
   size_t out_float_size = left_dims_ * sizeof(float);
   size_t in_float_size = stride_ * out_float_size;
+  MS_LOG(INFO)<<"out_float_size:"<<out_float_size<<" outputs[0]->size:"<<outputs[0]->size;
+  MS_LOG(INFO)<<"in_float_size:"<<in_float_size<<" inputs[0]->size:"<<inputs[0]->size;
   if (inputs[0]->size != in_float_size || outputs[0]->size != out_float_size) {
     MS_LOG(EXCEPTION) << "invalid input or output data size!";
   }
