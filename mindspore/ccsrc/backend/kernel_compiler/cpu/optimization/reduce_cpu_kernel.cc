@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#ifdef ENABLE_X86_SSE
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -396,3 +396,5 @@ int ReduceCPUKernel::CheckParameter(const CNodePtr &kernel_node) {
 
 }  // namespace kernel
 }  // namespace mindspore
+
+#endif
