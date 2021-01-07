@@ -21,6 +21,7 @@
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
 #include "backend/kernel_compiler/cpu/nnacl/reduce_fp32.h"
+#include "backend/session/session_context.h"
 
 namespace mindspore {
 namespace kernel {
