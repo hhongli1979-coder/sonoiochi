@@ -34,7 +34,7 @@ TEST_F(TestTopK, test_topk) {
   auto topk = std::make_shared<TopK>();
   bool sorted = true;
   topk->Init(sorted);
-  //EXPECT_EQ(topk->get_sorted(), true);
+  EXPECT_EQ(topk->get_sorted(), true);
   auto tensor_x = std::make_shared<tensor::Tensor>(kNumberTypeFloat16, std::vector<int64_t>{5});
   MS_EXCEPTION_IF_NULL(tensor_x);
   auto tensor_x_data = reinterpret_cast<int *>(tensor_x->data_c());

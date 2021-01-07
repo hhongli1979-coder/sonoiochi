@@ -25,7 +25,7 @@ void TopK::set_sorted(const bool sorted) { this->AddAttr(kSorted, MakeValue(sort
 
 bool TopK::get_sorted() const {
   auto value_ptr = this->GetAttr(kSorted);
-  return GetValue<float>(value_ptr);
+  return GetValue<bool>(value_ptr);
 }
 AbstractBasePtr TopKInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
