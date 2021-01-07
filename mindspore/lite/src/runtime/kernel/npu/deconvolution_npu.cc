@@ -36,10 +36,10 @@ int DeconvolutionNPUKernel::SetConvParam() {
   deconv_->set_attr_dilations(ge::AttrValue::LIST_INT({conv_param_->dilation_h_, conv_param_->dilation_w_}));
   deconv_->set_attr_groups(conv_param_->group_);
 
-  if (conv_param_->pad_mode_ == Pad_Same) {
+  if (conv_param_->pad_mode_ == Pad_same) {
     deconv_->set_attr_pad_mode(ge::AttrValue::STR{"SAME"});
     deconv_->set_attr_pads(ge::AttrValue::LIST_INT({0, 0, 0, 0}));
-  } else if (conv_param_->pad_mode_ == Pad_Valid) {
+  } else if (conv_param_->pad_mode_ == Pad_valid) {
     deconv_->set_attr_pad_mode(ge::AttrValue::STR{"VALID"});
     deconv_->set_attr_pads(ge::AttrValue::LIST_INT({0, 0, 0, 0}));
   } else {

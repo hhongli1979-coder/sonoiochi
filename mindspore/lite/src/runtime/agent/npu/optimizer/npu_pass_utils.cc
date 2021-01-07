@@ -65,8 +65,8 @@ kernel::LiteKernel *NPUPassUtils::CreateNchw2NhwcKernel(const std::vector<Tensor
   transpose_param->perm_[3] = 1;
   transpose_param->num_axes_ = 4;
 
-  auto kernel = new (std::nothrow) kernel::TransposeCPUKernel(reinterpret_cast<OpParameter *>(transpose_param),
-                                                              in_tensors, out_tensors, ctx, nchw2nhwc_primitive);
+  auto kernel = new (std::nothrow)
+    kernel::TransposeCPUKernel(reinterpret_cast<OpParameter *>(transpose_param), in_tensors, out_tensors, ctx);
   if (kernel != nullptr) {
     kernel->set_desc(key);
   } else {
@@ -96,8 +96,8 @@ kernel::LiteKernel *NPUPassUtils::CreateNhwc2NchwKernel(const std::vector<Tensor
   transpose_param->perm_[3] = 2;
   transpose_param->num_axes_ = 4;
 
-  auto kernel = new (std::nothrow) kernel::TransposeCPUKernel(reinterpret_cast<OpParameter *>(transpose_param),
-                                                              in_tensors, out_tensors, ctx, nhwc2nchw_primitive);
+  auto kernel = new (std::nothrow)
+    kernel::TransposeCPUKernel(reinterpret_cast<OpParameter *>(transpose_param), in_tensors, out_tensors, ctx);
   if (kernel != nullptr) {
     kernel->set_desc(key);
   } else {
