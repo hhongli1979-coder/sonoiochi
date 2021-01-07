@@ -169,11 +169,11 @@ int ReduceCPUKernel::MallocTmpBuffer() {
     void *buffer = nullptr;
 
     if (data_type_ == kNumberTypeFloat32) {
-      buffer = context_->allocator->Malloc(size * sizeof(float));
+      buffer = malloc(size * sizeof(float));
     } else if (data_type_ == kNumberTypeBool) {
-      buffer = context_->allocator->Malloc(size * sizeof(bool));
+      buffer = malloc(size * sizeof(bool));
     } else {
-      buffer = context_->allocator->Malloc(size * sizeof(int));
+      buffer = malloc(size * sizeof(int));
     }
     if (buffer == nullptr) {
       MS_LOG(ERROR) << "Malloc data failed.";
@@ -285,7 +285,7 @@ bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   }
   if (reduce_param_->reduce_to_end_ && abs(reduce_param_->coeff - 1.0f) > 1e-5) {
     int out_size = inputs[0]->size / sizeof(float);
-    ret = CalculateCoeffOutput(dst_data_, out_size);
+    auto ret = CalculateCoeffOutput(dst_data_, out_size);
     if (ret != RET_OK) {
       return false;
     }
@@ -335,7 +335,7 @@ int ReduceCPUKernel::CheckParameter(const CNodePtr &kernel_node) {
       MS_LOG(ERROR) << "Reduce axes number " << reduce_param_->num_axes_ << " is larger than the max number " << REDUCE_MAX_AXES_NUM;
       return RET_ERROR;
     }
-    for (size_t i = 0; i < reduce_param_->num_axes_; ++i) {
+    for (size_t i = 0; i <  static_cast<size_t>(reduce_param_->num_axes_); ++i) {
       if (attr_axis[i] < -static_cast<int>(input_rank) || attr_axis[i] >= static_cast<int>(input_rank)) {
         MS_LOG(ERROR) << "Reduce got invalid axis " << attr_axis[i] << ", axis should be in ["
                       << -static_cast<int>(input_rank) << ", " << input_rank - 1 << "].";
