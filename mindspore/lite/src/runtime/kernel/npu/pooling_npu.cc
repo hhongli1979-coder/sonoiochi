@@ -38,10 +38,10 @@ int PoolingNPUKernel::SetPoolingParam() {
   pooling_->set_attr_global_pooling(pooling_param_->global_);
   pooling_->set_attr_window({pooling_param_->window_h_, pooling_param_->window_w_});
   pooling_->set_attr_stride({pooling_param_->stride_h_, pooling_param_->stride_w_});
-  if (pooling_param_->pad_mode_ == Pad_Same) {
+  if (pooling_param_->pad_mode_ == Pad_same) {
     pooling_->set_attr_pad_mode(6);
     pooling_->set_attr_pad({0, 0, 0, 0});
-  } else if (pooling_param_->pad_mode_ == Pad_Valid) {
+  } else if (pooling_param_->pad_mode_ == Pad_valid) {
     pooling_->set_attr_pad_mode(5);
     pooling_->set_attr_pad({0, 0, 0, 0});
   } else {

@@ -36,10 +36,10 @@ int ConvolutionNPUKernel::SetConvParam() {
   conv_->set_attr_dilations(ge::AttrValue::LIST_INT({conv_param_->dilation_h_, conv_param_->dilation_w_}));
   conv_->set_attr_groups(conv_param_->group_);
 
-  if (conv_param_->pad_mode_ == Pad_Same) {
+  if (conv_param_->pad_mode_ == Pad_same) {
     conv_->set_attr_pad_mode(ge::AttrValue::STR{"SAME"});
     conv_->set_attr_pads(ge::AttrValue::LIST_INT({0, 0, 0, 0}));
-  } else if (conv_param_->pad_mode_ == Pad_Valid) {
+  } else if (conv_param_->pad_mode_ == Pad_valid) {
     conv_->set_attr_pad_mode(ge::AttrValue::STR{"VALID"});
     conv_->set_attr_pads(ge::AttrValue::LIST_INT({0, 0, 0, 0}));
   } else {

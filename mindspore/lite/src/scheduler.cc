@@ -223,7 +223,8 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
 #if SUPPORT_NPU
   if (context_->IsNpuEnabled()) {
     kernel::KernelKey npu_desc{kNPU, desc.data_type, desc.type};
-    auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, primitive, context_, npu_desc);
+    auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, node->primitive_, context_,
+                                                            npu_desc, op_parameter);
     if (kernel != nullptr) {
       MS_LOG(DEBUG) << "Get npu op success: " << PrimitiveTypeName(npu_desc.type) << " " << node->name_;
       return kernel;

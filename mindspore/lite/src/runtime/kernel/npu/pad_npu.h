@@ -25,10 +25,9 @@ namespace mindspore::kernel {
 class PadNPUKernel : public NPUKernel {
  public:
   PadNPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-               const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
-               const mindspore::lite::PrimitiveC *primitive)
-      : NPUKernel(parameter, inputs, outputs, ctx, primitive) {
-    pad_ = reinterpret_cast<const mindspore::lite::Pad *>(primitive);
+               const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : NPUKernel(parameter, inputs, outputs, ctx) {
+    param_ = reinterpret_cast<PadParameter *>(parameter);
   }
   ~PadNPUKernel() override;
 
@@ -40,7 +39,7 @@ class PadNPUKernel : public NPUKernel {
 
  private:
   hiai::op::PadV2 *op_ = nullptr;
-  const mindspore::lite::Pad *pad_;
+  PadParameter *param_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_NPU_PAD_NPU_H_

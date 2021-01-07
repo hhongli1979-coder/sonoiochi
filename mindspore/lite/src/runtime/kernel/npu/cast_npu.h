@@ -24,9 +24,8 @@ namespace mindspore::kernel {
 class CastNPUKernel : public NPUKernel {
  public:
   CastNPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
-                const mindspore::lite::PrimitiveC *primitive)
-      : NPUKernel(parameter, inputs, outputs, ctx, primitive) {
+                const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : NPUKernel(parameter, inputs, outputs, ctx) {
     cast_parameter_ = reinterpret_cast<CastParameter *>(parameter);
   }
   ~CastNPUKernel() override;

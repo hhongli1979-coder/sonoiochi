@@ -27,9 +27,8 @@ namespace mindspore::kernel {
 class ConvolutionDepthwiseNPUKernel : public ConvolutionBaseNPUKernel {
  public:
   ConvolutionDepthwiseNPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                                const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
-                                const mindspore::lite::PrimitiveC *primitive)
-      : ConvolutionBaseNPUKernel(parameter, inputs, outputs, ctx, primitive) {
+                                const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : ConvolutionBaseNPUKernel(parameter, inputs, outputs, ctx) {
     conv_param_ = reinterpret_cast<ConvParameter *>(parameter);
   }
   ~ConvolutionDepthwiseNPUKernel() override;
