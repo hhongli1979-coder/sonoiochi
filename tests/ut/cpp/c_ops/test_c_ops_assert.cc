@@ -50,7 +50,7 @@ TEST_F(TestAssert, test_cops_assert1) {
   EXPECT_EQ(assert->get_summarize(), 3);
   std::vector<tensor::TensorPtr> inputs_ = {TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1})};
   std::vector<int64_t> condition_ = {1};
-  auto condition = MakeValue(condition_);
+  auto condition = MakeValue<std::vector<int64_t>>(condition_);
   auto inputs = MakeValue(inputs_);
 //  auto inputs = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});
   auto abstract = assert->Infer({condition->ToAbstract(), inputs->ToAbstract()});
