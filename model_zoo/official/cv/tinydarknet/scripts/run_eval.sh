@@ -14,4 +14,6 @@
 # limitations under the License.
 # ============================================================================
 
-python ../eval.py > ./eval.log 2>&1 &
+rm -rf ./eval
+mkdir ./eval
+python ./eval.py > ./eval/eval.log 2>&1 &

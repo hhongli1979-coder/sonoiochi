@@ -62,12 +62,12 @@ int ResizeBaseCPUKernel::CheckParameters() {
       MS_LOG(INFO) << "Out shape is not assigned";
       const_shape_ = false;
     } else {
-      new_height_ = reinterpret_cast<int32_t *>(out_shape)[0];
+      new_height_ = out_tensors_.at(0)->shape()[1];
       if (new_height_ < 1) {
         MS_LOG(ERROR) << "Resize new_height should >= 1, but got " << new_height_;
         return RET_INVALID_OP_ATTR;
       }
-      new_width_ = reinterpret_cast<int32_t *>(out_shape)[1];
+      new_width_ = out_tensors_.at(0)->shape()[2];
       if (new_width_ < 1) {
         MS_LOG(ERROR) << "Resize new_width should >= 1, but got " << new_width_;
         return RET_INVALID_OP_ATTR;
@@ -126,32 +126,4 @@ int ResizeBaseCPUKernel::Init() {
 
   return RET_OK;
 }
-
-kernel::LiteKernel *CpuResizeFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                               const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                               const lite::InnerContext *ctx, const kernel::KernelKey &desc,
-                                               const mindspore::lite::PrimitiveC *primitive) {
-  if (opParameter == nullptr) {
-    MS_LOG(ERROR) << "Input opParameter is nullptr!";
-    return nullptr;
-  }
-  MS_ASSERT(desc.type == schema::PrimitiveType_Resize);
-  auto *kernel = new (std::nothrow) ResizeCPUKernel(opParameter, inputs, outputs, ctx, primitive);
-  if (kernel == nullptr) {
-    MS_LOG(ERROR) << "new ResizeCPUKernel fail!";
-    free(opParameter);
-    return nullptr;
-  }
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    delete kernel;
-    return nullptr;
-  }
-
-  return kernel;
-}
-
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Resize, CpuResizeFp32KernelCreator)
 }  // namespace mindspore::kernel

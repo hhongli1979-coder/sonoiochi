@@ -15,6 +15,8 @@
  */
 #ifndef MINDSPORE_LITE_NNACL_BATCH_TO_SPACE_H_
 #define MINDSPORE_LITE_NNACL_BATCH_TO_SPACE_H_
+
+#include <string.h>
 #include "nnacl/op_base.h"
 
 #define BATCH_TO_SPACE_BLOCK_SHAPE_SIZE 2
@@ -24,6 +26,7 @@ typedef struct BatchToSpaceParameter {
   OpParameter op_parameter_;
   int32_t block_shape_[BATCH_TO_SPACE_BLOCK_SHAPE_SIZE];
   int32_t crops_[BATCH_TO_SPACE_CROPS_SIZE];
+  bool no_crop_;
 } BatchToSpaceParameter;
 
 #ifdef __cplusplus
