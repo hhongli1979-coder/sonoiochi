@@ -358,7 +358,7 @@ int ReduceCPUKernel::CheckParameter(const CNodePtr &kernel_node) {
       for (size_t i = 0; i < input_rank; ++i) {
         axis_[i] = i;
       }
-      reduce_param_->num_axes_ = static_cast<int>(input_rank)
+      reduce_param_->num_axes_ = static_cast<int>(input_rank);
     }
 //    else {
 //      for (auto axis : attr_axis) {
