@@ -49,7 +49,6 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   switch (reduce_type_) {
     case kReduceTypeMax: {
       reducer_ = ReduceMax;
-      int_reducer_ = IntReduceMax;
       break;
     }
     case kReduceTypeMean: {
@@ -84,7 +83,6 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     }
     default:
       MS_LOG(EXCEPTION) << "Reduce unsupported reduce: " << kernel_name;
-      return RET_ERROR;
   }
 
   shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0); //axes_ = shape_

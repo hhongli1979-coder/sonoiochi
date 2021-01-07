@@ -38,11 +38,15 @@ class ReduceCPUKernel : public CPUKernel {
   void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+  int CallReduceUnit(int task_id);
 
  private:
   void CheckParameter(const CNodePtr &kernel_node);
   int MallocTmpBuffer();
   void FreeTmpBuffer();
+  void CalculateInnerOuterSize();
+  void CalculateTmpBufferSize();
+  void HandleASumAndSumSquare();
 
  protected:
   ReduceParameter* reduce_param_;
