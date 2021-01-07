@@ -53,14 +53,18 @@ TypePtr AssertInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   auto Assert_prim = prim->cast<PrimAssertPtr>();
   MS_EXCEPTION_IF_NULL(Assert_prim);
   auto op_name = Assert_prim->name();
-  auto condition = input_args[0]->BuildType();
+  TypePtr condition;
+  if (!(input_args[0]->BuildType() == TypeIdToType(kObjectTypeTensorType))) {
+    auto condition_value = GetValue<std::vector<bool>>(input_args[0]->BuildValue());
+    if (typeid(condition_value[0]) == typeid(bool)) {
+      condition = TypeIdToType(kNumberTypeBool);
+    }
+  } else {
+    condition = input_args[0]->BuildType();
+  }
   std::set<TypePtr> local_bool = {TypeIdToType(kNumberTypeBool)};
   std::map<std::string, TypePtr> args = {{"condition", condition}};
   CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, local_bool, op_name);
-  std::set<TypePtr> template_types = {TypeIdToType(kObjectTypeTensorType)};
-  for (auto dtype : GetValue<std::vector<TypePtr>>(input_args[1]->BuildValue())) {
-    CheckAndConvertUtils::CheckSubClass("input", dtype, template_types, op_name);
-  }
   return TypeIdToType(kNumberTypeInt32);
 }
 }  // namespace

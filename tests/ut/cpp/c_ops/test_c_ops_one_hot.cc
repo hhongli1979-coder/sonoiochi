@@ -34,6 +34,7 @@ class TestOneHot : public UT::Common {
 TEST_F(TestOneHot, test_cops_one_hot1) {
   auto one_hot = std::make_shared<OneHot>();
   one_hot->Init(-1);
+  EXPECT_EQ(one_hot->get_axis(), -1);
   auto indice = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{3});
   auto depth = MakeValue<int64_t >(3);
   auto on_value = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});
