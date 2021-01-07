@@ -49,7 +49,7 @@ TEST_F(TestAssert, test_cops_assert1) {
   assert->Init(3);
   EXPECT_EQ(assert->get_summarize(), 3);
   std::vector<tensor::TensorPtr> inputs_ = {TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1})};
-  auto condition = MakeValue(std::vector<bool>{true});
+  auto condition = MakeValue(std::vector<int64_t>{1});
   auto inputs = MakeValue(inputs_);
 //  auto inputs = std::make_shared<ValueTuple>(inputs_);
 //  auto inputs = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});
