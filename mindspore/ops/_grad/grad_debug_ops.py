@@ -26,8 +26,8 @@ from .grad_base import bprop_getters
 def get_bprop_scalar_summary(self):
     """Generate bprop for ScalarSummary"""
 
-    def bprop(tag, x, out, dout):
-        return tag, zeros_like(x)
+    def bprop(tag, x, io_monad, out, dout):
+        return tag, zeros_like(x), zeros_like(io_monad)
     return bprop
 
 
@@ -35,8 +35,8 @@ def get_bprop_scalar_summary(self):
 def get_bprop_tensor_summary(self):
     """Generate bprop for TensorSummary"""
 
-    def bprop(tag, x, out, dout):
-        return tag, zeros_like(x)
+    def bprop(tag, x, io_monad, out, dout):
+        return tag, zeros_like(x), zeros_like(io_monad)
     return bprop
 
 
@@ -44,8 +44,8 @@ def get_bprop_tensor_summary(self):
 def get_bprop_image_summary(self):
     """Generate bprop for ImageSummary"""
 
-    def bprop(tag, x, out, dout):
-        return tag, zeros_like(x)
+    def bprop(tag, x, io_monad, out, dout):
+        return tag, zeros_like(x), zeros_like(io_monad)
     return bprop
 
 
@@ -53,8 +53,8 @@ def get_bprop_image_summary(self):
 def get_bprop_histogram_summary(self):
     """Generate bprop for HistogramSummary"""
 
-    def bprop(tag, x, out, dout):
-        return tag, zeros_like(x)
+    def bprop(tag, x, io_monad, out, dout):
+        return tag, zeros_like(x), zeros_like(io_monad)
     return bprop
 
 

@@ -1,0 +1,333 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "frontend/optimizer/irpass/updatestate_eliminate.h"
+
+#include <algorithm>
+#include <memory>
+#include <set>
+#include <vector>
+
+#include "frontend/operator/ops.h"
+
+namespace mindspore::opt::irpass {
+namespace {
+// data = Load(input, attach)
+// data = Depend(input, attach)
+// monad = UpdateState(input, attach)
+constexpr size_t kInputIndex = 1;
+constexpr size_t kAttachIndex = 2;
+
+FuncGraphManagerPtr GetManager(const AnfNodePtr &node) {
+  auto fg = node->func_graph();
+  if (fg == nullptr) {
+    return nullptr;
+  }
+  return fg->manager();
+}
+
+// Return true if the node is only used by the given update_state node.
+bool OnlyUpdateStateUse(const CNodePtr &update_state_node, const AnfNodePtr &node) {
+  auto mgr = GetManager(update_state_node);
+  if (mgr == nullptr) {
+    return false;
+  }
+  auto &node_users = mgr->node_users();
+  auto iter = node_users.find(node);
+  if (iter == node_users.end()) {
+    return false;
+  }
+  auto &partial_users = iter->second;
+  return (partial_users.size() == 1) && (partial_users.front().first == update_state_node);
+}
+
+// Eliminate useless node that only used by associated update_state.
+// Convert:
+//   x1 = node(x, u)
+//   u1 = update_state(u, x1) # update_state is the only user of node
+//   user(u1)
+// To:
+//   user(u)
+AnfNodePtr EliminateUpdateStateOnlyUsedNode(const CNodePtr &update_state, const AnfNodePtr &node) {
+  if (!OnlyUpdateStateUse(update_state, node)) {
+    // Skip if UpdateState is not the only user of cnode.
+    return nullptr;
+  }
+  // Replace UpdateState with the input monad.
+  return update_state->inputs().at(kInputIndex);
+}
+
+// Eliminate UpdateState that attaches a pure (no-side-effect) node.
+// Convert:
+//   x = pure_node(args) # no side effect
+//   u1 = update_state(u, x)
+//   user(u1)
+// To:
+//   x = pure_node(args)
+//   user(u)
+AnfNodePtr EliminateUpdateStateForPureNode(const CNodePtr &update_state, const AnfNodePtr &attach) {
+  auto cnode = dyn_cast<CNode>(attach);
+  if (cnode != nullptr && cnode->size() > 1) {
+    // If the last input is a monad, means the attach node has side-effect and
+    // we should keep UpdateState; otherwise, we will remove the UpdateState.
+    if (HasAbstractMonad(cnode->inputs().back())) {
+      return nullptr;
+    }
+  }
+  // Remove UpdateState by replace it with its input monad.
+  return update_state->inputs().at(kInputIndex);
+}
+
+// Eliminate redundant UpdateState/Depend pair nodes caused by inline.
+// Convert:
+//    x1 = Depend(x, u)
+//    u1 = UpdateState(u, x1)
+//    out = x_user(x1)
+//    u2 = u_user(u1)
+// To:
+//    out = x_user(x)
+//    u2 = u_user(u)
+AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CNodePtr &depend) {
+  auto input_monad = depend->inputs().at(kAttachIndex);
+  if (!HasAbstractMonad(input_monad)) {
+    // Skip if Depend attach input is not a monad.
+    return nullptr;
+  }
+  auto update_monad = update_state->inputs().at(kInputIndex);
+  if (!HasAbstractMonad(update_monad)) {
+    // Skip if UpdateState input is not a monad.
+    MS_LOG(WARNING) << "Not a monad input: " << update_state->DebugString();
+    return nullptr;
+  }
+  // Check monad inputs.
+  const auto &input_monad_abs = *(input_monad->abstract());
+  const auto &update_monad_abs = *(update_monad->abstract());
+  bool same_monad = (input_monad_abs == update_monad_abs);
+  if (!same_monad) {
+    // Skip if they are different monad (one is IO, another is U).
+    return nullptr;
+  }
+  // Now we can eliminate the UpdateState and Depend nodes.
+  auto mgr = GetManager(update_state);
+  if (mgr == nullptr) {
+    return nullptr;
+  }
+  // Replace Depend with its input.
+  auto depend_input = depend->inputs().at(kInputIndex);
+  mgr->Replace(depend, depend_input);
+  // Replace UpdateState node with the input monad of Depend.
+  return input_monad;
+}
+
+// Eliminate useless make_tuple with 'Dead Node'.
+// Convert:
+//   t = make_tuple(input, "Dead Node")
+//   u = UpdateState(u, t)
+// To:
+//   u = UpdateState(u, input)
+AnfNodePtr EliminateMakeTupleWithDeadNode(const CNodePtr &update_state, const CNodePtr &make_tuple) {
+  constexpr size_t kMakeTupleSize = 3;
+  if (make_tuple->size() != kMakeTupleSize) {
+    return nullptr;
+  }
+  auto &node = make_tuple->inputs().at(kAttachIndex);
+  auto node_abs = node->abstract();
+  if (node_abs == nullptr || !node_abs->isa<abstract::AbstractError>()) {
+    return nullptr;
+  }
+  auto fg = update_state->func_graph();
+  if (fg == nullptr) {
+    return nullptr;
+  }
+  // Create a new UpdateState to replace the old one.
+  const auto &attch = make_tuple->inputs().at(kInputIndex);
+  auto new_update_state = fg->NewCNode({update_state->input(0), update_state->input(1), attch});
+  new_update_state->set_abstract(update_state->abstract());
+  new_update_state->set_scope(update_state->scope());
+  return new_update_state;
+}
+
+size_t GetLoadsFollowLoad(const CNodePtr &load, std::vector<CNodePtr> *loads);
+size_t GetLoadsFollowTuple(const CNodePtr &update_state, const CNodePtr &make_tuple, std::vector<CNodePtr> *loads);
+
+// Search consecutive load nodes from UpdateState node.
+size_t GetLoadsFromUpdateState(const CNodePtr &update_state, std::vector<CNodePtr> *loads) {
+  auto &attach = update_state->inputs().at(kAttachIndex);
+  if (IsPrimitiveCNode(attach, prim::kPrimLoad)) {
+    return GetLoadsFollowLoad(attach->cast<CNodePtr>(), loads);
+  }
+  if (IsPrimitiveCNode(attach, prim::kPrimMakeTuple)) {
+    return GetLoadsFollowTuple(update_state, attach->cast<CNodePtr>(), loads);
+  }
+  return 0;
+}
+
+size_t GetLoadsFollowLoad(const CNodePtr &load, std::vector<CNodePtr> *loads) {
+  loads->push_back(load);
+  auto &load_attach = load->inputs().at(kAttachIndex);
+  if (IsPrimitiveCNode(load_attach, prim::kPrimUpdateState)) {
+    return GetLoadsFromUpdateState(load_attach->cast<CNodePtr>(), loads) + 1;
+  }
+  return 1;
+}
+
+size_t GetLoadsFollowTuple(const CNodePtr &update_state, const CNodePtr &make_tuple, std::vector<CNodePtr> *loads) {
+  if (!OnlyUpdateStateUse(update_state, make_tuple)) {
+    // UpdateState should be the only user of
+    return 0;
+  }
+  auto &inputs = make_tuple->inputs();
+  bool is_all_load = std::all_of(inputs.begin() + 1, inputs.end(),
+                                 [](const AnfNodePtr &node) { return IsPrimitiveCNode(node, prim::kPrimLoad); });
+  if (!is_all_load) {
+    // Stop if not all tuple elements are load node.
+    return 0;
+  }
+  // Add load nodes from tuple elements.
+  for (size_t i = 1; i < inputs.size(); ++i) {
+    auto &element = inputs.at(i);
+    loads->push_back(element->cast<CNodePtr>());
+  }
+  // Follow prev update state if found.
+  auto prev_node = update_state->inputs().at(kInputIndex);
+  if (IsPrimitiveCNode(prev_node, prim::kPrimUpdateState)) {
+    return GetLoadsFromUpdateState(prev_node->cast<CNodePtr>(), loads) + 1;
+  }
+  return 1;
+}
+
+// Create a MakeTuple node before UpdateState for loads, if there are more than 1 loads used.
+AnfNodePtr MakeTupleForLoads(const FuncGraphPtr &fg, const CNodePtr &old_update_state,
+                             const AnfNodePtrList &make_tuple_inputs) {
+  constexpr size_t kOneLoadInputSize = 2;
+  if (make_tuple_inputs.size() == kOneLoadInputSize) {
+    // We don't need make_tuple since there is only one load.
+    return make_tuple_inputs.at(1);
+  }
+  // Create MakeTuple cnode.
+  auto make_tuple = fg->NewCNode(make_tuple_inputs);
+  // Set abstract for the MakeTuple node.
+  abstract::AbstractBasePtrList element_abstracts;
+  std::transform(make_tuple_inputs.begin() + 1, make_tuple_inputs.end(), std::back_inserter(element_abstracts),
+                 [](const AnfNodePtr &input) { return input->abstract(); });
+  make_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(element_abstracts));
+  make_tuple->set_scope(old_update_state->scope());
+  return make_tuple;
+}
+
+// Eliminate UpdateStates for consecutive Loads.
+// Convert:
+//    x1 = Load(x1, u)
+//    u1 = UpdateState(u, x1)
+//    x2 = Load(x2, u1)
+//    u2 = UpdateState(u1, x2)
+//    ...
+//    xN = Load(xN, u(N-1))
+//    uN = UpdateState(u(N-1), xN)
+// To:
+//    x1 = Load(x1, u)
+//    x2 = Load(x2, u)
+//    ...
+//    xN = Load(xN, u)
+//    t = make_tuple(x1, x2, ... , xN)
+//    u1 = UpdateState(u, t)
+AnfNodePtr EliminateUpdateStateForLoads(const CNodePtr &old_update_state, const std::vector<CNodePtr> &loads) {
+  auto fg = old_update_state->func_graph();
+  if (fg == nullptr) {
+    return nullptr;
+  }
+  auto mgr = fg->manager();
+  if (mgr == nullptr) {
+    return nullptr;
+  }
+  // Prepare tuple elements from Load nodes.
+  AnfNodePtrList make_tuple_inputs;
+  std::set<AnfNodePtr> loaded_para_set;
+  make_tuple_inputs.reserve(loads.size() + 1);
+  make_tuple_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+  auto input_monad = loads.back()->inputs().at(kAttachIndex);
+  for (auto iter = loads.rbegin(); iter != loads.rend(); ++iter) {
+    auto &load = *iter;
+    auto result = loaded_para_set.emplace(load->inputs().at(kInputIndex));
+    const bool is_new_load = result.second;
+    if (is_new_load) {
+      // Put Load node as a tuple element, if the parameter is not loaded by other Load.
+      make_tuple_inputs.emplace_back(load);
+    }
+    if (load->inputs().at(kAttachIndex) != input_monad) {
+      // Set all load use same input monad.
+      mgr->SetEdge(load, kAttachIndex, input_monad);
+    }
+  }
+  if (make_tuple_inputs.size() == 1) {
+    // This should not happen.
+    MS_LOG(WARNING) << "No loads for " << old_update_state->DebugString(2);
+    return nullptr;
+  }
+  // Create the new UpdateState node with a MakeTuple, replace the old UpdateStateNode.
+  auto attach = MakeTupleForLoads(fg, old_update_state, make_tuple_inputs);
+  auto update_state = NewValueNode(prim::kPrimUpdateState);
+  auto new_update_state = fg->NewCNode({update_state, input_monad, attach});
+  new_update_state->set_abstract(old_update_state->abstract());
+  new_update_state->set_scope(old_update_state->scope());
+  return new_update_state;
+}
+
+}  // namespace
+
+AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  auto update_state_node = dyn_cast<CNode>(node);
+  if (update_state_node == nullptr || update_state_node->inputs().empty()) {
+    MS_LOG(WARNING) << "UpdatestateEliminater encounter invalid node: " << node->DebugString();
+    return nullptr;
+  }
+  auto &attach = update_state_node->inputs().at(kAttachIndex);
+  if (IsPrimitiveCNode(attach, prim::kPrimDepend)) {
+    return EliminateUpdateStateWithDepend(update_state_node, attach->cast<CNodePtr>());
+  }
+  if (IsPrimitiveCNode(attach, prim::kPrimPartial)) {
+    return EliminateUpdateStateOnlyUsedNode(update_state_node, attach);
+  }
+  const bool attach_is_load = IsPrimitiveCNode(attach, prim::kPrimLoad);
+  if (attach_is_load) {
+    auto new_node = EliminateUpdateStateOnlyUsedNode(update_state_node, attach);
+    if (new_node != nullptr) {
+      return new_node;
+    }
+    // We should continue check when useless Load not found,
+    // since GetLoadsFromUpdateState() also need to check Load.
+  }
+  const bool attach_is_tuple = IsPrimitiveCNode(attach, prim::kPrimMakeTuple);
+  if (attach_is_tuple) {
+    auto new_node = EliminateMakeTupleWithDeadNode(update_state_node, attach->cast<CNodePtr>());
+    if (new_node != nullptr) {
+      return new_node;
+    }
+    // We should continue check when MakeTuple with "Dead Node" not found,
+    // since GetLoadsFromUpdateState() also need to check MakeTuple.
+  }
+  std::vector<CNodePtr> loads;
+  if (GetLoadsFromUpdateState(update_state_node, &loads) > 1 && loads.size() > 1) {
+    return EliminateUpdateStateForLoads(update_state_node, loads);
+  }
+  // Eliminate UpdateStates that attaches a no-side-effect node.
+  if (!attach_is_load && !attach_is_tuple) {
+    return EliminateUpdateStateForPureNode(update_state_node, attach);
+  }
+  return nullptr;
+}
+
+}  // namespace mindspore::opt::irpass

@@ -60,38 +60,55 @@ void SetPrimAttr(AnfNodePtr inplace_node, const string &key, const T &value) {
   primitive->AddAttr(key, MakeValue(value));
 }
 
-void SetNodeAttr(AnfNodeIndex aggregate_node, AnfNodePtr skip_node, std::vector<AnfNodeIndex> *inplace_node) {
+std::pair<size_t, bool> GetCoverIndex(const std::vector<AnfNodeIndex> &inplace_node) {
+  size_t node_size = inplace_node.size();
+  if (node_size != 2) {
+    return {0, false};
+  }
+  auto first_node = inplace_node[0].node;
+  auto second_node = inplace_node[1].node;
+  if (AnfAlgo::GetCNodeName(first_node) != kConv2DBackpropInputOpName ||
+      AnfAlgo::GetCNodeName(second_node) != kConv2DBackpropInputOpName) {
+    return {0, false};
+  }
+
+  auto first_node_prim = AnfAlgo::GetCNodePrimitive(first_node);
+  auto first_node_channel = first_node_prim.get()->GetAttr("out_channel");
+  auto second_node_prim = AnfAlgo::GetCNodePrimitive(second_node);
+  auto second_node_channel = second_node_prim.get()->GetAttr("out_channel");
+  size_t cover_index = (first_node_channel >= second_node_channel) ? 0 : 1;
+  return {cover_index, true};
+}
+
+void SetNodeAttr(AnfNodeIndex aggregate_node, AnfNodePtr skip_node, const std::vector<AnfNodeIndex> &inplace_node,
+                 const FuncGraphPtr &graph) {
   SetPrimAttr(aggregate_node.node, "aggregate", true);
   SetPrimAttr(aggregate_node.node, "aggregate_input_index", aggregate_node.index);
   SetPrimAttr(skip_node, "skip", true);
 
   static uint32_t group = 0;
-  for (size_t i = 0; i < inplace_node->size(); i++) {
-    auto algo = (i == 0) ? "cover" : "accumulation";
-    SetPrimAttr((*inplace_node)[i].node, "inplace_algo", algo);
-    SetPrimAttr((*inplace_node)[i].node, "inplace_group", group);
-    SetPrimAttr((*inplace_node)[i].node, "inplace_output_index", (*inplace_node)[i].index);
+  auto [cover_index, order_required] = GetCoverIndex(inplace_node);
+  for (size_t i = 0; i < inplace_node.size(); i++) {
+    auto algo = (i == cover_index) ? "cover" : "accumulation";
+    auto node = inplace_node[i].node;
+    SetPrimAttr(node, "inplace_algo", algo);
+    SetPrimAttr(node, "inplace_group", group);
+    SetPrimAttr(node, "inplace_output_index", inplace_node[i].index);
+    // for Conv2DBackpropInputOp, need insert depend node to keep order, set the larger channel to cover
+    if (order_required && i != cover_index) {
+      auto acc_node = node;
+      auto cover_node = inplace_node[cover_index].node;
+      auto acc_node_input = acc_node->cast<CNodePtr>()->input(1);
+      std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())),
+                                        acc_node_input, cover_node};
+      auto depend_node = graph->NewCNode(inputs);
+      depend_node->set_abstract(acc_node_input->abstract());
+      auto manager = graph->manager();
+      MS_EXCEPTION_IF_NULL(manager);
+      manager->Replace(acc_node_input, depend_node);
+    }
   }
   group++;
-}
-
-void InsertControlDependToGraph(const FuncGraphPtr &graph, const std::vector<AnfNodeIndex> &inplace_nodes,
-                                const AnfNodePtr aggregate_node) {
-  std::vector<AnfNodePtr> inputs1 = {NewValueNode(std::make_shared<Primitive>(prim::kPrimControlDepend->name())),
-                                     inplace_nodes[0].node, inplace_nodes[1].node};
-  auto control_depend_node = graph->NewCNode(inputs1);
-
-  std::vector<AnfNodePtr> inputs2 = {NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())),
-                                     aggregate_node, control_depend_node};
-  auto depend_node = graph->NewCNode(inputs2);
-
-  auto users = GetRealNodeUsedList(graph, aggregate_node);
-  if (users->size() == 0) {
-    MS_LOG(EXCEPTION) << "No users found: " << aggregate_node->DebugString();
-  }
-  auto mount_node = users->at(0).first->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(mount_node);
-  mount_node->set_input(kFirstDataInputIndex, depend_node);
 }
 
 bool PatternMatch(const FuncGraphPtr &graph, const AnfNodePtr &node, AnfNodeIndex *aggregate, AnfNodePtr *skip_node,
@@ -117,7 +134,8 @@ bool PatternMatch(const FuncGraphPtr &graph, const AnfNodePtr &node, AnfNodeInde
 
   auto cnode = (*skip_node)->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(cnode); i++) {
+  size_t input_num = AnfAlgo::GetInputTensorNum(cnode);
+  for (size_t i = 0; i < input_num; i++) {
     auto inplace_node = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(*skip_node), i);
     if (!inplace_node->isa<CNode>()) {
       return false;
@@ -187,9 +205,7 @@ bool CudnnInplaceAggregate::Run(const FuncGraphPtr &graph) {
                  << "; inplace node 1: " << inplace_node[1].index << ", " << inplace_node[1].node->DebugString()
                  << std::endl;
     // 2. Set Node attr
-    SetNodeAttr(aggregate_node, skip_node, &inplace_node);
-    // 3. Set dependence for inplace nodes
-    InsertControlDependToGraph(graph, inplace_node, aggregate_node.node);
+    SetNodeAttr(aggregate_node, skip_node, inplace_node, graph);
   }
 
   return true;
