@@ -34,7 +34,6 @@ void Context::InitThreadPool() {
     }
     MS_LOG(INFO)<<"thread_count_:"<<thread_count_;
     thread_pool_ = CreateLiteThreadPool(thread_count_, 1);
-    MS_LOG(INFO)<<"thread_count_:"<<thread_count_;
   }
 }
 }  // namespace session

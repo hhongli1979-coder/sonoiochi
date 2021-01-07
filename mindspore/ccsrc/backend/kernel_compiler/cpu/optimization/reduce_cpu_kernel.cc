@@ -121,6 +121,7 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   if (ret != RET_OK) {
     FreeTmpBuffer();
   }
+  MS_LOG(INFO) << "Reduce initialization succeed!";
 }
 
 void ReduceCPUKernel::CalculateInnerOuterSize() {
