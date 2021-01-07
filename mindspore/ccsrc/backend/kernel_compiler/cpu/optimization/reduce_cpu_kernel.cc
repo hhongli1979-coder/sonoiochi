@@ -303,7 +303,7 @@ bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     outer_size_ = outer_sizes_.at(i);
     inner_size_ = inner_sizes_.at(i);
     axis_size_ = axis_sizes_.at(i);
-    MS_LOG<<"outer_size_:"<<outer_size_<<" inner_size_:"<<inner_size_<<" axis_size_:"<<axis_size_;
+    MS_LOG(INFO)<<"outer_size_:"<<outer_size_<<" inner_size_:"<<inner_size_<<" axis_size_:"<<axis_size_;
     auto error_code = ParallelLaunch(ctx_->GetThreadPoolPtr(), ReduceImpl, this, thread_count_);
     if (error_code != RET_OK) {
       MS_LOG(EXCEPTION) << "Reduce run error, error_code[" << error_code << "]";
