@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_C_OPS_PRIORBOX_H_
 #define MINDSPORE_CORE_C_OPS_PRIORBOX_H_
 #include <vector>
+#include <memory>
 
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
@@ -59,7 +60,7 @@ class PriorBox : public PrimitiveC {
 };
 
 AbstractBasePtr PriorBoxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args);
+                              const std::vector<AbstractBasePtr> &input_args);
 using PrimPriorBoxPtr = std::shared_ptr<PriorBox>;
 }  // namespace mindspore
 

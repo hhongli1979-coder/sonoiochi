@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CORE_C_OPS_CROP_H_
 #define MINDSPORE_CORE_C_OPS_CROP_H_
 #include <vector>
+#include <memory>
+
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -34,6 +36,9 @@ class Crop : public PrimitiveC {
   int64_t get_axis() const;
   std::vector<int64_t> get_offsets() const;
 };
+AbstractBasePtr CropInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
+using PrimCrop = std::shared_ptr<Crop>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_CROP_H_

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <set>
 #include "c_ops/pad.h"
 #include "c_ops/op_utils.h"
 
@@ -26,17 +27,18 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto prim_name = pad_prim->name();
   auto paddings_attr = pad_prim->get_paddings();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), "Pad");
-  CheckAndConvertUtils::CheckInteger("paddings_size", paddings_attr.size(), kEqual, int64_t(2*x_shape.size()), prim_name);
+  CheckAndConvertUtils::CheckInteger("paddings_size", paddings_attr.size(), kEqual, int64_t(2 * x_shape.size()),
+                                     prim_name);
   int64_t size = paddings_attr.size();
-  for (int64_t i = 0; i < size; i++){
-    for (int64_t j = 0; j < 2; j++){
-      if (paddings_attr[i][j] < 0){
+  for (int64_t i = 0; i < size; i++) {
+    for (int64_t j = 0; j < 2; j++) {
+      if (paddings_attr[i][j] < 0) {
         MS_LOG_ERROR << "All elements of paddings must be >= 0.";
       }
     }
   }
   std::vector<int64_t> out_shape;
-  for (int64_t i = 0; i < int64_t(paddings_attr.size()/2); i++){
+  for (int64_t i = 0; i < int64_t(paddings_attr.size() / 2); i++) {
     out_shape.emplace_back(x_shape[i] + paddings_attr[i][0] + paddings_attr[i][1]);
   }
   return std::make_shared<abstract::Shape>(out_shape);
@@ -54,7 +56,9 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
 }  // namespace
 
 void Pad::Init(const std::vector<std::vector<int64_t>> &paddings) { this->set_paddings(paddings); }
-void Pad::set_paddings(const std::vector<std::vector<int64_t>> &paddings) { this->AddAttr(kPaddings, MakeValue(paddings)); }
+void Pad::set_paddings(const std::vector<std::vector<int64_t>> &paddings) {
+  this->AddAttr(kPaddings, MakeValue(paddings));
+}
 std::vector<std::vector<int64_t>> Pad::get_paddings() const {
   auto value_ptr = GetAttr(kPaddings);
   return GetValue<std::vector<std::vector<int64_t>>>(value_ptr);

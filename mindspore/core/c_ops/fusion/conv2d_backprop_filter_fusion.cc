@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <memory>
+
 #include "c_ops/fusion/conv2d_backprop_filter_fusion.h"
 #include "c_ops/op_utils.h"
 

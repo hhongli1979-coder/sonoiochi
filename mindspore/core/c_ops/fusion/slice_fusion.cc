@@ -19,13 +19,9 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void SliceFusion::Init(const std::vector<int64_t> &axes) {
-  this->set_axes(axes);
-}
+void SliceFusion::Init(const std::vector<int64_t> &axes) { this->set_axes(axes); }
 
-void SliceFusion::set_axes(const std::vector<int64_t> &axes) {
-  this->AddAttr(kAxes, MakeValue(axes));
-}
+void SliceFusion::set_axes(const std::vector<int64_t> &axes) { this->AddAttr(kAxes, MakeValue(axes)); }
 
 std::vector<int64_t> SliceFusion::get_axes() const {
   auto value_ptr = GetAttr(kAxes);
@@ -33,7 +29,7 @@ std::vector<int64_t> SliceFusion::get_axes() const {
 }
 
 AbstractBasePtr SliceFusionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args) {
+                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto SliceFusion_prim = primitive->cast<PrimSliceFusionPtr>();
   MS_EXCEPTION_IF_NULL(SliceFusion_prim);
@@ -48,17 +44,17 @@ AbstractBasePtr SliceFusionInfer(const abstract::AnalysisEnginePtr &, const Prim
   }
   auto begin = GetValue<std::vector<int64_t>>(begin_v);
   auto size = GetValue<std::vector<int64_t>>(size_v);
-  for (int64_t i=0; i!=(int64_t)begin.size(); i++) {
+  for (int64_t i = 0; i != (int64_t)begin.size(); i++) {
     CheckAndConvertUtils::Check("len of begin", begin[i], kEqual, "len x's dim", x_shape_len);
   }
-  for (int64_t i=0; i!=(int64_t)size.size(); i++) {
+  for (int64_t i = 0; i != (int64_t)size.size(); i++) {
     CheckAndConvertUtils::Check("len of size", size[i], kEqual, "len x's dim", x_shape_len);
   }
-  for (int64_t i=0; i < x_shape_len; i++) {
-    CheckAndConvertUtils::CheckInteger("input size["+std::to_string(i)+"]", size[i], kGreaterThan, 0, "");
+  for (int64_t i = 0; i < x_shape_len; i++) {
+    CheckAndConvertUtils::CheckInteger("input size[" + std::to_string(i) + "]", size[i], kGreaterThan, 0, "");
     if (x_shape[i] < (begin[i] + size[i])) {
       auto y = begin[i] + size[i];
-      MS_EXCEPTION(ValueError)<< "For " + op_name + "slice shape can't bigger than origin shape " + 
+      MS_EXCEPTION(ValueError) << "For " + op_name + "slice shape can't bigger than origin shape " +
                                     std::to_string(x_shape[i]) + "," + std::to_string(y);
     }
   }

@@ -17,6 +17,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <memory>
 
 #include "c_ops/merge.h"
 #include "c_ops/op_utils.h"

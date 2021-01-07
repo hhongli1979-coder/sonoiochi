@@ -135,21 +135,16 @@ enum CoordinateTransformMode : int64_t {
   ALIGN_CORNERS_WITH_HALF_PIEXL = 7
 };
 
-enum class NearestMode : int64_t {
-  NORMAL = 0,
-  ROUND_HALF_DOWN = 1,
-  ROUND_HALF_UP = 2,
-  FLOOR = 3,
-  CEIL = 4
-};
+enum class NearestMode : int64_t { NORMAL = 0, ROUND_HALF_DOWN = 1, ROUND_HALF_UP = 2, FLOOR = 3, CEIL = 4 };
 
-const std::map<CompareEnum, std::function<bool(int64_t, int64_t)>> kCompareMap = {
-  {kEqual, [](int64_t num1, int64_t num2) -> bool { return num1 == num2; }},
-  {kNotEqual, [](int64_t num1, int64_t num2) -> bool { return num1 != num2; }},
-  {kLessThan, [](int64_t num1, int64_t num2) -> bool { return num1 < num2; }},
-  {kLessEqual, [](int64_t num1, int64_t num2) -> bool { return num1 <= num2; }},
-  {kGreaterThan, [](int64_t num1, int64_t num2) -> bool { return num1 > num2; }},
-  {kGreaterEqual, [](int64_t num1, int64_t num2) -> bool { return num1 >= num2; }}};
+template <typename T>
+const std::map<CompareEnum, std::function<bool(T, T)>> kCompareMap = {
+  {kEqual, [](T num1, T num2) -> bool { return num1 == num2; }},
+  {kNotEqual, [](T num1, T num2) -> bool { return num1 != num2; }},
+  {kLessThan, [](T num1, T num2) -> bool { return num1 < num2; }},
+  {kLessEqual, [](T num1, T num2) -> bool { return num1 <= num2; }},
+  {kGreaterThan, [](T num1, T num2) -> bool { return num1 > num2; }},
+  {kGreaterEqual, [](T num1, T num2) -> bool { return num1 >= num2; }}};
 
 const std::map<CompareRange, std::function<bool(int64_t, std::pair<int64_t, int64_t>)>> kCompareRangeMap = {
   {kIncludeNeither,
@@ -186,8 +181,8 @@ class CheckAndConvertUtils {
   template <typename T>
   static T CheckValue(const std::string &arg_name, T arg_value, CompareEnum compare_operator, T match_value,
                       const std::string &prim_name) {
-    auto iter = kCompareMap.find(compare_operator);
-    if (iter == kCompareMap.end()) {
+    auto iter = kCompareMap<float>.find(compare_operator);
+    if (iter == kCompareMap<float>.end()) {
       MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
     }
     if (iter->second(arg_value, match_value)) {

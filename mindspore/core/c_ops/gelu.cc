@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+#include <set>
+#include <map>
+#include <string>
+#include <memory>
+
 #include "c_ops/gelu.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"

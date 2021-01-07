@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+#include <set>
+#include <string>
+#include <vector>
+#include <memory>
 #include "c_ops/ones_like.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
@@ -26,13 +30,14 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto OnesLike_prim = primitive->cast<PrimOnesLikePtr>();
   MS_EXCEPTION_IF_NULL(OnesLike_prim);
   auto prim_name = OnesLike_prim->name();
-  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
+  auto input_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
   return std::make_shared<abstract::Shape>(input_shape);
 }
 
 TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set<TypeId> valid_types = {kNumberTypeInt8, kNumberTypeInt16, kNumberTypeInt32, kNumberTypeInt64, 
-                                        kNumberTypeUInt16, kNumberTypeUInt32, kNumberTypeUInt64, kNumberTypeFloat16, 
+  const std::set<TypeId> valid_types = {kNumberTypeInt8,    kNumberTypeInt16,   kNumberTypeInt32,  kNumberTypeInt64,
+                                        kNumberTypeUInt16,  kNumberTypeUInt32,  kNumberTypeUInt64, kNumberTypeFloat16,
                                         kNumberTypeFloat32, kNumberTypeFloat64, kNumberTypeBool};
   auto infer_type = input_args[0]->BuildType();
   CheckAndConvertUtils::CheckTensorTypeValid("infer_type", infer_type, common_valid_types, "OnesLike");

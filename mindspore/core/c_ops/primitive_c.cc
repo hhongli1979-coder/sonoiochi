@@ -13,10 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "c_ops/primitive_c.h"
-#include "utils/check_convert_utils.h"
+
 #include <memory>
 #include <string>
+
+#include "c_ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 namespace mindspore {
 void PrimitiveC::InitIOName(const std::vector<std::string> &inputs_name, const std::vector<std::string> &outputs_name) {
   this->AddAttr("input_names", MakeValue(inputs_name));

@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_WHILE_H_
 #define MINDSPORE_CORE_C_OPS_WHILE_H_
-
+#include <vector>
 #include <memory>
 
 #include "c_ops/primitive_c.h"
@@ -38,7 +38,7 @@ class While : public PrimitiveC {
 };
 
 AbstractBasePtr WhileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args);
+                           const std::vector<AbstractBasePtr> &input_args);
 using PrimWhilePtr = std::shared_ptr<While>;
 }  // namespace mindspore
 

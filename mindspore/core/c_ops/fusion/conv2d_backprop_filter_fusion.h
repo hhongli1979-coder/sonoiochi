@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_C_OPS_CONV2DBACKPROPFILTER_FUSION_H_
 #define MINDSPORE_CORE_C_OPS_CONV2DBACKPROPFILTER_FUSION_H_
 #include <vector>
+#include <memory>
 
 #include "c_ops/grad/conv2d_backprop_filter.h"
 #include "abstract/abstract_value.h"

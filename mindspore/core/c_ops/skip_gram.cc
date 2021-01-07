@@ -25,11 +25,11 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto SkipGram_prim = primitive->cast<PrimSkipGramPtr>();
   MS_EXCEPTION_IF_NULL(SkipGram_prim);
   auto prim_name = SkipGram_prim->name();
-  if (input_args.size() != 1){
+  if (input_args.size() != 1) {
     MS_LOG(ERROR) << "Skip Gram should have one input";
   }
   auto infer_value = input_args[0]->BuildValue();
-  if (infer_value == nullptr){
+  if (infer_value == nullptr) {
     MS_LOG(INFO) << "Do infer shape in runtime.";
   }
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("in_shape", input_args[0]->BuildShape(), prim_name);
