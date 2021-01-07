@@ -23,9 +23,7 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-TypeId TensorListStack::GetElementDType() const {
-  return (TypeId)(this->primitive_->value.AsTensorListStack()->elementDType);
-}
+int TensorListStack::GetElementDType() const { return this->primitive_->value.AsTensorListStack()->elementDType; }
 
 int TensorListStack::GetNumElements() const { return this->primitive_->value.AsTensorListStack()->numElements; }
 
@@ -81,9 +79,7 @@ int TensorListStack::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
   return RET_OK;
 }
 #else
-TypeId TensorListStack::GetElementDType() const {
-  return (TypeId)(this->primitive_->value_as_TensorListStack()->elementDType());
-}
+int TensorListStack::GetElementDType() const { return this->primitive_->value_as_TensorListStack()->elementDType(); }
 
 int TensorListStack::GetNumElements() const { return this->primitive_->value_as_TensorListStack()->numElements(); }
 

@@ -23,8 +23,8 @@
 typedef struct TensorListParameter {
   // primitive parameter
   OpParameter op_parameter_;
-  mindspore::TypeId shape_type_;
-  mindspore::TypeId element_dtype_;
+  int shape_type_;
+  int element_dtype_;
 
   // other parameter
   int num_element_;

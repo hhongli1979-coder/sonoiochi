@@ -29,7 +29,7 @@ class TensorListSetItemCPUKernel : public LiteKernel {
   TensorListSetItemCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                              const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
       : LiteKernel(parameter, inputs, outputs, ctx),
-        dtype_(reinterpret_cast<TensorListParameter *>(parameter)->element_dtype_) {}
+        dtype_((TypeId)(reinterpret_cast<TensorListParameter *>(parameter)->element_dtype_)) {}
   ~TensorListSetItemCPUKernel() = default;
 
   int Init() override;
