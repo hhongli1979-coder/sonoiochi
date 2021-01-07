@@ -408,6 +408,7 @@ class BeamSearchDecoder(nn.Cell):
                                                state_seq, state_length, None, decoder_hidden_state, accu_attn_scores,
                                                state_finished)
         else:
+            # Ascend910, support while operation.
             idx = self.start + 1
             ends = self.start + self.max_decode_length + 1
             while idx < ends:
