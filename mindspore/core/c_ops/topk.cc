@@ -42,10 +42,10 @@ AbstractBasePtr TopKInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
 
   // Infer shape
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
-  auto k_v = CheckAndConvertUtils::ConvertShapePtrToShape("k_value", input_args[1]->BuildShape(), prim_name);
-  CheckAndConvertUtils::CheckInteger("k_v.size()", k_v.size(), kEqual, 1, prim_name);
+  auto k_v = GetValue<int64_t>(input_args[1]->BuildShape());
+  //CheckAndConvertUtils::CheckInteger("k_v.size()", k_v.size(), kEqual, 1, prim_name);
   auto ndims = x_shape.size() - 1;
-  x_shape[ndims] = k_v[0];
+  x_shape[ndims] = k_v;
 
   auto output0 = std::make_shared<abstract::AbstractTensor>(output0_type, x_shape);
   auto output1 = std::make_shared<abstract::AbstractTensor>(output1_type, x_shape);
