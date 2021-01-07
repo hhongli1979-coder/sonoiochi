@@ -42,10 +42,9 @@ class AtomicCleanInsertter : public Pass {
   void CorrectAbstract(const AnfNodePtr &composite_node);
   void CorrectKernelBuildInfo(const AnfNodePtr &composite_node, const AnfNodePtr &new_input);
   CNodePtr CreateAtomicCleanCompositeNode(const KernelGraphPtr &main_graph, TypeId dst_type);
-  void AtomicCleanInsertter::ProcessOriginCNodeUser(const KernelGraphPtr &main_graph, const AnfNodePtr &composite_node,
-                                                    const AnfNodePtr &broadcast_to_node,
-                                                    const AnfNodePtr &update_state_node,
-                                                    const FuncGraphManagerPtr &mng);
+  void ProcessOriginCNodeUser(const KernelGraphPtr &main_graph, const AnfNodePtr &composite_node,
+                              const AnfNodePtr &broadcast_to_node, const AnfNodePtr &update_state_node,
+                              const FuncGraphManagerPtr &mng);
   std::vector<std::pair<AnfNodePtr, int>> FindOriginCNodeUsers(const KernelGraphPtr &main_graph,
                                                                const AnfNodePtr &composite_node,
                                                                const FuncGraphManagerPtr &mng, bool correct_index);
