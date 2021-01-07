@@ -70,6 +70,27 @@ AnfNodePtr EliminateUpdateStateOnlyUsedNode(const CNodePtr &update_state, const 
   return update_state->inputs().at(kInputIndex);
 }
 
+// Eliminate UpdateState that attaches a pure (no-side-effect) node.
+// Convert:
+//   x = pure_node(args) # no side effect
+//   u1 = update_state(u, x)
+//   user(u1)
+// To:
+//   x = pure_node(args)
+//   user(u)
+AnfNodePtr EliminateUpdateStateForPureNode(const CNodePtr &update_state, const AnfNodePtr &attach) {
+  auto cnode = dyn_cast<CNode>(attach);
+  if (cnode != nullptr && cnode->size() > 1) {
+    // If the last input is a monad, means the attach node has side-effect and
+    // we should keep UpdateState; otherwise, we will remove the UpdateState.
+    if (HasAbstractMonad(cnode->inputs().back())) {
+      return nullptr;
+    }
+  }
+  // Remove UpdateState by replace it with its input monad.
+  return update_state->inputs().at(kInputIndex);
+}
+
 // Eliminate redundant UpdateState/Depend pair nodes caused by inline.
 // Convert:
 //    x1 = Depend(x, u)
@@ -280,7 +301,8 @@ AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNode
   if (IsPrimitiveCNode(attach, prim::kPrimPartial)) {
     return EliminateUpdateStateOnlyUsedNode(update_state_node, attach);
   }
-  if (IsPrimitiveCNode(attach, prim::kPrimLoad)) {
+  const bool attach_is_load = IsPrimitiveCNode(attach, prim::kPrimLoad);
+  if (attach_is_load) {
     auto new_node = EliminateUpdateStateOnlyUsedNode(update_state_node, attach);
     if (new_node != nullptr) {
       return new_node;
@@ -288,7 +310,8 @@ AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNode
     // We should continue check when useless Load not found,
     // since GetLoadsFromUpdateState() also need to check Load.
   }
-  if (IsPrimitiveCNode(attach, prim::kPrimMakeTuple)) {
+  const bool attach_is_tuple = IsPrimitiveCNode(attach, prim::kPrimMakeTuple);
+  if (attach_is_tuple) {
     auto new_node = EliminateMakeTupleWithDeadNode(update_state_node, attach->cast<CNodePtr>());
     if (new_node != nullptr) {
       return new_node;
@@ -299,6 +322,10 @@ AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNode
   std::vector<CNodePtr> loads;
   if (GetLoadsFromUpdateState(update_state_node, &loads) > 1 && loads.size() > 1) {
     return EliminateUpdateStateForLoads(update_state_node, loads);
+  }
+  // Eliminate UpdateStates that attaches a no-side-effect node.
+  if (!attach_is_load && !attach_is_tuple) {
+    return EliminateUpdateStateForPureNode(update_state_node, attach);
   }
   return nullptr;
 }
