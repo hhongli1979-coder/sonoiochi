@@ -746,7 +746,6 @@ void DfGraphConvertor::GetCaseNodeInput(const CNodePtr node, const CNodePtr inpu
   for (size_t i = 1; i < node->inputs().size(); i++) {
     case_inputs.emplace_back(node->input(i));
   }
-  std::shared_ptr<std::vector<DfGraph>> branches = std::make_shared<std::vector<DfGraph>>();
   auto bnode = input_node->input(2)->cast<CNodePtr>();
 
   for (size_t i = 1; i < bnode->inputs().size(); i++) {
