@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,15 +14,21 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_CONTROL_DEPEND_H_
-#define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_CONTROL_DEPEND_H_
+#ifndef MINDSPORE_CCSRC_PIPELINE_JIT_PARSE_AUTO_MONAD_H_
+#define MINDSPORE_CCSRC_PIPELINE_JIT_PARSE_AUTO_MONAD_H_
+
+#include <string>
+#include <memory>
 
 #include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "base/effect_info.h"
 
-namespace mindspore {
-namespace opt {
-// Automatically adding control depend based on effect order and side effect analysis.
-void AddControlDepend(const FuncGraphPtr &graph);
-}  // namespace opt
-}  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_CONTROL_DEPEND_H_
+namespace mindspore::pipeline {
+
+// Run auto-monad, handle side-effects, called from frontend pipeline.
+bool AutoMonad(const FuncGraphPtr &func_graph);
+
+}  // namespace mindspore::pipeline
+
+#endif  // MINDSPORE_CCSRC_PIPELINE_JIT_PARSE_AUTO_MONAD_H_
