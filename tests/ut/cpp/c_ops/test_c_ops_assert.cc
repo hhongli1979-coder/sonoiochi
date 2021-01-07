@@ -34,6 +34,7 @@ class TestAssert : public UT::Common {
 TEST_F(TestAssert, test_cops_assert1) {
   auto assert = std::make_shared<Assert>();
   assert->Init(3);
+  EXPECT_EQ(assert->get_summarize(), 3);
   std::vector<tensor::TensorPtr> inputs_ = {TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1})};
   std::vector<bool> condition_ = {true};
   auto condition = MakeValue(condition_);
@@ -58,4 +59,5 @@ TEST_F(TestAssert, test_cops_assert1) {
   MS_EXCEPTION_IF_NULL(data_type);
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
 }
+
 }  // namespace mindspore
