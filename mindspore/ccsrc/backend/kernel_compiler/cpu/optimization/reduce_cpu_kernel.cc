@@ -32,11 +32,11 @@ constexpr size_t kReduceTypeProd = 5;
 constexpr size_t kReduceTypeSumSquare = 6;
 constexpr size_t kReduceTypeSumASum = 7;
 constexpr size_t kReduceTypeSumAll = 8;
-//const size_t kMaxDim = 100;
+// const size_t kMaxDim = 100;
 
-static std::map<std::string, int> reduce_types_map_ = {
-  {"ReduceMax", 1}, {"ReduceMean", 2}, {"ReduceSum", 3}, {"ReduceMin", 4}, {"ReduceProd", 5},
-  {"ReduceSumSquare", 6}, {"ReduceASum", 7}, {"ReduceAll", 8}};
+static std::map<std::string, int> reduce_types_map_ = {{"ReduceMax", 1},  {"ReduceMean", 2}, {"ReduceSum", 3},
+                                                       {"ReduceMin", 4},  {"ReduceProd", 5}, {"ReduceSumSquare", 6},
+                                                       {"ReduceASum", 7}, {"ReduceAll", 8}};
 
 void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
@@ -86,8 +86,8 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   }
   ctx_ = session::Context::GetInstance();
   thread_count_ = ctx_->GetThreadCount();
-  shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0); //axes_ = shape_
-  MS_LOG(INFO) << "shape:" << shape_; //
+  shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);  // axes_ = shape_
+  MS_LOG(INFO) << "shape:" << shape_;                     //
   if (shape_.empty()) {
     shape_.push_back(1);
   }
@@ -112,7 +112,7 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   reduce_param_->coeff = 1.0;
   MS_LOG(INFO) << "shape1:" << shape_;
   auto ret = CheckParameter(kernel_node);
-//  reduce_param_->num_axes_ = axis_.size();
+  //  reduce_param_->num_axes_ = axis_.size();
   MS_LOG(INFO) << "shape:2" << shape_;
   if (ret != RET_OK) {
     MS_LOG(EXCEPTION) << "Reduce initialization failed";
@@ -133,7 +133,7 @@ void ReduceCPUKernel::CalculateInnerOuterSize() {
   outer_sizes_.clear();
   inner_sizes_.clear();
   axis_sizes_.clear();
-//  auto tmp_shape = in_tensors_.at(0)->shape();
+  //  auto tmp_shape = in_tensors_.at(0)->shape();
   auto tmp_shape = shape_;
   for (auto i = 0; i < reduce_param_->num_axes_; ++i) {
     int axis = axis_[i];
@@ -199,13 +199,13 @@ void ReduceCPUKernel::FreeTmpBuffer() {
     }
   }
   data_buffers_.clear();
-  if(reduce_param_!= nullptr) {
+  if (reduce_param_ != nullptr) {
     free(reduce_param_);
     reduce_param_ = nullptr;
   }
 }
 
-void ReduceCPUKernel::HandleASumAndSumSquare(void* input, int num) {
+void ReduceCPUKernel::HandleASumAndSumSquare(void *input, int num) {
   if (data_type_ == kNumberTypeBool) {
     return;
   }
@@ -280,11 +280,11 @@ bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
                              const std::vector<kernel::AddressPtr> & /*workspaces*/,
                              const std::vector<kernel::AddressPtr> &outputs) {
   auto t1 = std::chrono::steady_clock::now();
-//  size_t out_float_size = left_dims_ * sizeof(float);
-//  size_t in_float_size = stride_ * out_float_size;
-//  if (inputs[0]->size != in_float_size || outputs[0]->size != out_float_size) {
-//    MS_LOG(EXCEPTION) << "invalid input or output data size!";
-//  }
+  size_t out_float_size = left_dims_ * sizeof(float);
+  size_t in_float_size = stride_ * out_float_size;
+  if (inputs[0]->size != in_float_size || outputs[0]->size != out_float_size) {
+    MS_LOG(EXCEPTION) << "invalid input or output data size!";
+  }
   src_data_ = inputs[0]->addr;
   dst_data_ = outputs[0]->addr;
   int in_size = inputs[0]->size;
@@ -313,7 +313,7 @@ bool ReduceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     }
   }
   auto t2 = std::chrono::steady_clock::now();
-  MS_LOG(INFO) << "Reduce cost time" << std::chrono::duration<double,std::micro>(t2-t1).count();
+  MS_LOG(INFO) << "Reduce cost time" << std::chrono::duration<double, std::micro>(t2 - t1).count();
   return true;
 }
 
@@ -324,7 +324,7 @@ int ReduceCPUKernel::CalculateCoeffOutput(void *output, int num) {
   if (output == nullptr) {
     return RET_NULL_PTR;
   }
-  float* out_data = reinterpret_cast<float *>(output);
+  float *out_data = reinterpret_cast<float *>(output);
   for (int i = 0; i < num; ++i) {
     out_data[i] *= reduce_param_->coeff;
   }
@@ -339,18 +339,21 @@ int ReduceCPUKernel::CheckParameter(const CNodePtr &kernel_node) {
     reduce_param_->num_axes_ = attr_axis_me.size();
     (void)std::transform(attr_axis_me.begin(), attr_axis_me.end(), std::back_inserter(attr_axis),
                          [](const int64_t &value) { return static_cast<int>(value); });
-    MS_LOG(INFO)<<"attr_axis:"<<attr_axis;
+    MS_LOG(INFO) << "attr_axis:" << attr_axis;
     size_t input_rank = shape_.size();
-    MS_LOG(INFO)<<"input_rank:"<<input_rank;
+    MS_LOG(INFO) << "input_rank:" << input_rank;
     if (static_cast<size_t>(reduce_param_->num_axes_) > input_rank) {
-      MS_LOG(ERROR) << "Reduce op invalid num of reduce axes " << reduce_param_->num_axes_ << " larger than input rank " << input_rank;
+      MS_LOG(ERROR) << "Reduce op invalid num of reduce axes " << reduce_param_->num_axes_ << " larger than input rank "
+                    << input_rank;
       return RET_ERROR;
     }
     if (reduce_param_->num_axes_ > REDUCE_MAX_AXES_NUM) {
-      MS_LOG(ERROR) << "Reduce axes number " << reduce_param_->num_axes_ << " is larger than the max number " << REDUCE_MAX_AXES_NUM;
+      MS_LOG(ERROR) << "Reduce axes number " << reduce_param_->num_axes_ << " is larger than the max number "
+                    << REDUCE_MAX_AXES_NUM;
       return RET_ERROR;
     }
-    for (size_t i = 0; i <  static_cast<size_t>(reduce_param_->num_axes_); ++i) {
+    MS_LOG(INFO) << "reduce_param_->num_axes_:" << reduce_param_->num_axes_;
+    for (size_t i = 0; i < static_cast<size_t>(reduce_param_->num_axes_); ++i) {
       if (attr_axis[i] < -static_cast<int>(input_rank) || attr_axis[i] >= static_cast<int>(input_rank)) {
         MS_LOG(ERROR) << "Reduce got invalid axis " << attr_axis[i] << ", axis should be in ["
                       << -static_cast<int>(input_rank) << ", " << input_rank - 1 << "].";
@@ -375,21 +378,21 @@ int ReduceCPUKernel::CheckParameter(const CNodePtr &kernel_node) {
       }
       reduce_param_->num_axes_ = static_cast<int>(input_rank);
     }
-//    else {
-//      for (auto axis : attr_axis) {
-//        while (axis < 0) {
-//          axis += SizeToInt(shape_.size());
-//        }
-//        if (IntToSize(axis) >= (shape_.size())) {
-//          MS_LOG(EXCEPTION) << "axis value is oversize.";
-//        }
-//        axis_.push_back(IntToSize(axis));
-//      }
-//    }
+    //    else {
+    //      for (auto axis : attr_axis) {
+    //        while (axis < 0) {
+    //          axis += SizeToInt(shape_.size());
+    //        }
+    //        if (IntToSize(axis) >= (shape_.size())) {
+    //          MS_LOG(EXCEPTION) << "axis value is oversize.";
+    //        }
+    //        axis_.push_back(IntToSize(axis));
+    //      }
+    //    }
   } else if (axis_addr->isa<Int64Imm>()) {
-    MS_LOG(INFO)<<"axis_addr is Int64Imm";
+    MS_LOG(INFO) << "axis_addr is Int64Imm";
     int axis = static_cast<int64_t>(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS));
-    MS_LOG(INFO)<<"axis:"<<axis;
+    MS_LOG(INFO) << "axis:" << axis;
     while (axis < 0) {
       axis += SizeToInt(shape_.size());
     }
