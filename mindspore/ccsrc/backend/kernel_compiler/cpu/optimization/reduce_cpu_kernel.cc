@@ -112,7 +112,7 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   reduce_param_->coeff = 1.0;
   MS_LOG(INFO) << "shape1:" << shape_;
   auto ret = CheckParameter(kernel_node);
-  reduce_param_->num_axes_ = axis_.size();
+//  reduce_param_->num_axes_ = axis_.size();
   MS_LOG(INFO) << "shape:2" << shape_;
   if (ret != RET_OK) {
     MS_LOG(EXCEPTION) << "Reduce initialization failed";
@@ -371,7 +371,7 @@ int ReduceCPUKernel::CheckParameter(const CNodePtr &kernel_node) {
     }
     if (attr_axis.empty()) {
       for (size_t i = 0; i < input_rank; ++i) {
-        axis_[i] = i;
+        axis_.push_back(i);
       }
       reduce_param_->num_axes_ = static_cast<int>(input_rank);
     }
@@ -397,6 +397,7 @@ int ReduceCPUKernel::CheckParameter(const CNodePtr &kernel_node) {
       MS_LOG(EXCEPTION) << "axis value is oversize.";
     }
     axis_.push_back(axis);
+    reduce_param_->num_axes_ = axis_.size();
   } else {
     MS_LOG(EXCEPTION) << "Attribute axis type is invalid.";
   }
