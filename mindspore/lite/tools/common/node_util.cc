@@ -26,15 +26,15 @@ namespace mindspore {
 namespace lite {
 static const std::vector<schema::PrimitiveType> nhwcOpList = {
 #ifdef SUPPORT_TRAIN
-  schema::PrimitiveType_Conv2DGradFilter,
-  schema::PrimitiveType_Conv2DGradInput,
+  schema::PrimitiveType_Conv2DBackpropFilterFusion,
+  schema::PrimitiveType_Conv2DBackpropInputFusion,
   schema::PrimitiveType_GroupConv2DGradInput,
   schema::PrimitiveType_PoolingGrad,
   schema::PrimitiveType_BiasGrad,
   schema::PrimitiveType_BNGrad,
   schema::PrimitiveType_ActivationGrad,
   schema::PrimitiveType_ApplyMomentum,
-  schema::PrimitiveType_Sgd,
+  schema::PrimitiveType_SGD,
   schema::PrimitiveType_Adam,
 #endif
   schema::PrimitiveType_Conv2D,
@@ -47,29 +47,29 @@ static const std::vector<schema::PrimitiveType> nhwcOpList = {
   schema::PrimitiveType_Resize,
   schema::PrimitiveType_BatchNorm,
   schema::PrimitiveType_FusedBatchNorm,
-  schema::PrimitiveType_PReLU,
+  schema::PrimitiveType_PReLUFusion,
   schema::PrimitiveType_BiasAdd,
   schema::PrimitiveType_InstanceNorm,
   schema::PrimitiveType_SpaceToDepth,
   schema::PrimitiveType_DepthToSpace,
-  schema::PrimitiveType_TopK};
+  schema::PrimitiveType_TopKFusion};
 
 static const std::vector<schema::PrimitiveType> nhwcOpAllInputList = {
 #ifdef SUPPORT_TRAIN
-  schema::PrimitiveType_PoolingGrad, schema::PrimitiveType_ActivationGrad, schema::PrimitiveType_Conv2DGradFilter,
-  schema::PrimitiveType_BNGrad
+  schema::PrimitiveType_PoolingGrad, schema::PrimitiveType_ActivationGrad,
+  schema::PrimitiveType_Conv2DBackpropFilterFusion, schema::PrimitiveType_BNGrad
 #endif
 };
 
 static const std::vector<schema::PrimitiveType> fp32FullOpList = {
-  schema::PrimitiveType_Concat, schema::PrimitiveType_Add,
+  schema::PrimitiveType_Concat, schema::PrimitiveType_AddFusion,
   schema::PrimitiveType_Floor};  // fp32 ops support C4 and nhwc in fp32
 
 static const std::vector<schema::PrimitiveType> int8NeedNhwcOpList = {};
 
 static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveType_Conv2D,
                                                               schema::PrimitiveType_DepthwiseConv2D,
-                                                              schema::PrimitiveType_Add,
+                                                              schema::PrimitiveType_AddFusion,
                                                               schema::PrimitiveType_Transpose,
                                                               schema::PrimitiveType_AvgPoolFusion,
                                                               schema::PrimitiveType_MaxPoolFusion,
@@ -79,19 +79,19 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_Activation,
                                                               schema::PrimitiveType_Resize,
                                                               schema::PrimitiveType_FullConnection,
-                                                              schema::PrimitiveType_ArgMax,
-                                                              schema::PrimitiveType_ArgMin,
+                                                              schema::PrimitiveType_ArgMaxFusion,
+                                                              schema::PrimitiveType_ArgMinFusion,
                                                               schema::PrimitiveType_BatchNorm,
                                                               schema::PrimitiveType_FusedBatchNorm,
                                                               schema::PrimitiveType_BiasAdd,
-                                                              schema::PrimitiveType_Div,
-                                                              schema::PrimitiveType_Mul,
+                                                              schema::PrimitiveType_DivFusion,
+                                                              schema::PrimitiveType_MulFusion,
                                                               schema::PrimitiveType_Slice,
                                                               schema::PrimitiveType_Split,
                                                               schema::PrimitiveType_Squeeze,
-                                                              schema::PrimitiveType_Sub,
+                                                              schema::PrimitiveType_SubFusion,
                                                               schema::PrimitiveType_StridedSlice,
-                                                              schema::PrimitiveType_TopK,
+                                                              schema::PrimitiveType_TopKFusion,
                                                               schema::PrimitiveType_Unsqueeze,
                                                               schema::PrimitiveType_MatMul,
                                                               schema::PrimitiveType_Pad,
@@ -119,7 +119,7 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_DepthToSpace,
                                                               schema::PrimitiveType_Power,
                                                               schema::PrimitiveType_GatherNd,
-                                                              schema::PrimitiveType_LeakyReLU,
+                                                              schema::PrimitiveType_LeakyRelu,
                                                               schema::PrimitiveType_Gather,
                                                               schema::PrimitiveType_Equal,
                                                               schema::PrimitiveType_NotEqual,
@@ -133,19 +133,19 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_PriorBox,
                                                               schema::PrimitiveType_QuantDTypeCast,
                                                               schema::PrimitiveType_LayerNorm,
-                                                              schema::PrimitiveType_L2Norm};
+                                                              schema::PrimitiveType_L2NormalizeFusion};
 
 static const std::vector<schema::PrimitiveType> needInsertOpList = {
 #ifdef SUPPORT_TRAIN
-  schema::PrimitiveType_Eltwise, schema::PrimitiveType_Activation,   schema::PrimitiveType_Concat,
-  schema::PrimitiveType_Power,   schema::PrimitiveType_StridedSlice, schema::PrimitiveType_Split,
-  schema::PrimitiveType_Slice,   schema::PrimitiveType_Crop,         schema::PrimitiveType_Mul,
-  schema::PrimitiveType_Add
+  schema::PrimitiveType_Eltwise,  schema::PrimitiveType_Activation,   schema::PrimitiveType_Concat,
+  schema::PrimitiveType_Power,    schema::PrimitiveType_StridedSlice, schema::PrimitiveType_Split,
+  schema::PrimitiveType_Slice,    schema::PrimitiveType_Crop,         schema::PrimitiveType_MulFusion,
+  schema::PrimitiveType_AddFusion
 #else
-  schema::PrimitiveType_Eltwise, schema::PrimitiveType_Activation,   schema::PrimitiveType_Concat,
-  schema::PrimitiveType_Power,   schema::PrimitiveType_StridedSlice, schema::PrimitiveType_Add,
-  schema::PrimitiveType_Split,   schema::PrimitiveType_Slice,        schema::PrimitiveType_Crop,
-  schema::PrimitiveType_Mul,     schema::PrimitiveType_Maximum
+  schema::PrimitiveType_Eltwise,   schema::PrimitiveType_Activation,   schema::PrimitiveType_Concat,
+  schema::PrimitiveType_Power,     schema::PrimitiveType_StridedSlice, schema::PrimitiveType_AddFusion,
+  schema::PrimitiveType_Split,     schema::PrimitiveType_Slice,        schema::PrimitiveType_Crop,
+  schema::PrimitiveType_MulFusion, schema::PrimitiveType_Maximum
 #endif
 };
 

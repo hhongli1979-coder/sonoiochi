@@ -28,10 +28,9 @@ template <typename T>
 void CopyAttrForArgMinMax(T *left, T *right) {
   MS_ASSERT(left != null && right != nullptr);
   left->axis = right->axis;
-  left->outMaxValue = right->outMaxValue;
-  left->axisType = right->axisType;
-  left->keepDims = right->keepDims;
-  left->topK = right->topK;
+  left->out_max_value = right->out_max_value;
+  left->keep_dims = right->keep_dims;
+  left->top_k = right->top_k;
 }
 }  // namespace
 
@@ -53,7 +52,8 @@ bool MindirInputAdjustOpPass::CheckCNodeIsArgMinMax(const CNodePtr &cnode) {
   }
   auto prim = prim_c->primitiveT();
   MS_ASSERT(prim != nullptr);
-  return prim->value.type == schema::PrimitiveType_ArgMax || prim->value.type == schema::PrimitiveType_ArgMin;
+  return prim->value.type == schema::PrimitiveType_ArgMaxFusion ||
+         prim->value.type == schema::PrimitiveType_ArgMinFusion;
 }
 
 int MindirInputAdjustOpPass::AdjustArgMinMaxInputs(std::vector<AnfNodePtr> *inputs, bool index_or_value) {
@@ -78,10 +78,10 @@ int MindirInputAdjustOpPass::AdjustArgMinMaxInputs(std::vector<AnfNodePtr> *inpu
   auto prim = prim_c->primitiveT();
   MS_ASSERT(prim != nullptr && prim->value.value != nullptr);
   auto attr = prim->value.value;
-  if (prim->value.type == schema::PrimitiveType_ArgMax) {
-    reinterpret_cast<schema::ArgMaxT *>(attr)->outMaxValue = index_or_value;
-  } else if (prim->value.type == schema::PrimitiveType_ArgMin) {
-    reinterpret_cast<schema::ArgMinT *>(attr)->outMaxValue = index_or_value;
+  if (prim->value.type == schema::PrimitiveType_ArgMaxFusion) {
+    reinterpret_cast<schema::ArgMaxFusionT *>(attr)->out_max_value = index_or_value;
+  } else if (prim->value.type == schema::PrimitiveType_ArgMinFusion) {
+    reinterpret_cast<schema::ArgMinFusionT *>(attr)->out_max_value = index_or_value;
   }
   return lite::RET_OK;
 }
@@ -108,15 +108,17 @@ int MindirInputAdjustOpPass::CopyPrimitiveCForArgMinMax(std::vector<AnfNodePtr> 
   auto prim = prim_c->primitiveT();
   MS_ASSERT(prim != nullptr && prim->value.value != nullptr);
   auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (prim->value.type == schema::PrimitiveType_ArgMax) {
-    primitive->value.type = schema::PrimitiveType_ArgMax;
-    auto attr = std::make_unique<schema::ArgMaxT>();
-    CopyAttrForArgMinMax<schema::ArgMaxT>(attr.get(), reinterpret_cast<schema::ArgMaxT *>(prim->value.value));
+  if (prim->value.type == schema::PrimitiveType_ArgMaxFusion) {
+    primitive->value.type = schema::PrimitiveType_ArgMaxFusion;
+    auto attr = std::make_unique<schema::ArgMaxFusionT>();
+    CopyAttrForArgMinMax<schema::ArgMaxFusionT>(attr.get(),
+                                                reinterpret_cast<schema::ArgMaxFusionT *>(prim->value.value));
     primitive->value.value = attr.release();
   } else {
-    primitive->value.type = schema::PrimitiveType_ArgMin;
-    auto attr = std::make_unique<schema::ArgMinT>();
-    CopyAttrForArgMinMax<schema::ArgMinT>(attr.get(), reinterpret_cast<schema::ArgMinT *>(prim->value.value));
+    primitive->value.type = schema::PrimitiveType_ArgMinFusion;
+    auto attr = std::make_unique<schema::ArgMinFusionT>();
+    CopyAttrForArgMinMax<schema::ArgMinFusionT>(attr.get(),
+                                                reinterpret_cast<schema::ArgMinFusionT *>(prim->value.value));
     primitive->value.value = attr.release();
   }
   auto primitive_c = PrimitiveC::Create(primitive.release());

@@ -33,9 +33,8 @@ TEST_F(TestTfliteParserUnstack, OpType) {
 }
 
 TEST_F(TestTfliteParserUnstack, AttrValue) {
-  ASSERT_NE(meta_graph->nodes.front()->primitive->value.AsUnstack(), nullptr);
-  auto val = meta_graph->nodes.front()->primitive->value.AsUnstack();
-  ASSERT_EQ(val->num, 5);
+  ASSERT_NE(meta_graph->nodes.front()->primitive->value.AsUnpack(), nullptr);
+  auto val = meta_graph->nodes.front()->primitive->value.AsUnpack();
   ASSERT_EQ(val->axis, 1);
 }
 }  // namespace mindspore

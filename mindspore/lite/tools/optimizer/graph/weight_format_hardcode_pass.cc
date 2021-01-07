@@ -207,7 +207,7 @@ bool WeightFormatHardCodePass::Run(const FuncGraphPtr &graph) {
     auto type = opt::GetCNodeType(node);
     if (type != schema::PrimitiveType_Conv2D && type != schema::PrimitiveType_DepthwiseConv2D &&
 #ifdef SUPPORT_TRAIN
-        ((type != schema::PrimitiveType_Conv2DGradInput) || (fmk_type != FmkType_MS)) &&
+        ((type != schema::PrimitiveType_Conv2DBackpropInputFusion) || (fmk_type != FmkType_MS)) &&
         ((type != schema::PrimitiveType_GroupConv2DGradInput) || (fmk_type != FmkType_MS)) &&
 #endif
         type != schema::PrimitiveType_DeConv2D && type != schema::PrimitiveType_DeDepthwiseConv2D) {

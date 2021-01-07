@@ -97,26 +97,6 @@ table Conv2DFusion {
     activation_type: ActivationType = 0;
 }
 
-table Adder {
-    format: Format = 0;
-    group: int;
-    channelIn: int;
-    channelOut: int;
-    kernelW: int;
-    kernelH: int;
-    strideW: int;
-    strideH: int;
-    padMode: PadMode;
-    padUp: int;
-    padDown: int;
-    padLeft: int;
-    padRight: int;
-    dilateW: int;
-    dilateH: int;
-    hasBias: bool = false;
-    activationType: ActivationType = 0;
-}
-
 table AdderFusion {
     format: Format = 0;
     kernel_size: [long];
@@ -128,27 +108,6 @@ table AdderFusion {
     in_channel: long;
     out_channel: long;
     activation_type: ActivationType = 0;
-}
-
-table Conv2DGradFilter {
-    format: Format = 0;
-    group: int;
-    channelIn: int;
-    channelOut: int;
-    kernelW: int;
-    kernelH: int;
-    strideW: int;
-    strideH: int;
-    padMode: PadMode;
-    padUp: int;
-    padDown: int;
-    padLeft: int;
-    padRight: int;
-    dilateW: int;
-    dilateH: int;
-    hasBias: bool = false;  // DEPRECATED
-    filter_shape: [int];  // DEPRECATED
-    activationType: ActivationType = 0;
 }
 
 table Conv2DBackpropFilterFusion {
@@ -163,27 +122,6 @@ table Conv2DBackpropFilterFusion {
     in_channel: long;
     out_channel: long;
     activation_type: ActivationType = 0;
-}
-
-table Conv2DGradInput {
-    format: Format = 0;
-    group: int;
-    channelIn: int;
-    channelOut: int;
-    kernelW: int;
-    kernelH: int;
-    strideW: int;
-    strideH: int;
-    padMode: PadMode;
-    padUp: int;
-    padDown: int;
-    padLeft: int;
-    padRight: int;
-    dilateW: int;
-    dilateH: int;
-    hasBias: bool = false;  // DEPRECATED
-    input_shape: [int];  // DEPRECATED
-    activationType: ActivationType = 0;
 }
 
 table Conv2DBackpropInputFusion {
@@ -220,7 +158,6 @@ table GroupConv2DGradInput {
 table FusedBatchNorm {
     epsilon: float = 0.00001;   // eg. epsilon=0.001
     momentum: float = 0.9;
-    spatial: int = 1;
 }
 
 //table FusedBatchNorm {
@@ -415,12 +352,6 @@ table FullConnection {
     activation_type: ActivationType = 0;
 }
 
-// Mean(input_tensor, axis, keep_dims)
-table Mean {  // DEPRECATED
-    axis: [int];
-    keepDims: bool = false;
-}
-
 table DeConv2D {
     format: Format = 0;
     group: int;
@@ -490,30 +421,16 @@ table Eltwise {
     mode: EltwiseMode;
 }
 
-table Add {
-    activationType: ActivationType = 0;
-}
 table AddFusion {
     activation_type: ActivationType = 0;
-}
-
-table Sub {
-    activationType: ActivationType = 0;
 }
 
 table SubFusion {
     activation_type: ActivationType = 0;
 }
 
-table Mul {
-    activationType: ActivationType = 0;
-}
 table MulFusion {
-    activationType: ActivationType = 0;
-}
-
-table Div {
-    activationType: ActivationType = 0;
+    activation_type: ActivationType = 0;
 }
 
 table DivFusion {
@@ -577,12 +494,6 @@ table Neg {
 table NegGrad {
 }
 
-table Exp {
-    base : float = -1.0;
-    scale : float = 1.0;
-    shift : float = 0.0;
-}
-
 table ExpFusion {
     base : float = -1.0;
     scale : float = 1.0;
@@ -632,21 +543,6 @@ table PowerGrad {
     scale: float;
     shift: float;
 }
-table ArgMax {
-    axis: int;
-    outMaxValue: bool;
-    topK: int = 1;
-    keepDims: bool;
-    axisType: int;
-}
-
-table ArgMin {
-    axis: int;
-    outMaxValue: bool;
-    topK: int = 1;
-    keepDims: bool;
-    axisType: int;
-}
 
 table ArgMaxFusion {
     axis: int;
@@ -676,18 +572,9 @@ table MatMul {
     transpose_b : bool = false;
 }
 
-table PReLU {
-    channelShared : bool = false;
-    slope: [float];
-}
-
 table PReLUFusion {
     channel_shared : bool = false;
     slope: [float];
-}
-
-table LeakyReLU {
-    negativeSlope: float;
 }
 
 table LeakyRelu {
@@ -730,11 +617,6 @@ table Range {
 table ExpandDims {
 }
 
-table Tile {
-    multiples: [int];
-    dims: [int];
-}
-
 table TileFusion {
     dims: [long];
 }
@@ -760,10 +642,6 @@ table Split {
 table Crop {
     axis : long;
     offsets : [long];
-}
-
-table Permute {  // DEPRECATED
-    order: [long];
 }
 
 table Clip {
@@ -829,10 +707,6 @@ table LocalResponseNormalization {
 }
 
 table ZerosLike {
-}
-
-table TopK {
-    sorted : bool = true;
 }
 
 table TopKFusion {
@@ -902,11 +776,6 @@ table BatchToSpaceND {
 table AddN {
 }
 
-
-table EmbeddingLookup {
-    maxNorm: float = 0.0;
-}
-
 table EmbeddingLookupFusion {
     max_norm: float = 0.0;
 }
@@ -927,11 +796,6 @@ table FloorMod {
 table Mod {
 }
 
-table L2Norm {
-    axis: [int];
-    epsilon: float;
-    activationType: ActivationType = 0;
-}
 table L2NormalizeFusion {
     axis: [long];
     epsilon: float;
@@ -964,10 +828,6 @@ table TfReduce {
     type: ReduceType = 7;
 }
 
-table Reverse {
-    axis: [int];
-}
-
 table ReverseV2 {
     axis: [long];
 }
@@ -984,10 +844,6 @@ table ScatterND {
 table Unique {
 }
 
-table Unstack {
-    num: int;   // deprecated
-    axis: int;
-}
 table Unpack {
     axis: long;    
 }
@@ -1023,12 +879,6 @@ table ApplyMomentum {
     use_nesterov: bool;
     use_locking: bool;
     gradient_scale: float;
-}
-
-table Sgd {
-    nesterov: bool;
-    dampening: float;
-    weight_decay: float;
 }
 
 table SGD {

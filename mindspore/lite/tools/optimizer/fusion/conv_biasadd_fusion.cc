@@ -45,7 +45,7 @@ bool IsConvExtendNode(const BaseRef &n) {
 bool IsAddNode(const BaseRef &n) {
   if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
     auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_Add || type == schema::PrimitiveType_BiasAdd;
+    return type == schema::PrimitiveType_AddFusion || type == schema::PrimitiveType_BiasAdd;
   }
   return false;
 }
@@ -171,7 +171,7 @@ const AnfNodePtr ConvBiasaddFusion::Process(const FuncGraphPtr &func_graph, cons
   if (CheckIfCNodeIsNull(add_node) != lite::RET_OK || CheckInputSize(add_node, kAddInputsLength) != lite::RET_OK) {
     return nullptr;
   }
-  if (GetCNodeType(add_node) == schema::PrimitiveType_Add) {
+  if (GetCNodeType(add_node) == schema::PrimitiveType_AddFusion) {
     auto primitive_c = GetValueNode<std::shared_ptr<lite::PrimitiveC>>(add_node->input(0));
     MS_ASSERT(utils::isa<std::shared_ptr<mindspore::lite::Add>>(primitive_c));
     auto primc = utils::cast<std::shared_ptr<mindspore::lite::Add>>(primitive_c);

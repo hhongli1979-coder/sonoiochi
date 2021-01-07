@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "src/ops/tile.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/tile_fp32.h"
@@ -22,37 +20,29 @@
 namespace mindspore {
 namespace lite {
 
-OpParameter *PopulateTileParameter(const mindspore::lite::PrimitiveC *primitive) {
+OpParameter *PopulateTileParameter(const void *prim) {
   TileParameter *tile_param = reinterpret_cast<TileParameter *>(malloc(sizeof(TileParameter)));
   if (tile_param == nullptr) {
     MS_LOG(ERROR) << "malloc TileParameter failed.";
     return nullptr;
   }
   memset(tile_param, 0, sizeof(TileParameter));
-  tile_param->op_parameter_.type_ = primitive->Type();
-  auto param = reinterpret_cast<mindspore::lite::Tile *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-#ifdef SUPPORT_TRAIN
-  auto multiples = param->GetMultiples();
-  tile_param->in_dim_ = multiples.size();
-  for (int i = 0; i < tile_param->in_dim_; ++i) {
-    tile_param->multiples_[i] = multiples[i];
-  }
-#else
-  auto dims = param->GetDims();
-  auto multiples = param->GetMultiples();
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  auto value = primitive->value_as_TileFusion();
+  tile_param->op_parameter_.type_ = primitive->value_type();
+  auto dims = value->dims();
   for (size_t i = 0; i < kDimension_4d; ++i) {
-    tile_param->multiples_[i] = 1;
+    tile_param->dims_[i] = i;
   }
-  if (!dims.empty() && !multiples.empty()) {
-    for (size_t i = 0; i < dims.size(); ++i) {
-      tile_param->multiples_[dims[i]] = multiples[i];
+  if (dims->size() != 0) {
+    for (size_t i = 0; i < dims->size(); ++i) {
+      tile_param->dims_[i] = static_cast<int>(dims->Get(i));
     }
   }
-#endif
   return reinterpret_cast<OpParameter *>(tile_param);
 }
 
-Registry TileParameterRegistry(schema::PrimitiveType_Tile, PopulateTileParameter);
+Registry TileParameterRegistry(schema::PrimitiveType_TileFusion, PopulateTileParameter, SCHEMA_CUR);
 
 }  // namespace lite
 }  // namespace mindspore

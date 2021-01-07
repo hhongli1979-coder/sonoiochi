@@ -142,7 +142,7 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite
   return RET_OK;
 }
 
-static RegistryInferShape g_TopkInferShape(mindspore::schema::PrimitiveType_TopK, SCHEMA_CUR, TopKInferShape);
+static RegistryInferShape g_TopkInferShape(mindspore::schema::PrimitiveType_TopKFusion, SCHEMA_CUR, TopKInferShape);
 static RegistryInferShape g_PoolingInferShape(mindspore::schema::PrimitiveType_Pooling, SCHEMA_CUR, PoolingInferShape);
 static RegistryInferShape g_DetectionPostProcessInferShape(mindspore::schema::PrimitiveType_DetectionPostProcess,
                                                            SCHEMA_CUR, DetectionPostProcessInferShape);
@@ -163,10 +163,10 @@ static RegistryInferShape g_Deconv2dInferShape(mindspore::schema::PrimitiveType_
 // ArithmeticInferShape);
 static RegistryInferShape g_SquaredDifferenceInferShape(mindspore::schema::PrimitiveType_SquaredDifference, SCHEMA_CUR,
                                                         ArithmeticInferShape);
-static RegistryInferShape g_AddInferShape(mindspore::schema::PrimitiveType_Add, SCHEMA_CUR, ArithmeticInferShape);
-static RegistryInferShape g_SubInferShape(mindspore::schema::PrimitiveType_Sub, SCHEMA_CUR, ArithmeticInferShape);
-static RegistryInferShape g_DivInferShape(mindspore::schema::PrimitiveType_Div, SCHEMA_CUR, ArithmeticInferShape);
-static RegistryInferShape g_MulInferShape(mindspore::schema::PrimitiveType_Mul, SCHEMA_CUR, ArithmeticInferShape);
+static RegistryInferShape g_AddInferShape(mindspore::schema::PrimitiveType_AddFusion, SCHEMA_CUR, ArithmeticInferShape);
+static RegistryInferShape g_SubInferShape(mindspore::schema::PrimitiveType_SubFusion, SCHEMA_CUR, ArithmeticInferShape);
+static RegistryInferShape g_DivInferShape(mindspore::schema::PrimitiveType_DivFusion, SCHEMA_CUR, ArithmeticInferShape);
+static RegistryInferShape g_MulInferShape(mindspore::schema::PrimitiveType_MulFusion, SCHEMA_CUR, ArithmeticInferShape);
 static RegistryInferShape g_FloorDivInferShape(mindspore::schema::PrimitiveType_FloorDiv, SCHEMA_CUR,
                                                ArithmeticInferShape);
 static RegistryInferShape g_RealDivInferShape(mindspore::schema::PrimitiveType_RealDiv, SCHEMA_CUR,
@@ -184,8 +184,8 @@ static RegistryInferShape g_FloorModInferShape(mindspore::schema::PrimitiveType_
 
 static RegistryInferShape g_SpaceToDepthInferShape(mindspore::schema::PrimitiveType_SpaceToDepth, SCHEMA_CUR,
                                                    SpaceToDepthInferShape);
-static RegistryInferShape g_Conv2dGradFilterInferShape(mindspore::schema::PrimitiveType_Conv2DGradFilter, SCHEMA_CUR,
-                                                       Conv2dGradFilterInferShape);
+static RegistryInferShape g_Conv2dGradFilterInferShape(mindspore::schema::PrimitiveType_Conv2DBackpropFilterFusion,
+                                                       SCHEMA_CUR, Conv2dGradFilterInferShape);
 static RegistryInferShape g_DedepthwiseConv2dInferShape(mindspore::schema::PrimitiveType_DeDepthwiseConv2D, SCHEMA_CUR,
                                                         DeDepthwiseConv2DInferShape);
 static RegistryInferShape g_PadInferShape(mindspore::schema::PrimitiveType_Pad, SCHEMA_CUR, PadInferShape);
@@ -229,8 +229,8 @@ static RegistryInferShape g_RfftInferShape(mindspore::schema::PrimitiveType_Rfft
 static RegistryInferShape g_CastInferShape(mindspore::schema::PrimitiveType_Cast, SCHEMA_CUR, CastInferShape);
 static RegistryInferShape g_SparseToDenseInferShape(mindspore::schema::PrimitiveType_SparseToDense, SCHEMA_CUR,
                                                     SparseToDenseInferShape);
-static RegistryInferShape g_Conv2dGradInputInferShape(mindspore::schema::PrimitiveType_Conv2DGradInput, SCHEMA_CUR,
-                                                      Conv2dGradInputInferShape);
+static RegistryInferShape g_Conv2dGradInputInferShape(mindspore::schema::PrimitiveType_Conv2DBackpropInputFusion,
+                                                      SCHEMA_CUR, Conv2dGradInputInferShape);
 static RegistryInferShape g_QuantDtypeCastInferShape(mindspore::schema::PrimitiveType_QuantDTypeCast, SCHEMA_CUR,
                                                      QuantDtypeCastInferShape);
 static RegistryInferShape g_MfccInferShape(mindspore::schema::PrimitiveType_Mfcc, SCHEMA_CUR, MfccInferShape);
@@ -259,12 +259,12 @@ static RegistryInferShape g_PoolingGradInferShape(mindspore::schema::PrimitiveTy
 static RegistryInferShape g_WhileInferShape(mindspore::schema::PrimitiveType_While, SCHEMA_CUR, WhileInferShape);
 static RegistryInferShape g_BinaryCrossEntropyInferShape(mindspore::schema::PrimitiveType_BinaryCrossEntropy,
                                                          SCHEMA_CUR, BinaryCrossEntropyInferShape);
-static RegistryInferShape g_TileInferShape(mindspore::schema::PrimitiveType_Tile, SCHEMA_CUR, TileInferShape);
-static RegistryInferShape g_EmbeddingLookupInferShape(mindspore::schema::PrimitiveType_EmbeddingLookup, SCHEMA_CUR,
-                                                      EmbeddingLookupInferShape);
+static RegistryInferShape g_TileInferShape(mindspore::schema::PrimitiveType_TileFusion, SCHEMA_CUR, TileInferShape);
+static RegistryInferShape g_EmbeddingLookupInferShape(mindspore::schema::PrimitiveType_EmbeddingLookupFusion,
+                                                      SCHEMA_CUR, EmbeddingLookupInferShape);
 static RegistryInferShape g_UnsqueezeInferShape(mindspore::schema::PrimitiveType_Unsqueeze, SCHEMA_CUR,
                                                 UnsqueezeInferShape);
-static RegistryInferShape g_MeanInferShape(mindspore::schema::PrimitiveType_Mean, SCHEMA_CUR, MeanInferShape);
+// static RegistryInferShape g_MeanInferShape(mindspore::schema::PrimitiveType_Mean, SCHEMA_CUR, MeanInferShape);
 static RegistryInferShape g_Nchw2nhwcInferShape(mindspore::schema::PrimitiveType_Nchw2Nhwc, SCHEMA_CUR,
                                                 Nchw2NhwcInferShape);
 static RegistryInferShape g_TransposeInferShape(mindspore::schema::PrimitiveType_Transpose, SCHEMA_CUR,
@@ -279,9 +279,10 @@ static RegistryInferShape g_Nhwc2nchwInferShape(mindspore::schema::PrimitiveType
                                                 Nhwc2NchwInferShape);
 static RegistryInferShape g_PowerInferShape(mindspore::schema::PrimitiveType_Power, SCHEMA_CUR, PowerInferShape);
 static RegistryInferShape g_RangeInferShape(mindspore::schema::PrimitiveType_Range, SCHEMA_CUR, RangeInferShape);
-static RegistryInferShape g_SgdInferShape(mindspore::schema::PrimitiveType_Sgd, SCHEMA_CUR, SgdInferShape);
-static RegistryInferShape g_ArgminInferShape(mindspore::schema::PrimitiveType_ArgMin, SCHEMA_CUR, ArgminInferShape);
-static RegistryInferShape g_UnstackInferShape(mindspore::schema::PrimitiveType_Unstack, SCHEMA_CUR, UnstackInferShape);
+static RegistryInferShape g_SgdInferShape(mindspore::schema::PrimitiveType_SGD, SCHEMA_CUR, SgdInferShape);
+static RegistryInferShape g_ArgminInferShape(mindspore::schema::PrimitiveType_ArgMaxFusion, SCHEMA_CUR,
+                                             ArgminInferShape);
+static RegistryInferShape g_UnstackInferShape(mindspore::schema::PrimitiveType_Unpack, SCHEMA_CUR, UnstackInferShape);
 static RegistryInferShape g_AudioSpectrogramInferShape(mindspore::schema::PrimitiveType_AudioSpectrogram, SCHEMA_CUR,
                                                        AudioSpectrogramInferShape);
 
@@ -329,7 +330,8 @@ static RegistryInferShape g_NonMaxSuppressionInferShape(mindspore::schema::Primi
                                                         NonMaxSuppressionInferShape);
 static RegistryInferShape g_CustomExtractFeaturesInferShape(mindspore::schema::PrimitiveType_CustomExtractFeatures,
                                                             SCHEMA_CUR, CustomExtractFeaturesInferShape);
-static RegistryInferShape g_ArgmaxInferShape(mindspore::schema::PrimitiveType_ArgMax, SCHEMA_CUR, ArgmaxInferShape);
+static RegistryInferShape g_ArgmaxInferShape(mindspore::schema::PrimitiveType_ArgMaxFusion, SCHEMA_CUR,
+                                             ArgmaxInferShape);
 static RegistryInferShape g_DepthwiseConv2dInferShape(mindspore::schema::PrimitiveType_DepthwiseConv2D, SCHEMA_CUR,
                                                       DepthwiseConv2dInferShape);
 static RegistryInferShape g_UniqueInferShape(mindspore::schema::PrimitiveType_Unique, SCHEMA_CUR, UniqueInferShape);

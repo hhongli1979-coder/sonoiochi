@@ -31,10 +31,10 @@ OpParameter *PopulateEltwiseParameter(const void *prim) {
   auto eltwise = primitive->value_as_Eltwise();
   switch (eltwise->mode()) {
     case schema::EltwiseMode_PROD:
-      param->op_parameter_.type_ = schema::PrimitiveType_Mul;
+      param->op_parameter_.type_ = schema::PrimitiveType_MulFusion;
       break;
     case schema::EltwiseMode_SUM:
-      param->op_parameter_.type_ = schema::PrimitiveType_Add;
+      param->op_parameter_.type_ = schema::PrimitiveType_AddFusion;
       break;
     case schema::EltwiseMode_MAXIMUM:
       param->op_parameter_.type_ = schema::PrimitiveType_Maximum;
@@ -48,6 +48,5 @@ OpParameter *PopulateEltwiseParameter(const void *prim) {
 }  // namespace
 
 Registry g_eltwiseParameterRegistry(schema::PrimitiveType_Eltwise, PopulateEltwiseParameter, SCHEMA_CUR);
-
 }  // namespace lite
 }  // namespace mindspore

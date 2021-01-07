@@ -27,7 +27,7 @@ namespace {
 bool IsMulNode(const BaseRef &n) {
   if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
     auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_Mul;
+    return type == schema::PrimitiveType_MulFusion;
   }
   return false;
 }

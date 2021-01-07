@@ -19,63 +19,64 @@
 #include "src/ops/ops_register.h"
 #endif
 
-namespace mindspore {
-namespace lite {
-#ifdef PRIMITIVE_WRITEABLE
-int Unstack::GetAxis() const { return this->primitive_->value.AsUnstack()->axis; }
+// namespace mindspore {
+// namespace lite {
+// #ifdef PRIMITIVE_WRITEABLE
+// int Unstack::GetAxis() const { return this->primitive_->value.AsUnstack()->axis; }
 
-void Unstack::SetAxis(int axis) { this->primitive_->value.AsUnstack()->axis = axis; }
+// void Unstack::SetAxis(int axis) { this->primitive_->value.AsUnstack()->axis = axis; }
 
-#else
+// #else
 
-int Unstack::GetAxis() const { return this->primitive_->value_as_Unstack()->axis(); }
-int Unstack::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
-  MS_ASSERT(nullptr != primitive);
-  MS_ASSERT(nullptr != fbb);
-  auto attr = primitive->value_as_Unstack();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "value_as_Unstack return nullptr";
-    return RET_ERROR;
-  }
-  auto val_offset = schema::CreateUnstack(*fbb, attr->num(), attr->axis());
-  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Unstack, val_offset.o);
-  fbb->Finish(prim_offset);
-  return RET_OK;
-}
+// int Unstack::GetAxis() const { return this->primitive_->value_as_Unstack()->axis(); }
+// int Unstack::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+//   MS_ASSERT(nullptr != primitive);
+//   MS_ASSERT(nullptr != fbb);
+//   auto attr = primitive->value_as_Unstack();
+//   if (attr == nullptr) {
+//     MS_LOG(ERROR) << "value_as_Unstack return nullptr";
+//     return RET_ERROR;
+//   }
+//   auto val_offset = schema::CreateUnstack(*fbb, attr->num(), attr->axis());
+//   auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Unstack, val_offset.o);
+//   fbb->Finish(prim_offset);
+//   return RET_OK;
+// }
 
-PrimitiveC *UnstackCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Unstack>(primitive); }
-// Registry UnstackRegistry(schema::PrimitiveType_Unstack, UnstackCreator);
-#endif
+// PrimitiveC *UnstackCreator(const schema::Primitive *primitive) { return
+// PrimitiveC::NewPrimitiveC<Unstack>(primitive); }
+// // Registry UnstackRegistry(schema::PrimitiveType_Unstack, UnstackCreator);
+// #endif
 
-int Unstack::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
-  auto input = inputs.at(0);
-  MS_ASSERT(input != nullptr);
-  auto input_shape = input->shape();
+// int Unstack::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
+//   auto input = inputs.at(0);
+//   MS_ASSERT(input != nullptr);
+//   auto input_shape = input->shape();
 
-  auto axis = GetAxis() < 0 ? GetAxis() + input_shape.size() : GetAxis();
-  if (axis < 0 || axis >= input_shape.size()) {
-    MS_LOG(ERROR) << "Invalid axis " << GetAxis();
-    return RET_PARAM_INVALID;
-  }
-  for (auto &out : outputs) {
-    MS_ASSERT(out != nullptr);
-    out->set_data_type(input->data_type());
-    out->set_format(input->format());
-  }
-  if (!infer_flag()) {
-    return RET_INFER_INVALID;
-  }
-  std::vector<int> output_shape;
-  for (size_t i = 0; i < input_shape.size(); ++i) {
-    if (i != axis) {
-      output_shape.push_back(input_shape.at(i));
-    }
-  }
-  for (auto &out : outputs) {
-    MS_ASSERT(out != nullptr);
-    out->set_shape(output_shape);
-  }
-  return RET_OK;
-}
-}  // namespace lite
-}  // namespace mindspore
+//   auto axis = GetAxis() < 0 ? GetAxis() + input_shape.size() : GetAxis();
+//   if (axis < 0 || axis >= input_shape.size()) {
+//     MS_LOG(ERROR) << "Invalid axis " << GetAxis();
+//     return RET_PARAM_INVALID;
+//   }
+//   for (auto &out : outputs) {
+//     MS_ASSERT(out != nullptr);
+//     out->set_data_type(input->data_type());
+//     out->set_format(input->format());
+//   }
+//   if (!infer_flag()) {
+//     return RET_INFER_INVALID;
+//   }
+//   std::vector<int> output_shape;
+//   for (size_t i = 0; i < input_shape.size(); ++i) {
+//     if (i != axis) {
+//       output_shape.push_back(input_shape.at(i));
+//     }
+//   }
+//   for (auto &out : outputs) {
+//     MS_ASSERT(out != nullptr);
+//     out->set_shape(output_shape);
+//   }
+//   return RET_OK;
+// }
+// }  // namespace lite
+// }  // namespace mindspore

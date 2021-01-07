@@ -433,20 +433,20 @@ TEST_F(ConstantFoldingFusionTest, TestTransposeConstantFold) {
   ASSERT_EQ(new_meta_graph->nodes.size(), 0);
 }
 
-TEST_F(ConstantFoldingFusionTest, TestTileConstantFold) {
-  auto tileT = new schema::TileT;
-  tileT->multiples = {1, 2, 2, 2};
-  auto meta_graph = BuildGraph(schema::PrimitiveType_Tile, tileT);
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
-  auto optimizer = std::make_shared<opt::GraphOptimizer>();
-  auto pm = std::make_shared<opt::PassManager>();
-  pm->AddPass(std::make_shared<opt::ConstFoldPass>());
-  optimizer->AddPassManager(pm);
-  FuncGraphPtr new_graph = optimizer->Optimize(func_graph);
-  ASSERT_NE(nullptr, new_graph);
-  auto new_meta_graph = lite::Export(new_graph);
-  ASSERT_EQ(new_meta_graph->nodes.size(), 0);
-}
+// TEST_F(ConstantFoldingFusionTest, TestTileConstantFold) {
+//   auto tileT = new schema::TileT;
+//   tileT->multiples = {1, 2, 2, 2};
+//   auto meta_graph = BuildGraph(schema::PrimitiveType_Tile, tileT);
+//   auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+//   auto optimizer = std::make_shared<opt::GraphOptimizer>();
+//   auto pm = std::make_shared<opt::PassManager>();
+//   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
+//   optimizer->AddPassManager(pm);
+//   FuncGraphPtr new_graph = optimizer->Optimize(func_graph);
+//   ASSERT_NE(nullptr, new_graph);
+//   auto new_meta_graph = lite::Export(new_graph);
+//   ASSERT_EQ(new_meta_graph->nodes.size(), 0);
+// }
 
 // TEST_F(ConstantFoldingFusionTest, TestStridedSliceConstantFold) {
 //   auto stridedSliceT = new schema::StridedSliceT;

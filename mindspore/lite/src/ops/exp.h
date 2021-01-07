@@ -31,16 +31,16 @@ class Exp : public PrimitiveC {
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(Exp, PrimitiveC);
   explicit Exp(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
-  void SetBase(float base);
-  void SetShift(float shift);
-  void SetScale(float scale);
-  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
+  // void SetBase(float base);
+  // void SetShift(float shift);
+  // void SetScale(float scale);
+  // int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
 #else
-  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+  // int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
-  float GetBase() const;
-  float GetShift() const;
-  float GetScale() const;
+  // float GetBase() const;
+  // float GetShift() const;
+  // float GetScale() const;
 };
 }  // namespace lite
 }  // namespace mindspore

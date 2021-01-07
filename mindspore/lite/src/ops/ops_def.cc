@@ -514,9 +514,9 @@ OP_SCHEMA_DEF_END(MinimumGrad)
 OP_SCHEMA_DEF(Mod)
 OP_SCHEMA_DEF_END(Mod)
 
-// OP_SCHEMA_DEF(MulFusion)
-// OP_ATTR_ENUM_WITH_VALUE(activation_type, ActivationType, 0)
-// OP_SCHEMA_DEF_END(MulFusion)
+OP_SCHEMA_DEF(MulFusion)
+OP_ATTR_ENUM_WITH_VALUE(activation_type, ActivationType, 0)
+OP_SCHEMA_DEF_END(MulFusion)
 
 OP_SCHEMA_DEF(MulGrad)
 OP_SCHEMA_DEF_END(MulGrad)
@@ -542,7 +542,7 @@ OP_SCHEMA_DEF(OnesLike)
 OP_SCHEMA_DEF_END(OnesLike)
 
 OP_SCHEMA_DEF(PadFusion)
-OP_ATTR_VEC2D(paddings, Vec2D)
+OP_ATTR_VEC2D(paddings, Vec2D);
 OP_ATTR_ENUM(padding_mode, PaddingMode)
 OP_ATTR(constant_value, float)
 OP_SCHEMA_DEF_END(PadFusion)

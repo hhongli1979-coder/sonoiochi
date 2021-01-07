@@ -18,7 +18,7 @@
 #define LITE_MINDSPORE_LITE_C_OPS_L2_NORM_H_
 
 #include <vector>
-#include <set>
+// #include <set>
 #include <cmath>
 #include <memory>
 
@@ -33,15 +33,15 @@ class L2Norm : public PrimitiveC {
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(L2Norm, PrimitiveC);
   explicit L2Norm(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
-  void SetAxis(const std::vector<int> &axis);
-  void SetEpsilon(float epsilon);
-  void SetActivationType(int activationType);
+  // void SetAxis(const std::vector<int> &axis);
+  // void SetEpsilon(float epsilon);
+  // void SetActivationType(int activationType);
 #else
-  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+  // int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
-  std::vector<int> GetAxis() const;
-  float GetEpsilon() const;
-  int GetActivationType() const;
+  // std::vector<int> GetAxis() const;
+  // float GetEpsilon() const;
+  // int GetActivationType() const;
 };
 }  // namespace lite
 }  // namespace mindspore

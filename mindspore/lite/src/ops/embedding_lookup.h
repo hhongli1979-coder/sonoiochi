@@ -31,13 +31,13 @@ class EmbeddingLookup : public PrimitiveC {
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(EmbeddingLookup, PrimitiveC);
   explicit EmbeddingLookup(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
-  void SetMaxNorm(float max_norm);
+  // void SetMaxNorm(float max_norm);
 
 #else
-  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+  // int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
-  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
-  float GetMaxNorm() const;
+  // int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  // float GetMaxNorm() const;
 };
 }  // namespace lite
 }  // namespace mindspore
