@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_LOGICALNOT_H_
 #define MINDSPORE_CORE_C_OPS_LOGICALNOT_H_
+#include <vector>
+#include <memory>
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -29,6 +31,10 @@ class LogicalNot : public PrimitiveC {
   MS_DECLARE_PARENT(LogicalNot, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr LogicalNotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args);
+using PrimLogicalNotPtr = std::shared_ptr<LogicalNot>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LOGICALNOT_H_

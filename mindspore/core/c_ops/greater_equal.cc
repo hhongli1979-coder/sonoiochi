@@ -14,8 +14,11 @@
  * limitations under the License.
  */
 
+#include <map>
+#include <string>
+
 #include "c_ops/greater_equal.h"
 
 namespace mindspore {
 REGISTER_PRIMITIVE_C(kNameGreaterEqual, GreaterEqual);
-}
+}  // namespace mindspore

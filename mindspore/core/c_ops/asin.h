@@ -16,6 +16,9 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_ASIN_H_
 #define MINDSPORE_CORE_C_OPS_ASIN_H_
+#include <vector>
+#include <memory>
+
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -29,6 +32,9 @@ class Asin : public PrimitiveC {
   MS_DECLARE_PARENT(Asin, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr ASinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
+using PrimAsinPtr = std::shared_ptr<Asin>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ASIN_H_

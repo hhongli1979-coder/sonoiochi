@@ -16,6 +16,9 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_LESSEQUAL_H_
 #define MINDSPORE_CORE_C_OPS_LESSEQUAL_H_
+#include <vector>
+#include <memory>
+
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -29,6 +32,10 @@ class LessEqual : public PrimitiveC {
   MS_DECLARE_PARENT(LessEqual, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr LessEqualInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                               const std::vector<AbstractBasePtr> &input_args);
+using PrimLessEqualPtr = std::shared_ptr<LessEqual>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LESSEQUAL_H_

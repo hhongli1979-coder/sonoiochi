@@ -28,8 +28,8 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   MS_EXCEPTION_IF_NULL(primitive);
   auto add_prim = primitive->cast<PrimAddPtr>();
   MS_EXCEPTION_IF_NULL(add_prim);
-  auto op_name = add_prim->name();
-  return BroadCastInferShape(op_name, input_args);
+  auto prim_name = add_prim->name();
+  return BroadCastInferShape(prim_name, input_args);
 }
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

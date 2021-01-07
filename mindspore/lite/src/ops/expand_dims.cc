@@ -109,6 +109,7 @@ int ExpandDims::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> 
   if (dim < 0) {
     dim += input->shape().size() + 1;
   }
+
   if (dim > static_cast<int>(input->shape().size())) {
     MS_LOG(ERROR) << "attribute dim out of range";
     return RET_INPUT_TENSOR_ERROR;

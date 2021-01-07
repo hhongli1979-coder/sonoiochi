@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_CORE_C_OPS_HASHTABLELOOKUP_H_
 #define MINDSPORE_CORE_C_OPS_HASHTABLELOOKUP_H_
+#include <vector>
 #include <memory>
 
 #include "c_ops/primitive_c.h"
@@ -31,6 +32,8 @@ class HashtableLookup : public PrimitiveC {
   void Init() {}
 };
 
+AbstractBasePtr HashtableLookupInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const std::vector<AbstractBasePtr> &input_args);
 using PrimHashtableLookupPtr = std::shared_ptr<HashtableLookup>;
 }  // namespace mindspore
 

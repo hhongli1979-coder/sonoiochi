@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_LAYERNORM_H_
 #define MINDSPORE_CORE_C_OPS_LAYERNORM_H_
+#include <string>
+
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -25,15 +27,16 @@ constexpr auto kNameLayerNorm = "LayerNorm";
 class LayerNorm : public PrimitiveC {
  public:
   LayerNorm() : PrimitiveC(kNameLayerNorm) {}
+  explicit LayerNorm(const std::string k_name) : PrimitiveC(k_name) {}
   ~LayerNorm() = default;
   MS_DECLARE_PARENT(LayerNorm, PrimitiveC);
-  void Init(int64_t begin_norm_axis = 1, int64_t begin_params_axis = 1, float epsilon = 1e-7);
-  void set_begin_norm_axis(int64_t begin_norm_axis);
-  void set_begin_params_axis(int64_t begin_params_axis);
-  void set_epsilon(float epsilon);
-  int64_t get_begin_norm_axis();
-  int64_t get_begin_params_axis();
-  float get_epsilon();
+  void Init(const int64_t begin_norm_axis = 1, const int64_t begin_params_axis = 1, const float epsilon = 1e-7);
+  void set_begin_norm_axis(const int64_t begin_norm_axis);
+  void set_begin_params_axis(const int64_t begin_params_axis);
+  void set_epsilon(const float epsilon);
+  int64_t get_begin_norm_axis() const;
+  int64_t get_begin_params_axis() const;
+  float get_epsilon() const;
 };
 }  // namespace mindspore
 
