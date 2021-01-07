@@ -1776,6 +1776,7 @@ AnfNodePtr NewAllReduceNode(const NotNull<KernelGraphPtr> &graph, const NotNull<
 }
 
 void SessionBasic::InsertAllReduceForDataParallel(const NotNull<KernelGraphPtr> &graph) {
+  MS_LOG(INFO) << "Start insert allreduce";
   auto graph_output = graph->output();
   auto nodes = AnfAlgo::GetAllOutput(graph->output(), {prim::kPrimTupleGetItem});
   if (nodes.empty()) {
@@ -1798,6 +1799,7 @@ void SessionBasic::InsertAllReduceForDataParallel(const NotNull<KernelGraphPtr> 
     auto allreduce_node = NewAllReduceNode(graph, NOT_NULL(item_with_index.first), static_cast<int64_t>(indices[index]));
     AnfAlgo::SetNodeInput(graph_output->cast<CNodePtr>(), allreduce_node, index);
   }
+  MS_LOG(INFO) << "end insert allreduce";
 }
 
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
