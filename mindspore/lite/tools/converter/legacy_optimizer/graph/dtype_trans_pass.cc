@@ -200,8 +200,8 @@ NodeIter DTypeTransPass::InsertDTypeTransNode(schema::MetaGraphT *graph, NodeIte
   transNode->primitive->value.value = quantDTypeCastParam;
   transNode->primitive->value.type = PrimitiveType_QuantDTypeCast;
   transNode->quantType = QuantType_AwareTraining;
-  quantDTypeCastParam->srcT = inputDataType;
-  quantDTypeCastParam->dstT = outputDataType;
+  quantDTypeCastParam->src_t = inputDataType;
+  quantDTypeCastParam->dst_t = outputDataType;
   if (inputDataType == TypeId::kNumberTypeInt8 && outputDataType == TypeId::kNumberTypeFloat32) {
     transNode->name = "int8toft32_" + tileName + std::to_string(id++);
   } else if (inputDataType == TypeId::kNumberTypeFloat32 && outputDataType == TypeId::kNumberTypeInt8) {

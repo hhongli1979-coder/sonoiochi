@@ -129,12 +129,12 @@ OP_SCHEMA_DEF_END(BatchToSpace)
 
 // OP_SCHEMA_DEF(BatchToSpaceND)
 // OP_ATTR(block_size, [long])
-// OP_ATTR(crops, Vec2D)
+// OP_ATTR(crops, Vec2D);
 // OP_SCHEMA_DEF_END(BatchToSpaceND)
 
-// OP_SCHEMA_DEF(BiasAdd)
-// OP_ATTR_ENUM(format, Format)
-// OP_SCHEMA_DEF_END(BiasAdd)
+OP_SCHEMA_DEF(BiasAdd)
+OP_ATTR_ENUM(format, Format)
+OP_SCHEMA_DEF_END(BiasAdd)
 
 OP_SCHEMA_DEF(BinaryCrossEntropy)
 // OP_ATTR_ENUM(reduction, Reduction)  // to be open
@@ -300,9 +300,9 @@ OP_SCHEMA_DEF(Elu)
 OP_ATTR(alpha, float)
 OP_SCHEMA_DEF_END(Elu)
 
-// OP_SCHEMA_DEF(Eltwise)
-// OP_ATTR_ENUM(mode, EltwiseMode)
-// OP_SCHEMA_DEF_END(Eltwise)
+OP_SCHEMA_DEF(Eltwise)
+OP_ATTR_ENUM(mode, EltwiseMode)
+OP_SCHEMA_DEF_END(Eltwise)
 
 OP_SCHEMA_DEF(Equal)
 OP_SCHEMA_DEF_END(Equal)
@@ -647,16 +647,16 @@ OP_SCHEMA_DEF_END(Round)
 OP_SCHEMA_DEF(Rsqrt)
 OP_SCHEMA_DEF_END(Rsqrt)
 
-// OP_SCHEMA_DEF(QuantDTypeCast)
-// OP_ATTR(src_t, long)
-// OP_ATTR(dst_t, long)
-// OP_SCHEMA_DEF_END(QuantDTypeCast)
-//
-// OP_SCHEMA_DEF(Scale_Fusion)
-// OP_ATTR(axis, long)
-// OP_ATTR_ENUM_WITH_VALUE(activation_type, ActivationType, 0)
-// OP_SCHEMA_DEF_END(Scale_Fusion)
-//
+OP_SCHEMA_DEF(QuantDTypeCast)
+OP_ATTR(src_t, long)
+OP_ATTR(dst_t, long)
+OP_SCHEMA_DEF_END(QuantDTypeCast)
+
+OP_SCHEMA_DEF(ScaleFusion)
+OP_ATTR(axis, long)
+OP_ATTR_ENUM_WITH_VALUE(activation_type, ActivationType, 0)
+OP_SCHEMA_DEF_END(ScaleFusion)
+
 // OP_SCHEMA_DEF(ScatterNd)
 // OP_SCHEMA_DEF_END(ScatterNd)
 
@@ -704,14 +704,14 @@ OP_SCHEMA_DEF_END(Softmax)
 //
 // OP_SCHEMA_DEF(SpaceToBatch)
 // OP_ATTR(block_size, [long])
-// OP_ATTR_VEC2D(paddings, Vec2D)
+// OP_ATTR_VEC2D(paddings, Vec2D);
 // OP_SCHEMA_DEF_END(SpaceToBatch)
-//
-// OP_SCHEMA_DEF(SpaceToBatchND)
-// OP_ATTR(block_shape, [long])
-// OP_ATTR_VEC2D(paddings, Vec2D)
-// OP_SCHEMA_DEF_END(SpaceToBatchND)
-//
+
+OP_SCHEMA_DEF(SpaceToBatchND)
+OP_ATTR(block_shape, [long])
+OP_ATTR_VEC2D(paddings, Vec2D);
+OP_SCHEMA_DEF_END(SpaceToBatchND)
+
 // OP_SCHEMA_DEF(SpaceToDepth)
 // OP_ATTR(block_size, long)
 // OP_ATTR_ENUM(format, Format)
@@ -733,9 +733,9 @@ OP_SCHEMA_DEF_END(Split)
 OP_SCHEMA_DEF(Sqrt)
 OP_SCHEMA_DEF_END(Sqrt)
 
-// OP_SCHEMA_DEF(Squeeze)
-// OP_ATTR(axis, [long])
-// OP_SCHEMA_DEF_END(Squeeze)
+OP_SCHEMA_DEF(Squeeze)
+OP_ATTR(axis, [long])
+OP_SCHEMA_DEF_END(Squeeze)
 
 OP_SCHEMA_DEF(Square)
 OP_SCHEMA_DEF_END(Square)
@@ -811,9 +811,9 @@ OP_SCHEMA_DEF_END(TupleGetItem)
 OP_SCHEMA_DEF(Unique)
 OP_SCHEMA_DEF_END(Unique)
 
-// OP_SCHEMA_DEF(Unpack)
-// OP_ATTR_WITH_VALUE(axis, long, 0)
-// OP_SCHEMA_DEF_END(Unpack)
+OP_SCHEMA_DEF(Unpack)
+OP_ATTR_WITH_VALUE(axis, long, 0)
+OP_SCHEMA_DEF_END(Unpack)
 
 OP_SCHEMA_DEF(UnsortedSegmentSum)
 OP_SCHEMA_DEF_END(UnsortedSegmentSum)

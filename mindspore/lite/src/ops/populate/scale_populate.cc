@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "src/ops/scale.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/scale.h"
@@ -22,25 +20,22 @@
 namespace mindspore {
 namespace lite {
 namespace {
-OpParameter *PopulateScaleParameter(const void *primitive) {
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "input primitive is nullptr";
-    return nullptr;
-  }
+OpParameter *PopulateScaleParameter(const void *prim) {
   ScaleParameter *scale_param = reinterpret_cast<ScaleParameter *>(malloc(sizeof(ScaleParameter)));
   if (scale_param == nullptr) {
     MS_LOG(ERROR) << "malloc ScaleParameter failed.";
     return nullptr;
   }
   memset(scale_param, 0, sizeof(ScaleParameter));
-  // scale_param->op_parameter_.type_ = primitive->Type();
-  // auto param = reinterpret_cast<mindspore::lite::Scale *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  // scale_param->axis_ = param->GetAxis();
-  // scale_param->activation_type_ = param->GetActivationType();
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  auto value = primitive->value_as_ScaleFusion();
+  scale_param->op_parameter_.type_ = primitive->value_type();
+  scale_param->axis_ = value->axis();
+  scale_param->activation_type_ = value->activation_type();
   return reinterpret_cast<OpParameter *>(scale_param);
 }
 }  // namespace
-Registry g_scaleParameterRegistry(schema::PrimitiveType_Scale, PopulateScaleParameter, SCHEMA_CUR);
 
+Registry g_scaleParameterRegistry(schema::PrimitiveType_ScaleFusion, PopulateScaleParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

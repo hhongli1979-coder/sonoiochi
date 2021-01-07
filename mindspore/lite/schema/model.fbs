@@ -79,7 +79,7 @@ union PrimitiveType {
     FullConnection,
     DeConv2D,  // replay by Conv2dTransposeFusion
     Conv2dTransposeFusion,
-    Scale,
+    ScaleFusion,
     Reshape,
     Eltwise,
     NetOutput,

@@ -23,16 +23,16 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-int QuantDTypeCast::GetSrcT() const { return this->primitive_->value.AsQuantDTypeCast()->srcT; }
-int QuantDTypeCast::GetDstT() const { return this->primitive_->value.AsQuantDTypeCast()->dstT; }
+int QuantDTypeCast::GetSrcT() const { return this->primitive_->value.AsQuantDTypeCast()->src_t; }
+int QuantDTypeCast::GetDstT() const { return this->primitive_->value.AsQuantDTypeCast()->dst_t; }
 
-void QuantDTypeCast::SetSrcT(int src_t) { this->primitive_->value.AsQuantDTypeCast()->srcT = src_t; }
-void QuantDTypeCast::SetDstT(int dst_t) { this->primitive_->value.AsQuantDTypeCast()->dstT = dst_t; }
+void QuantDTypeCast::SetSrcT(int src_t) { this->primitive_->value.AsQuantDTypeCast()->src_t = src_t; }
+void QuantDTypeCast::SetDstT(int dst_t) { this->primitive_->value.AsQuantDTypeCast()->dst_t = dst_t; }
 
 #else
 
-int QuantDTypeCast::GetSrcT() const { return this->primitive_->value_as_QuantDTypeCast()->srcT(); }
-int QuantDTypeCast::GetDstT() const { return this->primitive_->value_as_QuantDTypeCast()->dstT(); }
+int QuantDTypeCast::GetSrcT() const { return this->primitive_->value_as_QuantDTypeCast()->src_t(); }
+int QuantDTypeCast::GetDstT() const { return this->primitive_->value_as_QuantDTypeCast()->dst_t(); }
 int QuantDTypeCast::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
   MS_ASSERT(nullptr != primitive);
   MS_ASSERT(nullptr != fbb);
@@ -41,7 +41,7 @@ int QuantDTypeCast::UnPackToFlatBuilder(const schema::Primitive *primitive, flat
     MS_LOG(ERROR) << "value_as_QuantDTypeCast return nullptr";
     return RET_ERROR;
   }
-  auto val_offset = schema::CreateQuantDTypeCast(*fbb, attr->srcT(), attr->dstT());
+  auto val_offset = schema::CreateQuantDTypeCast(*fbb, attr->src_t(), attr->dst_t());
   auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_QuantDTypeCast, val_offset.o);
   fbb->Finish(prim_offset);
   return RET_OK;

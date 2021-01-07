@@ -444,11 +444,11 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
     if (toAddNodeIn->primitive->value.type == schema::PrimitiveType_QuantDTypeCast) {
       auto prim = toAddNodeIn->primitive->value.AsQuantDTypeCast();
       MS_ASSERT(prim != nullptr);
-      preTensor->dataType = prim->srcT;
-      toAddTensor->dataType = prim->dstT;
-      if (prim->srcT == TypeId::kNumberTypeUInt8 && prim->dstT == TypeId::kNumberTypeInt8) {
+      preTensor->dataType = prim->src_t;
+      toAddTensor->dataType = prim->dst_t;
+      if (prim->src_t == TypeId::kNumberTypeUInt8 && prim->dst_t == TypeId::kNumberTypeInt8) {
         preTensor->quantParams.front()->zeroPoint += 128;
-      } else if (prim->srcT == TypeId::kNumberTypeInt8 && prim->dstT == TypeId::kNumberTypeUInt8) {
+      } else if (prim->src_t == TypeId::kNumberTypeInt8 && prim->dst_t == TypeId::kNumberTypeUInt8) {
         toAddTensor->quantParams.front()->zeroPoint += 128;
       }
     }
@@ -489,11 +489,11 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
       if (toAddNodeIn->primitive->value.type == schema::PrimitiveType_QuantDTypeCast) {
         auto prim = toAddNodeIn->primitive->value.AsQuantDTypeCast();
         MS_ASSERT(prim != nullptr);
-        preTensor->dataType = prim->srcT;
-        toAddTensor->dataType = prim->dstT;
-        if (prim->srcT == TypeId::kNumberTypeUInt8 && prim->dstT == TypeId::kNumberTypeInt8) {
+        preTensor->dataType = prim->src_t;
+        toAddTensor->dataType = prim->dst_t;
+        if (prim->src_t == TypeId::kNumberTypeUInt8 && prim->dst_t == TypeId::kNumberTypeInt8) {
           preTensor->quantParams.front()->zeroPoint += 128;
-        } else if (prim->srcT == TypeId::kNumberTypeInt8 && prim->dstT == TypeId::kNumberTypeUInt8) {
+        } else if (prim->src_t == TypeId::kNumberTypeInt8 && prim->dst_t == TypeId::kNumberTypeUInt8) {
           toAddTensor->quantParams.front()->zeroPoint += 128;
         }
       }
@@ -554,11 +554,11 @@ NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, siz
     if (toAddNodeIn->primitive->value.type == schema::PrimitiveType_QuantDTypeCast) {
       auto prim = toAddNodeIn->primitive->value.AsQuantDTypeCast();
       MS_ASSERT(prim != nullptr);
-      postTensor->dataType = prim->srcT;
-      toAddTensor->dataType = prim->dstT;
-      if (prim->srcT == TypeId::kNumberTypeInt8 && prim->dstT == TypeId::kNumberTypeUInt8) {
+      postTensor->dataType = prim->src_t;
+      toAddTensor->dataType = prim->dst_t;
+      if (prim->src_t == TypeId::kNumberTypeInt8 && prim->dst_t == TypeId::kNumberTypeUInt8) {
         toAddTensor->quantParams.front()->zeroPoint += 128;
-      } else if (prim->srcT == TypeId::kNumberTypeUInt8 && prim->dstT == TypeId::kNumberTypeInt8) {
+      } else if (prim->src_t == TypeId::kNumberTypeUInt8 && prim->dst_t == TypeId::kNumberTypeInt8) {
         postTensor->quantParams.front()->zeroPoint += 128;
       }
     }
@@ -626,11 +626,11 @@ NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, siz
       if (toAddNodeIn->primitive->value.type == schema::PrimitiveType_QuantDTypeCast) {
         auto prim = toAddNodeIn->primitive->value.AsQuantDTypeCast();
         MS_ASSERT(prim != nullptr);
-        postTensor->dataType = prim->srcT;
-        toAddTensor->dataType = prim->dstT;
-        if (prim->dstT == TypeId::kNumberTypeUInt8 && prim->srcT == TypeId::kNumberTypeInt8) {
+        postTensor->dataType = prim->src_t;
+        toAddTensor->dataType = prim->dst_t;
+        if (prim->dst_t == TypeId::kNumberTypeUInt8 && prim->src_t == TypeId::kNumberTypeInt8) {
           toAddTensor->quantParams.front()->zeroPoint += 128;
-        } else if (prim->srcT == TypeId::kNumberTypeUInt8 && prim->dstT == TypeId::kNumberTypeInt8) {
+        } else if (prim->src_t == TypeId::kNumberTypeUInt8 && prim->dst_t == TypeId::kNumberTypeInt8) {
           postTensor->quantParams.front()->zeroPoint += 128;
         }
       }

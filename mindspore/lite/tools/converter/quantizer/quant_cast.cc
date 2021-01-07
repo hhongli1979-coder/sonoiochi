@@ -23,8 +23,8 @@ namespace mindspore::lite::quant {
 ValueNodePtr NewQuantCastValueNode(int src_type, int dst_type, const std::vector<schema::QuantParamT> &quant_params) {
   std::unique_ptr<schema::PrimitiveT> primitive = std::make_unique<schema::PrimitiveT>();
   schema::QuantDTypeCastT quant_dtype_cast;
-  quant_dtype_cast.srcT = src_type;  // kNumberTypeInt8;
-  quant_dtype_cast.dstT = dst_type;  // kNumberTypeFloat32;
+  quant_dtype_cast.src_t = src_type;  // kNumberTypeInt8;
+  quant_dtype_cast.dst_t = dst_type;  // kNumberTypeFloat32;
   primitive->value.Set(quant_dtype_cast);
   auto primTValue = std::make_shared<PrimitiveC>(primitive.release());
   //  primTValue->set_quant_type(schema::QuantType_PostTraining);  // NOTE:shield
