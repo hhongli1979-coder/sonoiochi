@@ -31,10 +31,13 @@ int PrepareResizeBilinear(const int *input_shape, const int *output_shape, bool 
   int new_width = output_shape[2];
   float height_scale = (float)(in_h) / new_height;
   float width_scale = (float)(in_w) / new_width;
-  if (align_corners && new_height > 1) {
+  if (align_corners) {
+    height_scale = 1.0f;
+  }
+  if (new_height > 1) {
     height_scale = (float)(in_h - 1) / (new_height - 1);
   }
-  if (align_corners && new_width > 1) {
+  if (new_width > 1) {
     width_scale = (float)(in_w - 1) / (new_width - 1);
   }
 
