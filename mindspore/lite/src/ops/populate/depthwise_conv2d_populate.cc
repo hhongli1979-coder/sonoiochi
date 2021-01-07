@@ -72,8 +72,5 @@ OpParameter *PopulateConvDwParameter(const mindspore::lite::PrimitiveC *primitiv
   // }
   return reinterpret_cast<OpParameter *>(conv_param);
 }
-
-Registry DepthwiseConv2DParameterRegistry(schema::PrimitiveType_DepthwiseConv2D, PopulateConvDwParameter);
-
 }  // namespace lite
 }  // namespace mindspore

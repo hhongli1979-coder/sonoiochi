@@ -31,6 +31,7 @@ int ExpandDimsInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
   }
 
   ExpandDimsParameter *param = (ExpandDimsParameter *)parameter;
+  param->dim_ = ((int32_t *)(inputs[1]->data_))[0];
   int dim = param->dim_;
   if (dim < 0) {
     dim += input->shape_size_ + 1;
@@ -38,6 +39,7 @@ int ExpandDimsInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
   if (dim > (int)(input->shape_size_)) {
     return NNACL_INPUT_TENSOR_ERROR;
   }
+
   ShapeSet(output->shape_, &(output->shape_size_), input->shape_, input->shape_size_);
   ShapeInsert(output->shape_, &(output->shape_size_), dim, 1);
   return NNACL_OK;

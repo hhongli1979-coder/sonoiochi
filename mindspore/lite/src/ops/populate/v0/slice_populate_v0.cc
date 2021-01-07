@@ -34,21 +34,17 @@ OpParameter *PopulateSliceParameter(const void *prim) {
   slice_param->op_parameter_.type_ = primitive->value_type();
   auto param_begin = slice_prim->begin();
   auto param_size = slice_prim->size();
-  if (param_begin->size() != param_size->size()) {
+  auto param_axis = slice_prim->axes();
+  if (param_begin->size() != param_size->size() || param_begin->size() != param_axis->size()) {
     free(slice_param);
     return nullptr;
   }
+
   slice_param->param_length_ = static_cast<int32_t>(param_begin->size());
   for (int32_t i = 0; i < slice_param->param_length_; ++i) {
     slice_param->begin_[i] = *(param_begin->begin() + i);
     slice_param->size_[i] = *(param_size->begin() + i);
-  }
-
-  slice_param->begin_size_ = slice_prim->begin()->size();
-  slice_param->size_size_ = slice_prim->size()->size();
-  slice_param->axis_size_ = slice_prim->axes()->size();
-  for (size_t i = 0; i < slice_param->axis_size_; i++) {
-    slice_param->axis_[i] = slice_prim->axes()->data()[i];
+    slice_param->axis_[i] = *(param_axis->begin() + i);
   }
 
   return reinterpret_cast<OpParameter *>(slice_param);

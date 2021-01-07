@@ -7,4 +7,3 @@ add_library(tf_parser_mid OBJECT ${TF_SRC_LIST})
 add_dependencies(tf_parser_mid proto_mid)
 add_dependencies(tf_parser_mid fbs_src)
 add_dependencies(tf_parser_mid fbs_inner_src)
-

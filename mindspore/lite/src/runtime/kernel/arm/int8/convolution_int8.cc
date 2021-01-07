@@ -24,6 +24,7 @@
 #include "src/runtime/kernel/arm/int8/convolution_1x1_int8.h"
 #include "src/runtime/kernel/arm/int8/convolution_3x3_int8.h"
 #include "src/runtime/kernel/arm/int8/group_convolution_int8.h"
+#include "src/runtime/kernel/arm/int8/convolution_depthwise_int8.h"
 #include "src/runtime/runtime_api.h"
 #ifdef ENABLE_ARM64
 #include "src/runtime/kernel/arm/int8/opt_op_handler.h"
@@ -431,6 +432,8 @@ kernel::LiteKernel *CpuConvInt8KernelCreator(const std::vector<lite::Tensor *> &
   // }
   if (conv_param->group_ == 1) {
     kernel = CpuConvInt8KernelSelect(inputs, outputs, opParameter, ctx);
+  } else if (conv_param->group_ == inputs[1]->Channel() && conv_param->group_ == inputs[1]->Batch()) {
+    return CpuConvDwInt8KernelCreator(inputs, outputs, opParameter, ctx, desc);
   } else {
     MS_ASSERT(conv_param->group_ > 1);
     kernel = CpuGroupConvInt8KernelCreator(inputs, outputs, opParameter, ctx, conv_param->group_);
