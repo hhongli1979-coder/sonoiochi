@@ -21,7 +21,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "backend/kernel_compiler/cpu/common/op_base.h"
-#include "backend/kernel_compiler/cpu/common/conv_parameter.h"
+//#include "backend/kernel_compiler/cpu/common/conv_parameter.h"
 
 #ifdef __cplusplus
 extern "C" {
