@@ -162,7 +162,7 @@ void ReduceCPUKernel::CalculateTmpBufferSize() {
   for (auto i = 0; i < reduce_param_->num_axes_; i++) {
     size_t size = 1;
     for (size_t j = 0; j < input_shape.size(); j++) {
-      if (axis_[i] != static_cast<int>(j)) {
+      if (axis_[i] != j) {
         size *= input_shape.at(j);
       }
     }
