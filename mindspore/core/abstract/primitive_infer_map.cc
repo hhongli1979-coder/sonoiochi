@@ -52,6 +52,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimLinSpace, {InferImplLinSpace, true}},
     {prim::kPrimAddN, {InferImplAddN, true}},
     {prim::kPrimGreater, {InferImplGreater, true}},
+    {prim::kPrimGreaterEqual, {InferImplGreaterEqual, true}},
     {prim::kPrimNotEqual, {InferImplNotEqual, true}},
     {prim::kPrimMod, {InferImplMod, true}},
     // Array

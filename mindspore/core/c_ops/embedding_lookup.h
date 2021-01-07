@@ -35,6 +35,9 @@ class EmbeddingLookup : public PrimitiveC {
   void set_setattr_flag(const bool setattr_flag);
   bool get_setattr_flag() const;
 };
+AbstractBasePtr EmbeddingLookupInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const std::vector<AbstractBasePtr> &input_args);
+using PrimEmbeddingLookupPtr = std::shared_ptr<EmbeddingLookup>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_EMBEDDINGLOOKUP_H_

@@ -331,12 +331,16 @@ AbstractBasePtr InferImplLogicalBinaryBase(const AnalysisEnginePtr &engine_ptr, 
     MS_LOG(EXCEPTION) << "input_y type is " << y_element_type << ", it's not number type.";
   }
 
-  return std::make_shared<AbstractTensor>(std::make_shared<TensorType>(TypeIdToType(kNumberTypeBool)),
-                                          std::make_shared<Shape>(output_shape));
+  return std::make_shared<AbstractTensor>(kBool, std::make_shared<Shape>(output_shape));
 }
 
 AbstractBasePtr InferImplGreater(const AnalysisEnginePtr &engine_ptr, const PrimitivePtr &primitive,
                                  const AbstractBasePtrList &args_spec_list) {
+  return InferImplLogicalBinaryBase(engine_ptr, primitive, args_spec_list);
+}
+
+AbstractBasePtr InferImplGreaterEqual(const AnalysisEnginePtr &engine_ptr, const PrimitivePtr &primitive,
+                                      const AbstractBasePtrList &args_spec_list) {
   return InferImplLogicalBinaryBase(engine_ptr, primitive, args_spec_list);
 }
 

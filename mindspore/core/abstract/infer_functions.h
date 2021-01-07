@@ -104,6 +104,9 @@ AbstractBasePtr InferImplSquare(const AnalysisEnginePtr &, const PrimitivePtr &p
 AbstractBasePtr InferImplGreater(const AnalysisEnginePtr &engine_ptr, const PrimitivePtr &primitive,
                                  const AbstractBasePtrList &args_spec_list);
 
+AbstractBasePtr InferImplGreaterEqual(const AnalysisEnginePtr &engine_ptr, const PrimitivePtr &primitive,
+                                      const AbstractBasePtrList &args_spec_list);
+
 AbstractBasePtr InferImplNotEqual(const AnalysisEnginePtr &engine_ptr, const PrimitivePtr &primitive,
                                   const AbstractBasePtrList &args_spec_list);
 
