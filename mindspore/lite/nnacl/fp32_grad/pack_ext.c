@@ -294,14 +294,32 @@ void rolling_col2im_hwc(const float *data_col, float *data_im, const ConvParamet
 
   int kernel_row, kernel_col;
 
-  for (int r = 0; r < rows; r++) {
-    int output_col = (start + r) % output_w;
-    int output_row = (start + r) / output_w;
-    int row_stride_offset = output_row * stride_h;
-    int col_stride_offset = output_col * stride_w;
+  if (channels == 1) {
+    for (int r = 0; r < rows; r++) {
+      int output_col = (start + r) % output_w;
+      int output_row = (start + r) / output_w;
+      int row_stride_offset = output_row * stride_h;
+      int col_stride_offset = output_col * stride_w;
+      for (kernel_row = 0; kernel_row < kernel_h; kernel_row++) {
+        int input_row = -pad_up + kernel_row * dilation_h + row_stride_offset;
+        for (kernel_col = 0; kernel_col < kernel_w; kernel_col++) {
+          int input_col = -pad_left + kernel_col * dilation_w + col_stride_offset;
 
-    // for (output_col = 0; output_col < output_w; output_col++)
-    {
+          if (is_a_ge_zero_and_a_lt_b(input_row, in_height) && is_a_ge_zero_and_a_lt_b(input_col, in_width)) {
+            int offset = (input_row * in_width + input_col) * tot_channels;
+            float *data_im_ptr = &data_im[offset];
+            *data_im_ptr += *data_col;
+          }
+          data_col++;
+        }
+      }
+    }
+  } else {
+    for (int r = 0; r < rows; r++) {
+      int output_col = (start + r) % output_w;
+      int output_row = (start + r) / output_w;
+      int row_stride_offset = output_row * stride_h;
+      int col_stride_offset = output_col * stride_w;
       for (kernel_row = 0; kernel_row < kernel_h; kernel_row++) {
         int input_row = -pad_up + kernel_row * dilation_h + row_stride_offset;
         for (kernel_col = 0; kernel_col < kernel_w; kernel_col++) {
