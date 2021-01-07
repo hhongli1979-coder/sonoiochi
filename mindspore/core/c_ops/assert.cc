@@ -39,7 +39,7 @@ abstract::ShapePtr AssertInferShape(const PrimitivePtr &primitive, const std::ve
   auto Assert_prim = primitive->cast<PrimAssertPtr>();
   MS_EXCEPTION_IF_NULL(Assert_prim);
   auto op_name = Assert_prim->name();
-  auto condition = GetValue<std::vector<int64_t>>(input_args[0]->BuildValue());
+  auto condition = GetValue<std::vector<bool>>(input_args[0]->cast<abstract::AbstractTuplePtr>()->BuildValue());
   CheckAndConvertUtils::CheckInteger("condition's rank", condition.size(), kLessEqual, 1, op_name);
   if (condition.size() == 1) {
     CheckAndConvertUtils::CheckInteger("condition[0]", condition[0], kEqual, 1, op_name);
