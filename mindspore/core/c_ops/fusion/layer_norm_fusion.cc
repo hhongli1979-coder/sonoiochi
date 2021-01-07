@@ -18,18 +18,18 @@
 
 namespace mindspore {
 void LayerNormFusion::Init(const int64_t begin_norm_axis, const int64_t begin_params_axis, const float epsilon,
-                           const bool elementwiseAffine) {
+                           const bool elementwise_affine) {
   this->set_begin_norm_axis(begin_norm_axis);
   this->set_begin_params_axis(begin_params_axis);
   this->set_epsilon(epsilon);
-  this->set_elementwiseAffine(elementwiseAffine);
+  this->set_elementwise_affine(elementwise_affine);
 }
 
-void LayerNormFusion::set_elementwiseAffine(const bool elementwiseAffine) {
-  AddAttr(kElementwiseAffine, MakeValue(elementwiseAffine));
+void LayerNormFusion::set_elementwise_affine(const bool elementwise_affine) {
+  AddAttr(kElementwiseAffine, MakeValue(elementwise_affine));
 }
 
-bool LayerNormFusion::get_elementwiseAffine() const {
+bool LayerNormFusion::get_elementwise_affine() const {
   auto value_ptr = GetAttr(kElementwiseAffine);
   return GetValue<bool>(value_ptr);
 }
