@@ -40,7 +40,7 @@ AbstractBasePtr AssertInfer(const abstract::AnalysisEnginePtr &, const Primitive
   MS_EXCEPTION_IF_NULL(Assert_prim);
   auto op_name = Assert_prim->name();
   TypePtr condition;
-  if (!(input_args[0]->BuildType() == TypeIdToType(kObjectTypeTensorType))) {
+  if (!(input_args[0]->BuildType()->type_id() == kObjectTypeTensorType)) {
     auto condition_value = GetValue<std::vector<bool>>(input_args[0]->BuildValue());
     CheckAndConvertUtils::CheckInteger("condition's rank", condition_value.size(), kLessEqual, 1, op_name);
     if (condition_value.size() == 1) {
@@ -53,7 +53,7 @@ AbstractBasePtr AssertInfer(const abstract::AnalysisEnginePtr &, const Primitive
     if (condition_shape[0] == 1) {
       auto condition_value = reinterpret_cast<int64_t *>(input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->data_c());
       MS_EXCEPTION_IF_NULL(condition_value);
-//        auto condition_value = GetValue<bool>(input_args[0]->BuildValue());
+//      auto condition_value = GetValue<bool>(input_args[0]->BuildValue());
       CheckAndConvertUtils::CheckInteger("condition[0]", *condition_value, kEqual, 1, op_name);
     }
     condition = input_args[0]->BuildType();
