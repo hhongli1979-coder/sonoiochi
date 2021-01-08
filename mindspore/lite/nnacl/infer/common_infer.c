@@ -15,6 +15,72 @@
  */
 #include "nnacl/infer/common_infer.h"
 
+int FreeTensorListData(TensorListC *tensor_list) {
+  // del each tensor in tensors_ and clear tensors_
+  if (tensor_list->element_num_ == 0) {
+    return NNACL_OK;
+  }
+  for (int i = 0; i < tensor_list->element_num_; ++i) {
+    // if (tensor_list->tensors_[i] != NULL) {
+    // delete this->tensors_[i];
+    // free(tensor_list->tensors_[i]); note: maybe need
+    tensor_list->tensors_[i] = NULL;
+    // }
+  }
+  // tensors_.clear(); //note: correct?
+  // tensor_list->element_num_ = 0; //note: maybe need
+  return NNACL_OK;
+}
+
+int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, vvector *tensor_shape) {
+  // This function will create a new tensors_
+  // Your must to set shape(param2: tensor_shape) and data_type_(tensors_data_type_ = param1: dtype) of each tensor in
+  // tensors_. After that, you need to call function:MallocData to malloc data buf of each tensor in tensors_.
+  if (tensor_list->element_num_ != 0) {
+    // If tensors_ is not empty then clear this tensors_ and rebuild a new tensors_.
+    int ret = FreeTensorListData(tensor_list);
+    if (ret != NNACL_OK) {
+      return NNACL_ERR;
+    }
+  }
+  if (((size_t)(tensor_list->element_num_)) != tensor_shape->size_) {
+    return NNACL_ERR;
+  }
+  tensor_list->tensors_data_type_ = dtype;
+  for (int i = 0; i < tensor_list->element_num_; ++i) {
+    TensorC *tensor_ptr = (TensorC *)malloc(sizeof(TensorC));
+    if (tensor_ptr == NULL) {
+      return NNACL_ERR;
+    }
+    tensor_ptr->data_type_ = dtype;
+    ShapeSet(tensor_ptr->shape_, &(tensor_ptr->shape_size_), tensor_shape->shape_[i], tensor_shape->shape_size_[i]);
+    tensor_list->tensors_[i] = tensor_ptr;
+  }
+  return NNACL_OK;
+}
+
+int TensorListMergeShape(int *element_shape, size_t element_shape_size, const int *tmp, size_t tmp_size) {
+  if (element_shape_size != tmp_size) {
+    return NNACL_ERR;
+  }
+  for (size_t j = 0; j < tmp_size; ++j) {
+    if (element_shape[j] >= 0 && tmp[j] >= 0 && element_shape[j] != tmp[j]) {
+      return NNACL_ERR;
+    }
+    element_shape[j] = element_shape[j] >= 0 ? element_shape[j] : tmp[j];
+  }
+  return NNACL_OK;
+}
+
+bool TensorListIsFullyDefined(int *shape, size_t shape_size) {
+  for (size_t i = 0; i < shape_size; ++i) {
+    if (shape[i] < 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
 int CheckAugmentNull(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      OpParameter *parameter) {
   for (size_t i = 0; i < inputs_size; i++) {
@@ -283,9 +349,6 @@ int imax(int a, int b) { return a < b ? b : a; }
 // 1. zeros_like
 int CommonInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      OpParameter *parameter) {
-  if (inputs_size != 1 || outputs_size != 1) {
-    return NNACL_INPUT_TENSOR_ERROR;
-  }
   if (parameter == NULL || inputs[0] == NULL || outputs[0] == NULL) {
     return NNACL_NULL_PTR;
   }
