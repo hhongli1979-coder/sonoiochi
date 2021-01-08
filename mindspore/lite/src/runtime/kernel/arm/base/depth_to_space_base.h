@@ -18,10 +18,9 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_DEPTH_TO_SPACE_BASE_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
 #include "include/errorcode.h"
-#include "include/context.h"
-#include "nnacl/nnacl_common.h"
+#include "src/lite_kernel.h"
+#include "nnacl/depth_to_space.h"
 #include "nnacl/depth_to_space_parameter.h"
 
 namespace mindspore::kernel {

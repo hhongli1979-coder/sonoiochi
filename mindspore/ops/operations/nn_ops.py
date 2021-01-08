@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -1915,66 +1915,6 @@ class TopK(PrimitiveWithInfer):
         return {'shape': (x_shape, x_shape),
                 'dtype': (x_dtype, mstype.int32),
                 'value': None}
-
-
-class NLLLoss(PrimitiveWithInfer):
-    r"""
-    Gets the negative log likelihood loss between logits and labels.
-
-    Args:
-        reduction (string): Apply specific reduction method to the output: 'none', 'mean', 'sum'. Default: "mean".
-
-    Inputs:
-        - **input** (Tensor) - Input logits, with shape :math:`(N, C)`. Data type only support float32 or float16.
-        - **target** (Tensor) - Ground truth labels, with shape :math:`(N)`. Data type only support int32.
-        - **weight** (Tensor) - The rescaling weight to each class, with shape :math:`(C)` and data type only
-                                support float32 or float16`.
-
-    Outputs:
-        Tuple of 2 tensors composed with `loss` and `total_weight`. when `reduction` is `none` and `input` is 2D
-        tensor, the `loss` shape is `(N,)`. Otherwise, the `loss` and the `total_weight` is a scalar. The data type
-        of `loss` and `total_weight` are same with `input's` and `weight's` respectively.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> input = Tensor(np.array([[0.5488135, 0.71518934],
-        >>>                          [0.60276335, 0.5448832],
-        >>>                          [0.4236548, 0.6458941]]).astype(np.float32))
-        >>> target = Tensor(np.array([0, 0, 0]).astype(np.int32))
-        >>> weight = Tensor(np.array([0.3834415, 0.79172504]).astype(np.float32))
-        >>> nll_loss = ops.NLLLoss(reduction="mean")
-        >>> loss, weight = nll_loss(input, target, weight)
-        >>> print(loss)
-        [-0.52507716]
-        >>> print(weight)
-        [1.1503246 0.79172504]
-    """
-
-    @prim_attr_register
-    def __init__(self, reduction="mean"):
-        """Initialize NLLLoss"""
-        self.init_prim_io_names(inputs=['x', 'target', "weight"], outputs=['loss'])
-        self.reduction = validator.check_string(reduction.lower(), ['none', 'sum', 'mean'], 'reduction', self.name)
-        self.add_prim_attr('reduction', self.reduction)
-
-    def infer_shape(self, x_shape, t_shape, w_shape):
-        validator.check_int(len(x_shape), [1, 2], Rel.IN, "x rank", self.name)
-        validator.check_int(len(t_shape), 1, Rel.EQ, "target rank", self.name)
-        validator.check_int(len(w_shape), 1, Rel.EQ, "weight rank", self.name)
-        validator.check(f"input_shape[0]", x_shape[0], "target_shape", t_shape[0], Rel.EQ, self.name)
-        validator.check(f"input_shape[1]", x_shape[1], "weight_shape", w_shape[0], Rel.EQ, self.name)
-        if self.reduction == "none":
-            return t_shape, ()
-        return (), ()
-
-    def infer_dtype(self, x_dtype, t_dtype, w_dtype):
-        valid_dtypes = (mstype.float16, mstype.float32)
-        validator.check_tensor_dtype_valid("x_dtype", x_dtype, valid_dtypes, self.name)
-        validator.check_tensor_dtype_valid("t_dtype", t_dtype, mstype.int32, self.name)
-        validator.check_tensor_dtype_valid("w_dtype", w_dtype, valid_dtypes, self.name)
-        return x_dtype, w_dtype
 
 
 class SoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
@@ -6254,7 +6194,7 @@ class CTCLoss(PrimitiveWithInfer):
         return inputs, inputs
 
 
-class CTCGreedyDecoder(PrimitiveWithCheck):
+class CTCGreedyDecoder(PrimitiveWithInfer):
     """
     Performs greedy decoding on the logits given in inputs.
 
@@ -6280,22 +6220,29 @@ class CTCGreedyDecoder(PrimitiveWithCheck):
           containing sequence log-probability, has the same type as `inputs`.
 
     Examples:
+        >>> class CTCGreedyDecoderNet(nn.Cell):
+        ...    def __init__(self):
+        ...        super(CTCGreedyDecoderNet, self).__init__()
+        ...        self.ctc_greedy_decoder = P.CTCGreedyDecoder()
+        ...        self.assert_op = ops.Assert(300)
+        ...
+        ...    def construct(self, inputs, sequence_length):
+        ...        out = self.ctc_greedy_decoder(inputs,sequence_length)
+        ...        self.assert_op(True, (out[0], out[1], out[2], out[3]))
+        ...        return out[2]
+        ...
         >>> inputs = Tensor(np.random.random((2, 2, 3)), mindspore.float32)
         >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
-        >>> ctc_greedy_decoder = ops.CTCGreedyDecoder()
-        >>> out1, out2, out3, out4 = ctc_greedy_decoder(inputs, sequence_length)
-        >>> print(out1, out2, out3, out4)
-        [[0 0] [0 1] [1 0]]
-        [0 1 0]
-        [2 2]
-        [[-0.7443749] [0.18251707]]
+        >>> net = CTCGreedyDecoderNet()
+        >>> output = net(inputs, sequence_length)
+        >>> print(output)
     """
 
     @prim_attr_register
     def __init__(self, merge_repeated=True):
         self.merge_repeated = validator.check_value_type("merge_repeated", merge_repeated, [bool], self.name)
 
-    def check_shape(self, inputs_shape, sequence_length_shape):
+    def infer_shape(self, inputs_shape, sequence_length_shape):
         validator.check_int(len(inputs_shape), 3, Rel.EQ, "inputs rank", self.name)
         validator.check_int(len(sequence_length_shape), 1, Rel.EQ, "sequence_length rank", self.name)
         validator.check('inputs batch_size', inputs_shape[1], 'sequence_length batch_size',
@@ -6307,7 +6254,7 @@ class CTCGreedyDecoder(PrimitiveWithCheck):
         log_probability_shape = [inputs_shape[1], 1]
         return decoded_indices_shape, decoded_values, decoded_shape, log_probability_shape
 
-    def check_dtype(self, inputs_dtype, sequence_length_dtype):
+    def infer_dtype(self, inputs_dtype, sequence_length_dtype):
         validator.check_tensor_dtype_valid("inputs_dtype", inputs_dtype, [mstype.float32, mstype.double], self.name)
         validator.check_tensor_dtype_valid("sequence_length_dtype", sequence_length_dtype, [mstype.int32], self.name)
         decoded_type = mstype.tensor_type(mstype.int64)

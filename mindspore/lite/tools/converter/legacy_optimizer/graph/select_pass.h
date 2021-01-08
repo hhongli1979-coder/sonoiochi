@@ -20,7 +20,6 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include <functional>
 #include "tools/common/graph_util.h"
 #include "tools/converter/optimizer.h"
 
@@ -29,14 +28,9 @@ namespace mindspore {
 namespace lite {
 class SelectPass : public GraphPass {
  public:
-  explicit SelectPass(schema::MetaGraphT *graph) : graph_(graph) {}
+  SelectPass() = default;
   ~SelectPass() override = default;
   STATUS Run(schema::MetaGraphT *graph) override;
-  STATUS RemoveSelectNodes();
-
- private:
-  std::vector<uint32_t> select_indices_;
-  schema::MetaGraphT *graph_ = nullptr;
 };
 
 class SingleSelectPass {

@@ -22,7 +22,7 @@
 #endif
 #include "nnacl/op_base.h"
 #include "nnacl/errorcode.h"
-#include "nnacl/int8/quantize.h"
+#include "nnacl/quantization/quantize.h"
 
 #ifdef __cplusplus
 extern "C" {

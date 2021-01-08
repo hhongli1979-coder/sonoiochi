@@ -26,7 +26,7 @@
 
 namespace mindspore {
 namespace kernel {
-constexpr size_t MAX_DIMS = 8;
+constexpr int MAX_DIMS = 8;
 template <typename T>
 class StridedSliceGpuKernel : public GpuKernel {
  public:
@@ -48,7 +48,6 @@ class StridedSliceGpuKernel : public GpuKernel {
                  reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
-
   bool Init(const CNodePtr &kernel_node) override {
     input_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     if (input_shape_.size() > MAX_DIMS) {
@@ -83,21 +82,27 @@ class StridedSliceGpuKernel : public GpuKernel {
 
  private:
   void FillEmptyDims(const CNodePtr &kernel_node) {
-    begin_ = GetAttr<std::vector<int64_t>>(kernel_node, "begin");
-    end_ = GetAttr<std::vector<int64_t>>(kernel_node, "end");
-    strides_ = GetAttr<std::vector<int64_t>>(kernel_node, "strides");
+    std::vector<int64_t> begin_me = GetAttr<std::vector<int64_t>>(kernel_node, "begin");
+    std::vector<int64_t> end_me = GetAttr<std::vector<int64_t>>(kernel_node, "end");
+    std::vector<int64_t> strides_me = GetAttr<std::vector<int64_t>>(kernel_node, "strides");
+    (void)std::transform(begin_me.begin(), begin_me.end(), std::back_inserter(begin_),
+                         [](const int64_t &value) { return static_cast<int>(value); });
+    (void)std::transform(end_me.begin(), end_me.end(), std::back_inserter(end_),
+                         [](const int64_t &value) { return static_cast<int>(value); });
+    (void)std::transform(strides_me.begin(), strides_me.end(), std::back_inserter(strides_),
+                         [](const int64_t &value) { return static_cast<int>(value); });
 
     for (size_t i = 0; i < MAX_DIMS; i++) {
       if (i < begin_.size()) {
-        int64_t dim = input_shape_[i];
-        begin_[i] = std::min(begin_[i] < 0 ? std::max(begin_[i] + dim, static_cast<int64_t>(0)) : begin_[i], dim - 1);
+        int dim = SizeToInt(input_shape_[i]);
+        begin_[i] = std::min(begin_[i] < 0 ? std::max(begin_[i] + dim, 0) : begin_[i], dim - 1);
       } else {
         begin_.push_back(0);
       }
 
       if (i < end_.size()) {
-        int64_t dim = input_shape_[i];
-        end_[i] = std::max(end_[i] < 0 ? end_[i] + dim : std::min(end_[i], dim), static_cast<int64_t>(-1));
+        int dim = SizeToInt(input_shape_[i]);
+        end_[i] = std::max(end_[i] < 0 ? end_[i] + dim : std::min(end_[i], dim), -1);
       } else {
         end_.push_back(i < input_shape_.size() ? input_shape_[i] : 1);
       }
@@ -159,11 +164,11 @@ class StridedSliceGpuKernel : public GpuKernel {
     }
   }
 
-  std::vector<bool> Dec2Bin(const int64_t &mask) {
+  std::vector<bool> Dec2Bin(const int &mask) {
     auto mask_str = std::bitset<MAX_DIMS>(mask).to_string();
-    int64_t dim_idx = 0;
+    int dim_idx = 0;
     std::vector<bool> result = {false, false, false, false};
-    for (int64_t i = mask_str.size() - 1; i >= 0; i--) {
+    for (int i = mask_str.size() - 1; i >= 0; i--) {
       if (mask_str[i] == '1') {
         result[dim_idx] = true;
       }
@@ -173,7 +178,7 @@ class StridedSliceGpuKernel : public GpuKernel {
   }
 
   void FillOutputDim() {
-    for (size_t i = 0; i < MAX_DIMS; i++) {
+    for (int i = 0; i < MAX_DIMS; i++) {
       if (begin_[i] <= end_[i] && strides_[i] > 0) {
         output_shape_.push_back((end_[i] - 1 - begin_[i]) / strides_[i] + 1);
       } else if (begin_[i] > end_[i] && strides_[i] < 0) {
@@ -185,7 +190,7 @@ class StridedSliceGpuKernel : public GpuKernel {
   }
 
   bool IsNullOutput() {
-    for (size_t i = 0; i < MAX_DIMS; i++) {
+    for (int i = 0; i < MAX_DIMS; i++) {
       if (begin_[i] >= end_[i] && strides_[i] > 0) {
         return true;
       }
@@ -196,12 +201,12 @@ class StridedSliceGpuKernel : public GpuKernel {
     return false;
   }
 
-  std::vector<int64_t> begin_;
-  std::vector<int64_t> end_;
-  std::vector<int64_t> strides_;
+  std::vector<int> begin_;
+  std::vector<int> end_;
+  std::vector<int> strides_;
   std::vector<size_t> input_shape_;
   std::vector<size_t> output_shape_;
-  bool null_output_;
+  int null_output_;
 
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
