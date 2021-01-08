@@ -1768,8 +1768,10 @@ AnfNodePtr NewAllReduceNode(const NotNull<KernelGraphPtr> &graph, const NotNull<
   auto kernel_info = std::make_shared<device::KernelInfo>();
   MS_EXCEPTION_IF_NULL(kernel_info);
   new_node->set_kernel_info(kernel_info);
-  AnfAlgo::SetNodeAttr(kAttrGroup, MakeValue(parallel::HCCL_WORLD_GROUP), new_node);
+  // TODO: HCCL NCCL WORLD_GROUP
+  AnfAlgo::SetNodeAttr(kAttrGroup, MakeValue(parallel::NCCL_WORLD_GROUP), new_node);
   AnfAlgo::SetNodeAttr(kAttrFusion, MakeValue(fusion), new_node);
+  AnfAlgo::SetNodeAttr(kAttrOp, MakeValue("sum"), new_node);
   new_node->set_scope(input->scope());
   //  AnfAlgo::CopyNodeAttr(kAttrOp, final_node, fused_node);
   return new_node;
@@ -1783,7 +1785,8 @@ void SessionBasic::InsertAllReduceForDataParallel(const NotNull<KernelGraphPtr> 
     MS_LOG(EXCEPTION) << "Graph " << graph->graph_id() << " has no output nodes";
   }
   auto parallel_context = parallel::ParallelContext::GetInstance();
-  auto indices = parallel_context->GetAllReduceFusionSplitIndices(parallel::HCCL_WORLD_GROUP);
+  // TODO: HCCL NCCL WORLD_GROUP
+  auto indices = parallel_context->GetAllReduceFusionSplitIndices("nccl_world_groupsum1");
 
   if (indices.size() != nodes.size()) {
     MS_LOG(EXCEPTION) << "Graph output size is not equal to AllReduce fusion indices size";
