@@ -229,7 +229,7 @@ table FakeQuantWithMinMaxVars {
 //}
 
 table BiasAdd {
-    axis: [int];  // DEPRECATED
+    format: Format;
 }
 
 table ROIPooling {
@@ -412,9 +412,9 @@ table BNGrad {
     momentum: float;
 }
 
-table Scale {
-    axis: int;
-    activationType: ActivationType = 0;
+table ScaleFusion {
+    axis: long;
+    activation_type: ActivationType = 0;
 }
 
 table Eltwise {
@@ -581,18 +581,6 @@ table LeakyRelu {
     negative_slope: float;
 }
 
-// table StridedSlice {
-//    beginMask: int;
-//    endMask: int;
-//    ellipsisMask: int;
-//    newAxisMask: int;
-//    shrinkAxisMask: int;
-//    begin: [int];
-//    end: [int];
-//    stride: [int];
-//    isScale: [int];
-// }
-
 table StridedSlice {
     begin_mask: long;
     end_mask: long;
@@ -604,7 +592,6 @@ table StridedSlice {
 table Stack {
     axis: [long];
     n: long;
-    is_scale: [long];
 }
 
 table Range {
@@ -625,13 +612,9 @@ table Cast {
 }
 
 table QuantDTypeCast {
-    srcT: int;
-    dstT: int;
+    src_t: long;
+    dst_t: long;
 }
-//table QuantDTypeCast {
-//    src_t: long;
-//    dst_t: long;
-//}
 
 table Split {
     output_num: long;
@@ -683,7 +666,7 @@ table Transpose {
 }
 
 table Squeeze {
-    axis: [int];
+    axis: [long];
 }
 
 table Unsqueeze {
@@ -755,10 +738,6 @@ table DepthToSpace {
     format: Format = 0;
 }
 
-//table BatchToSpace { // to delete
-//    block_size: [int];
-//    crops: [int];
-//}
 table BatchToSpace {
     block_size: [long];
     crops: Vec2D;
@@ -935,13 +914,9 @@ table PriorBox {
 }
 
 table SpaceToBatchND {
-    blockShape : [int];
-    paddings : [int];
+    block_shape: [long];
+    paddings: Vec2D;
 }
-//table SpaceToBatchND {
-//    block_shape: [long];
-//    paddings: Vec2D;
-//}
 
 table MakeTuple {
 }

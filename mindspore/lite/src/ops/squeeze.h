@@ -33,14 +33,14 @@ class Squeeze : public PrimitiveC {
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(Squeeze, PrimitiveC);
   explicit Squeeze(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
-  void SetAxis(const std::vector<int> &axis);
-  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
+  // void SetAxis(const std::vector<int> &axis);
+  // int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
 
 #else
-  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+  // int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
-  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
-  std::vector<int> GetAxis() const;
+  // int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  // std::vector<int> GetAxis() const;
 };
 }  // namespace lite
 }  // namespace mindspore

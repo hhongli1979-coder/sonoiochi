@@ -61,6 +61,7 @@
 #include "c_ops/detection_post_process.h"
 #include "c_ops/div.h"
 #include "c_ops/dropout.h"
+#include "c_ops/eltwise.h"
 #include "c_ops/elu.h"
 #include "c_ops/embedding_lookup.h"
 #include "c_ops/equal.h"
@@ -208,7 +209,6 @@
 #include "c_ops/fusion/adder_fusion.h"
 #include "c_ops/fusion/arg_max_fusion.h"
 #include "c_ops/fusion/arg_min_fusion.h"
-#include "c_ops/fusion/avg_pool_fusion.h"
 #include "c_ops/fusion/conv2d_backprop_filter_fusion.h"
 #include "c_ops/fusion/conv2d_backprop_input_fusion.h"
 #include "c_ops/fusion/conv2d_fusion.h"
@@ -289,7 +289,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(DivFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(DivGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(DropoutGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(Elu);
-// FUNC_MSOP2SCHEMAOP_DECLARE(Eltwise);
+FUNC_MSOP2SCHEMAOP_DECLARE(Eltwise);
 FUNC_MSOP2SCHEMAOP_DECLARE(Equal);
 FUNC_MSOP2SCHEMAOP_DECLARE(EmbeddingLookupFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(ExpFusion);

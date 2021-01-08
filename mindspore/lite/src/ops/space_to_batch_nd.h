@@ -31,14 +31,14 @@ class SpaceToBatchND : public PrimitiveC {
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(SpaceToBatchND, PrimitiveC);
   explicit SpaceToBatchND(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
-  void SetBlockShape(const std::vector<int> &block_shape);
-  void SetPaddings(const std::vector<int> &paddings);
+  // void SetBlockShape(const std::vector<int> &block_shape);
+  // void SetPaddings(const std::vector<int> &paddings);
 #else
-  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+  // int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
-  std::vector<int> GetBlockShape() const;
-  std::vector<int> GetPaddings() const;
-  int InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs) override;
+  // std::vector<int> GetBlockShape() const;
+  // std::vector<int> GetPaddings() const;
+  // int InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs) override;
 };
 }  // namespace lite
 }  // namespace mindspore

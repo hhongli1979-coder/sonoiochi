@@ -136,8 +136,8 @@ STATUS MulAddFusionPass::AddNewScaleNode(MetaGraphT *graph, const std::unique_pt
   MS_ASSERT(mulNode != nullptr);
   MS_ASSERT(addNode != nullptr);
   // replace mulNode as scale
-  mulNode->primitive->value.type = schema::PrimitiveType_Scale;
-  std::unique_ptr<ScaleT> scaleParam(new (std::nothrow) ScaleT());
+  mulNode->primitive->value.type = schema::PrimitiveType_ScaleFusion;
+  std::unique_ptr<ScaleFusionT> scaleParam(new (std::nothrow) ScaleFusionT());
   if (scaleParam == nullptr) {
     MS_LOG(ERROR) << "new transposeParam failed";
     return RET_ERROR;
@@ -152,7 +152,7 @@ STATUS MulAddFusionPass::AddNewScaleNode(MetaGraphT *graph, const std::unique_pt
   if (activationType == ActivationType_RELU || activationType == ActivationType_RELU6 ||
       activationType == ActivationType_NO_ACTIVATION) {
     // delete addnode
-    scaleParam->activationType = activationType;
+    scaleParam->activation_type = activationType;
     auto status = IsolateOneWayNode(graph, addNode);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "IsolateOneWayNode failed";

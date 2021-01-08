@@ -96,7 +96,7 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_MatMul,
                                                               schema::PrimitiveType_Pad,
                                                               schema::PrimitiveType_DeConv2D,
-                                                              schema::PrimitiveType_Scale,
+                                                              schema::PrimitiveType_ScaleFusion,
                                                               schema::PrimitiveType_Cast,
                                                               schema::PrimitiveType_Shape,
                                                               schema::PrimitiveType_ExpandDims,

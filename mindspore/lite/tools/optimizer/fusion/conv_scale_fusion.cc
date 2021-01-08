@@ -31,7 +31,7 @@ constexpr size_t kScaleWithBiasLen = 4;
 bool IsScaleNode(const BaseRef &n) {
   if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
     auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_Scale;
+    return type == schema::PrimitiveType_ScaleFusion;
   }
   return false;
 }

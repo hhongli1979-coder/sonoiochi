@@ -13,41 +13,31 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "src/ops/space_to_batch_nd.h"
-#include "src/common/common.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/space_to_batch_fp32.h"
 
 namespace mindspore {
 namespace lite {
-OpParameter *PopulateSpaceToBatchNDParameter(const mindspore::lite::PrimitiveC *primitive) {
+OpParameter *PopulateSpaceToBatchNDParameter(const void *prim) {
   auto *space_batch_param_nd = reinterpret_cast<SpaceToBatchParameter *>(malloc(sizeof(SpaceToBatchParameter)));
   if (space_batch_param_nd == nullptr) {
     MS_LOG(ERROR) << "malloc SpaceToBatchParameter failed.";
     return nullptr;
   }
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  auto value = primitive->value_as_SpaceToBatchND();
+  space_batch_param_nd->op_parameter_.type_ = primitive->value_type();
 
-  space_batch_param_nd->op_parameter_.type_ = primitive->Type();
-  auto block_sizes = ((mindspore::lite::SpaceToBatchND *)primitive)->GetBlockShape();
-  space_batch_param_nd->m_ = block_sizes.size();
-  if (block_sizes.size() > std::numeric_limits<size_t>::max() / sizeof(int)) {
-    MS_LOG(ERROR) << "The value of block_sizes.size() is too big";
-    free(space_batch_param_nd);
-    return nullptr;
-  }
-  memcpy(space_batch_param_nd->block_sizes_, (block_sizes.data()), block_sizes.size() * sizeof(int));
-  auto paddings = ((mindspore::lite::SpaceToBatchND *)primitive)->GetPaddings();
-  if (paddings.size() > std::numeric_limits<size_t>::max() / sizeof(int)) {
-    MS_LOG(ERROR) << "The value of paddings.size() is too big";
-    free(space_batch_param_nd);
-    return nullptr;
-  }
-  memcpy(space_batch_param_nd->paddings_, (paddings.data()), paddings.size() * sizeof(int));
+  auto block_sizes = value->block_shape();
+  space_batch_param_nd->m_ = block_sizes->size();
+  memcpy(space_batch_param_nd->block_sizes_, (block_sizes->data()), block_sizes->size() * sizeof(int));
+  auto paddings = value->paddings();
+  memcpy(space_batch_param_nd->paddings_, (paddings->data()), paddings->data()->size() * sizeof(int));
   return reinterpret_cast<OpParameter *>(space_batch_param_nd);
 }
-Registry SpaceToBatchNDParameterRegistry(schema::PrimitiveType_SpaceToBatchND, PopulateSpaceToBatchNDParameter);
 
+Registry SpaceToBatchNDParameterRegistry(schema::PrimitiveType_SpaceToBatchND, PopulateSpaceToBatchNDParameter,
+                                         SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

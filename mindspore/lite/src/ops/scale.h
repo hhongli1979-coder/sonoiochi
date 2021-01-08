@@ -32,13 +32,13 @@ class Scale : public PrimitiveC {
 #ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(Scale, PrimitiveC);
   explicit Scale(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
-  void SetAxis(int axis);
-  void SetActivationType(int activation_type);
+  // void SetAxis(int axis);
+  // void SetActivationType(int activation_type);
 #else
-  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+  // int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
-  int GetAxis() const;
-  int GetActivationType() const;
+  // int GetAxis() const;
+  // int GetActivationType() const;
 };
 }  // namespace lite
 }  // namespace mindspore
