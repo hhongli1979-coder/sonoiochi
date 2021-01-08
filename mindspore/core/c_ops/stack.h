@@ -35,11 +35,9 @@ class Stack : public PrimitiveC {
   Stack() : PrimitiveC(kNameStack) {}
   ~Stack() = default;
   MS_DECLARE_PARENT(Stack, PrimitiveC);
-  void Init(const std::vector<int64_t> &axis, const int64_t n);
+  void Init(const std::vector<int64_t> &axis);
   void set_axis(const std::vector<int64_t> &axis);
   std::vector<int64_t> get_axis() const;
-  void set_n(const int64_t n);
-  int64_t get_n() const;
 };
 AbstractBasePtr StackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);

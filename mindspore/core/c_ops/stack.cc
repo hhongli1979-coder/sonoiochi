@@ -72,17 +72,8 @@ std::vector<int64_t> Stack::get_axis() const {
   auto value_ptr = this->GetAttr(kAxis);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
-void Stack::set_n(const int64_t n) { AddAttr(kN, MakeValue(n)); }
 
-int64_t Stack::get_n() const {
-  auto value_ptr = this->GetAttr(kN);
-  return GetValue<int64_t>(value_ptr);
-}
-
-void Stack::Init(const std::vector<int64_t> &axis, const int64_t n) {
-  this->set_axis(axis);
-  this->set_n(n);
-}
+void Stack::Init(const std::vector<int64_t> &axis) { this->set_axis(axis); }
 
 AbstractBasePtr StackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
