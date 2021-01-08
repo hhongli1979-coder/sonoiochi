@@ -33,7 +33,7 @@ TEST_F(TestUnsqueeze, test_unsqueeze_1) {
   auto unsqueeze = std::make_shared<Unsqueeze>();
   std::vector<int64_t> axis = {};
   unsqueeze->Init(axis);
-  auto tensor_x = std::make_shared<tensor::Tensor>(kNumberTypeFloat16, std::vector<int64_t>{3});
+  auto tensor_x = std::make_shared<tensor::Tensor>(kNumberTypeFloat16, std::vector<int64_t>{1,3,2});
   MS_EXCEPTION_IF_NULL(tensor_x);
   auto tensor_x_data = reinterpret_cast<int *>(tensor_x->data_c());
   *tensor_x_data = 1;
@@ -41,6 +41,12 @@ TEST_F(TestUnsqueeze, test_unsqueeze_1) {
   *tensor_x_data = 2;
   tensor_x_data++;
   *tensor_x_data = 3;
+  tensor_x_data++;
+  *tensor_x_data = 4;
+  tensor_x_data++;
+  *tensor_x_data = 5;
+  tensor_x_data++;
+  *tensor_x_data = 6;
   tensor_x_data++;
   auto abstract = unsqueeze->Infer({tensor_x->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
@@ -52,8 +58,8 @@ TEST_F(TestUnsqueeze, test_unsqueeze_1) {
   MS_EXCEPTION_IF_NULL(shape);
   auto shape_vec = shape->shape();
   EXPECT_EQ(shape_vec.size(), 2);
-  EXPECT_EQ(shape_vec[0], 2);
-  EXPECT_EQ(shape_vec[1], 3);
+  EXPECT_EQ(shape_vec[0], 3);
+  EXPECT_EQ(shape_vec[1], 2);
   auto type = abstract->BuildType();
   MS_EXCEPTION_IF_NULL(type);
   EXPECT_EQ(type->isa<TensorType>(), true);
