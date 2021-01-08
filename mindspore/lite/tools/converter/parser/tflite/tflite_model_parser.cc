@@ -116,12 +116,11 @@ STATUS TfliteModelParser::ConvertOps() {
       return RET_ERROR;
     }
 
-    // NOTE:shield
-    //    status = ConvertOpQuantParams(op.get(), primitiveC);
-    //    if (status != RET_OK) {
-    //      MS_LOG(ERROR) << "convert " << op_name << " quant param failed.";
-    //      continue;
-    //    }
+    status = ConvertOpQuantParams(op.get(), ms_primc);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "convert " << op_name << " quant param failed.";
+      continue;
+    }
 
     // parse inputs
     for (int i = 0; i < static_cast<int>(op->inputs.size()); i++) {
@@ -229,8 +228,8 @@ STATUS TfliteModelParser::SetTensorQuantParam(const tflite::TensorT *tflite_tens
       quant_param->max = tflite_tensor->quantization->max[i];
     }
     quant_param->inited = true;
-    //    quant_param->roundType = round_type;  // note: shield
-    //    quant_param->multiplier = 1;
+    quant_param->roundType = round_type;
+    quant_param->multiplier = 1;
     quant_params->emplace_back(*std::move(quant_param));
   }
   return RET_OK;
@@ -252,6 +251,7 @@ STATUS TfliteModelParser::ConvertOpQuantParams(const tflite::OperatorT *op, mind
     round_type = 2;
   }
   const auto &tflite_subgraph = tflite_model_->subgraphs.front();
+  auto quant_params_holder = std::make_shared<QuantParamHolder>();
   for (auto input_idx : op->inputs) {
     if (input_idx < 0) {
       input_idx += tflite_subgraph->tensors.size();
@@ -263,7 +263,7 @@ STATUS TfliteModelParser::ConvertOpQuantParams(const tflite::OperatorT *op, mind
       MS_LOG(ERROR) << "set input tensor quant param failed.";
       return status;
     }
-    //    primitive_c->AddInputQuantParam(quant_params);  // NOTE:shield
+    quant_params_holder->AddInputQuantParam(quant_params);
   }
   for (auto output_idx : op->outputs) {
     if (output_idx < 0) {
@@ -276,8 +276,9 @@ STATUS TfliteModelParser::ConvertOpQuantParams(const tflite::OperatorT *op, mind
       MS_LOG(ERROR) << "set output tensor quant param failed.";
       return status;
     }
-    //    primitive_c->AddOutputQuantParam(quant_params);  // NOTE:shield
+    quant_params_holder->AddOutputQuantParam(quant_params);
   }
+  primitive_c->AddAttr("quant_params", quant_params_holder);
   return RET_OK;
 }
 
@@ -339,7 +340,7 @@ STATUS TfliteModelParser::ConvertGraphOutputs() {
   } else {
     auto returnPrim = std::make_shared<mindspore::Return>();
     if (returnPrim == nullptr) {
-      MS_LOG(ERROR) << "`new` return nullptr";
+      MS_LOG(ERROR) << "new return nullptr";
       return RET_NULL_PTR;
     }
     int outputNode = tflite_subgraph->outputs.front() < 0

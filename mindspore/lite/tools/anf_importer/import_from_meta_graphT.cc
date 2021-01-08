@@ -21,6 +21,7 @@
 #include "frontend/operator/ops.h"
 #include "src/param_value_lite.h"
 #include "src/common/log_adapter.h"
+#include "tools/converter/quant_param_holder.h"
 #include "include/errorcode.h"
 
 namespace mindspore::lite {
@@ -89,6 +90,7 @@ ValueNodePtr AnfImporterFromMetaGraphT::ConvertPrimitive(const std::unique_ptr<s
   }
   cNode->primitive = nullptr;
   // add quant parameter
+  auto quant_params_holder = std::make_shared<QuantParamHolder>();
   for (auto index : cNode->inputIndex) {
     if (!meta_graph_->allTensors[index]->quantParams.empty()) {
       std::vector<schema::QuantParamT> quant_params(meta_graph_->allTensors[index]->quantParams.size());
@@ -96,10 +98,10 @@ ValueNodePtr AnfImporterFromMetaGraphT::ConvertPrimitive(const std::unique_ptr<s
         meta_graph_->allTensors[index]->quantParams.begin(), meta_graph_->allTensors[index]->quantParams.end(),
         quant_params.begin(),
         [](std::unique_ptr<schema::QuantParamT> &quant_param) -> schema::QuantParamT { return *quant_param; });
-      //      primitiveCValue->AddInputQuantParam(quant_params);  // NOTE:shield
+      quant_params_holder->AddInputQuantParam(quant_params);
     } else {
       std::vector<schema::QuantParamT> notinited_quant_params(1);
-      //      primitiveCValue->AddInputQuantParam(notinited_quant_params);  // NOTE:shield
+      quant_params_holder->AddInputQuantParam(notinited_quant_params);
     }
   }
   for (auto index : cNode->outputIndex) {
@@ -109,12 +111,13 @@ ValueNodePtr AnfImporterFromMetaGraphT::ConvertPrimitive(const std::unique_ptr<s
         meta_graph_->allTensors[index]->quantParams.begin(), meta_graph_->allTensors[index]->quantParams.end(),
         quant_params.begin(),
         [](std::unique_ptr<schema::QuantParamT> &quant_param) -> schema::QuantParamT { return *quant_param; });
-      //      primitiveCValue->AddOutputQuantParam(quant_params);  // NOTE:shield
+      quant_params_holder->AddOutputQuantParam(quant_params);
     } else {
       std::vector<schema::QuantParamT> notinited_quant_params(1);
-      //      primitiveCValue->AddOutputQuantParam(notinited_quant_params);  // NOTE:shield
+      quant_params_holder->AddOutputQuantParam(notinited_quant_params);
     }
   }
+  primitiveCValue->AddAttr("quant_params", quant_params_holder);
   auto value_node = NewValueNode(std::shared_ptr<PrimitiveC>(primitiveCValue));
   return value_node;
 }

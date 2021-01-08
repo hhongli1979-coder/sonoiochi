@@ -42,12 +42,14 @@ lite::STATUS WeightFormatTransformPass::ConvWeightFormatTrans(const FuncGraphPtr
     if (!utils::isa<CNodePtr>(node)) {
       continue;
     }
-    auto type = opt::GetCNodeType(node);
-    if (type != schema::PrimitiveType_Conv2D && type != schema::PrimitiveType_DepthwiseConv2D
-#ifdef SUPPORT_TRAIN
-        && type != schema::PrimitiveType_Conv2DBackpropInputFusion && type != schema::PrimitiveType_GroupConv2DGradInput
-#endif
-        && type != schema::PrimitiveType_DeConv2D && type != schema::PrimitiveType_DeDepthwiseConv2D) {
+    if (!CheckPrimitiveType(node, prim::kPrimConv2DFusion) &&
+        !CheckPrimitiveType(node, prim::kPrimDepthWiseConv2DFusion)
+        // #ifdef SUPPORT_TRAIN  // need to edit
+        //        && type != schema::PrimitiveType_Conv2DGradInput &&
+        //        type != schema::PrimitiveType_GroupConv2DGradInput
+        // #endif
+        && !CheckPrimitiveType(node, prim::kPrimConv2dTransposeFusion) &&
+        !CheckPrimitiveType(node, prim::kPrimDepthWiseConv2DTransposeFusion)) {
       continue;
     }
     auto conv_cnode = node->cast<CNodePtr>();

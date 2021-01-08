@@ -55,19 +55,17 @@ lite::STATUS WeightFormatHardCodePass::HardCodeONNX(const AnfNodePtr &conv_node,
                                                     const ParamValueLitePtr &param_value) const {
   MS_ASSERT(conv_cnode != nullptr);
   MS_ASSERT(param_value != nullptr);
-  auto op_type = GetCNodeType(conv_node);
   switch (this->quant_type) {
     case QuantType_AwareTraining: {
       // sum up from current onnx quant models
-      if (op_type == schema::PrimitiveType_Conv2D) {
+      if (CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion)) {
         param_value->set_format(schema::Format::Format_KHWC);
-      } else if (op_type == schema::PrimitiveType_DepthwiseConv2D) {
+      } else if (CheckPrimitiveType(conv_node, prim::kPrimDepthWiseConv2DFusion)) {
         param_value->set_format(schema::Format::Format_CHWK);
-      } else if (op_type == schema::PrimitiveType_DeConv2D) {
+      } else if (CheckPrimitiveType(conv_node, prim::kPrimConv2dTransposeFusion)) {
         param_value->set_format(schema::Format::Format_KCHW);
       } else {
-        MS_LOG(ERROR) << "Unsupported opType: " << EnumNamePrimitiveType(op_type)
-                      << ", node: " << conv_node->fullname_with_scope();
+        MS_LOG(ERROR) << "Unsupported op: " << conv_node->fullname_with_scope();
         return lite::RET_ERROR;
       }
     } break;
@@ -78,16 +76,17 @@ lite::STATUS WeightFormatHardCodePass::HardCodeONNX(const AnfNodePtr &conv_node,
       // depth (K x C/group x kH x kW) group = channelOut ==> (K, multiplier, H, W)
       // deconv (C x K/group x kH x kW) group = 1
       // dedepth (C x K/group x kH x kW) group = channelIn ==> (C, multiplier, H, W)
-      if (op_type == schema::PrimitiveType_Conv2D || op_type == schema::PrimitiveType_DepthwiseConv2D ||
-          op_type == schema::PrimitiveType_DeConv2D || op_type == schema::PrimitiveType_DeDepthwiseConv2D) {
+      if (CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion) ||
+          CheckPrimitiveType(conv_node, prim::kPrimDepthWiseConv2DFusion) ||
+          CheckPrimitiveType(conv_node, prim::kPrimConv2dTransposeFusion) ||
+          CheckPrimitiveType(conv_node, prim::kPrimDepthWiseConv2DTransposeFusion)) {
         if (param_value->format() == schema::Format::Format_NHWC) {
           param_value->set_format(schema::Format::Format_KHWC);
         } else {
           param_value->set_format(schema::Format::Format_KCHW);
         }
       } else {
-        MS_LOG(ERROR) << "Unsupported opType: " << EnumNamePrimitiveType(op_type)
-                      << ", node: " << conv_node->fullname_with_scope();
+        MS_LOG(ERROR) << "Unsupported op: " << conv_node->fullname_with_scope();
         return lite::RET_ERROR;
       }
     } break;
@@ -105,12 +104,11 @@ lite::STATUS WeightFormatHardCodePass::HardCodeMS(const AnfNodePtr &conv_node,
   MS_ASSERT(conv_cnode != nullptr);
   MS_ASSERT(param_value != nullptr);
   auto weight_node = conv_node->cast<CNodePtr>()->input(kConvWeightIndex);
-  auto op_type = GetCNodeType(conv_node);
   switch (this->quant_type) {
     case QuantType_AwareTraining: {
-      if (op_type == schema::PrimitiveType_Conv2D) {
+      if (CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion)) {
         param_value->set_format(schema::Format::Format_KCHW);
-      } else if (op_type == schema::PrimitiveType_DepthwiseConv2D) {
+      } else if (CheckPrimitiveType(conv_node, prim::kPrimDepthWiseConv2DFusion)) {
         param_value->set_format(schema::Format::Format_CKHW);
       } else {
         param_value->set_format(schema::Format::Format_KCHW);
@@ -120,23 +118,22 @@ lite::STATUS WeightFormatHardCodePass::HardCodeMS(const AnfNodePtr &conv_node,
     case QuantType_WeightQuant:
     case QuantType_QUANT_NONE: {
       // sum up from current ms quant models
-      if (op_type == schema::PrimitiveType_Conv2D) {
+      if (CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion)) {
         param_value->set_format(schema::Format::Format_KCHW);
-      } else if (op_type == schema::PrimitiveType_DepthwiseConv2D) {
+      } else if (CheckPrimitiveType(conv_node, prim::kPrimDepthWiseConv2DFusion)) {
         // the format should be set to KCHW while the weight is output of constfolding .
         if (weight_node->fullname_with_scope().find("constfold") == weight_node->fullname_with_scope().npos) {
           param_value->set_format(schema::Format::Format_CKHW);
         }
-      } else if (op_type == schema::PrimitiveType_DeDepthwiseConv2D) {
+      } else if (CheckPrimitiveType(conv_node, prim::kPrimDepthWiseConv2DTransposeFusion)) {
         param_value->set_format(schema::Format::Format_CKHW);
-      } else if (op_type == schema::PrimitiveType_DeConv2D) {
+      } else if (CheckPrimitiveType(conv_node, prim::kPrimConv2dTransposeFusion)) {
         param_value->set_format(schema::Format::Format_KCHW);
 #ifdef SUPPORT_TRAIN
         param_value->set_format(schema::Format::Format_KCHW);
 #endif
       } else {
-        MS_LOG(ERROR) << "Unsupported opType: " << EnumNamePrimitiveType(op_type)
-                      << ", node: " << conv_node->fullname_with_scope();
+        MS_LOG(ERROR) << "Unsupported op: " << conv_node->fullname_with_scope();
         return lite::RET_ERROR;
       }
     } break;
@@ -153,27 +150,24 @@ lite::STATUS WeightFormatHardCodePass::HardCodeTFLITE(const AnfNodePtr &conv_nod
                                                       const ParamValueLitePtr &param_value) const {
   MS_ASSERT(conv_cnode != nullptr);
   MS_ASSERT(param_value != nullptr);
-  auto op_type = GetCNodeType(conv_node);
   switch (this->quant_type) {
     case QuantType_AwareTraining:
     case QuantType_PostTraining:
     case QuantType_WeightQuant:
     case QuantType_QUANT_NONE: {
-      if (op_type == schema::PrimitiveType_Conv2D) {
+      if (CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion)) {
         param_value->set_format(schema::Format::Format_KHWC);
-      } else if (op_type == schema::PrimitiveType_DepthwiseConv2D) {
+      } else if (CheckPrimitiveType(conv_node, prim::kPrimDepthWiseConv2DFusion)) {
         param_value->set_format(schema::Format::Format_CHWK);
-      } else if (op_type == schema::PrimitiveType_DeConv2D) {
+      } else if (CheckPrimitiveType(conv_node, prim::kPrimConv2dTransposeFusion)) {
         param_value->set_format(schema::Format::Format_CHWK);
       } else {
-        MS_LOG(ERROR) << "Unsupported opType: " << EnumNamePrimitiveType(op_type)
-                      << ", node: " << conv_node->fullname_with_scope();
+        MS_LOG(ERROR) << "Unsupported op: " << conv_node->fullname_with_scope();
         return lite::RET_ERROR;
       }
     } break;
     default: {
-      MS_LOG(ERROR) << "Unsupported opType: " << EnumNamePrimitiveType(op_type)
-                    << ", node: " << conv_node->fullname_with_scope();
+      MS_LOG(ERROR) << "Unsupported op: " << conv_node->fullname_with_scope();
       return lite::RET_ERROR;
     }
   }
@@ -184,13 +178,10 @@ lite::STATUS WeightFormatHardCodePass::HardCodeTF(const AnfNodePtr &conv_node,
                                                   const ParamValueLitePtr &param_value) const {
   MS_ASSERT(conv_cnode != nullptr);
   MS_ASSERT(param_value != nullptr);
-  auto op_type = GetCNodeType(conv_node);
-
-  if (op_type == schema::PrimitiveType_Conv2D) {
+  if (CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion)) {
     param_value->set_format(schema::Format::Format_HWCK);
   } else {
-    MS_LOG(ERROR) << "Unsupported opType: " << EnumNamePrimitiveType(op_type)
-                  << ", node: " << conv_node->fullname_with_scope();
+    MS_LOG(ERROR) << "Unsupported op: " << conv_node->fullname_with_scope();
     return lite::RET_ERROR;
   }
   return lite::RET_OK;
@@ -204,13 +195,14 @@ bool WeightFormatHardCodePass::Run(const FuncGraphPtr &graph) {
       continue;
     }
     auto conv_cnode = node->cast<CNodePtr>();
-    auto type = opt::GetCNodeType(node);
-    if (type != schema::PrimitiveType_Conv2D && type != schema::PrimitiveType_DepthwiseConv2D &&
+    if (!CheckPrimitiveType(node, prim::kPrimConv2DFusion) &&
+        !CheckPrimitiveType(node, prim::kPrimDepthWiseConv2DFusion) &&
 #ifdef SUPPORT_TRAIN
-        ((type != schema::PrimitiveType_Conv2DBackpropInputFusion) || (fmk_type != FmkType_MS)) &&
-        ((type != schema::PrimitiveType_GroupConv2DGradInput) || (fmk_type != FmkType_MS)) &&
+        (!CheckPrimitiveType(node, prim::kPrimConv2DBackpropInput) || (fmk_type != FmkType_MS)) &&
+        (!CheckPrimitiveType(node, prim::kPrimGroupConv2DGradInput) || (fmk_type != FmkType_MS)) &&
 #endif
-        type != schema::PrimitiveType_DeConv2D && type != schema::PrimitiveType_DeDepthwiseConv2D) {
+        !CheckPrimitiveType(node, prim::kPrimConv2dTransposeFusion) &&
+        !CheckPrimitiveType(node, prim::kPrimDepthWiseConv2DTransposeFusion)) {
       continue;
     }
     MS_ASSERT(conv_cnode->inputs().size() > kConvWeightIndex);

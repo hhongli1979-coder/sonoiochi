@@ -57,6 +57,8 @@ std::vector<schema::PrimitiveType> GetUint8NhwcOpList();
 
 std::vector<schema::PrimitiveType> GetInt8OpList();
 
+const schema::Primitive *ConvertToPrimitive(schema::PrimitiveT *primitive_t, flatbuffers::FlatBufferBuilder *fbb);
+
 class NodeUtils {
  public:
   static STATUS ConvertDims(schema::Format src_format, const std::vector<int32_t> &src_dims, schema::Format dst_format,

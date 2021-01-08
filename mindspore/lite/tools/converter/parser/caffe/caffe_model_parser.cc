@@ -16,6 +16,7 @@
 #include "tools/converter/parser/caffe/caffe_model_parser.h"
 #include <vector>
 #include <map>
+#include <memory>
 #include <algorithm>
 #include "tools/converter/parser/caffe/caffe_node_parser_registry.h"
 #include "tools/converter/parser/caffe/caffe_inspector.h"
@@ -297,18 +298,20 @@ STATUS CaffeModelParser::ConvertLayerQuantParams(const caffe::LayerParameter &la
     MS_LOG(ERROR) << "primitive_c is null, get quant params failed.";
     return RET_NULL_PTR;
   }
+  auto quant_params_holder = std::make_shared<QuantParamHolder>();
   for (auto input_idx : layer.bottom()) {
     std::vector<schema::QuantParamT> notinited_quant_params(1);
-    //    primitive_c->AddInputQuantParam(notinited_quant_params);  // NOTE:shield
+    quant_params_holder->AddInputQuantParam(notinited_quant_params);
   }
   for (auto input_idx : weight.blobs()) {
     std::vector<schema::QuantParamT> notinited_quant_params(1);
-    //    primitive_c->AddInputQuantParam(notinited_quant_params);  // NOTE:shield
+    quant_params_holder->AddInputQuantParam(notinited_quant_params);
   }
   for (auto output_idx : layer.top()) {
     std::vector<schema::QuantParamT> notinited_quant_params(1);
-    //    primitive_c->AddOutputQuantParam(notinited_quant_params);  // NOTE:shield
+    quant_params_holder->AddOutputQuantParam(notinited_quant_params);
   }
+  primitive_c->AddAttr("quant_params", quant_params_holder);
   return RET_OK;
 }
 

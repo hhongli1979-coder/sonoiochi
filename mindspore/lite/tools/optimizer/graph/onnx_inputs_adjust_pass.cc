@@ -19,7 +19,10 @@
 #include <functional>
 #include <memory>
 #include <algorithm>
-#include "mindspore/lite/include/errorcode.h"
+#include "c_ops/fusion/conv2d_fusion.h"
+#include "c_ops/fusion/conv2d_transpose_fusion.h"
+#include "c_ops/power.h"
+#include "include/errorcode.h"
 #include "tools/optimizer/graph/inputs_adjust_pass.h"
 
 namespace mindspore::opt {
@@ -95,14 +98,12 @@ STATUS OnnxInputAdjustOpPass::AdjustPower(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "power's attr pow can't be obtained.";
     return lite::RET_INVALID_OP_ATTR;
   }
-  auto primitive_c = GetValueNode<std::shared_ptr<lite::PrimitiveC>>(cnode->input(0));
-  if (primitive_c == nullptr || primitive_c->primitiveT() == nullptr ||
-      primitive_c->primitiveT()->value.value == nullptr) {
+  auto primitive_c = GetValueNode<std::shared_ptr<mindspore::Power>>(cnode->input(0));
+  if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "get primitive_c failed.";
     return lite::RET_NULL_PTR;
   }
-  reinterpret_cast<schema::PowerT *>(primitive_c->primitiveT()->value.value)->power =
-    *reinterpret_cast<float *>(pow_default->tensor_addr());
+  primitive_c->set_power(*reinterpret_cast<float *>(pow_default->tensor_addr()));
   auto inputs = cnode->inputs();
   inputs.pop_back();
   cnode->set_inputs(inputs);
@@ -115,8 +116,8 @@ STATUS OnnxInputAdjustOpPass::AdjustConvOrDeConv(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "input is invalid.";
     return lite::RET_INPUT_TENSOR_ERROR;
   }
-  auto type = opt::GetCNodeType(cnode);
-  if (type != schema::PrimitiveType_Conv2D && type != schema::PrimitiveType_DeConv2D) {
+  if (!CheckPrimitiveType(cnode, prim::kPrimConv2DFusion) &&
+      !CheckPrimitiveType(cnode, prim::kPrimConv2dTransposeFusion)) {
     MS_LOG(DEBUG) << "node is not conv2d and deconv2d.";
     return lite::RET_NO_CHANGE;
   }
@@ -134,101 +135,24 @@ STATUS OnnxInputAdjustOpPass::AdjustConvOrDeConv(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "weight is not a paramValueLite.";
     return lite::RET_ERROR;
   }
-  auto primitive_c = GetValueNode<std::shared_ptr<lite::PrimitiveC>>(cnode->input(0));
-  if (primitive_c == nullptr || primitive_c->primitiveT() == nullptr ||
-      primitive_c->primitiveT()->value.value == nullptr) {
-    MS_LOG(ERROR) << "get primitive_c failed.";
-    return lite::RET_NULL_PTR;
-  }
-  if (type == schema::PrimitiveType_Conv2D) {
-    weight_param_value->set_format(reinterpret_cast<schema::Conv2DT *>(primitive_c->primitiveT()->value.value)->format);
+  if (CheckPrimitiveType(cnode, prim::kPrimConv2DFusion)) {
+    auto conv2d_prim = GetValueNode<std::shared_ptr<mindspore::Conv2DFusion>>(cnode->input(0));
+    if (conv2d_prim == nullptr) {
+      MS_LOG(ERROR) << "node is not conv2d fusion.";
+      return lite::RET_NULL_PTR;
+    }
+    int format = conv2d_prim->GetAttr(kFormat) != nullptr ? static_cast<int>(conv2d_prim->get_format()) : 0;
+    weight_param_value->set_format(static_cast<schema::Format>(format));
   } else {
-    weight_param_value->set_format(
-      reinterpret_cast<schema::DeConv2DT *>(primitive_c->primitiveT()->value.value)->format);
+    auto conv2d_transpose_prim = GetValueNode<std::shared_ptr<mindspore::Conv2dTransposeFusion>>(cnode->input(0));
+    if (conv2d_transpose_prim == nullptr) {
+      MS_LOG(ERROR) << "node is not conv2d transpose.";
+      return lite::RET_NULL_PTR;
+    }
+    int format =
+      conv2d_transpose_prim->GetAttr(kFormat) != nullptr ? static_cast<int>(conv2d_transpose_prim->get_format()) : 0;
+    weight_param_value->set_format(static_cast<schema::Format>(format));
   }
-  return lite::RET_OK;
-}
-
-STATUS OnnxInputAdjustOpPass::AdjustTile(const CNodePtr &cnode) {
-  MS_ASSERT(cnode != nullptr);
-  if (!CheckInputs(cnode)) {
-    MS_LOG(ERROR) << "input is invalid.";
-    return lite::RET_INPUT_TENSOR_ERROR;
-  }
-  if (cnode->inputs().size() != 3) {
-    MS_LOG(ERROR) << "x tile input size should be 2, now is " << cnode->inputs().size() - 1;
-    return lite::RET_INPUT_TENSOR_ERROR;
-  }
-  auto multiples_node = cnode->input(2)->cast<ParameterPtr>();
-  if (multiples_node == nullptr || !multiples_node->has_default()) {
-    MS_LOG(INFO) << "multiples tensor is not const tensor, which hasn't been supported.";
-    return lite::RET_NOT_SUPPORT;
-  }
-  auto multiples_param_value = multiples_node->cast<ParamValueLitePtr>();
-  if (multiples_param_value == nullptr) {
-    MS_LOG(ERROR) << "weight is not a paramValueLite.";
-    return lite::RET_ERROR;
-  }
-  size_t dims_size = multiples_param_value->tensor_size() / sizeof(int);
-  if (dims_size == 0) {
-    MS_LOG(INFO) << "multiples tensor is not const tensor, which hasn't been supported.";
-    return lite::RET_NOT_SUPPORT;
-  }
-  std::vector<int> multiples(dims_size, 0);
-  if (memcpy_s(multiples.data(), dims_size * sizeof(int), multiples_param_value->tensor_addr(),
-               dims_size * sizeof(int)) != EOK) {
-    MS_LOG(ERROR) << "memcpy_s failed.";
-    return lite::RET_ERROR;
-  }
-  std::vector<int> dims;
-  for (size_t i = 0; i < dims_size; ++i) {
-    dims.push_back(i);
-  }
-  auto primitive_c = GetValueNode<std::shared_ptr<lite::PrimitiveC>>(cnode->input(0));
-  if (primitive_c == nullptr || primitive_c->primitiveT() == nullptr ||
-      primitive_c->primitiveT()->value.value == nullptr) {
-    MS_LOG(ERROR) << "get primitive_c failed.";
-    return lite::RET_NULL_PTR;
-  }
-  // reinterpret_cast<schema::TileT *>(primitive_c->primitiveT()->value.value)->multiples = multiples;
-  // reinterpret_cast<schema::TileT *>(primitive_c->primitiveT()->value.value)->dims = dims;
-  return lite::RET_OK;
-}
-
-STATUS OnnxInputAdjustOpPass::AdjustCast(const CNodePtr &cnode) {
-  MS_ASSERT(cnode != nullptr);
-  auto node = cnode->input(0);
-  MS_ASSERT(value_node != nullptr);
-  auto value_node = node->cast<ValueNodePtr>();
-  if (value_node == nullptr) {
-    MS_LOG(ERROR) << "cnode input0 is not a valuenode.";
-    return lite::RET_ERROR;
-  }
-  MS_ASSERT(value_node->value() != nullptr);
-  auto primitive_c = value_node->value()->cast<PrimitiveCPtr>();
-  if (primitive_c == nullptr) {
-    MS_LOG(ERROR) << "cnode has no primitive_c.";
-    return lite::RET_ERROR;
-  }
-  auto primitive = primitive_c->primitiveT();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "cnode has no schema::primitive.";
-    return lite::RET_ERROR;
-  }
-  if (primitive->value.type != schema::PrimitiveType_Cast) {
-    MS_LOG(DEBUG) << "cnode is not cast node.";
-    return RET_OK;
-  }
-  auto value = primitive->value.value;
-  if (value == nullptr) {
-    MS_LOG(ERROR) << "value is nullptr.";
-    return lite::RET_ERROR;
-  }
-  // auto attr = reinterpret_cast<schema::CastT *>(value);
-  // note: to_modify todo: modify
-  //  if (attr->dstT == kNumberTypeInt64) {
-  //    attr->dstT = kNumberTypeInt32;
-  //  }
   return lite::RET_OK;
 }
 
@@ -278,8 +202,8 @@ STATUS OnnxInputAdjustOpPass::ReplaceConstant(const FuncGraphPtr &func_graph, co
 STATUS OnnxInputAdjustOpPass::ReplaceTransposeWithGraphInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(cnode != nullptr);
-  if (cnode->inputs().size() != 2) {
-    MS_LOG(ERROR) << "onnx transpose input size is 1, now is " << cnode->inputs().size() - 1;
+  if (cnode->inputs().size() != 3) {
+    MS_LOG(ERROR) << "onnx transpose input size is 2, now is " << cnode->inputs().size() - 1;
     return lite::RET_ERROR;
   }
   auto anf_node = cnode->input(1);
@@ -299,30 +223,35 @@ STATUS OnnxInputAdjustOpPass::ReplaceTransposeWithGraphInput(const FuncGraphPtr 
     MS_LOG(DEBUG) << "only adjust 4 dims graph input.";
     return lite::RET_OK;
   }
-  auto prim_anf = cnode->input(0);
-  if (prim_anf == nullptr || !utils::isa<ValueNodePtr>(prim_anf)) {
-    MS_LOG(ERROR) << "cnode input0 is invalid.";
+  auto perm_anf = cnode->input(2);
+  auto perm_param = perm_anf->cast<ParameterPtr>();
+  if (perm_param == nullptr || !perm_param->has_default() ||
+      !utils::isa<ParamValueLitePtr>(perm_param->default_param())) {
+    MS_LOG(DEBUG) << "transpose second input is not parameter node.";
+    return lite::RET_OK;
+  }
+  auto perm_value = perm_param->default_param()->cast<ParamValueLitePtr>();
+  if (perm_value->tensor_shape().empty()) {
+    MS_LOG(ERROR) << "transpose second input is invalid.";
     return lite::RET_ERROR;
   }
-  // auto value_node = prim_anf->cast<ValueNodePtr>();
-  // MS_ASSERT(value_node->value() != nullptr);
-  // auto prim = value_node->value()->cast<PrimitiveCPtr>();
-  // MS_ASSERT(prim != nullptr && prim->primitiveT() != nullptr && prim->primitiveT()->value.value != nullptr);
-  // auto attr = reinterpret_cast<schema::TransposeT *>(prim->primitiveT()->value.value);
-  // note: to modify
-  //  auto perm = attr->perm;
-  // std::vector<int> transpose_attr;
-  //  std::transform(perm.begin(), perm.end(), std::back_inserter(transpose_attr),
-  //                 [](const int &val) { return val < 0 ? val + 4 : val; });
-  // if (transpose_attr[0] == 0 && transpose_attr[1] == 3 && transpose_attr[2] == 1) {
-  //   auto channel = shape_vector[3];
-  //   shape_vector.pop_back();
-  //   shape_vector.insert(shape_vector.begin() + 1, channel);
-  //   param_node->abstract()->set_shape(std::make_shared<abstract::Shape>(shape_vector));
-  //   auto manager = func_graph->manager();
-  //   MS_ASSERT(manager != nullptr);
-  //   manager->Replace(cnode, param_node);
-  // }
+  std::vector<int> perm(perm_value->tensor_shape()[0]);
+  if (memcpy_s(perm.data(), perm_value->tensor_size(), perm_value->tensor_addr(), perm_value->tensor_size()) != EOK) {
+    MS_LOG(ERROR) << "memcpy data failed.";
+    return lite::RET_ERROR;
+  }
+  std::vector<int> transpose_perm;
+  std::transform(perm.begin(), perm.end(), std::back_inserter(transpose_perm),
+                 [](const int &val) { return val < 0 ? val + 4 : val; });
+  if (transpose_perm[0] == 0 && transpose_perm[1] == 3 && transpose_perm[2] == 1) {
+    auto channel = shape_vector[3];
+    shape_vector.pop_back();
+    shape_vector.insert(shape_vector.begin() + 1, channel);
+    param_node->abstract()->set_shape(std::make_shared<abstract::Shape>(shape_vector));
+    auto manager = func_graph->manager();
+    MS_ASSERT(manager != nullptr);
+    manager->Replace(cnode, param_node);
+  }
   return lite::RET_OK;
 }
 
@@ -349,16 +278,14 @@ bool OnnxInputAdjustOpPass::Run(const FuncGraphPtr &func_graph) {
       MS_LOG(DEBUG) << "node is not cnode.";
       continue;
     }
-    auto type = opt::GetCNodeType(node);
-    if (type == schema::PrimitiveType_Power) {
+    if (CheckPrimitiveType(node, prim::kPrimPower)) {
       status = AdjustPower(cnode);
-    } else if (type == schema::PrimitiveType_Conv2D || type == schema::PrimitiveType_DeConv2D) {
+    } else if (CheckPrimitiveType(node, prim::kPrimConv2DFusion) ||
+               CheckPrimitiveType(node, prim::kPrimConv2dTransposeFusion)) {
       status = AdjustConvOrDeConv(cnode);
-    } else if (type == schema::PrimitiveType_Constant) {
+    } else if (CheckPrimitiveType(node, prim::kPrimConstant)) {
       status = ReplaceConstant(func_graph, cnode);
-    } else if (type == schema::PrimitiveType_Cast) {
-      status = AdjustCast(cnode);
-    } else if (type == schema::PrimitiveType_Transpose) {
+    } else if (CheckPrimitiveType(node, prim::kPrimTranspose)) {
       status = ReplaceTransposeWithGraphInput(func_graph, cnode);
     }
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
