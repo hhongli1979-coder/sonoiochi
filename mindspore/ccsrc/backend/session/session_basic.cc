@@ -1780,11 +1780,29 @@ AnfNodePtr NewAllReduceNode(const NotNull<KernelGraphPtr> &graph, const NotNull<
 void SessionBasic::InsertAllReduceForDataParallel(const NotNull<KernelGraphPtr> &graph) {
   MS_LOG(INFO) << "Start insert allreduce";
   auto graph_output = graph->output();
+  MS_EXCEPTION_IF_NULL(graph_output);
+  if (!graph_output->isa<CNode>()) {
+    MS_LOG(EXCEPTION) << "graph_output is not a CNode";
+  }
+  auto output_cnode = graph_output->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(output_cnode);
+  auto make_tuple_node = output_cnode->input(1);
+  MS_EXCEPTION_IF_NULL(make_tuple_node);
+  auto node_name = AnfAlgo::GetCNodeName(make_tuple_node);
+  if (node_name != prim::kPrimMakeTuple->name()) {
+    MS_LOG(EXCEPTION) << "Should be make_tuple, but got node name:" << node_name;
+  }
+  auto make_tuple_cnode = make_tuple_node->cast<CNodePtr>();
+
+
   auto nodes = AnfAlgo::GetAllOutput(graph->output(), {prim::kPrimTupleGetItem});
   if (nodes.empty()) {
     MS_LOG(EXCEPTION) << "Graph " << graph->graph_id() << " has no output nodes";
   }
 
+  if (make_tuple_cnode->size() != nodes.size()) {
+    MS_LOG(EXCEPTION) << "Make tupe node input size:" << make_tuple_cnode->size() << " not equal to graph output size:" << nodes.size();
+  }
   size_t index = 0;
   for (const auto &node : nodes) {
     auto item_with_index = AnfAlgo::VisitKernelWithReturnType(node, 0, true);
@@ -1793,7 +1811,7 @@ void SessionBasic::InsertAllReduceForDataParallel(const NotNull<KernelGraphPtr> 
       continue;
     }
     auto allreduce_node = NewAllReduceNode(graph, NOT_NULL(item_with_index.first));
-    AnfAlgo::SetNodeInput(graph_output->cast<CNodePtr>(), allreduce_node, index++);
+    AnfAlgo::SetNodeInput(make_tuple_node->cast<CNodePtr>(), allreduce_node, index++);
   }
   MS_LOG(INFO) << "end insert allreduce";
 }
