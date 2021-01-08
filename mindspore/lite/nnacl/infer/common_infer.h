@@ -125,6 +125,31 @@ enum NNACLLshProjectionType {
   LshProjectionType_MAX = LshProjectionType_DENSE
 };
 
+#define MAX_PTR_ELEMENT 20
+typedef struct vvector {
+  int *shape_[MAX_PTR_ELEMENT];  // note:
+  int shape_size_[MAX_PTR_ELEMENT];
+  size_t size_;
+} vvector;
+
+typedef struct TensorListC {
+  TensorC *tensors_[MAX_PTR_ELEMENT];
+  size_t element_num_;
+
+  TypeIdC data_type_;
+  TypeIdC tensors_data_type_;  // note: element_data_type_ ?
+  int element_shape_[MAX_SHAPE_SIZE];
+  size_t element_shape_size_;
+
+  int format_;
+
+  int max_elements_num_;
+} TensorListC;
+
+int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, vvector *tensor_shape);
+int TensorListMergeShape(int *element_shape, size_t element_shape_size, const int *tmp, size_t tmp_size);
+bool TensorListIsFullyDefined(int *shape, size_t shape_size);
+
 int GetBatch(const TensorC *tensor);
 int GetHeight(const TensorC *tensor);
 int GetWidth(const TensorC *tensor);

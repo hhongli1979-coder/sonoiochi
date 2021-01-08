@@ -18,7 +18,6 @@
 #define MINDSPORE_LITE_NNACL_TENSORLIST_PARAMETER_H_
 
 #include "nnacl/op_base.h"
-#include "ir/dtype/type_id.h"
 
 typedef struct TensorListParameter {
   // primitive parameter

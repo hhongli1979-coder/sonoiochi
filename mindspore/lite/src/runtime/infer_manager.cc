@@ -112,18 +112,120 @@
 #include "nnacl/infer/while_infer.h"
 #include "include/errorcode.h"
 #include "nnacl/errorcode.h"
+
+#include "src/tensorlist.h"
+#include "nnacl/infer/tensorlist_reserve_infer.h"
+#include "nnacl/infer/tensorlist_getitem_infer.h"
+#include "nnacl/infer/tensorlist_fromtensor_infer.h"
+#include "nnacl/infer/tensorlist_setitem_infer.h"
+#include "nnacl/infer/tensorlist_stack_infer.h"
+#include "nnacl/infer/partial_infer.h"
+#include "nnacl/infer/merge_infer.h"
+#include "nnacl/infer/switch_infer.h"
+#include "nnacl/infer/assert_op_infer.h"
+#include "nnacl/infer/sparse_softmax_cross_entropy_infer.h"
+#include "nnacl/infer/dropout_infer.h"
+#include "nnacl/infer/prior_box_infer.h"
+
 namespace mindspore {
 namespace lite {
+
+void Tensor2TensorC(Tensor *src, TensorC *dst) {
+  dst->format_ = src->format();
+  dst->data_ = src->MutableData();
+  dst->data_type_ = src->data_type();
+  dst->shape_size_ = src->shape().size();
+  for (size_t i = 0; i < dst->shape_size_; i++) {
+    dst->shape_[i] = src->shape().at(i);
+  }
+}
+
+void TensorC2Tensor(TensorC *src, Tensor *dst) {
+  dst->set_format(static_cast<schema::Format>(src->format_));
+  dst->set_data(src->data_);
+  dst->set_data_type(static_cast<TypeId>(src->data_type_));
+  dst->set_shape(std::vector<int>(src->shape_, src->shape_ + src->shape_size_));
+}
+
+void TensorList2TensorListC(TensorList *src, TensorListC *dst) {
+  dst->data_type_ = static_cast<TypeIdC>(src->data_type());
+  dst->format_ = src->format();
+  dst->element_num_ = src->shape().at(0);
+
+  for (size_t i = 0; i < dst->element_num_; i++) {
+    Tensor2TensorC(src->tensors().at(i), dst->tensors_[i]);  // note: use pushback?
+  }
+
+  dst->tensors_data_type_ = static_cast<TypeIdC>(src->tensors_data_type());
+  dst->element_shape_size_ = src->element_shape().size();
+  for (size_t i = 0; i < dst->element_shape_size_; i++) {
+    dst->element_shape_[i] = src->element_shape().at(i);
+  }
+  dst->max_elements_num_ = src->max_elements_num();
+}
+
+void TensorListC2TensorList(TensorListC *src, TensorList *dst) {
+  dst->set_data_type(static_cast<TypeId>(src->data_type_));
+  dst->set_format(static_cast<schema::Format>(src->format_));
+  dst->set_shape(std::vector<int>(1, src->element_num_));
+
+  // Set Tensors
+  for (size_t i = 0; i < src->element_num_; i++) {
+    Tensor *tmp = new Tensor;
+    TensorC2Tensor(src->tensors_[i], tmp);
+    dst->SetTensor(i, tmp);
+  }
+
+  dst->set_tensors_data_type(static_cast<TypeId>(src->tensors_data_type_));
+  dst->set_element_shape(std::vector<int>(src->element_shape_, src->element_shape_ + src->element_shape_size_));
+  dst->set_max_elements_num(src->max_elements_num_);
+}
+
 int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite::Tensor *> *outputs,
                      OpParameter *parameter, InferShape infer_shape_func) {
   std::vector<TensorC *> in_tensors;
   std::vector<TensorC *> out_tensors;
-  auto ret = InputTensor2TensorC(inputs, &in_tensors);
+
+  int ret = 0;
+  if (parameter->type_ == mindspore::schema::PrimitiveType_TensorListGetItem ||
+      parameter->type_ == mindspore::schema::PrimitiveType_TensorListStack ||
+      parameter->type_ == mindspore::schema::PrimitiveType_TensorListSetItem) {
+    // Tensor ->TensorList -> TensorListC -> TensorC
+    TensorList *tmp0 = reinterpret_cast<TensorList *>(inputs[0]);
+    TensorListC *tmp1 = reinterpret_cast<TensorListC *>(malloc(sizeof(TensorListC)));
+    TensorList2TensorListC(tmp0, tmp1);
+    in_tensors.push_back(reinterpret_cast<TensorC *>(tmp1));  // in_tensors[0]
+    for (size_t i = 1; i < inputs.size(); i++) {
+      TensorC *tmp2 = reinterpret_cast<TensorC *>(malloc(sizeof(TensorC)));
+      if (tmp2 == nullptr) {
+        ret = RET_NULL_PTR;
+        break;
+      }
+      Tensor2TensorC(inputs[i], tmp2);
+      in_tensors.push_back(tmp2);
+    }
+  } else {
+    ret = InputTensor2TensorC(inputs, &in_tensors);
+  }
   if (ret != RET_OK) {
     FreeAllTensorC(&in_tensors);
     return RET_ERROR;
   }
-  ret = OutputTensor2TensorC(*outputs, &out_tensors);
+
+  if (parameter->type_ == mindspore::schema::PrimitiveType_TensorListFromTensor ||
+      parameter->type_ == mindspore::schema::PrimitiveType_TensorListReserve ||
+      parameter->type_ == mindspore::schema::PrimitiveType_TensorListSetItem) {
+    // TensorListC ->TensorC
+    TensorListC *tmp0 = reinterpret_cast<TensorListC *>(malloc(sizeof(TensorListC)));  // note: malloc or new ?
+    if (tmp0 == nullptr) {
+      ret = RET_ERROR;
+    } else {
+      out_tensors.push_back(reinterpret_cast<TensorC *const>(tmp0));
+    }
+  } else {
+    ret = OutputTensor2TensorC(*outputs, &out_tensors);
+  }
+
   if (ret != RET_OK) {
     FreeAllTensorC(&in_tensors);
     FreeAllTensorC(&out_tensors);
@@ -131,7 +233,22 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite
   }
   ret = infer_shape_func(static_cast<TensorC **>(in_tensors.data()), in_tensors.size(), out_tensors.data(),
                          out_tensors.size(), parameter);
-  TensorC2LiteTensor(out_tensors, outputs);
+
+  if (parameter->type_ == mindspore::schema::PrimitiveType_TensorListFromTensor ||
+      parameter->type_ == mindspore::schema::PrimitiveType_TensorListReserve ||
+      parameter->type_ == mindspore::schema::PrimitiveType_TensorListSetItem) {
+    // TensorC -> TensorListC -> TensorList -> Tensor
+    TensorListC *tmp0 = reinterpret_cast<TensorListC *>(out_tensors[0]);
+    TensorList *tmp1 = reinterpret_cast<TensorList *>(outputs->at(0));
+    TensorListC2TensorList(tmp0, tmp1);  // note: outputs->at(0) need to be reinterprete_cast ?
+    /*TensorList *tmp1 = new TensorList;
+    TensorListC2TensorList(tmp1, tmp0);
+    outputs->clear();
+    outputs->push_back(reinterpret_cast<lite::Tensor *>(tmp1)); //outputs[0] */
+  } else {
+    TensorC2LiteTensor(out_tensors, outputs);
+  }
+
   FreeAllTensorC(&in_tensors);
   FreeAllTensorC(&out_tensors);
   if (ret == NNACL_INFER_INVALID) {
@@ -181,6 +298,8 @@ static RegistryInferShape g_MaximumInferShape(mindspore::schema::PrimitiveType_M
                                               ArithmeticInferShape);
 static RegistryInferShape g_FloorModInferShape(mindspore::schema::PrimitiveType_FloorMod, SCHEMA_CUR,
                                                ArithmeticInferShape);
+static RegistryInferShape g_EltwiseInferShape(mindspore::schema::PrimitiveType_Eltwise, SCHEMA_CUR,
+                                              ArithmeticInferShape);
 
 static RegistryInferShape g_SpaceToDepthInferShape(mindspore::schema::PrimitiveType_SpaceToDepth, SCHEMA_CUR,
                                                    SpaceToDepthInferShape);
@@ -280,13 +399,14 @@ static RegistryInferShape g_Nhwc2nchwInferShape(mindspore::schema::PrimitiveType
 static RegistryInferShape g_PowerInferShape(mindspore::schema::PrimitiveType_Power, SCHEMA_CUR, PowerInferShape);
 static RegistryInferShape g_RangeInferShape(mindspore::schema::PrimitiveType_Range, SCHEMA_CUR, RangeInferShape);
 static RegistryInferShape g_SgdInferShape(mindspore::schema::PrimitiveType_SGD, SCHEMA_CUR, SgdInferShape);
-static RegistryInferShape g_ArgminInferShape(mindspore::schema::PrimitiveType_ArgMaxFusion, SCHEMA_CUR,
+static RegistryInferShape g_ArgminInferShape(mindspore::schema::PrimitiveType_ArgMinFusion, SCHEMA_CUR,
                                              ArgminInferShape);
 static RegistryInferShape g_UnstackInferShape(mindspore::schema::PrimitiveType_Unpack, SCHEMA_CUR, UnstackInferShape);
 static RegistryInferShape g_AudioSpectrogramInferShape(mindspore::schema::PrimitiveType_AudioSpectrogram, SCHEMA_CUR,
                                                        AudioSpectrogramInferShape);
 
 // static RegistryInferShape g_CommonInferShape(mindspore::schema::PrimitiveType_Common, SCHEMA_CUR, CommonInferShape);
+// note: no arithmetic_self
 static RegistryInferShape g_BinaryCrossEntropyGradInferShape(mindspore::schema::PrimitiveType_BinaryCrossEntropyGrad,
                                                              SCHEMA_CUR, CommonInferShape);
 static RegistryInferShape g_ReturnInferShape(mindspore::schema::PrimitiveType_Return, SCHEMA_CUR, CommonInferShape);
@@ -294,6 +414,62 @@ static RegistryInferShape g_ReverseSequenceInferShape(mindspore::schema::Primiti
                                                       CommonInferShape);
 static RegistryInferShape g_ZerosLikeInferShape(mindspore::schema::PrimitiveType_ZerosLike, SCHEMA_CUR,
                                                 CommonInferShape);
+
+// src/ops op with no infershape, follow primitiveC
+
+static RegistryInferShape g_AbsInferShape(mindspore::schema::PrimitiveType_Abs, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_ActivationGradInferShape(mindspore::schema::PrimitiveType_ActivationGrad, SCHEMA_CUR,
+                                                     CommonInferShape);
+static RegistryInferShape g_ActivationInferShape(mindspore::schema::PrimitiveType_Activation, SCHEMA_CUR,
+                                                 CommonInferShape);
+static RegistryInferShape g_BatchNormInferShape(mindspore::schema::PrimitiveType_BatchNorm, SCHEMA_CUR,
+                                                CommonInferShape);
+static RegistryInferShape g_BiasAddInferShape(mindspore::schema::PrimitiveType_BiasAdd, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_CeilInferShape(mindspore::schema::PrimitiveType_Ceil, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_ClipInferShape(mindspore::schema::PrimitiveType_Clip, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_CosInferShape(mindspore::schema::PrimitiveType_Cos, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_DependInferShape(mindspore::schema::PrimitiveType_Depend, SCHEMA_CUR, CommonInferShape);
+// note : no Primitive_Dequant
+static RegistryInferShape g_DequantInferShape(mindspore::schema::PrimitiveType_OnnxInt8Dequantize, SCHEMA_CUR,
+                                              CommonInferShape);
+static RegistryInferShape g_EluInferShape(mindspore::schema::PrimitiveType_Elu, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_ExpInferShape(mindspore::schema::PrimitiveType_ExpFusion, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_FakeQuantWithMinMaxVarsInferShape(mindspore::schema::PrimitiveType_FakeQuantWithMinMaxVars,
+                                                              SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_FloorInferShape(mindspore::schema::PrimitiveType_Floor, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_IdentityInferShape(mindspore::schema::PrimitiveType_Identity, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_InstanceNormInferShape(mindspore::schema::PrimitiveType_InstanceNorm, SCHEMA_CUR,
+                                                   CommonInferShape);
+static RegistryInferShape g_L2NormInferShape(mindspore::schema::PrimitiveType_L2NormalizeFusion, SCHEMA_CUR,
+                                             CommonInferShape);
+static RegistryInferShape g_LeakyReluInferShape(mindspore::schema::PrimitiveType_LeakyRelu, SCHEMA_CUR,
+                                                CommonInferShape);
+
+static RegistryInferShape g_LocalResponseNormalizationInferShape(
+  mindspore::schema::PrimitiveType_LocalResponseNormalization, SCHEMA_CUR, CommonInferShape);
+
+static RegistryInferShape g_LogGradInferShape(mindspore::schema::PrimitiveType_LogGrad, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_LogicalNotInferShape(mindspore::schema::PrimitiveType_LogicalNot, SCHEMA_CUR,
+                                                 CommonInferShape);
+static RegistryInferShape g_LrnInferShape(mindspore::schema::PrimitiveType_Lrn, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_MakeTupleInferShape(mindspore::schema::PrimitiveType_MakeTuple, SCHEMA_CUR,
+                                                CommonInferShape);
+static RegistryInferShape g_NegInferShape(mindspore::schema::PrimitiveType_Neg, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_NegGradInferShape(mindspore::schema::PrimitiveType_NegGrad, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_PowerGradInferShape(mindspore::schema::PrimitiveType_PowerGrad, SCHEMA_CUR,
+                                                CommonInferShape);
+static RegistryInferShape g_PReLUGradInferShape(mindspore::schema::PrimitiveType_PReLUFusion, SCHEMA_CUR,
+                                                CommonInferShape);
+static RegistryInferShape g_QuantInferShape(mindspore::schema::PrimitiveType_OnnxInt8Quantize, SCHEMA_CUR,
+                                            CommonInferShape);
+static RegistryInferShape g_ReverseInferShape(mindspore::schema::PrimitiveType_ReverseV2, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_RoundInferShape(mindspore::schema::PrimitiveType_Round, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_RsqrtInferShape(mindspore::schema::PrimitiveType_Rsqrt, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_ScaleInferShape(mindspore::schema::PrimitiveType_ScaleFusion, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_SqrtInferShape(mindspore::schema::PrimitiveType_Sqrt, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_SquareInferShape(mindspore::schema::PrimitiveType_Square, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_TupleGetItemInferShape(mindspore::schema::PrimitiveType_TupleGetItem, SCHEMA_CUR,
+                                                   CommonInferShape);
 
 static RegistryInferShape g_LshProjectionInferShape(mindspore::schema::PrimitiveType_LshProjection, SCHEMA_CUR,
                                                     LshProjectionInferShape);
@@ -322,7 +498,8 @@ static RegistryInferShape g_ReshapeInferShape(mindspore::schema::PrimitiveType_R
 static RegistryInferShape g_OneHotInferShape(mindspore::schema::PrimitiveType_OneHot, SCHEMA_CUR, OneHotInferShape);
 static RegistryInferShape g_FftImagInferShape(mindspore::schema::PrimitiveType_FftImag, SCHEMA_CUR, FftImagInferShape);
 static RegistryInferShape g_LstmInferShape(mindspore::schema::PrimitiveType_LSTM, SCHEMA_CUR, LstmInferShape);
-static RegistryInferShape g_ReduceInferShape(mindspore::schema::PrimitiveType_Reduce, SCHEMA_CUR, ReduceInferShape);
+static RegistryInferShape g_ReduceInferShape(mindspore::schema::PrimitiveType_ReduceFusion, SCHEMA_CUR,
+                                             ReduceInferShape);
 static RegistryInferShape g_FlattenInferShape(mindspore::schema::PrimitiveType_Flatten, SCHEMA_CUR, FlattenInferShape);
 static RegistryInferShape g_CustomNormalizeInferShape(mindspore::schema::PrimitiveType_CustomNormalize, SCHEMA_CUR,
                                                       CustomNormalizeInferShape);
@@ -335,5 +512,27 @@ static RegistryInferShape g_ArgmaxInferShape(mindspore::schema::PrimitiveType_Ar
 static RegistryInferShape g_DepthwiseConv2dInferShape(mindspore::schema::PrimitiveType_DepthwiseConv2D, SCHEMA_CUR,
                                                       DepthwiseConv2dInferShape);
 static RegistryInferShape g_UniqueInferShape(mindspore::schema::PrimitiveType_Unique, SCHEMA_CUR, UniqueInferShape);
+
+static RegistryInferShape g_TensorListFromTensorInferShape(mindspore::schema::PrimitiveType_TensorListFromTensor,
+                                                           SCHEMA_CUR, TensorListFromTensorInferShape);
+static RegistryInferShape g_TensorListGetItemInferShape(mindspore::schema::PrimitiveType_TensorListGetItem, SCHEMA_CUR,
+                                                        TensorListGetItemInferShape);
+static RegistryInferShape g_TensorListReserveInferShape(mindspore::schema::PrimitiveType_TensorListReserve, SCHEMA_CUR,
+                                                        TensorListReserveInferShape);
+static RegistryInferShape g_TensorListSetItemInferShape(mindspore::schema::PrimitiveType_TensorListSetItem, SCHEMA_CUR,
+                                                        TensorListSetItemInferShape);
+static RegistryInferShape g_TensorListStackInferShape(mindspore::schema::PrimitiveType_TensorListStack, SCHEMA_CUR,
+                                                      TensorListStackInferShape);
+static RegistryInferShape g_PartialInferShape(mindspore::schema::PrimitiveType_Partial, SCHEMA_CUR, PartialInferShape);
+static RegistryInferShape g_MergeInferShape(mindspore::schema::PrimitiveType_Merge, SCHEMA_CUR, MergeInferShape);
+static RegistryInferShape g_SwitchInferShape(mindspore::schema::PrimitiveType_Switch, SCHEMA_CUR, SwitchInferShape);
+static RegistryInferShape g_AssertOpInferShape(mindspore::schema::PrimitiveType_Assert, SCHEMA_CUR, AssertOpInferShape);
+static RegistryInferShape g_SparseSoftmaxCrossEntropyInferShape(
+  mindspore::schema::PrimitiveType_SparseSoftmaxCrossEntropy, SCHEMA_CUR, SparseSoftmaxCrossEntropyInferShape);
+static RegistryInferShape g_DropoutInferShape(mindspore::schema::PrimitiveType_Dropout, SCHEMA_CUR, DropoutInferShape);
+static RegistryInferShape g_PriorBoxInferShape(mindspore::schema::PrimitiveType_PriorBox, SCHEMA_CUR,
+                                               PriorBoxInferShape);
+static RegistryInferShape g_MinimumGradInferShape(mindspore::schema::PrimitiveType_MinimumGrad, SCHEMA_CUR,
+                                                  MaximumGradInferShape);
 }  // namespace lite
 }  // namespace mindspore
