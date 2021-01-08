@@ -42,7 +42,6 @@ std::vector<ValuePtr> inputs_ = {input_x, input_y};
 auto input = std::make_shared<ValueTuple>(inputs_);
 auto abstract = merge->Infer({input->ToAbstract()});
 MS_EXCEPTION_IF_NULL(abstract);
-EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
 auto shape_ptr = abstract->BuildShape();
 MS_EXCEPTION_IF_NULL(shape_ptr);
 EXPECT_EQ(shape_ptr->isa<abstract::TupleShape>(), true);
@@ -66,7 +65,7 @@ MS_EXCEPTION_IF_NULL(data_type1);
 EXPECT_EQ(data_type1->type_id(), kNumberTypeFloat32);
 auto data_type2 = type_vec[1]->cast<TensorTypePtr>()->element();
 MS_EXCEPTION_IF_NULL(data_type2);
-EXPECT_EQ(data_type2->type_id(), kNumberTypeFloat32);
+EXPECT_EQ(data_type2->type_id(), kNumberTypeInt32);
 }
 
 }  // namespace mindspore
