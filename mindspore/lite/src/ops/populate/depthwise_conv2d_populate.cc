@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/depthwise_conv2d.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/conv_parameter.h"
@@ -22,7 +21,7 @@
 namespace mindspore {
 namespace lite {
 
-OpParameter *PopulateConvDwParameter(const mindspore::lite::PrimitiveC *primitive) {
+OpParameter *PopulateConvDwParameter(const void *primitive) {
   ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(malloc(sizeof(ConvParameter)));
   if (conv_param == nullptr) {
     MS_LOG(ERROR) << "malloc ConvParameter failed.";

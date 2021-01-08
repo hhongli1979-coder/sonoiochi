@@ -63,7 +63,6 @@ union PrimitiveType {
     Concat,
     Softmax,
     Activation,
-    Relu6,
     Conv2D,  // ToDelete
     Conv2DFusion,
     FusedBatchNorm,
@@ -88,11 +87,12 @@ union PrimitiveType {
     MatMul,
     StridedSlice,
     Power,
-    Slice,
+    Slice,      // ToDelete
+    SliceFusion,
     Stack,
     MulFusion,
     RealDiv,
-    Pad,
+    Pad,  // to delete
     PadFusion,
     Maximum,
     Minimum,
@@ -163,7 +163,8 @@ union PrimitiveType {
     L2NormalizeFusion,
     LocalResponseNormalization,
     MatrixDiag,
-    Reduce,
+    Reduce,  // to delete
+    ReduceFusion,
     ReverseV2,
     Round,
     Select,
@@ -210,8 +211,6 @@ union PrimitiveType {
     Depend,
     Return,
     MakeTuple,
-    ToFormat,
-    Proposal,
     Custom,
     BlackBox,
     NegGrad,
@@ -236,7 +235,8 @@ union PrimitiveType {
     NonMaxSuppression,
     InstanceNorm,
     Identity,
-    LayerNorm,
+    LayerNorm,  // to delete
+    LayerNormFusion,
     While,
     ControlDepend,
     UnsortedSegmentSum,

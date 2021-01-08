@@ -76,7 +76,7 @@ OpParameter *PopulateMaxPoolParameter(const void *primitive) {
   auto pooling_prim = static_cast<const schema::Primitive *>(primitive);
   pooling_param->op_parameter_.type_ = pooling_prim->value_type();
   auto max_pool_prim = pooling_prim->value_as_MaxPoolFusion();
-  pooling_param->pool_mode_ = PoolMode_AvgPool;
+  pooling_param->pool_mode_ = PoolMode_MaxPool;
   pooling_param->global_ = max_pool_prim->global();
   pooling_param->window_w_ = static_cast<int>(*(max_pool_prim->kernel_size()->begin() + 1));
   pooling_param->window_h_ = static_cast<int>(*(max_pool_prim->kernel_size()->begin()));

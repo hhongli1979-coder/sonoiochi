@@ -37,10 +37,10 @@ OpParameter *PopulateConvParameter(const void *prim) {
   conv_param->stride_h_ = static_cast<int>(*(conv_primitive->stride()->begin()));
   conv_param->stride_w_ = static_cast<int>(*(conv_primitive->stride()->begin() + 1));
 
-  conv_param->pad_u_ = static_cast<int>(*(conv_primitive->pad()->begin()));
-  conv_param->pad_d_ = static_cast<int>(*(conv_primitive->pad()->begin() + 1));
-  conv_param->pad_l_ = static_cast<int>(*(conv_primitive->pad()->begin() + 2));;
-  conv_param->pad_r_ = static_cast<int>(*(conv_primitive->pad()->begin() + 3));;
+  conv_param->pad_u_ = static_cast<int>(*(conv_primitive->pad_list()->begin()));
+  conv_param->pad_d_ = static_cast<int>(*(conv_primitive->pad_list()->begin() + 1));
+  conv_param->pad_l_ = static_cast<int>(*(conv_primitive->pad_list()->begin() + 2));;
+  conv_param->pad_r_ = static_cast<int>(*(conv_primitive->pad_list()->begin() + 3));;
   conv_param->dilation_h_ = static_cast<int>(*(conv_primitive->dilation()->begin()));
   conv_param->dilation_w_ = static_cast<int>(*(conv_primitive->dilation()->begin() + 1));
   conv_param->input_channel_ = static_cast<int>(conv_primitive->in_channel());

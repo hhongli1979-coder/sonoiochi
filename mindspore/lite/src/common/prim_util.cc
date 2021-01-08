@@ -22,24 +22,13 @@
 
 namespace mindspore {
 namespace lite {
-namespace {
-static std::unordered_map<int, int> g_type_v0_to_cur_ = {
-  {schema::v0::PrimitiveType_DepthwiseConv2D, schema::PrimitiveType_Conv2DFusion}, 
-};
-}  // namespace
 int GetPrimitiveType(const void* primitive) {
   if (primitive == nullptr) {
     return -1;
   }
-
   int value_type;
   if (VersionManager::GetInstance()->GetSchemaVersion() == SCHEMA_V0) {
-    auto iter = g_type_v0_to_cur_.find(value_type);
-    if (iter != g_type_v0_to_cur_.end()) {
-      return iter->second;
-    } else {
-      value_type = static_cast<const schema::v0::Primitive *>(primitive)->value_type();
-    }
+    value_type = static_cast<const schema::v0::Primitive *>(primitive)->value_type();
   } else {
     value_type = static_cast<const schema::Primitive *>(primitive)->value_type();
   }
@@ -47,6 +36,9 @@ int GetPrimitiveType(const void* primitive) {
 }
 
 const char *PrimitiveTypeName(int type) {
+  if (VersionManager::GetInstance()->GetSchemaVersion() == SCHEMA_V0) {
+    return schema::v0::EnumNamePrimitiveType(static_cast<schema::v0::PrimitiveType>(type));
+  }
   return schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(type));
 }
 

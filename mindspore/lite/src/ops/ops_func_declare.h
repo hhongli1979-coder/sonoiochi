@@ -124,14 +124,12 @@
 #include "c_ops/power.h"
 #include "c_ops/prelu.h"
 #include "c_ops/prior_box.h"
-#include "c_ops/proposal.h"
 #include "c_ops/quantd_type_cast.h"
 #include "c_ops/reshape.h"
-#include "c_ops/relu6.h"
+#include "c_ops/resize.h"
 #include "c_ops/range.h"
 #include "c_ops/rank.h"
 #include "c_ops/real_div.h"
-#include "c_ops/reduce.h"
 #include "c_ops/resize_bilinear.h"
 #include "c_ops/return.h"
 #include "c_ops/reverse_sequence.h"
@@ -218,11 +216,14 @@
 #include "c_ops/fusion/exp_fusion.h"
 #include "c_ops/fusion/full_connection.h"
 #include "c_ops/fusion/l2_normalize_fusion.h"
+#include "c_ops/fusion/layer_norm_fusion.h"
 #include "c_ops/fusion/max_pool_fusion.h"
 #include "c_ops/fusion/mul_fusion.h"
 #include "c_ops/fusion/pad_fusion.h"
 #include "c_ops/fusion/prelu_fusion.h"
+#include "c_ops/fusion/reduce_fusion.h"
 #include "c_ops/fusion/scale_fusion.h"
+#include "c_ops/fusion/slice_fusion.h"
 #include "c_ops/fusion/sub_fusion.h"
 #include "c_ops/fusion/tile_fusion.h"
 #include "c_ops/fusion/topk_fusion.h"
@@ -314,6 +315,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(GroupConv2DGradInput);
 FUNC_MSOP2SCHEMAOP_DECLARE(HashtableLookup);
 FUNC_MSOP2SCHEMAOP_DECLARE(Identity);
 FUNC_MSOP2SCHEMAOP_DECLARE(InstanceNorm);
+FUNC_MSOP2SCHEMAOP_DECLARE(LayerNormFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(LeakyRelu);
 FUNC_MSOP2SCHEMAOP_DECLARE(Less);
 FUNC_MSOP2SCHEMAOP_DECLARE(LessEqual);
@@ -351,11 +353,12 @@ FUNC_MSOP2SCHEMAOP_DECLARE(Power);
 FUNC_MSOP2SCHEMAOP_DECLARE(PowerGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(PriorBox);
 FUNC_MSOP2SCHEMAOP_DECLARE(PReLUFusion);
-FUNC_MSOP2SCHEMAOP_DECLARE(Proposal);
 FUNC_MSOP2SCHEMAOP_DECLARE(Rank);
 FUNC_MSOP2SCHEMAOP_DECLARE(Range);
 FUNC_MSOP2SCHEMAOP_DECLARE(RealDiv);
+FUNC_MSOP2SCHEMAOP_DECLARE(ReduceFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(Reshape);
+// FUNC_MSOP2SCHEMAOP_DECLARE(Resize);
 FUNC_MSOP2SCHEMAOP_DECLARE(Return);
 FUNC_MSOP2SCHEMAOP_DECLARE(ReverseSequence);
 FUNC_MSOP2SCHEMAOP_DECLARE(ReverseV2);
@@ -374,9 +377,10 @@ FUNC_MSOP2SCHEMAOP_DECLARE(SigmoidCrossEntropyWithLogits);
 FUNC_MSOP2SCHEMAOP_DECLARE(SigmoidCrossEntropyWithLogitsGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(Sin);
 FUNC_MSOP2SCHEMAOP_DECLARE(SkipGram);
-FUNC_MSOP2SCHEMAOP_DECLARE(Softmax);
+FUNC_MSOP2SCHEMAOP_DECLARE(SliceFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(SmoothL1Loss);
 FUNC_MSOP2SCHEMAOP_DECLARE(SmoothL1LossGrad);
+FUNC_MSOP2SCHEMAOP_DECLARE(Softmax);
 FUNC_MSOP2SCHEMAOP_DECLARE(SoftmaxCrossEntropyWithLogits);
 FUNC_MSOP2SCHEMAOP_DECLARE(SpaceToBatch);
 FUNC_MSOP2SCHEMAOP_DECLARE(SpaceToBatchND);

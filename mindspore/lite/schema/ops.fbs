@@ -54,9 +54,6 @@ table Activation {
     max_val: float = 1.0;
 }
 
-table Relu6 {
-}
-
 table ActivationGrad {
     type: ActivationType = 0;
     alpha: float = 0.2;
@@ -172,11 +169,7 @@ table BatchNorm {
     is_training: bool;
 }
 
-// table BiasGrad {
-// }
-
 table BiasGrad {
-    axis: [long];
 }
 
 table SoftmaxCrossEntropy {
@@ -331,6 +324,19 @@ table Resize {
     nearestMode : NearestMode;
 }
 
+//table Resize {
+//    format: Format = 0;
+//    method: ResizeMethod;
+//    new_height: long;
+//    new_width: long;
+//    preserve_aspect_ratio: bool = false;
+//    coordinate_transform_mode: CoordinateTransformMode;
+//    cubic_coeff: float;
+//    exclude_outside: long;
+//    extrapolation_value: float;
+//    nearest_mode: NearestMode;
+//}
+
 table DetectionPostProcess {
     format: Format = 0;
     input_size: long;
@@ -480,6 +486,10 @@ table Slice {
     axes: [int];
     begin: [int];
     size: [int];
+}
+
+table SliceFusion {
+    axes: [long];
 }
 
 table Floor {
@@ -659,6 +669,13 @@ table Reduce {
     keepDims: int;
     mode: ReduceMode;
     reduceToEnd: bool = false;
+    coeff: float = 1.0;
+}
+
+table ReduceFusion {
+    keep_dims: bool;
+    mode: ReduceMode;
+    reduce_to_end: bool = false;
     coeff: float = 1.0;
 }
 
@@ -921,12 +938,6 @@ table SpaceToBatchND {
 table MakeTuple {
 }
 
-table ToFormat {
-    srcT: int;
-    dstT: int;
-}
-
-
 table Depend {
 }
 
@@ -934,17 +945,6 @@ table ControlDepend {
 }
 
 table Return {
-}
-
-table Proposal {
-    feat_stride : float;
-    base_size : float;
-    min_size : float;
-    ratio : [float];
-    scale : [float];
-    pre_nms_topn : int;
-    post_nms_topn : int;
-    nms_thresh : float;
 }
 
 table Custom {
@@ -1038,6 +1038,13 @@ table LayerNorm {
     normalizedShape : [int];
     epsilon : float = 0.00001;
     elementwiseAffine : bool;
+}
+
+table LayerNormFusion {
+    begin_norm_axis: long;
+    epsilon : float = 0.00001;
+    elementwise_affine : bool;
+    begin_params_axis: long;
 }
 
 table While {
