@@ -63,7 +63,7 @@ AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
       axisout = j;
       break;
     }
-    if (input0_shape[j] != input2_shape[j] && input0_shape[j] == input1_shape[j]) {
+    if (input0_shape[j] == input2_shape[j] && input0_shape[j] != input1_shape[j]) {
       axisout = j;
       break;
     }

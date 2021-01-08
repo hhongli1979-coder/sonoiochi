@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_CORE_C_OPS_FAKEQUANTWITHMINMAXVARS_H_
 #define MINDSPORE_CORE_C_OPS_FAKEQUANTWITHMINMAXVARS_H_
+#include <vector>
 #include <memory>
 
 #include "c_ops/primitive_c.h"
@@ -34,7 +35,8 @@ class FakeQuantWithMinMaxVars : public PrimitiveC {
   bool get_narrow_range() const;
   int64_t get_num_bits() const;
 };
-
+AbstractBasePtr FakeQuantWithMinMaxVarsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args);
 using PrimFakeQuantWithMinMaxVarsPtr = std::shared_ptr<FakeQuantWithMinMaxVars>;
 }  // namespace mindspore
 

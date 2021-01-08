@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_REDUCEMAX_H_
-#define MINDSPORE_CORE_C_OPS_REDUCEMAX_H_
+#ifndef MINDSPORE_CORE_C_OPS_REDUCE_MAX_H_
+#define MINDSPORE_CORE_C_OPS_REDUCE_MAX_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -31,10 +31,8 @@ class ReduceMax : public Reduce {
   ReduceMax() : Reduce(kNameReduceMax) { InitIOName({"input_x", "axis"}, {"y"}); }
   ~ReduceMax() = default;
   MS_DECLARE_PARENT(ReduceMax, Reduce);
-  void Init(const bool keep_dims);
-  void set_keep_dims(const bool keep_dims);
-  bool get_keep_dims() const;
+  void Init() {}
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_REDUCEMAX_H_
+#endif  // MINDSPORE_CORE_C_OPS_REDUCE_MAX_H_

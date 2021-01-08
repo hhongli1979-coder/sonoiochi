@@ -14,18 +14,11 @@
  * limitations under the License.
  */
 
-#include "c_ops/reduce_sum.h"
-#include "c_ops/op_utils.h"
 #include <memory>
 
+#include "c_ops/reduce_sum.h"
+#include "c_ops/op_utils.h"
+
 namespace mindspore {
-void ReduceSum::Init(const bool keep_dims) { this->set_keep_dims(keep_dims); }
-
-void ReduceSum::set_keep_dims(const bool keep_dims) { this->AddAttr(kKeepDims, MakeValue(keep_dims)); }
-
-bool ReduceSum::get_keep_dims() const {
-  auto value_ptr = this->GetAttr(kKeepDims);
-  return GetValue<int64_t>(value_ptr);
-}
 REGISTER_PRIMITIVE_C(kNameReduceSum, ReduceSum);
 }  // namespace mindspore

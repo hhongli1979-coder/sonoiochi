@@ -17,7 +17,6 @@
 #include <vector>
 
 #include "c_ops/fusion/conv2d_fusion.h"
-#include <string>
 #include "c_ops/op_utils.h"
 
 namespace mindspore {

@@ -94,8 +94,8 @@ std::string CheckAndConvertUtils::CheckString(const std::string &arg_name, const
 
 int64_t CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int64_t arg_value, CompareEnum compare_operator,
                                            int64_t match_value, const std::string &prim_name) {
-  auto iter = kCompareMap.find(compare_operator);
-  if (iter == kCompareMap.end()) {
+  auto iter = kCompareMap<float>.find(compare_operator);
+  if (iter == kCompareMap<float>.end()) {
     MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
   }
   if (iter->second(arg_value, match_value)) {
@@ -132,8 +132,8 @@ std::vector<int64_t> CheckAndConvertUtils::ConvertShapePtrToShape(const std::str
 void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, CompareEnum compare_type,
                                  const string &value_name, int64_t value, const string &prim_name,
                                  ExceptionType exception_type) {
-  auto iter = kCompareMap.find(compare_type);
-  if (iter == kCompareMap.end()) {
+  auto iter = kCompareMap<float>.find(compare_type);
+  if (iter == kCompareMap<float>.end()) {
     MS_EXCEPTION(NotExistsError) << "the compare type :" << compare_type << " is not in the compare map";
   }
   if (iter->second(arg_value, value)) {

@@ -18,6 +18,5 @@
 #include <memory>
 
 namespace mindspore {
-
 REGISTER_PRIMITIVE_C(kNameReduceMin, ReduceMin);
 }  // namespace mindspore

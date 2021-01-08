@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_REVERSESEQUENCE_H_
 #define MINDSPORE_CORE_C_OPS_REVERSESEQUENCE_H_
+#include <vector>
+#include <memory>
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -33,6 +35,9 @@ class ReverseSequence : public PrimitiveC {
   int64_t get_seq_dim() const;
   int64_t get_batch_dim() const;
 };
+AbstractBasePtr ReverseSequenceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const std::vector<AbstractBasePtr> &input_args);
+using PrimReverseSequence = std::shared_ptr<ReverseSequence>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_REVERSESEQUENCE_H_

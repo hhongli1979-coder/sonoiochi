@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CORE_C_OPS_BROADCAST_H_
 #define MINDSPORE_CORE_C_OPS_BROADCAST_H_
 #include <string>
+#include <vector>
+#include <memory>
 
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
@@ -35,6 +37,9 @@ class Broadcast : public PrimitiveC {
   int64_t get_root_rank() const;
   std::string get_group() const;
 };
+AbstractBasePtr BroadcastInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                               const std::vector<AbstractBasePtr> &input_args);
+using PrimBroadcast = std::shared_ptr<Broadcast>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_BROADCAST_H_

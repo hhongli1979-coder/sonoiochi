@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <set>
 #include "c_ops/log.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
@@ -41,4 +42,4 @@ AbstractBasePtr LogInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Log, prim::kPrimLog, LogInfer);
 REGISTER_PRIMITIVE_C(kNameLog, Log);
-}
+}  // namespace mindspore

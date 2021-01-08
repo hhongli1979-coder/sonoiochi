@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "c_ops/crop.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
@@ -38,6 +39,22 @@ std::vector<int64_t> Crop::get_offsets() const {
   auto value_ptr = this->GetAttr(kOffsets);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
-
+AbstractBasePtr CropInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto crop_prim = primitive->cast<PrimCrop>();
+  MS_EXCEPTION_IF_NULL(crop_prim);
+  auto prim_name = crop_prim->name();
+  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 2, prim_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  // infer shape
+  auto out_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[1]->BuildShape(), prim_name);
+  // infer type
+  auto x_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
+  return std::make_shared<abstract::AbstractTensor>(x_type, out_shape);
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(Crop, prim::kPrimCrop, CropInfer);
 REGISTER_PRIMITIVE_C(kNameCrop, Crop);
 }  // namespace mindspore

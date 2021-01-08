@@ -38,6 +38,9 @@ class SpaceToBatch : public PrimitiveC {
   std::vector<int64_t> get_block_size() const;
   std::vector<std::vector<int64_t>> get_paddings() const;
 };
+AbstractBasePtr SpaceToBatchInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                  const std::vector<AbstractBasePtr> &input_args);
+using PrimSpaceToBatchPtr = std::shared_ptr<SpaceToBatch>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SPACE_TO_BATCH_H_

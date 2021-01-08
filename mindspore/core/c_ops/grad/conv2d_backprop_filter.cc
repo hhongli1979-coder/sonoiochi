@@ -14,10 +14,40 @@
  * limitations under the License.
  */
 
+#include <set>
+#include <map>
+#include <memory>
+
 #include "c_ops/grad/conv2d_backprop_filter.h"
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace {
+abstract::ShapePtr Conv2DBackpropFilterInferShape(const PrimitivePtr &primitive,
+                                                  const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto conv2d_backprop_filter_prim = primitive->cast<PrimConv2DBackpropFilterPtr>();
+  MS_EXCEPTION_IF_NULL(conv2d_backprop_filter_prim);
+  auto prim_name = conv2d_backprop_filter_prim->name();
+
+  auto out_put = input_args[2]->BuildValue();
+  auto infer_shape = GetValue<std::vector<int64_t>>(out_put);
+  return std::make_shared<abstract::Shape>(infer_shape);
+}
+
+TypePtr Conv2DBackpropFilterInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  const std::set<TypeId> valid_types = {kNumberTypeInt8, kNumberTypeInt32, kNumberTypeFloat16, kNumberTypeFloat32};
+  std::map<std::string, TypePtr> types;
+  types.emplace("drotput", input_args[0]->BuildType());
+  types.emplace("input_x", input_args[1]->BuildType());
+  auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
+  return TypeIdToType(infer_type);
+}
+}  // namespace
+
 void Conv2DBackpropFilter::Init(const int64_t out_channel, const std::vector<int64_t> &kernel_size,
                                 const PadMode &pad_mode, const std::vector<int64_t> &pad_list, const int64_t mode,
                                 const std::vector<int64_t> &stride, const std::vector<int64_t> &dilation,
@@ -113,5 +143,13 @@ Format Conv2DBackpropFilter::get_format() const {
   auto value_ptr = GetAttr(kFormat);
   return Format(GetValue<int64_t>(value_ptr));
 }
+
+AbstractBasePtr Conv2DBackpropFilterInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(Conv2DBackpropFilterInferType(primitive, input_args),
+                                                    Conv2DBackpropFilterInferShape(primitive, input_args)->shape());
+}
+
+REGISTER_PRIMITIVE_EVAL_IMPL(Conv2DBackpropFilter, prim::kPrimConv2DBackpropFilter, Conv2DBackpropFilterInfer);
 REGISTER_PRIMITIVE_C(kNameConv2DBackpropFilter, Conv2DBackpropFilter);
 }  // namespace mindspore

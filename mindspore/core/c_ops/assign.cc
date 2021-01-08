@@ -22,6 +22,7 @@
 
 #include "c_ops/assign.h"
 #include "c_ops/op_utils.h"
+#include "ir/dtype/ref.h"
 
 namespace mindspore {
 namespace {
@@ -33,7 +34,7 @@ TypePtr AssignInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   auto infer_dtype = input_args[0]->BuildType();
   std::set<TypeId> local_bool = {kNumberTypeBool};
   std::set<TypeId> common_valid_types_ = common_valid_types;
-  common_valid_types_.insert({kNumberTypeBool});
+  common_valid_types_.insert(kNumberTypeBool);
   if (!infer_dtype->isa<RefKeyType>()) {
     CheckAndConvertUtils::CheckTensorTypeValid("variable", infer_dtype, common_valid_types_, op_name);
   }
@@ -43,9 +44,14 @@ TypePtr AssignInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   }
   std::map<std::string, TypePtr> arg = {{"value", input_args[1]->BuildType()}};
   CheckAndConvertUtils::CheckScalarOrTensorTypesSame(arg, types, op_name);
-  return infer_dtype;
+  auto tensor_type = infer_dtype->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto element = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(element);
+  return element;
 }
 }  // namespace
+
 AbstractBasePtr AssignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
   std::vector<int64_t> shape;

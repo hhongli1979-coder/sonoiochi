@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <vector>
 #include "c_ops/while.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
@@ -43,14 +44,14 @@ int64_t While::get_body_subgraph_index() const {
   return GetValue<int64_t>(value_ptr);
 }
 AbstractBasePtr WhileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args) {
+                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto While_prim = primitive->cast<PrimWhilePtr>();
   MS_EXCEPTION_IF_NULL(While_prim);
   auto op_name = While_prim->name();
   AbstractBasePtrList output;
   for (int64_t i = 0; i < (int64_t)input_args.size(); i++) {
-    auto shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape" + std::to_string(i), 
+    auto shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape" + std::to_string(i),
                                                               input_args[i]->BuildShape(), op_name);
     output.push_back(std::make_shared<abstract::AbstractTensor>(input_args[i]->BuildType(), shape));
   }

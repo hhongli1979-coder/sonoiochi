@@ -24,6 +24,5 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-
 REGISTER_PRIMITIVE_C(kNameReduceProd, ReduceProd);
 }  // namespace mindspore

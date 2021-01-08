@@ -31,9 +31,9 @@ class LayerNormFusion : public LayerNorm {
   ~LayerNormFusion() = default;
   MS_DECLARE_PARENT(LayerNormFusion, LayerNorm);
   void Init(const int64_t begin_norm_axis = 1, const int64_t begin_params_axis = 1, const float epsilon = 1e-7,
-            const bool elementwiseAffine = false);
-  void set_elementwiseAffine(const bool elementwiseAffine);
-  bool get_elementwiseAffine() const;
+            const bool elementwise_affine = false);
+  void set_elementwise_affine(const bool elementwise_affine);
+  bool get_elementwise_affine() const;
 };
 
 AbstractBasePtr LayerNormFusionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
