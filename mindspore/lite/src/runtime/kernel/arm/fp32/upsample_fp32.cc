@@ -61,8 +61,8 @@ int UpsampleCPUKernel::ReSize() {
     auto output = out_tensors().at(0);
     MS_ASSERT(output);
     auto output_shape = output->shape();
-    ret = PrepareResizeBilinear(input_shape.data(), output_shape.data(), align_corners_, y_bottoms_, y_tops_, x_lefts_,
-                                x_rights_, y_bottom_weights_, x_left_weights_);
+    ret = PrepareResizeBilinear(input_shape.data(), output_shape.data(), coordinate_transform_mode_, y_bottoms_,
+                                y_tops_, x_lefts_, x_rights_, y_bottom_weights_, x_left_weights_);
     if (ret != RET_OK) {
       FreeTmpBuffer();
     }
@@ -111,9 +111,8 @@ int UpsampleCPUKernel::RunImpl(int task_id) {
       break;
     }
     case static_cast<int>(schema::ResizeMethod_NEAREST): {
-      align_corners_ = false;
       ret = ResizeNearestNeighbor(input_data, output_data, input_shape.data(), out_tensor->shape().data(),
-                                  align_corners_, task_id, context_->thread_num_);
+                                  coordinate_transform_mode_, task_id, context_->thread_num_);
       break;
     }
     default: {

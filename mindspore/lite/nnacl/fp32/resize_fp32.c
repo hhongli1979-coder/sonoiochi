@@ -17,8 +17,9 @@
 #include "nnacl/fp32/resize_fp32.h"
 #include "nnacl/common_func.h"
 #include "nnacl/errorcode.h"
-int PrepareResizeBilinear(const int *input_shape, const int *output_shape, bool align_corners, int *y_bottoms,
-                          int *y_tops, int *x_lefts, int *x_rights, float *y_bottom_weights, float *x_left_weights) {
+int PrepareResizeBilinear(const int *input_shape, const int *output_shape, int coordinate_transform_mode,
+                          int *y_bottoms, int *y_tops, int *x_lefts, int *x_rights, float *y_bottom_weights,
+                          float *x_left_weights) {
   if (input_shape == NULL || output_shape == NULL || y_bottoms == NULL || y_tops == NULL || x_lefts == NULL ||
       x_rights == NULL || y_bottom_weights == NULL || x_left_weights == NULL) {
     return NNACL_NULL_PTR;
@@ -29,18 +30,26 @@ int PrepareResizeBilinear(const int *input_shape, const int *output_shape, bool 
 
   int new_height = output_shape[1];
   int new_width = output_shape[2];
-  float height_scale = (float)(in_h) / new_height;
-  float width_scale = (float)(in_w) / new_width;
+  float height_scale = (float)(new_height) / in_h;
+  float width_scale = (float)(new_width) / in_w;
+  bool align_corners = coordinate_transform_mode == 0;
   if (align_corners && new_height > 1) {
-    height_scale = (float)(in_h - 1) / (new_height - 1);
+    height_scale = (float)(new_height - 1) / (in_h - 1);
   }
   if (align_corners && new_width > 1) {
-    width_scale = (float)(in_w - 1) / (new_width - 1);
+    width_scale = (float)(new_width - 1) / (in_w - 1);
   }
 
   int h, w;
   for (h = 0; h < new_height; h++) {
-    float actual_y = (float)h * height_scale;
+    float actual_y;
+    // HALF_PIXEL
+    if (coordinate_transform_mode == 2) {
+      actual_y = (float)(h + 0.5) / height_scale - 0.5;
+      actual_y = actual_y > 0 ? actual_y : 0;
+    } else {
+      actual_y = (float)h / height_scale;
+    }
     int y_bottom = (int)(floor(actual_y));
     int y_top = y_bottom + 1 < in_h ? (y_bottom + 1) : (in_h - 1);
     float y_top_weight = actual_y - (float)(y_bottom);
@@ -51,7 +60,14 @@ int PrepareResizeBilinear(const int *input_shape, const int *output_shape, bool 
     y_bottom_weights[h] = y_bottom_weight;
   }
   for (w = 0; w < new_width; w++) {
-    float actual_x = (float)(w)*width_scale;
+    float actual_x;
+    // HALF_PIXEL
+    if (coordinate_transform_mode == 2) {
+      actual_x = (float)(w + 0.5) / width_scale - 0.5;
+      actual_x = actual_x > 0 ? actual_x : 0;
+    } else {
+      actual_x = (float)w / width_scale;
+    }
     int x_left = (int)(floor(actual_x));
     int x_right = x_left + 1 < in_w ? (x_left + 1) : (in_w - 1);
     float x_right_weight = actual_x - (float)(x_left);
@@ -290,12 +306,13 @@ int CalcNearestNeighbor(const int out_position, const int in_size, const float s
 }
 
 int ResizeNearestNeighbor(const float *input_data, float *output_data, const int *input_shape, const int *output_shape,
-                          bool align_corners, int tid, int thread_num) {
+                          int coordinate_transform_mode, int tid, int thread_num) {
   int batch, y, x, c;
   c = input_shape[3];
 
   float height_scale = (float)(input_shape[1]) / (float)(output_shape[1]);
   float width_scale = (float)(input_shape[2]) / (float)(output_shape[2]);
+  bool align_corners = coordinate_transform_mode == 0;
   if (align_corners && output_shape[1] > 1) {
     height_scale = (float)(input_shape[1] - 1) / (output_shape[1] - 1);
   }
