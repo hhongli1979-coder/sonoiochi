@@ -234,11 +234,11 @@ void CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const Typ
   if (!hit) {
     std::string type_str = type_->ToString();
     std::ostringstream buffer;
-    buffer << "For '" << prim_name << "', the type of `" << type_name << "` should be subclass of";
+    buffer << "For '" << prim_name << "', the type of `" << type_name << "` should be subclass of ";
     for (auto template_type : template_types) {
       buffer << template_type->ToString() << ",";
     }
-    buffer << "but got" << type_str << ".";
+    buffer << " but got " << type_str << ".";
     MS_EXCEPTION(TypeError) << buffer.str();
   }
 }
