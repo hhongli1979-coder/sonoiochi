@@ -29,6 +29,9 @@ class AddN : public PrimitiveC {
   MS_DECLARE_PARENT(AddN, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr AddNInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const std::vector<AbstractBasePtr> &input_args);
+using PrimAddNPtr = std::shared_ptr<AddN>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ADDN_H_

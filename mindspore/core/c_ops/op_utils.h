@@ -217,6 +217,12 @@ const std::set<TypeId> common_valid_types = {
   kNumberTypeInt8,   kNumberTypeInt16,  kNumberTypeInt32,   kNumberTypeInt64,   kNumberTypeUInt8,  kNumberTypeUInt16,
   kNumberTypeUInt32, kNumberTypeUInt64, kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64};
 
+const std::set<TypeId> all_types = {
+  kNumberTypeBool,    kNumberTypeInt,     kNumberTypeInt8,    kNumberTypeInt16,     kNumberTypeInt32,  kNumberTypeInt64,
+  kNumberTypeUInt,    kNumberTypeUInt8,   kNumberTypeUInt16,  kNumberTypeUInt32,    kNumberTypeUInt64, kNumberTypeFloat,
+  kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64, kNumberTypeComplex64,
+};
+
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::vector<AbstractBasePtr> &input_args);
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_CONV_UTILS_H

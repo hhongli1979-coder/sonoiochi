@@ -79,7 +79,6 @@ AbstractBasePtr EmbeddingLookupInfer(const abstract::AnalysisEnginePtr &, const 
                                                     std::make_shared<abstract::Shape>(shape, min_shape, max_shape));
 }
 
-// TODO: wait for dynamic shape op change map key
-// REGISTER_PRIMITIVE_EVAL_IMPL(EmbeddingLookup, prim::kPrimEmbeddingLookup, EmbeddingLookupInfer);
+REGISTER_PRIMITIVE_EVAL_IMPL(EmbeddingLookup, prim::kPrimEmbeddingLookup, EmbeddingLookupInfer);
 REGISTER_PRIMITIVE_C(kNameEmbeddingLookup, EmbeddingLookup);
 }  // namespace mindspore

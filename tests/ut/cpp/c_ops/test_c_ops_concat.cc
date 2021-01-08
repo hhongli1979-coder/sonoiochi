@@ -39,7 +39,8 @@ TEST_F(TestConcat, test_cops_concat1) {
   MS_EXCEPTION_IF_NULL(tensor_x1);
   MS_EXCEPTION_IF_NULL(tensor_x2);
   MS_EXCEPTION_IF_NULL(tensor_x3);
-  auto abstract = concat->Infer({tensor_x1->ToAbstract(), tensor_x2->ToAbstract(), tensor_x3->ToAbstract()});
+  auto input_tuple = std::make_shared<ValueTuple>(std::vector<ValuePtr>{tensor_x1, tensor_x2, tensor_x3});
+  auto abstract = concat->Infer({input_tuple->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
   EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = abstract->BuildShape();
@@ -72,7 +73,8 @@ TEST_F(TestConcat, test_cops_concat2) {
   MS_EXCEPTION_IF_NULL(tensor_x1);
   MS_EXCEPTION_IF_NULL(tensor_x2);
   MS_EXCEPTION_IF_NULL(tensor_x3);
-  auto abstract = concat->Infer({tensor_x1->ToAbstract(), tensor_x2->ToAbstract(), tensor_x3->ToAbstract()});
+  auto input_tuple = std::make_shared<ValueTuple>(std::vector<ValuePtr>{tensor_x1, tensor_x2, tensor_x3});
+  auto abstract = concat->Infer({input_tuple->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
   EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = abstract->BuildShape();

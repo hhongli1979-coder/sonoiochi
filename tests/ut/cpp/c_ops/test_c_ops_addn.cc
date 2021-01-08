@@ -36,7 +36,8 @@ TEST_F(TestAddN, test_cops_addn1) {
   auto tensor_x2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3, 2, 7, 7});
   MS_EXCEPTION_IF_NULL(tensor_x1);
   MS_EXCEPTION_IF_NULL(tensor_x2);
-  auto abstract = addn->Infer({tensor_x1->ToAbstract(), tensor_x2->ToAbstract()});
+  auto input_tuple = std::make_shared<ValueTuple>(std::vector<ValuePtr>{tensor_x1, tensor_x2});
+  auto abstract = addn->Infer({input_tuple->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
   EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = abstract->BuildShape();
@@ -62,13 +63,14 @@ TEST_F(TestAddN, test_cops_addn1) {
 
 TEST_F(TestAddN, test_cops_addn2) {
   auto addn = std::make_shared<AddN>();
-  auto tensor_x1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{3, 4, 5});
-  auto tensor_x2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{3, 4, 5});
-  auto tensor_x3 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{3, 4, 5});
+  auto tensor_x1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeBool, std::vector<int64_t>{3, 4, 5});
+  auto tensor_x2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeBool, std::vector<int64_t>{3, 4, 5});
+  auto tensor_x3 = TensorConstructUtils::CreateOnesTensor(kNumberTypeBool, std::vector<int64_t>{3, 4, 5});
   MS_EXCEPTION_IF_NULL(tensor_x1);
   MS_EXCEPTION_IF_NULL(tensor_x2);
   MS_EXCEPTION_IF_NULL(tensor_x3);
-  auto abstract = addn->Infer({tensor_x1->ToAbstract(), tensor_x2->ToAbstract(), tensor_x3->ToAbstract()});
+  auto input_tuple = std::make_shared<ValueTuple>(std::vector<ValuePtr>{tensor_x1, tensor_x2, tensor_x3});
+  auto abstract = addn->Infer({input_tuple->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
   EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = abstract->BuildShape();
@@ -84,7 +86,7 @@ TEST_F(TestAddN, test_cops_addn2) {
   MS_EXCEPTION_IF_NULL(tensor_type);
   auto data_type = tensor_type->element();
   MS_EXCEPTION_IF_NULL(data_type);
-  EXPECT_EQ(data_type->type_id(), kNumberTypeFloat16);
+  EXPECT_EQ(data_type->type_id(), kNumberTypeBool);
   EXPECT_EQ(shape_vec.size(), 3);
   EXPECT_EQ(shape_vec[0], 3);
   EXPECT_EQ(shape_vec[1], 4);

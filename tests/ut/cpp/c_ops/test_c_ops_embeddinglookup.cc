@@ -30,37 +30,36 @@ class TestEmbeddingLookup : public UT::Common {
   void TearDown() {}
 };
 
-// TODO: wait for dynamic shape op change map key
-// TEST_F(TestEmbeddingLookup, test_cops_embedding_lookup1) {
-//   auto embedding_lookup = std::make_shared<EmbeddingLookup>();
-//   embedding_lookup->Init(true);
-//   auto tensor_param = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{5, 3});
-//   auto tensor_indice = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{2, 3});
-//   auto offset = MakeValue(4);
-//   MS_EXCEPTION_IF_NULL(tensor_param);
-//   MS_EXCEPTION_IF_NULL(tensor_indice);
-//   MS_EXCEPTION_IF_NULL(offset);
-//   auto abstract =
-//     embedding_lookup->Infer({tensor_param->ToAbstract(), tensor_indice->ToAbstract(), offset->ToAbstract()});
-//   MS_EXCEPTION_IF_NULL(abstract);
-//   EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
-//   auto shape_ptr = abstract->BuildShape();
-//   MS_EXCEPTION_IF_NULL(shape_ptr);
-//   EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
-//   auto shape = shape_ptr->cast<abstract::ShapePtr>();
-//   MS_EXCEPTION_IF_NULL(shape);
-//   auto shape_vec = shape->shape();
-//   auto type = abstract->BuildType();
-//   MS_EXCEPTION_IF_NULL(type);
-//   EXPECT_EQ(type->isa<TensorType>(), true);
-//   auto tensor_type = type->cast<TensorTypePtr>();
-//   MS_EXCEPTION_IF_NULL(tensor_type);
-//   auto data_type = tensor_type->element();
-//   MS_EXCEPTION_IF_NULL(data_type);
-//   EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
-//   EXPECT_EQ(shape_vec.size(), 3);
-//   EXPECT_EQ(shape_vec[0], 2);
-//   EXPECT_EQ(shape_vec[1], 3);
-//   EXPECT_EQ(shape_vec[2], 3);
-// }
+TEST_F(TestEmbeddingLookup, test_cops_embedding_lookup1) {
+  auto embedding_lookup = std::make_shared<EmbeddingLookup>();
+  embedding_lookup->Init(true);
+  auto tensor_param = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{5, 3});
+  auto tensor_indice = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{2, 3});
+  auto offset = MakeValue(4);
+  MS_EXCEPTION_IF_NULL(tensor_param);
+  MS_EXCEPTION_IF_NULL(tensor_indice);
+  MS_EXCEPTION_IF_NULL(offset);
+  auto abstract =
+    embedding_lookup->Infer({tensor_param->ToAbstract(), tensor_indice->ToAbstract(), offset->ToAbstract()});
+  MS_EXCEPTION_IF_NULL(abstract);
+  EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
+  auto shape_ptr = abstract->BuildShape();
+  MS_EXCEPTION_IF_NULL(shape_ptr);
+  EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
+  auto shape = shape_ptr->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape);
+  auto shape_vec = shape->shape();
+  auto type = abstract->BuildType();
+  MS_EXCEPTION_IF_NULL(type);
+  EXPECT_EQ(type->isa<TensorType>(), true);
+  auto tensor_type = type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto data_type = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(data_type);
+  EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
+  EXPECT_EQ(shape_vec.size(), 3);
+  EXPECT_EQ(shape_vec[0], 2);
+  EXPECT_EQ(shape_vec[1], 3);
+  EXPECT_EQ(shape_vec[2], 3);
+}
 }  // namespace mindspore
