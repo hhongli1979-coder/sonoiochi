@@ -135,13 +135,8 @@ table GroupConv2DGradInput {
 table FusedBatchNorm {
     epsilon: float = 0.00001;   // eg. epsilon=0.001
     momentum: float = 0.9;
+    mode: long;
 }
-
-//table FusedBatchNorm {
-//    epsilon: float = 0.00001;   // eg. epsilon=0.001
-//    momentum: float = 0.9;
-//    spatial: int = 1;
-//}
 
 table BatchNorm {
     epsilon: float = 0.00001;   // eg. epsilon=0.001
@@ -153,6 +148,9 @@ table BiasGrad {
 }
 
 table SoftmaxCrossEntropy {
+}
+
+table SoftmaxCrossEntropyWithLogits {
 }
 
 table SparseSoftmaxCrossEntropy {
@@ -189,13 +187,14 @@ table Nhwc2Nchw {  // DEPRECATED
 }
 
 table FakeQuantWithMinMaxVars {
-    narrowRange: bool;
-    numBits: int;
+    num_bits: long;
+    narrow_range: bool;
 }
-//table FakeQuantWithMinMaxVars {
-//    narrow_range: bool;
-//    num_bits: long;
-//}
+
+table FakeQuantWithMinMaxVarsPerChannel {
+    num_bits: long;
+    narrow_range: bool;
+}
 
 table BiasAdd {
     format: Format;
@@ -250,29 +249,15 @@ table MaxPoolFusion {
 table Resize {
     format: Format = 0;
     method: ResizeMethod;
-    newHeight: long;
-    newWidth: long;
-    alignCorners: bool = false;  // DEPRECATED IN FUTURE: use 'coordinateTransformMode' instead.
-    preserveAspectRatio: bool = false;
-    coordinateTransformMode : CoordinateTransformMode;
-    cubicCoeff : float;
-    excludeOutside : int;
-    extrapolationValue : float = 0;
-    nearestMode : NearestMode;
+    new_height: long;
+    new_width: long;
+    preserve_aspect_ratio: bool = false;
+    coordinate_transform_mode: CoordinateTransformMode;
+    cubic_coeff: float;
+    exclude_outside: long;
+    extrapolation_value: float;
+    nearest_mode: NearestMode;
 }
-
-//table Resize {
-//    format: Format = 0;
-//    method: ResizeMethod;
-//    new_height: long;
-//    new_width: long;
-//    preserve_aspect_ratio: bool = false;
-//    coordinate_transform_mode: CoordinateTransformMode;
-//    cubic_coeff: float;
-//    exclude_outside: long;
-//    extrapolation_value: float;
-//    nearest_mode: NearestMode;
-//}
 
 table DetectionPostProcess {
     format: Format = 0;
@@ -568,6 +553,8 @@ table Elu {
 }
 
 table Broadcast {
+    root_rank: long;
+    group: string;
 }
 
 table BroadcastTo {
@@ -575,10 +562,11 @@ table BroadcastTo {
 }
 
 table Lrn {
-    alpha: float = 0.0001;
-    beta: float = 0.75;
-    bias: float = 1.0;
-    size: int;
+    depth_radius: long;
+    bias: float;
+    alpha: float;
+    beta: float;
+    norm_region: string;
 }
 
 table Reduce {
@@ -616,13 +604,6 @@ table Dropout {
     ratio : float = 0.5;
 }
 
-table LocalResponseNormalization {
-    depth_radius: int;
-    bias: float;
-    alpha: float;
-    beta: float;
-}
-
 table ZerosLike {
 }
 
@@ -633,8 +614,8 @@ table TopKFusion {
 }
 
 table SpaceToDepth {
-    blockSize : int;
-    format: Format = 0;
+    block_size: long;
+    format: Format;
 }
 
 table SpaceToBatch {
@@ -743,7 +724,7 @@ table Round {
 table Scatter {
 }
 
-table ScatterND {
+table ScatterNd {
 }
 
 table Unique {
@@ -826,12 +807,12 @@ table LSTM {
 }
 
 table PriorBox {
-    min_sizes: [int];
-    max_sizes: [int];
+    min_sizes: [long];
+    max_sizes: [long];
     aspect_ratios: [float];
     variances: [float];
-    image_size_w: int;
-    image_size_h: int;
+    image_size_w: long;
+    image_size_h: long;
     step_w: float;
     step_h: float;
     clip: bool = true;
@@ -851,6 +832,7 @@ table Depend {
 }
 
 table ControlDepend {
+    depend_mode: long;
 }
 
 table Return {
@@ -892,16 +874,16 @@ table CustomExtractFeatures {
 }
 
 table AudioSpectrogram {
-    windowSize : int;
-    stride : int;
-    magSquare : bool;
+    window_size: long;
+    stride: long;
+    mag_square: bool;
 }
 
 table Mfcc {
-    freqUpperLimit : float;
-    freqLowerLimit : float;
-    filterBankChannelNum : int;
-    dctCoeffNum : int;
+    freq_upper_limit: float;
+    freq_lower_limit: float;
+    filter_bank_channel_num: long;
+    dct_coeff_num: long;
 }
 
 table Rfft {
@@ -929,7 +911,7 @@ table MinimumGrad {
 }
 
 table NonMaxSuppression {
-    centerPointBox : int = 0;
+    center_point_box : long = 0;
 }
 
 table InstanceNorm {
@@ -957,8 +939,8 @@ table LayerNormFusion {
 }
 
 table While {
-    condSubgraphIndex : int;
-    bodySubgraphIndex : int;
+    cond_subgraph_index: long;
+    body_subgraph_index: long;
 }
 
 table UnsortedSegmentSum {
@@ -989,45 +971,27 @@ table Partial {
 }
 
 table TensorListFromTensor {
-   elementDType : int;
-   shapeType : int;
+   element_dtype : long;
+   shape_type : long;
 }
-//table TensorListFromTensor {
-//   element_dtype : long;
-//   shape_type : long;
-//}
 
 table TensorListStack {
-    numElements : int;
-    elementDType : int;
+    num_elements : long;
+    element_dtype : long;
 }
-//table TensorListStack {
-//    num_elements : long;
-//    element_dtype : long;
-//}
 
 table TensorListGetItem {
-    elementDType : int;
+    element_dtype : long;
 }
-//table TensorListGetItem {
-//    element_dtype : long;
-//}
 
 table TensorListSetItem {
-    elementDType : int;
+    element_dtype : long;
 }
-//table TensorListSetItem {
-//    element_dtype : long;
-//}
 
 table TensorListReserve {
-    elementDType : int;
-    shapeType : int;
+   element_dtype : long;
+   shape_type : long;
 }
-//table TensorListReserve {
-//   element_dtype : long;
-//   shape_type : long;
-//}
 
 table All {
     keep_dims : long;

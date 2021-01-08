@@ -18,7 +18,6 @@
 #include <vector>
 #include <set>
 #include <unordered_map>
-#include "src/ops/while.h"
 #include "src/common/prim_util.h"
 #ifdef ENABLE_V0
 #include "src/ops/compat/compat_register.h"
@@ -200,8 +199,8 @@ int LiteModel::NodeVerify() const {
         MS_LOG(ERROR) << "whileOp is null.";
         return RET_ERROR;
       }
-      if (static_cast<uint32_t>(whileOp->value_as_While()->bodySubgraphIndex()) >= subGraph_size ||
-          static_cast<uint32_t>(whileOp->value_as_While()->condSubgraphIndex()) >= subGraph_size) {
+      if (static_cast<uint32_t>(whileOp->value_as_While()->body_subgraph_index()) >= subGraph_size ||
+          static_cast<uint32_t>(whileOp->value_as_While()->cond_subgraph_index()) >= subGraph_size) {
         MS_LOG(ERROR) << "index of subGraph is beyond subGraph_size.";
         return RET_ERROR;
       }

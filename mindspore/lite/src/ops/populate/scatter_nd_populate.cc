@@ -33,7 +33,7 @@ OpParameter *PopulateScatterNDParameter(const void *prim) {
   return reinterpret_cast<OpParameter *>(scatter_nd_param);
 }
 }  // namespace
-Registry g_scatterNDParameterRegistry(schema::PrimitiveType_ScatterND, PopulateScatterNDParameter, SCHEMA_CUR);
+Registry g_scatterNDParameterRegistry(schema::PrimitiveType_ScatterNd, PopulateScatterNDParameter, SCHEMA_CUR);
 
 }  // namespace lite
 }  // namespace mindspore
