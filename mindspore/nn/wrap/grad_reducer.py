@@ -69,6 +69,29 @@ def _tensors_allreduce(degree, mean, allgather, allreduce, allreduce_filter, gra
         return grad
     return grad
 
+@reduce_opt.register("Number", "Bool", "Bool", "Tensor")
+def _tensors_allreduce_post(degree, mean, allreduce_filter, grad):
+    """
+    Apply allreduce on gradient in PyNative mode.
+
+    Args:
+        degree (int): The mean coefficient.
+        mean (bool): When mean is true, the mean coefficient (degree) would apply on gradients.
+        allgather (Primitive): The communication operator for sparse gradients.
+        allreduce (Primitive): The communication operator for gradients.
+        allreduce_filter (bool): When it is true, allreduce would apply.
+        grad (Tensor): The gradient tensor before operation.
+
+    Returns:
+        Tensor, the gradient tensor after operation.
+    """
+    if allreduce_filter:
+        if mean:
+            degree = F.scalar_cast(degree, F.dtype(grad))
+            grad = F.tensor_mul(grad, F.cast(F.scalar_to_array(1.0 / degree), F.dtype(grad)))
+        return grad
+    return grad
+
 
 @reduce_opt.register("Number", "Bool", "Function", "Function", "Bool", "Tensor", "Bool")
 def _tensors_allreduce_ps(degree, mean, allgather, allreduce, allreduce_filter, grad, ps_parameter):
@@ -363,7 +386,9 @@ class DistributedGradReducer(Cell):
 
         datatypes = self.map_(F.partial(_get_datatype), grads)
         grads = self.map_(F.partial(_cast_datatype, mstype.float32), grads)
-        if self.split_fusion:
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+          new_grad = self.map_(F.partial(reduce_opt, self.degree, self.mean), self.allreduce_filter, grads)
+        elif self.split_fusion:
             if self.enable_parameter_server:
                 new_grad = self.map_(F.partial(reduce_opt, self.degree, self.mean, self.allgather),
                                      self.op_list, self.allreduce_filter, grads, self.ps_parameters)
