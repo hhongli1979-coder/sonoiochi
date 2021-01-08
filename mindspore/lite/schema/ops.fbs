@@ -638,13 +638,9 @@ table SpaceToDepth {
 }
 
 table SpaceToBatch {
-    blockShape : [int];
-    paddings : [int];
+    block_size : [long];
+    paddings : Vec2D;
 }
-//table SpaceToBatch {
-//    block_size : [long];
-//    paddings : Vec2D;
-//}
 
 table SparseToDense {
 }
@@ -678,13 +674,9 @@ table BatchToSpace {
 }
 
 table BatchToSpaceND {
-    blockShape: [int];
-    crops: [int];
+    block_shape: [long];
+    crops: Vec2D;
 }
-//table BatchToSpaceND {
-//    block_shape: [long];
-//    crops: Vec2D;
-//}
 
 table AddN {
 }

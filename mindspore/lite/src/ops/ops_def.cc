@@ -127,10 +127,10 @@ OP_ATTR(block_size, [long])
 OP_ATTR_VEC2D(crops, Vec2D);
 OP_SCHEMA_DEF_END(BatchToSpace)
 
-// OP_SCHEMA_DEF(BatchToSpaceND)
-// OP_ATTR(block_size, [long])
-// OP_ATTR(crops, Vec2D);
-// OP_SCHEMA_DEF_END(BatchToSpaceND)
+OP_SCHEMA_DEF(BatchToSpaceND)
+OP_ATTR(block_shape, [long])
+OP_ATTR_VEC2D(crops, Vec2D);
+OP_SCHEMA_DEF_END(BatchToSpaceND)
 
 OP_SCHEMA_DEF(BiasAdd)
 OP_ATTR_ENUM(format, Format)
@@ -722,11 +722,11 @@ OP_SCHEMA_DEF_END(Softmax)
 // OP_SCHEMA_DEF(SoftmaxCrossEntropyWithLogits)
 // OP_SCHEMA_DEF_END(SoftmaxCrossEntropyWithLogits)
 //
-// OP_SCHEMA_DEF(SpaceToBatch)
-// OP_ATTR(block_size, [long])
-// OP_ATTR_VEC2D(paddings, Vec2D);
-// OP_SCHEMA_DEF_END(SpaceToBatch)
-
+OP_SCHEMA_DEF(SpaceToBatch)
+OP_ATTR(block_size, [long])
+OP_ATTR_VEC2D(paddings, Vec2D);
+OP_SCHEMA_DEF_END(SpaceToBatch)
+//
 OP_SCHEMA_DEF(SpaceToBatchND)
 OP_ATTR(block_shape, [long])
 OP_ATTR_VEC2D(paddings, Vec2D);

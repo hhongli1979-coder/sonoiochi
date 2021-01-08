@@ -23,7 +23,8 @@
 
 namespace mindspore {
 namespace lite {
-OpParameter *PopulateBatchToSpaceParameter(const mindspore::lite::PrimitiveC *primitive) {
+namespace {
+OpParameter *PopulateBatchToSpaceParameter(const void *prim) {
   BatchToSpaceParameter *batch_space_param =
     reinterpret_cast<BatchToSpaceParameter *>(malloc(sizeof(BatchToSpaceParameter)));
   if (batch_space_param == nullptr) {
@@ -31,16 +32,23 @@ OpParameter *PopulateBatchToSpaceParameter(const mindspore::lite::PrimitiveC *pr
     return nullptr;
   }
   memset(batch_space_param, 0, sizeof(BatchToSpaceParameter));
-  batch_space_param->op_parameter_.type_ = primitive->Type();
-  auto param = reinterpret_cast<mindspore::lite::BatchToSpace *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  auto block_shape = param->GetBlockShape();
+  const schema::Primitive *primitive = static_cast<const schema::Primitive *>(prim);
+  batch_space_param->op_parameter_.type_ = primitive->value_type();
+  auto param = primitive->value_as_BatchToSpace();
+  auto block_shape = std::vector<int64_t>(param->block_size()->begin(), param->block_size()->end());
   if (block_shape.size() != BATCH_TO_SPACE_BLOCK_SHAPE_SIZE) {
     MS_LOG(ERROR) << "batch_to_space blockShape size should be " << BATCH_TO_SPACE_BLOCK_SHAPE_SIZE;
     free(batch_space_param);
     return nullptr;
   }
 
-  auto crops = param->GetCrops();
+  auto fb_crops = param->crops()->data();
+  std::vector<int64_t> crops;
+  for (auto iter = fb_crops->begin(); iter != fb_crops->end(); ++iter) {
+    auto crops_data = (*iter)->data();
+    auto crops_vec = std::vector<int64_t>(crops_data->begin(), crops_data->end());
+    crops.insert(crops.end(), crops_vec.begin(), crops_vec.end());
+  }
   if (crops.size() != BATCH_TO_SPACE_CROPS_SIZE) {
     MS_LOG(ERROR) << "batch_to_space crops size should be " << BATCH_TO_SPACE_CROPS_SIZE;
     free(batch_space_param);
@@ -48,19 +56,16 @@ OpParameter *PopulateBatchToSpaceParameter(const mindspore::lite::PrimitiveC *pr
   }
 
   for (int i = 0; i < BATCH_TO_SPACE_BLOCK_SHAPE_SIZE; ++i) {
-    batch_space_param->block_shape_[i] = block_shape[i];
+    batch_space_param->block_shape_[i] = static_cast<int>(block_shape[i]);
   }
 
-  batch_space_param->no_crop_ = true;
   for (int i = 0; i < BATCH_TO_SPACE_CROPS_SIZE; ++i) {
-    batch_space_param->crops_[i] = crops[i];
-    if (batch_space_param->crops_[i] != 0) {
-      batch_space_param->no_crop_ = false;
-    }
+    batch_space_param->crops_[i] = static_cast<int>(crops[i]);
   }
   return reinterpret_cast<OpParameter *>(batch_space_param);
 }
-Registry BatchToSpaceParameterRegistry(schema::PrimitiveType_BatchToSpace, PopulateBatchToSpaceParameter);
-Registry BatchToSpaceNDParameterRegistry(schema::PrimitiveType_BatchToSpaceND, PopulateBatchToSpaceParameter);
+}  // namespace
+Registry g_batchToSpaceRegistry(schema::PrimitiveType_BatchToSpace, PopulateBatchToSpaceParameter, SCHEMA_CUR);
+Registry g_batchToSpaceNDRegistry(schema::PrimitiveType_BatchToSpaceND, PopulateBatchToSpaceParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

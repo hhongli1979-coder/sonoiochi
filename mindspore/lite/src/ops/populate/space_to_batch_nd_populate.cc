@@ -19,25 +19,50 @@
 
 namespace mindspore {
 namespace lite {
+namespace {
 OpParameter *PopulateSpaceToBatchNDParameter(const void *prim) {
   auto *space_batch_param_nd = reinterpret_cast<SpaceToBatchParameter *>(malloc(sizeof(SpaceToBatchParameter)));
   if (space_batch_param_nd == nullptr) {
     MS_LOG(ERROR) << "malloc SpaceToBatchParameter failed.";
     return nullptr;
   }
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_SpaceToBatchND();
+  memset(space_batch_param_nd, 0, sizeof(SpaceToBatchParameter));
+  const schema::Primitive *primitive = static_cast<const schema::Primitive *>(prim);
   space_batch_param_nd->op_parameter_.type_ = primitive->value_type();
+  auto param = primitive->value_as_SpaceToBatchND();
+  auto block_shapes = std::vector<int64_t>(param->block_shape()->begin(), param->block_shape()->end());
+  if (block_shapes.size() > std::numeric_limits<size_t>::max() / sizeof(int)) {
+    MS_LOG(ERROR) << "The value of block_shapes.size() is too big";
+    free(space_batch_param_nd);
+    return nullptr;
+  }
+  space_batch_param_nd->m_ = block_shapes.size();
 
-  auto block_sizes = value->block_shape();
-  space_batch_param_nd->m_ = block_sizes->size();
-  memcpy(space_batch_param_nd->block_sizes_, (block_sizes->data()), block_sizes->size() * sizeof(int));
-  auto paddings = value->paddings();
-  memcpy(space_batch_param_nd->paddings_, (paddings->data()), paddings->data()->size() * sizeof(int));
+  auto fb_paddings = param->paddings()->data();
+  if (fb_paddings->size() == 0 ||
+      static_cast<uint64_t>(fb_paddings->size() * (*(fb_paddings->begin()))->data()->size()) >
+        std::numeric_limits<size_t>::max() / sizeof(int64_t)) {
+    MS_LOG(ERROR) << "The value of paddings.size() is zero or too big";
+    free(space_batch_param_nd);
+    return nullptr;
+  }
+  std::vector<int64_t> paddings;
+  for (auto iter = fb_paddings->begin(); iter != fb_paddings->end(); ++iter) {
+    auto paddings_data = (*iter)->data();
+    auto paddings_vec = std::vector<int64_t>(paddings_data->begin(), paddings_data->end());
+    paddings.insert(paddings.end(), paddings_vec.begin(), paddings_vec.end());
+  }
+
+  for (size_t i = 0; i < block_shapes.size(); ++i) {
+    space_batch_param_nd->block_sizes_[i] = static_cast<int>(block_shapes[i]);
+  }
+
+  for (size_t i = 0; i < paddings.size(); ++i) {
+    space_batch_param_nd->paddings_[i] = static_cast<int>(paddings[i]);
+  }
   return reinterpret_cast<OpParameter *>(space_batch_param_nd);
 }
-
-Registry SpaceToBatchNDParameterRegistry(schema::PrimitiveType_SpaceToBatchND, PopulateSpaceToBatchNDParameter,
-                                         SCHEMA_CUR);
+}  // namespace
+Registry g_spaceToBatchNDRegistry(schema::PrimitiveType_SpaceToBatchND, PopulateSpaceToBatchNDParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore
