@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/power_parameter.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulatePowerParameter(const void *prim) {
     return nullptr;
   }
   memset(power_param, 0, sizeof(PowerParameter));
-  power_param->op_parameter_.type_ = primitive->value_type();
+  power_param->op_parameter_.type_ = schema::PrimitiveType_Power;
 
   power_param->power_ = power_prim->power();
   power_param->scale_ = power_prim->scale();

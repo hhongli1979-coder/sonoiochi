@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/split_parameter.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateSplitParameter(const void *prim) {
     return nullptr;
   }
   memset(split_param, 0, sizeof(SplitParameter));
-  split_param->op_parameter_.type_ = primitive->value_type();
+  split_param->op_parameter_.type_ = schema::PrimitiveType_Split;
   split_param->num_split_ = split_prim->numberSplit();
   if (split_param->num_split_ > std::numeric_limits<int>::max() / static_cast<int>(sizeof(int))) {
     MS_LOG(ERROR) << "The value of split_param->num_split_ is too big";

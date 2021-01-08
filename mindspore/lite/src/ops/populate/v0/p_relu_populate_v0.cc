@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/prelu_parameter.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulatePReLUParameter(const void *prim) {
     return nullptr;
   }
   memset(prelu_param, 0, sizeof(PReluParameter));
-  prelu_param->op_parameter_.type_ = primitive->value_type();
+  prelu_param->op_parameter_.type_ = schema::PrimitiveType_PReLUFusion;
   prelu_param->channelShared = p_relu_prim->channelShared();
   return reinterpret_cast<OpParameter *>(prelu_param);
 }

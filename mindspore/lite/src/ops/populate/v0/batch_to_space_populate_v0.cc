@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/batch_to_space.h"
 
@@ -31,7 +30,11 @@ OpParameter *PopulateBatchToSpaceParameter(const void *prim) {
     return nullptr;
   }
   memset(batch_space_param, 0, sizeof(BatchToSpaceParameter));
-  batch_space_param->op_parameter_.type_ = primitive->value_type();
+  if (primitive->value_type() == schema::v0::PrimitiveType_BatchToSpace) {
+    batch_space_param->op_parameter_.type_ = schema::PrimitiveType_BatchToSpace;
+  } else {
+    batch_space_param->op_parameter_.type_ = schema::PrimitiveType_BatchToSpaceND;
+  }
 
   auto block_shape = batch_to_space_prim->blockShape();
   if (block_shape->size() != BATCH_TO_SPACE_BLOCK_SHAPE_SIZE) {

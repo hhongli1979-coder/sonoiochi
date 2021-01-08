@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/roi_pooling_fp32.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateROIPoolingParameter(const void *prim) {
     return nullptr;
   }
   memset(roi_pooling_param, 0, sizeof(ROIPoolingParameter));
-  roi_pooling_param->op_parameter_.type_ = primitive->value_type();
+  roi_pooling_param->op_parameter_.type_ = schema::PrimitiveType_ROIPooling;
   roi_pooling_param->pooledH_ = roi_pooling_prim->pooledH();
   roi_pooling_param->pooledW_ = roi_pooling_prim->pooledW();  // note: origin is pooledH
   roi_pooling_param->scale_ = roi_pooling_prim->scale();

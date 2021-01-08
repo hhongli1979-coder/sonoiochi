@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/squeeze.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateSqueezeParameter(const void *prim) {
     return nullptr;
   }
   memset(squeeze_param, 0, sizeof(SqueezeParameter));
-  squeeze_param->op_parameter_.type_ = primitive->value_type();
+  squeeze_param->op_parameter_.type_ = schema::PrimitiveType_Squeeze;
 
   squeeze_param->axes_size_ = squeeze_prim->axis()->size();
   for (size_t i = 0; i < squeeze_param->axes_size_; i++) {

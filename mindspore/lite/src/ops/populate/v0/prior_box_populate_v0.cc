@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/prior_box.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulatePriorBoxParameter(const void *prim) {
     return nullptr;
   }
   memset(prior_box_param, 0, sizeof(PriorBoxParameter));
-  prior_box_param->op_parameter_.type_ = primitive->value_type();
+  prior_box_param->op_parameter_.type_ = schema::PrimitiveType_PriorBox;
 
   if (prior_box_prim->min_sizes()->size() > PRIOR_BOX_MAX_NUM) {
     MS_LOG(ERROR) << "PriorBox min_sizes size exceeds max num " << PRIOR_BOX_MAX_NUM << ", got "

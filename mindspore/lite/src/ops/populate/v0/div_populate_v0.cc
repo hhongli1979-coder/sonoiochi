@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/ops/populate/arithmetic_populate.h"
+
 namespace mindspore {
 namespace lite {
 namespace {
@@ -28,6 +28,7 @@ OpParameter *PopulateDivParameter(const void *prim) {
     MS_LOG(ERROR) << "PopulateArithmeticCommonPara failed.";
     return nullptr;
   }
+  param->op_parameter_.type_ = schema::PrimitiveType_DivFusion;
   param->activation_type_ = div_prim->activationType();
   return reinterpret_cast<OpParameter *>(param);
 }

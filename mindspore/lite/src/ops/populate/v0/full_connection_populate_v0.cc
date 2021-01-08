@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/matmul_parameter.h"
 
@@ -32,7 +31,7 @@ OpParameter *PopulateFullconnectionParameter(const void *prim) {
     return nullptr;
   }
   memset(matmul_param, 0, sizeof(MatMulParameter));
-  matmul_param->op_parameter_.type_ = primitive->value_type();
+  matmul_param->op_parameter_.type_ = schema::PrimitiveType_FullConnection;
   matmul_param->b_transpose_ = true;
   matmul_param->a_transpose_ = false;
   matmul_param->has_bias_ = full_connection_prim->hasBias();

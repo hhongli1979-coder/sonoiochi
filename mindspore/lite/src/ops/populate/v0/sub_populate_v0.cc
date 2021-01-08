@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/arithmetic.h"
 #include "src/ops/populate/arithmetic_populate.h"
@@ -30,7 +29,7 @@ OpParameter *PopulateSubParameter(const void *prim) {
     MS_LOG(ERROR) << "PopulateArithmeticCommonPara failed.";
     return nullptr;
   }
-  param->op_parameter_.type_ = primitive->value_type();  // note: maybe error noneed?
+  param->op_parameter_.type_ = schema::PrimitiveType_SubFusion;  // note: maybe error noneed?
   param->activation_type_ = sub_prim->activationType();
   return reinterpret_cast<OpParameter *>(param);
 }

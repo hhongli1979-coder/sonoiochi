@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/local_response_norm_fp32.h"
 
@@ -32,7 +31,7 @@ OpParameter *PopulateLocalResponseNormParameter(const void *prim) {
     return nullptr;
   }
   memset(lrn_param, 0, sizeof(LocalResponseNormParameter));
-  lrn_param->op_parameter_.type_ = primitive->value_type();
+  lrn_param->op_parameter_.type_ = schema::PrimitiveType_Lrn;
   lrn_param->depth_radius_ = local_response_normalization_prim->depth_radius();
   lrn_param->bias_ = local_response_normalization_prim->bias();
   lrn_param->alpha_ = local_response_normalization_prim->alpha();

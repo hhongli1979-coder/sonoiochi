@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/embedding_lookup_fp32.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateEmbeddingLookupParameter(const void *prim) {
     return nullptr;
   }
   memset(embedding_lookup_parameter, 0, sizeof(EmbeddingLookupParameter));
-  embedding_lookup_parameter->op_parameter_.type_ = primitive->value_type();
+  embedding_lookup_parameter->op_parameter_.type_ = schema::PrimitiveType_EmbeddingLookupFusion;
 
   embedding_lookup_parameter->max_norm_ = embedding_lookup_prim->maxNorm();
   if (embedding_lookup_parameter->max_norm_ < 0) {

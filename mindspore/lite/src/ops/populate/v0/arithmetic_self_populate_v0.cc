@@ -16,7 +16,6 @@
 
 #include "src/common/log_adapter.h"
 #include "nnacl/arithmetic_self_parameter.h"
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 
 namespace mindspore {
@@ -31,7 +30,36 @@ OpParameter *PopulateArithmeticSelfV0(const void *prim) {
   }
   memset(arithmetic_self_param, 0, sizeof(ArithmeticSelfParameter));
   auto primitive = static_cast<const schema::v0::Primitive *>(prim);
-  arithmetic_self_param->op_parameter_.type_ = primitive->value_type();
+  int type = primitive->value_type();
+  if (type == schema::v0::PrimitiveType_Abs) {
+    arithmetic_self_param->op_parameter_.type_ = schema::PrimitiveType_Abs;
+  } else if (type == schema::v0::PrimitiveType_Cos) {
+    arithmetic_self_param->op_parameter_.type_ = schema::PrimitiveType_Cos;
+  } else if (type == schema::v0::PrimitiveType_Sin) {
+    arithmetic_self_param->op_parameter_.type_ = schema::PrimitiveType_Sin;
+  } else if (type == schema::v0::PrimitiveType_Log) {
+    arithmetic_self_param->op_parameter_.type_ = schema::PrimitiveType_Log;
+  } else if (type == schema::v0::PrimitiveType_Neg) {
+    arithmetic_self_param->op_parameter_.type_ = schema::PrimitiveType_Neg;
+  } else if (type == schema::v0::PrimitiveType_NegGrad) {
+    arithmetic_self_param->op_parameter_.type_ = schema::PrimitiveType_NegGrad;
+  } else if (type == schema::v0::PrimitiveType_LogGrad) {
+    arithmetic_self_param->op_parameter_.type_ = schema::PrimitiveType_LogGrad;
+  } else if (type == schema::v0::PrimitiveType_Sqrt) {
+    arithmetic_self_param->op_parameter_.type_ = schema::PrimitiveType_Sqrt;
+  } else if (type == schema::v0::PrimitiveType_Square) {
+    arithmetic_self_param->op_parameter_.type_ = schema::PrimitiveType_Square;
+  } else if (type == schema::v0::PrimitiveType_Rsqrt) {
+    arithmetic_self_param->op_parameter_.type_ = schema::PrimitiveType_Rsqrt;
+  } else if (type == schema::v0::PrimitiveType_LogicalNot) {
+    arithmetic_self_param->op_parameter_.type_ = schema::PrimitiveType_LogicalNot;
+  } else if (type == schema::v0::PrimitiveType_Floor) {
+    arithmetic_self_param->op_parameter_.type_ = schema::PrimitiveType_Floor;
+  } else if (type == schema::v0::PrimitiveType_Ceil) {
+    arithmetic_self_param->op_parameter_.type_ = schema::PrimitiveType_Ceil;
+  } else if (type == schema::v0::PrimitiveType_Round) {
+    arithmetic_self_param->op_parameter_.type_ = schema::PrimitiveType_Round;
+  }
   return reinterpret_cast<OpParameter *>(arithmetic_self_param);
 }
 }  // namespace

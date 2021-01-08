@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/arithmetic.h"
-#include "src/ops/populate/arithmetic_populate.h"
+#include "src/ops/populate/v0/arithmetic_populate_v0.h"
 
 namespace mindspore {
 namespace lite {
@@ -25,13 +24,13 @@ namespace {
 OpParameter *PopulateAddParameter(const void *prim) {
   auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
   auto add_prim = primitive->value_as_Add();
-  ArithmeticParameter *param = PopulateArithmeticCommonPara(primitive);
+  ArithmeticParameter *param = PopulateArithmeticV0CommonPara(primitive);
   if (param == nullptr) {
     MS_LOG(ERROR) << "PopulateArithmeticCommonPara failed.";
     return nullptr;
   }
 
-  param->op_parameter_.type_ = primitive->value_type();
+  param->op_parameter_.type_ = schema::PrimitiveType_AddFusion;
   param->activation_type_ = add_prim->activationType();
   return reinterpret_cast<OpParameter *>(param);
 }

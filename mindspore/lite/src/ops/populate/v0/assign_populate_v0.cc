@@ -21,14 +21,13 @@ namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateAssignParameter(const void *prim) {
-  auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
   OpParameter *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << "malloc Assign Parameter failed.";
     return nullptr;
   }
   memset(param, 0, sizeof(OpParameter));
-  param->type_ = primitive->value_type();
+  param->type_ = schema::PrimitiveType_Assign;
   return param;
 }
 }  // namespace

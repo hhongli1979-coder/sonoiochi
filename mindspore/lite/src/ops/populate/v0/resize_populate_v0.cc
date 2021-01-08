@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/resize_parameter.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateResizeParameter(const void *prim) {
     return nullptr;
   }
   memset(resize_param, 0, sizeof(ResizeParameter));
-  resize_param->op_parameter_.type_ = primitive->value_type();
+  resize_param->op_parameter_.type_ = schema::PrimitiveType_Resize;
 
   resize_param->method_ = static_cast<int>(resize_prim->method());
   resize_param->new_height_ = resize_prim->newHeight();

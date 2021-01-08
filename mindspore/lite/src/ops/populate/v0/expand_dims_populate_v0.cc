@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/expandDims_fp32.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateExpandDimsParameter(const void *prim) {
     return nullptr;
   }
   memset(expand_dims_param, 0, sizeof(ExpandDimsParameter));
-  expand_dims_param->op_parameter_.type_ = primitive->value_type();
+  expand_dims_param->op_parameter_.type_ = schema::PrimitiveType_ExpandDims;
   expand_dims_param->dim_ = expand_dims_prim->dim();
   return reinterpret_cast<OpParameter *>(expand_dims_param);
 }

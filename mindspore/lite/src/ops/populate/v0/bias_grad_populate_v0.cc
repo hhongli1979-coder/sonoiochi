@@ -22,14 +22,13 @@ namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateBiasGradParameter(const void *prim) {
-  auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
   ArithmeticParameter *arithmetic_param = reinterpret_cast<ArithmeticParameter *>(malloc(sizeof(ArithmeticParameter)));
   if (arithmetic_param == nullptr) {
     MS_LOG(ERROR) << "malloc ArithmeticParameter failed.";
     return nullptr;
   }
   memset(arithmetic_param, 0, sizeof(ArithmeticParameter));
-  arithmetic_param->op_parameter_.type_ = primitive->value_type();
+  arithmetic_param->op_parameter_.type_ = schema::PrimitiveType_BiasGrad;
 
   return reinterpret_cast<OpParameter *>(arithmetic_param);
 }

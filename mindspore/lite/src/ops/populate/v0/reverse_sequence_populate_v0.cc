@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/reverse_sequence.h"
 
@@ -32,7 +31,7 @@ OpParameter *PopulateReverseSequenceParameter(const void *prim) {
   }
   memset(reverse_sequence_param, 0, sizeof(ReverseSequenceParameter));
 
-  reverse_sequence_param->op_parameter_.type_ = primitive->value_type();
+  reverse_sequence_param->op_parameter_.type_ = schema::PrimitiveType_ReverseSequence;
   reverse_sequence_param->seq_axis_ = reverse_sequence_prim->seqAxis();
   reverse_sequence_param->batch_axis_ = reverse_sequence_prim->batchAxis();
   return reinterpret_cast<OpParameter *>(reverse_sequence_param);

@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/int8/quant_dtype_cast_int8.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateQuantDTypeCastParameter(const void *prim) {
     return nullptr;
   }
   memset(parameter, 0, sizeof(QuantDTypeCastParameter));
-  parameter->op_parameter_.type_ = primitive->value_type();
+  parameter->op_parameter_.type_ = schema::PrimitiveType_QuantDTypeCast;
 
   parameter->srcT = quant_dtype_cast_prim->srcT();
   parameter->dstT = quant_dtype_cast_prim->dstT();

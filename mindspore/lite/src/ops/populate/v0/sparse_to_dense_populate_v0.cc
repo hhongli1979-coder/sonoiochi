@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/sparse_to_dense_parameter.h"
 
@@ -22,14 +21,13 @@ namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateSparseToDenseParameter(const void *prim) {
-  auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
   auto *sparse_to_dense_param = reinterpret_cast<SparseToDenseParameter *>(malloc(sizeof(SparseToDenseParameter)));
   if (sparse_to_dense_param == nullptr) {
     MS_LOG(ERROR) << "malloc SparseToDenseParameter failed.";
     return nullptr;
   }
   memset(sparse_to_dense_param, 0, sizeof(SparseToDenseParameter));
-  sparse_to_dense_param->op_parameter_.type_ = primitive->value_type();
+  sparse_to_dense_param->op_parameter_.type_ = schema::PrimitiveType_SparseToDense;
   return reinterpret_cast<OpParameter *>(sparse_to_dense_param);
 }
 }  // namespace

@@ -14,10 +14,8 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/common/log_adapter.h"
-#include "src/tensor.h"
 #include "nnacl/reshape_parameter.h"
 
 namespace mindspore {
@@ -32,7 +30,7 @@ OpParameter *PopulateReshapeParameter(const void *prim) {
     return nullptr;
   }
   memset(reshape_param, 0, sizeof(ReshapeParameter));
-  reshape_param->op_parameter_.type_ = primitive->value_type();
+  reshape_param->op_parameter_.type_ = schema::PrimitiveType_Reshape;
 
   reshape_param->shape_size_ = reshape_prim->shape()->size();
   for (int i = 0; i < reshape_param->shape_size_; i++) {

@@ -14,24 +14,21 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/common/log_adapter.h"
-#include "src/tensor.h"
 #include "nnacl/shape.h"
 
 namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateShapeParameter(const void *prim) {
-  auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
   ShapeParameter *shape_param = reinterpret_cast<ShapeParameter *>(malloc(sizeof(ShapeParameter)));
   if (shape_param == nullptr) {
     MS_LOG(ERROR) << "malloc ShapeParameter failed.";
     return nullptr;
   }
   memset(shape_param, 0, sizeof(ShapeParameter));
-  shape_param->op_parameter_.type_ = primitive->value_type();
+  shape_param->op_parameter_.type_ = schema::PrimitiveType_Shape;
   return reinterpret_cast<OpParameter *>(shape_param);
 }
 }  // namespace

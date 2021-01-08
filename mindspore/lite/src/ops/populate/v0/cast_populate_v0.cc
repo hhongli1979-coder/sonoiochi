@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/cast_fp32.h"
 
@@ -22,14 +21,13 @@ namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateCastParameter(const void *prim) {
-  auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
   CastParameter *cast_param = reinterpret_cast<CastParameter *>(malloc(sizeof(CastParameter)));
   if (cast_param == nullptr) {
     MS_LOG(ERROR) << "malloc CastParameter failed.";
     return nullptr;
   }
   memset(cast_param, 0, sizeof(CastParameter));
-  cast_param->op_parameter_.type_ = primitive->value_type();
+  cast_param->op_parameter_.type_ = schema::PrimitiveType_Cast;
   return reinterpret_cast<OpParameter *>(cast_param);
 }
 }  // namespace

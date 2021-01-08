@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/exp_fp32.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateExpParameter(const void *prim) {
     return nullptr;
   }
   memset(exp_parameter, 0, sizeof(ExpParameter));
-  exp_parameter->op_parameter_.type_ = primitive->value_type();
+  exp_parameter->op_parameter_.type_ = schema::PrimitiveType_ExpFusion;
 
   exp_parameter->base_ = exp_prim->base();
   exp_parameter->scale_ = exp_prim->scale();

@@ -14,21 +14,19 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 
 namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateSwitchParameter(const void *prim) {
-  auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
   OpParameter *switch_parameter = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (switch_parameter == nullptr) {
     MS_LOG(ERROR) << "malloc SwitchParameter failed.";
     return nullptr;
   }
   memset(switch_parameter, 0, sizeof(OpParameter));
-  switch_parameter->type_ = primitive->value_type();
+  switch_parameter->type_ = schema::PrimitiveType_Switch;
 
   return reinterpret_cast<OpParameter *>(switch_parameter);
 }

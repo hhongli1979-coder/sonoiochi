@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/gatherNd_fp32.h"
 
@@ -22,14 +21,13 @@ namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateGatherNdParameter(const void *prim) {
-  auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
   GatherNdParameter *gather_nd_param = reinterpret_cast<GatherNdParameter *>(malloc(sizeof(GatherNdParameter)));
   if (gather_nd_param == nullptr) {
     MS_LOG(ERROR) << "malloc GatherNdParameter failed.";
     return nullptr;
   }
   memset(gather_nd_param, 0, sizeof(GatherNdParameter));
-  gather_nd_param->op_parameter_.type_ = primitive->value_type();
+  gather_nd_param->op_parameter_.type_ = schema::PrimitiveType_GatherNd;
   return reinterpret_cast<OpParameter *>(gather_nd_param);
 }
 }  // namespace

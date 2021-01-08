@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/ops/populate/arithmetic_populate.h"
+
 namespace mindspore {
 namespace lite {
 namespace {
@@ -30,13 +30,13 @@ OpParameter *PopulateEltwiseParameter(const void *prim) {
   }
   switch (eltwise_prim->mode()) {
     case schema::v0::EltwiseMode_PROD:
-      param->op_parameter_.type_ = schema::v0::PrimitiveType_Mul;
+      param->op_parameter_.type_ = schema::PrimitiveType_MulFusion;
       break;
     case schema::v0::EltwiseMode_SUM:
-      param->op_parameter_.type_ = schema::v0::PrimitiveType_Add;
+      param->op_parameter_.type_ = schema::PrimitiveType_AddFusion;
       break;
     case schema::v0::EltwiseMode_MAXIMUM:
-      param->op_parameter_.type_ = schema::v0::PrimitiveType_Maximum;
+      param->op_parameter_.type_ = schema::PrimitiveType_Maximum;
       break;
     default:
       free(param);

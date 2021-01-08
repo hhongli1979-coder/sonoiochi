@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/elu_fp32.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateEluParameter(const void *prim) {
     return nullptr;
   }
   memset(elu_parameter, 0, sizeof(EluParameter));
-  elu_parameter->op_parameter_.type_ = primitive->value_type();
+  elu_parameter->op_parameter_.type_ = schema::PrimitiveType_Elu;
 
   elu_parameter->alpha_ = elu_prim->alpha();
   return reinterpret_cast<OpParameter *>(elu_parameter);

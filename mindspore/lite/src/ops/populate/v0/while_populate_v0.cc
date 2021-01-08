@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 
 namespace mindspore {
@@ -36,7 +35,7 @@ OpParameter *PopulateWhileParameter(const void *prim) {
   }
   memset(while_paremeter, 0, sizeof(WhileParemeter));
 
-  while_paremeter->op_parameter_.type_ = primitive->value_type();
+  while_paremeter->op_parameter_.type_ = schema::PrimitiveType_While;
   while_paremeter->body_subgraph_index = while_prim->bodySubgraphIndex();
   while_paremeter->cond_subgraph_index = while_prim->condSubgraphIndex();
   return reinterpret_cast<OpParameter *>(while_paremeter);

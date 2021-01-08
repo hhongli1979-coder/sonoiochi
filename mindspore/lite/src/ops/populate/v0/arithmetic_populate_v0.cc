@@ -15,24 +15,20 @@
  */
 
 #include "src/ops/populate/v0/arithmetic_populate_v0.h"
-#include "nnacl/arithmetic_self_parameter.h"
 #include "src/common/log_adapter.h"
-#include "src/tensor.h"
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
-#include "src/common/version_manager.h"
 #include "src/common/common.h"
 
 namespace mindspore {
 namespace lite {
 ArithmeticParameter *PopulateArithmeticV0CommonPara(const void *prim) {
-  ArithmeticParameter *param = reinterpret_cast<ArithmeticParameter *>(malloc(sizeof(ArithmeticParameter)));
+  auto *param = reinterpret_cast<ArithmeticParameter *>(malloc(sizeof(ArithmeticParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << "malloc ArithmeticParameter failed.";
     return nullptr;
   }
   memset(param, 0, sizeof(ArithmeticParameter));
-  const schema::v0::Primitive *primitive = static_cast<const schema::v0::Primitive *>(prim);
+  const auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
   param->op_parameter_.type_ = primitive->value_type();
   param->broadcasting_ = false;
   param->ndim_ = 0;
@@ -45,6 +41,34 @@ OpParameter *PopulateArithmeticV0(const void *primitive) {
   if (param == nullptr) {
     MS_LOG(ERROR) << "PopulateArithmeticCommonPara failed.";
     return nullptr;
+  }
+  int type = param->op_parameter_.type_;
+  if (type == schema::v0::PrimitiveType_RealDiv) {
+    param->op_parameter_.type_ = schema::PrimitiveType_RealDiv;
+  } else if (type == schema::v0::PrimitiveType_LogicalAnd) {
+    param->op_parameter_.type_ = schema::PrimitiveType_LogicalAnd;
+  } else if (type == schema::v0::PrimitiveType_LogicalOr) {
+    param->op_parameter_.type_ = schema::PrimitiveType_LogicalOr;
+  } else if (type == schema::v0::PrimitiveType_Equal) {
+    param->op_parameter_.type_ = schema::PrimitiveType_Equal;
+  } else if (type == schema::v0::PrimitiveType_NotEqual) {
+    param->op_parameter_.type_ = schema::PrimitiveType_NotEqual;
+  } else if (type == schema::v0::PrimitiveType_Less) {
+    param->op_parameter_.type_ = schema::PrimitiveType_Less;
+  } else if (type == schema::v0::PrimitiveType_LessEqual) {
+    param->op_parameter_.type_ = schema::PrimitiveType_LessEqual;
+  } else if (type == schema::v0::PrimitiveType_Greater) {
+    param->op_parameter_.type_ = schema::PrimitiveType_Greater;
+  } else if (type == schema::v0::PrimitiveType_GreaterEqual) {
+    param->op_parameter_.type_ = schema::PrimitiveType_GreaterEqual;
+  } else if (type == schema::v0::PrimitiveType_Maximum) {
+    param->op_parameter_.type_ = schema::PrimitiveType_Maximum;
+  } else if (type == schema::v0::PrimitiveType_Minimum) {
+    param->op_parameter_.type_ = schema::PrimitiveType_Minimum;
+  } else if (type == schema::v0::PrimitiveType_FloorDiv) {
+    param->op_parameter_.type_ = schema::PrimitiveType_FloorDiv;
+  } else if (type == schema::v0::PrimitiveType_FloorMod) {
+    param->op_parameter_.type_ = schema::PrimitiveType_FloorMod;
   }
   return reinterpret_cast<OpParameter *>(param);
 }

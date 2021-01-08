@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/slice_parameter.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateSliceParameter(const void *prim) {
   }
   memset(slice_param, 0, sizeof(SliceParameter));
 
-  slice_param->op_parameter_.type_ = primitive->value_type();
+  slice_param->op_parameter_.type_ = schema::PrimitiveType_SliceFusion;
   auto param_begin = slice_prim->begin();
   auto param_size = slice_prim->size();
   auto param_axis = slice_prim->axes();

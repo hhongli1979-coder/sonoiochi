@@ -90,9 +90,7 @@ int LiteKernel::FreeInWorkTensor() const {
 int LiteKernel::PreProcess() {
   if (!InferShapeDone()) {
     op_parameter_->infer_flag_ = true;
-    int schema_version = lite::VersionManager::GetInstance()->GetSchemaVersion();
-    auto infer_shape_func = lite::InferManager::GetInstance()->GetInferShapeFunc(op_parameter_->type_,
-                                                                                 schema_version);
+    auto infer_shape_func = lite::InferManager::GetInstance()->GetInferShapeFunc(op_parameter_->type_);
 
     auto ret = lite::KernelInferShape(in_tensors_, &out_tensors_, op_parameter_, infer_shape_func);
     if (ret != 0) {

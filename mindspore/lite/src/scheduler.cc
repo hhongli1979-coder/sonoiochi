@@ -111,8 +111,7 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node, bool *infer_shape_i
   MS_ASSERT(infer_shape_interrupt != nullptr);
   auto primitive = node->primitive_;
   MS_ASSERT(primitive != nullptr);
-  auto prim_type = GetPrimitiveType(node->primitive_);
-  if (prim_type == schema::PrimitiveType_Partial) {
+  if (IsPartialNode(primitive)) {
     return InferPartialShape(node, infer_shape_interrupt);
   }
   std::vector<Tensor *> inputs;
@@ -126,7 +125,8 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node, bool *infer_shape_i
     *infer_shape_interrupt = true;
   }
   int schema_version = VersionManager::GetInstance()->GetSchemaVersion();
-  auto parame_gen = PopulateRegistry::GetInstance()->GetParameterCreator(prim_type, schema_version);
+  auto parame_gen =
+    PopulateRegistry::GetInstance()->GetParameterCreator(GetPrimitiveType(node->primitive_), schema_version);
   if (parame_gen == nullptr) {
     MS_LOG(ERROR) << "parameter generator is nullptr.";
     return RET_NULL_PTR;
@@ -137,7 +137,7 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node, bool *infer_shape_i
     return RET_ERROR;
   }
   g_op_parameters[node->output_indices_.at(0)] = parameter;
-  auto infer_shape_func = InferManager::GetInstance()->GetInferShapeFunc(prim_type, schema_version);
+  auto infer_shape_func = InferManager::GetInstance()->GetInferShapeFunc(parameter->type_);
   parameter->infer_flag_ = !(*infer_shape_interrupt);
   auto ret = KernelInferShape(inputs, &outputs, parameter, infer_shape_func);
   if (ret == RET_INFER_INVALID) {
@@ -159,7 +159,7 @@ int Scheduler::InferPartialShape(const lite::Model::Node *node, bool *infer_shap
   MS_ASSERT(src_model_ != nullptr);
   MS_ASSERT(node != nullptr);
   MS_ASSERT(infer_shape_interrupt != nullptr);
-  if (GetPrimitiveType(node->primitive_) != schema::PrimitiveType_Partial) {
+  if (!IsPartialNode(node->primitive_)) {
     MS_LOG(ERROR) << "Node is not a partial";
     return RET_PARAM_INVALID;
   }
@@ -183,13 +183,11 @@ int Scheduler::InferSubGraphShape(size_t subgraph_index, bool *infer_shape_inter
     auto type = GetPrimitiveType(primitive);
     auto ret = InferNodeShape(node, infer_shape_interrupt);
     if (ret == RET_INFER_INVALID) {
-      MS_LOG(INFO) << "InferShape interrupted, name: " << node->name_
-                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(type))
+      MS_LOG(INFO) << "InferShape interrupted, name: " << node->name_ << ", type: " << PrimitiveTypeName(type)
                    << ", set infer flag to false.";
       *infer_shape_interrupt = true;
     } else if (ret != RET_OK) {
-      MS_LOG(ERROR) << "InferShape failed, name: " << node->name_
-                    << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(type));
+      MS_LOG(ERROR) << "InferShape failed, name: " << node->name_ << ", type: " << PrimitiveTypeName(type);
       return RET_INFER_ERR;
     }
   }
@@ -199,13 +197,12 @@ int Scheduler::InferSubGraphShape(size_t subgraph_index, bool *infer_shape_inter
 kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in_tensors,
                                                  const std::vector<Tensor *> &out_tensors, const Model::Node *node) {
   TypeId data_type = GetFirstFp32Fp16OrInt8Type(in_tensors);
-  int prim_type = GetPrimitiveType(node->primitive_);
   OpParameter *op_parameter = g_op_parameters[node->output_indices_.at(0)];
   if (op_parameter == nullptr) {
-    MS_LOG(ERROR) << "Can not find OpParameter!type: " << PrimitiveTypeName(prim_type);
+    MS_LOG(ERROR) << "Can not find OpParameter!type: " << PrimitiveTypeName(GetPrimitiveType(node->primitive_));
     return nullptr;
   }
-  kernel::KernelKey desc{kCPU, data_type, static_cast<schema::PrimitiveType>(prim_type)};
+  kernel::KernelKey desc{kCPU, data_type, static_cast<schema::PrimitiveType>(op_parameter->type_)};
 #if SUPPORT_GPU
   if (context_->IsGpuEnabled()) {
     kernel::KernelKey gpu_desc{kGPU, desc.data_type, desc.type};
@@ -261,7 +258,7 @@ kernel::LiteKernel *Scheduler::SchedulePartialToKernel(const lite::Model::Node *
   MS_ASSERT(src_node != nullptr);
   auto *primitive = src_node->primitive_;
   MS_ASSERT(primitive != nullptr);
-  if (GetPrimitiveType(primitive) != schema::PrimitiveType_Partial) {
+  if (!IsPartialNode(primitive)) {
     return nullptr;
   }
   auto sub_graph_index = GetPartialGraphIndex(src_node->primitive_);
@@ -310,7 +307,7 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
     MS_ASSERT(primitive != nullptr);
     kernel::LiteKernel *kernel = nullptr;
     auto prim_type = GetPrimitiveType(primitive);
-    if (prim_type == schema::PrimitiveType_Partial) {  // sub_graph
+    if (IsPartialNode(primitive)) {  // sub_graph
       kernel = SchedulePartialToKernel(node);
     } else {  // kernel
       kernel = ScheduleNodeToKernel(node);

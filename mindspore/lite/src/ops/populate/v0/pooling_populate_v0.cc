@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/pooling_parameter.h"
 
@@ -31,7 +30,6 @@ OpParameter *PopulatePoolingParameter(const void *prim) {
     return nullptr;
   }
   memset(pooling_param, 0, sizeof(PoolingParameter));
-  pooling_param->op_parameter_.type_ = primitive->value_type();
   pooling_param->global_ = pooling_prim->global();
   pooling_param->window_w_ = pooling_prim->windowW();
   pooling_param->window_h_ = pooling_prim->windowH();
@@ -49,12 +47,15 @@ OpParameter *PopulatePoolingParameter(const void *prim) {
   switch (pool_mode) {
     case schema::v0::PoolMode_MAX_POOLING:
       pooling_param->pool_mode_ = PoolMode_MaxPool;
+      pooling_param->op_parameter_.type_ = schema::PrimitiveType_MaxPoolFusion;
       break;
     case schema::v0::PoolMode_MEAN_POOLING:
       pooling_param->pool_mode_ = PoolMode_AvgPool;
+      pooling_param->op_parameter_.type_ = schema::PrimitiveType_AvgPoolFusion;
       break;
     default:
       pooling_param->pool_mode_ = PoolMode_No;
+      pooling_param->op_parameter_.type_ = primitive->value_type();
       break;
   }
 

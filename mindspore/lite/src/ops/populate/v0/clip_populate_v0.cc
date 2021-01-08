@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/clip.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateClipParameter(const void *prim) {
     return nullptr;
   }
   memset(act_param, 0, sizeof(ClipParameter));
-  act_param->op_parameter_.type_ = primitive->value_type();
+  act_param->op_parameter_.type_ = schema::PrimitiveType_Clip;
 
   act_param->min_val_ = clip_prim->min();
   act_param->max_val_ = clip_prim->max();

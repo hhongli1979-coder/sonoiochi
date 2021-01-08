@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32_grad/activation_grad.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateActivationGradParameter(const void *prim) {
     return nullptr;
   }
   memset(act_param, 0, sizeof(ActivationGradParameter));
-  act_param->op_parameter.type_ = primitive->value_type();
+  act_param->op_parameter.type_ = schema::PrimitiveType_ActivationGrad;
 
   act_param->type_ = static_cast<int>(activation_grad_prim->type());
   act_param->alpha_ = activation_grad_prim->alpha();

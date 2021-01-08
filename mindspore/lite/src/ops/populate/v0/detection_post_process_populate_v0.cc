@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/detection_post_process_parameter.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateDetectionPostProcessParameter(const void *prim) {
     return nullptr;
   }
   memset(detection_post_process_parameter, 0, sizeof(DetectionPostProcessParameter));
-  detection_post_process_parameter->op_parameter_.type_ = primitive->value_type();
+  detection_post_process_parameter->op_parameter_.type_ = schema::PrimitiveType_DetectionPostProcess;
 
   detection_post_process_parameter->h_scale_ = detection_post_process_prim->hScale();
   detection_post_process_parameter->w_scale_ = detection_post_process_prim->wScale();

@@ -30,7 +30,7 @@ OpParameter *PopulateActivationParameter(const void *prim) {
     return nullptr;
   }
   memset(act_param, 0, sizeof(ActivationParameter));
-  act_param->op_parameter_.type_ = primitive->value_type();
+  act_param->op_parameter_.type_ = schema::PrimitiveType_Activation;
 
   act_param->type_ = static_cast<int>(activation_prim->type());
   act_param->alpha_ = activation_prim->alpha();

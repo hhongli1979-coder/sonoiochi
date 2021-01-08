@@ -14,9 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
-#include "src/ops/instance_norm.h"
 #include "nnacl/instance_norm_parameter.h"
 
 namespace mindspore {
@@ -32,7 +30,7 @@ OpParameter *PopulateInstanceNormParameter(const void *prim) {
     return nullptr;
   }
   memset(instance_norm_param, 0, sizeof(InstanceNormParameter));
-  instance_norm_param->op_parameter_.type_ = primitive->value_type();
+  instance_norm_param->op_parameter_.type_ = schema::PrimitiveType_LayerNormFusion;
   instance_norm_param->epsilon_ = instance_norm_prim->epsilon();
   return reinterpret_cast<OpParameter *>(instance_norm_param);
 }

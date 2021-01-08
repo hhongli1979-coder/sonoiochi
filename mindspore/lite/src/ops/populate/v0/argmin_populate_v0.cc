@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/arg_min_max_parameter.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateArgMinParameter(const void *prim) {
     return nullptr;
   }
   memset(arg_param, 0, sizeof(ArgMinMaxParameter));
-  arg_param->op_parameter_.type_ = primitive->value_type();
+  arg_param->op_parameter_.type_ = schema::PrimitiveType_ArgMinFusion;
 
   arg_param->axis_ = argmin_prim->axis();
   arg_param->topk_ = argmin_prim->topK();
