@@ -46,7 +46,7 @@ bool ReduceFusion::get_keep_dims() const {
 }
 
 ReduceMode ReduceFusion::get_mode() const {
-  auto value_ptr = GetAttr(kKeepDims);
+  auto value_ptr = GetAttr(kMode);
   return ReduceMode(GetValue<int64_t>(value_ptr));
 }
 
