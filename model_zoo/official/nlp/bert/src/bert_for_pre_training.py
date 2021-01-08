@@ -69,6 +69,7 @@ class GetMaskedLMOutput(nn.Cell):
     Returns:
         Tensor, masked lm output.
     """
+
     def __init__(self, config):
         super(GetMaskedLMOutput, self).__init__()
         self.width = config.hidden_size
@@ -126,6 +127,7 @@ class GetNextSentenceOutput(nn.Cell):
     Returns:
         Tensor, next sentence output.
     """
+
     def __init__(self, config):
         super(GetNextSentenceOutput, self).__init__()
         self.log_softmax = P.LogSoftmax()
@@ -154,6 +156,7 @@ class BertPreTraining(nn.Cell):
     Returns:
         Tensor, prediction_scores, seq_relationship_score.
     """
+
     def __init__(self, config, is_training, use_one_hot_embeddings):
         super(BertPreTraining, self).__init__()
         self.bert = BertModel(config, is_training, use_one_hot_embeddings)
@@ -181,6 +184,7 @@ class BertPretrainingLoss(nn.Cell):
     Returns:
         Tensor, total loss.
     """
+
     def __init__(self, config):
         super(BertPretrainingLoss, self).__init__()
         self.vocab_size = config.vocab_size
@@ -231,6 +235,7 @@ class BertNetworkWithLoss(nn.Cell):
     Returns:
         Tensor, the loss of the network.
     """
+
     def __init__(self, config, is_training, use_one_hot_embeddings=False):
         super(BertNetworkWithLoss, self).__init__()
         self.bert = BertPreTraining(config, is_training, use_one_hot_embeddings)
@@ -265,6 +270,7 @@ class BertTrainOneStepCell(nn.TrainOneStepCell):
         optimizer (Optimizer): Optimizer for updating the weights.
         sens (Number): The adjust parameter. Default: 1.0.
     """
+
     def __init__(self, network, optimizer, sens=1.0):
         super(BertTrainOneStepCell, self).__init__(network, optimizer, sens)
         self.cast = P.Cast()
@@ -322,6 +328,15 @@ grad_overflow = P.FloatStatus()
 def _tensor_grad_overflow(grad):
     return grad_overflow(grad)
 
+_grad_overflow = C.MultitypeFuncGraph("_grad_overflow")
+grad_overflow = P.FloatStatus()
+
+
+@_grad_overflow.register("Tensor")
+def _tensor_grad_overflow(grad):
+    return grad_overflow(grad)
+
+
 class BertTrainOneStepWithLossScaleCell(nn.Cell):
     """
     Encapsulation class of bert network training.
@@ -334,6 +349,7 @@ class BertTrainOneStepWithLossScaleCell(nn.Cell):
         optimizer (Optimizer): Optimizer for updating the weights.
         scale_update_cell (Cell): Cell to do the loss scale. Default: None.
     """
+
     def __init__(self, network, optimizer, scale_update_cell=None):
         super(BertTrainOneStepWithLossScaleCell, self).__init__(auto_prefix=False)
         self.network = network
@@ -590,6 +606,7 @@ class BertTrainAccumulateStepsWithLossScaleCell(nn.Cell):
         accumulation_steps (int): Number of accumulation steps before gradient update. The global batch size =
                                 batch_size * accumulation_steps. Default: 1.
     """
+
     def __init__(self, network, optimizer, scale_update_cell=None, accumulation_steps=1, enable_global_norm=False):
         super(BertTrainAccumulateStepsWithLossScaleCell, self).__init__(auto_prefix=False)
         self.network = network
