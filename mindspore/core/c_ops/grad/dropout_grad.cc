@@ -22,7 +22,7 @@ void DropoutGrad::Init(const float ratio) { set_ratio(ratio); }
 
 void DropoutGrad::set_ratio(const float ratio) {
   CheckAndConvertUtils::CheckInRange<float>(kRatio, ratio, kIncludeRight, {0.0, 1.0}, this->name());
-  this->AddAttr(kKeepProb, MakeValue(ratio));
+  this->AddAttr(kRatio, MakeValue(ratio));
 }
 
 float DropoutGrad::get_ratio() const {
