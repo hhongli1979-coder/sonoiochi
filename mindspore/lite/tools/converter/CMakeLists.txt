@@ -120,7 +120,7 @@ if (PLATFORM_ARM64)
     file(GLOB ASSEMBLY_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../../nnacl/assembly/arm64/*.s
             ${CMAKE_CURRENT_SOURCE_DIR}/../../nnacl/assembly/arm64/*.S)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
-    set(KERNEL_SRC ${KERNEL_SRC} ${ASSEMBLY_SRC} ../optimizer/graph/inputs_adjust_pass.cc ../optimizer/graph/inputs_adjust_pass.h)
+    set(KERNEL_SRC ${KERNEL_SRC} ${ASSEMBLY_SRC})
 endif ()
 
 file(GLOB PROTO_FILE ""

@@ -24,17 +24,9 @@
 #include "tools/converter/parser/tflite/tflite_node_parser_registry.h"
 
 namespace mindspore::lite {
-class TfliteResizeBilinearParser : public TfliteNodeParser {
+class TfliteResizeParser : public TfliteNodeParser {
  public:
-  TfliteResizeBilinearParser() : TfliteNodeParser("resize_bilinear") {}
-
-  mindspore::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                               const std::unique_ptr<tflite::ModelT> &tflite_model) override;
-};
-
-class TfliteResizeNearestNeighborParser : public TfliteNodeParser {
- public:
-  TfliteResizeNearestNeighborParser() : TfliteNodeParser("resize_nearest_neighbor") {}
+  TfliteResizeParser() : TfliteNodeParser("resize_bilinear") {}
 
   mindspore::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                const std::unique_ptr<tflite::ModelT> &tflite_model) override;

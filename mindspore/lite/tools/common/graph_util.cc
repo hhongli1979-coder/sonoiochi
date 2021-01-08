@@ -847,7 +847,7 @@ std::vector<int> GetTransposePerm(MetaGraphT *graph, const std::unique_ptr<CNode
     return perm;
   }
   MS_ASSERT(cnode->outputIndex.at(1) < graph->allTensors.size());
-  auto &perm_tensor = graph->allTensors.at(cnode->outputIndex.at(1));
+  auto &perm_tensor = graph->allTensors.at(cnode->inputIndex.at(1));
   if (perm_tensor->data.empty()) {
     return perm;
   }

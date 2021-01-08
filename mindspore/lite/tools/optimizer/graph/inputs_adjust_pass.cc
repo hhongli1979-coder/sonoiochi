@@ -295,6 +295,8 @@ bool InputAdjustPass::Run(const FuncGraphPtr &func_graph) {
       status = AdjustOp(func_graph, cnode, 2, "dim", false);
     else if (CheckPrimitiveType(node, prim::kPrimTile))
       status = AdjustOp(func_graph, cnode, 2, "multiples", true);
+    else if (CheckPrimitiveType(node, prim::kPrimReduce))
+      status = AdjustOp(func_graph, cnode, 2, "axes", true);
     else if (CheckPrimitiveType(node, prim::kPrimSlice))  // todo
       status = AdjustOp(func_graph, cnode, 2, "begin", true) && AdjustOp(func_graph, cnode, 3, "size", true);
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {

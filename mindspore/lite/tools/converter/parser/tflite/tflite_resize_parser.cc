@@ -23,8 +23,8 @@
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteResizeBilinearParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+mindspore::PrimitiveC *TfliteResizeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = new (std::nothrow) mindspore::Resize();
   auto &tflite_subgraph = tflite_model->subgraphs.front();
   if (prim == nullptr) {
@@ -96,15 +96,8 @@ mindspore::PrimitiveC *TfliteResizeBilinearParser::Parse(const std::unique_ptr<t
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteResizeNearestNeighborParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  MS_LOG(ERROR) << "ResizeNearestNeighbor is not supported";
-  return nullptr;
-}
-
-TfliteNodeRegister g_tfliteResizeBilinearParser(tflite::BuiltinOperator_RESIZE_BILINEAR,
-                                                new TfliteResizeBilinearParser());
+TfliteNodeRegister g_tfliteResizeBilinearParser(tflite::BuiltinOperator_RESIZE_BILINEAR, new TfliteResizeParser());
 TfliteNodeRegister g_tfliteResizeNearestNeighborParser(tflite::BuiltinOperator_RESIZE_NEAREST_NEIGHBOR,
-                                                       new TfliteResizeNearestNeighborParser());
+                                                       new TfliteResizeParser());
 }  // namespace lite
 }  // namespace mindspore

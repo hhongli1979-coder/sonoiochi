@@ -17,13 +17,37 @@
 #include "tools/converter/parser/tflite/tflite_slice_parser.h"
 #include <vector>
 #include <memory>
+#include "c_ops/fusion/slice_fusion.h"
 
 namespace mindspore {
 namespace lite {
 mindspore::PrimitiveC *TfliteSliceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  MS_LOG(ERROR) << "slice is not supported";
-  return nullptr;
+  auto prim = new (std::nothrow) mindspore::SliceFusion();
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "new SliceFusion failed";
+    return nullptr;
+  }
+
+  MS_ASSERT(tflite_op != nullptr);
+  MS_ASSERT(tflite_model != nullptr);
+  const auto &tflite_subgraph = tflite_model->subgraphs.front();
+  if (tflite_subgraph == nullptr) {
+    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
+    return nullptr;
+  }
+  std::vector<int64_t> begin;
+  if (GetTfliteData(tflite_op->inputs[1], tflite_subgraph->tensors, tflite_model->buffers, begin)) {
+    MS_LOG(ERROR) << "get slice -> begin failed";
+    return nullptr;
+  }
+  std::vector<int64_t> axes;
+  for (size_t i = 0; i < begin.size(); ++i) {
+    axes.push_back(i);
+  }
+  prim->set_axes(axes);
+
+  return prim;
 }
 
 TfliteNodeRegister g_tfliteSliceParser(tflite::BuiltinOperator_SLICE, new TfliteSliceParser());

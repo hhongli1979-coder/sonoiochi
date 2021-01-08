@@ -45,6 +45,7 @@
 #include "c_ops/maximum.h"
 #include "c_ops/eltwise.h"
 #include "c_ops/sin.h"
+#include "c_ops/reciprocal.h"
 
 namespace mindspore {
 namespace lite {
@@ -335,8 +336,13 @@ mindspore::PrimitiveC *OnnxEltwiseParser::Parse(const onnx::GraphProto &onnx_gra
 
 mindspore::PrimitiveC *OnnxReciprocalParser::Parse(const onnx::GraphProto &onnx_graph,
                                                    const onnx::NodeProto &onnx_node) {
-  MS_LOG(ERROR) << "Reciprocal is not supported";
-  return nullptr;
+  auto primitive_c = new (std::nothrow) mindspore::Reciprocal;
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new Reciprocal failed";
+    return nullptr;
+  }
+
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxAddParser("Add", new OnnxAddParser());
@@ -367,7 +373,6 @@ OnnxNodeRegistrar g_onnxAndParser("And", new OnnxAndParser());
 OnnxNodeRegistrar g_onnxOrParser("Or", new OnnxOrParser());
 OnnxNodeRegistrar g_onnxNotParser("Not", new OnnxNotParser());
 OnnxNodeRegistrar g_onnxRoundParser("Round", new OnnxRoundParser());
-
 OnnxNodeRegistrar g_onnxReciprocalParser("Reciprocal", new OnnxReciprocalParser());
 }  // namespace lite
 }  // namespace mindspore

@@ -17,29 +17,50 @@
 #include "tools/converter/parser/onnx/onnx_reduce_parser.h"
 #include <memory>
 #include <vector>
-#include "c_ops/reduce.h"
+#include "c_ops/fusion/reduce_fusion.h"
 
 namespace mindspore {
 namespace lite {
 mindspore::PrimitiveC *OnnxReduceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Reduce;
+  auto primitive_c = new (std::nothrow) mindspore::ReduceFusion;
   if (primitive_c == nullptr) {
-    MS_LOG(ERROR) << "new Reduce failed";
+    MS_LOG(ERROR) << "new ReduceFusion failed";
     return nullptr;
   }
 
-  std::vector<int> dims;
-  bool keepDims = true;
-  auto iter = std::find_if(onnx_node.attribute().begin(), onnx_node.attribute().end(),
-                           [](const onnx::AttributeProto &attr) { return attr.name() == "keepdims"; });
-  if (iter != onnx_node.attribute().end()) {
-    keepDims = static_cast<bool>(iter->i());
+  primitive_c->set_keep_dims(true);
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "axes") {
+      std::vector<int64_t> axes;
+      const int &size = onnx_node_attr.ints_size();
+      for (int i = 0; i < size; ++i) {
+        axes.push_back(onnx_node_attr.ints(i));
+      }
+      primitive_c->AddAttr("axis", MakeValue(axes));
+    } else if (attribute_name == "keepdims") {
+      primitive_c->set_keep_dims(static_cast<bool>(onnx_node_attr.i()));
+    }
   }
-  primitive_c->set_keep_dims(keepDims);
+  const auto &type = onnx_node.op_type();
+  if (type == "ReduceMean") {
+    primitive_c->set_mode(mindspore::ReduceMode::Reduce_Mean);
+  } else if (type == "ReduceMax") {
+    primitive_c->set_mode(mindspore::ReduceMode::Reduce_Max);
+  } else if (type == "ReduceMin") {
+    primitive_c->set_mode(mindspore::ReduceMode::Reduce_Min);
+  } else if (type == "ReduceSum") {
+    primitive_c->set_mode(mindspore::ReduceMode::Reduce_Sum);
+  } else if (type == "ReduceProd") {
+    primitive_c->set_mode(mindspore::ReduceMode::Reduce_Prod);
+  } else if (type == "ReduceSumSquare") {
+    primitive_c->set_mode(mindspore::ReduceMode::Reduce_Sum_Square);
+  } else {
+    MS_LOG(ERROR) << "unsupported reduce type: " << type;
+    return nullptr;
+  }
 
-  //  return primitive_c;
-  MS_LOG(ERROR) << "Reduce is not supported";
-  return nullptr;
+  return primitive_c;
 }
 
 OnnxNodeRegistrar g_onnxReduceMeanParser("ReduceMean", new OnnxReduceParser());

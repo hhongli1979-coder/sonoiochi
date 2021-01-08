@@ -30,21 +30,12 @@ mindspore::PrimitiveC *OnnxUpsampleParser::Parse(const onnx::GraphProto &onnx_gr
     return nullptr;
   }
 
-  for (const auto &onnx_node_attr : onnx_node.attribute()) {
-    const auto &attribute_name = onnx_node_attr.name();
-    if (attribute_name == "mode") {
-      if (onnx_node_attr.s() != "linear") {
-        MS_LOG(ERROR) << "nearest and cubic methods are not supported now.";
-        return nullptr;
-      }
-    }
-  }
   primitive_c->set_method(mindspore::ResizeMethod::NEAREST);
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "mode") {
       if (onnx_node_attr.s() != "nearest" && onnx_node_attr.s() != "linear") {
-        MS_LOG(ERROR) << "the upsample mode don't support now.";
+        MS_LOG(ERROR) << "the UpSample mode don't support now.";
         return nullptr;
       }
       primitive_c->set_method(onnx_node_attr.s() == "nearest" ? mindspore::ResizeMethod::NEAREST
@@ -52,11 +43,6 @@ mindspore::PrimitiveC *OnnxUpsampleParser::Parse(const onnx::GraphProto &onnx_gr
     }
   }
   primitive_c->set_coordinate_transform_mode(mindspore::CoordinateTransformMode::ASYMMETRIC);
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "new primitive failed";
-    return nullptr;
-  }
 
   return primitive_c;
 }

@@ -33,16 +33,6 @@ class InputAdjustPass : public Pass {
 
   STATUS AdjustOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num, std::string attr_name,
                   bool is_vector);
-  STATUS AdjustTranspose(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-  STATUS AdjustReshape(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-  STATUS AdjustFill(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-  STATUS AdjustGather(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-  STATUS AdjustCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-  STATUS AdjustTopK(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-  STATUS AdjustExpandDims(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-  STATUS AdjustTile(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-  STATUS AdjustSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-  STATUS StridedSliceAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::string &attr_name);
   STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
   bool Run(const FuncGraphPtr &func_graph) override;
 };
