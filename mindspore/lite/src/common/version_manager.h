@@ -31,12 +31,12 @@ class VersionManager {
 
   void SetSchemaVersion(const int schema_version) { schema_version_ = schema_version; }
   int GetSchemaVersion() const { return schema_version_; }
+  bool CheckV0Schema() const { return schema_version_ == SCHEMA_VERSION::SCHEMA_V0; }
 
  private:
   VersionManager() = default;
 
  private:
-
   int schema_version_ = SCHEMA_VERSION::SCHEMA_CUR;
 };
 }  // namespace lite
