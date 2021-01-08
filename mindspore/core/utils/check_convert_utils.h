@@ -146,15 +146,16 @@ const std::map<CompareEnum, std::function<bool(T, T)>> kCompareMap = {
   {kGreaterThan, [](T num1, T num2) -> bool { return num1 > num2; }},
   {kGreaterEqual, [](T num1, T num2) -> bool { return num1 >= num2; }}};
 
-const std::map<CompareRange, std::function<bool(int64_t, std::pair<int64_t, int64_t>)>> kCompareRangeMap = {
+template <typename T>
+const std::map<CompareRange, std::function<bool(T, std::pair<T, T>)>> kCompareRangeMap = {
   {kIncludeNeither,
-   [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 > range.first && num1 < range.second; }},
+   [](T num1, std::pair<T, T> range) -> bool { return num1 > range.first && num1 < range.second; }},
   {kIncludeLeft,
-   [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 >= range.first && num1 < range.second; }},
+   [](T num1, std::pair<T, T> range) -> bool { return num1 >= range.first && num1 < range.second; }},
   {kIncludeBoth,
-   [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 >= range.first && num1 <= range.second; }},
+   [](T num1, std::pair<T, T> range) -> bool { return num1 >= range.first && num1 <= range.second; }},
   {kIncludeRight,
-   [](int64_t num1, std::pair<int64_t, int64_t> range) -> bool { return num1 > range.first && num1 <= range.second; }}};
+   [](T num1, std::pair<T, T> range) -> bool { return num1 > range.first && num1 <= range.second; }}};
 
 const std::map<CompareEnum, std::string> kCompareToString = {
   {kEqual, "equal "},          {kNotEqual, "not equal "},       {kLessThan, "less than "},
@@ -207,8 +208,8 @@ class CheckAndConvertUtils {
   template <typename T>
   static void CheckInRange(const std::string &arg_name, T arg_value, CompareRange compare_operator,
                            const std::pair<T, T> &range, const std::string &prim_name) {
-    auto iter = kCompareRangeMap.find(compare_operator);
-    if (iter == kCompareRangeMap.end()) {
+    auto iter = kCompareRangeMap<float>.find(compare_operator);
+    if (iter == kCompareRangeMap<float>.end()) {
       MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
     }
     if (range.first >= range.second) {
