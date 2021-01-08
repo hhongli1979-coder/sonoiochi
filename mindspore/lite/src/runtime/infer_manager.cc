@@ -265,7 +265,7 @@ static RegistryInferShape g_DetectionPostProcessInferShape(mindspore::schema::Pr
                                                            SCHEMA_CUR, DetectionPostProcessInferShape);
 static RegistryInferShape g_SpaceToBatchNdInferShape(mindspore::schema::PrimitiveType_SpaceToBatchND, SCHEMA_CUR,
                                                      SpaceToBatchNdInferShape);
-static RegistryInferShape g_ScatterNdInferShape(mindspore::schema::PrimitiveType_ScatterND, SCHEMA_CUR,
+static RegistryInferShape g_ScatterNdInferShape(mindspore::schema::PrimitiveType_ScatterNd, SCHEMA_CUR,
                                                 ScatterNdInferShape);
 static RegistryInferShape g_FftRealInferShape(mindspore::schema::PrimitiveType_FftReal, SCHEMA_CUR, FftRealInferShape);
 static RegistryInferShape g_SpaceToBatchInferShape(mindspore::schema::PrimitiveType_SpaceToBatch, SCHEMA_CUR,
@@ -449,8 +449,8 @@ static RegistryInferShape g_L2NormInferShape(mindspore::schema::PrimitiveType_L2
 static RegistryInferShape g_LeakyReluInferShape(mindspore::schema::PrimitiveType_LeakyRelu, SCHEMA_CUR,
                                                 CommonInferShape);
 
-static RegistryInferShape g_LocalResponseNormalizationInferShape(
-  mindspore::schema::PrimitiveType_LocalResponseNormalization, SCHEMA_CUR, CommonInferShape);
+static RegistryInferShape g_LocalResponseNormalizationInferShape(mindspore::schema::PrimitiveType_Lrn, SCHEMA_CUR,
+                                                                 CommonInferShape);
 
 static RegistryInferShape g_LogGradInferShape(mindspore::schema::PrimitiveType_LogGrad, SCHEMA_CUR, CommonInferShape);
 static RegistryInferShape g_LogicalNotInferShape(mindspore::schema::PrimitiveType_LogicalNot, SCHEMA_CUR,

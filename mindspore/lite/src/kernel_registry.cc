@@ -134,7 +134,7 @@ static std::unordered_map<int, int> g_type_v0_to_cur_ = {
   {schema::v0::PrimitiveType_Round, schema::PrimitiveType_Round},
   {schema::v0::PrimitiveType_Select, schema::PrimitiveType_Select},
   {schema::v0::PrimitiveType_Scatter, schema::PrimitiveType_Scatter},
-  {schema::v0::PrimitiveType_ScatterND, schema::PrimitiveType_ScatterND},
+  {schema::v0::PrimitiveType_ScatterND, schema::PrimitiveType_ScatterNd},
   {schema::v0::PrimitiveType_ConstantOfShape, schema::PrimitiveType_ConstantOfShape},
   {schema::v0::PrimitiveType_Unique, schema::PrimitiveType_Unique},
   {schema::v0::PrimitiveType_Unstack, schema::PrimitiveType_Unpack},
