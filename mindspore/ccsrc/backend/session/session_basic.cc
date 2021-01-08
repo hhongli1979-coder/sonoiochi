@@ -1805,12 +1805,7 @@ void SessionBasic::InsertAllReduceForDataParallel(const NotNull<KernelGraphPtr> 
   }
   size_t index = 0;
   for (const auto &node : nodes) {
-    auto item_with_index = AnfAlgo::VisitKernelWithReturnType(node, 0, true);
-    MS_EXCEPTION_IF_NULL(item_with_index.first);
-    if (!item_with_index.first->isa<CNode>() || !AnfAlgo::IsRealKernel(item_with_index.first)) {
-      continue;
-    }
-    auto allreduce_node = NewAllReduceNode(graph, NOT_NULL(item_with_index.first));
+    auto allreduce_node = NewAllReduceNode(graph, NOT_NULL(node));
     AnfAlgo::SetNodeInput(make_tuple_node->cast<CNodePtr>(), allreduce_node, index++);
   }
   MS_LOG(INFO) << "end insert allreduce";
