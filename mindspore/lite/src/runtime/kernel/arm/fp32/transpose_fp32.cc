@@ -42,6 +42,18 @@ int TransposeCPUKernel::ReSize() {
   if (in_tensors_.at(kInputIndex)->shape().size() != static_cast<size_t>(param->num_axes_)) {
     return RET_OK;
   }
+
+  // get perm data
+  MS_ASSERT(in_tensors_.size() == 2);
+  auto perm_tensor = in_tensors_.at(1);
+  int *perm_data = reinterpret_cast<int *>(perm_tensor->data_c());
+  MS_ASSERT(perm_data != nullptr);
+  param->num_axes_ = perm_tensor->ElementsNum();
+  for (int i = 0; i < param->num_axes_; ++i) {
+    param->perm_[i] = perm_data[i];
+  }
+
+  // stride param
   auto &inTensor = in_tensors_.front();
   auto &outTensor = out_tensors_.front();
   auto in_shape = inTensor->shape();
@@ -75,7 +87,7 @@ TransposeCPUKernel::~TransposeCPUKernel() {
 }
 
 int TransposeCPUKernel::Run() {
-  MS_ASSERT(in_tensors_.size() == 1 || in_tensors_.size() == 2);
+  MS_ASSERT(in_tensors_.size() == 2);
   MS_ASSERT(out_tensors_.size() == 1);
   auto &in_tensor = in_tensors_.front();
   auto &out_tensor = out_tensors_.front();

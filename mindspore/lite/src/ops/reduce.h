@@ -36,7 +36,7 @@ class Reduce : public PrimitiveC {
   explicit Reduce(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
   void SetAxes(const std::vector<int> &axes);
-  void SetKeepDims(int keep_dims);
+  void SetKeepDims(bool keep_dims);
   void SetMode(int mode);
   void SetReduceToEnd(bool reduce_to_end);
   void SetCoeff(float coeff);
@@ -45,7 +45,7 @@ class Reduce : public PrimitiveC {
 #endif
   int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
   std::vector<int> GetAxes() const;
-  int GetKeepDims() const;
+  bool GetKeepDims() const;
   int GetMode() const;
   bool GetReduceToEnd() const;
   float GetCoeff() const;

@@ -25,13 +25,13 @@ namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
 std::vector<int> Reduce::GetAxes() const { return this->primitive_->value.AsReduce()->axes; }
-int Reduce::GetKeepDims() const { return this->primitive_->value.AsReduce()->keepDims; }
+bool Reduce::GetKeepDims() const { return this->primitive_->value.AsReduce()->keepDims; }
 int Reduce::GetMode() const { return this->primitive_->value.AsReduce()->mode; }
 bool Reduce::GetReduceToEnd() const { return this->primitive_->value.AsReduce()->reduceToEnd; }
 float Reduce::GetCoeff() const { return this->primitive_->value.AsReduce()->coeff; }
 
 void Reduce::SetAxes(const std::vector<int> &axes) { this->primitive_->value.AsReduce()->axes = axes; }
-void Reduce::SetKeepDims(int keep_dims) { this->primitive_->value.AsReduce()->keepDims = keep_dims; }
+void Reduce::SetKeepDims(bool keep_dims) { this->primitive_->value.AsReduce()->keepDims = keep_dims; }
 void Reduce::SetMode(int mode) { this->primitive_->value.AsReduce()->mode = (schema::ReduceMode)mode; }
 void Reduce::SetReduceToEnd(bool reduce_to_end) { this->primitive_->value.AsReduce()->reduceToEnd = reduce_to_end; }
 void Reduce::SetCoeff(float coeff) { this->primitive_->value.AsReduce()->coeff = coeff; }
@@ -112,7 +112,7 @@ std::vector<int> Reduce::GetAxes() const {
   auto fb_vector = this->primitive_->value_as_Reduce()->axes();
   return std::vector<int>(fb_vector->begin(), fb_vector->end());
 }
-int Reduce::GetKeepDims() const { return this->primitive_->value_as_Reduce()->keepDims(); }
+bool Reduce::GetKeepDims() const { return this->primitive_->value_as_Reduce()->keepDims(); }
 int Reduce::GetMode() const { return this->primitive_->value_as_Reduce()->mode(); }
 bool Reduce::GetReduceToEnd() const { return this->primitive_->value_as_Reduce()->reduceToEnd(); }
 float Reduce::GetCoeff() const { return this->primitive_->value_as_Reduce()->coeff(); }
@@ -163,7 +163,7 @@ int Reduce::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outp
     return RET_NULL_PTR;
   }
 
-  bool keep_dims = static_cast<bool>(GetKeepDims());
+  bool keep_dims = GetKeepDims();
   std::vector<int> in_shape = input->shape();
   std::vector<int> out_shape;
   const auto &axes = GetAxes();

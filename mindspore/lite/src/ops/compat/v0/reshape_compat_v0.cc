@@ -25,7 +25,7 @@ int TransferReshapeAttr(Model::Node *node, std::vector<schema::Tensor *> *dst_te
     return RET_ERROR;
   }
   if (node->input_indices_.size() != 1) {
-    MS_LOG(DEBUG) << "reshape need to convert attr to tensor.";
+    MS_LOG(DEBUG) << "reshape don't need to convert attr to tensor.";
     return RET_OK;
   }
   dst_tensors->clear();
