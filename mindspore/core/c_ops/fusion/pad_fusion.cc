@@ -38,12 +38,12 @@ void PadFusion::set_constant_value(const float constant_value) {
 }
 
 PaddingMode PadFusion::get_padding_mode() const {
-  auto value_ptr = GetAttr(kConstantValue);
+  auto value_ptr = GetAttr(kPaddingMode);
   return PaddingMode(GetValue<int64_t>(value_ptr));
 }
 float PadFusion::get_constant_value() const {
   auto value_ptr = GetAttr(kConstantValue);
-  return GetValue<int64_t>(value_ptr);
+  return GetValue<float>(value_ptr);
 }
 
 REGISTER_PRIMITIVE_C(kNamePadFusion, PadFusion);
