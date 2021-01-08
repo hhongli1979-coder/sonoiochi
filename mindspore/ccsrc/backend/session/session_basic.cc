@@ -1800,8 +1800,8 @@ void SessionBasic::InsertAllReduceForDataParallel(const NotNull<KernelGraphPtr> 
     MS_LOG(EXCEPTION) << "Graph " << graph->graph_id() << " has no output nodes";
   }
 
-  if (make_tuple_cnode->size() != nodes.size()) {
-    MS_LOG(EXCEPTION) << "Make tupe node input size:" << make_tuple_cnode->size() << " not equal to graph output size:" << nodes.size();
+  if (make_tuple_cnode->size() != nodes.size() + 1) {
+    MS_LOG(EXCEPTION) << "Make tupe node input size:" << make_tuple_cnode->size() << " not equal to graph output size:" << nodes.size() + 1;
   }
   size_t index = 0;
   for (const auto &node : nodes) {
