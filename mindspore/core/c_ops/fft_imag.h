@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_FFTIMAG_H_
-#define MINDSPORE_CORE_C_OPS_FFTIMAG_H_
+#ifndef MINDSPORE_CORE_C_OPS_FFT_IMAG_H_
+#define MINDSPORE_CORE_C_OPS_FFT_IMAG_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -38,4 +38,4 @@ AbstractBasePtr FftImagInfer(const abstract::AnalysisEnginePtr &, const Primitiv
 using PrimFftImagPtr = std::shared_ptr<FftImag>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_FFTIMAG_H_
+#endif  // MINDSPORE_CORE_C_OPS_FFT_IMAG_H_

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_DEPTHWISECONV2D_FUSION_H_
-#define MINDSPORE_CORE_C_OPS_DEPTHWISECONV2D_FUSION_H_
+#ifndef MINDSPORE_CORE_C_OPS_DEPTHWISE_CONV2D_FUSION_H_
+#define MINDSPORE_CORE_C_OPS_DEPTHWISE_CONV2D_FUSION_H_
 #include <vector>
 
 #include "c_ops/depthwise_conv2d.h"
@@ -36,4 +36,4 @@ class DepthWiseConv2DFusion : public DepthWiseConv2D {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_DEPTHWISECONV2D_FUSION_H_
+#endif  // MINDSPORE_CORE_C_OPS_DEPTHWISE_CONV2D_FUSION_H_

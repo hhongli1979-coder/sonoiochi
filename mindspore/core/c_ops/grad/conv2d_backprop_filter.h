@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_CONV2DBACKPROPFILTER_H_
-#define MINDSPORE_CORE_C_OPS_CONV2DBACKPROPFILTER_H_
+#ifndef MINDSPORE_CORE_C_OPS_CONV2D_BACKPROP_FILTER_H_
+#define MINDSPORE_CORE_C_OPS_CONV2D_BACKPROP_FILTER_H_
 #include <string>
 #include <vector>
 #include <memory>

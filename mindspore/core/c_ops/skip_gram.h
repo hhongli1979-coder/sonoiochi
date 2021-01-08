@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_SKIPGRAM_H_
-#define MINDSPORE_CORE_C_OPS_SKIPGRAM_H_
+#ifndef MINDSPORE_CORE_C_OPS_SKIP_GRAM_H_
+#define MINDSPORE_CORE_C_OPS_SKIP_GRAM_H_
 
 #include <map>
 #include <vector>
@@ -48,4 +48,4 @@ AbstractBasePtr SkipGramInfer(const abstract::AnalysisEnginePtr &, const Primiti
 using PrimSkipGramPtr = std::shared_ptr<SkipGram>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_SKIPGRAM_H_
+#endif  // MINDSPORE_CORE_C_OPS_SKIP_GRAM_H_

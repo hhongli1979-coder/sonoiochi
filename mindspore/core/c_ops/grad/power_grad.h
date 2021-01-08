@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_POWERGRAD_H_
-#define MINDSPORE_CORE_C_OPS_POWERGRAD_H_
+#ifndef MINDSPORE_CORE_C_OPS_POWER_GRAD_H_
+#define MINDSPORE_CORE_C_OPS_POWER_GRAD_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -41,4 +41,4 @@ class PowerGrad : public PrimitiveC {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_POWERGRAD_H_
+#endif  // MINDSPORE_CORE_C_OPS_POWER_GRAD_H_

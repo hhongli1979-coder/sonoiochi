@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CORE_C_OPS_DETECTIONPOSTPROCESS_H_
-#define MINDSPORE_CORE_C_OPS_DETECTIONPOSTPROCESS_H_
+#ifndef MINDSPORE_CORE_C_OPS_DETECTION_POST_PROCESS_H_
+#define MINDSPORE_CORE_C_OPS_DETECTION_POST_PROCESS_H_
 
 #include <map>
 #include <vector>
@@ -66,4 +66,4 @@ AbstractBasePtr DetectionPostProcessInfer(const abstract::AnalysisEnginePtr &, c
 using PrimDetectionPostProcessPtr = std::shared_ptr<DetectionPostProcess>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_DETECTIONPOSTPROCESS_H_
+#endif  // MINDSPORE_CORE_C_OPS_DETECTION_POST_PROCESS_H_

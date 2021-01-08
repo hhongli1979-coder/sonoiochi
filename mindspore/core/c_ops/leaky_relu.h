@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_LEAKYRELU_H_
-#define MINDSPORE_CORE_C_OPS_LEAKYRELU_H_
+#ifndef MINDSPORE_CORE_C_OPS_LEAKY_RELU_H_
+#define MINDSPORE_CORE_C_OPS_LEAKY_RELU_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -42,4 +42,4 @@ AbstractBasePtr LeakyReluInfer(const abstract::AnalysisEnginePtr &, const Primit
 using PrimLeakyReluPtr = std::shared_ptr<LeakyRelu>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_LEAKYRELU_H_
+#endif  // MINDSPORE_CORE_C_OPS_LEAKY_RELU_H_

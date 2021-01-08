@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_SQUAREDDIFFERENCE_H_
-#define MINDSPORE_CORE_C_OPS_SQUAREDDIFFERENCE_H_
+#ifndef MINDSPORE_CORE_C_OPS_SQUARED_DIFFERENCE_H_
+#define MINDSPORE_CORE_C_OPS_SQUARED_DIFFERENCE_H_
 #include <vector>
 #include <memory>
 #include "c_ops/primitive_c.h"
@@ -36,4 +36,4 @@ AbstractBasePtr SquaredDifferenceInfer(const abstract::AnalysisEnginePtr &, cons
 using PrimSquaredDifferencePtr = std::shared_ptr<SquaredDifference>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_SQUAREDDIFFERENCE_H_
+#endif  // MINDSPORE_CORE_C_OPS_SQUARED_DIFFERENCE_H_

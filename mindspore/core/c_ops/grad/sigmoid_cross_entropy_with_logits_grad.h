@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_SIGMOIDCROSSENTROPYWITHLOGITSGRAD_H_
-#define MINDSPORE_CORE_C_OPS_SIGMOIDCROSSENTROPYWITHLOGITSGRAD_H_
+#ifndef MINDSPORE_CORE_C_OPS_SIGMOID_CROSS_ENTROPY_WITH_LOGITS_GRAD_H_
+#define MINDSPORE_CORE_C_OPS_SIGMOID_CROSS_ENTROPY_WITH_LOGITS_GRAD_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -41,4 +41,4 @@ AbstractBasePtr SigmoidCrossEntropyWithLogitsGradInfer(const abstract::AnalysisE
 using PrimSigmoidCrossEntropyWithLogitsGradPtr = std::shared_ptr<SigmoidCrossEntropyWithLogitsGrad>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_SIGMOIDCROSSENTROPYWITHLOGITSGRAD_H_
+#endif  // MINDSPORE_CORE_C_OPS_SIGMOID_CROSS_ENTROPY_WITH_LOGITS_GRAD_H_

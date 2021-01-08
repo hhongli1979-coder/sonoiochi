@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_SPARSETODENSE_H_
-#define MINDSPORE_CORE_C_OPS_SPARSETODENSE_H_
+#ifndef MINDSPORE_CORE_C_OPS_SPARSE_TO_DENSE_H_
+#define MINDSPORE_CORE_C_OPS_SPARSE_TO_DENSE_H_
 #include <vector>
 #include <memory>
 #include "c_ops/primitive_c.h"
@@ -36,4 +36,4 @@ AbstractBasePtr SparseToDenseInfer(const abstract::AnalysisEnginePtr &, const Pr
 using PrimSparseToDensePtr = std::shared_ptr<SparseToDense>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_SPARSETODENSE_H_
+#endif  // MINDSPORE_CORE_C_OPS_SPARSE_TO_DENSE_H_

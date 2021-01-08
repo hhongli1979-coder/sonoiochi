@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_ASSIGNADD_H_
-#define MINDSPORE_CORE_C_OPS_ASSIGNADD_H_
+#ifndef MINDSPORE_CORE_C_OPS_ASSIGN_ADD_H_
+#define MINDSPORE_CORE_C_OPS_ASSIGN_ADD_H_
 #include <vector>
 #include <memory>
 
@@ -37,4 +37,4 @@ AbstractBasePtr AssignAddInfer(const abstract::AnalysisEnginePtr &, const Primit
 using PrimAssignAddPtr = std::shared_ptr<AssignAdd>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_ASSIGNADD_H_
+#endif  // MINDSPORE_CORE_C_OPS_ASSIGN_ADD_H_

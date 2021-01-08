@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_MINIMUMGRAD_H_
-#define MINDSPORE_CORE_C_OPS_MINIMUMGRAD_H_
+#ifndef MINDSPORE_CORE_C_OPS_MINIMUM_GRAD_H_
+#define MINDSPORE_CORE_C_OPS_MINIMUM_GRAD_H_
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -35,4 +35,4 @@ class MinimumGrad : public PrimitiveC {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_MINIMUMGRAD_H_
+#endif  // MINDSPORE_CORE_C_OPS_MINIMUM_GRAD_H_

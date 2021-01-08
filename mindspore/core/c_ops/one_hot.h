@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_ONEHOT_H_
-#define MINDSPORE_CORE_C_OPS_ONEHOT_H_
+#ifndef MINDSPORE_CORE_C_OPS_ONE_HOT_H_
+#define MINDSPORE_CORE_C_OPS_ONE_HOT_H_
 #include <vector>
 #include <memory>
 
@@ -40,4 +40,4 @@ AbstractBasePtr OneHotInfer(const abstract::AnalysisEnginePtr &, const Primitive
 using PrimOneHotPtr = std::shared_ptr<OneHot>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_ONEHOT_H_
+#endif  // MINDSPORE_CORE_C_OPS_ONE_HOT_H_

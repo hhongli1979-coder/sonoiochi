@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_MAKETUPLE_H_
-#define MINDSPORE_CORE_C_OPS_MAKETUPLE_H_
+#ifndef MINDSPORE_CORE_C_OPS_MAKE_TUPLE_H_
+#define MINDSPORE_CORE_C_OPS_MAKE_TUPLE_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -35,4 +35,4 @@ class MakeTuple : public PrimitiveC {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_MAKETUPLE_H_
+#endif  // MINDSPORE_CORE_C_OPS_MAKE_TUPLE_H_
