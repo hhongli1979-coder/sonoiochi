@@ -1778,6 +1778,15 @@ AnfNodePtr NewAllReduceNode(const NotNull<KernelGraphPtr> &graph, const NotNull<
 }
 
 void SessionBasic::InsertAllReduceForDataParallel(const NotNull<KernelGraphPtr> &graph) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode ||
+      parallel_context->parallel_mode() != parallel::DATA_PARALLEL) {
+    MS_LOG(INFO) << "Not PyNative data parallel mode, no need to insert AllReduce";
+    return;
+  }
   MS_LOG(INFO) << "Start insert allreduce";
   auto graph_output = graph->output();
   MS_EXCEPTION_IF_NULL(graph_output);
