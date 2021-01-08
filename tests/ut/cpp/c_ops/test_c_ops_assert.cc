@@ -76,12 +76,12 @@ TEST_F(TestAssert, test_cops_assert2) {
 auto assert = std::make_shared<Assert>();
 assert->Init(3);
 EXPECT_EQ(assert->get_summarize(), 3);
-std::vector<tensor::TensorPtr> inputs_ = {TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1})};
+std::vector<ValuePtr> inputs_ = {TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1})};
 auto tensor = std::make_shared<tensor::Tensor>(kNumberTypeBool, std::vector<int64_t>{1});
 MS_EXCEPTION_IF_NULL(tensor);
 auto mem_size = IntToSize(tensor->ElementsNum());
 SetTensorData<bool>(tensor->data_c(), true, mem_size);
-auto inputs = MakeValue(inputs_);
+auto inputs = std::make_shared<ValueTuple>(inputs_);
 auto abstract = assert->Infer({tensor->ToAbstract(), inputs->ToAbstract()});
 MS_EXCEPTION_IF_NULL(abstract);
 EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
