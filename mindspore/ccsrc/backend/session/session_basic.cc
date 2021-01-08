@@ -1759,7 +1759,7 @@ bool SessionBasic::IsGetNextGraph(const GraphId &graph_id, std::string *channel_
   return false;
 }
 
-AnfNodePtr NewAllReduceNode(const NotNull<KernelGraphPtr> &graph, const NotNull<AnfNodePtr> &input, int64_t fusion) {
+AnfNodePtr NewAllReduceNode(const NotNull<KernelGraphPtr> &graph, const NotNull<AnfNodePtr> &input) {
   CNodePtr new_node = graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimAllReduce->name())), input});
   MS_EXCEPTION_IF_NULL(new_node);
   AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(input, 0)},
@@ -1770,7 +1770,7 @@ AnfNodePtr NewAllReduceNode(const NotNull<KernelGraphPtr> &graph, const NotNull<
   new_node->set_kernel_info(kernel_info);
   // TODO: HCCL NCCL WORLD_GROUP
   AnfAlgo::SetNodeAttr(kAttrGroup, MakeValue(parallel::NCCL_WORLD_GROUP), new_node);
-  AnfAlgo::SetNodeAttr(kAttrFusion, MakeValue(fusion), new_node);
+  AnfAlgo::SetNodeAttr(kAttrFusion, MakeValue(1L), new_node);
   AnfAlgo::SetNodeAttr(kAttrOp, MakeValue("sum"), new_node);
   new_node->set_scope(input->scope());
   //  AnfAlgo::CopyNodeAttr(kAttrOp, final_node, fused_node);
@@ -1784,13 +1784,6 @@ void SessionBasic::InsertAllReduceForDataParallel(const NotNull<KernelGraphPtr> 
   if (nodes.empty()) {
     MS_LOG(EXCEPTION) << "Graph " << graph->graph_id() << " has no output nodes";
   }
-  auto parallel_context = parallel::ParallelContext::GetInstance();
-  // TODO: HCCL NCCL WORLD_GROUP
-  auto indices = parallel_context->GetAllReduceFusionSplitIndices("nccl_world_groupsum1");
-
-  if (indices.size() != nodes.size()) {
-    MS_LOG(EXCEPTION) << "Graph output size is not equal to AllReduce fusion indices size";
-  }
 
   size_t index = 0;
   for (const auto &node : nodes) {
@@ -1799,8 +1792,8 @@ void SessionBasic::InsertAllReduceForDataParallel(const NotNull<KernelGraphPtr> 
     if (!item_with_index.first->isa<CNode>() || !AnfAlgo::IsRealKernel(item_with_index.first)) {
       continue;
     }
-    auto allreduce_node = NewAllReduceNode(graph, NOT_NULL(item_with_index.first), static_cast<int64_t>(indices[index]));
-    AnfAlgo::SetNodeInput(graph_output->cast<CNodePtr>(), allreduce_node, index);
+    auto allreduce_node = NewAllReduceNode(graph, NOT_NULL(item_with_index.first));
+    AnfAlgo::SetNodeInput(graph_output->cast<CNodePtr>(), allreduce_node, index++);
   }
   MS_LOG(INFO) << "end insert allreduce";
 }
