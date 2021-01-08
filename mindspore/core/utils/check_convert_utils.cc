@@ -226,7 +226,7 @@ void CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const Typ
         hit = true;
         break;
       }
-    } else if (type_ == template_type) {
+    } else if (type_->type_id() == template_type->type_id()) {
       hit = true;
       break;
     }
