@@ -37,7 +37,7 @@ TEST_F(TestDropoutGrad, test_cops_dropout_grad1) {
   EXPECT_EQ((int64_t)(dropout_grad->get_ratio() - 0.5), 0);
   auto in = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{4});
   MS_EXCEPTION_IF_NULL(in);
-  auto abstract = dropout_grad->Infer({in->ToAbstract()});
+  auto abstract = dropout_grad->Infer({in->ToAbstract(), in->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
   EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = abstract->BuildShape();
