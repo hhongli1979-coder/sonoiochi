@@ -47,13 +47,16 @@ AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   auto input0_type = input_args[0]->BuildType();
   auto input0_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("input0_shape", input_args[0]->BuildShape(), op_name);
-  int64_t num = std::accumulate(input0_shape.begin(), input0_shape.end(), 1LL, std::multiplies<int64_t>());
+  auto num = input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
+//  int64_t num = std::accumulate(input0_shape.begin(), input0_shape.end(), 1LL, std::multiplies<int64_t>());
   auto input1_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("input1_shape", input_args[1]->BuildShape(), op_name);
-  int64_t num1 = std::accumulate(input1_shape.begin(), input1_shape.end(), 1LL, std::multiplies<int64_t>());
+//  int64_t num1 = std::accumulate(input1_shape.begin(), input1_shape.end(), 1LL, std::multiplies<int64_t>());
+  auto num1 = input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
   auto input2_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("input2_shape", input_args[2]->BuildShape(), op_name);
-  int64_t num2 = std::accumulate(input2_shape.begin(), input2_shape.end(), 1LL, std::multiplies<int64_t>());
+//  int64_t num2 = std::accumulate(input2_shape.begin(), input2_shape.end(), 1LL, std::multiplies<int64_t>());
+  auto num2 = input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
 
   int64_t nummax = num > num1 ? num : (num1 > num2 ? num1 : num2);
   int64_t axisout = 0;
