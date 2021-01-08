@@ -24,49 +24,49 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-std::vector<int> SpaceToBatch::GetBlockShape() const { return this->primitive_->value.AsSpaceToBatch()->blockShape; }
-std::vector<int> SpaceToBatch::GetPaddings() const { return this->primitive_->value.AsSpaceToBatch()->paddings; }
+std::vector<int> SpaceToBatch::GetBlockShape() const { return std::vector<int>(); }
+std::vector<int> SpaceToBatch::GetPaddings() const { return std::vector<int>(); }
 
 void SpaceToBatch::SetBlockShape(const std::vector<int> &block_shape) {
-  this->primitive_->value.AsSpaceToBatch()->blockShape = block_shape;
+  // this->primitive_->value.AsSpaceToBatch()->blockShape = block_shape;
 }
 void SpaceToBatch::SetPaddings(const std::vector<int> &paddings) {
-  this->primitive_->value.AsSpaceToBatch()->paddings = paddings;
+  // this->primitive_->value.AsSpaceToBatch()->paddings = paddings;
 }
 
 #else
 
 std::vector<int> SpaceToBatch::GetBlockShape() const {
-  auto fb_vector = this->primitive_->value_as_SpaceToBatch()->blockShape();
-  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+  // auto fb_vector = this->primitive_->value_as_SpaceToBatch()->blockShape();
+  return std::vector<int>();
 }
 std::vector<int> SpaceToBatch::GetPaddings() const {
-  auto fb_vector = this->primitive_->value_as_SpaceToBatch()->paddings();
-  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+  // auto fb_vector = this->primitive_->value_as_SpaceToBatch()->paddings();
+  return std::vector<int>();
 }
 int SpaceToBatch::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
-  MS_ASSERT(nullptr != primitive);
-  MS_ASSERT(nullptr != fbb);
-  auto attr = primitive->value_as_SpaceToBatch();
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "value_as_SpaceToBatch return nullptr";
-    return RET_ERROR;
-  }
-  std::vector<int32_t> blockShape;
-  if (attr->blockShape() != nullptr) {
-    for (int i = 0; i < static_cast<int>(attr->blockShape()->size()); i++) {
-      blockShape.push_back(attr->blockShape()->data()[i]);
-    }
-  }
-  std::vector<int32_t> paddings;
-  if (attr->paddings() != nullptr) {
-    for (int i = 0; i < static_cast<int>(attr->paddings()->size()); i++) {
-      paddings.push_back(attr->paddings()->data()[i]);
-    }
-  }
-  auto val_offset = schema::CreateSpaceToBatchDirect(*fbb, &blockShape, &paddings);
-  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_SpaceToBatch, val_offset.o);
-  fbb->Finish(prim_offset);
+  // MS_ASSERT(nullptr != primitive);
+  // MS_ASSERT(nullptr != fbb);
+  // auto attr = primitive->value_as_SpaceToBatch();
+  // if (attr == nullptr) {
+  //   MS_LOG(ERROR) << "value_as_SpaceToBatch return nullptr";
+  //   return RET_ERROR;
+  // }
+  // std::vector<int32_t> blockShape;
+  // if (attr->blockShape() != nullptr) {
+  //   for (int i = 0; i < static_cast<int>(attr->blockShape()->size()); i++) {
+  //     blockShape.push_back(attr->blockShape()->data()[i]);
+  //   }
+  // }
+  // std::vector<int32_t> paddings;
+  // if (attr->paddings() != nullptr) {
+  //   for (int i = 0; i < static_cast<int>(attr->paddings()->size()); i++) {
+  //     paddings.push_back(attr->paddings()->data()[i]);
+  //   }
+  // }
+  // auto val_offset = schema::CreateSpaceToBatchDirect(*fbb, &blockShape, &paddings);
+  // auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_SpaceToBatch, val_offset.o);
+  // fbb->Finish(prim_offset);
   return RET_OK;
 }
 
