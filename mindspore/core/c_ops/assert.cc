@@ -55,10 +55,7 @@ TypePtr AssertInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   auto op_name = Assert_prim->name();
   TypePtr condition;
   if (!(input_args[0]->BuildType() == TypeIdToType(kObjectTypeTensorType))) {
-    auto condition_value = GetValue<std::vector<bool>>(input_args[0]->BuildValue());
-    if (typeid(condition_value[0]) == typeid(bool)) {
-      condition = TypeIdToType(kNumberTypeBool);
-    }
+    condition = TypeIdToType(kNumberTypeBool);
   } else {
     condition = input_args[0]->BuildType();
   }

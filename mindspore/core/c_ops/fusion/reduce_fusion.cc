@@ -68,5 +68,5 @@ void ReduceFusion::Init(const bool keep_dims, const ReduceMode mode, const bool 
 }
 
 REGISTER_PRIMITIVE_EVAL_IMPL(ReduceFusion, prim::kPrimReduceMean, ReduceInfer);
-REGISTER_PRIMITIVE_C(kNameReduce, ReduceFusion);
+REGISTER_PRIMITIVE_C(kNameReduceFusion, ReduceFusion);
 }  // namespace mindspore
