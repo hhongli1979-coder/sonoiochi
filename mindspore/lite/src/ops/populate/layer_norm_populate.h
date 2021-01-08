@@ -21,7 +21,7 @@
 namespace mindspore {
 namespace lite {
 
-OpParameter *PopulateLayerNormParameter(const mindspore::lite::PrimitiveC *primitive);
+OpParameter *PopulateLayerNormParameter(const void *primitive);
 
 }  // namespace lite
 }  // namespace mindspore

@@ -22,7 +22,7 @@
 
 namespace mindspore {
 namespace lite {
-int GetPrimitiveType(const void* primitive) {
+int GetPrimitiveType(const void *primitive) {
   if (primitive == nullptr) {
     return -1;
   }
@@ -42,7 +42,7 @@ const char *PrimitiveTypeName(int type) {
   return schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(type));
 }
 
-int GenPrimVersionKey(int primitive_type, int schema_version) { return primitive_type * 10 + schema_version; }
+int GenPrimVersionKey(int primitive_type, int schema_version) { return primitive_type * 1000 + schema_version; }
 
 int GetPartialGraphIndex(const void *primitive) {
   int index = -1;
