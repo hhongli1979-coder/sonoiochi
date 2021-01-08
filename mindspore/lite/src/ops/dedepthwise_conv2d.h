@@ -25,6 +25,7 @@
 namespace mindspore {
 namespace lite {
 class DeDepthwiseConv2D : public PrimitiveC {
+  /*
  public:
   DeDepthwiseConv2D() = default;
   ~DeDepthwiseConv2D() = default;
@@ -76,6 +77,7 @@ class DeDepthwiseConv2D : public PrimitiveC {
   int pad_d_ = 0;
   int pad_l_ = 0;
   int pad_r_ = 0;
+   */
 };
 }  // namespace lite
 }  // namespace mindspore

@@ -239,7 +239,8 @@ kernel::LiteKernel *CpuDeConvFp32KernelCreator(const std::vector<lite::Tensor *>
                                                const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
                                                const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_DeConv2D);
+  MS_ASSERT(desc.type == schema::PrimitiveType_Conv2dTransposeFusion);
+
   auto *weight_tensor = inputs.at(kWeightIndex);
   int group = reinterpret_cast<ConvParameter *>(opParameter)->group_;
   if (group == weight_tensor->Channel() && group == weight_tensor->Batch()) {

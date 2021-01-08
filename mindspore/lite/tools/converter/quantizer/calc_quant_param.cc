@@ -507,9 +507,9 @@ QuantParamCalcRegister::QuantParamCalcRegister() {
     _registerMap[schema::PrimitiveType_AddFusion] = std::make_shared<CalcAdd>();
     _registerMap[schema::PrimitiveType_MulFusion] = commonCalcer;
     _registerMap[schema::PrimitiveType_ScaleFusion] = std::make_shared<ConvCalcer>();
-    _registerMap[schema::PrimitiveType_Conv2D] = std::make_shared<ConvCalcer>();
-    _registerMap[schema::PrimitiveType_DeConv2D] = std::make_shared<ConvCalcer>();
-    _registerMap[schema::PrimitiveType_DepthwiseConv2D] = std::make_shared<ConvCalcer>();
+    _registerMap[schema::PrimitiveType_Conv2DFusion] = std::make_shared<ConvCalcer>();
+    _registerMap[schema::PrimitiveType_Conv2dTransposeFusion] = std::make_shared<ConvCalcer>();
+    //    _registerMap[schema::PrimitiveType_DepthwiseConv2D] = std::make_shared<ConvCalcer>();
     _registerMap[schema::PrimitiveType_AvgPoolFusion] = linearCalcer;
     _registerMap[schema::PrimitiveType_MaxPoolFusion] = linearCalcer;
     _registerMap[schema::PrimitiveType_Resize] = linearCalcer;

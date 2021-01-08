@@ -26,6 +26,7 @@
 namespace mindspore {
 namespace lite {
 class Conv2D : public PrimitiveC {
+  /*
  public:
   Conv2D() = default;
   ~Conv2D() = default;
@@ -91,6 +92,7 @@ class Conv2D : public PrimitiveC {
   int pad_d_ = 0;
   int pad_l_ = 0;
   int pad_r_ = 0;
+   */
 };
 }  // namespace lite
 }  // namespace mindspore

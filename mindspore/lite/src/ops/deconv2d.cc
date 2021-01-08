@@ -31,6 +31,7 @@
 
 namespace mindspore {
 namespace lite {
+/*
 #ifdef PRIMITIVE_WRITEABLE
 int DeConv2D::GetFormat() const { return this->primitive_->value.AsDeConv2D()->format; }
 int DeConv2D::GetGroup() const { return this->primitive_->value.AsDeConv2D()->group; }
@@ -365,5 +366,6 @@ int DeConv2D::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::
 
   return 0;
 }
+ */
 }  // namespace lite
 }  // namespace mindspore

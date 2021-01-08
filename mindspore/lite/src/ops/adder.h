@@ -26,54 +26,56 @@
 namespace mindspore {
 namespace lite {
 class Adder : public Conv2D {
- public:
-  Adder() = default;
-  ~Adder() = default;
+  /*
+public:
+Adder() = default;
+~Adder() = default;
 #ifdef PRIMITIVE_WRITEABLE
-  MS_DECLARE_PARENT(Adder, Conv2D);
-  explicit Adder(schema::PrimitiveT *primitive) : Conv2D(primitive) {}
+MS_DECLARE_PARENT(Adder, Conv2D);
+explicit Adder(schema::PrimitiveT *primitive) : Conv2D(primitive) {}
 
-  // int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
-  // void SetFormat(int format);
-  // void SetGroup(int group);
-  // void SetChannelIn(int channel_in);
-  // void SetChannelOut(int channel_out);
-  // void SetKernelW(int kernel_w);
-  // void SetKernelH(int kernel_h);
-  // void SetStrideW(int stride_w);
-  // void SetStrideH(int stride_h);
-  // void SetPadMode(int pad_mode);
-  // void SetPadUp(int pad_up);
-  // void SetPadDown(int pad_down);
-  // void SetPadLeft(int pad_left);
-  // void SetPadRight(int pad_right);
-  // void SetDilateW(int dilate_w);
-  // void SetDilateH(int dilate_h);
-  // void SetActivationType(int activation_type);
+int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
+void SetFormat(int format);
+void SetGroup(int group);
+void SetChannelIn(int channel_in);
+void SetChannelOut(int channel_out);
+void SetKernelW(int kernel_w);
+void SetKernelH(int kernel_h);
+void SetStrideW(int stride_w);
+void SetStrideH(int stride_h);
+void SetPadMode(int pad_mode);
+void SetPadUp(int pad_up);
+void SetPadDown(int pad_down);
+void SetPadLeft(int pad_left);
+void SetPadRight(int pad_right);
+void SetDilateW(int dilate_w);
+void SetDilateH(int dilate_h);
+void SetActivationType(int activation_type);
 
- private:
-  // void PopulaterAdderSingleGroup(const Primitive &prim, schema::PrimitiveT *primitive, const int &group);
+private:
+void PopulaterAdderSingleGroup(const Primitive &prim, schema::PrimitiveT *primitive, const int &group);
 #else
-  // int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb);
+// int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb);
 #endif
 
-  //  public:
-  //   int GetFormat() const;
-  //   int GetGroup() const;
-  //   int GetChannelIn() const;
-  //   int GetChannelOut() const;
-  //   int GetKernelW() const;
-  //   int GetKernelH() const;
-  //   int GetStrideW() const;
-  //   int GetStrideH() const;
-  //   int GetPadMode() const;
-  //   int GetPadUp() const;
-  //   int GetPadDown() const;
-  //   int GetPadLeft() const;
-  //   int GetPadRight() const;
-  //   int GetDilateW() const;
-  //   int GetDilateH() const;
-  //   int GetActivationType() const;
+public:
+int GetFormat() const;
+int GetGroup() const;
+int GetChannelIn() const;
+int GetChannelOut() const;
+int GetKernelW() const;
+int GetKernelH() const;
+int GetStrideW() const;
+int GetStrideH() const;
+int GetPadMode() const;
+int GetPadUp() const;
+int GetPadDown() const;
+int GetPadLeft() const;
+int GetPadRight() const;
+int GetDilateW() const;
+int GetDilateH() const;
+int GetActivationType() const;
+*/
 };
 }  // namespace lite
 }  // namespace mindspore

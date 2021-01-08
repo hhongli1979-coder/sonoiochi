@@ -33,6 +33,7 @@
 
 namespace mindspore {
 namespace lite {
+/*
 int Conv2D::PadUp() const { return this->pad_u_; }
 int Conv2D::PadDown() const { return this->pad_d_; }
 int Conv2D::PadLeft() const { return this->pad_l_; }
@@ -410,5 +411,6 @@ int Conv2D::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outp
 
   return RET_OK;
 }
+ */
 }  // namespace lite
 }  // namespace mindspore

@@ -22,33 +22,31 @@
 
 namespace mindspore {
 namespace lite {
-OpParameter *PopulateAdderParameter(const mindspore::lite::PrimitiveC *primitive) {
+OpParameter *PopulateAdderParameter(const void *prim) {
   ConvParameter *conv_param = reinterpret_cast<ConvParameter *>(malloc(sizeof(ConvParameter)));
   if (conv_param == nullptr) {
     MS_LOG(ERROR) << "malloc ConvParameter failed.";
     return nullptr;
   }
   memset(conv_param, 0, sizeof(ConvParameter));
-  conv_param->op_parameter_.type_ = primitive->Type();
-  auto adder_primitive =
-    reinterpret_cast<mindspore::lite::Adder *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  conv_param->kernel_h_ = adder_primitive->GetKernelH();
-  conv_param->kernel_w_ = adder_primitive->GetKernelW();
-  conv_param->group_ = adder_primitive->GetGroup();
-  conv_param->stride_h_ = adder_primitive->GetStrideH();
-  conv_param->stride_w_ = adder_primitive->GetStrideW();
 
-  auto adder_lite_primitive = (lite::Adder *)primitive;
-  conv_param->pad_u_ = adder_lite_primitive->PadUp();
-  conv_param->pad_d_ = adder_lite_primitive->PadDown();
-  conv_param->pad_l_ = adder_lite_primitive->PadLeft();
-  conv_param->pad_r_ = adder_lite_primitive->PadRight();
-  conv_param->dilation_h_ = adder_primitive->GetDilateH();
-  conv_param->dilation_w_ = adder_primitive->GetDilateW();
-  conv_param->input_channel_ = adder_primitive->GetChannelIn();
-  conv_param->output_channel_ = adder_primitive->GetChannelOut();
-  conv_param->group_ = adder_primitive->GetGroup();
-  auto act_type = adder_primitive->GetActivationType();
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  conv_param->op_parameter_.type_ = primitive->value_type();
+  auto conv_primitive = primitive->value_as_Conv2DFusion();
+  conv_param->kernel_h_ = static_cast<int>(*(conv_primitive->kernel_size()->begin()));
+  conv_param->kernel_w_ = static_cast<int>(*(conv_primitive->kernel_size()->begin() + 1));
+  conv_param->group_ = static_cast<int>(conv_primitive->group());
+  conv_param->stride_h_ = static_cast<int>(*(conv_primitive->stride()->begin()));
+  conv_param->stride_w_ = static_cast<int>(*(conv_primitive->stride()->begin() + 1));
+  conv_param->pad_u_ = static_cast<int>(*(conv_primitive->pad()->begin()));
+  conv_param->pad_d_ = static_cast<int>(*(conv_primitive->pad()->begin() + 1));
+  conv_param->pad_l_ = static_cast<int>(*(conv_primitive->pad()->begin() + 2));
+  conv_param->pad_r_ = static_cast<int>(*(conv_primitive->pad()->begin() + 3));
+  conv_param->dilation_h_ = static_cast<int>(*(conv_primitive->dilation()->begin()));
+  conv_param->dilation_w_ = static_cast<int>(*(conv_primitive->dilation()->begin() + 1));
+  conv_param->input_channel_ = static_cast<int>(conv_primitive->in_channel());
+  conv_param->output_channel_ = static_cast<int>(conv_primitive->out_channel());
+  auto act_type = conv_primitive->activation_type();
   switch (act_type) {
     case schema::ActivationType_RELU:
       conv_param->act_type_ = ActType_Relu;
@@ -62,6 +60,6 @@ OpParameter *PopulateAdderParameter(const mindspore::lite::PrimitiveC *primitive
   }
   return reinterpret_cast<OpParameter *>(conv_param);
 }
-Registry AdderParameterRegistry(schema::PrimitiveType_AdderFusion, PopulateAdderParameter);
+Registry g_AdderParameterRegistry(schema::PrimitiveType_AdderFusion, PopulateAdderParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

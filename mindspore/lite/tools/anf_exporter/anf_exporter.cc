@@ -737,8 +737,10 @@ void AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<s
       std::string name = cnode_name + "_o:" + std::to_string(i);
       node_id_map_[name] = meta_graphT->allTensors.size();
       meta_graphT->allTensors.emplace_back(msTensor);
-      if (IsPrimitiveCNode(cnode, schema::PrimitiveType_Conv2D) ||
-          IsPrimitiveCNode(cnode, schema::PrimitiveType_DepthwiseConv2D) ||
+      //      if (IsPrimitiveCNode(cnode, schema::PrimitiveType_Conv2D) ||
+      //          IsPrimitiveCNode(cnode, schema::PrimitiveType_DepthwiseConv2D) ||
+      //          IsPrimitiveCNode(cnode, schema::PrimitiveType_Adam))
+      if (IsPrimitiveCNode(cnode, schema::PrimitiveType_Conv2DFusion) ||
           IsPrimitiveCNode(cnode, schema::PrimitiveType_Adam))
         break;
 #else
@@ -763,10 +765,14 @@ void AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<s
       }
       msTensor->dataType = type;
       meta_graphT->allTensors.emplace_back(msTensor);
-      if (IsPrimitiveCNode(cnode, schema::PrimitiveType_Conv2D) ||
-          IsPrimitiveCNode(cnode, schema::PrimitiveType_DepthwiseConv2D) ||
-          IsPrimitiveCNode(cnode, schema::PrimitiveType_FusedBatchNorm) ||
-          IsPrimitiveCNode(cnode, schema::PrimitiveType_LayerNorm)) {
+      //      if (IsPrimitiveCNode(cnode, schema::PrimitiveType_Conv2D) ||
+      //          IsPrimitiveCNode(cnode, schema::PrimitiveType_DepthwiseConv2D) ||
+      //          IsPrimitiveCNode(cnode, schema::PrimitiveType_FusedBatchNorm) ||
+      //          IsPrimitiveCNode(cnode, schema::PrimitiveType_LayerNorm)) {
+      //        break;
+      //      }
+      if (IsPrimitiveCNode(cnode, schema::PrimitiveType_Conv2DFusion) ||
+          IsPrimitiveCNode(cnode, schema::PrimitiveType_Conv2dTransposeFusion)) {
         break;
       }
 #endif
