@@ -125,15 +125,13 @@ bool CheckPrimitiveType(const AnfNodePtr &node, const PrimitivePtr &primitive_ty
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
     return false;
   }
-  if (!node->isa<CNode>()) {
-    return false;
+  if (node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    return IsPrimitive(cnode->input(kAnfPrimitiveIndex), primitive_type);
+  } else if (node->isa<ValueNode>()) {
+    return IsPrimitive(node, primitive_type);
   }
-  auto cnode = node->cast<CNodePtr>();
-  if (cnode == nullptr) {
-    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-    return false;
-  }
-  return IsPrimitive(cnode->input(kAnfPrimitiveIndex), primitive_type);
+  return false;
 }
 
 bool AnfEqual(const BaseRef &a, const BaseRef &b) {
@@ -166,7 +164,6 @@ bool AnfEqual(const BaseRef &a, const BaseRef &b) {
         return false;
       }
       return a_prim->name() == b_prim->name();
-      // return a_prim->cast<PrimitiveCPtr>()->Type() == b_prim->cast<PrimitiveCPtr>()->Type();
     } else if (a_node->isa<ValueNode>() && b_node->isa<ValueNode>()) {
       auto a_value_node_ptr = a_node->cast<ValueNodePtr>();
       auto b_value_node_ptr = b_node->cast<ValueNodePtr>();
@@ -182,19 +179,19 @@ bool AnfEqual(const BaseRef &a, const BaseRef &b) {
         lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
         return false;
       }
-      if (utils::isa<lite::PrimitiveC>(a_value_ptr) && utils::isa<lite::PrimitiveC>(b_value_ptr)) {
-        auto a_obj = (lite::PrimitiveC *)(a_value_ptr.get());
-        auto b_obj = (lite::PrimitiveC *)(b_value_ptr.get());
+      if (utils::isa<mindspore::PrimitiveC>(a_value_ptr) && utils::isa<mindspore::PrimitiveC>(b_value_ptr)) {
+        auto a_obj = (mindspore::PrimitiveC *)(a_value_ptr.get());
+        auto b_obj = (mindspore::PrimitiveC *)(b_value_ptr.get());
         return (*a_obj) == (*b_obj);
       } else {
         return (*a_value_ptr) == (*b_value_ptr);
       }
     }
   }
-  if (a.m_ptr->isa<lite::PrimitiveC>() && b.m_ptr->isa<lite::PrimitiveC>()) {
+  if (a.m_ptr->isa<mindspore::PrimitiveC>() && b.m_ptr->isa<mindspore::PrimitiveC>()) {
     auto a_value_node_ptr = a.m_ptr->cast<PrimitiveCPtr>();
     auto b_value_node_ptr = b.m_ptr->cast<PrimitiveCPtr>();
-    return a_value_node_ptr->Type() == b_value_node_ptr->Type();
+    return a_value_node_ptr->name() == b_value_node_ptr->name();
   }
 
   return a == b;
@@ -370,7 +367,7 @@ ParameterPtr AddNewBiasNode(float *bias_data, const FuncGraphPtr &func_graph, in
   return bias_parameter;
 }
 
-schema::PrimitiveType GetCNodeType(const BaseRef &n) {
+schema::PrimitiveType GetCNodeType(const BaseRef &n) {  // need to delete.
   ValueNodePtr value_node;
   if (utils::isa<CNodePtr>(n)) {
     auto in = utils::cast<CNodePtr>(n);
@@ -388,7 +385,7 @@ schema::PrimitiveType GetCNodeType(const BaseRef &n) {
   auto value = value_node->value();
   MS_ASSERT(value != nullptr);
   if (utils::isa<PrimitiveCPtr>(value)) {
-    auto primitive = value->cast<PrimitiveCPtr>();
+    auto primitive = value->cast<std::shared_ptr<lite::PrimitiveC>>();
     MS_ASSERT(primitive != nullptr);
     return (schema::PrimitiveType)primitive->Type();
   } else if (utils::isa<Primitive>(value)) {
@@ -399,6 +396,7 @@ schema::PrimitiveType GetCNodeType(const BaseRef &n) {
   }
   return schema::PrimitiveType_NONE;
 }
+
 ParamValueLitePtr GetLiteParamValue(const AnfNodePtr &node) {
   MS_ASSERT(node != nullptr);
   if (!utils::isa<ParameterPtr>(node)) {
@@ -439,7 +437,7 @@ AbstractBasePtr GetCNodeInputAbstract(const CNodePtr &cnode, size_t index) {
     abstract = parameter->abstract();
   } else if (utils::isa<CNodePtr>(input)) {
     auto input_cnode = input->cast<CNodePtr>();
-    if (GetCNodeType(input_cnode) == schema::PrimitiveType_TupleGetItem) {
+    if (CheckPrimitiveType(input_cnode, prim::kPrimTupleGetItem)) {
       auto tuple_inputs = input_cnode->inputs();
       MS_ASSERT(tuple_inputs.size() == kTupleGetItemInputSize);
       auto get_item_input_cnode = tuple_inputs.at(1);
@@ -478,34 +476,34 @@ bool IsParamNode(const BaseRef &n) {
   return tensor->tensor_addr() != nullptr;
 }
 
-bool IsConvNode(const BaseRef &n) {
-  if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
-    auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_Conv2D || type == schema::PrimitiveType_DepthwiseConv2D;
+bool IsConvNode(const BaseRef &n) {  // need to edit
+  if (utils::isa<AnfNodePtr>(n)) {
+    auto anf_node = utils::cast<AnfNodePtr>(n);
+    return CheckPrimitiveType(anf_node, prim::kPrimConv2DFusion) ||
+           CheckPrimitiveType(anf_node, prim::kPrimDepthWiseConv2DFusion);
   }
   return false;
 }
 
 bool IsPoolingNode(const BaseRef &n) {
-  if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
-    auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_AvgPoolFusion || type == schema::PrimitiveType_MaxPoolFusion;
+  if (utils::isa<AnfNodePtr>(n)) {
+    auto anf_node = utils::cast<AnfNodePtr>(n);
+    return CheckPrimitiveType(anf_node, prim::kPrimAvgPoolFusion) ||
+           CheckPrimitiveType(anf_node, prim::kPrimMaxPoolFusion);
   }
   return false;
 }
 
-bool IsActivationNode(const BaseRef &n) {
-  if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
-    auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_Activation;
+bool IsActivationNode(const BaseRef &n) {  // need to edit
+  if (utils::isa<AnfNodePtr>(n)) {
+    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimActivation);
   }
   return false;
 }
 
 bool IsQuantNode(const BaseRef &n) {
-  if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
-    auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_QuantDTypeCast;
+  if (utils::isa<AnfNodePtr>(n)) {
+    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimQuantDTypeCast);
   }
   return false;
 }
@@ -601,7 +599,7 @@ size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item) {
   MS_ASSERT(output_index_value_node != nullptr);
   auto value_node = output_index_value_node->cast<ValueNodePtr>();
   MS_ASSERT(value_node != nullptr);
-  return IntToSize(lite::CastToInt(value_node->value()).front());
+  return IntToSize(lite::CastToInt(value_node->value()).front());  // need to edit
 }
 std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetRealNodeUsedListByOutputIdx(const FuncGraphPtr &graph,
                                                                                         const AnfNodePtr &node,
@@ -619,9 +617,9 @@ std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetRealNodeUsedListByOu
   auto output_info_list = iter->second;
   for (const auto &output_info : output_info_list) {
     size_t used_output_index;
-    if (GetCNodeType(output_info.first) == schema::PrimitiveType_TupleGetItem) {
+    if (CheckPrimitiveType(output_info.first, prim::kPrimTupleGetItem)) {
       used_output_index = GetTupleGetItemOutIndex(utils::cast<CNodePtr>(output_info.first));
-    } else if (GetCNodeType(node) == schema::PrimitiveType_TupleGetItem) {
+    } else if (CheckPrimitiveType(node, prim::kPrimTupleGetItem)) {
       used_output_index = output_index;
     } else {
       if (output_index != 0) {

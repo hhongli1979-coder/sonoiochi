@@ -19,7 +19,7 @@
 
 #include <memory>
 #include <vector>
-#include "src/ops/primitive_c.h"
+#include "c_ops/primitive_c.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "src/common/utils.h"
@@ -28,7 +28,7 @@
 #include "src/param_value_lite.h"
 #include "tools/converter/converter_context.h"
 
-using PrimitiveCPtr = std::shared_ptr<mindspore::lite::PrimitiveC>;
+using PrimitiveCPtr = std::shared_ptr<mindspore::PrimitiveC>;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::lite::STATUS;

@@ -288,6 +288,8 @@ inline const PrimitivePtr kPrimSparseTensorGetDenseShape = std::make_shared<Prim
 
 // TensorList
 inline const PrimitivePtr kPrimTensorListFromTensor = std::make_shared<Primitive>("TensorListFromTensor");
+inline const PrimitivePtr kPrimTensorListReserve = std::make_shared<Primitive>("TensorListReserve");
+inline const PrimitivePtr kPrimTensorListStack = std::make_shared<Primitive>("TensorListStack");
 
 // Maths
 inline const PrimitivePtr kPrimCeil = std::make_shared<Primitive>("Ceil");
@@ -397,7 +399,6 @@ inline const PrimitivePtr kPrimEquivFormat = std::make_shared<Primitive>("EquivF
 inline const PrimitivePtr kPrimLshProjection = std::make_shared<Primitive>("LshProjection");
 inline const PrimitivePtr kPrimHashtableLookup = std::make_shared<Primitive>("HashtableLookup");
 inline const PrimitivePtr kPrimCustomPredict = std::make_shared<Primitive>("CustomPredict");
-inline const PrimitivePtr kPrimTensorListStack = std::make_shared<Primitive>("TensorListStack");
 inline const PrimitivePtr kPrimStack = std::make_shared<Primitive>("Stack");
 inline const PrimitivePtr kPrimPriorBox = std::make_shared<Primitive>("PriorBox");
 inline const PrimitivePtr kPrimQuantDTypeCast = std::make_shared<Primitive>("QuantDTypeCast");
@@ -442,6 +443,29 @@ inline const PrimitivePtr kPrimMfcc = std::make_shared<Primitive>("Mfcc");
 inline const PrimitivePtr kPrimRfft = std::make_shared<Primitive>("Rfft");
 inline const PrimitivePtr kPrimFftImag = std::make_shared<Primitive>("FftImag");
 inline const PrimitivePtr kPrimSkipGram = std::make_shared<Primitive>("SkipGram");
+inline const PrimitivePtr kPrimConv2DFusion = std::make_shared<Primitive>("Conv2DFusion");
+inline const PrimitivePtr kPrimConv2dTransposeFusion = std::make_shared<Primitive>("Conv2dTransposeFusion");
+inline const PrimitivePtr kPrimDepthWiseConv2DFusion = std::make_shared<Primitive>("DepthWiseConv2DFusion");
+inline const PrimitivePtr kPrimAddFusion = std::make_shared<Primitive>("AddFusion");
+inline const PrimitivePtr kPrimScaleFusion = std::make_shared<Primitive>("ScaleFusion");
+inline const PrimitivePtr kPrimSubFusion = std::make_shared<Primitive>("SubFusion");
+inline const PrimitivePtr kPrimMulFusion = std::make_shared<Primitive>("MulFusion");
+inline const PrimitivePtr kPrimSigmoid = std::make_shared<Primitive>("Sigmoid");
+inline const PrimitivePtr kPrimClip = std::make_shared<Primitive>("Clip");
+inline const PrimitivePtr kPrimHardTanh = std::make_shared<Primitive>("HardTanh");
+inline const PrimitivePtr kPrimDepthWiseConv2DTransposeFusion =
+  std::make_shared<Primitive>("DepthWiseConv2DTransposeFusion");
+inline const PrimitivePtr kPrimArgMinFusion = std::make_shared<Primitive>("ArgMinFusion");
+inline const PrimitivePtr kPrimArgMaxFusion = std::make_shared<Primitive>("ArgMaxFusion");
+inline const PrimitivePtr kPrimSpaceToDepth = std::make_shared<Primitive>("SpaceToDepth");
+inline const PrimitivePtr kPrimPadFusion = std::make_shared<Primitive>("PadFusion");
+inline const PrimitivePtr kPrimResize = std::make_shared<Primitive>("Resize");
+inline const PrimitivePtr kPrimConv2dTranspose = std::make_shared<Primitive>("Conv2dTranspose");
+inline const PrimitivePtr kPrimArgMinWithValue = std::make_shared<Primitive>("ArgMinWithValue");
+inline const PrimitivePtr kPrimIf = std::make_shared<Primitive>("If");
+inline const PrimitivePtr kPrimAvgPoolFusion = std::make_shared<Primitive>("AvgPoolFusion");
+inline const PrimitivePtr kPrimMaxPoolFusion = std::make_shared<Primitive>("MaxPoolFusion");
+inline const PrimitivePtr kPrimActivation = std::make_shared<Primitive>("Activation");
 
 class DoSignaturePrimitive : public Primitive {
  public:

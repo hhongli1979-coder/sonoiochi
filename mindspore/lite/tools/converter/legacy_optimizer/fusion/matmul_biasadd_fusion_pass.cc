@@ -143,6 +143,7 @@ STATUS MatMulBiasAddFusionPass::InsertTransposeNode(MetaGraphT *graph, const std
   auto matmulOpIter = graph->nodes.begin() + matMulPath->nodeIdx;
   STATUS errorCode = RET_OK;
   auto perm_tensor = std::make_unique<schema::TensorT>();
+  perm_tensor->dataType = kNumberTypeInt32;
   perm_tensor->dims = {2};
   std::vector<int> perm{1, 0};
   size_t bytes = perm.size() * sizeof(int);

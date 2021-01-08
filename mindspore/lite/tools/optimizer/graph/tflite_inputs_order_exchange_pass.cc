@@ -16,11 +16,11 @@
 #include "tools/optimizer/graph/tflite_inputs_order_exchange_pass.h"
 #include <vector>
 #include <memory>
+#include "c_ops/fusion/pad_fusion.h"
+#include "tools/converter/quant_param_holder.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "schema/inner/model_generated.h"
 #include "tools/converter/quantizer/quant_cast.h"
 
-using mindspore::lite::PrimitiveC;
 namespace mindspore::opt {
 namespace {
 constexpr size_t split_inputs_size = 3;
@@ -33,46 +33,61 @@ bool TfliteInputsOrderExchangePass::Run(const FuncGraphPtr &graph) {
     }
     auto cnode = node->cast<CNodePtr>();
     auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
-    if (opt::GetCNodeType(node) == schema::PrimitiveType_DeConv2D) {
+    if (CheckPrimitiveType(node, prim::kPrimConv2dTransposeFusion)) {
       cnode->set_input(1, cnode->input(3));
       auto inputs = cnode->inputs();
       inputs.pop_back();
       cnode->set_inputs(inputs);
-      // NOTE:shield
-      //      auto input_quant_params = primitive_c->input_quant_params();
-      //      input_quant_params[0] = input_quant_params.at(2);
-      //      input_quant_params.pop_back();
-      //      primitive_c->set_input_quant_params(input_quant_params);
+
+      auto input_quant_params_ptr = primitive_c->GetAttr("quant_params");
+      if (input_quant_params_ptr == nullptr) {
+        continue;
+      }
+      auto input_quant_params_holder = input_quant_params_ptr->cast<lite::QuantParamHolderPtr>();
+      if (input_quant_params_holder == nullptr) {
+        MS_LOG(ERROR) << "quant param is invalid.";
+        return false;
+      }
+      auto input_quant_params = input_quant_params_holder->input_quant_params();
+      input_quant_params[0] = input_quant_params.at(2);
+      input_quant_params.pop_back();
+      input_quant_params_holder->set_input_quant_params(input_quant_params);
       continue;
     }
 
-    if (opt::GetCNodeType(node) == schema::PrimitiveType_Split && cnode->inputs().size() == split_inputs_size) {
+    if (CheckPrimitiveType(node, prim::kPrimSplit) && cnode->inputs().size() == split_inputs_size) {
       cnode->set_input(1, cnode->input(2));
       auto inputs = cnode->inputs();
       inputs.pop_back();
       cnode->set_inputs(inputs);
-      // NOTE:shield
-      //      auto input_quant_params = primitive_c->input_quant_params();
-      //      input_quant_params[0] = input_quant_params.at(1);
-      //      input_quant_params.pop_back();
-      //      primitive_c->set_input_quant_params(input_quant_params);
+
+      auto input_quant_params_ptr = primitive_c->GetAttr("quant_params");
+      if (input_quant_params_ptr == nullptr) {
+        continue;
+      }
+      auto input_quant_params_holder = input_quant_params_ptr->cast<lite::QuantParamHolderPtr>();
+      if (input_quant_params_holder == nullptr) {
+        MS_LOG(ERROR) << "quant param is invalid.";
+        return false;
+      }
+      auto input_quant_params = input_quant_params_holder->input_quant_params();
+      input_quant_params[0] = input_quant_params.at(1);
+      input_quant_params.pop_back();
+      input_quant_params_holder->set_input_quant_params(input_quant_params);
       continue;
     }
 
-    if (opt::GetCNodeType(node) == schema::PrimitiveType_Reduce ||
-        opt::GetCNodeType(node) == schema::PrimitiveType_ArgMinFusion ||
-        opt::GetCNodeType(node) == schema::PrimitiveType_ArgMaxFusion ||
-        opt::GetCNodeType(node) == schema::PrimitiveType_SpaceToBatch ||
-        opt::GetCNodeType(node) == schema::PrimitiveType_BatchToSpace ||
-        opt::GetCNodeType(node) == schema::PrimitiveType_SpaceToBatchND ||
-        opt::GetCNodeType(node) == schema::PrimitiveType_BatchToSpaceND ||
-        opt::GetCNodeType(node) == schema::PrimitiveType_SpaceToDepth ||
-        (opt::GetCNodeType(node) == schema::PrimitiveType_Pad && primitive_c->primitiveT()->value.AsPad() != nullptr &&
-         primitive_c->primitiveT()->value.AsPad()->paddingMode == schema::PaddingMode_CONSTANT) ||
-        (opt::GetCNodeType(node) == schema::PrimitiveType_Resize &&
-         primitive_c->primitiveT()->value.AsResize() != nullptr &&
-         primitive_c->primitiveT()->value.AsResize()->newHeight != 0 &&
-         primitive_c->primitiveT()->value.AsResize()->newWidth != 0)) {
+    if (CheckPrimitiveType(node, prim::kPrimReduce) || CheckPrimitiveType(node, prim::kPrimArgMinFusion) ||
+        CheckPrimitiveType(node, prim::kPrimArgMaxFusion) || CheckPrimitiveType(node, prim::kPrimSpaceToBatch) ||
+        CheckPrimitiveType(node, prim::kPrimBatchToSpace) || CheckPrimitiveType(node, prim::kPrimSpaceToBatchND) ||
+        CheckPrimitiveType(node, prim::kPrimBatchToSpaceND) || CheckPrimitiveType(node, prim::kPrimSpaceToDepth) ||
+        (CheckPrimitiveType(node, prim::kPrimPadFusion) &&
+         GetValueNode<std::shared_ptr<mindspore::PadFusion>>(node->cast<CNodePtr>()->input(0))->get_padding_mode() ==
+           mindspore::CONSTANT) ||
+        CheckPrimitiveType(node, prim::kPrimResize)) {  // need to edit
+      //         primitive_c->primitiveT()->value.AsResize() != nullptr &&
+      //         primitive_c->primitiveT()->value.AsResize()->newHeight != 0 &&
+      //         primitive_c->primitiveT()->value.AsResize()->newWidth != 0)) {
       std::vector<AnfNodePtr> new_inputs;
       new_inputs.emplace_back(cnode->input(0));
       new_inputs.emplace_back(cnode->input(1));

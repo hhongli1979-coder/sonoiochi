@@ -21,10 +21,11 @@
 #include <utility>
 #include <vector>
 #include <algorithm>
-
-#include "src/ops/quant_dtype_cast.h"
 #include "abstract/abstract_value.h"
-#include "mindspore/core/ir/primitive.h"
+#include "c_ops/quantd_type_cast.h"
+#include "tools/converter/quant_param_holder.h"
+#include "src/ops/quant_dtype_cast.h"
+#include "ir/primitive.h"
 #include "src/tensor.h"
 #include "src/param_value_lite.h"
 #include "src/common/utils.h"
@@ -95,19 +96,30 @@ void AnfExporter::RemoveIfDepend(const CNodePtr &cnode) {
   }
 }
 
-/*  // NOTE:shield
 int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
-                                   const std::shared_ptr<mindspore::PrimitiveC> &primitive,
+                                   const std::shared_ptr<mindspore::Primitive> &primitive,
                                    const std::unique_ptr<schema::CNodeT> &dst_node) {
   MS_ASSERT(meta_graph != nullptr);
   MS_ASSERT(primitive != nullptr);
   MS_ASSERT(dst_node != nullptr);
-  // add quant param
-  dst_node->quantType = primitive->quant_type();
   MS_LOG(DEBUG) << "node: " << dst_node->name << " add QuantParam";
   // activation
-  auto input_quant_params = primitive->input_quant_params();
-  auto node_type = (schema::PrimitiveType)primitive->Type();
+  QuantParamsVector input_quant_params;
+  QuantParamsVector output_quant_params;
+  dst_node->quantType = schema::QuantType_QUANT_NONE;
+  auto quant_param_valueptr = primitive->GetAttr("quant_params");
+  if (quant_param_valueptr != nullptr) {
+    auto quant_param_holder = quant_param_valueptr->cast<QuantParamHolderPtr>();
+    if (quant_param_holder == nullptr) {
+      MS_LOG(ERROR) << "quant param is invalid.";
+      return RET_ERROR;
+    }
+    input_quant_params = quant_param_holder->input_quant_params();
+    output_quant_params = quant_param_holder->output_quant_params();
+    dst_node->quantType = quant_param_holder->quant_type();
+  }
+  // add quant param
+  // auto node_type = (schema::PrimitiveType)primitive->Type();
   if (!input_quant_params.empty()) {
     for (size_t i = 0; i < input_quant_params.size(); i++) {
       if (i >= dst_node->inputIndex.size()) {
@@ -132,10 +144,8 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
     MS_LOG(DEBUG) << "node: " << dst_node->name << " input quant params is empty";
   }
   // output
-
-  auto output_quant_params = primitive->output_quant_params();
   if (output_quant_params.empty()) {
-    if (node_type != schema::PrimitiveType_QuantDTypeCast) {
+    if (primitive->name() != kNameQuantDTypeCast) {
       MS_LOG(DEBUG) << "node: " << dst_node->name << " output quant params is empty";
     }
   } else {
@@ -164,7 +174,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
   auto first_output_index = dst_node->outputIndex[0];
   auto first_tensor_output = meta_graph->allTensors[first_output_index].get();
   if (dst_node->quantType == schema::QuantType_PostTraining) {
-    if (node_type != schema::PrimitiveType_QuantDTypeCast) {
+    if (primitive->name() != kNameQuantDTypeCast) {
       first_tensor_output->dataType = kNumberTypeInt8;
     } else {
       MS_ASSERT(utils::isa<std::shared_ptr<QuantDTypeCast>>(primitive));
@@ -177,7 +187,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
   }
   return RET_OK;
 }
-*/
+
 std::vector<schema::CNodeT *> AnfExporter::GetSubgraphNodes(const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                                                             const size_t &subgraph_index) {
   std::vector<schema::CNodeT *> subgraph_nodes{};
@@ -345,16 +355,20 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
       break;
     }
     SetOpOutputNode(cnode, meta_graphT, node.get());
-
-    // NOTE:shield
-    //    ret = ConvertQuantParam(meta_graphT, primitive_c, node);
-    //    if (ret != RET_OK) {
-    //      MS_LOG(ERROR) << "ConvertQuantParam failed";
-    //      break;
-    //    }
-    //    if (!keep_graph) {
-    //      primitive_c->ClearPrimitiveT();
-    //    }
+    ret = ConvertQuantParam(meta_graphT, prim, node);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "ConvertQuantParam failed";
+      break;
+    }
+    if (!keep_graph) {
+      MS_ASSERT(cnode->input(0) != nullptr);
+      auto value_node = cnode->input(0)->cast<ValueNodePtr>();
+      if (value_node == nullptr) {
+        MS_LOG(ERROR) << "cnode first input is nullptr.";
+        return RET_NULL_PTR;
+      }
+      value_node->set_value(nullptr);
+    }
     meta_graphT->nodes.push_back(std::move(node));
     meta_graphT->subGraph.at(subgraph_index)->nodeIndices.push_back(node_idx++);
   }

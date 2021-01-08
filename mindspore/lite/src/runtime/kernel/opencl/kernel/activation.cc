@@ -39,7 +39,7 @@ using mindspore::schema::ActivationType_RELU6;
 using mindspore::schema::ActivationType_SIGMOID;
 using mindspore::schema::ActivationType_SWISH;
 using mindspore::schema::ActivationType_TANH;
-using mindspore::schema::PrimitiveType_Relu6;
+using mindspore::schema::PrimitiveType_Activation;
 
 namespace mindspore::kernel {
 
@@ -114,6 +114,6 @@ int ActivationOpenCLKernel::Run() {
   return RET_OK;
 }
 
-REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Relu6, OpenCLKernelCreator<ActivationOpenCLKernel>)
-REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Relu6, OpenCLKernelCreator<ActivationOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Activation, OpenCLKernelCreator<ActivationOpenCLKernel>)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Activation, OpenCLKernelCreator<ActivationOpenCLKernel>)
 }  // namespace mindspore::kernel

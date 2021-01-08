@@ -17,7 +17,6 @@
 #define LITE_TFLITE_INPUTS_ORDER_EXCHANGE_PASS_H
 
 #include <string>
-#include "schema/inner/model_generated.h"
 #include "tools/converter/converter_flags.h"
 #include "backend/optimizer/common/pass.h"
 #include "src/param_value_lite.h"

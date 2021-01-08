@@ -149,7 +149,7 @@ static std::unordered_map<int, int> g_type_v0_to_cur_ = {
   {schema::v0::PrimitiveType_OneHot, schema::PrimitiveType_OneHot},
   {schema::v0::PrimitiveType_Lstm, schema::PrimitiveType_LSTM},
   {schema::v0::PrimitiveType_Conv2DGradFilter, schema::PrimitiveType_Conv2DBackpropFilterFusion},
-  {schema::v0::PrimitiveType_Conv2DGradInput, schema::Conv2DBackpropInputFusion},
+  {schema::v0::PrimitiveType_Conv2DGradInput, schema::PrimitiveType_Conv2DBackpropInputFusion},
   {schema::v0::PrimitiveType_PoolingGrad, schema::PrimitiveType_PoolingGrad},
   {schema::v0::PrimitiveType_BNGrad, schema::PrimitiveType_BNGrad},
   {schema::v0::PrimitiveType_Assign, schema::PrimitiveType_Assign},

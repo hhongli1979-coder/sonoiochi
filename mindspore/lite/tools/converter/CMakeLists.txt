@@ -42,7 +42,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/fusion/conv_tuplegetitem_fusion.cc
         ../optimizer/fusion/constant_folding_fusion.cc
         ../optimizer/fusion/quant_dtype_cast_fusion.cc
-        ../optimizer/fusion/layer_norm_fusion.cc
+        #../optimizer/fusion/layer_norm_fusion.cc
         ../optimizer/fusion/batchmatmul_fusion.cc
         ../optimizer/fusion/sigmoid_mul_fusion.cc
         ../optimizer/fusion/conv_conv_fusion.cc
@@ -51,15 +51,15 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/graph/clip_convert_activation_pass.cc
         ../optimizer/graph/group_depthwise_op_convert_pass.cc
         ../optimizer/graph/tflite_inputs_order_exchange_pass.cc
-        ../optimizer/graph/update_conv2d_param_pass.cc
+        #../optimizer/graph/update_conv2d_param_pass.cc
         ../optimizer/graph/unused_cast_node_remove_pass.cc
         ../optimizer/graph/identity_remove_pass.cc
-        ../optimizer/graph/infershape_pass.cc
-        ../optimizer/graph/slice_prepose_pass.cc
+        #../optimizer/graph/infershape_pass.cc
+        #../optimizer/graph/slice_prepose_pass.cc
         ../optimizer/graph/mindir_adjust_pass.cc
         ../optimizer/graph/onnx_inputs_adjust_pass.cc
         ../optimizer/graph/while_pass.cc
-        ../optimizer/graph/mindir_inputs_adjust_pass.cc
+        #../optimizer/graph/mindir_inputs_adjust_pass.cc
         ../optimizer/graph/inputs_adjust_pass.cc
         )
 

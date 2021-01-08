@@ -25,12 +25,12 @@
 #include "tools/optimizer/fusion/conv_bn_fusion.h"
 #include "tools/optimizer/fusion/conv_tuplegetitem_fusion.h"
 #include "tools/optimizer/fusion/constant_folding_fusion.h"
-#include "tools/optimizer/fusion/layer_norm_fusion.h"
+// #include "tools/optimizer/fusion/layer_norm_fusion.h"
 #include "tools/optimizer/fusion/batchmatmul_fusion.h"
 #include "tools/optimizer/fusion/sigmoid_mul_fusion.h"
 #include "tools/optimizer/fusion/conv_conv_fusion.h"
 #include "tools/optimizer/graph/mindir_adjust_pass.h"
-#include "tools/optimizer/graph/mindir_inputs_adjust_pass.h"
+// #include "tools/optimizer/graph/mindir_inputs_adjust_pass.h"  // need to delete
 #include "tools/optimizer/graph/identity_remove_pass.h"
 #include "tools/optimizer/graph/weight_format_hardcode_pass.h"
 #include "tools/optimizer/graph/weight_format_transform_pass.h"
@@ -38,10 +38,10 @@
 #include "tools/optimizer/graph/group_depthwise_op_convert_pass.h"
 #include "tools/optimizer/graph/tflite_inputs_order_exchange_pass.h"
 #include "tools/optimizer/graph/onnx_inputs_adjust_pass.h"
-#include "tools/optimizer/graph/update_conv2d_param_pass.h"
+// #include "tools/optimizer/graph/update_conv2d_param_pass.h"  // need to delete
 #include "tools/optimizer/graph/unused_cast_node_remove_pass.h"
-#include "tools/optimizer/graph/infershape_pass.h"
-#include "tools/optimizer/graph/slice_prepose_pass.h"
+// #include "tools/optimizer/graph/infershape_pass.h"
+// #include "tools/optimizer/graph/slice_prepose_pass.h"
 #include "tools/optimizer/graph/while_pass.h"
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
@@ -86,12 +86,12 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
       return nullptr;
     }
-    auto mindir_inputs_adjust_pass = std::make_shared<opt::MindirInputAdjustOpPass>();
-    if (!mindir_inputs_adjust_pass->Run(old_graph)) {
-      MS_LOG(ERROR) << "mindir inputs adjust failed.";
-      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
-      return nullptr;
-    }
+    //    auto mindir_inputs_adjust_pass = std::make_shared<opt::MindirInputAdjustOpPass>();
+    //    if (!mindir_inputs_adjust_pass->Run(old_graph)) {
+    //      MS_LOG(ERROR) << "mindir inputs adjust failed.";
+    //      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+    //      return nullptr;
+    //    }
   }
 
   // onnx pre adjustment
@@ -116,7 +116,7 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
     fusion_pm->AddPass(std::make_shared<opt::ConvBiasaddFusion>());
     fusion_pm->AddPass(std::make_shared<opt::ConvBatchNormFusion>());
     fusion_pm->AddPass(std::make_shared<opt::ConvScaleFusion>());
-    fusion_pm->AddPass(std::make_shared<opt::LayerNormFusion>());
+    // fusion_pm->AddPass(std::make_shared<opt::LayerNormFusion>());
     fusion_pm->AddPass(std::make_shared<opt::BatchMatMulFusion>());
     fusion_pm->AddPass(std::make_shared<opt::SigmoidMulFusion>());
     fusion_pm->AddPass(std::make_shared<opt::ConvActivationFusion>());
@@ -134,9 +134,9 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
   //  auto infershape_pass = std::make_shared<opt::InferShapePass>();
   //  infershape_pass->SetFmkType(config->fmk);
   //  graph_pm->AddPass(infershape_pass);
-  auto slice_prepose_pass = std::make_shared<opt::SlicePreposePass>();
-  slice_prepose_pass->SetFmkType(config->fmk);
-  graph_pm->AddPass(slice_prepose_pass);
+  //  auto slice_prepose_pass = std::make_shared<opt::SlicePreposePass>();
+  //  slice_prepose_pass->SetFmkType(config->fmk);
+  //  graph_pm->AddPass(slice_prepose_pass);
 
   if (config->fmk == lite::converter::FmkType_MS) {
     auto remove_unused_cast_pass = std::make_shared<opt::RemoveUnusedCastOpPass>();
@@ -153,7 +153,7 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
     inne_context_ptr->Init();
     const_fold_pm->AddPass(std::make_shared<opt::ConstFoldPass>(inne_context_ptr));
   }
-  const_fold_pm->AddPass(std::make_shared<opt::UpdateConv2DParamPass>());
+  // const_fold_pm->AddPass(std::make_shared<opt::UpdateConv2DParamPass>());
   fusion_pm->AddPass(std::make_shared<opt::ConvConvFusion>());
   convert_pm->AddPass(std::make_shared<opt::ClipConvertActivationPass>());
   if (config->fmk == lite::converter::FmkType_TFLITE) {

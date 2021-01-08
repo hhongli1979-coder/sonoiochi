@@ -165,6 +165,13 @@ std::vector<schema::PrimitiveType> GetUint8NhwcOpList() { return int8NeedNhwcOpL
 
 std::vector<schema::PrimitiveType> GetInt8OpList() { return int8OpList; }
 
+const schema::Primitive *ConvertToPrimitive(schema::PrimitiveT *primitive_t, flatbuffers::FlatBufferBuilder *fbb) {
+  auto prim_offset = schema::CreatePrimitive(*fbb, primitive_t);
+  fbb->Finish(prim_offset);
+  auto prim_buf = fbb->GetBufferPointer();
+  return flatbuffers::GetRoot<schema::Primitive>(prim_buf);
+}
+
 STATUS NodeUtils::ConvertDims(mindspore::schema::Format src_format, const std::vector<int32_t> &src_dims,
                               mindspore::schema::Format dst_format, std::vector<int32_t> *dst_dims) {
   MS_ASSERT(nullptr != dst_dims);

@@ -199,6 +199,7 @@ NodeIter FormatTransPass::InsertFormatTransNode(schema::MetaGraphT *graph, NodeI
   transNode->primitive = std::make_unique<schema::PrimitiveT>();
   transNode->primitive->value.type = schema::PrimitiveType_Transpose;
   auto perm_tensor = std::make_unique<schema::TensorT>();
+  perm_tensor->dataType = kNumberTypeInt32;
   perm_tensor->dims = {4};
   std::vector<int> perm;
   if (nodeType == kNCHW2NHWC) {

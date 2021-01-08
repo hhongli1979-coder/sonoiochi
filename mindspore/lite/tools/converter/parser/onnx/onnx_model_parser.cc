@@ -16,9 +16,10 @@
 
 #include "tools/converter/parser/onnx/onnx_model_parser.h"
 #include <algorithm>
+#include <memory>
 #include <set>
-#include <utility>
 #include <unordered_map>
+#include <utility>
 #include "src/common/utils.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/protobuf_utils.h"
@@ -311,6 +312,7 @@ STATUS OnnxModelParser::ConvertOpQuantParams(const onnx::NodeProto &onnx_node, m
     return RET_ERROR;
   }
   // set input tensors
+  auto quant_params_holder = std::make_shared<QuantParamHolder>();
   for (int i = 0; i < onnx_node.input_size(); ++i) {
     const auto &input_name = onnx_node.input(i);
     std::vector<schema::QuantParamT> quant_params;
@@ -319,7 +321,7 @@ STATUS OnnxModelParser::ConvertOpQuantParams(const onnx::NodeProto &onnx_node, m
       MS_LOG(ERROR) << "set input tensor quant param failed.";
       return status;
     }
-    //    primitive_c->AddInputQuantParam(quant_params);  // NOTE:shield
+    quant_params_holder->AddInputQuantParam(quant_params);
   }
   // set out tensors
   for (int i = 0; i < onnx_node.output_size(); ++i) {
@@ -330,8 +332,9 @@ STATUS OnnxModelParser::ConvertOpQuantParams(const onnx::NodeProto &onnx_node, m
       MS_LOG(ERROR) << "set output tensor quant param failed.";
       return status;
     }
-    //    primitive_c->AddOutputQuantParam(quant_params);  // NOTE:shield
+    quant_params_holder->AddOutputQuantParam(quant_params);
   }
+  primitive_c->AddAttr("quant_params", quant_params_holder);
   return RET_OK;
 }
 
@@ -391,13 +394,14 @@ STATUS OnnxModelParser::SetTensorQuantParam(const std::string &tensor_name, std:
   }
   return SetTensorQuantParamFromNode(tensor_name, quant_params);
 }
+
 STATUS OnnxModelParser::SetTensorQuantParamFromNode(const std::string &tensor_name,
                                                     std::vector<QuantParamT> *quant_params) {
   quant_params->clear();
   auto quant_param = std::make_unique<QuantParamT>();
-  //  if (OnnxNodeParser::opset_version() <= 15) {  // note:shield
-  //    quant_param->multiplier = 0;
-  //  }
+  if (OnnxNodeParser::opset_version() <= 15) {
+    quant_param->multiplier = 0;
+  }
   std::string quant_tensor_name = "scale_" + tensor_name;
   auto status = CopyTensorQuantParam(quant_tensor_name, quant_param.get(), true);
   if (status != RET_OK) {
@@ -516,6 +520,8 @@ STATUS OnnxModelParser::BuildCNodeForGemm(const onnx::NodeProto &onnx_node, mind
   auto type_ptr = TypeIdToType(kTypeUnknown);
   std::vector<int64_t> shape_vector;
   std::vector<AnfNodePtr> op_inputs;
+  auto quant_params_holder = std::make_shared<QuantParamHolder>();
+  auto quant_params_holder_origin = primitive_c->GetAttr("quant_params")->cast<QuantParamHolderPtr>();
   if (name == "MatMul") {
     for (int i = 0; i < 2; ++i) {
       if (nodes_.find(onnx_node.input(i)) == nodes_.end()) {
@@ -523,10 +529,11 @@ STATUS OnnxModelParser::BuildCNodeForGemm(const onnx::NodeProto &onnx_node, mind
         return RET_ERROR;
       } else {
         op_inputs.push_back(nodes_[onnx_node.input(i)]);
-        //        prim_ptr->AddInputQuantParam(primitive_c->input_quant_params().at(i));  // note: shield
+        quant_params_holder->AddInputQuantParam(quant_params_holder_origin->input_quant_params().at(i));
       }
     }
-    //    prim_ptr->AddOutputQuantParam(std::vector<schema::QuantParamT>(1));// note: shield
+    quant_params_holder->AddOutputQuantParam(std::vector<schema::QuantParamT>(1));
+    prim_ptr->AddAttr("quant_params", quant_params_holder);
     auto new_cnode = func_graph_ptr_->NewCNode(prim_ptr, op_inputs);
     new_cnode->set_fullname_with_scope("Gemm_MatMul_" + onnx_node.output(0));
     new_cnode->set_abstract(std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector));
@@ -539,9 +546,10 @@ STATUS OnnxModelParser::BuildCNodeForGemm(const onnx::NodeProto &onnx_node, mind
     }
     op_inputs.push_back(nodes_["Gemm_MatMul_" + onnx_node.output(0)]);
     op_inputs.push_back(nodes_[onnx_node.input(2)]);
-    //    prim_ptr->AddInputQuantParam(std::vector<schema::QuantParamT>(1));  // note: shield
-    //    prim_ptr->AddInputQuantParam(primitive_c->input_quant_params().at(2));
-    //    prim_ptr->AddOutputQuantParam(primitive_c->output_quant_params().front());
+    quant_params_holder->AddInputQuantParam(std::vector<schema::QuantParamT>(1));
+    quant_params_holder->AddInputQuantParam(quant_params_holder_origin->input_quant_params().at(2));
+    quant_params_holder->AddOutputQuantParam(quant_params_holder_origin->output_quant_params().front());
+    prim_ptr->AddAttr("quant_params", quant_params_holder);
     auto new_cnode = func_graph_ptr_->NewCNode(prim_ptr, op_inputs);
     new_cnode->set_fullname_with_scope("Gemm_BiasAdd_" + onnx_node.output(0));
     new_cnode->set_abstract(std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector));
