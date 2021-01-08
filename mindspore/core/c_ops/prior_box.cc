@@ -95,7 +95,7 @@ bool PriorBox::get_flip() const {
 
 void PriorBox::set_offset(const float offset) { this->AddAttr(kOffset, MakeValue(offset)); }
 
-float PriorBox::get_offset() {
+float PriorBox::get_offset() const {
   auto value_ptr = GetAttr(kOffset);
   return GetValue<float>(value_ptr);
 }

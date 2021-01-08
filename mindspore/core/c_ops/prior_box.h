@@ -56,7 +56,7 @@ class PriorBox : public PrimitiveC {
   float get_step_h() const;
   bool get_flip() const;
   bool get_clip() const;
-  float get_offset();
+  float get_offset() const;
 };
 
 AbstractBasePtr PriorBoxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

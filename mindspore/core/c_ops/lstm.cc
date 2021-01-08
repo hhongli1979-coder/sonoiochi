@@ -112,11 +112,11 @@ int64_t LSTM::get_hidden_size() const {
   return GetValue<int64_t>(value_ptr);
 }
 void LSTM::set_num_layers(const int64_t num_layers) {
-  CheckAndConvertUtils::CheckInteger(kNum_layers, num_layers, kGreaterThan, 0, this->name());
-  AddAttr(kNum_layers, MakeValue(num_layers));
+  CheckAndConvertUtils::CheckInteger(kNumLayers, num_layers, kGreaterThan, 0, this->name());
+  AddAttr(kNumLayers, MakeValue(num_layers));
 }
 int64_t LSTM::get_num_layers() const {
-  auto value_ptr = this->GetAttr(kNum_layers);
+  auto value_ptr = this->GetAttr(kNumLayers);
   return GetValue<int64_t>(value_ptr);
 }
 void LSTM::set_has_bias(const bool has_bias) { AddAttr(kHasBias, MakeValue(has_bias)); }
