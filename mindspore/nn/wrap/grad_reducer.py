@@ -69,7 +69,7 @@ def _tensors_allreduce(degree, mean, allgather, allreduce, allreduce_filter, gra
         return grad
     return grad
 
-@reduce_opt.register("Number", "Bool", "Bool", "Tensor")
+@reduce_opt.register("Tensor", "Bool", "Bool", "Tensor")
 def _tensors_allreduce_post(degree, mean, allreduce_filter, grad):
     """
     Apply allreduce on gradient in PyNative mode.
@@ -87,8 +87,7 @@ def _tensors_allreduce_post(degree, mean, allreduce_filter, grad):
     """
     if allreduce_filter:
         if mean:
-            degree = F.scalar_cast(degree, F.dtype(grad))
-            grad = F.tensor_mul(grad, F.cast(F.scalar_to_array(1.0 / degree), F.dtype(grad)))
+            grad = F.tensor_mul(grad, F.cast(degree, F.dtype(grad)))
         return grad
     return grad
 
