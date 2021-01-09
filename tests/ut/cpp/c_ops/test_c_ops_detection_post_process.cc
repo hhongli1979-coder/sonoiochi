@@ -47,7 +47,7 @@ TEST_F(TestDetectionPostProcess, test_detection_post_process) {
   auto shape_vec = shape->shape();
   EXPECT_EQ(shape_vec.size(), 3);
   auto shape1 = shape_vec[0]->cast<abstract::ShapePtr>()->shape();
-  EXPECT_EQ(shape1.size(), 3);
+  EXPECT_EQ(shape1.size(), 4);
   EXPECT_EQ(shape1[0], 1);
   EXPECT_EQ(shape1[1], 9);
   EXPECT_EQ(shape1[2], 4);
@@ -56,13 +56,17 @@ TEST_F(TestDetectionPostProcess, test_detection_post_process) {
   EXPECT_EQ(shape2[0], 1);
   EXPECT_EQ(shape2[1], 9);
   auto shape3 = shape_vec[2]->cast<abstract::ShapePtr>()->shape();
-  EXPECT_EQ(shape3.size(), 1);
+  EXPECT_EQ(shape3.size(), 2);
   EXPECT_EQ(shape3[0], 1);
+  EXPECT_EQ(shape3[1], 9);
+  auto shape4 = shape_vec[3]->cast<abstract::ShapePtr>()->shape();
+  EXPECT_EQ(shape4.size(), 1);
+  EXPECT_EQ(shape4[0], 1);
   auto type_ptr = abstract->BuildType();
   MS_EXCEPTION_IF_NULL(type_ptr);
   auto type = type_ptr->cast<TuplePtr>();
   auto type_vec = type->elements();
-  EXPECT_EQ(type_vec.size(), 3);
+  EXPECT_EQ(type_vec.size(), 4);
   MS_EXCEPTION_IF_NULL(type_vec[0]);
   auto data_type1 = type_vec[0]->cast<TensorTypePtr>()->element();
   MS_EXCEPTION_IF_NULL(data_type1);
@@ -75,5 +79,9 @@ TEST_F(TestDetectionPostProcess, test_detection_post_process) {
   auto data_type3 = type_vec[2]->cast<TensorTypePtr>()->element();
   MS_EXCEPTION_IF_NULL(data_type3);
   EXPECT_EQ(data_type3->type_id(), kNumberTypeFloat32);
+  MS_EXCEPTION_IF_NULL(type_vec[3]);
+  auto data_type4 = type_vec[3]->cast<TensorTypePtr>()->element();
+  MS_EXCEPTION_IF_NULL(data_type4);
+  EXPECT_EQ(data_type4->type_id(), kNumberTypeFloat32);
 }
 }
