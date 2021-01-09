@@ -503,6 +503,31 @@ AnfNodePtr Parser::ParseBinOp(const FunctionBlockPtr &block, const py::object &n
   return block->func_graph()->NewCNodeInOrder({op_node, left_node, right_node});
 }
 
+// Make a cnode copy from other func graph, and put it in front of order list.
+static AnfNodePtr CopyCNodeInOrder(const FuncGraphPtr &fg, const CNodePtr &cnode) {
+  auto new_cnode = fg->NewCNodeInFront();
+  auto new_inputs = cnode->inputs();  // copy inputs
+  for (auto iter = new_inputs.rbegin(); iter != new_inputs.rend(); ++iter) {
+    auto input_cnode = dyn_cast<CNode>(*iter);
+    if (input_cnode == nullptr) {
+      // Skip value nodes.
+      continue;
+    }
+    if (input_cnode->func_graph() == fg) {
+      // Don't copy cnode if it use input from this func graph,
+      // and the new cnode copy should be dropped.
+      fg->DropNode(new_cnode);
+      return cnode;
+    }
+    // Copy input cnode.
+    *iter = CopyCNodeInOrder(fg, input_cnode);
+  }
+  new_cnode->set_inputs(new_inputs);
+  new_cnode->set_abstract(cnode->abstract());
+  fg->ReplaceIsolateNode(cnode, new_cnode);
+  return new_cnode;
+}
+
 AnfNodePtr Parser::ParseName(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Name";
   auto name_id = py::cast<std::string>(python_adapter::GetPyObjAttr(node, "id"));
@@ -510,7 +535,12 @@ AnfNodePtr Parser::ParseName(const FunctionBlockPtr &block, const py::object &no
   if (block->IsGlobalVar(name_id)) {
     return block->MakeResolveSymbol(name_id);
   }
-  return block->ReadVariable(name_id);
+  auto var_node = block->ReadVariable(name_id);
+  auto var_cnode = dyn_cast<CNode>(var_node);
+  if (var_cnode != nullptr && var_cnode->func_graph() != block->func_graph()) {
+    return CopyCNodeInOrder(block->func_graph(), var_cnode);
+  }
+  return var_node;
 }
 
 AnfNodePtr Parser::ParseNone(const FunctionBlockPtr &, const py::object &) {
@@ -1653,37 +1683,24 @@ AnfNodePtr FindPhis(const std::unordered_map<ParameterPtr, AnfNodePtr> &removabl
   return FindPhis(removable_phis, iter->second);
 }
 
-static void MoveToOrderList(const FuncGraphManagerPtr &mgr, const AnfNodePtr &phi, const AnfNodePtr &node) {
+static AnfNodePtr CopyToOrderList(const FuncGraphManagerPtr &mgr, const AnfNodePtr &phi, const AnfNodePtr &node) {
   auto cnode = dyn_cast<CNode>(node);
   if (cnode == nullptr || cnode->size() <= 1) {
-    return;
+    return node;
   }
   bool used = mgr->node_users().find(node) != mgr->node_users().end();
   if (used) {
-    // Do not move used cnode.
-    return;
+    // Do not copy used cnode.
+    return node;
   }
   // CNode should apply a cnode output.
   //   %1 = resolve(...)
   //   %2 = %1(args)
   if (!cnode->inputs().at(0)->isa<CNode>()) {
-    return;
+    return node;
   }
-  // All arguments should be external Parameter.
-  auto cnode_fg = cnode->func_graph();
-  for (size_t i = 1; i < cnode->size(); ++i) {
-    auto &input = cnode->inputs().at(i);
-    if (!input->isa<Parameter>() || input->func_graph() == cnode_fg) {
-      return;
-    }
-  }
-  // Move cnode from its graph to phi's graph,
-  // and put it at the front of order list.
-  auto phi_fg = phi->func_graph();
-  cnode_fg->DropNode(cnode);
-  cnode->set_func_graph(phi_fg);
-  cnode->set_scope(phi->scope());
-  phi_fg->PrependOrderList(cnode);
+  // Copy cnode into phi's func graph.
+  return CopyCNodeInOrder(phi->func_graph(), cnode);
 }
 
 void Parser::RemoveUnnecessaryPhis() {
@@ -1708,11 +1725,12 @@ void Parser::RemoveUnnecessaryPhis() {
     auto new_node = FindPhis(removable_phis, phi);
     MS_LOG(DEBUG) << "phi " << phi->DebugString() << " to " << new_node->DebugString();
     if (new_node->isa<CNode>() && (phi->func_graph() != new_node->func_graph())) {
-      // When phi parameter replaced by cnode from other graph,
-      // we should move some of such cnodes to order list.
-      MoveToOrderList(mng, phi, new_node);
+      // When phi parameter to be replaced by a cnode from other graph,
+      // we should copy the cnode and put it to order list.
+      mng->Replace(phi, CopyToOrderList(mng, phi, new_node));
+    } else {
+      mng->Replace(phi, new_node);
     }
-    mng->Replace(phi, new_node);
   }
   // remove the parameter
   for (FunctionBlockPtr &block : func_block_list_) {
