@@ -46,7 +46,7 @@ AbstractBasePtr LshProjectionInfer(const abstract::AnalysisEnginePtr &, const Pr
   CheckAndConvertUtils::CheckInteger("input1_shape", input1.size(), kGreaterEqual, 1, op_name);
 
   if (input_args.size() == 3) {
-    auto input2 = CheckAndConvertUtils::ConvertShapePtrToShape("input2_shape", input_args[3]->BuildShape(), op_name);
+    auto input2 = CheckAndConvertUtils::ConvertShapePtrToShape("input2_shape", input_args[2]->BuildShape(), op_name);
     CheckAndConvertUtils::CheckInteger("input2_shape", input2.size(), kEqual, 1, op_name);
     CheckAndConvertUtils::CheckInteger("input2_shape_dimen_0", input2[0], kEqual, input1[0], op_name);
   }
