@@ -26,7 +26,7 @@ void Where::Init(const std::vector<bool> &condition) { this->set_condition(condi
 void Where::set_condition(const std::vector<bool> &condition) { this->AddAttr(kCondition, MakeValue(condition)); }
 
 std::vector<bool> Where::get_condition() const {
-  auto value_ptr = this->GetAttr(kAxis);
+  auto value_ptr = this->GetAttr(kCondition);
   return GetValue<std::vector<bool>>(value_ptr);
 }
 AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -44,7 +44,9 @@ AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
     MS_LOG(ERROR) << "Input shape tensors should b";
   }
   auto op_name = Where_prim->name();
-  auto input0_type = input_args[0]->BuildType();
+  auto input0_type_ = input_args[0]->BuildType()->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(input0_type_);
+  auto input0_type = input0_type_->element();
   auto input0_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("input0_shape", input_args[0]->BuildShape(), op_name);
   auto num = input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
