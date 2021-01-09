@@ -35,7 +35,7 @@ TEST_F(TestCustomPredict, test_cops_custom_predict1) {
   auto custom_predict = std::make_shared<CustomPredict>();
   custom_predict->Init(5, 0.1);
   EXPECT_EQ(custom_predict->get_output_num(), 5);
-  EXPECT_EQ(custom_predict->get_weight_threshold(), 0.1);
+  EXPECT_EQ((int64_t)(custom_predict->get_weight_threshold() - 0.1), 0);
   auto inputs0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{1});
   MS_EXCEPTION_IF_NULL(inputs0);
   auto abstract = custom_predict->Infer({inputs0->ToAbstract()});
