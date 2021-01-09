@@ -19,13 +19,12 @@
 namespace mindspore {
 namespace lite {
 
-OpParameter *PopulateDivParameter(const void *primitive) {
-  ArithmeticParameter *param = PopulateArithmeticCommonPara(primitive);
+OpParameter *PopulateDivParameter(const void *prim) {
+  ArithmeticParameter *param = PopulateArithmeticCommonPara(prim);
   if (param == nullptr) {
     MS_LOG(ERROR) << "PopulateArithmeticCommonPara failed.";
     return nullptr;
   }
-  // param->activation_type_ = reinterpret_cast<const mindspore::lite::Div *>(primitive)->GetActivationType();
   return reinterpret_cast<OpParameter *>(param);
 }
 

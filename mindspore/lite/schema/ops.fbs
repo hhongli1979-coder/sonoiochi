@@ -17,12 +17,6 @@ include "ops_types.fbs";
 
 namespace mindspore.schema;
 
-table Pad {
-    paddings: [int];
-    paddingMode: PaddingMode;
-    constantValue: float;
-}
-
 table PadFusion {
     paddings: Vec2D;
     padding_mode: PaddingMode;
@@ -178,14 +172,6 @@ table ConstantOfShape{
     value: [float];
 }
 
-table Nchw2Nhwc {  // DEPRECATED
-
-}
-
-table Nhwc2Nchw {  // DEPRECATED
-
-}
-
 table FakeQuantWithMinMaxVars {
     num_bits: long;
     narrow_range: bool;
@@ -204,24 +190,6 @@ table ROIPooling {
     pooled_h: long;
     pooled_w: long;
     scale: float;
-}
-
-table Pooling {
-    format: Format = 0;
-    poolingMode: PoolMode;
-    global: bool = false;
-    windowW: int;
-    windowH: int;
-    strideW: int;
-    strideH: int;
-    padMode: PadMode;
-    padUp: int;
-    padDown: int;
-    padLeft: int;
-    padRight: int;
-    roundMode: RoundMode;
-    activationType: ActivationType = 0;
-    avgMode: int = 0;
 }
 
 table AvgPoolFusion {
@@ -383,13 +351,6 @@ table GreaterEqual {
 table Min {
 }
 
-table Slice {
-    format: Format = 0;
-    axes: [int];
-    begin: [int];
-    size: [int];
-}
-
 table SliceFusion {
     axes: [long];
 }
@@ -472,12 +433,6 @@ table ArgMinFusion {
 
 table NetOutput {
 }
-
-// table MatMul {
-//     broadcast : bool = false;  // DEPRECATED
-//     transposeA : bool = false;
-//     transposeB : bool = false;
-// }
 
 table MatMul {
     transpose_a : bool = false;
@@ -567,14 +522,6 @@ table Lrn {
     alpha: float;
     beta: float;
     norm_region: string;
-}
-
-table Reduce {
-    axes: [int];
-    keepDims: bool;
-    mode: ReduceMode;
-    reduceToEnd: bool = false;
-    coeff: float = 1.0;
 }
 
 table ReduceFusion {
@@ -925,12 +872,6 @@ table Loop {
 table Identity {
 }
 
-table LayerNorm {
-    normalizedShape : [int];
-    epsilon : float = 0.00001;
-    elementwiseAffine : bool;
-}
-
 table LayerNormFusion {
     begin_norm_axis: long;
     epsilon : float = 0.00001;
@@ -967,7 +908,7 @@ table Switch {
 }
 
 table Partial {
-    subGraphIndex : int;
+    sub_graph_index: long;
 }
 
 table TensorListFromTensor {

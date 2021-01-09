@@ -96,7 +96,7 @@ STATUS SingleSwitchPass::UpdateSwitchUser() {
 bool SingleSwitchPass::IsLoop() {
   for (auto &node : body_graph_nodes_) {
     if (node->primitive->value.type == schema::PrimitiveType_Partial &&
-        node->primitive->value.AsPartial()->subGraphIndex == cond_subgraph_index_) {
+        node->primitive->value.AsPartial()->sub_graph_index == cond_subgraph_index_) {
       body_to_cond_partial_node_ = node;
       return true;
     }
@@ -311,14 +311,14 @@ STATUS SingleSwitchPass::Init() {
   }
 
   // get cond_graph_nodes_
-  cond_subgraph_index_ = cond_partial_node_->primitive->value.AsPartial()->subGraphIndex;
+  cond_subgraph_index_ = cond_partial_node_->primitive->value.AsPartial()->sub_graph_index;
   auto cond_node_indices = graph_->subGraph.at(cond_subgraph_index_)->nodeIndices;
   for (auto &index : cond_node_indices) {
     cond_graph_nodes_.push_back(graph_->nodes.at(index).get());
   }
 
   // get body_graph_nodes_
-  body_subgraph_index_ = body_partial_node_->primitive->value.AsPartial()->subGraphIndex;
+  body_subgraph_index_ = body_partial_node_->primitive->value.AsPartial()->sub_graph_index;
   auto body_node_indices = graph_->subGraph.at(body_subgraph_index_)->nodeIndices;
   for (auto &index : body_node_indices) {
     body_graph_nodes_.push_back(graph_->nodes.at(index).get());

@@ -25,7 +25,7 @@ using kernel::KERNEL_ARCH::kCPU;
 using kernel::KERNEL_ARCH::kNPU;
 PrimitiveC *NPUPassUtils::CreateTransposePrimitive() {
   flatbuffers::FlatBufferBuilder fbb(1024);
-  auto val_offset = schema::CreateNchw2Nhwc(fbb);
+  auto val_offset = schema::CreateTranspose(fbb);
   auto prim_offset = schema::CreatePrimitive(fbb, schema::PrimitiveType_Transpose, val_offset.o);
   fbb.Finish(prim_offset);
   auto buf = fbb.GetBufferPointer();

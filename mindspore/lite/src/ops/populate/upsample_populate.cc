@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "src/ops/upsample.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/upsample_parameter.h"
@@ -22,23 +20,24 @@
 namespace mindspore {
 namespace lite {
 
-OpParameter *PopulateUpsampleParameter(const mindspore::lite::PrimitiveC *primitive) {
+OpParameter *PopulateUpsampleParameter(const void *prim) {
   UpsampleParameter *upsample_parameter = reinterpret_cast<UpsampleParameter *>(malloc(sizeof(UpsampleParameter)));
   if (upsample_parameter == nullptr) {
     MS_LOG(ERROR) << "malloc Upsample Parameter failed.";
     return nullptr;
   }
   memset(upsample_parameter, 0, sizeof(UpsampleParameter));
-  auto param = reinterpret_cast<mindspore::lite::Upsample *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  upsample_parameter->op_parameter_.type_ = primitive->Type();
-  auto method = param->GetMode();
-  if (method == "linear") {
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  auto value = primitive->value_as_Upsample();
+  upsample_parameter->op_parameter_.type_ = primitive->value_type();
+  auto method = value->mode();
+  if (method->str() == "linear") {
     upsample_parameter->method_ = 0;
   } else {
     upsample_parameter->method_ = 1;
   }
   return reinterpret_cast<OpParameter *>(upsample_parameter);
 }
-Registry UpsampleParemeterRegistry(schema::PrimitiveType_Upsample, PopulateUpsampleParameter);
+Registry UpsampleParemeterRegistry(schema::PrimitiveType_Upsample, PopulateUpsampleParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

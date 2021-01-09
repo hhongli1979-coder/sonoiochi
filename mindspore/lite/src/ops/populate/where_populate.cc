@@ -19,16 +19,17 @@
 namespace mindspore {
 namespace lite {
 
-OpParameter *PopulateWhereParameter(const mindspore::lite::PrimitiveC *primitive) {
+OpParameter *PopulateWhereParameter(const void *prim) {
   OpParameter *where_parameter = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (where_parameter == nullptr) {
     MS_LOG(ERROR) << "malloc Where parameter failed.";
     return nullptr;
   }
   memset(where_parameter, 0, sizeof(OpParameter));
-  where_parameter->type_ = primitive->Type();
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  where_parameter->type_ = primitive->value_type();
   return reinterpret_cast<OpParameter *>(where_parameter);
 }
-Registry WhereParameterRegistry(schema::PrimitiveType_Where, PopulateWhereParameter);
+Registry WhereParameterRegistry(schema::PrimitiveType_Where, PopulateWhereParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

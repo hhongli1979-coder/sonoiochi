@@ -286,11 +286,11 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
         auto primT = GetPrimitiveT(partial_cnode->input(0));
         auto pos = fg_subgraph_map.find(fg);
         if (pos != fg_subgraph_map.end()) {
-          primT->value.AsPartial()->subGraphIndex = fg_subgraph_map.at(fg);
+          primT->value.AsPartial()->sub_graph_index = fg_subgraph_map.at(fg);
         } else {
           size_t next_subgraph_index = fg_subgraph_map.size() + 1;
           fg_subgraph_map.insert(std::pair<FuncGraphPtr, int>{fg, next_subgraph_index});
-          primT->value.AsPartial()->subGraphIndex = next_subgraph_index;
+          primT->value.AsPartial()->sub_graph_index = next_subgraph_index;
           ret = ExportSubgraph(fg, meta_graphT, next_subgraph_index, keep_graph, copy_primitive, cnode);
           if (ret != RET_OK) {
             MS_LOG(ERROR) << "ExportSubgraph failed";

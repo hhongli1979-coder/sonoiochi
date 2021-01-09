@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "src/ops/reduce.h"
 #include <memory>
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
@@ -23,23 +21,24 @@
 namespace mindspore {
 namespace lite {
 
-OpParameter *PopulateReduceParameter(const mindspore::lite::PrimitiveC *primitive) {
+OpParameter *PopulateReduceParameter(const void *prim) {
   ReduceParameter *reduce_param = reinterpret_cast<ReduceParameter *>(malloc(sizeof(ReduceParameter)));
   if (reduce_param == nullptr) {
     MS_LOG(ERROR) << "malloc ReduceParameter failed.";
     return nullptr;
   }
   memset(reduce_param, 0, sizeof(ReduceParameter));
-  reduce_param->op_parameter_.type_ = primitive->Type();
-  auto reduce = reinterpret_cast<mindspore::lite::Reduce *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  reduce_param->keep_dims_ = reduce->GetKeepDims();
-  reduce_param->reduce_to_end_ = reduce->GetReduceToEnd();
-  reduce_param->coeff = reduce->GetCoeff();
-  reduce_param->mode_ = static_cast<int>(reduce->GetMode());
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  auto value = primitive->value_as_ReduceFusion();
+  reduce_param->op_parameter_.type_ = primitive->value_type();
+  reduce_param->keep_dims_ = value->keep_dims();
+  reduce_param->reduce_to_end_ = value->reduce_to_end();
+  reduce_param->coeff = value->coeff();
+  reduce_param->mode_ = static_cast<int>(value->mode());
   return reinterpret_cast<OpParameter *>(reduce_param);
 }
 
-Registry ReduceParameterRegistry(schema::PrimitiveType_Reduce, PopulateReduceParameter);
+Registry ReduceParameterRegistry(schema::PrimitiveType_ReduceFusion, PopulateReduceParameter, SCHEMA_CUR);
 
 }  // namespace lite
 }  // namespace mindspore

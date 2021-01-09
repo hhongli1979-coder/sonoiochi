@@ -19,7 +19,8 @@
 
 using mindspore::kernel::KERNEL_ARCH::kNPU;
 using mindspore::lite::KernelRegistrar;
-using mindspore::schema::PrimitiveType_Pooling;
+using mindspore::schema::PrimitiveType_AvgPoolFusion;
+using mindspore::schema::PrimitiveType_MaxPoolFusion;
 
 namespace mindspore::kernel {
 int PoolingNPUKernel::IsSupport(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
@@ -99,5 +100,6 @@ PoolingNPUKernel::~PoolingNPUKernel() {
   }
 }
 
-REG_KERNEL(kNPU, kNumberTypeFloat32, PrimitiveType_Pooling, NPUKernelCreator<PoolingNPUKernel>)
+REG_KERNEL(kNPU, kNumberTypeFloat32, PrimitiveType_MaxPoolFusion, NPUKernelCreator<PoolingNPUKernel>)
+REG_KERNEL(kNPU, kNumberTypeFloat32, PrimitiveType_AvgPoolFusion, NPUKernelCreator<PoolingNPUKernel>)
 }  // namespace mindspore::kernel

@@ -869,7 +869,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
       primitive_quant_holder->set_quant_type(schema::QuantType_PostTraining);
       continue;
     } else if (op_type != PrimitiveType_Conv2DFusion && op_type != PrimitiveType_Conv2dTransposeFusion &&
-               op_type != PrimitiveType_FullConnection && op_type != PrimitiveType_LayerNorm) {
+               op_type != PrimitiveType_FullConnection && op_type != PrimitiveType_LayerNormFusion) {
       for (size_t i = 1; i < cnode->inputs().size(); i++) {
         auto input_node = cnode->input(i);
         MS_ASSERT(input_node != nullptr);
