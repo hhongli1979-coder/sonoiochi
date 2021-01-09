@@ -60,6 +60,7 @@ TEST_F(TestBatchNormFold, test_cops_batch_norm_fold1) {
   auto type_ptr = abstract->BuildType();
   MS_EXCEPTION_IF_NULL(type_ptr);
   auto type = type_ptr->cast<TuplePtr>();
+  MS_EXCEPTION_IF_NULL(type);
   auto type_vec = type->elements();
   MS_EXCEPTION_IF_NULL(type_vec[0]);
   auto data_type = type_vec[0]->cast<TensorTypePtr>()->element();
