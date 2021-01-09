@@ -34,8 +34,8 @@ class TestWhere : public UT::Common {
 TEST_F(TestWhere, test_cops_where1) {
 auto where = std::make_shared<Where>();
 where->Init(std::vector<bool>{true});
-auto inputs0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3});
-auto inputs1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3});
+auto inputs0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt64, std::vector<int64_t>{2, 3});
+auto inputs1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt64, std::vector<int64_t>{2, 3});
 MS_EXCEPTION_IF_NULL(inputs0);
 MS_EXCEPTION_IF_NULL(inputs1);
 auto abstract = where->Infer({inputs0->ToAbstract(), inputs1->ToAbstract()});
@@ -57,15 +57,16 @@ auto tensor_type = type->cast<TensorTypePtr>();
 MS_EXCEPTION_IF_NULL(tensor_type);
 auto data_type = tensor_type->element();
 MS_EXCEPTION_IF_NULL(data_type);
-EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
+EXPECT_EQ(data_type->type_id(), kNumberTypeInt64);
 }
 
 TEST_F(TestWhere, test_cops_where2) {
 auto where = std::make_shared<Where>();
 where->Init(std::vector<bool>{true});
-auto inputs0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});
-auto inputs1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{4});
-auto inputs2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});
+EXPECT_EQ(where->get_condition(), std::vector<bool>{true});
+auto inputs0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt64, std::vector<int64_t>{1});
+auto inputs1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt64, std::vector<int64_t>{4});
+auto inputs2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt64, std::vector<int64_t>{1});
 MS_EXCEPTION_IF_NULL(inputs0);
 MS_EXCEPTION_IF_NULL(inputs1);
 MS_EXCEPTION_IF_NULL(inputs2);
@@ -87,7 +88,7 @@ auto tensor_type = type->cast<TensorTypePtr>();
 MS_EXCEPTION_IF_NULL(tensor_type);
 auto data_type = tensor_type->element();
 MS_EXCEPTION_IF_NULL(data_type);
-EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
+EXPECT_EQ(data_type->type_id(), kNumberTypeInt64);
 }
 
 }  // namespace mindspore
