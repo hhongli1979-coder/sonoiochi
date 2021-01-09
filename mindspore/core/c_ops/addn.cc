@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+#include <set>
+#include <string>
+#include <vector>
+#include <map>
+#include <memory>
 #include "c_ops/addn.h"
 #include "c_ops/op_utils.h"
 
