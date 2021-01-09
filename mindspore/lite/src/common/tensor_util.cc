@@ -40,7 +40,7 @@ int InputTensor2TensorC(const std::vector<lite::Tensor *> &tensors_in, std::vect
     tensor_c->shape_size_ = shape_size;
     tensor_c->data_ = tensors_in[i]->data_c();
     for (size_t j = 0; j < shape_size; ++j) {
-      tensor_c->shape_[j] = tensors_in[j]->shape()[j];
+      tensor_c->shape_[j] = tensors_in[i]->shape()[j];
     }
     tensors_out->push_back(tensor_c);
   }
