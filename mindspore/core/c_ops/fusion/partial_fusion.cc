@@ -15,7 +15,6 @@
  */
 
 #include "c_ops/fusion/partial_fusion.h"
-#include "c_ops/partial.h"
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
@@ -27,5 +26,5 @@ int64_t PartialFusion::get_sub_graph_index() const {
   auto value_ptr = GetAttr(kSubGraphIndex);
   return GetValue<int64_t>(value_ptr);
 }
-REGISTER_PRIMITIVE_C(kNamePartial, Partial);
+REGISTER_PRIMITIVE_C(kNamePartialFusion, PartialFusion);
 }  // namespace mindspore

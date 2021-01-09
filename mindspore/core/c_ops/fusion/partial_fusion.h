@@ -21,10 +21,10 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-constexpr auto kNamePartial = "PartialFusion";
+constexpr auto kNamePartialFusion = "PartialFusion";
 class PartialFusion : public PrimitiveC {
  public:
-  PartialFusion() : PrimitiveC(kNamePartial) {}
+  PartialFusion() : PrimitiveC(kNamePartialFusion) {}
   ~PartialFusion() = default;
   MS_DECLARE_PARENT(PartialFusion, PrimitiveC);
   void Init(const int64_t sub_graph_index);
