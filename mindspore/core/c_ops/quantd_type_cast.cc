@@ -40,9 +40,9 @@ AbstractBasePtr QuantDTypeCastInfer(const abstract::AnalysisEnginePtr &, const P
   MS_EXCEPTION_IF_NULL(input_args[0]);
   auto input_type = input_args[0]->BuildType()->cast<TensorTypePtr>();
   MS_EXCEPTION_IF_NULL(input_type);
-  MS_ASSERT(input_type->element() == TypeIdToType(kNumberTypeInt64));
+  MS_ASSERT(input_type->element() == TypeIdToType(TypeId(QuantDTypeCast_prim->get_dst_t())));
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), op_name);
-  return std::make_shared<abstract::AbstractTensor>(TypeIdToType(kNumberTypeInt),
+  return std::make_shared<abstract::AbstractTensor>(TypeIdToType(TypeId(QuantDTypeCast_prim->get_dst_t())),
                                                     input_shape);
 }
 
