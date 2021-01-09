@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/op_base.h"
 
@@ -22,14 +21,13 @@ namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateAddNParameter(const void *prim) {
-  auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
   OpParameter *addn_param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (addn_param == nullptr) {
     MS_LOG(ERROR) << "malloc OpParameter failed.";
     return nullptr;
   }
   memset(addn_param, 0, sizeof(OpParameter));
-  addn_param->type_ = primitive->value_type();
+  addn_param->type_ = schema::PrimitiveType_AddN;
   return reinterpret_cast<OpParameter *>(addn_param);
 }
 }  // namespace

@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/reduce_parameter.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateReduceParameter(const void *prim) {
     return nullptr;
   }
   memset(reduce_param, 0, sizeof(ReduceParameter));
-  reduce_param->op_parameter_.type_ = primitive->value_type();
+  reduce_param->op_parameter_.type_ = schema::PrimitiveType_ReduceFusion;
 
   reduce_param->keep_dims_ = reduce_prim->keepDims();
   reduce_param->reduce_to_end_ = reduce_prim->reduceToEnd();

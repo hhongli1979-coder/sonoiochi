@@ -16,7 +16,6 @@
 
 #include "src/ops/populate/v0/layer_norm_populate_v0.h"
 #include "nnacl/layer_norm_parameter.h"
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 
 namespace mindspore {
@@ -30,7 +29,7 @@ OpParameter *PopulateLayerNormParameterV0(const void *prim) {
     return nullptr;
   }
   memset(layer_norm_parameter, 0, sizeof(LayerNormParameter));
-  layer_norm_parameter->op_parameter_.type_ = primitive->value_type();
+  layer_norm_parameter->op_parameter_.type_ = schema::PrimitiveType_LayerNormFusion;
   auto normalized_shape = layer_norm_prim->normalizedShape();
   layer_norm_parameter->normalized_dims_ = normalized_shape->size();
   if (((size_t)normalized_shape->size()) > SIZE_MAX / sizeof(int)) {

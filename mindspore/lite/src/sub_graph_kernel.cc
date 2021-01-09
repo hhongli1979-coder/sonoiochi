@@ -120,9 +120,7 @@ int SubGraphKernel::ReSize(bool is_interrupt) {
       output->FreeData();
     }
     parameter->infer_flag_ = !is_interrupt;
-    int schema_version = lite::VersionManager::GetInstance()->GetSchemaVersion();
-    auto infer_shape_func = lite::InferManager::GetInstance()->GetInferShapeFunc(op_parameter_->type_,
-                                                                                 schema_version);
+    auto infer_shape_func = lite::InferManager::GetInstance()->GetInferShapeFunc(op_parameter_->type_);
 
     auto ret = lite::KernelInferShape(inputs, &outputs, parameter, infer_shape_func);
     if (ret == RET_INFER_INVALID) {

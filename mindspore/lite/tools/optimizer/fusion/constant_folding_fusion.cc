@@ -274,7 +274,7 @@ const AnfNodePtr ConstFoldPass::Process(const FuncGraphPtr &func_graph, const An
       return nullptr;
     }
     parameter->infer_flag_ = true;
-    auto infer_shape_func = lite::InferManager::GetInstance()->GetInferShapeFunc(prim->value_type(), lite::SCHEMA_CUR);
+    auto infer_shape_func = lite::InferManager::GetInstance()->GetInferShapeFunc(prim->value_type());
     if (infer_shape_func == nullptr) {
       fbb.Clear();
       MS_LOG(ERROR) << "infershape func get nullptr.";

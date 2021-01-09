@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/reverse_fp32.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateReverseParameter(const void *prim) {
     return nullptr;
   }
   memset(reverse_param, 0, sizeof(ReverseParameter));
-  reverse_param->op_parameter_.type_ = primitive->value_type();
+  reverse_param->op_parameter_.type_ = schema::PrimitiveType_ReverseV2;
   auto flatAxis = reverse_prim->axis();
   reverse_param->num_axis_ = flatAxis->size();
   int i = 0;

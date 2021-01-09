@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/range_fp32.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateRangeParameter(const void *prim) {
     return nullptr;
   }
   memset(range_param, 0, sizeof(RangeParameter));
-  range_param->op_parameter_.type_ = primitive->value_type();
+  range_param->op_parameter_.type_ = schema::PrimitiveType_Range;
   range_param->start_ = range_prim->start();
   range_param->limit_ = range_prim->limit();
   range_param->delta_ = range_prim->delta();

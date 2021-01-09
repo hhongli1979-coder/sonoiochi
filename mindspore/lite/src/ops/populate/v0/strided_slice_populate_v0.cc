@@ -16,7 +16,6 @@
 
 #include "src/ops/populate/v0/strided_slice_populate_v0.h"
 #include <limits>
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/strided_slice.h"
 
@@ -32,7 +31,7 @@ OpParameter *PopulateStridedSliceParameterV0(const void *prim) {
     return nullptr;
   }
   memset(strided_slice_param, 0, sizeof(StridedSliceParameter));
-  strided_slice_param->op_parameter_.type_ = primitive->value_type();
+  strided_slice_param->op_parameter_.type_ = schema::PrimitiveType_StridedSlice;
   auto begin = strided_slice_prim->begin();
   if (((size_t)begin->size()) > std::numeric_limits<size_t>::max() / sizeof(int)) {
     MS_LOG(ERROR) << "The value of begin.size() is too big";

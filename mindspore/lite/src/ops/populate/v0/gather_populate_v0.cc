@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/gather_parameter.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateGatherParameter(const void *prim) {
     return nullptr;
   }
   memset(gather_param, 0, sizeof(GatherParameter));
-  gather_param->op_parameter_.type_ = primitive->value_type();
+  gather_param->op_parameter_.type_ = schema::PrimitiveType_Gather;
   if (gather_prim->axis() < 0) {
     MS_LOG(ERROR) << "axis should be >= 0.";
     free(gather_param);

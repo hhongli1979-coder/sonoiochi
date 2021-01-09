@@ -30,7 +30,7 @@ OpParameter *PopulateArgMaxParameter(const void *prim) {
     return nullptr;
   }
   memset(arg_param, 0, sizeof(ArgMinMaxParameter));
-  arg_param->op_parameter_.type_ = primitive->value_type();
+  arg_param->op_parameter_.type_ = schema::PrimitiveType_ArgMaxFusion;
 
   arg_param->axis_ = argmax_prim->axis();
   arg_param->topk_ = argmax_prim->topK();

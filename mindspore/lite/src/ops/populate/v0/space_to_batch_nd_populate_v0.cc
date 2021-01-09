@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/space_to_batch_fp32.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateSpaceToBatchNDParameter(const void *prim) {
     return nullptr;
   }
 
-  space_batch_param_nd->op_parameter_.type_ = primitive->value_type();
+  space_batch_param_nd->op_parameter_.type_ = schema::PrimitiveType_SpaceToBatchND;
   auto block_sizes = space_to_batch_nd_prim->blockShape();
   space_batch_param_nd->m_ = block_sizes->size();
   if (((size_t)block_sizes->size()) > std::numeric_limits<size_t>::max() / sizeof(int)) {

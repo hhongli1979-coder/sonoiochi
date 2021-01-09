@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/constant_of_shape.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateConstantOfShapeParameter(const void *prim) {
     return nullptr;
   }
   memset(param, 0, sizeof(ConstantOfShapeParameter));
-  param->op_parameter_.type_ = primitive->value_type();
+  param->op_parameter_.type_ = schema::PrimitiveType_ConstantOfShape;
   auto value = constant_of_shape_prim->value();
   param->data_type_ = constant_of_shape_prim->dataType();
   if (value->size() == 0 || value->size() > 1) {

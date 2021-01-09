@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/scale.h"
 
@@ -34,7 +33,7 @@ OpParameter *PopulateScaleParameter(const void *prim) {
     return nullptr;
   }
   memset(scale_param, 0, sizeof(ScaleParameter));
-  scale_param->op_parameter_.type_ = primitive->value_type();
+  scale_param->op_parameter_.type_ = schema::PrimitiveType_ScaleFusion;
 
   scale_param->axis_ = scale_prim->axis();
   scale_param->activation_type_ = scale_prim->activationType();

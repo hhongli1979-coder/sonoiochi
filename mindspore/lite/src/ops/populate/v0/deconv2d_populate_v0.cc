@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/conv_parameter.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateDeconvParameter(const void *prim) {
     return nullptr;
   }
   memset(conv_param, 0, sizeof(ConvParameter));
-  conv_param->op_parameter_.type_ = primitive->value_type();
+  conv_param->op_parameter_.type_ = schema::PrimitiveType_Conv2dTransposeFusion;
 
   conv_param->kernel_h_ = deconv2d_prim->kernelH();
   conv_param->kernel_w_ = deconv2d_prim->kernelW();

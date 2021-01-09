@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 
 namespace mindspore {
@@ -27,6 +26,12 @@ OpParameter *PopulateCommonParameter(const void *prim) {
     return nullptr;
   }
   memset(common_parameter, 0, sizeof(OpParameter));
+  auto type = reinterpret_cast<const schema::v0::Primitive *>(prim)->value_type();
+  if (type == schema::v0::PrimitiveType_ZerosLike) {
+    common_parameter->type_ = schema::PrimitiveType_ZerosLike;
+  } else {
+    common_parameter->type_ = type;
+  }
   return common_parameter;
 }
 }  // namespace

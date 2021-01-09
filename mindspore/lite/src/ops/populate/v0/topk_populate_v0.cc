@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/topk_fp32.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateTopKParameter(const void *prim) {
     return nullptr;
   }
   memset(topk_param, 0, sizeof(TopkParameter));
-  topk_param->op_parameter_.type_ = primitive->value_type();
+  topk_param->op_parameter_.type_ = schema::PrimitiveType_TopKFusion;
 
   topk_param->k_ = topk_prim->k();
   topk_param->sorted_ = topk_prim->sorted();

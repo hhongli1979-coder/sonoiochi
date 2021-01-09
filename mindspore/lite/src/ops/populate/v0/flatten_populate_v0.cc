@@ -14,21 +14,19 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 
 namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateFlattenParameter(const void *prim) {
-  auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
   OpParameter *flatten_param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (flatten_param == nullptr) {
     MS_LOG(ERROR) << "malloc FlattenParameter failed.";
     return nullptr;
   }
   memset(flatten_param, 0, sizeof(OpParameter));
-  flatten_param->type_ = primitive->value_type();
+  flatten_param->type_ = schema::PrimitiveType_Flatten;
   return reinterpret_cast<OpParameter *>(flatten_param);
 }
 }  // namespace

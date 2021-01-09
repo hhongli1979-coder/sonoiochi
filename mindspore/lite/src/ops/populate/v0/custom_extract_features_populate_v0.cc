@@ -14,21 +14,24 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 
 namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateExtractFeaturesParameter(const void *prim) {
-  auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
   OpParameter *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << "new OpParameter failed.";
     return nullptr;
   }
   memset(param, 0, sizeof(OpParameter));
-  param->type_ = primitive->value_type();
+  auto type = reinterpret_cast<const schema::v0::Primitive *>(prim)->value_type();
+  if (type == schema::v0::PrimitiveType_CustomExtractFeatures) {
+    param->type_ = schema::PrimitiveType_CustomExtractFeatures;
+  } else {
+    param->type_ = type;
+  }
   return param;
 }
 }  // namespace

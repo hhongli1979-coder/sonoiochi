@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/softmax_parameter.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateSoftmaxParameter(const void *prim) {
     return nullptr;
   }
   memset(softmax_param, 0, sizeof(SoftmaxParameter));
-  softmax_param->op_parameter_.type_ = primitive->value_type();
+  softmax_param->op_parameter_.type_ = schema::PrimitiveType_Softmax;
   softmax_param->axis_ = softmax_prim->axis();
   return reinterpret_cast<OpParameter *>(softmax_param);
 }

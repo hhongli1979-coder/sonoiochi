@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32_grad/binary_cross_entropy_grad.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateBinaryCrossEntropyGradParameter(const void *prim) {
     return nullptr;
   }
   memset(bce_param, 0, sizeof(BinaryCrossEntropyGradParameter));
-  bce_param->op_parameter_.type_ = primitive->value_type();
+  bce_param->op_parameter_.type_ = schema::PrimitiveType_BinaryCrossEntropyGrad;
 
   bce_param->reduction = binary_cross_entropy_grad_prim->reduction();
   return reinterpret_cast<OpParameter *>(bce_param);

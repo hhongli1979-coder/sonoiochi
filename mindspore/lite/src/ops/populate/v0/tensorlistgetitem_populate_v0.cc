@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/tensorlist_parameter.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateTensorListGetItemParameter(const void *prim) {
     return nullptr;
   }
   memset(getItem_param, 0, sizeof(TensorListParameter));
-  getItem_param->op_parameter_.type_ = primitive->value_type();
+  getItem_param->op_parameter_.type_ = schema::PrimitiveType_TensorListGetItem;
   getItem_param->element_dtype_ = (TypeId)tensorList_prim->elementDType();
   return reinterpret_cast<OpParameter *>(getItem_param);
 }

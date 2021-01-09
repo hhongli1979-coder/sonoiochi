@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/crop_parameter.h"
 
@@ -36,7 +35,7 @@ OpParameter *PopulateCropParameter(const void *prim) {
     return nullptr;
   }
   memset(crop_param, 0, sizeof(CropParameter));
-  crop_param->op_parameter_.type_ = primitive->value_type();
+  crop_param->op_parameter_.type_ = schema::PrimitiveType_Crop;
   crop_param->axis_ = crop_prim->axis();
   crop_param->offset_size_ = param_offset->size();
   for (size_t i = 0; i < param_offset->size(); ++i) {

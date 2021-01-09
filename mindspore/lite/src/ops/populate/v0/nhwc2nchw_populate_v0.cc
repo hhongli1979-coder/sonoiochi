@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/common/common.h"
 #include "nnacl/transpose.h"
@@ -23,14 +22,13 @@ namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateNhwc2NchwParameter(const void *prim) {
-  auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
   TransposeParameter *parameter = reinterpret_cast<TransposeParameter *>(malloc(sizeof(TransposeParameter)));
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "malloc OpParameter failed.";
     return nullptr;
   }
   memset(parameter, 0, sizeof(OpParameter));
-  parameter->op_parameter_.type_ = primitive->value_type();
+  parameter->op_parameter_.type_ = schema::PrimitiveType_Transpose;
   parameter->num_axes_ = 4;
   parameter->perm_[0] = 0;
   parameter->perm_[1] = 3;

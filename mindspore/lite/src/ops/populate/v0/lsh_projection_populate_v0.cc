@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/lsh_projection_parameter.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateLshProjectionParameter(const void *prim) {
     return nullptr;
   }
   memset(lsh_project_param, 0, sizeof(LshProjectionParameter));
-  lsh_project_param->op_parameter_.type_ = primitive->value_type();
+  lsh_project_param->op_parameter_.type_ = schema::PrimitiveType_LshProjection;
 
   lsh_project_param->lsh_type_ = lsh_projection_prim->type();
   return reinterpret_cast<OpParameter *>(lsh_project_param);

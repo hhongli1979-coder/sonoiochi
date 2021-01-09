@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/skip_gram_fp32.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateSkipGramParameter(const void *prim) {
     return nullptr;
   }
   memset(skipGramParameter, 0, sizeof(SkipGramParameter));
-  skipGramParameter->op_parameter_.type_ = primitive->value_type();
+  skipGramParameter->op_parameter_.type_ = schema::PrimitiveType_SkipGram;
 
   skipGramParameter->ngram_size = skip_gram_prim->ngramSize();
   skipGramParameter->max_skip_size = skip_gram_prim->maxSkipSize();

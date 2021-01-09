@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/l2_norm_parameter.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateL2NormParameter(const void *prim) {
     return nullptr;
   }
   memset(l2_norm_parameter, 0, sizeof(L2NormParameter));
-  l2_norm_parameter->op_parameter_.type_ = primitive->value_type();
+  l2_norm_parameter->op_parameter_.type_ = schema::PrimitiveType_L2NormalizeFusion;
 
   MS_ASSERT(l2_norm_prim != nullptr);
   auto axis_vec = l2_norm_prim->axis();

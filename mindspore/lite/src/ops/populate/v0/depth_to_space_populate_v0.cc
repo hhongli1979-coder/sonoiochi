@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/depth_to_space_parameter.h"
 
@@ -33,7 +32,7 @@ OpParameter *PopulateDepthToSpaceParameter(const void *prim) {
   }
   memset(depth_space_param, 0, sizeof(DepthToSpaceParameter));
 
-  depth_space_param->op_parameter_.type_ = primitive->value_type();
+  depth_space_param->op_parameter_.type_ = schema::PrimitiveType_DepthToSpace;
   depth_space_param->block_size_ = depth_to_space_prim->blockSize();
   return reinterpret_cast<OpParameter *>(depth_space_param);
 }

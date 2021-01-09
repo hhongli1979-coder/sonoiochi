@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/stack_parameter.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateStackParameter(const void *prim) {
   }
   memset(stack_param, 0, sizeof(StackParameter));
 
-  stack_param->op_parameter_.type_ = primitive->value_type();
+  stack_param->op_parameter_.type_ = schema::PrimitiveType_Stack;
   stack_param->axis_ = stack_prim->axis();
   return reinterpret_cast<OpParameter *>(stack_param);
 }

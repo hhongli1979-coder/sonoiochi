@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/fill_fp32.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateFillParameter(const void *prim) {
     return nullptr;
   }
   memset(fill_param, 0, sizeof(FillParameter));
-  fill_param->op_parameter_.type_ = primitive->value_type();
+  fill_param->op_parameter_.type_ = schema::PrimitiveType_Fill;
   auto flatDims = fill_prim->dims();
   fill_param->num_dims_ = flatDims->size();
   int i = 0;

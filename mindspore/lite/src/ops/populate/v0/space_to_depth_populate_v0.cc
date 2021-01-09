@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/space_to_depth_fp32.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateSpaceToDepthParameter(const void *prim) {
     return nullptr;
   }
   memset(space_depth_param, 0, sizeof(SpaceToDepthParameter));
-  space_depth_param->op_parameter_.type_ = primitive->value_type();
+  space_depth_param->op_parameter_.type_ = schema::PrimitiveType_SpaceToDepth;
   space_depth_param->block_size_ = space_to_depth_prim->blockSize();
   if (space_to_depth_prim->format() != schema::v0::Format::Format_NHWC) {
     MS_LOG(ERROR) << "Currently only NHWC format is supported.";

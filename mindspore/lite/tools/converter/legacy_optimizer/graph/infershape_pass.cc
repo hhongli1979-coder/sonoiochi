@@ -192,7 +192,7 @@ STATUS InferShapePass::Run(MetaGraphT *graph) {
       return RET_ERROR;
     }
     parameter->infer_flag_ = !infer_shape_interrupt;
-    auto infer_shape_func = lite::InferManager::GetInstance()->GetInferShapeFunc(prim->value_type(), SCHEMA_CUR);
+    auto infer_shape_func = lite::InferManager::GetInstance()->GetInferShapeFunc(prim->value_type());
     if (infer_shape_func == nullptr) {
       fbb.Clear();
       MS_LOG(ERROR) << "infershape func get nullptr.";

@@ -44,6 +44,20 @@ const char *PrimitiveTypeName(int type) {
 
 int GenPrimVersionKey(int primitive_type, int schema_version) { return primitive_type * 1000 + schema_version; }
 
+bool IsPartialNode(const void *primitive) {
+  int schema_version = VersionManager::GetInstance()->GetSchemaVersion();
+  if (schema_version == SCHEMA_CUR) {
+    return reinterpret_cast<const schema::Primitive *>(primitive)->value_type() == schema::PrimitiveType_Partial;
+  }
+#ifdef ENABLE_V0
+  if (schema_version == SCHEMA_V0) {
+    return reinterpret_cast<const schema::v0::Primitive *>(primitive)->value_type() ==
+           schema::v0::PrimitiveType_Partial;
+  }
+#endif
+  return false;
+}
+
 int GetPartialGraphIndex(const void *primitive) {
   int index = -1;
   int schema_version = VersionManager::GetInstance()->GetSchemaVersion();

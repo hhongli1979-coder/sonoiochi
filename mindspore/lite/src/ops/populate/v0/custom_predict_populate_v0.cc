@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/predict_parameter.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateCustomPredictParameter(const void *prim) {
     return nullptr;
   }
   memset(param, 0, sizeof(PredictParameter));
-  param->op_parameter_.type_ = primitive->value_type();
+  param->op_parameter_.type_ = schema::PrimitiveType_CustomPredict;
 
   param->output_num = custom_predict_prim->outputNum();
   param->weight_threshold = custom_predict_prim->weightThreshold();

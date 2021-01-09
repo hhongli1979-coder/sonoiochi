@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/pad_parameter.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulatePadParameter(const void *prim) {
     return nullptr;
   }
   memset(pad_param, 0, sizeof(PadParameter));
-  pad_param->op_parameter_.type_ = primitive->value_type();
+  pad_param->op_parameter_.type_ = schema::PrimitiveType_PadFusion;
 
   pad_param->pad_mode_ = pad_prim->paddingMode();
   pad_param->constant_value_ = pad_prim->constantValue();

@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/unsqueeze_fp32.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateUnsqueezeParameter(const void *prim) {
     return nullptr;
   }
   memset(unsqueeze_param, 0, sizeof(UnsqueezeParameter));
-  unsqueeze_param->op_parameter_.type_ = primitive->value_type();
+  unsqueeze_param->op_parameter_.type_ = schema::PrimitiveType_Unsqueeze;
   auto flatAxis = unsqueeze_prim->axis();
   unsqueeze_param->num_dim_ = flatAxis->size();
   int i = 0;

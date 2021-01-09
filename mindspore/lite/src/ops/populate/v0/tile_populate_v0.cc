@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/tile_fp32.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateTileParameter(const void *prim) {
     return nullptr;
   }
   memset(tile_param, 0, sizeof(TileParameter));
-  tile_param->op_parameter_.type_ = primitive->value_type();
+  tile_param->op_parameter_.type_ = schema::PrimitiveType_TileFusion;
 #ifdef SUPPORT_TRAIN
   auto multiples = tile_prim->multiples();
   tile_param->in_dim_ = multiples->size();

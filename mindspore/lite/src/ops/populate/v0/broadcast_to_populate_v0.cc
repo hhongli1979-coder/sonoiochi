@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/broadcast_to_fp32.h"
 
@@ -32,7 +31,7 @@ OpParameter *PopulateBroadcastToParameter(const void *prim) {
   }
   memset(broadcast_param, 0, sizeof(BroadcastToParameter));
 
-  broadcast_param->op_parameter_.type_ = primitive->value_type();
+  broadcast_param->op_parameter_.type_ = schema::PrimitiveType_BroadcastTo;
   auto dst_shape = broadcast_to_prim->dst_shape();
   broadcast_param->shape_size_ = dst_shape->size();
   for (size_t i = 0; i < broadcast_param->shape_size_; ++i) {

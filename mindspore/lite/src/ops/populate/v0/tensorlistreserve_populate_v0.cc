@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/tensorlist_parameter.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateTensorListReserveParameter(const void *prim) {
     return nullptr;
   }
   memset(reserve_param, 0, sizeof(TensorListParameter));
-  reserve_param->op_parameter_.type_ = primitive->value_type();
+  reserve_param->op_parameter_.type_ = schema::PrimitiveType_TensorListReserve;
   reserve_param->element_dtype_ = (TypeId)tensorList_prim->elementDType();
   return reinterpret_cast<OpParameter *>(reserve_param);
 }

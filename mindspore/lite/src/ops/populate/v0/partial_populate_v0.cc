@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 
 namespace mindspore {
@@ -34,7 +33,7 @@ OpParameter *PopulatePartialParameter(const void *prim) {
     return nullptr;
   }
   memset(partial_parameter, 0, sizeof(PartialParameter));
-  partial_parameter->op_parameter_.type_ = primitive->value_type();
+  partial_parameter->op_parameter_.type_ = schema::PrimitiveType_Partial;
 
   partial_parameter->sub_graph_index_ = partial_prim->subGraphIndex();
 

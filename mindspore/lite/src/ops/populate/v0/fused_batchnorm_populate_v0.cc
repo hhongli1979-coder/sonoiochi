@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/batchnorm_parameter.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateFusedBatchNormParameter(const void *prim) {
     return nullptr;
   }
   memset(batch_norm_param, 0, sizeof(BatchNormParameter));
-  batch_norm_param->op_parameter_.type_ = primitive->value_type();
+  batch_norm_param->op_parameter_.type_ = schema::PrimitiveType_FusedBatchNorm;
 
   batch_norm_param->epsilon_ = fused_batchnorm_prim->epsilon();
   batch_norm_param->momentum_ = fused_batchnorm_prim->momentum();

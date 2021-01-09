@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/concat_parameter.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateConcatParameter(const void *prim) {
     return nullptr;
   }
   memset(concat_param, 0, sizeof(ConcatParameter));
-  concat_param->op_parameter_.type_ = primitive->value_type();
+  concat_param->op_parameter_.type_ = schema::PrimitiveType_Concat;
 
   concat_param->axis_ = concat_prim->axis();
   return reinterpret_cast<OpParameter *>(concat_param);

@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/fp32/one_hot_fp32.h"
 
@@ -30,7 +29,7 @@ OpParameter *PopulateOneHotParameter(const void *prim) {
     return nullptr;
   }
   memset(one_hot_param, 0, sizeof(OneHotParameter));
-  one_hot_param->op_parameter_.type_ = primitive->value_type();
+  one_hot_param->op_parameter_.type_ = schema::PrimitiveType_OneHot;
 
   if (one_hot_prim == nullptr) {
     free(one_hot_param);

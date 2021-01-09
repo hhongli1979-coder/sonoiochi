@@ -272,29 +272,29 @@ int KernelRegistry::GetCreatorFuncIndex(const kernel::KernelKey desc, OpParamete
   int device_index = static_cast<int>(desc.arch) - kKernelArch_MIN;
   int dType_index = static_cast<int>(desc.data_type) - kNumberTypeBegin;
   int op_index = static_cast<int>(desc.type);
-  if (VersionManager::GetInstance()->GetSchemaVersion() == SCHEMA_V0) {
-    auto iter = g_type_v0_to_cur_.find(op_index);
-    if (iter != g_type_v0_to_cur_.end()) {
-      op_index = iter->second;
-    } else if (op_index == schema::v0::PrimitiveType_Pooling) {
-      auto param = reinterpret_cast<PoolingParameter *>(parameter);
-      switch (param->pool_mode_) {
-        case PoolMode_AvgPool:
-          op_index = schema::PrimitiveType_AvgPoolFusion;
-          break;
-        case PoolMode_MaxPool:
-          op_index = schema::PrimitiveType_MaxPoolFusion;
-          break;
-        case PoolMode_No:
-        default:
-          MS_LOG(ERROR) << "invalid pool mode:" << param->pool_mode_;
-          break;
-      }
-    } else {
-      MS_LOG(ERROR) << "Can not find v0 primitive type: " << op_index;
-      return -1;
-    }
-  }
+  // if (VersionManager::GetInstance()->GetSchemaVersion() == SCHEMA_V0) {
+  //   auto iter = g_type_v0_to_cur_.find(op_index);
+  //   if (iter != g_type_v0_to_cur_.end()) {
+  //     op_index = iter->second;
+  //   } else if (op_index == schema::v0::PrimitiveType_Pooling) {
+  //     auto param = reinterpret_cast<PoolingParameter *>(parameter);
+  //     switch (param->pool_mode_) {
+  //       case PoolMode_AvgPool:
+  //         op_index = schema::PrimitiveType_AvgPoolFusion;
+  //         break;
+  //       case PoolMode_MaxPool:
+  //         op_index = schema::PrimitiveType_MaxPoolFusion;
+  //         break;
+  //       case PoolMode_No:
+  //       default:
+  //         MS_LOG(ERROR) << "invalid pool mode:" << param->pool_mode_;
+  //         break;
+  //     }
+  //   } else {
+  //     MS_LOG(ERROR) << "Can not find v0 primitive type: " << op_index;
+  //     return -1;
+  //   }
+  // }
   index = device_index * data_type_length_ * op_type_length_ + dType_index * op_type_length_ + op_index;
   return index;
 }

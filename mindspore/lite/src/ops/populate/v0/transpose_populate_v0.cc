@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/transpose.h"
 
@@ -31,7 +30,7 @@ OpParameter *PopulateTransposeParameter(const void *prim) {
   }
   memset(transpose_param, 0, sizeof(TransposeParameter));
 
-  transpose_param->op_parameter_.type_ = primitive->value_type();
+  transpose_param->op_parameter_.type_ = schema::PrimitiveType_Transpose;
   auto perm_vector_ = transpose_prim->perm();
   int i = 0;
   for (auto iter = perm_vector_->begin(); iter != perm_vector_->end(); iter++) {
