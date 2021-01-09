@@ -40,7 +40,7 @@ TEST_F(TestFullConnection, test_full_connection_1) {
   auto tensor_2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{2, 3});
   auto abstract = op->Infer({tensor_1->ToAbstract(), tensor_2->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
-  EXPECT_EQ(abstract->isa<abstract::AbstractTuple>(), true);
+  EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape_ptr);
   EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
@@ -54,7 +54,7 @@ TEST_F(TestFullConnection, test_full_connection_1) {
   MS_EXCEPTION_IF_NULL(tensor_type);
   auto data_type = tensor_type->element();
   MS_EXCEPTION_IF_NULL(data_type);
-  EXPECT_EQ(data_type->type_id(), kNumberTypeFloat16);
+  EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
   EXPECT_EQ(shape_vec.size(), 2);
   EXPECT_EQ(shape_vec[0], 2);
   EXPECT_EQ(shape_vec[1], 2);
