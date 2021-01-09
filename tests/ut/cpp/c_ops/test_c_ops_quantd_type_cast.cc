@@ -37,8 +37,6 @@ quantd_type_cast->Init(1, 1);
 EXPECT_EQ(quantd_type_cast->get_src_t(), 1);
 EXPECT_EQ(quantd_type_cast->get_dst_t(), 1);
 auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt64, std::vector<int64_t>{4, 3});
-MS_EXCEPTION_IF_NULL(y);
-MS_EXCEPTION_IF_NULL(x);
 auto abstract = quantd_type_cast->Infer({input0->ToAbstract()});
 MS_EXCEPTION_IF_NULL(abstract);
 EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
