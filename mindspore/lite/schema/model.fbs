@@ -227,7 +227,7 @@ union PrimitiveType {
     FftImag,
     SGD,
     Adam,
-    GroupConv2DGradInput,
+    // GroupConv2DGradInput,
     Loop,
     NonMaxSuppression,
     InstanceNorm,

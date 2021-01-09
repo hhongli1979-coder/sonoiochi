@@ -294,41 +294,41 @@ OpParameter *PopulateConvolutionGradInputParameter(const void *prim) {
   return reinterpret_cast<OpParameter *>(param);
 }
 
-OpParameter *PopulateGroupConvolutionGradInputParameter(const void *prim) {
-  ConvParameter *param = reinterpret_cast<ConvParameter *>(malloc(sizeof(ConvParameter)));
-  if (param == nullptr) {
-    MS_LOG(ERROR) << "new Param for conv grad filter failed.";
-    return nullptr;
-  }
-  auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_GroupConv2DGradInput();
-  param->op_parameter_.type_ = primitive->value_type();
-
-  param->kernel_h_ = value->kernel_size()->Get(0);
-  param->kernel_w_ = value->kernel_size()->Get(1);
-  param->stride_h_ = value->stride()->Get(0);
-  param->stride_w_ = value->stride()->Get(1);
-  param->dilation_h_ = value->dilation()->Get(0);
-  param->dilation_w_ = value->dilation()->Get(1);
-  param->pad_u_ = value->pad_list()->Get(0);
-  param->pad_d_ = value->pad_list()->Get(1);
-  param->pad_l_ = value->pad_list()->Get(2);
-  param->pad_r_ = value->pad_list()->Get(3);
-  param->group_ = value->group();
-  param->act_type_ = ActType_No;
-  switch (value->activation_type()) {
-    case schema::ActivationType_RELU:
-      param->act_type_ = ActType_Relu;
-      break;
-    case schema::ActivationType_RELU6:
-      param->act_type_ = ActType_Relu6;
-      break;
-    default:
-      break;
-  }
-
-  return reinterpret_cast<OpParameter *>(param);
-}
+// OpParameter *PopulateGroupConvolutionGradInputParameter(const void *prim) {
+//  ConvParameter *param = reinterpret_cast<ConvParameter *>(malloc(sizeof(ConvParameter)));
+//  if (param == nullptr) {
+//    MS_LOG(ERROR) << "new Param for conv grad filter failed.";
+//    return nullptr;
+//  }
+//  auto primitive = static_cast<const schema::Primitive *>(prim);
+//  auto value = primitive->value_as_GroupConv2DGradInput();
+//  param->op_parameter_.type_ = primitive->value_type();
+//
+//  param->kernel_h_ = value->kernel_size()->Get(0);
+//  param->kernel_w_ = value->kernel_size()->Get(1);
+//  param->stride_h_ = value->stride()->Get(0);
+//  param->stride_w_ = value->stride()->Get(1);
+//  param->dilation_h_ = value->dilation()->Get(0);
+//  param->dilation_w_ = value->dilation()->Get(1);
+//  param->pad_u_ = value->pad_list()->Get(0);
+//  param->pad_d_ = value->pad_list()->Get(1);
+//  param->pad_l_ = value->pad_list()->Get(2);
+//  param->pad_r_ = value->pad_list()->Get(3);
+//  param->group_ = value->group();
+//  param->act_type_ = ActType_No;
+//  switch (value->activation_type()) {
+//    case schema::ActivationType_RELU:
+//      param->act_type_ = ActType_Relu;
+//      break;
+//    case schema::ActivationType_RELU6:
+//      param->act_type_ = ActType_Relu6;
+//      break;
+//    default:
+//      break;
+//  }
+//
+//  return reinterpret_cast<OpParameter *>(param);
+//}
 
 OpParameter *PopulatePowerGradParameter(const void *prim) {
   PowerParameter *power_param = reinterpret_cast<PowerParameter *>(malloc(sizeof(PowerParameter)));
@@ -446,8 +446,9 @@ void PopulateTrainParameters() {
                                                    PopulateConvolutionGradFilterParameter, lite::SCHEMA_CUR);
   lite::Registry Conv2DGradInputParameterRegistry(schema::PrimitiveType_Conv2DBackpropInputFusion,
                                                   PopulateConvolutionGradInputParameter, lite::SCHEMA_CUR);
-  lite::Registry GroupConv2DGradInputParameterRegistry(schema::PrimitiveType_GroupConv2DGradInput,
-                                                       PopulateGroupConvolutionGradInputParameter, lite::SCHEMA_CUR);
+  //  lite::Registry GroupConv2DGradInputParameterRegistry(schema::PrimitiveType_GroupConv2DGradInput,
+  //                                                       PopulateGroupConvolutionGradInputParameter,
+  //                                                       lite::SCHEMA_CUR);
   lite::Registry PoolingParameterRegistry(schema::PrimitiveType_PoolingGrad, PopulatePoolingGradParameter,
                                           lite::SCHEMA_CUR);
   lite::Registry PowerGradParameterRegistry(schema::PrimitiveType_PowerGrad, PopulatePowerGradParameter,
