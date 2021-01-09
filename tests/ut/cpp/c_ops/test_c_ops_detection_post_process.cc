@@ -45,9 +45,9 @@ TEST_F(TestDetectionPostProcess, test_detection_post_process) {
   auto shape = shape_ptr->cast<abstract::TupleShapePtr>();
   MS_EXCEPTION_IF_NULL(shape);
   auto shape_vec = shape->shape();
-  EXPECT_EQ(shape_vec.size(), 3);
+  EXPECT_EQ(shape_vec.size(), 4);
   auto shape1 = shape_vec[0]->cast<abstract::ShapePtr>()->shape();
-  EXPECT_EQ(shape1.size(), 4);
+  EXPECT_EQ(shape1.size(), 3);
   EXPECT_EQ(shape1[0], 1);
   EXPECT_EQ(shape1[1], 9);
   EXPECT_EQ(shape1[2], 4);
