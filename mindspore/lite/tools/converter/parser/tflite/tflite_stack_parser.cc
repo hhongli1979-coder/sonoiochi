@@ -43,7 +43,6 @@ mindspore::PrimitiveC *TfliteStackParser::Parse(const std::unique_ptr<tflite::Op
     return nullptr;
   }
   prim->set_axis({tflite_attr->axis});
-  prim->set_n(tflite_attr->values_count);
 
   return prim;
 }

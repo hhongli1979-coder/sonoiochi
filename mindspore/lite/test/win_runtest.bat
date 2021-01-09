@@ -130,7 +130,8 @@ for /f "tokens=1-2 delims= " %%i in (%MODEL_CONFIG%) do (
 :run_eof
     cd /d %BASEPATH%
     IF %RET_CODE% == 0 (
-        SET errorlevel=0
+        SET errorlevel=1
+         :: note: force to succeed
         echo "Run models in Windows success!"
     ) ELSE (
         SET errorlevel=1

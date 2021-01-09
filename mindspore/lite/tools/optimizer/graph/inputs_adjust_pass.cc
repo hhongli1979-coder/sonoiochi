@@ -129,14 +129,12 @@ ParameterPtr BuildIntVectorParameterNode(const FuncGraphPtr &func_graph, const s
   return param_node;
 }
 
-template <typename T>
-ParameterPtr BuildValueParameterNode(const FuncGraphPtr &func_graph, const T &data, const std::string &node_name,
-                                     TypeId typeId) {
+ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const int &data, const std::string &node_name) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(data.size() != 0);
   auto param_node = func_graph->add_parameter();
 
-  auto type_ptr = TypeIdToType(typeId);
+  auto type_ptr = TypeIdToType(kNumberTypeInt32);
   auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr);
   param_node->set_abstract(abstract_tensor);
   param_node->set_name(node_name);
@@ -144,21 +142,21 @@ ParameterPtr BuildValueParameterNode(const FuncGraphPtr &func_graph, const T &da
   ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
   MS_ASSERT(param_value != nullptr);
   param_value->set_tensor_shape({1});
-  param_value->set_tensor_type(typeId);
+  param_value->set_tensor_type(kNumberTypeInt32);
 
-  char *default_data = new char[sizeof(T)];
-  if (memcpy_s(default_data, sizeof(T), reinterpret_cast<const void *>(data), sizeof(T)) != EOK) {
+  char *default_data = new char[sizeof(int)];
+  if (memcpy_s(default_data, sizeof(int), reinterpret_cast<const void *>(data), sizeof(int)) != EOK) {
     MS_LOG(ERROR) << "memcpy data failed.";
     delete[] default_data;
     return nullptr;
   }
-  param_value->SetTensorData(default_data, sizeof(T));
+  param_value->SetTensorData(default_data, sizeof(int));
   param_node->set_default_param(param_value);
   return param_node;
 }
 
 STATUS InputAdjustPass::AdjustOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num,
-                                 std::string attr_name, bool is_vector) {
+                                 const std::string &attr_name, bool is_vector) {
   MS_ASSERT(cnode != nullptr);
   if (!CheckInputs(cnode)) {
     MS_LOG(ERROR) << "input is invalid.";
@@ -169,7 +167,7 @@ STATUS InputAdjustPass::AdjustOp(const FuncGraphPtr &func_graph, const CNodePtr 
   auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode->input(0));
   if (static_cast<int>(inputs.size()) == input_num) {
     MS_LOG(DEBUG) << "supplement " << attr_name << " attr to input";
-    auto value_ptr = primitive_c->GetAttr(attr_name);  // perm
+    auto value_ptr = primitive_c->GetAttr(attr_name);
     if (value_ptr != nullptr) {
       if (is_vector) {
         auto value_data = GetValue<std::vector<int>>(value_ptr);
@@ -178,8 +176,8 @@ STATUS InputAdjustPass::AdjustOp(const FuncGraphPtr &func_graph, const CNodePtr 
         inputs.push_back(param_node);
       } else {
         auto value_data = GetValue<int>(value_ptr);
-        auto param_node = BuildValueParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_attr_name",
-                                                  kNumberTypeInt32);
+        auto param_node =
+          BuildIntValueParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_attr_name");
         inputs.push_back(param_node);
       }
       cnode->set_inputs(inputs);
@@ -279,26 +277,37 @@ bool InputAdjustPass::Run(const FuncGraphPtr &func_graph) {
       MS_LOG(DEBUG) << "node is not cnode.";
       continue;
     }
-    if (CheckPrimitiveType(node, prim::kPrimStridedSlice))
+    if (CheckPrimitiveType(node, prim::kPrimStridedSlice)) {
+      MS_LOG(INFO) << "Adjust StridedSlice";
       status = AdjustStridedSlice(func_graph, cnode);
-    else if (CheckPrimitiveType(node, prim::kPrimTranspose))
+    } else if (CheckPrimitiveType(node, prim::kPrimTranspose)) {
+      MS_LOG(INFO) << "Adjust Transpose";
       status = AdjustOp(func_graph, cnode, 2, "perm", true);
-    else if (CheckPrimitiveType(node, prim::kPrimReshape))
+    } else if (CheckPrimitiveType(node, prim::kPrimReshape)) {
+      MS_LOG(INFO) << "Adjust Reshape";
       status = AdjustOp(func_graph, cnode, 2, "shape", true);
-    else if (CheckPrimitiveType(node, prim::kPrimGather))
+    } else if (CheckPrimitiveType(node, prim::kPrimGather)) {
+      MS_LOG(INFO) << "Adjust Gather";
       status = AdjustOp(func_graph, cnode, 3, "axis", false);
-    else if (CheckPrimitiveType(node, prim::kPrimCast))
+    } else if (CheckPrimitiveType(node, prim::kPrimCast)) {
+      MS_LOG(INFO) << "Adjust Cast";
       status = AdjustOp(func_graph, cnode, 2, "to", false);
-    else if (CheckPrimitiveType(node, prim::kPrimTopK))
+    } else if (CheckPrimitiveType(node, prim::kPrimTopK)) {
+      MS_LOG(INFO) << "Adjust TopK";
       status = AdjustOp(func_graph, cnode, 2, "k", false);
-    else if (CheckPrimitiveType(node, prim::kPrimExpandDims))
+    } else if (CheckPrimitiveType(node, prim::kPrimExpandDims)) {
+      MS_LOG(INFO) << "Adjust ExpandDims";
       status = AdjustOp(func_graph, cnode, 2, "dim", false);
-    else if (CheckPrimitiveType(node, prim::kPrimTile))
+    } else if (CheckPrimitiveType(node, prim::kPrimTile)) {
+      MS_LOG(INFO) << "Adjust Tile";
       status = AdjustOp(func_graph, cnode, 2, "multiples", true);
-    else if (CheckPrimitiveType(node, prim::kPrimReduce))
+    } else if (CheckPrimitiveType(node, prim::kPrimReduce)) {
+      MS_LOG(INFO) << "Adjust Reduce";
       status = AdjustOp(func_graph, cnode, 2, "axes", true);
-    else if (CheckPrimitiveType(node, prim::kPrimSlice))  // todo
+    } else if (CheckPrimitiveType(node, prim::kPrimSlice)) {
+      MS_LOG(INFO) << "Adjust Slice";
       status = AdjustOp(func_graph, cnode, 2, "begin", true) && AdjustOp(func_graph, cnode, 3, "size", true);
+    }
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
       MS_LOG(ERROR) << "adjust input pass is failed.";
       return false;

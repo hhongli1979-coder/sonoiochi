@@ -32,7 +32,7 @@ void Split::set_axis(const int64_t axis) { this->AddAttr(kAxis, MakeValue(axis))
 void Split::set_output_num(const int64_t output_num) { this->AddAttr(kOutputNum, MakeValue(output_num)); }
 
 std::vector<int64_t> Split::get_size_splits() const {
-  auto value_ptr = GetAttr(kAxis);
+  auto value_ptr = GetAttr(kSizeSplits);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 

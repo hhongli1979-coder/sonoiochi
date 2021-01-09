@@ -378,11 +378,7 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
         return RET_INFER_INVALID;
       }
     }
-    auto origin_primt = lite::GetPrimitiveT(cnode->input(0));
-    if (origin_primt == nullptr) {
-      MS_LOG(ERROR) << "origin_primt is nullptr";
-      return false;
-    }
+
     auto type = GetCNodeType(cnode);
 
     if (type == schema::PrimitiveType_Switch) {
@@ -453,7 +449,7 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
       //        // NOTE: wait implemetation of cloud-device
       //        return true;
     } else {
-      MS_LOG(ERROR) << "both lite_primc and ms_primc are nullptr";
+      MS_LOG(ERROR) << "primc is nullptr";
       // return false;
     }
   }

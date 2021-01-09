@@ -85,7 +85,6 @@ mindspore::PrimitiveC *TFConvParser::Parse(const tensorflow::NodeDef &tf_op,
     return nullptr;
   }
 
-  // note: set_pad_list is not set
   return primitive_c;
 }
 

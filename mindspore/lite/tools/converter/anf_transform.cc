@@ -104,10 +104,10 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
     }
   }
 
-  if (config->fmk == lite::converter::FmkType_TFLITE || config->fmk == lite::converter::FmkType_TF) {
-    auto while_pass = std::make_shared<opt::WhilePass>();
-    graph_pm->AddPass(while_pass);
-  }
+  //  if (config->fmk == lite::converter::FmkType_TFLITE || config->fmk == lite::converter::FmkType_TF) {
+  //    auto while_pass = std::make_shared<opt::WhilePass>();
+  //    graph_pm->AddPass(while_pass);
+  //  }
 
   // for now - training is not supporting fuse operations
   if (!config->trainModel) {

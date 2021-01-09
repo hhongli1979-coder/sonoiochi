@@ -31,7 +31,7 @@ class InputAdjustPass : public Pass {
   InputAdjustPass() : Pass("input_adjust") {}
   ~InputAdjustPass() override = default;
 
-  STATUS AdjustOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num, std::string attr_name,
+  STATUS AdjustOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num, const std::string &attr_name,
                   bool is_vector);
   STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
   bool Run(const FuncGraphPtr &func_graph) override;
@@ -39,9 +39,7 @@ class InputAdjustPass : public Pass {
 
 bool CheckInputs(const CNodePtr &cnode);
 
-template <typename T>
-ParameterPtr BuildValueParameterNode(const FuncGraphPtr &func_graph, const T &data, const std::string &node_name,
-                                     TypeId typeId);
+ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const int &data, const std::string &node_name);
 
 ParameterPtr BuildIntVectorParameterNode(const FuncGraphPtr &func_graph, const std::vector<int> &data,
                                          const std::string &node_name);
