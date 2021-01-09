@@ -137,9 +137,9 @@ AbstractBasePtr DetectionPostProcessInfer(const abstract::AnalysisEnginePtr &, c
   auto num_classes = detection_prim->get_num_classes();
   CheckAndConvertUtils::CheckInRange("scores_shape[2]", scores_shape[2], kIncludeBoth, {num_classes, num_classes + 1},
                                      prim_name);
-  CheckAndConvertUtils::Check("boxes_shape[1]", boxes_shape[2], kEqual, "scores_shape[1]", scores_shape[1], prim_name,
+  CheckAndConvertUtils::Check("boxes_shape[1]", boxes_shape[1], kEqual, "scores_shape[1]", scores_shape[1], prim_name,
                               ValueError);
-  CheckAndConvertUtils::Check("boxes_shape[1]", boxes_shape[2], kEqual, "anchors_shape[0]", anchors_shape[0], prim_name,
+  CheckAndConvertUtils::Check("boxes_shape[1]", boxes_shape[1], kEqual, "anchors_shape[0]", anchors_shape[0], prim_name,
                               ValueError);
 
   // Infer shape
