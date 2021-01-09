@@ -17,15 +17,15 @@
 #include "tools/converter/parser/tflite/tflite_reduce_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/reduce.h"
+#include "c_ops/fusion/reduce_fusion.h"
 
 namespace mindspore {
 namespace lite {
 mindspore::PrimitiveC *TfliteReduceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Reduce();
+  auto prim = new (std::nothrow) mindspore::ReduceFusion();
   if (prim == nullptr) {
-    MS_LOG(ERROR) << "new Reduce failed";
+    MS_LOG(ERROR) << "new ReduceFusion failed";
     return nullptr;
   }
 
@@ -37,9 +37,23 @@ mindspore::PrimitiveC *TfliteReduceParser::Parse(const std::unique_ptr<tflite::O
   }
   prim->set_keep_dims(tflite_attr->keep_dims);
 
-  //  return prim;
-  MS_LOG(ERROR) << "Reduce has not implemented";
-  return nullptr;
+  auto tflite_op_type = (tflite_model->operator_codes[tflite_op->opcode_index])->builtin_code;
+  if (tflite_op_type == tflite::BuiltinOperator_REDUCE_MAX) {
+    prim->set_mode(mindspore::ReduceMode::Reduce_Max);
+  } else if (tflite_op_type == tflite::BuiltinOperator_REDUCE_MIN) {
+    prim->set_mode(mindspore::ReduceMode::Reduce_Min);
+  } else if (tflite_op_type == tflite::BuiltinOperator_REDUCE_PROD) {
+    prim->set_mode(mindspore::ReduceMode::Reduce_Prod);
+  } else if (tflite_op_type == tflite::BuiltinOperator_SUM) {
+    prim->set_mode(mindspore::ReduceMode::Reduce_Sum);
+  } else if (tflite_op_type == tflite::BuiltinOperator_MEAN) {
+    prim->set_mode(mindspore::ReduceMode::Reduce_Mean);
+  } else {
+    MS_LOG(ERROR) << "unsupported reduce mode:" << tflite_op_type;
+    return nullptr;
+  }
+
+  return prim;
 }
 
 TfliteNodeRegister g_TfliteSumParser(tflite::BuiltinOperator_SUM, new TfliteReduceParser());
@@ -47,6 +61,5 @@ TfliteNodeRegister g_TfliteMeanParser(tflite::BuiltinOperator_MEAN, new TfliteRe
 TfliteNodeRegister g_TfliteReduceMaxParser(tflite::BuiltinOperator_REDUCE_MAX, new TfliteReduceParser());
 TfliteNodeRegister g_TfliteReduceMinParser(tflite::BuiltinOperator_REDUCE_MIN, new TfliteReduceParser());
 TfliteNodeRegister g_TfliteReduceProdParser(tflite::BuiltinOperator_REDUCE_PROD, new TfliteReduceParser());
-TfliteNodeRegister g_TfliteReduceAnyParser(tflite::BuiltinOperator_REDUCE_ANY, new TfliteReduceParser());
 }  // namespace lite
 }  // namespace mindspore

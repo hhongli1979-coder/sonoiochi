@@ -37,6 +37,9 @@ mindspore::PrimitiveC *OnnxSplitParser::Parse(const onnx::GraphProto &onnx_graph
       primitive_c->set_axis(onnx_node_attr.i());
     } else if (attribute_name == "split") {
       std::copy(onnx_node_attr.ints().begin(), onnx_node_attr.ints().end(), sizeSplits.begin());
+      //      for (auto sizeSplit : onnx_node_attr.ints()) {
+      //        sizeSplits.emplace_back(sizeSplit);
+      //      }
       primitive_c->set_size_splits(sizeSplits);
       primitive_c->set_output_num(onnx_node_attr.ints_size());
     }

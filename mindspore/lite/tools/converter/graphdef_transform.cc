@@ -147,9 +147,8 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     }
     formatTransOptimizer.AddPass(new (std::nothrow) FormatTransFusionPass());
     formatTransOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-    //    formatTransOptimizer.AddPass(new (std::nothrow) TransOpRemovePass());  // NOTE: it will cause a memory leak
-    //    error formatTransOptimizer.AddPass(new (std::nothrow) TransOpInsertPass());  // NOTE: it will cause a memory
-    //    leak error
+    formatTransOptimizer.AddPass(new (std::nothrow) TransOpRemovePass());
+    formatTransOptimizer.AddPass(new (std::nothrow) TransOpInsertPass());
     formatTransOptimizer.AddPass(new (std::nothrow) FormatTransFusionPass());
     formatTransOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
     formatTransOptimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
@@ -201,7 +200,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     auto old_nodes = GetGraphNodes();
     Optimizer tensorQuantOptimizer;
     tensorQuantOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-    //    tensorQuantOptimizer.AddPass(new (std::nothrow) InferShapePass());  // NOTE: not ready now
+    //        tensorQuantOptimizer.AddPass(new (std::nothrow) InferShapePass());  // NOTE: not ready now
     tensorQuantOptimizer.AddPass(new (std::nothrow) TensorQuantPass());
     tensorQuantOptimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
     status = tensorQuantOptimizer.Run(graphDefT);
@@ -225,7 +224,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     dTypeTransPass->SetOutputDataDType(ctx.outputDataType);
     quantNodeOptimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
     quantNodeOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-    quantNodeOptimizer.AddPass(new (std::nothrow) InferShapePass());  // NOTE: not ready now
+    //    quantNodeOptimizer.AddPass(new (std::nothrow) InferShapePass());  // NOTE: not ready now
     status = quantNodeOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
       MS_LOG(ERROR) << "Run quantNodeOptimizer graphPasses Failed";

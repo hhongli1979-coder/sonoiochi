@@ -242,6 +242,9 @@ OP_SCHEMA_DEF_END(Conv2dTransposeFusion)
 OP_SCHEMA_DEF(Cos)
 OP_SCHEMA_DEF_END(Cos)
 
+OP_SCHEMA_DEF(Constant)
+OP_SCHEMA_DEF_END(Constant)
+
 OP_SCHEMA_DEF(ConstantOfShape)
 OP_ATTR(data_type, long)
 OP_ATTR(value, [float])
@@ -604,6 +607,9 @@ OP_ATTR(start, long)
 OP_ATTR(limit, long)
 OP_ATTR_WITH_VALUE(delta, long, 1)
 OP_SCHEMA_DEF_END(Range)
+
+OP_SCHEMA_DEF(Reciprocal)
+OP_SCHEMA_DEF_END(Reciprocal)
 
 OP_SCHEMA_DEF(RealDiv)
 OP_SCHEMA_DEF_END(RealDiv)

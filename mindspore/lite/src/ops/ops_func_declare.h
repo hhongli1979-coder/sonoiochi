@@ -21,7 +21,6 @@
 #include "c_ops/abs.h"
 #include "c_ops/adam.h"
 #include "c_ops/add.h"
-#include "c_ops/add_fold.h"
 #include "c_ops/adder.h"
 #include "c_ops/addn.h"
 #include "c_ops/all.h"
@@ -36,7 +35,6 @@
 #include "c_ops/audio_spectrogram.h"
 #include "c_ops/avg_pool.h"
 #include "c_ops/batch_norm.h"
-#include "c_ops/batch_norm_fold.h"
 #include "c_ops/batch_to_space.h"
 #include "c_ops/batch_to_space_nd.h"
 #include "c_ops/bias_add.h"
@@ -52,9 +50,9 @@
 #include "c_ops/custom_predict.h"
 #include "c_ops/custom_extract_features.h"
 #include "c_ops/concat.h"
-#include "c_ops/control_depend.h"
 #include "c_ops/constant.h"
 #include "c_ops/constant_of_shape.h"
+#include "c_ops/control_depend.h"
 #include "c_ops/cos.h"
 #include "c_ops/crop.h"
 #include "c_ops/depth_to_space.h"
@@ -78,29 +76,28 @@
 #include "c_ops/floor_div.h"
 #include "c_ops/floor_mod.h"
 #include "c_ops/fused_batch_norm.h"
-#include "c_ops/gather_nd.h"
 #include "c_ops/gather.h"
+#include "c_ops/gather_nd.h"
 #include "c_ops/greater_equal.h"
 #include "c_ops/greater.h"
 #include "c_ops/hashtable_lookup.h"
 #include "c_ops/identity.h"
 #include "c_ops/instance_norm.h"
-#include "c_ops/lstm.h"
-#include "c_ops/lsh_projection.h"
 #include "c_ops/l2_normalize.h"
 #include "c_ops/layer_norm.h"
-#include "c_ops/less_equal.h"
-#include "c_ops/less.h"
 #include "c_ops/leaky_relu.h"
-#include "c_ops/logical_and.h"
-#include "c_ops/local_response_normalization.h"
-#include "c_ops/logical_not.h"
+#include "c_ops/less.h"
+#include "c_ops/less_equal.h"
 #include "c_ops/log.h"
+#include "c_ops/logical_and.h"
+#include "c_ops/logical_not.h"
 #include "c_ops/logical_or.h"
 #include "c_ops/logical_xor.h"
 #include "c_ops/loop.h"
 #include "c_ops/lp_normalization.h"
 #include "c_ops/lrn.h"
+#include "c_ops/lsh_projection.h"
+#include "c_ops/lstm.h"
 #include "c_ops/make_tuple.h"
 #include "c_ops/mat_mul.h"
 #include "c_ops/matrix_diag.h"
@@ -111,27 +108,27 @@
 #include "c_ops/minimum.h"
 #include "c_ops/mod.h"
 #include "c_ops/mul.h"
-#include "c_ops/mul_fold.h"
 #include "c_ops/neg.h"
 #include "c_ops/net_output.h"
 #include "c_ops/non_max_suppression.h"
 #include "c_ops/not_equal.h"
 #include "c_ops/one_hot.h"
 #include "c_ops/ones_like.h"
-#include "c_ops/onnx_int8_dequantize.h"
-#include "c_ops/onnx_int8_quantize.h"
 #include "c_ops/pad.h"
 #include "c_ops/permute.h"
 #include "c_ops/power.h"
 #include "c_ops/prelu.h"
 #include "c_ops/prior_box.h"
+#include "c_ops/proposal.h"
 #include "c_ops/quantd_type_cast.h"
-#include "c_ops/reshape.h"
-#include "c_ops/resize.h"
 #include "c_ops/range.h"
 #include "c_ops/rank.h"
 #include "c_ops/real_div.h"
-#include "c_ops/resize_bilinear.h"
+#include "c_ops/reciprocal.h"
+#include "c_ops/reduce.h"
+#include "c_ops/relu6.h"
+#include "c_ops/reshape.h"
+#include "c_ops/resize.h"
 #include "c_ops/return.h"
 #include "c_ops/reverse_sequence.h"
 #include "c_ops/reverse_v2.h"
@@ -173,8 +170,8 @@
 #include "c_ops/tensor_list_set_item.h"
 #include "c_ops/tensor_list_stack.h"
 #include "c_ops/tile.h"
-#include "c_ops/tuple_get_item.h"
 #include "c_ops/transpose.h"
+#include "c_ops/tuple_get_item.h"
 #include "c_ops/unique.h"
 #include "c_ops/unpack.h"
 #include "c_ops/unsqueeze.h"
@@ -203,11 +200,11 @@
 #include "c_ops/grad/smooth_l1_loss_grad.h"
 #include "c_ops/grad/sub_grad.h"
 #include "c_ops/fusion/activation.h"
-#include "c_ops/fusion/avg_pool_fusion.h"
 #include "c_ops/fusion/add_fusion.h"
 #include "c_ops/fusion/adder_fusion.h"
 #include "c_ops/fusion/arg_max_fusion.h"
 #include "c_ops/fusion/arg_min_fusion.h"
+#include "c_ops/fusion/avg_pool_fusion.h"
 #include "c_ops/fusion/conv2d_backprop_filter_fusion.h"
 #include "c_ops/fusion/conv2d_backprop_input_fusion.h"
 #include "c_ops/fusion/conv2d_fusion.h"
@@ -265,21 +262,22 @@ FUNC_MSOP2SCHEMAOP_DECLARE(BatchToSpaceND);
 FUNC_MSOP2SCHEMAOP_DECLARE(BiasAdd);
 FUNC_MSOP2SCHEMAOP_DECLARE(BiasGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(BinaryCrossEntropy);
-FUNC_MSOP2SCHEMAOP_DECLARE(BinaryCrossEntropyGrad);
+// FUNC_MSOP2SCHEMAOP_DECLARE(BinaryCrossEntropyGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(BNGrad);
-FUNC_MSOP2SCHEMAOP_DECLARE(Broadcast);
-FUNC_MSOP2SCHEMAOP_DECLARE(BroadcastTo);
+// FUNC_MSOP2SCHEMAOP_DECLARE(Broadcast);
+// FUNC_MSOP2SCHEMAOP_DECLARE(BroadcastTo);
 FUNC_MSOP2SCHEMAOP_DECLARE(Cast);
 FUNC_MSOP2SCHEMAOP_DECLARE(Ceil);
 FUNC_MSOP2SCHEMAOP_DECLARE(Clip);
 FUNC_MSOP2SCHEMAOP_DECLARE(Concat);
-FUNC_MSOP2SCHEMAOP_DECLARE(ControlDepend);
+FUNC_MSOP2SCHEMAOP_DECLARE(Constant);
+FUNC_MSOP2SCHEMAOP_DECLARE(ConstantOfShape);
+// FUNC_MSOP2SCHEMAOP_DECLARE(ControlDepend);
 FUNC_MSOP2SCHEMAOP_DECLARE(Conv2DBackpropFilterFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(Conv2DBackpropInputFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(Conv2DFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(Conv2dTransposeFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(Cos);
-FUNC_MSOP2SCHEMAOP_DECLARE(ConstantOfShape);
 FUNC_MSOP2SCHEMAOP_DECLARE(Crop);
 FUNC_MSOP2SCHEMAOP_DECLARE(CustomExtractFeatures);
 FUNC_MSOP2SCHEMAOP_DECLARE(CustomNormalize);
@@ -290,24 +288,24 @@ FUNC_MSOP2SCHEMAOP_DECLARE(DetectionPostProcess);
 FUNC_MSOP2SCHEMAOP_DECLARE(DivFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(DivGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(DropoutGrad);
-FUNC_MSOP2SCHEMAOP_DECLARE(Elu);
 FUNC_MSOP2SCHEMAOP_DECLARE(Eltwise);
-FUNC_MSOP2SCHEMAOP_DECLARE(Equal);
+FUNC_MSOP2SCHEMAOP_DECLARE(Elu);
 FUNC_MSOP2SCHEMAOP_DECLARE(EmbeddingLookupFusion);
+FUNC_MSOP2SCHEMAOP_DECLARE(Equal);
 FUNC_MSOP2SCHEMAOP_DECLARE(ExpFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(ExpandDims);
 FUNC_MSOP2SCHEMAOP_DECLARE(FakeQuantWithMinMaxVars);
 FUNC_MSOP2SCHEMAOP_DECLARE(FakeQuantWithMinMaxVarsPerChannel);
-FUNC_MSOP2SCHEMAOP_DECLARE(FftReal);
 FUNC_MSOP2SCHEMAOP_DECLARE(FftImag);
+FUNC_MSOP2SCHEMAOP_DECLARE(FftReal);
+FUNC_MSOP2SCHEMAOP_DECLARE(Fill);
 FUNC_MSOP2SCHEMAOP_DECLARE(Flatten);
 FUNC_MSOP2SCHEMAOP_DECLARE(FlattenGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(Floor);
 FUNC_MSOP2SCHEMAOP_DECLARE(FloorDiv);
 FUNC_MSOP2SCHEMAOP_DECLARE(FloorMod);
-FUNC_MSOP2SCHEMAOP_DECLARE(Fill);
 FUNC_MSOP2SCHEMAOP_DECLARE(FullConnection);
-FUNC_MSOP2SCHEMAOP_DECLARE(FusedBatchNorm);
+// FUNC_MSOP2SCHEMAOP_DECLARE(FusedBatchNorm);
 FUNC_MSOP2SCHEMAOP_DECLARE(Gather);
 FUNC_MSOP2SCHEMAOP_DECLARE(GatherNd);
 FUNC_MSOP2SCHEMAOP_DECLARE(Greater);
@@ -352,14 +350,17 @@ FUNC_MSOP2SCHEMAOP_DECLARE(PadFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(PoolingGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(Power);
 FUNC_MSOP2SCHEMAOP_DECLARE(PowerGrad);
-FUNC_MSOP2SCHEMAOP_DECLARE(PriorBox);
 FUNC_MSOP2SCHEMAOP_DECLARE(PReLUFusion);
+FUNC_MSOP2SCHEMAOP_DECLARE(PriorBox);
+FUNC_MSOP2SCHEMAOP_DECLARE(Proposal);
 FUNC_MSOP2SCHEMAOP_DECLARE(Rank);
 FUNC_MSOP2SCHEMAOP_DECLARE(Range);
+FUNC_MSOP2SCHEMAOP_DECLARE(Rank);
 FUNC_MSOP2SCHEMAOP_DECLARE(RealDiv);
+FUNC_MSOP2SCHEMAOP_DECLARE(Reciprocal);
 FUNC_MSOP2SCHEMAOP_DECLARE(ReduceFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(Reshape);
-// FUNC_MSOP2SCHEMAOP_DECLARE(Resize);
+FUNC_MSOP2SCHEMAOP_DECLARE(Resize);
 FUNC_MSOP2SCHEMAOP_DECLARE(Return);
 FUNC_MSOP2SCHEMAOP_DECLARE(ReverseSequence);
 FUNC_MSOP2SCHEMAOP_DECLARE(ReverseV2);
@@ -386,18 +387,19 @@ FUNC_MSOP2SCHEMAOP_DECLARE(SoftmaxCrossEntropyWithLogits);
 FUNC_MSOP2SCHEMAOP_DECLARE(SpaceToBatch);
 FUNC_MSOP2SCHEMAOP_DECLARE(SpaceToBatchND);
 FUNC_MSOP2SCHEMAOP_DECLARE(SpaceToDepth);
-FUNC_MSOP2SCHEMAOP_DECLARE(SparseSoftmaxCrossEntropy);
+// FUNC_MSOP2SCHEMAOP_DECLARE(SparseSoftmaxCrossEntropy);
 FUNC_MSOP2SCHEMAOP_DECLARE(SparseToDense);
 FUNC_MSOP2SCHEMAOP_DECLARE(Split);
-FUNC_MSOP2SCHEMAOP_DECLARE(Squeeze);
 FUNC_MSOP2SCHEMAOP_DECLARE(Sqrt);
 FUNC_MSOP2SCHEMAOP_DECLARE(Square);
 FUNC_MSOP2SCHEMAOP_DECLARE(SquaredDifference);
+FUNC_MSOP2SCHEMAOP_DECLARE(Squeeze);
 FUNC_MSOP2SCHEMAOP_DECLARE(Stack);
 FUNC_MSOP2SCHEMAOP_DECLARE(StridedSlice);
 FUNC_MSOP2SCHEMAOP_DECLARE(Sub);
 FUNC_MSOP2SCHEMAOP_DECLARE(SubFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(SubGrad);
+FUNC_MSOP2SCHEMAOP_DECLARE(Switch);
 FUNC_MSOP2SCHEMAOP_DECLARE(Tan);
 // FUNC_MSOP2SCHEMAOP_DECLARE(TensorListFromTensor);
 // FUNC_MSOP2SCHEMAOP_DECLARE(TensorListGetItem);
@@ -406,8 +408,8 @@ FUNC_MSOP2SCHEMAOP_DECLARE(Tan);
 // FUNC_MSOP2SCHEMAOP_DECLARE(TensorListStack);
 FUNC_MSOP2SCHEMAOP_DECLARE(TileFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(TopKFusion);
-FUNC_MSOP2SCHEMAOP_DECLARE(TupleGetItem);
 FUNC_MSOP2SCHEMAOP_DECLARE(Transpose);
+FUNC_MSOP2SCHEMAOP_DECLARE(TupleGetItem);
 FUNC_MSOP2SCHEMAOP_DECLARE(Unique);
 FUNC_MSOP2SCHEMAOP_DECLARE(Unpack);
 FUNC_MSOP2SCHEMAOP_DECLARE(UnsortedSegmentSum);

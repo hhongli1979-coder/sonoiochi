@@ -17,20 +17,49 @@
 #include "tools/converter/parser/caffe/caffe_reduce_parser.h"
 #include <memory>
 #include <vector>
-#include "c_ops/reduce.h"
+#include "c_ops/fusion/reduce_fusion.h"
 
 namespace mindspore {
 namespace lite {
 mindspore::PrimitiveC *CaffeReduceParser::Parse(const caffe::LayerParameter &proto,
                                                 const caffe::LayerParameter &weight) {
-  //  auto primitive_c = new (std::nothrow) mindspore::Reduce();
-  //  if (primitive_c == nullptr) {
-  //    MS_LOG(ERROR) << "new Reduce failed";
-  //    return nullptr;
-  //  }
+  auto primitive_c = new (std::nothrow) mindspore::ReduceFusion();
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "new ReduceFusion failed";
+    return nullptr;
+  }
 
-  MS_LOG(ERROR) << "Reduce is not supported now";
-  return nullptr;
+  primitive_c->set_keep_dims(false);
+
+  const caffe::ReductionParameter &reduce_param = proto.reduction_param();
+  if (reduce_param.has_operation()) {
+    if (reduce_param.operation() == caffe::ReductionParameter_ReductionOp_MEAN) {
+      primitive_c->set_mode(mindspore::ReduceMode::Reduce_Mean);
+    } else if (reduce_param.operation() == caffe::ReductionParameter_ReductionOp_SUM) {
+      primitive_c->set_mode(mindspore::ReduceMode::Reduce_Sum);
+    } else if (reduce_param.operation() == caffe::ReductionParameter_ReductionOp_SUMSQ) {
+      primitive_c->set_mode(mindspore::ReduceMode::Reduce_Sum_Square);
+    } else if (reduce_param.operation() == caffe::ReductionParameter_ReductionOp_ASUM) {
+      primitive_c->set_mode(mindspore::ReduceMode::Reduce_ASum);
+    } else {
+      MS_LOG(ERROR) << "nsupported reduce mode: " << reduce_param.operation();
+      return nullptr;
+    }
+  } else {
+    primitive_c->set_mode(mindspore::ReduceMode::Reduce_Sum);
+  }
+
+  std::vector<int64_t> axes;
+  if (reduce_param.has_axis()) {
+    axes.push_back(1);
+    axes.push_back(reduce_param.axis());
+  } else {
+    axes.push_back(1);
+    axes.push_back(0);
+  }
+  primitive_c->AddAttr("axis", MakeValue(axes));
+
+  return primitive_c;
 }
 
 CaffeNodeRegistrar g_caffeReduceParser("Reduction", new CaffeReduceParser());
