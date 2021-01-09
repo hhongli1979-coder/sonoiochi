@@ -35,10 +35,17 @@ AbstractBasePtr HashtableLookupInfer(const abstract::AnalysisEnginePtr &, const 
   hits_shape.push_back(input[0]);
 
   auto value_type = input_args[2]->BuildType();
+  auto tensor_type = value_type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto data_type = tensor_type->element();
   std::vector<int64_t> value_shape;
-  auto output = std::make_shared<abstract::AbstractTensor>(value_type, value_shape);
+  auto output = std::make_shared<abstract::AbstractTensor>(data_type, value_shape);
   auto hits = std::make_shared<abstract::AbstractTensor>(TypeIdToType(kNumberTypeInt8), hits_shape);
   AbstractBasePtrList output1 = {output, hits};
+
+  if (input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->data_c() == nullptr) {
+    MS_LOG(INFO) << "Do infer shape in runtime.";
+  }
   return std::make_shared<abstract::AbstractTuple>(output1);
 }
 

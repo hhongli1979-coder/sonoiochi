@@ -30,7 +30,7 @@ class CustomPredict : public PrimitiveC {
   CustomPredict() : PrimitiveC(kNameCustomPredict) {}
   ~CustomPredict() = default;
   MS_DECLARE_PARENT(CustomPredict, PrimitiveC);
-  void Init(const int64_t outputNum, const float weight_threshold);
+  void Init(const int64_t output_num, const float weight_threshold);
   void set_output_num(const int64_t output_num);
   void set_weight_threshold(const float weight_threshold);
   int64_t get_output_num() const;

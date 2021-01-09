@@ -26,7 +26,7 @@ void Where::Init(const std::vector<bool> &condition) { this->set_condition(condi
 void Where::set_condition(const std::vector<bool> &condition) { this->AddAttr(kCondition, MakeValue(condition)); }
 
 std::vector<bool> Where::get_condition() const {
-  auto value_ptr = this->GetAttr(kAxis);
+  auto value_ptr = this->GetAttr(kCondition);
   return GetValue<std::vector<bool>>(value_ptr);
 }
 AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -37,26 +37,28 @@ AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   for (auto input : input_args) {
     MS_EXCEPTION_IF_NULL(input);
   }
-  if (input_args.size() != 1) {
-    MS_LOG(ERROR) << "where input or output number invalid, Input size:" << input_args.size();
-  }
+//  if (input_args.size() != 1) {
+//    MS_LOG(ERROR) << "where input or output number invalid, Input size:" << input_args.size();
+//  }
   if (input_args.size() < 3) {
     MS_LOG(ERROR) << "Input shape tensors should b";
   }
   auto op_name = Where_prim->name();
-  auto input0_type = input_args[0]->BuildType();
+  auto input0_type_ = input_args[0]->BuildType()->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(input0_type_);
+  auto input0_type = input0_type_->element();
   auto input0_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("input0_shape", input_args[0]->BuildShape(), op_name);
   auto num = input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
   //  int64_t num = std::accumulate(input0_shape.begin(), input0_shape.end(), 1LL, std::multiplies<int64_t>());
   auto input1_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("input1_shape", input_args[1]->BuildShape(), op_name);
-  //  int64_t num1 = std::accumulate(input1_shape.begin(), input1_shape.end(), 1LL, std::multiplies<int64_t>());
-  auto num1 = input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
+//  int64_t num1 = std::accumulate(input1_shape.begin(), input1_shape.end(), 1LL, std::multiplies<int64_t>());
+  auto num1 = input_args[1]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
   auto input2_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("input2_shape", input_args[2]->BuildShape(), op_name);
-  //  int64_t num2 = std::accumulate(input2_shape.begin(), input2_shape.end(), 1LL, std::multiplies<int64_t>());
-  auto num2 = input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
+//  int64_t num2 = std::accumulate(input2_shape.begin(), input2_shape.end(), 1LL, std::multiplies<int64_t>());
+  auto num2 = input_args[2]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
 
   int64_t nummax = num > num1 ? num : (num1 > num2 ? num1 : num2);
   int64_t axisout = 0;
