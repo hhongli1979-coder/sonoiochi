@@ -83,6 +83,6 @@ TEST_F(TestArgMax, test_cops_argmax2) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
   EXPECT_EQ(shape_vec.size(), 2);
   EXPECT_EQ(shape_vec[0], 2);
-  EXPECT_EQ(shape_vec[2], 4);
+  EXPECT_EQ(shape_vec[1], 4);
 }
 }  // namespace mindspore
