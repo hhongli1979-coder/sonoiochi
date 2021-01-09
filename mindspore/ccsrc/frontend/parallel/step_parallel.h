@@ -168,6 +168,8 @@ void ApplyParallelOptOnParam(TensorLayout *tensor_layout, const OperatorInfoPtr 
 
 void SetLastNodeStrategy(const StrategyPtr strategyPtr);
 
+bool CreateGroupsByCkptFile(const std::string &file);
+
 void FindLastNodesUniqueId(const std::vector<AnfNodePtr> &all_nodes, std::vector<std::string> *unique_ids);
 }  // namespace parallel
 }  // namespace mindspore
