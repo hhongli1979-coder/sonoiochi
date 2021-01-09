@@ -25,23 +25,7 @@ class EltwiseNPUKernel : public NPUKernel {
  public:
   EltwiseNPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                    const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : NPUKernel(parameter, inputs, outputs, ctx) {
-    ArithmeticParameter *param = reinterpret_cast<ArithmeticParameter *>(parameter);
-    switch (param->op_parameter_.type_) {
-      case schema::PrimitiveType_MulFusion:
-        mode_ = schema::EltwiseMode_PROD;
-        break;
-      case schema::PrimitiveType_AddFusion:
-        mode_ = schema::EltwiseMode_SUM;
-        break;
-      case schema::PrimitiveType_Maximum:
-        mode_ = schema::EltwiseMode_MAXIMUM;
-        break;
-      default:
-        MS_LOG(ERROR) << "Unsupported format:";
-        break;
-    }
-  }
+      : NPUKernel(parameter, inputs, outputs, ctx) {}
   ~EltwiseNPUKernel() override;
 
   int IsSupport(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
@@ -53,7 +37,6 @@ class EltwiseNPUKernel : public NPUKernel {
 
  private:
   hiai::op::Eltwise *op_ = nullptr;
-  schema::EltwiseMode mode_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_NPU_ELTWISE_NPU_H_

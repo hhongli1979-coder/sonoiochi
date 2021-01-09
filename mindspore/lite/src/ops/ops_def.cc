@@ -557,6 +557,13 @@ OP_ATTR_ENUM(padding_mode, PaddingMode)
 OP_ATTR(constant_value, float)
 OP_SCHEMA_DEF_END(PadFusion)
 
+// OP_SCHEMA_DEF(PartialFusion)
+// OP_ATTR(sub_graph_index, long)
+// OP_SCHEMA_DEF_END(PartialFusion)
+
+// OP_SCHEMA_DEF(Reciprocal)
+// OP_SCHEMA_DEF_END(Reciprocal)
+
 OP_SCHEMA_DEF(PoolingGrad)
 OP_ATTR_ENUM_WITH_VALUE(format, Format, 0)
 OP_ATTR_ENUM(pool_mode, PoolMode)

@@ -120,12 +120,28 @@ void ArithmeticFP16CPUKernel::InitParam() {
 
 int ArithmeticFP16CPUKernel::ReSize() {
   InitParam();
-
+  auto primitive_type = param_->op_parameter_.type_;
+  if (primitive_type == schema::PrimitiveType_Eltwise) {
+    switch (param_->eltwise_mode_) {
+      case schema::EltwiseMode_PROD:
+        primitive_type = schema::PrimitiveType_MulFusion;
+        break;
+      case schema::EltwiseMode_SUM:
+        primitive_type = schema::PrimitiveType_AddFusion;
+        break;
+      case schema::EltwiseMode_MAXIMUM:
+        primitive_type = schema::PrimitiveType_Maximum;
+        break;
+      default:
+        MS_LOG(ERROR) << "Eltwise mode not support, mode:" << param_->eltwise_mode_;
+        return RET_ERROR;
+    }
+  }
   if (param_->in_elements_num0_ == 1 || param_->in_elements_num1_ == 1) {
     param_->broadcasting_ = false;
-    arithmetic_opt_func_ = GetOptimizedArithmeticFun(param_->op_parameter_.type_, param_->activation_type_);
+    arithmetic_opt_func_ = GetOptimizedArithmeticFun(primitive_type, param_->activation_type_);
   } else {
-    arithmetic_func_ = GetArithmeticFun(param_->op_parameter_.type_, param_->activation_type_);
+    arithmetic_func_ = GetArithmeticFun(primitive_type, param_->activation_type_);
   }
   if (arithmetic_opt_func_ == nullptr && arithmetic_func_ == nullptr) {
     MS_LOG(ERROR) << "arithmetic_opt_func_ and arithmetic_func_ function is nullptr!";

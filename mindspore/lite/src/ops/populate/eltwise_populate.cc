@@ -28,21 +28,7 @@ OpParameter *PopulateEltwiseParameter(const void *prim) {
     return nullptr;
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto eltwise = primitive->value_as_Eltwise();
-  switch (eltwise->mode()) {
-    case schema::EltwiseMode_PROD:
-      param->op_parameter_.type_ = schema::PrimitiveType_MulFusion;
-      break;
-    case schema::EltwiseMode_SUM:
-      param->op_parameter_.type_ = schema::PrimitiveType_AddFusion;
-      break;
-    case schema::EltwiseMode_MAXIMUM:
-      param->op_parameter_.type_ = schema::PrimitiveType_Maximum;
-      break;
-    default:
-      free(param);
-      return nullptr;
-  }
+  param->eltwise_mode_ = primitive->value_as_Eltwise()->mode();
   return reinterpret_cast<OpParameter *>(param);
 }
 }  // namespace
