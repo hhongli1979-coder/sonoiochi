@@ -33,10 +33,10 @@ class TestQuantDTypeCast : public UT::Common {
 
 TEST_F(TestQuantDTypeCast, test_cops_quantd_type_cast1) {
 auto quantd_type_cast = std::make_shared<QuantDTypeCast>();
-quantd_type_cast->Init(1, 31);
+quantd_type_cast->Init(1, 35);
 EXPECT_EQ(quantd_type_cast->get_src_t(), 1);
-EXPECT_EQ(quantd_type_cast->get_dst_t(), 31);
-auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt, std::vector<int64_t>{4, 3});
+EXPECT_EQ(quantd_type_cast->get_dst_t(), 35);
+auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt64, std::vector<int64_t>{4, 3});
 auto abstract = quantd_type_cast->Infer({input0->ToAbstract()});
 MS_EXCEPTION_IF_NULL(abstract);
 EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
@@ -56,7 +56,7 @@ auto tensor_type = type->cast<TensorTypePtr>();
 MS_EXCEPTION_IF_NULL(tensor_type);
 auto data_type = tensor_type->element();
 MS_EXCEPTION_IF_NULL(data_type);
-EXPECT_EQ(data_type->type_id(), kNumberTypeInt);
+EXPECT_EQ(data_type->type_id(), kNumberTypeInt64);
 }
 
 }  // namespace mindspore
