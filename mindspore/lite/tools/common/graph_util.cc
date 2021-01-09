@@ -712,27 +712,27 @@ STATUS ChangeOpAttrForSlice(schema::MetaGraphT *graph, const std::unique_ptr<sch
       }
     }
   }
-  if (type == schema::PrimitiveType_Slice) {
-    auto attr = node->primitive->value.AsSlice();
+  if (type == schema::PrimitiveType_SliceFusion) {
+    auto attr = node->primitive->value.AsSliceFusion();
     if (attr == nullptr) {
-      MS_LOG(ERROR) << "node->primitive->value.AsSlice() is nullptr.";
+      MS_LOG(ERROR) << "node->primitive->value.AsSliceFusion() is nullptr.";
       return RET_NULL_PTR;
     }
-    // transform attr
-    attr->format = schema::Format_NHWC;
-    if (attr->begin.empty() || attr->size.empty()) {
-      MS_LOG(INFO) << "Here don't consider these attr are from other nodes.";
-      return RET_NOT_SUPPORT;
-    }
-    int element_num = attr->begin.size();
-    if (attr->axes.empty()) {
-      for (int index = 0; index < element_num; ++index) {
-        attr->axes.push_back(index);
-      }
-    }
-    TransformAttrByAxes(attr->begin.data(), attr->axes.data(), element_num);
-    TransformAttrByAxes(attr->size.data(), attr->axes.data(), element_num);
-    TransformAttrByAxes(attr->axes.data(), attr->axes.data(), element_num);
+    // // transform attr
+    // attr->format = schema::Format_NHWC;
+    // if (attr->begin.empty() || attr->size.empty()) {
+    //   MS_LOG(INFO) << "Here don't consider these attr are from other nodes.";
+    //   return RET_NOT_SUPPORT;
+    // }
+    // int element_num = attr->begin.size();
+    // if (attr->axes.empty()) {
+    //   for (int index = 0; index < element_num; ++index) {
+    //     attr->axes.push_back(index);
+    //   }
+    // }
+    // TransformAttrByAxes(attr->begin.data(), attr->axes.data(), element_num);
+    // TransformAttrByAxes(attr->size.data(), attr->axes.data(), element_num);
+    // TransformAttrByAxes(attr->axes.data(), attr->axes.data(), element_num);
   }
   return RET_OK;
 }
@@ -798,7 +798,7 @@ STATUS ChangeOpAxis(schema::MetaGraphT *graph, const std::unique_ptr<schema::CNo
     }
     node->primitive->value.AsCrop()->offsets = offsets;
   }
-  if (type == schema::PrimitiveType_Slice || type == schema::PrimitiveType_StridedSlice) {
+  if (type == schema::PrimitiveType_SliceFusion || type == schema::PrimitiveType_StridedSlice) {
     return ChangeOpAttrForSlice(graph, node);
   }
   return RET_OK;

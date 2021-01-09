@@ -31,9 +31,6 @@ OpParameter *PopulateTileParameter(const void *prim) {
   auto value = primitive->value_as_TileFusion();
   tile_param->op_parameter_.type_ = primitive->value_type();
   auto dims = value->dims();
-  for (size_t i = 0; i < kDimension_4d; ++i) {
-    tile_param->dims_[i] = i;
-  }
   if (dims->size() != 0) {
     for (size_t i = 0; i < dims->size(); ++i) {
       tile_param->dims_[i] = static_cast<int>(dims->Get(i));

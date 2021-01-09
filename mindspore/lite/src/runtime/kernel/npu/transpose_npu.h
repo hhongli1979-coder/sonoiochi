@@ -32,10 +32,6 @@ class TransposeNPUKernel : public NPUKernel {
       for (int i = 0; i < transpose_parameter->num_axes_; i++) {
         perm_.push_back(transpose_parameter->perm_[i]);
       }
-    } else if (parameter->type_ == schema::PrimitiveType_Nchw2Nhwc) {
-      perm_ = {0, 2, 3, 1};
-    } else if (parameter->type_ == schema::PrimitiveType_Nhwc2Nchw) {
-      perm_ = {0, 3, 1, 2};
     }
   }
   ~TransposeNPUKernel() override;

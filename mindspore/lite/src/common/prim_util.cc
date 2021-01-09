@@ -62,7 +62,7 @@ int GetPartialGraphIndex(const void *primitive) {
   int index = -1;
   int schema_version = VersionManager::GetInstance()->GetSchemaVersion();
   if (schema_version == SCHEMA_CUR) {
-    index = static_cast<const schema::Primitive *>(primitive)->value_as_Partial()->subGraphIndex();
+    index = static_cast<const schema::Primitive *>(primitive)->value_as_Partial()->sub_graph_index();
   }
 #ifdef ENABLE_V0
   if (schema_version == SCHEMA_V0) {

@@ -260,7 +260,8 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite
 }
 
 static RegistryInferShape g_TopkInferShape(mindspore::schema::PrimitiveType_TopKFusion, TopKInferShape);
-static RegistryInferShape g_PoolingInferShape(mindspore::schema::PrimitiveType_Pooling, PoolingInferShape);
+static RegistryInferShape g_MaxPoolingInferShape(mindspore::schema::PrimitiveType_MaxPoolFusion, PoolingInferShape);
+static RegistryInferShape g_AvgPoolingInferShape(mindspore::schema::PrimitiveType_AvgPoolFusion, PoolingInferShape);
 static RegistryInferShape g_DetectionPostProcessInferShape(mindspore::schema::PrimitiveType_DetectionPostProcess,
                                                            DetectionPostProcessInferShape);
 static RegistryInferShape g_SpaceToBatchNdInferShape(mindspore::schema::PrimitiveType_SpaceToBatchND,
@@ -300,7 +301,7 @@ static RegistryInferShape g_SpaceToDepthInferShape(mindspore::schema::PrimitiveT
                                                    SpaceToDepthInferShape);
 static RegistryInferShape g_Conv2dGradFilterInferShape(mindspore::schema::PrimitiveType_Conv2DBackpropFilterFusion,
                                                        Conv2dGradFilterInferShape);
-static RegistryInferShape g_PadInferShape(mindspore::schema::PrimitiveType_Pad, PadInferShape);
+static RegistryInferShape g_PadInferShape(mindspore::schema::PrimitiveType_PadFusion, PadInferShape);
 static RegistryInferShape g_ApplyMomentumInferShape(mindspore::schema::PrimitiveType_ApplyMomentum,
                                                     ApplyMomentumInferShape);
 static RegistryInferShape g_GatherInferShape(mindspore::schema::PrimitiveType_Gather, GatherInferShape);
@@ -325,7 +326,7 @@ static RegistryInferShape g_BatchToSpaceInferShape(mindspore::schema::PrimitiveT
 static RegistryInferShape g_RankInferShape(mindspore::schema::PrimitiveType_Rank, RankInferShape);
 static RegistryInferShape g_FlattenGradInferShape(mindspore::schema::PrimitiveType_FlattenGrad, FlattenGradInferShape);
 static RegistryInferShape g_ConcatInferShape(mindspore::schema::PrimitiveType_Concat, ConcatInferShape);
-static RegistryInferShape g_SliceInferShape(mindspore::schema::PrimitiveType_Slice, SliceInferShape);
+static RegistryInferShape g_SliceInferShape(mindspore::schema::PrimitiveType_SliceFusion, SliceInferShape);
 static RegistryInferShape g_ExpandDimsInferShape(mindspore::schema::PrimitiveType_ExpandDims, ExpandDimsInferShape);
 static RegistryInferShape g_ResizeInferShape(mindspore::schema::PrimitiveType_Resize, ResizeInferShape);
 static RegistryInferShape g_WhereInferShape(mindspore::schema::PrimitiveType_Where, WhereInferShape);
@@ -344,7 +345,7 @@ static RegistryInferShape g_QuantDtypeCastInferShape(mindspore::schema::Primitiv
                                                      QuantDtypeCastInferShape);
 static RegistryInferShape g_MfccInferShape(mindspore::schema::PrimitiveType_Mfcc, MfccInferShape);
 static RegistryInferShape g_AssignAddInferShape(mindspore::schema::PrimitiveType_AssignAdd, AssignAddInferShape);
-static RegistryInferShape g_LayerNormInferShape(mindspore::schema::PrimitiveType_LayerNorm, LayerNormInferShape);
+static RegistryInferShape g_LayerNormInferShape(mindspore::schema::PrimitiveType_LayerNormFusion, LayerNormInferShape);
 static RegistryInferShape g_UnsortedSegmentSumInferShape(mindspore::schema::PrimitiveType_UnsortedSegmentSum,
                                                          UnsortedSegmentSumInferShape);
 static RegistryInferShape g_AddnInferShape(mindspore::schema::PrimitiveType_AddN, AddnInferShape);
@@ -366,13 +367,10 @@ static RegistryInferShape g_TileInferShape(mindspore::schema::PrimitiveType_Tile
 static RegistryInferShape g_EmbeddingLookupInferShape(mindspore::schema::PrimitiveType_EmbeddingLookupFusion,
                                                       EmbeddingLookupInferShape);
 static RegistryInferShape g_UnsqueezeInferShape(mindspore::schema::PrimitiveType_Unsqueeze, UnsqueezeInferShape);
-// static RegistryInferShape g_MeanInferShape(mindspore::schema::PrimitiveType_Mean, MeanInferShape);
-static RegistryInferShape g_Nchw2nhwcInferShape(mindspore::schema::PrimitiveType_Nchw2Nhwc, Nchw2NhwcInferShape);
 static RegistryInferShape g_TransposeInferShape(mindspore::schema::PrimitiveType_Transpose, TransposeInferShape);
 static RegistryInferShape g_GatherNdInferShape(mindspore::schema::PrimitiveType_GatherNd, GatherNdInferShape);
 static RegistryInferShape g_BroadcastToInferShape(mindspore::schema::PrimitiveType_BroadcastTo, BroadcastToInferShape);
 static RegistryInferShape g_MaximumGradInferShape(mindspore::schema::PrimitiveType_MaximumGrad, MaximumGradInferShape);
-static RegistryInferShape g_Nhwc2nchwInferShape(mindspore::schema::PrimitiveType_Nhwc2Nchw, Nhwc2NchwInferShape);
 static RegistryInferShape g_PowerInferShape(mindspore::schema::PrimitiveType_Power, PowerInferShape);
 static RegistryInferShape g_RangeInferShape(mindspore::schema::PrimitiveType_Range, RangeInferShape);
 static RegistryInferShape g_SgdInferShape(mindspore::schema::PrimitiveType_SGD, SgdInferShape);
@@ -455,7 +453,7 @@ static RegistryInferShape g_ReshapeInferShape(mindspore::schema::PrimitiveType_R
 static RegistryInferShape g_OneHotInferShape(mindspore::schema::PrimitiveType_OneHot, OneHotInferShape);
 static RegistryInferShape g_FftImagInferShape(mindspore::schema::PrimitiveType_FftImag, FftImagInferShape);
 static RegistryInferShape g_LstmInferShape(mindspore::schema::PrimitiveType_LSTM, LstmInferShape);
-static RegistryInferShape g_ReduceInferShape(mindspore::schema::PrimitiveType_Reduce, ReduceInferShape);
+static RegistryInferShape g_ReduceInferShape(mindspore::schema::PrimitiveType_ReduceFusion, ReduceInferShape);
 static RegistryInferShape g_FlattenInferShape(mindspore::schema::PrimitiveType_Flatten, FlattenInferShape);
 static RegistryInferShape g_CustomNormalizeInferShape(mindspore::schema::PrimitiveType_CustomNormalize,
                                                       CustomNormalizeInferShape);

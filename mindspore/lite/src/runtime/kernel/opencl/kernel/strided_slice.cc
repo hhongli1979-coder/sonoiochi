@@ -28,13 +28,13 @@ using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-using mindspore::schema::PrimitiveType_Slice;
+using mindspore::schema::PrimitiveType_SliceFusion;
 using mindspore::schema::PrimitiveType_StridedSlice;
 
 namespace mindspore::kernel {
 
 int StridedSliceOpenCLKernel::CheckSpecs() {
-  if (Type() == PrimitiveType_Slice) {
+  if (Type() == PrimitiveType_SliceFusion) {
     if (in_tensors_.size() != 3) {
       MS_LOG(ERROR) << "Slice only supports 3 input Tensor.";
       return RET_ERROR;
@@ -65,7 +65,7 @@ int StridedSliceOpenCLKernel::CheckSpecs() {
     MS_LOG(ERROR) << "Type error.";
     return RET_ERROR;
   }
-  const std::string kernel_name = Type() == PrimitiveType_Slice ? "Slice" : "StridedSlice";
+  const std::string kernel_name = Type() == PrimitiveType_SliceFusion ? "Slice" : "StridedSlice";
   if (out_tensors_.size() != 1) {
     MS_LOG(ERROR) << kernel_name + " only supports 1 output Tensor.";
     return RET_ERROR;
@@ -105,7 +105,7 @@ int StridedSliceOpenCLKernel::InitConstArgs() {
                    static_cast<cl_int>(output_info.W), static_cast<cl_int>(output_info.C)};
   io_slices_ = {static_cast<cl_int>(input_info.Slice), static_cast<cl_int>(output_info.Slice)};
 
-  if (Type() == PrimitiveType_Slice) {
+  if (Type() == PrimitiveType_SliceFusion) {
     auto *begin = reinterpret_cast<int32_t *>(in_tensors_.at(1)->data_c());
     auto *size = reinterpret_cast<int32_t *>(in_tensors_.at(2)->data_c());
     Broadcast2GpuShape(begin_.s, begin, input_info.NDim, 0);
@@ -215,8 +215,8 @@ int StridedSliceOpenCLKernel::Run() {
   return RET_OK;
 }
 
-REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Slice, OpenCLKernelCreator<StridedSliceOpenCLKernel>);
-REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Slice, OpenCLKernelCreator<StridedSliceOpenCLKernel>);
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_SliceFusion, OpenCLKernelCreator<StridedSliceOpenCLKernel>);
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_SliceFusion, OpenCLKernelCreator<StridedSliceOpenCLKernel>);
 REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_StridedSlice, OpenCLKernelCreator<StridedSliceOpenCLKernel>);
 REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_StridedSlice, OpenCLKernelCreator<StridedSliceOpenCLKernel>);
 }  // namespace mindspore::kernel

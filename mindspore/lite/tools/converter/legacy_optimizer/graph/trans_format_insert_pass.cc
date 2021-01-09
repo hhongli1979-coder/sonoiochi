@@ -216,7 +216,7 @@ STATUS TransOpInsertPass::Run(schema::MetaGraphT *graph) {
           return status;
         }
         if ((*iter)->primitive->value.type == schema::PrimitiveType_StridedSlice ||
-            (*iter)->primitive->value.type == schema::PrimitiveType_Slice) {
+            (*iter)->primitive->value.type == schema::PrimitiveType_SliceFusion) {
           break;
         }
       }

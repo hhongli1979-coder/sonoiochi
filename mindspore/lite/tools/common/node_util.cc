@@ -83,7 +83,7 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_BiasAdd,
                                                               schema::PrimitiveType_DivFusion,
                                                               schema::PrimitiveType_MulFusion,
-                                                              schema::PrimitiveType_Slice,
+                                                              schema::PrimitiveType_SliceFusion,
                                                               schema::PrimitiveType_Split,
                                                               schema::PrimitiveType_Squeeze,
                                                               schema::PrimitiveType_SubFusion,
@@ -91,14 +91,14 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_TopKFusion,
                                                               schema::PrimitiveType_Unsqueeze,
                                                               schema::PrimitiveType_MatMul,
-                                                              schema::PrimitiveType_Pad,
+                                                              schema::PrimitiveType_PadFusion,
                                                               schema::PrimitiveType_ScaleFusion,
                                                               schema::PrimitiveType_Cast,
                                                               schema::PrimitiveType_Shape,
                                                               schema::PrimitiveType_ExpandDims,
                                                               schema::PrimitiveType_BatchToSpace,
                                                               schema::PrimitiveType_BatchToSpaceND,
-                                                              schema::PrimitiveType_Reduce,
+                                                              schema::PrimitiveType_ReduceFusion,
                                                               schema::PrimitiveType_Round,
                                                               schema::PrimitiveType_Floor,
                                                               schema::PrimitiveType_Ceil,
@@ -127,19 +127,19 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_Crop,
                                                               schema::PrimitiveType_PriorBox,
                                                               schema::PrimitiveType_QuantDTypeCast,
-                                                              schema::PrimitiveType_LayerNorm,
+                                                              schema::PrimitiveType_LayerNormFusion,
                                                               schema::PrimitiveType_L2NormalizeFusion};
 
 static const std::vector<schema::PrimitiveType> needInsertOpList = {
 #ifdef SUPPORT_TRAIN
-  schema::PrimitiveType_Eltwise,  schema::PrimitiveType_Activation,   schema::PrimitiveType_Concat,
-  schema::PrimitiveType_Power,    schema::PrimitiveType_StridedSlice, schema::PrimitiveType_Split,
-  schema::PrimitiveType_Slice,    schema::PrimitiveType_Crop,         schema::PrimitiveType_MulFusion,
+  schema::PrimitiveType_Eltwise,     schema::PrimitiveType_Activation,   schema::PrimitiveType_Concat,
+  schema::PrimitiveType_Power,       schema::PrimitiveType_StridedSlice, schema::PrimitiveType_Split,
+  schema::PrimitiveType_SliceFusion, schema::PrimitiveType_Crop,         schema::PrimitiveType_MulFusion,
   schema::PrimitiveType_AddFusion
 #else
   schema::PrimitiveType_Eltwise,   schema::PrimitiveType_Activation,   schema::PrimitiveType_Concat,
   schema::PrimitiveType_Power,     schema::PrimitiveType_StridedSlice, schema::PrimitiveType_AddFusion,
-  schema::PrimitiveType_Split,     schema::PrimitiveType_Slice,        schema::PrimitiveType_Crop,
+  schema::PrimitiveType_Split,     schema::PrimitiveType_SliceFusion,  schema::PrimitiveType_Crop,
   schema::PrimitiveType_MulFusion, schema::PrimitiveType_Maximum
 #endif
 };

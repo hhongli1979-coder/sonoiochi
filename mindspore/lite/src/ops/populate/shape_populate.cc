@@ -23,18 +23,18 @@
 namespace mindspore {
 namespace lite {
 
-OpParameter *PopulateShapeParameter(const mindspore::lite::PrimitiveC *primitive) {
+OpParameter *PopulateShapeParameter(const void *prim) {
   ShapeParameter *shape_param = reinterpret_cast<ShapeParameter *>(malloc(sizeof(ShapeParameter)));
   if (shape_param == nullptr) {
     MS_LOG(ERROR) << "malloc ShapeParameter failed.";
     return nullptr;
   }
   memset(shape_param, 0, sizeof(ShapeParameter));
-  shape_param->op_parameter_.type_ = primitive->Type();
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  shape_param->op_parameter_.type_ = primitive->value_type();
   return reinterpret_cast<OpParameter *>(shape_param);
 }
 
-Registry ShapeParameterRegistry(schema::PrimitiveType_Shape, PopulateShapeParameter);
-
+Registry ShapeParameterRegistry(schema::PrimitiveType_Shape, PopulateShapeParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

@@ -21,7 +21,6 @@
 #include <vector>
 #include <algorithm>
 #include "src/tensorlist.h"
-#include "src/ops/partial.h"
 #include "include/errorcode.h"
 #include "src/common/graph_util.h"
 #include "src/common/utils.h"

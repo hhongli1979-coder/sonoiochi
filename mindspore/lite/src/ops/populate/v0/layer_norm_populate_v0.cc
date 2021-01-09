@@ -47,6 +47,6 @@ OpParameter *PopulateLayerNormParameterV0(const void *prim) {
   return reinterpret_cast<OpParameter *>(layer_norm_parameter);
 }
 
-Registry g_layerNormV0ParameterRegistry(schema::PrimitiveType_LayerNorm, PopulateLayerNormParameterV0, SCHEMA_V0);
+Registry g_layerNormV0ParameterRegistry(schema::v0::PrimitiveType_LayerNorm, PopulateLayerNormParameterV0, SCHEMA_V0);
 }  // namespace lite
 }  // namespace mindspore

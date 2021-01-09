@@ -67,7 +67,6 @@ union PrimitiveType {
     FusedBatchNorm,
     BatchNorm,
     BiasAdd,
-    Pooling,
     AvgPoolFusion,
     ROIPooling,
     Resize,
@@ -83,12 +82,10 @@ union PrimitiveType {
     MatMul,
     StridedSlice,
     Power,
-    Slice,      // ToDelete
     SliceFusion,
     Stack,
     MulFusion,
     RealDiv,
-    Pad,  // to delete
     PadFusion,
     Maximum,
     Minimum,
@@ -104,8 +101,6 @@ union PrimitiveType {
     TileFusion,
     Cast,
     Shape,
-    Nchw2Nhwc,  // DEPRECATED
-    Nhwc2Nchw,  // DEPRECATED
     QuantDTypeCast,
     Split,
     FakeQuantWithMinMaxVars,
@@ -159,7 +154,6 @@ union PrimitiveType {
     FloorMod,
     L2NormalizeFusion,
     MatrixDiag,
-    Reduce,  // to delete
     ReduceFusion,
     ReverseV2,
     Round,
@@ -232,7 +226,6 @@ union PrimitiveType {
     NonMaxSuppression,
     InstanceNorm,
     Identity,
-    LayerNorm,  // to delete
     LayerNormFusion,
     While,
     ControlDepend,

@@ -21,15 +21,15 @@
 namespace mindspore {
 namespace lite {
 namespace {
-OpParameter *PopulateRelu6Parameter(const void *primitive) {
+OpParameter *PopulateRelu6Parameter(const void *prim) {
   ActivationParameter *act_param = reinterpret_cast<ActivationParameter *>(malloc(sizeof(ActivationParameter)));
   if (act_param == nullptr) {
     MS_LOG(ERROR) << "malloc ActivationParameter failed.";
     return nullptr;
   }
   memset(act_param, 0, sizeof(ActivationParameter));
-  auto prim = static_cast<const schema::Primitive *>(primitive);
-  act_param->op_parameter_.type_ = prim->value_type();
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  act_param->op_parameter_.type_ = primitive->value_type();
   act_param->type_ = 3;
   act_param->alpha_ = 0.2;
   act_param->min_val_ = -1.0;
