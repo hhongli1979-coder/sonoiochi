@@ -31,7 +31,7 @@ class TestFullConnection : public UT::Common {
 };
 
 TEST_F(TestFullConnection, test_full_connection_1) {
-  auto op = std::make_shared<Fullconnection>();
+  auto op = std::make_shared<FullConnection>();
   bool has_bias = false;
   bool use_axis = false;
   int64_t axis = 3;
