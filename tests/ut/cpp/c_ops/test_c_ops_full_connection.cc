@@ -69,7 +69,7 @@ op->Init(has_bias, axis, use_axis, NO_ACTIVATION);
 auto tensor_1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{2, 3});
 auto tensor_2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{2, 3});
 auto tensor_3 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{1, 2});
-auto abstract = op->Infer({tensor_1->ToAbstract(), tensor_2->ToAbstract()});
+auto abstract = op->Infer({tensor_1->ToAbstract(), tensor_2->ToAbstract(), tensor_3->ToAbstract()});
 MS_EXCEPTION_IF_NULL(abstract);
 EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
 auto shape_ptr = abstract->BuildShape();
