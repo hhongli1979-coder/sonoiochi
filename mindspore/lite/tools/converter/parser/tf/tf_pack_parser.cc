@@ -39,12 +39,6 @@ mindspore::PrimitiveC *TFPackParser::Parse(const tensorflow::NodeDef &tf_op,
   }
   primitive_c->set_axis({attr_value.i()});
 
-  if (!TensorFlowUtils::FindAttrValue(tf_op, "N", &attr_value)) {
-    MS_LOG(ERROR) << "The axis attr should be specified";
-    return nullptr;
-  }
-  primitive_c->set_n(attr_value.i());
-
   *output_size = 1;
   for (int i = 0; i < tf_op.input_size(); ++i) {
     if (AddOpInput(tf_op, i, inputs) != RET_OK) {

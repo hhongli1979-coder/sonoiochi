@@ -102,7 +102,7 @@ bool Resize::get_preserve_aspect_ratio() const {
 }
 CoordinateTransformMode Resize::get_coordinate_transform_mode() const {
   auto value_ptr = GetAttr(kCoordinateTransformMode);
-  return CoordinateTransformMode(GetValue<bool>(value_ptr));
+  return CoordinateTransformMode(GetValue<int64_t>(value_ptr));
 }
 
 float Resize::get_cubic_coeff() const {

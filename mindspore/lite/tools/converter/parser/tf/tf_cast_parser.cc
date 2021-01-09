@@ -37,7 +37,7 @@ mindspore::PrimitiveC *TFCastParser::Parse(const tensorflow::NodeDef &tf_op,
     MS_LOG(ERROR) << "Get attr DstT failed";
     return nullptr;
   }
-  auto to = static_cast<int64_t>(dst_type);
+  auto to = static_cast<int>(dst_type);
   primitive_c->AddAttr("to", MakeValue(to));
 
   *output_size = 1;

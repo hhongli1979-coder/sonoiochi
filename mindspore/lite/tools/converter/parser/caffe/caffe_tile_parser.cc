@@ -37,7 +37,7 @@ mindspore::PrimitiveC *CaffeTileParser::Parse(const caffe::LayerParameter &proto
   }
   primitive_c->set_dims(dims);
 
-  std::vector<int64_t> multiples;
+  std::vector<int> multiples;
   multiples.clear();
   if (tile_param.has_tiles()) {
     multiples.push_back(tile_param.tiles());

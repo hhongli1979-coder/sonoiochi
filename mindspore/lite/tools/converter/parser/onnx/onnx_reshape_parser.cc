@@ -35,7 +35,7 @@ mindspore::PrimitiveC *OnnxReshapeParser::Parse(const onnx::GraphProto &onnx_gra
       const auto &attribute_name = onnx_node_attr.name();
       if (attribute_name == "shape") {
         for (int i = 0; i < onnx_node_attr.ints_size(); ++i) {
-          shape.push_back(static_cast<int64_t>(onnx_node_attr.ints(i)));
+          shape.push_back(static_cast<int>(onnx_node_attr.ints(i)));
         }
         primitive_c->AddAttr("shape", MakeValue(shape));
       }

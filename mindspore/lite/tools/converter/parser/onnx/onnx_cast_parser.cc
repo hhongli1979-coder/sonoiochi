@@ -36,7 +36,7 @@ mindspore::PrimitiveC *OnnxCastParser::Parse(const onnx::GraphProto &onnx_graph,
       if (dst_type == kNumberTypeInt64) {
         dst_type = kNumberTypeInt32;
       }
-      auto dstT = static_cast<int64_t>(dst_type);
+      auto dstT = static_cast<int>(dst_type);
       primitive_c->AddAttr("to", MakeValue(dstT));
     }
   }

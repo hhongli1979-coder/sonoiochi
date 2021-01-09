@@ -31,10 +31,10 @@ mindspore::PrimitiveC *OnnxSliceParser::Parse(const onnx::GraphProto &onnx_graph
     return nullptr;
   }
 
-  std::vector<int64_t> starts;
-  std::vector<int64_t> ends;
-  std::vector<int64_t> axes;
-  std::vector<int64_t> steps;
+  std::vector<int> starts;
+  std::vector<int> ends;
+  std::vector<int> axes;
+  std::vector<int> steps;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "starts") {
