@@ -448,9 +448,8 @@ static RegistryInferShape g_GreaterInferShape(mindspore::schema::PrimitiveType_G
 static RegistryInferShape g_GreaterEqualInferShape(mindspore::schema::PrimitiveType_GreaterEqual,
                                                    ArithmeticCompareInferShape);
 static RegistryInferShape g_NotEqualInferShape(mindspore::schema::PrimitiveType_NotEqual, ArithmeticCompareInferShape);
-
-static RegistryInferShape g_GroupConv2dGradInputInferShape(mindspore::schema::PrimitiveType_GroupConv2DGradInput,
-                                                           GroupConv2dGradInputInferShape);
+// static RegistryInferShape g_GroupConv2dGradInputInferShape(mindspore::schema::PrimitiveType_GroupConv2DGradInput,
+//                                                           GroupConv2dGradInputInferShape);
 static RegistryInferShape g_ShapeInferShape(mindspore::schema::PrimitiveType_Shape, ShapeInferShape);
 static RegistryInferShape g_ReshapeInferShape(mindspore::schema::PrimitiveType_Reshape, ReshapeInferShape);
 static RegistryInferShape g_OneHotInferShape(mindspore::schema::PrimitiveType_OneHot, OneHotInferShape);

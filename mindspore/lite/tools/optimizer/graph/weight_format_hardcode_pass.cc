@@ -130,6 +130,7 @@ lite::STATUS WeightFormatHardCodePass::HardCodeMS(const AnfNodePtr &conv_node,
       } else if (CheckPrimitiveType(conv_node, prim::kPrimConv2dTransposeFusion)) {
         param_value->set_format(schema::Format::Format_KCHW);
 #ifdef SUPPORT_TRAIN
+      } else if (CheckPrimitiveType(conv_node, prim::kPrimConv2DBackpropInput)) {
         param_value->set_format(schema::Format::Format_KCHW);
 #endif
       } else {
