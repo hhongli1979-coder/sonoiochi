@@ -524,9 +524,16 @@ static AnfNodePtr CopyCNodeInOrder(const FuncGraphPtr &fg, const CNodePtr &cnode
   auto new_inputs = cnode->inputs();  // copy inputs
   for (auto iter = new_inputs.rbegin(); iter != new_inputs.rend(); ++iter) {
     auto input_cnode = dyn_cast<CNode>(*iter);
-    if (input_cnode != nullptr) {
-      *iter = CopyCNodeInOrder(fg, input_cnode);
+    if (input_cnode == nullptr) {
+      // Skip value nodes.
+      continue;
     }
+    if (input_cnode->func_graph() == fg) {
+      // Don't copy if cnode use input from this func graph.
+      return cnode;
+    }
+    // Copy input cnode.
+    *iter = CopyCNodeInOrder(fg, input_cnode);
   }
   new_cnode->set_inputs(new_inputs);
   return new_cnode;
@@ -1697,6 +1704,26 @@ AnfNodePtr FindPhis(const std::unordered_map<ParameterPtr, AnfNodePtr> &removabl
   return FindPhis(removable_phis, iter->second);
 }
 
+static AnfNodePtr CopyToOrderList(const FuncGraphManagerPtr &mgr, const AnfNodePtr &phi, const AnfNodePtr &node) {
+  auto cnode = dyn_cast<CNode>(node);
+  if (cnode == nullptr || cnode->size() <= 1) {
+    return node;
+  }
+  bool used = mgr->node_users().find(node) != mgr->node_users().end();
+  if (used) {
+    // Do not copy used cnode.
+    return node;
+  }
+  // CNode should apply a cnode output.
+  //   %1 = resolve(...)
+  //   %2 = %1(args)
+  if (!cnode->inputs().at(0)->isa<CNode>()) {
+    return node;
+  }
+  // Copy cnode into phi's func graph.
+  return CopyCNodeInOrder(phi->func_graph(), cnode);
+}
+
 void Parser::RemoveUnnecessaryPhis() {
   // merge all removable phis to one map;
   std::unordered_map<ParameterPtr, AnfNodePtr> removable_phis;
@@ -1721,7 +1748,7 @@ void Parser::RemoveUnnecessaryPhis() {
     if (new_node->isa<CNode>() && (phi->func_graph() != new_node->func_graph())) {
       // When phi parameter to be replaced by a cnode from other graph,
       // we should copy the cnode and put it to order list.
-      mng->Replace(phi, CopyCNodeInOrder(phi->func_graph(), new_node->cast<CNodePtr>()));
+      mng->Replace(phi, CopyToOrderList(mng, phi, new_node));
     } else {
       mng->Replace(phi, new_node);
     }
