@@ -42,10 +42,9 @@ AbstractBasePtr MergeInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   }
   CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, template_type, op_name);
   std::vector<int64_t> in_shape0 = inputs_shape[0]->cast<abstract::ShapePtr>()->shape();
-  std::vector<int64_t> in_shape1 = inputs_shape[1]->cast<abstract::ShapePtr>()->shape();
 
   auto output1 = std::make_shared<abstract::AbstractTensor>(inputs_type[0]->cast<TensorTypePtr>()->element(), in_shape0);
-  auto output2 = std::make_shared<abstract::AbstractTensor>(TypeIdToType(kNumberTypeInt32), in_shape1);
+  auto output2 = std::make_shared<abstract::AbstractTensor>(TypeIdToType(kNumberTypeInt32), std::vector<int64_t>{1});
   AbstractBasePtrList output = {output1, output2};
   return std::make_shared<abstract::AbstractTuple>(output);
 }
