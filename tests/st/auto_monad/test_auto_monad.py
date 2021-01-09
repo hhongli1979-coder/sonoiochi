@@ -1034,32 +1034,3 @@ def test_write_read_write():
     net = MyNet()
     out = net(x, y, x1, y1)
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
-
-
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_variable_from_outer_graph():
-    class MyNet(Cell):
-        def __init__(self):
-            super(MyNet, self).__init__()
-            self.cond = False
-            self.add = P.TensorAdd()
-            self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
-
-        def construct(self, x, y):
-            b = self.para + x
-            a = self.para + b
-            if self.cond:
-                a = self.add(a, x)
-            else:
-                a = self.add(a, y)
-            return a + b
-
-    x = Tensor(2, dtype=ms.int32)
-    y = Tensor(3, dtype=ms.int32)
-    expect = Tensor(10, dtype=ms.int32)
-    net = MyNet()
-    out = net(x, y)
-    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
