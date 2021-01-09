@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,7 +32,9 @@
 #include "pipeline/jit/parse/python_adapter.h"
 #include "pipeline/jit/action.h"
 #include "vm/segment_runner.h"
-#if ENABLE_GPU
+#if ENABLE_D
+#include "runtime/device/ascend/kernel_select_ascend.h"
+#elif ENABLE_GPU
 #include "runtime/device/gpu/kernel_info_setter.h"
 #endif
 
@@ -706,6 +708,7 @@ std::unordered_set<PrimitivePtr> GetExpandOps() {
     prim::kPrimTile,
     prim::kPrimSqrtGrad,
     prim::kPrimClipByNormNoDivSum,
+    prim::kPrimLayerNorm,
 #elif ENABLE_GPU
     prim::kPrimBiasAdd,
     prim::kPrimBiasAddGrad,
@@ -790,7 +793,9 @@ bool IsBasicFuseOp(const AnfNodePtr &node) {
 void ResetKernelInfo(const AnfNodePtr &node, KernelType kernel_type) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-#if ENABLE_GPU
+#if ENABLE_D
+  device::ascend::SetKernelInfo(cnode, kernel_type);
+#elif ENABLE_GPU
   device::gpu::SetKernelInfo(cnode, kernel_type);
 #endif
 }
@@ -951,6 +956,31 @@ std::vector<int64_t> GetReduceAxis(const AnfNodePtr &node) {
   return axis;
 }
 
+bool InputsOutputsHaveSameFormat(const AnfNodePtr &node) {
+  auto kernel_info = static_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto kernel_build_info = kernel_info->select_kernel_build_info();
+  MS_EXCEPTION_IF_NULL(kernel_build_info);
+  auto inputs_format = kernel_build_info->GetAllInputFormats();
+  auto outputs_format = kernel_build_info->GetAllOutputFormats();
+
+  std::string format;
+  if (!inputs_format.empty()) {
+    format = inputs_format.front();
+  } else if (!outputs_format.empty()) {
+    format = outputs_format.front();
+  }
+
+  bool same_format = std::all_of(inputs_format.begin(), inputs_format.end(),
+                                 [&format](const string &in_format) { return in_format == format; });
+  if (!same_format) {
+    return false;
+  }
+  same_format = std::all_of(outputs_format.begin(), outputs_format.end(),
+                            [&format](const string &out_format) { return out_format == format; });
+  return same_format;
+}
+
 CNodePtr CreateCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph, const DataInfo &out_info) {
   // Limitation: 1. Node's attributes should be set out of this function; 2. only one output.
   MS_EXCEPTION_IF_NULL(out_info.type);
@@ -1007,7 +1037,11 @@ CNodePtr CreateCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &
   info_builder.SetInputsDeviceType(input_types);
   info_builder.SetOutputsFormat(output_formats);
   info_builder.SetOutputsDeviceType(output_types);
+#if ENABLE_D
+  info_builder.SetProcessor(kernel::Processor::AICORE);
+#elif ENABLE_GPU
   info_builder.SetProcessor(kernel::Processor::CUDA);
+#endif
   info_builder.SetKernelType(KernelType::AKG_KERNEL);
   info_builder.SetFusionType(kernel::FusionType::OPAQUE);
   auto selected_info = info_builder.Build();

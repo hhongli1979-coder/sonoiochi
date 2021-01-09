@@ -223,12 +223,12 @@ def test_bert_percision(enable_graph_kernel=False):
 
     # assertion occurs while the loss value, overflow state or loss_scale value is wrong
     loss_value = np.array(callback.loss_list)
-    assert np.allclose(loss_value[0], 12.2065868, 0, 0.000001)
 
     if enable_graph_kernel:
         expect_loss_value = [12.2065868, 11.8651543, 11.8282356, 11.8266964, 11.8210478, 12.4073524, 12.0055466,
                              12.6212320, 12.2229223, 12.4272099]
     else:
+        assert np.allclose(loss_value[0], 12.2065868, 0, 0.000001)
         expect_loss_value = [12.2065868, 11.94102, 11.931558, 11.938105, 11.932648, 12.556579, 12.130686, 12.783716,
                              12.360179, 12.578461]
     print("loss value: {}".format(loss_value))

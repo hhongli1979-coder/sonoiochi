@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@ from mindspore._extends.graph_kernel.model import model_builder as builder
 
 def expand_layernorm(expand_info):
     """LayerNorm expander"""
+    processor = expand_info['process']
     # get op info.
     input_desc_0 = expand_info['input_desc'][0]
     input_desc_1 = expand_info['input_desc'][1]
@@ -38,6 +39,10 @@ def expand_layernorm(expand_info):
         input_x = graph_builder.tensor(input_desc_0['shape'], input_desc_0['data_type'], input_desc_0['format'])
         input_gamma = graph_builder.tensor(input_desc_1['shape'], input_desc_1['data_type'], input_desc_1['format'])
         input_beta = graph_builder.tensor(input_desc_2['shape'], input_desc_2['data_type'], input_desc_2['format'])
+        if processor == 'aicore' and input_desc_0['data_type'] == 'float16':
+            input_x = graph_builder.emit('Cast', [input_x], attrs={'dst_type': 'float32'})
+            input_gamma = graph_builder.emit('Cast', [input_gamma], attrs={'dst_type': 'float32'})
+            input_beta = graph_builder.emit('Cast', [input_beta], attrs={'dst_type': 'float32'})
 
         # Calculate the scaling ratio of the average
         shape_x = input_desc_0['shape']
@@ -75,6 +80,11 @@ def expand_layernorm(expand_info):
         # Calculate scale and translate
         scale_mul = graph_builder.emit('Mul', [input_gamma, normalize_mul])
         res = graph_builder.emit('TensorAdd', [scale_mul, input_beta])
+
+        if processor == 'aicore' and input_desc_0['data_type'] == 'float16':
+            res = graph_builder.emit('Cast', [res], attrs={'dst_type': 'float16'})
+            mean = graph_builder.emit('Cast', [mean], attrs={'dst_type': 'float16'})
+            variance = graph_builder.emit('Cast', [variance], attrs={'dst_type': 'float16'})
 
         # set graph output.
         graph_scope.set_output(res, mean, variance)

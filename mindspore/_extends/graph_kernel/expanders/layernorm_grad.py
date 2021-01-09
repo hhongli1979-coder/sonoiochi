@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@ from mindspore._extends.graph_kernel.model import model_builder as builder
 
 def expand_layernormgrad(expand_info):
     """LayerNormGrad expander"""
+    processor = expand_info['process']
     # get op info.
     x_desc = expand_info['input_desc'][0]
     dy_desc = expand_info['input_desc'][1]
@@ -55,6 +56,13 @@ def expand_layernormgrad(expand_info):
         mean = graph_builder.tensor(mean_desc['shape'], mean_desc['data_type'], mean_desc['format'])
         gamma = graph_builder.tensor(gamma_desc['shape'], gamma_desc['data_type'], gamma_desc['format'])
         graph_scope.set_input(x, dy, variance, mean, gamma)
+
+        if processor == 'aicore' and x_desc['data_type'] == 'float16':
+            x = graph_builder.emit('Cast', [x], attrs={'dst_type': 'float32'})
+            dy = graph_builder.emit('Cast', [dy], attrs={'dst_type': 'float32'})
+            variance = graph_builder.emit('Cast', [variance], attrs={'dst_type': 'float32'})
+            mean = graph_builder.emit('Cast', [mean], attrs={'dst_type': 'float32'})
+            gamma = graph_builder.emit('Cast', [gamma], attrs={'dst_type': 'float32'})
 
         # set some constant val.
         eps = graph_builder.value(x.dtype, epsilon, x.data_format)
@@ -104,6 +112,11 @@ def expand_layernormgrad(expand_info):
         dx_3 = graph_builder.emit('Mul', [add_tmp, mean_cof])
         dx_tmp = graph_builder.emit('TensorAdd', [dx_1, dx_2])
         dx = graph_builder.emit('TensorAdd', [dx_tmp, dx_3])
+
+        if processor == 'aicore' and x_desc['data_type'] == 'float16':
+            dx = graph_builder.emit('Cast', [dx], attrs={'dst_type': 'float16'})
+            dg = graph_builder.emit('Cast', [dg], attrs={'dst_type': 'float16'})
+            db = graph_builder.emit('Cast', [db], attrs={'dst_type': 'float16'})
 
         # set graph output.
         graph_scope.set_output(dx, dg, db)
