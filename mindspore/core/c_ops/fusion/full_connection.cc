@@ -63,10 +63,8 @@ AbstractBasePtr FullConnectionInfer(const abstract::AnalysisEnginePtr &, const P
   MS_EXCEPTION_IF_NULL(input_args[1]);
   auto input0 = input_args[0];
   auto input1 = input_args[1];
-  auto input2 = input_args[2];
   auto input0_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input0_shape", input0->BuildShape(), prim_name);
   auto input1_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input1_shape", input1->BuildShape(), prim_name);
-  auto input2_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input2_shape", input2->BuildShape(), prim_name);
   auto prim_axis = full_prim->get_axis();
   if (full_prim->get_has_bias()) {
     CheckAndConvertUtils::CheckInteger("input_args.size()", input_args.size(), kEqual, 3, prim_name);
@@ -88,6 +86,7 @@ AbstractBasePtr FullConnectionInfer(const abstract::AnalysisEnginePtr &, const P
     new_k = input1_shape[1];
   }
   if (full_prim->get_has_bias()) {
+    auto input2_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input2_shape", input_args[2]->BuildShape(), prim_name);
     if (input2_shape[0] != input1_shape[0]) {
       MS_EXCEPTION(ValueError) << "Bias size invalid";
     }
