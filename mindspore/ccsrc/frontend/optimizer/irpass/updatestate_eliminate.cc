@@ -323,8 +323,10 @@ AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNode
   if (GetLoadsFromUpdateState(update_state_node, &loads) > 1 && loads.size() > 1) {
     return EliminateUpdateStateForLoads(update_state_node, loads);
   }
+  // Do not Eliminate UpdateStates for TupleGetItem
+  const bool attach_is_tuple_getitem = IsPrimitiveCNode(attach, prim::kPrimTupleGetItem);
   // Eliminate UpdateStates that attaches a no-side-effect node.
-  if (!attach_is_load && !attach_is_tuple) {
+  if (!attach_is_load && !attach_is_tuple && !attach_is_tuple_getitem) {
     return EliminateUpdateStateForPureNode(update_state_node, attach);
   }
   return nullptr;
