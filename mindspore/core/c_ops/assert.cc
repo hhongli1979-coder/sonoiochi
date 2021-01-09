@@ -48,12 +48,13 @@ AbstractBasePtr AssertInfer(const abstract::AnalysisEnginePtr &, const Primitive
     }
     condition = TypeIdToType(kNumberTypeBool);
   } else {
-    auto condition_shape =  CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), op_name);
+    auto condition_shape =
+      CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), op_name);
     CheckAndConvertUtils::CheckInteger("condition's rank", condition_shape[0], kLessEqual, 1, op_name);
     if (condition_shape[0] == 1) {
       auto condition_value = reinterpret_cast<bool *>(input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->data_c());
       MS_EXCEPTION_IF_NULL(condition_value);
-//      auto condition_value = GetValue<bool>(input_args[0]->BuildValue());
+      //      auto condition_value = GetValue<bool>(input_args[0]->BuildValue());
       CheckAndConvertUtils::CheckInteger("condition[0]", *condition_value, kEqual, 1, op_name);
     }
     condition = input_args[0]->BuildType();
@@ -63,7 +64,7 @@ AbstractBasePtr AssertInfer(const abstract::AnalysisEnginePtr &, const Primitive
   std::map<std::string, TypePtr> args = {{"condition", condition}};
   CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, local_bool, op_name);
   auto inputs_type = input_args[1]->BuildType()->cast<TuplePtr>()->elements();
-  for (auto dtype: inputs_type) {
+  for (auto dtype : inputs_type) {
     std::set<TypePtr> template_types = {TypeIdToType(kObjectTypeTensorType)};
     CheckAndConvertUtils::CheckSubClass("input", dtype, template_types, op_name);
   }

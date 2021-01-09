@@ -148,14 +148,10 @@ const std::map<CompareEnum, std::function<bool(T, T)>> kCompareMap = {
 
 template <typename T>
 const std::map<CompareRange, std::function<bool(T, std::pair<T, T>)>> kCompareRangeMap = {
-  {kIncludeNeither,
-   [](T num1, std::pair<T, T> range) -> bool { return num1 > range.first && num1 < range.second; }},
-  {kIncludeLeft,
-   [](T num1, std::pair<T, T> range) -> bool { return num1 >= range.first && num1 < range.second; }},
-  {kIncludeBoth,
-   [](T num1, std::pair<T, T> range) -> bool { return num1 >= range.first && num1 <= range.second; }},
-  {kIncludeRight,
-   [](T num1, std::pair<T, T> range) -> bool { return num1 > range.first && num1 <= range.second; }}};
+  {kIncludeNeither, [](T num1, std::pair<T, T> range) -> bool { return num1 > range.first && num1 < range.second; }},
+  {kIncludeLeft, [](T num1, std::pair<T, T> range) -> bool { return num1 >= range.first && num1 < range.second; }},
+  {kIncludeBoth, [](T num1, std::pair<T, T> range) -> bool { return num1 >= range.first && num1 <= range.second; }},
+  {kIncludeRight, [](T num1, std::pair<T, T> range) -> bool { return num1 > range.first && num1 <= range.second; }}};
 
 const std::map<CompareEnum, std::string> kCompareToString = {
   {kEqual, "equal "},          {kNotEqual, "not equal "},       {kLessThan, "less than "},

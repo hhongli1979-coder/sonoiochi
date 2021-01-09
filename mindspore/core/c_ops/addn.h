@@ -32,7 +32,7 @@ class AddN : public PrimitiveC {
   void Init() {}
 };
 AbstractBasePtr AddNInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                            const std::vector<AbstractBasePtr> &input_args);
+                          const std::vector<AbstractBasePtr> &input_args);
 using PrimAddNPtr = std::shared_ptr<AddN>;
 }  // namespace mindspore
 

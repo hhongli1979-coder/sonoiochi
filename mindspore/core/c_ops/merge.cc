@@ -34,18 +34,19 @@ AbstractBasePtr MergeInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   auto inputs_type = input_args[0]->BuildType()->cast<TuplePtr>()->elements();
   auto inputs_shape = input_args[0]->BuildShape()->cast<abstract::TupleShapePtr>()->shape();
   std::map<std::string, TypePtr> args;
-  for (int64_t i = 0; i != (int64_t )inputs_type.size(); i++) {
+  for (int64_t i = 0; i != (int64_t)inputs_type.size(); i++) {
     args.insert({"input[" + std::to_string(i) + "]", inputs_type[i]});
   }
   std::set<TypePtr> template_type = {TypeIdToType(kNumberTypeBool)};
-  for (auto item: common_valid_types) {
+  for (auto item : common_valid_types) {
     template_type.insert(TypeIdToType(item));
   }
   CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, template_type, op_name);
   std::vector<int64_t> in_shape0 = inputs_shape[0]->cast<abstract::ShapePtr>()->shape();
   std::vector<int64_t> in_shape1 = inputs_shape[1]->cast<abstract::ShapePtr>()->shape();
 
-  auto output1 = std::make_shared<abstract::AbstractTensor>(inputs_type[0]->cast<TensorTypePtr>()->element(), in_shape0);
+  auto output1 =
+    std::make_shared<abstract::AbstractTensor>(inputs_type[0]->cast<TensorTypePtr>()->element(), in_shape0);
   auto output2 = std::make_shared<abstract::AbstractTensor>(TypeIdToType(kNumberTypeInt32), in_shape1);
   AbstractBasePtrList output = {output1, output2};
   return std::make_shared<abstract::AbstractTuple>(output);
