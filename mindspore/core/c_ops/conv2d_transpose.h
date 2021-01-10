@@ -45,7 +45,7 @@ class Conv2dTranspose : public PrimitiveC {
   void set_out_channel(int64_t out_channel);
   void set_kernel_size(const std::vector<int64_t> &kernel_size);
   void set_stride(const std::vector<int64_t> &stride);
-  void set_dilation(const std::vector<int64_t> &dilation);
+  virtual void set_dilation(const std::vector<int64_t> &dilation);
   void set_pad_mode(const PadMode &pad_mode);
   void set_pad(const std::vector<int64_t> &pad);
   void set_mode(int64_t mode);

@@ -36,6 +36,7 @@ class Conv2dTransposeFusion : public Conv2dTranspose {
             const std::vector<int64_t> &stride = {1, 1}, const std::vector<int64_t> &dilation = {1, 1},
             int64_t group = 1, const Format &format = NCHW, const std::vector<int64_t> &pad_list = {0, 0, 0, 0},
             const ActivationType activation_type = NO_ACTIVATION);
+  void set_dilation(const std::vector<int64_t> &dilation);
   void set_activation_type(const ActivationType activation_type);
   ActivationType get_activation_type() const;
 };
