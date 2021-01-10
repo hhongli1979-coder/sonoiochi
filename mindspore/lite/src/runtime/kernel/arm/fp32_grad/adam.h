@@ -35,6 +35,7 @@ class AdamCPUKernel : public OptimizerKernel {
   int ReSize() override;
   int Run() override;
   int SetLearningRate(float lr) override;
+  float GetLearningRate() override;
   int Execute(int task_id);
 
  private:

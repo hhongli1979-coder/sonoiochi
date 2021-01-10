@@ -37,6 +37,7 @@ class ApplyMomentumCPUKernel : public OptimizerKernel {
   int Run() override;
   int Execute(int task_id);
   int SetLearningRate(float lr) override;
+  float GetLearningRate() override;
 
  private:
   int thread_count_;
