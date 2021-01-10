@@ -37,9 +37,9 @@ AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   for (auto input : input_args) {
     MS_EXCEPTION_IF_NULL(input);
   }
-//  if (input_args.size() != 1) {
-//    MS_LOG(ERROR) << "where input or output number invalid, Input size:" << input_args.size();
-//  }
+  //  if (input_args.size() != 1) {
+  //    MS_LOG(ERROR) << "where input or output number invalid, Input size:" << input_args.size();
+  //  }
   if (input_args.size() < 3) {
     MS_LOG(ERROR) << "Input shape tensors should b";
   }
@@ -53,11 +53,11 @@ AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   //  int64_t num = std::accumulate(input0_shape.begin(), input0_shape.end(), 1LL, std::multiplies<int64_t>());
   auto input1_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("input1_shape", input_args[1]->BuildShape(), op_name);
-//  int64_t num1 = std::accumulate(input1_shape.begin(), input1_shape.end(), 1LL, std::multiplies<int64_t>());
+  //  int64_t num1 = std::accumulate(input1_shape.begin(), input1_shape.end(), 1LL, std::multiplies<int64_t>());
   auto num1 = input_args[1]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
   auto input2_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("input2_shape", input_args[2]->BuildShape(), op_name);
-//  int64_t num2 = std::accumulate(input2_shape.begin(), input2_shape.end(), 1LL, std::multiplies<int64_t>());
+  //  int64_t num2 = std::accumulate(input2_shape.begin(), input2_shape.end(), 1LL, std::multiplies<int64_t>());
   auto num2 = input_args[2]->BuildValue()->cast<tensor::TensorPtr>()->ElementsNum();
 
   int64_t nummax = num > num1 ? num : (num1 > num2 ? num1 : num2);

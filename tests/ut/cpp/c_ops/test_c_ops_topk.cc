@@ -79,4 +79,4 @@ TEST_F(TestTopK, test_topk) {
   MS_EXCEPTION_IF_NULL(data_type2);
   EXPECT_EQ(data_type2->type_id(), kNumberTypeInt32);
 }
-}
+}  // namespace mindspore

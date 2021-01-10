@@ -29,7 +29,7 @@ class TestBatchNorm : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestBatchNorm, test_batch_norm){
+TEST_F(TestBatchNorm, test_batch_norm) {
   auto batch = std::make_shared<BatchNorm>();
   batch->Init();
   auto input_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{2, 2});
@@ -37,8 +37,8 @@ TEST_F(TestBatchNorm, test_batch_norm){
   auto bias = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2});
   auto mean = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2});
   auto variance = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2});
-  auto abstract = batch->Infer({input_x->ToAbstract(), scale->ToAbstract(), bias->ToAbstract(), mean->ToAbstract(),
-                                variance->ToAbstract()});
+  auto abstract = batch->Infer(
+    {input_x->ToAbstract(), scale->ToAbstract(), bias->ToAbstract(), mean->ToAbstract(), variance->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
   EXPECT_EQ(abstract->isa<abstract::AbstractTuple>(), true);
   auto shape_ptr = abstract->BuildShape();
@@ -90,4 +90,4 @@ TEST_F(TestBatchNorm, test_batch_norm){
   MS_EXCEPTION_IF_NULL(data_type5);
   EXPECT_EQ(data_type5->type_id(), kNumberTypeFloat16);
 }
-}
+}  // namespace mindspore

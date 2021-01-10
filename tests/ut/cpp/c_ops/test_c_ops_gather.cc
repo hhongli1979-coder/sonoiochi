@@ -78,4 +78,4 @@ TEST_F(TestGather, test_gather) {
   EXPECT_EQ(shape_vec[0], 2);
   EXPECT_EQ(shape_vec[1], 2);
 }
-}
+}  // namespace mindspore

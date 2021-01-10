@@ -25,7 +25,7 @@
 namespace mindspore {
 class TestDetectionPostProcess : public UT::Common {
  public:
-  TestDetectionPostProcess () {}
+  TestDetectionPostProcess() {}
   void SetUp() {}
   void TearDown() {}
 };
@@ -84,4 +84,4 @@ TEST_F(TestDetectionPostProcess, test_detection_post_process) {
   MS_EXCEPTION_IF_NULL(data_type4);
   EXPECT_EQ(data_type4->type_id(), kNumberTypeFloat32);
 }
-}
+}  // namespace mindspore

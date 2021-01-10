@@ -34,7 +34,8 @@ class TestRank : public UT::Common {
 TEST_F(TestRank, test_cops_rank1) {
   auto rank = std::make_shared<Rank>();
   rank->Init();
-  auto x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 2});;
+  auto x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 2});
+  ;
   MS_EXCEPTION_IF_NULL(x);
   auto abstract = rank->Infer({x->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
