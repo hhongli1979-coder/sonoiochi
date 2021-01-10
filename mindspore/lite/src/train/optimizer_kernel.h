@@ -28,6 +28,7 @@ class OptimizerKernel : public LiteKernel {
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~OptimizerKernel() = default;
   virtual int SetLearningRate(float lr) = 0;
+  virtual float GetLearningRate() = 0;
 };
 
 }  // namespace mindspore::kernel
