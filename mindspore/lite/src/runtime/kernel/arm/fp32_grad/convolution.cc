@@ -119,9 +119,9 @@ int ConvolutionTrainCPUKernel::Execute(int task_id) {
       for (int ci = 0; ci < m; ci += chunk) {
         int real_chunk = MSMIN(m - ci, chunk);
         float *mat_c = y_addr + i * n * m + ci * out_ch;
-        int input_h = ci / out_w * conv_param_->stride_h_;
-        int input_w = ci % out_w * conv_param_->stride_w_;
-        int offset = (input_h * in_w + input_w) * in_ch;
+        int input_height = ci / out_w * conv_param_->stride_h_;
+        int input_width = ci % out_w * conv_param_->stride_w_;
+        int offset = (input_height * in_w + input_width) * in_ch;
         GemmMatmul(0, 1, real_chunk, n, k, 1, im + offset, k, mat_b, k, 0, mat_c, out_ch, mat_workspace);
       }
     }
