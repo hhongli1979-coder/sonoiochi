@@ -31,8 +31,8 @@ struct TrainLoopCallBackData {
       : train_mode_(train_mode), epoch_(epoch), session_(session), loop_(loop) {}
 
   bool train_mode_;       /**< training mode of TrainSession object */
-  int epoch_;             /**< the current training epoch (starts at 0) */
-  int step_ = 0;          /**< the current step within the epoch */
+  unsigned int epoch_;    /**< the current training epoch (starts at 0) */
+  unsigned int step_ = 0; /**< the current step within the epoch */
   TrainSession *session_; /**< pointer to the TrainSession */
   TrainLoop *loop_;
 };
