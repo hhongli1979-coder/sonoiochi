@@ -22,12 +22,13 @@
 #include "include/train/train_loop.h"
 #include "src/dataset.h"
 
-class DataLoader: public mindspore::session::TrainLoopCallBack {
+class DataLoader : public mindspore::session::TrainLoopCallBack {
  public:
-  explicit DataLoader(DataSet* dataset): ds_(dataset) {}
-  void StepBegin(const mindspore::session::TrainLoopCallBackData& cb_data) override;
+  explicit DataLoader(DataSet *dataset) : ds_(dataset) {}
+  void StepBegin(const mindspore::session::TrainLoopCallBackData &cb_data) override;
+
  private:
-  DataSet* ds_;
+  DataSet *ds_;
 };
 
 #endif  // MINDSPORE_LITE_EXAMPLES_TRAIN_LENET_SRC_DATA_LOADER_H_

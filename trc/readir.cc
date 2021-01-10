@@ -124,7 +124,7 @@ void printNode(int idx, NodeProto const &node) {
         std::cout << "*";
         break;
       case AttributeProto_AttributeType_BOOL:
-          std::cout << attr.i() << " ";
+        std::cout << attr.i() << " ";
         break;
       case AttributeProto_AttributeType_UNDEFINED:
         std::cout << "undefined";

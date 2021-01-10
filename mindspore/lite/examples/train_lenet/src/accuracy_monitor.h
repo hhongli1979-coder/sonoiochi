@@ -24,16 +24,17 @@
 
 using GraphPoint = std::pair<int, float>;
 
-class AccuracyMonitor: public mindspore::session::TrainLoopCallBack {
+class AccuracyMonitor : public mindspore::session::TrainLoopCallBack {
  public:
-  explicit AccuracyMonitor(DataSet* dataset, int check_every_n, int max_steps = -1): ds_(dataset),
-                           check_every_n_(check_every_n), max_steps_(max_steps) {}
+  explicit AccuracyMonitor(DataSet *dataset, int check_every_n, int max_steps = -1)
+      : ds_(dataset), check_every_n_(check_every_n), max_steps_(max_steps) {}
 
-  int EpochEnd(const mindspore::session::TrainLoopCallBackData& cb_data) override;
+  int EpochEnd(const mindspore::session::TrainLoopCallBackData &cb_data) override;
 
-  const std::vector<GraphPoint>& GetAccuracyPoints() const { return accuracies_; }
+  const std::vector<GraphPoint> &GetAccuracyPoints() const { return accuracies_; }
+
  private:
-  DataSet* ds_;
+  DataSet *ds_;
   std::vector<GraphPoint> accuracies_;
   int check_every_n_;
   int max_steps_;

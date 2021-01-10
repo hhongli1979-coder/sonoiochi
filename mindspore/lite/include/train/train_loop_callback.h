@@ -27,14 +27,14 @@ class TrainSession;
 class TrainLoop;
 
 struct TrainLoopCallBackData {
-  TrainLoopCallBackData(bool train_mode, int epoch,  TrainSession* session, TrainLoop* loop): train_mode_(train_mode),
-                        epoch_(epoch), session_(session), loop_(loop) {}
+  TrainLoopCallBackData(bool train_mode, int epoch, TrainSession *session, TrainLoop *loop)
+      : train_mode_(train_mode), epoch_(epoch), session_(session), loop_(loop) {}
 
-  bool train_mode_;        /**< training mode of TrainSession object */
-  int epoch_;              /**< the current training epoch (starts at 0) */
-  int step_ = 0;           /**< the current step within the epoch */
-  TrainSession* session_;  /**< pointer to the TrainSession */
-  TrainLoop* loop_;
+  bool train_mode_;       /**< training mode of TrainSession object */
+  int epoch_;             /**< the current training epoch (starts at 0) */
+  int step_ = 0;          /**< the current step within the epoch */
+  TrainSession *session_; /**< pointer to the TrainSession */
+  TrainLoop *loop_;
 };
 
 constexpr int RET_CONTINUE = 0;
@@ -44,12 +44,12 @@ constexpr int RET_EXIT = 2;
 class TrainLoopCallBack {
  public:
   virtual ~TrainLoopCallBack() = default;
-  virtual void Begin(const TrainLoopCallBackData& cb_data) {}
-  virtual void End(const TrainLoopCallBackData& cb_data) {}
-  virtual void EpochBegin(const TrainLoopCallBackData& cb_data) {}
-  virtual int EpochEnd(const TrainLoopCallBackData& cb_data) { return RET_CONTINUE; }
-  virtual void StepBegin(const TrainLoopCallBackData& cb_data) {}
-  virtual void StepEnd(const TrainLoopCallBackData& cb_data) {}
+  virtual void Begin(const TrainLoopCallBackData &cb_data) {}
+  virtual void End(const TrainLoopCallBackData &cb_data) {}
+  virtual void EpochBegin(const TrainLoopCallBackData &cb_data) {}
+  virtual int EpochEnd(const TrainLoopCallBackData &cb_data) { return RET_CONTINUE; }
+  virtual void StepBegin(const TrainLoopCallBackData &cb_data) {}
+  virtual void StepEnd(const TrainLoopCallBackData &cb_data) {}
 };
 
 }  // namespace session

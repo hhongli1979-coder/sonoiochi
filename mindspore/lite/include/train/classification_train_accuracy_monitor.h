@@ -27,16 +27,17 @@ using GraphPoint = std::pair<int, float>;
 namespace mindspore {
 namespace lite {
 
-class ClassificationTrainAccuracyMonitor: public session::TrainLoopCallBack {
+class ClassificationTrainAccuracyMonitor : public session::TrainLoopCallBack {
  public:
-  explicit ClassificationTrainAccuracyMonitor(int print_every_n = INT_MAX): print_every_n_(print_every_n) {}
+  explicit ClassificationTrainAccuracyMonitor(int print_every_n = INT_MAX) : print_every_n_(print_every_n) {}
 
   virtual ~ClassificationTrainAccuracyMonitor() = default;
-  void Begin(const session::TrainLoopCallBackData& cb_data) override;
-  void EpochBegin(const session::TrainLoopCallBackData& cb_data) override;
-  int EpochEnd(const session::TrainLoopCallBackData& cb_data) override;
-  void StepEnd(const session::TrainLoopCallBackData& cb_data) override;
-  const std::vector<GraphPoint>& GetAccuracyPoints() const { return accuracies_; }
+  void Begin(const session::TrainLoopCallBackData &cb_data) override;
+  void EpochBegin(const session::TrainLoopCallBackData &cb_data) override;
+  int EpochEnd(const session::TrainLoopCallBackData &cb_data) override;
+  void StepEnd(const session::TrainLoopCallBackData &cb_data) override;
+  const std::vector<GraphPoint> &GetAccuracyPoints() const { return accuracies_; }
+
  private:
   std::vector<GraphPoint> accuracies_;
   int print_every_n_ = 0;

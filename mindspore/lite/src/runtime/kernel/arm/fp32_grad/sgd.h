@@ -27,7 +27,8 @@ class SgdCPUKernel : public OptimizerKernel {
   explicit SgdCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                         const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                         const mindspore::lite::PrimitiveC *primitive)
-      : OptimizerKernel(parameter, inputs, outputs, ctx, primitive), thread_count_(ctx->thread_num_),
+      : OptimizerKernel(parameter, inputs, outputs, ctx, primitive),
+        thread_count_(ctx->thread_num_),
         sgd_param_(nullptr) {
     sgd_param_ = reinterpret_cast<SgdParameter *>(parameter);
   }

@@ -58,19 +58,17 @@ int ConvolutionGradFilterCPUKernel::ReSize() {
   size_t mat_alloc = MatSizeTotal(k, n, chunk, n);
   set_workspace_size((ws_size + mat_alloc) * sizeof(float));
 
-  do_img2col = (conv_param->kernel_h_ == 1) && (conv_param->kernel_w_ == 1) &&
-               (conv_param->pad_d_ == 0) && (conv_param->pad_u_ == 0) &&
-               (conv_param->pad_l_ == 0) && (conv_param->pad_r_ == 0) &&
-               (conv_param->dilation_h_ == 1) && (conv_param->dilation_w_ == 1) &&
-               (conv_param->stride_h_ == 1) && (conv_param->stride_w_ == 1) &&
-               (conv_param->group_ == 1) ? false : true;
+  do_img2col = (conv_param->kernel_h_ == 1) && (conv_param->kernel_w_ == 1) && (conv_param->pad_d_ == 0) &&
+                   (conv_param->pad_u_ == 0) && (conv_param->pad_l_ == 0) && (conv_param->pad_r_ == 0) &&
+                   (conv_param->dilation_h_ == 1) && (conv_param->dilation_w_ == 1) && (conv_param->stride_h_ == 1) &&
+                   (conv_param->stride_w_ == 1) && (conv_param->group_ == 1)
+                 ? false
+                 : true;
 
   return RET_OK;
 }
 
-int ConvolutionGradFilterCPUKernel::Init() {
-  return ReSize();
-}
+int ConvolutionGradFilterCPUKernel::Init() { return ReSize(); }
 
 int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);

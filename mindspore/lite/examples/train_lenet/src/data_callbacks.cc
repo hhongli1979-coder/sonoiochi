@@ -28,7 +28,7 @@
 
 static unsigned int seed = time(NULL);
 
-std::vector<int> FillInputDataUtil(const mindspore::session::TrainLoopCallBackData& cb_data,
+std::vector<int> FillInputDataUtil(const mindspore::session::TrainLoopCallBackData &cb_data,
                                    const std::vector<DataLabelTuple> &dataset, bool serially) {
   static unsigned int idx = 1;
   int total_size = dataset.size();
@@ -59,11 +59,11 @@ std::vector<int> FillInputDataUtil(const mindspore::session::TrainLoopCallBackDa
   return labels_vec;
 }
 
-void DataLoader::StepBegin(const mindspore::session::TrainLoopCallBackData& cb_data) {
+void DataLoader::StepBegin(const mindspore::session::TrainLoopCallBackData &cb_data) {
   FillInputDataUtil(cb_data, ds_->train_data(), false);
 }
 
-int AccuracyMonitor::EpochEnd(const mindspore::session::TrainLoopCallBackData& cb_data) {
+int AccuracyMonitor::EpochEnd(const mindspore::session::TrainLoopCallBackData &cb_data) {
   if ((cb_data.epoch_ + 1) % check_every_n_ != 0) return mindspore::session::RET_CONTINUE;
 
   float accuracy = 0.0;
@@ -101,4 +101,3 @@ int AccuracyMonitor::EpochEnd(const mindspore::session::TrainLoopCallBackData& c
   cb_data.session_->Train();
   return mindspore::session::RET_CONTINUE;
 }
-

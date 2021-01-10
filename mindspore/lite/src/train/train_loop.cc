@@ -46,7 +46,7 @@ TrainLoop::~TrainLoop() {
   if (train_session_ != nullptr) delete train_session_;
 }
 
-int TrainLoop::Train(int epochs, std::vector<session::TrainLoopCallBack*> cbs) {
+int TrainLoop::Train(int epochs, std::vector<session::TrainLoopCallBack *> cbs) {
   train_session_->Train();
   session::TrainLoopCallBackData cb_data(true, epoch_, train_session_, this);
 
@@ -86,7 +86,6 @@ int TrainLoop::Train(int epochs, std::vector<session::TrainLoopCallBack*> cbs) {
   for (auto cb : cbs) cb->End(cb_data);
   return RET_OK;
 }
-
 
 }  // namespace lite
 

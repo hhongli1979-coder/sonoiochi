@@ -425,5 +425,4 @@ session::TrainSession *session::TrainSession::CreateSession(const std::string &f
   return session::TrainSession::CreateSession(buf.get(), size, context, train_mode);
 }
 
-
 }  // namespace mindspore

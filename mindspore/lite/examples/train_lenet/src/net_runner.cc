@@ -32,7 +32,6 @@
 
 static unsigned int seed = time(NULL);
 
-
 // Definition of callback function after forwarding operator.
 bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
                     const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
@@ -108,15 +107,15 @@ int NetRunner::InitDB() {
 
 int NetRunner::TrainLoop() {
   struct mindspore::lite::StepLRLambda step_lr_lambda(100, 0.9);
-  mindspore::lite::LRScheduler step_lr_sched(mindspore::lite::StepLRLambda, static_cast<void*>(&step_lr_lambda), 100);
+  mindspore::lite::LRScheduler step_lr_sched(mindspore::lite::StepLRLambda, static_cast<void *>(&step_lr_lambda), 100);
 
   mindspore::lite::LossMonitor lm(100);
   // mindspore::lite::ClassificationTrainAccuracyMonitor am(10);
   mindspore::lite::CkptSaver cs(1000, std::string("lenet"));
   AccuracyMonitor test_am(&ds_, 500, 10);
-  DataLoader  dl(&ds_);
+  DataLoader dl(&ds_);
 
-  loop_->Train(cycles_, std::vector<mindspore::session::TrainLoopCallBack*>{&dl, &lm, &test_am, &cs, &step_lr_sched});
+  loop_->Train(cycles_, std::vector<mindspore::session::TrainLoopCallBack *>{&dl, &lm, &test_am, &cs, &step_lr_sched});
   return 0;
 }
 

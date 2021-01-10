@@ -51,7 +51,6 @@ int BiasGradCPUKernel::Init() {
   return ReSize();
 }
 
-
 int BiasGradCPUKernel::Execute(int task_id) {
   auto in = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto out = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
