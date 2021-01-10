@@ -13,30 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef MINDSPORE_LITE_NNACL_BATCH_TO_SPACE_BASE_H_
+#define MINDSPORE_LITE_NNACL_BATCH_TO_SPACE_BASE_H_
 
-#ifndef MINDSPORE_LITE_NNACL_UNSTACK_H_
-#define MINDSPORE_LITE_NNACL_UNSTACK_H_
-
+#include <string.h>
 #include "nnacl/op_base.h"
-
-typedef struct UnstackParameter {
-  // primitive parameter
-  OpParameter op_parameter_;
-  int num_;
-  int axis_;
-
-  // other parameter
-  int pre_dims_;
-  int axis_dim_;
-  int after_dims_;
-} UnstackParameter;
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-void Unistack(const float *input, float **output, UnstackParameter *para);
+void BatchToSpaceNoCropForNHWC(const void *input, void *output, const int *in_shape, int out_n, const int *block,
+                               int data_size);
+void BatchToSpaceForNHWC(const void *input, void *output, const int *in_shape, int out_n, const int *block,
+                         const int *crops, int data_size);
 #ifdef __cplusplus
 }
 #endif
 
-#endif  // MINDSPORE_LITE_NNACL_UNSTACK_H_
+#endif  // MINDSPORE_LITE_NNACL_BATCH_TO_SPACE_BASE_H_

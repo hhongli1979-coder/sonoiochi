@@ -26,10 +26,15 @@ from .precision import Precision
 from .recall import Recall
 from .fbeta import Fbeta, F1
 from .dice import Dice
+from .roc import ROC
+from .auc import auc
 from .topk import TopKCategoricalAccuracy, Top1CategoricalAccuracy, Top5CategoricalAccuracy
 from .loss import Loss
 from .mean_surface_distance import MeanSurfaceDistance
 from .root_mean_square_surface_distance import RootMeanSquareDistance
+from .bleu_score import BleuScore
+from .cosine_similarity import CosineSimilarity
+from .occlusion_sensitivity import OcclusionSensitivity
 
 __all__ = [
     "names",
@@ -41,8 +46,13 @@ __all__ = [
     "HausdorffDistance",
     "Recall",
     "Fbeta",
+    "BleuScore",
+    "CosineSimilarity",
+    "OcclusionSensitivity",
     "F1",
     "Dice",
+    "ROC",
+    "auc",
     "TopKCategoricalAccuracy",
     "Top1CategoricalAccuracy",
     "Top5CategoricalAccuracy",
@@ -58,6 +68,11 @@ __factory__ = {
     'recall': Recall,
     'F1': F1,
     'dice': Dice,
+    'roc': ROC,
+    'auc': auc,
+    'bleu_score': BleuScore,
+    'cosine_similarity': CosineSimilarity,
+    'occlusion_sensitivity': OcclusionSensitivity,
     'topk': TopKCategoricalAccuracy,
     'hausdorff_distance': HausdorffDistance,
     'top_1_accuracy': Top1CategoricalAccuracy,

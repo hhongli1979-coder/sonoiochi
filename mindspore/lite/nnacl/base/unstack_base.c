@@ -13,28 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "common/common_test.h"
 
-#ifdef __cplusplus
-#if __cplusplus
-extern "C" {
-#endif
-#endif
+#include "nnacl/base/unstack_base.h"
 
-namespace ST {
-
-void Common::SetUpTestCase() {}
-
-void Common::TearDownTestCase() {}
-
-void Common::SetUp() {}
-
-void Common::TearDown() {}
-
-}  // namespace ST
-
-#ifdef __cplusplus
-#if __cplusplus
+void Unstack(const void *input, void **output, UnstackParameter *para, int data_size) {
+  const int8_t *in_addr = (int8_t *)input;
+  for (int j = 0; j < para->num_; j++) {
+    int8_t *out_addr = (int8_t *)output[j];
+    int out_offset = 0;
+    for (int i = 0; i < para->pre_dims_; i++) {
+      int in_offset = i * para->axis_dim_ * para->after_dims_ + j * para->after_dims_;
+      (void)memcpy(out_addr + out_offset * data_size, in_addr + in_offset * data_size, para->after_dims_ * data_size);
+      out_offset += para->after_dims_;
+    }
+  }
 }
-#endif
-#endif

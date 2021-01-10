@@ -13,17 +13,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_NNACL_ZEROSLIKE_H_
-#define MINDSPORE_LITE_NNACL_ZEROSLIKE_H_
+#ifndef MINDSPORE_LITE_NNACL_ZEROSLIKE_BASE_H_
+#define MINDSPORE_LITE_NNACL_ZEROSLIKE_BASE_H_
 
 #include "nnacl/op_base.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-void ApproximateZerosLike(float *output, int number);
+
+static inline void ApproximateZerosLike(void *output, int number, int data_size) {
+  memset(output, 0.0, number * data_size);
+  return;
+}
+
 #ifdef __cplusplus
 }
 #endif
 
-#endif  // MINDSPORE_LITE_NNACL_ZEROSLIKE_H_
+#endif  // MINDSPORE_LITE_NNACL_ZEROSLIKE_BASE_H_

@@ -14,7 +14,25 @@
  * limitations under the License.
  */
 
-#include "nnacl/zeroslike.h"
-#include <string.h>
+#ifndef MINDSPORE_LITE_NNACL_SQUEEZE_BASE_H_
+#define MINDSPORE_LITE_NNACL_SQUEEZE_BASE_H_
 
-void ApproximateZerosLike(float *output, int number) { memset(output, 0.0, number * sizeof(float)); }
+#include "nnacl/errorcode.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+inline int DoSqueeze(const void *input_ptr, void *output_ptr, size_t data_size) {
+  if (input_ptr == NULL || output_ptr == NULL) {
+    return NNACL_ERR;
+  }
+  (void)memcpy(output_ptr, input_ptr, data_size);
+  return NNACL_OK;
+}
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif  // MINDSPORE_LITE_NNACL_SQUEEZE_BASE_H_

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,16 +14,13 @@
  * limitations under the License.
  */
 
-#include "nnacl/clip.h"
-#include "nnacl/errorcode.h"
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_DYNAMIC_RANGE_CUH_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_DYNAMIC_RANGE_CUH_
 
-int ClipFp32(const float *src, int length, float *dst, float min_val, float max_val) {
-  if (max_val <= min_val) {
-    return NNACL_ERR;
-  }
-  int i = 0;
-  for (; i < length; ++i) {
-    dst[i] = src[i] < min_val ? min_val : (src[i] > max_val ? max_val : src[i]);
-  }
-  return NNACL_OK;
-}
+#include <cuda_runtime.h>
+
+template <typename T>
+void CalRange(const T *range_start, const T *range_end, const T *range_delta, T *output, int64_t *output_shape,
+              const int64_t max_output_size, cudaStream_t cuda_stream);
+
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_DYNAMIC_RANGE_CUH_
