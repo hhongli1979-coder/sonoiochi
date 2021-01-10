@@ -55,22 +55,21 @@ int ConvolutionGradFilterCPUKernel::ReSize() {
 
   int n = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
   int k = conv_param->output_channel_ / conv_param->group_;
+  int thread_num = context_->thread_num_;
   size_t mat_alloc = MatSizeTotal(k, n, chunk, n);
-  set_workspace_size((ws_size + mat_alloc) * sizeof(float));
+  set_workspace_size((ws_size + mat_alloc) * sizeof(float) * thread_num);
 
-  do_img2col = (conv_param->kernel_h_ == 1) && (conv_param->kernel_w_ == 1) &&
-               (conv_param->pad_d_ == 0) && (conv_param->pad_u_ == 0) &&
-               (conv_param->pad_l_ == 0) && (conv_param->pad_r_ == 0) &&
-               (conv_param->dilation_h_ == 1) && (conv_param->dilation_w_ == 1) &&
-               (conv_param->stride_h_ == 1) && (conv_param->stride_w_ == 1) &&
-               (conv_param->group_ == 1) ? false : true;
+  do_img2col = (conv_param->kernel_h_ == 1) && (conv_param->kernel_w_ == 1) && (conv_param->pad_d_ == 0) &&
+                   (conv_param->pad_u_ == 0) && (conv_param->pad_l_ == 0) && (conv_param->pad_r_ == 0) &&
+                   (conv_param->dilation_h_ == 1) && (conv_param->dilation_w_ == 1) && (conv_param->stride_h_ == 1) &&
+                   (conv_param->stride_w_ == 1) && (conv_param->group_ == 1)
+                 ? false
+                 : true;
 
   return RET_OK;
 }
 
-int ConvolutionGradFilterCPUKernel::Init() {
-  return ReSize();
-}
+int ConvolutionGradFilterCPUKernel::Init() { return ReSize(); }
 
 int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
@@ -98,38 +97,39 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   int m = out_h * out_w;
   int n = k_h * k_w * in_ch / groups;
   int k = out_ch / groups;
-
+  int thread_num = context_->thread_num_;
   float *workspace_temp = reinterpret_cast<float *>(workspace());
-  float *mat_workspace = workspace_temp + ws_size;
+  float *mat_workspace = workspace_temp + ws_size * thread_num;
   // zero out pointer
   memset(dw_addr, 0, out_dw->Size());
 
   if (do_img2col) {
-    for (i = 0; i < batch; ++i) {
-      for (j = 0; j < groups; ++j) {
+    for (int j = task_id; j < groups; j += thread_num)
+      for (int i = 0; i < batch; ++i) {
         for (int ci = 0; ci < m; ci += chunk) {
           int real_chunk = MSMIN(m - ci, chunk);
           float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
-          float *mat_b = workspace_temp;
+          float *mat_b = workspace_temp + j * ws_size;
           float *mat_c = dw_addr + j * nweights / groups;
           float *im = x_addr + (i * in_ch * in_h * in_w) + j * (in_ch / groups);
           RollingIm2ColPackUnitFp32(im, conv_param, mat_b, real_chunk, ci);
-          GemmMatmul(1, 0, k, n, real_chunk, 1, mat_a, out_ch, mat_b, n, 1, mat_c, n, mat_workspace);
+          GemmMatmul(1, 0, k, n, real_chunk, 1, mat_a, out_ch, mat_b, n, 1, mat_c, n, mat_workspace + j * mat_alloc);
         }
       }
-    }
   } else {
-    float *mat_c = dw_addr;
-    const size_t in_plane_size = in_ch * in_h * in_w;
-    for (i = 0; i < batch; ++i) {
-      for (int ci = 0; ci < m; ci += chunk) {
-        int real_chunk = MSMIN(m - ci, chunk);
-        float *mat_a = dy_addr + i * m * k + ci * out_ch;
-        float *im = x_addr + i * in_plane_size;
-        int input_h = ci / out_w * conv_param->stride_h_;
-        int input_w = ci % out_w * conv_param->stride_w_;
-        int offset = (input_h * in_w + input_w) * in_ch;
-        GemmMatmul(1, 0, k, n, real_chunk, 1, mat_a, out_ch, im + offset, n, 1, mat_c, n, mat_workspace);
+    if (task_id == 0) {
+      float *mat_c = dw_addr;
+      const size_t in_plane_size = in_ch * in_h * in_w;
+      for (int i = 0; i < batch; ++i) {
+        for (int ci = 0; ci < m; ci += chunk) {
+          int real_chunk = MSMIN(m - ci, chunk);
+          float *mat_a = dy_addr + i * m * k + ci * out_ch;
+          float *im = x_addr + i * in_plane_size;
+          int input_h = ci / out_w * conv_param->stride_h_;
+          int input_w = ci % out_w * conv_param->stride_w_;
+          int offset = (input_h * in_w + input_w) * in_ch;
+          GemmMatmul(1, 0, k, n, real_chunk, 1, mat_a, out_ch, im + offset, n, 1, mat_c, n, mat_workspace);
+        }
       }
     }
   }
