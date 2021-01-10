@@ -103,7 +103,7 @@ if [ "${TARGET}" == "arm64" ]; then
   adb push ${PACKAGE} /data/local/tmp/
 
   echo "========Training on Device====="
-  adb shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh"
+  adb shell "cd /data/local/tmp/package-arm64 && time /system/bin/sh train.sh"
 
   echo
   echo "===Evaluating trained Model====="
