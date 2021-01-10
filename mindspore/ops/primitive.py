@@ -206,6 +206,16 @@ class Primitive(Primitive_):
         """ Whether the primitive will update the value of parameter."""
         return self._update_parameter
 
+    def recompute(self, mode):
+        """
+        Set the primitive recomputed. If a primitive feeds into a grad node and is set recomputed,
+        we will compute it again for the grad node after the forward computation.
+        Args:
+            mode (bool): Specifies whether the primitive is recomputed. Default: True.
+        """
+        self.add_prim_attr("recompute", mode)
+        return self
+
 
 class PrimitiveWithCheck(Primitive):
     """
@@ -510,8 +520,4 @@ def constexpr(fn=None, get_instance=True, name=None):
 def _run_op(obj, op_name, args):
     """Single op execution function supported by ge in PyNative mode."""
     output = real_run_op(obj, op_name, args)
-    if not output:
-        raise RuntimeError("Pynative run op %s failed!" % op_name)
-    if len(output) == 1:
-        output = output[0]
     return output

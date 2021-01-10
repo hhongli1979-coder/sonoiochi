@@ -121,6 +121,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
             std::make_unique<schema::QuantParamT>(input_quant_param);
           MS_LOG(DEBUG) << "[input][" << i << "]node: " << dst_node->name << " scale: " << input_quant_param_ptr->scale
                         << " zp: " << input_quant_param_ptr->zeroPoint;
+          input_quant_param_ptr->dstDtype = tensor_input->dataType;
           tensor_input->quantParams.emplace_back(std::move(input_quant_param_ptr));
         }
       }
@@ -151,6 +152,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
             std::make_unique<schema::QuantParamT>(channel_quant_param);
           MS_LOG(DEBUG) << "[output]node: " << dst_node->name << " scale: " << output_quant_param_ptr->scale
                         << " zp: " << output_quant_param_ptr->zeroPoint;
+          output_quant_param_ptr->dstDtype = output_tensor->dataType;
           output_tensor->quantParams.emplace_back(std::move(output_quant_param_ptr));
         }
       }
@@ -258,6 +260,9 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
   auto subgraph_name = func_graph->get_attr("graph_name");
   MS_ASSERT(subgraph_name != nullptr);
   sub_graphT->name = GetValue<std::string>(subgraph_name);
+  auto fmk = func_graph->get_attr("fmk");
+  MS_ASSERT(fmk != nullptr);
+  meta_graphT->fmkType = GetValue<int>(fmk);
 
   auto cnodes = func_graph->GetOrderedCnodes();
   for (const auto &cnode : cnodes) {
@@ -268,12 +273,15 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
         auto partial_cnode = CreatePartialCnode(fg, cnode);
         primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(partial_cnode->input(0));
         auto primT = primitive_c->primitiveT();
+        MS_ASSERT(primT != nullptr);
         auto pos = fg_subgraph_map.find(fg);
         if (pos != fg_subgraph_map.end()) {
+          MS_ASSERT(primT->value.AsPartial() != nullptr);
           primT->value.AsPartial()->subGraphIndex = fg_subgraph_map.at(fg);
         } else {
           size_t next_subgraph_index = fg_subgraph_map.size() + 1;
           fg_subgraph_map.insert(std::pair<FuncGraphPtr, int>{fg, next_subgraph_index});
+          MS_ASSERT(primT->value.AsPartial() != nullptr);
           primT->value.AsPartial()->subGraphIndex = next_subgraph_index;
           ret = ExportSubgraph(fg, meta_graphT, next_subgraph_index, keep_graph, copy_primitive, cnode);
           if (ret != RET_OK) {
@@ -571,8 +579,39 @@ int AnfExporter::ConvertInputValueNode(const std::shared_ptr<AnfNode> &input_ano
     output_cnode->inputIndex.emplace_back(meta_graphT->allTensors.size());
     meta_graphT->allTensors.emplace_back(std::move(paramTensor));
   } else if (value->isa<mindspore::ValueSequeue>()) {
-    MS_LOG(DEBUG) << "Value type is ValueSequence.";
-    return RET_OK;
+    auto valueAbstract = valueNode->abstract();
+    auto abstractSequnce = utils::cast<abstract::AbstractSequeuePtr>(valueAbstract);
+    if (abstractSequnce->isa<abstract::AbstractTuple>()) {
+      auto abstractTuple = utils::cast<abstract::AbstractTuplePtr>(valueAbstract);
+      auto x_shape_data = abstractTuple->elements();
+      std::vector<int32_t> shape;
+      for (std::size_t i = 0; i < abstractTuple->size(); ++i) {
+        auto value_track = x_shape_data[i]->GetValueTrack();
+        MS_ASSERT(value_track != nullptr);
+        if (value_track->isa<Int32Imm>()) {
+          shape.push_back((GetValue<int>(value_track)));
+        } else if (value_track->isa<Int64Imm>()) {
+          shape.push_back((GetValue<int64_t>(value_track)));
+        } else {
+          MS_LOG(ERROR) << "Value type is ValueSequence is not integer, it is " << value_track->ToString() << ".";
+          return RET_ERROR;
+        }
+      }
+      auto typePtr = abstractTuple->elements()[0]->GetTypeTrack();
+      paramTensor->dataType = kNumberTypeInt32;
+      paramTensor->dims = {static_cast<int32_t>(shape.size())};
+      paramTensor->nodeType = schema::NodeType_ValueNode;
+      paramTensor->data.resize(shape.size() * sizeof(int));
+      auto ret = memcpy_s(paramTensor->data.data(), shape.size() * sizeof(int32_t), shape.data(),
+                          shape.size() * sizeof(int32_t));
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "memcpy_s data into paramTensor failed.";
+        return RET_ERROR;
+      }
+      node_id_map_[valueNode->fullname_with_scope()] = meta_graphT->allTensors.size();
+      output_cnode->inputIndex.emplace_back(meta_graphT->allTensors.size());
+      meta_graphT->allTensors.emplace_back(std::move(paramTensor));
+    }
   } else if (value->isa<mindspore::BoolImm>()) {
     auto valueAbstract = valueNode->abstract();
     auto abstractScalar = utils::cast<abstract::AbstractScalarPtr>(valueAbstract);
@@ -699,6 +738,7 @@ void AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<s
 
       if (!utils::isa<abstract::AbstractTensorPtr>(elements[i])) {
         MS_LOG(ERROR) << "abstract is not AbstractTensor";
+        delete (msTensor);
         return;
       }
       auto type = kNumberTypeFloat32;
@@ -711,7 +751,8 @@ void AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<s
       meta_graphT->allTensors.emplace_back(msTensor);
       if (IsPrimitiveCNode(cnode, schema::PrimitiveType_Conv2D) ||
           IsPrimitiveCNode(cnode, schema::PrimitiveType_DepthwiseConv2D) ||
-          IsPrimitiveCNode(cnode, schema::PrimitiveType_FusedBatchNorm)) {
+          IsPrimitiveCNode(cnode, schema::PrimitiveType_FusedBatchNorm) ||
+          IsPrimitiveCNode(cnode, schema::PrimitiveType_LayerNorm)) {
         break;
       }
 #endif
@@ -775,6 +816,7 @@ ValueNodePtr AnfExporter::GetPartialAnfPrim() {
   partial_primitiveT->value.value = new (std::nothrow) schema::PartialT;
   if (partial_primitiveT->value.value == nullptr) {
     MS_LOG(ERROR) << "new PartialT failed";
+    delete (partial_primitiveT);
     return nullptr;
   }
 

@@ -226,16 +226,15 @@ int OpenCLRuntime::Init() {
     }
   }
   global_memery_size_ = device_->getInfo<CL_DEVICE_GLOBAL_MEM_SIZE>();
-
+  max_alloc_size_ = device_->getInfo<CL_DEVICE_MAX_MEM_ALLOC_SIZE>();
   MS_LOG(INFO) << "Address space bits: " << device_->getInfo<CL_DEVICE_ADDRESS_BITS>();
   MS_LOG(INFO) << "Global Mem Size: " << global_memery_size_;
   MS_LOG(INFO) << "Global Mem Cache Size: " << global_memery_cachesize_;
-  MS_LOG(INFO) << "Max Alloc Size: " << device_->getInfo<CL_DEVICE_MAX_MEM_ALLOC_SIZE>();
+  MS_LOG(INFO) << "Max Alloc Size: " << max_alloc_size_;
   MS_LOG(INFO) << "Compute Unit: " << compute_units_;
   MS_LOG(INFO) << "Clock Frequency: " << max_freq_ << " MHz";
 
-  const cl_command_queue_properties properties = 0;
-  default_command_queue_ = new (std::nothrow) cl::CommandQueue(*context_, *device_, properties, &ret);
+  default_command_queue_ = new (std::nothrow) cl::CommandQueue(*context_, *device_, 0, &ret);
   if (ret != CL_SUCCESS) {
     delete device_;
     delete context_;
@@ -243,8 +242,7 @@ int OpenCLRuntime::Init() {
     return RET_ERROR;
   }
 
-  const cl_command_queue_properties profiling_properties = CL_QUEUE_PROFILING_ENABLE;
-  profiling_command_queue_ = new (std::nothrow) cl::CommandQueue(*context_, *device_, profiling_properties, &ret);
+  profiling_command_queue_ = new (std::nothrow) cl::CommandQueue(*context_, *device_, CL_QUEUE_PROFILING_ENABLE, &ret);
   if (ret != CL_SUCCESS) {
     delete device_;
     delete context_;
@@ -258,6 +256,7 @@ int OpenCLRuntime::Init() {
     delete device_;
     delete context_;
     delete default_command_queue_;
+    delete profiling_command_queue_;
     MS_LOG(ERROR) << "Command OpenCL allocator failed!";
     return RET_ERROR;
   }
@@ -275,6 +274,9 @@ int OpenCLRuntime::Init() {
 }
 
 int OpenCLRuntime::Uninit() {
+  if (!init_done_) {
+    return RET_OK;
+  }
   if (enable_cache_ && !binary_map_.empty()) {
     StoreCache();
   }
@@ -282,10 +284,12 @@ int OpenCLRuntime::Uninit() {
   program_map_.clear();
   delete allocator_;
   delete default_command_queue_;
+  delete profiling_command_queue_;
   delete context_;
   delete device_;
   allocator_ = nullptr;
   default_command_queue_ = nullptr;
+  profiling_command_queue_ = nullptr;
   context_ = nullptr;
   device_ = nullptr;
 #ifdef USE_OPENCL_WRAPPER
@@ -502,6 +506,37 @@ bool OpenCLRuntime::BuildProgram(const std::string &build_options, const cl::Pro
   }
   return true;
 }
+
+int OpenCLRuntime::ReadOrWriteImage(void *buffer, void *data, bool is_read) {
+  cl::CommandQueue *command_queue = profiling_ ? profiling_command_queue_ : default_command_queue_;
+  auto *image = reinterpret_cast<cl::Image2D *>(allocator_->GetImage(buffer));
+  if (image == nullptr) {
+    MS_LOG(WARNING) << "Can't get Image2D for " << buffer;
+    return RET_ERROR;
+  }
+  std::vector<size_t> img_size;
+  int ret = allocator_->GetImageSize(buffer, &img_size);
+  if (ret != RET_OK) {
+    MS_LOG(WARNING) << "Can't get GetImageSize for " << buffer;
+    return RET_ERROR;
+  }
+  cl::array<size_t, 3> origin = {0, 0, 0};
+  cl::array<size_t, 3> region = {img_size[0], img_size[1], 1};
+  if (is_read) {
+    ret = command_queue->enqueueReadImage(*image, true, origin, region, 0, 0, data, nullptr, nullptr);
+  } else {
+    ret = command_queue->enqueueWriteImage(*image, true, origin, region, 0, 0, data, nullptr, nullptr);
+  }
+  if (ret != CL_SUCCESS) {
+    MS_LOG(ERROR) << CLErrorCode(ret);
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int OpenCLRuntime::ReadImage(void *buffer, void *dst_data) { return ReadOrWriteImage(buffer, dst_data, true); }
+
+int OpenCLRuntime::WriteImage(void *buffer, void *src_data) { return ReadOrWriteImage(buffer, src_data, false); }
 
 bool OpenCLRuntime::CopyDeviceMemToHost(void *dst, const void *src, size_t size, cl::CommandQueue *command_queue,
                                         bool sync) const {

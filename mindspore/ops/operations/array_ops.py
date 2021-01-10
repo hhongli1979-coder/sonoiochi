@@ -289,11 +289,11 @@ class Cast(PrimitiveWithInfer):
     Examples:
         >>> input_np = np.random.randn(2, 3, 4, 5).astype(np.float32)
         >>> input_x = Tensor(input_np)
-        >>> type_dst = mindspore.float16
+        >>> type_dst = mindspore.int32
         >>> cast = ops.Cast()
         >>> output = cast(input_x, type_dst)
         >>> print(output.dtype)
-        Float16
+        Int32
         >>> print(output.shape)
         (2, 3, 4, 5)
     """
@@ -723,6 +723,7 @@ class Transpose(PrimitiveWithInfer):
             out['min_shape'] = tuple(min_vec)
             out['max_shape'] = tuple(max_vec)
         return out
+
 
 class Unique(Primitive):
     """
@@ -1541,10 +1542,10 @@ class Argmax(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> input_x = Tensor(np.array([2.0, 3.1, 1.2]), mindspore.float32)
+        >>> input_x = Tensor(np.array([[1, 20, 5], [67, 8, 9], [130, 24, 15]]).astype(np.float32))
         >>> output = ops.Argmax(output_type=mindspore.int32)(input_x)
         >>> print(output)
-        1
+        [1 0 0]
     """
 
     @prim_attr_register
@@ -1708,7 +1709,7 @@ class ArgMinWithValue(PrimitiveWithInfer):
         - output_x (Tensor) - The minimum value of input tensor, with the same shape as index.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
@@ -2115,15 +2116,15 @@ class Concat(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> data1 = Tensor(np.array([[0, 1], [2, 1]]).astype(np.int32))
-        >>> data2 = Tensor(np.array([[0, 1], [2, 1]]).astype(np.int32))
+        >>> data1 = Tensor(np.array([[0, 1], [2, 1]]).astype(np.float32))
+        >>> data2 = Tensor(np.array([[0, 1], [2, 1]]).astype(np.float32))
         >>> op = ops.Concat()
         >>> output = op((data1, data2))
         >>> print(output)
-        [[0 1]
-         [2 1]
-         [0 1]
-         [2 1]]
+        [[0. 1.]
+         [2. 1.]
+         [0. 1.]
+         [2. 1.]]
     """
 
     @prim_attr_register
@@ -2253,7 +2254,7 @@ class Pack(PrimitiveWithInfer):
                     or if the shapes of elements in input_x are not the same.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> data1 = Tensor(np.array([0, 1]).astype(np.float32))
@@ -2308,7 +2309,7 @@ class Unpack(PrimitiveWithInfer):
         ValueError: If axis is out of the range [-len(input_x.shape), len(input_x.shape)).
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> unpack = ops.Unpack()
@@ -2787,7 +2788,7 @@ class StridedSlice(PrimitiveWithInfer):
         if has_ellipsis:
             # When there is ellipsis, handle the second half of the ellipsis split.
             ellipsis_occupied_dims = x_rank - i - (slice_len - (j + 1)) + \
-                                     len(tuple(filter(lambda x: x == '1', new_axis_pos[j + 1:slice_len])))
+                len(tuple(filter(lambda x: x == '1', new_axis_pos[j + 1:slice_len])))
             ret_shape.extend(x_shape[i:i + ellipsis_occupied_dims])
             j += 1
             i += ellipsis_occupied_dims
@@ -3078,7 +3079,7 @@ class GatherNd(PrimitiveWithInfer):
         Tensor, has the same type as `input_x` and the shape is indices_shape[:-1] + x_shape[indices_shape[-1]:].
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
@@ -3144,7 +3145,7 @@ class TensorScatterUpdate(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype, indices_dtype, value_dtype):
-        validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32, mstype.int64], self.name)
         args = {"x": x_dtype, "value": value_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, (mstype.bool_,) + mstype.number_type, self.name)
         return x_dtype
@@ -3703,7 +3704,7 @@ class DepthToSpace(PrimitiveWithInfer):
         ``Ascend``
 
     Examples:
-        >>> x = Tensor(np.random.rand(1,12,1,1), mindspore.float32)
+        >>> x = Tensor(np.random.rand(1, 12, 1, 1), mindspore.float32)
         >>> block_size = 2
         >>> depth_to_space = ops.DepthToSpace(block_size)
         >>> output = depth_to_space(x)
@@ -3983,7 +3984,7 @@ class SpaceToBatchND(PrimitiveWithInfer):
             offset = 1
         for i in range(len(self.block_shape)):
             padded = out_shape[i + offset] + self.paddings[i][0] + \
-                     self.paddings[i][1]
+                self.paddings[i][1]
             if padded % self.block_shape[i] != 0:
                 raise ValueError(f'For \'{self.name}\' padded[{i}] {padded} should be divisible by '
                                  f'block_shape[{i}] {self.block_shape[i]}')
@@ -4104,12 +4105,12 @@ class BroadcastTo(PrimitiveWithInfer):
     When input shape is broadcast to target shape, it starts with the trailing dimensions.
 
     Raises:
-        ValueError: Given a shape tuple, if it has several -1s; or if the -1 is in an invalid position
-            such as one that does not have a opposing dimension in an input tensor; of if the target and
+        ValueError: Given a shape tuple, if it has several -1; or if the -1 is in an invalid position
+            such as one that does not have a opposing dimension in an input tensor; or if the target and
             input shapes are incompatiable.
 
     Args:
-        shape (tuple): The target shape to broadcast. Can be fully specified, or have '-1's in one position
+        shape (tuple): The target shape to broadcast. Can be fully specified, or have -1 in one position
             where it will be substituted by the input tensor's shape in that position, see example.
 
     Inputs:
@@ -4648,7 +4649,7 @@ class GatherD(PrimitiveWithInfer):
         Tensor, the shape of tensor is :math:`(z_1, z_2, ..., z_N)`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[1, 2], [3, 4]]), mindspore.int32)
@@ -4680,7 +4681,7 @@ class GatherD(PrimitiveWithInfer):
         if dim_v < 0:
             dim['value'] = dim_v + x_rank
         for i in range(x_rank):
-            if i == dim_v:
+            if i == dim['value']:
                 continue
             validator.check("x_shp[{0}], idx_shp[{0}]".format(i), x_shp[i], "expected", idx_shp[i], Rel.EQ, self.name)
 

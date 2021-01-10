@@ -147,6 +147,8 @@ constexpr const char kNameCumSum[] = "CumSum";
 constexpr const char kNameHuberLossGrad[] = "HuberLossGrad";
 constexpr const char kNameSparseSoftmaxCrossEntropy[] = "SparseSoftmaxCrossEntropy";
 constexpr const char kNameSparseSoftmaxCrossEntropyGrad[] = "SparseSoftmaxCrossEntropyGrad";
+constexpr const char kNameNLLLoss[] = "NLLLoss";
+constexpr const char kNameNLLLossGrad[] = "NLLLossGrad";
 constexpr const char kNameTopK[] = "TopK";
 constexpr const char kNameSoftmaxGrad[] = "SoftmaxGrad";
 constexpr const char kNameMaxPool[] = "MaxPool";
@@ -202,6 +204,8 @@ constexpr const char kNameCase[] = "Case";
 constexpr const char kNameAssert[] = "Assert";
 constexpr const char kNameCTCGreedyDecoder[] = "CTCGreedyDecoder";
 constexpr const char kNameReverseV2[] = "ReverseV2";
+constexpr const char kNameLambApplyWeightAssign[] = "LambApplyWeightAssign";
+constexpr const char kNameLambApplyOptimizerAssign[] = "LambApplyOptimizerAssign";
 
 class OpAdapterMap {
  public:

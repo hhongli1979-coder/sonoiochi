@@ -20,6 +20,7 @@
 #include "nnacl/pack.h"
 namespace mindspore::lite {
 NPUExecutor::~NPUExecutor() {
+  client_.reset();
   npu_input_tensors_.clear();
   npu_output_tensors_.clear();
 }
@@ -37,23 +38,58 @@ int NPUExecutor::Prepare(const std::vector<kernel::LiteKernel *> &kernels) {
   return RET_OK;
 }
 
+bool IsSameShapeTensor(Tensor *tensor, std::shared_ptr<hiai::AiTensor> npu_tensor) {
+  if (tensor->shape().size() > 4) {
+    MS_LOG(ERROR) << "Npu does not support input tensor dims greater than 4";
+    return false;
+  }
+  if (tensor->shape().size() == 4) {
+    return tensor->Batch() == npu_tensor->GetTensorDimension().GetNumber() &&
+           tensor->Channel() == npu_tensor->GetTensorDimension().GetChannel() &&
+           tensor->Height() == npu_tensor->GetTensorDimension().GetHeight() &&
+           tensor->Width() == npu_tensor->GetTensorDimension().GetWidth();
+  }
+  std::vector<int> npu_shape;
+  auto dim = tensor->shape().size();
+  if (dim > 0) {
+    npu_shape.push_back(npu_tensor->GetTensorDimension().GetNumber());
+  }
+  if (dim > 1) {
+    npu_shape.push_back(npu_tensor->GetTensorDimension().GetChannel());
+  }
+  if (dim > 2) {
+    npu_shape.push_back(npu_tensor->GetTensorDimension().GetHeight());
+  }
+  return npu_shape == tensor->shape();
+}
+
 int NPUExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                      const std::vector<kernel::LiteKernel *> &out_kernels,
                      const std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator,
                      const KernelCallBack &before, const KernelCallBack &after) {
   hiai::AiContext context;
+  std::vector<bool> inputs_visited(in_tensors.size(), false);
   for (int i = 0; i < npu_input_tensors_.size(); ++i) {
-    void *data = in_tensors[i]->data_c();
-    if (data == nullptr) {
-      MS_LOG(ERROR) << model_name_ << " inputs data is nullptr";
-      return RET_ERROR;
-    }
-    memcpy(npu_input_tensors_[i]->GetBuffer(), data, in_tensors[i]->Size());
-    in_tensors[i]->set_ref_count(in_tensors[i]->ref_count() - 1);
-    if (in_tensors[i]->ref_count() <= 0) {
-      auto ret = in_tensors[i]->FreeData();
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "Free tensor data failed";
+    int index = 0;
+    for (; index < in_tensors.size(); index++) {
+      if (!inputs_visited[index] && IsSameShapeTensor(in_tensors[index], npu_input_tensors_[i])) {
+        void *data = in_tensors[index]->data_c();
+        if (data == nullptr) {
+          MS_LOG(ERROR) << model_name_ << " Inputs data is nullptr";
+          return RET_ERROR;
+        }
+
+        memcpy(npu_input_tensors_[i]->GetBuffer(), data, in_tensors[index]->Size());
+        inputs_visited[index] = true;
+        in_tensors[index]->set_ref_count(in_tensors[index]->ref_count() - 1);
+        if (in_tensors[index]->ref_count() <= 0) {
+          in_tensors[index]->FreeData();
+        }
+        break;
+      }
+      if (index == in_tensors.size()) {
+        MS_LOG(ERROR) << "Can't find corresponding ms lite tensor of " << i << " input tensor for npu executor "
+                      << model_name_;
         return RET_ERROR;
       }
     }
@@ -70,32 +106,14 @@ int NPUExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<
     return RET_ERROR;
   }
 
-  // For the output kernel of the entire model, and the format is nchw, the output tensor needs to be nchw TO nhwc.
-  std::vector<Tensor *> trans_tensors;
-  for (auto kernel : out_kernels) {
-    if (kernel->out_kernels().empty() && npu_trans_nodes.find(kernel->Type()) != npu_trans_nodes.end()) {
-      for (int i = 0; i < kernel->out_tensors().size(); ++i) {
-        trans_tensors.push_back(kernel->out_tensors()[i]);
-      }
-    }
-  }
   for (int i = 0; i < npu_output_tensors_.size(); ++i) {
     void *data = out_tensors[i]->MutableData();
     if (data == nullptr) {
       MS_LOG(ERROR) << "Malloc buffer failed.";
       return RET_ERROR;
     }
-
-    if (std::find(trans_tensors.begin(), trans_tensors.end(), out_tensors[i]) != trans_tensors.end()) {
-      // Change data&tensor shape nc->nh
-      PackNCHWToNHWCFp32(npu_output_tensors_[i]->GetBuffer(), data, out_tensors[i]->Batch(),
-                         out_tensors[i]->Width() * out_tensors[i]->Height(), out_tensors[i]->Channel());
-      out_tensors[i]->set_shape({out_tensors[i]->shape()[0], out_tensors[i]->shape()[2], out_tensors[i]->shape()[3],
-                                 out_tensors[i]->shape()[1]});
-    } else {
-      memcpy(data, npu_output_tensors_[i]->GetBuffer(), npu_output_tensors_[i]->GetSize());
-      out_tensors[i]->ResetRefCount();
-    }
+    memcpy(data, npu_output_tensors_[i]->GetBuffer(), npu_output_tensors_[i]->GetSize());
+    out_tensors[i]->ResetRefCount();
   }
   return RET_OK;
 }

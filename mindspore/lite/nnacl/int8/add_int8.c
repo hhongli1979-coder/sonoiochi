@@ -18,7 +18,7 @@
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
-#include "nnacl/quantization/fixed_point.h"
+#include "nnacl/int8/fixed_point.h"
 
 void AddInt8(const int8_t *input0, const int8_t *input1, int8_t *output, int size, AddQuantParameter *params) {
   int in0_left_shift = (1 << params->left_shift_) * (1 << params->in0_args_.left_shift_);
@@ -183,7 +183,7 @@ void AddOptInt8(const int8_t *ptr_in, const int8_t element_in, int8_t *output, i
   const int32x4_t ele_left_vec = vdupq_n_s32(ele_left_shift);
 
   const int32x4_t ptr_right_vec = vdupq_n_s32(-ptr_args->right_shift_);
-  const int32x4_t ele_right_vec = vdupq_n_s32(-ptr_args->right_shift_);
+  const int32x4_t ele_right_vec = vdupq_n_s32(-ele_args->right_shift_);
 
   const int32x4_t out_left_vec = vdupq_n_s32(params->out_left_shift_);
   const int32x4_t out_right_vec = vdupq_n_s32(-params->out_right_shift_);
@@ -311,4 +311,17 @@ void AddOptInt8(const int8_t *ptr_in, const int8_t element_in, int8_t *output, i
     output[index] = (int8_t)MSMAX(params->min_, MSMIN(out, params->max_));
   }
   return;
+}
+
+int ElementAddInt8(const int8_t *in0, const int8_t *in1, int8_t *out, int size) {
+  for (int i = 0; i < size; i++) {
+    out[i] = in0[i] + in1[i];
+  }
+  return NNACL_OK;
+}
+
+int BroadcastAddInt8(const int8_t *in0, const int8_t *in1, int8_t *tile_in0, int8_t *tile_in1, int8_t *out, int size,
+                     ArithmeticParameter *param) {
+  TileDimensionsInt8(in0, in1, tile_in0, tile_in1, param);
+  return ElementAddInt8(tile_in0, tile_in1, out, size);
 }

@@ -50,6 +50,10 @@ class ReduceLogSumExp(Cell):
 
     The dtype of the tensor to be reduced is number.
 
+    .. math::
+
+        ReduceLogSumExp(x) = \log(\sum(e^x))
+
     Args:
         axis (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
             Only constant value is allowed.
@@ -112,7 +116,7 @@ class Range(Cell):
         Tensor, the dtype is int if the dtype of `start`, `limit` and `delta` all are int. Otherwise, dtype is float.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> net = nn.Range(1, 8, 2)

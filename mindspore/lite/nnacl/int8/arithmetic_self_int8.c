@@ -21,7 +21,7 @@
 #include <arm_neon.h>
 #include "nnacl/int8/common_func_int8.h"
 #endif
-#include "nnacl/quantization/fixed_point.h"
+#include "nnacl/int8/fixed_point.h"
 
 int Int8ElementFloor(int8_t *input, int8_t *output, int element_size, ArithSelfQuantArg para) {
   float in_scale = para.in_args_.scale_;
@@ -288,7 +288,9 @@ int Int8ElementReciprocal(int8_t *input, int8_t *output, int element_size, Arith
   float bias = in_zp * in_scale;
   for (int i = 0; i < element_size; i++) {
     float input_f32 = input[i] * in_scale + bias;
-    assert(input_f32 != 0.0f);
+    if (input_f32 == 0.0f) {
+      return NNACL_ERR;
+    }
     int32_t output_tmp = round(1.f / (input_f32 * out_scale)) + out_zp;
     if (output_tmp > para.output_activation_max_) {
       output[i] = para.output_activation_max_;
