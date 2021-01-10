@@ -32,7 +32,7 @@ TypePtr AssignInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   MS_EXCEPTION_IF_NULL(Assign_prim);
   auto op_name = Assign_prim->name();
   auto infer_dtype = input_args[0]->BuildType();
-  std::set<TypeId> local_bool = {kNumberTypeBool};
+  // std::set<TypeId> local_bool = {kNumberTypeBool};
   std::set<TypeId> common_valid_types_ = common_valid_types;
   common_valid_types_.insert(kNumberTypeBool);
   if (!infer_dtype->isa<RefKeyType>()) {

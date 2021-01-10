@@ -33,8 +33,8 @@ void reduce_one_axis(const int64_t one_axis, const int64_t dim, std::set<int64_t
   }
 }
 
-std::vector<int64_t> infer_shape_reduce(const std::vector<int64_t> input_x_shape, const ValuePtr axis_value,
-                                        const bool keep_dims, const std::string prim_name) {
+std::vector<int64_t> infer_shape_reduce(std::vector<int64_t> input_x_shape, const ValuePtr axis_value,
+                                        const bool keep_dims, const std::string &prim_name) {
   int64_t dim = input_x_shape.size();
   std::set<int64_t> axis_reduce;
   if (axis_value == nullptr) {

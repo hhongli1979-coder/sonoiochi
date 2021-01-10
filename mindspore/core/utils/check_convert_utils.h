@@ -171,7 +171,7 @@ class CheckAndConvertUtils {
   static std::string CheckString(const std::string &arg_name, const std::string &arg_value,
                                  const std::set<std::string> &check_list, const std::string &prim_name);
 
-  // TODO replace CheckInteger with CheckValue
+  // CheckValue should replace CheckInteger
   static int64_t CheckInteger(const std::string &arg_name, int64_t arg_value, CompareEnum compare_operator,
                               int64_t match_value, const std::string &prim_name);
 
