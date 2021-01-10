@@ -34,6 +34,7 @@ void RegisterHandlers() {
   new_int_action.sa_sigaction = &IntHandler;
   (void)sigemptyset(&new_int_action.sa_mask);
   new_int_action.sa_flags = SA_RESTART | SA_SIGINFO;
+
   (void)sigaction(SIGINT, &new_int_action, nullptr);
   (void)sigaction(SIGTERM, &new_int_action, nullptr);
 }

@@ -253,6 +253,7 @@ if (BUILD_MINDDATA STREQUAL "full")
         set(MINDDATA_TODAPI_SRC ${CMAKE_CURRENT_SOURCE_DIR}/wrapper/MDToDApi.cc)
     endif ()
 
+    message("XXXXX" ${MINDDATA_ENGINE_SRC_FILES})
     add_library(minddata-lite SHARED
             ${MINDDATA_API_SRC_FILES}
             ${MINDDATA_CALLBACK_SRC_FILES}
