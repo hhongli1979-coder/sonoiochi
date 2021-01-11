@@ -57,7 +57,7 @@ mindspore::PrimitiveC *CaffeReduceParser::Parse(const caffe::LayerParameter &pro
     axes.push_back(1);
     axes.push_back(0);
   }
-  primitive_c->AddAttr("axis", MakeValue(axes));
+  primitive_c->AddAttr("axes", MakeValue(axes));
 
   return primitive_c;
 }

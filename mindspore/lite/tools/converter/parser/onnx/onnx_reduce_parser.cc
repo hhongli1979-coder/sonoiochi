@@ -37,7 +37,7 @@ mindspore::PrimitiveC *OnnxReduceParser::Parse(const onnx::GraphProto &onnx_grap
       for (int i = 0; i < size; ++i) {
         axes.push_back(onnx_node_attr.ints(i));
       }
-      primitive_c->AddAttr("axis", MakeValue(axes));
+      primitive_c->AddAttr("axes", MakeValue(axes));
     } else if (attribute_name == "keepdims") {
       primitive_c->set_keep_dims(static_cast<bool>(onnx_node_attr.i()));
     }

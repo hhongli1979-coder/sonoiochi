@@ -17,15 +17,15 @@
 #include "tools/converter/parser/tflite/tflite_lrn_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/local_response_normalization.h"
+#include "c_ops/lrn.h"
 
 namespace mindspore {
 namespace lite {
 mindspore::PrimitiveC *TfliteLRNParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::LocalResponseNormalization();
+  auto prim = new (std::nothrow) mindspore::Lrn();
   if (prim == nullptr) {
-    MS_LOG(ERROR) << "new LocalResponseNormalization failed";
+    MS_LOG(ERROR) << "new Lrn failed";
     return nullptr;
   }
 
