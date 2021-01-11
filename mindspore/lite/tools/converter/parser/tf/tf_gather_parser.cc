@@ -38,7 +38,7 @@ mindspore::PrimitiveC *TFGatherParser::Parse(const tensorflow::NodeDef &tf_op,
     batchDims = attr_value.i();
   }
 
-  int axis = 1;
+  int32_t axis = 1;
   bool axis_is_set = false;
   if (tf_op.input_size() == 3) {
     axis_is_set = true;

@@ -28,7 +28,7 @@ mindspore::PrimitiveC *OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_g
     return nullptr;
   }
 
-  std::vector<int> perm;
+  std::vector<int32_t> perm;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "axes" || attribute_name == "perm") {

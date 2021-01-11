@@ -28,7 +28,7 @@ mindspore::PrimitiveC *CaffePermuteParser::Parse(const caffe::LayerParameter &pr
     return nullptr;
   }
 
-  std::vector<int> perm;
+  std::vector<int32_t> perm;
   const caffe::PermuteParameter &permuteParam = proto.permute_param();
   const int num_order_dims = permuteParam.order_size();
   perm.resize(num_order_dims);

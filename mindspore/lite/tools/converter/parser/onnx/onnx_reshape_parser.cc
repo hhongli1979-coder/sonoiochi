@@ -28,7 +28,7 @@ mindspore::PrimitiveC *OnnxReshapeParser::Parse(const onnx::GraphProto &onnx_gra
     return nullptr;
   }
 
-  std::vector<int64_t> shape;
+  std::vector<int32_t> shape;
   shape.clear();
   if (onnx_node.input_size() != 2) {
     for (const auto &onnx_node_attr : onnx_node.attribute()) {
