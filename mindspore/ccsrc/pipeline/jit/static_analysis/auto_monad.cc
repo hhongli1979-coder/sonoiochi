@@ -1039,6 +1039,10 @@ class AutoMonadConverter {
     auto u = GetUniverse();
     auto load = NewValueNode(prim::kPrimLoad);
     auto load_cnode = func_graph_->NewCNode({load, para, u});
+    // Set device target for Load CNode.
+    std::string target = GetCNodeTarget(cnode);
+    const std::string primitive_target = "primitive_target";
+    load_cnode->set_user_data(primitive_target, std::make_shared<std::string>(target));
     // Load from Ref[Tensor] to Tensor.
     auto ref_abs = dyn_cast<abstract::AbstractRef>(para->abstract());
     MS_EXCEPTION_IF_NULL(ref_abs);
