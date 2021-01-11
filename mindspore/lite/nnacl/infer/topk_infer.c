@@ -44,9 +44,6 @@ int TopKInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
   ShapeSet(out_shape, &out_shape_size, input->shape_, input->shape_size_);
   out_shape[out_shape_size - 1] = param->k_;
 
-  if (inputs_size == 2 && inputs[1]->data_ != NULL) {
-    out_shape[out_shape_size - 1] = ((int *)(inputs[1]->data_))[0];
-  }
   SetShapeArray(output0, out_shape, out_shape_size);
   SetShapeArray(output1, out_shape, out_shape_size);
   return NNACL_OK;

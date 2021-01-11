@@ -30,50 +30,37 @@ int SliceInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
   }
 
   SliceParameter *param = (SliceParameter *)parameter;
+  param->param_length_ = input->shape_size_;
   output->shape_size_ = input->shape_size_;
 
-  size_t slice_begin_size = 0;
-  size_t slice_size_size = 0;
-  size_t slice_axes_size = 0;
-
-  if (inputs_size == 5) {
-    if (slice_begin_size == 0 && inputs[1]->data_ != NULL) {
-      for (int i = 0; i < GetElementNum(inputs[1]); i++) {
-        ShapePush(param->begin_, &slice_begin_size, ((int *)(inputs[1]->data_))[i]);
-      }
-    }
-    if (slice_size_size == 0 && inputs[2]->data_ != NULL) {
-      for (int i = 0; i < GetElementNum(inputs[2]); i++) {
-        int end = ((int *)(inputs[2]->data_))[i];
-        int size = end < 0 ? end : (end == INT32_MAX ? -1 : end - param->begin_[i]);
-        ShapePush(param->size_, &slice_size_size, size);
-      }
-    }
-    if (slice_axes_size == 0 && inputs[3]->data_ != NULL) {
-      for (int i = 0; i < GetElementNum(inputs[3]); i++) {
-        ShapePush(param->axis_, &slice_axes_size, ((int *)(inputs[3]->data_))[i]);
-      }
-    }
-  }
-
-  if (slice_begin_size != param->param_length_ || slice_size_size != param->param_length_ ||
-      slice_axes_size != param->param_length_) {
+  /* init begin parameter */
+  size_t slice_begin_size = GetElementNum(inputs[1]);
+  int *begin_ptr = (int *)(inputs[1]->data_);
+  if (slice_begin_size != param->param_length_ || begin_ptr == NULL) {
     return NNACL_INFER_INVALID;
   }
-
-  int begin[MAX_SHAPE_SIZE];
-  int size[MAX_SHAPE_SIZE];
-  for (size_t i = 0; i < param->param_length_; i++) {
-    begin[i] = 0;
-    size[i] = -1;
+  for (int i = 0; i < slice_begin_size; i++) {
+    param->begin_[i] = begin_ptr[i];
   }
 
+  /* init size parameter */
+  size_t slice_size_size = GetElementNum(inputs[2]);
+  int *size_ptr = (int *)(inputs[2]->data_);
+  if (slice_size_size != param->param_length_ || size_ptr == NULL) {
+    return NNACL_INFER_INVALID;
+  }
+  for (int i = 0; i < slice_size_size; i++) {
+    param->size_[i] = size_ptr[i];
+  }
+
+  /* infer output shape information */
+  int begin[MAX_SHAPE_SIZE];
+  int size[MAX_SHAPE_SIZE];
   for (size_t i = 0; i < param->param_length_; ++i) {
     begin[param->axis_[i]] = param->begin_[i];
     size[param->axis_[i]] = param->size_[i];
   }
 
-  /* set output shape information */
   for (size_t i = 0; i < param->param_length_; ++i) {
     if (size[i] < 0 && size[i] != -1) {
       return NNACL_PARAM_INVALID;
