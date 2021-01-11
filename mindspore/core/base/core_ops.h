@@ -272,6 +272,8 @@ inline const PrimitivePtr kPrimMemCpyAsync = std::make_shared<Primitive>("memcpy
 inline const PrimitivePtr kPrimFill = std::make_shared<Primitive>("Fill");
 // Quant ops
 inline const PrimitivePtr kPrimBatchNormFold = std::make_shared<Primitive>("BatchNormFold");
+inline const PrimitivePtr kPrimFakeQuantWithMinMaxVarsPerChannel =
+  std::make_shared<Primitive>("FakeQuantWithMinMaxVarsPerChannel");
 // Control ops
 inline const PrimitivePtr kPrimMerge = std::make_shared<Primitive>("Merge");
 // RowTensor

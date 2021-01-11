@@ -37,6 +37,10 @@ class FakeQuantWithMinMaxVarsPerChannel : public PrimitiveC {
   int64_t get_num_bits() const;
   bool get_narrow_range() const;
 };
+
+AbstractBasePtr FakeQuantWithMinMaxVarsPerChannelInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args);
+using PrimFakeQuantWithMinMaxVarsPerChannelPtr = std::shared_ptr<FakeQuantWithMinMaxVarsPerChannel>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_FAKE_QUANT_WITH_MIN_MAX_VARS_PER_CHANNEL_H_
