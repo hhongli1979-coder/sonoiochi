@@ -32,39 +32,39 @@ class TestFakeQuantWithMinMaxVarsPerChannel : public UT::Common {
 };
 
 TEST_F(TestFakeQuantWithMinMaxVarsPerChannel, test_cops_fake_quant_with_min_max_vars_per_channel1) {
-auto fake_quant_with_min_max_vars_per_channel = std::make_shared<FakeQuantWithMinMaxVarsPerChannel>();
-fake_quant_with_min_max_vars_per_channel->Init();
-EXPECT_EQ(fake_quant_with_min_max_vars_per_channel->get_num_bits(), 8);
-EXPECT_EQ(fake_quant_with_min_max_vars_per_channel->get_narrow_range(), false);
-auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3, 16, 3, 4});
-auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{4});
-auto input2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{4});
-MS_EXCEPTION_IF_NULL(input0);
-MS_EXCEPTION_IF_NULL(input1);
-MS_EXCEPTION_IF_NULL(input2);
-auto abstract = fake_quant_with_min_max_vars_per_channel->Infer({input0->ToAbstract(), input1->ToAbstract(),
-                                                                 input2->ToAbstract()});
-MS_EXCEPTION_IF_NULL(abstract);
-EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
-auto shape_ptr = abstract->BuildShape();
-MS_EXCEPTION_IF_NULL(shape_ptr);
-EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
-auto shape = shape_ptr->cast<abstract::ShapePtr>();
-MS_EXCEPTION_IF_NULL(shape);
-auto shape_vec = shape->shape();
-EXPECT_EQ(shape_vec.size(), 4);
-EXPECT_EQ(shape_vec[0], 3);
-EXPECT_EQ(shape_vec[1], 16);
-EXPECT_EQ(shape_vec[2], 3);
-EXPECT_EQ(shape_vec[3], 4);
-auto type = abstract->BuildType();
-MS_EXCEPTION_IF_NULL(type);
-EXPECT_EQ(type->isa<TensorType>(), true);
-auto tensor_type = type->cast<TensorTypePtr>();
-MS_EXCEPTION_IF_NULL(tensor_type);
-auto data_type = tensor_type->element();
-MS_EXCEPTION_IF_NULL(data_type);
-EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
+  auto fake_quant_with_min_max_vars_per_channel = std::make_shared<FakeQuantWithMinMaxVarsPerChannel>();
+  fake_quant_with_min_max_vars_per_channel->Init();
+  EXPECT_EQ(fake_quant_with_min_max_vars_per_channel->get_num_bits(), 8);
+  EXPECT_EQ(fake_quant_with_min_max_vars_per_channel->get_narrow_range(), false);
+  auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3, 16, 3, 4});
+  auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{4});
+  auto input2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{4});
+  MS_EXCEPTION_IF_NULL(input0);
+  MS_EXCEPTION_IF_NULL(input1);
+  MS_EXCEPTION_IF_NULL(input2);
+  auto abstract = fake_quant_with_min_max_vars_per_channel->Infer({input0->ToAbstract(), input1->ToAbstract(),
+                                                                   input2->ToAbstract()});
+  MS_EXCEPTION_IF_NULL(abstract);
+  EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
+  auto shape_ptr = abstract->BuildShape();
+  MS_EXCEPTION_IF_NULL(shape_ptr);
+  EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
+  auto shape = shape_ptr->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape);
+  auto shape_vec = shape->shape();
+  EXPECT_EQ(shape_vec.size(), 4);
+  EXPECT_EQ(shape_vec[0], 3);
+  EXPECT_EQ(shape_vec[1], 16);
+  EXPECT_EQ(shape_vec[2], 3);
+  EXPECT_EQ(shape_vec[3], 4);
+  auto type = abstract->BuildType();
+  MS_EXCEPTION_IF_NULL(type);
+  EXPECT_EQ(type->isa<TensorType>(), true);
+  auto tensor_type = type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto data_type = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(data_type);
+  EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
 }
 
 }  // namespace mindspore

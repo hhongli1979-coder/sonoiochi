@@ -32,36 +32,36 @@ class TestSliceFusion : public UT::Common {
 };
 
 TEST_F(TestSliceFusion, test_cops_slice_fusion1) {
-auto slice_fusion = std::make_shared<SliceFusion>();
-slice_fusion->Init(std::vector<int64_t>{1});
-EXPECT_EQ(slice_fusion->get_axes(), std::vector<int64_t>{1});
-auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{3, 3, 3});
-auto input1 = MakeValue(std::vector<int64_t>{1, 0, 0});
-auto input2 = MakeValue(std::vector<int64_t>{1, 1, 3});
-MS_EXCEPTION_IF_NULL(input0);
-MS_EXCEPTION_IF_NULL(input1);
-MS_EXCEPTION_IF_NULL(input2);
-auto abstract = slice_fusion->Infer({input0->ToAbstract(), input1->ToAbstract(), input2->ToAbstract()});
-MS_EXCEPTION_IF_NULL(abstract);
-EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
-auto shape_ptr = abstract->BuildShape();
-MS_EXCEPTION_IF_NULL(shape_ptr);
-EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
-auto shape = shape_ptr->cast<abstract::ShapePtr>();
-MS_EXCEPTION_IF_NULL(shape);
-auto shape_vec = shape->shape();
-EXPECT_EQ(shape_vec.size(), 3);
-EXPECT_EQ(shape_vec[0], 1);
-EXPECT_EQ(shape_vec[1], 1);
-EXPECT_EQ(shape_vec[2], 3);
-auto type = abstract->BuildType();
-MS_EXCEPTION_IF_NULL(type);
-EXPECT_EQ(type->isa<TensorType>(), true);
-auto tensor_type = type->cast<TensorTypePtr>();
-MS_EXCEPTION_IF_NULL(tensor_type);
-auto data_type = tensor_type->element();
-MS_EXCEPTION_IF_NULL(data_type);
-EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
+  auto slice_fusion = std::make_shared<SliceFusion>();
+  slice_fusion->Init(std::vector<int64_t>{1});
+  EXPECT_EQ(slice_fusion->get_axes(), std::vector<int64_t>{1});
+  auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{3, 3, 3});
+  auto input1 = MakeValue(std::vector<int64_t>{1, 0, 0});
+  auto input2 = MakeValue(std::vector<int64_t>{1, 1, 3});
+  MS_EXCEPTION_IF_NULL(input0);
+  MS_EXCEPTION_IF_NULL(input1);
+  MS_EXCEPTION_IF_NULL(input2);
+  auto abstract = slice_fusion->Infer({input0->ToAbstract(), input1->ToAbstract(), input2->ToAbstract()});
+  MS_EXCEPTION_IF_NULL(abstract);
+  EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
+  auto shape_ptr = abstract->BuildShape();
+  MS_EXCEPTION_IF_NULL(shape_ptr);
+  EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
+  auto shape = shape_ptr->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape);
+  auto shape_vec = shape->shape();
+  EXPECT_EQ(shape_vec.size(), 3);
+  EXPECT_EQ(shape_vec[0], 1);
+  EXPECT_EQ(shape_vec[1], 1);
+  EXPECT_EQ(shape_vec[2], 3);
+  auto type = abstract->BuildType();
+  MS_EXCEPTION_IF_NULL(type);
+  EXPECT_EQ(type->isa<TensorType>(), true);
+  auto tensor_type = type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto data_type = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(data_type);
+  EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
 }
 
 }  // namespace mindspore
