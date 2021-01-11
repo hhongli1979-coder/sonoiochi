@@ -26,6 +26,7 @@ namespace mindspore {
 constexpr auto kNameTileFusion = "TileFusion";
 class TileFusion : public Tile {
  public:
+  TileFusion() : Tile(kNameTileFusion) {}
   MS_DECLARE_PARENT(TileFusion, Tile);
   void Init(const std::vector<int64_t> &dims);
   void set_dims(const std::vector<int64_t> &dims);

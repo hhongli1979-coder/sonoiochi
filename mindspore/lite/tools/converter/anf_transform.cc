@@ -29,6 +29,7 @@
 #include "tools/optimizer/fusion/batchmatmul_fusion.h"
 #include "tools/optimizer/fusion/sigmoid_mul_fusion.h"
 #include "tools/optimizer/fusion/conv_conv_fusion.h"
+#include "tools/optimizer/graph/primitive_adjust_pass.h"
 #include "tools/optimizer/graph/mindir_adjust_pass.h"
 // #include "tools/optimizer/graph/mindir_inputs_adjust_pass.h"  // need to delete
 #include "tools/optimizer/graph/identity_remove_pass.h"
@@ -78,6 +79,13 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
   }
 
   if (config->fmk == converter::FmkType_MS) {
+    auto primitive_adjust_pass = std::make_shared<opt::PrimitiveAdjustPass>();
+    primitive_adjust_pass->SetFmkType(config->fmk);
+    if (!primitive_adjust_pass->Run(old_graph)) {
+      MS_LOG(ERROR) << "primitive adjust failed.";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+      return nullptr;
+    }
     auto mindir_adjust_pass = std::make_shared<opt::MindirAdjustPass>();
     mindir_adjust_pass->SetFmkType(config->fmk);
     mindir_adjust_pass->SetQuantType(config->quantType);

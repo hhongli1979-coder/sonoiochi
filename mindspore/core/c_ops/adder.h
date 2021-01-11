@@ -29,7 +29,7 @@ namespace mindspore {
 constexpr auto kNameAdder = "Adder";
 class Adder : public PrimitiveC {
  public:
-  Adder() : PrimitiveC(kNameAdder) {}
+  explicit Adder(const std::string &k_name = kNameAdder) : PrimitiveC(k_name) {}
   ~Adder() = default;
   MS_DECLARE_PARENT(Adder, PrimitiveC);
   void Init(const int64_t in_channel, const int64_t out_channel, const std::vector<int64_t> &kernel_size,
