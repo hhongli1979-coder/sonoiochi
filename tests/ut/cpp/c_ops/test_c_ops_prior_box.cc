@@ -40,8 +40,8 @@ TEST_F(TestPriorBox, test_cops_prior_box1) {
   EXPECT_EQ(prior_box->get_variances(), std::vector<float>{0.1});
   EXPECT_EQ(prior_box->get_image_size_w(), 1);
   EXPECT_EQ(prior_box->get_image_size_h(), 1);
-  EXPECT_EQ(prior_box->get_step_w(), 0.1);
-  EXPECT_EQ(prior_box->get_step_h(), 0.1);
+  EXPECT_EQ((int64_t)(prior_box->get_step_w()-0.1), 0);
+  EXPECT_EQ((int64_t)(prior_box->get_step_h()-0.1), 0);
   EXPECT_EQ(prior_box->get_clip(), false);
   EXPECT_EQ(prior_box->get_flip(), false);
   EXPECT_EQ((int64_t)(prior_box->get_offset()-0.1), 0);
@@ -58,7 +58,7 @@ TEST_F(TestPriorBox, test_cops_prior_box1) {
   auto shape_vec = shape->shape();
   EXPECT_EQ(shape_vec.size(), 4);
   EXPECT_EQ(shape_vec[0], 1);
-  EXPECT_EQ(shape_vec[1], 4);
+  EXPECT_EQ(shape_vec[1], 12);
   EXPECT_EQ(shape_vec[2], 1);
   EXPECT_EQ(shape_vec[3], 2);
   auto type = abstract->BuildType();
