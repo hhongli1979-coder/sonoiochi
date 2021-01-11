@@ -262,8 +262,8 @@ def test_side_effect_grad_sequential_assign_addn_relu():
     net = SideEffectSequentialAssignAddnReluNet()
     context.set_context(mode=context.PYNATIVE_MODE)
     out2 = net.grad_mindspore_impl(inputs1, inputs2, grad_ys)
-    assert (len(out2[0]) == 2)
-    assert (len(out2[1]) == 5)
+    assert len(out2[0]) == 2
+    assert len(out2[1]) == 5
     allclose_nparray(out1[0][0].asnumpy(), out2[0][0].asnumpy(), 0.001, 0.001)
     allclose_nparray(out1[0][1].asnumpy(), out2[0][1].asnumpy(), 0.001, 0.001)
     allclose_nparray(out1[1][0].asnumpy(), out2[1][0].asnumpy(), 0.001, 0.001)
@@ -312,8 +312,8 @@ def test_side_effect_grad_sequential_append_assign_addn_relu():
     net = SideEffectSequentialAppendAssignAddnReluNet()
     context.set_context(mode=context.PYNATIVE_MODE)
     out2 = net.grad_mindspore_impl(inputs1, inputs2, grad_ys)
-    assert (len(out2[0]) == 2)
-    assert (len(out2[1]) == 5)
+    assert len(out2[0]) == 2
+    assert len(out2[1]) == 5
     allclose_nparray(out1[0][0].asnumpy(), out2[0][0].asnumpy(), 0.001, 0.001)
     allclose_nparray(out1[0][1].asnumpy(), out2[0][1].asnumpy(), 0.001, 0.001)
     allclose_nparray(out1[1][0].asnumpy(), out2[1][0].asnumpy(), 0.001, 0.001)

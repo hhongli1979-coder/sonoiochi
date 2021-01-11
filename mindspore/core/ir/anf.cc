@@ -32,7 +32,10 @@
 namespace mindspore {
 // namespace to support intermediate representation definition
 CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph)
-    : AnfNode(func_graph), inputs_(inputs), stop_gradient_(false), output_value_(std::make_pair(nullptr, "")),
+    : AnfNode(func_graph),
+      inputs_(inputs),
+      stop_gradient_(false),
+      output_value_(std::make_pair(nullptr, "")),
       input_tensor_num_(-1) {}
 
 // Check if CNode is an apply with the specific Primitive.
@@ -362,9 +365,9 @@ std::string GetCNodeTarget(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   const std::string primitive_target = "primitive_target";
-  auto target = cnode->user_data<std::string>(primitive_target);
-  if (target != nullptr) {
-    return *target.get();
+  auto ud_target = cnode->user_data<std::string>(primitive_target);
+  if (ud_target != nullptr) {
+    return *ud_target.get();
   }
   auto attr_input = cnode->input(0);
   if (attr_input == nullptr) {
