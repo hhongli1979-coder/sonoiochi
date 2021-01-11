@@ -59,8 +59,7 @@ AbstractBasePtr FakeQuantWithMinMaxVarsPerChannelInfer(const abstract::AnalysisE
   std::vector<std::string> type_name = {"x", "min", "max"};
   std::vector<TypePtr> type = {x_type, min_type, max_type};
   for (int64_t i=0; i<3; i++) {
-    CheckAndConvertUtils::CheckTensorTypeValid(type_name[i], type[i], {TypeIdToType(kNumberTypeFloat16),
-                                                                       TypeIdToType(kNumberTypeFloat32)}, op_name);
+    CheckAndConvertUtils::CheckTensorTypeValid(type_name[i], type[i], {kNumberTypeFloat16, kNumberTypeFloat32}, op_name);
   }
   return std::make_shared<abstract::AbstractTensor>(x_type, x_shape);
 }
