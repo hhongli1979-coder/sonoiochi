@@ -16,14 +16,14 @@
 
 #include "tools/converter/parser/onnx/onnx_lrn_parser.h"
 #include <memory>
-#include "c_ops/local_response_normalization.h"
+#include "c_ops/lrn.h"
 
 namespace mindspore {
 namespace lite {
 mindspore::PrimitiveC *OnnxLrnParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::LocalResponseNormalization;
+  auto primitive_c = new (std::nothrow) mindspore::Lrn;
   if (primitive_c == nullptr) {
-    MS_LOG(ERROR) << "new LocalResponseNormalization failed";
+    MS_LOG(ERROR) << "new LRN failed";
     return nullptr;
   }
 
