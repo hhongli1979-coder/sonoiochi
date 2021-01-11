@@ -101,8 +101,8 @@ class Embedding(Cell):
         if padding_idx is not None:
             self.padding_idx = validator.check_int_range(padding_idx, 0, vocab_size, Rel.INC_BOTH,
                                                          "padding_idx", self.cls_name)
-            if isinstance(self.init_tensor, Tensor) and self.init_tensor.init is not None:
-                self.init_tensor = self.init_tensor.init_data()
+            if isinstance(self.init_tensor, Tensor) and not isinstance(self.init_tensor.input_data, Tensor):
+                self.init_tensor = self.init_tensor.create_data()
             self.init_tensor = self.init_tensor.asnumpy()
             self.init_tensor[self.padding_idx] = 0
             self.init_tensor = Tensor(self.init_tensor)

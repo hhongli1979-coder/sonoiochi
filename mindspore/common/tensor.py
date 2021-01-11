@@ -60,16 +60,16 @@ class Tensor(Tensor_):
         >>> assert t2.dtype == mindspore.float64
     """
 
-    def __init__(self, input_data=None, dtype=None, shape=None, init=None):
+    def __init__(self, input_data=None, dtype=None, shape=None):
         # If input data is numpy number, convert it to np array
         if isinstance(input_data, np_types):
             input_data = np.array(input_data)
 
-        if ((input_data is not None and init is None) or (input_data is None and init is not None)) is False:
-            raise TypeError("input_data and init can not be None at the same time.")
+        if input_data is None:
+            raise TypeError("input_data can not be None.")
 
         # If input_data is tuple/list/numpy.ndarray, it's support in check_type method.
-        if init is None:
+        if isinstance(input_data, Tensor):
             validator.check_value_type('input_data', input_data, (Tensor_, np.ndarray, list, tuple, float, int, bool),
                                        'Tensor')
             valid_dtypes = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64,
@@ -93,11 +93,9 @@ class Tensor(Tensor_):
         else:
             Tensor_.__init__(self, dtype, shape)
         self._virtual_flag = False
-        self.init = init
 
     def __deepcopy__(self, memodict):
         new_obj = Tensor(self)
-        new_obj.init = self.init
         new_obj._virtual_flag = self._virtual_flag # pylint:disable=w0212
         return new_obj
 
@@ -265,7 +263,7 @@ class Tensor(Tensor_):
     @property
     def has_init(self):
         """tensor is inited."""
-        return self.init is not None
+        return is not instance(self.input_data, Tensor)
 
     @property
     def virtual_flag(self):
@@ -385,7 +383,7 @@ class Tensor(Tensor_):
         return tensor_operator_registry.get('mean')(keep_dims)(self, axis)
 
 
-    def init_data(self, slice_index=None, shape=None, opt_shard_group=None):
+    def create_data(self, slice_index=None, shape=None, opt_shard_group=None):
         """
         Get the tensor format data of this Tensor.
 
@@ -397,8 +395,8 @@ class Tensor(Tensor_):
             opt_shard_group(str): Optimizer shard group which is used in auto or semi auto parallel mode
                 to get one shard of a parameter's slice.
         """
-        if self.init is None:
-            raise TypeError("init_data must be set Tensor.init, init can't be None")
+        if self.input_data is Tensor:
+            raise TypeError("create_data must be set Tensor.init, init can't be Tensor")
 
         if shape is None:
             shape = self.shape
@@ -431,8 +429,8 @@ class Tensor(Tensor_):
                     np.random.seed(self._np_seed)
                     self.init.seed, _ = self.seed
 
-        with seed_context(self.init):
-            self.init(arr)
+        with seed_context(self.input_data):
+            self.input_data(arr)
         data = np.array(arr)
         if opt_shard_group:
             rank = get_rank(opt_shard_group)
@@ -442,10 +440,10 @@ class Tensor(Tensor_):
 
 
     def to_tensor(self, slice_index=None, shape=None, opt_shard_group=None):
-        """Return init_data()."""
+        """Return create_data()."""
         logger.warning("WARN_DEPRECATED: The usage of to_tensor is deprecated."
-                       " Please use init_data")
-        return self.init_data(slice_index, shape, opt_shard_group)
+                       " Please use create_data")
+        return self.create_data(slice_index, shape, opt_shard_group)
 
 
 class RowTensor:

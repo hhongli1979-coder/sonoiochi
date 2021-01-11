@@ -160,6 +160,8 @@ class Parameter(Tensor_):
             Tensor_.__init__(self, mstype.int64, ())
         elif isinstance(default_input, float):
             Tensor_.__init__(self, mstype.float32, ())
+        else：
+            Tensor_.__init__(self, self.dtype, self.shape)
 
     def __deepcopy__(self, memodict):
         new_obj = Parameter(self)
@@ -184,9 +186,9 @@ class Parameter(Tensor_):
             raise ValueError('Parameter data can not be `bool`')
         if isinstance(data, Tensor) and data.has_init:
             if _is_in_parallel_mode() or _is_role_worker() or _is_role_sched():
-                # do not init data while in auto parallel.
-                return (Tensor, None, data.dtype, data.shape, data.init)
-            data = data.init_data().asnumpy()
+                # do not create data while in auto parallel.
+                return (Tensor, data.input_data, data.dtype, data.shape)
+            data = data.create_data().asnumpy()
         elif isinstance(data, Tensor):
             # make a copy of Tensor to init the parameter
             return (Tensor, data.asnumpy(),)
@@ -440,7 +442,7 @@ class Parameter(Tensor_):
         if isinstance(data, Tensor) and data.has_init:
             # The parameter has been initializered, directly update by the data
             if current_tensor_is_init:
-                self._update_tensor_data(data.init_data())
+                self._update_tensor_data(data.create_data())
             else:
                 # also update the related inited parameter data
                 if self.inited_param is not None:
@@ -493,20 +495,20 @@ class Parameter(Tensor_):
             if (self.init_in_server and self.is_param_ps and isinstance(self.init_mode, Tensor)
                     and self.init_mode.init is not None):
                 if _is_role_worker() or _is_role_sched():
-                    data = self.init_mode.init_data(0, [1])
+                    data = self.init_mode.create_data(0, [1])
                 else:
-                    data = self.init_mode.init_data(slice_index, layout[2], layout[5])
+                    data = self.init_mode.create_data(slice_index, layout[2], layout[5])
             else:
-                data = self.init_mode.init_data(slice_index, layout[2], layout[5])
+                data = self.init_mode.create_data(slice_index, layout[2], layout[5])
         else:
             if (self.init_in_server and self.is_param_ps and isinstance(self.init_mode, Tensor)
                     and self.init_mode.init is not None):
                 if _is_role_worker() or _is_role_sched():
-                    data = self.init_mode.init_data(0, [1])
+                    data = self.init_mode.create_data(0, [1])
                 else:
-                    data = self.init_mode.init_data()
+                    data = self.init_mode.create_data()
             else:
-                data = self.init_mode.init_data()
+                data = self.init_mode.create_data()
 
         obj = self._update_tensor_data(data)
         if id(obj) != id(self):
