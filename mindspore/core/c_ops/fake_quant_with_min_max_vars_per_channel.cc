@@ -51,7 +51,8 @@ AbstractBasePtr FakeQuantWithMinMaxVarsPerChannelInfer(const abstract::AnalysisE
   CheckAndConvertUtils::CheckInteger("x rank", (int64_t)x_shape.size(), kGreaterThan, 1, op_name);
   CheckAndConvertUtils::Check("min shape", min_shape, kEqual,"max shape", max_shape, op_name);
   CheckAndConvertUtils::CheckInteger("min shape",  (int64_t)min_shape.size(), kEqual, 1, op_name);
-  CheckAndConvertUtils::CheckInteger("min shape", min_shape[0], kEqual, x_shape[-1], op_name);
+  MS_LOG(ERROR) << x_shape;
+  CheckAndConvertUtils::Check("min shape", min_shape[0], kEqual,"x shape", x_shape[-1], op_name);
 
   auto x_type = input_args[0]->BuildType();
   auto min_type = input_args[1]->BuildType();
