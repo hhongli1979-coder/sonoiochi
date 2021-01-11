@@ -193,7 +193,7 @@ int MindirInputAdjustOpPass::AdjustTupleGetItemWithArgMinMax(const FuncGraphPtr 
     MS_LOG(ERROR) << "TupleGetItem's input 2 is not valuenode";
     return lite::RET_ERROR;
   }
-  int index = lite::CastToInt(value_node->value()).front();
+  int index = CastToInt(value_node->value()).front();
   if (index == 0) {
     if (BuildCNodeForArgMinMax(graph, cnode, argmin_max_cnode) != lite::RET_OK) {
       MS_LOG(ERROR) << "build new cnode failed.";

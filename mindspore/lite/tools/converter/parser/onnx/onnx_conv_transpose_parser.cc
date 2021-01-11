@@ -120,7 +120,9 @@ mindspore::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_grap
   }
   primitive_c->set_in_channel(weight_shape[0]);
   primitive_c->set_out_channel(weight_shape[1] * group);
-
+  if (group != 1 && weight_shape[1] == 1) {
+    primitive_c->AddAttr(isDepthWise, MakeValue<bool>(true));
+  }
   return primitive_c;
 }
 

@@ -17,7 +17,6 @@
 #include "tools/optimizer/fusion/conv_transform_fusion.h"
 #include <memory>
 #include "c_ops/fusion/conv2d_fusion.h"
-#include "c_ops/fusion/depthwise_conv2d_fusion.h"
 #include "src/param_value_lite.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "securec/include/securec.h"
@@ -42,11 +41,6 @@ int Get_Kenrnel_nums(const CNodePtr &conv_node) {
   if (CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion)) {
     MS_ASSERT(utils::isa<std::shared_ptr<mindspore::Conv2DFusion>>(primitive));
     auto primc = utils::cast<std::shared_ptr<mindspore::Conv2DFusion>>(primitive);
-    MS_ASSERT(primc != nullptr);
-    return primc->get_out_channel();
-  } else if (CheckPrimitiveType(conv_node, prim::kPrimDepthWiseConv2DFusion)) {
-    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::DepthwiseConv2DFusion>>(primitive));
-    auto primc = utils::cast<std::shared_ptr<mindspore::DepthWiseConv2DFusion>>(primitive);
     MS_ASSERT(primc != nullptr);
     return primc->get_out_channel();
   } else {

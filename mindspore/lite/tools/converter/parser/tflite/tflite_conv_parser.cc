@@ -136,6 +136,7 @@ mindspore::PrimitiveC *TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<
   } else if (status == RET_OK) {
     prim->set_pad_list(params);
   }
+  prim->AddAttr(isDepthWise, MakeValue<bool>(true));
 
   return prim;
 }

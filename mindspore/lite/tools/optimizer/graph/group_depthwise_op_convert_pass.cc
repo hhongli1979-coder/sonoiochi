@@ -18,7 +18,6 @@
 #include <memory>
 #include <algorithm>
 #include "c_ops/fusion/conv2d_fusion.h"
-#include "c_ops/fusion/depthwise_conv2d_fusion.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/tensor.h"
 #include "tools/converter/quantizer/quant_cast.h"
@@ -29,57 +28,32 @@ namespace mindspore::opt {
 namespace {
 constexpr size_t kConvWeightIndex = 2;
 constexpr size_t kConvInputIndex = 1;
-void ConvertDepthWiseConvToConv(const std::shared_ptr<mindspore::DepthWiseConv2DFusion> &depth_wise_conv,
-                                const std::shared_ptr<mindspore::Conv2DFusion> &conv) {
-  MS_ASSERT(depth_wise_conv != nullptr && conv != nullptr);
-  if (depth_wise_conv->GetAttr(kFormat) != nullptr) {
-    conv->set_format(depth_wise_conv->get_format());
-  }
-  if (depth_wise_conv->GetAttr(kStride) != nullptr) {
-    conv->set_stride(depth_wise_conv->get_stride());
-  }
-  if (depth_wise_conv->GetAttr(kPadMode) != nullptr) {
-    conv->set_pad_mode(depth_wise_conv->get_pad_mode());
-  }
-  if (depth_wise_conv->GetAttr(kPad) != nullptr) {
-    conv->set_pad(depth_wise_conv->get_pad());
-  }
-  if (depth_wise_conv->GetAttr(kDilation) != nullptr) {
-    conv->set_dilation(depth_wise_conv->get_dilation());
-  }
-  if (depth_wise_conv->GetAttr(kMode) != nullptr) {
-    conv->set_mode(depth_wise_conv->get_mode());
-  }
-  if (depth_wise_conv->GetAttr(kPads) != nullptr) {
-    conv->set_pad_list(depth_wise_conv->get_pads());
-  }
-  if (depth_wise_conv->GetAttr(kActivationType) != nullptr) {
-    conv->set_activation_type(depth_wise_conv->get_activation_type());
-  }
-}
 }  // namespace
+
 bool GroupDepthwiseOpConvertPass::Run(const FuncGraphPtr &graph) {
   auto node_list = TopoSort(graph->get_return());
   for (auto &node : node_list) {
     if (!utils::isa<CNode>(node)) {
       continue;
     }
-    if (!CheckPrimitiveType(node, prim::kPrimDepthWiseConv2DFusion)) {
+    if (!CheckPrimitiveType(node, prim::kPrimConv2DFusion)) {
       continue;
     }
 
-    auto depthwise_cnode = node->cast<CNodePtr>();
-    auto prim_node = depthwise_cnode->input(0);
+    auto conv_cnode = node->cast<CNodePtr>();
+    auto prim_node = conv_cnode->input(0);
     MS_ASSERT(prim_node != nullptr);
     auto prim_value_node = prim_node->cast<ValueNodePtr>();
     MS_ASSERT(prim_value_node != nullptr && prim_value_node->value != nullptr);
-    auto depthwise_primitivec = prim_value_node->value()->cast<std::shared_ptr<mindspore::DepthWiseConv2DFusion>>();
-    if (depthwise_primitivec == nullptr) {
+    auto conv2d_fusion = prim_value_node->value()->cast<std::shared_ptr<mindspore::Conv2DFusion>>();
+    if (conv2d_fusion == nullptr) {
       MS_LOG(ERROR) << "the input of depthwiseConv2d is null";
       return false;
     }
-
-    auto data_node = depthwise_cnode->input(kConvInputIndex)->abstract();
+    if (conv2d_fusion->GetAttr(isDepthWise) == nullptr || !GetValue<bool>(conv2d_fusion->GetAttr(isDepthWise))) {
+      continue;
+    }
+    auto data_node = conv_cnode->input(kConvInputIndex)->abstract();
     if (data_node == nullptr) {
       MS_LOG(ERROR) << "the node input is invalid.";
       return false;
@@ -89,7 +63,7 @@ bool GroupDepthwiseOpConvertPass::Run(const FuncGraphPtr &graph) {
       MS_LOG(DEBUG) << "the tensor's shape is dynamic.";
       return true;
     }
-    auto weight_data_node = depthwise_cnode->input(kConvWeightIndex)->abstract();
+    auto weight_data_node = conv_cnode->input(kConvWeightIndex)->abstract();
     if (weight_data_node == nullptr) {
       MS_LOG(ERROR) << "the weight node input is invalid.";
       return false;
@@ -99,20 +73,15 @@ bool GroupDepthwiseOpConvertPass::Run(const FuncGraphPtr &graph) {
       MS_LOG(DEBUG) << "the weight's shape is dynamic.";
       return true;
     }
-    if ((data_shape[3] == 1) || (data_shape[3] != weight_shape[3])) {
-      //      auto conv_attr = std::make_unique<schema::Conv2DT>();
-      //      if (conv_attr == nullptr) {
-      //        MS_LOG(ERROR) << "conv_attr is null";
-      //        return false;
-      //      }
-      auto conv = std::make_shared<mindspore::Conv2DFusion>();
-      MS_ASSERT(conv != nullptr);
-      conv->Init(data_shape[3], weight_shape[3], depthwise_primitivec->get_kernel_size());
-      ConvertDepthWiseConvToConv(depthwise_primitivec, conv);
-      conv->set_group(data_shape[3]);
-      prim_value_node->set_value(conv);
-      MS_ASSERT(depthwise_cnode->inputs().size() > kConvWeightIndex);
-      auto weight_node = depthwise_cnode->input(kConvWeightIndex);
+    int64_t group = 1;
+    if (conv2d_fusion->GetAttr(kGroup) != nullptr) {
+      group = conv2d_fusion->get_group();
+    }
+    if (data_shape[3] % group != 0) {
+      conv2d_fusion->set_group(1);
+      conv2d_fusion->set_in_channel(data_shape[3]);
+      MS_ASSERT(conv_cnode->inputs().size() > kConvWeightIndex);
+      auto weight_node = conv_cnode->input(kConvWeightIndex);
       MS_ASSERT(weight_node != nullptr);
       auto weight_value = GetLiteParamValue(weight_node);
       if (weight_value == nullptr) {

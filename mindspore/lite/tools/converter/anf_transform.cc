@@ -25,7 +25,7 @@
 #include "tools/optimizer/fusion/conv_bn_fusion.h"
 #include "tools/optimizer/fusion/conv_tuplegetitem_fusion.h"
 #include "tools/optimizer/fusion/constant_folding_fusion.h"
-// #include "tools/optimizer/fusion/layer_norm_fusion.h"
+#include "tools/optimizer/fusion/layer_norm_fusion.h"
 #include "tools/optimizer/fusion/batchmatmul_fusion.h"
 #include "tools/optimizer/fusion/sigmoid_mul_fusion.h"
 #include "tools/optimizer/fusion/conv_conv_fusion.h"
@@ -39,7 +39,7 @@
 #include "tools/optimizer/graph/group_depthwise_op_convert_pass.h"
 #include "tools/optimizer/graph/tflite_inputs_order_exchange_pass.h"
 #include "tools/optimizer/graph/onnx_inputs_adjust_pass.h"
-// #include "tools/optimizer/graph/update_conv2d_param_pass.h"  // need to delete
+#include "tools/optimizer/graph/update_conv2d_param_pass.h"
 #include "tools/optimizer/graph/unused_cast_node_remove_pass.h"
 // #include "tools/optimizer/graph/infershape_pass.h"
 // #include "tools/optimizer/graph/slice_prepose_pass.h"
@@ -70,14 +70,6 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
   auto graph_pm = std::make_shared<opt::PassManager>("anf graph pass manager", true);
   auto convert_pm = std::make_shared<opt::PassManager>("anf graph convert pass manager", true);
 
-  // input pre adjustment
-  auto input_adjust_pass = std::make_shared<opt::InputAdjustPass>();
-  if (!input_adjust_pass->Run(old_graph)) {
-    MS_LOG(ERROR) << "inputs adjust failed.";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
-    return nullptr;
-  }
-
   if (config->fmk == converter::FmkType_MS) {
     auto primitive_adjust_pass = std::make_shared<opt::PrimitiveAdjustPass>();
     primitive_adjust_pass->SetFmkType(config->fmk);
@@ -102,6 +94,14 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
     //    }
   }
 
+  // input pre adjustment
+  auto input_adjust_pass = std::make_shared<opt::InputAdjustPass>();
+  if (!input_adjust_pass->Run(old_graph)) {
+    MS_LOG(ERROR) << "inputs adjust failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+    return nullptr;
+  }
+
   // onnx pre adjustment
   if (config->fmk == converter::FmkType_ONNX) {
     auto onnx_adjust_pass = std::make_shared<opt::OnnxInputAdjustOpPass>();
@@ -124,7 +124,7 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
     fusion_pm->AddPass(std::make_shared<opt::ConvBiasaddFusion>());
     fusion_pm->AddPass(std::make_shared<opt::ConvBatchNormFusion>());
     fusion_pm->AddPass(std::make_shared<opt::ConvScaleFusion>());
-    // fusion_pm->AddPass(std::make_shared<opt::LayerNormFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::LayerNormFusion>());
     fusion_pm->AddPass(std::make_shared<opt::BatchMatMulFusion>());
     fusion_pm->AddPass(std::make_shared<opt::SigmoidMulFusion>());
     fusion_pm->AddPass(std::make_shared<opt::ConvActivationFusion>());
@@ -161,7 +161,7 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
     inne_context_ptr->Init();
     const_fold_pm->AddPass(std::make_shared<opt::ConstFoldPass>(inne_context_ptr));
   }
-  // const_fold_pm->AddPass(std::make_shared<opt::UpdateConv2DParamPass>());
+  const_fold_pm->AddPass(std::make_shared<opt::UpdateConv2DParamPass>());
   fusion_pm->AddPass(std::make_shared<opt::ConvConvFusion>());
   convert_pm->AddPass(std::make_shared<opt::ClipConvertActivationPass>());
   if (config->fmk == lite::converter::FmkType_TFLITE) {

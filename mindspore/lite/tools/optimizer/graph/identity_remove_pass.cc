@@ -20,31 +20,6 @@ namespace mindspore::opt {
 namespace {
 constexpr size_t InputDoubleNum = 2;
 constexpr size_t InputTripleNum = 3;
-
-std::vector<int> CastToInt(const ValuePtr &value) {
-  if (value == nullptr) {
-    MS_LOG(WARNING) << "valueptr is nullptr.";
-    return {};
-  }
-  std::vector<int> cur_value;
-  if (utils::isa<ValueSequeuePtr>(value)) {
-    if (value->cast<ValueSequeuePtr>()->value().front()->type()->number_type() == kNumberTypeInt64) {
-      auto origin_value = GetValue<std::vector<int64_t>>(value);
-      for (size_t index = 0; index < origin_value.size(); ++index) {
-        cur_value.push_back(static_cast<int>(origin_value[index]));
-      }
-    } else {
-      cur_value = GetValue<std::vector<int>>(value);
-    }
-  } else {
-    if (value->type()->number_type() == kNumberTypeInt64) {
-      cur_value.push_back(static_cast<int>(GetValue<int64_t>(value)));
-    } else {
-      cur_value.push_back(GetValue<int>(value));
-    }
-  }
-  return cur_value;
-}
 }  // namespace
 int RemoveIdentityOpPass::ReplaceIdentity(const AnfNodePtr &anf_node, const FuncGraphManagerPtr &manager) {
   if (!utils::isa<CNodePtr>(anf_node)) {

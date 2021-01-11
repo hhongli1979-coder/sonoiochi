@@ -35,7 +35,14 @@ constexpr size_t kNHWC_CDim = 3;
 bool IsCommonConvNode(const BaseRef &n) {
   if (utils::isa<AnfNodePtr>(n)) {
     auto anf_node = utils::cast<AnfNodePtr>(n);
-    return CheckPrimitiveType(anf_node, prim::kPrimConv2DFusion);
+    if (!CheckPrimitiveType(anf_node, prim::kPrimConv2DFusion)) {
+      return false;
+    }
+    auto conv = GetValueNode<std::shared_ptr<mindspore::Conv2DFusion>>(anf_node);
+    if (conv == nullptr) {
+      return false;
+    }
+    return conv->GetAttr(isDepthWise) == nullptr || !GetValue<bool>(conv->GetAttr(isDepthWise));
   }
   return false;
 }

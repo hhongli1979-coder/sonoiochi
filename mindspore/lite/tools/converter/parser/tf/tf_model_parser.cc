@@ -32,11 +32,11 @@
 namespace mindspore {
 namespace lite {
 namespace {
-static const std::vector<schema::PrimitiveType> tensorListOutputOpList = {
-  schema::PrimitiveType_TensorListFromTensor,
-  schema::PrimitiveType_TensorListSetItem,
-  schema::PrimitiveType_TensorListReserve,
-};
+bool IsTensorListOp(const AnfNodePtr &anf_node) {
+  return opt::CheckPrimitiveType(anf_node, prim::kPrimTensorListFromTensor) ||
+         opt::CheckPrimitiveType(anf_node, prim::kPrimTensorListSetItem) ||
+         opt::CheckPrimitiveType(anf_node, prim::kPrimTensorListReserve);
+}
 
 AnfNodePtr GetAnfNode(const std::string &name, const std::unordered_map<std::string, AnfNodePtr> &anf_node_map) {
   AnfNodePtr ret = nullptr;
@@ -565,7 +565,7 @@ STATUS TFModelParser::ConvertOutputTensor(const tensorflow::NodeDef &op, const C
   MS_ASSERT(op != nullptr);
   MS_ASSERT(anf_node != nullptr);
   MS_ASSERT(anf_graph != nullptr);
-  if (IsContain(tensorListOutputOpList, opt::GetCNodeType(anf_node)) && output_size != 1) {
+  if (IsTensorListOp(anf_node) && output_size != 1) {
     MS_LOG(ERROR) << "tensorlist output op output_size !=1";
     return RET_ERROR;
   }
@@ -574,7 +574,7 @@ STATUS TFModelParser::ConvertOutputTensor(const tensorflow::NodeDef &op, const C
   } else if (output_size == 1) {
     auto type = kFloat32;
     std::vector<int64_t> shape_vector;
-    if (IsContain(tensorListOutputOpList, opt::GetCNodeType(anf_node))) {
+    if (IsTensorListOp(anf_node)) {
       type = TypeIdToType(kObjectTypeTensorType);
     }
     anf_node->set_abstract(std::make_shared<abstract::AbstractTensor>(type, shape_vector));

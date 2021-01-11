@@ -88,7 +88,9 @@ mindspore::PrimitiveC *CaffeDeconvolutionParser::Parse(const caffe::LayerParamet
   } else {
     primitive_c->set_in_channel(weightBlob.num() * group);
   }
-
+  if (group != 1) {
+    primitive_c->AddAttr(isDepthWise, MakeValue<bool>(true));
+  }
   return primitive_c;
 }
 

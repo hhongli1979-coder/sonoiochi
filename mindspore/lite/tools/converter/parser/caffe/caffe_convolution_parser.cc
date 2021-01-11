@@ -85,7 +85,9 @@ mindspore::PrimitiveC *CaffeConvolutionParser::Parse(const caffe::LayerParameter
   auto &weightBlob = weight.blobs(0);
   auto channelIn = weightBlob.has_shape() ? weightBlob.shape().dim(1) * group : weightBlob.channels() * group;
   primitive_c->set_in_channel(channelIn);
-
+  if (group != 1) {
+    primitive_c->AddAttr(isDepthWise, MakeValue<bool>(true));
+  }
   return primitive_c;
 }
 
