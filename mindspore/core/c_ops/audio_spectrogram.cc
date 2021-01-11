@@ -40,9 +40,9 @@ abstract::ShapePtr AudioSpectrogramInferShape(const PrimitivePtr &primitive,
   std::vector<int64_t> infer_shape;
   infer_shape.push_back(input_shape[1]);
   int64_t sample_sub_window = input_shape[0] - audio_spectrogram_prim->get_window_size();
-  infer_shape[1] = sample_sub_window < 0 ? 0 : 1 + sample_sub_window / audio_spectrogram_prim->get_stride();
+  infer_shape.push_back(sample_sub_window < 0 ? 0 : 1 + sample_sub_window / audio_spectrogram_prim->get_stride());
   int64_t fft_length = audio_spectrogram_prim->GetFftLength(audio_spectrogram_prim->get_window_size());
-  infer_shape[2] = fft_length / 2 + 1;
+  infer_shape.push_back(fft_length / 2 + 1);
   return std::make_shared<abstract::Shape>(infer_shape);
 }
 
@@ -75,7 +75,7 @@ int64_t AudioSpectrogram::Log2Ceil(int64_t length) {
   }
   int64_t floor = 0;
   for (int64_t i = 4; i >= 0; --i) {
-    const int64_t shift = (1 << i);
+    const int64_t shift = (int64_t)(1 << i);
     int64_t tmp = length >> shift;
     if (tmp != 0) {
       length = tmp;

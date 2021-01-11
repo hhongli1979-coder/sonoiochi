@@ -28,7 +28,7 @@ abstract::ShapePtr Conv2DBackpropFilterInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(primitive);
   auto conv2d_backprop_filter_prim = primitive->cast<PrimConv2DBackpropFilterPtr>();
   MS_EXCEPTION_IF_NULL(conv2d_backprop_filter_prim);
-  auto prim_name = conv2d_backprop_filter_prim->name();
+  // auto prim_name = conv2d_backprop_filter_prim->name();
 
   auto out_put = input_args[2]->BuildValue();
   auto infer_shape = GetValue<std::vector<int64_t>>(out_put);

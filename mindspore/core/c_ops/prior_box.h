@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_PRIORBOX_H_
-#define MINDSPORE_CORE_C_OPS_PRIORBOX_H_
+#ifndef MINDSPORE_CORE_C_OPS_PRIOR_BOX_H_
+#define MINDSPORE_CORE_C_OPS_PRIOR_BOX_H_
 #include <vector>
 #include <memory>
 
@@ -64,4 +64,4 @@ AbstractBasePtr PriorBoxInfer(const abstract::AnalysisEnginePtr &, const Primiti
 using PrimPriorBoxPtr = std::shared_ptr<PriorBox>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_PRIORBOX_H_
+#endif  // MINDSPORE_CORE_C_OPS_PRIOR_BOX_H_

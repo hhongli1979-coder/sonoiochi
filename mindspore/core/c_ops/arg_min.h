@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_ARGMIN_H_
-#define MINDSPORE_CORE_C_OPS_ARGMIN_H_
+#ifndef MINDSPORE_CORE_C_OPS_ARG_MIN_H_
+#define MINDSPORE_CORE_C_OPS_ARG_MIN_H_
 #include <string>
 #include <vector>
 #include <memory>
@@ -44,4 +44,4 @@ AbstractBasePtr ArgMinInfer(const abstract::AnalysisEnginePtr &, const Primitive
 using PrimArgMin = std::shared_ptr<ArgMin>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_ARGMIN_H_
+#endif  // MINDSPORE_CORE_C_OPS_ARG_MIN_H_

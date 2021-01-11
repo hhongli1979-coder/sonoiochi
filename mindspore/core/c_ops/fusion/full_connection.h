@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_FULLCONNECTION_FUSION_H_
-#define MINDSPORE_CORE_C_OPS_FULLCONNECTION_FUSION_H_
+#ifndef MINDSPORE_CORE_C_OPS_FULL_CONNECTION_FUSION_H_
+#define MINDSPORE_CORE_C_OPS_FULL_CONNECTION_FUSION_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -46,4 +46,4 @@ AbstractBasePtr FullConnectionInfer(const abstract::AnalysisEnginePtr &, const P
 using PrimFullConnectionPtr = std::shared_ptr<FullConnection>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_FULLCONNECTION_FUSION_H_
+#endif  // MINDSPORE_CORE_C_OPS_FULL_CONNECTION_FUSION_H_

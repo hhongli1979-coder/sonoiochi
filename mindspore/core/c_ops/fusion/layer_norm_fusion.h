@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_LAYERNORM_FUSION_H_
-#define MINDSPORE_CORE_C_OPS_LAYERNORM_FUSION_H_
+#ifndef MINDSPORE_CORE_C_OPS_LAYER_NORM_FUSION_H_
+#define MINDSPORE_CORE_C_OPS_LAYER_NORM_FUSION_H_
 #include <vector>
 #include <memory>
 
@@ -41,4 +41,4 @@ AbstractBasePtr LayerNormFusionInfer(const abstract::AnalysisEnginePtr &, const 
 using PrimLayerNormFusionPtr = std::shared_ptr<LayerNormFusion>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_LAYERNORM_FUSION_H_
+#endif  // MINDSPORE_CORE_C_OPS_LAYER_NORM_FUSION_H_

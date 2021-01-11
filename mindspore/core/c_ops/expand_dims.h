@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_EXPANDDIMS_H_
-#define MINDSPORE_CORE_C_OPS_EXPANDDIMS_H_
+#ifndef MINDSPORE_CORE_C_OPS_EXPAND_DIMS_H_
+#define MINDSPORE_CORE_C_OPS_EXPAND_DIMS_H_
 #include <vector>
 #include <memory>
 #include "c_ops/primitive_c.h"
@@ -36,4 +36,4 @@ AbstractBasePtr ExpandDimsInfer(const abstract::AnalysisEnginePtr &, const Primi
 using PrimExpandDims = std::shared_ptr<ExpandDims>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_EXPANDDIMS_H_
+#endif  // MINDSPORE_CORE_C_OPS_EXPAND_DIMS_H_

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_ARGMAX_H_
-#define MINDSPORE_CORE_C_OPS_ARGMAX_H_
+#ifndef MINDSPORE_CORE_C_OPS_ARG_MAX_H_
+#define MINDSPORE_CORE_C_OPS_ARG_MAX_H_
 #include <string>
 #include <vector>
 #include <memory>
@@ -45,4 +45,4 @@ AbstractBasePtr ArgMaxInfer(const abstract::AnalysisEnginePtr &, const Primitive
 using PrimArgMaxPtr = std::shared_ptr<ArgMax>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_ARGMAX_H_
+#endif  // MINDSPORE_CORE_C_OPS_ARG_MAX_H_

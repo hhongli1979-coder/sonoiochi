@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CORE_C_OPS_SUBGRAD_H_
-#define MINDSPORE_CORE_C_OPS_SUBGRAD_H_
+#ifndef MINDSPORE_CORE_C_OPS_SUB_GRAD_H_
+#define MINDSPORE_CORE_C_OPS_SUB_GRAD_H_
 #include <memory>
 
 #include "c_ops/primitive_c.h"
@@ -34,4 +34,4 @@ class SubGrad : public PrimitiveC {
 using PrimSubGradPtr = std::shared_ptr<SubGrad>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_SUBGRAD_H_
+#endif  // MINDSPORE_CORE_C_OPS_SUB_GRAD_H_

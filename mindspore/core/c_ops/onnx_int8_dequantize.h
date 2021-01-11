@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_ONNXINT8DEQUANTIZE_H_
-#define MINDSPORE_CORE_C_OPS_ONNXINT8DEQUANTIZE_H_
+#ifndef MINDSPORE_CORE_C_OPS_ONNX_INT8_DEQUANTIZE_H_
+#define MINDSPORE_CORE_C_OPS_ONNX_INT8_DEQUANTIZE_H_
 
 #include <memory>
 
@@ -36,4 +36,4 @@ class OnnxInt8Dequantize : public PrimitiveC {
 using PrimOnnxInt8DequantizePtr = std::shared_ptr<OnnxInt8Dequantize>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_ONNXINT8DEQUANTIZE_H_
+#endif  // MINDSPORE_CORE_C_OPS_ONNX_INT8_DEQUANTIZE_H_

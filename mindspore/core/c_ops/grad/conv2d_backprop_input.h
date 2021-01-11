@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_CONV2DBACKPROPINPUT_H_
-#define MINDSPORE_CORE_C_OPS_CONV2DBACKPROPINPUT_H_
+#ifndef MINDSPORE_CORE_C_OPS_CONV2D_BACKPROP_INPUT_H_
+#define MINDSPORE_CORE_C_OPS_CONV2D_BACKPROP_INPUT_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -61,4 +61,4 @@ class Conv2DBackpropInput : public PrimitiveC {
 };
 using PrimConv2DBackpropInputPtr = std::shared_ptr<Conv2DBackpropInput>;
 }  // namespace mindspore
-#endif  // MINDSPORE_CORE_C_OPS_CONV2DBACKPROPINPUT_H_
+#endif  // MINDSPORE_CORE_C_OPS_CONV2D_BACKPROP_INPUT_H_

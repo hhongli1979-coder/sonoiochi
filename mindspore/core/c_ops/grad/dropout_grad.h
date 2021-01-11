@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_DROPOUTGRAD_H_
-#define MINDSPORE_CORE_C_OPS_DROPOUTGRAD_H_
+#ifndef MINDSPORE_CORE_C_OPS_DROPOUT_GRAD_H_
+#define MINDSPORE_CORE_C_OPS_DROPOUT_GRAD_H_
 #include <vector>
 #include <memory>
 
@@ -40,4 +40,4 @@ AbstractBasePtr DropoutGradInfer(const abstract::AnalysisEnginePtr &, const Prim
 using PrimDropoutGradPtr = std::shared_ptr<DropoutGrad>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_DROPOUTGRAD_H_
+#endif  // MINDSPORE_CORE_C_OPS_DROPOUT_GRAD_H_

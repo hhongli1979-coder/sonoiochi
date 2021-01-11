@@ -102,8 +102,7 @@ AbstractBasePtr BatchNormFoldInfer(const abstract::AnalysisEnginePtr &, const Pr
   auto element2 = tensor_type2->element();
 
   CheckAndConvertUtils::Check("input type", element0->type_id(), kEqual, "mean_type", element1->type_id(), op_name);
-  CheckAndConvertUtils::Check("input type", element0->type_id(), kEqual, "variance_type", element2->type_id(),
-                              op_name);
+  CheckAndConvertUtils::Check("input type", element0->type_id(), kEqual, "variance_type", element2->type_id(), op_name);
 
   auto output = std::make_shared<abstract::AbstractTensor>(element0, mean_shape);
   AbstractBasePtrList output1 = {output, output, output, output};

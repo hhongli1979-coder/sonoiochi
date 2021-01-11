@@ -21,8 +21,8 @@ namespace mindspore {
 void DropoutGrad::Init(const float ratio) { set_ratio(ratio); }
 
 void DropoutGrad::set_ratio(const float ratio) {
-  CheckAndConvertUtils::CheckInRange<float>(kKeepProb, ratio, kIncludeRight, {0.0, 1.0}, this->name());
-  this->AddAttr(kKeepProb, MakeValue(ratio));
+  CheckAndConvertUtils::CheckInRange<float>(kRatio, ratio, kIncludeRight, {0.0, 1.0}, this->name());
+  this->AddAttr(kRatio, MakeValue(ratio));
 }
 
 float DropoutGrad::get_ratio() const {
@@ -50,7 +50,10 @@ TypePtr DropoutGradInferType(const PrimitivePtr &prim, const std::vector<Abstrac
   auto dy_dtype = input_args[0]->BuildType();
   CheckAndConvertUtils::CheckSubClass("mask", mask_dtype, {TypeIdToType(kObjectTypeTensorType)}, op_name);
   CheckAndConvertUtils::CheckTensorTypeValid("dy", dy_dtype, {kNumberTypeFloat16, kNumberTypeFloat32}, op_name);
-  return dy_dtype;
+  auto tensor_type = dy_dtype->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto data_type = tensor_type->element();
+  return data_type;
 }
 }  // namespace
 AbstractBasePtr DropoutGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

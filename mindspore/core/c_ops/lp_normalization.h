@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_LPNORMALIZATION_H_
-#define MINDSPORE_CORE_C_OPS_LPNORMALIZATION_H_
+#ifndef MINDSPORE_CORE_C_OPS_LP_NORMALIZATION_H_
+#define MINDSPORE_CORE_C_OPS_LP_NORMALIZATION_H_
 #include <memory>
 
 #include "c_ops/primitive_c.h"
@@ -39,4 +39,4 @@ class LpNormalization : public PrimitiveC {
 using PrimLpNormalizationPtr = std::shared_ptr<LpNormalization>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_LPNORMALIZATION_H_
+#endif  // MINDSPORE_CORE_C_OPS_LP_NORMALIZATION_H_

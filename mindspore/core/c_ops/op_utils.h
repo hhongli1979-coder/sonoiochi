@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_CONV_UTILS_H
-#define MINDSPORE_CORE_C_OPS_CONV_UTILS_H
+#ifndef MINDSPORE_CORE_C_OPS_OP_UTILS_H
+#define MINDSPORE_CORE_C_OPS_OP_UTILS_H
 #include <string>
 #include <set>
 #include <vector>
@@ -115,14 +115,13 @@ constexpr auto kNewAxisMask = "new_axis_mask";
 constexpr auto kNgramSize = "ngram_size";
 constexpr auto kNmsThresh = "nms_thresh";
 constexpr auto kNormRegion = "norm_region";
-constexpr auto kNum_layers = "num_layers";
-constexpr auto kNum_elements = "num_elements";
+constexpr auto kNumLayers = "num_layers";
+constexpr auto kNumElements = "num_elements";
 constexpr auto kNumBits = "num_bits";
 constexpr auto kNumDirections = "num_directions";
 constexpr auto kOffset = "offset";
 constexpr auto kNmsIouThreshold = "nms_iou_threshold";
 constexpr auto kNmsScoreThreshold = "nms_score_threshold";
-constexpr auto kNumLayers = "num_layers";
 constexpr auto kNumClasses = "num_classes";
 constexpr auto kOffsets = "offsets";
 constexpr auto kOffsetA = "offset_a";
@@ -218,6 +217,12 @@ const std::set<TypeId> common_valid_types = {
   kNumberTypeInt8,   kNumberTypeInt16,  kNumberTypeInt32,   kNumberTypeInt64,   kNumberTypeUInt8,  kNumberTypeUInt16,
   kNumberTypeUInt32, kNumberTypeUInt64, kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64};
 
+const std::set<TypeId> all_types = {
+  kNumberTypeBool,    kNumberTypeInt,     kNumberTypeInt8,    kNumberTypeInt16,     kNumberTypeInt32,  kNumberTypeInt64,
+  kNumberTypeUInt,    kNumberTypeUInt8,   kNumberTypeUInt16,  kNumberTypeUInt32,    kNumberTypeUInt64, kNumberTypeFloat,
+  kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64, kNumberTypeComplex64,
+};
+
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::vector<AbstractBasePtr> &input_args);
 }  // namespace mindspore
-#endif  // MINDSPORE_CORE_C_OPS_CONV_UTILS_H
+#endif  // MINDSPORE_CORE_C_OPS_OP_UTILS_H

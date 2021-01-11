@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_REVERSESEQUENCE_H_
-#define MINDSPORE_CORE_C_OPS_REVERSESEQUENCE_H_
+#ifndef MINDSPORE_CORE_C_OPS_REVERSE_SEQUENCE_H_
+#define MINDSPORE_CORE_C_OPS_REVERSE_SEQUENCE_H_
 #include <vector>
 #include <memory>
 #include "c_ops/primitive_c.h"
@@ -40,4 +40,4 @@ AbstractBasePtr ReverseSequenceInfer(const abstract::AnalysisEnginePtr &, const 
 using PrimReverseSequence = std::shared_ptr<ReverseSequence>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_REVERSESEQUENCE_H_
+#endif  // MINDSPORE_CORE_C_OPS_REVERSE_SEQUENCE_H_

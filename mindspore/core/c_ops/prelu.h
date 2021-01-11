@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_PReLU_H_
-#define MINDSPORE_CORE_C_OPS_PReLU_H_
+#ifndef MINDSPORE_CORE_C_OPS_PRELU_H_
+#define MINDSPORE_CORE_C_OPS_PRELU_H_
 #include <string>
 #include <vector>
 #include <memory>
@@ -39,4 +39,4 @@ AbstractBasePtr PReLUInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
 using PrimPReLUPtr = std::shared_ptr<PReLU>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_PReLU_H_
+#endif  // MINDSPORE_CORE_C_OPS_PRELU_H_

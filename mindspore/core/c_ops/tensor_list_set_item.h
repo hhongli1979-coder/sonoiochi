@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_TENSORLIST_SET_ITEM_H_
-#define MINDSPORE_CORE_C_OPS_TENSORLIST_SET_ITEM_H_
+#ifndef MINDSPORE_CORE_C_OPS_TENSOR_LIST_SET_ITEM_H_
+#define MINDSPORE_CORE_C_OPS_TENSOR_LIST_SET_ITEM_H_
 #include <memory>
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
@@ -34,4 +34,4 @@ class TensorListSetItem : public PrimitiveC {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_TENSORLIST_SET_ITEM_H_
+#endif  // MINDSPORE_CORE_C_OPS_TENSOR_LIST_SET_ITEM_H_

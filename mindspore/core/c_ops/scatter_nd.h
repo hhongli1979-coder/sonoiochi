@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_SCATTERND_H_
-#define MINDSPORE_CORE_C_OPS_SCATTERND_H_
+#ifndef MINDSPORE_CORE_C_OPS_SCATTER_ND_H_
+#define MINDSPORE_CORE_C_OPS_SCATTER_ND_H_
 #include <vector>
 #include <memory>
 
@@ -37,4 +37,4 @@ AbstractBasePtr ScatterNdInfer(const abstract::AnalysisEnginePtr &, const Primit
 using PrimScatterNdPtr = std::shared_ptr<ScatterNd>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_SCATTERND_H_
+#endif  // MINDSPORE_CORE_C_OPS_SCATTER_ND_H_

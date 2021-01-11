@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_FFTREAL_H_
-#define MINDSPORE_CORE_C_OPS_FFTREAL_H_
+#ifndef MINDSPORE_CORE_C_OPS_FFT_REAL_H_
+#define MINDSPORE_CORE_C_OPS_FFT_REAL_H_
 #include <vector>
 #include <memory>
 
@@ -38,4 +38,4 @@ AbstractBasePtr FftRealInfer(const abstract::AnalysisEnginePtr &, const Primitiv
 using PrimFftRealPtr = std::shared_ptr<FftReal>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_FFTREAL_H_
+#endif  // MINDSPORE_CORE_C_OPS_FFT_REAL_H_

@@ -60,8 +60,7 @@ TypePtr OneHotInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   MS_EXCEPTION_IF_NULL(tensor_type);
   auto element = tensor_type->element();
   MS_EXCEPTION_IF_NULL(element);
-  std::map<std::string, TypePtr> args = {{"on_value", value_type},
-                                         {"off_dtype", input_args[3]->BuildType()}};
+  std::map<std::string, TypePtr> args = {{"on_value", value_type}, {"off_dtype", input_args[3]->BuildType()}};
   CheckAndConvertUtils::CheckTensorTypeSame(args, {kNumberTypeFloat16, kNumberTypeFloat32}, op_name);
   return element;
 }

@@ -767,7 +767,7 @@ OP_SCHEMA_DEF_END(SquaredDifference)
 
 OP_SCHEMA_DEF(Stack)
 OP_ATTR(axis, [long])
-OP_ATTR(n, long)
+// OP_ATTR(n, long)
 OP_SCHEMA_DEF_END(Stack)
 
 OP_SCHEMA_DEF(StridedSlice)
