@@ -34,4 +34,4 @@ net = TrainWrap(n, loss_fn, optimizer)
 export(net, x, label, file_name="mobilenetv2_train", file_format='MINDIR')
 
 saveInOut("../train_io/mobilenetv2", x, label, n, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/mobilenetv2", x, n, "674", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
+createCalibOutputFile("../train_io/mobilenetv2", x, n, "675", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes

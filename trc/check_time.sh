@@ -7,7 +7,7 @@ model_name=mobilenetv2
 threads=2
 app_path=${base}/mindspore/lite/build/tools/benchmark_train/benchmark_train
 in_folder=${base}/trc/system_test/train_io
-model_path=${base}/mindspore/lite/test/benchmark_train_test/${model_name}_train.ms
+
 
 function run_arm() {
 ${adb} -s ${device_id} shell "mkdir -p ${work_dir}"
@@ -49,7 +49,7 @@ function run_pc() {
    --numThreads=${threads}
 }
 
-while getopts "ft:pdve:" opt; do
+while getopts "ft:pdve:m:" opt; do
     case ${opt} in
         e)
            epoch_num=${OPTARG}
@@ -75,12 +75,17 @@ while getopts "ft:pdve:" opt; do
         f) 
             platform="pc"
             debug="perf record -e cycles"
-            ;;   
+            ;; 
+        m)
+           model_name=${OPTARG}
+           ;;
         ?)
             echo "unknown para"
             exit 1;;
     esac
 done
+model_path=${base}/mindspore/lite/test/benchmark_train_test/${model_name}_train.ms
+
 if [ ${platform} == "pc" ] ; then 
         run_pc
 else
