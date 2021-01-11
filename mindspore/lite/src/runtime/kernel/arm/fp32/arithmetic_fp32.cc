@@ -308,9 +308,6 @@ void ArithmeticCPUKernel::InitOptRunFunction() {
 }
 
 void ArithmeticCPUKernel::InitParam() {
-  auto arithmetic_lite_primitive = (lite::Arithmetic *)primitive_;
-  arithmeticParameter_->broadcasting_ = arithmetic_lite_primitive->Broadcasting();
-  arithmeticParameter_->ndim_ = arithmetic_lite_primitive->NDims();
   if (in_tensors_[0]->data_type() == kNumberTypeFloat32 || in_tensors_[0]->data_type() == kNumberTypeFloat16) {
     data_type_ = kDataTypeFloat;
   } else if (in_tensors_[0]->data_type() == kNumberTypeBool) {
@@ -318,17 +315,6 @@ void ArithmeticCPUKernel::InitParam() {
   } else {
     data_type_ = kDataTypeInt;
   }
-
-  arithmeticParameter_->in_elements_num0_ = in_tensors_[0]->ElementsNum();
-  arithmeticParameter_->in_elements_num1_ = in_tensors_[1]->ElementsNum();
-  arithmeticParameter_->out_elements_num_ = out_tensors_[0]->ElementsNum();
-  memcpy(arithmeticParameter_->in_shape0_, reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape0().data(),
-         reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape0().size() * sizeof(int));
-  memcpy(arithmeticParameter_->in_shape1_, reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape1().data(),
-         reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape1().size() * sizeof(int));
-  memcpy(arithmeticParameter_->out_shape_, reinterpret_cast<const lite::Arithmetic *>(primitive_)->OutputShape().data(),
-         reinterpret_cast<const lite::Arithmetic *>(primitive_)->OutputShape().size() * sizeof(int));
-
   return;
 }
 

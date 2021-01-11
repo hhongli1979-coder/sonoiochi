@@ -100,5 +100,13 @@ int ArithmeticInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
   }
 
   SetShapeArray(output, output_shape, output_shape_size);
+  ArithmeticParameter *param = (ArithmeticParameter *)parameter;
+  param->ndim_ = ndim_;
+  memcpy(param->in_shape0_, in_shape0_, input_shape0_size * sizeof(int));
+  param->in_elements_num0_ = input_shape0_size;
+  memcpy(param->in_shape1_, in_shape1_, input_shape1_size * sizeof(int));
+  param->in_elements_num1_ = input_shape1_size;
+  memcpy(param->out_shape_, out_shape_, output_shape_size * sizeof(int));
+  param->out_elements_num_ = output_shape_size;
   return NNACL_OK;
 }
