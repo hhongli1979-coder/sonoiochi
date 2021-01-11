@@ -1281,4 +1281,40 @@ bool AutoMonad(const FuncGraphPtr &func_graph) {
   return true;
 }
 
+bool AutoMonadGrad(const FuncGraphPtr &func_graph) {
+  // AutoMonad for bprop network, only Monad for func graphs which back propogators have side effects.
+  bool need_auto_monad = false;
+  func_graph->EraseUnusedNodeInOrder();
+  for (auto &fg : func_graph->func_graphs_used_total()) {
+    if (fg->has_flag(mindspore::kBackPropAutoMonad)) {
+      for (auto &used_fg : fg->func_graphs_used_total()) {
+        used_fg->set_flag(mindspore::kBackPropAutoMonad, true);
+      }
+      need_auto_monad = true;
+      MS_LOG(DEBUG) << "AutoMonad Grad for func graph: " << fg->ToString();
+    }
+    fg->EraseUnusedNodeInOrder();
+  }
+  bool changed = false;
+  if (need_auto_monad) {
+    for (auto &fg : func_graph->func_graphs_used_total()) {
+      if (!fg->has_flag(mindspore::kBackPropAutoMonad)) {
+        fg->ClearOrderList();
+        fg->ClearIsolateNodes();
+      }
+    }
+    changed = AutoMonad(func_graph);
+    // After auto monad, Order List and Isolate nodes in graph and manager will be cleared.
+  } else {
+    func_graph->ClearOrderList();
+    func_graph->ClearIsolateNodes();
+    for (auto &fg : func_graph->func_graphs_used_total()) {
+      fg->ClearOrderList();
+      fg->ClearIsolateNodes();
+    }
+    MS_EXCEPTION_IF_NULL(func_graph->manager());
+    func_graph->manager()->ClearIsolateNodes();
+  }
+  return changed;
+}
 }  // namespace mindspore::pipeline
