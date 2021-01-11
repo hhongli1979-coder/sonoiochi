@@ -66,13 +66,14 @@ bool HasRefNodes(const vector<CNodePtr> &moved_backward_cnodes) {
 
 const uint32_t kHcomMaxTask = 5;
 const uint32_t kCommonMaxTask = 350;
+const uint32_t kMaxTask = 1000;
 
 void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) {
   if (IsTaskSink() && !graph_ptr->is_dynamic_shape()) {
     Reset();
     SetLoopSink();
     ReorderIndependentOrders(graph_ptr);
-    TrailingTimeOptimizationByReorder(graph_ptr);
+    ReOrderHcomOptmization(graph_ptr);
 
     AssignAllNodesStream(graph_ptr);
     UpdateAtomicAddrCleanStreamId(graph_ptr);
@@ -83,10 +84,14 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
     InsertCtrlForIndependentParallel(graph_ptr);
     AdjustAtomicAddrCleanOrder(graph_ptr);
 
-    GetNeedActiveStreams(graph_ptr);
     CheckResourceAssign(graph_ptr);
+    MS_LOG(INFO) << "Before stream assign optimization";
+    graph_ptr->PrintGraphExecuteOrder();
+    HcomAssignOptimization(graph_ptr);
     MS_LOG(INFO) << "After finish stream assign";
     graph_ptr->PrintGraphExecuteOrder();
+    GetNeedActiveStreams(graph_ptr);
+    CheckResourceAssign(graph_ptr);
 
     FindStreamRelations(graph_ptr);
     PrintStreamRelations();
@@ -849,6 +854,8 @@ void AscendStreamAssign::InsertStreamActiveForCommon(const NotNull<KernelGraphPt
     }
 
     if (IsHcom(cur_cnode_ptr)) {
+      auto stream_id=AnfAlgo::GetStreamId(cur_cnode_ptr);
+      processed_streams_.emplace(stream_id);
       update_cnode_list.emplace_back(cur_cnode_ptr);
       continue;
     }
@@ -2292,6 +2299,500 @@ void AscendStreamAssign::AdjustAtomicAddrCleanOrder(const NotNull<KernelGraphPtr
   }
 
   graph_ptr->set_execution_order(update_orders);
+}
+
+void AscendStreamAssign::HcomAssignOptimization(const NotNull<KernelGraphPtr> &graph_ptr) {
+  MS_LOG(INFO) << "Start Hcom Assign Optimization.";
+  std::vector<std::vector<CNodePtr>> last_nodes_first_nodes;
+  std::map<CNodePtr, CNodePtr> insert_active_map;
+  auto cnode_ptr_list = graph_ptr->execution_order();
+  std::vector<CNodePtr> cnodes = cnode_ptr_list;
+  std::map<uint32_t, CNodePtrIterVector> stream_hcom_cnodes;
+
+  stream_hcom_cnodes = FindHcomNeedOptimization(cnodes.begin(), cnodes.end());
+  AscendResourceMng &resource_manager = AscendResourceMng::GetInstance();
+  for (auto iter = stream_hcom_cnodes.begin(); iter != stream_hcom_cnodes.end(); iter++) {
+    auto hcom_cnodes_iters = iter->second;
+    CNodePtrIterVector cur_stream_all_node_iters;
+    for (size_t i = 0; i < hcom_cnodes_iters.size(); i++) {
+      auto hcom_iter = hcom_cnodes_iters[i];
+      cur_stream_all_node_iters.push_back(hcom_iter);
+      auto last_node_first_node = AssginSuccessorNodeStreamIDToHcom(graph_ptr, hcom_iter, hcom_iter + 1, cnodes.end(),
+                                                                    &cur_stream_all_node_iters);
+      if (last_node_first_node[0] != *hcom_iter) {
+        last_nodes_first_nodes.push_back(last_node_first_node);
+      }
+    }
+
+    uint32_t hcom_nums = 0;
+    uint32_t common_nums = 0;
+    auto cur_stream_id = AnfAlgo::GetStreamId(*cur_stream_all_node_iters[0]);
+    for (size_t i = 0; i < cur_stream_all_node_iters.size(); i++) {
+      auto cur_node = *cur_stream_all_node_iters[i];
+      if (IsHcom(cur_node)) {
+        hcom_nums++;
+      } else {
+        common_nums++;
+      }
+      if (IsNeedNewStreamHcomAndCommon(hcom_nums, common_nums)) {
+        cur_stream_id = resource_manager.ApplyNewStream();
+        insert_active_map.insert(std::make_pair(*cur_stream_all_node_iters[i - 1], cur_node));
+        if (IsHcom(cur_node)) {
+          hcom_nums = 1;
+          common_nums = 0;
+        } else {
+          hcom_nums = 0;
+          common_nums = 1;
+        }
+      }
+      AnfAlgo::SetStreamId(cur_stream_id, cur_node.get());
+    }
+    SwitchEventStream(cur_stream_all_node_iters, cnodes.begin(), cnodes.end());
+  }
+
+  if (last_nodes_first_nodes.size() == 0) {
+    return;
+  }
+  std::map<CNodePtr, std::vector<uint32_t>> insert_send_map;
+  std::map<CNodePtr, std::vector<uint32_t>> insert_recv_map;
+  InsertStreamActiveForNewStream(graph_ptr, insert_active_map);
+  GetInsertEventMap(last_nodes_first_nodes, &insert_send_map, &insert_recv_map);
+  InsertEventBetweenLastAndFirst(graph_ptr, insert_send_map, insert_recv_map);
+  DeleteRedundantEvent(graph_ptr);
+  ReOrderEventID(graph_ptr);
+}
+
+std::map<uint32_t, CNodePtrIterVector> AscendStreamAssign::FindHcomNeedOptimization(CNodePtrIter begin,
+                                                                                    CNodePtrIter end) {
+  std::map<uint32_t, CNodePtrIterVector> stream_hcom_cnodes;
+  for (auto iter = begin; iter < end; iter++) {
+    if (IsHcom(*iter)) {
+      auto stream_id = AnfAlgo::GetStreamId(*iter);
+      auto iter_hcom = stream_hcom_cnodes.find(stream_id);
+      if (iter_hcom != stream_hcom_cnodes.end()) {
+        iter_hcom->second.push_back(iter);
+      } else {
+        CNodePtrIterVector cnode_ptr_iter_vector = {iter};
+        stream_hcom_cnodes.insert(std::make_pair(stream_id, cnode_ptr_iter_vector));
+      }
+    }
+  }
+  return stream_hcom_cnodes;
+}
+void AscendStreamAssign::InsertStreamActiveForNewStream(const NotNull<KernelGraphPtr> &graph_ptr,
+                                                        std::map<CNodePtr, CNodePtr> insert_active_map) {
+  auto cnodes = graph_ptr->execution_order();
+  std::vector<CNodePtr> new_cnodes;
+  for (size_t i = 0; i < cnodes.size(); i++) {
+    new_cnodes.push_back(cnodes[i]);
+    auto iter = insert_active_map.find(cnodes[i]);
+    if (iter != insert_active_map.end()) {
+      auto cur_stream_id = AnfAlgo::GetStreamId(cnodes[i]);
+      CNodePtr active_ptr = KernelAdjust::GetInstance().CreateStreamActiveOp(graph_ptr);
+      AnfAlgo::SetStreamId(cur_stream_id, active_ptr.get());
+      auto active_stream_id = AnfAlgo::GetStreamId(iter->second);
+      std::vector<uint32_t> active_index_list = {active_stream_id};
+      AnfAlgo::SetNodeAttr(kAttrActiveStreamList, MakeValue<std::vector<uint32_t>>(active_index_list), active_ptr);
+      new_cnodes.push_back(active_ptr);
+    }
+  }
+  graph_ptr->set_execution_order(new_cnodes);
+}
+void AscendStreamAssign::InsertEventBetweenLastAndFirst(const NotNull<KernelGraphPtr> &graph_ptr,
+                                                        std::map<CNodePtr, std::vector<uint32_t>> insert_send_map,
+                                                        std::map<CNodePtr, std::vector<uint32_t>> insert_recv_map) {
+  auto cnodes = graph_ptr->execution_order();
+  std::vector<CNodePtr> new_cnodes;
+  for (size_t i = 0; i < cnodes.size(); i++) {
+    auto cur_stream_id = AnfAlgo::GetStreamId(cnodes[i]);
+    // insert recv befor current cnodes
+    auto it_recv = insert_recv_map.find(cnodes[i]);
+    if (it_recv != insert_recv_map.end()) {
+      auto recv_id_list = (*it_recv).second;
+      for (size_t j = 0; j < recv_id_list.size(); j++) {
+        CNodePtr recv_cnode_ptr = CreateRecvApplyKernel(graph_ptr, recv_id_list[j], cur_stream_id);
+        new_cnodes.push_back(recv_cnode_ptr);
+      }
+    }
+    new_cnodes.push_back(cnodes[i]);
+    // insert send after current cnodes
+    auto it_send = insert_send_map.find(cnodes[i]);
+    if (it_send != insert_send_map.end()) {
+      auto send_id_list = (*it_send).second;
+      for (size_t j = 0; j < send_id_list.size(); j++) {
+        CNodePtr send_cnode_ptr = CreateSendApplyKernel(graph_ptr, send_id_list[j], cur_stream_id);
+        new_cnodes.push_back(send_cnode_ptr);
+      }
+    }
+  }
+  graph_ptr->set_execution_order(new_cnodes);
+}
+void AscendStreamAssign::GetInsertEventMap(std::vector<std::vector<CNodePtr>> last_nodes_first_nodes,
+                                           std::map<CNodePtr, std::vector<uint32_t>> *insert_send_map,
+                                           std::map<CNodePtr, std::vector<uint32_t>> *insert_recv_map) {
+  MS_EXCEPTION_IF_NULL(insert_send_map);
+  MS_EXCEPTION_IF_NULL(insert_recv_map);
+  AscendResourceMng &resource_manager = AscendResourceMng::GetInstance();
+  for (size_t j = 0; j < last_nodes_first_nodes.size(); j++) {
+    auto last_first = last_nodes_first_nodes[j];
+    if (last_first.size() == 2) {
+      if (last_first[0] != nullptr && last_first[1] != nullptr) {
+        auto cur_event_id = resource_manager.ApplyNewEvent();
+
+        auto it_send = insert_send_map->find(last_first[0]);
+        if (it_send == insert_send_map->end()) {
+          vector<uint32_t> send_id_list = {cur_event_id};
+          insert_send_map->insert(std::make_pair(last_first[0], send_id_list));
+        } else {
+          (*it_send).second.push_back(cur_event_id);
+        }
+
+        auto it_recv = insert_recv_map->find(last_first[1]);
+        if (it_recv == insert_recv_map->end()) {
+          vector<uint32_t> recv_id_list = {cur_event_id};
+          insert_recv_map->insert(std::make_pair(last_first[1], recv_id_list));
+        } else {
+          (*it_recv).second.push_back(cur_event_id);
+        }
+      }
+    } else {
+      MS_LOG(EXCEPTION) << "last parent node and first child node size should be 2, but get " << last_first.size();
+    }
+  }
+}
+
+bool AscendStreamAssign::IsEventCNode(const CNodePtr &cnodes) {
+  MS_EXCEPTION_IF_NULL(cnodes);
+  auto name = AnfAlgo::GetCNodeName(cnodes);
+  return (name == kRecvOpName || name == kSendOpName);
+}
+
+std::vector<CNodePtr> AscendStreamAssign::AssginSuccessorNodeStreamIDToHcom(
+  const NotNull<KernelGraphPtr> &graph_ptr, CNodePtrIter root, CNodePtrIter begin, CNodePtrIter end,
+  CNodePtrIterVector *cur_stream_all_node_iters) {
+  MS_EXCEPTION_IF_NULL(cur_stream_all_node_iters);
+
+  CNodePtr last_parent = *root;
+  CNodePtr first_child = nullptr;
+  CNodePtrIterVector border;
+  auto only_depend_cnode_iters = GetOnlyDependCNodes(root, begin, end, &border);
+  if (!only_depend_cnode_iters.empty()) {
+    cur_stream_all_node_iters->insert(cur_stream_all_node_iters->end(), only_depend_cnode_iters.begin(),
+                                      only_depend_cnode_iters.end());
+    last_parent = **(std::max_element(only_depend_cnode_iters.begin(), only_depend_cnode_iters.end()));
+    if (border.empty()) {
+      first_child = nullptr;
+    } else {
+      first_child = **(std::min_element(border.begin(), border.end()));
+    }
+  }
+  return std::vector{last_parent, first_child};
+}
+
+CNodePtrIterVector AscendStreamAssign::FindAllChildOfParent(CNodePtrIterVector parent_nodes_index, CNodePtrIter begin,
+                                                            CNodePtrIter end) {
+  CNodePtrIterVector child_nodes_index;
+  for (auto father_index = parent_nodes_index.begin(); father_index < parent_nodes_index.end(); father_index++) {
+    auto start_index = *father_index + 1;
+    while (start_index < end) {
+      auto target = FindTargetOp(start_index, end, **father_index, true);
+      if (target != end) {
+        child_nodes_index.push_back(target);
+        start_index = target + 1;
+      } else {
+        break;
+      }
+    }
+  }
+  return child_nodes_index;
+}
+
+CNodePtrIterVector AscendStreamAssign::GetChildNodes(const CNodePtr &parent_cnode, CNodePtrIter begin,
+                                                     CNodePtrIter end) {
+  CNodePtrIterVector child_nodes;
+  while (begin < end) {
+    auto target = FindTargetOp(begin, end, parent_cnode, true);
+    if (target != end) {
+      child_nodes.push_back(target);
+      begin = target + 1;
+    } else {
+      break;
+    }
+  }
+  return child_nodes;
+}
+
+bool AscendStreamAssign::IsChildHasOnlyOneParent(CNodePtrIterVector parent_node_index,
+                                                 CNodePtrIterVector child_node_index) {
+  for (size_t i = 0; i < child_node_index.size(); i++) {
+    auto child_index = child_node_index[i];
+    auto parent_node = GetOnlyOneParent(*child_index);
+    if (parent_node == nullptr) {
+      return false;
+    } else if (!std::any_of(parent_node_index.begin(), parent_node_index.end(),
+                            [parent_node](CNodePtrIter parent_index) { return *parent_index == parent_node; })) {
+      return false;
+    }
+  }
+  return true;
+}
+const CNodePtr AscendStreamAssign::GetOnlyOneParent(const CNodePtr &child_node) {
+  auto inputs = child_node->inputs();
+  CNodePtr parent_node = nullptr;
+  if (inputs.size() > 1) {
+    auto input = inputs[1];
+    if (opt::IsNopNode(input)) {
+      CNodePtr cnode = input->cast<CNodePtr>();
+      auto new_inputs = cnode->inputs();
+      for (size_t j = 1; j < new_inputs.size(); j++) {
+        auto new_real_input = AnfAlgo::VisitKernel(new_inputs[j], 0);
+        parent_node = new_real_input.first->cast<CNodePtr>();
+        break;
+      }
+    } else {
+      auto real_input = AnfAlgo::VisitKernel(input, 0);
+      parent_node = real_input.first->cast<CNodePtr>();
+    }
+  } else {
+    return nullptr;
+  }
+  for (size_t i = 2; i < inputs.size(); i++) {
+    auto input = inputs[i];
+    if (opt::IsNopNode(input)) {
+      CNodePtr cnode = input->cast<CNodePtr>();
+      auto new_inputs = cnode->inputs();
+      for (size_t j = 1; j < new_inputs.size(); j++) {
+        auto new_real_input = AnfAlgo::VisitKernel(new_inputs[j], 0);
+        if (parent_node == new_real_input.first) {
+          continue;
+        } else {
+          return nullptr;
+        }
+      }
+    } else {
+      auto real_input = AnfAlgo::VisitKernel(input, 0);
+      if (parent_node == real_input.first) {
+        continue;
+      } else {
+        return nullptr;
+      }
+    }
+  }
+  return parent_node;
+}
+bool AscendStreamAssign::IsNeedNewStreamHcomAndCommon(uint32_t hcom_nums, uint32_t common_nums) {
+  if (common_nums == 0 && hcom_nums <= kHcomMaxTask) {
+    return false;
+  } else if (hcom_nums == 0 && common_nums <= kCommonMaxTask) {
+    return false;
+  } else {
+    return (hcom_nums * 200 + common_nums * 3) > kMaxTask;
+  }
+}
+
+void AscendStreamAssign::SwitchEventStream(CNodePtrIterVector all_nodes_need_switch, CNodePtrIter begin,
+                                           CNodePtrIter end) {
+  for (size_t i = 0; i < all_nodes_need_switch.size(); i++) {
+    auto node_iter = all_nodes_need_switch[i];
+    SwitchSendStream(*node_iter, node_iter + 1, end);
+    SwitchRecvStream(*node_iter, begin, node_iter);
+  }
+}
+void AscendStreamAssign::SwitchRecvStream(CNodePtr cnode_ptr, CNodePtrIter begin, CNodePtrIter end) {
+  MS_EXCEPTION_IF_NULL(cnode_ptr);
+  if (end > begin) {
+    auto cur_stream_id = AnfAlgo::GetStreamId(cnode_ptr);
+    for (auto iter = end - 1; iter >= begin; iter--) {
+      auto name = AnfAlgo::GetCNodeName(*iter);
+      if (name == kRecvOpName) {
+        AnfAlgo::SetStreamId(cur_stream_id, (*iter).get());
+      } else {
+        break;
+      }
+    }
+  }
+}
+void AscendStreamAssign::SwitchSendStream(CNodePtr cnode_ptr, CNodePtrIter begin, CNodePtrIter end) {
+  MS_EXCEPTION_IF_NULL(cnode_ptr);
+  auto cur_stream_id = AnfAlgo::GetStreamId(cnode_ptr);
+  for (auto iter = begin; iter < end; iter++) {
+    auto name = AnfAlgo::GetCNodeName(*iter);
+    if (name == kSendOpName) {
+      AnfAlgo::SetStreamId(cur_stream_id, (*iter).get());
+    } else {
+      break;
+    }
+  }
+}
+void AscendStreamAssign::DeleteRedundantEvent(const NotNull<KernelGraphPtr> &graph_ptr) {
+  AscendResourceMng &resource_manager = AscendResourceMng::GetInstance();
+  auto cnode_ptr_list = graph_ptr->execution_order();
+  vector<bool> delete_mark(cnode_ptr_list.size(), false);
+
+  struct EventRelationInfo {
+    size_t index;
+    uint32_t relation_stream_id;
+  };
+  std::map<uint32_t, EventRelationInfo> send_relation_map;
+  std::map<uint32_t, EventRelationInfo> recv_relation_map;
+  for (size_t i = 0; i < cnode_ptr_list.size(); i++) {
+    auto name = AnfAlgo::GetCNodeName(cnode_ptr_list[i]);
+    if (name == kSendOpName) {
+      auto send_event_id = AnfAlgo::GetNodeAttr<uint32_t>(cnode_ptr_list[i], kAttrEventId);
+      auto send_relation_cnode = FindSendRelationCNode(cnode_ptr_list, 0, i);
+      auto send_relation_stream_id = AnfAlgo::GetStreamId(send_relation_cnode);
+      EventRelationInfo send_info = {i, send_relation_stream_id};
+      send_relation_map.insert(std::make_pair(send_event_id, send_info));
+    } else if (name == kRecvOpName) {
+      auto recv_event_id = AnfAlgo::GetNodeAttr<uint32_t>(cnode_ptr_list[i], kAttrEventId);
+      auto recv_relation_cnode = FindRecvRelationCNode(cnode_ptr_list, i, cnode_ptr_list.size());
+      auto recv_relation_stream_id = AnfAlgo::GetStreamId(recv_relation_cnode);
+      EventRelationInfo recv_info = {i, recv_relation_stream_id};
+      recv_relation_map.insert(std::make_pair(recv_event_id, recv_info));
+    }
+  }
+  for (auto iter = send_relation_map.begin(); iter != send_relation_map.end(); iter++) {
+    auto send_id = iter->first;
+    auto recv_iter = recv_relation_map.find(send_id);
+    if (recv_iter != recv_relation_map.end()) {
+      auto send_info = iter->second;
+      auto recv_info = recv_iter->second;
+      if (send_info.relation_stream_id == recv_info.relation_stream_id) {
+        delete_mark[send_info.index] = true;
+        delete_mark[recv_info.index] = true;
+        resource_manager.DeleteEvent();
+      }
+    } else {
+      MS_LOG(EXCEPTION) << "There is no matched recv event id for send id " << send_id;
+    }
+  }
+
+  std::vector<CNodePtr> cnodes;
+  for (size_t i = 0; i < cnode_ptr_list.size(); i++) {
+    if (!delete_mark[i]) {
+      cnodes.push_back(cnode_ptr_list[i]);
+    }
+  }
+  graph_ptr->set_execution_order(cnodes);
+}
+CNodePtr AscendStreamAssign::FindSendRelationCNode(const std::vector<CNodePtr> &cnodes, size_t begin, size_t end) {
+  CNodePtr result = nullptr;
+  if (end > 0) {
+    for (size_t i = end - 1; i >= begin; i--) {
+      if (!IsEventCNode(cnodes[i])) {
+        result = cnodes[i];
+        break;
+      }
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "End should great than 0.";
+  }
+
+  if (result == nullptr) {
+    MS_LOG(EXCEPTION) << "Can not find event relation node!";
+  }
+  return result;
+}
+CNodePtr AscendStreamAssign::FindRecvRelationCNode(const std::vector<CNodePtr> &cnodes, size_t begin, size_t end) {
+  CNodePtr result = nullptr;
+  for (size_t i = begin; i < end; i++) {
+    if (!IsEventCNode(cnodes[i])) {
+      result = cnodes[i];
+      break;
+    }
+  }
+  if (result == nullptr) {
+    MS_LOG(EXCEPTION) << "Can not find event relation node!";
+  }
+  return result;
+}
+void AscendStreamAssign::ReOrderEventID(const NotNull<KernelGraphPtr> &graph_ptr) {
+  auto cnodes = graph_ptr->execution_order();
+  std::map<CNodePtr, CNodePtr> send_recv_nodes;
+  for (size_t i = 0; i < cnodes.size(); i++) {
+    if (AnfAlgo::GetCNodeName(cnodes[i]) == kSendOpName) {
+      auto send_event_id = AnfAlgo::GetNodeAttr<uint32_t>(cnodes[i], kAttrEventId);
+      for (size_t j = 0; j < cnodes.size(); j++) {
+        if (AnfAlgo::GetCNodeName(cnodes[j]) == kRecvOpName) {
+          auto recv_event_id = AnfAlgo::GetNodeAttr<uint32_t>(cnodes[j], kAttrEventId);
+          if (send_event_id == recv_event_id) {
+            send_recv_nodes.insert(std::make_pair(cnodes[i], cnodes[j]));
+            break;
+          }
+        }
+      }
+    }
+  }
+  uint32_t event_id = 0;
+  for (auto iter = send_recv_nodes.begin(); iter != send_recv_nodes.end(); iter++) {
+    AnfAlgo::SetNodeAttr(kAttrEventId, MakeValue(event_id), (*iter).first);
+    AnfAlgo::SetNodeAttr(kAttrEventId, MakeValue(event_id), (*iter).second);
+    event_id++;
+  }
+}
+
+CNodePtrIterVector AscendStreamAssign::GetOnlyDependCNodes(CNodePtrIter root_cnode_iter, CNodePtrIter begin,
+                                                           CNodePtrIter end, CNodePtrIterVector *border) {
+  std::queue<CNodePtrIter> bfs_cnodes;
+  CNodePtrIterVector only_depend_cnode_iters;
+  bfs_cnodes.push(root_cnode_iter);
+  while (!bfs_cnodes.empty()) {
+    auto cur_cnode_iter = bfs_cnodes.front();
+    auto child_cnodes = GetChildNodes(*cur_cnode_iter, cur_cnode_iter + 1, end);
+    for (size_t i = 0; i < child_cnodes.size(); i++) {
+      auto parent_node = GetOnlyOneParent(*child_cnodes[i]);
+      if (parent_node == nullptr || parent_node != *cur_cnode_iter) {
+        border->push_back(child_cnodes[i]);
+      } else {
+        only_depend_cnode_iters.push_back(child_cnodes[i]);
+        bfs_cnodes.push(child_cnodes[i]);
+      }
+    }
+    bfs_cnodes.pop();
+  }
+  return only_depend_cnode_iters;
+}
+
+void AscendStreamAssign::ReOrderHcomOptmization(const NotNull<KernelGraphPtr> &graph_ptr) {
+  auto cnodes_ptr_list = graph_ptr->execution_order();
+  std::map<CNodePtr, std::vector<CNodePtr>> reorder_map;
+  for (auto iter = cnodes_ptr_list.begin(); iter < cnodes_ptr_list.end(); iter++) {
+    auto cur_cnode_ptr = *iter;
+    auto name = AnfAlgo::GetCNodeName(cur_cnode_ptr);
+    CNodePtrIterVector border;
+    if (name == kAllGatherOpName) {
+      auto only_depend_cnode_iters = GetOnlyDependCNodes(iter, iter + 1, cnodes_ptr_list.end(), &border);
+      if (!only_depend_cnode_iters.empty()) {
+        std::vector<CNodePtr> only_depend_cnodes;
+        std::transform(only_depend_cnode_iters.begin(), only_depend_cnode_iters.end(),
+                       std::back_inserter(only_depend_cnodes), [](CNodePtrIter cnode_iter) { return *cnode_iter; });
+        reorder_map.insert(std::make_pair(cur_cnode_ptr, only_depend_cnodes));
+      }
+    }
+  }
+
+  std::map<CNodePtr, bool> is_insert;
+  for (size_t i = 0; i < cnodes_ptr_list.size(); i++) {
+    is_insert.insert(std::make_pair(cnodes_ptr_list[i], false));
+  }
+  std::vector<CNodePtr> new_cnodes;
+  for (size_t i = 0; i < cnodes_ptr_list.size(); i++) {
+    auto cur_cnode_ptr = cnodes_ptr_list[i];
+    if (!is_insert[cur_cnode_ptr]) {
+      new_cnodes.push_back(cur_cnode_ptr);
+      is_insert[cur_cnode_ptr] = true;
+    }
+
+    auto iter = reorder_map.find(cur_cnode_ptr);
+    if (iter != reorder_map.end()) {
+      auto child_cnode = iter->second;
+      new_cnodes.insert(new_cnodes.end(), child_cnode.begin(), child_cnode.end());
+      for (size_t j = 0; j < child_cnode.size(); j++) {
+        is_insert[child_cnode[j]] = true;
+      }
+    }
+  }
+  graph_ptr->set_execution_order(new_cnodes);
 }
 }  // namespace ascend
 }  // namespace device
