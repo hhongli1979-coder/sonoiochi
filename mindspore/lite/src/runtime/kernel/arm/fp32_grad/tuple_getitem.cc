@@ -15,6 +15,7 @@
  */
 
 #include <vector>
+#include <algorithm>
 #include "src/runtime/kernel/arm/fp32_grad/tuple_getitem.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"

@@ -24,12 +24,12 @@ import numpy
 from mindspore import log as logger
 from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
 from .. import context
-from .._c_expression import init_backend, Cell_
+from .._c_expression import init_pipeline, Cell_
 from .._checkparam import Validator
 from ..common import dtype as mstype
 from ..common.api import _executor, _pynative_exec
 from ..common.parameter import Parameter, ParameterTuple
-from ..common.tensor import Tensor, MetaTensor
+from ..common.tensor import Tensor
 from ..ops.functional import cast
 from ..ops.operations import HookBackward
 from ..ops.primitive import Primitive
@@ -90,7 +90,7 @@ class Cell(Cell_):
         self._parameter_layout_dict = {}
         self._create_time = int(time.time() * 1e9)
         self.phase_prefix = ""
-        init_backend()
+        init_pipeline()
 
         # call gc to release GE session resources used by non-used cell objects
         if os.getenv('GC_COLLECT_IN_CELL') == '1':
@@ -589,7 +589,7 @@ class Cell(Cell_):
 
         new_inputs = []
         for i in inputs:
-            if isinstance(i, (Tensor, MetaTensor)):
+            if isinstance(i, Tensor):
                 new_inputs.append(i)
 
         if self._auto_parallel_mode:
@@ -913,6 +913,11 @@ class Cell(Cell_):
         """Sets the name on the first time."""
         if self._scope is None:
             self._scope = name
+        elif self._scope == 'recompute':
+            if name is None:
+                self._scope = None
+            elif name != 'recompute':
+                self._scope = self._scope + '_' + name
 
     def _children_scope_recursive(self, parent_prefix='Default'):
         """Generates the scope of each layer of the network recursively."""
@@ -1086,6 +1091,27 @@ class Cell(Cell_):
         params = self.trainable_params(recurse)
         for param in params:
             param.set_param_ps(init_in_server)
+
+    def set_comm_fusion(self, fusion_type, recurse=True):
+        Validator.check_is_int(fusion_type)
+        for param in self.trainable_params(recurse):
+            param.comm_fusion = fusion_type
+        return self
+
+    def recompute(self, mode=True):
+        """
+        Set the cell recomputed. All the primitive in the cell will be set recomputed. If a primitive feeds into a grad
+        node and is set recomputed, we will compute it again for the grad node after the forward computation.
+        Args:
+            mode (bool): Specifies whether the cell is recomputed. Default: True.
+        """
+        Validator.check_bool(mode)
+        if mode is True:
+            self._set_scope("recompute")
+        else:
+            self._set_scope(None)
+        for cell in self.cells():
+            cell.recompute(mode)
 
 
 class GraphKernel(Cell):

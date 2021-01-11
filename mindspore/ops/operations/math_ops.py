@@ -23,7 +23,7 @@ from .. import signature as sig
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
-from ...common.tensor import Tensor, MetaTensor
+from ...common.tensor import Tensor
 from .._utils import get_broadcast_shape
 from ..primitive import PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 
@@ -140,8 +140,8 @@ class TensorAdd(_MathBinaryOp):
 
     Examples:
         >>> add = ops.TensorAdd()
-        >>> input_x = Tensor(np.array([1,2,3]).astype(np.float32))
-        >>> input_y = Tensor(np.array([4,5,6]).astype(np.float32))
+        >>> input_x = Tensor(np.array([1, 2, 3]).astype(np.float32))
+        >>> input_y = Tensor(np.array([4, 5, 6]).astype(np.float32))
         >>> output = add(input_x, input_y)
         >>> print(output)
         [5. 7. 9.]
@@ -791,7 +791,7 @@ class BatchMatMul(MatMul):
         Tensor, the shape of the output tensor is :math:`(*B, N, M)`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.ones(shape=[2, 4, 1, 3]), mindspore.float32)
@@ -840,6 +840,10 @@ class CumSum(PrimitiveWithInfer):
     """
     Computes the cumulative sum of input tensor along axis.
 
+    .. math::
+
+        y_i = x_1 + x_2 + x_3 + ... + x_i
+
     Args:
         exclusive (bool): If true, perform exclusive mode. Default: False.
         reverse (bool): If true, perform inverse cumulative sum. Default: False.
@@ -853,7 +857,7 @@ class CumSum(PrimitiveWithInfer):
         Tensor, the shape of the output tensor is consistent with the input tensor's.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input = Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))
@@ -1312,7 +1316,7 @@ class SquaredDifference(_MathBinaryOp):
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
@@ -1459,7 +1463,7 @@ class Reciprocal(PrimitiveWithInfer):
         Tensor, has the same shape as the `input_x`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
@@ -1597,7 +1601,7 @@ class Expm1(PrimitiveWithInfer):
         Tensor, has the same shape as the `input_x`.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([0.0, 1.0, 2.0, 4.0]), mindspore.float32)
@@ -1833,7 +1837,7 @@ class Minimum(_MathBinaryOp):
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1.0, 5.0, 3.0]), mindspore.float32)
@@ -1963,7 +1967,7 @@ class Div(_MathBinaryOp):
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([-4.0, 5.0, 6.0]), mindspore.float32)
@@ -2158,7 +2162,7 @@ class Mod(_MathBinaryOp):
         ValueError: When `input_x` and `input_y` are not the same dtype.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([-4.0, 5.0, 6.0]), mindspore.float32)
@@ -2188,7 +2192,7 @@ class Floor(PrimitiveWithInfer):
         Tensor, has the same shape as `input_x`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1.1, 2.5, -1.5]), mindspore.float32)
@@ -2247,6 +2251,10 @@ class FloorMod(_MathBinaryOp):
 class Ceil(PrimitiveWithInfer):
     """
     Rounds a tensor up to the closest integer element-wise.
+
+    .. math::
+
+        out_i = [input_i] = [input_i] + 1
 
     Inputs:
         - **input_x** (Tensor) - The input tensor. It's element data type must be float16 or float32.
@@ -2357,6 +2365,10 @@ class Acosh(PrimitiveWithInfer):
     """
     Computes inverse hyperbolic cosine of the input element-wise.
 
+    .. math::
+
+        out_i = cosh^{-1}(input_i)
+
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
@@ -2422,6 +2434,10 @@ class Cosh(PrimitiveWithInfer):
 class Asinh(PrimitiveWithInfer):
     """
     Computes inverse hyperbolic sine of the input element-wise.
+
+    .. math::
+
+        out_i = sinh^{-1}(input_i)
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -2542,10 +2558,10 @@ class Equal(_LogicBinaryOp):
     def infer_value(self, x, y):
         if x is None or y is None:
             return None
-        if isinstance(x, MetaTensor):
-            x = x.to_tensor()
-        if isinstance(y, MetaTensor):
-            y = y.to_tensor()
+        if isinstance(x, Tensor) and x.has_init:
+            x = x.init_data()
+        if isinstance(y, Tensor) and y.has_init:
+            y = y.init_data()
         return Tensor(x.asnumpy() == y.asnumpy())
 
 
@@ -2698,7 +2714,7 @@ class Greater(_LogicBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
@@ -2739,7 +2755,7 @@ class GreaterEqual(_LogicBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
@@ -3241,6 +3257,10 @@ class ACos(PrimitiveWithInfer):
     """
     Computes arccosine of input tensors element-wise.
 
+    .. math::
+
+        out_i = cos^{-1}(input_i)
+
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
@@ -3404,6 +3424,10 @@ class NMSWithMask(PrimitiveWithInfer):
 class Abs(PrimitiveWithInfer):
     """
     Returns absolute value of a tensor element-wise.
+
+    .. math::
+
+        out_i = |input_i|
 
     Inputs:
         - **input_x** (Tensor) - The input tensor. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -3688,8 +3712,8 @@ class SquareSumAll(PrimitiveWithInfer):
 
     def infer_dtype(self, x_type, y_type):
         valid_types = (mstype.float16, mstype.float32)
-        validator.check_tensor_dtype_valid('x1_type', x_type, valid_types, self.name)
-        validator.check_tensor_dtype_valid('x2_type', y_type, valid_types, self.name)
+        args = {"x1_type": x_type, "x2_type": y_type}
+        validator.check_tensors_dtypes_same_and_valid(args, valid_types, self.name)
         return x_type, y_type
 
 
@@ -4008,3 +4032,44 @@ class LinSpace(PrimitiveWithInfer):
                'dtype': start['dtype'],
                'value': None}
         return out
+
+class MatrixInverse(PrimitiveWithInfer):
+    """
+    Returns the inverse of the input matrix. If the matrix is irreversible, an error may be reported or an unknown
+    result may be returned
+
+    Args:
+        adjoint (bool) : An optional bool. Default: False.
+
+    Inputs:
+        - **x** (Tensor) - A matrix to be calculated.
+          types: float32, double.
+
+    Outputs:
+        Tensor, has the same type and shape as input `x`.
+
+    Examples:
+        >>> x = Tensor(np.random.uniform(-2, 2, (2, 2, 2)), mstype.float32)
+        >>> matrix_inverse = P.MatrixInverse(adjoint=False)
+        >>> result = matrix_inverse(x)
+        [[[ 0.6804  0.8111]
+          [-2.3257  -1.0616]
+         [[-0.7074  -0.4963]
+          [0.1896  -1.5285]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, adjoint=False):
+        """Initialize MatrixInverse"""
+        validator.check_value_type("adjoint", adjoint, [bool], self.name)
+        self.adjoint = adjoint
+
+    def infer_dtype(self, x_dtype):
+        valid_type = [mstype.float32, mstype.double]
+        validator.check_tensor_dtype_valid("x_dtype", x_dtype, valid_type, self.name)
+        return x_dtype
+
+    def infer_shape(self, x_shape):
+        validator.check_int(len(x_shape), 2, Rel.GE, self.name, None)
+        validator.check_equal_int(x_shape[-1], x_shape[-2], self.name, None)
+        return x_shape

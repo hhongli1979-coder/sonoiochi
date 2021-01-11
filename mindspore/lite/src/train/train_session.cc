@@ -317,6 +317,16 @@ int TrainSession::SetLearningRate(float learning_rate) {
   return RET_OK;
 }
 
+float TrainSession::GetLearningRate() {
+  for (auto kernel : this->train_kernels_) {
+    if (IsOptimizer(kernel)) {
+      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      return optimizer->GetLearningRate();
+    }
+  }
+  return 0.0;
+}
+
 bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
   return (kernel->Type() == schema::PrimitiveType_SoftmaxCrossEntropy ||
           kernel->Type() == schema::PrimitiveType_SparseSoftmaxCrossEntropy ||

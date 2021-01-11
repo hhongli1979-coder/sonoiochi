@@ -38,8 +38,8 @@ int ApplyMomentumCPUKernel::Execute(int task_id) {
   float moment = reinterpret_cast<float *>(in_tensors_.at(4)->MutableData())[0];
   size_t length = in_tensors_.at(0)->ElementsNum();
 
-  size_t  stride = UP_DIV(length, thread_count_);
-  size_t  count = MSMIN(stride, length - stride * task_id);
+  size_t stride = UP_DIV(length, thread_count_);
+  size_t count = MSMIN(stride, length - stride * task_id);
 
   size_t start = stride * task_id;
   size_t end = start + count;
@@ -84,6 +84,11 @@ int ApplyMomentumCPUKernel::SetLearningRate(float lr) {
   auto learning_rate_tensor = reinterpret_cast<float *>(in_tensors_.at(2)->MutableData());
   learning_rate_tensor[0] = lr;
   return RET_OK;
+}
+
+float ApplyMomentumCPUKernel::GetLearningRate() {
+  auto learning_rate_tensor = reinterpret_cast<float *>(in_tensors_.at(2)->MutableData());
+  return learning_rate_tensor[0];
 }
 
 kernel::LiteKernel *CpuApplyMomentumFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,

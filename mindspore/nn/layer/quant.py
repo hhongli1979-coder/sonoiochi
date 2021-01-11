@@ -157,7 +157,7 @@ class _Observer(Cell):
         self.quant_dtype = quant_dtype
 
     def extend_repr(self):
-        s = f"dtype={self.dtype}"
+        s = f"quant_dtype={self.quant_dtype}"
         return s
 
     def construct(self):
@@ -348,6 +348,9 @@ class Conv2dBnFoldQuantOneConv(Cell):
         padding (int): Implicit paddings on both sides of the input. Default: 0.
         eps (float): Parameters for BatchNormal. Default: 1e-5.
         momentum (float): Parameters for BatchNormal op. Default: 0.997.
+        dilation (int): Specifies the dilation rate to use for dilated convolution. Default: 1.
+        group (int): Splits filter into groups, `in_ channels` and `out_channels` must be
+            divisible by the number of groups. Default: 1.
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: False.
         weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
             convolution kernel. Default: 'normal'.

@@ -23,11 +23,12 @@ class OptimizerKernel : public LiteKernel {
  public:
   OptimizerKernel() = default;
   OptimizerKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-             const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
-             const lite::PrimitiveC *primitive)
+                  const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                  const lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~OptimizerKernel() = default;
   virtual int SetLearningRate(float lr) = 0;
+  virtual float GetLearningRate() = 0;
 };
 
 }  // namespace mindspore::kernel

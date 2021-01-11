@@ -30,4 +30,4 @@ export(net, x, label, file_name="effnet_train", file_format='MINDIR')
 
 
 saveInOut("../train_io/effnet", x, label, n, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/effnet", x, n, "877", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
+createCalibOutputFile("../train_io/effnet", x, n, "895", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes

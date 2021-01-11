@@ -27,8 +27,9 @@ class ApplyMomentumCPUKernel : public OptimizerKernel {
   explicit ApplyMomentumCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                   const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                                   const mindspore::lite::PrimitiveC *primitive)
-      : OptimizerKernel(parameter, inputs, outputs, ctx, primitive), thread_count_(ctx->thread_num_),
-                        apply_momentum_param_(nullptr) {
+      : OptimizerKernel(parameter, inputs, outputs, ctx, primitive),
+        thread_count_(ctx->thread_num_),
+        apply_momentum_param_(nullptr) {
     apply_momentum_param_ = reinterpret_cast<ApplyMomentumParameter *>(parameter);
   }
   ~ApplyMomentumCPUKernel() override {}
@@ -37,6 +38,7 @@ class ApplyMomentumCPUKernel : public OptimizerKernel {
   int Run() override;
   int Execute(int task_id);
   int SetLearningRate(float lr) override;
+  float GetLearningRate() override;
 
  private:
   int thread_count_;

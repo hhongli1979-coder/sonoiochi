@@ -1,6 +1,7 @@
 export ANDROID_NDK=/opt/tools/android-ndk-r21d
+export HWHIAI_DDK=/opt/tools/hwhiai-ddk-100.500.010.010
 PATH=$PATH:/opt/tools/platform-tools
-while getopts "net:v" opt; do
+while getopts "net:vm:" opt; do
     case ${opt} in
         n)
 	    no_compile=1
@@ -20,15 +21,15 @@ while getopts "net:v" opt; do
     esac
 done
 
-
 base=`git rev-parse --show-toplevel`
 export CLOUD_MODEL_ZOO=${base}/model_zoo/
+version=1.1.0
 pushd ${base}
 if [[ "${no_compile}" != "1" ]]; then
 rm -rf third_party/libjpeg-turbo
-./build.sh -I arm64 -e cpu -T on -j 30 || exit 1
+./build.sh -I arm64  -T on -j 30 || exit 1
 rm -rf third_party/libjpeg-turbo
-./build.sh -I arm32 -e cpu -T on -j 30 || exit 1
+./build.sh -I arm32 -T on -j 30 || exit 1
 rm -rf third_party/libjpeg-turbo
 ./build.sh -I x86_64 -T on -j 30 || exit 1
 fi
@@ -36,15 +37,19 @@ fi
  mkdir -p ${base}/trc/system_test/release/android_aarch32 || exit 1
  mkdir -p ${base}/trc/system_test/release/ubuntu_x86 || exit 1
  mkdir -p ${base}/trc/system_test/train_io
- cp output/mindspore-lite-1.0.0-train-android-aarch64.tar.gz ${base}/trc/system_test/release/android_aarch64 || exit 1
- cp output/mindspore-lite-1.0.0-train-android-aarch32.tar.gz ${base}/trc/system_test/release/android_aarch32 || exit 1
- cp output/mindspore-lite-1.0.0-train-linux-x64.tar.gz ${base}/trc/system_test/release/ubuntu_x86 || exit 1
- cp output/mindspore-lite-1.0.0-train-converter-linux-x64.tar.gz  ${base}/trc/system_test/release/ubuntu_x86 || exit 1
+ cp output/mindspore-lite-${version}-train-android-aarch64.tar.gz ${base}/trc/system_test/release/android_aarch64 || exit 1
+ cp output/mindspore-lite-${version}-train-android-aarch32.tar.gz ${base}/trc/system_test/release/android_aarch32 || exit 1
+ cp output/mindspore-lite-${version}-train-linux-x64.tar.gz ${base}/trc/system_test/release/ubuntu_x86 || exit 1
+ cp output/mindspore-lite-${version}-train-converter-linux-x64.tar.gz  ${base}/trc/system_test/release/ubuntu_x86 || exit 1
  pushd ${base}/mindspore/lite/test
-./run_net_train.sh -r ${base}/trc/system_test/release \
--m ${base}/trc/system_test \
- -i ${base}/trc/system_test/train_io \
- -d 66J0218B22000854 ${create_fb} ${epoch_num} ${valgrind}
+
+(
+flock 200
+    ./run_net_train.sh -r ${base}/trc/system_test/release \
+   -m ${base}/trc/system_test \
+   -i ${base}/trc/system_test/train_io \
+  -d 66J0218B22000854 ${create_fb} ${epoch_num} ${valgrind}
+) 200> /var/lock/mylock
  popd
  popd
 

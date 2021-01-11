@@ -90,6 +90,16 @@ class TrainSession : public session::LiteSession {
   /// \return STATUS as an error code of the set operation, STATUS is defined in errorcode.h
   virtual int SetLearningRate(float learning_rate) = 0;
 
+  /// \brief Gets the Learning Rate of the training
+  ///
+  /// \return learning rate. 0.0 if no optimizer was found
+  virtual float GetLearningRate() = 0;
+
+  /// \brief Get output MindSpore Lite MSTensors of Training model prediction
+  ///
+  /// \return The map of output tensor name and MindSpore Lite MSTensor.
+  virtual std::unordered_map<std::string, mindspore::tensor::MSTensor *> GetPredictions() const = 0;
+
  protected:
   bool train_mode_ = false;
 };

@@ -58,19 +58,17 @@ int ConvolutionGradFilterCPUKernel::ReSize() {
   size_t mat_alloc = MatSizeTotal(k, n, chunk, n);
   set_workspace_size((ws_size + mat_alloc) * sizeof(float));
 
-  do_img2col = (conv_param->kernel_h_ == 1) && (conv_param->kernel_w_ == 1) &&
-               (conv_param->pad_d_ == 0) && (conv_param->pad_u_ == 0) &&
-               (conv_param->pad_l_ == 0) && (conv_param->pad_r_ == 0) &&
-               (conv_param->dilation_h_ == 1) && (conv_param->dilation_w_ == 1) &&
-               (conv_param->stride_h_ == 1) && (conv_param->stride_w_ == 1) &&
-               (conv_param->group_ == 1) ? false : true;
+  do_img2col = (conv_param->kernel_h_ == 1) && (conv_param->kernel_w_ == 1) && (conv_param->pad_d_ == 0) &&
+                   (conv_param->pad_u_ == 0) && (conv_param->pad_l_ == 0) && (conv_param->pad_r_ == 0) &&
+                   (conv_param->dilation_h_ == 1) && (conv_param->dilation_w_ == 1) && (conv_param->stride_h_ == 1) &&
+                   (conv_param->stride_w_ == 1) && (conv_param->group_ == 1)
+                 ? false
+                 : true;
 
   return RET_OK;
 }
 
-int ConvolutionGradFilterCPUKernel::Init() {
-  return ReSize();
-}
+int ConvolutionGradFilterCPUKernel::Init() { return ReSize(); }
 
 int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
@@ -82,7 +80,6 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   auto dy_addr = reinterpret_cast<float *>(input_dy->MutableData());
   auto dw_addr = reinterpret_cast<float *>(out_dw->MutableData());
 
-  int i, j;
   int nweights = out_dw->ElementsNum();
   int in_ch = conv_param->input_channel_;
   int in_h = conv_param->input_h_;
@@ -105,8 +102,8 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   memset(dw_addr, 0, out_dw->Size());
 
   if (do_img2col) {
-    for (i = 0; i < batch; ++i) {
-      for (j = 0; j < groups; ++j) {
+    for (int i = 0; i < batch; ++i) {
+      for (int j = 0; j < groups; ++j) {
         for (int ci = 0; ci < m; ci += chunk) {
           int real_chunk = MSMIN(m - ci, chunk);
           float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
@@ -121,7 +118,7 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   } else {
     float *mat_c = dw_addr;
     const size_t in_plane_size = in_ch * in_h * in_w;
-    for (i = 0; i < batch; ++i) {
+    for (int i = 0; i < batch; ++i) {
       for (int ci = 0; ci < m; ci += chunk) {
         int real_chunk = MSMIN(m - ci, chunk);
         float *mat_a = dy_addr + i * m * k + ci * out_ch;
