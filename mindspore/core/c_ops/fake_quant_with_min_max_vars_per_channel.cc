@@ -51,7 +51,6 @@ AbstractBasePtr FakeQuantWithMinMaxVarsPerChannelInfer(const abstract::AnalysisE
   CheckAndConvertUtils::CheckInteger("x rank", (int64_t)x_shape.size(), kGreaterThan, 1, op_name);
   CheckAndConvertUtils::Check("min shape", min_shape, kEqual,"max shape", max_shape, op_name);
   CheckAndConvertUtils::CheckInteger("min shape",  (int64_t)min_shape.size(), kEqual, 1, op_name);
-  MS_LOG(ERROR) << x_shape;
   CheckAndConvertUtils::Check("min shape", min_shape[0], kEqual,"x shape", x_shape[x_shape.size()-1], op_name);
 
   auto x_type = input_args[0]->BuildType();
@@ -62,7 +61,11 @@ AbstractBasePtr FakeQuantWithMinMaxVarsPerChannelInfer(const abstract::AnalysisE
   for (int64_t i=0; i<3; i++) {
     CheckAndConvertUtils::CheckTensorTypeValid(type_name[i], type[i], {kNumberTypeFloat16, kNumberTypeFloat32}, op_name);
   }
-  return std::make_shared<abstract::AbstractTensor>(x_type, x_shape);
+  auto tensor_type = x_type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto data_type = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(data_type);
+  return std::make_shared<abstract::AbstractTensor>(data_type, x_shape);
 }
 
 REGISTER_PRIMITIVE_EVAL_IMPL(FakeQuantWithMinMaxVarsPerChannel,
