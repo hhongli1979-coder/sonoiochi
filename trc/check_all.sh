@@ -1,4 +1,5 @@
 export ANDROID_NDK=/opt/tools/android-ndk-r21d
+export HWHIAI_DDK=/opt/tools/hwhiai-ddk-100.500.010.010
 PATH=$PATH:/opt/tools/platform-tools
 while getopts "net:v" opt; do
     case ${opt} in
@@ -27,9 +28,9 @@ version=1.1.0
 pushd ${base}
 if [[ "${no_compile}" != "1" ]]; then
 rm -rf third_party/libjpeg-turbo
-./build.sh -I arm64 -e cpu -T on -j 30 || exit 1
+./build.sh -I arm64  -T on -j 30 || exit 1
 rm -rf third_party/libjpeg-turbo
-./build.sh -I arm32 -e cpu -T on -j 30 || exit 1
+./build.sh -I arm32 -T on -j 30 || exit 1
 rm -rf third_party/libjpeg-turbo
 ./build.sh -I x86_64 -T on -j 30 || exit 1
 fi
