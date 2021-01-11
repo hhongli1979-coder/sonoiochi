@@ -189,7 +189,7 @@ lite::STATUS WeightFormatHardCodePass::HardCodeTF(const AnfNodePtr &conv_node,
   MS_ASSERT(param_value != nullptr);
   auto op_type = GetCNodeType(conv_node);
 
-  if (op_type == schema::PrimitiveType_Conv2D) {
+  if (op_type == schema::PrimitiveType_Conv2D || op_type == schema::PrimitiveType_DeConv2D) {
     param_value->set_format(schema::Format::Format_HWCK);
   } else {
     MS_LOG(ERROR) << "Unsupported opType: " << EnumNamePrimitiveType(op_type)
