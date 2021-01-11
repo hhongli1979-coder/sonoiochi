@@ -15,9 +15,6 @@
  */
 #ifndef MINDSPORE_LITE_SRC_OPS_POPULATE_STRIDED_SLICE_POPULATE_H_
 #define MINDSPORE_LITE_SRC_OPS_POPULATE_STRIDED_SLICE_POPULATE_H_
-
-#include "src/ops/arithmetic.h"
-
 namespace mindspore {
 namespace lite {
 

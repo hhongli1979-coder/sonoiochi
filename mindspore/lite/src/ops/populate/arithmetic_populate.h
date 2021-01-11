@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_LITE_SRC_OPS_POPULATE_ARITHMETIC_POPULATE_H_
 #define MINDSPORE_LITE_SRC_OPS_POPULATE_ARITHMETIC_POPULATE_H_
 
-#include "src/ops/arithmetic.h"
+#include "nnacl/arithmetic.h"
 
 namespace mindspore {
 namespace lite {

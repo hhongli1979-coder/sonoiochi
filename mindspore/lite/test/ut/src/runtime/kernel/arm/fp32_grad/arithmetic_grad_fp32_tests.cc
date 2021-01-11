@@ -22,7 +22,6 @@
 #include "nnacl/fp32/reduce_fp32.h"
 #include "src/runtime/kernel/arm/fp32_grad/arithmetic_grad.h"
 #include "src/kernel_registry.h"
-#include "src/ops/arithmetic_grad.h"
 
 namespace mindspore {
 

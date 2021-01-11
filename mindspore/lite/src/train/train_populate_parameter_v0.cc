@@ -17,36 +17,15 @@
 #include "src/train/train_populate_parameter_v0.h"
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/pooling_parameter.h"
-#include "src/ops/softmax_cross_entropy.h"
-#include "src/ops/sparse_softmax_cross_entropy.h"
 #include "nnacl/fp32_grad/softmax_grad.h"
-#include "src/ops/activation_grad.h"
 #include "nnacl/fp32/activation_fp32.h"
-// #include "src/ops/conv2d_grad_filter.h"
-// #include "src/ops/conv2d_grad_input.h"
-#include "src/ops/group_conv2d_grad_input.h"
 #include "nnacl/conv_parameter.h"
-#include "src/ops/power_grad.h"
 #include "nnacl/power_parameter.h"
-#include "src/ops/bias_grad.h"
 #include "nnacl/arithmetic.h"
 #include "nnacl/fp32_grad/optimizer.h"
-// #include "src/ops/apply_momentum.h"
-#include "src/ops/sgd.h"
-#include "src/ops/bn_grad.h"
 #include "nnacl/fp32_grad/batch_norm.h"
-#include "src/ops/adam.h"
 #include "nnacl/fp32_grad/dropout_parameter.h"
-#include "src/ops/dropout.h"
-#include "src/ops/dropout_grad.h"
-#include "src/ops/arithmetic.h"
-#include "src/ops/oneslike.h"
-#include "src/ops/binary_cross_entropy.h"
-// #include "src/ops/binary_cross_entropy_grad.h"
-#include "src/ops/smooth_l1_loss.h"
-#include "src/ops/smooth_l1_loss_grad.h"
 #include "nnacl/fp32_grad/smooth_l1_loss.h"
-#include "src/ops/arithmetic_grad.h"
 
 namespace mindspore::kernel {
 namespace {
@@ -524,23 +503,14 @@ OpParameter *PopulateDropoutGradParameter(const void *primitive) {
 }
 
 OpParameter *PopulateArithmeticGradParameter(const void *primitive) {
-  auto *prim = static_cast<const schema::v0::Primitive *>(primitive);
   ArithmeticParameter *arithmetic_param = reinterpret_cast<ArithmeticParameter *>(malloc(sizeof(ArithmeticParameter)));
   if (arithmetic_param == nullptr) {
     MS_LOG(ERROR) << "malloc ArithmeticParameter failed.";
     return nullptr;
   }
   memset(arithmetic_param, 0, sizeof(ArithmeticParameter));
+  auto *prim = static_cast<const schema::v0::Primitive *>(primitive);
   arithmetic_param->op_parameter_.type_ = prim->value_type();
-  arithmetic_param->broadcasting_ = ((lite::ArithmeticGrad *)primitive)->Broadcasting();
-  arithmetic_param->ndim_ = ((lite::ArithmeticGrad *)primitive)->NDims();
-
-  auto tmp_shape = ((lite::ArithmeticGrad *)primitive)->x1Shape();
-  memcpy(arithmetic_param->in_shape0_, static_cast<void *>(tmp_shape.data()), tmp_shape.size() * sizeof(int));
-  tmp_shape = ((lite::ArithmeticGrad *)primitive)->x2Shape();
-  memcpy(arithmetic_param->in_shape1_, static_cast<void *>(tmp_shape.data()), tmp_shape.size() * sizeof(int));
-  tmp_shape = ((lite::ArithmeticGrad *)primitive)->dyShape();
-  memcpy(arithmetic_param->out_shape_, static_cast<void *>(tmp_shape.data()), tmp_shape.size() * sizeof(int));
   return reinterpret_cast<OpParameter *>(arithmetic_param);
 }
 

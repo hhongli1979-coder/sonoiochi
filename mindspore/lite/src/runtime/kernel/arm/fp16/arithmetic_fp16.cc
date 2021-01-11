@@ -22,7 +22,6 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
-#include "src/ops/arithmetic.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -101,19 +100,19 @@ int ArithmeticFP16CPUKernel::Init() {
 }
 
 void ArithmeticFP16CPUKernel::InitParam() {
-  auto arithmetic_lite_primitive = (lite::Arithmetic *)primitive_;
-  param_->broadcasting_ = arithmetic_lite_primitive->Broadcasting();
-  param_->ndim_ = arithmetic_lite_primitive->NDims();
+  // auto arithmetic_lite_primitive = (lite::Arithmetic *)primitive_;
+  // param_->broadcasting_ = arithmetic_lite_primitive->Broadcasting();
+  // param_->ndim_ = arithmetic_lite_primitive->NDims();
 
-  param_->in_elements_num0_ = in_tensors_[0]->ElementsNum();
-  param_->in_elements_num1_ = in_tensors_[1]->ElementsNum();
-  param_->out_elements_num_ = out_tensors_[0]->ElementsNum();
-  memcpy(param_->in_shape0_, reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape0().data(),
-         reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape0().size() * sizeof(int));
-  memcpy(param_->in_shape1_, reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape1().data(),
-         reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape1().size() * sizeof(int));
-  memcpy(param_->out_shape_, reinterpret_cast<const lite::Arithmetic *>(primitive_)->OutputShape().data(),
-         reinterpret_cast<const lite::Arithmetic *>(primitive_)->OutputShape().size() * sizeof(int));
+  // param_->in_elements_num0_ = in_tensors_[0]->ElementsNum();
+  // param_->in_elements_num1_ = in_tensors_[1]->ElementsNum();
+  // param_->out_elements_num_ = out_tensors_[0]->ElementsNum();
+  // memcpy(param_->in_shape0_, reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape0().data(),
+  //        reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape0().size() * sizeof(int));
+  // memcpy(param_->in_shape1_, reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape1().data(),
+  //        reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape1().size() * sizeof(int));
+  // memcpy(param_->out_shape_, reinterpret_cast<const lite::Arithmetic *>(primitive_)->OutputShape().data(),
+  //        reinterpret_cast<const lite::Arithmetic *>(primitive_)->OutputShape().size() * sizeof(int));
 
   return;
 }
