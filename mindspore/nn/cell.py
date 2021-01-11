@@ -913,8 +913,11 @@ class Cell(Cell_):
         """Sets the name on the first time."""
         if self._scope is None:
             self._scope = name
-        elif self._scope == 'recomputed':
-            self._scope = self._scope + "_" + name
+        elif self._scope == 'recompute':
+            if name is None:
+                self._scope = None
+            elif name != 'recompute':
+                self._scope = self._scope + '_' + name
 
     def _children_scope_recursive(self, parent_prefix='Default'):
         """Generates the scope of each layer of the network recursively."""
@@ -1095,14 +1098,20 @@ class Cell(Cell_):
             param.comm_fusion = fusion_type
         return self
 
-    def recompute(self):
+    def recompute(self, mode=True):
         """
         Set the cell recomputed. All the primitive in the cell will be set recomputed. If a primitive feeds into a grad
         node and is set recomputed, we will compute it again for the grad node after the forward computation.
+        Args:
+            mode (bool): Specifies whether the cell is recomputed. Default: True.
         """
-        self._set_scope('recomputed')
+        Validator.check_bool(mode)
+        if mode is True:
+            self._set_scope("recompute")
+        else:
+            self._set_scope(None)
         for cell in self.cells():
-            cell.recompute()
+            cell.recompute(mode)
 
 
 class GraphKernel(Cell):
