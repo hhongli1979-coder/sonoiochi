@@ -185,7 +185,7 @@ class Parameter(Tensor_):
         if isinstance(data, Tensor) and data.has_init:
             if _is_in_parallel_mode() or _is_role_worker() or _is_role_sched():
                 # do not init data while in auto parallel.
-                return (Tensor, None, data.dtype, data.shape, data.init)
+                return (Tensor, data.input_data, data.dtype, data.shape)
             data = data.init_data().asnumpy()
         elif isinstance(data, Tensor):
             # make a copy of Tensor to init the parameter
@@ -338,7 +338,7 @@ class Parameter(Tensor_):
         # pylint: disable=protected-access
         x._param_info = self._param_info.clone()
         x.is_init = False
-        x.init = self.init
+        x.input_data = self.input_data
         x.is_param_ps = self.is_param_ps
         x.init_in_server = self.init_in_server
         x.cache_enable = self.cache_enable
