@@ -219,6 +219,9 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
   if (cnode != nullptr) {  // Set equiv debug info. for Primitive CNode out.
     TraceGuard trace_guard(std::make_shared<TraceEquiv>(cnode->debug_info()));
     out_value = outer->NewCNode(transf_args);
+    if (current_primal_fg == nullptr) {
+      out_value->CloneUserData(cnode);
+    }
   } else {
     out_value = outer->NewCNode(transf_args);
   }

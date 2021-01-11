@@ -361,6 +361,11 @@ std::string GetCNodeTarget(const AnfNodePtr &node) {
   }
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
+  const std::string primitive_target = "primitive_target";
+  auto target = cnode->user_data<std::string>(primitive_target);
+  if (target != nullptr) {
+    return *target.get();
+  }
   auto attr_input = cnode->input(0);
   if (attr_input == nullptr) {
     return default_target;
@@ -377,14 +382,14 @@ std::string GetCNodeTarget(const AnfNodePtr &node) {
     return default_target;
   }
   auto primitive = value->cast<PrimitivePtr>();
-  auto att_target = primitive->GetAttr("primitive_target");
+  auto att_target = primitive->GetAttr(primitive_target);
   if (att_target != nullptr) {
     if (IsPrimitive(attr_input, prim::kPrimImageSummary) || IsPrimitive(attr_input, prim::kPrimScalarSummary) ||
         IsPrimitive(attr_input, prim::kPrimTensorSummary) || IsPrimitive(attr_input, prim::kPrimHistogramSummary) ||
         IsPrimitive(attr_input, prim::kPrimStateSetItem) || IsPrimitive(attr_input, prim::kPrimDepend) ||
         IsPrimitive(attr_input, prim::kPrimControlDepend) || IsPrimitive(attr_input, prim::kPrimReturn) ||
         IsPrimitive(attr_input, prim::kPrimPartial)) {
-      primitive->EraseAttr("primitive_target");
+      primitive->EraseAttr(primitive_target);
       return default_target;
     }
     if (!att_target->isa<StringImm>()) {

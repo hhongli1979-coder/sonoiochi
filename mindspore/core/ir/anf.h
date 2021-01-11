@@ -188,6 +188,10 @@ class AnfNode : public Base {
     return user_data_.has(T::key);
   }
 
+  void CloneUserData(const AnfNodePtr &node) {
+    user_data_ = node->user_data_;
+  }
+
   int64_t stage() { return stage_; }
   void set_stage(const int &stage) { stage_ = stage; }
 
