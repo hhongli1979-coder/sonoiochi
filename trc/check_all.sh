@@ -44,6 +44,7 @@ fi
  pushd ${base}/mindspore/lite/test
 
 (
+echo "wait for lock..."
 flock 200
     ./run_net_train.sh -r ${base}/trc/system_test/release \
    -m ${base}/trc/system_test \
