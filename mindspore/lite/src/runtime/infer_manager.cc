@@ -474,7 +474,7 @@ static RegistryInferShape g_TensorListSetItemInferShape(mindspore::schema::Primi
                                                         TensorListSetItemInferShape);
 static RegistryInferShape g_TensorListStackInferShape(mindspore::schema::PrimitiveType_TensorListStack,
                                                       TensorListStackInferShape);
-static RegistryInferShape g_PartialInferShape(mindspore::schema::PrimitiveType_Partial, PartialInferShape);
+static RegistryInferShape g_PartialInferShape(mindspore::schema::PrimitiveType_PartialFusion, PartialInferShape);
 static RegistryInferShape g_MergeInferShape(mindspore::schema::PrimitiveType_Merge, MergeInferShape);
 static RegistryInferShape g_SwitchInferShape(mindspore::schema::PrimitiveType_Switch, SwitchInferShape);
 static RegistryInferShape g_AssertOpInferShape(mindspore::schema::PrimitiveType_Assert, AssertOpInferShape);

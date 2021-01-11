@@ -47,7 +47,7 @@ int GenPrimVersionKey(int primitive_type, int schema_version) { return primitive
 bool IsPartialNode(const void *primitive) {
   int schema_version = VersionManager::GetInstance()->GetSchemaVersion();
   if (schema_version == SCHEMA_CUR) {
-    return reinterpret_cast<const schema::Primitive *>(primitive)->value_type() == schema::PrimitiveType_Partial;
+    return reinterpret_cast<const schema::Primitive *>(primitive)->value_type() == schema::PrimitiveType_PartialFusion;
   }
 #ifdef ENABLE_V0
   if (schema_version == SCHEMA_V0) {
@@ -62,7 +62,7 @@ int GetPartialGraphIndex(const void *primitive) {
   int index = -1;
   int schema_version = VersionManager::GetInstance()->GetSchemaVersion();
   if (schema_version == SCHEMA_CUR) {
-    index = static_cast<const schema::Primitive *>(primitive)->value_as_Partial()->sub_graph_index();
+    index = static_cast<const schema::Primitive *>(primitive)->value_as_PartialFusion()->sub_graph_index();
   }
 #ifdef ENABLE_V0
   if (schema_version == SCHEMA_V0) {

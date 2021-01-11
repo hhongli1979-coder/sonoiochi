@@ -205,7 +205,7 @@ static std::unordered_map<int, int> g_type_v0_to_cur_ = {
   {schema::v0::PrimitiveType_MaximumGrad, schema::PrimitiveType_MaximumGrad},
   {schema::v0::PrimitiveType_MinimumGrad, schema::PrimitiveType_MinimumGrad},
   {schema::v0::PrimitiveType_Switch, schema::PrimitiveType_Switch},
-  {schema::v0::PrimitiveType_Partial, schema::PrimitiveType_Partial},
+  {schema::v0::PrimitiveType_Partial, schema::PrimitiveType_PartialFusion},
   {schema::v0::PrimitiveType_TensorListFromTensor, schema::PrimitiveType_TensorListFromTensor},
   {schema::v0::PrimitiveType_TensorListStack, schema::PrimitiveType_TensorListStack},
   {schema::v0::PrimitiveType_TensorListGetItem, schema::PrimitiveType_TensorListGetItem},
