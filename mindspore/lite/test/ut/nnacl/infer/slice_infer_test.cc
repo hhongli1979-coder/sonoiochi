@@ -33,13 +33,10 @@ TEST_F(SliceInferTest, SliceInferTest0) {
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;
   SliceParameter *parameter = new SliceParameter;
-  parameter->begin_size_ = 2;
   parameter->begin_[0] = 1;
   parameter->begin_[1] = 1;
-  parameter->size_size_ = 2;
   parameter->size_[0] = 1;
   parameter->size_[1] = 3;
-  parameter->axis_size_ = 2;
   parameter->axis_[0] = 0;
   parameter->axis_[1] = 1;
   parameter->op_parameter_.infer_flag_ = true;
@@ -69,15 +66,12 @@ TEST_F(SliceInferTest, SliceInferTest1) {
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;
   SliceParameter *parameter = new SliceParameter;
-  parameter->begin_size_ = 3;
   parameter->begin_[0] = 1;
   parameter->begin_[1] = 0;
   parameter->begin_[2] = 0;
-  parameter->size_size_ = 3;
   parameter->size_[0] = 1;
   parameter->size_[1] = 1;
   parameter->size_[2] = 3;
-  parameter->axis_size_ = 3;
   parameter->axis_[0] = 0;
   parameter->axis_[1] = 1;
   parameter->axis_[2] = 2;
@@ -109,15 +103,12 @@ TEST_F(SliceInferTest, SliceInferTest2) {
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;
   SliceParameter *parameter = new SliceParameter;
-  parameter->begin_size_ = 3;
   parameter->begin_[0] = 1;
   parameter->begin_[1] = 0;
   parameter->begin_[2] = 0;
-  parameter->size_size_ = 3;
   parameter->size_[0] = 1;
   parameter->size_[1] = 2;
   parameter->size_[2] = 3;
-  parameter->axis_size_ = 3;
   parameter->axis_[0] = 0;
   parameter->axis_[1] = 1;
   parameter->axis_[2] = 2;
@@ -165,9 +156,6 @@ TEST_F(SliceInferTest, SliceInferTest3) {
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;
   SliceParameter *parameter = new SliceParameter;
-  parameter->begin_size_ = 0;
-  parameter->size_size_ = 0;
-  parameter->axis_size_ = 0;
   parameter->op_parameter_.infer_flag_ = true;
   int ret = SliceInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                             reinterpret_cast<OpParameter *>(parameter));
