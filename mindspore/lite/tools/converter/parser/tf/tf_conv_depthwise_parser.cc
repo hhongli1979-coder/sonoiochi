@@ -45,7 +45,7 @@ STATUS TFConvDepthwiseParser::Parse(const tensorflow::NodeDef &tf_op,
 
   attr->format = TensorFlowUtils::ParseNodeFormat(tf_op);
   if (attr->format == schema::Format_NCHW) {
-    MS_LOG(ERROR) << "TF Conv2D with data_format=NCHW is not supported now";
+    MS_LOG(ERROR) << "TF DepthwiseConv2D with data_format=NCHW is not supported now";
     return RET_ERROR;
   }
 
@@ -105,6 +105,6 @@ STATUS TFConvDepthwiseParser::Parse(const tensorflow::NodeDef &tf_op,
   status = AddOpInput(tf_op, 1, inputs);  // weights
   return status;
 }
-TFNodeRegistrar g_tfConvDepthwiseParser("DepthwiseConv2DNative", new TFConvDepthwiseParser());
+TFNodeRegistrar g_tfConvDepthwiseParser("DepthwiseConv2dNative", new TFConvDepthwiseParser());
 }  // namespace lite
 }  // namespace mindspore
