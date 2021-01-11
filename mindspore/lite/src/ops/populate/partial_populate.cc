@@ -31,12 +31,12 @@ OpParameter *PopulatePartialParameter(const void *prim) {
   }
   memset(partial_parameter, 0, sizeof(PartialParameter));
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_Partial();
+  auto value = primitive->value_as_PartialFusion();
   partial_parameter->op_parameter_.type_ = primitive->value_type();
   partial_parameter->sub_graph_index_ = value->sub_graph_index();
 
   return reinterpret_cast<OpParameter *>(partial_parameter);
 }
-Registry PartialParameterRegistry(schema::PrimitiveType_Partial, PopulatePartialParameter, SCHEMA_CUR);
+Registry PartialParameterRegistry(schema::PrimitiveType_PartialFusion, PopulatePartialParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

@@ -33,7 +33,7 @@ OpParameter *PopulatePartialParameter(const void *prim) {
     return nullptr;
   }
   memset(partial_parameter, 0, sizeof(PartialParameter));
-  partial_parameter->op_parameter_.type_ = schema::PrimitiveType_Partial;
+  partial_parameter->op_parameter_.type_ = schema::PrimitiveType_PartialFusion;
 
   partial_parameter->sub_graph_index_ = partial_prim->subGraphIndex();
 

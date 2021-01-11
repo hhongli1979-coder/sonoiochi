@@ -218,6 +218,7 @@
 #include "c_ops/fusion/max_pool_fusion.h"
 #include "c_ops/fusion/mul_fusion.h"
 #include "c_ops/fusion/pad_fusion.h"
+#include "c_ops/fusion/partial_fusion.h"
 #include "c_ops/fusion/prelu_fusion.h"
 #include "c_ops/fusion/reduce_fusion.h"
 #include "c_ops/fusion/scale_fusion.h"
@@ -282,6 +283,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(Crop);
 FUNC_MSOP2SCHEMAOP_DECLARE(CustomExtractFeatures);
 FUNC_MSOP2SCHEMAOP_DECLARE(CustomNormalize);
 FUNC_MSOP2SCHEMAOP_DECLARE(CustomPredict);
+FUNC_MSOP2SCHEMAOP_DECLARE(DeConv2DGradFilter);
 FUNC_MSOP2SCHEMAOP_DECLARE(Depend);
 FUNC_MSOP2SCHEMAOP_DECLARE(DepthToSpace);
 FUNC_MSOP2SCHEMAOP_DECLARE(DetectionPostProcess);
@@ -347,6 +349,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(NotEqual);
 FUNC_MSOP2SCHEMAOP_DECLARE(OneHot);
 FUNC_MSOP2SCHEMAOP_DECLARE(OnesLike);
 FUNC_MSOP2SCHEMAOP_DECLARE(PadFusion);
+FUNC_MSOP2SCHEMAOP_DECLARE(PartialFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(PoolingGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(Power);
 FUNC_MSOP2SCHEMAOP_DECLARE(PowerGrad);

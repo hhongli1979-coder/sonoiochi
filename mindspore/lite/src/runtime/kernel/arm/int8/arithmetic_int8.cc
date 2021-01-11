@@ -164,11 +164,10 @@ kernel::LiteKernel *CpuArithmeticInt8KernelCreator(const std::vector<lite::Tenso
                                                    const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
                                                    const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
   kernel::LiteKernel *kernel = nullptr;
-  if (desc.type == PrimitiveType_Eltwise &&
-      static_cast<schema::PrimitiveType>(parameter->type_) == PrimitiveType_AddFusion) {
+  ArithmeticParameter *param = reinterpret_cast<ArithmeticParameter *>(parameter);
+  if (desc.type == PrimitiveType_Eltwise && param->eltwise_mode_ == static_cast<int>(schema::EltwiseMode_SUM)) {
     kernel = new (std::nothrow) QuantizedAddCPUKernel(parameter, inputs, outputs, ctx);
-  } else if (desc.type == PrimitiveType_Eltwise &&
-             static_cast<schema::PrimitiveType>(parameter->type_) == PrimitiveType_MulFusion) {
+  } else if (desc.type == PrimitiveType_Eltwise && param->eltwise_mode_ == static_cast<int>(schema::EltwiseMode_PROD)) {
     kernel = new (std::nothrow) MulInt8CPUKernel(parameter, inputs, outputs, ctx);
   } else {
     kernel = new (std::nothrow) ArithmeticInt8CPUKernel(parameter, inputs, outputs, ctx);

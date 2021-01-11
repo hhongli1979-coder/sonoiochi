@@ -264,23 +264,17 @@ table Conv2dTransposeFusion {
 }
 
 table DeConv2DGradFilter {
-    format: Format = 0;
-    group: int;
-    channelIn: int;
-    channelOut: int;
-    kernelW: int;
-    kernelH: int;
-    strideW: int;
-    strideH: int;
-    padMode: PadMode;
-    padUp: int;
-    padDown: int;
-    padLeft: int;
-    padRight: int;
-    dilateW: int;
-    dilateH: int;
-    hasBias: bool = false;  // DEPRECATED
-    activationType: ActivationType = 0;
+    in_channel: long;
+    out_channel: long;
+    kernel_size: [long];
+    pad_mode: PadMode;
+    pad_list: [long];
+    stride: [long];
+    dilation: [long];
+    group: long;
+    format: Format;
+    activation_type: ActivationType;
+    has_bias: bool;  // DEPRECATED
 }
 
 table BNGrad {
@@ -458,7 +452,6 @@ table StridedSlice {
 
 table Stack {
     axis: [long];
-    n: long;
 }
 
 table Range {
@@ -907,7 +900,7 @@ table LpNormalization {
 table Switch {
 }
 
-table Partial {
+table PartialFusion {
     sub_graph_index: long;
 }
 

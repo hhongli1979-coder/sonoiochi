@@ -557,12 +557,23 @@ OP_ATTR_ENUM(padding_mode, PaddingMode)
 OP_ATTR(constant_value, float)
 OP_SCHEMA_DEF_END(PadFusion)
 
-// OP_SCHEMA_DEF(PartialFusion)
-// OP_ATTR(sub_graph_index, long)
-// OP_SCHEMA_DEF_END(PartialFusion)
+OP_SCHEMA_DEF(PartialFusion)
+OP_ATTR(sub_graph_index, long)
+OP_SCHEMA_DEF_END(PartialFusion)
 
-// OP_SCHEMA_DEF(Reciprocal)
-// OP_SCHEMA_DEF_END(Reciprocal)
+OP_SCHEMA_DEF(DeConv2DGradFilter)
+OP_ATTR(in_channel, long);
+OP_ATTR(out_channel, long);
+OP_ATTR(kernel_size, [long]);
+OP_ATTR_ENUM(pad_mode, PadMode);
+OP_ATTR(pad_list, [long]);
+OP_ATTR(stride, [long]);
+OP_ATTR(dilation, [long]);
+OP_ATTR(group, long);
+OP_ATTR_ENUM(format, Format);
+OP_ATTR_ENUM(activation_type, ActivationType);
+OP_ATTR(has_bias, bool);  // DEPRECATED
+OP_SCHEMA_DEF_END(DeConv2DGradFilter)
 
 OP_SCHEMA_DEF(PoolingGrad)
 OP_ATTR_ENUM_WITH_VALUE(format, Format, 0)
@@ -774,7 +785,6 @@ OP_SCHEMA_DEF_END(SquaredDifference)
 
 OP_SCHEMA_DEF(Stack)
 OP_ATTR(axis, [long])
-// OP_ATTR(n, long)
 OP_SCHEMA_DEF_END(Stack)
 
 OP_SCHEMA_DEF(StridedSlice)

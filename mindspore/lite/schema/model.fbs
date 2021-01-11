@@ -239,7 +239,7 @@ union PrimitiveType {
     MaximumGrad,
     MinimumGrad,
     Switch,
-    Partial,
+    PartialFusion,
     TensorListFromTensor,
     TensorListStack,
     TensorListGetItem,
