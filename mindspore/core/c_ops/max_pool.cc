@@ -44,12 +44,12 @@ std::vector<int64_t> MaxPool::get_kernel_size() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 void MaxPool::set_strides(const std::vector<int64_t> &strides) {
-  this->AddAttr(kStride,
-                MakeValue(CheckAndConvertUtils::CheckPositiveVector(kStride, strides, this->name(), false, true)));
+  this->AddAttr(kStrides,
+                MakeValue(CheckAndConvertUtils::CheckPositiveVector(kStrides, strides, this->name(), false, true)));
 }
 
 std::vector<int64_t> MaxPool::get_strides() const {
-  auto value_ptr = GetAttr(kStride);
+  auto value_ptr = GetAttr(kStrides);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
