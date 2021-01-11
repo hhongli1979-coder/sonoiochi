@@ -319,8 +319,16 @@ void ArithmeticCPUKernel::InitParam() {
 
 int ArithmeticCPUKernel::ReSize() {
   InitParam();
+
   InitOptRunFunction();
-  return InitBroadCastCase();
+
+  int ret = InitBroadCastCase();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "InitBroadCastCase failed!";
+    return ret;
+  }
+
+  return RET_OK;
 }
 
 int ArithmeticCPUKernel::BroadcastRun(void *input0, void *input1, void *output, int dim, int out_count,
@@ -476,10 +484,10 @@ void ArithmeticCPUKernel::InitParamInRunTime() {
   ComputeStrides(arithmeticParameter_->in_shape1_, arithmeticParameter_->in_strides1_, arithmeticParameter_->ndim_);
   ComputeStrides(arithmeticParameter_->out_shape_, arithmeticParameter_->out_strides_, arithmeticParameter_->ndim_);
 
-  if (!input0_broadcast_) {
+  if (input0_broadcast_ == false) {
     input0_ptr_ = in_tensors_[0]->data_c();
   }
-  if (!input1_broadcast_) {
+  if (input1_broadcast_ == false) {
     input1_ptr_ = in_tensors_[1]->data_c();
   }
   return;

@@ -22,6 +22,10 @@ int ArithmeticInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+
+  ArithmeticParameter *param = (ArithmeticParameter *)parameter;
+  param->broadcasting_ = false;
+
   const TensorC *input0 = inputs[0];
   const TensorC *input1 = inputs[1];
   TensorC *output = outputs[0];
@@ -40,11 +44,8 @@ int ArithmeticInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
     return NNACL_ERR;
   }
   int in_shape0_[10];
-  // size_t in_shape0_size = 10;
   int in_shape1_[10];
-  // size_t in_shape1_size = 10;
   int out_shape_[10];
-  // size_t out_shape_size = 10;
 
   int ndim_ = input_shape0_size;
   if (input_shape0_size < input_shape1_size) {
@@ -90,7 +91,6 @@ int ArithmeticInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
       } else {
         return NNACL_ERR;
       }
-      ArithmeticParameter *param = (ArithmeticParameter *)parameter;
       param->broadcasting_ = true;
     } else {
       out_shape_[i] = in_shape0_[i];
@@ -100,13 +100,19 @@ int ArithmeticInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
   }
 
   SetShapeArray(output, output_shape, output_shape_size);
-  ArithmeticParameter *param = (ArithmeticParameter *)parameter;
+
   param->ndim_ = ndim_;
-  memcpy(param->in_shape0_, in_shape0_, input_shape0_size * sizeof(int));
-  param->in_elements_num0_ = input_shape0_size;
-  memcpy(param->in_shape1_, in_shape1_, input_shape1_size * sizeof(int));
-  param->in_elements_num1_ = input_shape1_size;
-  memcpy(param->out_shape_, out_shape_, output_shape_size * sizeof(int));
-  param->out_elements_num_ = output_shape_size;
+  memcpy(param->in_shape0_, in_shape0_, ndim_ * sizeof(int));
+  memcpy(param->in_shape1_, in_shape1_, ndim_ * sizeof(int));
+  memcpy(param->out_shape_, out_shape_, ndim_ * sizeof(int));
+
+  param->in_elements_num0_ = 1;
+  param->in_elements_num1_ = 1;
+  param->out_elements_num_ = 1;
+  for (int i = 0; i < ndim_; i++) {
+    param->in_elements_num0_ *= param->in_shape0_[i];
+    param->in_elements_num1_ *= param->in_shape1_[i];
+    param->out_elements_num_ *= param->out_shape_[i];
+  }
   return NNACL_OK;
 }

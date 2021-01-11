@@ -31,6 +31,8 @@ OpParameter *PopulateConvDwParameter(const void *prim) {
   memset(conv_param, 0, sizeof(ConvParameter));
   conv_param->op_parameter_.type_ = schema::PrimitiveType_Conv2DFusion;
 
+  conv_param->group_ = depthwise_conv2d_prim->channelIn();
+
   conv_param->kernel_h_ = depthwise_conv2d_prim->kernelH();
   conv_param->kernel_w_ = depthwise_conv2d_prim->kernelW();
   conv_param->stride_h_ = depthwise_conv2d_prim->strideH();
