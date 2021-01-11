@@ -95,7 +95,24 @@ int ArithmeticCPUKernel::InitBroadCastCase() {
 }
 
 void ArithmeticCPUKernel::InitRunFunction() {
-  switch (op_parameter_->type_) {
+  auto primitive_type = arithmeticParameter_->op_parameter_.type_;
+  if (primitive_type == schema::PrimitiveType_Eltwise) {
+    switch (arithmeticParameter_->eltwise_mode_) {
+      case schema::EltwiseMode_PROD:
+        primitive_type = schema::PrimitiveType_MulFusion;
+        break;
+      case schema::EltwiseMode_SUM:
+        primitive_type = schema::PrimitiveType_AddFusion;
+        break;
+      case schema::EltwiseMode_MAXIMUM:
+        primitive_type = schema::PrimitiveType_Maximum;
+        break;
+      default:
+        MS_LOG(ERROR) << "Eltwise mode not support, mode:" << arithmeticParameter_->eltwise_mode_;
+        return;
+    }
+  }
+  switch (primitive_type) {
     case PrimitiveType_MulFusion:
       switch (arithmeticParameter_->activation_type_) {
         case schema::ActivationType_RELU:
