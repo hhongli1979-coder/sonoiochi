@@ -776,6 +776,11 @@ void ParameterServer<T>::GetEmbeddingTableParamPtr() {
     if (cnode_name == kEmbeddingLookupOpName || cnode_name == kGatherV2OpName) {
       auto embedding_table = AnfAlgo::GetInputNode(cnode, 0);
       MS_EXCEPTION_IF_NULL(embedding_table);
+      if (IsPrimitiveCNode(embedding_table, prim::kPrimLoad)) {
+        auto embedding_cnode = embedding_table->cast<CNodePtr>();
+        embedding_table = AnfAlgo::GetInputNode(embedding_cnode, 0);
+      }
+      MS_EXCEPTION_IF_NULL(embedding_table);
       MS_LOG(INFO) << "Embedding table name is " << embedding_table->fullname_with_scope() << ", key is " << count;
       embedding_tables_.insert(std::make_pair(count, embedding_table->cast<ParameterPtr>()));
       count++;
