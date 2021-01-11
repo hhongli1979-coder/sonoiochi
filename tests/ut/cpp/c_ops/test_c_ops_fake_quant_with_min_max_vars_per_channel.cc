@@ -35,7 +35,7 @@ TEST_F(TestFakeQuantWithMinMaxVarsPerChannel, test_cops_fake_quant_with_min_max_
 auto fake_quant_with_min_max_vars_per_channel = std::make_shared<FakeQuantWithMinMaxVarsPerChannel>();
 fake_quant_with_min_max_vars_per_channel->Init();
 EXPECT_EQ(fake_quant_with_min_max_vars_per_channel->get_num_bits(), 8);
-EXPECT_EQ(fake_quant_with_min_max_vars_per_channel->get_narrow_range(), false)
+EXPECT_EQ(fake_quant_with_min_max_vars_per_channel->get_narrow_range(), false);
 auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{4});
 auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{4});
 auto input2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{4});
