@@ -69,7 +69,7 @@ class Tensor(Tensor_):
             raise TypeError("input_data can not be None.")
 
         # If input_data is tuple/list/numpy.ndarray, it's support in check_type method.
-        if isinstance(input_data, Tensor):
+        if isinstance(input_data, np.ndarray):
             validator.check_value_type('input_data', input_data, (Tensor_, np.ndarray, list, tuple, float, int, bool),
                                        'Tensor')
             valid_dtypes = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64,
@@ -263,7 +263,7 @@ class Tensor(Tensor_):
     @property
     def has_init(self):
         """tensor is inited."""
-        return is not instance(self.input_data, Tensor)
+        return not instance(self.input_data, np.ndarray)
 
     @property
     def virtual_flag(self):
@@ -395,8 +395,8 @@ class Tensor(Tensor_):
             opt_shard_group(str): Optimizer shard group which is used in auto or semi auto parallel mode
                 to get one shard of a parameter's slice.
         """
-        if self.input_data is Tensor:
-            raise TypeError("create_data must be set Tensor.init, init can't be Tensor")
+        if self.input_data is np.ndarray:
+            raise TypeError("create_data must be set Tensor.input_data, init can't be np.ndarray")
 
         if shape is None:
             shape = self.shape

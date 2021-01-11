@@ -160,8 +160,6 @@ class Parameter(Tensor_):
             Tensor_.__init__(self, mstype.int64, ())
         elif isinstance(default_input, float):
             Tensor_.__init__(self, mstype.float32, ())
-        else：
-            Tensor_.__init__(self, self.dtype, self.shape)
 
     def __deepcopy__(self, memodict):
         new_obj = Parameter(self)
