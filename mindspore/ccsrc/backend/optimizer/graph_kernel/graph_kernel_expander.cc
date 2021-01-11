@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -196,6 +196,12 @@ bool GraphKernelExpander::DoExpand(const FuncGraphPtr &func_graph) {
   for (const auto &n : todos) {
     auto node = n->cast<CNodePtr>();
     if (node == nullptr || !AnfAlgo::IsRealKernel(node) || AnfAlgo::IsGraphKernel(node) || !CanExpand(node)) {
+      continue;
+    }
+
+    if (!InputsOutputsHaveSameFormat(node)) {
+      MS_LOG(WARNING) << "Find different data formats in inputs or outputs of Node " << node->fullname_with_scope()
+                      << ", so this node will not be expanded by graph kernel.";
       continue;
     }
 
