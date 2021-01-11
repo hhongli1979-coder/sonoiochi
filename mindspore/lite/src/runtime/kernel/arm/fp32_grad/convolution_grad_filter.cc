@@ -57,7 +57,7 @@ int ConvolutionGradFilterCPUKernel::ReSize() {
   int k = conv_param->output_channel_ / conv_param->group_;
   int thread_num = context_->thread_num_;
   size_t mat_alloc = MatSizeTotal(k, n, chunk, n);
-  set_workspace_size((ws_size + mat_alloc) * sizeof(float) * thread_num);
+  set_workspace_size((ws_size *thread_num + mat_alloc) * sizeof(float) );
 
   do_img2col = (conv_param->kernel_h_ == 1) && (conv_param->kernel_w_ == 1) && (conv_param->pad_d_ == 0) &&
                    (conv_param->pad_u_ == 0) && (conv_param->pad_l_ == 0) && (conv_param->pad_r_ == 0) &&
@@ -81,7 +81,7 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   auto dy_addr = reinterpret_cast<float *>(input_dy->MutableData());
   auto dw_addr = reinterpret_cast<float *>(out_dw->MutableData());
 
-  int i, j;
+  
   int nweights = out_dw->ElementsNum();
   int in_ch = conv_param->input_channel_;
   int in_h = conv_param->input_h_;
@@ -104,34 +104,35 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   memset(dw_addr, 0, out_dw->Size());
 
   if (do_img2col) {
-    for (int j = task_id; j < groups; j += thread_num)
+    for (int ci = task_id; ci < m; ci += chunk*thread_num) {
+    for (int j = task_id; j < groups; j += thread_num) {
       for (int i = 0; i < batch; ++i) {
-        for (int ci = 0; ci < m; ci += chunk) {
           int real_chunk = MSMIN(m - ci, chunk);
           float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
-          float *mat_b = workspace_temp + j * ws_size;
+          float *mat_b = workspace_temp + task_id * ws_size;
           float *mat_c = dw_addr + j * nweights / groups;
           float *im = x_addr + (i * in_ch * in_h * in_w) + j * (in_ch / groups);
           RollingIm2ColPackUnitFp32(im, conv_param, mat_b, real_chunk, ci);
-          GemmMatmul(1, 0, k, n, real_chunk, 1, mat_a, out_ch, mat_b, n, 1, mat_c, n, mat_workspace + j * mat_alloc);
+          std::unique_lock<std::mutex> merge_lock(lock_);
+          GemmMatmul(1, 0, k, n, real_chunk, 1, mat_a, out_ch, mat_b, n, 1, mat_c, n, mat_workspace);
         }
       }
+    }
   } else {
-    if (task_id == 0) {
       float *mat_c = dw_addr;
       const size_t in_plane_size = in_ch * in_h * in_w;
+      for (int ci = 0; ci < m; ci += chunk) {
       for (int i = 0; i < batch; ++i) {
-        for (int ci = 0; ci < m; ci += chunk) {
           int real_chunk = MSMIN(m - ci, chunk);
           float *mat_a = dy_addr + i * m * k + ci * out_ch;
           float *im = x_addr + i * in_plane_size;
           int input_h = ci / out_w * conv_param->stride_h_;
           int input_w = ci % out_w * conv_param->stride_w_;
           int offset = (input_h * in_w + input_w) * in_ch;
+          std::unique_lock<std::mutex> merge_lock(lock_);
           GemmMatmul(1, 0, k, n, real_chunk, 1, mat_a, out_ch, im + offset, n, 1, mat_c, n, mat_workspace);
         }
       }
-    }
   }
   return RET_OK;
 }

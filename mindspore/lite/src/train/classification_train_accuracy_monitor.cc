@@ -43,7 +43,7 @@ void ClassificationTrainAccuracyMonitor::Begin(const session::TrainLoopCallBackD
 }
 
 void ClassificationTrainAccuracyMonitor::EpochBegin(const session::TrainLoopCallBackData& cb_data) {
-  if (accuracies_.size() != cb_data.epoch_) {
+  if (static_cast<int>(accuracies_.size())!= cb_data.epoch_) {
     MS_LOG(WARNING) << "Accuracies array does not match epoch number";
   } else {
     accuracies_.push_back(std::make_pair(cb_data.epoch_, 0.0));

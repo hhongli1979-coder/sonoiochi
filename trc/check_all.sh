@@ -1,4 +1,5 @@
 export ANDROID_NDK=/opt/tools/android-ndk-r21d
+version=1.1.0
 PATH=$PATH:/opt/tools/platform-tools
 while getopts "net:v" opt; do
     case ${opt} in
@@ -36,10 +37,10 @@ fi
  mkdir -p ${base}/trc/system_test/release/android_aarch32 || exit 1
  mkdir -p ${base}/trc/system_test/release/ubuntu_x86 || exit 1
  mkdir -p ${base}/trc/system_test/train_io
- cp output/mindspore-lite-1.0.0-train-android-aarch64.tar.gz ${base}/trc/system_test/release/android_aarch64 || exit 1
- cp output/mindspore-lite-1.0.0-train-android-aarch32.tar.gz ${base}/trc/system_test/release/android_aarch32 || exit 1
- cp output/mindspore-lite-1.0.0-train-linux-x64.tar.gz ${base}/trc/system_test/release/ubuntu_x86 || exit 1
- cp output/mindspore-lite-1.0.0-train-converter-linux-x64.tar.gz  ${base}/trc/system_test/release/ubuntu_x86 || exit 1
+ cp output/mindspore-lite-${version}-train-android-aarch64.tar.gz ${base}/trc/system_test/release/android_aarch64 || exit 1
+ cp output/mindspore-lite-${version}-train-android-aarch32.tar.gz ${base}/trc/system_test/release/android_aarch32 || exit 1
+ cp output/mindspore-lite-${version}-train-linux-x64.tar.gz ${base}/trc/system_test/release/ubuntu_x86 || exit 1
+ cp output/mindspore-lite-${version}-train-converter-linux-x64.tar.gz  ${base}/trc/system_test/release/ubuntu_x86 || exit 1
  pushd ${base}/mindspore/lite/test
 ./run_net_train.sh -r ${base}/trc/system_test/release \
 -m ${base}/trc/system_test \

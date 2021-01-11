@@ -35,7 +35,7 @@ void LossMonitor::Begin(const session::TrainLoopCallBackData& cb_data) {
 }
 
 void LossMonitor::EpochBegin(const session::TrainLoopCallBackData& cb_data) {
-  if (losses_.size() != cb_data.epoch_) {
+  if (static_cast<int>(losses_.size()) != cb_data.epoch_) {
     MS_LOG(WARNING) << "losses array does not match epoch number";
   } else {
     losses_.push_back(std::make_pair(cb_data.epoch_, 0.0));
