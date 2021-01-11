@@ -28,7 +28,8 @@ AbstractBasePtr LstmInfer(const PrimitivePtr &primitive, const std::vector<Abstr
   auto x_input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
   auto h_input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("h_shape", input_args[1]->BuildShape(), prim_name);
   auto c_input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("c_shape", input_args[2]->BuildShape(), prim_name);
-  auto w_input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("w_shape", input_args[3]->BuildShape(), prim_name);
+  // auto w_input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("w_shape", input_args[3]->BuildShape(),
+  // prim_name);
 
   int64_t input_x_size = lstm_prim->get_input_size();
   CheckAndConvertUtils::CheckInteger("x_shape.size()", x_input_shape.size(), kEqual, 3, prim_name);
@@ -70,7 +71,7 @@ AbstractBasePtr LstmInfer(const PrimitivePtr &primitive, const std::vector<Abstr
   current_offset = ((current_offset / page_size - 1) / page_size) * page_size;
   current_offset += ws_grad_comp_size;
   std::vector<int64_t> x_shape = {x_input_shape};
-  std::vector<int64_t> h_shape = {h_input_shape};
+  // std::vector<int64_t> h_shape = {h_input_shape};
   std::vector<int64_t> c_shape = {c_input_shape};
   std::vector<int64_t> reverse_shape = {current_offset, 1};
   std::vector<int64_t> state_shape = {1, 1};
@@ -112,11 +113,11 @@ int64_t LSTM::get_hidden_size() const {
   return GetValue<int64_t>(value_ptr);
 }
 void LSTM::set_num_layers(const int64_t num_layers) {
-  CheckAndConvertUtils::CheckInteger(kNum_layers, num_layers, kGreaterThan, 0, this->name());
-  AddAttr(kNum_layers, MakeValue(num_layers));
+  CheckAndConvertUtils::CheckInteger(kNumLayers, num_layers, kGreaterThan, 0, this->name());
+  AddAttr(kNumLayers, MakeValue(num_layers));
 }
 int64_t LSTM::get_num_layers() const {
-  auto value_ptr = this->GetAttr(kNum_layers);
+  auto value_ptr = this->GetAttr(kNumLayers);
   return GetValue<int64_t>(value_ptr);
 }
 void LSTM::set_has_bias(const bool has_bias) { AddAttr(kHasBias, MakeValue(has_bias)); }

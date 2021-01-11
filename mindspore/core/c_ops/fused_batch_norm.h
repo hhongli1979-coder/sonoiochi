@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_FUSEDBATCHNORM_H_
-#define MINDSPORE_CORE_C_OPS_FUSEDBATCHNORM_H_
+#ifndef MINDSPORE_CORE_C_OPS_FUSED_BATCH_NORM_H_
+#define MINDSPORE_CORE_C_OPS_FUSED_BATCH_NORM_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -44,4 +44,4 @@ class FusedBatchNorm : public PrimitiveC {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_FUSEDBATCHNORM_H_
+#endif  // MINDSPORE_CORE_C_OPS_FUSED_BATCH_NORM_H_

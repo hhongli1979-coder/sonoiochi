@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 
-#include "c_ops/reshape.h"
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
 #include <numeric>
+#include <functional>
+#include "c_ops/reshape.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 
@@ -95,7 +96,7 @@ AbstractBasePtr ReshapeInfer(const abstract::AnalysisEnginePtr &, const Primitiv
     return std::make_shared<abstract::AbstractTensor>(x->element(), std::make_shared<abstract::Shape>(shape_v));
   }
 }
-// TODO: wait for dynamic shape op change map key
-// REGISTER_PRIMITIVE_EVAL_IMPL(Reshape, prim::kPrimReshape, ReshapeInfer);
+
+REGISTER_PRIMITIVE_EVAL_IMPL(Reshape, prim::kPrimReshape, ReshapeInfer);
 REGISTER_PRIMITIVE_C(kNameReshape, Reshape);
 }  // namespace mindspore

@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #ifndef MINDSPORE_CORE_C_OPS_UNSQUEEZE_H_
 #define MINDSPORE_CORE_C_OPS_UNSQUEEZE_H_
 

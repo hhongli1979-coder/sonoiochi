@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_GROUPCONV2DGRADINPUT_H_
-#define MINDSPORE_CORE_C_OPS_GROUPCONV2DGRADINPUT_H_
+#ifndef MINDSPORE_CORE_C_OPS_GROUP_CONV2D_GRAD_INPUT_H_
+#define MINDSPORE_CORE_C_OPS_GROUP_CONV2D_GRAD_INPUT_H_
 #include <vector>
 #include <memory>
 
@@ -69,4 +69,4 @@ AbstractBasePtr GroupConv2DGradInputInfer(const abstract::AnalysisEnginePtr &, c
 using PrimGroupConv2DGradInputPtr = std::shared_ptr<GroupConv2DGradInput>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_GROUPCONV2DGRADINPUT_H_
+#endif  // MINDSPORE_CORE_C_OPS_GROUP_CONV2D_GRAD_INPUT_H_

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <set>
 #include <map>
 #include <string>
 #include <vector>
@@ -30,19 +31,23 @@ AbstractBasePtr MergeInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   auto Merge_prim = primitive->cast<PrimMergePtr>();
   MS_EXCEPTION_IF_NULL(Merge_prim);
   auto op_name = Merge_prim->name();
-  auto inputs = GetValue<std::vector<TypePtr>>(input_args[0]->BuildValue());
+  auto inputs_type = input_args[0]->BuildType()->cast<TuplePtr>()->elements();
+  auto inputs_shape = input_args[0]->BuildShape()->cast<abstract::TupleShapePtr>()->shape();
   std::map<std::string, TypePtr> args;
-  int64_t size = inputs.size();
-  for (int64_t i = 0; i != size; i++) {
-    args.insert({"input" + std::to_string(i), inputs[i]});
+  for (int64_t i = 0; i != (int64_t)inputs_type.size(); i++) {
+    args.insert({"input[" + std::to_string(i) + "]", inputs_type[i]});
   }
-  CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, {TypeIdToType(kNumberTypeBool)}, op_name);
-  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), op_name);
-  std::vector<int64_t> in_shape0 = {in_shape[0]};
-  std::vector<int64_t> in_shape1 = {1};
+  std::set<TypePtr> template_type = {TypeIdToType(kNumberTypeBool)};
+  for (auto item : common_valid_types) {
+    template_type.insert(TypeIdToType(item));
+  }
+  CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, template_type, op_name);
+  std::vector<int64_t> in_shape0 = inputs_shape[0]->cast<abstract::ShapePtr>()->shape();
 
-  auto output1 = std::make_shared<abstract::AbstractTensor>(inputs[0], in_shape0);
-  auto output2 = std::make_shared<abstract::AbstractTensor>(TypeIdToType(kNumberTypeInt32), in_shape1);
+  auto output1 =
+    std::make_shared<abstract::AbstractTensor>(inputs_type[0]->cast<TensorTypePtr>()->element(), in_shape0);
+  auto output2 = std::make_shared<abstract::AbstractTensor>(TypeIdToType(kNumberTypeInt32), std::vector<int64_t>{1});
+
   AbstractBasePtrList output = {output1, output2};
   return std::make_shared<abstract::AbstractTuple>(output);
 }

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_CONV2DTRANSPOSE_H_
-#define MINDSPORE_CORE_C_OPS_CONV2DTRANSPOSE_H_
+#ifndef MINDSPORE_CORE_C_OPS_CONV2D_TRANSPOSE_H_
+#define MINDSPORE_CORE_C_OPS_CONV2D_TRANSPOSE_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -45,7 +45,7 @@ class Conv2dTranspose : public PrimitiveC {
   void set_out_channel(int64_t out_channel);
   void set_kernel_size(const std::vector<int64_t> &kernel_size);
   void set_stride(const std::vector<int64_t> &stride);
-  void set_dilation(const std::vector<int64_t> &dilation);
+  virtual void set_dilation(const std::vector<int64_t> &dilation);
   void set_pad_mode(const PadMode &pad_mode);
   void set_pad(const std::vector<int64_t> &pad);
   void set_mode(int64_t mode);
@@ -69,4 +69,4 @@ AbstractBasePtr Conv2dTransposeInfer(const abstract::AnalysisEnginePtr &, const 
                                      const std::vector<AbstractBasePtr> &input_args);
 using PrimConv2dTransposePtr = std::shared_ptr<Conv2dTranspose>;
 }  // namespace mindspore
-#endif  // MINDSPORE_CORE_C_OPS_CONV2DTRANSPOSE_H_
+#endif  // MINDSPORE_CORE_C_OPS_CONV2D_TRANSPOSE_H_

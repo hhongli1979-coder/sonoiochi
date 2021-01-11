@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CORE_C_OPS_BATCHNORMFOLD_H_
-#define MINDSPORE_CORE_C_OPS_BATCHNORMFOLD_H_
+#ifndef MINDSPORE_CORE_C_OPS_BATCH_NORM_FOLD_H_
+#define MINDSPORE_CORE_C_OPS_BATCH_NORM_FOLD_H_
 #include <memory>
 #include <vector>
 
@@ -49,4 +49,4 @@ AbstractBasePtr BatchNormFoldInfer(const abstract::AnalysisEnginePtr &, const Pr
 using PrimBatchNormFoldPtr = std::shared_ptr<BatchNormFold>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_BATCHNORMFOLD_H_
+#endif  // MINDSPORE_CORE_C_OPS_BATCH_NORM_FOLD_H_

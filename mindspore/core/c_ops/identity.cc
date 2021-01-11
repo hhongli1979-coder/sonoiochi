@@ -14,13 +14,16 @@
  * limitations under the License.
  */
 
+#include <set>
+#include <vector>
+#include <memory>
 #include "c_ops/identity.h"
 #include "utils/check_convert_utils.h"
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-  AbstractBasePtr IdentityInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args) {
+AbstractBasePtr IdentityInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto identity_prim = primitive->cast<PrimIdentityPtr>();
   MS_EXCEPTION_IF_NULL(identity_prim);
@@ -36,7 +39,7 @@ namespace mindspore {
 
   // Infer shape
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
-  
+
   return std::make_shared<abstract::AbstractTensor>(x_type, x_shape);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Identity, prim::kPrimIdentity, IdentityInfer);

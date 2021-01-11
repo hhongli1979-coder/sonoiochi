@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_LOGICALXOR_H_
-#define MINDSPORE_CORE_C_OPS_LOGICALXOR_H_
+#ifndef MINDSPORE_CORE_C_OPS_LOGICAL_XOR_H_
+#define MINDSPORE_CORE_C_OPS_LOGICAL_XOR_H_
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -31,4 +31,4 @@ class LogicalXor : public PrimitiveC {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_LOGICALXOR_H_
+#endif  // MINDSPORE_CORE_C_OPS_LOGICAL_XOR_H_

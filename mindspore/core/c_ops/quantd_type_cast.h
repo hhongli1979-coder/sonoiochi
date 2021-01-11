@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_QUANTDTYPECAST_H_
-#define MINDSPORE_CORE_C_OPS_QUANTDTYPECAST_H_
+#ifndef MINDSPORE_CORE_C_OPS_QUANTD_TYPE_CAST_H_
+#define MINDSPORE_CORE_C_OPS_QUANTD_TYPE_CAST_H_
 
 #include <map>
 #include <vector>
@@ -46,4 +46,4 @@ AbstractBasePtr QuantDTypeCastInfer(const abstract::AnalysisEnginePtr &, const P
 using PrimQuantDTypeCastPtr = std::shared_ptr<QuantDTypeCast>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_QUANTDTYPECAST_H_
+#endif  // MINDSPORE_CORE_C_OPS_QUANTD_TYPE_CAST_H_

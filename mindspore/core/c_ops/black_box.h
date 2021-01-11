@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_BLACKBOX_H_
-#define MINDSPORE_CORE_C_OPS_BLACKBOX_H_
+#ifndef MINDSPORE_CORE_C_OPS_BLACK_BOX_H_
+#define MINDSPORE_CORE_C_OPS_BLACK_BOX_H_
 #include <string>
 #include <vector>
 #include <memory>
@@ -42,4 +42,4 @@ class BlackBox : public PrimitiveC {
 using PrimBlackBoxPtr = std::shared_ptr<BlackBox>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_BLACKBOX_H_
+#endif  // MINDSPORE_CORE_C_OPS_BLACK_BOX_H_

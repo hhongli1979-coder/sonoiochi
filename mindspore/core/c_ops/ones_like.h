@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_ONESLIKE_H_
-#define MINDSPORE_CORE_C_OPS_ONESLIKE_H_
+#ifndef MINDSPORE_CORE_C_OPS_ONES_LIKE_H_
+#define MINDSPORE_CORE_C_OPS_ONES_LIKE_H_
 #include <vector>
 #include <memory>
 #include "c_ops/primitive_c.h"
@@ -36,4 +36,4 @@ AbstractBasePtr OnesLikeInfer(const abstract::AnalysisEnginePtr &, const Primiti
 using PrimOnesLikePtr = std::shared_ptr<OnesLike>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_ONESLIKE_H_
+#endif  // MINDSPORE_CORE_C_OPS_ONES_LIKE_H_

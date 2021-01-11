@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_LOGICALNOT_H_
-#define MINDSPORE_CORE_C_OPS_LOGICALNOT_H_
+#ifndef MINDSPORE_CORE_C_OPS_LOGICAL_NOT_H_
+#define MINDSPORE_CORE_C_OPS_LOGICAL_NOT_H_
 #include <vector>
 #include <memory>
 #include "c_ops/primitive_c.h"
@@ -37,4 +37,4 @@ AbstractBasePtr LogicalNotInfer(const abstract::AnalysisEnginePtr &, const Primi
 using PrimLogicalNotPtr = std::shared_ptr<LogicalNot>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_LOGICALNOT_H_
+#endif  // MINDSPORE_CORE_C_OPS_LOGICAL_NOT_H_

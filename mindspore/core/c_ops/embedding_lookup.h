@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_EMBEDDINGLOOKUP_H_
-#define MINDSPORE_CORE_C_OPS_EMBEDDINGLOOKUP_H_
+#ifndef MINDSPORE_CORE_C_OPS_EMBEDDING_LOOKUP_H_
+#define MINDSPORE_CORE_C_OPS_EMBEDDING_LOOKUP_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -40,4 +40,4 @@ AbstractBasePtr EmbeddingLookupInfer(const abstract::AnalysisEnginePtr &, const 
 using PrimEmbeddingLookupPtr = std::shared_ptr<EmbeddingLookup>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_EMBEDDINGLOOKUP_H_
+#endif  // MINDSPORE_CORE_C_OPS_EMBEDDING_LOOKUP_H_

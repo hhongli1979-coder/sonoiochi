@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_MATRIXDIAG_H_
-#define MINDSPORE_CORE_C_OPS_MATRIXDIAG_H_
+#ifndef MINDSPORE_CORE_C_OPS_MATRIX_DIAG_H_
+#define MINDSPORE_CORE_C_OPS_MATRIX_DIAG_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -38,4 +38,4 @@ AbstractBasePtr MatrixDiagInfer(const abstract::AnalysisEnginePtr &, const Primi
 using PrimMatrixDiagPtr = std::shared_ptr<MatrixDiag>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_MATRIXDIAG_H_
+#endif  // MINDSPORE_CORE_C_OPS_MATRIX_DIAG_H_

@@ -226,7 +226,7 @@ void CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const Typ
         hit = true;
         break;
       }
-    } else if (type_ == template_type) {
+    } else if (type_->type_id() == template_type->type_id()) {
       hit = true;
       break;
     }
@@ -234,11 +234,11 @@ void CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const Typ
   if (!hit) {
     std::string type_str = type_->ToString();
     std::ostringstream buffer;
-    buffer << "For '" << prim_name << "', the type of `" << type_name << "` should be subclass of";
+    buffer << "For '" << prim_name << "', the type of `" << type_name << "` should be subclass of ";
     for (auto template_type : template_types) {
       buffer << template_type->ToString() << ",";
     }
-    buffer << "but got" << type_str << ".";
+    buffer << " but got " << type_str << ".";
     MS_EXCEPTION(TypeError) << buffer.str();
   }
 }
@@ -322,7 +322,7 @@ TypeId CheckAndConvertUtils::CheckTypeSame(const std::string &arg_name, const Ty
   if (valid_type.empty()) {
     MS_EXCEPTION(ArgumentError) << "Trying to use the function to check a empty valid_type!";
   }
-  std::set<TypeId> types_id;
+  // std::set<TypeId> types_id;
   std::ostringstream buffer;
   TypeId arg_type_;
   arg_type_ = arg_type->isa<TensorType>() ? std::static_pointer_cast<TensorType>(arg_type)->generic_type_id()

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_ARGMINTOPKMAXVALUE_FUSION_H_
-#define MINDSPORE_CORE_C_OPS_ARGMINTOPKMAXVALUE_FUSION_H_
+#ifndef MINDSPORE_CORE_C_OPS_ARGMIN_FUSION_H_
+#define MINDSPORE_CORE_C_OPS_ARGMIN_FUSION_H_
 #include <vector>
 #include <memory>
 

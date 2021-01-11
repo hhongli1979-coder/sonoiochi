@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_LOGICALOR_H_
-#define MINDSPORE_CORE_C_OPS_LOGICALOR_H_
+#ifndef MINDSPORE_CORE_C_OPS_LOGICAL_OR_H_
+#define MINDSPORE_CORE_C_OPS_LOGICAL_OR_H_
 #include <vector>
 #include <memory>
 #include "c_ops/primitive_c.h"
@@ -36,4 +36,4 @@ AbstractBasePtr LogicalOrInfer(const abstract::AnalysisEnginePtr &, const Primit
 using PrimLogicalOrPtr = std::shared_ptr<LogicalOr>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_LOGICALOR_H_
+#endif  // MINDSPORE_CORE_C_OPS_LOGICAL_OR_H_

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_NEGGRAD_H_
-#define MINDSPORE_CORE_C_OPS_NEGGRAD_H_
+#ifndef MINDSPORE_CORE_C_OPS_NEG_GRAD_H_
+#define MINDSPORE_CORE_C_OPS_NEG_GRAD_H_
 
 #include <map>
 #include <vector>
@@ -39,4 +39,4 @@ class NegGrad : public PrimitiveC {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_NEGGRAD_H_
+#endif  // MINDSPORE_CORE_C_OPS_NEG_GRAD_H_

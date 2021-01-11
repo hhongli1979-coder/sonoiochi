@@ -153,7 +153,7 @@ abstract::ShapePtr StridedSliceInferShape(const PrimitivePtr &primitive,
     slicing_length = strided_slice_prim->compute_slicing_length(start, finish, strides, x_shape, i);
     infer_shape.push_back(slicing_length);
     i += 1;
-    j += 1;
+    // j += 1;
   }
   return std::make_shared<abstract::Shape>(infer_shape);
 }

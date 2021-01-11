@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_APPLYMOMENTUM_H_
-#define MINDSPORE_CORE_C_OPS_APPLYMOMENTUM_H_
+#ifndef MINDSPORE_CORE_C_OPS_APPLY_MOMENTUM_H_
+#define MINDSPORE_CORE_C_OPS_APPLY_MOMENTUM_H_
 #include <vector>
 #include <memory>
 
@@ -45,4 +45,4 @@ AbstractBasePtr ApplyMomentumInfer(const abstract::AnalysisEnginePtr &, const Pr
 using PrimApplyMomentumPtr = std::shared_ptr<ApplyMomentum>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_APPLYMOMENTUM_H_
+#endif  // MINDSPORE_CORE_C_OPS_APPLY_MOMENTUM_H_

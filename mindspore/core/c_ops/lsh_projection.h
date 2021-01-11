@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_LSHPROJECTION_H_
-#define MINDSPORE_CORE_C_OPS_LSHPROJECTION_H_
+#ifndef MINDSPORE_CORE_C_OPS_LSH_PROJECTION_H_
+#define MINDSPORE_CORE_C_OPS_LSH_PROJECTION_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -41,4 +41,4 @@ AbstractBasePtr LshProjectionInfer(const abstract::AnalysisEnginePtr &, const Pr
 using PrimLshProjectionPtr = std::shared_ptr<LshProjection>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_LSHPROJECTION_H_
+#endif  // MINDSPORE_CORE_C_OPS_LSH_PROJECTION_H_

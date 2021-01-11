@@ -29,8 +29,8 @@ AbstractBasePtr GatherInfer(const abstract::AnalysisEnginePtr &, const Primitive
 
   // Infer type
   auto x_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
-  auto dim_type = input_args[1]->BuildType();
-  auto index_type = input_args[2]->BuildType()->cast<TensorTypePtr>()->element();
+  // auto dim_type = input_args[1]->BuildType();
+  // auto index_type = input_args[2]->BuildType()->cast<TensorTypePtr>()->element();
   std::set<TypePtr> valid_x_type = {TypeIdToType(kObjectTypeTensorType)};
   CheckAndConvertUtils::CheckSubClass("x_type", input_args[0]->BuildType(), valid_x_type, prim_name);
   const std::set<TypeId> valid_index_types = {kNumberTypeInt32, kNumberTypeInt64};

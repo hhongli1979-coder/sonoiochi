@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_GREATEREQUAL_H_
-#define MINDSPORE_CORE_C_OPS_GREATEREQUAL_H_
+#ifndef MINDSPORE_CORE_C_OPS_GREATER_EQUAL_H_
+#define MINDSPORE_CORE_C_OPS_GREATER_EQUAL_H_
 #include <vector>
 #include <memory>
 
@@ -35,4 +35,4 @@ AbstractBasePtr GreaterEqualInfer(const abstract::AnalysisEnginePtr &, const Pri
                                   const std::vector<AbstractBasePtr> &input_args);
 using PrimGreaterEqual = std::shared_ptr<GreaterEqual>;
 }  // namespace mindspore
-#endif  // MINDSPORE_CORE_C_OPS_GREATEREQUAL_H_
+#endif  // MINDSPORE_CORE_C_OPS_GREATER_EQUAL_H_
