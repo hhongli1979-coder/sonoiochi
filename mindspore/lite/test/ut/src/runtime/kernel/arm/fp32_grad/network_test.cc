@@ -90,7 +90,7 @@ TEST_F(NetworkTest, tuning_layer) {
     node->primitive->value.type = schema::PrimitiveType_Activation;
     auto primitive = new schema::ActivationT;
     ASSERT_NE(primitive, nullptr);
-    primitive->type = schema::ActivationType_RELU;
+    primitive->activation_type = schema::ActivationType_RELU;
     node->primitive->value.value = primitive;
     node->name = "ReLU";
     meta_graph->nodes.emplace_back(std::move(node));
@@ -117,7 +117,6 @@ TEST_F(NetworkTest, tuning_layer) {
     node->primitive->value.type = schema::PrimitiveType_BiasAdd;
     auto primitive = new schema::BiasAddT;
     ASSERT_NE(primitive, nullptr);
-    primitive->axis.push_back(0);
     node->primitive->value.value = primitive;
     node->name = "BiasAdd";
     meta_graph->nodes.emplace_back(std::move(node));
