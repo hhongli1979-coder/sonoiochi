@@ -39,6 +39,14 @@ ENDM
 ${adb} -s ${device_id} shell "${adb_cmd}"
 }
 
+function run_arm_lock() {
+    (
+        flock 200
+        run_arm
+    ) 200> /var/lock/mylock
+}
+
+
 function run_pc() {
    ${debug} ${app_path} \
    --epochs=${epoch_num} \
