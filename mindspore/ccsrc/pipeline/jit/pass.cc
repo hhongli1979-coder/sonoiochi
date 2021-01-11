@@ -38,6 +38,7 @@
 #include "frontend/parallel/allreduce_fusion/step_allreduce_fusion.h"
 #include "utils/log_adapter.h"
 #include "pipeline/jit/pipeline_split.h"
+#include "pipeline/jit/static_analysis/auto_monad.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -85,6 +86,8 @@ bool CleanAfterOptAPass(const ResourcePtr &res) {
 }
 
 namespace {
+bool AutoMonadGradWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) { return AutoMonadGrad(root); }
+
 OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig a_1 = opt::OptPassConfig({
     irpass.switch_layer_defer_inline_,
@@ -168,6 +171,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"resolve", resolve_pass},
                          {"a_after_grad", a_after_grad},
                          {"renormalize", opt::OptPassConfig::Renormalize()},
+                         {"auto_monad_grad", opt::OptPassConfig(AutoMonadGradWrapper)},
                          {"cse", opt::OptPassConfig(opt::CSEPass(false))},
                          {"a_3", a_3}});
 

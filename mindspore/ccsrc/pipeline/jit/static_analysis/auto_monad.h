@@ -29,6 +29,8 @@ namespace mindspore::pipeline {
 // Run auto-monad, handle side-effects, called from frontend pipeline.
 bool AutoMonad(const FuncGraphPtr &func_graph);
 
+// Run auto-monad after grad, handle side-effects, called from frontend opt pass.
+bool AutoMonadGrad(const FuncGraphPtr &func_graph);
 }  // namespace mindspore::pipeline
 
 #endif  // MINDSPORE_CCSRC_PIPELINE_JIT_PARSE_AUTO_MONAD_H_
