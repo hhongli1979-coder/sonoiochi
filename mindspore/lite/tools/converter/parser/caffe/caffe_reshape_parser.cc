@@ -33,7 +33,7 @@ mindspore::PrimitiveC *CaffeReshapeParser::Parse(const caffe::LayerParameter &pr
     MS_LOG(ERROR) << "Reshape has no shape info, ret fail";
     return nullptr;
   }
-  std::vector<int> shape;
+  std::vector<int32_t> shape;
   const caffe::BlobShape &blob_shape = reshapeParam.shape();
   for (int i = 0; i < blob_shape.dim_size(); i++) {
     shape.push_back(blob_shape.dim(i));

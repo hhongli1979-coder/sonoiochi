@@ -39,9 +39,10 @@ class InputAdjustPass : public Pass {
 
 bool CheckInputs(const CNodePtr &cnode);
 
-ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const int &data, const std::string &node_name);
+ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const int32_t &data,
+                                        const std::string &node_name);
 
-ParameterPtr BuildIntVectorParameterNode(const FuncGraphPtr &func_graph, const std::vector<int> &data,
+ParameterPtr BuildIntVectorParameterNode(const FuncGraphPtr &func_graph, const std::vector<int32_t> &data,
                                          const std::string &node_name);
 
 ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,

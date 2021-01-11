@@ -31,7 +31,7 @@ mindspore::PrimitiveC *TfliteReshapeParser::Parse(const std::unique_ptr<tflite::
 
   MS_ASSERT(tfliteOp != nullptr);
   MS_ASSERT(tfliteModel != nullptr);
-  std::vector<int> shape;
+  std::vector<int32_t> shape;
   const auto &tflite_subgraph = tfliteModel->subgraphs.front();
   if (tflite_subgraph == nullptr) {
     MS_LOG(ERROR) << "tflite_subgraph is nullptr";

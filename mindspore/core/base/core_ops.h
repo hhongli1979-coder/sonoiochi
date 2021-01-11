@@ -466,6 +466,8 @@ inline const PrimitivePtr kPrimIf = std::make_shared<Primitive>("If");
 inline const PrimitivePtr kPrimAvgPoolFusion = std::make_shared<Primitive>("AvgPoolFusion");
 inline const PrimitivePtr kPrimMaxPoolFusion = std::make_shared<Primitive>("MaxPoolFusion");
 inline const PrimitivePtr kPrimActivation = std::make_shared<Primitive>("Activation");
+inline const PrimitivePtr kPrimTopKFusion = std::make_shared<Primitive>("TopKFusion");
+inline const PrimitivePtr kPrimTileFusion = std::make_shared<Primitive>("TileFusion");
 inline const PrimitivePtr kPrimReduceFusion = std::make_shared<Primitive>("ReduceFusion");
 
 class DoSignaturePrimitive : public Primitive {

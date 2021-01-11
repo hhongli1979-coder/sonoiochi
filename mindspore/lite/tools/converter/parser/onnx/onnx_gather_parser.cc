@@ -30,7 +30,7 @@ mindspore::PrimitiveC *OnnxGatherParser::Parse(const onnx::GraphProto &onnx_grap
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "axis") {
-      primitive_c->AddAttr("axis", MakeValue(onnx_node_attr.i()));
+      primitive_c->AddAttr("axis", MakeValue(static_cast<int32_t>(onnx_node_attr.i())));
     }
   }
 

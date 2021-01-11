@@ -32,7 +32,7 @@ mindspore::PrimitiveC *OnnxReduceParser::Parse(const onnx::GraphProto &onnx_grap
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "axes") {
-      std::vector<int> axes;
+      std::vector<int32_t> axes;
       const int &size = onnx_node_attr.ints_size();
       for (int i = 0; i < size; ++i) {
         axes.push_back(onnx_node_attr.ints(i));

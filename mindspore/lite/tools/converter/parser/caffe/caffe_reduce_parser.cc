@@ -49,7 +49,7 @@ mindspore::PrimitiveC *CaffeReduceParser::Parse(const caffe::LayerParameter &pro
     primitive_c->set_mode(mindspore::ReduceMode::Reduce_Sum);
   }
 
-  std::vector<int> axes;
+  std::vector<int32_t> axes;
   if (reduce_param.has_axis()) {
     axes.push_back(1);
     axes.push_back(reduce_param.axis());
