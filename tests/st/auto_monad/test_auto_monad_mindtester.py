@@ -498,11 +498,46 @@ class SideEffectControlFlowAssignDependTwoIfNet(Cell):
         return grad_out
 
 
-# RuntimeError: The pointer[value_node] is null.
-@pytest.mark.skip(reason="not supported yet")
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_side_effect_grad_control_flow_assign_depend_of_two_if():
     net = SideEffectControlFlowAssignDependTwoIfNet()
     grad_ys = Tensor([18.0], ms.float32)
     inputs1 = Tensor([9.0], ms.float32)
     inputs2 = Tensor([6.0], ms.float32)
     net.grad_mindspore_impl(inputs1, inputs2, grad_ys)
+
+
+class SideEffectTwoAddnSwitchNet(Cell):
+    def __init__(self):
+        super().__init__()
+        self.addN = P.AddN()
+
+    def construct(self, x):
+        y = x
+        x = self.addN((x, x, x))
+        y = self.addN((y, y))
+        if x > y:
+            return x
+        return y
+
+    def grad_mindspore_impl(self, params, grad_ys):
+        grad_net = GradOfAllInputsAndParams(self)
+        grad_net.set_train()
+        grad_out = grad_net(params, grad_ys)
+        return grad_out
+
+
+# out1[0][0]: 0 , out2[0][0]: 54
+@pytest.mark.skip(reason="not supported yet")
+def test_side_effect_grad_two_addn_switch():
+    net = SideEffectTwoAddnSwitchNet()
+    grad_ys = Tensor([18.0], ms.float32)
+    inputs = Tensor([9.0], ms.float32)
+    out1 = net.grad_mindspore_impl(inputs, grad_ys)
+    net = SideEffectTwoAddnSwitchNet()
+    context.set_context(mode=context.PYNATIVE_MODE)
+    out2 = net.grad_mindspore_impl(inputs, grad_ys)
+    allclose_nparray(out1[0][0].asnumpy(), out2[0][0].asnumpy(), 0.001, 0.001)
