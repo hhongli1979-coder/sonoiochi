@@ -39,6 +39,9 @@
 #include "debug/anf_ir_dump.h"
 #include "mindspore/core/base/base_ref_utils.h"
 #include "utils/trace_base.h"
+#include "frontend/parallel/group_manager.h"
+#include "frontend/parallel/context.h"
+#include "utils/contract.h"
 
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "ps/ps_cache/ps_cache_manager.h"
@@ -1759,6 +1762,67 @@ bool SessionBasic::IsGetNextGraph(const GraphId &graph_id, std::string *channel_
     }
   }
   return false;
+}
+
+AnfNodePtr NewAllReduceNode(const NotNull<KernelGraphPtr> &graph, const NotNull<AnfNodePtr> &input) {
+  CNodePtr new_node = graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimAllReduce->name())), input});
+  MS_EXCEPTION_IF_NULL(new_node);
+  AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(input, 0)},
+                                      {AnfAlgo::GetOutputInferShape(input, 0)}, new_node.get());
+
+  auto kernel_info = std::make_shared<device::KernelInfo>();
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  new_node->set_kernel_info(kernel_info);
+  // TODO: HCCL NCCL WORLD_GROUP
+  AnfAlgo::SetNodeAttr(kAttrGroup, MakeValue(parallel::NCCL_WORLD_GROUP), new_node);
+  AnfAlgo::SetNodeAttr(kAttrFusion, MakeValue(1L), new_node);
+  AnfAlgo::SetNodeAttr(kAttrOp, MakeValue("sum"), new_node);
+  new_node->set_scope(input->scope());
+  //  AnfAlgo::CopyNodeAttr(kAttrOp, final_node, fused_node);
+  return new_node;
+}
+
+void SessionBasic::InsertAllReduceForDataParallel(const NotNull<KernelGraphPtr> &graph) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode ||
+      parallel_context->parallel_mode() != parallel::DATA_PARALLEL) {
+    MS_LOG(INFO) << "Not PyNative data parallel mode, no need to insert AllReduce";
+    return;
+  }
+  MS_LOG(INFO) << "Start insert allreduce";
+  auto graph_output = graph->output();
+  MS_EXCEPTION_IF_NULL(graph_output);
+  if (!graph_output->isa<CNode>()) {
+    MS_LOG(EXCEPTION) << "graph_output is not a CNode";
+  }
+  auto output_cnode = graph_output->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(output_cnode);
+  auto make_tuple_node = output_cnode->input(1);
+  MS_EXCEPTION_IF_NULL(make_tuple_node);
+  auto node_name = AnfAlgo::GetCNodeName(make_tuple_node);
+  if (node_name != prim::kPrimMakeTuple->name()) {
+    MS_LOG(EXCEPTION) << "Should be make_tuple, but got node name:" << node_name;
+  }
+  auto make_tuple_cnode = make_tuple_node->cast<CNodePtr>();
+
+
+  auto nodes = AnfAlgo::GetAllOutput(graph->output(), {prim::kPrimTupleGetItem});
+  if (nodes.empty()) {
+    MS_LOG(EXCEPTION) << "Graph " << graph->graph_id() << " has no output nodes";
+  }
+
+  if (make_tuple_cnode->size() != nodes.size() + 1) {
+    MS_LOG(EXCEPTION) << "Make tupe node input size:" << make_tuple_cnode->size() << " not equal to graph output size:" << nodes.size() + 1;
+  }
+  size_t index = 0;
+  for (const auto &node : nodes) {
+    auto allreduce_node = NewAllReduceNode(graph, NOT_NULL(node));
+    AnfAlgo::SetNodeInput(make_tuple_node->cast<CNodePtr>(), allreduce_node, index++);
+  }
+  MS_LOG(INFO) << "end insert allreduce";
 }
 
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))

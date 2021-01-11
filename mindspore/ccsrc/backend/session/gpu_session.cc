@@ -56,6 +56,7 @@
 #include "debug/data_dump/e2e_dump_util.h"
 #include "debug/tensor_load.h"
 #include "debug/dump_proto.h"
+#include "debug/anf_ir_dump.h"
 #include "runtime/device/gpu/gpu_kernel_build.h"
 #include "runtime/device/gpu/gpu_kernel_runtime.h"
 #include "runtime/device/gpu/gpu_stream_assign.h"
@@ -309,12 +310,21 @@ GraphId GPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtr
   if (save_graphs) {
     DumpIRProto(graph, "before_opt_" + std::to_string(graph_id));
   }
+  // TODO: AllReduce fusion
+  // Insert AllReduce Op for PyNative DataParallel before HardwareOptimize
+  // so the AllReduce Ops can be fused automatically.
+
+  InsertAllReduceForDataParallel(NOT_NULL(graph));
+
+  DumpIR("after_insert_allreduce.ir", graph);
+
   // Graph optimization irrelevant to device data format
   Optimize(graph);
   // Select kernel build info
   SelectKernel(graph);
   // Graph optimization relevant to device data format
   HardwareOptimize(graph);
+  DumpIR("after_hwopt.ir", graph);
   // Graph kernel fusion optimization
   GraphKernelOptimize(graph);
   // Start gpu kernel runtime
