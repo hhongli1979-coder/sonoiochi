@@ -18,7 +18,6 @@
 #include <memory>
 #include "c_ops/fusion/activation.h"
 #include "c_ops/fusion/conv2d_fusion.h"
-#include "c_ops/fusion/depthwise_conv2d_fusion.h"
 #include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore::opt {
@@ -61,18 +60,6 @@ const AnfNodePtr ConvActivationFusion::Process(const FuncGraphPtr &func_graph, c
     MS_ASSERT(primitive_c);
     if (CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion)) {
       auto primc = GetValueNode<std::shared_ptr<mindspore::Conv2DFusion>>(conv_node->input(0));
-      MS_ASSERT(primc != nullptr);
-      if (primc->GetAttr(kActivationType) != nullptr && primc->get_activation_type() == mindspore::NO_ACTIVATION) {
-        if (act_prim->GetAttr(kActivationType) != nullptr && act_prim->get_activation_type() == mindspore::RELU) {
-          primc->set_activation_type(mindspore::RELU);
-        } else if (act_prim->GetAttr(kActivationType) != nullptr &&
-                   act_prim->get_activation_type() == mindspore::RELU6) {
-          primc->set_activation_type(mindspore::RELU6);
-        }
-        return pre_node;
-      }
-    } else if (CheckPrimitiveType(conv_node, prim::kPrimDepthWiseConv2DFusion)) {
-      auto primc = GetValueNode<std::shared_ptr<mindspore::DepthWiseConv2DFusion>>(conv_node->input(0));
       MS_ASSERT(primc != nullptr);
       if (primc->GetAttr(kActivationType) != nullptr && primc->get_activation_type() == mindspore::NO_ACTIVATION) {
         if (act_prim->GetAttr(kActivationType) != nullptr && act_prim->get_activation_type() == mindspore::RELU) {

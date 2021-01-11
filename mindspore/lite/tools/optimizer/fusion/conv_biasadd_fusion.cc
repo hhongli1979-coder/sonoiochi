@@ -17,9 +17,7 @@
 #include <memory>
 #include "c_ops/fusion/add_fusion.h"
 #include "c_ops/fusion/conv2d_fusion.h"
-#include "c_ops/fusion/depthwise_conv2d_fusion.h"
 #include "c_ops/fusion/conv2d_transpose_fusion.h"
-#include "schema/inner/model_generated.h"
 #include "src/param_value_lite.h"
 #include "utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
@@ -37,7 +35,6 @@ bool IsConvExtendNode(const BaseRef &n) {
   if (utils::isa<AnfNodePtr>(n)) {
     auto anf_node = utils::cast<AnfNodePtr>(n);
     return CheckPrimitiveType(anf_node, prim::kPrimConv2DFusion) ||
-           CheckPrimitiveType(anf_node, prim::kPrimDepthWiseConv2DFusion) ||
            CheckPrimitiveType(anf_node, prim::kPrimConv2dTransposeFusion);
   }
   return false;
@@ -62,11 +59,6 @@ int Get_Kenrnel_nums(const CNodePtr &conv_node) {
   if (primitive->isa<mindspore::Conv2DFusion>()) {
     MS_ASSERT(utils::isa<std::shared_ptr<mindspore::Conv2DFusion>>(primitive));
     auto primc = utils::cast<std::shared_ptr<mindspore::Conv2DFusion>>(primitive);
-    MS_ASSERT(primc != nullptr);
-    return primc->get_out_channel();
-  } else if (primitive->isa<mindspore::DepthWiseConv2DFusion>()) {
-    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::DepthWiseConv2DFusion>>(primitive));
-    auto primc = utils::cast<std::shared_ptr<mindspore::DepthWiseConv2DFusion>>(primitive);
     MS_ASSERT(primc != nullptr);
     return primc->get_out_channel();
   } else if (primitive->isa<mindspore::Conv2dTransposeFusion>()) {

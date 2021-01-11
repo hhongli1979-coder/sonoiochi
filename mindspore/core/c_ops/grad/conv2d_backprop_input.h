@@ -29,7 +29,7 @@ namespace mindspore {
 constexpr auto kNameConv2DBackpropInput = "Conv2DBackpropInput";
 class Conv2DBackpropInput : public PrimitiveC {
  public:
-  Conv2DBackpropInput() : PrimitiveC(kNameConv2DBackpropInput) {
+  explicit Conv2DBackpropInput(const std::string &k_name = kNameConv2DBackpropInput) : PrimitiveC(k_name) {
     InitIOName({"out_backprop", "filter", "input_sizes"}, {"output"});
   }
   ~Conv2DBackpropInput() = default;

@@ -290,6 +290,7 @@ inline const PrimitivePtr kPrimSparseTensorGetDenseShape = std::make_shared<Prim
 inline const PrimitivePtr kPrimTensorListFromTensor = std::make_shared<Primitive>("TensorListFromTensor");
 inline const PrimitivePtr kPrimTensorListReserve = std::make_shared<Primitive>("TensorListReserve");
 inline const PrimitivePtr kPrimTensorListStack = std::make_shared<Primitive>("TensorListStack");
+inline const PrimitivePtr kPrimTensorListSetItem = std::make_shared<Primitive>("TensorListSetItem");
 
 // Maths
 inline const PrimitivePtr kPrimCeil = std::make_shared<Primitive>("Ceil");

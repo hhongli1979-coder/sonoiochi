@@ -159,6 +159,9 @@ mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph,
   } else {
     primitive_c->set_activation_type(mindspore::ActivationType::NO_ACTIVATION);
   }
+  if (group == channelIn && channelIn == channelOut) {
+    primitive_c->AddAttr(isDepthWise, MakeValue<bool>(true));
+  }
 
   return primitive_c;
 }

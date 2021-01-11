@@ -43,13 +43,11 @@ lite::STATUS WeightFormatTransformPass::ConvWeightFormatTrans(const FuncGraphPtr
       continue;
     }
     if (!CheckPrimitiveType(node, prim::kPrimConv2DFusion) &&
-        !CheckPrimitiveType(node, prim::kPrimDepthWiseConv2DFusion)
-        // #ifdef SUPPORT_TRAIN  // need to edit
-        //        && type != schema::PrimitiveType_Conv2DGradInput &&
-        //        type != schema::PrimitiveType_GroupConv2DGradInput
-        // #endif
-        && !CheckPrimitiveType(node, prim::kPrimConv2dTransposeFusion) &&
-        !CheckPrimitiveType(node, prim::kPrimDepthWiseConv2DTransposeFusion)) {
+#ifdef SUPPORT_TRAIN
+        // type != schema::PrimitiveType_Conv2DGradInput &&  // need to edit
+        CheckPrimitiveType(node, prim::kPrimGroupConv2DGradInput) &&
+#endif
+        !CheckPrimitiveType(node, prim::kPrimConv2dTransposeFusion)) {
       continue;
     }
     auto conv_cnode = node->cast<CNodePtr>();

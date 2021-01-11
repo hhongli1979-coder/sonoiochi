@@ -27,7 +27,7 @@ namespace {
 constexpr size_t kActivationInputsLength = 2;
 }
 const BaseRef PoolingActivationFusion::DefinePattern() const {
-  auto pooling_var = std::make_shared<CondVar>(IsPoolingNode)();
+  auto pooling_var = std::make_shared<CondVar>(IsPoolingNode);
   auto prim = new (std::nothrow) schema::PrimitiveT();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new primitiveT failed";

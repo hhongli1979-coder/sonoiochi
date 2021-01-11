@@ -19,6 +19,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include "c_ops/depthwise_conv2d.h"
 #include "c_ops/fusion/activation.h"
 #include "c_ops/fusion/add_fusion.h"
 #include "c_ops/fusion/adder_fusion.h"
@@ -29,7 +30,6 @@
 #include "c_ops/fusion/conv2d_backprop_input_fusion.h"
 #include "c_ops/fusion/conv2d_fusion.h"
 #include "c_ops/fusion/conv2d_transpose_fusion.h"
-#include "c_ops/fusion/depthwise_conv2d_fusion.h"
 #include "c_ops/fusion/div_fusion.h"
 #include "c_ops/fusion/exp_fusion.h"
 #include "c_ops/fusion/l2_normalize_fusion.h"

@@ -34,6 +34,8 @@ using mindspore::lite::RET_OK;
 using mindspore::lite::STATUS;
 namespace mindspore {
 namespace opt {
+std::vector<int> CastToInt(const ValuePtr &value);
+
 bool CheckPrimitiveType(const AnfNodePtr &node, const PrimitivePtr &primitive_type);
 
 bool IsRealCNodeKernel(const AnfNodePtr &node);
