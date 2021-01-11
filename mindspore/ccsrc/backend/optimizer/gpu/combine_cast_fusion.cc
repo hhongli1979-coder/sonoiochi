@@ -64,8 +64,8 @@ bool GetDealList(const std::vector<AnfNodePtr> &node_list, std::vector<std::vect
     // { prim::kPrimCast, { prim::kPrimLoad, Parameter, U }}
     if (IsPrimitiveCNode(cast_node, prim::kPrimCast)) {
       auto input0 = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(cast_node), 0);
-      if (IsPrimitiveCNode(input0, prim::kPrimLoad) &&
-          (AnfAlgo::GetInputNode(utils::cast<CNodePtr>(input0), 0))->isa<Parameter>()) {
+      if (input0->->isa<Parameter>() || (IsPrimitiveCNode(input0, prim::kPrimLoad) &&
+          (AnfAlgo::GetInputNode(utils::cast<CNodePtr>(input0), 0))->isa<Parameter>())) {
         auto dst = AnfAlgo::GetOutputInferDataType(cast_node, 0);
         auto src = AnfAlgo::GetPrevNodeOutputInferDataType(cast_node, 0);
         if (dst == kNumberTypeFloat16 && src == kNumberTypeFloat32) {
