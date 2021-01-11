@@ -35,12 +35,17 @@ AbstractBasePtr SliceFusionInfer(const abstract::AnalysisEnginePtr &, const Prim
   MS_EXCEPTION_IF_NULL(SliceFusion_prim);
   auto op_name = SliceFusion_prim->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), op_name);
-  auto x_shape_len = x_shape[0];
+  auto x_shape_len = (int64_t)x_shape.size();
   auto begin_v = input_args[1]->BuildValue();
   auto size_v = input_args[2]->BuildValue();
+  auto x_type = input_args[0]->BuildType();
+  MS_EXCEPTION_IF_NULL(x_type);
+  auto tensor_type = x_type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto data_type = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(data_type);
   if (begin_v == kAnyValue || size_v == kAnyValue) {
-    std::vector<int64_t> output_shape{};
-    return std::make_shared<abstract::AbstractTensor>(input_args[0]->BuildType(), output_shape);
+    return std::make_shared<abstract::AbstractTensor>(data_type, std::vector<int64_t>{});
   }
   auto begin = GetValue<std::vector<int64_t>>(begin_v);
   auto size = GetValue<std::vector<int64_t>>(size_v);
@@ -58,7 +63,7 @@ AbstractBasePtr SliceFusionInfer(const abstract::AnalysisEnginePtr &, const Prim
                                     std::to_string(x_shape[i]) + "," + std::to_string(y);
     }
   }
-  return std::make_shared<abstract::AbstractTensor>(input_args[0]->BuildType(), size);
+  return std::make_shared<abstract::AbstractTensor>(data_type, size);
 }
 
 REGISTER_PRIMITIVE_EVAL_IMPL(SliceFusion, prim::kPrimSliceFusion, SliceFusionInfer);
