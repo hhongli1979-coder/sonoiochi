@@ -87,7 +87,7 @@ Status SomasSolverCore::MemoryAllocationSolver() {
     const double giga = 1024. * 1024. * 1024.;
     const double cent = 100.;
     MS_LOG(INFO) << "SOMAS SOLVER RESUME:";
-    MS_LOG(INFO) << "Best Solution:[" << 1 + best_sol << "/" << sol_count_ << "] ";
+    MS_LOG(ERROR) << "Best Solution:[" << 1 + best_sol << "/" << sol_count_ << "] ";
     MS_LOG(INFO) << "Best result:" << best << " Bytes " << (best) / (giga) << " GB ("
                  << (best - lifelongmemory_) / (giga) << " GB + " << lifelongmemory_ / (giga)
                  << " GB from lifelong tensors)";
