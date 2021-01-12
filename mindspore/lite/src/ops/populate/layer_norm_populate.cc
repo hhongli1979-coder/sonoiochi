@@ -37,6 +37,7 @@ OpParameter *PopulateLayerNormParameter(const void *prim) {
   } else {
     layer_norm_parameter->elementwise_mode_ = ELEMENTWISE_NOT;
   }
+  layer_norm_parameter->elementwise_affine_ = param->elementwise_affine();
   layer_norm_parameter->begin_norm_axis_ = static_cast<int>(param->begin_norm_axis());
   return reinterpret_cast<OpParameter *>(layer_norm_parameter);
 }
