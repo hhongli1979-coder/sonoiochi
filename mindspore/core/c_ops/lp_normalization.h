@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_LPNORMALIZATION_H_
-#define MINDSPORE_CORE_C_OPS_LPNORMALIZATION_H_
+#ifndef MINDSPORE_CORE_C_OPS_LP_NORMALIZATION_H_
+#define MINDSPORE_CORE_C_OPS_LP_NORMALIZATION_H_
 #include <memory>
 
 #include "c_ops/primitive_c.h"
@@ -29,9 +29,9 @@ class LpNormalization : public PrimitiveC {
   LpNormalization() : PrimitiveC(kNameLpNormalization) {}
   ~LpNormalization() = default;
   MS_DECLARE_PARENT(LpNormalization, PrimitiveC);
-  void Init(int64_t axis, int64_t p);
-  void set_axis(int64_t axis);
-  void set_p(int64_t p);
+  void Init(const int64_t axis, const int64_t p);
+  void set_axis(const int64_t axis);
+  void set_p(const int64_t p);
   int64_t get_axis() const;
   int64_t get_p() const;
 };
@@ -39,4 +39,4 @@ class LpNormalization : public PrimitiveC {
 using PrimLpNormalizationPtr = std::shared_ptr<LpNormalization>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_LPNORMALIZATION_H_
+#endif  // MINDSPORE_CORE_C_OPS_LP_NORMALIZATION_H_

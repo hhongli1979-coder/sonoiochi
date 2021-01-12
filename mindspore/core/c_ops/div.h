@@ -16,6 +16,9 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_DIV_H_
 #define MINDSPORE_CORE_C_OPS_DIV_H_
+#include <string>
+#include <vector>
+#include <memory>
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -25,10 +28,14 @@ constexpr auto kNameDiv = "Div";
 class Div : public PrimitiveC {
  public:
   Div() : PrimitiveC(kNameDiv) { InitIOName({"x", "y"}, {"output"}); }
+  explicit Div(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x", "y"}, {"output"}); }
   ~Div() = default;
   MS_DECLARE_PARENT(Div, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr DivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args);
+using PrimDivPtr = std::shared_ptr<Div>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_DIV_H_

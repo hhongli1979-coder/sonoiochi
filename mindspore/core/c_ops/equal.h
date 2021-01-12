@@ -16,6 +16,9 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_EQUAL_H_
 #define MINDSPORE_CORE_C_OPS_EQUAL_H_
+#include <vector>
+#include <memory>
+
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -29,6 +32,10 @@ class Equal : public PrimitiveC {
   MS_DECLARE_PARENT(Equal, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr EqualInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                           const std::vector<AbstractBasePtr> &input_args);
+using PrimEqualPtr = std::shared_ptr<Equal>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_EQUAL_H_

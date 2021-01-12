@@ -13,9 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CORE_C_OPS_CUSTOMNORMALIZE_H_
-#define MINDSPORE_CORE_C_OPS_CUSTOMNORMALIZE_H_
+#ifndef MINDSPORE_CORE_C_OPS_CUSTOM_NORMALIZE_H_
+#define MINDSPORE_CORE_C_OPS_CUSTOM_NORMALIZE_H_
 #include <memory>
+#include <vector>
 
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
@@ -31,7 +32,9 @@ class CustomNormalize : public PrimitiveC {
   void Init() {}
 };
 
+AbstractBasePtr CustomNormalizeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const std::vector<AbstractBasePtr> &input_args);
 using PrimCustomNormalizePtr = std::shared_ptr<CustomNormalize>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_CUSTOMNORMALIZE_H_
+#endif  // MINDSPORE_CORE_C_OPS_CUSTOM_NORMALIZE_H_
