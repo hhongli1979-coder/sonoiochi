@@ -44,7 +44,7 @@ mindspore::PrimitiveC *TfliteSpaceToBatchNDParser::Parse(const std::unique_ptr<t
   }
   prim->set_block_shape(blockShape);
   std::vector<std::vector<int64_t>> paddings;
-  if (GetTfliteData(tflite_op->inputs.at(2), tflite_subgraph->tensors, tflite_model->buffers, paddings)) {
+  if (TransTfliteDataToVec2D(tflite_op->inputs.at(2), tflite_subgraph->tensors, tflite_model->buffers, paddings)) {
     MS_LOG(ERROR) << "get spaceToBatchND -> paddings failed";
     return nullptr;
   }
