@@ -27,15 +27,16 @@ using GraphPoint = std::pair<int, float>;
 namespace mindspore {
 namespace lite {
 
-class LossMonitor: public session::TrainLoopCallBack {
+class LossMonitor : public session::TrainLoopCallBack {
  public:
-  explicit LossMonitor(int print_every_n = INT_MAX): print_every_n_(print_every_n) {}
+  explicit LossMonitor(int print_every_n = INT_MAX) : print_every_n_(print_every_n) {}
   virtual ~LossMonitor() = default;
-  void Begin(const session::TrainLoopCallBackData& cb_data) override;
-  void EpochBegin(const session::TrainLoopCallBackData& cb_data) override;
-  int EpochEnd(const session::TrainLoopCallBackData& cb_data) override;
-  void StepEnd(const session::TrainLoopCallBackData& cb_data) override;
-  const std::vector<GraphPoint>& GetLossPoints() const { return losses_; }
+  void Begin(const session::TrainLoopCallBackData &cb_data) override;
+  void EpochBegin(const session::TrainLoopCallBackData &cb_data) override;
+  int EpochEnd(const session::TrainLoopCallBackData &cb_data) override;
+  void StepEnd(const session::TrainLoopCallBackData &cb_data) override;
+  const std::vector<GraphPoint> &GetLossPoints() const { return losses_; }
+
  private:
   std::vector<GraphPoint> losses_;
   int print_every_n_;

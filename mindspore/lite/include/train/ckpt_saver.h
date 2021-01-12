@@ -27,19 +27,19 @@ using GraphPoint = std::pair<int, float>;
 namespace mindspore {
 namespace lite {
 
-class CkptSaver: public session::TrainLoopCallBack {
+class CkptSaver : public session::TrainLoopCallBack {
  public:
-  CkptSaver(int save_every_n, const std::string& filename_prefix): save_every_n_(save_every_n),
-            filename_prefix_(filename_prefix) {}
+  CkptSaver(int save_every_n, const std::string &filename_prefix)
+      : save_every_n_(save_every_n), filename_prefix_(filename_prefix) {}
 
   // virtual ~CkptSaver() = default;
-  int EpochEnd(const session::TrainLoopCallBackData& cb_data) override {
+  int EpochEnd(const session::TrainLoopCallBackData &cb_data) override {
     if ((cb_data.epoch_ + 1) % save_every_n_ == 0) {
       auto cpkt_fn = filename_prefix_ + "_trained_" + std::to_string(cb_data.epoch_ + 1) + ".ms";
       remove(cpkt_fn.c_str());
       cb_data.session_->SaveToFile(cpkt_fn);
     }
-  return session::RET_CONTINUE;
+    return session::RET_CONTINUE;
   }
 
  private:

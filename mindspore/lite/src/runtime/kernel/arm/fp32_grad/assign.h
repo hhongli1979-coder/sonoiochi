@@ -33,6 +33,7 @@ class AssignCPUKernel : public LiteKernel {
   int ReSize() override;
   int Run() override;
   int Execute(int task_id);
+
  protected:
   int thread_count_ = 1;
 };

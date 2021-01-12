@@ -279,12 +279,12 @@ int NetRunner::train() {
         std::vector<std::vector<int>> new_dims;
         for (auto inTensor : inputs) {
           auto dim = inTensor->shape();
-          dim.at(0) = static_cast<int>(batch_size/2);
+          dim.at(0) = static_cast<int>(batch_size / 2);
           new_dims.push_back(dim);
         }
-        std::cout << "Changing batch size to " << batch_size/2 << std::endl;
+        std::cout << "Changing batch size to " << batch_size / 2 << std::endl;
         session->Resize(inputs, new_dims);
-        batch_size = batch_size/2;
+        batch_size = batch_size / 2;
       }
 #endif
 
@@ -296,9 +296,9 @@ int NetRunner::train() {
           session->SaveToFile(fb_name.substr(0, fb_name.find_last_of('.')) + "_trained_" + std::to_string(i + 1) +
                               ".ms");
         }
-        if ((i+1)%100 == 0)
-          printf("%d: Loss is %f [min=%f] max_acc=%f\n", i + 1, loss[0],
-                 (min_loss > loss[0]) ? loss[0] : min_loss, max_acc);
+        if ((i + 1) % 100 == 0)
+          printf("%d: Loss is %f [min=%f] max_acc=%f\n", i + 1, loss[0], (min_loss > loss[0]) ? loss[0] : min_loss,
+                 max_acc);
         if (min_loss > loss[0]) {
           min_loss = loss[0];
           if ((i > 9 * epochs / 10) || (last_loss_acc / min_loss >= 10)) {  // each time accuracy is increased by 5

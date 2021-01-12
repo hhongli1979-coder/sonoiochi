@@ -22,35 +22,35 @@
 #include <unordered_map>
 #include "include/train/train_loop_callback.h"
 
-
 namespace mindspore {
 namespace lite {
 
 constexpr int DONT_UPDATE_LR = 0;
 constexpr int UPDATE_LR = 1;
 
-using LR_Lambda = std::function<int(float *lr, int epoch, void* cb_data)>;
+using LR_Lambda = std::function<int(float *lr, int epoch, void *cb_data)>;
 
 /// \brief Multiply the LR by a factor of gamma every epoch
-int MultiplicativeLRLambda(float *lr, int epoch, void* multiplication);
+int MultiplicativeLRLambda(float *lr, int epoch, void *multiplication);
 
 /// \brief Multiply the LR by a factor of gamma every step_size
-int StepLRLambda(float *lr, int epoch, void* step_size);
+int StepLRLambda(float *lr, int epoch, void *step_size);
 struct StepLRLambda {
-  StepLRLambda(int step, float g): step_size(step), gamma(g) {}
+  StepLRLambda(int step, float g) : step_size(step), gamma(g) {}
 
-  int step_size;    // period of LR decay
-  float gamma;      // LR decay factor
+  int step_size;  // period of LR decay
+  float gamma;    // LR decay factor
 };
 
-class LRScheduler: public session::TrainLoopCallBack {
+class LRScheduler : public session::TrainLoopCallBack {
  public:
-  explicit LRScheduler(LR_Lambda lambda_func, void* lr_cb_data = nullptr, int step_ = 1);
+  explicit LRScheduler(LR_Lambda lambda_func, void *lr_cb_data = nullptr, int step_ = 1);
   virtual ~LRScheduler() = default;
-  int EpochEnd(const session::TrainLoopCallBackData& cb_data) override;
+  int EpochEnd(const session::TrainLoopCallBackData &cb_data) override;
+
  private:
   LR_Lambda lambda_func_;
-  void* lr_data_ = nullptr;
+  void *lr_data_ = nullptr;
   int step_ = 1;
 };
 

@@ -33,8 +33,7 @@ class TrainLoop {
   /// \param[in] context Defines the context of the session to be created
   ///
   /// \return Pointer of MindSpore Lite TrainLoop
-  static TrainLoop *CreateTrainLoop(const std::string &model_filename, lite::Context *context,
-                                    int batch_size = -1);
+  static TrainLoop *CreateTrainLoop(const std::string &model_filename, lite::Context *context, int batch_size = -1);
 
   /// \brief Class destructor
   virtual ~TrainLoop() = default;
@@ -47,7 +46,7 @@ class TrainLoop {
   /// \brief Accessor to the TrainSession
   ///
   /// \return pointer of the train_session
-  virtual session::TrainSession* train_session() = 0;
+  virtual session::TrainSession *train_session() = 0;
 
   /// \brief Accessor to the Session KernelCallbacks
   ///
@@ -63,7 +62,7 @@ class TrainLoop {
   /// \param[in] cbs A vector of TrainLoopCallBack objects
   ///
   /// \return 0 on success or -1 in case of error
-  virtual int Train(int epochs, std::vector<TrainLoopCallBack*> cbs) = 0;
+  virtual int Train(int epochs, std::vector<TrainLoopCallBack *> cbs) = 0;
 };
 }  // namespace session
 }  // namespace mindspore

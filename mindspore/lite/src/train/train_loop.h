@@ -28,9 +28,9 @@ namespace lite {
 
 class TrainLoop : virtual public session::TrainLoop {
  public:
-  explicit TrainLoop(session::TrainSession* session): train_session_(session) {}
+  explicit TrainLoop(session::TrainSession *session) : train_session_(session) {}
 
-  session::TrainSession* train_session() override { return train_session_; }
+  session::TrainSession *train_session() override { return train_session_; }
 
   int Reset() override {
     epoch_ = 0;
@@ -45,10 +45,10 @@ class TrainLoop : virtual public session::TrainLoop {
     return RET_OK;
   }
 
-  int Train(int epochs, std::vector<session::TrainLoopCallBack*> cbs) override;
+  int Train(int epochs, std::vector<session::TrainLoopCallBack *> cbs) override;
 
  protected:
-  session::TrainSession* train_session_ = nullptr;
+  session::TrainSession *train_session_ = nullptr;
   unsigned int epoch_ = 0;
   KernelCallBack before_cb_ = nullptr;
   KernelCallBack after_cb_ = nullptr;

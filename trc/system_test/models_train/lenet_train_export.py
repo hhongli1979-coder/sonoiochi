@@ -138,5 +138,5 @@ net = TrainWrap(n, loss_fn, optimizer)
 export(net, x, label, file_name="lenet_train", file_format='MINDIR')
 
 saveInOut("../train_io/lenet", x, label, n, net, sparse=False, epoch=epoch_num)
-createCalibOutputFile("../train_io/lenet", x, n, "31", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
+createCalibOutputFile("../train_io/lenet", x, n, "32", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
 #38

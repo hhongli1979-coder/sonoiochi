@@ -7,7 +7,7 @@ model_name=mobilenetv2
 threads=2
 app_path=${base}/mindspore/lite/build/tools/benchmark_train/benchmark_train
 in_folder=${base}/trc/system_test/train_io
-model_path=${base}/mindspore/lite/test/benchmark_train_test/${model_name}_train.ms
+
 
 function run_arm() {
 ${adb} -s ${device_id} shell "mkdir -p ${work_dir}"
@@ -21,8 +21,9 @@ ${adb} -s ${device_id} push "${in_folder}/${model_name}_outputs.bin" ${work_dir}
 ${adb} -s ${device_id} push ${model_path} ${work_dir}
 #push libraries
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build/src/libmindspore-lite.so ${work_dir}
-
-
+${adb} -s ${device_id} push /opt/tools/hwhiai-ddk-100.500.010.010/sample/huawei-hiaifoundation-ironline-android-cpp-demo/IR_Demo_Soure_Code/app/libs/arm64-v8a/libhiai.so ${work_dir}
+${adb} -s ${device_id} push /opt/tools/hwhiai-ddk-100.500.010.010/sample/huawei-hiaifoundation-ironline-android-cpp-demo/IR_Demo_Soure_Code/app/libs/arm64-v8a/libhiai_ir.so ${work_dir}
+${adb} -s ${device_id} push /opt/tools/hwhiai-ddk-100.500.010.010/sample/huawei-hiaifoundation-ironline-android-cpp-demo/IR_Demo_Soure_Code/app/libs/arm64-v8a/libhiai_ir_build.so ${work_dir}
 adb_cmd=$(cat <<-ENDM
         cd ${work_dir} ; \
         LD_LIBRARY_PATH=. ./benchmark_train \
@@ -39,6 +40,15 @@ ENDM
 ${adb} -s ${device_id} shell "${adb_cmd}"
 }
 
+function run_arm_lock() {
+    (
+        echo "wait for lock..."
+        flock --verbose 200
+        run_arm
+    ) 200> /var/lock/mylock
+}
+
+
 function run_pc() {
    ${debug} ${app_path} \
    --epochs=${epoch_num} \
@@ -49,7 +59,7 @@ function run_pc() {
    --numThreads=${threads}
 }
 
-while getopts "ft:pdve:" opt; do
+while getopts "ft:pdve:m:" opt; do
     case ${opt} in
         e)
            epoch_num=${OPTARG}
@@ -75,15 +85,20 @@ while getopts "ft:pdve:" opt; do
         f) 
             platform="pc"
             debug="perf record -e cycles"
-            ;;   
+            ;; 
+        m)
+           model_name=${OPTARG}
+           ;;
         ?)
             echo "unknown para"
             exit 1;;
     esac
 done
-if [ ${platform} == "pc" ] ; then 
+model_path=${base}/mindspore/lite/test/benchmark_train_test/${model_name}_train.ms
+
+if [ ${platform} = "pc" ] ; then 
         run_pc
 else
-       run_arm
+       run_arm_lock
 fi
 

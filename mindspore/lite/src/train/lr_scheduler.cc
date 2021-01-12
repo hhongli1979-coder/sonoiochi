@@ -30,22 +30,22 @@
 namespace mindspore {
 namespace lite {
 
-int MultiplicativeLRLambda(float *lr, int epoch, void* lr_cb_data) {
+int MultiplicativeLRLambda(float *lr, int epoch, void *lr_cb_data) {
   if ((lr == nullptr) || (lr_cb_data == nullptr)) {
     MS_LOG(ERROR) << "nullptr passed as input to MultiplicativeLRLambda";
     return DONT_UPDATE_LR;
   }
-  float mult = * (static_cast<float*>(lr_cb_data));
+  float mult = *(static_cast<float *>(lr_cb_data));
   *lr = *lr * mult;
   return UPDATE_LR;
 }
 
-int StepLRLambda(float *lr, int epoch, void* lr_cb_data) {
+int StepLRLambda(float *lr, int epoch, void *lr_cb_data) {
   if ((lr == nullptr) || (lr_cb_data == nullptr)) {
     MS_LOG(ERROR) << "nullptr passed as input to MultiplicativeLRLambda";
     return DONT_UPDATE_LR;
   }
-  struct StepLRLambda* step_lr_data = (static_cast<struct StepLRLambda*>(lr_cb_data));
+  struct StepLRLambda *step_lr_data = (static_cast<struct StepLRLambda *>(lr_cb_data));
   if (((epoch + 1) % step_lr_data->step_size) == 0) {
     *lr = *lr * step_lr_data->gamma;
     return UPDATE_LR;
@@ -53,11 +53,10 @@ int StepLRLambda(float *lr, int epoch, void* lr_cb_data) {
   return DONT_UPDATE_LR;
 }
 
+LRScheduler::LRScheduler(LR_Lambda lambda_func, void *lr_cb_data, int step)
+    : lambda_func_(lambda_func), lr_data_(lr_cb_data), step_(step) {}
 
-LRScheduler::LRScheduler(LR_Lambda lambda_func, void* lr_cb_data, int step): lambda_func_(lambda_func),
-                         lr_data_(lr_cb_data), step_(step) {}
-
-int LRScheduler::EpochEnd(const session::TrainLoopCallBackData& cb_data) {
+int LRScheduler::EpochEnd(const session::TrainLoopCallBackData &cb_data) {
   if (((cb_data.epoch_ + 1) % step_) == 0) {
     float lr = cb_data.session_->GetLearningRate();
     int update = lambda_func_(&lr, cb_data.epoch_, lr_data_);

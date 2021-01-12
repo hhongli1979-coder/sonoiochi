@@ -39,7 +39,7 @@ git checkout tod
 git merge tod_m
 git commit -a
 
-
+git ls-files -o -x '**/*.bin' -x '**/build/**' -x '**/*.o' -x '**/*.txt'
 
 # https://gitee.com/mindspore/mindspore/issues/I1PMAL
 

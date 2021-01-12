@@ -30,19 +30,19 @@
 namespace mindspore {
 namespace lite {
 
-void LossMonitor::Begin(const session::TrainLoopCallBackData& cb_data) {
+void LossMonitor::Begin(const session::TrainLoopCallBackData &cb_data) {
   if (cb_data.epoch_ == 0) losses_.clear();
 }
 
-void LossMonitor::EpochBegin(const session::TrainLoopCallBackData& cb_data) {
-  if (static_cast<int>(losses_.size()) != cb_data.epoch_) {
+void LossMonitor::EpochBegin(const session::TrainLoopCallBackData &cb_data) {
+  if (losses_.size() != cb_data.epoch_) {
     MS_LOG(WARNING) << "losses array does not match epoch number";
   } else {
     losses_.push_back(std::make_pair(cb_data.epoch_, 0.0));
   }
 }
 
-int LossMonitor::EpochEnd(const session::TrainLoopCallBackData& cb_data) {
+int LossMonitor::EpochEnd(const session::TrainLoopCallBackData &cb_data) {
   if (cb_data.step_ > 0) losses_.at(cb_data.epoch_).second /= static_cast<float>(cb_data.step_);
   if ((cb_data.epoch_ + 1) % print_every_n_ == 0) {
     std::cout << cb_data.epoch_ + 1 << ":\tLoss is " << losses_.at(cb_data.epoch_).second << std::endl;
@@ -50,7 +50,7 @@ int LossMonitor::EpochEnd(const session::TrainLoopCallBackData& cb_data) {
   return mindspore::session::RET_CONTINUE;
 }
 
-void LossMonitor::StepEnd(const session::TrainLoopCallBackData& cb_data) {
+void LossMonitor::StepEnd(const session::TrainLoopCallBackData &cb_data) {
   auto outputs = cb_data.session_->GetOutputs();
   for (auto it = outputs.begin(); it != outputs.end(); ++it) {
     if (it->second->ElementsNum() == 1) {

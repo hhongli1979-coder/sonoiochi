@@ -47,7 +47,7 @@ int SgdCPUKernel::Execute(int task_id) {
   size_t end = start + count;
 
   if (stat[task_id] > 0) {
-    stat[task_id] = 0;//Haim Please approve this
+    stat[task_id] = 0;  // Haim Please approve this
     memcpy(&(accumulate[start]), &(gradient[start]), count * sizeof(float));
     if (sgd_param_->use_nesterov_) {
       for (size_t i = start; i < end; ++i) {

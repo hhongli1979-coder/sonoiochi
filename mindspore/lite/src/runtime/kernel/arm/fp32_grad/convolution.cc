@@ -58,19 +58,17 @@ int ConvolutionTrainCPUKernel::ReSize() {
   int mat_alloc = MatSizeTotal(chunk, n, k, 0);
   set_workspace_size((ws_size + mat_alloc) * sizeof(float));
 
-  do_img2col = (conv_param_->kernel_h_ == 1) && (conv_param_->kernel_w_ == 1) &&
-               (conv_param_->pad_d_ == 0) && (conv_param_->pad_u_ == 0) &&
-               (conv_param_->pad_l_ == 0) && (conv_param_->pad_r_ == 0) &&
-               (conv_param_->dilation_h_ == 1) && (conv_param_->dilation_w_ == 1) &&
-               (conv_param_->stride_h_ == 1) && (conv_param_->stride_w_ == 1) &&
-               (conv_param_->group_ == 1) ? false : true;
+  do_img2col = (conv_param_->kernel_h_ == 1) && (conv_param_->kernel_w_ == 1) && (conv_param_->pad_d_ == 0) &&
+                   (conv_param_->pad_u_ == 0) && (conv_param_->pad_l_ == 0) && (conv_param_->pad_r_ == 0) &&
+                   (conv_param_->dilation_h_ == 1) && (conv_param_->dilation_w_ == 1) &&
+                   (conv_param_->stride_h_ == 1) && (conv_param_->stride_w_ == 1) && (conv_param_->group_ == 1)
+                 ? false
+                 : true;
 
   return RET_OK;
 }
 
-int ConvolutionTrainCPUKernel::Init() {
-  return ReSize();
-}
+int ConvolutionTrainCPUKernel::Init() { return ReSize(); }
 
 int ConvolutionTrainCPUKernel::Execute(int task_id) {
   auto conv_param_ = reinterpret_cast<ConvParameter *>(op_parameter_);
@@ -121,9 +119,9 @@ int ConvolutionTrainCPUKernel::Execute(int task_id) {
       for (int ci = 0; ci < m; ci += chunk) {
         int real_chunk = MSMIN(m - ci, chunk);
         float *mat_c = y_addr + i * n * m + ci * out_ch;
-        int input_h = ci / out_w * conv_param_->stride_h_;
-        int input_w = ci % out_w * conv_param_->stride_w_;
-        int offset = (input_h * in_w + input_w) * in_ch;
+        int input_height = ci / out_w * conv_param_->stride_h_;
+        int input_width = ci % out_w * conv_param_->stride_w_;
+        int offset = (input_height * in_w + input_width) * in_ch;
         GemmMatmul(0, 1, real_chunk, n, k, 1, im + offset, k, mat_b, k, 0, mat_c, out_ch, mat_workspace);
       }
     }
