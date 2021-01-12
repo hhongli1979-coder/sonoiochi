@@ -507,17 +507,23 @@ AnfNodePtr Parser::ParseBinOp(const FunctionBlockPtr &block, const py::object &n
 static AnfNodePtr CopyCNodeInOrder(const FuncGraphPtr &fg, const CNodePtr &cnode) {
   auto new_cnode = fg->NewCNodeInFront();
   auto new_inputs = cnode->inputs();  // copy inputs
+  auto cnode_fg = cnode->func_graph();
   for (auto iter = new_inputs.rbegin(); iter != new_inputs.rend(); ++iter) {
     auto input_cnode = dyn_cast<CNode>(*iter);
     if (input_cnode == nullptr) {
-      // Skip value nodes.
+      // Do not change value nodes.
       continue;
     }
-    if (input_cnode->func_graph() == fg) {
+    auto input_fg = input_cnode->func_graph();
+    if (input_fg == fg) {
       // Don't copy cnode if it use input from this func graph,
       // and the new cnode copy should be dropped.
       fg->DropNode(new_cnode);
       return cnode;
+    }
+    if (input_fg != cnode_fg) {
+      // Do not change outer nodes.
+      continue;
     }
     // Copy input cnode.
     *iter = CopyCNodeInOrder(fg, input_cnode);
@@ -1697,6 +1703,15 @@ static AnfNodePtr CopyToOrderList(const FuncGraphManagerPtr &mgr, const AnfNodeP
   //   %1 = resolve(...)
   //   %2 = %1(args)
   if (!cnode->inputs().at(0)->isa<CNode>()) {
+    return node;
+  }
+  // Skip copy if inputs are all parameter of the graph.
+  auto cnode_fg = cnode->func_graph();
+  auto &inputs = cnode->inputs();
+  bool is_all_para = std::all_of(inputs.begin() + 1, inputs.end(), [cnode_fg](const AnfNodePtr &input) {
+    return input->isa<Parameter>() && input->func_graph() == cnode_fg;
+  });
+  if (is_all_para) {
     return node;
   }
   // Copy cnode into phi's func graph.
