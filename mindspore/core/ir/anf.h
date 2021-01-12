@@ -188,9 +188,7 @@ class AnfNode : public Base {
     return user_data_.has(T::key);
   }
 
-  void CloneUserData(const AnfNodePtr &node) {
-    user_data_ = node->user_data_;
-  }
+  void CloneUserData(const AnfNodePtr &node) { user_data_ = node->user_data_; }
 
   int64_t stage() { return stage_; }
   void set_stage(const int &stage) { stage_ = stage; }
@@ -228,7 +226,10 @@ class CNode : public AnfNode, public EffectInfoHolder {
  public:
   CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph);
   CNode(const std::vector<AnfNodePtr> &inputs, const VarPtr &func_graph_as_var)
-      : AnfNode(nullptr), inputs_(inputs), func_graph_as_var_(func_graph_as_var), stop_gradient_(false),
+      : AnfNode(nullptr),
+        inputs_(inputs),
+        func_graph_as_var_(func_graph_as_var),
+        stop_gradient_(false),
         input_tensor_num_(-1) {}
 
   ~CNode() override = default;
@@ -271,11 +272,18 @@ class CNode : public AnfNode, public EffectInfoHolder {
   ssize_t input_tensor_num() const { return input_tensor_num_; }
   void set_input_tensor_num(ssize_t input_tensor_num) { input_tensor_num_ = input_tensor_num; }
 
+  // Is effect have been handled.
+  bool IsEffectHandled() const { return effect_handled_; }
+
+  // Set effect handled or not.
+  void SetEffectHandled(bool handled) { effect_handled_ = handled; }
+
  private:
   std::vector<AnfNodePtr> inputs_;
   VarPtr func_graph_as_var_;
   bool stop_gradient_;
   bool in_forward_flag_ = false;
+  bool effect_handled_ = false;
   // inputs_value_ store cnode input value and id in pynative mode
   // output_value_ store cnode value and id in pynative mode
   std::vector<std::pair<ValuePtr, std::string>> inputs_value_;
