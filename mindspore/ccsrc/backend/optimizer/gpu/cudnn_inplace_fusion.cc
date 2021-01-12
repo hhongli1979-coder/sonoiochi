@@ -74,9 +74,13 @@ std::pair<size_t, bool> GetCoverIndex(const std::vector<AnfNodeIndex> &inplace_n
 
   auto first_node_prim = AnfAlgo::GetCNodePrimitive(first_node);
   auto first_node_channel = first_node_prim.get()->GetAttr("out_channel");
+  MS_EXCEPTION_IF_NULL(first_node_channel);
+  size_t first_channel = first_node_channel->cast<Int64ImmPtr>()->value();
   auto second_node_prim = AnfAlgo::GetCNodePrimitive(second_node);
   auto second_node_channel = second_node_prim.get()->GetAttr("out_channel");
-  size_t cover_index = (first_node_channel >= second_node_channel) ? 0 : 1;
+  MS_EXCEPTION_IF_NULL(second_node_channel);
+  size_t second_channel = second_node_channel->cast<Int64ImmPtr>()->value();
+  size_t cover_index = (first_channel >= second_channel) ? 0 : 1;
   return {cover_index, true};
 }
 
