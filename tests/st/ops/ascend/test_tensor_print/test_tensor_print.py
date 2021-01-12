@@ -21,8 +21,9 @@ expect_scalar = {'Bool': 'True', 'UInt': '1', 'Int': '-1', 'Float16': '*.*******
 expect_array = {'Bool': '\n[[ True False]\n [False  True]]', 'UInt': '\n[[1 2 3]\n [4 5 6]]',
                 'Int': '\n[[-1  2 -3]\n [-4  5 -6]]',
                 'Float16': '\n[[ *.****e*** **.****e***  *.****e***]\n [ *.****e*** **.****e***  *.****e***]]',
-                'Float32_64': '\n[[ *.********e*** **.********e***  *.********e***]\n ' \
+                'Float32_64': '\n[[ *.********e*** **.********e***  *.********e***]\n '
                               '[ *.********e*** **.********e***  *.********e***]]'}
+
 
 def get_expect_value(res):
     if res[0] == '[]':
@@ -49,9 +50,11 @@ def get_expect_value(res):
             return expect_array['Float32_64']
     return 'None'
 
+
 def num_to_asterisk(data):
     # Convert number and +/- to asterisk
     return re.sub(r'\d|\+|\-', '*', data.group())
+
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
