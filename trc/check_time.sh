@@ -96,7 +96,7 @@ while getopts "ft:pdve:m:" opt; do
 done
 model_path=${base}/mindspore/lite/test/benchmark_train_test/${model_name}_train.ms
 
-if [ ${platform} = "pc" ] ; then 
+if [ ${platform} = "pc" ]; then 
         run_pc
 else
        run_arm_lock
