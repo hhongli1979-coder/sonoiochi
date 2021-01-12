@@ -42,7 +42,6 @@ class GraphKernelExpander : public Pass {
 
  private:
   std::unordered_set<PrimitivePtr> expand_ops_;
-  std::vector<PrimitivePtr> fusible_basic_ops_;
 };
 using GraphKernelExpanderPtr = std::shared_ptr<GraphKernelExpander>;
 }  // namespace opt
