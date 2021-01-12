@@ -464,7 +464,8 @@ class SideEffectFinder {
     EffectInfo info{EffectInfo::kDetected, false, false, false};
     ForEachRealArguments(para, [this, &info, tuple_indexes](const AnfNodePtr &arg) {
       // Merge real argument effect info.
-      auto arg_info = TraceTupleEffectInfo(arg, tuple_indexes);
+      auto tuple_indexes_copy = *tuple_indexes;
+      auto arg_info = TraceTupleEffectInfo(arg, &tuple_indexes_copy);
       info.Merge(arg_info);
     });
     return info;
