@@ -56,13 +56,14 @@ Status SomasSolverCore::MemoryAllocationSolver() {
           branching_strategy_ = static_cast<FittingType>(branching_strategy);
           Clean();
           MS_LOG(DEBUG) << "Timing Start " << tensors_.size() << " Tensors";
-          start = std::chrono::system_clock::now();
+          auto start_upper = std::chrono::system_clock::now();
           upperbound_ = FindSolutions();
-          MS_LOG(DEBUG)
-            << "\nElapsed time of upper bound testing: "
-            << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() - start).count()
-            << " ms";
-          start = std::chrono::system_clock::now();
+          MS_LOG(DEBUG) << "\nElapsed time of upper bound testing: "
+                        << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() -
+                                                                                 start_upper)
+                             .count()
+                        << " ms";
+          start_upper = std::chrono::system_clock::now();
 
           if (upperbound_ > worst) {
             worst = upperbound_;
@@ -86,7 +87,7 @@ Status SomasSolverCore::MemoryAllocationSolver() {
     const double giga = 1024. * 1024. * 1024.;
     const double cent = 100.;
     MS_LOG(INFO) << "SOMAS SOLVER RESUME:";
-    MS_LOG(INFO) << "Best Solution:[" << 1 + best_sol << "/" << sol_count_ << "] ";
+    MS_LOG(ERROR) << "Best Solution:[" << 1 + best_sol << "/" << sol_count_ << "] ";
     MS_LOG(INFO) << "Best result:" << best << " Bytes " << (best) / (giga) << " GB ("
                  << (best - lifelongmemory_) / (giga) << " GB + " << lifelongmemory_ / (giga)
                  << " GB from lifelong tensors)";
@@ -95,7 +96,7 @@ Status SomasSolverCore::MemoryAllocationSolver() {
     MS_LOG(INFO) << "Best algorithm: " << algorithm_type_[best_algorithm].c_str();
     MS_LOG(INFO) << "Best sorting strategy: " << sorting_[best_sorting].c_str();
     MS_LOG(INFO) << "Best offset strategy: " << branching_[best_branching].c_str();
-    MS_LOG(INFO) << "Time elapsed: " << total_time << " ms";
+    MS_LOG(ERROR) << "Time elapsed: " << total_time << " ms";
     MS_LOG(INFO) << "Spread:" << static_cast<double>((worst - best) / static_cast<double>(best * cent)) << " %%";
     best_sol_ = best_sol;
     SetBestSolution();
@@ -340,10 +341,10 @@ size_t SomasSolverCore::Search(const std::shared_ptr<FootPrint> &pFootprint) {
     timing_ = std::chrono::duration_cast<std::chrono::milliseconds>((end - start)).count();
     if (all_) {
       const double giga = 1073741824.;
-      MS_LOG(INFO) << timing_ << " ms\t" << sol_count_ + 1 << "/"
-                   << kNumFittingTypes * kNumAlgorithmTypes * kNumSortingTypes << "\t" << result << " Bytes ("
-                   << result / giga << " GB)\t" << algorithm_type_[algorithm_].c_str() << "\t"
-                   << sorting_[sort_strategy_].c_str() << "\t" << branching_[branching_strategy_].c_str();
+      MS_LOG(ERROR) << timing_ << " ms\t" << sol_count_ + 1 << "/"
+                    << kNumFittingTypes * kNumAlgorithmTypes * kNumSortingTypes << "\t" << result << " Bytes ("
+                    << result / giga << " GB)\t" << algorithm_type_[algorithm_].c_str() << "\t"
+                    << sorting_[sort_strategy_].c_str() << "\t" << branching_[branching_strategy_].c_str();
     }
   } else {
     MS_LOG(INFO) << "FastSolver could not find solution";
