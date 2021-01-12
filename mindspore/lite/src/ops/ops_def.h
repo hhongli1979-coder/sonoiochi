@@ -47,7 +47,7 @@
 #ifdef GEN_SCHEMA_DEF
 #define OP_ATTR(key, type) op_def.append("    ").append(#key).append(": ").append(#type).append(";\n");
 #define OP_ATTR_ENUM(key, type) op_def.append("    ").append(#key).append(": ").append(#type).append(";\n");
-#define OP_ATTR_VEC2D(key, type) op_def.append(#key).append(": ").append(#type).append(";\n");
+#define OP_ATTR_VEC2D(key, type) op_def.append("    ").append(#key).append(": ").append(#type).append(";\n");
 #elif PRIMITIVE_WRITEABLE
 #define OP_ATTR(key, type)              \
   if (schema_op != nullptr) {           \
