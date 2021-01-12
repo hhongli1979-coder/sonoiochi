@@ -52,7 +52,6 @@ mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph,
       }
       dilation.push_back(onnx_node_attr.ints(0));
       dilation.push_back(onnx_node_attr.ints(1));
-      primitive_c->set_dilation(dilation);
     } else if (onnx_node_attr.name() == "kernels") {
       if (onnx_node_attr.ints().size() != 2) {
         MS_LOG(ERROR) << "kernel_shape size " << onnx_node_attr.ints().size() << " is not 2";
@@ -107,6 +106,16 @@ mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph,
       }
     }
   }
+  if (dilation.empty()) {
+    dilation = {1, 1};
+  }
+  primitive_c->set_dilation(dilation);
+
+  if (pads.empty()) {
+    pads = {0, 0, 0, 0};
+  }
+  primitive_c->set_pad_list(pads);
+
   primitive_c->set_format(format);
   primitive_c->set_pad_mode(padMode);
   primitive_c->set_group(group);

@@ -36,6 +36,17 @@ OpParameter *PopulateConvParameter(const void *prim) {
   conv_param->group_ = static_cast<int>(conv_primitive->group());
   conv_param->stride_h_ = static_cast<int>(*(conv_primitive->stride()->begin()));
   conv_param->stride_w_ = static_cast<int>(*(conv_primitive->stride()->begin() + 1));
+  auto pad_mode = conv_primitive->pad_mode();
+  switch (pad_mode) {
+    case schema::PadMode_VALID:
+      conv_param->pad_mode_ = Pad_valid;
+      break;
+    case schema::PadMode_SAME:
+      conv_param->pad_mode_ = Pad_same;
+      break;
+    default:
+      conv_param->pad_mode_ = Pad_pad;
+  }
 
   conv_param->pad_u_ = static_cast<int>(*(conv_primitive->pad_list()->begin()));
   conv_param->pad_d_ = static_cast<int>(*(conv_primitive->pad_list()->begin() + 1));
@@ -55,7 +66,6 @@ OpParameter *PopulateConvParameter(const void *prim) {
       break;
     default:
       conv_param->act_type_ = ActType_No;
-      break;
   }
   return reinterpret_cast<OpParameter *>(conv_param);
 }
