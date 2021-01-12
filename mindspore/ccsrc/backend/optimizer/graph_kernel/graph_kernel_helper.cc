@@ -756,7 +756,7 @@ std::vector<PrimitivePtr> GetFusibleOpList() {
     prim::kPrimPow,     prim::kPrimSub,        prim::kPrimRsqrt,     prim::kPrimSqrt,    prim::kPrimAddN,
     prim::kPrimEqual,   prim::kPrimReciprocal, prim::KPrimTransData, prim::kPrimSelect,  prim::kPrimGreater,
     prim::kPrimCast,    prim::kPrimReduceSum,  prim::kPrimTanh,      prim::kPrimReshape, prim::kPrimTranspose,
-    prim::kPrimExpandDims, prim::kPrimBatchMatMul};
+    prim::kPrimAssign,  prim::kPrimBatchMatMul};
 #else
   std::vector<PrimitivePtr> fusible_basic_ops;
 #endif
