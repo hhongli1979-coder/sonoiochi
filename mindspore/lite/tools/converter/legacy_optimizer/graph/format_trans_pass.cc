@@ -209,6 +209,9 @@ NodeIter FormatTransPass::InsertFormatTransNode(schema::MetaGraphT *graph, NodeI
     transNode->name = "nhwc2nchw_" + tileName + std::to_string(id++);
     perm = {0, 3, 1, 2};
   }
+  if (transNode->name == "nhwc2nchw_relu_pre_post1_0") {
+    std::cout << "here" << std::endl;
+  }
   size_t bytes = perm.size() * sizeof(int);
   perm_tensor->data.resize(bytes);
   if (memcpy_s(perm_tensor->data.data(), bytes, perm.data(), bytes) != EOK) {
@@ -233,11 +236,14 @@ NodeIter FormatTransPass::InsertFormatTransNode(schema::MetaGraphT *graph, NodeI
     newOpDef->primitive->value.type = schema::PrimitiveType_Transpose;
     return newOpDef;
   };
-
-  auto iter = InsertNode(graph, existNodeIter, place, inoutIdx, std::move(transNode), errorCode, TransposeOpCopyer);
+  int insert_num = 0;
+  auto iter =
+    InsertNode(graph, existNodeIter, place, inoutIdx, std::move(transNode), errorCode, &insert_num, TransposeOpCopyer);
   size_t index = graph->allTensors.size();
   graph->allTensors.push_back(std::move(perm_tensor));
-  (*(iter - 1))->inputIndex.push_back(index);
+  for (int i = insert_num; i > 0; --i) {
+    (*(iter - i))->inputIndex.push_back(index);
+  }
   return iter;
 }
 

@@ -163,13 +163,16 @@ STATUS MatMulBiasAddFusionPass::InsertTransposeNode(MetaGraphT *graph, const std
     }
     transNode->name = "transpose" + std::to_string(id++);
     transNode->primitive->value.type = schema::PrimitiveType_Transpose;
-    matmulOpIter =
-      InsertNode(graph, matmulOpIter, kBefore, needInsertIdx, std::move(transNode), &errorCode, TransposeOpCopyer);
+    int insert_num = 0;
+    matmulOpIter = InsertNode(graph, matmulOpIter, kBefore, needInsertIdx, std::move(transNode), &errorCode,
+                              &insert_num, TransposeOpCopyer);
     if (errorCode != RET_OK) {
       MS_LOG(ERROR) << "InsertNode failed: " << errorCode;
       return errorCode;
     }
-    (*(matmulOpIter - 1))->inputIndex.push_back(index);
+    for (int i = insert_num; i > 0; --i) {
+      (*(matmulOpIter - i))->inputIndex.push_back(index);
+    }
   }
   graph->allTensors.at(index)->refCount = insertNodeIdxList.size();
   return RET_OK;
