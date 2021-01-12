@@ -59,7 +59,7 @@ function run_pc() {
    --numThreads=${threads}
 }
 
-while getopts "ft:pdve:m:" opt; do
+while getopts "fht:pdve:m:" opt; do
     case ${opt} in
         e)
            epoch_num=${OPTARG}
@@ -79,6 +79,11 @@ while getopts "ft:pdve:m:" opt; do
            echo "debug is valgrind"
            platform="pc"
             ;;
+        h)
+          debug="valgrind --tool=helgrind"
+          echo "debug is valgrind -t helgrind"
+          platform="pc"
+          ;;
         p)
            platform="pc"
            ;;
