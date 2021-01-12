@@ -1032,6 +1032,11 @@ void DfGraphConvertor::AddEdgeToCache(const AnfNodePtr &src, const AnfNodePtr &d
 void DfGraphConvertor::AddEdgeForLoad(const AnfNodePtr &node) {
   auto func_graph = node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
+  auto mng = func_graph->manager();
+  if (mng == nullptr) {
+    mng = Manage(func_graph, true);
+    func_graph->set_manager(mng);
+  }
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
 
@@ -1064,6 +1069,11 @@ void DfGraphConvertor::FindDestOps(const AnfNodePtr &node, const std::shared_ptr
                                    bool top) {
   auto func_graph = node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
+  auto mng = func_graph->manager();
+  if (mng == nullptr) {
+    mng = Manage(func_graph, true);
+    func_graph->set_manager(mng);
+  }
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
 
