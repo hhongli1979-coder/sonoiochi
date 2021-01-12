@@ -79,6 +79,31 @@ def test_two_matmul():
     compile_net(net, x, y, b)
 
 
+def test_two_matmul_dev_num_is_not_power_of_2():
+    class Net(nn.Cell):
+        def __init__(self, strategy1, strategy2):
+            super().__init__()
+            self.matmul1 = P.MatMul().shard(strategy1)
+            self.matmul2 = P.MatMul().shard(strategy2)
+
+        def construct(self, x, y, b):
+            out = self.matmul1(x, y)
+            out = self.matmul2(out, b)
+            return out
+
+    context.set_auto_parallel_context(device_num=24, global_rank=0, gradients_mean=True)
+    strategy1 = ((3, 1), (1, 1))
+    strategy2 = ((3, 1), (1, 8))
+    net = GradWrap(NetWithLoss(Net(strategy1, strategy2)))
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+
+    x = Tensor(np.ones([24*3, 32*3]), dtype=ms.float32)
+    y = Tensor(np.ones([32*3, 64*3]), dtype=ms.float32)
+    b = Tensor(np.ones([64*3, 64*3]), dtype=ms.float32)
+
+    compile_net(net, x, y, b)
+
+
 def test_two_matmul_repeated_calculation1():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):

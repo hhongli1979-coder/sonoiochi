@@ -41,11 +41,6 @@ bool InitDevice(int64_t device_num, int64_t global_rank, const std::string &back
     MS_LOG(ERROR) << "'device_num' must be no more than " << MAX_DEVICE_NUM << ".";
     return false;
   }
-  // 'device_num_converted' must be the power of 2
-  if ((LongToUlong(device_num) & LongToUlong(device_num - 1)) != 0) {
-    MS_LOG(ERROR) << "'device_num' must be the power of 2.";
-    return false;
-  }
   if (global_rank >= device_num) {
     MS_LOG(ERROR) << "'global_rank' must be less than 'device_num'.";
     return false;
