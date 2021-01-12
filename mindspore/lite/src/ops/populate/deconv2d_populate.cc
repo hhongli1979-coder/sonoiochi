@@ -31,7 +31,7 @@ OpParameter *PopulateDeconvParameter(const void *prim) {
   memset(conv_param, 0, sizeof(ConvParameter));
   auto primitive = static_cast<const schema::Primitive *>(prim);
   conv_param->op_parameter_.type_ = primitive->value_type();
-  auto conv_primitive = primitive->value_as_Conv2DFusion();
+  auto conv_primitive = primitive->value_as_Conv2dTransposeFusion();
   conv_param->kernel_h_ = static_cast<int>(*(conv_primitive->kernel_size()->begin()));
   conv_param->kernel_w_ = static_cast<int>(*(conv_primitive->kernel_size()->begin() + 1));
   conv_param->group_ = static_cast<int>(conv_primitive->group());
