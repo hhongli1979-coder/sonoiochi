@@ -35,10 +35,8 @@ AbstractBasePtr UnpackInfer(const abstract::AnalysisEnginePtr &, const Primitive
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
   int64_t dim = x_shape.size();
   int64_t axis = unpack_prim->get_axis();
-  CheckAndConvertUtils::CheckInRange("axis value", axis, kIncludeLeft, {-dim, dim}, prim_name);
-  if (axis < 0) {
-    axis = axis + dim;
-  }
+//  CheckAndConvertUtils::CheckInRange("axis value", axis, kIncludeLeft, {-dim, dim}, prim_name);
+  if (axis < 0) {axis = axis + dim;}
   auto output_num = x_shape[axis];
   CheckAndConvertUtils::CheckInteger("output_num", output_num, kGreaterThan, 0, prim_name);
   auto output_valid_check = x_shape[axis] - output_num;
