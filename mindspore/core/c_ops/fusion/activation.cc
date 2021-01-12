@@ -36,17 +36,17 @@ void Activation::set_activation_type(const ActivationType &activation_type) {
 
 float Activation::get_alpha() const {
   auto value_ptr = this->GetAttr(kAlpha);
-  return GetValue<int64_t>(value_ptr);
+  return GetValue<float>(value_ptr);
 }
 
 float Activation::get_min_val() const {
   auto value_ptr = this->GetAttr(kMinVal);
-  return GetValue<int64_t>(value_ptr);
+  return GetValue<float>(value_ptr);
 }
 
 float Activation::get_max_val() const {
   auto value_ptr = this->GetAttr(kMaxVal);
-  return GetValue<int64_t>(value_ptr);
+  return GetValue<float>(value_ptr);
 }
 
 ActivationType Activation::get_activation_type() const {

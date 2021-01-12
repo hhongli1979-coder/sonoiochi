@@ -124,16 +124,7 @@ enum PaddingMode : int64_t { CONSTANT = 0, REFLECT = 1, SYMMETRIC = 2, MODE_RESE
 
 enum class ResizeMethod : int64_t { UNKNOW = -1, LINEAR = 0, NEAREST = 1, CUBIC = 2 };
 
-enum CoordinateTransformMode : int64_t {
-  COMMON = 0,
-  HALF_PIXEL = 1,
-  PYTORCH_HALF_PIXEL = 2,
-  TF_HALF_PIXEL = 3,
-  TF_CROP_AND_RESIZE = 4,
-  ALIGN_CORNERS = 5,
-  ASYMMETRIC = 6,
-  ALIGN_CORNERS_WITH_HALF_PIEXL = 7
-};
+enum CoordinateTransformMode : int64_t { ASYMMETRIC = 0, ALIGN_CORNERS = 1, HALF_PIXEL = 2, CROP_AND_RESIZE = 3 };
 
 enum class NearestMode : int64_t { NORMAL = 0, ROUND_HALF_DOWN = 1, ROUND_HALF_UP = 2, FLOOR = 3, CEIL = 4 };
 

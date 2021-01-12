@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_C_OPS_TOPK_H_
 #include <vector>
 #include <memory>
-
+#include <string>
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -27,7 +27,9 @@ namespace mindspore {
 constexpr auto kNameTopK = "TopK";
 class TopK : public PrimitiveC {
  public:
-  TopK() : PrimitiveC(kNameTopK) { InitIOName({"input", "k"}, {"values", "indices"}); }
+  explicit TopK(const std::string &k_name = kNameTopK) : PrimitiveC(k_name) {
+    InitIOName({"input", "k"}, {"values", "indices"});
+  }
   ~TopK() = default;
   MS_DECLARE_PARENT(TopK, PrimitiveC);
   void Init(const bool sorted = false);

@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_C_OPS_L2_NORMALIZE_H_
 #include <vector>
 #include <memory>
-
+#include <string>
 #include "c_ops/primitive_c.h"
 #include "c_ops/op_utils.h"
 #include "abstract/abstract_value.h"
@@ -28,7 +28,7 @@ namespace mindspore {
 constexpr auto kNameL2Normalize = "L2Normalize";
 class L2Normalize : public PrimitiveC {
  public:
-  L2Normalize() : PrimitiveC(kNameL2Normalize) {}
+  explicit L2Normalize(const std::string &name = kNameL2Normalize) : PrimitiveC(name) {}
   ~L2Normalize() = default;
   MS_DECLARE_PARENT(L2Normalize, PrimitiveC);
   void Init(const std::vector<int64_t> &axis, const float epsilon = 1e-4);

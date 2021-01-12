@@ -167,6 +167,7 @@ constexpr auto kStart = "start";
 constexpr auto kStepH = "step_h";
 constexpr auto kStepW = "step_w";
 constexpr auto kStride = "stride";
+constexpr auto kStrides = "strides";
 constexpr auto kShapeType = "shape_type";
 constexpr auto kSubGraphIndex = "sub_graph_index";
 constexpr auto kSummarize = "summarize";
@@ -212,6 +213,7 @@ constexpr auto kExtrapolationValue = "extrapolation_value";
 constexpr auto kNearestMode = "nearest_mode";
 constexpr auto kReduceToEnd = "reduce_to_end";
 constexpr auto kCoeff = "coeff";
+constexpr auto isDepthWise = "isDepthWise";
 
 const std::set<TypeId> common_valid_types = {
   kNumberTypeInt8,   kNumberTypeInt16,  kNumberTypeInt32,   kNumberTypeInt64,   kNumberTypeUInt8,  kNumberTypeUInt16,
