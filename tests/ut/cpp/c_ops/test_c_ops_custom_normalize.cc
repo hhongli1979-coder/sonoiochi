@@ -45,8 +45,8 @@ TEST_F(TestCustomNormalize, test_cops_custom_normalize1) {
   auto shape = shape_ptr->cast<abstract::ShapePtr>();
   MS_EXCEPTION_IF_NULL(shape);
   auto shape_vec = shape->shape();
-  EXPECT_EQ(shape_vec.size(), 2);
-  EXPECT_EQ(shape_vec[0], 2);
+  EXPECT_EQ(shape_vec.size(), 1);
+  EXPECT_EQ(shape_vec[0], 1);
   auto type = abstract->BuildType();
   MS_EXCEPTION_IF_NULL(type);
   EXPECT_EQ(type->isa<TensorType>(), true);
@@ -71,7 +71,7 @@ TEST_F(TestCustomNormalize, test_cops_custom_normalize2) {
   auto shape = shape_ptr->cast<abstract::ShapePtr>();
   MS_EXCEPTION_IF_NULL(shape);
   auto shape_vec = shape->shape();
-  EXPECT_EQ(shape_vec.size(), 2);
+  EXPECT_EQ(shape_vec.size(), 1);
   EXPECT_EQ(shape_vec[0], 1);
   auto type = abstract->BuildType();
   MS_EXCEPTION_IF_NULL(type);
