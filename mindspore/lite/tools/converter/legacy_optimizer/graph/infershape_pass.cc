@@ -200,6 +200,7 @@ STATUS InferShapePass::Run(MetaGraphT *graph) {
     }
     auto ret = KernelInferShape(input_tensors, &output_tensors, parameter, infer_shape_func);
     fbb.Clear();
+    free(parameter);
     MS_LOG(DEBUG) << "cur node:" << node->name;
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape shouldn't be done before runtime, name: " << node->name
