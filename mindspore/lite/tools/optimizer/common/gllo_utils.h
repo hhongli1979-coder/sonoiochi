@@ -59,8 +59,6 @@ int CheckLeastInputSize(const CNodePtr &node, int size);
 ParameterPtr AddNewBiasNode(float *bias_data, const FuncGraphPtr &func_graph, int kernel_num,
                             const ParamValueLitePtr &weight_tensor);
 
-schema::PrimitiveType GetCNodeType(const BaseRef &node);
-
 bool IsParamNode(const BaseRef &n);
 
 bool IsConvNode(const BaseRef &n);
