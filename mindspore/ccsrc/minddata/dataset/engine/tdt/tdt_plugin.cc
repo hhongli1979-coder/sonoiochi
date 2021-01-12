@@ -57,7 +57,7 @@ Status TdtPlugin::hostPush(TensorRow ts_row, bool is_wait, std::string channel_n
   // Data prefetch only when PS mode enables cache.
   if (acltdtGetDatasetSize(acl_dataset) > 0) {
     acltdtDataItem *item0 = acltdtGetDataItem(acl_dataset, 0);
-    std::String item_type = "unsupported";
+    std::string item_type = "unsupported";
     if (acltdtGetDataTypeFromItem(item0) == ACL_INT32) {
       item_type = "int32";
     }
