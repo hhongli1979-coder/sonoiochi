@@ -100,7 +100,6 @@ mindspore::PrimitiveC *TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<
     MS_LOG(ERROR) << "get op de attr failed";
     return nullptr;
   }
-  prim->set_group(tflite_attr->depth_multiplier);
   prim->set_stride({tflite_attr->stride_h, tflite_attr->stride_w});
   prim->set_dilation({tflite_attr->dilation_h_factor, tflite_attr->dilation_w_factor});
   auto padMode = GetPadMode(tflite_attr->padding);
@@ -116,6 +115,7 @@ mindspore::PrimitiveC *TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<
   auto weight_shape = weight_tensor->shape;
   prim->set_kernel_size({weight_shape[1], weight_shape[2]});
   prim->set_in_channel(weight_shape[3]);
+  prim->set_group(weight_shape[3]);
 
   // get data tensor
   const auto &data_tensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(0));
