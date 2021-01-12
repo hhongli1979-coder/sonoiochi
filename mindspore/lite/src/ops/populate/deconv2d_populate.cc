@@ -31,17 +31,33 @@ OpParameter *PopulateDeconvParameter(const void *prim) {
   memset(conv_param, 0, sizeof(ConvParameter));
   auto primitive = static_cast<const schema::Primitive *>(prim);
   conv_param->op_parameter_.type_ = primitive->value_type();
-  auto conv_primitive = primitive->value_as_Conv2DFusion();
+  auto conv_primitive = primitive->value_as_Conv2dTransposeFusion();
   conv_param->kernel_h_ = static_cast<int>(*(conv_primitive->kernel_size()->begin()));
   conv_param->kernel_w_ = static_cast<int>(*(conv_primitive->kernel_size()->begin() + 1));
   conv_param->group_ = static_cast<int>(conv_primitive->group());
   conv_param->stride_h_ = static_cast<int>(*(conv_primitive->stride()->begin()));
   conv_param->stride_w_ = static_cast<int>(*(conv_primitive->stride()->begin() + 1));
-
-  conv_param->pad_u_ = static_cast<int>(*(conv_primitive->pad()->begin()));
-  conv_param->pad_d_ = static_cast<int>(*(conv_primitive->pad()->begin() + 1));
-  conv_param->pad_l_ = static_cast<int>(*(conv_primitive->pad()->begin() + 2));
-  conv_param->pad_r_ = static_cast<int>(*(conv_primitive->pad()->begin() + 3));
+  switch (conv_primitive->pad_mode()) {
+    case schema::PadMode_SAME:
+      conv_param->pad_mode_ = Pad_same;
+      break;
+    case schema::PadMode_VALID:
+      conv_param->pad_mode_ = Pad_valid;
+      break;
+    default:
+      conv_param->pad_mode_ = Pad_pad;
+  }
+  if (conv_primitive->pad_list() == nullptr || conv_primitive->pad_list()->size() < 4) {
+    conv_param->pad_u_ = 0;
+    conv_param->pad_d_ = 0;
+    conv_param->pad_l_ = 0;
+    conv_param->pad_r_ = 0;
+  } else {
+    conv_param->pad_u_ = static_cast<int>(*(conv_primitive->pad_list()->begin()));
+    conv_param->pad_d_ = static_cast<int>(*(conv_primitive->pad_list()->begin() + 1));
+    conv_param->pad_l_ = static_cast<int>(*(conv_primitive->pad_list()->begin() + 2));
+    conv_param->pad_r_ = static_cast<int>(*(conv_primitive->pad_list()->begin() + 3));
+  }
   conv_param->dilation_h_ = static_cast<int>(*(conv_primitive->dilation()->begin()));
   conv_param->dilation_w_ = static_cast<int>(*(conv_primitive->dilation()->begin() + 1));
   conv_param->input_channel_ = static_cast<int>(conv_primitive->in_channel());

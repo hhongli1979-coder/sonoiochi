@@ -276,12 +276,14 @@ const AnfNodePtr ConstFoldPass::Process(const FuncGraphPtr &func_graph, const An
     parameter->infer_flag_ = true;
     auto infer_shape_func = lite::InferManager::GetInstance()->GetInferShapeFunc(prim->value_type());
     if (infer_shape_func == nullptr) {
+      free(parameter);
       fbb.Clear();
       MS_LOG(ERROR) << "infershape func get nullptr.";
       return nullptr;
     }
     auto ret = KernelInferShape(input_tensors, &output_tensors, parameter, infer_shape_func);
     if (ret != lite::RET_OK) {
+      free(parameter);
       fbb.Clear();
       MS_LOG(ERROR) << "infershape failed.";
       return nullptr;
@@ -289,6 +291,7 @@ const AnfNodePtr ConstFoldPass::Process(const FuncGraphPtr &func_graph, const An
     auto lite_kernel = GetLiteKernel(input_tensors, output_tensors, parameter, context.get(), prim);
     fbb.Clear();
     if (lite_kernel == nullptr) {
+      free(parameter);
       MS_LOG(ERROR) << "constant_folding schedule node lite kernel nullptr";
       FreeTensors(&input_tensors, &output_tensors);
       return nullptr;
@@ -298,12 +301,14 @@ const AnfNodePtr ConstFoldPass::Process(const FuncGraphPtr &func_graph, const An
       if (RET_OK != ret) {
         MS_LOG(ERROR) << "MallocData failed";
         FreeTensors(&input_tensors, &output_tensors);
+        delete (lite_kernel);
         return nullptr;
       }
     }
     ret = lite_kernel->Run();
     if (0 != ret) {
       FreeTensors(&input_tensors, &output_tensors);
+      delete (lite_kernel);
       MS_LOG(ERROR) << "run kernel failed, name: " << lite_kernel->name();
       return nullptr;
     }
