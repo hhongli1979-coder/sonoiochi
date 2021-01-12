@@ -24,13 +24,26 @@
 #include <utility>
 #include <vector>
 
-#include "minddata/dataset/include/datasets.h"
+#include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/engine/consumers/tree_consumer.h"
+#include "minddata/dataset/engine/data_schema.h"
+#include "minddata/dataset/engine/datasetops/filter_op.h"
+#include "minddata/dataset/engine/datasetops/map_op/map_op.h"
+#include "minddata/dataset/engine/datasetops/project_op.h"
+#include "minddata/dataset/engine/datasetops/repeat_op.h"
+#include "minddata/dataset/engine/datasetops/shuffle_op.h"
+#include "minddata/dataset/engine/datasetops/skip_op.h"
+#include "minddata/dataset/engine/datasetops/take_op.h"
+#include "minddata/dataset/engine/ir/cache/dataset_cache.h"
+#include "minddata/dataset/include/datasets.h"
+#include "minddata/dataset/util/path.h"
+#include "minddata/dataset/util/status.h"
 
 namespace mindspore {
 namespace dataset {
 
 class Dataset;
+class DatasetCache;
 class SamplerObj;
 class IRNodePass;
 class DatasetSizeGetter;
@@ -148,7 +161,7 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   /// \brief Pure virtual function to convert a DatasetNode class into a runtime dataset object
   /// \param node_ops - A vector containing shared pointer to the Dataset Ops that this object will create
   /// \return Status Status::OK() if build successfully
-  virtual Status Build(std::vector<std::shared_ptr<DatasetOp>> *node_ops) = 0;
+  virtual Status Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) = 0;
 
   /// \brief base virtual function for derived class to implement parameters validation
   /// \return Status Status::OK() if all the parameters are valid
@@ -172,7 +185,7 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
 
   /// \brief Getter function for the parent node
   /// \return The parent node (of a node from a cloned IR tree)
-  DatasetNode *Parent() const { return parent_; }
+  DatasetNode *const Parent() const { return parent_; }
 
   /// \brief Establish a parent-child relationship between this node and the input node.
   ///    Used when building the IR tree.
@@ -246,7 +259,7 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   /// \param[in] p The node to visit
   /// \param[out] modified Indicator if the node was modified
   /// \return Status of the node visit
-  virtual Status Accept(IRNodePass *p, bool *modified);
+  virtual Status Accept(IRNodePass *const p, bool *const modified);
 
   /// \brief Base method for IRNodePass visit on the way back up the tree after its descendants are visited.
   /// \notes Subclass needs to override this if it requires special node visit access.
@@ -254,7 +267,7 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   /// \param[in] p The node to visit
   /// \param[out] modified Indicator if the node was modified
   /// \return Status of the node visit
-  virtual Status AcceptAfter(IRNodePass *p, bool *modified);
+  virtual Status AcceptAfter(IRNodePass *const p, bool *const modified);
 
   virtual bool IsSizeDefined() { return true; }
 
@@ -289,7 +302,7 @@ class MappableSourceNode : public DatasetNode {
     descendant_of_cache_ = false;
   }
 
-  Status Accept(IRNodePass *p, bool *modified) override;
+  Status Accept(IRNodePass *const p, bool *const modified) override;
 
   /// \brief Destructor
   ~MappableSourceNode() = default;
@@ -313,7 +326,7 @@ class NonMappableSourceNode : public DatasetNode {
     descendant_of_cache_ = false;
   }
 
-  Status Accept(IRNodePass *p, bool *modified) override;
+  Status Accept(IRNodePass *const p, bool *const modified) override;
 
   /// \brief Destructor
   ~NonMappableSourceNode() = default;

@@ -43,6 +43,35 @@ STATUS SwitchPass::Run(mindspore::schema::MetaGraphT *graph) {
       return ret;
     }
   }
+  // remove empty subgraphs
+  std::vector<std::unique_ptr<SubGraphT>> new_sub_graphs;
+  std::map<uint32_t, uint32_t> sub_graph_index_map;
+  for (size_t i = 0; i < graph->subGraph.size(); ++i) {
+    auto &sub_graph = graph->subGraph.at(i);
+    if (!sub_graph->nodeIndices.empty()) {
+      new_sub_graphs.emplace_back(std::move(sub_graph));
+      sub_graph_index_map.emplace(std::make_pair(i, new_sub_graphs.size() - 1));
+    }
+  }
+  graph->subGraph.swap(new_sub_graphs);
+  for (size_t i = 0; i < graph->nodes.size(); ++i) {
+    auto &node = graph->nodes.at(i);
+    auto type = node->primitive->value.type;
+    if (type != schema::PrimitiveType_Partial) {
+      continue;
+    }
+    MS_ASSERT(node->primitive != nullptr);
+    MS_ASSERT(node->primitive->value.AsPartial() != nullptr);
+    auto partial_prim = node->primitive->value.AsPartial();
+    if (partial_prim->subGraphIndex == -1) {
+      continue;
+    }
+    if (sub_graph_index_map.find(partial_prim->subGraphIndex) == sub_graph_index_map.end()) {
+      MS_LOG(ERROR) << "subGraphIndex is illegal";
+      return RET_ERROR;
+    }
+    partial_prim->subGraphIndex = sub_graph_index_map[partial_prim->subGraphIndex];
+  }
   return RET_OK;
 }
 
@@ -251,9 +280,34 @@ STATUS SingleSwitchPass::InsertMerge() {
   second_partial_node_->inputIndex.assign(switch_node_->outputIndex.begin(),
                                           switch_node_->outputIndex.begin() + switch_node_->outputIndex.size() / 2);
 
+  // skip tensor which is not any nodes' inputs to avoid body partial connect to merge input cnode
+  std::vector<uint32_t> skip_input_tensors;
+  for (auto input : const_input) {
+    auto real_input = graph_->subGraph.at(second_subgraph_index_)->inputIndices.at(input);
+    bool skip = true;
+    for (auto &node : second_graph_nodes_) {
+      if (IsContain(node->inputIndex, real_input)) {
+        skip = false;
+        break;
+      }
+    }
+    if (skip) {
+      auto &skip_tensor = graph_->allTensors.at(real_input);
+      int partial_idx = GetSubgraphInputTensorIndex(graph_->subGraph.at(second_subgraph_index_), skip_tensor);
+      skip_input_tensors.emplace_back(partial_idx);
+    }
+  }
+
   // concat body output to merge input
-  second_partial_node_->outputIndex.assign(merge_node->inputIndex.begin() + merge_node->inputIndex.size() / 2,
-                                           merge_node->inputIndex.end());
+  second_partial_node_->outputIndex.clear();
+  for (uint32_t merge_right_input = 0; merge_right_input < merge_node->inputIndex.size() / 2; merge_right_input++) {
+    if (!IsContain(skip_input_tensors, merge_right_input)) {
+      second_partial_node_->outputIndex.emplace_back(
+        merge_node->inputIndex.at(merge_node->inputIndex.size() / 2 + merge_right_input));
+    } else {
+      second_partial_node_->outputIndex.emplace_back(UINT32_MAX);
+    }
+  }
 
   graph_->nodes.push_back(std::move(merge_node));
 
@@ -283,7 +337,7 @@ STATUS SingleSwitchPass::InsertPartialAndMergeAfterSwitch() {
   auto origin_switch_outputs = switch_node_->outputIndex;
   switch_node_->outputIndex.clear();
   for (size_t i = 3; i < switch_node_->inputIndex.size(); i++) {
-    auto &switch_in_tensor = graph_->allTensors.at(i);
+    auto &switch_in_tensor = graph_->allTensors.at(switch_node_->inputIndex[i]);
     auto tensor = NewTensor(switch_in_tensor);
     graph_->allTensors.push_back(std::move(tensor));
     switch_node_->outputIndex.push_back(graph_->allTensors.size() - 1);
@@ -544,11 +598,21 @@ STATUS SingleSwitchPass::UpdateSubgraphOutput(const size_t &subgraph_index, sche
                  [](std::pair<int, int> iter) { return iter.second; });
   subgraph_outputs.assign(new_subgraph_outputs.begin(), new_subgraph_outputs.end());
 
+  // filter for -1 output index
+  std::vector<uint32_t> new_partial_outputs;
+  std::copy_if(partial_outputs.begin(), partial_outputs.end(),
+               std::inserter(new_partial_outputs, new_partial_outputs.begin()),
+               [](uint32_t output) { return output != UINT32_MAX; });
+  partial_node->outputIndex = new_partial_outputs;
+
   return RET_OK;
 }
 
 STATUS SingleSwitchPass::ConcatCondSubgraphInputAndOutput() {
   if (first_subgraph_index_ == -1) {
+    MS_ASSERT(first_partial_node_->primitive != nullptr);
+    MS_ASSERT(first_partial_node_->primitive->value.AsPartial() != nullptr);
+    first_partial_node_->primitive->value.AsPartial()->subGraphIndex = -1;
     return RET_OK;
   }
   int ret = UpdateSubgraphInput(first_subgraph_index_, first_partial_node_, first_graph_nodes_);
@@ -567,6 +631,9 @@ STATUS SingleSwitchPass::ConcatCondSubgraphInputAndOutput() {
 
 STATUS SingleSwitchPass::ConcatBodySubgraphInputAndOutput() {
   if (second_subgraph_index_ == -1) {
+    MS_ASSERT(first_partial_node_->primitive != nullptr);
+    MS_ASSERT(first_partial_node_->primitive->value.AsPartial() != nullptr);
+    first_partial_node_->primitive->value.AsPartial()->subGraphIndex = -1;
     return RET_OK;
   }
   int ret = UpdateSubgraphInput(second_subgraph_index_, second_partial_node_, second_graph_nodes_);
