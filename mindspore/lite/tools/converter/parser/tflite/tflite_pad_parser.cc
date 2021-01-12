@@ -46,9 +46,10 @@ mindspore::PrimitiveC *TflitePadParser::Parse(const std::unique_ptr<tflite::Oper
   if (tflite_op_type == tflite::BuiltinOperator_PAD) {
     prim->set_padding_mode(mindspore::PaddingMode::CONSTANT);
     prim->set_constant_value(0.0);
+
     std::vector<std::vector<int64_t>> paddings;
-    if (GetTfliteData(tflite_op->inputs[1], tflite_subgraph->tensors, tflite_model->buffers, paddings)) {
-      MS_LOG(ERROR) << "get pad -> paddings failed";
+    if (TransTfliteDataToVec2D(tflite_op->inputs.at(1), tflite_subgraph->tensors, tflite_model->buffers, paddings)) {
+      MS_LOG(ERROR) << "get Pad -> paddings failed";
       return nullptr;
     }
     prim->set_paddings(paddings);

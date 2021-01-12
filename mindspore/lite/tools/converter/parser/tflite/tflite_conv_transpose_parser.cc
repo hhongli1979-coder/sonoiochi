@@ -29,7 +29,7 @@ mindspore::PrimitiveC *TfliteDeConvParser::Parse(const std::unique_ptr<tflite::O
     return nullptr;
   }
 
-  prim->set_pad_list({0, 0, 0, 0});
+  prim->set_pad({0, 0, 0, 0});
   prim->set_group(1);
   prim->set_format(mindspore::Format::NHWC);
   prim->set_activation_type(mindspore::ActivationType::NO_ACTIVATION);
