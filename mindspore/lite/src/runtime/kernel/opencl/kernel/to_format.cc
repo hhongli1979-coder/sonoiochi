@@ -107,6 +107,4 @@ int ToFormatOpenCLKernel::Run() {
   return RET_OK;
 }
 
-REG_KERNEL(kGPU, kNumberTypeFloat16, PRIM_TO_FORMAT, OpenCLKernelCreator<ToFormatOpenCLKernel>)
-REG_KERNEL(kGPU, kNumberTypeFloat32, PRIM_TO_FORMAT, OpenCLKernelCreator<ToFormatOpenCLKernel>)
 }  // namespace mindspore::kernel
