@@ -16,12 +16,12 @@
 #ifndef MINDSPORE_LITE_SRC_OPS_POPULATE_STRIDED_LAYER_NORM_POPULATE_H_
 #define MINDSPORE_LITE_SRC_OPS_POPULATE_STRIDED_LAYER_NORM_POPULATE_H_
 
-#include "src/ops/arithmetic.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore {
 namespace lite {
 
-OpParameter *PopulateLayerNormParameter(const void *primitive);
+OpParameter *PopulateLayerNormParameter(const void *prim);
 
 }  // namespace lite
 }  // namespace mindspore

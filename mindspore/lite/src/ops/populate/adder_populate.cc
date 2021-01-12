@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "src/ops/adder.h"
 #include "src/common/log_adapter.h"
 #include "nnacl/conv_parameter.h"
 #include "src/ops/primitive_c.h"
