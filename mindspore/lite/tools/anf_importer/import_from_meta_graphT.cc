@@ -219,21 +219,21 @@ int AnfImporterFromMetaGraphT::AddReturnCNode() {
   MS_ASSERT(nullptr != func_graph_);
   if (meta_graph_->outputIndex.size() > 1) {
     std::vector<AnfNodePtr> make_tuple_inputs;
-    auto make_tuple_prim_ptr = GetMakeTuplePrim();
-    if (make_tuple_prim_ptr == nullptr) {
-      MS_LOG(ERROR) << "GetMakeTuplePrim return nullptr";
-      return RET_NULL_PTR;
-    }
-    auto make_tuple_prim = NewValueNode(make_tuple_prim_ptr);
-    make_tuple_inputs.emplace_back(make_tuple_prim);
-    for (auto tensor_id : meta_graph_->outputIndex) {
-      auto cNode = GetNode(tensor_id);
-      if (nullptr == cNode) {
-        MS_LOG(ERROR) << "Can't find input node.";
-        return RET_ERROR;
-      }
-      make_tuple_inputs.emplace_back(cNode);
-    }
+    // auto make_tuple_prim_ptr = GetMakeTuplePrim();
+    // if (make_tuple_prim_ptr == nullptr) {
+    //   MS_LOG(ERROR) << "GetMakeTuplePrim return nullptr";
+    //   return RET_NULL_PTR;
+    // }
+    // auto make_tuple_prim = NewValueNode(make_tuple_prim_ptr);
+    // make_tuple_inputs.emplace_back(make_tuple_prim);
+    // for (auto tensor_id : meta_graph_->outputIndex) {
+    //   auto cNode = GetNode(tensor_id);
+    //   if (nullptr == cNode) {
+    //     MS_LOG(ERROR) << "Can't find input node.";
+    //     return RET_ERROR;
+    //   }
+    //   make_tuple_inputs.emplace_back(cNode);
+    // }
     auto make_tuple_cnode = func_graph_->NewCNode(make_tuple_inputs);
     if (make_tuple_cnode == nullptr) {
       MS_LOG(ERROR) << "NewCNode is nullptr";
