@@ -22,7 +22,7 @@ from src.warpctc import StackedRNN
 from src.config import config
 
 parser = argparse.ArgumentParser(description="warpctc_export")
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--ckpt_file", type=str, required=True, help="warpctc ckpt file.")
 parser.add_argument("--file_name", type=str, default="warpctc", help="warpctc output file name.")
 parser.add_argument("--file_format", type=str, choices=["AIR", "ONNX", "MINDIR"], default="MINDIR", help="file format")

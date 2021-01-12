@@ -27,7 +27,7 @@ parser.add_argument('--network_dataset', type=str, default='resnet50_cifar10', c
                                                                                         'resnet101_imagenet2012',
                                                                                         "se-resnet50_imagenet2012"],
                     help='network and dataset name.')
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--batch_size", type=int, default=1, help="batch size")
 parser.add_argument("--ckpt_file", type=str, required=True, help="Checkpoint file path.")
 parser.add_argument("--file_name", type=str, default="resnet", help="output file name.")

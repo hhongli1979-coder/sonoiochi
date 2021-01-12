@@ -23,7 +23,7 @@ from src.config import config_gpu as cfg
 from src.inception_v3 import InceptionV3
 
 parser = argparse.ArgumentParser(description='inceptionv3 export')
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument('--ckpt_file', type=str, required=True, help='inceptionv3 ckpt file.')
 parser.add_argument('--file_name', type=str, default='inceptionv3', help='inceptionv3 output air name.')
 parser.add_argument('--file_format', type=str, choices=["AIR", "ONNX", "MINDIR"], default='AIR', help='file format')

@@ -21,7 +21,7 @@ from mindspore import Tensor, context, load_checkpoint, load_param_into_net, exp
 from src.nets import net_factory
 
 parser = argparse.ArgumentParser(description='checkpoint export')
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--batch_size", type=int, default=1, help="batch size")
 parser.add_argument("--input_size", type=int, default=513, help="batch size")
 parser.add_argument("--ckpt_file", type=str, required=True, help="Checkpoint file path.")

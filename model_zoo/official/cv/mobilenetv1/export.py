@@ -22,7 +22,7 @@ from mindspore.train.serialization import export, load_checkpoint
 from src.mobilenet_v1 import mobilenet_v1 as mobilenet
 
 parser = argparse.ArgumentParser(description="mobilenetv1 export")
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--ckpt_file", type=str, required=True, help="Checkpoint file path.")
 parser.add_argument("--dataset", type=str, default="imagenet2012", help="Dataset, either cifar10 or imagenet2012")
 parser.add_argument('--width', type=int, default=224, help='input width')

@@ -27,7 +27,7 @@ from src.transformer.transformer_for_infer import TransformerInferModel
 from config import TransformerConfig
 
 parser = argparse.ArgumentParser(description="mass export")
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--file_name", type=str, default="mass", help="output file name.")
 parser.add_argument("--file_format", type=str, choices=["AIR", "ONNX", "MINDIR"], default="AIR", help="file format")
 parser.add_argument("--device_target", type=str, default="Ascend",
