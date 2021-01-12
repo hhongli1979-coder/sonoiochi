@@ -209,9 +209,6 @@ NodeIter FormatTransPass::InsertFormatTransNode(schema::MetaGraphT *graph, NodeI
     transNode->name = "nhwc2nchw_" + tileName + std::to_string(id++);
     perm = {0, 3, 1, 2};
   }
-  if (transNode->name == "nhwc2nchw_relu_pre_post1_0") {
-    std::cout << "here" << std::endl;
-  }
   size_t bytes = perm.size() * sizeof(int);
   perm_tensor->data.resize(bytes);
   if (memcpy_s(perm_tensor->data.data(), bytes, perm.data(), bytes) != EOK) {
