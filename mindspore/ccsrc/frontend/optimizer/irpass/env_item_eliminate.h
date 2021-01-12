@@ -132,8 +132,8 @@ class EnvGetItemMoveForward : public AnfVisitor {
   void Visit(const AnfNodePtr &) override { is_match_ = true; }
 
  private:
-  static void MoveForward(const std::pair<AnfNodePtr, AnfNodePtr> &real_node_pair, const SymbolicKeyInstancePtr &key,
-                     const AnfNodePtr &default_node);
+  static int64_t MoveForward(const std::pair<AnfNodePtr, AnfNodePtr> &real_node_pair, const SymbolicKeyInstancePtr &key,
+                             const AnfNodePtr &default_node);
   bool is_match_{false};
 };
 
