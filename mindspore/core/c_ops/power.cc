@@ -15,6 +15,9 @@
  */
 
 #include "c_ops/power.h"
+#include "c_ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
 namespace {
@@ -37,20 +40,6 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   return TypeIdToType(infer_type);
 }
 }  // namespace
-
-void Power::Init(const float &power, const float &scale, const float &shift) {
-  this->set_power(power);
-  this->set_scale(scale);
-  this->set_shift(shift);
-}
-
-void Power::set_power(const float &power) { this->AddAttr(kPower, MakeValue(power)); }
-void Power::set_scale(const float &scale) { this->AddAttr(kScale, MakeValue(scale)); }
-void Power::set_shift(const float &shift) { this->AddAttr(kShift, MakeValue(shift)); }
-
-float Power::get_power() const { return GetValue<float>(GetAttr(kPower)); }
-float Power::get_scale() const { return GetValue<float>(GetAttr(kScale)); }
-float Power::get_shift() const { return GetValue<float>(GetAttr(kShift)); }
 
 AbstractBasePtr PowerInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
