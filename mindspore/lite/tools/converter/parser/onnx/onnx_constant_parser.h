@@ -28,6 +28,8 @@ class OnnxConstantParser : public OnnxNodeParser {
   ~OnnxConstantParser() override = default;
 
   mindspore::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
+
+  STATUS AddDataInfoAttr(const onnx::TensorProto &onnx_const_tensor, mindspore::PrimitiveC *primitive_c);
 };
 }  // namespace lite
 }  // namespace mindspore

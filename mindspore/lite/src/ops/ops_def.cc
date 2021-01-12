@@ -295,6 +295,10 @@ OP_SCHEMA_DEF_END(DivFusion)
 OP_SCHEMA_DEF(DivGrad)
 OP_SCHEMA_DEF_END(DivGrad)
 
+OP_SCHEMA_DEF(Dropout)
+OP_ATTR_WITH_VALUE(ratio, float, 0.5)
+OP_SCHEMA_DEF_END(Dropout)
+
 OP_SCHEMA_DEF(DropoutGrad)
 OP_ATTR(ratio, float)
 OP_SCHEMA_DEF_END(DropoutGrad)
