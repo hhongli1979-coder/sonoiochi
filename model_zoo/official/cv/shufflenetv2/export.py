@@ -23,7 +23,7 @@ from src.config import config_gpu as cfg
 from src.shufflenetv2 import ShuffleNetV2
 
 parser = argparse.ArgumentParser(description='checkpoint export')
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--batch_size", type=int, default=128, help="batch size")
 parser.add_argument("--ckpt_file", type=str, required=True, help="Checkpoint file path.")
 parser.add_argument('--width', type=int, default=224, help='input width')
@@ -34,7 +34,9 @@ parser.add_argument("--device_target", type=str, default="GPU",
                     choices=["Ascend", "GPU", "CPU"], help="device where the code will be implemented (default: GPU)")
 args = parser.parse_args()
 
-context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, device_id=args.device_id)
+context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
+if args.device_target == "Ascend":
+    context.set_context(device_id=args.device_id)
 
 if __name__ == '__main__':
     if args.device_target != 'GPU':

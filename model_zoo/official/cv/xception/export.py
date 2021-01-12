@@ -22,7 +22,7 @@ from src.Xception import xception
 from src.config import config
 
 parser = argparse.ArgumentParser(description="Image classification")
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--ckpt_file", type=str, required=True, help="xception ckpt file.")
 parser.add_argument("--width", type=int, default=299, help="input width")
 parser.add_argument("--height", type=int, default=299, help="input height")
@@ -33,7 +33,9 @@ parser.add_argument("--device_target", type=str, choices=["Ascend", "GPU", "CPU"
                     help="device target")
 args = parser.parse_args()
 
-context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, device_id=args.device_id)
+context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
+if args.device_target == "Ascend":
+    context.set_context(device_id=args.device_id)
 
 if __name__ == "__main__":
     # define net

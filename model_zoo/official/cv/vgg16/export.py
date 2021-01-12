@@ -23,7 +23,7 @@ from mindspore.train.serialization import load_checkpoint, export
 from src.vgg import vgg16
 
 parser = argparse.ArgumentParser(description='VGG16 export')
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument('--dataset', type=str, choices=["cifar10", "imagenet2012"], default="cifar10", help='ckpt file')
 parser.add_argument('--ckpt_file', type=str, required=True, help='vgg16 ckpt file.')
 parser.add_argument('--file_name', type=str, default='vgg16', help='vgg16 output file name.')
@@ -46,7 +46,9 @@ args.batch_norm = cfg.batch_norm
 args.has_dropout = cfg.has_dropout
 args.image_size = list(map(int, cfg.image_size.split(',')))
 
-context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, device_id=args.device_id)
+context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
+if args.device_target == "Ascend":
+    context.set_context(device_id=args.device_id)
 
 if __name__ == '__main__':
     if args.dataset == "cifar10":

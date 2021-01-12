@@ -25,7 +25,7 @@ from src.td_config import td_student_net_cfg
 from src.tinybert_model import BertModelCLS
 
 parser = argparse.ArgumentParser(description='tinybert task distill')
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--ckpt_file", type=str, required=True, help="tinybert ckpt file.")
 parser.add_argument("--file_name", type=str, default="tinybert", help="output file name.")
 parser.add_argument("--file_format", type=str, choices=["AIR", "ONNX", "MINDIR"], default="AIR", help="file format")
@@ -34,7 +34,9 @@ parser.add_argument("--device_target", type=str, default="Ascend",
 parser.add_argument('--task_name', type=str, default='SST-2', choices=['SST-2', 'QNLI', 'MNLI'], help='task name')
 args = parser.parse_args()
 
-context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, device_id=args.device_id)
+context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
+if args.device_target == "Ascend":
+    context.set_context(device_id=args.device_id)
 
 DEFAULT_NUM_LABELS = 2
 DEFAULT_SEQ_LENGTH = 128

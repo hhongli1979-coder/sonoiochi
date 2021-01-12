@@ -24,7 +24,7 @@ from src.config import config_ascend as config
 from src.inceptionv4 import Inceptionv4
 
 parser = argparse.ArgumentParser(description='inceptionv4 export')
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument('--ckpt_file', type=str, required=True, help='inceptionv4 ckpt file.')
 parser.add_argument('--file_name', type=str, default='inceptionv4', help='inceptionv4 output air name.')
 parser.add_argument('--file_format', type=str, choices=["AIR", "ONNX", "MINDIR"], default='AIR', help='file format')
@@ -34,7 +34,9 @@ parser.add_argument("--device_target", type=str, choices=["Ascend", "GPU", "CPU"
                     help="device target")
 args = parser.parse_args()
 
-context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, device_id=args.device_id)
+context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
+if args.device_target == "Ascend":
+    context.set_context(device_id=args.device_id)
 
 if __name__ == '__main__':
     net = Inceptionv4(classes=config.num_classes)
