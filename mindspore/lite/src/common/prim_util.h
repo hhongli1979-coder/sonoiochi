@@ -24,6 +24,9 @@ const char *PrimitiveTypeName(int type);
 int GenPrimVersionKey(int primitive_type, int schema_version);
 bool IsPartialNode(const void *primitive);
 int GetPartialGraphIndex(const void *primitive);
+bool IsWhileNode(const void *primitive);
+int GetWhileBodySubgraphIndex(const void *primitive);
+int GetWhileCondSubgraphIndex(const void *primitive);
 }  // namespace lite
 }  // namespace mindspore
 

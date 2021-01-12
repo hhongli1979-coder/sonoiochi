@@ -192,15 +192,10 @@ int LiteModel::NodeVerify() const {
       return RET_ERROR;
     }
 
-    auto prim = node->primitive_;
-    if (GetPrimitiveType(prim) == schema::PrimitiveType_While) {
-      auto whileOp = reinterpret_cast<const schema::Primitive *>(prim);  // need to edit
-      if (whileOp == nullptr) {
-        MS_LOG(ERROR) << "whileOp is null.";
-        return RET_ERROR;
-      }
-      if (static_cast<uint32_t>(whileOp->value_as_While()->body_subgraph_index()) >= subGraph_size ||
-          static_cast<uint32_t>(whileOp->value_as_While()->cond_subgraph_index()) >= subGraph_size) {
+    if (IsWhileNode(node->primitive_)) {
+      auto body_index = GetWhileBodySubgraphIndex(node->primitive_);
+      auto cond_index = GetWhileCondSubgraphIndex(node->primitive_);
+      if (static_cast<uint32_t>(body_index) >= subGraph_size || static_cast<uint32_t>(cond_index) >= subGraph_size) {
         MS_LOG(ERROR) << "index of subGraph is beyond subGraph_size.";
         return RET_ERROR;
       }
