@@ -28,6 +28,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <functional>
+#include <utility>
 
 #include "ir/anf.h"
 #include "ir/manager.h"
@@ -356,6 +357,8 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   void EraseUnusedNodeInOrder();
   void DumpCNodeList();
   const std::list<CNodePtr> &order_list() const { return order_; }
+
+  void set_order_list(std::list<CNodePtr> &&order_list) { order_ = std::move(order_list); }
 
   // Add a cnode at the end of order list.
   void AppendOrderList(const CNodePtr &cnode) { order_.push_back(cnode); }
