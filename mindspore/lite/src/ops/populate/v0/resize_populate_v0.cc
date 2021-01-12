@@ -34,7 +34,11 @@ OpParameter *PopulateResizeParameter(const void *prim) {
   resize_param->method_ = static_cast<int>(resize_prim->method());
   resize_param->new_height_ = resize_prim->newHeight();
   resize_param->new_width_ = resize_prim->newWidth();
-  resize_param->align_corners_ = resize_prim->alignCorners();
+  if (resize_prim->alignCorners()) {
+    resize_param->coordinate_transform_mode_ = 1;
+  } else {
+    resize_param->coordinate_transform_mode_ = 0;
+  }
   resize_param->preserve_aspect_ratio_ = resize_prim->preserveAspectRatio();
   return reinterpret_cast<OpParameter *>(resize_param);
 }

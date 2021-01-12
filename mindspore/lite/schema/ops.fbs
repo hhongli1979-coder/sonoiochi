@@ -650,10 +650,6 @@ table MatrixDiag {
 table Select {
 }
 
-table TfReduce {
-    type: ReduceType = 7;
-}
-
 table ReverseV2 {
     axis: [long];
 }
