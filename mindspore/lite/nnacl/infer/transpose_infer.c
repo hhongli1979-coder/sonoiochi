@@ -15,10 +15,20 @@
  */
 
 #include "nnacl/infer/transpose_infer.h"
+const int NCHW = 0;
+const int NHWC = 1;
+bool CheckPermTransFormat(const int *perm, const int *perm_transformat, const size_t size) {
+  for (size_t i = 0; i < size; ++i) {
+    if (perm[i] != perm_transformat[i]) {
+      return false;
+    }
+  }
+  return true;
+}
 
 int TransposeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                         OpParameter *parameter) {
-  int check_ret = CheckAugmentNullSizeInputTwo(inputs, inputs_size, outputs, outputs_size, parameter, 1, 2, 1);
+  int check_ret = CheckAugmentNullSize(inputs, inputs_size, outputs, outputs_size, parameter, 2, 1);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
@@ -33,12 +43,31 @@ int TransposeInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   const TensorC *perm_tensor = inputs[1];
   const int32_t *perm_data = (int32_t *)perm_tensor->data_;
   const size_t perms_num = (size_t)perm_tensor->shape_[0];
+  if (perm_tensor->shape_size_ == 0) {
+    return NNACL_INFER_INVALID;
+  }
   int perm[MAX_SHAPE_SIZE];
   size_t perm_size = 0;
   for (size_t i = 0; i < perms_num; i++) {
     ShapePush(perm, &perm_size, perm_data[i]);
   }
   int out_shape[MAX_SHAPE_SIZE];
+  if (input->shape_size_ != 4 && perms_num == 4) {
+    for (size_t i = 0; i < input->shape_size_; ++i) {
+      out_shape[i] = input->shape_[i];
+    }
+    SetShapeArray(output, out_shape, input->shape_size_);
+    return NNACL_OK;
+  }
+  const int nchw2nhwc[4] = {0, 2, 3, 1};
+  const int nhwc2nchw[4] = {0, 3, 1, 2};
+  if (perms_num == 4) {
+    if (input->format_ == NCHW && CheckPermTransFormat(perm, nchw2nhwc, perms_num)) {
+      output->format_ = NHWC;
+    } else if (input->format_ == NHWC && CheckPermTransFormat(perm, nhwc2nchw, perms_num)) {
+      output->format_ = NCHW;
+    }
+  }
   size_t out_shape_size = perm_size;
   output->shape_size_ = perm_size;
   for (size_t i = 0; i < perm_size; ++i) {
