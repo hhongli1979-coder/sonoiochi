@@ -39,7 +39,7 @@ abstract::ShapePtr AudioSpectrogramInferShape(const PrimitivePtr &primitive,
       audio_spectrogram_prim->get_window_size(); }
   if (audio_spectrogram_prim->get_stride() < 1) { MS_LOG(ERROR) << "stride must be positive, now is " <<
       audio_spectrogram_prim->get_stride(); }
-  std::vector<int64_t> infer_shape(3);
+  std::vector<int64_t> infer_shape;
   infer_shape.push_back(input_shape[1]);
   int64_t sample_sub_window = input_shape[0] - audio_spectrogram_prim->get_window_size();
   infer_shape.push_back(sample_sub_window < 0 ? 0 : 1 + sample_sub_window / audio_spectrogram_prim->get_stride());
