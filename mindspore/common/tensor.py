@@ -60,16 +60,13 @@ class Tensor(Tensor_):
         >>> assert t2.dtype == mindspore.float64
     """
 
-    def __init__(self, input_data=None, dtype=None, shape=None, init=None):
+    def __init__(self, input_data, dtype=None, shape=None):
         # If input data is numpy number, convert it to np array
         if isinstance(input_data, np_types):
             input_data = np.array(input_data)
 
-        if ((input_data is not None and init is None) or (input_data is None and init is not None)) is False:
-            raise TypeError("input_data and init can not be None at the same time.")
-
         # If input_data is tuple/list/numpy.ndarray, it's support in check_type method.
-        if init is None:
+        if isinstance(input_data, (Tensor_, np.ndarray, list, tuple, float, int, bool)):
             validator.check_value_type('input_data', input_data, (Tensor_, np.ndarray, list, tuple, float, int, bool),
                                        'Tensor')
             valid_dtypes = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64,
@@ -93,11 +90,11 @@ class Tensor(Tensor_):
         else:
             Tensor_.__init__(self, dtype, shape)
         self._virtual_flag = False
-        self.init = init
+        self.input_data = input_data
 
     def __deepcopy__(self, memodict):
         new_obj = Tensor(self)
-        new_obj.init = self.init
+        new_obj.input_data = self.input_data
         new_obj._virtual_flag = self._virtual_flag # pylint:disable=w0212
         return new_obj
 
@@ -265,7 +262,7 @@ class Tensor(Tensor_):
     @property
     def has_init(self):
         """tensor is inited."""
-        return self.init is not None
+        return not isinstance(self.input_data, (Tensor_, np.ndarray, list, tuple, float, int, bool))
 
     @property
     def virtual_flag(self):
@@ -397,8 +394,9 @@ class Tensor(Tensor_):
             opt_shard_group(str): Optimizer shard group which is used in auto or semi auto parallel mode
                 to get one shard of a parameter's slice.
         """
-        if self.init is None:
-            raise TypeError("init_data must be set Tensor.init, init can't be None")
+        if not isinstance(self.input_data, (Tensor, np.ndarray, list, tuple, float, int, bool)):
+            raise TypeError("init_data must be set Tensor.input_data, input_data should be\
+                numbers.Number, str, Initializer")
 
         if shape is None:
             shape = self.shape
@@ -414,7 +412,7 @@ class Tensor(Tensor_):
             '''set and restore seed'''
 
             def __init__(self, init):
-                self.init = init
+                self.input_data = init
                 from .seed import get_seed
                 global_seed = get_seed()
                 self._np_seed = np.random.get_state()[1][0]
@@ -431,7 +429,7 @@ class Tensor(Tensor_):
                     np.random.seed(self._np_seed)
                     self.init.seed, _ = self.seed
 
-        with seed_context(self.init):
+        with seed_context(self.input_data):
             self.init(arr)
         data = np.array(arr)
         if opt_shard_group:
