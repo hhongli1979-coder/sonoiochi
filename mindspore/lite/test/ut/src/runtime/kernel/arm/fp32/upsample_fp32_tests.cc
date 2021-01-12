@@ -20,7 +20,6 @@
 #include "mindspore/lite/src/tensor.h"
 #include "nnacl/upsample_parameter.h"
 #include "schema/ops_generated.h"
-#include "src/ops/upsample.h"
 using mindspore::schema::Format_NHWC;
 
 namespace mindspore {
@@ -45,14 +44,12 @@ class TestUpsampleFp32 : public mindspore::CommonTest {
   lite::InnerContext ctx_ = lite::InnerContext();
   kernel::KernelCreator creator_ = nullptr;
   kernel::LiteKernel *kernel_ = nullptr;
-  lite::Upsample *upsample_ = nullptr;
 };
 
 void TestUpsampleFp32::TearDown() {
   in_tensor_.set_data(nullptr);
   scale_tensor_.set_data(nullptr);
   out_tensor_.set_data(nullptr);
-  delete upsample_;
   delete kernel_;
 }
 
@@ -67,8 +64,8 @@ void TestUpsampleFp32::Prepare(const std::vector<int> &input_shape, float *input
   scale_tensor_.set_shape({4});
   out_tensor_.set_data_type(kNumberTypeFloat32);
   out_tensor_.set_data(output_data);
-  upsample_ = new (std::nothrow) lite::Upsample;
-  upsample_->InferShape(inputs_, outputs_);
+  // upsample_ = new (std::nothrow) lite::Upsample;
+  // upsample_->InferShape(inputs_, outputs_);
   param_ = reinterpret_cast<UpsampleParameter *>(malloc(sizeof(UpsampleParameter)));
   param_->method_ = static_cast<int>(method);
   desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_Upsample};

@@ -90,12 +90,12 @@
 // #include "src/ops/squared_difference.h"
 // #include "src/ops/ceil.h"
 // #include "src/ops/round.h"
-#include "src/ops/return.h"
+// #include "src/ops/return.h"
 // #include "src/ops/where.h"
 // #include "src/ops/dequant.h"
 // #include "src/ops/make_tuple.h"
 // #include "src/ops/quant.h"
-#include "src/ops/tuple_get_item.h"
+// #include "src/ops/tuple_get_item.h"
 // #include "src/ops/l2_norm.h"
 // #include "src/ops/neg.h"
 // #include "src/ops/dropout.h"
@@ -413,50 +413,56 @@ schema::QuantType PrimitiveC::quant_type() const { return quant_type_; }
 */
 std::shared_ptr<PrimitiveC> GetReturnPrim() {
   auto return_primitiveT = new (std::nothrow) schema::PrimitiveT;
-  if (return_primitiveT == nullptr) {
-    MS_LOG(ERROR) << "new PrimitiveT failed";
-    return nullptr;
-  }
-  return_primitiveT->value.type = schema::PrimitiveType_Return;
-  return_primitiveT->value.value = new (std::nothrow) schema::ReturnT;
-  if (return_primitiveT->value.value == nullptr) {
-    MS_LOG(ERROR) << "new ReturnT failed";
-    delete (return_primitiveT);
-    return nullptr;
-  }
-  return std::make_shared<Return>(return_primitiveT);
+  // if (return_primitiveT == nullptr) {
+  //   MS_LOG(ERROR) << "new PrimitiveT failed";
+  //   return nullptr;
+  // }
+  // return_primitiveT->value.type = schema::PrimitiveType_Return;
+  // return_primitiveT->value.value = new (std::nothrow) schema::ReturnT;
+  // if (return_primitiveT->value.value == nullptr) {
+  //   MS_LOG(ERROR) << "new ReturnT failed";
+  //   delete (return_primitiveT);
+  //   return nullptr;
+  // }
+  // return std::make_shared<Return>(return_primitiveT);
+
+  return std::make_shared<PrimitiveC>(return_primitiveT);
 }
 
-// std::shared_ptr<PrimitiveC> GetMakeTuplePrim() {
-//   auto make_tuple_primitiveT = new (std::nothrow) schema::PrimitiveT;
-//   if (make_tuple_primitiveT == nullptr) {
-//     MS_LOG(ERROR) << "new PrimitiveT failed";
-//     return nullptr;
-//   }
-//   make_tuple_primitiveT->value.type = schema::PrimitiveType_MakeTuple;
-//   make_tuple_primitiveT->value.value = new (std::nothrow) schema::MakeTupleT;
-//   if (make_tuple_primitiveT->value.value == nullptr) {
-//     MS_LOG(ERROR) << "new MakeTupleT failed";
-//     delete (make_tuple_primitiveT);
-//     return nullptr;
-//   }
-//   return std::make_shared<MakeTuple>(make_tuple_primitiveT);
-// }
+std::shared_ptr<PrimitiveC> GetMakeTuplePrim() {
+  auto make_tuple_primitiveT = new (std::nothrow) schema::PrimitiveT;
+  // if (make_tuple_primitiveT == nullptr) {
+  //   MS_LOG(ERROR) << "new PrimitiveT failed";
+  //   return nullptr;
+  // }
+  // make_tuple_primitiveT->value.type = schema::PrimitiveType_MakeTuple;
+  // make_tuple_primitiveT->value.value = new (std::nothrow) schema::MakeTupleT;
+  // if (make_tuple_primitiveT->value.value == nullptr) {
+  //   MS_LOG(ERROR) << "new MakeTupleT failed";
+  //   delete (make_tuple_primitiveT);
+  //   return nullptr;
+  // }
+  // return std::make_shared<MakeTuple>(make_tuple_primitiveT);
+
+  return std::make_shared<PrimitiveC>(make_tuple_primitiveT);
+}
 
 std::shared_ptr<PrimitiveC> GetTupleGetItemPrim() {
   auto tuple_get_item_primitiveT = new (std::nothrow) schema::PrimitiveT();
-  if (tuple_get_item_primitiveT == nullptr) {
-    MS_LOG(ERROR) << "new PrimitiveT failed";
-    return nullptr;
-  }
-  tuple_get_item_primitiveT->value.type = schema::PrimitiveType_TupleGetItem;
-  tuple_get_item_primitiveT->value.value = new (std::nothrow) schema::TupleGetItemT;
-  if (tuple_get_item_primitiveT->value.value == nullptr) {
-    MS_LOG(ERROR) << "new TupleGetItemT failed";
-    delete (tuple_get_item_primitiveT);
-    return nullptr;
-  }
-  return std::make_shared<TupleGetItem>(tuple_get_item_primitiveT);
+  // if (tuple_get_item_primitiveT == nullptr) {
+  //   MS_LOG(ERROR) << "new PrimitiveT failed";
+  //   return nullptr;
+  // }
+  // tuple_get_item_primitiveT->value.type = schema::PrimitiveType_TupleGetItem;
+  // tuple_get_item_primitiveT->value.value = new (std::nothrow) schema::TupleGetItemT;
+  // if (tuple_get_item_primitiveT->value.value == nullptr) {
+  //   MS_LOG(ERROR) << "new TupleGetItemT failed";
+  //   delete (tuple_get_item_primitiveT);
+  //   return nullptr;
+  // }
+  // return std::make_shared<TupleGetItem>(tuple_get_item_primitiveT);
+
+  return std::make_shared<PrimitiveC>(tuple_get_item_primitiveT);
 }
 
 template <typename T, typename = std::enable_if<std::is_base_of<PrimitiveC, T>::value>>
