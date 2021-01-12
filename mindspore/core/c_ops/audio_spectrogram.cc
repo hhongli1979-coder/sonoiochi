@@ -45,6 +45,7 @@ abstract::ShapePtr AudioSpectrogramInferShape(const PrimitivePtr &primitive,
   infer_shape.push_back(sample_sub_window < 0 ? 0 : 1 + sample_sub_window / audio_spectrogram_prim->get_stride());
   int64_t fft_length = audio_spectrogram_prim->GetFftLength(audio_spectrogram_prim->get_window_size());
   infer_shape.push_back(fft_length / 2 + 1);
+  MS_LOG(ERROR) << infer_shape;
   return std::make_shared<abstract::Shape>(infer_shape);
 }
 
@@ -52,8 +53,12 @@ TypePtr AudioSpectrogramInferType(const PrimitivePtr &prim, const std::vector<Ab
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto infer_type = input_args[0]->BuildType()->type_id();
-  return TypeIdToType(infer_type);
+  auto infer_type = input_args[0]->BuildType();
+  auto tensor_type = infer_type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto data_type = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(data_type);
+  return data_type;
 }
 }  // namespace
 
