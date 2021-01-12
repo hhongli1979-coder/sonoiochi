@@ -26,14 +26,18 @@ abstract::ShapePtr CustomNormalizeInferShape(const PrimitivePtr &primitive,
   auto custom_normalize_prim = primitive->cast<PrimCustomNormalizePtr>();
   MS_EXCEPTION_IF_NULL(custom_normalize_prim);
   auto prim_name = custom_normalize_prim->name();
+  MS_EXCEPTION_IF_NULL(input_args[0]);
   MS_EXCEPTION_IF_NULL(input_args[0]->BuildShape());
   auto input_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
+  if (input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->data_c() == nullptr) {
+    MS_LOG(ERROR) << "Do infer shape in runtime."; }
   std::vector<int64_t> infer_shape;
-  if (input_shape[0] == 0) {
+  auto string_num = reinterpret_cast<int64_t *>(input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->data_c());
+  if (*string_num == 0) {
     infer_shape.push_back(1);
   } else {
-    infer_shape.push_back(input_shape[0]);
+    infer_shape.push_back(*string_num);
   }
   return std::make_shared<abstract::Shape>(infer_shape);
 }
@@ -42,8 +46,12 @@ TypePtr CustomNormalizeInferType(const PrimitivePtr &prim, const std::vector<Abs
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto infer_type = input_args[0]->BuildType()->type_id();
-  return TypeIdToType(infer_type);
+  auto infer_type = input_args[0]->BuildType();
+  auto tensor_type = infer_type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto data_type = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(data_type);
+  return data_type;
 }
 }  // namespace
 
