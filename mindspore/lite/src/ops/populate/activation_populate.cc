@@ -30,10 +30,11 @@ OpParameter *PopulateRelu6Parameter(const void *prim) {
   memset(act_param, 0, sizeof(ActivationParameter));
   auto primitive = static_cast<const schema::Primitive *>(prim);
   act_param->op_parameter_.type_ = primitive->value_type();
-  act_param->type_ = 3;
-  act_param->alpha_ = 0.2;
-  act_param->min_val_ = -1.0;
-  act_param->max_val_ = 1.0;
+  auto acti_prim = primitive->value_as_Activation();
+  act_param->type_ = static_cast<int>(acti_prim->activation_type());
+  act_param->alpha_ = acti_prim->alpha();
+  act_param->min_val_ = acti_prim->min_val();
+  act_param->max_val_ = acti_prim->max_val();
   return reinterpret_cast<OpParameter *>(act_param);
 }
 }  // namespace
