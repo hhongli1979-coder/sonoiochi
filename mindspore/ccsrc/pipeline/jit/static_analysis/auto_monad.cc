@@ -17,6 +17,7 @@
 #include "pipeline/jit/static_analysis/auto_monad.h"
 #include <set>
 #include <map>
+#include <list>
 #include <unordered_map>
 #include <vector>
 #include <stack>
@@ -290,8 +291,38 @@ class SideEffectFinder {
   void Run() {
     // To handle recursive calls, we generate SCC map before search.
     GenerateSccMap();
+    // Update order list to include outer cnodes.
+    UpdateOrderLists();
     // Find side effects by DFS from the top graph.
     (void)GetEffectInfo(root_);
+  }
+
+  void UpdateOrderLists() {
+    // Some cnodes used in current func graph but belong to other func graph, we have to
+    // insert them into order list so that we can handle side effects for them.
+    UpdateOrderList(root_);
+    for (auto &fg : root_->func_graphs_used_total()) {
+      UpdateOrderList(fg);
+    }
+  }
+
+  static void UpdateOrderList(const FuncGraphPtr &func_graph) {
+    std::list<CNodePtr> new_order_list;
+    const auto &order_list = func_graph->order_list();
+    for (auto &cnode : order_list) {
+      PushToOrderList(func_graph, cnode, &new_order_list);
+    }
+    func_graph->set_order_list(std::move(new_order_list));
+  }
+
+  static void PushToOrderList(const FuncGraphPtr &fg, const CNodePtr &cnode, std::list<CNodePtr> *new_order_list) {
+    for (auto &input : cnode->inputs()) {
+      auto input_cnode = dyn_cast<CNode>(input);
+      if (input_cnode != nullptr && input_cnode->func_graph() != fg) {
+        PushToOrderList(fg, input_cnode, new_order_list);
+      }
+    }
+    new_order_list->push_back(cnode);
   }
 
   // Generate SCC map by SccFinder.
@@ -954,21 +985,47 @@ class AutoMonadConverter {
     // Check all cnodes in order list.
     for (auto &cnode : func_graph_->order_list()) {
       auto &info = GetEffectInfo(cnode);
-      // Handle cnode with memory side effects.
-      if (info.memory) {
-        HandleMemoryEffects(cnode, update_state);
-      } else if (info.load) {
-        // If no memory side effects, handle load if need.
-        HandleLoad(cnode, update_state);
+      if (cnode->func_graph() != func_graph_) {
+        // Handle outer cnode.
+        HandleOuterNode(cnode, info);
+      } else {
+        // Handle cnode with memory side effects.
+        if (info.memory) {
+          HandleMemoryEffects(cnode, update_state);
+        } else if (info.load) {
+          // If no memory side effects, handle load if need.
+          HandleLoad(cnode, update_state);
+        }
+        // Handle cnode with IO side effects.
+        if (info.io) {
+          HandleIoEffects(cnode, update_state);
+        }
       }
-      // Handle cnode with IO side effects.
-      if (info.io) {
-        HandleIoEffects(cnode, update_state);
-      }
+      cnode->SetEffectHandled(true);
     }
     // Insert Depend nodes for states if required.
     if (update_state) {
       InsertStateDepends();
+    }
+  }
+
+  void HandleOuterNode(const CNodePtr &cnode, const EffectInfo &info) {
+    if (info.memory || info.load) {
+      (void)GetUniverse();
+      bool load_with_primitive = (info.load && IsPrimitiveCNode(cnode));
+      if (!cnode->IsEffectHandled() && !load_with_primitive) {
+        auto u = NewValueNode(kUMonad);
+        u->set_abstract(kUMonad->ToAbstract());
+        cnode->add_input(u);
+      }
+    }
+    if (info.io) {
+      (void)GetIoState();
+      if (!cnode->IsEffectHandled()) {
+        auto io = NewValueNode(kIOMonad);
+        io->set_abstract(kIOMonad->ToAbstract());
+        cnode->add_input(io);
+      }
     }
   }
 
