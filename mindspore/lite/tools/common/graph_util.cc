@@ -389,7 +389,8 @@ STATUS ReplaceTensorOfNode(schema::MetaGraphT *graphT, uint32_t nodeIdx, uint32_
 }
 
 NodeIter InsertNode(schema::MetaGraphT *graphT, uint32_t existNodeIdx, InsertPlace place, size_t inoutIndex,
-                    std::unique_ptr<CNodeT> toAddNode, STATUS *errorCode, const OpDefCopyer &opDefCopyer) {
+                    std::unique_ptr<CNodeT> toAddNode, STATUS *errorCode, int *insert_num,
+                    const OpDefCopyer &opDefCopyer) {
   MS_ASSERT(graphT != nullptr);
   MS_ASSERT(errorCode != nullptr);
   if (existNodeIdx >= graphT->nodes.size()) {
@@ -399,17 +400,20 @@ NodeIter InsertNode(schema::MetaGraphT *graphT, uint32_t existNodeIdx, InsertPla
   auto node_iter = graphT->nodes.begin() + existNodeIdx;
   MS_ASSERT(node_iter != graphT->nodes.begin());
   MS_ASSERT((*node_iter) != nullptr);
-  return InsertNode(graphT, node_iter, place, inoutIndex, std::move(toAddNode), errorCode);
+  return InsertNode(graphT, node_iter, place, inoutIndex, std::move(toAddNode), errorCode, insert_num);
 }
 
 NodeIter InsertNode(schema::MetaGraphT *graphT, NodeIter existNodeIter, InsertPlace place, size_t inoutIndexIdx,
-                    std::unique_ptr<CNodeT> toAddNode, STATUS *errorCode, const OpDefCopyer &opDefCopyer) {
+                    std::unique_ptr<CNodeT> toAddNode, STATUS *errorCode, int *insert_num,
+                    const OpDefCopyer &opDefCopyer) {
   MS_ASSERT(graphT != nullptr);
   MS_ASSERT(errorCode != nullptr);
   if (place == kBefore) {
-    return InsertNodeBefore(graphT, existNodeIter, inoutIndexIdx, std::move(toAddNode), errorCode, opDefCopyer);
+    return InsertNodeBefore(graphT, existNodeIter, inoutIndexIdx, std::move(toAddNode), errorCode, insert_num,
+                            opDefCopyer);
   } else if (place == kAfter) {
-    return InsertNodeAfter(graphT, existNodeIter, inoutIndexIdx, std::move(toAddNode), errorCode, opDefCopyer);
+    return InsertNodeAfter(graphT, existNodeIter, inoutIndexIdx, std::move(toAddNode), errorCode, insert_num,
+                           opDefCopyer);
   } else {
     MS_LOG(ERROR) << "Invalid InsertPlace : " << place;
     return graphT->nodes.end();
@@ -417,7 +421,8 @@ NodeIter InsertNode(schema::MetaGraphT *graphT, NodeIter existNodeIter, InsertPl
 }
 
 NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, size_t inputIndexIdx,
-                          std::unique_ptr<CNodeT> toAddNodeIn, STATUS *errorCode, const OpDefCopyer &opDefCopyer) {
+                          std::unique_ptr<CNodeT> toAddNodeIn, STATUS *errorCode, int *insert_num,
+                          const OpDefCopyer &opDefCopyer) {
   MS_ASSERT(graphT != nullptr);
   MS_ASSERT(errorCode != nullptr);
   auto &existNode = *existNodeIter;
@@ -472,6 +477,7 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
     }
     existNodeIter = graphT->nodes.insert(existNodeIter, std::move(toAddNode));
     existNodeIter++;
+    *insert_num = 1;
   } else {
     std::vector<std::unique_ptr<CNodeT>> toAddNodes;
     for (size_t i = 0; i < preNodeIdxes.size(); i++) {
@@ -521,6 +527,7 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
     for (auto &toAddNode : toAddNodes) {
       existNodeIter = graphT->nodes.insert(existNodeIter, std::move(toAddNode));
       existNodeIter++;
+      *insert_num += 1;
     }
   }
   *errorCode = RET_OK;
@@ -528,7 +535,7 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
 }
 
 NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, size_t outputIndexIdx,
-                         std::unique_ptr<schema::CNodeT> toAddNodeIn, STATUS *errorCode,
+                         std::unique_ptr<schema::CNodeT> toAddNodeIn, STATUS *errorCode, int *insert_num,
                          const OpDefCopyer &opDefCopyer) {
   MS_ASSERT(graphT != nullptr);
   MS_ASSERT(errorCode != nullptr);
@@ -582,6 +589,7 @@ NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, siz
     }
     existNodeIter = graphT->nodes.insert(existNodeIter, std::move(toAddNode));
     existNodeIter++;
+    *insert_num = 1;
   } else {
     std::vector<std::unique_ptr<schema::CNodeT>> toAddNodes;
     int i = 0;
@@ -659,6 +667,7 @@ NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, siz
     for (auto &toAddNode : toAddNodes) {
       existNodeIter = graphT->nodes.insert(existNodeIter, std::move(toAddNode));
       existNodeIter++;
+      *insert_num += 1;
     }
   }
   *errorCode = RET_OK;
