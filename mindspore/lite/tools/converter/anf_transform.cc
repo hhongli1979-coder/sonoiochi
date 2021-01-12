@@ -43,7 +43,7 @@
 #include "tools/optimizer/graph/unused_cast_node_remove_pass.h"
 // #include "tools/optimizer/graph/infershape_pass.h"
 // #include "tools/optimizer/graph/slice_prepose_pass.h"
-#include "tools/optimizer/graph/while_pass.h"
+// #include "tools/optimizer/graph/while_pass.h"
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/weight_quantizer.h"

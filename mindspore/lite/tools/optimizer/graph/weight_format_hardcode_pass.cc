@@ -61,7 +61,7 @@ lite::STATUS WeightFormatHardCodePass::HardCodeONNX(const AnfNodePtr &conv_node,
     MS_LOG(ERROR) << "Invalid anfnode, which don't have primitive.";
     return lite::RET_ERROR;
   }
-  bool is_depth_wise = prim->GetAttr(isDepthWise) != nullptr ? GetValue<bool>(prim->GetAttr(isDepthWise)) : false;
+  bool is_depth_wise = prim->GetAttr(isDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(isDepthWise));
   switch (this->quant_type) {
     case QuantType_AwareTraining: {
       // sum up from current onnx quant models
@@ -110,13 +110,21 @@ lite::STATUS WeightFormatHardCodePass::HardCodeMS(const AnfNodePtr &conv_node,
                                                   const ParamValueLitePtr &param_value) const {
   MS_ASSERT(conv_cnode != nullptr);
   MS_ASSERT(param_value != nullptr);
+  auto prim = GetValueNode<PrimitivePtr>(conv_node);
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Invalid anfnode, which don't have primitive.";
+    return lite::RET_ERROR;
+  }
+  bool is_depth_wise = prim->GetAttr(isDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(isDepthWise));
   auto weight_node = conv_node->cast<CNodePtr>()->input(kConvWeightIndex);
   switch (this->quant_type) {
     case QuantType_AwareTraining: {
       if (CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion)) {
-        param_value->set_format(schema::Format::Format_KCHW);
-      } else if (CheckPrimitiveType(conv_node, prim::kPrimDepthWiseConv2DFusion)) {
-        param_value->set_format(schema::Format::Format_CKHW);
+        if (!is_depth_wise) {
+          param_value->set_format(schema::Format::Format_KCHW);
+        } else {
+          param_value->set_format(schema::Format::Format_CKHW);
+        }
       } else {
         param_value->set_format(schema::Format::Format_KCHW);
       }
@@ -126,16 +134,20 @@ lite::STATUS WeightFormatHardCodePass::HardCodeMS(const AnfNodePtr &conv_node,
     case QuantType_QUANT_NONE: {
       // sum up from current ms quant models
       if (CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion)) {
-        param_value->set_format(schema::Format::Format_KCHW);
-      } else if (CheckPrimitiveType(conv_node, prim::kPrimDepthWiseConv2DFusion)) {
-        // the format should be set to KCHW while the weight is output of constfolding .
-        if (weight_node->fullname_with_scope().find("constfold") == weight_node->fullname_with_scope().npos) {
-          param_value->set_format(schema::Format::Format_CKHW);
+        if (!is_depth_wise) {
+          param_value->set_format(schema::Format::Format_KCHW);
+        } else {
+          // the format should be set to KCHW while the weight is output of constfolding .
+          if (weight_node->fullname_with_scope().find("constfold") == weight_node->fullname_with_scope().npos) {
+            param_value->set_format(schema::Format::Format_CKHW);
+          }
         }
-      } else if (CheckPrimitiveType(conv_node, prim::kPrimDepthWiseConv2DTransposeFusion)) {
-        param_value->set_format(schema::Format::Format_CKHW);
       } else if (CheckPrimitiveType(conv_node, prim::kPrimConv2dTransposeFusion)) {
-        param_value->set_format(schema::Format::Format_KCHW);
+        if (is_depth_wise) {
+          param_value->set_format(schema::Format::Format_CKHW);
+        } else {
+          param_value->set_format(schema::Format::Format_KCHW);
+        }
 #ifdef SUPPORT_TRAIN
       } else if (CheckPrimitiveType(conv_node, prim::kPrimConv2DBackpropInput)) {
         param_value->set_format(schema::Format::Format_KCHW);
@@ -163,7 +175,7 @@ lite::STATUS WeightFormatHardCodePass::HardCodeTFLITE(const AnfNodePtr &conv_nod
     MS_LOG(ERROR) << "Invalid anfnode, which don't have primitive.";
     return lite::RET_ERROR;
   }
-  bool is_depth_wise = prim->GetAttr(isDepthWise) != nullptr ? GetValue<bool>(prim->GetAttr(isDepthWise)) : false;
+  bool is_depth_wise = prim->GetAttr(isDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(isDepthWise));
   switch (this->quant_type) {
     case QuantType_AwareTraining:
     case QuantType_PostTraining:
@@ -230,19 +242,19 @@ bool WeightFormatHardCodePass::Run(const FuncGraphPtr &graph) {
     lite::STATUS status;
     switch (fmk_type) {
       case FmkType_CAFFE:
-        status = HardCodeCAFFE(node, param_value);
+        status = HardCodeCAFFE(conv_cnode->input(0), param_value);
         break;
       case FmkType_TFLITE:
-        status = HardCodeTFLITE(node, param_value);
+        status = HardCodeTFLITE(conv_cnode->input(0), param_value);
         break;
       case FmkType_TF:
-        status = HardCodeTF(node, param_value);
+        status = HardCodeTF(conv_cnode->input(0), param_value);
         break;
       case FmkType_ONNX:
-        status = HardCodeONNX(node, param_value);
+        status = HardCodeONNX(conv_cnode->input(0), param_value);
         break;
       case FmkType_MS:
-        status = HardCodeMS(node, param_value);
+        status = HardCodeMS(conv_cnode->input(0), param_value);
         break;
       default:
         MS_LOG(ERROR) << "Unsupported fmkType: " << fmk_type << ", node: " << node->fullname_with_scope();
