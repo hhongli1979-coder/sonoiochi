@@ -1345,7 +1345,7 @@ bool AnfRuntimeAlgorithm::IsScalarOutput(const CNodePtr &cnode, size_t index) {
   return shape.size() == kShape1dDims && shape[0] == 1;
 }
 
-void AnfRuntimeAlgorithm::ReorderExecList(NotNull<std::vector<CNodePtr> *> node_list) {
+void AnfRuntimeAlgorithm::ReorderOptimizerExecList(NotNull<std::vector<CNodePtr> *> node_list) {
   std::vector<CNodePtr> all_opt_list;
   std::vector<CNodePtr> non_opt_list;
   std::vector<CNodePtr> trans_list;
@@ -1418,6 +1418,23 @@ void AnfRuntimeAlgorithm::ReorderExecList(NotNull<std::vector<CNodePtr> *> node_
   std::copy(transpose_list.begin(), transpose_list.end(), std::back_inserter(*node_list));
   std::copy(trans_list.begin(), trans_list.end(), std::back_inserter(*node_list));
   std::copy(cast_list.begin(), cast_list.end(), std::back_inserter(*node_list));
+}
+
+void AnfRuntimeAlgorithm::ReorderPosteriorExecList(NotNull<std::vector<CNodePtr> *> node_list) {
+  std::vector<CNodePtr> ordinary_node_list;
+  std::vector<CNodePtr> posterior_node_list;
+
+  for (const auto &node : *node_list) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (kPosteriorOperatorSet.find(AnfAlgo::GetCNodeName(node)) != kPosteriorOperatorSet.end()) {
+      posterior_node_list.emplace_back(node);
+    } else {
+      ordinary_node_list.emplace_back(node);
+    }
+  }
+  node_list->clear();
+  std::copy(ordinary_node_list.begin(), ordinary_node_list.end(), std::back_inserter(*node_list));
+  std::copy(posterior_node_list.begin(), posterior_node_list.end(), std::back_inserter(*node_list));
 }
 
 TypeId AnfRuntimeAlgorithm::GetCNodeOutputPrecision(const AnfNodePtr &node) {
