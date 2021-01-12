@@ -34,15 +34,18 @@ abstract::ShapePtr AudioSpectrogramInferShape(const PrimitivePtr &primitive,
   auto prim_name = audio_spectrogram_prim->name();
   auto input_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
-  if (input_shape.size() != 2) {
-    MS_LOG(ERROR) << "input shape is error, which need to be 2 dimensions";
-  }
+  if (input_shape.size() != 2) { MS_LOG(ERROR) << "input shape is error, which need to be 2 dimensions"; }
+  if (audio_spectrogram_prim->get_window_size() < 2) { MS_LOG(ERROR) << "window size is too short, now is " <<
+      audio_spectrogram_prim->get_window_size(); }
+  if (audio_spectrogram_prim->get_stride() < 1) { MS_LOG(ERROR) << "stride must be positive, now is " <<
+      audio_spectrogram_prim->get_stride(); }
   std::vector<int64_t> infer_shape;
   infer_shape.push_back(input_shape[1]);
   int64_t sample_sub_window = input_shape[0] - audio_spectrogram_prim->get_window_size();
   infer_shape.push_back(sample_sub_window < 0 ? 0 : 1 + sample_sub_window / audio_spectrogram_prim->get_stride());
   int64_t fft_length = audio_spectrogram_prim->GetFftLength(audio_spectrogram_prim->get_window_size());
   infer_shape.push_back(fft_length / 2 + 1);
+  MS_LOG(ERROR) << infer_shape;
   return std::make_shared<abstract::Shape>(infer_shape);
 }
 
@@ -50,8 +53,12 @@ TypePtr AudioSpectrogramInferType(const PrimitivePtr &prim, const std::vector<Ab
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto infer_type = input_args[0]->BuildType()->type_id();
-  return TypeIdToType(infer_type);
+  auto infer_type = input_args[0]->BuildType();
+  auto tensor_type = infer_type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto data_type = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(data_type);
+  return data_type;
 }
 }  // namespace
 

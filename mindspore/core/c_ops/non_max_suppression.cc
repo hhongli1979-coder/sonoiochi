@@ -19,30 +19,6 @@
 #include "c_ops/non_max_suppression.h"
 
 namespace mindspore {
-namespace {
-abstract::ShapePtr NonMaxSuppressionInferShape(const PrimitivePtr &primitive,
-                                               const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto non_max_suppression_prim = primitive->cast<PrimNonMaxSuppressionPtr>();
-  MS_EXCEPTION_IF_NULL(non_max_suppression_prim);
-  auto prim_name = non_max_suppression_prim->name();
-  MS_EXCEPTION_IF_NULL(input_args[0]->BuildShape());
-  auto infer_shape =
-    CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
-  return std::make_shared<abstract::Shape>(infer_shape);
-}
-
-TypePtr NonMaxSuppressionInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  const std::set<TypeId> valid_types = {kNumberTypeInt32};
-  std::map<std::string, TypePtr> types;
-  types.emplace("x_shape", input_args[0]->BuildType());
-  auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
-  return TypeIdToType(infer_type);
-}
-}  // namespace
 
 void NonMaxSuppression::set_center_point_box(const int64_t center_point_box) {
   AddAttr(kCenterPointBox, MakeValue(center_point_box));
@@ -55,8 +31,12 @@ void NonMaxSuppression::Init(const int64_t center_point_box) { this->set_center_
 
 AbstractBasePtr NonMaxSuppressionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(NonMaxSuppressionInferType(primitive, input_args),
-                                                    NonMaxSuppressionInferShape(primitive, input_args)->shape());
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto non_max_suppression_prim = primitive->cast<PrimNonMaxSuppressionPtr>();
+  MS_EXCEPTION_IF_NULL(non_max_suppression_prim);
+  auto prim_name = non_max_suppression_prim->name();
+  MS_LOG(INFO) << "NonMaxSuppression infer shape in runtime.";
+  return std::make_shared<abstract::AbstractTensor>(TypeIdToType(kNumberTypeInt32), std::vector<int64_t>{});
 }
 
 REGISTER_PRIMITIVE_EVAL_IMPL(NonMaxSuppression, prim::kPrimNonMaxSuppression, NonMaxSuppressionInfer);
