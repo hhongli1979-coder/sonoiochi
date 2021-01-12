@@ -80,7 +80,12 @@ void ArithmeticSelfOpenCLKernel::SetGlobalLocal() {
 }
 
 int ArithmeticSelfOpenCLKernel::Prepare() {
-  std::string kernel_name = "ArithmeticSelf_Element" + std::string(schema::EnumNamePrimitiveType(Type())) + "_NHWC4";
+  std::string kernel_name = "ArithmeticSelf_Element";
+  if (Type() == schema::PrimitiveType_ExpFusion) {
+    kernel_name += "Exp_NHWC4";
+  } else {
+    kernel_name += std::string(schema::EnumNamePrimitiveType(Type())) + "_NHWC4";
+  }
   MS_LOG(DEBUG) << "execute kernel name : " << kernel_name;
   std::string program_name = "ArithmeticSelf";
   ocl_runtime_->LoadSource(program_name, arithmeticself_source);

@@ -34,6 +34,9 @@ using mindspore::lite::opencl::MemType;
 using mindspore::schema::ActivationType_NO_ACTIVATION;
 using mindspore::schema::ActivationType_RELU;
 using mindspore::schema::ActivationType_RELU6;
+using mindspore::schema::EltwiseMode_MAXIMUM;
+using mindspore::schema::EltwiseMode_PROD;
+using mindspore::schema::EltwiseMode_SUM;
 using mindspore::schema::PrimitiveType_Eltwise;
 
 namespace mindspore::kernel {
@@ -50,6 +53,12 @@ int ArithmeticOpenCLKernel::CheckSpecs() {
   }
   if (!IsArithmetic(Type())) {
     MS_LOG(ERROR) << "UnSupported Operator: " << schema::EnumNamePrimitiveType(Type());
+    return RET_ERROR;
+  }
+  if (Type() == schema::PrimitiveType_Eltwise) {
+    auto mode = param->eltwise_mode_;
+    if (mode != EltwiseMode_PROD && mode != EltwiseMode_SUM && mode != EltwiseMode_MAXIMUM)
+      MS_LOG(ERROR) << "Eltwise mode not support, mode:" << mode;
     return RET_ERROR;
   }
   if (!(param->activation_type_ == ActivationType_NO_ACTIVATION || param->activation_type_ == ActivationType_RELU ||
@@ -182,7 +191,29 @@ int ArithmeticOpenCLKernel::Prepare() {
   auto *param = reinterpret_cast<const ArithmeticParameter *>(op_parameter_);
   element_flag_ = !param->broadcasting_;
   kernel_name_ = param->broadcasting_ ? "BroadcastNHWC4" : "Element";
-  kernel_name_ += schema::EnumNamePrimitiveType(Type());
+  switch (Type()) {
+    case PrimitiveType_MulFusion:
+      kernel_name_ += "Mul";
+    case PrimitiveType_AddFusion:
+      kernel_name_ += "Add";
+    case PrimitiveType_SubFusion:
+      kernel_name_ += "Sub";
+    case PrimitiveType_DivFusion:
+      kernel_name_ += "Div";
+    case PrimitiveType_Eltwise: {
+      auto mode = param->eltwise_mode_;
+      if (mode == EltwiseMode_PROD) {
+        kernel_name_ += "Mul";
+      } else if (mode == EltwiseMode_SUM) {
+        kernel_name_ += "Add";
+      } else if (mode == EltwiseMode_MAXIMUM) {
+        kernel_name_ += "Maximum";
+      }
+    }
+    default:
+      kernel_name_ += schema::EnumNamePrimitiveType(Type());
+  }
+
   if (param->activation_type_ == ActivationType_RELU) {
     activation_min_ = 0.f;
   } else if (param->activation_type_ == ActivationType_RELU6) {
