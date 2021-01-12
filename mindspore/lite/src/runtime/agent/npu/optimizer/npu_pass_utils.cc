@@ -15,7 +15,6 @@
  */
 
 #include "src/runtime/agent/npu/optimizer/npu_pass_utils.h"
-#include "src/ops/transpose.h"
 #include "nnacl/transpose.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/runtime/kernel/arm/fp32/transpose_fp32.h"
@@ -41,10 +40,11 @@ PrimitiveC *NPUPassUtils::CreateTransposePrimitive() {
     return nullptr;
   }
   memcpy(primitive_buf, buf, fbb.GetSize());
-  auto *primitive = PrimitiveC::NewPrimitiveC<Transpose>(flatbuffers::GetRoot<schema::Primitive>(primitive_buf));
+  // auto *primitive = PrimitiveC::NewPrimitiveC<Transpose>(flatbuffers::GetRoot<schema::Primitive>(primitive_buf));
   free(primitive_buf);
   fbb.Clear();
-  return primitive;
+  // return primitive;
+  return nullptr;
 }
 
 kernel::LiteKernel *NPUPassUtils::CreateNchw2NhwcKernel(const std::vector<Tensor *> &in_tensors,
