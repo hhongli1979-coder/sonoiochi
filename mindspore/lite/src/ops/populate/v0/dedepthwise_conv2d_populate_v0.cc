@@ -32,6 +32,8 @@ OpParameter *PopulateDeconvDwParameter(const void *prim) {
   memset(conv_param, 0, sizeof(ConvParameter));
   conv_param->op_parameter_.type_ = schema::PrimitiveType_Conv2dTransposeFusion;
 
+  conv_param->group_ = dedepthwise_conv2d_prim->channelIn();
+
   conv_param->kernel_h_ = dedepthwise_conv2d_prim->kernelH();
   conv_param->kernel_w_ = dedepthwise_conv2d_prim->kernelW();
   conv_param->stride_h_ = dedepthwise_conv2d_prim->strideH();
