@@ -32,6 +32,7 @@ OpParameter *PopulateStridedSliceParameterV0(const void *prim) {
   }
   memset(strided_slice_param, 0, sizeof(StridedSliceParameter));
   strided_slice_param->op_parameter_.type_ = schema::PrimitiveType_StridedSlice;
+
   auto begin = strided_slice_prim->begin();
   if (((size_t)begin->size()) > std::numeric_limits<size_t>::max() / sizeof(int)) {
     MS_LOG(ERROR) << "The value of begin.size() is too big";
@@ -53,7 +54,6 @@ OpParameter *PopulateStridedSliceParameterV0(const void *prim) {
     return nullptr;
   }
   memcpy(strided_slice_param->strides_, (stride->data()), stride->size() * sizeof(int));
-  // note: ndim, in_shape and in_shape_length_ should be caculated in infershape
   strided_slice_param->begins_mask_ = strided_slice_prim->beginMask();
   strided_slice_param->ends_mask_ = strided_slice_prim->endMask();
   strided_slice_param->ellipsisMask_ = strided_slice_prim->ellipsisMask();
