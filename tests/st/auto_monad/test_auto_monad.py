@@ -1306,7 +1306,7 @@ def check_keep_batchnorm_fp32_false(kwargs, level):
     return False
 
 
-def use_build_train_network_check_cast_num(network, level, input, label, cast_num, loss_flag=True, **kwargs):
+def use_build_train_network_check_cast_num(network, level, inputs, label, cast_num, loss_flag=True, **kwargs):
     diff_cast = 0
     if check_keep_batchnorm_fp32_false(kwargs, level):
         diff_cast += 8
@@ -1318,7 +1318,7 @@ def use_build_train_network_check_cast_num(network, level, input, label, cast_nu
 
     train_network = ms.amp.build_train_network(
         network, opt, loss, level=level, **kwargs)
-    out_me = train_network(input, label)
+    out_me = train_network(inputs, label)
     if context.get_context("mode") == 0:
         content = read_file()
         castnum = re.findall('Cast', content)
