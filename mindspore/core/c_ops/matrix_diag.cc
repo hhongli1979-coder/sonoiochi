@@ -41,8 +41,8 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   CheckAndConvertUtils::Check("assist's penultimate dimension", assist_shape[(int64_t)assist_shape.size() - 2], kEqual,
                               "assist's last dimension", assist_shape[(int64_t)assist_shape.size() - 1], prim_name);
 
-  auto x_end_dim = x_shape.size() - 1;
-  auto assist_end_dim = assist_shape.size() - 1;
+  int64_t x_end_dim = x_shape.size() - 1;
+  int64_t assist_end_dim = assist_shape.size() - 1;
   while (x_end_dim >= 0) {
     if (x_shape[x_end_dim] != 1) {
       CheckAndConvertUtils::Check("reverse x dim", x_shape[x_end_dim], kEqual, "reverse assist dim",
