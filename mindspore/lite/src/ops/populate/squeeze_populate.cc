@@ -30,6 +30,13 @@ OpParameter *PopulateSqueezeParameter(const void *prim) {
   memset(squeeze_param, 0, sizeof(SqueezeParameter));
   const schema::Primitive *primitive = static_cast<const schema::Primitive *>(prim);
   squeeze_param->op_parameter_.type_ = primitive->value_type();
+
+  auto squeeze_prim = primitive->value_as_Squeeze();
+  squeeze_param->axis_size_ = squeeze_prim->axis()->size();
+  for (size_t i = 0; i < squeeze_param->axis_size_; i++) {
+    squeeze_param->axises_[i] = *(squeeze_prim->axis()->begin() + i);
+  }
+
   return reinterpret_cast<OpParameter *>(squeeze_param);
 }
 }  // namespace

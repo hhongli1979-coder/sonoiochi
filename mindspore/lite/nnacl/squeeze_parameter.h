@@ -37,8 +37,8 @@ typedef struct SqueezeParameter {
   SqueezeQuantArg quant_arg;
   int thread_count_;
   int thread_id_;
-  int axises[8];
-  size_t axises_size;
+  int axises_[8];
+  size_t axis_size_;
 } SqueezeParameter;
 
 #endif  // MINDSPORE_LITE_NNACL_SQUEEZE_PARAMETER_H_

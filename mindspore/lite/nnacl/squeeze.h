@@ -19,13 +19,6 @@
 
 #include "nnacl/op_base.h"
 
-typedef struct SqueezeParameter {
-  // primitive parameter
-  OpParameter op_parameter_;
-  int axes_[8];
-  size_t axes_size_;
-} SqueezeParameter;
-
 #ifdef __cplusplus
 extern "C" {
 #endif
