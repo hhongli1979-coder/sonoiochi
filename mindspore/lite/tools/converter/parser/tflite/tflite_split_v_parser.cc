@@ -67,15 +67,15 @@ mindspore::PrimitiveC *TfliteSplitVParser::Parse(const std::unique_ptr<tflite::O
     MS_LOG(ERROR) << "buf_data is null";
     return nullptr;
   }
-  auto axis = *(reinterpret_cast<int64_t *>(axis_buf_data->data.data()));
+  auto axis = *(reinterpret_cast<int32_t *>(axis_buf_data->data.data()));
   if (axis < 0) {
     axis += tensor_shape.size();
   }
-  if (axis >= static_cast<int64_t>(tensor_shape.size())) {
+  if (axis >= static_cast<int32_t>(tensor_shape.size())) {
     MS_LOG(ERROR) << "axis value is too large";
     return nullptr;
   }
-  prim->set_axis(axis);
+  prim->set_axis(static_cast<int64_t>(axis));
 
   return prim;
 }
