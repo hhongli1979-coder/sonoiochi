@@ -25,6 +25,12 @@ from mindspore._checkparam import Validator as validator
 from mindspore.ops.primitive import constexpr
 
 
+@constexpr
+def _check_clip_value(min_value, max_value):
+    if min_value > max_value:
+        raise ValueError("'clip_value_min' needs to be less than or equal to 'clip_value_max'.")
+
+
 def clip_by_value(x, clip_value_min, clip_value_max):
     """
     Clips tensor values to a specified min and max.
@@ -59,6 +65,7 @@ def clip_by_value(x, clip_value_min, clip_value_max):
         [[ 5. 20.  5.  7.]
          [ 5. 11.  6. 20.]]
     """
+    _check_clip_value(clip_value_min, clip_value_max)
     min_op = P.Minimum()
     max_op = P.Maximum()
     x_min = min_op(x, clip_value_max)
