@@ -32,7 +32,7 @@ class Abs : public PrimitiveC {
   MS_DECLARE_PARENT(Abs, PrimitiveC);
   void Init() {}
 };
-AbstractBasePtr TanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr AbsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args);
 using PrimAbsPtr = std::shared_ptr<Abs>;
 }  // namespace mindspore
