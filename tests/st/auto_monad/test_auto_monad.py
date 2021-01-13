@@ -1296,12 +1296,12 @@ class NetRrelu(Cell):
 def check_keep_batchnorm_fp32_false(kwargs, level):
     if ms.context.get_context("device_target") == "GPU":
         if level == "O2":
-            if "keep_batchnorm_fp32" in kwargs.keys() and kwargs["keep_batchnorm_fp32"] == False:
+            if "keep_batchnorm_fp32" in kwargs.keys() and (not kwargs["keep_batchnorm_fp32"]):
                 if "cast_model_type" not in kwargs.keys() or kwargs["cast_model_type"] == ms.float16:
                     return True
         else:
             if "cast_model_type" in kwargs.keys() and kwargs["cast_model_type"] == ms.float16:
-                if "keep_batchnorm_fp32" not in kwargs.keys() or kwargs["keep_batchnorm_fp32"] == False:
+                if "keep_batchnorm_fp32" not in kwargs.keys() or (not kwargs["keep_batchnorm_fp32"]):
                     return True
     return False
 
@@ -1313,7 +1313,7 @@ def use_build_train_network_check_cast_num(network, level, input, label, cast_nu
     opt = Momentum(learning_rate=0.0001, momentum=0.009,
                    params=network.trainable_params())
     loss = None
-    if(loss_flag):
+    if loss_flag:
         loss = SoftmaxCrossEntropyWithLogits(sparse=False, reduction='mean')
 
     train_network = ms.amp.build_train_network(
@@ -1394,7 +1394,7 @@ class MixControlNet(Cell):
         self.bias = Parameter(
             Tensor(np.random.randint(2, size=(3,)).astype((np.float32))),
             name="bias")
-        self.bias2 = Parameter(Tensor(np.ones([3, ]).astype(np.float32)),
+        self.bias2 = Parameter(Tensor(np.ones([3]).astype(np.float32)),
                                name="bias2")
         self.parameterupdate = ParameterUpdate(self.bias)
         self.value = Tensor(np.random.randn(*(3,)), ms.float32)
