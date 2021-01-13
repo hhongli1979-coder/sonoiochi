@@ -73,12 +73,14 @@
 │       │   ├── java # java层应用代码
 │       │   │   └── com
 │       │   │       └── mindspore
-│       │   │           └── posenetdemo # 图像处理及推理流程实现
-│       │   │               ├── CameraDataDealListener.java
+│       │   │           └── styletransferdemo # 图像处理及推理流程实现
+│       │   │               ├── BitmapUtils.java
 │       │   │               ├── ImageUtils.java
 │       │   │               ├── MainActivity.java
-│       │   │               ├── PoseNetFragment.java
-│       │   │               ├── Posenet.java #
+│       │   │               ├── ModelExecutionResult.java
+│       │   │               ├── StyleFragment.java
+│       │   │               ├── StyleRecyclerViewAdapter.java
+│       │   │               ├── StyleTransferModelExecutor.java
 │       │   │               └── TestActivity.java
 │       │   └── res # 存放Android相关的资源文件
 │       └── test
@@ -88,7 +90,7 @@
 
 ### 下载及部署模型文件
 
-从MindSpore Model Hub中下载模型文件，本示例程序中使用的目标检测模型文件为`posenet_model.ms`，同样通过`download.gradle`脚本在APP构建时自动下载，并放置在`app/src/main/assets`工程目录下。
+从MindSpore Model Hub中下载模型文件，本示例程序中使用的风格迁移模型文件为`style_predict_quant.ms`和`style_transfer_quant.ms`，同样通过`download.gradle`脚本在APP构建时自动下载，并放置在`app/src/main/assets`工程目录下。
 
 > 若下载失败请手动下载模型文件，style_predict_quant.ms [下载链接](https://download.mindspore.cn/model_zoo/official/lite/style_lite/style_predict_quant.ms)，以及style_transfer_quant.ms [下载链接](https://download.mindspore.cn/model_zoo/official/lite/style_lite/style_transfer_quant.ms)。
 
