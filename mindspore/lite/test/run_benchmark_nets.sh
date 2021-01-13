@@ -21,11 +21,12 @@ function Run_Converter() {
     # Convert tf models:
     while read line; do
         tf_line_info=${line}
+
+        model_name=`echo ${tf_line_info}|awk -F ' ' '{print $1}'`
+        input_num=`echo ${tf_line_info}|awk -F ' ' '{print $2}'`
         if [[ $model_name == \#* ]]; then
           continue
         fi
-        model_name=`echo ${tf_line_info}|awk -F ' ' '{print $1}'`
-        input_num=`echo ${tf_line_info}|awk -F ' ' '{print $2}'`
         echo ${model_name} >> "${run_converter_log_file}"
         echo './converter_lite  --fmk=TF --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}'' >> "${run_converter_log_file}"
         ./converter_lite  --fmk=TF --modelFile=$models_path/${model_name} --outputFile=${ms_models_path}/${model_name}
@@ -38,7 +39,7 @@ function Run_Converter() {
 
     # Convert tflite models:
     while read line; do
-        model_name=${line}
+        model_name=${line%;*}
         if [[ $model_name == \#* ]]; then
           continue
         fi
@@ -1325,6 +1326,9 @@ function Run_arm64() {
     # Run npu converted models:
     while read line; do
         model_name=`echo ${line}|awk -F ' ' '{print $1}'`
+        if [[ $model_name == \#* ]]; then
+          continue
+        fi
         accuracy_limit=`echo ${line}|awk -F ' ' '{print $2}'`
         input_num=`echo ${line}|awk -F ' ' '{print $3}'`
         data_path="/data/local/tmp/input_output/"
@@ -1592,9 +1596,9 @@ echo "Push files to the arm and run benchmark"
 benchmark_test_path=${basepath}/benchmark_test
 rm -rf ${benchmark_test_path}
 mkdir -p ${benchmark_test_path}
-cp -a ${ms_models_path}/*.ms ${benchmark_test_path} || exit 1
+cp -a ${ms_models_path}/*.ms ${benchmark_test_path}
 # Copy models converted using old release of mslite converter for compatibility test
-cp -a ${models_path}/compatibility_test/*.ms ${benchmark_test_path} || exit 1
+cp -a ${models_path}/compatibility_test/*.ms ${benchmark_test_path}
 
 # Run on x86
 echo "start Run x86 ..."
