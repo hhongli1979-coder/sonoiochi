@@ -79,8 +79,16 @@ AnfNodePtr EliminateUpdateStateOnlyUsedNode(const CNodePtr &update_state, const 
 //   x = pure_node(args)
 //   user(u)
 AnfNodePtr EliminateUpdateStateForPureNode(const CNodePtr &update_state, const AnfNodePtr &attach) {
+  if (IsPrimitiveCNode(attach, prim::kPrimTupleGetItem)) {
+    // Skip tuple_getitem.
+    return nullptr;
+  }
   auto cnode = dyn_cast<CNode>(attach);
-  if (cnode != nullptr && cnode->size() > 1) {
+  if (cnode == nullptr) {
+    // Skip value node or parameter.
+    return nullptr;
+  }
+  if (cnode->size() > 1) {
     // If the last input is a monad, means the attach node has side-effect and
     // we should keep UpdateState; otherwise, we will remove the UpdateState.
     if (HasAbstractMonad(cnode->inputs().back())) {
@@ -323,10 +331,8 @@ AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNode
   if (GetLoadsFromUpdateState(update_state_node, &loads) > 1 && loads.size() > 1) {
     return EliminateUpdateStateForLoads(update_state_node, loads);
   }
-  // Do not Eliminate UpdateStates for TupleGetItem
-  const bool attach_is_tuple_getitem = IsPrimitiveCNode(attach, prim::kPrimTupleGetItem);
   // Eliminate UpdateStates that attaches a no-side-effect node.
-  if (!attach_is_load && !attach_is_tuple && !attach_is_tuple_getitem) {
+  if (!attach_is_load && !attach_is_tuple) {
     return EliminateUpdateStateForPureNode(update_state_node, attach);
   }
   return nullptr;
