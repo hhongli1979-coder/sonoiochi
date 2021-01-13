@@ -152,54 +152,55 @@ class TfliteNodeParser {
     switch (tensor->type) {
       case tflite::TensorType_UINT8: {
         for (int i = 0; i < count / 2; i++) {
-          uint8_t data = *(static_cast<uint8_t *>(static_cast<void *>(data_ptr + i * sizeof(uint8_t))));
+          uint8_t data = *(static_cast<uint8_t *>(static_cast<void *>(data_ptr + 2 * i * sizeof(uint8_t))));
           vec[i][0] = static_cast<T>(data);
-          data = *(static_cast<uint8_t *>(static_cast<void *>(data_ptr + (i + count / 2) * sizeof(uint8_t))));
+          data = *(static_cast<uint8_t *>(static_cast<void *>(data_ptr + (2 * i + 1) * sizeof(uint8_t))));
           vec[i][1] = static_cast<T>(data);
+          i += 2;
         }
         break;
       }
       case tflite::TensorType_INT8: {
         for (int i = 0; i < count / 2; i++) {
-          uint8_t data = *(static_cast<int8_t *>(static_cast<void *>(data_ptr + i * sizeof(int8_t))));
+          uint8_t data = *(static_cast<int8_t *>(static_cast<void *>(data_ptr + 2 * i * sizeof(int8_t))));
           vec[i][0] = static_cast<T>(data);
-          data = *(static_cast<int8_t *>(static_cast<void *>(data_ptr + (i + count / 2) * sizeof(int8_t))));
+          data = *(static_cast<int8_t *>(static_cast<void *>(data_ptr + (2 * i + 1) * sizeof(int8_t))));
           vec[i][1] = static_cast<T>(data);
         }
         break;
       }
       case tflite::TensorType_INT16: {
         for (int i = 0; i < count / 2; i++) {
-          uint8_t data = *(static_cast<int16_t *>(static_cast<void *>(data_ptr + i * sizeof(int16_t))));
+          uint8_t data = *(static_cast<int16_t *>(static_cast<void *>(data_ptr + 2 * i * sizeof(int16_t))));
           vec[i][0] = static_cast<T>(data);
-          data = *(static_cast<int16_t *>(static_cast<void *>(data_ptr + (i + count / 2) * sizeof(int16_t))));
+          data = *(static_cast<int16_t *>(static_cast<void *>(data_ptr + (2 * i + 1) * sizeof(int16_t))));
           vec[i][1] = static_cast<T>(data);
         }
         break;
       }
       case tflite::TensorType_INT32: {
         for (int i = 0; i < count / 2; i++) {
-          uint8_t data = *(static_cast<int32_t *>(static_cast<void *>(data_ptr + i * sizeof(int32_t))));
+          uint8_t data = *(static_cast<int32_t *>(static_cast<void *>(data_ptr + 2 * i * sizeof(int32_t))));
           vec[i][0] = static_cast<T>(data);
-          data = *(static_cast<int32_t *>(static_cast<void *>(data_ptr + (i + count / 2) * sizeof(int32_t))));
+          data = *(static_cast<int32_t *>(static_cast<void *>(data_ptr + (2 * i + 1) * sizeof(int32_t))));
           vec[i][1] = static_cast<T>(data);
         }
         break;
       }
       case tflite::TensorType_INT64: {
         for (int i = 0; i < count / 2; i++) {
-          uint8_t data = *(static_cast<int64_t *>(static_cast<void *>(data_ptr + i * sizeof(int64_t))));
+          uint8_t data = *(static_cast<int64_t *>(static_cast<void *>(data_ptr + 2 * i * sizeof(int64_t))));
           vec[i][0] = static_cast<T>(data);
-          data = *(static_cast<int64_t *>(static_cast<void *>(data_ptr + (i + count / 2) * sizeof(int64_t))));
+          data = *(static_cast<int64_t *>(static_cast<void *>(data_ptr + (2 * i + 1) * sizeof(int64_t))));
           vec[i][1] = static_cast<T>(data);
         }
         break;
       }
       case tflite::TensorType_FLOAT32: {
         for (int i = 0; i < count / 2; i++) {
-          uint8_t data = *(static_cast<float *>(static_cast<void *>(data_ptr + i * sizeof(float))));
+          uint8_t data = *(static_cast<float *>(static_cast<void *>(data_ptr + 2 * i * sizeof(float))));
           vec[i][0] = static_cast<T>(data);
-          data = *(static_cast<float *>(static_cast<void *>(data_ptr + (i + count / 2) * sizeof(float))));
+          data = *(static_cast<float *>(static_cast<void *>(data_ptr + (2 * i + 1) * sizeof(float))));
           vec[i][1] = static_cast<T>(data);
         }
         break;
