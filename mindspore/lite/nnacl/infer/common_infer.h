@@ -146,6 +146,13 @@ typedef struct TensorListC {
   int max_elements_num_;
 } TensorListC;
 
+typedef struct VectorC {
+  int *data_;
+  size_t size_;
+  size_t max_size_;
+  size_t per_malloc_size_;
+} VectorC;
+
 int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, vvector *tensor_shape);
 int TensorListMergeShape(int *element_shape, size_t element_shape_size, const int *tmp, size_t tmp_size);
 bool TensorListIsFullyDefined(int *shape, size_t shape_size);
@@ -187,6 +194,14 @@ int CommonInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
                      OpParameter *parameter);
 int FftInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                   OpParameter *parameter);
+
+void VectorCInit(VectorC *vc, size_t per_malloc_size);
+void VectorCSet(VectorC *vc, const int *src_shape, size_t src_shape_size);
+void VectorCPush(VectorC *vc, int value);
+void VectorCInsert(VectorC *vc, int index, int value);
+void VectorCErase(VectorC *vc, int index);
+bool VectorCEqual(VectorC *vc1, VectorC *vc2);
+void VectorCFree(VectorC *vc);
 
 #ifdef __cplusplus
 }

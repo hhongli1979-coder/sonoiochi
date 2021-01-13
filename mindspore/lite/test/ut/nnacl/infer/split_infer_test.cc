@@ -189,4 +189,43 @@ TEST_F(SplitInferTest, SplitInferTest3) {
   }
 }
 
+TEST_F(SplitInferTest, SplitInferTest4) {
+  size_t inputs_size = 1;
+  std::vector<TensorC *> inputs(inputs_size, NULL);
+  inputs[0] = new TensorC;
+  inputs[0]->shape_size_ = 4;
+  inputs[0]->shape_[0] = 1200;
+  inputs[0]->shape_[1] = 5;
+  inputs[0]->shape_[2] = 6;
+  inputs[0]->shape_[3] = 7;
+  std::vector<TensorC *> outputs(100, NULL);
+  for (size_t i = 0; i < 100; i++) {
+    outputs[i] = new TensorC;
+  }
+  SplitParameter *parameter = new SplitParameter;
+  parameter->num_split_ = 0;
+  // parameter->num_split_ = 2;
+  // parameter->split_count_ = 0;
+  parameter->split_dim_ = 0;
+  parameter->op_parameter_.infer_flag_ = true;
+  int ret = SplitInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
+                            reinterpret_cast<OpParameter *>(parameter));
+  ASSERT_EQ(ret, NNACL_OK);
+  for (size_t i = 0; i < 100; i++) {
+    ASSERT_EQ(outputs[i]->shape_size_, 4);
+    ASSERT_EQ(outputs[i]->shape_[0], 12);
+    ASSERT_EQ(outputs[i]->shape_[1], 5);
+    ASSERT_EQ(outputs[i]->shape_[2], 6);
+    ASSERT_EQ(outputs[i]->shape_[3], 7);
+  }
+
+  delete parameter;
+  for (size_t i = 0; i < inputs_size; i++) {
+    delete inputs[i];
+  }
+  for (size_t i = 0; i < outputs.size(); i++) {
+    delete outputs[i];
+  }
+}
+
 }  // namespace mindspore
