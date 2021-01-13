@@ -18,7 +18,6 @@
 #include <memory>
 #include <vector>
 #include "securec/include/securec.h"
-#include "c_ops/leaky_relu.h"
 #include "c_ops/fusion/prelu_fusion.h"
 #include "c_ops/elu.h"
 #include "c_ops/fusion/activation.h"
@@ -39,7 +38,7 @@ mindspore::PrimitiveC *OnnxReluParser::Parse(const onnx::GraphProto &onnx_graph,
 
 mindspore::PrimitiveC *OnnxLeakyReluParser::Parse(const onnx::GraphProto &onnx_graph,
                                                   const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::LeakyRelu;
+  auto primitive_c = new (std::nothrow) mindspore::Activation;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new LeakyRelu failed";
     return nullptr;
@@ -48,9 +47,11 @@ mindspore::PrimitiveC *OnnxLeakyReluParser::Parse(const onnx::GraphProto &onnx_g
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "alpha") {
-      primitive_c->set_negative_slope(onnx_node_attr.f());
+      primitive_c->set_alpha(onnx_node_attr.f());
     }
   }
+
+  primitive_c->set_activation_type(mindspore::ActivationType::LEAKY_RELU);
 
   return primitive_c;
 }

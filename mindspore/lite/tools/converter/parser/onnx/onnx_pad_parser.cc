@@ -35,8 +35,8 @@ mindspore::PrimitiveC *OnnxPadParser::Parse(const onnx::GraphProto &onnx_graph, 
       const int size = onnx_node_attr.ints_size();
       std::vector<std::vector<int64_t>> paddings(size / 2, std::vector<int64_t>(2, 0));
       for (int i = 0; i < size / 2; i++) {
-        paddings[i][0] = static_cast<int32_t>(onnx_node_attr.ints(2 * i));
-        paddings[i][1] = static_cast<int32_t>(onnx_node_attr.ints(2 * i + 1));
+        paddings[i][0] = static_cast<int32_t>(onnx_node_attr.ints(i));
+        paddings[i][1] = static_cast<int32_t>(onnx_node_attr.ints(i + size / 2));
       }
       primitive_c->set_paddings(paddings);
     } else if (attribute_name == "mode") {
