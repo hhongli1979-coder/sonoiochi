@@ -341,6 +341,18 @@ bool ShapeEqual(const int *shape0, size_t shape0_size, const int *shape1, size_t
   return true;
 }
 
+bool ShapeMatch(const int *shape0, size_t shape0_size, const int *shape1, size_t shape1_size, size_t axis) {
+  if (shape0_size != shape1_size) {
+    return false;
+  }
+  for (int i = 0; i < shape0_size; i++) {
+    if (shape0[i] != shape1[i] && i != axis) {
+      return false;
+    }
+  }
+  return true;
+}
+
 void iswap(int *a, int *b) {
   int tmp = *a;
   *a = *b;

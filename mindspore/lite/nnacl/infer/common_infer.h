@@ -184,6 +184,7 @@ int ShapePush(int *shape, size_t *shape_size, int value);
 int ShapeInsert(int *shape, size_t *shape_size, int index, int value);
 int ShapeErase(int *shape, size_t *shape_size, int index);
 bool ShapeEqual(const int *shape0, size_t shape0_size, const int *shape1, size_t shape1_size);
+bool ShapeMatch(const int *shape0, size_t shape0_size, const int *shape1, size_t shape1_size, size_t axis);
 
 void iswap(int *a, int *b);
 
