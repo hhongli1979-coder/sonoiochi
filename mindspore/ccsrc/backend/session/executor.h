@@ -98,6 +98,7 @@ class RunGraphTask : public Task {
   VectorRef outputs_;
   GraphId graph_id_{0};
   std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node_;
+  std::map<session::KernelWithIndex, tensor::TensorPtr> node_to_tensor_;
 };
 
 class RunOpsInGraphTask : public Task {

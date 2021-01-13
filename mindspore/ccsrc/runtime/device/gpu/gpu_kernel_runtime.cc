@@ -663,6 +663,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
         }
         CHECK_OP_RET_WITH_EXCEPT(kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_),
                                  "Launch kernel failed.");
+        kernel_mod->TriggerPostHook();
         if (profiler_inst->GetEnableFlag()) {
           profiler_inst->OpDataProducerEnd();
           if (profiler_inst->GetSyncEnableFlag()) {
@@ -733,6 +734,7 @@ bool GPUKernelRuntime::RunOpLaunchKernelDynamic(const session::KernelGraph *grap
       MS_LOG(ERROR) << "Launch kernel failed.";
       return false;
     }
+    kernel_mod->TriggerPostHook();
     if (gpu_kernel && dynamic_kernel && dynamic_kernel->is_dynamic_shape()) {
       gpu_kernel->PostExecute();
     }
@@ -753,6 +755,7 @@ void GPUKernelRuntime::LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel, c
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::RecordEvent(start, stream_), "Failed to record event to stream.");
   CHECK_OP_RET_WITH_EXCEPT(kernel_mod->Launch(inputs, workspace, outputs, stream_), "Launch kernel failed.");
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::RecordEvent(end, stream_), "Failed to record event to stream.");
+  kernel_mod->TriggerPostHook();
 
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::SyncEvent(start), "Failed to sync event.");
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::SyncEvent(end), "Failed to sync event.");

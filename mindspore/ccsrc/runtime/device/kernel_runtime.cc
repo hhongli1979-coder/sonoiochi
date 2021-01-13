@@ -942,6 +942,7 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
         MS_LOG(ERROR) << "Launch kernel failed.";
         return false;
       }
+      kernel_mod->TriggerPostHook();
       KernelLaunchProfiling(kernels[i]->fullname_with_scope());
     }
   }
@@ -1022,6 +1023,7 @@ bool KernelRuntime::LaunchTaskBasedOnSingleKernel(kernel::KernelModPtr kernel_mo
     MS_LOG(ERROR) << "Launch kernel failed.";
     return false;
   }
+  kernel_mod_ptr->TriggerPostHook();
   return true;
 }
 

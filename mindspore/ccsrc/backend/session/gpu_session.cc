@@ -15,6 +15,7 @@
  */
 #include "backend/session/gpu_session.h"
 
+#include <thread>
 #include "backend/optimizer/common/helper.h"
 #include "backend/optimizer/common/optimizer.h"
 #include "backend/optimizer/common/pass_manager.h"
@@ -67,6 +68,8 @@
 #include "utils/ms_utils.h"
 #include "utils/config_manager.h"
 #include "utils/ms_context.h"
+#include "runtime/device/gpu/gpu_device_manager.h"
+
 #if ENABLE_CPU && ENABLE_GPU
 #include "ps/util.h"
 #include "ps/ps_cache/ps_cache_manager.h"
@@ -246,6 +249,12 @@ void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
   for (size_t i = 0; i < inputs.size(); ++i) {
     auto tensor = inputs[i];
     MS_EXCEPTION_IF_NULL(tensor);
+
+    // Wait for previous graph execute finish
+    MS_LOG(INFO) << "tensor start to wait";
+    tensor->Wait();
+    MS_LOG(INFO) << "tensor end to wait";
+
     auto input_node = input_nodes[i];
     MS_EXCEPTION_IF_NULL(input_node);
     if (input_node->isa<Parameter>() && AnfAlgo::OutputAddrExist(input_node, 0)) {
@@ -376,10 +385,56 @@ GraphId GPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtr
   return graph_id;
 }
 
+void UpdateTensorWaitStatus(const std::vector<tensor::TensorPtr> &tensorVect, void *stream_ptr) {
+  MS_LOG(INFO) << "Start sync stream";
+  device::gpu::GPUDeviceManager::GetInstance().SyncStream(stream_ptr);
+  for (auto &tensor : tensorVect) {
+    tensor->SetNeedWait(false);
+  }
+  MS_LOG(INFO) << "End update wait status";
+}
+
+void GenerateAllReduceHook(const KernelGraphPtr& kernel_graph,
+                      const std::map<session::KernelWithIndex, tensor::TensorPtr> &node_to_tensor) {
+  // 1. Get stream from node; Every AllReduce have an independent stream.
+  // 2. Get stream-tensor pair.
+  // 3. Generate callback function for graph output node.
+  for (const auto &node : kernel_graph->execution_order()) {
+    if (AnfAlgo::GetCNodeName(node) == prim::kPrimAllReduce->name()) {
+      auto output_size = AnfAlgo::GetOutputTensorNum(node);
+      std::vector<tensor::TensorPtr> tensorVect;
+      for (size_t index = 0; index < output_size; ++index) {
+        auto ret = node_to_tensor.find({node, index});
+        if (ret == node_to_tensor.end()) {
+          MS_LOG(EXCEPTION) << "Node:" << node->fullname_with_scope() << " index:"
+                            << index << " not found output tensor";
+        }
+        tensorVect.emplace_back(ret->second);
+      }
+
+      if (!AnfAlgo::HasNodeAttr(kAttrStreamId, node)) {
+        MS_LOG(EXCEPTION) << "No stream_id found in node:" << node->fullname_with_scope();
+      }
+      auto stream_id = AnfAlgo::GetNodeAttr<uintptr_t>(node, kAttrStreamId);
+      auto stream_ptr = reinterpret_cast<void *>(stream_id);
+
+      std::function<void(void)> hook = [tensorVect, stream_ptr] () {
+        std::thread t(UpdateTensorWaitStatus, tensorVect, stream_ptr);
+        t.join();
+      };
+
+      auto kernel_mod = AnfAlgo::GetKernelMod(node);
+      kernel_mod->SetPostHook(hook);
+    }
+  }
+}
+
 void GPUSession::RunGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
+                              const std::map<session::KernelWithIndex, tensor::TensorPtr> &node_to_tensor,
                               VectorRef *outputs) {
   auto &kernel_graph = graphs_[graph_id];
   MS_LOG(INFO) << "RunGraph graph_id: " << graph_id;
+  GenerateAllReduceHook(kernel_graph, node_to_tensor);
   // In pynative mode, device addresses of tensors in value nodes change.
   SyncValueNodeDeviceAddr(kernel_graph);
   // Load input data from user input

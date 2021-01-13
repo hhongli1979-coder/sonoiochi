@@ -116,7 +116,7 @@ void RunGraphTask::Run() {
   }
   graph->ResetGraphRunningStatus();
   try {
-    session_->RunGraphImpl(graph_id_, input_tensors_, &outputs_);
+    session_->RunGraphImpl(graph_id_, input_tensors_, node_to_tensor_, &outputs_);
     UpdateOutputTensors(&outputs_, tensor_to_node_);
   } catch (const std::exception &e) {
     ExecutorManager::Instance().OnEvent(ExecutorEvent::kException);
@@ -331,7 +331,7 @@ void Executor::RunGraph(const SessionPtr &session, const GraphId &graph_id,
   task->session_ = session;
   task->graph_id_ = graph_id;
   task->input_tensors_ = inputs;
-  session->CreateOutputTensors(graph_id, inputs, outputs, &task->tensor_to_node_);
+  session->CreateOutputTensors(graph_id, inputs, outputs, &task->tensor_to_node_, &task->node_to_tensor_);
   task->outputs_ = *outputs;
   task->sync_run_ = true;
   mindspore::ScopedLongRunning long_running;
@@ -382,7 +382,7 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   task->graph_id_ = graph_id;
   task->input_tensors_ = inputs;
   task->input_need_lock_tensors_ = session->GetInputNeedLockTensors(graph_id, inputs);
-  session->CreateOutputTensors(graph_id, inputs, outputs, &task->tensor_to_node_);
+  session->CreateOutputTensors(graph_id, inputs, outputs, &task->tensor_to_node_, &task->node_to_tensor_);
   // maintain a copy of output vector
   task->outputs_ = *outputs;
   // sync run graph without output tensor(int dataset graph)

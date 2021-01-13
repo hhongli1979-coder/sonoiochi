@@ -133,12 +133,20 @@ class KernelMod {
   virtual device::DynamicKernelPtr GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) { return nullptr; }
   virtual std::vector<size_t> GenParameters() { return {}; }
   virtual void ReleaseResource() {}
+  void TriggerPostHook() {
+    if (post_hook_ != nullptr) {
+      post_hook_();
+    }
+  }
+
+  void SetPostHook(const std::function<void(void)>& hook) { post_hook_ = hook; }
 
   virtual ~KernelMod() = default;
   void set_kernel_name(const std::string &kernel_name) { kernel_name_ = kernel_name; }
 
  protected:
   std::string kernel_name_;
+  std::function<void(void)> post_hook_{nullptr};
 };
 using KernelModPtr = std::shared_ptr<KernelMod>;
 }  // namespace kernel

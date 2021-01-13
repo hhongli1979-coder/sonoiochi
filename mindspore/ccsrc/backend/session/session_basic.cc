@@ -1220,16 +1220,25 @@ std::vector<tensor::TensorPtr> SessionBasic::GetInputNeedLockTensors(const Graph
 
 void SessionBasic::CreateOutputTensors(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &input_tensors,
                                        VectorRef *outputs,
-                                       std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node) {
+                                       std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node,
+                                       std::map<session::KernelWithIndex, tensor::TensorPtr> *node_to_tensor) {
   auto kernel_graph = GetGraph(graph_id);
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(tensor_to_node);
+  MS_EXCEPTION_IF_NULL(node_to_tensor);
   auto anf_outputs = kernel_graph->outputs();
   for (auto &item : anf_outputs) {
     MS_EXCEPTION_IF_NULL(item);
     MS_LOG(INFO) << "Create node output[" << item->DebugString() << "]";
     outputs->emplace_back(CreateNodeOutputTensors(item, kernel_graph, input_tensors, tensor_to_node));
+  }
+  for (const auto &iterm : *tensor_to_node) {
+    auto ret = node_to_tensor->try_emplace(iterm.second, iterm.first);
+    if (!ret.second) {
+      MS_EXCEPTION_IF_NULL(iterm.second.first);
+      MS_LOG(WARNING) << "Duplicate node:" << iterm.second.first->fullname_with_scope();
+    }
   }
 }
 
