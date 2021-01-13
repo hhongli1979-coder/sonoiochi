@@ -13,6 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 import os
+import re
 import subprocess
 import pytest
 import numpy as np
@@ -20,9 +21,14 @@ import mindspore as ms
 import mindspore.ops.operations as P
 import mindspore.nn as nn
 from mindspore.nn import Cell
+from mindspore.nn import ReLU, BatchNorm2d, Conv2d, ParameterUpdate
+from mindspore.nn import Sigmoid, Momentum, WithLossCell, TrainOneStepCell
+from mindspore.nn import SoftmaxCrossEntropyWithLogits
+from mindspore import amp
 from mindspore import context, Tensor
 from mindspore.common import ParameterTuple
 from mindspore.common.parameter import Parameter
+from mindspore.train.model import Model
 from mindspore.ops.composite import GradOperation
 
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
@@ -93,6 +99,18 @@ def allclose_nparray(data_expected, data_me, rtol, atol, equal_nan=True):
         assert True
 
 
+def clear_files():
+    os.system("rm verbose_ir_files/*")
+
+
+def find_files(file, para):
+    output = subprocess.check_output(
+        ["grep '%s' verbose_ir_files/%s | wc -l" % (para, file)],
+        shell=True)
+    out = str(output, 'utf-8').strip()
+    return out
+
+
 class SideEffectCastAll(Cell):
     def __init__(self):
         super().__init__()
@@ -117,16 +135,6 @@ class SideEffectCastAll(Cell):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_side_effect_castall():
-    def clear_files():
-        os.system("rm verbose_ir_files/*")
-
-    def find_files(file, para):
-        output = subprocess.check_output(
-            ["grep '%s' verbose_ir_files/%s | wc -l" % (para, file)],
-            shell=True)
-        out = str(output, 'utf-8').strip()
-        return out
-
     clear_files()
     context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
     net = SideEffectCastAll()
@@ -321,3 +329,371 @@ def test_side_effect_grad_sequential_append_assign_addn_relu():
     allclose_nparray(out1[1][2].asnumpy(), out2[1][2].asnumpy(), 0.001, 0.001)
     allclose_nparray(out1[1][3].asnumpy(), out2[1][3].asnumpy(), 0.001, 0.001)
     allclose_nparray(out1[1][4].asnumpy(), out2[1][4].asnumpy(), 0.001, 0.001)
+
+
+# an infinite loop exists.
+@pytest.mark.skip(reason="not supported yet")
+def test_ctrl_while_by_while_and_if_in_first_while():
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+            self.relu = P.ReLU()
+            self.sigmoid = P.Sigmoid()
+            self.tanh = P.Tanh()
+            self.add = P.TensorAdd()
+            a = np.full((1,), 5, dtype=np.float32)
+            self.a = Parameter(Tensor(a), name="a")
+            b = np.full((1,), 4, dtype=np.float32)
+            self.b = Parameter(Tensor(b), name="b")
+            c = np.full((1,), 7, dtype=np.float32)
+            self.c = Parameter(Tensor(c), name="c")
+
+        def construct(self, x):
+            out = x
+            while self.a < 7:
+                if self.a < self.c:
+                    out = self.relu(x)
+                self.a += 1
+            while self.c > 5:
+                out = self.add(out, out)
+                self.c -= 1
+            return out
+
+    context.set_context(mode=context.GRAPH_MODE)
+    input_np_a = np.random.randn(2, 3, 4, 5).astype(np.float32)
+    input_me_a = Tensor(input_np_a)
+    net = Net()
+    net(input_me_a)
+
+
+# an infinite loop exists.
+@pytest.mark.skip(reason="not supported yet")
+def test_ctrl_while_by_while_and_while_in_first_while():
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+            self.relu = P.ReLU()
+            self.sigmoid = P.Sigmoid()
+            self.tanh = P.Tanh()
+            self.add = P.TensorAdd()
+            a = np.full((1,), 5, dtype=np.float32)
+            self.a = Parameter(Tensor(a), name="a")
+            b = np.full((1,), 4, dtype=np.float32)
+            self.b = Parameter(Tensor(b), name="b")
+            c = np.full((1,), 7, dtype=np.float32)
+            self.c = Parameter(Tensor(c), name="c")
+
+        def construct(self, x):
+            out = x
+            while self.a < self.c:
+                out = self.relu(x)
+                while self.b > 1:
+                    self.b -= 1
+                self.a += 1
+
+            while self.c > 5:
+                out = self.add(out, out)
+                self.c -= 1
+            return out
+
+    context.set_context(mode=context.GRAPH_MODE)
+    input_np_a = np.random.randn(2, 3, 4, 5).astype(np.float32)
+    input_me_a = Tensor(input_np_a)
+    net = Net()
+    net(input_me_a)
+
+
+class Inplace1(Cell):
+    def __init__(self, in_channel, out_channel, kernel_size):
+        super().__init__()
+        self.batchnorm = BatchNorm2d(num_features=4)
+        self.conv2d1 = Conv2d(in_channels=in_channel,
+                              out_channels=out_channel, kernel_size=kernel_size)
+        self.conv2d2 = Conv2d(in_channels=in_channel,
+                              out_channels=out_channel, kernel_size=kernel_size)
+        self.pool = P.MaxPool(ksize=3, strides=1, padding='SAME')
+        self.add = P.TensorAdd()
+
+    def construct(self, input_x):
+        tmp_x = self.batchnorm(input_x)
+        tmp_c = self.pool(tmp_x)
+        tmp_c1 = self.conv2d1(tmp_c)
+        tmp_c2 = self.conv2d2(tmp_c)
+        output = self.add(tmp_c1, tmp_c2)
+        return output
+
+
+# Graph cycle exists, strike node: kernel_graph_0:dx{[0]: ValueNode Conv2DBackpropInput,
+# [1]: kernel_graph_0:[CNode]643{[0]: ValueNode Depend, [1]: [CNode]376, [2]: dx}, [2]: kernel_graph_0:conv2d1.weight}
+@pytest.mark.skip(reason="not supported yet")
+def test_ir_fusion_inplace_pool_conv_conv():
+    clear_files()
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    input_np = np.random.uniform(0.0, 1.0,
+                                 size=[1, 4, 5, 5]).astype(np.float32)
+    net = Inplace1(in_channel=4, out_channel=3, kernel_size=2)
+
+    label = np.ones([1, 3, 5, 5]).astype(np.float32)
+    loss = SoftmaxCrossEntropyWithLogits(sparse=False)
+    opt = Momentum(learning_rate=0.01, momentum=0.9,
+                   params=filter(lambda x: x.requires_grad,
+                                 net.get_parameters()))
+    net = WithLossCell(net, loss)
+    net = TrainOneStepCell(net, opt)
+    net.set_train()
+    net(Tensor(input_np), Tensor(label))
+    find_accum = find_files("hwopt*cudnn_inplace*ir",
+                            "inplace_algo: accumulation")
+    find_cover = find_files("hwopt*cudnn_inplace*ir",
+                            "inplace_algo: cover")
+    assert find_accum == '1'
+    assert find_cover == '1'
+
+
+class Inplace2(Cell):
+    def __init__(self):
+        super().__init__()
+        self.bn1 = BatchNorm2d(num_features=4, eps=1e-4,
+                               momentum=0.9, gamma_init=1, beta_init=0,
+                               moving_mean_init=0, moving_var_init=1, data_format="NHWC")
+        self.bn2 = BatchNorm2d(num_features=4, eps=1e-4,
+                               momentum=0.9, gamma_init=1, beta_init=0,
+                               moving_mean_init=0, moving_var_init=1, data_format="NHWC")
+        self.add = P.TensorAdd()
+        self.relu = ReLU()
+        self.conv2d1 = Conv2d(in_channels=4, out_channels=4,
+                              kernel_size=2, data_format="NHWC")
+        self.conv2d2 = Conv2d(in_channels=4, out_channels=4,
+                              kernel_size=2, data_format="NHWC")
+        self.conv2d3 = Conv2d(in_channels=4, out_channels=4,
+                              kernel_size=2, data_format="NHWC")
+        self.conv2d4 = Conv2d(in_channels=4, out_channels=4,
+                              kernel_size=2, data_format="NHWC")
+
+    def construct(self, input_x):
+        tmp_c1 = self.conv2d1(input_x)
+        tmp_c2 = self.conv2d2(input_x)
+        tmp_x = self.bn1(tmp_c1)
+        tmp_y = self.bn2(tmp_c2)
+        tmp_w = self.add(tmp_x, tmp_y)
+        tmp_w = self.relu(tmp_w)
+
+        tmp_c1 = self.conv2d3(tmp_w)
+        tmp_c2 = self.conv2d4(tmp_w)
+        output = self.add(tmp_c1, tmp_c2)
+        return output
+
+
+# Graph cycle exists, strike node: kernel_graph_0:dx{[0]: ValueNode Conv2DBackpropInput,
+# [1]: kernel_graph_0:[CNode]643{[0]: ValueNode Depend, [1]: [CNode]376, [2]: dx}, [2]: kernel_graph_0:conv2d1.weight}
+@pytest.mark.skip(reason="not supported yet")
+def test_ir_fusion_inplace_bn_conv_conv():
+    clear_files()
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    input_np = np.random.uniform(0.0, 255.0,
+                                 size=[4, 4, 4, 4]).astype(np.float32)
+    label = np.ones([4, 4, 4, 4]).astype(np.float32)
+    net = Inplace2()
+    loss = SoftmaxCrossEntropyWithLogits(sparse=False)
+    opt = Momentum(learning_rate=0.01, momentum=0.9,
+                   params=filter(lambda x: x.requires_grad, net.get_parameters()))
+    net = amp.build_train_network(net, opt, loss, level="O2",
+                                  keep_batchnorm_fp32=False)
+    net.set_train()
+    net(Tensor(input_np), Tensor(label))
+    find_accum = find_files("hwopt*cudnn_inplace*ir",
+                            "inplace_algo: accumulation")
+    find_cover = find_files("hwopt*cudnn_inplace*ir",
+                            "inplace_algo: cover")
+    assert find_accum == '1'
+    assert find_cover == '1'
+
+
+def clean_all_ir_files(folder_path):
+    if os.path.exists(folder_path):
+        for file_name in os.listdir(folder_path):
+            if file_name.endswith('.ir') or file_name.endswith('.dot') or \
+                    file_name.endswith('.dat'):
+                os.remove(os.path.join(folder_path, file_name))
+
+
+def find_newest_validateir_file(folder_path):
+    ckpt_files = map(lambda f: os.path.join(folder_path, f),
+                     filter(lambda f: re.match(r'\d+_validate_\d+.ir', f),
+                            os.listdir(folder_path)))
+    return max(ckpt_files, key=os.path.getctime)
+
+
+def read_file():
+    filename = find_newest_validateir_file('./')
+    with open((os.path.join(filename)), 'r') as f:
+        content = f.read()
+    clean_all_ir_files('./')
+    return content
+
+
+class ReluTanhSoftmax(Cell):
+    def __init__(self):
+        super().__init__()
+        self.relu = ReLU()
+        self.tanh = nn.Tanh()
+        self.softmax = nn.Softmax()
+
+    def construct(self, x):
+        x_1 = self.relu(x)
+        y = self.tanh(x)
+        z = self.softmax(x)
+        return x_1, y, z
+
+
+# assert None
+@pytest.mark.skip(reason="not supported yet")
+def test_mixed_precision_multiple_cells_01():
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    x = np.random.randn(1, 3, 28, 28).astype(np.float32)
+    net = ReluTanhSoftmax()
+    net.to_float(ms.float16)
+    net.relu.to_float(ms.float32)
+    net.softmax.to_float(ms.float16)
+    net(Tensor(x))
+
+    if ms.context.get_context('mode') == 0:
+        content = read_file()
+        cast_num = re.findall('Cast', content)
+        assert len(cast_num) == 1
+        assert re.search(r'%0\(.*\) = Cast\(%para1.*, Float16\)', content)
+        assert re.search(r'Softmax\(%0\)', content)
+        assert re.search(r'Tanh\(%0\)', content)
+        assert re.search(r'ReLU\(%para1.*\)', content)
+
+
+class Add(Cell):
+    def __init__(self):
+        super().__init__()
+        self.add = P.TensorAdd()
+
+    def construct(self, x, y):
+        return self.add(x, y)
+
+
+class BnReluSigmoidAdd(Cell):
+    def __init__(self):
+        super().__init__()
+        self.bn = BatchNorm2d(num_features=32).to_float(ms.float32)
+        self.relu = ReLU().to_float(ms.float32)
+        self.sigmoid = Sigmoid().to_float(ms.float16)
+        self.add = Add().to_float(ms.float32)
+
+    def construct(self, x):
+        bn = self.bn(x)
+        x = self.relu(bn)
+        y = self.sigmoid(bn)
+        x = self.add(x, y)
+        return x
+
+
+# assert None
+@pytest.mark.skip(reason="not supported yet")
+def test_mixed_precision_construct_graph_01():
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    x = np.random.randn(3, 32, 28, 28).astype(np.float16)
+    net = BnReluSigmoidAdd()
+    model = Model(net)
+    model.predict(Tensor(x))
+
+    if ms.context.get_context('mode') == 0:
+        content = read_file()
+        cast_num = re.findall('Cast', content)
+        assert len(cast_num) == 3
+        assert re.search(r'%0\(.*\) = Cast\(%para1.*, Float32\)', content)
+        assert re.search(r'%3\(.*\) = Cast\(%2, Float16\)', content)
+        assert re.search(r'%5\(.*\) = Cast\(%4, Float32\)', content)
+
+
+class MixControlNet(Cell):
+    def __init__(self, in_channel, x):
+        super().__init__()
+        #self._save_graphs(save_graph_flag=True, save_graph_path=".")
+        self.biasadd = P.BiasAdd()
+        self.equal = P.Equal()
+        self.addn = P.AddN()
+        self.conv = Conv2d(in_channels=in_channel, out_channels=in_channel,
+                           kernel_size=1, stride=1, has_bias=False,
+                           weight_init='ones', pad_mode='same')
+        self.bn = BatchNorm2d(num_features=in_channel)
+        self.controldepend = P.ControlDepend()
+        self.assignadd = P.AssignAdd()
+        self.assign = P.Assign()
+        self.relu = ReLU()
+        self.mean = P.ReduceMean(keep_dims=False)
+        self.bias = Parameter(
+            Tensor(np.random.randint(2, size=(3,)).astype((np.float32))),
+            name="bias")
+        self.bias2 = Parameter(Tensor(np.ones([3, ]).astype(np.float32)),
+                               name="bias2")
+        self.parameterupdate = ParameterUpdate(self.bias)
+        self.value = Tensor(np.random.randn(*(3,)), ms.float32)
+        self.x = x
+
+    def construct(self, input_x):
+        x = self.x
+        z = self.x
+        out = self.biasadd(input_x, self.bias)
+        while x < 20:
+            update = self.parameterupdate(self.bias2)
+            out = self.biasadd(out, update)
+            if x < 10:
+                out = self.addn((input_x, out))
+                while z < 20:
+                    out = self.conv(out)
+                    z = z + 1
+            if x < 20:
+                out = self.biasadd(out, self.bias)
+                if x % 2 == 0:
+                    out = self.biasadd(out, self.bias)
+                    assign = self.assignadd(self.bias, self.value)
+                    self.controldepend(assign, out)
+                    out = self.bn(out)
+                else:
+                    out = self.conv(out)
+            x = x + 1
+        out = self.addn((out, out))
+        out = self.mean(out, (2, 3))
+        return out
+
+
+def use_build_train_network_controlflow_check_cast_num(network, level, input_x,
+                                                       label, cast_num,
+                                                       sparse=False,
+                                                       loss_flag=True,
+                                                       **kwargs):
+    opt = Momentum(learning_rate=0.0001, momentum=0.009,
+                   params=network.trainable_params())
+    loss = None
+    if loss_flag:
+        loss = SoftmaxCrossEntropyWithLogits(sparse=sparse, reduction='mean')
+
+    train_network = ms.amp.build_train_network(network, opt, loss, level=level,
+                                               **kwargs)
+    out_me = train_network(input_x, label)
+    if context.get_context("mode") == 0:
+        content = read_file()
+        castnum = re.findall('Cast', content)
+        assert len(castnum) == cast_num
+    return out_me
+
+
+# core dumped
+@pytest.mark.skip(reason="not supported yet")
+def test_auto_mixed_precision_controlflow_auto_1():
+    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=True)
+    net = MixControlNet(3, 5)
+    input_x = Tensor(
+        np.random.randint(2, size=(1, 3, 2, 2)).astype((np.float32)))
+    label = Tensor(np.zeros([1, 3]).astype(np.float32))
+    if ms.context.get_context("device_target") == "Ascend":
+        cast_num = 77
+    if ms.context.get_context("device_target") == "GPU":
+        cast_num = 73
+    use_build_train_network_controlflow_check_cast_num(net, "auto", input_x,
+                                                       label, cast_num)
