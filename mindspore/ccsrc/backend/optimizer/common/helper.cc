@@ -510,6 +510,9 @@ void ConstInputToAttr(const CNodePtr &cnode, const std::unordered_set<size_t> &i
   bool need_update = false;
   for (size_t i = 0; i < inputs.size() - 1; ++i) {
     auto input_node = inputs[i + 1];
+    if (AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimDepend)) {
+      input_node = AnfAlgo::VisitKernel(input_node, 0).first;
+    }
     MS_EXCEPTION_IF_NULL(input_node);
     if (input_attrs.find(i) != input_attrs.end() && input_node->isa<ValueNode>()) {
       auto value_node = input_node->cast<ValueNodePtr>();
@@ -521,7 +524,7 @@ void ConstInputToAttr(const CNodePtr &cnode, const std::unordered_set<size_t> &i
       primitive->set_attr(input_names_vec[i], value_node->value());
       need_update = true;
     } else {
-      new_inputs.push_back(input_node);
+      new_inputs.push_back(inputs[i + 1]);
       if (i < input_names_vec.size()) {
         new_input_names.push_back(input_names_vec[i]);
       }
