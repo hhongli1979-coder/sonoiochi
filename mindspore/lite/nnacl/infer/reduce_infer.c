@@ -41,9 +41,6 @@ int ReduceInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   if (axes == NULL) {
     return NNACL_NULL_PTR;
   }
-  if (axes_input->shape_size_ != 1) {
-    return NNACL_ERR;
-  }
   size_t num_axes;
   if (axes_input->shape_size_ == 1) {
     num_axes = axes_input->shape_[0];
