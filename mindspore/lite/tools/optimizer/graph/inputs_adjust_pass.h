@@ -38,14 +38,5 @@ class InputAdjustPass : public Pass {
 };
 
 bool CheckInputs(const CNodePtr &cnode);
-
-ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const int32_t &data,
-                                        const std::string &node_name);
-
-ParameterPtr BuildIntVectorParameterNode(const FuncGraphPtr &func_graph, const std::vector<int32_t> &data,
-                                         const std::string &node_name);
-
-ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                const ParamValueLitePtr &param_value);
 }  // namespace mindspore::opt
 #endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_INPUTS_ADJUST_PASS_H_
