@@ -709,6 +709,8 @@ std::unordered_set<PrimitivePtr> GetExpandOps() {
     prim::kPrimSqrtGrad,
     prim::kPrimClipByNormNoDivSum,
     prim::kPrimLayerNorm,
+    prim::kPrimAdamApplyOneWithDecay,
+    prim::kPrimAdamApplyOne,
 #elif ENABLE_GPU
     prim::kPrimBiasAdd,
     prim::kPrimBiasAddGrad,
@@ -748,7 +750,7 @@ std::vector<PrimitivePtr> GetFusibleOpList() {
     prim::kPrimExpandDims, prim::kPrimMul,        prim::kPrimMinimum, prim::kPrimMaximum, prim::kPrimLog,
     prim::kPrimPow,        prim::kPrimSub,        prim::kPrimRsqrt,   prim::kPrimSqrt,    prim::kPrimAddN,
     prim::kPrimEqual,      prim::kPrimReciprocal, prim::kPrimTanh,    prim::kPrimReshape, prim::kPrimTranspose,
-    prim::kPrimCast,       prim::kPrimRealDiv};
+    prim::kPrimCast,       prim::kPrimRealDiv,    prim::kPrimAssign};
 #elif ENABLE_GPU
   std::vector<PrimitivePtr> fusible_basic_ops = {
     prim::kPrimAbs,     prim::kPrimRound,      prim::kPrimNeg,       prim::kPrimExp,     prim::kPrimTensorAdd,
@@ -1049,6 +1051,23 @@ CNodePtr CreateCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &
 
   func_graph->AddNode(cnode);
   return cnode;
+}
+
+bool HasDataUser(const AnfNodeIndexSet &users, const FuncGraphManagerPtr &mng) {
+  MS_EXCEPTION_IF_NULL(mng);
+  for (auto user : users) {
+    if ((IsPrimitiveCNode(user.first, prim::kPrimDepend) && user.second == kDependAttachNodeIndex) ||
+        IsPrimitiveCNode(user.first, prim::kPrimControlDepend)) {
+      continue;
+    }
+    if ((IsPrimitiveCNode(user.first, prim::kPrimMakeTuple) || IsPrimitiveCNode(user.first, prim::kPrimTupleGetItem) ||
+         IsPrimitiveCNode(user.first, prim::kPrimDepend)) &&
+        !HasDataUser(mng->node_users()[user.first], mng)) {
+      continue;
+    }
+    return true;
+  }
+  return false;
 }
 }  // namespace opt
 }  // namespace mindspore
