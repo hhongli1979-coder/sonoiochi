@@ -21,6 +21,7 @@ namespace mindspore {
 namespace lite {
 int GetPrimitiveType(const void *prim);
 const char *PrimitiveTypeName(int type);
+const char *PrimitiveCurVersionTypeName(int type);
 int GenPrimVersionKey(int primitive_type, int schema_version);
 bool IsPartialNode(const void *primitive);
 int GetPartialGraphIndex(const void *primitive);

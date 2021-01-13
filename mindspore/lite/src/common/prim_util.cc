@@ -42,6 +42,10 @@ const char *PrimitiveTypeName(int type) {
   return schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(type));
 }
 
+const char *PrimitiveCurVersionTypeName(int type) {
+  return schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(type));
+}
+
 int GenPrimVersionKey(int primitive_type, int schema_version) { return primitive_type * 1000 + schema_version; }
 
 bool IsPartialNode(const void *primitive) {
