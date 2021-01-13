@@ -420,7 +420,7 @@ void GenerateAllReduceHook(const KernelGraphPtr& kernel_graph,
 
       std::function<void(void)> hook = [tensorVect, stream_ptr] () {
         std::thread t(UpdateTensorWaitStatus, tensorVect, stream_ptr);
-        t.join();
+        t.detach();
       };
 
       auto kernel_mod = AnfAlgo::GetKernelMod(node);
