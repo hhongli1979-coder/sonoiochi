@@ -33,6 +33,7 @@ OpParameter *PopulatePadParameter(const void *prim) {
   pad_param->pad_mode_ = value->padding_mode();
   pad_param->constant_value_ = value->constant_value();
   auto size = value->paddings()->data()->size();
+  size *= 2;
   if (size > MAX_PAD_SIZE) {
     MS_LOG(ERROR) << "Invalid padding size: " << size;
     free(pad_param);
