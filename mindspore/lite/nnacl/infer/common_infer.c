@@ -318,6 +318,10 @@ int ShapeErase(int *shape, size_t *shape_size, int index) {
   if (index < 0 && index >= *shape_size) {
     return NNACL_ERR;
   }
+  if (index == *shape_size - 1) {
+    return NNACL_OK;
+  }
+
   for (int i = index; i < *shape_size - 1; i++) {
     shape[i] = shape[i + 1];
   }
