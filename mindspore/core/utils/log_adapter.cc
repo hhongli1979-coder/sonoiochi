@@ -19,6 +19,7 @@
 #include <unistd.h>
 #include <sys/time.h>
 #include <map>
+#include <thread>
 
 // namespace to support utils module definition
 namespace mindspore {
@@ -191,7 +192,7 @@ void LogWriter::OutputLog(const std::ostringstream &msg) const {
 #ifdef USE_GLOG
   auto submodule_name = GetSubModuleName(submodule_);
   google::LogMessage("", 0, GetGlogLevel(log_level_)).stream()
-    << "[" << GetLogLevel(log_level_) << "] " << submodule_name << "(" << getpid() << "," << GetProcName()
+    << "[" << GetLogLevel(log_level_) << "] " << submodule_name << "(" << getpid() << "," << std::this_thread::get_id() << "," << GetProcName()
     << "):" << GetTime() << " "
     << "[" << location_.file_ << ":" << location_.line_ << "] " << location_.func_ << "] " << msg.str() << std::endl;
 #else
