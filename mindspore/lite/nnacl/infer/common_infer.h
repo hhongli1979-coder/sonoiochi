@@ -195,7 +195,7 @@ int CommonInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
 int FftInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                   OpParameter *parameter);
 
-void VectorCInit(VectorC *vc, size_t per_malloc_size);
+int VectorCInit(VectorC *vc, size_t per_malloc_size);
 void VectorCSet(VectorC *vc, const int *src_shape, size_t src_shape_size);
 void VectorCPush(VectorC *vc, int value);
 void VectorCInsert(VectorC *vc, int index, int value);

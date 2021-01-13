@@ -380,11 +380,15 @@ int FftInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **ou
   return NNACL_OK;
 }
 
-void VectorCInit(VectorC *vc, size_t per_malloc_size) {
+int VectorCInit(VectorC *vc, size_t per_malloc_size) {
   vc->data_ = (int *)malloc(per_malloc_size * sizeof(int));
+  if (vc->data_ == NULL) {
+    return NNACL_ERR;
+  }
   vc->size_ = 0;
   vc->max_size_ = per_malloc_size;
   vc->per_malloc_size_ = per_malloc_size;
+  return NNACL_OK;
 }
 
 void VectorCSet(VectorC *vc, const int *src_shape, size_t src_shape_size) {

@@ -36,7 +36,10 @@ int SplitInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
   SplitParameter *param = (SplitParameter *)parameter;
 
   VectorC size_split_;
-  VectorCInit(&size_split_, 100);
+  int init_flag = VectorCInit(&size_split_, 100);
+  if (init_flag != NNACL_OK) {
+    return NNACL_ERR;
+  }
   VectorCSet(&size_split_, param->split_sizes_, param->num_split_);
 
   size_t num_split_ = param->num_split_ == 0 ? (int)(outputs_size) : param->num_split_;
