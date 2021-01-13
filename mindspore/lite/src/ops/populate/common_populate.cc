@@ -20,13 +20,15 @@
 namespace mindspore {
 namespace lite {
 namespace {
-OpParameter *PopulateCommonParameter(const void *primitive) {
+OpParameter *PopulateCommonParameter(const void *prim) {
   auto *common_parameter = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (common_parameter == nullptr) {
     MS_LOG(ERROR) << "malloc OpParameter failed.";
     return nullptr;
   }
   memset(common_parameter, 0, sizeof(OpParameter));
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  common_parameter->type_ = primitive->value_type();
   return common_parameter;
 }
 }  // namespace
