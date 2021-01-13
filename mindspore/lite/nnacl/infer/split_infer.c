@@ -34,12 +34,10 @@ int SplitInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
   }
 
   SplitParameter *param = (SplitParameter *)parameter;
-  int size_split[MAX_SHAPE_SIZE];
-  size_t size_split_num = 0;
 
-  for (size_t i = 0; i < param->num_split_; ++i) {
-    ShapePush(size_split, &size_split_num, param->split_sizes_[i]);
-  }
+  VectorC size_split_;
+  VectorCInit(&size_split_, 100);
+  VectorCSet(&size_split_, param->split_sizes_, param->num_split_);
 
   size_t num_split_ = param->num_split_ == 0 ? (int)(outputs_size) : param->num_split_;
   if (!parameter->infer_flag_) {
@@ -53,13 +51,12 @@ int SplitInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
   if ((int)(outputs_size) != num_split_) {
     return NNACL_ERR;
   }
-  if (size_split_num == 0) {
+  if (size_split_.size_ == 0) {
     if (input->shape_[split_dim] % num_split_ != 0) {
       return NNACL_ERR;
     }
     for (int i = 0; i < num_split_; ++i) {
-      size_split[i] = (input->shape_[split_dim] / num_split_);
-      size_split_num++;
+      VectorCPush(&size_split_, input->shape_[split_dim] / num_split_);
     }
   }
   for (int i = 0; i < num_split_; ++i) {
@@ -67,18 +64,18 @@ int SplitInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
     size_t output_shape_size = 0;
     ShapeSet(output_shape, &output_shape_size, input->shape_, input->shape_size_);
     int split_dim_i = input->shape_[split_dim];
-    // support split size is -1 in the end.
-    if (i == num_split_ - 1 && size_split[i] == -1) {
-      for (size_t j = 0; j < size_split_num - 1; ++j) {
-        split_dim_i -= size_split[j];
+    if (i == num_split_ - 1 && size_split_.data_[i] == -1) {
+      for (size_t j = 0; j < size_split_.size_ - 1; ++j) {
+        split_dim_i -= size_split_.data_[j];
       }
-      size_split[i] = split_dim_i;
+      size_split_.data_[i] = split_dim_i;
     } else {
-      split_dim_i = size_split[i];
+      split_dim_i = size_split_.data_[i];
     }
     output_shape[split_dim] = split_dim_i;
     SetShapeArray(outputs[i], output_shape, output_shape_size);
     SetDataTypeFormat(outputs[i], input);
   }
+  VectorCFree(&size_split_);
   return NNACL_OK;
 }
