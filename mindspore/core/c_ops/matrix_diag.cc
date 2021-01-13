@@ -35,22 +35,17 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto assist_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("assist_shape", input_args[1]->BuildShape(), prim_name);
 
-  CheckAndConvertUtils::CheckInteger("assist rank", assist_shape.size(), kGreaterEqual, 2, prim_name);
-  CheckAndConvertUtils::Check("x_shape rank", x_shape, kLessEqual, "assist rank", assist_shape, prim_name);
-  CheckAndConvertUtils::Check("assist's penultimate dimension", assist_shape[assist_shape.size() - 2], kEqual,
-                              "assist's last dimension", assist_shape[assist_shape.size() - 1], prim_name);
+  CheckAndConvertUtils::CheckInteger("x rank", (int64_t)x_shape.size(), kGreaterEqual, 2, prim_name);
+  CheckAndConvertUtils::Check("x shape", x_shape, kLessEqual, "assist rank", assist_shape, prim_name);
 
-  auto x_end_dim = x_shape.size() - 1;
-  auto assist_end_dim = assist_shape.size() - 1;
-  while (x_end_dim >= 0) {
-    if (x_shape[x_end_dim] != 1) {
-      CheckAndConvertUtils::Check("reverse x dim", x_shape[x_end_dim], kEqual, "reverse assist dim",
-                                  assist_shape[assist_end_dim - 1], prim_name);
-    }
-    x_end_dim--;
-    assist_end_dim--;
+  std::vector<int64_t> out_shape;
+  if (assist_shape[assist_shape.size()-2] < assist_shape[assist_shape.size()-1]) {
+    for (int64_t i=0; i < (int64_t)assist_shape.size()-1; i++) { out_shape.push_back(assist_shape[i]); }
+  } else {
+    out_shape = assist_shape;
+    out_shape.erase(out_shape.end()-2);
   }
-  return std::make_shared<abstract::Shape>(assist_shape);
+  return std::make_shared<abstract::Shape>(out_shape);
 }
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -61,12 +56,15 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
                                         kNumberTypeFloat32};
   std::map<std::string, TypePtr> types;
   types.emplace("x", input_args[0]->BuildType());
-  types.emplace("w", input_args[1]->BuildType());
-  auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
-  if (infer_type == kNumberTypeInt8) {
-    return std::make_shared<TensorType>(TypeIdToType(kNumberTypeInt32));
-  }
-  return TypeIdToType(infer_type);
+  types.emplace("assist", input_args[1]->BuildType());
+  CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
+  auto type = input_args[0]->BuildType();
+  MS_EXCEPTION_IF_NULL(type);
+  auto tensor_type = type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto data_type = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(data_type);
+  return data_type;
 }
 }  // namespace
 

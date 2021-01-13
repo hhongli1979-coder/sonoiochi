@@ -30,6 +30,7 @@ class Ceil : public PrimitiveC {
   Ceil() : PrimitiveC(kNameCeil) { InitIOName({"x"}, {"y"}); }
   ~Ceil() = default;
   MS_DECLARE_PARENT(Ceil, PrimitiveC);
+  void init() {}
 };
 
 AbstractBasePtr CeilInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

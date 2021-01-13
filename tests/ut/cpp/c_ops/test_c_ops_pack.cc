@@ -32,34 +32,34 @@ class TestPack : public UT::Common {
 };
 
 TEST_F(TestPack, test_cops_pack1) {
-auto pack = std::make_shared<Pack>();
-pack->Init();
-EXPECT_EQ(pack->get_axis(), 0);
-auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2});
-auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2});
-MS_EXCEPTION_IF_NULL(input0);
-MS_EXCEPTION_IF_NULL(input1);
-auto input_ = std::make_shared<ValueTuple>(std::vector<ValuePtr>{input0, input1});
-auto abstract = pack->Infer({input_->ToAbstract()});
-MS_EXCEPTION_IF_NULL(abstract);
-EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
-auto shape_ptr = abstract->BuildShape();
-MS_EXCEPTION_IF_NULL(shape_ptr);
-EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
-auto shape = shape_ptr->cast<abstract::ShapePtr>();
-MS_EXCEPTION_IF_NULL(shape);
-auto shape_vec = shape->shape();
-EXPECT_EQ(shape_vec.size(), 2);
-EXPECT_EQ(shape_vec[0], 2);
-EXPECT_EQ(shape_vec[1], 2);
-auto type = abstract->BuildType();
-MS_EXCEPTION_IF_NULL(type);
-EXPECT_EQ(type->isa<TensorType>(), true);
-auto tensor_type = type->cast<TensorTypePtr>();
-MS_EXCEPTION_IF_NULL(tensor_type);
-auto data_type = tensor_type->element();
-MS_EXCEPTION_IF_NULL(data_type);
-EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
+  auto pack = std::make_shared<Pack>();
+  pack->Init();
+  EXPECT_EQ(pack->get_axis(), 0);
+  auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2});
+  auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2});
+  MS_EXCEPTION_IF_NULL(input0);
+  MS_EXCEPTION_IF_NULL(input1);
+  auto input_ = std::make_shared<ValueTuple>(std::vector<ValuePtr>{input0, input1});
+  auto abstract = pack->Infer({input_->ToAbstract()});
+  MS_EXCEPTION_IF_NULL(abstract);
+  EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
+  auto shape_ptr = abstract->BuildShape();
+  MS_EXCEPTION_IF_NULL(shape_ptr);
+  EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
+  auto shape = shape_ptr->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape);
+  auto shape_vec = shape->shape();
+  EXPECT_EQ(shape_vec.size(), 2);
+  EXPECT_EQ(shape_vec[0], 2);
+  EXPECT_EQ(shape_vec[1], 2);
+  auto type = abstract->BuildType();
+  MS_EXCEPTION_IF_NULL(type);
+  EXPECT_EQ(type->isa<TensorType>(), true);
+  auto tensor_type = type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto data_type = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(data_type);
+  EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
 }
 
 }  // namespace mindspore
