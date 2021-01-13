@@ -52,7 +52,7 @@ mindspore::PrimitiveC *TfliteRelu6Parser::Parse(const std::unique_ptr<tflite::Op
 
 mindspore::PrimitiveC *TfliteLeakyReluParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                                     const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::LeakyRelu();
+  auto prim = new (std::nothrow) mindspore::Activation();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new LeakyRelu failed";
     return nullptr;
@@ -64,7 +64,9 @@ mindspore::PrimitiveC *TfliteLeakyReluParser::Parse(const std::unique_ptr<tflite
     MS_LOG(ERROR) << "get LeakyRelu attr failed";
     return nullptr;
   }
-  prim->set_negative_slope(tflite_attr->alpha);
+  prim->set_alpha(tflite_attr->alpha);
+
+  prim->set_activation_type(mindspore::ActivationType::LEAKY_RELU);
 
   return prim;
 }
