@@ -4,7 +4,7 @@ epoch_num=10
 work_dir=/data/local/yoni
 adb=/opt/tools/platform-tools/adb
 model_name=mobilenetv2
-threads=2
+threads=1
 app_path=${base}/mindspore/lite/build/tools/benchmark_train/benchmark_train
 in_folder=${base}/trc/system_test/train_io
 

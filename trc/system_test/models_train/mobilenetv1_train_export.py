@@ -168,7 +168,7 @@ for _, cell in net.network._backbone.cells_and_names():
         cell.register_backward_hook(myPrint)
 
 saveInOut("../train_io/mobilenetv1", x, label, n, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/mobilenetv1", x, n, "356", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
+createCalibOutputFile("../train_io/mobilenetv1", x, n, "357", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
 #LEAKY 410
 
 
