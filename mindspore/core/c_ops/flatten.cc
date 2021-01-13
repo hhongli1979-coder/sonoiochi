@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include <set>
 #include "c_ops/flatten.h"
 #include "utils/check_convert_utils.h"
 
@@ -40,9 +39,9 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto infer_type = input_args[0]->BuildType();
+  auto infer_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
   const std::set<TypePtr> valid_types = {TypeIdToType(kObjectTypeTensorType)};
-  CheckAndConvertUtils::CheckSubClass("infer type", infer_type, valid_types, prim->name());
+  CheckAndConvertUtils::CheckSubClass("infer type", input_args[0]->BuildType(), valid_types, prim->name());
   return infer_type;
 }
 }  // namespace

@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include <vector>
 #include "c_ops/mfcc.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
@@ -27,9 +26,9 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto mfcc_prim = primitive->cast<PrimMfccPtr>();
   MS_EXCEPTION_IF_NULL(mfcc_prim);
   auto prim_name = mfcc_prim->name();
-  auto first_input_shape =
+  auto first_input_shape = 
     CheckAndConvertUtils::ConvertShapePtrToShape("first_input_shape", input_args[0]->BuildShape(), prim_name);
-  auto second_input_shape =
+  auto second_input_shape = 
     CheckAndConvertUtils::ConvertShapePtrToShape("second_input_shape", input_args[1]->BuildShape(), prim_name);
   CheckAndConvertUtils::CheckInteger("first input rank", first_input_shape.size(), kEqual, 3, prim_name);
   CheckAndConvertUtils::CheckInteger("second input rank", second_input_shape.size(), kEqual, 1, prim_name);
@@ -41,7 +40,7 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto infer_type = input_args[0]->BuildType();
+  auto infer_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
   return infer_type;
 }
 }  // namespace
