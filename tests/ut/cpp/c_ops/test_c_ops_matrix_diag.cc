@@ -33,7 +33,7 @@ class TestMatrixDiag : public UT::Common {
 
 TEST_F(TestMatrixDiag, test_cops_matrix_diag1) {
   auto matrix_diag = std::make_shared<MatrixDiag>();
-  auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3, 2, 2});
+  auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2});
   auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3, 2, 2});
   MS_EXCEPTION_IF_NULL(input0);
   MS_EXCEPTION_IF_NULL(input1);
@@ -46,9 +46,10 @@ TEST_F(TestMatrixDiag, test_cops_matrix_diag1) {
   auto shape = shape_ptr->cast<abstract::ShapePtr>();
   MS_EXCEPTION_IF_NULL(shape);
   auto shape_vec = shape->shape();
-  EXPECT_EQ(shape_vec.size(), 2);
+  EXPECT_EQ(shape_vec.size(), 3);
   EXPECT_EQ(shape_vec[0], 3);
-  EXPECT_EQ(shape_vec[0], 2);
+  EXPECT_EQ(shape_vec[1], 2);
+  EXPECT_EQ(shape_vec[2], 2);
   auto type = abstract->BuildType();
   MS_EXCEPTION_IF_NULL(type);
   EXPECT_EQ(type->isa<TensorType>(), true);
