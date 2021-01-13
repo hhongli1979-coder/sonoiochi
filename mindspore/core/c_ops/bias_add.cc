@@ -36,7 +36,11 @@ abstract::ShapePtr BiasAddInferShape(const PrimitivePtr &primitive, const std::v
   auto b_shape = CheckAndConvertUtils::ConvertShapePtrToShape("b_shape", input_args[1]->BuildShape(), prim_name);
   CheckAndConvertUtils::CheckInteger("x rank", x_shape.size(), kGreaterEqual, 2, prim_name);
   CheckAndConvertUtils::CheckInteger("bias rank", b_shape.size(), kEqual, 1, prim_name);
+  auto format = biasadd_prim->get_format();
   auto x_channel = x_shape[1];
+  if (format != NCHW){
+    x_channel = x_shape[x_shape.size() - 1];
+  }
   CheckAndConvertUtils::Check("b_shape[0]", b_shape[0], kEqual, "x_shape[1]", x_channel, biasadd_prim->name());
 
   std::vector<int64_t> out_shape = x_shape;

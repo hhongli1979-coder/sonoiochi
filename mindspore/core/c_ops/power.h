@@ -29,19 +29,13 @@ namespace mindspore {
 constexpr auto kNamePower = "Power";
 class Power : public PrimitiveC {
  public:
-  Power() : PrimitiveC(kNamePower) {}
+  Power() : PrimitiveC(kNamePower) { InitIOName({"x", "y"}, {"output"}); }
   ~Power() = default;
   MS_DECLARE_PARENT(Power, PrimitiveC);
-  void Init(const float &power, const float &scale, const float &shift);
-  void set_power(const float &power);
-  void set_scale(const float &scale);
-  void set_shift(const float &shift);
-  float get_power() const;
-  float get_scale() const;
-  float get_shift() const;
+  void Init();
 };
 AbstractBasePtr PowerInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                           const std::vector<AbstractBasePtr> &input_args);
+                         const std::vector<AbstractBasePtr> &input_args);
 using PrimPowerPtr = std::shared_ptr<Power>;
 }  // namespace mindspore
 
