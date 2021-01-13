@@ -12,12 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import os
+import re
 import time
 import pytest
 import numpy as np
 import mindspore as ms
 import mindspore.ops.operations as P
+import mindspore.nn as nn
 from mindspore.nn import Cell
+from mindspore.nn import ReLU, BatchNorm2d, Conv2d, Dense, PReLU, ParameterUpdate
+from mindspore.nn import Momentum, SoftmaxCrossEntropyWithLogits
 from mindspore import context, Tensor
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
@@ -1063,3 +1068,397 @@ def test_variable_from_outer_graph():
     net = MyNet()
     out = net(x, y)
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
+
+
+# an infinite loop exists.
+@pytest.mark.skip(reason="not supported yet")
+def test_ctrl_while_by_while_and_if_in_first_while():
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+            self.relu = P.ReLU()
+            self.sigmoid = P.Sigmoid()
+            self.tanh = P.Tanh()
+            self.add = P.TensorAdd()
+            a = np.full((1,), 5, dtype=np.float32)
+            self.a = Parameter(Tensor(a), name="a")
+            b = np.full((1,), 4, dtype=np.float32)
+            self.b = Parameter(Tensor(b), name="b")
+            c = np.full((1,), 7, dtype=np.float32)
+            self.c = Parameter(Tensor(c), name="c")
+
+        def construct(self, x):
+            out = x
+            while self.a < 7:
+                if self.a < self.c:
+                    out = self.relu(x)
+                self.a += 1
+            while self.c > 5:
+                out = self.add(out, out)
+                self.c -= 1
+            return out
+
+    context.set_context(mode=context.GRAPH_MODE)
+    input_np_a = np.random.randn(2, 3, 4, 5).astype(np.float32)
+    input_me_a = Tensor(input_np_a)
+    net = Net()
+    net(input_me_a)
+
+
+# an infinite loop exists.
+@pytest.mark.skip(reason="not supported yet")
+def test_ctrl_if_by_while_and_while_in_first_if():
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+            self.relu = P.ReLU()
+            self.sigmoid = P.Sigmoid()
+            self.tanh = P.Tanh()
+            self.add = P.TensorAdd()
+            a = np.full((1,), 5, dtype=np.float32)
+            self.a = Parameter(Tensor(a), name="a")
+            b = np.full((1,), 4, dtype=np.float32)
+            self.b = Parameter(Tensor(b), name="b")
+            c = np.full((1,), 7, dtype=np.float32)
+            self.c = Parameter(Tensor(c), name="c")
+
+        def construct(self, x):
+            out = x
+            if self.a < self.c:
+                out = self.relu(x)
+                while self.a < 7:
+                    self.a += 1
+
+            while self.c > 5:
+                out = self.add(out, out)
+                self.c -= 1
+            return out
+
+    context.set_context(mode=context.GRAPH_MODE)
+    input_np_a = np.random.randn(2, 3, 4, 5).astype(np.float32)
+    input_me_a = Tensor(input_np_a)
+    net = Net()
+    net(input_me_a)
+
+
+# an infinite loop exists.
+@pytest.mark.skip(reason="not supported yet")
+def test_ctrl_while_by_while_and_while_in_first_while():
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+            self.relu = P.ReLU()
+            self.sigmoid = P.Sigmoid()
+            self.tanh = P.Tanh()
+            self.add = P.TensorAdd()
+            a = np.full((1,), 5, dtype=np.float32)
+            self.a = Parameter(Tensor(a), name="a")
+            b = np.full((1,), 4, dtype=np.float32)
+            self.b = Parameter(Tensor(b), name="b")
+            c = np.full((1,), 7, dtype=np.float32)
+            self.c = Parameter(Tensor(c), name="c")
+
+        def construct(self, x):
+            out = x
+            while self.a < self.c:
+                out = self.relu(x)
+                while self.b > 1:
+                    self.b -= 1
+                self.a += 1
+
+            while self.c > 5:
+                out = self.add(out, out)
+                self.c -= 1
+            return out
+
+    context.set_context(mode=context.GRAPH_MODE)
+    input_np_a = np.random.randn(2, 3, 4, 5).astype(np.float32)
+    input_me_a = Tensor(input_np_a)
+    net = Net()
+    net(input_me_a)
+
+
+def clear_json_info():
+    os.system("rm -rf ./kernel_meta/*.json")
+    os.system("rm -rf ./kernel_meta/*.info")
+
+
+def find_json_info(file):
+    result = os.system("ls -al ./kernel_meta/%s" % (file))
+    return result
+
+
+class MultiOutReluBywaySqrt(Cell):
+    def __init__(self):
+        super().__init__()
+        self.relu = nn.ReLU()
+        self.sqrt = P.Sqrt()
+
+    def construct(self, x):
+        x = self.relu(x)
+        x = self.relu(x)
+        x1 = self.relu(x)
+        x = self.relu(x1)
+        y = self.sqrt(x1)
+        return x, y
+
+
+# assert 512 == 0
+@pytest.mark.skip(reason="not supported yet")
+def test_ub_fusion_pass_multi_output_relu_byway_sqrt():
+    context.set_context(mode=context.GRAPH_MODE)
+    clear_json_info()
+    input_np = np.random.randint(0, 1, (16, 16, 512, 512)).astype(np.float16)
+    input_x = Tensor(input_np)
+    net = MultiOutReluBywaySqrt()
+    net(input_x)
+    result = find_json_info('te_fusion_relu_relu_relu_relu_*json')
+    result2 = find_json_info('te_fusion_relu_relu_relu_relu_*o')
+    assert result == 0
+    assert result2 == 0
+
+
+class MultiOutReluSqrtBywaySqrt(Cell):
+    def __init__(self):
+        super().__init__()
+        self.relu = nn.ReLU()
+        self.sqrt = P.Sqrt()
+        self.sin = P.Sin()
+
+    def construct(self, x):
+        x = self.relu(x)
+        x = self.sqrt(x)
+        x1 = self.relu(x)
+        x = self.sin(x1)
+        y = self.sqrt(x1)
+        return x, y
+
+
+# assert 512 == 0
+@pytest.mark.skip(reason="not supported yet")
+def test_ub_fusion_pass_multi_output_relu_sqrt_byway_sqrt():
+    context.set_context(mode=context.GRAPH_MODE)
+    clear_json_info()
+    input_np = np.random.randint(0, 1, (16, 16, 512, 512)).astype(np.float16)
+    input_x = Tensor(input_np)
+    net = MultiOutReluSqrtBywaySqrt()
+    net(input_x)
+    result = find_json_info('te_fusion_relu_sqrt_relu_sin_*json')
+    result2 = find_json_info('te_fusion_relu_sqrt_relu_sin_*o')
+    assert result == 0
+    assert result2 == 0
+
+
+def clean_all_ir_files(folder_path):
+    if os.path.exists(folder_path):
+        for file_name in os.listdir(folder_path):
+            if file_name.endswith('.ir') or file_name.endswith('.dot') or \
+                    file_name.endswith('.dat'):
+                os.remove(os.path.join(folder_path, file_name))
+
+
+def find_newest_validateir_file(folder_path):
+    ckpt_files = map(lambda f: os.path.join(folder_path, f),
+                     filter(lambda f: re.match(r'\d+_validate_\d+.ir', f),
+                            os.listdir(folder_path)))
+    return max(ckpt_files, key=os.path.getctime)
+
+
+def read_file():
+    filename = find_newest_validateir_file('./')
+    with open((os.path.join(filename)), 'r') as f:
+        content = f.read()
+    clean_all_ir_files('./')
+    return content
+
+
+# Net contain Prelu,BN,Conv,Dense which have weight vaule
+class NetRrelu(Cell):
+    def __init__(self, in_channel, out_channel):
+        super().__init__()
+        self.relu = PReLU(channel=in_channel, w=0.25)
+        self.bn = BatchNorm2d(num_features=in_channel)
+        self.conv = Conv2d(in_channels=in_channel, out_channels=out_channel, kernel_size=2, stride=1, has_bias=False,
+                           weight_init='ones', pad_mode='same')
+        self.mean = P.ReduceMean(keep_dims=False)
+        self.fc = Dense(in_channels=out_channel, out_channels=out_channel,
+                        weight_init='ones', bias_init='zeros', has_bias=True)
+
+    def construct(self, x):
+        x = self.relu(x)
+        x = self.bn(x)
+        x = self.conv(x)
+        x = self.mean(x, (2, 3))
+        x = self.fc(x)
+        return x
+
+
+def check_keep_batchnorm_fp32_false(kwargs, level):
+    if ms.context.get_context("device_target") == "GPU":
+        if level == "O2":
+            if "keep_batchnorm_fp32" in kwargs.keys() and kwargs["keep_batchnorm_fp32"] == False:
+                if "cast_model_type" not in kwargs.keys() or kwargs["cast_model_type"] == ms.float16:
+                    return True
+        else:
+            if "cast_model_type" in kwargs.keys() and kwargs["cast_model_type"] == ms.float16:
+                if "keep_batchnorm_fp32" not in kwargs.keys() or kwargs["keep_batchnorm_fp32"] == False:
+                    return True
+    return False
+
+
+def use_build_train_network_check_cast_num(network, level, input, label, cast_num, loss_flag=True, **kwargs):
+    diff_cast = 0
+    if check_keep_batchnorm_fp32_false(kwargs, level):
+        diff_cast += 8
+    opt = Momentum(learning_rate=0.0001, momentum=0.009,
+                   params=network.trainable_params())
+    loss = None
+    if(loss_flag):
+        loss = SoftmaxCrossEntropyWithLogits(sparse=False, reduction='mean')
+
+    train_network = ms.amp.build_train_network(
+        network, opt, loss, level=level, **kwargs)
+    out_me = train_network(input, label)
+    if context.get_context("mode") == 0:
+        content = read_file()
+        castnum = re.findall('Cast', content)
+        assert len(castnum) == max(cast_num - diff_cast, 0)
+    return out_me
+
+
+# assert 23 == 16
+@pytest.mark.skip(reason="not supported yet")
+def test_auto_mixed_precision_train_prelunet():
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    clean_all_ir_files('./')
+    net2 = NetRrelu(3, 12)
+    input32 = Tensor(np.ones([1, 3, 2, 2]).astype(np.float32))
+    label32 = Tensor(np.zeros([1, 12]).astype(np.float32))
+    use_build_train_network_check_cast_num(net2, "O2", input32, label32, 16)
+
+
+class AssignNet(Cell):
+    def __init__(self):
+        super().__init__()
+        #self._save_graphs(save_graph_flag=True, save_graph_path=".")
+        self.relu = ReLU()
+        self.mean = P.ReduceMean(keep_dims=False)
+        self.assign_sub = P.AssignSub()
+        self.input_data = Parameter(initializer(
+            1, [1, 3, 2, 2], ms.float32), name='value')
+
+    def construct(self, x):
+        x = self.assign_sub(self.input_data, x)
+        x = self.relu(x)
+        x = self.mean(x, (2, 3))
+        return x
+
+
+# static_analysis/evaluator.cc:74 Eval] AssignSub, The number of parameters of
+# this function is 4, but the number of provided arguments is 3
+@pytest.mark.skip(reason="not supported yet")
+def test_auto_mixed_precision_train_021():
+    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=True)
+    net = AssignNet()
+    input32 = Tensor(np.ones([1, 3, 2, 2]).astype(np.float32))
+    label32 = Tensor(np.zeros([1, 3]).astype(np.float32))
+    use_build_train_network_check_cast_num(net, "O0", input32, label32, 0)
+
+
+# static_analysis/static_analysis.cc:189 Eval] Illegal AnfNode for evaluating, grad{2}:▶ ugrad{2}.
+@pytest.mark.skip(reason="not supported yet")
+def test_auto_mixed_precision_train_022():
+    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=True)
+    net = AssignNet()
+    input32 = Tensor(np.ones([1, 3, 2, 2]).astype(np.float32))
+    label32 = Tensor(np.zeros([1, 3]).astype(np.float32))
+    use_build_train_network_check_cast_num(net, "O2", input32, label32, 2)
+
+
+class MixControlNet(Cell):
+    def __init__(self, in_channel, x):
+        super().__init__()
+        #self._save_graphs(save_graph_flag=True, save_graph_path=".")
+        self.biasadd = P.BiasAdd()
+        self.equal = P.Equal()
+        self.addn = P.AddN()
+        self.conv = Conv2d(in_channels=in_channel, out_channels=in_channel,
+                           kernel_size=1, stride=1, has_bias=False,
+                           weight_init='ones', pad_mode='same')
+        self.bn = BatchNorm2d(num_features=in_channel)
+        self.controldepend = P.ControlDepend()
+        self.assignadd = P.AssignAdd()
+        self.assign = P.Assign()
+        self.relu = ReLU()
+        self.mean = P.ReduceMean(keep_dims=False)
+        self.bias = Parameter(
+            Tensor(np.random.randint(2, size=(3,)).astype((np.float32))),
+            name="bias")
+        self.bias2 = Parameter(Tensor(np.ones([3, ]).astype(np.float32)),
+                               name="bias2")
+        self.parameterupdate = ParameterUpdate(self.bias)
+        self.value = Tensor(np.random.randn(*(3,)), ms.float32)
+        self.x = x
+
+    def construct(self, input_x):
+        x = self.x
+        z = self.x
+        out = self.biasadd(input_x, self.bias)
+        while x < 20:
+            update = self.parameterupdate(self.bias2)
+            out = self.biasadd(out, update)
+            if x < 10:
+                out = self.addn((input_x, out))
+                while z < 20:
+                    out = self.conv(out)
+                    z = z + 1
+            if x < 20:
+                out = self.biasadd(out, self.bias)
+                if x % 2 == 0:
+                    out = self.biasadd(out, self.bias)
+                    assign = self.assignadd(self.bias, self.value)
+                    self.controldepend(assign, out)
+                    out = self.bn(out)
+                else:
+                    out = self.conv(out)
+            x = x + 1
+        out = self.addn((out, out))
+        out = self.mean(out, (2, 3))
+        return out
+
+
+def use_build_train_network_controlflow_check_cast_num(network, level, input_x,
+                                                       label, cast_num,
+                                                       sparse=False,
+                                                       loss_flag=True,
+                                                       **kwargs):
+    opt = Momentum(learning_rate=0.0001, momentum=0.009,
+                   params=network.trainable_params())
+    loss = None
+    if loss_flag:
+        loss = SoftmaxCrossEntropyWithLogits(sparse=sparse, reduction='mean')
+
+    train_network = ms.amp.build_train_network(network, opt, loss, level=level,
+                                               **kwargs)
+    out_me = train_network(input_x, label)
+    if context.get_context("mode") == 0:
+        content = read_file()
+        castnum = re.findall('Cast', content)
+        assert len(castnum) == cast_num
+    return out_me
+
+
+# core dumped
+@pytest.mark.skip(reason="not supported yet")
+def test_auto_mixed_precision_controlflow_auto_1():
+    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=True)
+    net = MixControlNet(3, 5)
+    input_x = Tensor(
+        np.random.randint(2, size=(1, 3, 2, 2)).astype((np.float32)))
+    label = Tensor(np.zeros([1, 3]).astype(np.float32))
+    if ms.context.get_context("device_target") == "Ascend":
+        cast_num = 77
+    if ms.context.get_context("device_target") == "GPU":
+        cast_num = 73
+    use_build_train_network_controlflow_check_cast_num(net, "auto", input_x,
+                                                       label, cast_num)
