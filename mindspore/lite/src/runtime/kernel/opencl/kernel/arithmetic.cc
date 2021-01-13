@@ -116,7 +116,7 @@ int ArithmeticOpenCLKernel::InitWeights() {
           // scalar
           weight[3] = weight[2] = weight[1] = weight[0];
         }
-        auto weight_ptr_ = allocator->Malloc(pack_weight_size, img_size, weight);
+        auto weight_ptr_ = allocator->Malloc(pack_weight_size, lite::opencl::MemType::IMG, img_size, weight);
         inputs_weight_ptrs_.push_back(weight_ptr_);
         delete[] weight;
       } else {
@@ -137,7 +137,7 @@ int ArithmeticOpenCLKernel::InitWeights() {
           // scalar
           weight[3] = weight[2] = weight[1] = weight[0];
         }
-        auto weight_ptr_ = allocator->Malloc(pack_weight_size, img_size, weight);
+        auto weight_ptr_ = allocator->Malloc(pack_weight_size, lite::opencl::MemType::IMG, img_size, weight);
         inputs_weight_ptrs_.push_back(weight_ptr_);
         delete[] weight;
       }

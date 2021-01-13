@@ -89,6 +89,12 @@ bool LoadLibraryFromPath(const std::string &library_path, void *handle) {
     return false;                                                                              \
   }
 
+#define LOAD_OPENCL_EXTENSION_FUNCTION_PTR(func_name)                                            \
+  func_name = reinterpret_cast<func_name##Func>(dlsym(handle, #func_name));                      \
+  if (func_name == nullptr) {                                                                    \
+    MS_LOG(WARNING) << "load func (" << #func_name << ") from (" << library_path << ") failed!"; \
+  }
+
   LOAD_OPENCL_FUNCTION_PTR(clGetPlatformIDs);
   LOAD_OPENCL_FUNCTION_PTR(clGetPlatformInfo);
   LOAD_OPENCL_FUNCTION_PTR(clBuildProgram);
@@ -98,6 +104,7 @@ bool LoadLibraryFromPath(const std::string &library_path, void *handle) {
   LOAD_OPENCL_FUNCTION_PTR(clCreateProgramWithSource);
   LOAD_OPENCL_FUNCTION_PTR(clCreateBuffer);
   LOAD_OPENCL_FUNCTION_PTR(clCreateImage2D);
+  LOAD_OPENCL_EXTENSION_FUNCTION_PTR(clImportMemoryARM);
   LOAD_OPENCL_FUNCTION_PTR(clCreateImage3D);
   LOAD_OPENCL_FUNCTION_PTR(clRetainKernel);
   LOAD_OPENCL_FUNCTION_PTR(clCreateKernel);
@@ -185,6 +192,7 @@ CL_DEFINE_FUNC_PTR(clReleaseKernel);
 CL_DEFINE_FUNC_PTR(clCreateProgramWithSource);
 CL_DEFINE_FUNC_PTR(clCreateBuffer);
 CL_DEFINE_FUNC_PTR(clCreateImage2D);
+CL_DEFINE_FUNC_PTR(clImportMemoryARM);
 CL_DEFINE_FUNC_PTR(clCreateImage3D);
 CL_DEFINE_FUNC_PTR(clRetainKernel);
 CL_DEFINE_FUNC_PTR(clCreateKernel);
@@ -586,6 +594,16 @@ cl_mem clCreateImage2D(cl_context context, cl_mem_flags flags, const cl_image_fo
   auto func = mindspore::lite::opencl::clCreateImage2D;
   MS_ASSERT(func != nullptr);
   return func(context, flags, image_format, imageWidth, imageHeight, image_row_pitch, host_ptr, errcode_ret);
+}
+
+// clImportMemoryARM wrapper, use OpenCLWrapper function.
+cl_mem clImportMemoryARM(cl_context context, cl_mem_flags flags, const cl_import_properties_arm *properties,
+                         void *memory, size_t size, cl_int *errcode_ret) {
+  auto func = mindspore::lite::opencl::clImportMemoryARM;
+  if (func == nullptr) {
+    return nullptr;
+  }
+  return func(context, flags, properties, memory, size, errcode_ret);
 }
 
 // clCreateImage3D wrapper, use OpenCLWrapper function.

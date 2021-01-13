@@ -18,6 +18,7 @@
 #include <vector>
 #include <numeric>
 #include <utility>
+#include <algorithm>
 #ifdef SHARING_MEM_WITH_OPENGL
 #include <EGL/egl.h>
 #endif
@@ -227,12 +228,18 @@ int OpenCLRuntime::Init() {
   }
   global_memery_size_ = device_->getInfo<CL_DEVICE_GLOBAL_MEM_SIZE>();
   max_alloc_size_ = device_->getInfo<CL_DEVICE_MAX_MEM_ALLOC_SIZE>();
+  std::string support_exts = std::string(device_->getInfo<CL_DEVICE_EXTENSIONS>());
+  std::istringstream iss(support_exts);
+  copy(std::istream_iterator<std::string>(iss), std::istream_iterator<std::string>(),
+       back_inserter(supported_extensions_));
+  cache_line_size_ = device_->getInfo<CL_DEVICE_GLOBAL_MEM_CACHELINE_SIZE>();
   MS_LOG(INFO) << "Address space bits: " << device_->getInfo<CL_DEVICE_ADDRESS_BITS>();
   MS_LOG(INFO) << "Global Mem Size: " << global_memery_size_;
   MS_LOG(INFO) << "Global Mem Cache Size: " << global_memery_cachesize_;
   MS_LOG(INFO) << "Max Alloc Size: " << max_alloc_size_;
   MS_LOG(INFO) << "Compute Unit: " << compute_units_;
   MS_LOG(INFO) << "Clock Frequency: " << max_freq_ << " MHz";
+  MS_LOG(INFO) << "Supported Extensions: " << support_exts;
 
   default_command_queue_ = new (std::nothrow) cl::CommandQueue(*context_, *device_, 0, &ret);
   if (ret != CL_SUCCESS) {
@@ -745,5 +752,20 @@ void OpenCLRuntime::StoreCache() {
     MS_LOG(INFO) << "store opencl cache ok, size=" << fbb_->GetSize();
     delete fbb_;
   }
+}
+
+cl::Buffer *OpenCLRuntime::CreateSharedMemoryBuffer(size_t size, void *host_ptr) {
+  cl_int error = CL_SUCCESS;
+  cl_mem cl_buffer = clImportMemoryARM(context_->get(), CL_MEM_READ_WRITE, NULL, host_ptr, size, &error);
+  if (error != CL_SUCCESS) {
+    MS_LOG(ERROR) << "Create OpenCL shared memory failed for " << CLErrorCode(error);
+    return nullptr;
+  }
+  cl::Buffer *buffer = new (std::nothrow) cl::Buffer(cl_buffer, false);
+  if (buffer == nullptr) {
+    MS_LOG(ERROR) << "New OpenCL Buffer failed";
+    return nullptr;
+  }
+  return buffer;
 }
 }  // namespace mindspore::lite::opencl

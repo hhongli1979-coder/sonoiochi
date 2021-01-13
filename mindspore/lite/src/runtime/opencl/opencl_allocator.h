@@ -30,7 +30,7 @@
 namespace mindspore::lite::opencl {
 
 class OpenCLRuntime;
-enum class MemType : char { BUF, IMG };
+enum class MemType : char { BUF, IMG, SHARED };
 
 class OpenCLAllocator : public Allocator {
  public:
@@ -38,7 +38,7 @@ class OpenCLAllocator : public Allocator {
   ~OpenCLAllocator() override;
   void SetContext(const AllocatorContext &ctx) override;
   void *Malloc(size_t size) override;
-  void *Malloc(size_t size, const std::vector<size_t> &img_size, void *data = nullptr);
+  void *Malloc(size_t size, MemType type, const std::vector<size_t> &img_size = {}, void *data = nullptr);
   void Free(void *ptr) override;
   size_t total_size() override;
 
@@ -59,7 +59,7 @@ class OpenCLAllocator : public Allocator {
  private:
   void Lock();
   void UnLock();
-  void *MinimumFit(size_t size, const std::vector<size_t> &img_size);
+  void *MinimumFit(size_t size, const std::vector<size_t> &img_size, MemType type);
   void *CreateBuffer(size_t size, void *data, size_t flags, cl::Buffer **buffer);
   void *CreateImage2D(size_t size, const std::vector<size_t> &img_size, void *data, size_t flags, bool is_map,
                       cl::Buffer **buffer, cl::Image2D **image);
@@ -76,6 +76,7 @@ class OpenCLAllocator : public Allocator {
     void *image_ptr_;
     std::vector<size_t> img_size;
     bool map_flags{false};
+    MemType type{MemType::BUF};
   };
 
   // <membuf->buf, membuf>

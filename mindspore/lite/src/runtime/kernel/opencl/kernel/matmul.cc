@@ -126,16 +126,16 @@ void MatMulOpenCLKernel::AllocatorMemoryForStrassen(int NumA, int NumB) {
 
   size_t memB = NumB * NumB * dtype_size;
   for (int depth = 0; depth < MAXDEPTH; depth++) {
-    B_temp[depth] = allocator->Malloc(memB);
-    A_temp[depth] = allocator->Malloc(memA, img_size);
+    B_temp[depth] = allocator->Malloc(memB, lite::opencl::MemType::BUF);
+    A_temp[depth] = allocator->Malloc(memA, lite::opencl::MemType::IMG, img_size);
 
-    M1[depth] = allocator->Malloc(memA, img_size);
-    M2[depth] = allocator->Malloc(memA, img_size);
-    M3[depth] = allocator->Malloc(memA, img_size);
-    M4[depth] = allocator->Malloc(memA, img_size);
-    M5[depth] = allocator->Malloc(memA, img_size);
-    M6[depth] = allocator->Malloc(memA, img_size);
-    M7[depth] = allocator->Malloc(memA, img_size);
+    M1[depth] = allocator->Malloc(memA, lite::opencl::MemType::IMG, img_size);
+    M2[depth] = allocator->Malloc(memA, lite::opencl::MemType::IMG, img_size);
+    M3[depth] = allocator->Malloc(memA, lite::opencl::MemType::IMG, img_size);
+    M4[depth] = allocator->Malloc(memA, lite::opencl::MemType::IMG, img_size);
+    M5[depth] = allocator->Malloc(memA, lite::opencl::MemType::IMG, img_size);
+    M6[depth] = allocator->Malloc(memA, lite::opencl::MemType::IMG, img_size);
+    M7[depth] = allocator->Malloc(memA, lite::opencl::MemType::IMG, img_size);
   }
 }
 
@@ -157,7 +157,7 @@ int MatMulOpenCLKernel::InitWeights() {
   int b = inShape[1];
 
   size_t dtype_size = enable_fp16_ ? sizeof(uint16_t) : sizeof(float);
-  padWeight_ = allocator->Malloc(a * b * ci4 * co4 * C4NUM * C4NUM * dtype_size);
+  padWeight_ = allocator->Malloc(a * b * ci4 * co4 * C4NUM * C4NUM * dtype_size, lite::opencl::MemType::BUF);
   padWeight_ = allocator->MapBuffer(padWeight_, CL_MAP_WRITE, nullptr, true);
   auto padWeightFp32 = reinterpret_cast<float *>(padWeight_);
   auto padWeightFp16 = reinterpret_cast<float16_t *>(padWeight_);

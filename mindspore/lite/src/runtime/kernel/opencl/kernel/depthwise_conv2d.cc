@@ -109,7 +109,7 @@ int DepthwiseConv2dOpenCLKernel::InitWeights() {
 
   int plane = parameter->kernel_h_ * parameter->kernel_w_;
   if (is_fp16) {
-    packed_weight_ = allocator->Malloc(pack_weight_size * sizeof(int16_t));
+    packed_weight_ = allocator->Malloc(pack_weight_size * sizeof(int16_t), lite::opencl::MemType::BUF);
     packed_weight_ = allocator->MapBuffer(packed_weight_, CL_MAP_WRITE, nullptr, true);
     if (in_tensors_.at(kWeightIndex)->data_type() == kNumberTypeFloat16) {
       std::function<int16_t(int16_t)> to_dtype = [](int16_t x) -> int16_t { return x; };
@@ -122,7 +122,7 @@ int DepthwiseConv2dOpenCLKernel::InitWeights() {
       PackNCHWToNC4HW4<int16_t, int16_t>(origin_weight, packed_weight_, 1, plane, out_info.C, to_dtype);
     }
   } else {
-    packed_weight_ = allocator->Malloc(pack_weight_size * sizeof(float));
+    packed_weight_ = allocator->Malloc(pack_weight_size * sizeof(float), lite::opencl::MemType::BUF);
     packed_weight_ = allocator->MapBuffer(packed_weight_, CL_MAP_WRITE, nullptr, true);
     if (in_tensors_.at(kWeightIndex)->data_type() == kNumberTypeFloat32) {
       std::function<float(float)> to_dtype = [](float x) -> float { return x; };
@@ -142,7 +142,7 @@ int DepthwiseConv2dOpenCLKernel::InitWeights() {
   if (is_fp16 && in_tensors_.at(kBiasIndex)->data_type() == kNumberTypeFloat16) {
     dtype_size = sizeof(int16_t);
   }
-  bias_data_ = allocator->Malloc(C4NUM * CO4 * dtype_size);
+  bias_data_ = allocator->Malloc(C4NUM * CO4 * dtype_size, lite::opencl::MemType::BUF);
   bias_data_ = allocator->MapBuffer(bias_data_, CL_MAP_WRITE, nullptr, true);
   size_t up_co_size = C4NUM * CO4 * dtype_size;
   memset(bias_data_, 0, up_co_size);
