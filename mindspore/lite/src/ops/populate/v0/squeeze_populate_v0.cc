@@ -15,7 +15,7 @@
  */
 
 #include "src/ops/populate/populate_register.h"
-#include "nnacl/squeeze.h"
+#include "nnacl/squeeze_parameter.h"
 
 namespace mindspore {
 namespace lite {
@@ -31,9 +31,9 @@ OpParameter *PopulateSqueezeParameter(const void *prim) {
   memset(squeeze_param, 0, sizeof(SqueezeParameter));
   squeeze_param->op_parameter_.type_ = schema::PrimitiveType_Squeeze;
 
-  squeeze_param->axes_size_ = squeeze_prim->axis()->size();
-  for (size_t i = 0; i < squeeze_param->axes_size_; i++) {
-    squeeze_param->axes_[i] = *(squeeze_prim->axis()->begin() + i);
+  squeeze_param->axis_size_ = squeeze_prim->axis()->size();
+  for (size_t i = 0; i < squeeze_param->axis_size_; i++) {
+    squeeze_param->axises_[i] = *(squeeze_prim->axis()->begin() + i);
   }
 
   return reinterpret_cast<OpParameter *>(squeeze_param);

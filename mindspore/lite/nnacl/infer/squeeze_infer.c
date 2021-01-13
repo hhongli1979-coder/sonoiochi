@@ -31,7 +31,7 @@ int SqueezeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
   }
   int out_shape[MAX_SHAPE_SIZE];
   size_t out_shape_size = 0;
-  if (param->axises_size == 0) {
+  if (param->axis_size_ == 0) {
     for (size_t i = 0; i < input->shape_size_; i++) {
       if (input->shape_[i] != 1) {
         ShapePush(out_shape, &out_shape_size, input->shape_[i]);
@@ -40,7 +40,7 @@ int SqueezeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
   } else {
     size_t axisIdx = 0;
     for (size_t i = 0; i < input->shape_size_; i++) {
-      if (axisIdx < param->axises_size && param->axises[axisIdx] == (int)(i)) {
+      if (axisIdx < param->axis_size_ && param->axises_[axisIdx] == (int)(i)) {
         if (input->shape_[i] != 1) return NNACL_PARAM_INVALID;
         axisIdx++;
         continue;

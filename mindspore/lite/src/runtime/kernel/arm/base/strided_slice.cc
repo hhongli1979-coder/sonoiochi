@@ -30,34 +30,7 @@ using mindspore::schema::PrimitiveType_StridedSlice;
 
 namespace mindspore::kernel {
 int StridedSliceCPUKernel::Init() {
-  if (!InferShapeDone()) {
-    return RET_OK;
-  }
-
-  return ReSize();
-}
-
-int StridedSliceCPUKernel::ReSize() {
-  if (op_parameter_ != nullptr) {
-    free(op_parameter_);
-    op_parameter_ = nullptr;
-  }
-  op_parameter_ = PopulateStridedSliceParameter(primitive_);
-  if (op_parameter_ == nullptr) {
-    MS_LOG(ERROR) << "Malloc parameter failed";
-    return RET_ERROR;
-  }
-  param_ = reinterpret_cast<StridedSliceParameter *>(op_parameter_);
-  memcpy(param_->begins_, in_tensors_.at(1)->data_c(), in_tensors_.at(1)->Size());
-  memcpy(param_->ends_, in_tensors_.at(2)->data_c(), in_tensors_.at(2)->Size());
-  memcpy(param_->strides_, in_tensors_.at(3)->data_c(), in_tensors_.at(3)->Size());
-  param_->num_axes_ = in_tensors_.at(1)->Size();
-  return RET_OK;
-}
-
-int StridedSliceCPUKernel::Run() {
   auto input = in_tensors_.at(0);
-  MS_ASSERT(input);
   switch (input->data_type()) {
     case kNumberTypeInt8:
       param_->data_type = kDataTypeInt8;
@@ -72,6 +45,17 @@ int StridedSliceCPUKernel::Run() {
       MS_LOG(ERROR) << "Not supported data type: " << input->data_type();
       return RET_ERROR;
   }
+
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
+int StridedSliceCPUKernel::ReSize() { return RET_OK; }
+
+int StridedSliceCPUKernel::Run() {
+  auto input = in_tensors_.at(0);
   auto output = out_tensors_.at(0);
   MS_ASSERT(output);
   auto ret = DoStridedSlice(input->data_c(), output->data_c(), param_);
