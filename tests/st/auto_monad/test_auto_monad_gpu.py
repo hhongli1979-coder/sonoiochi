@@ -629,7 +629,7 @@ class MixControlNet(Cell):
         self.bias = Parameter(
             Tensor(np.random.randint(2, size=(3,)).astype((np.float32))),
             name="bias")
-        self.bias2 = Parameter(Tensor(np.ones([3, ]).astype(np.float32)),
+        self.bias2 = Parameter(Tensor(np.ones([3]).astype(np.float32)),
                                name="bias2")
         self.parameterupdate = ParameterUpdate(self.bias)
         self.value = Tensor(np.random.randn(*(3,)), ms.float32)
