@@ -35,7 +35,7 @@ mindspore::PrimitiveC *CaffeInterpParser::Parse(const caffe::LayerParameter &pro
       MS_LOG(ERROR) << "Interp height must be > 0";
       return nullptr;
     }
-    primitive_c->set_new_width(height);
+    primitive_c->set_new_height(height);
   }
 
   if (interpParam.has_width()) {
