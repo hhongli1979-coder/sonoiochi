@@ -30,17 +30,15 @@ mindspore::PrimitiveC *OnnxSplitParser::Parse(const onnx::GraphProto &onnx_graph
   }
 
   primitive_c->set_axis(0);
-  std::vector<int64_t> sizeSplits;
+  std::vector<int64_t> size_splits;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "axis") {
       primitive_c->set_axis(onnx_node_attr.i());
     } else if (attribute_name == "split") {
-      std::copy(onnx_node_attr.ints().begin(), onnx_node_attr.ints().end(), sizeSplits.begin());
-      //      for (auto sizeSplit : onnx_node_attr.ints()) {
-      //        sizeSplits.emplace_back(sizeSplit);
-      //      }
-      primitive_c->set_size_splits(sizeSplits);
+      size_splits.resize(onnx_node_attr.ints_size());
+      std::copy(onnx_node_attr.ints().begin(), onnx_node_attr.ints().end(), size_splits.begin());
+      primitive_c->set_size_splits(size_splits);
       primitive_c->set_output_num(onnx_node_attr.ints_size());
     }
   }
