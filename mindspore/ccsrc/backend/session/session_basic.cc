@@ -1493,6 +1493,11 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructKernelGraph(const FuncGraphP
                                                                 std::vector<KernelGraphPtr> *all_out_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(all_out_graph);
+  bool has_cycle = false;
+  bool is_cycle_graph_node = false;
+  AnfNodePtr func_graph_node = nullptr;
+  std::vector<FuncGraphPtr> child_graphs;
+  front_graph_call_map_.insert(make_pair(func_graph, child_graphs));
   auto node_list = TopoSort(func_graph->get_return());
   auto graph = NewKernelGraph();
   MS_EXCEPTION_IF_NULL(graph);
@@ -1519,18 +1524,54 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructKernelGraph(const FuncGraphP
       }
       // Create child kernel graph according ValueNode<FuncGraph>
       FuncGraphPtr child_graph = AnfAlgo::GetValueNodeFuncGraph(node);
+      auto it =
+        std::find(front_graph_call_map_[func_graph].begin(), front_graph_call_map_[func_graph].end(), child_graph);
+      if (it == front_graph_call_map_[func_graph].end()) {
+        front_graph_call_map_[func_graph].push_back(child_graph);
+      }
+
       if (front_backend_graph_map_.find(child_graph) == front_backend_graph_map_.end()) {
         (void)ConstructKernelGraph(child_graph, all_out_graph);
+      } else {
+        auto it =
+          std::find(front_graph_call_map_[child_graph].begin(), front_graph_call_map_[child_graph].end(), func_graph);
+        if (it != front_graph_call_map_[child_graph].end()) {
+          has_cycle = true;
+          func_graph_node = node;
+          recursive_call_graphs_.insert(make_pair(func_graph, child_graph));
+          front_backend_graph_map_[func_graph]->set_flag(mindspore::kFuncGraphFlagRecursive, true);
+          front_backend_graph_map_[child_graph]->set_flag(mindspore::kFuncGraphFlagRecursive, true);
+          MS_LOG(INFO) << "There is a cycle: " << func_graph->ToString() << " and " << child_graph->ToString()
+                       << "call each other, then will check whether is non-tail recursice";
+        }
       }
       (void)CreateValueNodeKernelGraph(node, graph.get());
       auto &parent_graph = parent_graphs_[front_backend_graph_map_[child_graph]->graph_id()];
-      auto parent_graph_it =
-        std::find(parent_graph.begin(), parent_graph.end(), front_backend_graph_map_[func_graph]->graph_id());
+      auto parent_graph_it = std::find(parent_graph.begin(), parent_graph.end(), front_backend_graph_map_[func_graph]);
       if (parent_graph_it == parent_graph.end()) {
-        parent_graph.push_back(front_backend_graph_map_[func_graph]->graph_id());
+        parent_graph.push_back(front_backend_graph_map_[func_graph]);
       }
       continue;
     }
+    auto cnode = node->cast<CNodePtr>();
+    if (has_cycle && IsValueNode<FuncGraph>(cnode->input(kAnfPrimitiveIndex))) {
+      if (func_graph_node == cnode->input(kAnfPrimitiveIndex)) {
+        is_cycle_graph_node = true;
+        has_cycle = false;
+      }
+    }
+    if (is_cycle_graph_node && IsValueNode<Primitive>(cnode->input(kAnfPrimitiveIndex))) {
+      auto kernel_graph = front_backend_graph_map_[recursive_call_graphs_[func_graph]];
+      if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimReturn)) {
+        tail_graphs_.insert(std::make_pair(kernel_graph, front_backend_graph_map_[func_graph]));
+        MS_LOG(INFO) << "As for CNode: " << cnode->DebugString() << " is return, it is tail recursive!";
+      } else {
+        non_tail_graphs_.insert(std::make_pair(kernel_graph, front_backend_graph_map_[func_graph]));
+        MS_LOG(INFO) << "As for CNode: " << cnode->DebugString() << " is not return, it is non tail recursive!";
+      }
+      is_cycle_graph_node = false;
+    }
+
     // Create cnode
     if (!CreateCNodeOfKernelGraph(node, graph.get())) {
       DumpIR("construct_kernel_graph_fail.ir", func_graph);

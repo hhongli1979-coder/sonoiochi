@@ -22,6 +22,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/union_find_set.h"
 #include "runtime/device/ascend/ascend_label_assign.h"
+#include "runtime/device/ascend/kernel_select_ascend.h"
 #include "utils/ms_context.h"
 #include "debug/anf_ir_dump.h"
 
@@ -859,6 +860,381 @@ bool AscendControlParser::CheckLabelIndex(uint32_t index, uint32_t label_index, 
   } else {
     return true;
   }
+}
+
+void AscendControlParser::SaveTempResultsForRecurision(NotNull<KernelGraphPtr> kg, const AnfNodePtr parent_start_node,
+                                                       std::vector<CNodePtr> &label_gotos,
+                                                       std::vector<CNodePtr> &stack_pushs) {
+  MS_EXCEPTION_IF_NULL(parent_start_node);
+  std::vector<AnfNodePtr> before_nodes;
+  uint32_t name_index = 0;
+  uint32_t start_label_id = AnfAlgo::GetNodeAttr<uint32_t>(parent_start_node, kAttrLabelIndex);
+  bool find_goto = false;
+  auto nodes = kg->execution_order();
+  for (auto node : nodes) {
+    name_index++;
+    auto node_name = AnfAlgo::GetCNodeName(node);
+    MS_LOG(INFO) << "node : " << node->DebugString();
+    if (node_name == kLabelGotoOpName && AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrLabelIndex) == start_label_id) {
+      find_goto = true;
+      label_gotos.push_back(node);
+      MS_LOG(INFO) << "non-tail graph: " << kg->graph_id() << " inputs: ";
+      for (const auto &input_node : kg->inputs()) {
+        MS_LOG(INFO) << "kernel graph:" << kg->graph_id() << " input node: " << input_node->DebugString(6);
+        before_nodes.push_back(input_node);
+      }
+      continue;
+    }
+    if (!find_goto) {
+      if (node_name == kLabelGotoOpName || node_name == kLabelSetOpName || node_name == kLabelSwitchOpName ||
+          node_name == prim::kPrimAssign->name()) {
+        MS_LOG(INFO) << "Ignore goto/set/switch/assign op";
+        continue;
+      } else {
+        MS_LOG(INFO) << "push back real op";
+        before_nodes.push_back(node);
+      }
+      continue;
+    }
+    if (node->size() == 0 || node_name == kLabelGotoOpName || node_name == kLabelSetOpName) {
+      continue;
+    }
+    AscendControlParser::FindInputNode(kg, before_nodes, node, stack_pushs);
+  }
+}
+
+static bool CanCallTo(const KernelGraphPtr &from, const KernelGraphPtr &to) {
+  std::stack<KernelGraphPtr> post_graphs;
+  std::set<KernelGraphPtr> memo;
+  post_graphs.push(from);
+  while (!post_graphs.empty()) {
+    auto graph = post_graphs.top();
+    post_graphs.pop();
+    memo.insert(graph);
+    for (auto child_graph : graph->child_graph_order()) {
+      std::shared_ptr<KernelGraph> child_graph_ptr = child_graph.lock();
+      MS_EXCEPTION_IF_NULL(child_graph_ptr);
+      if (child_graph_ptr == to) {
+        MS_LOG(DEBUG) << "graph:" << graph->graph_id() << " can call to graph:" << child_graph_ptr->graph_id();
+        return true;
+      } else if (memo.find(child_graph_ptr) == memo.end()) {
+        MS_LOG(DEBUG) << "child graph:" << child_graph_ptr->graph_id() << " into deque, wait for check.";
+        post_graphs.push(child_graph_ptr);
+      }
+    }
+  }
+  return false;
+}
+
+bool AscendControlParser::IsMakeUpCycle(const CNodePtr &node, const KernelGraphPtr &parent_graph,
+                                        const KernelGraphPtr &non_tail_graph) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(non_tail_graph);
+  auto node_name = AnfAlgo::GetCNodeName(node);
+  auto is_last_label = [node, parent_graph]() -> bool {
+    auto last_label = parent_graph->get_end_goto();
+    if (node == last_label) {
+      return true;
+    }
+    return false;
+  };
+  if (node_name == kLabelGotoOpName || node_name == kLabelSwitchOpName) {
+    auto child_graphs = AnfAlgo::GetNodeAttr<std::vector<KernelGraphPtr>>(node, kAttrChildGraph);
+    for (const auto child_graph : child_graphs) {
+      if (!is_last_label() && CanCallTo(child_graph, non_tail_graph)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+void AscendControlParser::SaveTempResultsForCycle(NotNull<KernelGraphPtr> parent_graph,
+                                                  NotNull<KernelGraphPtr> child_graph,
+                                                  std::vector<CNodePtr> &label_gotos,
+                                                  std::vector<CNodePtr> &stack_pushs) {
+  bool find_goto = false;
+  static uint32_t name_index = 0;
+  std::vector<AnfNodePtr> before_nodes;
+  auto nodes = parent_graph->execution_order();
+  for (auto node : nodes) {
+    name_index++;
+    auto node_name = AnfAlgo::GetCNodeName(node);
+    if (!find_goto && IsMakeUpCycle(node, parent_graph, child_graph)) {
+      find_goto = true;
+      MS_LOG(INFO) << "new label goto: " << node->DebugString();
+      label_gotos.push_back(node);
+      MS_LOG(INFO) << "parent graph: " << parent_graph->graph_id() << " inputs: ";
+      for (const auto &input_node : parent_graph->inputs()) {  // TODO: exclude extra param which is as a const param
+        MS_LOG(INFO) << "kernel graph:" << parent_graph->graph_id() << " input node: " << input_node->DebugString(6);
+        before_nodes.push_back(input_node);
+      }
+      continue;
+    }
+
+    if (!find_goto) {
+      if (node_name == kLabelGotoOpName || node_name == kLabelSetOpName || node_name == kLabelSwitchOpName ||
+          node_name == prim::kPrimAssign->name()) {
+        MS_LOG(INFO) << "Ignore goto/set/switch/assign op";
+        continue;
+      } else {
+        MS_LOG(INFO) << "push back real op";
+        before_nodes.push_back(node);
+      }
+      continue;
+    }
+
+    if (node->size() == 0 || node_name == kLabelGotoOpName || node_name == kLabelSetOpName) {
+      continue;
+    }
+    AscendControlParser::FindInputNode(parent_graph, before_nodes, node, stack_pushs);
+  }
+}
+
+void AscendControlParser::InsertSingleAssignToGraph(NotNull<KernelGraphPtr> from_graph, const AnfNodePtr &jump_node,
+                                                    NotNull<AnfNodePtr> from, NotNull<AnfNodePtr> to) {
+  std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimAssign->name())), to, from,
+                                    AnfAlgo::MakeMonadValueNode(from_graph)};
+  // generate a new cnode
+  auto assign_node = from_graph->NewCNode(inputs);
+  MS_EXCEPTION_IF_NULL(assign_node);
+  assign_node->set_abstract(to->abstract());
+
+  auto from_graph_exe_order = from_graph->execution_order();
+  auto jump_node_iter = std::find(from_graph_exe_order.begin(), from_graph_exe_order.end(), jump_node);
+  if (jump_node_iter == from_graph_exe_order.end()) {
+    MS_LOG(EXCEPTION) << "Cannot find jump node " << jump_node->DebugString() << " in graph " << from_graph->ToString();
+  }
+  // insert assign between jump_node -1 and jump_node
+  while (jump_node_iter != from_graph_exe_order.begin()) {
+    CNodePtr node = *(jump_node_iter - 1);
+    if (AnfAlgo::GetGraphId(node.get()) == from_graph->graph_id() &&
+        !AnfAlgo::CheckPrimitiveType(node, prim::kPrimAssign)) {
+      // AscendControlParser::InsertControlDependToGraph(from_graph, NOT_NULL(node), NOT_NULL(assign_node));
+      AnfAlgo::KeepOrder(from_graph.get(), node, assign_node);
+      break;
+    } else {
+      jump_node_iter--;
+    }
+  }
+  // AscendControlParser::InsertControlDependToGraph(from_graph, NOT_NULL(assign_node), NOT_NULL(jump_node));
+  AnfAlgo::KeepOrder(from_graph.get(), assign_node, jump_node);
+}
+
+void AscendControlParser::InsertStackInitAndDestroyToGraph(NotNull<KernelGraphPtr> root_graph,
+                                                           const NotNull<KernelGraphPtr> graph) {
+  auto init_monad = AnfAlgo::MakeMonadValueNode(root_graph.get());
+  auto destroy_monad = AnfAlgo::MakeMonadValueNode(root_graph.get());
+  auto stack_init =
+    root_graph->NewCNode({std::make_shared<ValueNode>(std::make_shared<Primitive>(kStackInitOpName)), init_monad});
+  auto stack_destroy = root_graph->NewCNode(
+    {std::make_shared<ValueNode>(std::make_shared<Primitive>(kStackDestroyOpName)), destroy_monad});
+  AnfAlgo::SetNodeAttr(kAttrIndex, MakeValue<int32_t>(graph->graph_id()), stack_init);
+  AnfAlgo::SetNodeAttr(kAttrIndex, MakeValue<int32_t>(graph->graph_id()), stack_destroy);
+  stack_init->set_abstract(init_monad->abstract());
+  stack_destroy->set_abstract(destroy_monad->abstract());
+  auto nodes = root_graph->execution_order();
+  auto node_iter = nodes.begin();
+  while (node_iter != nodes.end()) {
+    CNodePtr node = *node_iter;
+    if (AnfAlgo::GetGraphId(node.get()) == root_graph->graph_id() &&
+        !AnfAlgo::CheckPrimitiveType(node, prim::kPrimAssign)) {
+      MS_LOG(INFO) << "node ok:" << node->DebugString();
+      AnfAlgo::KeepOrder(root_graph.get(), stack_init, *node_iter);
+      break;
+    } else {
+      MS_LOG(INFO) << "node is not in the graph:" << node->DebugString();
+      node_iter++;
+    }
+  }
+  AnfAlgo::KeepOrder(root_graph.get(), *nodes.rbegin(), stack_destroy);
+}
+
+void AscendControlParser::InsertStackPushForData(NotNull<KernelGraphPtr> kg, std::vector<CNodePtr> &stack_pushs,
+                                                 const AnfNodePtr &jump_node) {
+  for (uint32_t i = 1; i < stack_pushs.size(); i++) {
+    // AscendControlParser::InsertControlDependToGraph(kg, NOT_NULL(stack_pushs[i]), NOT_NULL(stack_pushs[i - 1]));
+    AnfAlgo::KeepOrder(kg.get(), stack_pushs[i], stack_pushs[i - 1]);
+  }
+  MS_LOG(INFO) << "insert stackpushs for data, goto:" << jump_node->DebugString();
+  auto nodes = kg->execution_order();
+  auto label_goto_iter = std::find(nodes.begin(), nodes.end(), jump_node);
+  if (stack_pushs.size() >= 1) {
+    // AscendControlParser::InsertControlDependToGraph(kg, NOT_NULL(stack_pushs[0]), NOT_NULL(jump_node));
+    AnfAlgo::KeepOrder(kg.get(), stack_pushs[0], jump_node);
+    while (label_goto_iter != nodes.begin()) {
+      CNodePtr node = *(label_goto_iter - 1);
+      if (AnfAlgo::GetGraphId(node.get()) == kg->graph_id()) {
+        MS_LOG(INFO) << "find stackpush post node: " << node->DebugString();
+        // AscendControlParser::InsertControlDependToGraph(kg, NOT_NULL(*(label_goto_iter - 1)),
+        //                                                NOT_NULL(stack_pushs[stack_pushs.size() - 1]));
+        AnfAlgo::KeepOrder(kg.get(), *(label_goto_iter - 1), stack_pushs[stack_pushs.size() - 1]);
+        break;
+      } else {
+        MS_LOG(INFO) << "stackpush post node is not in the graph: " << node->DebugString();
+        label_goto_iter--;
+      }
+    }
+  }
+}
+
+void AscendControlParser::InsertStackPushForLabelIndex(NotNull<KernelGraphPtr> kg, const AnfNodePtr &stack_push,
+                                                       const AnfNodePtr &jump_node) {
+  MS_EXCEPTION_IF_NULL(jump_node);
+  kg->SetExecOrderByDefault();
+  auto nodes = kg->execution_order();
+  AnfAlgo::KeepOrder(kg.get(), jump_node, stack_push);
+  auto node_iter = std::find(nodes.begin(), nodes.end(), jump_node);
+  while (node_iter != nodes.end() && (node_iter + 1) != nodes.end()) {
+    CNodePtr node = *(node_iter + 1);
+    if (AnfAlgo::GetGraphId(node.get()) == kg->graph_id()) {
+      AnfAlgo::KeepOrder(kg.get(), stack_push, *(node_iter + 1));
+      break;
+    } else {
+      node_iter++;
+    }
+  }
+}
+
+void AscendControlParser::InsertStackPopToGraph(NotNull<KernelGraphPtr> kg, const AnfNodePtr &stack_pop,
+                                                const AnfNodePtr &jump_node) {
+  auto nodes = kg->execution_order();
+  auto node_iter = std::find(nodes.begin(), nodes.end(), jump_node);
+  if (node_iter == nodes.end()) {
+    MS_LOG(EXCEPTION) << "Cannot find end node " << jump_node->DebugString() << " in graph " << kg->ToString();
+  }
+  // insert between jump_node -1 and jump_node
+  while (node_iter != nodes.begin()) {
+    CNodePtr node = *(node_iter - 1);
+    if (AnfAlgo::GetGraphId(node.get()) == kg->graph_id()) {
+      // AscendControlParser::InsertControlDependToGraph(kg, NOT_NULL(*(node_iter - 1)), NOT_NULL(stack_pop));
+      AnfAlgo::KeepOrder(kg.get(), *(node_iter - 1), stack_pop);
+      break;
+    } else {
+      node_iter--;
+    }
+  }
+  // AscendControlParser::InsertControlDependToGraph(kg, NOT_NULL(stack_pop), NOT_NULL(jump_node));
+  AnfAlgo::KeepOrder(kg.get(), stack_pop, jump_node); /* TODO */
+}
+
+void AscendControlParser::FindInputNode(NotNull<KernelGraphPtr> kg, std::vector<AnfNodePtr> before_nodes,
+                                        const CNodePtr &node, std::vector<CNodePtr> &stack_pushs) {
+  uint32_t start_index = 1;
+  static uint32_t name_index = 0;
+  auto node_name = AnfAlgo::GetCNodeName(node);
+  if (node_name == prim::kPrimAssign->name()) {
+    start_index = 2;
+  }
+  auto node_inputs = node->inputs();
+  for (uint32_t i = start_index; i < node_inputs.size(); i++) {
+    auto node_input = node_inputs[i];
+    if (HasAbstractMonad(node_input)) {
+      continue;
+    }
+    MS_LOG(INFO) << "check node input[" << i << "] " << node_input->DebugString();
+    for (auto before_node : before_nodes) {
+      MS_LOG(INFO) << "before node: " << before_node->DebugString();
+      if (before_node == node_input) {
+        // depend defore node, need insert stack push and pop
+        MS_LOG(INFO) << "check ok, this node is depend before node";
+        auto monad = AnfAlgo::MakeMonadValueNode(kg.get());
+        auto stack_push = kg->NewCNode(
+          {std::make_shared<ValueNode>(std::make_shared<Primitive>(kStackPushOpName)), before_node, monad});
+        AnfAlgo::SetNodeAttr(kAttrIndex, MakeValue<int32_t>(kg->graph_id()), stack_push);
+        AnfAlgo::SetNodeAttr(kAttrStackOpName, MakeValue(std::to_string(name_index) + "_stack_push"), stack_push);
+        // stack_push->set_abstract(std::make_shared<abstract::AbstractNone>());
+        stack_push->set_abstract(monad->abstract());
+        stack_pushs.push_back(stack_push);
+        auto stack_pop = kg->NewCNode({std::make_shared<ValueNode>(std::make_shared<Primitive>(kStackPopOpName)),
+                                       AnfAlgo::MakeMonadValueNode(kg.get())});
+        AnfAlgo::SetNodeAttr(kAttrIndex, MakeValue<int32_t>(kg->graph_id()), stack_pop);
+        AnfAlgo::SetNodeAttr(kAttrStackOpName, MakeValue(std::to_string(name_index) + "_stack_pop"), stack_pop);
+        stack_pop->set_abstract(before_node->abstract());
+        node->set_input(i, stack_pop);
+        name_index++;
+        AscendControlParser::InsertStackPopToGraph(kg, stack_pop, node);
+        break;
+      } else {
+        MS_LOG(DEBUG) << "cant meet the request";
+      }
+    }
+  }
+}
+
+CNodePtr AscendControlParser::ReplaceLabelGotoToLabelSwitch(NotNull<KernelGraphPtr> child_graph,
+                                                            const std::vector<KernelGraphPtr> &parent_kernel_graphs) {
+  int32_t index = 0;
+  std::vector<KernelGraphPtr> child_graphs;
+  std::vector<uint32_t> label_list;
+  auto start_label_id = AnfAlgo::GetNodeAttr<uint32_t>(child_graph->get_start_label(), kAttrLabelIndex);
+  child_graph->SetExecOrderByDefault();
+  auto end_node = child_graph->get_end_goto();
+  ParameterPtr post_label_param = child_graph->AddExtraParamAndTensor("label_param", 0);
+  std::vector<AnfNodePtr> new_inputs = {std::make_shared<ValueNode>(std::make_shared<Primitive>(kLabelSwitchOpName)),
+                                        post_label_param, end_node->input(kFirstDataInputIndex)};
+  for (auto kg : parent_kernel_graphs) {
+    kg->SetExecOrderByDefault();
+    auto nodes = kg->execution_order();
+    for (uint32_t i = 0; i < nodes.size(); i++) {
+      if (AnfAlgo::IsLabelIndexInNode(nodes[i], start_label_id)) {
+        if (i < (nodes.size() - 1) && AnfAlgo::GetCNodeName(nodes[i + 1]) == kLabelSetOpName) {
+          uint32_t label_id = AnfAlgo::GetNodeAttr<uint32_t>(nodes[i + 1], kAttrLabelIndex);
+          label_list.push_back(label_id);
+        } else {
+          uint32_t label_id = AnfAlgo::GetNodeAttr<uint32_t>(end_node, kAttrLabelIndex);
+          label_list.push_back(label_id);
+        }
+        ParameterPtr pre_label_param = kg->AddExtraParamAndTensor("_label_param", index++);
+        AscendControlParser::InsertSingleAssignToGraph(NOT_NULL(kg), nodes[i], NOT_NULL(pre_label_param),
+                                                       NOT_NULL(post_label_param));
+      }
+    }
+    kg->SetExecOrderByDefault();
+  }
+  end_node->set_inputs(new_inputs);
+  AnfAlgo::SetNodeAttr(kAttrLabelSwitchList, MakeValue<std::vector<uint32_t>>(label_list), end_node);
+  AnfAlgo::EraseNodeAttr(kAttrLabelIndex, end_node);
+  child_graph->SetExecOrderByDefault();
+  return end_node;
+}
+
+CNodePtr AscendControlParser::ReplaceLabelGotoToLabelSwitch(NotNull<KernelGraphPtr> child_graph,
+                                                            const std::vector<KernelGraphPtr> &parent_kernel_graphs,
+                                                            AnfNodePtr condition_node, ParameterPtr &label_param) {
+  uint32_t index = 0;
+  std::vector<KernelGraphPtr> child_graphs;
+  std::vector<uint32_t> label_list;
+  auto start_label_id = AnfAlgo::GetNodeAttr<uint32_t>(child_graph->get_start_label(), kAttrLabelIndex);
+  child_graph->SetExecOrderByDefault();
+  auto end_node = child_graph->get_end_goto();
+  std::vector<AnfNodePtr> new_inputs = {std::make_shared<ValueNode>(std::make_shared<Primitive>(kLabelSwitchOpName)),
+                                        condition_node, end_node->input(kFirstDataInputIndex)};
+  for (auto kg : parent_kernel_graphs) {
+    kg->SetExecOrderByDefault();
+    auto nodes = kg->execution_order();
+    for (uint32_t i = 0; i < nodes.size(); i++) {
+      if (AnfAlgo::IsLabelIndexInNode(nodes[i], start_label_id)) {
+        if (i < (nodes.size() - 1) && AnfAlgo::GetCNodeName(nodes[i + 1]) == kLabelSetOpName) {
+          uint32_t label_id = AnfAlgo::GetNodeAttr<uint32_t>(nodes[i + 1], kAttrLabelIndex);
+          label_list.push_back(label_id);
+        } else {
+          uint32_t label_id = AnfAlgo::GetNodeAttr<uint32_t>(end_node, kAttrLabelIndex);
+          label_list.push_back(label_id);
+        }
+        ParameterPtr pre_label_param = kg->AddExtraParamAndTensor("label_param", index++);
+        MS_LOG(INFO) << "Insert assign op pass label_id before node:" << nodes[i]->DebugString();
+        AscendControlParser::InsertSingleAssignToGraph(NOT_NULL(kg), nodes[i], NOT_NULL(pre_label_param),
+                                                       NOT_NULL(label_param));
+      }
+    }
+    kg->SetExecOrderByDefault();
+  }
+  end_node->set_inputs(new_inputs);
+  AnfAlgo::SetNodeAttr(kAttrLabelSwitchList, MakeValue<std::vector<uint32_t>>(label_list), end_node);
+  AnfAlgo::EraseNodeAttr(kAttrLabelIndex, end_node);
+  child_graph->SetExecOrderByDefault();
+  return end_node;
 }
 
 void AscendControlParser::ReferenceCounter::AddReadCount(const AnfNodePtr &key, int64_t num) {
