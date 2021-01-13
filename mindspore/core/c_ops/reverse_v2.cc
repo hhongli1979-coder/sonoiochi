@@ -62,7 +62,6 @@ std::vector<int64_t> ReverseV2::get_axis() const {
 
 AbstractBasePtr ReverseV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
-  std::cout << "Conv2D Infer!" << std::endl;
   return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
                                                     InferShape(primitive, input_args)->shape());
 }
