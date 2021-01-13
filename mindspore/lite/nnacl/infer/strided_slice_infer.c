@@ -161,8 +161,11 @@ int StridedSliceInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
   int shrink_axis_mask_[MAX_SHAPE_SIZE];
   size_t shrink_axis_mask_size_ = 0;
 
-  int ndim_;
   StridedSliceParameter *param = (StridedSliceParameter *)parameter;
+  param->num_axes_ = in_shape_size_;
+  param->in_shape_length_ = in_shape_size_;
+
+  int ndim_;
   if (inputs_size == kStridedSliceInputNum) {
     ndim_ = (int)(param->num_axes_);
 
@@ -298,6 +301,13 @@ int StridedSliceInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
   }
 
   SetShapeArray(outputs[0], output_shape, output_shape_size);
+
+  for (int i = 0; i < param->in_shape_length_; i++) {
+    param->begins_[i] = begins_[i];
+    param->ends_[i] = ends_[i];
+    param->in_shape_[i] = in_shape_[i];
+    param->strides_[i] = strides_[i];
+  }
 
   return NNACL_OK;
 }
