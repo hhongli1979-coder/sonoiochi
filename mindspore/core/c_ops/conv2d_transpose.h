@@ -43,7 +43,7 @@ class Conv2dTranspose : public PrimitiveC {
             int64_t group = 1, const Format &format = NCHW, const std::vector<int64_t> &pad_list = {0, 0, 0, 0});
   void set_in_channel(int64_t in_channel);
   void set_out_channel(int64_t out_channel);
-  void set_kernel_size(const std::vector<int64_t> &kernel_size);
+  virtual void set_kernel_size(const std::vector<int64_t> &kernel_size);
   void set_stride(const std::vector<int64_t> &stride);
   virtual void set_dilation(const std::vector<int64_t> &dilation);
   void set_pad_mode(const PadMode &pad_mode);
