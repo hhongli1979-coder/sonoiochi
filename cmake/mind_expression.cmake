@@ -37,7 +37,7 @@ if (ENABLE_CPU AND (ENABLE_D OR ENABLE_GPU))
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/pslite.cmake)
 endif()
 
-find_package(Python3)
+find_package(Python3 3.9)
 include_directories(${Python3_INCLUDE_DIRS})
 include_directories(${CMAKE_SOURCE_DIR}/third_party)
 if (ENABLE_MPI)
