@@ -49,6 +49,7 @@ mindspore::PrimitiveC *OnnxConstantOfShapeParser::Parse(const onnx::GraphProto &
         case onnx::AttributeProto_AttributeType_TENSOR: {
           const auto &tensor = onnx_node_attr.t();
           auto ret = GetTensorDataFromOnnx(tensor, &values, &data_type);
+          primitive_c->set_value(values);
           if (ret != RET_OK) {
             MS_LOG(ERROR) << "get data from tensor failed";
             return nullptr;
