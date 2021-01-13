@@ -42,7 +42,8 @@ ${adb} -s ${device_id} shell "${adb_cmd}"
 
 function run_arm_lock() {
     (
-        flock 200
+        echo "wait for lock..."
+        flock --verbose 200
         run_arm
     ) 200> /var/lock/mylock
 }
@@ -58,7 +59,7 @@ function run_pc() {
    --numThreads=${threads}
 }
 
-while getopts "ft:pdve:m:" opt; do
+while getopts "fht:pdve:m:" opt; do
     case ${opt} in
         e)
            epoch_num=${OPTARG}
@@ -78,6 +79,11 @@ while getopts "ft:pdve:m:" opt; do
            echo "debug is valgrind"
            platform="pc"
             ;;
+        h)
+          debug="valgrind --tool=helgrind"
+          echo "debug is valgrind -t helgrind"
+          platform="pc"
+          ;;
         p)
            platform="pc"
            ;;
@@ -95,7 +101,7 @@ while getopts "ft:pdve:m:" opt; do
 done
 model_path=${base}/mindspore/lite/test/benchmark_train_test/${model_name}_train.ms
 
-if [ ${platform} == "pc" ] ; then 
+if [ ${platform} = "pc" ]; then 
         run_pc
 else
        run_arm_lock

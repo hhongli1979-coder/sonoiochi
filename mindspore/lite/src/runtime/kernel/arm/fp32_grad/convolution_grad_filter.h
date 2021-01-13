@@ -38,6 +38,8 @@ class ConvolutionGradFilterCPUKernel : public LiteKernel {
  private:
   size_t ws_size_ = 0;
   bool do_img2col_ = true;
+  std::mutex lock_;
+  size_t mat_alloc_ = 0;
 #ifdef ENABLE_ARM32
   const int chunk_ = C4NUM * 2;
 #else

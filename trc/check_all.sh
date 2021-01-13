@@ -1,5 +1,6 @@
 export ANDROID_NDK=/opt/tools/android-ndk-r21d
 export HWHIAI_DDK=/opt/tools/hwhiai-ddk-100.500.010.010
+version=1.1.0
 PATH=$PATH:/opt/tools/platform-tools
 while getopts "net:vm:" opt; do
     case ${opt} in
@@ -44,6 +45,7 @@ fi
  pushd ${base}/mindspore/lite/test
 
 (
+echo "wait for lock..."
 flock 200
     ./run_net_train.sh -r ${base}/trc/system_test/release \
    -m ${base}/trc/system_test \
