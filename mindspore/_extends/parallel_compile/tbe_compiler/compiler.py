@@ -19,7 +19,7 @@ import sys
 from te.platform.cce_conf import te_set_version
 from te.platform.fusion_util import fusion_op
 import te
-from common import check_kernel_info, get_args, get_build_in_impl_path
+from .common import check_kernel_info, get_args, get_build_in_impl_path
 
 build_in_impl_path = get_build_in_impl_path()
 
@@ -134,7 +134,7 @@ def compile_fusion_op(json_str):
     return fusion_op(json.dumps(fusion_op_arg))
 
 
-def compile_with_json(json_str):
+def compile_with_json(result, json_str):
     """
     Compile tbe with json.
 
@@ -142,16 +142,16 @@ def compile_with_json(json_str):
         json_str (str): jason file path.
 
     """
-    json_info = json.loads(json_str)
-    if "fusion_op" in json_info:
-        ret = compile_fusion_op(json_str)
-    else:
-        ret = build_op(op_build, json_str)
-    return ret
-
-if __name__ == "__main__":
-    in_args = sys.stdin.readline()
-    result = compile_with_json(in_args)
-    if isinstance(result, dict):
-        sys.stderr.write(json.dumps(result))
-        sys.stderr.flush()
+    try:
+        json_info = json.loads(json_str)
+        if "fusion_op" in json_info:
+            ret = compile_fusion_op(json_str)
+        else:
+            ret = build_op(op_build, json_str)
+        if isinstance(ret, dict):
+            result = json.dumps(ret)
+        exit(0)
+    # pylint: disable=broad-except
+    except Exception as e:
+        result = e.args
+        exit(-1)
