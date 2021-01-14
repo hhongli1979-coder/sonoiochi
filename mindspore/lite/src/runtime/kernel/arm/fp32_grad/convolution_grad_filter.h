@@ -36,14 +36,14 @@ class ConvolutionGradFilterCPUKernel : public LiteKernel {
   int Execute(int task_id);
 
  private:
-  size_t ws_size = 0;
-  bool do_img2col = true;
+  size_t ws_size_ = 0;
+  bool do_img2col_ = true;
   std::mutex lock_;
-  size_t mat_alloc = 0;
+  size_t mat_alloc_ = 0;
 #ifdef ENABLE_ARM32
-  const int chunk = C4NUM * 2;
+  const int chunk_ = C4NUM * 2;
 #else
-  const int chunk = C12NUM * 2;
+  const int chunk_ = C12NUM * 2;
 #endif
 };
 }  // namespace mindspore::kernel

@@ -42,4 +42,4 @@ y_name = name + "_output1.bin"
 saveT(y, y_name)
 
 
-createCalibOutputFile("../train_io/effnet_tune", x, inf_nets, "842", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
+createCalibOutputFile("../train_io/effnet_tune", x, inf_nets, "859", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes

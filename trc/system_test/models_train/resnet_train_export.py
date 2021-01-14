@@ -36,5 +36,5 @@ export(net, x, label, file_name="resnet_train", file_format='MINDIR')
 # print("finished exporting")
 
 saveInOut("../train_io/resnet", x, label, n, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/resnet", x, n, "708", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
+createCalibOutputFile("../train_io/resnet", x, n, "710", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
 # print("finish generate test IO")

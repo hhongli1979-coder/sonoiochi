@@ -51,15 +51,15 @@ int ConvolutionGradFilterCPUKernel::ReSize() {
   conv_param->output_h_ = dy_tensor->shape()[kNHWC_H];
   conv_param->output_w_ = dy_tensor->shape()[kNHWC_W];
 
-  ws_size = chunk * conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
+  ws_size_ = chunk_ * conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
 
   int n = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
   int k = conv_param->output_channel_ / conv_param->group_;
   int thread_num = context_->thread_num_;
-  mat_alloc = MatSizeTotal(k, n, chunk, 0);
-  set_workspace_size((ws_size + mat_alloc+k*n) * thread_num * sizeof(float));
+  mat_alloc_ = MatSizeTotal(k, n, chunk_, 0);
+  set_workspace_size((ws_size_ + mat_alloc_ + (k * n)) * thread_num * sizeof(float));
 
-  do_img2col = (conv_param->kernel_h_ == 1) && (conv_param->kernel_w_ == 1) && (conv_param->pad_d_ == 0) &&
+  do_img2col_ = (conv_param->kernel_h_ == 1) && (conv_param->kernel_w_ == 1) && (conv_param->pad_d_ == 0) &&
                    (conv_param->pad_u_ == 0) && (conv_param->pad_l_ == 0) && (conv_param->pad_r_ == 0) &&
                    (conv_param->dilation_h_ == 1) && (conv_param->dilation_w_ == 1) && (conv_param->stride_h_ == 1) &&
                    (conv_param->stride_w_ == 1) && (conv_param->group_ == 1)
@@ -70,6 +70,7 @@ int ConvolutionGradFilterCPUKernel::ReSize() {
 }
 
 int ConvolutionGradFilterCPUKernel::Init() { return ReSize(); }
+
 
 int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
@@ -98,20 +99,20 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   int k = out_ch / groups;
   int thread_num = context_->thread_num_;
   float *workspace_temp = reinterpret_cast<float *>(workspace());
-  float *mat_workspace = workspace_temp + ws_size * thread_num + task_id * (mat_alloc + k *n);
-  float *mat_tmp = mat_workspace + mat_alloc;
+  float *mat_workspace = workspace_temp + ws_size_ * thread_num + task_id * (mat_alloc_ + k *n);
+  float *mat_tmp = mat_workspace + mat_alloc_;
   int stride = UP_DIV(batch, thread_num);
   int count = MSMIN(stride, batch - stride * task_id);
   int start = stride * task_id;
   int end = start + count;
-  
-  if (do_img2col) {
+
+  if (do_img2col_) {
     for (int i = start ; i < end; ++i) {
-      for (int j = 0; j < groups; ++j) {
-        for (int ci = 0; ci < m; ci += chunk) {
-          int real_chunk = MSMIN(m - ci, chunk);
+      for (int ci = 0; ci < m; ci += chunk_) {
+        for (int j = 0; j < groups; ++j) {
+          int real_chunk = MSMIN(m - ci, chunk_);
           float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
-          float *mat_b = workspace_temp + task_id * ws_size;
+          float *mat_b = workspace_temp + task_id * ws_size_;
           float *mat_c = dw_addr + j * nweights / groups;
           float *im = x_addr + (i * in_ch * in_h * in_w) + j * (in_ch / groups);
           RollingIm2ColPackUnitFp32(im, conv_param, mat_b, real_chunk, ci);
@@ -125,8 +126,8 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
     float *mat_c = dw_addr;
     const size_t in_plane_size = in_ch * in_h * in_w;
     for (int i = start; i < end; ++i) {
-      for (int ci = 0; ci < m; ci += chunk) {
-        int real_chunk = MSMIN(m - ci, chunk);
+      for (int ci = 0; ci < m; ci += chunk_) {
+        int real_chunk = MSMIN(m - ci, chunk_);
         float *mat_a = dy_addr + i * m * k + ci * out_ch;
         float *im = x_addr + i * in_plane_size;
         int input_h = ci / out_w * conv_param->stride_h_;
