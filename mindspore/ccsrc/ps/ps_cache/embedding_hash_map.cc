@@ -36,7 +36,7 @@ int EmbeddingHashMap::ParseData(const int id, int *swap_out_index, int *swap_out
       hash_map_elements_[hash_index].set_id(id);
       hash_map_elements_[hash_index].set_step(data_step);
       return hash_index;
-    } else if (need_swap && hash_map_elements_[hash_index].IsExpired(graph_running_step)) {
+    } else if (need_swap && hash_map_elements_[hash_index].IsExpired(data_step)) {
       // Need swap out from the hash table.
       swap_out_index[*swap_out_size] = hash_index;
       swap_out_ids[*swap_out_size] = hash_map_elements_[hash_index].id_;

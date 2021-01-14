@@ -368,6 +368,10 @@ bool PsCacheManager::ProcessData() {
   }
   // Get hash swap in/out index and ids.
   RETURN_IF_FALSE(ParseData(batch_ids, batch_ids_len, hash_index.get()));
+  if (!WaitGraphRun()) {
+    return false;
+  }
+  continue;
   DumpStatisticsInfo();
   for (const auto &item : hash_tables_) {
     auto key = worker.GetParamKey(item.first);
@@ -524,10 +528,8 @@ bool PsCacheManager::ParseDeviceData(size_t id, bool *need_swap_device_to_host, 
       index = device_hash_map->ParseData(id, device_to_host_index, device_to_host_ids, data_step_, graph_running_step_,
                                          &(statistics_info_.device_to_host_size_));
       if (index == INVALID_INDEX_VALUE) {
-        if (!WaitGraphRun()) {
-          return false;
-        }
-        continue;
+        MS_LOG(ERROR) << "Parse data error, space on device is not enough";
+        return false;
       }
       host_to_device_index[statistics_info_.host_to_device_size_] = index;
       host_to_device_ids[statistics_info_.host_to_device_size_] = id;
@@ -566,8 +568,8 @@ bool PsCacheManager::ParseHostDataHostToDevice(size_t id) {
       auto index = host_hash_map->ParseData(id, host_to_server_index, host_to_server_ids, data_step_,
                                             graph_running_step_, &statistics_info_.host_to_server_size_);
       if (index == INVALID_INDEX_VALUE) {
-        RETURN_IF_FALSE(WaitGraphRun());
-        continue;
+        MS_LOG(ERROR) << "Parse data error, space on device is not enough";
+        return false;
       }
       host_to_device_index[statistics_info_.host_to_device_size_ - 1] = index;
       server_to_host_index[statistics_info_.server_to_host_size_] = index;
@@ -603,8 +605,8 @@ bool PsCacheManager::ParseHostDataDeviceToHost() {
       auto index = host_hash_map->ParseData(swap_device_to_host_id, host_to_server_index, host_to_server_ids,
                                             data_step_, graph_running_step_, &statistics_info_.host_to_server_size_);
       if (index == INVALID_INDEX_VALUE) {
-        RETURN_IF_FALSE(WaitGraphRun());
-        continue;
+        MS_LOG(ERROR) << "Parse data error, space on device is not enough";
+        return false;
       }
       device_to_host_index[statistics_info_.device_to_host_size_ - 1] = index;
       break;
