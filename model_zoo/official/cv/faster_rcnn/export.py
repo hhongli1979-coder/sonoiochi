@@ -23,7 +23,7 @@ from src.FasterRcnn.faster_rcnn_r50 import FasterRcnn_Infer
 from src.config import config
 
 parser = argparse.ArgumentParser(description='fasterrcnn_export')
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--file_name", type=str, default="faster_rcnn", help="output file name.")
 parser.add_argument("--file_format", type=str, choices=["AIR", "ONNX", "MINDIR"], default="AIR", help="file format")
 parser.add_argument("--device_target", type=str, choices=["Ascend", "GPU", "CPU"], default="Ascend",
@@ -31,7 +31,9 @@ parser.add_argument("--device_target", type=str, choices=["Ascend", "GPU", "CPU"
 parser.add_argument('--ckpt_file', type=str, default='', help='fasterrcnn ckpt file.')
 args = parser.parse_args()
 
-context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, device_id=args.device_id)
+context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
+if args.device_target == "Ascend":
+    context.set_context(device_id=args.device_id)
 
 if __name__ == '__main__':
     net = FasterRcnn_Infer(config=config)

@@ -26,7 +26,7 @@ from src.config import alexnet_cifar10_cfg, alexnet_imagenet_cfg
 from src.alexnet import AlexNet
 
 parser = argparse.ArgumentParser(description='Classification')
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--batch_size", type=int, default=1, help="batch size")
 parser.add_argument('--dataset_name', type=str, default='cifar10', choices=['imagenet', 'cifar10'],
                     help='please choose dataset: imagenet or cifar10.')
@@ -38,7 +38,9 @@ parser.add_argument("--file_name", type=str, default="alexnet", help="output fil
 parser.add_argument("--file_format", type=str, choices=["AIR", "ONNX", "MINDIR"], default="AIR", help="file format")
 args_opt = parser.parse_args()
 
-context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target, device_id=args_opt.device_id)
+context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target)
+if args_opt.device_target == "Ascend":
+    context.set_context(device_id=args_opt.device_id)
 
 if __name__ == '__main__':
     if args_opt.dataset_name == 'cifar10':

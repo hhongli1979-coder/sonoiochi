@@ -22,7 +22,7 @@ from src.maskrcnn.mask_rcnn_r50 import MaskRcnn_Infer
 from src.config import config
 
 parser = argparse.ArgumentParser(description='maskrcnn export')
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--batch_size", type=int, default=1, help="batch size")
 parser.add_argument("--ckpt_file", type=str, required=True, help="Checkpoint file path.")
 parser.add_argument("--file_name", type=str, default="maskrcnn", help="output file name.")
@@ -31,7 +31,9 @@ parser.add_argument('--device_target', type=str, default="Ascend",
                     choices=['Ascend', 'GPU', 'CPU'], help='device target (default: Ascend)')
 args = parser.parse_args()
 
-context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, device_id=args.device_id)
+context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
+if args.device_target == "Ascend":
+    context.set_context(device_id=args.device_id)
 
 if __name__ == '__main__':
     net = MaskRcnn_Infer(config=config)

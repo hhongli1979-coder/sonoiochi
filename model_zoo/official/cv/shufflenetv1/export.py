@@ -26,7 +26,7 @@ from src.config import config as cfg
 from src.shufflenetv1 import ShuffleNetV1
 
 parser = argparse.ArgumentParser(description='ShuffleNetV1 export')
-parser.add_argument("--device_id", type=int, default=0, help="device id")
+parser.add_argument("--device_id", type=int, default=0, help="device id, valid only for ascend")
 parser.add_argument("--ckpt_file", type=str, required=True, help="checkpoint file path.")
 parser.add_argument("--file_name", type=str, default="shufflenetv1", help="output file name.")
 parser.add_argument('--file_format', type=str, choices=["AIR", "ONNX", "MINDIR"], default='AIR', help='file format')
@@ -37,7 +37,9 @@ parser.add_argument('--model_size', type=str, default='2.0x', choices=['2.0x', '
 
 args = parser.parse_args()
 
-context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, device_id=args.device_id)
+context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
+if args.device_target == "Ascend":
+    context.set_context(device_id=args.device_id)
 
 if __name__ == '__main__':
 
