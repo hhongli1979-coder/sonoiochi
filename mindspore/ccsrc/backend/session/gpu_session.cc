@@ -253,6 +253,7 @@ void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
     // Wait for previous graph execute finish
     MS_LOG(INFO) << "tensor start to wait";
     tensor->Wait();
+    tensor->SetDependCompute(false);
     MS_LOG(INFO) << "tensor end to wait";
 
     auto input_node = input_nodes[i];
@@ -409,6 +410,10 @@ void GenerateAllReduceHook(const KernelGraphPtr& kernel_graph,
           MS_LOG(EXCEPTION) << "Node:" << node->fullname_with_scope() << " index:"
                             << index << " not found output tensor";
         }
+        // Set the tensor depend_compute flag to true
+        // Then wait status of the tensor will not be updated in NotifyOutputTensors when the RunGraph step finished.
+        // The wait status will be updated in post_hook of AllReduce kernel_mod.
+        ret->second->SetDependCompute(true);
         tensorVect.emplace_back(ret->second);
       }
 

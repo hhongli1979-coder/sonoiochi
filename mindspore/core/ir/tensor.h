@@ -326,6 +326,8 @@ class Tensor : public MetaTensor {
 
   bool IsGraphOutput() { return graph_output_; }
   void SetIsGraphOutput() { graph_output_ = true; }
+  void SetDependCompute(bool depend_compute) { depend_compute_ = depend_compute; }
+  bool depend_compute() const { return depend_compute_; }
 
  private:
   bool init_flag_{false};
@@ -337,6 +339,7 @@ class Tensor : public MetaTensor {
   DeviceSyncPtr device_sync_{nullptr};
   std::vector<Axis> padding_type_;
   TypePtr cast_dtype_{nullptr};
+  bool depend_compute_{false};
 };
 using TensorPtr = std::shared_ptr<Tensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;

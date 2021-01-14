@@ -69,7 +69,10 @@ void NotifyOutputTensors(const VectorRef *outputs) {
     } else if (utils::isa<tensor::TensorPtr>(item)) {
       auto tensor = utils::cast<tensor::TensorPtr>(item);
       MS_EXCEPTION_IF_NULL(tensor);
-      tensor->SetNeedWait(false);
+      // Don't update tensor wait status when the tensor need to compute result
+      if (!tensor->depend_compute()) {
+        tensor->SetNeedWait(false);
+      }
     }
   }
 }
