@@ -18,6 +18,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void DropoutGrad::Init(const float ratio) { set_ratio(ratio); }
 
 void DropoutGrad::set_ratio(const float ratio) {
@@ -64,4 +65,5 @@ AbstractBasePtr DropoutGradInfer(const abstract::AnalysisEnginePtr &, const Prim
 
 REGISTER_PRIMITIVE_EVAL_IMPL(DropoutGrad, prim::kPrimDropoutGrad, DropoutGradInfer);
 REGISTER_PRIMITIVE_C(kNameDropoutGrad, DropoutGrad);
+}  // namespace cops
 }  // namespace mindspore

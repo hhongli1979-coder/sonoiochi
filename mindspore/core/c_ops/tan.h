@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameTan = "Tan";
 class Tan : public PrimitiveC {
  public:
@@ -36,6 +37,7 @@ class Tan : public PrimitiveC {
 AbstractBasePtr TanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args);
 using PrimTanPtr = std::shared_ptr<Tan>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_TAN_H_

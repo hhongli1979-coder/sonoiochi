@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameOnnxInt8Quantize = "OnnxInt8Quantize";
 class OnnxInt8Quantize : public PrimitiveC {
  public:
@@ -33,6 +34,7 @@ class OnnxInt8Quantize : public PrimitiveC {
   MS_DECLARE_PARENT(OnnxInt8Quantize, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ONNX_INT8_QUANTIZE_H_

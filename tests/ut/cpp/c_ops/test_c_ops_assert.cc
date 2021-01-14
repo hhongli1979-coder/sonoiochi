@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 
 namespace {
 template <typename T>
@@ -103,4 +104,5 @@ TEST_F(TestAssert, test_cops_assert2) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
 }
 
+}  // namespace cops
 }  // namespace mindspore

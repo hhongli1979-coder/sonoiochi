@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNamePadFusion = "PadFusion";
 class PadFusion : public Pad {
  public:
@@ -33,6 +34,7 @@ class PadFusion : public Pad {
   PaddingMode get_padding_mode() const;
   float get_constant_value() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_PAD_FUSION_H_

@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameToFormat = "ToFormat";
 class ToFormat : public PrimitiveC {
  public:
@@ -37,6 +38,7 @@ class ToFormat : public PrimitiveC {
   int64_t get_src_t() const;
   int64_t get_dst_t() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_TOFORMAT_H_

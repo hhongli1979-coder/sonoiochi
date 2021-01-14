@@ -25,6 +25,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 
 void ReduceFusion::set_keep_dims(const bool keep_dims) { this->AddAttr(kKeepDims, MakeValue(keep_dims)); }
 
@@ -69,4 +70,5 @@ void ReduceFusion::Init(const bool keep_dims, const ReduceMode mode, const bool 
 
 REGISTER_PRIMITIVE_EVAL_IMPL(ReduceFusion, prim::kPrimReduceMean, ReduceInfer);
 REGISTER_PRIMITIVE_C(kNameReduceFusion, ReduceFusion);
+}  // namespace cops
 }  // namespace mindspore

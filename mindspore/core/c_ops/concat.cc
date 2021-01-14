@@ -20,6 +20,7 @@
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 namespace mindspore {
+namespace cops {
 
 void Concat::Init(const int64_t axis) { this->set_axis(axis); }
 int64_t Concat::get_axis() const {
@@ -82,4 +83,5 @@ AbstractBasePtr ConcatInfer(const abstract::AnalysisEnginePtr &, const Primitive
 
 REGISTER_PRIMITIVE_EVAL_IMPL(Concat, prim::kPrimConcat, ConcatInfer);
 REGISTER_PRIMITIVE_C(kNameConcat, Concat);
+}  // namespace cops
 }  // namespace mindspore

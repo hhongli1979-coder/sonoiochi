@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameMerge = "Merge";
 class Merge : public PrimitiveC {
  public:
@@ -35,6 +36,7 @@ class Merge : public PrimitiveC {
 AbstractBasePtr MergeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);
 using PrimMergePtr = std::shared_ptr<Merge>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_MERGE_H_

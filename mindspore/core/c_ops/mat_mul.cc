@@ -20,6 +20,7 @@
 #include "c_ops/mat_mul.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::ShapePtr MatMulInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -98,4 +99,5 @@ AbstractBasePtr MatMulInfer(const abstract::AnalysisEnginePtr &, const Primitive
 // Add
 REGISTER_PRIMITIVE_EVAL_IMPL(MatMul, prim::kPrimMatMul, MatMulInfer);
 REGISTER_PRIMITIVE_C(kNameMatMul, MatMul);
+}  // namespace cops
 }  // namespace mindspore

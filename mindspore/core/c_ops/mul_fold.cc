@@ -17,5 +17,7 @@
 #include "c_ops/mul_fold.h"
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameMulFold, MulFold);
+}  // namespace cops
 }  // namespace mindspore

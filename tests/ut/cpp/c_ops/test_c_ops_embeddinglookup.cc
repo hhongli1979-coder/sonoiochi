@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 class TestEmbeddingLookup : public UT::Common {
  public:
   TestEmbeddingLookup() {}
@@ -62,4 +63,5 @@ TEST_F(TestEmbeddingLookup, test_cops_embedding_lookup1) {
   EXPECT_EQ(shape_vec[1], 3);
   EXPECT_EQ(shape_vec[2], 3);
 }
+}  // namespace cops
 }  // namespace mindspore

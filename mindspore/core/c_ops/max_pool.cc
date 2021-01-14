@@ -25,6 +25,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 void MaxPool::set_pad_mode(const PadMode &pad_mode) {
   int64_t swi = pad_mode;
   this->AddAttr(kPadMode, MakeValue(swi));
@@ -141,4 +142,5 @@ AbstractBasePtr MaxPoolInfer(const abstract::AnalysisEnginePtr &, const Primitiv
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(MaxPool, prim::kPrimMaxPool, MaxPoolInfer);
 REGISTER_PRIMITIVE_C(kNameMaxPool, MaxPool);
+}  // namespace cops
 }  // namespace mindspore

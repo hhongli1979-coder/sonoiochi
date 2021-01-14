@@ -24,6 +24,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void AddFusion::set_activation_type(const ActivationType activation_type) {
   int64_t swi;
   swi = activation_type;
@@ -63,4 +64,5 @@ AbstractBasePtr AddFusionInfer(const abstract::AnalysisEnginePtr &, const Primit
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(AddFusion, prim::kPrimTensorAdd, AddFusionInfer);
 REGISTER_PRIMITIVE_C(kNameAddFusion, AddFusion);
+}  // namespace cops
 }  // namespace mindspore

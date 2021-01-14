@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameSubFusion = "SubFusion";
 class SubFusion : public Sub {
  public:
@@ -30,6 +31,7 @@ class SubFusion : public Sub {
   void set_activation_type(const ActivationType &activation_type);
   ActivationType get_activation_type() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SUB_FUSION_H_

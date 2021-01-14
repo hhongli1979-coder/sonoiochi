@@ -20,6 +20,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void DeConv2DGradFilter::Init(const int64_t in_channel, const int64_t out_channel,
                               const std::vector<int64_t> &kernel_size, const PadMode &pad_mode,
                               const std::vector<int64_t> &pad_list, const std::vector<int64_t> &stride,
@@ -133,4 +134,5 @@ bool DeConv2DGradFilter::get_has_bias() const {
 }
 
 REGISTER_PRIMITIVE_C(kNameDeConv2DGradFilter, DeConv2DGradFilter);
+}  // namespace cops
 }  // namespace mindspore

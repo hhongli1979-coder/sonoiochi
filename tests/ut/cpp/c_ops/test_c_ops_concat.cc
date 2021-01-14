@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 class TestConcat : public UT::Common {
  public:
   TestConcat() {}
@@ -96,4 +97,5 @@ TEST_F(TestConcat, test_cops_concat2) {
   EXPECT_EQ(shape_vec[1], 4);
   EXPECT_EQ(shape_vec[2], 10);
 }
+}  // namespace cops
 }  // namespace mindspore

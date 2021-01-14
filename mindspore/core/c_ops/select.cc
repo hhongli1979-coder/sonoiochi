@@ -17,5 +17,7 @@
 #include "c_ops/select.h"
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameSelect, Select);
+}  // namespace cops
 }  // namespace mindspore

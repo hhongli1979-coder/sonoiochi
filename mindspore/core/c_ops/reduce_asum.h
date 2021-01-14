@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameReduceASum = "ReduceASum";
 class ReduceASum : public Reduce {
  public:
@@ -33,6 +34,7 @@ class ReduceASum : public Reduce {
   MS_DECLARE_PARENT(ReduceASum, Reduce);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_REDUCE_ASUM_H_

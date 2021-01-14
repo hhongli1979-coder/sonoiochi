@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameOnnxInt8Dequantize = "OnnxInt8Dequantize";
 class OnnxInt8Dequantize : public PrimitiveC {
  public:
@@ -34,6 +35,7 @@ class OnnxInt8Dequantize : public PrimitiveC {
 };
 
 using PrimOnnxInt8DequantizePtr = std::shared_ptr<OnnxInt8Dequantize>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ONNX_INT8_DEQUANTIZE_H_

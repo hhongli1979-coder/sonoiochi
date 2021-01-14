@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 class TestArgMax : public UT::Common {
  public:
   TestArgMax() {}
@@ -85,4 +86,5 @@ TEST_F(TestArgMax, test_cops_argmax2) {
   EXPECT_EQ(shape_vec[0], 2);
   EXPECT_EQ(shape_vec[1], 4);
 }
+}  // namespace cops
 }  // namespace mindspore

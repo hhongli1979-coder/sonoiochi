@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNamePartialFusion = "PartialFusion";
 class PartialFusion : public PrimitiveC {
  public:
@@ -31,6 +32,7 @@ class PartialFusion : public PrimitiveC {
   void set_sub_graph_index(const int64_t sub_graph_index);
   int64_t get_sub_graph_index() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_PARTIAL_FUSION_H_

@@ -20,6 +20,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void Clip::Init(const float max, const float min) {
   this->set_max(max);
   this->set_min(min);
@@ -39,4 +40,5 @@ float Clip::get_min() const {
   return GetValue<float>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameClip, Clip);
+}  // namespace cops
 }  // namespace mindspore

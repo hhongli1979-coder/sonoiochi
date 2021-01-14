@@ -29,6 +29,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameNegGrad = "NegGrad";
 class NegGrad : public PrimitiveC {
  public:
@@ -37,6 +38,7 @@ class NegGrad : public PrimitiveC {
   MS_DECLARE_PARENT(NegGrad, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_NEG_GRAD_H_

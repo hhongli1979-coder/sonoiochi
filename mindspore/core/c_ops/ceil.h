@@ -24,6 +24,7 @@
 #include "abstract/abstract_value.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameCeil = "Ceil";
 class Ceil : public PrimitiveC {
  public:
@@ -36,5 +37,6 @@ class Ceil : public PrimitiveC {
 AbstractBasePtr CeilInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
 using PrimCeilPtr = std::shared_ptr<Ceil>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_CEIL_H_

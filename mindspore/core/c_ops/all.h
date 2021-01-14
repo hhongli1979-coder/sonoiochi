@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAll = "All";
 class All : public PrimitiveC {
  public:
@@ -31,6 +32,7 @@ class All : public PrimitiveC {
   void set_keep_dims(const int64_t keep_dims);
   int64_t get_keep_dims() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ALL_H_

@@ -26,6 +26,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameSoftmax = "Softmax";
 class Softmax : public PrimitiveC {
  public:
@@ -40,6 +41,7 @@ class Softmax : public PrimitiveC {
 AbstractBasePtr SoftmaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args);
 using PrimSoftmaxPtr = std::shared_ptr<Softmax>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SOFTMAX_H_

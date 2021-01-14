@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameSparseSoftmaxCrossEntropy = "SparseSoftmaxCrossEntropy";
 class SparseSoftmaxCrossEntropy : public PrimitiveC {
  public:
@@ -36,6 +37,7 @@ class SparseSoftmaxCrossEntropy : public PrimitiveC {
 AbstractBasePtr SparseSoftmaxCrossEntropyInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args);
 using PrimSparseSoftmaxCrossEntropyPtr = std::shared_ptr<SparseSoftmaxCrossEntropy>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SPARSE_SOFTMAX_CROSS_ENTROPY_H_

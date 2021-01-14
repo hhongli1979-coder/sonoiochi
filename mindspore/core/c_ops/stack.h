@@ -29,6 +29,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameStack = "Stack";
 class Stack : public PrimitiveC {
  public:
@@ -42,5 +43,6 @@ class Stack : public PrimitiveC {
 AbstractBasePtr StackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);
 using PrimStackPtr = std::shared_ptr<Stack>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_STACK_H_

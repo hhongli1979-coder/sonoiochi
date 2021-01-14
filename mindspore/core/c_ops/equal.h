@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameEqual = "Equal";
 class Equal : public PrimitiveC {
  public:
@@ -36,6 +37,7 @@ class Equal : public PrimitiveC {
 AbstractBasePtr EqualInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);
 using PrimEqualPtr = std::shared_ptr<Equal>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_EQUAL_H_

@@ -25,6 +25,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 void AvgPool::set_pad_mode(const PadMode &pad_mode) {
   int64_t swi = pad_mode;
   this->AddAttr(kPadMode, MakeValue(swi));
@@ -141,4 +142,5 @@ AbstractBasePtr AvgPoolInfer(const abstract::AnalysisEnginePtr &, const Primitiv
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(AvgPool, prim::kPrimAvgPool, AvgPoolInfer);
 REGISTER_PRIMITIVE_C(kNameAvgPool, AvgPool);
+}  // namespace cops
 }  // namespace mindspore

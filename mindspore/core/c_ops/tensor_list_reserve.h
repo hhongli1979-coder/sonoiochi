@@ -22,6 +22,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameTensorListReserve = "TensorListReserve";
 class TensorListReserve : public PrimitiveC {
  public:
@@ -34,6 +35,7 @@ class TensorListReserve : public PrimitiveC {
   int64_t get_element_dtype() const;
   int64_t get_shape_type() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_TENSOR_LIST_RESERVE_H_

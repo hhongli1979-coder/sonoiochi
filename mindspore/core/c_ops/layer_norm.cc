@@ -19,6 +19,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 void LayerNorm::Init(const int64_t begin_norm_axis, const int64_t begin_params_axis, const float epsilon) {
   this->set_begin_norm_axis(begin_norm_axis);
   this->set_begin_params_axis(begin_params_axis);
@@ -45,4 +46,5 @@ float LayerNorm::get_epsilon() const {
   return GetValue<float>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameLayerNorm, LayerNorm);
+}  // namespace cops
 }  // namespace mindspore

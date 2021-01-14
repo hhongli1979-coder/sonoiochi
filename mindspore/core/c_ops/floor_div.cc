@@ -16,5 +16,7 @@
 #include "c_ops/floor_div.h"
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameFloorDiv, FloorDiv);
+}  // namespace cops
 }  // namespace mindspore

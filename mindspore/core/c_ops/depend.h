@@ -24,6 +24,7 @@
 #include "abstract/abstract_value.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameDepend = "Depend";
 class Depend : public PrimitiveC {
  public:
@@ -35,5 +36,6 @@ class Depend : public PrimitiveC {
 AbstractBasePtr DependInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args);
 using PrimDepend = std::shared_ptr<Depend>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_DEPEND_H_

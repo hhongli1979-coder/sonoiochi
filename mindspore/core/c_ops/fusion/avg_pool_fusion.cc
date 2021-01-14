@@ -17,6 +17,7 @@
 #include "c_ops/fusion/avg_pool_fusion.h"
 
 namespace mindspore {
+namespace cops {
 
 void AvgPoolFusion::Init(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &stride,
                          const PadMode &pad_mode, const Format &format, const std::vector<int64_t> &pad,
@@ -100,4 +101,5 @@ AbstractBasePtr AvgPoolFusionInfer(const abstract::AnalysisEnginePtr &, const Pr
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(AvgPoolFusion, prim::kPrimAvgPool, AvgPoolFusionInfer);
 REGISTER_PRIMITIVE_C(kNameAvgPoolFusion, AvgPoolFusion);
+}  // namespace cops
 }  // namespace mindspore

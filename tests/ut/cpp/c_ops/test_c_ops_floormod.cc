@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 class TestFloorMod : public UT::Common {
  public:
   TestFloorMod() {}
@@ -59,4 +60,5 @@ TEST_F(TestFloorMod, test_cops_floor_mod1) {
   EXPECT_EQ(shape_vec[2], 4);
   EXPECT_EQ(shape_vec[3], 5);
 }
+}  // namespace cops
 }  // namespace mindspore

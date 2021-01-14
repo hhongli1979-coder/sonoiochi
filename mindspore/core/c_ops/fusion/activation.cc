@@ -22,6 +22,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void Activation::set_alpha(const float alpha) { this->AddAttr(kAlpha, MakeValue(alpha)); }
 
 void Activation::set_min_val(const float min_val) { this->AddAttr(kMinVal, MakeValue(min_val)); }
@@ -61,4 +62,5 @@ void Activation::Init(const float alpha, const float min_val, const float max_va
   this->set_activation_type(activation_type);
 }
 REGISTER_PRIMITIVE_C(kNameActivation, Activation);
+}  // namespace cops
 }  // namespace mindspore

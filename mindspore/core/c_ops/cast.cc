@@ -17,5 +17,7 @@
 #include "c_ops/cast.h"
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameCast, Cast);
-}
+}  // namespace cops
+}  // namespace mindspore

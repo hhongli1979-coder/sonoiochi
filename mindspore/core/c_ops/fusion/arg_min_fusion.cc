@@ -17,6 +17,7 @@
 #include "c_ops/fusion/arg_min_fusion.h"
 
 namespace mindspore {
+namespace cops {
 void ArgMinFusion::Init(bool keep_dims, bool out_max_value, int64_t top_k, int64_t axis) {
   set_axis(axis);
   set_keep_dims(keep_dims);
@@ -38,4 +39,5 @@ int64_t ArgMinFusion::get_top_k() const {
 }
 
 REGISTER_PRIMITIVE_C(kNameArgMinFusion, ArgMinFusion);
+}  // namespace cops
 }  // namespace mindspore

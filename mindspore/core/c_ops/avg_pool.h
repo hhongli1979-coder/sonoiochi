@@ -26,6 +26,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAvgPool = "AvgPool";
 class AvgPool : public PrimitiveC {
  public:
@@ -54,6 +55,7 @@ class AvgPool : public PrimitiveC {
 AbstractBasePtr AvgPoolInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args);
 using PrimAvgPoolPtr = std::shared_ptr<AvgPool>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_AVG_POOL_H_

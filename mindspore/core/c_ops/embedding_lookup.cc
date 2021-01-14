@@ -21,6 +21,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 void EmbeddingLookup::Init(const bool setattr_flag) { this->set_setattr_flag(setattr_flag); }
 
 void EmbeddingLookup::set_setattr_flag(const bool setattr_flag) {
@@ -82,4 +83,5 @@ AbstractBasePtr EmbeddingLookupInfer(const abstract::AnalysisEnginePtr &, const 
 
 REGISTER_PRIMITIVE_EVAL_IMPL(EmbeddingLookup, prim::kPrimEmbeddingLookup, EmbeddingLookupInfer);
 REGISTER_PRIMITIVE_C(kNameEmbeddingLookup, EmbeddingLookup);
+}  // namespace cops
 }  // namespace mindspore

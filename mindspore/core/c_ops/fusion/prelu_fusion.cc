@@ -22,6 +22,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void PReLUFusion::Init(const bool channel_shared, const std::vector<float> &slope) {
   this->set_channel_shared(channel_shared);
   this->set_slope(slope);
@@ -43,4 +44,5 @@ std::vector<float> PReLUFusion::get_slope() const {
 }
 
 REGISTER_PRIMITIVE_C(kNamePReLUFusion, PReLUFusion);
+}  // namespace cops
 }  // namespace mindspore

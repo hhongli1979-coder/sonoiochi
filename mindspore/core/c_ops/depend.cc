@@ -17,5 +17,7 @@
 #include "c_ops/depend.h"
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameDepend, Depend);
-}
+}  // namespace cops
+}  // namespace mindspore

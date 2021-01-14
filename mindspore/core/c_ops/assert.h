@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAssert = "Assert";
 class Assert : public PrimitiveC {
  public:
@@ -37,6 +38,7 @@ class Assert : public PrimitiveC {
 AbstractBasePtr AssertInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args);
 using PrimAssertPtr = std::shared_ptr<Assert>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ASSERT_H_

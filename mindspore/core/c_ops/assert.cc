@@ -24,6 +24,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void Assert::Init(const int64_t summarize) { set_summarize(summarize); }
 
 void Assert::set_summarize(const int64_t summarize) { this->AddAttr(kSummarize, MakeValue(summarize)); }
@@ -73,4 +74,5 @@ AbstractBasePtr AssertInfer(const abstract::AnalysisEnginePtr &, const Primitive
 
 REGISTER_PRIMITIVE_EVAL_IMPL(Assert, prim::kPrimAssert, AssertInfer);
 REGISTER_PRIMITIVE_C(kNameAssert, Assert);
+}  // namespace cops
 }  // namespace mindspore

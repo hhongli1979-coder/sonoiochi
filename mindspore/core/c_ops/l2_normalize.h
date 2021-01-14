@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameL2Normalize = "L2Normalize";
 class L2Normalize : public PrimitiveC {
  public:
@@ -40,5 +41,6 @@ class L2Normalize : public PrimitiveC {
 AbstractBasePtr L2NormalizeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args);
 using PrimL2NormalizePtr = std::shared_ptr<L2Normalize>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_L2_NORMALIZE_H_

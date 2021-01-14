@@ -17,6 +17,7 @@
 #include "c_ops/unpack.h"
 
 namespace mindspore {
+namespace cops {
 
 void Unpack::Init(const int64_t axis) { this->set_axis(axis); }
 void Unpack::set_axis(const int64_t axis) { AddAttr(kAxis, MakeValue(axis)); }
@@ -55,4 +56,5 @@ AbstractBasePtr UnpackInfer(const abstract::AnalysisEnginePtr &, const Primitive
 
 REGISTER_PRIMITIVE_EVAL_IMPL(Unpack, prim::kPrimUnpack, UnpackInfer);
 REGISTER_PRIMITIVE_C(kNameUnpack, Unpack);
+}  // namespace cops
 }  // namespace mindspore

@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameMatMul = "MatMul";
 class MatMul : public PrimitiveC {
  public:
@@ -40,5 +41,6 @@ class MatMul : public PrimitiveC {
 AbstractBasePtr MatMulInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args);
 using PrimMatMulPtr = std::shared_ptr<MatMul>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_MAT_MUL_H_

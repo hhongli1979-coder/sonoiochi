@@ -17,5 +17,7 @@
 #include "c_ops/logical_xor.h"
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameLogicalXor, LogicalXor);
+}  // namespace cops
 }  // namespace mindspore

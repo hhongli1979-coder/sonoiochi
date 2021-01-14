@@ -18,6 +18,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void PartialFusion::Init(const int64_t sub_graph_index) { this->set_sub_graph_index(sub_graph_index); }
 void PartialFusion::set_sub_graph_index(const int64_t sub_graph_index) {
   this->AddAttr(kSubGraphIndex, MakeValue(sub_graph_index));
@@ -27,4 +28,5 @@ int64_t PartialFusion::get_sub_graph_index() const {
   return GetValue<int64_t>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNamePartialFusion, PartialFusion);
+}  // namespace cops
 }  // namespace mindspore

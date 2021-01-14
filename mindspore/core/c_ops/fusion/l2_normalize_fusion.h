@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameL2NormalizeFusion = "L2NormalizeFusion";
 class L2NormalizeFusion : public L2Normalize {
  public:
@@ -33,6 +34,7 @@ class L2NormalizeFusion : public L2Normalize {
   void set_activation_type(const ActivationType &activation_type);
   ActivationType get_activation_type() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_L2_NORMALIZE_FUSION_H_

@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameHashtableLookup = "HashtableLookup";
 class HashtableLookup : public PrimitiveC {
  public:
@@ -35,6 +36,7 @@ class HashtableLookup : public PrimitiveC {
 AbstractBasePtr HashtableLookupInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args);
 using PrimHashtableLookupPtr = std::shared_ptr<HashtableLookup>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_HASHTABLE_LOOKUP_H_

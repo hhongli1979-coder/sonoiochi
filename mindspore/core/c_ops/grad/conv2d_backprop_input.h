@@ -26,6 +26,7 @@
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 namespace mindspore {
+namespace cops {
 constexpr auto kNameConv2DBackpropInput = "Conv2DBackpropInput";
 class Conv2DBackpropInput : public PrimitiveC {
  public:
@@ -60,5 +61,6 @@ class Conv2DBackpropInput : public PrimitiveC {
   std::vector<int64_t> get_pad_list() const;
 };
 using PrimConv2DBackpropInputPtr = std::shared_ptr<Conv2DBackpropInput>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_CONV2D_BACKPROP_INPUT_H_

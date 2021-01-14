@@ -26,6 +26,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAdder = "Adder";
 class Adder : public PrimitiveC {
  public:
@@ -59,6 +60,7 @@ class Adder : public PrimitiveC {
   int64_t get_group() const;
   Format get_format() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ADDER_H_

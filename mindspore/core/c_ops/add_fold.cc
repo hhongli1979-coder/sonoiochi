@@ -17,5 +17,7 @@
 #include "c_ops/add_fold.h"
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameAddFold, AddFold);
+}  // namespace cops
 }  // namespace mindspore

@@ -24,6 +24,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 void Resize::Init(const Format format, const ResizeMethod method, const int64_t new_height, const int64_t new_width,
                   const bool preserve_aspect_ratio, const CoordinateTransformMode coordinate_transform_mode,
                   const float cubic_coeff, const int64_t exclude_outside, const float extrapolation_value,
@@ -125,4 +126,5 @@ NearestMode Resize::get_nearest_mode() const {
   return NearestMode(GetValue<int64_t>(value_ptr));
 }
 REGISTER_PRIMITIVE_C(kNameResize, Resize);
+}  // namespace cops
 }  // namespace mindspore

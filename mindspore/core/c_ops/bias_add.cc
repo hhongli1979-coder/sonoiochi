@@ -22,6 +22,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 
 // Add
 namespace {
@@ -81,4 +82,5 @@ AbstractBasePtr BiasAddInfer(const abstract::AnalysisEnginePtr &, const Primitiv
 REGISTER_PRIMITIVE_EVAL_IMPL(BiasAdd, prim::kPrimBiasAdd, BiasAddInfer);
 
 REGISTER_PRIMITIVE_C(kNameBiasAdd, BiasAdd);
+}  // namespace cops
 }  // namespace mindspore

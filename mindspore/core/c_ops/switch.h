@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameSwitch = "Switch";
 class Switch : public PrimitiveC {
  public:
@@ -29,6 +30,7 @@ class Switch : public PrimitiveC {
   MS_DECLARE_PARENT(Switch, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SWITCH_H_

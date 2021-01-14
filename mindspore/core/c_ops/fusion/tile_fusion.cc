@@ -19,6 +19,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void TileFusion::Init(const std::vector<int64_t> &dims) { this->set_dims(dims); }
 
 void TileFusion::set_dims(const std::vector<int64_t> &dims) { this->AddAttr(kDims, MakeValue(dims)); }
@@ -29,4 +30,5 @@ std::vector<int64_t> TileFusion::get_dims() const {
 }
 
 REGISTER_PRIMITIVE_C(kNameTileFusion, TileFusion);
+}  // namespace cops
 }  // namespace mindspore

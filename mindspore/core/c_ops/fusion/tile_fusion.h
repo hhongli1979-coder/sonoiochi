@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameTileFusion = "TileFusion";
 class TileFusion : public Tile {
  public:
@@ -32,6 +33,7 @@ class TileFusion : public Tile {
   void set_dims(const std::vector<int64_t> &dims);
   std::vector<int64_t> get_dims() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_TILE_FUSION_H_

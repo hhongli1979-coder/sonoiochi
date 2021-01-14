@@ -21,6 +21,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto shape_value = input_args[2]->BuildValue();
@@ -58,4 +59,5 @@ AbstractBasePtr ScatterNdInfer(const abstract::AnalysisEnginePtr &, const Primit
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(ScatterNd, prim::kPrimScatterNd, ScatterNdInfer);
 REGISTER_PRIMITIVE_C(kNameScatterNd, ScatterNd);
+}  // namespace cops
 }  // namespace mindspore

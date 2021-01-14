@@ -18,5 +18,7 @@
 #include <memory>
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameGreater, Greater);
+}  // namespace cops
 }  // namespace mindspore

@@ -18,6 +18,7 @@
 #include "c_ops/arg_min.h"
 
 namespace mindspore {
+namespace cops {
 void ArgMin::Init(const bool keep_dims, const int64_t axis) {
   set_keep_dims(keep_dims);
   set_axis(axis);
@@ -66,4 +67,5 @@ AbstractBasePtr ArgMinInfer(const abstract::AnalysisEnginePtr &, const Primitive
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(ArgMin, prim::kPrimArgMin, ArgMinInfer);
 REGISTER_PRIMITIVE_C(kNameArgMin, ArgMin);
+}  // namespace cops
 }  // namespace mindspore

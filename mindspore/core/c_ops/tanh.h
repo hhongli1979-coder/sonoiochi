@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameTanh = "Tanh";
 class Tanh : public PrimitiveC {
  public:
@@ -29,6 +30,7 @@ class Tanh : public PrimitiveC {
   MS_DECLARE_PARENT(Tanh, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_TANH_H_

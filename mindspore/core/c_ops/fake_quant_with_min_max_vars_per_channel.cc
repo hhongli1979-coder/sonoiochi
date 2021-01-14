@@ -18,6 +18,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void FakeQuantWithMinMaxVarsPerChannel::Init(const int64_t num_bits, const bool narrow_range) {
   this->set_num_bits(num_bits);
   this->set_narrow_range(narrow_range);
@@ -71,4 +72,5 @@ AbstractBasePtr FakeQuantWithMinMaxVarsPerChannelInfer(const abstract::AnalysisE
 REGISTER_PRIMITIVE_EVAL_IMPL(FakeQuantWithMinMaxVarsPerChannel,
                              prim::kPrimFakeQuantWithMinMaxVarsPerChannel, FakeQuantWithMinMaxVarsPerChannelInfer);
 REGISTER_PRIMITIVE_C(kNameFakeQuantWithMinMaxVarsPerChannel, FakeQuantWithMinMaxVarsPerChannel);
+}  // namespace cops
 }  // namespace mindspore

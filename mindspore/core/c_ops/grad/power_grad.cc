@@ -25,6 +25,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 
 void PowerGrad::set_power(const float power) { this->AddAttr(kPower, MakeValue(power)); }
 float PowerGrad::get_power() const {
@@ -50,4 +51,5 @@ void PowerGrad::Init(const float power, const float scale, const float shift) {
   this->set_shift(shift);
 }
 REGISTER_PRIMITIVE_C(kNamePowerGrad, PowerGrad);
+}  // namespace cops
 }  // namespace mindspore

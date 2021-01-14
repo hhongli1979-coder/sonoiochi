@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameNeg = "Neg";
 class Neg : public PrimitiveC {
  public:
@@ -35,6 +36,7 @@ class Neg : public PrimitiveC {
 AbstractBasePtr NegInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args);
 using PrimNegPtr = std::shared_ptr<Neg>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_NEG_H_

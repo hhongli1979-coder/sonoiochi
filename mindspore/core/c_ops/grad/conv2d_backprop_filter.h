@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameConv2DBackpropFilter = "Conv2DBackpropFilter";
 class Conv2DBackpropFilter : public PrimitiveC {
  public:
@@ -66,6 +67,7 @@ class Conv2DBackpropFilter : public PrimitiveC {
 AbstractBasePtr Conv2DBackpropFilterInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                           const std::vector<AbstractBasePtr> &input_args);
 using PrimConv2DBackpropFilterPtr = std::shared_ptr<Conv2DBackpropFilter>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_Conv2DBackpropFilter_H_

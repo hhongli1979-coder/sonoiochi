@@ -18,6 +18,7 @@
 
 #include <vector>
 #include <memory>
+#include <map>
 #include <utility>
 #include <string>
 #include <set>
@@ -184,6 +185,9 @@ std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetRealNodeUsedListByOu
 bool IsNotRealUsedByOthers(const FuncGraphPtr &graph, const AnfNodePtr &node);
 
 void ConstInputToAttr(const CNodePtr &cnode, const std::unordered_set<size_t> &input_attrs);
+
+void CreateAbstractBasePtrList(const CNodePtr &cnode, const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map,
+                               AbstractBasePtrList *args_spec_list);
 
 bool AnfEqual(const BaseRef &a, const BaseRef &b);
 

@@ -29,6 +29,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameQuantDTypeCast = "QuantDTypeCast";
 class QuantDTypeCast : public PrimitiveC {
  public:
@@ -44,6 +45,7 @@ class QuantDTypeCast : public PrimitiveC {
 AbstractBasePtr QuantDTypeCastInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args);
 using PrimQuantDTypeCastPtr = std::shared_ptr<QuantDTypeCast>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_QUANTD_TYPE_CAST_H_

@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 void ApplyMomentum::Init(const bool use_nesterov, const bool use_locking, const float gradient_scale) {
   this->set_use_nesterov(use_nesterov);
   this->set_use_locking(use_locking);
@@ -84,4 +85,5 @@ AbstractBasePtr ApplyMomentumInfer(const abstract::AnalysisEnginePtr &, const Pr
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(ApplyMomentum, prim::kPrimApplyMomentum, ApplyMomentumInfer);
 REGISTER_PRIMITIVE_C(kNameApplyMomentum, ApplyMomentum);
+}  // namespace cops
 }  // namespace mindspore

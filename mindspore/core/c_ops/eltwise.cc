@@ -19,6 +19,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 void Eltwise::Init(const EltwiseMode &mode) { this->set_mode(mode); }
 void Eltwise::set_mode(const EltwiseMode &mode) {
   int64_t m = mode;
@@ -29,4 +30,5 @@ EltwiseMode Eltwise::get_mode() const {
   return EltwiseMode(GetValue<int64_t>(value_ptr));
 }
 REGISTER_PRIMITIVE_C(kNameEltwise, Eltwise);
+}  // namespace cops
 }  // namespace mindspore

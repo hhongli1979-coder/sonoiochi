@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameGeLU = "GeLU";
 class GeLU : public PrimitiveC {
  public:
@@ -35,6 +36,7 @@ class GeLU : public PrimitiveC {
 AbstractBasePtr GeluInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
 using PrimGeluPtr = std::shared_ptr<GeLU>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_GELU_H_

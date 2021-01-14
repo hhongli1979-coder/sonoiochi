@@ -19,6 +19,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void L2NormalizeFusion::Init(const std::vector<int64_t> &axis, const float epsilon,
                              const ActivationType &activation_type) {
   this->set_axis(axis);
@@ -37,4 +38,5 @@ ActivationType L2NormalizeFusion::get_activation_type() const {
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
 REGISTER_PRIMITIVE_C(kNameL2NormalizeFusion, L2NormalizeFusion);
+}  // namespace cops
 }  // namespace mindspore

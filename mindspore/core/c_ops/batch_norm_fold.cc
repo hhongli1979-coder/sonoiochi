@@ -21,6 +21,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 
 void BatchNormFold::Init(const float momentun, const float epsilon, const bool is_training, const int64_t freeze_bn) {
   set_momentun(momentun);
@@ -111,4 +112,5 @@ AbstractBasePtr BatchNormFoldInfer(const abstract::AnalysisEnginePtr &, const Pr
 
 REGISTER_PRIMITIVE_EVAL_IMPL(BatchNormFold, prim::kPrimBatchNormFold, BatchNormFoldInfer);
 REGISTER_PRIMITIVE_C(kNameBatchNormFold, BatchNormFold);
+}  // namespace cops
 }  // namespace mindspore
