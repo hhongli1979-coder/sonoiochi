@@ -20,8 +20,10 @@
 #include <memory>
 #include <vector>
 #include <map>
+#include <algorithm>
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/tensor_layout/tensor_info.h"
+#include "frontend/parallel/costmodel_context.h"
 
 namespace mindspore {
 namespace parallel {
@@ -50,12 +52,11 @@ class OperatorCost {
  public:
   OperatorCost() {
     // this is only for the case when set_is_parameter() and SetInputAndOutputTypeLength() are not invoked
-    for (size_t i = 0; i < MAXIMUM_INPUT_NUMBER; ++i) {
-      is_parameter_.push_back(false);
-      is_parameter_involve_.push_back(false);
-      inputs_type_lengths_.push_back(DEFAULT_DATA_TYPE_LENGTH);
-      outputs_type_lengths_.push_back(DEFAULT_DATA_TYPE_LENGTH);
-    }
+    is_parameter_ = std::vector<bool>(MAXIMUM_INPUT_NUMBER, false);
+    is_parameter_involve_ = std::vector<bool>(MAXIMUM_INPUT_NUMBER, false);
+    inputs_type_lengths_ = std::vector<size_t>(MAXIMUM_INPUT_NUMBER, DEFAULT_DATA_TYPE_LENGTH);
+    outputs_type_lengths_ = std::vector<size_t>(MAXIMUM_INPUT_NUMBER, DEFAULT_DATA_TYPE_LENGTH);
+    static_mem_list_ = std::vector<double>(MAXIMUM_INPUT_NUMBER, 0.0);
   }
   virtual ~OperatorCost() = default;
 
@@ -84,18 +85,35 @@ class OperatorCost {
   virtual void CalculateOutputInMemory() = 0;
   virtual void CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) = 0;
   bool is_output_in_memory() const { return is_output_should_in_memory_; }
-  // per device PEAK memory cost in a training iteration
-  // Typically, the PEAK memory cost contributed by an operator is its output (if the output is parameter-involved),
-  // plus necessary inputs.
-  virtual double GetMemoryCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs) const;
-  // Contributing the input part for 'GetMemoryCost'
-  double GetInputMemoryCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs) const;
-  // Contributing the output part for 'GetMemoryCost'
-  double GetOutputMemoryCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs) const;
-  // per device memory cost in a inference phase
-  double GetMemoryCostForInference(const std::vector<TensorInfo> &, const std::vector<TensorInfo> &) const;
+  // Calculate the static and dynamic part of memory cost in training phase
+  virtual bool CalculateMemoryCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs);
+  double GetStaticMemory() const {
+    double opt_multiplier = CostModelContext::GetInstance()->optimizer_clone_param_copies();
+    // Including the parameter itself and the optimizer-copied parameter.
+    return (opt_multiplier + 1) * static_mem_;
+  }
+  double GetDynamicMemActivation() { return dynamic_mem_activation_; }
+  double GetDynamicMemOptimizer() {
+    if (static_mem_list_.empty()) {
+      return 0.0;
+    }
+    double opt_multiplier = CostModelContext::GetInstance()->optimizer_clone_param_copies();
+    auto max_parameter = std::max_element(std::begin(static_mem_list_), std::end(static_mem_list_));
+    // Here, the 'opt_multiplier' includes the parameter copies in the optimizer computation; the '2' includes the
+    // parameter and the gradient.
+    return (opt_multiplier + 2) * (*max_parameter);
+  }
+  bool RemoveStaticMemoryByIndex(size_t, const std::vector<TensorInfo> &, const std::vector<TensorInfo> &);
+  // Calculate the static and dynamic part of memory cost in inference phase
+  void CalculateMemoryCostForInference(const std::vector<TensorInfo> &, const std::vector<TensorInfo> &);
+  double GetStaticMemoryForInference() const { return static_mem_; }
+  double GetDynamicMemActivationForInference() const { return dynamic_mem_activation_; }
 
  protected:
+  // Contributing the input part for 'GetMemoryCost'
+  double CalculateInputMemoryCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs);
+  // Contributing the output part for 'GetMemoryCost'
+  double CalculateOutputMemoryCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs) const;
   // For each input in 'inputs_', a bool variable is true if the corresponding one is a parameter or a output of
   // pre-operator that has parameters as input.
   std::vector<bool> is_parameter_involve_;
@@ -105,6 +123,12 @@ class OperatorCost {
   // Whether the input should keep in memory in training phase. It depends on the operator and the operator's
   // previous operators.
   std::vector<bool> is_inputs_should_in_memory_;
+  // The static memory captures the trainable parameters
+  double static_mem_ = 0.0;
+  // The 'static_mem_list_' records each parameter
+  std::vector<double> static_mem_list_;
+  // This captures the activation part memory cost.
+  double dynamic_mem_activation_ = 0.0;
   // Whether the output should keep in memory in training phase. It depends on 'is_parameter_involve_' and the operator.
   bool is_output_should_in_memory_ = false;
   // For each input and output, the followings record the number of bytes of each element

@@ -99,6 +99,8 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
     MS_LOG(EXCEPTION) << "The graph contain communication op";
   }
 
+  SettleOptimizerMultiplier(all_nodes);
+
   // search parallelization strategy
   if (strategy_search_mode == DYNAMIC_PROGRAMMING) {
     if (ParallelStrategySearch(all_nodes, root) != SUCCESS) {

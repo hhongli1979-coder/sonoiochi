@@ -326,7 +326,7 @@ CostPtrList CostGraph::CreateFinalCostList(const OperatorInfoPtr &u, const std::
             MS_EXCEPTION_IF_NULL(cost2);
             MS_EXCEPTION_IF_NULL(cost3);
             double computation = cost1->computation_cost_ + cost2->computation_cost_ + cost3->computation_cost_;
-            double memory = cost1->memory_with_reuse_ + cost2->memory_with_reuse_ + cost3->memory_with_reuse_;
+            MemoryCost memory = std::move(cost1->mem_cost_ + cost2->mem_cost_ + cost3->mem_cost_);
             double communication = cost1->communication_cost_ + cost2->communication_cost_ + cost3->communication_cost_;
             double communication_forward =
               cost1->communication_forward_ + cost2->communication_forward_ + cost3->communication_forward_;
@@ -340,7 +340,7 @@ CostPtrList CostGraph::CreateFinalCostList(const OperatorInfoPtr &u, const std::
             cost->communication_without_parameter_ = communication_without_para;
             cost->communication_with_partial_para_ =
               communication_without_para + COST_MODEL_GAMMA * (communication - communication_without_para);
-            cost->memory_with_reuse_ = memory;
+            cost->mem_cost_ = memory;
             cost->communication_forward_ = communication_forward;
             ret.push_back(cost);
           }
@@ -370,7 +370,7 @@ CostPtrList CostGraph::CreateFinalSingleCostList(const OperatorInfoPtr &u) {
       new_cost->communication_with_partial_para_ =
         cost1->communication_without_parameter_ +
         COST_MODEL_GAMMA * (cost1->communication_cost_ - cost1->communication_without_parameter_);
-      new_cost->memory_with_reuse_ = cost1->memory_with_reuse_;
+      new_cost->mem_cost_ = std::move(cost1->mem_cost_);
       new_cost->communication_forward_ = cost1->communication_forward_;
       ret.push_back(new_cost);
     }
@@ -391,10 +391,10 @@ CostPtr CostGraph::SelectCostWithMinInferenceTime(const CostPtrList &cost_list, 
   double minimum_memory = DBL_MAX;
   // Filter out the valid costs.
   for (auto &a_cost : cost_list) {
-    if (a_cost->memory_with_reuse_ <= memory) {
+    if (a_cost->mem_cost_.total_mem_ <= memory) {
       after_mem_filter.emplace_back(std::move(a_cost));
-    } else if (a_cost->memory_with_reuse_ < minimum_memory) {
-      minimum_memory = a_cost->memory_with_reuse_;
+    } else if (a_cost->mem_cost_.total_mem_ < minimum_memory) {
+      minimum_memory = a_cost->mem_cost_.total_mem_;
     }
   }
   if (after_mem_filter.empty()) {
@@ -407,7 +407,7 @@ CostPtr CostGraph::SelectCostWithMinInferenceTime(const CostPtrList &cost_list, 
 
   double minimum = costmodel_alpha_ * ret->computation_cost_ + costmodel_beta_ * ret->communication_forward_;
   MS_LOG(INFO) << "Cost 0: "
-               << "memory_cost: " << ret->memory_with_reuse_ << ", computation_cost_: " << ret->computation_cost_
+               << "memory_cost: " << ret->mem_cost_.total_mem_ << ", computation_cost_: " << ret->computation_cost_
                << ", communication_forward_: " << ret->communication_forward_
                << ", communication_with_partial_para_: " << ret->communication_with_partial_para_
                << ", communication_cost_: " << ret->communication_cost_
@@ -415,7 +415,7 @@ CostPtr CostGraph::SelectCostWithMinInferenceTime(const CostPtrList &cost_list, 
   MS_LOG(INFO) << "Cost 0: total_cost: " << minimum;
   for (size_t i = 1; i < after_mem_filter.size(); ++i) {
     MS_EXCEPTION_IF_NULL(after_mem_filter[i]);
-    MS_LOG(INFO) << "Cost " << i << ": memory_cost: " << after_mem_filter[i]->memory_with_reuse_
+    MS_LOG(INFO) << "Cost " << i << ": memory_cost: " << after_mem_filter[i]->mem_cost_.total_mem_
                  << ", computation_cost_: " << after_mem_filter[i]->computation_cost_
                  << ", communication_forward_: " << after_mem_filter[i]->communication_forward_
                  << ", communication_with_partial_para_: " << after_mem_filter[i]->communication_with_partial_para_
@@ -445,10 +445,10 @@ CostPtr CostGraph::SelectCostWithMinTrainingTime(const CostPtrList &cost_list, d
   double minimum_memory = DBL_MAX;
   // Filter out the valid costs.
   for (auto &a_cost : cost_list) {
-    if (a_cost->memory_with_reuse_ <= memory) {
+    if (a_cost->mem_cost_.total_mem_ <= memory) {
       after_mem_filter.emplace_back(std::move(a_cost));
-    } else if (a_cost->memory_with_reuse_ < minimum_memory) {
-      minimum_memory = a_cost->memory_with_reuse_;
+    } else if (a_cost->mem_cost_.total_mem_ < minimum_memory) {
+      minimum_memory = a_cost->mem_cost_.total_mem_;
     }
   }
   if (after_mem_filter.empty()) {
@@ -461,14 +461,14 @@ CostPtr CostGraph::SelectCostWithMinTrainingTime(const CostPtrList &cost_list, d
 
   double minimum = costmodel_alpha_ * ret->computation_cost_ + costmodel_beta_ * ret->communication_with_partial_para_;
   MS_LOG(INFO) << "Cost 0: "
-               << "memory_cost: " << ret->memory_with_reuse_ << ", computation_cost_: " << ret->computation_cost_
+               << "memory_cost: " << ret->mem_cost_.total_mem_ << ", computation_cost_: " << ret->computation_cost_
                << ", communication_with_partial_para_: " << ret->communication_with_partial_para_
                << ", communication_cost_: " << ret->communication_cost_
                << ", communication_without_parameter_: " << ret->communication_without_parameter_ << ".";
   MS_LOG(INFO) << "Cost 0: total_cost: " << minimum;
   for (size_t i = 1; i < after_mem_filter.size(); ++i) {
     MS_EXCEPTION_IF_NULL(after_mem_filter[i]);
-    MS_LOG(INFO) << "Cost " << i << ": memory_cost: " << after_mem_filter[i]->memory_with_reuse_
+    MS_LOG(INFO) << "Cost " << i << ": memory_cost: " << after_mem_filter[i]->mem_cost_.total_mem_
                  << ", computation_cost_: " << after_mem_filter[i]->computation_cost_
                  << ", communication_with_partial_para_: " << after_mem_filter[i]->communication_with_partial_para_
                  << ", communication_cost_: " << after_mem_filter[i]->communication_cost_
@@ -499,8 +499,8 @@ CostPtrList CostGraph::SelectCostListWithMinTrainingTimeMultiple(const std::vect
     } else {
       double memory_i_cost = DBL_MAX;
       for (size_t j = 0; j < all_cost_list[i].size(); ++j) {
-        if (all_cost_list[i][j]->memory_with_reuse_ < memory_i_cost) {
-          memory_i_cost = all_cost_list[i][j]->memory_with_reuse_;
+        if (all_cost_list[i][j]->mem_cost_.total_mem_ < memory_i_cost) {
+          memory_i_cost = all_cost_list[i][j]->mem_cost_.total_mem_;
         }
       }
       total_memory += memory_i_cost;
@@ -518,7 +518,7 @@ CostPtrList CostGraph::SelectCostListWithMinTrainingTimeMultiple(const std::vect
       double tmp_memory = 0.0, tmp_minimum = 0.0;
       for (size_t i = 0; i < selected_cost_list.size(); ++i) {
         MS_EXCEPTION_IF_NULL(selected_cost_list[i]);
-        tmp_memory += selected_cost_list[i]->memory_with_reuse_;
+        tmp_memory += selected_cost_list[i]->mem_cost_.total_mem_;
         tmp_minimum += costmodel_alpha_ * selected_cost_list[i]->computation_cost_ +
                        costmodel_beta_ * selected_cost_list[i]->communication_with_partial_para_;
       }
@@ -860,7 +860,7 @@ void CostGraph::CreateSourceEliminationSubCostList(StrategyPtr op1_old_stra, con
   for (auto &op1_cost : op1_old_clist) {
     for (auto &op2_cost : op2_old_clist) {
       double computation = op1_cost->computation_cost_ + op2_cost->computation_cost_;
-      double memory = op1_cost->memory_with_reuse_ + op2_cost->memory_with_reuse_;
+      MemoryCost memory = std::move(op1_cost->mem_cost_ + op2_cost->mem_cost_);
       double communication = op1_cost->communication_cost_ + op2_cost->communication_cost_;
       double communication_forward = op1_cost->communication_forward_ + op2_cost->communication_forward_;
       double communication_without_para =
@@ -871,7 +871,7 @@ void CostGraph::CreateSourceEliminationSubCostList(StrategyPtr op1_old_stra, con
       new_cost->communication_without_parameter_ = communication_without_para;
       new_cost->communication_with_partial_para_ =
         communication_without_para + COST_MODEL_GAMMA * (communication - communication_without_para);
-      new_cost->memory_with_reuse_ = memory;
+      new_cost->mem_cost_ = std::move(memory);
       new_cost->communication_forward_ = communication_forward;
       MS_EXCEPTION_IF_NULL(op1_new_clist);
       op1_new_clist->emplace_back(std::move(new_cost));
@@ -1167,7 +1167,7 @@ void CostGraph::CreateMergeEliminationSubCostList(StrategyPtr op_strategy, const
         auto &tar_cost = tar_cost_list[k];
         MS_EXCEPTION_IF_NULL(tar_cost);
         double computation = op_cost->computation_cost_ + edge_cost->computation_cost_ + tar_cost->computation_cost_;
-        double memory = op_cost->memory_with_reuse_ + edge_cost->memory_with_reuse_ + tar_cost->memory_with_reuse_;
+        MemoryCost memory = std::move(op_cost->mem_cost_ + edge_cost->mem_cost_ + tar_cost->mem_cost_);
         double communication =
           op_cost->communication_cost_ + edge_cost->communication_cost_ + tar_cost->communication_cost_;
         double communication_forward =
@@ -1183,7 +1183,7 @@ void CostGraph::CreateMergeEliminationSubCostList(StrategyPtr op_strategy, const
         new_cost->communication_without_parameter_ = communication_without_para;
         new_cost->communication_with_partial_para_ =
           communication_without_para + COST_MODEL_GAMMA * (communication - communication_without_para);
-        new_cost->memory_with_reuse_ = memory;
+        new_cost->mem_cost_ = std::move(memory);
         new_cost->communication_forward_ = communication_forward;
         MS_EXCEPTION_IF_NULL(tar_cost_list_new);
         tar_cost_list_new->emplace_back(std::move(new_cost));
@@ -1250,8 +1250,7 @@ void CostGraph::CreateContractEliminationSubCostList(StrategyPtr contract_op_str
         MS_EXCEPTION_IF_NULL(tar_cost);
         double computation =
           contract_op_cost->computation_cost_ + edge_cost->computation_cost_ + tar_cost->computation_cost_;
-        double memory =
-          contract_op_cost->memory_with_reuse_ + edge_cost->memory_with_reuse_ + tar_cost->memory_with_reuse_;
+        MemoryCost memory = std::move(contract_op_cost->mem_cost_ + edge_cost->mem_cost_ + tar_cost->mem_cost_);
         double communication =
           contract_op_cost->communication_cost_ + edge_cost->communication_cost_ + tar_cost->communication_cost_;
         double communication_forward = contract_op_cost->communication_forward_ + edge_cost->communication_forward_ +
@@ -1266,7 +1265,7 @@ void CostGraph::CreateContractEliminationSubCostList(StrategyPtr contract_op_str
         new_cost->communication_without_parameter_ = communication_without_para;
         new_cost->communication_with_partial_para_ =
           communication_without_para + COST_MODEL_GAMMA * (communication - communication_without_para);
-        new_cost->memory_with_reuse_ = memory;
+        new_cost->mem_cost_ = std::move(memory);
         new_cost->communication_forward_ = communication_forward;
         tar_cost_list_new->emplace_back(std::move(new_cost));
       }
@@ -1329,8 +1328,8 @@ void CostGraph::CreateTriangleEliminationSubCostList(StrategyPtr elimi_op_stra, 
         MS_EXCEPTION_IF_NULL(left_node_cost);
         double new_computation = elimi_op_cost->computation_cost_ + left_edge_cost->computation_cost_ +
                                  left_node_cost->computation_cost_ + right_edge_cost->computation_cost_;
-        double new_memory = elimi_op_cost->memory_with_reuse_ + left_edge_cost->memory_with_reuse_ +
-                            left_node_cost->memory_with_reuse_ + right_edge_cost->memory_with_reuse_;
+        MemoryCost new_memory = std::move(elimi_op_cost->mem_cost_ + left_edge_cost->mem_cost_ +
+                                          left_node_cost->mem_cost_ + right_edge_cost->mem_cost_);
         double new_commu_cost = elimi_op_cost->communication_cost_ + left_edge_cost->communication_cost_ +
                                 left_node_cost->communication_cost_ + right_edge_cost->communication_cost_;
         double new_commu_forward = elimi_op_cost->communication_forward_ + left_edge_cost->communication_forward_ +
@@ -1341,7 +1340,7 @@ void CostGraph::CreateTriangleEliminationSubCostList(StrategyPtr elimi_op_stra, 
 
         if (TRIANGLE_STAR_STRATEGY_OVERWRITE) {
           new_computation += right_op_cost->computation_cost_;
-          new_memory += right_op_cost->memory_with_reuse_;
+          new_memory = std::move(new_memory + right_op_cost->mem_cost_);
           new_commu_cost += right_op_cost->communication_cost_;
           new_commu_forward += right_op_cost->communication_forward_;
           new_commu_without += right_op_cost->communication_without_parameter_;
@@ -1354,7 +1353,7 @@ void CostGraph::CreateTriangleEliminationSubCostList(StrategyPtr elimi_op_stra, 
         new_cost->communication_without_parameter_ = new_commu_without;
         new_cost->communication_with_partial_para_ =
           new_commu_without + COST_MODEL_GAMMA * (new_commu_cost - new_commu_without);
-        new_cost->memory_with_reuse_ = new_memory;
+        new_cost->mem_cost_ = std::move(new_memory);
         new_cost->communication_forward_ = new_commu_forward;
         left_node_clist_new->emplace_back(std::move(new_cost));
       }
@@ -1460,27 +1459,28 @@ void CostGraph::CreateStarEliminationSubCostList(const StrategyPtr &first_succ_n
         succ_nodes_costs[0] = first_succ_node_cost;
 
         double computation_cost = merged_node_cost->computation_cost_,
-               memory_cost = merged_node_cost->memory_with_reuse_, commu_cost = merged_node_cost->communication_cost_,
+               commu_cost = merged_node_cost->communication_cost_,
                commu_without = merged_node_cost->communication_without_parameter_,
                commu_forward = merged_node_cost->communication_forward_;
+        MemoryCost memory_cost = merged_node_cost->mem_cost_;
         for (size_t i = 0; i < succ_nodes_stras.size(); ++i) {
           MS_EXCEPTION_IF_NULL(succ_edges_costs[i]);
           if (i == 0) {
             computation_cost += succ_edges_costs[i]->computation_cost_ + succ_nodes_costs[i]->computation_cost_;
-            memory_cost += succ_edges_costs[i]->memory_with_reuse_ + succ_nodes_costs[i]->memory_with_reuse_;
+            memory_cost = std::move(memory_cost + succ_edges_costs[i]->mem_cost_ + succ_nodes_costs[i]->mem_cost_);
             commu_cost += succ_edges_costs[i]->communication_cost_ + succ_nodes_costs[i]->communication_cost_;
             commu_forward += succ_edges_costs[i]->communication_forward_ + succ_nodes_costs[i]->communication_forward_;
             commu_without += succ_edges_costs[i]->communication_without_parameter_ +
                              succ_nodes_costs[i]->communication_without_parameter_;
           } else {
             computation_cost += succ_edges_costs[i]->computation_cost_;
-            memory_cost += succ_edges_costs[i]->memory_with_reuse_;
+            memory_cost = std::move(memory_cost + succ_edges_costs[i]->mem_cost_);
             commu_cost += succ_edges_costs[i]->communication_cost_;
             commu_forward += succ_edges_costs[i]->communication_forward_;
             commu_without += succ_edges_costs[i]->communication_without_parameter_;
             if (TRIANGLE_STAR_STRATEGY_OVERWRITE) {
               computation_cost += succ_nodes_costs[i]->computation_cost_;
-              memory_cost += succ_nodes_costs[i]->memory_with_reuse_;
+              memory_cost = std::move(memory_cost + succ_nodes_costs[i]->mem_cost_);
               commu_cost += succ_nodes_costs[i]->communication_cost_;
               commu_forward += succ_nodes_costs[i]->communication_forward_;
               commu_without += succ_nodes_costs[i]->communication_without_parameter_;
@@ -1493,7 +1493,7 @@ void CostGraph::CreateStarEliminationSubCostList(const StrategyPtr &first_succ_n
         auto new_cost = std::make_shared<Cost>(computation_cost, commu_cost, decision);
         new_cost->communication_without_parameter_ = commu_without;
         new_cost->communication_with_partial_para_ = commu_without + COST_MODEL_GAMMA * (commu_cost - commu_without);
-        new_cost->memory_with_reuse_ = memory_cost;
+        new_cost->mem_cost_ = std::move(memory_cost);
         new_cost->communication_forward_ = commu_forward;
         first_succ_node_clist_new->emplace_back(std::move(new_cost));
       }

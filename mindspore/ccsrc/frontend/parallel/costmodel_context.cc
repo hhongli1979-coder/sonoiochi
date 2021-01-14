@@ -47,6 +47,7 @@ void CostModelContext::ResetCostModel() {
   costmodel_communi_const_ = DEFAULT_COST_MODEL_COMMUNI_CONST;
   costmodel_communi_bias_ = DEFAULT_COST_MODEL_COMMUNI_BIAS;
   is_multi_subgraphs_ = DEFAULT_IS_MULTI_SUBGRAPHS;
+  optimizer_clone_param_copies_ = DEFAULT_OPTIMIZER_CLONE_PARAM_COPIES;
   run_phase_ = DEFAULT_RUN_PHASE;
   costmodel_allreduce_fusion_algorithm_ = DEFAULT_COST_MODEL_ALLREDUCE_FUSION_ALGORITHM;
   costmodel_allreduce_fusion_times_ = DEFAULT_COST_MODEL_ALLREDUCE_FUSION_TIMES;
@@ -74,6 +75,10 @@ void CostModelContext::set_costmodel_context_for_device(const std::string &devic
   if (device_target == kGPUDevice) {
     costmodel_beta_ = DEFAULT_COST_MODEL_BETA_GPU;
   }
+}
+
+void CostModelContext::set_optimizer_clone_param_copies(double multiplier) {
+  optimizer_clone_param_copies_ = multiplier;
 }
 
 void CostModelContext::set_dp_algo_approxi_epsilon(double epsilon) { dp_algo_approxi_epsilon_ = epsilon; }

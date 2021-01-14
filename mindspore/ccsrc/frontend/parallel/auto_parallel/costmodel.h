@@ -42,19 +42,56 @@ using Operator = std::pair<OperatorName, OperatorArgs>;
 using OperatorVector = std::vector<Operator>;
 using RedistributionOpListPtr = std::shared_ptr<std::pair<OperatorVector, OutPutInfoVector>>;
 
+struct MemoryCost {
+  // This struct is used to characterize the PEAK memory cost in a training phase.
+  MemoryCost() {
+    static_mem_ = 0.0;
+    dynamic_mem_activation_ = 0.0;
+    dynamic_mem_optimizer_ = 0.0;
+    dynamic_mem_ = 0.0;
+    total_mem_ = 0.0;
+  }
+
+  MemoryCost(double stat_m, double dyn_m_a, double dyn_m_o)
+      : static_mem_(stat_m), dynamic_mem_activation_(dyn_m_a), dynamic_mem_optimizer_(dyn_m_o) {
+    dynamic_mem_ = std::max(dynamic_mem_activation_, dynamic_mem_optimizer_);
+    total_mem_ = static_mem_ + dynamic_mem_;
+  }
+
+  MemoryCost operator+(MemoryCost &another) {
+    double stat_m = another.static_mem_ + this->static_mem_;
+    double dyn_m_a = another.dynamic_mem_activation_ + this->dynamic_mem_activation_;
+    double dyn_m_o = std::max(another.dynamic_mem_optimizer_, this->dynamic_mem_optimizer_);
+    return MemoryCost(stat_m, dyn_m_a, dyn_m_o);
+  }
+
+  // The static memory component in the PEAK memory, which includes trainable parameters and
+  // optimizer-related parameters.
+  double static_mem_;
+  // The activation part of the dynamic memory in the PEAK memory, which characterizes the inputs and outputs of
+  // operators in the forward phase that will be used in the corresponding backward phase.
+  double dynamic_mem_activation_;
+  // The optimizer-related part of the dynamic memory in the PEAK memory, which characterizes the memory cost in the
+  // optimizer computation.
+  double dynamic_mem_optimizer_;
+  // The dynamic memory component in the PEAK memory, which = max{'dynamic_mem_activation_', 'dynamic_mem_optimizer_'}.
+  double dynamic_mem_;
+  // The total memory in a training phase, which = 'static_mem_' + 'dynamic_mem_'.
+  double total_mem_;
+};
+
 struct Cost {
   Cost();
   Cost(double computation, double commuication, const std::shared_ptr<Decision> &decision_ = nullptr)
       : computation_cost_(computation), communication_cost_(commuication), decision_ptr_(std::move(decision_)) {
-    memory_with_reuse_ = 0.0;
     communication_without_parameter_ = 0.0;
     communication_with_partial_para_ = 0.0;
     communication_redis_forward_ = 0.0;
     communication_redis_backward_ = 0.0;
     communication_forward_ = 0.0;
   }
-  // 'memory_with_reuse_' calculates the peak memory usage in a training (or inference) phase
-  double memory_with_reuse_;
+  // 'mem_cost_' calculates the PEAK memory usage in a training (or inference) phase
+  MemoryCost mem_cost_;
   // 'computation_cost_'  models the training time of an iteration in a training phase. Currently, this is calculated
   // by ONLY forward phase
   double computation_cost_;

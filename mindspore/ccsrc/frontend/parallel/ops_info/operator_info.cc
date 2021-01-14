@@ -1282,8 +1282,16 @@ Status OperatorInfo::CalculateMemoryCost() {
   }
   // Set the memory cost in the 'strategy_cost_'
   for (auto &swc : strategy_cost_) {
-    auto mem_cost = operator_cost()->GetMemoryCost(swc->inputs_ptr, swc->outputs_ptr);
-    swc->cost_list[0]->memory_with_reuse_ = mem_cost;
+    if (!operator_cost()->CalculateMemoryCost(swc->inputs_ptr, swc->outputs_ptr)) {
+      MS_LOG(ERROR) << name() << " failed when calculating memory cost.";
+      return FAILED;
+    }
+    double stat_mem = operator_cost()->GetStaticMemory();
+    double dyn_mem_act = operator_cost()->GetDynamicMemActivation();
+    double dyn_mem_opt = operator_cost()->GetDynamicMemOptimizer();
+
+    MemoryCost mem_cost(stat_mem, dyn_mem_act, dyn_mem_opt);
+    swc->cost_list[0]->mem_cost_ = std::move(mem_cost);
   }
   return SUCCESS;
 }
@@ -1297,22 +1305,28 @@ Status OperatorInfo::CalculateMemoryCostForInference() {
   operator_cost()->set_output_critical(is_output_critical_);
   // Set the memory cost in the 'strategy_cost_'
   for (auto &swc : strategy_cost_) {
-    auto mem_cost = operator_cost()->GetMemoryCostForInference(swc->inputs_ptr, swc->outputs_ptr);
-    swc->cost_list[0]->memory_with_reuse_ = mem_cost;
+    operator_cost()->CalculateMemoryCostForInference(swc->inputs_ptr, swc->outputs_ptr);
+    double stat_mem = operator_cost()->GetStaticMemoryForInference();
+    double dyn_activation_infer = operator_cost()->GetDynamicMemActivationForInference();
+
+    MemoryCost mem_cost(stat_mem, dyn_activation_infer, 0.0);
+    swc->cost_list[0]->mem_cost_ = std::move(mem_cost);
   }
   return SUCCESS;
 }
 
 Status OperatorInfo::CorrectMemoryCost(size_t input_index) {
   for (auto &swc : strategy_cost_) {
-    double parameter_mem_cost = ListProduct(swc->inputs_ptr[input_index].slice_shape()) *
-                                static_cast<double>(operator_cost()->inputs_type_lengths()[input_index]);
-    swc->cost_list[0]->memory_with_reuse_ -= parameter_mem_cost;
-    if (swc->cost_list[0]->memory_with_reuse_ < 0) {
-      MS_LOG(ERROR) << "The memory cost after correction is: " << swc->cost_list[0]->memory_with_reuse_
-                    << ", the parameter memory cost is: " << parameter_mem_cost;
+    if (!operator_cost()->RemoveStaticMemoryByIndex(input_index, swc->inputs_ptr, swc->outputs_ptr)) {
+      MS_LOG(ERROR) << name() << "'s correction memory cost failed.";
       return FAILED;
     }
+    double stat_mem = operator_cost()->GetStaticMemory();
+    double dyn_mem_act = operator_cost()->GetDynamicMemActivation();
+    double dyn_mem_opt = operator_cost()->GetDynamicMemOptimizer();
+
+    MemoryCost mem_cost(stat_mem, dyn_mem_act, dyn_mem_opt);
+    swc->cost_list[0]->mem_cost_ = std::move(mem_cost);
   }
   return SUCCESS;
 }
