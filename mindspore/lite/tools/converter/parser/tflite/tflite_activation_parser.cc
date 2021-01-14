@@ -105,7 +105,7 @@ mindspore::PrimitiveC *TfliteHardSwishParser::Parse(const std::unique_ptr<tflite
     return nullptr;
   }
 
-  prim->set_activation_type(mindspore::ActivationType::SWISH);
+  prim->set_activation_type(mindspore::ActivationType::HSWISH);
 
   return prim;
 }

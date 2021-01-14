@@ -33,30 +33,31 @@ STATUS OnnxInputAdjustOpPass::AddAttrToInput(const FuncGraphPtr &func_graph, con
     MS_LOG(ERROR) << "input is invalid.";
     return lite::RET_INPUT_TENSOR_ERROR;
   }
-
-  auto inputs = cnode->inputs();
   auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode->input(0));
-  if (static_cast<int>(inputs.size()) == input_num) {
-    MS_LOG(INFO) << "supplement " << attr_name << " attr to input";
-    auto value_ptr = primitive_c->GetAttr(attr_name);
-    if (value_ptr != nullptr) {
-      auto value_data = GetValue<std::vector<int32_t>>(value_ptr);
-      auto param_node =
-        BuildIntVecParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
-      inputs.push_back(param_node);
-      cnode->set_inputs(inputs);
-      primitive_c->EraseAttr(attr_name);
-    } else {
-      MS_LOG(ERROR) << "there is no attr :" << attr_name;
-      return lite::RET_ERROR;
-    }
-  } else {
-    MS_LOG(DEBUG) << "input size is:" << inputs.size() - 1;
-    auto value_ptr = primitive_c->GetAttr(attr_name);
+  MS_LOG(INFO) << "supplement " << attr_name << " attr to input";
+  auto value_ptr = primitive_c->GetAttr(attr_name);
+  auto inputs = cnode->inputs();
+  if (static_cast<int>(inputs.size()) > input_num) {
     if (value_ptr != nullptr) {
       primitive_c->EraseAttr(attr_name);
     }
+    MS_LOG(DEBUG) << "input num has been meet, which is " << inputs.size();
+    return lite::RET_OK;
+  } else if (static_cast<int>(inputs.size()) < input_num) {
+    MS_LOG(ERROR) << "input num is invalid.";
+    return lite::RET_ERROR;
   }
+  if (value_ptr != nullptr) {
+    auto value_data = GetValue<std::vector<int32_t>>(value_ptr);
+    auto param_node = BuildIntVecParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
+    inputs.push_back(param_node);
+    cnode->set_inputs(inputs);
+    primitive_c->EraseAttr(attr_name);
+  } else {
+    MS_LOG(ERROR) << "there is no attr :" << attr_name;
+    return lite::RET_ERROR;
+  }
+
   return lite::RET_OK;
 }
 
@@ -296,10 +297,10 @@ STATUS OnnxInputAdjustOpPass::AdjustStridedSlice(const FuncGraphPtr &func_graph,
     return lite::RET_INPUT_TENSOR_ERROR;
   }
   if (cnode->inputs().size() == 2) {
-    if (AddAttrToInput(func_graph, cnode, 3, "starts") != lite::RET_OK ||
-        AddAttrToInput(func_graph, cnode, 4, "ends") != lite::RET_OK ||
-        AddAttrToInput(func_graph, cnode, 5, "axes") != lite::RET_OK ||
-        AddAttrToInput(func_graph, cnode, 6, "steps") != lite::RET_OK) {
+    if (AddAttrToInput(func_graph, cnode, 2, "starts") != lite::RET_OK ||
+        AddAttrToInput(func_graph, cnode, 3, "ends") != lite::RET_OK ||
+        AddAttrToInput(func_graph, cnode, 4, "axes") != lite::RET_OK ||
+        AddAttrToInput(func_graph, cnode, 5, "steps") != lite::RET_OK) {
       MS_LOG(ERROR) << "attr to input failed.";
       return lite::RET_ERROR;
     }

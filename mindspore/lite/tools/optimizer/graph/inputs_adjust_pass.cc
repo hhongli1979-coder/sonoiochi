@@ -28,53 +28,54 @@ STATUS InputAdjustPass::AddAttrToInput(const FuncGraphPtr &func_graph, const CNo
     MS_LOG(ERROR) << "input is invalid.";
     return lite::RET_INPUT_TENSOR_ERROR;
   }
-
-  auto inputs = cnode->inputs();
   auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode->input(0));
-  if (static_cast<int>(inputs.size()) == input_num) {
-    MS_LOG(INFO) << "supplement " << attr_name << " attr to input";
-    auto value_ptr = primitive_c->GetAttr(attr_name);
-    if (value_ptr != nullptr) {
-      switch (flag) {
-        case 1: {
-          auto value_data = GetValue<int32_t>(value_ptr);
-          auto param_node =
-            BuildIntValueParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
-          inputs.push_back(param_node);
-          break;
-        }
-        case 2: {
-          auto value_data = GetValue<std::vector<int32_t>>(value_ptr);
-          auto param_node =
-            BuildIntVecParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
-          inputs.push_back(param_node);
-          break;
-        }
-        case 3: {
-          auto value_data = GetValue<std::vector<std::vector<int32_t>>>(value_ptr);
-          auto param_node =
-            BuildIntVec2DParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
-          inputs.push_back(param_node);
-          break;
-        }
-        default: {
-          MS_LOG(ERROR) << "Error attr flag";
-          return lite::RET_ERROR;
-        }
-      }
-      cnode->set_inputs(inputs);
-      primitive_c->EraseAttr(attr_name);
-    } else {
-      MS_LOG(ERROR) << "there is no attr :" << attr_name;
-      return lite::RET_ERROR;
-    }
-  } else {
-    MS_LOG(DEBUG) << "input size is:" << inputs.size() - 1;
-    auto value_ptr = primitive_c->GetAttr(attr_name);
+  MS_LOG(INFO) << "supplement " << attr_name << " attr to input";
+  auto value_ptr = primitive_c->GetAttr(attr_name);
+  auto inputs = cnode->inputs();
+  if (static_cast<int>(inputs.size()) > input_num) {
     if (value_ptr != nullptr) {
       primitive_c->EraseAttr(attr_name);
     }
+    MS_LOG(DEBUG) << "input num has been meet, which is " << inputs.size();
+    return lite::RET_OK;
+  } else if (static_cast<int>(inputs.size()) < input_num) {
+    MS_LOG(ERROR) << "input num is invalid.";
+    return lite::RET_ERROR;
   }
+  if (value_ptr != nullptr) {
+    switch (flag) {
+      case 1: {
+        auto value_data = GetValue<int32_t>(value_ptr);
+        auto param_node =
+          BuildIntValueParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
+        inputs.push_back(param_node);
+        break;
+      }
+      case 2: {
+        auto value_data = GetValue<std::vector<int32_t>>(value_ptr);
+        auto param_node =
+          BuildIntVecParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
+        inputs.push_back(param_node);
+        break;
+      }
+      case 3: {
+        auto value_data = GetValue<std::vector<std::vector<int32_t>>>(value_ptr);
+        auto param_node =
+          BuildIntVec2DParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
+        inputs.push_back(param_node);
+        break;
+      }
+      default: {
+        MS_LOG(ERROR) << "Error attr flag";
+        return lite::RET_ERROR;
+      }
+    }
+    cnode->set_inputs(inputs);
+  } else {
+    MS_LOG(ERROR) << "there is no attr :" << attr_name;
+    return lite::RET_ERROR;
+  }
+
   return lite::RET_OK;
 }
 
