@@ -42,5 +42,34 @@ bool BatchNormGrad::get_is_training() const {
   return GetValue<bool>(value_ptr);
 }
 
+AbstractBasePtr BatchNormGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto BatchNormGrad_prim = primitive->cast<PrimBatchNormGradPtr>();
+  MS_EXCEPTION_IF_NULL(BatchNormGrad_prim);
+  auto op_name = BatchNormGrad_prim->name();
+  auto y_backprop_shape = CheckAndConvertUtils::ConvertShapePtrToShape("y_backprop_shape",
+                                                                       input_args[0]->BuildShape(), op_name);
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape",
+                                                                       input_args[1]->BuildShape(), op_name);
+  CheckAndConvertUtils::Check("BatchNorm y_backprop_shape", y_backprop_shape, kEqual,
+                              "BatchNorm x_shape", x_shape);
+
+  // Inputs: five tensors(y_backprop, x, scale, save_mean, save_inv_variance).
+  MS_EXCEPTION_IF_NULL(input_args[1]);
+  MS_EXCEPTION_IF_NULL(input_args[2]);
+  MS_EXCEPTION_IF_NULL(input_args[3]);
+
+  auto dx = input_args[1]->Broaden();
+  auto dscale = input_args[2]->Broaden();
+  auto reserve_1 = input_args[3]->Broaden();
+  auto reserve_2 = input_args[4]->Broaden();
+
+  AbstractBasePtrList rets = {dx, dscale, dscale, reserve_1, reserve_2};
+  return std::make_shared<abstract::AbstractTuple>(rets);
+  
+}
+
+REGISTER_PRIMITIVE_EVAL_IMPL(BatchNormGrad, prim::kPrimBatchNormGrad, BatchNormGradInfer);
 REGISTER_PRIMITIVE_C(kNameBatchNormGrad, BatchNormGrad);
 }  // namespace mindspore

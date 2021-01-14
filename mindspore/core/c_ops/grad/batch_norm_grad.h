@@ -34,6 +34,10 @@ class BatchNormGrad : public PrimitiveC {
   bool get_is_training() const;
   float get_epsilon() const;
 };
+
+AbstractBasePtr BatchNormGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const std::vector<AbstractBasePtr> &input_args);
+using PrimBatchNormGradPtr = std::shared_ptr<BatchNormGrad>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_BATCH_NORM_GRAD_H_

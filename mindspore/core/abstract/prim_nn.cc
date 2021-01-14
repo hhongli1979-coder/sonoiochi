@@ -229,18 +229,13 @@ AbstractBasePtr InferImplBatchNormGrad(const AnalysisEnginePtr &, const Primitiv
   MS_EXCEPTION_IF_NULL(args_spec_list[3]);
 
   CheckArgsSize(primitive->name(), args_spec_list, 5);
-//  auto dx = args_spec_list[1]->Broaden();
-//  auto dscale = args_spec_list[2]->Broaden();
-//  auto dbias = args_spec_list[3]->Broaden();
-//  auto reserve_1 = args_spec_list[4]->Broaden();
-//  auto reserve_2 = args_spec_list[5]->Broaden();
   auto dx = args_spec_list[1]->Broaden();
   auto dscale = args_spec_list[2]->Broaden();
-  auto reserve_1 = args_spec_list[3]->Broaden();
-  auto reserve_2 = args_spec_list[4]->Broaden();
+  auto dbias = args_spec_list[3]->Broaden();
+  auto reserve_1 = args_spec_list[4]->Broaden();
+  auto reserve_2 = args_spec_list[5]->Broaden();
 
-//  AbstractBasePtrList rets = {dx, dscale, dbias, reserve_1, reserve_2};
-  AbstractBasePtrList rets = {dx, dscale, dscale, reserve_1, reserve_2};
+  AbstractBasePtrList rets = {dx, dscale, dbias, reserve_1, reserve_2};
   return std::make_shared<AbstractTuple>(rets);
 }
 
