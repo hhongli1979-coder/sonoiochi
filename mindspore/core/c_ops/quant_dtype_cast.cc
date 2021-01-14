@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/quantd_type_cast.h"
+#include "c_ops/quant_dtype_cast.h"
 
 namespace mindspore {
 void QuantDTypeCast::set_src_t(const int64_t src_t) { AddAttr(kSrcT, MakeValue(src_t)); }
