@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_MAXPOOL_GRAD_H_
-#define MINDSPORE_CORE_C_OPS_MAXPOOL_GRAD_H_
+#ifndef MINDSPORE_CORE_C_OPS_MAX_POOL_GRAD_H_
+#define MINDSPORE_CORE_C_OPS_MAX_POOL_GRAD_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -29,10 +29,17 @@ namespace mindspore {
 constexpr auto kNameMaxPoolGrad = "MaxPoolGrad";
 class MaxPoolGrad : public PoolGrad {
  public:
-  MaxPoolGrad() : PoolGrad(kNameMaxPoolGrad) {}
+  MaxPoolGrad() : PoolGrad(kNameMaxPoolGrad) { InitIOName({"x_origin", "out_origin", "grad"}, {"output"}); }
   ~MaxPoolGrad() = default;
   MS_DECLARE_PARENT(MaxPoolGrad, PoolGrad);
+  void init(const std::vector<int64_t> &ksize = {1}, const std::vector<int64_t> &strides = {1},
+            const PadMode &pad_mode = VALID, const Format &data_format = NCHW);
+  void set_data_format(const Format &data_format);
+  Format get_data_format() const;
 };
+AbstractBasePtr MaxPoolGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                   const std::vector<AbstractBasePtr> &input_args);
+using PrimMaxPoolGradPtr = std::shared_ptr<MaxPoolGrad>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_MAXPOOL_GRAD_H_
+#endif  // MINDSPORE_CORE_C_OPS_MAX_POOL_GRAD_H_

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_MAXPOOL_GRAD_H_
-#define MINDSPORE_CORE_C_OPS_MAXPOOL_GRAD_H_
+#ifndef MINDSPORE_CORE_C_OPS_AVG_POOL_GRAD_H_
+#define MINDSPORE_CORE_C_OPS_AVG_POOL_GRAD_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -29,10 +29,10 @@ namespace mindspore {
 constexpr auto kNameAvgPoolGrad = "AvgPoolGrad";
 class AvgPoolGrad : public PoolGrad {
  public:
-  AvgPoolGrad() : PoolGrad(kNameAvgPoolGrad) {}
+  AvgPoolGrad() : PoolGrad(kNameAvgPoolGrad) { InitIOName({"x_origin", "out_origin", "grad"}, {"output"}); }
   ~AvgPoolGrad() = default;
   MS_DECLARE_PARENT(AvgPoolGrad, PoolGrad);
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_MAXPOOL_GRAD_H_
+#endif  // MINDSPORE_CORE_C_OPS_AVG_POOL_GRAD_H_

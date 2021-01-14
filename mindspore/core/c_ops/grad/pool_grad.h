@@ -28,20 +28,20 @@ namespace mindspore {
 constexpr auto kNamePoolGrad = "PoolGrad";
 class PoolGrad : public PrimitiveC {
  public:
-  PoolGrad() : PrimitiveC(kNamePoolGrad) {}
-  explicit PoolGrad(const std::string k_name) : PrimitiveC(k_name) {}
+  PoolGrad() : PrimitiveC(kNamePoolGrad) { InitIOName({"x_origin", "out_origin", "grad"}, {"output"}); }
+  explicit PoolGrad(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x_origin", "out_origin", "grad"},
+                                                                                {"output"}); }
   ~PoolGrad() = default;
   MS_DECLARE_PARENT(PoolGrad, PrimitiveC);
-  void Init(const std::vector<int64_t> &ksize, const std::vector<int64_t> &strides, const PadMode &padding,
-            const Format &data_format);
+  void Init(const std::vector<int64_t> &ksize = {1}, const std::vector<int64_t> &strides = {1},
+            const PadMode &pad_mode = VALID);
   void set_ksize(const std::vector<int64_t> &ksize);
   void set_strides(const std::vector<int64_t> &strides);
-  void set_padding(const PadMode &padding);
-  void set_data_format(const Format &data_format);
+  void set_pad_mode(const PadMode &pad_mode);
+
   std::vector<int64_t> get_ksize() const;
   std::vector<int64_t> get_strides() const;
-  PadMode get_padding() const;
-  Format get_data_format() const;
+  PadMode get_pad_mode() const;
 };
 }  // namespace mindspore
 

@@ -18,26 +18,42 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void PoolGrad::Init(const std::vector<int64_t> &ksize, const std::vector<int64_t> &strides, const PadMode &padding,
-                    const Format &data_format) {
+namespace {
+std::vector<int64_t> _grad_check_vector(std::string arg_name, std::vector<int64_t> arg_val, std::string op_name) {
+  std::vector<int64_t> ret;
+  std::string error_msg = "For '" + op_name + "'" + " the '" + arg_name + "' should be a vector of one or two or four "
+                                                                          "positive int number, but got error arg_val";
+  switch ((int64_t)arg_val.size()) {
+    case 1:
+      ret = {1, 1, arg_val[0], arg_val[0]};
+    case 2:
+      ret = {1, 1, arg_val[0], arg_val[1]};
+    case 4:
+      ret = arg_val;
+    default:
+      MS_LOG(ERROR) << error_msg;
+  }
+   for (auto it : arg_val) {
+     if (it <= 0) {
+       MS_LOG(ERROR) << error_msg;
+     }
+   }
+   return ret;
+}
+}
+void PoolGrad::Init(const std::vector<int64_t> &ksize, const std::vector<int64_t> &strides, const PadMode &pad_mode) {
   this->set_ksize(ksize);
   this->set_strides(strides);
-  this->set_padding(padding);
-  this->set_data_format(data_format);
+  this->set_pad_mode(pad_mode);
 }
 
 void PoolGrad::set_ksize(const std::vector<int64_t> &ksize) { this->AddAttr(kKsize, MakeValue(ksize)); }
 
 void PoolGrad::set_strides(const std::vector<int64_t> &strides) { this->AddAttr(kStrides, MakeValue(strides)); }
 
-void PoolGrad::set_padding(const PadMode &padding) {
-  int64_t swi = padding;
-  this->AddAttr(kPadding, MakeValue(swi));
-}
-
-void PoolGrad::set_data_format(const Format &data_format) {
-  int64_t swi = data_format;
-  this->AddAttr(kDataFormat, MakeValue(swi));
+void PoolGrad::set_pad_mode(const PadMode &pad_mode) {
+  int64_t swi = pad_mode;
+  this->AddAttr(kPadMode, MakeValue(swi));
 }
 
 std::vector<int64_t> PoolGrad::get_ksize() const {
@@ -50,14 +66,10 @@ std::vector<int64_t> PoolGrad::get_strides() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
-PadMode PoolGrad::get_padding() const {
-  auto value_ptr = GetAttr(kPadding);
+PadMode PoolGrad::get_pad_mode() const {
+  auto value_ptr = GetAttr(kPadMode);
   return PadMode(GetValue<int64_t>(value_ptr));
 }
 
-Format PoolGrad::get_data_format() const {
-  auto value_ptr = GetAttr(kDataFormat);
-  return Format(GetValue<int64_t>(value_ptr));
-}
 REGISTER_PRIMITIVE_C(kNamePoolGrad, PoolGrad);
 }  // namespace mindspore
