@@ -74,13 +74,16 @@ const AnfNodePtr ConvTupleActivationFusion::Process(const FuncGraphPtr &func_gra
       auto primc = GetValueNode<std::shared_ptr<mindspore::Conv2DFusion>>(conv_cnode->input(0));
       MS_ASSERT(primc != nullptr);
       if (primc->GetAttr(kActivationType) != nullptr && primc->get_activation_type() == mindspore::NO_ACTIVATION) {
-        if (CheckPrimitiveType(act_node, prim::kPrimRelu)) {
+        if (act_prim->GetAttr(kActivationType) != nullptr && act_prim->get_activation_type() == mindspore::RELU) {
           primc->set_activation_type(mindspore::RELU);
-        } else {
+          conv_node->set_abstract(act_node->abstract());
+          return conv_node;
+        } else if (act_prim->GetAttr(kActivationType) != nullptr &&
+                   act_prim->get_activation_type() == mindspore::RELU6) {
           primc->set_activation_type(mindspore::RELU6);
+          conv_node->set_abstract(act_node->abstract());
+          return conv_node;
         }
-        conv_node->set_abstract(act_node->abstract());
-        return conv_node;
       }
     } else {
       MS_LOG(ERROR) << "conv activation pass match only conv2d or depthwise_conv2d ";

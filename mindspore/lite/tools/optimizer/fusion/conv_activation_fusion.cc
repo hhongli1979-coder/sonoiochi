@@ -64,11 +64,12 @@ const AnfNodePtr ConvActivationFusion::Process(const FuncGraphPtr &func_graph, c
       if (primc->GetAttr(kActivationType) != nullptr && primc->get_activation_type() == mindspore::NO_ACTIVATION) {
         if (act_prim->GetAttr(kActivationType) != nullptr && act_prim->get_activation_type() == mindspore::RELU) {
           primc->set_activation_type(mindspore::RELU);
+          return pre_node;
         } else if (act_prim->GetAttr(kActivationType) != nullptr &&
                    act_prim->get_activation_type() == mindspore::RELU6) {
           primc->set_activation_type(mindspore::RELU6);
+          return pre_node;
         }
-        return pre_node;
       }
     } else {
       MS_LOG(ERROR) << "conv activation pass match only conv2d or depthwise_conv2d ";

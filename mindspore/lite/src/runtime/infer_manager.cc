@@ -409,6 +409,7 @@ static RegistryInferShape g_BiasAddInferShape(mindspore::schema::PrimitiveType_B
 static RegistryInferShape g_CeilInferShape(mindspore::schema::PrimitiveType_Ceil, CommonInferShape);
 static RegistryInferShape g_ClipInferShape(mindspore::schema::PrimitiveType_Clip, CommonInferShape);
 static RegistryInferShape g_CosInferShape(mindspore::schema::PrimitiveType_Cos, CommonInferShape);
+static RegistryInferShape g_SinInferShape(mindspore::schema::PrimitiveType_Sin, CommonInferShape);
 static RegistryInferShape g_DependInferShape(mindspore::schema::PrimitiveType_Depend, CommonInferShape);
 // note : no Primitive_Dequant
 static RegistryInferShape g_DequantInferShape(mindspore::schema::PrimitiveType_OnnxInt8Dequantize, CommonInferShape);

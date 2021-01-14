@@ -33,7 +33,7 @@ constexpr size_t kConvWeightIndex = 2;
 }  // namespace
 void WeightFormatHardCodePass::SetQuantType(QuantType type) { this->quant_type = type; }
 void WeightFormatHardCodePass::SetFmkType(FmkType type) { this->fmk_type = type; }
-lite::STATUS WeightFormatHardCodePass::HardCodeCAFFE(const AnfNodePtr &conv_node,
+lite::STATUS WeightFormatHardCodePass::HardCodeCAFFE(const CNodePtr &conv_node,
                                                      const ParamValueLitePtr &param_value) const {
   MS_ASSERT(conv_cnode != nullptr);
   MS_ASSERT(param_value != nullptr);
@@ -52,11 +52,11 @@ lite::STATUS WeightFormatHardCodePass::HardCodeCAFFE(const AnfNodePtr &conv_node
   return lite::RET_OK;
 }
 
-lite::STATUS WeightFormatHardCodePass::HardCodeONNX(const AnfNodePtr &conv_node,
+lite::STATUS WeightFormatHardCodePass::HardCodeONNX(const CNodePtr &conv_node,
                                                     const ParamValueLitePtr &param_value) const {
   MS_ASSERT(conv_cnode != nullptr);
   MS_ASSERT(param_value != nullptr);
-  auto prim = GetValueNode<PrimitivePtr>(conv_node);
+  auto prim = GetValueNode<PrimitivePtr>(conv_node->input(0));
   if (prim == nullptr) {
     MS_LOG(ERROR) << "Invalid anfnode, which don't have primitive.";
     return lite::RET_ERROR;
@@ -106,17 +106,17 @@ lite::STATUS WeightFormatHardCodePass::HardCodeONNX(const AnfNodePtr &conv_node,
   return lite::RET_OK;
 }
 
-lite::STATUS WeightFormatHardCodePass::HardCodeMS(const AnfNodePtr &conv_node,
+lite::STATUS WeightFormatHardCodePass::HardCodeMS(const CNodePtr &conv_node,
                                                   const ParamValueLitePtr &param_value) const {
   MS_ASSERT(conv_cnode != nullptr);
   MS_ASSERT(param_value != nullptr);
-  auto prim = GetValueNode<PrimitivePtr>(conv_node);
+  auto prim = GetValueNode<PrimitivePtr>(conv_node->input(0));
   if (prim == nullptr) {
     MS_LOG(ERROR) << "Invalid anfnode, which don't have primitive.";
     return lite::RET_ERROR;
   }
   bool is_depth_wise = prim->GetAttr(isDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(isDepthWise));
-  auto weight_node = conv_node->cast<CNodePtr>()->input(kConvWeightIndex);
+  auto weight_node = conv_node->input(kConvWeightIndex);
   switch (this->quant_type) {
     case QuantType_AwareTraining: {
       if (CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion)) {
@@ -166,11 +166,11 @@ lite::STATUS WeightFormatHardCodePass::HardCodeMS(const AnfNodePtr &conv_node,
   return lite::RET_OK;
 }
 
-lite::STATUS WeightFormatHardCodePass::HardCodeTFLITE(const AnfNodePtr &conv_node,
+lite::STATUS WeightFormatHardCodePass::HardCodeTFLITE(const CNodePtr &conv_node,
                                                       const ParamValueLitePtr &param_value) const {
   MS_ASSERT(conv_cnode != nullptr);
   MS_ASSERT(param_value != nullptr);
-  auto prim = GetValueNode<PrimitivePtr>(conv_node);
+  auto prim = GetValueNode<PrimitivePtr>(conv_node->input(0));
   if (prim == nullptr) {
     MS_LOG(ERROR) << "Invalid anfnode, which don't have primitive.";
     return lite::RET_ERROR;
@@ -202,7 +202,7 @@ lite::STATUS WeightFormatHardCodePass::HardCodeTFLITE(const AnfNodePtr &conv_nod
   return lite::RET_OK;
 }
 
-lite::STATUS WeightFormatHardCodePass::HardCodeTF(const AnfNodePtr &conv_node,
+lite::STATUS WeightFormatHardCodePass::HardCodeTF(const CNodePtr &conv_node,
                                                   const ParamValueLitePtr &param_value) const {
   MS_ASSERT(conv_cnode != nullptr);
   MS_ASSERT(param_value != nullptr);
@@ -242,19 +242,19 @@ bool WeightFormatHardCodePass::Run(const FuncGraphPtr &graph) {
     lite::STATUS status;
     switch (fmk_type) {
       case FmkType_CAFFE:
-        status = HardCodeCAFFE(conv_cnode->input(0), param_value);
+        status = HardCodeCAFFE(conv_cnode, param_value);
         break;
       case FmkType_TFLITE:
-        status = HardCodeTFLITE(conv_cnode->input(0), param_value);
+        status = HardCodeTFLITE(conv_cnode, param_value);
         break;
       case FmkType_TF:
-        status = HardCodeTF(conv_cnode->input(0), param_value);
+        status = HardCodeTF(conv_cnode, param_value);
         break;
       case FmkType_ONNX:
-        status = HardCodeONNX(conv_cnode->input(0), param_value);
+        status = HardCodeONNX(conv_cnode, param_value);
         break;
       case FmkType_MS:
-        status = HardCodeMS(conv_cnode->input(0), param_value);
+        status = HardCodeMS(conv_cnode, param_value);
         break;
       default:
         MS_LOG(ERROR) << "Unsupported fmkType: " << fmk_type << ", node: " << node->fullname_with_scope();

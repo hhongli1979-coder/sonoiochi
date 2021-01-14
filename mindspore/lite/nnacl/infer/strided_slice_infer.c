@@ -71,11 +71,9 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape
   }
 
   int axes[MAX_SHAPE_SIZE];
-  size_t axes_size = 0;
   if (axes_data == NULL) {
     for (int i = 0; i < begin_ndim; ++i) {
       axes[i] = i;
-      axes_size++;
     }
   } else {
     // axes.assign(axes_data, axes_data + begin_ndim);
@@ -100,7 +98,7 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape
   }
   for (int i = 0; i < *ndim_; ++i) {
     int axes_it = 0;
-    for (size_t j = 0; j < axes_size; j++) {
+    for (size_t j = 0; j < begin_ndim; j++) {
       if (axes[j] == i) {
         axes_it = j;
         break;
@@ -108,7 +106,7 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape
         axes_it++;
       }
     }
-    if (axes_it != axes_size) {
+    if (axes_it != begin_ndim) {
       int axis = axes_it;
       // begins or ends exceed limit will be set to limit
       begins_[i] = imax(imin(begin_data[axis], input_tensor->shape_[i] - 1), -input_tensor->shape_[i]);
@@ -208,6 +206,9 @@ int StridedSliceInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
   ellipsis_mask_size_ = ndim_;
   new_axis_mask_size_ = ndim_;
   shrink_axis_mask_size_ = ndim_;
+  begins_size_ = ndim_;
+  ends_size_ = ndim_;
+  strides_size_ = ndim_;
 
   //   convert bit to vector
   for (int i = 0; i < ndim_; i++) {
