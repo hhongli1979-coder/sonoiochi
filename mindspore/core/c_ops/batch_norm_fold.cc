@@ -22,19 +22,19 @@
 
 namespace mindspore {
 
-void BatchNormFold::Init(const float momentun, const float epsilon, const bool is_training, const int64_t freeze_bn) {
-  set_momentun(momentun);
+void BatchNormFold::Init(const float momentum, const float epsilon, const bool is_training, const int64_t freeze_bn) {
+  set_momentum(momentum);
   set_epsilon(epsilon);
   set_is_training(is_training);
   set_freeze_bn(freeze_bn);
 }
 
-void BatchNormFold::set_momentun(const float momentun) {
-  CheckAndConvertUtils::CheckInRange<int64_t>(kMomentum, momentun, kIncludeBoth, {0.0, 1.0}, this->name());
-  this->AddAttr(kMomentum, MakeValue(momentun));
+void BatchNormFold::set_momentum(const float momentum) {
+  CheckAndConvertUtils::CheckInRange<int64_t>(kMomentum, momentum, kIncludeBoth, {0.0, 1.0}, this->name());
+  this->AddAttr(kMomentum, MakeValue(momentum));
 }
 
-float BatchNormFold::get_momentun() const {
+float BatchNormFold::get_momentum() const {
   auto value_ptr = GetAttr(kMomentum);
   return GetValue<float>(value_ptr);
 }

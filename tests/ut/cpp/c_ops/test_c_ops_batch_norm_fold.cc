@@ -35,7 +35,7 @@ class TestBatchNormFold : public UT::Common {
 TEST_F(TestBatchNormFold, test_cops_batch_norm_fold1) {
   auto batch_norm_fold = std::make_shared<BatchNormFold>();
   batch_norm_fold->Init(0.9, 1e-5, true, 0);
-  EXPECT_EQ((int64_t)(batch_norm_fold->get_momentun() - 0.9), 0);
+  EXPECT_EQ((int64_t)(batch_norm_fold->get_momentum() - 0.9), 0);
   EXPECT_EQ((int64_t)(batch_norm_fold->get_epsilon() - 1e-05), 0);
   EXPECT_EQ(batch_norm_fold->get_is_training(), true);
   EXPECT_EQ(batch_norm_fold->get_freeze_bn(), 0);
