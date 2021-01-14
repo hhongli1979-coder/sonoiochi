@@ -37,11 +37,11 @@ TEST_F(TestBatchNormGrad, test_cops_batch_norm_grad1) {
   batch_norm_grad->Init();
   EXPECT_EQ(batch_norm_grad->get_is_training(), false);
   EXPECT_EQ((int64_t)(batch_norm_grad->get_epsilon() - 1e-05), 0);
-  auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 2});
-  auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 2});
-  auto input2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2});
-  auto input3 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 2});
-  auto input4 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 2});
+  auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2});
+  auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2});
+  auto input2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});
+  auto input3 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});
+  auto input4 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});
   auto abstract = batch_norm_grad->Infer(
     {input0->ToAbstract(), input1->ToAbstract(), input2->ToAbstract(), input3->ToAbstract(), input4->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
