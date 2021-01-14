@@ -228,7 +228,7 @@ int NetTrain::CompareOutput() {
 int NetTrain::MarkPerformance() {
   MS_LOG(INFO) << "Running train loops...";
   std::cout << "Running train loops..." << std::endl;
-  uint64_t time_min = 1000000;
+  uint64_t time_min = 0xFFFFFFFFFFFFFFFF;
   uint64_t time_max = 0;
   uint64_t time_avg = 0;
 
