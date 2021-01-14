@@ -16,7 +16,7 @@
 #include <vector>
 #include <memory>
 #include "common/common_test.h"
-#include "c_ops/quantd_type_cast.h"
+#include "c_ops/quant_dtype_cast.h"
 #include "ir/dtype/type.h"
 #include "ir/value.h"
 #include "abstract/dshape.h"
@@ -63,3 +63,4 @@ TEST_F(TestQuantDTypeCast, test_cops_quantd_type_cast1) {
 
 }  // namespace cops
 }  // namespace mindspore
+

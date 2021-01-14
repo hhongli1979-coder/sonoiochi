@@ -163,7 +163,7 @@ constexpr auto kShift = "shift";
 constexpr auto kShrinkAxisMask = "shrink_axis_mask";
 constexpr auto kSize = "size";
 constexpr auto kSorted = "sorted";
-constexpr auto kSrcT = "srcT";
+constexpr auto kSrcT = "dst_t";
 constexpr auto kStart = "start";
 constexpr auto kStepH = "step_h";
 constexpr auto kStepW = "step_w";
@@ -215,7 +215,6 @@ constexpr auto kNearestMode = "nearest_mode";
 constexpr auto kReduceToEnd = "reduce_to_end";
 constexpr auto kCoeff = "coeff";
 constexpr auto isDepthWise = "isDepthWise";
-constexpr auto kDataFormat = "data_format";
 constexpr auto kKsize = "ksize";
 
 const std::set<TypeId> common_valid_types = {
