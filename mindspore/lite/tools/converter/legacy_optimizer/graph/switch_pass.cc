@@ -21,7 +21,6 @@
 #include "tools/converter/legacy_optimizer/graph/switch_pass.h"
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
-#include "src/ops/primitive_c.h"
 #include "src/common/utils.h"
 #include "tools/common/graph_util.h"
 

@@ -35,11 +35,6 @@ int LayerNormCPUKernel::Init() {
 }
 
 int LayerNormCPUKernel::ReSize() {
-  // if (op_parameter_ != nullptr) {
-  //   free(op_parameter_);
-  //   op_parameter_ = nullptr;
-  // }
-  // op_parameter_ = PopulateLayerNormParameter(primitive_);
   op_parameter_->thread_num_ = context_->thread_num_;
   param_ = reinterpret_cast<LayerNormParameter *>(op_parameter_);
   auto shape = in_tensors_.front()->shape();

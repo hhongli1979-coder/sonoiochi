@@ -13,15 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/arithmetic_populate.h"
-#include "nnacl/arithmetic_self_parameter.h"
-#include "src/common/log_adapter.h"
-#include "src/tensor.h"
 #include "src/ops/populate/populate_register.h"
-#include "src/common/version_manager.h"
-#include "src/common/common.h"
+#include "nnacl/arithmetic_self_parameter.h"
 
 namespace mindspore {
 namespace lite {

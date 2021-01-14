@@ -18,7 +18,6 @@
 #include <memory>
 #include <vector>
 #include "tools/converter/quantizer/quantize_util.h"
-#include "src/ops/primitive_c.h"
 
 namespace mindspore::lite::quant {
 ValueNodePtr NewQuantCastValueNode(int src_type, int dst_type, const std::vector<schema::QuantParamT> &quant_params) {

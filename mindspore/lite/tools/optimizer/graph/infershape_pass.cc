@@ -18,7 +18,6 @@
 #include <memory>
 #include <algorithm>
 #include "mindspore/lite/include/errorcode.h"
-#include "mindspore/lite/src/ops/primitive_c.h"
 #include "tools/anf_importer/import_from_meta_graphT.h"
 #include "src/ops/ops_utils.h"
 

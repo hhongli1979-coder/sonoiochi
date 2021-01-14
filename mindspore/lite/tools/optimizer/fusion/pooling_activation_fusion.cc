@@ -16,7 +16,6 @@
 
 #include "tools/optimizer/fusion/pooling_activation_fusion.h"
 #include <memory>
-#include "src/ops/primitive_c.h"
 #include "src/ops/pooling.h"
 #include "src/ops/activation.h"
 #include "schema/inner/model_generated.h"
