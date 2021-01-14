@@ -36,8 +36,8 @@ int SpaceToBatchInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
     return NNACL_ERR;
   }
 
-  int *block_shape = param->block_shape_;
-  size_t block_shape_size = param->block_shape_size_;
+  int *block_shape = param->block_sizes_;
+  size_t block_shape_size = param->m_;
   int *paddings = param->paddings_;
   int padding_left = 0;
   int padding_right = 0;
