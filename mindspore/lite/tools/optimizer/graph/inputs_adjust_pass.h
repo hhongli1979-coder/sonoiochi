@@ -31,9 +31,8 @@ class InputAdjustPass : public Pass {
   InputAdjustPass() : Pass("input_adjust") {}
   ~InputAdjustPass() override = default;
 
-  STATUS AdjustOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num, const std::string &attr_name,
-                  int flag);
-  STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+  static STATUS AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num,
+                               const std::string &attr_name, int flag);
   bool Run(const FuncGraphPtr &func_graph) override;
 };
 }  // namespace mindspore::opt

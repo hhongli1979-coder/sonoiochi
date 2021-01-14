@@ -47,7 +47,7 @@ mindspore::PrimitiveC *OnnxPadParser::Parse(const onnx::GraphProto &onnx_graph, 
         pads[i][0] = static_cast<int32_t>(onnx_node_attr.ints(i));
         pads[i][1] = static_cast<int32_t>(onnx_node_attr.ints(i + size / 2));
       }
-      primitive_c->AddAttr("paddings", MakeValue(pads));
+      primitive_c->AddAttr("pads", MakeValue(pads));
     } else if (attribute_name == "mode") {
       const auto &mode = onnx_node_attr.s();
       if (mode == "constant") {
