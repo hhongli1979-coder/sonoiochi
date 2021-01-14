@@ -509,10 +509,15 @@ get_version() {
     VERSION_STR=${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_REVISION}
 }
 
+write_commit_file() {
+    COMMIT_STR=$(git log -1 | grep commit | awk '{print $2}')
+    echo ${COMMIT_STR} > "${BASEPATH}/mindspore/lite/build/.commit_id"
+}
+
 build_lite()
 {
-    get_version
     echo "============ Start building MindSpore Lite ${VERSION_STR} ============"
+    get_version
 
     LITE_ENABLE_GPU=${ENABLE_GPU}
     LITE_ENABLE_NPU=${ENABLE_NPU}
@@ -541,6 +546,7 @@ build_lite()
     fi
     mkdir -pv build
     cd build
+    write_commit_file
     BUILD_TYPE="Release"
     if [[ "${DEBUG_MODE}" == "on" ]]; then
       BUILD_TYPE="Debug"
