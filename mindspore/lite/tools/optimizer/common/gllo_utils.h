@@ -43,6 +43,8 @@ bool IsRealCNodeKernel(const AnfNodePtr &node);
 
 bool IsGraphKernel(const AnfNodePtr &node);
 
+bool CheckInputs(const CNodePtr &cnode);
+
 int CheckIfFuncGraphIsNull(const FuncGraphPtr &graph);
 
 int CheckIfAnfNodeIsNull(const AnfNodePtr &node);
@@ -122,14 +124,17 @@ static lite::STATUS TransFilterFormat(const ParamValueLitePtr &tensor, kTransFil
 
 STATUS TransFilterFormat(const ParamValueLitePtr &tensor, schema::Format dst_format);
 
+ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                                const ParamValueLitePtr &param_value);
+
 ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const int32_t &data,
                                         const std::string &node_name);
 
-ParameterPtr BuildIntVectorParameterNode(const FuncGraphPtr &func_graph, const std::vector<int32_t> &data,
-                                         const std::string &node_name);
+ParameterPtr BuildIntVecParameterNode(const FuncGraphPtr &func_graph, const std::vector<int32_t> &data,
+                                      const std::string &node_name);
 
-ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                const ParamValueLitePtr &param_value);
+ParameterPtr BuildIntVec2DParameterNode(const FuncGraphPtr &func_graph, const std::vector<std::vector<int32_t>> &data,
+                                        const std::string &node_name);
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_PASS_COMMON_GLLO_UTILS_H_

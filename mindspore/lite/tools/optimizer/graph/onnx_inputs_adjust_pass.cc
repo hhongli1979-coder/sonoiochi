@@ -23,7 +23,6 @@
 #include "c_ops/fusion/conv2d_transpose_fusion.h"
 #include "c_ops/power.h"
 #include "include/errorcode.h"
-#include "tools/optimizer/graph/inputs_adjust_pass.h"
 
 namespace mindspore::opt {
 STATUS OnnxInputAdjustOpPass::ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph,

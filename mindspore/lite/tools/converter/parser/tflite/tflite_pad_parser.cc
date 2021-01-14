@@ -53,6 +53,13 @@ mindspore::PrimitiveC *TflitePadParser::Parse(const std::unique_ptr<tflite::Oper
       return nullptr;
     }
     prim->set_paddings(paddings);
+
+    std::vector<std::vector<int32_t>> pads;
+    if (TransTfliteDataToVec2D(tflite_op->inputs.at(1), tflite_subgraph->tensors, tflite_model->buffers, pads)) {
+      MS_LOG(ERROR) << "get Pad -> paddings failed";
+      return nullptr;
+    }
+    prim->AddAttr("paddings", MakeValue(pads));
   } else if (tflite_op_type == tflite::BuiltinOperator_MIRROR_PAD) {
     const auto &tflite_attr = tflite_op->builtin_options.AsMirrorPadOptions();
     if (tflite_attr == nullptr) {
