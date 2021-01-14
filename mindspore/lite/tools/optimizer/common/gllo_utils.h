@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_SRC_PASS_COMMON_GLLO_UTILS_H_
 
 #include <memory>
+#include <string>
 #include <vector>
 #include "c_ops/primitive_c.h"
 #include "ir/anf.h"
@@ -120,6 +121,15 @@ template <typename T>
 static lite::STATUS TransFilterFormat(const ParamValueLitePtr &tensor, kTransFilterType type);
 
 STATUS TransFilterFormat(const ParamValueLitePtr &tensor, schema::Format dst_format);
+
+ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const int32_t &data,
+                                        const std::string &node_name);
+
+ParameterPtr BuildIntVectorParameterNode(const FuncGraphPtr &func_graph, const std::vector<int32_t> &data,
+                                         const std::string &node_name);
+
+ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                                const ParamValueLitePtr &param_value);
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_PASS_COMMON_GLLO_UTILS_H_
