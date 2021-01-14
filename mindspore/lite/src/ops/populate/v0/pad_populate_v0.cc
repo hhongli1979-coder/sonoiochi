@@ -33,21 +33,6 @@ OpParameter *PopulatePadParameter(const void *prim) {
 
   pad_param->pad_mode_ = pad_prim->paddingMode();
   pad_param->constant_value_ = pad_prim->constantValue();
-  auto size = pad_prim->paddings()->size();
-  if (size > MAX_PAD_SIZE) {
-    MS_LOG(ERROR) << "Invalid padding size: " << size;
-    free(pad_param);
-    return nullptr;
-  }
-
-  for (size_t i = 0; i < MAX_PAD_SIZE - size; ++i) {
-    pad_param->paddings_[i] = 0;
-  }
-  for (size_t i = 0; i < size; i++) {
-    pad_param->paddings_[MAX_PAD_SIZE - size + i] = pad_prim->paddings()->data()[i];  // maybe error
-  }
-  pad_param->padding_length = MAX_PAD_SIZE;
-
   return reinterpret_cast<OpParameter *>(pad_param);
 }
 }  // namespace

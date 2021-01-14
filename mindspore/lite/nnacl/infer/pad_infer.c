@@ -30,34 +30,26 @@ int PadInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **ou
     return NNACL_INFER_INVALID;
   }
 
-  int paddings[MAX_SHAPE_SIZE * 2];
-  size_t paddings_size = 0;
-  if (inputs_size == 1) {
-    ShapeSet(paddings, &paddings_size, param->paddings_, param->padding_length);
-  } else {
-    // mirror pad
-    const TensorC *paddings_tensor = inputs[1];
-    int rank = (int)(inputs[0]->shape_size_);
-    if (GetElementNum(paddings_tensor) != 2 * rank) {
-      return NNACL_ERR;
-    }
-    int *paddings_data = (int *)(paddings_tensor->data_);
-    if (paddings_data == NULL) {
-      return NNACL_ERR;
-    }
-    paddings_size = 0;
-    for (size_t i = 0; i < rank; ++i) {
-      ShapePush(paddings, &paddings_size, paddings_data[i * 2]);
-      ShapePush(paddings, &paddings_size, paddings_data[i * 2 + 1]);
-    }
+  const TensorC *paddings = inputs[1];
+  int size = GetElementNum(paddings);
+  if (size > MAX_PAD_SIZE) {
+    return NNACL_PARAM_INVALID;
   }
+  for (int i = 0; i < MAX_PAD_SIZE - size; ++i) {
+    param->paddings_[i] = 0;
+  }
+  for (int i = 0; i < size; ++i) {
+    param->paddings_[MAX_PAD_SIZE - size + i] = ((int *)paddings->data_)[i];
+  }
+  param->padding_length = MAX_PAD_SIZE;
 
   int output_shape[MAX_SHAPE_SIZE];
   size_t output_shape_size = 0;
-  if (input->shape_size_ > 4) return NNACL_ERR;
+  if (input->shape_size_ > 4) {
+    return NNACL_INPUT_TENSOR_ERROR;
+  }
   for (size_t i = 0; i < input->shape_size_; i++) {
-    int paddings_index = i;
-    int shape = input->shape_[i] + paddings[2 * paddings_index] + paddings[2 * paddings_index + 1];
+    int shape = input->shape_[i] + param->paddings_[2 * i] + param->paddings_[2 * i + 1];
     ShapePush(output_shape, &output_shape_size, shape);
   }
 
