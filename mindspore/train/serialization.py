@@ -17,6 +17,7 @@ import os
 import stat
 import math
 from threading import Thread, Lock
+from multiprocessing import Process
 import numpy as np
 import mindspore.nn as nn
 import mindspore.context as context
@@ -108,7 +109,7 @@ def _update_param(param, new_param):
         param.set_data(type(param.data)(new_param.data))
 
 
-def _exec_save(ckpt_file_name, data_list):
+def _exec_save(ckpt_file_name, data_list, post_callback_func=None):
     """Execute the process of saving checkpoint into file."""
 
     try:
@@ -137,12 +138,18 @@ def _exec_save(ckpt_file_name, data_list):
 
         os.chmod(ckpt_file_name, stat.S_IRUSR)
 
+        if post_callback_func is not None:
+            process = Process(target=post_callback_func, args=(ckpt_file_name,),
+                              name="ckpt_post_callback")
+            process.start()
+
     except BaseException as e:
         logger.error("Failed to save the checkpoint file %s.", ckpt_file_name)
         raise e
 
 
-def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=False):
+def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=False, append_info=None,
+                    post_callback_func=None):
     """
     Saves checkpoint info to a specified file.
 
@@ -151,8 +158,10 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
                                     [{"name": param_name, "data": param_data},...], the type of param_name would
                                     be string, and the type of param_data would be parameter or tensor).
         ckpt_file_name (str): Checkpoint file name. If the file name already exists, it will be overwritten.
-        integrated_save (bool): Whether to integrated save in automatic model parallel scene. Default: True
-        async_save (bool): Whether asynchronous execution saves the checkpoint to a file. Default: False
+        integrated_save (bool): Whether to integrated save in automatic model parallel scene. Default: True.
+        async_save (bool): Whether asynchronous execution saves the checkpoint to a file. Default: False.
+        append_info (list[dict]): The info will be saved to checkpoint file. Default: None.
+        post_callback_func (function): The function will be called when checkpoint file is generated. Default: None.
 
     Raises:
         TypeError: If the parameter save_obj is not nn.Cell or list type.And if the parameter integrated_save and
@@ -161,6 +170,10 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
 
     if not isinstance(save_obj, nn.Cell) and not isinstance(save_obj, list):
         raise TypeError("The parameter save_obj should be nn.Cell or list, but got {}".format(type(save_obj)))
+
+    if append_info is not None and not isinstance(append_info, list):
+        raise TypeError("The parameter append_info should be list, but got {}".format(type(append_info)))
+
     integrated_save = Validator.check_bool(integrated_save)
     async_save = Validator.check_bool(async_save)
 
@@ -185,6 +198,19 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
             param_list.append(each_param)
         save_obj = param_list
 
+    append_info_list = []
+    if append_info is not None:
+        for info in append_info:
+            if not isinstance(info, dict):
+                raise TypeError("The type of item in append_info must be dict.")
+            if ("name" not in info.keys() or not isinstance(info["name"], str)
+                    or ("data" not in info.keys()) or not isinstance(info["data"], (Tensor, Parameter))):
+                raise ValueError("The item in append_info must be dict "
+                                 "like {'name': str, 'data': Tensor or Parameter}.")
+            append_info_list.append({"name": info["name"], "data": info["data"]})
+    if append_info_list:
+        save_obj.extend(append_info_list)
+
     data_list = {}
     with _ckpt_mutex:
         for param in save_obj:
@@ -205,10 +231,10 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
             data_list[key].append(data)
 
     if async_save:
-        thr = Thread(target=_exec_save, args=(ckpt_file_name, data_list), name="asyn_save_ckpt")
+        thr = Thread(target=_exec_save, args=(ckpt_file_name, data_list, post_callback_func), name="asyn_save_ckpt")
         thr.start()
     else:
-        _exec_save(ckpt_file_name, data_list)
+        _exec_save(ckpt_file_name, data_list, post_callback_func)
 
     logger.info("Saving checkpoint process is finished.")
 
