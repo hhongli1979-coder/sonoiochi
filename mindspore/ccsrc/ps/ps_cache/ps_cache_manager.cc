@@ -371,7 +371,6 @@ bool PsCacheManager::ProcessData() {
   if (!WaitGraphRun()) {
     return false;
   }
-  continue;
   DumpStatisticsInfo();
   for (const auto &item : hash_tables_) {
     auto key = worker.GetParamKey(item.first);
