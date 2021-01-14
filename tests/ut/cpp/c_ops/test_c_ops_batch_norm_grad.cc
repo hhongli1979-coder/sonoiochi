@@ -42,17 +42,17 @@ TEST_F(TestBatchNormGrad, test_cops_batch_norm_grad1) {
   auto input2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});
   auto input3 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});
   auto input4 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});
-//  auto abstract = batch_norm_grad->Infer(
-//    {input0->ToAbstract(), input1->ToAbstract(), input2->ToAbstract(), input3->ToAbstract(), input4->ToAbstract()});
-//  MS_EXCEPTION_IF_NULL(abstract);
-//  EXPECT_EQ(abstract->isa<abstract::AbstractTuple>(), true);
-//  auto shape_ptr = abstract->BuildShape();
-//  MS_EXCEPTION_IF_NULL(shape_ptr);
-//  EXPECT_EQ(shape_ptr->isa<abstract::TupleShape>(), true);
-//  auto shape = shape_ptr->cast<abstract::TupleShapePtr>();
-//  MS_EXCEPTION_IF_NULL(shape);
-//  auto shape_vec = shape->shape();
-//  EXPECT_EQ(shape_vec.size(), 5);
+  auto abstract = batch_norm_grad->Infer(
+    {input0->ToAbstract(), input1->ToAbstract(), input2->ToAbstract(), input3->ToAbstract(), input4->ToAbstract()});
+  MS_EXCEPTION_IF_NULL(abstract);
+  EXPECT_EQ(abstract->isa<abstract::AbstractTuple>(), true);
+  auto shape_ptr = abstract->BuildShape();
+  MS_EXCEPTION_IF_NULL(shape_ptr);
+  EXPECT_EQ(shape_ptr->isa<abstract::TupleShape>(), true);
+  auto shape = shape_ptr->cast<abstract::TupleShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape);
+  auto shape_vec = shape->shape();
+  EXPECT_EQ(shape_vec.size(), 5);
 //  auto shape0 = shape_vec[0]->cast<abstract::ShapePtr>()->shape();
 //  EXPECT_EQ(shape0.size(), 1);
 //  EXPECT_EQ(shape0[0], 2);
