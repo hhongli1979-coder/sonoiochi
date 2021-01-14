@@ -23,7 +23,7 @@ from src.deepfm import ModelBuilder
 from src.config import DataConfig, ModelConfig, TrainConfig
 
 parser = argparse.ArgumentParser(description="deepfm export")
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--batch_size", type=int, default=16000, help="batch size")
 parser.add_argument("--ckpt_file", type=str, required=True, help="Checkpoint file path.")
 parser.add_argument("--file_name", type=str, default="deepfm", help="output file name.")

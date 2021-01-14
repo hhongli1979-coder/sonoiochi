@@ -23,7 +23,7 @@ from src.yolov3 import yolov3_resnet18
 from src.config import ConfigYOLOV3ResNet18
 
 parser = argparse.ArgumentParser(description='yolov3_resnet18 export')
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--batch_size", type=int, default=1, help="batch size")
 parser.add_argument("--ckpt_file", type=str, required=True, help="Checkpoint file path.")
 parser.add_argument("--file_name", type=str, default="yolov3_resnet18", help="output file name.")

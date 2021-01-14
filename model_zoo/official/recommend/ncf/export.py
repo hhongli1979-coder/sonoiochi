@@ -23,7 +23,7 @@ from src.config import cfg
 from ncf import NCFModel, PredictWithSigmoid
 
 parser = argparse.ArgumentParser(description='ncf export')
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--ckpt_file", type=str, required=True, help="Checkpoint file path.")
 parser.add_argument("--dataset", type=str, default="ml-1m", choices=["ml-1m", "ml-20m"], help="Dataset.")
 parser.add_argument("--file_name", type=str, default="ncf", help="output file name.")

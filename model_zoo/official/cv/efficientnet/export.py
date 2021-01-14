@@ -21,7 +21,7 @@ from src.efficientnet import efficientnet_b0
 from src.config import efficientnet_b0_config_gpu as cfg
 
 parser = argparse.ArgumentParser(description="efficientnet export")
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--width", type=int, default=224, help="input width")
 parser.add_argument("--height", type=int, default=224, help="input height")
 parser.add_argument("--ckpt_file", type=str, required=True, help="Checkpoint file path.")

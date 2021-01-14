@@ -25,7 +25,7 @@ from src.bert_for_finetune import BertNER
 from src.utils import convert_labels_to_index
 
 parser = argparse.ArgumentParser(description="Bert export")
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--use_crf", type=str, default="false", help="Use cfg, default is false.")
 parser.add_argument("--downstream_task", type=str, choices=["NER", "CLS", "SQUAD"], default="NER",
                     help="at present，support NER only")

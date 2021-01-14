@@ -23,7 +23,7 @@ from src.models import define_net, load_ckpt
 from src.utils import set_context
 
 parser = argparse.ArgumentParser(description="mobilenetv2 export")
-parser.add_argument("--device_id", type=int, default=0, help="Device id")
+parser.add_argument("--device_id", type=int, default=0, help="Device id, valid only for ascend")
 parser.add_argument("--batch_size", type=int, default=1, help="batch size")
 parser.add_argument("--ckpt_file", type=str, required=True, help="Checkpoint file path.")
 parser.add_argument("--file_name", type=str, default="mobilenetv2", help="output file name.")
