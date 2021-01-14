@@ -366,14 +366,7 @@ bool PsCacheManager::ProcessData() {
     return false;
   }
   DumpStatisticsInfo();
-  for (const auto &item : hash_tables_) {
-    auto key = worker.GetParamKey(item.first);
-    auto hash_info = item.second;
-    RETURN_IF_FALSE(HashSwapHostToServer(key, hash_info));
-    RETURN_IF_FALSE(HashSwapDeviceToHost(hash_info));
-    RETURN_IF_FALSE(HashSwapServerToHost(key, hash_info));
-    RETURN_IF_FALSE(HashSwapHostToDevice(hash_info));
-  }
+  RETURN_IF_FALSE(CopyParallel(&PsCacheManager::CopyInteractionTask));
   // Replace the batch_ids by hash index for getNext-op getting hash index as input.
   if (memcpy_s(data, data_size, hash_index.get(), data_size) != EOK) {
     MS_LOG(ERROR) << "Process data memcpy failed.";
