@@ -21,12 +21,12 @@ function Run_Converter() {
     # Convert tf models:
     while read line; do
         tf_line_info=${line}
-
-        model_name=`echo ${tf_line_info}|awk -F ' ' '{print $1}'`
-        input_num=`echo ${tf_line_info}|awk -F ' ' '{print $2}'`
-        if [[ $model_name == \#* ]]; then
+        if [[ $tf_line_info == \#* ]]; then
           continue
         fi
+        model_name=`echo ${tf_line_info}|awk -F ' ' '{print $1}'`
+        input_num=`echo ${tf_line_info}|awk -F ' ' '{print $2}'`
+
         echo ${model_name} >> "${run_converter_log_file}"
         echo './converter_lite  --fmk=TF --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}'' >> "${run_converter_log_file}"
         ./converter_lite  --fmk=TF --modelFile=$models_path/${model_name} --outputFile=${ms_models_path}/${model_name}
@@ -313,7 +313,7 @@ function Run_x86() {
     # Run tf converted models:
     while read line; do
         tf_line_info=${line}
-        if [[ $model_name == \#* ]]; then
+        if [[ $tf_line_info == \#* ]]; then
           continue
         fi
         model_name=`echo ${tf_line_info}|awk -F ' ' '{print $1}'`
