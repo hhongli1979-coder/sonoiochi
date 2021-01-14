@@ -52,7 +52,7 @@ int ConcatInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
     }
     int axis_tmp = shape_tmp[axis];
     ShapeErase(shape_tmp, &shape_tmp_size, axis);
-    if (!ShapeMatch(input0_shape_without_axis, input0_shape_without_axis_size, shape_tmp, shape_tmp_size, axis)) {
+    if (!ShapeEqual(input0_shape_without_axis, input0_shape_without_axis_size, shape_tmp, shape_tmp_size)) {
       return NNACL_ERR;
     }
     output_axis_dim += axis_tmp;

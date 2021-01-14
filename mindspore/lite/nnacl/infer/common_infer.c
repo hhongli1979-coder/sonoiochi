@@ -318,9 +318,6 @@ int ShapeErase(int *shape, size_t *shape_size, int index) {
   if (index < 0 && index >= *shape_size) {
     return NNACL_ERR;
   }
-  if (index == *shape_size - 1) {
-    return NNACL_OK;
-  }
 
   for (int i = index; i < *shape_size - 1; i++) {
     shape[i] = shape[i + 1];
@@ -335,18 +332,6 @@ bool ShapeEqual(const int *shape0, size_t shape0_size, const int *shape1, size_t
   }
   for (int i = 0; i < shape0_size; i++) {
     if (shape0[i] != shape1[i]) {
-      return false;
-    }
-  }
-  return true;
-}
-
-bool ShapeMatch(const int *shape0, size_t shape0_size, const int *shape1, size_t shape1_size, size_t axis) {
-  if (shape0_size != shape1_size) {
-    return false;
-  }
-  for (int i = 0; i < shape0_size; i++) {
-    if (shape0[i] != shape1[i] && i != axis) {
       return false;
     }
   }
