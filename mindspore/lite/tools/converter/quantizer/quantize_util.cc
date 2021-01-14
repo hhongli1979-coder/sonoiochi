@@ -21,7 +21,6 @@
 #include <memory>
 #include <vector>
 #include <set>
-#include "src/ops/primitive_c.h"
 #include "mindspore/lite/tools/converter/quantizer/bitpacking.h"
 #include "src/common/utils.h"
 #include "abstract/abstract_value.h"

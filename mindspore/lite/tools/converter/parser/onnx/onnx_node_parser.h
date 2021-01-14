@@ -20,7 +20,6 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "src/ops/primitive_c.h"
 #include "google/protobuf/message.h"
 #include "proto/onnx.pb.h"
 #include "include/errorcode.h"

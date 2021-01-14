@@ -23,12 +23,13 @@
 #include <algorithm>
 #include "abstract/abstract_value.h"
 #include "c_ops/quantd_type_cast.h"
+#include "c_ops/fusion/partial_fusion.h"
 #include "tools/converter/quant_param_holder.h"
+#include "tools/optimizer/common/gllo_utils.h"
 #include "ir/primitive.h"
 #include "src/tensor.h"
 #include "src/param_value_lite.h"
 #include "src/common/utils.h"
-#include "src/ops/partial.h"
 #include "tools/common/graph_util.h"
 #include "src/ops/ops_utils.h"
 
@@ -559,7 +560,7 @@ int AnfExporter::ConvertInputValueNode(const std::shared_ptr<AnfNode> &input_ano
     paramTensor->dataType = kNumberTypeInt32;
     paramTensor->dims = {1};
     paramTensor->nodeType = schema::NodeType::NodeType_ValueNode;
-    int real_data = CastToInt(value).front();
+    int real_data = opt::CastToInt(value).front();
     paramTensor->data.resize(sizeof(int32_t));
     auto ret = memcpy_s(paramTensor->data.data(), sizeof(int32_t), &real_data, sizeof(int32_t));
     if (ret != EOK) {
@@ -823,19 +824,7 @@ bool AnfExporter::IsPrimitiveCNode(const AnfNodePtr &node, schema::PrimitiveType
 }
 
 ValueNodePtr AnfExporter::GetPartialAnfPrim() {
-  auto partial_primitiveT = new (std::nothrow) schema::PrimitiveT;
-  if (partial_primitiveT == nullptr) {
-    MS_LOG(ERROR) << "new partial_primitiveT failed";
-    return nullptr;
-  }
-  partial_primitiveT->value.type = schema::PrimitiveType_PartialFusion;
-  partial_primitiveT->value.value = new (std::nothrow) schema::PartialFusionT;
-  if (partial_primitiveT->value.value == nullptr) {
-    MS_LOG(ERROR) << "new PartialT failed";
-    return nullptr;
-  }
-
-  auto partial_prim = std::make_shared<lite::Partial>(partial_primitiveT);
+  auto partial_prim = std::make_shared<mindspore::PartialFusion>();
   ValueNodePtr partial_anf_prim = NewValueNode(partial_prim);
   return partial_anf_prim;
 }

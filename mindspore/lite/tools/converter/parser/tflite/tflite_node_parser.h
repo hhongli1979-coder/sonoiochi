@@ -22,7 +22,6 @@
 #include <map>
 #include <memory>
 #include <utility>
-#include "src/ops/primitive_c.h"
 #include "src/common/log_adapter.h"
 #include "schema/inner/model_generated.h"
 #include "schema/schema_generated.h"
