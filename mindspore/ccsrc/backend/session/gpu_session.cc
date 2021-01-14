@@ -256,12 +256,6 @@ void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
     auto tensor = inputs[i];
     MS_EXCEPTION_IF_NULL(tensor);
 
-    // Wait for previous graph execute finish
-    MS_LOG(INFO) << "tensor start to wait";
-    tensor->Wait();
-    tensor->SetDependCompute(false);
-    MS_LOG(INFO) << "tensor end to wait";
-
     auto input_node = input_nodes[i];
     MS_EXCEPTION_IF_NULL(input_node);
     if (input_node->isa<Parameter>() && AnfAlgo::OutputAddrExist(input_node, 0)) {
@@ -508,6 +502,14 @@ void GPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
   MS_EXCEPTION_IF_NULL(op_run_info);
   BuildOpImpl(*op_run_info, graph_info, *input_tensors, tensors_mask);
   EraseValueNodeTensor(tensors_mask, input_tensors);
+
+  for (auto &tensor : *input_tensors) {
+    // Wait for previous graph execute finish
+    MS_LOG(INFO) << "tensor start to wait";
+    tensor->Wait();
+    tensor->SetDependCompute(false);
+    MS_LOG(INFO) << "tensor end to wait";
+  }
   // run op
   auto kernel_graph = run_op_graphs_[graph_info];
   MS_EXCEPTION_IF_NULL(kernel_graph);
