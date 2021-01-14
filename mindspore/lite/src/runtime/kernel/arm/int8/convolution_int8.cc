@@ -423,7 +423,7 @@ kernel::LiteKernel *CpuConvInt8KernelCreator(const std::vector<lite::Tensor *> &
 
   if (conv_param->group_ == 1) {
     kernel = CpuConvInt8KernelSelect(inputs, outputs, opParameter, ctx);
-  } else if (conv_param->group_ == inputs[1]->Channel() && conv_param->group_ == inputs[1]->Batch()) {
+  } else if (conv_param->group_ == inputs[0]->Channel() && conv_param->group_ == outputs[0]->Channel()) {
     return CpuConvDwInt8KernelCreator(inputs, outputs, opParameter, ctx, desc);
   } else {
     MS_ASSERT(conv_param->group_ > 1);
