@@ -782,7 +782,7 @@ def get_bprop_scatter_nd_update(self):
     op = P.GatherNd()
 
     def bprop(x, indices, update, u, out, dout):
-        return dout, zeros_like(indices), op(dout, indices), zeros_like(u)
+        return dout, zeros_like(indices), op(dout, indices), u
 
     return bprop
 
@@ -793,7 +793,7 @@ def get_bprop_scatter_non_aliasing_add_update(self):
     op = P.GatherNd()
 
     def bprop(x, indices, update, u, out, dout):
-        return dout, zeros_like(indices), op(dout, indices), zeros_like(u)
+        return dout, zeros_like(indices), op(dout, indices), u
 
     return bprop
 
