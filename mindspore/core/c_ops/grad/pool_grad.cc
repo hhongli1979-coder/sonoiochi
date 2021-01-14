@@ -19,11 +19,11 @@
 
 namespace mindspore {
 void PoolGrad::Init(const std::vector<int64_t> &ksize, const std::vector<int64_t> &strides, const PadMode &padding,
-                    const Format &data_format) {
+                    const Format &format) {
   this->set_ksize(ksize);
   this->set_strides(strides);
   this->set_padding(padding);
-  this->set_data_format(data_format);
+  this->set_format(format);
 }
 
 void PoolGrad::set_ksize(const std::vector<int64_t> &ksize) { this->AddAttr(kKsize, MakeValue(ksize)); }
@@ -35,9 +35,9 @@ void PoolGrad::set_padding(const PadMode &padding) {
   this->AddAttr(kPadding, MakeValue(swi));
 }
 
-void PoolGrad::set_data_format(const Format &data_format) {
-  int64_t swi = data_format;
-  this->AddAttr(kDataFormat, MakeValue(swi));
+void PoolGrad::set_format(const Format &format) {
+  int64_t swi = format;
+  this->AddAttr(kFormat, MakeValue(swi));
 }
 
 std::vector<int64_t> PoolGrad::get_ksize() const {
@@ -55,8 +55,8 @@ PadMode PoolGrad::get_padding() const {
   return PadMode(GetValue<int64_t>(value_ptr));
 }
 
-Format PoolGrad::get_data_format() const {
-  auto value_ptr = GetAttr(kDataFormat);
+Format PoolGrad::get_format() const {
+  auto value_ptr = GetAttr(kFormat);
   return Format(GetValue<int64_t>(value_ptr));
 }
 REGISTER_PRIMITIVE_C(kNamePoolGrad, PoolGrad);
