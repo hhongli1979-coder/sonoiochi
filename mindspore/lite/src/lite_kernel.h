@@ -170,8 +170,6 @@ class LiteKernel {
 
   void set_desc(const KernelKey kernel_key) { desc_ = kernel_key; }
 
-  const mindspore::lite::PrimitiveC *GetPrimitive() const { return primitive_; }
-
   SubGraphType subgraph_type() const { return this->subgraph_type_; }
 
   virtual std::string ToString() const;
@@ -198,7 +196,6 @@ class LiteKernel {
   // tensor will free in ~lite_session()
   std::vector<lite::Tensor *> in_tensors_;
   std::vector<lite::Tensor *> out_tensors_;
-  const mindspore::lite::PrimitiveC *primitive_ = nullptr;
   const lite::InnerContext *context_ = nullptr;
   std::vector<LiteKernel *> in_kernels_;
   std::vector<LiteKernel *> out_kernels_;

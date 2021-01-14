@@ -16,7 +16,10 @@
 
 #include "src/runtime/kernel/arm/fp32/group_convolution_fp32.h"
 #include "include/errorcode.h"
+#include "src/runtime/infer_manager.h"
+#include "src/common/tensor_util.h"
 
+using mindspore::lite::InferManager;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
@@ -73,13 +76,22 @@ void GroupConvolutionCPUKernel::FreeSubKernel() {
 
 int GroupConvolutionCPUKernel::PreProcess() {
   if (!InferShapeDone()) {
-    auto ret = (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->InferShape(in_tensors_, out_tensors_);
+    std::vector<TensorC *> inputs;
+    std::vector<TensorC *> outputs;
+    if (InputTensor2TensorC(in_tensors_, &inputs) != RET_OK || OutputTensor2TensorC(out_tensors_, &outputs) != RET_OK) {
+      op_parameter_->infer_flag_ = false;
+      MS_LOG(ERROR) << "InferShape fail!";
+      return RET_ERROR;
+    }
+    auto infer_shape_func = InferManager::GetInstance()->GetInferShapeFunc(op_parameter_->type_);
+    auto ret = infer_shape_func(static_cast<TensorC **>(inputs.data()), inputs.size(), outputs.data(), outputs.size(),
+                                op_parameter_);
     if (ret != RET_OK) {
-      (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->set_infer_flag(false);
+      op_parameter_->infer_flag_ = false;
       MS_LOG(ERROR) << "InferShape fail!";
       return ret;
     }
-    (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->set_infer_flag(true);
+    op_parameter_->infer_flag_ = true;
 
     // if infershape func is called in runtime stage, we should malloc memory and set shape info for outputs of sub
     // kernels here.

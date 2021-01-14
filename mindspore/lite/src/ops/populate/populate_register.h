@@ -21,7 +21,6 @@
 #include "schema/model_generated.h"
 #include "schema/model_v0_generated.h"
 #include "nnacl/op_base.h"
-#include "src/ops/primitive_c.h"
 #include "src/common/common.h"
 #include "src/common/prim_util.h"
 
@@ -33,17 +32,6 @@ class PopulateRegistry {
   static PopulateRegistry *GetInstance() {
     static PopulateRegistry registry;
     return &registry;
-  }
-
-  void InsertParameterMap(schema::PrimitiveType type, ParameterCreator creator) { parameter_creators[type] = creator; }
-
-  ParameterCreator GetParameterCreator(schema::PrimitiveType type) {
-    if (parameter_creators.find(type) != parameter_creators.end()) {
-      return parameter_creators[type];
-    } else {
-      MS_LOG(ERROR) << "Unsupported parameter type in Create : " << schema::EnumNamePrimitiveType(type);
-      return nullptr;
-    }
   }
 
   void InsertParameterMap(int type, ParameterGen creator, int version) {
@@ -66,16 +54,12 @@ class PopulateRegistry {
   }
 
  protected:
-  std::map<schema::PrimitiveType, ParameterCreator> parameter_creators;
   // key:type * 10 + schema_version
   std::map<int, ParameterGen> parameters_;
 };
 
 class Registry {
  public:
-  Registry(schema::PrimitiveType primitive_type, ParameterCreator creator) {
-    PopulateRegistry::GetInstance()->InsertParameterMap(primitive_type, creator);
-  }
   Registry(int primitive_type, ParameterGen creator, int version) {
     PopulateRegistry::GetInstance()->InsertParameterMap(primitive_type, creator, version);
   }

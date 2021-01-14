@@ -136,9 +136,8 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node, bool *infer_shape_i
     return RET_ERROR;
   }
   g_op_parameters[node->output_indices_.at(0)] = parameter;
-  auto infer_shape_func = InferManager::GetInstance()->GetInferShapeFunc(parameter->type_);
   parameter->infer_flag_ = !(*infer_shape_interrupt);
-  auto ret = KernelInferShape(inputs, &outputs, parameter, infer_shape_func);
+  auto ret = KernelInferShape(inputs, &outputs, parameter);
   if (ret == RET_INFER_INVALID) {
     parameter->infer_flag_ = false;
     *infer_shape_interrupt = true;

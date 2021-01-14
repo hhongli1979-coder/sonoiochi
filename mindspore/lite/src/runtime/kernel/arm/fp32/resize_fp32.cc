@@ -183,7 +183,7 @@ int ResizeCPUKernel::RunImpl(int task_id) {
       break;
     }
     case static_cast<int>(schema::ResizeMethod_NEAREST): {
-      if (in_tensors_.size() == lite::kDoubleNum && !const_shape_) {
+      if (in_tensors_.size() == 2 && !const_shape_) {
         auto out_shape = in_tensors_.at(1);
         auto data = reinterpret_cast<int32_t *>(out_shape->MutableData());
         if (data == nullptr) {

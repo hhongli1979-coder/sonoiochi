@@ -120,9 +120,8 @@ int SubGraphKernel::ReSize(bool is_interrupt) {
       output->FreeData();
     }
     parameter->infer_flag_ = !is_interrupt;
-    auto infer_shape_func = lite::InferManager::GetInstance()->GetInferShapeFunc(op_parameter_->type_);
 
-    auto ret = lite::KernelInferShape(inputs, &outputs, parameter, infer_shape_func);
+    auto ret = lite::KernelInferShape(inputs, &outputs, parameter);
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape shouldn't be done before runtime, type:"
                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(kernel->Type()))

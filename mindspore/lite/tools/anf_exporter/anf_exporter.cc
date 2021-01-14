@@ -24,7 +24,6 @@
 #include "abstract/abstract_value.h"
 #include "c_ops/quantd_type_cast.h"
 #include "tools/converter/quant_param_holder.h"
-#include "src/ops/quant_dtype_cast.h"
 #include "ir/primitive.h"
 #include "src/tensor.h"
 #include "src/param_value_lite.h"
@@ -177,10 +176,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
     if (primitive->name() != kNameQuantDTypeCast) {
       first_tensor_output->dataType = kNumberTypeInt8;
     } else {
-      MS_ASSERT(utils::isa<std::shared_ptr<QuantDTypeCast>>(primitive));
-      auto primc = utils::cast<std::shared_ptr<QuantDTypeCast>>(primitive);
-      MS_ASSERT(primc != nullptr);
-      if (primc->GetDstT() != kNumberTypeFloat32) {
+      if (primitive->cast<std::shared_ptr<mindspore::QuantDTypeCast>>()->get_dst_t() != kNumberTypeFloat32) {
         first_tensor_output->dataType = kNumberTypeInt8;
       }
     }
