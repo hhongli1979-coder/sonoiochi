@@ -273,12 +273,6 @@ bool PsCacheManager::IncreaseStep() {
     return false;
   }
   data_step_++;
-  set_current_graph_step();
-  if (graph_running_step_ > data_step_) {
-    MS_LOG(ERROR) << "The graph running step (" << graph_running_step_ << ") exceed the data step (" << data_step_
-                  << ").";
-    return false;
-  }
   return true;
 }
 
