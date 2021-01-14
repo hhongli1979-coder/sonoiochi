@@ -366,11 +366,10 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, const std::vector<string
   if (op_info != nullptr) {
     is_ref = op_info->is_ref();
   }
-  auto selected_kernel_info = AnfAlgo::GetSelectKernelBuildInfo(kernel_node);
   if (IsValueNode<tensor::Tensor>(real_input_node) &&
       AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) == kTypeUnknown) {
     builder->SetOutputsFormat(output_format);
-    std::vector<TypeId> output_type = {selected_kernel_info->GetInputDeviceType(input_index)};
+    std::vector<TypeId> output_type = {AnfAlgo::GetOutputInferDataType(real_input_node, 0)};
     builder->SetOutputsDeviceType(output_type);
     AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
     return;
