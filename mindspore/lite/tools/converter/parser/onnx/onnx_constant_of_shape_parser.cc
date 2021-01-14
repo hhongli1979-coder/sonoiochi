@@ -39,17 +39,14 @@ mindspore::PrimitiveC *OnnxConstantOfShapeParser::Parse(const onnx::GraphProto &
         case onnx::AttributeProto_AttributeType_FLOAT:
           data_type = OnnxModelParser::GetDataTypeFromOnnx(onnx::TensorProto_DataType_FLOAT);
           values.push_back(onnx_node_attr.f());
-          primitive_c->set_value(values);
           break;
         case onnx::AttributeProto_AttributeType_INT:
           data_type = OnnxModelParser::GetDataTypeFromOnnx(onnx::TensorProto_DataType_INT32);
           values.push_back(static_cast<float>(onnx_node_attr.i()));
-          primitive_c->set_value(values);
           break;
         case onnx::AttributeProto_AttributeType_TENSOR: {
           const auto &tensor = onnx_node_attr.t();
           auto ret = GetTensorDataFromOnnx(tensor, &values, &data_type);
-          primitive_c->set_value(values);
           if (ret != RET_OK) {
             MS_LOG(ERROR) << "get data from tensor failed";
             return nullptr;
@@ -61,6 +58,10 @@ mindspore::PrimitiveC *OnnxConstantOfShapeParser::Parse(const onnx::GraphProto &
       }
     }
   }
+  if (values.empty()) {
+    values = {0};
+  }
+  primitive_c->set_value(values);
   primitive_c->set_data_type((int64_t)data_type);
 
   return primitive_c;
