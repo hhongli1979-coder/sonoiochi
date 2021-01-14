@@ -184,6 +184,13 @@ inline bool IsParam(const AnfNodePtr &node) {
   return false;
 }
 
+inline bool IsLoad(const AnfNodePtr &node) {
+  if (node == nullptr || !node->isa<CNode>()) {
+    return false;
+  }
+  return IsPrimitiveCNode(node, prim::kPrimLoad);
+}
+
 // Check if CNode Input 0 is Func Graph
 inline bool IsCNodeGraph(const AnfNodePtr &node) {
   if (node == nullptr || !node->isa<CNode>()) {
