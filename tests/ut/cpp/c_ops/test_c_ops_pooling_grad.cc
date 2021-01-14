@@ -34,7 +34,7 @@ class TestPoolingGrad : public UT::Common {
 TEST_F(TestPoolingGrad, test_cops_pooling_grad1) {
   auto pooling_grad = std::make_shared<PoolingGrad>();
   pooling_grad->Init(MAX_POOLING, std::vector<int64_t>{1, 1}, std::vector<int64_t>{1, 1}, VALID,
-  std::vector<int64_t>{1, 1, 1, 1}, FLOOR, NCHW, false);
+                     std::vector<int64_t>{1, 1, 1, 1}, FLOOR, NCHW, false);
   EXPECT_EQ(pooling_grad->get_pool_mode(), MAX_POOLING);
   EXPECT_EQ(pooling_grad->get_window(), std::vector<int64_t>{1, 1});
   EXPECT_EQ(pooling_grad->get_pad_mode(), VALID);
