@@ -43,7 +43,9 @@ py::object TensorToPyData(const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->NeedWait()) {
     py::gil_scoped_release release;
+    MS_LOG(INFO) << "tensor:" << tensor->id() << " wait";
     tensor->Wait();
+    MS_LOG(INFO) << "tensor:" << tensor->id() << " end wait";
   }
   py::tuple v(1);
   v[0] = tensor;

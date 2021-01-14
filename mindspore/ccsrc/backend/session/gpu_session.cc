@@ -391,6 +391,7 @@ void UpdateTensorWaitStatus(const std::vector<tensor::TensorPtr> &tensorVect, vo
   device::gpu::GPUDeviceManager::GetInstance().SyncStream(stream_ptr);
   for (auto &tensor : tensorVect) {
     tensor->SetNeedWait(false);
+    MS_LOG(INFO) << "update wait false for tensor:" << tensor->id();
   }
   MS_LOG(INFO) << "End update wait status";
 }
