@@ -47,7 +47,12 @@ const AnfNodePtr ConvActivationFusion::Process(const FuncGraphPtr &func_graph, c
     return nullptr;
   }
   auto act_prim = GetValueNode<std::shared_ptr<mindspore::Activation>>(act_node->input(0));
-  MS_ASSERT(act_prim != nullptr);
+  if (act_prim == nullptr ||
+      (act_prim->GetAttr(kActivationType) != nullptr && act_prim->get_activation_type() != mindspore::RELU &&
+       act_prim->get_activation_type() != mindspore::RELU6)) {
+    return nullptr;
+  }
+
   AnfNodePtr pre_node = act_node->input(1);
   if (CheckIfAnfNodeIsNull(pre_node) != lite::RET_OK) {
     return nullptr;
@@ -62,14 +67,12 @@ const AnfNodePtr ConvActivationFusion::Process(const FuncGraphPtr &func_graph, c
       auto primc = GetValueNode<std::shared_ptr<mindspore::Conv2DFusion>>(conv_node->input(0));
       MS_ASSERT(primc != nullptr);
       if (primc->GetAttr(kActivationType) != nullptr && primc->get_activation_type() == mindspore::NO_ACTIVATION) {
-        if (act_prim->GetAttr(kActivationType) != nullptr && act_prim->get_activation_type() == mindspore::RELU) {
+        if (act_prim->get_activation_type() == mindspore::RELU) {
           primc->set_activation_type(mindspore::RELU);
-          return pre_node;
-        } else if (act_prim->GetAttr(kActivationType) != nullptr &&
-                   act_prim->get_activation_type() == mindspore::RELU6) {
+        } else {
           primc->set_activation_type(mindspore::RELU6);
-          return pre_node;
         }
+        return pre_node;
       }
     } else {
       MS_LOG(ERROR) << "conv activation pass match only conv2d or depthwise_conv2d ";
