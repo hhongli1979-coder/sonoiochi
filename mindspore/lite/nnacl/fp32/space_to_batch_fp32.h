@@ -33,9 +33,6 @@ typedef struct SpaceToBatchParameter {
   // other parameter
   bool need_paddings_;
   int m_;
-  int block_shape_[8];
-  int block_shape_size_;
-  int padding_size_;
 } SpaceToBatchParameter;
 #ifdef __cplusplus
 extern "C" {

@@ -37,10 +37,10 @@ mindspore::PrimitiveC *CaffePowerParser::Parse(const caffe::LayerParameter &prot
       power = powerParam.power();
     }
     if (powerParam.has_scale()) {
-      power = powerParam.scale();
+      scale = powerParam.scale();
     }
     if (powerParam.has_shift()) {
-      power = powerParam.shift();
+      shift = powerParam.shift();
     }
   }
   primitive_c->set_power(power);

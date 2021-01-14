@@ -47,11 +47,10 @@ OpParameter *PopulateSpaceToBatchParameter(const void *prim) {
   }
   memcpy(space_batch_param->paddings_, (paddings->data()), paddings->size() * sizeof(int));
 
-  space_batch_param->block_shape_size_ = space_to_batch_prim->blockShape()->size();
-  for (int i = 0; i < space_batch_param->block_shape_size_; i++) {
-    space_batch_param->block_shape_[i] = space_to_batch_prim->blockShape()->data()[i];
+  space_batch_param->m_ = space_to_batch_prim->blockShape()->size();
+  for (int i = 0; i < space_batch_param->m_; i++) {
+    space_batch_param->block_sizes_[i] = space_to_batch_prim->blockShape()->data()[i];
   }
-  space_batch_param->padding_size_ = space_to_batch_prim->paddings()->size();
 
   return reinterpret_cast<OpParameter *>(space_batch_param);
 }
