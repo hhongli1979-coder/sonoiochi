@@ -547,7 +547,6 @@ class ReluTanhSoftmax(Cell):
 
 
 # assert None
-@pytest.mark.skip(reason="not supported yet")
 def test_mixed_precision_multiple_cells_01():
     context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
     x = np.random.randn(1, 3, 28, 28).astype(np.float32)
@@ -561,9 +560,9 @@ def test_mixed_precision_multiple_cells_01():
         content = read_file()
         cast_num = re.findall('Cast', content)
         assert len(cast_num) == 1
-        assert re.search(r'%0\(.*\) = Cast\(%para1.*, Float16\)', content)
-        assert re.search(r'Softmax\(%0\)', content)
-        assert re.search(r'Tanh\(%0\)', content)
+        assert re.search(r'%1\(.*\) = Cast\(%para1.*, Float16\)', content)
+        assert re.search(r'Softmax\(%1\)', content)
+        assert re.search(r'Tanh\(%1\)', content)
         assert re.search(r'ReLU\(%para1.*\)', content)
 
 
@@ -593,7 +592,6 @@ class BnReluSigmoidAdd(Cell):
 
 
 # assert None
-@pytest.mark.skip(reason="not supported yet")
 def test_mixed_precision_construct_graph_01():
     context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
     x = np.random.randn(3, 32, 28, 28).astype(np.float16)
@@ -606,8 +604,8 @@ def test_mixed_precision_construct_graph_01():
         cast_num = re.findall('Cast', content)
         assert len(cast_num) == 3
         assert re.search(r'%0\(.*\) = Cast\(%para1.*, Float32\)', content)
-        assert re.search(r'%3\(.*\) = Cast\(%2, Float16\)', content)
-        assert re.search(r'%5\(.*\) = Cast\(%4, Float32\)', content)
+        assert re.search(r'%5\(.*\) = Cast\(%3, Float16\)', content)
+        assert re.search(r'%7\(.*\) = Cast\(%6, Float32\)', content)
 
 
 class MixControlNet(Cell):
