@@ -1265,7 +1265,8 @@ bool AutoMonad(const FuncGraphPtr &func_graph) {
   // Execute auto-monad conversion on top graph.
   AutoMonadConverter::Handle(func_graph, true);
   // Convert used sub-graphs.
-  for (auto &fg : func_graph->func_graphs_used_total()) {
+  auto fg_used_total = func_graph->func_graphs_used_total();
+  for (auto &fg : fg_used_total) {
     auto top_flag = fg->has_flag(mindspore::kBackPropEntry);
     if (fg->stage() != -1) {
       top_flag = true;
