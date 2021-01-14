@@ -17,7 +17,6 @@
 #include "src/ops/populate/layer_norm_populate.h"
 #include "nnacl/layer_norm_parameter.h"
 #include <cstdint>
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 namespace mindspore {
 namespace lite {

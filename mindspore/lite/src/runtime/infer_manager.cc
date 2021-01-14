@@ -182,7 +182,7 @@ void TensorListC2TensorList(TensorListC *src, TensorList *dst) {
 }
 
 int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite::Tensor *> *outputs,
-                     OpParameter *parameter, InferShape infer_shape_func) {
+                     OpParameter *parameter) {
   std::vector<TensorC *> in_tensors;
   std::vector<TensorC *> out_tensors;
 
@@ -231,6 +231,7 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite
     FreeAllTensorC(&out_tensors);
     return RET_ERROR;
   }
+  auto infer_shape_func = InferManager::GetInstance()->GetInferShapeFunc(parameter->type_);
   ret = infer_shape_func(static_cast<TensorC **>(in_tensors.data()), in_tensors.size(), out_tensors.data(),
                          out_tensors.size(), parameter);
 

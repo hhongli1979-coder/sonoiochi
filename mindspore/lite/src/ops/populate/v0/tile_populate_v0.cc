@@ -39,7 +39,7 @@ OpParameter *PopulateTileParameter(const void *prim) {
 #else
   auto dims = tile_prim->dims();
   auto multiples = tile_prim->multiples();
-  for (size_t i = 0; i < kDimension_4d; ++i) {
+  for (size_t i = 0; i < 4; ++i) {
     tile_param->multiples_[i] = 1;
   }
   if (dims->size() != 0 && multiples->size() != 0) {

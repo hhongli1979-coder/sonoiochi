@@ -192,13 +192,7 @@ STATUS InferShapePass::Run(MetaGraphT *graph) {
       return RET_ERROR;
     }
     parameter->infer_flag_ = !infer_shape_interrupt;
-    auto infer_shape_func = lite::InferManager::GetInstance()->GetInferShapeFunc(prim->value_type());
-    if (infer_shape_func == nullptr) {
-      fbb.Clear();
-      MS_LOG(ERROR) << "infershape func get nullptr.";
-      return RET_ERROR;
-    }
-    auto ret = KernelInferShape(input_tensors, &output_tensors, parameter, infer_shape_func);
+    auto ret = KernelInferShape(input_tensors, &output_tensors, parameter);
     fbb.Clear();
     free(parameter);
     MS_LOG(DEBUG) << "cur node:" << node->name;

@@ -42,8 +42,8 @@ using mindspore::schema::PrimitiveType_SubFusion;
 namespace mindspore::kernel {
 int ArithmeticNPUKernel::IsSupport(const std::vector<lite::Tensor *> &inputs,
                                    const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter) {
-  if (primitive_->Type() == PrimitiveType_MulFusion || primitive_->Type() == PrimitiveType_DivFusion ||
-      primitive_->Type() == PrimitiveType_AddFusion || primitive_->Type() == PrimitiveType_SubFusion) {
+  if (opParameter->type_ == PrimitiveType_MulFusion || opParameter->type_ == PrimitiveType_DivFusion ||
+      opParameter->type_ == PrimitiveType_AddFusion || opParameter->type_ == PrimitiveType_SubFusion) {
     if (inputs[0]->shape() != inputs[1]->shape()) {
       MS_LOG(WARNING) << name_ << " for the two inputs, the corresponding dimensions must have the same value."
                       << " shape 1 is:" << inputs[0]->shape() << " shape 2 is:" << inputs[1]->shape();
@@ -69,7 +69,7 @@ int ArithmeticNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &inputs,
                                       const std::vector<lite::Tensor *> &outputs,
                                       const std::vector<ge::Operator *> &npu_inputs) {
   ge::Operator *op = nullptr;
-  switch (primitive_->Type()) {
+  switch (op_parameter_->type_) {
     case PrimitiveType_MulFusion:
       op = CreateOperator<hiai::op::Mul>(npu_inputs, name_);
       break;
@@ -121,7 +121,7 @@ int ArithmeticNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &inputs,
 
     default:
       MS_LOG(ERROR) << "Unsupported primitive type:"
-                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(primitive_->Type()));
+                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(op_parameter_->type_));
       return RET_ERROR;
   }
   if (op == nullptr) {
