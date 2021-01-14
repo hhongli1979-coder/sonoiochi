@@ -1326,8 +1326,6 @@ def use_build_train_network_check_cast_num(network, level, inputs, label, cast_n
     return out_me
 
 
-# assert 23 == 16
-@pytest.mark.skip(reason="not supported yet")
 def test_auto_mixed_precision_train_prelunet():
     context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
     clean_all_ir_files('./')
