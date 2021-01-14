@@ -30,6 +30,7 @@ mindspore::PrimitiveC *OnnxAvgPoolParser::Parse(const onnx::GraphProto &onnx_gra
   }
 
   primitive_c->set_format(mindspore::Format::NCHW);
+  primitive_c->set_pad_mode(mindspore::PadMode::PAD);
   mindspore::RoundMode roundMode = mindspore::RoundMode::FLOOR;
   std::vector<int64_t> kernels;
   std::vector<int64_t> strides;
@@ -59,12 +60,10 @@ mindspore::PrimitiveC *OnnxAvgPoolParser::Parse(const onnx::GraphProto &onnx_gra
     }
     if (attribute_name == "pads") {
       if (onnx_node_attr.ints_size() == 4) {
-        primitive_c->set_pad_mode(mindspore::PadMode::PAD);
         pads.push_back(onnx_node_attr.ints(0));
         pads.push_back(onnx_node_attr.ints(2));
         pads.push_back(onnx_node_attr.ints(1));
         pads.push_back(onnx_node_attr.ints(3));
-        primitive_c->set_pad(pads);
       }
     }
     if (attribute_name == "ceil_mode") {
@@ -86,7 +85,10 @@ mindspore::PrimitiveC *OnnxAvgPoolParser::Parse(const onnx::GraphProto &onnx_gra
     strides.push_back(1);
   }
   primitive_c->set_strides(strides);
-
+  if (pads.empty()) {
+    pads = {0, 0, 0, 0};
+  }
+  primitive_c->set_pad(pads);
   if (onnx_node.op_type() == "GlobalAveragePool") {
     primitive_c->set_global(true);
   } else {
