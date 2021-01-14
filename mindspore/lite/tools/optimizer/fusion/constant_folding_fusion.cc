@@ -32,7 +32,6 @@
 #include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistry;
-using mindspore::lite::PrimitiveC;
 using mindspore::lite::Tensor;
 namespace mindspore::opt {
 namespace {

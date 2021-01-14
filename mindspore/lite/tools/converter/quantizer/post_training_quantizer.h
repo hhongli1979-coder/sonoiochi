@@ -24,6 +24,7 @@
 #include <cfloat>
 #include <map>
 #include <utility>
+#include "c_ops/primitive_c.h"
 #include "src/lite_session.h"
 #include "tools/converter/quantizer/quantizer.h"
 #include "tools/converter/converter.h"
@@ -109,9 +110,9 @@ class PostTrainingQuantizer : public Quantizer {
   STATUS QuantNode();
 
   STATUS DoQuantInput(double scale, int32_t zeropoint, struct MaxMin *max_min,
-                      const std::shared_ptr<PrimitiveC> &lite_primitive) const;
+                      const std::shared_ptr<mindspore::PrimitiveC> &lite_primitive) const;
   STATUS DoQuantOutput(double scale, int32_t zeropoint, struct MaxMin *max_min,
-                       const std::shared_ptr<PrimitiveC> &) const;
+                       const std::shared_ptr<mindspore::PrimitiveC> &) const;
 
   STATUS DoWeightQuant(const AnfNodePtr &weight, std::shared_ptr<PrimitiveC> primitive_c, bool perchannel) const;
 

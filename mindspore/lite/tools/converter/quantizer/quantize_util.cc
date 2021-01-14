@@ -25,15 +25,31 @@
 #include "src/common/utils.h"
 #include "abstract/abstract_value.h"
 #include "securec/include/securec.h"
+#include "c_ops/fusion/conv2d_fusion.h"
+#include "c_ops/fusion/conv2d_transpose_fusion.h"
+#include "c_ops/mat_mul.h"
+#include "c_ops/fusion/full_connection.h"
+#include "c_ops/fusion/add_fusion.h"
+#include "c_ops/fusion/mul_fusion.h"
+#include "c_ops/concat.h"
+#include "c_ops/split.h"
+#include "c_ops/tuple_get_item.h"
+#include "c_ops/reshape.h"
+#include "c_ops/crop.h"
+#include "c_ops/fusion/activation.h"
+#include "c_ops/transpose.h"
+#include "c_ops/eltwise.h"
+#include "c_ops/gather.h"
+#include "c_ops/fusion/layer_norm_fusion.h"
+#include "c_ops/fusion/max_pool_fusion.h"
+#include "c_ops/fusion/avg_pool_fusion.h"
 
 using std::string;
 using std::vector;
 
 namespace mindspore::lite::quant {
-const std::vector<schema::PrimitiveType> QuantStrategy::conv_types = {schema::PrimitiveType_Conv2DFusion,
-                                                                      schema::PrimitiveType_Conv2dTransposeFusion};
-const std::vector<schema::PrimitiveType> QuantStrategy::mul_types = {schema::PrimitiveType_MatMul,
-                                                                     schema::PrimitiveType_FullConnection};
+const std::vector<std::string> QuantStrategy::conv_types = {kNameConv2DFusion, kNameConv2dTransposeFusion};
+const std::vector<std::string> QuantStrategy::mul_types = {kNameMatMul, kNameFullConnection};
 QuantStrategy::QuantStrategy(size_t weightSize, size_t convWeightQuantChannelThreshold)
     : mWeightSize(weightSize), mConvWeightQuantChannelThreshold(convWeightQuantChannelThreshold) {}
 
@@ -44,7 +60,7 @@ bool QuantStrategy::CanConvOpQuantized(const CNodePtr &node) const {
     MS_LOG(ERROR) << "primitive_c is nullptr";
     return false;
   }
-  if (!IsContain(conv_types, (schema::PrimitiveType)primitive_c->Type())) {
+  if (!IsContain(conv_types, primitive_c->name())) {
     return false;
   }
   if (node->size() < 3) {
@@ -86,21 +102,16 @@ bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
   }
   auto cnode = std::dynamic_pointer_cast<CNode>(node);
   auto type = NodePrimitiveType(cnode);
-  static const std::vector<schema::PrimitiveType> int8OpList = {
-    schema::PrimitiveType_AddFusion,      schema::PrimitiveType_MulFusion,
-    schema::PrimitiveType_Concat,         schema::PrimitiveType_Split,
-    schema::PrimitiveType_TupleGetItem,   schema::PrimitiveType_Reshape,
-    schema::PrimitiveType_Conv2DFusion,   schema::PrimitiveType_Conv2dTransposeFusion,
-    schema::PrimitiveType_FullConnection, schema::PrimitiveType_MatMul,
-    schema::PrimitiveType_Crop,           schema::PrimitiveType_Activation,
-    schema::PrimitiveType_Transpose,      schema::PrimitiveType_Eltwise,
-    schema::PrimitiveType_Gather,         schema::PrimitiveType_LayerNormFusion,
-    schema::PrimitiveType_MaxPoolFusion,  schema::PrimitiveType_AvgPoolFusion,
+  static const std::vector<std::string> int8OpList = {
+    kNameAddFusion,      kNameMulFusion,     kNameConcat,       kNameSplit,
+    kNameTupleGetItem,   kNameReshape,       kNameConv2DFusion, kNameConv2dTransposeFusion,
+    kNameFullConnection, kNameMatMul,        kNameCrop,         kNameActivation,
+    kNameTranspose,      kNameEltwise,       kNameGather,       kNameLayerNormFusion,
+    kNameMaxPoolFusion,  kNameAvgPoolFusion,
   };
   bool contain = IsContain(int8OpList, type);
   if (!contain) {
-    MS_LOG(INFO) << "not quant, " << cnode->fullname_with_scope()
-                 << " of type: " << schema::EnumNamePrimitiveType(type);
+    MS_LOG(INFO) << "not quant, " << cnode->fullname_with_scope() << " of type: " << type;
   }
   return contain;
 }
@@ -113,7 +124,7 @@ bool QuantStrategy::CanMulOpQuantized(const CNodePtr &node) const {
     return false;
   }
 
-  if (!IsContain(mul_types, (schema::PrimitiveType)primitive_c->Type())) {
+  if (!IsContain(mul_types, primitive_c->name())) {
     return false;
   }
 
@@ -468,16 +479,16 @@ std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epoc
   return clusters_index;
 }
 
-schema::PrimitiveType NodePrimitiveType(const CNodePtr &cnode) {
+std::string NodePrimitiveType(const CNodePtr &cnode) {
   if (cnode == nullptr) {
     MS_LOG(ERROR) << "cnode is null";
-    return schema::PrimitiveType_NONE;
+    return "";
   }
   auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "primitive_c is null";
-    return schema::PrimitiveType_NONE;
+    return "";
   }
-  return (schema::PrimitiveType)primitive_c->Type();
+  return primitive_c->name();
 }
 }  // namespace mindspore::lite::quant

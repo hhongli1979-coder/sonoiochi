@@ -19,15 +19,12 @@
 
 #include <string>
 #include <vector>
+#include "include/errorcode.h"
 #include "include/model.h"
-#include "src/ops/primitive_c.h"
 #include "include/version.h"
 #include "schema/model_generated.h"
 #include "src/common/common.h"
 #include "src/common/version_manager.h"
-#ifndef PRIMITIVE_WRITEABLE
-#include "src/ops/ops_register.h"
-#endif
 #ifdef ENABLE_V0
 #include "schema/model_v0_generated.h"
 #endif

@@ -18,15 +18,13 @@
 #include <memory>
 #include <vector>
 #include "tools/converter/quantizer/quantize_util.h"
+#include "c_ops/gather.h"
+#include "c_ops/quantd_type_cast.h"
 
 namespace mindspore::lite::quant {
 ValueNodePtr NewQuantCastValueNode(int src_type, int dst_type, const std::vector<schema::QuantParamT> &quant_params) {
-  std::unique_ptr<schema::PrimitiveT> primitive = std::make_unique<schema::PrimitiveT>();
-  schema::QuantDTypeCastT quant_dtype_cast;
-  quant_dtype_cast.src_t = src_type;  // kNumberTypeInt8;
-  quant_dtype_cast.dst_t = dst_type;  // kNumberTypeFloat32;
-  primitive->value.Set(quant_dtype_cast);
-  auto primTValue = std::make_shared<PrimitiveC>(primitive.release());
+  auto prim_c = std::make_shared<mindspore::QuantDTypeCast>();
+  prim_c->Init(src_type, dst_type);
   auto quant_params_holder = std::make_shared<QuantParamHolder>();
   quant_params_holder->set_quant_type(schema::QuantType_PostTraining);
   for (auto &quant_param : quant_params) {
@@ -34,8 +32,8 @@ ValueNodePtr NewQuantCastValueNode(int src_type, int dst_type, const std::vector
     quant_params_holder->AddInputQuantParam(quant_params_in);
     quant_params_holder->AddOutputQuantParam(quant_params_in);
   }
-  primTValue->AddAttr("quant_params", quant_params_holder);
-  return NewValueNode(primTValue);
+  prim_c->AddAttr("quant_params", quant_params_holder);
+  return NewValueNode(prim_c);
 }
 
 STATUS QuantCast::Run(const FuncGraphPtr &graph) {
@@ -51,8 +49,7 @@ STATUS QuantCast::Run(const FuncGraphPtr &graph) {
     } else {
       curnode_quant_type = primitive_quant_param_holder->quant_type();
     }
-    auto op_type = (schema::PrimitiveType)primitive_c->Type();
-    if (op_type == schema::PrimitiveType_Gather) {
+    if (primitive_c->name() == kNameGather) {
       continue;
     }
     for (size_t i = 1; i < cnode->inputs().size(); i++) {

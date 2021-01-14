@@ -233,8 +233,7 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite
   }
   auto infer_shape_func = InferManager::GetInstance()->GetInferShapeFunc(parameter->type_);
   if (infer_shape_func == nullptr) {
-    MS_LOG(ERROR) << "Get infershape func failed! type:"
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type_));
+    MS_LOG(ERROR) << "Get infershape func failed! type:" << PrimitiveCurVersionTypeName(parameter->type_);
     return RET_ERROR;
   }
   ret = infer_shape_func(static_cast<TensorC **>(in_tensors.data()), in_tensors.size(), out_tensors.data(),

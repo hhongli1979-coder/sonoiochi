@@ -20,7 +20,7 @@
 #include <vector>
 #include <memory>
 #include <utility>
-#include "src/ops/primitive_c.h"
+#include "schema/inner/model_generated.h"
 #include "src/common/utils.h"
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
@@ -29,7 +29,6 @@
 #include "src/inner_context.h"
 #include "src/tensor.h"
 #include "include/errorcode.h"
-#include "schema/model_generated.h"
 #include "schema/model_v0_generated.h"
 
 static constexpr int kPerTensor = 1;
