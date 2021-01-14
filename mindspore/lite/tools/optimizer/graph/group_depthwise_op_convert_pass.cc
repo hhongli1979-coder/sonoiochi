@@ -74,6 +74,7 @@ bool GroupDepthwiseOpConvertPass::Run(const FuncGraphPtr &graph) {
       return true;
     }
     if (data_shape[3] == 1 || data_shape[3] != weight_shape[3]) {
+      conv2d_fusion->EraseAttr(isDepthWise);
       conv2d_fusion->set_group(static_cast<int64_t>(data_shape[3]));
       conv2d_fusion->set_in_channel(data_shape[3]);
       MS_ASSERT(conv_cnode->inputs().size() > kConvWeightIndex);
