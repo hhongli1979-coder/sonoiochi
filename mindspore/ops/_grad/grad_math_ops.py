@@ -910,7 +910,7 @@ def get_bprop_assign_add(self):
     """Grad definition for `AssignAdd` operation."""
 
     def bprop(x, y, u, out, dout):
-        return zeros_like(x), zeros_like(y), zeros_like(u)
+        return zeros_like(x), zeros_like(y), u
 
     return bprop
 
@@ -920,7 +920,7 @@ def get_bprop_assign_sub(self):
     """Grad definition for `AssignSub` operation."""
 
     def bprop(x, y, u, out, dout):
-        return zeros_like(x), zeros_like(y), zeros_like(u)
+        return zeros_like(x), zeros_like(y), u
 
     return bprop
 
