@@ -50,7 +50,6 @@ TEST_F(TestBNGradFp32, BNGradFp32) {
   ASSERT_NE(bn_param, nullptr);
 
   bn_param->epsilon_ = 1e-2;
-  bn_param->momentum_ = 0.1;
   const int batch = 2;
   const int channels = 3;
   const int height = 4;

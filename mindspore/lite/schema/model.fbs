@@ -76,7 +76,6 @@ union PrimitiveType {
     ScaleFusion,
     Reshape,
     Eltwise,
-    NetOutput,
     AddFusion,
     SubFusion,
     MatMul,

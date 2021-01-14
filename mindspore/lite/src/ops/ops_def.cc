@@ -149,7 +149,6 @@ OP_SCHEMA_DEF_END(BiasGrad)
 
 OP_SCHEMA_DEF(BNGrad)
 OP_ATTR(eps, float)
-OP_ATTR(momentum, float)
 OP_SCHEMA_DEF_END(BNGrad)
 
 OP_SCHEMA_DEF(Broadcast)
