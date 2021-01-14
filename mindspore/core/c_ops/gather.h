@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameGather = "Gather";
 class Gather : public PrimitiveC {
  public:
@@ -36,6 +37,7 @@ class Gather : public PrimitiveC {
 AbstractBasePtr GatherInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args);
 using PrimGatherPtr = std::shared_ptr<Gather>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_GATHER_H_

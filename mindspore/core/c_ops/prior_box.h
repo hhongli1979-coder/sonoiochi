@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNamePriorBox = "PriorBox";
 class PriorBox : public PrimitiveC {
  public:
@@ -62,6 +63,7 @@ class PriorBox : public PrimitiveC {
 AbstractBasePtr PriorBoxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args);
 using PrimPriorBoxPtr = std::shared_ptr<PriorBox>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_PRIOR_BOX_H_

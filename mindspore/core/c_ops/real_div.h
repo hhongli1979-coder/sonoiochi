@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameRealDiv = "RealDiv";
 class RealDiv : public PrimitiveC {
  public:
@@ -35,6 +36,7 @@ class RealDiv : public PrimitiveC {
 AbstractBasePtr RealDivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args);
 using PrimRealDivPtr = std::shared_ptr<RealDiv>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_REAL_DIV_H_

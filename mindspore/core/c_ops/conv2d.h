@@ -26,6 +26,7 @@
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 namespace mindspore {
+namespace cops {
 constexpr auto kNameConv2D = "Conv2D";
 class Conv2D : public PrimitiveC {
  public:
@@ -59,5 +60,6 @@ class Conv2D : public PrimitiveC {
 AbstractBasePtr Conv2dInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args);
 using PrimConv2dPtr = std::shared_ptr<Conv2D>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_CONV2D_H_

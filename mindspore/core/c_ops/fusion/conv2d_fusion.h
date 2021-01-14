@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameConv2DFusion = "Conv2DFusion";
 class Conv2DFusion : public Conv2D {
  public:
@@ -40,6 +41,7 @@ class Conv2DFusion : public Conv2D {
   std::vector<int64_t> get_pad_list() const;
   ActivationType get_activation_type() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_CONV2D_FUSION_H_

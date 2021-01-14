@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameCrop = "Crop";
 class Crop : public PrimitiveC {
  public:
@@ -39,6 +40,7 @@ class Crop : public PrimitiveC {
 AbstractBasePtr CropInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
 using PrimCrop = std::shared_ptr<Crop>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_CROP_H_

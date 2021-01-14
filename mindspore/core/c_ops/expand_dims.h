@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameExpandDims = "ExpandDims";
 class ExpandDims : public PrimitiveC {
  public:
@@ -34,6 +35,7 @@ class ExpandDims : public PrimitiveC {
 AbstractBasePtr ExpandDimsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args);
 using PrimExpandDims = std::shared_ptr<ExpandDims>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_EXPAND_DIMS_H_

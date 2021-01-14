@@ -24,5 +24,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameUnsortedSegmentSum, UnsortedSegmentSum);
+}  // namespace cops
 }  // namespace mindspore

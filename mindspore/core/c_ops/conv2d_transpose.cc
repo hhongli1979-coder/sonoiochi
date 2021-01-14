@@ -23,6 +23,7 @@
 #include "c_ops/conv2d_transpose.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::ShapePtr Conv2dTransposeInferShape(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) {
@@ -197,4 +198,5 @@ AbstractBasePtr Conv2dTransposeInfer(const abstract::AnalysisEnginePtr &, const 
 
 REGISTER_PRIMITIVE_EVAL_IMPL(Conv2dTranspose, prim::kPrimConv2DTranspose, Conv2dTransposeInfer);
 REGISTER_PRIMITIVE_C(kNameConv2dTranspose, Conv2dTranspose);
+}  // namespace cops
 }  // namespace mindspore

@@ -22,6 +22,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 void TensorListStack::Init(const int64_t num_elements, const int64_t element_dtype) {
   this->set_num_elements(num_elements);
   this->set_element_dtype(element_dtype);
@@ -108,4 +109,5 @@ AbstractBasePtr TensorListStackInfer(const abstract::AnalysisEnginePtr &, const 
 
 REGISTER_PRIMITIVE_EVAL_IMPL(TensorListStack, prim::kPrimTensorListStack, TensorListStackInfer);
 REGISTER_PRIMITIVE_C(kNameTensorListStack, TensorListStack);
+}  // namespace cops
 }  // namespace mindspore

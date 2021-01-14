@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kAlpha = "alpha";
 constexpr auto kActivationType = "activation_type";
 constexpr auto kAddress = "address";
@@ -228,5 +229,6 @@ const std::set<TypeId> all_types = {
 };
 
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::vector<AbstractBasePtr> &input_args);
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_OP_UTILS_H

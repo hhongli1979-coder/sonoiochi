@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameReduce = "Reduce";
 class Reduce : public PrimitiveC {
  public:
@@ -39,6 +40,7 @@ class Reduce : public PrimitiveC {
 AbstractBasePtr ReduceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args);
 using PrimReducePtr = std::shared_ptr<Reduce>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_REDUCE_H_

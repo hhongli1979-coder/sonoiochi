@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameConstantOfShape = "ConstantOfShape";
 class ConstantOfShape : public PrimitiveC {
  public:
@@ -39,6 +40,7 @@ class ConstantOfShape : public PrimitiveC {
 AbstractBasePtr ConstantOfShapeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args);
 using PrimConstantOfShapePtr = std::shared_ptr<ConstantOfShape>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_CONSTANT_OF_SHAPE_H_

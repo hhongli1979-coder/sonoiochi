@@ -17,6 +17,7 @@
 #include "c_ops/space_to_depth.h"
 
 namespace mindspore {
+namespace cops {
 void SpaceToDepth::Init(const int64_t block_size, const Format &format) {
   this->set_block_size(block_size);
   this->set_format(format);
@@ -42,4 +43,5 @@ Format SpaceToDepth::get_format() const {
   return Format(GetValue<int64_t>(value_ptr));
 }
 REGISTER_PRIMITIVE_C(kNameSpaceToDepth, SpaceToDepth);
+}  // namespace cops
 }  // namespace mindspore

@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameDepthWiseConv2DFusion = "DepthWiseConv2DFusion";
 class DepthWiseConv2DFusion : public DepthWiseConv2D {
  public:
@@ -34,6 +35,7 @@ class DepthWiseConv2DFusion : public DepthWiseConv2D {
   void set_activation_type(const ActivationType &activation_type);
   ActivationType get_activation_type() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_DEPTHWISE_CONV2D_FUSION_H_

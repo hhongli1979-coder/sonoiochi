@@ -22,6 +22,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void PadFusion::Init(const PaddingMode &padding_mode, const float constant_value) {
   this->set_padding_mode(padding_mode);
   this->set_constant_value(constant_value);
@@ -47,4 +48,5 @@ float PadFusion::get_constant_value() const {
 }
 
 REGISTER_PRIMITIVE_C(kNamePadFusion, PadFusion);
+}  // namespace cops
 }  // namespace mindspore

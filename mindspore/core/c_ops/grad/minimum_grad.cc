@@ -18,6 +18,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void MinimumGrad::Init(const bool grad_x, const bool grad_y) {
   set_grad_x(grad_x);
   set_grad_y(grad_y);
@@ -38,4 +39,5 @@ bool MinimumGrad::get_grad_y() const {
 }
 
 REGISTER_PRIMITIVE_C(kNameMinimumGrad, MinimumGrad);
+}  // namespace cops
 }  // namespace mindspore

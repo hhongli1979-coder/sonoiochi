@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLpNormalization = "LpNormalization";
 class LpNormalization : public PrimitiveC {
  public:
@@ -37,6 +38,7 @@ class LpNormalization : public PrimitiveC {
 };
 
 using PrimLpNormalizationPtr = std::shared_ptr<LpNormalization>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LP_NORMALIZATION_H_

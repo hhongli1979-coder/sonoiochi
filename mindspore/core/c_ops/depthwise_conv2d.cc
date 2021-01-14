@@ -24,6 +24,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 void DepthWiseConv2D::Init(const int64_t channel_multiplier, const std::vector<int64_t> &kernel_size,
                            const int64_t mode, const PadMode &pad_mode, const std::vector<int64_t> &pad,
                            const std::vector<int64_t> &stride, const std::vector<int64_t> &dilation,
@@ -221,4 +222,5 @@ AbstractBasePtr DepthWiseConv2DInfer(const abstract::AnalysisEnginePtr &, const 
                                                     DepthWiseConv2DInferShape(primitive, input_args)->shape());
 }
 REGISTER_PRIMITIVE_C(kNameDepthWiseConv2D, DepthWiseConv2D);
+}  // namespace cops
 }  // namespace mindspore

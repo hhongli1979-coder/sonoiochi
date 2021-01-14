@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameReshape = "Reshape";
 class Reshape : public PrimitiveC {
  public:
@@ -37,6 +38,7 @@ class Reshape : public PrimitiveC {
 AbstractBasePtr ReshapeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args);
 using PrimReshapePtr = std::shared_ptr<Reshape>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_RESHAPE_H_

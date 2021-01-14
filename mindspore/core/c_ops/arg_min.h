@@ -26,6 +26,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameArgMin = "ArgMin";
 class ArgMin : public PrimitiveC {
  public:
@@ -42,6 +43,7 @@ class ArgMin : public PrimitiveC {
 AbstractBasePtr ArgMinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args);
 using PrimArgMin = std::shared_ptr<ArgMin>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ARG_MIN_H_

@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLogicalNot = "LogicalNot";
 class LogicalNot : public PrimitiveC {
  public:
@@ -35,6 +36,7 @@ class LogicalNot : public PrimitiveC {
 AbstractBasePtr LogicalNotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args);
 using PrimLogicalNotPtr = std::shared_ptr<LogicalNot>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LOGICAL_NOT_H_

@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 class TestTopK : public UT::Common {
  public:
   TestTopK() {}
@@ -79,4 +80,5 @@ TEST_F(TestTopK, test_topk) {
   MS_EXCEPTION_IF_NULL(data_type2);
   EXPECT_EQ(data_type2->type_id(), kNumberTypeInt32);
 }
+}  // namespace cops
 }  // namespace mindspore

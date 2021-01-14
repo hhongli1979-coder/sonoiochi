@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameConv2dTransposeFusion = "Conv2dTransposeFusion";
 class Conv2dTransposeFusion : public Conv2dTranspose {
  public:
@@ -41,6 +42,7 @@ class Conv2dTransposeFusion : public Conv2dTranspose {
   void set_activation_type(const ActivationType activation_type);
   ActivationType get_activation_type() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_CONV2D_TRANSPOSE_FUSION_H_

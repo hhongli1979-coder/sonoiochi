@@ -26,6 +26,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAvgPoolGrad = "AvgPoolGrad";
 class AvgPoolGrad : public PoolGrad {
  public:
@@ -33,6 +34,7 @@ class AvgPoolGrad : public PoolGrad {
   ~AvgPoolGrad() = default;
   MS_DECLARE_PARENT(AvgPoolGrad, PoolGrad);
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_MAXPOOL_GRAD_H_

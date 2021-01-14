@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameDropout = "Dropout";
 class Dropout : public PrimitiveC {
  public:
@@ -37,5 +38,6 @@ class Dropout : public PrimitiveC {
 AbstractBasePtr DropoutInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args);
 using PrimDropoutPtr = std::shared_ptr<Dropout>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_DROPOUT_H_

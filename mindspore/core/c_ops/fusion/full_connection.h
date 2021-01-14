@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameFullConnection = "FullConnection";
 class FullConnection : public PrimitiveC {
  public:
@@ -44,6 +45,7 @@ class FullConnection : public PrimitiveC {
 AbstractBasePtr FullConnectionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args);
 using PrimFullConnectionPtr = std::shared_ptr<FullConnection>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_FULL_CONNECTION_FUSION_H_

@@ -19,6 +19,7 @@
 #include "c_ops/l2_normalize.h"
 
 namespace mindspore {
+namespace cops {
 void L2Normalize::Init(const std::vector<int64_t> &axis, const float epsilon) {
   this->set_axis(axis);
   this->set_epsilon(epsilon);
@@ -60,4 +61,5 @@ AbstractBasePtr L2NormalizeInfer(const abstract::AnalysisEnginePtr &, const Prim
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(L2Normalize, prim::kPrimL2Normalize, L2NormalizeInfer);
 REGISTER_PRIMITIVE_C(kNameL2Normalize, L2Normalize);
+}  // namespace cops
 }  // namespace mindspore

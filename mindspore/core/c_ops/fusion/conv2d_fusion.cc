@@ -20,6 +20,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void Conv2DFusion::Init(int64_t in_channel, int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode,
                         const PadMode &pad_mode, const std::vector<int64_t> &pad, const std::vector<int64_t> &stride,
                         const std::vector<int64_t> &dilation, int64_t group, const Format &format,
@@ -57,4 +58,5 @@ ActivationType Conv2DFusion::get_activation_type() const {
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
 REGISTER_PRIMITIVE_C(kNameConv2DFusion, Conv2DFusion);
+}  // namespace cops
 }  // namespace mindspore

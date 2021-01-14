@@ -87,43 +87,7 @@ void DynamicKernel::InferShape() {
   // rebuild depend tensor map for gpu dynamic memory allocation.
   RebuildDependTensor();
 
-  auto input_size = AnfAlgo::GetInputTensorNum(cnode_ptr_);
-  for (size_t i = 0; i < input_size; ++i) {
-    auto input_with_index = AnfAlgo::GetPrevNodeOutput(cnode_ptr_, i);
-    auto real_input = input_with_index.first;
-    MS_EXCEPTION_IF_NULL(real_input);
-
-    auto ret = depend_tensor_map_.find(i);
-    if (ret != depend_tensor_map_.end()) {
-      auto tensor_ptr = ret->second;
-      MS_EXCEPTION_IF_NULL(tensor_ptr);
-      // sync data from device to host
-      tensor_ptr->data_sync();
-      real_input->abstract()->set_value(tensor_ptr);
-    }
-
-    auto cnode_input = cnode_ptr_->input(i + 1);
-    MS_EXCEPTION_IF_NULL(cnode_input);
-    if (AnfAlgo::CheckPrimitiveType(cnode_input, prim::kPrimTupleGetItem)) {
-      auto base_shape = real_input->Shape();
-      if (!base_shape->isa<abstract::TupleShape>()) {
-        MS_LOG(EXCEPTION) << "Node:" << cnode_ptr_->fullname_with_scope()
-                          << " input is a tuple_get_item but real input node shape is not a TupleShape";
-      }
-      auto tuple_ptr = base_shape->cast<abstract::TupleShapePtr>();
-      MS_EXCEPTION_IF_NULL(tuple_ptr);
-      auto tuple_get_item_index = AnfAlgo::GetTupleGetItemOutIndex(cnode_input->cast<CNodePtr>());
-      auto real_shape = tuple_ptr->shape().at(tuple_get_item_index);
-      auto abstract_tensor = cnode_input->abstract()->cast<abstract::AbstractTensorPtr>();
-      MS_EXCEPTION_IF_NULL(abstract_tensor);
-      args_spec_list.emplace_back(std::make_shared<abstract::AbstractTensor>(abstract_tensor->element(), real_shape));
-    } else if (cnode_input->isa<CNode>() && AnfAlgo::GetCNodeName(cnode_input) == prim::kPrimReshape->name()) {
-      args_spec_list.emplace_back(cnode_input->abstract());
-    } else {
-      args_spec_list.emplace_back(real_input->abstract());
-    }
-  }
-
+  opt::CreateAbstractBasePtrList(cnode_ptr_, depend_tensor_map_, &args_spec_list);
   auto eval_result = abstract::CppInferShape(primitive, args_spec_list);
   cnode_ptr_->set_abstract(eval_result);
 }

@@ -18,6 +18,7 @@
 #include "c_ops/broadcast_to.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
@@ -84,4 +85,5 @@ AbstractBasePtr BroadcastToInfer(const abstract::AnalysisEnginePtr &, const Prim
 
 REGISTER_PRIMITIVE_EVAL_IMPL(BroadcastTo, prim::kPrimBroadcastTo, BroadcastToInfer);
 REGISTER_PRIMITIVE_C(kNameBroadcastTo, BroadcastTo);
+}  // namespace cops
 }  // namespace mindspore

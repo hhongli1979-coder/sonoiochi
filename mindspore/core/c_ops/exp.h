@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameExp = "Exp";
 class Exp : public PrimitiveC {
  public:
@@ -38,6 +39,7 @@ class Exp : public PrimitiveC {
 AbstractBasePtr ExpInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args);
 using PrimExpPtr = std::shared_ptr<Exp>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_EXP_H_

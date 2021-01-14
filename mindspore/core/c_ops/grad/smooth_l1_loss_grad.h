@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameSmoothL1LossGrad = "SmoothL1LossGrad";
 class SmoothL1LossGrad : public PrimitiveC {
  public:
@@ -38,5 +39,6 @@ class SmoothL1LossGrad : public PrimitiveC {
 AbstractBasePtr SmoothL1LossGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args);
 using PrimSmoothL1LossGradPtr = std::shared_ptr<SmoothL1LossGrad>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_SMOOTH_L1_LOSS_GRAD_H_

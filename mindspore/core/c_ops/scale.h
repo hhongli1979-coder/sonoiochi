@@ -26,6 +26,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameScale = "Scale";
 class Scale : public PrimitiveC {
  public:
@@ -37,6 +38,7 @@ class Scale : public PrimitiveC {
   void set_axis(const int64_t axis);
   int64_t get_axis() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SCALE_H_

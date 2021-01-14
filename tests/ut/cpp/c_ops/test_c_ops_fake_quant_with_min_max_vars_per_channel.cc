@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 
 class TestFakeQuantWithMinMaxVarsPerChannel : public UT::Common {
  public:
@@ -67,4 +68,5 @@ TEST_F(TestFakeQuantWithMinMaxVarsPerChannel, test_cops_fake_quant_with_min_max_
   EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
 }
 
+}  // namespace cops
 }  // namespace mindspore

@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLayerNorm = "LayerNorm";
 class LayerNorm : public PrimitiveC {
  public:
@@ -38,6 +39,7 @@ class LayerNorm : public PrimitiveC {
   int64_t get_begin_params_axis() const;
   float get_epsilon() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LAYER_NORM_H_

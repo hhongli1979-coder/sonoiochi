@@ -20,6 +20,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 void BatchToSpace::Init(const std::vector<int64_t> &block_size, const std::vector<std::vector<int64_t>> &crops) {
   this->set_block_size(block_size);
   this->set_crops(crops);
@@ -76,4 +77,5 @@ AbstractBasePtr BatchToSpaceInfer(const abstract::AnalysisEnginePtr &, const Pri
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(BatchToSpace, prim::kPrimBatchToSpace, BatchToSpaceInfer);
 REGISTER_PRIMITIVE_C(kNameBatchToSpace, BatchToSpace);
+}  // namespace cops
 }  // namespace mindspore

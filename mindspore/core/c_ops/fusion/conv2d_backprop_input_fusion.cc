@@ -21,6 +21,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void Conv2DBackpropInputFusion::Init(int64_t in_channel, int64_t out_channel, const std::vector<int64_t> &kernel_size,
                                      int64_t mode, const PadMode &pad_mode, const std::vector<int64_t> &pad,
                                      const std::vector<int64_t> &stride, const std::vector<int64_t> &dilation,
@@ -57,4 +58,5 @@ ActivationType Conv2DBackpropInputFusion::get_activation_type() const {
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
 REGISTER_PRIMITIVE_C(kNameConv2DBackpropInputFusion, Conv2DBackpropInputFusion);
+}  // namespace cops
 }  // namespace mindspore

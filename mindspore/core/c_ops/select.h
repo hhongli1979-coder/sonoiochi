@@ -29,6 +29,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameSelect = "Select";
 class Select : public PrimitiveC {
  public:
@@ -37,6 +38,7 @@ class Select : public PrimitiveC {
   MS_DECLARE_PARENT(Select, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SELECT_H_

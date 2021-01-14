@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameSquare = "Square";
 class Square : public PrimitiveC {
  public:
@@ -29,6 +30,7 @@ class Square : public PrimitiveC {
   MS_DECLARE_PARENT(Square, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SQUARE_H_

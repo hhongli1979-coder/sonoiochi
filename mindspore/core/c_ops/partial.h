@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNamePartial = "Partial";
 class Partial : public PrimitiveC {
  public:
@@ -29,6 +30,7 @@ class Partial : public PrimitiveC {
   MS_DECLARE_PARENT(Partial, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_PARTIAL_H_

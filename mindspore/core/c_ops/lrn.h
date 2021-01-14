@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLrn = "Lrn";
 class Lrn : public PrimitiveC {
  public:
@@ -47,5 +48,6 @@ class Lrn : public PrimitiveC {
 AbstractBasePtr LrnInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args);
 using PrimLrn = std::shared_ptr<Lrn>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_LRN_H_

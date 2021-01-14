@@ -17,6 +17,7 @@
 #include "c_ops/stack.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::AbstractBasePtr StackInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -82,4 +83,5 @@ AbstractBasePtr StackInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
 
 REGISTER_PRIMITIVE_EVAL_IMPL(Stack, prim::kPrimStack, StackInfer);
 REGISTER_PRIMITIVE_C(kNameStack, Stack);
+}  // namespace cops
 }  // namespace mindspore

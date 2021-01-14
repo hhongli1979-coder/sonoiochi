@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameApplyMomentum = "ApplyMomentum";
 class ApplyMomentum : public PrimitiveC {
  public:
@@ -43,6 +44,7 @@ class ApplyMomentum : public PrimitiveC {
 AbstractBasePtr ApplyMomentumInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args);
 using PrimApplyMomentumPtr = std::shared_ptr<ApplyMomentum>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_APPLY_MOMENTUM_H_

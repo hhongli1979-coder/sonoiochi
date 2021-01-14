@@ -20,6 +20,7 @@
 #include "c_ops/cos.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -51,4 +52,5 @@ AbstractBasePtr CosInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Cos, prim::kPrimScalarCos, CosInfer);
 REGISTER_PRIMITIVE_C(kNameCos, Cos);
+}  // namespace cops
 }  // namespace mindspore

@@ -21,6 +21,7 @@
 #include "abstract/dshape.h"
 #include "utils/tensor_construct_utils.h"
 namespace mindspore {
+namespace cops {
 class TestFftImag : public UT::Common {
  public:
   TestFftImag() {}
@@ -54,4 +55,5 @@ TEST_F(TestFftImag, test_cops_fftimag) {
   EXPECT_EQ(shape_vec[1], 3);
 }
 
+}  // namespace cops
 }  // namespace mindspore

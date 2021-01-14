@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 void Dropout::Init(const float ratio) { this->set_ratio(ratio); }
 void Dropout::set_ratio(const float ratio) {
   CheckAndConvertUtils::CheckInRange<float>(kRatio, ratio, kIncludeRight, {0.0, 1.0}, this->name());
@@ -63,4 +64,5 @@ AbstractBasePtr DropoutInfer(const abstract::AnalysisEnginePtr &, const Primitiv
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Dropout, prim::kPrimDropout, DropoutInfer);
 REGISTER_PRIMITIVE_C(kNameDropout, Dropout);
+}  // namespace cops
 }  // namespace mindspore

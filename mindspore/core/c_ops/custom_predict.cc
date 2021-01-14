@@ -20,6 +20,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 void CustomPredict::Init(const int64_t output_num, const float weight_threshold) {
   this->set_output_num(output_num);
   this->set_weight_threshold(weight_threshold);
@@ -60,4 +61,5 @@ AbstractBasePtr CustomPredictInfer(const abstract::AnalysisEnginePtr &, const Pr
 
 REGISTER_PRIMITIVE_EVAL_IMPL(CustomPredict, prim::kPrimCustomPredict, CustomPredictInfer);
 REGISTER_PRIMITIVE_C(kNameCustomPredict, CustomPredict);
+}  // namespace cops
 }  // namespace mindspore

@@ -21,6 +21,7 @@
 #include "c_ops/asin.h"
 
 namespace mindspore {
+namespace cops {
 AbstractBasePtr AsinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -47,4 +48,5 @@ AbstractBasePtr AsinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Asin, prim::kPrimAsin, AsinInfer);
 REGISTER_PRIMITIVE_C(kNameAsin, Asin);
+}  // namespace cops
 }  // namespace mindspore

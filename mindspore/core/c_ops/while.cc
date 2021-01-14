@@ -21,6 +21,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 void While::Init(const int64_t cond_subgraph_index, const int64_t body_subgraph_index) {
   this->set_cond_subgraph_index(cond_subgraph_index);
   this->set_body_subgraph_index(body_subgraph_index);
@@ -60,4 +61,5 @@ AbstractBasePtr WhileInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
 
 REGISTER_PRIMITIVE_EVAL_IMPL(While, prim::kPrimWhile, WhileInfer);
 REGISTER_PRIMITIVE_C(kNameWhile, While);
+}  // namespace cops
 }  // namespace mindspore

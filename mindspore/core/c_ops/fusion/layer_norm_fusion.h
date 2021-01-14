@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLayerNormFusion = "LayerNormFusion";
 class LayerNormFusion : public LayerNorm {
  public:
@@ -39,6 +40,7 @@ class LayerNormFusion : public LayerNorm {
 AbstractBasePtr LayerNormFusionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args);
 using PrimLayerNormFusionPtr = std::shared_ptr<LayerNormFusion>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LAYER_NORM_FUSION_H_

@@ -24,6 +24,7 @@
 #include "abstract/abstract_value.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLog = "Log";
 class Log : public PrimitiveC {
  public:
@@ -34,5 +35,6 @@ class Log : public PrimitiveC {
 AbstractBasePtr LogInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args);
 using PrimLogPtr = std::shared_ptr<Log>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_LOG_H_

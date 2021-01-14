@@ -19,6 +19,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void SliceFusion::Init(const std::vector<int64_t> &axes) { this->set_axes(axes); }
 
 void SliceFusion::set_axes(const std::vector<int64_t> &axes) { this->AddAttr(kAxes, MakeValue(axes)); }
@@ -65,4 +66,5 @@ AbstractBasePtr SliceFusionInfer(const abstract::AnalysisEnginePtr &, const Prim
 
 REGISTER_PRIMITIVE_EVAL_IMPL(SliceFusion, prim::kPrimSliceFusion, SliceFusionInfer);
 REGISTER_PRIMITIVE_C(kNameSliceFusion, SliceFusion);
+}  // namespace cops
 }  // namespace mindspore

@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameSparseToDense = "SparseToDense";
 class SparseToDense : public PrimitiveC {
  public:
@@ -34,6 +35,7 @@ class SparseToDense : public PrimitiveC {
 AbstractBasePtr SparseToDenseInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args);
 using PrimSparseToDensePtr = std::shared_ptr<SparseToDense>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SPARSE_TO_DENSE_H_

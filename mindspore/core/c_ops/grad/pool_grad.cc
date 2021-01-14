@@ -18,6 +18,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void PoolGrad::Init(const std::vector<int64_t> &ksize, const std::vector<int64_t> &strides, const PadMode &padding,
                     const Format &data_format) {
   this->set_ksize(ksize);
@@ -60,4 +61,5 @@ Format PoolGrad::get_data_format() const {
   return Format(GetValue<int64_t>(value_ptr));
 }
 REGISTER_PRIMITIVE_C(kNamePoolGrad, PoolGrad);
+}  // namespace cops
 }  // namespace mindspore

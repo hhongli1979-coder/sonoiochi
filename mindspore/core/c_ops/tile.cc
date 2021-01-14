@@ -21,6 +21,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -72,4 +73,5 @@ AbstractBasePtr TileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
 
 REGISTER_PRIMITIVE_EVAL_IMPL(Tile, prim::kPrimTile, TileInfer);
 REGISTER_PRIMITIVE_C(kNameTile, Tile);
+}  // namespace cops
 }  // namespace mindspore

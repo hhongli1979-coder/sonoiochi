@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 class TestGather : public UT::Common {
  public:
   TestGather() {}
@@ -78,4 +79,5 @@ TEST_F(TestGather, test_gather) {
   EXPECT_EQ(shape_vec[0], 2);
   EXPECT_EQ(shape_vec[1], 2);
 }
+}  // namespace cops
 }  // namespace mindspore

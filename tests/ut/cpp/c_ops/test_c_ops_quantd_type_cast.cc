@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 
 class TestQuantDTypeCast : public UT::Common {
  public:
@@ -60,4 +61,5 @@ TEST_F(TestQuantDTypeCast, test_cops_quantd_type_cast1) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt64);
 }
 
+}  // namespace cops
 }  // namespace mindspore

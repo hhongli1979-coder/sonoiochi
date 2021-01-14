@@ -19,6 +19,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 void DetectionPostProcess::Init(const int64_t inputSize, const std::vector<float> &scale, const float NmsIouThreshold,
                                 const float NmsScoreThreshold, const int64_t MaxDetections,
                                 const int64_t DetectionsPerClass, const int64_t MaxClassesPerDetection,
@@ -161,4 +162,5 @@ AbstractBasePtr DetectionPostProcessInfer(const abstract::AnalysisEnginePtr &, c
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(DetectionPostProcess, prim::kPrimDetectionPostProcess, DetectionPostProcessInfer);
 REGISTER_PRIMITIVE_C(kNameDetectionPostProcess, DetectionPostProcess);
+}  // namespace cops
 }  // namespace mindspore

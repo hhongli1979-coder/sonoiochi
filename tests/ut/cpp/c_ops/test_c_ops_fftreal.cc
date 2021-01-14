@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 class TestFftReal : public UT::Common {
  public:
   TestFftReal() {}
@@ -56,4 +57,5 @@ TEST_F(TestFftReal, test_cops_fft_real1) {
   EXPECT_EQ(shape_vec[1], 3);
   EXPECT_EQ(shape_vec[2], 4);
 }
+}  // namespace cops
 }  // namespace mindspore

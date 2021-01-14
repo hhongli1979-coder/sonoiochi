@@ -22,6 +22,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameClip = "Clip";
 class Clip : public PrimitiveC {
  public:
@@ -36,6 +37,7 @@ class Clip : public PrimitiveC {
 };
 
 using PrimClipPtr = std::shared_ptr<Clip>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_CLIP_H_

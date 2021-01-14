@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameDivGrad = "DivGrad";
 class DivGrad : public PrimitiveC {
  public:
@@ -29,6 +30,7 @@ class DivGrad : public PrimitiveC {
   MS_DECLARE_PARENT(DivGrad, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_DIV_GRAD_H_

@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameOneHot = "OneHot";
 class OneHot : public PrimitiveC {
  public:
@@ -38,6 +39,7 @@ class OneHot : public PrimitiveC {
 AbstractBasePtr OneHotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args);
 using PrimOneHotPtr = std::shared_ptr<OneHot>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ONE_HOT_H_

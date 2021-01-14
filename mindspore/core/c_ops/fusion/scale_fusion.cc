@@ -19,6 +19,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void ScaleFusion::Init(const int64_t axis, const ActivationType &activation_type) {
   this->set_axis(axis);
   this->set_activation_type(activation_type);
@@ -35,4 +36,5 @@ ActivationType ScaleFusion::get_activation_type() const {
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
 REGISTER_PRIMITIVE_C(kNameScaleFusion, ScaleFusion);
+}  // namespace cops
 }  // namespace mindspore

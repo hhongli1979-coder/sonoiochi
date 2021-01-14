@@ -18,6 +18,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void Conv2dTransposeFusion::Init(int64_t in_channel, int64_t out_channel, const std::vector<int64_t> &kernel_size,
                                  int64_t mode, const PadMode &pad_mode, const std::vector<int64_t> &pad,
                                  const std::vector<int64_t> &stride, const std::vector<int64_t> &dilation,
@@ -64,4 +65,5 @@ ActivationType Conv2dTransposeFusion::get_activation_type() const {
 }
 
 REGISTER_PRIMITIVE_C(kNameConv2dTransposeFusion, Conv2dTransposeFusion);
+}  // namespace cops
 }  // namespace mindspore

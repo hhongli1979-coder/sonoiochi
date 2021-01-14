@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameTopKFusion = "TopKFusion";
 class TopKFusion : public TopK {
  public:
@@ -34,6 +35,7 @@ class TopKFusion : public TopK {
   int64_t get_axis() const;
   int64_t get_largest() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_TOPK_FUSION_H_

@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameEmbeddingLookup = "EmbeddingLookup";
 class EmbeddingLookup : public PrimitiveC {
  public:
@@ -38,6 +39,7 @@ class EmbeddingLookup : public PrimitiveC {
 AbstractBasePtr EmbeddingLookupInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args);
 using PrimEmbeddingLookupPtr = std::shared_ptr<EmbeddingLookup>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_EMBEDDING_LOOKUP_H_

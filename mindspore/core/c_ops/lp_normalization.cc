@@ -19,6 +19,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 void LpNormalization::Init(const int64_t axis, const int64_t p) {
   this->set_axis(axis);
   this->set_p(p);
@@ -38,4 +39,5 @@ int64_t LpNormalization::get_p() const {
   return GetValue<int64_t>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameLpNormalization, LpNormalization);
+}  // namespace cops
 }  // namespace mindspore

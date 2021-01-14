@@ -22,6 +22,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void ExpFusion::Init(const float base, const float scale, const float shift) {
   this->set_base(base);
   this->set_scale(scale);
@@ -48,4 +49,5 @@ float ExpFusion::get_shift() const {
 }
 
 REGISTER_PRIMITIVE_C(kNameExpFusion, ExpFusion);
+}  // namespace cops
 }  // namespace mindspore

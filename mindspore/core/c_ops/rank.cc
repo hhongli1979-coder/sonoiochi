@@ -17,6 +17,7 @@
 #include "c_ops/rank.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 TypePtr RankInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
@@ -36,4 +37,5 @@ AbstractBasePtr RankInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
 
 REGISTER_PRIMITIVE_EVAL_IMPL(Rank, prim::kPrimRank, RankInfer);
 REGISTER_PRIMITIVE_C(kNameRank, Rank);
+}  // namespace cops
 }  // namespace mindspore

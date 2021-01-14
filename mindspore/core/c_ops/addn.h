@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAddN = "AddN";
 class AddN : public PrimitiveC {
  public:
@@ -34,6 +35,7 @@ class AddN : public PrimitiveC {
 AbstractBasePtr AddNInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
 using PrimAddNPtr = std::shared_ptr<AddN>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ADDN_H_

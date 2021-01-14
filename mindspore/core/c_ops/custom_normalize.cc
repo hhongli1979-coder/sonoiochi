@@ -19,6 +19,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::ShapePtr CustomNormalizeInferShape(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) {
@@ -63,4 +64,5 @@ AbstractBasePtr CustomNormalizeInfer(const abstract::AnalysisEnginePtr &, const 
 
 REGISTER_PRIMITIVE_EVAL_IMPL(CustomNormalize, prim::kPrimCustomNormalize, CustomNormalizeInfer);
 REGISTER_PRIMITIVE_C(kNameCustomNormalize, CustomNormalize);
+}  // namespace cops
 }  // namespace mindspore

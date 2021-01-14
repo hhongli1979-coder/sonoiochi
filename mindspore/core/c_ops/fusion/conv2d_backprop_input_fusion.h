@@ -22,6 +22,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameConv2DBackpropInputFusion = "Conv2DBackpropInputFusion";
 class Conv2DBackpropInputFusion : public Conv2DBackpropInput {
  public:
@@ -37,6 +38,7 @@ class Conv2DBackpropInputFusion : public Conv2DBackpropInput {
   int64_t get_in_channel() const;
   ActivationType get_activation_type() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_CONV2D_BACKPROP_INPUT_FUSION_H_

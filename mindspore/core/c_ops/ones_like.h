@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameOnesLike = "OnesLike";
 class OnesLike : public PrimitiveC {
  public:
@@ -34,6 +35,7 @@ class OnesLike : public PrimitiveC {
 AbstractBasePtr OnesLikeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args);
 using PrimOnesLikePtr = std::shared_ptr<OnesLike>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ONES_LIKE_H_

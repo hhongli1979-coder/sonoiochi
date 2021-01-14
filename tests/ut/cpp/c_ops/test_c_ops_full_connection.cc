@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 class TestFullConnection : public UT::Common {
  public:
   TestFullConnection() {}
@@ -120,4 +121,5 @@ TEST_F(TestFullConnection, test_full_connection_3) {
   EXPECT_EQ(shape_vec[0], 2);
   EXPECT_EQ(shape_vec[1], 2);
 }
+}  // namespace cops
 }  // namespace mindspore

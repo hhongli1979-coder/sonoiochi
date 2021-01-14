@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameActivationGrad = "ActivationGrad";
 class ActivationGrad : public PrimitiveC {
  public:
@@ -38,6 +39,7 @@ class ActivationGrad : public PrimitiveC {
   ActivationType get_type() const;
   float get_alpha() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ACTIVATION_GRAD_H_

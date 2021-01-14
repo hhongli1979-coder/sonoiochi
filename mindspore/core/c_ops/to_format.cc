@@ -25,6 +25,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 
 void ToFormat::set_src_t(const int64_t src_t) { this->AddAttr(kSrcT, MakeValue(src_t)); }
 int64_t ToFormat::get_src_t() const {
@@ -43,4 +44,5 @@ void ToFormat::Init(const int64_t src_t, const int64_t dst_t) {
   this->set_dst_t(dst_t);
 }
 REGISTER_PRIMITIVE_C(kNameToFormat, ToFormat);
+}  // namespace cops
 }  // namespace mindspore

@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNamePad = "Pad";
 class Pad : public PrimitiveC {
  public:
@@ -39,6 +40,7 @@ class Pad : public PrimitiveC {
 AbstractBasePtr PadInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args);
 using PrimPadPtr = std::shared_ptr<Pad>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_PAD_H_

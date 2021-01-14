@@ -26,6 +26,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameUnsortedSegmentSum = "UnsortedSegmentSum";
 class UnsortedSegmentSum : public PrimitiveC {
  public:
@@ -36,6 +37,7 @@ class UnsortedSegmentSum : public PrimitiveC {
   MS_DECLARE_PARENT(UnsortedSegmentSum, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_UNSORTED_SEGMENT_SUM_H_

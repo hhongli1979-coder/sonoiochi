@@ -17,5 +17,7 @@
 #include "c_ops/not_equal.h"
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameNotEqual, NotEqual);
+}  // namespace cops
 }  // namespace mindspore

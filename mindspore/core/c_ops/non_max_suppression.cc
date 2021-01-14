@@ -19,6 +19,7 @@
 #include "c_ops/non_max_suppression.h"
 
 namespace mindspore {
+namespace cops {
 
 void NonMaxSuppression::set_center_point_box(const int64_t center_point_box) {
   AddAttr(kCenterPointBox, MakeValue(center_point_box));
@@ -41,4 +42,5 @@ AbstractBasePtr NonMaxSuppressionInfer(const abstract::AnalysisEnginePtr &, cons
 
 REGISTER_PRIMITIVE_EVAL_IMPL(NonMaxSuppression, prim::kPrimNonMaxSuppression, NonMaxSuppressionInfer);
 REGISTER_PRIMITIVE_C(kNameNonMaxSuppression, NonMaxSuppression);
+}  // namespace cops
 }  // namespace mindspore

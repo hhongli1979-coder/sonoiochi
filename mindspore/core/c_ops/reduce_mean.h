@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameReduceMean = "ReduceMean";
 class ReduceMean : public Reduce {
  public:
@@ -32,6 +33,7 @@ class ReduceMean : public Reduce {
   ~ReduceMean() = default;
   MS_DECLARE_PARENT(ReduceMean, Reduce);
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_REDUCE_MEAN_H_

@@ -26,6 +26,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameMaxPoolGrad = "MaxPoolGrad";
 class MaxPoolGrad : public PoolGrad {
  public:
@@ -33,6 +34,7 @@ class MaxPoolGrad : public PoolGrad {
   ~MaxPoolGrad() = default;
   MS_DECLARE_PARENT(MaxPoolGrad, PoolGrad);
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_MAXPOOL_GRAD_H_

@@ -20,6 +20,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void BNGrad::Init(const float eps, const float momentum) {
   this->set_eps(eps);
   this->set_momentum(momentum);
@@ -40,4 +41,5 @@ float BNGrad::get_momentum() const {
 }
 
 REGISTER_PRIMITIVE_C(kNameBNGrad, BNGrad);
+}  // namespace cops
 }  // namespace mindspore

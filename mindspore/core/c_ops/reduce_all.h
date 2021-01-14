@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameReduceAll = "ReduceAll";
 class ReduceAll : public Reduce {
  public:
@@ -32,6 +33,7 @@ class ReduceAll : public Reduce {
   ~ReduceAll() = default;
   MS_DECLARE_PARENT(ReduceAll, Reduce);
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_REDUCE_ALL_H_

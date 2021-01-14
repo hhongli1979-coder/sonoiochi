@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameGroupConv2DGradInput = "GroupConv2DGradInput";
 class GroupConv2DGradInput : public PrimitiveC {
  public:
@@ -67,6 +68,7 @@ class GroupConv2DGradInput : public PrimitiveC {
 AbstractBasePtr GroupConv2DGradInputInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                           const std::vector<AbstractBasePtr> &input_args);
 using PrimGroupConv2DGradInputPtr = std::shared_ptr<GroupConv2DGradInput>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_GROUP_CONV2D_GRAD_INPUT_H_

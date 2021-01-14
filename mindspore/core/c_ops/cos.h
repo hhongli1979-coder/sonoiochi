@@ -24,6 +24,7 @@
 #include "abstract/abstract_value.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameCos = "Cos";
 class Cos : public PrimitiveC {
  public:
@@ -35,5 +36,6 @@ class Cos : public PrimitiveC {
 AbstractBasePtr CosInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args);
 using PrimCos = std::shared_ptr<Cos>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_COS_H_

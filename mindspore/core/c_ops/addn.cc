@@ -23,6 +23,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 AbstractBasePtr AddNInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -65,4 +66,5 @@ AbstractBasePtr AddNInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
 
 REGISTER_PRIMITIVE_EVAL_IMPL(AddN, prim::kPrimAddN, AddNInfer);
 REGISTER_PRIMITIVE_C(kNameAddN, AddN);
+}  // namespace cops
 }  // namespace mindspore

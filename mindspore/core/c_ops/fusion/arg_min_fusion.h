@@ -22,6 +22,7 @@
 #include "c_ops/arg_min.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameArgMinFusion = "ArgMinFusion";
 class ArgMinFusion : public ArgMin {
  public:
@@ -38,6 +39,7 @@ class ArgMinFusion : public ArgMin {
 AbstractBasePtr ArgMinFusionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args);
 using PrimArgMinFusion = std::shared_ptr<ArgMinFusion>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ARGMINTOPKMAXVALUE_H_

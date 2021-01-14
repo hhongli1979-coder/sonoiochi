@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameSqrt = "Sqrt";
 class Sqrt : public PrimitiveC {
  public:
@@ -29,6 +30,7 @@ class Sqrt : public PrimitiveC {
   MS_DECLARE_PARENT(Sqrt, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SQRT_H_

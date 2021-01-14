@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameMaximumGrad = "MaximumGrad";
 class MaximumGrad : public PrimitiveC {
  public:
@@ -33,6 +34,7 @@ class MaximumGrad : public PrimitiveC {
   bool get_grad_x() const;
   bool get_grad_y() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_MAXIMUM_GRAD_H_

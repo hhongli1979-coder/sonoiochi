@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameShape = "Shape";
 class Shape : public PrimitiveC {
  public:
@@ -37,6 +38,7 @@ class Shape : public PrimitiveC {
 AbstractBasePtr ShapeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);
 using PrimShapePtr = std::shared_ptr<Shape>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SHAPE_H_
