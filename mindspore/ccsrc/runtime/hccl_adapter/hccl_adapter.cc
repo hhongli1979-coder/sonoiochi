@@ -25,9 +25,12 @@
 #include "utils/ms_utils.h"
 #include "runtime/hccl_adapter/converter.h"
 #include "runtime/hccl_adapter/hcom_graph_adaptor.h"
+#include "backend/session/anf_runtime_algorithm.h"
 
 static constexpr const char *kHcclOpsKernelInfoStore = "ops_kernel_info_hccl";
 static constexpr const char *kHcclDeployModeEnv = "DEPLOY_MODE";
+static constexpr const char *kStreamGroup = "stream_group";
+
 // following global var, thread safety is not guaranteed
 static std::shared_ptr<ge::OpsKernelInfoStore> ops_kernel_info_store = nullptr;
 static ge::OpsKernelBuilderPtr ops_kernel_builder = nullptr;
@@ -135,6 +138,13 @@ bool GenTask(const AnfNodePtr &node, HcclDataType datatype, std::vector<HcclTask
     return false;
   }
   MS_LOG(INFO) << "Start to call GenerateTask";
+  auto graph_id = AnfAlgo::GetGraphId(node.get());
+  bool ge_ret = ge::AttrUtils::SetInt(*op, kStreamGroup, static_cast<int64_t>(graph_id));
+  if (!ge_ret) {
+    MS_LOG(ERROR) << "Set attr " << kStreamGroup << " for ge node " << op->GetType() << " failed.";
+    return false;
+  }
+
   ge::RunContext unused_ctx;
   std::vector<domi::TaskDef> domi_tasks;
   ret = ops_kernel_builder->GenerateTask(*ge_node, unused_ctx, domi_tasks);

@@ -22,6 +22,7 @@
 #include "ir/manager.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
+#include "frontend/parallel/device_manager.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_adjust.h"
 #include "backend/optimizer/common/helper.h"
@@ -30,6 +31,60 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+namespace {
+const char kDefaultGroup[] = "__default_group";
+constexpr uint32_t kDeviceNumOfServer = 8;
+
+string DoGetHcomGroup(const string &org_group) {
+  const char *disable_flag = std::getenv("DISABLE_HCOM_GROUP_PARALLEL");
+  if (disable_flag == nullptr) {
+    MS_LOG_INFO << "env DISABLE_HCOM_GROUP_PARALLEL not set.";
+    return org_group;
+  }
+
+  MS_LOG_INFO << "env DISABLE_HCOM_GROUP_PARALLEL: " << disable_flag;
+
+  if (strcmp(disable_flag, "1") == 0) {
+    return kDefaultGroup;
+  }
+
+  MS_EXCEPTION_IF_NULL(parallel::g_device_manager);
+  auto group_info = parallel::g_device_manager->group_info();
+  for (const auto &info : group_info) {
+    if (info.first != org_group) {
+      continue;
+    }
+
+    const auto &rank_ids = info.second;
+    auto min_iter = min_element(rank_ids.begin(), rank_ids.end());
+    uint32_t min = (min_iter != rank_ids.end()) ? *min_iter : 0;
+    auto max_iter = max_element(rank_ids.begin(), rank_ids.end());
+    uint32_t max = (max_iter != rank_ids.end()) ? *max_iter : 0;
+    if ((max - min < kDeviceNumOfServer) && (min / kDeviceNumOfServer == max / kDeviceNumOfServer)) {
+      return org_group;
+    } else {
+      return kDefaultGroup;
+    }
+  }
+
+  return org_group;
+}
+
+string GetHcomGroup(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (!AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
+    MS_LOG_EXCEPTION << "hcom cnode " << cnode->fullname_with_scope() << " has no group attr";
+  }
+
+  auto group_name = AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
+  auto new_group = DoGetHcomGroup(group_name);
+  MS_LOG_INFO << "hcom node: " << cnode->fullname_with_scope() << ", org group: " << group_name
+              << ", new group: " << new_group;
+
+  return new_group;
+}
+}  // namespace
+
 const uint32_t kHcomMaxTask = 5;
 const uint32_t kCommonMaxTask = 350;
 
@@ -47,8 +102,11 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
     GetIndependentMaxTarget(graph_ptr);
     InsertCtrlForIndependentParallel(graph_ptr);
     AdjustAtomicAddrCleanOrder(graph_ptr);
-
     GetNeedActiveStreams(graph_ptr);
+
+    MS_LOG(INFO) << "Before check resource assign";
+    graph_ptr->PrintGraphExecuteOrder();
+
     CheckResourceAssign(graph_ptr);
     MS_LOG(INFO) << "After finish stream assign";
     graph_ptr->PrintGraphExecuteOrder();
@@ -208,7 +266,7 @@ void AscendStreamAssign::AssignHcom(const NotNull<KernelGraphPtr> &graph_ptr) {
       if (!AnfAlgo::HasNodeAttr(kAttrGroup, cur_cnode_ptr)) {
         MS_LOG_EXCEPTION << "hcom cnode " << cur_cnode_ptr->DebugString() << " has no group attr";
       }
-      auto group_name = AnfAlgo::GetNodeAttr<std::string>(cur_cnode_ptr, kAttrGroup);
+      auto group_name = GetHcomGroup(cur_cnode_ptr);
       auto hcom_graph_id = AnfAlgo::GetGraphId(cur_cnode_ptr.get());
       auto iter = group_graph_nodes_map.find(group_name);
       if (iter == group_graph_nodes_map.end()) {
@@ -265,11 +323,16 @@ uint32_t AscendStreamAssign::AssignHcomStreamId(const CNodePtr &cur_cnode_ptr, b
   } else {
     if (it->second < kHcomMaxTask) {
       AnfAlgo::SetStreamId(it->first, cur_cnode_ptr.get());
+      stream_last_node_map_[it->first] = cur_cnode_ptr;
       it->second++;
     } else {
+      uint32_t old_stream_id = cur_hcom_stream_id;
       cur_hcom_stream_id = resource_manager.ApplyNewStream();
       AnfAlgo::SetStreamId(cur_hcom_stream_id, cur_cnode_ptr.get());
+      stream_last_node_map_[cur_hcom_stream_id] = cur_cnode_ptr;
       hcom_stream_map_.insert(std::make_pair(cur_hcom_stream_id, 1));
+      node_new_stream_map_.emplace(stream_last_node_map_[old_stream_id], cur_hcom_stream_id);
+      node_new_stream_map_.emplace(cur_cnode_ptr, cur_hcom_stream_id);
     }
   }
   return cur_hcom_stream_id;
@@ -902,7 +965,7 @@ void AscendStreamAssign::InsertEventHcomDependCommonBak(const NotNull<KernelGrap
 vector<CNodePtr> AscendStreamAssign::GetLastInputCnode(const NotNull<KernelGraphPtr> &graph_ptr,
                                                        const CNodePtr &cur_cnode_ptr) {
   auto cnode_ptr_list = graph_ptr->execution_order();
-  auto group_name = AnfAlgo::GetNodeAttr<std::string>(cur_cnode_ptr, kAttrGroup);
+  auto group_name = GetHcomGroup(cur_cnode_ptr);
   auto input_cnodes = GetInputKernels(cur_cnode_ptr);
   if (input_cnodes.empty()) {
     return {};
@@ -932,7 +995,7 @@ vector<CNodePtr> AscendStreamAssign::GetLastInputCnode(const NotNull<KernelGraph
   CNodePtr max_common_cnode = nullptr;
   for (const auto &item : result) {
     if (IsHcom(item.second.first)) {
-      auto cur_group = AnfAlgo::GetNodeAttr<std::string>(item.second.first, kAttrGroup);
+      auto cur_group = GetHcomGroup(item.second.first);
       if (cur_group == group_name) {
         continue;
       } else {
@@ -1047,7 +1110,7 @@ void AscendStreamAssign::InsertEventHcomDependHcom(const NotNull<KernelGraphPtr>
       if (!AnfAlgo::HasNodeAttr(kAttrGroup, cur_cnode)) {
         MS_LOG_EXCEPTION << "hcom cnode " << cur_cnode->DebugString() << " has no group attr";
       }
-      auto group_name = AnfAlgo::GetNodeAttr<std::string>(cur_cnode, kAttrGroup);
+      auto group_name = GetHcomGroup(cur_cnode);
       MS_LOG(INFO) << "Hcom node name:" << AnfAlgo::GetCNodeName(cur_cnode) << "; group:" << group_name
                    << "; stream id:" << cur_stream_id;
       if (group_name != group) {
@@ -1085,25 +1148,32 @@ void AscendStreamAssign::InsertEventBetweenHcom(const NotNull<KernelGraphPtr> &g
   vector<CNodePtr> orders;
   AscendResourceMng &resource_manager = AscendResourceMng::GetInstance();
   auto cnode_ptr_list = graph_ptr->execution_order();
-  uint32_t cur_event_id = resource_manager.ApplyNewEvent();
   size_t first_stream_last_index = hcom_index[0].second.back();
   size_t last_stream_first_index = hcom_index.back().second.front();
   MS_LOG(INFO) << "First stream last index:" << first_stream_last_index
                << "; last stream first index:" << last_stream_first_index;
   std::copy(cnode_ptr_list.begin(), cnode_ptr_list.begin() + first_stream_last_index, std::back_inserter(orders));
+
+  // <new_stream, event>
+  map<uint32_t, uint32_t> new_steam_event_map;
   for (size_t i = first_stream_last_index; i <= last_stream_first_index; i++) {
     auto cur_cnode = cnode_ptr_list[i];
     if (!IsSatisfiedHcom(hcom_index, cur_cnode, i)) {
       orders.emplace_back(cur_cnode);
       continue;
     }
+    auto new_stream_iter = node_new_stream_map_.find(cur_cnode);
     auto cur_hcom_stream_id = AnfAlgo::GetStreamId(cur_cnode);
-    if (i == first_stream_last_index) {
+    if (i == first_stream_last_index && new_stream_iter != node_new_stream_map_.end()) {
       // first fusion hcom
       orders.emplace_back(cur_cnode);
+      uint32_t cur_event_id = resource_manager.ApplyNewEvent();
       auto send = CreateSendApplyKernel(graph_ptr, cur_event_id, cur_hcom_stream_id);
       orders.emplace_back(send);
-    } else if (i == last_stream_first_index) {
+      new_steam_event_map[new_stream_iter->second] = cur_event_id;
+    } else if (i == last_stream_first_index && new_stream_iter != node_new_stream_map_.end()) {
+      auto iter = new_steam_event_map.find(new_stream_iter->second);
+      uint32_t cur_event_id = iter->second;
       // last fusion hcom
       auto recv = CreateRecvApplyKernel(graph_ptr, cur_event_id, cur_hcom_stream_id);
       orders.emplace_back(recv);
@@ -1120,25 +1190,27 @@ void AscendStreamAssign::InsertEventBetweenHcom(const NotNull<KernelGraphPtr> &g
         }
       }
 
-      if (cur_stream_hcom_size == 1) {
+      if (cur_stream_hcom_size == 1 && new_stream_iter != node_new_stream_map_.end()) {
+        auto iter = new_steam_event_map.find(new_stream_iter->second);
+        uint32_t cur_event_id = iter->second;
         auto recv = CreateRecvApplyKernel(graph_ptr, cur_event_id, cur_hcom_stream_id);
         orders.emplace_back(recv);
-        cur_event_id = resource_manager.ApplyNewEvent();
         orders.emplace_back(cur_cnode);
-        auto send = CreateSendApplyKernel(graph_ptr, cur_event_id, cur_hcom_stream_id);
-        orders.emplace_back(send);
       } else {
         // current stream, first hcom:add recv op
-        if (i == first_index) {
+        if (i == first_index && new_stream_iter != node_new_stream_map_.end()) {
+          auto iter = new_steam_event_map.find(new_stream_iter->second);
+          uint32_t cur_event_id = iter->second;
           auto recv = CreateRecvApplyKernel(graph_ptr, cur_event_id, cur_hcom_stream_id);
           orders.emplace_back(recv);
-          cur_event_id = resource_manager.ApplyNewEvent();
           orders.emplace_back(cur_cnode);
-        } else if (i == last_index) {
+        } else if (i == last_index && new_stream_iter != node_new_stream_map_.end()) {
           // current stream, last hcom:add send op
           orders.emplace_back(cur_cnode);
+          uint32_t cur_event_id = resource_manager.ApplyNewEvent();
           auto send = CreateSendApplyKernel(graph_ptr, cur_event_id, cur_hcom_stream_id);
           orders.emplace_back(send);
+          new_steam_event_map[new_stream_iter->second] = cur_event_id;
         } else {
           // current stream, not first and last op
           orders.emplace_back(cur_cnode);
@@ -1605,6 +1677,8 @@ void AscendStreamAssign::Reset() {
   independent_graph_map_.clear();
   group_hcom_graph_map_.clear();
   middle_active_streams_.clear();
+  stream_last_node_map_.clear();
+  node_new_stream_map_.clear();
 }
 
 // section 10
