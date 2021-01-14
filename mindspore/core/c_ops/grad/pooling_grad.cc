@@ -85,7 +85,7 @@ RoundMode PoolingGrad::get_round_mode() const {
 
 void PoolingGrad::set_format(const Format &format) {
   int64_t swi = format;
-  this->AddAttr(kRoundMode, MakeValue(swi));
+  this->AddAttr(kFormat, MakeValue(swi));
 }
 
 Format PoolingGrad::get_format() const {
