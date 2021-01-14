@@ -25,6 +25,41 @@
 #include "include/errorcode.h"
 
 namespace mindspore::opt {
+
+STATUS OnnxInputAdjustOpPass::AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num,
+                                             const std::string &attr_name) {
+  MS_ASSERT(cnode != nullptr);
+  if (!CheckInputs(cnode)) {
+    MS_LOG(ERROR) << "input is invalid.";
+    return lite::RET_INPUT_TENSOR_ERROR;
+  }
+
+  auto inputs = cnode->inputs();
+  auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode->input(0));
+  if (static_cast<int>(inputs.size()) == input_num) {
+    MS_LOG(INFO) << "supplement " << attr_name << " attr to input";
+    auto value_ptr = primitive_c->GetAttr(attr_name);
+    if (value_ptr != nullptr) {
+      auto value_data = GetValue<std::vector<int32_t>>(value_ptr);
+      auto param_node =
+        BuildIntVecParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
+      inputs.push_back(param_node);
+      cnode->set_inputs(inputs);
+      primitive_c->EraseAttr(attr_name);
+    } else {
+      MS_LOG(ERROR) << "there is no attr :" << attr_name;
+      return lite::RET_ERROR;
+    }
+  } else {
+    MS_LOG(DEBUG) << "input size is:" << inputs.size() - 1;
+    auto value_ptr = primitive_c->GetAttr(attr_name);
+    if (value_ptr != nullptr) {
+      primitive_c->EraseAttr(attr_name);
+    }
+  }
+  return lite::RET_OK;
+}
+
 STATUS OnnxInputAdjustOpPass::ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph,
                                                         const ParameterPtr &param_node) {
   MS_ASSERT(func_graph != nullptr);
@@ -158,7 +193,7 @@ STATUS OnnxInputAdjustOpPass::AdjustConvOrDeConv(const CNodePtr &cnode) {
 STATUS OnnxInputAdjustOpPass::ReplaceConstant(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(cnode != nullptr);
-  if (cnode->inputs().size() < 1 || cnode->input(0) == nullptr) {
+  if (cnode->inputs().empty() || cnode->input(0) == nullptr) {
     MS_LOG(ERROR) << "constant cnode has no primitive.";
     return lite::RET_ERROR;
   }
@@ -254,6 +289,72 @@ STATUS OnnxInputAdjustOpPass::ReplaceTransposeWithGraphInput(const FuncGraphPtr 
   return lite::RET_OK;
 }
 
+STATUS OnnxInputAdjustOpPass::AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+  MS_ASSERT(cnode != nullptr);
+  if (!CheckInputs(cnode)) {
+    MS_LOG(ERROR) << "input is invalid.";
+    return lite::RET_INPUT_TENSOR_ERROR;
+  }
+  if (cnode->inputs().size() == 2) {
+    if (AddAttrToInput(func_graph, cnode, 3, "starts") != lite::RET_OK ||
+        AddAttrToInput(func_graph, cnode, 4, "ends") != lite::RET_OK ||
+        AddAttrToInput(func_graph, cnode, 5, "axes") != lite::RET_OK ||
+        AddAttrToInput(func_graph, cnode, 6, "steps") != lite::RET_OK) {
+      MS_LOG(ERROR) << "attr to input failed.";
+      return lite::RET_ERROR;
+    }
+  } else if (cnode->inputs().size() <= 3) {
+    MS_LOG(ERROR) << "onnx slice's input size need to be >2, now is " << cnode->inputs().size() - 1;
+    return lite::RET_INPUT_TENSOR_ERROR;
+  }
+  int size = 0;
+  for (size_t i = 2; i < cnode->inputs().size(); ++i) {
+    const auto &param_node = cnode->input(2)->cast<ParameterPtr>();
+    if (param_node == nullptr || !param_node->has_default()) {
+      continue;
+    }
+    const auto &default_data = param_node->default_param()->cast<ParamValueLitePtr>();
+    if (default_data == nullptr) {
+      MS_LOG(ERROR) << "this input is not a paramValueLite.";
+      return lite::RET_ERROR;
+    }
+    auto shape = default_data->tensor_shape();
+    size = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int>());
+    break;
+  }
+  auto inputs = cnode->inputs();
+  switch (cnode->inputs().size()) {
+    case 4: {
+      std::vector<int32_t> axises;
+      for (int i = 0; i < size; ++i) {
+        axises.push_back(i);
+      }
+      auto new_param_node = BuildIntVecParameterNode(func_graph, axises, cnode->fullname_with_scope() + "_axises");
+      if (new_param_node == nullptr) {
+        MS_LOG(ERROR) << "new a parameter node failed.";
+      }
+      inputs.push_back(new_param_node);
+    }
+    case 5: {
+      std::vector<int32_t> steps;
+      for (int i = 0; i < size; ++i) {
+        steps.push_back(1);
+      }
+      auto new_param_node = BuildIntVecParameterNode(func_graph, steps, cnode->fullname_with_scope() + "_steps");
+      if (new_param_node == nullptr) {
+        MS_LOG(ERROR) << "new a parameter node failed.";
+      }
+      inputs.push_back(new_param_node);
+      break;
+    }
+    default:
+      MS_LOG(DEBUG) << "no need to adjust.";
+      return lite::RET_NO_CHANGE;
+  }
+  cnode->set_inputs(inputs);
+  return lite::RET_OK;
+}
+
 bool OnnxInputAdjustOpPass::Run(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   auto manager = Manage(func_graph, true);
@@ -286,6 +387,8 @@ bool OnnxInputAdjustOpPass::Run(const FuncGraphPtr &func_graph) {
       status = ReplaceConstant(func_graph, cnode);
     } else if (CheckPrimitiveType(node, prim::kPrimTranspose)) {
       status = ReplaceTransposeWithGraphInput(func_graph, cnode);
+    } else if (CheckPrimitiveType(node, prim::kPrimStridedSlice)) {
+      status = AdjustStridedSlice(func_graph, cnode);
     }
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
       MS_LOG(ERROR) << "adjust input pass is failed.";

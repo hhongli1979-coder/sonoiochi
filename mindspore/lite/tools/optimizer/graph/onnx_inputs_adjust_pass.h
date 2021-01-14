@@ -28,11 +28,14 @@ class OnnxInputAdjustOpPass : public Pass {
  public:
   OnnxInputAdjustOpPass() : Pass("onnx_input_adjust") {}
   ~OnnxInputAdjustOpPass() override = default;
-  STATUS ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph, const ParameterPtr &param_node);
-  STATUS AdjustPower(const CNodePtr &cnode);
-  STATUS AdjustConvOrDeConv(const CNodePtr &cnode);
-  STATUS ReplaceConstant(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-  STATUS ReplaceTransposeWithGraphInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+  static STATUS ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph, const ParameterPtr &param_node);
+  static STATUS AdjustPower(const CNodePtr &cnode);
+  static STATUS AdjustConvOrDeConv(const CNodePtr &cnode);
+  static STATUS ReplaceConstant(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+  static STATUS ReplaceTransposeWithGraphInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+  static STATUS AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num,
+                               const std::string &attr_name);
+  static STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
   bool Run(const FuncGraphPtr &func_graph) override;
 };
 }  // namespace mindspore::opt
