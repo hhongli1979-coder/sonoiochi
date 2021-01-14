@@ -63,6 +63,18 @@ OpParameter *PopulateAvgPoolParameter(const void *primitive) {
   } else {
     pooling_param->act_type_ = ActType_No;
   }
+
+  switch (pooling_primitive->pad_mode()) {
+    case schema::PadMode_SAME:
+      pooling_param->pad_mode_ = Pad_same;
+      break;
+    case schema::PadMode_VALID:
+      pooling_param->pad_mode_ = Pad_valid;
+      break;
+    default:
+      pooling_param->pad_mode_ = Pad_pad;
+      break;
+  }
   return reinterpret_cast<OpParameter *>(pooling_param);
 }
 
@@ -108,6 +120,18 @@ OpParameter *PopulateMaxPoolParameter(const void *primitive) {
     pooling_param->act_type_ = ActType_Relu6;
   } else {
     pooling_param->act_type_ = ActType_No;
+  }
+
+  switch (max_pool_prim->pad_mode()) {
+    case schema::PadMode_SAME:
+      pooling_param->pad_mode_ = Pad_same;
+      break;
+    case schema::PadMode_VALID:
+      pooling_param->pad_mode_ = Pad_valid;
+      break;
+    default:
+      pooling_param->pad_mode_ = Pad_pad;
+      break;
   }
   return reinterpret_cast<OpParameter *>(pooling_param);
 }
