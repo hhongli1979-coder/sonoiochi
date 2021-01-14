@@ -58,7 +58,7 @@ TEST_F(TestBatchNormGrad, test_cops_batch_norm_grad1) {
   EXPECT_EQ(shape0[0], 2);
   auto shape1 = shape_vec[1]->cast<abstract::ShapePtr>()->shape();
   EXPECT_EQ(shape1.size(), 1);
-  EXPECT_EQ(shape1[0], 2);
+  EXPECT_EQ(shape1[0], 1);
   auto shape2 = shape_vec[2]->cast<abstract::ShapePtr>()->shape();
   EXPECT_EQ(shape2.size(), 1);
   EXPECT_EQ(shape2[0], 1);
