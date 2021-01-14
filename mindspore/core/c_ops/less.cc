@@ -39,10 +39,7 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   std::map<std::string, TypePtr> types;
   types.emplace("x", input_args[0]->BuildType());
   types.emplace("y", input_args[1]->BuildType());
-  auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
-  if (infer_type == kNumberTypeBool) {
-    return TypeIdToType(infer_type);
-  }
+  CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
   return std::make_shared<TensorType>(TypeIdToType(kNumberTypeBool));
 }
 }  // namespace
