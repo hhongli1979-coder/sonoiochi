@@ -61,7 +61,7 @@ lite::STATUS WeightFormatHardCodePass::HardCodeONNX(const CNodePtr &conv_node,
     MS_LOG(ERROR) << "Invalid anfnode, which don't have primitive.";
     return lite::RET_ERROR;
   }
-  bool is_depth_wise = prim->GetAttr(isDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(isDepthWise));
+  bool is_depth_wise = prim->GetAttr(kIsDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(kIsDepthWise));
   switch (this->quant_type) {
     case QuantType_AwareTraining: {
       // sum up from current onnx quant models
@@ -115,7 +115,7 @@ lite::STATUS WeightFormatHardCodePass::HardCodeMS(const CNodePtr &conv_node,
     MS_LOG(ERROR) << "Invalid anfnode, which don't have primitive.";
     return lite::RET_ERROR;
   }
-  bool is_depth_wise = prim->GetAttr(isDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(isDepthWise));
+  bool is_depth_wise = prim->GetAttr(kIsDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(kIsDepthWise));
   auto weight_node = conv_node->input(kConvWeightIndex);
   switch (this->quant_type) {
     case QuantType_AwareTraining: {
@@ -175,7 +175,7 @@ lite::STATUS WeightFormatHardCodePass::HardCodeTFLITE(const CNodePtr &conv_node,
     MS_LOG(ERROR) << "Invalid anfnode, which don't have primitive.";
     return lite::RET_ERROR;
   }
-  bool is_depth_wise = prim->GetAttr(isDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(isDepthWise));
+  bool is_depth_wise = prim->GetAttr(kIsDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(kIsDepthWise));
   switch (this->quant_type) {
     case QuantType_AwareTraining:
     case QuantType_PostTraining:

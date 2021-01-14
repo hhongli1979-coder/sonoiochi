@@ -156,7 +156,7 @@ bool PrimitiveAdjustPass::Run(const FuncGraphPtr &func_graph) {
     } else if (name == kNameDepthWiseConv2D) {
       status = MoveAttrMapCommon<mindspore::Conv2DFusion>(value_node);
       prim = GetValueNode<PrimitiveCPtr>(value_node);
-      prim->AddAttr(isDepthWise, MakeValue<bool>(true));
+      prim->AddAttr(kIsDepthWise, MakeValue<bool>(true));
     } else if (name == kNameConv2dTranspose) {
       status = MoveAttrMapCommon<mindspore::Conv2dTransposeFusion>(value_node);
     } else if (name == kNameDiv) {

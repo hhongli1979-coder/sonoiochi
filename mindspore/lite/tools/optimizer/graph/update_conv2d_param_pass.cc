@@ -38,7 +38,7 @@ bool UpdateConv2DParamPass::Run(const FuncGraphPtr &func_graph) {
         MS_LOG(ERROR) << "Depthwise conv2D node has no primitiveC.";
         return RET_ERROR;
       }
-      if (conv->GetAttr(isDepthWise) == nullptr || !GetValue<bool>(conv->GetAttr(isDepthWise))) {
+      if (conv->GetAttr(kIsDepthWise) == nullptr || !GetValue<bool>(conv->GetAttr(kIsDepthWise))) {
         continue;
       }
       int64_t channel_in = conv->GetAttr(kInChannel) != nullptr ? conv->get_in_channel() : -1;
