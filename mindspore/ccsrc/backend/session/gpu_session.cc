@@ -69,6 +69,7 @@
 #include "utils/config_manager.h"
 #include "utils/ms_context.h"
 #include "runtime/device/gpu/gpu_device_manager.h"
+#include "runtime/device/gpu/gpu_pynative_stream_mgr.h"
 
 #if ENABLE_CPU && ENABLE_GPU
 #include "ps/util.h"
@@ -207,7 +208,12 @@ void GPUSession::GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kernel_
 
 void GPUSession::AssignStream(const std::shared_ptr<KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  device::gpu::AssignGpuStream(kernel_graph);
+  auto context = MsContext::GetInstance();
+  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    device::gpu::GpuPyNativeStreamMgr::GetInstance().AssignGpuPyNativeStream(kernel_graph);
+  } else {
+    device::gpu::AssignGpuStream(kernel_graph);
+  }
 }
 
 void GPUSession::BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const {
@@ -421,6 +427,7 @@ void GenerateAllReduceHook(const KernelGraphPtr& kernel_graph,
         MS_LOG(EXCEPTION) << "No stream_id found in node:" << node->fullname_with_scope();
       }
       auto stream_id = AnfAlgo::GetNodeAttr<uintptr_t>(node, kAttrStreamId);
+      MS_LOG(INFO) << "hook node:" << node->fullname_with_scope() << " stream id:" << stream_id;
       auto stream_ptr = reinterpret_cast<void *>(stream_id);
 
       std::function<void(void)> hook = [tensorVect, stream_ptr] () {
