@@ -205,12 +205,50 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
   auto mng = Manage({cloned_bprop_fg, outer}, false);
 
   // In a bprop definition, the last two param should be out and dout.
-  auto dout = cloned_bprop_fg->parameters()[cloned_bprop_fg->parameters().size() - 1];
-  auto out_param = cloned_bprop_fg->parameters()[cloned_bprop_fg->parameters().size() - 2];
+  auto param_size = cloned_bprop_fg->parameters().size();
+  auto param_num = param_size - 1;
+  auto dout = cloned_bprop_fg->parameters()[param_num];
+  param_num--;
+  auto out_param = cloned_bprop_fg->parameters()[param_num];
+
+  // Remove the Memory/IO monad parameter for side-effect primitive.
+  if constexpr (std::is_same<T, PrimitivePtr>::value) {
+    auto effect_info = GetPrimEffectInfo(primal);
+    auto has_memory_effect = effect_info.memory;
+    auto has_io_effect = effect_info.io;
+    if (has_memory_effect && has_io_effect && param_size < 4) {
+      MS_LOG(EXCEPTION) << "The parameter number should be more than 4 in bprop() of " << primal->ToString()
+                        << ", size: " << param_size;
+    } else if ((has_memory_effect || has_io_effect) && param_size < 3) {
+      MS_LOG(EXCEPTION) << "The parameter number should be more than 3 in bprop() of " << primal->ToString()
+                        << ", size: " << param_size;
+    }
+
+    // In bprop() function, we must put Memory monad parameter U in front of IO monad praramter.
+    // Memory monad.
+    if (has_memory_effect) {
+      // Replace U monad.
+      param_num--;
+      auto u_param = cloned_bprop_fg->parameters()[param_num];
+      auto u = NewValueNode(kUMonad);
+      u->set_abstract(kUMonad->ToAbstract());
+      (void)mng->Replace(u_param, u);
+    }
+    // IO monad
+    if (has_io_effect) {
+      // Replace IO monad.
+      param_num--;
+      auto io_param = cloned_bprop_fg->parameters()[param_num];
+      auto io = NewValueNode(kIOMonad);
+      io->set_abstract(kIOMonad->ToAbstract());
+      (void)mng->Replace(io_param, io);
+    }
+  }
+
   std::vector<AnfNodePtr> transf_args;
   TransformArgs(mng, cloned_bprop_fg, current_primal_fg, outer, &transf_args);
 
-  if (current_primal_fg == nullptr) {
+  if constexpr (std::is_same<T, PrimitivePtr>::value) {
     (void)transf_args.insert(transf_args.begin(), NewValueNode(primal));
   } else {
     (void)transf_args.insert(transf_args.begin(), NewValueNode(current_primal_fg));
@@ -219,7 +257,7 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
   if (cnode != nullptr) {  // Set equiv debug info. for Primitive CNode out.
     TraceGuard trace_guard(std::make_shared<TraceEquiv>(cnode->debug_info()));
     out_value = outer->NewCNode(transf_args);
-    if (current_primal_fg == nullptr) {
+    if constexpr (std::is_same<T, PrimitivePtr>::value) {
       out_value->CloneUserData(cnode);
     }
   } else {

@@ -400,7 +400,7 @@ def get_bprop_dropout_gen_mask(self):
     """Grad definition for `DropoutGenMask` operation."""
 
     def bprop(shape, keep_prob, u, out, dout):
-        return (zeros_like(shape), zeros_like(keep_prob), zeros_like(u))
+        return (zeros_like(shape), zeros_like(keep_prob), u)
 
     return bprop
 

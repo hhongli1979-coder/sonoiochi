@@ -339,7 +339,7 @@ class PynativeEliminater : public OptimizerCaller {
                                         CheckSymbolVNode(zeros_like_vnode.GetNode(node), "zeros_like"))) {
       auto rep = (arg).GetNode(node);
       if (rep != nullptr) {
-        if (rep->isa<ValueNode>()) {
+        if (rep->isa<ValueNode>() && !HasAbstractMonad(rep)) {
           auto value_node = rep->cast<ValueNodePtr>();
           auto new_value_node = NewValueNode(FillZero(value_node->value()));
           new_value_node->set_has_new_value(value_node->has_new_value());
