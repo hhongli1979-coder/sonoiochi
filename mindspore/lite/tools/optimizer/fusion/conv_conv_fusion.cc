@@ -42,7 +42,7 @@ bool IsCommonConvNode(const BaseRef &n) {
     if (conv == nullptr) {
       return false;
     }
-    return conv->GetAttr(isDepthWise) == nullptr || !GetValue<bool>(conv->GetAttr(isDepthWise));
+    return conv->GetAttr(kIsDepthWise) == nullptr || !GetValue<bool>(conv->GetAttr(kIsDepthWise));
   }
   return false;
 }

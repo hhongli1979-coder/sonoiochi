@@ -213,7 +213,7 @@ constexpr auto kExtrapolationValue = "extrapolation_value";
 constexpr auto kNearestMode = "nearest_mode";
 constexpr auto kReduceToEnd = "reduce_to_end";
 constexpr auto kCoeff = "coeff";
-constexpr auto isDepthWise = "is_depth_wise";
+constexpr auto kIsDepthWise = "is_depth_wise";
 constexpr auto kDataFormat = "data_format";
 constexpr auto kKsize = "ksize";
 
