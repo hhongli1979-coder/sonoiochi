@@ -41,13 +41,10 @@ class GatherOpenCLKernel : public OpenCLKernel {
   int Tune() override { return lite::RET_OK; }
   int ConvertTensorToweight();
 
- protected:
-  int UpdateWeights();
-
  private:
   int32_t *indices_data_{nullptr};
   int axis_ = {0};
-  bool intensor1_is_tensor{false};
+  bool intensor1_is_tensor{true};
   bool enable_fp16_{false};
 };
 }  // namespace mindspore::kernel
