@@ -394,8 +394,6 @@ bool PsCacheManager::CopyParallel(bool (PsCacheManager::*function)(size_t, size_
     size_t task_num = hash_tables_.size() / thread_num + ((hash_tables_.size() % thread_num > i) ? 1 : 0);
     threads[i] = std::thread(function, this, task_offset, task_num);
     task_offset += task_num;
-    MS_LOG(ERROR) << "hello boy*************************************copy thread num[" << i << "]task_offset["
-                  << task_offset << "]task_num[" << task_num << "]";
   }
   for (size_t j = 0; j < i; j++) {
     threads[j].join();
@@ -410,36 +408,13 @@ bool PsCacheManager::CopyInteractionTask(size_t task_offset, size_t task_num) {
   auto item = hash_tables_.begin();
   std::advance(item, task_offset);
   for (size_t i = task_offset; i < hash_tables_.size() && i < task_offset + task_num; ++i, ++item) {
-    struct timeval HS_time, DH_time, SH_time, HD_time, hash_end_time;
-    const uint64_t kUSecondInSecond = 1000000;
-    uint64_t cost1, cost2, cost3, cost4;
     auto key = worker.GetParamKey(item->first);
     auto hash_info = item->second;
-    (void)gettimeofday(&HS_time, nullptr);
     RETURN_IF_FALSE(HashSwapHostToServer(key, hash_info));
-    (void)gettimeofday(&DH_time, nullptr);
     RETURN_IF_FALSE(HashSwapDeviceToHost(hash_info));
-//    RETURN_IF_FALSE(embedding_device_cache_->cache_->SynchronizeStream());
-    (void)gettimeofday(&SH_time, nullptr);
     RETURN_IF_FALSE(HashSwapServerToHost(key, hash_info));
-    (void)gettimeofday(&HD_time, nullptr);
     RETURN_IF_FALSE(HashSwapHostToDevice(hash_info));
-//    RETURN_IF_FALSE(embedding_device_cache_->cache_->SynchronizeStream());
-    (void)gettimeofday(&hash_end_time, nullptr);
-    cost1 = kUSecondInSecond * static_cast<uint64_t>(DH_time.tv_sec - HS_time.tv_sec);
-    cost1 += static_cast<uint64_t>(DH_time.tv_usec - HS_time.tv_usec);
-    cost2 = kUSecondInSecond * static_cast<uint64_t>(SH_time.tv_sec - DH_time.tv_sec);
-    cost2 += static_cast<uint64_t>(SH_time.tv_usec - DH_time.tv_usec);
-    cost3 = kUSecondInSecond * static_cast<uint64_t>(HD_time.tv_sec - SH_time.tv_sec);
-    cost3 += static_cast<uint64_t>(HD_time.tv_usec - SH_time.tv_usec);
-    cost4 = kUSecondInSecond * static_cast<uint64_t>(hash_end_time.tv_sec - HD_time.tv_sec);
-    cost4 += static_cast<uint64_t>(hash_end_time.tv_usec - HD_time.tv_usec);
-    MS_LOG(WARNING) << "parameter name:" << item->first;
-    MS_LOG(WARNING) << "HS_time num:" << statistics_info_.host_to_server_size_ << "cost:" << cost1 / 1000
-                    << ",  DH_time num:" << statistics_info_.device_to_host_size_ << "cost:" << cost2 / 1000
-                    << ",  SH_time num:" << statistics_info_.server_to_host_size_ << "cost:" << cost3 / 1000
-                    << ",  HD_time num:" << statistics_info_.host_to_device_size_ << "cost:" << cost4 / 1000 << " ms.";
-  }
+}
   return true;
 }
 
