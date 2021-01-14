@@ -366,7 +366,6 @@ OpParameter *PopulateBNGradParameter(const void *prim) {
   auto value = primitive->value_as_BNGrad();
   bnGrad_param->op_parameter_.type_ = primitive->value_type();
   bnGrad_param->epsilon_ = value->eps();
-  bnGrad_param->momentum_ = value->momentum();
   return reinterpret_cast<OpParameter *>(bnGrad_param);
 }
 

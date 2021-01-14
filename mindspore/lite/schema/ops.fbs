@@ -279,7 +279,6 @@ table DeConv2DGradFilter {
 
 table BNGrad {
     eps: float;
-    momentum: float;
 }
 
 table ScaleFusion {
@@ -423,9 +422,6 @@ table ArgMinFusion {
     top_k: int = 1;
     keep_dims: bool;
     out_max_value: bool;
-}
-
-table NetOutput {
 }
 
 table MatMul {
