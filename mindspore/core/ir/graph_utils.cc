@@ -118,6 +118,33 @@ std::vector<CNodePtr> BroadFirstSearchGraphCNodes(const std::vector<CNodePtr> &s
   return sorted_nodes;
 }
 
+// search the cnode match the predicate inside this graph only
+CNodePtr BroadFirstSearchFirstOf(const std::vector<CNodePtr> &starts, const MatchFunc &match_predicate) {
+  std::deque<CNodePtr> todo(1024);
+  todo.clear();
+  todo.insert(todo.end(), starts.begin(), starts.end());
+  auto seen = NewSeenGeneration();
+  while (!todo.empty()) {
+    CNodePtr top = todo.front();
+    todo.pop_front();
+    if (match_predicate(top)) {
+      return top;
+    }
+    auto inputs = top->inputs();
+    for (auto &item : inputs) {
+      if (item->seen_ == seen) {
+        continue;
+      }
+
+      if (item->isa<CNode>()) {
+        todo.push_back(item->cast<CNodePtr>());
+      }
+      item->seen_ = seen;
+    }
+  }
+  return nullptr;
+}
+
 std::vector<FuncGraphPtr> BroadFirstSearchGraphUsed(FuncGraphPtr root) {
   std::deque<FuncGraphPtr> todo;
   todo.push_back(root);

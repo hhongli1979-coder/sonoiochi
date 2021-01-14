@@ -172,6 +172,62 @@ bool CommunicationOpFusion::GetSplitSegments(const CommunicationOpInfo &communic
   return CheckSegments(segments, communication_op_node_size, segment_index);
 }
 
+// Hard coded Load(%paraxxx, cnode()) to Load(%paraxxx, U) to prevent
+// cycle after AllReduce fused. It's a workaround.
+static void AdjustAllReduceInputWithLoad(const CNodePtr &cnode) {
+  auto cnode_load = BroadFirstSearchFirstOf({cnode}, [](const CNodePtr &search_cnode) {
+    if (!IsPrimitiveCNode(search_cnode, prim::kPrimLoad)) {
+      return false;
+    }
+    if (search_cnode->inputs().size() != 3) {
+      MS_LOG(EXCEPTION) << "Load CNode should have 3 inputs, but: " << search_cnode->DebugString();
+    }
+    return search_cnode->input(2)->isa<CNode>();
+  });
+  if (cnode_load != nullptr) {
+    const auto &const_u_monad = NewValueNode(kUMonad);
+    const auto &cnode_u = cnode_load->input(2);
+    MS_LOG(DEBUG) << "Replace Load with CNode U to constant U for cnode: " << cnode_load->DebugString();
+    MS_EXCEPTION_IF_NULL(cnode->func_graph());
+    MS_EXCEPTION_IF_NULL(cnode->func_graph()->manager());
+    auto manager = cnode->func_graph()->manager();
+    manager->SetEdge(cnode_load, 2, const_u_monad);
+    // Update the u_monad input of UpdateState from CNode U same as Load to constant U.
+    // UpdateState(cnode_u, cnode_load) or UpdateState(cnode_u, make_tuple(cnode_load))
+    CNodePtr cnode_update_state = nullptr;
+    const auto &cnode_load_users = manager->node_users()[cnode_load];
+    for (auto &load_user : cnode_load_users) {
+      if (IsPrimitiveCNode(load_user.first, prim::kPrimMakeTuple)) {
+        const auto &cnode_make_tuple_users = manager->node_users()[load_user.first];
+        for (auto &make_tuple_user : cnode_make_tuple_users) {
+          if (IsPrimitiveCNode(make_tuple_user.first, prim::kPrimUpdateState)) {
+            const auto &cnode_user = make_tuple_user.first->cast<CNodePtr>();
+            if (cnode_user->input(1) == cnode_u) {
+              cnode_update_state = cnode_user;
+              break;
+            }
+          }
+        }
+        if (cnode_update_state != nullptr) {
+          break;
+        }
+      }
+      if (IsPrimitiveCNode(load_user.first, prim::kPrimUpdateState)) {
+        const auto &cnode_user = load_user.first->cast<CNodePtr>();
+        if (cnode_user->input(1) == cnode_u) {
+          cnode_update_state = cnode_user;
+          break;
+        }
+      }
+    }
+    if (cnode_update_state != nullptr) {
+      MS_LOG(DEBUG) << "Replace UpdateState with CNode U to constant U for cnode: "
+                    << cnode_update_state->DebugString();
+      cnode->func_graph()->manager()->SetEdge(cnode_update_state, 1, const_u_monad);
+    }
+  }
+}
+
 AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr &func_graph,
                                                              const CommunicationOpInfo &communication_op_info,
                                                              size_t start_index, size_t end_index) const {
@@ -186,6 +242,9 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
   for (size_t idx = start_index; idx <= end_index; ++idx) {
     auto cnode = communication_op_info.communication_op_nodes[idx];
     MS_EXCEPTION_IF_NULL(cnode);
+    if (idx != start_index) {
+      AdjustAllReduceInputWithLoad(cnode);
+    }
     fusion_inputs.insert(fusion_inputs.end(), cnode->inputs().begin() + 1, cnode->inputs().end());
   }
   CheckInputs(fusion_inputs);
