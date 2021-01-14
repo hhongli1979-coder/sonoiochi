@@ -27,11 +27,11 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   MS_EXCEPTION_IF_NULL(reverseV2_prim);
   auto prim_name = reverseV2_prim->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
-  auto axis = reverseV2_prim->get_axis();
-  int dim = x_shape.size();
-  for (auto &axis_value : axis) {
-    CheckAndConvertUtils::CheckInRange("axis value", axis_value, kIncludeLeft, {-dim, dim}, prim_name);
-  }
+//  auto axis = reverseV2_prim->get_axis();
+//  int dim = x_shape.size();
+//  for (auto &axis_value : axis) {
+//    CheckAndConvertUtils::CheckInRange("axis value", axis_value, kIncludeLeft, {-dim, dim}, prim_name);
+//  }
   return std::make_shared<abstract::Shape>(x_shape);
 }
 
@@ -44,7 +44,12 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
                                         kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64, kNumberTypeBool};
   auto infer_type = input_args[0]->BuildType();
   CheckAndConvertUtils::CheckTensorTypeValid("x type", infer_type, valid_types, prim->name());
-  return infer_type;
+  MS_EXCEPTION_IF_NULL(infer_type);
+  auto tensor_type = infer_type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto data_type = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(data_type);
+  return data_type;
 }
 }  // namespace
 
@@ -57,7 +62,6 @@ std::vector<int64_t> ReverseV2::get_axis() const {
 
 AbstractBasePtr ReverseV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
-  std::cout << "Conv2D Infer!" << std::endl;
   return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
                                                     InferShape(primitive, input_args)->shape());
 }
