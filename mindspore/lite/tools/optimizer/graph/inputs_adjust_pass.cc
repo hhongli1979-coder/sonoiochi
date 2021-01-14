@@ -15,29 +15,14 @@
  */
 #include "tools/optimizer/graph/inputs_adjust_pass.h"
 #include <vector>
-#include <algorithm>
 #include <string>
 #include <memory>
 #include <functional>
-#include "tools/optimizer/common/gllo_utils.h"
 #include "c_ops/primitive_c.h"
 
 namespace mindspore::opt {
-bool CheckInputs(const CNodePtr &cnode) {
-  if (cnode == nullptr) {
-    MS_LOG(ERROR) << "cnode is nullptr.";
-    return false;
-  }
-  if (std::any_of(cnode->inputs().begin(), cnode->inputs().end(),
-                  [](const AnfNodePtr &anf_node) { return anf_node == nullptr; })) {
-    MS_LOG(ERROR) << "input is nullptr.";
-    return false;
-  }
-  return true;
-}
-
 STATUS InputAdjustPass::AdjustOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num,
-                                 const std::string &attr_name, bool is_vector) {
+                                 const std::string &attr_name, int flag) {
   MS_ASSERT(cnode != nullptr);
   if (!CheckInputs(cnode)) {
     MS_LOG(ERROR) << "input is invalid.";
@@ -50,16 +35,32 @@ STATUS InputAdjustPass::AdjustOp(const FuncGraphPtr &func_graph, const CNodePtr 
     MS_LOG(INFO) << "supplement " << attr_name << " attr to input";
     auto value_ptr = primitive_c->GetAttr(attr_name);
     if (value_ptr != nullptr) {
-      if (is_vector) {
-        auto value_data = GetValue<std::vector<int32_t>>(value_ptr);
-        auto param_node =
-          BuildIntVectorParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
-        inputs.push_back(param_node);
-      } else {
-        auto value_data = GetValue<int32_t>(value_ptr);
-        auto param_node =
-          BuildIntValueParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_attr_name");
-        inputs.push_back(param_node);
+      switch (flag) {
+        case 1: {
+          auto value_data = GetValue<int32_t>(value_ptr);
+          auto param_node =
+            BuildIntValueParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
+          inputs.push_back(param_node);
+          break;
+        }
+        case 2: {
+          auto value_data = GetValue<std::vector<int32_t>>(value_ptr);
+          auto param_node =
+            BuildIntVecParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
+          inputs.push_back(param_node);
+          break;
+        }
+        case 3: {
+          auto value_data = GetValue<std::vector<std::vector<int32_t>>>(value_ptr);
+          auto param_node =
+            BuildIntVec2DParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
+          inputs.push_back(param_node);
+          break;
+        }
+        default: {
+          MS_LOG(ERROR) << "Error attr flag";
+          return lite::RET_ERROR;
+        }
       }
       cnode->set_inputs(inputs);
       primitive_c->EraseAttr(attr_name);
@@ -117,7 +118,7 @@ STATUS InputAdjustPass::AdjustStridedSlice(const FuncGraphPtr &func_graph, const
       for (int i = 0; i < size; ++i) {
         axises.push_back(i);
       }
-      auto new_param_node = BuildIntVectorParameterNode(func_graph, axises, cnode->fullname_with_scope() + "_axises");
+      auto new_param_node = BuildIntVecParameterNode(func_graph, axises, cnode->fullname_with_scope() + "_axises");
       if (new_param_node == nullptr) {
         MS_LOG(ERROR) << "new a parameter node failed.";
       }
@@ -128,7 +129,7 @@ STATUS InputAdjustPass::AdjustStridedSlice(const FuncGraphPtr &func_graph, const
       for (int i = 0; i < size; ++i) {
         steps.push_back(1);
       }
-      auto new_param_node = BuildIntVectorParameterNode(func_graph, steps, cnode->fullname_with_scope() + "_steps");
+      auto new_param_node = BuildIntVecParameterNode(func_graph, steps, cnode->fullname_with_scope() + "_steps");
       if (new_param_node == nullptr) {
         MS_LOG(ERROR) << "new a parameter node failed.";
       }
@@ -163,31 +164,34 @@ bool InputAdjustPass::Run(const FuncGraphPtr &func_graph) {
       status = AdjustStridedSlice(func_graph, cnode);
     } else if (CheckPrimitiveType(node, prim::kPrimTranspose)) {
       MS_LOG(INFO) << "Adjust Transpose";
-      status = AdjustOp(func_graph, cnode, 2, "perm", true);
+      status = AdjustOp(func_graph, cnode, 2, "perm", 2);
     } else if (CheckPrimitiveType(node, prim::kPrimReshape)) {
       MS_LOG(INFO) << "Adjust Reshape";
-      status = AdjustOp(func_graph, cnode, 2, "shape", true);
+      status = AdjustOp(func_graph, cnode, 2, "shape", 2);
     } else if (CheckPrimitiveType(node, prim::kPrimGather)) {
       MS_LOG(INFO) << "Adjust Gather";
-      status = AdjustOp(func_graph, cnode, 3, "axis", false);
+      status = AdjustOp(func_graph, cnode, 3, "axis", 1);
     } else if (CheckPrimitiveType(node, prim::kPrimCast)) {
       MS_LOG(INFO) << "Adjust Cast";
-      status = AdjustOp(func_graph, cnode, 2, "to", false);
+      status = AdjustOp(func_graph, cnode, 2, "to", 1);
     } else if (CheckPrimitiveType(node, prim::kPrimTopKFusion)) {
-      MS_LOG(INFO) << "Adjust TopK";
-      status = AdjustOp(func_graph, cnode, 2, "k", false);
+      MS_LOG(INFO) << "Adjust TopKFusion";
+      status = AdjustOp(func_graph, cnode, 2, "k", 1);
     } else if (CheckPrimitiveType(node, prim::kPrimExpandDims)) {
       MS_LOG(INFO) << "Adjust ExpandDims";
-      status = AdjustOp(func_graph, cnode, 2, "dim", false);
+      status = AdjustOp(func_graph, cnode, 2, "dim", 1);
     } else if (CheckPrimitiveType(node, prim::kPrimTileFusion)) {
-      MS_LOG(INFO) << "Adjust Tile";
-      status = AdjustOp(func_graph, cnode, 2, "multiples", true);
+      MS_LOG(INFO) << "Adjust TileFusion";
+      status = AdjustOp(func_graph, cnode, 2, "multiples", 2);
     } else if (CheckPrimitiveType(node, prim::kPrimReduceFusion)) {
-      MS_LOG(INFO) << "Adjust Reduce";
-      status = AdjustOp(func_graph, cnode, 2, "axes", true);
+      MS_LOG(INFO) << "Adjust ReduceFusion";
+      status = AdjustOp(func_graph, cnode, 2, "axes", 2);
     } else if (CheckPrimitiveType(node, prim::kPrimSliceFusion)) {
-      MS_LOG(INFO) << "Adjust Slice";
-      status = AdjustOp(func_graph, cnode, 2, "begin", true) && AdjustOp(func_graph, cnode, 3, "size", true);
+      MS_LOG(INFO) << "Adjust SliceFusion";
+      status = AdjustOp(func_graph, cnode, 2, "begin", 2) && AdjustOp(func_graph, cnode, 3, "size", 2);
+    } else if (CheckPrimitiveType(node, prim::kPrimPadFusion)) {
+      MS_LOG(INFO) << "Adjust PadFusion";
+      status = AdjustOp(func_graph, cnode, 2, "paddings", 3);
     }
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
       MS_LOG(ERROR) << "adjust input pass is failed.";

@@ -32,11 +32,9 @@ class InputAdjustPass : public Pass {
   ~InputAdjustPass() override = default;
 
   STATUS AdjustOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num, const std::string &attr_name,
-                  bool is_vector);
+                  int flag);
   STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
   bool Run(const FuncGraphPtr &func_graph) override;
 };
-
-bool CheckInputs(const CNodePtr &cnode);
 }  // namespace mindspore::opt
 #endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_INPUTS_ADJUST_PASS_H_

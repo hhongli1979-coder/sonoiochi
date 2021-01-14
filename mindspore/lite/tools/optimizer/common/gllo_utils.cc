@@ -121,6 +121,19 @@ AnfNodePtr HandleSexpVector(const BaseRef &sexp, const BaseRef &graph, Primitive
 }
 }  // namespace
 
+bool CheckInputs(const CNodePtr &cnode) {
+  if (cnode == nullptr) {
+    MS_LOG(ERROR) << "cnode is nullptr.";
+    return false;
+  }
+  if (std::any_of(cnode->inputs().begin(), cnode->inputs().end(),
+                  [](const AnfNodePtr &anf_node) { return anf_node == nullptr; })) {
+    MS_LOG(ERROR) << "input is nullptr.";
+    return false;
+  }
+  return true;
+}
+
 std::vector<int> CastToInt(const ValuePtr &value) {
   if (value == nullptr) {
     MS_LOG(WARNING) << "valueptr is nullptr.";
@@ -1300,8 +1313,31 @@ ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const AnfNodePtr
   return param_node;
 }
 
-ParameterPtr BuildIntVectorParameterNode(const FuncGraphPtr &func_graph, const std::vector<int32_t> &data,
-                                         const std::string &node_name) {
+ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const int32_t &data,
+                                        const std::string &node_name) {
+  MS_ASSERT(func_graph != nullptr);
+  MS_ASSERT(data.size() != 0);
+  auto param_node = func_graph->add_parameter();
+
+  auto type_ptr = TypeIdToType(kNumberTypeInt32);
+  auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr);
+  param_node->set_abstract(abstract_tensor);
+  param_node->set_name(node_name);
+
+  ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
+  MS_ASSERT(param_value != nullptr);
+  param_value->set_tensor_shape({1});
+  param_value->set_tensor_type(kNumberTypeInt32);
+
+  char *default_data = new (std::nothrow) char[sizeof(int32_t)];
+  *(reinterpret_cast<int32_t *>(default_data)) = data;
+  param_value->SetTensorData(default_data, sizeof(int32_t));
+  param_node->set_default_param(param_value);
+  return param_node;
+}
+
+ParameterPtr BuildIntVecParameterNode(const FuncGraphPtr &func_graph, const std::vector<int32_t> &data,
+                                      const std::string &node_name) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(data.size() != 0);
   auto param_node = func_graph->add_parameter();
@@ -1328,25 +1364,38 @@ ParameterPtr BuildIntVectorParameterNode(const FuncGraphPtr &func_graph, const s
   return param_node;
 }
 
-ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const int32_t &data,
+ParameterPtr BuildIntVec2DParameterNode(const FuncGraphPtr &func_graph, const std::vector<std::vector<int32_t>> &data,
                                         const std::string &node_name) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(data.size() != 0);
   auto param_node = func_graph->add_parameter();
 
   auto type_ptr = TypeIdToType(kNumberTypeInt32);
-  auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr);
+  std::vector<int64_t> shape_vector;
+  shape_vector.push_back(data.size());
+  shape_vector.push_back(2);
+
+  auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector);
   param_node->set_abstract(abstract_tensor);
   param_node->set_name(node_name);
 
   ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
+
   MS_ASSERT(param_value != nullptr);
-  param_value->set_tensor_shape({1});
+  std::vector<int32_t> shape;
+  shape.push_back(data.size());
+  shape.push_back(2);
+  param_value->set_tensor_shape(shape);
   param_value->set_tensor_type(kNumberTypeInt32);
 
-  char *default_data = new (std::nothrow) char[sizeof(int32_t)];
-  *(reinterpret_cast<int32_t *>(default_data)) = data;
-  param_value->SetTensorData(default_data, sizeof(int32_t));
+  auto size = 2 * data.size() * sizeof(int32_t);
+  char *default_data = new (std::nothrow) char[size];
+  if (memcpy_s(default_data, size, data.data(), size) != EOK) {
+    MS_LOG(ERROR) << "memcpy data failed.";
+    delete[] default_data;
+    return nullptr;
+  }
+  param_value->SetTensorData(default_data, size);
   param_node->set_default_param(param_value);
   return param_node;
 }
