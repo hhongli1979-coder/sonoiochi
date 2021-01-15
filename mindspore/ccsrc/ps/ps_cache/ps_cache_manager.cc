@@ -273,12 +273,6 @@ bool PsCacheManager::IncreaseStep() {
     return false;
   }
   data_step_++;
-  set_current_graph_step();
-  if (graph_running_step_ > data_step_) {
-    MS_LOG(ERROR) << "The graph running step (" << graph_running_step_ << ") exceed the data step (" << data_step_
-                  << ").";
-    return false;
-  }
   return true;
 }
 
@@ -368,15 +362,11 @@ bool PsCacheManager::ProcessData() {
   }
   // Get hash swap in/out index and ids.
   RETURN_IF_FALSE(ParseData(batch_ids, batch_ids_len, hash_index.get()));
-  DumpStatisticsInfo();
-  for (const auto &item : hash_tables_) {
-    auto key = worker.GetParamKey(item.first);
-    auto hash_info = item.second;
-    RETURN_IF_FALSE(HashSwapHostToServer(key, hash_info));
-    RETURN_IF_FALSE(HashSwapDeviceToHost(hash_info));
-    RETURN_IF_FALSE(HashSwapServerToHost(key, hash_info));
-    RETURN_IF_FALSE(HashSwapHostToDevice(hash_info));
+  if (!WaitGraphRun()) {
+    return false;
   }
+  DumpStatisticsInfo();
+  RETURN_IF_FALSE(CopyParallel(&PsCacheManager::CopyInteractionTask));
   // Replace the batch_ids by hash index for getNext-op getting hash index as input.
   if (memcpy_s(data, data_size, hash_index.get(), data_size) != EOK) {
     MS_LOG(ERROR) << "Process data memcpy failed.";
@@ -394,11 +384,106 @@ bool PsCacheManager::ProcessData() {
   return true;
 }
 
+bool PsCacheManager::CopyParallel(bool (PsCacheManager::*function)(size_t, size_t)) {
+  size_t thread_num = hash_tables_.size();
+  thread_num = thread_num > kMaxThreadNum ? kMaxThreadNum : thread_num;
+  std::thread threads[kMaxThreadNum];
+  size_t task_offset = 0;
+  size_t i;
+  for (i = 0; i < thread_num; i++) {
+    size_t task_num = hash_tables_.size() / thread_num + ((hash_tables_.size() % thread_num > i) ? 1 : 0);
+    threads[i] = std::thread(function, this, task_offset, task_num);
+    task_offset += task_num;
+  }
+  for (size_t j = 0; j < i; j++) {
+    threads[j].join();
+  }
+  return true;
+}
+
+bool PsCacheManager::CopyInteractionTask(size_t task_offset, size_t task_num) {
+  if (task_offset >= hash_tables_.size()) {
+    return true;
+  }
+  auto item = hash_tables_.begin();
+  std::advance(item, task_offset);
+  for (size_t i = task_offset; i < hash_tables_.size() && i < task_offset + task_num; ++i, ++item) {
+    auto key = worker.GetParamKey(item->first);
+    auto hash_info = item->second;
+    RETURN_IF_FALSE(HashSwapHostToServer(key, hash_info));
+    RETURN_IF_FALSE(HashSwapDeviceToHost(hash_info));
+    RETURN_IF_FALSE(HashSwapServerToHost(key, hash_info));
+    RETURN_IF_FALSE(HashSwapHostToDevice(hash_info));
+}
+  return true;
+}
+
+bool PsCacheManager::CheckIDInDeviceMapTask(const int *batch_ids, const size_t batch_ids_len, int *hash_index,
+                                            bool *in_device, size_t *hash_hit_count) {
+  MS_ERROR_IF_NULL(batch_ids);
+  MS_ERROR_IF_NULL(hash_index);
+  MS_ERROR_IF_NULL(in_device);
+  MS_ERROR_IF_NULL(hash_hit_count);
+  MS_ERROR_IF_NULL(embedding_device_cache_);
+  auto &device_hash_map = embedding_device_cache_->device_hash_map_;
+  MS_ERROR_IF_NULL(device_hash_map);
+  const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
+  for (size_t i = 0; i < batch_ids_len; ++i) {
+    auto iter = hash_id_to_index.find(batch_ids[i]);
+    if (iter != hash_id_to_index.end()) {
+      hash_index[i] = iter->second;
+      if (device_hash_map->hash_step(iter->second) != data_step_) {
+        ++(*hash_hit_count);
+        device_hash_map->set_hash_step(iter->second, data_step_);
+      }
+      in_device[i] = true;
+    }
+  }
+  return true;
+}
+
+bool PsCacheManager::CheckIDInDeviceMap(const int *batch_ids, const size_t batch_ids_len, int *hash_index,
+                                        bool *in_device) {
+  MS_ERROR_IF_NULL(batch_ids);
+  MS_ERROR_IF_NULL(hash_index);
+  MS_ERROR_IF_NULL(in_device);
+  size_t thread_num = batch_ids_len / kMinIdsPerThread + 1;
+  thread_num = thread_num > kMaxThreadNum ? kMaxThreadNum : thread_num;
+  std::thread threads[kMaxThreadNum];
+  size_t hash_hit_count[kMaxThreadNum] = {0};
+  size_t i;
+  size_t task_offset = 0;
+  for (i = 0; i < thread_num; ++i) {
+    if (task_offset >= batch_ids_len) {
+      break;
+    }
+    size_t task_proc_lens = (batch_ids_len + thread_num - 1) / thread_num + (i < (batch_ids_len % thread_num) ? 1 : 0);
+    threads[i] = std::thread(&PsCacheManager::CheckIDInDeviceMapTask, this, batch_ids + task_offset, task_proc_lens,
+                             hash_index + task_offset, in_device + task_offset, hash_hit_count + i);
+    task_offset += task_proc_lens;
+  }
+  for (size_t j = 0; j < i; j++) {
+    threads[j].join();
+  }
+  for (size_t j = 0; j < i; j++) {
+    statistics_info_.hash_hit_count_ += hash_hit_count[j];
+  }
+  return true;
+}
+
 bool PsCacheManager::ParseData(const int *batch_ids, const size_t batch_ids_len, int *hash_index) {
   MS_ERROR_IF_NULL(batch_ids);
   MS_ERROR_IF_NULL(hash_index);
   statistics_info_.batch_id_count_ = batch_ids_len;
+  std::unique_ptr<bool[]> in_device(new bool[batch_ids_len]);
+  if (memset_s(in_device.get(), batch_ids_len * sizeof(bool), 0, batch_ids_len * sizeof(bool))) {
+    MS_LOG(EXCEPTION) << "data in device memset error";
+  }
+  CheckIDInDeviceMap(batch_ids, batch_ids_len, hash_index, in_device.get());
   for (size_t i = 0; i < batch_ids_len; i++) {
+    if (in_device[i]) {
+      continue;
+    }
     bool need_swap_host_to_device = true;
     bool need_swap_device_to_host = true;
     auto id = batch_ids[i];
@@ -463,10 +548,8 @@ bool PsCacheManager::ParseDeviceData(size_t id, bool *need_swap_device_to_host, 
       index = device_hash_map->ParseData(id, device_to_host_index, device_to_host_ids, data_step_, graph_running_step_,
                                          &(statistics_info_.device_to_host_size_));
       if (index == INVALID_INDEX_VALUE) {
-        if (!WaitGraphRun()) {
-          return false;
-        }
-        continue;
+        MS_LOG(ERROR) << "Parse data error, space on device is not enough";
+        return false;
       }
       host_to_device_index[statistics_info_.host_to_device_size_] = index;
       host_to_device_ids[statistics_info_.host_to_device_size_] = id;
@@ -505,8 +588,8 @@ bool PsCacheManager::ParseHostDataHostToDevice(size_t id) {
       auto index = host_hash_map->ParseData(id, host_to_server_index, host_to_server_ids, data_step_,
                                             graph_running_step_, &statistics_info_.host_to_server_size_);
       if (index == INVALID_INDEX_VALUE) {
-        RETURN_IF_FALSE(WaitGraphRun());
-        continue;
+        MS_LOG(ERROR) << "Parse data error, space on device is not enough";
+        return false;
       }
       host_to_device_index[statistics_info_.host_to_device_size_ - 1] = index;
       server_to_host_index[statistics_info_.server_to_host_size_] = index;
@@ -542,8 +625,8 @@ bool PsCacheManager::ParseHostDataDeviceToHost() {
       auto index = host_hash_map->ParseData(swap_device_to_host_id, host_to_server_index, host_to_server_ids,
                                             data_step_, graph_running_step_, &statistics_info_.host_to_server_size_);
       if (index == INVALID_INDEX_VALUE) {
-        RETURN_IF_FALSE(WaitGraphRun());
-        continue;
+        MS_LOG(ERROR) << "Parse data error, space on device is not enough";
+        return false;
       }
       device_to_host_index[statistics_info_.device_to_host_size_ - 1] = index;
       break;
@@ -615,29 +698,12 @@ bool PsCacheManager::InsertHostHashTable(size_t embedding_size, size_t insert_in
   size_t task_proc_lens = (insert_indices_size + thread_num - 1) / thread_num;
   size_t i;
   size_t task_offset = 0;
-
-  auto insert_hash_table_task = [this](size_t insert_indices_size, size_t outer_dim_size, size_t first_dim_size,
-                                       int *insert_indices, float *insert_data, float *hash_table_addr) {
-    auto type_size = sizeof(float);
-    size_t lens = outer_dim_size * type_size;
-    for (size_t i = 0; i < insert_indices_size; ++i) {
-      int index = insert_indices[i];
-      if (index >= 0 && index < SizeToInt(first_dim_size)) {
-        auto ret = memcpy_s(hash_table_addr + index * outer_dim_size, lens, insert_data + i * outer_dim_size, lens);
-        if (ret != EOK) {
-          MS_LOG(ERROR) << "Insert hash table task memcpy failed.";
-          running_ = false;
-        }
-      }
-    }
-  };
-
   for (i = 0; i < thread_num; i++) {
     if (task_offset >= insert_indices_size) {
       break;
     }
     MS_LOG(DEBUG) << "Task offset: " << task_offset << ", task process lens:" << task_proc_lens;
-    threads[i] = std::thread(insert_hash_table_task, task_proc_lens, embedding_size, first_dim_size,
+    threads[i] = std::thread(&PsCacheManager::InsertHashTableTask, this, task_proc_lens, embedding_size, first_dim_size,
                              insert_indices + task_offset, insert_data + task_offset * embedding_size, hash_table_addr);
     task_offset += task_proc_lens;
     if (task_offset + task_proc_lens > insert_indices_size) {
@@ -649,6 +715,21 @@ bool PsCacheManager::InsertHostHashTable(size_t embedding_size, size_t insert_in
     threads[j].join();
   }
   return running_;
+}
+void PsCacheManager::InsertHashTableTask(size_t insert_indices_size, size_t outer_dim_size, size_t first_dim_size,
+                                         int *insert_indices, float *insert_data, float *hash_table_addr) {
+  auto type_size = sizeof(float);
+  size_t lens = outer_dim_size * type_size;
+  for (size_t i = 0; i < insert_indices_size; ++i) {
+    int index = insert_indices[i];
+    if (index >= 0 && index < SizeToInt(first_dim_size)) {
+      auto ret = memcpy_s(hash_table_addr + index * outer_dim_size, lens, insert_data + i * outer_dim_size, lens);
+      if (ret != EOK) {
+        MS_LOG(ERROR) << "Insert hash table task memcpy failed.";
+        running_ = false;
+      }
+    }
+  }
 }
 
 bool PsCacheManager::HashSwapHostToDevice(const HashTableInfo &hash_info) {
@@ -668,16 +749,19 @@ bool PsCacheManager::HashSwapHostToDevice(const HashTableInfo &hash_info) {
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
   RETURN_IF_FALSE(LookUpHostHashTable(embedding_size, swap_indices_size, host_hash_table_addr,
                                       host_cache_host_to_device_index, swap_out_data.get()));
-  RETURN_IF_FALSE(embedding_device_cache_->cache_->CopyHostMemToDevice(
-    embedding_device_cache_->hash_swap_value_addr_, swap_out_data.get(),
-    swap_indices_size * embedding_size * sizeof(float)));
-  RETURN_IF_FALSE(embedding_device_cache_->cache_->CopyHostMemToDevice(embedding_device_cache_->hash_swap_index_addr_,
-                                                                       device_cache_host_to_device_index,
-                                                                       swap_indices_size * sizeof(int)));
-  RETURN_IF_FALSE(embedding_device_cache_->cache_->HashSwapIn(
-    hash_table_addr, embedding_device_cache_->hash_swap_value_addr_, embedding_device_cache_->hash_swap_index_addr_,
-    cache_vocab_size, embedding_size, swap_indices_size));
-  RETURN_IF_FALSE(embedding_device_cache_->cache_->SynchronizeStream());
+  {
+    std::lock_guard<std::mutex> guard(hash_swap_index_mutex_);
+    RETURN_IF_FALSE(embedding_device_cache_->cache_->CopyHostMemToDevice(
+      embedding_device_cache_->hash_swap_value_addr_, swap_out_data.get(),
+      swap_indices_size * embedding_size * sizeof(float)));
+    RETURN_IF_FALSE(embedding_device_cache_->cache_->CopyHostMemToDevice(embedding_device_cache_->hash_swap_index_addr_,
+                                                                         device_cache_host_to_device_index,
+                                                                         swap_indices_size * sizeof(int)));
+    RETURN_IF_FALSE(embedding_device_cache_->cache_->HashSwapIn(
+      hash_table_addr, embedding_device_cache_->hash_swap_value_addr_, embedding_device_cache_->hash_swap_index_addr_,
+      cache_vocab_size, embedding_size, swap_indices_size));
+    RETURN_IF_FALSE(embedding_device_cache_->cache_->SynchronizeStream());
+  }
   return true;
 }
 
@@ -696,16 +780,19 @@ bool PsCacheManager::HashSwapDeviceToHost(const HashTableInfo &hash_info) {
   auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
   auto embedding_size = hash_info.embedding_size;
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
-  RETURN_IF_FALSE(embedding_device_cache_->cache_->CopyHostMemToDevice(embedding_device_cache_->hash_swap_index_addr_,
-                                                                       device_cache_device_to_host_index,
-                                                                       swap_indices_size * sizeof(int)));
-  RETURN_IF_FALSE(embedding_device_cache_->cache_->HashSwapOut(
-    hash_table_addr, embedding_device_cache_->hash_swap_value_addr_, embedding_device_cache_->hash_swap_index_addr_,
-    cache_vocab_size, embedding_size, swap_indices_size));
-  RETURN_IF_FALSE(embedding_device_cache_->cache_->CopyDeviceMemToHost(
-    swap_out_data.get(), embedding_device_cache_->hash_swap_value_addr_,
-    swap_indices_size * embedding_size * sizeof(float)));
-  RETURN_IF_FALSE(embedding_device_cache_->cache_->SynchronizeStream());
+  {
+    std::lock_guard<std::mutex> guard(hash_swap_index_mutex_);
+    RETURN_IF_FALSE(embedding_device_cache_->cache_->CopyHostMemToDevice(embedding_device_cache_->hash_swap_index_addr_,
+                                                                         device_cache_device_to_host_index,
+                                                                         swap_indices_size * sizeof(int)));
+    RETURN_IF_FALSE(embedding_device_cache_->cache_->HashSwapOut(
+      hash_table_addr, embedding_device_cache_->hash_swap_value_addr_, embedding_device_cache_->hash_swap_index_addr_,
+      cache_vocab_size, embedding_size, swap_indices_size));
+    RETURN_IF_FALSE(embedding_device_cache_->cache_->CopyDeviceMemToHost(
+      swap_out_data.get(), embedding_device_cache_->hash_swap_value_addr_,
+      swap_indices_size * embedding_size * sizeof(float)));
+    RETURN_IF_FALSE(embedding_device_cache_->cache_->SynchronizeStream());
+  }
   RETURN_IF_FALSE(InsertHostHashTable(embedding_size, IntToSize(swap_indices_size), host_cache_device_to_host_index,
                                       swap_out_data.get(), host_hash_table_addr));
   return true;
@@ -733,7 +820,10 @@ bool PsCacheManager::HashSwapHostToServer(size_t key, const HashTableInfo &hash_
     MS_LOG(ERROR) << "Lookup id memcpy failed.";
     return false;
   }
-  worker.UpdateEmbeddingTable({key}, lookup_ids, swap_out_data);
+  {
+    std::lock_guard<std::mutex> guard(hash_swap_index_mutex_);
+    worker.UpdateEmbeddingTable({key}, lookup_ids, swap_out_data);
+  }
   return true;
 }
 
@@ -756,7 +846,10 @@ bool PsCacheManager::HashSwapServerToHost(size_t key, const HashTableInfo &hash_
     MS_LOG(ERROR) << "Lookup id memcpy failed.";
     return false;
   }
-  worker.DoPSEmbeddingLookup({key}, lookup_ids, lengths, &lookup_result, mindspore::ps::kEmbeddingLookupCmd);
+  {
+    std::lock_guard<std::mutex> guard(hash_swap_index_mutex_);
+    worker.DoPSEmbeddingLookup({key}, lookup_ids, lengths, &lookup_result, mindspore::ps::kEmbeddingLookupCmd);
+  }
   RETURN_IF_FALSE(InsertHostHashTable(embedding_size, IntToSize(swap_indices_size), server_to_host_index,
                                       lookup_result.data(), host_hash_table_addr));
   return true;
