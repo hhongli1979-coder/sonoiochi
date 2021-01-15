@@ -412,7 +412,6 @@ static RegistryInferShape g_CosInferShape(mindspore::schema::PrimitiveType_Cos, 
 static RegistryInferShape g_SinInferShape(mindspore::schema::PrimitiveType_Sin, CommonInferShape);
 static RegistryInferShape g_DependInferShape(mindspore::schema::PrimitiveType_Depend, CommonInferShape);
 // note : no Primitive_Dequant
-static RegistryInferShape g_DequantInferShape(mindspore::schema::PrimitiveType_OnnxInt8Dequantize, CommonInferShape);
 static RegistryInferShape g_EluInferShape(mindspore::schema::PrimitiveType_Elu, CommonInferShape);
 static RegistryInferShape g_ExpInferShape(mindspore::schema::PrimitiveType_ExpFusion, CommonInferShape);
 static RegistryInferShape g_FakeQuantWithMinMaxVarsInferShape(mindspore::schema::PrimitiveType_FakeQuantWithMinMaxVars,
@@ -434,7 +433,6 @@ static RegistryInferShape g_NegInferShape(mindspore::schema::PrimitiveType_Neg, 
 static RegistryInferShape g_NegGradInferShape(mindspore::schema::PrimitiveType_NegGrad, CommonInferShape);
 static RegistryInferShape g_PowerGradInferShape(mindspore::schema::PrimitiveType_PowerGrad, CommonInferShape);
 static RegistryInferShape g_PReLUGradInferShape(mindspore::schema::PrimitiveType_PReLUFusion, CommonInferShape);
-static RegistryInferShape g_QuantInferShape(mindspore::schema::PrimitiveType_OnnxInt8Quantize, CommonInferShape);
 static RegistryInferShape g_ReverseInferShape(mindspore::schema::PrimitiveType_ReverseV2, CommonInferShape);
 static RegistryInferShape g_RoundInferShape(mindspore::schema::PrimitiveType_Round, CommonInferShape);
 static RegistryInferShape g_RsqrtInferShape(mindspore::schema::PrimitiveType_Rsqrt, CommonInferShape);
@@ -459,8 +457,6 @@ static RegistryInferShape g_GreaterInferShape(mindspore::schema::PrimitiveType_G
 static RegistryInferShape g_GreaterEqualInferShape(mindspore::schema::PrimitiveType_GreaterEqual,
                                                    ArithmeticCompareInferShape);
 static RegistryInferShape g_NotEqualInferShape(mindspore::schema::PrimitiveType_NotEqual, ArithmeticCompareInferShape);
-// static RegistryInferShape g_GroupConv2dGradInputInferShape(mindspore::schema::PrimitiveType_GroupConv2DGradInput,
-//                                                           GroupConv2dGradInputInferShape);
 static RegistryInferShape g_ShapeInferShape(mindspore::schema::PrimitiveType_Shape, ShapeInferShape);
 static RegistryInferShape g_ReshapeInferShape(mindspore::schema::PrimitiveType_Reshape, ReshapeInferShape);
 static RegistryInferShape g_OneHotInferShape(mindspore::schema::PrimitiveType_OneHot, OneHotInferShape);

@@ -151,11 +151,6 @@ OP_SCHEMA_DEF(BNGrad)
 OP_ATTR(eps, float)
 OP_SCHEMA_DEF_END(BNGrad)
 
-OP_SCHEMA_DEF(Broadcast)
-OP_ATTR(root_rank, long)
-OP_ATTR(group, string)
-OP_SCHEMA_DEF_END(Broadcast)
-
 OP_SCHEMA_DEF(BroadcastTo)
 OP_ATTR(shape, [long])
 OP_SCHEMA_DEF_END(BroadcastTo)
