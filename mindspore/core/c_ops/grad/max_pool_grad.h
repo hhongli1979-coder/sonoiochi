@@ -36,6 +36,8 @@ class MaxPoolGrad : public PoolGrad {
             const PadMode &pad_mode = VALID, const Format &data_format = NCHW);
   void set_data_format(const Format &data_format);
   Format get_data_format() const;
+  void set_strides(const std::vector<int64_t> &strides);
+  void set_pad_mode(const PadMode &pad_mode);
 };
 AbstractBasePtr MaxPoolGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args);

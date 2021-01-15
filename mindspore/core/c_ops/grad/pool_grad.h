@@ -35,13 +35,15 @@ class PoolGrad : public PrimitiveC {
   MS_DECLARE_PARENT(PoolGrad, PrimitiveC);
   void Init(const std::vector<int64_t> &ksize = {1}, const std::vector<int64_t> &strides = {1},
             const PadMode &pad_mode = VALID);
-  void set_ksize(const std::vector<int64_t> &ksize);
-  void set_strides(const std::vector<int64_t> &strides);
+  virtual void set_ksize(const std::vector<int64_t> &ksize);
+  virtual void set_strides(const std::vector<int64_t> &strides);
   void set_pad_mode(const PadMode &pad_mode);
 
   std::vector<int64_t> get_ksize() const;
   std::vector<int64_t> get_strides() const;
   PadMode get_pad_mode() const;
+  std::vector<int64_t> _grad_check_vector(const std::string arg_name, const std::vector<int64_t> arg_val,
+                                          const std::string op_name);
 };
 }  // namespace mindspore
 

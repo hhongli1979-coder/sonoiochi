@@ -18,8 +18,9 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-namespace {
-std::vector<int64_t> _grad_check_vector(std::string arg_name, std::vector<int64_t> arg_val, std::string op_name) {
+
+std::vector<int64_t> PoolGrad::_grad_check_vector(std::string arg_name, std::vector<int64_t> arg_val,
+                                                  std::string op_name) {
   std::vector<int64_t> ret;
   std::string error_msg = "For '" + op_name + "'" + " the '" + arg_name + "' should be a vector of one or two or four "
                                                                           "positive int number, but got error arg_val";
@@ -40,14 +41,17 @@ std::vector<int64_t> _grad_check_vector(std::string arg_name, std::vector<int64_
    }
    return ret;
 }
-}
+
 void PoolGrad::Init(const std::vector<int64_t> &ksize, const std::vector<int64_t> &strides, const PadMode &pad_mode) {
   this->set_ksize(ksize);
   this->set_strides(strides);
   this->set_pad_mode(pad_mode);
 }
 
-void PoolGrad::set_ksize(const std::vector<int64_t> &ksize) { this->AddAttr(kKsize, MakeValue(ksize)); }
+void PoolGrad::set_ksize(const std::vector<int64_t> &ksize) {
+  std::vector<int64_t> k_size = _grad_check_vector(kKsize, ksize, this->name());
+  this->AddAttr(kKsize, MakeValue(k_size));
+}
 
 void PoolGrad::set_strides(const std::vector<int64_t> &strides) { this->AddAttr(kStrides, MakeValue(strides)); }
 
