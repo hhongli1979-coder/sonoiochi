@@ -1388,9 +1388,14 @@ ParameterPtr BuildIntVec2DParameterNode(const FuncGraphPtr &func_graph, const st
   param_value->set_tensor_shape(shape);
   param_value->set_tensor_type(kNumberTypeInt32);
 
-  auto size = 2 * data.size() * sizeof(int32_t);
+  std::vector<int32_t> data_1d;
+  for (auto pair : data) {
+    data_1d.insert(data_1d.end(), pair.begin(), pair.end());
+  }
+
+  auto size = data_1d.size() * sizeof(int32_t);
   char *default_data = new (std::nothrow) char[size];
-  if (memcpy_s(default_data, size, data.data(), size) != EOK) {
+  if (memcpy_s(default_data, size, data_1d.data(), size) != EOK) {
     MS_LOG(ERROR) << "memcpy data failed.";
     delete[] default_data;
     return nullptr;
