@@ -168,6 +168,44 @@ AnfNodePtr EliminateMakeTupleWithDeadNode(const CNodePtr &update_state, const CN
   return new_update_state;
 }
 
+// Return true if the function is only used by make_tuple.
+bool OnlyMakeTupleUseFunc(const CNodePtr &make_tuple, const AnfNodePtr &func_node) {
+  auto mgr = GetManager(make_tuple);
+  if (mgr == nullptr) {
+    return false;
+  }
+  auto &node_users = mgr->node_users();
+  auto iter = node_users.find(func_node);
+  if (iter == node_users.end()) {
+    return false;
+  }
+  auto &partial_users = iter->second;
+  return (partial_users.size() == 1) && (partial_users.front().first == make_tuple);
+}
+
+// Eliminate UpdateState which the second input is MakeTuple, and the second input of MakeTuple is useless Function.
+// Convert:
+//   t = make_tuple(input, Function) or t = make_tuple(Function, input)
+//   u2 = UpdateState(u1, t)
+// To:
+//   t = make_tuple(input, Function) or t = make_tuple(Function, input)
+//   u2 = u1
+AnfNodePtr EliminateMakeTupleWithFunc(const CNodePtr &update_state, const CNodePtr &make_tuple) {
+  constexpr size_t kMakeTupleSize = 3;
+  if (make_tuple->size() != kMakeTupleSize) {
+    return nullptr;
+  }
+  auto &first_input = make_tuple->inputs().at(kInputIndex);
+  if (IsValueNode<FuncGraph>(first_input) && OnlyMakeTupleUseFunc(make_tuple, first_input)) {
+    return update_state->input(1);
+  }
+  auto &second_input = make_tuple->inputs().at(kAttachIndex);
+  if (IsValueNode<FuncGraph>(second_input) && OnlyMakeTupleUseFunc(make_tuple, second_input)) {
+    return update_state->input(1);
+  }
+  return nullptr;
+}
+
 size_t GetLoadsFollowLoad(const CNodePtr &load, std::vector<CNodePtr> *loads);
 size_t GetLoadsFollowTuple(const CNodePtr &update_state, const CNodePtr &make_tuple, std::vector<CNodePtr> *loads);
 
@@ -326,6 +364,11 @@ AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNode
     }
     // We should continue check when MakeTuple with "Dead Node" not found,
     // since GetLoadsFromUpdateState() also need to check MakeTuple.
+
+    new_node = EliminateMakeTupleWithFunc(update_state_node, attach->cast<CNodePtr>());
+    if (new_node != nullptr) {
+      return new_node;
+    }
   }
   std::vector<CNodePtr> loads;
   if (GetLoadsFromUpdateState(update_state_node, &loads) > 1 && loads.size() > 1) {
