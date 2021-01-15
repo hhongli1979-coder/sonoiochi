@@ -29,6 +29,14 @@ int PadNPUKernel::IsSupport(const std::vector<lite::Tensor *> &inputs, const std
     MS_LOG(WARNING) << "NPU only support CONSTANT padding mode";
     return RET_ERROR;
   }
+  if (inputs.size() >= 2 && inputs[1]->data_c() != nullptr) {
+    for (int i = 0; i < inputs[1]->ElementsNum(); i++) {
+      paddings_[i] = static_cast<int *>(inputs[1]->data_c())[0];
+    }
+  } else {
+    MS_LOG(WARNING) << "NPU axis is attribute.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -42,7 +50,7 @@ int PadNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &inputs, const 
   int size = static_cast<int>(param_->padding_length / 2);
   ge::TensorDesc padding_tensor_desc(ge::Shape({size, 2}), ge::FORMAT_NCHW, ge::DT_INT32);
   ge::TensorPtr padding_tensor = std::make_shared<hiai::Tensor>(padding_tensor_desc);
-  padding_tensor->SetData(reinterpret_cast<uint8_t *>(param_->paddings_), size * sizeof(int));
+  padding_tensor->SetData(reinterpret_cast<uint8_t *>(paddings_), size * sizeof(int));
   auto paddings = new hiai::op::Const(name_ + "paddings");
   paddings->set_attr_value(padding_tensor);
 

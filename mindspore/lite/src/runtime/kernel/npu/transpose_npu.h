@@ -29,9 +29,6 @@ class TransposeNPUKernel : public NPUKernel {
     if (parameter->type_ == schema::PrimitiveType_Transpose) {
       auto transpose_parameter = reinterpret_cast<TransposeParameter *>(parameter);
       conjugate_ = transpose_parameter->conjugate_;
-      for (int i = 0; i < transpose_parameter->num_axes_; i++) {
-        perm_.push_back(transpose_parameter->perm_[i]);
-      }
     }
   }
   ~TransposeNPUKernel() override;
