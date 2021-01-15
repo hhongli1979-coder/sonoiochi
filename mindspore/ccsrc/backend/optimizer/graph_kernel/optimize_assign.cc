@@ -104,15 +104,14 @@ std::tuple<bool, int64_t, AnfNodePtr> InputsHasAssignAndAssignVal(const CNodePtr
 
 bool IsPriorDependSatisfied(const AnfNodePtr &gk_node, const AnfNodePtr &par_user_node, const AnfNodePtr &exclude,
                             const FuncGraphManagerPtr &mng) {
-  auto IncludeUser = [](const AnfNodePtr &cur_node, const AnfNodePtr &node) -> IncludeType {
-    if (cur_node == node) {
+  auto IncludeUser = [exclude](const AnfNodePtr &node) -> IncludeType {
+    if (exclude == node) {
       return EXCLUDE;
     }
     return FOLLOW;
   };
 
-  auto include_backward = std::bind(IncludeUser, exclude, std::placeholders::_1);
-  auto users = DeepUsersSearch(gk_node, include_backward, mng);
+  auto users = DeepUsersSearch(gk_node, IncludeUser, mng);
   return std::any_of(users.begin(), users.end(), [par_user_node](AnfNodePtr user) { return user == par_user_node; });
 }
 
@@ -130,7 +129,8 @@ void AddControlDepend(const FuncGraphPtr &func_graph, const AnfNodePtr &gk_node,
   }
 }
 
-std::tuple<bool, int64_t, AnfNodePtr> ReduceOutput(const CNodePtr &fg_cnode) {
+// Reduce output for first assign_val in GraphKernel
+std::tuple<bool, int64_t, AnfNodePtr> ReduceOneOutput(const CNodePtr &fg_cnode) {
   auto graph_kernel_fg = GetValueNode<FuncGraphPtr>(fg_cnode->input(kAnfPrimitiveIndex));
   MS_EXCEPTION_IF_NULL(graph_kernel_fg);
   auto mng = graph_kernel_fg->manager();
@@ -184,6 +184,82 @@ std::tuple<bool, int64_t, AnfNodePtr> ReduceOutput(const CNodePtr &fg_cnode) {
   return make_tuple(true, tuple_input_index - 1, assign_parameter);
 }
 
+auto GetitemIndex = [](AnfNodePtr getitem) -> int64_t {
+  auto index_node = getitem->cast<CNodePtr>()->input(kInputNodeOutputIndexInTupleGetItem);
+  auto value_ptr = GetValueNode(index_node);
+  return GetValue<int64_t>(value_ptr);
+};
+
+void UpdateUsersOfGraphKernel(const FuncGraphPtr &func_graph, const AnfNodePtr &cnode, const FuncGraphManagerPtr &mng,
+                              const AnfNodePtr &assign_to, int64_t removed_index) {
+  // Check the removed output has data_user or not
+  int64_t max_index = 0;
+  bool has_data_user = false;
+  auto users = mng->node_users()[cnode];
+  for (auto user : users) {
+    auto index = GetitemIndex(user.first);
+    max_index = index > max_index ? index : max_index;
+    if (index == removed_index) {
+      const auto &assign_val_users = mng->node_users()[user.first];
+      has_data_user = has_data_user || HasDataUser(assign_val_users, mng);
+    }
+  }
+
+  // The removed output has data user, and left single output after remove
+  if (has_data_user && max_index == 1) {
+    for (auto user : users) {
+      auto index = GetitemIndex(user.first);
+      if (index == removed_index) {
+        const auto &getitem_users = mng->node_users()[user.first];
+        for (auto getitem_user : getitem_users) {
+          AddControlDepend(func_graph, cnode, getitem_user.first, assign_to, mng);
+        }
+        mng->Replace(user.first, assign_to);
+      }
+      mng->Replace(user.first, cnode);
+    }
+    return;
+  }
+
+  // The removed output has data user, and left multiple outputs after remove
+  if (has_data_user && max_index > 1) {
+    for (auto user : users) {
+      auto index = GetitemIndex(user.first);
+      if (index == removed_index) {
+        for (auto getitem_user : mng->node_users()[user.first]) {
+          if (IsPriorDependSatisfied(cnode, getitem_user.first, user.first, mng)) continue;
+          AddControlDepend(func_graph, cnode, getitem_user.first, assign_to, mng);
+        }
+        mng->Replace(user.first, assign_to);
+      }
+      if (index > removed_index) {
+        (user.first)->cast<CNodePtr>()->set_input(kInputNodeOutputIndexInTupleGetItem, NewValueNode(index - 1));
+        mng->RemoveRoots();
+        mng->KeepRoots({func_graph});
+      }
+    }
+    return;
+  }
+
+  // The removed output does not have data_user
+  for (auto user : users) {
+    auto index = GetitemIndex(user.first);
+    if (max_index == 1) {
+      mng->Replace(user.first, cnode);
+      continue;
+    }
+    if (index > removed_index) {
+      (user.first)->cast<CNodePtr>()->set_input(kInputNodeOutputIndexInTupleGetItem, NewValueNode(index - 1));
+      continue;
+    }
+    if (index == removed_index) {
+      (user.first)->cast<CNodePtr>()->set_input(kInputNodeOutputIndexInTupleGetItem, NewValueNode(int64_t(0)));
+    }
+  }
+
+  return;
+}
+
 bool RepalceOutputByParameter(const FuncGraphPtr &func_graph) {
   auto todos = TopoSort(func_graph->get_return());
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -195,87 +271,18 @@ bool RepalceOutputByParameter(const FuncGraphPtr &func_graph) {
   for (const auto &n : todos) {
     if (!AnfAlgo::IsGraphKernel(n)) continue;
 
-    // Remove assign_val from Output
     auto cnode = n->cast<CNodePtr>();
-    bool reduced;
+    bool reduced = true;
     int64_t removed_index;
     AnfNodePtr assign_to;
-    std::tie(reduced, removed_index, assign_to) = ReduceOutput(cnode);
-    if (!reduced) continue;
-    changed = true;
-
-    auto GetitemIndex = [](AnfNodePtr getitem) -> int64_t {
-      auto index_node = getitem->cast<CNodePtr>()->input(kInputNodeOutputIndexInTupleGetItem);
-      auto value_ptr = GetValueNode(index_node);
-      return GetValue<int64_t>(value_ptr);
-    };
-
-    // Check the removed output has data_user or not
-    int64_t max_index = 0;
-    bool has_data_user = false;
-    auto users = mng->node_users()[cnode];
-    for (auto user : users) {
-      auto index = GetitemIndex(user.first);
-      max_index = index > max_index ? index : max_index;
-      if (index == removed_index) {
-        const auto &assign_val_users = mng->node_users()[user.first];
-        has_data_user = has_data_user || HasDataUser(assign_val_users, mng);
-      }
-    }
-
-    // The removed output has data user, and left single output after remove
-    if (has_data_user && max_index == 1) {
-      for (auto user : users) {
-        auto index = GetitemIndex(user.first);
-        if (index == removed_index) {
-          const auto &getitem_users = mng->node_users()[user.first];
-          for (auto getitem_user : getitem_users) {
-            AddControlDepend(func_graph, cnode, getitem_user.first, assign_to, mng);
-          }
-          mng->Replace(user.first, assign_to);
-        }
-        mng->Replace(user.first, cnode);
-      }
-      continue;
-    }
-
-    // The removed output has data user, and left multiple outputs after remove
-    if (has_data_user && max_index > 1) {
-      for (auto user : users) {
-        auto index = GetitemIndex(user.first);
-        if (index == removed_index) {
-          for (auto getitem_user : mng->node_users()[user.first]) {
-            if (IsPriorDependSatisfied(cnode, getitem_user.first, user.first, mng)) continue;
-            AddControlDepend(func_graph, cnode, getitem_user.first, assign_to, mng);
-          }
-          mng->Replace(user.first, assign_to);
-        }
-        if (index > removed_index) {
-          (user.first)->cast<CNodePtr>()->set_input(kInputNodeOutputIndexInTupleGetItem, NewValueNode(index - 1));
-          mng->RemoveRoots();
-          mng->KeepRoots({func_graph});
-        }
-      }
-      continue;
-    }
-
-    // The removed output does not have data_user
-    for (auto user : users) {
-      auto index = GetitemIndex(user.first);
-      if (max_index == 1) {
-        mng->Replace(user.first, cnode);
-        continue;
-      }
-      if (index > removed_index) {
-        (user.first)->cast<CNodePtr>()->set_input(kInputNodeOutputIndexInTupleGetItem, NewValueNode(index - 1));
-        continue;
-      }
-      if (index == removed_index) {
-        (user.first)->cast<CNodePtr>()->set_input(kInputNodeOutputIndexInTupleGetItem, NewValueNode(int64_t(0)));
-      }
+    while (reduced) {
+      // Remove assign_val from output
+      std::tie(reduced, removed_index, assign_to) = ReduceOneOutput(cnode);
+      if (!reduced) break;
+      changed = true;
+      UpdateUsersOfGraphKernel(func_graph, cnode, mng, assign_to, removed_index);
     }
   }
-
   return changed;
 }
 
@@ -336,7 +343,7 @@ bool RepalceAssignByInplaceAssign(const FuncGraphPtr &func_graph) {
     auto graph_kernel_fg = GetValueNode<FuncGraphPtr>(cnode->input(kAnfPrimitiveIndex));
     MS_EXCEPTION_IF_NULL(graph_kernel_fg);
 
-    changed = changed || ReplaceAssignByInplaceAssignInGraphkernel(graph_kernel_fg);
+    changed = ReplaceAssignByInplaceAssignInGraphkernel(graph_kernel_fg) || changed;
   }
   return changed;
 }
