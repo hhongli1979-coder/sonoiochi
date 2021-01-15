@@ -474,9 +474,6 @@ OP_ATTR(epsilon, float)
 OP_ATTR_ENUM_WITH_VALUE(activation_type, ActivationType, 0)
 OP_SCHEMA_DEF_END(L2NormalizeFusion)
 
-OP_SCHEMA_DEF(MakeTuple)
-OP_SCHEMA_DEF_END(MakeTuple)
-
 OP_SCHEMA_DEF(MatMul)
 OP_ATTR_WITH_VALUE(transpose_a, bool, false)
 OP_ATTR_WITH_VALUE(transpose_b, bool, false)
@@ -652,9 +649,6 @@ OP_ATTR(exclude_outside, long)
 OP_ATTR(extrapolation_value, float)
 OP_ATTR_ENUM(nearest_mode, NearestMode)
 OP_SCHEMA_DEF_END(Resize)
-
-OP_SCHEMA_DEF(Return)
-OP_SCHEMA_DEF_END(Return)
 
 OP_SCHEMA_DEF(ReverseSequence)
 OP_ATTR(seq_dim, long)
@@ -841,9 +835,6 @@ OP_SCHEMA_DEF_END(TopKFusion)
 
 OP_SCHEMA_DEF(Transpose)
 OP_SCHEMA_DEF_END(Transpose)
-
-OP_SCHEMA_DEF(TupleGetItem)
-OP_SCHEMA_DEF_END(TupleGetItem)
 
 OP_SCHEMA_DEF(Unique)
 OP_SCHEMA_DEF_END(Unique)

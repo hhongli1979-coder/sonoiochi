@@ -21,28 +21,28 @@
 #include <memory>
 #include <vector>
 #include <set>
-#include "mindspore/lite/tools/converter/quantizer/bitpacking.h"
+#include "c_ops/concat.h"
+#include "c_ops/crop.h"
+#include "c_ops/eltwise.h"
+#include "c_ops/fusion/activation.h"
+#include "c_ops/fusion/add_fusion.h"
+#include "c_ops/fusion/avg_pool_fusion.h"
+#include "c_ops/fusion/conv2d_fusion.h"
+#include "c_ops/fusion/conv2d_transpose_fusion.h"
+#include "c_ops/fusion/full_connection.h"
+#include "c_ops/fusion/layer_norm_fusion.h"
+#include "c_ops/fusion/max_pool_fusion.h"
+#include "c_ops/fusion/mul_fusion.h"
+#include "c_ops/gather.h"
+#include "c_ops/mat_mul.h"
+#include "c_ops/reshape.h"
+#include "c_ops/split.h"
+#include "c_ops/transpose.h"
+#include "c_ops/tuple_get_item.h"
+#include "tools/converter/quantizer/bitpacking.h"
 #include "src/common/utils.h"
 #include "abstract/abstract_value.h"
 #include "securec/include/securec.h"
-#include "c_ops/fusion/conv2d_fusion.h"
-#include "c_ops/fusion/conv2d_transpose_fusion.h"
-#include "c_ops/mat_mul.h"
-#include "c_ops/fusion/full_connection.h"
-#include "c_ops/fusion/add_fusion.h"
-#include "c_ops/fusion/mul_fusion.h"
-#include "c_ops/concat.h"
-#include "c_ops/split.h"
-#include "c_ops/tuple_get_item.h"
-#include "c_ops/reshape.h"
-#include "c_ops/crop.h"
-#include "c_ops/fusion/activation.h"
-#include "c_ops/transpose.h"
-#include "c_ops/eltwise.h"
-#include "c_ops/gather.h"
-#include "c_ops/fusion/layer_norm_fusion.h"
-#include "c_ops/fusion/max_pool_fusion.h"
-#include "c_ops/fusion/avg_pool_fusion.h"
 
 using std::string;
 using std::vector;
@@ -55,7 +55,7 @@ QuantStrategy::QuantStrategy(size_t weightSize, size_t convWeightQuantChannelThr
 
 bool QuantStrategy::CanConvOpQuantized(const CNodePtr &node) const {
   MS_ASSERT(node != nullptr);
-  auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(node->input(0));
+  auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(node->input(0));
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "primitive_c is nullptr";
     return false;
@@ -103,11 +103,12 @@ bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
   auto cnode = std::dynamic_pointer_cast<CNode>(node);
   auto type = NodePrimitiveType(cnode);
   static const std::vector<std::string> int8OpList = {
-    kNameAddFusion,      kNameMulFusion,     kNameConcat,       kNameSplit,
-    kNameTupleGetItem,   kNameReshape,       kNameConv2DFusion, kNameConv2dTransposeFusion,
-    kNameFullConnection, kNameMatMul,        kNameCrop,         kNameActivation,
-    kNameTranspose,      kNameEltwise,       kNameGather,       kNameLayerNormFusion,
-    kNameMaxPoolFusion,  kNameAvgPoolFusion,
+    kNameAddFusion,     kNameActivation,      kNameAvgPoolFusion,
+    kNameConcat,        kNameConv2DFusion,    kNameConv2dTransposeFusion,
+    kNameCrop,          kNameEltwise,         kNameFullConnection,
+    kNameGather,        kNameLayerNormFusion, kNameMatMul,
+    kNameMaxPoolFusion, kNameMulFusion,       kNameReshape,
+    kNameSplit,         kNameTranspose,       kNameTupleGetItem,
   };
   bool contain = IsContain(int8OpList, type);
   if (!contain) {
@@ -118,7 +119,7 @@ bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
 
 bool QuantStrategy::CanMulOpQuantized(const CNodePtr &node) const {
   MS_ASSERT(node != nullptr);
-  auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(node->input(0));
+  auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(node->input(0));
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "primitive_c is nullptr";
     return false;

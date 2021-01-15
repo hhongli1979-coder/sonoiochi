@@ -22,8 +22,12 @@
 #include <vector>
 #include <algorithm>
 #include "abstract/abstract_value.h"
-#include "c_ops/quantd_type_cast.h"
 #include "c_ops/fusion/partial_fusion.h"
+#include "c_ops/control_depend.h"
+#include "c_ops/depend.h"
+#include "c_ops/make_tuple.h"
+#include "c_ops/quantd_type_cast.h"
+#include "c_ops/tuple_get_item.h"
 #include "tools/converter/quant_param_holder.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "ir/primitive.h"
@@ -47,7 +51,12 @@ void AnfExporter::RemoveIfMakeTuple(const CNodePtr &cnode) {
       continue;
     }
     auto make_tuple_node = utils::cast<CNodePtr>(input_node);
-    if (IsPrimitiveCNode(make_tuple_node, schema::PrimitiveType_MakeTuple)) {
+    auto value_node = make_tuple_node->input(0)->cast<ValueNodePtr>();
+    if (value_node == nullptr) {
+      MS_LOG(ERROR) << "value node is invalid.";
+      return;
+    }
+    if (value_node->value() != nullptr && opt::CheckPrimitiveType(make_tuple_node, prim::kPrimMakeTuple)) {
       has_make_tuple = true;
       for (size_t j = 1; j < make_tuple_node->inputs().size(); ++j) {
         inputs.emplace_back(make_tuple_node->input(j));
@@ -62,7 +71,7 @@ void AnfExporter::RemoveIfMakeTuple(const CNodePtr &cnode) {
 }
 
 void AnfExporter::RemoveIfDepend(const CNodePtr &cnode) {
-  bool hasDepend = false;
+  bool has_depend = false;
   std::vector<AnfNodePtr> inputs;
   inputs.clear();
 
@@ -73,16 +82,21 @@ void AnfExporter::RemoveIfDepend(const CNodePtr &cnode) {
       inputs.emplace_back(cnode->input(i));
       continue;
     }
-    auto dependNode = utils::cast<CNodePtr>(inputNode);
-    if (IsPrimitiveCNode(dependNode, schema::PrimitiveType_Depend) ||
-        IsPrimitiveCNode(dependNode, schema::PrimitiveType_ControlDepend)) {
-      hasDepend = true;
-      bool maskOut = (dependNode->inputs().size() == 3);
-      for (size_t j = 1; j < dependNode->inputs().size(); ++j) {
-        AnfNodePtr dependInputNode = dependNode->input(j);
-        if (dependInputNode->isa<CNode>()) {
-          inputs.emplace_back(dependInputNode);
-          if (maskOut) {
+    auto depend_node = utils::cast<CNodePtr>(inputNode);
+    auto value_node = depend_node->input(0)->cast<ValueNodePtr>();
+    if (value_node == nullptr) {
+      MS_LOG(ERROR) << "value node is invalid.";
+      return;
+    }
+    if (value_node->value() != nullptr && (opt::CheckPrimitiveType(depend_node, prim::kPrimDepend) ||
+                                           opt::CheckPrimitiveType(depend_node, prim::kPrimControlDepend))) {
+      has_depend = true;
+      bool mask_out = (depend_node->inputs().size() == 3);
+      for (size_t j = 1; j < depend_node->inputs().size(); ++j) {
+        AnfNodePtr depend_input_node = depend_node->input(j);
+        if (depend_input_node->isa<CNode>()) {
+          inputs.emplace_back(depend_input_node);
+          if (mask_out) {
             break;
           }
         }
@@ -91,7 +105,7 @@ void AnfExporter::RemoveIfDepend(const CNodePtr &cnode) {
       inputs.emplace_back(cnode->input(i));
     }
   }
-  if (hasDepend) {
+  if (has_depend) {
     cnode->set_inputs(inputs);
   }
 }
@@ -306,11 +320,11 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
     RemoveIfDepend(cnode);
 #endif
 
-    if ((prim->name() == "TupleGetItem") ||
+    if ((prim->name() == kNameTupleGetItem) ||
 #ifdef SUPPORT_TRAIN
-        (prim->name() == "Depend") || (prim->name() == "ControlDepend") ||
+        (prim->name() == kNameDepend) || (prim->name() == kNameControlDepend) ||
 #endif
-        (prim->name() == "MakeTuple")) {
+        (prim->name() == kNameMakeTuple)) {
       continue;
     }
 #ifndef SUPPORT_TRAIN
@@ -324,9 +338,8 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
       break;
     }
 
-    auto primT = GetPrimitiveT(cnode->input(0));
-    if (primT->value.type == schema::PrimitiveType_Return) {
-      node->name = "return_node";
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn)) {
+      node->name = kNameReturn;
       ret = SetGraphoutputIndex(cnode, subgraph_index, meta_graphT, sub_graphT, node.get());
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "SetOpOutputN failed";
@@ -334,7 +347,7 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
       }
       continue;
     }
-
+    auto primT = GetPrimitiveT(cnode->input(0));
     node->nodeType = schema::NodeType_CNode;
     node->name = cnode->fullname_with_scope();
     if (copy_primitive) {
@@ -405,7 +418,12 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &func_graph, bool kee
 int AnfExporter::ConvertInputCNode(const std::shared_ptr<AnfNode> &input_anode, schema::CNodeT *output_cnode) {
   std::string input_name = input_anode->fullname_with_scope();
   auto input_cnode = utils::cast<CNodePtr>(input_anode);
-  if (!IsPrimitiveCNode(input_cnode, schema::PrimitiveType_TupleGetItem)) {
+  auto input_value_node = input_cnode->input(0)->cast<ValueNodePtr>();
+  if (input_value_node == nullptr) {
+    MS_LOG(ERROR) << "value node is invalid.";
+    return RET_ERROR;
+  }
+  if (input_value_node->value() == nullptr || !opt::CheckPrimitiveType(input_cnode, prim::kPrimTupleGetItem)) {
 #ifndef SUPPORT_TRAIN
     if (node_id_map_.find(input_name) != node_id_map_.end()) {
       output_cnode->inputIndex.emplace_back(node_id_map_[input_name]);
@@ -734,11 +752,8 @@ void AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<s
       std::string name = cnode_name + "_o:" + std::to_string(i);
       node_id_map_[name] = meta_graphT->allTensors.size();
       meta_graphT->allTensors.emplace_back(msTensor);
-      //      if (IsPrimitiveCNode(cnode, schema::PrimitiveType_Conv2D) ||
-      //          IsPrimitiveCNode(cnode, schema::PrimitiveType_DepthwiseConv2D) ||
-      //          IsPrimitiveCNode(cnode, schema::PrimitiveType_Adam))
-      if (IsPrimitiveCNode(cnode, schema::PrimitiveType_Conv2DFusion) ||
-          IsPrimitiveCNode(cnode, schema::PrimitiveType_Adam))
+      if (opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion) ||
+          opt::CheckPrimitiveType(cnode, prim::kPrimAdam))  // need to edit
         break;
 #else
       if (elements.size() == 1) {
@@ -762,14 +777,9 @@ void AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<s
       }
       msTensor->dataType = type;
       meta_graphT->allTensors.emplace_back(msTensor);
-      //      if (IsPrimitiveCNode(cnode, schema::PrimitiveType_Conv2D) ||
-      //          IsPrimitiveCNode(cnode, schema::PrimitiveType_DepthwiseConv2D) ||
-      //          IsPrimitiveCNode(cnode, schema::PrimitiveType_FusedBatchNorm) ||
-      //          IsPrimitiveCNode(cnode, schema::PrimitiveType_LayerNorm)) {
-      //        break;
-      //      }
-      if (IsPrimitiveCNode(cnode, schema::PrimitiveType_Conv2DFusion) ||
-          IsPrimitiveCNode(cnode, schema::PrimitiveType_Conv2dTransposeFusion)) {
+      if (opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion) ||
+          opt::CheckPrimitiveType(cnode, prim::kPrimFusedBatchNorm) ||
+          opt::CheckPrimitiveType(cnode, prim::kPrimLayerNorm)) {
         break;
       }
 #endif
@@ -807,20 +817,6 @@ bool AnfExporter::HasPrimitiveCNode(const AnfNodePtr &node) {
     return false;
   }
   return true;
-}
-
-bool AnfExporter::IsPrimitiveCNode(const AnfNodePtr &node, schema::PrimitiveType type) {
-  MS_ASSERT(node != nullptr);
-  auto cnode = node->cast<CNodePtr>();
-  if (cnode == nullptr) {
-    return false;
-  }
-
-  auto primT = GetPrimitiveT(cnode->input(0));
-  if (primT == nullptr) {
-    return false;
-  }
-  return primT->value.type == type;
 }
 
 ValueNodePtr AnfExporter::GetPartialAnfPrim() {

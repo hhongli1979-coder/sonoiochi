@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "src/common/tensor_util.h"
 #include "schema/model_generated.h"
 #include "schema/model_v0_generated.h"

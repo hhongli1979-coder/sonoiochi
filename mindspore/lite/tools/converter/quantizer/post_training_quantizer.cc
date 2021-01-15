@@ -29,7 +29,12 @@
 #include <thread>
 #include <vector>
 #include <fstream>
-#include "schema/inner/model_generated.h"
+#include "c_ops/fusion/conv2d_fusion.h"
+#include "c_ops/fusion/conv2d_transpose_fusion.h"
+#include "c_ops/fusion/full_connection.h"
+#include "c_ops/fusion/layer_norm_fusion.h"
+#include "c_ops/gather.h"
+#include "c_ops/tuple_get_item.h"
 #include "src/tensor.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "tools/converter/quantizer/quant_cast.h"
@@ -40,12 +45,6 @@
 #include "tools/common/tensor_util.h"
 #include "src/common/file_utils.h"
 #include "src/common/utils.h"
-#include "c_ops/tuple_get_item.h"
-#include "c_ops/gather.h"
-#include "c_ops/fusion/conv2d_fusion.h"
-#include "c_ops/fusion/conv2d_transpose_fusion.h"
-#include "c_ops/fusion/full_connection.h"
-#include "c_ops/fusion/layer_norm_fusion.h"
 
 using std::string;
 using std::vector;
@@ -591,10 +590,10 @@ PostTrainingQuantizer::PostTrainingQuantizer(FuncGraphPtr graph, string path, in
 }
 
 STATUS PostTrainingQuantizer::DoQuantInput(double scale, int32_t zeropoint, struct MaxMin *max_min,
-                                           const std::shared_ptr<mindspore::PrimitiveC> &lite_primitive) const {
+                                           const std::shared_ptr<mindspore::PrimitiveC> &primitive_c) const {
   MS_ASSERT(max_min != nullptr);
   MS_ASSERT(lite_primitive != nullptr);
-  auto quant_param_holder = GetCNodeQuantHolder(lite_primitive);
+  auto quant_param_holder = GetCNodeQuantHolder(primitive_c);
   MS_ASSERT(quant_param_holder != nullptr);
   schema::QuantParamT quant_param;
   quant_param.scale = scale;
@@ -612,10 +611,10 @@ STATUS PostTrainingQuantizer::DoQuantInput(double scale, int32_t zeropoint, stru
 }
 
 STATUS PostTrainingQuantizer::DoQuantOutput(double scale, int zeropoint, struct MaxMin *max_min,
-                                            const std::shared_ptr<mindspore::PrimitiveC> &lite_primitive) const {
+                                            const std::shared_ptr<mindspore::PrimitiveC> &primitive_c) const {
   MS_ASSERT(max_min != nullptr);
   MS_ASSERT(lite_primitive != nullptr);
-  auto quant_param_holder = GetCNodeQuantHolder(lite_primitive);
+  auto quant_param_holder = GetCNodeQuantHolder(primitive_c);
   MS_ASSERT(quant_param_holder != nullptr);
   schema::QuantParamT quant_param;
   quant_param.scale = scale;
@@ -632,8 +631,8 @@ STATUS PostTrainingQuantizer::DoQuantOutput(double scale, int zeropoint, struct 
   return RET_OK;
 }
 
-STATUS PostTrainingQuantizer::DoWeightQuant(const AnfNodePtr &weight, std::shared_ptr<PrimitiveC> primitive_c,
-                                            bool perchanel) const {
+STATUS PostTrainingQuantizer::DoWeightQuant(const AnfNodePtr &weight,
+                                            std::shared_ptr<mindspore::PrimitiveC> primitive_c, bool perchanel) const {
   MS_ASSERT(weight != nullptr);
   MS_ASSERT(lite_primitive != nullptr);
   // perlayer
@@ -676,7 +675,8 @@ STATUS PostTrainingQuantizer::DoWeightQuant(const AnfNodePtr &weight, std::share
   return RET_OK;
 }
 
-STATUS PostTrainingQuantizer::DoBiasQuant(const AnfNodePtr &bias, const std::shared_ptr<PrimitiveC> &primitive_c) {
+STATUS PostTrainingQuantizer::DoBiasQuant(const AnfNodePtr &bias,
+                                          const std::shared_ptr<mindspore::PrimitiveC> &primitive_c) {
   if (primitive_c == nullptr || bias == nullptr) {
     MS_LOG(ERROR) << "null pointer!";
     return RET_NULL_PTR;
@@ -830,7 +830,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
   auto cnodes = funcGraph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
     auto op_name = cnode->fullname_with_scope();
-    auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
+    auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode->input(0));
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "primitive_c is nullptr";
       continue;
@@ -857,7 +857,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
       MS_ASSERT(input_node != nullptr);
       auto input_cnode = std::dynamic_pointer_cast<mindspore::CNode>(input_node);
       MS_ASSERT(input_cnode != nullptr);
-      auto input_cnode_primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(input_cnode->input(0));
+      auto input_cnode_primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(input_cnode->input(0));
       if (input_cnode_primitive_c == nullptr) {
         MS_LOG(WARNING) << "input_cnode_primitive_c is null";
         continue;
@@ -891,7 +891,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
             continue;
           }
           auto input_cnode = std::dynamic_pointer_cast<mindspore::CNode>(input_node);
-          auto input_cnode_primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(input_cnode->input(0));
+          auto input_cnode_primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(input_cnode->input(0));
           if (input_cnode_primitive_c == nullptr) {
             MS_LOG(DEBUG) << "input: " << i << " " << input_cnode->fullname_with_scope() << ": "
                           << " PrimitiveC is null";
@@ -1028,7 +1028,7 @@ STATUS PostTrainingQuantizer::PreProcess() {
     if (strategy.CanOpPostQuantized(anf)) {
       calibrator_->AddQuantizedOp(cnode);
     }
-    auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
+    auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode->input(0));
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << cnode->fullname_with_scope() << " primitive is null";
       continue;
@@ -1405,7 +1405,7 @@ STATUS PostTrainingQuantizer::BiasCorrection(const FuncGraphPtr &func_graph) {
     auto op_name = cnode->fullname_with_scope();
     if (op_bias_diff_map.find(op_name) != op_bias_diff_map.end()) {
       const auto &bias_diff = op_bias_diff_map[op_name];
-      auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
+      auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode->input(0));
       if (primitive_c == nullptr) {
         MS_LOG(ERROR) << "primitive_c is nullptr";
         continue;
