@@ -31,6 +31,7 @@ mindspore::PrimitiveC *CaffeConvolutionParser::Parse(const caffe::LayerParameter
   primitive_c->set_pad({0, 0, 0, 0});
   primitive_c->set_pad_mode(mindspore::PadMode::PAD);
   primitive_c->set_format(mindspore::Format::NCHW);
+  primitive_c->set_activation_type(mindspore::NO_ACTIVATION);
 
   const caffe::ConvolutionParameter &convParam = proto.convolution_param();
   // parse kernel
