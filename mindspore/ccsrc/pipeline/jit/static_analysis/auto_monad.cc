@@ -274,6 +274,12 @@ class SccFinder {
   SccMap scc_map_;
 };
 
+struct SwitchLayerCall {
+  CNodePtr caller;
+  EffectInfo effect_info;
+  std::vector<FuncGraphPtr> branches;
+};
+
 // -------------------------------------------------------------------------------
 // SideEffectFinder search and mark side effects for graph and its sub-graphs.
 // -------------------------------------------------------------------------------
@@ -295,6 +301,8 @@ class SideEffectFinder {
     UpdateOrderLists();
     // Find side effects by DFS from the top graph.
     (void)GetEffectInfo(root_);
+    // Check swith layer calls, add monad arguments if need.
+    HandleSwitchLayerCalls();
   }
 
   void UpdateOrderLists() {
@@ -399,8 +407,26 @@ class SideEffectFinder {
     if (info.state == EffectInfo::kDetected) {
       // Setup branches according the merged effect info.
       SetupEffectBranches(info, branches);
+      // Save the switch_layer call, so that we can add monad argument for it if need.
+      auto &call = switch_layer_calls.emplace_back();
+      call.caller = caller_;
+      call.effect_info = info;
+      call.branches = move(branches);
     }
     return info;
+  }
+
+  void HandleSwitchLayerCalls() {
+    for (auto &call : switch_layer_calls) {
+      const auto &info = call.effect_info;
+      const auto &branches = call.branches;
+      auto new_info = MergeEffectInfo(branches);
+      // Reset branches if effect info changed.
+      if (new_info.memory != info.memory || new_info.load != info.load || new_info.io != info.io) {
+        AddMonadForCaller(call.caller, new_info);
+        SetupEffectBranches(new_info, branches);
+      }
+    }
   }
 
   // Gets branch graphs from a switch_layer cnode.
@@ -758,6 +784,7 @@ class SideEffectFinder {
     // a high-order function call, we trace it by return value.
     auto func_cnode = GetFuncCNode(cnode);
     if (func_cnode) {
+      caller_ = cnode;
       return TraceEffectInfo(func_cnode);
     }
 
@@ -884,6 +911,10 @@ class SideEffectFinder {
     }
     const auto &caller = iter->second;
     const auto &info = branch->GetEffectInfo();
+    AddMonadForCaller(caller, info);
+  }
+
+  void AddMonadForCaller(const CNodePtr &caller, const EffectInfo &info) {
     if (info.memory || info.load) {
       // Add u monad argument to caller if need.
       AddMonadArgument(caller, kUMonad);
@@ -906,7 +937,7 @@ class SideEffectFinder {
     // Add monad argument if not yet.
     auto monad_input = NewValueNode(monad);
     monad_input->set_abstract(monad_abs);
-    if ((monad == kUMonad) && cnode->size() > 1) {
+    if ((monad == kUMonad) && cnode->size() > 1 && HasAbstractIOMonad(cnode->inputs().back())) {
       // Insert u monad before io monad.
       size_t last_index = cnode->size() - 1;
       cnode->add_input(cnode->input(last_index));
@@ -926,6 +957,13 @@ class SideEffectFinder {
 
   // Single branch (in switch) and its caller cnode.
   std::map<FuncGraphPtr, CNodePtr> branch_caller_map;
+
+  // Current high order func caller cnode.
+  CNodePtr caller_ = nullptr;
+
+  // switch_layer_calls save all switch_layer calls, so that
+  // we can check whether monad argument should be added for them.
+  std::vector<SwitchLayerCall> switch_layer_calls;
 };  // class SideEffectFinder
 
 // --------------------------------------------------------------------
