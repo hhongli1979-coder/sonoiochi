@@ -108,6 +108,7 @@ std::string MsContext::backend_policy() const {
   return "unknown";
 }
 
+#ifdef ENABLE_TDTQUE
 acltdtChannelHandle *MsContext::get_acl_tdt_channel_handle() {
   if (acl_handle == nullptr) {
     std::string kReceivePrefix = "TF_RECEIVE_";
@@ -123,4 +124,5 @@ acltdtChannelHandle *MsContext::get_acl_tdt_channel_handle() {
   }
   return acl_handle;
 }
+#endif
 }  // namespace mindspore

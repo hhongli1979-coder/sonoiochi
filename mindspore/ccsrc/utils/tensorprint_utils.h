@@ -19,8 +19,8 @@
 
 #include <map>
 #include "ir/dtype/type.h"
-#include "acl/acl_tdt.h"
 #ifndef NO_DLIB
+#include "acl/acl_tdt.h"
 #include "tdt/tsd_client.h"
 #include "tdt/data_common.h"
 #include "proto/print.pb.h"
@@ -29,13 +29,15 @@
 namespace mindspore {
 class TensorPrint {
  public:
-  explicit TensorPrint(acltdtChannelHandle *acl_handle) { acl_handle_ = acl_handle; }
+  TensorPrint(){};
   ~TensorPrint() = default;
 #ifndef NO_DLIB
+  explicit TensorPrint(acltdtChannelHandle *acl_handle) { acl_handle_ = acl_handle; }
   void operator()();
-#endif
+
  private:
   acltdtChannelHandle *acl_handle_ = nullptr;
+#endif
 };
 }  // namespace mindspore
 

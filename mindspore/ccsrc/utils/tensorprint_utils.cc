@@ -23,10 +23,6 @@
 #include "pybind11/pybind11.h"
 #include "utils/ms_utils.h"
 #include "utils/shape_utils.h"
-#ifndef NO_DLIB
-#include "tdt/tsd_client.h"
-#include "tdt/data_common.h"
-#endif
 
 namespace py = pybind11;
 namespace mindspore {
