@@ -61,7 +61,7 @@ int GatherCPUKernel::DoGather(int task_id) {
   for (int i = 0; i < axis_; ++i) {
     outer_size *= in_shape.at(i);
   }
-  for (int i = MAX_AXIS_SIZE + 1; i < in_rank; ++i) {
+  for (int i = axis_ + 1; i < in_rank; ++i) {
     inner_size *= in_shape.at(i);
   }
   int stride = UP_DIV(outer_size, op_parameter_->thread_num_);
