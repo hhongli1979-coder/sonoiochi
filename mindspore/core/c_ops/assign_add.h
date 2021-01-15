@@ -14,8 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_ASSIGNADD_H_
-#define MINDSPORE_CORE_C_OPS_ASSIGNADD_H_
+#ifndef MINDSPORE_CORE_C_OPS_ASSIGN_ADD_H_
+#define MINDSPORE_CORE_C_OPS_ASSIGN_ADD_H_
+#include <vector>
+#include <memory>
+
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -29,6 +32,9 @@ class AssignAdd : public PrimitiveC {
   MS_DECLARE_PARENT(AssignAdd, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr AssignAddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                               const std::vector<AbstractBasePtr> &input_args);
+using PrimAssignAddPtr = std::shared_ptr<AssignAdd>;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_ASSIGNADD_H_
+#endif  // MINDSPORE_CORE_C_OPS_ASSIGN_ADD_H_

@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_IDENTITY_H_
 #define MINDSPORE_CORE_C_OPS_IDENTITY_H_
+#include <vector>
+#include <memory>
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -29,6 +31,9 @@ class Identity : public PrimitiveC {
   MS_DECLARE_PARENT(Identity, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr IdentityInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const std::vector<AbstractBasePtr> &input_args);
+using PrimIdentityPtr = std::shared_ptr<Identity>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_IDENTITY_H_

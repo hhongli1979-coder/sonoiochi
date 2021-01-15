@@ -33,6 +33,9 @@ class Floor : public PrimitiveC {
   MS_DECLARE_PARENT(Floor, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr FloorInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                           const std::vector<AbstractBasePtr> &input_args);
+using PrimFLoorPtr = std::shared_ptr<Floor>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_FLOOR_H_

@@ -34,6 +34,6 @@ class Ceil : public PrimitiveC {
 
 AbstractBasePtr CeilInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
-using PrimCeil = std::shared_ptr<Ceil>;
+using PrimCeilPtr = std::shared_ptr<Ceil>;
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_CEIL_H_
