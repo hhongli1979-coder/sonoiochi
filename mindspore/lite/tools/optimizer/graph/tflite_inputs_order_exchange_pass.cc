@@ -81,9 +81,6 @@ bool TfliteInputsOrderExchangePass::Run(const FuncGraphPtr &graph) {
         CheckPrimitiveType(node, prim::kPrimSpaceToBatch) || CheckPrimitiveType(node, prim::kPrimBatchToSpace) ||
         CheckPrimitiveType(node, prim::kPrimSpaceToBatchND) || CheckPrimitiveType(node, prim::kPrimBatchToSpaceND) ||
         CheckPrimitiveType(node, prim::kPrimSpaceToDepth) ||
-        (CheckPrimitiveType(node, prim::kPrimPadFusion) &&
-         GetValueNode<std::shared_ptr<mindspore::PadFusion>>(node->cast<CNodePtr>()->input(0))->get_padding_mode() ==
-           mindspore::CONSTANT) ||
         CheckPrimitiveType(node, prim::kPrimResize)) {  // need to edit
       //         primitive_c->primitiveT()->value.AsResize() != nullptr &&
       //         primitive_c->primitiveT()->value.AsResize()->newHeight != 0 &&
