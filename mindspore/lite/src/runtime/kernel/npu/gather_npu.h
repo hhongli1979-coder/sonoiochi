@@ -39,6 +39,7 @@ class GatherNPUKernel : public NPUKernel {
  private:
   hiai::op::GatherV2D *op_ = nullptr;
   GatherParameter *gather_parameter_;
+  int axis_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_NPU_GATHER_NPU_H_

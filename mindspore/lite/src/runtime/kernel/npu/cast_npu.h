@@ -39,6 +39,7 @@ class CastNPUKernel : public NPUKernel {
  private:
   hiai::op::CastT *op_ = nullptr;
   CastParameter *cast_parameter_;
+  int dst_type_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_NPU_CAST_NPU_H_

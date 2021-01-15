@@ -28,6 +28,15 @@ int TransposeNPUKernel::IsSupport(const std::vector<lite::Tensor *> &inputs, con
     MS_LOG(ERROR) << "Unsupported conjugate transpose.";
     return RET_ERROR;
   }
+  if (inputs.size() >= 2 && inputs[1]->data_c() != nullptr) {
+    for (int i = 0; i < inputs[1]->ElementsNum(); i++) {
+      perm_.push_back(static_cast<int *>(inputs[1]->data_c())[i]);
+    }
+  } else {
+    MS_LOG(WARNING) << "NPU perm is attribute.";
+    return RET_ERROR;
+  }
+
   return RET_ERROR;
 }
 
