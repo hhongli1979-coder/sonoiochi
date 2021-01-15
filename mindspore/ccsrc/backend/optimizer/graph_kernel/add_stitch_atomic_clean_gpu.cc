@@ -107,7 +107,8 @@ void StitchAtomicCleanInsertter::ProcessOriginCNode(const KernelGraphPtr &main_g
   parameter->set_abstract(new_input->abstract());
   parameter->set_kernel_info(new_input->kernel_info_ptr());
 
-  auto inplace_assign = CreateInplaceAssignNodeAndCorrectReturn(sub_graph, parameter);
+  // TODO(zengzitao): fix is required.
+  // auto inplace_assign = CreateInplaceAssignNodeAndCorrectReturn(sub_graph, parameter);
 
   // Replace atomic ReduceSum's user with atomic clean output, and add depend op after inplaceassign to avoid
   // elimination.
@@ -120,8 +121,10 @@ void StitchAtomicCleanInsertter::ProcessOriginCNode(const KernelGraphPtr &main_g
     if (!connected) {
       std::vector<std::pair<AnfNodePtr, int>> user_user = FindInnerCNodeUsers(stitch_node_, user_cnode);
       if (!user_user.empty()) {
-        auto pair = user_user[0];
-        AddDepend(sub_graph, user_cnode, inplace_assign, pair.first, pair.second);
+        // TODO(zengzitao): AddDepend() is removed in auto-monad branch, fix is required.
+        MS_LOG(EXCEPTION) << "To be fixed!";
+        // auto pair = user_user[0];
+        // AddDepend(sub_graph, user_cnode, inplace_assign, pair.first, pair.second);
       }
       connected = true;
     }
