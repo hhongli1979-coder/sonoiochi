@@ -2355,11 +2355,9 @@ FuncGraphPtr PynativeExecutor::MakeGradGraph(const py::object &cell, const FuncG
   }
   auto is_top = IsTopGraph(cell_id);
   MS_LOG(DEBUG) << "Grad top cell " << is_top;
-  if (is_top) {
-    // Before make grad graph, we need to run auto-monad on forward graph,
-    // so that side effects in forward graph can be handled in grad graph.
-    (void)pipeline::AutoMonad(g);
-  }
+  // Before make grad graph, we need to run auto-monad on forward graph,
+  // so that side effects in forward graph can be handled in grad graph.
+  (void)pipeline::AutoMonad(g);
   set_need_replace_forward(!IsNestedGrad());
   // Obtain grad graph
   auto newfg = ad::Grad(g, r, is_top);

@@ -1352,9 +1352,6 @@ class AssignNet(Cell):
         return x
 
 
-# static_analysis/evaluator.cc:74 Eval] AssignSub, The number of parameters of
-# this function is 4, but the number of provided arguments is 3
-@pytest.mark.skip(reason="not supported yet")
 def test_auto_mixed_precision_train_021():
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=True)
     net = AssignNet()
@@ -1363,8 +1360,6 @@ def test_auto_mixed_precision_train_021():
     use_build_train_network_check_cast_num(net, "O0", input32, label32, 0)
 
 
-# static_analysis/static_analysis.cc:189 Eval] Illegal AnfNode for evaluating, grad{2}:▶ ugrad{2}.
-@pytest.mark.skip(reason="not supported yet")
 def test_auto_mixed_precision_train_022():
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=True)
     net = AssignNet()
@@ -1446,8 +1441,6 @@ def use_build_train_network_controlflow_check_cast_num(network, level, input_x,
     return out_me
 
 
-# core dumped
-@pytest.mark.skip(reason="not supported yet")
 def test_auto_mixed_precision_controlflow_auto_1():
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=True)
     net = MixControlNet(3, 5)
