@@ -42,6 +42,7 @@
 #include "tools/optimizer/graph/unused_cast_node_remove_pass.h"
 #include "tools/optimizer/graph/infershape_pass.h"
 #include "tools/optimizer/graph/slice_prepose_pass.h"
+#include "tools/optimizer/graph/unused_transpose_node_remove_pass.h"
 #include "tools/optimizer/graph/while_pass.h"
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
@@ -147,6 +148,15 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
     }
     remove_unused_cast_pass->SetFmkType(config->fmk);
     fusion_pm->AddPass(remove_unused_cast_pass);
+  }
+  if (config->fmk == lite::converter::FmkType_ONNX) {
+    auto remove_unused_transpose_pass = std::make_shared<opt::RemoveUnusedTransposeOpPass>();
+    if (remove_unused_transpose_pass == nullptr) {
+      MS_LOG(ERROR) << "RemoveUnusedTransposeOpPass shoud be specified";
+      return nullptr;
+    }
+    remove_unused_transpose_pass->SetFmkType(config->fmk);
+    fusion_pm->AddPass(remove_unused_transpose_pass);
   }
   auto const_fold_pm = std::make_shared<opt::PassManager>("const fold fusion pass manager", false);
   if (!config->trainModel) {
