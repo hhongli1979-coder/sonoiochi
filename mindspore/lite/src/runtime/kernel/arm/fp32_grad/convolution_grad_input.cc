@@ -142,5 +142,4 @@ int ConvolutionGradInputCPUKernel::Run() {
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Conv2DBackpropInputFusion,
            LiteKernelCreator<ConvolutionGradInputCPUKernel>)
-// REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_GroupConv2DGradInput, CpuConvGradInputFp32KernelCreator)
 }  // namespace mindspore::kernel

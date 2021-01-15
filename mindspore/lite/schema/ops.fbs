@@ -110,22 +110,6 @@ table Conv2DBackpropInputFusion {
     activation_type: ActivationType = 0;
 }
 
-table GroupConv2DGradInput {
-    kernel_size: [long];
-    stride: [long];
-    dilation: [long];
-    pad_mode: PadMode;
-    pad_list: [long];
-    input_shape: [long];
-    mode: long;
-    group: long;
-    format: Format = 0;
-    in_channel: long;
-    out_channel: long;
-    has_bias: bool;
-    activation_type: ActivationType = 0;
-}
-
 table FusedBatchNorm {
     epsilon: float = 0.00001;   // eg. epsilon=0.001
     momentum: float = 0.9;
@@ -341,9 +325,6 @@ table LessEqual {
 table GreaterEqual {
 }
 
-table Min {
-}
-
 table SliceFusion {
     axes: [long];
 }
@@ -496,11 +477,6 @@ table Elu {
     alpha: float = 1.0;
 }
 
-table Broadcast {
-    root_rank: long;
-    group: string;
-}
-
 table BroadcastTo {
     shape: [long];
 }
@@ -529,11 +505,6 @@ table Squeeze {
 
 table Unsqueeze {
     axis: [long];
-}
-
-table Upsample {
-    mode: string;
-    scales: [float];
 }
 
 table Dropout {
@@ -602,13 +573,6 @@ table EmbeddingLookupFusion {
     max_norm: float = 0.0;
 }
 
-table EmbeddingLookupSparse {
-    spIds: [int];
-    spWeights: [float];
-    //combiner: Combiner=0;
-    maxNortm: float;
-}
-
 table FloorDiv {
 }
 
@@ -636,13 +600,6 @@ table LogicalXor {
 table LogicalNot {
 }
 
-table MatrixDiag {
-    k: int;
-    numRows: int;
-    numCols: int;
-    paddingValue: float;
-}
-
 table Select {
 }
 
@@ -651,9 +608,6 @@ table ReverseV2 {
 }
 
 table Round {
-}
-
-table Scatter {
 }
 
 table ScatterNd {
@@ -666,25 +620,7 @@ table Unpack {
     axis: long;
 }
 
-table OnnxInt8Quantize {
-}
-
-table OnnxInt8Dequantize {
-}
-
-table FakeQuantWithMinMax {
-}
-
 table FakeQuantWithMinMaxPerChannel {
-}
-
-table BatchNormFold {
-}
-
-table MulFold {
-}
-
-table AddFold {
 }
 
 table SquaredDifference {
