@@ -23,7 +23,19 @@
 
 namespace mindspore {
 namespace parallel {
-void OperatorCost::set_is_parameter(const std::vector<bool> &is_parameter) { is_parameter_ = is_parameter; }
+double GetTensorSizeInBytes(const Shape &shape, size_t per_num_bytes) {
+  double size = ListProduct(shape) * static_cast<double>(per_num_bytes);
+  if (size < 0) {
+    MS_LOG(WARNING) << "A negative value appears in tensor size calculation.";
+    return 0.0;
+  }
+  return size;
+}
+
+void OperatorCost::set_is_parameter(const std::vector<bool> &is_parameter) {
+  is_parameter_ = is_parameter;
+  static_mem_list_ = std::vector<double>(is_parameter_.size(), 0.0);
+}
 
 void OperatorCost::set_is_parameter_involve(const std::vector<bool> &is_parameter_inv) {
   is_parameter_involve_ = is_parameter_inv;
@@ -40,45 +52,90 @@ void OperatorCost::SetInputAndOutputTypeLength(const std::vector<size_t> &input_
 
 void OperatorCost::set_output_critical(int64_t critical) { is_outputs_critical_ = critical; }
 
-double OperatorCost::GetMemoryCost(const std::vector<TensorInfo> &inputs,
-                                   const std::vector<TensorInfo> &outputs) const {
-  return GetInputMemoryCost(inputs, outputs) + GetOutputMemoryCost(inputs, outputs);
+bool OperatorCost::CalculateMemoryCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs) {
+  // First, clear the memory-related costs.
+  static_mem_ = 0.0;
+  dynamic_mem_activation_ = 0.0;
+  static_mem_list_ = std::vector<double>(is_parameter_.size(), 0.0);
+
+  double input_mem = CalculateInputMemoryCost(inputs, outputs);
+  if (static_mem_ > input_mem) {
+    MS_LOG(ERROR) << "Static memory: " << static_mem_ << " is larger than the input memory: " << input_mem;
+    return false;
+  }
+  double total_mem = input_mem + CalculateOutputMemoryCost(inputs, outputs);
+  dynamic_mem_activation_ = total_mem - static_mem_;
+  return true;
 }
 
-double OperatorCost::GetInputMemoryCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &) const {
+bool OperatorCost::RemoveStaticMemoryByIndex(size_t input_index, const std::vector<TensorInfo> &inputs,
+                                             const std::vector<TensorInfo> &outputs) {
+  if (input_index >= is_parameter_.size()) {
+    MS_LOG(ERROR) << "Input index: " << input_index << " is out of range: " << is_parameter_.size();
+    return false;
+  }
+  if (!is_parameter_[input_index]) {
+    MS_LOG(ERROR) << "The input index: " << input_index << " is not a parameter";
+    return false;
+  }
+  CalculateMemoryCost(inputs, outputs);
+  static_mem_ -= static_mem_list_[input_index];
+  static_mem_list_[input_index] = 0.0;
+  if (static_mem_ < 0) {
+    MS_LOG(ERROR) << "After correction, the static memory is wrong, which is: " << static_mem_;
+    return false;
+  }
+  return true;
+}
+
+double OperatorCost::CalculateInputMemoryCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &) {
   double result = 0.0;
   for (size_t i = 0; i < inputs.size(); ++i) {
+    double inputi_mem = GetTensorSizeInBytes(inputs[i].slice_shape(), inputs_type_lengths_[i]);
     if (is_inputs_should_in_memory_[i]) {
-      result += ListProduct(inputs[i].slice_shape()) * static_cast<double>(inputs_type_lengths_[i]);
+      result += inputi_mem;
+    }
+    if (is_parameter_[i]) {
+      static_mem_ += inputi_mem;
+      static_mem_list_[i] = inputi_mem;
     }
   }
   return result;
 }
 
-double OperatorCost::GetOutputMemoryCost(const std::vector<TensorInfo> &inputs,
-                                         const std::vector<TensorInfo> &outputs) const {
+double OperatorCost::CalculateOutputMemoryCost(const std::vector<TensorInfo> &inputs,
+                                               const std::vector<TensorInfo> &outputs) const {
   double result = 0.0;
   if (is_output_should_in_memory_) {
     // When this operator has multiple outputs, they all contributes to the memory.
     for (size_t i = 0; i < outputs.size(); ++i) {
-      result += ListProduct(outputs[i].slice_shape()) * static_cast<double>(outputs_type_lengths_[i]);
+      double outputi_mem = GetTensorSizeInBytes(outputs[i].slice_shape(), outputs_type_lengths_[i]);
+      result += outputi_mem;
     }
   }
   return result;
 }
 
-double OperatorCost::GetMemoryCostForInference(const std::vector<TensorInfo> &,
-                                               const std::vector<TensorInfo> &outputs) const {
-  double result = 0.0;
+void OperatorCost::CalculateMemoryCostForInference(const std::vector<TensorInfo> &inputs,
+                                                   const std::vector<TensorInfo> &outputs) {
+  // First, clear the memory-related costs.
+  static_mem_ = 0.0;
+  dynamic_mem_activation_ = 0.0;
+  static_mem_list_ = std::vector<double>(is_parameter_.size(), 0.0);
+
   if (is_outputs_critical_ == -1) {
     MS_LOG(EXCEPTION) << "The critical flag is not set.";
   }
   if (is_outputs_critical_ == 1) {
     for (size_t i = 0; i < outputs.size(); ++i) {
-      result += ListProduct(outputs[i].slice_shape()) * static_cast<double>(outputs_type_lengths_[i]);
+      dynamic_mem_activation_ += GetTensorSizeInBytes(outputs[i].slice_shape(), outputs_type_lengths_[i]);
     }
   }
-  return result;
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    if (is_parameter_[i]) {
+      static_mem_ += GetTensorSizeInBytes(inputs[i].slice_shape(), inputs_type_lengths_[i]);
+    }
+  }
 }
 
 // return the per device communication cost in the forward phase.
@@ -93,7 +150,7 @@ double MatMulCost::GetForwardCommCost(const std::vector<TensorInfo> &inputs, con
     return 0.0;
   } else {
     // Else, the communication cost is the size (number of bytes) of a slice of output tensor.
-    return ListProduct(output0.slice_shape()) * static_cast<double>(outputs_type_lengths_[0]);
+    return GetTensorSizeInBytes(output0.slice_shape(), outputs_type_lengths_[0]);
   }
 }
 
@@ -117,7 +174,7 @@ double MatMulCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, co
     }
 
     if (total_device_num != LongToSize(used_device_num))
-      result += ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]);
+      result += GetTensorSizeInBytes(input1_slice_shape, inputs_type_lengths_[1]);
   }
 
   return result;
@@ -135,10 +192,10 @@ double MatMulCost::GetForwardComputationCost(const std::vector<TensorInfo> &inpu
   Shape input0_shape = inputs[0].shape();
   if (input0_shape[input0_shape.size() - 1] != input0_slice_shape[input0_slice_shape.size() - 1]) {
     // If the reduced dimension has been partitioned, then there is no communication cost.
-    result += ListProduct(output0.slice_shape()) * static_cast<double>(outputs_type_lengths_[0]);
+    result += GetTensorSizeInBytes(output0.slice_shape(), outputs_type_lengths_[0]);
   }
-  result += ListProduct(input0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]) +
-            ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]);
+  result += GetTensorSizeInBytes(input0_slice_shape, inputs_type_lengths_[0]) +
+            GetTensorSizeInBytes(input1_slice_shape, inputs_type_lengths_[1]);
   return result;
 }
 
@@ -161,8 +218,9 @@ double MatMulCost::GetBackwardComputationCost(const std::vector<TensorInfo> &inp
       used_device_num *= input1_shape[i] / input1_slice_shape[i];
     }
 
-    if (total_device_num != LongToSize(used_device_num))
-      result += ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]);
+    if (total_device_num != LongToSize(used_device_num)) {
+      result += GetTensorSizeInBytes(input1_slice_shape, inputs_type_lengths_[1]);
+    }
   }
 
   return result;
@@ -217,7 +275,7 @@ double CastCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, cons
       used_device_num *= input1_shape[i] / input1_slice_shape[i];
     }
     if (total_device_num != LongToSize(used_device_num)) {
-      result = ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]);
+      result = GetTensorSizeInBytes(input1_slice_shape, inputs_type_lengths_[1]);
     }
   }
   return result;
@@ -229,7 +287,7 @@ double CastCost::GetForwardComputationCost(const std::vector<TensorInfo> &inputs
                                            int64_t) const {
   TensorInfo input0 = inputs[0];
   Shape input0_slice_shape = input0.slice_shape();
-  return ListProduct(input0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
+  return GetTensorSizeInBytes(input0_slice_shape, inputs_type_lengths_[0]);
 }
 
 // Return the per device computation cost in the forward phase. The cost is calculated according to the bytes
@@ -244,7 +302,9 @@ void CastCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; 
 
 // Not taking account of input
 void CastCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
-  is_inputs_should_in_memory_[0] = is_parameter_[0];
+  for (size_t i = 0; i < is_parameter_.size(); ++i) {
+    is_inputs_should_in_memory_[i] = is_parameter_[i];
+  }
 }
 
 // Taking account of output
@@ -283,7 +343,7 @@ double SoftmaxCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, c
       used_device_num *= input1_shape[i] / input1_slice_shape[i];
     }
     if (total_device_num != LongToSize(used_device_num)) {
-      result = ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]);
+      result = GetTensorSizeInBytes(input1_slice_shape, inputs_type_lengths_[1]);
     }
   }
   return result;
@@ -300,7 +360,7 @@ double SoftmaxCost::GetForwardComputationCost(const std::vector<TensorInfo> &, c
   // use output for Tile operator
   TensorInfo output_info = outputs[0];
   Shape output_slice_shape = output_info.slice_shape();
-  return ListProduct(output_slice_shape) * static_cast<double>(outputs_type_lengths_[0]);
+  return GetTensorSizeInBytes(output_slice_shape, outputs_type_lengths_[0]);
 }
 
 // Return the per device computation cost in the forward phase. The cost is calculated according to the bytes
@@ -315,7 +375,9 @@ void SoftmaxCost::CalculateOutputInMemory() { is_output_should_in_memory_ = is_p
 
 // Not taking account of input
 void SoftmaxCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
-  is_inputs_should_in_memory_[0] = is_parameter_[0];
+  for (size_t i = 0; i < is_parameter_.size(); ++i) {
+    is_inputs_should_in_memory_[i] = is_parameter_[i];
+  }
 }
 
 // Not taking account of output
@@ -323,7 +385,9 @@ void PackCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; 
 
 // Not taking account of input
 void PackCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
-  is_inputs_should_in_memory_[0] = is_parameter_[0];
+  for (size_t i = 0; i < is_parameter_.size(); ++i) {
+    is_inputs_should_in_memory_[i] = is_parameter_[i];
+  }
 }
 
 // Not taking account of output
@@ -352,7 +416,9 @@ void TileCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output
 void BroadcastToCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; }
 
 void BroadcastToCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
-  is_inputs_should_in_memory_[0] = is_parameter_[0];
+  for (size_t i = 0; i < is_parameter_.size(); ++i) {
+    is_inputs_should_in_memory_[i] = is_parameter_[i];
+  }
 }
 
 // Taking account of input
@@ -419,7 +485,9 @@ void TmpIdentityCost::CalculateOutputInMemory() { is_output_should_in_memory_ = 
 
 // Not taking account of input
 void TmpIdentityCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
-  is_inputs_should_in_memory_[0] = is_parameter_[0];
+  for (size_t i = 0; i < is_parameter_.size(); ++i) {
+    is_inputs_should_in_memory_[i] = is_parameter_[i];
+  }
 }
 
 double BatchParallelCost::GetForwardComputationCost(const std::vector<mindspore::parallel::TensorInfo> &inputs,
@@ -427,7 +495,7 @@ double BatchParallelCost::GetForwardComputationCost(const std::vector<mindspore:
                                                     int64_t) const {
   double cost = 0.0;
   for (size_t i = 0; i < inputs.size(); ++i) {
-    cost += ListProduct(inputs[i].slice_shape()) * static_cast<double>(inputs_type_lengths_[i]);
+    cost += GetTensorSizeInBytes(inputs[i].slice_shape(), inputs_type_lengths_[i]);
   }
   return cost;
 }
@@ -457,7 +525,7 @@ double BatchParallelCost::GetBackwardCommCost(const std::vector<TensorInfo> &inp
       used_device_num *= input_a_shape[i] / input_a_slice_shape[i];
     }
     if (total_device_num != LongToSize(used_device_num)) {
-      result += ListProduct(input_a_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
+      result += GetTensorSizeInBytes(input_a_slice_shape, inputs_type_lengths_[0]);
     }
   }
 
@@ -496,8 +564,9 @@ void SparseSoftmaxCrossEntropyWithLogitsCost::CalculateOutputInMemory() {
 
 void SparseSoftmaxCrossEntropyWithLogitsCost::CalculateInputsInMemory(
   const std::map<size_t, bool> &prev_output_in_mem) {
-  is_inputs_should_in_memory_[0] = is_parameter_[0];
-  is_inputs_should_in_memory_[1] = is_parameter_[1];
+  for (size_t i = 0; i < is_parameter_.size(); ++i) {
+    is_inputs_should_in_memory_[i] = is_parameter_[i];
+  }
 }
 // return the per device communication cost in the forward phase.
 double PReLUCost::GetForwardCommCost(const std::vector<TensorInfo> &, const std::vector<TensorInfo> &, int64_t) const {
@@ -521,7 +590,7 @@ double PReLUCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, con
       used_device_num *= input1_shape[i] / input1_slice_shape[i];
     }
     if (total_device_num != LongToSize(used_device_num)) {
-      result = ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]);
+      result = GetTensorSizeInBytes(input1_slice_shape, inputs_type_lengths_[1]);
     }
   }
   return result;
@@ -534,8 +603,8 @@ double PReLUCost::GetForwardComputationCost(const std::vector<TensorInfo> &input
   // In forward phase, the computation cost = slice(A) + slice(B)
   Shape input0_slice_shape = inputs[0].slice_shape();
   Shape input1_slice_shape = inputs[1].slice_shape();
-  double result = ListProduct(input0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]) +
-                  ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]);
+  double result = GetTensorSizeInBytes(input0_slice_shape, inputs_type_lengths_[0]) +
+                  GetTensorSizeInBytes(input1_slice_shape, inputs_type_lengths_[1]);
   return result;
 }
 
@@ -560,7 +629,7 @@ double PReLUCost::GetBackwardComputationCost(const std::vector<mindspore::parall
     }
 
     if (total_device_num != LongToSize(used_device_num)) {
-      result += ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]);
+      result += GetTensorSizeInBytes(input1_slice_shape, inputs_type_lengths_[1]);
     }
   }
   return result;
@@ -600,7 +669,7 @@ double OneHotCost::GetForwardComputationCost(const std::vector<TensorInfo> &inpu
                                              int64_t) const {
   // In onehot's forward phase, the computation cost = slice(A)
   Shape input0_slice_shape = inputs[0].slice_shape();
-  return ListProduct(input0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
+  return GetTensorSizeInBytes(input0_slice_shape, inputs_type_lengths_[0]);
 }
 
 // Return the per  device computation cost in the backward phase. The cost is calculated according to the bytes
@@ -615,10 +684,9 @@ void OneHotCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false
 
 // Not taking account of input
 void OneHotCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
-  is_inputs_should_in_memory_[0] = is_parameter_[0];
-  is_inputs_should_in_memory_[1] = is_parameter_[1];
-  is_inputs_should_in_memory_[2] = is_parameter_[2];
-  is_inputs_should_in_memory_[3] = is_parameter_[3];
+  for (size_t i = 0; i < is_parameter_.size(); ++i) {
+    is_inputs_should_in_memory_[i] = is_parameter_[i];
+  }
 }
 
 // return the per device communication cost in the forward phase.
@@ -642,8 +710,8 @@ double SoftmaxCrossEntropyWithLogitsCost::GetForwardComputationCost(const std::v
   // In forward phase, the computation cost = slice(A) + slice(B)
   Shape input0_slice_shape = inputs[0].slice_shape();
   Shape input1_slice_shape = inputs[1].slice_shape();
-  double result = ListProduct(input0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]) +
-                  ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]);
+  double result = GetTensorSizeInBytes(input0_slice_shape, inputs_type_lengths_[0]) +
+                  GetTensorSizeInBytes(input1_slice_shape, inputs_type_lengths_[1]);
   return result;
 }
 
@@ -660,8 +728,9 @@ void SoftmaxCrossEntropyWithLogitsCost::CalculateOutputInMemory() {
 }
 
 void SoftmaxCrossEntropyWithLogitsCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
-  is_inputs_should_in_memory_[0] = is_parameter_[0];
-  is_inputs_should_in_memory_[1] = is_parameter_[1];
+  for (size_t i = 0; i < is_parameter_.size(); ++i) {
+    is_inputs_should_in_memory_[i] = is_parameter_[i];
+  }
 }
 
 // return the per device communication cost in the forward phase.
@@ -695,7 +764,7 @@ double ReshapeCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, c
       used_device_num *= input1_shape[i] / input1_slice_shape[i];
     }
     if (total_device_num != LongToSize(used_device_num)) {
-      result = ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]);
+      result = GetTensorSizeInBytes(input1_slice_shape, inputs_type_lengths_[1]);
     }
   }
   return result;
@@ -728,15 +797,16 @@ double ReshapeCost::GetBackwardComputationCost(const std::vector<mindspore::para
 void ReshapeCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; }
 
 void ReshapeCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
-  is_inputs_should_in_memory_[0] = is_parameter_[0];
-  is_inputs_should_in_memory_[1] = is_parameter_[1];
+  for (size_t i = 0; i < is_parameter_.size(); ++i) {
+    is_inputs_should_in_memory_[i] = is_parameter_[i];
+  }
 }
 
 double SubCost::GetForwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
                                           int64_t) const {
   double result;
-  result = ListProduct(inputs[0].slice_shape()) * static_cast<double>(inputs_type_lengths_[0]) +
-           ListProduct(inputs[1].slice_shape()) * static_cast<double>(inputs_type_lengths_[1]);
+  result = GetTensorSizeInBytes(inputs[0].slice_shape(), inputs_type_lengths_[0]) +
+           GetTensorSizeInBytes(inputs[1].slice_shape(), inputs_type_lengths_[1]);
   return result;
 }
 
@@ -757,7 +827,7 @@ double SubCost::GetBackwardComputationCost(const std::vector<TensorInfo> &inputs
     }
 
     if (total_device_num != LongToSize(used_device_num))
-      result += ListProduct(input_a_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
+      result += GetTensorSizeInBytes(input_a_slice_shape, inputs_type_lengths_[0]);
   }
 
   if (is_parameter_[1]) {
@@ -770,7 +840,7 @@ double SubCost::GetBackwardComputationCost(const std::vector<TensorInfo> &inputs
     }
 
     if (total_device_num != LongToSize(used_device_num))
-      result += ListProduct(input_b_slice_shape) * static_cast<double>(inputs_type_lengths_[1]);
+      result += GetTensorSizeInBytes(input_b_slice_shape, inputs_type_lengths_[1]);
   }
   return result;
 }
@@ -792,7 +862,7 @@ double SubCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const
     }
 
     if (total_device_num != LongToSize(used_device_num))
-      result += ListProduct(input_a_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
+      result += GetTensorSizeInBytes(input_a_slice_shape, inputs_type_lengths_[0]);
   }
 
   if (is_parameter_[1]) {
@@ -805,7 +875,7 @@ double SubCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const
     }
 
     if (total_device_num != LongToSize(used_device_num))
-      result += ListProduct(input_b_slice_shape) * static_cast<double>(inputs_type_lengths_[1]);
+      result += GetTensorSizeInBytes(input_b_slice_shape, inputs_type_lengths_[1]);
   }
 
   return result;
@@ -816,8 +886,9 @@ void SubCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; }
 
 // Not taking account of input
 void SubCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
-  is_inputs_should_in_memory_[0] = is_parameter_[0];
-  is_inputs_should_in_memory_[1] = is_parameter_[1];
+  for (size_t i = 0; i < is_parameter_.size(); ++i) {
+    is_inputs_should_in_memory_[i] = is_parameter_[i];
+  }
 }
 
 // Taking account of input
@@ -1103,7 +1174,7 @@ double ReduceSumCost::GetForwardCommCost(const std::vector<TensorInfo> &inputs, 
     return input0_shape[LongToSize(index)] != input0_slice_shape[LongToSize(index)];
   });
   if (pos != dim_list.end()) {
-    result += ListProduct(output0.slice_shape()) * static_cast<double>(outputs_type_lengths_[0]);
+    result += GetTensorSizeInBytes(output0.slice_shape(), outputs_type_lengths_[0]);
   }
 
   return result;
@@ -1126,7 +1197,7 @@ double ReduceSumCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs,
     }
 
     if (total_device_num != LongToSize(used_device_num))
-      result += ListProduct(input_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
+      result += GetTensorSizeInBytes(input_slice_shape, inputs_type_lengths_[0]);
   }
 
   return result;
@@ -1146,10 +1217,10 @@ double ReduceSumCost::GetForwardComputationCost(const std::vector<TensorInfo> &i
       return input0_shape[LongToSize(index)] != input0_slice_shape[LongToSize(index)];
     });
     if (pos != dim_list.end()) {
-      result += ListProduct(output0.slice_shape()) * static_cast<double>(outputs_type_lengths_[0]);
+      result += GetTensorSizeInBytes(output0.slice_shape(), outputs_type_lengths_[0]);
     }
   }
-  result += ListProduct(input0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
+  result += GetTensorSizeInBytes(input0_slice_shape, inputs_type_lengths_[0]);
 
   return result;
 }
@@ -1192,10 +1263,10 @@ double ReduceMeanCost::GetForwardComputationCost(const std::vector<TensorInfo> &
       return input0_shape[LongToSize(index)] != input0_slice_shape[LongToSize(index)];
     });
     if (pos != dim_list.end()) {
-      result += ListProduct(output0.slice_shape()) * static_cast<double>(outputs_type_lengths_[0]) * 2.0;
+      result += GetTensorSizeInBytes(output0.slice_shape(), outputs_type_lengths_[0]) * 2.0;
     }
   }
-  result += ListProduct(input0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
+  result += GetTensorSizeInBytes(input0_slice_shape, inputs_type_lengths_[0]);
 
   return result;
 }
@@ -1243,7 +1314,7 @@ double DropOutCost::GetForwardComputationCost(const std::vector<TensorInfo> &inp
   }
   TensorInfo input0 = inputs[0];
   Shape input0_slice_shape = input0.slice_shape();
-  return ListProduct(input0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]) * DROPOUT_COST_RATE;
+  return GetTensorSizeInBytes(input0_slice_shape, inputs_type_lengths_[0]) * DROPOUT_COST_RATE;
 }
 
 // return the per device communication cost in the forward phase.
@@ -1273,7 +1344,7 @@ double GatherV2Cost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, 
       used_device_num *= input_a_shape[i] / input_a_slice_shape[i];
     }
     if (total_device_num != LongToSize(used_device_num)) {
-      result += ListProduct(input_a_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
+      result += GetTensorSizeInBytes(input_a_slice_shape, inputs_type_lengths_[0]);
     }
   }
 
@@ -1285,8 +1356,8 @@ double GatherV2Cost::GetForwardComputationCost(const std::vector<TensorInfo> &in
   // In forward phase, the computation cost = slice(A) + slice(B)
   Shape input0_slice_shape = inputs[0].slice_shape();
   Shape input1_slice_shape = inputs[1].slice_shape();
-  double result = ListProduct(input0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]) +
-                  ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]);
+  double result = GetTensorSizeInBytes(input0_slice_shape, inputs_type_lengths_[0]) +
+                  GetTensorSizeInBytes(input1_slice_shape, inputs_type_lengths_[1]);
   return result;
 }
 
@@ -1329,16 +1400,17 @@ void GatherV2Cost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_ou
 void GetNextCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; }
 
 void GetNextCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
-  if (is_inputs_should_in_memory_.size() == 0) {
-    return;
+  for (size_t i = 0; i < is_parameter_.size(); ++i) {
+    is_inputs_should_in_memory_[i] = is_parameter_[i];
   }
-  is_inputs_should_in_memory_[0] = is_parameter_[0];
 }
 
 void UniqueCost::CalculateOutputInMemory() { is_output_should_in_memory_ = is_parameter_involve_[0]; }
 
 void UniqueCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
-  is_inputs_should_in_memory_[0] = is_parameter_[0];
+  for (size_t i = 0; i < is_parameter_.size(); ++i) {
+    is_inputs_should_in_memory_[i] = is_parameter_[i];
+  }
 }
 
 double LayerNormCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
@@ -1367,7 +1439,7 @@ double LayerNormCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs,
         used_device_num *= shape[i] / slice_shape[i];
       }
       if (total_device_num != LongToSize(used_device_num)) {
-        result += ListProduct(slice_shape) * static_cast<double>(inputs_type_lengths_[index]);
+        result += GetTensorSizeInBytes(slice_shape, inputs_type_lengths_[index]);
       }
     }
   }
@@ -1384,7 +1456,7 @@ double LayerNormCost::GetForwardComputationCost(const std::vector<TensorInfo> &i
   for (size_t index = 0; index < inputs.size(); ++index) {
     TensorInfo tensor_info = inputs[index];
     Shape slice_shape = tensor_info.slice_shape();
-    result += ListProduct(slice_shape) * static_cast<double>(inputs_type_lengths_[index]);
+    result += GetTensorSizeInBytes(slice_shape, inputs_type_lengths_[index]);
   }
   return result;
 }
@@ -1426,7 +1498,7 @@ double UniqueCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, co
       used_device_num *= input_shape[i] / input_slice_shape[i];
     }
     if (total_device_num != LongToSize(used_device_num)) {
-      result = ListProduct(input_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
+      result = GetTensorSizeInBytes(input_slice_shape, inputs_type_lengths_[0]);
     }
   }
   return result;
@@ -1435,7 +1507,7 @@ double UniqueCost::GetForwardComputationCost(const std::vector<TensorInfo> &inpu
                                              const std::vector<TensorInfo> &outputs, int64_t stage_id) const {
   // In forward phase, the computation cost = slice(A) + slice(B)
   Shape input_slice_shape = inputs[0].slice_shape();
-  double result = ListProduct(input_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
+  double result = GetTensorSizeInBytes(input_slice_shape, inputs_type_lengths_[0]);
   return result;
 }
 double UniqueCost::GetBackwardComputationCost(const std::vector<TensorInfo> &inputs,
@@ -1456,7 +1528,7 @@ double UniqueCost::GetBackwardComputationCost(const std::vector<TensorInfo> &inp
     }
 
     if (total_device_num != LongToSize(used_device_num)) {
-      result += ListProduct(input_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
+      result += GetTensorSizeInBytes(input_slice_shape, inputs_type_lengths_[0]);
     }
   }
   return result;
@@ -1480,7 +1552,7 @@ double GatherV2PCost::GetForwardCommCost(const std::vector<TensorInfo> &inputs, 
   if (param_shape.size() == 2) {
     reducescatter_shape.push_back(param_shape.at(1 - axis_));
   }
-  result += ListProduct(reducescatter_shape) * static_cast<double>(outputs_type_lengths_[0]);
+  result += GetTensorSizeInBytes(reducescatter_shape, outputs_type_lengths_[0]);
   return result;
 }
 
@@ -1503,7 +1575,7 @@ double GatherV2PCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs,
       used_device_num *= input_a_shape[i] / input_a_slice_shape[i];
     }
     if (total_device_num != LongToSize(used_device_num)) {
-      result += ListProduct(input_a_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
+      result += GetTensorSizeInBytes(input_a_slice_shape, inputs_type_lengths_[0]);
     }
   }
   return result;
@@ -1518,7 +1590,7 @@ double UniformCandidateSamplerCost::GetForwardComputationCost(const std::vector<
                       << " for UniformCandidateSampler cost";
   }
 
-  double result = ListProduct(input0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
+  double result = GetTensorSizeInBytes(input0_slice_shape, inputs_type_lengths_[0]);
 
   return result;
 }
@@ -1526,7 +1598,9 @@ double UniformCandidateSamplerCost::GetForwardComputationCost(const std::vector<
 void UniformCandidateSamplerCost::CalculateOutputInMemory() { is_output_should_in_memory_ = false; }
 
 void UniformCandidateSamplerCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
-  is_inputs_should_in_memory_[0] = is_parameter_[0];
+  for (size_t i = 0; i < is_parameter_.size(); ++i) {
+    is_inputs_should_in_memory_[i] = is_parameter_[i];
+  }
 }
 
 double GatherV2PCost::GetForwardComputationCost(const std::vector<TensorInfo> &inputs,
@@ -1539,12 +1613,12 @@ double GatherV2PCost::GetForwardComputationCost(const std::vector<TensorInfo> &i
   }
   // don't split axis
   if (strategy_.at(LongToSize(axis_)) == 1) {
-    result += ListProduct(input0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]) +
-              ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]);
+    result += GetTensorSizeInBytes(input0_slice_shape, inputs_type_lengths_[0]) +
+              GetTensorSizeInBytes(input1_slice_shape, inputs_type_lengths_[1]);
   } else {
     // split axis
-    result += ListProduct(input0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]) * GATHERV2_COST_WEIGHT0 +
-              ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]) * GATHERV2_COST_WEIGHT1;
+    result += GetTensorSizeInBytes(input0_slice_shape, inputs_type_lengths_[0]) * GATHERV2_COST_WEIGHT0 +
+              GetTensorSizeInBytes(input1_slice_shape, inputs_type_lengths_[1]) * GATHERV2_COST_WEIGHT1;
   }
 
   return result;
@@ -1557,11 +1631,11 @@ double GatherV2PCost::GetBackwardComputationCost(const std::vector<TensorInfo> &
   Shape output0_slice_shape = outputs[0].slice_shape();
   // don't split axis
   if (strategy_.at(LongToSize(axis_)) == 1) {
-    result += ListProduct(output0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
+    result += GetTensorSizeInBytes(output0_slice_shape, inputs_type_lengths_[0]);
   } else {
     // split axis
-    result += ListProduct(output0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]) * GATHERV2_COST_WEIGHT2 +
-              ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]) * GATHERV2_COST_WEIGHT3;
+    result += GetTensorSizeInBytes(output0_slice_shape, inputs_type_lengths_[0]) * GATHERV2_COST_WEIGHT2 +
+              GetTensorSizeInBytes(input1_slice_shape, inputs_type_lengths_[1]) * GATHERV2_COST_WEIGHT3;
   }
 
   return result;
@@ -1583,7 +1657,7 @@ double UnsortedSegmentSumCost::GetForwardCommCost(const std::vector<TensorInfo> 
   // If the shape b is not the same as the shape a, we regard it as column slice
   for (size_t i = 0; i < input1.shape().size(); ++i) {
     if (input0_shape[i] != input0_slice_shape[i]) {
-      result = ListProduct(output0.slice_shape()) * static_cast<double>(outputs_type_lengths_[0]);
+      result = GetTensorSizeInBytes(output0.slice_shape(), outputs_type_lengths_[0]);
       return result;
     }
   }
@@ -1605,7 +1679,7 @@ double UnsortedSegmentSumCost::GetBackwardCommCost(const std::vector<TensorInfo>
     // If the forward process has a AllReduce, then the backward also needs one.
     for (size_t i = 0; i < input1.shape().size(); ++i) {
       if (input0_shape[i] != input0_slice_shape[i]) {
-        result = ListProduct(output0.slice_shape()) * static_cast<double>(outputs_type_lengths_[0]);
+        result = GetTensorSizeInBytes(output0.slice_shape(), outputs_type_lengths_[0]);
         return result;
       }
     }
@@ -1618,9 +1692,10 @@ double UnsortedSegmentSumCost::GetForwardComputationCost(const std::vector<Tenso
   Shape input0_slice_shape = inputs[0].slice_shape();
   Shape input1_slice_shape = inputs[1].slice_shape();
   Shape output_slice_shape = outputs[0].slice_shape();
-  double result = ListProduct(input0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]) +
-                  ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]) +
-                  ListProduct(output_slice_shape) * static_cast<double>(outputs_type_lengths_[0]);
+  double result = GetTensorSizeInBytes(input0_slice_shape, inputs_type_lengths_[0]) +
+                  GetTensorSizeInBytes(input1_slice_shape, inputs_type_lengths_[1]) +
+                  GetTensorSizeInBytes(output_slice_shape, outputs_type_lengths_[0]);
+
   return result;
 }
 
@@ -1663,7 +1738,7 @@ double UnsortedSegmentMinCost::GetForwardCommCost(const std::vector<TensorInfo> 
   // The cost is a AllGather operation, the shape is the same as the output of UnsortedSegmentMin.
   for (size_t i = 0; i < input1.shape().size(); ++i) {
     if (input0_shape[i] != input0_slice_shape[i]) {
-      result = ListProduct(output0.slice_shape()) * static_cast<double>(outputs_type_lengths_[0]);
+      result = GetTensorSizeInBytes(output0.slice_shape(), outputs_type_lengths_[0]);
       return result;
     }
   }
@@ -1686,7 +1761,7 @@ double UnsortedSegmentMinCost::GetBackwardCommCost(const std::vector<TensorInfo>
     // If the forward process has a AllGather, then the backward also needs one ReduceScatter.
     for (size_t i = 0; i < input1.shape().size(); ++i) {
       if (input0_shape[i] != input0_slice_shape[i]) {
-        result = ListProduct(output0.slice_shape()) * static_cast<double>(outputs_type_lengths_[0]);
+        result = GetTensorSizeInBytes(output0.slice_shape(), outputs_type_lengths_[0]);
         return result;
       }
     }
@@ -1699,11 +1774,11 @@ double UnsortedSegmentMinCost::GetForwardComputationCost(const std::vector<Tenso
   Shape input0_slice_shape = inputs[0].slice_shape();
   Shape input1_slice_shape = inputs[1].slice_shape();
   Shape output_slice_shape = outputs[0].slice_shape();
-  // The forward operation is UnsortedSegmentMin + ReudceMin
-  double result = ListProduct(input0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]) +
-                  ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]) +
-                  ListProduct(output_slice_shape) * static_cast<double>(outputs_type_lengths_[0]) +
-                  ListProduct(output_slice_shape) * static_cast<double>(outputs_type_lengths_[0]);  // ReduceMin
+  // The forward operation is UnsortedSegmentMin + ReduceMin
+  double result = GetTensorSizeInBytes(input0_slice_shape, inputs_type_lengths_[0]) +
+                  GetTensorSizeInBytes(input1_slice_shape, inputs_type_lengths_[1]) +
+                  GetTensorSizeInBytes(output_slice_shape, outputs_type_lengths_[0]) +
+                  GetTensorSizeInBytes(output_slice_shape, outputs_type_lengths_[0]);  // ReduceMin
   return result;
 }
 

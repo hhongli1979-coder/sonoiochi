@@ -28,6 +28,7 @@ std::vector<PrimitivePtr> FindPrimtive(const FuncGraphPtr &graph, const std::str
 void DumpGraph(const FuncGraphPtr &root, const std::string &name);
 bool GetLoopIndexFromCNode(const CNodePtr &cnode, size_t *loop_index);
 void SetOpsNumToExecutor(size_t);
+void SettleOptimizerMultiplier(const std::vector<AnfNodePtr> &all_nodes);
 }  // namespace parallel
 }  // namespace mindspore
 

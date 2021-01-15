@@ -48,6 +48,7 @@ namespace parallel {
 #define DEFAULT_DP_ALGO_ENABLE_APPROX false
 #define DEFAULT_DP_ALGO_APPROX_EPSILON 0.1
 #define DEFAULT_DP_ALGO_SINGLE_LOOP true
+#define DEFAULT_OPTIMIZER_CLONE_PARAM_COPIES 1.0
 
 class CostModelContext {
  public:
@@ -153,6 +154,9 @@ class CostModelContext {
   void set_dp_algo_single_loop(bool);
   bool dp_algo_single_loop() const { return dp_algo_single_loop_; }
 
+  void set_optimizer_clone_param_copies(double);
+  double optimizer_clone_param_copies() const { return optimizer_clone_param_copies_; }
+
  private:
   CostModelContext();
   static std::shared_ptr<CostModelContext> cm_context_inst_;
@@ -196,6 +200,9 @@ class CostModelContext {
 
   // Whether to generate a single suite of OperatorInfo for a loop.
   bool dp_algo_single_loop_;
+
+  // How many copies the optimizer generates each parameter.
+  double optimizer_clone_param_copies_;
 
   int64_t run_phase_;  // 0: 'training', 1: 'inference'
 

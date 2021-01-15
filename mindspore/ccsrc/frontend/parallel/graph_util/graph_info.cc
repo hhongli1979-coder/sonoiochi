@@ -15,6 +15,8 @@
  */
 
 #include <regex>
+#include <map>
+
 #include "frontend/parallel/graph_util/graph_info.h"
 #include "debug/anf_ir_dump.h"
 #include "debug/anf_ir_utils.h"
@@ -72,6 +74,28 @@ bool GetLoopIndexFromCNode(const CNodePtr &cnode, size_t *loop_index) {
 void SetOpsNumToExecutor(size_t num_ops) {
   auto executor = pipeline::ExecutorPy::GetInstance();
   executor->SetNumOpsInfo(num_ops);
+}
+
+void SettleOptimizerMultiplier(const std::vector<AnfNodePtr> &all_nodes) {
+  static const std::map<std::string, double> optimizer_multiplier = {{"ApplyMomentum", 1}, {"Adam", 2}};
+  for (const auto &a_node : all_nodes) {
+    auto cnode = a_node->cast<CNodePtr>();
+    bool bool_result = (cnode == nullptr) || (!IsValueNode<Primitive>(cnode->input(0)));
+    if (bool_result) {
+      continue;
+    }
+    ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
+    PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
+    if (prim == nullptr) {
+      continue;
+    }
+
+    auto search = optimizer_multiplier.find(prim->name());
+    if (search != optimizer_multiplier.end()) {
+      CostModelContext::GetInstance()->set_optimizer_clone_param_copies(search->second);
+      MS_LOG(INFO) << search->first << "'s multiplier: " << search->second;
+    }
+  }
 }
 }  // namespace parallel
 }  // namespace mindspore
