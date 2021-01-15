@@ -30,6 +30,15 @@ using mindspore::schema::PrimitiveType_StridedSlice;
 
 namespace mindspore::kernel {
 int StridedSliceCPUKernel::Init() {
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
+int StridedSliceCPUKernel::ReSize() { return RET_OK; }
+
+int StridedSliceCPUKernel::Run() {
   auto input = in_tensors_.at(0);
   switch (input->data_type()) {
     case kNumberTypeInt8:
@@ -45,17 +54,6 @@ int StridedSliceCPUKernel::Init() {
       MS_LOG(ERROR) << "Not supported data type: " << input->data_type();
       return RET_ERROR;
   }
-
-  if (!InferShapeDone()) {
-    return RET_OK;
-  }
-  return ReSize();
-}
-
-int StridedSliceCPUKernel::ReSize() { return RET_OK; }
-
-int StridedSliceCPUKernel::Run() {
-  auto input = in_tensors_.at(0);
   auto output = out_tensors_.at(0);
   MS_ASSERT(output);
   auto ret = DoStridedSlice(input->data_c(), output->data_c(), param_);
