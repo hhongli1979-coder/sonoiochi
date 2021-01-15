@@ -27,6 +27,7 @@ namespace mindspore {
 namespace prim {
 // Here list all primitives used in backend or some special primitives used by core.
 // Arithmetic
+constexpr auto kGeLU = "GeLU";
 inline const PrimitivePtr kPrimScalarAdd = std::make_shared<Primitive>("scalar_add");
 inline const PrimitivePtr kPrimScalarSub = std::make_shared<Primitive>("scalar_sub");
 inline const PrimitivePtr kPrimScalarMul = std::make_shared<Primitive>("scalar_mul");
@@ -181,7 +182,7 @@ inline const PrimitivePtr kPrimDropout = std::make_shared<Primitive>("Dropout");
 inline const PrimitivePtr kPrimUniformReal = std::make_shared<Primitive>("UniformReal");
 inline const PrimitivePtr kPrimCudnnUniformReal = std::make_shared<Primitive>("CudnnUniformReal");
 inline const PrimitivePtr kPrimOneHot = std::make_shared<Primitive>("OneHot");
-inline const PrimitivePtr kPrimGelu = std::make_shared<Primitive>("Gelu");
+inline const PrimitivePtr kPrimGelu = std::make_shared<Primitive>(kGeLU);
 inline const PrimitivePtr kPrimGeluGrad = std::make_shared<Primitive>("GeluGrad");
 inline const PrimitivePtr kPrimFastGelu = std::make_shared<Primitive>("FastGelu");
 inline const PrimitivePtr kPrimFastGeluGrad = std::make_shared<Primitive>("FastGeluGrad");
