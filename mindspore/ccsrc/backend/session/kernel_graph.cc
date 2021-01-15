@@ -252,6 +252,8 @@ void KernelGraph::SetExecOrderByDefault() {
 
 std::vector<CNodePtr> KernelGraph::SortStartLabelAndEndGoto() {
   std::vector<CNodePtr> re_order;
+  std::vector<CnodePtr> subsequent_nodes;
+  bool has_switch_goto = false;
   if (start_label_ != nullptr) {
     re_order.push_back(start_label_);
   }
@@ -272,7 +274,30 @@ std::vector<CNodePtr> KernelGraph::SortStartLabelAndEndGoto() {
       continue;
     }
 
+    if (!has_switch_goto &&
+        (AnfAlgo::GetCNodeName(node) == kLabelGotoOpName || AnfAlgo::GetCNodeName(node) == kLabelSwitchOpName)) {
+      has_switch_goto = true;
+      re_order.push_back(node);
+      continue;
+    }
+
+    if (has_switch_goto) {
+      if (AnfAlgo::GetCNodeName(node) == kLabelSetOpName) {
+        has_switch_goto = false;
+        re_order.push_back(node);
+        re_order.insert(re_order.end(), subsequent_nodes.begin(), subsequent_nodes.end());
+        subsequent_nodes.clear();
+      } else {
+        subsequent_nodes.push_back(node);
+      }
+      continue;
+    }
+
     re_order.push_back(node);
+  }
+  if (has_switch_goto && !subsequent_nodes.empty()) {
+    re_order.insert(re_order.end(), subsequent_nodes.begin(), subsequent_nodes.end());
+    subsequent_nodes.clear();
   }
   if (end_goto_ != nullptr) {
     re_order.push_back(end_goto_);
