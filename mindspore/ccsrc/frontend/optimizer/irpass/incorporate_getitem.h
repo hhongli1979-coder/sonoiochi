@@ -443,7 +443,7 @@ class IncorporateGetitemSwitch : public AnfVisitor {
     auto tuple_getitem_num = std::count_if(node_users.begin(), node_users.end(), [](std::pair<AnfNodePtr, int> &user) {
       return IsPrimitiveCNode(user.first, prim::kPrimTupleGetItem);
     });
-    return tuple_getitem_num > 1;
+    return tuple_getitem_num > 100;
   }
 
   int64_t idx_{-1};
