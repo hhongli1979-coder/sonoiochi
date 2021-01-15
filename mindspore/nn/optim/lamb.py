@@ -14,7 +14,6 @@
 # ============================================================================
 """lamb"""
 import numpy as np
-from mindspore import context
 from mindspore.common import dtype as mstype
 from mindspore.common.initializer import initializer
 from mindspore.ops import operations as P
