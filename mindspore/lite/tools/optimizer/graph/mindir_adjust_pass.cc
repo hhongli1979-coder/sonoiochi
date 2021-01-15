@@ -24,7 +24,6 @@
 #include "src/common/log_adapter.h"
 #include "src/tensor.h"
 
-using mindspore::lite::PrimitiveC;
 namespace mindspore {
 namespace opt {
 namespace {

@@ -24,7 +24,6 @@ using mindspore::kernel::KernelKey;
 using mindspore::kernel::LiteKernel;
 using mindspore::lite::InnerContext;
 using mindspore::lite::LiteSession;
-using mindspore::lite::PrimitiveC;
 using mindspore::lite::Tensor;
 using mindspore::schema::PrimitiveType_Abs;
 using mindspore::TypeId::kNumberTypeFloat32;
