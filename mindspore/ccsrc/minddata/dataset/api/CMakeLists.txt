@@ -27,10 +27,12 @@ if(ENABLE_PYTHON)
 endif()
 
 
-if(ENABLE_ACL)
+if (ENABLE_ACL)
+    # TO BE REMOVED after deleting minddata_eager?
     add_library(cpp-API OBJECT
             config.cc
             datasets.cc
+            de_tensor.cc
             execute.cc
             iterator.cc
             minddata_eager.cc
@@ -43,6 +45,7 @@ else()
     add_library(cpp-API OBJECT
             config.cc
             datasets.cc
+            de_tensor.cc
             execute.cc
             iterator.cc
             transforms.cc

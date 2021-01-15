@@ -34,7 +34,7 @@ class MSTensor::Impl {
   virtual enum DataType DataType() const = 0;
   virtual const std::vector<int64_t> &Shape() const = 0;
 
-  virtual std::unique_ptr<uint8_t []> Data() const = 0;
+  virtual std::unique_ptr<uint8_t[]> Data() const = 0;
   virtual void *MutableData() = 0;
   virtual size_t DataSize() const = 0;
 

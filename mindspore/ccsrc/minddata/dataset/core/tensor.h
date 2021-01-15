@@ -41,23 +41,17 @@
 #include "minddata/dataset/core/data_type.h"
 #include "minddata/dataset/core/tensor_helpers.h"
 #include "minddata/dataset/core/tensor_shape.h"
+#include "minddata/dataset/include/de_tensor.h"
 #include "minddata/dataset/util/status.h"
 #include "utils/ms_utils.h"
 #ifndef ENABLE_ANDROID
 #include "proto/example.pb.h"
-#else
-#include "minddata/dataset/include/de_tensor.h"
 #endif
 
 #ifdef ENABLE_PYTHON
 namespace py = pybind11;
 #endif
 namespace mindspore {
-#ifdef ENABLE_ANDROID
-namespace tensor {
-class DETensor;
-}  // namespace tensor
-#endif
 namespace dataset {
 class Tensor;
 template <typename T>
@@ -686,9 +680,7 @@ class Tensor {
   unsigned char *data_end_ = nullptr;
 
  private:
-#ifdef ENABLE_ANDROID
-  friend class tensor::DETensor;
-#endif
+  friend class DETensor;
 
   /// Slice numeric tensors.
   Status SliceNumeric(TensorPtr *out, const std::vector<std::vector<dsize_t>> &indices, const TensorShape &shape);

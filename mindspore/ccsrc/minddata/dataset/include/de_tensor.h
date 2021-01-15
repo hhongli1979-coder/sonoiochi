@@ -19,64 +19,45 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "include/ms_tensor.h"
+#include "include/api/types.h"
+#include "mindspore/core/ir/api_tensor_impl.h"
 #include "minddata/dataset/include/status.h"
 #include "minddata/dataset/include/tensor.h"
+
 namespace mindspore {
-namespace tensor {
-class DETensor : public mindspore::tensor::MSTensor {
+namespace dataset {
+class DETensor : public mindspore::MSTensor::Impl {
  public:
-  /// \brief Create a MSTensor pointer.
-  /// \param[in] data_type DataTypeId of tensor to be created
-  /// \param[in] shape Shape of tensor to be created
-  /// \return MSTensor pointer
-  static MSTensor *CreateTensor(TypeId data_type, const std::vector<int> &shape);
+  DETensor() = default;
+  ~DETensor() override = default;
+  explicit DETensor(std::shared_ptr<dataset::Tensor> tensor_impl);
 
-  /// \brief Create a MSTensor pointer.
-  /// \param[in] path Path to file to read
-  /// \return MSTensor pointer
-  static MSTensor *CreateTensor(const std::string &path);
+  const std::string &Name() const override;
 
-  /// \brief Create a MSTensor pointer.
-  /// \param[in] data_type Data TypeId of tensor to be created
-  /// \param[in] shape Shape of tensor to be created
-  /// \param[in] data Data pointer
-  /// \return MSTensor pointer
-  static MSTensor *CreateFromMemory(TypeId data_type, const std::vector<int> &shape, void *data);
+  enum mindspore::DataType DataType() const override;
 
-  DETensor(TypeId data_type, const std::vector<int> &shape);
+  size_t DataSize() const override;
 
-  explicit DETensor(std::shared_ptr<dataset::Tensor> tensor_ptr);
+  const std::vector<int64_t> &Shape() const override;
 
-  ~DETensor() = default;
-
-  /// \brief Create a duplicate instance, convert the DETensor to the LiteTensor.
-  /// \return MSTensor pointer
-  MSTensor *ConvertToLiteTensor();
-
-  std::shared_ptr<dataset::Tensor> tensor() const;
-
-  TypeId data_type() const override;
-
-  TypeId set_data_type(const TypeId data_type);
-
-  std::vector<int> shape() const override;
-
-  size_t set_shape(const std::vector<int> &shape);
-
-  int DimensionSize(size_t index) const override;
-
-  int ElementsNum() const override;
-
-  std::size_t hash() const;
-
-  size_t Size() const override;
+  std::unique_ptr<uint8_t[]> Data() const override;
 
   void *MutableData() override;
 
- protected:
+  bool IsDevice() const override;
+
+  std::shared_ptr<mindspore::MSTensor::Impl> Clone() const override;
+
+  static enum mindspore::DataType ToMSType(dataset::DataType type);
+
+  static dataset::DataType ToDEType(mindspore::DataType type);
+
+ private:
   std::shared_ptr<dataset::Tensor> tensor_impl_;
+  std::string name_;
+  enum mindspore::DataType type_;
+  std::vector<int64_t> shape_;
 };
-}  // namespace tensor
+}  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_DETENSOR_H_
