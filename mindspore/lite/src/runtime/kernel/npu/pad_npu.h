@@ -39,7 +39,7 @@ class PadNPUKernel : public NPUKernel {
  private:
   hiai::op::PadV2 *op_ = nullptr;
   PadParameter *param_;
-  int paddings_[MAX_PAD_SIZE];
+  std::vector<int> paddings_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_NPU_PAD_NPU_H_
