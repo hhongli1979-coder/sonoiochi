@@ -423,9 +423,6 @@ class Inplace1(Cell):
         return output
 
 
-# Graph cycle exists, strike node: kernel_graph_0:dx{[0]: ValueNode Conv2DBackpropInput,
-# [1]: kernel_graph_0:[CNode]643{[0]: ValueNode Depend, [1]: [CNode]376, [2]: dx}, [2]: kernel_graph_0:conv2d1.weight}
-@pytest.mark.skip(reason="not supported yet")
 def test_ir_fusion_inplace_pool_conv_conv():
     clear_files()
     context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
@@ -484,9 +481,6 @@ class Inplace2(Cell):
         return output
 
 
-# Graph cycle exists, strike node: kernel_graph_0:dx{[0]: ValueNode Conv2DBackpropInput,
-# [1]: kernel_graph_0:[CNode]643{[0]: ValueNode Depend, [1]: [CNode]376, [2]: dx}, [2]: kernel_graph_0:conv2d1.weight}
-@pytest.mark.skip(reason="not supported yet")
 def test_ir_fusion_inplace_bn_conv_conv():
     clear_files()
     context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
@@ -546,7 +540,6 @@ class ReluTanhSoftmax(Cell):
         return x_1, y, z
 
 
-# assert None
 def test_mixed_precision_multiple_cells_01():
     context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
     x = np.random.randn(1, 3, 28, 28).astype(np.float32)
@@ -591,7 +584,6 @@ class BnReluSigmoidAdd(Cell):
         return x
 
 
-# assert None
 def test_mixed_precision_construct_graph_01():
     context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
     x = np.random.randn(3, 32, 28, 28).astype(np.float16)
