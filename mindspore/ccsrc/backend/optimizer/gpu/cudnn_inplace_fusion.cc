@@ -53,6 +53,8 @@ std::set<string> kSkipOpNames = {
 std::map<string, uint32_t> kAggregatesOpNames = {
   {kConv2DBackpropInputOpName, 0}, {kmaxPoolGradOpName, 2}, {kFusedBatchNormGradExWithAddAndActivation, 0}};
 
+constexpr size_t inplace_node_size = 2;
+
 template <typename T>
 void SetPrimAttr(AnfNodePtr inplace_node, const string &key, const T &value) {
   auto primitive = AnfAlgo::GetCNodePrimitive(inplace_node);
@@ -60,9 +62,8 @@ void SetPrimAttr(AnfNodePtr inplace_node, const string &key, const T &value) {
   primitive->AddAttr(key, MakeValue(value));
 }
 
-std::pair<size_t, bool> GetCoverIndex(const std::vector<AnfNodeIndex> &inplace_node) {
-  size_t node_size = inplace_node.size();
-  if (node_size != 2) {
+std::pair<size_t, bool> GetCoverIndex(const std::vector<AnfNodeIndex> inplace_node) {
+  if (inplace_node.size() != inplace_node_size) {
     return {0, false};
   }
   auto first_node = inplace_node[0].node;
@@ -84,24 +85,67 @@ std::pair<size_t, bool> GetCoverIndex(const std::vector<AnfNodeIndex> &inplace_n
   return {cover_index, true};
 }
 
-void SetNodeAttr(AnfNodeIndex aggregate_node, AnfNodePtr skip_node, const std::vector<AnfNodeIndex> &inplace_node,
+void CopyKernelInfo(AnfNodePtr src, AnfNodePtr dst) {
+  auto build_info = AnfAlgo::GetSelectKernelBuildInfo(src);
+  AnfAlgo::SetSelectKernelBuildInfo(build_info, dst.get());
+  size_t output_num = AnfAlgo::GetOutputTensorNum(src);
+  std::vector<TypeId> types;
+  std::vector<std::vector<size_t>> shapes;
+  for (size_t i = 0; i < output_num; i++) {
+    types.emplace_back(AnfAlgo::GetOutputInferDataType(src, i));
+    shapes.emplace_back(AnfAlgo::GetOutputInferShape(src, i));
+  }
+  AnfAlgo::SetOutputInferTypeAndShape(types, shapes, dst.get());
+}
+
+void CheckInplaceNodeInputs(std::vector<AnfNodeIndex> *inplace_node, const FuncGraphPtr &graph) {
+  if (inplace_node->size() == inplace_node_size) {
+    auto first_cnode = (*inplace_node)[0].node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(first_cnode);
+    auto first_node_input = first_cnode->input(1);
+    auto second_cnode = (*inplace_node)[1].node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(second_cnode);
+    auto second_node_input = second_cnode->input(1);
+
+    // if two inplace nodes have same input, will be have loop after insert depend
+    // so copy a new input for one of inplace node
+    if (first_node_input == second_node_input) {
+      auto cnode = first_node_input->cast<CNodePtr>();
+      auto new_input = graph->NewCNode(cnode->inputs());
+      new_input->set_abstract(first_node_input->abstract());
+      CopyKernelInfo(first_node_input, new_input);
+      auto new_inplace_node = graph->NewCNode({first_cnode->input(0), new_input, first_cnode->input(2)});
+      new_inplace_node->set_abstract(first_cnode->abstract());
+      CopyKernelInfo(first_cnode, new_inplace_node);
+      auto manager = graph->manager();
+      MS_EXCEPTION_IF_NULL(manager);
+      manager->Replace(first_cnode, new_inplace_node);
+      (*inplace_node)[0].node = new_inplace_node;
+    }
+  }
+}
+
+void SetNodeAttr(AnfNodeIndex aggregate_node, AnfNodePtr skip_node, std::vector<AnfNodeIndex> *inplace_node,
                  const FuncGraphPtr &graph) {
   SetPrimAttr(aggregate_node.node, "aggregate", true);
   SetPrimAttr(aggregate_node.node, "aggregate_input_index", aggregate_node.index);
   SetPrimAttr(skip_node, "skip", true);
 
   static uint32_t group = 0;
-  auto [cover_index, order_required] = GetCoverIndex(inplace_node);
-  for (size_t i = 0; i < inplace_node.size(); i++) {
+  auto [cover_index, order_required] = GetCoverIndex(*inplace_node);
+  if (order_required) {
+    CheckInplaceNodeInputs(inplace_node, graph);
+  }
+  for (size_t i = 0; i < inplace_node->size(); i++) {
     auto algo = (i == cover_index) ? "cover" : "accumulation";
-    auto node = inplace_node[i].node;
+    auto node = (*inplace_node)[i].node;
     SetPrimAttr(node, "inplace_algo", algo);
     SetPrimAttr(node, "inplace_group", group);
-    SetPrimAttr(node, "inplace_output_index", inplace_node[i].index);
+    SetPrimAttr(node, "inplace_output_index", (*inplace_node)[i].index);
     // for Conv2DBackpropInputOp, need insert depend node to keep order, set the larger channel to cover
     if (order_required && i != cover_index) {
       auto acc_node = node;
-      auto cover_node = inplace_node[cover_index].node;
+      auto cover_node = (*inplace_node)[cover_index].node;
       auto acc_node_input = acc_node->cast<CNodePtr>()->input(1);
       std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())),
                                         acc_node_input, cover_node};
@@ -209,7 +253,7 @@ bool CudnnInplaceAggregate::Run(const FuncGraphPtr &graph) {
                  << "; inplace node 1: " << inplace_node[1].index << ", " << inplace_node[1].node->DebugString()
                  << std::endl;
     // 2. Set Node attr
-    SetNodeAttr(aggregate_node, skip_node, inplace_node, graph);
+    SetNodeAttr(aggregate_node, skip_node, &inplace_node, graph);
   }
 
   return true;
