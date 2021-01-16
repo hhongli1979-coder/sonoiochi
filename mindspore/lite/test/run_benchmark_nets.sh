@@ -1596,9 +1596,9 @@ echo "Push files to the arm and run benchmark"
 benchmark_test_path=${basepath}/benchmark_test
 rm -rf ${benchmark_test_path}
 mkdir -p ${benchmark_test_path}
-cp -a ${ms_models_path}/*.ms ${benchmark_test_path}
+cp -a ${ms_models_path}/*.ms ${benchmark_test_path}  || exit 1
 # Copy models converted using old release of mslite converter for compatibility test
-cp -a ${models_path}/compatibility_test/*.ms ${benchmark_test_path}
+cp -a ${models_path}/compatibility_test/*.ms ${benchmark_test_path} || exit 1
 
 # Run on x86
 echo "start Run x86 ..."
