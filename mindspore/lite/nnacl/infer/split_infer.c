@@ -31,7 +31,6 @@ int SplitInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
   }
   for (size_t i = 0; i < outputs_size; i++) {
     SetDataTypeFormat(outputs[i], input);
-    outputs[i]->shape_size_ = 0;
   }
 
   SplitParameter *param = (SplitParameter *)parameter;

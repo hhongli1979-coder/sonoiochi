@@ -37,13 +37,6 @@ int LayerNormInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
     return NNACL_INFER_INVALID;
   }
 
-  // calculate normalize_shape by first_index
-  size_t first_index = param->begin_norm_axis_;
-  param->normalized_dims_ = input->shape_size_ - first_index;
-  for (size_t i = first_index; i < param->normalized_dims_; i++) {
-    param->normalized_shape_[i] = input->shape_[i];
-  }
-
   int *normalized_shape = param->normalized_shape_;
   size_t normalized_shape_size = param->normalized_dims_;
   param->elementwise_mode_ = param->elementwise_affine_ ? 2 : 0;
@@ -54,16 +47,17 @@ int LayerNormInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
     // instance norm -> layernorm only for nchw
     if (input->format_ == Format_NCHW) {
       for (size_t i = 2; i < input->shape_size_; i++) {
-        ShapeInsert(normalized_shape, &normalized_shape_size, 0, input->shape_[i]);
+        ShapeInsert(normalized_shape, &normalized_shape_size, i - 2, input->shape_[i]);
       }
       param->elementwise_mode_ = 1;
     } else {
       for (size_t i = 1; i < input->shape_size_; i++) {
-        ShapeInsert(normalized_shape, &normalized_shape_size, 0, input->shape_[i]);
+        ShapeInsert(normalized_shape, &normalized_shape_size, i - 1, input->shape_[i]);
       }
     }
   }
-
+  param->normalized_dims_ = normalized_shape_size;
+  size_t first_index = input->shape_size_ - normalized_shape_size;
   for (size_t i = first_index; i < input->shape_size_; ++i) {
     if (input->shape_[i] != normalized_shape[i - first_index]) {
       return NNACL_PARAM_INVALID;
