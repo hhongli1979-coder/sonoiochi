@@ -425,7 +425,7 @@ static RegistryInferShape g_MakeTupleInferShape(mindspore::schema::PrimitiveType
 static RegistryInferShape g_NegInferShape(mindspore::schema::PrimitiveType_Neg, CommonInferShape);
 static RegistryInferShape g_NegGradInferShape(mindspore::schema::PrimitiveType_NegGrad, CommonInferShape);
 static RegistryInferShape g_PowerGradInferShape(mindspore::schema::PrimitiveType_PowerGrad, CommonInferShape);
-static RegistryInferShape g_PReLUGradInferShape(mindspore::schema::PrimitiveType_PReLUFusion, CommonInferShape);
+static RegistryInferShape g_PReLUInferShape(mindspore::schema::PrimitiveType_PReLUFusion, CommonInferShape);
 static RegistryInferShape g_ReverseInferShape(mindspore::schema::PrimitiveType_ReverseV2, CommonInferShape);
 static RegistryInferShape g_RoundInferShape(mindspore::schema::PrimitiveType_Round, CommonInferShape);
 static RegistryInferShape g_RsqrtInferShape(mindspore::schema::PrimitiveType_Rsqrt, CommonInferShape);
@@ -485,5 +485,6 @@ static RegistryInferShape g_SparseSoftmaxCrossEntropyInferShape(
 static RegistryInferShape g_DropoutInferShape(mindspore::schema::PrimitiveType_Dropout, DropoutInferShape);
 static RegistryInferShape g_PriorBoxInferShape(mindspore::schema::PrimitiveType_PriorBox, PriorBoxInferShape);
 static RegistryInferShape g_MinimumGradInferShape(mindspore::schema::PrimitiveType_MinimumGrad, MaximumGradInferShape);
+static RegistryInferShape g_AdderInferShape(mindspore::schema::PrimitiveType_AdderFusion, Conv2dInferShape);
 }  // namespace lite
 }  // namespace mindspore
