@@ -14,12 +14,13 @@
 # ============================================================================
 from mindspore.ops import Primitive
 from mindspore.ops import operations as P
+from mindspore.ops import _constants
 
 Mul = P.Mul()
 ReduceSum = P.ReduceSum(keep_dims=True)
 Sub = P.Sub()
 SoftmaxGradExt = Primitive('SoftmaxGradExt')
-MakeTuple = Primitive('make_tuple')
+MakeTuple = Primitive(_constants.kMakeTuple)
 TupleGetItem = Primitive('tuple_getitem')
 axes = (2, 3)
 

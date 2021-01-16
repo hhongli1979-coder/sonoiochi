@@ -16,12 +16,13 @@ import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
 from mindspore.ops import Primitive
 from mindspore.ops import operations as P
+from mindspore.ops import _constants
 
 Mul = P.Mul()
 ApplyMomentum = P.ApplyMomentum()
 FusedMulApplyMomentum = Primitive('FusedMulApplyMomentum')
 tuple_getitem = Primitive('tuple_getitem')
-make_tuple = Primitive('make_tuple')
+make_tuple = Primitive(_constants.kMakeTuple)
 constant = Tensor(1.0, mstype.float32)
 
 

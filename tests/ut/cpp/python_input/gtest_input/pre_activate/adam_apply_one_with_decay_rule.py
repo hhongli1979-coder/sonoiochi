@@ -16,6 +16,7 @@
 from mindspore.ops import Primitive
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
+from mindspore.ops import _constants
 
 mul = P.Mul()
 add = P.TensorAdd()
@@ -24,7 +25,7 @@ sqrt = P.Sqrt()
 real_div = P.RealDiv()
 sub = P.Sub()
 Assign = P.Assign()
-make_tuple = Primitive('make_tuple')
+make_tuple = Primitive(_constants.kMakeTuple)
 tuple_getitem = Primitive('tuple_getitem')
 adam_apply_one_with_decay = Primitive('AdamApplyOneWithDecay')
 adam_apply_one_with_decay_assign = Primitive('AdamApplyOneWithDecayAssign')

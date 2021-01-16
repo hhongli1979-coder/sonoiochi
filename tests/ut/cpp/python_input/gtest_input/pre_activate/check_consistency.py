@@ -14,8 +14,9 @@
 # ============================================================================
 
 from mindspore.ops import Primitive
+from mindspore.ops import _constants
 
-make_tuple = Primitive('make_tuple')
+make_tuple = Primitive(_constants.kMakeTuple)
 cast = Primitive('Cast')
 
 

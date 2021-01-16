@@ -17,6 +17,7 @@
 
 """The names of functional part are summarized here."""
 
+from mindspore.ops import _constants
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from .primitive import Primitive
 from . import operations as P
@@ -96,7 +97,7 @@ tuple_len = Primitive("tuple_len")
 list_len = Primitive("list_len")
 tuple_reversed = Primitive("tuple_reversed")
 make_range = Primitive("make_range")
-make_tuple = Primitive('make_tuple')
+make_tuple = Primitive(_constants.kMakeTuple)
 make_dict = Primitive('make_dict')
 make_list = Primitive('make_list')
 make_slice = Primitive('make_slice')

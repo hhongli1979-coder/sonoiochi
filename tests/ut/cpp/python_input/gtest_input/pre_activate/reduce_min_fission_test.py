@@ -15,8 +15,9 @@
 
 from mindspore.ops import Primitive
 from mindspore.ops import operations as P
+from mindspore.ops import _constants
 
-make_tuple = Primitive('make_tuple')
+make_tuple = Primitive(_constants.kMakeTuple)
 tuple_getitem = Primitive('tuple_getitem')
 reduce_min = P.ReduceMin(keep_dims=False)
 reduce_min1 = Primitive('ReduceMin')

@@ -17,11 +17,12 @@ from mindspore.common.tensor import Tensor
 from mindspore.ops import Primitive
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
+from mindspore.ops import _constants
 
 AssignSub = P.AssignSub()
 Mul = P.Mul()
 Sub = P.Sub()
-make_tuple = Primitive('make_tuple')
+make_tuple = Primitive(_constants.kMakeTuple)
 tuple_getitem = Primitive('tuple_getitem')
 BatchNorm = P.BatchNorm()
 Cast = P.Cast()

@@ -33,6 +33,7 @@
 #include "ops/array_ops.h"
 #include "ops/elewise_calculation_ops.h"
 #include "ops/math_ops.h"
+#include "base/core_ops.h"
 #ifdef ENABLE_GE
 #include "ops/save_ops.h"
 #endif
@@ -622,7 +623,7 @@ void DfGraphConvertor::TraceOutput(const AnfNodePtr node) {
     name = GetCNodeTargetFuncName(c);
   }
 
-  if (name == "make_tuple") {
+  if (name == prim::kMakeTuple) {
     for (unsigned int i = 1; i < c->inputs().size(); i++) {
       TraceOutput(c->input(i));
     }
@@ -1532,7 +1533,7 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
   }
 
   // make_tuple is used for a dynamic_input, convert it to a vector of OutHandlers
-  if (name == "make_tuple") {
+  if (name == prim::kMakeTuple) {
     ConvertMakeTuple(node);
     return false;
   }
