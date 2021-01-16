@@ -24,7 +24,6 @@ std::vector<int64_t> PoolGrad::_grad_check_vector(std::string arg_name, std::vec
   std::vector<int64_t> ret;
   std::string error_msg = "For '" + op_name + "'" + " the '" + arg_name + "' should be a vector of one or two or four "
                                                                           "positive int number, but got error arg_val";
-  MS_LOG(ERROR) << std::to_string((int64_t)arg_val.size());
   switch ((int64_t)arg_val.size()) {
     case 1:
       ret = {1, 1, arg_val[0], arg_val[0]};
@@ -35,11 +34,11 @@ std::vector<int64_t> PoolGrad::_grad_check_vector(std::string arg_name, std::vec
     default:
       MS_LOG(ERROR) << error_msg;
   }
-   for (auto it : arg_val) {
-     if (it <= 0) {
-       MS_LOG(ERROR) << error_msg;
-     }
-   }
+//   for (auto it : arg_val) {
+//     if (it <= 0) {
+//       MS_LOG(ERROR) << error_msg;
+//     }
+//   }
    return ret;
 }
 
