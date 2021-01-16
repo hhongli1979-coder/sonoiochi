@@ -32,18 +32,21 @@ void MaxPoolGrad::set_data_format(const Format &data_format) {
 }
 
 Format MaxPoolGrad::get_data_format() const {
+  MS_LOG(ERROR) << "DATAFORMAT";
   auto value_ptr = GetAttr(kDataFormat);
   return Format(GetValue<int64_t>(value_ptr));
 }
 
 void MaxPoolGrad::set_ksize(const std::vector<int64_t> &ksize) {
   std::vector<int64_t> k_size = _grad_check_vector(kKsize, ksize, this->name());
+  MS_LOG(ERROR) << "KSIZE";
   k_size = this->get_data_format() == NCHW ? k_size : std::vector<int64_t>{k_size[0], k_size[2], k_size[3],
                                                                            k_size[1]};
   this->AddAttr(kKsize, MakeValue(k_size));}
 
 void MaxPoolGrad::set_strides(const std::vector<int64_t> &strides) {
   std::vector<int64_t> stride_ = _grad_check_vector(kStrides, strides, this->name());
+  MS_LOG(ERROR) << "STRIDES";
   stride_ = this->get_data_format() == NCHW ? stride_ : std::vector<int64_t>{stride_[0], stride_[2], stride_[3],
                                                                              stride_[1]};
   this->AddAttr(kStrides, MakeValue(stride_));}
