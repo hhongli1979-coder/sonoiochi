@@ -373,13 +373,11 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
         return s
 
     def construct(self, x):
+        out = self.fake_quant_train(x, self.minq, self.maxq)
         if self.training:
             min_up, max_up = self.ema_update(x, self.minq, self.maxq)
-            P.Assign()(self.minq, min_up)
-            P.Assign()(self.maxq, max_up)
-            out = self.fake_quant_train(x, self.minq, self.maxq)
-        else:
-            out = self.fake_quant_infer(x, self.minq, self.maxq)
+            self.minq = min_up
+            self.maxq = max_up
         return out
 
 
