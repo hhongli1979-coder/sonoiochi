@@ -29,9 +29,9 @@ mindspore::PrimitiveC *CaffeSliceParser::Parse(const caffe::LayerParameter &prot
   }
 
   const caffe::SliceParameter &slice_param = proto.slice_param();
-  int64_t numberSplit = 2;
+  primitive_c->set_output_num(2);
   if (!slice_param.slice_point().empty()) {
-    numberSplit = slice_param.slice_point_size() + 1;
+    primitive_c->set_output_num(slice_param.slice_point_size() + 1);
     std::vector<int64_t> size_splits;
     for (int i = 0; i < slice_param.slice_point_size(); ++i) {
       if (i == 0) {
@@ -43,7 +43,6 @@ mindspore::PrimitiveC *CaffeSliceParser::Parse(const caffe::LayerParameter &prot
     size_splits.push_back(-1);
     primitive_c->set_size_splits(size_splits);
   }
-  primitive_c->set_output_num(numberSplit);
 
   if (slice_param.has_axis()) {
     primitive_c->set_axis(slice_param.axis());
