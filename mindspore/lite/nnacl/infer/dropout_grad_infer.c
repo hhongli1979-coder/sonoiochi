@@ -24,10 +24,10 @@ int DropoutGradInferShape(const TensorC *const *inputs, size_t inputs_size, Tens
   }
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
+  SetDataTypeFormat(output, input);
   if (!parameter->infer_flag_) {
     return NNACL_INFER_INVALID;
   }
   SetShapeTensor(output, input);
-  SetDataTypeFormat(output, input);
   return NNACL_OK;
 }

@@ -21,14 +21,13 @@ int GatherInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   if (inputs_size < 2 || outputs_size != 1) {
     return NNACL_ERR;
   }
-  if (!parameter->infer_flag_) {
-    return NNACL_INFER_INVALID;
-  }
   const TensorC *input = inputs[0];
   const TensorC *indices = inputs[1];
   TensorC *output = outputs[0];
   SetDataTypeFormat(output, input);
-
+  if (!parameter->infer_flag_) {
+    return NNACL_INFER_INVALID;
+  }
   int axis = *((int *)inputs[2]->data_);
   if (axis < 0) {
     axis += input->shape_size_;

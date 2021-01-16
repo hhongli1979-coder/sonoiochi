@@ -22,14 +22,14 @@ int CastInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
-  if (!parameter->infer_flag_) {
-    return NNACL_INFER_INVALID;
-  }
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
   output->format_ = input->format_;
   const TensorC *dst_type = inputs[1];
   output->data_type_ = *((int *)dst_type->data_);
+  if (!parameter->infer_flag_) {
+    return NNACL_INFER_INVALID;
+  }
   if (input->data_type_ != kNumberTypeBool && input->data_type_ != kNumberTypeUInt8 &&
       input->data_type_ != kNumberTypeInt8 && input->data_type_ != kNumberTypeInt32 &&
       input->data_type_ != kNumberTypeFloat32 && input->data_type_ != kNumberTypeFloat16) {

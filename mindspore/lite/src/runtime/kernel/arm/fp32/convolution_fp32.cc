@@ -396,10 +396,6 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<lite::Tensor *> &
 
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
   int group = conv_param->group_;
-  if (group == inputs.front()->Channel() && group == outputs.front()->Channel()) {
-    return CpuConvDwFp32KernelCreator(inputs, outputs, op_parameter, ctx, desc);
-  }
-
   bool use_winograd = false;
   int out_unit;
   if (op_parameter != nullptr && op_parameter->infer_flag_) {
@@ -411,6 +407,9 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<lite::Tensor *> &
     conv_param->output_channel_ = outputs.front()->Channel();
     conv_param->op_parameter_.thread_num_ = ctx->thread_num_;
     CheckIfUseWinograd(&use_winograd, &out_unit, conv_param);
+  }
+  if (group == conv_param->input_channel_ && group == conv_param->output_channel_) {
+    return CpuConvDwFp32KernelCreator(inputs, outputs, op_parameter, ctx, desc);
   }
 
   auto *weight_tensor = inputs.at(kWeightIndex);

@@ -26,6 +26,7 @@ int FullConnectionInferShape(const TensorC *const *inputs, size_t inputs_size, T
   const TensorC *input1 = inputs[1];
   TensorC *output = outputs[0];
   MatMulParameter *param = (MatMulParameter *)parameter;
+  SetDataTypeFormat(output, input0);
   if (!parameter->infer_flag_) {
     return NNACL_INFER_INVALID;
   }
@@ -68,7 +69,6 @@ int FullConnectionInferShape(const TensorC *const *inputs, size_t inputs_size, T
     out_shape[1] = input1->shape_[0];
   }
   SetShapeArray(output, out_shape, out_shape_size);
-  SetDataTypeFormat(output, input0);
 
   return NNACL_OK;
 }
