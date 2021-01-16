@@ -23,8 +23,8 @@ int TransferSliceAttr(Model::Node *node, std::vector<schema::Tensor *> *dst_tens
     MS_LOG(ERROR) << "the parameter of this function is nullptr.";
     return RET_ERROR;
   }
-  if (node->input_indices_.size() != 2) {
-    MS_LOG(DEBUG) << "Slice need to convert attr to tensor.";
+  if (node->input_indices_.size() != 1) {
+    MS_LOG(DEBUG) << "Slice don't need to convert attr to tensor.";
     return RET_OK;
   }
   MS_ASSERT(dst_tensors->size() == 0);
