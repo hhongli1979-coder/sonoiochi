@@ -971,9 +971,9 @@ class SideEffectFinder {
 // --------------------------------------------------------------------
 class AutoMonadConverter {
  public:
-  static void Handle(const FuncGraphPtr &func_graph, bool top) {
+  static bool Handle(const FuncGraphPtr &func_graph, bool top) {
     AutoMonadConverter converter(func_graph, top);
-    converter.Run();
+    return converter.Run();
   }
 
  private:
@@ -982,7 +982,7 @@ class AutoMonadConverter {
 
   ~AutoMonadConverter() = default;
 
-  void Run() {
+  bool Run() {
     // Handle cnodes if graph has side effects.
     if (HasSideEffects()) {
       HandleCNodes();
@@ -990,6 +990,12 @@ class AutoMonadConverter {
     // Clean up after conversion finished.
     func_graph_->ClearIsolateNodes();
     func_graph_->ClearOrderList();
+    return has_effect_cnodes_;
+  }
+
+  // Check if there are side effects from effect info.
+  static bool HasSideEffects(const EffectInfo &info) {
+    return (info.memory || info.io || info.load);
   }
 
   // Check if current graph has side effects.
@@ -1000,7 +1006,7 @@ class AutoMonadConverter {
       MS_LOG(INFO) << "No effect info for unused graph: " << func_graph_->ToString();
       return false;
     }
-    return (info.memory || info.io || info.load);
+    return HasSideEffects(info);
   }
 
   // Gets effect info for a cnode.
@@ -1023,6 +1029,7 @@ class AutoMonadConverter {
     // Check all cnodes in order list.
     for (auto &cnode : func_graph_->order_list()) {
       auto &info = GetEffectInfo(cnode);
+      has_effect_cnodes_ = (has_effect_cnodes_ || HasSideEffects(info));
       if (cnode->func_graph() != func_graph_) {
         // Handle outer cnode.
         HandleOuterNode(cnode, info);
@@ -1281,6 +1288,9 @@ class AutoMonadConverter {
   // True if converting top graph.
   const bool top_;
 
+  // True if there are side effect cnodes within this func graph.
+  bool has_effect_cnodes_ = false;
+
   // Current memory state node, null if no memory side effects.
   AnfNodePtr u_;
 
@@ -1292,6 +1302,7 @@ class AutoMonadConverter {
 
 // Entry point of the auto-monad phase,
 // the func_graph should be resolved and infer is done.
+// return true if side effect nodes found in func_graph.
 bool AutoMonad(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(func_graph->manager());
@@ -1301,7 +1312,7 @@ bool AutoMonad(const FuncGraphPtr &func_graph) {
   SideEffectFinder::Search(func_graph);
 
   // Execute auto-monad conversion on top graph.
-  AutoMonadConverter::Handle(func_graph, true);
+  bool has_effects = AutoMonadConverter::Handle(func_graph, true);
   // Convert used sub-graphs.
   auto fg_used_total = func_graph->func_graphs_used_total();
   for (auto &fg : fg_used_total) {
@@ -1309,7 +1320,8 @@ bool AutoMonad(const FuncGraphPtr &func_graph) {
     if (fg->stage() != -1) {
       top_flag = true;
     }
-    AutoMonadConverter::Handle(fg, top_flag);
+    bool fg_has_effects = AutoMonadConverter::Handle(fg, top_flag);
+    has_effects = has_effects || fg_has_effects;
   }
 
   // Clear isolate nodes after auto-monad finished.
@@ -1317,7 +1329,7 @@ bool AutoMonad(const FuncGraphPtr &func_graph) {
   if (manager) {
     manager->ClearIsolateNodes();
   }
-  return true;
+  return has_effects;
 }
 
 bool AutoMonadGrad(const FuncGraphPtr &func_graph) {
