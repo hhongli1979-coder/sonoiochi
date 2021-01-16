@@ -32,7 +32,7 @@ class TestGelu : public UT::Common {
 };
 
 TEST_F(TestGelu, test_cops_gelu1) {
-  auto gelu = std::make_shared<cops::Gelu>();
+  auto gelu = std::make_shared<Gelu>();
   auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{1, 2});
   MS_EXCEPTION_IF_NULL(input1);
   auto abstract = gelu->Infer({input1->ToAbstract()});
@@ -57,7 +57,7 @@ TEST_F(TestGelu, test_cops_gelu1) {
 }
 
 TEST_F(TestGelu, test_cops_gelu2) {
-  auto gelu = std::make_shared<cops::Gelu>();
+  auto gelu = std::make_shared<Gelu>();
   auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 2});
   MS_EXCEPTION_IF_NULL(input1);
   auto abstract = gelu->Infer({input1->ToAbstract()});
