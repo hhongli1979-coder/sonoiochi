@@ -79,5 +79,15 @@ int Conv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   out_shape[2] = output_w > 0 ? output_w : 1;
   out_shape[3] = weight_tensor->shape_[0];
   SetShapeArray(out_tensor, out_shape, out_shape_size);
+
+  param->input_batch_ = in_shape[0];
+  param->input_h_ = in_shape[1];
+  param->input_w_ = in_shape[2];
+  param->input_channel_ = in_shape[3];
+  param->output_batch_ = out_shape[0];
+  param->output_h_ = out_shape[1];
+  param->output_w_ = out_shape[2];
+  param->output_channel_ = out_shape[3];
+
   return NNACL_OK;
 }
