@@ -994,9 +994,7 @@ class AutoMonadConverter {
   }
 
   // Check if there are side effects from effect info.
-  static bool HasSideEffects(const EffectInfo &info) {
-    return (info.memory || info.io || info.load);
-  }
+  static bool HasSideEffects(const EffectInfo &info) { return (info.memory || info.io || info.load); }
 
   // Check if current graph has side effects.
   bool HasSideEffects() const {
