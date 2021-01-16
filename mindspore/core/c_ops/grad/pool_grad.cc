@@ -27,18 +27,21 @@ std::vector<int64_t> PoolGrad::_grad_check_vector(std::string arg_name, std::vec
   switch ((int64_t)arg_val.size()) {
     case 1:
       ret = {1, 1, arg_val[0], arg_val[0]};
+      break;
     case 2:
       ret = {1, 1, arg_val[0], arg_val[1]};
+      break;
     case 4:
       ret = arg_val;
+      break;
     default:
       MS_LOG(ERROR) << error_msg;
   }
-//   for (auto it : arg_val) {
-//     if (it <= 0) {
-//       MS_LOG(ERROR) << error_msg;
-//     }
-//   }
+   for (auto it : arg_val) {
+     if (it <= 0) {
+       MS_LOG(ERROR) << error_msg;
+     }
+   }
    return ret;
 }
 
