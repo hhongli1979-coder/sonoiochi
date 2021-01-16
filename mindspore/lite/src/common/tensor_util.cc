@@ -53,6 +53,10 @@ int OutputTensor2TensorC(const std::vector<lite::Tensor *> &tensors_in, std::vec
       MS_LOG(ERROR) << "malloc tensor fail!";
       return RET_ERROR;
     }
+    tensor_c->data_type_ = kNumberTypeFloat32;
+    tensor_c->format_ = schema::Format_NCHW;
+    tensor_c->data_ = nullptr;
+    tensor_c->shape_size_ = 0;
     tensors_out->push_back(tensor_c);
   }
   return RET_OK;

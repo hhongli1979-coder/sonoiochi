@@ -37,16 +37,17 @@ int TransposeCPUKernel::Init() {
 
 int TransposeCPUKernel::ReSize() {
   TransposeParameter *param = reinterpret_cast<TransposeParameter *>(op_parameter_);
-  if (in_tensors_.at(kInputIndex)->shape().size() != static_cast<size_t>(param->num_axes_) && in_tensors_.size() != 2) {
+  if (in_tensors_.size() == 2) {
+    param->num_axes_ = in_tensors_.at(1)->ElementsNum();
+  }
+  if (in_tensors_.at(kInputIndex)->shape().size() != static_cast<size_t>(param->num_axes_)) {
     return RET_OK;
   }
-
   // get perm data
   MS_ASSERT(in_tensors_.size() == 2);
   auto perm_tensor = in_tensors_.at(1);
   int *perm_data = reinterpret_cast<int *>(perm_tensor->data_c());
   MS_ASSERT(perm_data != nullptr);
-  param->num_axes_ = perm_tensor->ElementsNum();
   for (int i = 0; i < param->num_axes_; ++i) {
     param->perm_[i] = perm_data[i];
   }
