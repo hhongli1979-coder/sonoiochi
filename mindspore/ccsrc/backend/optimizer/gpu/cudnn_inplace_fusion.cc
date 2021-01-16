@@ -62,7 +62,7 @@ void SetPrimAttr(AnfNodePtr inplace_node, const string &key, const T &value) {
   primitive->AddAttr(key, MakeValue(value));
 }
 
-std::pair<size_t, bool> GetCoverIndex(const std::vector<AnfNodeIndex> inplace_node) {
+std::pair<size_t, bool> GetCoverIndex(const std::vector<AnfNodeIndex> &inplace_node) {
   if (inplace_node.size() != inplace_node_size) {
     return {0, false};
   }
