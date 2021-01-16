@@ -22,6 +22,7 @@ void MaxPoolGrad::init(const std::vector<int64_t> &ksize, const std::vector<int6
                     const Format &data_format) {
   set_ksize(ksize);
   set_strides(strides);
+  set_pad_mode(pad_mode);
   set_data_format(data_format);
 }
 
