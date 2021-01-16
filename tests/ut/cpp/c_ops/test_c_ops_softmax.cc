@@ -31,7 +31,7 @@ class TestSoftMax : public UT::Common {
 };
 
 TEST_F(TestSoftMax, test_cops_softmax1) {
-  auto softmax = std::make_shared<Softmax>();
+  auto softmax = std::make_shared<cops::Softmax>();
   std::vector<std::int64_t> init_data = {-1};
   softmax->Init(-1);
   EXPECT_EQ(softmax->get_axis(), init_data);
@@ -61,7 +61,7 @@ TEST_F(TestSoftMax, test_cops_softmax1) {
 }
 
 TEST_F(TestSoftMax, test_cops_softmax2) {
-  auto softmax = std::make_shared<Softmax>();
+  auto softmax = std::make_shared<cops::Softmax>();
   std::vector<std::int64_t> init_data = {-1};
   softmax->Init(-1);
   EXPECT_EQ(softmax->get_axis(), init_data);
@@ -91,7 +91,7 @@ TEST_F(TestSoftMax, test_cops_softmax2) {
 }
 
 TEST_F(TestSoftMax, test_cops_softmax3) {
-  auto softmax = std::make_shared<Softmax>();
+  auto softmax = std::make_shared<cops::Softmax>();
   std::vector<std::int64_t> init_data = {-1};
   softmax->Init(-1);
   EXPECT_EQ(softmax->get_axis(), init_data);

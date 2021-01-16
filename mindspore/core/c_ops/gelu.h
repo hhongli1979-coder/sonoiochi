@@ -25,17 +25,17 @@
 
 namespace mindspore {
 namespace cops {
-constexpr auto kNameGeLU = "GeLU";
-class GeLU : public PrimitiveC {
+constexpr auto kNameGelu = "Gelu";
+class Gelu : public PrimitiveC {
  public:
-  GeLU() : PrimitiveC(kNameGeLU) {}
-  ~GeLU() = default;
-  MS_DECLARE_PARENT(GeLU, PrimitiveC);
+  Gelu() : PrimitiveC(kNameGelu) {}
+  ~Gelu() = default;
+  MS_DECLARE_PARENT(Gelu, PrimitiveC);
   void Init() {}
 };
 AbstractBasePtr GeluInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
-using PrimGeluPtr = std::shared_ptr<GeLU>;
+using PrimGeluPtr = std::shared_ptr<Gelu>;
 }  // namespace cops
 }  // namespace mindspore
 
