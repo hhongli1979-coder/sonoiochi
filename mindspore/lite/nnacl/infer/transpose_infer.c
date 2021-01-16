@@ -15,8 +15,7 @@
  */
 
 #include "nnacl/infer/transpose_infer.h"
-const int NCHW = 0;
-const int NHWC = 1;
+
 bool CheckPermTransFormat(const int *perm, const int *perm_transformat, const size_t size) {
   for (size_t i = 0; i < size; ++i) {
     if (perm[i] != perm_transformat[i]) {
@@ -62,10 +61,10 @@ int TransposeInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   const int nchw2nhwc[4] = {0, 2, 3, 1};
   const int nhwc2nchw[4] = {0, 3, 1, 2};
   if (perms_num == 4) {
-    if (input->format_ == NCHW && CheckPermTransFormat(perm, nchw2nhwc, perms_num)) {
-      output->format_ = NHWC;
-    } else if (input->format_ == NHWC && CheckPermTransFormat(perm, nhwc2nchw, perms_num)) {
-      output->format_ = NCHW;
+    if (input->format_ == Format_NCHW && CheckPermTransFormat(perm, nchw2nhwc, perms_num)) {
+      output->format_ = Format_NHWC;
+    } else if (input->format_ == Format_NHWC && CheckPermTransFormat(perm, nhwc2nchw, perms_num)) {
+      output->format_ = Format_NCHW;
     }
   }
   size_t out_shape_size = perm_size;
