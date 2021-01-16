@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "tools/anf_importer/import_from_meta_graphT.h"
 #include <vector>
 #include <algorithm>
 #include "schema/inner/model_generated.h"
@@ -22,7 +21,9 @@
 #include "src/param_value_lite.h"
 #include "src/common/log_adapter.h"
 #include "tools/converter/quant_param_holder.h"
+#include "tools/converter/converter_context.h"
 #include "include/errorcode.h"
+#include "import_from_meta_graphT.h"
 
 namespace mindspore::lite {
 int AnfImporterFromMetaGraphT::ConverterConstTensor() {
@@ -281,4 +282,21 @@ int AnfImporterFromMetaGraphT::AddReturnCNode() {
 }
 
 FuncGraphPtr AnfImporterFromMetaGraphT::GetResult() { return this->func_graph_; }
+
+FuncGraphPtr Fb2Anf(schema::MetaGraphT *meta_graph) {
+  if (meta_graph == nullptr) {
+    MS_LOG(ERROR) << "meta_graph is null";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_NULL_PTR);
+    return nullptr;
+  }
+  auto func_graph = std::make_shared<FuncGraph>();
+  AnfImporterFromMetaGraphT importer(meta_graph, func_graph);
+  auto status = importer.Import();
+  if (RET_OK != status) {
+    MS_LOG(ERROR) << "Import anf_graph from meta_graphT failed, ret: " << status;
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    return nullptr;
+  }
+  return func_graph;
+}
 }  // namespace mindspore::lite

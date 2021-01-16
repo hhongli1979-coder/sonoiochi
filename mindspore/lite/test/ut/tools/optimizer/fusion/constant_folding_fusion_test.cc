@@ -21,6 +21,7 @@
 #include "include/lite_session.h"
 #include "include/context.h"
 #include "include/errorcode.h"
+#include "import_from_meta_graphT.h"
 #include "src/common/log_adapter.h"
 #include "tools/converter/model_parser.h"
 #include "tools/converter/anf_transform.h"
@@ -148,8 +149,8 @@ MetaGraphTptr BuildMixGraph() {
   add_node->inputIndex = {0, 1};
   add_node->outputIndex = {2};
   add_node->primitive = std::make_unique<schema::PrimitiveT>();
-  add_node->primitive->value.type = schema::PrimitiveType_Add;
-  add_node->primitive->value.value = new schema::AddT;
+  add_node->primitive->value.type = schema::PrimitiveType_AddFusion;
+  add_node->primitive->value.value = new schema::AddFusionT;
   add_node->name = "add";
   meta_graph->nodes.emplace_back(std::move(add_node));
 
@@ -160,8 +161,8 @@ MetaGraphTptr BuildMixGraph() {
   mul_node->inputIndex = {2, 3};
   mul_node->outputIndex = {4};
   mul_node->primitive = std::make_unique<schema::PrimitiveT>();
-  mul_node->primitive->value.type = schema::PrimitiveType_Mul;
-  mul_node->primitive->value.value = new schema::MulT;
+  mul_node->primitive->value.type = schema::PrimitiveType_MulFusion;
+  mul_node->primitive->value.value = new schema::MulFusionT;
   mul_node->name = "mul";
   meta_graph->nodes.emplace_back(std::move(mul_node));
 
@@ -259,8 +260,8 @@ MetaGraphTptr BuildSplitGraph() {
   mul_node1->inputIndex = {1, 3};
   mul_node1->outputIndex = {5};
   mul_node1->primitive = std::make_unique<schema::PrimitiveT>();
-  mul_node1->primitive->value.type = schema::PrimitiveType_Mul;
-  std::unique_ptr<schema::MulT> mul_attr = std::make_unique<schema::MulT>();
+  mul_node1->primitive->value.type = schema::PrimitiveType_MulFusion;
+  std::unique_ptr<schema::MulFusionT> mul_attr = std::make_unique<schema::MulFusionT>();
   mul_node1->primitive->value.value = mul_attr.release();
   mul_node1->name = "mul1";
   meta_graph->nodes.emplace_back(std::move(mul_node1));
@@ -269,8 +270,8 @@ MetaGraphTptr BuildSplitGraph() {
   mul_node2->inputIndex = {2, 4};
   mul_node2->outputIndex = {6};
   mul_node2->primitive = std::make_unique<schema::PrimitiveT>();
-  mul_node2->primitive->value.type = schema::PrimitiveType_Mul;
-  std::unique_ptr<schema::MulT> mul2_attr = std::make_unique<schema::MulT>();
+  mul_node2->primitive->value.type = schema::PrimitiveType_MulFusion;
+  std::unique_ptr<schema::MulFusionT> mul2_attr = std::make_unique<schema::MulFusionT>();
   mul_node2->primitive->value.value = mul2_attr.release();
   mul_node2->name = "mul2";
   meta_graph->nodes.emplace_back(std::move(mul_node2));
@@ -368,8 +369,8 @@ MetaGraphTptr BuildSplitGraph() {
 }
 }  //  namespace
 TEST_F(ConstantFoldingFusionTest, TestADDConstantFold) {
-  auto meta_graph = BuildGraph(schema::PrimitiveType_Add, new schema::AddT);
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+  auto meta_graph = BuildGraph(schema::PrimitiveType_AddFusion, new schema::AddFusionT);
+  auto func_graph = lite::Fb2Anf(meta_graph.get());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -382,7 +383,7 @@ TEST_F(ConstantFoldingFusionTest, TestADDConstantFold) {
 
 TEST_F(ConstantFoldingFusionTest, TestMixedConstantFold) {
   auto meta_graph = BuildMixGraph();
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+  auto func_graph = lite::Fb2Anf(meta_graph.get());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -394,8 +395,8 @@ TEST_F(ConstantFoldingFusionTest, TestMixedConstantFold) {
 }
 
 TEST_F(ConstantFoldingFusionTest, TestSubConstantFold) {
-  auto meta_graph = BuildGraph(schema::PrimitiveType_Sub, new schema::SubT);
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+  auto meta_graph = BuildGraph(schema::PrimitiveType_SubFusion, new schema::SubFusionT);
+  auto func_graph = lite::Fb2Anf(meta_graph.get());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -407,8 +408,8 @@ TEST_F(ConstantFoldingFusionTest, TestSubConstantFold) {
 }
 
 TEST_F(ConstantFoldingFusionTest, TestMulConstantFold) {
-  auto meta_graph = BuildGraph(schema::PrimitiveType_Mul, new schema::MulT);
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+  auto meta_graph = BuildGraph(schema::PrimitiveType_MulFusion, new schema::MulFusionT);
+  auto func_graph = lite::Fb2Anf(meta_graph.get());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -422,7 +423,7 @@ TEST_F(ConstantFoldingFusionTest, TestMulConstantFold) {
 TEST_F(ConstantFoldingFusionTest, TestTransposeConstantFold) {
   auto transposeT = new schema::TransposeT;
   auto meta_graph = BuildGraph(schema::PrimitiveType_Transpose, transposeT);
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+  auto func_graph = lite::Fb2Anf(meta_graph.get());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -437,7 +438,7 @@ TEST_F(ConstantFoldingFusionTest, TestTransposeConstantFold) {
 //   auto tileT = new schema::TileT;
 //   tileT->multiples = {1, 2, 2, 2};
 //   auto meta_graph = BuildGraph(schema::PrimitiveType_Tile, tileT);
-//   auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+//   auto func_graph = lite::Fb2Anf(meta_graph.get());
 //   auto optimizer = std::make_shared<opt::GraphOptimizer>();
 //   auto pm = std::make_shared<opt::PassManager>();
 //   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -454,7 +455,7 @@ TEST_F(ConstantFoldingFusionTest, TestTransposeConstantFold) {
 //   stridedSliceT->end = {3};
 //   stridedSliceT->stride = {1};
 //   auto meta_graph = BuildGraphForOneInput(schema::PrimitiveType_StridedSlice, stridedSliceT);
-//   auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+//   auto func_graph = lite::Fb2Anf(meta_graph.get());
 //   auto optimizer = std::make_shared<opt::GraphOptimizer>();
 //   auto pm = std::make_shared<opt::PassManager>();
 //   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -469,7 +470,7 @@ TEST_F(ConstantFoldingFusionTest, TestStackConstantFold) {
   auto stackT = new schema::StackT;
   stackT->axis[0] = 1;
   auto meta_graph = BuildGraph(schema::PrimitiveType_Stack, stackT);
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+  auto func_graph = lite::Fb2Anf(meta_graph.get());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -481,9 +482,9 @@ TEST_F(ConstantFoldingFusionTest, TestStackConstantFold) {
 }
 
 TEST_F(ConstantFoldingFusionTest, TestSliceConstantFold) {
-  auto sliceT = new schema::SliceT;
-  auto meta_graph = BuildGraph(schema::PrimitiveType_Slice, sliceT);
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+  auto sliceT = new schema::SliceFusionT;
+  auto meta_graph = BuildGraph(schema::PrimitiveType_SliceFusion, sliceT);
+  auto func_graph = lite::Fb2Anf(meta_graph.get());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -497,7 +498,7 @@ TEST_F(ConstantFoldingFusionTest, TestSliceConstantFold) {
 TEST_F(ConstantFoldingFusionTest, TestShapeConstantFold) {
   auto shapeT = new schema::ShapeT;
   auto meta_graph = BuildGraphForOneInput(schema::PrimitiveType_Shape, shapeT);
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+  auto func_graph = lite::Fb2Anf(meta_graph.get());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -511,7 +512,7 @@ TEST_F(ConstantFoldingFusionTest, TestShapeConstantFold) {
 TEST_F(ConstantFoldingFusionTest, TestRsqrtConstantFold) {
   auto rsqrtT = new schema::RsqrtT;
   auto meta_graph = BuildGraphForOneInput(schema::PrimitiveType_Rsqrt, rsqrtT);
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+  auto func_graph = lite::Fb2Anf(meta_graph.get());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -525,7 +526,7 @@ TEST_F(ConstantFoldingFusionTest, TestRsqrtConstantFold) {
 TEST_F(ConstantFoldingFusionTest, TestReshapeConstantFold) {
   auto reshapeT = new schema::ReshapeT;
   auto meta_graph = BuildGraphForOneInput(schema::PrimitiveType_Reshape, reshapeT);
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+  auto func_graph = lite::Fb2Anf(meta_graph.get());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -542,7 +543,7 @@ TEST_F(ConstantFoldingFusionTest, TestRangeConstantFold) {
   rangeT->start = 1;
   rangeT->delta = 1;
   auto meta_graph = BuildGraphForOneInput(schema::PrimitiveType_Range, rangeT);
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+  auto func_graph = lite::Fb2Anf(meta_graph.get());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -555,7 +556,7 @@ TEST_F(ConstantFoldingFusionTest, TestRangeConstantFold) {
 TEST_F(ConstantFoldingFusionTest, TestMatmulConstantFold) {
   auto matmulT = new schema::MatMulT;
   auto meta_graph = BuildGraph(schema::PrimitiveType_MatMul, matmulT);
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+  auto func_graph = lite::Fb2Anf(meta_graph.get());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -569,7 +570,7 @@ TEST_F(ConstantFoldingFusionTest, TestMatmulConstantFold) {
 TEST_F(ConstantFoldingFusionTest, TestExpandDimsConstantFold) {
   auto expandDimsT = new schema::ExpandDimsT;
   auto meta_graph = BuildGraphForOneInput(schema::PrimitiveType_ExpandDims, expandDimsT);
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+  auto func_graph = lite::Fb2Anf(meta_graph.get());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -583,7 +584,7 @@ TEST_F(ConstantFoldingFusionTest, TestExpandDimsConstantFold) {
 TEST_F(ConstantFoldingFusionTest, TestConcatDimsConstantFold) {
   auto concatT = new schema::ConcatT;
   auto meta_graph = BuildGraph(schema::PrimitiveType_Concat, concatT);
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+  auto func_graph = lite::Fb2Anf(meta_graph.get());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -599,7 +600,7 @@ TEST_F(ConstantFoldingFusionTest, TestCastDimsConstantFold) {
   auto meta_graph = BuildGraphForOneInput(schema::PrimitiveType_Cast, castT);
   auto input_tensor = meta_graph->allTensors.at(0).get();
   input_tensor->dataType = kNumberTypeUInt8;
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+  auto func_graph = lite::Fb2Anf(meta_graph.get());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
@@ -614,7 +615,7 @@ TEST_F(ConstantFoldingFusionTest, TestSplitConstantFold) {
   auto meta_graph = BuildSplitGraph();
   auto input_tensor = meta_graph->allTensors.at(0).get();
   input_tensor->dataType = kNumberTypeFloat32;
-  auto func_graph = lite::ModelParser::Fb2Anf(meta_graph.get());
+  auto func_graph = lite::Fb2Anf(meta_graph.get());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>("test", false);
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());

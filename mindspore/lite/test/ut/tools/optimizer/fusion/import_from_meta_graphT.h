@@ -50,6 +50,8 @@ class AnfImporterFromMetaGraphT : public AnfImporter {
   schema::MetaGraphT *meta_graph_;
   FuncGraphPtr func_graph_;
 };
+
+FuncGraphPtr Fb2Anf(schema::MetaGraphT *meta_graph);
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_TOOLS_COMMON_ANF_IMPORTER_IMPORTER_FROM_META_GRAPHT_H_

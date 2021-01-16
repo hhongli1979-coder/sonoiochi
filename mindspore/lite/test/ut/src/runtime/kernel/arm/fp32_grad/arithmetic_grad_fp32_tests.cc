@@ -16,6 +16,8 @@
 #include <iostream>
 #include <memory>
 #include <vector>
+
+#include "schema/inner/model_generated.h"
 #include "src/common/log_adapter.h"
 #include "common/common_test.h"
 #include "src/common/file_utils.h"
@@ -43,13 +45,6 @@ ArithmeticParameter *PopulateArithmeticParameter(mindspore::schema::PrimitiveTyp
   }
 
   prim->value.type = type;
-  auto agrad = mindspore::lite::ArithmeticGrad(prim);
-  agrad.InferShape(inputs, outputs);
-
-  arithmetic_param->ndim_ = agrad.NDims();
-  for (size_t i = 0; i < agrad.dyShape().size(); i++) arithmetic_param->out_shape_[i] = (agrad.dyShape())[i];
-  for (size_t i = 0; i < agrad.x1Shape().size(); i++) arithmetic_param->in_shape0_[i] = (agrad.x1Shape())[i];
-  for (size_t i = 0; i < agrad.x2Shape().size(); i++) arithmetic_param->in_shape1_[i] = (agrad.x2Shape())[i];
   return arithmetic_param;
 }
 

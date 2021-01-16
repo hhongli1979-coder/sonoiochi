@@ -198,12 +198,13 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/graph/update_conv2d_param_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/unused_cast_node_remove_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/identity_remove_pass.cc
-            ${LITE_DIR}/tools/optimizer/graph/infershape_pass.cc
-            ${LITE_DIR}/tools/optimizer/graph/slice_prepose_pass.cc
+#            ${LITE_DIR}/tools/optimizer/graph/infershape_pass.cc
+#            ${LITE_DIR}/tools/optimizer/graph/slice_prepose_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/mindir_adjust_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/onnx_inputs_adjust_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/while_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/inputs_adjust_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/primitive_adjust_pass.cc
             )
 endif()
 ### train
@@ -257,6 +258,7 @@ if (ENABLE_CONVERTER)
             ${TEST_DIR}/ut/tools/optimizer/fusion/conv_scale_fusion_test.cc
             ${TEST_DIR}/ut/tools/optimizer/fusion/conv_activation_fusion_test.cc
             ${TEST_DIR}/ut/tools/optimizer/fusion/constant_folding_fusion_test.cc
+            ${TEST_DIR}/ut/tools/optimizer/fusion/import_from_meta_graphT.cc
             )
 endif()
 
