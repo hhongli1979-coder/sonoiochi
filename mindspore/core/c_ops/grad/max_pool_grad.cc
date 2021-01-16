@@ -20,7 +20,9 @@
 namespace mindspore {
 void MaxPoolGrad::init(const std::vector<int64_t> &ksize, const std::vector<int64_t> &strides, const PadMode &pad_mode,
                     const Format &data_format) {
+  MS_LOG(ERROR) << "DATA_set_dataformat1";
   this->set_data_format(data_format);
+  MS_LOG(ERROR) << "DATA_set_dataformat2";
   this->set_ksize(ksize);
   this->set_strides(strides);
   this->set_pad_mode(pad_mode);
