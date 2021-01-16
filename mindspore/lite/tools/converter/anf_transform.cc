@@ -40,8 +40,8 @@
 #include "tools/optimizer/graph/onnx_inputs_adjust_pass.h"
 #include "tools/optimizer/graph/update_conv2d_param_pass.h"
 #include "tools/optimizer/graph/unused_cast_node_remove_pass.h"
-// #include "tools/optimizer/graph/infershape_pass.h"
-// #include "tools/optimizer/graph/slice_prepose_pass.h"
+#include "tools/optimizer/graph/infershape_pass.h"
+#include "tools/optimizer/graph/slice_prepose_pass.h"
 #include "tools/optimizer/graph/while_pass.h"
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
@@ -132,12 +132,12 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
   weight_format_transform_pass->SetFmkType(config->fmk);
   weight_format_transform_pass->SetQuantType(config->quantType);
   graph_pm->AddPass(weight_format_transform_pass);
-  //  auto infershape_pass = std::make_shared<opt::InferShapePass>();
-  //  infershape_pass->SetFmkType(config->fmk);
-  //  graph_pm->AddPass(infershape_pass);
-  //  auto slice_prepose_pass = std::make_shared<opt::SlicePreposePass>();
-  //  slice_prepose_pass->SetFmkType(config->fmk);
-  //  graph_pm->AddPass(slice_prepose_pass);
+  auto infershape_pass = std::make_shared<opt::InferShapePass>();
+  infershape_pass->SetFmkType(config->fmk);
+  graph_pm->AddPass(infershape_pass);
+  auto slice_prepose_pass = std::make_shared<opt::SlicePreposePass>();
+  slice_prepose_pass->SetFmkType(config->fmk);
+  graph_pm->AddPass(slice_prepose_pass);
 
   if (config->fmk == lite::converter::FmkType_MS) {
     auto remove_unused_cast_pass = std::make_shared<opt::RemoveUnusedCastOpPass>();

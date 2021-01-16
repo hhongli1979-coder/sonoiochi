@@ -438,8 +438,6 @@ void PopulateTrainParameters() {
     schema::PrimitiveType_SparseSoftmaxCrossEntropy, PopulateSparseSoftmaxCrossEntropyParameter, lite::SCHEMA_CUR);
   lite::Registry ActivationParameterRegistry(schema::PrimitiveType_ActivationGrad, PopulateActivationGradParameter,
                                              lite::SCHEMA_CUR);
-  lite::Registry TupleGetItemParameterRegistry(schema::PrimitiveType_TupleGetItem, DefaultPopulateParameter,
-                                               lite::SCHEMA_CUR);
   lite::Registry DependParameterRegistry(schema::PrimitiveType_Depend, DefaultPopulateParameter, lite::SCHEMA_CUR);
   lite::Registry Conv2DGradFilterParameterRegistry(schema::PrimitiveType_Conv2DBackpropFilterFusion,
                                                    PopulateConvolutionGradFilterParameter, lite::SCHEMA_CUR);

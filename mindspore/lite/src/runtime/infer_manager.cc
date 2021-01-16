@@ -387,7 +387,6 @@ static RegistryInferShape g_AudioSpectrogramInferShape(mindspore::schema::Primit
 // note: no arithmetic_self
 static RegistryInferShape g_BinaryCrossEntropyGradInferShape(mindspore::schema::PrimitiveType_BinaryCrossEntropyGrad,
                                                              CommonInferShape);
-static RegistryInferShape g_ReturnInferShape(mindspore::schema::PrimitiveType_Return, CommonInferShape);
 static RegistryInferShape g_ReverseSequenceInferShape(mindspore::schema::PrimitiveType_ReverseSequence,
                                                       CommonInferShape);
 static RegistryInferShape g_ZerosLikeInferShape(mindspore::schema::PrimitiveType_ZerosLike, CommonInferShape);
@@ -421,7 +420,6 @@ static RegistryInferShape g_LocalResponseNormalizationInferShape(mindspore::sche
 static RegistryInferShape g_LogGradInferShape(mindspore::schema::PrimitiveType_LogGrad, CommonInferShape);
 static RegistryInferShape g_LogicalNotInferShape(mindspore::schema::PrimitiveType_LogicalNot, CommonInferShape);
 static RegistryInferShape g_LrnInferShape(mindspore::schema::PrimitiveType_Lrn, CommonInferShape);
-static RegistryInferShape g_MakeTupleInferShape(mindspore::schema::PrimitiveType_MakeTuple, CommonInferShape);
 static RegistryInferShape g_NegInferShape(mindspore::schema::PrimitiveType_Neg, CommonInferShape);
 static RegistryInferShape g_NegGradInferShape(mindspore::schema::PrimitiveType_NegGrad, CommonInferShape);
 static RegistryInferShape g_PowerGradInferShape(mindspore::schema::PrimitiveType_PowerGrad, CommonInferShape);
@@ -432,7 +430,6 @@ static RegistryInferShape g_RsqrtInferShape(mindspore::schema::PrimitiveType_Rsq
 static RegistryInferShape g_ScaleInferShape(mindspore::schema::PrimitiveType_ScaleFusion, CommonInferShape);
 static RegistryInferShape g_SqrtInferShape(mindspore::schema::PrimitiveType_Sqrt, CommonInferShape);
 static RegistryInferShape g_SquareInferShape(mindspore::schema::PrimitiveType_Square, CommonInferShape);
-static RegistryInferShape g_TupleGetItemInferShape(mindspore::schema::PrimitiveType_TupleGetItem, CommonInferShape);
 
 static RegistryInferShape g_LshProjectionInferShape(mindspore::schema::PrimitiveType_LshProjection,
                                                     LshProjectionInferShape);

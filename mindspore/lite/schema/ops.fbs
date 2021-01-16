@@ -135,9 +135,6 @@ table SparseSoftmaxCrossEntropy {
     grad: bool;
 }
 
-table make_tuple {
-}
-
 table PoolingGrad {
     format: Format = 0;
     pool_mode: PoolMode;
@@ -626,9 +623,6 @@ table FakeQuantWithMinMaxPerChannel {
 table SquaredDifference {
 }
 
-table TupleGetItem {
-}
-
 table ApplyMomentum {
     use_nesterov: bool;
     use_locking: bool;
@@ -693,17 +687,11 @@ table SpaceToBatchND {
     paddings: Vec2D;
 }
 
-table MakeTuple {
-}
-
 table Depend {
 }
 
 table ControlDepend {
     depend_mode: long;
-}
-
-table Return {
 }
 
 table Custom {
