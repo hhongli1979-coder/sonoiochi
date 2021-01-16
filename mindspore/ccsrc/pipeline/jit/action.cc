@@ -237,7 +237,8 @@ bool AutoMonadAction(const ResourcePtr &res) {
   if (func_graph == nullptr) {
     MS_LOG(EXCEPTION) << "Auto-Monad failed, graph is null";
   }
-  return pipeline::AutoMonad(func_graph);
+  (void)pipeline::AutoMonad(func_graph);
+  return true;
 }
 
 bool InferenceOptPrepareAction(const ResourcePtr &res) {
