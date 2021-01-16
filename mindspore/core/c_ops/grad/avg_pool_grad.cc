@@ -25,7 +25,7 @@ AbstractBasePtr AvgPoolGradInfer(const abstract::AnalysisEnginePtr &, const Prim
   MS_EXCEPTION_IF_NULL(AvgPoolGrad_prim);
   MS_EXCEPTION_IF_NULL(input_args[0]->BuildValue());
   auto origin_input_shape = GetValue<std::vector<int64_t>>(input_args[0]->BuildValue());
-  auto tensor_type = input_args[0]->BuildType()->cast<TensorTypePtr>();
+  auto tensor_type = input_args[1]->BuildType()->cast<TensorTypePtr>();
   MS_EXCEPTION_IF_NULL(tensor_type);
   auto element = tensor_type->element();
   return std::make_shared<abstract::AbstractTensor>(element, origin_input_shape);
