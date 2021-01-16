@@ -66,7 +66,7 @@ const AnfNodePtr ConvActivationFusion::Process(const FuncGraphPtr &func_graph, c
     if (CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion)) {
       auto primc = GetValueNode<std::shared_ptr<mindspore::Conv2DFusion>>(conv_node->input(0));
       MS_ASSERT(primc != nullptr);
-      if (primc->GetAttr(kActivationType) != nullptr && primc->get_activation_type() == mindspore::NO_ACTIVATION) {
+      if (primc->GetAttr(kActivationType) == nullptr || primc->get_activation_type() == mindspore::NO_ACTIVATION) {
         if (act_prim->get_activation_type() == mindspore::RELU) {
           primc->set_activation_type(mindspore::RELU);
         } else {

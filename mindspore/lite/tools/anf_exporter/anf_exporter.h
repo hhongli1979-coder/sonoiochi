@@ -53,7 +53,6 @@ class AnfExporter {
   int SetGraphoutputIndex(const CNodePtr &cnode, const size_t subgraph_index,
                           const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                           const std::unique_ptr<schema::SubGraphT> &sub_graphT, schema::CNodeT *return_node);
-  static bool IsPrimitiveCNode(const AnfNodePtr &node, schema::PrimitiveType type);
   static bool HasPrimitiveCNode(const AnfNodePtr &node);
   static int ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
                                const std::shared_ptr<mindspore::Primitive> &primitive,

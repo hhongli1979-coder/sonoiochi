@@ -17,9 +17,9 @@
 #include "mindspore/lite/tools/converter/quantizer/quant_cast.h"
 #include <memory>
 #include <vector>
-#include "tools/converter/quantizer/quantize_util.h"
 #include "c_ops/gather.h"
 #include "c_ops/quantd_type_cast.h"
+#include "tools/converter/quantizer/quantize_util.h"
 
 namespace mindspore::lite::quant {
 ValueNodePtr NewQuantCastValueNode(int src_type, int dst_type, const std::vector<schema::QuantParamT> &quant_params) {
@@ -40,7 +40,7 @@ STATUS QuantCast::Run(const FuncGraphPtr &graph) {
   MS_ASSERT(graph != nullptr);
   auto cnodes = graph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
-    auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
+    auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode->input(0));
     auto primitive_quant_param_holder = GetCNodeQuantHolder(primitive_c);
     MS_ASSERT(primitive_quant_param_holder != nullptr);
     auto curnode_quant_type = schema::QuantType_QUANT_NONE;
@@ -64,10 +64,10 @@ STATUS QuantCast::Run(const FuncGraphPtr &graph) {
         continue;
       }
       auto input_cnode_quant_type = schema::QuantType_QUANT_NONE;
-      std::shared_ptr<PrimitiveC> input_cnode_primitive_c = nullptr;
+      std::shared_ptr<mindspore::PrimitiveC> input_cnode_primitive_c = nullptr;
       if (!is_graph_input) {
         auto input_cnode = std::dynamic_pointer_cast<CNode>(input_node);
-        input_cnode_primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(input_cnode->input(0));
+        input_cnode_primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(input_cnode->input(0));
         if (input_cnode_primitive_c == nullptr) {
           MS_LOG(DEBUG) << "input: " << i << " " << input_cnode->fullname_with_scope() << ": "
                         << " PrimitiveC is null";

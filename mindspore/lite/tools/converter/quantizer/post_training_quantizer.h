@@ -25,6 +25,7 @@
 #include <map>
 #include <utility>
 #include "c_ops/primitive_c.h"
+#include "schema/inner/model_generated.h"
 #include "src/lite_session.h"
 #include "tools/converter/quantizer/quantizer.h"
 #include "tools/converter/converter.h"
@@ -110,13 +111,14 @@ class PostTrainingQuantizer : public Quantizer {
   STATUS QuantNode();
 
   STATUS DoQuantInput(double scale, int32_t zeropoint, struct MaxMin *max_min,
-                      const std::shared_ptr<mindspore::PrimitiveC> &lite_primitive) const;
+                      const std::shared_ptr<mindspore::PrimitiveC> &primitive_c) const;
   STATUS DoQuantOutput(double scale, int32_t zeropoint, struct MaxMin *max_min,
                        const std::shared_ptr<mindspore::PrimitiveC> &) const;
 
-  STATUS DoWeightQuant(const AnfNodePtr &weight, std::shared_ptr<PrimitiveC> primitive_c, bool perchannel) const;
+  STATUS DoWeightQuant(const AnfNodePtr &weight, std::shared_ptr<mindspore::PrimitiveC> primitive_c,
+                       bool perchannel) const;
 
-  STATUS DoBiasQuant(const AnfNodePtr &bias, const std::shared_ptr<PrimitiveC> &primitive_c);
+  STATUS DoBiasQuant(const AnfNodePtr &bias, const std::shared_ptr<mindspore::PrimitiveC> &primitive_c);
   STATUS Int8Inference();
   STATUS BiasCorrection(const FuncGraphPtr &func_graph);
 };
