@@ -22,26 +22,12 @@ namespace lite {
 namespace {
 OpParameter *PopulateEltwiseParameter(const void *prim) {
   auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
-  auto eltwise_prim = primitive->value_as_Eltwise();
   ArithmeticParameter *param = PopulateArithmeticCommonPara(primitive);
   if (param == nullptr) {
     MS_LOG(ERROR) << "PopulateArithmeticCommonPara failed.";
     return nullptr;
   }
-  switch (eltwise_prim->mode()) {
-    case schema::v0::EltwiseMode_PROD:
-      param->op_parameter_.type_ = schema::PrimitiveType_MulFusion;
-      break;
-    case schema::v0::EltwiseMode_SUM:
-      param->op_parameter_.type_ = schema::PrimitiveType_AddFusion;
-      break;
-    case schema::v0::EltwiseMode_MAXIMUM:
-      param->op_parameter_.type_ = schema::PrimitiveType_Maximum;
-      break;
-    default:
-      free(param);
-      return nullptr;
-  }
+  param->eltwise_mode_ = primitive->value_as_Eltwise()->mode();
   return reinterpret_cast<OpParameter *>(param);
 }
 }  // namespace
