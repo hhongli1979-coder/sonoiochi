@@ -46,11 +46,13 @@ OpParameter *PopulateSplitParameter(const void *prim) {
   }
   memset(split_param->split_sizes_, 0, split_param->num_split_ * sizeof(int));
   auto split_sizes_vector_ = value->size_splits();
-  int i = 0;
-  for (auto iter : *split_sizes_vector_) {
-    split_param->split_sizes_[i++] = iter;
+  if (split_sizes_vector_ != NULL) {
+    int i = 0;
+    for (auto iter : *split_sizes_vector_) {
+      split_param->split_sizes_[i++] = iter;
+    }
+    split_param->split_dim_ = value->axis();
   }
-  split_param->split_dim_ = value->axis();
   return reinterpret_cast<OpParameter *>(split_param);
 }
 }  // namespace

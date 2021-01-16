@@ -486,5 +486,6 @@ static RegistryInferShape g_DropoutInferShape(mindspore::schema::PrimitiveType_D
 static RegistryInferShape g_PriorBoxInferShape(mindspore::schema::PrimitiveType_PriorBox, PriorBoxInferShape);
 static RegistryInferShape g_MinimumGradInferShape(mindspore::schema::PrimitiveType_MinimumGrad, MaximumGradInferShape);
 static RegistryInferShape g_AdderInferShape(mindspore::schema::PrimitiveType_AdderFusion, Conv2dInferShape);
+static RegistryInferShape g_ReciprocalInferShape(mindspore::schema::PrimitiveType_Reciprocal, CommonInferShape);
 }  // namespace lite
 }  // namespace mindspore
