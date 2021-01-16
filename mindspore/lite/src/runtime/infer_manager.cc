@@ -239,16 +239,6 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite
   ret = infer_shape_func(static_cast<TensorC **>(in_tensors.data()), in_tensors.size(), out_tensors.data(),
                          out_tensors.size(), parameter);
 
-  if (ret == NNACL_INFER_INVALID) {
-    FreeAllTensorC(&in_tensors);
-    FreeAllTensorC(&out_tensors);
-    return RET_INFER_INVALID;
-  } else if (ret != NNACL_OK) {
-    FreeAllTensorC(&in_tensors);
-    FreeAllTensorC(&out_tensors);
-    return RET_INFER_ERR;
-  }
-
   if (parameter->type_ == mindspore::schema::PrimitiveType_TensorListFromTensor ||
       parameter->type_ == mindspore::schema::PrimitiveType_TensorListReserve ||
       parameter->type_ == mindspore::schema::PrimitiveType_TensorListSetItem) {
@@ -263,9 +253,13 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite
   } else {
     TensorC2LiteTensor(out_tensors, outputs);
   }
-
   FreeAllTensorC(&in_tensors);
   FreeAllTensorC(&out_tensors);
+  if (ret == NNACL_INFER_INVALID) {
+    return RET_INFER_INVALID;
+  } else if (ret != NNACL_OK) {
+    return RET_INFER_ERR;
+  }
   return RET_OK;
 }
 

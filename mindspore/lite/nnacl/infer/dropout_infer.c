@@ -25,10 +25,10 @@ int DropoutInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
 
   const TensorC *input = inputs[0];
   TensorC *output0 = outputs[0];
+  SetDataTypeFormat(output0, input);
   if (!parameter->infer_flag_) {
     return NNACL_INFER_INVALID;
   }
-  SetDataTypeFormat(output0, input);
   SetShapeTensor(output0, input);
   if (outputs_size > 1) {
     TensorC *output1 = outputs[1];
