@@ -20,10 +20,20 @@
 namespace mindspore {
 void MaxPoolGrad::init(const std::vector<int64_t> &ksize, const std::vector<int64_t> &strides, const PadMode &pad_mode,
                     const Format &data_format) {
+  set_data_format(data_format);
   set_ksize(ksize);
   set_strides(strides);
   set_pad_mode(pad_mode);
-  set_data_format(data_format);
+}
+
+void MaxPoolGrad::set_data_format(const Format &data_format) {
+  int64_t swi = data_format;
+  this->AddAttr(kDataFormat, MakeValue(swi));
+}
+
+Format MaxPoolGrad::get_data_format() const {
+  auto value_ptr = GetAttr(kDataFormat);
+  return Format(GetValue<int64_t>(value_ptr));
 }
 
 void MaxPoolGrad::set_ksize(const std::vector<int64_t> &ksize) {
@@ -37,16 +47,6 @@ void MaxPoolGrad::set_strides(const std::vector<int64_t> &strides) {
   stride_ = this->get_data_format() == NCHW ? stride_ : std::vector<int64_t>{stride_[0], stride_[2], stride_[3],
                                                                              stride_[1]};
   this->AddAttr(kStrides, MakeValue(stride_));}
-
-void MaxPoolGrad::set_data_format(const Format &data_format) {
-  int64_t swi = data_format;
-  this->AddAttr(kDataFormat, MakeValue(swi));
-}
-
-Format MaxPoolGrad::get_data_format() const {
-  auto value_ptr = GetAttr(kDataFormat);
-  return Format(GetValue<int64_t>(value_ptr));
-}
 
 AbstractBasePtr MaxPoolGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) {
