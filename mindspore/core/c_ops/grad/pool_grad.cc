@@ -35,11 +35,11 @@ std::vector<int64_t> PoolGrad::_grad_check_vector(std::string arg_name, std::vec
       ret = arg_val;
       break;
     default:
-      MS_LOG(ERROR) << error_msg;
+      MS_LOG(EXCEPTION) << error_msg;
   }
    for (auto it : arg_val) {
      if (it <= 0) {
-       MS_LOG(ERROR) << error_msg;
+       MS_LOG(EXCEPTION) << error_msg;
      }
    }
    return ret;
