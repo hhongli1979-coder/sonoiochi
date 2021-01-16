@@ -29,7 +29,7 @@ void MaxPoolGrad::set_ksize(const std::vector<int64_t> &ksize) {
   std::vector<int64_t> k_size = _grad_check_vector(kSize, ksize, this->name());
   k_size = this->get_data_format() == NCHW ? k_size : std::vector<int64_t>{k_size[0], k_size[2], k_size[3],
                                                                            k_size[1]};
-  this->AddAttr(kStrides, MakeValue(k_size));}
+  this->AddAttr(kSize, MakeValue(k_size));}
 
 void MaxPoolGrad::set_strides(const std::vector<int64_t> &strides) {
   std::vector<int64_t> stride_ = _grad_check_vector(kStrides, strides, this->name());
