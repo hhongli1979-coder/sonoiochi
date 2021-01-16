@@ -53,7 +53,9 @@ void PoolGrad::set_ksize(const std::vector<int64_t> &ksize) {
   this->AddAttr(kKsize, MakeValue(k_size));
 }
 
-void PoolGrad::set_strides(const std::vector<int64_t> &strides) { this->AddAttr(kStrides, MakeValue(strides)); }
+void PoolGrad::set_strides(const std::vector<int64_t> &strides) {
+  std::vector<int64_t> strides_ = _grad_check_vector(kStrides, strides, this->name());
+  this->AddAttr(kStrides, MakeValue(strides_)); }
 
 void PoolGrad::set_pad_mode(const PadMode &pad_mode) {
   int64_t swi = pad_mode;
