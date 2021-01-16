@@ -18,40 +18,32 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
-void MaxPoolGrad::init(const std::vector<int64_t> &ksize, const std::vector<int64_t> &strides, const PadMode &pad_mode,
+void MaxPoolGrad::Init(const std::vector<int64_t> &ksize, const std::vector<int64_t> &strides, const PadMode &pad_mode,
                     const Format &data_format) {
-  MS_LOG(ERROR) << "DATA_set_dataformat1";
   this->set_data_format(data_format);
-  MS_LOG(ERROR) << "DATA_set_dataformat2";
   this->set_ksize(ksize);
   this->set_strides(strides);
   this->set_pad_mode(pad_mode);
 }
 
 void MaxPoolGrad::set_data_format(const Format &data_format) {
-  MS_LOG(ERROR) << "DATA_BYF";
   int64_t swi = data_format;
-  MS_LOG(ERROR) << swi;
   this->AddAttr(kDataFormat, MakeValue(swi));
-  MS_LOG(ERROR) << "DATA_BYF";
 }
 
 Format MaxPoolGrad::get_data_format() const {
-  MS_LOG(ERROR) << "DATAFORMAT";
   auto value_ptr = GetAttr(kDataFormat);
   return Format(GetValue<int64_t>(value_ptr));
 }
 
 void MaxPoolGrad::set_ksize(const std::vector<int64_t> &ksize) {
   std::vector<int64_t> k_size = _grad_check_vector(kKsize, ksize, this->name());
-  MS_LOG(ERROR) << "KSIZE";
   k_size = this->get_data_format() == NCHW ? k_size : std::vector<int64_t>{k_size[0], k_size[2], k_size[3],
                                                                            k_size[1]};
   this->AddAttr(kKsize, MakeValue(k_size));}
 
 void MaxPoolGrad::set_strides(const std::vector<int64_t> &strides) {
   std::vector<int64_t> stride_ = _grad_check_vector(kStrides, strides, this->name());
-  MS_LOG(ERROR) << "STRIDES";
   stride_ = this->get_data_format() == NCHW ? stride_ : std::vector<int64_t>{stride_[0], stride_[2], stride_[3],
                                                                              stride_[1]};
   this->AddAttr(kStrides, MakeValue(stride_));}

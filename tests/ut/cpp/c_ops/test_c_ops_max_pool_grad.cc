@@ -33,7 +33,7 @@ class TestMaxPoolGrad : public UT::Common {
 
 TEST_F(TestMaxPoolGrad, test_cops_max_pool_grad1) {
   auto max_pool_grad = std::make_shared<MaxPoolGrad>();
-  max_pool_grad->Init();
+  max_pool_grad->Init({1}, {1}, VALID, NCHW);
   EXPECT_EQ(max_pool_grad->get_pad_mode(), VALID);
   EXPECT_EQ(max_pool_grad->get_data_format(), NCHW);
   auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});

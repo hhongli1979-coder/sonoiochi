@@ -33,8 +33,8 @@ class PoolGrad : public PrimitiveC {
                                                                                 {"output"}); }
   ~PoolGrad() = default;
   MS_DECLARE_PARENT(PoolGrad, PrimitiveC);
-  void Init(const std::vector<int64_t> &ksize = {1}, const std::vector<int64_t> &strides = {1},
-            const PadMode &pad_mode = VALID);
+  virtual void Init(const std::vector<int64_t> &ksize = {1}, const std::vector<int64_t> &strides = {1},
+                    const PadMode &pad_mode = VALID);
   virtual void set_ksize(const std::vector<int64_t> &ksize);
   virtual void set_strides(const std::vector<int64_t> &strides);
   void set_pad_mode(const PadMode &pad_mode);
