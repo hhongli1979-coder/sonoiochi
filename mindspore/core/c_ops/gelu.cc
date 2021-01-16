@@ -36,7 +36,6 @@ abstract::ShapePtr GeluInferShape(const PrimitivePtr &primitive, const std::vect
 }
 
 TypePtr GeluInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  CheckAndConvertUtils::CheckInRange<size_t>("", input_args.size(), kIncludeBoth, {2, 3}, prim->name());
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -53,7 +52,7 @@ AbstractBasePtr GeluInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
                                                     GeluInferShape(primitive, input_args)->shape());
 }
 
-REGISTER_PRIMITIVE_EVAL_IMPL(GeLU, prim::kPrimGelu, GeluInfer);
-REGISTER_PRIMITIVE_C(kNameGeLU, GeLU);
+REGISTER_PRIMITIVE_EVAL_IMPL(Gelu, prim::kPrimGelu, GeluInfer);
+REGISTER_PRIMITIVE_C(kNameGelu, Gelu);
 }  // namespace cops
 }  // namespace mindspore
