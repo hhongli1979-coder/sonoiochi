@@ -29,6 +29,7 @@ void MaxPoolGrad::init(const std::vector<int64_t> &ksize, const std::vector<int6
 void MaxPoolGrad::set_data_format(const Format &data_format) {
   int64_t swi = data_format;
   this->AddAttr(kDataFormat, MakeValue(swi));
+  MS_LOG(ERROR) << "DATA_BYF";
 }
 
 Format MaxPoolGrad::get_data_format() const {
